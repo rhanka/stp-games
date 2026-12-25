@@ -21,6 +21,7 @@ export const fr = {
   start: ['Touche une case à côté d’un arbre.', 'Entrée pose une cabane, X trace une croix.'] as Words,
   right: 'Le compte est bon ici !',
   mistake: 'Corrige les cases dans un cadre.',
+  left: ['Mets une croix ici.', 'Mets une cabane ici.'],
   won: () => 'Chaque arbre a sa cabane !',
   gifts: Array<string>(6).fill('Une lanterne s’allume au loin.'),
   cell: (tree: boolean, v: number, row: number, a: number, b: number, col: number, c: number, d: number) =>
@@ -40,8 +41,8 @@ export const fr = {
     last: 'Une seule place pour la cabane de cet arbre.',
     blocks: 'Mets des croix pour garder les deux places.',
     space: 'Une case sur deux doit avoir une cabane.',
-    taken: 'Mets une croix. Il manquerait un arbre.',
-    needed: 'Sans cabane ici, un arbre resterait seul.',
+    taken: 'Mets une croix. Sinon il manque un arbre.',
+    needed: 'Mets une cabane. Sinon un arbre reste seul.',
   },
   bad: {
     touch: 'Ces cabanes se touchent.',
@@ -72,7 +73,8 @@ export const en: typeof fr = {
   brushes: ['Cross', 'Hut'],
   start: ['Tap a square beside a tree.', 'Enter builds a hut, X draws a cross.'],
   right: 'That count is right!',
-  mistake: 'Fix the marks in the frames.',
+  mistake: 'Fix the squares in the frames.',
+  left: ['Add a cross here.', 'Add a hut here.'],
   won: () => 'Every tree has a hut!',
   gifts: Array<string>(6).fill('A lantern lights up in the distance.'),
   cell: (tree, v, row, a, b, col, c, d) =>
@@ -92,8 +94,8 @@ export const en: typeof fr = {
     last: 'Only one spot for this tree’s hut.',
     blocks: 'Add crosses to keep both spots open.',
     space: 'Huts fit only on every other square.',
-    taken: 'Add a cross or we’d run out of trees.',
-    needed: 'Without a hut here, a tree would be left out.',
+    taken: 'Add a cross, or a tree has no spot.',
+    needed: 'Add a hut, or a tree is left alone.',
   },
   bad: {
     touch: 'These huts touch.',

@@ -10,7 +10,7 @@ import { PATH } from './levels';
 import { type Glade, read } from './rules';
 import { en, fr } from './texts';
 
-testFamily(game, module, { hints: [fr.mistake, en.mistake, ...Object.values(fr.why), ...Object.values(en.why)] });
+testFamily(game, module, { hints: [fr.mistake, en.mistake, ...fr.left, ...en.left, ...Object.values(fr.why), ...Object.values(en.why)] });
 
 it('leaves trees fixed and lets a child undo a mistake', () => {
   const round = openGrid(module);
@@ -97,6 +97,55 @@ it('can cross a tree while marking but cannot start erasing from it', () => {
   slide(3, 2);
   expect(sheet.values[2]).toBe(0);
   expect(actions.filter(action => action === 'paint')).toHaveLength(1);
+});
+
+it('commits no undo step when a slide paints and returns to its start', () => {
+  const { round, sheet, center, actions } = slidingRound();
+  tap(round, ...center(4));
+  const [x4, y4] = center(4);
+  const [x9, y9] = center(9);
+  round.input({ type: 'pointer', phase: 'down', x: x4, y: y4 });
+  round.input({ type: 'pointer', phase: 'move', x: x9, y: y9 });
+  expect(sheet.values[9]).toBe(0);
+  round.input({ type: 'pointer', phase: 'move', x: x4, y: y4 });
+  round.input({ type: 'pointer', phase: 'up', x: x4, y: y4 });
+  expect(sheet.values[4]).toBe(1);
+  expect(sheet.values[9]).toBe(-1);
+  expect(actions).not.toContain('paint');
+  tap(round, ...middleOf(UPRIGHT.buttons[0]));
+  expect(sheet.values[4]).toBe(-1);
+});
+
+it('records a slide after undo and clears it on the next undo', () => {
+  const { round, sheet, center, slide, actions } = slidingRound();
+  tap(round, ...center(4));
+  tap(round, ...middleOf(UPRIGHT.buttons[0]));
+  expect(sheet.values[4]).toBe(-1);
+  slide(2, 4);
+  expect([...sheet.values.slice(2, 5)]).toEqual([0, 0, 0]);
+  expect(actions).toContain('paint');
+  tap(round, ...middleOf(UPRIGHT.buttons[0]));
+  expect([...sheet.values.slice(2, 5)]).toEqual([-1, 0, -1]);
+});
+
+it('completes the paint tutorial slide across row 3', () => {
+  const { sheet, slide, actions } = slidingRound();
+  slide(15, 19);
+  expect([...sheet.values.slice(15, 20)]).toEqual([0, 0, 0, 0, 0]);
+  expect(actions).toContain('paint');
+});
+
+it('frames one square and names the move when no deduction applies', () => {
+  for (const [text, expected, value] of [
+    ['h../t.t/..h:101:101', fr.left[1], 1],
+    ['..h/t.t/h..:101:101', fr.left[0], 0],
+  ] as const) {
+    const round = openGrid(module, {}, { prepared: `${text}|.0.000.0.` });
+    const { sheet } = round as unknown as { sheet: Sheet<Glade> };
+    tap(round, ...middleOf(UPRIGHT.buttons[1]));
+    expect(sheet.hint).toEqual({ rule: 'left', cells: [{ at: 0, mask: 1 << value }], text: expected });
+    expect(round.status.value).toBe(expected);
+  }
 });
 
 it('draws every position as a finite number in 2D with the engine sheet', () => {

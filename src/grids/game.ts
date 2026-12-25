@@ -59,6 +59,8 @@ export interface GridTexts {
   readonly right: string;
   /** What to say when a hint points out an incorrect entry. */
   readonly mistake?: string;
+  /** What to say for the value of one remaining cell when no deduction applies, from 0. */
+  readonly left?: readonly string[];
   readonly won: (name: string) => string;
   /** What comes in the scene, one after the other. */
   readonly gifts: readonly string[];
@@ -464,10 +466,13 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     const only = game.marks || count === 2 ? -1 : sheet.values.findIndex((value, at) => value < 0 && isOne(whole & ~sheet.without[at]));
     // Every other deduction is worth a word: once none is left, what is still to be written is seen at a glance.
     const left = solution.flatMap((value, at) => (sheet.values[at] !== value && this.inHand(at) ? [{ at, mask: bit(value) }] : []));
+    const first = left[0];
+    const single = first ? game.texts.left?.[solution[first.at]] : undefined;
     const found: Hint = mistakes.length > 0
       ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: game.texts.mistake ?? texts.mistake }
       : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
-      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without)) ?? { rule: 'left', cells: left, text: texts.left };
+      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without))
+        ?? (first && single ? { rule: 'left', cells: [first], text: single } : { rule: 'left', cells: left, text: texts.left });
     if (!found.cells.length) return;
     this.helped = true;
     this.showHint(this.shorter(found));

@@ -12,13 +12,14 @@ import { forest, solid } from './view3d';
 const lesson = PATH.facile[0];
 const clearing = read(lesson);
 const board = boardFor(clearing);
-const lastHut = clearing.solution.indexOf(HUT);
-const almost = clearing.solution.map((value, i) => i === lastHut ? '.' : value).join('');
+const firstHut = clearing.solution.indexOf(HUT);
+if (firstHut < 0) throw Error('Tutorial clearing has no hut.');
+const almost = clearing.solution.map((value, i) => i === firstHut ? '.' : value).join('');
 const steps: Omit<TutorialStep, 'text' | 'keys'>[] = [
   { start: { prepared: lesson }, target: cellRect(board, 10), action: 'place' },
   { target: { ...cellRect(board, 15), width: board.pitch * 5 }, action: 'paint' },
   { target: UPRIGHT.buttons[1], action: 'hint' },
-  { start: { prepared: lesson + '|' + almost }, target: cellRect(board, lastHut), action: 'won' },
+  { start: { prepared: lesson + '|' + almost }, target: cellRect(board, firstHut), action: 'won' },
 ];
 
 class Clearing extends GridRound<Glade> {
