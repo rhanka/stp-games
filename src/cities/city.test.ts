@@ -58,52 +58,97 @@ function* drive(city: City, level: Level, step: number, on = path) {
   }
 }
 
-/** Models made at once in one frame, after the first picture: the pieces that come into sight together, on this slowest computer. */
-const MOST = 8;
+/** Models made at once in one frame, on this slowest computer: in the first picture and right after a jump, where nothing is ready, then in any other one, whole ones, and with the roads alone. */
+const [FIRST, MOST, ROADS_TOO] = [21, 8, 10];
+/** A model that went for a lighter one does not come back before this many frames. */
+const HOLD = 30;
+/** What a test looks at behind the city: the models that it keeps, and the slots that it ever gave. */
+type Inside = { readonly made: Map<number, { used: number }>; readonly free: number[]; readonly slots: number; readonly frame: number };
+const inside = (city: City) => city as unknown as Inside;
+
+/** A scene that says after each frame which model stands for each piece, by the number of the piece; the monuments and the town far away come after the pieces. */
+function watched(place: Place, level: Level) {
+  const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
+  const slots = new Set<string>();
+  const shown = new Map<number, number>();
+  const still = scene.still.bind(scene);
+  scene.still = (name, bake, draw, state) => {
+    if (slots.has(name)) throw new Error(`Two models in ${name}`);
+    slots.add(name);
+    const key = Number(String(state).split('-').pop());
+    const bare = (key >> 3) - place.sees.length - place.landmarks.length - 1;
+    shown.set(bare < 0 ? key >> 3 : bare, key);
+    still(name, bake, draw, state);
+  };
+  return (city: City, on: Path, s: number, warm: boolean) => {
+    slots.clear();
+    shown.clear();
+    scene.begin(camera);
+    drawCity(scene, city, sightAt(s, on), s, warm);
+    return { ...scene.stats(), shown: new Map(shown) };
+  };
+}
 
 /**
  * The worst order, always the same: two drives, each from the first picture of a new city, on a computer so slow that it does one task in a frame. Three laps without a
  * stop, where nearly nothing is ready in time; one that waits at each place, where a model of more details comes first and another stands in for it. Every frame counts:
- * its triangles, its calls, one slot for each model, the models made at once, and no piece that goes away while one stands still.
+ * its triangles, its calls, one slot for each model, the models made at once, no model that goes for a lighter one and is back at once, and, while one stands still, no
+ * piece that goes away.
  */
 function holdsItsShare(place: Place, theme: Theme, level: Level, on: Path): void {
   let clock = 0;
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('performance', { now: () => (clock += 1000) });
-  const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
-  const slots = new Map<string, number>();
-  const still = scene.still.bind(scene);
-  scene.still = (name, bake, draw, state) => {
-    if (slots.has(name)) throw new Error(`Two models in ${name}`);
-    // The number of the piece, whole or with its road alone; monuments and the town far away stay as they are.
-    const index = Number(String(state).split('-').pop()) >> 3;
-    const bare = index - place.sees.length - place.landmarks.length - 1;
-    slots.set(name, bare < 0 ? index : bare);
-    still(name, bake, draw, state);
-  };
-  const look = (city: City, s: number, warm: boolean) => {
-    const before = city.hurried;
-    slots.clear();
-    scene.begin(camera);
-    drawCity(scene, city, sightAt(s, on), s, warm);
-    const { triangles, drawCalls } = scene.stats();
+  const frame = watched(place, level);
+  let [first, whole, most] = [0, 0, 0];
+  const look = (city: City, s: number, warm: boolean, jump: boolean) => {
+    const { hurried, hurriedBare } = city;
+    const { triangles, drawCalls, shown } = frame(city, on, s, warm);
     if (triangles > SHARE[level] || drawCalls > 25) throw new Error(`${s} m: ${triangles} triangles for ${SHARE[level]}, ${drawCalls} calls`);
-    return { made: city.hurried - before, pieces: [...slots.values()].sort((a, b) => a - b).join() };
+    const [models, roads] = [city.hurried - hurried, city.hurriedBare - hurriedBare];
+    if (jump) first = Math.max(first, models + roads);
+    else [whole, most] = [Math.max(whole, models), Math.max(most, models + roads)];
+    return shown;
   };
   const [racer, walker] = [0, 1].map(() => createCity(place, theme, on));
-  let most = 0;
-  for (let s = 0; s < on.length * 3; s += 2) {
-    const { made } = look(racer, s % on.length, false);
-    if (s > 0) most = Math.max(most, made);
+  const blinks: string[] = [];
+  /** Follows the model of each piece: one that comes back soon after a lighter one took its place. */
+  const follow = (city: City) => {
+    const { sizes } = city as unknown as { sizes: Map<number, number> };
+    const last = new Map<number, number>();
+    const left = new Map<string, number>();
+    let at = 0;
+    return (shown: ReadonlyMap<number, number>, where: string) => {
+      at++;
+      for (const [piece, key] of shown) {
+        const before = last.get(piece);
+        last.set(piece, key);
+        if (before === undefined || before === key) continue;
+        const gone = at - (left.get(`${piece} ${key}`) ?? -HOLD);
+        if (gone < HOLD) blinks.push(`${where}: ${piece} after ${gone} frames`);
+        if (sizes.get(key)! < sizes.get(before)!) left.set(`${piece} ${before}`, at);
+        else left.delete(`${piece} ${before}`);
+      }
+    };
+  };
+  const [races, waits] = [follow(racer), follow(walker)];
+  for (let s = 0; s < on.length * 3; s += 2) races(look(racer, s % on.length, false, s === 0), `${s} m`);
+  for (let s = 0; s < on.length; s += 48) {
+    const start = look(walker, s, true, true);
+    waits(start, `${s} m, standing`);
+    for (let i = 1; i < 300 && (i < 4 || !walker.ready); i++) {
+      const shown = look(walker, s, true, false);
+      expect([...shown.keys()].sort(), `${s} m: no piece comes or goes`).toEqual([...start.keys()].sort());
+      waits(shown, `${s} m, standing`);
+    }
   }
   // No slot is lost, whatever was made in a hurry while it was on its way.
-  const { free, made: kept } = racer as unknown as { free: number[]; made: Map<number, unknown> };
-  expect(free.length + kept.size).toBe(40);
-  expect(most, 'models made at once in a frame').toBeLessThanOrEqual(MOST);
-  for (let s = 0; s < on.length; s += 48) {
-    const { pieces } = look(walker, s, true);
-    for (let i = 1; i < 300 && (i < 4 || !walker.ready); i++) if (look(walker, s, true).pieces !== pieces) throw new Error(`${s} m: a piece came or went`);
-  }
+  const { free, made, slots } = inside(racer);
+  expect(free.length + made.size).toBe(slots);
+  expect(first, 'models made at once in the first frame or after a jump').toBeLessThanOrEqual(FIRST);
+  expect(whole, 'whole models made at once in another frame').toBeLessThanOrEqual(MOST);
+  expect(most, 'models and roads made at once in another frame').toBeLessThanOrEqual(ROADS_TOO);
+  expect(blinks, 'models that go for a lighter one and come back').toEqual([]);
 }
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -196,24 +241,75 @@ describe('the other places', () => {
   it.each([[BEACH, SUNNY], [JUNGLE, CANOPY], [PASS, ALPENGLOW]].flatMap(([place, theme]) => (['high', 'medium', 'low'] as const).map((level) => ({ id: (place as Place).id, place: place as Place, theme: theme as Theme, level }))))('hold their share of a frame on the lap: $id, $level', ({ place, theme, level }) => holdsItsShare(place, theme, level, pathOf(place.knots)), 60_000);
 });
 
-it('makes no model twice in one frame: two of them never drive each other out in turn', () => {
+describe('the slots of the models', () => {
   const line = pathOf(BEACH.knots);
+  /** A computer so quick that it fills every slot in the first frame, and still has time: this eye and the next one ask for more models than there are slots. */
+  const quick = () => {
+    let clock = 0;
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.stubGlobal('performance', { now: () => (clock += 2 / 600) });
+    return { city: createCity(BEACH, SUNNY, line), frame: watched(BEACH, 'high') };
+  };
+
+  it('never hold a model that was made twice in one frame: two of them never drive each other out in turn', () => {
+    const { city, frame } = quick();
+    const put = vi.spyOn(inside(city).made, 'set');
+    for (let i = 0; i < 400; i++) {
+      put.mockClear();
+      const s = Math.max(0, i - 4) * 2;
+      frame(city, line, s, false);
+      const keys = put.mock.calls.map(([key]) => key);
+      expect(keys.length - new Set(keys).size, `models made again in frame ${i}`).toBe(0);
+      if (i === 0) expect(inside(city).made.size, 'every slot is full').toBe(40);
+    }
+  });
+
+  it('are enough when the frame shows a model in each of them: the next one has a slot for that frame, and no model goes', () => {
+    const { city, frame } = quick();
+    for (let i = 0; i < 4; i++) frame(city, line, 0, false);
+    const { made } = inside(city);
+    expect(made.size).toBe(40);
+    const before = [...made.keys()];
+    for (const model of made.values()) model.used = inside(city).frame + 1;
+    const put = vi.spyOn(made, 'set');
+    const half = Math.round(line.length / 2);
+    expect(frame(city, line, half, false).shown.size).toBeGreaterThan(5);
+    expect(put.mock.calls.length).toBeGreaterThan(5);
+    for (const [key] of put.mock.calls) expect(made.has(key), `${key} was made in this frame`).toBe(true);
+    for (const key of before) expect(made.has(key), `${key} shows in this frame`).toBe(true);
+    for (let i = 0; i < 3; i++) frame(city, line, half, false);
+    expect(made.size).toBe(40);
+  });
+});
+
+it('lets the furthest pieces go, and never the nearest, in a place that is too heavy even at its plainest', () => {
+  const least = createCity(BEACH, SUNNY, pathOf(BEACH.knots));
+  const heaviest = Math.max(...BEACH.sees.map((_, piece) => least.build(piece, 0).model.indices.length / 3));
+  // A horizon that leaves room for one piece, and for next to nothing beside it.
+  const faces = Math.floor((SHARE.low - 1700 - heaviest - 100) / 2);
+  const place: Place = { ...BEACH, landmarks: [], far: ({ m }) => {
+    m.base = [0, 0, 0];
+    m.use('matte');
+    for (let i = 0; i < faces; i++) m.face([1, 1, 1], [0, 1, 0], [i, 900, 0], [i + 1, 900, 0], [i + 1, 900, 1], [i, 900, 1]);
+  } };
+  const line = pathOf(place.knots);
   let clock = 0;
   vi.stubGlobal('requestAnimationFrame', () => 0);
-  // A computer so quick that it fills every slot in the first frame, and still has time: this eye and the next one ask for more models than there are slots.
-  vi.stubGlobal('performance', { now: () => (clock += 2 / 600) });
-  const city = createCity(BEACH, SUNNY, line);
-  const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'high' });
-  const { made } = city as unknown as { made: Map<number, unknown> };
-  const put = vi.spyOn(made, 'set');
-  for (let frame = 0; frame < 4; frame++) {
-    put.mockClear();
-    scene.begin(camera);
-    drawCity(scene, city, sightAt(0, line), 0, false);
-    const keys = put.mock.calls.map(([key]) => key);
-    expect(keys.length - new Set(keys).size, `models made again in frame ${frame}`).toBe(0);
-    if (frame === 0) expect(made.size, 'every slot is full').toBe(40);
+  vi.stubGlobal('performance', { now: () => (clock += 1000) });
+  const [city, frame] = [createCity(place, SUNNY, line), watched(place, 'low')];
+  const inner = city as unknown as { shown: (seen: { piece: number }[], ...rest: unknown[]) => unknown[] };
+  const look = vi.spyOn(inner, 'shown');
+  let gone = 0;
+  for (let s = 0; s < line.length; s += 96) for (let i = 0; i < 12; i++) {
+    const { triangles, shown } = frame(city, line, s, true);
+    expect(triangles, `${s} m`).toBeLessThanOrEqual(SHARE.low);
+    // The pieces in sight, the furthest first.
+    const seen = look.mock.lastCall![0];
+    const { piece } = seen.at(-1)!;
+    gone = Math.max(gone, seen.length - [...shown.keys()].filter((one) => one < place.sees.length).length);
+    expect(shown.has(piece), `${s} m: the nearest piece shows`).toBe(true);
   }
+  expect(gone, 'pieces that had to go').toBeGreaterThan(0);
 });
 
 describe('a theme', () => {

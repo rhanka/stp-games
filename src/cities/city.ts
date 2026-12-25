@@ -27,7 +27,7 @@ export interface CityOptions {
 export const SHARE = { high: 65_000, medium: 40_000, low: 20_000, plain: 20_000 } as const;
 /** Up to how many metres from the eye a piece has the details 3, 2 and 1. */
 const REACH = { high: [44, 105, 230], medium: [0, 62, 190], low: [0, 0, 85], plain: [0, 0, 85] } as const;
-/** Models that are kept: the ones around the eye, and those that come next. */
+/** Models that are kept: the ones around the eye, and those that come next. One more has a slot only for a frame that can give none back. */
 const SLOTS = 40;
 /** Milliseconds of a frame for the models that come next, in the race and before its start. */
 const WORK = { race: 2, warm: 12 };
@@ -37,8 +37,10 @@ const PIECES = 21;
 const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
 const LIGHTS = 1700;
+/** Frames that a piece keeps a lighter model once it took it: it does not go from one to the other and back while others are made. */
+const HOLD = 30;
 
-interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
+interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; readonly born: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
 /** A piece that the eye sees. `bare`: its road and its ground alone, when nothing more fits in our share of the frame. */
 interface Seen { readonly piece: number; detail: Detail; readonly away: number; bare?: boolean }
@@ -52,8 +54,12 @@ export class City {
   private readonly made = new Map<number, Made>();
   /** Triangles of every model that was made once: it stays when the model goes. */
   private readonly sizes = new Map<number, number>();
-  private readonly free = Array.from({ length: SLOTS }, (_, i) => i);
+  /** Slots that were ever given, and those that nobody has now. */
+  private slots = 0;
+  private readonly free: number[] = [];
   private readonly wanted: number[] = [];
+  /** The model that last stood for each piece, and the frame when a lighter one took its place. */
+  private readonly stood = new Map<number, { key: number; lighter: number }>();
   private wetRoad: Mesh | null | undefined;
   private draft: Draft | null = null;
   /** Models that had to be made at once, in the frame that shows them: whole ones, and bare ones, which are one small task. */
@@ -163,9 +169,8 @@ export class City {
       draw();
       m.mirror = null;
     };
+    if (bare) return { key, site, tasks: [() => ground(site)] };
     const tasks: (() => void)[] = this.place.build?.(site) ?? [() => ground(site), shine(() => lamps(site)), () => crowd(site)];
-    // The first task is always the ground, with the road.
-    if (bare) return { key, site, tasks: tasks.slice(0, 1) };
     for (const extra of theme.extras) tasks.push(() => extra(site));
     const crowned = new Set<number>();
     for (const front of [...this.fronts[piece]].sort((a, b) => Math.hypot(b.a[0] - b.b[0], b.a[1] - b.b[1]) - Math.hypot(a.a[0] - a.b[0], a.a[1] - a.b[1]))) {
@@ -196,29 +201,30 @@ export class City {
   private farKey = (): number => ((this.count + this.place.landmarks.length) << 3) + (this.wet ? 4 : 0);
 
   /**
-   * The model that can go for the one at this place of `wanted`: never one that this frame shows, first the oldest that nobody asks for, then the last one asked for
-   * after it. So two models never drive each other out in turn.
+   * The model that can go for the one at this place of `wanted`: never one that was made in this frame, nor one that this frame or the last one shows; first the
+   * oldest that nobody asks for, then the last one asked for after it. So two models never drive each other out in turn, and nothing that shows goes for another.
    */
   private spare(rank: number): Made | undefined {
     let [spare, last]: [Made | undefined, number] = [undefined, -1];
     for (const made of this.made.values()) {
       const at = this.wanted.indexOf(made.key);
       const place = at < 0 ? Infinity : at;
-      if (made.used >= this.frame || place <= rank || place < last || (place === last && made.used >= spare!.used)) continue;
+      if (made.born >= this.frame || made.used >= this.frame - 1 || place <= rank || place < last || (place === last && made.used >= spare!.used)) continue;
       [spare, last] = [made, place];
     }
     return spare;
   }
 
-  private keep({ key, site }: Draft): Made {
-    let slot = this.free.pop();
-    if (slot === undefined) {
-      // There is always one that can go: there are more slots than calls.
-      const spare = this.spare(this.wanted.indexOf(key)) ?? this.spare(-1)!;
-      this.made.delete(spare.key);
-      slot = spare.slot;
-    }
-    const made: Made = { key, model: site.m.model(), glows: site.glows, slot, used: this.frame - 1 };
+  private drop({ key, slot }: Made): void {
+    this.made.delete(key);
+    this.free.push(slot);
+  }
+
+  private keep({ key, site }: Draft, rank: number): Made {
+    // When no model can go, this one has a slot more, and the next frame begins by giving it back.
+    const spare = this.made.size < SLOTS ? undefined : this.spare(rank);
+    if (spare) this.drop(spare);
+    const made: Made = { key, model: site.m.model(), glows: site.glows, slot: this.free.pop() ?? this.slots++, born: this.frame, used: this.frame - 2 };
     this.made.set(key, made);
     this.sizes.set(key, site.m.triangles);
     return made;
@@ -233,7 +239,7 @@ export class City {
 
   private make(draft: Draft): Made {
     for (const task of draft.tasks.reverse()) task();
-    return this.keep(draft);
+    return this.keep(draft, -1);
   }
 
   /** Everything that the last frame asked for is made, and so is what comes next. */
@@ -246,12 +252,14 @@ export class City {
     do {
       if (!this.draft) {
         const next = this.wanted.findIndex((one) => !this.made.has(one));
-        if (next < 0 || (this.free.length === 0 && !this.spare(next))) return;
+        if (next < 0 || (this.made.size >= SLOTS && !this.spare(next))) return;
         this.draft = this.draftOf(this.wanted[next]);
       }
       this.draft.tasks.pop()?.();
       if (this.draft.tasks.length > 0) continue;
-      this.keep(this.draft);
+      // One that nobody asks for any more takes the slot of another such one.
+      const rank = this.wanted.indexOf(this.draft.key);
+      this.keep(this.draft, rank < 0 ? Number.MAX_VALUE : rank);
       this.draft = null;
     } while (performance.now() < until);
   }
@@ -288,7 +296,7 @@ export class City {
     }
     // Too many calls in an open country: the furthest ones go.
     const calls = CALLS - 2 - (this.wet && this.options.road !== false ? 1 : 0) - landmarks.filter(({ from }) => from.includes(piece)).length;
-    while (seen.length > Math.min(this.place.most ?? PIECES, calls)) total -= cost(seen.shift()!);
+    while (seen.length > Math.max(1, Math.min(this.place.most ?? PIECES, calls))) total -= cost(seen.shift()!);
     // Nothing left to lose: the furthest ones keep only their road.
     for (const one of seen.slice(0, -1)) {
       if (total <= SHARE[level]) break;
@@ -318,22 +326,29 @@ export class City {
   /**
    * What is shown of these pieces, the furthest first: the right model or, while it is made, the nearest that is ready. A model that waits for the right one
    * counts with its own weight. Over the `room` that is left, the furthest pieces take a lighter one that is ready; then one piece at most, the furthest that can,
-   * has its plainest model made at once; then the furthest ones keep only their road, without a hole in it. The nearest one always stays.
+   * has its plainest model made at once; then the furthest ones keep only their road, without a hole in it. When even that is over our
+   * share with the lights that really show, `lit` for the others and `lights` for a model, the furthest ones go. The nearest one always stays.
    */
-  private shown(seen: readonly Seen[], room: number): Made[] {
+  private shown(seen: readonly Seen[], room: number, lit: number, lights: (model: Made) => number): Made[] {
     const plainest = (key: number) => this.take(key & ~3, () => this.draftOf(key & ~3));
     const ready = (key: number, steps: readonly number[]) => steps.map((step) => key + step).filter((one) => one >> 2 === key >> 2 && this.made.has(one));
     const weight = ({ key }: Made) => this.sizes.get(key)!;
+    // What is not shown after all can give its slot back.
+    const release = (model: Made) => { model.used = this.frame - 2; };
     const models = seen.map((one) => {
       const key = this.keyOf(one);
+      const held = this.exact ? undefined : this.stood.get(one.piece);
+      if (held && this.frame - held.lighter < HOLD && (held.key & 4) === (key & 4)) {
+        const model = this.made.get(held.key);
+        if (model && weight(model) <= (this.sizes.get(key) ?? Infinity)) return this.take(held.key, () => this.draftOf(held.key));
+      }
       const [best] = this.exact || one.bare ? [key] : ready(key, [0, -1, 1, -2, 2, -3, 3]);
       return best === undefined ? plainest(key) : this.take(best, () => this.draftOf(best));
     });
     let total = models.reduce((sum, model) => sum + weight(model), 0);
     const change = (i: number, other: Made) => {
       total += weight(other) - weight(models[i]);
-      // What is not shown after all gives its slot back.
-      models[i].used = this.frame - 1;
+      release(models[i]);
       other.used = this.frame;
       models[i] = other;
     };
@@ -345,12 +360,32 @@ export class City {
     if (late >= 0) {
       const plain = plainest(models[late].key);
       if (weight(plain) < weight(models[late])) change(late, plain);
+      else release(plain);
     }
     for (let i = 0; i < models.length - 1 && total > room; i++) {
       const bare = this.keyOf({ ...seen[i], bare: true });
+      if (models[i].key === bare) continue;
       const road = this.take(bare, () => this.draftOf(bare));
       if (weight(road) < weight(models[i])) change(i, road);
+      else release(road);
     }
+    if (total > room) {
+      total += lit + models.reduce((sum, model) => sum + lights(model), 0);
+      while (total > room + LIGHTS && models.length > 1) {
+        const gone = models.shift()!;
+        total -= weight(gone) + lights(gone);
+        release(gone);
+      }
+    }
+    models.forEach(({ key }, i) => {
+      const { piece } = seen[seen.length - models.length + i];
+      const last = this.stood.get(piece);
+      if (!last) this.stood.set(piece, { key, lighter: -HOLD });
+      else if (last.key !== key) {
+        if (this.sizes.get(key)! < this.sizes.get(last.key)!) last.lighter = this.frame;
+        last.key = key;
+      }
+    });
     return models;
   }
 
@@ -359,14 +394,23 @@ export class City {
     const { place, path, theme, wanted } = this;
     const { level } = r3;
     this.frame++;
+    while (this.made.size > SLOTS) {
+      const spare = this.spare(-1);
+      if (!spare) break;
+      this.drop(spare);
+    }
     this.wet = theme.road.wet !== null && (level === 'high' || level === 'medium');
     wanted.length = 0;
     const piece = this.pieceAt(s);
+    const shines = ({ at, size }: Glow) => size > 40 || Math.hypot(at[0] - sight.x, at[2] - sight.z) < GLOWS_TO;
+    // A light in the air is two triangles.
+    const lights = ({ glows }: Made) => glows.reduce((sum, glow) => sum + (shines(glow) ? 2 : 0), 0);
     const show = ({ key, model, slot, glows }: Made) => {
       r3.still(`${place.id}-${slot}`, () => model, () => {}, `${theme.id}-${key}`);
-      for (const { at, size, paint, strength, flat } of glows) {
+      for (const glow of glows) {
+        const { at, size, paint, strength, flat } = glow;
         const far = Math.hypot(at[0] - sight.x, at[2] - sight.z);
-        if (far < GLOWS_TO || size > 40) r3.halo(at[0], at[1], at[2], size, [paint[0], paint[1], paint[2], strength * (size > 40 ? 1 : Math.min(1, (GLOWS_TO - far) / 50))], flat);
+        if (shines(glow)) r3.halo(at[0], at[1], at[2], size, [paint[0], paint[1], paint[2], strength * (size > 40 ? 1 : Math.min(1, (GLOWS_TO - far) / 50))], flat);
       }
     };
     // The monuments and the town far away always show: the pieces share what they leave.
@@ -378,7 +422,9 @@ export class City {
     always.push(this.take(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() })));
     const seen = this.look(sight, piece, level);
     for (const one of seen) wanted.push(this.keyOf(one));
-    for (const model of this.shown(seen, SHARE[level] - LIGHTS - always.reduce((sum, { key }) => sum + this.sizes.get(key)!, 0))) show(model);
+    const wetRoad = this.wet && this.options.road !== false ? Math.ceil(path.length / 6) * 2 : 0;
+    const lit = wetRoad + always.reduce((sum, model) => sum + lights(model), 0);
+    for (const model of this.shown(seen, SHARE[level] - LIGHTS - always.reduce((sum, { key }) => sum + this.sizes.get(key)!, 0), lit, lights)) show(model);
     always.forEach(show);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     if (this.exact) return;
