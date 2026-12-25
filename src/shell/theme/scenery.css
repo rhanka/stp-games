@@ -805,11 +805,15 @@ body:has(.page) {
     min-width: 0;
   }
 
-  .g-home > .g-hero {
+  /* The box ends with the first shelf, and the featured game stops there: a sticky child of the grid itself would stay for the whole page, and what is under
+     the screen with a larger text, "Jouer" first, would never come. */
+  .g-home > .g-side {
+    grid-area: 1 / 1 / span 2 / auto;
+  }
+
+  .g-home .g-hero {
     position: sticky;
     top: 0;
-    grid-area: 1 / 1 / span 2 / auto;
-    align-self: start;
     min-height: 100vh;
     min-height: 100svh;
     padding: max(.5rem, env(safe-area-inset-top)) 1rem .75rem max(1.25rem, env(safe-area-inset-left));

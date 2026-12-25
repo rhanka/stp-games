@@ -137,7 +137,8 @@ function showEducational() {
 function Catalogue({ games, outline, version }: AppProps) {
   return (
     <main class="g-theme g-home">
-      <Hero games={games} />
+      {/* On a phone held flat, the featured game stays on the screen inside this box, as high as the first shelf. */}
+      <div class="g-side"><Hero games={games} /></div>
       <Notes games={games} outline={outline} />
       {games.length > 0 && <Shelf games={games} outline={outline} />}
       <div class="g-panel g-end">
