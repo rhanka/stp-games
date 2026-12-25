@@ -9,7 +9,7 @@ import type { Area, MutableVec3 } from '../../gl3d/types';
 import type { Level } from '../../gl3d/quality';
 import { placeWide } from '../../shell/placeBoard';
 import { FIELD_HEIGHT, type Layout, layoutFor, UPRIGHT, VIEW } from './layout';
-import { COLUMNS, createWorld, type Direction, ensureRows, type Meadow, requestHop, stepWorld } from './rules';
+import { COLUMNS, createWorld, type Direction, ensureRows, type Lane, type Meadow, requestHop, stepWorld } from './rules';
 import { createStage } from './stage';
 import { module } from './testing';
 import { fr } from './texts';
@@ -45,6 +45,7 @@ function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: n
 
 /** As if the screen were ten times larger: nothing is left out. */
 const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };
+const WIDE = layoutFor(placeWide({ width: 616, height: 336 }, module.meta.wide!.height).shape);
 const nameOf = ({ shape, position, size, color }: RecordedShape) => [shape, ...[...position, ...size, ...color].map((value) => value.toFixed(3))].join(' ');
 
 /** The shapes of `all` that are on the screen of the phone, but not in `some`. */
@@ -265,6 +266,25 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       });
     }
     expect(rivers).toBeGreaterThan(3);
+  });
+
+  it.each([['on a phone', UPRIGHT], ['in a wide box', WIDE]] as const)('counts a river that cracks for what it draws, and adds it to the rest of its row: %s', (_, layout) => {
+    const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'village')!, 2, 30, undefined, layout);
+    const ice = world.rows.find((row): row is Lane => row.kind !== 'meadow' && row.trap?.kind === 'cracks')!;
+    // Nothing else around: the picture stays far below the budget, so no other row gets lighter.
+    world.rows.forEach((_, index) => { world.rows[index] = { kind: 'meadow', trail: 4, blocks: Array<0>(COLUMNS).fill(0), ice: false, spring: -1, lantern: -1 }; });
+    const trap = ice.trap!;
+    const items = ice.items.map((item) => (isThick(trap, item) ? item : { ...item, dive: { period: 1e6, at: world.time - trap.hot * 0.95, under: 1e6 - trap.hot } }));
+    const [bare, cracked] = [{ ...ice, items: [], trap: undefined }, { ...ice, items }].map((row) => {
+      // A slow device has land beside one row out of two.
+      world.rows[32] = row;
+      // Drawn first: the picture chooses the colours, and the land at the sides.
+      const { triangles } = draw(layout.wide ? { x: 0, y: 0, width: layout.width, height: layout.height } : PHONES[0].free, 'low').stats();
+      return [view.weigh(32, 0), triangles];
+    });
+    if (layout.wide) expect(bare[0], 'the land beside it').toBeGreaterThan(0);
+    expect(cracked[1] - bare[1]).toBeGreaterThan(1000);
+    expect(cracked[0] - bare[0]).toBe(cracked[1] - bare[1]);
   });
 
   it('writes the number of a row whole', () => {
