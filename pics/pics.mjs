@@ -1,0 +1,23 @@
+// Pictures of a level along a known way, taken on GitHub: drawing is muted between two pictures.
+import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {chromium} from '@playwright/test';
+const ROOT='dist',OUT='e2e-output/pics';fs.mkdirSync(OUT,{recursive:true});
+const base=/base/.test('')?'':'/';const site='http://127.0.0.1:4331'+base;
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(new URL(q.url,site).pathname);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)){r.writeHead(404);r.end();return;}r.writeHead(200,{'content-type':TYPES[path.extname(f)]??'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+await new Promise(d=>server.listen(4331,'127.0.0.1',d));
+const JOBS=JSON.parse(fs.readFileSync('pics/jobs.json','utf8'));
+const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const one=async({size,id,every,from=0,to=1e9,view='3d',scheme='dark'})=>{const way=JSON.parse(fs.readFileSync(`pics/way-${id}.json`,'utf8'));const [width,height]=size.split('x').map(Number),touch=width<800;
+const c=await browser.newContext({viewport:{width,height},deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,locale:'fr-FR',serviceWorkers:'block',colorScheme:scheme});const p=await c.newPage();p.setDefaultTimeout(120000);p.on('pageerror',e=>console.log('ERROR',e.message));p.on('console',m=>{if(m.type()==='error')console.log('console',m.text())});
+await p.addInitScript(()=>{const raf=requestAnimationFrame.bind(window);try{localStorage.setItem('stp-games.image.grand-ressort','belle')}catch{}let now=0,waiting=[],ids=0;window.go=true;window.requestAnimationFrame=f=>(waiting.push([++ids,f]),ids);window.cancelAnimationFrame=id=>{waiting=waiting.filter(([n])=>n!==id)};
+ for(const n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','blitFramebuffer','clear']){const real=WebGL2RenderingContext.prototype[n];WebGL2RenderingContext.prototype[n]=function(...a){if(!window.mute)return real.apply(this,a)}}
+ const frame=()=>{now+=1000/60;const l=waiting;waiting=[];for(const [,f] of l)f(now)};const turn=()=>{if(window.go)frame();raf(turn)};raf(turn);
+ const all=[];const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(...a){const c=get.apply(this,a);if(c&&c.finish&&!all.includes(c))all.push(c);return c};
+ window.run=(n,shows)=>new Promise(d=>{const part=()=>{for(let i=0;i<20&&n>0;i++){window.mute=!shows||n>5;frame();n--;if(!window.mute){for(const c of all)c.finish();break}}n>0?(window.mute?raf(part):raf(()=>setTimeout(()=>raf(part),60))):raf(()=>raf(d))};part()});});
+await p.goto(site+'#/jeu/grand-ressort');await p.addStyleTag({content:'*:focus,*:focus-visible{outline:none!important;box-shadow:none!important}'});await p.waitForTimeout(1500);
+await p.locator(`input[name="niveau"][value="${id}"]`).check({force:true});await p.locator(`input[name="vue"][value="${view}"]`).check({force:true});await p.evaluate(()=>{window.go=false});await p.getByRole('button',{name:/^Jouer/}).first().click();await p.waitForTimeout(1500);await p.evaluate(()=>run(1,true));
+let at=0,next=Math.max(every,from),shot=0;const keys={};const set=async(k,on)=>{if(!!keys[k]===on)return;keys[k]=on;await (on?p.keyboard.down(k):p.keyboard.up(k))};
+loop:for(const [input,count] of way){await set('ArrowRight',input.x>0);await set('ArrowLeft',input.x<0);await set('Space',!!input.jump);await set('ArrowDown',!!input.down);let left=count;while(left>0){const n=Math.min(left,next-at);const shows=at+n===next;await p.evaluate(([n,s])=>run(n,s),[n,shows]);at+=n;left-=n;if(shows){await p.screenshot({path:`${OUT}/${id}-${view}-${size}-${String(at).padStart(5,'0')}.jpg`,type:'jpeg',quality:88});shot++;next+=every;if(next>to)break loop;}}}
+await p.evaluate(()=>run(90,true));await p.waitForTimeout(300);await p.screenshot({path:`${OUT}/${id}-${view}-${size}-end.jpg`,type:'jpeg',quality:88});console.log('PIC',id,view,size,at,'steps',shot,'pictures;',(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ').slice(0,160));await c.close();};
+let failed=0;const queue=[...JOBS];await Promise.all([0,1].map(async()=>{for(let j;(j=queue.shift());){const t=Date.now();try{await one(j)}catch(e){failed++;console.log('FAIL',JSON.stringify(j),e.message.slice(0,400))}console.log('TIME',j.id,j.size,Date.now()-t)}}));
+await browser.close();server.close();process.exit(failed?1:0);

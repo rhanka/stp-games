@@ -16,7 +16,7 @@ const momentOf = (level: Level) => {
 const [PART, WHILE, NEAR] = [16, 30, 8];
 type Play = (level: Level, state: State, input: Input) => void;
 /** One step of a level with the movers that are near the hero then, and no other: the same step, much sooner. The numbers of the movers are those of the whole level. */
-function nearby(level: Level, play: Play): (state: State, input: Input) => void {
+export function nearby(level: Level, play: Play): (state: State, input: Input) => void {
   const pieces = new Map<number, { readonly level: Level; readonly ids: readonly number[] }>();
   const box = [0, 0, 0, 0, 0];
   const comes = (one: Mover, part: number, time: number) => {
