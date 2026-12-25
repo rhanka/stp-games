@@ -94,7 +94,7 @@ const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, 
 
 /** The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here. */
 const ROOFS: Partial<Record<TableName, string[]>> = {
-  'treasure-island': ['plank'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['quay', 'train'], odyssey: ['plank'], 'norse-myths': ['bifrost'],
+  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['quay', 'train'], odyssey: ['plank'], 'norse-myths': ['bifrost'],
 };
 const roofsOf = ({ sim }: Table, under: readonly (readonly number[])[]) => [...new Set(under.map(([x, z]) => sim.world.rails.find(({ part, pts }) => pts.some(([px, py, pz]) => py > 0.74 && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2))?.part.id ?? 'other'))].sort();
 

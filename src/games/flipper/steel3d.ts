@@ -13,6 +13,9 @@ export const steelSeed = (table: string) => {
   return 1024 * (32 + r) + 32 * g + b;
 };
 
+/** What is kept of the seed for a thing of wire: a model does not keep the last five bits. None of them set is also the mark of what may be thin. */
+export const WIRE = ~31;
+
 /**
  * What the ball shows, along the line of the look that it sends back. The far side of the room is bright and the near side, where the player
  * stands, is dark: between them the horizon crosses the ball, a sharp and slightly wavy line. `testing/steel.ts` reads the same numbers.
@@ -38,12 +41,16 @@ export const STEEL = {
   roof: 0.55, slit: 0.32, open: 0.8,
   /** Without the lights, as shares of the colour of the ball: under the horizon, more towards the foot, over the horizon, less towards the top. Its mirror follows the camera and not each ball: a lower horizon keeps enough of the bright side at the far end. */
   plainHorizon: 0.1, plainNear: 0.16, plainLow: 0.22, plainFar: 1.25, plainTop: 0.4,
+  /** A thing of a few pixels, a rod seen from far, would be a dotted line of white and black: it goes to the mean of the steel. By how much the normal turns from a pixel to the next, about 2 over its width: from here, to here; then that mean, with the lights and without. */
+  wide: 0.3, fine: 0.7, mean: 0.42, plainMean: 0.72,
 } as const;
 const N = Object.fromEntries(Object.entries(STEEL).map(([name, value]) => [name, value.toFixed(4)])) as Record<keyof typeof STEEL, string>;
 
 // The two pieces that both drawings share: how high the line of the look goes over the horizon, and how far it falls from the lamp.
 const rise = (horizon: string) => `float rise = r.y * ${N.up} - r.z * ${N.away} - ${horizon} + ${N.curve} * r.x * r.x + ${N.wave} * sin(r.x * ${N.waves}) + ${N.ripple} * sin(r.x * ${N.ripples});
 float above = smoothstep(-${N.sharp}, ${N.sharp}, rise);
+`;
+const thin = (normal: string, wire: string) => `float thin = ${wire} ? smoothstep(${N.wide}, ${N.fine}, length(fwidth(${normal}))) : 0.0;
 `;
 const lamp = (from: string) => `vec2 glass = abs(${from}r.xz / max(r.y, 0.05) * 9.0 - vec2(${N.lampX}, ${N.lampZ})) / vec2(${N.lampLong}, ${N.lampWide});
 float stroke = (1.0 - smoothstep(0.85, 1.1, max(glass.x, glass.y))) * step(0.05, r.y);
@@ -58,6 +65,9 @@ far = mix(vec3(dot(far, vec3(0.2126, 0.7152, 0.0722))), far, ${N.tint});
 ${rise(N.horizon)}room = far * mix(${N.near} + ${N.low} * max(-rise, 0.0), max(1.0 - ${N.top} * rise, 0.0), above);
 room = mix(room, ground * ground * (bounce + key * 0.5) * ${N.floor}, smoothstep(${N.foot}, ${N.full}, -r.y));
 ${lamp('vWorld.xz + ')}room += far * ${N.lamp} * stroke;
+${thin('n', 'mod(vOwn.y, 32.0) < 0.5')}room = mix(room, far * ${N.mean}, thin);
+above *= 1.0 - thin;
+spot *= 1.0 - thin;
 #if READS > 0
 for (int i = 1; i < 4; i++) {
 vec3 at = vWorld + r * min(0.55 * float(i), 0.9 * vWorld.y / max(-r.y, 0.03));
@@ -73,6 +83,7 @@ room = max(room, far * ${N.open} * above * (1.0 - smoothstep(0.0, ${N.slit}, ris
 const PLAIN = `if (vBack != vec3(0.0)) {
 vec3 r = reflect(-normalize(vBack), normalize(vNormal));
 ${rise(N.plainHorizon)}${lamp('')}rgb = vColor.rgb * mix(${N.plainNear} + ${N.plainLow} * max(-rise, 0.0), ${N.plainFar} - ${N.plainTop} * rise, above) + stroke;
+${thin('normalize(vNormal)', 'dot(vBack, vBack) > 2.0')}rgb = mix(rgb, vColor.rgb * ${N.plainMean}, thin);
 }
 `;
 
@@ -80,7 +91,7 @@ ${rise(N.plainHorizon)}${lamp('')}rgb = vColor.rgb * mix(${N.plainNear} + ${N.pl
 export const mirrored = (shader: string) => shader
   .replace(/vec3 mirror ?=/, (line) => MIRROR + line)
   .replace(/(in|out) float vFog;/, '$& flat $1 vec3 vBack;')
-  .replace(/vFog ?= ?fogAt[^;]*;/, '$& vBack = own.y > 32767.0 ? vec3(view[0].z, view[1].z, view[2].z) : vec3(0.0);')
+  .replace(/vFog ?= ?fogAt[^;]*;/, '$& vBack = own.y > 32767.0 ? vec3(view[0].z, view[1].z, view[2].z) * (mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0) : vec3(0.0);')
   .replace(/vec3 rgb ?= ?mix[^;]*;/, (line) => line + PLAIN);
 
 export class SteelRenderer extends FluidRenderer {

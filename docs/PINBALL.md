@@ -172,6 +172,9 @@ the ball near the flippers, in the middle and at the far end, on the left, in th
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
 each of its floors. The narrowest case is a hair over its limit: 0.101 for a tenth, under a roof at the last step of the tour of the world, at the far end of a wide screen.
 
+A thing of wire carries the seed of the ball without its last five bits (`WIRE`). Under about seven pixels of the canvas in width it goes to the mean of the steel, all of it under three: a mirror
+as thin as that would be a dotted line of black and white, and would shimmer when the camera moves. The ball never has this mark.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 
@@ -582,7 +585,7 @@ Shapes: `pictures/treasure-island.mjs`.
 
 **The toy: the ship that carries the ball.** The gangplank climbs on the left to a schooner that lies beyond the arch, sails up. When the ball comes on deck, she
 heels by 4° under its weight, the gangplank lifts by 20° in 300 ms, and she sails 4.3 units to the right during the 3 s of the ride, on the same curve as the ball.
-Her sails fill, three discs of foam open at her bow. She leaves the ball at the top of a brass wire that winds once around the palms of the hill and comes down to
+Her sails fill, three discs of foam open at her bow. She leaves the ball at the top of a ramp of steel wire that winds once around the palms of the hill and comes down to
 the right flipper. Then she sails back empty in 4 s.
 
 | Step | Français | English |
@@ -613,11 +616,11 @@ the right flipper. Then she sails back empty in 4 s.
 | Pier | inner side of the arch, two pieces | posts of 0.085, 0.48 high, rails at 0.20 and 0.42, rings of rope | varnish `7a4b2a` | 4,100 |
 | Gangplank | on `plank` | planks of 1.12 x 0.08 every 0.3, each with its own tone, rope rails at 0.42, legs | wood `9a6236`, rope `e6d3a4` | 5,700 |
 | Schooner, moves | (-1.55, 0.5, -1.55) | 4.7 long, 1.35 wide, two masts, sails up to 4.8 | sail `f4e6c4`, varnish, a red flag | 4,100 |
-| Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 0.95 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
+| Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 1.4 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
 | Cave | (1.72, 5.6) | mouth of 0.66 x 1.06 between nine stones, 60 coins | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
 | Fort, moves | on the four `stake` | three posts for each, 0.95 to 1.03 high, two ropes | turned `9a6a3c` | 800 |
 | Barrels of apples, move | the three `barrel` | 0.62 wide, 1.0 high, hoops, red apples | wood `b9793a`, brass | 10,600: half is enough |
-| Brass wire | on `wire` | two wires of 0.036, 0.6 apart, ties, four legs | brass `e0ac52` | 4,000 |
+| Ramp of wire | on `wire` | two rods of 0.045 that carry the ball, 0.4 apart, two that keep it in, 0.86 apart and 0.44 higher, opening at the end, hoops of 0.038 under them, half as many around the palms; four posts of 0.07 with a foot, one on the floor and three on the wall of the lane | the steel of the ball | 7,800 |
 | Sea chest, moves | on `chest` | 1.42 x 0.60 x 0.74, bands, three locks, coins, a rolled map | varnish `8a4a26`, brass | 1,900 |
 | Ben Gunn's goat, moves | (3.72, 12.32) | 1.2 high on its rock, red collar | fur `efe6d6` | 1,500 |
 | Helm, moves | (-4.5, 0.62, 6.4) | wheel of 0.36, eight handles to 0.47 | varnish `8a4a26` | 600 |

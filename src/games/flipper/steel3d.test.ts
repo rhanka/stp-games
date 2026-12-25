@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QUALITIES } from '../../gl3d/quality';
 import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../gl3d/shaders';
 import { withoutNotes } from '../../shell/build/shaders';
-import { FLOORS, mirrored, steelSeed } from './steel3d';
+import { FLOORS, mirrored, steelSeed, WIRE } from './steel3d';
 import { TABLES } from './tables';
 import { PARTS } from './testing/parts';
 
@@ -56,5 +56,17 @@ describe('the ball of steel', () => {
       expect(seed).toBeLessThan(65536);
       expect(Math.fround(seed)).toBe(seed);
     }
+  });
+  it('softens what is thin on the wire alone: no ball has the mark, and the mark lives in a model', () => {
+    for (const { id } of Object.values(TABLES)) {
+      expect(steelSeed(id) % 32, id).toBeGreaterThan(0);
+      const wire = steelSeed(id) & WIRE;
+      expect(wire).toBeGreaterThan(32767);
+      expect(wire % 32).toBe(0);
+    }
+    const [lit, plain] = [mirrored(litFragment(QUALITIES.high)), mirrored(PLAIN_FRAGMENT)];
+    expect(lit).toMatch(/float thin = mod\(vOwn\.y, 32\.0\) < 0\.5 \? .*fwidth\(n\)\)\) : 0\.0;/);
+    expect(plain).toMatch(/float thin = dot\(vBack, vBack\) > 2\.0 \? .*fwidth/);
+    expect(mirrored(PLAIN_VERTEX)).toContain('mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0');
   });
 });

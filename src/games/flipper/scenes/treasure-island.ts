@@ -10,10 +10,11 @@ import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { model, plainWalls } from '../cabinet';
 import {
-  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, palm, type Pen, plankRamp, RAD, rocks, times, TURN, VEILS, wireRail,
+  across, arcOf, between, blend, type Cut, cutOf, dice, dim, field, hex, lerp, Painter, palm, type Pen, plankRamp, RAD, rocks, sideAt, times, TURN, VEILS,
 } from '../kit';
 import { arch, left, since, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
+import { BALL, steelSeed, WIRE } from '../steel3d';
 import type { Place } from '../tables/types';
 import type { Scenery, TableView } from './types';
 
@@ -284,6 +285,37 @@ function rose(p: Painter) {
 // ---------------------------------------------------------------------------------------------------------------- island
 
 const CAVE = { x: 1.72, z: HILL.z + 1.18 } as const;
+/** Of a ball on its rods, from the middle of the way: out, then up. The two rods that carry it, then the two that keep it in. */
+const RODS = [[0.2, 0], [0.43, 0.44]] as const;
+/** The turn around the palms, by the points of the way: half of the hoops there. */
+const HILL_TURN = [12, 60] as const;
+/** Half of a hoop, from the upper rod to under the lower ones. */
+const HOOP = [[0.47, 0.44], [0.44, 0.17], [0.28, -0.04], [0, -0.09]] as const;
+/**
+ * The ramp of wire of a real table: four round rods of steel, the hoops that hold them, and posts at these shares of its length, each with its foot. It
+ * is a mirror as the ball is. It stops where a ball on the floor could touch it.
+ */
+function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
+  const points = curve(path, 0.24).filter(([, y]) => y > 0.8);
+  const at = (i: number, side: number, up: number): Vec3 => {
+    const [nx, nz] = sideAt(points, i);
+    // The rods open at their end, where the ball leaves them.
+    const out = side * (1 + 0.45 * Math.max(0, (i - points.length + 6) / 5) ** 2);
+    return [points[i][0] + nx * out, points[i][1] + up, points[i][2] + nz * out];
+  };
+  w.use('steel', BALL, steelSeed('ile-au-tresor') & WIRE);
+  for (const [out, up] of RODS) for (const side of [-1, 1]) w.tube(w.thin(points.map((_, i) => at(i, side * out, up))), 0.045, 8);
+  const hoop = [...HOOP, ...HOOP.slice(0, -1).reverse().map(([out, up]) => [-out, up] as const)];
+  for (let i = 1; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
+  for (const share of posts) {
+    const [x, y, z] = at(Math.round(share * (points.length - 1)), 0, -0.09);
+    // Beside the wall of the lane, which starts at LANE_TOP, it leans on it, so that the lane stays free.
+    const [foot, low] = Math.abs(LANE - x) < 1.2 ? [LANE, 0.55] : [x, 0];
+    if (foot !== x) w.rod([x, y, z], [foot, y, z], 0.06, 8);
+    w.lathe(foot, low, z, [[0, y - low + 0.06], [0.07, y - low + 0.04], [0.07, 0.1], [0.1, 0.08], [low ? 0.11 : 0.17, 0.05], [low ? 0.11 : 0.17, 0]].reverse() as [number, number][], 12);
+  }
+}
+
 /** Spy-glass Hill: rock, grass, palms, and the mouth of the cave. Its top is narrow: the wire goes all around it, and the ball touches no leaf. */
 function hill(w: Pen) {
   const { x, z } = HILL;
@@ -301,7 +333,7 @@ function hill(w: Pen) {
   }
   palm(w, chance, x - 0.15, 2, z - 0.1, 1.6, 0.28, 0.6, 1);
   palm(w, chance, x + 0.32, 1.95, z + 0.05, 1.25, 0.3, -1.1, 0.9);
-  palm(w, chance, x - 0.42, 1.9, z + 0.2, 0.95, 0.32, 2.7, 0.8);
+  palm(w, chance, x - 0.2, 2, z, 1.4, 0.05, 2.7, 0.6);
   w.use('matte', '120a08');
   w.at(CAVE.x, 0.02, CAVE.z + 0.02, () => w.scaled(0.66, 1.06, 0.24, () => w.lump(0, 0, 0, 1, 1, 18, 0)));
   for (let i = 0; i <= 8; i++) {
@@ -635,7 +667,7 @@ export function treasureIsland(world: World): Scenery {
         }
       });
       hill(w);
-      wireRail(w, byId.wire.def.path!, hex('e0ac52'), [0.045, 0.6, 0.76, 0.92], { x: LANE, height: 0.55 });
+      wireRamp(w, byId.wire.def.path!, [0.045, 0.68, 0.8, 0.92]);
       w.use('stone', '9c8a74', 3);
       w.at(3.78, 0, 12.2, () => w.scaled(1.3, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 4, 12, 0.18)), 0.86);
       w.use('brass', BRASS, 1);
