@@ -8,6 +8,8 @@ import { canWrite } from './letters';
 import { markRoad } from './mark';
 import { type Path, pathOf } from './path';
 import type { Place } from './place';
+import { BEACH } from './places/beach';
+import { JUNGLE } from './places/jungle';
 import { PARIS } from './places/paris';
 import { PARIS_BACK } from './places/parisBack';
 import { PARIS_POINTS } from './places/parisPoints';
@@ -15,8 +17,10 @@ import { PASS } from './places/pass';
 import type { Theme } from './theme';
 import { ALPENGLOW } from './themes/alpenglow';
 import { BELLE_EPOQUE } from './themes/belleEpoque';
+import { CANOPY } from './themes/canopy';
 import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
+import { SUNNY } from './themes/seaside';
 import { TODAY } from './themes/today';
 
 const path = pathOf(PARIS.knots);
@@ -54,24 +58,52 @@ function* drive(city: City, level: Level, step: number, on = path) {
   }
 }
 
+/** Models made at once in one frame, after the first picture: the pieces that come into sight together, on this slowest computer. */
+const MOST = 8;
+
 /**
- * The worst order, always the same: two laps, each from the first picture of a new city, on a computer so slow that it does one task in a frame. One without a
- * stop, where nearly nothing is ready in time; one that waits at each place, where a model of more details comes first and another stands in for it. Every frame counts.
+ * The worst order, always the same: two drives, each from the first picture of a new city, on a computer so slow that it does one task in a frame. Three laps without a
+ * stop, where nearly nothing is ready in time; one that waits at each place, where a model of more details comes first and another stands in for it. Every frame counts:
+ * its triangles, its calls, one slot for each model, the models made at once, and no piece that goes away while one stands still.
  */
 function holdsItsShare(place: Place, theme: Theme, level: Level, on: Path): void {
   let clock = 0;
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('performance', { now: () => (clock += 1000) });
   const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
+  const slots = new Map<string, number>();
+  const still = scene.still.bind(scene);
+  scene.still = (name, bake, draw, state) => {
+    if (slots.has(name)) throw new Error(`Two models in ${name}`);
+    // The number of the piece, whole or with its road alone; monuments and the town far away stay as they are.
+    const index = Number(String(state).split('-').pop()) >> 3;
+    const bare = index - place.sees.length - place.landmarks.length - 1;
+    slots.set(name, bare < 0 ? index : bare);
+    still(name, bake, draw, state);
+  };
   const look = (city: City, s: number, warm: boolean) => {
+    const before = city.hurried;
+    slots.clear();
     scene.begin(camera);
     drawCity(scene, city, sightAt(s, on), s, warm);
     const { triangles, drawCalls } = scene.stats();
     if (triangles > SHARE[level] || drawCalls > 25) throw new Error(`${s} m: ${triangles} triangles for ${SHARE[level]}, ${drawCalls} calls`);
+    return { made: city.hurried - before, pieces: [...slots.values()].sort((a, b) => a - b).join() };
   };
   const [racer, walker] = [0, 1].map(() => createCity(place, theme, on));
-  for (let s = 0; s < on.length; s += 2) look(racer, s, false);
-  for (let s = 0; s < on.length; s += 48) for (let i = 0; i < 300 && (i < 4 || !walker.ready); i++) look(walker, s, true);
+  let most = 0;
+  for (let s = 0; s < on.length * 3; s += 2) {
+    const { made } = look(racer, s % on.length, false);
+    if (s > 0) most = Math.max(most, made);
+  }
+  // No slot is lost, whatever was made in a hurry while it was on its way.
+  const { free, made: kept } = racer as unknown as { free: number[]; made: Map<number, unknown> };
+  expect(free.length + kept.size).toBe(40);
+  expect(most, 'models made at once in a frame').toBeLessThanOrEqual(MOST);
+  for (let s = 0; s < on.length; s += 48) {
+    const { pieces } = look(walker, s, true);
+    for (let i = 1; i < 300 && (i < 4 || !walker.ready); i++) if (look(walker, s, true).pieces !== pieces) throw new Error(`${s} m: a piece came or went`);
+  }
 }
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -158,6 +190,30 @@ describe('a city', () => {
   it('refuses the track of another place', () => {
     expect(() => createCity(PARIS, CYBERPUNK, pathOf(PARIS.knots.map(([x, y, z, half]) => [x * 2, y, z * 2, half] as const)))).toThrow('the circuit is not the one');
   });
+});
+
+describe('the other places', () => {
+  it.each([[BEACH, SUNNY], [JUNGLE, CANOPY], [PASS, ALPENGLOW]].flatMap(([place, theme]) => (['high', 'medium', 'low'] as const).map((level) => ({ id: (place as Place).id, place: place as Place, theme: theme as Theme, level }))))('hold their share of a frame on the lap: $id, $level', ({ place, theme, level }) => holdsItsShare(place, theme, level, pathOf(place.knots)), 60_000);
+});
+
+it('makes no model twice in one frame: two of them never drive each other out in turn', () => {
+  const line = pathOf(BEACH.knots);
+  let clock = 0;
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  // A computer so quick that it fills every slot in the first frame, and still has time: this eye and the next one ask for more models than there are slots.
+  vi.stubGlobal('performance', { now: () => (clock += 2 / 600) });
+  const city = createCity(BEACH, SUNNY, line);
+  const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'high' });
+  const { made } = city as unknown as { made: Map<number, unknown> };
+  const put = vi.spyOn(made, 'set');
+  for (let frame = 0; frame < 4; frame++) {
+    put.mockClear();
+    scene.begin(camera);
+    drawCity(scene, city, sightAt(0, line), 0, false);
+    const keys = put.mock.calls.map(([key]) => key);
+    expect(keys.length - new Set(keys).size, `models made again in frame ${frame}`).toBe(0);
+    if (frame === 0) expect(made.size, 'every slot is full').toBe(40);
+  }
 });
 
 describe('a theme', () => {

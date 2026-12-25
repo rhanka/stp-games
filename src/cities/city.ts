@@ -31,7 +31,8 @@ const REACH = { high: [44, 105, 230], medium: [0, 62, 190], low: [0, 0, 85], pla
 const SLOTS = 40;
 /** Milliseconds of a frame for the models that come next, in the race and before its start. */
 const WORK = { race: 2, warm: 12 };
-/** Pieces in one frame: with the monuments, the horizon and the wet road, 25 calls. */
+/** Calls in one frame: the pieces have what the monuments, the horizon, the wet road and the lights leave. */
+const CALLS = 25;
 const PIECES = 21;
 const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
@@ -39,6 +40,8 @@ const LIGHTS = 1700;
 
 interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
+/** A piece that the eye sees. `bare`: its road and its ground alone, when nothing more fits in our share of the frame. */
+interface Seen { readonly piece: number; detail: Detail; readonly away: number; bare?: boolean }
 
 export class City {
   readonly count: number;
@@ -53,8 +56,9 @@ export class City {
   private readonly wanted: number[] = [];
   private wetRoad: Mesh | null | undefined;
   private draft: Draft | null = null;
-  /** Models that had to be made at once, in the frame that shows them. */
+  /** Models that had to be made at once, in the frame that shows them: whole ones, and bare ones, which are one small task. */
   hurried = 0;
+  hurriedBare = 0;
   private frame = 0;
   /** Without a page, in a test, nobody waits: every model is made when it is asked for, so that one place has one picture. */
   private readonly exact = typeof requestAnimationFrame === 'undefined';
@@ -135,9 +139,15 @@ export class City {
     return room;
   }
 
-  /** The key of a model: the piece, the detail, and whether the road is wet. */
+  /** The key of a model: the piece, the detail, and whether the road is wet. The bare pieces come after the monuments and the town far away. */
+  private keyOf({ piece, detail, bare }: Omit<Seen, 'away'>): number {
+    return ((bare ? this.count + this.place.landmarks.length + 1 + piece : piece) << 3) + (this.wet ? 4 : 0) + (bare ? 0 : detail);
+  }
+  private isBare = (key: number): boolean => key >> 3 > this.count + this.place.landmarks.length;
+
   private draftOf(key: number): Draft {
-    const [piece, detail] = [key >> 3, (key & 3) as Detail];
+    const bare = this.isBare(key);
+    const [piece, detail] = [bare ? (key >> 3) - this.count - this.place.landmarks.length - 1 : key >> 3, (key & 3) as Detail];
     const wet = (key & 4) !== 0;
     const { path, count, theme, options } = this;
     const [from, to] = [Math.round((piece * path.length) / count), Math.round(((piece + 1) * path.length) / count)];
@@ -154,6 +164,8 @@ export class City {
       m.mirror = null;
     };
     const tasks: (() => void)[] = this.place.build?.(site) ?? [() => ground(site), shine(() => lamps(site)), () => crowd(site)];
+    // The first task is always the ground, with the road.
+    if (bare) return { key, site, tasks: tasks.slice(0, 1) };
     for (const extra of theme.extras) tasks.push(() => extra(site));
     const crowned = new Set<number>();
     for (const front of [...this.fronts[piece]].sort((a, b) => Math.hypot(b.a[0] - b.b[0], b.a[1] - b.b[1]) - Math.hypot(a.a[0] - a.b[0], a.a[1] - a.b[1]))) {
@@ -183,15 +195,30 @@ export class City {
 
   private farKey = (): number => ((this.count + this.place.landmarks.length) << 3) + (this.wet ? 4 : 0);
 
+  /**
+   * The model that can go for the one at this place of `wanted`: never one that this frame shows, first the oldest that nobody asks for, then the last one asked for
+   * after it. So two models never drive each other out in turn.
+   */
+  private spare(rank: number): Made | undefined {
+    let [spare, last]: [Made | undefined, number] = [undefined, -1];
+    for (const made of this.made.values()) {
+      const at = this.wanted.indexOf(made.key);
+      const place = at < 0 ? Infinity : at;
+      if (made.used >= this.frame || place <= rank || place < last || (place === last && made.used >= spare!.used)) continue;
+      [spare, last] = [made, place];
+    }
+    return spare;
+  }
+
   private keep({ key, site }: Draft): Made {
     let slot = this.free.pop();
     if (slot === undefined) {
-      let oldest: Made | undefined;
-      for (const made of this.made.values()) if (!oldest || made.used < oldest.used) oldest = made;
-      this.made.delete(oldest!.key);
-      slot = oldest!.slot;
+      // There is always one that can go: there are more slots than calls.
+      const spare = this.spare(this.wanted.indexOf(key)) ?? this.spare(-1)!;
+      this.made.delete(spare.key);
+      slot = spare.slot;
     }
-    const made: Made = { key, model: site.m.model(), glows: site.glows, slot, used: this.frame };
+    const made: Made = { key, model: site.m.model(), glows: site.glows, slot, used: this.frame - 1 };
     this.made.set(key, made);
     this.sizes.set(key, site.m.triangles);
     return made;
@@ -218,9 +245,9 @@ export class City {
   private work(until: number): void {
     do {
       if (!this.draft) {
-        const key = this.wanted.find((one) => !this.made.has(one));
-        if (key === undefined) return;
-        this.draft = this.draftOf(key);
+        const next = this.wanted.findIndex((one) => !this.made.has(one));
+        if (next < 0 || (this.free.length === 0 && !this.spare(next))) return;
+        this.draft = this.draftOf(this.wanted[next]);
       }
       this.draft.tasks.pop()?.();
       if (this.draft.tasks.length > 0) continue;
@@ -230,9 +257,9 @@ export class City {
   }
 
   /** The pieces that this eye sees, with their detail. */
-  private look(sight: Sight, piece: number, level: keyof typeof REACH): { piece: number; detail: Detail; away: number }[] {
+  private look(sight: Sight, piece: number, level: keyof typeof REACH): Seen[] {
     const [near, around, far] = REACH[level];
-    const seen: { piece: number; detail: Detail; away: number }[] = [];
+    const seen: Seen[] = [];
     for (const other of this.place.sees[piece]) {
       const [x, , z] = this.middles[other];
       const [dx, dz] = [x - sight.x, z - sight.z];
@@ -242,9 +269,8 @@ export class City {
       seen.push({ piece: other, detail: away < near ? 3 : away < around ? 2 : away < far ? 1 : 0, away });
     }
     // Over our share of the frame, the furthest ones lose a detail first.
-    const wet = this.wet ? 4 : 0;
-    const cost = ({ piece: one, detail }: typeof seen[number]) => {
-      const key = (one << 3) + wet + detail;
+    const cost = (one: Seen) => {
+      const key = this.keyOf(one);
       if (this.exact && !this.sizes.has(key)) this.make(this.draftOf(key));
       return this.sizes.get(key) ?? 0;
     };
@@ -260,8 +286,16 @@ export class City {
       one.detail--;
       total += cost(one);
     }
-    // Nothing left to lose, or too many calls in an open country: the furthest ones go.
-    while ((total > SHARE[level] || seen.length > (this.place.most ?? PIECES)) && seen.length > 1) total -= cost(seen.shift()!);
+    // Too many calls in an open country: the furthest ones go.
+    const calls = CALLS - 2 - (this.wet && this.options.road !== false ? 1 : 0) - landmarks.filter(({ from }) => from.includes(piece)).length;
+    while (seen.length > Math.min(this.place.most ?? PIECES, calls)) total -= cost(seen.shift()!);
+    // Nothing left to lose: the furthest ones keep only their road.
+    for (const one of seen.slice(0, -1)) {
+      if (total <= SHARE[level]) break;
+      total -= cost(one);
+      one.bare = true;
+      total += cost(one);
+    }
     return seen;
   }
 
@@ -269,8 +303,13 @@ export class City {
   private take(key: number, make: () => Draft): Made {
     let known = this.made.get(key);
     if (!known) {
-      this.hurried++;
-      known = this.make(make());
+      if (this.isBare(key)) this.hurriedBare++;
+      else this.hurried++;
+      // The one that is on its way is finished, not made twice: a second one with the same key would lose the slot of the first for ever.
+      const { draft } = this;
+      const started = draft?.key === key;
+      if (started) this.draft = null;
+      known = this.make(started ? draft! : make());
     }
     known.used = this.frame;
     return known;
@@ -278,26 +317,40 @@ export class City {
 
   /**
    * What is shown of these pieces, the furthest first: the right model or, while it is made, the nearest that is ready. A model that waits for the right one
-   * counts with its own weight: over the `room` that is left, the furthest pieces take a lighter one that is ready, then the plainest one, and go at the end.
+   * counts with its own weight. Over the `room` that is left, the furthest pieces take a lighter one that is ready; then one piece at most, the furthest that can,
+   * has its plainest model made at once; then the furthest ones keep only their road, without a hole in it. The nearest one always stays.
    */
-  private shown(seen: readonly { piece: number; detail: Detail }[], room: number): Made[] {
+  private shown(seen: readonly Seen[], room: number): Made[] {
     const plainest = (key: number) => this.take(key & ~3, () => this.draftOf(key & ~3));
     const ready = (key: number, steps: readonly number[]) => steps.map((step) => key + step).filter((one) => one >> 2 === key >> 2 && this.made.has(one));
     const weight = ({ key }: Made) => this.sizes.get(key)!;
-    const models = seen.map(({ piece, detail }) => {
-      const key = (piece << 3) + (this.wet ? 4 : 0) + detail;
-      const [best] = this.exact ? [key] : ready(key, [0, -1, 1, -2, 2, -3, 3]);
+    const models = seen.map((one) => {
+      const key = this.keyOf(one);
+      const [best] = this.exact || one.bare ? [key] : ready(key, [0, -1, 1, -2, 2, -3, 3]);
       return best === undefined ? plainest(key) : this.take(best, () => this.draftOf(best));
     });
     let total = models.reduce((sum, model) => sum + weight(model), 0);
-    for (const last of [false, true]) for (let i = 0; i < models.length && total > room; i++) {
-      const lighter = last ? plainest(models[i].key) : ready(models[i].key, [-1, -2, -3]).map((key) => this.made.get(key)!).find((one) => weight(one) < weight(models[i]));
-      if (!lighter) continue;
-      total += weight(lighter) - weight(models[i]);
-      lighter.used = this.frame;
-      models[i] = lighter;
+    const change = (i: number, other: Made) => {
+      total += weight(other) - weight(models[i]);
+      // What is not shown after all gives its slot back.
+      models[i].used = this.frame - 1;
+      other.used = this.frame;
+      models[i] = other;
+    };
+    for (let round = 0; round < 3; round++) for (let i = 0; i < models.length && total > room; i++) {
+      const lighter = ready(models[i].key, [-1, -2, -3]).map((key) => this.made.get(key)!).find((one) => weight(one) < weight(models[i]));
+      if (lighter) change(i, lighter);
     }
-    while (total > room && models.length > 1) total -= weight(models.shift()!);
+    const late = total > room ? models.findIndex((one) => (one.key & 3) > 0 && !this.made.has(one.key & ~3) && (this.sizes.get(one.key & ~3) ?? 0) < weight(one)) : -1;
+    if (late >= 0) {
+      const plain = plainest(models[late].key);
+      if (weight(plain) < weight(models[late])) change(late, plain);
+    }
+    for (let i = 0; i < models.length - 1 && total > room; i++) {
+      const bare = this.keyOf({ ...seen[i], bare: true });
+      const road = this.take(bare, () => this.draftOf(bare));
+      if (weight(road) < weight(models[i])) change(i, road);
+    }
     return models;
   }
 
@@ -307,7 +360,6 @@ export class City {
     const { level } = r3;
     this.frame++;
     this.wet = theme.road.wet !== null && (level === 'high' || level === 'medium');
-    const wet = this.wet ? 4 : 0;
     wanted.length = 0;
     const piece = this.pieceAt(s);
     const show = ({ key, model, slot, glows }: Made) => {
@@ -325,7 +377,7 @@ export class City {
     });
     always.push(this.take(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() })));
     const seen = this.look(sight, piece, level);
-    for (const { piece: other, detail } of seen) wanted.push((other << 3) + wet + detail);
+    for (const one of seen) wanted.push(this.keyOf(one));
     for (const model of this.shown(seen, SHARE[level] - LIGHTS - always.reduce((sum, { key }) => sum + this.sizes.get(key)!, 0))) show(model);
     always.forEach(show);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
@@ -334,7 +386,7 @@ export class City {
     const next = (piece + 1) % this.count;
     const [x, , z] = this.middles[next];
     const [lookX, , lookZ] = this.way(((next + 0.5) * path.length) / this.count);
-    for (const { piece: other, detail } of this.look({ x, z, lookX, lookZ, wide: sight.wide }, next, level)) wanted.push((other << 3) + wet + detail);
+    for (const one of this.look({ x, z, lookX, lookZ, wide: sight.wide }, next, level)) wanted.push(this.keyOf(one));
     this.work(performance.now() + (warm ? WORK.warm : WORK.race));
   }
 
