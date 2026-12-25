@@ -576,6 +576,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (icy) sum += 12 * (13 * row.items.length - 9 * row.trap!.cells.length);
     // A crate draws itself: at most 16 boxes with its rails and its drops, on the quay or on the water.
     else if (row.trap?.kind === 'crates') sum += row.trap.top ? 0 : 12 * 16 * row.trap.cells.length;
+    // So does the sleeper: 22 boxes for its head, fewer for the rest.
+    else if (row.trap?.kind === 'naps') sum += 12 * 22;
     else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own ? of(own) : 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
