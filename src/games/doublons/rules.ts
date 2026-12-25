@@ -3,6 +3,7 @@
 export const DIRS = ['up', 'down', 'left', 'right'] as const;
 export type Dir = (typeof DIRS)[number];
 export const MAX_RANK = 11;
+export const MAX_HISTORY = 3;
 
 export const LEVELS = {
   facile: { size: 5, target: 8, undos: 3 },
@@ -28,7 +29,7 @@ export interface TileAnim {
   readonly toRow: number;
   readonly toCol: number;
   readonly rank: number;
-  readonly kind: 'move' | 'merge' | 'spawn';
+  readonly kind: 'move' | 'merge' | 'absorbed' | 'spawn';
 }
 
 export interface StepResult {
@@ -50,11 +51,16 @@ export function nextRandom(rng: number): readonly [value: number, state: number]
 }
 
 /** Slides one line right (toward its last index), merging equal pairs at most once. */
-export function slideLineRight(line: readonly number[]): { line: number[]; gained: number; merges: number[]; moves: { from: number; to: number; rank: number; merged: boolean }[] } {
+export function slideLineRight(line: readonly number[]): {
+  line: number[];
+  gained: number;
+  merges: number[];
+  moves: { from: number; to: number; rank: number; kind: 'move' | 'merge' | 'absorbed' }[];
+} {
   const n = line.length;
   const out = Array<number>(n).fill(0);
   const merges: number[] = [];
-  const moves: { from: number; to: number; rank: number; merged: boolean }[] = [];
+  const moves: { from: number; to: number; rank: number; kind: 'move' | 'merge' | 'absorbed' }[] = [];
   let gained = 0;
   let write = n - 1;
   for (let i = n - 1; i >= 0; i--) {
@@ -62,18 +68,21 @@ export function slideLineRight(line: readonly number[]): { line: number[]; gaine
     if (rank === 0) continue;
     if (out[write] === 0) {
       out[write] = rank;
-      moves.push({ from: i, to: write, rank, merged: false });
+      moves.push({ from: i, to: write, rank, kind: 'move' });
     } else if (out[write] === rank && rank < MAX_RANK) {
       const next = rank + 1;
       out[write] = next;
       gained += 1 << next;
       merges.push(next);
-      moves.push({ from: i, to: write, rank, merged: true });
+      // Mark the stationary merge input so the pop phase draws only the upgraded stone.
+      const prev = moves[moves.length - 1];
+      if (prev) prev.kind = 'absorbed';
+      moves.push({ from: i, to: write, rank, kind: 'merge' });
       write--;
     } else {
       write--;
       out[write] = rank;
-      moves.push({ from: i, to: write, rank, merged: false });
+      moves.push({ from: i, to: write, rank, kind: 'move' });
     }
   }
   return { line: out, gained, merges, moves };
@@ -109,7 +118,7 @@ export function applySlide(cells: readonly number[], size: number, dir: Dir): { 
     for (const move of res.moves) {
       const [fromRow, fromCol] = cellAt(size, dir, line, move.from);
       const [toRow, toCol] = cellAt(size, dir, line, move.to);
-      anims.push({ fromRow, fromCol, toRow, toCol, rank: move.rank, kind: move.merged ? 'merge' : 'move' });
+      anims.push({ fromRow, fromCol, toRow, toCol, rank: move.rank, kind: move.kind });
     }
   }
   return { cells: next, changed, gained, merges, anims };
@@ -169,9 +178,18 @@ export function stepRound(state: RoundState, dir: Dir): StepResult | null {
   };
 }
 
-export function encodeSave(state: RoundState): string {
+function encodeState(state: RoundState): string {
   const cells = state.cells.map((v) => v.toString(36)).join('');
   return `v1/${state.level}/${state.size}/${state.score}/${state.undosLeft}/${state.reached ? 1 : 0}/${state.rng >>> 0}/${cells}`;
+}
+
+/** Encodes a round with up to three undo states appended after pipe separators. */
+export function encodeSave(state: RoundState, history: readonly RoundState[] = []): string {
+  const base = encodeState(state);
+  const limit = Math.min(MAX_HISTORY, LEVELS[state.level].undos, state.undosLeft);
+  if (limit === 0 || history.length === 0) return base;
+  const recent = history.slice(-limit);
+  return `${base}|${recent.map(encodeState).join('|')}`;
 }
 
 export function parseSave(text: string | undefined): RoundState | null {
@@ -189,6 +207,23 @@ export function parseSave(text: string | undefined): RoundState | null {
   const reached = reachedStr === '1';
   if (!cells.some((v) => v > 0) || (reached && !cells.some((v) => v >= cfg.target)) || !hasMoves(cells, cfg.size)) return null;
   return { level: level as LevelId, size: cfg.size, target: cfg.target, cells, score, undosLeft, reached, rng: rng >>> 0 };
+}
+
+/** Parses a saved round along with up to three undo history states when present. */
+export function parseRoundSave(text: string | undefined): { state: RoundState; history: RoundState[] } | null {
+  if (!text) return null;
+  const parts = text.split('|');
+  const state = parseSave(parts[0]);
+  if (!state) return null;
+  const limit = Math.min(MAX_HISTORY, LEVELS[state.level].undos);
+  if (parts.length - 1 > limit) return null;
+  const history: RoundState[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    const prev = parseSave(parts[i]);
+    if (!prev || prev.level !== state.level || prev.size !== state.size) return null;
+    history.push(prev);
+  }
+  return { state, history };
 }
 
 const snakeCache = new Map<number, number[][]>();

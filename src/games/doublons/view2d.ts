@@ -69,6 +69,8 @@ export function drawBoard2d(r: Renderer, layout: Layout, state: RoundState, anim
   r.rect(board.x, board.y, board.width, board.height, theme.dark ? FELT_NIGHT : FELT_DAY, roundOf(6));
   const well = theme.dark ? WELL_NIGHT : WELL_DAY;
   const { gap, cell, stride } = gridMetrics(layout, state.size);
+  const originX = board.x + gap + cell / 2;
+  const originY = board.y + gap + cell / 2;
   for (let row = 0; row < state.size; row++) {
     for (let col = 0; col < state.size; col++) {
       r.rect(board.x + gap + col * stride, board.y + gap + row * stride, cell, cell, well, roundOf(8));
@@ -80,8 +82,7 @@ export function drawBoard2d(r: Renderer, layout: Layout, state: RoundState, anim
     for (let i = 0; i < state.cells.length; i++) {
       const rank = state.cells[i];
       if (!rank) continue;
-      const [cx, cy] = cellCentre2d(layout, state.size, Math.floor(i / state.size), i % state.size);
-      drawStone2d(r, rank, cx, cy, cell);
+      drawStone2d(r, rank, originX + (i % state.size) * stride, originY + Math.floor(i / state.size) * stride, cell);
     }
     return;
   }
@@ -89,16 +90,21 @@ export function drawBoard2d(r: Renderer, layout: Layout, state: RoundState, anim
   const moveE = easeOut(slideT);
   const popScale = t < 0.65 ? 1 : 1 + 0.14 * Math.sin(((t - 0.65) / 0.35) * Math.PI);
   for (const a of anims) {
-    if (a.kind === 'spawn') continue;
-    if (a.kind === 'merge' && t >= 0.65) continue;
-    const [fx, fy] = cellCentre2d(layout, state.size, a.fromRow, a.fromCol);
-    const [tx, ty] = cellCentre2d(layout, state.size, a.toRow, a.toCol);
+    if (a.kind === 'spawn' || ((a.kind === 'merge' || a.kind === 'absorbed') && t >= 0.65)) continue;
+    const fx = originX + a.fromCol * stride;
+    const fy = originY + a.fromRow * stride;
+    const tx = originX + a.toCol * stride;
+    const ty = originY + a.toRow * stride;
     drawStone2d(r, a.rank, fx + (tx - fx) * moveE, fy + (ty - fy) * moveE, cell);
   }
   for (const a of anims) {
-    const [tx, ty] = cellCentre2d(layout, state.size, a.toRow, a.toCol);
-    if (a.kind === 'merge' && t >= 0.65) drawStone2d(r, a.rank + 1, tx, ty, cell, popScale);
-    if (a.kind === 'spawn' && t >= 0.4) drawStone2d(r, a.rank, tx, ty, cell, 0.25 + 0.75 * easeOut((t - 0.4) / 0.6));
+    if (a.kind === 'merge' && t >= 0.65) {
+      drawStone2d(r, a.rank + 1, originX + a.toCol * stride, originY + a.toRow * stride, cell, popScale);
+    }
+    if (a.kind === 'spawn' && t >= 0.4) {
+      const spawnScale = 0.25 + 0.75 * easeOut((t - 0.4) / 0.6);
+      drawStone2d(r, a.rank, originX + a.toCol * stride, originY + a.toRow * stride, cell, spawnScale);
+    }
   }
 }
 
@@ -126,26 +132,33 @@ export function drawHintArrow(r: Renderer, layout: Layout, dir: Dir): void {
 }
 
 export function drawOverlay(r: Renderer, layout: Layout, state: RoundState, hintDir: Dir | null, pressed: string | null, canUndo: boolean): void {
-  const { goal, buttons, side } = layout;
+  const { goal, buttons, side, btnFont, goalFont } = layout;
   const { theme } = r;
   r.rect(goal.x, goal.y, goal.width, goal.height, theme.raised, roundOf(10));
   r.rect(goal.x, goal.y, goal.width, goal.height, theme.borderStrong, roundOf(10, 1.5));
   if (side) {
-    drawStone2d(r, state.target, goal.x + goal.width / 2, goal.y + 30, 44);
-    const label = goal.width < 100 ? texts.goalTiny(state.target) : texts.goalShort(state.target);
-    r.text(label, goal.x + goal.width / 2, goal.y + 68, 13, theme.text, BOLD);
+    drawStone2d(r, state.target, goal.x + goal.width / 2, goal.y + 34, 48);
+    const label = goal.width < 140 ? texts.goalTiny(state.target) : texts.goalShort(state.target);
+    r.text(label, goal.x + goal.width / 2, goal.y + 80, goalFont, theme.text, BOLD);
   } else {
-    drawStone2d(r, state.target, goal.x + 28, goal.y + goal.height / 2, 34);
-    r.text(texts.goalShort(state.target), goal.x + 56, goal.y + goal.height / 2, 14, theme.text, BOLD_LEFT);
+    drawStone2d(r, state.target, goal.x + 28, goal.y + goal.height / 2, 38);
+    r.text(texts.goalShort(state.target), goal.x + 56, goal.y + goal.height / 2, goalFont, theme.text, BOLD_LEFT);
   }
   const undoLook = canUndo ? 'ready' : 'flat';
   const uy = drawButton(r, buttons.undo, undoLook, pressed === 'undo', false, 12);
-  r.text(`${texts.undo} (${state.undosLeft})`, buttons.undo.x + buttons.undo.width / 2, uy, 13, buttonInk(theme, undoLook), BOLD);
+  const undoInk = buttonInk(theme, undoLook);
+  const undoCx = buttons.undo.x + buttons.undo.width / 2;
+  if (side && buttons.undo.width < 132) {
+    r.text(texts.undo, undoCx, uy - btnFont * 0.58, btnFont, undoInk, BOLD);
+    r.text(`(${state.undosLeft})`, undoCx, uy + btnFont * 0.58, btnFont, undoInk, BOLD);
+  } else {
+    r.text(`${texts.undo} (${state.undosLeft})`, undoCx, uy, btnFont, undoInk, BOLD);
+  }
   const hy = drawButton(r, buttons.hint, 'strong', pressed === 'hint', false, 12);
-  r.text(texts.hintBtn, buttons.hint.x + buttons.hint.width / 2, hy, 14, buttonInk(theme, 'strong'), BOLD);
+  r.text(texts.hintBtn, buttons.hint.x + buttons.hint.width / 2, hy, btnFont, buttonInk(theme, 'strong'), BOLD);
   if (state.reached) {
     const fy = drawButton(r, buttons.finish, 'ready', pressed === 'finish', false, 12);
-    r.text(texts.finish, buttons.finish.x + buttons.finish.width / 2, fy, 13, buttonInk(theme, 'ready'), BOLD);
+    r.text(texts.finish, buttons.finish.x + buttons.finish.width / 2, fy, btnFont, buttonInk(theme, 'ready'), BOLD);
   }
   if (hintDir) drawHintArrow(r, layout, hintDir);
 }

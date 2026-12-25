@@ -13,24 +13,33 @@ export interface Layout {
   readonly buttons: Record<ButtonId, Rect>;
   /** True when buttons sit in the right column (wide layout). */
   readonly side: boolean;
+  readonly btnFont: number;
+  readonly goalFont: number;
 }
 
 export function layoutFor(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>, showFinish = false): Layout {
   const { width, height, wide } = shape;
   if (wide) {
-    const side = Math.min(448, height - 32, width - 176);
-    const bx = (width - side) / 2;
-    const by = (height - side) / 2;
-    const margin = bx;
-    const btnW = Math.max(76, Math.min(132, margin - 24));
-    const btnH = 68;
-    const btnX = bx + side + (margin - btnW) / 2;
-    const goalW = btnW;
-    const goalH = 88;
+    // Wide phones (568x320 -> 852x480, 740x360 -> 987x480) need 300 logical px on the left for the status banner.
+    const isFlatWide = width >= 850;
+    const traySide = isFlatWide
+      ? Math.min(width >= 920 ? 448 : 432, height - 32)
+      : Math.min(448, height - 32, width - 176);
+    const bx = isFlatWide ? Math.max(300, (width - traySide) / 2) : (width - traySide) / 2;
+    const by = (height - traySide) / 2;
+    const leftSpace = bx;
+    const rightSpace = width - (bx + traySide);
+    const btnW = Math.max(76, Math.min(148, rightSpace - 12));
+    const btnH = 72;
+    const btnX = bx + traySide + (rightSpace - btnW) / 2;
+    const goalW = isFlatWide ? Math.max(152, Math.min(220, leftSpace - 24)) : Math.max(76, Math.min(132, leftSpace - 24));
+    const goalH = 104;
+    const btnFont = isFlatWide ? 18 : Math.min(18, Math.max(14, Math.floor(btnW / 5.5)));
+    const goalFont = isFlatWide ? 18 : Math.max(14, Math.min(18, Math.floor(goalW / 8)));
     return {
-      width, height, wide, side: true,
-      board: { x: bx, y: by, width: side, height: side },
-      goal: { x: (margin - goalW) / 2, y: height - 16 - goalH, width: goalW, height: goalH },
+      width, height, wide, side: true, btnFont, goalFont,
+      board: { x: bx, y: by, width: traySide, height: traySide },
+      goal: { x: (leftSpace - goalW) / 2, y: height - 16 - goalH, width: goalW, height: goalH },
       buttons: {
         hint: { x: btnX, y: height - 16 - btnH, width: btnW, height: btnH },
         undo: { x: btnX, y: height - 30 - btnH * 2, width: btnW, height: btnH },
@@ -44,7 +53,7 @@ export function layoutFor(shape: Pick<GameShape, 'width' | 'height' | 'wide' | '
   const w = Math.floor((boardSide - gap * (count - 1)) / count);
   const y = 418;
   return {
-    width, height, wide, side: false,
+    width, height, wide, side: false, btnFont: 14, goalFont: 14,
     board: { x: 12, y: 66, width: boardSide, height: boardSide },
     goal: { x: 12, y: 12, width: boardSide, height: 44 },
     buttons: {

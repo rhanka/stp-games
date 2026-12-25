@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, freshObjects, press, tap } from '../../core/testing';
 import game from './index';
-import { buttonAt, layoutFor, VIEW } from './layout';
-import { bestDirection, DIRS, encodeSave, hasMoves, newRound, parseSave, slideLineRight, stepRound } from './rules';
-import { STONES } from './stones';
-import { FELT_DAY, FELT_NIGHT, WELL_DAY, WELL_NIGHT } from './view2d';
+import { buttonAt, layoutFor, UPRIGHT, VIEW } from './layout';
+import { applySlide, bestDirection, DIRS, encodeSave, hasMoves, MAX_HISTORY, newRound, parseRoundSave, parseSave, slideLineRight, stepRound } from './rules';
+import { PLINTH_SIZE, STONE_TARGET_3D, STONES } from './stones';
+import { drawBoard2d, FELT_DAY, FELT_NIGHT, WELL_DAY, WELL_NIGHT } from './view2d';
+import { PLINTH_DAY, PLINTH_NIGHT } from './view3d';
 
 describe('slideLineRight', () => {
   it('merges once per gesture, rightmost first, and caps at rank 11', () => {
@@ -114,6 +115,121 @@ describe('session and rendering', () => {
     expect(inst.status.value).toContain('Indice');
     inst.dispose();
   });
+
+  it('drops the second buffered direction when the first one is blocked', () => {
+    const start = 'v1/moyen/4/0/3/0/1/2345345645670890';
+    const base = parseSave(start)!;
+    const afterLeft = stepRound(base, 'left')!.state;
+    expect(stepRound(afterLeft, 'up')).toBeNull();
+    expect(stepRound(afterLeft, 'right')).not.toBeNull();
+    const afterDown = stepRound(afterLeft, 'down')!.state;
+    const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: start }));
+    press(inst, 'left');
+    press(inst, 'up');
+    press(inst, 'right');
+    advance(inst, 0.25);
+    expect(inst.status.value).toBe('Rien ne bouge par là.');
+    expect(parseRoundSave(inst.saves.value)!.state).toEqual({ ...afterLeft, undosLeft: 0 });
+    press(inst, 'down');
+    advance(inst, 0.25);
+    expect(parseRoundSave(inst.saves.value)!.state).toEqual({ ...afterDown, undosLeft: 0 });
+    inst.dispose();
+  });
+
+  it('keeps up to three undo states across resume and shows zero for legacy saves', () => {
+    const saved = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, seed: 1 }));
+    let moved = 0;
+    for (const dir of ['left', 'up', 'right', 'down', 'left', 'up'] as const) {
+      const before = saved.saves.value;
+      press(saved, dir);
+      advance(saved, 0.25);
+      if (saved.saves.value !== before) moved++;
+      if (moved >= 4) break;
+    }
+    expect(moved).toBe(4);
+    expect(saved.saves.value.split('|')).toHaveLength(1 + MAX_HISTORY);
+    const resumed = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: saved.saves.value }));
+    const beforeUndo = parseRoundSave(resumed.saves.value)!.state;
+    for (let i = 1; i <= MAX_HISTORY; i++) {
+      press(resumed, 'secondary');
+      expect(resumed.status.value).toBe('Geste annulé.');
+      expect(parseRoundSave(resumed.saves.value)!.state.undosLeft).toBe(beforeUndo.undosLeft - i);
+    }
+    const r = createRecordingRenderer(VIEW);
+    resumed.render(r);
+    expect(r.texts()).toContain('Annuler (0)');
+    const legacy = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/0/3/0/9/0000022000000000' }));
+    const lr = createRecordingRenderer(VIEW);
+    legacy.render(lr);
+    expect(lr.texts()).toContain('Annuler (0)');
+    press(legacy, 'secondary');
+    expect(legacy.status.value).toBe('Rien à annuler.');
+    saved.dispose();
+    resumed.dispose();
+    legacy.dispose();
+  });
+
+  it('draws only the upgraded stone during the merge pop phase', () => {
+    const res = applySlide([1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 4, 'right');
+    expect(res.anims.filter((a) => a.kind === 'merge')).toHaveLength(1);
+    expect(res.anims.filter((a) => a.kind === 'absorbed')).toHaveLength(1);
+    const r = createRecordingRenderer(VIEW);
+    drawBoard2d(r, UPRIGHT, { ...newRound('moyen', 1), cells: res.cells }, res.anims, 0.8);
+    expect(r.texts()).toEqual(['2']);
+  });
+
+  it('gives a hint with Enter, then finishes with it once the goal is reached, and says so', () => {
+    const keyRule = game.meta.rules.find((rule) => Array.isArray(rule) && rule[0] === '');
+    expect(keyRule).toBeDefined();
+    expect(Array.isArray(keyRule) ? keyRule[1] : '').toContain('Entrée');
+    expect(game.meta.tutorial![2].keys).toContain('Entrée');
+
+    const beforeGoal = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, seed: 2 }));
+    press(beforeGoal, 'primary');
+    expect(beforeGoal.outcome.value).toBeNull();
+    expect(beforeGoal.status.value).not.toBe(game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, seed: 2 })).status.value);
+    beforeGoal.dispose();
+
+    const won = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/512/3/1/9/9000000000000001' }));
+    press(won, 'primary');
+    expect(won.outcome.value).toMatchObject({ result: 'won', score: 512 });
+    won.dispose();
+  });
+
+  it('keeps readable label sizes, 44 px buttons, and clear tray placement across the four layouts', () => {
+    const sizes = [
+      [360, 480, false, 1, 0],
+      [768, 480, true, 800 / 480, 0],
+      [987, 480, true, 360 / 480, 225],
+      [852, 480, true, 320 / 480, 200],
+    ] as const;
+    for (const [w, h, wide, cssScale, minBoardX] of sizes) {
+      const inst = game.create(createTestContext({ meta: game.meta, options: { vue: '2d', niveau: 'moyen' }, prepared: 'v1/moyen/4/512/3/1/9/9000000000000001' }));
+      if (wide) inst.fit!({ width: w, height: h, wide: true, over: { left: 0, right: 0 } });
+      const layout = layoutFor({ width: w, height: h, wide, over: { left: 0, right: 0 } }, true);
+      expect(layout.board.x * cssScale).toBeGreaterThanOrEqual(minBoardX);
+      if (wide) {
+        expect(layout.buttons.hint.x).toBeGreaterThan(layout.board.x + layout.board.width);
+        expect(layout.buttons.undo.x).toBeGreaterThan(layout.board.x + layout.board.width);
+      }
+      for (const btn of Object.values(layout.buttons)) expect(btn.height * cssScale).toBeGreaterThanOrEqual(44);
+      const r = createRecordingRenderer({ width: w, height: h });
+      inst.render(r);
+      for (const call of r.calls) {
+        if (call.method !== 'text') continue;
+        const [label, , , size, , opts] = call.args;
+        if (label.startsWith('But :') || label.startsWith('Rang') || label.startsWith('Annuler') || label === '(0)' || label === 'Indice' || label === 'Terminer') {
+          expect(size * cssScale, `${w}x${h} ${label}`).toBeGreaterThanOrEqual(12);
+          const width = r.measureText(label, size, opts);
+          if (label === 'Indice') expect(width).toBeLessThanOrEqual(layout.buttons.hint.width);
+          else if (label === 'Terminer') expect(width).toBeLessThanOrEqual(layout.buttons.finish.width);
+          else if (label.startsWith('Annuler') || label === '(0)') expect(width).toBeLessThanOrEqual(layout.buttons.undo.width);
+          else expect(width).toBeLessThanOrEqual(layout.goal.width);
+        }
+      }
+      inst.dispose();
+    }
+  });
 });
 
 describe('contrast', () => {
@@ -136,5 +252,9 @@ describe('contrast', () => {
         expect(contrast(stone.crown, tray), `rank ${stone.rank} crown on tray`).toBeGreaterThanOrEqual(3);
       }
     }
+    expect(contrast(STONES[0].fill, PLINTH_DAY)).toBeGreaterThanOrEqual(3);
+    expect(contrast(STONES[0].fill, PLINTH_NIGHT)).toBeGreaterThanOrEqual(3);
+    expect(PLINTH_SIZE).toBeCloseTo(0.9, 5);
+    expect(STONE_TARGET_3D).toBeCloseTo(0.9 * 0.86, 5);
   });
 });

@@ -3,7 +3,10 @@ import type { GameContext, GameInstance, GameModule, Outcome } from '../../core/
 import { SceneRenderer } from '../../gl3d/renderer';
 import { drawBox } from './box';
 import { buttonAt, type ButtonId, layoutFor, UPRIGHT, VIEW, WIDE } from './layout';
-import { bestDirection, type Dir, encodeSave, LEVELS, type LevelId, newRound, parseSave, type RoundState, stepRound, type TileAnim } from './rules';
+import {
+  bestDirection, type Dir, encodeSave, LEVELS, type LevelId, newRound, parseRoundSave, parseSave,
+  type RoundState, stepRound, type TileAnim,
+} from './rules';
 import { texts } from './texts';
 import { drawBoard2d, drawOverlay } from './view2d';
 import { createTray3d } from './view3d';
@@ -16,7 +19,7 @@ function create(ctx: GameContext): GameInstance {
   const teaching = !!ctx.did;
   const chosenLevel: LevelId = ctx.options.niveau in LEVELS ? ctx.options.niveau as LevelId : 'moyen';
   const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const resumed = !teaching ? parseSave(ctx.prepared) : null;
+  const resumed = !teaching ? parseRoundSave(ctx.prepared) : null;
   let round: RoundState;
   const history: RoundState[] = [];
   if (teaching && ctx.prepared === 'undo') {
@@ -24,7 +27,13 @@ function create(ctx: GameContext): GameInstance {
     history.push(base);
     round = stepRound(base, 'left')?.state ?? base;
   } else if (resumed) {
-    round = resumed;
+    if (resumed.history.length > 0) {
+      round = resumed.state;
+      history.push(...resumed.history);
+    } else {
+      // Legacy saves lack undo history; show zero remaining undos so the button matches reality.
+      round = { ...resumed.state, undosLeft: 0 };
+    }
   } else {
     const tutorialStart = teaching ? parseSave(ctx.prepared) : null;
     round = tutorialStart ?? newRound(chosenLevel, Math.floor(ctx.random() * 4294967296) >>> 0);
@@ -41,8 +50,8 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(resumed ? texts.resumed : texts.start);
   const score = signal<number | null>(round.score);
   const outcome = signal<Outcome | null>(null);
-  const saves = signal(resumed ? encodeSave(round) : '');
-  const persist = () => { if (!teaching && !outcome.value) saves.value = encodeSave(round); };
+  const saves = signal(resumed ? encodeSave(round, history) : '');
+  const persist = () => { if (!teaching && !outcome.value) saves.value = encodeSave(round, history); };
 
   function finish(won: boolean): void {
     saves.value = '';
@@ -56,6 +65,7 @@ function create(ctx: GameContext): GameInstance {
     if (outcome.value) return;
     const res = stepRound(round, dir);
     if (!res) {
+      queue.length = 0;
       status.value = texts.blocked;
       ctx.sound?.('error');
       return;
@@ -152,7 +162,8 @@ function create(ctx: GameContext): GameInstance {
         if (event.phase !== 'down') return;
         cancelPointer();
         if (event.action === 'secondary') undo();
-        else if (event.action !== 'primary') enqueue(event.action);
+        else if (event.action === 'primary') { if (round.reached) finish(true); else askHint(); }
+        else enqueue(event.action);
         return;
       }
       if (event.type === 'swipe') {

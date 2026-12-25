@@ -37,9 +37,14 @@ function makeStone(rank: number, sides: number, phase: number, radius: number, c
   };
 }
 
+export const PLINTH_SIZE = 0.9;
+export const STONE_TARGET_3D = PLINTH_SIZE * 0.86;
+const STONE_HEIGHT = 0.22;
+
 /** Eleven distinct cut stones: growing side count, own colour, and written rank. */
 export const STONES: readonly StoneSpec[] = [
-  makeStone(1, 3, -Math.PI / 2, 0.41, 0xe6dfd3, true),
+  // Smoky slate quartz stands out clearly against the ivory plinth in 3D.
+  makeStone(1, 3, -Math.PI / 2, 0.41, 0x5d6e7e, false),
   makeStone(2, 4, -Math.PI / 2, 0.42, 0x94212e, false),
   makeStone(3, 5, -Math.PI / 2, 0.42, 0x1b498c, false),
   makeStone(4, 6, Math.PI / 6, 0.43, 0x115c3c, false),
@@ -58,10 +63,23 @@ export function stoneMesh(rank: number): Mesh {
   const index = Math.max(0, Math.min(STONES.length - 1, rank - 1));
   const cached = meshes[index];
   if (cached) return cached;
-  const { sides, phase, radius } = STONES[index];
-  const points: Point2[] = Array.from({ length: sides }, (_, i) => {
+  const { sides, phase } = STONES[index];
+  const raw: readonly Point2[] = Array.from({ length: sides }, (_, i) => {
     const angle = -phase + (i * Math.PI * 2) / sides;
-    return [Math.cos(angle) * radius, Math.sin(angle) * radius] as const;
+    return [Math.cos(angle), Math.sin(angle)] as const;
   });
-  return (meshes[index] = plate(points, 0.22, 0.085));
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of raw) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const fit = STONE_TARGET_3D / Math.max(maxX - minX, maxY - minY);
+  const points: Point2[] = raw.map(([x, y]) => [x * fit, y * fit] as const);
+  const bevel = sides === 3 ? 0.065 : 0.085;
+  return (meshes[index] = plate(points, STONE_HEIGHT, bevel));
 }
