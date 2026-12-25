@@ -7,7 +7,7 @@ import { type Level, type State, TILE, tileAt } from '../../platform';
 import type { Cues } from './cues';
 import type { Jet } from './breath';
 import { type Dive, diverOf, jetWater, seaOf, surfaceOf } from './dive';
-import { BACK, ball, chance, FRONT, WINDOW, windowAt, windowX } from './ruin3d';
+import { BACK, ball, chance, FRONT, WINDOW, windowAt, windowScale, windowX } from './ruin3d';
 import { LIGHT, spray, vents } from './spray';
 import { BRASS, faint, GOAL, INK, tone, VEIL } from './theme';
 
@@ -32,7 +32,7 @@ export function drawAsleep(r: Renderer3D, level: Level): void {
   const { width, height } = level;
   const solid = (x: number, y: number) => (tileAt(level, x, y) & TILE.solid) !== 0;
   r.push(); r.material('stone', 5); r.box(width / 2, height / 2, BACK - 0.2, width, height, 0.4, tone(INK.wall, 0.42), 0); r.pop();
-  r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.05); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
+  r.push(); r.translate(windowX(level), windowAt(level), BACK + 0.05); r.scale(windowScale(level), windowScale(level), 1); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
   for (const x of [5.2, 13.2]) r.box(x, height / 2, BACK + 0.1, 0.6, height, 0.4, tone(INK.wall, 0.55), 0);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!solid(x, y)) continue;
@@ -112,12 +112,14 @@ const water = (r: Renderer3D, x: number, w: number, low: number, top: number, ti
 /** The wall projects up to 0.08 m. Sink the brass into it and put the slot on its face. */
 export function drawVents(r: Renderer3D, jets: readonly Jet[]): void {
   vents(jets, (x, y, end, top, width, color) => {
-    const slot = color === INK.outline;
+    const brass = color === INK.bronze;
+    const depth = brass ? 0.05 : color === INK.outline ? 0.15 : 0.09;
     r.push();
-    r.translate((x + end) / 2, (y + top) / 2, BACK + (slot ? 0.15 : 0.05));
+    r.translate((x + end) / 2, (y + top) / 2, BACK + depth);
     r.rotateZ(Math.atan2(top - y, end - x));
-    if (!slot) { r.material('brass'); r.glow(BRASS.air); }
-    r.box(0, 0, 0, Math.hypot(end - x, top - y), width, slot ? 0.02 : 0.16, color, 0);
+    if (brass) { r.material('brass'); r.glow(BRASS.air); }
+    else if (color === INK.ledgeWet) r.material('stone');
+    r.box(0, 0, 0, Math.hypot(end - x, top - y), width, brass ? 0.16 : 0.02, color, 0);
     r.pop();
   });
 }

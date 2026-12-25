@@ -56,6 +56,28 @@ it.each(['calme', 'normal', 'vif'] as const)('gets the tablet after a missed jum
   expect(dive.state.taken[dive.level.marks.findIndex(({ name }) => name === 'piece')]).toBe(true);
 });
 
+it('fits the gallery window between the floors and left pillar, even below the well', () => {
+  const gallery = createDive(room, 'vif');
+  const well = createDive(ROOMS.find(r => r.id === 'puits')!, 'vif');
+  const size = { width: 320, height: 640 };
+  for (const dive of [gallery, well]) {
+    const frame = createFramer(16, dive.level.height);
+    frame.fit({ ...size, wide: false, over: { left: 0, right: 0 } });
+    const scene = createScene3D(dive, dive === well ? { below: gallery.level } : {});
+    const solid = new RecordingRenderer3D(size);
+    solid.record({ render3d: r => scene.draw(r, dive.state, frame.now, null, { ...size, x: 0, y: 0 }, size) });
+    const asleep = dive === well;
+    const glass = solid.shapes('cylinder').find(s => Math.abs(s.size[0] - (asleep ? 3.3 : 3.1)) < 0.001 && (s.position[1] < 0) === asleep)!;
+    const x = glass.position[0], y = glass.position[1] + (asleep ? gallery.level.height : 0);
+    // Include the far corner of each rotated stone and the wider pillar band.
+    const radius = glass.scale[0] * (asleep ? 1.65 : Math.hypot(1.81, 0.35));
+    expect(x - radius).toBeGreaterThan(1);
+    expect(x + radius).toBeLessThan(5.2 - 0.46);
+    expect(y - radius).toBeGreaterThan(8);
+    expect(y + radius).toBeLessThan(11);
+  }
+});
+
 it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i by %i in both views', (width, height) => {
   const size = { width, height };
   const dive = createDive(room, 'vif');
@@ -75,6 +97,13 @@ it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i b
       const mouths = solid.shapes('box').filter(({ position, color }) => Math.abs(position[2] - BACK - 0.05) < 1e-5 && color.every((c, i) => Math.abs(c - INK.bronze[i]) < 1e-5));
       expect(mouths).toHaveLength(4);
       for (const mouth of mouths) expect(mouth.material).toBe('brass');
+      const fans = solid.shapes('box').filter(({ position, color }) => Math.abs(position[2] - BACK - 0.09) < 1e-5 && color.every((c, i) => Math.abs(c - INK.ledgeWet[i]) < 1e-5));
+      expect(fans).toHaveLength(12);
+      for (const fan of fans) {
+        expect(fan.material).toBe('stone');
+        expect(fan.glow).toBe(0);
+        expect(fan.size[2]).toBeCloseTo(0.02);
+      }
       if (steps === 24) {
         for (const [i, call] of flat.calls.entries()) if (call.method === 'circle' && call.args[3] === INK.jet) {
           const outer = flat.calls[i - 1];
@@ -84,6 +113,13 @@ it.each([[320, 568], [740, 360], [1280, 800]])('shows the same four jets at %i b
         }
         const discs = solid.shapes('mesh').filter(({ position, color }) => Math.abs(position[2] - FRONT - 0.05) < 0.005 && color.every((c, i) => Math.abs(c - INK.outline[i]) < 1e-5));
         expect(discs).toHaveLength(16);
+        const rings = solid.shapes('mesh').filter(({ color }) => color.every((c, i) => Math.abs(c - INK.jet[i]) < 1e-5));
+        expect(rings).toHaveLength(16);
+        for (const ring of rings) {
+          const disc = discs.find(d => d.position[0] === ring.position[0] && d.position[1] === ring.position[1])!;
+          expect(ring.position[2]).toBeGreaterThan(disc.position[2]);
+          expect(disc.scale[0]).toBeGreaterThan(ring.scale[0]);
+        }
       }
       const jets = solid.shapes().filter(({ color }) => color.every((c, i) => Math.abs(c - INK.jet[i]) < 1e-5));
       expect(jets).toHaveLength(count);
