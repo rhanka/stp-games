@@ -133,7 +133,7 @@ describe('touch', () => {
     const wheel = createWheel();
     const [lx, ly] = centre('left');
     const [rx, ry] = centre('right');
-    const touch = (finger: number, phase: 'down' | 'up', x: number, y: number) =>
+    const touch = (finger: 0 | 1, phase: 'down' | 'up', x: number, y: number) =>
       wheel.input({ type: 'pointer', phase, x, y, finger });
 
     touch(0, 'down', lx, ly);
@@ -162,7 +162,7 @@ describe('touch', () => {
     const [lx, ly] = centre('left');
     const [dx, dy] = centre('drift');
     const [bx, by] = centre('bonus');
-    const touch = (finger: number, phase: 'down' | 'move' | 'up', x: number, y: number) =>
+    const touch = (finger: 0 | 1, phase: 'down' | 'move' | 'up', x: number, y: number) =>
       wheel.input({ type: 'pointer', phase, x, y, finger });
 
     touch(0, 'down', lx, ly);
