@@ -23,18 +23,18 @@ function hasRules(link: HTMLLinkElement): boolean {
 const isWaiting = () => !!notice?.isConnected;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The tries go with this entry of the history: a reload keeps them, another visit begins anew, and nothing stays on the device. */
+/** The tries go with this entry of the history: a reload keeps them, another visit begins anew, and the browser keeps them as long as the entry. */
 const tries = (): number => (history.state as { tries?: number } | null)?.tries ?? 0;
 function setTries(count: number) {
   try {
-    history.replaceState(count > 0 ? { tries: count } : null, '');
+    history.replaceState(count > 0 ? { tries: count } : null, '', location.href); // before 18, Safari takes '' for the address without its game
   } catch {
     // A browser that refuses it: what is read back then says so, and the page is not loaded again.
   }
 }
 
 /** Only once the browser has an answer for each file of index.html. src/start.ts says when it runs, and when a file that it asks for is missed. */
-const isMissed = () => styles().some((link) => !hasRules(link)) || (isWaiting() && root.dataset.start !== 'run');
+const isMissed = () => styles().some((link) => !hasRules(link)) || (isWaiting() && !['run', 'draw'].includes(root.dataset.start!));
 
 function askStyles() {
   for (const link of styles()) if (!hasRules(link)) link.replaceWith(link.cloneNode());
@@ -68,6 +68,7 @@ async function comes(): Promise<boolean> {
 let isTrying = false;
 async function tryAgain() {
   if (isTrying || document.readyState !== 'complete') return;
+  if (root.dataset.start === 'broken') return tell(); // a fault of the page itself, which the same page would have again
   if (!isMissed()) {
     // Once the page is there, the next failure has all its tries again.
     if (tries() > 0) setTimeout(() => !isWaiting() && setTries(0), 5000);

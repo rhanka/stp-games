@@ -131,10 +131,20 @@ At a first visit nothing is on the device yet, and a network that changes cuts s
 
 - `src/shell/firstLoad.ts`, a script that needs no other file. Once the browser has an answer for each file of `index.html`, it looks for a style sheet or a script that has not come. It then asks for all these files
   after 0.5 s, 2 s and 5 s, and loads the page again once they all answer: a script that failed stays failed in its page. The tries are counted in `history.state`, which
-  a reload keeps: three reloads is the most, and nothing is kept on the device. A browser that refuses to count gets no reload, only the notice. A page that is drawn is never loaded again, a round can be under way: its style sheet alone is asked for anew.
+  a reload keeps: three reloads is the most. The browser keeps that number with the history of the tab, on the device too when it restores its tabs; the site writes nothing else. A browser that refuses to count gets no reload, only the notice. A page that is drawn is never loaded again, a round can be under way: its style sheet alone is asked for anew.
 - The notice in `index.html`, "La page a du mal à s'ouvrir." with "Réessayer", in the language of the browser. That script shows it after the last try, or after 20 s when nothing was refused and the page is still awaited.
 - Without that script either, the notice comes by itself after 10 s: it is an SVG, hidden by its attribute `visibility`, that the element `<set>` shows (SMIL, the animation of SVG); `<switch>` with
-  `systemLanguage` picks the language, and its link has the address of the page. The security policy refuses a script or a style inline, and none of these.
+  `systemLanguage` picks the language, and its empty link loads the page again. The security policy refuses a script or a style inline, and none of these.
+
+A fault of the page itself, once all its files have come, gives the notice at once, and no reload: the same page would have it again (`src/main.tsx` puts the notice back when the first drawing fails).
+
+Not covered, without that script:
+
+- A style sheet or the first script that never answers: the browser paints nothing while it waits, so the notice cannot be seen, and the screen stays empty until the browser gives up on the file. A file that is refused does not do this.
+- The game in the address: the link opens the first page. With the script, the button keeps the game.
+- A slow load that ends well after 10 s can show the notice for a moment.
+- A screen reader may not announce the notice by itself, and the focus does not go to its link.
+- The French of a country that `systemLanguage` does not list gets English.
 
 The page takes the place of the notice when it is drawn. Nothing helps when `index.html` itself does not come at a first visit: the browser shows its own page. Neither do the tries begin again by themselves when the
 connection comes back after the notice: the button does it. The choice of language kept on the device is not read: the browser gives its own.

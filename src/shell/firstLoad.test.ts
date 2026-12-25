@@ -71,6 +71,16 @@ it('takes the word of the first script for a file that it asks for', async () =>
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
+it('says at once that the page has a fault of its own, and never loads it again by itself', async () => {
+  dataset.start = 'draw';
+  await load();
+  dataset.start = 'broken';
+  heard.get('startmissed')!();
+  expect(shown).toHaveBeenCalledWith('visibility', 'visible');
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect([asked.mock.calls.length, reload.mock.calls.length]).toEqual([0, 0]);
+});
+
 it('never loads the page again without the network, and shows the notice after the last try', async () => {
   asked.mockRejectedValue(new TypeError('Failed to fetch'));
   await load();
@@ -129,6 +139,6 @@ it('has its notice in index.html, hidden for 10 s, in both languages, with a lin
 
 it('needs no other file, and says nothing on the device', () => {
   expect(source).not.toMatch(/^import |import\(|localStorage|sessionStorage/m);
-  expect(main).toMatch(/place\.replaceChildren\(\);[^\n]*\nrender\(<Site \/>, place\);/);
-  expect(start).toContain("dataset.start = 'missed';\n  dispatchEvent(new Event('startmissed'));");
+  expect(main).toMatch(/place\.replaceChildren\(\);\ntry {\n  render\(<Site \/>, place\);\n} catch \(error\) {\n  place\.replaceChildren\(notice\);\n  throw error;/);
+  expect(start).toMatch(/dataset\.start = dataset\.start === 'draw' \? 'broken' : 'missed';[^\n]*\n  dispatchEvent\(new Event\('startmissed'\)\);/);
 });
