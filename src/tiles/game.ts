@@ -398,11 +398,18 @@ export function createTileGame(game: TileGame): GameModule {
       queue = [...steps];
       show(queue[0]);
       if (rules.pull) {
-        const step = queue[0];
-        queue = [];
-        settling = step.time;
-        if (!settling) s.t = 1;
-        land(step);
+        // The next touch needs the final state now. Only the last step settles.
+        while (queue.length) {
+          const step = queue.shift()!;
+          land(step);
+          if (!queue.length || isWon || s.lost) {
+            queue = [];
+            settling = step.time;
+            if (!settling) s.t = 1;
+            break;
+          }
+          show(queue[0]);
+        }
       }
       ctx.did?.(steps.some(({ counts }) => counts) ? 'move' : 'walk');
     };
@@ -509,18 +516,22 @@ export function createTileGame(game: TileGame): GameModule {
         return [x / size, y / size];
       }
       const p: [number, number, number] = [0, 0, 0];
-      pickGround(eye.camera, Math.max(0, Math.min(layout.width, x)), Math.max(0, Math.min(layout.height, y)), p, 0.25);
+      if (!pickGround(eye.camera, Math.max(0, Math.min(layout.width, x)), Math.max(0, Math.min(layout.height, y)), p, 0.25)) return null;
       return [p[0], p[2]];
     };
     let blocked = false;
     const pull = (x: number, y: number, release: boolean) => {
       if (!drag || !rules.pull || isWon) return;
-      const [a, b] = plane(drag.x, drag.y);
+      const origin = plane(drag.x, drag.y);
       // At a different depth the same screen x maps to another column.
       // Measure across the original row so a vertical pull has zero dx.
-      const [u] = plane(x, drag.y);
-      const [, v] = plane(drag.x, y);
-      const result = rules.pull(state, drag.cell, u - a, v - b);
+      const across = plane(x, drag.y);
+      const along = plane(drag.x, y);
+      if (!origin || !across || !along) {
+        drag.moved = true;
+        return;
+      }
+      const result = rules.pull(state, drag.cell, across[0] - origin[0], along[1] - origin[1]);
       drag.moved ||= Math.hypot(x - drag.x, y - drag.y) >= 9;
       if (!result) return;
       if (result.blocked && !blocked) bump(drag.cell);
