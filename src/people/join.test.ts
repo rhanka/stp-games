@@ -83,6 +83,20 @@ it('asks to sign in again when the return was too slow, on both screens, and nev
   expect(says()).toContain(texts.first);
 });
 
+it.each(['join', 'family'] as const)('has the words of a return when this browser keeps nothing: %s', async (screen) => {
+  const refuse = () => { throw new DOMException('No storage here', 'SecurityError'); };
+  vi.stubGlobal('sessionStorage', { getItem: refuse, setItem: refuse, removeItem: refuse });
+  await show(phone, screen);
+  click(link());
+  await show(phone, screen);
+  expect(names().slice(-2)).toEqual(['POST session', 'GET family']);
+  expect(says()).toContain(texts.why.nobody);
+  expect(says()).not.toContain(texts.first);
+  expect(says()).not.toContain(texts.choose.google);
+  expect(link().textContent).toBe(texts.signIn);
+  expect(alerts()).toEqual([]);
+});
+
 it('comes in on the page of the family too, with or without a memory', async () => {
   await show(phone, 'family');
   expect(names()).toEqual(['GET family']);
