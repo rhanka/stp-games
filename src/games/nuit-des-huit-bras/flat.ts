@@ -9,6 +9,7 @@ import { leanOf } from './rules';
 import { COLUMNS, ROWS } from './screens';
 import { blinks, INK, LARGE, markOf, shade } from './tones';
 import { placeMover, wayOf } from '../../platform';
+import { seenLevel } from './tide';
 import { FLOAT_RADIUS, SEA, type World } from './world';
 
 const GLOW = withAlpha(INK.flame, 0.5);
@@ -109,9 +110,16 @@ export function drawFlat(r: Renderer, world: World, frame: Frame): void {
   if (keeper.flame) flame(X(keeper.x + keeper.face * 0.62), Y(keeper.y - 0.72), unit * 0.26);
 
   // The sea, and the wave in its openings.
-  const top = (x: number) => Y(SEA + 0.12 * Math.sin(time * 1.6 + x * 0.05));
+  const sea = world.tide ? seenLevel(world.tide, still, time) : SEA;
+  const top = (x: number) => Y(sea + 0.12 * Math.sin(time * 1.6 + x * 0.05));
   for (let x = -400; x < width + 400; x += 60) r.poly([x, top(x), x + 60, top(x + 60), x + 60, height + 300, x, height + 300], WATER);
-  r.line(-400, Y(SEA), width + 400, Y(SEA), 2, INK.foam);
+  r.line(-400, Y(sea), width + 400, Y(sea), 2, INK.foam);
+  if (sea < SEA - 0.05) for (const { left: a, right: b, from: y0, to: y1 } of place.ledges) for (let x = a + 0.25; x < b; x += 0.5) {
+    // Foam where it laps on a step, drops on the next one.
+    const over = y0 + ((y1 - y0) * (x - a)) / (b - a) - sea;
+    if (over > -0.25 && over < 0.55) r.circle(X(x), Y(sea) - 2 + 2 * Math.sin(time * 3 + x * 2), 5, INK.foam);
+    else if (over < 0 && over > -1.5) r.circle(X(x), Y(sea + over + 0.35), 2.2, INK.foam);
+  }
   if (!still) for (let i = 0; i < 26; i++) {
     const [x, y] = [((i * 97.3 + time * 60) % (width + 60)) - 30, ((i * 53.7 + time * 520) % (height + 60)) - 30];
     r.line(x, y, x - 2.5, y + 13, 1, DROP);

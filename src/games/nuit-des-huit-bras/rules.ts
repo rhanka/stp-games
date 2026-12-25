@@ -82,7 +82,7 @@ export function blow(world: World, from = 0, sea = false): void {
 function stepStorm(world: World, random: () => number): number {
   const { place: { waves, screen, level }, state, pace, arms: { speed } } = world;
   const { floats, wave } = STORM[pace];
-  if (waves.length > 0) {
+  if (waves.length > 0 && !world.tide) {
     const before = world.swell;
     world.swell += DT * (before < 0 ? speed : 1);
     if (before < 0 && world.swell >= 0) world.news.push('swell');

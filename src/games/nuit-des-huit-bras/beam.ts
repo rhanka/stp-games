@@ -20,5 +20,10 @@ export function beamOf({ place, lit }: World, leg: (ax: number, ay: number, bx: 
 export const AFAR = 1.4;
 export const isAfar = ({ place, done }: World): boolean => place.screen.id === 'lantern' && done > AFAR;
 
-/** What later.ts brings. Without `afar`, the last screen stays in view, with all its lamps; without `flat`, a round in 2D is held by the shell. */
-export const LATER: { afar?: (r3: Renderer3D, camera: CameraRig, seconds: number) => void; flat?: (r: Renderer, world: World, frame: Frame) => void } = {};
+/** The sea that rises (tide.ts): its row, the row that it goes down to or 0, and whether it was said that it is near. */
+export interface Tide { level: number; down: number; told: boolean }
+/**
+ * What later.ts brings. Without `afar`, the last screen stays in view, with all its lamps; without `flat`, a round in 2D is held by the shell; without `tide`, the
+ * stair of the second night is that of the first one. `start` and `step` return what is to be said.
+ */
+export const LATER: { tide?: { start(world: World): string; step(world: World): string; draw(r3: Renderer3D, world: World): void }; afar?: (r3: Renderer3D, camera: CameraRig, seconds: number) => void; flat?: (r: Renderer, world: World, frame: Frame) => void } = {};

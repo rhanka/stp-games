@@ -1,5 +1,6 @@
 /** What a moment of the game is made of: read by both views, written by the rules alone. */
 import { createState, type Feel, FEEL, type State } from '../../platform';
+import type { Tide } from './beam';
 import { type Arms, createArms, type Pace } from './arms';
 import { type Place, readPlace } from './place';
 import { ROWS, SCREENS } from './screens';
@@ -29,6 +30,8 @@ export interface World {
   /** The gust: -1, 0 or 1, and its seconds, the sign first. */
   wind: number;
   blowing: number;
+  /** The sea that rises, in place of the waves; or none. */
+  tide: Tide | null;
   clock: number;
   /** A blow costs nothing before the first flame. */
   taught: boolean;
@@ -52,6 +55,6 @@ export function createWorld(index: number, pace: Pace, night = 0, lives = 3, sco
     keeper: { x: start.column + 0.5, y: start.row + 1, vx: 0, face: 1, stance: 'ground', flame: taught, dark: 0, safe: 0, stun: 0, hurled: false, way: 0 },
     arms: createArms(screen, pace, 1 + night * 0.15, taught),
     lit: lamps.map(() => false), oil: oil.map(() => true), warm: screen.arms.map(() => 0), jumped: new WeakSet(),
-    crest: SEA, swell: -4, wind: 0, blowing: -8, clock: 0, taught, lives, score, done: -1, news: [],
+    crest: SEA, swell: -4, wind: 0, blowing: -8, tide: null, clock: 0, taught, lives, score, done: -1, news: [],
   };
 }

@@ -9,13 +9,15 @@ import { createHands } from './controls';
 import { FLAT, fieldOf, type Frame, frameOf, VIEW } from './frame';
 import { drawHud } from './hud';
 import { comeBack, LIVES, stepWorld } from './rules';
-import { isWon, type Kept, lampsOf, NIGHTS, read, write, writeNext } from './save';
+import { isWon, type Kept, lampsOf, NIGHTS, read, rises, write, writeNext } from './save';
 import { ROWS, SCREENS } from './screens';
 import { createSounds } from './sounds';
 import { texts } from './texts';
 import { createScene } from './view3d';
 import { createWorld, type World } from './world';
 
+/** Seconds that a stair kept with its sea waits for later.ts, at the most. */
+const WAIT = 4;
 /** Seconds of the picture once a screen is lit, then of the last one. */
 const AFTER = [2.2, 6] as const;
 
@@ -99,6 +101,8 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
   /** The device is being judged in its first frames: nothing goes meanwhile, two seconds at the most. */
   let looking = false;
   let held = 0;
+  /** A kept stair waits for its sea. */
+  let wait = 0;
   const follow = (y: number) => {
     seen = y;
     frame = frameOf(shape, seen);
@@ -118,6 +122,12 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
     status.value = texts.begin[id];
     if (kept && isWon(kept)) [world.done, status.value] = [0, texts.shining];
     bring();
+    // Its sea or its waves: a stair keeps those that it has begun with, even when the file comes later.
+    wait = 0;
+    if (rises(index, night) && (!kept || kept.tide)) {
+      if (LATER.tide) status.value = LATER.tide.start(world);
+      else if (kept) wait = WAIT;
+    }
     chapter.value = { name: night > 0 ? `${texts.screens[id]}, ${texts.night(night + 1).toLowerCase()}` : texts.screens[id], count: `${index + 1}/${SCREENS.length}` };
     goal = world.keeper.y;
     follow(world.keeper.y);
@@ -192,9 +202,17 @@ function create({ options, random, sound, prepared, later }: GameContext): GameI
         hands.settle();
         return;
       }
+      if (wait > 0) {
+        wait = file === 'coming' ? wait - dt : 0;
+        if (LATER.tide) [status.value, wait] = [LATER.tide.start(world), 0];
+        hands.settle();
+        return;
+      }
       stepWorld(world, hands.ask(world), random);
+      const words = LATER.tide?.step(world);
       sounds(world.news);
       tell();
+      if (words) status.value = words;
       keep();
       hint.value = told();
       score.value = world.score;

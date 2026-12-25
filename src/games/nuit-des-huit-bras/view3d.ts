@@ -544,6 +544,7 @@ export function createScene(): Scene {
       }
 
       drawMoving(r3, world, time);
+      LATER.tide?.draw(r3, world);
       for (const state of arms.states) {
         if (reachOf(reach, place, state, time)) drawArm(r3, reach, eyeAt);
         if (state.phase === 'sign') omen(r3, place, state, clock);
@@ -572,7 +573,7 @@ export function createScene(): Scene {
       // It breaks on the foot of the tower.
       const [centre, radius, back] = girth(place);
       r3.material('water', 2);
-      for (let i = 0; i < 34; i++) {
+      for (let i = 0; i < (world.tide && world.tide.level < SEA ? 0 : 34); i++) {
         // Flat patches that swell and sink, and a few drops thrown up.
         const [turn, beat] = [-1.35 + i * 0.082, Math.sin(time * 1.5 + (i % 7) * 1.9)];
         const out = radius + 0.3 + (i % 3) * 0.35 + beat * 0.15;
