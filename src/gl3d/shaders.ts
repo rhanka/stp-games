@@ -169,7 +169,7 @@ vec3 wallAt() {
 }
 vec3 shownWall(vec3 c) { return backShape.y > 0.5 ? develop(c) : c; }
 
-// Less than one step of noise, against bands in soft gradients: with these two steps, pixels that are close together get numbers spread evenly from 0 to 1.
+// Less than one step of noise, against bands in soft gradients. The two steps make waves about 2 pixels long, too fine to be seen: over blocks of 8 pixels the error is smaller than with chance, in a gradient as in a soft shadow.
 float grit() {
   return (fract(dot(gl_FragCoord.xy, sqrt(vec2(2.0, 3.0)))) - 0.5) / 255.0;
 }

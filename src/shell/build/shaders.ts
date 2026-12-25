@@ -2,10 +2,10 @@
 import type { Plugin } from 'vite';
 
 /**
- * The same file for the browser, without any comment. Lines stay lines: the renderer reads the names of the uniforms line by line. No text of the file holds `//`.
+ * The same file for the browser, without any comment. Lines stay lines: the renderer reads the names of the uniforms line by line. What comes first counts: a `/*` or a `//` between quotes stays, and so does what follows a `/*` in a comment of one line.
  * Two signs of `+` and `-` stay apart, since `a - -b` is not `a--b`, and so do the words of a line that starts with `#`, where a space parts the name from its value.
  */
-export const withoutNotes = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/[ \t]*\/\/.*$/gm, '').replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n')
+export const withoutNotes = (code: string) => code.replace(/('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\/\*[\s\S]*?\*\/|[ \t]*\/\/.*$/gm, '$1').replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n')
   .replace(/^(?!.*#).*$/gm, (line) => line.replace(/ *([*/=<>?:,;{}()|&!]) */g, '$1').replace(/(?<![-+]) *([-+]) *(?![-+ ])/g, '$1'));
 
 /**
@@ -23,8 +23,8 @@ export function shortened(code: string): string {
     .replace(/(?<=[;{}])\n/g, ''));
 }
 
-/** Files with some whole shaders among their code: only these are made lean. shaders.test.ts finds a file that is missing here. */
-export const AMONG_CODE = ['/src/gl/renderer.ts', '/src/gl3d/fluid.ts', '/src/gl3d/scaled.ts'];
+/** Files with some whole shaders among their code: only these are made lean. shaders.test.ts finds a file that is missing here. No path between quotes: e2e/graph.ts would take it for a use of the file by every page. */
+export const AMONG_CODE = /\/src\/(gl\/renderer|gl3d\/(fluid|scaled))\.ts$/;
 /** A shader from its first line to its last one. */
 const WHOLE = /`#version[^`]*`/g;
 
@@ -36,7 +36,7 @@ export function leanShaders(): Plugin {
     enforce: 'pre',
     transform(code, id) {
       if (id.endsWith('/src/gl3d/shaders.ts')) return { code: withoutNotes(code), map: null };
-      if (AMONG_CODE.some((file) => id.endsWith(file))) return { code: code.replace(WHOLE, withoutNotes), map: null };
+      if (AMONG_CODE.test(id)) return { code: code.replace(WHOLE, withoutNotes), map: null };
       return id.endsWith('/src/shell/catalogue/solidShaders.ts') ? { code: shortened(withoutNotes(code)), map: null } : null;
     },
   };
