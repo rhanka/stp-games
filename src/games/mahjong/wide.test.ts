@@ -277,4 +277,23 @@ describe('table scenery, props and budget', () => {
     expect(pt[0]).toBeGreaterThan(plan.tray.x + plan.tray.width);
     expect(pt[1]).toBeLessThan(buttonRect('undo', plan).y);
   });
+
+  it('clears a held button press on layout change and reuses cached prop spots', () => {
+    const portrait = FOUR_SCREENS[0];
+    const tablet = FOUR_SCREENS[3];
+    const game = module.create(createTestContext({ meta, options: { plateau: 'nid', tuiles: 'images', vue: '2d' } }));
+    game.fit!(portrait.shape);
+    const shuffle = buttonRect('shuffle', planBoard(portrait.shape));
+    const x = shuffle.x + shuffle.width / 2;
+    const y = shuffle.y + shuffle.height / 2;
+    const before = game.status.value;
+    game.input({ type: 'pointer', phase: 'down', x, y });
+    game.fit!(tablet.shape);
+    game.input({ type: 'pointer', phase: 'up', x, y });
+    expect(game.status.value).toBe(before);
+
+    const bounds = boundsOf('montagne');
+    expect(lampSpot(bounds)).toBe(lampSpot(bounds));
+    expect(cupSpot(bounds)).toBe(cupSpot(bounds));
+  });
 });

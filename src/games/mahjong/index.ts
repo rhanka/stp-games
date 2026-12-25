@@ -101,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   function fit(shape: GameShape): void {
+    gesture = pressed = null;
     plan = planBoard(shape);
     frame = fitBoard(layout.slots, solid ? LOOK_3D : LOOK_2D, plan);
     view3d?.resize(frame);

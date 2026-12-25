@@ -72,16 +72,43 @@ const RAIL_SHADOW_STOPS: readonly Color[] = [
   [0.06, 0.04, 0.02, 0.1],
   [0.06, 0.04, 0.02, 0.12],
 ];
+const OUTER_SHADOW_SCALES = [1] as const;
 const OUTER_SHADOW_STOP: readonly Color[] = [[0.06, 0.04, 0.02, 0.11]];
+
+interface CachedSpots {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly lamp: readonly [x: number, z: number];
+  readonly cup: readonly [x: number, z: number];
+}
+const spotCache = new Map<string, CachedSpots>();
+
+function spotsOf(bounds: TableBounds): CachedSpots {
+  let spots = spotCache.get(bounds.key);
+  if (!spots || spots.minX !== bounds.minX || spots.maxX !== bounds.maxX || spots.minZ !== bounds.minZ || spots.maxZ !== bounds.maxZ) {
+    spots = {
+      minX: bounds.minX,
+      maxX: bounds.maxX,
+      minZ: bounds.minZ,
+      maxZ: bounds.maxZ,
+      lamp: [bounds.minX - TRAY_PAD - RAIL_WIDTH - 0.95, Math.max(bounds.minZ + 2.2, bounds.maxZ - 1.15)],
+      cup: [bounds.maxX + TRAY_PAD + RAIL_WIDTH + 0.88, bounds.minZ + 1.8],
+    };
+    spotCache.set(bounds.key, spots);
+  }
+  return spots;
+}
 
 /** Lower-left spot for the brass table lamp, outside the tray and clear of the page message. */
 export function lampSpot(bounds: TableBounds): readonly [x: number, z: number] {
-  return [bounds.minX - TRAY_PAD - RAIL_WIDTH - 0.95, Math.max(bounds.minZ + 2.2, bounds.maxZ - 1.15)];
+  return spotsOf(bounds).lamp;
 }
 
 /** Upper-right spot for the porcelain teacup on its saucer, outside the tray and above the buttons. */
 export function cupSpot(bounds: TableBounds): readonly [x: number, z: number] {
-  return [bounds.maxX + TRAY_PAD + RAIL_WIDTH + 0.88, bounds.minZ + 1.8];
+  return spotsOf(bounds).cup;
 }
 
 interface Pt2 { readonly x: number; readonly z: number }
@@ -628,16 +655,20 @@ export function drawTableEffects(
   drawStraightShadow(r3, shadowQuad, cx, innerY, cz - ihd, 0.13, innerW, -Math.PI / 2, RAIL_SHADOW_SCALES, RAIL_SHADOW_STOPS);
   drawStraightShadow(r3, shadowQuad, cx, innerY, cz + ihd, 0.2, innerW, Math.PI / 2, RAIL_SHADOW_SCALES, RAIL_SHADOW_STOPS);
   // Subtle outer contact shadows grounding the walnut tray on the wood tabletop.
-  drawStraightShadow(r3, shadowQuad, cx + ohw, outerY, cz, 0.16, innerD + 2 * RAIL_WIDTH, 0, [1], OUTER_SHADOW_STOP);
-  drawStraightShadow(r3, shadowQuad, cx - ohw, outerY, cz, 0.1, innerD + 2 * RAIL_WIDTH, Math.PI, [1], OUTER_SHADOW_STOP);
-  drawStraightShadow(r3, shadowQuad, cx, outerY, cz - ohd, 0.16, innerW + 2 * RAIL_WIDTH, Math.PI / 2, [1], OUTER_SHADOW_STOP);
-  drawStraightShadow(r3, shadowQuad, cx, outerY, cz + ohd, 0.1, innerW + 2 * RAIL_WIDTH, -Math.PI / 2, [1], OUTER_SHADOW_STOP);
+  drawStraightShadow(r3, shadowQuad, cx + ohw, outerY, cz, 0.16, innerD + 2 * RAIL_WIDTH, 0, OUTER_SHADOW_SCALES, OUTER_SHADOW_STOP);
+  drawStraightShadow(r3, shadowQuad, cx - ohw, outerY, cz, 0.1, innerD + 2 * RAIL_WIDTH, Math.PI, OUTER_SHADOW_SCALES, OUTER_SHADOW_STOP);
+  drawStraightShadow(r3, shadowQuad, cx, outerY, cz - ohd, 0.16, innerW + 2 * RAIL_WIDTH, Math.PI / 2, OUTER_SHADOW_SCALES, OUTER_SHADOW_STOP);
+  drawStraightShadow(r3, shadowQuad, cx, outerY, cz + ohd, 0.1, innerW + 2 * RAIL_WIDTH, -Math.PI / 2, OUTER_SHADOW_SCALES, OUTER_SHADOW_STOP);
   r3.pop();
 
   if (!showProps || (level !== 'high' && level !== 'medium')) return;
 
-  const [lx, lz] = lampSpot(bounds);
-  const [tx, tz] = cupSpot(bounds);
+  const lamp = lampSpot(bounds);
+  const cup = cupSpot(bounds);
+  const lx = lamp[0];
+  const lz = lamp[1];
+  const tx = cup[0];
+  const tz = cup[1];
 
   // Soft round shader shadows at the foot of the lamp and saucer, with zero polygon edges.
   r3.shadow(lx + 0.09, TABLE_Y + 0.0025, lz - 0.07, 1.38, 1.38);
