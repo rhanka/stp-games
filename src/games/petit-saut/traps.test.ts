@@ -6,7 +6,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { createFlatView, createPortraits } from './view';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
+  carry, cartAt, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
 import { createStage, HEIGHTS } from './stage';
@@ -857,6 +857,15 @@ describe('the crates of the harbour', () => {
     expect([trapAhead(world), requestHop(world, 'up')]).toEqual([null, 'started']);
     run(world, 1);
     expect([requestHop(world, 'left'), afloat(world), world.hog.row]).toEqual(['blocked', [], 1]);
+    // The words are true there: nothing can be pushed from the quay.
+    expect(trapAhead(world)).toBe('deep');
+    const other = standing(6);
+    requestHop(other, 'up');
+    Object.assign(other.hog, { row: 1, x: 3, next: null });
+    expect(trapAhead(other)).toBe('aside');
+    other.hog.x = 6;
+    expect(trapAhead(other)).toBe('raft');
+    for (const texts of [fr, en]) for (const key of ['crate', 'raft', 'deep', 'aside'] as const) expect(texts.trapNow[key].length, texts.trapNow[key]).toBeLessThanOrEqual(38);
     run(world, 1);
     requestHop(world, 'up');
     run(world, 0.3);
@@ -890,9 +899,22 @@ describe('the crates of the harbour', () => {
     expect([fast.hog.row, fast.end]).toEqual([3, null]);
   });
 
+  it('forget the hop that waits when a belt carries the hero to another column, and never push another crate for it', () => {
+    const belt: Lane = { kind: 'path', velocity: 1.2, loop: 18, items: [], ice: false, belt: true, haste: 1 };
+    for (const [from, row] of [[1.55, 2], [2.3, 1]] as const) {
+      const [quay, water] = dock();
+      const world = worldWith(belt, { ...quay, trap: { ...quay.trap!, cells: [2, 3].map((column) => ({ column, at: 0, across: true })) } }, water);
+      Object.assign(world.hog, { row: 1, x: from });
+      expect([requestHop(world, 'up'), requestHop(world, 'up')]).toEqual(['pushed', 'queued']);
+      run(world, 0.6);
+      expect([world.hog.row, world.hog.next, world.tally.pushes, world.end]).toEqual([row, null, 1, null]);
+      expect((world.rows[3] as Lane).items.map(({ at }) => at - 3)).toEqual([2]);
+    }
+  });
+
   it.each(PACES)('leave a way on from every place that one can reach, whatever has been pushed and in whatever order: %s', (pace) => {
     const { course } = dataOf('port');
-    let [met, useless] = [0, 0];
+    let [met, useless, roads] = [0, 0, 0];
     for (let seed = 1; seed <= 25; seed++) {
       const world = createWorld(createRandom(seed), pace, course);
       ensureRows(world, 260);
@@ -916,45 +938,89 @@ describe('the crates of the harbour', () => {
             { ...water, items: floats.map((column) => ({ at: column + 3, size: 1, cargo: 0, dive: null })) },
           ];
         };
-        /** Every place that one hop, or one push, leads to. [0] before, 1 the quay, 2 the water, 3 behind it. */
-        const next = ([place, x, pushed]: readonly [number, number, number]): [number, number, number][] => {
-          const [quay, sea] = on(pushed);
-          const found: [number, number, number][] = [];
-          const add = (to: number, column: number | null) => { if (column !== null) found.push([to, column, pushed]); };
-          const carried = (column: number) => (logAt(sea, column, 50) ? column : null);
-          const here = place === 0 ? before : quay;
-          // On a lane of traffic, every column is a start already.
-          if (place === 1 || (place === 0 && here.kind === 'meadow')) for (const side of ['left', 'right'] as const) add(place, hopTarget(here, x, side, 50));
-          if (place === 0) {
-            const crate = trap.cells.findIndex(({ column }, i) => column === x && !((pushed >> i) & 1));
-            if (crate >= 0) found.push([0, x, pushed | (1 << crate)]);
-            else add(1, hopTarget(quay, x, 'up', 50));
-          } else if (place === 1) {
-            add(2, carried(x));
-            add(0, before.kind === 'meadow' ? hopTarget(before, x, 'down', 50) : null);
-          } else {
-            for (const side of [-1, 1]) if (x + side >= 0 && x + side < COLUMNS) add(2, carried(x + side));
-            add(1, hopTarget(quay, x, 'down', 50));
-            if (goals.includes(x)) found.push([3, x, pushed]);
+        /** Where one stands on a lane of traffic after that, or null when it is not safe. */
+        const stands = (lane: Lane, x: number, since: number, until: number): number | null => {
+          for (let time = since; ; time += 0.05) {
+            if (lane.kind === 'path' ? cartAt(lane, x, time, 0.1) : !logAt(lane, x, time, 0)) return null;
+            if (time >= until) return x;
+            x = Math.min(COLUMNS - 1, Math.max(0, x + carry(lane, time, time + 0.05)));
           }
-          return found;
         };
-        const starts = before.kind === 'meadow' ? parts(before) : columns;
-        const from = new Map<string, Set<string>>();
-        const waiting: [number, number, number][] = starts.map((x) => [0, x, 0]);
-        const seen = new Set(waiting.map(String));
-        for (const place of waiting) {
-          for (const to of place[0] === 3 ? [] : next(place)) {
-            if (!from.has(String(to))) from.set(String(to), new Set());
-            from.get(String(to))!.add(String(place));
-            if (!seen.has(String(to))) { seen.add(String(to)); waiting.push(to); }
+        const cycle = cycleOf(row);
+        for (const now of before.kind === 'meadow' ? [0, 0.3, 0.55, 0.8].map((share) => share * cycle) : [0]) {
+          /** Every place that one hop, or one push, leads to. [0] before, 1 the quay, 2 the water, 3 behind it. */
+          const next = ([place, x, pushed]: readonly [number, number, number]): [number, number, number][] => {
+            const [quay, sea] = on(pushed);
+            const found: [number, number, number][] = [];
+            const add = (to: number, column: number | null) => { if (column !== null) found.push([to, column, pushed]); };
+            const carried = (column: number) => (logAt(sea, column, now) ? column : null);
+            const here = place === 0 ? before : quay;
+            // On a lane of traffic, every column is a start already.
+            if (place === 1 || (place === 0 && here.kind === 'meadow')) for (const side of ['left', 'right'] as const) add(place, hopTarget(here, x, side, now));
+            if (place === 0) {
+              const crate = trap.cells.findIndex(({ column }, i) => column === x && !((pushed >> i) & 1));
+              if (crate >= 0) found.push([0, x, pushed | (1 << crate)]);
+              else add(1, hopTarget(quay, x, 'up', now));
+            } else if (place === 1) {
+              add(2, carried(x));
+              add(0, before.kind === 'meadow' ? hopTarget(before, x, 'down', now) : null);
+            } else {
+              for (const side of [-1, 1]) if (x + side >= 0 && x + side < COLUMNS) add(2, carried(x + side));
+              add(1, hopTarget(quay, x, 'down', now));
+              if (goals.includes(x)) found.push([3, x, pushed]);
+            }
+            return found;
+          };
+          const starts = before.kind === 'meadow' ? parts(before) : columns;
+          const from = new Map<string, Set<string>>();
+          const waiting: [number, number, number][] = starts.map((x) => [0, x, 0]);
+          const seen = new Set(waiting.map(String));
+          for (const place of waiting) {
+            for (const to of place[0] === 3 ? [] : next(place)) {
+              if (!from.has(String(to))) from.set(String(to), new Set());
+              from.get(String(to))!.add(String(place));
+              if (!seen.has(String(to))) { seen.add(String(to)); waiting.push(to); }
+            }
           }
+          // Back from the other side: every place seen is on a way.
+          const good = [...seen].filter((place) => place.startsWith('3'));
+          const back = new Set(good);
+          for (const place of good) for (const one of from.get(place) ?? []) if (!back.has(one)) { back.add(one); good.push(one); }
+          const lost = [...seen].filter((place) => !back.has(place));
+          if (before.kind === 'meadow') {
+            expect(lost, where).toEqual([]);
+            continue;
+          }
+          // From a road or a river, one goes back to it when there is room, at any time of the cycle, then along it, pushes what is there, and in again.
+          roads++;
+          const steps = Math.round(cycle / 0.25);
+          const step = cycle / steps;
+          const escapes = (x: number, pushed: number): boolean => {
+            const list: [number, number, number][] = [];
+            const known = new Set<string>();
+            const add = (at: number | null, turn: number, others: number) => {
+              const key = at === null ? '' : `${Math.round(at * 5)} ${turn % steps} ${others}`;
+              if (at === null || known.has(key)) return;
+              known.add(key);
+              list.push([at, turn % steps, others]);
+            };
+            const hop = (from: number, way: 'down' | 'left' | 'right', turn: number, others: number) => {
+              const to = hopTarget(before, from, way, turn * step);
+              if (to !== null) add(stands(before, to, turn * step + HOP_TIME, (turn + 1) * step), turn + 1, others);
+            };
+            for (let turn = 0; turn < steps; turn++) hop(x, 'down', turn, pushed);
+            for (const [at, turn, others] of list) {
+              const column = Math.round(at);
+              const crate = trap.cells.findIndex((cell, i) => cell.column === column && !((others >> i) & 1));
+              // One more crate in the water closes nothing: the way known with fewer of them is still there.
+              if (crate < 0 && Array.from({ length: others + 1 }, (_, fewer) => fewer).some((fewer) => (fewer & others) === fewer && back.has(String([1, column, fewer])))) return true;
+              add(stands(before, at, turn * step, (turn + 1) * step), turn + 1, crate < 0 ? others : others | (1 << crate));
+              for (const way of ['left', 'right'] as const) hop(at, way, turn, others);
+            }
+            return false;
+          };
+          expect(lost.map((place) => place.split(',').map(Number)).filter(([place, x, pushed]) => place > 0 && !escapes(x, pushed)), where).toEqual([]);
         }
-        // Back from the other side: every place seen is on a way.
-        const good = [...seen].filter((place) => place.startsWith('3'));
-        const back = new Set(good);
-        for (const place of good) for (const one of from.get(place) ?? []) if (!back.has(one)) { back.add(one); good.push(one); }
-        if (before.kind === 'meadow') expect([...seen].filter((place) => !back.has(place)), where).toEqual([]);
         if (trap.cells.some(({ column }) => !goals.includes(column))) useless++;
         // The planner agrees, with what comes before and behind, for each set of crates already in the water.
         let [first, last] = [at, at];
@@ -971,6 +1037,7 @@ describe('the crates of the harbour', () => {
     expect(met).toBeGreaterThan(20);
     // Some crates lead in front of something: there is a choice.
     expect(useless).toBeGreaterThan(5);
+    expect(roads).toBeGreaterThan(3);
   });
 
   it.each(PACES)('always give way when one stands behind them, and what closes the way in front or behind is a thing that one sees: %s', (pace) => {

@@ -257,6 +257,8 @@ export interface World {
     next: Direction | null;
     /** The same hop asked twice while in the air: the first one can turn a turnstile, and the second one goes in. */
     again?: boolean;
+    /** The column behind the crate that `next` waits for. */
+    behind?: number;
   };
   flight: Flight | null;
   giant: Giant | null;
@@ -437,7 +439,7 @@ export function toldRow({ hog, rows }: World): Row {
 }
 
 /** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'shade' | 'lit' | 'thick' | 'gone' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | null {
   const { hog, time } = world;
   const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -450,7 +452,9 @@ export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | '
   }
   if (trap.kind === 'crates') {
     const crate = trap.cells.find(({ column }) => column === x);
-    return !crate ? null : crate.across ? 'crate' : 'raft';
+    if (crate) return crate.across ? 'crate' : 'raft';
+    // From the quay, nothing can be pushed any more: open water, and a crate floats somewhere else, or not yet.
+    return !trap.top ? null : trap.cells.length > 0 ? 'aside' : 'deep';
   }
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
@@ -1040,6 +1044,7 @@ export function requestHop(world: World, direction: Direction): HopResult {
     if (toRow !== hog.row && isLeaving(to, Math.round(hog.x), world.time)) {
       hog.bump = null;
       hog.next = direction;
+      hog.behind = Math.round(hog.x);
       return 'queued';
     }
     if (toRow !== hog.row && to.kind !== 'meadow' && isAcross(to.trap, Math.round(hog.x))) {
@@ -1352,7 +1357,8 @@ export function stepWorld(world: World, dt: number): void {
     if (row.kind !== 'meadow') hog.x = clamp(hog.x + carry(row, world.time - dt, world.time), 0, LAST);
     hog.sun = warmed(row, hog.x, world.time, hog.sun, dt);
     settle(world, false);
-    // The crate has left the quay: the hop that was asked behind it goes on.
+    // The crate has left the quay: the hop that was asked behind it goes on. Where a belt has carried the hero to another column, it is forgotten.
+    if (Math.round(hog.x) !== hog.behind) hog.next = null;
     const { next } = hog;
     if (next && !world.end && !isLeaving(rowAt(world, hog.row + 1), Math.round(hog.x), world.time)) {
       hog.next = null;
