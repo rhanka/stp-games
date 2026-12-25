@@ -469,10 +469,10 @@ describe('the two views', () => {
   });
 
   it('handles later.ts arriving mid-round without throwing or double-counting', () => {
-    const saved = { make: FLAT.make, sounds: FLAT.sounds, dust: FLAT.dust, show: FLAT.show };
+    const saved = { make: FLAT.make, sounds: FLAT.sounds, dust: FLAT.dust, show: FLAT.show, lamps: FLAT.lamps };
     try {
       const twin = open({ vue: '3d' }, 9);
-      FLAT.make = FLAT.sounds = FLAT.dust = FLAT.show = undefined;
+      FLAT.make = FLAT.sounds = FLAT.dust = FLAT.show = FLAT.lamps = undefined;
       const game = open({ vue: '3d' }, 9);
       for (const one of [game, twin]) {
         press(one, 'primary');
@@ -480,11 +480,12 @@ describe('the two views', () => {
       }
       const flat = createRecordingRenderer(meta.view);
       game.render(flat);
-      new RecordingRenderer3D(meta.view).record(game);
+      const before = new RecordingRenderer3D(meta.view).record(game);
       Object.assign(FLAT, saved);
       for (const one of [game, twin]) advance(one, 1);
       game.render(flat);
-      new RecordingRenderer3D(meta.view).record(game);
+      const after = new RecordingRenderer3D(meta.view).record(game);
+      expect(after.stats().still).toBeGreaterThan(before.stats().still);
       expect([game.score.value, game.status.value]).toEqual([twin.score.value, twin.status.value]);
     } finally {
       Object.assign(FLAT, saved);
