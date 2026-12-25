@@ -46,6 +46,18 @@ it.each(['2d', '3d'])('answers a touch on the water with the advice of the level
   expect(g.status.value).not.toBe(before);
 });
 
+it('keeps the words of a hint when the water is touched', () => {
+  const g = game.create(createTestContext({ meta: game.meta, options: { partie: 'chemin', vue: '2d' } }));
+  const { hint } = upright.buttons;
+  tap(g, hint.x + hint.width / 2, hint.y + hint.height / 2);
+  advance(g, 2);
+  const shown = g.status.value;
+  expect(shown).toContain('Suis la flèche');
+  tap(g, game.meta.view.width / 2, game.meta.view.height / 2);
+  advance(g, 0.4);
+  expect(g.status.value).toBe(shown);
+});
+
 it('deals the first daily harbour on day zero and can finish it by hints', () => {
   expect(days).toBe(DAYS);
   const date = vi.spyOn(Date.prototype, 'toLocaleDateString').mockReturnValue('1970-01-01');
