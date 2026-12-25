@@ -264,7 +264,7 @@ export class City {
     } while (performance.now() < until);
   }
 
-  /** The pieces that this eye sees, with their detail. */
+  /** The pieces that this eye sees, with their detail: the furthest first, and the one under the kart last. */
   private look(sight: Sight, piece: number, level: keyof typeof REACH): Seen[] {
     const [near, around, far] = REACH[level];
     const seen: Seen[] = [];
@@ -294,6 +294,9 @@ export class City {
       one.detail--;
       total += cost(one);
     }
+    // The piece under the kart comes last, so that it always stays whole: the eye is behind, and at first the piece before is nearer to it.
+    const under = seen.findIndex((one) => one.piece === piece);
+    if (under >= 0) seen.push(...seen.splice(under, 1));
     // Too many calls in an open country: the furthest ones go.
     const calls = CALLS - 2 - (this.wet && this.options.road !== false ? 1 : 0) - landmarks.filter(({ from }) => from.includes(piece)).length;
     while (seen.length > Math.max(1, Math.min(this.place.most ?? PIECES, calls))) total -= cost(seen.shift()!);
@@ -327,7 +330,7 @@ export class City {
    * What is shown of these pieces, the furthest first: the right model or, while it is made, the nearest that is ready. A model that waits for the right one
    * counts with its own weight. Over the `room` that is left, the furthest pieces take a lighter one that is ready; then one piece at most, the furthest that can,
    * has its plainest model made at once; then the furthest ones keep only their road, without a hole in it. When even that is over our
-   * share with the lights that really show, `lit` for the others and `lights` for a model, the furthest ones go. The nearest one always stays.
+   * share with the lights that really show, `lit` for the others and `lights` for a model, the furthest ones go. The last one, under the kart, always stays.
    */
   private shown(seen: readonly Seen[], room: number, lit: number, lights: (model: Made) => number): Made[] {
     const plainest = (key: number) => this.take(key & ~3, () => this.draftOf(key & ~3));
@@ -340,7 +343,10 @@ export class City {
       const held = this.exact ? undefined : this.stood.get(one.piece);
       if (held && this.frame - held.lighter < HOLD && (held.key & 4) === (key & 4)) {
         const model = this.made.get(held.key);
-        if (model && weight(model) <= (this.sizes.get(key) ?? Infinity)) return this.take(held.key, () => this.draftOf(held.key));
+        // Nobody knows yet what a model weighs that was never made: then the details tell which one is lighter.
+        const size = this.sizes.get(key);
+        const lighter = model && (size === undefined ? !one.bare && (held.key & 3) <= (key & 3) : weight(model) <= size);
+        if (lighter) return this.take(held.key, () => this.draftOf(held.key));
       }
       const [best] = this.exact || one.bare ? [key] : ready(key, [0, -1, 1, -2, 2, -3, 3]);
       return best === undefined ? plainest(key) : this.take(best, () => this.draftOf(best));

@@ -5,6 +5,7 @@ import type { Level } from '../gl3d/quality';
 import { Scene } from '../gl3d/scene';
 import { type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
+import type { Mason } from './mason';
 import { markRoad } from './mark';
 import { type Path, pathOf } from './path';
 import type { Place } from './place';
@@ -14,6 +15,7 @@ import { PARIS } from './places/paris';
 import { PARIS_BACK } from './places/parisBack';
 import { PARIS_POINTS } from './places/parisPoints';
 import { PASS } from './places/pass';
+import { ground } from './street';
 import type { Theme } from './theme';
 import { ALPENGLOW } from './themes/alpenglow';
 import { BELLE_EPOQUE } from './themes/belleEpoque';
@@ -282,32 +284,39 @@ describe('the slots of the models', () => {
   });
 });
 
-it('lets the furthest pieces go, and never the nearest, in a place that is too heavy even at its plainest', () => {
-  const least = createCity(BEACH, SUNNY, pathOf(BEACH.knots));
-  const heaviest = Math.max(...BEACH.sees.map((_, piece) => least.build(piece, 0).model.indices.length / 3));
-  // A horizon that leaves room for one piece, and for next to nothing beside it.
-  const faces = Math.floor((SHARE.low - 1700 - heaviest - 100) / 2);
-  const place: Place = { ...BEACH, landmarks: [], far: ({ m }) => {
-    m.base = [0, 0, 0];
+it('sees from each piece of a place that piece itself', () => {
+  for (const { id, sees } of [PARIS, PARIS_BACK, BEACH, JUNGLE, PASS]) sees.forEach((seen, piece) => expect(seen, `${id}, ${piece}`).toContain(piece));
+});
+
+it('lets the furthest pieces go, and never the one under the kart, in a place that is too heavy even at its plainest', () => {
+  const sheet = (m: Mason, high: number, faces: number) => {
+    m.base = [0, high, 0];
     m.use('matte');
-    for (let i = 0; i < faces; i++) m.face([1, 1, 1], [0, 1, 0], [i, 900, 0], [i + 1, 900, 0], [i + 1, 900, 1], [i, 900, 1]);
-  } };
+    for (let i = 0; i < faces; i++) m.face([1, 1, 1], [0, 1, 0], [i, high, 0], [i + 1, high, 0], [i + 1, high, 1], [i, high, 1]);
+  };
+  // Each piece weighs its road and the same 3,000 triangles, and the horizon leaves room for one of them, not for the road of another beside it.
+  const heavy: Place = { ...BEACH, landmarks: [], build: (site) => [() => ground(site), () => sheet(site.m, 100, 1500)] };
+  // The clouds of the theme would weigh too, beside that horizon.
+  const theme: Theme = { ...SUNNY, sky: () => {} };
+  const least = createCity(heavy, theme, pathOf(BEACH.knots));
+  const heaviest = Math.max(...BEACH.sees.map((_, piece) => least.build(piece, 0).model.indices.length / 3));
+  const place: Place = { ...heavy, far: ({ m }) => sheet(m, 900, Math.floor((SHARE.low - heaviest - 20) / 2)) };
   const line = pathOf(place.knots);
   let clock = 0;
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('performance', { now: () => (clock += 1000) });
-  const [city, frame] = [createCity(place, SUNNY, line), watched(place, 'low')];
-  const inner = city as unknown as { shown: (seen: { piece: number }[], ...rest: unknown[]) => unknown[] };
+  const [city, frame] = [createCity(place, theme, line), watched(place, 'low')];
+  const inner = city as unknown as { shown: (seen: unknown[], ...rest: unknown[]) => unknown[] };
   const look = vi.spyOn(inner, 'shown');
   let gone = 0;
-  for (let s = 0; s < line.length; s += 96) for (let i = 0; i < 12; i++) {
+  const count = place.sees.length;
+  // In the first metres of a piece, where the one before is nearer to the eye, then in its middle.
+  for (let piece = 0; piece < count; piece++) for (const share of [0.03, 0.5]) for (let i = 0; i < 6; i++) {
+    const s = Math.ceil(((piece + share) * line.length) / count);
     const { triangles, shown } = frame(city, line, s, true);
     expect(triangles, `${s} m`).toBeLessThanOrEqual(SHARE.low);
-    // The pieces in sight, the furthest first.
-    const seen = look.mock.lastCall![0];
-    const { piece } = seen.at(-1)!;
-    gone = Math.max(gone, seen.length - [...shown.keys()].filter((one) => one < place.sees.length).length);
-    expect(shown.has(piece), `${s} m: the nearest piece shows`).toBe(true);
+    gone = Math.max(gone, look.mock.lastCall![0].length - [...shown.keys()].filter((one) => one < count).length);
+    expect(shown.has(piece), `${s} m: the road under the kart shows`).toBe(true);
   }
   expect(gone, 'pieces that had to go').toBeGreaterThan(0);
 });
