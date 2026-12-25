@@ -39,12 +39,12 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   }
   const { width: W, height: H, over } = shape;
   const pad = 8, frame = 8;
-  const rw = W >= 680 ? 104 : W >= 620 ? 92 : W >= 540 ? 92 : 88;
-  const bx = W >= 680 ? 225 : W >= 620 ? 225 : W >= 540 ? 104 : 78;
+  const rw = W >= 680 ? 104 : W >= 620 ? 88 : W >= 540 ? 88 : 84;
+  const bx = W >= 680 ? 232 : W >= 620 ? 225 : W >= 540 ? Math.max(185, Math.ceil(W * 0.31)) : 78;
   const rx = W - rw - 6;
   const tw = Math.max(240, rx - bx - 8);
-  const th = H - 12;
-  const ty = 6;
+  const th = H - 24;
+  const ty = 12;
   const tray: Rect = { x: bx, y: ty, width: tw, height: th };
   const velvet: Rect = { x: bx + frame, y: ty + frame, width: tw - frame * 2, height: th - frame * 2 };
   const ly = Math.min(Math.max(over.left + 8, 190), H - 166);
