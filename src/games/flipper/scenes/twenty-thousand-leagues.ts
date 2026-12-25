@@ -530,7 +530,7 @@ export function twentyThousandLeagues(world: World): Scenery {
   /** The glass of the lock and the light of the surface, made at the first frame that needs them: without the lights of the scene, then with them. */
   const glasses: Mesh[] = [];
   const shafts: Mesh[] = [];
-  const salonLamp = { at: [-0.4, 2, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
+  const salonLamp = { at: [-0.4, 2.35, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
   const pearlLamp = { at: [-2.95, 0.9, 6.7] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.7 };
 
   const show = {
