@@ -16,7 +16,7 @@ export const lighthouse: World = {
   beats: 3,
   key: 'B',
   mode: 'minor',
-  gain: 0.55,
+  gain: 0.45,
   tracks: {
     reeds: { instrument: 'organ', gain: 0.32, pan: -0.1 },
     pipe: { instrument: 'hollow', gain: 0.34, pan: 0.15 },
@@ -107,7 +107,7 @@ export const lighthouse: World = {
       chords: 'G | A | D | D',
       lines: {
         reeds: 'G5e B5 D6 D6 B5 G5 | A5e C#6 E6 C#6q. | D6e A5 F#5 D6q. | [F#5 A5 D6]h.',
-        horn: '[G4 B4 D5]q. [G4 B4 D5] | [A4 C#5 E5]q. [A4 C#5 E5] | [F#4 A4 D5]e [F#4 A4 D5] [F#4 A4 D5] [F#4 A4 D5]q. | [F#4 A4 D5]h.',
+        horn: '[G4 D5]q. [G4 D5] | [A4 E5]q. [A4 E5] | [F#4 A4]e [F#4 A4] [F#4 A4] [F#4 A4]q. | [F#4 A4]h.',
         bass: 'G2q. B2 | A2q. C#3 | D3q. A2 | D2h.',
       },
       plays: { drum: 'X..X..|X..X..|XxxX..|X', snare: '...X..|...X..|...xXX|X', crash: '.|.|.|X' },
