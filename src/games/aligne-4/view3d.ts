@@ -152,7 +152,7 @@ export function createView3D(sceneNow: () => Scene, skin?: Skin): View3D {
   const drawFrame = (r3: Renderer3D, aimed: number | null) => {
     r3.push();
     r3.material(skin?.grid.material ?? 'enamel');
-    drawGrid(r3, COLUMNS, skin?.grid.color ?? FRAME, skin?.hollow ?? SLIT, Math.cos(camera.camera.pose.yaw) < 0 ? 1 : -1);
+    drawGrid(r3, COLUMNS, skin?.grid.color ?? FRAME, skin?.hollow ?? SLIT, Math.cos(camera.camera.pose.yaw) < 0 ? 1 : -1, !!skin);
     for (let column = 0; column < COLUMNS; column++) {
       r3.push();
       if (column === aimed) r3.glow(MARK_GLOW);

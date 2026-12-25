@@ -2,6 +2,7 @@
  * The frame with its forty-two holes, and the discs that slide in it, one unit per cell. As in 2D, one side carries a ring and the other a
  * cross, in relief on both faces: they are told apart without the colour, from the front and from behind.
  */
+import { mix } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { type Point2, lathe, plate } from '../../gl3d/shapes';
 import type { Material } from '../../gl3d/materials';
@@ -10,6 +11,7 @@ import { ROWS, type Player } from './rules';
 
 const hex = (value: number): Color => [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1];
 
+const BLACK = hex(0);
 /** Smaller than the discs: they are held in the thickness of the frame. */
 const HOLE = 0.41;
 export const RADIUS = 0.45;
@@ -88,9 +90,13 @@ export function drawDisc3D(r3: Renderer3D, player: Player, { body, mark, line }:
 }
 
 /** The plate of the grid, its foot at height 0. `far` is the face away from the eye, 1 or -1 along z: a thin panel closes the holes there. */
-export function drawGrid(r3: Renderer3D, columns: number, color: Color, hollow: Color, far: number): void {
+export function drawGrid(r3: Renderer3D, columns: number, color: Color, hollow: Color, far: number, even = false): void {
   const last = (columns - 1) / 2;
-  r3.box(0, HEAD / 2, far * (DEPTH / 2 - 0.06), columns + SIDE, HEAD - 0.1, 0.05, hollow, 0);
+  r3.push();
+  // Its light is its own: a shadow of the frame would be cut into large steps there.
+  if (even) r3.glow(3);
+  r3.box(0, HEAD / 2, far * (DEPTH / 2 - 0.06), columns + SIDE, HEAD - 0.1, 0.05, even ? mix(hollow, BLACK, 0.5) : hollow, 0);
+  r3.pop();
   for (let i = 0; i < columns - 1; i++) r3.mesh(web(), i + 0.5 - last, 0, 0, color);
   r3.mesh(end(), last, 0, 0, color);
   r3.push();
