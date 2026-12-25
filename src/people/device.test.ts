@@ -67,23 +67,24 @@ it('keeps the digits on the screen when a look fails, and says it', async () => 
   service.state.weather = 'cut';
   await pass(3000);
   expect(shown()).toBe(digits);
-  expect(alerts()).toEqual([texts.why.away]);
+  expect(alerts()).toEqual([texts.noNewDigits]);
   service.state.weather = 'fine';
   await pass(3000);
   expect(alerts()).toEqual([]);
 });
 
-it.each<Weather>(['503', 'page', 'cut', 'silent'])('says that the service does not answer when the host has closed it: %s', async (weather) => {
+it.each<Weather>(['503', 'page', 'cut', 'silent'])('tells a child to try again later when the host has closed the service: %s', async (weather) => {
   service.state.weather = weather;
   await show(tablet, 'device');
   if (weather === 'silent') await pass(8000);
-  expect(alerts()).toEqual([texts.why.away]);
+  expect(alerts()).toEqual([texts.noNewDigits]);
   service.state.weather = 'fine';
   await press(texts.retry);
   expect(shown()).toMatch(/^\d{6}$/);
 });
 
-it.each([429, 404])('tells a child to try again later when too many devices wait: %i', async (status) => {
+// 429 and 404: too many devices wait.
+it.each([429, 404, 403, 500, 502, 503])('tells a child to try again later when no digits come: %i', async (status) => {
   service.state.next.set('POST devices', status);
   await show(tablet, 'device');
   expect(alerts()).toEqual([texts.noNewDigits]);

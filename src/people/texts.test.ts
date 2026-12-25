@@ -25,6 +25,21 @@ it('keeps a French sign with its word, and says « vous »', () => {
   }
 });
 
+it('says « vous » to no child: the device page has other words for each failure', () => {
+  const code = sources['./Device.tsx'];
+  // The one page of it that an adult reads, on their own device.
+  const names = [...new Set([...code.matchAll(/\btexts\.(\w+)/g)].map(([, name]) => name))].filter((name) => name !== 'ofAdult');
+  expect(names).toContain('noNewDigits');
+  const heard = [...flat(Object.fromEntries(names.map((name) => [name, fr[name as keyof typeof fr]]))), ['.why.closed', fr.why.closed]];
+  for (const [name, text] of heard) expect(text, name).not.toMatch(/\bvous\b|\bvo(s|tre)\b|\p{L}ez\b/iu);
+  // `Trouble` has the words of an adult: it is there once, with those of a child in their place.
+  expect(code.match(/<Trouble\b[^>]*>/g)).toEqual(['<Trouble why={why} words={{ away: texts.noNewDigits }} />']);
+});
+
+it('promises nothing to families on how their data is protected', () => {
+  for (const [name, text] of [...flat(fr), ...flat(en)]) expect(text, name).not.toMatch(/illisible|chiffré|protég|nobody can read|encrypt|protect|après 7|after 7/i);
+});
+
 it('never says that somebody has a nickname or an account, nor that somebody had agreed', () => {
   for (const [name, text] of [...flat(fr), ...flat(en)]) expect(text, name).not.toMatch(/existe|exist|pas de compte|no account|aviez|had accepted|had agreed/i);
 });

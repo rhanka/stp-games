@@ -32,6 +32,9 @@ const digitsOrOwner = (isRestart: boolean): Promise<Answer<Seen>> => inTime(asyn
   return given.ok ? { ...given, value: { at: 'digits', given: given.value } } : given;
 });
 
+/** A child reads this: one sentence for every failure, whether the service has answered or not. */
+const Failed = ({ why }: { why: 'closed' | 'away' | null }) => <Trouble why={why} words={{ away: texts.noNewDigits }} />;
+
 export function Device() {
   const [state, setState] = useState<State>({ at: 'loading' });
   const [isOver, setOver] = useState(false);
@@ -70,10 +73,9 @@ export function Device() {
 
   if (state.at === 'loading') return <Page key="loading" title={texts.device}><p role="status">{texts.wait}</p></Page>;
   if (state.at === 'failed') {
-    // A child can read this. `many` and `no`: too many devices wait, or the service opens none for now.
     return (
       <Page key="failed" title={texts.device}>
-        <Trouble why={state.why === 'closed' || state.why === 'many' || state.why === 'no' ? state.why : 'away'} words={{ no: texts.noNewDigits, many: texts.noNewDigits }} />
+        <Failed why={state.why === 'closed' ? 'closed' : 'away'} />
         <Main icon="again" onClick={() => void start()}>{texts.retry}</Main>
       </Page>
     );
@@ -92,7 +94,7 @@ export function Device() {
   return (
     <Page key="digits" title={texts.device}>
       {isOver ? <p role="status">{texts.over}</p> : <><p>{texts.showThem}</p><Shown digits={state.given.digits} /><p>{texts.until(hourOf(until))} {texts.firstAdult}</p></>}
-      <Trouble why={isAway ? 'away' : null} />
+      <Failed why={isAway ? 'away' : null} />
       {isOver ? <Main icon="again" onClick={() => void start()}>{texts.newDigits}</Main> : <Chip icon="again" onClick={() => void start()}>{texts.newDigits}</Chip>}
     </Page>
   );
