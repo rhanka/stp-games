@@ -19,7 +19,7 @@ const MANY = 1000;
 /** Whether this one may write now. Each has a stock that fills again with time. */
 export function createPace(clock: Clock, most: number, everyMs: number) {
   const stocks = new Map<string, { left: number; at: number }>();
-  const now = (stock: { left: number; at: number }) => Math.min(most, stock.left + (clock.now() - stock.at) / everyMs);
+  const now = (stock: { left: number; at: number }) => Math.min(most, stock.left + Math.max(0, clock.now() - stock.at) / everyMs);
   return (key: string): boolean => {
     if (stocks.size > MANY) for (const [one, stock] of stocks) if (now(stock) >= most) stocks.delete(one);
     const left = now(stocks.get(key) ?? { left: most, at: clock.now() });

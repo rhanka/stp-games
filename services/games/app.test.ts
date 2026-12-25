@@ -1,6 +1,6 @@
 // The service on a real port of this machine: cookies, origin, journal, and the WebSocket of Node as the device.
 import { once } from 'node:events';
-import { get, type IncomingMessage } from 'node:http';
+import { get, type IncomingMessage, request as ask } from 'node:http';
 import { type AddressInfo, connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { build, type Rolldown } from 'vite';
@@ -15,6 +15,7 @@ import { room } from '../../src/games/aligne-4/online/room';
 import { createSeat } from '../../src/games/aligne-4/online/seat';
 import { createApp, STARTED } from './app';
 import { AGAIN } from './copies';
+import { createPace } from './limits';
 import { TIMES } from './rounds';
 import { trialPage } from './trial/page';
 import { createPeople, withdrawAll } from './trial/people';
@@ -349,7 +350,7 @@ it('lets the accounts of cluster-mesh hear a no and what closes while the store 
     return { statuses, heard: heard.splice(0) };
   };
   const waits = [
-    'connections', 'connections/accept', 'connections/confirm', 'connections/accept/', '%63onnections/confirm', 'people/%2e%2e%2fconnections/accept', 'connections/one-of-later', 'people/one-of-later', 'one-of-later',
+    'connections', 'connections/accept', 'connections/confirm', 'connections/accept/', 'connections/one-of-later', 'people/one-of-later', 'one-of-later',
     'session', 'devices', 'devices/attach', 'people/me', 'people/child', 'people/forgot',
   ].map((name) => `v1/${name}`);
   const passes = ['connections/refuse', 'connections/cancel', 'connections/digits', 'people/erase', 'devices/detach', 'session/end'].map((name) => `v1/${name}`);
@@ -359,11 +360,43 @@ it('lets the accounts of cluster-mesh hear a no and what closes while the store 
   for (const body of ['not json', 'null', '{"yes":0}']) expect(await all(['v1/connections/answer'], { method: 'POST', body }), body).toEqual(refused(['']));
   for (const method of ['PUT', 'PATCH', 'DELETE']) expect(await all(passes, { method }), method).toEqual(refused(passes));
   expect(await all(passes)).toEqual(heardAll(passes));
+  const spelled = ['v1/%63onnections/confirm', 'v1/people/%2e%2e%2fconnections/accept', 'v1/people/eras%65'];
+  expect(await all(spelled)).toEqual({ statuses: [404, 404, 404], heard: [] });
   expect(await all(['play', 'play/renew', 'play/leave'])).toEqual({ statuses: [401, 401, 401], heard: [] }); // ours answers, as ever: nobody holds this device
   const looks = ['me', 'friends', 'family', 'connections'].map((name) => `v1/${name}`);
   expect(await all(looks, {})).toEqual(heardAll(looks)); // to look writes nothing
   isLate = false;
   expect((await all(waits)).statuses).toEqual(waits.map(() => 204));
+});
+
+it('has one spelling for each address of the accounts: every other one is the same call with the same rules, or nothing', async () => {
+  /** The router reads an address as Hono does. */
+  const router = { fetch: ({ url }: Request) => new Response(null, { status: decodeURI(new URL(url).pathname) === '/api/games/v1/people/erase' ? 204 : 404 }) };
+  const accounts = { ...createPeople(new DatabaseSync(':memory:')), router, who: () => ({ person: 'ann', session: 's' }) };
+  // Only the rules for an erasure make 202 of an answer 204 of the accounts.
+  const { base } = await start({ accounts, arrived: async () => false, limits: { erasures: 100 } });
+  const post = (path: string) => new Promise<number>((done, failed) => {
+    const [host, port] = base.split(':');
+    ask({ host, port, path, method: 'POST', headers: { origin: ORIGIN } }, (answer) => { answer.resume(); done(answer.statusCode!); }).on('error', failed).end('{}');
+  });
+  const same = ['/api/games/v1/people/erase', '/api/games/v1/people/erase?x=%65', '/api/games/v1/people/erase#x', '//api/games/v1/people/erase', '/./api/games/v1/people/erase', '/api/games/v1/./people/erase', '/api/games/v1/x/../people/erase',
+    '/api/games/v1/%2e/people/erase', '/api/games/v1/x/%2E%2e/people/erase', '/auth/../api/games/v1/people/erase', '/api\\games\\v1\\people\\erase'];
+  for (const path of same) expect([path, await post(path)]).toEqual([path, 202]);
+  const nothing = ['/api/games/v1/people/eras%65', '/api/games/v1/people%2ferase', '/api/games/%761/people/erase', '/api/%67ames/v1/people/erase', '/%61pi/games/v1/people/erase', '/api/games/v1/people/eras%2565', '/api/games/v1/people/erase%',
+    '/api/games/v1/people/erase/', '/api/games/v1//people/erase', '/api//games/v1/people/erase', '/api/games//v1/people/erase', '/api/games/v1/people/erase;x', '/api/games/v1/people/erase.', '/api/games/v1/people/ERASE', '/API/games/v1/people/erase', '/api/games/V1/people/erase',
+    'http://games.test/api/games/v1/people/erase'];
+  for (const path of nothing) expect([path, await post(path)]).toEqual([path, 404]);
+  expect(await post('a:/api/games/v1/people/erase')).toBe(400); // Node itself
+});
+
+it('gives nobody a longer wait when the clock goes back', () => {
+  let time = 100_000;
+  const may = createPace({ now: () => time, after: () => () => {} }, 1, 1000);
+  expect([may('ann'), may('ann')]).toEqual([true, false]);
+  time = 0;
+  expect(may('ann')).toBe(false);
+  time = 1000;
+  expect(may('ann')).toBe(true);
 });
 
 it('lets one device write at a pace, and another one all the same', async () => {

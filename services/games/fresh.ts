@@ -15,6 +15,7 @@ export const SLOW = 5000;
 export const policyFor = (origin: string) => ({
   publicOrigin: origin, redirectUri: `${origin}/auth/callback`, requireAllowlist: false,
   sessionTtlSeconds: 60, maxAuthAgeSeconds: ENTERS, clockSkewSeconds: AHEAD,
+  requiredAcr: 'urn:sentropic:loa:bearer', requiredAmr: ['pwd'], // what the central server says of whoever comes from Google. Without them it wants a passkey, and refuses them all
 }) as const;
 
 /** The only call that ends a sign-in to use it. */
@@ -41,6 +42,8 @@ export function createSignIn({ login, clock = pageClock }: { login: Login; clock
    * that rare.
    */
   let entersFrom = start;
+  /** The erasures that are running: nobody knows yet whether they move it. */
+  let erasures = 0;
   const read = async (request: Request, from: number, limit: number) => {
     const session = await login.readSession(request);
     const age = session ? seconds() - session.authTime : NaN;
@@ -79,7 +82,8 @@ export function createSignIn({ login, clock = pageClock }: { login: Login; clock
     async signedIn(request: Request): Promise<string | undefined> {
       if (nameOf(request) !== ENTRY) throw new Error('Nothing else ends a sign-in');
       const session = await read(request, entersFrom, ENTERS);
-      return session && await end(request, session.siteSessionId) ? session.userId : undefined;
+      if (!session || !await end(request, session.siteSessionId)) return undefined;
+      return erasures === 0 && session.authTime > entersFrom ? session.userId : undefined; // somebody can have been erased while it ended: a new, empty account would take their place
     },
     /**
      * Around the router of the accounts, always. The page loses the cookie of a sign-in that has ended, whatever the answer: also a refusal, and a failure of the base. And a sign-in that
@@ -88,13 +92,19 @@ export function createSignIn({ login, clock = pageClock }: { login: Login; clock
     over: (router: Accounts['router']): Accounts['router'] => ({ async fetch(request) {
       const all: string[] = [];
       const name = nameOf(request);
-      const answer = await cookies.run(all, async () => {
-        const response = await router.fetch(request);
-        const unused = name === LEAVE ? await login.readSession(request).catch(() => null) : null;
-        if (unused) await end(request, unused.siteSessionId).catch(() => {}); // the sign-out is made and does not depend on it: at worst this one serves until its own end
-        return response;
-      });
-      if (name === ERASE && answer.ok) entersFrom = Math.max(entersFrom, seconds() + AHEAD);
+      if (name === ERASE) erasures++;
+      let answer: Response;
+      try {
+        answer = await cookies.run(all, async () => {
+          const response = await router.fetch(request);
+          const unused = name === LEAVE ? await login.readSession(request).catch(() => null) : null;
+          if (unused) await end(request, unused.siteSessionId).catch(() => {}); // the sign-out is made and does not depend on it: at worst this one serves until its own end
+          return response;
+        });
+        if (name === ERASE && answer.ok) entersFrom = Math.max(entersFrom, seconds() + AHEAD);
+      } finally {
+        if (name === ERASE) erasures--; // in the same turn
+      }
       if (!all.length) return answer;
       const response = new Response(answer.body, answer);
       for (const one of all) response.headers.append('set-cookie', one);

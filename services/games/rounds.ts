@@ -52,7 +52,7 @@ interface Round {
   /** Since when the accounts have failed. Null: their last answer was one. */
   failed: Moment | null;
   /** Since when nobody is connected. */
-  empty: number;
+  empty: Moment;
   cancel(): void;
 }
 
@@ -122,8 +122,8 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
   const check = (round: Round, why: 'now' | 'change' | 'again' = 'now'): boolean => {
     if (rounds.get(round.room) !== round || (round.failed && why === 'now')) return false;
     const start = nowOnBoth(); // the accounts can take their time
-    if ([1, 2].some((seat) => holdsOf(round, seat).some(isThere))) round.empty = start.day; // a device that keeps the place of the next one of its player is there too
-    if (start.day - round.empty > TIMES.empty) { // whatever the accounts do
+    if ([1, 2].some((seat) => holdsOf(round, seat).some(isThere))) round.empty = start; // a device that keeps the place of the next one of its player is there too
+    if (since(round.empty) > TIMES.empty) { // whatever the accounts do
       end(round);
       return false;
     }
@@ -147,7 +147,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
     round.failed = good ? null : round.failed ?? start;
     if (good) round.good = start;
     // Earlier when the minute, or the ten minutes, end before that.
-    const wait = Math.max(1, Math.min(usual, round.empty + TIMES.empty + 1 - start.day, round.failed ? TIMES.silent - since(round.failed) : Infinity));
+    const wait = Math.max(1, Math.min(usual, TIMES.empty + 1 - since(round.empty), round.failed ? TIMES.silent - since(round.failed) : Infinity));
     round.cancel();
     round.cancel = clock.after(wait, () => void check(round, good ? 'now' : 'again'));
     return good === true;
@@ -215,7 +215,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
     const hold = round && holdsOf(round, seat).find((one) => one.connection === connection);
     if (!hold) return;
     hold.connection = null;
-    round.empty = clock.now();
+    round.empty = nowOnBoth();
   };
   /** The room is over, whatever the reason. */
   const close = (room: string): void => {
@@ -243,7 +243,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
       const before = seats.get(who.session);
       if (before && before.round !== round) end(before.round); // one seat for a session: its player has left the other one
       if (!round) {
-        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Set(), lost: new Map(), serial: 0, good: nowOnBoth(), failed: null, empty: clock.now(), cancel() {} };
+        round = { game, room: base64url(bytes(16)), agreement, pair, holds: [null, null], inside: new Set(), lost: new Map(), serial: 0, good: nowOnBoth(), failed: null, empty: nowOnBoth(), cancel() {} };
         rounds.set(round.room, round);
       }
       const at = pair[0] === who.person ? 0 : 1;
@@ -300,7 +300,8 @@ export function createRounds({ accounts, rooms, games, sign, clock, mono = () =>
       const mayGo = (): boolean => {
         if (closed || !place) return false;
         const may = passes(place.round);
-        if (!may) outer.close(ends.slow, 'held'); // nothing, if the round has ended
+        if (!may && rounds.get(place.round.room) === place.round) outer.close(ends.slow, 'held');
+        else if (!may) outer.close(ends.done, 'done'); // it has ended, and the rooms are told in the next turn
         return may && !closed;
       };
       /** Whether it has left. */

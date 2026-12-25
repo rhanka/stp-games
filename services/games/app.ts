@@ -168,6 +168,8 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       isWell?.();
       return new Response('ok');
     }
+    // Hono reads `eras%65` as `erase`. Every rule here goes by the name, so an address of the accounts has one spelling. The dots and the slashes are already put in order in `request`, for all.
+    if (!incoming.url?.startsWith('/') || (pathname.startsWith('/api/games/') && pathname.includes('%'))) return new Response(null, { status: 404 });
     const isOurs = incoming.headers.origin === origin;
     const name = `${request.method} ${pathname}`;
     if (isUnderAuth(pathname) && name !== LOGOUT && !LOGIN.includes(name)) return new Response(null, { status: 404 });

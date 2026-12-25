@@ -543,20 +543,37 @@ describe('a program that was held for thirty seconds', () => {
   });
 
   it('tells the rooms of an end only after they have had their answer', () => {
-    const { rounds, room, said, done, next } = held();
+    const { rounds, room, said, done, next, wake } = held();
     said.agreement = undefined;
     expect([rounds.ticketOf(requestOf(''), room), rounds.mayPass('games', room), rounds.count()]).toEqual([undefined, false, { rounds: 0, seats: 0 }]);
     expect(done).toEqual(['asked']);
+    wake(); // what comes in between reads the ordinary end, and is not played
     const { ms, run } = next.at(-1)!;
     run();
-    expect([ms, done]).toEqual([0, ['asked', 'ended', 'closed 4000']]);
+    expect([ms, done]).toEqual([0, ['asked', 'closed 4000', 'ended']]);
   });
 
-  it('ends ten minutes after the last device has left, also while the accounts fail', () => {
-    const { rounds, room, said, time } = held('day');
+  it('tells them in the same way that a device has lost its right, with the ticket that it had', () => {
+    const [dead, ended, turns] = [new Set<string>(), [] as unknown[], [] as (() => void)[]];
+    const accounts = { who: ({ headers }: IncomingMessage) => ({ person: 'lea', session: headers.cookie }), isLive: (session: string) => !dead.has(session), agreement: () => 'one' } as unknown as Accounts;
+    const rounds = createRounds({
+      accounts, games: [GAME], sign: () => 'ticket', bytes: (length) => new Uint8Array(length), clock: { now: () => 0, after: (ms, run) => { if (ms === 0) turns.push(run); return () => {}; } }, mono: () => 0,
+      rooms: { attach: () => ({ message() {}, ended() {} }), endRoom() {}, endSeat: (...seat) => void ended.push(seat) },
+    });
+    const { room } = rounds.open(requestOf('phone'), GAME, 'noe')!;
+    rounds.presence.take(room, 1, 1, 1);
+    rounds.open(requestOf('tablet'), GAME, 'noe');
+    dead.add('phone');
+    expect([rounds.ticketOf(requestOf('tablet'), room), ended, turns.length]).toEqual(['ticket', [], 1]);
+    turns[0]();
+    expect(ended).toEqual([['games', room, 1, 1]]);
+  });
+
+  it.each(['day', 'mono'] as const)('ends ten minutes after the last device has left, also while the accounts fail (%s)', (which) => {
+    const { rounds, room, said, time } = held(which);
     rounds.presence.leave(room, 1, 1, 1);
     said.fails = true;
-    time.day += TIMES.empty + 1;
+    time[which] += TIMES.empty + 1;
     expect([rounds.renew(requestOf(''), room), rounds.count().rounds]).toEqual([null, 0]);
   });
 

@@ -140,6 +140,34 @@ it('moves nothing for an erasure that is refused or fails', async () => {
   expect(await enter(BOB)).toBe('nobody');
 });
 
+it('lets nobody in whose sign-in was ending while somebody was erased', async () => {
+  const { enter, send, lines, door } = await program(newVolume());
+  const { cookies: [cookie] } = await enter(signedIn(ANN));
+  door.state.slow = 400;
+  const entering = enter(signedIn(ANN, 1));
+  while (door.state.calls < 2) await new Promise((done) => setTimeout(done, 1)); // it was read, and is ending
+  expect((await send('/api/games/v1/people/erase', { method: 'POST', cookie, body: JSON.stringify({ id: ANN }) })).status).toBe(204);
+  expect([(await entering).status, lines()]).toEqual([401, [0, 0]]);
+});
+
+it('lets nobody in while an erasure runs, and everybody again once it has failed', async () => {
+  const { signedIn: ask, over } = started();
+  const call = (path: string, answer: (request: Request) => Promise<Response>, cookie = '') => over({ fetch: answer }).fetch(new Request(`${ORIGIN}/api/games/v1/${path}`, { method: 'POST', headers: { cookie } }));
+  const enter = async (id: string) => (await call('session', async (request) => new Response(await ask(request) ?? 'nobody'), signedIn(id, 1))).text();
+  for (const fail of [(_: (answer: Response) => void, no: (error: Error) => void) => no(new Error('The base')), (yes: (answer: Response) => void) => yes(new Response(null, { status: 404 }))]) {
+    let end = () => {};
+    const erasure = Promise.resolve(call('people/erase', () => new Promise((yes, no) => { end = () => fail(yes, no); }))).catch(() => {});
+    expect(await enter(ANN)).toBe('nobody');
+    end();
+    await erasure;
+  }
+  expect(await enter(BOB)).toBe(BOB);
+});
+
+it('asks the central server for what it says of whoever comes from Google', () => {
+  expect(policyFor(ORIGIN)).toMatchObject({ requiredAcr: 'urn:sentropic:loa:bearer', requiredAmr: ['pwd'] });
+});
+
 it('paces the erasures of one person on all their devices, and lets in whoever signs in after them', async () => {
   const { enter, send, people, later } = await program(newVolume());
   const { cookies: [cookie] } = await enter(signedIn(ANN));
