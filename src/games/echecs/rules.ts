@@ -388,10 +388,12 @@ export class Match {
   ending: Ending | null = null;
   check = false;
   private readonly keys: string[] = [];
+  /** How many times each position was met. */
+  private readonly met = new Map<string, number>();
 
   constructor(fen: string = START) {
     this.position = Position.fromFen(fen);
-    this.keys.push(this.position.key());
+    this.meet();
     this.refresh();
   }
 
@@ -399,7 +401,9 @@ export class Match {
   restart(fen: string): void {
     this.position = Position.fromFen(fen);
     this.history.length = 0;
-    this.keys.splice(0, Infinity, this.position.key());
+    this.keys.length = 0;
+    this.met.clear();
+    this.meet();
     this.refresh();
   }
 
@@ -447,7 +451,7 @@ export class Match {
     const captured = isEnPassant(move) ? -PAWN * turn : board[moveTo(move)];
     this.position.make(move);
     this.history.push({ move, piece, captured });
-    this.keys.push(this.position.key());
+    this.meet();
     this.refresh();
     return true;
   }
@@ -456,19 +460,25 @@ export class Match {
     const last = this.history.pop();
     if (!last) return false;
     this.position.unmake(last.move);
-    this.keys.pop();
+    const key = this.keys.pop()!;
+    this.met.set(key, this.met.get(key)! - 1);
     this.refresh();
     return true;
   }
 
+  private meet(): void {
+    const key = this.position.key();
+    this.keys.push(key);
+    this.met.set(key, (this.met.get(key) ?? 0) + 1);
+  }
+
   private refresh(): void {
-    const { position, keys } = this;
+    const { position } = this;
     this.legal = position.legalMoves();
     this.check = position.inCheck();
-    const key = keys.at(-1);
     if (!this.legal.length) this.ending = this.check ? 'checkmate' : 'stalemate';
     else if (position.hasInsufficientMaterial()) this.ending = 'material';
-    else if (keys.filter((other) => other === key).length >= 3) this.ending = 'repetition';
+    else if (this.met.get(this.keys.at(-1)!)! >= 3) this.ending = 'repetition';
     else if (position.halfmove >= 100) this.ending = 'fifty';
     else this.ending = null;
   }

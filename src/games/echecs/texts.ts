@@ -42,6 +42,7 @@ export const fr = {
   pieces: { 1: 'pion', 2: 'cavalier', 3: 'fou', 4: 'tour', 5: 'dame', 6: 'roi' } as Record<Kind, string>,
   becomes: 'Le pion devient…',
   choosePromotion: 'Choisis la nouvelle pièce.',
+  damaged: 'Partie abîmée. En voici une neuve !',
   nothingToTakeBack: 'Rien à reprendre pour l’instant.',
   promotion: (piece: string) => `Promotion : ${piece}.`,
 
@@ -126,6 +127,7 @@ export const en: typeof fr = {
   pieces: { 1: 'pawn', 2: 'knight', 3: 'bishop', 4: 'rook', 5: 'queen', 6: 'king' },
   becomes: 'The pawn becomes…',
   choosePromotion: 'Choose the new piece.',
+  damaged: 'Your round was damaged. A new one!',
   nothingToTakeBack: 'Nothing to take back yet.',
   promotion: (piece) => `Promotion: ${piece}.`,
 

@@ -48,6 +48,8 @@ export interface SavedStore {
   /** Undefined removes it. */
   keepRound(id: string, round: SavedRound | undefined): void;
   keepProgress(id: string, progress: string): void;
+  /** The view of the kept round, if there is one: it may change after the last move. */
+  keepView(id: string, view: string): void;
   /** The player starts again: nothing of the former round comes back, even if the new one is left at once. */
   forgetRound(id: string): void;
   erase(id: string): void;
@@ -79,6 +81,10 @@ export function createSaved(storage: () => Storage): SavedStore {
     of,
     keepRound: (id, round) => change(id, (game) => ({ ...game, round })),
     keepProgress: (id, progress) => change(id, (game) => ({ ...game, progress })),
+    keepView(id, view) {
+      const { round } = of(id);
+      if (round?.options.vue && round.options.vue !== view) change(id, (game) => ({ ...game, round: game.round && { ...game.round, options: { ...game.round.options, vue: view } } }));
+    },
     forgetRound(id) {
       if (of(id).round) change(id, (game) => ({ ...game, round: undefined }));
     },
