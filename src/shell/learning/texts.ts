@@ -1,5 +1,5 @@
 // Every text of the educational mode, in French and in English. Texts for a child say "tu", texts for an adult say "vous".
-import { spoken } from '../../core/i18n';
+import { formatNumber, spoken } from '../../core/i18n';
 import type { Amount } from './minutes';
 
 const minutesFr = (count: number) => `${count} ${count < 2 ? 'minute' : 'minutes'}`;
@@ -39,7 +39,7 @@ const fr = {
       `${game} t’attend. Une vraie partie d’un jeu éducatif, gagnée ou perdue, ajoute ${minutesFr(perRound)}.`,
     day: (game: string, perDay: number) =>
       `Les ${minutesFr(perDay)} d’aujourd’hui pour les autres jeux sont utilisées. ${game} t’attend demain.`,
-    score: (score: number) => `Ton score : ${score}.`,
+    score: (score: number) => `Ton score : ${formatNumber(score)}.`,
     pause: 'C’est aussi un bon moment pour une pause : bouger, boire un verre d’eau ou regarder dehors.',
     games: 'Ces jeux sont toujours ouverts',
     openGames: 'Ces jeux sont ouverts',
@@ -143,7 +143,7 @@ const en: LearningTexts = {
     stock: (game, perRound) =>
       `${game} will wait for you. A real round of an educational game, won or lost, adds ${minutesEn(perRound)}.`,
     day: (game, perDay) => `Today’s ${minutesEn(perDay)} for the other games are used up. ${game} will wait for you until tomorrow.`,
-    score: (score) => `Your score: ${score}.`,
+    score: (score) => `Your score: ${formatNumber(score)}.`,
     pause: 'It is also a good time for a break: move around, drink some water or look outside.',
     games: 'These games are always open',
     openGames: 'These games are open',
