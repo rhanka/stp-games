@@ -1,7 +1,7 @@
 // `family`: what waits for an answer, then each person of the family, with one page for each act. Whatever opens something asks the parent's code. Stopping never does.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Icon } from '../shell/theme/Icon';
+import { Icon, Pawn } from '../shell/theme/Icon';
 import type { Around } from './Account';
 import { type Answer, calls, type Digits, type Family, type Friend, type Member, type Person, type Why } from './calls';
 import { Leave, OwnNumber } from './FirstVisit';
@@ -120,7 +120,7 @@ function List({ family, isClosed, why, around, go }: PageProps) {
         {family.people.map((own) => (
           <li key={own.id}>
             <button type="button" class="g-slab" onClick={() => go({ at: 'person', id: own.id })}>
-              <Icon name={own.kind === 'adult' ? 'adult' : 'games'} />
+              <Pawn size={own.kind === 'adult' ? 'l' : 's'} />
               <span><strong>{nameOf(own)}</strong><small>{own.kind === 'adult' ? texts.you : kindOf(own)}, {texts.devices(own.devices)}</small></span>
               <Icon name="next" />
             </button>
