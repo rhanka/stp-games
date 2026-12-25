@@ -1,4 +1,5 @@
 /** The race seen from above. The road ahead always goes up, so that left and right are those of the hands. */
+import { Framed } from '../../gl/framed';
 import type { Color, Renderer, RectOptions } from '../../gl/types';
 import { marks, type Paint, was } from './paint';
 import type { Eye } from './eye';
@@ -10,24 +11,26 @@ import { type Decor, POSTS } from './track';
 
 /** Units per metre. */
 const SCALE = 9.5;
-const CENTRE_X = VIEW.width / 2;
 /** Height of the player on the screen. */
 const CENTRE_Y = 330;
 const BEHIND = (FIELD_HEIGHT - CENTRE_Y) / SCALE + 3;
 const AHEAD = CENTRE_Y / SCALE + 5;
 const TILE = 8;
-/** From the middle to a corner of the field, in metres. */
-const CORNER = Math.hypot(CENTRE_X, CENTRE_Y) / SCALE;
 
 export interface View {
   draw(r: Renderer, eye: Eye, cheer: number): void;
 }
 
 export function createView(race: Race, texts: Texts, paint: Paint = 'rouge'): View {
+  const framed = new Framed();
   const { track } = race;
   const paletteFor = paletteOf(track.scenery, race.karts[0].pilot, paint);
   return {
     draw(r, eye, cheer) {
+      if (r.width > VIEW.width) {
+        const zoom = r.height / FIELD_HEIGHT;
+        r = framed.on(r, { width: r.width / zoom, height: FIELD_HEIGHT, left: 0, top: 0, zoom });
+      }
       const p = paletteFor(r.theme);
       if (race.phase === 'podium' || race.phase === 'over') drawPodium(r, p, race, texts, cheer);
       else drawRace(r, p, race, eye);
@@ -90,14 +93,14 @@ const stroke = (r: Renderer, pen: Pen, a: number, b: number, c: number, d: numbe
 
 function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
   const { track, karts } = race;
-  world.set(CENTRE_X, CENTRE_Y, eye.yaw, SCALE);
+  world.set(r.width / 2, CENTRE_Y, eye.yaw, SCALE);
   // In the world, "right" is x and "front" is -z.
   const sx = (x: number, z: number) => world.x(x - eye.x, eye.z - z);
   const sy = (x: number, z: number) => world.y(x - eye.x, eye.z - z);
-  const seen = (x: number, y: number, margin: number) => x > -margin && x < VIEW.width + margin && y > -margin && y < FIELD_HEIGHT + margin;
+  const seen = (x: number, y: number, margin: number) => x > -margin && x < r.width + margin && y > -margin && y < FIELD_HEIGHT + margin;
 
   r.clear(p.ground[0]);
-  const reach = Math.ceil(CORNER / TILE);
+  const reach = Math.ceil(Math.hypot(r.width / 2, CENTRE_Y) / SCALE / TILE);
   const column = Math.floor(eye.x / TILE);
   const row = Math.floor(eye.z / TILE);
   for (let i = column - reach; i <= column + reach; i++) {
@@ -119,11 +122,15 @@ function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
     quad[k * 2 + 1] = sy(x, z);
   };
   // Pairs of samples counted from the start line, so that the pattern does not slide with the player.
-  const first = Math.floor((player.at - BEHIND / track.spacing) / 2) * 2;
-  const last = player.at + AHEAD / track.spacing;
+  // On a bend another stretch of road may come into the side of the picture.
+  const wide = r.width > VIEW.width;
+  const visible = (i: number) => seen(sx(track.x[i], track.z[i]), sy(track.x[i], track.z[i]), (half + POSTS + 4) * SCALE);
+  const first = wide ? 0 : Math.floor((player.at - BEHIND / track.spacing) / 2) * 2;
+  const last = wide ? count : player.at + AHEAD / track.spacing;
   const at = (i: number) => ((i % count) + count) % count;
   for (let i = first; i < last; i += 2) {
     const a = at(i);
+    if (wide && !visible(a)) continue;
     const b = at(i + 2);
     corner(0, a, -half);
     corner(1, a, half);
@@ -133,6 +140,7 @@ function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
   }
   for (let i = first; i < last; i += 2) {
     const a = at(i);
+    if (wide && !visible(a)) continue;
     const b = at(i + 2);
     const kerb = p.kerb[(a >> 1) % 2];
     for (let hand = -1; hand <= 1; hand += 2) {
@@ -149,7 +157,7 @@ function drawRace(r: Renderer, p: Palette, race: Race, eye: Eye): void {
       r.circle(quad[0], quad[1], 4, p.post);
     }
   }
-  if (first <= 0 || last >= count) {
+  if (wide ? visible(0) : first <= 0 || last >= count) {
     const pen = local.set(sx(track.x[0], track.z[0]), sy(track.x[0], track.z[0]), eye.yaw - track.heading[0], SCALE);
     for (let i = 0; i < 16; i++) {
       const x = -half + ((i % 8) + 0.5) * (half / 4);
@@ -362,20 +370,20 @@ function drawPodium(r: Renderer, p: Palette, race: Race, texts: Texts, cheer: nu
   const { theme } = r;
   const ground = 372;
   r.clear(p.sky);
-  r.rect(0, ground - 30, VIEW.width, FIELD_HEIGHT - ground + 30, p.ground[0]);
+  r.rect(0, ground - 30, r.width, FIELD_HEIGHT - ground + 30, p.ground[0]);
   const time = r.reducedMotion ? 0 : race.elapsed;
   for (let i = 0; i < 26; i++) {
-    const x = (i * 83 + 17) % VIEW.width;
+    const x = (i * 83 + 17) % r.width;
     const y = (((i * 131) % 330) + time * (28 + (i % 5) * 8)) % 330;
     const color = p.confetti[i % 4];
     if (i % 2) r.circle(x, y, 3.5, color);
     else r.rect(x - 3, y - 3, 7, 7, color, { rotation: i + time });
   }
-  r.text(texts.podium, VIEW.width / 2, 34, 19, theme.text, { weight: 'bold' });
+  r.text(texts.podium, r.width / 2, 34, 19, theme.text, { weight: 'bold' });
   race.order.forEach((index, place) => {
     const kart = race.karts[index];
     const front = place >= 3;
-    const x = VIEW.width / 2 + PODIUM_X[place] * (front ? 104 : 106);
+    const x = r.width / 2 + PODIUM_X[place] * (front ? 104 : 106);
     const height = front ? 0 : STEP_HEIGHT[place];
     const base = front ? 440 : ground;
     if (!front) {

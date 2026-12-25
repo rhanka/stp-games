@@ -1,3 +1,3 @@
-What changes — Tout Roule ! opens in a garage where children can pick one of five shapes, six marked colours, a track and a pace by picture. All five drive alike.
-To see in the browser — Drag the turning car, change its colour and tap Play once. The same car starts the countdown. With reduced motion it waits still, and without WebGL a flat picture and a top-down race take over.
-Saved data — The format and keys stay the same. Earlier pilot choices select a matching shape. The garage remembers the shape and colour for this visit.
+What changes: Tout Roule ! fills a landscape screen in 3D and 2D, with steering on the left and drift and bonus on the right.
+To see in the browser: Start a race, turn the screen sideways and check the countdown, lap, place and map. Slide between the controls to steer, then turn upright again.
+Saved data: No change to saved choices or results.

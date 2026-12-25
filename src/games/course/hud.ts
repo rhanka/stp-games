@@ -1,21 +1,22 @@
 /** Texts, map and buttons, the same over both views. */
 import { withAlpha } from '../../gl/color';
+import { Framed } from '../../gl/framed';
 import { drawButton, faceOf } from '../../gl/ivory';
 import type { Color, Renderer, Theme } from '../../gl/types';
-import { FIELD_HEIGHT, type Pad, padBox, PADS, VIEW } from './layout';
+import { FIELD_HEIGHT, type Layout, type Pad, PADS, upright, VIEW } from './layout';
 import { paletteOf } from './palette';
 import { type Bonus, lapOf, LAPS, type Race } from './rules';
 import type { Texts } from './texts';
 
-const BOXES = PADS.map(padBox);
-const MAP = { x: VIEW.width - 88, y: 8, size: 80 };
+const MAP = upright.map;
 
 export interface Hud {
   /** `cheer` goes from 1 to 0 after a tap, once the race is over. */
-  draw(r: Renderer, pressed: Readonly<Record<Pad, boolean>>, cheer: number): void;
+  draw(r: Renderer, pressed: Readonly<Record<Pad, boolean>>, cheer: number, layout?: Layout): void;
 }
 
 export function createHud(race: Race, texts: Texts): Hud {
+  const framed = new Framed();
   const { track, karts } = race;
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < track.count; i++) {
@@ -66,26 +67,28 @@ export function createHud(race: Race, texts: Texts): Hud {
     const go = race.phase === 'race';
     const value = go ? texts.go : String(Math.max(1, Math.ceil(-race.clock)));
     const width = go ? 150 : 84;
-    r.rect((VIEW.width - width) / 2, 92, width, 76, panel, { radius: 24 });
-    r.rect((VIEW.width - width) / 2, 92, width, 76, theme.accent, { radius: 24, stroke: 3 });
-    r.text(value, VIEW.width / 2, 130, go ? 28 : 46, theme.text, { weight: 'bold' });
+    r.rect((r.width - width) / 2, 92, width, 76, panel, { radius: 24 });
+    r.rect((r.width - width) / 2, 92, width, 76, theme.accent, { radius: 24, stroke: 3 });
+    r.text(value, r.width / 2, 130, go ? 28 : 46, theme.text, { weight: 'bold' });
   }
 
   return {
-    draw(r, pressed, cheer) {
+    draw(r, pressed, cheer, layout = upright) {
       if (r.theme !== theme) {
         theme = r.theme;
         veil = withAlpha(theme.raised, 0.88);
         panel = withAlpha(theme.raised, 0.94);
       }
       if (race.phase !== 'podium' && race.phase !== 'over') {
-        drawPlace(r);
-        drawMap(r);
+        const { place, map, wide } = layout;
+        const zoom = place.scale;
+        drawPlace(wide ? framed.on(r, { ...VIEW, left: place.x - 8 * zoom, top: place.y - 8 * zoom, zoom }) : r);
+        drawMap(wide ? framed.on(r, { ...VIEW, left: map.x - MAP.x * zoom, top: map.y - MAP.y * zoom, zoom }) : r);
         if (race.phase === 'countdown' || (race.phase === 'race' && race.clock < 0.8)) drawCountdown(r);
       }
       // The ground of the track goes on under the buttons, down to the foot of the screen.
-      r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, paletteFor(theme).ground[0]);
-      if (isDriving(race)) drawPads(r, karts[0].bonus, texts, pressed);
+      if (!layout.wide) r.rect(0, FIELD_HEIGHT, VIEW.width, VIEW.height - FIELD_HEIGHT, paletteFor(theme).ground[0]);
+      if (isDriving(race)) drawPads(r, karts[0].bonus, texts, pressed, layout);
       else drawResult(r, race, texts, cheer, panel);
     },
   };
@@ -99,31 +102,31 @@ function drawResult(r: Renderer, race: Race, texts: Texts, cheer: number, panel:
   const middle = (FIELD_HEIGHT + VIEW.height) / 2;
   const { rank, finish } = race.karts[0];
   const text = cheer > 0 ? texts.hooray : finish === null && race.phase === 'arrival' ? texts.timeUp : texts.arrived(texts.rank(rank));
-  const width = Math.min(VIEW.width - 16, r.measureText(text, 24, { weight: 'bold' }) + 40);
-  r.rect((VIEW.width - width) / 2, middle - 24, width, 48, panel, { radius: 24 });
-  r.text(text, VIEW.width / 2, middle, 24, theme.text, { weight: 'bold' });
+  const width = Math.min(r.width - 16, r.measureText(text, 24, { weight: 'bold' }) + 40);
+  r.rect((r.width - width) / 2, middle - 24, width, 48, panel, { radius: 24 });
+  r.text(text, r.width / 2, middle, 24, theme.text, { weight: 'bold' });
 }
 
-function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Readonly<Record<Pad, boolean>>): void {
+function drawPads(r: Renderer, bonus: Bonus | null, texts: Texts, pressed: Readonly<Record<Pad, boolean>>, { boxes, font }: Layout): void {
   const { theme } = r;
   for (let i = 0; i < PADS.length; i++) {
     const pad = PADS[i];
-    const { x, width } = BOXES[i];
+    const { x, width } = boxes[i];
     const look = pad !== 'bonus' ? 'ready' : bonus !== null ? 'strong' : 'flat';
     const { face, ink } = faceOf(theme, look);
     const cx = x + width / 2;
-    const cy = drawButton(r, BOXES[i], look, pressed[pad], false, 16);
+    const cy = drawButton(r, boxes[i], look, pressed[pad], false, 16);
     if (pad === 'left' || pad === 'right') {
       const hand = pad === 'left' ? -1 : 1;
       r.line(cx - hand * 13, cy, cx + hand * 4, cy, 6, ink);
       r.poly([cx + hand * 18, cy, cx + hand * 2, cy - 14, cx + hand * 2, cy + 14], ink);
     } else if (pad === 'drift') {
       drawDrift(r, cx, cy - 9, ink);
-      r.text(texts.drift, cx, cy + 18, 13, ink, { weight: 'bold' });
+      r.text(texts.drift, cx, cy + 18, font, ink, { weight: 'bold' });
     } else {
       if (bonus) drawBonus(r, bonus, cx, cy - 9, ink, face);
       else drawLantern(r, cx, cy - 9, ink);
-      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 18, 13, ink, { weight: 'bold' });
+      r.text(bonus ? texts.bonuses[bonus][0] : texts.noBonus, cx, cy + 18, font, ink, { weight: 'bold' });
     }
   }
 }

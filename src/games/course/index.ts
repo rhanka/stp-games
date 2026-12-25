@@ -5,7 +5,7 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { createWheel } from './controls';
 import { CALM, createEye, followKart, LIVELY } from './eye';
 import { createHud, isDriving } from './hud';
-import { VIEW } from './layout';
+import { FIELD_HEIGHT, layoutFor, upright, VIEW } from './layout';
 import { createRace, lapOf, LAPS, type Level, LEVELS, type Race, type RaceEvent, stepRace } from './rules';
 import { driver, PAINTS, type Paint, was } from './paint';
 import { SHAPES } from './vehicles';
@@ -26,6 +26,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: 1,
   view: VIEW,
+  wide: { height: VIEW.height, paper: true },
   categories: ['adresse'],
   // Speed, with other karts all around.
   energy: 'very-lively',
@@ -84,7 +85,8 @@ function create(ctx: GameContext): GameInstance {
   const { circuit, niveau, pilote, vue } = ctx.options;
   const race = createRace(ctx.random, circuit as TrackId, niveau as Level, driver(pilote));
   const player = race.karts[0];
-  const wheel = createWheel();
+  let layout = upright;
+  const wheel = createWheel(() => layout);
   const listen = createSounds(ctx.sound, race);
   const lively = createEye(player);
   const calm = createEye(player);
@@ -106,6 +108,17 @@ function create(ctx: GameContext): GameInstance {
     hint,
     tension,
     place: circuit,
+    fit(shape) {
+      layout = layoutFor(shape);
+      solid?.fit(layout);
+    },
+    field() {
+      const { boxes, width, height, wide } = layout;
+      const left = wide ? boxes[3].x + boxes[3].width : 0;
+      const right = wide ? boxes[1].x : width;
+      const bottom = wide ? height : FIELD_HEIGHT;
+      return [left, 0, right, 0, right, bottom, left, bottom];
+    },
     input(event) {
       if (outcome.value) return;
       wheel.input(event);
@@ -138,7 +151,7 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       if (solid) solid.drawOver(r);
       else flat.draw(r, r.reducedMotion ? calm : lively, cheer / CHEER_TIME);
-      hud.draw(r, wheel.pressed, cheer / CHEER_TIME);
+      hud.draw(r, wheel.pressed, cheer / CHEER_TIME, layout);
     },
     render3d: solid ? (r3) => solid.draw(r3, lively, calm, cheer / CHEER_TIME) : undefined,
     dispose() {},
