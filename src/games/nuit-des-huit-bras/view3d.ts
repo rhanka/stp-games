@@ -2,7 +2,8 @@
 import { withAlpha } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
-import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
+import { createRig, type CameraRig } from '../../gl3d/camera';
+import { perspective } from '../../gl3d/matrix';
 import type { Mood } from '../../gl3d/moods';
 import { lathe, type Mesh } from '../../gl3d/shapes';
 import { lump, sheet, tube } from '../../gl3d/surfaces';
@@ -372,6 +373,13 @@ const FLOAT_LIGHT = withAlpha(INK.float, 0.3);
 const RAIN = withAlpha(INK.rain, 0.42);
 const SIGN_LIGHT = withAlpha(INK.sign, 0.5);
 
+/** The distance of the eye is in the projection: the still picture of fluid.ts is refused with an ordinary perspective, whose last number is 0. */
+const cameraAt = (width: number, height: number, distance: number): CameraRig => createRig({}, { x: 0, y: 0, width, height }, 0, PITCH, (projection) => {
+  perspective(projection, FOV, width / height, 4, 300);
+  for (let row = 0; row < 4; row++) projection[12 + row] -= distance * projection[8 + row];
+  return 0;
+});
+
 export function createScene(): Scene {
   let camera!: CameraRig;
   /** Further away, for the last picture. */
@@ -387,8 +395,9 @@ export function createScene(): Scene {
 
   return {
     fit({ width, height, unit }) {
-      camera = createPerspectiveCamera({ width, height }, { distance: height / unit / 2 / Math.tan(FOV / 2), fov: FOV, near: 4, far: 300, pitch: PITCH });
-      out = createPerspectiveCamera({ width, height }, { distance: (height / unit / 2 / Math.tan(FOV / 2)) * (width > height ? 1.32 : 1), fov: FOV, near: 4, far: 300, pitch: PITCH });
+      const distance = height / unit / 2 / Math.tan(FOV / 2);
+      camera = cameraAt(width, height, distance);
+      out = cameraAt(width, height, distance * (width > height ? 1.32 : 1));
     },
     draw(r3, world, { height, unit, from }) {
       if (isAfar(world)) return drawAfar(r3, out, world.done - AFAR);

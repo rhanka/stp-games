@@ -38,7 +38,7 @@ export interface World {
   done: number;
   readonly news: News[];
 }
-export type News = 'jump' | 'land' | 'sign' | 'act' | 'lit' | 'flame' | 'out' | 'life' | 'oil' | 'loose' | 'over' | 'hop' | 'swell' | 'splash' | 'gust' | 'done' | 'step';
+export type News = 'jump' | 'land' | 'grab' | 'sign' | 'act' | 'lit' | 'flame' | 'out' | 'life' | 'oil' | 'loose' | 'over' | 'hop' | 'swell' | 'splash' | 'gust' | 'done' | 'step';
 export const FLOAT_RADIUS = 0.42;
 /** Where the sea is when it is quiet. */
 export const SEA = ROWS + 0.35;

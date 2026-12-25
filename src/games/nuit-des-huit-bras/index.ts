@@ -76,7 +76,6 @@ function create({ options, random, sound, prepared }: GameContext): GameInstance
     const { id } = SCREENS[index];
     status.value = texts.begin[id];
     chapter.value = { name: night > 0 ? `${texts.screens[id]}, ${texts.night(night + 1).toLowerCase()}` : texts.screens[id], count: `${index + 1}/${SCREENS.length}` };
-    tension.value = index / SCREENS.length;
     goal = world.keeper.y;
     follow(world.keeper.y);
     scene?.fit(frame);
@@ -123,6 +122,8 @@ function create({ options, random, sound, prepared }: GameContext): GameInstance
       tell();
       hint.value = told();
       score.value = world.score;
+      // Each lamp brings an instrument in; the last night has them all.
+      tension.value = world.night === NIGHTS - 1 ? 1 : (world.index + world.lit.filter(Boolean).length / world.lit.length) / SCREENS.length;
       if (Math.abs(world.keeper.y - goal) > 2.4) goal = world.keeper.y;
       if (shape.wide && seen !== goal) follow(Math.abs(goal - seen) < 0.01 ? goal : seen + (goal - seen) * (1 - Math.exp(-5 * dt)));
       const { index, night, done, lives } = world;

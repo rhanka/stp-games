@@ -241,6 +241,7 @@ function see(world: World): void {
   keeper.y = ROWS - hero.y;
   keeper.vx = hero.vx;
   keeper.face = hero.face;
+  if (hero.mode === 'ladder' && keeper.stance !== 'ladder') world.news.push('grab');
   keeper.stance = hero.mode === 'ladder' || hero.mode === 'rope' ? hero.mode : hero.ground ? 'ground' : 'air';
   for (const ledge of place.ledges) if (ledge.tilts && hero.ground && Math.abs(keeper.y - ledge.row) < 0.1 && hero.x > ledge.left && hero.x < ledge.right) {
     const lean = leanOf(arms.states, ledge.row);
