@@ -7,6 +7,7 @@ import type { Color, Renderer, Theme } from '../../gl/types';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { multiply } from '../../gl3d/matrix';
 import { project, projectWith } from '../../gl3d/picking';
+import type { Mesh } from '../../gl3d/shapes';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { hatSize, wearing } from './art/hats';
 import { drawModel, type Model, paint, weightOf } from './art/model';
@@ -256,6 +257,13 @@ export interface ViewInit {
   slant?: number;
 }
 
+/** The upper face of a flat thing, one metre wide and deep. */
+const SHEET: Mesh = {
+  vertices: new Float32Array([-0.5, 0, -0.5, 0, 1, 0, -0.5, 0, 0.5, 0, 1, 0, 0.5, 0, 0.5, 0, 1, 0, 0.5, 0, -0.5, 0, 1, 0]),
+  indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+  size: [1, 1, 1], centre: [0, 0, 0], rounds: [], parts: [],
+};
+
 export function createView3D(world: World, init: ViewInit): View3D {
   const { data, look, stage, texts, record, trail } = init;
   let { hero, hat } = init;
@@ -418,8 +426,21 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const cast = (r3: Renderer3D, x: number, y: number, z: number, width: number, depth: number, height: number) => {
     const dx = castX * height * (cubes ? 0.6 : 1);
     const dz = castZ * height * (cubes ? 0.6 : 1);
-    if (filled()) r3.box(x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
+    if (filled()) lay(r3, x + dx * 0.4, y + 0.012, z + dz * 0.4, width * 0.94 + dx * 0.8, 0.008, depth * 0.94 + dz * 0.8, tones.shadow);
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
+  };
+
+  /** Something flat on the ground. A slow device draws its upper face alone, with two triangles: nobody ever sees the five others. */
+  const lay = (r3: Renderer3D, x: number, y: number, z: number, width: number, height: number, depth: number, color: Color) => {
+    if (!isSpare(Math.round(-z))) {
+      r3.box(x, y, z, width, height, depth, color);
+      return;
+    }
+    r3.push();
+    r3.translate(x, y + height / 2, z);
+    r3.scale(width, 1, depth);
+    r3.mesh(SHEET, 0, 0, 0, color);
+    r3.pop();
   };
 
   /** What lies under a thing: its shadow, and the light of a lamp. */
@@ -428,7 +449,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (glow <= 0) return;
     // A slow device draws one square of light, in big pixels: a disc has five times more triangles.
     if (isSpare(-z)) {
-      r3.box(x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
+      lay(r3, x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
       return;
     }
     r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
@@ -621,27 +642,26 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const { pattern, mark, other } = tone;
     if (pattern === 'patches') {
       if (cubes) return;
-      for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r3.box(column, y, z, 1, 0.008, 1, other);
+      for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) lay(r3, column, y, z, 1, 0.008, 1, other);
     } else if (pattern === 'ruts') {
-      for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y, z + side * 0.3, COLUMNS + landSide * 2, 0.012, cubes ? 0.125 : 0.1, mark);
+      for (let side = -1; side <= 1; side += 2) lay(r3, MIDDLE, y, z + side * 0.3, COLUMNS + landSide * 2, 0.012, cubes ? 0.125 : 0.1, mark);
       for (let column = 0; column < COLUMNS && !cubes; column++) {
         const seed = scatter(index, column);
-        if (seed % 4 === 0) r3.box(column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
+        if (seed % 4 === 0) lay(r3, column + (seed % 9) / 10 - 0.4, y, z + ((seed % 5) - 2) * 0.07, 0.125, 0.03, 0.125, other);
       }
     } else if (pattern === 'cobbles' || pattern === 'returns') {
       const arrows = pattern === 'returns';
       for (let column = -1; column <= COLUMNS; column++) {
         if (!shows(column, z)) continue;
         const seed = scatter(index, column);
-        // Nor stones under the arrows.
-        if (!arrows || !isSpare(index)) r3.box(column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
+        lay(r3, column - 0.22 + (seed % 5) * 0.05, y, z - 0.26, 0.34, 0.016, 0.22, seed % 3 === 0 ? mark : arrows ? tone.side : other);
         if (arrows || cubes) continue;
-        r3.box(column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
+        lay(r3, column + 0.2 - (seed % 4) * 0.05, y, z + 0.24, 0.4, 0.016, 0.22, seed % 3 === 1 ? mark : other);
       }
       if (arrows) {
         // Pairs of arrows, back to back: what comes here goes both ways.
         for (let x = 1; x < COLUMNS; x += 3) {
-          for (let side = -1; side <= 1; side += 2) for (let step = 0; step < 3; step++) r3.box(x + side * (0.24 + step * 0.11), y + 0.012, z, 0.12, 0.014, 0.5 - step * 0.19, other);
+          for (let side = -1; side <= 1; side += 2) for (let step = 0; step < 3; step++) lay(r3, x + side * (0.24 + step * 0.11), y + 0.012, z, 0.12, 0.014, 0.5 - step * 0.19, other);
         }
       }
     } else if (pattern === 'prints') {
@@ -651,8 +671,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
         if (seed % 3 === 2) continue;
         const px = column + (seed % 7) / 12 - 0.25;
         const pz = z + ((seed % 5) - 2) * 0.13;
-        r3.box(px, y, pz, 0.25, 0.014, 0.2, mark);
-        for (let toe = -1; toe <= 1; toe++) r3.box(px + 0.18, y, pz + toe * 0.1, 0.09, 0.014, 0.06, mark);
+        lay(r3, px, y, pz, 0.25, 0.014, 0.2, mark);
+        for (let toe = -1; toe <= 1; toe++) lay(r3, px + 0.18, y, pz + toe * 0.1, 0.09, 0.014, 0.06, mark);
       }
     } else if (pattern === 'glass') {
       // Slanted glints: ice is known by its marks, not by its colour alone.
@@ -662,14 +682,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
         for (let line = 0; line < 2; line++) {
           const steps = line === 0 ? 4 : 2;
           for (let step = 0; step < steps; step++) {
-            r3.box(x + line * 0.25 + step * 0.125, y, z + 0.22 - step * 0.125, 0.125, 0.012, 0.125, line === 0 ? mark : other);
+            lay(r3, x + line * 0.25 + step * 0.125, y, z + 0.22 - step * 0.125, 0.125, 0.012, 0.125, line === 0 ? mark : other);
           }
         }
       }
     } else if (pattern === 'planks') {
       // The seams of a belt move with it.
       const drift = lane?.belt ? (((lane.velocity * world.time) % 0.5) + 0.5) % 0.5 : 0;
-      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + landSide) + drift; x < MIDDLE + sight; x += 0.5) if (shows(x, z, 0)) r3.box(x, y, z, 0.05, 0.012, 0.98, mark);
+      for (let x = MIDDLE - Math.min(sight, COLUMNS / 2 + landSide) + drift; x < MIDDLE + sight; x += 0.5) if (shows(x, z, 0)) lay(r3, x, y, z, 0.05, 0.012, 0.98, mark);
       if (lane?.belt) {
         for (let side = -1; side <= 1; side += 2) r3.box(MIDDLE, y + 0.03, z + side * 0.46, COLUMNS + landSide * 2, 0.1, 0.07, other);
         const forward = lane.velocity > 0 ? 1 : -1;
@@ -677,7 +697,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         for (let x = MIDDLE - COLUMNS / 2 - 3 + arrows; x < MIDDLE + sight; x += 3) {
           if (Math.abs(x - MIDDLE) > sight || !shows(x, z)) continue;
           for (let step = 0; step < 3; step++) {
-            r3.box(x + forward * (step * 0.11), y + 0.008, z, 0.12, 0.014, 0.5 - step * 0.19, other);
+            lay(r3, x + forward * (step * 0.11), y + 0.008, z, 0.12, 0.014, 0.5 - step * 0.19, other);
           }
         }
       }
@@ -687,10 +707,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
       const thin = cubes ? 0.125 : 0.05;
       for (let x = MIDDLE - COLUMNS / 2 - landSide + drift; x < MIDDLE + COLUMNS / 2 + landSide; x += 3) {
         if (!shows(x + 1, z, 3)) continue;
-        r3.box(x, y, z - 0.37, 0.5, 0.012, thin, mark);
-        r3.box(x + 0.95, y, z + 0.36, 0.375, 0.012, thin, mark);
-        r3.box(x + 1.9, y, z - 0.05, 0.25, 0.012, thin, other);
-        r3.box(x + 1.2, y, z - 0.3, 0.125, 0.012, thin, mark);
+        lay(r3, x, y, z - 0.37, 0.5, 0.012, thin, mark);
+        lay(r3, x + 0.95, y, z + 0.36, 0.375, 0.012, thin, mark);
+        lay(r3, x + 1.9, y, z - 0.05, 0.25, 0.012, thin, other);
+        lay(r3, x + 1.2, y, z - 0.3, 0.125, 0.012, thin, mark);
       }
     }
   };
@@ -734,7 +754,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (meadow.lantern >= 0 && !world.gathered.has(index)) {
       const sway = still ? 0 : Math.sin(stage.clock * 2.2 + index);
       cast(r3, meadow.lantern, y, z, 0.4, 0.4, 0.4);
-      r3.cylinder(meadow.lantern, y + 0.01, z, 0.5, 0.012, tones.glow);
+      if (isSpare(index)) lay(r3, meadow.lantern, y + 0.01, z, 0.85, 0.012, 0.85, tones.glow);
+      else r3.cylinder(meadow.lantern, y + 0.01, z, 0.5, 0.012, tones.glow);
       r3.push();
       r3.translate(meadow.lantern, y + 0.12 + 0.05 * sway, z);
       // The cubes stay on their grid.
