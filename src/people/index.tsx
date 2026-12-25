@@ -8,9 +8,11 @@ import { Account } from './Account';
 import { Device } from './Device';
 
 export type Screen = 'join' | 'family' | 'device';
+/** `passkey`: the sign-in server also takes the passkey of somebody who has an account there already. */
+export interface Options { readonly passkey?: boolean }
 
 /** Fills this element, with a title that takes the focus. Gives what closes the screen: what it still waits for then changes nothing. */
-export function open(root: HTMLElement, screen: Screen): () => void {
-  render(screen === 'device' ? <Device /> : <Account screen={screen} />, root);
+export function open(root: HTMLElement, screen: Screen, { passkey = false }: Options = {}): () => void {
+  render(screen === 'device' ? <Device /> : <Account screen={screen} hasPasskey={passkey} />, root);
   return () => render(null, root);
 }

@@ -7,12 +7,12 @@ import { texts } from './texts';
 
 interface VisitProps { family: Family; isClosed: boolean; why: Why | null; around: Around }
 
-/** Signs this device out. `question`: what goes with it. */
-export function Leave({ around, question }: { around: Around; question: string }) {
+/** Signs this device out. */
+export function Leave({ around }: { around: Around }) {
   const { isBusy, why, act } = useAct();
   return (
     <>
-      <Sure icon="leave" question={question} yes={texts.leave} isBusy={isBusy} onYes={() => void act(calls.leave, () => around.leave(texts.left), (cause) => { if (cause === 'nobody') around.leave(texts.left); })}>{texts.leave}</Sure>
+      <Sure icon="leave" question={texts.leaveSure} yes={texts.leave} isBusy={isBusy} onYes={() => void act(calls.leave, () => around.leave(texts.left), (cause) => { if (cause === 'nobody') around.leave(texts.left); })}>{texts.leave}</Sure>
       <Trouble why={why} />
     </>
   );
@@ -35,6 +35,7 @@ export function FirstVisit({ family, isClosed, why, around }: VisitProps) {
   return family.invited ? <Steps family={family} isClosed={isClosed} why={why} around={around} /> : <Waiting family={family} isClosed={isClosed} why={why} around={around} />;
 }
 
+/** No way to sign out here: whoever leaves before the end of the first visit loses their number. */
 function Waiting({ family, isClosed, why, around }: VisitProps) {
   const [isBusy, setBusy] = useState(false);
   const [hasLooked, setLooked] = useState(false);
@@ -50,9 +51,9 @@ function Waiting({ family, isClosed, why, around }: VisitProps) {
       <Trouble why={why ?? (isClosed ? 'closed' : null)} />
       <p>{texts.sendNumber}</p>
       <OwnNumber number={family.number} />
+      <p>{texts.numberStays}</p>
       <Main icon="again" isBusy={isBusy} onClick={() => void look()}>{texts.look}</Main>
       <p role="status" class="g-people-news">{hasLooked && !isBusy && !why ? texts.notYet : ''}</p>
-      <Leave around={around} question={family.people.length > 0 ? texts.leaveSure : texts.leaveFirst} />
     </Page>
   );
 }
