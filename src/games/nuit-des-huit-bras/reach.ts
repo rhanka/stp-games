@@ -58,7 +58,7 @@ export function reachOf(out: Float32Array, place: Place, state: ArmState, clock:
       const tip = phase === 'sign' ? (from === 'left' ? first - 0.2 : from === 'right' ? last + 1.2 : middle) : sweepAt(state);
       const floor = height(place, row, clamp(tip, first, last + 1));
       const curl = clamp((t - 0.62) / 0.38);
-      const [x, y, z] = from === 'window' ? [middle + (tip - middle) * clamp(t / 0.72) + Math.sin(t * 5) * 0.35, floor + 0.5 - 1.7 * (1 - t), -1.5] : round(clamp(t / 0.72) * grown, tip, floor + 0.5, -1.3);
+      const [x, y, z] = from === 'window' ? [middle + (tip - middle) * clamp(t / 0.72) + Math.sin(t * 5) * 0.35, floor + 0.5 - 3 * (1 - t), -1.7 + t * 0.4] : round(clamp(t / 0.72) * grown, tip, floor + 0.5, -1.3);
       put(i, x + Math.sin(curl * 4) * 0.25, y - 0.95 * Math.sin(curl * Math.PI * 0.72) * (0.55 + 0.45 * come) + wave * (1 - curl), z + curl * 1.7 * come, thick);
     } else if (ladder) {
       const around = clamp((t - 0.35) / 0.65) * come;
@@ -74,11 +74,12 @@ export function reachOf(out: Float32Array, place: Place, state: ArmState, clock:
       put(i, x, row + 2.4 - 2 * clamp(t / 0.4) * come - Math.sin(over * Math.PI) * 0.7 + wave, -1.7 + clamp(t / 0.4) * 1.2 + over * 1, thick);
     }
   }
+  if (phase === 'sign') for (let i = 6; i < JOINTS; i++) out[i * 4 + 1] += Math.sin(clock * 41 + i * 1.3) * 0.07;
   // The tip of a sweep rolls up, and unrolls to feel its way.
   if (arm.kind === 'sweep') {
     const pivot = Math.floor(JOINTS * 0.74);
     const [px, py] = [out[pivot * 4], out[pivot * 4 + 1]];
-    const turn = (from === 'right' ? 1 : -1) * (1.9 + 0.7 * Math.sin(clock * 2.6));
+    const turn = (from === 'right' ? 1 : -1) * ((from === 'window' ? 1.1 : 1.9) + 0.7 * Math.sin(clock * 2.6));
     for (let i = pivot + 1; i < JOINTS; i++) {
       const angle = turn * ((i - pivot) / (JOINTS - 1 - pivot)) ** 1.6;
       const [dx, dy, cos, sin] = [out[i * 4] - px, out[i * 4 + 1] - py, Math.cos(angle), Math.sin(angle)];

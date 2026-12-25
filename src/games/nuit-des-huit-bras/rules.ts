@@ -84,8 +84,9 @@ function stepStorm(world: World, random: () => number): number {
     const high = SEA - screen.crest + 0.6;
     const share = t < 0 ? 0 : t < rise ? Math.sin((t / rise) * Math.PI * 0.5) : t < rise + rest ? 1 : 1 - ((t - rise - rest) / fall) ** 2;
     world.crest = SEA - high * Math.max(0, share);
-    // The wave carries a float up, and leaves it there.
-    if (before - sign < rise && t >= rise && state.things.length < floats) {
+    // The wave carries a float up, and leaves it there; never on top of somebody that it carries.
+    const carries = waves.some(([first, last]) => state.hero.x > first - 1 && state.hero.x < last + 2);
+    if (before - sign < rise && t >= rise && state.things.length < floats && !carries) {
       const [first, last] = waves[Math.floor(random() * waves.length)];
       const x = (first + last + 1) / 2;
       const thing = thingAt(level, 'float', x, ROWS - world.crest, x < COLUMNS / 2 ? 1 : -1);

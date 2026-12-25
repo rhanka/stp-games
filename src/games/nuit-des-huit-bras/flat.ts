@@ -11,6 +11,8 @@ import { STORM } from './storm';
 import { placeMover, wayOf } from '../../platform';
 import { FLOAT_RADIUS, SEA, type World } from './world';
 
+/** The keeper is drawn larger than what can be hit: seen at first glance, and a near miss is a miss. */
+export const LARGE = 1.18;
 export const paint = (hex: string): Color => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255, 1];
 type Name = Exclude<keyof typeof STORM, 'name'>;
 export const INK = Object.fromEntries(Object.entries(STORM).filter(([key]) => key !== 'name').map(([key, hex]) => [key, paint(hex)])) as Record<Name, Color>;
@@ -109,7 +111,7 @@ export function drawFlat(r: Renderer, world: World, frame: Frame): void {
   }
 
   drawKeeper(r, X(keeper.x), Y(keeper.y), unit, world, time);
-  if (keeper.flame) flame(X(keeper.x + keeper.face * 0.52), Y(keeper.y - 0.62), unit * 0.2);
+  if (keeper.flame) flame(X(keeper.x + keeper.face * 0.62), Y(keeper.y - 0.72), unit * 0.26);
 
   // The sea, and the wave in its openings.
   const top = (x: number) => Y(SEA + 0.12 * Math.sin(time * 1.6 + x * 0.05));
@@ -141,7 +143,7 @@ function drawAfar(r: Renderer, { width, height }: Frame, t: number): void {
   r.circle(x, foot - 11.4 * unit, 8 * unit, GLOW, { halo: true });
   r.rect(-400, foot - 0.4 * unit, width + 800, height, INK.sea);
   for (const [side, far] of [[-1, 0.3], [1, 0.36], [-1, 0.42]] as const) {
-    const [bx, by] = [x + side * (width * far + time * 5), foot + (far - 0.28) * 16 * unit * 0.6];
+    const [bx, by] = [x + side * (width * (far + 0.06) - time * 5), foot + (far - 0.28) * 16 * unit * 0.6];
     r.poly([bx - unit, by, bx + unit, by, bx + 0.7 * unit, by + 0.45 * unit, bx - 0.7 * unit, by + 0.45 * unit], INK.boots);
     r.poly([bx, by - 1.9 * unit, bx, by - 0.2 * unit, bx + side * unit, by - 0.2 * unit], INK.foam);
   }
@@ -173,12 +175,11 @@ function drawMoving(r: Renderer, world: World, X: (x: number) => number, Y: (y: 
   for (const [first, last] of waves) {
     const [a, b] = [X(first + 0.1), X(last + 0.9)];
     if (swell > 0 && crest > SEA - 0.1) {
-      // Its sign: bubbles, and arrows up to where it will come.
-      for (let i = 0; i < 3; i++) {
-        const y = Y(SEA - 1 - i * 1.4);
-        r.line((a + b) / 2 - 8, y + 7, (a + b) / 2, y, 3, INK.foam);
-        r.line((a + b) / 2 + 8, y + 7, (a + b) / 2, y, 3, INK.foam);
-      }
+      // Its sign: the sea swells and boils there, and bubbles rise.
+      const high = Math.min(1, swell) * unit * 1.1;
+      r.poly([a - 6, Y(SEA) + 3, a + (b - a) * 0.2, Y(SEA) - high * 0.8, (a + b) / 2, Y(SEA) - high, b - (b - a) * 0.2, Y(SEA) - high * 0.8, b + 6, Y(SEA) + 3], INK.sea);
+      for (let i = 0; i < 7; i++) r.circle(a + ((b - a) * (i + 0.5)) / 7, Y(SEA) - high * Math.sin(((i + 0.5) / 7) * Math.PI) + 1.5 * Math.sin(clock * 11 + i * 2), 4.5, INK.foam);
+      for (let i = 0; i < 7; i++) r.circle(a + (b - a) * ((i * 0.618) % 1), Y(SEA) - high - ((clock * 0.9 + i * 0.29) % 1) * unit * 2.6, 2 + (i % 3), INK.foam, { stroke: 1.5 });
     } else if (crest < SEA - 0.1) {
       r.rect(a, Y(crest), b - a, Y(SEA) - Y(crest) + 4, withAlpha(INK.foam, 0.45), { radius: 8 });
       for (let i = 0; i < 5; i++) r.circle(a + ((b - a) * (i + 0.5)) / 5, Y(crest) + 3 + 3 * Math.sin(clock * 9 + i * 2), 8, INK.foam);
@@ -221,7 +222,7 @@ function drawKeeper(r: Renderer, x: number, y: number, unit: number, { keeper }:
   const { face, stance, way, safe, stun } = keeper;
   // After a blow it blinks, half bright at the lowest: never out of sight.
   const dim = blinks(safe, time);
-  const m = (value: number) => value * unit;
+  const m = (value: number) => value * unit * LARGE;
   const step = stance === 'ground' ? Math.sin(way * 4.2) * 0.26 : stance === 'air' ? 0.24 : 0;
   const climb = stance === 'ladder' || stance === 'rope' ? Math.sin(way * 5) * 0.14 : 0;
   const body = y - m(stun > 0 ? 0.5 : 0.62);
@@ -237,5 +238,5 @@ function drawKeeper(r: Renderer, x: number, y: number, unit: number, { keeper }:
   part(-0.02, -0.9, 0.5, 0.26, INK.oilskin, m(0.12));
   if (stance !== 'ladder') r.circle(x + m(0.2 * face), body - m(0.5), m(0.06), INK.outline);
   // The lantern in its hand.
-  part(0.52, 0.02, 0.26, 0.36, INK.iron, 2);
+  part(0.54, 0.02, 0.36, 0.46, INK.iron, 2);
 }

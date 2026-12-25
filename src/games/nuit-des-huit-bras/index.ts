@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
-import { ScaledRenderer } from '../../gl3d/scaled';
+import { FluidRenderer } from '../../gl3d/fluid';
 import type { Pace } from './arms';
 import { isAfar } from './beam';
 import { box } from './box';
@@ -62,6 +62,11 @@ function create({ options, random, sound, prepared }: GameContext): GameInstance
   const tension = signal(0);
   const chapter = signal<Chapter>({ name: '', count: '' });
 
+  /** In the wide view: where the eye goes. It moves from storey to storey and rests between, so that the scenery can stay a still picture. */
+  let goal = 0;
+  /** The device is being judged in its first frames: nothing goes meanwhile, two seconds at the most. */
+  let looking = false;
+  let held = 0;
   const follow = (y: number) => {
     seen = y;
     frame = frameOf(shape, seen);
@@ -72,6 +77,7 @@ function create({ options, random, sound, prepared }: GameContext): GameInstance
     status.value = texts.begin[id];
     chapter.value = { name: night > 0 ? `${texts.screens[id]}, ${texts.night(night + 1).toLowerCase()}` : texts.screens[id], count: `${index + 1}/${SCREENS.length}` };
     tension.value = index / SCREENS.length;
+    goal = world.keeper.y;
     follow(world.keeper.y);
     scene?.fit(frame);
   };
@@ -108,12 +114,17 @@ function create({ options, random, sound, prepared }: GameContext): GameInstance
     },
     update(dt) {
       if (outcome.peek()) return;
+      if (looking && held < 2) {
+        held += dt;
+        return;
+      }
       stepWorld(world, hands.ask(world), random);
       sounds(world.news);
       tell();
       hint.value = told();
       score.value = world.score;
-      if (shape.wide) follow(seen + (world.keeper.y - seen) * (1 - Math.exp(-4 * dt)));
+      if (Math.abs(world.keeper.y - goal) > 2.4) goal = world.keeper.y;
+      if (shape.wide && seen !== goal) follow(Math.abs(goal - seen) < 0.01 ? goal : seen + (goal - seen) * (1 - Math.exp(-5 * dt)));
       const { index, night, done, lives } = world;
       if (lives <= 0) {
         outcome.value = night > 0 ? { result: 'finished', score: world.score, message: texts.finished(night) } : { result: 'lost', score: world.score, message: texts.lost(lamps) };
@@ -143,13 +154,17 @@ function create({ options, random, sound, prepared }: GameContext): GameInstance
       if (!scene) drawFlat(r, world, frame);
       if (!isAfar(world)) drawHud(r, world, frame, hands);
     },
-    ...(scene && { render3d: (r3) => scene.draw(r3, world, frame) }),
+    ...(scene && { render3d: (r3) => {
+      looking = r3.settled === false;
+      scene.draw(r3, world, frame);
+      r3.busy = world.keeper.stance === 'air' || world.arms.states.some(({ phase }) => phase === 'act');
+    } }),
     dispose: () => hands.release(),
   };
 }
 
 const module: GameModule = {
-  meta, create, scene: ScaledRenderer,
+  meta, create, scene: FluidRenderer,
   cover: { box, prepared: '0:1', area: { x: 0, y: 40, size: 336 }, play({ wait }) { wait(0.5); } },
 };
 export default module;

@@ -6,10 +6,10 @@ import type { PlayFullRound } from '../../../e2e/play';
 /** Milliseconds of play. The way to the flame takes about 8 s, and three falls into the sea end the round; a hand that misses begins again. */
 const ROUND = 150_000;
 /**
- * Over the gap by a jump, to the ladder, up, back to the flame on the left; then to the right, off the ledge and into the sea, three times. In seconds of
+ * To the wall on the left, where every try begins the same; over the gap by a jump, to the ladder, up, back to the flame on the left; then to the right, off the ledge and into the sea, three times. In seconds of
  * the game, not of the clock: on a slow runner the game goes slower.
  */
-const WAY: readonly (readonly [x: number, y: number, seconds: number])[] = [[1, 0, 0.7], [1, -1, 1.7], [0, -1, 2.4], [-1, 0, 1.3], [1, 0, 6], [-1, 0, 1.2], [1, 0, 4]];
+const WAY: readonly (readonly [x: number, y: number, seconds: number])[] = [[-1, 0, 1.4], [1, 0, 1.05], [1, -1, 1.7], [0, -1, 2.4], [-1, 0, 1.3], [1, 0, 6], [-1, 0, 1.2], [1, 0, 4]];
 
 /** Gives each part of the way for its time. */
 async function follow(page: Page, turnTo: (x: number, y: number) => Promise<void>) {
