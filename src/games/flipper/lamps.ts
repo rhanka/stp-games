@@ -1,6 +1,6 @@
 /** The lamps in the floor: section 7.3 of docs/PINBALL.md. The flat view and the one in 3D use the same places. */
 import type { Color } from '../../gl/types';
-import { plate } from '../../gl3d/shapes';
+import { type Mesh, plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
@@ -40,6 +40,17 @@ const SIZE = 0.34;
 /** Lit glass, made once for every round: one mesh for the arrows, so one call. Their dark edge is the same one, larger. */
 const GLASS = topOf(plate(ARROW.map(([x, z]) => [x * SIZE * 0.84, z * SIZE * 0.84]), 0.02, 0));
 const EDGE = 1.2 / 0.84;
+
+/** Top face alone: a flat socket of 0.02 units is half a pixel thick on a phone. */
+const faceOf = (mesh: Mesh): Mesh => {
+  const { vertices: v, indices } = mesh;
+  const kept: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+    if (v[a * 6 + 5] > 0.5 && v[b * 6 + 5] > 0.5 && v[c * 6 + 5] > 0.5) kept.push(a, b, c);
+  }
+  return { ...mesh, indices: new Uint16Array(kept) };
+};
 
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
@@ -118,15 +129,20 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     /** Rings of brass, dark rings and dark glasses. */
     still(w: Pen) {
       const DISC = disc(w.few(20));
+      const slab = (outline: readonly Place[], y: number, height: number, bevel: number) => {
+        if (w.cut < 2) return w.slab(outline, y, height, bevel);
+        const made = faceOf(plate(outline.map(([a, b]) => [a, -b]), height, 0));
+        w.at(0, y, 0, () => w.mesh(made), 0, -Math.PI / 2);
+      };
       const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color, high = 0) => {
         const grown = (k: number) => outline.map(([a, b]): Place => [a * radius * k, -b * radius * k]);
         w.at(x, high, z, () => {
           w.use('brass', brass, 1);
-          w.slab(grown(1.17), 0.012, 0.02, 0.006);
+          slab(grown(1.17), 0.012, 0.02, 0.006);
           w.use('glass', GLASS_DARK, 2);
-          w.slab(grown(1.06), 0.02, 0.02, 0.006);
+          slab(grown(1.06), 0.02, 0.02, 0.006);
           w.use('glass', color, 2);
-          w.slab(grown(0.84), 0.028, 0.02, 0.006);
+          slab(grown(0.84), 0.028, 0.02, 0.006);
         }, turn);
       };
       arrows.forEach(({ x, z }, i) => ring(ARROW, x, z, sizes[i], turns[i], quiet));
