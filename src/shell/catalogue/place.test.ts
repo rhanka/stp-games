@@ -14,7 +14,8 @@ beforeEach(() => {
     setItem: (key: string, value: string) => void values.set(key, value),
     removeItem: (key: string) => void values.delete(key),
   });
-  vi.stubGlobal('document', { querySelector: () => ({ getBoundingClientRect: () => ({ top }) }) });
+  // Their list has no box on a phone held flat: only a shelf can be measured.
+  vi.stubGlobal('document', { querySelector: (what: string) => (what === '.shelf > .g-niche' ? { getBoundingClientRect: () => ({ top }) } : what === '.shelf' ? { getBoundingClientRect: () => ({ top: 0 }) } : null) });
   vi.stubGlobal('window', { scrollY: 700, scrollBy });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -35,6 +36,15 @@ it('brings back the search and the same place in the list, once', () => {
   takePlace()();
   expect(query.value).toBe('');
   expect(scrollBy).toHaveBeenCalledOnce();
+});
+
+it('leaves the page where it is when there is no shelf', () => {
+  top = -400;
+  keepPlace();
+  vi.stubGlobal('document', { querySelector: () => null });
+  takePlace()();
+  expect(scrollBy).not.toHaveBeenCalled();
+  expect(keepPlace).not.toThrow();
 });
 
 it('brings back the filter of the educational games', () => {

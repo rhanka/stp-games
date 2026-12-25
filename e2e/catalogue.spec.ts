@@ -498,3 +498,132 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 412, height: 915 }
     });
   });
 }
+
+/** The size of text chosen in the settings of the browser: the only one that a media query in em follows. */
+async function setTextSize(page: Page, size: number) {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Page.setFontSizes', { fontSizes: { standard: size, fixed: size } });
+}
+
+for (const locale of ['fr-FR', 'en-US']) {
+  test.describe(`on a phone held flat, ${locale}`, () => {
+    test.use({ locale });
+
+    for (const [width, height] of [[560, 320], [568, 250], [568, 320], [640, 360], [740, 360], [844, 390], [932, 430]]) {
+      test(`the first shelf shows beside the featured game, ${width} x ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('./');
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        const [featured, play, box] = [page.locator('.g-hero'), page.locator('.g-hero .g-play'), page.locator('a.card').first()];
+        await expect(box).toBeInViewport({ ratio: height < 300 ? .3 : .7 });
+        await expect(play).toBeInViewport({ ratio: 1 });
+        const [at, first] = [(await featured.boundingBox())!, (await box.boundingBox())!];
+        expect(at.width, 'half of the width at most').toBeLessThanOrEqual(width / 2);
+        expect(first.x).toBeGreaterThanOrEqual(at.x + at.width);
+        // A long line about the game is above the button, never under it.
+        const about = page.locator('.g-hero .g-about');
+        if (height > 288) {
+          await about.evaluate((line) => { line.textContent = '1 ou 2 joueurs · Jeux de plateau'; });
+          const [line, button] = [(await about.boundingBox())!, (await play.boundingBox())!];
+          expect(line.y + line.height).toBeLessThanOrEqual(button.y);
+          await expect(play).toBeInViewport({ ratio: 1 });
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no scroll sideways').toBeLessThanOrEqual(width);
+        // The second shelf has the whole width, under both.
+        const second = page.locator('.g-niche').nth(1);
+        await second.scrollIntoViewIfNeeded();
+        expect((await second.boundingBox())!.width).toBeCloseTo(width, 0);
+      });
+    }
+
+    test('the first shelf stays in sight under the last game', async ({ page }) => {
+      await page.setViewportSize({ width: 740, height: 360 });
+      await page.addInitScript(() => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { 'poudre-d-escampette': 1 } })));
+      await page.goto('./');
+      await expect(page.locator('.g-last')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      expect((await page.locator('.g-last').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.locator('a.card').first()).toBeInViewport({ ratio: .5 });
+    });
+
+    // Two columns while the width holds 35 em, one below: 568 px is 35.5 em at the normal size of text, and 17.75 at twice that size.
+    for (const [width, height, size, beside] of [[568, 320, 16, true], [568, 320, 32, false], [740, 360, 32, false], [700, 360, 20, true], [699, 360, 20, false], [932, 430, 26, true]] as const) {
+      test(`every word is whole at ${width} x ${height} with a text of ${size} px, in ${beside ? 'two columns' : 'one column'}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await setTextSize(page, size);
+        await page.goto('./');
+        await expect(page.locator('.g-to-come')).toHaveCount(0);
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        const seen = await page.evaluate(() => {
+          const [featured, shelf] = ['.g-hero', '.shelf > .g-niche'].map((place) => document.querySelector(place)!.getBoundingClientRect());
+          const cut = [...document.querySelectorAll('.g-brand, .g-field, .g-title, .g-about, .g-play, .g-age .g-chip, .g-quick .g-chip')].filter((text) => {
+            const box = text.closest('.g-find, .g-play, .g-chip, .g-hero')!.getBoundingClientRect();
+            const [walker, words] = [document.createTreeWalker(text, NodeFilter.SHOW_TEXT), document.createRange()];
+            while (walker.nextNode()) {
+              if (walker.currentNode.parentElement!.closest('.visually-hidden')) continue; // for a screen reader only
+              words.selectNodeContents(walker.currentNode);
+              if ([...words.getClientRects()].some(({ left, right }) => left < box.left - 1 || right > Math.min(box.right, innerWidth) + 1)) return true;
+            }
+            return false;
+          });
+          return { beside: shelf.left >= featured.right - 1, cut: cut.map((text) => text.textContent), wide: document.documentElement.scrollWidth };
+        });
+        expect(seen).toEqual({ beside, cut: [], wide: width });
+        // Higher than the screen, the featured game scrolls with the page: "Jouer" is reached whole, and never sideways.
+        const play = page.locator('.g-hero .g-play');
+        const { y, height: high } = (await play.boundingBox())!;
+        await page.evaluate((by) => scrollBy(0, by), Math.max(0, Math.ceil(y + high - height)));
+        await expect(play).toBeInViewport({ ratio: 1 });
+      });
+    }
+  });
+}
+
+test('on a phone held flat, the featured game stays until the first shelf leaves, and leaves with it', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  // The last game makes the right side higher than the screen.
+  await page.addInitScript(() => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { 'poudre-d-escampette': 1 } })));
+  await page.goto('./');
+  await expect(page.locator('.g-to-come')).toHaveCount(0);
+  await expect(page.locator('.g-last')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  const scrollTo = (past: number) => page.evaluate((more) => {
+    const [featured, shelf] = ['.g-hero', '.shelf > .g-niche'].map((place) => document.querySelector(place)!);
+    scrollBy(0, shelf.getBoundingClientRect().bottom - innerHeight + more);
+    // + 0: never -0, which is not 0 for a test.
+    const [at, foot] = [featured.getBoundingClientRect(), shelf.getBoundingClientRect().bottom];
+    return { scrolled: scrollY, top: Math.round(at.top) + 0, under: Math.round(at.bottom - foot) + 0 };
+  }, past);
+  const held = await scrollTo(0);
+  expect(held.scrolled, 'the right side is higher than the screen').toBeGreaterThan(0);
+  expect(held).toMatchObject({ top: 0, under: 0 });
+  expect(await scrollTo(200)).toMatchObject({ top: -200, under: 0 });
+});
+
+test('the first shelf stands beside the featured game on a phone held flat only', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('.g-to-come')).toHaveCount(0);
+  const isBeside = () => page.evaluate(() => {
+    const [featured, shelf] = ['.g-hero', '.shelf > .g-niche'].map((place) => document.querySelector(place)!.getBoundingClientRect());
+    return shelf.left >= featured.right - 1;
+  });
+  // An upright phone, tablets, a computer, then each side of the limits. The largest phones are on the same side with the bars of their browser and without.
+  const sizes: [number, number, boolean][] = [
+    [390, 844, false], [820, 1180, false], [1133, 744, false], [1280, 800, false],
+    [559, 320, false], [560, 320, true], [740, 480, true], [740, 481, false], [932, 370, true], [932, 430, true], [1027, 480, true],
+  ];
+  for (const [width, height, beside] of sizes) {
+    await page.setViewportSize({ width, height });
+    expect(await isBeside(), `${width} x ${height}`).toBe(beside);
+  }
+});
+
+test('on a phone held flat, a page loaded again by a new version finds its place in the shelves', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.goto('./');
+  await expect(page.locator('.g-to-come')).toHaveCount(0); // with all the cards
+  // As keepPlace writes it, with the first shelf 600 px above the screen.
+  await page.evaluate(() => sessionStorage.setItem('stp-games.place', JSON.stringify({ search: '', educational: false, top: -600, rows: [] })));
+  await page.goto('./?again'); // not a reload, where the browser itself brings the scroll back
+  await expect.poll(() => page.locator('.shelf > .g-niche').first().evaluate((shelf) => Math.round(shelf.getBoundingClientRect().top))).toBe(-600);
+});
