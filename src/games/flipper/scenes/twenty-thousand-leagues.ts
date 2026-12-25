@@ -707,7 +707,7 @@ export function twentyThousandLeagues(world: World): Scenery {
 
       // The ship: its lights come on when somebody has knocked, or for the time of a visit. The shutters of the salon open when it dives.
       const inside = view.riding('salon');
-      const visit = inside ? aboard(view, inside.wait / 0.7) : 1 - aboard(view, view.age('salon') / 0.7);
+      const visit = Math.max(inside ? aboard(view, inside.wait / 0.7) : 0, 1 - aboard(view, view.age('salon') / 0.7));
       const lit = Math.max(knocked, visit) * (0.5 + 0.5 * deep);
       const open = view.step > 0 || told >= 0 ? 1 : knocked && inside ? aboard(view, inside.wait / 0.7) : 0;
       r.push();
