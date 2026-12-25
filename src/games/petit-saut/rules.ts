@@ -451,7 +451,7 @@ export function toldRow({ hog, rows }: World): Row {
 }
 
 /** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
-export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | null {
+export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'crate' | 'raft' | 'deep' | 'aside' | 'shade' | 'lit' | 'thick' | 'gone' | 'stir' | 'gaze' | 'watch' | null {
   const { hog, time } = world;
   const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
@@ -468,7 +468,7 @@ export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | '
     // From the quay, nothing can be pushed any more: open water, and a crate floats somewhere else, or not yet.
     return !trap.top ? null : trap.cells.length > 0 ? 'aside' : 'deep';
   }
-  if (trap.kind === 'naps') return isWatched(row, time) ? 'gaze' : sleeperOf(row) && omenOf(trap, trap.cells[0].at, time) > 0 ? 'stir' : null;
+  if (trap.kind === 'naps') return isWatched(row, time) ? (row === world.rows[hog.row] ? 'gaze' : 'watch') : sleeperOf(row) && omenOf(trap, trap.cells[0].at, time) > 0 ? 'stir' : null;
   if (trap.kind === 'cracks') {
     const block = logAt(row, x, time);
     return !block ? 'gone' : isThick(trap, block) ? 'thick' : null;

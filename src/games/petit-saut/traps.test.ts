@@ -6,7 +6,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { createFlatView, createPortraits } from './view';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, isWatched, itemX, type Lane, logAt, type Meadow, parts, PLAN_STEP, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
 import { createStage, HEIGHTS } from './stage';
@@ -949,6 +949,7 @@ describe('the crates of the harbour', () => {
     const { course } = dataOf('port');
     let [met, useless, roads] = [0, 0, 0];
     // The first draws hold the places that need the longest way back: calm, rows 75 and 127 of the first; lively, rows 116 of the first and 181 of the second.
+    // The draws 7 to 25, in the whole proof only, bring three times as many quays again, with other lanes before them: none has shown a place without a way on.
     for (let seed = 1; seed <= (process.env.WHOLE ? 25 : 6); seed++) {
       const world = createWorld(createRandom(seed), pace, course);
       ensureRows(world, 260);
@@ -1215,6 +1216,7 @@ describe('the sleeper of the valley', () => {
     expect([world.hog.row, world.end]).toEqual([1, null]);
     // From the ground in front of it, one can always come in: it looks at its own rows.
     put(world, 0, open + 0.5);
+    expect([trapAhead(world), fr.trapNow.watch.length <= 38, en.trapNow.watch.length <= 38]).toEqual(['watch', true, true]);
     expect(requestHop(world, 'up')).toBe('started');
   });
 
@@ -1251,7 +1253,16 @@ describe('the sleeper of the valley', () => {
         const lanes = world.rows.slice(at, at + 3) as Lane[];
         const [before, after] = [world.rows[at - 1], world.rows[at + 3]] as Meadow[];
         expect([lanes.every(({ trap }) => trap?.kind === 'naps'), after.kind]).toEqual([true, 'meadow']);
-        for (const trail of parts(before)) expect(findCrossing({ ...before, trail }, lanes, after), `seed ${seed}, row ${at}`).not.toBeNull();
+        for (const trail of parts(before)) {
+          const plan = findCrossing({ ...before, trail }, lanes, after)!;
+          expect(plan, `seed ${seed}, row ${at}`).not.toBeNull();
+          // The plans know its eyes: none moves under them.
+          let on = -1;
+          plan.moves.forEach((move, i) => {
+            if (move !== 'stay' && on >= 0) expect(isWatched(lanes[on], plan.start + i * PLAN_STEP), `seed ${seed}, row ${at}, move ${i}`).toBe(false);
+            if (move === 'up') on++;
+          });
+        }
         const goal = entryColumns(after).find((column) => column > 1 && column < COLUMNS - 2) ?? -1;
         if (goal < 0) continue;
         for (const careful of [true, false]) for (let start = 0; start < 6; start += 0.7) {
@@ -1274,13 +1285,13 @@ describe('the sleeper of the valley', () => {
     expect(blown).toBeGreaterThan(20);
   });
 
-  it('shows in both views that it sleeps, stirs or looks, without any motion too, and says it', () => {
+  it.each(['pixels', 'doux'] as const)('shows in both views that it sleeps, stirs or looks, without any motion too, and says it: %s', (aspect) => {
     const data = dataOf('vallee');
     const { world, open, trap } = asleep(1);
     world.rows.push(...Array.from({ length: 20 }, () => ({ ...free })));
     const stage = createStage(world, () => 'herisson');
     const init = { data, trail: () => null, stage, texts: fr, record: 0 };
-    const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });
+    const solid = createView3D(world, { ...init, look: aspect, hero: 'herisson', hat: null });
     const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
     for (let i = 0; i < 60; i++) solid.follow(0.1);
     const look = (time: number, still: boolean) => {

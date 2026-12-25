@@ -88,9 +88,11 @@ const SLICES = [[[0.36, 1.3, 0.68], [0, 1.86, 0.98], [-0.36, 1.76, 0.92]], [[0.3
 /** Moss on the top of them: to the right, to the near side, size. */
 const PATCHES = [[['g', -0.5, 0.02, 0.36], ['j', 0.5, -0.3, 0.32], ['j', -0.44, -0.36, 0.22], ['g', 0.42, 0.08, 0.24]], [['g', -0.36, 0.34, 0.28], ['j', 0.3, 0.32, 0.2]]] as const;
 
+const NAP = { part: 0, x: 0, lift: 0, lid: 0, breath: 0, look: 0 };
 /**
  * What one sees of the sleeper on that row, or null once it has run away. `part`: 0 its head, on the nearest row, 1 its back, 2 its tail. `x`: its middle. `lift`:
  * how high it hops as it runs. `lid`: from 1, shut, to 0, wide open. `breath`: from -1 to 1, as it sleeps. `look`: from -1 to 1, towards the hero.
+ * The same object at each call: nothing is made for a picture.
  */
 const napOf = ({ trap, index, still, stage: { clock }, world: { rows, time, hog } }: Solid | Flat) => {
   const { cells: [{ column, at, turned }], way, top } = trap;
@@ -99,15 +101,13 @@ const napOf = ({ trap, index, still, stage: { clock }, world: { rows, time, hog 
   const below = rows[index - 1];
   const omen = omenOf(trap, at, time);
   const awake = gone > 0 || isActing(trap, at, time);
-  const x = column + 0.5 - (way || 1) * 12 * gone ** 2;
-  return {
-    part: top ? 2 : below.kind === 'path' && below.trap?.kind === 'naps' ? 1 : 0,
-    x,
-    lift: gone > 0 ? 0.3 * Math.abs(Math.sin(time * 14)) : 0,
-    lid: awake ? 0 : omen > 0 ? 0.62 + (still ? 0 : 0.08 * Math.sin(time * 34)) : 1,
-    breath: still || awake || omen > 0 ? 0 : Math.sin(clock * 1.7),
-    look: Math.max(-1, Math.min(1, (hog.x - x) / 4)),
-  };
+  NAP.part = top ? 2 : below.kind === 'path' && below.trap?.kind === 'naps' ? 1 : 0;
+  NAP.x = column + 0.5 - (way || 1) * 12 * gone ** 2;
+  NAP.lift = gone > 0 ? 0.3 * Math.abs(Math.sin(time * 14)) : 0;
+  NAP.lid = awake ? 0 : omen > 0 ? 0.62 + (still ? 0 : 0.08 * Math.sin(time * 34)) : 1;
+  NAP.breath = still || awake || omen > 0 ? 0 : Math.sin(clock * 1.7);
+  NAP.look = Math.max(-1, Math.min(1, (hog.x - NAP.x) / 4));
+  return NAP;
 };
 
 const naps: Obstacle = {
@@ -171,7 +171,7 @@ const naps: Obstacle = {
     const x = screenX(nap.x);
     const y = row.feet - lift * 34;
     const rect = (color: string, left: number, top: number, wide: number, high: number, round = 0) => r.rect(x + left, y + top, wide, high, colorOf(color), round ? { radius: round } : undefined);
-    shadow(x, row.feet + 14, 80, 30);
+    shadow(x, row.feet + 14, 70, 30);
     const plate = (at: number, size: number) => {
       rect('z', -size / 2, at, size, size * 1.3, 2);
       rect('y', -size / 4, at + size * 0.2, size / 2, size * 0.7, 2);
