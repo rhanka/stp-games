@@ -206,7 +206,7 @@ describe('is never moved faster than her movement allows', () => {
     play(dive, { x: -0.5 }, 80, ({ hero }) => hero.x < 6.8);
     play(dive, { x: 0, use: true }, 1);
     play(dive, { x: 0 }, 330);
-    expect([...guarded(dive, () => ({ x: 0.5 }), 600)]).toEqual(expect.arrayContaining(['swim', 'out']));
+    expect([...guarded(dive, () => ({ x: 1 }), 600)]).toEqual(expect.arrayContaining(['swim', 'out']));
   });
   it('past a corner over her head, by a jump asked everywhere under the walls of the well', () => {
     for (let steps = 0; steps < 200; steps += 4) {

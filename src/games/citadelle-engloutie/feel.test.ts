@@ -71,3 +71,15 @@ it('keeps the whole speed of a run in a jump at the edge, asked before it, on it
     expect(Math.abs(dive.state.hero.x - 23.95), `end, asked at ${from.toFixed(2)}`).toBeLessThan(0.2);
   }
 });
+it.each([15, 16])('goes forwards in a late jump, also at the end of a roll over an edge (%i)', (end) => {
+  // Off a floor of 10 tiles, down 4 to another one that ends in the middle of the roll.
+  const row = (text: string, rest: string) => text.padEnd(60, rest);
+  const rows = [...Array.from({ length: 4 }, () => row('', '.')), row('.A', '.'), ...Array.from({ length: FLOOR - 2 }, (_, i) => row('#'.repeat(i < 4 ? 10 : end), '.')), row('.Z', '.'), row('', '#')];
+  const dive = createDive({ id: 'seuil', waters: { pools: [], wheels: [] }, movers: [], signs: { '.': {} }, rows }, 'vif');
+  until(dive, { x: 1 }, (state) => actOf(state) === 'roll');
+  expect([actOf(dive.state), dive.state.hero.y]).toEqual(['roll', FLOOR - 4]);
+  until(dive, { x: 1 }, (state) => actOf(state) === 'air', 60);
+  until(dive, { x: 1, jump: true }, () => false, 1);
+  expect(dive.state.events.map(({ type }) => type)).toContain('jump');
+  until(dive, { x: 1 }, ({ hero }) => { expect([hero.vx > dive.weight.run * 0.8, hero.vx < dive.weight.run * 1.01]).toEqual([true, true]); return false; }, 30);
+});

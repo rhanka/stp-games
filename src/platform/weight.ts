@@ -175,13 +175,13 @@ function stand(level: Level, boxes: Boxes, state: State, hero: Weighted, input: 
     const left = edgeAhead(boxes, hero, side, 0.1);
     if (left < Infinity) hero.vx = side * Math.min(Math.abs(hero.vx), Math.max(0, left) / DT);
   }
-  const middle = hero.x;
-  if (holds(boxes, middle, hero.y)) hero.lip = middle;
   onGround(boxes, state, hero, weight);
   if (hero.ground && Math.abs(hero.vx) < weight.walk + 0.1 && hero.rider < 0 && holds(boxes, hero.x, hero.y)) [hero.safeX, hero.safeY] = [hero.x, hero.y];
 }
 /** Moves along the floor; past its end, it falls. */
 function onGround(boxes: Boxes, state: State, hero: Weighted, { tall }: Weight): void {
+  // In a roll and just after a jump too: a late jump counts from here, and from an older edge it would go backwards.
+  if (holds(boxes, hero.x, hero.y)) hero.lip = hero.x;
   if (moveX(boxes, hero, hero.vx * DT)) { if (Math.abs(hero.vx) > 3) tell(state, 'bump', undefined, Math.abs(hero.vx)); hero.vx = 0; }
   const y = hero.y;
   if (fallTo(boxes, hero, hero.y - 0.02, false, 0.1) === 0) {
