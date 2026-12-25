@@ -1,21 +1,22 @@
 import type { FlatTable } from './flat';
 import type { Rect, SoundEffect } from '../../core/contract';
 import type { Ball, World } from './physics';
+import type { createDust, createShow } from './show';
 import type { createSounds } from './sounds';
 import type { Scenery } from './scenes/types';
 import type { Table } from './tables/types';
 import type { Story } from './texts';
 import type { createView2D } from './view2d';
 
-/** The flat view and what is heard, once later.ts is there. */
-export const FLAT: { make?: typeof createView2D; sounds?: typeof createSounds } = {};
+/** The flat view, what is heard, the dust and what floats over the round, once later.ts is there. */
+export const FLAT: { make?: typeof createView2D; sounds?: typeof createSounds; dust?: typeof createDust; show?: typeof createShow } = {};
 
 /** What one story brings to the game: the default export of its file in `parts/`, loaded when the player chooses it. */
 export interface TablePart {
   readonly table: Table;
   readonly story: Story;
   readonly scene: (world: World) => Scenery;
-  readonly flat: () => FlatTable;
+  readonly flat: () => Partial<FlatTable>;
   /** Sounds that only this table has, by part. */
   readonly sounds?: Readonly<Record<string, SoundEffect>>;
   /** For the step of the tutorial that shoots at the first goal, when it is not that of the first table: the ball that waits on a flipper, and what it goes to. */
