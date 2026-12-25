@@ -391,10 +391,10 @@ function swim(level: Level, boxes: Boxes, hero: Weighted, way: -1 | 0 | 1, weigh
   if (way) hero.face = way;
   hero.vx = toward(hero.vx, way * weight.swim, 8 * DT);
   const wall = moveX(boxes, hero, hero.vx * DT);
-  // Out over an edge that is near the surface: the thumb held towards it is enough. Only from the surface: deep in the water, or under a vault, it would lift her through all that is over her.
-  if (wall && way && surface - hero.y < DEEP + 0.5) {
+  // Out over an edge that is near the surface: the thumb held towards it is enough. It has to be within reach of the arms, with nothing over the head on the way up: from deep in the water, or under a vault, it would lift through the stone.
+  if (wall && way) {
     const column = Math.floor(hero.x + way * (hero.w / 2 + 0.05));
-    for (let top = Math.ceil(surface - 0.3); top <= surface + 1.02; top++) {
+    for (let top = Math.ceil(surface - 0.3); top <= surface + 1.02 && top - hero.y <= weight.reach + weight.grip; top++) {
       if (!isWall(tileAt(level, column, top - 1)) || isWall(tileAt(level, column, top)) || isWall(tileAt(level, column, top + 1))) continue;
       if (Array.from({ length: top + 2 - Math.floor(hero.y) }, (_, i) => Math.floor(hero.y) + i).some((row) => isWall(tileAt(level, Math.floor(hero.x), row)))) continue;
       Object.assign(hero, { mode: 'pull', vx: 0, vy: 0, fromX: hero.x, fromY: hero.y, toX: hero.x + way * (hero.w + 0.05), toY: top });

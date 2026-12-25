@@ -1,5 +1,6 @@
 /** Only for tests: from every place where the diver can stand, hang or swim, tries what a hand can ask, with the real rules. */
-import { copyState, type Input, type State } from '../../platform';
+import { copyState, type Input, type State, tileAt } from '../../platform';
+import { isWall } from '../../platform/body';
 import type { Act, Weight } from '../../platform/weight';
 import { type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
 
@@ -35,9 +36,18 @@ export function limitOf(act: Act, weight: Weight): readonly [side: number, up: n
     case 'hurt': return [Infinity, Infinity];
   }
 }
+/** What is wrong with the way out of the water that has just begun: an edge out of reach of the arms, or stone between it and her; null when nothing is. */
+function badExit({ level, weight }: Dive, state: State): string | null {
+  const { x, fromY, toY } = diverOf(state);
+  const rows = Array.from({ length: Math.round(toY) + 2 - Math.floor(fromY) }, (_, i) => Math.floor(fromY) + i);
+  const stone = rows.find((row) => isWall(tileAt(level, Math.floor(x), row)));
+  return toY - fromY > weight.reach + weight.grip ? `out of the water from ${fromY.toFixed(2)} to an edge at ${toY}` : stone !== undefined ? `out of the water through the stone at ${x.toFixed(2)},${stone}` : null;
+}
 /** What is too fast in the step that has just been played, from where she was before it; null when nothing is. A way that needs it goes through a fault of the rules, and proves nothing. */
-export function tooFast({ weight }: Dive, before: { readonly act: Act; readonly x: number; readonly y: number }, state: State): string | null {
+export function tooFast(dive: Dive, before: { readonly act: Act; readonly x: number; readonly y: number }, state: State): string | null {
+  const { weight } = dive;
   const { act, x, y, vx } = diverOf(state);
+  if (act === 'out' && before.act !== 'out') { const wrong = badExit(dive, state); if (wrong) return wrong; }
   // A step can begin in one act and end in another.
   const [[side, up], [side2, up2]] = [limitOf(before.act, weight), limitOf(act, weight)];
   const [across, rise] = [Math.abs(x - before.x) * 60, (y - before.y) * 60];

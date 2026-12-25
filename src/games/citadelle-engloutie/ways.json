@@ -1,4 +1,9 @@
 {
+ "seuil": {
+  "calme": "r24 R12 rj1 r30 n29 R40 l90 R24 r77",
+  "normal": "r24 R12 rj1 r30 n29 R40 l90 R24 r77",
+  "vif": "r24 R12 rj1 r30 n29 R40 l90 R24 r77"
+ },
  "bassins": {
   "calme": "R12 n30 R28 Rj1 R40 l24 n60 nx1 n240 R28 Rj1 R68 Rj1 R40",
   "normal": "R12 n30 R28 Rj1 R40 l24 n60 nx1 n240 R28 Rj1 R68 Rj1 R40",

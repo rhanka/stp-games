@@ -150,8 +150,8 @@ it.each(Object.entries(ways).flatMap(([id, paces]) => Object.entries(paces).map(
   // Never faster than what she can do: limitOf in robot.ts says it for each movement.
   expect(fault).toBeNull();
 });
-it('knows a way for each room with a sea, at each pace', () => {
-  expect(Object.entries(ways).map(([id, paces]) => [id, Object.keys(paces)])).toEqual(ROOMS.filter(({ dry }) => !dry).map(({ id }) => [id, Object.keys(PACES)]));
+it('knows a way for each room, at each pace', () => {
+  expect(Object.entries(ways).map(([id, paces]) => [id, Object.keys(paces)])).toEqual(ROOMS.map(({ id }) => [id, Object.keys(PACES)]));
 });
 
 describe('the shut door, at the edge of the basin', () => {
