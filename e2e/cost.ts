@@ -96,6 +96,8 @@ export const FILM = {
 };
 /** Server start, opening of the browsers and reports. */
 const SPARE_SECONDS = 60;
+/** What a report does before its own limit starts, and after it: the page opens, its record is written. */
+const OPENING_SECONDS = 10;
 /** No film starts later than this after the start of its step: the last one still ends within the limit of the step. */
 export const LAST_FILM_MS = MINUTES.film * 60_000 - FILM.testMs - 30_000;
 
@@ -165,14 +167,19 @@ export function stepSeconds(units: readonly Unit[]): Record<Step, number> {
 /** Longest time that a job plays, without its installation. */
 export const playSeconds = (units: readonly Unit[]) => sum(Object.values(stepSeconds(units)));
 
-/** What a step may last at the cost of the table: even on the slowest runner seen, it ends before its limit, and every film starts. */
-export const STEP_LIMITS: Readonly<Record<Step, number>> = {
-  check: (MINUTES.check * 60 - SPARE_SECONDS) / SLOW, ergonomics: (MINUTES.ergonomics * 60 - SPARE_SECONDS) / SLOW, film: LAST_FILM_MS / 1000 / SLOW,
-};
-export function fits(units: readonly Unit[]): boolean {
-  const seconds = stepSeconds(units);
-  return STEPS.every((step) => seconds[step] <= STEP_LIMITS[step]);
+/** The tests of a step on the slowest runner seen, in seconds: what a job keeps of them while games are dealt. */
+export interface Load { total: number; longest: number; shortest: number }
+export const NOTHING: Load = { total: 0, longest: 0, shortest: Infinity };
+/** A report stops by itself at `FILM.limitMs`, and leaves the rest out: a slow runner makes it no longer. A game check has no such limit. */
+const slowest = (step: Step, seconds: number) => (step === 'check' ? seconds * SLOW : Math.min(seconds * SLOW, FILM.limitMs / 1000 + OPENING_SECONDS));
+export function add({ total, longest, shortest }: Load, { step, tests }: Unit): Load {
+  const slow = tests.map((seconds) => slowest(step, seconds));
+  return { total: total + sum(slow), longest: Math.max(longest, ...slow), shortest: Math.min(shortest, ...slow) };
 }
+/** Whether a step holds even on the slowest runner seen: it ends before its limit. For the films, the last one starts in time: it does when the others are shared evenly. */
+export const holds = (step: Step, { total, longest, shortest }: Load) => total === 0 ||
+  (step === 'film' ? (total - shortest) / WORKERS <= LAST_FILM_MS / 1000 - SPARE_SECONDS : wallOf(total, longest) <= MINUTES[step] * 60 - SPARE_SECONDS);
+export const fits = (units: readonly Unit[]) => STEPS.every((step) => holds(step, units.filter((unit) => unit.step === step).reduce(add, NOTHING)));
 
 /** Time of a whole run: each job goes to the first free place, after the installation. `pace` is 1 at the cost of the table. */
 export function runSeconds(jobs: readonly { seconds: number }[], pace = 1): number {
