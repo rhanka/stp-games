@@ -113,6 +113,8 @@ export function Account({ screen, hasPasskey }: { screen: 'join' | 'family'; has
   if (state.at === 'nobody') return <SignIn title={title} sentence={state.sentence} advice={state.sentence === texts.first ? texts.choose[hasPasskey ? 'passkey' : 'google'] : undefined} />;
   if (state.at === 'child') return <Page key="child" title={title}><p>{texts.notAdult}</p></Page>;
   if (state.at === 'gone') return <Page key="gone" title={title}><p role="status">{state.sentence}</p></Page>;
-  const { family, isClosed, why } = state;
+  const { isClosed, why } = state;
+  // After an incident, the sentence above the agreements to give again is for the page of the family alone.
+  const family = screen === 'join' ? { ...state.family, again: false } : state.family;
   return family.ready ? <FamilyPages family={family} isClosed={isClosed} why={why} around={around} /> : <FirstVisit family={family} isClosed={isClosed} why={why} around={around} />;
 }
