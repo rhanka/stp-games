@@ -151,7 +151,7 @@ body:has(.page) {
   border-radius: var(--st-semantic-game-radius-piece, .5rem);
 }
 
-/* One line. When a larger text leaves the title less than 6rem, it goes under the picture. */
+/* One line. When a larger text leaves the title less than 5rem, it goes under the picture. */
 .g-last {
   display: flex;
   flex-wrap: wrap;
@@ -163,8 +163,13 @@ body:has(.page) {
 }
 
 .g-last > span:not([class]) {
-  flex: 1 1 6rem;
+  flex: 1 1 5rem;
   min-width: 0;
+}
+
+/* The longest word of our titles, "d'escampette", keeps to one line at 320 px. */
+.g-last strong {
+  font-size: min(1.5rem, 9vw);
 }
 
 /* The name of a shelf keeps its longest word whole: what stands at its right goes under it when both have no room, with a larger text. */
@@ -209,8 +214,11 @@ body:has(.page) {
 }
 
 .g-head .g-chip {
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: 2.75rem;
   padding-inline: .875rem;
+  white-space: normal; /* on two lines only when it is alone on its own and still lacks room */
 }
 
 .g-spot {

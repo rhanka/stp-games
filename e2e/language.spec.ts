@@ -54,6 +54,9 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
 }
 
 for (const locale of ['fr-FR', 'en-US']) {
+  // The title with the widest word of this language.
+  const longest = locale === 'fr-FR' ? 'poudre-d-escampette' : 'demineur';
+
   test.describe(`the first screen of a small phone, ${locale}`, () => {
     test.use({ locale, viewport: { width: 360, height: 640 } });
 
@@ -71,24 +74,25 @@ for (const locale of ['fr-FR', 'en-US']) {
       }
     });
 
-    test('does not scroll sideways with a text twice as large, before and after a first game', async ({ page }) => {
+    test('does not scroll sideways with a text twice as large, on a new device and on one with pins and a last game', async ({ page }) => {
       for (const hasPlayed of [false, true]) {
         await page.goto(hasPlayed ? './?again' : './');
         await expect(page.locator('.g-to-come')).toHaveCount(0);
         await expect(page.locator('.g-last')).toHaveCount(hasPlayed ? 1 : 0);
+        await expect(page.locator('.g-head button.g-chip')).toHaveCount(hasPlayed ? 1 : 0); // the order of the pins
         await page.evaluate(() => document.fonts.ready.then(() => {}));
         await page.locator('html').evaluate((html) => html.style.setProperty('font-size', '32px'));
         for (const width of [360, 320]) {
           await page.setViewportSize({ width, height: 640 });
           expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} px`).toBeLessThanOrEqual(width);
-          for (const place of await page.locator('.g-quick .g-chip, .g-last, .g-last strong').all()) {
+          for (const place of await page.locator('.g-quick .g-chip, .g-last, .g-last strong, .g-head button.g-chip').all()) {
             const { x, width: wide, height } = (await place.boundingBox())!;
             expect(x).toBeGreaterThanOrEqual(0);
             expect(x + wide).toBeLessThanOrEqual(width);
             expect(Math.min(wide, height)).toBeGreaterThanOrEqual(44);
           }
         }
-        await page.evaluate(() => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { serpent: 1 } })));
+        await page.evaluate((id) => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: ['serpent', id], sort: 'name', played: { [id]: 1 } })), longest);
       }
     });
   });
