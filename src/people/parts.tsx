@@ -25,9 +25,9 @@ export const nameOf = ({ name }: Person): string => name ?? texts.unnamed;
 export const hourOf = (at: number): string => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 interface ButtonProps { children: string; onClick?(): void; isBusy?: boolean; icon?: IconName; label?: string; button?: Ref<HTMLButtonElement> }
-/** The one act of a page. It says that it waits, and takes no other press meanwhile. */
-export const Main = ({ children, onClick, isBusy = false, icon }: ButtonProps) => (
-  <button type={onClick ? 'button' : 'submit'} class="g-play" aria-disabled={isBusy} onClick={onClick}>{icon && <Icon name={icon} />}{isBusy ? texts.wait : children}</button>
+/** The one act of a page. It says that it waits, and takes no other press meanwhile. `isShut`: another act of the page waits. */
+export const Main = ({ children, onClick, isBusy = false, isShut = false, icon }: ButtonProps & { isShut?: boolean }) => (
+  <button type={onClick ? 'button' : 'submit'} class="g-play" aria-disabled={isBusy || isShut} onClick={onClick}>{icon && <Icon name={icon} />}{isBusy ? texts.wait : children}</button>
 );
 export const Chip = ({ children, onClick, isBusy = false, icon, label, button }: ButtonProps) => (
   <button ref={button} type="button" class="g-chip" aria-disabled={isBusy} aria-label={isBusy ? undefined : label} onClick={onClick}>{icon && <Icon name={icon} />}{children}</button>
@@ -47,9 +47,11 @@ export interface Acting {
   act<T>(ask: () => Promise<Answer<T>>, then: (value: T, left: number) => unknown, otherwise?: (why: Why) => unknown): Promise<void>;
 }
 
-export function useAct(): Acting {
+/** `guard`: two acts that have the same one never go together, such as a yes and a no. */
+export function useAct(guard?: { current: boolean }): Acting {
   const [state, setState] = useState<{ isBusy: boolean; why: Why | null }>({ isBusy: false, why: null });
-  const busy = useRef(false);
+  const own = useRef(false);
+  const busy = guard ?? own;
   const here = useRef(true);
   useEffect(() => () => { here.current = false; }, []);
   return {

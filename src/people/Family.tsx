@@ -1,11 +1,11 @@
 // `family`: what waits for an answer, then each person of the family, with one page for each act. Whatever opens something asks the parent's code. Stopping never does.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Pawn } from '../shell/theme/Icon';
 import type { Around } from './Account';
 import { type Answer, calls, type Digits, type Family, type Friend, type Member, type Person, type Why } from './calls';
 import { Leave, OwnNumber } from './FirstVisit';
-import { Chip, DigitField, drawNickname, Form, hourOf, isTaken, Main, nameOf, NicknameChoice, Page, Row, Shown, Sure, Tick, Trouble, useAct, useLook } from './parts';
+import { type Acting, Chip, DigitField, drawNickname, Form, hourOf, isTaken, Main, nameOf, NicknameChoice, Page, Row, Shown, Sure, Tick, Trouble, useAct, useLook } from './parts';
 import { texts } from './texts';
 
 /** Milliseconds between two looks, on the pages where another adult is waited for. */
@@ -18,6 +18,8 @@ type View =
   | { readonly at: 'answer' | 'inside'; readonly id: string; readonly other: string }
   | { readonly at: 'done'; readonly sentence: string };
 const LIST: View = { at: 'list' };
+/** What a family that the owner has closed cannot do: the service would refuse it without a reason, and the list says why. */
+const OPENS: readonly View['at'][] = ['child', 'open', 'friend', 'give', 'type', 'inside'];
 
 interface FamilyProps { family: Family; isClosed: boolean; why: Why | null; around: Around }
 interface PageProps extends FamilyProps { go(view: View): void }
@@ -39,8 +41,9 @@ export function toGiveAgain({ people }: Family): { own: Member; other: Person; i
 }
 
 export function FamilyPages(props: FamilyProps) {
-  const [view, setView] = useState<View>(LIST);
+  const [asked, setView] = useState<View>(LIST);
   const { family, around } = props;
+  const view = !family.invited && OPENS.includes(asked.at) ? LIST : asked;
   const all: PageProps = { ...props, go: setView };
   useLook(around.look, LOOK, view.at === 'list' || view.at === 'give' || view.at === 'answer');
 
@@ -80,6 +83,8 @@ const News = ({ family, isClosed, why }: Pick<FamilyProps, 'family' | 'isClosed'
   </>
 );
 
+const ClosedFamily = ({ number }: { number: string }) => <><p>{texts.closedFamily}</p><OwnNumber number={number} /></>;
+
 function List({ family, isClosed, why, around, go }: PageProps) {
   const waits = family.people.flatMap((own) => own.friends.filter(({ state }) => state !== 'yes').map((friend) => ({ own, friend })));
   const again = toGiveAgain(family);
@@ -89,7 +94,7 @@ function List({ family, isClosed, why, around, go }: PageProps) {
     <Page title={texts.family}>
       <News family={family} isClosed={isClosed} why={why} />
       {why && <Chip icon="again" onClick={() => void around.look()}>{texts.retry}</Chip>}
-      {!family.invited && <><p>{texts.closedFamily}</p><OwnNumber number={family.number} /></>}
+      {!family.invited && <ClosedFamily number={family.number} />}
       {family.again && <p class="g-people-note">{texts.again}</p>}
       {waits.length + again.length + wishes.length > 0 && (
         <>
@@ -97,10 +102,11 @@ function List({ family, isClosed, why, around, go }: PageProps) {
           <ul class="g-people-asks">
             {waits.map(({ own, friend }) => {
               const says = friend.state === 'confirm';
+              const word = says && family.invited ? texts.answer : texts.see;
               return (
                 <li key={`${own.id} ${friend.id}`}>
                   <p>{says ? texts.saysYes(nameOf(own), nameOf(friend), kindOf(friend)) : texts.waitsFor(nameOf(own), nameOf(friend))}</p>
-                  <Chip label={labelOf(says ? texts.answer : texts.see, own, friend)} onClick={() => go({ at: 'answer', id: own.id, other: friend.id })}>{says ? texts.answer : texts.see}</Chip>
+                  <Chip label={labelOf(word, own, friend)} onClick={() => go({ at: 'answer', id: own.id, other: friend.id })}>{word}</Chip>
                 </li>
               );
             })}
@@ -210,15 +216,19 @@ interface CodeFormProps<T> extends Pick<PageProps, 'family' | 'isClosed' | 'arou
   then(value: T, left: number): unknown;
   words?: Partial<Record<Why, string>>;
   yes: string;
+  /** The act of this form, when the page has another one that must not go with it. */
+  acting?: Acting;
+  isShut?: boolean;
   children?: ComponentChildren;
   beside: ComponentChildren;
 }
 /** Whatever opens something asks the parent's code. What is typed stays there after a failure. */
-function CodeForm<T>({ family, isClosed, around, first, check, ask, then, words, yes, children, beside }: CodeFormProps<T>) {
+function CodeForm<T>({ family, isClosed, around, first, check, ask, then, words, yes, acting, isShut, children, beside }: CodeFormProps<T>) {
   const [digits, setDigits] = useState('');
   const [code, setCode] = useState('');
   const [fault, setFault] = useState('');
-  const { isBusy, why, act } = useAct();
+  const own = useAct();
+  const { isBusy, why, act } = acting ?? own;
   const send = () => {
     const found = check?.() ?? (code.length < 4 || digits.length < (first?.length ?? 0) ? texts.missing : null);
     setFault(found ?? '');
@@ -231,7 +241,7 @@ function CodeForm<T>({ family, isClosed, around, first, check, ask, then, words,
       {first && <DigitField {...first} value={digits} onValue={setDigits} />}
       <DigitField label={texts.code} length={4} value={code} onValue={setCode} isSecret />
       <Said family={family} isClosed={isClosed} fault={fault} why={why} words={words} />
-      <Row><Main isBusy={isBusy}>{yes}</Main>{beside}</Row>
+      <Row><Main isBusy={isBusy} isShut={isShut}>{yes}</Main>{beside}</Row>
     </Form>
   );
 }
@@ -336,13 +346,16 @@ const Type = ({ go, own, ...all }: OwnProps) => (
 
 /** Between two adults: who the other person is, before any yes, then the two digits, to type or to read. It follows what the service says of these two. */
 function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps & { other: string }) {
-  const refusing = useAct();
+  // One guard for both: a yes and a no that go together would leave the choice to the order in which they arrive.
+  const guard = useRef(false);
+  const agreeing = useAct(guard);
+  const refusing = useAct(guard);
   const friend = own.friends.find(({ id }) => id === other);
   if (!friend) {
     return (
       <Page key="gone" title={texts.friendOf(nameOf(own))}>
-        {why ? <Trouble why={why} /> : <p role="status">{texts.notAgreed}</p>}
-        {!why && <Main onClick={() => go({ at: 'friend', id: own.id })}>{texts.restart}</Main>}
+        {why ? <Trouble why={why} /> : family.invited ? <p role="status">{texts.notAgreed}</p> : <ClosedFamily number={family.number} />}
+        {!why && family.invited && <Main onClick={() => go({ at: 'friend', id: own.id })}>{texts.restart}</Main>}
         <Back go={go} />
       </Page>
     );
@@ -352,7 +365,7 @@ function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps 
   const sayNo = (
     <Chip
       icon="close"
-      isBusy={refusing.isBusy}
+      isBusy={refusing.isBusy || agreeing.isBusy}
       onClick={() => void refusing.act(() => calls.refuse(own.id, other), async (_, left) => {
         await around.look(_, left);
         go(LIST);
@@ -362,8 +375,10 @@ function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps 
     </Chip>
   );
   const isRead = friend.state === 'read';
+  const title = texts.with(nameOf(own), name, kindOf(friend));
+  if (!family.invited) return <Page key="closed" title={title}><ClosedFamily number={family.number} />{sayNo}<NotStopped why={refusing.why ?? why} /><Back go={go} /></Page>;
   return (
-    <Page key={friend.state} title={texts.with(nameOf(own), name, kindOf(friend))}>
+    <Page key={friend.state} title={title}>
       {isRead ? (
         <>
           <p>{texts.readBack}</p>
@@ -382,6 +397,8 @@ function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps 
           then={around.look}
           words={{ later: texts.yesLater }}
           yes={texts.sayYes}
+          acting={agreeing}
+          isShut={refusing.isBusy}
           beside={sayNo}
         />
       )}
@@ -426,8 +443,8 @@ function Erase({ family, around, go, own }: OwnProps) {
     return around.look();
   }, (cause) => {
     if (cause === 'no') setAsked(false);
-    // Without an answer, nobody knows yet whether the family is gone.
-    return around.look(cause, undefined, isAll && cause === 'away' ? texts.eraseUnknown : undefined);
+    // Without an answer, or when the store was late, nobody knows yet whether the family is gone.
+    return around.look(cause, undefined, isAll && (cause === 'away' || cause === 'later') ? texts.eraseUnknown : undefined);
   });
   const title = isAll ? texts.eraseAll : texts.eraseWho(nameOf(own));
   if (isAsked) {
