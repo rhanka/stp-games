@@ -9,6 +9,8 @@ import type { Lane, Pace } from './rules';
 
 /**
  * - `gates`: a wall with gates that open and shut. `pads`: leaves that do not move, some of which fold: the column matters.
+ * - `stiles`: a hedge with turnstiles, which never move by themselves. A hop against one that is `across` turns it by a quarter, and the next hop goes in; it turns
+ *   again behind whoever leaves it, by one side or the other.
  * - `rollers`: three rows of a slope, down which balls roll in their groove; `slants`: the same, across the columns. `gusts`: a push by one column.
  * - `waves`: a row that floods as a whole. `cranes`: platforms over the water that go and come back.
  * - `shades`: carpets that fly along the row, over a ground that burns: their shadow goes on, and the hero follows it. `hot`: seconds that
@@ -24,13 +26,17 @@ import type { Lane, Pace } from './rules';
  *   `at`: when its head comes in.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
+export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'jets' | 'leaps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
 
 export interface TrapCell {
   /** -1 for the whole row. */
   readonly column: number;
   /** Seconds of its first start. */
   readonly at: number;
+  /** The bar of a turnstile is across the way. */
+  readonly across?: boolean;
+  /** Time of the world when it turned for the last time. */
+  readonly turned?: number;
 }
 
 export interface Trap extends Rhythm {
@@ -64,7 +70,9 @@ export interface TrapInit {
 }
 
 /** Rows with a wall that has passages, and what is between them. */
-export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters';
+export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters' || trap?.kind === 'stiles';
+/** A giant has left nothing of its hedge. */
+export const isFlat = (trap: Trap): boolean => isWalled(trap) && trap.cells.length === 0;
 /** Of the blocks of ice on a river, one that carries for ever. */
 export const isThick = ({ cells }: Trap, item: { at: number }): boolean => cells.some(({ column }) => column + OFF === item.at);
 /** Columns per second of a gutter. */
@@ -98,6 +106,13 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
       const first = randomInt(random, 2);
       const columns = [first, first + 2 + randomInt(random, 2), first + 5 + randomInt(random, 2)];
       return [lane({ trap: trap({ period, hot: period * (gentle ? 0.4 : 0.5), warn: 1, cells: columns.map((column) => ({ column, at: moment(period) })) }) })];
+    }
+    case 'stiles': {
+      const first = randomInt(random, gentle ? 4 : 2);
+      const columns = gentle ? [first, first + 2 + randomInt(random, 3)] : [first, first + 2 + randomInt(random, 2), first + 5 + randomInt(random, 2)];
+      // One is open, one is not: there is always something to choose.
+      const [open, shut] = some(2, columns);
+      return [lane({ trap: trap({ period: 24, hot: 1, cells: columns.map((column) => ({ column, at: 0, across: column === shut || (column !== open && random() < 0.6) })) }) })];
     }
     case 'pads': {
       const period = slow ? 8 : 6;

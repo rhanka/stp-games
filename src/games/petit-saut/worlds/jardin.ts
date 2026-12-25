@@ -370,7 +370,7 @@ export const jardin: PlayWorld = {
   obstacles,
   creature,
   id: 'jardin',
-  course: { springs: 0.4, traps: ['gates', 'pads'] },
+  course: { springs: 0.4, traps: ['gates', 'pads', 'stiles'] },
   texts: {
     fr: {
       ahead: {
@@ -379,7 +379,7 @@ export const jardin: PlayWorld = {
         stream: 'Ruisseau devant : saute sur un tronc.',
         special: 'Chemin devant : évite les charrettes.',
       },
-      traps: { gates: 'Portillon : attends qu’il s’ouvre.', pads: 'Nénuphars : choisis ta colonne.' },
+      traps: { gates: 'Portillon : attends qu’il s’ouvre.', pads: 'Nénuphars : choisis ta colonne.', stiles: 'Haie : passe par un tourniquet.' },
       chapters: { twist: 'Champignons', veil: 'La nuit tombe' },
       giant: 'Hérisson géant',
       splash: 'Plouf ! Tout va bien, ça flotte.',
@@ -391,7 +391,7 @@ export const jardin: PlayWorld = {
         stream: 'Stream ahead: hop onto a log.',
         special: 'Path ahead: keep clear of the carts.',
       },
-      traps: { gates: 'Garden gate: wait until it opens.', pads: 'Lily pads: choose your column.' },
+      traps: { gates: 'Garden gate: wait until it opens.', pads: 'Lily pads: choose your column.', stiles: 'Hedge: go through a turnstile.' },
       chapters: { twist: 'Mushrooms', veil: 'Night is falling' },
       giant: 'Giant hedgehog',
       splash: 'Splash! All is well, it floats.',

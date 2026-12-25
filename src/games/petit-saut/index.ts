@@ -11,10 +11,11 @@ import { CELL, FIELD_HEIGHT, isOnChoose, layoutFor, padAt, UPRIGHT, VIEW, within
 import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
-import { createWorld, type Direction, GIANT, hurry, isCracking, isOver, isSpecial, requestHop, rowAt, stepWorld, trapAhead } from './rules';
+import { createWorld, type Direction, GIANT, hurry, isCracking, isOver, isSpecial, requestHop, rowAt, stepWorld, toldRow, trapAhead } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { texts, nameOf } from './texts';
+import { isFlat } from './traps';
 import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
 import { WORLD_IDS } from './worlds/ids';
@@ -129,8 +130,8 @@ function create(ctx: GameContext): GameInstance {
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     if (world.hog.sun > 0) return texts.sun;
     if (isCracking(world)) return texts.cracking;
-    const ahead = rowAt(world, world.hog.row + 1);
-    if (ahead.kind !== 'meadow' && ahead.trap) {
+    const ahead = toldRow(world);
+    if (ahead.kind !== 'meadow' && ahead.trap && !isFlat(ahead.trap)) {
       const now = trapAhead(world);
       return now ? texts.trapNow[now] : words.traps[ahead.trap.kind]!;
     }
@@ -321,7 +322,7 @@ function create(ctx: GameContext): GameInstance {
       chooser.update(dt);
       return;
     }
-    const { landings, lanterns, giants: grown } = world.tally;
+    const { landings, lanterns, pushes, giants: grown } = world.tally;
     stepWorld(world, dt);
     listen();
     stage.update(dt);
@@ -329,7 +330,7 @@ function create(ctx: GameContext): GameInstance {
     const counted = counter.observe(world, dt);
     const landed = world.tally.landings !== landings;
     // A hop kept for the landing can itself meet a closed way.
-    if (landed) notice = world.hog.bump === null ? 0 : NOTICE_TIME;
+    if (landed) notice = world.hog.bump === null || world.tally.pushes !== pushes ? 0 : NOTICE_TIME;
     else notice = Math.max(0, notice - dt);
     solid?.follow(dt);
     // From what is seen, not from the moment of the start: the name of a chapter never stays under a kite.
