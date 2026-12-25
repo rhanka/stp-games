@@ -28,6 +28,8 @@ const SCRIM_DAY = withAlpha(hex(0xfbf3e3), 0.72), SCRIM_DARK = withAlpha(hex(0x1
 const LOOK_DAY: SceneLook = { mood: DAY, whole: true, background: hex(0xcfc4b4), ambient: 0.52, stage: { min: [-4.2, -0.4, -4.2], max: [4.2, 1.2, 4.2] } };
 const LOOK_DARK: SceneLook = { mood: EVENING, whole: true, background: hex(0x2b1c17), ambient: 0.4, stage: { min: [-4.2, -0.4, -4.2], max: [4.2, 1.2, 4.2] } };
 const TILE_LABELS = Array.from({ length: 25 }, (_, i) => String(i));
+const STARS = ['☆☆☆', '★☆☆', '★★☆', '★★★'] as const;
+const UNDO_LABELS = Array.from({ length: 16 }, (_, i) => `↺${i}`);
 const BOLD = { align: 'center', baseline: 'middle', weight: 'bold' } as const;
 const LABEL = { align: 'center', baseline: 'middle', weight: 'label' } as const;
 const pt = [0, 0] as [number, number];
@@ -160,30 +162,42 @@ export function drawOverlay(r: Renderer, layout: Layout, pose: Pose, solid: bool
     } else {
       if (solid) projectPoint(pose, pt[0] + 0.5 - s.n / 2, TILE_H + 0.02, pt[1] + 0.5 - s.n / 2, pt);
       const cx = solid ? pt[0] : layout.grid.x + (pt[0] + 0.5) * cell2d, cy = solid ? pt[1] : layout.grid.y + (pt[1] + 0.5) * cell2d;
-      r.text(TILE_LABELS[v], cx, cy + 0.5, Math.max(minFont, cell2d * 0.44), pal.ink, BOLD);
+      const numInk = s.hintTile === i && solid ? BRASS_RIM : pal.ink;
+      r.text(TILE_LABELS[v], cx, cy + 0.5, Math.max(minFont, cell2d * 0.44), numInk, BOLD);
     }
   }
   const h = layout.head;
   drawButton(r, h, 'ready', false, false, 10);
+  // Match the ink of the moves/time panel to drawButton's surface in both day and evening themes.
+  const headInk = inkOf(r.theme, 'ready');
+  const starText = STARS[Math.max(0, Math.min(3, s.stars))];
   if (!layout.wide) {
-    const y = h.y + (h.height - 3) / 2, fs = Math.max(12, 12.2 / px);
-    r.text(texts.moves(s.moves), h.x + h.width * 0.22, y, fs, pal.ink, LABEL);
-    r.text(formatTime(s.elapsed), h.x + h.width * 0.54, y, fs, pal.ink, LABEL);
-    if (s.undoLeft !== null) r.text(`↺${s.undoLeft}`, h.x + h.width * 0.74, y, fs, pal.ink, LABEL);
-    r.text(`${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}`, h.x + h.width * 0.89, y, 13, BRASS_RIM, BOLD);
+    const y = h.y + (h.height - 3) / 2, fs = Math.max(12, minFont);
+    r.text(texts.moves(s.moves), h.x + h.width * 0.22, y, fs, headInk, LABEL);
+    r.text(formatTime(s.elapsed), h.x + h.width * 0.54, y, fs, headInk, LABEL);
+    if (s.undoLeft !== null) r.text(UNDO_LABELS[s.undoLeft] ?? `↺${s.undoLeft}`, h.x + h.width * 0.74, y, fs, headInk, LABEL);
+    r.text(starText, h.x + h.width * 0.89, y, Math.max(13, minFont), headInk, BOLD);
+  } else if (h.width >= 200) {
+    const cx = h.x + h.width / 2, fs = Math.max(13, minFont);
+    r.text(texts.moves(s.moves), cx, h.y + h.height * 0.19, fs, headInk, LABEL);
+    r.text(formatTime(s.elapsed), cx, h.y + h.height * 0.41, fs, headInk, LABEL);
+    r.text(starText, cx, h.y + h.height * 0.62, fs, headInk, BOLD);
+    if (s.undoLeft !== null) r.text(texts.undoLeft(s.undoLeft), cx, h.y + h.height * 0.82, fs, headInk, LABEL);
   } else {
-    const cx = h.x + h.width / 2;
-    r.text(texts.movesLabel, cx, h.y + 22, 13, pal.ink, LABEL); r.text(String(s.moves), cx, h.y + 44, 20, pal.ink, BOLD);
-    r.text(texts.timeLabel, cx, h.y + 74, 13, pal.ink, LABEL); r.text(formatTime(s.elapsed), cx, h.y + 96, 18, pal.ink, BOLD);
-    r.text(`${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}`, cx, h.y + 126, 16, BRASS_RIM, BOLD);
-    if (s.undoLeft !== null && h.height >= 156) r.text(texts.undoLeft(s.undoLeft), cx, h.y + 150, 12, pal.ink, LABEL);
+    const cx = h.x + h.width / 2, lblFs = Math.max(13, minFont);
+    r.text(texts.movesLabel, cx, h.y + 22, lblFs, headInk, LABEL);
+    r.text(String(s.moves), cx, h.y + 44, Math.max(20, minFont), headInk, BOLD);
+    r.text(texts.timeLabel, cx, h.y + 74, lblFs, headInk, LABEL);
+    r.text(formatTime(s.elapsed), cx, h.y + 96, Math.max(18, minFont), headInk, BOLD);
+    r.text(starText, cx, h.y + 126, Math.max(16, minFont), headInk, BOLD);
+    if (s.undoLeft !== null && h.height >= 156) r.text(texts.undoLeft(s.undoLeft), cx, h.y + 150, Math.max(12, minFont), headInk, LABEL);
   }
   for (const id of BUTTON_IDS) {
     const b = layout.buttons[id];
     const flat = (id === 'undo' && (s.undoLeft === 0 || s.moves === 0)) || (id === 'reset' && s.moves === 0);
     const look = id === 'hint' ? 'strong' : flat ? 'flat' : 'ready';
     const mid = drawButton(r, b, look, s.pressed === id, s.focus === id, 12);
-    const fs = Math.min(14, Math.max(12 / px, 13));
+    const fs = Math.max(13, minFont);
     r.text(texts.buttons[id], b.x + b.width / 2, mid, fs, inkOf(r.theme, look), LABEL);
   }
   if (s.peek) {

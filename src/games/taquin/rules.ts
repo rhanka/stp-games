@@ -1,7 +1,7 @@
 // Pure rules of Taquin: board state, parity, multi-tile slides, constructive hint solver and save format.
 import { randomInt } from '../../core/random';
 
-export const LEVELS = ['easy', 'medium', 'hard'] as const;
+export const LEVELS = ['facile', 'moyen', 'difficile'] as const;
 export type LevelId = (typeof LEVELS)[number];
 export const MODES = ['image', 'nombres'] as const;
 export type ModeId = (typeof MODES)[number];
@@ -9,11 +9,13 @@ export const PICS = ['phare', 'ballon', 'jardin', 'train'] as const;
 export type PicId = (typeof PICS)[number];
 export type Dir = 'up' | 'down' | 'left' | 'right';
 
-export interface LevelSpec { readonly n: number; readonly scramble: number; readonly minDist: number; readonly undo: number; readonly stars: readonly [number, number] }
+export interface LevelSpec {
+  readonly n: number; readonly scramble: number; readonly minDist: number; readonly undo: number; readonly stars: readonly [number, number];
+}
 export const LEVEL_SPEC: Readonly<Record<LevelId, LevelSpec>> = {
-  easy: { n: 3, scramble: 40, minDist: 8, undo: Infinity, stars: [40, 75] },
-  medium: { n: 4, scramble: 120, minDist: 28, undo: 10, stars: [120, 210] },
-  hard: { n: 5, scramble: 260, minDist: 60, undo: 3, stars: [220, 380] },
+  facile: { n: 3, scramble: 40, minDist: 8, undo: Infinity, stars: [40, 75] },
+  moyen: { n: 4, scramble: 120, minDist: 28, undo: 10, stars: [120, 210] },
+  difficile: { n: 5, scramble: 260, minDist: 60, undo: 3, stars: [220, 380] },
 };
 
 const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
@@ -236,7 +238,7 @@ export function parseSave(text: string | undefined): SaveState | null {
 }
 
 export type BestMoves = Partial<Record<LevelId, number>>;
-const LEVEL_KEY: Readonly<Record<LevelId, string>> = { easy: 'e', medium: 'm', hard: 'h' };
+const LEVEL_KEY: Readonly<Record<LevelId, string>> = { facile: 'e', moyen: 'm', difficile: 'h' };
 export function parseBest(text: string | undefined): BestMoves {
   const out: BestMoves = {};
   if (!text) return out;

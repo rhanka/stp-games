@@ -31,15 +31,27 @@ export function layoutFor(shape: GameShape): Layout {
     return { width, height, wide, head: { x, y: 6, width: traySize, height: 38 }, tray: { x, y: 50, width: traySize, height: traySize },
       grid: { x: x + FRAME, y: 50 + FRAME, size: traySize - 2 * FRAME }, buttons };
   }
-  const maxTray = height - 16, traySize = (width - maxTray) / 2 >= 132 ? maxTray : Math.min(maxTray, width - 208);
-  const tx = (width - traySize) / 2, ty = (height - traySize) / 2;
-  const leftW = Math.min(148, tx - 16), leftTop = Math.max(12, over.left + 8);
-  const rightW = Math.min(148, width - tx - traySize - 16), rx = tx + traySize + (width - tx - traySize - rightW) / 2;
+  // Keep the tray clear of the left status block on flat phones (225 CSS px on 740, 200 on 568).
+  const phoneWide = width >= 880;
+  const maxTray = height - 16;
+  const leftMin = phoneWide ? 338 : 0;
+  const rightMin = phoneWide ? Math.min(180, Math.max(112, Math.round(width - leftMin - 460))) : 0;
+  const traySize = phoneWide
+    ? Math.min(maxTray, width - leftMin - rightMin)
+    : (width - maxTray) / 2 >= 132 ? maxTray : Math.min(maxTray, width - 208);
+  const tx = phoneWide ? leftMin : (width - traySize) / 2;
+  const ty = (height - traySize) / 2;
+  const leftW = phoneWide ? Math.min(260, tx - 24) : Math.min(148, tx - 16);
+  const leftX = phoneWide ? 12 : (tx - leftW) / 2;
+  const leftTop = Math.max(over.left + 8, width >= 980 ? 276 : phoneWide ? 313 : 12);
+  const rightRoom = width - tx - traySize;
+  const rightW = Math.min(phoneWide ? 168 : 148, rightRoom - 12);
+  const rx = tx + traySize + (rightRoom - rightW) / 2;
   const rightTop = Math.max(12, over.right + 8), rightH = height - rightTop - 12;
-  const gap = 8, bh = Math.min(76, (rightH - 3 * gap) / 4), by = rightTop + (rightH - (4 * bh + 3 * gap)) / 2;
+  const gap = 8, bh = Math.min(82, (rightH - 3 * gap) / 4), by = rightTop + (rightH - (4 * bh + 3 * gap)) / 2;
   const buttons = { undo: { x: rx, y: by, width: rightW, height: bh }, hint: { x: rx, y: by + bh + gap, width: rightW, height: bh },
     peek: { x: rx, y: by + 2 * (bh + gap), width: rightW, height: bh }, reset: { x: rx, y: by + 3 * (bh + gap), width: rightW, height: bh } };
-  return { width, height, wide, head: { x: (tx - leftW) / 2, y: leftTop, width: leftW, height: Math.min(176, height - leftTop - 12) },
+  return { width, height, wide, head: { x: leftX, y: leftTop, width: leftW, height: Math.min(184, height - leftTop - 12) },
     tray: { x: tx, y: ty, width: traySize, height: traySize }, grid: { x: tx + FRAME, y: ty + FRAME, size: traySize - 2 * FRAME }, buttons };
 }
 

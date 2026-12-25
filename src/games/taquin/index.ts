@@ -12,8 +12,8 @@ import { draw2d, draw3d, drawOverlay, type SlideAnim, warmMeshes } from './view'
 
 const SLIDE_TIME = 0.12;
 const UPRIGHT_LAYOUT = layoutFor(UPRIGHT);
-const TUT_BOARD = 'easy|image|phare|1,2,3,0,4,6,7,5,8|0|0|';
-const TUT_AFTER = 'easy|image|phare|1,2,3,4,6,0,7,5,8|1|0|3';
+const TUT_BOARD = 'facile|image|phare|1,2,3,0,4,6,7,5,8|0|0|';
+const TUT_AFTER = 'facile|image|phare|1,2,3,4,6,0,7,5,8|1|0|3';
 const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 function create(ctx: GameContext): GameInstance {
@@ -22,7 +22,7 @@ function create(ctx: GameContext): GameInstance {
   const saved = !teaching ? parseSave(ctx.prepared) : null;
   const tutSave = teaching ? parseSave(ctx.prepared) : null;
   const loaded = saved ?? tutSave;
-  let level: LevelId = loaded ? loaded.level : ((LEVELS as readonly string[]).includes(ctx.options.niveau) ? ctx.options.niveau as LevelId : 'easy');
+  let level: LevelId = loaded ? loaded.level : ((LEVELS as readonly string[]).includes(ctx.options.niveau) ? ctx.options.niveau as LevelId : 'facile');
   let mode: ModeId = loaded ? loaded.mode : (ctx.options.mode === 'nombres' ? 'nombres' : 'image');
   let pic: PicId = loaded ? loaded.pic : ((['phare', 'ballon', 'jardin', 'train'] as const).includes(ctx.options.tableau as PicId) ? ctx.options.tableau as PicId : 'phare');
   let n = LEVEL_SPEC[level].n;
@@ -42,7 +42,7 @@ function create(ctx: GameContext): GameInstance {
   const queue: (number | Action)[] = [];
   const best = parseBest(ctx.progress);
   const status = signal(mode === 'image' ? texts.startImage : texts.startNumbers);
-  const score = signal<number | null>(moves);
+  const score = signal<number | null>(null);
   const outcome = signal<Outcome | null>(null);
   const saves = signal('');
   const progress = signal(encodeBest(best));
@@ -58,7 +58,7 @@ function create(ctx: GameContext): GameInstance {
 
   function finishSlide(res: SlideResult, countMove: boolean): void {
     board = res.board;
-    if (countMove) { moves++; score.value = moves; undoStack.push(res.prevEmpty); }
+    if (countMove) { moves++; undoStack.push(res.prevEmpty); }
     hintTile = -1;
     ctx.sound?.('wood', 0, res.moved.length > 1 ? 5 : 3);
     status.value = res.moved.length === 1 ? texts.slidOne(res.moved[0]) : texts.slidMany(res.moved.length);
@@ -90,7 +90,7 @@ function create(ctx: GameContext): GameInstance {
     const res = applySlide(board, n, prevEmpty);
     if (!res) return;
     board = res.board;
-    if (moves > 0) { moves--; score.value = moves; }
+    if (moves > 0) moves--;
     if (Number.isFinite(undoCap())) undosUsed++;
     hintTile = -1;
     anim = !reduced() ? { moved: res.moved, from: res.from, to: res.to, age: 0 } : null;
@@ -112,7 +112,7 @@ function create(ctx: GameContext): GameInstance {
   function reset(): void {
     board = shuffle(ctx.random, level);
     moves = 0; elapsed = 0; undoStack = []; undosUsed = 0; hintTile = -1; anim = null; queue.length = 0;
-    score.value = 0; status.value = texts.reset;
+    status.value = texts.reset;
     ctx.sound?.('flip');
     writeSave();
   }
@@ -126,7 +126,7 @@ function create(ctx: GameContext): GameInstance {
     ctx.sound?.('bell', 0, 3);
     const message = texts.won(moves, formatTime(elapsed), stars);
     status.value = message;
-    outcome.value = { result: 'won', score: moves, message };
+    outcome.value = { result: 'won', message };
   }
 
   function pressButton(id: ButtonId): void {
@@ -218,7 +218,7 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const tutOpts = { niveau: 'easy', mode: 'image', tableau: 'phare', vue: '2d' };
+const tutOpts = { niveau: 'facile', mode: 'image', tableau: 'phare', vue: '2d' };
 const t = texts.tutorial;
 const game: GameModule = {
   scene: SceneRenderer,
@@ -234,7 +234,7 @@ const game: GameModule = {
     players: 1, hands: 'one', educational: true, categories: ['pousser'], energy: 'calm',
     view: { width: UPRIGHT.width, height: UPRIGHT.height }, wide: { height: 500 }, around: true,
     options: [
-      { id: 'niveau', label: texts.level.label, choices: LEVELS.map(v => ({ value: v, label: texts.level[v] })), default: 'easy', rungs: true },
+      { id: 'niveau', label: texts.level.label, choices: LEVELS.map(v => ({ value: v, label: texts.level[v] })), default: 'facile', rungs: true },
       { id: 'mode', label: texts.mode.label, choices: [{ value: 'image', label: texts.mode.image }, { value: 'nombres', label: texts.mode.nombres }], default: 'image' },
       { id: 'tableau', label: texts.pic.label, when: { option: 'mode', value: 'image' },
         choices: (['phare', 'ballon', 'jardin', 'train'] as const).map(v => ({ value: v, label: texts.pic[v] })), default: 'phare' },
