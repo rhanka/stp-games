@@ -90,6 +90,14 @@ it('gives each part what its game does not have, and puts the first one among th
   expect(findLater(withParts, packs)).toEqual(['assets/pictures-aaaaaaaa.js']); // the page asks for no part by itself
 });
 
+it('stops the build when a file of texts needs a file that is not in the list of its game', () => {
+  const withWords = (name: string, imports: string[]): Bundle => ({ ...withParts, 'assets/words-aaaaaaaa.js': chunk({ facadeModuleId: `\0virtual:words-fr/${name}`, imports }), 'assets/texts-aaaaaaaa.js': chunk() });
+  // The page has the first one, and the game the second one.
+  for (const name of ['a', 'a/two']) expect(findPacks(withWords(name, ['assets/core-aaaaaaaa.js', 'assets/shared-aaaaaaaa.js']), told).get(name), name).toContain('assets/words-aaaaaaaa.js');
+  // The bundler puts the texts that two games share in a file of its own.
+  for (const name of ['a', 'a/two']) expect(() => findPacks(withWords(name, ['assets/texts-aaaaaaaa.js']), told), name).toThrow(`words-aaaaaaaa.js needs assets/texts-aaaaaaaa.js, which is neither in the list of ${name} nor in the page`);
+});
+
 it('stops the build for a part that its game carries, that no option names, or that does not exist', () => {
   const carried = { ...withParts, 'assets/a-aaaaaaaa.js': game('a', { imports: ['assets/two-aaaaaaaa.js'] }) };
   expect(() => findPacks(carried, told)).toThrow('The part two of a has no file of its own');

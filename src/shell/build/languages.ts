@@ -72,6 +72,30 @@ export async function wordsOf(src: string): Promise<Map<string, string[]>> {
   return new Map([...found].filter(([, list]) => list.length > 0));
 }
 
+/**
+ * Stops the build when a game reads texts that are not in its own files of texts, or in those of its part: they would be missing in a round. The list above
+ * follows the plain imports of the game and of the engine only. This one follows what the bundler has found: an import that comes later, or by another directory.
+ */
+export function checkTexts(words: ReadonlyMap<string, readonly string[]>, ids: Iterable<string>, importsOf: (id: string) => readonly string[]): void {
+  const nameOf = (id: string) => (id.startsWith('\0') ? undefined : /.*\/src\/(.*)$/.exec(id.replaceAll('\\', '/'))?.[1]);
+  const apart = new Set([...words.values()].flat());
+  for (const start of ids) {
+    const [, game, part] = /^games\/([^/]+)\/(?:index|later|laterGestures|parts\/([^/]+))\.ts$/.exec(nameOf(start) ?? '') ?? [];
+    if (!game) continue;
+    const loaded = new Set([...(words.get(game) ?? []), ...(part ? words.get(`${game}/${part}`) ?? [] : [])]);
+    const seen = new Set([start]);
+    // A set grows while it is read. The parts are looked at by themselves, and the other games too.
+    for (const id of seen) {
+      const name = nameOf(id)!;
+      if (apart.has(name) && !loaded.has(name)) throw new Error(`${nameOf(start)} reads ${name}, which is not in the files of texts of ${part ? `${game}/${part}` : game}: wordsOf in src/shell/build/languages.ts has to find it`);
+      for (const next of importsOf(id)) {
+        const to = nameOf(next);
+        if (to && !(to.startsWith('games/') && (!to.startsWith(`games/${game}/`) || to.startsWith(`games/${game}/parts/`)))) seen.add(next);
+      }
+    }
+  }
+}
+
 /** Nothing is drawn before the first script has run: it gives the page the look that the device kept, src/shell/keptAge.ts. */
 export function drawnAfterStart(html: string): string {
   const [before, after, ...others] = html.split('<script type="module" ');
@@ -131,6 +155,13 @@ export function shellLanguages(): Plugin {
       const [other] = othersOf(code);
       if (other) throw new Error(`${path} holds texts, and imports ${other}: only a type can be imported there`);
       return { code: inOneLanguage(code, asked), map: null };
+    },
+    buildEnd(error) {
+      if (!isBuild || error) return;
+      checkTexts(words, this.getModuleIds(), (id) => {
+        const module = this.getModuleInfo(id);
+        return [...(module?.importedIds ?? []), ...(module?.dynamicallyImportedIds ?? [])];
+      });
     },
     /** The page and its language come at the same time: the first script then waits for the longer one, not for one after the other. */
     transformIndexHtml: {

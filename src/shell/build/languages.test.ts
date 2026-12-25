@@ -1,7 +1,7 @@
 // The texts leave the sources of the shell in a build only: here, what the sources become.
 import { expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { drawnAfterStart, inOneLanguage, withoutTexts, wordsOf } from './languages';
+import { checkTexts, drawnAfterStart, inOneLanguage, withoutTexts, wordsOf } from './languages';
 
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!./*'], { query: '?raw', import: 'default', eager: true });
 const holds = Object.entries(sources).filter(([, code]) => /\bspoken\(\{ fr, en \}\)/.test(code));
@@ -30,4 +30,19 @@ it('gives the texts of the engine of the patiences to the games that play with i
   const words = await wordsOf(fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, ''));
   const engine = [...words].filter(([, files]) => files.includes('patience/texts.ts')).map(([name]) => name).sort();
   expect(engine).toEqual(['les-collines', 'pyramide-de-treize', 'quatre-cases-libres']);
+});
+
+it('stops the build when a game reads, by any way, texts that its own files do not hold', () => {
+  const words = new Map([['a', ['patience/texts.ts', 'games/a/texts.ts']], ['a/one', ['games/a/tale.ts']]]);
+  const check = (imports: Record<string, string[]>) => {
+    const whole = (name: string) => `/site/src/${name}`;
+    return () => checkTexts(words, Object.keys(imports).map(whole), (id) => (imports[id.replace('/site/src/', '')] ?? []).map(whole));
+  };
+  const good = { 'games/a/index.ts': ['patience/game.ts', 'games/a/texts.ts', 'games/a/parts/one.ts'], 'patience/game.ts': ['patience/texts.ts', 'patience/game.ts'], 'games/a/parts/one.ts': ['games/a/tale.ts', 'patience/texts.ts'], 'games/b/index.ts': ['core/rng.ts'] };
+  expect(check(good)).not.toThrow();
+  // Another directory between the game and the engine, what a game shows later, and a game that reads the texts of a part.
+  expect(check({ ...good, 'games/b/index.ts': ['cards/index.ts'], 'cards/index.ts': ['patience/game.ts'] })).toThrow('games/b/index.ts reads patience/texts.ts, which is not in the files of texts of b');
+  expect(check({ ...good, 'games/b/later.ts': ['patience/texts.ts'] })).toThrow('games/b/later.ts reads patience/texts.ts');
+  expect(check({ ...good, 'games/a/index.ts': ['games/a/tale.ts'] })).toThrow('games/a/index.ts reads games/a/tale.ts');
+  expect(check({ ...good, 'games/a/parts/two.ts': ['games/a/tale.ts'] })).toThrow('not in the files of texts of a/two');
 });

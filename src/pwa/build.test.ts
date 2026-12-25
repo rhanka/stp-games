@@ -27,6 +27,10 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const files = await bundle();
   const packs = findPacks(plan(files), games);
   expect(packs.size).toBeGreaterThan(10);
+  // The patiences share the texts of their engine: each has them in its own file, for each language. In a file that they share, findPacks stops the build.
+  const engine = Object.entries(plan(files)).filter(([, { moduleIds = [] }]) => moduleIds.some((id) => /\/src\/patience\/texts\.ts\?.*language=/.test(id)));
+  expect(engine.length).toBeGreaterThan(2);
+  for (const [path, { facadeModuleId }] of engine) expect(facadeModuleId, path).toMatch(/virtual:words-(fr|en)\/[\w-]+$/);
   const owners = new Map<string, string[]>();
   for (const [id, list] of packs) for (const path of list) owners.set(path, [...(owners.get(path) ?? []), id]);
   for (const { id } of games) expect([...owners.values()].filter((ids) => ids.length === 1 && ids[0] === id), id).not.toEqual([]);

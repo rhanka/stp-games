@@ -153,9 +153,14 @@ export function findPacks(bundle: Bundle, games: readonly GameWeight[]): Map<str
   }
   for (const [pack, files] of lists) {
     const [id] = pack.split('/');
+    const there = new Set([...core, ...lists.get(id)!, ...files]);
     for (const name of files) {
       const other = gamesIn(bundle[name]).find((inside) => inside !== id);
       if (other) throw new Error(`The game ${id} loads the code of the game ${other}, in ${name}`);
+      // The files of texts are in the list by their name: what they need has to be there too.
+      const { imports = [], viteMetadata } = bundle[name] ?? {};
+      const missing = [...imports, ...(viteMetadata?.importedCss ?? []), ...(viteMetadata?.importedAssets ?? [])].find((next) => !there.has(next));
+      if (missing) throw new Error(`${name} needs ${missing}, which is neither in the list of ${pack} nor in the page`);
       // An old page asks for its files by address alone: the address has to change with the content.
       if (!/^assets\/[^/]+-[\w-]{8}\.\w+$/.test(name)) throw new Error(`No hash in the name of ${name}`);
     }
