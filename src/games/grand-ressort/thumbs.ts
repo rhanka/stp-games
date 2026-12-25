@@ -30,6 +30,8 @@ export function createThumbs(): Thumbs {
   let [travel, half, latest, touched] = [44, 180, 0, false];
   let [thumb, jumper] = [-1, -1];
   let [x, y, rest] = [0, 0, 0];
+  /** Where the thumb was put down, and where the last step has read it. */
+  let [from, seen] = [0, 0];
   let pushed = false;
   let muted = false;
   // Steps that a touch shorter than a step still counts for: a tap jumps, a flick runs two paces.
@@ -55,6 +57,7 @@ export function createThumbs(): Thumbs {
         if (event.x >= half || thumb >= 0) { if (jumper < 0) { jumper = finger; tapped = SHORT; } return; }
         thumb = finger;
         since = 0;
+        from = seen = event.x;
         [x, y, rest, pad.x, pad.y, pad.pull, pushed] = [event.x, event.y, event.y, event.x, event.y, 0, false];
         return;
       }
@@ -62,9 +65,11 @@ export function createThumbs(): Thumbs {
       if (finger !== thumb) return;
       if (phase !== 'move') {
         const far = (event.x - pad.x) / travel;
-        // On a slow device a thumb that had rested can pull and leave between two steps: no step has read it, and it is a flick all the same.
-        const unread = Math.abs(pad.pull) <= PULL.dead && Math.abs(far) > PULL.full;
-        if (phase === 'up' && (unread || (since < SHORT && Math.abs(far) > PULL.dead))) [flicked, flick] = [FLICK, Math.sign(far)];
+        // A quick touch is a flick from where it was put down. On a slow device a thumb that had rested can also pull and leave between two steps: that way is
+        // measured from the place that a step has read, since the pad follows a thumb that goes out and back. It counts only on the side where the thumb ends.
+        const quick = since < SHORT;
+        const way = (event.x - (quick ? from : seen)) / travel;
+        if (phase === 'up' && way * far > 0 && Math.abs(far) > PULL.dead && Math.abs(way) > (quick ? PULL.dead : PULL.full)) [flicked, flick] = [FLICK, Math.sign(way)];
         thumb = -1;
         pushed = false;
         return;
@@ -81,6 +86,7 @@ export function createThumbs(): Thumbs {
       let way = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : flicked > 0 && thumb < 0 ? flick : 0;
       let down = held.down > 0;
       if (thumb >= 0) {
+        seen = x;
         pad.pull = clamp((x - pad.x) / travel, -1, 1);
         const far = Math.abs(pad.pull);
         if (far > PULL.dead) way = Math.sign(pad.pull) * clamp(0.35 + (0.65 * (far - PULL.dead)) / (PULL.full - PULL.dead), 0, 1);
