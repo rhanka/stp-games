@@ -224,6 +224,8 @@ export interface GameModule {
   later?: GameContext['later'];
   /** What the page of the game says of the progress that the device keeps: one sentence, or '' for nothing. */
   kept?(progress: string): string;
+  /** An empty save during play withdraws the position previously offered for Resume. */
+  clearEmptySave?: true;
   /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
   voice?: { readonly create: typeof createVoice; readonly start: Spoken };
 }

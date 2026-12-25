@@ -25,7 +25,8 @@ import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { createRoundRules } from './roundPolicy';
-import { followSaved, saved } from './saved';
+import { followPosition } from './followPosition';
+import { saved } from './saved';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
@@ -60,7 +61,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   useEffect(() => followFailure(meta, saved), [meta]);
   useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
-  useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
+  useEffect(() => followPosition(session, module, saved), [session, module]);
   const { round, progress = '' } = saved.of(meta.id);
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
