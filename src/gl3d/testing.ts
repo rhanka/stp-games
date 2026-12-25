@@ -16,6 +16,8 @@ export interface RecordedShape {
   position: Vec3;
   /** Width, height and depth before the scale and the rotation of the groups. */
   size: Vec3;
+  /** What the groups make of its width, its height and its depth. */
+  scale: Vec3;
   /** Corner radius in metres, or the cut of the edges of a box. */
   radius: number;
   color: Color;
@@ -48,6 +50,7 @@ const recorded = ({ shape, data, count }: Batch, group?: Rows, light = 0) => Arr
     shape: own[23] > 0 ? 'halo' : shape === 'bevelBox' ? 'box' : shape as Exclude<Shape, 'bevelBox'> | 'mesh',
     position: [m[3], m[7], m[11]],
     size: [own[12], own[13], own[14]],
+    scale: [0, 1, 2].map((axis) => Math.fround(Math.hypot(m[axis], m[axis + 4], m[axis + 8]))) as unknown as Vec3,
     radius: own[15],
     color: [own[16], own[17], own[18], own[19]],
     up: [m[1], m[5], m[9]],

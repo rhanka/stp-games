@@ -100,13 +100,14 @@ describe('the triangle budget', () => {
       for (let row = 0; row < 170; row += 5) {
         world.hog.row = row;
         for (let i = 0; i < 40; i++) view.follow(0.1);
-        const boxes = r3.record({ render3d: view.draw } as unknown as GameInstance).shapes('box');
+        const shapes = r3.record({ render3d: view.draw } as unknown as GameInstance).shapes();
         for (let index = row; index < row + 12; index++) {
           const lane = world.rows[index];
           if (lane.kind === 'meadow') continue;
           const { pattern } = data.ground[isMarked(lane) ? 'special' : lane.kind]!;
-          const marks = boxes.filter(({ position: [, y, z], size: [, height] }) => Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && height <= 0.1);
-          most[pattern] = Math.max(most[pattern] ?? 0, marks.length * 12);
+          const marks = shapes.filter(({ shape, position: [, y, z], size: [, height] }) => Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && (shape === 'mesh' || (shape === 'box' && height <= 0.1)));
+          // A sheet has two triangles, a box twelve.
+          most[pattern] = Math.max(most[pattern] ?? 0, marks.reduce((sum, { shape }) => sum + (shape === 'mesh' ? 2 : 12), 0));
         }
       }
     }

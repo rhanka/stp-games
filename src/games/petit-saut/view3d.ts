@@ -66,7 +66,7 @@ const DISTANT = 3.5;
 const LOAD = 33_000;
 
 /** Triangles of the things of one row, above which a slow device draws them plain on a full screen. */
-const CROWDED = 700;
+const CROWDED = 620;
 
 const BOTTOM = -0.6;
 /** Milestones stand beside the first column, above the carts, and lean back to face the camera. */
@@ -80,9 +80,9 @@ const SIGN_RISE = { from: 10, to: 34 } as const;
 const WIDE_RISE = { from: -4, to: 14 } as const;
 
 /** Triangles of the marks on the ground of a lane, at most and in the widest row. The others stay under `USUAL`. */
-export const MARKS: Readonly<Partial<Record<GroundTones['pattern'], number>>> = { prints: 396, glass: 648, planks: 576, returns: 348 };
+export const MARKS: Readonly<Partial<Record<GroundTones['pattern'], number>>> = { prints: 66, glass: 108, planks: 84, returns: 58 };
 /** What every lane has: it is in the part of the picture that is not counted. */
-export const USUAL = 300;
+export const USUAL = 50;
 /** Toys in the air that keep their details. */
 const NEWEST = 6;
 /** Rows behind the middle of the picture where the toys are out of it. */
@@ -259,12 +259,15 @@ export interface ViewInit {
   slant?: number;
 }
 
-/** The upper face of a flat thing, one metre wide and deep. */
-const SHEET: Mesh = {
-  vertices: new Float32Array([-0.5, 0, -0.5, 0, 1, 0, -0.5, 0, 0.5, 0, 1, 0, 0.5, 0, 0.5, 0, 1, 0, 0.5, 0, -0.5, 0, 1, 0]),
-  indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+/** The upper face of a flat thing, one metre wide and deep, from its outline. */
+const faceOf = (outline: readonly (readonly [x: number, z: number])[]): Mesh => ({
+  vertices: new Float32Array(outline.flatMap(([x, z]) => [x, 0, z, 0, 1, 0])),
+  indices: new Uint16Array(outline.slice(2).flatMap((_, i) => [0, i + 1, i + 2])),
   size: [1, 1, 1], centre: [0, 0, 0], rounds: [], parts: [],
-};
+});
+const SHEET = faceOf([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]]);
+/** As round as a cylinder of the renderer. */
+const DISC = faceOf(Array.from({ length: 16 }, (_, i) => [Math.sin((i * Math.PI) / 8) / 2, Math.cos((i * Math.PI) / 8) / 2]));
 
 export function createView3D(world: World, init: ViewInit): View3D {
   const { data, look, stage, texts, record, trail } = init;
@@ -432,12 +435,12 @@ export function createView3D(world: World, init: ViewInit): View3D {
     else r3.shadow(x + dx * 0.4, y + 0.004, z + dz * 0.4, width * 1.14 + dx * 0.8, depth * 1.14 + dz * 0.8);
   };
 
-  /** Something flat on the ground: its upper face alone, two triangles, for nobody ever sees the five others. */
-  const lay = (r3: Renderer3D, x: number, y: number, z: number, width: number, height: number, depth: number, color: Color) => {
+  /** Something flat on the ground: its upper face alone, for nobody ever sees the others. */
+  const lay = (r3: Renderer3D, x: number, y: number, z: number, width: number, height: number, depth: number, color: Color, face = SHEET) => {
     r3.push();
     r3.translate(x, y + height / 2, z);
     r3.scale(width, 1, depth);
-    r3.mesh(SHEET, 0, 0, 0, color);
+    r3.mesh(face, 0, 0, 0, color);
     r3.pop();
   };
 
@@ -445,14 +448,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const drawFoot = (r3: Renderer3D, shade: Built['shade'], glow: number, x: number, y: number, z: number) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
     if (glow <= 0) return;
-    // A slow device draws squares of light, in big pixels: a disc has five times more triangles.
+    // A slow device draws squares of light, in big pixels: a disc has seven times more triangles.
     if (isSpare(-z)) {
       lay(r3, x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
       if (!isPlain(-z)) lay(r3, x, y + 0.02, z, glow * 0.94, 0.012, glow * 0.94, tones.glow);
       return;
     }
-    r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
-    r3.cylinder(x, y + 0.02, z, glow * 0.55, 0.012, tones.glow);
+    lay(r3, x, y + 0.01, z, glow * 2, 0.012, glow * 2, tones.glow, DISC);
+    lay(r3, x, y + 0.02, z, glow * 1.1, 0.012, glow * 1.1, tones.glow, DISC);
   };
 
   /**
@@ -612,7 +615,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const last = lastRow();
     let load = stage.grown > 0 ? weighGiant() : 0;
     for (let index = first; index <= last; index++) load += weigh(index, index > distant ? 2 : index > detailed ? 1 : 0);
-    const most = filled() && scenery === 'edge' ? LOAD * 0.75 : LOAD;
+    const most = filled() && scenery === 'edge' ? LOAD * 0.72 : LOAD;
     while (load > most && distant > detailed) load -= weigh(distant, 1) - weigh(distant--, 2);
     while (load > most && detailed > first) load -= weigh(detailed, 0) - weigh(detailed--, 1);
     while (load > most && distant > first) load -= weigh(distant, 1) - weigh(distant--, 2);
@@ -756,8 +759,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (meadow.lantern >= 0 && !world.gathered.has(index)) {
       const sway = still ? 0 : Math.sin(stage.clock * 2.2 + index);
       cast(r3, meadow.lantern, y, z, 0.4, 0.4, 0.4);
-      if (isSpare(index)) lay(r3, meadow.lantern, y + 0.01, z, 0.85, 0.012, 0.85, tones.glow);
-      else r3.cylinder(meadow.lantern, y + 0.01, z, 0.5, 0.012, tones.glow);
+      const wide = isSpare(index) ? 0.85 : 1;
+      lay(r3, meadow.lantern, y + 0.01, z, wide, 0.012, wide, tones.glow, wide < 1 ? SHEET : DISC);
       r3.push();
       r3.translate(meadow.lantern, y + 0.12 + 0.05 * sway, z);
       // The cubes stay on their grid.
@@ -790,8 +793,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const drawGift = (r3: Renderer3D, kind: Gift['kind'], x: number, y: number, z: number, still: boolean) => {
     const sway = still ? 0 : stage.clock * 2;
     cast(r3, x, y, z, 0.8, 0.4, 0.8);
-    r3.cylinder(x, y + 0.01, z, 0.62, 0.012, tones.glow);
-    r3.cylinder(x, y + 0.02, z, 0.42, 0.012, tones.specks.star);
+    lay(r3, x, y + 0.01, z, 1.24, 0.012, 1.24, tones.glow, DISC);
+    lay(r3, x, y + 0.02, z, 0.84, 0.012, 0.84, tones.specks.star, DISC);
     if (kind === 'seed') {
       r3.push();
       r3.translate(x, y + 0.16 + 0.05 * Math.sin(sway), z);
@@ -851,7 +854,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
     // Four corners, and the arrow of `drawOver`: known by its shape, not by its colour alone.
     const { rim } = piecesOf(r3.theme);
     const ground = HEIGHTS.meadow;
-    r3.cylinder(flight.aim, ground + 0.02, -flight.toRow, 0.6, 0.012, tones.specks.star);
+    lay(r3, flight.aim, ground + 0.02, -flight.toRow, 1.2, 0.012, 1.2, tones.specks.star, DISC);
     for (let i = 0; i < 4; i++) {
       const sx = i % 2 === 0 ? -1 : 1;
       const sz = i < 2 ? -1 : 1;
@@ -927,14 +930,14 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   /** The light on the side where it is about to go. */
   const drawCue = (r3: Renderer3D, item: Item, x: number, y: number, z: number, cue: number) => {
-    if (cue !== 0) r3.cylinder(x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 0.1 + 0.26 * Math.abs(cue), 0.014, tones.specks.star);
+    if (cue !== 0) lay(r3, x + Math.sign(cue) * (item.size / 2 + 0.42), y + 0.03, z, 2 * (0.1 + 0.26 * Math.abs(cue)), 0.014, 2 * (0.1 + 0.26 * Math.abs(cue)), tones.specks.star, DISC);
   };
 
   const drawLamp = (r3: Renderer3D, item: Item, x: number, y: number, z: number, way: 1 | -1, size: number) => {
     if (stage.veil <= LAMP.veil) return;
     const { beam } = tones;
     if (!beam) {
-      r3.cylinder(x + way * (item.size / 2 + LAMP.ahead), y + 0.02, z, LAMP.radius * size, 0.012, tones.glow);
+      lay(r3, x + way * (item.size / 2 + LAMP.ahead), y + 0.02, z, 2 * LAMP.radius * size, 0.012, 2 * LAMP.radius * size, tones.glow, DISC);
       return;
     }
     if (size <= 0) return;
@@ -1076,8 +1079,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const z = -place.row;
     if (moment.water) {
       const size = 0.5 + 0.25 * moment.end;
-      r3.cylinder(place.x, 0.012, z, size, 0.012, tones.specks.ring);
-      r3.cylinder(place.x, 0.02, z, size * 0.72, 0.012, tones.specks.ring);
+      lay(r3, place.x, 0.012, z, 2 * size, 0.012, 2 * size, tones.specks.ring, DISC);
+      lay(r3, place.x, 0.02, z, 2 * size * 0.72, 0.012, 2 * size * 0.72, tones.specks.ring, DISC);
     } else {
       // A paler ground under it: it is found at once, before a crate of its own colour too.
       if (cubes) r3.box(place.x, place.under + 0.015, z, 0.96, 0.008, 0.96, PALE);

@@ -25,7 +25,7 @@ const PHONES = [
 
 const LEVELS: readonly Level[] = ['high', 'medium', 'low', 'plain'];
 
-function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
+function open(slant: number | undefined, data: (typeof WORLDS)[number], seed: number, row: number, column?: number, layout: Layout = UPRIGHT) {
   const world = createWorld(createRandom(seed), 'vif', data.course);
   ensureRows(world, row + 30);
   const stage = createStage(world, () => 'herisson', () => 'bulles');
@@ -46,7 +46,7 @@ function open(slant: number, data: (typeof WORLDS)[number], seed: number, row: n
 /** As if the screen were ten times larger: nothing is left out. */
 const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };
 const WIDE = layoutFor(placeWide({ width: 616, height: 336 }, module.meta.wide!.height).shape);
-const nameOf = ({ shape, position, size, color }: RecordedShape) => [shape, ...[...position, ...size, ...color].map((value) => value.toFixed(3))].join(' ');
+const nameOf = ({ shape, position, size, scale, color }: RecordedShape) => [shape, ...[...position, ...size, ...scale, ...color].map((value) => value.toFixed(3))].join(' ');
 
 /** The shapes of `all` that are on the screen of the phone, but not in `some`. */
 function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: (typeof PHONES)[number]): string[] {
@@ -57,7 +57,10 @@ function missing(some: RecordingRenderer3D, all: RecordingRenderer3D, phone: (ty
     const count = drawn.get(nameOf(shape)) ?? 0;
     drawn.set(nameOf(shape), count - 1);
     if (count > 0) return false;
-    const { position: [x, y, z], size: [width, height, depth] } = shape;
+    // What lies flat on the ground is a sheet without any height, stretched by its group.
+    const flat = shape.shape === 'mesh';
+    const { position: [x, y, z] } = shape;
+    const [width, height, depth] = shape.size.map((side, axis) => (flat ? (axis === 1 ? 0 : side * shape.scale[axis]) : side));
     let [from, to, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
     for (let corner = 0; corner < 8; corner++) {
       project(all.camera!, x + (corner & 1 ? width : -width) / 2, y + (corner & 2 ? height : -height) / 2, z + (corner & 4 ? depth : -depth) / 2, at);
@@ -222,16 +225,6 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
     expect(most).toBeLessThan(26_000);
   });
 
-  // The heaviest places of the first 40 draws, over 12 seconds: what moves comes in and goes out. Only the lively pace fills the screen.
-  it.each([[4, 173], [1, 143], [18, 119], [2, 197], [12, 155]])('is lighter for a slow device at the worst places of the market: draw %i, row %i', (seed, row) => {
-    const { world, view, draw } = open(slant, WORLDS.find(({ id }) => id === 'marche')!, seed, row);
-    for (let step = 0; step < 24; step++) {
-      world.time = row * 1.7 + step / 2;
-      view.follow(0.1);
-      expect(draw(PHONES[0].free, 'low').stats().triangles, `${step / 2} s`).toBeLessThan(26_000);
-    }
-  });
-
   // The heaviest state of a river of ice: a child who runs along it has stepped on every thin block before the first one goes.
   it('is lighter for a slow device while all the thin ice of a river cracks', () => {
     let rivers = 0;
@@ -324,5 +317,29 @@ describe.each([0, 17])('the full screen, seen from %i degrees', (slant) => {
       expect(along ? dy < 0 : dx < 0, way).toBe(way === 'up' || way === 'left');
     }
     expect(view.columnAt(from[0])).toBeCloseTo(3, 0);
+  });
+});
+
+describe('the lively pace on the whole screen of a slow phone', () => {
+  /** What moves comes in and goes out: a place that is nearly full is looked at for twelve seconds. */
+  const NEARLY = 22_000;
+  it.each(WORLDS.map((data) => [data.id, data] as const))('is light at every place of forty draws: %s', { timeout: 60_000 }, (_, data) => {
+    const heavy: string[] = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const { world, view, draw } = open(undefined, data, seed, 5);
+      ensureRows(world, 240);
+      for (let row = 5; row < 200; row += 3) {
+        world.hog.row = row;
+        world.hog.x = world.rows[row].kind === 'meadow' ? (world.rows[row] as Meadow).trail : 4;
+        for (let i = 0; i < 40; i++) view.follow(0.1);
+        for (let step = 0, most = 0; step === 0 || (step < 24 && most > NEARLY); step++) {
+          world.time = row * 1.7 + step / 2;
+          const { triangles } = draw(PHONES[0].free, 'low').stats();
+          most = Math.max(most, triangles);
+          if (triangles >= 26_000) heavy.push(`draw ${seed}, row ${row}, ${step / 2} s: ${triangles}`);
+        }
+      }
+    }
+    expect(heavy).toEqual([]);
   });
 });
