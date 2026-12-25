@@ -45,18 +45,18 @@ export function linesOfText(r: Pick<Renderer, 'measureText'>, text: string, size
 /** The width that a line of a hint may have: tests count with it. */
 export const hintWidth = ({ panel, wide }: Layout): number => panel.width - (wide ? 16 : 28);
 
-export function drawHint(r: Renderer, { panel, panelButtons, hintSize, wide, letter }: Layout, text: string, width: number, focus: number, pressed: number): void {
+export function drawHint(r: Renderer, { panel, panelButtons, hintSize, wide, letter }: Layout, text: string, width: number, focus: number, pressed: number, explainOnly = false): void {
   drawSheet(r, panel);
   const lines = linesOfText(r, text, hintSize, width);
   const { ink } = faceOf(r.theme, 'ready');
   const pitch = hintSize * 1.27;
   const middle = letter ? panel.y + panel.height / 2 : wide ? (panel.y + panelButtons[0].y) / 2 : panel.y + 30;
   for (let i = 0; i < lines.length; i++) r.text(lines[i], panel.x + (panel.width - width) / 2, middle + (i - (lines.length - 1) / 2) * pitch, hintSize, ink, LEFT);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < (explainOnly ? 1 : 2); i++) {
     const look = i === 0 ? 'strong' : 'ready';
     const box = panelButtons[i];
     const y = drawButton(r, box, look, pressed === i, focus === i);
-    r.text(i === 0 ? texts.doIt : texts.close, box.x + box.width / 2, y, letter || 16, faceOf(r.theme, look).ink, BOLD);
+    r.text(i === 0 && !explainOnly ? texts.doIt : texts.close, box.x + box.width / 2, y, letter || 16, faceOf(r.theme, look).ink, BOLD);
   }
 }
 
