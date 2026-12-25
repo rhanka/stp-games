@@ -1,5 +1,4 @@
 /** The diver in volumes: a grown woman, seven heads tall, in wet oilskins with straps and a lantern at her belt. Her feet are at the origin and she looks along x. */
-import type { Color } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
 import { soup, tube } from '../../gl3d/surfaces';
 import type { Renderer3D } from '../../gl3d/types';
