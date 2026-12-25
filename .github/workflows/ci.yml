@@ -117,6 +117,31 @@ jobs:
           PARTS: ${{ strategy.job-total }}
           TEST_GAMES: ${{ steps.units.outputs.games }}
 
+  # The service of the games, with the Node of its image on line, then the files to start there: docs/SERVICE_GAMES.md.
+  service:
+    needs: proof
+    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: node --version && npx vitest run services/games
+      - run: node services/games/trial/build.ts --build
+      - run: tar --create --gzip --file games-service.tgz --directory e2e-output/families service rooms.js site && sha256sum games-service.tgz | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: games-service
+          path: games-service.tgz
+          if-no-files-found: error
+          retention-days: 14
+
   # Chooses the games to play: all of them, except on a pull request, by the files that it changes and the games that use them (e2e/selection.ts).
   plan:
     needs: proof
@@ -242,7 +267,7 @@ jobs:
 
   # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
   browser:
-    needs: [proof, units, plan, play, contact-sheet]
+    needs: [proof, units, service, plan, play, contact-sheet]
     # Always: a job that is skipped counts as a success for the protection of a branch.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -252,9 +277,9 @@ jobs:
       # Every job above succeeded, and those of `units` and `play` only do when each of their parallel jobs did; or all are skipped, after a merge, for a run that is named.
       - run: |
           jq --exit-status --raw-output '
-            ([.units, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
-            if $run == "" then $here == ["success", "success", "success", "success"]
-            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
+            ([.units, .service, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
+            if $run == "" then $here == ["success", "success", "success", "success", "success"]
+            elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
             else false end' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           NEEDS: ${{ toJSON(needs) }}

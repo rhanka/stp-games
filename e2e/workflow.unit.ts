@@ -23,13 +23,17 @@ test('the two required statuses have their exact names', () => {
 
 test('the last job waits for all the browser jobs and always runs', () => {
   const others = [...jobs.keys()].filter((id) => !['check', 'browser'].includes(id));
-  expect(others).toEqual(['proof', 'units', 'plan', 'play', 'contact-sheet']);
+  expect(others).toEqual(['proof', 'units', 'service', 'plan', 'play', 'contact-sheet']);
   expect(jobs.get('browser')).toContain(`needs: [${others.join(', ')}]\n`);
   expect(jobs.get('browser')).toContain('if: ${{ always() }}');
 });
 
 const tested = 'https://github.com/owner/name/actions/runs/12';
-test.each<[proof: string, run: string | undefined, results: string[], passes: boolean]>([
+test.each<[proof: string, run: string | undefined, results: string[], passes: boolean, service?: string]>([
+  // The service of the games alone. Elsewhere it goes as the unit tests.
+  ['skipped', undefined, ['success', 'success', 'success', 'success'], false, 'failure'],
+  ['skipped', undefined, ['success', 'success', 'success', 'success'], false, 'skipped'],
+  ['success', tested, ['skipped', 'skipped', 'skipped', 'skipped'], false, 'failure'],
   // A pull request, the daily run, a merge without a proof, and one whose proof has failed.
   ['skipped', undefined, ['success', 'success', 'success', 'success'], true],
   ['success', '', ['success', 'success', 'success', 'success'], true],
@@ -49,11 +53,11 @@ test.each<[proof: string, run: string | undefined, results: string[], passes: bo
   ['failure', tested, ['skipped', 'skipped', 'skipped', 'skipped'], false],
   ['success', tested, ['success', 'success', 'failure', 'success'], false],
   ['success', tested, ['skipped', 'cancelled', 'skipped', 'skipped'], false],
-])('the last job with proof %s (%s) and %j: %s', (proof, run, [units, plan, play, sheet], passes) => {
+])('the last job with proof %s (%s) and %j: %s', (proof, run, [units, plan, play, sheet], passes, service = units) => {
   const [, script] = /run: \|\n([\s\S]*?)\n {8}env:/.exec(jobs.get('browser')!)!;
   const directory = mkdtempSync(join(tmpdir(), 'stp-games-last-'));
   const summary = join(directory, 'summary');
-  const needs = { proof: { result: proof, outputs: run === undefined ? {} : { run } }, units: { result: units, outputs: {} }, plan: { result: plan, outputs: {} }, play: { result: play, outputs: {} }, 'contact-sheet': { result: sheet, outputs: {} } };
+  const needs = { proof: { result: proof, outputs: run === undefined ? {} : { run } }, units: { result: units, outputs: {} }, service: { result: service, outputs: {} }, plan: { result: plan, outputs: {} }, play: { result: play, outputs: {} }, 'contact-sheet': { result: sheet, outputs: {} } };
   // As GitHub runs it, with the shell that the workflow asks for: the result of jq must not be lost in the pipe.
   const last = () => execFileSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(needs, null, 2), GITHUB_STEP_SUMMARY: summary }, stdio: 'pipe' });
   try {
@@ -72,7 +76,7 @@ test('after a merge, a proof takes the place of every job; a pull request and th
   expect(proof).toContain('fetch-depth: 0\n');
   expect(proof).toMatch(/- id: changed\n {8}run: node e2e\/plan\.ts\n {8}env:\n {10}BASE: HEAD\^1\n {10}STEPS: check\n {6}- id: proof\n {8}run: node e2e\/proof\.ts\n/);
   for (const line of ['COMMIT: @{{ github.sha }}', 'GAMES: @{{ steps.changed.outputs.games }}', 'SHORT: @{{ steps.changed.outputs.short }}', 'BASE: HEAD^1', 'SITE: unbuilt']) expect(proof).toContain(`          ${line.replace('@', '$')}\n`);
-  for (const id of ['check', 'units', 'plan']) expect(jobs.get(id), id).toContain("    needs: proof\n    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}\n");
+  for (const id of ['check', 'units', 'service', 'plan']) expect(jobs.get(id), id).toContain("    needs: proof\n    if: ${{ !cancelled() && needs.proof.outputs.run == '' }}\n");
   for (const id of ['play', 'contact-sheet']) expect(jobs.get(id), id).toContain("    if: ${{ !cancelled() && needs.plan.result == 'success' }}\n");
   // What the proof reads.
   for (const text of [proof, jobsOf(release).get('proof')!]) expect(text).toContain('    permissions:\n      contents: read\n      actions: read\n      pull-requests: read\n');

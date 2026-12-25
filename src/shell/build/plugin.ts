@@ -52,7 +52,7 @@ export function gameCatalogue(): CataloguePlugin {
     const sheets = [themeFile, `${root}/${GAMES}`];
     const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf' | 'unsaidLooks'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
-    return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets], unsaid: module.unsaidLooks(), byShelf: module.byShelf };
+    return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies.filter((file) => file.startsWith('/')), ...sheets], unsaid: module.unsaidLooks(), byShelf: module.byShelf };
   }
 
   return {

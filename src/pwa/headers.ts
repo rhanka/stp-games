@@ -22,3 +22,9 @@ export const securityHeaders = {
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
 };
+
+/** For a site where two devices play: older Safari does not take a WebSocket of this address for `'self'`. Read in its notes, not verified on a device. */
+export const headersWithRooms = (origin: string) => ({
+  ...securityHeaders,
+  'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("connect-src 'self'", `connect-src 'self' ${origin.replace(/^http/, 'ws')}`),
+});

@@ -165,6 +165,42 @@ r.calls;   // every drawing call
 
 A test speaks French. For English, load the modules again: `vi.resetModules()`, then `(await import('../../core/i18n')).speak('en')`, then `await import('./index')`.
 
+## Two devices, not open to players
+
+Two people, each on their own device. Nobody plays at a distance without an account, and an adult approves the friends of a child. The accounts are not there
+yet: the site has neither the button nor any of this code (`src/duo/closed.test.ts`, `src/duo/published.test.ts`).
+
+- `src/duo/players.ts` is all that the site knows of accounts: me, my friends, ask to connect, may I play, open a round, leave. A real provider implements
+  `Players`, and `src/duo/open.ts` names it. Whatever it answers late, wrong or not at all is a refusal. The right to play has an end: `keepRight` asks again long before it.
+- An end that the board has not decided has the same words for everyone, and the same message between devices: the other player never learns why.
+- `src/duo/game.ts` is what a game gives, from `src/games/<id>/online/index.ts`. The pages come when the button is pressed.
+- `src/core/net/contract.ts` is the contract with the service of the rooms, copied as it is: never edit it. A game gives its referee, a `RoomCode`, as
+  `room` in `src/games/<id>/online/room.ts`, with the language only: no clock, no chance, nothing later, 8,192 bytes at most.
+- `src/shell/build/rules.ts` puts these referees in one script of their own. `npm run build` does not make it.
+- `src/core/net/simulator.ts` is the service on a network with its own clock, for the unit tests: delay, losses, silence, cuts, rules that start again.
+- To try the pages: `npm run rooms`, then `http://127.0.0.1:4174/`. This window is the adult, the accounts and the service: keep it open, and open two people from it, side
+  by side. Its buttons answer yes, no, nothing or late, withdraw a friend, cut a player. `?seed=1` always gives the same first player, `?lasts=8` a right of 8 s.
+- `services/games/` is the service of the games, on line nowhere, with no dependency of its own. What it asks of others is in two small files: `accounts.ts` (who holds this
+  cookie, the name of the agreement between two people, is this device still open) and `rooms.ts`. A page names the room and nothing more: the service finds the person
+  from the cookie, looks at the agreement, and signs the ticket of that person's own seat, which the page never sees. A seat belongs to a person and the device where they
+  asked; the device of before keeps it until the new one has come in, unless an adult detaches it.
+- It looks again after each write of the accounts and every 4 seconds. A no, another agreement, a closed device or two errors in a row end the round for both with
+  4000, as when a player leaves; a return gets 4003.
+- Nothing that can be older than a no brings a yes or a device back. Each copy says in its own file that it is one, and a start on a copy withdraws everything. The one
+  exception is the last copy of an ordinary stop: a token in the store names it by its digest, and every start uses the token up. Each change also draws a mark, kept in the
+  base, then in the store: a base with another mark withdraws everything. So a hard stop on the living base withdraws
+  nothing, unless it falls in the middle of a writing, between the two writings of a mark, or while the store is away: then every agreement is asked again. Nine seconds after a change that the store has not
+  had, no agreement is in force until it answers; a no always applies at once.
+- The store has two folders: `copies/`, which expires after seven days by a rule of the store, and `marks/`, which must never expire. The key of the service writes, reads and
+  lists; it never deletes. A copy leaves two seconds after a change, one minute apart at least, and once in less than a day when nothing changes.
+- **Two instances must never hold the same base**: a volume for one program, and the old one stopped before the new one starts. The start is refused while another program
+  of the same machine holds the base. After any return of the volume to an older state, delete the base before the start: docs/SERVICE_GAMES.md has the commands.
+- Each device has a pace of writes and a few connections, and a request has little time to arrive: `LIMITS` in `limits.ts`. Outside of a trial, no cookie leaves without
+  `Secure`, `HttpOnly` and `SameSite`.
+- For its operator: docs/SERVICE_GAMES.md.
+- To try the service: `npm run families`, then the address that it prints, one browser profile for each person. Its people are made up, in `trial/` alone: the service refuses
+  them without `--trial`, and the folder goes away once cluster-mesh has the accounts (27 December 2026).
+
 ## 3D scene
 
 A game with a `render3d` is drawn in 3D. Its module gives the shared renderer: `scene: SceneRenderer`, from `../../gl3d/renderer`. The shell calls `render3d(r3)`, then `render(r)` over the scene, on the same canvas:

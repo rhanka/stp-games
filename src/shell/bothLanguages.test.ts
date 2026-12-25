@@ -211,7 +211,7 @@ it('says every sentence of a voice in both languages', () => {
   }
 });
 
-const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/online/texts.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
 
 it('writes no sentence in the code of a game: all of them are with the texts', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(150);

@@ -5,6 +5,8 @@ import { lacksLook, partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
 import { chosenAge } from './catalogue/age';
+import type { TogetherPage } from '../duo/entry';
+import { together } from '../duo/open';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
@@ -90,6 +92,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     start();
   };
   const [asksErase, setAsksErase] = useState(false);
+  const [WithFriend, setWithFriend] = useState<TogetherPage | null>(null);
 
   const formElement = useRef<HTMLFormElement>(null);
   const given = useRef(takeFocus);
@@ -183,6 +186,21 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       />
     );
   }
+  const alone = together?.games[meta.id];
+  if (alone && WithFriend) {
+    return (
+      <WithFriend
+        module={module}
+        view={options.vue}
+        onView={(view) => form.choose('vue', view)}
+        onLeave={() => setWithFriend(null)}
+        onAlone={() => {
+          setWithFriend(null);
+          session.start({ ...options, ...alone });
+        }}
+      />
+    );
+  }
   if (closure) {
     return (
       <TimeUp
@@ -226,6 +244,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
+              {together && alone && <together.Button id={meta.id} onOpen={(page) => setWithFriend(() => page)} />}
             </>
           )}
         >

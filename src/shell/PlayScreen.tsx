@@ -125,7 +125,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
 }
 
 /** What the game says, followed for the time of a round. */
-function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMessage {
+export function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMessage {
   const message = useMemo(() => createRoundMessage(busy), [game]);
   useEffect(() => message.stop, [message]);
   useEffect(() => message.hold(held), [message, held]);
@@ -138,7 +138,7 @@ function useMessage(game: GameInstance, held: boolean, busy: boolean): RoundMess
 const ONE_LINE = 30;
 
 /** The message of the moment. A long one is written smaller, on two lines: a help is always on its own. The status says the same to the screen readers. */
-function Toast({ message }: { message: RoundMessage }) {
+export function Toast({ message }: { message: RoundMessage }) {
   const told = message.shown.value;
   if (!told) return null;
   const { status, hint } = told;
