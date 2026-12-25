@@ -69,7 +69,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   changes in it is not a new message, and a touch on the board or on the capsule closes it or brings it back. Keep `status` under 66 characters:
   a message has two lines at most, for which the shell keeps 52 px out of the box of the game on a phone held upright.
 - A game for two players in turn gives `turn`, 0 for the side that starts and 1 for the other, and `robot`, the side of the computer. The shell
-  then shows who plays at the top of the screen, all the time: do not write it again in the canvas.
+  then shows who plays at the top of the screen, all the time: do not write it again in the canvas. A look can draw the two players itself: `tokens`.
 - A game whose round is told in steps gives `chapter`, the name of the step and its count: the capsule shows them with the score, in the place of the
   name of the game. A `status` that begins with this name is then only for the screen readers. `src/games/flipper/` is an example. When only some choices need a file, `only` names them: `parts: { option: 'mode', only: ['apprendre'] }`. The others
 bring no file, `ctx.part` is then undefined, and the option stays among the usual choices, without pictures. `src/games/echecs/` is an example.
