@@ -77,23 +77,53 @@ const build = () => ({
   strap: tube(ring(22, (a) => 0.24 - 0.2 * Math.sin(a + 0.25), 0.009), 0.013, 6, true),
 });
 let meshes: ReturnType<typeof build> | undefined;
+/** A sleeve one metre long and one metre wide, open at both ends: nobody sees them. */
+let sleeve: Mesh | undefined;
 
 /** Puts what follows along a bone: its beginning at the origin, its end up. */
 const along = (r: Renderer3D, [ax, ay]: Point, [bx, by]: Point, z: number) => { r.translate(ax, ay, z); r.rotateZ(Math.atan2(by - ay, bx - ax) - Math.PI / 2); };
 const angleOf = ([ax, ay]: Point, [bx, by]: Point) => Math.atan2(by - ay, bx - ax) - Math.PI / 2;
 
 /** What must stand out from the walls behind her. */
-export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.92), trousers: tone(INK.stone, 0.8), boots: tone(INK.bronze, 0.92), cap: INK.scarf, skin: INK.skin } as const;
+export const WORN = { coat: INK.coat, shade: tone(INK.coat, 0.92), trousers: tone(INK.stone, 0.8), boots: INK.boots, cap: INK.scarf, skin: INK.skin } as const;
 const { shade: SHADE, trousers: TROUSERS, boots: BOOTS } = WORN;
 /** Light of her own, from her lantern: without it she melts into the wall as soon as she is in a shadow. */
 export const LIFT = 0.25;
 const STRAPS = tone(INK.scarf, 0.3);
-const HAIR = tone(INK.bronze, 0.34);
+const HAIR = tone(INK.coat, 0.28);
+
+const roll = (r: Renderer3D, spin: number) => { if (spin) { r.translate(0, 0.42, 0); r.rotateZ(-spin); r.translate(0, -0.42, 0); } };
+
+/** Metres of dark line around her. */
+const LINE = 0.032;
+/** The dark line around her: a flat and larger shape of her, that the eye finds just behind her. What passes before her hides it, as it hides her. */
+export function drawEdge(r: Renderer3D, { hip, chest, head, knees, feet, elbows, hands, spin, wind }: Pose): void {
+  sleeve ??= loft([[-0.5, 0.36, 0.36, 0.36], [-0.44, 0.5, 0.5, 0.5], [0.44, 0.5, 0.5, 0.5], [0.5, 0.36, 0.36, 0.36]], 8);
+  roll(r, spin);
+  r.material('cloth');
+  // Half as deep as wide: only its outline counts.
+  const bone = (from: Point, to: Point, z: number, wide: number, side = wide) => {
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]) + 2 * LINE;
+    r.push(); along(r, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], to, z); r.scale(2 * (wide + LINE), long, 2 * (side + LINE)); r.mesh(sleeve!, 0, 0, 0, INK.outline); r.pop();
+  };
+  const between = ([ax, ay]: Point, [bx, by]: Point, part: number): Point => [ax + (bx - ax) * part, ay + (by - ay) * part];
+  const shoulder: Point = [chest[0], chest[1] - 0.04];
+  for (const i of [0, 1] as const) {
+    const [leg, arm] = i ? [-0.088, -0.196] : [0.088, 0.196];
+    const [thigh, calf] = [between(hip, knees[i], 0.55), between(knees[i], feet[i], 0.65)];
+    bone(hip, thigh, leg, 0.086); bone(thigh, knees[i], leg, 0.07); bone(knees[i], calf, leg, 0.074); bone(calf, feet[i], leg, 0.054);
+    bone([feet[i][0] - 0.05, feet[i][1] - 0.02], [feet[i][0] + 0.17, feet[i][1] - 0.035], leg, 0.045);
+    bone(shoulder, elbows[i], arm, 0.054); bone(elbows[i], hands[i], arm, 0.048); bone(hands[i], between(elbows[i], hands[i], 1.3), arm, 0.03, 0.036);
+  }
+  bone(between(hip, chest, -0.08), between(hip, chest, 0.3), 0, 0.122, 0.166); bone(between(hip, chest, 0.3), between(hip, chest, 0.9), 0, 0.128, 0.17);
+  bone([hip[0] - 0.05 - 0.1 * wind, hip[1] - 0.22], hip, 0, 0.142, 0.186);
+  bone(chest, head, 0, 0.066); bone([head[0] - 0.008, head[1] - 0.08], [head[0] - 0.008, head[1] + 0.1], 0, 0.098, 0.082);
+}
 
 export function drawDiver(r: Renderer3D, { hip, chest, head, knees, feet, elbows, hands, spin, wind, sink }: Pose, flutter: number): void {
   const m = (meshes ??= build());
   r.glow(LIFT);
-  if (spin) { r.translate(0, 0.42, 0); r.rotateZ(-spin); r.translate(0, -0.42, 0); }
+  roll(r, spin);
   // The nearer leg and arm are those of the side of the eye.
   for (const i of [1, 0] as const) {
     const z = i ? -0.088 : 0.088;

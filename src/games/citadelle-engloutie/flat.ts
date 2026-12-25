@@ -2,6 +2,7 @@
 import type { Color, Renderer } from '../../gl/types';
 import { type Level, type State, TILE, tileAt } from '../../platform';
 import { type Dive, diverOf, type Landing, seaOf } from './dive';
+import { CORD, type Cues } from './cues';
 import type { Framing } from './framing';
 import { type Point, type Pose, poseOf } from './pose';
 import { chance } from './ruin3d';
@@ -15,7 +16,7 @@ export interface Size { readonly width: number; readonly height: number }
 export const across = ({ x, tile }: Framing, { width }: Size, at: number): number => width / 2 + (at - x) * tile;
 export const down = ({ y, tile }: Framing, { height }: Size, at: number): number => height / 2 - (at - y) * tile;
 
-export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean, { above, below }: Neighbours = {}): void {
+export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean, { above, below }: Neighbours = {}, cues?: Cues): void {
   const { level, room } = dive;
   const { tile } = framing;
   const px = (x: number) => across(framing, size, x);
@@ -62,10 +63,12 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
     const { x, y, w } = room.waters.pools[door.pool];
     const { x: at, y: low } = level.movers![door.mover];
     const lift = Math.min(1, state.own[door.pool] / w / door.deep) * (((diver.broken >> door.mover) & 1) ? 1.8 : 0.15);
-    rect(at + 0.1, low + lift, 0.8, 2 - lift * 0.9, INK.outline);
-    for (let j = 0; j < 3; j++) rect(at + 0.18, low + lift + 0.1 + (j * (2 - lift * 0.9)) / 3, 0.64, (2 - lift * 0.9) / 3 - 0.16, INK.bronze);
+    const shake = still || !cues ? 0 : cues.knock * Math.sin(state.steps * 1.3) * 0.06;
+    rect(at + 0.1 + shake / 2, low + lift, 0.8, 2 - lift * 0.9, INK.outline);
+    for (let j = 0; j < 3; j++) rect(at + 0.18 + shake / 2, low + lift + 0.1 + (j * (2 - lift * 0.9)) / 3, 0.64, (2 - lift * 0.9) / 3 - 0.16, INK.bronze);
     const float = y + Math.max(0.35, state.own[door.pool] / w);
-    line(x + w - 0.35, float, x + w - 0.35, low + 2.4, 0.06, INK.bronze); line(x + w - 0.35, low + 2.4, at + 0.5, low + 2.4, 0.06, INK.bronze); line(at + 0.5, low + 2.4, at + 0.5, low + 2, 0.06, INK.bronze);
+    line(x + w - 0.35 + shake, float, x + w - 0.35, low + 2.4, 0.06, INK.bronze); line(x + w - 0.35, low + 2.4 + shake, at + 0.5, low + 2.4 - shake, 0.06, INK.bronze);
+    if (cues && cues.knock > 0) { const far = still ? 1 : 1 - cues.knock; r.circle(px(at + 0.5 + (x + w - at - 0.85) * Math.min(1, far * 1.6)), py(far < 0.62 ? low + 2.4 : low + 2.4 + ((float - low - 2.4) * (far - 0.62)) / 0.38), 0.13 * tile, INK.lantern); } line(at + 0.5, low + 2.4, at + 0.5, low + 2, 0.06, INK.bronze);
     r.circle(px(x + w - 0.35), py(float), 0.22 * tile, INK.outline); r.circle(px(x + w - 0.35), py(float), 0.17 * tile, INK.patina);
     for (const side of [x, x + w - 0.5]) rect(side, y + door.deep - 0.05, 0.5, 0.1, INK.patina);
   }
@@ -87,6 +90,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
       const turned = state.own[room.waters.pools.length + wheels++];
       const turn = turned * 1.05;
       rect(x - 0.08, y, 0.16, 0.9, INK.patina);
+      if (cues && cues.knock > 0) r.circle(px(x), py(y + 1.1), 0.72 * tile, INK.lantern, { stroke: 0.08 * tile });
       r.circle(px(x), py(y + 1.1), 0.5 * tile, INK.bronze, { stroke: 0.13 * tile });
       for (let j = 0; j < 3; j++) { const angle = turn + (j * Math.PI) / 3; line(x - 0.45 * Math.cos(angle), y + 1.1 - 0.45 * Math.sin(angle), x + 0.45 * Math.cos(angle), y + 1.1 + 0.45 * Math.sin(angle), 0.09, INK.bronze); }
     }
@@ -95,14 +99,33 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
     if (name === 'exit') { rect(x - 0.5, y, 1.01, 2, INK.outline); for (let j = 0; j < 3; j++) { const at = x - 0.3 + 0.25 * j; r.poly([px(at), py(y + 1.3), px(at + 0.2), py(y + 1), px(at), py(y + 0.7)], INK.lantern); } }
   });
   if (landing) {
-    // A full ring: on its feet. Half a ring, open at the bottom: by the hands. A cross: it falls. Drops: into the water.
+    // A full ring: on its feet. Half a ring, open at the bottom: by the hands; open at the top: on bent legs. A cross: it is too high. Drops: into the water.
     const { x, y, end } = landing;
     const [cx, cy, size] = [px(x), py(y), 0.42 * tile];
     const arc = (from: number, to: number) => { for (let j = 0; j < 12; j++) { const [a, b] = [from + ((to - from) * j) / 12, from + ((to - from) * (j + 1)) / 12]; r.line(cx + size * Math.cos(a), cy - size * 0.5 * Math.sin(a), cx + size * Math.cos(b), cy - size * 0.5 * Math.sin(b), 2.5, INK.lantern); } };
     if (end === 'lands') arc(0, Math.PI * 2);
     else if (end === 'hands') arc(0, Math.PI);
+    else if (end === 'bends') arc(Math.PI, Math.PI * 2);
     else if (end === 'water') for (const side of [-1, 0, 1]) r.circle(cx + side * size * 0.8, cy - (side ? 0 : size * 0.6), 2.5, INK.lantern);
     else { r.line(cx - size * 0.7, cy - size * 0.7, cx + size * 0.7, cy + size * 0.7, 2.5, INK.lantern); r.line(cx - size * 0.7, cy + size * 0.7, cx + size * 0.7, cy - size * 0.7, 2.5, INK.lantern); }
+  }
+  if (cues) {
+    const { drop, stung, flow } = cues;
+    const stroke = (x: number, y: number, toX: number, toY: number, wide: number, color: Color) => { line(x, y, toX, toY, wide + 0.08, INK.outline); line(x, y, toX, toY, wide, color); };
+    const cross = (x: number, y: number) => { for (const side of [-1, 1]) stroke(x - 0.2, y - 0.2 * side, x + 0.2, y + 0.2 * side, 0.08, INK.lantern); };
+    if (drop) {
+      const { x, top, floor, hard } = drop;
+      const long = Math.min(CORD, top - floor);
+      stroke(x, top, x, top - long, 0.05, INK.scarf);
+      for (let k = 1; k <= long; k++) stroke(x - 0.09, top - k, x + 0.09, top - k, 0.09, INK.scarf);
+      if (hard) cross(x, Math.max(floor + 0.35, top - long - 0.35));
+    }
+    if (stung) cross(stung.x, stung.y + 1.25);
+    // Arrows: down in the basin that empties, up in the one that fills.
+    if (flow) for (const [pool, way] of [[room.waters.pools[flow.out], -1], [room.waters.pools[flow.into], 1]] as const) for (const row of [0, 1]) {
+      const [x, y] = [pool.x + pool.w / 2, pool.y + pool.h / 2 + way * (row * 0.42 + 0.1 * Math.sin(time * 4))];
+      for (const side of [-1, 1]) stroke(x, y, x + side * 0.38, y - way * 0.36, 0.1, INK.foam);
+    }
   }
   if (diver.act === 'hurt' && !still && diver.since % 10 < 4) return;
   const pose = poseOf(diver, still);
@@ -120,8 +143,8 @@ function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose,
     const ink = (color: Color) => (dark ? INK.outline : color);
     for (const i of [1, 0] as const) {
       bone(hip, knees[i], 0.17 + more, ink(tone(INK.stone, 0.8)));
-      bone(knees[i], feet[i], 0.13 + more, ink(tone(INK.bronze, 0.92)));
-      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.1 + more, ink(tone(INK.bronze, 0.92)));
+      bone(knees[i], feet[i], 0.13 + more, ink(INK.boots));
+      bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.1 + more, ink(INK.boots));
     }
     bone([hip[0], hip[1] - 0.16], chest, 0.25 + more, ink(INK.coat));
     bone([hip[0], hip[1]], [hip[0] - 0.04 - 0.14 * wind, hip[1] - 0.2 + 0.06 * wind], 0.25 + more, ink(INK.coat));
@@ -141,16 +164,35 @@ export const gaugeOf = (framing: Framing, size: Size, wide: boolean, pixels: num
   const edge = across(framing, size, level.width);
   return { x: wide ? Math.min(size.width - width - 6 / pixels, edge + 34 / pixels) : 4 / pixels, width, top: down(framing, size, level.height - 1.2), bottom: down(framing, size, 1) };
 };
-export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top, bottom }: ReturnType<typeof gaugeOf>): void {
+/** How dark its plate is over the stone. */
+export const PLATE = 0.55;
+export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top, bottom }: ReturnType<typeof gaugeOf>, asks = false): void {
   const sea = seaOf(dive, state.steps);
   const step = (bottom - top) / 10;
-  r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, 0.55), { radius: width * 0.3 });
+  r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, PLATE), { radius: width * 0.3 });
+  if (asks) r.rect(x - 2, top - 6, width + 4, bottom - top + 12, INK.lantern, { radius: width * 0.4, stroke: 2.5 });
   for (let i = 0; i < 10; i++) {
     const full = sea >= 1 + ((i + 0.5) * (dive.level.height - 2.2)) / 10;
     const [left, y, w, h] = [x + width * 0.2, bottom - (i + 0.8) * step, width * 0.6, step * 0.6];
     if (full) r.rect(left, y, w, h, INK.waterLine, { radius: 2 });
-    else r.rect(left, y + h / 2 - 1, w, 2, INK.stone);
+    else r.rect(left, y + h / 2 - 1, w, 2, INK.foam);
   }
+}
+
+/** On which side the way out is when the eye is too near to see it, or 0. */
+export function awayOf(framing: Framing, size: Size, level: Level): -1 | 0 | 1 {
+  const x = across(framing, size, level.marks.find(({ name }) => name === 'exit')!.x);
+  return x < 0 ? -1 : x > size.width ? 1 : 0;
+}
+/** A small arrow at the edge, at the height of the way out. */
+export function drawAway(r: Renderer, framing: Framing, size: Size, level: Level, pixels: number): void {
+  const side = awayOf(framing, size, level);
+  if (!side) return;
+  const unit = 1 / pixels;
+  // At the left it leaves room for the gauge.
+  const [x, y] = [side < 0 ? 40 * unit : size.width - 14 * unit, down(framing, size, level.marks.find(({ name }) => name === 'exit')!.y + 1)];
+  r.circle(x, y, 12 * unit, faint(INK.outline, 0.7));
+  for (const up of [-1, 1]) r.line(x + side * 4 * unit, y, x - side * 3 * unit, y + up * 7 * unit, 3 * unit, INK.lantern);
 }
 
 /** The pad under the left thumb, with the ring inside which she walks with care; and the second button beside a wheel. */

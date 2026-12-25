@@ -282,7 +282,7 @@ function air(level: Level, boxes: Boxes, state: State, hero: Weighted, way: -1 |
   const speed = -hero.vy;
   [hero.vy, hero.peak] = [0, hero.y];
   tell(state, 'land', undefined, speed);
-  if (fell > weight.hard) return hurt(state, hero);
+  if (fell > weight.hard) { hero.fromY = hero.y + fell; return hurt(state, hero); }
   if (fell > weight.safe) {
     hero.h = weight.low;
     if (way) { hero.face = way; hero.fromX = hero.x; return act(hero, 'roll'); }
@@ -302,12 +302,12 @@ function grasp(level: Level, state: State, hero: Weighted, way: -1 | 0 | 1, weig
   act(hero, 'catch');
   tell(state, 'hold');
 }
-/** Too high, or a blow: a moment on the ground, then back where it stood. */
-export function hurt(state: State, hero: Weighted): void {
+/** Too high (`fromY` says from where), or a blow: a moment on the ground, then back where it stood. `cause` is the name of the event. */
+export function hurt(state: State, hero: Weighted, cause = 'fall'): void {
   hero.vx = 0;
   hero.mode = 'free';
   act(hero, 'hurt');
-  tell(state, 'down', 'fall');
+  tell(state, 'down', cause);
 }
 
 function land(level: Level, boxes: Boxes, state: State, hero: Weighted, input: Input, way: -1 | 0 | 1, weight: Weight): void {

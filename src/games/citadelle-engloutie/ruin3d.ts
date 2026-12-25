@@ -21,6 +21,9 @@ export const ball = (r: Renderer3D, x: number, y: number, z: number, radius: num
 /** Where the window is: over the middle of the room, away from what counts. */
 export const WINDOW = { x: 10.4, y: 7.4, radius: 1.45 } as const;
 
+/** Light of their own for the spines of the urchins: they are what tells them from the stone, in the dark too. */
+export const SPINE = 0.4;
+
 /** What the rock does not fill: on an upright screen nobody sees it at the sides, and other rooms can be above and below. */
 export interface Around { readonly sides: boolean; readonly above: boolean; readonly below: boolean }
 const EVERYWHERE: Around = { sides: true, above: true, below: true };
@@ -106,13 +109,13 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = E
     const count = detail && chance(x, 41) > 0.45 ? 2 : 1;
     for (let k = 0; k < count; k++) {
       const size = k ? 0.55 + 0.3 * chance(x, 44) : 0.86 + 0.5 * chance(x, 42);
-      const shade = 0.7 + 0.3 * chance(x + k, 45);
+      const shade = 0.9 + 0.1 * chance(x + k, 45);
       r.push(); r.translate(x + (k ? 0.36 : 0.22) * (chance(x + k, 43) * 2 - 1), y + 0.15 * size, k ? -0.85 + 0.3 * chance(x, 46) : 0.1 + 0.5 * chance(x, 47)); r.rotateZ(0.5 * (chance(x + k, 48) - 0.5)); r.scale(size);
       r.push(); r.material('ceramic'); r.scale(1.12, 0.84, 1); ball(r, 0, 0, 0, 0.2, tone(INK.urchin, 0.26 * shade)); r.pop();
       for (let i = 0; i < 15; i++) {
         const [up, around] = [Math.acos(1 - (i + 0.5) / 13) + 0.34 * (chance(i, x + k) - 0.5), i * 2.4 + x + 0.9 * chance(x + k, i)];
         const long = chance(i + 3, x - k) < 0.16 ? 0.42 : 0.68 + 0.62 * chance(i, x + 9 + k);
-        r.push(); r.rotateY(around); r.rotateZ(-Math.min(1.75, Math.max(0, up))); r.scale(1, long, 1); r.glow(0.2); r.mesh((spine ??= lathe([[0, 0.12], [0.03, 0.14], [0, 0.52]], 4)), 0, 0, 0, tone(INK.urchin, shade)); r.pop();
+        r.push(); r.rotateY(around); r.rotateZ(-Math.min(1.75, Math.max(0, up))); r.scale(1, long, 1); r.glow(SPINE); r.mesh((spine ??= lathe([[0, 0.12], [0.03, 0.14], [0, 0.52]], 4)), 0, 0, 0, tone(INK.urchin, shade)); r.pop();
       }
       r.pop();
     }

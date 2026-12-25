@@ -8,8 +8,10 @@ export interface Texts {
   view: string; body: string; bodies: Record<BodyName, string>;
   tide: string; tides: Record<TideName, string>; drowned: string;
   room: string; all: string; rooms: Record<RoomId, string>;
-  ready: string; bell: string; tablet: string; turned: string; back: string;
-  help: Record<'move' | 'jump' | 'wheel', readonly [string, string]>;
+  ready: string; bell: string; tablet: string; turned: string; fell: string; stung: string; shut: string;
+  /** Said when she comes into a room, in place of its name. */
+  enter: Partial<Record<RoomId, string>>;
+  help: Record<'move' | 'jump' | 'wheel' | 'float' | 'look', readonly [string, string]>;
   won(tablets: number, all: number, time: string): string;
 }
 const fr: Texts = {
@@ -24,13 +26,16 @@ const fr: Texts = {
   view: 'Vue', body: 'Départ', bodies: { lourd: 'Pesant', vif: 'Vif' },
   tide: 'Marée', tides: { basse: 'Basse', monte: 'Qui remonte', baisse: 'Qui descend' }, drowned: 'La mer a repris la salle. Marée basse suivante.',
   room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau' },
-  ready: 'La mer se retire', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', back: 'Retour au dernier bord',
+  ready: 'La mer se retire', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', fell: 'Trop haut : plus de cinq mètres', stung: 'Les oursins piquent : l’eau les couvre', shut: 'Fermée : c’est le flotteur qui la lève',
+  enter: { dalles: 'La sortie est sous l’eau, et tu ne plonges pas' },
   help: {
     move: ['Pose le pouce à gauche et tire.', 'Avance avec les flèches.'],
     jump: ['Touche à droite pour sauter.', 'Saute avec Espace.'],
     wheel: ['Touche la roue pour la tourner.', 'Appuie sur X pour tourner la roue.'],
+    float: ['Tu flottes sans plonger : cherche comment vider le bassin.', 'Tu flottes sans plonger : cherche comment vider le bassin.'],
+    look: ['Touche la jauge à gauche pour voir toute la salle.', 'Clique sur la jauge à gauche pour voir toute la salle.'],
   },
-  won: (tablets, all, time) => `Tu es descendue en ${time}, avec ${tablets} tablette sur ${all}.`,
+  won: (tablets, all, time) => `Tu es descendue en ${time}, avec ${tablets} tablette${tablets > 1 ? 's' : ''} sur ${all}.`,
 };
 const en: Texts = {
   title: 'The Sunken Citadel',
@@ -44,13 +49,16 @@ const en: Texts = {
   view: 'View', body: 'Start', bodies: { lourd: 'Heavy', vif: 'Quick' },
   tide: 'Tide', tides: { basse: 'Low', monte: 'Coming in', baisse: 'Going out' }, drowned: 'The sea has taken the room back. The next low tide.',
   room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline' },
-  ready: 'The sea draws back', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', back: 'Back to the last edge',
+  ready: 'The sea draws back', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', fell: 'Too high: more than five metres', stung: 'The urchins sting: water covers them', shut: 'Shut: the float is what lifts it',
+  enter: { dalles: 'The way out is under water, and you do not dive' },
   help: {
     move: ['Put a thumb down on the left and pull.', 'Move with the arrows.'],
     jump: ['Touch the right to jump.', 'Jump with Space.'],
     wheel: ['Touch the wheel to turn it.', 'Press X to turn the wheel.'],
+    float: ['You float and do not dive: find how to empty the basin.', 'You float and do not dive: find how to empty the basin.'],
+    look: ['Touch the gauge on the left to see the whole room.', 'Click the gauge on the left to see the whole room.'],
   },
-  won: (tablets, all, time) => `You came down in ${time}, with ${tablets} tablet of ${all}.`,
+  won: (tablets, all, time) => `You came down in ${time}, with ${tablets} of ${all} ${all === 1 ? 'tablet' : 'tablets'}.`,
 };
 export const texts = spoken({ fr, en });
 export { en, fr };

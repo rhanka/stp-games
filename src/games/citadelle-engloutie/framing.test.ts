@@ -27,3 +27,17 @@ it('shows a room whole all the time on a wide screen', () => {
   for (let i = 0; i < 200; i++) framer.step(14, 1, false, false);
   expect(framer.now).toEqual({ x: 8, y: 6, tile: 45 });
 });
+it('goes to what it is asked to look at, then comes back to her; without glides it shows the whole room', () => {
+  const framer = createFramer(16, 12);
+  framer.fit(upright);
+  const steps = (count: number, look: number | null, still = false) => { for (let i = 0; i < count; i++) framer.step(14, 1, false, still, look); };
+  const sees = (x: number) => Math.abs(x - framer.now.x) < 180 / framer.now.tile;
+  steps(200, null);
+  expect([sees(14), sees(3)]).toEqual([true, false]);
+  steps(60, 3);
+  expect([sees(14), sees(3)]).toEqual([false, true]);
+  steps(80, null);
+  expect(sees(14)).toBe(true);
+  steps(1, 3, true);
+  expect([sees(14), sees(3)]).toEqual([true, true]);
+});

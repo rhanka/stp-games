@@ -63,10 +63,11 @@ export function stepDive(dive: Dive, state: State, input: Input, use = false): v
   }
   // Under water the urchins are nothing: she swims over them.
   if (diver.act === 'swim' || diver.act === 'out' || diver.act === 'step' || diver.act === 'hurt') return;
-  if (level.marks.some(({ name, x, y }) => name === 'urchin' && Math.abs(x - diver.x) < 0.7 && diver.y < y + 0.6 && diver.y > y - 0.5) && surfaceOf(dive, state, diver.x, diver.y) < diver.y + 1) hurt(state, diver);
+  if (level.marks.some(({ name, x, y }) => name === 'urchin' && Math.abs(x - diver.x) < 0.7 && diver.y < y + 0.6 && diver.y > y - 0.5) && surfaceOf(dive, state, diver.x, diver.y) < diver.y + 1) hurt(state, diver, 'urchin');
 }
 
-export type End = 'lands' | 'hands' | 'water' | 'falls';
+/** `bends`: she lands on a knee or rolls. `falls`: it is too high. */
+export type End = 'lands' | 'bends' | 'hands' | 'water' | 'falls';
 export interface Landing { readonly x: number; readonly y: number; readonly end: End }
 /** Where the jump would end if it were asked now, by the rules themselves; null when there is nothing to jump over. */
 export function landingOf(dive: Dive, now: State): Landing | null {
@@ -85,7 +86,7 @@ export function landingOf(dive: Dive, now: State): Landing | null {
     if (state.events.some(({ type }) => type === 'jump')) jumped = true;
     else if (!jumped || body.act === 'air') continue;
     if (body.act === 'air') continue;
-    const end: End = body.act === 'hang' || body.act === 'catch' ? 'hands' : body.act === 'swim' ? 'water' : body.act === 'hurt' || body.act === 'knee' || body.act === 'roll' ? 'falls' : 'lands';
+    const end: End = body.act === 'hang' || body.act === 'catch' ? 'hands' : body.act === 'swim' ? 'water' : body.act === 'hurt' ? 'falls' : body.act === 'knee' || body.act === 'roll' ? 'bends' : 'lands';
     return { x: body.act === 'catch' ? body.toX : body.x, y: end === 'hands' ? Math.round(body.toY + dive.weight.reach) : body.y, end };
   }
   return null;

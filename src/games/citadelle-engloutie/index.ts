@@ -4,7 +4,8 @@ import { inputKind } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import { type EventType, readLevel } from '../../platform';
 import { type BodyName, createDive, type Dive, diverOf, isDrowned, type Landing, landingOf, stepDive, type TideName, wheelNear } from './dive';
-import { drawFlat, drawGauge, drawThumbs, gaugeOf } from './flat';
+import { createWatcher } from './cues';
+import { awayOf, drawAway, drawFlat, drawGauge, drawThumbs, gaugeOf } from './flat';
 import { createFramer } from './framing';
 import { ROOMS } from './rooms';
 import { texts } from './texts';
@@ -38,6 +39,8 @@ const meta: GameMeta = {
 
 /** Steps without a gesture before a help is written, between the way out and the next room, and between two looks at where a jump would end. */
 const [HELP, LEAVE, LOOK] = [360, 45, 4];
+/** Steps during which it is told, once, that the gauge shows the room. */
+const TOLD = 300;
 const SOUNDS: Partial<Record<EventType, SoundEffect>> = { jump: 'hop', land: 'step', bump: 'bump', hold: 'card', down: 'error' };
 const MARKS: Readonly<Record<string, SoundEffect>> = { piece: 'pickup', lamp: 'bell', splash: 'pop', crack: 'card', break: 'bump', turned: 'card' };
 
@@ -47,11 +50,14 @@ function create(ctx: GameContext): GameInstance {
   const enter = (at: number): Dive => createDive(road[at], ctx.options.depart as BodyName, ctx.options.maree as TideName);
   let [at, dive] = [0, enter(0)];
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
+  let watcher = createWatcher(dive);
   let landing: Landing | null = null;
-  let [steps, leaving, moved, jumped, turned, tablets] = [0, 0, false, false, false, 0];
+  let [steps, leaving, moved, jumped, turned, kept, asks] = [0, 0, false, false, false, 0, TOLD];
+  // Those of a room are hers once she has left it: the sea takes them back with the room.
+  const tablets = () => kept + dive.level.marks.filter(({ name }, i) => name === 'piece' && dive.state.taken[i]).length;
   const all = road.reduce((sum, { rows }) => sum + rows.join('').split('T').length - 1, 0);
   const named = (): Chapter => ({ name: texts.rooms[road[at].id], count: road.length > 1 ? `${at + 1}/${road.length}` : '' });
-  const [status, hint, chapter, outcome] = [signal(texts.ready), signal(''), signal(named()), signal<Outcome | null>(null)];
+  const [status, hint, chapter, outcome] = [signal(texts.enter[road[0].id] ?? texts.ready), signal(''), signal(named()), signal<Outcome | null>(null)];
   // A mouse alone cannot hold two thumbs: at a desk the help speaks of the keys.
   const tell = (words: readonly [touch: string, keys: string] | null) => { hint.value = words ? words[inputKind.value === 'touch' ? 0 : 1] : ''; };
 
@@ -62,7 +68,7 @@ function create(ctx: GameContext): GameInstance {
   let asleep = around();
   let scene = solid();
   let still = false;
-  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; asleep = around(); scene = solid(); framer.enter(); };
+  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; watcher = createWatcher(dive); asleep = around(); scene = solid(); framer.enter(); };
 
   return {
     status, hint, chapter, outcome,
@@ -82,29 +88,34 @@ function create(ctx: GameContext): GameInstance {
         if (--leaving > 0) return;
         if (at === road.length - 1) {
           const seconds = Math.round(steps / 60);
-          outcome.value = { result: 'won', message: texts.won(tablets, all, seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`) };
+          outcome.value = { result: 'won', message: texts.won(tablets(), all, seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`) };
           return;
         }
+        kept = tablets();
         change(at + 1);
-        [chapter.value, status.value] = [named(), texts.rooms[road[at].id]];
+        const { id } = road[at];
+        [chapter.value, status.value] = [named(), texts.enter[id] ?? texts.rooms[id]];
       }
       const { state } = dive;
       const input = thumbs.step();
       stepDive(dive, state, input, input.use);
-      framer.step(state.hero.x, state.hero.face, thumbs.looks, still);
+      const answer = watcher.step(state, input);
+      framer.step(state.hero.x, state.hero.face, thumbs.looks, still, watcher.look);
+      if (answer) { status.value = texts[answer]; if (answer === 'shut') ctx.sound?.('bump'); }
       moved ||= Math.abs(state.hero.vx) > 1;
       for (const { type, name = '' } of state.events) {
         const sound = type === 'mark' ? MARKS[name] : SOUNDS[type];
         if (sound) ctx.sound?.(sound);
         if (type === 'jump') jumped = true;
-        if (type === 'down') status.value = texts.back;
-        if (name === 'piece') { tablets++; status.value = texts.tablet; }
+        if (name === 'piece') status.value = texts.tablet;
         if (name === 'lamp') status.value = texts.bell;
         if (name === 'turned') { turned = true; status.value = texts.turned; }
       }
       if (state.steps % LOOK === 0) landing = landingOf(dive, state);
       // Nothing to read for who plays: the place shows what to do, and a help comes only to who has found nothing by then.
-      tell(!moved && steps > HELP ? texts.help.move : moved && !jumped && steps > HELP * 3 ? texts.help.jump : !turned && wheelNear(dive, state) >= 0 && diverOf(state).since > 120 ? texts.help.wheel : null);
+      const asking = jumped && asks > 0 && watcher.look === null && !shape.wide && awayOf(framer.now, shape, dive.level) !== 0;
+      if (thumbs.looks) asks = 0; else if (asking) asks--;
+      tell(watcher.floats ? texts.help.float : !moved && steps > HELP ? texts.help.move : moved && !jumped && steps > HELP * 3 ? texts.help.jump : !turned && wheelNear(dive, state) >= 0 && diverOf(state).since > 120 ? texts.help.wheel : asking ? texts.help.look : null);
       if (state.won) leaving = LEAVE;
       else if (isDrowned(dive, state)) { change(at); status.value = texts.drowned; }
     },
@@ -114,11 +125,12 @@ function create(ctx: GameContext): GameInstance {
       still = r.reducedMotion;
       const gauge = gaugeOf(framer.now, shape, shape.wide, pixels, dive.level);
       thumbs.fit(pixels, shape.width, shape.height, uses, shape.wide ? null : { right: 44 / pixels, top: gauge.top, bottom: gauge.bottom });
-      if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep);
-      drawGauge(r, dive, dive.state, gauge);
+      if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep, watcher.now);
+      drawGauge(r, dive, dive.state, gauge, hint.peek() === texts.help.look[0] || hint.peek() === texts.help.look[1]);
+      if (!shape.wide) drawAway(r, framer.now, shape, dive.level, pixels);
       drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
     },
-    render3d: scene ? (r3) => scene!.draw(r3, dive.state, framer.now, landing, shape.wide ? { x: 0, y: 0, width: shape.width, height: shape.height } : r3.free, shape) : undefined,
+    render3d: scene ? (r3) => scene!.draw(r3, dive.state, framer.now, landing, shape.wide ? { x: 0, y: 0, width: shape.width, height: shape.height } : r3.free, shape, watcher.now) : undefined,
     dispose() {},
   };
 }

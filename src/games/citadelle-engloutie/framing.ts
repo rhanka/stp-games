@@ -5,8 +5,8 @@ import type { GameShape } from '../../core/contract';
 export interface Framing { x: number; y: number; tile: number }
 export interface Framer {
   readonly now: Framing;
-  /** `whole`: the player asks for the whole room. `still`: no glide. */
-  step(x: number, face: number, whole: boolean, still: boolean): void;
+  /** `whole`: the player asks for the whole room. `still`: no glide. `look`: a place to look at instead of her; without glides, the whole room shows it. */
+  step(x: number, face: number, whole: boolean, still: boolean, look?: number | null): void;
   fit(shape: GameShape): void;
   /** In a new room: seen whole for a moment, then closer. */
   enter(): void;
@@ -34,12 +34,12 @@ export function createFramer(across: number, up: number): Framer {
     now,
     fit(shape) { [width, height, wide] = [shape.width, shape.height, shape.wide]; place(); },
     enter() { [left, near] = [SHOWN, 0]; place(); },
-    step(x, face, whole, still) {
+    step(x, face, whole, still, look = null) {
       if (left > 0) left--;
-      const goal = whole || left > 0 ? 0 : 1;
+      const goal = whole || left > 0 || (still && look !== null) ? 0 : 1;
       near = still ? goal : clamp(near + Math.sign(goal - near) / GLIDE, 0, 1);
       // A little ahead of where she looks; no jerk when she turns round.
-      at += (x + face * 1.4 - at) * 0.07;
+      at += look === null || still ? (x + face * 1.4 - at) * 0.07 : (look - at) * 0.12;
       place();
     },
   };
