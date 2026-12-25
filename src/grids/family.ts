@@ -6,7 +6,7 @@ import { createRecordingRenderer3D } from '../gl3d/testing';
 import { placeWide } from '../shell/placeBoard';
 import type { GridGame, Sheet } from './game';
 import { boardOf, cellRect, layoutFor, stoneOf, UPRIGHT, VIEW } from './layout';
-import { LEVELS, type Puzzle } from './logic';
+import { LEVELS, type Puzzle, valueOf } from './logic';
 import { hintWidth, linesOfText } from './panel';
 import { texts } from './texts';
 import { choicesOf, followHints, measure, middleOf, openGrid } from './testing';
@@ -49,7 +49,24 @@ export function testFamily<P extends Puzzle>(game: GridGame<P>, module: GameModu
   describe('its round', () => {
     it.each(LEVELS)('ends when the hints are followed: %s', (niveau) => {
       const round = openGrid(module, { niveau });
-      expect(followHints(round)).toBeLessThan(200);
+      if (game.explainOnly) {
+        const { sheet } = round as unknown as { sheet: Sheet<P> };
+        for (let i = 0; i < 200 && sheet.finish < 0; i++) {
+          const before = sheet.values.slice();
+          tap(round, ...middleOf(UPRIGHT.buttons[1]));
+          const hint = sheet.hint!;
+          expect(hint.text).toBeTruthy();
+          tap(round, ...middleOf(UPRIGHT.panelButtons[0]));
+          expect(sheet.values).toEqual(before);
+          expect(sheet.hint).toBeNull();
+          for (const { at, mask } of hint.cells) {
+            const value = valueOf(mask);
+            tap(round, ...middleOf(UPRIGHT.brushes(2)[game.marks ? 1 - value : value]));
+            tap(round, ...middleOf(cellRect(sheet.board, at)));
+          }
+        }
+        advance(round, 5);
+      } else expect(followHints(round)).toBeLessThan(200);
       expect(round.outcome.value?.result).toBe('won');
       expect(round.outcome.value!.message.length).toBeGreaterThan(8);
     });
