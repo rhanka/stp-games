@@ -170,7 +170,7 @@ function boxOf({ place, state }: World, i: number): { x: number; y: number } {
  * The round of the browser, in turns of a direction and its seconds. Without a flame: to the wall on the left, where every try begins the same, over the
  * gap by a jump, to the ladder, up, and back to the flame on the left. With one, one turn leads to the sea from wherever a wave, a float or a ladder has
  * left it on the three lower storeys: to the right, off the ledge or to the wall; to the left and down, by the ladders and the gaps, to the wall at the
- * bottom; then to the right, into the first gap.
+ * bottom; then to the right, into the first gap. The right of the top storey, with a lamp lit, is not led to the sea in one turn.
  */
 export const roundByHand = (flame: boolean): readonly (readonly [x: number, y: number, seconds: number])[] =>
   (flame ? [[1, 0, 3], [-1, 1, 4.5], [1, 0, 1.5]] : [[-1, 0, 1.4], [1, 0, 0.95], [1, -1, 1.35], [0, -1, 2.4], [-1, 0, 1.3]]);
