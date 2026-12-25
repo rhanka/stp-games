@@ -56,6 +56,13 @@ export async function wordsOf(src: string): Promise<Map<string, string[]>> {
   return new Map([...found].filter(([, list]) => list.length > 0));
 }
 
+/** Nothing is drawn before the first script has run: it gives the page the look that the device kept, src/shell/keptAge.ts. */
+export function drawnAfterStart(html: string): string {
+  const [before, after, ...others] = html.split('<script type="module" ');
+  if (after === undefined || others.length > 0) throw new Error('The page needs one script, which begins with its type');
+  return `${before}<script type="module" blocking="render" ${after}`;
+}
+
 /** Outside a build, each source holds both languages and picks one: the virtual files are then empty. */
 export function shellLanguages(): Plugin {
   let root = '';
@@ -109,17 +116,19 @@ export function shellLanguages(): Plugin {
     /** The page and its language come at the same time: the first script then waits for the longer one, not for one after the other. */
     transformIndexHtml: {
       order: 'post',
-      handler(html, { bundle }) {
+      handler(source, { bundle }) {
         if (!bundle) return [];
+        const html = drawnAfterStart(source);
         const page = Object.values(bundle).find((file) => file.type === 'chunk' && file.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/main.tsx'));
         if (page?.type !== 'chunk') throw new Error('The script of the page is not in the build');
         const files = [page.fileName, ...page.imports];
         const styles = files.flatMap((name) => { const file = bundle[name]; return file?.type === 'chunk' ? [...(file.viteMetadata?.importedCss ?? [])] : []; });
         const link = (rel: string) => (name: string) => ({ tag: 'link', attrs: { rel, crossorigin: true, href: `./${name}` }, injectTo: 'head' as const });
-        return [
+        const tags = [
           ...files.filter((name) => !html.includes(name)).map(link('modulepreload')),
           ...styles.filter((name) => !html.includes(name)).map(link('stylesheet')),
         ];
+        return { html, tags };
       },
     },
   };
