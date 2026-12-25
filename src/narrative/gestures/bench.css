@@ -132,6 +132,11 @@
     width: min(20rem, 42vw);
     max-height: calc(100% - 6rem);
   }
+
+  /* The place and the clock keep to the pause: in the middle they would cover the first button of the bench. */
+  .play-told:has(.g-bench) .play-bar .g-capsule {
+    margin-inline: .5rem auto;
+  }
 }
 
 /* The smallest phones: the words come first. */
