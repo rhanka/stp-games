@@ -1,5 +1,5 @@
 /** Tableau caché: numbers on the edges, tiles in the grid, and a picture that shows at the end. */
-import type { GameContext, InputEvent, TutorialStep } from '../../core/contract';
+import type { GameContext, TutorialStep } from '../../core/contract';
 import { gridGame, GridRound, type GridGame } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
 import { box } from './box';
@@ -96,78 +96,36 @@ export const game: GridGame<Picture> = {
   ending: 3.3,
 };
 
-/** Explains the gap between runs on the first touch or aim at an unfinished multi-number clue, at most once per message in a round. */
+/** Explains the gap between runs once a move resolves on touch or when the keys aim at an unfinished multi-number clue, at most once per message in a round. */
 class ClueRound extends GridRound<Picture> {
   private readonly seenClues = new Set<string>();
-  private touchTip: string | null = null;
-  private isClosed = false;
 
-  protected override setUp(): void {
-    this.touchTip = null;
-    super.setUp();
-  }
-
-  override dispose(): void {
-    this.isClosed = true;
-    super.dispose();
-  }
-
-  private startMessage(): string {
-    const { start } = this.game.texts;
-    return typeof start === 'string' ? start : start[this.keys ? 1 : 0];
-  }
-
-  private tipFor(part: number): string | null {
-    if (this.sheet.right[part] >= 0) return null;
-    const clue = this.puzzle.clues[part];
-    if (clue.length < 2) return null;
-    const tip = texts.gap(clue);
-    if (this.seenClues.has(tip)) return null;
-    this.seenClues.add(tip);
-    return tip;
-  }
-
-  private takeTip(at: number): string | null {
-    const { sheet, puzzle: { columns, rows } } = this;
+  private tipAt(at: number): string | null {
+    const { sheet, puzzle: { columns, rows, clues } } = this;
     if (at < 0 || sheet.finish >= 0 || sheet.wrong || sheet.hint) return null;
-    return this.tipFor(Math.floor(at / columns)) ?? this.tipFor(rows + (at % columns));
-  }
-
-  override input(event: InputEvent): void {
-    if (this.isClosed || this.outcome.peek()) return;
-    if (event.type !== 'pointer') {
-      super.input(event);
-      return;
+    for (const part of [Math.floor(at / columns), rows + (at % columns)]) {
+      const clue = clues[part];
+      if (sheet.right[part] >= 0 || clue.length < 2) continue;
+      const tip = texts.gap(clue);
+      if (this.seenClues.has(tip)) continue;
+      this.seenClues.add(tip);
+      return tip;
     }
-    const prev = this.sheet.cursor;
-    super.input(event);
-    if (event.phase === 'down' || (event.phase === 'move' && this.sheet.cursor !== prev)) {
-      if (this.sheet.cursor < 0) this.touchTip = null;
-      else {
-        const tip = this.takeTip(this.sheet.cursor);
-        if (tip) {
-          this.touchTip = tip;
-          this.say(tip);
-        }
-      }
-    } else if (event.phase === 'up' || event.phase === 'cancel') {
-      this.touchTip = null;
-    }
-  }
-
-  protected override readParts(told: boolean): void {
-    super.readParts(told);
-    if (told && !this.keys && this.touchTip && this.sheet.finish < 0 && !this.sheet.wrong && this.status.value === this.startMessage()) {
-      this.say(this.touchTip);
-    }
+    return null;
   }
 
   protected override sayCell(): boolean {
-    if (!super.sayCell()) return false;
-    if (!this.sheet.hint && !this.sheet.wrong && this.sheet.finish < 0) {
-      const tip = this.takeTip(this.sheet.cursor);
-      if (tip) this.hint.value = tip;
+    if (this.keys) {
+      const { game, zone, puzzle, sheet: { cursor, values, without } } = this;
+      if (!game.cell || zone !== 'board' || cursor < 0) return false;
+      const line = game.cell(puzzle, values, cursor, without[cursor]);
+      const tip = this.tipAt(cursor);
+      this.sayNamed(tip ? `${line} ${tip}` : line);
+      return true;
     }
+    const tip = this.tipAt(this.sheet.cursor);
+    if (!tip) return false;
+    this.say(tip);
     return true;
   }
 }
