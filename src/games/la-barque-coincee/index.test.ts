@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest';
-import { checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { expect, it, vi } from 'vitest';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { flatEye, solidEye } from '../../tiles/eye';
 import { upright } from '../../tiles/layout';
 import { readBoard } from '../../tiles/rules';
 import { fr } from '../../tiles/texts';
 import game, { rulesOf } from './index';
+import days, { DAYS } from './parts/jour';
 import { LEVELS } from './path';
 import { harbourView } from './view3d';
 
@@ -32,6 +33,31 @@ function round(vue: string, prepared = LEVELS[0]) {
 }
 
 it('can complete the lesson by its targets', () => expect(checkTutorial(game)).toEqual([]));
+
+it('deals the first daily harbour on day zero and can finish it by hints', () => {
+  expect(days).toBe(DAYS);
+  const date = vi.spyOn(Date.prototype, 'toLocaleDateString').mockReturnValue('1970-01-01');
+  try {
+    const ctx = createTestContext({ meta: game.meta, options: { partie: 'jour', vue: '2d' } });
+    const day = game.create({ ...ctx, part: days });
+    const hulls = (g: typeof day) => {
+      const r = createRecordingRenderer(game.meta.view);
+      g.render(r);
+      return r.calls.filter(c => c.method === 'poly' && c.args[0].length === 16);
+    };
+    expect(day.chapter!.value.name).toBe(fr.day);
+    expect(hulls(day)).toEqual(hulls(round('2d', DAYS[0]).g));
+    expect(hulls(day)).not.toEqual(hulls(round('2d').g));
+    const { x, y } = upright.buttons.hint;
+    for (let i = 0; i < 40 && !day.outcome.value; i++) {
+      tap(day, x + 20, y + 20);
+      advance(day, 0.6);
+    }
+    expect(day.outcome.value?.result).toBe('won');
+  } finally {
+    date.mockRestore();
+  }
+});
 
 for (const vue of ['2d', '3d']) {
   it(vue + ' counts two slides to the gate and keeps a longer solution a win', () => {
