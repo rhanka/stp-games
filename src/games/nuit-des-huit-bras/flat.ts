@@ -3,6 +3,7 @@ import { withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
 import type { ArmState } from './arms';
 import { AFAR, beamOf, isAfar } from './beam';
+import { flatBridge } from './bridge';
 import type { Frame } from './frame';
 import { createReach, floorUnder, JOINTS, reachOf } from './reach';
 import { leanOf } from './rules';
@@ -30,6 +31,7 @@ export function drawFlat(r: Renderer, world: World, frame: Frame): void {
   if (isAfar(world)) return drawAfar(r, frame, world.done - AFAR);
   r.clear(INK.skyLow);
   r.rect(-400, -200, width + 800, 200 + Y(6), INK.skyHigh);
+  if (world.tide && !world.index) flatBridge(r, world, X, Y, unit, true);
   // The tower.
   const inside = place.screen.id === 'stair' || place.screen.id === 'lantern';
   const [a, b] = inside ? [0, COLUMNS] : place.screen.id === 'crane' ? [2, 9] : [3, 13];
@@ -50,6 +52,7 @@ export function drawFlat(r: Renderer, world: World, frame: Frame): void {
   }
 
   drawMoving(r, world, X, Y, unit);
+  if (world.tide && !world.index) flatBridge(r, world, X, Y, unit);
 
   const flame = (x: number, y: number, size: number) => {
     const high = size * (1 + 0.14 * Math.sin(time * 13 + x));
@@ -161,7 +164,7 @@ const box = new Float64Array(5);
 /** The lifts, the rope, the openings of the waves and the pennant of the wind. */
 function drawMoving(r: Renderer, world: World, X: (x: number) => number, Y: (y: number) => number, unit: number): void {
   const { place: { level, waves, screen }, state: { steps }, crest, swell, clock, wind, blowing } = world;
-  for (const mover of level.movers ?? []) {
+  for (const mover of (world.tide ? undefined : level.movers) ?? []) {
     placeMover(mover, steps, box);
     const [x, y, w] = [box[0], ROWS - box[1] - box[3], box[2]];
     for (const at of [0.15, w - 0.15]) r.line(X(x + at), Y(y), X(x + w / 2), Y(y - 1.9), 1.2, INK.rope);

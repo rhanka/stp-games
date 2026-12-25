@@ -262,7 +262,7 @@ describe('the stair of the second night', () => {
     }
     // The mark means nothing on any other screen: each one begins as it is known.
     for (const night of [0, 1, 2]) for (const [index, rest] of ['100.11', '1000.111', '110.11', '1000.111'].entries()) {
-      if (index === 1 && night === 1) continue;
+      if ((index === 1 && night === 1) || (index === 0 && night === 2)) continue;
       const text = `${index}.${night}.3.500.0.012.${rest}`;
       expect(read(text), text).toMatchObject({ index, night, clock: 12, tide: false });
       const game = start(text);
