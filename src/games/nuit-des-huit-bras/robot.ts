@@ -47,7 +47,7 @@ export const WAYS: readonly (readonly (readonly Task[])[])[] = [
   ],
 ];
 
-export interface Robot { ask(world: World): Input; readonly task: Task | undefined }
+export interface Robot { ask(world: World): Input; /** It starts from elsewhere than the start: it looks where it is. */ lose(): void; readonly task: Task | undefined }
 
 export function createRobot(hand: Hand): Robot {
   /** What it saw, so many steps ago. */
@@ -56,6 +56,7 @@ export function createRobot(hand: Hand): Robot {
   let task: Task | undefined;
   return {
     get task() { return task; },
+    lose() { lives = 99; },
     ask(world) {
       const { keeper, place, lit, arms, state, index } = world;
       const { hero } = state;
@@ -67,7 +68,7 @@ export function createRobot(hand: Hand): Robot {
       if (next !== goal) [goal, at, stuck, lost] = [next, start, 0, false];
       // Thrown to another storey, put back, or at the end without a flame: it looks where it is, and goes on from there.
       if (lives !== world.lives || (at >= way.length && ++stuck > 60 * 1.5 && keeper.flame) || stuck > 60 * 14) {
-        if (lives >= 0) [at, lost] = [locate(world, way, start), true];
+        if (lives >= 0) [at, lost] = [locate(world, way, start, lamp.row + 1), true];
         [lives, stuck] = [world.lives, 0];
       }
       const round = Math.abs(hero.x - was) > COLUMNS / 2;
@@ -141,12 +142,12 @@ export function createRobot(hand: Hand): Robot {
 }
 
 /** Where its way goes on from the storey where it stands: at the last ladder that begins there, or after the last one of all. */
-function locate({ place: { ladders }, keeper, state: { hero } }: World, way: readonly Task[], start: number): number {
+function locate({ place: { ladders }, keeper, state: { hero } }: World, way: readonly Task[], start: number, storey: number): number {
   for (let k = way.length - 1; k >= 0; k--) {
     const one = way[k];
     if (!('climb' in one)) continue;
     // On the storey of the lamp already, the ladders are behind.
-    if (k >= start && ladders.some(({ column, top }) => column === one.climb && Math.abs(top - keeper.y) < 0.4)) return k + 1;
+    if (k >= start && Math.abs(storey - keeper.y) < 0.4) return k + 1;
     if (!ladders.some(({ column, bottom }) => column === one.climb && Math.abs(bottom - keeper.y) < 0.4)) continue;
     const before = way[k - 1];
     return before && 'jump' in before && (hero.x - before.to) * (before.to - before.jump) < 0 ? k - 1 : k;

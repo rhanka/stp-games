@@ -99,9 +99,11 @@ export function drawFlat(r: Renderer, world: World, frame: Frame): void {
     if (reachOf(reach, place, state, time)) {
       for (let i = 1; i < JOINTS; i++) {
         const [k, j] = [i * 4, i * 4 - 4];
+        // Behind the tower.
+        if (reach[k + 2] < -2.2 && reach[k] > a && reach[k] < b) continue;
         r.line(X(reach[j]), Y(reach[j + 1]), X(reach[k]), Y(reach[k + 1]), reach[k + 3] * 1.8 * unit, INK.arm);
       }
-      for (let i = 6; i < JOINTS; i += 2) r.circle(X(reach[i * 4]), Y(reach[i * 4 + 1] + reach[i * 4 + 3] * 0.4), reach[i * 4 + 3] * 0.42 * unit, INK.armPale);
+      for (let i = 6; i < JOINTS; i += 2) if (reach[i * 4 + 2] > -2.2 || reach[i * 4] < a || reach[i * 4] > b) r.circle(X(reach[i * 4]), Y(reach[i * 4 + 1] + reach[i * 4 + 3] * 0.4), reach[i * 4 + 3] * 0.42 * unit, INK.armPale);
     }
     if (state.phase === 'sign') drawSign(r, X, Y, world, state, unit);
   }

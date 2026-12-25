@@ -129,8 +129,13 @@ export function stepWorld(world: World, asked: Input, random: () => number): voi
   // The round stair: behind the tower, and back.
   if (screen.round) {
     const edge = KEEPER.w / 2 + 0.02;
-    if (hero.x <= edge && asked.x < 0) hero.x = COLUMNS - edge - 0.05;
-    else if (hero.x >= COLUMNS - edge && asked.x > 0) hero.x = edge + 0.05;
+    const to = hero.x <= edge && asked.x < 0 ? COLUMNS - edge - 0.05 : hero.x >= COLUMNS - edge && asked.x > 0 ? edge + 0.05 : 0;
+    if (to > 0) {
+      hero.x = to;
+      // The slope is not quite at its end there: the feet stay on the step that they come to.
+      const step = hero.ground && place.ledges.find((one) => to > one.left && to < one.right && Math.abs(heightOn(one, to) - ROWS + hero.y) < 0.7);
+      if (step) hero.y = ROWS - heightOn(step, to);
+    }
   }
   const tilted = place.ledges.find((one) => one.tilts && hero.ground && Math.abs(ROWS - hero.y - one.row) < 0.1 && hero.x > one.left && hero.x < one.right);
   if (tilted) push += (SLIDE * leanOf(arms.states, tilted.row)) / LEAN * 2;

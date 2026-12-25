@@ -1,35 +1,43 @@
 import type { Page } from '@playwright/test';
 import { test } from '@playwright/test';
-import { TEST_LIMIT } from '../../../e2e/pace';
+import { gameClock, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 
 /** Milliseconds of play. The way to the flame takes about 8 s, and three falls into the sea end the round; a hand that misses begins again. */
 const ROUND = 150_000;
-/** Over the gap by a jump, to the ladder, up, back to the flame on the left; then to the right for good, off the ledge and into the sea. */
-const WAY: readonly (readonly [x: number, y: number, time: number])[] = [[1, 0, 800], [1, -1, 1700], [0, -1, 2600], [-1, 0, 1300], [1, 0, 9000]];
+/**
+ * Over the gap by a jump, to the ladder, up, back to the flame on the left; then to the right, off the ledge and into the sea, three times. In seconds of
+ * the game, not of the clock: on a slow runner the game goes slower.
+ */
+const WAY: readonly (readonly [x: number, y: number, seconds: number])[] = [[1, 0, 0.7], [1, -1, 1.7], [0, -1, 2.4], [-1, 0, 1.3], [1, 0, 6], [-1, 0, 1.2], [1, 0, 4]];
 
-/** One thumb that stays down on the pad born under it. */
-async function thumb(page: Page) {
-  const box = (await page.locator('.stage canvas').boundingBox())!;
-  const devtools = await page.context().newCDPSession(page);
-  const [x, y] = [box.x + box.width * 0.25, box.y + box.height * 0.82];
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0, dy = 0) =>
-    devtools.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx * 36, y: y + dy * 36 }] });
-  return { down: () => send('touchStart'), to: (dx: number, dy: number) => send('touchMove', dx, dy), up: () => send('touchEnd') };
+/** Gives each part of the way for its time. */
+async function follow(page: Page, turnTo: (x: number, y: number) => Promise<void>) {
+  const { played } = await gameClock(page);
+  let end = 0;
+  for (const [x, y, seconds] of WAY) {
+    await turnTo(x, y);
+    end += seconds;
+    while (await played() < end && !(await page.locator('.end').count())) await page.waitForTimeout(30);
+  }
 }
 
 const play: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
   test.setTimeout(TEST_LIMIT);
   await choose('2D');
   await start();
-  const { down, to, up } = await thumb(page);
+  const devtools = await page.context().newCDPSession(page);
   await untilEnd(async () => {
-    await down();
-    for (const [dx, dy, time] of WAY) {
-      await to(dx, dy);
-      await page.waitForTimeout(time);
-    }
-    await up();
+    const box = await page.locator('.stage canvas').boundingBox();
+    if (!box) return;
+    // One thumb that stays down on the pad born under it.
+    const [left, top] = [box.x + box.width * 0.25, box.y + box.height * 0.82];
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => {
+      await devtools.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: left + x * 36, y: top + y * 36 }] });
+    };
+    await touch('touchStart');
+    await follow(page, (x, y) => touch('touchMove', x, y));
+    await touch('touchEnd');
   }, { timeout: ROUND, interval: 200 });
 };
 
@@ -38,12 +46,14 @@ export const byKeyboard: PlayFullRound = async ({ choose, start, page, untilEnd 
   await choose('2D');
   await start();
   await untilEnd(async () => {
-    for (const [dx, dy, time] of WAY) {
-      const keys = [...(dx ? [dx > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(dy ? ['ArrowUp'] : [])];
-      for (const key of keys) await page.keyboard.down(key);
-      await page.waitForTimeout(time);
-      for (const key of keys) await page.keyboard.up(key);
-    }
+    let held: string[] = [];
+    const press = async (keys: string[]) => {
+      for (const key of held.filter((one) => !keys.includes(one))) await page.keyboard.up(key);
+      for (const key of keys.filter((one) => !held.includes(one))) await page.keyboard.down(key);
+      held = keys;
+    };
+    await follow(page, (x, y) => press([...(x ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(y ? ['ArrowUp'] : [])]));
+    await press([]);
   }, { timeout: ROUND, interval: 200 });
 };
 
