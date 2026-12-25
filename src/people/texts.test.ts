@@ -40,6 +40,12 @@ it('promises nothing to families on how their data is protected', () => {
   for (const [name, text] of [...flat(fr), ...flat(en)]) expect(text, name).not.toMatch(/illisible|chiffré|protég|nobody can read|encrypt|protect|après 7|after 7/i);
 });
 
+it('does not say that the Google account is kept, only what it takes to recognise it', () => {
+  expect(fr.keeps).toContain('Votre code, et de quoi reconnaître votre compte Google.');
+  expect(en.keeps).toContain('Your code, and what it takes to recognise your Google account.');
+  for (const [name, text] of [...flat({ keeps: fr.keeps }), ...flat({ keeps: en.keeps })]) expect(text, name).not.toMatch(/(et|and) (votre compte|your Google account)/i);
+});
+
 it('never says that somebody has a nickname or an account, nor that somebody had agreed', () => {
   for (const [name, text] of [...flat(fr), ...flat(en)]) expect(text, name).not.toMatch(/existe|exist|pas de compte|no account|aviez|had accepted|had agreed/i);
 });
