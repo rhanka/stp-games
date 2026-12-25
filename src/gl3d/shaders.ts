@@ -169,9 +169,9 @@ vec3 wallAt() {
 }
 vec3 shownWall(vec3 c) { return backShape.y > 0.5 ? develop(c) : c; }
 
-/** Less than one step of noise, against bands in soft gradients. */
+// Less than one step of noise, against bands in soft gradients. The two steps make waves about 2 pixels long, too fine to be seen: over blocks of 8 pixels the error is smaller than with chance, in a gradient as in a soft shadow.
 float grit() {
-  return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+  return (fract(dot(gl_FragCoord.xy, sqrt(vec2(2.0, 3.0)))) - 0.5) / 255.0;
 }
 `;
 

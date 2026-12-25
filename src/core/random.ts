@@ -1,4 +1,4 @@
-/** Deterministic generator (mulberry32): the same seed always gives the same sequence in [0, 1). */
+/** Deterministic generator (mulberry32, Tommy Ettinger, 2017, CC0): the same seed always gives the same sequence in [0, 1). */
 export function createRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -9,6 +9,9 @@ export function createRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Always the same number in [0, 1) for the same ones, in the same order: the variety of what is only drawn. Two numbers must be 0.01 apart to count as different. */
+export const chance = (...parts: number[]): number => parts.reduce((seed, part) => createRandom(seed * 4294967296 + Math.round(part * 100))(), 0);
 
 /** Integer in [0, limit). */
 export function randomInt(random: () => number, limit: number): number {

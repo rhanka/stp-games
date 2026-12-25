@@ -1,4 +1,5 @@
 /** Turns the data of a track into a smooth road that can be measured. Pure: no renderer, no random generator. */
+import { chance } from '../../core/random';
 import type { Scenery, TrackData } from './tracks';
 
 /** Metres between two samples, before the rounding that makes them fit the lap exactly. */
@@ -46,12 +47,6 @@ export const DECOR_KINDS = 4;
 /** Angle between -PI and PI. */
 export const wrap = (angle: number): number => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 export const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
-
-/** Stable variety for the scenery, without touching the seeded generator. From 0 to 1. */
-export function scatter(a: number, b: number): number {
-  const value = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return value - Math.floor(value);
-}
 
 function spline(points: TrackData['points'], at: number): [number, number] {
   const n = points.length;
@@ -129,7 +124,7 @@ export function buildTrack(data: TrackData): Track {
   const clear = data.half + VERGE + 1.6;
   for (let i = 0; i < count; i += 3) {
     for (let hand = -1; hand <= 1; hand += 2) {
-      const luck = (k: number) => scatter(i * 2 + hand, k);
+      const luck = (k: number) => chance(i * 2 + hand, k);
       const side = hand * (clear + 0.6 + luck(1) * 7);
       const px = x[i] + Math.cos(heading[i]) * side;
       const pz = z[i] - Math.sin(heading[i]) * side;

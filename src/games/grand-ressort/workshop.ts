@@ -1,4 +1,5 @@
 /** What stands still: the floors of the level, and the workshop behind, as large as a city. In models of some columns, drawn once each. */
+import { chance } from '../../core/random';
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import { type Mesh, plate } from '../../gl3d/shapes';
@@ -9,8 +10,6 @@ import { INK } from './theme';
 /** Columns of one model, and half of the depth of a floor. */
 const PART = 16;
 export const DEEP = 1.5;
-/** Always the same number for the same place. */
-export const chance = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 const gears = new Map<string, Mesh>();
 /** A toothed wheel of radius 1 that faces the eye. */
