@@ -1,6 +1,8 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, Outcome } from '../../core/contract';
-import { drawSheet, linesOfText } from '../../grids/panel';
+import { tied } from '../../core/words';
+import { faceOf } from '../../gl/ivory';
+import { roundOf } from '../../gl/options';
 import { flatEye, solidEye } from '../../tiles/eye';
 import { layoutOf, upright, type Layout } from '../../tiles/layout';
 import { texts as common } from '../../tiles/texts';
@@ -202,10 +204,21 @@ export function create(ctx: GameContext): GameInstance {
       const { wide, low, buttons: boxes } = layout;
       const size = low ? layout.size : wide ? 15 : 16;
       const width = wide ? boxes.again.width : layout.width - 12;
-      const lines = linesOfText(r, note, size, width - 12);
+      const lines: string[] = [];
+      let line = '';
+      for (const word of tied(note).split(' ')) {
+        const more = line ? line + ' ' + word : word;
+        if (line && r.measureText(more, size) > width - 12) {
+          lines.push(line);
+          line = word;
+        } else line = more;
+      }
+      lines.push(line);
       const pitch = size * 1.2, height = pitch * lines.length + 14;
       const x = wide ? boxes.again.x : 6, y = wide ? boxes.again.y - height - 10 : 4;
-      drawSheet(r, { x, y, width, height });
+      const paper = faceOf(r.theme, 'ready');
+      r.rect(x, y, width, height, paper.face, roundOf(10));
+      r.rect(x, y, width, height, paper.ring, roundOf(10, 2));
       lines.forEach((line, k) => r.text(line, x + width / 2, y + 5 + (k + 0.5) * pitch, size, ink));
       drawKeys(r, layout, buttons, {
         focus: hand.keys ? buttons[hand.focus] : null,
