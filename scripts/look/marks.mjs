@@ -36,12 +36,12 @@ function picture(game, dark, bareToo = false) {
 /** The light of each pixel, as WCAG counts it. */
 const light = (out) => Float32Array.from({ length: W * H }, (_, i) => 0.2126 * linear(out[i * 3]) + 0.7152 * linear(out[i * 3 + 1]) + 0.0722 * linear(out[i * 3 + 2]));
 
-/** Whether a pixel is on this square or just beside it. */
-function around(game, square) {
+/** Whether a pixel is on this square or just beside it: `share` of a square on each side of its middle. */
+function around(game, square, share = 0.98) {
   const [x, z, a, b] = [(square % 8) - 3.5, (square >> 3) - 3.5, [0, 0, 0], [0, 0, 0]], { camera } = game.solid;
   project(camera, x, 0, z, a);
   project(camera, x + 1, 0, z, b);
-  const [left, top] = [PLACE.left + a[0] * RATIO, PLACE.top + a[1] * RATIO], reach = 0.98 * RATIO * Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [left, top] = [PLACE.left + a[0] * RATIO, PLACE.top + a[1] * RATIO], reach = share * RATIO * Math.hypot(b[0] - a[0], b[1] - a[1]);
   return (i) => Math.abs((i % W) - left) < reach && Math.abs(Math.floor(i / W) - top) < reach;
 }
 
@@ -88,11 +88,14 @@ export function marks(decor, dark, camera = 'assis') {
     game.selected = at('chosen square');
     game.focus = { square: at('keyboard'), onButton: false };
     game.mark = { square: at('refused square'), progress: 1 };
-    game.match.history.push({ move: at('last move') | (at('last move') << 6) });
+    // From a square to the one beside it, of the other colour: each of the two has to be marked, and is looked at alone.
+    const [from, to] = [at('last move'), at('last move') + (right ? -1 : 1)];
+    game.match.history.push({ move: from | (to << 6) });
     game.targets = [at('target'), at('capture')].map((to) => at('chosen square') | (to << 6));
     game.match.check = true;
     const [all] = picture(game, dark);
-    for (const sign of Object.keys(SLOTS)) list.push({ sign, square, ...standsOut(without, all, around(game, at(sign))) });
+    for (const sign of Object.keys(SLOTS)) if (sign !== 'last move') list.push({ sign, square, ...standsOut(without, all, around(game, at(sign))) });
+    list.push({ sign: 'last move, from', square, ...standsOut(without, all, around(game, from, 0.48)) }, { sign: 'last move, to', square: right ? 'light' : 'dark', ...standsOut(without, all, around(game, to, 0.48)) });
   }
   return list;
 }
