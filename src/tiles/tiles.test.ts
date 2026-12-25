@@ -132,7 +132,7 @@ describe('store', () => {
 });
 
 // The games of the family, with their levels and their rules.
-const GAMES = ['caisses-au-quai', 'sur-la-glace', 'bloc-qui-roule', 'dernier-pion'] as const;
+const GAMES = ['caisses-au-quai', 'sur-la-glace', 'bloc-qui-roule', 'dernier-pion', 'la-barque-coincee'] as const;
 /** Colours of the pieces that the place shows too, in 2D: the nails of a crate and the lid of a barrel. */
 const PIECES: Partial<Record<(typeof GAMES)[number], readonly unknown[]>> = { 'caisses-au-quai': [QUAY.nail, QUAY.lid] };
 const parts = async (id: string) => {
