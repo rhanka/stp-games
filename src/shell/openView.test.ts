@@ -4,6 +4,7 @@ import { type GameModule, type Outcome, type ShownView, showsScene } from '../co
 import { createSession, type RoundEvent } from '../core/session';
 import { createTutorial } from '../core/tutorial';
 import { expireNews, failed3D, NEWS_TIME, openView as open, viewNews, type ViewEvents } from './openView';
+import { createSaved } from './saved';
 import { createStartForm, followFailure } from './startForm';
 import { views } from './viewStore';
 
@@ -152,13 +153,14 @@ it('opens the form with the look of the age, and keeps the choice of the player'
   expect(form.options.value.decor).toBe('a');
 });
 
-it('goes on with a kept round in the view last chosen, although no move was played since', () => {
+it('goes on with a kept round in its own view, or in the one chosen on this page', () => {
   const { module } = setup(['2d', '3d']);
   const form = createStartForm(module.meta);
-  form.choose('vue', '2d');
-  expect(createStartForm(module.meta).ofKept({ vue: '3d', other: 'x' })).toMatchObject({ vue: '2d', other: 'x' });
+  expect([form.ofKept({ vue: '2d', other: 'x' }), form.ofKept({ vue: '3d' }).vue]).toEqual([{ vue: '2d', other: 'x' }, '3d']);
   form.choose('vue', '3d');
-  expect(createStartForm(module.meta).ofKept({ vue: '2d' }).vue).toBe('3d');
+  expect(form.ofKept({ vue: '2d' }).vue).toBe('3d');
+  // The page of the game opened again: the round has its own view.
+  expect(createStartForm(module.meta).ofKept({ vue: '2d' }).vue).toBe('2d');
 });
 
 it('shows 2D in the form after a failure, and tries 3D again only when the player chooses it', () => {
@@ -185,22 +187,44 @@ it('shows 2D in the form after a failure, and tries 3D again only when the playe
   expect([form.options.value.vue, in3D()]).toEqual(['2d', false]);
 });
 
-it('keeps for the next visit that 3D has failed for this game, once for each failure, and nothing for a game without the choice', () => {
-  const { session } = setup(['2d', '3d']);
-  const meta = { ...setup(['2d', '3d']).module.meta, id: 'fails' };
-  const stop = followFailure(meta)!;
-  expect(views.of('fails')).toEqual({});
-  openView(session, only2D);
-  expect(views.of('fails')).toEqual({ vue: '2d' });
-  // A new visit: the signal is down again, and the kept round of 3D goes on in 2D.
-  failed3D.value = false;
-  expect(createStartForm(meta).ofKept({ vue: '3d' }).vue).toBe('2d');
-  createStartForm(meta).choose('vue', '3d');
-  expect(views.of('fails')).toEqual({ vue: '3d' });
-  failed3D.value = true;
-  expect(views.of('fails')).toEqual({ vue: '2d' });
-  stop();
-  expect(followFailure({ ...meta, options: [] })).toBeUndefined();
+describe('a 3D that has failed', () => {
+  const round = { position: 'step 7', options: { vue: '3d', niveau: '2' }, at: 1 };
+  /** The page of a game with a kept round, whose 3D fails; then another visit. */
+  function failAndComeBack() {
+    let text: string | null = null;
+    const store = createSaved(() => ({ getItem: () => text, setItem: (_: string, value: string) => { text = value; } }) as unknown as Storage);
+    const { session, module } = setup(['2d', '3d']);
+    const meta = { ...module.meta, id: 'fails' };
+    store.keepRound(meta.id, round);
+    const stop = followFailure(meta, store)!;
+    expect(store.of(meta.id).round).toEqual(round);
+    openView(session, only2D);
+    stop();
+    failed3D.value = false;
+    return { kept: createSaved(() => ({ getItem: () => text }) as unknown as Storage).of(meta.id).round!, form: createStartForm(meta) };
+  }
+
+  it('leaves the kept round in 2D at the next visit, with nothing else changed', () => {
+    const { kept, form } = failAndComeBack();
+    expect(kept).toEqual({ ...round, options: { ...round.options, vue: '2d' } });
+    expect(form.ofKept(kept.options).vue).toBe('2d');
+  });
+
+  it('writes nothing for a game with one view', () => {
+    const keepView = vi.fn();
+    for (const views of [['3d'], []]) {
+      expect(followFailure(setup(views).module.meta, { keepView })).toBeUndefined();
+      failed3D.value = true;
+      failed3D.value = false;
+    }
+    expect(keepView).not.toHaveBeenCalled();
+  });
+
+  it('is tried again by a new round at the next visit: the usual view of the player has not changed', () => {
+    const { form } = failAndComeBack();
+    expect(views.of('fails')).toEqual({});
+    expect(form.options.value.vue).toBe('3d');
+  });
 });
 
 /** Opens the view in 3D, and gives the events of its context. */
