@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, Outcome } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { BUTTONS, inside, layoutOf, mapOf, upright, VIEW, WIDE } from '../../tiles/layout';
+import { BUTTONS, inside, layoutOf, mapOf, PER_CHAPTER, upright, VIEW, WIDE } from '../../tiles/layout';
 import { texts as shared } from '../../tiles/texts';
 import { box } from './box';
 import { hud, map } from './hud';
@@ -15,16 +15,18 @@ const parts = ['plage', 'hauts', 'cols', 'secrets', 'dunes'];
 const lesson = 'aabb/bbcc/ccaa//';
 const targets = plan(upright, 5).spots;
 const digits = '0123456789a';
-const count = (progress: string) => [...progress].filter(c => c === '1').length;
+const total = PER_CHAPTER * parts.length;
+// A damaged flag must never shift later puzzles into another slot.
+const flags = (value: string) => value.replace(/[^01]/gu, '0').slice(0, total).padEnd(total, '0');
 
 function create(ctx: GameContext): GameInstance {
   const prepared = ctx.prepared ?? '';
-  const teaching = prepared.startsWith('teach');
+  const teaching = ['teach', 'teachPour', 'teachUndo'].includes(prepared);
   const levels = teaching ? [lesson] : (ctx.part as string[] | undefined) ?? ['aaab/bbac/cccb//'];
   const part = Math.max(0, parts.indexOf(ctx.options.chapitre));
-  const offset = part * 15;
-  const progress = signal(/^[01]{75}$/.test(ctx.progress ?? '') ? ctx.progress! : '0'.repeat(75));
-  const completed = () => progress.value.slice(offset, offset + 15);
+  const offset = part * PER_CHAPTER;
+  const progress = signal(ctx.progress ?? '');
+  const completed = () => flags(progress.value).slice(offset, offset + PER_CHAPTER);
   const outcome = signal<Outcome | null>(null);
   const saves = signal('');
   const status = signal(texts.start[part]);
@@ -89,7 +91,7 @@ function create(ctx: GameContext): GameInstance {
     p = plan(p.layout, state.jars.length);
     history.length = queue.length = 0;
     log = '';
-    for (let i = 0; i < historyText.length; i += 2) {
+    for (let i = 0; i + 1 < historyText.length; i += 2) {
       if (!append({ from: digits.indexOf(historyText[i]), to: digits.indexOf(historyText[i + 1]) }, false)) break;
     }
     page = held = hover = -1;
@@ -97,16 +99,18 @@ function create(ctx: GameContext): GameInstance {
     path = undefined;
     chapter.value = { name: shared.level, count: `${level + 1}/${levels.length}` };
     changed();
-    if (!blocked) say(history.length ? shared.saved : texts.start[part]);
+    if (!blocked) say(log !== historyText ? texts.damaged : history.length ? shared.saved : texts.start[part]);
   }
 
-  const saved = /^(\d)\/(\d{1,2})\/([012])\/([0-9a]*)$/.exec(prepared);
-  if (saved && Number(saved[1]) === part && Number(saved[2]) < levels.length && saved[4].length % 2 === 0) {
+  const saved = /^(\d)\/(\d{1,2})\/([012])\/([\s\S]*)$/.exec(prepared);
+  if (saved && Number(saved[1]) === part && Number(saved[2]) < levels.length) {
     played = Number(saved[3]);
     open(Number(saved[2]), saved[4]);
   } else {
     open(level, prepared === 'teachUndo' ? '03' : '');
     if (prepared === 'teachPour') picked = 0;
+    if (prepared && !teaching) say(texts.damaged);
+    saves.value = '';
   }
 
   function undo() {
@@ -153,7 +157,7 @@ function create(ctx: GameContext): GameInstance {
 
   function describe() {
     if (page >= 0) {
-      say(page === 15 ? shared.buttons.back : texts.mapLevel(page + 1, completed()[page] === '1'));
+      say(page === PER_CHAPTER ? shared.buttons.back : texts.mapLevel(page + 1, completed()[page] === '1'));
     } else if (cursor >= state.jars.length) {
       say(shared.chosen(shared.buttons[BUTTONS[cursor - state.jars.length]]));
     } else {
@@ -166,7 +170,7 @@ function create(ctx: GameContext): GameInstance {
 
   function activate(i: number) {
     if (page >= 0) {
-      if (i === 15 || i === level) {
+      if (i === PER_CHAPTER || i === level) {
         page = -1;
         describe();
       } else {
@@ -224,6 +228,7 @@ function create(ctx: GameContext): GameInstance {
         if (page < 0) cursor = at;
         if (from === at) activate(at);
         else if (page < 0 && from < n && at < n) play(from, at);
+        else if (page < 0) say(texts.slide);
       }
       return;
     }
@@ -233,12 +238,12 @@ function create(ctx: GameContext): GameInstance {
     const a = event.action;
     if (a === 'primary') return activate(page < 0 ? cursor : page);
     if (a === 'secondary') {
-      if (page >= 0) return activate(15);
+      if (page >= 0) return activate(PER_CHAPTER);
       return undo();
     }
     const dx = a === 'left' ? -1 : a === 'right' ? 1 : 0;
     const dy = a === 'up' ? -1 : a === 'down' ? 1 : 0;
-    if (page >= 0) page = Math.max(0, Math.min(15, page + dx + 5 * dy));
+    if (page >= 0) page = Math.max(0, Math.min(PER_CHAPTER, page + dx + 5 * dy));
     else if (dx) cursor = (cursor + dx + n + 4) % (n + 4);
     else if (cursor >= n) cursor = dy < 0 ? n - 1 : 0;
     else if (dy < 0) cursor = Math.max(0, cursor - p.columns);
@@ -280,7 +285,8 @@ function create(ctx: GameContext): GameInstance {
       say(shared.solved[1]);
       ctx.sound?.('bell');
       const i = offset + level;
-      progress.value = progress.value.slice(0, i) + '1' + progress.value.slice(i + 1);
+      const done = flags(progress.value);
+      progress.value = done.slice(0, i) + '1' + done.slice(i + 1);
     }
     elapsed += dt;
     if (elapsed < 0.9) return;
@@ -332,7 +338,10 @@ const game: GameModule = {
     ],
   },
   scene: SceneRenderer, create,
-  kept: value => count(value) ? texts.kept(count(value)) : '',
+  kept(value) {
+    const count = flags(value).replace(/0/g, '').length;
+    return count ? texts.kept(count, total) : '';
+  },
   cover: { box, area: { x: 0, y: 90, size: 360 }, play: round => round.wait(0.1) },
 };
 export default game;

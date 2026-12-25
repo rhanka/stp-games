@@ -1,3 +1,5 @@
+// From this folder with Node 24, print the chapters in file order for comparison.
+// timeout 5 node --max-old-space-size=96 --input-type=module -e "import { make, chapters } from './make.ts'; make().forEach((levels, i) => console.log(chapters[i], levels))"
 import { createRandom, shuffled } from '../../core/random.ts';
 import { boundaries, HINT_LIMIT, key, read, solve } from './rules.ts';
 

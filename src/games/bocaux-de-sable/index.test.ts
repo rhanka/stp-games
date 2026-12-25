@@ -41,7 +41,7 @@ it('gives the same pour to a drag and the arrow keys, and forgets a cancelled dr
   point(0, 'down');
   point(3, 'move');
   point(3, 'cancel');
-  expect(round.saves?.value).toBe('0/0/0/');
+  expect(round.saves?.value).toBe('');
   point(0, 'down');
   point(3, 'move');
   point(3, 'up');
@@ -110,4 +110,42 @@ it('shows keyboard focus on jars, controls and the map in the page message', () 
   expect(toldBy(round).status).toBe(texts.mapLevel(1, false));
   press(round, 'right');
   expect(toldBy(round).status).toBe(texts.mapLevel(2, false));
+});
+
+it('explains a slide between a jar and a button without acting on it', () => {
+  const a = board.spots[1].area, b = upright.buttons.undo;
+  for (const [start, end] of [[a, b], [b, a]]) {
+    const round = open('3d', { prepared: '0/0/0/03' });
+    for (const phase of ['down', 'move', 'up'] as const) {
+      const [x, y] = middle(phase === 'down' ? start : end);
+      round.input({ type: 'pointer', phase, x, y });
+    }
+    expect(toldBy(round).status).toBe(texts.slide);
+    expect(round.saves!.value).toBe('0/0/0/03');
+  }
+});
+
+it('keeps the legal prefix of a damaged round and its undo history', () => {
+  for (const tail of ['2', '?3', '00', 'aa']) {
+    const round = open('2d', { prepared: '0/0/1/03' + tail });
+    expect(round.saves!.value).toBe('0/0/1/03');
+    expect(round.status.value).toBe(texts.damaged);
+    press(round, 'secondary');
+    expect(round.saves!.value).toBe('0/0/1/');
+  }
+});
+
+it('keeps every intact completion in its slot when a new puzzle is solved', () => {
+  const progress = '1?1' + '0'.repeat(71) + '1';
+  expect(module.kept!(progress)).toBe(texts.kept(3, 75));
+  expect(module.kept!(progress + '111')).toBe(texts.kept(3, 75));
+  expect(module.kept!('1?1')).toBe(texts.kept(2, 75));
+  const round = open('3d', { prepared: 'broken', progress, part: [beach[0], 'ab/a/b//', ...beach.slice(2)] });
+  expect(round.chapter!.value.count).toBe('2/15');
+  expect(round.status.value).toBe(texts.damaged);
+  jar(round, 0);
+  jar(round, 2);
+  advance(round, 2);
+  expect(round.progress!.value).toBe('111' + '0'.repeat(71) + '1');
+  expect(module.kept!(round.progress!.value)).toBe(texts.kept(4, 75));
 });
