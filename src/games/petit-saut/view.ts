@@ -21,7 +21,7 @@ import { CART_SIZES, COLUMNS, cueOf, depthOf, type Direction, DIVE, FLIGHT, GIAN
 import { BEAM, HEADING, HEIGHTS, LAMP, RAFT_TOP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import type { Flat, FlatItem } from './obstacles/obstacle';
-import { BRIM, flowOf, isSliding, isThick, OFF, SHOVE, type TrapKind } from './traps';
+import { BRIM, flowOf, isSliding, isThick, LEAVE, OFF, SHOVE, type TrapKind } from './traps';
 import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -199,7 +199,7 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number,
 }
 
 /** What the game lends to the drawings of the obstacles, in both views: ./obstacles/obstacle.ts. */
-export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, isThick, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf, BRIM, isSliding, SHOVE, HEIGHTS, RAFT_TOP };
+export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, isThick, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf, BRIM, isSliding, SHOVE, LEAVE, HEIGHTS, RAFT_TOP };
 
 /** The last tip of each arrow: a button stays where it is. */
 const tips: Partial<Record<Direction, { x: number; y: number; points: number[] }>> = {};
