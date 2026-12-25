@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { copyState, createCamera, createClock, createState, FEEL, type Input, type LevelData, type Mover, placeHero, readLevel, type State, step, stepCamera } from './index';
+import { copyState, createCamera, createClock, createState, FEEL, type Input, type LevelData, type Mover, placeHero, readLevel, type State, step, stepCamera, TILE, tileAt } from './index';
 import { wave } from './maths';
 import { explore, replay } from './robot';
 
@@ -169,6 +169,18 @@ describe('what moves', () => {
       placeHero(state, x, 2.1);
       play(level, state, { x: 0 }, 400, ({ hero }) => expect(hero.y).toBeGreaterThanOrEqual(2 - 1e-6));
       expect(state.falls).toBe(0);
+    }
+  });
+
+  it('puts whoever it leaves at the edge of a floor over that floor, and not over the hole', () => {
+    const rows = [...Array<string>(6).fill(' '.repeat(20)), ' A                 Z', '#####     ##########', '#####     ##########'];
+    const level = readLevel({ id: 'edge', rows, movers: [{ x: 5, y: 1.62, w: 3, h: 0.4, every: 6, path: [[4.8, 0], [7, -4]], round: true }] });
+    for (let share = -0.3; share < 3.3; share += 0.05) {
+      const state = createState(level);
+      placeHero(state, 5 + share, 2.02);
+      play(level, state, { x: 0 }, 300);
+      // Fallen into the hole, it is back at the start; else it stands on one side or the other.
+      if (state.falls === 0) expect(tileAt(level, Math.floor(state.hero.x), 1) & TILE.solid, `from ${share.toFixed(2)}`).toBeTruthy();
     }
   });
 

@@ -67,9 +67,9 @@ it('starts a new round, and says so, when the kept one is damaged', () => {
 
 const LAST = LEVELS[LEVELS.length - 1];
 const gearsOf = (data: LevelData) => piecesOf(readLevel(data));
-/** A round left at the last lamp of the last level, at the calm pace, and the way from there to the end: searched once for all the tests. */
-const left = (() => {
-  const [data, pace] = [LAST, 'calme'] as const;
+/** A round left at the last lamp of a level, at the calm pace, and the way from there to the end: searched once for all the tests. */
+const leftIn = (data: LevelData) => {
+  const pace = 'calme';
   const [level, feel] = [readLevel(data), feelOf(pace)];
   const lamp = level.marks.reduce((last, { name, x }, i) => (name === 'lamp' && (last < 0 || x > level.marks[last].x) ? i : last), -1);
   const taken = level.marks.map((_, i) => i === lamp);
@@ -87,7 +87,18 @@ const left = (() => {
       return (way = run);
     },
   };
-})();
+};
+const left = leftIn(LAST);
+
+it('takes a round of the second level up again and brings it to its end', () => {
+  const clock = LEVELS[1];
+  const own = leftIn(clock);
+  const game = start({ prepared: own.text }, { niveau: clock.id, allure: 'calme', vue: '2d' });
+  expect(game.written!.value).toBe(true);
+  follow(game, own.way());
+  expect(game.outcome.value?.result).toBe('won');
+  expect(Object.keys(readBest(game.progress!.value))).toEqual(['horloge/calme']);
+});
 
 it('goes on at the pace of the round, and counts the gears of the row that is played now', () => {
   expect(readRound(left.text, LEVELS, readLevel)).toMatchObject({ place: LEVELS.length - 1, pace: 'calme', got: 7 });

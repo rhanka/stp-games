@@ -115,10 +115,22 @@ export function riseTo(boxes: Boxes, body: Body, to: number, corner = 0): boolea
   return false;
 }
 
-/** The highest floor under the feet between two heights, or `to`. */
-function floorUnder({ level }: Boxes, body: Body, from: number, to: number): number {
+/**
+ * The highest floor under the feet between two heights, or `to`. A ledge is none: a lift goes through it with who stands on it, from one storey to the next. The body is
+ * moved aside until its middle is over that floor: held by its edge alone, it would stand over a hole.
+ */
+function landOn(boxes: Boxes, body: Body, from: number, to: number): number {
+  const { level } = boxes;
   const half = body.w / 2 - EPS;
-  for (let row = Math.floor(from + EPS) - 1; row + 1 > to + EPS; row--) for (let column = Math.floor(body.x - half); column <= Math.floor(body.x + half); column++) if (isWall(tileAt(level, column, row))) return row + 1;
+  const middle = Math.floor(body.x);
+  for (let row = Math.floor(from + EPS) - 1; row + 1 > to + EPS; row--) {
+    if (isWall(tileAt(level, middle, row))) return row + 1;
+    for (const [column, edge] of [[Math.floor(body.x + half), Math.ceil(body.x) + 0.05], [Math.floor(body.x - half), middle - 0.05]]) if (column !== middle && isWall(tileAt(level, column, row))) {
+      body.y = row + 1;
+      moveX(boxes, body, edge - body.x);
+      return row + 1;
+    }
+  }
   return to;
 }
 
@@ -137,7 +149,7 @@ export function carry(boxes: Boxes, body: Body): { readonly vx: number; readonly
   const rider = body.rider;
   moveX(boxes, body, dx);
   const top = floorOf(now, i, body.x);
-  const floor = floorUnder(boxes, body, before, top);
+  const floor = landOn(boxes, body, before, top);
   if (floor > top) {
     body.y = floor;
     body.rider = -1;

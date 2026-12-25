@@ -61,12 +61,12 @@ const box = [0, 0, 0, 0, 0];
 /** The column of the left end of a mover. */
 export function placed(one: Mover, steps: number): number { placeMover(one, steps, box); return box[0]; }
 export const isFlying = (one: Mover, x: number): boolean => isWagon(one) && !!one.flight && x > one.flight[0] && x < one.flight[1];
-/** How near the nearest wagon that rolls is, from 0 to 1: what one hears of it. In the air, nothing. */
+/** How near the nearest wagon that rolls is, from 0 to 1: what one hears of it. In the air, nothing; and little of one that goes alone. */
 export function nearness(level: Level, steps: number, x: number, y: number): number {
   let near = 0;
-  for (const one of level.movers ?? []) if (isWagon(one) && one.round) {
+  for (const one of level.movers ?? []) if (isWagon(one)) {
     placeMover(one, steps, box);
-    if (!isFlying(one, box[0])) near = Math.max(near, 1 - Math.hypot(box[0] + one.w / 2 - x, box[1] - y) / 14);
+    if (!isFlying(one, box[0])) near = Math.max(near, (one.round ? 1 : 0.4) * (1 - Math.hypot(box[0] + one.w / 2 - x, box[1] - y) / 14));
   }
   return near;
 }
