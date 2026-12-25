@@ -13,8 +13,8 @@ export const LIMITS = {
   refusalMs: 2000,
   erasures: 10, // of one account on all their devices, and as many tries for their own erasure. On their own too, and few: each one tries the code of the parent. The accounts lock after five wrong ones
   erasureMs: 360_000,
-  ofNobodies: 30, // writes of all who hold no device together, since no address is kept: a new device of a child is the only one that comes to something
-  ofNobodiesMs: 2000,
+  ofNobodies: 100, // as many as the accounts let wait for an adult: writes of all whom the service cannot name together, since no address is kept: of these only a new device of a child comes to something. What a first visit needs is not under it (`app.ts`)
+  ofNobodiesMs: 1000,
 };
 const MANY = 1000;
 

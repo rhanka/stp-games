@@ -22,8 +22,11 @@ const LEAVE = 'POST /api/games/play/leave';
 /** A no and what closes. They have a limit of their own. */
 const NO = new Set([...['connections/refuse', 'connections/cancel', 'devices/detach', 'session/end'].map(accountsCall), LEAVE]);
 const ERASE = accountsCall('people/erase');
-/** Who comes in or signs out can hold a sign-in of `site-login` without a device of the games. What others send must never stop them, so these have no limit in common. */
-const OF_SIGN_IN = [accountsCall('session'), accountsCall('session/end')];
+/**
+ * To come in, to end a first visit and to sign out: `who` cannot name a person who has just signed in, nor an adult whose first visit is not over. What strangers send must never stop them, so
+ * these have no limit in common. The accounts answer 401 to whoever holds no session, before they write anything.
+ */
+const OF_FIRST_VISIT = [accountsCall('session'), accountsCall('people/me'), accountsCall('session/end')];
 /** Of a few people alone: see stops.ts. */
 /**
  * What the sign-in of cluster-mesh serves here: a new sign-in is the first two. None of them writes in the base of the games. Any other address under /auth is nobody's: `GET /auth/session`
@@ -73,6 +76,12 @@ async function hasToWait(request: Request, name: string): Promise<boolean> {
 const LATER = (name: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not now</title><body><p>This was not taken: the service cannot keep it at the moment. ${isAdults(name) ? 'Please try again in a few minutes.' : 'Try again in a moment.'}</p><p lang="fr">Ce n’est pas enregistré. ${isAdults(name) ? 'Réessayez dans quelques minutes.' : 'Réessaie dans un moment.'}</p><p><a href="/trial">Back</a></p>`;
 const CLOSED = (told?: { en: string; fr: string }) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The game is closed</title><body><p>The game is closed for a check.</p><p lang="fr">Le jeu est fermé pour vérification.</p>${told ? `<p>${told.en}</p><p lang="fr">${told.fr}</p>` : ''}<p><a href="/trial">Back</a></p>`;
 const KEPT = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>This counts</title><body><p>This counts: every round has ended, and nobody plays before each family has agreed again.</p><p lang="fr">C’est pris en compte : toutes les parties sont arrêtées, et personne ne joue avant que chaque famille ait redonné son accord.</p><p><a href="/trial">Back</a></p>';
+/** The codes of `site-login` that the journal may repeat, and those of jose for a token. What the central server sends could be in another one. */
+const REFUSED = [
+  'acr_mismatch', 'amr_mismatch', 'auth_time_in_future', 'auth_time_missing', 'auth_time_too_old', 'code_missing', 'duplicate_cookie', 'invalid_return_to', 'issuer_mismatch', 'jti_missing', 'nonce_mismatch', 'state_mismatch',
+  'subject_not_allowed', 'tenant_mismatch', 'discovery_endpoint_mismatch', 'discovery_failed', 'discovery_issuer_mismatch', 'insecure_transport', 'jwks_failed', 'oidc_timeout', 'token_exchange_failed',
+  'ERR_JWKS_NO_MATCHING_KEY', 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED', 'ERR_JWT_CLAIM_VALIDATION_FAILED', 'ERR_JWT_EXPIRED',
+] as const;
 /** In the place of every refusal of the sign-in, whose own answer is a code: neither that code nor a cause. The first link signs in, the second one is the site. */
 const NOT_SIGNED = '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connexion</title><style>:root{color-scheme:light dark}body{max-width:32rem;margin:2rem auto;padding:0 1.25rem;font:1.125rem/1.6 sans-serif}a{display:inline-block;margin:.25rem .5rem .25rem 0;padding:.625rem 1.25rem;border:2px solid;border-radius:2rem;color:inherit}</style><body><h1>Connexion</h1><p>La connexion n’a pas abouti. Réessayez avec Google.</p><p lang="en">The sign-in did not work. Try again with Google.</p><p><a href="/auth/login">Recommencer · <span lang="en">Try again</span></a><a href="/">Retour aux jeux · <span lang="en">Back to the games</span></a></p>';
 /** Never « try again »: the person is no longer there to be erased. */
@@ -85,7 +94,7 @@ const LACKS = 'the bucket lacks the last changes';
 type Cause = typeof LACKS | typeof OLD | typeof UNREAD | 'a no is not written' | 'stopped by a person' | 'the volume was lost, two people of GAMES_STOP_LIST have to open it' | 'nobody can stop it';
 
 /** All that a journal can hold: these words, and nothing of a person, an address, a room or a ticket. */
-export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | typeof WRONG | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | typeof STALE | `files in marks/listed/: ${number}` | `the oldest version allowed: marks/least/${string}` | 'too many noes' | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
+export type Event = typeof STARTED | 'play open' | `play closed: ${Cause}` | 'stopped' | 'request failed' | 'copy failed' | 'every yes withdrawn' | 'a stop is not kept' | 'a stop is kept' | 'base refused' | typeof OLD | typeof WRONG | 'the list of GAMES_STOP_LIST has nobody' | 'a no is not kept' | typeof STALE | `files in marks/listed/: ${number}` | `the oldest version allowed: marks/least/${string}` | 'too many noes' | `sign-in refused: ${typeof REFUSED[number] | 'other'}` | 'strange name in the bucket' | `strange name in the bucket: marks/${string}`;
 
 export interface AppInit {
   accounts: Accounts;
@@ -209,13 +218,15 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
     const isApi = pathname.startsWith('/api/games/');
     if (isApi && request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     if (rest && LOGIN.includes(name)) { // somebody looks at the answer, and no page of ours is there to read it
-      const answered = await Promise.resolve().then(() => rest(request)).catch(() => {
-        tell('request failed');
-        return new Response(null, { status: 503 });
-      });
-      if (answered.status < 400) return answered;
-      const page = say(answered.status, NOT_SIGNED);
-      for (const cookie of answered.headers.getSetCookie()) page.headers.append('set-cookie', cookie);
+      const answered = await Promise.resolve().then(() => rest(request)).catch(() => null);
+      if (answered && answered.status < 400) return answered;
+      if (answered) {
+        const said = (await answered.json().catch(() => null) as { code?: unknown } | null)?.code;
+        const code = REFUSED.find((one) => one === said) ?? 'other';
+        if (mayTell(code)) tell(`sign-in refused: ${code}`); // by code: a stranger who sends one kind of refusal hides no other
+      } else tell('request failed');
+      const page = say(answered?.status ?? 503, NOT_SIGNED);
+      for (const cookie of answered?.headers.getSetCookie() ?? []) page.headers.append('set-cookie', cookie);
       return page;
     }
     if (!isApi && (name !== 'POST /trial' || !isOurs)) return rest ? rest(request) : new Response(null, { status: 404 });
@@ -241,7 +252,7 @@ export function createApp({ accounts, trial = false, codes, rules, origin, tell,
       if (isHeld) return notWritten();
       throw error;
     }
-    if (!who && isApi && request.method !== 'GET' && !OF_SIGN_IN.includes(name)) {
+    if (!who && isApi && request.method !== 'GET' && !OF_FIRST_VISIT.includes(name)) {
       // Each erasure that goes on keeps the entry closed until its answer (fresh.ts): one of nobody never does.
       if (name === ERASE || !pathname.startsWith('/api/games/v1/')) return new Response(null, { status: 401 });
       if (!mayNobody('')) return new Response(null, { status: 429 });

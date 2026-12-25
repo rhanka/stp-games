@@ -413,7 +413,7 @@ it('gives a page to whoever is refused on the way back from the central server, 
       expect(words).not.toMatch(/acr|mismatch|a-code|a-state|a cause|40[01]|50[03]/);
     }
   }
-  expect(told.mock.calls.flat().filter((line) => line === 'request failed').length).toBe(2);
+  expect(told.mock.calls.flat().filter((line) => line !== STARTED && !/^play /.test(line))).toEqual(['sign-in refused: acr_mismatch', 'request failed', 'request failed']);
 });
 
 it('keeps the cookies of a refused sign-in on line too, and its links lead somewhere', async () => {
@@ -431,13 +431,40 @@ it('keeps the cookies of a refused sign-in on line too, and its links lead somew
   expect(answers).toEqual([303, 200]);
 });
 
-it('has one limit for the writes of all who hold no device, which stops neither a person, nor who comes in or signs out', async () => {
+it('gives their digits to forty children in the same minute, some of them twice, and has a limit all the same', async () => {
+  const { call, run } = await answering(() => 204);
+  const digits = async () => (await call('', '/api/games/v1/devices', { method: 'POST', body: '{}' })).status;
+  const many = async (count: number) => { const all: number[] = []; for (let i = 0; i < count; i++) all.push(await digits()); return new Set(all); };
+  expect(await many(60)).toEqual(new Set([204]));
+  expect(await many(40)).toEqual(new Set([204]));
+  expect(await digits()).toBe(429);
+  run(1000);
+  expect([await digits(), await digits()]).toEqual([204, 429]);
+});
+
+it('says in the journal why a sign-in was refused, by a word of a closed list, each once a minute', async () => {
+  const { clock, run } = createSimulator({ codes: {} });
+  let body: BodyInit | null = null;
+  const { call, told } = await start({ clock, rest: () => new Response(body, { status: 401 }) });
+  told.mockClear();
+  const refuse = async (said: string | null) => { body = said; await call('', '/auth/callback?code=a-code'); };
+  for (let i = 0; i < 3; i++) await refuse('{"code":"state_mismatch"}');
+  await refuse('{"code":"acr_mismatch","sub":"somebody"}');
+  for (const other of ['{"code":"somebody@games.test"}', '{"code":["acr_mismatch"]}', '{"code":7}', 'null', 'no json', null]) await refuse(other);
+  const lines = ['sign-in refused: state_mismatch', 'sign-in refused: acr_mismatch', 'sign-in refused: other'];
+  expect(told.mock.calls.flat()).toEqual(lines);
+  run(60_000);
+  await refuse('{"code":"state_mismatch"}');
+  expect(told.mock.calls.flat()).toEqual([...lines, lines[0]]);
+});
+
+it('has one limit for the writes of all who hold no device, which stops neither a person, nor a first visit from the entry to its end', async () => {
   const { call, post, asked } = await answering(() => 204, { limits: { ofNobodies: 2 } });
   const nobody = async (name: string) => (await call('', `/api/games/${name}`, { method: 'POST', body: '{}' })).status;
   for (let i = 0; i < 5; i++) expect([await nobody('v1/people/erase'), await nobody('play')]).toEqual([401, 401]);
   expect(asked).toEqual([]);
   expect([await nobody('v1/devices'), await nobody('v1/connections/refuse'), await nobody('v1/devices'), await nobody('v1/connections')]).toEqual([204, 204, 429, 429]);
-  expect([await nobody('v1/session'), await nobody('v1/session/end')]).toEqual([204, 204]);
+  expect([await nobody('v1/session'), await nobody('v1/people/me'), await nobody('v1/session/end')]).toEqual([204, 204, 204]); // `who` names nobody before the end of a first visit
   expect([(await post('v1/connections')).status, (await post('v1/people/erase')).status]).toEqual([204, 204]);
 });
 
