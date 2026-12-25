@@ -189,9 +189,15 @@
   cursor: pointer;
 }
 
-.g-people-slabs svg {
+.g-people-slabs .g-icon {
   width: 1.5rem;
   height: 1.5rem;
+}
+
+/* The pawns of the house, as beside the friends: a padlock would say that the adult is locked. */
+.g-people-slabs .g-pawn {
+  width: 1.75rem;
+  height: auto;
 }
 
 /* Two people side by side, on a tablet or a phone held flat. */
