@@ -129,10 +129,10 @@ it('draws every thing', () => {
 describe('write', () => {
   const river = trayOf('fr', 'riviere');
   it('adds a missing accent, sees a word read backwards, and knows what is not a word', () => {
-    expect(write('fr', river, ['cha', 'teau'])).toMatchObject({ kind: 'appears', word: 'château', accentAdded: true });
-    expect(write('fr', river, ['ba', 'teau'])).toMatchObject({ kind: 'helps', word: 'bateau', accentAdded: false });
-    expect(write('fr', trayOf('fr', 'mur'), ['é', 'chel', 'le'])).toMatchObject({ kind: 'helps', word: 'échelle', accentAdded: false });
-    expect(write('fr', river, ['teau', 'ba'])).toEqual({ kind: 'backwards', word: 'teauba', text: 'teauba', accentAdded: false });
+    expect(write('fr', river, ['cha', 'teau'])).toMatchObject({ kind: 'appears', word: 'château', accented: true });
+    expect(write('fr', river, ['ba', 'teau'])).toMatchObject({ kind: 'helps', word: 'bateau', accented: false });
+    expect(write('fr', trayOf('fr', 'mur'), ['é', 'chel', 'le'])).toMatchObject({ kind: 'helps', word: 'échelle', accented: false });
+    expect(write('fr', river, ['teau', 'ba'])).toEqual({ kind: 'backwards', word: 'teauba', text: 'teauba', accented: false });
     expect(write('fr', river, ['ba', 'peau']).kind).toBe('nothing');
     expect(write('fr', river, ['peau'])).toMatchObject({ kind: 'real', word: 'peau' });
     expect(write('en', trayOf('en', 'riviere'), ['b', 'r', 'idge'])).toMatchObject({ kind: 'helps', word: 'bridge' });
@@ -146,7 +146,7 @@ describe('write', () => {
     expect(write('fr', night, ['ne', 'é']).kind).toBe('nothing');
     expect(write('fr', night, ['toi', 'le', 'é']).kind).toBe('nothing');
     expect(write('fr', trayOf('fr', 'route'), ['vé', 'au']).kind).toBe('nothing');
-    expect(write('fr', wall, ['de', 'cor'])).toMatchObject({ kind: 'real', word: 'décor', text: 'decor', accentAdded: true });
+    expect(write('fr', wall, ['de', 'cor'])).toMatchObject({ kind: 'real', word: 'décor', text: 'decor', accented: true });
     expect([spells('chateau', 'château'), spells('château', 'chateau'), spells('châteaú', 'château'), spells('Château', 'château')]).toEqual([true, false, false, false]);
     expect([...'éèâçïa'].map(accentOf)).toEqual(['´', '`', '^', '¸', '¨', '']);
   });
@@ -161,7 +161,7 @@ describe('write', () => {
 
   it('tells a rare word from the ones that a child knows', () => {
     expect(write('fr', river, ['ca', 'cha'])).toMatchObject({ kind: 'rare', word: 'cacha' });
-    expect(write('fr', river, ['ra', 'ba', 'cha'])).toMatchObject({ kind: 'rare', word: 'rabâcha', accentAdded: true });
+    expect(write('fr', river, ['ra', 'ba', 'cha'])).toMatchObject({ kind: 'rare', word: 'rabâcha', accented: true });
     // Read backwards, it is not worth an arrow.
     expect(write('fr', river, ['cha', 'ca']).kind).toBe('nothing');
     const rare = LANGS.flatMap((lang) => TRAYS[lang].flatMap((tray) => tray.rare));
