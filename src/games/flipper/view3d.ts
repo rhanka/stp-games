@@ -27,10 +27,10 @@ const STEEPEST = 66;
 /** The far edge of the frame as a share of the near one. */
 const FAR_END = 0.66;
 /**
- * A large screen wider than high: he sits low behind the flippers. The far edge is small and the near one wide, so that the table takes the height and
- * the width too: the angle goes down until the near edge has this share of the width, and never under `LYING`.
+ * A large screen wider than high: he sits low behind the flippers, and sees the far scenery up to its top. The far edge is small and the near one wide,
+ * so that the table takes the height and the width too: the angle goes down until the near edge has this share of the width, and never under `LYING`.
  */
-const [LYING, WIDE_FAR_END, WIDTH] = [34, 0.46, 0.74];
+const [LYING, WIDE_FAR_END, WIDTH] = [26, 0.4, 0.84];
 /** What stays free over the scenery on a phone, in logical units: the message of the moment is there. */
 const OVER = 60;
 /** The middle of the table lies at the origin of the camera. */
@@ -194,7 +194,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       Object.assign(fitted, { x, y, width, height, clear });
       low = clear === true && width > height;
       if (low) for (let degrees = STEEPEST; degrees >= LYING; degrees--) {
-        lookFrom(degrees, WIDE_FAR_END, played);
+        lookFrom(degrees, WIDE_FAR_END, [...played, SHOWN[2]]);
         const near = pose.scale / (1 - pose.lens * ((NEAR_END - MIDDLE) * Math.cos(pose.pitch) + HIGH * Math.sin(pose.pitch)));
         if (2 * SIDE * near >= WIDTH * width) break;
       } else for (let degrees = LOW; degrees <= (clear ? STEEPEST : STEEP); degrees++) {
