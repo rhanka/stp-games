@@ -3,18 +3,19 @@ import { chance } from '../../core/random';
 import type { Color } from '../../gl/types';
 import { type CameraRig, createPerspectiveCamera } from '../../gl3d/camera';
 import type { Area, MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
-import { type Camera, type Level, type Mover, placeMover, type State, TILE, tileAt } from '../../platform';
+import { type Camera, goneOf, type Level, type Mover, placeMover, type State, TILE, tileAt } from '../../platform';
 import { clamp } from './chunks';
 import type { Window } from './flat';
 import { drawHero, type Pose } from './hero3d';
+import { LAST, LATER } from './part';
 import { INK, NIGHT } from './theme';
 import { woundOf } from './toy';
 import { CAR, isFlying, isWagon, type Wagon } from './train';
 import { DEEP, drawWorkshop, gear } from './workshop';
 
 const FOV = 0.52;
-const box = [0, 0, 0, 0, 0];
-const last = [0, 0, 0, 0, 0];
+const box = [0, 0, 0, 0, 0, 0];
+const last = [0, 0, 0, 0, 0, 0];
 const flat = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
 
 /** A wagon of tin, its floor at `top`: lit from inside, on six wheels. The first one is the engine, with its lamp, its dome and its smoke behind the way of the toy. */
@@ -67,7 +68,7 @@ function drawWagon(r: Renderer3D, one: Wagon, x: number, top: number, steps: num
   }
 }
 
-function mover(r: Renderer3D, one: Mover, steps: number, i: number): void {
+function mover(r: Renderer3D, one: Mover, steps: number, i: number, inBox: boolean): void {
   placeMover(one, steps, box);
   const [x, y, w, h] = box;
   const middle = x + w / 2;
@@ -89,7 +90,7 @@ function mover(r: Renderer3D, one: Mover, steps: number, i: number): void {
       const [radius, angle] = [Math.abs(one.turn), Math.atan2(y + h / 2 - one.y, middle - one.x)];
       r.push(); r.translate(one.x, one.y, -DEEP - 0.35); r.rotateZ(angle); r.box(radius / 2, 0, 0, radius, 0.22, 0.2, INK.iron, 0.05); r.pop();
       // One wheel for all the floors of a hub.
-      if (!one.ahead) { r.push(); r.translate(one.x, one.y, -DEEP - 0.7); r.rotateZ(angle); r.scale(radius * 0.74, radius * 0.74, 1); r.mesh(gear(18), 0, 0, 0, INK.iron); r.pop(); r.push(); r.material('brass'); r.translate(one.x, one.y, -DEEP - 0.25); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, 0.42, 0.5, INK.brass); r.pop(); }
+      if (!one.ahead) { if (inBox) { r.push(); r.translate(one.x, one.y, -DEEP - 0.74); r.rotateZ(angle); r.scale(radius * 0.785, radius * 0.785, 1); r.mesh(gear(18), 0, 0, 0, INK.stripe); r.pop(); } r.push(); r.translate(one.x, one.y, -DEEP - 0.7); r.rotateZ(angle); r.scale(radius * 0.74, radius * 0.74, 1); r.mesh(gear(18), 0, 0, 0, INK.iron); r.pop(); r.push(); r.material('brass'); r.translate(one.x, one.y, -DEEP - 0.25); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, 0.42, 0.5, INK.brass); r.pop(); }
     } else if (one.path) {
       const [dx, dy] = one.path[0];
       r.push(); r.translate(one.x + w / 2 + dx / 2, one.y + h / 2 + dy / 2, -DEEP - 0.3); r.rotateZ(Math.atan2(dy, dx)); r.box(0, 0, 0, Math.hypot(dx, dy) + 1, 0.16, 0.16, INK.iron, 0.04); r.pop();
@@ -108,7 +109,7 @@ export function createScene3D(level: Level, state: State): Scene3D {
   const look: SceneLook = { mood: NIGHT.mood, fog: NIGHT.fog, background: INK.air, set: level.id, whole: true, stage: { min: [0, 0, -4], max: [1, 1, 3] }, lamps: [{ at: bulb, color: [1.5, 0.95, 0.4], reach: 7 }] };
   let staged = NaN;
   // Its key: how far it has turned, and when that was read.
-  let [turned, at] = [0, state.steps];
+  let [turned, at, deep] = [0, state.steps, 0];
   const pose: { -readonly [K in keyof Pose]: Pose[K] } = { run: 0, stride: 0, air: false, rise: 0, key: 0, away: -1 };
   return {
     draw(r, camera, { height, tile }, middle, area) {
@@ -139,12 +140,14 @@ export function createScene3D(level: Level, state: State): Scene3D {
         if ((name === 'exit' || (name === 'lamp' && state.taken[i])) && far < near) { near = far; bulb[0] = x; bulb[1] = y + 1.9; lamp.reach = 8; }
       });
       r.begin(rig!, look);
-      drawWorkshop(r, level, camera.x, half, r.level === 'plain' ? 0 : r.level === 'low' ? 1 : 3);
+      const detail = r.level === 'plain' ? 0 : r.level === 'low' ? 1 : 3;
+      const later = level.id === LAST.id ? LATER.file : undefined;
+      if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, half, detail);
       const shown = (x: number, y: number, more = 1) => Math.abs(x - camera.x) < half + more && Math.abs(y - camera.y) < seen / 2 + more + 2;
       // Great wheels in the back, one tooth on each beat.
       const beat = steps / 30;
       const tooth = Math.floor(beat) + Math.min(1, (beat % 1) * 5);
-      if (r.level !== 'low' && r.level !== 'plain') for (let k = Math.floor((camera.x - half * 1.4) / 19); k <= (camera.x + half * 1.4) / 19; k++) {
+      if (!later && r.level !== 'low' && r.level !== 'plain') for (let k = Math.floor((camera.x - half * 1.4) / 19); k <= (camera.x + half * 1.4) / 19; k++) {
         const size = 3 + chance(k, 2) * 2.6;
         r.push(); r.material('matte'); r.translate(k * 19 + 6 * chance(k, 1), 7 + 6 * chance(k, 3), -6.5); r.rotateZ((still ? 0 : tooth) * ((k & 1 ? 1 : -1) * Math.PI * 2) / 16); r.scale(size, size, 1); r.mesh(gear(16), 0, 0, 0, INK.wheel);
         r.push(); r.rotateX(Math.PI / 2); r.cylinder(0, 0.155, 0, 0.66, 0.02, INK.air); r.cylinder(0, 0.18, 0, 0.2, 0.08, INK.wheel); r.pop();
@@ -152,8 +155,8 @@ export function createScene3D(level: Level, state: State): Scene3D {
         r.pop();
       }
       (level.movers ?? []).forEach((one, i) => {
-        if (isWagon(one)) { placeMover(one, steps, box); if (shown(box[0], box[1], one.w + 2)) mover(r, one, steps, i); return; }
-        const far = Math.abs(one.turn ?? 0) + Math.hypot(...(one.path?.[0] ?? [0, 0])) + one.w + one.h; if (shown(one.x, one.y, far)) mover(r, one, steps, i);
+        if (isWagon(one)) { placeMover(one, steps, box); if (shown(box[0], box[1], one.w + 2)) mover(r, one, steps, i, false); return; }
+        const far = Math.abs(one.turn ?? 0) + Math.hypot(...(one.path?.[0] ?? [0, 0])) + one.w + one.h; if (shown(one.x, one.y, far) && !later?.mover(r, level, state, one)) mover(r, one, goneOf(one, state), i, !!later);
       });
       const from = Math.max(0, Math.floor(camera.x - half));
       for (let y = 0; y < level.height; y++) for (let x = from; x < Math.min(level.width, camera.x + half); x++) {
@@ -214,7 +217,14 @@ export function createScene3D(level: Level, state: State): Scene3D {
         let ground = Math.floor(hero.y + 0.05);
         while (ground > 0 && !(tileAt(level, Math.floor(hero.x), ground - 1) & (TILE.solid | TILE.ledge))) ground--;
         if (hero.y - ground < 8) r.shadow(hero.x, hero.ground ? hero.y + 0.01 : ground + 0.02, 0, 0.9, 0.8);
-        r.push(); r.translate(hero.x, hero.y, 0); r.rotateY(hero.face < 0 ? Math.PI + 0.35 : -0.35);
+        // Behind or before what turns: it comes back to its own way on the first floor that stays.
+        const goal = later?.depth(level, state) ?? 0;
+        if (hero.rider >= 0 || hero.ground || state.down > 0) deep += (goal - deep) * (hero.rider >= 0 && goal ? 0.5 : 0.2);
+        if (later) {
+          const away = seen / 2 / Math.tan(FOV / 2);
+          later.hidden(r, level, state, deep, [camera.x + (area.x + area.width / 2 - middle) / tile + away * Math.sin(sway), camera.y - (area.y + area.height / 2 - height / 2) / tile + away * 0.075, away]);
+        }
+        r.push(); r.translate(hero.x, hero.y, deep); r.rotateY(hero.face < 0 ? Math.PI + 0.35 : -0.35);
         // The key turns as fast as the spring is wound: nearly nothing when it has run down.
         turned = (turned + Math.max(0, steps - at) * (0.012 + 0.2 * woundOf(state))) % (Math.PI * 2);
         at = steps;

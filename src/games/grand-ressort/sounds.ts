@@ -11,6 +11,7 @@ export function createSounds({ sound }: Pick<GameContext, 'sound'>) {
     hear({ type, name, speed = 0 }: PlatformEvent, wound: number): void {
       // The more it is wound, the higher the note: one hears how far it will go.
       if (type === 'jump') sound?.('hop', 0, wound > 0.5 ? 2 : 0);
+      else if (name === 'blade') sound?.('high', 0, Math.max(0, Math.min(10, Math.round((speed - 12) * 0.9)))); // each blade has its note, by how high it throws
       else if (type === 'land') { if (speed > 15) sound?.('thud'); else cues.add('flip'); }
       else if (type === 'won' || (type === 'mark' && name === 'lamp')) sound?.('bell');
       else if (type === 'mark') cues.add(name === 'piece' ? 'pickup' : name === 'key' ? 'crank' : undefined);

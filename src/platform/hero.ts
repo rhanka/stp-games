@@ -80,15 +80,15 @@ function walk(level: Level, boxes: Boxes, state: State, input: Input, feel: Feel
   if (tile === 0) return;
   const speed = -hero.vy;
   hero.vy = 0;
-  if (tile > 0 && tile & TILE.spring) {
-    return throwUp(state, feel);
-  }
+  const bounce = tile < 0 ? level.movers![hero.rider].bounce : undefined;
+  if (bounce !== undefined) return throwUp(state, feel, bounce, 'blade');
+  if (tile > 0 && tile & TILE.spring) return throwUp(state, feel);
   if (!stood) tell(state, 'land', speed);
 }
 
-function throwUp(state: State, feel: Feel): void {
-  Object.assign(state.hero, { ground: false, rider: -1, late: 0, lifted: 0, jumping: false, vy: speedTo(feel, feel.spring * state.hero.spring) });
-  tell(state, 'spring', state.hero.vy);
+function throwUp(state: State, feel: Feel, height = feel.spring, name?: string): void {
+  Object.assign(state.hero, { ground: false, rider: -1, late: 0, lifted: 0, jumping: false, vy: speedTo(feel, height * state.hero.spring) });
+  state.events.push({ type: 'spring', x: state.hero.x, y: state.hero.y, name, speed: state.hero.vy });
 }
 
 /** Whether only ledges are under the feet. */

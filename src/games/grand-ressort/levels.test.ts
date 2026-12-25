@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { readLevel } from '../../platform';
 import { replay } from '../../platform/robot';
 import { LEVELS } from './levels';
+import { music } from './music';
 import { createToy, feelOf, stepToy } from './toy';
 import { placesOf, reaches, readWay, searchAll, STRETCHES, walksBack, wayOf, written } from './testWays';
 import ways from './ways.json';
@@ -27,7 +28,7 @@ it.each(STRETCHES.filter(({ id }) => id === 'train'))('$id, piece $part, leads t
 }, 60_000);
 
 const WAYS: Record<string, Record<string, string>> = ways;
-const NAMES = LEVELS.flatMap((data) => (['calme', 'normal', 'vif'] as const).map((pace) => ({ id: data.id, pace, data })));
+const NAMES = [...LEVELS, music].flatMap((data) => (['calme', 'normal', 'vif'] as const).map((pace) => ({ id: data.id, pace, data })));
 
 /**
  * The whole ways that the robot has found. To search takes minutes, to play again nothing: they are written in ways.json, each level with the engine on which its ways were

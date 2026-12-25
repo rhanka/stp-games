@@ -1,7 +1,7 @@
 import { type Body, carry, fallTo, moveX, riseTo } from './body';
 import { type Level, TILE, tileAt } from './level';
 import { DT, nextDice } from './maths';
-import type { Boxes } from './movers';
+import { type Boxes, BOX } from './movers';
 import { type State, type Thing, thingAt } from './state';
 
 const GRAVITY = 42;
@@ -10,7 +10,7 @@ const LAST = 2.5;
 
 /** The slope under the feet: 1 when it goes down to the right, -1 to the left, 0 when it is flat. */
 function slopeAt(level: Level, { x, y, rider }: Body, { now }: Boxes): number {
-  if (rider >= 0) return -Math.sign(now[rider * 5 + 4]);
+  if (rider >= 0) return -Math.sign(now[rider * BOX + 4]);
   const tile = tileAt(level, Math.floor(x), Math.floor(y - 0.001)) | tileAt(level, Math.floor(x), Math.floor(y + 0.001));
   return tile & TILE.down ? 1 : tile & TILE.up ? -1 : 0;
 }
