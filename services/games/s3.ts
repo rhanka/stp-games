@@ -52,7 +52,7 @@ export function bucketStore(init: BucketInit): Store {
       let next: string | undefined;
       do {
         const text = await (await call('GET', '', { 'list-type': '2', ...(next !== undefined && { 'continuation-token': next }) })).text();
-        if (!text.includes('<ListBucketResult')) throw new Error('Not the list of a store');
+        if (!text.includes('<ListBucketResult') || !text.includes('</ListBucketResult>')) throw new Error('Not the list of a store');
         names.push(...[...text.matchAll(/<Key>([^<]*)<\/Key>/g)].map((found) => found[1])); // our own names have nothing to unescape
         next = /<IsTruncated>true</.test(text) ? /<NextContinuationToken>([^<]+)</.exec(text)![1].replaceAll('&amp;', '&') : undefined;
       } while (next !== undefined);

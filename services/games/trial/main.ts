@@ -7,7 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { headersWithRooms } from '../../../src/pwa/headers';
 import { settingsFrom } from '../settings';
 import { BaseRefused, start } from '../start';
-import { createPeople, type People, withdrawAll } from './people';
+import { createPeople, eraseAgain, erasedIn, type People, withdrawAll } from './people';
 import { addAll, trialPage } from './page';
 import { folderStore } from './store';
 
@@ -47,7 +47,7 @@ const service = await start({
     addAll(people);
     return people;
   },
-  withdrawAll,
+  withdrawAll, erasedIn, eraseAgain,
   tell: (event) => console.log(event),
 }).catch((error: unknown) => {
   if (error instanceof BaseRefused) process.exit(1); // the journal has said it: docs/SERVICE_GAMES.md

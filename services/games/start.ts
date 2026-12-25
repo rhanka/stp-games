@@ -7,27 +7,25 @@ import type { RoomCode } from '../../src/core/net/contract';
 import { pageClock } from '../../src/core/net/wire';
 import type { Accounts } from './accounts';
 import { type AppInit, createApp } from './app';
-import { createCopies, openBase, type Store } from './copies';
+import { createCopies, NoWrite, openBase, type Store, type Tables } from './copies';
 
-export interface StartInit extends Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest' | 'limits'> {
+export interface StartInit extends Tables, Pick<AppInit, 'trial' | 'origin' | 'tell' | 'rest' | 'limits' | 'clock'> {
   /** The file of the base, on its volume. */
   file: string;
   /** A word of the operator: each new one withdraws every yes and every device, once. */
   wayBack?: string;
   store: Store;
   accountsOn(base: DatabaseSync, changed: () => void): Accounts;
-  /** After a copy was put back, or a file that is not proved to be the living one. */
-  withdrawAll(base: DatabaseSync): void;
   /** The script of the rules of the rooms. */
   script: string;
   port: number;
   host: string;
 }
 
-/** The base cannot be opened: other tables, a later version, a damaged file. The journal has said it, in one line. */
+/** The base cannot be opened: other tables, a later version, a damaged file, a volume that takes no write. The journal has said it, in one line. */
 export class BaseRefused extends Error {}
 
-export async function start({ file, wayBack, store, accountsOn, withdrawAll, script, port, host, tell, ...app }: StartInit) {
+export async function start({ file, wayBack, store, accountsOn, withdrawAll, erasedIn, eraseAgain, script, port, host, tell, clock = pageClock, ...app }: StartInit) {
   // Our own rules, which find neither a clock, a network nor a file by name. It is no barrier against foreign code: the rooms of cluster-mesh give them a process.
   // `Uint8Array` is ours, since the rooms accept no bytes of another context.
   const codes = new Script(`${script};rooms`).runInContext(createContext(Object.assign(Object.create(null), { Uint8Array }))) as Record<string, RoomCode>;
@@ -42,13 +40,13 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, scr
       refuse(error);
     }
   };
-  const opened = await openBase(file, store, withdraw, pageClock, wayBack).catch((error: unknown) => {
-    if ((error as { code?: string }).code === 'ERR_SQLITE_ERROR') return refuse(error);
+  const opened = await openBase(file, store, withdraw, clock, wayBack).catch((error: unknown) => {
+    if ((error as { code?: string }).code === 'ERR_SQLITE_ERROR' || error instanceof NoWrite) return refuse(error);
     throw error; // also when another program holds it, or there is no store
   });
   const { base, from } = opened;
   let looks = () => {};
-  const copies = createCopies({ opened, file, store, clock: pageClock, failed: () => tell('copy failed'), late: () => looks() });
+  const copies = createCopies({ opened, file, store, clock, withdrawAll, erasedIn, eraseAgain, failed: () => tell('copy failed'), strange: () => tell('strange name in the bucket'), late: () => looks() });
   let accounts: Accounts;
   try {
     accounts = accountsOn(base, () => {
@@ -59,8 +57,9 @@ export async function start({ file, wayBack, store, accountsOn, withdrawAll, scr
     opened.close();
     return refuse(error);
   }
+  await copies.begin();
   if (from === 'old file' || from === 'copy') tell('every yes withdrawn');
-  const { server, rounds, stop } = createApp({ ...app, accounts, isLate: copies.isLate, doubt: copies.doubt, trust: copies.trust, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
+  const { server, rounds, stop } = createApp({ ...app, clock, accounts, isLate: copies.isLate, doubt: copies.doubt, withdraw: copies.withdraw, arrived: copies.arrived, isWell: () => base.prepare('SELECT mark FROM living').get(), codes, rules: createHash('sha256').update(script).digest('hex'), tell });
   looks = rounds.changed;
   server.listen(port, host);
   await once(server, 'listening');

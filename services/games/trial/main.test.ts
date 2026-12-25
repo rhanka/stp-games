@@ -104,6 +104,34 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
     expect(await friends(await cookieOf('ann', back))).toEqual([]);
     await stop(back);
 
+    // A no that the base cannot take, since another program writes in it, then a kill right after the answer.
+    const held = await begin({ GAMES_WAY_BACK: 'monday' });
+    const [ann3, bob3] = [await cookieOf('ann', held), await cookieOf('bob', held)];
+    await call(ann3, 'connections', { nickname: [11, 1] });
+    await answer(bob3, true);
+    expect(await friends(ann3)).toEqual(['bob yes']);
+    const writing = new DatabaseSync(file);
+    for (const busy of ['BEGIN; SELECT * FROM person', 'BEGIN IMMEDIATE', 'BEGIN EXCLUSIVE']) { // somebody who reads or writes for a second: a no waits, and nobody loses anything
+      writing.exec(busy);
+      setTimeout(() => writing.exec('ROLLBACK'), 1000);
+      expect((await answer(bob3, false, 'ann'))?.status, busy).toBe(204);
+      expect(await friends(ann3)).toEqual([]);
+      await call(ann3, 'connections', { nickname: [11, 1] });
+      expect((await answer(bob3, true))?.status, busy).toBe(204);
+      expect(await friends(ann3)).toEqual(['bob yes']);
+    }
+    writing.exec('BEGIN IMMEDIATE'); // and longer than `BUSY`
+    const lost = await answer(bob3, false, 'ann');
+    held.child.kill('SIGKILL');
+    expect([lost?.status, await lost?.text()]).toEqual([503, expect.stringContaining('This counts')]);
+    await once(held.child, 'exit');
+    writing.exec('ROLLBACK');
+    writing.close();
+    const after = await begin({ GAMES_WAY_BACK: 'monday' });
+    expect(after.said).toContain('every yes withdrawn');
+    expect(await friends(await cookieOf('ann', after))).toEqual([]);
+    await stop(after);
+
     // On line, as on Saturday: every setting from a variable, the copies in a bucket, and a journal without the secret.
     const bucket = await startBucket();
     try {
@@ -143,9 +171,9 @@ it('keeps a no whose answer has just left, and the other yes too, when it is kil
       expect((await once(onLine.child, 'close'))[0]).toBe(0);
       expect(onLine.heard.out).toBe('started\nstopped\n');
       for (const hidden of [secret, EXAMPLE.key]) expect(onLine.heard.error).not.toContain(hidden);
-      expect(readdirSync(volume).sort()).toEqual(['families.sqlite', 'families.sqlite.lock']);
+      expect(readdirSync(volume).sort()).toEqual(['families.sqlite', 'families.sqlite.lock', 'families.sqlite.sure']);
       expect(beside()).toEqual(before); // the folder of the program can be read only
-      expect([...bucket.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+      expect([...bucket.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']);
       expect(bucket.asked.has('DELETE')).toBe(false);
     } finally {
       bucket.stop();

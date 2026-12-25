@@ -61,8 +61,18 @@ After **any** return of this volume to an older state: see « The volume comes b
 - `/rooms/ws` is a WebSocket that stays open for hours. The server sends a ping every 20 s, and ends a connection that has not answered the next time: any proxy that waits 60 s
   is right. After a cut the page comes back by itself, and finds its
   round again within ten minutes. The rounds are in memory: a start of the program ends those of before.
-- The journal has five lines and no others: `started`, `stopped`, `request failed`, `copy failed`, `every yes withdrawn`. No person, address or room is ever in it. `copy failed` more
-  than a few minutes in a row: look at the bucket and its key.
+- The journal has these lines and no others. No person, address or room is ever in it.
+
+| Line | What it says |
+| --- | --- |
+| `started`, `stopped` | the port is open; an ordinary stop is over |
+| `request failed` | an answer was `503`: the base or the accounts have failed |
+| `copy failed` | the bucket has not taken a mark or a copy, or has not given its list. More than a few minutes in a row: look at the bucket and its key |
+| `every yes withdrawn` | every agreement has to be given again, and every device opened again |
+| `base refused` | no start: see « The bucket » |
+| `a no is not kept` | see « The volume takes no write » |
+| `strange name in the bucket` | at a start, `marks/erased/` has a name that is not an id: a console has written the folder itself, for instance. It is left alone, and the others are read. Take it away when you can |
+| `too many noes` | one device has said more noes than its limit: those were refused with `429`. Once a minute at most |
 
 ## What 503 means
 
@@ -79,23 +89,53 @@ the site has to, on the day when these pages open. Not verified on such a device
 
 | Prefix | What is there | Expires |
 | --- | --- | --- |
-| `copies/` | `copies/<13 digits>.sqlite`: the whole base. Two seconds after a change, one minute apart at least, and at least once a day | yes, before seven days. Versions of the files too, if the bucket keeps any |
+| `copies/` | `copies/<13 digits>.sqlite`: the whole base. At each start, two seconds after a change, one minute apart at least, and at least once a day | yes, before seven days. Versions of the files too, if the bucket keeps any |
 | `marks/` | `marks/living`, the mark of the last change, and `marks/last-copy`, which says once that a stop was an ordinary one. No person in them | **never** |
+| `marks/erased/` | an empty file for each person who was erased. Its name is an id that was drawn: it says nothing of anyone | **never** |
 
 The program deletes nothing in the bucket. It needs no copy to start while its base is there. Without a base it takes the last copy; without either, it starts empty.
 While the service runs and the bucket does not answer, a no always applies at once. Nine seconds after the first change that the bucket has not had, whatever this change is, no
 agreement is in force: the rounds end with « La partie est terminée. », a friend who is asked cannot play for the moment, and
 what would write waits (`503`: a yes, a new request, a sign-in, a new device or player). Only a no and what closes are taken: refuse, cancel, erase, detach, sign out. To look goes on.
 It tries again every five seconds. Once the bucket has the changes, the agreements are in force again by themselves; a round that ended stays ended, and the players begin another one.
-If the base itself takes nothing (its volume is full, read only or broken), a no answers `503` with its own words, and the journal says `request failed`. From then on every round ends, no
-agreement is in force and no yes is taken, for anybody. The service keeps this no in memory, tries it again every five seconds, and all opens again once each one is written. To erase
-somebody has to be asked again: the code of the parent is not kept. If the program stops before that,
-its next start asks every agreement again. Give the volume some room.
-If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start.
+If the bucket does not answer at the start: with a base, the service starts, and every yes and every device is withdrawn; without one, it refuses to start. Nobody plays at a distance
+before the whole list of `marks/erased/` was read, page after page.
 
-If the journal says `base refused` and the program ends with the code 1, the base cannot be opened: a later version has written it, its tables are others, or its file is damaged. Nothing was
-taken out of it. Put back the archive that wrote it, or see « To go back ». A new archive opens the bases of the one before: each change of a table brings its own step.
+If the journal says `base refused` and the program ends with the code 1, the base cannot be opened: a later version has written it, its tables are others, its file is damaged, or its volume takes no write. Nothing was
+taken out of it. If the volume is full or read only, put that right first. Otherwise put back the archive that wrote it. A new archive opens the bases of the one before: each change of a table brings its own step.
 One exception: the made-up people have tables of their own, and the real accounts never start on them.
+
+## Whoever was erased does not come back
+
+An erasure writes the id of the person in the base, in the same go. The service then puts the empty file `marks/erased/<id>` in the bucket, and tries again every five seconds until it is
+there; only then the base forgets the id. The adult reads that it is done (`204`) once it has arrived. After five seconds, or at once if the bucket refuses, the answer is `202`: « C’est effacé du jeu. Le service finit le reste dès
+qu’il peut. » Each start reads all these names and erases these people again, before `started`, whatever base or copy it has found. Then it makes a new copy at once; none leaves before.
+**Whoever can write in `marks/erased/` can erase anybody**: only the key of the service writes there.
+**Never empty `marks/erased/`.**
+
+What it does not cover: the volume is lost while the bucket is away, before the file has arrived. Nothing outside the volume knows of the erasure, and the person is there again, without
+any agreement. The adult has then read `202`, never `204`: they have to erase again.
+
+## The volume takes no write
+
+It is full, read only or broken, or another program keeps the base busy for more than two seconds, and somebody says no, detaches a device, signs out, or erases a person. The answer is `503`, and the journal says `request failed`. From then on every round ends, no
+agreement is in force and no yes is taken, for anybody. The service tries the base every five seconds. As soon as it takes a write, **every** yes and every device is withdrawn, the journal
+says `every yes withdrawn`, and all opens again. An erasure has to be asked again. Give the volume some room.
+
+If the program stops before that, its next start withdraws everything. It knows it from one of three places: `families.sqlite.sure`, a small file beside the base that is there beforehand and
+is written over, which a full volume still takes; the base itself; the bucket, with a mark that the base has not. Whoever says no reads that it counts only once one of them has it. Before
+that, an adult reads « Réessayez dans quelques minutes. », and a child « Réessaie dans un moment. ». **Do not open the base by hand while the service runs: read a copy.** 
+
+The file `families.sqlite.sure` names its base, and says `sure` while this base has all that was asked of it. At a start, if it is not there, is empty, was cut, says `doubt`, or names
+another base, every yes and every device is withdrawn, and the journal says `every yes withdrawn`. Never delete it alone.
+
+**What is left**: none of the three takes it, the journal says `a no is not kept`, and the program stops before `every yes withdrawn` comes after this line. The next start is refused as long as the
+volume takes no write. Once it does, this start would bring back the agreement that was refused. So read the journal of before **before the volume is put right**, and if this line is there without `every yes
+withdrawn` after it, start with a word that was never used in `GAMES_WAY_BACK`.
+
+What proves it: `services/games/failures.test.ts`, on each push, has each place that takes nothing, with a no and with an erasure, then what a kill leaves; there a full volume is imitated. Tried once by hand,
+on 24 December 2026: the built program with the made-up people, its base and its copies on a volume of 1 MB in memory that was really full, a no, a kill right after the answer, a start that is
+refused, then some room and a start that withdraws everything. Not tried: the volume of the cluster when it is full, one that is really read only, a power cut.
 
 ## From the made-up people to the real accounts
 
@@ -158,6 +198,9 @@ These commands were not tried yet: Monday 28 December.
 
 ## To go back
 
+**Never go back to an older archive on the same base once a newer one has changed its tables**: the older one refuses it, on purpose (`base refused`). Copies from before that change are the only way, and
+they give back older people without the last ones.
+
 Rule: a way back withdraws every yes and every device. The people stay; the adults sign in and agree again.
 
 1. Stop the service and wait for its end: `stopped` in the journal, no instance left.
@@ -168,7 +211,7 @@ Rule: a way back withdraws every yes and every device. The people stay; the adul
 
 The older version must be one that knows `GAMES_WAY_BACK`: every archive of the CI does. If it does not start because a later version has written the base, delete
 `families.sqlite` with the service stopped, and put there, under this name, a copy from before the change. Only the base changes hands, never `marks/`.
-The same steps serve for damaged data. A copy withdraws everything by itself, but do step 3 all the same: the last copy of an ordinary stop comes back whole.
+The same steps serve for damaged data. Whoever was erased since is erased again at the start. A copy withdraws everything by itself, but do step 3 all the same: the last copy of an ordinary stop comes back whole.
 
 What proves it here, on each push and with Node 26: `services/games/trial/main.test.ts` starts the program as it is built, says a no, kills it right after the answer, starts it again,
 then does steps 1, 3 and 4. `services/games/copies.test.ts` has every other case of a copy, an older file and a bucket that is away; `copies.disk.test.ts` the order of what reaches the disk. An older archive on the real volume is not

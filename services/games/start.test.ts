@@ -13,7 +13,7 @@ import { buildRules } from '../../src/shell/build/rules';
 import { AGAIN, SILENT } from './copies';
 import { LATE } from './s3';
 import { BaseRefused, start } from './start';
-import { createPeople, type People, withdrawAll } from './trial/people';
+import { createPeople, eraseAgain, erasedIn, type People, withdrawAll } from './trial/people';
 import { memoryStore } from './trial/store';
 
 it('holds a round with the rules as they are built', async () => {
@@ -23,7 +23,7 @@ it('holds a round with the rules as they are built', async () => {
   let people!: People;
   const store = memoryStore();
   const service = await start({
-    trial: true, origin, port: 0, host: '127.0.0.1', script, store, withdrawAll, tell() {},
+    trial: true, origin, port: 0, host: '127.0.0.1', script, store, withdrawAll, erasedIn, eraseAgain, tell() {},
     file: join(folder, 'games.sqlite'),
     accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
@@ -48,7 +48,7 @@ it('holds a round with the rules as they are built', async () => {
     await service.stop();
     rmSync(folder, { recursive: true });
   }
-  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+  expect([...store.held.keys()].map((name) => name.replace(/\d+/, 'time')).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']); // one copy at the start, one at the stop
 });
 
 it('closes the rounds nine seconds after a change that the store has not had, and opens them again once it answers', async () => {
@@ -56,7 +56,7 @@ it('closes the rounds nine seconds after a change that the store has not had, an
   const store = memoryStore();
   let people!: People;
   const service = await start({
-    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, tell() {},
+    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain, tell() {},
     file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   try {
@@ -99,7 +99,7 @@ it('does not bring back what a no has ended when the program stops before its ba
   const origin = 'http://games.test';
   let people!: People;
   const begin = () => start({
-    trial: true, origin, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, tell() {},
+    trial: true, origin, port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain, tell() {},
     file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   const first = await begin();
@@ -126,7 +126,7 @@ it('opens a base of before as it is, and refuses in one line one that it cannot 
   const file = join(folder, 'games.sqlite');
   const tell = vi.fn();
   const begin = (accountsOn: Parameters<typeof start>[0]['accountsOn'], store = memoryStore(), withdraw: (base: DatabaseSync) => void = withdrawAll) => start({
-    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', file, store, withdrawAll: withdraw, tell, accountsOn,
+    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', file, store, withdrawAll: withdraw, erasedIn, eraseAgain, tell, accountsOn,
   });
   const said = () => tell.mock.calls.splice(0).flat();
   try {
@@ -160,7 +160,7 @@ it('never starts the real accounts on the base of the made-up people, nor on its
   const folder = mkdtempSync(join(tmpdir(), 'games-'));
   const store = memoryStore();
   const tell = vi.fn();
-  const init = { trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', store, tell } as const;
+  const init = { trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = {}', store, erasedIn, eraseAgain, tell } as const;
   const said = () => tell.mock.calls.splice(0).flat();
   // The real accounts have a table of the same name with other columns, and make their tables before they withdraw.
   const realTables = (base: DatabaseSync) => {
@@ -207,12 +207,12 @@ it('says that it has stopped only once the last copy and its token are in the st
   const store = memoryStore();
   const seen: string[][] = [];
   const service = await start({
-    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll,
+    trial: true, origin: 'http://games.test', port: 0, host: '127.0.0.1', script: 'var rooms = { game: {} }', store, withdrawAll, erasedIn, eraseAgain,
     file: join(folder, 'games.sqlite'), accountsOn: createPeople,
     tell: (event) => seen.push([event, ...store.held.keys()].map((name) => name.replace(/\d+/, 'time'))),
   });
   await service.stop();
   rmSync(folder, { recursive: true });
   expect(seen.map(([event]) => event)).toEqual(['started', 'stopped']);
-  expect(seen[1].slice(1).sort()).toEqual(['copies/time.sqlite', 'marks/last-copy', 'marks/living']);
+  expect(seen[1].slice(1).sort()).toEqual(['copies/time.sqlite', 'copies/time.sqlite', 'marks/last-copy', 'marks/living']);
 });

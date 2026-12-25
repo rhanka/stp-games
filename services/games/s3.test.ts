@@ -37,6 +37,22 @@ it('writes, reads and lists every copy, page after page', async () => {
   expect(Buffer.from(await store.get('marks/living')).toString()).toBe('two');
 });
 
+it('gives 1001 names, and nothing at all when a page is missing or cut', async () => {
+  const { endpoint, held } = await bucket();
+  for (let at = 0; at < 1001; at++) held.set(`marks/erased/${String(at).padStart(16, '0')}`, Buffer.alloc(0));
+  const store = bucketStore({ ...EXAMPLE, endpoint, bucket: 'games' });
+  expect(await store.list()).toEqual([...held.keys()].sort());
+  await store.put('marks/erased/an-id-of-16-char', new Uint8Array()); // of 0 byte
+  expect((await store.list()).length).toBe(1002);
+  const names = '<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>marks/living</Key></Contents>';
+  for (const text of [names, `${names}</ListBucketResult>`, `${names}<NextContinuationToken>2</NextContinuationToken></ListBucketResult>`]) {
+    const cut = createServer(({ url }, response) => response.writeHead(url!.includes('continuation') ? 500 : 200).end(text)).listen(0, '127.0.0.1');
+    stops.push(() => cut.close());
+    await once(cut, 'listening');
+    await expect(bucketStore({ ...EXAMPLE, endpoint: `http://127.0.0.1:${(cut.address() as AddressInfo).port}`, bucket: 'games' }).list()).rejects.toThrow();
+  }
+});
+
 it('takes no refusal, and no other page, for an answer', async () => {
   const { endpoint } = await bucket();
   const store = bucketStore({ ...EXAMPLE, endpoint, bucket: 'games' });

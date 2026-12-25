@@ -3,12 +3,13 @@
 // - Each copy says in its own file that it is one, and the living base never does. A start on a copy withdraws everything, except on the last copy of an ordinary stop: a token in
 //   the store names it by its digest, and any start uses the token up.
 // - Nothing is ever deleted here: the store lets the copies expire after seven days by itself, whoever was erased with them, and keeps the marks.
+// - Whoever was erased has a mark for ever, `marks/erased/<id>`, an id that was drawn and says nothing of anyone. Each start reads them all and erases these people again.
 // - Each change draws a mark, kept in the base, then in the store. At the start, a base whose mark is not the one of the store withdraws everything: a volume was set back.
 //   So a hard stop on the living base withdraws nothing, unless it falls in the middle of a writing, between the two writings of a mark, or while the store is away: then every agreement is asked again.
 //   What this cannot see: a volume set back to a moment whose mark the store still has. Only « delete the base first », in docs/SERVICE_GAMES.md, covers it.
 // One program alone holds a base: the start is refused while another one has it.
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, ftruncateSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { type Clock, pageClock } from '../../src/core/net/wire';
@@ -25,11 +26,15 @@ export const QUIET = 2000; // milliseconds after a write: several of them make o
 export const PACE = 60_000; // between two copies, whatever is written, and after a failure
 export const AGAIN = 5000; // a mark that has not reached the store
 export const SILENT = 10_000; // a store that does not answer
+export const ANSWER = 5000; // how long an erasure waits for its mark before it is answered
 export const EVERY = 23 * 3_600_000; // the oldest that the last copy can be while the service runs: under a day, with an hour to try again
 type From = 'file' | 'old file' | 'last copy' | 'copy' | 'nothing';
 const LIVING = 'marks/living';
 const TOKEN = 'marks/last-copy';
 const USED = 'used';
+const ERASED = 'marks/erased/';
+/** The form that the accounts give to an id. One other name would make them refuse the whole list, and anything can be in a bucket: some consoles write the name of the folder alone. */
+const ID = /^[\w-]{16}$/;
 const NAME = /^copies\/(\d{13})\.sqlite$/;
 
 const inTime = <T>(clock: Clock, work: Promise<T>): Promise<T> => new Promise((done, failed) => {
@@ -39,9 +44,12 @@ const inTime = <T>(clock: Clock, work: Promise<T>): Promise<T> => new Promise((d
 
 const digestOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+/** Milliseconds: somebody who reads the base by hand, or another program that writes in it, makes it busy for a moment. That is no refusal. The whole service waits meanwhile. */
+export const BUSY = 2000;
+
 /** A write is on the disk when it answers, the end of its journal included. */
 function openFile(file: string): DatabaseSync {
-  const base = new DatabaseSync(file);
+  const base = new DatabaseSync(file, { timeout: BUSY });
   base.exec('PRAGMA journal_mode = DELETE; PRAGMA synchronous = EXTRA'); // never a -wal, whatever the file says
   return base;
 }
@@ -70,14 +78,50 @@ function wordOf(base: DatabaseSync): string | undefined {
   return base.prepare('SELECT word FROM way_back').get()?.word as string | undefined;
 }
 
-/** What a base that is gone has left would be read into the next one. `.doubt` is ours. */
-const BESIDE = ['-journal', '-wal', '-shm', '.doubt'];
+/** What a base that is gone has left would be read into the next one. */
+const BESIDE = ['-journal', '-wal', '-shm'];
 const clear = (file: string) => { for (const left of BESIDE) rmSync(`${file}${left}`, { force: true }); };
 
 function sync(path: string): void {
   const opened = openSync(path, 'r');
   fsyncSync(opened);
   closeSync(opened);
+}
+
+/** The base, or its volume, takes no write: a start on it could keep no no. */
+export class NoWrite extends Error {}
+
+/**
+ * Beside the base, a file that is there beforehand and is written over at the same length: a full volume still takes it. It says `sure` while the base has all that was asked of it, and
+ * which base that is. No file, an empty one, one that was cut, or the one of another base proves nothing, and the start withdraws everything.
+ */
+function noteSure(file: string, id: string | null): void {
+  const name = `${file}.sure`;
+  const isNew = !existsSync(name);
+  try {
+    const opened = openSync(name, isNew ? 'w' : 'r+', 0o600);
+    try {
+      writeSync(opened, `${id === null ? 'doubt' : 'sure '} ${id ?? '-'.repeat(36)}`, 0);
+      ftruncateSync(opened, 42); // whatever somebody has put there
+      fsyncSync(opened);
+    } finally {
+      closeSync(opened);
+    }
+    if (isNew) sync(dirname(file));
+  } catch (cause) {
+    throw new NoWrite('The volume takes no write', { cause });
+  }
+}
+function sureOf(file: string): string | null {
+  try {
+    return /^sure  ([\da-f-]{36})$/.exec(readFileSync(`${file}.sure`, 'latin1'))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+function idOf(base: DatabaseSync): string | undefined {
+  base.exec('CREATE TABLE IF NOT EXISTS beside (id TEXT NOT NULL)');
+  return base.prepare('SELECT id FROM beside').get()?.id as string | undefined;
 }
 
 /** The file beside the base takes its place, with all that was done in it, in one go: a stop before or after leaves the one or the other. */
@@ -116,6 +160,16 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       withdrawAll(base);
       base.exec('DELETE FROM way_back'); // after the withdrawal: a stop between the two withdraws once more
       base.prepare('INSERT INTO way_back VALUES (?)').run(wayBack);
+    }
+    try { // the last step: all that had to be withdrawn is
+      markOf(base);
+      base.exec('UPDATE living SET mark = mark'); // a base that is read only stops here
+      const id = found === 'file' ? idOf(base)! : randomUUID();
+      if (idOf(base) !== id) base.exec(`BEGIN; DELETE FROM beside; INSERT INTO beside VALUES ('${id}'); COMMIT`);
+      noteSure(file, id);
+    } catch (error) {
+      base.close();
+      throw error;
     }
     const from: From = isAsked && found !== 'nothing' ? 'old file' : found;
     return {
@@ -157,12 +211,10 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
     if (!existsSync(file)) clear(file);
     const token = await takeToken(store, clock);
     if (existsSync(file)) {
-      // A write that was cut has left it, or another base: SQLite reads it into this one, its mark included, and nothing is proved.
-      const isAlone = !BESIDE.some((left) => existsSync(`${file}${left}`));
-      if (!isAlone) { // to open the base takes the journal away: a start that dies before the withdrawal leaves this to the next one
-        writeFileSync(`${file}.doubt`, '');
-        sync(dirname(file));
-      }
+      // A write that was cut has left something beside it, or another base: SQLite reads it into this one, its mark included, and nothing is proved.
+      const id = sureOf(file);
+      let isProved = id !== null && !BESIDE.some((left) => existsSync(`${file}${left}`));
+      if (!isProved) noteSure(file, null); // to open the base takes the journal away: a start that dies before the withdrawal leaves this to the next one
       const base = openFile(file);
       if (isCopy(base)) { // somebody has put it there
         base.prepare('VACUUM INTO ?').run(part);
@@ -170,13 +222,13 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
         bringBack(true);
         return opened('copy', token.isLeft);
       }
-      const mark = token.isLeft || !isAlone ? null : await inTime(clock, store.get(LIVING)).then((bytes) => Buffer.from(bytes).toString(), () => null); // missing, or silent
+      if (isProved && idOf(base) !== id) {
+        isProved = false;
+        noteSure(file, null);
+      }
+      const mark = token.isLeft || !isProved ? null : await inTime(clock, store.get(LIVING)).then((bytes) => Buffer.from(bytes).toString(), () => null); // missing, or silent
       if (mark !== null && markOf(base) === mark) return opened('file', false, base);
       withdrawAll(base);
-      if (!isAlone) {
-        rmSync(`${file}.doubt`);
-        sync(dirname(file));
-      }
       return opened('old file', token.isLeft, base);
     }
     let isLast = true;
@@ -200,22 +252,39 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
   }
 }
 
-interface CopiesInit {
+/** What the tables of the accounts do for the copies. */
+export interface Tables {
+  /** Every yes and every device, at once. */
+  withdrawAll(base: DatabaseSync): void;
+  /** The ids of those who were erased from this base, and whose mark is still to be put in the store. */
+  erasedIn(base: DatabaseSync): string[];
+  /** For ids whose mark is in the store, and for no other: erases whoever of them is there, and the base forgets the id. */
+  eraseAgain(base: DatabaseSync, ids: string[]): void;
+}
+
+interface CopiesInit extends Tables {
   opened: Opened;
   file: string;
   store: Store;
   clock: Clock;
   failed(): void;
+  /** The store has a name that is not ours, among those who were erased. It is left alone. */
+  strange?(): void;
   /** The oldest change that the store has not had is `LATE` old: `isLate` is true from now on, until none is that old. */
   late?(): void;
 }
 
 /** Marks each change, and copies the base a little after. What fails stops nobody, and is tried again. */
-export function createCopies({ opened, file, store, clock, failed, late = () => {} }: CopiesInit) {
+export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, strange = () => {}, late = () => {} }: CopiesInit) {
   const { base, from } = opened;
   let { isTokenLeft } = opened;
   let mark = markOf(base);
   let sent = from === 'file' ? mark : undefined; // the one that the store has
+  let isBegun = false;
+  /** Whether everybody whom the store says erased is erased here too. Until then nobody plays. */
+  let isRead = false;
+  let changes = 0;
+  let arrivedOf = 0; // how many of these changes the store has had
   let sending = false;
   let sends = Promise.resolve();
   let cancelSend = () => {};
@@ -238,17 +307,34 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
   /** One at a time, and the last one only: many changes at once cost two writes in the store. */
   const send = (): Promise<void> => {
     cancelSend();
-    if (sending) return sends;
+    if (sending || !isBegun) return sends;
     sending = true;
     sends = (async () => {
       try {
         if (isTokenLeft) await inTime(clock, store.put(TOKEN, Buffer.from(USED)));
         isTokenLeft = false;
-        while (sent !== mark) {
-          const own = mark!;
+        if (!isRead) {
+          const names = (await inTime(clock, store.list())).filter((name) => name.startsWith(ERASED)).map((name) => name.slice(ERASED.length));
+          const ids = names.filter((id) => ID.test(id));
+          if (ids.length < names.length) strange();
+          eraseAgain(base, ids);
+          isRead = true;
+          hurry();
+        }
+        for (let own: string | undefined; sent !== mark || own === undefined;) {
+          own = mark!;
+          const of = changes;
           next = null;
+          for (const id of erasedIn(base)) {
+            await inTime(clock, store.put(`${ERASED}${id}`, new Uint8Array()));
+            try {
+              eraseAgain(base, [id]);
+            } catch { /* the base takes nothing: the same mark is put once more later, and changes nothing */ }
+          }
+          if (sent === own) break;
           await inTime(clock, store.put(LIVING, Buffer.from(own)));
           sent = own;
+          arrivedOf = of;
           arrived();
         }
       } catch {
@@ -264,6 +350,7 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
   let isDoubted = false;
   const renew = () => {
     mark = randomUUID();
+    changes++;
     try {
       keep.run(isDoubted ? '' : mark);
     } finally {
@@ -307,7 +394,8 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
       clear(part);
     }
   };
-  const run = () => (running ??= copy().catch(() => {
+  /** None before the list of those who were erased is read: one of them could be in it. `hurry` comes then. */
+  const run = () => (!isRead ? Promise.resolve() : running ??= copy().catch(() => {
     changed = true;
     failed();
   }).then(() => {
@@ -322,9 +410,12 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
       void run();
     });
   };
-  void inTime(clock, store.list()).then((names) => Math.max(-Infinity, ...names.map((name) => Number(NAME.exec(name)?.[1] ?? -Infinity))), () => -Infinity).then((newest) => {
-    if (last === -Infinity) daily(newest);
-  });
+  /** The first copy of this start: at once, and whatever the last one was. */
+  const hurry = () => {
+    cancelCopy?.();
+    cancelCopy = null;
+    void run();
+  };
   const noteChange = () => {
     renew();
     plan();
@@ -332,15 +423,43 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
   return {
     /** After each write, in the same turn. */
     changed: noteChange,
-    /** The base lacks something that was asked of it: whatever stops the program now, the next start asks every agreement again. Until `trust`. */
-    doubt() {
+    /** Once the accounts have their tables, and before anybody comes in. A store that does not answer now is asked again. */
+    begin(): Promise<void> {
+      isBegun = true;
+      return send();
+    },
+    /** Whether the store has, before `ANSWER`, the marks of all that is written now. */
+    async arrived(): Promise<boolean> {
+      const own = changes;
+      let cancel = () => {};
+      await Promise.race([send(), new Promise<void>((done) => { cancel = clock.after(ANSWER, done); })]);
+      cancel();
+      return arrivedOf >= own;
+    },
+    /**
+     * The base lacks something that was asked of it: whatever stops the program now, the next start asks every agreement again, until `withdraw`. True once one place says so for good:
+     * the file beside the base, the base itself, or the store with a mark that the base has not.
+     */
+    async doubt(): Promise<boolean> {
       isDoubted = true;
+      let isKept = false;
+      try {
+        noteSure(file, null);
+        isKept = true;
+      } catch { /* the volume is read only, or broken */ }
       try {
         renew();
-      } catch { /* the store has the new mark, and the base has not: that is what it is for */ }
+        isKept = true;
+      } catch { /* the base has not the new mark, that is on its way to the store */ }
+      if (isKept) return true;
+      const own = changes;
+      await send();
+      return arrivedOf >= own;
     },
-    /** Throws, and changes nothing, as long as the base takes nothing. */
-    trust() {
+    /** Every yes and every device, at once. Throws as long as the base takes nothing: the doubt stays. */
+    withdraw() {
+      withdrawAll(base);
+      noteSure(file, idOf(base)!);
       isDoubted = false;
       try {
         noteChange();
@@ -349,7 +468,7 @@ export function createCopies({ opened, file, store, clock, failed, late = () => 
         throw error;
       }
     },
-    isLate: () => isLate,
+    isLate: () => isLate || !isRead,
     /** An ordinary stop, once nothing is written any more: the last mark, the last copy, then the token that names this copy. */
     async stop() {
       isStopped = true;

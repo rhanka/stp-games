@@ -34,6 +34,10 @@ export function withdrawAll(base: DatabaseSync): void {
   base.exec('UPDATE request SET open = 0; DELETE FROM session;');
 }
 
+/** Nobody is erased here: the made-up people stay. */
+export const erasedIn = (): string[] => [];
+export const eraseAgain = (): void => {};
+
 /** `changed` is called after each write. */
 export function createPeople(base: DatabaseSync, changed: () => void = () => {}, now: () => number = Date.now) {
   base.exec(TABLES);

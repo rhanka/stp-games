@@ -1,10 +1,10 @@
 // What reaches the disk, and in which order, when a copy takes the place of the base.
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCopies, openBase } from './copies';
-import { createPeople, withdrawAll } from './trial/people';
+import { createPeople, eraseAgain, erasedIn, withdrawAll } from './trial/people';
 import { memoryStore } from './trial/store';
 
 const done = vi.hoisted(() => [] as string[][]);
@@ -36,8 +36,9 @@ it('is whole on the disk before it takes the place, beside the base, the folder 
   const file = join(folder, 'games.sqlite');
   const store = memoryStore();
   const first = await openBase(file, store, withdrawAll);
-  const copies = createCopies({ opened: first, file, store, clock: { now: () => 1, after: () => () => {} }, failed() {} });
+  const copies = createCopies({ withdrawAll, erasedIn, eraseAgain, opened: first, file, store, clock: { now: () => 1, after: () => () => {} }, failed() {} });
   const people = createPeople(first.base, copies.changed);
+  await copies.begin();
   const ann = people.addPerson('adult', [10, 0]);
   await copies.stop();
   rmSync(file);
@@ -48,14 +49,16 @@ it('is whole on the disk before it takes the place, beside the base, the folder 
   const again = await openBase(file, store, withdrawAll);
   const part = done.find(([what]) => what === 'renamed')![1];
   expect([dirname(part), basename(part)]).toEqual([folder, 'games.sqlite.part']); // the same folder is the same volume
-  expect(done).toEqual([['on the disk', part], ['renamed', part, file], ['on the disk', folder]]);
+  expect(done).toEqual([['on the disk', part], ['renamed', part, file], ['on the disk', folder], ['on the disk', `${file}.sure`]]);
   expect(left.map(existsSync)).toEqual([false, false, false]);
   expect(temporary.filter(existsSync).map((path) => basename(path))).toEqual(['', '-journal', '-wal', '-shm'].map((end) => `games.sqlite.copy${end}`)); // read by nobody before the next copy
   expect(again.base.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'delete' }); // the living base never has a -wal or a -shm
   expect(again.base.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' });
   expect(createPeople(again.base).has(ann)).toBe(true);
   again.base.exec('PRAGMA journal_mode = WAL'); // whoever did it, the next start puts it right, and the copy is whole
-  await createCopies({ opened: again, file, store, clock: { now: () => 2, after: () => () => {} }, failed() {} }).stop();
+  const next = createCopies({ withdrawAll, erasedIn, eraseAgain, opened: again, file, store, clock: { now: () => 2, after: () => () => {} }, failed() {} });
+  await next.begin();
+  await next.stop();
   expect(temporary.filter(existsSync)).toEqual([]);
   const last = await openBase(file, store, withdrawAll);
   expect(last.base.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'delete' });
@@ -73,6 +76,18 @@ it('is whole on the disk before it takes the place, beside the base, the folder 
   writeFileSync(`${file}-journal`, 'of the old base');
   done.length = 0;
   const doubted = await openBase(file, store, withdrawAll);
-  expect([doubted.from, existsSync(`${file}.doubt`), done]).toEqual(['old file', false, [['on the disk', folder], ['on the disk', folder]]]);
+  expect([doubted.from, done]).toEqual(['old file', [['on the disk', `${file}.sure`], ['on the disk', `${file}.sure`]]]);
+
+  // A no that the base cannot write: it is on the disk before anybody is answered. The file has its whole length from the first start, and its folder too is on the disk then.
+  const noted = createCopies({ withdrawAll, erasedIn, eraseAgain, opened: doubted, file, store, clock: { now: () => 3, after: () => () => {} }, failed() {} });
+  const { size } = statSync(`${file}.sure`);
+  done.length = 0;
+  const kept = noted.doubt();
+  expect(done[0]).toEqual(['on the disk', `${file}.sure`]);
+  expect([await kept, statSync(`${file}.sure`).size]).toEqual([true, size]);
   doubted.close();
+  rmSync(`${file}.sure`);
+  done.length = 0;
+  (await openBase(file, store, withdrawAll)).close();
+  expect(done.slice(0, 2)).toEqual([['on the disk', `${file}.sure`], ['on the disk', folder]]);
 });

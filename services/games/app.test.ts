@@ -17,7 +17,7 @@ import { createApp } from './app';
 import { AGAIN } from './copies';
 import { TIMES } from './rounds';
 import { trialPage } from './trial/page';
-import { createPeople } from './trial/people';
+import { createPeople, withdrawAll } from './trial/people';
 
 const ORIGIN = 'http://games.test';
 const HOUR = 3_600_000;
@@ -374,12 +374,12 @@ it('lets one device write at a pace, and another one all the same', async () => 
   expect([(await call(first, '/api/games/v1/friends')).status, await wish(second)]).toEqual([200, 204]);
 });
 
-it.each(['the call of the accounts', 'the page of the trial'])('ends every round for a no by %s that the base cannot write, keeps it, and writes it once the base can', async (way) => {
+it.each(['the call of the accounts', 'the page of the trial'])('ends every round for a no by %s that the base cannot write, and withdraws everything once the base can', async (way) => {
   const { clock, run } = createSimulator({ codes: {} });
   const page = trialPage({ people: () => people, secret: 'a secret', origin: ORIGIN });
   let tables!: DatabaseSync;
-  const trust = () => tables.exec('UPDATE request SET open = open');
-  const { people, rounds, call, answer, told, ann, bob, lea, noe, ...rest } = await start({ clock, rest: page, trust });
+  let isKept = false;
+  const { people, rounds, call, answer, told, playersOf, ann, bob, lea, noe, ...rest } = await start({ clock, rest: page, doubt: async () => isKept, withdraw: () => withdrawAll(tables) });
   ({ tables } = rest);
   people.ask(lea, noe);
   for (const adult of [ann, bob]) answer(adult, true);
@@ -391,85 +391,113 @@ it.each(['the call of the accounts', 'the page of the trial'])('ends every round
   const say = async (adult: string, yes: boolean) => {
     const { request, child } = people.asked(adult)[0];
     const said = { request, child: child.id };
-    return (await (way === 'the page of the trial'
+    const response = await (way === 'the page of the trial'
       ? post(`${door}; ${cookies[adult]}`, '/trial', new URLSearchParams({ ...said, yes: yes ? 'yes' : 'no' }))
-      : post(cookies[adult], '/api/games/v1/connections/answer', JSON.stringify({ ...said, yes })))).status;
+      : post(cookies[adult], '/api/games/v1/connections/answer', JSON.stringify({ ...said, yes })));
+    return [response.status, /counts/.test(await response.text())];
   };
   expect([mayPlay(), rounds.count().rounds]).toEqual([true, 1]);
+  const places = await Promise.all([takePlace(playersOf(people.open(lea)), 'aligne-4', noe, pageClock), takePlace(playersOf(people.open(noe)), 'aligne-4', lea, pageClock)]);
+  const seats = places.map((place) => createSeat({ connect: place!.connect }));
+  await until(() => seats.every((seat) => seat.table.value?.here === 3));
   tables.exec('PRAGMA query_only = ON'); // the volume is full, or read only
-  expect(await say(bob, false)).toBe(503);
-  expect([rounds.count().rounds, mayPlay(), told.mock.calls.flat().includes('request failed')]).toEqual([0, false, true]);
+  expect(await say(bob, false)).toEqual([503, false]); // written nowhere: nobody is told that it counts
+  expect([rounds.count().rounds, mayPlay()]).toEqual([0, false]);
+  expect(told.mock.calls.flat().slice(-2)).toEqual(['request failed', 'a no is not kept']);
+  await until(() => seats.every((seat) => seat.state.value === 'closed'));
+  expect(seats.map((seat) => seat.closing.value)).toEqual(['over', 'over']); // 4000, on both screens
+  isKept = true;
+  expect(await say(bob, false)).toEqual([503, true]);
   run(3 * AGAIN);
-  await new Promise((done) => setTimeout(done, 50));
-  expect([mayPlay(), await say(ann, true)]).toEqual([false, 503]);
+  await new Promise((done) => setTimeout(done, 20));
+  expect([mayPlay(), await say(ann, true)]).toEqual([false, [503, false]]);
   tables.exec('PRAGMA query_only = OFF');
   expect((await post(request.headers.cookie!, '/api/games/v1/connections/cancel', JSON.stringify({ id: ann }))).status).toBe(204); // another no is written: it says nothing of the first one
-  expect([mayPlay(), await say(ann, true)]).toEqual([false, 503]); // and no yes comes before the no that waits
-  run(AGAIN);
-  await until(() => people.asked(bob).length === 0); // nobody had to say it again
-  expect([people.agreement(lea, noe), mayPlay()]).toEqual([undefined, false]);
-  people.ask(lea, noe);
-  await until(() => rounds.count().rounds === 0);
-  expect([(await say(ann, true)) < 400, (await say(bob, true)) < 400, mayPlay()]).toEqual([true, true, true]);
-});
-
-it('keeps no code of a parent: an erasure that is not written ends the rounds, and has to be asked again', async () => {
-  const { clock, run } = createSimulator({ codes: {} });
-  let isFull = false;
-  let erasures = 0;
-  const people = createPeople(new DatabaseSync(':memory:'));
-  const accounts = { ...people, router: { fetch(request: Request) {
-    if (request.url.endsWith('/people/erase')) erasures++;
-    return new Response(null, { status: request.url.endsWith('/people/child') ? 503 : isFull ? 503 : request.url.endsWith('/refuse') ? 404 : 204 });
-  } } };
-  const { call, rounds } = await start({ clock, accounts, trust() { if (isFull) throw new Error('full'); } });
-  const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
-  people.ask(ann, bob);
-  people.say(bob, people.asked(bob)[0].request, bob, true);
-  const request = { headers: { cookie: people.open(ann) } } as IncomingMessage;
-  const mayPlay = () => rounds.open(request, 'aligne-4', bob) !== null;
-  const post = async (name: string) => (await call(request.headers.cookie!, `/api/games/v1/${name}`, { method: 'POST', body: '{"code":"123456"}' })).status;
-  expect([await post('people/child'), await post('connections/refuse'), mayPlay()]).toEqual([503, 404, true]); // neither is a no that was lost
-  isFull = true;
-  expect([await post('people/erase'), mayPlay()]).toEqual([503, false]);
-  run(2 * AGAIN);
-  await new Promise((done) => setTimeout(done, 50));
   expect(mayPlay()).toBe(false);
-  isFull = false;
+  told.mockClear();
   run(AGAIN);
-  await until(mayPlay);
-  expect(erasures).toBe(1);
+  expect(told.mock.calls.flat()).toEqual(['every yes withdrawn']);
+  expect([people.agreement(lea, noe), people.who(request)]).toEqual([undefined, undefined]);
+  for (const adult of [ann, bob]) cookies[adult] = people.open(adult);
+  request.headers.cookie = people.open(lea);
+  people.ask(lea, noe);
+  for (const adult of [ann, bob]) expect((await say(adult, true))[0]).toBeLessThan(400);
+  expect(mayPlay()).toBe(true);
 });
 
-it('stays closed as long as one no is not written, also when the base takes other writes', async () => {
+/** Accounts whose calls answer what the test says, with two adults who may play. */
+async function answering(answers: (name: string) => number, own: Partial<Parameters<typeof start>[0]> = {}) {
   const { clock, run } = createSimulator({ codes: {} });
-  let isBroken = true;
-  let asked = 0;
   const people = createPeople(new DatabaseSync(':memory:'));
+  const asked: string[] = [];
   const accounts = { ...people, router: { fetch(request: Request) {
-    if (!request.url.endsWith('/refuse')) return new Response(null, { status: 204 });
-    asked++;
-    return new Response(null, { status: isBroken ? 503 : 204 });
+    const name = new URL(request.url).pathname.slice('/api/games/v1/'.length);
+    asked.push(name);
+    return new Response(null, { status: answers(name) });
   } } };
-  const trust = vi.fn();
-  const { call, rounds } = await start({ clock, accounts, trust });
+  const made = await start({ clock, accounts, ...own });
   const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
   people.ask(ann, bob);
   people.say(bob, people.asked(bob)[0].request, bob, true);
   const request = { headers: { cookie: people.open(ann) } } as IncomingMessage;
-  const mayPlay = () => rounds.open(request, 'aligne-4', bob) !== null;
-  const post = async (name: string) => (await call(request.headers.cookie!, `/api/games/v1/${name}`, { method: 'POST', body: '{}' })).status;
-  expect([await post('connections/refuse'), await post('connections/cancel')]).toEqual([503, 204]);
-  for (let times = 2; times < 5; times++) {
-    run(AGAIN);
-    await until(() => asked === times);
-    await new Promise((done) => setTimeout(done, 20));
-    expect([mayPlay(), trust.mock.calls.length]).toEqual([false, 0]);
+  const post = async (name: string) => {
+    const response = await made.call(request.headers.cookie!, `/api/games/${name}`, { method: 'POST', body: '{"code":"1234"}' });
+    return { status: response.status, words: await response.text() };
+  };
+  return { ...made, run, clock, asked, post, mayPlay: () => made.rounds.open(request, 'aligne-4', bob) !== null };
+}
+
+it('withdraws everything for an erasure or a sign-out that is not written, and never tries them again by itself', async () => {
+  for (const name of ['v1/people/erase', 'v1/session/end']) {
+    let isFull = false;
+    const withdraw = vi.fn(() => { if (isFull) throw new Error('full'); });
+    const { run, asked, post, mayPlay, told } = await answering((one) => (one === 'connections/refuse' ? 404 : isFull || one === 'people/child' ? 503 : 204), { withdraw });
+    expect([(await post('v1/people/child')).status, (await post('v1/connections/refuse')).status, mayPlay()]).toEqual([503, 404, true]); // neither is a no that was lost
+    isFull = true;
+    const { status, words } = await post(name);
+    expect([status, words.includes('try again'), mayPlay()]).toEqual([503, name === 'v1/people/erase', false]);
+    run(2 * AGAIN);
+    expect([mayPlay(), withdraw.mock.calls.length]).toEqual([false, 2]);
+    isFull = false;
+    await until(() => { run(AGAIN); return told.mock.calls.flat().includes('every yes withdrawn'); });
+    expect(asked.filter((one) => name.endsWith(one)).length).toBe(1);
   }
-  isBroken = false;
-  run(AGAIN);
-  await until(mayPlay);
-  expect(trust.mock.calls.length).toBe(1);
+});
+
+it('ends every round for a no when the base cannot even say who asks, and for nothing else', async () => {
+  const people = createPeople(new DatabaseSync(':memory:'));
+  let isBroken = false;
+  const accounts = { ...people, who: (request: IncomingMessage) => { if (isBroken) throw new Error('broken'); return people.who(request); } };
+  const doubt = vi.fn(async () => true);
+  const { call } = await start({ accounts, doubt });
+  isBroken = true;
+  const post = async (path: string) => (await call('', `/api/games/${path}`, { method: 'POST', body: '{}' })).status;
+  expect([await post('play/leave'), await post('v1/connections'), doubt.mock.calls.length]).toEqual([503, 503, 0]);
+  expect([await post('v1/connections/refuse'), doubt.mock.calls.length]).toEqual([503, 1]);
+});
+
+it('says that somebody is erased only once the store knows it, and never to try again', async () => {
+  let hasArrived = true;
+  let answer = 204;
+  const arrived = vi.fn(async () => hasArrived);
+  const { post, mayPlay } = await answering(() => answer, { arrived });
+  expect([(await post('v1/people/erase')).status, arrived.mock.calls.length]).toEqual([204, 1]);
+  hasArrived = false;
+  const { status, words } = await post('v1/people/erase');
+  expect([status, words.includes('C’est effacé du jeu. Le service finit le reste dès qu’il peut.'), /again|essaie/.test(words)]).toEqual([202, true, false]);
+  answer = 404; // a wrong code
+  expect([(await post('v1/people/erase')).status, arrived.mock.calls.length, mayPlay()]).toEqual([404, 2, true]);
+});
+
+it('has a limit for the page of the trial too, and says in the journal, once a minute, that a no was too many', async () => {
+  const rest = vi.fn(() => new Response('ok'));
+  const { call, told } = await start({ rest, limits: { writes: 2, refusals: 1 } });
+  const post = async (body: Record<string, string>) => (await call('', '/trial', { method: 'POST', body: new URLSearchParams(body) })).status;
+  expect([await post({ secret: 'a' }), await post({ secret: 'b' }), await post({ secret: 'c' })]).toEqual([200, 200, 429]);
+  expect((await call('', '/trial')).status).toBe(200);
+  told.mockClear();
+  expect([await post({ yes: 'no' }), await post({ yes: 'no' }), await post({ yes: 'no' })]).toEqual([200, 429, 429]);
+  expect(told.mock.calls.flat()).toEqual(['too many noes']);
 });
 
 it('never refuses a no because of other writes: a no and what closes have their own limit, and the code of a parent another one', async () => {
