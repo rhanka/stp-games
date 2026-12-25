@@ -12,7 +12,6 @@ import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { hatSize, wearing } from './art/hats';
 import { drawModel, type Model, paint, weightOf } from './art/model';
 import { crowned } from './art/hats';
-import { GIANTS } from './art/giants';
 import { buildKite, drawKite, RARE_PAINT, SEED } from './art/rare';
 import type { Seen } from './art/voxels';
 import { build, buildFar, buildPlain, buildRig, type BuiltRig, createPose, drawRig, type Look, paintRig, resetPose, weighRig } from './art/twin';
@@ -29,14 +28,13 @@ import {
 } from './rules';
 import { aloftIn, BEAM, DIVE_DEPTH, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
-import { FIRST } from './obstacles/first';
 import type { Solid, SolidItem } from './obstacles/obstacle';
 import { isWalled, type TrapKind } from './traps';
 import { createTones, type GroundTones, type Tones } from './tones';
 import { LABEL, piecesOf } from './pieces';
 import { drawControls, drawLabel, drawMark, drawRecord, LABEL_SIZE, scatter, TOOLS } from './view';
 import { LANTERN } from './worlds/shared';
-import type { Prop, WorldData } from './worlds/world';
+import type { PlayWorld, Prop, WorldData } from './worlds/world';
 
 /** Rows drawn in front of the camera target and behind it. */
 const ROWS_AHEAD = 10.6;
@@ -244,7 +242,7 @@ export interface View3D {
 }
 
 export interface ViewInit {
-  data: WorldData;
+  data: PlayWorld;
   look: Look;
   hero: HeroId;
   hat: HatId | null;
@@ -342,7 +340,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const lastRow = () => Math.min(world.rows.length - 1, Math.ceil(middleRow() + (filled() ? NEAR.ahead : cubes ? LONG_AHEAD : ROWS_AHEAD) + (filled() ? 2 : 1) * HIGH.rows * heightNow()));
 
   const paintHero = () => paintRig(models.hero, tones.heroColor(wearing(hero, hat).paint));
-  const creature = GIANTS[data.id];
+  const { creature } = data;
   /** With the hat of the hero: it is still the same one. */
   const giantArt = () => crowned(creature, creature.crown, hat);
   /** Triangles of the creature with its hat, measured on its models. */
@@ -868,7 +866,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
   const drawLane = (r3: Renderer3D, lane: Lane, index: number, sight: number, still: boolean) => {
     const { trap } = lane;
-    const obstacle = trap && (data.obstacles ?? FIRST)[trap.kind];
+    const obstacle = trap && data.obstacles[trap.kind];
     if (!obstacle) {
       drawItems(r3, lane, index, sight, still);
       return;

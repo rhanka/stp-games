@@ -1,7 +1,9 @@
 /** The garden at golden hour: low warm sun, long violet shadows, carts of the harvest, logs on the stream. */
+import { creature } from '../art/giants/jardin';
+import { obstacles } from '../obstacles/jardin';
 import type { Part } from '../art/model';
 import { cubed, long, spread, wheels } from './shared';
-import type { Prop, WorldData } from './world';
+import type { PlayWorld, Prop } from './world';
 
 const cart = (size: number, kind: 1 | 2 | 3): Prop => {
   const frame: Part[] = [
@@ -364,7 +366,9 @@ const tree: Prop = {
   ],
 };
 
-export const jardin: WorldData = {
+export const jardin: PlayWorld = {
+  obstacles,
+  creature,
   id: 'jardin',
   course: { springs: 0.4, traps: ['gates', 'pads'] },
   texts: {

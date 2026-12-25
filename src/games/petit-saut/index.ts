@@ -20,7 +20,7 @@ import { createView3D } from './view3d';
 import { WORLD_IDS } from './worlds/ids';
 import { jardin } from './worlds/jardin';
 import { addWorlds, areWorldsMissing } from './worlds/known';
-import type { WorldData } from './worlds/world';
+import type { PlayWorld, WorldData } from './worlds/world';
 
 const meta: GameMeta = {
   id: 'petit-saut',
@@ -76,7 +76,7 @@ const NOTICE_TIME = 2.5;
 const NEWS_TIME = 4;
 
 function create(ctx: GameContext): GameInstance {
-  const wanted = (ctx.part as WorldData | undefined) ?? jardin;
+  const wanted = (ctx.part as PlayWorld | undefined) ?? jardin;
   // A world of the path that is still closed: the round takes place in the garden, and says so.
   const closed = !isWorldOpen(progress.current, wanted.id);
   const data = closed ? jardin : wanted;

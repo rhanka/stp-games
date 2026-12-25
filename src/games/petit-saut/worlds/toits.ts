@@ -1,8 +1,9 @@
 /** Evening on the roofs of a town that does not exist: warm tiles, blue zinc, the street far below. The signs light on the beat of the music. */
 import type { Part } from '../art/model';
 import { cubed, lift, long, spread, wheels } from './shared';
-import type { Prop, WorldData } from './world';
+import { creature } from '../art/giants/toits';
 import { obstacles } from '../obstacles/toits';
+import type { PlayWorld, Prop } from './world';
 
 /** What crosses the zinc: a long cat in a scarf, a trolley of flower pots, and a chimney brush that rolls home on its own. No sign carries a letter. */
 const cart = (size: number, kind: 1 | 2 | 3): Prop => {
@@ -238,7 +239,7 @@ const mast: Prop = cubed([0.9, 0.5, 1.4], [[0, 0, `
   ...s...
   ..kkk..`]]);
 
-export const toits: WorldData = {
+export const toits: PlayWorld = {
   id: 'toits',
   tempo: 150,
   // One beat is then 0.4 s, and 64 of them bring all the traffic back.
@@ -290,6 +291,7 @@ export const toits: WorldData = {
   float: cradle,
   gait: 0.03,
   obstacles,
+  creature,
   traps: { signs: sign, sheets: sheet },
   wall: parapet,
   decor: [

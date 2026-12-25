@@ -1,8 +1,9 @@
 /** Noon in the desert: pale dunes, a turquoise canal, blue doors in white walls. The sun burns, the shade moves, mirrors sweep the ground. */
 import type { Part } from '../art/model';
 import { cubed, lift, long, spread } from './shared';
-import type { Prop, WorldData } from './world';
+import { creature } from '../art/giants/midi';
 import { obstacles } from '../obstacles/midi';
+import type { PlayWorld, Prop } from './world';
 
 /** What crosses the tracks: a dromedary under a carpet, a barrow of melons, a donkey between two baskets. None of them has a driver. Red cloth and dark feet are
  * for them alone: what hits is red, what helps is purple, and what stands still is green, blue or grey. */
@@ -339,7 +340,7 @@ const dome: Prop = {
   ],
 };
 
-export const midi: WorldData = {
+export const midi: PlayWorld = {
   id: 'midi',
   course: { traps: ['shades', 'tumbles', 'mirrors'] },
   texts: {
@@ -392,6 +393,7 @@ export const midi: WorldData = {
   float: raft,
   gait: 0.06,
   obstacles,
+  creature,
   traps: { shades: carpet, tumbles: weed, mirrors: mirror },
   wall: fence,
   decor: [

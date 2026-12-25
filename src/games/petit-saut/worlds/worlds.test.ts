@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CART_SIZES, type Kind, LOG_SIZES } from '../rules';
-import { FIRST } from '../obstacles/first';
 import { WORLDS } from '.';
 import { WORLD_IDS } from './ids';
 import { NAMES } from './names';
@@ -50,15 +49,11 @@ describe('worlds as data', () => {
   });
 });
 
-it('draws every obstacle: those of the first worlds from the game, those of a newer world from its own part', async () => {
+it('draws every obstacle and the giant of a world from its own part, and nothing of them comes with the camp', async () => {
   const later = (await import('../later')).default;
   // Leaves that are only made of what floats.
   const plain = ['pads'];
-  for (const world of WORLDS) {
-    const { traps = [] } = world.course;
-    for (const kind of traps) if (!plain.includes(kind)) expect((world.obstacles ?? FIRST)[kind], `${world.id}, ${kind}`).toBeDefined();
-    const first = world === WORLDS[0] || later.includes(world);
-    expect(world.obstacles === undefined, world.id).toBe(first);
-    if (!first) for (const kind of traps) expect(FIRST[kind], `${kind} would weigh in the game too`).toBeUndefined();
-  }
+  for (const { id, course: { traps = [] }, obstacles } of WORLDS) for (const kind of traps) if (!plain.includes(kind)) expect(obstacles[kind], `${id}, ${kind}`).toBeDefined();
+  expect(new Set(WORLDS.map(({ creature }) => creature)).size).toBe(WORLDS.length);
+  for (const world of later) for (const own of ['obstacles', 'creature']) expect(world, world.id).not.toHaveProperty(own);
 });

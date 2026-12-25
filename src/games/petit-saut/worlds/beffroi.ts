@@ -3,7 +3,7 @@
  * well of the weights far below.
  */
 import { ball, cubed, lift, long } from './shared';
-import type { Prop, WorldData } from './world';
+import type { PlayWorld, Prop } from './world';
 import { obstacles } from '../obstacles/beffroi';
 
 /** Toys that go by themselves, each with its key: a snail, a wagon of springs, and the drum of a music box. */
