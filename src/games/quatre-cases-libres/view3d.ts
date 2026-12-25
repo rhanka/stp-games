@@ -1,5 +1,5 @@
 /** The porch of a cabin, on a night of snow: a red wool blanket under the cards, a lantern for each cell, firs around, and a fox asleep. */
-import { mix } from '../../gl/color';
+import { mix, withAlpha } from '../../gl/color';
 import type { Color, Theme } from '../../gl/types';
 import type { BoardSize } from '../../gl3d/board/camera';
 import { lathe, type Mesh } from '../../gl3d/shapes';
@@ -29,6 +29,15 @@ const round = once(() => lathe([[0, 0], [0.7, 0.06], [1, 0.42], [0.8, 0.82], [0,
 const skirt = once(() => lathe([[0, 0.12], [1, 0], [0.95, 0.08], [0.3, 0.72], [0, 0.8]], 11));
 const cap = once(() => lathe([[0.62, 0.32], [0.66, 0.4], [0.3, 0.8], [0, 0.9]], 11));
 const drift = once(() => lathe([[0, 0], [1, 0], [0.8, 0.45], [0.4, 0.88], [0, 1]], 16));
+
+/** A shape of one metre, at its size. */
+function set(r3: Renderer3D, mesh: Mesh, x: number, y: number, z: number, wide: number, high: number, deep: number, color: Color): void {
+  r3.push();
+  r3.translate(x, y, z);
+  r3.scale(wide, high, deep);
+  r3.mesh(mesh, 0, 0, 0, color);
+  r3.pop();
+}
 
 function look({ dark }: Theme, { columns, rows }: BoardSize): SceneLook {
   return { mood: dark ? DEEP : MOON, whole: true, stage: { min: [-columns / 2 - 8, SNOW, -rows / 2 - 7], max: [columns / 2 + 8, 4.5, rows / 2 + 3] } };
@@ -84,13 +93,7 @@ function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
   const [side, back] = [columns / 2, rows / 2];
   r3.material('matte');
   r3.box(0, SNOW - 0.3, 0, 90, 0.6, 90, snowOf(r3), 0);
-  for (const [x, z, wide, deep, high] of [[-12, -13, 8, 5, 1.6], [9, -14, 10, 5, 2.1], [15, -4, 6, 7, 1.3], [-15, 3, 6, 7, 1.1], [13, 8, 6, 5, 0.7], [-7.2, 5.6, 2.4, 2, 0.5], [7.4, 1.8, 2.2, 2.6, 0.45]]) {
-    r3.push();
-    r3.translate(x, SNOW - 0.1, z);
-    r3.scale(wide, high, deep);
-    r3.mesh(drift(), 0, 0, 0, snowOf(r3));
-    r3.pop();
-  }
+  for (const [x, z, wide, deep, high] of [[-12, -13, 8, 5, 1.6], [9, -14, 10, 5, 2.1], [15, -4, 6, 7, 1.3], [-15, 3, 6, 7, 1.1], [13, 8, 6, 5, 0.7], [-7.2, 5.6, 2.4, 2, 0.5], [7.4, 1.8, 2.2, 2.6, 0.45]]) set(r3, drift(), x, SNOW - 0.1, z, wide, high, deep, snowOf(r3));
   // The planks of the porch, with snow blown on their ends.
   const [from, to] = [-back - 2.2, back + 1.7];
   const count = 15;
@@ -100,13 +103,7 @@ function still(r3: Renderer3D, { columns, rows }: BoardSize): void {
     r3.box((i % 3) * 0.06 - 0.06, FLOOR - 0.11, from + (i + 0.5) * deep, 2 * side + 3.6, 0.22, deep - 0.03, mix(C.plank[i % 2], C.night, r3.theme.dark ? 0.35 : 0), 0.03);
   }
   r3.material('matte');
-  for (const end of [-1, 1]) for (let i = 0; i < 5; i++) {
-    r3.push();
-    r3.translate(end * (side + 1.75), FLOOR - 0.08, from + 0.7 + i * ((to - from - 1) / 4));
-    r3.scale(0.42 + (i % 2) * 0.16, 0.2, 0.95);
-    r3.mesh(drift(), 0, 0, 0, snowOf(r3));
-    r3.pop();
-  }
+  for (const end of [-1, 1]) for (let i = 0; i < 5; i++) set(r3, drift(), end * (side + 1.75), FLOOR - 0.08, from + 0.7 + i * ((to - from - 1) / 4), 0.42 + (i % 2) * 0.16, 0.2, 0.95, snowOf(r3));
   // The blanket, with its darker border and its two lines of stitches.
   const [half, long] = [side + 0.12, back + 0.12];
   r3.material('cloth', 2);
@@ -133,20 +130,14 @@ function drawLantern(r3: Renderer3D, x: number, z: number, lit: boolean, flicker
   r3.box(0, 0.2, 0, 0.26, 0.3, 0.16, lit ? C.lit : C.glass, 0.03);
   r3.pop();
   if (!lit) return;
-  r3.halo(x, 0.22, z, 0.95 + flicker, [...C.warm.slice(0, 3), 0.5] as unknown as Color);
-  r3.halo(x, 0.02, z + 0.35, 2.3, [...C.warm.slice(0, 3), 0.22] as unknown as Color, true);
+  r3.halo(x, 0.22, z, 0.95 + flicker, withAlpha(C.warm, 0.5));
+  r3.halo(x, 0.02, z + 0.35, 2.3, withAlpha(C.warm, 0.22), true);
 }
 
 /** Curled up on the planks; at the end it sits up, and jumps for joy. */
 function drawFox(r3: Renderer3D, won: number | null, time: number, calm: boolean): void {
   const awake = won !== null;
-  const part = (x: number, y: number, z: number, wide: number, high: number, deep: number, color: Color) => {
-    r3.push();
-    r3.translate(x, y, z);
-    r3.scale(wide, high, deep);
-    r3.mesh(round(), 0, 0, 0, color);
-    r3.pop();
-  };
+  const part = (x: number, y: number, z: number, wide: number, high: number, deep: number, color: Color) => set(r3, round(), x, y, z, wide, high, deep, color);
   r3.material('fur');
   if (awake && !calm) r3.translate(0, 0.32 * Math.abs(Math.sin(won * 6)), 0);
   const beat = awake && !calm ? 0.35 * Math.sin(won * 9) : 0;

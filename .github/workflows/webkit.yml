@@ -1,0 +1,63 @@
+name: WebKit
+
+# Plays a part of the site in WebKit on Linux, at the sizes of an iPhone and of an iPad. Run by hand: no merge and no release waits for it, and a red run stops nothing.
+# It is not Safari on a true iPhone: neither its graphics, its sound, its memory limits, nor the addition to the home screen are seen here.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: The look at a part of the site, or every game opened once
+        type: choice
+        options: [look, every game]
+        default: look
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webkit-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  webkit:
+    name: WebKit on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      PART: ${{ inputs.what == 'look' && '--grep-invert' || '--grep' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The version that is online, for the update.
+      - name: Unpack the last release into before
+        if: inputs.what == 'look'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.tar.gz' --output before.tar.gz
+          mkdir before
+          tar -xzf before.tar.gz -C before
+      # Of the version of Playwright in package.json. WebKit needs libraries that the image does not have.
+      - run: npx playwright install --with-deps webkit chromium
+      - run: npx playwright test -c playwright.webkit.config.ts --project=iphone --project=ipad "$PART" @every
+      # What fails here too is not a fault of WebKit.
+      - if: always()
+        run: npx playwright test -c playwright.webkit.config.ts --project=control "$PART" @every
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit
+          path: e2e-output
+          if-no-files-found: warn
+          retention-days: 14

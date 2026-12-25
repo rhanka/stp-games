@@ -35,6 +35,7 @@ export const patience: Patience = {
   places,
   look,
   setting,
+  decor: texts.porch,
   categories: ['cartes', 'reflexion'],
   // Its family, else another card, else a cell, and an empty column last: it is the dearest place.
   worth: ({ piles }, { to }) => (to >= FIRST_COLUMN ? (piles[to].length > 0 ? 2 : 0) : to >= FIRST_FAMILY ? 3 : 1),

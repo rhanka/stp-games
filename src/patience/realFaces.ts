@@ -291,12 +291,13 @@ export function drawBackPrint(pen: Pen): void {
   pen.rect(-x + 1, -y + 1, 2 * x - 2, 2 * y - 2, PALE, { radius: 1.2, stroke: 0.42 });
   const [wide, high] = [18.4, 29.4];
   const step = 4.6;
-  // Each thread of the trellis stops at the border.
+  // Each thread of the trellis stops at the border, with square ends: a round one, that nobody sees, costs twice the thread. Half its width, along x and y.
+  const half = 0.18 * Math.SQRT1_2;
   for (const way of [-1, 1]) {
     for (let c = -Math.ceil((wide + high) / step); c * step < wide + high; c++) {
       const at = (c + 0.5) * step;
       const [low, top] = [Math.max(-wide, at - high), Math.min(wide, at + high)];
-      if (top - low > 0.5) pen.line(low, way * (at - low), top, way * (at - top), 0.36, PALE);
+      if (top - low > 0.5) pen.poly([low - 2 * half, way * (at - low), low, way * (at - low + 2 * half), top + 2 * half, way * (at - top), top, way * (at - top - 2 * half)], PALE);
     }
   }
   for (let i = -8; i <= 8; i++) {
@@ -304,7 +305,8 @@ export function drawBackPrint(pen: Pen): void {
       const [cx, cy] = [(i * step) / 2, (j * step) / 2];
       // The middle of a mesh, away from the rose.
       if ((i + j) % 2 !== 0 || Math.abs(cx) > wide - 1.4 || Math.abs(cy) > high - 1.4 || Math.hypot(cx, cy) < 10.6) continue;
-      star(pen, cx, cy, Array.from({ length: 8 }, (_, k): Point => { const far = k % 2 ? 0.34 : 1.12; return [cx + far * Math.cos((k * Math.PI) / 4), cy + far * Math.sin((k * Math.PI) / 4)]; }), PALE);
+      // Four petals: two crossed lozenges, half the triangles of their outline. The whole pack shows its back at once when the cards are dealt.
+      for (const [x, y] of [[1.12, 0.306], [0.306, 1.12]]) pen.poly([cx - x, cy, cx, cy - y, cx + x, cy, cx, cy + y], PALE);
     }
   }
   pen.circle(0, 0, 10.4, PALE);

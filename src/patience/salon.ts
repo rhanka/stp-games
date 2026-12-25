@@ -9,9 +9,12 @@ const paper = hex(0xf6efdf);
 export const SALON = {
   /** Green baize, the same as under the chess set. `line`: what is sewn in it. `edge`: varnished wood. */
   table: { felt, line: mix(felt, paper, 0.38), edge: hex(0x4a2413), night: hex(0x050a08) },
-  card: { paper, thread: mix(paper, hex(0xb9a988), 0.26), worn: mix(paper, hex(0x7d6238), 0.72), side: hex(0xe3d8c0) },
+  /** `shaded`: of a card that lies under another one, where it cannot be taken. */
+  card: { paper, thread: mix(paper, hex(0xb9a988), 0.26), worn: mix(paper, hex(0x7d6238), 0.72), side: hex(0xe3d8c0), shaded: mix(paper, hex(0x050a08), 0.34) },
   /** One navy blue: the back, the box and the clothes. */
   back: hex(0x1d3a63),
+  /** Around the cards that are meant: a line of brass. */
+  mark: hex(0xd8a84a),
   /** A lamp makes a red lighter than a screen does: the cards in 3D are printed with a darker one. */
   ink: { black: hex(0x14110f), red: hex(0x9d0f16), red3d: hex(0x7c0a10) },
 } as const;

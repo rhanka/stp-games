@@ -11,14 +11,15 @@ import { woodsOf } from '../gl/wood';
 import { bake } from '../gl3d/bake';
 import { type BoardSize, createSeatedCamera, SEATED_RIM } from '../gl3d/board/camera';
 import { type BoardStep, seenStep } from '../gl3d/board/keys';
-import { type CardPose, type Cast, createCast, createPose, drawCard, pushCard } from '../gl3d/cards/card';
+import { type CardPose, type CardShape, type Cast, createCast, createPose, drawCard, pushCard } from '../gl3d/cards/card';
 import { type CardMotion, type Leg, createMotion } from '../gl3d/cards/motion';
 import { cardAt, groundAt } from '../gl3d/cards/pick';
 import { project } from '../gl3d/picking';
 import type { Area, MutableVec3, Renderer3D, SceneLook } from '../gl3d/types';
-import type { Card } from './cards';
+import { type Card, rankOf, type Suit, suitOf } from './cards';
 import { drawAgain } from './figures';
-import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
+import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, type Part, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
+import { rankLabel } from './names';
 import { type State, topOf } from './rules';
 import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, stepsIn, TOP, VIEW, WIDE } from './table';
 import { familyBeside, type Look, RING, type Scene } from './view';
@@ -31,15 +32,12 @@ const MIDDLE_X = VIEW.width / 2;
 const BACK = TOP - 18;
 const FOOT = TOP + (BOTTOM - CARD.height - TOP) * LONGER + CARD.height + 7;
 const MIDDLE_Y = (BACK + FOOT) / 2;
-const SIZE: BoardSize = { columns: (6 * 54 + CARD.width + 10) / UNITS, rows: (FOOT - BACK) / UNITS };
 /** Of the middle of a card whose top left corner is there in the 2D view, in metres. */
 const worldZ = (y: number) => (TOP + (y - TOP) * LONGER + CARD.height / 2 - MIDDLE_Y) / UNITS;
 const flatY = (z: number) => TOP + (z * UNITS + MIDDLE_Y - CARD.height / 2 - TOP) / LONGER + CARD.height / 2;
 
 /** CSS pixels of a unit of the plan, down the table, for one of the 2D view: at the far end, on the narrowest screens. */
 const FLATTER = 0.8;
-/** How large the signs of a covered card are: whole on what is seen of it, and none where that has less than 12 CSS px. */
-const signsOn = (strip: number, pixels: number): number => (strip * pixels * FLATTER < 12 ? 0 : Math.min(1, strip / SEEN.solid));
 
 const AREA = { x: 0, y: 2, width: VIEW.width, height: BUTTON.y - 44 };
 const BESIDE = 3;
@@ -47,23 +45,13 @@ const BESIDE = 3;
 const SHORTER = 14;
 /** The least that a finger needs, and what an upright phone has around the box, in CSS pixels. */
 const [FINGER, MARGIN] = [44.4, 8];
-/** Low, and with little perspective: the far row is then nearly as wide as the near one. */
-const VIEW_PITCH = (50 * Math.PI) / 180;
-const CONVERGE = 0.94;
-
 /** Around a card: a place that can take the cards, or the cards that are meant, always over a dark line. */
 const [SIGNAL, MEANT, UNDER] = [hex(0x38b6e8), hex(0xf6e7c8), hex(0x35201b)];
 
 /** Metres. */
-const THICK = SHAPE.thickness;
-const LONG = SHAPE.length;
-/** From one card to the next in a pile: they are pressed together, or the stock would be a tower. */
-const PRESSED = THICK / 2;
 const PICKED = 0.13;
 const HELD = 0.55;
 const HELD_TILT = 0.12;
-/** From the middle of the tray: the cards in hand go no further, whatever the finger does. */
-const FURTHEST = SIZE.rows;
 
 /** Seconds. */
 const FLIGHT = 0.3;
@@ -89,10 +77,8 @@ export interface View3D {
   touch(x: number, y: number): Spot | { x: number; y: number };
   /** Where the middle of the first card in hand is, in the 2D plan: what is seen under it. */
   drop(home: { x: number; y: number }, finger: Finger): { x: number; y: number };
-  /** Around the last card of a pile, or around its empty place, as it is seen now: its rank stays free. */
-  frame(pile: number): Rect;
-  /** Where the middle of a card, or of an empty place, is seen: for the tests. */
-  seenAt(spot: Spot): { x: number; y: number };
+  /** Around a card of a pile, the last one if no other is named, or around its empty place, as it is seen now: its rank stays free. */
+  frame(pile: number, index?: number): Rect;
   input(event: InputEvent, isFree: (x: number, y: number) => boolean): boolean;
   update(dt: number, reducedMotion: boolean): void;
   draw(r3: Renderer3D): void;
@@ -113,8 +99,8 @@ export interface Table {
 /** Where a patience is played, in 3D. One card is one metre wide, and the cards lie at height 0. */
 export interface Setting {
   look(theme: Theme, size: BoardSize): SceneLook;
-  /** What never moves: the cloth, and all that is around it. A model, made again when the light changes. */
-  still(r3: Renderer3D, size: BoardSize): void;
+  /** What never moves: the cloth, and all that is around it. A model, made again when the light changes. `spread`: how far the columns went apart. */
+  still(r3: Renderer3D, size: BoardSize, slots: readonly Readonly<CardPose>[], places: readonly Place[], spread: number): void;
   /** What moves a little. `at`: from the plan to the ground, for the middle of a card. */
   moving?(r3: Renderer3D, at: (x: number, y: number) => readonly [x: number, z: number], scene: Scene): void;
   /** What is written over the scene. `at`: where a point of the plan is seen, a little over the cloth. */
@@ -123,16 +109,43 @@ export interface Setting {
   stand?(r3: Renderer3D, x: number, z: number, rise: number): void;
 }
 
+/** The cards of a look, and how they are seen. */
+interface Style {
+  readonly shape: CardShape;
+  /** Low, and with little perspective: the far row is then nearly as wide as the near one. */
+  readonly pitch: number;
+  readonly converge: number;
+  /** Of the tray around the cards, in units of the plan. */
+  readonly margin: { readonly x: number; readonly y: number };
+  /** What a card has to show for its signs to be whole, in units of the plan. */
+  readonly needs: number;
+  readonly models: Readonly<Record<'blank' | 'open' | 'shaded' | 'turning' | 'hidden', (r3: Renderer3D, back: Look['back']) => void>>;
+  /** `strip`: what is seen of a card that others cover, in units of the scene. `read`: what is on it, so that a file of `parts/` needs no module of the engine: the build would cut the engine in pieces for it. */
+  ink(r3: Renderer3D, card: Card, part: Part, size: number, strip: number, read: readonly [rank: number, suit: Suit, label: string]): void;
+  /** Around a card or a place: one that can take the cards, or the cards that are meant. */
+  mark(r3: Renderer3D, target: boolean, strong: boolean): void;
+}
+/** Other cards on another table, for the same places: a file of `parts/`. It draws the places too, and they have no stand. */
+export interface Skin extends Style, Setting {
+  /** On the table, under a card. */
+  under(r3: Renderer3D, pose: Readonly<CardPose>): void;
+}
+const CLASSIC: Style = {
+  shape: SHAPE, pitch: (50 * Math.PI) / 180, converge: 0.94, margin: { x: 10, y: 0 }, needs: SEEN.solid,
+  models: { blank: drawBlank, open: drawOpen, shaded: drawShaded, turning: drawTurning, hidden: drawHidden },
+  ink: drawInk,
+  mark(r3, target, strong) {
+    r3.material('matte');
+    drawRing(r3, UNDER, strong ? 1.17 : 1.1);
+    r3.material('enamel');
+    r3.translate(0, 0.004, 0);
+    r3.glow(strong ? 0.6 : 0.25);
+    drawRing(r3, target ? SIGNAL : MEANT, strong ? 1.13 : 1.07);
+  },
+};
+
 const same = (a: Readonly<CardPose>, b: Readonly<CardPose>) =>
   a.x === b.x && a.y === b.y && a.z === b.z && a.spin === b.spin && a.tilt === b.tilt && a.turn === b.turn;
-/** Its near edge is on the cloth, and it leans on the one before it, `near` metres further. */
-const leaning = (tilt: number, near: number) => Math.max(THICK / near, (THICK + (LONG - near) * tilt) / LONG);
-function lean(pose: CardPose, tilt: number): CardPose {
-  pose.tilt = tilt;
-  pose.y += (LONG / 2) * Math.sin(tilt);
-  return pose;
-}
-
 /** What a card is to the view. */
 interface Shown {
   motion: CardMotion;
@@ -155,17 +168,26 @@ interface Shown {
   pose: CardPose;
 }
 
-export function createView3D(table: Table): View3D {
-  const { places, look, setting } = table;
+export function createView3D(table: Table, skin?: Skin): View3D {
+  const { look } = table;
+  const setting: Setting = skin ?? table.setting;
+  const places = skin ? table.places.map((place): Place => ({ ...place, rise: 0 })) : table.places;
+  const { shape, margin, models, ...style } = skin ?? CLASSIC;
+  const { thickness: THICK, length: LONG } = shape;
+  /** From one card to the next in a pile: they are pressed together, or the stock would be a tower. */
+  const PRESSED = THICK / 2;
+  const SIZE: BoardSize = { columns: (6 * 54 + CARD.width + margin.x) / UNITS, rows: (FOOT - BACK + margin.y) / UNITS };
+  /** Its near edge is on the cloth, and it leans on the one before it, `near` metres further. */
+  const leaning = (tilt: number, near: number) => Math.max(THICK / near, (THICK + (LONG - near) * tilt) / LONG);
 
   const flat = { scale: UNITS / WIDER, x: MIDDLE_X, y: flatY(0) };
   /** Wider when the columns go apart. The camera reads it at each turn. */
-  const size = { columns: SIZE.columns, rows: SIZE.rows };
-  const camera = createSeatedCamera(VIEW, size, { fit: AREA, pitch: VIEW_PITCH, converge: CONVERGE, tallest: 0.5, flat, arrives: true });
+  const size = { ...SIZE };
+  const camera = createSeatedCamera(VIEW, size, { fit: AREA, pitch: style.pitch, converge: style.converge, tallest: 0.5, flat, arrives: true });
   const point: MutableVec3 = [0, 0, 0];
   const at = { u: 0, v: 0 };
   const cards = Array.from({ length: 52 }, (): Shown => ({
-    motion: createMotion(SHAPE, createPose()), spot: { pile: 0, index: 0 }, level: 0, rest: createPose(), goal: createPose(), faceUp: false, known: false,
+    motion: createMotion(shape, createPose()), spot: { pile: 0, index: 0 }, level: 0, rest: createPose(), goal: createPose(), faceUp: false, known: false,
     above: [], part: 'none', strip: 0, dim: false, pose: createPose(),
   }));
   /** Pile after pile, from the lowest card: never in the order of the pack. */
@@ -225,18 +247,20 @@ export function createView3D(table: Table): View3D {
         const turn = isUp ? 0 : Math.PI;
         const rest = flatAt(place, y, place.home ? raised : place.column ? 0 : index, turn);
         if (place.column && index > 0) tilt = leaning(tilt, ((y - cardY(place, pile, index - 1, SEEN.solid)) * LONGER) / UNITS);
-        lean(rest, tilt);
+        rest.tilt = tilt;
+        rest.y += (LONG / 2) * Math.sin(tilt);
         const covers = (place.under ?? []).flatMap((other) => topOf(next, other) ?? []);
         order.push(card);
         Object.assign(cards[card], {
           spot: { pile: i, index }, level: place.home ? raised : index, rest, faceUp: isUp, above: isTop ? (place.home ? beside : covers) : [pile[index + 1]],
-          part: isTop && beside.length > 0 ? 'side' : (isTop ? place.under : place.column) ? 'strip' : 'none', strip: place.column ? steps[index] : 30, dim: isTop && place.under !== undefined,
+          part: isTop && beside.length > 0 ? 'side' : (isTop ? place.under : place.column) ? 'strip' : 'none', strip: place.column ? steps[index] : CARD.height, dim: isTop && place.under !== undefined,
         });
       });
     });
   };
 
-  const holds = (x: number, y: number) => groundAt(camera, x, y, HELD, point) && Math.hypot(point[0], point[2]) < FURTHEST;
+  /** From the middle of the tray, the cards in hand go no further than its length, whatever the finger does. */
+  const holds = (x: number, y: number) => groundAt(camera, x, y, HELD, point) && Math.hypot(point[0], point[2]) < SIZE.rows;
   let carried: [number, number] = [0, 0];
   /** How far the finger has brought the cards, on the plane where they are held. Near the horizon and over it, they wait where they were. */
   const dragged = ({ startX, startY, x, y }: Finger): [number, number] => {
@@ -342,7 +366,7 @@ export function createView3D(table: Table): View3D {
       const more = FINGER / pixels / (at((54 / UNITS) * spread) - at(0));
       if (more <= 1) break;
       const cloth = size.columns + 2 * SEATED_RIM;
-      if (!whole && turn === 0) wide = Math.min(more, ((1 + (2 * MARGIN) / pixels / area.width) * cloth) / (cloth - 2 * SEATED_RIM - 10 / UNITS));
+      if (!whole && turn === 0) wide = Math.min(more, ((1 + (2 * MARGIN) / pixels / area.width) * cloth) / (cloth - 2 * SEATED_RIM - margin.x / UNITS));
       else spread = Math.min(1.6, spread * more * 1.005);
     }
     // When the turns run out, the columns have moved once more: the cloth and the camera go with them. The tests of the family hold the 44 px.
@@ -376,18 +400,9 @@ export function createView3D(table: Table): View3D {
 
   // Drawing -------------------------------------------------------------------------------------------------------
 
-  const MODELS = {
-    blank: drawBlank, open: drawOpen, shaded: drawShaded,
-    turning: (r3: Renderer3D) => drawTurning(r3, look.back), hidden: (r3: Renderer3D) => drawHidden(r3, look.back),
-  } as const;
   const drawFrame = (r3: Renderer3D, pose: Readonly<CardPose>, target: boolean, strong: boolean) => {
     pushCard(r3, pose);
-    r3.material('matte');
-    drawRing(r3, UNDER, strong ? 1.17 : 1.1);
-    r3.material('enamel');
-    r3.translate(0, 0.004, 0);
-    r3.glow(strong ? 0.6 : 0.25);
-    drawRing(r3, target ? SIGNAL : MEANT, strong ? 1.13 : 1.07);
+    style.mark(r3, target, strong);
     r3.pop();
   };
   const poseOf = (pile: number): Readonly<CardPose> => {
@@ -403,7 +418,8 @@ export function createView3D(table: Table): View3D {
   const ground3d = (x: number, y: number) => [worldX(x), worldZ(y)] as const;
   const drawMat = (model: Renderer3D) => {
     const { cloth } = look;
-    setting.still(model, size);
+    setting.still(model, size, slots, places, spread);
+    if (skin) return;
     const line = mix(cloth, look.line, 0.45);
     places.forEach(({ bare, rise, mark }, i) => {
       if (rise) setting.stand?.(model, slots[i].x, slots[i].z, rise);
@@ -435,10 +451,10 @@ export function createView3D(table: Table): View3D {
     }),
     touch(x, y) {
       refresh();
-      const index = cardAt(camera, SHAPE, order.length, (i) => placed(order[i]), x, y, at);
+      const index = cardAt(camera, shape, order.length, (i) => placed(order[i]), x, y, at);
       if (index >= 0) return cards[order[index]].spot;
       const open = slots.flatMap((_, pile) => (state!.piles[pile].length === 0 && !places[pile].bare ? [pile] : []));
-      const slot = cardAt(camera, SHAPE, open.length, (i) => slots[open[i]], x, y, at);
+      const slot = cardAt(camera, shape, open.length, (i) => slots[open[i]], x, y, at);
       return slot >= 0 ? { pile: open[slot], index: -1 } : ground(x, y);
     },
     drop(home, finger) {
@@ -446,20 +462,14 @@ export function createView3D(table: Table): View3D {
       project(camera, worldX(home.x) + byX, HELD, worldZ(home.y) + byZ, point);
       return ground(point[0], point[1]);
     },
-    frame(pile) {
+    frame(pile, index) {
       refresh();
-      const card = topOf(state!, pile);
+      const card = index === undefined ? topOf(state!, pile) : state!.piles[pile][index];
       const pose = card === undefined ? slots[pile] : placed(card);
       const corners = [-0.5, 0.5].flatMap((side) => [shownAt(pose, side * LONG, -0.5), shownAt(pose, side * LONG, 0.5)]);
       const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
       const [left, top] = [Math.min(...xs) - RING, Math.min(...ys) - RING];
       return { x: left, y: top, width: Math.max(...xs) + RING - left, height: Math.max(...ys) + RING - top };
-    },
-    seenAt({ pile, index }) {
-      refresh();
-      // The part that the next card leaves.
-      const card = state!.piles[pile][index];
-      return card === undefined ? shownAt(slots[pile]) : shownAt(placed(card), index < state!.piles[pile].length - 1 ? -0.42 * LONG : 0);
     },
     input: (event, isFree) => camera.input(event, isFree),
     update(dt, reducedMotion) {
@@ -483,7 +493,7 @@ export function createView3D(table: Table): View3D {
       }
       if (r3.theme !== theme) {
         theme = r3.theme;
-        cast = createCast({ ...setting.look(theme, size), set: table.id });
+        cast = createCast({ set: table.id, ...setting.look(theme, size) });
       }
       calm = r3.reducedMotion;
       if (calm) {
@@ -506,12 +516,14 @@ export function createView3D(table: Table): View3D {
         const name = covered && part === 'none' ? 'blank' : turning ? 'turning' : shows ? (covered && dim ? 'shaded' : 'open') : 'hidden';
         if (name === 'blank' && places[spot.pile].home) continue;
         cast.add(name, pose);
-        drawCard(r3, name, pose, MODELS[name]);
+        drawCard(r3, name, pose, (model) => models[name](model, look.back));
+        skin?.under(r3, pose);
         if (name === 'blank') continue;
-        const size = covered && part === 'strip' ? signsOn(strip, pixels) : 1;
+        // Whole on what is seen of it, and none where that has less than 12 CSS px.
+        const size = !covered || part !== 'strip' ? 1 : strip * pixels * FLATTER < 12 ? 0 : Math.min(1, strip / style.needs);
         if (shows && size > 0) {
           pushCard(r3, pose);
-          drawInk(r3, card, covered && part !== 'none' ? part : 'full', size);
+          style.ink(r3, card, covered && part !== 'none' ? part : 'full', size, strip * LONGER, [rankOf(card), suitOf(card), rankLabel(rankOf(card))]);
           r3.pop();
         }
         if (discs) r3.shadow(pose.x + 0.3 * pose.y, 0.003, pose.z + 0.25 * pose.y, 1.2, LONG * 1.15);

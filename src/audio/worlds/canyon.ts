@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** The last lap doubles the tune an octave lower. */
 const both = (tune: string) => ({ melody: tune, wide: tune });
@@ -7,7 +7,7 @@ const both = (tune: string) => ({ melody: tune, wide: tune });
  * Racing between red rocks: a rock shuffle. The low third and the high one meet in the tune, over a bass that walks in quarter notes.
  * Original, written for stp-games directly in this format: no existing work, theme or recording was transcribed or imitated.
  */
-export const canyon: World = {
+export const canyon: Piece = {
   id: 'canyon',
   title: 'Poussière rouge',
   tempo: 142,

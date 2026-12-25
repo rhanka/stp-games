@@ -37,32 +37,32 @@ it('plays nothing before the round goes, is silent less than 0.3 s after a pause
   const { engine, play, context } = await setup();
   expect(engine.voices).toBe(0);
   expect(vi.getTimerCount()).toBe(0);
-  engine.go();
+  engine.play();
   await play(4);
   expect(await play(3)).toBeGreaterThan(-40);
   engine.effect('move', 0.5); // its piece was still on its way
-  engine.rest();
+  engine.pause();
   expect(vi.getTimerCount()).toBe(0);
   context.run(0.3);
   expect(engine.voices).toBe(0);
   expect(await play(3)).toBeLessThan(-150);
-  engine.go();
+  engine.play();
   expect(await play(3)).toBeGreaterThan(-40);
 });
 
 it('tells no beat while its music is being made, nor once it fades', async () => {
   const { engine, play } = await setup();
   expect(engine.beat).toBeNull();
-  engine.go();
+  engine.play();
   await play(1);
   expect(engine.beat).toMatchObject({ beats: expect.any(Number) });
   engine.open('fanfare');
   expect(engine.beat).toBeNull();
   await play(3);
   expect(engine.beat).not.toBeNull();
-  engine.rest();
+  engine.pause();
   expect(engine.beat).toBeNull();
-  engine.go();
+  engine.play();
   await play(1);
   engine.close();
   expect(engine.beat).toBeNull();
@@ -70,13 +70,13 @@ it('tells no beat while its music is being made, nor once it fades', async () =>
 
 it('waits for the player when a pause comes while the sounds of the music are being made', async () => {
   const { engine, context } = await setup();
-  engine.go();
+  engine.play();
   engine.open('fanfare');
-  engine.rest();
+  engine.pause();
   await vi.advanceTimersByTimeAsync(3000);
   context.run(0.3, true);
   expect(context.sources.size).toBe(0);
-  engine.go();
+  engine.play();
   expect(engine.voices).toBeGreaterThan(0);
 });
 
@@ -84,10 +84,10 @@ it('leaves no voice after the end, whatever the result', async () => {
   const { context, engine, play } = await setup();
   for (const result of ['won', 'lost', 'draw', 'finished'] as const) {
     engine.open('ruisseau');
-    engine.go();
+    engine.play();
     await vi.advanceTimersByTimeAsync(3000);
     await play(1);
-    engine.finish(result);
+    engine.end(result);
     expect(await play(3)).toBeGreaterThan(-60);
     await play(5);
     expect(engine.voices).toBe(0);
@@ -97,7 +97,7 @@ it('leaves no voice after the end, whatever the result', async () => {
 
 it('goes from one music to the next, and never keeps two', async () => {
   const { context, engine, play } = await setup();
-  engine.go();
+  engine.play();
   for (const world of ['coin-du-feu', 'ruisseau', 'coin-du-feu'] as const) engine.open(world);
   await vi.advanceTimersByTimeAsync(3000);
   await play(3);
@@ -109,10 +109,10 @@ it('goes from one music to the next, and never keeps two', async () => {
 it('stops at once, also when left while the sounds of a music are still being made', async () => {
   const { context, engine, play } = await setup();
   engine.effect('pickup');
-  engine.rest(true);
+  engine.pause(true);
   context.run(0.02);
   expect(engine.voices).toBe(0);
-  engine.go();
+  engine.play();
   engine.open('horloge');
   engine.close();
   await play(1);
@@ -126,7 +126,7 @@ it('leaves out an effect that is not made yet: nothing is made inside the call',
   const engine = createEngine(audio, scoreOf);
   const names = Object.keys(EFFECTS) as SoundEffect[];
   for (const name of names) engine.effect(name);
-  engine.finish('won');
+  engine.end('won');
   expect(made).not.toHaveBeenCalled();
   expect(engine.voices).toBe(0);
   await vi.advanceTimersByTimeAsync(3000);
@@ -142,7 +142,7 @@ it('makes the effects before the music', async () => {
   const made = vi.spyOn(context, 'createBuffer');
   const engine = createEngine(audio, scoreOf);
   engine.open('fanfare');
-  engine.go();
+  engine.play();
   const names = Object.keys(EFFECTS) as SoundEffect[];
   while (made.mock.calls.length < names.length) await vi.advanceTimersByTimeAsync(1);
   expect(engine.voices).toBe(0);
@@ -160,9 +160,9 @@ it('plays one of two identical effects made together, and an end without music',
   engine.effect('move');
   expect(engine.voices).toBe(3);
   context.run(1, true);
-  engine.finish('lost');
+  engine.end('lost');
   expect(engine.voices).toBe(1);
-  engine.finish('won');
+  engine.end('won');
   expect(engine.voices).toBe(2);
 });
 
@@ -208,6 +208,6 @@ it('is silent when both volumes are at zero', async () => {
   const { context, engine } = await ready();
   engine.setVolumes(0, 0);
   context.run(0.5, true);
-  engine.finish('won');
+  engine.end('won');
   expect(measure(context.run(1)[0]).peak).toBeLessThan(1e-4);
 });

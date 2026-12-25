@@ -1,7 +1,7 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** Racing: horns and marimba over a light street-band groove. */
-export const fanfare: World = {
+export const fanfare: Piece = {
   id: 'fanfare',
   title: 'La fanfare des lampions',
   tempo: 126,

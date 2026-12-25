@@ -6,6 +6,6 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["e2e", "scripts", "src/games/*/play.e2e.ts", "playwright.config.ts", "playwright.visual.config.ts", "playwright.wide.config.ts"],
+  "include": ["e2e", "scripts", "src/games/*/play.e2e.ts", "playwright.config.ts", "playwright.visual.config.ts", "playwright.webkit.config.ts", "playwright.wide.config.ts"],
   "exclude": []
 }

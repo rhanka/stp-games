@@ -289,7 +289,7 @@ function hill(w: Pen) {
   const { x, z } = HILL;
   const chance = dice(8);
   for (const [y, wide, high, lift, radius, seed, sides, amount, material, color] of [
-    [0, 1.27, 1.1, 0.2, 0.98, 21, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.58, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
+    [0, 1.27, 1.1, 0.2, 0.98, 22, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.58, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
   ] as const) {
     w.use(material, color, seed);
     w.at(x, y, z, () => w.scaled(wide, high, wide, () => w.lump(0, lift, 0, radius, seed, sides, amount)));
@@ -637,7 +637,7 @@ export function treasureIsland(world: World): Scenery {
       hill(w);
       wireRail(w, byId.wire.def.path!, hex('e0ac52'), [0.045, 0.6, 0.76, 0.92], { x: LANE, height: 0.55 });
       w.use('stone', '9c8a74', 3);
-      w.at(3.78, 0, 12.2, () => w.scaled(1.3, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 5, 12, 0.18)), 0.86);
+      w.at(3.78, 0, 12.2, () => w.scaled(1.3, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 4, 12, 0.18)), 0.86);
       w.use('brass', BRASS, 1);
       w.rod([-4.97, HELM, 6.4], [-4.03, HELM, 6.4], 0.026);
       w.use('varnish', '6b3f28', 1);

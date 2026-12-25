@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** The last lap doubles the tune an octave lower. */
 const both = (tune: string) => ({ melody: tune, wide: tune });
@@ -7,7 +7,7 @@ const both = (tune: string) => ({ melody: tune, wide: tune });
  * Racing between the beach and the jungle: a surf guitar, a brass section that answers it, a steel drum and many hands on skins.
  * Original, written for stp-games directly in this format: no existing work, theme or recording was transcribed or imitated.
  */
-export const shore: World = {
+export const shore: Piece = {
   id: 'rivage',
   title: 'Sable et lianes',
   tempo: 156,

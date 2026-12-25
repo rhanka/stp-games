@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** The last lap doubles the tune an octave lower. */
 const both = (tune: string) => ({ melody: tune, wide: tune });
@@ -7,7 +7,7 @@ const both = (tune: string) => ({ melody: tune, wide: tune });
  * Racing in a city at night: electro funk. A tune of two repeated notes and a leap, over a slap bass that walks from chord to chord.
  * Original, written for stp-games directly in this format: no existing work, theme or recording was transcribed or imitated.
  */
-export const neon: World = {
+export const neon: Piece = {
   id: 'neons',
   title: 'Les néons',
   tempo: 150,

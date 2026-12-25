@@ -2,6 +2,7 @@
 import type { SoundEffect } from '../core/contract';
 import type { Effect, Ending } from './engine';
 import { frequencyOf } from './notes';
+import { PLATFORM } from './platform';
 import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from './synthesis';
 
 export type EffectName = SoundEffect | Ending;
@@ -172,6 +173,7 @@ export const EFFECTS: Readonly<Record<EffectName, Effect>> = {
       addRoom(out, 0.2, 0.5);
     }),
   },
+  ...PLATFORM,
   // Two notes that come home: the round is over, and that is all it says.
   end: {
     level: 0.34,

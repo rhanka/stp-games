@@ -1,7 +1,7 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 
 /** Games of skill: a plucked tune that hops from stone to stone. */
-export const stream: World = {
+export const stream: Piece = {
   id: 'ruisseau',
   title: 'Saute-ruisseau',
   tempo: 112,

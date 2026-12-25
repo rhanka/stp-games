@@ -1,4 +1,5 @@
 /** What things are made of, and the small texture that gives them their grain. */
+import { createRandom } from '../core/random';
 
 export interface Surface {
   /** Strength of the clear coat, from 0 to 1, and how small its highlights are. */
@@ -92,12 +93,7 @@ export function buildNoise(): Uint8Array {
 
 /** Random values at the corners of a grid, with smooth passages between them. */
 function addNoise(out: Float32Array, cells: number, weight: number, seed: number): void {
-  const corners = Float32Array.from({ length: cells * cells }, (_, i) => {
-    let hash = Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(seed + 1, 0x85ebca6b);
-    hash = Math.imul(hash ^ (hash >>> 15), 0xc2b2ae35);
-    hash = Math.imul(hash ^ (hash >>> 13), 0x27d4eb2f);
-    return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
-  });
+  const corners = Float32Array.from({ length: cells * cells }, createRandom(seed));
   const smooth = (t: number) => t * t * (3 - 2 * t);
   for (let y = 0; y < NOISE_SIZE; y++) {
     const atY = (y * cells) / NOISE_SIZE;
