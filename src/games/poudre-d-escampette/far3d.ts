@@ -1,6 +1,6 @@
 /** What is far away: three rows of peaks over a sea of clouds. One model, which follows the eye and gives its own light, so it throws no shadow. */
+import { chance } from '../../core/random';
 import type { Model } from '../../gl3d/renderer';
-import { chance } from './maths';
 import { Sculptor } from './sculptor';
 import { type Hour, SKIES } from './sky';
 

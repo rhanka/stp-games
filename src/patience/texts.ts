@@ -11,6 +11,8 @@ export const fr = {
     ['', 'La vue au clavier : Maj et flèches pour tourner, Début (Home) pour revenir, V pour passer en 2D.'],
   ] as Words[],
   view: 'Vue',
+  set: 'Décor',
+  lamp: 'Tapis et lampe',
   level: { label: 'Niveau', names: ['Facile', 'Moyen', 'Difficile'] },
 
   suits: ['pique', 'cœur', 'trèfle', 'carreau'],
@@ -55,6 +57,8 @@ export const en: typeof fr = {
     ['', 'The view with the keyboard: Shift and arrow keys to turn, Home to come back, V for 2D.'],
   ],
   view: 'View',
+  set: 'Look',
+  lamp: 'Baize and lamp',
   level: { label: 'Level', names: ['Easy', 'Medium', 'Hard'] },
 
   suits: ['spades', 'hearts', 'clubs', 'diamonds'],

@@ -1,11 +1,11 @@
 /** The whole picture of a ride. */
+import { chance } from '../../core/random';
 import type { Renderer3D } from '../../gl3d/types';
 import { createEye, type Eye } from './eye';
 import { buildFar } from './far3d';
 import { bornNow, createPose, drawRider, stepPose } from './hero3d';
 import { createLand } from './land3d';
 import { drawMoving } from './moving3d';
-import { chance } from './maths';
 import type { Mode, Play } from './mode';
 import type { Ride } from './rules';
 import { PIECE } from './slope';

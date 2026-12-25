@@ -1,9 +1,9 @@
 /**
- * The score format. A world is data: tracks, sections written as short texts, and the order in which they are played.
- * docs/MUSIC.md explains how to write one.
+ * The score format. A piece is data: tracks, sections written as short texts, and the order in which they are played.
+ * The README of the package explains how to write one.
  */
-import type { InstrumentId } from './instruments';
-import { type Chord, type Mode, MODES, parseChord, parseClass, parsePitch, placeAbove } from './notes';
+import type { InstrumentId } from './instruments.js';
+import { type Chord, type Mode, MODES, parseChord, parseClass, parsePitch, placeAbove } from './notes.js';
 
 export interface Track {
   readonly instrument: InstrumentId;
@@ -65,7 +65,7 @@ export interface Rise {
 export const FIGURES = ['won', 'lost', 'done'] as const;
 export type Figure = (typeof FIGURES)[number];
 
-export interface World {
+export interface Piece {
   readonly id: string;
   readonly title: string;
   /** Beats per minute without any tension. */
@@ -80,7 +80,7 @@ export interface World {
   readonly tight?: boolean;
   readonly key: string;
   readonly mode: Mode;
-  /** Brings every world to the same loudness. */
+  /** Brings every piece to the same loudness. */
   readonly gain: number;
   readonly tracks: Readonly<Record<string, Track>>;
   readonly sections: Readonly<Record<string, Section>>;
@@ -203,12 +203,12 @@ function swung(beat: number, swing: number): number {
 }
 
 /** The same, for the sixteenths of each half beat. */
-const swungBy = ({ swing = 0.5, tight }: World) => (beat: number) => (tight ? swung(beat * 2, swing) / 2 : swung(beat, swing));
+const swungBy = ({ swing = 0.5, tight }: Piece) => (beat: number) => (tight ? swung(beat * 2, swing) / 2 : swung(beat, swing));
 
 const isPlayed = (name: string, step: Step) => name !== 'melody' && name !== 'answer' ? name : step[name];
 
-function readSection(world: World, section: Section, step: Step, accompanied: boolean): Note[] {
-  const { beats, tracks } = world;
+function readSection(piece: Piece, section: Section, step: Step, accompanied: boolean): Note[] {
+  const { beats, tracks } = piece;
   const bars = barsOf(section);
   const chords = parseChords(section.chords, beats);
   const chordAt = (beat: number) => chords.find(({ end }) => beat < end - TOLERANCE) ?? chords[chords.length - 1];
@@ -273,8 +273,8 @@ function readSection(world: World, section: Section, step: Step, accompanied: bo
   return notes;
 }
 
-function finishNotes(world: World, notes: Note[], transpose: number): Note[] {
-  const move = swungBy(world);
+function finishNotes(piece: Piece, notes: Note[], transpose: number): Note[] {
+  const move = swungBy(piece);
   return notes
     .map((note) => {
       const start = move(note.start);
@@ -284,15 +284,15 @@ function finishNotes(world: World, notes: Note[], transpose: number): Note[] {
 }
 
 /** Every note of one step of the form, in order. The tension then chooses among the tracks. */
-export function arrange(world: World, step: Step, transpose = 0): Note[] {
-  const section = world.sections[step.section];
+export function arrange(piece: Piece, step: Step, transpose = 0): Note[] {
+  const section = piece.sections[step.section];
   if (!section) throw new Error(`Unknown section: ${step.section}`);
-  return finishNotes(world, readSection(world, section, step, true), transpose);
+  return finishNotes(piece, readSection(piece, section, step, true), transpose);
 }
 
-export function arrangeFigure(world: World, figure: Figure, transpose = 0): Note[] {
-  return finishNotes(world, readSection(world, world.figures[figure], { section: figure }, false), transpose);
+export function arrangeFigure(piece: Piece, figure: Figure, transpose = 0): Note[] {
+  return finishNotes(piece, readSection(piece, piece.figures[figure], { section: figure }, false), transpose);
 }
 
 /** The key of the effects, whose notes are those of a major scale: for a minor music, the major key that shares its notes. */
-export const tonicOf = (world: World) => parseClass(world.key) + (MODES[world.mode][2] === 3 ? 3 : 0);
+export const tonicOf = (piece: Piece) => parseClass(piece.key) + (MODES[piece.mode][2] === 3 ? 3 : 0);

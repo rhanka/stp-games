@@ -5,7 +5,9 @@ import { curve, compile } from '../physics';
 import { createRound } from '../rules';
 import { drawn, DRAWN, openScene, type Triangle } from '../testing/space';
 import table from '../tables/treasure-island';
+import { moodOf } from '../../../gl3d/moods';
 import { solidView } from '../testing/parts';
+import { lostOn, seats } from '../testing/steel';
 import { crossed, hidden } from '../testing/ways';
 
 const open = (seed = 3) => {
@@ -129,4 +131,10 @@ it('opens the chest on the map, lights the cave after the crossing, and lets the
   const covered = models(3);
   round.left[0].count = 0;
   expect(models(3).count).toBe(covered.count + 1);
+});
+
+it('keeps the ball of steel brighter or darker than what it rolls on, from every seat', () => {
+  const { view } = open();
+  const mood = moodOf(new RecordingRenderer3D({ width: 360, height: 592 }).record({ render3d: (r3) => view.render(r3, null) }).look!);
+  expect(lostOn(mood, 'ile-au-tresor', { land: 'e6c98f', wash: '86b0a3', sea: '74aaa4' }, seats(view))).toEqual([]);
 });

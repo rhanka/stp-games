@@ -8,9 +8,10 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `worlds/*.ts` | The music, as data: a file for each piece, 2.5 kB at most as transferred (`LIMITS.music` in `src/pwa/packs.ts`) |
 | `score.ts`, `notes.ts` | The score format: texts to notes |
 | `player.ts` | Plays a world beat by beat, and follows the game |
-| `synthesis.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
+| `synthesis.ts`, `random.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
+| `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves |
 | `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
-| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are to leave for the design system |
+| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are those of the package of the design system: to change one, change the package first |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `testing.ts` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
@@ -28,11 +29,14 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
-  `bell`, `gust`, `low`, `middle`, `high`, `thud`. A second argument
+  `bell`, `gust`, `low`, `middle`, `high`, `thud`, `spring`, `crank`, `creak`, `puff`. A second argument
   gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
   it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
+- `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres`, `wind`, `rain` or `waves`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing
+  to stop: without news for a third of a second it dies away, and a pause, a hidden page or the end of the round ends it. It has the volume of the effects. The samples are made when a game first asks.
+  A sound that is heard for minutes stays far under the music (`held.test.ts`), moves with what is seen, and goes back when nothing changes: the motor of Gomme brûlée is loud only while the machine pulls.
 
 Keep these calls together, away from the rules: `sounds.ts` in the pinball and in Petit Saut reads what a step has brought and plays one sound at most, the
 strongest. A board plays its `BoardEvent`s with `soundsOf` (`src/gl3d/board/sounds.ts`), one line in the game, when the piece touches the board.
@@ -99,6 +103,10 @@ silent: a rocket, a rail, a light of the maze, the other karts, the end of a cha
 | `whistle` | Two calls of three notes, in a breath of steam | The train takes the ball (pinball) |
 | `bell` | One low note that lasts | The gong is struck (pinball) |
 | `gust` | A breath of air that swells, goes from low to high and dies away | The bag of the winds is hit (pinball) |
+| `spring` | A coil that lets go, on a note that rises | A spring throws the hero up |
+| `crank` | Five small teeth of metal, closer and higher | A key winds a toy |
+| `creak` | Old wood that bends, faster and faster | Something large is about to strike, and is seen |
+| `puff` | A short breath that falls | A flame is blown out |
 
 ## The worlds
 
@@ -122,6 +130,8 @@ version, `<id>-calme`, slower and without cymbals, made by `calm.ts` from the sa
 | Saute-ruisseau, la danse | `sautille` | The tunes of Saute-ruisseau with a walking bass, claps and a break, G major, 124 | Original, stp-games |
 | Le boogie du trésor | `abordage` | Rock and roll boogie on twelve bars: guitar, brass, organ, D blues, 158, calm 126 | Original, stp-games |
 | Poudreuse | `poudreuse` | For a descent on skis: fast and bright, zigzag tune, G major, 166, calm 126 | Original, stp-games |
+| Minuit à l’atelier | `atelier` | Swing for machines: reed, marimba, brass, walking bass, a hammer on the first and third beats, D dorian, 120, the pace of the machines of the game | Original, stp-games |
+| La lampe et la tempête | `phare` | Jig of the sea in a storm: reeds, pipe, guitar, horn, nine tracks that enter one after the other, B minor, 168 in three, felt as two steps | Original, stp-games |
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.
@@ -190,7 +200,7 @@ adds a delay that browsers do not always tell.
 
 ## Add a world
 
-1. Create `src/audio/worlds/<name>.ts`, which exports a `World`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
+1. Create `src/audio/worlds/<name>.ts`, which exports a `Piece`, the type of a music in `score.ts`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
 2. Add its line to `src/audio/worlds/index.ts`, then name it in the `look.ts` of the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.

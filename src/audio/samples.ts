@@ -1,6 +1,6 @@
 /** Makes the samples of the instruments once each, and keeps them. */
-import { INSTRUMENTS, type InstrumentId } from './instruments';
-import { RATE } from './synthesis';
+import { INSTRUMENTS, type InstrumentId } from './instruments.js';
+import { RATE } from './synthesis.js';
 
 /** One sample serves three neighbouring notes: its own pitch, a semitone lower and a semitone higher. */
 const STEP = 3;

@@ -1,8 +1,8 @@
-/** Plays a world: one beat at a time, a little ahead of the clock, so that every change of the game falls on a beat. */
-import { INSTRUMENTS } from './instruments';
-import type { Mixer, Take } from './mixer';
-import type { Samples } from './samples';
-import { arrange, arrangeFigure, barsOf, type Figure, type Note, type Rise, type Step, type World } from './score';
+/** Plays a piece: one beat at a time, a little ahead of the clock, so that every change of the game falls on a beat. */
+import { INSTRUMENTS } from './instruments.js';
+import type { Mixer, Take } from './mixer.js';
+import type { Samples } from './samples.js';
+import { arrange, arrangeFigure, barsOf, type Figure, type Note, type Rise, type Step, type Piece } from './score.js';
 
 /** Seconds written ahead of the clock. Longer than the slowest frame, short enough to answer the game. */
 export const AHEAD = 0.25;
@@ -32,10 +32,10 @@ const BEND = 0.03;
 const SLIP = 0.15;
 
 export interface Player {
-  readonly world: World;
+  readonly piece: Piece;
   /** From 0 to 1, taken at the next beat. */
   tension: number;
-  /** The clock to follow, with its tempo. Null: the tempo of the world. A clock that is behind the one before it, as in a game made again during its round, is met at the next beat. */
+  /** The clock to follow, with its tempo. Null: the tempo of the piece. A clock that is behind the one before it, as in a game made again during its round, is met at the next beat. */
   pulse: Pulse | null;
   /** Null before the first beat is heard, at rest and once the music has ended. The same object at each call: a game asks for it at each picture. */
   readonly heard: Beat | null;
@@ -52,34 +52,34 @@ export interface Player {
 }
 
 /** Does nothing before `go`. */
-export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: Samples, world: World): Player {
+export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: Samples, piece: Piece): Player {
   let take: Take | null = null; // none at rest
   let step = -1; // the opening
   let turn = 0;
   let beat = 0; // next one to write, in the section
   let next = 0;
-  let current: Step = world.opening;
-  let notes = arrange(world, current);
+  let current: Step = piece.opening;
+  let notes = arrange(piece, current);
   let cursor = 0;
   let over = false;
   let risen = 0; // semitones, once the last lap has begun
   let written: { at: number; place: number; pace: number }[] = []; // the last beats
   let timer: ReturnType<typeof setInterval> | undefined;
   let pulse: Pulse | null = null;
-  const sounding = { tempo: world.tempo, beats: world.beats, place: 0 };
+  const sounding = { tempo: piece.tempo, beats: piece.beats, place: 0 };
 
-  const transpose = () => (step < 0 && !risen ? 0 : world.turns[turn % world.turns.length] + risen);
+  const transpose = () => (step < 0 && !risen ? 0 : piece.turns[turn % piece.turns.length] + risen);
   /** What the clock of the game says, or null when it says nothing that a music can follow: that must not cost the round its music. */
   const lead = () => {
     if (!pulse) return null;
     const { tempo } = pulse;
     const now = pulse.now();
-    return Number.isFinite(now) && tempo >= world.tempo / 2 && tempo <= world.tempo * 2 ? { tempo, now } : null;
+    return Number.isFinite(now) && tempo >= piece.tempo / 2 && tempo <= piece.tempo * 2 ? { tempo, now } : null;
   };
-  const seconds = () => 60 / (lead()?.tempo ?? world.tempo * (1 + (world.rush ?? 0) * player.tension));
+  const seconds = () => 60 / (lead()?.tempo ?? piece.tempo * (1 + (piece.rush ?? 0) * player.tension));
   /** Seconds from the time of the context to the ear, as the device tells them. */
   const delay = () => (context as Partial<AudioContext>).outputLatency || (context as Partial<AudioContext>).baseLatency || 0;
-  const inBar = (at: number) => ((at % world.beats) + world.beats) % world.beats;
+  const inBar = (at: number) => ((at % piece.beats) + piece.beats) % piece.beats;
   /** Where the clock of the game will be when a sound written for this time is heard. */
   const clockAt = ({ tempo, now }: { tempo: number; now: number }, at: number) => now + ((at + delay() - context.currentTime) * tempo) / 60;
 
@@ -87,15 +87,15 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
     beat = 0;
     cursor = 0;
     current = next;
-    notes = arrange(world, current, transpose());
+    notes = arrange(piece, current, transpose());
   };
   const enter = () => {
     step++;
-    if (step === world.form.length) {
+    if (step === piece.form.length) {
       step = 0;
       turn++;
     }
-    start(world.form[step]);
+    start(piece.form[step]);
   };
   const climb = ({ up, then, step: way }: Rise) => {
     risen = up;
@@ -104,14 +104,14 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   };
 
   const play = (to: Take, { track, start, length, pitch, velocity }: Note, from: number, at: number, pace: number) => {
-    const { instrument, gain, pan = 0, echo, push, yields } = world.tracks[track];
+    const { instrument, gain, pan = 0, echo, push, yields } = piece.tracks[track];
     const { release, held, range } = INSTRUMENTS[instrument];
     const { buffer, rate } = samples.note(instrument, pitch);
     const voice = {
       buffer, rate, pan, release, held, yields,
       at: at + (start - from) * pace,
       // Soft notes are a little softer still: the ear hears levels as ratios.
-      level: world.gain * gain * velocity ** 1.4,
+      level: piece.gain * gain * velocity ** 1.4,
       length: range === null ? undefined : length * pace,
     };
     to.play(voice);
@@ -120,24 +120,24 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   };
 
   const writeBeat = () => {
-    if (world.rise && !risen && step >= 0 && beat % world.beats === 0 && player.tension >= world.rise.from) climb(world.rise);
-    else if (beat >= barsOf(world.sections[current.section]) * world.beats) enter();
+    if (piece.rise && !risen && step >= 0 && beat % piece.beats === 0 && player.tension >= piece.rise.from) climb(piece.rise);
+    else if (beat >= barsOf(piece.sections[current.section]) * piece.beats) enter();
     let pace = seconds();
     const led = lead();
     if (led) {
       const place = clockAt(led, next);
       const late = place - Math.round(place);
       // The game has lost whole beats: the next bar starts where the one of the game is.
-      if (beat % world.beats === 0) meet(Math.round(place));
+      if (beat % piece.beats === 0) meet(Math.round(place));
       if (Math.abs(late) > SLIP) next = Math.max(context.currentTime + 0.02, next - late * pace);
       else pace *= 1 - Math.min(BEND, Math.max(-BEND, late * PULL));
     }
-    written = [...written.slice(-7), { at: next, place: beat % world.beats, pace }];
+    written = [...written.slice(-7), { at: next, place: beat % piece.beats, pace }];
     const high = player.tension >= 1;
     const level = Math.min(1, player.tension + (current.lift ?? 0));
     for (; cursor < notes.length && notes[cursor].start < beat + 1 - 1e-6; cursor++) {
       const note = notes[cursor];
-      const { from = 0, aloft = high } = world.tracks[note.track];
+      const { from = 0, aloft = high } = piece.tracks[note.track];
       if (from <= level && aloft === high) play(take!, note, beat, next, pace);
     }
     beat++;
@@ -176,7 +176,7 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   /** Goes on to the next beat that has the same place in its bar as this one of the game: what has been heard is not played again. */
   const meet = (place: number) => {
     let to = beat + inBar(place - beat);
-    const length = barsOf(world.sections[current.section]) * world.beats;
+    const length = barsOf(piece.sections[current.section]) * piece.beats;
     if (to >= length) {
       enter();
       to -= length;
@@ -186,11 +186,11 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
   /** Goes back from the last beat written to the one that is heard, then to the start of its bar. */
   const rewind = () => {
     const heard = Math.max(0, beat - Math.ceil((next - context.currentTime) / seconds()));
-    seek(heard - (heard % world.beats));
+    seek(heard - (heard % piece.beats));
   };
 
   const player: Player = {
-    world,
+    piece,
     tension: 0,
     get pulse() {
       return pulse;
@@ -230,8 +230,8 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
       if (over) return;
       over = true;
       const at = Math.max(next, context.currentTime + 0.02);
-      const pace = 60 / (lead()?.tempo ?? world.tempo);
-      const last = arrangeFigure(world, figure, transpose());
+      const pace = 60 / (lead()?.tempo ?? piece.tempo);
+      const last = arrangeFigure(piece, figure, transpose());
       take?.fade(at, 0.4);
       stop();
       const end = mixer.nextMusic();
@@ -247,19 +247,19 @@ export function createPlayer(context: BaseAudioContext, mixer: Mixer, samples: S
 }
 
 /** Every key that a round can reach, those of the last lap at the end. */
-export const turnsOf = ({ turns, rise }: World) => (rise ? [...turns, ...turns.map((turn) => turn + rise.up)] : turns);
+export const turnsOf = ({ turns, rise }: Piece) => (rise ? [...turns, ...turns.map((turn) => turn + rise.up)] : turns);
 
-/** Every sound that a world needs, the first time through the form before the others. */
-export function* notesOf(world: World, turns: readonly number[] = turnsOf(world)) {
-  const instruments = Object.fromEntries(Object.entries(world.tracks).map(([name, track]) => [name, track.instrument]));
-  const { opening, form, rise } = world;
+/** Every sound that a piece needs, the first time through the form before the others. */
+export function* notesOf(piece: Piece, turns: readonly number[] = turnsOf(piece)) {
+  const instruments = Object.fromEntries(Object.entries(piece.tracks).map(([name, track]) => [name, track.instrument]));
+  const { opening, form, rise } = piece;
   const steps = rise ? [...form, rise.step] : form;
   for (const transpose of turns) {
     for (const step of transpose === 0 ? [opening, ...steps] : steps) {
-      for (const { track, pitch } of arrange(world, step, transpose)) yield [instruments[track], pitch] as const;
+      for (const { track, pitch } of arrange(piece, step, transpose)) yield [instruments[track], pitch] as const;
     }
     for (const figure of ['won', 'lost', 'done'] as const) {
-      for (const { track, pitch } of arrangeFigure(world, figure, transpose)) yield [instruments[track], pitch] as const;
+      for (const { track, pitch } of arrangeFigure(piece, figure, transpose)) yield [instruments[track], pitch] as const;
     }
   }
 }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import base from '../playwright.config';
 import visual from '../playwright.visual.config';
-import { checkOf, COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, PARALLEL, playSeconds, reportsOf, runSeconds, SETUP_SECONDS, SLOW, stepSeconds, sum } from './cost';
+import { checkOf, COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, PARALLEL, playSeconds, reportsOf, runSeconds, SETUP_SECONDS, SLOW, STEPS, stepSeconds, sum } from './cost';
 import { ids, shapeOf } from './catalogue';
 import { split, WITNESS } from './selection';
 
@@ -38,14 +38,45 @@ test('the short check takes some seconds for each view, and has no report', () =
   expect(playSeconds([checkOf(solid, true)])).toBeLessThan(playSeconds([checkOf(solid)]) / 2);
 });
 
+/** A run of every game has two halves at most, one after the other: with a third one, e2e/proof.ts would not see all its jobs in one page of 100. */
+const HALVES = 2;
+/** The jobs of ci.yml around those of the games. */
+const AROUND = 9;
+
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
   const runs = [ids, ...ids.map((id) => [...new Set([id, WITNESS])])];
   for (const run of runs) {
     const jobs = split(run.map(shapeOf), { short: ids.filter((id) => !run.includes(id)).map(shapeOf), steps });
-    expect(jobs.length).toBeLessThanOrEqual(PARALLEL);
+    // A change of one game never waits for a second half.
+    expect(jobs.length).toBeLessThanOrEqual(run === ids ? HALVES * PARALLEL : PARALLEL);
     for (const { name, seconds } of jobs) expect(seconds * SLOW, name).toBeLessThan((MINUTES.check + MINUTES.ergonomics + MINUTES.film) * 60);
     expect(jobs.filter(({ games }) => games.split(',').includes(WITNESS))).toHaveLength(1);
   }
+});
+
+/** The mix of the 53 games of version 0.2.92: two in three have a long round and a script, and four in five of them a second view. */
+const likeToday = (count: number) => Array.from({ length: count }, (_, i): GameShape => ({ id: `game-${i}`, views: i % 5 === 0 ? 1 : 2, script: i % 3 !== 0, ...(i % 3 !== 0 && { long: 90 }) }));
+
+test('a whole run holds in one half up to seventy games like those of today, and in two up to a hundred and forty', () => {
+  for (const count of [54, 60, 70]) expect(split(likeToday(count)).length, String(count)).toBeLessThanOrEqual(PARALLEL);
+  for (const count of [80, 100, 120, 140]) for (const steps of [STEPS, ['check'] as const]) expect(split(likeToday(count), { steps }).length, String(count)).toBeLessThanOrEqual(HALVES * PARALLEL);
+  expect(HALVES * PARALLEL + AROUND).toBeLessThanOrEqual(100);
+});
+
+test('a change of one game holds in the jobs that go at the same time, with a hundred and forty games', () => {
+  const [changed, ...others] = likeToday(140).reverse();
+  expect(changed).toMatchObject({ views: 2, long: 90 });
+  expect(split([changed, shapeOf(WITNESS)], { short: others, reports: [changed] }).length).toBeLessThanOrEqual(PARALLEL);
+});
+
+test('a slow runner makes a check longer, but no report longer than its own limit', () => {
+  const report = (step: 'ergonomics' | 'film', count: number) => reportsOf({ ...solid, long: LONG_ROUND }).filter((unit) => unit.step === step).slice(0, 1).flatMap((unit) => Array<typeof unit>(count).fill(unit));
+  // 160 s for each one, cut. Five end after 480 s at the latest and six after 560 s, for a limit of 540 s.
+  expect([5, 6].map((count) => fits(report('ergonomics', count)))).toEqual([true, false]);
+  // Three films of 160 + 80 + 160 s: the last one starts at 560 s at the latest, and may until 630 s.
+  expect([3, 4].map((count) => fits(report('film', count)))).toEqual([true, false]);
+  const check = (seconds: number) => fits([{ step: 'check', game: 'solid', view: null, tests: [seconds] }]);
+  expect([540 / SLOW, 541 / SLOW].map(check)).toEqual([true, false]);
 });
 
 test('the limits of the steps hold within the limit of the job', () => {

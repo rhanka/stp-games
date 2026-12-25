@@ -1,5 +1,5 @@
 /** Sound made from numbers: every function adds to, or changes, an array of samples. No Web Audio here, so the tests can read it. */
-import { createRandom } from '../core/random';
+import { createRandom } from './random.js';
 
 /** Samples per second of everything that is made here. The browser converts it to the rate of the device. */
 export const RATE = 24_000;
@@ -121,6 +121,19 @@ function level(out: Float32Array): Float32Array {
   for (const value of out) peak = Math.max(peak, Math.abs(value));
   if (peak > 0) for (let i = 0; i < out.length; i++) out[i] /= peak;
   return out;
+}
+
+/** Filtered noise without beginning or end: its last moments melt into its first ones. */
+export function noiseLoop(seconds: number, low: number, high: number): Float32Array {
+  const long = samplesFor(seconds + 0.1);
+  addNoise(long, { level: 1, decay: 1e9, low, high });
+  const out = long.slice(0, samplesFor(seconds).length);
+  const over = long.length - out.length;
+  for (let i = 0; i < over; i++) {
+    const share = i / over;
+    out[i] = out[i] * Math.sqrt(share) + long[out.length + i] * Math.sqrt(1 - share);
+  }
+  return level(out);
 }
 
 /** A sound without beginning or end: every partial turns a whole number of times in `seconds`. */

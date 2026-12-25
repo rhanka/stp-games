@@ -1,6 +1,8 @@
 /** Writes faces straight into the format of a model: only the sides that somebody can see, whole streets in one call. */
 import { half, type Material, materialIndex, type Model, MODEL_FLOATS } from './engine';
 
+export { chance } from '../core/random';
+
 export type V = readonly [x: number, y: number, z: number];
 export type Paint = readonly [red: number, green: number, blue: number];
 
@@ -8,17 +10,6 @@ export const hex = (code: number): Paint => [(code >> 16) / 255, ((code >> 8) & 
 export const paints = (...codes: number[]): Paint[] => codes.map(hex);
 export const dim = (paint: Paint, by: number): Paint => [Math.min(1, paint[0] * by), Math.min(1, paint[1] * by), Math.min(1, paint[2] * by)];
 export const mix = (a: Paint, b: Paint, share: number): Paint => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share];
-/** From 0 to 1, always the same for the same numbers. */
-export function chance(...seeds: number[]): number {
-  let h = 2166136261;
-  for (const seed of seeds) {
-    h = Math.imul(h ^ Math.round(seed * 97), 0x9e3779b1);
-    h ^= h >>> 15;
-    h = Math.imul(h, 0x85ebca6b);
-    h ^= h >>> 13;
-  }
-  return (h >>> 0) / 2 ** 32;
-}
 export const pick = <T>(list: readonly T[], share: number): T => list[Math.min(list.length - 1, Math.floor(share * list.length))];
 
 const unit = (x: number, y: number, z: number): V => {
