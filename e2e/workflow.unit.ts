@@ -7,6 +7,7 @@ import { expect, test } from 'vitest';
 import { ids } from './catalogue';
 import { PARALLEL } from './cost';
 import { readUsers } from './graph';
+import { LIMIT, RUNNERS } from './whole';
 
 const directory = join(import.meta.dirname, '../.github/workflows');
 const ci = readFileSync(join(directory, 'ci.yml'), 'utf8');
@@ -22,7 +23,7 @@ test('the two required statuses have their exact names', () => {
 });
 
 test('the last job waits for all the browser jobs and always runs', () => {
-  const others = [...jobs.keys()].filter((id) => !['check', 'browser'].includes(id));
+  const others = [...jobs.keys()].filter((id) => !['check', 'whole', 'browser'].includes(id));
   expect(others).toEqual(['proof', 'units', 'plan', 'play', 'contact-sheet']);
   expect(jobs.get('browser')).toContain(`needs: [${others.join(', ')}]\n`);
   expect(jobs.get('browser')).toContain('if: ${{ always() }}');
@@ -247,6 +248,21 @@ test('what the workflows run to choose or to prove is known as such: a change of
 
 test('no workflow names a game: a new one needs no edit', () => {
   for (const id of ids) expect(ci + release, id).not.toMatch(new RegExp(`\\b${id}\\b`));
+});
+
+test('the long proofs run on demand alone: off by default, and never in a pull request, on main or in a release', () => {
+  expect(ci).toMatch(/\n {6}whole:\n {8}description: .*\n {8}type: boolean\n {8}default: false\n/);
+  expect(jobs.get('plan')).toContain('      - if: inputs.whole\n        id: whole\n        run: node e2e/whole.ts\n');
+  const whole = jobs.get('whole')!;
+  // Without a name, a job that is skipped has its id: proof.ts reads it.
+  expect(whole).not.toMatch(/^ {4}name:/m);
+  expect(whole).toContain("    if: ${{ !cancelled() && inputs.whole && needs.plan.result == 'success' }}\n");
+  expect(whole).toContain(`      max-parallel: ${RUNNERS}\n`);
+  expect(whole).toContain('          PART: ${{ matrix.part }}\n          PARTS: ${{ strategy.job-total }}\n');
+  expect(whole).not.toMatch(/permissions|secrets|continue-on-error/);
+  // The script stops its tests, and says so, before the job is stopped.
+  expect(LIMIT).toBeLessThanOrEqual(Number(/timeout-minutes: (\d+)/.exec(whole)![1]) * 60 - 75);
+  expect(release).not.toContain('whole.ts');
 });
 
 test('actions are pinned by commit, and CI only reads', () => {

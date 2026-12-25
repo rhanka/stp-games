@@ -177,10 +177,12 @@ test('a test that has failed refuses the proof before the end of its job, and in
   expect(going({ id: 9, name: 'browser', conclusion: null, steps: [step('Run jq', 'failure')] })).toBe(1);
 });
 
-test('the job that looks for a proof on main is skipped in a pull request, and no other one can be', () => {
-  const own = (conclusion: string): Job => ({ id: 20, name: 'proof', conclusion });
-  expect(proof({ jobs: [...full, own('skipped')] })).toBe(1);
-  expect(proof({ jobs: [...full, own('failure')] })).toContain('proof is failure');
+test('the job that looks for a proof on main and the one of the long proofs are skipped in a pull request, and no other one can be', () => {
+  for (const name of ['proof', 'whole']) {
+    const own = (conclusion: string): Job => ({ id: 20, name, conclusion });
+    expect(proof({ jobs: [...full, own('skipped')] }), name).toBe(1);
+    expect(proof({ jobs: [...full, own('failure')] })).toContain(`${name} is failure`);
+  }
 });
 
 test('a run that did not play every game, or with a job that is not green, proves nothing', () => {
