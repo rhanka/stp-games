@@ -16,7 +16,7 @@ export function PinButton({ meta, wide = false, onToggle }: PinButtonProps) {
   return (
     <button
       type="button"
-      class={wide ? 'g-round pin-wide' : 'pin'}
+      class={wide ? 'g-round pin-wide stays' : 'pin'}
       data-pin={meta.id}
       aria-pressed={pinned}
       aria-label={texts.pinGame(meta.title)}

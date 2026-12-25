@@ -277,7 +277,7 @@ async function leaves() {
   return left.mock.calls.length === 1;
 }
 
-it('answers on "Tous les jeux" while the game opens under the finger, and on nothing that comes with it', async () => {
+it('answers on what was there while the game opens under the finger, and on nothing that comes with it', async () => {
   let come = () => {};
   coming = new Promise((resolve) => { come = resolve; });
   Object.assign(window, { scrollTo: () => {} });
@@ -293,6 +293,9 @@ it('answers on "Tous les jeux" while the game opens under the finger, and on not
   expect(all('form')).toHaveLength(1);
   await press('Comment jouer');
   expect(one('h1').textContent).toBe('Démo');
+  const pin = button('Épingler');
+  await act(() => tap(pin));
+  expect(pin.getAttribute('aria-pressed')).toBe('true');
   expect(await leaves()).toBe(true);
   await go('#/');
 });

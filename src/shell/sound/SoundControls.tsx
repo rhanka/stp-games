@@ -6,7 +6,7 @@ import { texts } from './texts';
 export function SoundButton({ voice }: { voice: boolean }) {
   const heard = isHeard(settings.state.value, voice);
   return (
-    <button type="button" class="g-round" onClick={() => settings.toggleAll(voice)}>
+    <button type="button" class="g-round stays" onClick={() => settings.toggleAll(voice)}>
       <Icon name={heard ? 'sound' : 'mute'} /><span class="visually-hidden">{heard ? texts.mute : texts.unmute}</span>
     </button>
   );
