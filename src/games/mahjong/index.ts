@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameCover, GameMeta, GameModule, InputEvent, Outcome } from '../../core/contract';
+import type { GameContext, GameCover, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { type Cursor, fitBoard, moveCursor, nearestCursor, sameTarget, type Target, targetAt, VIEW } from './board';
+import { type Cursor, fitBoard, moveCursor, nearestCursor, planBoard, sameTarget, type Target, targetAt, VIEW, WIDE_PAPER } from './board';
 import { LAYOUT_IDS, LAYOUT_SLOTS, type LayoutId } from './layouts';
 import { Motion } from './motion';
 import { createLayout, createRound, deal, isFree, type Layout, play, type Request, type RoundEvent, searchPlan } from './rules';
@@ -24,6 +24,7 @@ const meta: GameMeta = {
   // Nothing moves by itself: there is all the time needed.
   energy: 'calm',
   view: VIEW,
+  wide: { height: VIEW.height, paper: WIDE_PAPER },
   options: [
     {
       id: 'plateau',
@@ -68,7 +69,8 @@ function create(ctx: GameContext): GameInstance {
   const searchRandom = createRandom(Math.floor(ctx.random() * 2 ** 32));
   const round = createRound(board);
   const solid = ctx.options.vue === '3d';
-  const frame = fitBoard(layout.slots, solid ? LOOK_3D : LOOK_2D);
+  let plan = planBoard({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
+  let frame = fitBoard(layout.slots, solid ? LOOK_3D : LOOK_2D, plan);
   const view3d = solid ? createView3D(frame) : null;
   const motion = new Motion(board, frame);
   const listen = createSounds(ctx.sound);
@@ -87,7 +89,9 @@ function create(ctx: GameContext): GameInstance {
   const scene: Scene = {
     round,
     motion,
-    frame,
+    get frame() {
+      return frame;
+    },
     get pressed() {
       return pressed;
     },
@@ -95,6 +99,17 @@ function create(ctx: GameContext): GameInstance {
       return cursor;
     },
   };
+
+  function fit(shape: GameShape): void {
+    plan = planBoard(shape);
+    frame = fitBoard(layout.slots, solid ? LOOK_3D : LOOK_2D, plan);
+    view3d?.resize(frame);
+  }
+
+  function field(): readonly number[] {
+    const { x, y, width, height } = plan.tray;
+    return [x, y, x + width, y, x + width, y + height, x, y + height];
+  }
 
   function describe(event: RoundEvent): string {
     const left = board.left / 2;
@@ -182,7 +197,7 @@ function create(ctx: GameContext): GameInstance {
         request({ type: round.selected >= 0 ? 'table' : 'undo' }, null);
       } else if (!cursor) {
         // The first key only shows the cursor.
-        cursor = round.stuck ? { type: 'button', button: 'shuffle' } : nearestCursor(board, frame, VIEW.width / 2, VIEW.height / 2);
+        cursor = round.stuck ? { type: 'button', button: 'shuffle' } : nearestCursor(board, frame, frame.plan.width / 2, frame.plan.height / 2);
       } else if (event.action === 'primary') {
         act(cursor, null);
       } else {
@@ -206,6 +221,8 @@ function create(ctx: GameContext): GameInstance {
     hint,
     score,
     outcome,
+    fit,
+    field,
     input,
     update,
     render(r) {
