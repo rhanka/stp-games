@@ -180,11 +180,11 @@ it('no arm has dark rings on its skin, where it comes to the eye and where it go
     const r3 = createRecordingRenderer3D(meta.view).record({ render3d: (r) => scene.draw(r, world, frame) });
     const rims = r3.shapes('mesh').filter(({ color, size }) => color[1] < 0.01 && color[0] < 0.05 && Math.abs(size[1] - size[0]) < 0.1).map(({ position: [x, y, z], up }) => ({ x, y, z, radius: Math.hypot(...up) }));
     expect(rims.length).toBeGreaterThan(JOINTS);
-    const balls: { x: number; y: number; z: number; radius: number; to: number }[] = [];
+    const balls: { x: number; y: number; z: number; radius: number; to: number; joint: number }[] = [];
     for (let i = 0; i < JOINTS - 1; i++) for (let part = 0; part < 8; part++) {
       const [x, y, z, radius] = [0, 1, 2, 3].map((k) => reach[i * 4 + k] + ((reach[i * 4 + 4 + k] - reach[i * 4 + k]) * part) / 8);
       const [dx, dy, dz] = [0, 1, 2].map((k) => reach[i * 4 + 4 + k] - reach[i * 4 + k]);
-      balls.push({ x: x - COLUMNS / 2, y: ROWS - y, z, radius, to: dz / Math.hypot(dx, dy, dz) });
+      balls.push({ x: x - COLUMNS / 2, y: ROWS - y, z, radius, to: dz / Math.hypot(dx, dy, dz), joint: i + part / 8 });
     }
     // Along a line of sight, in metres from the eye: where it comes into a ball, and where it leaves it.
     const middle = ROWS - frame.from - frame.height / frame.unit / 2, distance = frame.height / frame.unit / 2 / Math.tan(FOV / 2);
@@ -206,14 +206,20 @@ it('no arm has dark rings on its skin, where it comes to the eye and where it go
       if (rim.z < own.z - 0.3) moved = Math.max(moved, off(own) * away(own));
       return { ...own, radius: own.radius + 0.1 };
     });
-    const nearest = (list: { x: number; y: number; z: number; radius: number }[], to: (typeof balls)[number], end: 0 | 1) => Math.min(...list.map((ball) => ends(ball, to)?.[end] ?? 999));
+    // A ring is that of a near part, three joints away at the most. Where the arm passes before itself, the rim of its far part is wanted: there it is an outline.
+    const ringed = (list: typeof flat, to: (typeof balls)[number], skin: number, joint: number) => list.some((rim) => Math.abs(rim.joint - joint) <= 3 && (ends(rim, to)?.[1] ?? 999) < skin);
+    const real = rims.map((rim, i) => ({ ...flat[i], ...rim }));
     for (const ball of balls) {
       if (Math.abs(ball.to) < 0.7) continue;
-      const skin = nearest(balls, ball, 0);
+      let [skin, joint] = [999, 0];
+      for (const one of balls) {
+        const [enters] = ends(one, ball) ?? [999];
+        if (enters < skin) [skin, joint] = [enters, one.joint];
+      }
       const count = share[ball.to > 0 ? 'comes' : 'goes'];
       count[0]++;
-      if (nearest(rims, ball, 1) < skin) count[1]++;
-      if (nearest(flat, ball, 1) < skin) count[2]++;
+      if (ringed(real, ball, skin, joint)) count[1]++;
+      if (ringed(flat, ball, skin, joint)) count[2]++;
     }
   }
   console.log('points of the skin, under a ring, under a ring without the depth', share, 'a rim beside its place', moved);
