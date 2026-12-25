@@ -1,4 +1,5 @@
 // Runs when the site is built: the look of each game, from src/games/<id>/look.ts. A game without that file has the look of the house.
+import { AGE_ORDER } from '../../core/ageOrder';
 import type { GameLook } from '../../core/look';
 
 const looks = import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true });
@@ -14,7 +15,8 @@ const HOUSE = ['#1c4a40', '#6b2029', '#74450b', '#363a6b', '#5a2f63', '#1c4a6b',
 export function lookOf(id: string): GameLook & { band: string } {
   let sum = 0;
   for (const letter of id) sum = (sum * 31 + letter.charCodeAt(0)) % 9973;
-  return { band: HOUSE[sum % HOUSE.length], ...looks[`../../games/${id}/look.ts`] };
+  const places = Object.entries(AGE_ORDER).filter(([, order]) => order.includes(id)).map(([age, order]) => [age, order.indexOf(id)]);
+  return { band: HOUSE[sum % HOUSE.length], ...looks[`../../games/${id}/look.ts`], ...(places.length > 0 && { places: Object.fromEntries(places) }) };
 }
 
 /**

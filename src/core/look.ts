@@ -15,6 +15,8 @@ export interface GameLook {
   ages?: readonly Age[];
   /** Those of its ages for which its box also looks right: it stands among the first ones on the shelf of the age and on those of the categories. */
   looksFor?: readonly Age[];
+  /** Its place on the shelf of an age that has an order, from 0. The build writes it, from src/core/ageOrder.ts: never in a look.ts. */
+  places?: Partial<Record<Age, number>>;
   /** The age it starts from, when that is not the one of its first band: 13 for a story that is written for thirteen and over. */
   from?: number;
   /** The colour of the band under the picture of its box, `#rrggbb`. White has to read on it at 7:1 or more. Without it, one of the colours of the house, always the same. */
