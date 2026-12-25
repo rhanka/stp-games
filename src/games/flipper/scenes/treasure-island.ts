@@ -14,7 +14,7 @@ import {
 } from '../kit';
 import { arch, left, since, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
-import { BALL, steelSeed, WIRE } from '../steel3d';
+import { BALL, ROD, steelSeed, WIRE } from '../steel3d';
 import type { Place } from '../tables/types';
 import type { Scenery, TableView } from './types';
 
@@ -304,7 +304,7 @@ function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
     return [points[i][0] + nx * out, points[i][1] + up, points[i][2] + nz * out];
   };
   w.use('steel', BALL, steelSeed('ile-au-tresor') & WIRE);
-  for (const [out, up] of RODS) for (const side of [-1, 1]) w.tube(w.thin(points.map((_, i) => at(i, side * out, up))), 0.045, 8);
+  for (const [out, up] of RODS) for (const side of [-1, 1]) w.tube(w.thin(points.map((_, i) => at(i, side * out, up))), ROD, 8);
   const hoop = [...HOOP, ...HOOP.slice(0, -1).reverse().map(([out, up]) => [-out, up] as const)];
   for (let i = 1; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
   for (const share of posts) {

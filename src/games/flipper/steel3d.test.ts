@@ -49,6 +49,16 @@ describe('the ball of steel', () => {
   it('has a floor for each table that is played', () => {
     expect(Object.keys(PARTS).filter((table) => !FLOORS[table])).toEqual([]);
   });
+  it('widens the light of what is thinner than some pixels, on every metal, and reads what changes between pixels outside any condition', () => {
+    for (const quality of Object.values(QUALITIES)) for (const text of [litFragment(quality), withoutNotes(litFragment(quality))]) {
+      const main = mirrored(text).slice(mirrored(text).indexOf('void main()'));
+      const spot = main.match(/float spot ?= ?facing[^;]*;/)![0];
+      expect(spot.match(/\bsharp\b/g)).toHaveLength(2);
+      expect(spot).not.toContain('vSurface.y');
+      expect(main.lastIndexOf('dFdy(')).toBeLessThan(main.search(/float facing ?=/));
+      expect(main.lastIndexOf('dFdx(')).toBeLessThan(main.search(/float facing ?=/));
+    }
+  });
   it('says the floor of each table in a seed that a number of the graphics card holds', () => {
     const seeds = Object.values(TABLES).map(({ id }) => steelSeed(id));
     for (const seed of seeds) {
@@ -65,8 +75,8 @@ describe('the ball of steel', () => {
       expect(wire % 32).toBe(0);
     }
     const [lit, plain] = [mirrored(litFragment(QUALITIES.high)), mirrored(PLAIN_FRAGMENT)];
-    expect(lit).toMatch(/if \(mod\(vOwn\.y, 32\.0\) < 0\.5\) \{\nfloat soft = .*fwidth\(rise\)/);
-    expect(plain).toMatch(/if \(dot\(vBack, vBack\) > 2\.0\) \{\nfloat soft = .*fwidth\(rise\)/);
+    expect(lit).toMatch(/if \(mod\(vOwn\.y, 32\.0\) < 0\.5\) \{\npixel -= .*\nfloat soft = .*length\(pixel\)/);
+    expect(plain).toMatch(/if \(dot\(vBack, vBack\) > 2\.0\) \{\nfloat soft = /);
     expect(mirrored(PLAIN_VERTEX)).toContain('mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0');
   });
 });
