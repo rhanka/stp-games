@@ -1,0 +1,114 @@
+// `join` and `family`: an adult comes in, ends a first visit, then looks after the family. The service alone says how far they are.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { calls, type Answer, type Family, inTime, type Why } from './calls';
+import { FamilyPages } from './Family';
+import { FirstVisit } from './FirstVisit';
+import { Main, Page, Trouble } from './parts';
+import { texts } from './texts';
+
+/** Back in the page of the family, which then opens one of these screens. */
+const SIGN_IN = `/auth/login?return_to=${encodeURIComponent('/#/famille')}`;
+/** Kept by this tab until the return from Google: a refusal then has words of its own. It says nothing of anybody. */
+const LEFT_KEY = 'stp-games.signing-in';
+const noteLeaving = () => {
+  try {
+    sessionStorage.setItem(LEFT_KEY, '1');
+  } catch {
+    // Without storage, the page asks the service at each visit whether somebody has just signed in.
+  }
+};
+/** Null: nothing can be kept, so nobody knows. */
+function isReturning(): boolean | null {
+  try {
+    const isBack = sessionStorage.getItem(LEFT_KEY) !== null;
+    sessionStorage.removeItem(LEFT_KEY);
+    return isBack;
+  } catch {
+    return null;
+  }
+}
+
+/** One sentence, and the way to Google. It is not an error: a slow phone, or an older sign-in. */
+export const SignIn = ({ title, sentence }: { title: string; sentence: string }) => (
+  <Page key={sentence} title={title}>
+    <p>{sentence}</p>
+    <a class="g-play" href={SIGN_IN} onClick={noteLeaving}>{texts.signIn}</a>
+  </Page>
+);
+
+type State =
+  | { readonly at: 'loading' }
+  | { readonly at: 'failed'; readonly why: Why }
+  /** `over`: what has just ended for this device, such as a sign-out. */
+  | { readonly at: 'nobody'; readonly sentence: string }
+  | { readonly at: 'child' }
+  /** The family is gone. Nothing is offered: a second try would be refused. */
+  | { readonly at: 'gone'; readonly sentence: string }
+  | { readonly at: 'family'; readonly family: Family; readonly isClosed: boolean; readonly why: Why | null };
+
+/** Comes in if somebody has just signed in, then reads the family. The first of two calls can say 401 to somebody who is in already: the second one tells. */
+const comeIn = (isEntry: boolean): Promise<Answer<Family>> => inTime(async (late) => {
+  const entry = isEntry ? await calls.enter(late) : null;
+  const family = await calls.family(late);
+  return entry && !entry.ok && entry.why !== 'nobody' && !family.ok ? entry : family;
+});
+
+/** What the family pages ask of this one. */
+export interface Around {
+  /** Reads the family again. What is on the screen stays when that fails. */
+  look(): Promise<void>;
+  /** Nobody holds this device any more. */
+  leave(sentence: string): void;
+  erased(sentence: string): void;
+}
+
+export function Account({ screen }: { screen: 'join' | 'family' }) {
+  const [state, setState] = useState<State>({ at: 'loading' });
+  const [isBack] = useState(isReturning);
+  const here = useRef(true);
+  /** What was asked before counts no more. */
+  const asked = useRef(0);
+  const title = screen === 'join' ? texts.join : texts.family;
+
+  const start = async () => {
+    const own = ++asked.current;
+    setState({ at: 'loading' });
+    const answer = await comeIn(screen === 'join' || isBack !== false);
+    if (!here.current || own !== asked.current) return;
+    if (answer.ok) setState({ at: 'family', family: answer.value, isClosed: answer.isClosed, why: null });
+    else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: screen === 'join' && !isBack ? texts.first : texts.why.nobody });
+    else if (answer.why === 'no') setState({ at: 'child' });
+    else setState({ at: 'failed', why: answer.why === 'closed' ? 'closed' : 'away' });
+  };
+  useEffect(() => {
+    void start();
+    return () => { here.current = false; };
+  }, []);
+
+  const around: Around = {
+    async look() {
+      const own = ++asked.current;
+      const answer = await calls.family();
+      if (!here.current || own !== asked.current) return;
+      if (answer.ok) setState({ at: 'family', family: answer.value, isClosed: answer.isClosed, why: null });
+      else if (answer.why === 'nobody') setState({ at: 'nobody', sentence: texts.why.nobody });
+      else setState((before) => (before.at === 'family' ? { ...before, why: answer.why === 'closed' ? 'closed' : 'away' } : before));
+    },
+    leave(sentence) {
+      asked.current++;
+      setState({ at: 'nobody', sentence });
+    },
+    erased(sentence) {
+      asked.current++;
+      setState({ at: 'gone', sentence });
+    },
+  };
+
+  if (state.at === 'loading') return <Page key="loading" title={title}><p role="status">{texts.wait}</p></Page>;
+  if (state.at === 'failed') return <Page key="failed" title={title}><Trouble why={state.why} /><Main icon="again" onClick={() => void start()}>{texts.retry}</Main></Page>;
+  if (state.at === 'nobody') return <SignIn title={title} sentence={state.sentence} />;
+  if (state.at === 'child') return <Page key="child" title={title}><p>{texts.notAdult}</p></Page>;
+  if (state.at === 'gone') return <Page key="gone" title={title}><p role="status">{state.sentence}</p></Page>;
+  const { family, isClosed, why } = state;
+  return family.ready ? <FamilyPages family={family} isClosed={isClosed} why={why} around={around} /> : <FirstVisit family={family} isClosed={isClosed} why={why} around={around} />;
+}
