@@ -268,8 +268,8 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       round = null;
       if (awake) sleep(AFTER.leaving);
     },
-    effect(name, after, note, force) {
-      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note, force);
+    effect(name, after, note, force, distinct) {
+      if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note, force, distinct);
     },
     hold(name, level, rate) {
       if (going && running && hearsEffects(settings.state.peek())) {
