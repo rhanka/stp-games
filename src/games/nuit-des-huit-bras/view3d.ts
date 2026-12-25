@@ -7,7 +7,7 @@ import { perspective } from '../../gl3d/matrix';
 import type { Mood } from '../../gl3d/moods';
 import { lathe, type Mesh } from '../../gl3d/shapes';
 import { lump, sheet, tube } from '../../gl3d/surfaces';
-import type { Lamp, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import type { Lamp, MutableVec3, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import type { ArmState } from './arms';
 import { AFAR, beamOf, isAfar, LATER } from './beam';
 import { blinks, INK, LARGE, markOf, shade } from './tones';
@@ -21,8 +21,8 @@ import { FLOAT_RADIUS, SEA, type World } from './world';
 
 const X = (x: number) => x - COLUMNS / 2;
 const Y = (y: number) => ROWS - y;
-const FOV = (34 * Math.PI) / 180;
-const PITCH = 0.07;
+export const FOV = (34 * Math.PI) / 180;
+export const PITCH = 0.07;
 export const [BAND, WINDOW, DARK, WET]: Color[] = [[0.33, 0.165, 0.14, 1], [0.05, 0.08, 0.13, 1], [0.03, 0.05, 0.08, 1], [0.1, 0.15, 0.2, 1]];
 const PLANKS: Color[] = [0.94, 1, 1.06].map((k) => [INK.ledge[0] * k, INK.ledge[1] * k, INK.ledge[2] * k, 1]);
 /** By night the sea is dark, or what stands before it is lost. */
@@ -234,21 +234,27 @@ const BACK: Color[] = Array.from({ length: 16 }, (_, i) => 0.72 + 0.1 * Math.cos
 /**
  * One of the eight, awake: short tubes one in the other that make one wet skin, a paler belly on the inside of its bends, and two rows of suckers there.
  */
-function drawArm(r3: Renderer3D, reach: Float32Array) {
+function drawArm(r3: Renderer3D, reach: Float32Array, [ex, ey, ez]: Vec3) {
   const { bead, knuckle, skin, cup } = meshOf();
   const fine = r3.level === 'plain' || r3.level === 'low' ? 1 : 2;
   const at = (k: number, i: number) => {
     const [low, share] = [Math.min(JOINTS - 2, Math.floor(i)), i - Math.min(JOINTS - 2, Math.floor(i))];
     return reach[low * 4 + k] * (1 - share) + reach[low * 4 + 4 + k] * share;
   };
-  // Round each part, a larger one turned inside out: its near side is not drawn, and only its rim is seen behind the arm.
-  const rim = (mesh: Mesh, radius: number, part: number) => {
+  // Round each part, a larger one turned inside out: its near side is not drawn, and only its rim is seen behind the arm. `off` further from the eye, and larger by
+  // as much: on the picture it stays where it was, all round the arm.
+  const rim = (mesh: Mesh, x: number, y: number, z: number, off: number, radius: number, part: number, yaw = 0, tilt = 0) => {
+    r3.push();
+    r3.translate(x + (x - ex) * off, y + (y - ey) * off, z + (z - ez) * off);
+    r3.rotateY(yaw);
+    r3.rotateX(tilt);
     r3.material('matte');
     r3.glow(0);
-    r3.scale(-radius, part, radius);
+    r3.scale(-radius * (1 + off), part * (1 + off), radius * (1 + off));
     r3.mesh(mesh, 0, 0, 0, EDGE);
     r3.material('enamel');
     r3.glow(SHINE);
+    r3.pop();
   };
   r3.push();
   r3.material('enamel');
@@ -271,33 +277,21 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
     const size = Math.hypot(nx, ny, nz) || 1;
     [nx, ny, nz] = [nx / size, ny / size, nz / size];
     [wasX, wasY, wasZ] = [nx, ny, nz];
-    r3.push();
-    r3.translate(x, y, z);
     const last = n === (JOINTS - 1) * fine;
     // Where the arm comes to the eye, or goes from it, its rims lie one before the other: deeper there, or each would be a dark ring on the skin behind it. Both
     // ways alike: of two parts, the nearer one has its rim before the other, whichever comes first along the arm.
-    const deep = -2.2 * radius * Math.abs(tz);
+    const off = (2.2 * radius * Math.abs(tz)) / Math.hypot(x - ex, y - ey, z - ez);
+    // Where it comes to the eye a tube has no rim, and a ball has one.
+    rim(bead, x, y, z, off, radius + ROUND, radius + ROUND);
+    r3.push();
+    r3.translate(x, y, z);
     if (last || n === 0) {
-      r3.push();
-      r3.translate(0, 0, deep);
-      rim(bead, radius + ROUND, radius + ROUND);
-      r3.pop();
       r3.scale(radius);
       r3.mesh(bead, 0, 0, 0, BACK[0]);
     } else {
       const part = (long / (b - a) / fine) * (fine > 1 ? 1.1 : 1.5);
       const [yaw, tilt] = [Math.atan2(tx, tz), Math.acos(Math.max(-1, Math.min(1, ty)))];
-      r3.push();
-      r3.translate(0, 0, deep);
-      r3.rotateY(yaw);
-      r3.rotateX(tilt);
-      rim(skin, radius + ROUND, part * 1.15);
-      r3.pop();
-      // Where it comes to the eye a tube has no rim, and a ball has one.
-      r3.push();
-      r3.translate(0, 0, deep);
-      rim(bead, radius + ROUND, radius + ROUND);
-      r3.pop();
+      rim(skin, x, y, z, off, radius + ROUND, part * 1.15, yaw, tilt);
       for (const belly of [false, true]) {
         r3.push();
         if (belly) r3.translate(nx * radius * 0.2, ny * radius * 0.2, nz * radius * 0.2);
@@ -436,6 +430,8 @@ export function createScene(): Scene {
   let camera!: CameraRig;
   /** Further away, for the last picture. */
   let out!: CameraRig;
+  const eyeAt: MutableVec3 = [0, 0, 0];
+  let distance = 0;
   const reach = createReach();
   const [near, far]: [Lamp, Lamp] = [{ at: [0, 0, 3], color: [2.6, 1.5, 0.6], reach: 2.4 }, { at: [0, 0, 2], color: [2.4, 1.4, 0.6], reach: 3.6 }];
   const look: SceneLook = { mood: NIGHT, whole: true, lamps: [near, far], stage: { min: [-14, -2, -5], max: [14, 24, 8] }, shadows: 0 };
@@ -447,7 +443,7 @@ export function createScene(): Scene {
 
   return {
     fit({ width, height, unit }) {
-      const distance = height / unit / 2 / Math.tan(FOV / 2);
+      distance = height / unit / 2 / Math.tan(FOV / 2);
       camera = cameraAt(width, height, distance);
       // The haze of the night begins behind the tower, however far the eye is: it hides what the sea gives back of the sky.
       look.mood = { ...NIGHT, haze: { ...NIGHT.haze!, density: 0.045, start: distance + 6 } };
@@ -459,6 +455,8 @@ export function createScene(): Scene {
       const time = r3.reducedMotion ? 0 : clock;
       const { id } = place.screen;
       camera.moveTo(0, Y(from + height / unit / 2), 0);
+      eyeAt[1] = camera.target[1] + Math.sin(PITCH) * distance;
+      eyeAt[2] = Math.cos(PITCH) * distance;
       look.set = `${id}-${r3.level}`;
       // Where the scenery is a picture, a light that walks would have it painted again at each step: there the keeper has its glow and its halo.
       if (r3.keeps) lightAt(near, X(place.first.column + 0.5), Y(place.first.row), 0.5, 1);
@@ -547,7 +545,7 @@ export function createScene(): Scene {
 
       drawMoving(r3, world, time);
       for (const state of arms.states) {
-        if (reachOf(reach, place, state, time)) drawArm(r3, reach);
+        if (reachOf(reach, place, state, time)) drawArm(r3, reach, eyeAt);
         if (state.phase === 'sign') omen(r3, place, state, clock);
       }
       if (id === 'lantern') {

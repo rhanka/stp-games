@@ -16,7 +16,7 @@ import { stepWorld, WAVE } from './rules';
 import { createReach, JOINTS, reachOf } from './reach';
 import { COLUMNS, ROWS } from './screens';
 import { fr } from './texts';
-import { createScene } from './view3d';
+import { createScene, FOV, PITCH } from './view3d';
 import { createWorld, type World } from './world';
 import { createSession } from '../../core/session';
 import { failed3D, openView, type ViewEvents, viewNews } from '../../shell/openView';
@@ -166,6 +166,8 @@ it('shows the lighthouse from the sea at the end, in 3D and in 2D', () => {
 // The rim round an arm is a larger ball turned inside out: only its far side is drawn. Where that far side is nearer than the skin of the arm, a dark ring lies on it.
 it('no arm has dark rings on its skin, where it comes to the eye and where it goes from it', () => {
   const share = { comes: [0, 0, 0], goes: [0, 0, 0] };
+  /** Metres by which a rim is seen beside its place, at the most: the dark line would be thick on one side of the arm, and gone on the other. */
+  let moved = 0;
   for (let index = 0; index < 4; index++) for (let one = 0; one < 8; one++) for (const time of [0.4, 0.8, 1.2]) {
     const world = createWorld(index, 'brise', 1);
     const state = world.arms.states[one];
@@ -184,24 +186,43 @@ it('no arm has dark rings on its skin, where it comes to the eye and where it go
       const [dx, dy, dz] = [0, 1, 2].map((k) => reach[i * 4 + 4 + k] - reach[i * 4 + k]);
       balls.push({ x: x - COLUMNS / 2, y: ROWS - y, z, radius, to: dz / Math.hypot(dx, dy, dz) });
     }
-    const far = (list: typeof rims, x: number, y: number) => Math.max(...list.map((rim) => { const q = rim.radius ** 2 - (x - rim.x) ** 2 - (y - rim.y) ** 2; return q < 0 ? -99 : rim.z - Math.sqrt(q); }));
-    // As they would be without their depth: each on its joint.
-    const flat = rims.map((rim) => ({ ...rim, z: balls.reduce((best, ball) => ((ball.x - rim.x) ** 2 + (ball.y - rim.y) ** 2 + (ball.radius + 0.1 - rim.radius) ** 2 < (best.x - rim.x) ** 2 + (best.y - rim.y) ** 2 + (best.radius + 0.1 - rim.radius) ** 2 ? ball : best)).z }));
-    for (const { x, y, to } of balls) {
-      if (Math.abs(to) < 0.7) continue;
-      const skin = Math.max(...balls.map((ball) => { const q = ball.radius ** 2 - (x - ball.x) ** 2 - (y - ball.y) ** 2; return q < 0 ? -99 : ball.z + Math.sqrt(q); }));
-      const count = share[to > 0 ? 'comes' : 'goes'];
+    // Along a line of sight, in metres from the eye: where it comes into a ball, and where it leaves it.
+    const middle = ROWS - frame.from - frame.height / frame.unit / 2, distance = frame.height / frame.unit / 2 / Math.tan(FOV / 2);
+    const [ey, ez] = [middle + Math.sin(PITCH) * distance, Math.cos(PITCH) * distance];
+    const ends = (ball: { x: number; y: number; z: number; radius: number }, to: { x: number; y: number; z: number }) => {
+      const long = Math.hypot(to.x, to.y - ey, to.z - ez);
+      const along = (ball.x * to.x + (ball.y - ey) * (to.y - ey) + (ball.z - ez) * (to.z - ez)) / long;
+      const q = ball.radius ** 2 - (ball.x ** 2 + (ball.y - ey) ** 2 + (ball.z - ez) ** 2 - along ** 2);
+      return q < 0 ? null : [along - Math.sqrt(q), along + Math.sqrt(q)];
+    };
+    const away = ({ x, y, z }: { x: number; y: number; z: number }) => Math.hypot(x, y - ey, z - ez);
+    // As they would be without their depth: each on its joint. On the picture they are the same: the same place, the same size.
+    const flat = rims.map((rim) => {
+      const off = (ball: (typeof balls)[number]) => {
+        const [far, near] = [away(rim), away(ball)];
+        return Math.hypot(rim.x / far - ball.x / near, (rim.y - ey) / far - (ball.y - ey) / near, (rim.z - ez) / far - (ball.z - ez) / near) + Math.abs(rim.radius / far - (ball.radius + 0.1) / near);
+      };
+      const own = balls.reduce((best, ball) => (off(ball) < off(best) ? ball : best));
+      if (rim.z < own.z - 0.3) moved = Math.max(moved, off(own) * away(own));
+      return { ...own, radius: own.radius + 0.1 };
+    });
+    const nearest = (list: { x: number; y: number; z: number; radius: number }[], to: (typeof balls)[number], end: 0 | 1) => Math.min(...list.map((ball) => ends(ball, to)?.[end] ?? 999));
+    for (const ball of balls) {
+      if (Math.abs(ball.to) < 0.7) continue;
+      const skin = nearest(balls, ball, 0);
+      const count = share[ball.to > 0 ? 'comes' : 'goes'];
       count[0]++;
-      if (far(rims, x, y) > skin) count[1]++;
-      if (far(flat, x, y) > skin) count[2]++;
+      if (nearest(rims, ball, 1) < skin) count[1]++;
+      if (nearest(flat, ball, 1) < skin) count[2]++;
     }
   }
-  console.log('points of the skin, under a ring, under a ring without the depth', share);
+  console.log('points of the skin, under a ring, under a ring without the depth', share, 'a rim beside its place', moved);
   for (const [all, now, without] of Object.values(share)) {
     expect(all).toBeGreaterThan(100);
     expect(without).toBeGreaterThan(20);
     expect(now).toBeLessThan(without / 4);
   }
+  expect(moved).toBeLessThan(0.03);
 });
 
 it('forgets a press made while the device is measured', () => {
