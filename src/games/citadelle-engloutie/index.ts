@@ -1,13 +1,14 @@
 import { batch, signal } from '@preact/signals';
-import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome } from '../../core/contract';
+import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, LateView, Outcome } from '../../core/contract';
 import { inputKind } from '../../core/words';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import { readLevel } from '../../platform';
 import { type Dive, diverOf, enterRoom, isDrowned, type Landing, landingOf, type Moment, momentOf, type Pace, stepDive, wheelNear } from './dive';
 import { createWatcher } from './cues';
-import { awayOf, drawAway, drawFlat, drawGauge, drawThumbs, gaugeOf } from './flat';
 import { createFramer } from './framing';
 import { hasTablet, readRound, writeRound } from './kept';
+import { awayOf, drawAway, drawGauge, drawThumbs, gaugeOf } from './over';
+import { LATER } from './part';
 import { ROOMS } from './rooms';
 import { createSounds } from './sounds';
 import { texts } from './texts';
@@ -79,14 +80,29 @@ function create(ctx: GameContext): GameInstance {
   // A mouse alone cannot hold two thumbs: at a desk the help speaks of the keys.
   const tell = (words: readonly [touch: string, keys: string] | null) => { hint.value = words ? words[inputKind.value === 'touch' ? 0 : 1] : ''; };
 
-  const framer = createFramer(dive.level.width, dive.level.height);
+  let framer = createFramer(dive.level.width, dive.level.height);
   // The citadel in section: the room before is above, the next one is below.
   const around = (): Neighbours => { const here = ROOMS.indexOf(road[at]); const [above, below] = [-1, 1].map((by) => ROOMS[here + by] && readLevel(ROOMS[here + by])); return { above, below }; };
-  const solid = () => (ctx.options.vue === '3d' ? createScene3D(dive, around()) : null);
+  const solid = () => createScene3D(dive, around());
+  const shown = signal<'2d' | '3d'>(ctx.options.vue === '2d' ? '2d' : '3d');
+  const late = signal<LateView | null>(null);
+  /** Shows the flat view, or asks for its file: a round that began in 3D goes on meanwhile, another one waits. */
+  const flatten = () => {
+    if (LATER.flat) { late.value = null; shown.value = '2d'; return; }
+    if (late.peek()?.phase === 'coming') return;
+    const held = shown.peek() === '2d';
+    late.value = { phase: 'coming', held };
+    (ctx.later?.() ?? Promise.reject(new Error('no flat view'))).then(() => { if (late.peek()) flatten(); }).catch((error) => {
+      console.warn('The flat view has not come.', error);
+      if (late.peek()) late.value = { phase: 'failed', held };
+    });
+  };
+  const show = (view: '2d' | '3d') => { if (view === '2d') flatten(); else { late.value = null; shown.value = '3d'; } };
+  if (shown.value === '2d') flatten();
   let asleep = around();
   let scene = solid();
   let still = false;
-  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; watcher = createWatcher(dive); sea = momentOf(dive, dive.state)?.name; asleep = around(); scene = solid(); framer.enter(); };
+  const change = (to: number) => { [at, dive, landing] = [to, enter(to), null]; watcher = createWatcher(dive); sea = momentOf(dive, dive.state)?.name; asleep = around(); scene = solid(); framer = createFramer(dive.level.width, dive.level.height); framer.fit(shape); };
 
   return {
     status, hint, chapter, outcome, tension, written, saves,
@@ -99,7 +115,7 @@ function create(ctx: GameContext): GameInstance {
     field: () => [0, 0, shape.width, 0, shape.width, shape.height, 0, shape.height],
     input(event) { if (!outcome.value) thumbs.input(event); },
     update() {
-      if (outcome.value) return;
+      if (outcome.value || late.peek()?.held) return;
       steps++;
       idle++;
       if (reading > 0 && --reading === 0) written.value = true;
@@ -123,7 +139,7 @@ function create(ctx: GameContext): GameInstance {
       const input = thumbs.step();
       stepDive(dive, state, input, input.use);
       const answer = watcher.step(state, input);
-      framer.step(state.hero.x, state.hero.face, thumbs.looks, still, watcher.look);
+      framer.step(state.hero.x, state.hero.face, thumbs.looks, still, watcher.look, state.hero.y);
       if (answer) { say(texts[answer], true); if (answer === 'shut') ctx.sound?.('bump'); }
       sounds.hear(dive, state);
       moved ||= Math.abs(state.hero.vx) > 1;
@@ -142,7 +158,7 @@ function create(ctx: GameContext): GameInstance {
       if (state.steps % 30 === 0) tension.value = moment?.near ?? 0;
       if (state.steps % LOOK === 0) landing = landingOf(dive, state);
       // Nothing to read for who plays: the place shows what to do, and a help comes only to who has found nothing by then.
-      const asking = jumped && asks > 0 && watcher.look === null && !shape.wide && awayOf(framer.now, shape, dive.level) !== 0;
+      const asking = jumped && asks > 0 && watcher.look === null && !shape.wide && awayOf(framer.now, shape, dive.level) !== null;
       if (thumbs.looks) asks = 0; else if (asking) asks--;
       tell(watcher.floats ? texts.help.float : !moved && idle > HELP ? texts.help.move : moved && !jumped && idle > HELP * 3 ? texts.help.jump : !turned && wheelNear(dive, state) >= 0 && diverOf(state).since > 120 ? texts.help.wheel : asking ? texts.help.look : null);
       if (state.won) leaving = LEAVE;
@@ -154,12 +170,18 @@ function create(ctx: GameContext): GameInstance {
       still = r.reducedMotion;
       const gauge = gaugeOf(framer.now, shape, shape.wide, pixels, dive.level);
       thumbs.fit(pixels, shape.width, shape.height, uses, shape.wide ? null : { right: 44 / pixels, top: gauge.top, bottom: gauge.bottom });
-      if (!scene) drawFlat(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep, watcher.now);
+      if (shown.peek() === '2d') LATER.flat?.(r, dive, dive.state, framer.now, shape, landing, r.reducedMotion, asleep, watcher.now);
       drawGauge(r, dive, dive.state, gauge, hint.peek() === texts.help.look[0] || hint.peek() === texts.help.look[1]);
-      if (!shape.wide) drawAway(r, framer.now, shape, dive.level, pixels);
+      drawAway(r, framer.now, shape, dive.level, pixels);
       drawThumbs(r, thumbs, uses, inputKind.peek() === 'touch');
     },
-    render3d: scene ? (r3) => scene!.draw(r3, dive.state, framer.now, landing, shape.wide ? { x: 0, y: 0, width: shape.width, height: shape.height } : r3.free, shape, watcher.now) : undefined,
+    render3d: (r3) => scene.draw(r3, dive.state, framer.now, landing, shape.wide ? { x: 0, y: 0, width: shape.width, height: shape.height } : r3.free, shape, watcher.now),
+    view: {
+      shown, late, moved: signal(false),
+      ask: flatten,
+      show,
+      turn(event) { if ('key' in event && event.key === 'switch' && event.phase === 'down') show(shown.peek() === '2d' ? '3d' : '2d'); },
+    },
     dispose() {},
   };
 }

@@ -13,6 +13,8 @@ export type BodyName = keyof typeof BODIES;
 /** The clock of the game, in seconds. In each room but the first the sea is just under her feet when she comes in: it goes out, stays low, and comes back for good. */
 export const PACES = { calme: { ebb: 30, slack: 160, flood: 45 }, normal: { ebb: 30, slack: 85, flood: 32 }, vif: { ebb: 24, slack: 45, flood: 24 } } as const satisfies Record<string, Tide>;
 export type Pace = keyof typeof PACES;
+/** In a room where the sea carries her up, it comes and goes for ever. */
+export const LIFTS: Readonly<Record<Pace, Tide>> = { calme: { ebb: 45, slack: 24, flood: 75, round: true }, normal: { ebb: 36, slack: 14, flood: 55, round: true }, vif: { ebb: 26, slack: 8, flood: 38, round: true } };
 
 /** For the tests alone: the sea stays out, comes back after a minute, or is there when she arrives and goes out. */
 export const TIDES = { basse: null, monte: { ebb: 0, slack: 60, flood: 30 }, baisse: { ebb: 30, slack: 60, flood: 30 } } as const satisfies Record<string, Tide | null>;
@@ -22,15 +24,15 @@ export interface Dive { readonly room: Room; readonly tide: Tide | null; /** Ste
 export const diverOf = (state: State): Weighted => state.hero as Weighted;
 
 /** What the game plays: one body, and the sea at one of its three paces. */
-export const enterRoom = (room: Room, pace: Pace): Dive => (room.dry ? createDive(room, 'vif') : createDive(room, 'vif', PACES[pace], true));
+export const enterRoom = (room: Room, pace: Pace): Dive => (room.dry ? createDive(room, 'vif') : room.lift ? createDive(room, 'vif', LIFTS[pace], 'low') : createDive(room, 'vif', PACES[pace], 'feet'));
 
-/** `under`: the sea is under her feet at the first step, not at its highest. */
-export function createDive(room: Room, body: BodyName, sea: TideName | Tide = 'basse', under = false): Dive {
+/** `from`: where the sea is at the first step: at its highest, under her feet, or out. */
+export function createDive(room: Room, body: BodyName, sea: TideName | Tide = 'basse', from: 'high' | 'feet' | 'low' = 'high'): Dive {
   const level = readLevel(room);
   const weight = BODIES[body];
   const tide = typeof sea === 'string' ? TIDES[sea] : sea;
-  let early = 0;
-  if (under && tide) while (early < tide.ebb * RATE && seaOf({ tide, level, early }, 0) > level.start.y - 0.35) early++;
+  let early = tide && from === 'low' ? tide.ebb * RATE : 0;
+  if (from === 'feet' && tide) while (early < tide.ebb * RATE && seaOf({ tide, level, early }, 0) > level.start.y - 0.35) early++;
   const feel = feelOf(weight, (now) => surfaceOf({ room, tide, early, level }, now, now.hero.x, now.hero.y));
   const state = createState(level, feel);
   giveWeight(state);
@@ -38,20 +40,22 @@ export function createDive(room: Room, body: BodyName, sea: TideName | Tide = 'b
   return { room, tide, early, level, weight, feel, state };
 }
 
+/** Seconds since the sea was at its highest. */
+const since = ({ ebb, slack, flood, round }: Tide, steps: number) => (round ? (steps / RATE) % (ebb + slack + flood) : steps / RATE);
 /** How high the sea stands in the room, from its floor to the rows under its vault; -Infinity when it is out. */
 export function seaOf({ tide, early, level }: Pick<Dive, 'tide' | 'early' | 'level'>, steps: number): number {
-  const high = tide ? tideAt(tide, steps + early) : 0;
+  const high = tide ? tideAt(tide, since(tide, steps + early) * RATE) : 0;
   return high > 0 ? 1 + high * (level.height - 2.2) : -Infinity;
 }
 export const surfaceOf = (dive: Pick<Dive, 'room' | 'tide' | 'early' | 'level'>, { own, steps }: State, x: number, y: number): number => Math.max(surfaceAt(dive.room.waters, own, x, y), seaOf(dive, steps));
 /** The sea has taken the room back: she waits for the next low tide. */
-export const isDrowned = ({ tide, early }: Dive, { steps }: State): boolean => !!tide && steps + early > RATE * (tide.ebb + tide.slack + tide.flood);
+export const isDrowned = ({ tide, early }: Dive, { steps }: State): boolean => !!tide && !tide.round && steps + early > RATE * (tide.ebb + tide.slack + tide.flood);
 
 export type Moment = 'ebb' | 'slack' | 'flood';
 /** What the sea does now, and from 0 to 1 how much of it is heard: a current while it goes out, nearly nothing while it is low, then more and more. Null in a room where it never comes. */
 export function momentOf({ tide, early }: Dive, { steps }: State): { readonly name: Moment; readonly near: number } | null {
   if (!tide) return null;
-  const time = (steps + early) / RATE - tide.ebb;
+  const time = since(tide, steps + early) - tide.ebb;
   return time < 0 ? { name: 'ebb', near: Math.min(0.4, (-0.6 * time) / tide.ebb) } : time < tide.slack ? { name: 'slack', near: (0.15 * time) / tide.slack } : { name: 'flood', near: Math.min(1, 0.4 + (0.6 * (time - tide.slack)) / tide.flood) };
 }
 

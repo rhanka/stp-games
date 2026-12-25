@@ -19,7 +19,8 @@ export const ball = (r: Renderer3D, x: number, y: number, z: number, radius: num
   r.push(); r.translate(x, y, z); r.scale(radius); r.mesh((round ??= lump(1, 9, 0)), 0, 0, 0, color); r.pop();
 };
 /** Where the window is: over the middle of the room, away from what counts. */
-export const WINDOW = { x: 10.4, y: 7.4, radius: 1.45 } as const;
+export const WINDOW = { x: 10.4, radius: 1.45 } as const;
+export const windowAt = ({ height }: Level): number => (height > 12 ? 13.4 : 7.4);
 
 /** Light of their own for the spines of the urchins: they are what tells them from the stone, in the dark too. */
 export const SPINE = 0.4;
@@ -33,7 +34,7 @@ export function drawAsleep(r: Renderer3D, level: Level): void {
   const { width, height } = level;
   const solid = (x: number, y: number) => (tileAt(level, x, y) & TILE.solid) !== 0;
   r.push(); r.material('stone', 5); r.box(width / 2, height / 2, BACK - 0.2, width, height, 0.4, tone(INK.wall, 0.42), 0); r.pop();
-  r.push(); r.translate(WINDOW.x, WINDOW.y, BACK + 0.05); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
+  r.push(); r.translate(WINDOW.x, windowAt(level), BACK + 0.05); r.rotateX(Math.PI / 2); r.cylinder(0, 0, 0, WINDOW.radius + 0.2, 0.1, tone(INK.wall, 0.62)); r.cylinder(0, 0.06, 0, WINDOW.radius, 0.1, tone(INK.waterDeep, 0.72)); r.pop();
   for (const x of [5.2, 13.2]) r.box(x, height / 2, BACK + 0.1, 0.6, height, 0.4, tone(INK.wall, 0.55), 0);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!solid(x, y)) continue;
@@ -50,6 +51,8 @@ export function drawAsleep(r: Renderer3D, level: Level): void {
 export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = EVERYWHERE): void {
   const solid = (x: number, y: number) => (tileAt(level, x, y) & TILE.solid) !== 0;
   const { width, height } = level;
+  // A high room has twice the stones: their edges are cut in the noses alone.
+  const cut = height > 12 ? 0 : undefined;
   // The stones that one stands on or meets: laid in courses, no two alike, darker and wetter towards the bottom.
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!solid(x, y)) continue;
@@ -60,7 +63,7 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = E
     const wet = Math.max(0.62, Math.min(1, 0.6 + y * 0.05));
     const shade = (0.5 + 0.14 * chance(x, y)) * wet;
     r.push(); r.material('stone', chance(y, x) * 40);
-    r.box(x + wide / 2, y + (top ? 0.4 : 0.5), (FRONT + BACK) / 2 + 0.05 * (chance(x + 3, y) - 0.5), wide - 0.02, top ? 0.79 : 0.985, FRONT - BACK, tone(INK.stone, shade));
+    r.box(x + wide / 2, y + (top ? 0.4 : 0.5), (FRONT + BACK) / 2 + 0.05 * (chance(x + 3, y) - 0.5), wide - 0.02, top ? 0.79 : 0.985, FRONT - BACK, tone(INK.stone, shade), cut);
     r.pop();
     if (top) {
       // Its nose: worn pale, and still wet.
@@ -79,14 +82,14 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = E
   // The wall behind, with pillars; the window is set before it.
   for (let y = 0; y < height; y++) for (let x = y & 1 ? -1 : 0; x < width; x += 2) {
     r.push(); r.material('stone', chance(x, y) * 60);
-    r.box(x + 1, y + 0.5, BACK - 0.25 + 0.08 * chance(y, x + 5), 1.975, 0.975, 0.5, tone(INK.wall, 1.25 + 0.6 * chance(x + 9, y)), detail ? undefined : 0); r.pop();
+    r.box(x + 1, y + 0.5, BACK - 0.25 + 0.08 * chance(y, x + 5), 1.975, 0.975, 0.5, tone(INK.wall, 1.25 + 0.6 * chance(x + 9, y)), detail ? cut : 0); r.pop();
   }
   for (const x of [5.2, 13.2]) {
     r.push(); r.material('stone', x); r.cylinder(x, height / 2, BACK + 0.12, 0.34, height, tone(INK.wall, 2.1)); r.pop();
     for (const y of [1.2, 9.6]) { r.push(); r.material('stone', x + y); r.box(x, y, BACK + 0.14, 0.92, 0.34, 0.86, tone(INK.wall, 2.5)); r.pop(); }
   }
   // The window: a ring of cut stones, bars of bronze, and the night over the sea beyond.
-  r.push(); r.translate(WINDOW.x, WINDOW.y, BACK + 0.2);
+  r.push(); r.translate(WINDOW.x, windowAt(level), BACK + 0.2);
   for (let i = 0; i < 14; i++) { r.push(); r.rotateZ((i / 14) * Math.PI * 2); r.material('stone', i); r.box(0, WINDOW.radius + 0.16, 0, 0.7, 0.4, 0.5, tone(INK.wall, 2.3 + 0.7 * chance(i, 3))); r.pop(); }
   r.push(); r.glow(0.85); r.rotateX(Math.PI / 2); r.cylinder(0, -0.1, 0, WINDOW.radius + 0.1, 0.04, tone(INK.waterLine, 0.42)); r.pop();
   r.push(); r.material('brass'); for (const at of [-0.72, 0, 0.72]) r.box(at, 0, 0.02, 0.07, 2 * Math.sqrt(WINDOW.radius ** 2 - at * at), 0.07, tone(INK.patina, 0.55), 0.02); r.box(0, 0, 0.02, WINDOW.radius * 2, 0.07, 0.07, tone(INK.patina, 0.55), 0.02); r.pop();

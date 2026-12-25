@@ -33,8 +33,8 @@ export function surfaceAt({ pools }: Waters, water: readonly number[], x: number
   return -Infinity;
 }
 
-/** Seconds: the sea goes out, stays low, comes back. */
-export interface Tide { readonly ebb: number; readonly slack: number; readonly flood: number }
+/** Seconds: the sea goes out, stays low, comes back; `round`: then again, for ever. */
+export interface Tide { readonly ebb: number; readonly slack: number; readonly flood: number; readonly round?: true }
 /** How high the sea is, from 1 to 0 and back to 1, after a number of steps. The time alone tells it. */
 export function tideAt({ ebb, slack, flood }: Tide, steps: number): number {
   const time = steps / RATE;

@@ -11,7 +11,7 @@ it.each(ROOMS.flatMap((room) => (['high', 'low'] as const).map((level) => ({ id:
   const dive = createDive(room, 'vif', 'baisse');
   const scene = createScene3D(dive, { above: readLevel(ROOMS[0]), below: readLevel(ROOMS[2]) });
   const watcher = createWatcher(dive);
-  const framer = createFramer(16, 12);
+  const framer = createFramer(16, room.rows.length);
   const size = { width: 360, height: 540 };
   framer.fit({ ...size, wide: false, over: { left: 0, right: 0 } });
   const r3 = new RecordingRenderer3D({ ...size, level });
@@ -20,7 +20,7 @@ it.each(ROOMS.flatMap((room) => (['high', 'low'] as const).map((level) => ({ id:
     const input = { x: 1, jump: i % 90 < 3 };
     stepDive(dive, dive.state, input, i === 200);
     watcher.step(dive.state, input);
-    framer.step(dive.state.hero.x, dive.state.hero.face, false, false);
+    framer.step(dive.state.hero.x, dive.state.hero.face, false, false, null, dive.state.hero.y);
     if (i % 20) continue;
     const stats = r3.record({ render3d: (r) => scene.draw(r, dive.state, framer.now, null, { x: 0, y: -40, width: 360, height: 640 }, size, watcher.now) }).stats();
     [moving, calls, still] = [Math.max(moving, stats.triangles - stats.still), Math.max(calls, stats.drawCalls), Math.max(still, stats.still)];

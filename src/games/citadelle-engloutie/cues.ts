@@ -18,7 +18,7 @@ export interface Cues {
   /** From 1 to 0 after she has pushed a shut door. */
   knock: number;
 }
-export type Answer = 'fell' | 'stung' | 'shut';
+export type Answer = 'fell' | 'stung' | 'shut' | 'vault';
 export interface Watcher {
   readonly now: Cues;
   /** Where the eye goes for a moment, or null. */
@@ -65,7 +65,7 @@ export function createWatcher(dive: Dive): Watcher {
   const exit = level.marks.find(({ name }) => name === 'exit')!;
   const wheelsAt = level.marks.filter(({ name }) => name === 'wheel');
   let fall: Drop | null = null;
-  let [eye, glance, reason, runs, turned, swims, pushes, floats] = [0, 0, 0, 0, -1, 0, false, false];
+  let [eye, glance, reason, runs, turned, swims, pushes, floats, under] = [0, 0, 0, 0, -1, 0, false, false, 0];
   const lookAt = (x: number) => { [eye, glance] = [x, GLANCE]; };
   /** Her hands are on the door and the thumb goes on towards it. */
   const isPushing = (state: State, { x }: Input): boolean => {
@@ -118,6 +118,9 @@ export function createWatcher(dive: Dive): Watcher {
       const swimming = diver.act === 'swim' && surfaceOf(dive, state, exit.x, exit.y) > Math.max(exit.y + 1.5, seaOf(dive, state.steps));
       swims = swimming ? swims + (input.down ? SWIM : 1) : 0;
       floats = swims > SWIM;
+      // The vault holds her under the water: said once, until she floats again.
+      under = diver.act === 'swim' && surfaceOf(dive, state, diver.x, diver.y) > diver.y + 2.2 ? under + 1 : 0;
+      if (under === 30) answer = 'vault';
       return answer;
     },
   };

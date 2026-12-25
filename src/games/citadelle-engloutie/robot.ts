@@ -22,7 +22,9 @@ export interface Found { readonly won: boolean; readonly seconds: number; readon
 export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000 } = {}): Found {
   const moves = uses ? MOVES : MOVES.filter((move) => !move.some(([input]) => input.use));
   interface Node { readonly state: State; readonly parent: Node | null; readonly move: Move; readonly into: Node[]; open: boolean }
-  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round(x * 2), Math.round(y * 2), act, face, broken, clock ? Math.floor(state.steps / 600) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
+  // A sea that comes back for ever: the same moment of the next tide is the same place.
+  const round = dive.tide?.round ? 60 * (dive.tide.ebb + dive.tide.slack + dive.tide.flood) : 0;
+  const keyOf = (state: State) => { const { x, y, act, broken, face } = diverOf(state); return [Math.round(x * 2), Math.round(y * 2), act, face, broken, clock ? Math.floor((round ? state.steps % round : state.steps) / 600) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];

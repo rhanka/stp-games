@@ -27,6 +27,19 @@ it('shows a room whole all the time on a wide screen', () => {
   for (let i = 0; i < 200; i++) framer.step(14, 1, false, false);
   expect(framer.now).toEqual({ x: 8, y: 6, tile: 45 });
 });
+it('keeps twelve metres of a higher room in view, and goes up with her', () => {
+  for (const shape of [upright, { width: 864, height: 540, wide: true, over: { left: 0, right: 0 } }]) {
+    const framer = createFramer(16, 21);
+    framer.fit(shape);
+    expect(21 * framer.now.tile).toBeLessThanOrEqual(540 + 1e-9);
+    for (const y of [1, 5, 9, 17]) {
+      for (let i = 0; i < 200; i++) framer.step(5, 1, false, false, null, y);
+      const { now } = framer;
+      expect(now.tile).toBeCloseTo(45, 5);
+      expect([now.y - 6 >= -1e-6, now.y + 6 <= 21 + 1e-6, y > now.y - 6, y + 2 < now.y + 6]).toEqual([true, true, true, true]);
+    }
+  }
+});
 it('goes to what it is asked to look at, then comes back to her; without glides it shows the whole room', () => {
   const framer = createFramer(16, 12);
   framer.fit(upright);

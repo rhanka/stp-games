@@ -9,7 +9,7 @@ export interface Texts {
   /** What the sea does, each time that it changes. */
   sea: Record<Moment, string>; drowned: string;
   room: string; all: string; rooms: Record<RoomId, string>;
-  ready: string; lost: string; bell: string; tablet: string; turned: string; fell: string; stung: string; shut: string;
+  ready: string; lost: string; bell: string; tablet: string; turned: string; fell: string; stung: string; shut: string; vault: string;
   /** Said when she comes into a room, in place of its name. */
   enter: Partial<Record<RoomId, string>>;
   help: Record<'move' | 'jump' | 'wheel' | 'float' | 'look', readonly [string, string]>;
@@ -29,9 +29,9 @@ const fr: Texts = {
   ],
   view: 'Vue', pace: 'Allure', paces: { calme: 'Calme', normal: 'Normale', vif: 'Vive' },
   sea: { ebb: 'La mer se retire', slack: 'La mer est basse', flood: 'La mer remonte' }, drowned: 'La mer a repris la salle. Marée basse suivante.',
-  room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau' },
-  ready: 'La mer se retire', lost: 'La partie gardée est illisible : on recommence', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', fell: 'Trop haut : plus de cinq mètres', stung: 'Les oursins piquent : l’eau les couvre', shut: 'Fermée : c’est le flotteur qui la lève',
-  enter: { dalles: 'La sortie est sous l’eau, et tu ne plonges pas' },
+  room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins', dalles: 'La ligne d’eau', puits: 'Le puits aux marées' },
+  ready: 'La mer se retire', lost: 'La partie gardée est illisible : on recommence', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', fell: 'Trop haut : plus de cinq mètres', stung: 'Les oursins piquent : l’eau les couvre', shut: 'Fermée : c’est le flotteur qui la lève', vault: 'La voûte t’arrête : attends que l’eau redescende',
+  enter: { dalles: 'La sortie est sous l’eau, et tu ne plonges pas', puits: 'La sortie est en haut : la mer peut te porter' },
   help: {
     move: ['Pose le pouce à gauche et tire.', 'Avance avec les flèches.'],
     jump: ['Touche à droite pour sauter.', 'Saute avec Espace.'],
@@ -54,9 +54,9 @@ const en: Texts = {
   ],
   view: 'View', pace: 'Pace', paces: { calme: 'Calm', normal: 'Normal', vif: 'Lively' },
   sea: { ebb: 'The sea draws back', slack: 'The sea is low', flood: 'The sea is coming back' }, drowned: 'The sea has taken the room back. The next low tide.',
-  room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline' },
-  ready: 'The sea draws back', lost: 'The kept round cannot be read: a new one starts', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', fell: 'Too high: more than five metres', stung: 'The urchins sting: water covers them', shut: 'Shut: the float is what lifts it',
-  enter: { dalles: 'The way out is under water, and you do not dive' },
+  room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins', dalles: 'The waterline', puits: 'The tide well' },
+  ready: 'The sea draws back', lost: 'The kept round cannot be read: a new one starts', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', fell: 'Too high: more than five metres', stung: 'The urchins sting: water covers them', shut: 'Shut: the float is what lifts it', vault: 'The vault holds you: wait for the water to go down',
+  enter: { dalles: 'The way out is under water, and you do not dive', puits: 'The way out is at the top: the sea can carry you' },
   help: {
     move: ['Put a thumb down on the left and pull.', 'Move with the arrows.'],
     jump: ['Touch the right to jump.', 'Jump with Space.'],

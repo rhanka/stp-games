@@ -10,7 +10,7 @@ import { drawDiver, drawEdge } from './diver3d';
 import { CORD, type Cues } from './cues';
 import type { Framing } from './framing';
 import { poseOf } from './pose';
-import { BACK, ball, chance, drawAsleep, drawRuin, FRONT, WINDOW } from './ruin3d';
+import { BACK, ball, chance, drawAsleep, drawRuin, FRONT, WINDOW, windowAt } from './ruin3d';
 import { BRASS, faint, GOAL, INK, tone, VAULT, VEIL } from './theme';
 
 const [FOV, PITCH] = [0.5, 0.06];
@@ -38,7 +38,7 @@ export function createScene3D(dive: Dive, { above, below }: Neighbours = {}): Sc
   const mid = level.width / 2;
   const look: SceneLook = {
     mood: VAULT, background: INK.deep, shadow: faint(INK.outline, 0.75), set: room.id, whole: true, stage: { min: [-1, -1, -3], max: [level.width + 1, level.height + 1, 2] },
-    lamps: [{ at: lantern, color: [5.4, 3.1, 1.25], reach: 3 }, { at: [WINDOW.x, WINDOW.y, BACK + 1.1], color: [0.5, 0.92, 1], reach: 2.6 }],
+    lamps: [{ at: lantern, color: [5.4, 3.1, 1.25], reach: 3 }, { at: [WINDOW.x, windowAt(level), BACK + 1.1], color: [0.5, 0.92, 1], reach: 2.6 }],
   };
 
   /** Water with light through it: a body that one sees into, a skin that moves and takes the light of the lamp, and its edge at the front that tells its height. */

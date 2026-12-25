@@ -3,7 +3,7 @@ import { contrast as between, mix } from '../../gl/color';
 import type { Material } from '../../gl3d/materials';
 import { develop, shade, toLinear } from '../../gl3d/moods';
 import { LIFT, WORN } from './diver3d';
-import { PLATE } from './flat';
+import { PLATE } from './over';
 import { SPINE } from './ruin3d';
 import { BRASS, INK, RUIN, type Tone, tone, VAULT, VEIL } from './theme';
 

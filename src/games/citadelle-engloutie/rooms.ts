@@ -2,12 +2,14 @@
 import type { LevelData, Mover, Sign } from '../../platform';
 import type { Waters } from '../../platform/pools';
 
-export type RoomId = 'seuil' | 'bassins' | 'dalles';
+export type RoomId = 'seuil' | 'bassins' | 'dalles' | 'puits';
 /** Shut until the basin `pool` is `deep`: a float in it lifts the door. The sea does not: it stands on both sides. */
 export interface Door { readonly mover: number; readonly pool: number; readonly deep: number }
 export interface Room extends LevelData { readonly id: RoomId; readonly waters: Waters; readonly door?: Door;
   /** The sea never comes here: she learns to move. */
-  readonly dry?: true }
+  readonly dry?: true;
+  /** The sea is low when she comes in; it comes and goes for ever, and it is what carries her up. */
+  readonly lift?: true }
 
 const SIGNS: Readonly<Record<string, Sign>> = { '.': {}, '~': {}, c: {}, D: {}, o: { mark: 'urchin' }, W: { mark: 'wheel' }, T: { mark: 'piece' } };
 const room = (id: RoomId, rows: readonly string[], waters: Waters = { pools: [], wheels: [] }, door?: Door): Room => ({
@@ -61,4 +63,28 @@ export const ROOMS: readonly Room[] = [
     'Z..~~~~~###.T..#',
     '################',
   ], { pools: [{ x: 0, y: 1, w: 8, h: 3, from: 3 }, { x: 10, y: 1, w: 5, h: 6, from: 0 }], wheels: [{ from: 0, to: 1, speed: 5 }] }),
+  // The sea as a lift: the way out is at the top, further than any hand. Twice a wall hangs from the vault, and the hole in the vault is on its other side: one crosses under it before the water is there, or waits for the next tide.
+  { ...room('puits', [
+    '################',
+    '#..............#',
+    '#...............',
+    '#........oo....Z',
+    '###..###########',
+    '#......#.......#',
+    '#......#.......#',
+    '#......#.......#',
+    '#......#.......#',
+    '#..............#',
+    '#..............#',
+    '#..............#',
+    '###########..###',
+    '#......#.......#',
+    '#......#.......#',
+    '#A.....#.......#',
+    '###............#',
+    '#............###',
+    '#..............#',
+    '#.........T....#',
+    '################',
+  ]), lift: true },
 ];

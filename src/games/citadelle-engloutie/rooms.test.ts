@@ -7,7 +7,7 @@ import { type RoomId, ROOMS } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 const names = Object.keys(BODIES) as BodyName[];
-const all = ROOMS.flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
+const all = ROOMS.filter(({ lift }) => !lift).flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
 
 it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gives everything', ({ id, room, body }) => {
   const dive = createDive(room, body);
@@ -19,6 +19,11 @@ it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gi
   // The way that it found is the way: played again from the start, it ends in the same place.
   for (const [input, count] of found.run) for (let i = 0; i < count; i++) stepDive(dive, dive.state, input, (input as { use?: boolean }).use);
   expect(dive.state.won).toBe(true);
+}, 120_000);
+
+it('leaves the well of the tides out of reach without the sea', () => {
+  const found = explore(createDive(roomOf('puits'), 'vif'));
+  expect([found.won, found.states > 20]).toEqual([false, true]);
 }, 120_000);
 
 describe('the two basins have no way out without the wheel', () => {
@@ -96,7 +101,15 @@ it('covers the urchins with the water of the other basin, and gives it back', ()
 });
 
 describe.each(Object.keys(PACES) as Pace[])('the sea is the clock, at the pace "%s"', (pace) => {
-  const wet = ROOMS.filter(({ dry }) => !dry);
+  const wet = ROOMS.filter(({ dry, lift }) => !dry && !lift);
+  it('carries her up the well of the tides, and leaves no place without a way out', () => {
+    const dive = enterRoom(roomOf('puits'), pace);
+    const found = explore(dive, { clock: true, most: 200_000 });
+    console.log(`puits ${pace}: ${found.seconds.toFixed(1)} s, ${found.states} places, locked ${found.locked.length} ${found.locked.slice(0, 5).join(' | ')}, blows at ${[...found.hurts].slice(0, 8).join(' ')}`);
+    expect(found.won).toBe(true);
+    expect(found.locked).toEqual([]);
+    expect(dive.level.marks.filter(({ name }, i) => (name === 'piece' || name === 'exit') && !found.reached.has(i))).toEqual([]);
+  }, 600_000);
   it.each(wet.map((room) => ({ id: room.id, room })))('it is under her feet when she comes into $id, goes out, stays low, comes back for good', ({ room }) => {
     const dive = enterRoom(room, pace);
     const { ebb, slack, flood } = PACES[pace];

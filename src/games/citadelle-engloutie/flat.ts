@@ -7,14 +7,8 @@ import type { Framing } from './framing';
 import { type Point, type Pose, poseOf } from './pose';
 import { chance } from './ruin3d';
 import { faint, GOAL, INK, tone } from './theme';
-import { PULL, type Thumbs } from './thumbs';
+import { across, down, type Size } from './over';
 import type { Neighbours } from './view3d';
-
-/** Logical units of what is seen. */
-export interface Size { readonly width: number; readonly height: number }
-/** Where a place of the room is on the screen. */
-export const across = ({ x, tile }: Framing, { width }: Size, at: number): number => width / 2 + (at - x) * tile;
-export const down = ({ y, tile }: Framing, { height }: Size, at: number): number => height / 2 - (at - y) * tile;
 
 export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean, { above, below }: Neighbours = {}, cues?: Cues): void {
   const { level, room } = dive;
@@ -160,58 +154,4 @@ function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose,
     bone(hands[0], hands[0], 0.1 + more, ink(INK.skin));
   }
   bone([hip[0] - 0.18, hip[1] - 0.04], [hip[0] - 0.18, hip[1] - 0.12], 0.1, INK.lantern);
-}
-
-/** Ten notches, from the floor of the room to its vault, filled up to the sea: the tide is read without any movement, on both views, and when the sea is out all of them are empty. */
-export const gaugeOf = (framing: Framing, size: Size, wide: boolean, pixels: number, level: Dive['level']) => {
-  const width = 20 / pixels;
-  // On a wide screen, on the rock beside the room; else always at the left edge, over the wall where the eye may be.
-  const edge = across(framing, size, level.width);
-  return { x: wide ? Math.min(size.width - width - 6 / pixels, edge + 34 / pixels) : 4 / pixels, width, top: down(framing, size, level.height - 1.2), bottom: down(framing, size, 1) };
-};
-/** How dark its plate is over the stone. */
-export const PLATE = 0.55;
-export function drawGauge(r: Renderer, dive: Dive, state: State, { x, width, top, bottom }: ReturnType<typeof gaugeOf>, asks = false): void {
-  const sea = seaOf(dive, state.steps);
-  const step = (bottom - top) / 10;
-  r.rect(x, top - 4, width, bottom - top + 8, faint(INK.outline, PLATE), { radius: width * 0.3 });
-  if (asks) r.rect(x - 2, top - 6, width + 4, bottom - top + 12, INK.lantern, { radius: width * 0.4, stroke: 2.5 });
-  for (let i = 0; i < 10; i++) {
-    const full = sea >= 1 + ((i + 0.5) * (dive.level.height - 2.2)) / 10;
-    const [left, y, w, h] = [x + width * 0.2, bottom - (i + 0.8) * step, width * 0.6, step * 0.6];
-    if (full) r.rect(left, y, w, h, INK.waterLine, { radius: 2 });
-    else r.rect(left, y + h / 2 - 1, w, 2, INK.foam);
-  }
-}
-
-/** On which side the way out is when the eye is too near to see it, or 0. */
-export function awayOf(framing: Framing, size: Size, level: Level): -1 | 0 | 1 {
-  const x = across(framing, size, level.marks.find(({ name }) => name === 'exit')!.x);
-  return x < 0 ? -1 : x > size.width ? 1 : 0;
-}
-/** A small arrow at the edge, at the height of the way out. */
-export function drawAway(r: Renderer, framing: Framing, size: Size, level: Level, pixels: number): void {
-  const side = awayOf(framing, size, level);
-  if (!side) return;
-  const unit = 1 / pixels;
-  // At the left it leaves room for the gauge.
-  const [x, y] = [side < 0 ? 40 * unit : size.width - 14 * unit, down(framing, size, level.marks.find(({ name }) => name === 'exit')!.y + 1)];
-  r.circle(x, y, 12 * unit, faint(INK.outline, 0.7));
-  for (const up of [-1, 1]) r.line(x + side * 4 * unit, y, x - side * 3 * unit, y + up * 7 * unit, 3 * unit, INK.lantern);
-}
-
-/** The pad under the left thumb, with the ring inside which she walks with care; and the second button beside a wheel. */
-export function drawThumbs(r: Renderer, { pad, travel, button }: Thumbs, uses: boolean, touch: boolean): void {
-  if (pad) {
-    r.circle(pad.x, pad.y, travel, faint(INK.ink, 0.14));
-    r.circle(pad.x, pad.y, travel, faint(INK.ink, 0.5), { stroke: 2 });
-    r.circle(pad.x, pad.y, travel * PULL.run, faint(INK.ink, 0.4), { stroke: 1.5 });
-    r.circle(pad.x + pad.pullX * travel, pad.y + pad.pullY * travel, travel * 0.4, faint(INK.ink, 0.65));
-  }
-  if (!uses || !touch) return;
-  const { x, y, radius } = button;
-  r.circle(x, y, radius, faint(INK.outline, 0.85));
-  r.circle(x, y, radius, INK.bronze, { stroke: 3 });
-  r.circle(x, y, radius * 0.5, INK.bronze, { stroke: 3 });
-  for (let j = 0; j < 3; j++) { const angle = (j * Math.PI) / 3; r.line(x - radius * 0.5 * Math.cos(angle), y - radius * 0.5 * Math.sin(angle), x + radius * 0.5 * Math.cos(angle), y + radius * 0.5 * Math.sin(angle), 2.5, INK.bronze); }
 }
