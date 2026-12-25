@@ -265,42 +265,69 @@ export class City {
     return seen;
   }
 
+  /** The model with this key, made at once if nobody made it before: it stays for this frame. */
+  private take(key: number, make: () => Draft): Made {
+    let known = this.made.get(key);
+    if (!known) {
+      this.hurried++;
+      known = this.make(make());
+    }
+    known.used = this.frame;
+    return known;
+  }
+
+  /**
+   * What is shown of these pieces, the furthest first: the right model or, while it is made, the nearest that is ready. A model that waits for the right one
+   * counts with its own weight: over the `room` that is left, the furthest pieces take a lighter one that is ready, then the plainest one, and go at the end.
+   */
+  private shown(seen: readonly { piece: number; detail: Detail }[], room: number): Made[] {
+    const plainest = (key: number) => this.take(key & ~3, () => this.draftOf(key & ~3));
+    const ready = (key: number, steps: readonly number[]) => steps.map((step) => key + step).filter((one) => one >> 2 === key >> 2 && this.made.has(one));
+    const weight = ({ key }: Made) => this.sizes.get(key)!;
+    const models = seen.map(({ piece, detail }) => {
+      const key = (piece << 3) + (this.wet ? 4 : 0) + detail;
+      const [best] = this.exact ? [key] : ready(key, [0, -1, 1, -2, 2, -3, 3]);
+      return best === undefined ? plainest(key) : this.take(best, () => this.draftOf(best));
+    });
+    let total = models.reduce((sum, model) => sum + weight(model), 0);
+    for (const last of [false, true]) for (let i = 0; i < models.length && total > room; i++) {
+      const lighter = last ? plainest(models[i].key) : ready(models[i].key, [-1, -2, -3]).map((key) => this.made.get(key)!).find((one) => weight(one) < weight(models[i]));
+      if (!lighter) continue;
+      total += weight(lighter) - weight(models[i]);
+      lighter.used = this.frame;
+      models[i] = lighter;
+    }
+    while (total > room && models.length > 1) total -= weight(models.shift()!);
+    return models;
+  }
+
   /** What the eye sees of the city when it is at `s` metres of the lap. With `warm`, more is made ready in each frame: when nobody races yet. */
   draw(r3: Renderer3D, sight: Sight, s: number, warm: boolean): void {
-    const { place, path, theme, wanted, made } = this;
+    const { place, path, theme, wanted } = this;
     const { level } = r3;
     this.frame++;
     this.wet = theme.road.wet !== null && (level === 'high' || level === 'medium');
     const wet = this.wet ? 4 : 0;
     wanted.length = 0;
     const piece = this.pieceAt(s);
-    const show = (key: number, make: () => Draft) => {
-      let known = made.get(key);
-      if (!known) {
-        this.hurried++;
-        known = this.make(make());
-      }
-      known.used = this.frame;
-      const { model, slot, glows } = known;
+    const show = ({ key, model, slot, glows }: Made) => {
       r3.still(`${place.id}-${slot}`, () => model, () => {}, `${theme.id}-${key}`);
       for (const { at, size, paint, strength, flat } of glows) {
         const far = Math.hypot(at[0] - sight.x, at[2] - sight.z);
         if (far < GLOWS_TO || size > 40) r3.halo(at[0], at[1], at[2], size, [paint[0], paint[1], paint[2], strength * (size > 40 ? 1 : Math.min(1, (GLOWS_TO - far) / 50))], flat);
       }
     };
-    for (const { piece: other, detail } of this.look(sight, piece, level)) {
-      const key = (other << 3) + wet + detail;
-      wanted.push(key);
-      // While the right one is made, the nearest that is ready.
-      const ready = this.exact ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
-      show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
-    }
-    place.landmarks.forEach(({ from, x, z }, i) => {
-      if (!from.includes(piece)) return;
+    // The monuments and the town far away always show: the pieces share what they leave.
+    const always = place.landmarks.flatMap(({ from, x, z }, i) => {
+      if (!from.includes(piece)) return [];
       const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
-      show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
+      return [this.take(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet))];
     });
-    show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
+    always.push(this.take(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() })));
+    const seen = this.look(sight, piece, level);
+    for (const { piece: other, detail } of seen) wanted.push((other << 3) + wet + detail);
+    for (const model of this.shown(seen, SHARE[level] - LIGHTS - always.reduce((sum, { key }) => sum + this.sizes.get(key)!, 0))) show(model);
+    always.forEach(show);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     if (this.exact) return;
     // Then what the next piece will ask for.

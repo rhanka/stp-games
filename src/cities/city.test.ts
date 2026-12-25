@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
 import { createPerspectiveCamera } from '../gl3d/camera';
 import type { Level } from '../gl3d/quality';
@@ -12,6 +12,7 @@ import { PARIS } from './places/paris';
 import { PARIS_BACK } from './places/parisBack';
 import { PARIS_POINTS } from './places/parisPoints';
 import { PASS } from './places/pass';
+import type { Theme } from './theme';
 import { ALPENGLOW } from './themes/alpenglow';
 import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
@@ -52,6 +53,27 @@ function* drive(city: City, level: Level, step: number, on = path) {
     yield { s, ...scene.stats() };
   }
 }
+
+/**
+ * The worst order, always the same: two laps, each from the first picture of a new city, on a computer so slow that it does one task in a frame. One without a
+ * stop, where nearly nothing is ready in time; one that waits at each place, where a model of more details comes first and another stands in for it. Every frame counts.
+ */
+function holdsItsShare(place: Place, theme: Theme, level: Level, on: Path): void {
+  let clock = 0;
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  vi.stubGlobal('performance', { now: () => (clock += 1000) });
+  const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
+  const look = (city: City, s: number, warm: boolean) => {
+    scene.begin(camera);
+    drawCity(scene, city, sightAt(s, on), s, warm);
+    const { triangles, drawCalls } = scene.stats();
+    if (triangles > SHARE[level] || drawCalls > 25) throw new Error(`${s} m: ${triangles} triangles for ${SHARE[level]}, ${drawCalls} calls`);
+  };
+  const [racer, walker] = [0, 1].map(() => createCity(place, theme, on));
+  for (let s = 0; s < on.length; s += 2) look(racer, s, false);
+  for (let s = 0; s < on.length; s += 48) for (let i = 0; i < 300 && (i < 4 || !walker.ready); i++) look(walker, s, true);
+}
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('Paris', () => {
   it('is a circuit that one can race on', () => {
@@ -105,29 +127,11 @@ describe('Paris the other way', () => {
     })).toBe(true);
   });
 
-  it.each(['high', 'medium', 'low'] as const)('holds its share of a frame in 1900: %s', (level) => {
-    vi.stubGlobal('requestAnimationFrame', () => 0);
-    const back = pathOf(PARIS_BACK.knots);
-    const city = createCity(PARIS_BACK, BELLE_EPOQUE, back);
-    vi.unstubAllGlobals();
-    for (const { triangles, drawCalls } of drive(city, level, 48, back)) {
-      expect(triangles).toBeLessThanOrEqual(SHARE[level]);
-      expect(drawCalls).toBeLessThanOrEqual(25);
-    }
-  }, 60_000);
+  it.each(['high', 'medium', 'low'] as const)('holds its share of a frame in 1900: %s', (level) => holdsItsShare(PARIS_BACK, BELLE_EPOQUE, level, pathOf(PARIS_BACK.knots)), 60_000);
 });
 
 describe('a city', () => {
-  it.each(THEMES.flatMap((theme) => (['high', 'medium', 'low'] as const).map((level) => ({ id: theme.id, theme, level }))))('holds its share of a frame on the lap: $id, $level', ({ theme, level }) => {
-    // As in a page: the models are made while one drives.
-    vi.stubGlobal('requestAnimationFrame', () => 0);
-    const city = createCity(PARIS, theme, path);
-    vi.unstubAllGlobals();
-    for (const { triangles, drawCalls } of drive(city, level, 48)) {
-      expect(triangles).toBeLessThanOrEqual(SHARE[level]);
-      expect(drawCalls).toBeLessThanOrEqual(25);
-    }
-  }, 60_000);
+  it.each(THEMES.flatMap((theme) => (['high', 'medium', 'low'] as const).map((level) => ({ id: theme.id, theme, level }))))('holds its share of a frame on the lap: $id, $level', ({ theme, level }) => holdsItsShare(PARIS, theme, level, path), 60_000);
 
   it('makes the same models each time', () => {
     const [a, b] = [0, 1].map(() => createCity(PARIS, CYBERPUNK, path).build(3, 2).model);
