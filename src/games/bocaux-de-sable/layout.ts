@@ -1,7 +1,7 @@
 import { createStageCamera } from '../../gl3d/stage';
 import { type Box, type Layout, inside } from '../../tiles/layout';
 import { ease } from '../../tiles/numbers';
-import { capacity, type Move, type State, visible } from './rules';
+import { capacity, type Move, type State, uncover, visible } from './rules';
 
 export const pitch = 0.2;
 export const unit = 60;
@@ -36,12 +36,12 @@ const clamp = (t: number) => Math.min(1, Math.max(0, t));
 export function poses(p: Plan, state: State, flight?: Flight) {
   const { layer, radius } = p;
   const s = flight?.before ?? state;
-  const jars = p.spots.map(({ x, y, area }, i) => {
+  const jars = p.spots.map(({ x, y, area, row }, i) => {
     const size = capacity(s, i);
     const foot = y + area.height - layer * 0.35;
     const narrow = i === s.neck;
     const sand = visible(s.jars[i]);
-    return { x, foot, size, narrow, sand, fill: sand.length, turn: 0, lift: 0, scale: 1, heap: 0,
+    return { x, foot, row, size, narrow, sand, fill: sand.length, turn: 0, lift: 0, scale: 1, heap: 0,
       height: (size + 0.58) * layer, mouth: radius * (narrow ? 0.46 : 0.94) };
   });
   const grains: { x: number; y: number; radius: number; light: boolean }[] = [];
@@ -57,15 +57,16 @@ export function poses(p: Plan, state: State, flight?: Flight) {
     const scale = 1 - lift * 0.26;
     const turn = lift * side * (1.42 + 0.28 * sent);
     const lip = b.foot - b.height - layer * 0.78;
-    const dx = scale * (a.height * Math.sin(turn) + side * a.mouth * Math.cos(turn));
-    const dy = scale * (a.height * Math.cos(turn) - side * a.mouth * Math.sin(turn));
+    const edge = side * a.mouth * 0.73;
+    const dx = scale * (a.height * Math.sin(turn) + edge * Math.cos(turn));
+    const dy = scale * (a.height * Math.cos(turn) - edge * Math.sin(turn));
     a.x += (b.x - dx - a.x) * lift;
     a.foot += (lip + dy - a.foot) * lift - layer * 1.6 * lift * (1 - lift);
     a.turn = turn;
     a.lift = lift;
     a.scale = scale;
     a.fill -= amount * sent;
-    if (sent === 1) a.sand = visible(state.jars[from]).padEnd(s.jars[from].length, s.jars[from].at(-1)!);
+    if (sent === 1) a.sand = visible(uncover(s.jars[from], amount));
     b.sand += s.jars[from].at(-1)!.repeat(amount);
     b.fill += amount * landed;
     b.heap = Math.min(1, landed * 7) * clamp(1 - (running - flow - 0.085) / 0.18);

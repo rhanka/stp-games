@@ -11,7 +11,7 @@ export const gleam = sand.map(c => mix(c, white, 0.55));
 
 /** Paths on the face of a layer. Short, thick strokes keep the nine
  * patterns distinct even on a small grey screen. */
-type Stroke = (x: number, y: number, u: number, v: number, width: number, color: Color) => void;
+type Stroke = (x: number, y: number, u: number, v: number, width: number, color: Color, inside?: boolean) => void;
 export function pattern(stroke: Stroke, k: number, radius: number, y: number, h: number) {
   const line = (x: number, a: number, u: number, b: number, width = 0.13) =>
     stroke(x * radius, y + a * h, u * radius, y + b * h, h * width, mark[k]);
@@ -44,7 +44,12 @@ export function pattern(stroke: Stroke, k: number, radius: number, y: number, h:
       case 7:
         for (const d of [-1, 1]) line(x + d * 0.15, -0.18, x, 0.17);
         break;
-      case 8: line(x - 0.09, 0, x + 0.09, 0, 0.36); break;
+      case 8:
+        for (const d of [-1, 1]) {
+          line(x - 0.16, d * 0.21, x + 0.16, d * 0.21);
+          line(x + d * 0.16, -0.21, x + d * 0.16, 0.21);
+        }
+        break;
     }
   }
 }
@@ -82,7 +87,11 @@ export function paint({ plan, state, flight }: Picture, painter: Painter, calm: 
       const side = Math.sign(jar.turn);
       const k = kind(jar.sand.at(-1)!);
       const y = layer * (jar.fill - 0.05);
-      painter.stroke(radius * side * 0.69, y, jar.mouth * side * 0.84, jar.height, layer * 0.21, sand[k]);
+      const wall = radius * side * 0.78, lip = jar.mouth * side * 0.73;
+      const shoulder = jar.size * layer;
+      painter.stroke(wall, y, wall, shoulder, layer * 0.19, sand[k], true);
+      painter.stroke(wall, shoulder, lip, shoulder + 0.31 * layer, layer * 0.17, sand[k], true);
+      painter.stroke(lip, shoulder + 0.31 * layer, lip, jar.height, layer * 0.14, sand[k], true);
     }
     painter.finish();
   };

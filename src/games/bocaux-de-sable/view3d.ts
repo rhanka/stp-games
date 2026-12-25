@@ -7,11 +7,11 @@ import { gleam, gold, ink, paint, type Painter, type Picture, sand, white } from
 
 // A hollow blown shell. Thick heel, rounded shoulders and an open ring
 // with its own depth, so the near edge hides grains inside the jar.
-const shell = (neck: number) => lathe([
-  [0, -0.22], [0.85, -0.22], [1, -0.09], [1, 4.04], [neck, 4.34], [neck, 4.52],
-  [neck - 0.06, 4.52], [neck - 0.06, 4.36], [0.94, 4.02], [0.94, -0.045], [0, -0.045],
+const shell = (neck: number, n = 4) => lathe([
+  [0, -0.22], [0.85, -0.22], [1, -0.09], [1, n + 0.04], [neck, n + 0.34], [neck, n + 0.52],
+  [neck - 0.06, n + 0.52], [neck - 0.06, n + 0.36], [0.94, n + 0.02], [0.94, -0.045], [0, -0.045],
 ], 28);
-const normal = shell(0.94), narrow = shell(0.46);
+const normal = shell(0.94), narrow = shell(0.46), tall = shell(0.94, 5);
 const ring = lathe([[0.9, -1], [1.04, -0.7], [1.05, 0.45], [1, 1], [0.88, 1], [0.84, 0.4], [0.84, -0.7], [0.9, -1]], 28);
 const pane = withAlpha(hex(0x90e2ec), 0.105);
 const reflection = withAlpha(white, 0.63);
@@ -32,22 +32,25 @@ export function solid(r: Renderer3D, pic: Picture) {
   const xAt = (x: number) => x - width / 2;
   const yAt = (y: number, z = 0) => (height / 2 - y + z * Math.sin(pitch)) / Math.cos(pitch);
   r.material('cloth');
-  r.box(0, 0, -107, width * 4, height * 4, 12, wall, 0);
+  const depth = (row: number) => (row - 1) * 2.7 * w;
+  const stream = depth(spots[pic.flight?.to ?? 0].row);
+  r.box(0, 0, -213, width * 4, height * 4, 12, wall, 0);
   // Reed panelling behind the glass, and brass inlay along each shelf.
   for (let i = -10; i <= 10; i++) {
     r.material('wood', i + 10);
-    r.box(i * 65, 0, -98, 61, height * 3, 5, hex(0x38737a), 0);
+    r.box(i * 65, 0, -203, 61, height * 3, 5, hex(0x38737a), 0);
   }
   for (const p of spots) {
-    const y = yAt(p.y + p.area.height - 0.35 * h) - 0.245 * h;
+    const z = depth(p.row);
+    const y = yAt(p.y + p.area.height - 0.35 * h, z) - 0.225 * h;
     if (spots[p.row * pic.plan.columns] === p) {
       const x = xAt(area.x + area.width / 2);
       r.material('varnish', p.row);
-      r.box(x, y - 5, -18, area.width, 10, 124, board, 1.5);
+      r.box(x, y - 5, z, area.width, 10, w * 2.45, board, 1.5);
       r.material('brass');
-      r.box(x, y - 4, 44.7, area.width - 6, 2, 1, trim, 0);
+      r.box(x, y - 4, z + w * 1.225 + 0.6, area.width - 6, 2, 1, trim, 0);
     }
-    r.shadow(xAt(p.x), y + 0.35, 0, 2.34 * w, 2.2 * w);
+    r.shadow(xAt(p.x), y + 0.35, z, 2.34 * w, 2.2 * w);
   }
 
   let jar: Jar;
@@ -55,7 +58,7 @@ export function solid(r: Renderer3D, pic: Picture) {
   const painter: Painter = {
     start(j) {
       jar = j;
-      const z = w * 2.8 * j.lift;
+      const z = depth(j.row) * (1 - j.lift) + stream * j.lift + w * 3.5 * Math.sin(Math.PI * j.lift);
       r.push();
       r.translate(xAt(j.x), yAt(j.foot, z), z);
       r.rotateZ(-j.turn);
@@ -72,20 +75,22 @@ export function solid(r: Renderer3D, pic: Picture) {
       r.material('earth', k);
       r.cone(0, y + high * 0.47, 0, w * 0.83, high, sand[k]);
     },
-    stroke(x, y, u, v, size, color) {
+    stroke(x, y, u, v, size, color, inside) {
       const middle = (x + u) / 2;
       r.push();
       r.material('matte');
       r.glow(0.18);
       // Each stroke follows the tangent of the sand. Consecutive strokes
       // at a crossing stand a little apart.
-      const angle = Math.asin(middle / (w * 0.92));
-      const depth = w * (0.905 + (strokeIndex++ % 4) * 0.003);
+      const angle = inside ? 0 : Math.asin(middle / (w * 0.92));
+      const depth = w * ((inside ? 0 : 0.905) + (strokeIndex++ % 4) * 0.003);
       r.translate(middle, (y + v) / 2, depth * Math.cos(angle));
       r.rotateY(angle);
       const dx = (u - x) / Math.cos(angle);
-      if (x === u && y === v) drawDot(r, 0, 0, 0, size / 2, color);
-      else {
+      if (x === u && y === v) {
+        r.scale(1, 1, 0.14);
+        drawDot(r, 0, 0, 0, size / 2, color);
+      } else {
         r.rotateZ(Math.atan2(v - y, dx));
         r.box(0, 0, 0, Math.hypot(dx, v - y) + size * 0.5, size, 0.028 * w, color, 0);
       }
@@ -94,8 +99,8 @@ export function solid(r: Renderer3D, pic: Picture) {
     finish() {
       r.material('glass');
       r.push();
-      r.scale(w, jar.height / 4.58, w);
-      r.mesh(jar.narrow ? narrow : normal, 0, 0, 0, pane);
+      r.scale(w, h, w);
+      r.mesh(jar.narrow ? narrow : jar.size === 5 ? tall : normal, 0, 0, 0, pane);
       r.pop();
       r.push();
       r.translate(0, jar.height, 0);
@@ -115,7 +120,7 @@ export function solid(r: Renderer3D, pic: Picture) {
     },
     grain(x, y, size, color) {
       r.material('earth');
-      drawDot(r, xAt(x), yAt(y), 0, size, color);
+      drawDot(r, xAt(x), yAt(y, stream), stream, size, color);
     },
   };
   paint(pic, painter, r.reducedMotion);

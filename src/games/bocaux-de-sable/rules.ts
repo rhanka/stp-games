@@ -29,12 +29,14 @@ export function quantity(s: State, from: number, to: number): number {
   return n;
 }
 
+export const uncover = (jar: string, n: number) => jar.slice(0, -n).replace(/[A-I]$/, letter => letter.toLowerCase());
+
 export function pour(s: State, { from, to }: Move): State | null {
   const n = quantity(s, from, to);
   if (!n) return null;
   const jars = s.jars.slice();
   jars[to] += jars[from].slice(-n);
-  jars[from] = jars[from].slice(0, -n).replace(/[A-I]$/, letter => letter.toLowerCase());
+  jars[from] = uncover(jars[from], n);
   return { ...s, jars, lock: to === s.neck ? jars[to][0] : s.lock };
 }
 
