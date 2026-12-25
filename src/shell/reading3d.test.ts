@@ -34,7 +34,7 @@ const ROOMS = {
   /** Games of src/boards, each in its own place, with every word on ivory: the view3d.test.ts of each one measures it. */
   yards: ['moulin', 'renard', 'mare'],
   /** Paper and ink of their own on the same table: the view3d.test.ts of each game measures them, and src/patience/testing those of a patience. */
-  cards: ['les-collines', 'paires', 'pyramide-de-treize', 'quatre-cases-libres', 'solitaire'],
+  cards: ['le-grand-demenagement', 'les-collines', 'paires', 'pyramide-de-treize', 'quatre-cases-libres', 'solitaire'],
   /** Ivory tiles on felt: src/games/mahjong/art.test.ts measures that no two faces look the same. */
   tilesOfTwo: ['mahjong'],
   /** Its own hour, and no text: src/games/flipper/view3d.test.ts measures its ball. */
