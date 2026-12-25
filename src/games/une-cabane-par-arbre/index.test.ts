@@ -1,0 +1,64 @@
+import { expect, it } from 'vitest';
+import { advance, createRecordingRenderer, press, tap } from '../../core/testing';
+import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { testFamily } from '../../grids/family';
+import type { Sheet } from '../../grids/game';
+import { cellRect, UPRIGHT, VIEW } from '../../grids/layout';
+import { middleOf, openGrid } from '../../grids/testing';
+import module, { game } from './index';
+import { PATH } from './levels';
+import { type Glade, read } from './rules';
+import { en, fr } from './texts';
+
+testFamily(game, module, { hints: [...Object.values(fr.why), ...Object.values(en.why)] });
+
+it('leaves trees fixed and lets a child undo a mistake', () => {
+  const round = openGrid(module);
+  const { sheet } = round as unknown as { sheet: Sheet<Glade> };
+  const touch = (i: number) => tap(round, ...middleOf(cellRect(sheet.board, i)));
+  touch(3);
+  expect(sheet.values[3]).toBe(0);
+  touch(4);
+  touch(9);
+  expect(sheet.wrong?.cells).toEqual([4, 9]);
+  expect(sheet.values[9]).toBe(1);
+  tap(round, ...middleOf(UPRIGHT.buttons[0]));
+  expect(sheet.wrong).toBeNull();
+  expect(sheet.values[9]).toBe(-1);
+  tap(round, ...middleOf(UPRIGHT.buttons[1]));
+  expect(sheet.hint?.why).toEqual([4]);
+  press(round, 'primary');
+  expect(sheet.values[4]).toBe(1);
+  expect(sheet.values[9]).toBe(-1);
+});
+
+it('tells the keyboard where a tree stands and what both lines need', () => {
+  const round = openGrid(module);
+  for (let i = 0; i < 3; i++) press(round, 'right');
+  expect(round.status.value).toBe(fr.cell(true, 0, 1, 0, 1, 4, 0, 0));
+});
+
+it('ends by the same moves in both views, with all smoke in place at once under reduced motion', () => {
+  const text = PATH.difficile[0];
+  const p = read(text);
+  const rounds = ['2d', '3d'].map(vue => openGrid(module, { vue, niveau: 'difficile' }, { prepared: text }));
+  const scene = createRecordingRenderer3D({ ...VIEW, reducedMotion: true });
+  scene.record(rounds[1]);
+  const board = game.board(p);
+  p.solution.forEach((value, i) => {
+    if (!value) return;
+    const cell = cellRect(board, i);
+    for (const round of rounds) tap(round, ...middleOf(round.target3d?.(cell) ?? cell));
+    expect(rounds[0].status.value).toBe(rounds[1].status.value);
+  });
+  scene.record(rounds[1]);
+  expect(scene.shapes('sphere')).toHaveLength(p.trees.length * 3);
+  expect(scene.stats().triangles).toBeLessThan(60_000);
+  const overlay = createRecordingRenderer({ ...VIEW, reducedMotion: true });
+  rounds[1].render(overlay);
+  expect(overlay.calls.some(call => call.method === 'clear')).toBe(false);
+  for (const round of rounds) {
+    advance(round, 4);
+    expect(round.outcome.value?.result).toBe('won');
+  }
+});

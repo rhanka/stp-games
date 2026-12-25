@@ -84,6 +84,12 @@ export function flat(r: Renderer, s: Sheet<Glade>) {
     if (x < -8 || x > 368 || y < -12 || y > 370) fir(r, x, y, 32 + i % 17);
   }
   r.rect(left - 4, top - 4, n * d + 8, n * d + 8, bark, roundOf(6));
+  for (let i = 0; i < Math.min(6, s.gifts); i++) {
+    const u = left - d * 0.6 + (i % 3 - 1) * d * 0.25;
+    const v = top - d * (i < 3 ? 0.77 : 0.43);
+    r.circle(u, v, d * 0.12, bark);
+    r.circle(u, v, d * 0.085, light);
+  }
   const x = (i: number) => left + (i % n + 0.5) * d;
   const y = (i: number) => top + (Math.floor(i / n) + 0.5) * d;
   values.forEach((_, i) => {

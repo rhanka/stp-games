@@ -58,79 +58,88 @@ function hut(r: Renderer3D, age: number, rise: number) {
   }
 }
 
-export const solid: Solid<Glade> = {
-  tallest: crown,
-  pitch: Math.PI * 0.37,
-  look: ({ dark }, { halfWidth: w, halfDepth: d }) => ({
-    whole: true, mood: dark ? NIGHT : morning,
-    stage: { min: [-w - 5, -1, -d - 5], max: [w + 5, 3, d + 5] },
-  }),
-  draw(r, s) {
-    const { board: b, puzzle: p, values, finish, gifts } = s;
-    const { halfWidth: w, halfDepth: d } = b;
-    const n = p.rows;
-    const x = (i: number) => b.x(i % n);
-    const z = (i: number) => b.z(Math.floor(i / n));
-    r.material('grass');
-    r.box(0, -0.36, 0, 80, 0.48, 80, moss, 0);
-    for (let i = 0; i < 48; i++) {
-      const u = (i * 7.3 % 19) - 9.5;
-      const v = (i * 5.7 % 17) - 8.5;
-      if (Math.abs(u) > w + 1.1 || v < -d - 1 || v > d + 2.3) fir(r, u, v, 1.1 + i % 4 * 0.32);
-    }
-    r.material('stone');
-    for (let i = 0; i < 28; i++) {
-      const u = w + 0.76 + Math.sin(i * 0.34) * 0.3;
-      r.box(u, -0.1, i * 0.48 - 6, 0.47, 0.08, 0.39, stone, 0);
-    }
-    for (let i = 0; i < Math.min(6, gifts); i++) {
-      const u = b.x(i * (n - 1) / 5);
-      r.box(u, 0.07, -d - 0.32, 0.08, 0.38, 0.08, bark, 0);
-      r.box(u, 0.28, -d - 0.32, 0.22, 0.19, 0.22, light, 0);
-      r.halo(u, 0.28, -d - 0.32, 0.55, lit);
-    }
-    r.material('wood');
-    r.box(b.x((n - 1) / 2), -0.17, b.z((n - 1) / 2), n + 0.14, 0.28, n + 0.14, bark, 0);
-    values.forEach((v, i) => {
-      const [u, y] = [x(i), z(i)];
-      r.material('grass', i % 7);
-      r.box(u, -0.035, y, 0.965, 0.07, 0.965, tiles[(i % n + Math.floor(i / n)) % 2], 0);
-      if (p.given[i]) fir(r, u, y + 0.085, 1);
-      else if (v === HUT) {
-        r.push();
-        r.translate(u, 0, y + 0.055);
-        hut(r, s.since[i], smoke(finish, r.reducedMotion));
-        r.pop();
-      } else if (v === GRASS) {
-        r.material('wood');
-        for (const side of [-1, 1]) {
-          r.push();
-          r.translate(u, 0.04 + side * 0.014, y);
-          r.rotateY(side * Math.PI / 4);
-          r.box(0, 0, 0, 0.58, 0.052, 0.09, bark, 0);
-          r.pop();
-        }
+export function forest(pitch: () => number): Solid<Glade> {
+  return {
+    tallest: crown,
+    pitch: Math.PI * 0.37,
+    look: ({ dark }, { halfWidth: w, halfDepth: d }) => ({
+      whole: true, mood: dark ? NIGHT : morning,
+      stage: { min: [-w - 5, -1, -d - 5], max: [w + 5, 3, d + 5] },
+    }),
+    draw(r, s) {
+      const { board: b, puzzle: p, values, finish, gifts } = s;
+      const { halfWidth: w, halfDepth: d } = b;
+      const n = p.rows;
+      // As the eye drops, shorten the pieces so the next square stays visible.
+      const height = Math.min(1, Math.tan(Math.min(pitch(), 1.3)) * 0.5);
+      const x = (i: number) => b.x(i % n);
+      const z = (i: number) => b.z(Math.floor(i / n));
+      r.push();
+      r.scale(1, height, 1);
+      r.material('grass');
+      r.box(0, -0.36, 0, 80, 0.48, 80, moss, 0);
+      for (let i = 0; i < 48; i++) {
+        const u = (i * 7.3 % 19) - 9.5;
+        const v = (i * 5.7 % 17) - 8.5;
+        if (Math.abs(u) > w + 1.1 || v < -d - 1 || v > d + 2.3) fir(r, u, v, 1.1 + i % 4 * 0.32);
       }
-    });
-    if (finish >= 0) {
-      r.material('earth');
-      pairs(p, values)?.forEach((h, t) => {
-        r.box((x(h) + x(t)) / 2, 0.012, (z(h) + z(t)) / 2, x(h) === x(t) ? 0.16 : 0.88, 0.024, z(h) === z(t) ? 0.16 : 0.88, cedar, 0);
+      r.material('stone');
+      for (let i = 0; i < 28; i++) {
+        const u = w + 0.76 + Math.sin(i * 0.34) * 0.3;
+        r.box(u, -0.1, i * 0.48 - 6, 0.47, 0.08, 0.39, stone, 0);
+      }
+      for (let i = 0; i < Math.min(6, gifts); i++) {
+        const u = b.x(i * (n - 1) / 5);
+        r.box(u, 0.07, -d - 0.32, 0.08, 0.38, 0.08, bark, 0);
+        r.box(u, 0.28, -d - 0.32, 0.22, 0.19, 0.22, light, 0);
+        r.halo(u, 0.28, -d - 0.32, 0.55, lit);
+      }
+      r.material('wood');
+      r.box(b.x((n - 1) / 2), -0.17, b.z((n - 1) / 2), n + 0.14, 0.28, n + 0.14, bark, 0);
+      values.forEach((v, i) => {
+        const [u, y] = [x(i), z(i)];
+        r.material('grass', i % 7);
+        r.box(u, -0.035, y, 0.965, 0.07, 0.965, tiles[(i % n + Math.floor(i / n)) % 2], 0);
+        if (p.given[i]) fir(r, u, y + 0.085, 1);
+        else if (v === HUT) {
+          r.push();
+          r.translate(u, 0, y + 0.055);
+          hut(r, s.since[i], smoke(finish, r.reducedMotion));
+          r.pop();
+        } else if (v === GRASS) {
+          r.material('wood');
+          for (const side of [-1, 1]) {
+            r.push();
+            r.translate(u, 0.04 + side * 0.014, y);
+            r.rotateY(side * Math.PI / 4);
+            r.box(0, 0, 0, 0.58, 0.052, 0.09, bark, 0);
+            r.pop();
+          }
+        }
       });
-    }
-    r.material('stone');
-    p.clues.forEach((_, part) => {
-      const [col, row] = edge(n, part);
-      r.cylinder(b.x(col), -0.04, b.z(row), 0.41, 0.16, ink);
-      if (s.right[part] >= 0) r.halo(b.x(col), 0.05, b.z(row), 1, lit);
-    });
-    drawSolidMarks(r, s, () => 0.01);
-  },
-  over(r, s, see, least) {
-    s.puzzle.clues.forEach((_, part) => {
-      const [col, row] = edge(s.puzzle.rows, part);
-      const { x, y, unit } = see(s.board.x(col), 0.05, s.board.z(row));
-      plate(r, s, part, x, y, unit, Math.max(16, least));
-    });
-  },
-};
+      if (finish >= 0) {
+        r.material('earth');
+        pairs(p, values)?.forEach((h, t) => {
+          r.box((x(h) + x(t)) / 2, 0.012, (z(h) + z(t)) / 2, x(h) === x(t) ? 0.16 : 0.88, 0.024, z(h) === z(t) ? 0.16 : 0.88, cedar, 0);
+        });
+      }
+      r.material('stone');
+      p.clues.forEach((_, part) => {
+        const [col, row] = edge(n, part);
+        r.cylinder(b.x(col), -0.04, b.z(row), 0.41, 0.16, ink);
+        if (s.right[part] >= 0) r.halo(b.x(col), 0.05, b.z(row), 1, lit);
+      });
+      drawSolidMarks(r, s, () => 0.01);
+      r.pop();
+    },
+    over(r, s, see, least) {
+      s.puzzle.clues.forEach((_, part) => {
+        const [col, row] = edge(s.puzzle.rows, part);
+        const { x, y, unit } = see(s.board.x(col), 0.05, s.board.z(row));
+        plate(r, s, part, x, y, unit, Math.max(16, least));
+      });
+    },
+  };
+}
+
+export const solid = forest(() => Math.PI * 0.37);

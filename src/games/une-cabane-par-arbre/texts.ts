@@ -1,0 +1,106 @@
+import { spoken } from '../../core/i18n';
+import type { Words } from '../../core/words';
+
+export const fr = {
+  title: 'Une cabane par arbre',
+  summary: 'Trouve où bâtir chaque cabane pour que tous les arbres aient la leur.',
+  learning: 'Croiser les nombres et les places libres pour former des paires.',
+  rules: [
+    'Chaque arbre a sa cabane et chaque cabane a son arbre. Ils partagent un côté, en haut, en bas, à gauche ou à droite.',
+    'Une cabane peut avoir plusieurs arbres voisins, mais elle va avec un seul. Deux cabanes ne se touchent jamais, même par un coin.',
+    'Le nombre à gauche compte les cabanes de la rangée. Celui du haut compte les cabanes de la colonne.',
+    'Touche une case pour bâtir, puis encore pour mettre une croix et une dernière fois pour effacer.',
+    'La croix veut dire « pas de cabane ici ». Pour la tracer, garde le doigt posé avec Cabane ou glisse sur plusieurs cases libres.',
+    'Les croix sont des notes pour toi. Tu peux finir sans elles. Un cadre signale ce que tu peux revoir.',
+    'L’indice encadre les cases à étudier. Les petits coins montrent ce qui donne la piste.',
+    ['', 'Au clavier, déplace-toi avec les flèches. Entrée pose la cabane et X trace la croix. Descends sous la grille pour les boutons.'],
+    'En 3D, glisse autour de la clairière ou utilise deux doigts pour tourner.',
+    ['', 'Maj et les flèches tournent la vue. Début la ramène en face et V change la vue.'],
+  ] as Words[],
+  brushes: ['Croix', 'Cabane'],
+  start: ['Touche une case à côté d’un arbre.', 'Entrée pose une cabane, X trace une croix.'] as Words,
+  right: 'Le compte est bon ici !',
+  won: () => 'Chaque arbre a sa cabane !',
+  gifts: Array<string>(6).fill('Une lanterne s’allume au loin.'),
+  cell: (tree: boolean, v: number, row: number, a: number, b: number, col: number, c: number, d: number) =>
+    `${tree ? 'Arbre' : v === 1 ? 'Cabane' : v === 0 ? 'Croix' : 'Vide'}. Rangée ${row} : ${a} sur ${b}. Colonne ${col} : ${c} sur ${d}.`,
+  tutorial: [
+    { text: 'Touche ici pour bâtir à côté de l’arbre.', keys: 'Va sur cette case et appuie sur Entrée.' },
+    { text: 'Zéro cabane ici, glisse le long de la rangée.', keys: 'Zéro cabane ici, mets une croix avec X.' },
+    { text: 'Demande un indice pour voir où chercher.', keys: 'Descends jusqu’à Indice et appuie sur Entrée.' },
+    { text: 'Touche ici pour allumer la dernière cabane.', keys: 'Va ici et allume la dernière cabane avec Entrée.' },
+  ],
+  why: {
+    zero: 'Zéro cabane sur cette ligne. Mets des croix.',
+    full: 'Le compte est bon. Barre les cases libres.',
+    rest: 'Il faut une cabane dans chaque case libre ici.',
+    far: 'Aucun arbre sur le côté. Mets des croix.',
+    around: 'Pas de cabane à côté, même en coin.',
+    last: 'Une seule place pour la cabane de cet arbre.',
+    blocks: 'Ici, une cabane bloquerait les deux places.',
+    space: 'Pour tout loger, bâtis une case sur deux.',
+    taken: 'Une cabane ici prendrait l’arbre d’une autre.',
+    needed: 'Sans cabane ici, un arbre resterait seul.',
+  },
+  bad: {
+    touch: 'Ces cabanes se touchent.',
+    isolated: 'Cette cabane cherche un arbre sur un côté.',
+    full: 'Il y a trop de cabanes sur cette ligne.',
+    short: 'Les croix laissent trop peu de place ici.',
+    blocked: 'Il ne reste plus de place près de cet arbre.',
+    pairs: 'Chaque cabane a besoin de son propre arbre.',
+  },
+};
+
+export const en: typeof fr = {
+  title: 'A Hut for Every Tree',
+  summary: 'Find a place for each hut so every tree has one of its own.',
+  learning: 'Use counts and open spaces together to make pairs.',
+  rules: [
+    'Each tree has its own hut and each hut has its own tree. They share a side, above, below, left or right.',
+    'A hut may have several trees nearby but it belongs to just one. Two huts never touch, even at a corner.',
+    'The number on the left counts the huts in the row. The number at the top counts the huts in the column.',
+    'Tap a square to build, tap again for a cross and once more to clear it.',
+    'A cross means “no hut here”. With Hut selected, hold your finger down for a cross or slide across several open squares.',
+    'Crosses are notes for you. You can finish without them. A frame shows where to look again.',
+    'The hint frames squares to think about. Small corner marks show what gives you the clue.',
+    ['', 'Move with the arrow keys. Enter places a hut and X draws a cross. Go below the grid to reach the buttons.'],
+    'In 3D, drag outside the clearing or use two fingers to turn.',
+    ['', 'Shift and the arrow keys turn the view. Home brings it back and V switches views.'],
+  ],
+  brushes: ['Cross', 'Hut'],
+  start: ['Tap a square beside a tree.', 'Enter builds a hut, X draws a cross.'],
+  right: 'That count is right!',
+  won: () => 'Every tree has a hut!',
+  gifts: Array<string>(6).fill('A lantern lights up in the distance.'),
+  cell: (tree, v, row, a, b, col, c, d) =>
+    `${tree ? 'Tree' : v === 1 ? 'Hut' : v === 0 ? 'Cross' : 'Empty'}. Row ${row}: ${a} of ${b}. Column ${col}: ${c} of ${d}.`,
+  tutorial: [
+    { text: 'Tap here to build beside the tree.', keys: 'Move here and press Enter.' },
+    { text: 'Zero huts here, slide along the row.', keys: 'Zero huts here, mark a cross with X.' },
+    { text: 'Ask for a hint to see where to look.', keys: 'Go down to Hint and press Enter.' },
+    { text: 'Tap here to light the last hut.', keys: 'Move here and press Enter to light the last hut.' },
+  ],
+  why: {
+    zero: 'Zero huts on this line. Add crosses.',
+    full: 'The count is right. Cross off the rest.',
+    rest: 'Every open square here needs a hut.',
+    far: 'No tree on any side. Add crosses.',
+    around: 'No huts next door, even at a corner.',
+    last: 'Only one spot for this tree’s hut.',
+    blocks: 'A hut here would block both spots.',
+    space: 'To fit them all, build on alternate squares.',
+    taken: 'A hut here would take another hut’s tree.',
+    needed: 'Without a hut here, a tree would be left out.',
+  },
+  bad: {
+    touch: 'These huts touch.',
+    isolated: 'This hut needs a tree along one side.',
+    full: 'There are too many huts on this line.',
+    short: 'The crosses leave too little room here.',
+    blocked: 'There is no space left beside this tree.',
+    pairs: 'Each hut needs its own tree.',
+  },
+};
+
+export const texts = spoken({ fr, en });
