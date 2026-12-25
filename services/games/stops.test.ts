@@ -882,3 +882,28 @@ it('refuses to open while the bucket is silent because its mark cannot be confir
   const first = await act('open', 'kay');
   expect([first[0], await act('open', 'sam'), told.at(-1)]).toEqual([202, [200, OPEN], 'play open']);
 });
+
+it('tells the pages in each answer whether anybody can play, and nothing of who', async () => {
+  const volume = newVolume();
+  const { act, server, run, people } = await withAuth(volume);
+  const told = async (cookie = '') => {
+    let play: string | null | undefined;
+    void fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/games/v1/me`, { headers: { cookie } }).then((response) => { play = response.headers.get('x-play'); });
+    while (play === undefined) await run(200);
+    return play;
+  };
+  const both = async () => [await told(), await told(people.open(ANN))];
+  expect(await both()).toEqual([null, null]);
+  await act('stop', 'kay');
+  expect(await both()).toEqual(['closed', 'closed']);
+  await act('open', 'kay');
+  await act('open', 'sam');
+  expect(await both()).toEqual([null, null]);
+  volume.store.state.silent = true;
+  people.open(BOB);
+  await run(LATE);
+  expect(await told()).toBe('later');
+  volume.store.state.silent = false;
+  for (let i = 0; i < 4; i++) await run(AGAIN);
+  expect(await told()).toBe(null);
+});
