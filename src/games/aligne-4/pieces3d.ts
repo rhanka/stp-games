@@ -88,9 +88,9 @@ export function drawDisc3D(r3: Renderer3D, player: Player, { body, mark, line }:
 }
 
 /** The plate of the grid, its foot at height 0. `far` is the face away from the eye, 1 or -1 along z: a thin panel closes the holes there. */
-export function drawGrid(r3: Renderer3D, columns: number, color: Color, hollow: Color, far: number): void {
+export function drawGrid(r3: Renderer3D, columns: number, color: Color, hollow: Color | null, far: number): void {
   const last = (columns - 1) / 2;
-  r3.box(0, HEAD / 2, far * (DEPTH / 2 - 0.06), columns + SIDE, HEAD - 0.1, 0.05, hollow, 0);
+  if (hollow) r3.box(0, HEAD / 2, far * (DEPTH / 2 - 0.06), columns + SIDE, HEAD - 0.1, 0.05, hollow, 0);
   for (let i = 0; i < columns - 1; i++) r3.mesh(web(), i + 0.5 - last, 0, 0, color);
   r3.mesh(end(), last, 0, 0, color);
   r3.push();

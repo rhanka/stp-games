@@ -54,8 +54,8 @@ export interface Skin {
   /** Of the discs. */
   readonly material: Material;
   readonly grid: Stuff;
-  /** What is seen in an empty hole. */
-  readonly hollow: Color;
+  /** What is seen in an empty hole: `null` when it is open, and the table is seen through it. */
+  readonly hollow: Color | null;
   /** On the table, `back` behind the middle of the grid. `disc` draws one, standing, its middle on the origin. */
   things(r3: Renderer3D, back: number, disc: (player: Player) => void): void;
   lookOf(look: SceneLook): SceneLook;
@@ -152,7 +152,7 @@ export function createView3D(sceneNow: () => Scene, skin?: Skin): View3D {
   const drawFrame = (r3: Renderer3D, aimed: number | null) => {
     r3.push();
     r3.material(skin?.grid.material ?? 'enamel');
-    drawGrid(r3, COLUMNS, skin?.grid.color ?? FRAME, skin?.hollow ?? SLIT, Math.cos(camera.camera.pose.yaw) < 0 ? 1 : -1);
+    drawGrid(r3, COLUMNS, skin?.grid.color ?? FRAME, skin ? skin.hollow : SLIT, Math.cos(camera.camera.pose.yaw) < 0 ? 1 : -1);
     for (let column = 0; column < COLUMNS; column++) {
       r3.push();
       if (column === aimed) r3.glow(MARK_GLOW);

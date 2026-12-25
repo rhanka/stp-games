@@ -3,7 +3,7 @@ import { drawDesk, inSalon } from '../../../boards/salon/desk';
 import { STUFFS } from '../../../gl3d/stuffs';
 import type { Skin } from '../view3d';
 
-const { brass, ebony, ivory, maple, walnut } = STUFFS;
+const { brass, ebony, ivory, walnut } = STUFFS;
 /** Spare discs that lie on the desk, one on the other. */
 const PILES = [{ x: -0.5, z: 0.1, high: 3, player: 1 }, { x: 0.6, z: -0.2, high: 2, player: 2 }] as const;
 
@@ -12,7 +12,7 @@ const salon: Skin = {
   discs: { 1: { body: ebony.color, mark: ivory.color, line: brass.color }, 2: { body: ivory.color, mark: ebony.color } },
   material: 'turned',
   grid: walnut,
-  hollow: maple.color,
+  hollow: null,
   things(r3, back, disc) {
     drawDesk(r3, back);
     r3.translate(3.2, 0.16, -back - 1.4);
