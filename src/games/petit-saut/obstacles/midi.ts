@@ -191,18 +191,20 @@ const SPOTS = [[-0.42, -0.2, 0.24], [0.4, -0.26, 0.2], [-0.5, 0.12, 0.17], [0.48
 /** A big round beetle that sits in the only passage of a wall, on the ground, and climbs on the wall to go aside. */
 const mimes: Obstacle = {
   solid(row) {
-    const { r3, trap, y, z, wall, beyond, put, cast, tones: { colorOf }, tools: { isWall, COLUMNS } } = row;
+    const { r3, trap, y, z, wall, beyond, put, cast, tones: { colorOf, specks }, tools: { isWall, COLUMNS } } = row;
     if (!trap.top) return;
+    // The ground of the passage is pale: once the beetle is aside, one sees where to go.
+    for (const { column } of trap.cells) r3.box(column, y + 0.01, z, 1, 0.012, 0.96, specks.dust);
     if (trap.cells.length > 0) for (let column = -beyond; column < COLUMNS + beyond; column++) if (isWall(trap, column)) put(r3, wall, column, y, z);
     const at = mimeAt(row);
     if (!at) return;
     const { stone } = trap.mime!;
     if (stone >= 0) {
-      r3.box(stone, y + TOP + 0.24, z, 0.84, 0.48, 0.5, colorOf('m'), 0.16);
-      r3.box(stone + 0.06, y + TOP + 0.54, z, 0.5, 0.24, 0.36, colorOf('n'), 0.1);
+      // A crystal, pointed and purple: nothing else of the desert is.
+      for (let i = 0; i < 4; i++) r3.box(stone, y + TOP + 0.15 + i * 0.28, z, 0.84 - i * 0.2, 0.3, 0.52 - i * 0.11, colorOf(i % 2 ? 'p' : 'v'), 0.04);
     }
     const { x, lift, look, awake, left } = at;
-    if (left >= 0) for (let i = 0; i < 3; i++) r3.box(left + (i - 1) * 0.28, y + 0.02 + (isWall(trap, left) ? TOP : 0), z + (i % 2 ? 0.1 : -0.06), 0.12, 0.02, 0.1, colorOf('d'));
+    if (left >= 0) for (let i = 0; i < 3; i++) r3.box(left + (i - 1) * 0.3, y + 0.03 + (isWall(trap, left) ? TOP : 0), z + (i % 2 ? 0.2 : -0.16), 0.2, 0.03, 0.2, colorOf('d'), 0.03);
     const box = (color: string, right: number, up: number, near: number, wide: number, high: number, deep: number, round = 0) => r3.box(x + right, y + lift + up, z + near, wide, high, deep, colorOf(color), round);
     cast(r3, x, y, z, 1.8, 0.9, 0.8);
     box('G', 0, 0.36, -0.08, 1.74, 0.44, 0.78, 0.2);
@@ -213,10 +215,11 @@ const mimes: Obstacle = {
     box('d', 0, 0.3, 0.38, 0.8, 0.4, 0.26, 0.1);
     for (let side = -1; side <= 1; side += 2) {
       for (let leg = 0; leg < 2; leg++) box('o', side * (0.5 + leg * 0.26), 0.09, 0.34 - leg * 0.18, 0.2, 0.18, 0.24, 0.05);
-      box('w', side * 0.2, 0.5, 0.42, 0.3, 0.32, 0.2, 0.08);
-      box('k', side * 0.2 + 0.07 * look, awake ? 0.48 : 0.42, 0.53, 0.13, awake ? 0.2 : 0.08, 0.03);
-      box('o', side * 0.38, awake ? 0.82 : 0.68, 0.42, 0.06, awake ? 0.4 : 0.2, 0.06);
-      box('y', side * 0.38, awake ? 1.04 : 0.8, 0.42, 0.14, 0.12, 0.12, 0.04);
+      // Its eyes are on the top of its head: the hero, right in front of it, hides nothing of them.
+      box('w', side * 0.23, 0.96, 0.22, 0.42, 0.44, 0.38, 0.12);
+      box('k', side * 0.23 + 0.1 * look, awake ? 1.04 : 0.98, 0.32, 0.17, awake ? 0.32 : 0.12, 0.22);
+      box('o', side * 0.6, awake ? 0.96 : 0.8, 0.26, 0.07, awake ? 0.5 : 0.24, 0.07);
+      box('y', side * 0.6, awake ? 1.22 : 0.94, 0.26, 0.16, 0.14, 0.14, 0.04);
     }
   },
   flat(row) {
@@ -227,8 +230,7 @@ const mimes: Obstacle = {
     if (!at) return;
     const { stone } = trap.mime!;
     if (stone >= 0) {
-      r.rect(screenX(stone) - 17, feet - 38, 34, 24, colorOf('m'), { radius: 8 });
-      r.rect(screenX(stone) - 10, feet - 45, 22, 12, colorOf('n'), { radius: 5 });
+      for (let i = 0; i < 4; i++) r.rect(screenX(stone) - 17 + i * 4, feet - 22 - i * 9, 34 - i * 8, 10, colorOf(i % 2 ? 'p' : 'v'));
     }
     const { lift, look, awake, left } = at;
     if (left >= 0) for (let i = 0; i < 3; i++) r.rect(screenX(left) + (i - 1) * 11 - 3, feet - (isWall(trap, left) ? 18 : 0) + (i % 2 ? 3 : -3), 6, 4, colorOf('d'));
