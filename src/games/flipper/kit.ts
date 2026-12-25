@@ -2,6 +2,7 @@
  * Shapes that the scenes of the ten tables share: walls, ropes, ramps, wires, flippers. A port of docs/design/pinball/pictures/kit.mjs, in units
  * of the table. They take colours and materials, never a table. Everything here is drawn inside a `still`: once.
  */
+import { createRandom } from '../../core/random';
 import type { Color } from '../../gl/types';
 import type { Material } from '../../gl3d/materials';
 import { lathe, type Mesh, plate, type Point2 } from '../../gl3d/shapes';
@@ -37,11 +38,8 @@ export const blend = (a: Color, b: Color, t: number): Color => {
 
 /** Always the same chances for the same seed. */
 export function dice(seed: number): (from?: number, to?: number) => number {
-  let state = seed * 2654435761;
-  return (from = 0, to = 1) => {
-    state = (Math.imul(state ^ (state >>> 15), 2246822519) + 1013904223) >>> 0;
-    return from + (((state ^ (state >>> 13)) >>> 0) / 4294967296) * (to - from);
-  };
+  const next = createRandom(seed);
+  return (from = 0, to = 1) => from + next() * (to - from);
 }
 
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

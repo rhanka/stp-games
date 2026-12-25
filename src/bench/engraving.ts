@@ -1,4 +1,5 @@
 /** Letters cut in metal. The strokes lie on the plate, and their two sides have the normals of a groove: the light catches one edge and leaves the other, as it does in a real one. */
+import { chance } from '../core/random';
 import { soup } from '../gl3d/surfaces';
 import type { Mesh } from '../gl3d/shapes';
 
@@ -51,7 +52,7 @@ export function brushed(w: number, h: number, corner: number): Mesh {
   const points: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];
-  const streak = (row: number, seed: number) => (Math.abs(Math.sin(row * 12.9898 + seed) * 43758.5453) % 1) - 0.5;
+  const streak = (row: number, seed: number) => chance(row, seed) - 0.5;
   for (let j = 0; j < rows; j++) for (const end of [0, 1]) {
     const y = -h + ((j + end) / rows) * 2 * h;
     const over = Math.max(0, Math.abs(y) - h + corner);

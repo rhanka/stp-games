@@ -147,7 +147,4 @@ export function createPaletteCache(flat = false): (theme: Theme) => Palette {
 }
 
 /** Always the same number, from 0 to 1, for a thing: its shape and its turn are its own. */
-export const own = (id: number, salt: number): number => {
-  const value = Math.sin(id * 12.9898 + salt * 78.233) * 43758.5453;
-  return value - Math.floor(value);
-};
+export { chance as own } from '../../core/random';

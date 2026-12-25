@@ -1,4 +1,5 @@
 /** Meshes that follow a curve or a wave: tubes, lumps, sheets. In a file of their own, so that only the games that use them pay for them. */
+import { chance } from '../core/random';
 import { VERTEX_FLOATS } from './geometry';
 import type { Mesh } from './shapes';
 import type { Vec3 } from './types';
@@ -84,13 +85,6 @@ export function tube(line: readonly Vec3[], radius: number | readonly number[], 
     for (let at = 2; at < sides; at++) indices.push(rim[0], rim[at - 1], rim[at]);
   }
   return soup(points, normals, indices);
-}
-
-/** Always the same number from 0 to 1 for the same three. */
-function chance(a: number, b: number, seed: number): number {
-  let hash = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(seed, 1442695041)) | 0;
-  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
-  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
 }
 
 /** A ball of radius 1 with an uneven surface: a rock, a bush. `detail` is its number of sides; `amount`, from 0 to 0.3, how uneven it is. */

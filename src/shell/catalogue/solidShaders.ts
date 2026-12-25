@@ -56,7 +56,7 @@ vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)
 // Points of a disc, each one as far from the others as it can be; turned from pixel to pixel, and the eye makes one soft edge of them.
 float open(sampler2DShadow map, mat4 seen, vec3 at, float reach, float bias) {
   vec3 p = (seen * vec4(at, 1.0)).xyz * 0.5 + 0.5;
-  float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
+  float turn = fract(dot(gl_FragCoord.xy, sqrt(vec2(2.0, 3.0)))) * 6.2832;
   float sum = 0.0;
   for (int i = 0; i < 24; i++) {
     float a = float(i) * 2.39996 + turn;
