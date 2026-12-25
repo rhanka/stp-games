@@ -16,7 +16,7 @@ it('shows a room whole, then closer, without losing its height nor her', () => {
     // Nothing beyond the walls, and the floor and the vault are both there.
     expect([now.x - half >= -1e-9, now.x + half <= 16 + 1e-9]).toEqual([true, true]);
     expect((12 - now.y) * now.tile).toBeCloseTo(270, 5);
-    expect(12 * now.tile).toBeLessThan(540);
+    expect(12 * now.tile).toBeLessThanOrEqual(540 + 1e-9);
   }
   for (let i = 0; i < 60; i++) framer.step(9, 1, true, false);
   expect(now.tile * 16).toBeCloseTo(360, 5);

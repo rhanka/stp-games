@@ -115,7 +115,7 @@ export function drawRuin(r: Renderer3D, level: Level, detail: boolean, rocky = E
       for (let i = 0; i < 15; i++) {
         const [up, around] = [Math.acos(1 - (i + 0.5) / 13) + 0.34 * (chance(i, x + k) - 0.5), i * 2.4 + x + 0.9 * chance(x + k, i)];
         const long = chance(i + 3, x - k) < 0.16 ? 0.42 : 0.68 + 0.62 * chance(i, x + 9 + k);
-        r.push(); r.rotateY(around); r.rotateZ(-Math.min(1.75, Math.max(0, up))); r.scale(1, long, 1); r.glow(SPINE); r.mesh((spine ??= lathe([[0, 0.12], [0.03, 0.14], [0, 0.52]], 4)), 0, 0, 0, tone(INK.urchin, shade)); r.pop();
+        r.push(); r.rotateY(around); r.rotateZ(-Math.min(1.75, Math.max(0, up))); r.scale(1, long, 1); r.glow(SPINE); r.mesh((spine ??= lathe([[0, 0.12], [0.044, 0.15], [0, 0.52]], 4)), 0, 0, 0, tone(INK.urchin, shade)); r.pop();
       }
       r.pop();
     }

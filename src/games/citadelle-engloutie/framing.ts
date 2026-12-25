@@ -12,8 +12,8 @@ export interface Framer {
   enter(): void;
 }
 
-/** How much larger she is on an upright screen than when the room is seen whole. */
-export const CLOSER = 1.5;
+/** How much larger she is on an upright screen than when the room is seen whole, as long as the height of the room stays in view. */
+export const CLOSER = 2;
 /** Steps: how long a room is seen whole when she comes in, and a passage from one to the other. */
 const [SHOWN, GLIDE] = [70, 34];
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

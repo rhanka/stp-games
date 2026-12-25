@@ -70,8 +70,8 @@ export function poseOf(her: Weighted, still = false): Pose {
         // At rest: the weight on the leg behind, the other knee loose, a hand on the strap of the lantern.
         const breath = 0.004 * Math.sin(time * 2);
         sink = 1; lean = 0.012;
-        hip = [-0.035, 0.908 + breath];
-        feet = [[0.115, 0.03], [-0.06, 0]];
+        hip = [-0.03, 0.914 + breath];
+        feet = [[0.085, 0.012], [-0.055, 0]];
         hands = [[0.075, 1.0 + breath], [-0.03, 0.8 + breath]];
       }
       break;

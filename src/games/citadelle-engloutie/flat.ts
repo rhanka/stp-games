@@ -6,7 +6,7 @@ import { CORD, type Cues } from './cues';
 import type { Framing } from './framing';
 import { type Point, type Pose, poseOf } from './pose';
 import { chance } from './ruin3d';
-import { faint, INK, tone } from './theme';
+import { faint, GOAL, INK, tone } from './theme';
 import { PULL, type Thumbs } from './thumbs';
 import type { Neighbours } from './view3d';
 
@@ -69,8 +69,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
     const float = y + Math.max(0.35, state.own[door.pool] / w);
     line(x + w - 0.35 + shake, float, x + w - 0.35, low + 2.4, 0.06, INK.bronze); line(x + w - 0.35, low + 2.4 + shake, at + 0.5, low + 2.4 - shake, 0.06, INK.bronze);
     if (cues && cues.knock > 0) { const far = still ? 1 : 1 - cues.knock; r.circle(px(at + 0.5 + (x + w - at - 0.85) * Math.min(1, far * 1.6)), py(far < 0.62 ? low + 2.4 : low + 2.4 + ((float - low - 2.4) * (far - 0.62)) / 0.38), 0.13 * tile, INK.lantern); } line(at + 0.5, low + 2.4, at + 0.5, low + 2, 0.06, INK.bronze);
-    r.circle(px(x + w - 0.35), py(float), 0.22 * tile, INK.outline); r.circle(px(x + w - 0.35), py(float), 0.17 * tile, INK.patina);
-    for (const side of [x, x + w - 0.5]) rect(side, y + door.deep - 0.05, 0.5, 0.1, INK.patina);
+    for (const side of [x, x + w - 0.5]) rect(side, y + door.deep - 0.05, 0.5, 0.1, GOAL);
   }
   // A slab: thinner than the stone, with an open seam; cracks spread while it bears a blow.
   level.movers!.forEach(({ x, y }, i) => {
@@ -98,6 +97,12 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
     if (name === 'lamp') { const swing = state.taken[i] && !still ? 0.12 * Math.sin(time * 6) : 0; line(x, y + 2, x + swing, y + 1.6, 0.06, INK.bronze); r.poly([px(x - 0.14 + swing), py(y + 1.7), px(x + 0.14 + swing), py(y + 1.7), px(x + 0.32 + swing), py(y + 1.05), px(x - 0.32 + swing), py(y + 1.05)], INK.bronze); if (state.taken[i]) r.circle(px(x + swing), py(y + 1), 0.13 * tile, INK.lantern); }
     if (name === 'exit') { rect(x - 0.5, y, 1.01, 2, INK.outline); for (let j = 0; j < 3; j++) { const at = x - 0.3 + 0.25 * j; r.poly([px(at), py(y + 1.3), px(at + 0.2), py(y + 1), px(at), py(y + 0.7)], INK.lantern); } }
   });
+  // Over the urchins: it is what one follows from the water to the door.
+  if (door) {
+    const { x, y, w } = room.waters.pools[door.pool];
+    const float = py(y + Math.max(0.35, state.own[door.pool] / w));
+    r.circle(px(x + w - 0.35), float, 0.27 * tile, INK.outline); r.circle(px(x + w - 0.35), float, 0.21 * tile, INK.patina);
+  }
   if (landing) {
     // A full ring: on its feet. Half a ring, open at the bottom: by the hands; open at the top: on bent legs. A cross: it is too high. Drops: into the water.
     const { x, y, end } = landing;
@@ -142,7 +147,7 @@ function drawDiver({ hip, chest, head, knees, feet, elbows, hands, wind }: Pose,
   for (const [more, dark] of [[0.1, true], [0, false]] as const) {
     const ink = (color: Color) => (dark ? INK.outline : color);
     for (const i of [1, 0] as const) {
-      bone(hip, knees[i], 0.17 + more, ink(tone(INK.stone, 0.8)));
+      bone(hip, knees[i], 0.17 + more, ink(tone(INK.stone, 0.84)));
       bone(knees[i], feet[i], 0.13 + more, ink(INK.boots));
       bone(feet[i], [feet[i][0] + 0.14, feet[i][1] - 0.02], 0.1 + more, ink(INK.boots));
     }

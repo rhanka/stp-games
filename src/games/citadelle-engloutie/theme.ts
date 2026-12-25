@@ -14,6 +14,12 @@ export const RUIN = {
 } as const;
 export type Tone = keyof typeof RUIN.colors;
 export const INK = Object.fromEntries(Object.entries(RUIN.colors).map(([name, color]) => [name, hex(color)])) as Readonly<Record<Tone, Color>>;
+/** The level that the water has to reach, wherever it is marked. Where the water is now is `waterLine`. */
+export const GOAL = INK.lantern;
+/** How much the water hides of what is behind it. */
+export const VEIL = 0.4;
+/** Light of its own for the brass that one has to find (wheel, chain, door): in the air, and under the water, that takes most of it. */
+export const BRASS = { air: 0.95, water: 2.2 } as const;
 /** The same colour, darker or lighter. */
 export const tone = (color: Color, by: number): Color => [Math.min(1, color[0] * by), Math.min(1, color[1] * by), Math.min(1, color[2] * by), color[3]];
 export const faint = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
