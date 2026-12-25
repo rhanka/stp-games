@@ -34,9 +34,9 @@ function stage(id: TrackId, at: number) {
       const [dx, dz] = [x - eye.x, z - eye.z];
       return [180 + (dx * cos - dz * sin) * 9.5, 330 + (dx * sin + dz * cos) * 9.5];
     },
-    draw() {
+    draw(paint: 'rouge' | 'bleu' = 'rouge') {
       const r = createRecordingRenderer(VIEW);
-      createView(race, fr).draw(r, eye, 0);
+      createView(race, fr, paint).draw(r, eye, 0);
       return r.calls;
     },
   };
@@ -57,7 +57,7 @@ describe.each(TRACK_IDS)('2D view on %s', (id) => {
       const goose = race.karts.find(({ pilot }) => pilot === 'oie')! as Kart;
       for (const [right, front] of [[4, 6], [-4, 6], [3, -5]]) {
         Object.assign(goose, place(right, front), { heading: race.karts[0].heading });
-        const skins = circles(draw(), palette.pilots.oie.skin, 0.33 * 12.5);
+        const skins = circles(draw(), palette.pilots.oie.body, 0.33 * 12.5);
         expect(skins.length).toBe(1);
         expect(skins[0][0]).toBeCloseTo(180 + right * 9.5, 4);
         expect(skins[0][1]).toBeCloseTo(330 - front * 9.5, 4);
@@ -70,8 +70,8 @@ describe.each(TRACK_IDS)('2D view on %s', (id) => {
     const goose = race.karts.find(({ pilot }) => pilot === 'oie')!;
     for (const turn of [-0.8, 0.8]) {
       Object.assign(goose, place(0, 8), { heading: race.karts[0].heading + turn });
-      const spout = draw().find((call) => call.method === 'line' && String(call.args[5]) === String(palette.pilots.oie.trim))!;
-      const [x1, y1, x2, y2] = spout.args as number[];
+      const nose = draw().find((call) => call.method === 'line' && String(call.args[5]) === String(palette.pilots.oie.body))!;
+      const [x1, y1, x2, y2] = nose.args as number[];
       // A heading grows to the left.
       expect(Math.sign(x2 - x1)).toBe(-Math.sign(turn));
       expect(y2).toBeLessThan(y1);
@@ -121,4 +121,17 @@ it('mixes its palette once for each theme, not at each frame', () => {
   const paletteFor = paletteOf('garden');
   expect(paletteFor(testTheme)).toBe(paletteFor(testTheme));
   expect(paletteFor({ ...testTheme })).not.toBe(paletteFor(testTheme));
+});
+
+it('steers both front wheels even with the square bonus', () => {
+  const { race, draw } = stage(TRACK_IDS[0], 20);
+  Object.assign(race.karts[0], { square: 1, steer: 1 });
+  const wheels = draw().flatMap(c => c.method === 'rect' && Math.abs(c.args[2] - 7) < .001 && c.args[3] === c.args[2] ? [c.args[5]?.rotation ?? 0] : []);
+  expect(wheels.length).toBe(4);
+  for (const i of [0, 2]) expect(wheels[i + 1] - wheels[i]).toBeCloseTo(.4);
+});
+
+it('draws red radishes with a blue sprint', () => {
+  const { draw } = stage('potager', 0);
+  expect(draw('bleu').some(c => c.method === 'circle' && c.args[3] === testTheme.vivid[2])).toBe(true);
 });

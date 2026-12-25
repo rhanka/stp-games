@@ -185,7 +185,7 @@ it('shows karts in front of the lanterns on its picture', () => {
     const [x, y, radius] = call.args;
     return x - radius >= area!.x && y - radius >= area!.y && x + radius <= area!.x + area!.size && y + radius <= area!.y + area!.size;
   }).length;
-  expect(PILOTS.filter((pilot) => discs(pilots[pilot].skin) > 0).length).toBeGreaterThanOrEqual(4);
+  expect(PILOTS.filter((pilot) => discs(pilots[pilot].body) > 0).length).toBeGreaterThanOrEqual(4);
   expect(discs(sun)).toBeGreaterThanOrEqual(3);
 });
 

@@ -1,7 +1,9 @@
 /** Every text of the game. The statuses fit on one line at 360 px: 38 characters at most. */
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
-import type { Bonus, Level, PilotId } from './rules';
+import type { Bonus, Level } from './rules';
+import type { ShapeId } from './vehicles';
+import type { Paint } from './paint';
 import type { TrackId } from './tracks';
 
 type Pair = readonly [name: string, of: string];
@@ -11,10 +13,11 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { track: string; level: string; pilot: string; view: string };
+  options: { track: string; level: string; pilot: string; paint: string; view: string };
   tracks: Record<TrackId, string>;
   levels: Record<Level, string>;
-  pilots: Record<PilotId, string>;
+  pilots: Record<ShapeId, string>;
+  paints: Record<Paint, string>;
   /** Name on the button, 11 characters at most, then the status when it is found. */
   bonuses: Record<Bonus, Pair>;
   /** Status when the player uses a bonus. */
@@ -49,7 +52,7 @@ export interface Texts {
 
 export const fr: Texts = {
   title: 'Tout Roule !',
-  summary: 'Une course joyeuse en sabot, en théière ou en citrouille à roulettes, sur trois circuits.',
+  summary: 'Choisis ta voiture et sa couleur, puis fonce sur trois circuits !',
   learning: 'Coordonner le regard et le geste, anticiper un virage et choisir le bon moment pour agir.',
   rules: [
     'Le bolide avance tout seul. Trois tours, puis le podium pour tout le monde.',
@@ -69,10 +72,11 @@ export const fr: Texts = {
     'Au niveau Facile, le bolide suit la route avec toi.',
     ['', 'La flèche du bas ralentit.'],
   ],
-  options: { track: 'Circuit', level: 'Niveau', pilot: 'Pilote', view: 'Vue' },
+  options: { track: 'Circuit', level: 'Niveau', pilot: 'Voiture', paint: 'Couleur', view: 'Vue' },
   tracks: { potager: 'Potager géant', plage: 'Baie des dunes', montagne: 'Col des sapins' },
   levels: { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' },
-  pilots: { loir: 'Filou le loir', oie: 'Margot l’oie', taupe: 'Pépin la taupe', escargot: 'Zélie l’escargot', grenouille: 'Tonio la grenouille' },
+  pilots: { sprint: 'Kart bas', aileron: 'Nez pointu', dune: 'Grandes roues', bolide: 'Toit rond', derive: 'Ailes larges' },
+  paints: { rouge: 'Rouge à bande', bleu: 'Bleu à barre', jaune: 'Jaune à rayures', vert: 'Vert à rond', orange: 'Orange à chevron', violet: 'Violet à éclair' },
   bonuses: {
     vent: ['Vent', 'Lampion : un coup de vent !'],
     trampoline: ['Trampoline', 'Lampion : un trampoline !'],
@@ -123,7 +127,7 @@ const ordinal = (rank: number) => `${rank}${['th', 'st', 'nd', 'rd'][rank] ?? 't
 
 export const en: Texts = {
   title: 'All Rolling!',
-  summary: 'A joyful race in a clog, a teapot or a pumpkin on wheels, over three tracks.',
+  summary: 'Pick a car and a colour, then race on three tracks!',
   learning: 'Coordinate eye and hand, see a bend coming and choose the right moment to act.',
   rules: [
     'Your kart drives on by itself. Three laps, then the podium for everybody.',
@@ -137,10 +141,11 @@ export const en: Texts = {
     'On the Easy level, the kart follows the road with you.',
     ['', 'The down arrow slows down.'],
   ],
-  options: { track: 'Track', level: 'Level', pilot: 'Driver', view: 'View' },
+  options: { track: 'Track', level: 'Level', pilot: 'Car', paint: 'Colour', view: 'View' },
   tracks: { potager: 'Giant garden', plage: 'Dune bay', montagne: 'Fir tree pass' },
   levels: { facile: 'Easy', moyen: 'Medium', difficile: 'Hard' },
-  pilots: { loir: 'Filou the dormouse', oie: 'Margot the goose', taupe: 'Pépin the mole', escargot: 'Zélie the snail', grenouille: 'Tonio the frog' },
+  pilots: { sprint: 'Low kart', aileron: 'Pointed nose', dune: 'Big wheels', bolide: 'Round top', derive: 'Wide wings' },
+  paints: { rouge: 'Red stripe', bleu: 'Blue band', jaune: 'Yellow stripes', vert: 'Green dot', orange: 'Orange chevron', violet: 'Purple flash' },
   bonuses: {
     vent: ['Wind', 'Lantern: a gust of wind!'],
     trampoline: ['Trampoline', 'Lantern: a trampoline!'],

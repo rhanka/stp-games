@@ -2,7 +2,7 @@ import type { Logger, Plugin } from 'vite';
 import { type Language, LANGUAGES } from '../core/i18n.ts';
 import { shareOf, sharesFor } from '../core/shares.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -120,7 +120,7 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
         logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), new Map([...findStories(bundle as unknown as Bundle), ...findWords(bundle as unknown as Bundle, files.keys())]), findPainter(bundle as unknown as Bundle), rest,
-          { cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle), parents: findParents(bundle as unknown as Bundle) })}`);
+          { showcase: findShowcase(bundle as unknown as Bundle), cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle), parents: findParents(bundle as unknown as Bundle) })}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
         await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)]);
       },

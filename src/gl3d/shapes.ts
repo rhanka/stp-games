@@ -20,8 +20,10 @@ export interface Mesh {
 }
 
 /** Fits faces given in metres in the unit cube. */
-function fit({ points, indices }: Faces, rounds: Mesh['rounds'], parts: Mesh['parts']): Mesh {
+export function fit({ points, indices }: Faces, rounds: Mesh['rounds'], parts: Mesh['parts']): Mesh {
   const [size, centre] = boundsOf(points);
+  // A flat face still needs a nonzero scale for its normal and for the instance.
+  for (let axis = 0; axis < 3; axis++) if (!size[axis]) size[axis] = 1e-4;
   const vertices = new Float32Array(points.flatMap((point) => {
     // The shader divides the normal by the size, as it must for a shape that is stretched.
     const normal = size.map((side, axis) => point[axis + 3] * side);

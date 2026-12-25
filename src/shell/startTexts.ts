@@ -4,6 +4,8 @@ import { spoken } from '../core/i18n';
 export const fr = {
   back: 'Tous les jeux',
   play: 'Jouer',
+  previous: 'Précédent',
+  next: 'Suivant',
   resume: 'Reprendre',
   help: 'Comment jouer',
   settings: 'Réglages',
@@ -24,6 +26,8 @@ export const fr = {
 export const en: typeof fr = {
   back: 'All games',
   play: 'Play',
+  previous: 'Previous',
+  next: 'Next',
   resume: 'Resume',
   help: 'How to play',
   settings: 'Settings',

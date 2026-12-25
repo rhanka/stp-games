@@ -14,3 +14,6 @@ function script<T>(ask: () => Promise<T>): [Signal<T | null>, () => Promise<void
 export const [rest, loadRest] = script(() => import('./rest'));
 /** The page of the settings, once a parent opens it: the only one that needs its script. What guards a child is in the rest of the shell. */
 export const [parents, loadParents] = script(() => import('./learning/ParentsPage'));
+
+/** In the pack of a game with an exhibit only. Its page and flat fallback are ready before Play. */
+export const [exhibit, loadExhibit] = script(() => import('./Showcase'));

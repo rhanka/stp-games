@@ -58,6 +58,7 @@ export interface GameMeta {
   wide?: WideBox;                   // on a screen held flat the box is the whole stage; needs `fit` and `field`: docs/WIDE_SCREENS.md
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
+  showcase?: ShowcaseSpec;
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
@@ -217,6 +218,7 @@ export const showsScene = ({ view, render3d }: Pick<GameInstance, 'view' | 'rend
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
+  createShowcase?(): ShowcaseView;
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;
@@ -226,4 +228,39 @@ export interface GameModule {
   kept?(progress: string): string;
   /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
   voice?: { readonly create: typeof createVoice; readonly start: Spoken };
+}
+
+export interface ShowcaseBar {
+  readonly id: string;
+  readonly label: string;
+  readonly base: number;   // 0..1
+  readonly delta?: number; // -0.25..+0.25
+}
+
+export interface ShowcaseItem {
+  readonly value: string;
+  readonly make?: string;
+  readonly family?: string;
+  readonly tagline?: string;
+  readonly bars?: readonly ShowcaseBar[];
+}
+
+/** All the choices belong to the usual start form. A level may start on another rung without becoming an age-specific look. */
+export interface ShowcaseSpec {
+  readonly option: string;
+  readonly paintOption?: string;
+  readonly tuneOptions?: readonly string[];
+  readonly pitchDeg?: number;
+  readonly spinRadPerSec?: number;
+  readonly rows?: readonly string[];
+  readonly defaults?: Partial<Record<Age, Readonly<Record<string, string>>>>;
+}
+
+export interface ShowcaseView {
+  draw3d(r3: Renderer3D, options: Readonly<Record<string, string>>, angle: number): void;
+  draw2d(r: Renderer, options: Readonly<Record<string, string>>, angle: number): void;
+  describe(options: Readonly<Record<string, string>>, age: Age): ShowcaseItem;
+  /** A picture in place of the visible label. The radio keeps its accessible name. */
+  drawChoice?(r: Renderer, option: string, value: string): void;
+  dispose?(): void;
 }

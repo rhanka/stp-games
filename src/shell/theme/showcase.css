@@ -1,0 +1,255 @@
+/* The settings stay below the fold. The shell's sticky dock covers the space reserved at the foot. */
+.g-display {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) 0 max(82px, 72px + env(safe-area-inset-bottom));
+  color: var(--st-semantic-game-room-text);
+}
+
+.g-display .g-place {
+  grid-row: auto;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(var(--st-semantic-game-room-veil), transparent 55%, var(--st-semantic-game-room-foot)), var(--g-picture, none) center 58% / cover;
+}
+
+.g-display .g-place::before,
+.g-display .g-place::after {
+  display: none;
+}
+
+.g-display .g-bar,
+.g-display .g-name {
+  grid-area: 1 / 1;
+}
+
+.g-display .g-bar {
+  padding: 4px 8px 7px;
+  gap: 4px;
+}
+
+.g-display .g-bar .g-round {
+  width: 44px;
+  height: 44px;
+}
+
+.g-display .g-name {
+  width: auto;
+  padding: 0;
+  margin: 0 154px 0 56px;
+  align-self: center;
+}
+
+.g-display .g-title {
+  font-size: clamp(17px, 5.6vw, 30px);
+}
+
+.g-showcase {
+  --paint-size: 50px;
+  width: min(100%, 540px);
+  justify-self: center;
+  display: grid;
+  grid-template-rows: minmax(150px, 1fr) 48px var(--paint-size) auto;
+  justify-items: center;
+  gap: 12px;
+}
+
+.g-stand {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--st-semantic-surface-subtle);
+  box-shadow: 0 5px 14px var(--st-semantic-game-drop);
+}
+
+.g-stand canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.g-stand canvas:active {
+  cursor: grabbing;
+}
+
+.g-stand button {
+  position: absolute;
+  top: calc(50% - 24px);
+  left: 8px;
+  width: 48px;
+  height: 48px;
+}
+
+.g-stand button:last-child {
+  left: auto;
+  right: 8px;
+}
+
+.g-showcase fieldset {
+  box-sizing: border-box;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(44px, 1fr);
+  width: calc(100% - 24px);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  gap: 8px;
+}
+
+.g-showcase .g-chip {
+  padding: 0;
+  gap: 2px;
+}
+
+.g-showcase .g-chip canvas {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: inherit;
+}
+
+.g-showcase .g-items .g-chip,
+.g-showcase .g-places .g-chip {
+  border-radius: 16px;
+}
+
+.g-showcase .g-tick {
+  width: 18px;
+  height: 18px;
+  top: -4px;
+  right: -3px;
+}
+
+.g-showcase .g-paints {
+  max-width: 340px;
+  width: calc(100% - 16px);
+  gap: 3px;
+}
+
+.g-showcase .g-paints .g-chip {
+  align-self: center;
+  width: min(100%, var(--paint-size));
+  min-height: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.g-inspect {
+  display: grid;
+  width: 100%;
+  grid-template-rows: 68px 48px;
+  gap: 14px;
+  justify-items: center;
+  padding-bottom: 8px;
+}
+
+.g-pace .g-chip > svg {
+  width: min(6.2vw, 28px);
+  height: min(6.2vw, 28px);
+}
+
+.g-exhibit .g-dock {
+  padding-inline: 16px;
+}
+
+.g-exhibit .g-play svg {
+  width: 34px;
+  height: 34px;
+}
+
+@media (min-width: 568px) and (min-aspect-ratio: 6/5) {
+  .g-display {
+    padding-bottom: 12px;
+  }
+
+  .g-display .g-name {
+    margin: 0 160px;
+  }
+
+  .g-showcase {
+    --paint-size: clamp(44px, 9svh, 54px);
+    width: 100%;
+    grid-template-columns: minmax(296px, 1fr) min(46vw, 500px);
+    grid-template-rows: minmax(100px, 1fr) clamp(44px, 9svh, 68px) var(--paint-size);
+    gap: clamp(8px, 2svh, 16px) 0;
+    padding-left: 8px;
+    box-sizing: border-box;
+  }
+
+  .g-showcase > :not(.g-inspect) {
+    grid-column: 1;
+  }
+
+  .g-items {
+    max-width: 620px;
+  }
+
+  .g-pace .g-chip > svg {
+    width: min(3.2vw, 28px);
+    height: min(3.2vw, 28px);
+  }
+
+  .g-inspect {
+    grid-area: 1 / 2 / 4;
+    align-content: center;
+    grid-template-rows: clamp(68px, 20svh, 120px) clamp(48px, 10svh, 64px);
+    gap: clamp(14px, 5svh, 38px);
+    padding-bottom: 78px;
+  }
+
+  .g-exhibit .g-dock {
+    margin-right: 0;
+    width: min(46vw, 500px);
+    max-width: none;
+  }
+}
+
+@media (min-width: 960px) and (min-height: 600px) and (min-aspect-ratio: 6/5) {
+  .g-display .g-bar {
+    padding: 12px 20px;
+  }
+
+  .g-showcase {
+    --paint-size: 54px;
+    padding-left: 20px;
+    grid-template-rows: minmax(200px, 1fr) 64px var(--paint-size);
+    padding-block: 10px 26px;
+  }
+
+  .g-exhibit .g-dock {
+    bottom: 24px;
+  }
+
+  .g-exhibit .g-play {
+    min-height: 64px;
+  }
+
+  .g-inspect {
+    grid-template-rows: minmax(104px, 16svh) 64px;
+  }
+}
+
+.g-exhibit .g-resume {
+  display: flex;
+}
+
+.g-exhibit .g-resume svg {
+  width: 20px;
+  height: 24px;
+}
+
+.g-exhibit .g-dock .g-play {
+  min-width: 64px;
+  padding-inline: 6px;
+}

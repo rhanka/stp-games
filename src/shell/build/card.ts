@@ -19,6 +19,7 @@ export function toCard({ meta }: GameModule): GameCard {
       ...(weight && { weight }),
       ...(parts && { parts }),
       ...(skins && { skins }),
+      ...(meta.showcase && { showcase: meta.showcase }),
       ...(draft && { draft }),
       look: lookOf(id),
       ...(isFeatured(id) && { featured: true }),
