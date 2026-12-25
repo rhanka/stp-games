@@ -11,11 +11,12 @@ import type { BoardEvent } from '../../gl3d/board/events';
 import { type BoardStep, seenStep } from '../../gl3d/board/keys';
 import { createPlayback, type ShownPiece } from '../../gl3d/board/playback';
 import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/board/seat';
+import type { Material } from '../../gl3d/materials';
 import type { Orbit } from '../../gl3d/orbit';
 import { pickGround, project } from '../../gl3d/picking';
 import { SIGNAL, WOODS } from '../../gl3d/places/table';
-import type { MutableVec3, Renderer3D } from '../../gl3d/types';
-import { COLORS, HEIGHT, RADIUS, drawDisc3D } from './pieces3d';
+import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
+import { COLORS, type DiscColors, HEIGHT, RADIUS, drawDisc3D } from './pieces3d';
 import { type Player, SIZE as SIDE, columnOf, rowOf } from './rules';
 import { texts } from './texts';
 import { BOARD_LEFT, BOARD_SIZE, BOARD_TOP, CELL_SIZE, type Scene, VIEW_HEIGHT, VIEW_WIDTH, drawCards } from './view';
@@ -36,6 +37,20 @@ export const CLOTH: readonly [Color, Color] = [[0.235, 0.44, 0.315, 1], [0.182, 
 
 /** Pieces of the events: 0 is an empty square. */
 export const pieceOf = (player: Player): number => player + 1;
+
+/** Another table: a file of `parts/`. The rules, the marks and the shape of the discs are those of the game. */
+export interface Skin {
+  readonly discs: DiscColors;
+  clothOf(square: number): Color;
+  readonly border: Color;
+  /** Of the frame. */
+  readonly material: Material;
+  /** On the board, under its squares: what is seen between them. */
+  under(r3: Renderer3D): void;
+  /** On the table, `back` behind the middle of the board. `disc` draws one, lying on the origin. */
+  things(r3: Renderer3D, back: number, disc: (piece: number) => void): void;
+  lookOf(look: SceneLook): SceneLook;
+}
 
 export interface View3D {
   /** What the player turns. The shell and the game read which view is shown from it. */
@@ -59,7 +74,11 @@ export interface View3D {
   drawOver(r: Renderer): void;
 }
 
-export function createView3D(sceneNow: () => Scene): View3D {
+export function createView3D(sceneNow: () => Scene, skin?: Skin): View3D {
+  const discs = skin?.discs ?? COLORS;
+  /** Of the disc that would be played, for each side. */
+  const ghosts = [clear(discs.ebony, 0.5), clear(discs.ivory, 0.55)] as const;
+  const things = skin && ((r3: Renderer3D, back: number) => skin.things(r3, back, (piece) => drawDisc3D(r3, piece, discs, true)));
   const camera = createSeatedCamera(VIEW, SIZE, {
     fit: FIT,
     pitch: PITCH,
@@ -81,6 +100,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
     if (next === theme) return;
     theme = next;
     colors = seatColors(next, camera, SIZE, VIEW_WIDTH);
+    if (skin) colors.look = skin.lookOf(colors.look);
   };
   const xOf = (index: number) => columnX(SIZE, columnOf(index));
   const zOf = (index: number) => rowZ(SIZE, rowOf(index));
@@ -92,7 +112,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
     for (let i = 0; i < legal.length; i++) {
       const { index } = legal[i];
       const aimed = index === cursor;
-      if (aimed) r3.cylinder(xOf(index), HEIGHT / 2, zOf(index), RADIUS, HEIGHT, GHOSTS[turn]);
+      if (aimed) r3.cylinder(xOf(index), HEIGHT / 2, zOf(index), RADIUS, HEIGHT, ghosts[turn]);
       r3.push();
       r3.translate(0, aimed ? HEIGHT : 0, 0);
       drawDot(r3, xOf(index), zOf(index), SIGNAL, WOODS.ebony);
@@ -151,9 +171,10 @@ export function createView3D(sceneNow: () => Scene): View3D {
       // Told by the renderer only: not even the first frame shows a view on its way.
       if (r3.reducedMotion) camera.update(0, true);
       r3.begin(camera, colors.look);
-      drawTable(r3, camera, SIZE);
+      drawTable(r3, camera, SIZE, things);
       arc.draw(r3, colors);
-      drawBoard(r3, SIZE, WOODS.frame, clothOf, camera.rim, 'felt');
+      drawBoard(r3, SIZE, skin?.border ?? WOODS.frame, skin?.clothOf ?? clothOf, camera.rim, 'felt', skin?.material);
+      skin?.under(r3);
       const { lastMove } = sceneNow();
       r3.push();
       r3.glow(MARK_GLOW);
@@ -166,7 +187,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
         const pose = poseOf(pieces[i]);
         if (!pose) continue;
         pushPiece(r3, SIZE, pose, HEIGHT, RADIUS, 0, 0, camera.camera.pose.yaw);
-        drawDisc3D(r3, pose.piece, COLORS, pose.flip === 0);
+        drawDisc3D(r3, pose.piece, discs, pose.flip === 0);
         r3.pop();
         drawDust(r3, SIZE, pose, RADIUS, colors.dust);
       }
@@ -183,5 +204,4 @@ export function createView3D(sceneNow: () => Scene): View3D {
   };
 }
 
-/** Of the disc that would be played, for each side. */
-const GHOSTS: readonly [Color, Color] = [[...WOODS.ebony.slice(0, 3), 0.5] as unknown as Color, [...WOODS.boxwood.slice(0, 3), 0.55] as unknown as Color];
+const clear = ([r, g, b]: Color, opacity: number): Color => [r, g, b, opacity];

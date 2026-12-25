@@ -17,6 +17,7 @@ export interface Stuff {
 export const STUFFS = {
   boxwood: { color: hex(0xe0b273), material: 'turned', vary: 0.05 },
   ebony: { color: hex(0x30221c), material: 'turned', vary: 0.12 },
+  ivory: { color: hex(0xefe3c8), material: 'turned', vary: 0.03 },
   maple: { color: hex(0xccb18e), material: 'polish', vary: 0.07 },
   walnut: { color: hex(0x643e27), material: 'polish', vary: 0.12 },
   mahogany: { color: hex(0x55281a), material: 'polish', vary: 0.06 },

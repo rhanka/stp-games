@@ -24,7 +24,7 @@ import {
 import type { Board, LegalMove, Player } from './rules';
 import { texts } from './texts';
 import { BOARD_LEFT, BOARD_TOP, CELL_SIZE, type Scene, type Turning, VIEW_HEIGHT, VIEW_WIDTH, cellCenter, drawFlat } from './view';
-import { type View3D, createView3D, pieceOf } from './view3d';
+import { type Skin, type View3D, createView3D, pieceOf } from './view3d';
 
 type Phase = 'play' | 'animating' | 'passing' | 'ai-wait' | 'ai-search' | 'ended';
 
@@ -45,6 +45,7 @@ const meta: GameMeta = {
   rules: texts.rules,
   players: '1-2' as const,
   hands: 'one',
+  skins: { option: 'decor', only: ['salon'] },
   view: { width: VIEW_WIDTH, height: VIEW_HEIGHT },
   options: [
     {
@@ -66,6 +67,12 @@ const meta: GameMeta = {
       ],
       default: 'facile',
       when: { option: 'mode', value: 'ordinateur' },
+    },
+    {
+      id: 'decor',
+      label: texts.set.label,
+      choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['15'] }],
+      default: 'classique',
     },
     {
       id: 'vue',
@@ -141,7 +148,7 @@ class ReversiGame implements GameInstance {
       board: this.board, counts: this.counts, turn: 0, winner: null, ended: false, legal: NONE, cursor: null, lastMove: null, turning: null, elapsed: 0,
       names: [this.playerLabel(0), this.playerLabel(1)],
     };
-    const solid = createView3D(() => this.scene());
+    const solid = createView3D(() => this.scene(), ctx.skin as Skin | undefined);
     this.solid = solid;
     if (ctx.options.vue === '2d') solid.camera.show('2d', true);
     this.listeners.add((events) => solid.show(events));

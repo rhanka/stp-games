@@ -19,13 +19,23 @@ const half = () => (turned ??= lathe([
   [RADIUS - 0.09, HALF], [RADIUS - 0.115, HALF - 0.016], [0, HALF - 0.016],
 ], 24));
 
-export interface DiscColors { ebony: Color; ivory: Color }
+/** `line`: let into the dark side, near its rim, where the cloth is too dark to show its edge. */
+export interface DiscColors { ebony: Color; ivory: Color; line?: Color }
+
+let inlay: Mesh | null = null;
+const ring = () => (inlay ??= lathe([[RADIUS - 0.044, HALF + 0.002], [RADIUS - 0.092, HALF + 0.002]], 24));
 export const COLORS: DiscColors = { ebony: WOODS.ebony, ivory: WOODS.boxwood };
 
-function drawSide(r3: Renderer3D, dark: boolean, signed: boolean, { ebony, ivory }: DiscColors): void {
+function drawSide(r3: Renderer3D, dark: boolean, signed: boolean, { ebony, ivory, line }: DiscColors): void {
   r3.mesh(half(), 0, 0, 0, dark ? ebony : ivory);
   if (!signed) return;
   if (dark) {
+    if (line) {
+      r3.push();
+      r3.material('brass');
+      r3.mesh(ring(), 0, 0, 0, line);
+      r3.pop();
+    }
     r3.cylinder(0, HALF - 0.008, 0, 0.115, 0.03, ivory);
     return;
   }
