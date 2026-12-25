@@ -578,6 +578,9 @@ export function createView3D(world: World, init: ViewInit): View3D {
     else if (row.trap?.kind === 'crates') sum += row.trap.top ? 0 : 12 * 16 * row.trap.cells.length;
     // So does the sleeper: 22 boxes for its head, fewer for the rest.
     else if (row.trap?.kind === 'naps') sum += 12 * 22;
+    // The beetle: 30 boxes with its stone, on the wall that comes after.
+    else if (row.trap?.mime) sum += 12 * 30 + (models.wall ? of(models.wall) : 0) * COLUMNS;
+    else if (row.trap?.kind === 'mimes') sum += 0;
     else if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own ? of(own) : 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);

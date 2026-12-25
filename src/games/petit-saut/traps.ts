@@ -28,9 +28,11 @@ import type { Lane, Pace } from './rules';
  *   `at`: when its head comes in.
  * - `naps`: a huge beast asleep over one side of three rows. Its lids tremble, then its eyes open: whoever moves on its rows is then blown back by one row, and
  *   nothing worse. `cells`: the columns under it, `hot`: how long it looks, `turned`: when it has run away from a giant.
+ * - `mimes`: a yard, then a wall with one passage of two columns, where a big beetle sits. At each step aside in the yard it takes the same one the other way, at the
+ *   same time: one leads it away. From the third one on, a stone on the wall stops it on one side. It never moves by itself, hurts nobody, and gives up after a few hops against its wall.
  * - `jets`: holes that boil, then spout. `leaps`: a fish over four columns of a river. `bridges`: two drawbridges, one up when the other is down.
  */
-export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'crates' | 'jets' | 'leaps' | 'naps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
+export type TrapKind = 'gates' | 'pads' | 'stiles' | 'rollers' | 'slants' | 'gusts' | 'cracks' | 'waves' | 'cranes' | 'crates' | 'jets' | 'leaps' | 'naps' | 'bridges' | 'parades' | 'shades' | 'tumbles' | 'mirrors' | 'mimes' | 'gutters' | 'signs' | 'sheets' | 'cogs' | 'pendulums' | 'cuckoos';
 
 export interface TrapCell {
   /** -1 for the whole row. */
@@ -43,6 +45,20 @@ export interface TrapCell {
   readonly turned?: number;
 }
 
+/** The beetle of a passage: it covers its column and the next one. `from`: where it was before its last step, at the time `turned`. */
+export interface Mime {
+  readonly column: number;
+  readonly from: number;
+  readonly turned: number;
+  /** Column of the stone that it cannot pass, or -1. */
+  readonly stone: number;
+  /** Hops that the wall has refused. At `WEARY` it yawns and goes away, and the wall sinks: whoever presses at random goes by too. */
+  readonly tired: number;
+}
+export const WEARY = 6;
+/** Seconds of its yawn and of its way out: nothing is left of it after that. */
+export const LEAVE = 1.6;
+
 export interface Trap extends Rhythm {
   readonly kind: TrapKind;
   readonly cells: readonly TrapCell[];
@@ -52,6 +68,7 @@ export interface Trap extends Rhythm {
   readonly way: 1 | -1 | 0;
   /** The highest row of a slope, where the balls wait before they roll, of a paper animal, which has the ribbon of its arches there, of a quay: its water, or of a sleeper: its tail. */
   readonly top: boolean;
+  readonly mime?: Mime;
 }
 
 /** Columns of one leap, and seconds from one to the next. */
@@ -71,12 +88,22 @@ export interface TrapInit {
   gentle: boolean;
   /** Two ideas of the world at a time. */
   far?: boolean;
+  /** How many of the kind have come before. */
+  past?: number;
 }
 
 /** Rows with a wall that has passages, and what is between them. */
-export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters' || trap?.kind === 'stiles';
+export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters' || trap?.kind === 'stiles' || trap?.kind === 'mimes';
 /** A giant has left nothing of its hedge, or has made the sleeper run away. */
 export const isFlat = (trap: Trap): boolean => (isWalled(trap) && trap.cells.length === 0) || (trap.kind === 'naps' && trap.cells[0].turned !== undefined);
+/** The beetle after a step aside of the hero: the same one, the other way, unless the end of the wall or the stone is there. */
+export function mimed(mime: Mime, side: number, time: number): Mime {
+  const { column, stone } = mime;
+  const to = column - Math.sign(side);
+  return { ...mime, column: to < 0 || to > COLUMNS - 2 || to === stone || to + 1 === stone ? column : to, from: column, turned: time };
+}
+/** It sits in the way there. */
+export const isMimed = ({ mime, cells }: Trap, column: number): boolean => mime !== undefined && cells.length > 0 && (column === mime.column || column === mime.column + 1);
 /** Of the blocks of ice on a river, one that carries for ever. */
 export const isThick = ({ cells }: Trap, item: { at: number }): boolean => cells.some(({ column }) => column + OFF === item.at);
 /** Seconds that a crate takes to leave the quay, and until it falls into the water: nobody goes after it before. */
@@ -94,7 +121,7 @@ export const OFF = 3;
 export const SWING = { reach: 4.6, low: 3.4 } as const;
 const COLUMN_LIST = Array.from({ length: COLUMNS }, (_, column) => column);
 
-export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle, far = false }: TrapInit): Lane[] {
+export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, level, gentle, far = false, past = 0 }: TrapInit): Lane[] {
   const slow = gentle || pace === 'calme';
   const lively = pace === 'vif';
   const way = random() < 0.5 ? 1 : -1;
@@ -127,6 +154,16 @@ export function makeTrap(random: () => number, kind: TrapKind, { pace, haste, le
       return [
         lane({ trap: trap({ period: 24, hot: 1, cells: columns.map((column) => ({ column, at: 0, across: true })) }) }),
         lane({ kind: 'stream', trap: trap({ period: 24, hot: 1, top: true }) }),
+      ];
+    }
+    case 'mimes': {
+      // Room on both sides: next to the passage, the beetle takes one step at least.
+      const column = 1 + randomInt(random, COLUMNS - 3);
+      const stone = past < 2 ? -1 : way > 0 ? column + 2 : column - 1;
+      const cells = (columns: readonly number[]) => columns.map((at) => ({ column: at, at: 0 }));
+      return [
+        lane({ trap: trap({ period: 24, hot: 1, cells: cells(COLUMN_LIST) }) }),
+        lane({ trap: trap({ period: 24, hot: 1, cells: cells([column, column + 1]), top: true, mime: { column, from: column, turned: -9, stone, tired: 0 } }) }),
       ];
     }
     case 'pads': {
