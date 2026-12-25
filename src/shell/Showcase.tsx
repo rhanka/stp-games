@@ -5,6 +5,8 @@ import { optionApplies } from '../core/options';
 import { GLRenderer } from '../gl/renderer';
 import { readTheme } from '../gl/theme';
 import { TurntableRig } from '../gl3d/turntable';
+import { dressed, lightOf } from './ageLook';
+import { showcaseFrames } from './showcaseFrames';
 import { dark } from './colorMode';
 import { FlatCanvas } from './FlatCanvas';
 import { failed3D } from './openView';
@@ -36,8 +38,10 @@ export function Showcase({ module, age, options, choose }: Props) {
   current.current = options;
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
-  const solid = !!module.scene && options.vue !== '2d';
-  const theme = useMemo(() => readTheme(dark.value), [dark.value]);
+  const solid = !!module.scene && options.vue !== '2d' && !failed3D.value;
+  const theme = useMemo(() => dressed(readTheme(dark.peek())), [lightOf()]);
+  const light = useRef(theme);
+  light.current = theme;
   const redraw = useRef(() => {});
   const previous = useRef(index);
   const slide = useRef({ at: 0, side: 0 });
@@ -49,23 +53,17 @@ export function Showcase({ module, age, options, choose }: Props) {
     const fallback = () => {
       failed3D.value = true;
     };
-    const init = { theme, view: { width: 1, height: 1 }, reducedMotion: motion.matches };
     let renderer: GLRenderer | FlatCanvas;
-    try {
-      renderer = solid
-        ? new GLRenderer(canvas, { ...init, scene: module.scene, onLost: fallback, onRestore: fallback })
-        : new FlatCanvas(canvas, init);
-    } catch {
-      fallback();
-      return;
-    }
-    let frame = 0,
-      last = 0;
-    const ask = () => {
-      frame ||= requestAnimationFrame(draw);
+    let last = 0;
+    const fit = () => {
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      if (!width || !height) return false;
+      renderer.setView({ width, height });
+      renderer.resize(width, height, Math.min(2, window.devicePixelRatio || 1));
+      return true;
     };
     const draw = (now: number) => {
-      frame = 0;
+      renderer.theme = light.current;
       const reduced = motion.matches;
       renderer.reducedMotion = reduced;
       if (solid) rig.step(last ? Math.min((now - last) / 1000, 0.08) : 0, reduced);
@@ -80,33 +78,46 @@ export function Showcase({ module, age, options, choose }: Props) {
           () => {},
           (r) => view.draw3d(r, current.current, angle),
         );
-      if (!reduced && (solid || offset)) ask();
+      return !reduced && ((solid && rig.moving) || offset !== 0);
     };
-    redraw.current = ask;
-    const resize = () => {
-      const width = canvas.clientWidth,
-        height = canvas.clientHeight;
-      if (!width || !height) return;
-      renderer.setView({ width, height });
-      renderer.resize(width, height, Math.min(2, window.devicePixelRatio || 1));
-      ask();
-    };
+    const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, fit, draw, fallback);
+    const init = { theme: light.current, view: { width: 1, height: 1 }, reducedMotion: motion.matches };
+    if (solid) {
+      try {
+        renderer = new GLRenderer(canvas, { ...init, scene: module.scene, onLost: frames.onLost, onRestore: frames.onRestore });
+      } catch {
+        fallback();
+        return;
+      }
+    } else renderer = new FlatCanvas(canvas, init);
+    redraw.current = frames.ask;
+    let onScreen = false;
+    const visibility = () => frames.visible(onScreen && !document.hidden);
+    const intersection = new IntersectionObserver(entries => {
+      onScreen = entries[entries.length - 1].isIntersecting;
+      visibility();
+    });
+    intersection.observe(canvas);
     const reset = () => {
       rig.reset();
-      ask();
+      frames.ask();
     };
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(frames.resize);
     observer.observe(canvas);
-    resize();
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('resize', frames.resize);
     motion.addEventListener('change', reset);
     return () => {
       redraw.current = () => {};
       observer.disconnect();
+      intersection.disconnect();
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('resize', frames.resize);
       motion.removeEventListener('change', reset);
-      cancelAnimationFrame(frame);
+      frames.visible(false);
       renderer.dispose();
     };
-  }, [solid, module, rig, view, theme]);
+  }, [solid, module, rig, view]);
 
   useLayoutEffect(() => {
     if (previous.current !== index) {
@@ -116,7 +127,7 @@ export function Showcase({ module, age, options, choose }: Props) {
       rig.reset();
     }
     redraw.current();
-  }, [options]);
+  }, [options, theme]);
 
   useLayoutEffect(() => {
     const pictures = root.current!.querySelectorAll<HTMLCanvasElement>('canvas[data-row]');
