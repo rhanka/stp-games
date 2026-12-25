@@ -208,23 +208,30 @@ export function nextHint(board: readonly number[], n: number): number {
   return bfsEnd(board, n);
 }
 
-export interface SaveState { level: LevelId; mode: ModeId; pic: PicId; board: number[]; moves: number; tenths: number; undo: number[] }
+export const MAX_UNDO_HISTORY = 2000;
+export interface SaveState { level: LevelId; mode: ModeId; pic: PicId; board: number[]; moves: number; tenths: number; undosUsed: number; undo: number[] }
 export function encodeSave(s: SaveState): string {
-  return [s.level, s.mode, s.pic, s.board.join(','), s.moves, s.tenths, s.undo.map(u => u.toString(36)).join('')].join('|');
+  const cap = LEVEL_SPEC[s.level].undo;
+  const maxUndo = Number.isFinite(cap) ? Math.max(0, cap - s.undosUsed) : MAX_UNDO_HISTORY;
+  const undo = maxUndo === 0 ? [] : s.undo.slice(-maxUndo);
+  return [s.level, s.mode, s.pic, s.board.join(','), s.moves, s.tenths, s.undosUsed, undo.map(u => u.toString(36)).join('')].join('|');
 }
 export function parseSave(text: string | undefined): SaveState | null {
   if (!text) return null;
   const parts = text.split('|');
-  if (parts.length !== 7) return null;
-  const [level, mode, pic, boardStr, movesStr, tenthsStr, undoStr] = parts;
+  if (parts.length !== 8) return null;
+  const [level, mode, pic, boardStr, movesStr, tenthsStr, undosUsedStr, undoStr] = parts;
   if (!(LEVELS as readonly string[]).includes(level) || !(MODES as readonly string[]).includes(mode) || !(PICS as readonly string[]).includes(pic)) return null;
-  if (!/^\d+(,\d+)*$/.test(boardStr) || !/^\d+$/.test(movesStr) || !/^\d+$/.test(tenthsStr) || !/^[0-9a-z]*$/.test(undoStr)) return null;
+  if (!/^\d+(,\d+)*$/.test(boardStr) || !/^\d+$/.test(movesStr) || !/^\d+$/.test(tenthsStr)
+    || !/^\d+$/.test(undosUsedStr) || !/^[0-9a-z]*$/.test(undoStr)) return null;
   const lvl = level as LevelId, spec = LEVEL_SPEC[lvl], n = spec.n, size = n * n;
   const board = boardStr.split(',').map(Number);
   if (board.length !== size || !isSolvable(board, n) || isSolved(board, n)) return null;
-  const moves = Number(movesStr), tenths = Number(tenthsStr);
+  const moves = Number(movesStr), tenths = Number(tenthsStr), undosUsed = Number(undosUsedStr);
   if (!Number.isSafeInteger(moves) || moves > 99999 || !Number.isSafeInteger(tenths) || tenths > 360000) return null;
-  if (undoStr.length > (Number.isFinite(spec.undo) ? spec.undo : 2000)) return null;
+  if (!Number.isSafeInteger(undosUsed) || (Number.isFinite(spec.undo) ? undosUsed > spec.undo : undosUsed !== 0)) return null;
+  const maxUndo = Number.isFinite(spec.undo) ? spec.undo - undosUsed : MAX_UNDO_HISTORY;
+  if (undoStr.length > maxUndo) return null;
   const undo: number[] = [];
   let check = board.slice();
   for (let i = undoStr.length - 1; i >= 0; i--) {
@@ -234,7 +241,7 @@ export function parseSave(text: string | undefined): SaveState | null {
     if (!step) return null;
     check = step.board; undo.unshift(prevEmpty);
   }
-  return { level: lvl, mode: mode as ModeId, pic: pic as PicId, board, moves, tenths, undo };
+  return { level: lvl, mode: mode as ModeId, pic: pic as PicId, board, moves, tenths, undosUsed, undo };
 }
 
 export type BestMoves = Partial<Record<LevelId, number>>;

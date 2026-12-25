@@ -56,10 +56,12 @@ describe('taquin rules', () => {
 
   it('round-trips valid saves, rejects damaged ones and enforces best-moves format', () => {
     const sample = { level: 'moyen' as const, mode: 'image' as const, pic: 'phare' as const,
-      board: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 15], moves: 1, tenths: 42, undo: [15] };
+      board: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 15], moves: 1, tenths: 42, undosUsed: 0, undo: [15] };
     expect(parseSave(encodeSave(sample))).toEqual(sample);
-    const bad = ['', 'facile|image|phare|1,2,3,4,5,6,7,8,0|0|0|', 'facile|image|phare|2,1,3,4,5,6,7,8,0|0|0|',
-      'facile|image|phare|1,2,3,4,5,6,0,7,8|0|0|4', 'difficile|image|phare|' + shuffle(createRandom(1), 'difficile').join(',') + '|4|0|0123'];
+    const hardBoard = shuffle(createRandom(1), 'difficile').join(',');
+    const bad = ['', 'facile|image|phare|1,2,3,4,5,6,7,8,0|0|0|0|', 'facile|image|phare|2,1,3,4,5,6,7,8,0|0|0|0|',
+      'facile|image|phare|1,2,3,4,5,6,0,7,8|0|0|0|4', `difficile|image|phare|${hardBoard}|4|0|0|0123`,
+      `difficile|image|phare|${hardBoard}|4|0|2|01`, `difficile|image|phare|${hardBoard}|4|0|4|`];
     for (const s of bad) expect(parseSave(s)).toBeNull();
     expect(parseBest(encodeBest({ facile: 24, difficile: 180 }))).toEqual({ facile: 24, difficile: 180 });
     expect(starsFor('difficile', 200)).toBe(3);

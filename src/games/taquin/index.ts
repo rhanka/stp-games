@@ -4,7 +4,7 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { drawBox } from './box';
 import { BUTTON_IDS, type ButtonId, cameraFor, inside, layoutFor, pickTile, tileRect2d, UPRIGHT } from './layout';
 import {
-  applySlide, encodeBest, encodeSave, formatTime, isSolved, LEVEL_SPEC, type LevelId, LEVELS, type ModeId, nextHint, parseBest, parseSave,
+  applySlide, encodeBest, encodeSave, formatTime, isSolved, LEVEL_SPEC, type LevelId, LEVELS, MAX_UNDO_HISTORY, type ModeId, nextHint, parseBest, parseSave,
   type PicId, shuffle, slideByDir, type SlideResult, starsFor,
 } from './rules';
 import { texts } from './texts';
@@ -12,8 +12,8 @@ import { draw2d, draw3d, drawOverlay, type SlideAnim, warmMeshes } from './view'
 
 const SLIDE_TIME = 0.12;
 const UPRIGHT_LAYOUT = layoutFor(UPRIGHT);
-const TUT_BOARD = 'facile|image|phare|1,2,3,0,4,6,7,5,8|0|0|';
-const TUT_AFTER = 'facile|image|phare|1,2,3,4,6,0,7,5,8|1|0|3';
+const TUT_BOARD = 'facile|image|phare|1,2,3,0,4,6,7,5,8|0|0|0|';
+const TUT_AFTER = 'facile|image|phare|1,2,3,4,6,0,7,5,8|1|0|0|3';
 const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 function create(ctx: GameContext): GameInstance {
@@ -30,7 +30,7 @@ function create(ctx: GameContext): GameInstance {
   let moves = loaded ? loaded.moves : 0;
   let elapsed = loaded ? loaded.tenths / 10 : 0;
   let undoStack = loaded ? loaded.undo : [];
-  let undosUsed = 0;
+  let undosUsed = loaded ? loaded.undosUsed : 0;
   let hintTile = -1;
   let peeking = false;
   let layout = UPRIGHT_LAYOUT;
@@ -52,13 +52,19 @@ function create(ctx: GameContext): GameInstance {
   const undoLeft = () => (Number.isFinite(undoCap()) ? Math.max(0, undoCap() - undosUsed) : null);
   const writeSave = () => {
     if (teaching || isSolved(board, n)) { saves.value = ''; return; }
-    saves.value = encodeSave({ level, mode, pic, board, moves, tenths: Math.round(elapsed * 10), undo: undoStack });
+    saves.value = encodeSave({ level, mode, pic, board, moves, tenths: Math.round(elapsed * 10), undosUsed, undo: undoStack });
   };
   if (saved) writeSave();
 
   function finishSlide(res: SlideResult, countMove: boolean): void {
     board = res.board;
-    if (countMove) { moves++; undoStack.push(res.prevEmpty); }
+    if (countMove) {
+      moves++;
+      undoStack.push(res.prevEmpty);
+      const keep = Number.isFinite(undoCap()) ? Math.max(0, undoCap() - undosUsed) : MAX_UNDO_HISTORY;
+      if (keep === 0) undoStack.length = 0;
+      else if (undoStack.length > keep) undoStack.splice(0, undoStack.length - keep);
+    }
     hintTile = -1;
     ctx.sound?.('wood', 0, res.moved.length > 1 ? 5 : 3);
     status.value = res.moved.length === 1 ? texts.slidOne(res.moved[0]) : texts.slidMany(res.moved.length);
@@ -83,9 +89,9 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function undo(): void {
-    if (!undoStack.length) { status.value = texts.noUndo; return; }
     const left = undoLeft();
     if (left !== null && left <= 0) { status.value = texts.undoCap; return; }
+    if (!undoStack.length) { status.value = texts.noUndo; return; }
     const prevEmpty = undoStack.pop()!;
     const res = applySlide(board, n, prevEmpty);
     if (!res) return;
@@ -123,6 +129,7 @@ function create(ctx: GameContext): GameInstance {
     best[level] = best[level] === undefined ? moves : Math.min(best[level]!, moves);
     progress.value = encodeBest(best);
     saves.value = '';
+    queue.length = 0;
     ctx.sound?.('bell', 0, 3);
     const message = texts.won(moves, formatTime(elapsed), stars);
     status.value = message;
@@ -135,19 +142,40 @@ function create(ctx: GameContext): GameInstance {
     else if (id === 'reset') reset();
   }
 
-  function handleAction(action: Action): void {
-    if (action === 'secondary') { undo(); return; }
+  function handleAction(action: Action, phase: 'down' | 'up'): void {
+    if (phase === 'up') {
+      if (action === 'primary' && peeking) { peeking = false; pressed = null; }
+      return;
+    }
+    if (action === 'secondary') { peeking = false; pressed = null; undo(); return; }
     if (action === 'primary') {
-      if (focus) { if (focus !== 'peek') pressButton(focus); }
-      else if (hintTile >= 0) playInput(hintTile);
+      if (focus === 'peek') {
+        peeking = true; pressed = 'peek'; status.value = texts.peeking; ctx.did?.('peek');
+      } else if (focus) {
+        pressButton(focus);
+      } else if (hintTile >= 0) {
+        playInput(hintTile);
+      }
       return;
     }
+    peeking = false; pressed = null;
     if (focus) {
-      if (action === 'left' || action === 'right') focus = BUTTON_IDS[(BUTTON_IDS.indexOf(focus) + (action === 'right' ? 1 : 3)) % 4];
-      else if (action === 'up') focus = null;
+      const idx = BUTTON_IDS.indexOf(focus);
+      if (layout.wide) {
+        if (action === 'up') focus = BUTTON_IDS[(idx + 3) % 4];
+        else if (action === 'down') focus = BUTTON_IDS[(idx + 1) % 4];
+        else if (action === 'left') focus = null;
+      } else {
+        if (action === 'left') focus = BUTTON_IDS[(idx + 3) % 4];
+        else if (action === 'right') focus = BUTTON_IDS[(idx + 1) % 4];
+        else if (action === 'up') focus = null;
+      }
       return;
     }
-    playInput(action);
+    if (outcome.value) return;
+    if (anim) { queue.push(action); return; }
+    if (runMove(action)) { checkWin(); return; }
+    if ((!layout.wide && action === 'down') || (layout.wide && action === 'right')) focus = BUTTON_IDS[0];
   }
 
   const hitButton = (x: number, y: number): ButtonId | null => BUTTON_IDS.find(id => inside(layout.buttons[id], x, y, 2)) ?? null;
@@ -169,7 +197,7 @@ function create(ctx: GameContext): GameInstance {
     },
     input(event) {
       if (outcome.value || event.type === 'swipe') return;
-      if (event.type === 'action') { if (event.phase === 'down') handleAction(event.action); return; }
+      if (event.type === 'action') { handleAction(event.action, event.phase); return; }
       const { phase, x, y } = event;
       if (phase === 'down') {
         focus = null;
@@ -207,8 +235,12 @@ function create(ctx: GameContext): GameInstance {
         anim.age += dt;
         if (anim.age >= SLIDE_TIME || reduced()) {
           anim = null;
-          while (queue.length && !anim) { const next = queue.shift()!; runMove(next); }
           checkWin();
+          while (queue.length && !anim && !outcome.value) {
+            const next = queue.shift()!;
+            runMove(next);
+            if (!anim) checkWin();
+          }
         }
       }
     },
