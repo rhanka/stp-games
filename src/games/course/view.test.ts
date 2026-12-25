@@ -122,3 +122,19 @@ it('mixes its palette once for each theme, not at each frame', () => {
   expect(paletteFor(testTheme)).toBe(paletteFor(testTheme));
   expect(paletteFor({ ...testTheme })).not.toBe(paletteFor(testTheme));
 });
+
+it('steers both front wheels even with the square bonus', () => {
+  const { race, draw } = stage(TRACK_IDS[0], 20);
+  Object.assign(race.karts[0], { square: 1, steer: 1 });
+  const wheels = draw().flatMap(c => c.method === 'rect' && Math.abs(c.args[2] - 7) < .001 && c.args[3] === c.args[2] ? [c.args[5]?.rotation ?? 0] : []);
+  expect(wheels.length).toBe(4);
+  for (const i of [0, 2]) expect(wheels[i + 1] - wheels[i]).toBeCloseTo(.4);
+});
+
+it('keeps the garden and mountain decorations red with a blue sprint', () => {
+  for (const scenery of ['garden', 'mountain'] as const) {
+    const p = createPalette(testTheme, scenery, 'loir', 'bleu');
+    expect(p.red).toEqual(testTheme.vivid[2]);
+    expect(p.red).not.toBe(p.pilots.loir.body);
+  }
+});

@@ -320,7 +320,7 @@ function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']):
       r3.pop();
     } else {
       // A radish
-      r3.sphere(0, 0.75, 0, 0.95, p.pilots.loir.body);
+      r3.sphere(0, 0.75, 0, 0.95, p.red);
       r3.cylinder(0, 0.1, 0, 0.6, 0.2, p.bright);
       for (let i = 0; i < 3; i++) {
         r3.push();
@@ -391,7 +391,7 @@ function drawDecor(r3: Renderer3D, p: Palette, race: Race, kind: Decor['kind']):
     r3.rotateX(-Math.PI / 2);
     r3.cone(0, 0, 0, 0.1, 0.45, p.hot);
     r3.pop();
-    r3.box(0, 1.32, 0, 0.95, 0.18, 0.95, p.pilots.loir.body, 0.08);
+    r3.box(0, 1.32, 0, 0.95, 0.18, 0.95, p.red, 0.08);
   }
 }
 

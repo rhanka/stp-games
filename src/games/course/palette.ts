@@ -24,6 +24,7 @@ export interface Palette {
   woodDark: Color;
   stone: Color;
   snow: Color;
+  red: Color;
   hot: Color;
   sun: Color;
   sea: Color;
@@ -64,6 +65,7 @@ export function createPalette(theme: Theme, scenery: Scenery, player: PilotId = 
     woodDark: shade(orange, 0.62),
     stone: grey,
     snow: light(grey, 0.85),
+    red,
     hot: orange,
     sun: yellow,
     sea: blue,

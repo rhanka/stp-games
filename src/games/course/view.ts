@@ -65,7 +65,8 @@ class Pen {
   }
   /** Shared by the boxes without round corners, such as all the tiles of the ground. */
   get squareCorners(): RectOptions {
-    return (this.square ??= { rotation: this.rotation, radius: 0 });
+    if (this.square?.rotation !== this.rotation) this.square = { rotation: this.rotation, radius: 0 };
+    return this.square;
   }
 }
 
@@ -306,7 +307,7 @@ function drawDecor(r: Renderer, p: Palette, race: Race, { kind }: Decor, pen: Pe
       disc(r, pen, 0, 0, 0.75, p.woodDark);
     } else {
       // Radish
-      disc(r, pen, 0, 0, 1, p.pilots.loir.body);
+      disc(r, pen, 0, 0, 1, p.red);
       disc(r, pen, 0, 0, 0.45, p.bright);
       stroke(r, pen, 0, 0, 0.9, 0.9, 0.35, p.leaf);
       stroke(r, pen, 0, 0, -0.9, 0.9, 0.35, p.leaf);
