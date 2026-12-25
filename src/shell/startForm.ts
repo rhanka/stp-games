@@ -31,8 +31,10 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
     return Object.fromEntries((meta.options ?? []).filter(isLook).map(({ id }) => [id, here[id] ?? (own[id] === undefined ? undefined : visit.get(key)?.[id]) ?? today[id]]));
   };
   // A showcase reopens on the kept item. Ordinary choices last for this visit only.
-  const initial = meta.showcase ? { ...(age && meta.showcase.defaults?.[age]), ...kept } : {};
-  const chosen = signal(resolveOptions(meta, { ...initial, ...(kept ? lookOf(kept) : visit.get(key)), ...views.of(meta.id) }, age));
+  const defaults = age && meta.showcase?.defaults?.[age];
+  const initial = meta.showcase ? { ...defaults, ...kept } : {};
+  const opening = resolveOptions(meta, { ...initial, ...(kept ? lookOf(kept) : visit.get(key)), ...views.of(meta.id) }, age);
+  const chosen = signal(opening);
   const options = computed(() => (failed3D.value ? resolveOptions(meta, { ...chosen.value, vue: '2d' }) : chosen.value));
   return {
     options,
@@ -45,9 +47,10 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
     matchesRound(own: Readonly<Record<string, string>>) {
       const spec = meta.showcase;
       if (!spec) return true;
-      const previous = resolveOptions(meta, own, age);
+      // Freeze the displayed look before choose() updates the visit. Later rounds have their own choices.
+      const previous = resolveOptions(meta, { ...defaults, ...own }, age);
       return [spec.option, spec.paintOption, ...spec.rows ?? [], ...spec.tuneOptions ?? []]
-        .every(id => !id || previous[id] === options.value[id]);
+        .every(id => !id || (kept && kept[id] === own[id] ? opening[id] : previous[id]) === options.value[id]);
     },
     /** The options of a kept round, with its look as the form shows it, and its own view unless the player has chosen one on this page. */
     ofKept(own: Readonly<Record<string, string>>): Record<string, string> {

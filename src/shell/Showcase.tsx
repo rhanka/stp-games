@@ -47,6 +47,10 @@ export function Showcase({ module, age, options, choose }: Props) {
   const light = useRef(theme);
   light.current = theme;
   const redraw = useRef(() => {});
+  const cancelTurn = (e: PointerEvent) => {
+    rig.cancel(e.pointerId);
+    redraw.current();
+  };
   const previous = useRef(index);
   const slide = useRef({ at: 0, side: 0 });
 
@@ -223,11 +227,8 @@ export function Showcase({ module, age, options, choose }: Props) {
             if (step) change(step);
             redraw.current();
           }}
-          onPointerCancel={(e) => {
-            if (!e.isPrimary) return;
-            rig.cancel(e.pointerId);
-            redraw.current();
-          }}
+          onPointerCancel={cancelTurn}
+          onLostPointerCapture={cancelTurn}
         />
         {[-1, 1].map((step) => (
           <button key={step} type="button" class="g-round" aria-label={`${step < 0 ? texts.previous : texts.next} · ${next(step).label}`} onClick={() => change(step)}>

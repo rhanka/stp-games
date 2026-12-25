@@ -91,3 +91,31 @@ it('starts fresh for a changed item, colour or track and resumes when restored',
     expect(form.matchesRound(kept)).toBe(true);
   }
 });
+
+it('resumes an older round missing the level until the displayed age default changes', () => {
+  const game = { ...meta, showcase: { ...meta.showcase!, rows: ['level'] } };
+  const kept = { piece: 'old' };
+  const form = newVisit()(game, '7-10', kept);
+  expect(form.ofKept(kept).level).toBe('two');
+  expect(form.matchesRound(kept)).toBe(true);
+  form.choose('level', 'one');
+  expect(form.matchesRound(kept)).toBe(false);
+  form.choose('level', 'two');
+  expect(form.matchesRound(kept)).toBe(true);
+});
+
+it('compares with the look shown on arrival even as new choices update the visit', () => {
+  const createForm = newVisit();
+  const game: GameMeta = { ...meta, options: meta.options!.map(option => option.id === 'ink'
+    ? { ...option, choices: option.choices.map(choice => ({ ...choice, ages: ['7-10'] as const })) }
+    : option) };
+  createForm(game, '7-10').choose('ink', 'blue');
+  const kept = { ink: 'yellow' };
+  const form = createForm(game, '7-10', kept);
+  expect(form.options.value.ink).toBe('blue');
+  expect(form.matchesRound({ ...kept })).toBe(true);
+  form.choose('ink', 'yellow');
+  expect(form.matchesRound(kept)).toBe(false);
+  form.choose('ink', 'blue');
+  expect(form.matchesRound(kept)).toBe(true);
+});

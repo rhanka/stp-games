@@ -57,3 +57,28 @@ it('ignores another finger, keeps the angle on cancellation and rejects vertical
   expect(rig.angle).toBe(before);
   expect(rig.release(155, 260, 10, 4)).toBe(0);
 });
+
+it('keeps turning across the origin even with vertical drift', () => {
+  const rig = new TurntableRig({ option: 'piece' });
+  const start = rig.angle;
+  rig.down(180, 0, 120);
+  rig.move(260, 50, 127);
+  expect(rig.angle).toBeGreaterThan(start);
+  rig.move(182, 90, 127);
+  rig.move(110, 130, 150);
+  expect(rig.angle).toBeLessThan(start);
+  expect(rig.release(110, 150, 150)).toBe(1);
+});
+
+it('waits out initial shake but sticks with a vertical scroll even if it bends sideways', () => {
+  const rig = new TurntableRig({ option: 'piece' });
+  rig.down(0, 0);
+  rig.move(1, 10, 7);
+  expect(rig.release(60, 100, 9)).toBe(-1);
+  const start = rig.angle;
+  rig.down(0, 200);
+  rig.move(3, 210, 4);
+  rig.move(5, 220, 30);
+  expect(rig.release(80, 300, 35)).toBe(0);
+  expect(rig.angle).toBe(start);
+});

@@ -38,9 +38,10 @@
 }
 
 .g-display .g-name {
-  padding: 0 154px 0 56px;
+  width: auto;
+  padding: 0;
+  margin: 0 154px 0 56px;
   align-self: center;
-  pointer-events: none;
 }
 
 .g-display .g-title {
@@ -48,10 +49,11 @@
 }
 
 .g-showcase {
+  --paint-size: 50px;
   width: min(100%, 540px);
   justify-self: center;
   display: grid;
-  grid-template-rows: minmax(150px, 1fr) 48px 50px auto;
+  grid-template-rows: minmax(150px, 1fr) 48px var(--paint-size) auto;
   justify-items: center;
   gap: 12px;
 }
@@ -135,7 +137,11 @@
   gap: 3px;
 }
 
-.g-paints .g-chip {
+.g-showcase .g-paints .g-chip {
+  align-self: center;
+  width: min(100%, var(--paint-size));
+  min-height: 0;
+  aspect-ratio: 1;
   border-radius: 50%;
 }
 
@@ -168,13 +174,14 @@
   }
 
   .g-display .g-name {
-    padding: 0 160px;
+    margin: 0 160px;
   }
 
   .g-showcase {
+    --paint-size: clamp(44px, 9svh, 54px);
     width: 100%;
     grid-template-columns: minmax(296px, 1fr) min(46vw, 500px);
-    grid-template-rows: minmax(100px, 1fr) clamp(44px, 9svh, 68px) clamp(44px, 9svh, 54px);
+    grid-template-rows: minmax(100px, 1fr) clamp(44px, 9svh, 68px) var(--paint-size);
     gap: clamp(8px, 2svh, 16px) 0;
     padding-left: 8px;
     box-sizing: border-box;
@@ -186,6 +193,11 @@
 
   .g-items {
     max-width: 620px;
+  }
+
+  .g-pace .g-chip > svg {
+    width: min(3.2vw, 28px);
+    height: min(3.2vw, 28px);
   }
 
   .g-inspect {
@@ -209,8 +221,9 @@
   }
 
   .g-showcase {
+    --paint-size: 54px;
     padding-left: 20px;
-    grid-template-rows: minmax(200px, 1fr) 64px 54px;
+    grid-template-rows: minmax(200px, 1fr) 64px var(--paint-size);
     padding-block: 10px 26px;
   }
 
