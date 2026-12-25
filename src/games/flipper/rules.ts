@@ -142,6 +142,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
   let trips = 0;
   let need = 1;
   let due = 0;
+  let cap = 0;
   let apart = 0;
   let stay = 0;
   let at = 0;
@@ -251,8 +252,9 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     }
     if (wasFinal) {
       if (!isOnLauncher()) round.save = Math.max(0, round.save - dt);
-      round.final = round.double = Math.max(0, (--finalLeft / finalTotal) * FILM.final);
-      if (finalLeft <= 0) end();
+      // End before clearing round.double so the ending bonus uses the active factor.
+      if (--finalLeft <= 0) end();
+      else round.final = round.double = (finalLeft / finalTotal) * FILM.final;
     }
   }
   function countLive(): number {
@@ -284,6 +286,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     round.window = 0;
     round.last = '';
     round.save = Math.max(round.save, saver);
+    cap = balls;
     due = Math.max(due, balls - countLive());
     round.events.push({ type: 'loose', balls });
     move();
@@ -330,7 +333,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
   const keeps = (group: GroupDef) => (table.story[round.step].keep ?? []).includes(group.id);
 
   function end() {
-    if (!plain) round.score += POINTS.lane * mult; // each ball gives something at its end
+    if (!plain) round.score += POINTS.lane * factor(); // each ball gives something at its end
     round.double = 0;
     round.final = 0;
     round.window = 0;
@@ -347,8 +350,9 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     const live = due + countLive();
     if (live && !round.loose) return;
     if (round.save > 0) {
-      if (round.loose) due++;
-      else sim.add();
+      if (round.loose) {
+        if (!round.told || live < cap) due++;
+      } else sim.add();
       round.events.push({ type: 'saved' });
       return;
     }

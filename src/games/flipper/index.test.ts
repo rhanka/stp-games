@@ -664,7 +664,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
     round.told = true;
     round.loose = true;
     round.chain = 3;
-    round.window = 0;
+    round.window = 2;
     round.final = 15;
     round.double = 15;
     const draw = (reducedMotion: boolean) => {

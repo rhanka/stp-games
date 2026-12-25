@@ -140,7 +140,7 @@ export function createShow(round: Round) {
         : Math.max(0, Math.min(1, (r.reducedMotion ? Math.ceil(round.window) : round.window) / FILM.chain));
       const cx = Math.max(BAR_W / 2, Math.min(VIEW.width - BAR_W / 2, proj[0]));
       const cy = Math.max(CHAIN_SIZE / 2, Math.min(VIEW.height - BAR_GAP - BAR_H, proj[1]));
-      const label = CHAIN_LABELS[Math.min(10, round.chain * (round.double > 0 ? 2 : 1))];
+      const label = CHAIN_LABELS[Math.min(10, (round.window > 0 ? round.chain : 1) * (round.double > 0 ? 2 : 1))];
       ink[3] = 0.85;
       r.text(label, cx + 1, cy + 1, CHAIN_SIZE, ink, LABEL);
       r.text(label, cx, cy, CHAIN_SIZE, barFg, LABEL);

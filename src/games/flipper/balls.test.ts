@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { createRecordingRenderer } from '../../core/testing';
 import { type Ball, compile, createSim, type LevelName } from './physics';
 import { createRound, FILM, POINTS, type Round, type RoundEvent } from './rules';
+import { createShow } from './show';
 import { TABLES } from './tables';
 import type { PartDef, Table } from './tables/types';
 import { createRobot, PLAYERS, type Player } from './testing/robot';
@@ -520,7 +522,7 @@ it.each(FINAL_LEVELS)('ends the final in exactly 30 s of film, not one update mo
   round.update();
   expect([round.over, round.final, round.double, round.loose]).toEqual([true, 0, 0, false]);
   expect(round.events).toEqual([{ type: 'over' }]);
-  expect(round.score - beforeEnd).toBe(POINTS.lane * mult); // not doubled
+  expect(round.score - beforeEnd).toBe(POINTS.lane * 2 * mult);
 });
 
 it('never loses a ball before the end of the final at Facile, and ends cleanly when all drain after save at Moyen and Difficile', () => {
@@ -686,3 +688,51 @@ it.runIf(process.env.WHOLE)('gives the designed medians of points, over 600 roun
   expect(fan.shared).toBe(0);
   expect(fan.mean / child.mean).toBeGreaterThanOrEqual(1.3);
 }, 300_000);
+
+it('caps final replacements on a same-tick drain, drops expired chain label, and doubles the drain end bonus', () => {
+  // B1: finish the story on calm on the same tick another ball drains.
+  const easy = createRound(compile(finalTable(), 'calm'), 1);
+  knock(easy);
+  easy.sim.balls.length = 0;
+  easy.sim.add({ x: 0, z: 7.43, vz: -20 });
+  easy.sim.add({ x: -0.4, z: 20.85, vz: 12 });
+  run(easy, 1);
+  expect(easy.told).toBe(true);
+  const easyHole = easy.sim.world.holes[0];
+  const anchor = easy.sim.add({ x: easyHole.x, z: easyHole.z, hole: easyHole, wait: 99 });
+  easy.sim.balls.shift(); // keep the ball that just launched, pin the other in the hole
+  let maxBalls = easy.sim.balls.length;
+  for (let t = 0; t < 200; t++) {
+    anchor.wait = 99;
+    easy.update();
+    if (easy.sim.balls.length > maxBalls) maxBalls = easy.sim.balls.length;
+  }
+  expect(maxBalls).toBe(2);
+
+  // B2: an expired chain window during the final displays x2 instead of x4.
+  const show = createShow(easy);
+  easy.chain = 2;
+  easy.window = 0;
+  const rec = createRecordingRenderer();
+  show.flat(rec, (_x, _y, _z, out) => {
+    out[0] = 100;
+    out[1] = 100;
+    return true;
+  });
+  expect(rec.texts()).toContain('×2');
+  expect(rec.texts()).not.toContain('×4');
+
+  // B3: draining the last ball in the final after save expires pays double the end bonus.
+  const classic = createRound(compile(finalTable(), 'classic'), 1);
+  classic.balls = 1;
+  classic.sim.balls.length = 0;
+  classic.sim.add({ x: 0, z: 7.43, vz: -20 });
+  run(classic, 1);
+  classic.save = 0;
+  classic.sim.balls.length = 0;
+  classic.sim.add({ x: -0.4, z: 20.85, vz: 12 });
+  const before = classic.score;
+  classic.update();
+  expect(classic.over).toBe(true);
+  expect(classic.score - before).toBe(POINTS.lane * 2 * 2);
+});
