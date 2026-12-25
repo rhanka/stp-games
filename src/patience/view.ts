@@ -85,6 +85,8 @@ export interface Look {
   readonly back: Back;
   /** The whole picture under the cards in 2D, cloth included: up to the edges of the screen. */
   ground2d(r: Renderer, plan: Plan, won: number | null, time: number, scene: Scene): void;
+  /** What the game writes on that picture, whatever the cloth: another look keeps it. */
+  sign2d?(r: Renderer, plan: Plan, scene: Scene): void;
   /** The pile that is touched for a new card, with the number of cards left on it. */
   readonly stock?: number;
 }
@@ -209,6 +211,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const away = new Set([...flights.keys(), ...(lifted?.cards ?? [])]);
 
   look.ground2d(r, plan, won, scene.time, scene);
+  look.sign2d?.(r, plan, scene);
   drawPlaces(r, places, look, scene);
   drawLandings(r, places, scene);
 
