@@ -204,10 +204,10 @@ describe.each(NAMES)('%s', (name) => {
     }
   });
 
-  it('puts no light before what hides its source, at any step and on every rail', () => {
+  // Why the game has a rule of its own. That the rule holds is for the test of the shader, below, and for over.test.ts, which follows the lights near the ball.
+  if (name === 'treasure-island') it('would put the sun before the ship by the rule of the 3D part alone', () => {
     const { sim, scene, at, discs } = start(name);
-    /** By the rule of the game, then by the one of the 3D part alone: what the second does wrong shows that this test sees something. */
-    const wrong = [new Set<string>(), new Set<string>()];
+    const wrong = new Set<string>();
     let lights = 0;
     const moments: [step: number, rail?: Rail][] = [[0], [1], [2], [3], ...sim.world.rails.map((rail): [number, Rail] => [1, rail])];
     for (const [step, rail] of moments) {
@@ -233,17 +233,13 @@ describe.each(NAMES)('%s', (name) => {
           for (const t of along(all, front, eye, 0)) {
             const far = CLEAR + (40 - CLEAR) * where(t, front, eye);
             if (!Number.isFinite(far)) continue;
-            [ordered(DISC_VERTEX), DISC_VERTEX].forEach((shader, i) => {
-              if (nearer(shader)({ x: size }, Math.min) > far) wrong[i].add(`step ${step} ${rail?.part.id ?? ''}: the light ${name} before ${far.toFixed(1)}`);
-            });
+            if (nearer(DISC_VERTEX)({ x: size }, Math.min) > far) wrong.add(`step ${step} ${rail?.part.id ?? ''}: the light ${name} before ${far.toFixed(1)}`);
           }
         }
       }
     }
     expect(lights).toBeGreaterThan(0);
-    expect([...wrong[0]].slice(0, 9)).toEqual([]);
-    // The sun of the island and the ship, which was the first case that was seen.
-    if (name === 'treasure-island') expect([...wrong[1]].filter((one) => /-6\.7 .* (9|26)\.0 before/.test(one)).length).toBeGreaterThan(3);
+    expect([...wrong].filter((one) => /-6\.7 .* (9|26)\.0 before/.test(one)).length).toBeGreaterThan(3);
   });
 });
 
