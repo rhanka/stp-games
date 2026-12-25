@@ -131,7 +131,8 @@
 
 .g-showcase .g-paints {
   max-width: 340px;
-  gap: 6px;
+  width: calc(100% - 16px);
+  gap: 3px;
 }
 
 .g-paints .g-chip {
@@ -161,7 +162,7 @@
   height: 34px;
 }
 
-@media (min-width: 600px) and (min-aspect-ratio: 6/5) {
+@media (min-width: 568px) and (min-aspect-ratio: 6/5) {
   .g-display {
     padding-bottom: 12px;
   }
@@ -175,7 +176,7 @@
     grid-template-columns: minmax(296px, 1fr) min(46vw, 500px);
     grid-template-rows: minmax(100px, 1fr) clamp(44px, 9svh, 68px) clamp(44px, 9svh, 54px);
     gap: clamp(8px, 2svh, 16px) 0;
-    padding-left: 12px;
+    padding-left: 8px;
     box-sizing: border-box;
   }
 
