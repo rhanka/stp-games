@@ -6,6 +6,7 @@ export interface Texts {
   view: string; level: string; all: string; gears: string;
   pace: string; paces: Record<'calme' | 'normal' | 'vif', string>;
   levels: Record<'etabli' | 'horloge' | 'train' | 'boite', string>;
+  coming: string; missing: string; give: string;
   ready: string; low: string; empty: string; lost: string; record: string; records(list: string): string; kept(level: string, time: string, gears: number): string; best(time: string): string; lamp: string; wound: string;
   time(seconds: number): string;
   lesson: Record<'run' | 'jump' | 'key', readonly [string, string]>;
@@ -25,6 +26,7 @@ const fr: Texts = {
   view: 'Vue', level: 'Parcours', all: 'Tous à la suite', gears: 'Engrenages',
   pace: 'Allure', paces: { calme: 'Calme', normal: 'Normale', vif: 'Vive' },
   levels: { etabli: 'L’établi', horloge: 'La grande horloge', train: 'Le train de nuit', boite: 'La boîte à musique' },
+  coming: 'La boîte à musique arrive…', missing: 'La boîte à musique n’est pas arrivée. Le jeu la redemande.', give: 'Reste sur la clé : ton ressort fait marcher la machine.',
   ready: 'En route !', lamp: 'Lampe allumée', low: 'Le ressort faiblit : cours, rebondis ou tourne une clé', empty: 'Le ressort est à plat', lost: 'La partie gardée est illisible : on recommence', wound: 'Ressort remonté à fond',
   time: (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`),
   lesson: {
@@ -50,6 +52,7 @@ const en: Texts = {
   view: 'View', level: 'Course', all: 'All in a row', gears: 'Gears',
   pace: 'Pace', paces: { calme: 'Calm', normal: 'Normal', vif: 'Lively' },
   levels: { etabli: 'The bench', horloge: 'The great clock', train: 'The night train', boite: 'The music box' },
+  coming: 'The music box is on its way…', missing: 'The music box has not come. The game asks for it again.', give: 'Stay on the key: your spring drives the machine.',
   ready: 'Off we go!', lamp: 'Lamp lit', low: 'The spring runs down: run, bounce or turn a key', empty: 'The spring has run down', lost: 'The kept round cannot be read: a new one starts', wound: 'Spring fully wound',
   time: (seconds) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`),
   lesson: {

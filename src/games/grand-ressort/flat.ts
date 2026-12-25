@@ -1,16 +1,17 @@
 /** The level in plain shapes, seen from the side. */
 import type { Color, Renderer } from '../../gl/types';
-import { type Camera, type Level, placeMover, type State, TILE, tileAt } from '../../platform';
+import { type Camera, goneOf, isOn, type Level, placeMover, type State, TILE, tileAt } from '../../platform';
 import type { Thumbs } from './thumbs';
+import { LATER } from './part';
 import { INK } from './theme';
-import { woundOf } from './toy';
+import { GIFT, windersOf, woundOf } from './toy';
 import { CAR, isWagon, railsOf } from './train';
 
 /** What is seen: tiles across, and logical units of one tile. */
 export interface Window { readonly width: number; readonly height: number; readonly tile: number }
 
 const faint = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
-const box = new Float64Array(5);
+const box = new Float64Array(6);
 
 export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera, { width, height, tile }: Window): void {
   const { hero, steps } = state;
@@ -51,8 +52,9 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
     if (kind & TILE.spring) { rect(x + 0.1, y, 0.8, 0.8, INK.spring, 0.1); rect(x, y + 0.8, 1, 0.2, INK.white, 0.08); }
   }
   for (const mover of level.movers ?? []) if (!isWagon(mover)) {
-    placeMover(mover, steps, box);
+    placeMover(mover, goneOf(mover, state), box);
     const [x, y, w, h] = box;
+    if (LATER.file?.flat(r, level, state, mover, box, px, py, tile)) continue;
     if (mover.throws) { // a box that opens: its coil, its lid, an arrow upwards
       for (let at = mover.y + h * 0.6; at < y; at += 0.3) r.line(px(x + 0.4), py(at), px(x + w - 0.4), py(at + 0.15), 0.1 * tile, INK.steel);
       rect(x, y + h - 0.45, w, 0.45, INK.beetle, 0.1);
@@ -72,6 +74,19 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
       rect(x, y, w, h, INK.stripe, 0.12);
       for (const side of [-1, 1]) { const at = x + w / 2 + side * w * 0.3; r.poly([px(at - 0.15 * side), py(y + 0.08), px(at + 0.12 * side), py(y + h / 2), px(at - 0.15 * side), py(y + h - 0.08)], INK.iron); }
     }
+  }
+  LATER.file?.over(r, level, state, px, py, tile);
+  for (const wind of level.winds ?? []) { // a breath: arrows that rise
+    rect(wind.x + 0.4, wind.y - 0.6, wind.w - 0.8, 0.8, INK.beetle, 0.15);
+    if (isOn(wind, steps)) for (let i = 0; i < 4; i++) { const [at, up] = [wind.x + wind.w * (0.2 + 0.2 * i), wind.y + 0.6 + ((steps / 30 + i * 1.7) % (wind.h - 1))]; r.poly([px(at - 0.2), py(up), px(at), py(up + 0.35), px(at + 0.2), py(up)], INK.off); }
+  }
+  for (const { x, y, w, runs } of windersOf(level)) { // a key in the floor, and what is left on it
+    rect(x - w / 2, y - 0.05, w, 0.2, INK.belt, 0.08);
+    r.circle(px(x), py(y - 1.4), 0.75 * tile, INK.brass, { stroke: 0.2 * tile });
+    const [turn, left] = [(state.own[runs + 2] - state.own[runs]) / 40, state.own[runs + 2]];
+    r.line(px(x - 0.6 * Math.cos(turn)), py(y - 1.4 - 0.6 * Math.sin(turn)), px(x + 0.6 * Math.cos(turn)), py(y - 1.4 + 0.6 * Math.sin(turn)), 0.25 * tile, INK.brass);
+    rect(x - 1, y - 2.7, 2, 0.24, INK.eye, 0.1);
+    if (left > 0) rect(x - 1, y - 2.7, (2 * left) / GIFT.steps, 0.24, INK.lamp, 0.1);
   }
   level.marks.forEach(({ name, x, y }, i) => {
     if (name === 'piece' && !state.taken[i]) { r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.26 * tile, INK.piece); r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.1 * tile, INK.air); }

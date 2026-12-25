@@ -74,7 +74,7 @@ export function fallTo(boxes: Boxes, body: Body, to: number, through = false, do
     [best, found] = [top, tile];
   }
   for (let i = 0; i < count * BOX; i += BOX) {
-    const leans = now[i + 4] !== 0;
+    const leans = now[i + 4] !== 0 || now[i + 5] !== 0;
     const reach = leans ? 0 : half;
     if (body.x + reach <= now[i] || body.x - reach >= now[i] + now[i + 2] || (through && !isSolid(boxes, i))) continue;
     const top = floorOf(now, i, body.x);
@@ -145,7 +145,7 @@ export function carry(boxes: Boxes, body: Body): { readonly vx: number; readonly
     return { vx: belt, vy: 0, crushed: false };
   }
   const i = body.rider * BOX;
-  const [dx, before] = [now[i] - was[i], body.y];
+  const [dx, before] = [now[i] - was[i] + (level.movers![body.rider].spin ?? 0) / 60, body.y];
   const rider = body.rider;
   moveX(boxes, body, dx);
   const top = floorOf(now, i, body.x);
