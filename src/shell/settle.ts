@@ -12,23 +12,36 @@ interface Press {
 }
 
 let shownAt = -Infinity;
+/** The same, of the latest page: what a page keeps at its place from one screen to the next one has been there since then. */
+let pageAt = -Infinity;
+/** The next frame shows another page, not only another screen of the same one. */
+let isPage = false;
 /** The frame that will show the latest screen, until it comes. */
 let frame: number | null = null;
 /** The presses in progress and the latest ones, by `pointerId`: several fingers can be on the page. */
 const presses = new Map<number, Press>();
 
+function mark() {
+  shownAt = performance.now();
+  if (isPage) pageAt = shownAt;
+}
+
 /**
  * Call it when a screen takes the place of another one: a player who taps fast still aims at what was there before. A click whose
  * press began before now, or in the next `SETTLE_MS`, does nothing. The keyboard and the screen readers are never held back.
  * Returns what to call when the screen leaves: a frame that comes later must not guard the next one.
+ * `samePage`: the page was there already, such as the one of a game that has just loaded. What has the class `stays` answers through that change: it was
+ * under the finger before, and does the same thing.
  */
-export function settle(): () => void {
+export function settle(samePage = false): () => void {
   if (frame !== null) cancelAnimationFrame(frame);
-  shownAt = performance.now();
+  isPage ||= !samePage;
+  mark();
   // The player sees the screen with the next frame, which can be late on a slow device.
   const own = requestAnimationFrame(() => {
     frame = null;
-    shownAt = performance.now();
+    mark();
+    isPage = false;
   });
   frame = own;
   return () => {
@@ -39,8 +52,8 @@ export function settle(): () => void {
 }
 
 /** `settle` each time another screen is shown. Null for a screen that needs no guard. */
-export function useSettle(screen: string | null) {
-  useLayoutEffect(() => (screen === null ? undefined : settle()), [screen]);
+export function useSettle(screen: string | null, samePage = false) {
+  useLayoutEffect(() => (screen === null ? undefined : settle(samePage)), [screen]);
 }
 
 /** `settle` for a component that opens and closes something over the screen. */
@@ -81,7 +94,8 @@ function watch(target: Window) {
     // A key and most screen readers click without a press: `detail` counts the presses.
     if (event.detail === 0) return;
     const press = pressOf(event as PointerEvent);
-    if (!press || press.began >= shownAt + SETTLE_MS) return;
+    const since = (event.target as Element).closest('.stays') ? pageAt : shownAt;
+    if (!press || press.began >= since + SETTLE_MS) return;
     // An old press is not the one of this click, which then comes from a tool that makes clicks alone.
     if (press.ended !== null && event.timeStamp - press.ended > SETTLE_MS) return;
     event.preventDefault();
@@ -92,7 +106,8 @@ function watch(target: Window) {
     // Back from the cache of the browser: the player already knows this screen, and the fingers of that time are gone.
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
-    shownAt = -Infinity;
+    shownAt = pageAt = -Infinity;
+    isPage = false;
     presses.clear();
   });
 }

@@ -38,7 +38,7 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         style={{ '--g-picture': groundOf(`place-${place}`), '--g-shade': characters ? groundOf(`shade-${place}-${charactersOf(meta)}`) : undefined }}
       />
       <div class="g-bar">
-        <a class="g-round" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
+        <a class="g-round stays" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
         {isHeardIn(meta) && <SoundButton voice={voice} />}
         <PinButton meta={meta} wide />
         {onHelp && (

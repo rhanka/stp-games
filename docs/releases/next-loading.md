@@ -1,0 +1,3 @@
+What changes: on the page of a game, "Tous les jeux" answers at every moment once the page is there. Until now, a tap on it was lost when the game finished loading just before or just under the finger: for 0.4 second, the whole page waited again. The other buttons still wait these 0.4 second, because they have just come; so does this link just after a page opens, or after a round.
+To see in the browser: with a slow connection, open a game from the first page, and touch the arrow "Tous les jeux" at the top left as soon as "Jouer" shows: the first page comes back at the first tap.
+Saved data: none.

@@ -15,7 +15,8 @@ vi.mock('./GameCanvas', () => ({
   },
 }));
 /** The page of a game loads it first. */
-vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => module(meta.id), loadPart: vi.fn(), hasPart: () => true }));
+let coming = Promise.resolve();
+vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } }) => coming.then(() => module(meta.id)), loadPart: vi.fn(), hasPart: () => true }));
 
 installPage();
 const { SETTLE_MS } = await import('./settle');
@@ -114,6 +115,11 @@ it('guards the pause panel, then the start screen that follows it', async () => 
   await wait(SETTLE_MS + 50);
   await press('Quitter la partie');
   expect(phase()).toBe('idle');
+  // This link was not there during the round.
+  const left = vi.fn();
+  one('a', 'Tous les jeux').addEventListener('click', left);
+  await act(() => tap(one('a', 'Tous les jeux')));
+  expect(left).not.toHaveBeenCalled();
   await press('Comment jouer');
   expect(one('h1').textContent).toBe('Démo');
   await wait(SETTLE_MS + 50);
@@ -225,11 +231,12 @@ it('answers at once on a page restored from the cache of the browser', () => wit
   expect(phase()).toBe('playing');
 }));
 
+const go = (hash: string) => act(() => {
+  location.hash = hash;
+  window.dispatchEvent(new Event('hashchange'));
+});
+
 it('does not open a card of the catalogue with a second tap on "Tous les jeux"', async () => {
-  const go = (hash: string) => act(() => {
-    location.hash = hash;
-    window.dispatchEvent(new Event('hashchange'));
-  });
   const games = [module('demo')];
   Object.assign(window, { scrollTo: () => {} });
   followHash();
@@ -258,4 +265,33 @@ it('does not open a card of the catalogue with a second tap on "Tous les jeux"',
   await wait(SETTLE_MS + 50);
   await act(() => tap(card));
   expect(opened).toHaveBeenCalledTimes(1);
+});
+
+it('answers on "Tous les jeux" while the game opens under the finger, and on nothing that comes with it', async () => {
+  let come = () => {};
+  coming = new Promise((resolve) => { come = resolve; });
+  Object.assign(window, { scrollTo: () => {} });
+  followHash();
+  await show(h(App, { games: [module('slow')] }));
+  const left = vi.fn();
+  const leave = async () => {
+    const link = one('a', 'Tous les jeux');
+    link.addEventListener('click', left, { once: true });
+    await act(() => tap(link));
+    link.removeEventListener('click', left);
+  };
+  await go('#/jeu/slow');
+  await leave(); // a second tap on the box
+  expect(left).not.toHaveBeenCalled();
+  await wait(2000);
+  expect(all('form')).toHaveLength(0);
+
+  await act(async () => { come(); });
+  for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10);
+  expect(all('form')).toHaveLength(1);
+  await press('Comment jouer');
+  expect(one('h1').textContent).toBe('Démo');
+  await leave();
+  expect(left).toHaveBeenCalledOnce();
+  await go('#/');
 });
