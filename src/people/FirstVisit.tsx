@@ -18,7 +18,7 @@ export function Leave({ around }: { around: Around }) {
   );
 }
 
-/** The whole number at one press, to be sent. */
+/** The whole number at one press, to be sent, and how long it stays the same. */
 export function OwnNumber({ number }: { number: string }) {
   const [news, setNews] = useState('');
   const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(number)).then(() => setNews(texts.copied), () => setNews(texts.notCopied));
@@ -26,6 +26,7 @@ export function OwnNumber({ number }: { number: string }) {
     <>
       <Shown digits={number} />
       <Row><Chip onClick={() => void copy()}>{texts.copy}</Chip><p role="status" class="g-people-news">{news}</p></Row>
+      <p>{texts.numberStays}</p>
     </>
   );
 }
@@ -50,7 +51,6 @@ function Waiting({ family, isClosed, why, around }: VisitProps) {
       <Trouble why={why ?? (isClosed ? 'closed' : null)} />
       <p>{texts.sendNumber}</p>
       <OwnNumber number={family.number} />
-      <p>{texts.numberStays}</p>
       <Main icon="again" isBusy={isBusy} onClick={() => void look()}>{texts.look}</Main>
       <p role="status" class="g-people-news">{hasLooked && !isBusy && !why ? texts.notYet : ''}</p>
     </Page>

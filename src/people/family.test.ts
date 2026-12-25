@@ -162,6 +162,34 @@ it('keeps what was typed when a yes cannot be kept, and a no goes through', asyn
   expect(service.lines.has('lea noe')).toBe(false);
 });
 
+it.each([['sayYes', 'sayNo', 'confirm'], ['sayNo', 'sayYes', 'refuse']] as const)('sends one answer when both buttons are pressed: %s, then %s', async (first, second, sent) => {
+  await show(phone, 'family');
+  const back = await bobSaysYes();
+  await press(texts.answer);
+  await fill({ [texts.backDigits]: back, [texts.code]: CODE });
+  service.state.slow = 1000;
+  await press(texts[first]);
+  expect(button(texts[second]).getAttribute('aria-disabled')).toBe('true');
+  expect(button(texts.wait).getAttribute('aria-disabled')).toBe('true');
+  await press(texts[second], 2);
+  await pass(3000);
+  expect(service.heard.map(({ name }) => name).filter((name) => /confirm|refuse/.test(name))).toEqual([`POST connections/${sent}`]);
+  expect(title()).toBe(first === 'sayYes' ? texts.agreed(lea, noe) : texts.family);
+});
+
+it('takes the other answer once the first one has failed', async () => {
+  await show(phone, 'family');
+  const back = await bobSaysYes();
+  await press(texts.answer);
+  await fill({ [texts.backDigits]: back, [texts.code]: CODE });
+  service.state.weather = 'cut';
+  await press(texts.sayNo);
+  expect(alerts()).toContain(texts.why.away);
+  service.state.weather = 'fine';
+  await press(texts.sayYes);
+  expect(title()).toBe(texts.agreed(lea, noe));
+});
+
 it('says the same of six digits that come too early', async () => {
   await show(phone, 'family');
   await openPerson(lea);
@@ -303,13 +331,14 @@ it('erases the whole family, and has nothing more to offer', async () => {
   expect(says()).toContain(texts.erased);
 });
 
-it('does not say that the family is gone when nobody has answered', async () => {
+// 503: the store was late, and the erasure can have been written all the same.
+it.each([502, 503])('does not say that the family is gone when nobody knows it: %i', async (status) => {
   await show(phone, 'family');
   await openPerson(ann);
   await press(texts.eraseAll);
   await fill({ [texts.code]: CODE });
   await press(texts.erase);
-  service.state.next.set('POST people/erase', 502);
+  service.state.next.set('POST people/erase', status);
   await press(texts.eraseYes);
   expect(says()).toContain(texts.eraseUnknown);
   expect(says()).not.toContain(texts.erased);
@@ -436,11 +465,45 @@ it('gives the number again when the family is no longer in the list, and can sti
   await show(phone, 'family');
   expect(says()).toContain(texts.closedFamily);
   expect(shown()).toBe(service.rows.get('ann')!.number);
+  expect(says()).toContain(texts.numberStays);
   expect(buttons()).not.toContain(texts.addChild);
   await openPerson(lea);
   expect(buttons()).not.toContain(texts.openDevice);
   expect(buttons()).not.toContain(texts.addFriend);
   expect(buttons()).toContain(texts.erase);
+});
+
+it('offers no yes in a family that is no longer in the list, says why, and still takes a no', async () => {
+  await show(phone, 'family');
+  await bobSaysYes();
+  await press(texts.answer);
+  await fill({ [texts.code]: CODE });
+  service.invite('ann', false);
+  await pass(4000);
+  // The form goes, and what the page says is the cause, not « check what you typed ».
+  expect(says()).toContain(texts.closedFamily);
+  expect(all('input')).toEqual([]);
+  expect(buttons()).toEqual([texts.copy, texts.sayNo, texts.family]);
+  await press(texts.family);
+  expect(buttons()).toContain(`${texts.see}, ${lea}, ${noe}`);
+  expect(buttons().filter((name) => name.startsWith(texts.answer))).toEqual([]);
+  await press(`${texts.see}, ${lea}, ${noe}`);
+  await press(texts.sayNo);
+  expect(title()).toBe(texts.family);
+  expect(service.lines.has('lea noe')).toBe(false);
+  expect(alerts()).toEqual([]);
+});
+
+it('leaves a form that a family no longer in the list cannot send', async () => {
+  await show(phone, 'family');
+  await press(texts.addChild);
+  await tick(texts.guardian);
+  await fill({ [texts.code]: CODE });
+  service.invite('ann', false);
+  await press(texts.add);
+  expect(title()).toBe(texts.family);
+  expect(says()).toContain(texts.closedFamily);
+  expect(alerts()).toEqual([]);
 });
 
 it('names nobody of the other family but by a nickname', async () => {
