@@ -131,9 +131,10 @@ function create(ctx: GameContext): GameInstance {
     if (world.hog.sun > 0) return texts.sun;
     if (isCracking(world)) return texts.cracking;
     const ahead = toldRow(world);
-    if (ahead.kind !== 'meadow' && ahead.trap && !isFlat(ahead.trap)) {
+    if (ahead.kind !== 'meadow' && ahead.trap && (!isFlat(ahead.trap) || ahead.trap.mime)) {
       const now = trapAhead(world);
-      return now ? texts.trapNow[now] : words.traps[ahead.trap.kind]!;
+      // Once the beetle is gone, its row is as good as the ground.
+      return now ? texts.trapNow[now] : isFlat(ahead.trap) ? words.ahead.meadow : words.traps[ahead.trap.kind]!;
     }
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
@@ -263,7 +264,10 @@ function create(ctx: GameContext): GameInstance {
       hurry(world);
       return;
     }
-    if (requestHop(world, direction) !== 'blocked') return;
+    const did = requestHop(world, direction);
+    // What gives way is not closed any more.
+    if (did === 'pushed') notice = 0;
+    if (did !== 'blocked') return;
     notice = NOTICE_TIME;
     ctx.sound?.('tap');
     status.value = texts.blocked;
@@ -344,9 +348,9 @@ function create(ctx: GameContext): GameInstance {
       news = NEWS_TIME;
     }
     camera += ((world.flight?.row ?? world.hog.row) - camera) * (1 - Math.exp(-6 * dt));
-    // What the sleeper is about to do matters more than a way that is closed.
+    // What the sleeper is about to do, why the beetle bars the way, or that it does not any more, matters more than a way that is closed.
     const roused = trapAhead(world);
-    if (!world.end && notice > 0 && roused !== 'stir' && roused !== 'gaze') status.value = texts.blocked;
+    if (!world.end && notice > 0 && roused !== 'stir' && roused !== 'gaze' && roused !== 'mime' && roused !== 'way' && roused !== 'free') status.value = texts.blocked;
     else if (world.end || landed || !world.hog.hop) status.value = describe();
     best.value = giants ? world.tally.tossed : world.best;
     mood.value = feel();
