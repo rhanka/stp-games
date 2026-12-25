@@ -315,7 +315,7 @@ const versionOf = (page: Page) => page.evaluate(() => document.querySelector<HTM
 
 served.describe('without a worker', () => {
   served.use({ serviceWorkers: 'block' });
-  // The page and the thread that draws the boxes each ask for the few scripts that they share, in every browser: said, and no failure.
+  // Some scripts are asked for again in every browser, with no-cache: a server that knows them answers 304, without a byte. This one does not.
   served('no font is asked for twice', async ({ page, site, said }) => {
     site.folder = join(root, 'dist');
     await firstPage(page, site.address);
