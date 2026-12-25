@@ -1,4 +1,5 @@
 /** The level in volumes, seen from the side by an eye that sways a little: what moves is drawn here, what stands still in workshop.ts. */
+import { chance } from '../../core/random';
 import type { Color } from '../../gl/types';
 import { type CameraRig, createPerspectiveCamera } from '../../gl3d/camera';
 import type { Area, MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
@@ -8,7 +9,7 @@ import type { Window } from './flat';
 import { drawHero, type Pose } from './hero3d';
 import { INK, NIGHT } from './theme';
 import { woundOf } from './toy';
-import { chance, DEEP, drawWorkshop, gear } from './workshop';
+import { DEEP, drawWorkshop, gear } from './workshop';
 
 const FOV = 0.52;
 const box = [0, 0, 0, 0, 0];

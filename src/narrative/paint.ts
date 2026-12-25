@@ -1,4 +1,5 @@
 /** Layers of a painted scene: skies, water, light and leaves, made of the flat shapes of the 2D renderer. */
+import { chance } from '../core/random';
 import type { Color, Renderer } from '../gl/types';
 
 /** The drawing goes on around the view, for the screens that are wider or higher than it. */
@@ -13,10 +14,7 @@ export const blend = (a: Color, b: Color, share: number): Color =>
 export const faded = ([red, green, blue, alpha]: Color, share: number): Color => [red, green, blue, alpha * share];
 
 /** Always the same numbers for one place of a drawing, from 0 to 1. */
-export const grain = (index: number, seed = 1): number => {
-  const wave = Math.sin(index * 127.1 + seed * 311.7) * 43758.5453;
-  return wave - Math.floor(wave);
-};
+export const grain = (index: number, seed = 1): number => chance(index, seed);
 
 type Stops = readonly (readonly [at: number, color: Color])[];
 const colourAt = (stops: Stops, at: number): Color => {
