@@ -58,7 +58,7 @@ const meshOf = () => (meshes ??= {
   hat: lathe([[0, 0], [0.46, -0.05], [0.47, 0], [0.29, 0.07], [0.27, 0.2], [0.17, 0.32], [0, 0.35]], 16),
   drop: lathe([[0, 0], [0.09, 0.09], [0.07, 0.19], [0, 0.36]], 8),
   bead: lump(1, 9, 0),
-  knuckle: lump(1, 12, 0),
+  knuckle: lump(1, 11, 0),
   // Open at both ends: short parts one in the other, so that the light runs along the whole arm.
   skin: lathe([[1, -0.5], [1, 0.5]], 12),
   round: lump(1, 30, 0),
@@ -277,8 +277,8 @@ function drawArm(r3: Renderer3D, reach: Float32Array) {
         const tone = belly ? BELLY : BACK[Math.round(i * 2) % 16];
         r3.mesh(skin, 0, 0, 0, tone);
         // A ball in each joint: the skin does not open where the arm bends.
-        if (fine > 1) {
-          r3.scale(0.995, (belly ? radius * 0.88 : radius) / part, 0.995);
+        if (fine > 1 && !belly) {
+          r3.scale(0.995, radius / part, 0.995);
           r3.mesh(knuckle, 0, 0, 0, tone);
         }
         r3.pop();
