@@ -32,7 +32,7 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
   `bell`, `gust`, `low`, `middle`, `high`, `thud`, `spring`, `crank`, `creak`, `puff`, `rubber`, `wood`, `brass`, `glass`. A second argument
   gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
-  it nothing changes. Every effect doubles something visible: nothing is told by the sound alone.
+  it nothing changes. A fourth one, `force`, says how hard a thing is hit, from 0, a touch, 18 dB lower, to 1; without it, or when it is no number, the effect has its whole level. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
 - `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres`, `wind`, `rain`, `waves`, `rolling`, `rail` or `seabed`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing
   to stop: without news for a third of a second it dies away, and a pause, a hidden page or the end of the round ends it. It has the volume of the effects. The samples are made when a game first asks.
