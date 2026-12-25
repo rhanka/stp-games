@@ -6,6 +6,7 @@ import type { Shape } from './geometry';
 import { type Batch, INSTANCE_FLOATS, type Model, Scene, type SceneStats, trianglesOf } from './scene';
 import { type Material, MATERIALS } from './materials';
 import type { Level } from './quality';
+import type { Mesh } from './shapes';
 import type { Renderer3D, Vec3 } from './types';
 
 /** One shape as it lies in the world, with every group applied. */
@@ -43,12 +44,16 @@ type Rows = ArrayLike<number>;
 const after = (a: Rows, b: Rows): number[] => [0, 4, 8].flatMap((row) => [0, 1, 2, 3].map((column) =>
   a[row] * b[column] + a[row + 1] * b[column + 4] + a[row + 2] * b[column + 8] + (column === 3 ? a[row + 3] : 0)));
 
+const meshes = new WeakMap<RecordedShape, Mesh>();
+/** The mesh of a recorded shape. Beside it, not in it: a shape is often written as text to be compared. */
+export const meshOf = (shape: RecordedShape): Mesh | undefined => meshes.get(shape);
+
 /** What a batch holds, one shape after the other. */
 const recorded = (batch: Batch, group?: Rows, light = 0) => Array.from({ length: batch.count }, (_, index): RecordedShape => {
   const { shape, data } = batch;
   const own = data.subarray(index * INSTANCE_FLOATS, (index + 1) * INSTANCE_FLOATS);
   const m = group ? after(group, own) : own;
-  return {
+  const made: RecordedShape = {
     shape: own[23] > 0 ? 'halo' : shape === 'bevelBox' ? 'box' : shape as Exclude<Shape, 'bevelBox'> | 'mesh',
     position: [m[3], m[7], m[11]],
     size: [own[12], own[13], own[14]],
@@ -61,6 +66,8 @@ const recorded = (batch: Batch, group?: Rows, light = 0) => Array.from({ length:
     glow: own[22] + light,
     triangles: trianglesOf(batch).count / 3,
   };
+  if (batch.mesh) meshes.set(made, batch.mesh);
+  return made;
 });
 
 /** The real scene, without the graphics card. It throws on a non-finite number or a negative size. */
