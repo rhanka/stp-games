@@ -1,5 +1,5 @@
 {
   "known": {
-    "canvas-target": "The largest board has nine squares across. A drag visits every intermediate square and can retrace them."
+    "canvas-target": "On a 360 px phone the 8 × 8 and 9 × 9 squares are under 44 px. At 568 × 320 this starts at 7 × 7. Perspective can shrink the back row further. Empty space extends pickup to 0.76 square from a spool or loose end. Occupied squares keep their own target. Drag through squares and retrace to correct a stroke."
   }
 }

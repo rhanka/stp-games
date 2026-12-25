@@ -198,7 +198,7 @@ La pyramide de treize, by `src/patience/table.ts`. The table has all the height,
 
 ### Logic grids
 
-Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
+Le code des coquillages, Les bassins, Les rubans, Les toits en vue, Tableau caché and Un chat par jardin, by `src/grids/layout.ts`. The grid has all the height, in the middle, with the brushes at its left and the buttons at its right.
 
 - **Phone on its side**: the buttons of the view take the whole height at the right, 100 px wide. So all that is touched is at the left, in three or four rows under the capsule, and the grid
   stands between the two. Buttons have 44 px and letters 12 px from 568 x 320 on; `src/grids/family.ts` holds it for each game, in a round and in a lesson, with each number of brushes that it has.
@@ -207,8 +207,8 @@ Le code des coquillages, Les bassins, Les toits en vue, Tableau caché and Un ch
 
 ### Les rubans
 
-The wooden board uses the full height between the controls of `src/grids/layout.ts`. The tally and reset take the places of the two brushes. On a phone held sideways they sit above Undo, Hint and Path at the left.
-Both views map each stroke back to the same grid. The player can turn the board with two fingers. Nothing moves on its own during play.
+The board fills the space between the two side columns. The tally and Reset sit on the left, with Undo, Hint and Path on the right. On a phone held sideways all five sit on the left, clear of the view controls.
+Both views map each stroke to the same squares. In 3D, two fingers turn the board. Nothing moves on its own during play. The stage shares at 1280 × 800, 1280 × 720 and 1024 × 768 await the shared wide-screen check.
 
 ### Quart de tour
 
