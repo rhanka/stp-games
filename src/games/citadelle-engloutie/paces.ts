@@ -1,25 +1,45 @@
-/**
- * Only for tests: a whole tide in a room, at one pace. Each room and each pace has a test file of its own in proofs/, so that they run side by side. They take many minutes, so only on demand,
- * before each version of the game and after a change of a room or of its rules: `WHOLE=1 npx vitest run src/games/citadelle-engloutie/proofs`. The ways that they write are kept in ways.json, and
- * rooms.test.ts plays them each time.
- *
- * What they show, and no more: from each place that was found, the way out is reached, from its exact state. What they do not show:
- * - only the 21 gestures of MOVES are tried (robot.ts), not all that a hand can do;
- * - places are told apart by half metres, by five units of water and by slots of the tide: of those that fall together, only the first one found is played. In souffle the three phases separate places, but steps inside each phase still merge;
- * - in the rooms whose sea comes back once (bassins, dalles, souffle), the places that are reached only while it comes back are not searched. Nobody stays there: the sea takes the room, which begins again;
- * - a safe place is checked for one thing, that waiting there does not hurt again.
+/** WHOLE runs the long proofs on demand. Ordinary runs replay ways.json.
+ * For souffle we search the crossings below on the real clock. Each landing allows
+ * single steps of waiting up to its last listed departure. We branch at the start
+ * of calm, including a hit and return, and a missed jump with a tablet recovery.
+ * The entire state is the key, including absolute time, velocity and exact home.
+ * We check the way out from these nodes only. No arbitrary inputs, interruptions
+ * mid-crossing, later departures or flood routes. tide.test.ts separately checks
+ * idle returns through the flood and responses to full warnings.
+ * Other rooms use MOVES and waits. Half metres, water buckets and tide slots
+ * merge states, sometimes with different homes. Only retained representatives
+ * are replayed. Bassins and dalles omit flood-only routes. Checking a return
+ * for repeated harm does not establish a route from that return.
  */
 import { describe, expect, it } from 'vitest';
-import { copyState } from '../../platform';
+import { copyState, type State } from '../../platform';
 import { ROOMS } from './deeper';
 import { createDive, enterRoom, PACES, type Pace, stepDive } from './dive';
-import { explore, follow, unsafe, wayTo, written } from './robot';
+import { CYCLE } from './breath';
+import { explore, follow, type Move, readWay, unsafe, wayTo, written } from './robot';
 import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 /** How long each part of a proof takes on the runner: to share the proofs between the files. */
 const clock = () => { const from = Date.now(); return () => `after ${Math.round((Date.now() - from) / 1000)} s of work`; };
 const seconds = (steps: number) => `${(steps / 60).toFixed(1)} s`;
+// One step at a time on the landings. Cross at the beginning of a calm.
+// Also stop inside the first stream, or miss the jump and take the tablet.
+function crossings({ hero, steps }: State): Move[] {
+  const moves: Move[] = [];
+  const last = hero.y === 12 ? 648 : hero.y === 8 ? 900 : 1404;
+  if (steps < last) moves.push(readWay('n1'));
+  if (steps % CYCLE !== 144 || steps > last) return moves;
+  if (hero.y === 12) {
+    moves.push(readWay('R215 n37'));
+    if (steps === 144) moves.push(readWay('R98 n406'));
+  } else if (hero.y === 8) moves.push(readWay('L220 n32'));
+  else if (hero.y === 4) {
+    moves.push(readWay('R48 Rj1 R118'));
+    if (steps === 900) moves.push(readWay('R84 n70 L50 Lj1 L70 Lj1 L100 n128'));
+  }
+  return moves;
+}
 
 /** The room where the sea carries her up, for ever: each place, at each hour when it was reached, is played up to the way out. */
 export const proveLift = (id: RoomId, pace: Pace, part: number, parts: number) => it.runIf(process.env.WHOLE)(`carries her up ${id}, and leaves no place without a way out, at the pace "${pace}", part ${part} of ${parts}`, async () => {
@@ -41,19 +61,34 @@ export const proveLift = (id: RoomId, pace: Pace, part: number, parts: number) =
 export const proveClock = (id: RoomId, pace: Pace, part = 1, parts = 1) => describe.runIf(process.env.WHOLE)(`the sea is the clock in ${id}, at the pace "${pace}", part ${part} of ${parts}`, () => {
   const room = roomOf(id);
   const { ebb, slack } = PACES[pace];
-  // While the sea is out, only the breath keeps time: what she can do from a place is searched once, and not for each hour. So the tide is searched in two parts.
+  // Keep the moving tide for jets. Split the other rooms at low sea.
   it('leaves the time to finish, and no place without a way out before the second half of the low sea', async () => {
     const worked = clock();
     const tell = (far: string) => console.log(`${id} ${pace} ${part}/${parts}: ${far} ${worked()}`);
     const homes = id === 'bassins';
     const dive = enterRoom(room, pace);
     const low = Math.ceil(ebb * 60) - dive.early;
+    if (room.jets) {
+      const tablet = dive.level.marks.findIndex(({ name }) => name === 'piece');
+      const found = explore(dive, { clock: true, choices: crossings, most: 20_000 });
+      const way = written(found.run);
+      console.log(`WAY ${id} ${pace} ${way}`);
+      expect([found.won, found.locked.length]).toEqual([true, 0]);
+      expect(found.hurts.size).toBeGreaterThan(0);
+      expect([...found.nodes.values()].some(({ state }) => state.won && state.taken[tablet])).toBe(true);
+      expect(follow(enterRoom(room, pace), way)).toBe(Math.round(found.seconds * 60));
+      const out = await found.prove(dive, undefined, [part - 1, parts], tell);
+      expect(out.lost).toEqual([]);
+      expect(out.longest).toBeLessThan(slack * 30);
+      expect(found.seconds * 60).toBeLessThan(low + slack * 30);
+      expect(unsafe(dive, found.nodes, low + (slack + PACES[pace].flood) * 60 + 1)).toEqual([]);
+      return;
+    }
     const ebbing = explore(dive, { clock: true, every: 20, until: low, homes, most: 20_000 });
     expect(ebbing.locked).toEqual([]);
     const dry = createDive(room, 'vif');
     const found = explore(dry, { starts: ebbing.passed, start: low, settles: true, homes, most: 20_000 });
     expect([found.won, found.locked]).toEqual([true, []]);
-    if (room.jets) expect(dive.level.marks.filter(({ name }, i) => name === 'piece' && !ebbing.reached.has(i) && !found.reached.has(i))).toEqual([]);
     // Sea out: each place is played to the way out, in less than half of the low sea. So whoever is there at the middle of it, or before, gets out before it comes back.
     const out = await found.prove(dry, undefined, [part - 1, parts], tell);
     console.log(`${id} ${pace} ${part}/${parts}: ${ebbing.states} and ${found.states} places, the second ones proved ${worked()}`);

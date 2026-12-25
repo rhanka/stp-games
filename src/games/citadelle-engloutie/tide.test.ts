@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { copyState, TILE, tileAt } from '../../platform';
 import { breath, CYCLE, touches } from './breath';
 import { ROOMS } from './deeper';
+import { explore, unsafe } from './robot';
 import { enterRoom, isDrowned, jetWater, seaOf, stepDive, type Dive } from './dive';
 
 const room = ROOMS.find(({ id }) => id === 'souffle')!;
@@ -83,3 +84,20 @@ it.each(paces)('can leave every full warning during the %s tide', (pace) => {
     }
   }
 }, 20_000);
+
+it('distinguishes timing, speed and homes and checks even a late winning return from step zero', () => {
+  const dive = enterRoom(room, 'normal');
+  const starts = [[1260, 0, 1.5], [1355, 0, 1.5], [1260, 5.2, 1.5], [1260, 0, 1.51], [600, 0, 1.5], [852, 0, 1.5]].map(([steps, vx, safeX]) => {
+    const state = copyState(dive.state);
+    state.steps = steps;
+    Object.assign(state.hero, { x: 10, y: 12, seen: steps, vx, safeX });
+    return state;
+  });
+  const late = copyState(dive.state);
+  late.steps = 8200;
+  late.won = true;
+  Object.assign(late.hero, { safeX: 10, safeY: 12 });
+  const found = explore(dive, { starts: [...starts, late], clock: true, choices: () => [] });
+  expect(found.states).toBe(7);
+  expect(unsafe(dive, found.nodes, 8192)).toEqual(['10,12']);
+});

@@ -3,7 +3,7 @@ import { copyState, type Input, type State, tileAt } from '../../platform';
 import { isWall } from '../../platform/body';
 import type { Act, Weight } from '../../platform/weight';
 import { breath, CYCLE } from './breath';
-import { type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
+import { createDive, type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
 
 export type Move = readonly (readonly [Input & { readonly use?: boolean }, number])[];
 const WAIT: Input = { x: 0 };
@@ -107,10 +107,12 @@ export function follow(dive: Dive, way: string): number {
 /** The places where a blow brings her back, among all those that were reached, where she is hurt again without having done anything, during `steps` steps. */
 export function unsafe(dive: Dive, nodes: ReadonlyMap<string, Node>, steps: number): string[] {
   const places = new Map<string, State>();
-  for (const { state } of nodes.values()) { const { safeX, safeY } = diverOf(state); places.set([Math.round(safeX * 10), safeY].join(), state); }
+  for (const { state } of nodes.values()) { const { safeX, safeY } = diverOf(state); places.set([dive.room.jets ? safeX : Math.round(safeX * 10), safeY].join(), state); }
   return [...places].filter(([, from]) => {
-    const state = copyState(from);
+    // A dry search can reach a home after the real flood. Start a fresh tide there, even for a winning node.
+    const state = dive.room.jets ? createDive(dive.room, 'vif').state : copyState(from);
     const diver = diverOf(state);
+    if (dive.room.jets) { const { safeX, safeY } = diverOf(from); Object.assign(diver, { safeX, safeY }); }
     Object.assign(diver, { x: diver.safeX, y: diver.safeY, vx: 0, vy: 0, h: dive.weight.tall, peak: diver.safeY, slab: -1, broken: 0, act: 'stand', since: 0, ground: true, rider: -1, mode: 'free' });
     for (let i = 0; i < steps && !state.won; i++) { stepDive(dive, state, WAIT); if (state.events.some(({ type }) => type === 'down')) return true; }
     return false;
@@ -124,12 +126,12 @@ export function unsafe(dive: Dive, nodes: ReadonlyMap<string, Node>, steps: numb
  * see that the second one is shut in: only the whole proof does, that plays each place from its very state (paces.ts). It makes many more places where the room is large.
  * `starts`: from all these states and not from that of the dive. `until`: the step where it stops. `settles`: she can also wait until the water of the basins has come to rest.
  */
-export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, every = 10, starts = [dive.state] as readonly State[], until = Infinity, settles = false, homes = false, first = false } = {}): Found {
+export function explore(dive: Dive, { uses = true, clock = false, start = 0, most = 40_000, every = 10, starts = [dive.state] as readonly State[], until = Infinity, settles = false, homes = false, choices = undefined as ((state: State) => readonly Move[]) | undefined, first = false } = {}): Found {
   const moves = uses ? MOVES : MOVES.filter((move) => !move.some(([input]) => input.use));
   // A sea that comes back for ever: the same moment of the next tide is the same place.
   const round = dive.tide?.round ? 60 * (dive.tide.ebb + dive.tide.slack + dive.tide.flood) : 0;
   const slot = 60 * every;
-  // Keep the warning, blow and calm apart even at low sea. Replay may share a result only at the very same step within the cycle.
+  // In a jet room the absolute step determines the tide and every intake. Keep the whole body, including velocity and return.
   const jet = dive.room.jets?.[0];
   const timeOf = ({ steps }: State) => (round ? steps % round : steps);
   /** Up to the next slot, or a place where she only waits would never be seen later than once. Without a clock, ten seconds: the water that runs changes less in one than what tells two places apart. */
@@ -145,7 +147,9 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   };
   const all = clock || settles ? [...moves, PATIENCE] as const : moves;
   const gesture = (by: Move | typeof PATIENCE, state: State): Move => (by === PATIENCE ? patience(state) : by);
-  const keyOf = (state: State) => { const { x, y, act, broken, face, safeX, safeY } = diverOf(state); return [jet ? breath(state.steps, -Infinity, jet) : '', homes ? `${Math.round(safeX)}/${safeY}` : '', Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
+  const keyOf = (state: State) => {
+    if (jet) return JSON.stringify(state);
+    const { x, y, act, broken, face, safeX, safeY } = diverOf(state); return ['', homes ? `${Math.round(safeX)}/${safeY}` : '', Math.round(x * 2), Math.round(y * 2), act, face, broken, state.steps >= until ? 'passed' : clock ? Math.floor(timeOf(state) / slot) : 0, state.won, ...state.taken.map((taken, i) => (dive.level.marks[i].name === 'piece' && taken ? 1 : 0)), ...state.own.map((one) => Math.round(one / 5))].join(); };
   const queue: Node[][] = [];
   const nodes = new Map<string, Node>();
   const [reached, hurts] = [new Set<number>(), new Set<string>()];
@@ -169,7 +173,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
   const add = (key: string, node: Node) => { nodes.set(key, node); if (!node.state.won && node.state.steps < until) (queue[node.state.steps - start] ??= []).push(node); };
   for (const state of starts) if (!nodes.has(keyOf(state))) add(keyOf(state), { state: copyState(state), given: state, parent: null, move: [], into: [], left: Infinity, next: null });
   let best: Node | null = null;
-  for (let at = 0; at < queue.length && !(first && best) && !(clock && isDrowned(dive, { ...dive.state, steps: at + start })); at++) for (const node of queue[at] ?? []) for (const by of all) {
+  for (let at = 0; at < queue.length && !(first && best) && !(clock && isDrowned(dive, { ...dive.state, steps: at + start })); at++) for (const node of queue[at] ?? []) for (const by of choices?.(node.state) ?? all) {
     const move = gesture(by, node.state);
     if (move[0][0].use && wheelNear(dive, node.state) < 0) continue;
     const state = copyState(node.state);
@@ -193,8 +197,9 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
    * all that a rest is compared with, nor the last edge once it is too late to jump from it (src/platform/weight.ts).
    */
   const exactOf = (state: State): string => {
+    if (jet) return keyOf(state);
     const { since, seen, lip, ...hero } = diverOf(state);
-    return JSON.stringify([jet ? state.steps % CYCLE : 0, clock ? timeOf(state) : 0, RESTS.includes(hero.act) ? Math.min(since, 100) : since, state.steps - seen, hero.late > 0 ? lip : 0, hero, state.taken, state.own]);
+    return JSON.stringify([0, clock ? timeOf(state) : 0, RESTS.includes(hero.act) ? Math.min(since, 100) : since, state.steps - seen, hero.late > 0 ? lip : 0, hero, state.taken, state.own]);
   };
   const work = { met: 0, looked: 0, whole: 0 };
   const replay = (where: Dive, from: State, known?: Map<string, number>): number => {
@@ -226,7 +231,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     const tried = new Set([keyOf(state)]);
     for (let looks = 0; open.length && looks < 400; looks++) {
       const [{ state: now, way }] = open.splice(open.reduce((best, { far }, i) => (far < open[best].far ? i : best), 0), 1);
-      for (const by of all) {
+      for (const by of choices?.(now) ?? all) {
         const move = gesture(by, now);
         if (move[0][0].use && wheelNear(where, now) < 0) continue;
         const then = copyState(now);
@@ -242,7 +247,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     }
     // Still nothing: all that can be done from this very state, without a choice.
     work.whole++;
-    const whole = explore(where, { clock, every, settles, homes, starts: [from], start: from.steps, most, first: true });
+    const whole = explore(where, { clock, every, settles, homes, choices, starts: [from], start: from.steps, most, first: true });
     if (!whole.won) return Infinity;
     trail.length = 0;
     const end = Math.round(whole.seconds * 60);
