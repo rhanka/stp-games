@@ -115,7 +115,14 @@ export function riseTo(boxes: Boxes, body: Body, to: number, corner = 0): boolea
   return false;
 }
 
-/** What stands on a mover or on a belt goes with it. Returns the speed that it gives, and whether it crushed the body against a ceiling. */
+/** The highest floor under the feet between two heights, or `to`. */
+function floorUnder({ level }: Boxes, body: Body, from: number, to: number): number {
+  const half = body.w / 2 - EPS;
+  for (let row = Math.floor(from + EPS) - 1; row + 1 > to + EPS; row--) for (let column = Math.floor(body.x - half); column <= Math.floor(body.x + half); column++) if (isWall(tileAt(level, column, row))) return row + 1;
+  return to;
+}
+
+/** What stands on a mover or on a belt goes with it, but not into the ground: a floor where the mover goes down keeps it. Returns the speed that it gives, and whether it crushed the body against a ceiling. */
 export function carry(boxes: Boxes, body: Body): { readonly vx: number; readonly vy: number; readonly crushed: boolean } {
   const { level, was, now } = boxes;
   if (!body.ground) return { vx: 0, vy: 0, crushed: false };
@@ -130,6 +137,12 @@ export function carry(boxes: Boxes, body: Body): { readonly vx: number; readonly
   const rider = body.rider;
   moveX(boxes, body, dx);
   const top = floorOf(now, i, body.x);
+  const floor = floorUnder(boxes, body, before, top);
+  if (floor > top) {
+    body.y = floor;
+    body.rider = -1;
+    return { vx: 0, vy: 0, crushed: false };
+  }
   const crushed = top > before && riseTo(boxes, body, top) && top - body.y > 0.02;
   body.y = top;
   [body.ground, body.rider] = [true, rider];

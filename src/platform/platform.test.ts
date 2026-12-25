@@ -159,6 +159,19 @@ describe('the ground', () => {
 });
 
 describe('what moves', () => {
+  it('leaves on the floor what it carried, when it goes down into it', () => {
+    // It passes just over the floor, then dives inside, and comes up from there.
+    const rows = [...Array<string>(6).fill(' '.repeat(20)), ' A                 Z', '#'.repeat(20), '#'.repeat(20)];
+    const level = readLevel({ id: 'dive', rows, movers: [{ x: 4, y: 1.62, w: 3, h: 0.4, every: 6, path: [[4, 0], [8, -4]], round: true }] });
+    for (let wait = 0; wait < 360; wait += 5) for (const x of [5, 8, 11]) {
+      const state = createState(level);
+      play(level, state, { x: 0 }, wait);
+      placeHero(state, x, 2.1);
+      play(level, state, { x: 0 }, 400, ({ hero }) => expect(hero.y).toBeGreaterThanOrEqual(2 - 1e-6));
+      expect(state.falls).toBe(0);
+    }
+  });
+
   it('carries what stands on it, up, down, aside and round', () => {
     for (const way of <Pick<Mover, 'path' | 'round' | 'turn'>[]>[{ path: [[0, 4]] as const }, { path: [[6, 0]] as const }, { path: [[4, 2], [0, 4]] as const, round: true }, { turn: 3 }, { turn: -3 }]) {
       const level = flat({ movers: [{ x: 10, y: 4, w: 3, h: 0.4, every: 5, ...way }] }, [...Array<string>(12).fill('                    '), ' A                 Z', '####################']);
