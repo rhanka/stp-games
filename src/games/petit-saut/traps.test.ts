@@ -1401,6 +1401,28 @@ describe('the beetle of the desert', () => {
     for (const texts of [fr, en]) for (const key of ['mime', 'free'] as const) expect(texts.trapNow[key].length).toBeLessThanOrEqual(38);
   });
 
+  it('is led away long before it gives up by whoever tries one side, then the other', () => {
+    let most = 0;
+    for (const past of [0, 1, 2, 3]) for (const lanes of walls(past)) for (const start of [0, 1]) for (const first of [-1, 1]) {
+      const { column } = lanes[1].trap!.mime!;
+      const world = inYard(lanes, column + start);
+      // It hops against the beetle after each step in front of the passage; refused, it takes the other side.
+      let [side, refused] = [first, 0];
+      for (let i = 0; i < 40 && world.hog.row === 1; i++) {
+        const { x } = world.hog;
+        if (x === column || x === column + 1) {
+          if (hop(world, 'up') === 'started') break;
+          refused++;
+        } else side = x < column ? 1 : -1;
+        hop(world, side > 0 ? 'right' : 'left');
+        if (world.hog.x === column || world.hog.x === column + 1) side = -side;
+      }
+      expect(world.hog.row, `passage ${column}, from ${start}, first ${first}`).toBe(2);
+      most = Math.max(most, refused);
+    }
+    expect(most).toBeLessThanOrEqual(3);
+  });
+
   it('is stopped by a stone on one side from the third meeting on, and there is a way on from every place of the two', () => {
     for (const past of [0, 1, 2, 5]) {
       const sides = new Set<number>();

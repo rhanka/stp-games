@@ -174,10 +174,10 @@ function mimeAt({ world: { time, hog, giant }, trap, index, still, tools: { isWa
   const { mime } = trap;
   if (!mime) return null;
   const { column, from, turned } = mime;
-  // Tired, it yawns, then goes away for good while the wall sinks.
-  const bored = trap.cells.length > 0 ? 0 : still ? 1 : (time - turned) / LEAVE;
+  // Tired, it yawns, then goes away for good while the wall sinks: in three steps, and without its run, where nothing moves by itself.
+  const bored = trap.cells.length > 0 ? 0 : (time - turned) / LEAVE;
   if (bored >= 1) return null;
-  if (bored > 0) return { x: column + 0.5 + (column > 3 ? 1 : -1) * 9 * Math.max(0, bored - 0.4) ** 2 * 3, lift: 0, look: 0, awake: false, left: -1, yawn: Math.min(1, bored * 4), sunk: giant ? 1 : Math.min(1, bored * 2) };
+  if (bored > 0) return { x: column + 0.5 + (still ? 0 : (column > 3 ? 1 : -1) * 27 * Math.max(0, bored - 0.4) ** 2), lift: 0, look: 0, awake: false, left: -1, yawn: Math.min(1, bored * 4), sunk: giant ? 1 : still ? Math.ceil(bored * 3) / 3 : Math.min(1, bored * 1.4) };
   const t = Math.min(1, (time - turned) / STEP);
   const high = (at: number) => (isWall(trap, at) || isWall(trap, at + 1) ? TOP : 0);
   const near = hog.row === index - 1;
