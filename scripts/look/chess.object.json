@@ -1,0 +1,104 @@
+{
+ "id": "chess",
+ "name": "Chess",
+ "status": "draft",
+ "space": {
+  "unit": "one square",
+  "up": "+y",
+  "front": "+z",
+  "foot": [
+   0,
+   0,
+   0
+  ]
+ },
+ "camps": 2,
+ "colors": [
+  "squareLight",
+  "squareDark",
+  "frame",
+  "lineDeck"
+ ],
+ "roles": {
+  "king": {
+   "count": 1,
+   "height": [
+    1.35,
+    1.65
+   ],
+   "foot": 0.41
+  },
+  "queen": {
+   "count": 1,
+   "height": [
+    1.35,
+    1.65
+   ],
+   "foot": 0.41
+  },
+  "bishop": {
+   "count": 2,
+   "height": [
+    1.1,
+    1.4
+   ],
+   "foot": 0.41
+  },
+  "knight": {
+   "count": 2,
+   "height": [
+    1,
+    1.45
+   ],
+   "foot": 0.41
+  },
+  "rook": {
+   "count": 2,
+   "height": [
+    0.85,
+    1.15
+   ],
+   "foot": 0.41
+  },
+  "pawn": {
+   "count": 8,
+   "height": [
+    0.7,
+    0.95
+   ],
+   "foot": 0.41
+  }
+ },
+ "constraints": {
+  "triangles": {
+   "figure": 6000,
+   "round": 60000,
+   "aim": 45000
+  },
+  "contrast": {
+   "at": [
+    360,
+    640
+   ],
+   "on": [
+    "squareLight",
+    "squareDark"
+   ],
+   "outlineMedian": 1.8,
+   "outlineShareAbove1.3": 0.7,
+   "betweenCamps": 2,
+   "aim": 3,
+   "rimCssPixels": 1
+  },
+  "silhouettes": {
+   "at": [
+    360,
+    640
+   ],
+   "greatestOverlap": 0.8
+  },
+  "weight": {
+   "gzip": 15000
+  }
+ }
+}

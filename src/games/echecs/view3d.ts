@@ -3,7 +3,7 @@
  * the events of the game. Texts and badges are drawn in 2D over the scene. The player turns around it, and flattens it into
  * the 2D view.
  */
-import type { InputEvent } from '../../core/contract';
+import type { InputEvent, PlayerToken } from '../../core/contract';
 import { mix } from '../../gl/color';
 import type { Color, Renderer, Theme } from '../../gl/types';
 import {
@@ -111,6 +111,8 @@ function drawCastlingMark(r3: Renderer3D, x: number, z: number, yaw: number, { l
 
 /** Another set on another board: a file of `parts/`. The squares, the marks and the rules are those of the game. */
 export interface Skin {
+  /** The two players in the bar of the page. Without them, those of the site. */
+  tokens?: readonly [PlayerToken, PlayerToken];
   heights: Readonly<Record<Kind, number>>;
   /** Radius of the widest foot. */
   foot: number;
@@ -123,6 +125,8 @@ export interface Skin {
   /** Where the seated board goes in what the page leaves free, and what stands on the table around it. */
   areaOf(free: Area): Area;
   things(r3: Renderer3D, back: number): void;
+  /** Under the board, from the chair and from above. `moving`: some of the pieces are on their way; `pose`: another number when they stand in another way. */
+  under?(r3: Renderer3D, look: SceneLook, pieces: readonly ShownPiece[], moving: boolean, pose: number): void;
   /** The tone of one square of this colour: no two pieces of wood are alike. */
   toneOf(color: Color, square: number): Color;
   lookOf(look: SceneLook, free: Area): SceneLook;
@@ -366,13 +370,14 @@ export function createView3D(scene: Scene, seated = true, skin?: Skin): View3D {
       calm = r3.reducedMotion || !playback.busy;
       r3.begin(camera, colors.look);
       drawTable(r3, camera, SIZE, skin?.things);
+      const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
+      skin?.under?.(r3, colors.look, pieces, playback.busy || !!scene.drag, scene.selected + lying);
       if (seated) arc.draw(r3, colors);
       drawBoard(r3, SIZE, skin?.border ?? WOODS.frame, colorOf, camera.rim, skin?.material, skin?.material);
       r3.push();
       r3.glow(MARK_GLOW);
       drawMarks(r3);
       r3.pop();
-      const pieces = r3.reducedMotion ? playback.settled : playback.pieces;
       for (let i = 0; i < pieces.length; i++) {
         const { square } = pieces[i];
         if (scene.drag?.square !== square) drawPose(r3, pieces[i], liftOf(square));
