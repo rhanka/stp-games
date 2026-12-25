@@ -22,3 +22,15 @@ it('counts the stage, turntable and style once together and still inside the gam
   expect(() => check(2000, 25001)).toThrow('race (light)');
   expect(packs.findShowcase(bundle).sort()).toEqual(files.sort());
 });
+
+it('counts split dependencies and their CSS once, stopping at the loaded shell', () => {
+  expect(packs.findShowcase({
+    ...bundle,
+    rig: { type: 'chunk', imports: ['helper', 'rest'] },
+    helper: { type: 'chunk', imports: ['rig'], viteMetadata: {
+      importedCss: new Set(['style', 'extra']), importedAssets: new Set(),
+    } },
+    extra: { type: 'asset' },
+    rest: { type: 'chunk', facadeModuleId: '/src/shell/rest.ts' },
+  }).sort()).toEqual(['extra', 'helper', 'rig', 'stage', 'style']);
+});

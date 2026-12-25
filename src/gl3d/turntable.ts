@@ -8,7 +8,7 @@ const START = (32 * Math.PI) / 180;
 export class TurntableRig {
   angle = START;
   private speed = 0;
-  private drag?: { start: number; y: number; pointer: number; vertical: boolean; x: number; time: number; last: number };
+  private drag?: { start: number; y: number; pointer: number; axis?: 'turn' | 'scroll'; x: number; time: number; last: number };
   private spin: number;
 
   constructor(spec: ShowcaseSpec) {
@@ -26,18 +26,19 @@ export class TurntableRig {
   }
 
   down(x: number, time: number, y = 0, pointer = 0) {
-    this.drag = { start: x, pointer, y, vertical: false, x, time, last: time };
+    this.drag = { start: x, pointer, y, x, time, last: time };
     this.speed = 0;
   }
 
   move(x: number, time: number, y = 0, pointer = 0) {
     const d = this.drag;
     if (!d || d.pointer !== pointer) return;
-    if (Math.abs(y - d.y) > Math.max(6, Math.abs(x - d.start))) d.vertical = true;
-    if (d.vertical) {
-      this.speed = 0;
-      return;
+    if (!d.axis) {
+      const dx = Math.abs(x - d.start), dy = Math.abs(y - d.y);
+      if (Math.max(dx, dy) <= 8) return;
+      d.axis = dx > dy ? 'turn' : 'scroll';
     }
+    if (d.axis === 'scroll') return;
     const turn = (x - d.x) * 0.014;
     this.angle += turn;
     if (turn) this.speed = Math.max(-4, Math.min(4, (turn * 1000) / Math.max(8, time - d.last)));
@@ -51,7 +52,7 @@ export class TurntableRig {
     if (time - d.last > 80) this.speed = 0;
     this.move(x, time, y, pointer);
     this.drag = undefined;
-    return !d.vertical && time - d.time < 260 && Math.abs(x - d.start) >= 44 ? Math.sign(d.start - x) : 0;
+    return d.axis === 'turn' && time - d.time < 260 && Math.abs(x - d.start) >= 44 ? Math.sign(d.start - x) : 0;
   }
 
   reset() {
