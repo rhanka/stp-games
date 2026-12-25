@@ -17,6 +17,7 @@ import type { Ball, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
 import type { Scenery, TableView } from './scenes/types';
 import { ORIGIN, UNIT, VIEW } from './place';
+import { steelSeed } from './steel3d';
 
 /** Degrees. On a tall screen the player looks from higher up, step by step, until the table takes the height too. */
 const [LOW, STEEP] = [52, 62];
@@ -51,8 +52,6 @@ const STEEL = hex('c4cad4');
 const GREEN = hex('5fd08a');
 const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
-/** The ball of a dark table. */
-const PEARL = hex('f6fafa');
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
@@ -180,6 +179,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let { mood } = scene;
   /** Light that the ball gives by itself, on a dark table. */
   let shine = 0;
+  const seed = steelSeed(world.table.id);
 
   /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
   const aboard = () => {
@@ -244,22 +244,24 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     const back = size / Math.hypot(a, b, far);
     halo(r, x - back * (v[0] * a + v[1] * b + v[2] * far), y - back * (v[4] * a + v[5] * b + v[6] * far), z - back * (v[8] * a + v[9] * b + v[10] * far), size, color, alpha);
   };
-  /** The height of the lowest rail over a place of the floor. */
+  /** The height of the lowest thing over a place of the floor, or so near that a bubble would touch it. */
   const roofOver = (x: number, z: number) => {
     let low = Infinity;
     for (const { part, pts } of sim.world.rails) if (!part.def.ride) for (const [px, py, pz] of pts) {
-      if (py > 0.8 && py < low && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2) low = py;
+      if (py > 0.8 && py < low && Math.hypot(px - x, pz - z) < 0.45 + (part.def.wide ?? 0.9) / 2) low = py;
     }
+    // The caps of the bumpers lean over the ball that touches them.
+    for (const { def: { kind, at } } of parts) if (kind === 'bumper' && Math.hypot(at![0] - x, at![1] - z) < 1.15) low = Math.min(low, 0.9);
     return low;
   };
 
-  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball) {
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, mesh: Mesh = made!.ball) {
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
-    r.material(shine ? 'ceramic' : 'steel');
-    r.glow(shine);
-    r.mesh(mesh, 0, 0, 0, shine && color === STEEL ? PEARL : color);
+    r.material('steel', seed);
+    r.glow(0.08 * shine);
+    r.mesh(mesh, 0, 0, 0, STEEL);
     r.pop();
   }
   function drawBall(r: Renderer3D, q: Ball) {
@@ -402,7 +404,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       r.push();
       scene.draw(r, view);
       r.pop();
-      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, STEEL, made.bead);
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, made.bead);
       for (const q of sim.balls) if (q.live) drawBall(r, q);
       if (calm) return;
       for (let i = 1; i <= trailed; i++) {

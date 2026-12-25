@@ -141,7 +141,7 @@ for (const [directory, module] of Object.entries(modules)) {
           if (game.view?.shown.peek() !== '3d') expect(r.calls.length).toBeGreaterThan(0);
           if (game.view) expect(game.render3d, 'a game that changes its view always has both').toBeDefined();
           // The shared 3D renderer comes with the games that draw a scene, and only with them: a 2D game never waits for it.
-          if (game.render3d) expect([SceneRenderer, FluidRenderer, ScaledRenderer], 'a game with a scene gives the 3D renderer').toContain(module.scene);
+          if (game.render3d) expect([SceneRenderer, FluidRenderer, ScaledRenderer].some((shared) => module.scene === shared || module.scene?.prototype instanceof shared), 'a game with a scene gives the 3D renderer, or its own made from it').toBe(true);
           if (showsScene(game)) {
             // The 2D calls lie over the scene: a clear would erase it.
             expect(r.calls.some((call) => call.method === 'clear')).toBe(false);

@@ -40,6 +40,13 @@ const overIt = (t: Triangle, x: number, z: number) => {
   const [a, b, c] = [side(0, 3), side(3, 6), side(6, 0)];
   return Math.abs(a + b + c) > 1e-9 && ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0));
 };
+/** The height of a triangle over a place. */
+const heightOf = (t: Triangle, x: number, z: number) => {
+  const area = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2]);
+  const p = ((x - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (z - t[2])) / area;
+  const q = ((t[3] - t[0]) * (z - t[2]) - (x - t[0]) * (t[5] - t[2])) / area;
+  return t[1] + p * (t[4] - t[1]) + q * (t[7] - t[1]);
+};
 const ring = (radius: number) => [[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => [radius * Math.cos((i * Math.PI) / 4), radius * Math.sin((i * Math.PI) / 4)])];
 /** The whole ball, then its middle: the planks of a track leave light between them. */
 const [AROUND, MIDDLE] = [ring(0.3), ring(0.08)];
@@ -121,7 +128,13 @@ describe.each(NAMES)('%s', (name) => {
     const places = rolls(table);
     const scene = openScene();
     const near = onFloor(drawn(empty.solid, scene), 0.74, 9, 0.4);
-    const under = places.filter(([x, z]) => AROUND.every(([dx, dz]) => near(x, z).some((t) => overIt(t, x + dx, z + dz))));
+    // Most of the ball: treads leave light between them. Each light is then held against what lies over its own place.
+    // It comes from a side where balls roll, not through a bumper.
+    const rolled = (x: number, z: number) => places.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.2);
+    const under = places.filter(([x, z]) => AROUND.filter(([dx, dz]) => near(x, z).some((t) => overIt(t, x + dx, z + dz))).length > AROUND.length / 2).flatMap(([x, z]) => {
+      const side = ring(0.32).slice(1).find(([dx, dz]) => [1, 2, 3, 4, 5].every((i) => rolled(x + dx * i, z + dz * i)));
+      return side ? [[x, z, ...side]] : [];
+    });
     expect(under.length).toBeGreaterThan(5);
     const wrong = new Set<string>();
     let lights = 0;
@@ -140,12 +153,13 @@ describe.each(NAMES)('%s', (name) => {
         return [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4));
       })));
     };
-    for (const [x, z] of under) {
+    for (const [x, z, dx, dz] of under) {
       table.sim.balls.length = 0;
-      const ball = table.sim.add({ x, z: z + 1.6, vz: -24 });
+      const ball = table.sim.add({ x: x + 5 * dx, z: z + 5 * dz, vx: -75 * dx, vz: -75 * dz });
       for (let i = 0; i < 5; i++) {
         for (const { solid } of [table, empty]) solid.before();
-        ball.z -= 0.32;
+        ball.x -= dx;
+        ball.z -= dz;
         for (const { solid } of [table, empty]) solid.update(STEP);
       }
       const without = new Set(seen(empty).map(String));
@@ -153,7 +167,7 @@ describe.each(NAMES)('%s', (name) => {
         if (without.has(String(light))) continue;
         lights++;
         const [lx, ly, lz] = light;
-        if (near(lx, lz).some((t) => overIt(t, lx, lz) && Math.min(t[1], t[4], t[7]) < ly)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)}: a light at ${light.join(' ')}`);
+        if (near(lx, lz).some((t) => overIt(t, lx, lz) && heightOf(t, lx, lz) < ly)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)}: a light at ${light.join(' ')}`);
       }
       // The trail of this one is over before the next.
       table.sim.balls.length = 0;

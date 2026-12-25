@@ -158,7 +158,13 @@ spinners by `view2d.ts`, the palms in the `roofs` of their table, the train, the
 `testing/over.test.ts` takes the bodies from the 3D, plays the whole 2D view, and names the three places where 2D shows a thing otherwise. The renderer brings a
 light that is turned to the eye nearer by its own size; `spot` in `view3d.ts` takes this back for the bubbles, the sparks and the bursts. The fires, songs and lanterns
 of the scenery still come nearer. Bubbles burst under a ramp, and a goal bursts on its lamp, not on the ball. At the
-flippers nothing hides it. Where a ball would be lost for long, the scenery opens.
+flippers nothing hides it. Where a ball would be lost for long, the scenery opens. The ramp to the hatch of the Nautilus has treads with
+gaps, through which the ball under it is seen.
+
+**The ball of steel.** It is a mirror: a long soft lamp over the table, the sky, the floor of its table and, as dark shapes, what stands near it or lies over it, read from
+the map of the heights. This piece of shader is in `steel3d.ts`, in the pinball's own part: `SteelRenderer` adds it to the shader of the lights when this is linked, so that
+the 3D part does not grow. The seed of its material, which steel does not use, says that a shape is a ball and what colour its floor has: a new table adds its colour to
+`FLOORS`. At the simplest rendering, without lights, it is plain grey.
 
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
