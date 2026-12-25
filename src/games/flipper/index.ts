@@ -7,7 +7,6 @@ import { type Ball, compile, type LevelName } from './physics';
 import { VIEW } from './place';
 import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
-import { createSounds } from './sounds';
 import { READY } from './tables/ready';
 import { texts as TEXTS } from './texts';
 import type { View2D } from './view2d';
@@ -48,7 +47,7 @@ function create(ctx: GameContext): GameInstance {
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
   const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
   const { sim } = round;
-  const listen = createSounds(ctx.sound, round, (id) => world.byId[id]?.kind, sounds);
+  let listen: (() => void) | undefined;
   // Both follow the round, so that each one is right as soon as it is shown. The flat one comes in a file of its own.
   let flat: View2D | null = null;
   let file: 'absent' | 'coming' | 'failed' = 'absent';
@@ -213,7 +212,8 @@ function create(ctx: GameContext): GameInstance {
       if (frozen && !sim.flippers.some(({ held }) => held)) return;
       frozen = false;
       round.update();
-      listen();
+      listen ??= FLAT.sounds?.(ctx, round, (id) => world.byId[id]?.kind, sounds);
+      listen?.();
       flat?.see();
       solid.see();
       flat?.update(dt);

@@ -142,3 +142,19 @@ it.each(['neons', 'canyon', 'rivage', 'fanfare', 'abordage'] as const)('stays un
   engine.effect('low');
   expect((await play(0.2, () => engine.hold('motor', 0.4, 1.6))).level).toBeGreaterThan(steady + 6);
 });
+
+it.each(['rolling', 'rail', 'seabed'] as const)('keeps a ball that goes round for minutes under the music of the pinball: %s', async (name) => {
+  const { engine, play } = await setup('fanfare');
+  engine.setVolumes(0.4, 0);
+  engine.setTension(0.3);
+  engine.play();
+  await play(2);
+  const music = (await play(6)).level;
+  engine.close();
+  engine.setVolumes(0.4, 0.6);
+  await play(6);
+  const usual = (await play(2, () => engine.hold(name, 0.5, 0.95))).level;
+  expect(usual).toBeLessThan(music - 9);
+  expect(usual).toBeGreaterThan(music - 22);
+  expect((await play(2, () => engine.hold(name, 1, 1.6))).level).toBeLessThan(music - 3);
+});
