@@ -3,7 +3,7 @@
  * a single thumb: a held side steers, a slide steers by its length, and a slide that starts on the drift button does both.
  */
 import type { InputEvent } from '../../core/contract';
-import { type Pad, padAt } from './layout';
+import { type Layout, type Pad, padAt } from './layout';
 import type { Controls } from './rules';
 import { clamp } from './track';
 
@@ -23,7 +23,7 @@ export interface Wheel extends Controls {
   step(dt: number): void;
 }
 
-export function createWheel(): Wheel {
+export function createWheel(layout?: () => Layout): Wheel {
   let finger: { pad: Pad; anchor: number; x: number; slides: boolean; inside: boolean } | null = null;
   /** Held arrows, the latest last. */
   const arrows: ('left' | 'right')[] = [];
@@ -74,7 +74,7 @@ export function createWheel(): Wheel {
 
   function pointer({ phase, x, y }: Extract<InputEvent, { type: 'pointer' }>): void {
     if (phase === 'down') {
-      const pad = padAt(x, y);
+      const pad = padAt(x, y, layout?.());
       finger = { pad, anchor: x, x, slides: false, inside: true };
       if (pad === 'left') press(-1);
       else if (pad === 'right') press(1);
@@ -84,7 +84,7 @@ export function createWheel(): Wheel {
     if (!finger) return; // a mouse that only hovers
     finger.x = x;
     if (finger.pad === 'bonus') {
-      finger.inside = padAt(x, y) === 'bonus' && x >= 0;
+      finger.inside = padAt(x, y, layout?.()) === 'bonus' && x >= 0;
       if (phase === 'up' && finger.inside) asked = true;
     } else {
       if (!finger.slides && Math.abs(x - finger.anchor) > SLIDE_START) {
