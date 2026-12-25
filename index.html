@@ -18,7 +18,23 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Seen only when the page does not come: it takes this place when it is drawn. No script, no style and no other file is needed, and the browser picks the language.
+           src/shell/firstLoad.ts says when; if that script has not come either, the notice comes after 10 s. -->
+      <svg id="notice" visibility="hidden" width="100%" height="18rem" fill="#fff" text-anchor="middle" font-family="system-ui, sans-serif" font-size="1.125rem" font-weight="700">
+        <set attributeName="visibility" to="visible" begin="10s" fill="freeze" />
+        <svg x="50%" overflow="visible"><switch>
+          <g systemLanguage="fr, fr-FR, fr-CA, fr-BE, fr-CH, fr-LU">
+            <text role="alert" y="7rem">La page a du mal à s’ouvrir.</text>
+            <a href=""><rect x="-6rem" y="9rem" width="12rem" height="3.5rem" rx="1rem" fill="#ffd27a" /><text y="11.125rem" fill="#2a1a0c">Réessayer</text></a>
+          </g>
+          <g>
+            <text role="alert" y="7rem">The page has trouble opening.</text>
+            <a href=""><rect x="-6rem" y="9rem" width="12rem" height="3.5rem" rx="1rem" fill="#ffd27a" /><text y="11.125rem" fill="#2a1a0c">Try again</text></a>
+          </g>
+        </switch></svg>
+      </svg>
+    </div>
     <script type="module" src="./src/start.ts"></script>
   </body>
 </html>
