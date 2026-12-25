@@ -29,7 +29,7 @@ The engine of the family is in `src/patience/`. Three games use it: `pyramide-de
 
 "Baize and lamp" is one table for all: linen cards on green baize, under a lamp. It is proposed first at 15 and over. A game asks for it in two steps.
 
-1. `parts/lampe.ts`: `lampeOf(id)`: what each place shows on the cloth while it is empty comes from the places of the game. The build puts the look in a file apart, loaded only for this choice, and shared by the games that have it.
+1. `parts/lampe.ts`: `lampeOf(id)`: what each place shows on the cloth while it is empty comes from the places of the game. A second word names the place that is a slab of slate, in a game whose places show their marks. The build puts the look in a file apart, loaded only for this choice, and shared by the games that have it.
 2. `decor` in `index.ts`: the name of the first look. `real` in the texts, for a sentence that names a thing of the first table. The test gives the look to `checkPatience`, which plays and measures it as the first one.
 
 The places, the touches and the rules are those of the game. The cards are 70 units long in place of 66, thinner, and they have marks of their own: one line of brass around the cards that are meant, two white lines around a place that can take them.
