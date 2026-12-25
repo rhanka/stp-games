@@ -22,7 +22,7 @@ import { BEAM, HEADING, HEIGHTS, LAMP, RIM, SKY, type Stage } from './stage';
 import type { Texts } from './texts';
 import { FIRST } from './obstacles/first';
 import type { Flat, FlatItem } from './obstacles/obstacle';
-import { flowOf, OFF, type TrapKind } from './traps';
+import { flowOf, isThick, OFF, type TrapKind } from './traps';
 import { CLOUD, createTones, HEAT, type Tones } from './tones';
 import { LANTERN } from './worlds/shared';
 import { crowned } from './art/hats';
@@ -201,7 +201,7 @@ export function drawRecord(r: Renderer, texts: Texts, record: number, y: number,
 }
 
 /** What the game lends to the drawings of the obstacles, in both views: ./obstacles/obstacle.ts. */
-export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf };
+export const TOOLS = { drawModel, drawSprite, drawArrow, screenX, isWall, itemX, depthOf, untilDive, DIVE, isThick, COLUMNS, CELL, ROW_DEPTH, CUBE, RISE, MIDDLE, WIDTH: VIEW.width, HEAT, CLOUD, OFF, flowOf };
 
 /** The last tip of each arrow: a button stays where it is. */
 const tips: Partial<Record<Direction, { x: number; y: number; points: number[] }>> = {};

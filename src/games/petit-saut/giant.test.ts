@@ -20,6 +20,7 @@ import { module, openWorlds } from './testing';
 import { worldOf, WORLDS } from './worlds';
 
 const { meta } = module;
+const PACES: readonly Pace[] = ['calme', 'vif'];
 const DIRECTIONS: readonly Direction[] = ['up', 'left', 'up', 'right', 'up', 'up', 'down', 'right', 'left'];
 
 beforeEach(() => {
@@ -74,6 +75,27 @@ describe('the seed', () => {
         });
       }
     }
+  });
+});
+
+describe('the ground after a seed', () => {
+  it.each(PACES)('has something to send flying, near enough for a giant that hardly goes on: %s', (pace) => {
+    let bare = 0;
+    let seeds = 0;
+    for (const { course } of WORLDS) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const world = createWorld(createRandom(seed), pace, course);
+        ensureRows(world, 330);
+        for (const at of seedsOf(world)) {
+          if (at > 300) continue;
+          seeds++;
+          if (!world.rows.slice(at + 1, at + 8).some((row) => (row.kind === 'meadow' ? row.blocks.some((block) => block > 0) : row.kind === 'path' && row.items.length > 0))) bare++;
+        }
+      }
+    }
+    expect(seeds).toBeGreaterThan(200);
+    // Behind gates, walls and thin ice, a meadow can have to stay free.
+    expect(bare).toBeLessThanOrEqual(2);
   });
 });
 
