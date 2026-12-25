@@ -77,17 +77,34 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       const current = game();
       return shown.scene && current !== undefined && showsScene(current);
     };
+    /** The size that the canvas takes with its next picture: a canvas that changes its size is empty until then. */
+    let sized: (() => void) | null = null;
+    let asked = 0; // the browser frame that will show the picture, if one is asked for
     const frame = () => {
+      if (whole === null) return; // the place of the canvas is not known: `fit` asks for the first picture
+      // The scene is gone after a lost context: the canvas goes back to its box.
+      if (whole && !covers()) fit();
+      cancelAnimationFrame(asked);
+      asked = 0;
+      sized?.();
+      sized = null;
       if ('game' in session.state.peek() && lastRounds.get(session)?.round !== session.round()) {
         lastRounds.set(session, { round: session.round() });
         shown.renderer.newRound();
       }
-      // The scene is gone after a lost context: the canvas goes back to its box, and `fit` draws.
-      if (whole === true && !covers()) fit();
-      else shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
+      shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
+    };
+    const playing = () => session.state.peek().phase === 'playing';
+    /** One picture, in the next browser frame, of all that has changed until then. While the round is played, it is that of its loop. */
+    const ask = () => {
+      asked ||= requestAnimationFrame(() => {
+        asked = 0;
+        if (playing()) ask(); // still there if the round stops before the loop has drawn
+        else untracked(frame);
+      });
     };
     // Untracked: drawing inside an effect must not subscribe it to the signals of the game.
-    const draw = () => untracked(frame);
+    const draw = () => (playing() ? untracked(frame) : ask());
 
     let shown: OpenedView<GLRenderer>;
     const covers = () => shown.scene || spread || isWide();
@@ -104,7 +121,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
           name: meta.id,
           ...events,
         });
-      }, draw);
+      }, ask);
     } catch (error) {
       console.error(error);
       // The texts and the controls of a panel are enough to play.
@@ -203,22 +220,26 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
         const screen = element.getBoundingClientRect();
         const game = box.getBoundingClientRect();
         const free = container.getBoundingClientRect();
-        renderer.resize(screen.width, screen.height, isWide() && !shown.scene ? flatRatio(screen, ratio) : ratio, { x: game.left - screen.left, y: game.top - screen.top, width: size.width });
+        const dots = isWide() && !shown.scene ? flatRatio(screen, ratio) : ratio;
         const [x, y] = [game.left - screen.left, game.top - screen.top];
         cut = `inset(${y}px ${screen.width - x - size.width}px ${screen.height - y - size.height}px ${x}px round 0.5rem)`;
         const height = placed.controls?.at === 'below' ? placed.controls.top : free.height;
         const large = largeAs();
         const above = large === 'wide' ? free.top - screen.top : 0;
-        renderer.setFree({
+        const room = {
           x: ((hands ? screen.left : free.left) - game.left) / scale, y: (free.top - above - game.top) / scale,
           width: (hands ? screen.width : free.width) / scale, height: (height + above) / scale,
           ...(large && { clear: true }),
-        });
+        };
+        sized = () => {
+          renderer.resize(screen.width, screen.height, dots, { x, y, width: size.width });
+          renderer.setFree(room);
+        };
       } else {
-        renderer.resize(size.width, size.height, ratio);
+        sized = () => renderer.resize(size.width, size.height, ratio);
       }
       lay();
-      draw();
+      ask();
     };
     container.classList.toggle('stage-hands', hands);
     const observer = new ResizeObserver(fit);
@@ -229,7 +250,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     const updateMotion = () => {
       renderer.reducedMotion = motion.matches;
-      draw();
+      ask();
     };
     motion.addEventListener('change', updateMotion);
 
@@ -238,7 +259,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       box,
       view,
       fingers: meta.fingers,
-      isActive: () => session.state.peek().phase === 'playing',
+      isActive: playing,
       send: session.input,
       view3d: { isActive: () => shown.scene && game()?.view !== undefined, send: session.turn },
     });
@@ -247,7 +268,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const stopTheme = effect(() => {
       lightOf();
       renderer.theme = dressed(readTheme(dark.value));
-      draw();
+      ask();
     });
 
     let first = true;
@@ -255,7 +276,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       const chosen = image.choice.value;
       if (!first) {
         renderer.setImage(chosen);
-        draw();
+        ask();
       }
       first = false;
     });
@@ -275,6 +296,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     });
 
     return () => {
+      cancelAnimationFrame(asked);
       input.dispose();
       stopInterrupt();
       stopFocus();
