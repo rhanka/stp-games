@@ -81,8 +81,8 @@ const leaps: Obstacle = {
 
 /** Seconds that the sleeper takes to run out of sight, away from a giant. */
 const RUN = 1.1;
-/** Tufts and flowers on its back: how far to the right, to the near side, then their size. */
-const TUFTS = [['j', -0.42, 0.18, 0.34], ['j', 0.3, -0.22, 0.4], ['z', 0.12, 0.26, 0.18], ['z', -0.16, -0.24, 0.18]] as const;
+/** Moss on its flanks: how far to the right, to the near side, then its size. */
+const MOSS = [['g', -0.66, 0.2, 0.36], ['j', 0.64, -0.12, 0.32], ['g', 0.6, 0.3, 0.24], ['j', -0.62, -0.26, 0.22]] as const;
 
 /**
  * What one sees of the sleeper on that row, or null once it has run away. `part`: 0 its head, on the nearest row, 1 its back, 2 its tail. `x`: its middle. `lift`:
@@ -115,38 +115,52 @@ const naps: Obstacle = {
     const y = row.y + lift;
     const box = (color: string, right: number, up: number, near: number, wide: number, high: number, deep: number, round = 0) => r3.box(x + right, y + up, z + near, wide, high, deep, colorOf(color), round);
     cast(r3, x, row.y, z, 1.9, 1, 0.9);
+    /** A coral plate of its spine, on a back that is `high` there. */
+    const plate = (near: number, high: number, size: number) => {
+      box('z', 0, high + size * 0.4, near, 0.16, size * 0.8, size);
+      box('z', 0, high + size * 0.95, near, 0.14, size * 0.4, size * 0.5);
+    };
     if (part === 2) {
-      box('u', 0, 0.36, 0.14, 1.66, 0.72, 0.76, 0.2);
-      box('g', 0, 0.74, 0.2, 1.1, 0.08, 0.5);
-      // Its tail lies around it, towards the way.
       const side = row.trap.way || 1;
-      box('U', side * 0.3, 0.16, -0.32, 1.2, 0.32, 0.26, 0.1);
-      box('c', side * 0.8, 0.12, -0.24, 0.28, 0.24, 0.22, 0.08);
+      box('U', -side * 0.2, 0.25, 0.14, 1.36, 0.5, 0.8, 0.2);
+      box('u', -side * 0.14, 0.56, 0.24, 0.96, 0.24, 0.6, 0.1);
+      plate(0.3, 0.66, 0.24);
+      plate(-0.06, 0.62, 0.18);
+      // Its tail comes round along its flank.
+      box('u', side * 0.3, 0.15, -0.34, 1.1, 0.3, 0.26, 0.12);
+      box('u', side * 0.78, 0.13, 0.02, 0.26, 0.26, 0.66, 0.12);
+      box('c', side * 0.78, 0.1, 0.46, 0.18, 0.2, 0.3, 0.08);
       return;
     }
     if (part === 1) {
-      const high = 1 + 0.05 * breath;
-      box('u', 0, high / 2, 0, 1.9, high, 1.04, 0.24);
-      box('g', 0, high + 0.02, 0, 1.5, 0.1, 0.86);
-      for (const [color, right, near, size] of TUFTS) box(color, right, high + 0.07 + size / 4, near, size, size / 2, size);
+      const up = 0.05 * breath;
+      box('U', 0, 0.28, 0, 1.9, 0.56, 1.04, 0.24);
+      box('u', 0, 0.68 + up, 0, 1.5, 0.3, 0.94, 0.14);
+      box('u', 0, 0.9 + up, -0.02, 0.96, 0.22, 0.8, 0.1);
+      for (const near of [-0.3, 0.02, 0.34]) plate(near, 1 + up, 0.28);
+      for (const [color, right, near, size] of MOSS) box(color, right, 0.62 + size / 4 + up, near, size, size / 2, size);
       return;
     }
-    box('u', 0, 0.34, 0, 1.76, 0.68, 0.84, 0.2);
-    box('c', 0, 0.2, 0.42, 1.3, 0.36, 0.14, 0.06);
+    // Its head rests between its two front feet.
+    box('u', 0, 0.36, -0.08, 1.16, 0.6, 0.76, 0.2);
+    box('c', 0, 0.21, 0.32, 0.94, 0.38, 0.3, 0.14);
+    box('k', 0, 0.17, 0.475, 0.56, 0.035, 0.02);
     for (let side = -1; side <= 1; side += 2) {
-      box('U', side * 0.2, 0.385, 0.43, 0.12, 0.03, 0.09);
+      box('U', side * 0.78, 0.14, 0.12, 0.34, 0.28, 0.66, 0.1);
+      box('e', side * 0.78, 0.08, 0.47, 0.32, 0.12, 0.08);
+      box('U', side * 0.18, 0.41, 0.36, 0.1, 0.03, 0.09);
       // An eye on the top of the head, seen from above and from the front. The lid comes from behind.
-      const eye = side * 0.42;
-      box('w', eye, 0.86, 0.06, 0.52, 0.5, 0.46);
-      box('k', eye + 0.1 * look, 0.95, 0.17, 0.22, 0.34, 0.28);
-      const deep = 0.12 + 0.4 * lid;
-      box('U', eye, 0.87, -0.2 + deep / 2, 0.58, 0.54, deep);
-      if (lid === 1) box('k', eye, 0.74, 0.325, 0.44, 0.05, 0.02);
+      const eye = side * 0.31;
+      box('w', eye, 0.74, 0, 0.46, 0.42, 0.42);
+      box('k', eye + 0.08 * look, 0.81, 0.09, 0.2, 0.3, 0.26);
+      const deep = 0.1 + 0.37 * lid;
+      box('u', eye, 0.76, -0.24 + deep / 2, 0.52, 0.46, deep, 0.08);
+      if (lid === 1) box('k', eye, 0.66, 0.24, 0.38, 0.055, 0.03);
     }
     // A bubble at its nose, as long as it sleeps.
     if (lid === 1) {
       const size = 0.26 + 0.08 * breath;
-      r3.box(x + 0.34, y + 0.42 + size / 2, z + 0.5, size, size, size, specks.drop, size / 2);
+      r3.box(x + 0.3, y + 0.42 + size / 2, z + 0.46, size, size, size, specks.drop, size / 2);
     }
   },
   flat(row) {
@@ -158,31 +172,41 @@ const naps: Obstacle = {
     const y = row.feet - lift * 34;
     const rect = (color: string, left: number, top: number, wide: number, high: number, round = 0) => r.rect(x + left, y + top, wide, high, colorOf(color), round ? { radius: round } : undefined);
     shadow(x, row.feet + 14, 80, 30);
+    const plate = (at: number, size: number) => {
+      rect('z', -size / 2, at, size, size * 1.3, 2);
+      rect('y', -size / 4, at + size * 0.2, size / 2, size * 0.7, 2);
+    };
     if (part === 2) {
       const side = row.trap.way || 1;
-      rect('U', side > 0 ? -12 : -38, -24, 50, 12, 4);
-      rect('c', side > 0 ? 28 : -38, -23, 10, 10, 3);
-      rect('u', -34, -16, 68, 44, 8);
-      rect('g', -22, -8, 44, 34, 6);
+      rect('u', side > 0 ? -10 : -38, -22, 48, 12, 6);
+      rect('u', side > 0 ? 26 : -38, -22, 12, 36, 6);
+      rect('c', side > 0 ? 28 : -36, 10, 8, 14, 4);
+      rect('U', side > 0 ? -36 : -18, -12, 54, 44, 14);
+      rect('u', side > 0 ? -28 : -14, -8, 42, 40, 10);
+      plate(-6, 8);
+      plate(8, 10);
       return;
     }
     if (part === 1) {
-      const high = 2 * breath;
-      rect('u', -38, -40 - high, 76, 66 + high, 10);
-      rect('g', -30, -34 - high, 60, 50, 8);
-      for (const [color, right, near, size] of TUFTS) rect(color, right * 40 - size * 18, -12 - high + near * 40 - size * 18, size * 36, size * 36, 3);
+      const up = -2 * breath;
+      rect('U', -38, -36, 76, 62, 16);
+      rect('u', -31, -38 + up, 62, 58, 14);
+      for (const [color, right, near, size] of MOSS) rect(color, right * 40 - size * 20, -10 + near * 40 - size * 20 + up, size * 40, size * 40, 3);
+      for (const at of [-34, -18, -2]) plate(at + up, 12);
       return;
     }
-    rect('u', -36, -28, 72, 34, 8);
-    rect('U', -36, 2, 72, 18, 6);
-    rect('c', -28, 4, 56, 14, 5);
+    rect('u', -24, -26, 48, 38, 10);
+    rect('c', -20, 4, 40, 16, 7);
+    rect('k', -11, 14, 22, 2);
     for (let side = -1; side <= 1; side += 2) {
-      rect('k', side * 8 - 2, 7, 4, 3);
-      const eye = side * 18;
-      rect('w', eye - 12, -34, 24, 26, 4);
-      rect('k', eye - 5 + 4 * look, -25, 10, 14, 2);
-      rect('U', eye - 13, -36, 26, 5 + 24 * lid, 4);
-      if (lid === 1) rect('k', eye - 9, -13, 18, 3);
+      rect('U', side * 31 - 7, -6, 14, 24, 5);
+      rect('e', side * 31 - 6, 15, 12, 4, 2);
+      rect('U', side * 7 - 2, 7, 4, 3);
+      const eye = side * 13;
+      rect('w', eye - 11, -32, 22, 24, 6);
+      rect('k', eye - 4 + 4 * look, -24, 9, 13, 3);
+      rect('u', eye - 12, -34, 24, 5 + 22 * lid, 6);
+      if (lid === 1) rect('k', eye - 8, -12, 16, 3);
     }
     if (lid === 1) r.circle(x + 16, y + 2 - 2 * breath, 6 + 2 * breath, specks.drop);
   },
