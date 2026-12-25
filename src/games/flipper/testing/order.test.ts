@@ -238,6 +238,33 @@ describe.each(NAMES)('%s', (name) => {
     }
   });
 
+  if (name === 'treasure-island') it('keeps the glow of the sun before the sky and the sun, and behind the ship, over all its face', () => {
+    const { scene, at, discs } = start(name);
+    const all = at(0);
+    const { view: v, projection: p } = scene.camera!.views[0];
+    const glows = discs().filter(({ kind, place }) => kind > 1.5 && place[2] < -4);
+    expect(glows.length).toBeGreaterThan(1);
+    const world = (e: Point) => [0, 1, 2].map((i) => [0, 1, 2].reduce((sum, k) => sum + v[4 * i + k] * (e[k] - v[12 + k]), 0));
+    let cut = 0;
+    for (const { place: [x, y, z], size } of glows) for (const a of FACE) for (const b of FACE) {
+      const e = [0, 1, 2].map((i) => v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]);
+      e[0] += (size / 2) * a;
+      e[1] += (size / 2) * b;
+      // As the shader does: along the ray of the eye, to the sheet.
+      const ray = e.map((k, i) => p[11] * k + (i === 2 ? p[15] : 0));
+      const [from, way] = [world(e), [0, 1, 2].map((i) => [0, 1, 2].reduce((sum, k) => sum + v[4 * i + k] * ray[k], 0))];
+      expect(way[2]).toBeGreaterThan(0);
+      if (from[2] < z - 1) cut++; // where it would stand without the sheet
+      const on = from.map((k, i) => k + (way[i] * (z + CLEAR - from[2])) / way[2]);
+      if (on[1] < y) continue; // under the horizon, behind the sea
+      const eye = on.map((k, i) => k + 40 * (way[i] / Math.hypot(...way)));
+      const back = on.map((k, i) => k - 6 * (way[i] / Math.hypot(...way)));
+      // Nothing of the sky just before it: what hides it is the ship and the table.
+      for (const t of along(all, on, eye, 0)) if (between(t, on, eye)) expect(Math.max(t[2], t[5], t[8])).toBeGreaterThan(-6);
+      expect(along(all, back, on, 0).some((t) => between(t, back, on))).toBe(true);
+    }
+    expect(cut).toBeGreaterThan(0);
+  });
   // Why the game has a rule of its own. That the rule holds is for the test of the shader, below, and for over.test.ts, which follows the lights near the ball.
   if (name === 'treasure-island') it('would put the sun before the ship by the rule of the 3D part alone', () => {
     const { sim, scene, at, discs } = start(name);
@@ -292,6 +319,12 @@ describe('the shaders of the game', () => {
     const before = built(DISC_VERTEX).split(/eyePoint\.xyz ?\+=/)[0];
     for (const name of [/vec4 eyePoint ?=/, /\bvec3 place\(vec3 /, /uniform mat4 view;/, /in vec4 size;/]) expect(before).toMatch(name);
     expect(before).not.toMatch(/\bsource\b/);
+    // The depth of a sheet for the lights of the sky, once the place on the screen is known: by a point of the same ray of the eye.
+    const [place, sheet] = vertex.split(/gl_Position ?= ?projection ?\* ?eyePoint;/);
+    expect(place).not.toMatch(/\b(rear|ray|sheet)\b/);
+    expect(place).toMatch(/uniform mat4 projection;/);
+    expect(sheet).toContain('if (own.w > 1.5 && rear < -4.0) {');
+    expect(sheet.match(/gl_Position[^;]*=/g)).toEqual(['gl_Position.z =']);
     expect(built(DISC_FRAGMENT)).toMatch(/float alpha ?= ?vColor\.a/);
   });
 
