@@ -1,5 +1,6 @@
 /** What is kept: a round that was left, at its last lamp, and the best of each level. Read with care: what is damaged counts for nothing. */
-import type { Level, LevelData, State } from '../../platform';
+import { type Level, type LevelData, readLevel, type State } from '../../platform';
+import { LEVELS } from './levels';
 import { type Pace, PACES } from './toy';
 
 export interface Round {
@@ -36,6 +37,8 @@ export function readRound(text: string, road: readonly LevelData[], levelOf: (da
   return whole && wound <= 100 && steps <= LONGEST && before <= LONGEST ? { place, pace: found[2] as Pace, lamp, taken, wound: wound / 100, steps, before, got } : null;
 }
 
+export const piecesOf = (level: Level): number => level.marks.filter(({ name }) => name === 'piece').length;
+
 /** What is taken for good: a key that is touched now is not. */
 export const keptOf = (level: Level, state: State): boolean[] => level.marks.map(({ name }, i) => state.taken[i] && (name === 'piece' || name === 'lamp'));
 
@@ -47,7 +50,9 @@ export function readBest(text: string | undefined): Best {
     const data = JSON.parse(text || '{}') as { version?: unknown; best?: unknown };
     if (data?.version !== 1 || typeof data.best !== 'object' || data.best === null) return best;
     for (const [key, value] of Object.entries(data.best).slice(0, 60)) {
-      if (/^[a-z]{1,12}\/[a-z]{1,8}$/.test(key) && Array.isArray(value) && value.length === 2 && value.every((one) => Number.isInteger(one) && one >= 0 && one <= LONGEST) && value[0] > 0) best[key] = [value[0], value[1]];
+      const [id, pace] = key.split('/');
+      const level = LEVELS.find((one) => one.id === id);
+      if (level && key === `${id}/${pace}` && Object.hasOwn(PACES, pace) && Array.isArray(value) && value.length === 2 && value.every((one) => Number.isInteger(one) && one >= 0 && one <= LONGEST) && value[0] > 0 && value[1] <= piecesOf(readLevel(level))) best[key] = [value[0], value[1]];
     }
   } catch {
     // Unreadable: the next level that is finished writes it again.

@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { type Input, readLevel, type State } from '../../platform';
-import { explore, replay } from '../../platform/robot';
+import { type Input, type Level, readLevel, type State } from '../../platform';
+import { explore, replay, type Run } from '../../platform/robot';
 import { LEVELS } from './levels';
-import { createToy, feelOf, stepToy } from './toy';
+import { createToy, feelOf, type Pace, stepToy } from './toy';
 
 const feel = feelOf('normal');
 /** Everywhere, with a spring that stays as it is. */
@@ -23,14 +23,32 @@ it.each(LEVELS.map((data) => ({ id: data.id, data })))('$id can be finished with
   expect(replay(level, report.run, { from, step: play }).won).toBe(true);
 }, 120_000);
 
+/** A whole way through a level by its true rules: the quickest one from each lamp to the next, the toy going on with the spring and the speed that it has. */
+const wayOf = (level: Level, pace: Pace, from: State): Run => {
+  const own = feelOf(pace);
+  const run: (readonly [Input, number])[] = [];
+  for (let state = from, legs = 0; legs <= level.marks.length; legs++) {
+    let out = false;
+    const lit = ({ taken }: State) => level.marks.reduce((sum, { name }, i) => sum + (name === 'lamp' && taken[i] ? 1 : 0), 0);
+    const before = lit(state);
+    const step = (now: State, input: Input) => { stepToy(level, now, input, pace, own); out = now.won; now.won ||= lit(now) > before; };
+    // Nothing is held: the spring counts among what makes two moments different.
+    const leg = explore(level, { feel: own, from: state, step, key: ({ own: [wound] }) => Math.floor(wound * 2.99), first: true });
+    if (!leg.won) return [];
+    run.push(...leg.run);
+    state = replay(level, leg.run, { from: state, step });
+    if (out) return run;
+    state.won = false;
+  }
+  return [];
+};
+
 it.each(LEVELS.flatMap((data) => (['calme', 'normal', 'vif'] as const).map((pace) => ({ id: data.id, pace, data }))))('$id is finished at the pace $pace with a spring that runs down and is wound on the way', ({ data, pace }) => {
   const level = readLevel(data);
   const own = feelOf(pace);
   const from = createToy(level, pace, 1);
-  // The true rules of the game, with nothing held: the spring counts among what makes two moments different.
   const step = (state: State, input: Input) => stepToy(level, state, input, pace, own);
-  const { won, run } = explore(level, { feel: own, from, step, key: ({ own: [wound] }) => Math.floor(wound * 2.99), first: true });
-  expect(won).toBe(true);
+  const run = wayOf(level, pace, from);
   const springs: number[] = [];
   const end = replay(level, run, { from, step: (state, input) => { step(state, input); springs.push(state.own[0]); } });
   expect(end.won).toBe(true);

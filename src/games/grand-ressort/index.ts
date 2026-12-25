@@ -6,7 +6,7 @@ import { type Camera, createCamera, type Level, placeHero, readLevel, type State
 import { box } from './box';
 import { clamp } from './chunks';
 import { drawFlat, drawThumbs, drawWound, type Window } from './flat';
-import { keptOf, readBest, readRound, type Round, writeBest, writeRound } from './kept';
+import { keptOf, piecesOf, readBest, readRound, type Round, writeBest, writeRound } from './kept';
 import { BAR, LEVELS } from './levels';
 import { createScene3D, type Scene3D } from './view3d';
 import { createSounds } from './sounds';
@@ -49,8 +49,6 @@ const meta: GameMeta = {
     { text: texts.lesson.key[0], keys: texts.lesson.key[1], start: { prepared: KEY }, target: LEFT, action: 'key' },
   ],
 };
-
-const piecesOf = (level: Level): number => level.marks.filter(({ name }) => name === 'piece').length;
 
 /** Tiles seen from the top to the bottom, on an upright screen then on a wide one; and those under the ground, for the thumbs. */
 const SEEN = { upright: 16, wide: 14.5 };
