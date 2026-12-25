@@ -9,7 +9,7 @@ import { PATH } from './path';
 import { progress } from './progress';
 import { createWorld, ensureRows, isMarked, requestHop, stepWorld } from './rules';
 import { createStage, HEIGHTS } from './stage';
-import { module } from './testing';
+import { isOpen, module } from './testing';
 import { fr } from './texts';
 import { createView3D, MARKS, USUAL } from './view3d';
 import { WORLDS } from './worlds';
@@ -105,7 +105,7 @@ describe('the triangle budget', () => {
           const lane = world.rows[index];
           if (lane.kind === 'meadow') continue;
           const { pattern } = data.ground[isMarked(lane) ? 'special' : lane.kind]!;
-          const marks = shapes.filter(({ shape, position: [, y, z], size: [, height], triangles }) => Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && (shape === 'mesh' || shape === 'box') && (height <= 0.1 || (shape === 'mesh' && triangles !== 10)));
+          const marks = shapes.filter((one) => { const { shape, position: [, y, z], size: [, height] } = one; return Math.abs(z + index) < 0.499 && y >= HEIGHTS[lane.kind] - 0.001 && y < HEIGHTS[lane.kind] + 0.05 && (shape === 'mesh' || shape === 'box') && (height <= 0.1 || (shape === 'mesh' && !isOpen(one))); });
           most[pattern] = Math.max(most[pattern] ?? 0, marks.reduce((sum, { triangles }) => sum + triangles, 0));
         }
       }

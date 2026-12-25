@@ -5,9 +5,10 @@ import { createRandom } from '../../core/random';
 import { testTheme } from '../../core/testing';
 import type { Level } from '../../gl3d/quality';
 import { Scene } from '../../gl3d/scene';
-import { createRecordingRenderer3D, type RecordedShape } from '../../gl3d/testing';
+import { createRecordingRenderer3D, meshOf, type RecordedShape } from '../../gl3d/testing';
 import type { Area } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
+import { openBox } from './art/model';
 import game from './index';
 import later from './later';
 import { type Layout, layoutFor, UPRIGHT } from './layout';
@@ -67,7 +68,7 @@ export function open(slant: number, data: (typeof WORLDS)[number], seed: number,
 }
 
 /** A box that goes without its lower face: see `drawModel`. */
-export const isOpen = ({ shape, triangles }: RecordedShape) => shape === 'mesh' && triangles === 10;
+export const isOpen = (shape: RecordedShape) => meshOf(shape) === openBox;
 
 /** As if the screen were ten times larger: nothing is left out. */
 export const EVERYTHING: Area = { x: -1800, y: -3000, width: 3960, height: 7000 };

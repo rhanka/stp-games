@@ -77,8 +77,8 @@ export function weightOf({ kinds, numbers }: Model): number {
   return sum;
 }
 
-/** A box without its lower face. Its size is written before each use. */
-const openBox = (() => {
+/** A box without its lower face. Its size is written before each use, and nothing may keep it: `parts` and `rounds` stay empty. */
+export const openBox = (() => {
   const vertices: number[] = [];
   const indices: number[] = [];
   for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [2, 1], [2, -1]]) {

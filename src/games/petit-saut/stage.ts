@@ -12,6 +12,8 @@ import { BUMP_TIME, COLUMNS, depthOf, type Direction, END_TIME, GIANT, headingOf
 /** Height of the ground in metres: whole cubes. */
 export const HEIGHTS: Readonly<Record<Row['kind'], number>> = { meadow: 0.25, path: 0.125, stream: 0 };
 const FLOAT_TOP = 0.25;
+/** The top of a crate that floats: a step down from its quay. */
+export const RAFT_TOP = 0.08;
 /** Metres that a diving back goes down. */
 export const DIVE_DEPTH = 0.62;
 /** Height of the hero at the first moment of a splash. It goes down to there with a back that dives. */
@@ -25,7 +27,7 @@ export const LAMP = { veil: 0.3, ahead: 0.3, radius: 0.42 } as const;
 export const BEAM = [0, 1, 2, 3].map((step) => ({ at: 0.1 + 0.165 * step, long: 0.0825, wide: 0.13 + 0.075 * step }));
 export const RIM = 0.06;
 /** Height on which the hero stands. */
-export const standingOn = (row: Row): number => (row.kind === 'stream' ? FLOAT_TOP : HEIGHTS[row.kind]);
+export const standingOn = (row: Row): number => (row.kind !== 'stream' ? HEIGHTS[row.kind] : row.trap?.kind === 'crates' ? RAFT_TOP : FLOAT_TOP);
 
 /** On the screen: x to the right, y down. */
 export const HEADING: Readonly<Record<Direction, readonly [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -88,7 +90,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
   let ended = false;
   let landed = 9;
   let waited = 0;
-  /** The last bump has turned a turnstile. */
+  /** The last bump has turned a turnstile. Behind a crate, one leans on it. */
   let recoils = false;
   let clock = 0;
   let rush = 0;
@@ -151,7 +153,8 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     }
     if (row.kind === 'stream' && !hog.hop) {
       const log = logAt(row, hog.x, world.time);
-      if (log) place.ground = place.under = Math.max(SPLASH_TOP, FLOAT_TOP - DIVE_DEPTH * depthOf(log, world.time));
+      // Only a back goes down.
+      if (log?.dive) place.ground = place.under = Math.max(SPLASH_TOP, FLOAT_TOP - DIVE_DEPTH * depthOf(log, world.time));
     }
     if (hog.hop) {
       const { fromRow, fromX, toRow, toX, elapsed, time } = hog.hop;
@@ -196,7 +199,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     update(dt) {
       const { hog, tally, end } = world;
       clock += dt;
-      if (tally.pushes !== seen.pushes) recoils = true;
+      if (tally.pushes !== seen.pushes) recoils = tally.turns !== seen.turns;
       else if (hog.bump === null) recoils = false;
       landed += dt;
       waited = hog.hop || world.flight || end || hog.bump !== null ? 0 : waited + dt;
