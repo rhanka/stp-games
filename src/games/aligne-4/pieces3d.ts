@@ -4,6 +4,7 @@
  */
 import type { Color } from '../../gl/types';
 import { type Point2, lathe, plate } from '../../gl3d/shapes';
+import type { Material } from '../../gl3d/materials';
 import type { Renderer3D } from '../../gl3d/types';
 import { ROWS, type Player } from './rules';
 
@@ -52,18 +53,29 @@ const disc = once(() => lathe([
 ], 32));
 const ring = once(() => lathe([[0.155, 0.02], [0.17, 0], [0.24, 0], [0.255, 0.02], [0.255, THICK - 0.02], [0.24, THICK], [0.17, THICK], [0.155, THICK - 0.02], [0.155, 0.02]], 28));
 
-export interface DiscColors { body: Color; mark: Color }
+/** `line`: around both faces, inside the hole, where the grid is too dark to show the edge of the disc. */
+export interface DiscColors { body: Color; mark: Color; line?: Color }
+const rim = once(() => lathe([[0.42, THICK + 0.003], [0.36, THICK + 0.003]], 32));
 export const DISCS: Readonly<Record<Player, DiscColors>> = {
   1: { body: hex(0xad2416), mark: hex(0xfff8ea) },
   2: { body: hex(0xf6bb35), mark: hex(0x4a2a14) },
 };
 
 /** Upright, its middle on the origin. */
-export function drawDisc3D(r3: Renderer3D, player: Player, { body, mark }: DiscColors): void {
+export function drawDisc3D(r3: Renderer3D, player: Player, { body, mark, line }: DiscColors, material: Material = 'enamel'): void {
   r3.push();
   r3.rotateX(Math.PI / 2);
   r3.translate(0, -THICK / 2, 0);
-  r3.material('enamel');
+  if (line) {
+    r3.push();
+    r3.material('brass');
+    r3.mesh(rim(), 0, 0, 0, line);
+    r3.translate(0, THICK, 0);
+    r3.rotateX(Math.PI);
+    r3.mesh(rim(), 0, 0, 0, line);
+    r3.pop();
+  }
+  r3.material(material);
   r3.mesh(disc(), 0, 0, 0, body);
   if (player === 1) {
     r3.mesh(ring(), 0, 0, 0, mark);
