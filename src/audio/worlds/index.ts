@@ -1,4 +1,4 @@
-import type { World } from '../score';
+import type { Piece } from '../score';
 import { calmer } from './calm';
 
 /** Each music is a file of its own, asked for by the round that plays it. The names are those of the table in docs/MUSIC.md. */
@@ -19,10 +19,10 @@ const SCORES = {
   'canyon-calme': async () => calmer((await import('./canyon')).canyon, 112),
   'abordage-calme': async () => calmer((await import('./buccaneer')).buccaneer, 126),
   'poudreuse-calme': async () => calmer((await import('./powder')).powder, 126),
-} as const satisfies Record<string, () => Promise<World>>;
+} as const satisfies Record<string, () => Promise<Piece>>;
 
 export type WorldId = keyof typeof SCORES;
 
 export const WORLD_IDS = Object.keys(SCORES) as readonly WorldId[];
 
-export const loadWorld = (id: WorldId): Promise<World> => SCORES[id]();
+export const loadWorld = (id: WorldId): Promise<Piece> => SCORES[id]();
