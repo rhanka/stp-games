@@ -3,7 +3,7 @@
  * side, as a painter of vases would do. Where everything is comes from odyssey.journey.ts, for both views.
  */
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, type FlatView, placing, traced } from '../flat';
+import type { Brush, FlatTable, FlatTools, FlatView } from '../flat';
 import { along, arcOf, hex, times, TURN } from '../kit';
 import { arch, hour, left, smooth, stands } from '../motion';
 import table from '../tables/odyssey';
@@ -26,7 +26,7 @@ const SIRENS = ['siren1', 'siren2', 'siren3'] as const;
 const BOTH = [-1, 1] as const;
 
 /** Made once when a round opens. */
-export function odysseyFlat(): Partial<FlatTable> {
+export function odysseyFlat({ placing, traced }: FlatTools): Partial<FlatTable> {
   const move = placing();
   const at = (x: number, z: number): Place => [x, z];
   const drawn = (name: FigureName, color?: Color) => traced((p) => paint(p, name, at, color));
