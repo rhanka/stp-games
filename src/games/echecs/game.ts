@@ -17,8 +17,9 @@ import type { CreateSchool } from './parts/apprendre';
 import type { School } from './school';
 import { RUNGS, Search, type Level } from './search';
 import {
-  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName, texts,
-} from './texts';
+  describeCastling, describeEnding, describeHint, describeRefusal, describeSelection, describeTurn, pieceName,
+} from './sentences';
+import { texts } from './texts';
 import { drawDrag, drawFlat, drawOver, type Scene } from './view';
 import { createView3D, type Skin, type View3D } from './view3d';
 
@@ -57,6 +58,7 @@ export class ChessGame implements GameInstance, Scene {
   readonly score = signal<number | null>(null);
   readonly outcome = signal<Outcome | null>(null);
   readonly turn = signal<0 | 1>(0);
+  readonly tokens: Skin['tokens'];
   readonly robot: 0 | 1 | undefined;
 
   readonly match: Match;
@@ -107,7 +109,9 @@ export class ChessGame implements GameInstance, Scene {
     this.turnsBoard = this.human === null && plateau === 'tourne';
     this.bottom = this.human ?? (this.turnsBoard ? this.match.turn : WHITE);
     this.lastFocus = squareFrom(this.bottom === WHITE ? 'e2' : 'e7');
-    const solid = createView3D(this, camera !== 'haut', ctx.skin as Skin | undefined);
+    const skin = ctx.skin as Skin | undefined;
+    this.tokens = skin?.tokens;
+    const solid = createView3D(this, camera !== 'haut', skin);
     this.solid = solid;
     if (vue !== '3d') solid.camera.show('2d', true);
     this.view = {

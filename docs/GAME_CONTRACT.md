@@ -145,6 +145,7 @@ export interface GameInstance {
   view?: GameView;                          // only for a view that changes inside the round
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
+  tokens?: readonly [PlayerToken, PlayerToken]; // the two of `turn` as this look draws them, in the place of the pawns of the site
   saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep
   progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most
   panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one
@@ -262,6 +263,9 @@ A kept round goes on in its own look, or in the one that the player has chosen s
 - A game whose parts are already something else, such as lessons, names its looks with `meta.skins = { option: 'decor', only: [...] }`: the same files, `parts/<value>.ts`, and the round receives the look as `ctx.skin`,
   beside `ctx.part`. A round never waits for such a look: when it is not there, the round starts in the first look, the page says so and asks for the look again, and the next round has it once it has come. The lesson is in the chosen look too, if it is there.
 - Its names, its characters and its drawings are original. They keep the reading rules of the game: outlines that differ without their colours, and the same contrasts.
+
+- A look in 3D can be a theme, a file of data: a palette, a light and the figures, as lists of parts. No colour is written elsewhere, the light too names those of the palette, and
+  `src/gl3d/theme.ts` draws it. `scripts/look/theme.test.ts` measures it with the camera of the game: contrast of the outlines on each square, shapes that differ, triangles, weight. `src/games/echecs/themes/emo.json` is the example.
 
 `src/games/labyrinthe` is the example: `skin.ts` says what a look gives, `night.ts` is the night forest, `figures.ts` draws a character from one list of parts in 2D and in 3D.
 

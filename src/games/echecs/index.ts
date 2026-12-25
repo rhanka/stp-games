@@ -3,7 +3,8 @@ import { SceneRenderer } from '../../gl3d/renderer';
 import { ChessGame } from './game';
 import { EARLIER_LEVELS, RUNGS } from './search';
 import { VIEW } from './layout';
-import { lessonNames, texts } from './texts';
+import { lessonNames } from './sentences';
+import { texts } from './texts';
 
 const module: GameModule = {
   meta: {
@@ -15,7 +16,7 @@ const module: GameModule = {
     players: '1-2',
     hands: 'one',
     parts: { option: 'mode', only: ['apprendre'] },
-    skins: { option: 'decor', only: ['salon'] },
+    skins: { option: 'decor', only: ['salon', 'emo'] },
     view: VIEW,
     options: [
       {
@@ -61,7 +62,7 @@ const module: GameModule = {
       {
         id: 'decor',
         label: texts.set.label,
-        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['11-14', '15'] }],
+        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['11-14', '15'] }, { value: 'emo', label: texts.set.emo }],
         default: 'classique',
       },
       {

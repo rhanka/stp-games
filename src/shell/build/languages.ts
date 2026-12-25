@@ -11,7 +11,7 @@ export const WORDS = 'virtual:words-';
 const SPOKEN = /^export const (\w+) = (.*)spoken\(\{ fr, en \}\);$/m;
 /** The other games keep both languages in their own script: a round then needs no other file. */
 const OURS = /\/src\/(?:shell|games)\/[^?]*\.tsx?$/;
-/** What such a file has beside its texts would be lost: a file with more, as that of the chess, or that imports code, stays whole in the script of its game. */
+/** What such a file has beside its texts would be lost: a file with more, or that imports code, stays whole in the script of its game. */
 const MORE = /^export (?!type\b|interface\b|const (?:fr|en)\b|const \w+ = .*spoken\(\{ fr, en \}\);$)/m;
 /** Code that comes with the texts: a file of texts runs before the page, and would drag it along. */
 const OTHERS = /^import (?!type\b).*from '([^']+)';$/gm;
