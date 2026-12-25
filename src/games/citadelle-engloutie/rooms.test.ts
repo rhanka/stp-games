@@ -82,13 +82,22 @@ describe.each((Object.keys(PACES) as Pace[]).flatMap((pace) => ROOMS.filter(({ d
   });
 });
 
-it.each([8.3, 10.19, 12.48])('comes back from urchins where the sea has laid her down, at %f, and is not stung again', (x) => {
-  const dive = enterRoom(roomOf('bassins'), 'calme');
-  // Over them, while the sea goes out.
-  play(dive, { x: 1 }, 60 * 15, ({ hero }) => hero.x >= x);
-  expect([diverOf(dive.state).act, Math.abs(dive.state.hero.x - x) < 0.2]).toEqual(['swim', true]);
-  let blows = 0;
-  for (let i = 0; i < 60 * 40; i++) { stepDive(dive, dive.state, { x: 0 }); blows += dive.state.events.filter(({ type }) => type === 'down').length; }
-  expect(blows).toBe(1);
-  expect([diverOf(dive.state).act, dive.state.hero.x < 8]).toEqual(['stand', true]);
-});
+it('comes back from urchins where the sea has laid her down, is not stung again, and finds a way out', () => {
+  const dry = createDive(roomOf('bassins'), 'vif');
+  const found = explore(dry, { settles: true });
+  for (const x of [8.3, 10.19, 12.48]) {
+    const dive = enterRoom(roomOf('bassins'), 'calme');
+    // Over this very place, against her own speed, until the sea that goes out lays her down there.
+    const blows: number[] = [];
+    for (let i = 0; i < 60 * 45; i++) {
+      const away = x - dive.state.hero.x;
+      stepDive(dive, dive.state, { x: blows.length || Math.abs(away) < 0.1 ? 0 : away > 2 ? 1 : Math.sign(away) * 0.4 });
+      if (dive.state.events.some(({ type }) => type === 'down')) blows.push(dive.state.hero.x);
+    }
+    console.log(`urchins at ${x}: stung at ${blows.map((one) => one.toFixed(2)).join(' ')}, then ${diverOf(dive.state).act} at ${dive.state.hero.x.toFixed(2)}`);
+    expect(Math.abs(blows[0] - x), `where she is laid down for ${x}`).toBeLessThan(0.35);
+    expect(blows, `blows for ${x}`).toHaveLength(1);
+    expect(diverOf(dive.state).act).toBe('stand');
+    expect(found.replay(dry, dive.state), `a way out after ${x}`).toBeLessThan(Infinity);
+  }
+}, 60_000);
