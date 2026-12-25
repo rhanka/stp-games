@@ -5,8 +5,10 @@ import './shell/theme/games.css';
 import './shell/theme/scenery.css';
 import './shell/theme/round.css';
 import { fetchCards, needsAllCards } from './shell/catalogue/allCards';
+import { dressPage } from './shell/keptAge';
 import { takeLanguage } from './shell/language';
 
+dressPage();
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
 const told = words[takeLanguage()]();
 // At the same time, never one after the other. Without them, the page still has its first cards, and asks again.
