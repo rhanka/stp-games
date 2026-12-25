@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome, SoundEffect } from '../../core/contract';
 import { inputKind, type Words, worded } from '../../core/words';
 import type { EventType } from '../../platform';
-import { type BodyName, createDive, type Dive, diverOf, type Landing, landingOf, stepDive, wheelNear } from './dive';
+import { type BodyName, createDive, type Dive, diverOf, isDrowned, type Landing, landingOf, stepDive, type TideName, wheelNear } from './dive';
 import { drawFlat, drawThumbs, type Place } from './flat';
 import { ROOMS } from './rooms';
 import { texts } from './texts';
@@ -28,6 +28,7 @@ const meta: GameMeta = {
   options: [
     { id: 'salle', label: texts.room, choices: [{ value: ALL, label: texts.all }, ...ROOMS.map(({ id }) => ({ value: id, label: texts.rooms[id] }))], default: ALL },
     { id: 'depart', label: texts.body, choices: Object.entries(texts.bodies).map(([value, label]) => ({ value, label })), default: 'vif' },
+    { id: 'maree', label: texts.tide, choices: Object.entries(texts.tides).map(([value, label]) => ({ value, label })), default: 'basse' },
   ],
 };
 
@@ -39,7 +40,7 @@ const MARKS: Readonly<Record<string, SoundEffect>> = { piece: 'pickup', lamp: 'b
 function create(ctx: GameContext): GameInstance {
   const road = ctx.options.salle === ALL ? ROOMS : ROOMS.filter(({ id }) => id === ctx.options.salle);
   const thumbs = createThumbs();
-  const enter = (at: number): Dive => createDive(road[at], ctx.options.depart as BodyName);
+  const enter = (at: number): Dive => createDive(road[at], ctx.options.depart as BodyName, ctx.options.maree as TideName);
   let [at, dive] = [0, enter(0)];
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let landing: Landing | null = null;
@@ -96,6 +97,7 @@ function create(ctx: GameContext): GameInstance {
       // Nothing to read for who plays: the place shows what to do, and a help comes only to who has found nothing by then.
       tell(!moved && steps > HELP ? texts.help.move : moved && !jumped && steps > HELP * 3 ? texts.help.jump : !turned && wheelNear(dive, state) >= 0 && diverOf(state).since > 120 ? texts.help.wheel : '');
       if (state.won) leaving = LEAVE;
+      else if (isDrowned(dive, state)) [dive, status.value, landing] = [enter(at), texts.drowned, null];
     },
     render(r) {
       const pixels = r.pixels ?? 1;

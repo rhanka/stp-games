@@ -1,7 +1,7 @@
 /** A room in plain blocks, seen from the side, all of it at once. */
 import type { Color, Renderer } from '../../gl/types';
 import { type State, TILE, tileAt } from '../../platform';
-import { type Dive, diverOf, type Landing } from './dive';
+import { type Dive, diverOf, type Landing, seaOf } from './dive';
 import { INK } from './theme';
 import { PULL, type Thumbs } from './thumbs';
 
@@ -28,10 +28,22 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, place: Place, la
     rect(x, y + deep - 0.1, w, 0.1, INK.waterLine);
     for (let j = 0; j < w; j++) rect(x + j + 0.3 + 0.2 * Math.sin(time * 1.4 + j * 2), y + deep - 0.3, 0.4, 0.06, INK.foam);
   });
+  const sea = seaOf(dive, state.steps);
+  if (sea > 0) {
+    rect(0, 0, level.width, sea, faint(INK.waterDeep, 0.92));
+    rect(0, sea - 0.12, level.width, 0.12, INK.waterLine);
+    for (let j = 0; j < level.width; j++) rect(j + 0.3 + 0.2 * Math.sin(time * 1.4 + j * 2), sea - 0.34, 0.4, 0.06, INK.foam);
+  }
   for (let y = 0; y < level.height; y++) for (let x = 0; x < level.width; x++) {
     if (!(tileAt(level, x, y) & TILE.solid)) continue;
     rect(x, y, 1.01, 1.01, INK.stone);
     if (!(tileAt(level, x, y + 1) & TILE.solid) && y < level.height - 1) { rect(x, y + 0.8, 1.01, 0.21, INK.stoneEdge); rect(x, y + 0.75, 1.01, 0.05, INK.outline); }
+  }
+  // The tide is read without a movement: ten notches in the left wall, filled up to the height of the sea, and its line in the stone.
+  if (dive.tide) {
+    const step = (level.height - 2.2) / 10;
+    for (let j = 0; j < 10; j++) { const at = 1 + (j + 0.5) * step; rect(0.12, at - 0.2, 0.76, 0.4, INK.outline, 0.12); if (sea >= at) rect(0.2, at - 0.12, 0.6, 0.24, INK.waterLine, 0.08); }
+    if (sea > 0) for (const x of [0, level.width - 1]) rect(x, sea - 0.12, 1, 0.12, INK.outline);
   }
   // A slab: thinner than the stone, with an open seam; cracks spread while it bears a blow.
   level.movers!.forEach(({ x, y }, i) => {

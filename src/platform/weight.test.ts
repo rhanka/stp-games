@@ -7,7 +7,7 @@ const bodyOf = (state: State) => state.hero as Weighted;
 interface Place { readonly level: ReturnType<typeof readLevel>; readonly state: State; readonly feel: Feel }
 function placed(rows: readonly string[], weight: Weight = HEAVY, extra: Partial<LevelData> = {}, waters?: Waters): Place {
   const level = readLevel({ id: 'room', rows, ...extra });
-  const feel = feelOf(weight, waters);
+  const feel = feelOf(weight, waters && (({ own, hero }) => surfaceAt(waters, own, hero.x, hero.y)));
   const state = createState(level, feel);
   giveWeight(state);
   if (waters) state.own = createPools(waters);

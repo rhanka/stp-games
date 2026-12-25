@@ -1,11 +1,12 @@
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
-import type { BodyName } from './dive';
+import type { BodyName, TideName } from './dive';
 import type { RoomId } from './rooms';
 
 export interface Texts {
   title: string; summary: string; learning: string; rules: Words[];
   body: string; bodies: Record<BodyName, string>;
+  tide: string; tides: Record<TideName, string>; drowned: string;
   room: string; all: string; rooms: Record<RoomId, string>;
   ready: string; bell: string; tablet: string; turned: string; back: string;
   help: Record<'move' | 'jump' | 'wheel', readonly [string, string]>;
@@ -21,6 +22,7 @@ const fr: Texts = {
     'L’eau amortit toutes les chutes. Une roue l’envoie d’un bassin à l’autre.',
   ],
   body: 'Départ', bodies: { lourd: 'Pesant', vif: 'Vif' },
+  tide: 'Marée', tides: { basse: 'Basse', monte: 'Qui remonte', baisse: 'Qui descend' }, drowned: 'La mer a repris la salle. Marée basse suivante.',
   room: 'Salle', all: 'Toutes à la suite', rooms: { seuil: 'Le seuil', bassins: 'Les deux bassins' },
   ready: 'La mer se retire', bell: 'La cloche sonne', tablet: 'Une tablette de pierre', turned: 'L’eau change de bassin', back: 'Retour au dernier bord',
   help: {
@@ -40,6 +42,7 @@ const en: Texts = {
     'Water takes any fall. A wheel sends it from one basin to the other.',
   ],
   body: 'Start', bodies: { lourd: 'Heavy', vif: 'Quick' },
+  tide: 'Tide', tides: { basse: 'Low', monte: 'Coming in', baisse: 'Going out' }, drowned: 'The sea has taken the room back. The next low tide.',
   room: 'Room', all: 'All in a row', rooms: { seuil: 'The threshold', bassins: 'The two basins' },
   ready: 'The sea draws back', bell: 'The bell rings', tablet: 'A stone tablet', turned: 'The water changes basin', back: 'Back to the last edge',
   help: {

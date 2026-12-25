@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
-import { BODIES, type BodyName, createDive, diverOf, landingOf, stepDive, surfaceOf } from './dive';
+import { BODIES, type BodyName, createDive, diverOf, isDrowned, landingOf, seaOf, stepDive, surfaceOf } from './dive';
 import { explore } from './robot';
 import { type RoomId, ROOMS } from './rooms';
 
@@ -38,6 +38,19 @@ describe.each(names)('the mark of the jump, for the body "%s"', (body) => {
     play(other, { x: 1 }, 120, (state) => diverOf(state).act === 'land');
     expect(other.state.hero.x).toBeCloseTo(running.x, 1);
   });
+});
+
+it('is lifted by the sea that comes back, without harm, up to the vault, and the marks in the stone tell its height', () => {
+  const dive = createDive(roomOf('seuil'), 'vif', 'monte');
+  play(dive, { x: 0 }, 61 * 60);
+  expect(dive.state.hero.y).toBe(9);
+  expect(isDrowned(dive, dive.state)).toBe(false);
+  play(dive, { x: 0 }, 28 * 60);
+  expect(seaOf(dive, dive.state.steps)).toBeGreaterThan(10);
+  expect([diverOf(dive.state).act, dive.state.falls]).toEqual(['swim', 0]);
+  expect(dive.state.hero.y).toBeGreaterThan(9);
+  play(dive, { x: 0 }, 2 * 60);
+  expect(isDrowned(dive, dive.state)).toBe(true);
 });
 
 it('covers the urchins with the water of the other basin, and gives it back', () => {

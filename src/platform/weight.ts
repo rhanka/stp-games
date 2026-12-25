@@ -6,7 +6,6 @@ import { type Body, fallTo, isWall, moveX, riseTo } from './body';
 import { type Level, tileAt, TILE } from './level';
 import { clamp, DT, toward } from './maths';
 import { BOX, type Boxes } from './movers';
-import { surfaceAt, type Waters } from './pools';
 import { FEEL, type Feel, type Hero, type Input, type State } from './state';
 
 /** Tiles, seconds, and steps of 1/60 s. */
@@ -46,6 +45,8 @@ export interface Weighted extends Hero {
   act: Act;
   /** Steps since it began, and the step of the run when the body was last moved. */
   since: number; seen: number;
+  /** The highest point since it left the ground. */
+  peak: number;
   /** Where a movement goes from and to. */
   fromX: number; fromY: number; toX: number; toY: number;
   /** The jump that is being prepared. */
@@ -59,13 +60,13 @@ export interface Weighted extends Hero {
 }
 /** Gives weight to the hero of a run. Numbers and words only: a copy of the hero is a copy of all this. */
 export function giveWeight({ hero, steps }: State): Weighted {
-  return Object.assign(hero, { act: 'stand', since: 0, seen: steps, fromX: 0, fromY: 0, toX: 0, toY: 0, jump: 'stand', lip: hero.x, slab: -1, load: 0, broken: 0, safeX: hero.x, safeY: hero.y } as const);
+  return Object.assign(hero, { act: 'stand', since: 0, seen: steps, peak: hero.y, fromX: 0, fromY: 0, toX: 0, toY: 0, jump: 'stand', lip: hero.x, slab: -1, load: 0, broken: 0, safeX: hero.x, safeY: hero.y } as const);
 }
 
-/** What `step` needs to move this body. With `waters`, the numbers of `createPools` are the first ones of `state.own`. */
-export const feelOf = (weight: Weight, waters?: Waters): Feel => ({
+/** What `step` needs to move this body. `surface`: how high the water stands where it is. */
+export const feelOf = (weight: Weight, surface?: (state: State) => number): Feel => ({
   ...FEEL, w: 0.6, h: weight.tall,
-  body: (level, boxes, state, input) => stepWeight(level, boxes, state, input, weight, waters && surfaceAt(waters, state.own, state.hero.x, state.hero.y)),
+  body: (level, boxes, state, input) => stepWeight(level, boxes, state, input, weight, surface?.(state)),
 });
 
 /** Up to here a pull of the thumb is a careful step, over it a run. */
@@ -113,7 +114,7 @@ const canRise = (level: Level, { x, y, w }: Body, tall: number) => ![x - w / 2 +
 export function stepWeight(level: Level, boxes: Boxes, state: State, input: Input, weight: Weight, surface = -Infinity): void {
   const hero = state.hero as Weighted;
   // It was put somewhere else: it stands there, and the slabs are whole again.
-  if (state.steps - hero.seen > 1) { Object.assign(hero, { h: weight.tall, slab: -1, broken: 0, safeX: hero.x, safeY: hero.y }); act(hero, 'stand'); }
+  if (state.steps - hero.seen > 1) { Object.assign(hero, { h: weight.tall, slab: -1, broken: 0, peak: hero.y, safeX: hero.x, safeY: hero.y }); act(hero, 'stand'); }
   hero.seen = state.steps;
   hero.since++;
   const pressed = !!input.jump && !hero.held;
