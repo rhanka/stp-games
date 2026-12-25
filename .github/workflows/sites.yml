@@ -22,7 +22,7 @@ jobs:
       max-parallel: 4
       matrix:
         commit:
-          - 9db185924aad283f9a2585487d3224781d3fc659
+          - 78c63ae584021384ce2cd80badb8847a08453b96
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
