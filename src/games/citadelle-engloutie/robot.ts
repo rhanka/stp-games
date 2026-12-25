@@ -5,7 +5,7 @@ import { type Dive, diverOf, isDrowned, stepDive, wheelNear } from './dive';
 
 export type Move = readonly (readonly [Input & { readonly use?: boolean }, number])[];
 const WAIT: Input = { x: 0 };
-const MOVES: readonly Move[] = [
+export const MOVES: readonly Move[] = [
   ...[1, -1].flatMap((x): Move[] => [
     [[{ x: x * 0.5 }, 24]], [[{ x: x * 0.5 }, 90]], [[{ x }, 12]], [[{ x }, 40]],
     [[{ x: x * 0.5, jump: true }, 1], [{ x: x * 0.5 }, 30]],
@@ -29,7 +29,7 @@ export function limitOf(act: Act, weight: Weight): readonly [side: number, up: n
     case 'low': return [weight.crawl, 0];
     // The water lifts her at 3 at most.
     case 'swim': return [weight.swim, 3];
-    // On bent legs, or by the hands, she is led to an edge that is less than a tile away: 0.25 tile in a step at most.
+    // On bent legs, or by the hands, she is led along a short way that is known: to an edge less than a tile away, or up three tiles in a third of a second. 0.25 tile in a step at most.
     case 'bend': case 'catch': case 'hang': case 'pull': case 'lower': case 'out': case 'step': return [15, 15];
     // After a blow, back to the last safe place.
     case 'hurt': return [Infinity, Infinity];

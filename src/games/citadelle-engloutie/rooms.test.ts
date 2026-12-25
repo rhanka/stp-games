@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
 import { type BodyName, createDive, diverOf, enterRoom, isDrowned, landingOf, momentOf, PACES, type Pace, seaOf, stepDive, surfaceOf } from './dive';
-import { explore, readWay, tooFast, written } from './robot';
+import { explore, MOVES, readWay, tooFast, written } from './robot';
 import ways from './ways.json';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
@@ -180,5 +180,53 @@ describe('the shut door, at the edge of the basin', () => {
     const { far, blows } = against(dive, () => ({ x: 1 }), 60 * 15);
     expect([far > 12.9, far < 13.01]).toEqual([true, true]);
     expect([blows, dive.state.won]).toEqual([0, true]);
+  });
+});
+
+/** The guard of the long proofs (limitOf in robot.ts), on each movement by itself, before they take ten minutes to find what it forgets. */
+describe('is never moved faster than her movement allows', () => {
+  const guarded = (dive: ReturnType<typeof createDive>, input: (state: State) => Input & { use?: boolean }, most: number) => {
+    const acts = new Set<string>();
+    for (let i = 0; i < most && !dive.state.won; i++) {
+      const { act, x, y } = diverOf(dive.state);
+      const asked = input(dive.state);
+      stepDive(dive, dive.state, asked, asked.use);
+      acts.add(diverOf(dive.state).act);
+      const fault = tooFast(dive, { act, x, y }, dive.state);
+      if (fault) throw new Error(`${dive.room.id}, step ${dive.state.steps}: ${fault}`);
+    }
+    return acts;
+  };
+  it('stung, then brought back', () => {
+    expect([...guarded(enterRoom(roomOf('bassins'), 'vif'), ({ hero }) => ({ x: hero.x < 12 ? 1 : 0 }), 60 * 30)]).toEqual(expect.arrayContaining(['swim', 'hurt', 'stand']));
+  });
+  it('out of the water, over the edge where she came in', () => {
+    const dive = enterRoom(roomOf('bassins'), 'calme');
+    const acts = guarded(dive, ({ hero }) => ({ x: hero.x < 9.5 && !diverOf(dive.state).act.startsWith('swim') && dive.state.steps < 200 ? 1 : -1 }), 60 * 12);
+    expect([...acts]).toEqual(expect.arrayContaining(['swim', 'out']));
+  });
+  it('past a corner over her head, by a jump asked everywhere under the walls of the well', () => {
+    for (let steps = 0; steps < 200; steps += 4) {
+      const dive = enterRoom(roomOf('puits'), 'vif');
+      guarded(dive, () => ({ x: 1 }), steps);
+      guarded(dive, () => ({ x: 0.5, jump: true }), 1);
+      guarded(dive, () => ({ x: 0.5 }), 60);
+      guarded(dive, () => ({ x: 0, up: true }), 60);
+    }
+  });
+  it.each([1, -1])('held under the water by a vault, against the wall, for a whole tide (%i)', (x) => {
+    for (const pace of Object.keys(PACES) as Pace[]) for (const wait of [0, 90, 300]) {
+      const dive = enterRoom(roomOf('puits'), pace);
+      guarded(dive, () => ({ x: 1 }), wait);
+      const { ebb, slack, flood } = dive.tide!;
+      expect([...guarded(dive, () => ({ x }), 60 * (ebb + slack + flood))]).toContain('swim');
+    }
+  });
+  it.each(ROOMS.map(({ id }) => id))('in %s, by all the gestures of the search one after the other', (id) => {
+    for (const pace of Object.keys(PACES) as Pace[]) for (let step = 1; step <= 11; step++) {
+      const dive = enterRoom(roomOf(id), pace);
+      // The gestures in eleven orders, always the same.
+      for (let i = 0, at = step; i < 60; i++, at = (at * 7 + step * i + 3) % MOVES.length) for (const [input, count] of MOVES[at]) guarded(dive, () => input, count);
+    }
   });
 });
