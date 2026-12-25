@@ -19,6 +19,7 @@ export const fr = {
   opponent: { label: 'Adversaire', computer: 'L’ordinateur', two: 'À deux sur cet appareil' },
   level: { label: 'Niveau de l’ordinateur', easy: 'Facile', medium: 'Moyen', hard: 'Difficile' },
   view: 'Vue',
+  set: { label: 'Décor', classic: 'Plateau de bois', real: 'Ébène et ivoire' },
 
   yourTurn: 'À toi de jouer.',
   thinking: 'L’ordinateur réfléchit…',
@@ -59,6 +60,7 @@ export const en: typeof fr = {
   opponent: { label: 'Opponent', computer: 'The computer', two: 'Two players, one device' },
   level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   view: 'View',
+  set: { label: 'Look', classic: 'Wooden board', real: 'Ebony and ivory' },
 
   yourTurn: 'Your turn.',
   thinking: 'The computer is thinking…',

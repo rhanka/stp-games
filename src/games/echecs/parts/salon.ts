@@ -1,6 +1,6 @@
 /** The look for grown-ups: a tournament set on a board of maple and walnut, on a desk of green baize, in the soft light of a sitting room. */
 import { hex } from '../../../gl/color';
-import type { Mood } from '../../../gl3d/moods';
+import { drawDesk, inSalon } from '../../../boards/salon/desk';
 import { STUFFS, made, toneOf } from '../../../gl3d/stuffs';
 import { FEET, HEIGHTS, drawPiece3D, solidOf } from '../staunton';
 import type { Area, Renderer3D } from '../../../gl3d/types';
@@ -15,14 +15,6 @@ const isWide = ({ width }: Area) => width > 1.5 * VIEW.width;
 const TOP = 8;
 /** As wide as this height lets the board be, all its pieces in view. */
 const WIDTH = 414;
-
-/** The top of the desk, a hair over the planks: green baize up to a line of brass and an edge of dark wood, on the far side. */
-const drawDesk = (r3: Renderer3D, back: number) => {
-  const far = -back - 6.2;
-  r3.box(0, -0.012, (far + 16) / 2, 32, 0.04, 16 - far, made(r3, STUFFS.baize));
-  r3.box(0, -0.008, far - 1, 32, 0.04, 2, made(r3, walnut, 3));
-  r3.box(0, 0, far, 32, 0.04, 0.09, made(r3, STUFFS.brass));
-};
 
 const DIAL = hex(0xf4ecd8);
 const HAND = hex(0x1d1a18);
@@ -69,25 +61,6 @@ const things = (r3: Renderer3D, back: number) => {
   drawClock(r3);
 };
 
-/** A wide light: soft shadows, which stay dark under the feet, no coloured edge, and a tall window that shines along what is turned. */
-const SOFT: Partial<Mood> = {
-  window: { direction: [-0.75, 0.5, -0.3], outer: 0.86, inner: 0.97, color: [6.5, 6, 5.2] },
-  occlusion: { radius: 0.32, strength: 1 },
-  saturation: 1,
-};
-const LAMPLIGHT: Partial<Mood> = {
-  ...SOFT,
-  key: { direction: [-0.52, 0.74, -0.42], color: [2.2, 1.66, 1.12], soft: 0.26 },
-  sky: [0.25, 0.25, 0.29],
-  bounce: [0.32, 0.22, 0.15],
-  rim: { direction: [0.66, 0.3, -0.68], color: [0.7, 0.8, 1.05] },
-};
-const WINDOW: Partial<Mood> = {
-  ...SOFT,
-  key: { direction: [-0.56, 0.7, -0.44], color: [2.3, 2.14, 1.88], soft: 0.3 },
-  rim: { direction: [0.66, 0.3, -0.68], color: [0.75, 0.75, 0.72] },
-};
-
 const salon: Skin = {
   heights: HEIGHTS,
   foot: Math.max(...Object.values(FEET)),
@@ -109,15 +82,8 @@ const salon: Skin = {
   },
   things,
   lookOf(look, free) {
-    const { mood, lamp, stage, backdrop } = look;
-    return mood ? {
-      ...look,
-      mood: { ...mood, ...(lamp ? LAMPLIGHT : WINDOW) },
-      // The lamp stands beside the desk: its light comes from the left, and no halo is left on the wall where it was.
-      lamp: lamp && { ...lamp, at: [-8, 2.4, -5] },
-      backdrop: backdrop && { ...backdrop, lights: backdrop.lights?.slice(1) },
-      stage: stage && isWide(free) ? { min: [-8.6, stage.min[1], stage.min[2]], max: [8.6, stage.max[1], stage.max[2]] } : stage,
-    } : look;
+    const { mood, stage } = look;
+    return { ...inSalon(look), stage: mood && stage && isWide(free) ? { min: [-8.6, stage.min[1], stage.min[2]], max: [8.6, stage.max[1], stage.max[2]] } : stage };
   },
 };
 

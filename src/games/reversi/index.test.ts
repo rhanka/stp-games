@@ -73,7 +73,7 @@ describe('meta', () => {
     expect(gameModule.meta.id).toBe('reversi');
     expect(gameModule.meta.players).toBe('1-2');
     expect(gameModule.meta.view.width).toBeGreaterThan(0);
-    const [mode, niveau, vue] = gameModule.meta.options ?? [];
+    const [mode, niveau, decor, vue] = gameModule.meta.options ?? [];
     expect(mode.id).toBe('mode');
     expect(mode.choices.map((choice) => choice.value)).toEqual(['ordinateur', 'duo']);
     expect(niveau.id).toBe('niveau');
@@ -86,7 +86,7 @@ describe('meta', () => {
     expect(niveau.when).toEqual({ option: 'mode', value: 'ordinateur' });
     expect(optionApplies(niveau, { mode: 'ordinateur' })).toBe(true);
     expect(optionApplies(niveau, { mode: 'duo' })).toBe(false);
-    expect([vue.id, vue.default]).toEqual(['vue', '3d']);
+    expect([decor.id, decor.default, vue.id, vue.default]).toEqual(['decor', 'classique', 'vue', '3d']);
   });
 });
 
