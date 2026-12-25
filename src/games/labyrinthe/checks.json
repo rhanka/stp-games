@@ -4,7 +4,7 @@
     "from": "measured on 2026-12-23: 30 rounds, on three screens in both views, took 26 to 41 s in a browser slowed 4 times; 2 s of opening and a third more"
   },
   "kept": {
-    "seconds": 60,
-    "from": "measured on 2026-12-24: 32 s on a loaded computer; a slower runner is counted in"
+    "seconds": 90,
+    "from": "measured: 90 s, the slower of its two tests, in 10 green jobs of the CI on 2026-12-24"
   }
 }
