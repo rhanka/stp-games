@@ -55,6 +55,8 @@ const ROOMS = {
   counter: ['six-nombres'],
   /** Numbers on walls, measured in les-veilleuses/rules.test.ts. */
   board: ['les-veilleuses'],
+  /** A garden at night with a ray of light: read by the ray, the shape of the flowers and the mirrors. */
+  moonlight: ['rayon-de-lune'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
