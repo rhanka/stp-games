@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameContext, GameInstance } from '../../core/contract';
 import { advance, checkTutorial, createTestContext, press, tap } from '../../core/testing';
+import { toldBy, TWO_LINES } from '../../shell/message';
 import { type Box, upright } from '../../tiles/layout';
 import module from './index';
 import { plan } from './layout';
@@ -94,4 +95,19 @@ it('only searches on request and proves a dead end even with moves left', () => 
   expect(round.status.value).toBe(texts.lost);
   press(round, 'secondary');
   expect(round.saves?.value).toBe('0/0/0/');
+});
+
+it('shows keyboard focus on jars, controls and the map in the page message', () => {
+  const round = open('3d', { part: ['ab/+Aeeee/ba//', ...beach.slice(1)] });
+  press(round, 'right');
+  const message = toldBy(round).status;
+  expect(message).toContain(texts.patterns[9]);
+  expect(message.length).toBeLessThanOrEqual(TWO_LINES);
+  press(round, 'left');
+  press(round, 'left');
+  expect(toldBy(round).status).toBeTruthy();
+  tap(round, ...middle(upright.buttons.map));
+  expect(toldBy(round).status).toBe(texts.mapLevel(1, false));
+  press(round, 'right');
+  expect(toldBy(round).status).toBe(texts.mapLevel(2, false));
 });

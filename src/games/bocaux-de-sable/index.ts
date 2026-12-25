@@ -153,14 +153,14 @@ function create(ctx: GameContext): GameInstance {
 
   function describe() {
     if (page >= 0) {
-      say(page === 15 ? shared.buttons.back : completed()[page] === '1'
-        ? `${shared.level} ${page + 1}. ${shared.solved[0]}` : shared.mapLevel(page + 1, 0), true);
+      say(page === 15 ? shared.buttons.back : texts.mapLevel(page + 1, completed()[page] === '1'));
     } else if (cursor >= state.jars.length) {
-      say(shared.chosen(shared.buttons[BUTTONS[cursor - state.jars.length]]), true);
+      say(shared.chosen(shared.buttons[BUTTONS[cursor - state.jars.length]]));
     } else {
-      const layers = [...visible(state.jars[cursor])].reverse().map(c => texts.patterns[kind(c)]).join(', ');
-      const neck = cursor === state.neck ? ' ' + texts.neck(state.lock && texts.patterns[kind(state.lock)]) : '';
-      say(texts.aim(cursor + 1, layers, capacity(state, cursor)) + neck, true);
+      const jar = visible(state.jars[cursor]);
+      const layers = [...jar].reverse().map(c => texts.patterns[kind(c)]).join(', ');
+      const neck = cursor === state.neck ? texts.neck(state.lock && texts.patterns[kind(state.lock)]) : '';
+      say(texts.aim(cursor + 1, jar.length, capacity(state, cursor), neck || layers));
     }
   }
 
