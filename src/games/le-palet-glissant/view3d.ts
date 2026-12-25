@@ -119,7 +119,7 @@ const HEAT_COL = [
   [1.0, 0.22, 0.39, 0.92] as const,
 ];
 const SIGNS: readonly number[] = [-1, 1];
-const SEG_MASKS: readonly number[] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+
 const ROUND_SHADOW_SCALES: readonly number[] = [1.40, 1.16, 0.94];
 const ROUND_SHADOW_DAY: readonly [number, number, number, number][] = [
   [0.06, 0.10, 0.15, 0.08], [0.06, 0.10, 0.15, 0.11], [0.06, 0.10, 0.15, 0.15],
@@ -143,16 +143,14 @@ const NEON_SPILL_1: readonly [number, number, number, number] = [0.22, 0.94, 0.8
 const NEON_SPILL_0_IN: readonly [number, number, number, number] = [1.0, 0.34, 0.60, 0.22];
 const NEON_SPILL_1_IN: readonly [number, number, number, number] = [0.28, 0.96, 0.90, 0.22];
 
-// Deterministic faint veins under the ice surface: [x, z, length, width, angleY, brightness(0|1)].
-const ICE_VEINS: readonly (readonly [number, number, number, number, number, number])[] = [
-  [-0.24, -0.52, 0.36, 0.012, 0.62, 1], [-0.14, -0.42, 0.22, 0.007, 0.94, 0],
-  [0.24, -0.56, 0.38, 0.011, -0.78, 1], [0.16, -0.38, 0.20, 0.006, -0.42, 0],
-  [-0.31, -0.10, 0.30, 0.010, 0.48, 0], [-0.18, 0.08, 0.24, 0.013, 0.85, 1],
-  [0.22, 0.02, 0.34, 0.012, -0.55, 1], [0.12, 0.18, 0.20, 0.006, -1.02, 0],
-  [-0.22, 0.38, 0.36, 0.011, 0.68, 1], [0.02, 0.50, 0.24, 0.008, -0.32, 0],
-  [0.28, 0.52, 0.32, 0.010, -0.82, 1], [-0.34, 0.62, 0.22, 0.007, 0.35, 0],
-  [0.06, -0.68, 0.26, 0.008, 0.24, 0], [-0.08, -0.22, 0.20, 0.006, -0.64, 0],
-  [0.36, -0.20, 0.18, 0.006, 1.12, 0], [-0.36, 0.24, 0.20, 0.007, -0.48, 0],
+// Deterministic curved hairline veins under the ice: [x0, z0, cx, cz, x1, z1, halfWidth].
+const ICE_VEINS: readonly (readonly [number, number, number, number, number, number, number])[] = [
+  [-0.36, -0.66, -0.22, -0.44, -0.08, -0.34, 0.0017],
+  [0.16, -0.70, 0.32, -0.52, 0.39, -0.28, 0.0015],
+  [-0.41, -0.14, -0.26, 0.04, -0.14, 0.16, 0.0016],
+  [0.14, -0.06, 0.28, 0.08, 0.42, 0.16, 0.0014],
+  [-0.33, 0.34, -0.18, 0.50, 0.02, 0.56, 0.0017],
+  [0.20, 0.40, 0.30, 0.58, 0.40, 0.72, 0.0014],
 ];
 
 // Deterministic trapped air bubbles under the ice surface: [x, z, radius, depthTier(0|1)].
@@ -245,12 +243,32 @@ function buildFlatRing(rIn: number, rOut: number, sides: number): Mesh {
   return fit({ points, indices }, [], []);
 }
 
-function buildRoundedSeg(): Mesh {
-  const points: number[][] = [
-    [-0.5, 0, 0, 0, 1, 0], [-0.36, 0, 0.13, 0, 1, 0], [0.36, 0, 0.13, 0, 1, 0],
-    [0.5, 0, 0, 0, 1, 0], [0.36, 0, -0.13, 0, 1, 0], [-0.36, 0, -0.13, 0, 1, 0],
-  ];
-  return fit({ points, indices: [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5] }, [], []);
+function buildIceVeinsMesh(): Mesh {
+  const segs = 10;
+  const points: number[][] = [];
+  const indices: number[] = [];
+  for (let i = 0; i < ICE_VEINS.length; i++) {
+    const [x0, z0, cx, cz, x1, z1, hwMax] = ICE_VEINS[i];
+    const base = points.length;
+    for (let k = 0; k <= segs; k++) {
+      const t = k / segs;
+      const mt = 1 - t;
+      const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+      const pz = mt * mt * z0 + 2 * mt * t * cz + t * t * z1;
+      const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx);
+      const tz = 2 * mt * (cz - z0) + 2 * t * (z1 - cz);
+      const len = Math.hypot(tx, tz) || 1;
+      const nx = -tz / len;
+      const nz = tx / len;
+      const hw = hwMax * (0.2 + 0.8 * Math.sin(t * Math.PI));
+      points.push([px + nx * hw, 0, pz + nz * hw, 0, 1, 0], [px - nx * hw, 0, pz - nz * hw, 0, 1, 0]);
+      if (k < segs) {
+        const v = base + k * 2;
+        indices.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+      }
+    }
+  }
+  return fit({ points, indices }, [], []);
 }
 
 function buildAirHolesMesh(): Mesh {
@@ -287,7 +305,7 @@ let mSmallDisc: Mesh | null = null;
 let mCircleCore: Mesh | null = null;
 let mCircleMid: Mesh | null = null;
 let mCircleOut: Mesh | null = null;
-let mSegBar: Mesh | null = null;
+let mIceVeins: Mesh | null = null;
 let mAirHoles: Mesh | null = null;
 let mMalletFoot: Mesh | null = null;
 let mMalletLower: Mesh | null = null;
@@ -306,7 +324,7 @@ const smallDiscMesh = () => (mSmallDisc ??= buildFlatDisc(12));
 const circleCoreMesh = () => (mCircleCore ??= buildFlatRing(0.136, 0.144, 36));
 const circleMidMesh = () => (mCircleMid ??= buildFlatRing(0.132, 0.148, 36));
 const circleOutMesh = () => (mCircleOut ??= buildFlatRing(0.126, 0.154, 36));
-const segBarMesh = () => (mSegBar ??= buildRoundedSeg());
+const iceVeinsMesh = () => (mIceVeins ??= buildIceVeinsMesh());
 const airHolesMesh = () => (mAirHoles ??= buildAirHolesMesh());
 const malletFootMesh = () => (mMalletFoot ??= lathe([
   [0, 0], [MALLET_R, 0], [MALLET_R, 0.008], [MALLET_R - 0.003, 0.011], [MALLET_R - 0.006, 0.012], [0, 0.012],
@@ -399,19 +417,10 @@ function drawStaticTable(sub: Renderer3D): void {
   }
 
   if (glace) {
-    // Faint white veins and deep trapped air bubbles frozen inside the ice sheet.
+    // Faint curved hairline veins and deep trapped air bubbles frozen inside the ice sheet.
     sub.material('enamel', 0);
-    const softVein = mixColor(pal.surface, pal.iceVein, 0.45);
-    const brightVein = mixColor(pal.surface, pal.iceVein, 0.72);
-    for (let i = 0; i < ICE_VEINS.length; i++) {
-      const v = ICE_VEINS[i];
-      sub.push();
-      sub.translate(v[0], v[5] === 1 ? 0.0011 : 0.0006, v[1]);
-      sub.rotateY(v[4]);
-      sub.scale(v[2], 1, v[3]);
-      sub.mesh(quad, 0, 0, 0, v[5] === 1 ? brightVein : softVein);
-      sub.pop();
-    }
+    const veinCol = mixColor(pal.surface, pal.iceVein, 0.28);
+    sub.mesh(iceVeinsMesh(), 0, 0.0010, 0, veinCol);
     const bubble = smallDiscMesh();
     const softBub = mixColor(pal.surface, pal.iceBubble, 0.50);
     const brightBub = mixColor(pal.surface, pal.iceBubble, 0.80);
@@ -511,45 +520,6 @@ function drawStaticTable(sub: Renderer3D): void {
   }
 }
 
-function drawInlaidDigit(
-  r: Renderer3D, n: number, cx: number, cz: number, rotY: number, h: number,
-  color: Palette['scoreInk'], back: Palette['scoreInk'], glowAmt: number,
-): void {
-  const mask = SEG_MASKS[Math.max(0, Math.min(9, n))];
-  const hw = h * 0.27;
-  const hh = h * 0.45;
-  const segLen = hw * 1.92;
-  const vLen = hh * 0.96;
-  const thick = h * 0.14;
-  const bar = segBarMesh();
-
-  r.push();
-  r.translate(cx, 0, cz);
-  if (rotY !== 0) r.rotateY(rotY);
-  if (glowAmt > 0) r.glow(glowAmt);
-  for (let pass = 0; pass < 2; pass++) {
-    const col = pass === 0 ? back : color;
-    const py = pass === 0 ? 0.0038 : 0.0044;
-    const scaleW = pass === 0 ? thick * 1.48 : thick;
-    const sBit = (bit: number, x: number, z: number, len: number, turn: number) => {
-      if (!(mask & bit)) return;
-      r.push();
-      r.translate(x, py, z);
-      if (turn !== 0) r.rotateY(turn);
-      r.scale(len, 1, scaleW / 0.26);
-      r.mesh(bar, 0, 0, 0, col);
-      r.pop();
-    };
-    sBit(1, 0, -hh, segLen, 0);
-    sBit(2, hw, -hh / 2, vLen, Math.PI / 2);
-    sBit(4, hw, hh / 2, vLen, Math.PI / 2);
-    sBit(8, 0, hh, segLen, 0);
-    sBit(16, -hw, hh / 2, vLen, Math.PI / 2);
-    sBit(32, -hw, -hh / 2, vLen, Math.PI / 2);
-    sBit(64, 0, 0, segLen, 0);
-  }
-  r.pop();
-}
 
 function drawRoundShadow3D(r: Renderer3D, x: number, z: number, radius: number, dark: boolean): void {
   const disc = roundDiscMesh();
@@ -620,7 +590,6 @@ function drawRailShadows(r: Renderer3D, dark: boolean, neon: boolean): void {
 
 export function drawTable3D(r: Renderer3D, camera: Camera, s: MatchState): void {
   const dark = r.theme.dark;
-  const wide = r.width > r.height;
   const pal = paletteOf(s.table, dark);
   const glace = s.table === 'glace';
   const laiton = s.table === 'laiton';
@@ -662,13 +631,6 @@ export function drawTable3D(r: Renderer3D, camera: Camera, s: MatchState): void 
     r.pop();
   }
 
-  // Large inlaid score numerals centred in each half, turned toward each player.
-  const rot0 = wide ? (s.players === 2 ? 0 : Math.PI / 2) : 0;
-  const rot1 = wide ? (s.players === 2 ? Math.PI : Math.PI / 2) : (s.players === 2 ? Math.PI : 0);
-  const numBack = glace ? mixColor(pal.surface, pal.scoreInk, 0.28) : laiton ? pal.plinth : mixColor(pal.surface, pal.scoreInk, 0.24);
-  r.material(laiton ? 'enamel' : 'matte', 0);
-  drawInlaidDigit(r, s.score0, 0, 0.435, rot0, 0.27, pal.scoreInk, numBack, neon ? 0.58 : 0);
-  drawInlaidDigit(r, s.score1, 0, -0.435, rot1, 0.27, pal.scoreInk, numBack, neon ? 0.58 : 0);
 
   // Smooth 0.8 s goal glow: thin glowing slot lip, inner rail pulse strips, and soft mouth halo (no green block).
   const glow0 = goalGlowAmt(s.goalGlow0);

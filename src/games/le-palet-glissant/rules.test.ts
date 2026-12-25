@@ -4,7 +4,7 @@ import {
 } from '../../core/testing';
 import type { Renderer } from '../../gl/types';
 import game from './index';
-import { layoutOf, tableToScreen, VIEW } from './layout';
+import { layoutOf, outerBounds, screenToTable, tableToScreen, VIEW } from './layout';
 import {
   advanceMatch, BASE_MAX_PUCK_SPEED, clampMallet, createMatch, decodeMatch, decodeProgress, encodeMatch,
   GOAL_HALF_W, HL, HW, type LevelId, MALLET_R, maxPuckSpeedOf, PHYS_DT, PUCK_R, type StepEvents, stepPhysics,
@@ -114,20 +114,58 @@ it('allocates no fresh objects per frame and keeps table placement and word size
   expect(freshObjects(rec, (r) => g.render(r))).toEqual([]);
   const sizes = [
     { width: 360, height: 640, wide: false, pixels: 1, minX: 30 },
-    { width: 740, height: 360, wide: true, pixels: 1, minX: 225 },
-    { width: 639, height: 360, wide: true, pixels: 320 / 360, minX: 225 },
-    { width: 576, height: 360, wide: true, pixels: 800 / 360, minX: 100 },
+    { width: 360, height: 360 * (844 / 390), wide: false, pixels: 390 / 360, minX: 30 },
+    { width: 740, height: 360, wide: true, pixels: 1, minX: 135 },
+    { width: 639, height: 360, wide: true, pixels: 320 / 360, minX: 135 },
+    { width: 576, height: 360, wide: true, pixels: 800 / 360, minX: 50 },
   ];
   for (const sz of sizes) {
     const l = layoutOf({ width: sz.width, height: sz.height, wide: sz.wide, over: { left: 0, right: 0 } });
     expect(l.board.x).toBeGreaterThanOrEqual(sz.minX);
-    if (!sz.wide) expect(l.board.height / (sz.height - 122)).toBeGreaterThanOrEqual(0.9);
+    if (!sz.wide && sz.height <= 640) expect(l.board.height / (sz.height - 126)).toBeGreaterThanOrEqual(0.9);
+    for (const is3D of [false, true]) {
+      const [sx, sy] = tableToScreen(l, 0.23, -0.41, is3D);
+      const [wx, wz] = screenToTable(l, sx, sy, is3D);
+      expect(wx).toBeCloseTo(0.23, 6);
+      expect(wz).toBeCloseTo(-0.41, 6);
+    }
     g.fit?.({ width: sz.width, height: sz.height, wide: sz.wide, over: { left: 0, right: 0 } });
     const rr = createRecordingRenderer({ width: sz.width, height: sz.height });
     const r: Renderer = { ...rr, pixels: sz.pixels };
     g.render(r);
     for (const c of rr.calls) if (c.method === 'text') expect(c.args[3] * sz.pixels).toBeGreaterThanOrEqual(12);
   }
+  // Upright 360 x 640: outer rails at least 340 px wide, inside [8..352, 126..630].
+  const u360 = outerBounds(layoutOf({ width: 360, height: 640, wide: false, over: { left: 0, right: 0 } }), true);
+  expect(u360.width).toBeGreaterThanOrEqual(340);
+  expect(u360.x).toBeGreaterThanOrEqual(7.5);
+  expect(u360.x + u360.width).toBeLessThanOrEqual(352.5);
+  expect(u360.y).toBeGreaterThanOrEqual(125.5);
+  expect(u360.y + u360.height).toBeLessThanOrEqual(630.5);
+  // Upright 390 x 844 (scaled to width 360): same side margins and full width.
+  const u390 = outerBounds(layoutOf({ width: 360, height: 360 * (844 / 390), wide: false, over: { left: 0, right: 0 } }), true);
+  expect(u390.width).toBeGreaterThanOrEqual(340);
+  expect(u390.x).toBeGreaterThanOrEqual(7.5);
+  expect(u390.y).toBeGreaterThanOrEqual(125.5);
+  expect(u390.y + u390.height).toBeLessThanOrEqual(360 * (844 / 390) - 9.5);
+  // Flat phone 740 x 360: fills height from 10 to 350 to the right of the left column.
+  const w740 = outerBounds(layoutOf({ width: 740, height: 360, wide: true, over: { left: 135, right: 0 } }), true);
+  expect(w740.x).toBeGreaterThanOrEqual(142.5);
+  expect(w740.x + w740.width).toBeLessThanOrEqual(730.5);
+  expect(w740.y).toBeLessThanOrEqual(11);
+  expect(w740.y + w740.height).toBeGreaterThanOrEqual(349);
+  // Small flat phone 568 x 320 (scaled to height 360 -> W = 639).
+  const w568 = outerBounds(layoutOf({ width: 639, height: 360, wide: true, over: { left: 0, right: 0 } }), true);
+  expect(w568.x).toBeGreaterThanOrEqual(134.5);
+  expect(w568.x + w568.width).toBeLessThanOrEqual(629.5);
+  expect(w568.y).toBeGreaterThanOrEqual(9.5);
+  expect(w568.y + w568.height).toBeLessThanOrEqual(350.5);
+  // Tablet 1280 x 800 (scaled to height 360 -> W = 576): at least 1,000 CSS px wide and centred.
+  const w1280 = outerBounds(layoutOf({ width: 576, height: 360, wide: true, over: { left: 0, right: 0 } }), true);
+  expect(w1280.width * (800 / 360)).toBeGreaterThanOrEqual(1000);
+  expect(w1280.y).toBeGreaterThanOrEqual(83.5);
+  expect(w1280.y + w1280.height).toBeLessThanOrEqual(350.5);
+  expect(Math.abs(w1280.x + w1280.width / 2 - 576 / 2)).toBeLessThanOrEqual(1);
 });
 
 it('meets 3:1 contrast for puck and mallets on every table day and evening', () => {

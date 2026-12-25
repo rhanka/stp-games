@@ -154,16 +154,35 @@ export const paletteOf = (table: TableId, dark: boolean): Palette => (dark ? PAL
 const HEAT_RING: readonly Color[] = [
   [0, 0, 0, 0], hex(0xf5a623), hex(0xf58220), hex(0xe85a1c), hex(0xd93829), hex(0xc92042), hex(0xff3864),
 ];
-const SEG_MASKS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
-const ICE_VEINS_2D: readonly (readonly [number, number, number, number, number])[] = [
-  [-0.36, -0.62, -0.06, -0.34, 0.012],
-  [0.14, -0.72, 0.39, -0.30, 0.009],
-  [-0.41, -0.18, -0.12, 0.14, 0.011],
-  [0.06, -0.12, 0.40, 0.20, 0.010],
-  [-0.34, 0.28, -0.04, 0.56, 0.013],
-  [0.18, 0.36, 0.42, 0.72, 0.009],
-  [-0.22, -0.48, 0.08, -0.52, 0.007],
-  [-0.18, 0.62, 0.14, 0.48, 0.007],
+const DIGIT_TEXTS: readonly string[] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const SCORE_Z = 0.36;
+const SCORE_SCALE = 0.215;
+const SCORE_TEXT_OPT = { align: 'center' as const, baseline: 'middle' as const, weight: 'label' as const };
+const SCORE_INLAY: Readonly<Record<TableId, { day: Color; night: Color }>> = {
+  glace: {
+    day: withAlpha(PALETTES.glace.day.scoreInk, 0.45),
+    night: withAlpha(PALETTES.glace.night.scoreInk, 0.45),
+  },
+  laiton: {
+    day: withAlpha(PALETTES.laiton.day.scoreInk, 0.45),
+    night: withAlpha(PALETTES.laiton.night.scoreInk, 0.45),
+  },
+  neon: {
+    day: withAlpha(PALETTES.neon.day.scoreInk, 0.45),
+    night: withAlpha(PALETTES.neon.night.scoreInk, 0.45),
+  },
+};
+const ICE_VEIN_2D = {
+  day: mixColor(PALETTES.glace.day.surface, PALETTES.glace.day.iceVein, 0.30),
+  night: mixColor(PALETTES.glace.night.surface, PALETTES.glace.night.iceVein, 0.30),
+};
+// Quadratic curves [x0, z0, cx, cz, x1, z1, width] for faint curved veins under the ice.
+const ICE_VEINS_2D: readonly (readonly [number, number, number, number, number, number, number])[] = [
+  [-0.36, -0.66, -0.22, -0.44, -0.08, -0.34, 0.0032],
+  [0.16, -0.70, 0.32, -0.52, 0.39, -0.28, 0.0028],
+  [-0.41, -0.14, -0.26, 0.04, -0.14, 0.16, 0.0030],
+  [0.14, -0.06, 0.28, 0.08, 0.42, 0.16, 0.0026],
+  [-0.33, 0.34, -0.18, 0.50, 0.02, 0.56, 0.0032],
 ];
 const ICE_BUBBLES_2D: readonly (readonly [number, number, number])[] = [
   [-0.31, -0.46, 0.012], [-0.28, -0.44, 0.006], [0.29, -0.54, 0.010],
@@ -182,32 +201,6 @@ const optRS = { radius: 0, stroke: 0 };
 const optS = { stroke: 0 };
 const optTrail = { halo: true as const };
 
-function drawSegLine(
-  r: Renderer, cx: number, cy: number, cos: number, sin: number,
-  x0: number, y0: number, x1: number, y1: number, sw: number, color: Color,
-): void {
-  r.line(cx + x0 * cos - y0 * sin, cy + x0 * sin + y0 * cos, cx + x1 * cos - y1 * sin, cy + x1 * sin + y1 * cos, sw, color);
-}
-
-function drawDigit2D(r: Renderer, n: number, cx: number, cy: number, h: number, angle: number, color: Color, back: Color): void {
-  const mask = SEG_MASKS[Math.max(0, Math.min(9, n))];
-  const hw = h * 0.27;
-  const hh = h * 0.46;
-  const sw = Math.max(3, h * 0.145);
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  for (let pass = 0; pass < 2; pass++) {
-    const col = pass === 0 ? back : color;
-    const w = pass === 0 ? sw * 1.48 : sw;
-    if (mask & 1) drawSegLine(r, cx, cy, cos, sin, -hw, -hh, hw, -hh, w, col);
-    if (mask & 2) drawSegLine(r, cx, cy, cos, sin, hw, -hh, hw, 0, w, col);
-    if (mask & 4) drawSegLine(r, cx, cy, cos, sin, hw, 0, hw, hh, w, col);
-    if (mask & 8) drawSegLine(r, cx, cy, cos, sin, -hw, hh, hw, hh, w, col);
-    if (mask & 16) drawSegLine(r, cx, cy, cos, sin, -hw, 0, -hw, hh, w, col);
-    if (mask & 32) drawSegLine(r, cx, cy, cos, sin, -hw, -hh, -hw, 0, w, col);
-    if (mask & 64) drawSegLine(r, cx, cy, cos, sin, -hw, 0, hw, 0, w, col);
-  }
-}
 
 function drawLineLayered(
   r: Renderer, l: Layout, x0: number, z0: number, x1: number, z1: number, w: number,
@@ -263,12 +256,22 @@ export function drawTable2D(r: Renderer, l: Layout, s: MatchState): void {
     }
   }
   if (glace) {
-    // Faint ice veins and deep air bubbles under the surface.
+    // Faint thin curved veins and deep air bubbles under the surface.
+    const veinCol = r.theme.dark ? ICE_VEIN_2D.night : ICE_VEIN_2D.day;
     for (let i = 0; i < ICE_VEINS_2D.length; i++) {
-      const v = ICE_VEINS_2D[i];
-      const [ax, ay] = tableToScreen(l, v[0], v[1], false);
-      const [bx2, by2] = tableToScreen(l, v[2], v[3], false);
-      r.line(ax, ay, bx2, by2, Math.max(1.5, v[4] * sc), pal.iceVein);
+      const [x0, z0, cx0, cz0, x1, z1, vw] = ICE_VEINS_2D[i];
+      const lineW = Math.max(0.8, vw * sc);
+      let [px, py] = tableToScreen(l, x0, z0, false);
+      for (let k = 1; k <= 6; k++) {
+        const t = k / 6;
+        const mt = 1 - t;
+        const qx = mt * mt * x0 + 2 * mt * t * cx0 + t * t * x1;
+        const qz = mt * mt * z0 + 2 * mt * t * cz0 + t * t * z1;
+        const [nx, ny] = tableToScreen(l, qx, qz, false);
+        r.line(px, py, nx, ny, lineW, veinCol);
+        px = nx;
+        py = ny;
+      }
     }
     for (let i = 0; i < ICE_BUBBLES_2D.length; i++) {
       const bb = ICE_BUBBLES_2D[i];
@@ -340,15 +343,13 @@ export function drawTable2D(r: Renderer, l: Layout, s: MatchState): void {
     }
   }
 
-  // Large inlaid score numerals centred in each half, turned toward each player.
-  const [s0x, s0y] = tableToScreen(l, 0, 0.435, false);
-  const [s1x, s1y] = tableToScreen(l, 0, -0.435, false);
-  const numH = sc * 0.27;
-  const numBack = laiton ? pal.plinth : pal.lineBlur;
-  const a0 = l.wide ? (s.players === 2 ? Math.PI / 2 : 0) : 0;
-  const a1 = l.wide ? (s.players === 2 ? -Math.PI / 2 : 0) : (s.players === 2 ? Math.PI : 0);
-  drawDigit2D(r, s.score0, s0x, s0y, numH, a0, pal.scoreInk, numBack);
-  drawDigit2D(r, s.score1, s1x, s1y, numH, a1, pal.scoreInk, numBack);
+  // Inlaid score numerals centred in each half in the game label font at 45 % strength.
+  const [s0x, s0y] = tableToScreen(l, 0, SCORE_Z, false);
+  const [s1x, s1y] = tableToScreen(l, 0, -SCORE_Z, false);
+  const scoreCol = r.theme.dark ? SCORE_INLAY[s.table].night : SCORE_INLAY[s.table].day;
+  const scoreSize = sc * SCORE_SCALE;
+  r.text(DIGIT_TEXTS[Math.max(0, Math.min(9, s.score0))], s0x, s0y, scoreSize, scoreCol, SCORE_TEXT_OPT);
+  r.text(DIGIT_TEXTS[Math.max(0, Math.min(9, s.score1))], s1x, s1y, scoreSize, scoreCol, SCORE_TEXT_OPT);
 
   // Subtle glass/ice reflection ribbon.
   if (glace || neon) {
@@ -425,6 +426,12 @@ export function drawTable2D(r: Renderer, l: Layout, s: MatchState): void {
 }
 
 export function drawOverlay(r: Renderer, l: Layout, s: MatchState, is3D: boolean): void {
-  // Numerals are inlaid directly onto the table surface in both 2D and 3D views so puck and mallets glide over them.
-  void r; void l; void s; void is3D;
+  // In 2D the numerals are drawn underneath puck and mallets inside drawTable2D.
+  if (!is3D) return;
+  const [s0x, s0y] = tableToScreen(l, 0, SCORE_Z, true);
+  const [s1x, s1y] = tableToScreen(l, 0, -SCORE_Z, true);
+  const scoreCol = r.theme.dark ? SCORE_INLAY[s.table].night : SCORE_INLAY[s.table].day;
+  const scoreSize = l.scale3d * SCORE_SCALE;
+  r.text(DIGIT_TEXTS[Math.max(0, Math.min(9, s.score0))], s0x, s0y, scoreSize, scoreCol, SCORE_TEXT_OPT);
+  r.text(DIGIT_TEXTS[Math.max(0, Math.min(9, s.score1))], s1x, s1y, scoreSize, scoreCol, SCORE_TEXT_OPT);
 }
