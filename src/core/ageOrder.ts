@@ -14,6 +14,7 @@ export const AGE_ORDER: Partial<Record<Age, readonly string[]>> = {
     'solitaire', 'aligne-4', 'sudoku', 'bloc-qui-roule', 'taquin', 'mare', 'renard', 'les-toits-en-vue',
     'solitaire', 'aligne-4', 'sudoku', 'la-suite-en-chemin', 'bloc-qui-roule', 'mare', 'renard', 'les-toits-en-vue',
     'solitaire', 'aligne-4', 'sudoku', 'six-nombres', 'bloc-qui-roule', 'mare', 'renard', 'les-toits-en-vue',
+    'solitaire', 'aligne-4', 'sudoku', 'les-veilleuses', 'bloc-qui-roule', 'mare', 'renard', 'les-toits-en-vue',
     // Beyond the first 24, behind "Tout voir".
     'mot-mystere', 'dernier-pion', 'caisses-au-quai', 'pyramide-de-treize', 'les-collines', 'le-code-des-coquillages', 'tableau-cache', 'les-bassins', 'envahisseurs',
     'serpent', 'un-chat-par-jardin', 'mahjong', 'sur-la-glace', 'balance-du-marche', 'chacun-sa-part',
