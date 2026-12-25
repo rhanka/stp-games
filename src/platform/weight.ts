@@ -185,7 +185,9 @@ function onGround(boxes: Boxes, state: State, hero: Weighted, { tall }: Weight):
   if (moveX(boxes, hero, hero.vx * DT)) { if (Math.abs(hero.vx) > 3) tell(state, 'bump', undefined, Math.abs(hero.vx)); hero.vx = 0; }
   const y = hero.y;
   if (fallTo(boxes, hero, hero.y - 0.02, false, 0.1) === 0) {
-    Object.assign(hero, { y, peak: y, vy: 0, late: 7, h: tall });
+    // The edge is under the body, however it came there: out of the water it can stand with its middle past an edge that it never ran over, and the last one that it knows is far away.
+    const near = hero.w / 2 + 2 * Math.abs(hero.vx) * DT;
+    Object.assign(hero, { y, peak: y, vy: 0, late: 7, h: tall, lip: clamp(hero.lip, hero.x - near, hero.x + near) });
     return act(hero, 'air');
   }
   hero.vy = 0;

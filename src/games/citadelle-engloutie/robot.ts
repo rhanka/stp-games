@@ -53,7 +53,7 @@ export function tooFast(dive: Dive, before: { readonly act: Act; readonly x: num
   const [across, rise] = [Math.abs(x - before.x) * 60, (y - before.y) * 60];
   // On the way up, a jump whose head meets the corner of a stone passes beside it: 0.2 tile at most, in one step, and no speed is left of it (`air` in src/platform/weight.ts).
   const corner = before.act === 'air' && rise > 0 ? 0.2 * 60 : 0;
-  return across > Math.max(side, side2) * 1.01 + corner + 0.01 || Math.abs(vx) > Math.max(side, side2) * 1.01 || rise > Math.max(up, up2) * 1.01 + 0.01 ? `${before.act}, then ${act}: speed ${vx.toFixed(1)}, ${across.toFixed(1)} to a side and ${rise.toFixed(1)} up, at ${before.x.toFixed(2)},${before.y.toFixed(2)}` : null;
+  return across > Math.max(side, side2) * 1.01 + corner + 0.01 || Math.abs(vx) > Math.max(side, side2) * 1.01 || rise > Math.max(up, up2) * 1.01 + 0.01 ? `${before.act}, then ${act}: last edge ${diverOf(state).lip.toFixed(2)}, speed ${vx.toFixed(1)}, ${across.toFixed(1)} to a side and ${rise.toFixed(1)} up, at ${before.x.toFixed(2)},${before.y.toFixed(2)}` : null;
 }
 
 /** She waits for the next moment of the tide that counts as another place. */

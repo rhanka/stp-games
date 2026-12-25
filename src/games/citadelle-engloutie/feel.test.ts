@@ -103,3 +103,16 @@ it('goes forwards in a late jump too when she has landed with her middle already
   }
   expect(over).toBeGreaterThan(0);
 });
+it('goes forwards in a late jump when the water has laid her past an edge, far from the last one that she ran over', () => {
+  for (const past of [0.02, 0.1, 0.2]) {
+    const dive = field('vif');
+    until(dive, { x: 1 }, ({ hero }) => hero.x > 10);
+    // As the sea leaves her when it goes down: standing, her middle over nothing, at the speed of a swimmer or more.
+    Object.assign(dive.state.hero, { x: 20 + past, vx: 4.2, lip: 3 });
+    expect(actOf(dive.state)).toBe('stand');
+    until(dive, { x: 1 }, (state) => actOf(state) === 'air', 60);
+    until(dive, { x: 1, jump: true }, () => false, 1);
+    expect(dive.state.events.map(({ type }) => type)).toContain('jump');
+    expect([dive.state.hero.vx > dive.weight.run * 0.8, dive.state.hero.vx < dive.weight.run * 1.01], `past the edge by ${past}: ${dive.state.hero.vx}`).toEqual([true, true]);
+  }
+});
