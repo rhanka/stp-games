@@ -218,6 +218,8 @@ export interface Tally {
   lanterns: number;
   /** Blocks of ice that began to crack. */
   cracks: number;
+  /** Those that went, near enough to be seen. */
+  broken: number;
   nears: number;
   springs: number;
   flights: number;
@@ -254,6 +256,8 @@ export interface World {
   flight: Flight | null;
   giant: Giant | null;
   readonly thrown: Thrown[];
+  /** The blocks of ice that crack: their row, and when they go. */
+  readonly breaking: { row: number; at: number }[];
   /** From which row on the next kite and the next seed can come. */
   readonly rare: { kite: number; seed: number; sown: number };
   /** How many of the obstacles of this world have been met: each comes alone the first time. */
@@ -910,10 +914,11 @@ export function createWorld(random: () => number, pace: Pace, course: Course = {
     flight: null,
     giant: mode === 'geant' ? { left: GIANT.round, time: GIANT.round, leaving: false } : null,
     thrown: [],
+    breaking: [],
     rare: { kite: KITES.first, seed: SEEDS.first, sown: -SEEDS.around },
     met: 0,
     best: 0,
-    tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
+    tally: { hops: 0, landings: 0, lanterns: 0, cracks: 0, broken: 0, nears: 0, springs: 0, flights: 0, sky: 0, giants: 0, tossed: 0, flown: 0 },
     gathered: new Set(),
     end: null,
   };
@@ -1111,6 +1116,7 @@ function settle(world: World, landing: boolean): void {
       // It carries for `hot` seconds more, whether the hero stays or not.
       row.items = row.items.map((item) => (item === log ? { ...item, dive: { period: FOREVER, at: world.time, under: FOREVER - trap.hot } } : item));
       world.tally.cracks++;
+      world.breaking.push({ row: hog.row, at: world.time + trap.hot });
     }
     if (landing) {
       // A landing just past the end of the log is pulled onto it.
@@ -1226,6 +1232,13 @@ export function stepWorld(world: World, dt: number): void {
     return;
   }
   world.time += dt;
+  const { breaking } = world;
+  for (let i = breaking.length - 1; i >= 0; i--) {
+    if (breaking[i].at > world.time) continue;
+    // Three rows behind the hero are always on the screen.
+    if (Math.abs(breaking[i].row - hog.row) <= 3) world.tally.broken++;
+    breaking.splice(i, 1);
+  }
   if (world.flight) {
     soar(world, world.flight, dt);
     return;

@@ -447,9 +447,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
   const drawFoot = (r3: Renderer3D, shade: Built['shade'], glow: number, x: number, y: number, z: number) => {
     if (shade[0] > 0) cast(r3, x, y, z, shade[0], shade[1], shade[2]);
     if (glow <= 0) return;
-    // A slow device draws one square of light, in big pixels: a disc has five times more triangles.
+    // A slow device draws squares of light, in big pixels: a disc has five times more triangles.
     if (isSpare(-z)) {
       lay(r3, x, y + 0.01, z, glow * 1.7, 0.012, glow * 1.7, tones.glow);
+      if (!isPlain(-z)) lay(r3, x, y + 0.02, z, glow * 0.94, 0.012, glow * 0.94, tones.glow);
       return;
     }
     r3.cylinder(x, y + 0.01, z, glow, 0.012, tones.glow);
@@ -567,6 +568,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     if (row.trap) {
       // What gl3d/hazards.ts draws is counted at its most.
       sum += 14 * 12 * Math.max(1, row.trap.cells.length / 2) + (own?.weights[level] ?? 0) * (row.trap.kind === 'sheets' ? 3 : row.trap.cells.length);
+      // Every thin block can crack at the same time, with all its lines and splinters.
+      if (row.trap.kind === 'cracks') sum = 12 * 13 * row.items.length;
       if (row.trap.kind === 'gates' || (isWalled(row.trap) && row.trap.cells.length > 0)) sum += (models.wall?.weights[level] ?? 0) * COLUMNS;
     }
     for (let i = 0; i < row.items.length; i++) {

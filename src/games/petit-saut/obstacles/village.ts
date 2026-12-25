@@ -27,10 +27,11 @@ const gusts: Obstacle = {
 const LINES = [[0, 0.4, 0.92, 0.09], [-0.42, 0, 0.08, 0.88], [0.42, 0.04, 0.08, 0.8], [0, 0, 0.5, 0.07], [0.22, 0.17, 0.07, 0.36], [-0.2, -0.18, 0.07, 0.38], [-0.3, 0.2, 0.3, 0.07], [0.28, -0.24, 0.32, 0.07], [-0.02, 0.32, 0.07, 0.24]] as const;
 /** What is left of it on the water. */
 const BITS = [[-0.34, -0.28, 0.16, 0.12], [0.36, 0.3, 0.14, 0.16], [0.3, -0.34, 0.1, 0.1]] as const;
-/** Each block: thick, or how far it is broken, from 0 to 1. */
+const clamp = (broken: number) => Math.min(1, Math.max(0.001, broken));
+/** Each block: thick, or how far it is broken, from 0 to 1. The first crack comes with the step, on the same picture as its sound. */
 const eachBlock = <T extends Solid | Flat>(row: T, draw: (row: T, x: number, thick: boolean, broken: number) => void) => {
   const { lane, trap, world: { time }, tools: { OFF, isThick } } = row;
-  for (const item of lane.items) draw(row, item.at - OFF, isThick(trap, item), item.dive ? Math.min(1, (time - item.dive.at) / trap.hot) : 0);
+  for (const item of lane.items) draw(row, item.at - OFF, isThick(trap, item), item.dive ? clamp((time - item.dive.at) / trap.hot) : 0);
 };
 const cracks: Obstacle = {
   solid: (row) => eachBlock(row, ({ r3, world: { time }, z, still, tones: { colorOf } }, x, thick, broken) => {
