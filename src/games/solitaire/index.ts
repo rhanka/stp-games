@@ -15,7 +15,7 @@ import {
 } from './rules';
 import { texts } from './texts';
 import { type Button, drawButtons, drawScene, flown, type Flight, type Scene } from './view';
-import { createView3D, type View3D } from './view3d';
+import { createView3D, type Skin, type View3D } from './view3d';
 
 const meta: GameMeta = {
   id: 'solitaire',
@@ -30,6 +30,7 @@ const meta: GameMeta = {
   energy: 'calm',
   view: VIEW,
   wide: WIDE,
+  skins: { option: 'decor', only: ['lampe'] },
   // A pastime: there is some planning, but the deal decides much of the round.
   educational: false,
   options: [
@@ -44,6 +45,12 @@ const meta: GameMeta = {
       label: texts.deal.label,
       choices: [{ value: 'hasard', label: texts.deal.chance }, { value: 'gagnable', label: texts.deal.winnable }],
       default: 'hasard',
+    },
+    {
+      id: 'decor',
+      label: texts.set.label,
+      choices: [{ value: 'classique', label: texts.set.classic }, { value: 'lampe', label: texts.set.real, ages: ['15'] }],
+      default: 'classique',
     },
     {
       id: 'vue',
@@ -129,7 +136,7 @@ export function createGame(ctx: GameContext): GameInstance & { solid: View3D } {
     scene: () => shownScene(),
     held: () => (gesture?.source && gesture.dragging ? { cards: cardsAt(state, gesture.source), finger: gesture } : null),
     get showsHelp() { return clock < 60 && history.length === 0; },
-  });
+  }, ctx.skin as Skin | undefined);
   if (ctx.options.vue === '2d') solid.camera.show('2d', true);
   const inFlat = () => solid.camera.shown.peek() === '2d';
   const layout = () => (inFlat() ? plan.layout : solid.inside.room.layout);
