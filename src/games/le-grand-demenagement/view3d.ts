@@ -8,8 +8,8 @@ import { BOTTOM, CARD, LEFT, PITCH } from '../../patience/table';
 import type { Setting } from '../../patience/view3d';
 import { C } from './view';
 
-const WARM_DAY = { ...NIGHT, key: { ...NIGHT.key, color: [1.08, 1.0, 0.88] as const }, sky: [0.72, 0.64, 0.52] as const };
-const WARM_EVENING = { ...NIGHT, key: { ...NIGHT.key, color: [1.02, 0.84, 0.64] as const }, sky: [0.66, 0.54, 0.44] as const };
+const WARM_DAY = { ...NIGHT, key: { ...NIGHT.key, color: [0.64, 0.59, 0.52] as const }, sky: [0.72, 0.64, 0.52] as const };
+const WARM_EVENING = { ...NIGHT, key: { ...NIGHT.key, color: [0.52, 0.43, 0.34] as const }, sky: [0.76, 0.62, 0.51] as const };
 const FLOOR = -0.07;
 
 function look({ dark }: Theme, { columns, rows }: BoardSize): SceneLook {

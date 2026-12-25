@@ -1,4 +1,4 @@
-/** Seven columns with hidden cards under columns 2 to 7, no stock: any face-up card carries every card resting on it, in order or not. */
+/** Seven columns with hidden cards under columns 1 to 6, no stock: any face-up card carries every card resting on it, in order or not. */
 import { type Card, cardOf, isRed, KING, rankOf, SUITS, suitOf } from '../../patience/cards';
 import { moved, type Rules, type State, type Step, topOf } from '../../patience/rules';
 
@@ -47,9 +47,10 @@ export const rules: Rules = {
     let next = 0;
     for (let col = 0; col < COLUMNS; col++) {
       const pile = FIRST_COLUMN + col;
-      const open = col === 0 ? 1 : 5;
-      down[pile] = col;
-      for (let j = 0; j < col + open; j++) piles[pile].push(cards[next++]);
+      const hidden = COLUMNS - 1 - col;
+      const open = hidden === 0 ? 1 : 5;
+      down[pile] = hidden;
+      for (let j = 0; j < hidden + open; j++) piles[pile].push(cards[next++]);
     }
     return { piles, down, again: 0 };
   },

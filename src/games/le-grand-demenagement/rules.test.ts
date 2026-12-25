@@ -17,10 +17,10 @@ const NONE = '-/-/-/-';
 const [A, B, C] = [FIRST_COLUMN, FIRST_COLUMN + 1, FIRST_COLUMN + 2];
 
 describe('Le grand déménagement rules', () => {
-  it('deals all 52 cards in seven columns with hidden cards under columns 2 to 7 and no stock', () => {
+  it('deals all 52 cards in seven columns with hidden cards under columns 1 to 6 and no stock', () => {
     const state = rules.deal(packOf(7), 0);
-    expect(state.piles.map((pile) => pile.length)).toEqual([...Array(FAMILIES).fill(0), 1, 6, 7, 8, 9, 10, 11]);
-    expect(state.down).toEqual([...Array(FAMILIES).fill(0), 0, 1, 2, 3, 4, 5, 6]);
+    expect(state.piles.map((pile) => pile.length)).toEqual([...Array(FAMILIES).fill(0), 11, 10, 9, 8, 7, 6, 1]);
+    expect(state.down).toEqual([...Array(FAMILIES).fill(0), 6, 5, 4, 3, 2, 1, 0]);
     expect(state.again).toBe(0);
     expect(new Set(state.piles.flat()).size).toBe(52);
   });
