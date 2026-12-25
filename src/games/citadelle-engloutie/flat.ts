@@ -10,6 +10,7 @@ import { faint, GOAL, INK, tone } from './theme';
 import { across, down, type Size } from './over';
 import type { Neighbours } from './view3d';
 import { HELD } from './waterworks3d';
+import { spray, vents } from './spray';
 
 export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing, size: Size, landing: Landing | null, still: boolean, { above, below }: Neighbours = {}, cues?: Cues): void {
   const { level, room } = dive;
@@ -52,6 +53,7 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
   }
   // The line of the tide in the stone. Its gauge is drawn over both views.
   if (sea > 0) for (const x of [0, level.width - 1]) rect(x, sea - 0.12, 1, 0.12, INK.outline);
+  if (room.jets) vents(room.jets, line);
   const { door } = room;
   if (door) {
     // The mark in the wall of the basin says how deep the water has to be; the chain says what it lifts.
@@ -127,13 +129,20 @@ export function drawFlat(r: Renderer, dive: Dive, state: State, framing: Framing
       for (const side of [-1, 1]) stroke(x, y, x + side * 0.38, y - way * 0.36, 0.1, INK.foam);
     }
   }
-  if (diver.act === 'hurt' && !still && diver.since % 10 < 4) return;
+  const stream = () => {
+    if (room.jets) spray(room.jets, state.steps, sea, time, line, (x, y, radius) => {
+      r.circle(px(x), py(y), radius * tile, INK.outline);
+      r.circle(px(x), py(y), radius * tile, INK.jet, { stroke: 0.065 * tile });
+    });
+  };
+  if (diver.act === 'hurt' && !still && diver.since % 10 < 4) return stream();
   const pose = poseOf(diver, still);
   const at = ([x, y]: Point): Point => {
     const [cos, sin] = [Math.cos(pose.spin), Math.sin(pose.spin)];
     return [diver.x + diver.face * (x * cos + (y - 0.42) * sin), diver.y + 0.42 + (y - 0.42) * cos - x * sin];
   };
   drawDiver(pose, (from, to, wide, color) => { const [a, b] = [at(from), at(to)]; line(a[0], a[1], b[0], b[1], wide, color); for (const [x, y] of [a, b]) r.circle(px(x), py(y), (wide * tile) / 2, color); });
+  stream();
 }
 
 type Bone = (from: Point, to: Point, wide: number, color: Color) => void;

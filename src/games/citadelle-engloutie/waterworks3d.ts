@@ -7,6 +7,7 @@ import { type Level, type State, TILE, tileAt } from '../../platform';
 import type { Cues } from './cues';
 import { type Dive, diverOf, seaOf, surfaceOf } from './dive';
 import { BACK, ball, chance, FRONT, WINDOW, windowAt } from './ruin3d';
+import { LIGHT, spray, vents } from './spray';
 import { BRASS, faint, GOAL, INK, tone, VEIL } from './theme';
 
 /** The spines of the urchins are dark, to be read on the pale stone; a pink line behind each of them has a light of its own, and is read before the water and in the dark. */
@@ -114,6 +115,24 @@ export function drawWaterworks(r: Renderer3D, { dive, state, time, still, detail
   const diver = diverOf(state);
   const { pools } = room.waters;
   const sea = seaOf(dive, steps);
+  if (room.jets) {
+    // The wet stone sits against the back wall. The stream clears the water skin and the diver, even where they meet.
+    const stroke = (z: number) => (x: number, y: number, end: number, top: number, width: number, color: Color) => {
+      r.push();
+      r.translate((x + end) / 2, (y + top) / 2, z + (color === INK.jet ? 0.04 : color === INK.waterDeep || (z < 0 && color === INK.outline) ? 0.08 : 0));
+      r.rotateZ(Math.atan2(top - y, end - x));
+      if (color === INK.jet) r.glow(LIGHT);
+      r.box(0, 0, 0, Math.hypot(end - x, top - y), width, 0.03, color, 0);
+      r.pop();
+    };
+    vents(room.jets, stroke(-1.25));
+    spray(room.jets, steps, sea, time, stroke(FRONT + 0.05), (x, y, radius) => {
+      r.push(); r.translate(x, y, FRONT + 0.06); r.rotateX(Math.PI / 2);
+      r.push(); r.glow(LIGHT); r.cylinder(0, 0, 0, radius, 0.04, INK.jet); r.pop();
+      r.cylinder(0, 0.03, 0, radius - 0.065, 0.03, INK.outline);
+      r.pop();
+    });
+  }
   pools.forEach((pool, i) => {
     const top = pool.y + state.own[i] / pool.w;
     if (top - pool.y > 0.03 && top > sea) water(r, pool.x, pool.w, pool.y, top, time, detail, hero);
