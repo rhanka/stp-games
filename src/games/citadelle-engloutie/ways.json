@@ -1,0 +1,17 @@
+{
+ "bassins": {
+  "calme": "R28 Rj1 R40 n25 L28 Lj1 L40 rj1 r30 nx1 n240 L24 l59",
+  "normal": "R28 Rj1 R40 n25 L28 Lj1 L40 rj1 r30 nx1 n240 L24 l59",
+  "vif": "r24 lj1 l30 n32 R28 Rj1 R40 nx1 n240 lj1 l30 n16 l24 n24"
+ },
+ "dalles": {
+  "calme": "R40 L12 R28 Rj1 R40 n27 R12 nx1 n240 L12 n30 lj1 l30 n37 R12 n68 l75",
+  "normal": "R40 L12 R28 Rj1 R40 n27 R12 nx1 n240 L12 n30 lj1 l30 n37 R12 n68 l75",
+  "vif": "R28 Rj1 R40 n19 nu40 n19 r24 nx1 n240 L40 n67 l24 L28 Lj1 L31"
+ },
+ "puits": {
+  "calme": "n2400 R28 Rj1 R40 n27 R40 l90 r270 l90 r90 L28 Lj1 L40 l180 n275 Ld40 r90 L28 Lj1 L40 r180 L80 r90 l180 r90 n60 r180",
+  "normal": "n1200 Rd40 R28 Rj1 R40 n17 l24 r90 l24 L28 Lj1 L40 l90 r90 R28 Rj1 R40 L12 n1206 R12 nu40 R12 n30 r90 n22",
+  "vif": "r24 R28 Rj1 R40 n1107 l90 rj1 r210 l24 rj1 r30 n14 L28 Lj1 L40 r90 L40 nj1 n40 r90 L12 n30 L12 n30 L12 n30 r90 n6"
+ }
+}

@@ -190,8 +190,9 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
     const whole = explore(where, { clock, every, settles, homes, starts: [from], start: from.steps, most, first: true });
     if (!whole.won) return Infinity;
     trail.length = 0;
-    for (let node: Node | null = [...whole.nodes.values()].find(({ state }) => state.won)!.parent; node; node = node.parent) trail.push([exactOf(node.state), node.state.steps]);
-    return learn(Math.round(whole.seconds * 60), 0);
+    const end = Math.round(whole.seconds * 60);
+    for (let node: Node | null = [...whole.nodes.values()].find(({ state }) => state.won && state.steps === end)!.parent; node; node = node.parent) trail.push([exactOf(node.state), node.state.steps]);
+    return learn(end, 0);
   };
   return {
     won: !!best, seconds: (best?.state.steps ?? 0) / 60, run, origin, reached, hurts, states: nodes.size, nodes,
@@ -206,7 +207,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
       // A place where others begin is proved in the part of one of them, and is played itself only when one of them is lost.
       const inner = new Set([...nodes.values()].map(({ parent }) => parent));
       const need = new Set<Node>();
-      const all = Math.ceil([...nodes.values()].filter((one) => !one.state.won && !inner.has(one)).length / of);
+      const total = Math.ceil([...nodes.values()].filter((one) => !one.state.won && !inner.has(one)).length / of);
       // The last ones first: what a place has led to comes after it.
       for (const [key, node] of [...nodes].reverse()) {
         let left = node.state.won ? 0 : lefts.get(node);
@@ -214,7 +215,7 @@ export function explore(dive: Dive, { uses = true, clock = false, start = 0, mos
           if (inner.has(node) ? !need.has(node) : count++ % of !== mine) continue;
           played++;
           // A pause too, or nothing of it would be written when the runner is stopped.
-          if (tell && played % 200 === 0) { tell(`${played} of ${all} played, ${lost.length} without a way out, ${work.met} ended in a state that was proved, ${work.looked} searched, ${work.whole} from end to end,`); await new Promise((done) => { setTimeout(done, 5); }); }
+          if (tell && played % 200 === 0) { tell(`${played} of ${total} played, ${lost.length} without a way out, ${work.met} ended in a state that was proved, ${work.looked} searched, ${work.whole} from end to end,`); await new Promise((done) => { setTimeout(done, 5); }); }
           left = play(node.state, known);
           if (left === Infinity) { lost.push(key); if (node.parent) need.add(node.parent); continue; }
         }

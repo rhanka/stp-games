@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { type Input, type State } from '../../platform';
 import { type BodyName, createDive, diverOf, enterRoom, isDrowned, landingOf, momentOf, PACES, type Pace, seaOf, stepDive, surfaceOf } from './dive';
-import { explore, readWay } from './robot';
+import { explore, follow, readWay, written } from './robot';
+import ways from './ways.json';
 import { ROOMS } from './deeper';
 import type { RoomId } from './rooms';
 
 const roomOf = (id: RoomId) => ROOMS.find((room) => room.id === id)!;
 /** The body of the game; the other one is only in feel.test.ts. */
 const names: readonly BodyName[] = ['vif'];
-/** The others take a minute, or need the sea: proofs/. */
-const all = ROOMS.filter(({ id }) => id === 'seuil' || id === 'bassins').flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
+/** The others take minutes: proofs/. */
+const all = ROOMS.filter(({ dry }) => dry).flatMap((room) => names.map((body) => ({ id: room.id, room, body })));
 
 it.each(all)('$id can be finished by the body "$body", locks her nowhere, and gives everything', ({ id, room, body }) => {
   const dive = createDive(room, body);
-  const found = explore(dive, { homes: id === 'bassins' });
+  const found = explore(dive);
   console.log(`${id} ${body}: ${found.seconds.toFixed(1)} s, ${found.states} places, locked ${found.locked.length} ${found.locked.slice(0, 5).join(' | ')}, blows at ${[...found.hurts].slice(0, 12).join(' ')}`);
+  console.log(`WAY ${id} ${written(found.run)}`);
   expect(found.won).toBe(true);
   expect(found.locked.length).toBe(0);
   expect(dive.level.marks.filter(({ name }, i) => (name === 'piece' || name === 'lamp' || name === 'exit') && !found.reached.has(i))).toEqual([]);
@@ -56,6 +58,16 @@ it('is lifted by the sea that comes back, without harm, up to the vault, and the
   expect(isDrowned(dive, dive.state)).toBe(true);
 });
 
+/** The lesson of the room, from anywhere on the left once the sea is low: up to the wheel, then over the water to the door. */
+const throughTheBasins = (dive: ReturnType<typeof createDive>) => {
+  play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 5);
+  play(dive, { x: -0.5 }, 80, ({ hero }) => hero.x < 6.8);
+  play(dive, { x: 0, use: true }, 1);
+  play(dive, { x: 0 }, 330);
+  play(dive, { x: 0.5 }, 400, ({ won }) => won);
+  play(dive, { x: 1 }, 600, ({ won }) => won);
+};
+
 it('covers the urchins with the water of the other basin, and gives it back', () => {
   const dive = createDive(roomOf('bassins'), 'vif');
   play(dive, { x: 1 }, 400, (state) => diverOf(state).act === 'stand' && state.hero.x > 5);
@@ -83,8 +95,6 @@ describe.each((Object.keys(PACES) as Pace[]).flatMap((pace) => ROOMS.filter(({ d
 });
 
 it('comes back from urchins where the sea has laid her down, is not stung again, and finds a way out', () => {
-  const dry = createDive(roomOf('bassins'), 'vif');
-  const found = explore(dry, { settles: true, homes: true });
   for (const x of [8.3, 10.19, 12.48]) {
     const dive = enterRoom(roomOf('bassins'), 'calme');
     // Over this very place, against her own speed, until the sea that goes out lays her down there.
@@ -98,7 +108,8 @@ it('comes back from urchins where the sea has laid her down, is not stung again,
     expect(Math.abs(blows[0] - x), `where she is laid down for ${x}`).toBeLessThan(0.35);
     expect(blows, `blows for ${x}`).toHaveLength(1);
     expect(diverOf(dive.state).act).toBe('stand');
-    expect(found.replay(dry, dive.state), `a way out after ${x}`).toBeLessThan(Infinity);
+    throughTheBasins(dive);
+    expect(dive.state.won, `a way out after ${x}`).toBe(true);
   }
 }, 60_000);
 
@@ -113,6 +124,14 @@ const against = (dive: ReturnType<typeof createDive>, input: (state: State, blow
   }
   return { far, blows, acts };
 };
+// The ways that the long proofs find (paces.ts): to play them again takes no time. A change of a room or of a movement can close one: then the long proofs give another.
+it.each(Object.entries(ways).flatMap(([id, paces]) => Object.entries(paces).map(([pace, way]) => ({ id: id as RoomId, pace: pace as Pace, way }))))('$id has a way out that is known, at the pace "$pace"', ({ id, pace, way }) => {
+  expect(follow(enterRoom(roomOf(id), pace), way)).toBeLessThan(Infinity);
+});
+it('knows a way for each room with a sea, at each pace', () => {
+  expect(Object.entries(ways).map(([id, paces]) => [id, Object.keys(paces)])).toEqual(ROOMS.filter(({ dry }) => !dry).map(({ id }) => [id, Object.keys(PACES)]));
+});
+
 describe('the shut door, at the edge of the basin', () => {
   it.each(Object.keys(PACES) as Pace[])('lets down whoever swims against it while the sea goes out, stung once and brought back to the left, at the pace "%s"', (pace) => {
     const dive = enterRoom(roomOf('bassins'), pace);
