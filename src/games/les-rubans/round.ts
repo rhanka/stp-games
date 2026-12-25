@@ -110,9 +110,9 @@ export function create(ctx: GameContext): GameInstance {
   function save() {
     if (outcome.peek() || marks.done(level)) return;
     const previous = hand && moved() ? [...history, hand.before] : history;
-    if (previous.length || paths.some(line => line.length) || saves.peek() || level !== next) {
+    if (previous.length || paths.some(line => line.length) || level !== next) {
       saves.value = JSON.stringify([levels[level], paths, previous.slice(-50)]);
-    }
+    } else saves.value = '';
   }
   save();
 

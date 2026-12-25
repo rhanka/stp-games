@@ -71,7 +71,7 @@ for (const vue of ['2d', '3d']) {
     press(round, 'right');
     expect(round.status.value).toContain(fr.joined);
     press(round, 'secondary');
-    expect(saved(round)[2]).toEqual([]);
+    expect(round.saves!.value).toBe('');
     let at = 7;
     function go(to: number) {
       while (at % 5 !== to % 5) {
@@ -240,6 +240,21 @@ it('lifts the button on slide off and forgets the press on resize', () => {
   round.fit!({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
   round.input({ type: 'pointer', phase: 'up', x, y });
   expect(round.status.value).toBe(fr.start);
+});
+
+it('removes Resume when the first stroke is undone', () => {
+  const store = createSaved(() => { throw new Error('memory only'); });
+  const session = createSession(game, { seed: () => 1 });
+  const stop = followSaved(session, game.meta.id, store);
+  session.start({ vue: '2d' });
+  for (const action of ['down', 'primary', 'right', 'primary'] as const) {
+    session.input({ type: 'action', action, phase: 'down' });
+  }
+  expect(store.of(game.meta.id).round).toBeDefined();
+  session.input({ type: 'action', action: 'secondary', phase: 'down' });
+  expect(store.of(game.meta.id).round).toBeUndefined();
+  stop();
+  session.stop();
 });
 
 it('ends on release and clears the shell resume entry without a tick', () => {
