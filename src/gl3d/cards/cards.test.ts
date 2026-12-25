@@ -101,6 +101,16 @@ describe('cast', () => {
     expect(frame(['back'])).toBe(first + 3);
     expect(frame(['back'])).toBe(first + 3);
   });
+
+  it('draws the shadows again when a table is set anew, even if nothing moves on it', () => {
+    const shown = (z: number) => {
+      const cast = createCast(LOOK);
+      cast.add('back', createPose({ z }));
+      cast.end();
+      return (cast.look as { shadows: number }).shadows;
+    };
+    expect(shown(1)).not.toBe(shown(0));
+  });
 });
 
 describe('motion', () => {
