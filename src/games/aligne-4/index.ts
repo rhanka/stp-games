@@ -10,7 +10,7 @@ import { COLUMNS, drop, emptyBoard, isFull, landingRow, opponent, winningCells, 
 import { texts } from './texts';
 import { replay, tutorial } from './tutorial';
 import { CELL, centreY, columnAt, drawFlat, type Scene, TOP, VIEW } from './view';
-import { createView3D } from './view3d';
+import { type Skin, createView3D } from './view3d';
 
 const CELEBRATION = 0.9; // seconds between the last move and the end of the round
 
@@ -125,7 +125,7 @@ function create(ctx: GameContext): GameInstance {
     shown.fresh = !board.some((cell) => cell !== 0);
     return shown;
   };
-  const solid = createView3D(scene);
+  const solid = createView3D(scene, ctx.skin as Skin | undefined);
   if (ctx.options.vue === '2d') solid.camera.show('2d', true);
   const { camera } = solid;
   const in3D = () => camera.shown.peek() !== '2d';
@@ -214,6 +214,7 @@ const module: GameModule = {
     players: '1-2',
     hands: 'one',
     view: VIEW,
+    skins: { option: 'decor', only: ['salon'] },
     options: [
       {
         id: 'mode',
@@ -231,6 +232,12 @@ const module: GameModule = {
         ],
         default: 'facile',
         when: { option: 'mode', value: 'ordinateur' },
+      },
+      {
+        id: 'decor',
+        label: texts.set.label,
+        choices: [{ value: 'classique', label: texts.set.classic }, { value: 'salon', label: texts.set.real, ages: ['15'] }],
+        default: 'classique',
       },
       {
         id: 'vue',

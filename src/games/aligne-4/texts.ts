@@ -19,6 +19,7 @@ export const fr = {
   opponent: { label: 'Adversaire', computer: 'L’ordinateur', two: 'À deux sur cet appareil' },
   level: { label: 'Niveau de l’ordinateur', easy: 'Facile', medium: 'Moyen', hard: 'Difficile' },
   view: 'Vue',
+  set: { label: 'Décor', classic: 'Grille bleue', real: 'Noyer et ivoire' },
 
   tutorial: {
     drop: ['Touche une colonne : le jeton tombe tout en bas.', 'Au clavier : flèches gauche et droite, puis Entrée.'],
@@ -55,6 +56,7 @@ export const en: typeof fr = {
   opponent: { label: 'Opponent', computer: 'The computer', two: 'Two players, one device' },
   level: { label: 'Computer level', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   view: 'View',
+  set: { label: 'Look', classic: 'Blue grid', real: 'Walnut and ivory' },
 
   tutorial: {
     drop: ['Tap a column: the disc falls to the bottom.', 'With the keyboard: left and right arrows, then Enter.'],

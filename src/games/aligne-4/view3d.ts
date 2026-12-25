@@ -11,6 +11,8 @@ import { type SeatColors, createArc, createHelp, seatColors } from '../../gl3d/b
 import type { Orbit } from '../../gl3d/orbit';
 import { project } from '../../gl3d/picking';
 import { SIGNAL, WOODS } from '../../gl3d/places/table';
+import type { Material } from '../../gl3d/materials';
+import type { Stuff } from '../../gl3d/stuffs';
 import type { MutableVec3, Renderer3D, SceneLook } from '../../gl3d/types';
 import { DEPTH, DISCS, type DiscColors, HEAD, RADIUS, SIDE, drawDisc3D, drawGrid } from './pieces3d';
 import { COLUMNS, ROWS, type Player } from './rules';
@@ -46,16 +48,30 @@ export const FRAME: Color = [0.12, 0.34, 0.58, 1];
 const POST = 0.19;
 export const SLIT: Color = [0.03, 0.07, 0.13, 1];
 
+/** Another table: a file of `parts/`. The rules, the marks and the shape of the discs are those of the game. */
+export interface Skin {
+  readonly discs: Readonly<Record<Player, DiscColors>>;
+  /** Of the discs. */
+  readonly material: Material;
+  readonly grid: Stuff;
+  /** What is seen in an empty hole. */
+  readonly hollow: Color;
+  /** On the table, `back` behind the middle of the grid. `disc` draws one, standing, its middle on the origin. */
+  things(r3: Renderer3D, back: number, disc: (player: Player) => void): void;
+  lookOf(look: SceneLook): SceneLook;
+}
+
 interface Colors extends SeatColors {
   look: SceneLook;
   faded: Readonly<Record<Player, DiscColors>>;
 }
 
-const fade = ({ body, mark }: DiscColors): DiscColors => ({ body: mix(body, SLIT, 0.5), mark: mix(mark, SLIT, 0.5) });
+const fade = ({ body, mark, line }: DiscColors): DiscColors => ({ body: mix(body, SLIT, 0.5), mark: mix(mark, SLIT, 0.5), line: line && mix(line, SLIT, 0.5) });
 
-function createColors(theme: Theme, camera: BoardCamera): Colors {
+function createColors(theme: Theme, camera: BoardCamera, skin?: Skin): Colors {
   const seat = seatColors(theme, camera, SIZE, VIEW.width);
-  return { ...seat, look: { ...seat.look, light: LIGHT, stage: STAGE }, faded: { 1: fade(DISCS[1]), 2: fade(DISCS[2]) } };
+  const discs = skin?.discs ?? DISCS;
+  return { ...seat, look: { ...skin?.lookOf(seat.look) ?? seat.look, light: LIGHT, stage: STAGE }, faded: { 1: fade(discs[1]), 2: fade(discs[2]) } };
 }
 
 export interface View3D {
@@ -75,7 +91,9 @@ export interface View3D {
   drawOver(r: Renderer): void;
 }
 
-export function createView3D(sceneNow: () => Scene): View3D {
+export function createView3D(sceneNow: () => Scene, skin?: Skin): View3D {
+  const discs = skin?.discs ?? DISCS;
+  const things = skin && ((r3: Renderer3D, back: number) => skin.things(r3, back, (player) => drawDisc3D(r3, player, discs[player], skin.material)));
   const camera = createSeatedCamera(VIEW, SIZE, {
     fit: FIT,
     pitch: PITCH,
@@ -98,7 +116,7 @@ export function createView3D(sceneNow: () => Scene): View3D {
   const useTheme = (next: Theme) => {
     if (next === theme) return;
     theme = next;
-    colors = createColors(next, camera);
+    colors = createColors(next, camera, skin);
   };
   /** Where a place of the grid is seen: it stands up again as the scene becomes flat. */
   const see = (column: number, height: number, out: MutableVec3) => {
@@ -127,14 +145,14 @@ export function createView3D(sceneNow: () => Scene): View3D {
   const drawAt = (r3: Renderer3D, column: number, height: number, player: Player, tones: DiscColors) => {
     r3.push();
     r3.translate(column - (COLUMNS - 1) / 2, height, 0);
-    drawDisc3D(r3, player, tones);
+    drawDisc3D(r3, player, tones, skin?.material);
     r3.pop();
   };
 
   const drawFrame = (r3: Renderer3D, aimed: number | null) => {
     r3.push();
-    r3.material('enamel');
-    drawGrid(r3, COLUMNS, FRAME, SLIT, Math.cos(camera.camera.pose.yaw) < 0 ? 1 : -1);
+    r3.material(skin?.grid.material ?? 'enamel');
+    drawGrid(r3, COLUMNS, skin?.grid.color ?? FRAME, skin?.hollow ?? SLIT, Math.cos(camera.camera.pose.yaw) < 0 ? 1 : -1);
     for (let column = 0; column < COLUMNS; column++) {
       r3.push();
       if (column === aimed) r3.glow(MARK_GLOW);
@@ -190,14 +208,14 @@ export function createView3D(sceneNow: () => Scene): View3D {
       // Told by the renderer only: not even the first frame shows a view on its way.
       if (r3.reducedMotion) camera.update(0, true);
       r3.begin(camera, colors.look);
-      drawTable(r3, camera, SIZE);
+      drawTable(r3, camera, SIZE, things);
       arc.draw(r3, colors);
       drawFoot(r3);
       r3.push();
       r3.rotateX(-LEAN * camera.depth);
       drawFrame(r3, aimed);
       const calm = r3.reducedMotion;
-      if (aimed !== null) drawAt(r3, calm ? aimed : slide, WAITING, player, DISCS[player]);
+      if (aimed !== null) drawAt(r3, calm ? aimed : slide, WAITING, player, discs[player]);
       for (let cell = 0; cell < board.length; cell++) {
         const side = board[cell];
         if (side === 0) continue;
@@ -206,14 +224,14 @@ export function createView3D(sceneNow: () => Scene): View3D {
         if (falling?.cell === cell && !calm) {
           const y = heightOf(falling.y);
           // In the slit, it is exactly over its column.
-          drawAt(r3, y - RADIUS < HEAD - 0.1 ? column : slide, y, side, DISCS[side]);
+          drawAt(r3, y - RADIUS < HEAD - 0.1 ? column : slide, y, side, discs[side]);
           continue;
         }
         const wins = winners.includes(cell);
         const bounce = landed?.cell === cell && !calm ? landed.height : 0;
         r3.push();
         if (wins) r3.glow(0.3);
-        drawAt(r3, column, height + bounce, side, winners.length > 0 && !wins ? colors.faded[side] : DISCS[side]);
+        drawAt(r3, column, height + bounce, side, winners.length > 0 && !wins ? colors.faded[side] : discs[side]);
         if (wins) drawWinner(r3, columnX(SIZE, column), height);
         r3.pop();
       }
