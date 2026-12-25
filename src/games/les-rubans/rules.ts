@@ -51,9 +51,9 @@ export function start(grid: Grid, paths: Paths, at: number) {
 /** Derive cuts from the original position so retracing also mends the other paths. */
 export function lay(before: Paths, i: number, line: readonly number[]): Paths {
   return before.map((path, k) => {
-    if (i === k) return line;
+    if (i === k) return line.length > 1 ? line : [];
     const cut = path.findIndex(at => line.includes(at));
-    return cut < 0 ? path : path.slice(0, cut);
+    return cut < 0 ? path : cut <= 1 ? [] : path.slice(0, cut);
   });
 }
 

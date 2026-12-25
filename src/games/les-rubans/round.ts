@@ -78,11 +78,14 @@ export function create(ctx: GameContext): GameInstance {
     before: Paths;
     move: ReturnType<typeof trace>;
     keyboard: boolean;
-    moved: boolean;
     point: Point;
     near?: Point;
   }
   let hand: Hand | null = null;
+  const moved = () => hand && paths.some((line, i) => {
+    const old = hand!.before[i];
+    return line.length !== old.length || line.some((at, j) => at !== old[j]);
+  });
   const say = (text: string, visible = false) => {
     written.value = !visible;
     status.value = text;
@@ -102,7 +105,7 @@ export function create(ctx: GameContext): GameInstance {
     say(details.filter(Boolean).join('. '));
   }
   function save() {
-    const previous = hand?.moved ? [...history, hand.before] : history;
+    const previous = hand && moved() ? [...history, hand.before] : history;
     if (previous.length || paths.some(line => line.length) || saves.peek() || saved) {
       saves.value = JSON.stringify([levels[level], paths, previous.slice(-50)]);
     }
@@ -110,9 +113,10 @@ export function create(ctx: GameContext): GameInstance {
   save();
 
   function release() {
+    const changedBoard = moved();
     const held = hand;
     hand = null;
-    if (!held?.moved) {
+    if (!held || !changedBoard) {
       if (keys) describe();
       return;
     }
@@ -154,7 +158,11 @@ export function create(ctx: GameContext): GameInstance {
       const pin = spool(grid, to);
       return (tip === path[0] || spool(grid, tip) < 0) && (pin < 0 || pin === i);
     });
-    hand = { i, move, keyboard: keys, before: paths, moved: false, point, near };
+    hand = { i, move, keyboard: keys, before: paths, point, near };
+    if (path.length < paths[i].length) {
+      paths = lay(paths, i, path);
+      if (keys) save();
+    }
     ctx.sound?.('pickup');
     if (keys) describe();
   }
@@ -176,7 +184,6 @@ export function create(ctx: GameContext): GameInstance {
     const old = paths;
     cursor = tip;
     paths = lay(before, i, line);
-    hand.moved = true;
     const cut = paths.findIndex((path, k) => k !== i && path.length < old[k].length);
     const paired = joined(grid, paths, i);
     ctx.sound?.(paired ? 'bell' : cut >= 0 ? 'card' : 'step');
@@ -190,8 +197,9 @@ export function create(ctx: GameContext): GameInstance {
   }
 
   function undo() {
+    const pending = moved();
     if (hand) cancel();
-    else {
+    if (!pending) {
       const last = history.pop();
       if (!last) return say(shared.nothing, true);
       paths = last;

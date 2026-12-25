@@ -41,7 +41,7 @@ for (const vue of ['2d', '3d']) {
     finger(round, 'down', 0);
     finger(round, 'move', 1);
     finger(round, 'up', 11);
-    expect(saved(round)).toEqual([[0, 1, 6, 11], [], [5], [], []]);
+    expect(saved(round)).toEqual([[0, 1, 6, 11], [], [], [], []]);
     const resumed = open(vue, round.saves!.value);
     tap(resumed, ...middleOf(UPRIGHT.buttons[0]));
     expect(saved(resumed)).toEqual([[], [], [5, 6, 7], [], []]);
@@ -167,3 +167,51 @@ for (const cancelFirst of [false, true]) {
     expect(round.status.value).not.toContain(fr.held);
   });
 }
+
+it('leaves no ribbon or undo step after returning to the spool', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'move', 6);
+  finger(round, 'up', 5);
+  expect(round.saves!.value).toBe('');
+});
+
+it('does not spend an undo step on an excursion that mends a cut', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'up', 6);
+  finger(round, 'down', 0);
+  finger(round, 'up', 1);
+  const before = round.saves!.value;
+  finger(round, 'down', 6);
+  finger(round, 'move', 1);
+  finger(round, 'up', 6);
+  expect(round.saves!.value).toBe(before);
+});
+
+it('shortens on a middle tap and clears on a spool tap, one undo each', () => {
+  const round = open();
+  finger(round, 'down', 5);
+  finger(round, 'up', 7);
+  for (const at of [6, 5]) {
+    finger(round, 'down', at);
+    finger(round, 'up', at);
+    expect(saved(round)[2]).toEqual(at === 6 ? [5, 6] : []);
+  }
+  press(round, 'secondary');
+  expect(saved(round)[2]).toEqual([5, 6]);
+  press(round, 'secondary');
+  expect(saved(round)[2]).toEqual([5, 6, 7]);
+});
+
+it('undo after an idle keyboard pickup really removes the lesson ribbon', () => {
+  const actions: string[] = [];
+  const round = game.create(createTestContext({ meta: game.meta, prepared: 'undo', did: a => actions.push(a) }));
+  press(round, 'primary');
+  press(round, 'secondary');
+  expect(actions).toEqual(['undo']);
+  expect(round.status.value).toContain(fr.totals(0, 5, 15));
+  press(round, 'primary');
+  press(round, 'secondary');
+  expect(actions).toEqual(['undo']);
+});
