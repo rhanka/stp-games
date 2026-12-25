@@ -10,8 +10,8 @@ import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, RINGS, VEILS } from './kit';
-import { createLamps } from './lamps';
+import { BALLS, BEADS, type Cut, cutOf, dim, hex, Pen, RAD, VEILS } from './kit';
+import { arrowAt, createLamps } from './lamps';
 import { ENDED, left, pushed, smooth, standing, TIME } from './motion';
 import type { Ball, World } from './physics';
 import { leftOf, riding, type Round } from './rules';
@@ -29,8 +29,6 @@ const FAR_END = 0.66;
  * the width too: the angle goes down until the near edge has this share of the width, and never under `LYING`.
  */
 const [LYING, WIDE_FAR_END, WIDTH] = [34, 0.46, 0.74];
-/** Seen from so low, what stands on the floor hides a ball that is further behind it. */
-const HIDES = 5;
 /** What stays free over the scenery on a phone, in logical units: the message of the moment is there. */
 const OVER = 60;
 /** The middle of the table lies at the origin of the camera. */
@@ -55,17 +53,9 @@ const AMBER = hex('ffb347');
 const SHEEN = hex('dfe8ff');
 /** The ball of a dark table. */
 const PEARL = hex('f6fafa');
-/** Two thin rings where a ball is behind something, one light and one dark around it: they show on every colour, and nobody takes them for a ball. The inner one leaves the ball whole. */
-const AROUND = [[1.18, [1, 1, 1, 0.95]], [1.37, [0.05, 0.08, 0.16, 0.95]]] as const satisfies readonly (readonly [number, Color])[];
-/** Units over which they come. */
-const COMES = 1;
-/** From there on nothing hides a ball that is played: one on a flipper, even held up, has no rings. */
-const PLAYED = 16.8;
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
-/** Units towards the eye: more than there is of leaves and planks over any ball. */
-const NEARER = 6;
 
 const SIDES = [-1, 1] as const;
 
@@ -119,7 +109,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let calm = false;
 
   const view: TableView = {
-    time: 0, pace: world.level.pace, ball: () => sim.balls[0], step: 0, since: ENDED, told: -1,
+    time: 0, pace: world.level.pace, ball: () => sim.balls[0], balls: sim.balls, step: 0, since: ENDED, told: -1,
     on: (id) => sim.on[byId[id].index],
     age: (id) => (calm ? ENDED : hit[byId[id].index]),
     reached: (id) => (calm ? ENDED : reached[byId[id].index]),
@@ -236,7 +226,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       if (!cut) scene.around?.(w);
       lamps.still(w);
     };
-    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], ring: RINGS[cut], veil: VEILS[cut] };
+    return { cut, machine, lamps, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut], veil: VEILS[cut] };
   };
   let made: ReturnType<typeof make> | null = null;
 
@@ -245,6 +235,22 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     for (let i = 0; i < 3; i++) glint[i] = color[i];
     glint[3] = alpha;
     r.halo(x, y, z, size, glint, flat);
+  };
+  /** A light turned to the eye, at its true depth: the renderer brings it nearer by its own size, so it starts that much further. */
+  const spot = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number) => {
+    const { view: v, projection: p } = camera!.views[0];
+    const [a, b, c] = [0, 1, 2].map((i) => p[11] * (v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]));
+    const far = c + p[15];
+    const back = size / Math.hypot(a, b, far);
+    halo(r, x - back * (v[0] * a + v[1] * b + v[2] * far), y - back * (v[4] * a + v[5] * b + v[6] * far), z - back * (v[8] * a + v[9] * b + v[10] * far), size, color, alpha);
+  };
+  /** The height of the lowest rail over a place of the floor. */
+  const roofOver = (x: number, z: number) => {
+    let low = Infinity;
+    for (const { part, pts } of sim.world.rails) if (!part.def.ride) for (const [px, py, pz] of pts) {
+      if (py > 0.8 && py < low && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2) low = py;
+    }
+    return low;
   };
 
   function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, color = STEEL, mesh: Mesh = made!.ball) {
@@ -266,31 +272,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     r.shadow(x - (kx / ky) * y, 0.045, z - (kz / ky) * y, q.r * 2.7, q.r * 2.7);
     r.shadow(x, q.rail ? foot + 0.07 : 0.05, z, q.r * 1.9, q.r * 1.9);
     if (shine) {
-      r.shadow(x, 0.04, z, 1.9, 1.9);
-      halo(r, x, y, z, 2.4, SHEEN, 0.7 * shine);
-    }
-    const covered = Math.min((scene.covered ?? 7) + (low ? HIDES : 0), PLAYED);
-    const seen = q.rail ? 1 : q.hole ? 0 : smooth((covered - z) / COMES);
-    // On the way to the eye, so at the same place of the screen, whatever is before the ball: leaves, a giant, the planks of a ramp.
-    const share = NEARER * pose.lens;
-    if (seen > 0) for (const [size, color] of AROUND) {
-      for (let i = 0; i < 3; i++) glint[i] = color[i];
-      glint[3] = color[3] * seen;
-      r.push();
-      r.translate(x * (1 - share), y + NEARER * Math.sin(pose.pitch) - share * y, z + NEARER * Math.cos(pose.pitch) - share * (z - MIDDLE));
-      r.rotateX(Math.PI / 2 - pose.pitch); // it faces the eye
-      r.scale(size * q.r * (1 - share));
-      r.material('matte');
-      r.glow(0.8);
-      r.mesh(made!.ring, 0, 0, 0, glint);
-      r.pop();
+      halo(r, x, q.rail ? foot + 0.08 : 0.06, z, q.r * 2.6, SHEEN, 0.7 * shine, true); // no wider than its shadow: it must not come out beside what hides the ball
     }
     if (calm || !q.rail || q.rail.ride) return;
     // Small lamps run along the rail, ahead of the ball.
     const { pts } = q.rail;
     for (let i = 1; i < 4; i++) {
       const at = pts[Math.min(pts.length - 1, q.i + (q.v < 0 ? -3 : 3) * i)];
-      if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i);
+      if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i, true);
     }
   }
 
@@ -335,10 +324,10 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       }
       for (const e of round.events) {
         if (e.type === 'goal') {
-          const { index } = wayTo.get(e.id)!;
+          const { index, id: way } = wayTo.get(e.id)!;
           reached[index] = 0;
-          const [ball] = sim.balls;
-          if (ball) burst(ball.x, 0.5 + ball.y, ball.z, 10, GREEN);
+          const lamp = arrowAt(world, way); // on its lamp, for the ball may be hidden
+          burst(lamp.x, 0.4, lamp.z, 10, GREEN);
         } else if (e.type === 'step' && !round.told) since = 0; // the last step stays
         else if (e.type === 'told') {
           told = 0;
@@ -413,13 +402,18 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       r.push();
       scene.draw(r, view);
       r.pop();
-      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 0.93, 20.66 + 0.115 * i, 0.27, STEEL, made.bead);
+      for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, STEEL, made.bead);
       for (const q of sim.balls) if (q.live) drawBall(r, q);
       if (calm) return;
       for (let i = 1; i <= trailed; i++) {
         const at = trail[(trailEnd + TRAIL - i) % TRAIL];
         if (bubbles) {
-          for (const s of SIDES) halo(r, at.x + s * (0.1 + 0.025 * i), at.y + 0.09 * i * (1.4 + s * 0.4), at.z + 0.1 * s, 0.34 - 0.02 * i, wake, 0.9 - 0.08 * i);
+          // They burst under what lies over the ball.
+          const roof = roofOver(at.x, at.z) - 0.3;
+          for (const s of SIDES) {
+            const high = at.y + 0.09 * i * (1.4 + s * 0.4);
+            if (high < roof) spot(r, at.x + s * (0.1 + 0.025 * i), high, at.z + 0.1 * s, 0.34 - 0.02 * i, wake, 0.9 - 0.08 * i);
+          }
           continue;
         }
         glint[0] = red;
@@ -442,7 +436,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         const size = 0.17 * left(age, TIME.spark);
         const high = Math.max(0.08, y);
         r.box(x, high, z, size, size, size, color, 0);
-        halo(r, x, high, z, 0.5, color, 0.6 * left(age, TIME.spark));
+        spot(r, x, high, z, 0.5, color, 0.6 * left(age, TIME.spark));
       }
       r.pop();
     },

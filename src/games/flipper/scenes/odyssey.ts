@@ -364,8 +364,8 @@ const SETTLES = 2;
 const nightOf = (now: number) => 1 - Math.min(1, Math.abs(now - 1) / 0.8);
 /** How rough the sea is: the most in the strait. */
 const roughOf = (now: number) => 1 + 0.8 * Math.max(0, 1 - Math.abs(now - 2));
-/** The legs of the ram: where, and which ones go together. */
-const FEET = [[-0.38, -0.22, 0], [-0.38, 0.22, Math.PI], [0.4, -0.22, Math.PI], [0.4, 0.22, 0]] as const;
+/** The legs of the ram: where, and which ones go together. Wide enough for the ball to come in between them. */
+const FEET = [[-0.38, -0.44, 0], [-0.38, 0.44, Math.PI], [0.4, -0.44, Math.PI], [0.4, 0.44, 0]] as const;
 const BOTH = [-1, 1] as const;
 /** Where the dolphins leap: across, along, and to which side. */
 const LEAPS = [[-6.7, 9.6, 1], [6.5, 13, -1], [-5.6, 0.2, 1]] as const;
@@ -442,7 +442,7 @@ export function odyssey(world: World): Scenery {
     else stand(r, settings[setting], 0, 0.8 + low, setting === 1 ? -3 : -2.6, 0, -0.35);
   };
   return {
-    mood: MOODS[0], lamps: [fire, near], trail: hex('ffe0a0'), colors, covered: 10,
+    mood: MOODS[0], lamps: [fire, near], trail: hex('ffe0a0'), colors,
     moodAt: (view) => MOODS[Math.round(STEPS * hour(view))],
     parts: ['bag', 'dog', ...Object.keys(world.table.parts).slice(2)],
     floor: vase,

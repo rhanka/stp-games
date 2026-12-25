@@ -100,14 +100,14 @@ it.each(DRAWN)('stands the four stakes exactly where the targets are, and lays t
 });
 
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
-  const { over, places, wrong } = crossed(table, level, (x, z) => x < -4 && Math.abs(z - 6.4) < 0.8); // the helm, there to be turned
+  const { over, places, wrong } = crossed(table, level);
   expect(over).toBe(false);
   expect(places).toBeGreaterThan(400);
   expect(wrong).toEqual([]);
 });
 
-it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('lets the ball be seen wherever it goes: nothing before it, or its picture nearer to the eye: %s, the low camera: %s', (level, low) => {
-  const { places, behind, lost } = hidden(table, level, 13, low ? 19.7 : 19.2, low);
+it.each(DRAWN.flatMap((level) => [[level, false], [level, true]] as const))('hides the ball behind what is before it, and never at the flippers: %s, the low camera: %s', (level, low) => {
+  const { places, behind, lost } = hidden(table, level, low);
   expect(places).toBeGreaterThan(1000);
   expect(behind, 'the leaves of the palms do hide the wire').toBeGreaterThan(5);
   expect(lost).toEqual([]);

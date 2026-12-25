@@ -141,12 +141,6 @@ export function odysseyFlat(): FlatTable {
       for (let i = 0; i + 1 < HILL.length; i++) b.line(HILL[i][0], HILL[i][1], HILL[i + 1][0], HILL[i + 1][1], 0.36, i % 2 ? SAND : STONE);
       const open = rolled(view);
       if (open > 0) b.disc(-0.55, 4.6, 0.2 + 0.04 * Math.sin(time * 9), b.withAlpha(FIRE, open));
-      const size = 1 - 0.22 * open;
-      const rx = 0.05 + 0.5 * arch(open);
-      const rz = 5.6 - 2.4 * open;
-      b.disc(rx, rz, 0.78 * size, BLACK);
-      b.disc(rx, rz, 0.72 * size, STONE);
-      for (let i = 0; i < 4; i++) move(b, rx, rz, size, size, -2.4 * open).poly(SIDES[i], i ? BLACK : SAND);
 
       for (const id of SIRENS) {
         const x = table.parts[id].at[0];
@@ -197,8 +191,17 @@ export function odysseyFlat(): FlatTable {
         b.disc(DOG[0] + s * 0.1, 12.04 - lift, 0.045, BLACK);
       }
       b.disc(DOG[0], 12.22 - lift, 0.07, BLACK);
-
-      // The ram over its ball, and the ship before its sail: a ball is drawn after them.
+    },
+    over(b, view) {
+      const { time } = view;
+      const open = rolled(view);
+      const size = 1 - 0.22 * open;
+      const rx = 0.05 + 0.5 * arch(open);
+      const rz = 5.6 - 2.4 * open;
+      b.disc(rx, rz, 0.78 * size, BLACK);
+      b.disc(rx, rz, 0.72 * size, STONE);
+      for (let i = 0; i < 4; i++) move(b, rx, rz, size, size, -2.4 * open).poly(SIDES[i], i ? BLACK : SAND);
+      // The ram over its ball, and the ship before its sail: the ball that they carry is drawn after them.
       const went = walked(view);
       along(WALK, went, spot);
       const step = view.riding('ram') || (went > 0.05 && went < WALK.long) ? 0.05 * Math.abs(Math.sin(went * 5)) : 0;

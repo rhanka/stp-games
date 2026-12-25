@@ -73,7 +73,7 @@ export function placing() {
   };
 }
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
-export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
+export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'balls' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
   /** The room is beside the table, and not over the arch. */
@@ -116,8 +116,10 @@ export interface FlatTable {
   behind?(b: Brush, view: FlatView): void;
   /** Painted on the floor. */
   ground?(b: Brush): void;
-  /** Over the parts, under the ball. */
+  /** Over the parts, under the ball: what is lower than a ball on the floor, or stands where none goes. */
   things?(b: Brush, view: FlatView): void;
+  /** Higher than a ball on the floor: over it, and under one that is carried. `over.test.ts` compares with the bodies. */
+  over?(b: Brush, view: FlatView): void;
   /** Over the ball that comes down a ramp. */
   roofs?(b: Brush, view: FlatView): void;
 }

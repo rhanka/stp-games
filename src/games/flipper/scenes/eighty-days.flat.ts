@@ -93,6 +93,9 @@ export function eightyDaysFlat(): FlatTable {
       b.disc(6.5, 5.2, 1.2, SNOW);
       for (let x = 6; x < 6.5; x += 0.45) b.line(x, 6 - run, x, 4.9 - run, 0.1, WOOD);
       shape(b, 6.1, 5.9 - run, 0, SAIL, RED);
+    },
+    // High enough for a ball to pass under them.
+    over(b, view) {
       // The rails and their sleepers, the wagon that leans to let the ball out, the engine.
       rails(b);
       const [[box, seat]] = CARS;

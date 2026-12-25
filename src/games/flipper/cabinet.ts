@@ -2,7 +2,7 @@
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
-import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
+import { apron, arcOf, flipper, frame, hex, lantern, Painter, Pen, plankRamp, PLATE, PORTHOLE, shoulders, sling, slingPosts, RAD, times, TURN, wall, wireRail } from './kit';
 import { bend, squash, tilt, tremble } from './motion';
 import { type Ball, curve, FLIPPER, type Flipper, LANE, LANE_TOP, SIDES, type World } from './physics';
 import type { Scenery, TableView } from './scenes/types';
@@ -231,7 +231,7 @@ export const porthole = ({ icon }: Scenery, view: TableView) => {
   const picture = model('icon', (w) => icon(w, view.step));
   return (r: Renderer3D) => {
     r.push();
-    r.translate(PORTHOLE[0], 0.62, PORTHOLE[1]);
+    r.translate(PORTHOLE[0], PLATE + 0.02, PORTHOLE[1]);
     picture(r, view.step);
     r.pop();
   };

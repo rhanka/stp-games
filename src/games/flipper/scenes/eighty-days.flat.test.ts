@@ -52,7 +52,7 @@ function story(reducedMotion: boolean, last?: number) {
     const [planet] = [0, 1, 2, 3].flatMap((n) => put[`planet ${n}`] ?? []);
     seen.push({
       step, told, ride: sim.balls.find(({ rail }) => rail?.ride)?.rail?.part.id ?? '',
-      flat: [disc(0.18, HOT)[0].at, poly(ENGINE)[0].at, disc(0.2, RED)[0].at, [Math.cos(angle), Math.sin(angle)], wagonAt(poly(WAGON)[0].points)],
+      flat: [disc(0.18, HOT)[0].at, poly(ENGINE).at(-1)!.at, disc(0.2, RED)[0].at, [Math.cos(angle), Math.sin(angle)], wagonAt(poly(WAGON)[0].points)],
       solid: [place(put.dot.at(-1)!), place(put.engine[0]), [place(put.ship[0])[0] + 0.28, place(put.ship[0])[1]], [planet[0], planet[1]], place(put.wagon[0])],
       days: [disc(0.075, HOT).length, put.dot.length - 1],
       prints: INKS.map((ink, n) => poly(ink).some(({ at }) => Math.hypot(at[0] - printAt(n)[0], at[1] - printAt(n)[1]) < 0.4)),
@@ -106,7 +106,7 @@ it('ends inside the last turn with a short movement, never a jump: the planet go
 });
 
 /** A moment of the journey, with nothing on its way. */
-const moment = (more: Partial<FlatView> = {}): FlatView => ({ wide: false, time: 1.7, pace: 1, ball: () => undefined, step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, hit: () => 0, ...more });
+const moment = (more: Partial<FlatView> = {}): FlatView => ({ wide: false, time: 1.7, pace: 1, ball: () => undefined, balls: [], step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, hit: () => 0, ...more });
 
 it('shows the three bands of the sky at the side of the planet', () => {
   const look = eightyDaysFlat();
@@ -135,6 +135,7 @@ it('makes no colour and no shape in a frame', () => {
       look.behind!(b, view);
       look.ground!(b);
       look.things!(b, view);
+      look.over!(b, view);
     }), `step ${step}`).toEqual([]);
   }
 });
