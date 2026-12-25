@@ -6,6 +6,9 @@ import { clamp } from './chunks';
 /** Shares of a full pull: nothing yet, then a walk, then the whole speed. Upwards, the quick push that jumps with one thumb alone. */
 export const PULL = { dead: 0.16, full: 0.62, down: 0.7, push: 0.55 } as const;
 
+/** Steps: a touch that is over before it can be read, and how long a flick runs. */
+const [SHORT, FLICK] = [5, 26];
+
 export interface Thumbs {
   /** Where the pad is, and where the thumb is on it, from -1 to 1. Null without a thumb. */
   readonly pad: { readonly x: number; readonly y: number; readonly pull: number } | null;
@@ -26,6 +29,8 @@ export function createThumbs(): Thumbs {
   let [thumb, jumper] = [-1, -1];
   let [x, y, rest] = [0, 0, 0];
   let pushed = false;
+  // Steps that a touch shorter than a step still counts for: a tap jumps, a flick runs two paces.
+  let [tapped, flicked, since, flick] = [0, 0, 0, 0];
   return {
     get pad() { return thumb < 0 ? null : pad; },
     get jumps() { return jumper >= 0; },
@@ -44,21 +49,31 @@ export function createThumbs(): Thumbs {
       const { phase, finger = 0 } = event;
       if (phase === 'down') {
         touched = true;
-        if (event.x >= half || thumb >= 0) { if (jumper < 0) jumper = finger; return; }
+        if (event.x >= half || thumb >= 0) { if (jumper < 0) { jumper = finger; tapped = SHORT; } return; }
         thumb = finger;
+        since = 0;
         [x, y, rest, pad.x, pad.y, pad.pull, pushed] = [event.x, event.y, event.y, event.x, event.y, 0, false];
         return;
       }
       if (finger === jumper && phase !== 'move') jumper = -1;
       if (finger !== thumb) return;
-      if (phase !== 'move') { thumb = -1; pushed = false; return; }
+      if (phase !== 'move') {
+        const far = (event.x - pad.x) / travel;
+        if (phase === 'up' && since < SHORT && Math.abs(far) > PULL.dead) [flicked, flick] = [FLICK, Math.sign(far)];
+        thumb = -1;
+        pushed = false;
+        return;
+      }
       [x, y] = [event.x, event.y];
       // The pad follows a thumb that goes further: to turn back is always as short.
       pad.x = clamp(pad.x, x - travel, x + travel);
       pad.y = clamp(pad.y, y - travel, y + travel);
     },
     step() {
-      let way = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : 0;
+      since++;
+      if (tapped > 0) tapped--;
+      if (flicked > 0) flicked--;
+      let way = held.left && held.right ? latest : held.left ? -1 : held.right ? 1 : flicked > 0 && thumb < 0 ? flick : 0;
       let down = held.down > 0;
       if (thumb >= 0) {
         pad.pull = clamp((x - pad.x) / travel, -1, 1);
@@ -70,7 +85,7 @@ export function createThumbs(): Thumbs {
         if (!pushed) rest += (y - rest) * 0.1;
         if ((y - pad.y) / travel > PULL.down && far < 0.5) down = true;
       }
-      return { x: way, down, jump: jumper >= 0 || pushed || held.up > 0 || held.primary > 0 };
+      return { x: way, down, jump: jumper >= 0 || tapped > 0 || pushed || held.up > 0 || held.primary > 0 };
     },
   };
 }

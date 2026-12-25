@@ -58,7 +58,8 @@ function touch(level: Level, state: State): void {
   const { hero } = state;
   for (let i = 0; i < level.marks.length; i++) {
     const { name, x, y } = level.marks[i];
-    const near = Math.abs(hero.x - x) < 0.5 + hero.w / 2 && hero.y < y + 1 && hero.y + hero.h > y;
+    // A lamp and the way out take whoever passes, even in a jump over them.
+    const near = Math.abs(hero.x - x) < 0.5 + hero.w / 2 && hero.y < y + (name === 'lamp' || name === 'exit' ? 5 : 1) && hero.y + hero.h > y;
     const kept = name === 'piece' || name === 'lamp' || name === 'exit';
     if (near && !state.taken[i]) {
       if (name === 'lamp') state.lamp = i;

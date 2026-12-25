@@ -48,6 +48,9 @@ function walk(level: Level, boxes: Boxes, state: State, input: Input, feel: Feel
   const rate = !hero.ground ? feel.air : goal === 0 || goal * hero.vx < 0 ? feel.stop : feel.start;
   // In the air without a thumb, what a push has given is kept longer.
   hero.vx = toward(hero.vx, goal, (hero.ground || input.x !== 0 ? rate : rate / 4) * DT);
+  const thrown = hero.ground && hero.rider >= 0 && !!level.movers![hero.rider].throws && hero.lifted > 6 && given.vy < hero.lifted / 2;
+  hero.lifted = given.vy;
+  if (thrown) return throwUp(state, feel);
   hero.late = hero.ground ? feel.late + 1 : Math.max(0, hero.late - 1);
   const stood = hero.ground;
   if (hero.wish > 0 && input.down && stood && onLedge(level, hero)) [hero.through, hero.wish, hero.late] = [9, 0, 0];
@@ -81,12 +84,15 @@ function walk(level: Level, boxes: Boxes, state: State, input: Input, feel: Feel
   const speed = -hero.vy;
   hero.vy = 0;
   if (tile > 0 && tile & TILE.spring) {
-    Object.assign(hero, { ground: false, late: 0, jumping: false, peak: hero.y });
-    hero.vy = speedTo(feel, feel.spring * hero.spring);
-    return tell(state, 'spring', speed);
+    return throwUp(state, feel);
   }
   if (!stood) tell(state, 'land', speed);
   hero.peak = hero.y;
+}
+
+function throwUp(state: State, feel: Feel): void {
+  Object.assign(state.hero, { ground: false, rider: -1, late: 0, lifted: 0, jumping: false, peak: state.hero.y, vy: speedTo(feel, feel.spring * state.hero.spring) });
+  tell(state, 'spring', state.hero.vy);
 }
 
 /** Whether only ledges are under the feet. */

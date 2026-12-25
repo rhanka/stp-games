@@ -195,6 +195,15 @@ describe('what moves', () => {
     expect(state.falls).toBe(1);
   });
 
+  it('throws who stands on a box that opens, and leaves alone who comes later', () => {
+    const level = flat({ movers: [{ x: 9, y: 0.5, w: 2, h: 1, every: 2, solid: true, throws: true, path: [[0, 2]], strike: [0.5, 0.1, 0.2] }] }, [...Array<string>(12).fill('                    '), ' A                 Z', '####################']);
+    const state = createState(level);
+    placeHero(state, 10, 1.6);
+    let peak = 0;
+    expect(play(level, state, { x: 0 }, 110, ({ hero }) => { peak = Math.max(peak, hero.y); })).toContain('spring');
+    expect(peak).toBeGreaterThan(3 + FEEL.spring * 0.8);
+  });
+
   it('gives a rope to hold, that swings, is climbed, and is left with its speed', () => {
     const level = flat({ ropes: [{ x: 10, y: 9, length: 6, swing: 0.12, every: 3 }] }, [...Array<string>(9).fill('                    '), ' A                 Z', '####################']);
     const state = createState(level);

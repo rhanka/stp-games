@@ -15,6 +15,9 @@ const all = (data: (typeof LEVELS)[number], wound: number) => {
 
 it.each(LEVELS.map((data) => ({ id: data.id, data })))('$id can be finished with an empty spring, and locks nobody', ({ data }) => {
   const { level, from, play, report } = all(data, 0);
+  // A fall costs less than ten seconds: a lamp every 32 tiles at most, that a toy crosses in four seconds with a spring half wound.
+  const lamps = [level.start.x, ...level.marks.filter(({ name }) => name === 'lamp' || name === 'exit').map(({ x }) => x)];
+  for (let i = 1; i < lamps.length; i++) expect(lamps[i] - lamps[i - 1], `lamp ${i}`).toBeLessThanOrEqual(32);
   console.log(data.id, 'empty:', (report.steps / 60).toFixed(1), 's; states', report.states, 'locked', JSON.stringify(report.locked.slice(0, 8)), 'missed', JSON.stringify(level.marks.filter((_, i) => !report.reached[i])));
   expect(report).toMatchObject({ won: true, cut: false, locked: [] });
   expect(replay(level, report.run, { from, step: play }).won).toBe(true);

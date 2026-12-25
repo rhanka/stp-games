@@ -35,6 +35,8 @@ export interface Mover extends Timed, Area {
   readonly turn?: number;
   /** A piston: shares of the turn that it takes to wait, to strike and to stay out; what is left brings it back. It strikes along `path[0]`. */
   readonly strike?: readonly [wait: number, out: number, stay: number];
+  /** Who stands on it when it strikes upwards is thrown as from a spring. */
+  readonly throws?: boolean;
   /** A gangway: its floor leans, one side then the other, up to this many tiles for one tile of its width. Not a solid one. */
   readonly lean?: number;
 }

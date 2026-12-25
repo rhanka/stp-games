@@ -5,6 +5,7 @@ export const clamp = (value: number, low: number, high: number): number => Math.
 
 export interface Chunk { readonly rows: readonly string[]; readonly movers?: readonly Mover[]; readonly things?: readonly Placed[] }
 
+const KINDS: LevelData['kinds'] = { scarabee: { w: 1, h: 0.75, speed: 1.6, careful: true, top: 'ends' } };
 export const SIGNS: Readonly<Record<string, Sign>> = { K: { mark: 'key' } };
 
 export function join(id: string, height: number, chunks: readonly Chunk[]): LevelData {
@@ -14,9 +15,17 @@ export function join(id: string, height: number, chunks: readonly Chunk[]): Leve
   for (const chunk of chunks) {
     const from = rows[0].length;
     const width = chunk.rows[0].length;
+    if (chunk.rows.some((row) => row.length !== width)) throw new Error(`${id}, piece ${chunks.indexOf(chunk) + 1}: rows of ${chunk.rows.map((row) => row.length).join(' ')}`);
     for (let i = 0; i < height; i++) rows[i] += chunk.rows[i - (height - chunk.rows.length)] ?? ' '.repeat(width);
     for (const mover of chunk.movers ?? []) movers.push({ ...mover, x: mover.x + from });
     for (const thing of chunk.things ?? []) things.push({ ...thing, x: thing.x + from });
   }
-  return { id, rows, movers, things, signs: SIGNS, kinds: { scarabee: { w: 1, h: 0.75, speed: 1.6, careful: true, top: 'ends' } } };
+  return { id, rows, movers, things, signs: SIGNS, kinds: KINDS };
+}
+
+/** A level that goes up: its tiles are put one group after the other, at a height and from a column. */
+export function tower(id: string, width: number, height: number, groups: readonly (readonly [y: number, x: number, tiles: string])[]): LevelData {
+  const rows = Array.from({ length: height }, () => Array<string>(width).fill(' '));
+  for (const [y, x, tiles] of groups) [...tiles].forEach((tile, i) => { rows[height - 1 - y][x + i] = tile; });
+  return { id, rows: rows.map((row) => row.join('')), signs: SIGNS, kinds: KINDS };
 }
