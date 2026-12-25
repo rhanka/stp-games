@@ -136,7 +136,8 @@ At a first visit nothing is on the device yet, and a network that changes cuts s
 - Without that script either, the notice comes by itself after 10 s: it is an SVG, hidden by its attribute `visibility`, that the element `<set>` shows (SMIL, the animation of SVG); `<switch>` with
   `systemLanguage` picks the language, and its empty link loads the page again. The security policy refuses a script or a style inline, and none of these.
 
-A fault of the page itself, once all its files have come, gives the notice at once, and no reload: the same page would have it again (`src/main.tsx` puts the notice back when the first drawing fails).
+A fault of the page itself has two limits. In `src/main.tsx` or in its first drawing, it gives the notice at once, and no reload: the same page would have it again (`src/main.tsx` puts the notice back). In a module that `src/main.tsx` imports, it cannot be
+told from a file that has not come: the page is loaded again, three times at the most, then the notice comes. In an effect that runs after the first drawing, nothing is said: the page is drawn, and stays.
 
 Not covered, without that script:
 

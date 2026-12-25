@@ -239,7 +239,7 @@ test.describe('with a first page whose own files are cut', () => {
   });
 
   test('a fault of the page itself gives the notice at once, and the page is not loaded again by itself', async ({ browser }) => {
-    const context = await browser.newContext(); // the one of the fixtures wants an empty console
+    const context = await browser.newContext(); // the one of the fixtures wants an empty console. Playwright gives this one the options of the config too: baseURL, fr-FR, the phone
     await context.addInitScript(() => {
       const create = Document.prototype.createElementNS;
       Document.prototype.createElementNS = function (this: Document, ...what: [string, string]) {
