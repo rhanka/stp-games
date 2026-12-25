@@ -286,8 +286,8 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     }
     current?.input(event);
   };
-  const show = (game: GameInstance) => {
-    state.value = { phase: blocked.peek() === null ? 'playing' : 'paused', game };
+  const show = (game: GameInstance, paused = false) => {
+    state.value = { phase: paused || blocked.peek() !== null ? 'paused' : 'playing', game };
   };
 
   const start = (chosen: Readonly<Record<string, string>>, prepared?: string) => {
@@ -342,11 +342,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       interrupt();
       options = resolveOptions(module.meta, { ...options, ...changes });
       if (open) { // the release itself can end the round
+        const paused = resume && state.peek().phase === 'paused';
         steps.reset();
         guard(() => {
           const prepared = resume ? current?.saves?.peek() || undefined : undefined;
           disposeGame();
-          show(createGame(prepared));
+          show(createGame(prepared), paused);
         });
       }
       return options;
