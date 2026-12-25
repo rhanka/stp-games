@@ -130,19 +130,20 @@ export function reaches({ level, lamp, next }: (typeof STRETCHES)[number], steps
   const report = explore(level, { feel, from, step: nearby(level, play), key: momentOf(level), first: true });
   return report.won && replay(level, report.run, { from, step: (state, input) => play(level, state, input) }).won;
 }
-/** Everywhere between two lamps. Whoever goes back beyond the first one is where the piece before has looked. */
-export function search({ level, lamp, next }: (typeof STRETCHES)[number], wound: number): { readonly far: boolean; readonly report: Report } {
+/** Everywhere between two lamps. Whoever goes back beyond the first one is where the piece before has looked. `wins`: the way that it found, played again on the level as it is, gets out. */
+export function search({ level, lamp, next }: (typeof STRETCHES)[number], wound: number): { readonly far: boolean; readonly report: Report; readonly wins: boolean } {
   const from = createToy(level, 'normal', 1, wound);
   const { x, y } = level.marks[lamp] ?? level.start;
   placeHero(from, x, y);
   from.lamp = lamp;
   if (lamp >= 0) from.taken[lamp] = true;
   let far = false;
-  const step = nearby(level, (where, state, input) => {
+  const play: Play = (where, state, input) => {
     stepToy(where, state, input, 'normal', feel);
     state.own[0] = wound;
     if (state.taken[next]) far = true;
     state.won ||= state.taken[next] || state.hero.x < x - 8;
-  });
-  return { report: explore(level, { feel, from, step, key: momentOf(level) }), far };
+  };
+  const report = explore(level, { feel, from, step: nearby(level, play), key: momentOf(level) });
+  return { report, far, wins: replay(level, report.run, { from, step: (state, input) => play(level, state, input) }).won };
 }

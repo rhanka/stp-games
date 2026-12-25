@@ -242,7 +242,7 @@ const night: LevelData = join('train', 28, [
     '#########                      #####',
     '#########                      #####',
     '#########^^^^^^^^^^^^^^^^^^^^^^#####',
-  ], movers: train([[5, 2], [9, 3.02], [31, 3.02], [34.5, 1.8]]) },
+  ], movers: train([[5, 2], [9, 3.02], [31.5, 3.02], [35, 1.8]]) },
   // Belts in the air, over the same points: with the way, then against it.
   { raise: 1, rows: [
     '      *         *         *      ',
@@ -306,8 +306,8 @@ const night: LevelData = join('train', 28, [
     '#######<<<<<<<<<<<<<<<<<<<<<<<######',
     '####################################',
   ], things: [{ kind: 'scarabee', x: 17, y: 2, side: -1 }, { kind: 'scarabee', x: 28, y: 2, side: -1 }] },
-  // The train that leaves the table: over two towers of books, higher and higher, then through the air to the shelf. It passes just over each top before it goes in:
-  // whoever stays on it is set down there.
+  // The train that leaves the table: over two towers of books, higher and higher, then through the air to the shelf. It comes out of the first one,
+  // passes just over the top of each of the next ones, and goes in once the whole wagon is over it: whoever stays on it is set down there, wherever one stands on it.
   { rows: [
     '                                                                                 * *                    ',
     '                                                                             *         *                ',
@@ -328,7 +328,7 @@ const night: LevelData = join('train', 28, [
     '###########                      ########                   ########                         ###########',
     '###########                      ########                   ########                         ###########',
   ], movers: [
-    ...train([[7, 2], [11, 3.02], [29, 6.02], [33, 6.02], [36.5, 5], [41, 6.02], [56, 9.02], [60, 9.02], [63.5, 8], [68, 9.02], [71, 9.3], [73, 10.6], [75.5, 12.5], [78, 13.9], [80.5, 14.6], [83, 14.5], [85.5, 13.8], [87, 13.02], [93, 13.02], [96.5, 11.9]], { speed: 4.4, flight: [72, 86] }),
+    ...train([[7, 2], [11, 3.02], [29, 6.02], [34.6, 6.02], [38.1, 5], [41, 6.02], [56, 9.02], [61.6, 9.02], [65.1, 8], [68, 9.02], [71, 9.3], [73, 10.6], [75.5, 12.5], [78, 13.9], [80.5, 14.6], [83, 14.5], [85.5, 13.8], [87, 13.02], [94, 13.02], [97.5, 11.9]], { speed: 4.4, flight: [72, 86] }),
     hammer(47.5, 11.3, 3, 0), hammer(53, 12.3, 3, 2),
   ] },
   // The shelf: all of it at once, higher than the town.

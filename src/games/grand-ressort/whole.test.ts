@@ -13,10 +13,10 @@ describe.runIf(process.env.WHOLE)('the night train, everywhere', () => {
   }, 600_000);
 
   it.each(STRETCHES.filter(({ id }) => id === 'train'))('piece $part gives all its gears to a wound toy, and locks nobody', (one) => {
-    const { far, report } = search(one, 1);
+    const { far, report, wins } = search(one, 1);
     const { marks, start } = one.level;
     const [left, right] = [(marks[one.lamp] ?? start).x, marks[one.next].x];
-    expect(far).toBe(true);
+    expect([far, wins]).toEqual([true, true]);
     expect(report).toMatchObject({ cut: false, locked: [] });
     expect(marks.filter(({ name, x }, i) => name === 'piece' && x >= left && x < right && !report.reached[i])).toEqual([]);
   }, 300_000);
