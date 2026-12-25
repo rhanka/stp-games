@@ -45,8 +45,7 @@ export function drawSolid(r3: Renderer3D, rim: number): void {
   r3.box(0, 0.01, 3, 8, 0.02, 0.065, BRASS);
   r3.box(0, 0.018, -3.96, 8, 0.036, 0.08, GOAL_DARK);
   r3.box(0, 0.018, 3.96, 8, 0.036, 0.08, GOAL_LIGHT);
-  for (const square of [boardState.lastFrom, boardState.lastTo]) {
-    if (square >= 0) drawFrame(r3, columnX(SIZE, square & 7), rowZ(SIZE, square >> 3), 0.055, 0.024, BRASS);
-  }
+  if (boardState.lastFrom >= 0) drawFrame(r3, columnX(SIZE, boardState.lastFrom & 7), rowZ(SIZE, boardState.lastFrom >> 3), 0.055, 0.024, BRASS);
+  if (boardState.lastTo >= 0) drawFrame(r3, columnX(SIZE, boardState.lastTo & 7), rowZ(SIZE, boardState.lastTo >> 3), 0.055, 0.024, BRASS);
   r3.pop();
 }

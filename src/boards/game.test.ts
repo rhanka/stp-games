@@ -408,3 +408,20 @@ it('captures the piece under the one that lands before writing the mover', () =>
   ]);
   expect(inside.shown.slice(0, 2)).toEqual([0, 1]);
 });
+
+it('highlights land captures where over equals cell as victims', () => {
+  const board = boardGames[0];
+  const game = new BoardRound(board, createTestContext({ meta: createBoardGame(board).meta, options: { mode: 'duo', vue: '2d' } }));
+  const inside = game as unknown as {
+    done: { does: string; cell: number }[];
+    choices: { move: number; steps: readonly { does: string; cell: number; over?: number }[] }[];
+    scene(): { victims: number[] };
+  };
+  inside.done = [{ does: 'lift', cell: 0 }];
+  inside.choices = [
+    { move: 0, steps: [{ does: 'lift', cell: 0 }, { does: 'land', cell: 1, over: 1 }] },
+    { move: 1, steps: [{ does: 'lift', cell: 0 }, { does: 'land', cell: 2, over: 1 }] },
+    { move: 2, steps: [{ does: 'lift', cell: 0 }, { does: 'land', cell: 3 }] },
+  ];
+  expect(inside.scene().victims).toEqual([1]);
+});

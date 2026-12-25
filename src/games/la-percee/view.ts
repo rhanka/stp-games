@@ -61,7 +61,8 @@ export function drawFlat(r: Renderer, layout: Layout): void {
   r.rect(left, top + span - 4, span, 4, GOAL_LIGHT);
   r.line(left, top + cell, left + span, top + cell, 2.4, BRASS);
   r.line(left, top + span - cell, left + span, top + span - cell, 2.4, BRASS);
-  for (const square of [boardState.lastFrom, boardState.lastTo]) {
+  for (let i = 0; i < 2; i++) {
+    const square = i === 0 ? boardState.lastFrom : boardState.lastTo;
     if (square < 0) continue;
     const sx = left + (square & 7) * cell + 2;
     const sy = top + (square >> 3) * cell + 2;

@@ -640,7 +640,11 @@ export class BoardRound implements GameInstance {
       last: this.last,
       decided: end?.cells ?? NONE,
       targets: lands.length > 0 ? lands : this.game.shows?.(position) ? cells('place') : NONE,
-      victims: [...cells('take'), ...this.hinted.filter(({ does }) => does === 'sink').map(({ cell }) => cell)],
+      victims: [
+        ...cells('take'),
+        ...[...next.values()].filter((step) => step.does === 'land' && step.over === step.cell).map(({ cell }) => cell),
+        ...this.hinted.filter(({ does }) => does === 'sink').map(({ cell }) => cell),
+      ],
       chosen: done.length === 1 && done[0].does === 'lift' ? done[0].cell : null,
       aimed: this.ready ? this.aimed ?? this.refused : null,
       held: aimedStep?.does === 'place' ? position.turn + 1 : 0,
