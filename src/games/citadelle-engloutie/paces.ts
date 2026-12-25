@@ -51,11 +51,11 @@ export const proveClock = (id: RoomId, pace: Pace, part = 1, parts = 1) => descr
     const out = await found.prove(dry, undefined, [part - 1, parts], tell);
     console.log(`${id} ${pace} ${part}/${parts}: ${ebbing.states} and ${found.states} places, the second ones proved ${worked()}`);
     // Sea going out: from each place too, by waiting there, wherever the water takes her, then from the very state where that leaves her.
-    const before = await ebbing.prove(dive, (state) => {
+    const before = await ebbing.prove(dive, (state, known) => {
       const then = copyState(state);
       // The water can carry her out by itself.
       while (!then.won && then.steps < low) stepDive(dive, then, { x: 0 });
-      return then.won ? then.steps - state.steps : then.steps - state.steps + found.replay(dry, then);
+      return then.won ? then.steps - state.steps : then.steps - state.steps + found.replay(dry, then, known);
     }, [part - 1, parts], tell);
     const first = Math.min(found.seconds, ebbing.won ? ebbing.seconds : Infinity) * 60;
     console.log(`${id} ${pace} ${part}/${parts}, ${worked()}: out after ${seconds(first)}, low from ${seconds(low)} for ${slack} s; sea out: ${found.states} places, ${out.played} played, longest ${seconds(out.longest)}, ${out.lost.length} without a way out ${out.lost.slice(0, 5).join(' | ')}; going out: ${ebbing.states} places, ${before.played} played, longest ${seconds(before.longest)}, ${before.lost.length} without one ${before.lost.slice(0, 5).join(' | ')}`);
