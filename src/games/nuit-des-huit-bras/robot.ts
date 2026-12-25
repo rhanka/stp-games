@@ -142,7 +142,8 @@ export function createRobot(hand: Hand): Robot {
 }
 
 /** Where its way goes on from the storey where it stands: at the last ladder that begins there, or after the last one of all. */
-function locate({ place: { ladders }, keeper, state: { hero } }: World, way: readonly Task[], start: number, storey: number): number {
+function locate({ place: { ladders, ledges }, keeper, state: { hero } }: World, way: readonly Task[], start: number, storey: number): number {
+  const under = ledges.find((one) => hero.x > one.left && hero.x < one.right && Math.abs((one.from + one.to) / 2 - keeper.y) < 0.6);
   for (let k = way.length - 1; k >= 0; k--) {
     const one = way[k];
     if (!('climb' in one)) continue;
@@ -150,6 +151,9 @@ function locate({ place: { ladders }, keeper, state: { hero } }: World, way: rea
     if (k >= start && Math.abs(storey - keeper.y) < 0.4) return k + 1;
     if (!ladders.some(({ column, bottom }) => column === one.climb && Math.abs(bottom - keeper.y) < 0.4)) continue;
     const before = way[k - 1];
+    const beyond = under && (one.climb < under.left || one.climb >= under.right);
+    // The same height, over a gap: only a jump leads there.
+    if (beyond && !(before && 'jump' in before)) continue;
     return before && 'jump' in before && (hero.x - before.to) * (before.to - before.jump) < 0 ? k - 1 : k;
   }
   return start;
@@ -161,3 +165,10 @@ function boxOf({ place, state }: World, i: number): { x: number; y: number } {
   placeMover(mover, state.steps, out);
   return { x: out[0], y: ROWS - out[1] - out[3] };
 }
+
+/**
+ * The round of the browser, in turns of a direction and its seconds. Without a flame: to the wall on the left, where every try begins the same, over the
+ * gap by a jump, to the ladder, up, and back to the flame on the left. With one: to the right, off the ledge and into the sea.
+ */
+export const roundByHand = (flame: boolean): readonly (readonly [x: number, y: number, seconds: number])[] =>
+  (flame ? [[1, 0, 4]] : [[-1, 0, 1.4], [1, 0, 0.95], [1, -1, 1.35], [0, -1, 2.4], [-1, 0, 1.3]]);

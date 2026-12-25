@@ -41,19 +41,24 @@ export const gustOf = ({ wind, blowing }: World): number => (blowing > GUST.sign
 const near = ({ keeper }: World, { column, row }: Spot, wide = 0.85) => Math.abs(keeper.x - column - 0.5) < wide && keeper.y > row - 0.6 && keeper.y < row + 1.6;
 
 /** Back to the last lamp: its storey, and all that is lit, stay so. */
-function comeBack(world: World): void {
+export function comeBack(world: World): void {
   const { place, lit, keeper, state } = world;
   let spot: Spot = world.taught ? place.first : place.start;
   place.lamps.forEach((lamp, i) => { if (lit[i]) spot = lamp; });
   placeHero(state, spot.column + 0.5, ROWS - spot.row - 1);
   keeper.flame = world.taught;
   keeper.safe = SAFE;
+  keeper.hurled = false;
 }
 
-/** The flame takes the blow; without it, a life goes. The sea takes a life: the lamp where one comes back gives the flame again. */
+/**
+ * The flame takes the blow; without it, a life goes. The sea takes a life: the lamp where one comes back gives the flame again.
+ * One mistake never costs both: who is thrown into the sea by a blow comes back for nothing.
+ */
 export function blow(world: World, from = 0, sea = false): void {
   const { keeper, state: { hero } } = world;
-  if (world.done >= 0 || (keeper.safe > 0 && !sea)) return;
+  if (world.done >= 0 || ((keeper.safe > 0 || keeper.hurled) && !sea)) return;
+  if (sea && keeper.hurled) return comeBack(world);
   if (!world.taught || (keeper.flame && !sea)) {
     if (keeper.flame) world.news.push('out');
     keeper.flame = false;
@@ -64,6 +69,7 @@ export function blow(world: World, from = 0, sea = false): void {
       Object.assign(hero, { mode: 'free', rest: 20, ground: false, jumping: false, rider: -1 });
       hero.vx = 4 * (from || -hero.face);
       hero.vy = 5;
+      keeper.hurled = true;
     }
     return;
   }
@@ -158,11 +164,15 @@ export function stepWorld(world: World, asked: Input, random: () => number): voi
     Object.assign(hero, { mode: 'free', ground: false, jumping: false, rider: -1, rest: 8 });
     hero.vy = Math.max(hero.vy, 11);
     keeper.safe = Math.max(keeper.safe, 0.5);
+    keeper.hurled = true;
   } else if (hero.y < -0.5) {
     world.news.push('splash');
     blow(world, 0, true);
   }
   see(world);
+
+  // On its feet again for a moment: what comes next is another mistake.
+  if (keeper.hurled && keeper.safe < 0.6 && (hero.ground || hero.mode !== 'free')) keeper.hurled = false;
 
   const feet = ROWS - hero.y;
   for (const [i, one] of arms.states.entries()) {

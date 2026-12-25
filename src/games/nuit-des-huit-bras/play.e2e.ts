@@ -1,29 +1,36 @@
 import type { Page } from '@playwright/test';
-import { test } from '@playwright/test';
-import { gameClock, TEST_LIMIT } from '../../../e2e/pace';
+import { LONGEST_FRAME } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
+import { roundByHand } from './robot';
+import { fr } from './texts';
 
 /** Milliseconds of play. The way to the flame takes about 8 s, and three falls into the sea end the round; a hand that misses begins again. */
-const ROUND = 150_000;
-/**
- * To the wall on the left, where every try begins the same; over the gap by a jump, to the ladder, up, back to the flame on the left; then to the right, off the ledge and into the sea, three times. In seconds of
- * the game, not of the clock: on a slow runner the game goes slower.
- */
-const WAY: readonly (readonly [x: number, y: number, seconds: number])[] = [[-1, 0, 1.4], [1, 0, 1.05], [1, -1, 1.7], [0, -1, 2.4], [-1, 0, 1.3], [1, 0, 6], [-1, 0, 1.2], [1, 0, 4]];
+const ROUND = 60_000;
 
-/** Gives each part of the way for its time. */
+/**
+ * Waits for so many seconds of the game, or its end, inside the page: a look from outside takes a quarter of a second on a slow runner, and the jump
+ * over the gap then always comes too late.
+ */
+const wait = (page: Page, seconds: number) => page.evaluate(([most, longest]) => new Promise<void>((done) => {
+  let [played, last] = [0, performance.now()];
+  requestAnimationFrame(function tick(now) {
+    played += Math.min(Math.max(0, now - last) / 1000, longest);
+    last = now;
+    if (played >= most || document.querySelector('.end')) done();
+    else requestAnimationFrame(tick);
+  });
+}), [seconds, LONGEST_FRAME]);
+
+/** Gives each part of the way for its time, in seconds of the game, not of the clock: on a slow runner the game goes slower. */
 async function follow(page: Page, turnTo: (x: number, y: number) => Promise<void>) {
-  const { played } = await gameClock(page);
-  let end = 0;
-  for (const [x, y, seconds] of WAY) {
+  const flame = await page.evaluate((text) => (document.body.textContent ?? '').includes(text), fr.teach.light);
+  for (const [x, y, seconds] of roundByHand(flame)) {
     await turnTo(x, y);
-    end += seconds;
-    while (await played() < end && !(await page.locator('.end').count())) await page.waitForTimeout(30);
+    await wait(page, seconds);
   }
 }
 
 const play: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
-  test.setTimeout(TEST_LIMIT);
   await choose('2D');
   await start();
   const devtools = await page.context().newCDPSession(page);
@@ -42,7 +49,6 @@ const play: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
 };
 
 export const byKeyboard: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
-  test.setTimeout(TEST_LIMIT);
   await choose('2D');
   await start();
   await untilEnd(async () => {

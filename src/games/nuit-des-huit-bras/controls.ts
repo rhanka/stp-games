@@ -17,6 +17,8 @@ export interface Hands {
   readonly jumping: boolean;
   input(event: InputEvent, width: number): void;
   ask(world: World): Input;
+  /** What was pressed while nothing could move is forgotten; a thumb that rests on its pad stays there. */
+  settle(): void;
   release(): void;
 }
 
@@ -26,7 +28,7 @@ export function createHands(): Hands {
   let jump: number | null = null;
   /** A touch shorter than a step still counts. */
   let tapped = false;
-  let [wasUp, leaping] = [false, false];
+  let [wasUp, leaping, flying] = [false, false, false];
   return {
     get pad() { return pad; },
     get jumping() { return jump !== null; },
@@ -73,10 +75,18 @@ export function createHands(): Hands {
           else if (up && !wasUp) leaping = true;
         }
       }
-      if (!up) leaping = false;
+      // Down again, the same pull climbs: the thumb need not leave the glass.
+      if (!up || (flying && hero.ground)) leaping = false;
+      flying = leaping && !hero.ground;
       wasUp = up;
       if (leaping) press = true;
       return { x, up: up && !leaping, down, jump: press };
+    },
+    settle() {
+      tapped = false;
+      jump = null;
+      keys.primary = false;
+      wasUp = true;
     },
     release() {
       pad = null;

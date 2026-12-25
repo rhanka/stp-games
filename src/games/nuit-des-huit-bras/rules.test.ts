@@ -26,7 +26,9 @@ const lines = (runs: ReturnType<typeof play>[]) => runs.map(({ world, robot }) =
 describe.each(SCREENS.map((screen, index) => ({ screen, index, id: screen.id })))('screen $id', ({ screen, index }) => {
   it('has every lamp and every flask within reach, without any arm', () => {
     const { level } = readPlace(screen);
-    const { reached } = explore(level, { feel: KEEPER, most: 6000 });
+    // The keeper walks slowly: with the places of the engine alone, a short step does not leave its own and the search stops.
+    const { reached, cut } = explore(level, { feel: KEEPER, most: 6000, key: ({ hero }) => `${Math.round(hero.x * 2)},${Math.round(hero.y * 2)}` });
+    expect(cut).toBe(false);
     const out = level.marks.flatMap(({ name, x, y }, i) => (name === 'exit' || reached[i] ? [] : [`${name} at ${x}, ${20 - y}`]));
     // Behind the tower, the way of the stair belongs to the rules of the game.
     if (!screen.round) expect(out).toEqual([]);
@@ -35,7 +37,35 @@ describe.each(SCREENS.map((screen, index) => ({ screen, index, id: screen.id }))
   it.each(Object.keys(PACES) as Pace[])('is finished by a good hand at the pace %s', (pace) => {
     const runs = [1, 2, 3, 4, 5].map((seed) => play(index, pace, GOOD, seed));
     console.log(screen.id, pace, lines(runs).join(' | '));
-    expect(runs.filter(({ world }) => world.done >= 0).length).toBeGreaterThanOrEqual(4);
+    expect(runs.filter(({ world }) => world.done >= 0).length).toBe(runs.length);
+  });
+});
+
+/** One mistake never costs the flame and a life: thrown by an arm from anywhere, then into the sea. */
+describe('a blow, then the sea', () => {
+  it.each([0, 1, 2, 3])('costs the flame alone on the screen %i', (index) => {
+    const { ledges } = readPlace(SCREENS[index]);
+    let wet = 0;
+    for (const { left, right, from, to } of ledges) for (const share of [0.04, 0.3, 0.7, 0.96]) for (const side of [-1, 1]) for (const x of [-1, 0, 1]) {
+      const world = createWorld(index, 'tempete');
+      Object.assign(world, { taught: true });
+      placeHero(world.state, left + (right - left) * share, 20 - (from + (to - from) * share));
+      world.keeper.flame = true;
+      const quiet = () => { world.arms.left = 9; world.swell = -9; world.blowing = -9; };
+      quiet();
+      stepWorld(world, { x: 0 }, () => 0.5);
+      blow(world, side);
+      let down = false;
+      // Until its feet are down again: what comes later is another mistake.
+      for (let i = 0; i < 240 && !down; i++) {
+        quiet();
+        stepWorld(world, { x }, () => 0.5);
+        if (world.news.includes('splash')) { wet++; down = true; }
+        down ||= i > 20 && world.state.hero.ground;
+      }
+      expect(world.lives, `from ${left}-${right}, ${share}, thrown to ${side}, held to ${x}`).toBe(3);
+    }
+    console.log('thrown into the sea', index, wet);
   });
 });
 
@@ -60,6 +90,27 @@ describe('a way back to every lamp', () => {
       const { reached } = explore(level, { feel: KEEPER, from, most: 5000 });
       return pieces.every((i) => reached[i]) ? [] : [`${left}-${right} on row ${row}`];
     });
+    expect(lost).toEqual([]);
+  }, 60_000);
+  it.each([0, 1, 2, 3])('is found from each ledge of the screen %i while the arms move, to every lamp over it, at each pace', (index) => {
+    const { ledges, lamps } = readPlace(SCREENS[index]);
+    const lost = (Object.keys(PACES) as Pace[]).flatMap((pace) => ledges.flatMap(({ row, left, right, from, to }) => lamps.flatMap((lamp, next) => {
+      if (lamp.row + 1 > Math.max(from, to) + 0.1) return [];
+      const tries = [1, 2, 3].map((seed) => {
+        const world = createWorld(index, pace, 0, 3, 0, seed);
+        placeHero(world.state, (left + right) / 2, 20 - (from + to) / 2);
+        Object.assign(world, { taught: true });
+        Object.assign(world.keeper, { x: (left + right) / 2, y: (from + to) / 2, flame: true });
+        for (let i = 0; i < next; i++) world.lit[i] = true;
+        const robot = createRobot(GOOD);
+        robot.lose();
+        const random = createRandom(seed);
+        // A life lost on the way does not count here.
+        while (!world.lit[next] && world.clock < 60) { world.lives = 3; stepWorld(world, robot.ask(world), random); }
+        return world.lit[next];
+      });
+      return tries.every(Boolean) ? [] : [`${pace}: ${left}-${right} on row ${row} to lamp ${next}, ${tries.map(Number).join('')}`];
+    })));
     expect(lost).toEqual([]);
   }, 60_000);
   it('is there on the round stair by walking alone: right to the top, left to the foot', () => {
@@ -94,7 +145,7 @@ describe('the flame', () => {
     blow(world);
     expect(world.lives).toBe(3);
     world.state.hero.x = 9;
-    world.keeper.safe = 0;
+    Object.assign(world.keeper, { safe: 0, hurled: false });
     blow(world);
     expect([world.keeper.flame, world.lives]).toEqual([true, 2]);
   });

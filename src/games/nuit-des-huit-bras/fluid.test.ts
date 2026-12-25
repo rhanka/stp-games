@@ -36,4 +36,12 @@ it.each([['a phone upright', { ...VIEW, wide: false }], ['a tablet held flat', {
   expect([next.lamps, next.asked], 'a keeper that walks does not have it painted again').toEqual([first.lamps, first.asked]);
   world.lit[0] = true;
   expect(draw().asked).not.toBe(first.asked);
+  // Another screen: nothing of this one stays, neither its models nor what was painted with them.
+  const other = createWorld(1, 'grand-vent', 0, 3, 0, 4);
+  scene.reset();
+  view.draw(scene, other, frameOf(shape, other.keeper.y));
+  const after = scene.batches.filter(({ fixed, count }) => fixed && count > 0);
+  expect(after.length).toBeGreaterThan(1);
+  expect(after.some((batch) => next.still.includes(batch)), 'a model of the screen before').toBe(false);
+  expect(scene.asked[0].state).not.toBe(first.asked);
 });

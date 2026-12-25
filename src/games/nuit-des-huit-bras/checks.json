@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 90,
-    "from": "computed, to be measured: about 8 s to the flame, then three falls into the sea, opening included, and a half more for a slower runner"
+    "seconds": 30,
+    "from": "15.4 to 16.2 s of play for a hand up to 0.25 s late (index.test.ts), and the opening; the clock of a runner is to be measured"
   }
 }

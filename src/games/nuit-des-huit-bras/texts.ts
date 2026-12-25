@@ -24,6 +24,8 @@ export const fr = {
     fire: 'Prends le feu de la lampe qui brûle',
     light: 'Porte ta flamme à la lampe éteinte, plus haut',
   },
+  coming: 'Le dessin en 2D arrive…',
+  broken: 'La nuit gardée est illisible : elle recommence',
   news: {
     lit: (left: number) => (left > 1 ? `Un étage éclairé, encore ${left} lampes` : left === 1 ? 'Un étage éclairé, encore une lampe' : 'Toutes les lampes brûlent'),
     out: 'Ta flamme est soufflée : évite les bras, elle revient',
@@ -64,6 +66,8 @@ export const en: Texts = {
     fire: 'Take the fire of the burning lamp',
     light: 'Carry your flame to the dark lamp above',
   },
+  coming: 'The 2D picture is on its way…',
+  broken: 'The night that was kept cannot be read: it starts again',
   news: {
     lit: (left) => (left > 1 ? `A floor is lit, ${left} lamps to go` : left === 1 ? 'A floor is lit, one lamp to go' : 'All the lamps burn'),
     out: 'Your flame is out: dodge the arms, it will come back',

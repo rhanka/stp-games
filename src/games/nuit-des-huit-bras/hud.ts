@@ -2,7 +2,7 @@
 import { withAlpha } from '../../gl/color';
 import type { Renderer } from '../../gl/types';
 import type { Hands } from './controls';
-import { INK } from './flat';
+import { INK } from './tones';
 import type { Frame } from './frame';
 import { texts } from './texts';
 import { LIVES } from './rules';

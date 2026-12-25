@@ -4,19 +4,13 @@ import type { Color, Renderer } from '../../gl/types';
 import type { ArmState } from './arms';
 import { AFAR, beamOf, isAfar } from './beam';
 import type { Frame } from './frame';
-import type { Place } from './place';
 import { createReach, floorUnder, JOINTS, reachOf } from './reach';
 import { leanOf } from './rules';
 import { COLUMNS, ROWS } from './screens';
-import { STORM } from './storm';
+import { blinks, INK, LARGE, markOf, shade } from './tones';
 import { placeMover, wayOf } from '../../platform';
 import { FLOAT_RADIUS, SEA, type World } from './world';
 
-/** The keeper is drawn larger than what can be hit: seen at first glance, and a near miss is a miss. */
-export const LARGE = 1.18;
-export const paint = (hex: string): Color => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255, 1];
-type Name = Exclude<keyof typeof STORM, 'name'>;
-export const INK = Object.fromEntries(Object.entries(STORM).filter(([key]) => key !== 'name').map(([key, hex]) => [key, paint(hex)])) as Record<Name, Color>;
 const GLOW = withAlpha(INK.flame, 0.5);
 const DROP = withAlpha(INK.rain, 0.55);
 const WATER = withAlpha(INK.sea, 0.93);
@@ -196,12 +190,6 @@ function drawMoving(r: Renderer, world: World, X: (x: number) => number, Y: (y: 
   }
 }
 
-/** Where the mark of a sign stands: over the head of the ladder, or over the arm. It hides neither. */
-export const markOf = (place: Place, first: number, last: number, row: number, ladder?: { x: number; top: number }): [number, number] => {
-  const x = (first + last + 1) / 2;
-  return ladder ? [ladder.x, ladder.top - 1.3] : [x, floorUnder(place, row, x) - 2.7];
-};
-
 /** Before an arm moves: what it is about to take is outlined, drops fall, and a mark says it. Three signs that are not a colour. */
 export function drawSign(r: Renderer, X: (x: number) => number, Y: (y: number) => number, { place, clock }: World, state: ArmState, unit: number): void {
   const { kind, row, columns: [first, last] } = state.arm;
@@ -220,9 +208,6 @@ export function drawSign(r: Renderer, X: (x: number) => number, Y: (y: number) =
   r.rect(mx - 1.3, my - 4, 2.6, 7, HOLE);
   r.circle(mx, my + 5.2, 1.5, HOLE);
 }
-
-export const blinks = (safe: number, time: number): boolean => safe > 0 && Math.sin(time * 22) > 0.3;
-export const shade = ([r, g, b, a]: Color): Color => [r * 0.55, g * 0.55, b * 0.55, a];
 
 function drawKeeper(r: Renderer, x: number, y: number, unit: number, { keeper }: World, time: number): void {
   const { face, stance, way, safe, stun } = keeper;
