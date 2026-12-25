@@ -47,7 +47,7 @@ const board=async()=>{const b=await p.locator('.board').boundingBox();return b};
 const full=()=>{const {width,height}=p.viewportSize();return {x:0,y:0,width,height}};
 const alive=s=>s.flat<0.9&&s.colours>8&&s.black<0.6;
 const start=async(game,choices,size=UP)=>{await p.setViewportSize(size);await p.goto('about:blank');await p.goto(site+'#/jeu/'+game);const go=p.getByRole('button',{name:'Jouer',exact:true}).first();await go.waitFor();await wait(300);
- if(choices.length)await p.evaluate(vs=>{for(const v of vs)[...document.querySelectorAll('input[type=radio]')].find(i=>i.value===v)?.click()},choices);await wait(150);await go.click();await p.locator('.stage canvas').waitFor();await wait(1500)};
+ if(choices.length)await p.evaluate(vs=>{for(const v of vs)[...document.querySelectorAll('input[type=radio]')].find(i=>i.value===v)?.click()},choices);await p.waitForTimeout(700);await go.click();await p.locator('.stage canvas').waitFor();await wait(1500)};
 /** Where a finger takes something: the picture changes around it. As shares of the box. */
 const touch=async([fx,fy])=>{const b=await board();const at={x:b.x+fx*b.width,y:b.y+fy*b.height};if(at.y>full().height-2||at.y<0)return null;const before=await shoot('doigt-avant',full());await p.touchscreen.tap(at.x,at.y);await wait(500);const after=await shoot('doigt-apres',full());const s=await look(after,before);const near=await look(await shoot('pres',around(at)),await crop(before,around(at)));return {at,other:s.other,near:near.other}};
 const around=({x,y})=>{const v=full(),r=22;const l=Math.max(0,Math.round(x-r)),t=Math.max(0,Math.round(y-r));return {x:l,y:t,width:Math.min(2*r,v.width-l),height:Math.min(2*r,v.height-t)}};
@@ -92,7 +92,7 @@ if(WHAT==='tour'){
  const half=+WHAT.split('-')[1];await open();await p.goto(site+'#/recherche');await p.locator('a.card').first().waitFor();await wait(900);
  const games=(await p.locator('a.card').evaluateAll(l=>[...new Set(l.map(a=>a.getAttribute('href').split('/').pop()))])).sort();say(games.length,'games in the catalogue');check('the catalogue is whole',games.length>=50,games.length);
  const mine=games.filter((_,i)=>i%2===half-1);const flat2=[];
- for(const game of mine){try{await p.goto('about:blank');await p.goto(site+'#/jeu/'+game);const go=p.getByRole('button',{name:'Jouer',exact:true}).first();await go.waitFor();await go.click();await p.locator('.stage canvas').waitFor();await p.waitForFunction(()=>T.first,null,{timeout:15000});await wait(350);
+ for(const game of mine){try{await p.goto('about:blank');await p.goto(site+'#/jeu/'+game);const go=p.getByRole('button',{name:'Jouer',exact:true}).first();await go.waitFor();await p.waitForTimeout(700);/* the page lets no finger through at first */await go.click();await p.locator('.stage canvas').waitFor();await p.waitForFunction(()=>T.first,null,{timeout:15000});await wait(350);
    const t=await page(),s=await look(await shoot('tous-'+game,full()));if(!(await p.locator('.view-switch').count()))flat2.push(game);
    check(game,t.first!=='300x150'&&t.empty===0&&s.flat<.97&&s.colours>5&&s.black<.8,`first ${t.first}, empty ${t.empty} of ${t.seen}, flat ${s.flat}, black ${s.black}`)}catch(e){check(game,false,String(e.message).split('\n')[0])}}
  say('without another view:',flat2.join(' '));
