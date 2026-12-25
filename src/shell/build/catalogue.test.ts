@@ -47,7 +47,7 @@ it('completes the card of an older game with the shared file, which describes on
   const ids = games.map(({ meta }) => meta.id);
   expect(ids).toEqual(expect.arrayContaining(Object.keys(existingGames)));
   const [id, known] = Object.entries(existingGames).find(([, { educational }]) => educational)!;
-  const { categories: _, educational: __, ...meta } = games.find((game) => game.meta.id === id)!.meta;
+  const { categories: _, educational: __, skins: ___, ...meta } = games.find((game) => game.meta.id === id)!.meta;
   const card = (part: object) => toCard({ meta: { ...meta, ...part }, create: () => { throw new Error('Not played here'); } }).meta;
   expect(card({})).toMatchObject({ categories: known.categories, educational: true });
   expect(card({ categories: ['cartes'], educational: false })).toMatchObject({ categories: ['cartes'], educational: false });
