@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, Outcome, Rect } from '../../core/contract';
+import { createTouch } from '../../core/touch';
 import { Framed } from '../../gl/framed';
 import { drawButton, faceOf } from '../../gl/ivory';
 import { seenStep } from '../../gl3d/board/keys';
@@ -69,7 +70,7 @@ export function create(ctx: GameContext): GameInstance {
   const name = () => ({ name: n + ' × ' + n, count: (level + 1) + '/' + levels.length });
   const chapter = signal(name());
   let mode: 'board' | 'buttons' | 'hint' | 'path' = 'board';
-  let focus = 0, pressed = -1;
+  let focus = 0;
   let interrupted = false;
   let guide: ReturnType<typeof hint> | null = null;
   let stones: Stone[] = [];
@@ -140,7 +141,7 @@ export function create(ctx: GameContext): GameInstance {
     else say(count(grid, paths).done === n ? t.gaps : totals(), true);
   }
   function cancel() {
-    pressed = -1;
+    touch.cancel();
     if (hand) paths = hand.before;
     hand = null;
     save();
@@ -285,7 +286,10 @@ export function create(ctx: GameContext): GameInstance {
     if (mode === 'path') return [...stones.map((_, i) => stoneOf(l.path, i)), l.path.close].map(b => ({ ...b, x: b.x + l.path.left }));
     return [...l.buttons, l.brushes(2)[1]];
   }
-  const hit = (x: number, y: number) => buttons().findIndex(b => holds(b, x, y));
+  const touch = createTouch((x, y) => {
+    const hit = buttons().findIndex(b => holds(b, x, y));
+    return hit < 0 ? null : String(hit);
+  });
   function press(action: Action) {
     keys = true;
     const dx = Number(action === 'right') - Number(action === 'left');
@@ -344,7 +348,8 @@ export function create(ctx: GameContext): GameInstance {
       if (event.type === 'action' && event.phase === 'down') {
         const touching = interrupted || (hand && !hand.keyboard);
         interrupted = false;
-        if (pressed >= 0 || touching) cancel();
+        touch.cancel();
+        if (touching) cancel();
         if (touching && (event.action === 'secondary' || event.action === 'primary')) return;
         press(event.action);
       }
@@ -355,8 +360,9 @@ export function create(ctx: GameContext): GameInstance {
         if (hand?.keyboard) release();
         else if (hand) cancel();
         keys = false;
-        pressed = hit(x, y);
-        if (pressed >= 0 || mode === 'path' || mode === 'hint') return;
+        touch.down(x, y);
+        if (touch.target !== null || mode === 'path' || mode === 'hint') return;
+        touch.cancel();
         mode = 'board';
         const point = table.pick(x, y, grid);
         const at = indexOf(n, point);
@@ -380,13 +386,13 @@ export function create(ctx: GameContext): GameInstance {
         interrupted = !!hand;
         return cancel();
       }
-      if (pressed >= 0) {
+      if (!hand) {
+        if (phase === 'move') touch.move(x, y);
         if (phase === 'up') {
-          const was = pressed;
-          pressed = -1;
-          if (hit(x, y) === was) act(was);
+          const target = touch.up(x, y);
+          if (target !== null) act(Number(target));
         }
-      } else if (hand) {
+      } else {
         drag(table.pick(x, y, grid));
         if (phase === 'up') release();
       }
@@ -411,6 +417,7 @@ export function create(ctx: GameContext): GameInstance {
         r.opacity(1);
       }
       if (finish >= 0) return;
+      const pressed = Number(touch.target ?? -1);
       const selected = keys && mode !== 'board' ? focus : -1;
       if (mode === 'path') {
         drawShade(r);

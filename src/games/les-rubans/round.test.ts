@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { GameInstance } from '../../core/contract';
-import { advance, checkTutorial, createTestContext, press, tap } from '../../core/testing';
-import { cellRect, stoneRect, UPRIGHT } from '../../grids/layout';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { cellRect, stoneRect, UPRIGHT, VIEW } from '../../grids/layout';
 import { middleOf } from '../../grids/testing';
 import game from './index';
 import { boardFor } from './layout';
@@ -214,4 +214,23 @@ it('undo after an idle keyboard pickup really removes the lesson ribbon', () => 
   press(round, 'primary');
   press(round, 'secondary');
   expect(actions).toEqual(['undo']);
+});
+
+it('lifts the button on slide off and forgets the press on resize', () => {
+  const round = open();
+  const [x, y] = middleOf(UPRIGHT.buttons[1]);
+  const draw = () => {
+    const r = createRecordingRenderer(VIEW);
+    round.render(r);
+    return r.calls;
+  };
+  const before = draw();
+  round.input({ type: 'pointer', phase: 'down', x, y });
+  expect(draw()).not.toEqual(before);
+  round.input({ type: 'pointer', phase: 'move', x, y: y - 110 });
+  expect(draw()).toEqual(before);
+  round.input({ type: 'pointer', phase: 'move', x, y });
+  round.fit!({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
+  round.input({ type: 'pointer', phase: 'up', x, y });
+  expect(round.status.value).toBe(fr.start);
 });
