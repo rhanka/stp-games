@@ -5,7 +5,7 @@ import { ChessGame } from './game';
 import module from './index';
 import { LONGEST, readRound, writeRound } from './kept';
 import { SQUARE, TAKE_BACK_BUTTON, squarePosition } from './layout';
-import { BLACK, Match, WHITE, squareFrom } from './rules';
+import { BLACK, Match, PAWN, WHITE, moveFrom, moveTo, squareFrom } from './rules';
 import { texts } from './texts';
 
 const start = (options: Record<string, string>, prepared?: string, seed = 1) =>
@@ -114,14 +114,14 @@ it('keeps a longer round as it was at the last half-move that it can hold', () =
   expect(text.length).toBeLessThan(4000);
 });
 
-/** Moves by chance that never end the round: pawns and captures come when the fifty moves are near. */
+/** Moves by chance that take nothing when they can, and never end the round: a pawn goes when the fifty moves are near. */
 function longRound(length: number): Match {
   for (let seed = 1; seed < 40; seed++) {
     const match = new Match(), random = createRandom(seed);
     for (let tries = 0; match.history.length < length && tries < length * 3; tries++) {
       const { board, halfmove } = match.position;
-      const late = halfmove > 60 ? match.legal.filter((one) => Math.abs(board[one & 63]) === 1) : [];
-      const list = late.length ? late : match.legal;
+      const calm = match.legal.filter((one) => !board[moveTo(one)] && (Math.abs(board[moveFrom(one)]) === PAWN) === halfmove > 60);
+      const list = calm.length ? calm : match.legal;
       match.play(list[randomInt(random, list.length)]);
       if (match.ending) match.takeBack();
     }
