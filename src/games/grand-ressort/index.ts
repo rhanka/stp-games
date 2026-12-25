@@ -58,11 +58,18 @@ const UNDER = 4;
 const LEAVE = 55;
 const NAMED = 150;
 const HELP = { run: 240, jump: 780, flat: 360 };
-/** Tiles in front of the toy where a floor two tiles higher is one that it cannot simply walk or hop on. */
-const FRONT = 3;
+/** Tiles in front of the toy where it sees a wall, and those that an empty spring cannot jump. */
+const [FRONT, TALL] = [3, 3];
+/** The first thing in its way is too tall for an empty spring. The sides of a level are none: only what is drawn counts. */
 function facesWall(level: Level, { hero }: State): boolean {
+  if (!hero.ground) return false;
   const y = Math.round(hero.y);
-  return hero.ground && Array.from({ length: FRONT }, (_, i) => Math.floor(hero.x + hero.face * (i + 1))).some((x) => [y, y + 1].every((at) => (tileAt(level, x, at) & TILE.solid) !== 0));
+  const solid = (x: number, up: number) => x >= 0 && x < level.width && (tileAt(level, x, y + up) & TILE.solid) !== 0;
+  for (let i = 1; i <= FRONT; i++) {
+    const x = Math.floor(hero.x + hero.face * i);
+    if (solid(x, 0)) return Array.from({ length: TALL }, (_, up) => solid(x, up)).every(Boolean);
+  }
+  return false;
 }
 /** Shares of the spring: said once when it is low, once when it is empty, and again only after it was wound up to `again`. */
 const LOW = { low: 0.25, empty: 0.02, again: 0.5 };
@@ -209,9 +216,11 @@ function create(ctx: GameContext): GameInstance {
       flew = flies;
       const near = flies ? 0 : nearness(level, state.steps, state.hero.x, state.hero.y);
       if (near > 0) ctx.hold?.('motor', near * 0.35, 0.55);
-      if (!flat && jumped && wound <= LOW.empty && facesWall(level, state)) flat = steps + HELP.flat;
+      // Only once both first helps are over, so that it is seen when it counts as said; wound again to the half, it goes and does not come back.
+      if (!flat && ran && jumped && wound <= LOW.empty && facesWall(level, state)) flat = steps + HELP.flat;
+      if (flat > steps && wound >= LOW.again) flat = steps;
       // Nothing to read for who plays: a help comes only to who has found nothing by then.
-      tell(!ran && steps > HELP.run ? texts.lesson.run : ran && !jumped && steps > HELP.jump ? texts.lesson.jump : steps < flat && wound < LOW.again ? texts.lesson.flat : '');
+      tell(!ran && steps > HELP.run ? texts.lesson.run : ran && !jumped && steps > HELP.jump ? texts.lesson.jump : steps < flat ? texts.lesson.flat : '');
       const share = Math.floor(clamp((state.hero.x / level.width) * 1.04, 0, 1) * 20) / 20;
       if (share > tension.value || state.steps === 1) tension.value = place === road.length - 1 ? share : Math.min(0.8, share);
       if (state.won) { leaving = LEAVE; finish(); }
