@@ -132,9 +132,11 @@ body:has(.page) {
   gap: .625rem;
 }
 
+/* "Educational games" and "Parents" share one line at 360 px: a second one would push the first box under the fold. */
 .g-quick .g-chip {
   flex: 1 1 auto;
-  padding-inline: .75rem;
+  gap: .375rem;
+  padding-inline: .5rem;
 }
 
 .g-last .cover {
@@ -738,6 +740,8 @@ body:has(.page) {
 
   .g-quick .g-chip {
     flex: none;
+    gap: .5rem;
+    padding-inline: .75rem;
   }
 
   .g-grid,

@@ -53,6 +53,24 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
   });
 }
 
+for (const locale of ['fr-FR', 'en-US']) {
+  test.describe(`the first screen of a small phone, ${locale}`, () => {
+    test.use({ locale, viewport: { width: 360, height: 640 } });
+
+    test('has the whole first box, with each choice of age', async ({ page }) => {
+      await page.goto('./');
+      await expect(page.locator('.g-to-come')).toHaveCount(0); // with all the cards
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      const ages = page.locator('.g-age input');
+      for (let index = 0; index < 5; index++) {
+        await ages.nth(index).evaluate((input: HTMLInputElement) => input.click());
+        await page.evaluate(() => scrollTo(0, 0));
+        await expect(page.locator('.g-niche').first().locator('a.card').first()).toBeInViewport({ ratio: 1 });
+      }
+    });
+  });
+}
+
 test.describe('the choice in the settings', () => {
   test.use({ locale: 'de-DE' });
 
