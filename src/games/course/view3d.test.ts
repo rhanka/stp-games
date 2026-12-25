@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../core/random';
 import { createRecordingRenderer, STEP, testTheme } from '../../core/testing';
 import { project } from '../../gl3d/picking';
-import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { createRecordingRenderer3D, meshOf } from '../../gl3d/testing';
 import type { MutableVec3 } from '../../gl3d/types';
 import { CALM, createEye, followKart, LIVELY } from './eye';
 import { FIELD_HEIGHT, VIEW } from './layout';
@@ -10,6 +10,8 @@ import { type Controls, createRace, EFFECT, type Level, stepRace } from './rules
 import { fr } from './texts';
 import { ahead, POSTS, wrap } from './track';
 import { TRACK_IDS, type TrackId } from './tracks';
+import { createShowcase } from './showcase';
+import { driverMesh, SHAPES } from './vehicles';
 import { createView3D } from './view3d';
 
 function stage(track: TrackId, level: Level = 'moyen', seed = 1) {
@@ -171,5 +173,58 @@ it('draws red radishes and scarves with a blue sprint', () => {
       : scene.shapes('roundedBox').filter(s => s.size[0] === Math.fround(.95) && s.size[1] === Math.fround(.18));
     expect(parts.length).toBeGreaterThan(0);
     for (const part of parts) expect([...part.color]).toEqual(testTheme.vivid[2].map(Math.fround));
+  }
+});
+
+it('draws the driver in every kart of the race and podium, and leaves the garage turntable empty', () => {
+  const { torso, head } = driverMesh();
+  const driverMeshes = new Set([...torso, ...head].map(([, mesh]) => mesh));
+  const visorMesh = head.find(([role]) => role === 'dark')![1];
+  expect(driverMeshes.size).toBeGreaterThan(0);
+
+  const game = stage('potager');
+  const shapes = game.scene().shapes();
+  const raceDrivers = shapes.filter((s) => driverMeshes.has(meshOf(s)!));
+  // A kart behind the eye is not drawn at all; every other one has its driver.
+  const near = (kart: { x: number; z: number }) => ({ position: [x, , z] }: { position: readonly number[] }) => Math.hypot(x - kart.x, z - kart.z) < 0.6;
+  const drawn = game.race.karts.filter((kart) => shapes.some((s) => !driverMeshes.has(meshOf(s)!) && near(kart)(s)));
+  expect(drawn).toContain(game.race.karts[0]);
+  expect(drawn.length).toBeGreaterThanOrEqual(4);
+  expect(raceDrivers.length).toBe(drawn.length * driverMeshes.size);
+  for (const kart of drawn) {
+    const seated = raceDrivers.filter(near(kart));
+    expect(seated.length).toBe(driverMeshes.size);
+  }
+
+  const kart = game.race.karts[0];
+  const visorSide = () => {
+    const yaw = kart.heading - (kart.drift ? kart.drift.hand * 0.3 : 0);
+    const visor = game.scene().shapes().find((s) => meshOf(s) === visorMesh && near(kart)(s))!;
+    return (visor.position[0] - kart.x) * Math.cos(yaw) - (visor.position[2] - kart.z) * Math.sin(yaw);
+  };
+  kart.steer = 0;
+  expect(visorSide()).toBeCloseTo(0, 4);
+  kart.steer = -1;
+  expect(visorSide()).toBeLessThan(-0.01);
+  kart.steer = 1;
+  expect(visorSide()).toBeGreaterThan(0.01);
+  kart.drift = { hand: -1, charge: 0.5 };
+  expect(visorSide()).toBeLessThan(-0.01);
+  kart.steer = -1;
+  kart.drift = { hand: 1, charge: 0.5 };
+  expect(visorSide()).toBeGreaterThan(0.01);
+  kart.drift = null;
+
+  while (game.race.phase !== 'over') game.step();
+  const podiumDrivers = game.scene().shapes().filter((s) => driverMeshes.has(meshOf(s)!));
+  expect(podiumDrivers.length).toBe(game.race.karts.length * driverMeshes.size);
+
+  const garage = createShowcase();
+  for (const pilote of SHAPES) {
+    const turntable = createRecordingRenderer3D(VIEW).record({
+      render3d: (r) => garage.draw3d(r, { pilote, couleur: 'rouge' }, 0.4),
+    });
+    expect(turntable.shapes().length).toBeGreaterThan(0);
+    expect(turntable.shapes().some((s) => driverMeshes.has(meshOf(s)!))).toBe(false);
   }
 });
