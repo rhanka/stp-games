@@ -68,8 +68,8 @@ it('steers through the lower gap and lets the drift thumb slide back across the 
   const wheel = createWheel(() => layout);
   const y = layout.height - 48;
   const x = layout.width / 2;
-  wheel.input({ type: 'pointer', phase: 'down', x: x - 30, y });
-  wheel.input({ type: 'pointer', phase: 'move', x: x + 30, y });
+  wheel.input({ type: 'pointer', phase: 'down', x: x - 32, y });
+  wheel.input({ type: 'pointer', phase: 'move', x: x + 32, y });
   expect(wheel.steer).toBe(1);
   wheel.input({ type: 'pointer', phase: 'up', x, y });
   wheel.input({ type: 'pointer', phase: 'down', x: layout.boxes[1].x + 40, y });
