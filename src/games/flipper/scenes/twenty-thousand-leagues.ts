@@ -851,12 +851,12 @@ export function twentyThousandLeagues(world: World): Scenery {
       show.coral(r);
       r.pop();
       for (let i = 0; i < 3; i++) {
-        const along = (i - 1) * 0.44 + 0.05;
+        const along = [-0.39, 0, 0.3][i];
         r.push();
         r.translate(flower.x + along * cos(flower.turn) + 0.09, 0, flower.z - along * sin(flower.turn) - 0.29);
         r.rotateY(i * 2);
         r.rotateX(0.05 * sin(time * 1.1 + i * 2));
-        const size = [0.56, 0.62, 0.44][i] * (2 - squash(petted));
+        const size = [0.56, 0.56, 0.3][i] * (2 - squash(petted));
         r.scale(size, size * squash(petted) ** 3, size);
         r.glow(0.3 * left(petted, 0.2));
         show.anemone(r);

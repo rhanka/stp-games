@@ -292,7 +292,7 @@ const HILL_TURN = [12, 60] as const;
 /** Half of a hoop, from the upper rod to under the lower ones. */
 const HOOP = [[0.47, 0.44], [0.44, 0.17], [0.28, -0.04], [0, -0.09]] as const;
 /**
- * The ramp of wire of a real table: four round rods of steel, the hoops that hold them, and posts at these shares of its length, each with its foot. It
+ * The ramp of wire of a real table: four round rods of steel, the hoops that hold them, and posts under these hoops, which every level has, each with its foot. It
  * is a mirror as the ball is. It ends where the way takes the shape of a fall, and a ball on the floor passes under the last hoop.
  */
 function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
@@ -324,9 +324,9 @@ function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
     w.tube(line, ROD, 8);
   }
   const hoop = [...HOOP, ...HOOP.slice(0, -1).reverse().map(([out, up]) => [-out, up] as const)];
-  for (let i = 1; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
-  for (const share of posts) {
-    const [x, y, z] = at(Math.round(share * (points.length - 1)), 0, -0.09);
+  for (let i = w.cut > 1 ? 5 : 1; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
+  for (const i of posts) {
+    const [x, y, z] = at(i, 0, -0.09);
     // Beside the wall of the lane, which starts at LANE_TOP, it leans on it, so that the lane stays free.
     const [foot, low] = Math.abs(LANE - x) < 1.2 ? [LANE, 0.55] : [x, 0];
     if (foot !== x) w.rod([x, y, z], [foot, y, z], 0.06, 8);
@@ -686,9 +686,11 @@ export function treasureIsland(world: World): Scenery {
         }
       });
       hill(w);
-      wireRamp(w, byId.wire.def.path!, [0.045, 0.68, 0.8, 0.92]);
+      wireRamp(w, byId.wire.def.path!, [5, 69, 77, 85]);
       w.use('stone', '9c8a74', 3);
-      w.at(3.95, 0, 12.25, () => w.scaled(1.1, 0.7, 0.85, () => w.lump(0, 0.1, 0, 0.55, 4, 12, 0.18)), 0.86);
+      // The rock of the goat, flat on its top, between the soft wall, its target and the lane.
+      w.slab([[3.5, 11.76], [3.7, 11.46], [4.1, 11.42], [4.13, 12.2], [4, 12.37], [3.67, 12.25], [3.48, 12]], 0.1, 0.2, 0.05);
+      w.slab([[3.56, 11.78], [3.74, 11.53], [4.06, 11.5], [4.09, 12.14], [3.97, 12.3], [3.7, 12.2], [3.55, 12]], 0.26, 0.14, 0.03);
       w.use('brass', BRASS, 1);
       w.rod([-4.97, HELM, 6.4], [-4.03, HELM, 6.4], 0.026);
       w.use('varnish', '6b3f28', 1);
@@ -865,13 +867,13 @@ export function treasureIsland(world: World): Scenery {
       show.helm(r);
       r.pop();
 
-      // Ben Gunn's goat butts, and jumps at the end. It looks at the player, beside the end of the rods: its head is clear of them and of the ball.
+      // Ben Gunn's goat butts, and jumps at the end. It looks at the player from behind its target, clear of the rods, of the ball and of the lane.
       const butt = tilt(view.age('goat'));
       r.push();
-      r.translate(4.05, 0.35 + (told > 0 ? 0.5 * (arch(told / 0.5) + arch((told - 0.6) / 0.5)) : 0), 12.26);
-      r.rotateY(1.57);
+      r.translate(3.87, 0.35 + (told > 0 ? 0.3 * (arch(told / 0.5) + arch((told - 0.6) / 0.5)) : 0), 11.9);
+      r.rotateY(1.5);
       r.rotateZ(butt * 1.5);
-      r.scale(1.6);
+      r.scale(1.05);
       show.goat(r);
       r.pop();
       r.push();
