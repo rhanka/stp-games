@@ -8,11 +8,14 @@ import { Account } from './Account';
 import { Device } from './Device';
 
 export type Screen = 'join' | 'family' | 'device';
-/** `passkey`: the sign-in server also takes the passkey of somebody who has an account there already. */
-export interface Options { readonly passkey?: boolean }
+/**
+ * `passkey`: the sign-in server also takes the passkey of somebody who has an account there already.
+ * `inCharge`: the name of the person in charge of the games, shown as plain text in `join` and `family`. Absent or blank: 'the person in charge of the games'.
+ */
+export interface Options { readonly passkey?: boolean; readonly inCharge?: string }
 
 /** Fills this element, with a title that takes the focus. Gives what closes the screen: what it still waits for then changes nothing. */
-export function open(root: HTMLElement, screen: Screen, { passkey = false }: Options = {}): () => void {
-  render(screen === 'device' ? <Device /> : <Account screen={screen} hasPasskey={passkey} />, root);
+export function open(root: HTMLElement, screen: Screen, { passkey = false, inCharge = '' }: Options = {}): () => void {
+  render(screen === 'device' ? <Device /> : <Account screen={screen} hasPasskey={passkey} inCharge={inCharge} />, root);
   return () => render(null, root);
 }

@@ -83,7 +83,7 @@ const News = ({ family, isClosed, why }: Pick<FamilyProps, 'family' | 'isClosed'
   </>
 );
 
-const ClosedFamily = ({ number }: { number: string }) => <><p>{texts.closedFamily}</p><OwnNumber number={number} /></>;
+const ClosedFamily = ({ family, around }: Pick<FamilyProps, 'family' | 'around'>) => <><p>{texts.closedFamily(around.inCharge)}</p><OwnNumber number={family.number} /></>;
 
 function List({ family, isClosed, why, around, go }: PageProps) {
   const waits = family.people.flatMap((own) => own.friends.filter(({ state }) => state !== 'yes').map((friend) => ({ own, friend })));
@@ -94,7 +94,7 @@ function List({ family, isClosed, why, around, go }: PageProps) {
     <Page title={texts.family}>
       <News family={family} isClosed={isClosed} why={why} />
       {why && <Chip icon="again" onClick={() => void around.look()}>{texts.retry}</Chip>}
-      {!family.invited && <ClosedFamily number={family.number} />}
+      {!family.invited && <ClosedFamily family={family} around={around} />}
       {family.again && <p class="g-people-note">{texts.again}</p>}
       {waits.length + again.length + wishes.length > 0 && (
         <>
@@ -354,7 +354,7 @@ function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps 
   if (!friend) {
     return (
       <Page key="gone" title={texts.friendOf(nameOf(own))}>
-        {why ? <Trouble why={why} /> : family.invited ? <p role="status">{texts.notAgreed}</p> : <ClosedFamily number={family.number} />}
+        {why ? <Trouble why={why} /> : family.invited ? <p role="status">{texts.notAgreed}</p> : <ClosedFamily family={family} around={around} />}
         {!why && family.invited && <Main onClick={() => go({ at: 'friend', id: own.id })}>{texts.restart}</Main>}
         <Back go={go} />
       </Page>
@@ -376,7 +376,7 @@ function AnswerPage({ family, isClosed, why, around, go, own, other }: OwnProps 
   );
   const isRead = friend.state === 'read';
   const title = texts.with(nameOf(own), name, kindOf(friend));
-  if (!family.invited) return <Page key="closed" title={title}><ClosedFamily number={family.number} />{sayNo}<NotStopped why={refusing.why ?? why} /><Back go={go} /></Page>;
+  if (!family.invited) return <Page key="closed" title={title}><ClosedFamily family={family} around={around} />{sayNo}<NotStopped why={refusing.why ?? why} /><Back go={go} /></Page>;
   return (
     <Page key={friend.state} title={title}>
       {isRead ? (
@@ -478,7 +478,7 @@ function Forgot({ isClosed, around, go }: PageProps) {
   const { isBusy, why, act } = useAct();
   return (
     <Page title={texts.forgot}>
-      <p>{texts.forgotWhat}</p>
+      <p>{texts.forgotWhat(around.inCharge)}</p>
       <Trouble why={why ?? (isClosed ? 'closed' : null)} />
       <Row><Main isBusy={isBusy} onClick={() => void act(calls.forget, () => around.leave(texts.forgotten), around.look)}>{texts.forgotYes}</Main><Back go={go} /></Row>
     </Page>

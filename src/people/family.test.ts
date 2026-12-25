@@ -349,7 +349,7 @@ it('says what a forgotten code costs, then signs every device out', async () => 
   service.open(tablet, 'lea');
   await show(phone, 'family');
   await press(texts.forgot);
-  expect(says()).toContain(texts.forgotWhat);
+  expect(says()).toContain(texts.forgotWhat(texts.inCharge));
   await press(texts.forgotYes, 2);
   expect(says()).toContain(texts.forgotten);
   expect(links()).toEqual([texts.signIn]);
@@ -463,7 +463,7 @@ it('asks to sign in again when another device has closed this one', async () => 
 it('gives the number again when the family is no longer in the list, and can still stop everything', async () => {
   service.invite('ann', false);
   await show(phone, 'family');
-  expect(says()).toContain(texts.closedFamily);
+  expect(says()).toContain(texts.closedFamily(texts.inCharge));
   expect(shown()).toBe(service.rows.get('ann')!.number);
   expect(says()).toContain(texts.numberStays);
   expect(buttons()).not.toContain(texts.addChild);
@@ -481,7 +481,7 @@ it('offers no yes in a family that is no longer in the list, says why, and still
   service.invite('ann', false);
   await pass(4000);
   // The form goes, and what the page says is the cause, not « check what you typed ».
-  expect(says()).toContain(texts.closedFamily);
+  expect(says()).toContain(texts.closedFamily(texts.inCharge));
   expect(all('input')).toEqual([]);
   expect(buttons()).toEqual([texts.copy, texts.sayNo, texts.family]);
   await press(texts.family);
@@ -502,7 +502,7 @@ it('leaves a form that a family no longer in the list cannot send', async () => 
   service.invite('ann', false);
   await press(texts.add);
   expect(title()).toBe(texts.family);
-  expect(says()).toContain(texts.closedFamily);
+  expect(says()).toContain(texts.closedFamily(texts.inCharge));
   expect(alerts()).toEqual([]);
 });
 

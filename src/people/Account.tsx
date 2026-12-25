@@ -56,6 +56,8 @@ const comeIn = (isEntry: boolean): Promise<Answer<Family>> => inTime(async (late
 
 /** What the family pages ask of this one. */
 export interface Around {
+  /** Who answers for the games: a name, or the usual words. Shown as text, as it is. */
+  readonly inCharge: string;
   /**
    * Reads the family again. What is on the screen stays when that fails. `act` can call it as it is: `ms` is what is left of the wait.
    * `ifNobody`: what to say when nobody holds this device any more.
@@ -66,7 +68,7 @@ export interface Around {
   erased(sentence: string): void;
 }
 
-export function Account({ screen, hasPasskey }: { screen: 'join' | 'family'; hasPasskey: boolean }) {
+export function Account({ screen, hasPasskey, inCharge }: { screen: 'join' | 'family'; hasPasskey: boolean; inCharge: string }) {
   const [state, setState] = useState<State>({ at: 'loading' });
   const [isBack] = useState(isReturning);
   const here = useRef(true);
@@ -94,6 +96,7 @@ export function Account({ screen, hasPasskey }: { screen: 'join' | 'family'; has
   }, []);
 
   const around: Around = {
+    inCharge: inCharge.trim() || texts.inCharge,
     async look(_, ms, ifNobody = texts.why.nobody) {
       const own = ++asked.current;
       const answer = await inTime(calls.family, ms);
