@@ -184,7 +184,7 @@ without what a push of the table has given. A ball that trembles in one place is
 no more until it has moved.
 
 **What is behind stays behind.** Three rules hold on every table. `testing/order.test.ts` holds the first two against what is drawn, on every rail and at every step, and the third against its formula: how it looks is seen in a browser only.
-- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, glass and a hull keep it; `open` of a scene names the rails of open wire, under which it falls on the next rail or on the floor. It is as wide as the room that it has there, so that it passes the edge of a rail, a cap or a hill through nothing, without a leap.
+- The shadow of the ball lies on the first thing under it (`drawShadow`). Planks, glass and a hull keep it; `open` of a scene names the rails of open wire, which show none. The larger one, along the light, comes only within 0.25 of the floor (0.08 on planks, which are narrow) and grows as the ball comes down: higher up it would fall through a wall, the frame or a wagon.
 - A light comes at most `CLEAR` = 0.5 in front of its source, to clear its own lamp: what stands further in front hides it. Over the table it fades before the floor cuts it. The edge of a thing in front of a light is as sharp as the thing.
 - The still picture of the levels `medium` and `low` goes back a little in depth, so that what lies on the floor stays seen. At the edge of a thing it goes back by the slope of that thing alone, and not at all for a rod: else the ball came out before a rod that is in front of it. It costs no triangle and no call, and four readings of the depth where the picture has an edge.
 

@@ -78,7 +78,7 @@ export interface Scenery {
   readonly far?: { state(view: TableView): number; draw(r: Renderer3D, view: TableView): void };
   /** What moves, at each frame: models by `still`, so that each one costs one call. */
   draw(r: Renderer3D, view: TableView): void;
-  /** The parts that the scene draws itself. The others get the plain shape of their kind. */
+  /** The parts that the scene draws: all those of its table, but the lanes. */
   readonly parts: readonly string[];
   /** The picture in the porthole, for each step of the story. */
   icon(w: Pen, step: number): void;
