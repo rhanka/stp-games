@@ -4,6 +4,7 @@
  * 10.4 of docs/PINBALL.md. By day the figures are black, in the cave they are clay on black, as on the vases themselves.
  */
 import type { Color } from '../../../gl/types';
+import type { Mood } from '../../../gl3d/moods';
 import { plate } from '../../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { models, plainWalls } from '../cabinet';
@@ -28,6 +29,12 @@ const MOODS = moodsOf([
   hourOf(SKIES[3], [-0.72, 0.52, -0.4], [2.8, 1.65, 0.85], [0.42, 0.32, 0.36], [-0.3, 0.12], [0.8, 0.36, 0.08], 0.96, 0.2),
   hourOf(SKIES[4], [0.62, 0.6, -0.5], [2.6, 1.8, 1.5], [0.48, 0.4, 0.5], [0.1, 0.12], [0.6, 0.3, 0.26], 0.98, 0.1),
 ], STEPS);
+/** The dark theme: the sun is on the sea, the bowls of fire burn, and the night of the giant is as dark as ever. */
+const LOW: Mood = {
+  ...hourOf(['2b1d3c', 'b04a2c', 'ffb45c'], [-0.76, 0.44, -0.44], [1.5, 0.82, 0.5], [0.3, 0.27, 0.42], [-0.3, 0.13], [1.3, 0.55, 0.14], 0.86, 0.36),
+  rim: { direction: [-0.7, 0.35, -0.5], color: [2.4, 1.1, 0.35] },
+};
+const EVENINGS = moodsOf([LOW, MOODS[STEPS], LOW, LOW, LOW], STEPS);
 
 const BRONZE = hex('d99a4e');
 const COAT = hex('dcc7a2');
@@ -358,6 +365,9 @@ function head(w: Pen) {
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
 const WARM: [number, number, number, number] = [1, 0.62, 0.24, 0];
+const EMBER: Color = [1, 0.5, 0.18, 0.3];
+/** Across the table, on both shoulders. */
+const BOWLS = [-4.55, 3.75] as const;
 const AIR: [number, number, number, number] = [1, 0.98, 0.9, 0];
 /** Seconds that a slow device may need to draw its still picture again. */
 const SETTLES = 2;
@@ -443,7 +453,7 @@ export function odyssey(world: World): Scenery {
   };
   return {
     mood: MOODS[0], lamps: [fire, near], trail: hex('ffe0a0'), colors,
-    moodAt: (view) => MOODS[Math.round(STEPS * hour(view))],
+    moodAt: (view) => (view.dark ? EVENINGS : MOODS)[Math.round(STEPS * hour(view))],
     open: ['shore'],
     parts: ['bag', 'dog', ...Object.keys(world.table.parts).slice(2)],
     floor: vase,
@@ -457,6 +467,7 @@ export function odyssey(world: World): Scenery {
       w.rod([-4.6, 0.62, 14.9], [-4.6, 0.62, 16.4], 0.19, 9);
       w.use('brass', BRONZE, 1);
       for (const z of [14.92, 15.6, 16.3]) w.rod([-4.6, 0.62, z], [-4.6, 0.62, z + 0.08], 0.21, 9);
+      for (const x of BOWLS) w.lathe(x, 0.44, 17.4, [[0.16, 0], [0.06, 0.08], [0.07, 0.18], [0.27, 0.32], [0.24, 0.32], [0, 0.24]], 14);
       w.use('wood', '5a3420', 1);
       for (const x of [-4.7, -4.6, -4.5]) w.rod([x, 0.66, 14.9], [x, 0.66, 14.1], 0.018, 4);
     },
@@ -499,7 +510,7 @@ export function odyssey(world: World): Scenery {
       draw(r, view) {
         const now = hour(view);
         const time = r.keeps ? 0 : view.time;
-        if (r.level === 'plain') stand(r, skies[Math.round(now)], 0, -5, 0);
+        if (r.level === 'plain') stand(r, skies[view.dark && Math.round(now) !== 1 ? 3 : Math.round(now)], 0, -5, 0);
         stars(r, nightOf(now), time);
         // Bands of blue that roll: each goes round by itself, a little after the one before it. In a picture that is kept, they rest.
         const gap = GAP[cutOf(r.level)];
@@ -597,6 +608,13 @@ export function odyssey(world: World): Scenery {
         if (age < 0.7) for (let i = 0; i < 2; i++) r.halo(x + 0.25 * Math.sin(age * 9 + i * 3), 1.3 + age * (1.6 + i * 0.7), z + 0.4, 0.5, AIR);
       }
 
+      // The fires of the evening, in their bowls.
+      WARM[3] = 0.7;
+      if (view.dark) for (const x of BOWLS) {
+        for (let i = 0; i < 3; i++) r.halo(x + 0.03 * Math.sin(time * 7 + i + x), 0.84 + 0.15 * i, 17.4, 0.9 - 0.25 * i, WARM);
+        r.halo(x, 0.47, 17.4, 4, EMBER, true);
+      }
+
       // Twelve axes come up at the end, and ring one after the other.
       const rung = view.age('axes');
       for (let i = 0; i < 12; i++) {
@@ -651,7 +669,7 @@ export function odyssey(world: World): Scenery {
 
       for (let i = 0; i < 3; i++) {
         fire.color[i] = FLAME[i] * flame;
-        near.color[i] = EMBERS[i] * night;
+        near.color[i] = EMBERS[i] * (view.dark ? (cutOf(r.level) ? 0 : 1.6) : night);
       }
     },
     icon(w, step) {

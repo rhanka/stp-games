@@ -4,9 +4,10 @@
  * 1873 is told by its things and its places alone: nobody is drawn, and there is no balloon in it.
  */
 import type { Color } from '../../../gl/types';
+import type { Mood } from '../../../gl3d/moods';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { model, models, plainWalls } from '../cabinet';
-import { along, arcOf, blend, dice, dim, hex, hourOf, hull, lantern, lerp, moodsOf, Painter, palm, pane, type Pen, plankRamp, RAD, sideAt, skyOf, smoke, snow, stand, stars, times, TURN, water, waves, wireRail } from '../kit';
+import { along, arcOf, blend, cutOf, dice, dim, hex, hourOf, hull, lantern, lerp, moodsOf, Painter, palm, pane, type Pen, plankRamp, RAD, sideAt, skyOf, smoke, snow, stand, stars, times, TURN, water, waves, wireRail } from '../kit';
 import { arch, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
@@ -26,6 +27,8 @@ const MOODS = moodsOf([
   hourOf(SKIES[3], [-0.3, 0.8, -0.5], [1.5, 1.68, 1.95], [0.42, 0.49, 0.63], [-0.1, 0.2], [0.12, 0.12, 0.12], 1, 0.12),
   hourOf(SKIES[4], [0.34, 0.74, -0.52], [0.66, 0.82, 1.35], [0.22, 0.24, 0.42], [0.26, 0.3], [0.14, 0.18, 0.28], 1.08, 0.3),
 ], STEPS);
+/** The dark theme: the night of the return at every step, and the street lamps on the edges of what shines. */
+const EVENING: Mood = { ...MOODS[4 * STEPS], exposure: 0.92, rim: { direction: [-0.3, 0.4, -0.8], color: [2.2, 1.3, 0.55] } };
 
 const LEATHER = hex('7a4a2c');
 const STRAP = hex('5b2c1a');
@@ -482,7 +485,7 @@ const MOON: [number, number, number, number] = [0.92, 0.95, 1, 0];
 const RING: Color = [1, 0.8, 0.4, 0.5];
 
 /** How much of the night is there, of the return, and of the lamps: every one is lit for the return. */
-const nightOf = (view: TableView) => smooth((way(view) - 3.3) / 0.6);
+const nightOf = (view: TableView) => (view.dark ? 1 : smooth((way(view) - 3.3) / 0.6));
 const homeOf = ({ told }: TableView) => (told >= 0 ? smooth(told / 0.8) : 0);
 const litOf = (view: TableView) => Math.max(
   0.12 * (1 - smooth(way(view) / 0.5)), nightOf(view) * (0.7 + 0.3 * homeOf(view)), 0.55 * (1 - Math.min(1, Math.abs(way(view) - 2) / 0.5)),
@@ -561,7 +564,7 @@ export function eightyDays(world: World): Scenery {
 
   return {
     mood: MOODS[0], lamps: [quayLamp, nearLamp], trail: hex('ffd38a'), colors,
-    moodAt: (view) => MOODS[Math.round(STEPS * way(view))],
+    moodAt: (view) => view.dark ? EVENING : MOODS[Math.round(STEPS * way(view))],
     // Not the first two, the lanes: they have no shape.
     open: ['coast'],
     parts: ['gong', 'porter', ...Object.keys(world.table.parts).slice(2)],
@@ -635,12 +638,12 @@ export function eightyDays(world: World): Scenery {
       draw(r, view) {
         const { time } = view;
         const [round, plain, night, lit] = [way(view), r.level === 'plain', nightOf(view), litOf(view)];
-        if (plain) stand(r, skies[Math.round(round)], 0, -6, 0); // down to the waves
+        if (plain) stand(r, skies[view.dark ? 4 : Math.round(round)], 0, -6, 0); // down to the waves
 
         stars(r, night, time);
         // The sun goes over the planet from the east, at the right, to the west; then the moon rises.
         const angle = lerp(28, 152, Math.min(1, round / 2)) * RAD;
-        SUN[3] = round < 3.2 ? 0.85 * (1 - smooth((round - 2.2) / 0.5)) : 0;
+        SUN[3] = round < 3.2 && !night ? 0.85 * (1 - smooth((round - 2.2) / 0.5)) : 0;
         MOON[3] = night;
         if (SUN[3] > 0) for (const size of [2.2, 3.4, 6.4]) r.halo(Math.cos(angle) * 8.6, 0.6 + Math.sin(angle) * 5.2, -12.6, size, SUN);
         if (night > 0) for (const size of [1.2, 1.5, 1.7, 4]) r.halo(4.9, 5.1, -12.6, size, MOON);
@@ -654,7 +657,9 @@ export function eightyDays(world: World): Scenery {
           if ((i * 360) / 79 > east(round) + 0.01) break;
           stand(r, show.dot, DAYS[i][0], 0.045, DAYS[i][1], 0, 0, 0, 1, 0.5);
         }
-        // The street lamps of the quay.
+        // The street lamps of the quay, and the clock.
+        WARM[3] = 0.6;
+        if (view.dark) r.halo(CLOCK.at[0], CLOCK.at[1] + 1.66, 0.5, 2.6, WARM);
         if (lit > 0.05) for (const [x, z] of plain || (r.level === 'low' && !r.keeps) ? POSTS.slice(0, 2) : POSTS) for (const size of [1.5, 3.4, 6]) {
           WARM[3] = (size > 5 ? 0.34 : 0.62) * lit;
           r.halo(x, size > 5 ? 0.06 : LAMP + 0.24, z, size, WARM, size > 5);
@@ -756,9 +761,10 @@ export function eightyDays(world: World): Scenery {
       // Snow falls while the planet shows its white side.
       snow(r, 1 - Math.min(1, Math.abs(round - 3) / 0.55), time);
 
+      const burn = view.dark ? (cutOf(r.level) ? 0 : 1.6) : night * (0.8 + 0.4 * home);
       for (let i = 0; i < 3; i++) {
-        quayLamp.color[i] = [2.3, 1.35, 0.55][i] * night * (0.8 + 0.4 * home);
-        nearLamp.color[i] = [1.5, 0.95, 0.42][i] * night * (0.8 + 0.4 * home);
+        quayLamp.color[i] = [2.3, 1.35, 0.55][i] * burn;
+        nearLamp.color[i] = [1.5, 0.95, 0.42][i] * burn;
       }
     },
     icon(w, step) {

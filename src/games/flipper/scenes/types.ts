@@ -19,6 +19,8 @@ export interface TableView {
   step: number;
   since: number;
   told: number;
+  /** In a dark theme it is evening on the table: each scene lights its own lamps. Set by the view in 3D. */
+  dark?: boolean;
   /** Whether the part is there; seconds since it was hit; how much of it stands, from 0 to 1; turns of a spinner. */
   on(id: string): boolean;
   age(id: string): number;

@@ -14,7 +14,7 @@ import { arch, left, since, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
 import { aboard, depth, needle } from './twenty-thousand-leagues.dive';
-import type { Scenery } from './types';
+import type { Scenery, TableView } from './types';
 
 const { cos, sin } = Math;
 
@@ -40,6 +40,8 @@ const DEEP: Mood = {
 const DEPTHS = 60;
 /** From the lagoon to the deep, made once: a frame only chooses. */
 const MOODS = moodsOf([LAGOON, DEEP], DEPTHS);
+/** In the evening of a dark theme the lagoon is nearly as dark as the deep, and the ship has its lamps on. */
+const darkOf = (view: TableView) => (view.dark ? 0.8 : depth(view));
 
 const STEEL = hex('6d93a0');
 const IRON = hex('12303c');
@@ -588,8 +590,8 @@ export function twentyThousandLeagues(world: World): Scenery {
 
   return {
     mood: LAGOON, lamps: [salonLamp, pearlLamp], trail: hex('8fe8f2'), colors, bubbles: true,
-    moodAt: (view) => MOODS[Math.round(DEPTHS * depth(view))],
-    shine: (view) => 0.2 + 0.2 * depth(view),
+    moodAt: (view) => MOODS[Math.round(DEPTHS * darkOf(view))],
+    shine: (view) => 0.2 + 0.2 * darkOf(view),
     parts: ['hatch', 'salon', 'lock', 'plates', 'clam', 'pearl', 'jelly1', 'jelly2', 'jelly3', 'arm1', 'arm2', 'arm3', 'arm4', 'swirl', 'maelstrom', 'coral', 'anemone'],
     floor: chart,
     shoulders(w) {
@@ -668,10 +670,10 @@ export function twentyThousandLeagues(world: World): Scenery {
     around,
     far: {
       // The rays hang still in a still picture, and get weaker with the depth.
-      state: (view) => Math.round(10 * depth(view)),
+      state: (view) => Math.round(10 * darkOf(view)),
       draw(r, view) {
         const { time, told } = view;
-        const deep = depth(view);
+        const deep = darkOf(view);
         const plain = r.level === 'plain';
         if (plain) for (const part of deep > 0.5 ? [show.dark, show.sunk] : [show.clear, show.shallow]) part(r);
         else if (r.level !== 'low') for (let i = 0; i < FOREST.length; i++) {
@@ -701,13 +703,14 @@ export function twentyThousandLeagues(world: World): Scenery {
     },
     draw(r, view) {
       const { time, told } = view;
-      const deep = depth(view);
+      const deep = darkOf(view);
       const knocked = view.left('plates') === 0 || view.step > 0 || told >= 0 ? 1 : 0;
       const plain = r.level === 'plain';
 
       // The ship: its lights come on when somebody has knocked, and the shutters of the salon open when it dives.
       const inside = view.riding('salon');
-      const lit = knocked * (0.5 + 0.5 * deep);
+      const awake = view.dark ? 1 : knocked;
+      const lit = awake * (0.5 + 0.5 * deep);
       const open = view.step > 0 || told >= 0 ? 1 : knocked && inside ? aboard(view, inside.wait / 0.7) : 0;
       r.push();
       r.translate(SHIP.x, SHIP.y, SHIP.z);
@@ -731,12 +734,13 @@ export function twentyThousandLeagues(world: World): Scenery {
       // The lantern, and its beam: it turns to the left when a shadow passes.
       const search = smooth(since(view, 1));
       r.halo(-1.35, SHIP.wide + 0.42, 0, 1.7 + 0.9 * deep, BUBBLE);
-      BEAM[3] = 0.16 * knocked * (0.35 + 0.65 * deep);
+      BEAM[3] = 0.16 * awake * (0.35 + 0.65 * deep);
       for (let i = 1; i < 12; i++) r.halo(-1.35 + lerp(1, -1, search) * i * 0.62, SHIP.wide + 0.42 + i * lerp(0.05, 0.1, search), 0.02 * i, 0.55 + i * 0.16, BEAM);
       r.pop();
-      WARM[3] = 0.42 * lit * (0.4 + 0.6 * open);
+      const warm = view.dark ? 1 : open;
+      WARM[3] = 0.42 * lit * (0.4 + 0.6 * warm);
       r.halo(-0.35, 2.45, 0.5, 4.6, WARM);
-      for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * open);
+      for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * warm) * (view.dark && cutOf(r.level) ? 0 : 1);
 
       // The squid: shapes in the haze behind the ship, then its arms over it, then nothing.
       const near = told >= 0 ? 0 : view.step === 2 ? smooth(view.since / 1.4) : view.step === 3 ? 1 - smooth(view.since / 1.8) : 0;

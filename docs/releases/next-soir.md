@@ -1,3 +1,3 @@
-What changes: Flipper des histoires: in 3D, the evening of the dark theme is now an evening on the tables too: a darker sky, a weaker and colder light, darker corners. The ball, the arrows and the lamps stay as easy to see. The places of a story that are dark already, such as the deep sea, do not get darker.
-To see in the browser: in 3D, open « L’Île au trésor » with the light theme, then with the dark one, and compare the sky and the sand.
+What changes: Flipper des histoires: in 3D, with the dark theme, it is evening on the tables, and their own lamps light them: the storm lanterns beside the chest of « L’Île au trésor », the street lamps, the clock and the windows of « Le Tour du monde », the ship of « Vingt mille lieues », a low sun and two bowls of fire on « L’Odyssée », the northern lights and the embers of the forge in « Les Neuf Mondes ». The steel ball takes their warm light on its edge, except on « Vingt mille lieues ».
+To see in the browser: in 3D, open « L’Île au trésor » with the light theme, then with the dark one: the sun has gone, and the lantern shines on the chest and on the sand beside it.
 Saved data: nothing changes.
