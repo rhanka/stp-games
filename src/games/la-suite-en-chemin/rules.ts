@@ -13,7 +13,6 @@ export const LEVELS: Readonly<Record<LevelId, LevelConfig>> = {
   moyen: { code: 'm', size: 6, maxRatio: 0.35, checks: 3, minHoles: 1, maxHoles: 5, baseScore: 1500 },
   difficile: { code: 'd', size: 7, maxRatio: 0.28, checks: 1, minHoles: 2, maxHoles: 7, baseScore: 2000 },
 };
-const CODE_TO_LEVEL: Readonly<Record<string, LevelId>> = { f: 'facile', m: 'moyen', d: 'difficile' };
 const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export interface Board {
@@ -417,7 +416,7 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; board
   if (!text) return null;
   const parts = text.split('|');
   if (parts.length !== 7 || parts[0] !== '1') return null;
-  const level = CODE_TO_LEVEL[parts[1]];
+  const level: LevelId | null = parts[1] === 'f' ? 'facile' : parts[1] === 'm' ? 'moyen' : parts[1] === 'd' ? 'difficile' : null;
   if (!level || !/^[0-9a-z]+$/.test(parts[2]) || !/^[0-9a-z]+$/.test(parts[3])) return null;
   if (!/^\d+$/.test(parts[4]) || !/^\d+$/.test(parts[5])) return null;
   const seed = parseInt(parts[2], 36), elapsedMs = parseInt(parts[3], 36);

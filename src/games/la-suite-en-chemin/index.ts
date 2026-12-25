@@ -35,6 +35,7 @@ function create(ctx: GameContext): GameInstance {
   let dragDown = -1;
   let dragMoved = false;
   let pressed: ButtonId | null = null;
+  let btnFocus: ButtonId | null = null;
   let wrong = new Set<number>();
   let anchor = Math.max(0, cells.indexOf(1));
   let dir: 1 | -1 = 1;
@@ -81,7 +82,7 @@ function create(ctx: GameContext): GameInstance {
   const checkWin = () => {
     if (!teaching && isSolved(board, cells)) {
       walking = true; walkIdx = 1; walkT = 0; walkPos = pathPos();
-      wrong.clear(); eraseMode = false; hintCell = -1;
+      wrong.clear(); eraseMode = false; hintCell = -1; btnFocus = null; cursor = -1;
       status.value = texts.walking;
       saves.value = '';
       ctx.sound?.('bell', 0, 5);
@@ -150,13 +151,13 @@ function create(ctx: GameContext): GameInstance {
     return dl < 0 && dh >= 0 ? -1 : 1;
   };
   const ds: DrawState = {
-    board, cells, wrong, anchor, dir, nextVal: null, cursor, hintCell, eraseMode, pressed, checksLeft: cfg.checks,
+    board, cells, wrong, anchor, dir, nextVal: null, cursor, hintCell, eraseMode, pressed, btnFocus, checksLeft: cfg.checks,
     elapsedMs, frogX: 0, frogY: 0, frogZ: 0, walking: false, time: 0,
   };
   const syncDraw = () => {
     const { size } = board;
     ds.cells = cells; ds.wrong = wrong; ds.anchor = anchor; ds.dir = dir; ds.nextVal = nextValue();
-    ds.cursor = cursor; ds.hintCell = hintCell; ds.eraseMode = eraseMode; ds.pressed = pressed;
+    ds.cursor = cursor; ds.hintCell = hintCell; ds.eraseMode = eraseMode; ds.pressed = pressed; ds.btnFocus = btnFocus;
     ds.checksLeft = cfg.checks - checksUsed; ds.elapsedMs = elapsedMs; ds.walking = walking; ds.time = time;
     if (walking && walkIdx < board.stones) {
       const a = walkPos[walkIdx], c = walkPos[walkIdx + 1];
@@ -168,13 +169,9 @@ function create(ctx: GameContext): GameInstance {
     }
   };
   const onAction = (action: Action) => {
-    if (action === 'secondary') {
-      if (cursor >= 0 && cells[cursor] > 0 && board.givens[cursor] === 0) writeCell(cursor, 0);
-      else if (cursor >= 0 && board.givens[cursor] > 0) status.value = texts.locked;
-      else undo();
-      return;
-    }
+    if (action === 'secondary') { undo(); return; }
     if (action === 'primary') {
+      if (btnFocus) { pressButton(btnFocus); return; }
       if (cursor < 0) { cursor = anchor >= 0 ? anchor : 0; return; }
       const v = cells[cursor];
       if (v > 0) {
@@ -187,12 +184,27 @@ function create(ctx: GameContext): GameInstance {
       }
       return;
     }
+    if (btnFocus) {
+      const idx = BUTTON_IDS.indexOf(btnFocus);
+      if (layout.wide) {
+        if (action === 'up') btnFocus = BUTTON_IDS[(idx + 3) % 4];
+        else if (action === 'down') btnFocus = BUTTON_IDS[(idx + 1) % 4];
+        else if (action === 'left') { btnFocus = null; cursor = anchor >= 0 ? anchor : 0; }
+      } else {
+        if (action === 'left') btnFocus = BUTTON_IDS[(idx + 3) % 4];
+        else if (action === 'right') btnFocus = BUTTON_IDS[(idx + 1) % 4];
+        else if (action === 'up') { btnFocus = null; cursor = anchor >= 0 ? anchor : 0; }
+      }
+      return;
+    }
     const [dx, dy] = DIRS[action];
     if (cursor < 0) cursor = anchor >= 0 ? anchor : 0;
     else {
       let r = Math.floor(cursor / board.size) + dy, c = (cursor % board.size) + dx;
       while (r >= 0 && r < board.size && c >= 0 && c < board.size && board.holes[r * board.size + c]) { r += dy; c += dx; }
       if (r >= 0 && r < board.size && c >= 0 && c < board.size) cursor = r * board.size + c;
+      else if (!layout.wide && action === 'down') btnFocus = BUTTON_IDS[Math.min(3, Math.floor(((cursor % board.size) * 4) / board.size))];
+      else if (layout.wide && action === 'right') btnFocus = BUTTON_IDS[Math.min(3, Math.floor((Math.floor(cursor / board.size) * 4) / board.size))];
     }
   };
   if (loaded) persist();
@@ -203,7 +215,7 @@ function create(ctx: GameContext): GameInstance {
       if (event.type === 'action') { if (event.phase === 'down') onAction(event.action); return; }
       const { phase, x, y } = event;
       if (phase === 'down') {
-        cursor = -1;
+        cursor = -1; btnFocus = null;
         const btn = BUTTON_IDS.find((k) => inside(layout.buttons[k], x, y));
         if (btn) { pressed = btn; return; }
         const cell = cellAt(layout.board, board.size, x, y);
@@ -218,7 +230,7 @@ function create(ctx: GameContext): GameInstance {
         if (!areAdjacent(board.size, anchor, cell)) return;
         dragMoved = true;
         if (dragStack.length > 0 && cell === dragStack[dragStack.length - 1] && dragEdits && dragEdits.length > 0) {
-          const last = dragEdits.pop()!; cells[last.cell] = last.prev; dragStack.pop(); anchor = cell; return;
+          const last = dragEdits.pop()!; cells[last.cell] = last.prev; dragStack.pop(); anchor = cell; persist(); return;
         }
         if (dragDir === 0) dragDir = inferDragDir(anchor, cell);
         dir = dragDir;
@@ -269,7 +281,7 @@ function create(ctx: GameContext): GameInstance {
       layout.board.x + layout.board.width, layout.board.y + layout.board.height, layout.board.x, layout.board.y + layout.board.height],
     render3d: solid ? (r3) => { syncDraw(); drawPond3D(r3, camera, ds); } : undefined,
     render(r) { syncDraw(); if (!solid) drawPond2D(r, layout, ds); drawOverlay(r, layout, ds, solid); },
-    dispose() { dragActive = false; pressed = null; },
+    dispose() { dragActive = false; pressed = null; btnFocus = null; },
   };
 }
 

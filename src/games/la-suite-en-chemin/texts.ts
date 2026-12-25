@@ -21,7 +21,7 @@ export const fr = {
     'Les pierres cerclées sont données : tu ne peux pas les changer.',
     [
       'Pose le doigt sur un nombre et glisse de pierre en pierre, ou touche une pierre vide voisine.',
-      'Déplace le curseur avec les flèches, écris avec Entrée et efface avec Retour arrière.',
+      'Déplace le curseur avec les flèches, appuie avec Entrée et annule avec X.',
     ],
     'Vérifier montre les erreurs. Indice pose une pierre sûre et t’explique pourquoi.',
   ] as Words[],
@@ -56,7 +56,7 @@ export const fr = {
   },
   tutorial: [
     { text: 'Touche la pierre entre 1 et 3 pour écrire 2.', keys: 'Va entre 1 et 3 et appuie sur Entrée.' },
-    { text: 'Touche Annuler pour effacer ton dernier geste.', keys: 'Appuie sur Retour arrière pour effacer.' },
+    { text: 'Touche Annuler pour effacer ton dernier geste.', keys: 'Appuie sur X pour annuler.' },
     { text: 'Touche Vérifier pour repérer une erreur.', keys: 'Choisis Vérifier pour repérer une erreur.' },
     { text: 'Touche Indice pour placer une pierre sûre.', keys: 'Choisis Indice pour placer une pierre sûre.' },
   ],
@@ -72,7 +72,7 @@ export const en: typeof fr = {
     'Ringed stones are given: you cannot change them.',
     [
       'Set a finger on a number and slide stone to stone, or tap a free neighbour.',
-      'Move the cursor with the arrows, write with Enter and erase with Backspace.',
+      'Move the cursor with the arrows, press with Enter and undo with X.',
     ],
     'Check flags mistakes. Hint places one sure stone and explains why.',
   ],
@@ -107,7 +107,7 @@ export const en: typeof fr = {
   },
   tutorial: [
     { text: 'Tap the stone between 1 and 3 to write 2.', keys: 'Move between 1 and 3 and press Enter.' },
-    { text: 'Tap Undo to take back your last move.', keys: 'Press Backspace to erase your last move.' },
+    { text: 'Tap Undo to take back your last move.', keys: 'Press X to undo your last move.' },
     { text: 'Tap Check to spot any wrong number.', keys: 'Choose Check to spot any wrong number.' },
     { text: 'Tap Hint to place one sure number.', keys: 'Choose Hint to place one sure number.' },
   ],

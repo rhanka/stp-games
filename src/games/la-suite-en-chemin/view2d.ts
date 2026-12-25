@@ -31,6 +31,7 @@ export interface DrawState {
   readonly hintCell: number;
   readonly eraseMode: boolean;
   readonly pressed: ButtonId | null;
+  readonly btnFocus?: ButtonId | null;
   readonly checksLeft: number;
   readonly elapsedMs: number;
   readonly frogX: number;
@@ -140,7 +141,7 @@ export function drawOverlay(r: Renderer, layout: Layout, s: DrawState, is3D: boo
       r.line(cx - d, cy - d, cx + d, cy + d, 2.2, P.warn);
       r.line(cx + d, cy - d, cx - d, cy + d, 2.2, P.warn);
     }
-    if (i === s.cursor) {
+    if (i === s.cursor && !s.btnFocus) {
       const e = u * 0.47, a = u * 0.18;
       const col = dark ? P.gold : P.ink;
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -215,12 +216,13 @@ function drawButtons(r: Renderer, layout: Layout, s: DrawState, minFont: number)
     const btn = layout.buttons[id];
     const active = id === 'erase' && s.eraseMode;
     const held = s.pressed === id;
-    const fill = active ? P.btnActive : held ? P.gold : (dark ? P.btnNight : P.btnDay);
-    const ink = active ? P.white : held ? P.ink : (dark ? P.white : P.ink);
+    const focused = s.btnFocus === id;
+    const fill = active ? P.btnActive : held || focused ? P.gold : (dark ? P.btnNight : P.btnDay);
+    const ink = active ? P.white : held || focused ? P.ink : (dark ? P.white : P.ink);
     optR.radius = 10;
     r.rect(btn.x, btn.y + (held ? 2 : 0), btn.width, btn.height - 2, fill, optR);
-    optRS.radius = 10; optRS.stroke = 2;
-    r.rect(btn.x, btn.y + (held ? 2 : 0), btn.width, btn.height - 2, dark ? P.btnEdgeNight : P.btnEdgeDay, optRS);
+    optRS.radius = 10; optRS.stroke = focused ? 3 : 2;
+    r.rect(btn.x, btn.y + (held ? 2 : 0), btn.width, btn.height - 2, focused ? P.ink : (dark ? P.btnEdgeNight : P.btnEdgeDay), optRS);
     const label = id === 'check' && Number.isFinite(s.checksLeft) && btn.width >= 112
       ? `${texts.buttons.check} (${s.checksLeft})` : texts.buttons[id];
     r.text(label, btn.x + btn.width / 2, btn.y + btn.height / 2 + (held ? 1 : -1), fs, ink, optText);
