@@ -108,6 +108,19 @@ If the journal says `base refused` and the program ends with the code 1, the bas
 taken out of it. If the volume is full or read only, put that right first. Otherwise put back the archive that wrote it. A new archive opens the bases of the one before: each change of a table brings its own step.
 One exception: the made-up people have tables of their own, and the real accounts never start on them.
 
+## One person stops play, two open it again
+
+1. `GAMES_KEEPERS` names a few accounts, by their id. One of them alone stops play for everybody: `POST /api/games/stop`, with the device where they are signed in, a phone for instance. For anybody else this address does not exist (`404`).
+2. In this order: nobody comes in any more, every open round ends (`4000`), `closed` is written in the base, then in `marks/closed` of the bucket, and only then the answer says that it is kept.
+3. When one of the two does not take it within five seconds, the answer is `503`: stopped, and **not kept yet**. Play stays closed, and the service tries again every five seconds. The journal says `a stop is not kept`, then `a stop is kept`.
+4. Each start reads both before play opens. If one of them says `closed`, or anything but `open`, or cannot be read, play is closed, and the service writes it again in both.
+5. `POST /api/games/open` asks a yes from two different accounts of the list. The first one is kept in memory alone: a new stop, a start of the program, or the end of the device that gave it takes it away. So whoever has left the list since does not count.
+6. Then `open` is written in the bucket first, and in the base last, in one go with its trace. Whatever fails or is cut in between, play stays closed.
+7. Each act leaves a line in the base: the id of the account, the time, the act, and one reason of a closed list. Never in the journal or in `marks/`, which name nobody. When this account is erased, its id leaves these lines too.
+8. While play is stopped, a no, an erasure, the end of a device and a sign-in pass. Every other write waits, as when the bucket is late.
+9. `GET /api/games/stop` tells an account of the list whether play is stopped, whether that is kept, whether a first yes waits, and the last acts. There is no page yet: one button is enough for each call.
+10. A service that does not answer cannot be stopped this way: k8s stops it. An archive from before this one does not know the mark: never go back to it while play is stopped.
+
 ## Whoever was erased does not come back
 
 An erasure writes the id of the person in the base, in the same go. The service then puts the empty file `marks/erased/<id>` in the bucket, and tries again every five seconds until it is
