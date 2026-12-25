@@ -49,3 +49,9 @@ it('can reassign the first hut to let a second one fit', () => {
   expect(pairs(chain, chain.solution)?.get(1)).toBe(2);
   expect(isDone(chain, chain.solution)).toBe(true);
 });
+
+it('checks the original clues before turning the clearing', () => {
+  expect(read('ht/..:10:10', 1).clues).toEqual([1, 0, 0, 1]);
+  for (let way = 0; way < 8; way++)
+    expect(() => read('ht/..:10:01', way)).toThrow();
+});

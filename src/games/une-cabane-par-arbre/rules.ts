@@ -14,13 +14,15 @@ export interface Glade extends Puzzle {
 export function read(text: string, way = 0): Glade {
   const [map, rows, columns] = text.split(':');
   const n = rows.length;
-  const cells = turned(n, [...map.replaceAll('/', '')], way);
-  const solution = cells.map(c => Number(c === 'h'));
+  const original = [...map.replaceAll('/', '')];
+  const lines = linesOf(n, n);
+  const huts = original.map(c => Number(c === 'h'));
+  if (lines.map(line => count(line, huts)).join('') !== rows + columns) throw Error(text);
+  const cells = turned(n, original, way);
+  const solution = turned(n, huts, way);
   const given = cells.map(c => Number(c === 't'));
   const trees = given.flatMap((tree, at) => tree ? [at] : []);
-  const lines = linesOf(n, n);
   const clues = lines.map(line => count(line, solution));
-  if (!way && clues.join('') !== rows + columns) throw Error(text);
   const near = cells.map((_, at) => cells.flatMap((__, i) =>
     i !== at && Math.abs(i % n - at % n) <= 1 && Math.abs(Math.floor(i / n) - Math.floor(at / n)) <= 1 ? [i] : []));
   const sides = near.map((around, at) => around.filter(i => i % n === at % n || Math.abs(i - at) === 1));
