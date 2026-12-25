@@ -6,7 +6,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { createFlatView, createPortraits } from './view';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
@@ -14,7 +14,7 @@ import { createView3D } from './view3d';
 import { landingAt, spotAt, tumbleAt } from './obstacles/midi';
 import { slabAt } from './obstacles/toits';
 import { leapAt } from './obstacles/vallee';
-import { isThick, makeTrap, type TrapKind } from './traps';
+import { isFlat, isThick, makeTrap, type TrapKind } from './traps';
 import { en, fr } from './texts';
 import game from './index';
 import { progress } from './progress';
@@ -675,10 +675,11 @@ describe('the turnstiles of the garden', () => {
   it('turn when one hops against them, then let one in, and turn again behind, by both sides', () => {
     for (const [row, way, end] of [[0, 'up', 2], [2, 'down', 0]] as const) {
       const world = standing(2, row);
-      if (way === 'up') expect(trapAhead(world)).toBe('push');
+      world.hog.facing = way;
+      expect(trapAhead(world)).toBe('push');
       expect(requestHop(world, way)).toBe('pushed');
       expect([world.hog.row, world.hog.hop, isAcross(world, 2), world.tally.turns]).toEqual([row, null, false, 1]);
-      if (way === 'up') expect(trapAhead(world)).toBe('turned');
+      expect(trapAhead(world)).toBe('turned');
       run(world, 1);
       expect(requestHop(world, way)).toBe('started');
       run(world, 1);
@@ -747,10 +748,10 @@ describe('the turnstiles of the garden', () => {
     const solid = createView3D(world, { ...init, look: 'pixels', hero: 'herisson', hat: null });
     const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
     /** The middle of each arm in 3D, on the ground, and the only lines of the picture in 2D. */
-    const bars = () => {
-      stage.look(false);
-      const r3 = createRecordingRenderer3D(meta.view);
-      const r = createRecordingRenderer(meta.view);
+    const bars = (still = false) => {
+      stage.look(still);
+      const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion: still });
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion: still });
       flat.draw(r, 0, null);
       return {
         solid: r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes('box').filter(({ size }) => Math.abs(size[0] - 0.5) < 0.001 && Math.abs(size[1] - 0.24) < 0.001).map(({ position: [x, , z] }) => [x.toFixed(2), z.toFixed(2)]),
@@ -773,6 +774,32 @@ describe('the turnstiles of the garden', () => {
     };
     expect(moves(2.9)).toBe(1);
     expect(moves(2)).toBeGreaterThan(5);
+    // Without motion, a closed one and an open one keep these two shapes, also right after a push, and nothing shivers.
+    const quiet = bars(true);
+    expect([quiet.solid.sort(), quiet.flat]).toEqual([first.solid, first.flat]);
+    requestHop(world, 'up');
+    const [shut, open] = [quiet, bars(true)].map(({ solid: arms }) => arms.filter(([x]) => Number(x) < 4).sort());
+    expect(open).toEqual([['1.50', '-0.75'], ['1.50', '-1.25'], ['2.50', '-0.75'], ['2.50', '-1.25']]);
+    expect(shut).not.toEqual(open);
+    expect(bars(true).flat).not.toEqual(quiet.flat);
+  });
+
+  it('send the hero back without leaning on them first, from both sides', () => {
+    for (const [row, way, back] of [[0, 'up', -1], [2, 'down', 1]] as const) {
+      const world = standing(2, row);
+      const stage = createStage(world, () => 'herisson');
+      stage.update(STEP);
+      expect(requestHop(world, way)).toBe('pushed');
+      const places: number[] = [];
+      for (let i = 0; i < 30; i++) {
+        run(world, STEP);
+        stage.update(STEP);
+        stage.look(false);
+        places.push((stage.place.row - row) * back);
+      }
+      expect(Math.min(...places)).toBeGreaterThan(-0.001);
+      expect(Math.max(...places)).toBeGreaterThan(0.1);
+    }
   });
 
   it('fall with the hedge under a giant', () => {
@@ -784,5 +811,9 @@ describe('the turnstiles of the garden', () => {
     requestHop(world, 'up');
     run(world, 1);
     expect([world.hog.row, hopTarget(world.rows[2], 4, 'up'), hopTarget(world.rows[2], 2, 'up'), world.end]).toEqual([2, 4, 2, null]);
+    // Nothing is left to tell about, on either side.
+    expect([isFlat((world.rows[2] as Lane).trap!), isFlat(hedge().trap!)]).toEqual([true, false]);
+    Object.assign(world.hog, { row: 3, facing: 'down' });
+    expect([toldRow(world), trapAhead(world)]).toEqual([world.rows[4], null]);
   });
 });

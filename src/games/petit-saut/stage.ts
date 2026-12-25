@@ -166,8 +166,8 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       place.lift = time === SPRING_TIME ? arc * 1.5 : time === SLIDE_TIME ? arc * 0.12 : heightOf(hero(), t);
       if (!still) moment.air = t;
     } else if (hog.bump !== null && !still) {
-      // Against a turnstile, one is sent back a little.
-      const nudge = recoils ? 0.16 * Math.sin((2 * Math.PI * hog.bump) / BUMP_TIME) : 0.14 * Math.sin((Math.PI * hog.bump) / BUMP_TIME);
+      // Against a turnstile, one is sent back a little, and never leans on it.
+      const nudge = (recoils ? -0.16 : 0.14) * Math.sin((Math.PI * hog.bump) / BUMP_TIME);
       place.x += HEADING[hog.facing][0] * nudge;
       place.row -= HEADING[hog.facing][1] * nudge;
     }

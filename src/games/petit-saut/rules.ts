@@ -430,10 +430,16 @@ export function isCracking({ hog, rows, time }: World): boolean {
   return !hog.hop && row.kind === 'stream' && row.trap?.kind === 'cracks' && Boolean(logAt(row, hog.x, time)?.dive);
 }
 
-/** What the obstacle of the next row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
+/** The row that the words are about: the next one, or the turnstiles behind a hero who looks down at them. */
+export function toldRow({ hog, rows }: World): Row {
+  const below = rows[hog.row - 1];
+  return hog.facing === 'down' && below && below.kind !== 'meadow' && below.trap?.kind === 'stiles' && below.trap.cells.length > 0 ? below : rows[hog.row + 1];
+}
+
+/** What the obstacle of that row does right in front of the hero: it acts or is about to, a gate is open, a shadow goes by, the ice is thick or gone, or nothing to say. */
 export function trapAhead(world: World): 'busy' | 'open' | 'push' | 'turned' | 'shade' | 'lit' | 'thick' | 'gone' | null {
   const { hog, time } = world;
-  const row = rowAt(world, hog.row + 1);
+  const row = toldRow(world);
   if (row.kind === 'meadow' || !row.trap) return null;
   const { trap } = row;
   const x = Math.round(hog.x);

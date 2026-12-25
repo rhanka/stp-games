@@ -11,10 +11,11 @@ import { CELL, FIELD_HEIGHT, isOnChoose, layoutFor, padAt, UPRIGHT, VIEW, within
 import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
-import { createWorld, type Direction, GIANT, hurry, isCracking, isOver, isSpecial, requestHop, rowAt, stepWorld, trapAhead } from './rules';
+import { createWorld, type Direction, GIANT, hurry, isCracking, isOver, isSpecial, requestHop, rowAt, stepWorld, toldRow, trapAhead } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { texts, nameOf } from './texts';
+import { isFlat } from './traps';
 import { createFlatView, createPortraits } from './view';
 import { createView3D } from './view3d';
 import { WORLD_IDS } from './worlds/ids';
@@ -129,8 +130,8 @@ function create(ctx: GameContext): GameInstance {
     if (world.end) return world.end.cause === 'cart' ? texts.heroes[hero].rest : words.splash;
     if (world.hog.sun > 0) return texts.sun;
     if (isCracking(world)) return texts.cracking;
-    const ahead = rowAt(world, world.hog.row + 1);
-    if (ahead.kind !== 'meadow' && ahead.trap) {
+    const ahead = toldRow(world);
+    if (ahead.kind !== 'meadow' && ahead.trap && !isFlat(ahead.trap)) {
       const now = trapAhead(world);
       return now ? texts.trapNow[now] : words.traps[ahead.trap.kind]!;
     }

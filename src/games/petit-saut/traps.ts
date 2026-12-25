@@ -71,6 +71,8 @@ export interface TrapInit {
 
 /** Rows with a wall that has passages, and what is between them. */
 export const isWalled = (trap: Trap | undefined): trap is Trap => trap?.kind === 'shades' || trap?.kind === 'gutters' || trap?.kind === 'stiles';
+/** A giant has left nothing of its hedge. */
+export const isFlat = (trap: Trap): boolean => isWalled(trap) && trap.cells.length === 0;
 /** Of the blocks of ice on a river, one that carries for ever. */
 export const isThick = ({ cells }: Trap, item: { at: number }): boolean => cells.some(({ column }) => column + OFF === item.at);
 /** Columns per second of a gutter. */
