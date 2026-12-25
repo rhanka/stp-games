@@ -463,7 +463,7 @@ for (const locale of ['fr-FR', 'en-US']) {
   test.describe(`on a phone held flat, ${locale}`, () => {
     test.use({ locale });
 
-    for (const [width, height] of [[560, 320], [568, 250], [568, 320], [740, 360], [844, 390]]) {
+    for (const [width, height] of [[560, 320], [568, 250], [568, 320], [640, 360], [740, 360], [844, 390], [932, 430]]) {
       test(`the first shelf shows beside the featured game, ${width} x ${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.goto('./');
@@ -474,6 +474,14 @@ for (const locale of ['fr-FR', 'en-US']) {
         const [at, first] = [(await featured.boundingBox())!, (await box.boundingBox())!];
         expect(at.width, 'half of the width at most').toBeLessThanOrEqual(width / 2);
         expect(first.x).toBeGreaterThanOrEqual(at.x + at.width);
+        // A long line about the game is above the button, never under it.
+        const about = page.locator('.g-hero .g-about');
+        if (height > 288) {
+          await about.evaluate((line) => { line.textContent = '1 ou 2 joueurs · Jeux de plateau'; });
+          const [line, button] = [(await about.boundingBox())!, (await play.boundingBox())!];
+          expect(line.y + line.height).toBeLessThanOrEqual(button.y);
+          await expect(play).toBeInViewport({ ratio: 1 });
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no scroll sideways').toBeLessThanOrEqual(width);
         // The second shelf has the whole width, under both.
         const second = page.locator('.g-niche').nth(1);
@@ -482,7 +490,17 @@ for (const locale of ['fr-FR', 'en-US']) {
       });
     }
 
-    for (const [width, height] of [[568, 320], [740, 360]]) {
+    test('the first shelf stays in sight under the last game', async ({ page }) => {
+      await page.setViewportSize({ width: 740, height: 360 });
+      await page.addInitScript(() => localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: [], sort: 'name', played: { 'poudre-d-escampette': 1 } })));
+      await page.goto('./');
+      await expect(page.locator('.g-last')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => {}));
+      expect((await page.locator('.g-last').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.locator('a.card').first()).toBeInViewport({ ratio: .5 });
+    });
+
+    for (const [width, height] of [[568, 250], [568, 320], [740, 360]]) {
       test(`nothing scrolls sideways with a text twice as large, ${width} x ${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.goto('./');
@@ -499,10 +517,31 @@ for (const locale of ['fr-FR', 'en-US']) {
           expect(x + wide).toBeLessThanOrEqual(width);
           expect(Math.min(wide, high)).toBeGreaterThanOrEqual(44);
         }
+        // The foot of the first shelf is also the one of the featured game: "Jouer" is whole there.
+        await page.evaluate(() => scrollBy(0, document.querySelector('.shelf > .g-niche')!.getBoundingClientRect().bottom - innerHeight));
+        await expect(page.locator('.g-hero .g-play')).toBeInViewport({ ratio: 1 });
       });
     }
   });
 }
+
+test('the first shelf stands beside the featured game on a phone held flat only', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('.g-to-come')).toHaveCount(0);
+  const isBeside = () => page.evaluate(() => {
+    const [featured, shelf] = ['.g-hero', '.shelf > .g-niche'].map((place) => document.querySelector(place)!.getBoundingClientRect());
+    return shelf.left >= featured.right - 1;
+  });
+  // An upright phone, tablets, a computer, then each side of the limits. The largest phones are on the same side with the bars of their browser and without.
+  const sizes: [number, number, boolean][] = [
+    [390, 844, false], [820, 1180, false], [1133, 744, false], [1280, 800, false],
+    [559, 320, false], [560, 320, true], [740, 480, true], [740, 481, false], [932, 370, true], [932, 430, true], [1027, 480, true],
+  ];
+  for (const [width, height, beside] of sizes) {
+    await page.setViewportSize({ width, height });
+    expect(await isBeside(), `${width} x ${height}`).toBe(beside);
+  }
+});
 
 test('on a phone held flat, a page loaded again by a new version finds its place in the shelves', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });

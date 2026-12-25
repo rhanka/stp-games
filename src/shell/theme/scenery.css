@@ -787,8 +787,9 @@ body:has(.page) {
   }
 }
 
-/* A phone held flat: the featured game has the left, less than half of the width, and its foot leaves the screen with the one of the first shelf, at its right. */
-@media (min-width: 35rem) and (max-height: 26.5rem) {
+/* A phone held flat: the featured game has the left, less than half of the width, and its foot leaves the screen with the one of the first shelf, at its right. 480 px high: the largest
+   phones stay on this side when the bars of their browser hide. In px, not in rem: a larger text would give this page to a tablet. */
+@media (min-width: 560px) and (max-height: 480px) {
   .g-home {
     display: grid;
     grid-template: auto 1fr / minmax(0, 45fr) minmax(0, 55fr);
@@ -825,6 +826,10 @@ body:has(.page) {
     line-height: 1.15;
   }
 
+  .g-home .g-hero > :is(.g-about, .g-play) {
+    grid-column: 1 / -1; /* one under the other */
+  }
+
   .g-home .g-hero > .g-play {
     justify-self: start;
     min-width: min(8.75rem, 45vw - 4.5rem);
@@ -842,6 +847,33 @@ body:has(.page) {
     grid-template-columns: minmax(0, 1fr);
     gap: .375rem;
     padding: .25rem max(1rem, env(safe-area-inset-right)) .125rem 1rem;
+  }
+
+  /* The last game is as low as a button: the first shelf stays in sight under it. */
+  .g-home .g-last {
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: .25rem .5rem .25rem .25rem;
+  }
+
+  .g-home .g-last .cover {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .g-home .g-last small {
+    font-size: .75rem;
+    line-height: 1rem;
+  }
+
+  .g-home .g-last strong {
+    font-size: min(1.125rem, 4vw);
+    line-height: 1.25rem;
+  }
+
+  .g-home .g-last .g-go {
+    width: 2.25rem;
+    height: 2.25rem;
   }
 
   .g-home .g-age legend {
@@ -873,7 +905,7 @@ body:has(.page) {
 }
 
 /* With the bars of the browser: "Jouer" stays whole, down to 250 px. */
-@media (min-width: 35rem) and (max-height: 18rem) {
+@media (min-width: 560px) and (max-height: 288px) {
   .g-home .g-hero > :is(.g-eyebrow, .g-about) {
     display: none;
   }
@@ -884,7 +916,7 @@ body:has(.page) {
 }
 
 /* The smallest of them, under 640 px: the name of the site, of an age and of the first shelf each keep one line. */
-@media (min-width: 35rem) and (max-width: 39.99rem) and (max-height: 26.5rem) {
+@media (min-width: 560px) and (max-width: 639.98px) and (max-height: 480px) {
   .g-home .g-brand {
     font-size: 1.0625rem;
   }
