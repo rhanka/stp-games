@@ -83,6 +83,10 @@ const leaps: Obstacle = {
 const RUN = 1.1;
 /** Moss on its flanks: how far to the right, to the near side, then its size. */
 const MOSS = [['g', -0.66, 0.2, 0.36], ['j', 0.64, -0.12, 0.32], ['g', 0.6, 0.3, 0.24], ['j', -0.62, -0.26, 0.22]] as const;
+/** Its body in space is six slices, wide and high in the middle, less and less towards the neck and the tail. For its back, then for its rump: near side, width, height. */
+const SLICES = [[[0.36, 1.3, 0.68], [0, 1.86, 0.98], [-0.36, 1.76, 0.92]], [[0.34, 1.48, 0.76], [0.04, 1.08, 0.56], [-0.22, 0.66, 0.38]]] as const;
+/** Moss on the top of them: to the right, to the near side, size. */
+const PATCHES = [[['g', -0.5, 0.02, 0.36], ['j', 0.5, -0.3, 0.32], ['j', -0.44, -0.36, 0.22], ['g', 0.42, 0.08, 0.24]], [['g', -0.36, 0.34, 0.28], ['j', 0.3, 0.32, 0.2]]] as const;
 
 /**
  * What one sees of the sleeper on that row, or null once it has run away. `part`: 0 its head, on the nearest row, 1 its back, 2 its tail. `x`: its middle. `lift`:
@@ -114,53 +118,49 @@ const naps: Obstacle = {
     const { part, x, lift, lid, breath, look } = nap;
     const y = row.y + lift;
     const box = (color: string, right: number, up: number, near: number, wide: number, high: number, deep: number, round = 0) => r3.box(x + right, y + up, z + near, wide, high, deep, colorOf(color), round);
-    cast(r3, x, row.y, z, 1.9, 1, 0.9);
-    /** A coral plate of its spine, on a back that is `high` there. */
-    const plate = (near: number, high: number, size: number) => {
-      box('z', 0, high + size * 0.3, near, size * 1.1, size * 0.6, 0.14);
-      box('y', 0, high + size * 0.8, near, size * 0.6, size * 0.5, 0.12);
-    };
-    if (part === 2) {
+    cast(r3, x, row.y, z, part === 1 ? 1.9 : 1.6, 1, part === 1 ? 0.9 : 0.5);
+    if (part > 0) {
+      const slices = SLICES[part - 1];
+      const up = part === 1 ? 0.04 * breath : 0;
+      for (const [near, wide, high] of slices) {
+        box('U', 0, high * 0.3, near, wide, high * 0.6, 0.4, 0.14);
+        box('u', 0, high * 0.75 + up, near, wide * 0.76, high * 0.5, 0.4, 0.12);
+        // The coral plates of its spine, in a line.
+        if (high < 0.5) continue;
+        box('z', 0, high + 0.1 + up, near, high * 0.38, 0.2, 0.13);
+        box('y', 0, high + 0.25 + up, near, high * 0.2, 0.14, 0.11);
+      }
+      for (const [color, right, near, size] of PATCHES[part - 1]) box(color, right, slices[near > 0.2 ? 0 : near < -0.2 ? 2 : 1][2] + 0.01 + up, near, size, 0.05, size);
+      if (part === 1) return;
+      // Its tail comes round towards the way, along its flank and away from it.
       const side = row.trap.way || 1;
-      box('U', -side * 0.2, 0.25, 0.14, 1.36, 0.5, 0.8, 0.2);
-      box('u', -side * 0.14, 0.56, 0.24, 0.96, 0.24, 0.6, 0.1);
-      plate(0.36, 0.66, 0.32);
-      plate(0.02, 0.64, 0.24);
-      // Its tail comes round along its flank.
-      box('u', side * 0.3, 0.15, -0.34, 1.1, 0.3, 0.26, 0.12);
-      box('u', side * 0.78, 0.13, 0.02, 0.26, 0.26, 0.66, 0.12);
-      box('c', side * 0.78, 0.1, 0.46, 0.18, 0.2, 0.3, 0.08);
+      box('u', side * 0.42, 0.14, -0.38, 1.04, 0.28, 0.22, 0.1);
+      box('u', side * 0.83, 0.13, -0.06, 0.22, 0.26, 0.62, 0.1);
+      box('c', side * 0.83, 0.1, 0.38, 0.15, 0.18, 0.32, 0.07);
       return;
     }
-    if (part === 1) {
-      const up = 0.05 * breath;
-      box('U', 0, 0.28, 0, 1.9, 0.56, 1.04, 0.24);
-      box('u', 0, 0.68 + up, 0, 1.5, 0.3, 0.94, 0.14);
-      box('u', 0, 0.9 + up, -0.02, 0.96, 0.22, 0.8, 0.1);
-      for (const near of [-0.3, 0.02, 0.34]) plate(near, 1 + up, 0.36);
-      for (const [color, right, near, size] of MOSS) box(color, right, 0.62 + size / 4 + up, near, size, size / 2, size);
-      return;
-    }
-    // Its head rests between its two front feet.
-    box('u', 0, 0.36, -0.08, 1.16, 0.6, 0.76, 0.2);
-    box('c', 0, 0.21, 0.32, 0.94, 0.38, 0.3, 0.14);
-    box('k', 0, 0.17, 0.475, 0.56, 0.035, 0.02);
+    // Its head rests at the end of a neck, between its two front feet.
+    box('U', 0, 0.24, -0.36, 0.56, 0.44, 0.42, 0.12);
+    box('u', 0, 0.32, 0, 0.84, 0.52, 0.52, 0.16);
+    box('c', 0, 0.19, 0.35, 0.66, 0.34, 0.3, 0.12);
+    box('k', 0, 0.13, 0.505, 0.42, 0.035, 0.02);
     for (let side = -1; side <= 1; side += 2) {
-      box('U', side * 0.78, 0.14, 0.12, 0.34, 0.28, 0.66, 0.1);
-      box('e', side * 0.78, 0.08, 0.47, 0.32, 0.12, 0.08);
-      box('U', side * 0.18, 0.41, 0.36, 0.1, 0.03, 0.09);
-      // An eye on the top of the head, seen from above and from the front. The lid comes from behind.
-      const eye = side * 0.31;
-      box('w', eye, 0.74, 0, 0.46, 0.42, 0.42);
-      box('k', eye + 0.08 * look, 0.81, 0.09, 0.2, 0.3, 0.26);
-      const deep = 0.1 + 0.37 * lid;
-      box('c', eye, 0.76, -0.24 + deep / 2, 0.52, 0.46, deep, 0.08);
-      if (lid === 1) box('k', eye, 0.8, 0.24, 0.4, 0.07, 0.03);
+      box('U', side * 0.64, 0.17, -0.26, 0.3, 0.32, 0.48, 0.1);
+      box('u', side * 0.76, 0.13, 0.16, 0.34, 0.26, 0.5, 0.1);
+      box('e', side * 0.76, 0.07, 0.44, 0.34, 0.12, 0.1);
+      box('k', side * 0.15, 0.365, 0.4, 0.09, 0.03, 0.08);
+      // An eye on each side of its forehead, seen from above and from the front. The lid comes from behind.
+      const eye = side * 0.29;
+      box('w', eye, 0.62, 0.06, 0.33, 0.3, 0.32, 0.08);
+      box('k', eye + 0.05 * look, 0.68, 0.13, 0.16, 0.22, 0.22);
+      const deep = 0.08 + 0.29 * lid;
+      box('c', eye, 0.635, -0.12 + deep / 2, 0.38, 0.33, deep, 0.07);
+      if (lid === 1) box('k', eye, 0.64, 0.26, 0.28, 0.06, 0.03);
     }
     // A bubble at its nose, as long as it sleeps.
     if (lid === 1) {
       const size = 0.26 + 0.08 * breath;
-      r3.box(x + 0.3, y + 0.42 + size / 2, z + 0.46, size, size, size, specks.drop, size / 2);
+      r3.box(x + 0.22, y + 0.38 + size / 2, z + 0.44, size, size, size, specks.drop, size / 2);
     }
   },
   flat(row) {
