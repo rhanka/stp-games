@@ -32,24 +32,33 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     return { width: shape.width, height: shape.height, wide: false, board: { x: bx, y: 72, width: side, height: side },
       edge: { x: bx, y: 8, width: side, height: 54 }, buttons };
   }
-  const bx = (shape.width - side) / 2;
-  const by = (shape.height - side) / 2;
+  // Keep the board and left panel clear of the page status on flat phones (225 CSS px on 740, 200 on 568, below y = 185).
+  const phoneWide = shape.width >= 630;
+  const s = phoneWide
+    ? (shape.width >= 720 ? side : Math.min(side, Math.max(328, shape.width - 244 - 104)))
+    : Math.min(side, shape.width - 176);
+  const bx = phoneWide
+    ? (shape.width >= 720 ? 242 : shape.width >= 655 ? 244 : 226)
+    : (shape.width - s) / 2;
+  const by = (shape.height - s) / 2;
   const lx = 8;
-  const lw = Math.min(180, Math.max(88, bx - 16));
-  const ly = Math.max(10, Math.min(shape.over.left + 8, 120));
-  const rx = bx + side + 8;
-  const rw = Math.min(180, Math.max(88, shape.width - rx - 8));
-  const ry = Math.max(10, Math.min(shape.over.right + 8, 96));
-  const bh = Math.min(56, (shape.height - ry - 28) / 4);
+  const lw = Math.min(200, Math.max(76, bx - 16));
+  const ly = phoneWide
+    ? Math.max(shape.over.left + 8, shape.width >= 720 ? 199 : 226)
+    : Math.max(10, Math.min(shape.over.left + 8, 120));
+  const rx = bx + s + 5;
+  const rw = Math.min(180, Math.max(72, shape.width - rx - 5));
   const gap = 6;
+  const ry = Math.min(Math.max(10, shape.over.right + 8), 114);
+  const bh = Math.min(60, (shape.height - ry - 10 - gap * 3) / 4);
   const buttons: Record<ButtonId, Rect> = {
     undo: { x: rx, y: ry, width: rw, height: bh },
     erase: { x: rx, y: ry + bh + gap, width: rw, height: bh },
     check: { x: rx, y: ry + 2 * (bh + gap), width: rw, height: bh },
     hint: { x: rx, y: ry + 3 * (bh + gap), width: rw, height: bh },
   };
-  return { width: shape.width, height: shape.height, wide: true, board: { x: bx, y: by, width: side, height: side },
-    edge: { x: lx, y: ly, width: lw, height: Math.min(190, shape.height - ly - 10) }, buttons };
+  return { width: shape.width, height: shape.height, wide: true, board: { x: bx, y: by, width: s, height: s },
+    edge: { x: lx, y: ly, width: lw, height: Math.min(190, shape.height - ly - 8) }, buttons };
 }
 
 export const upright = layoutOf({ width: VIEW.width, height: VIEW.height, wide: false, over: { left: 0, right: 0 } });

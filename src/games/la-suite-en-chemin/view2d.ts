@@ -45,6 +45,7 @@ const optText = { align: 'center' as const, baseline: 'middle' as const, weight:
 const optLabel = { align: 'center' as const, baseline: 'middle' as const, weight: 'normal' as const };
 const arrowPoly = [0, 0, 0, 0, 0, 0];
 const NUMS = Array.from({ length: 64 }, (_, i) => String(i));
+const stonePos = new Int16Array(64);
 
 export function drawArrow(r: Renderer, cx: number, cy: number, size: number, dir: 1 | -1, color: Color) {
   const s = dir * size;
@@ -102,18 +103,18 @@ export function drawOverlay(r: Renderer, layout: Layout, s: DrawState, is3D: boo
   const { board: b } = layout;
   const { size, stones: n } = s.board;
   const u = b.width / size;
-  const pos: number[] = [];
-  for (let i = 0; i <= n; i++) pos.push(-1);
-  for (let i = 0; i < size * size; i++) if (s.cells[i] > 0) pos[s.cells[i]] = i;
+  const minFont = 12.2 / (r.pixels ?? 1);
+  stonePos.fill(-1, 0, n + 1);
+  for (let i = 0; i < size * size; i++) if (s.cells[i] > 0) stonePos[s.cells[i]] = i;
   for (let v = 1; v < n; v++) {
-    const a = pos[v], c = pos[v + 1];
+    const a = stonePos[v], c = stonePos[v + 1];
     if (a < 0 || c < 0 || !areAdjacent(size, a, c)) continue;
     const ax = b.x + (a % size + 0.5) * u, ay = b.y + (Math.floor(a / size) + 0.5) * u;
     const cx = b.x + (c % size + 0.5) * u, cy = b.y + (Math.floor(c / size) + 0.5) * u;
     r.line(ax, ay, cx, cy, u * 0.13, P.ropeDark);
     r.line(ax, ay, cx, cy, u * 0.08, P.rope);
   }
-  const numSize = Math.max(15, u * 0.42);
+  const numSize = Math.max(15, minFont, u * 0.42);
   for (let i = 0; i < size * size; i++) {
     if (s.board.holes[i]) continue;
     const cx = b.x + (i % size + 0.5) * u;
@@ -165,11 +166,11 @@ export function drawOverlay(r: Renderer, layout: Layout, s: DrawState, is3D: boo
       r.circle(fx + side * fr * 0.5, fy - fr * 0.65, fr * 0.18, P.ink);
     }
   }
-  drawEdge(r, layout, s);
-  drawButtons(r, layout, s);
+  drawEdge(r, layout, s, minFont);
+  drawButtons(r, layout, s, minFont);
 }
 
-function drawEdge(r: Renderer, layout: Layout, s: DrawState) {
+function drawEdge(r: Renderer, layout: Layout, s: DrawState, minFont: number) {
   const dark = r.theme.dark;
   const { edge: e } = layout;
   optR.radius = 12;
@@ -177,28 +178,38 @@ function drawEdge(r: Renderer, layout: Layout, s: DrawState) {
   optRS.radius = 12; optRS.stroke = 2;
   r.rect(e.x, e.y, e.width, e.height, dark ? P.btnEdgeNight : P.btnEdgeDay, optRS);
   const ink = dark ? P.white : P.ink;
+  const subInk = dark ? P.givenRimNight : P.stoneRimDay;
   const next = s.nextVal !== null ? (NUMS[s.nextVal] ?? String(s.nextVal)) : '—';
   const timeTxt = formatTime(s.elapsedMs);
   const chkTxt = Number.isFinite(s.checksLeft) ? `${texts.buttons.check} ${s.checksLeft}` : '∞';
+  const fs = Math.max(15, minFont);
   optText.weight = 'label';
   if (!layout.wide) {
     drawArrow(r, e.x + 36, e.y + 27, 22, s.dir, P.rope);
-    r.text(next, e.x + 90, e.y + 27, 30, ink, optText);
-    r.text(texts.nextLabel, e.x + 150, e.y + 27, 15, dark ? P.givenRimNight : P.stoneRimDay, optLabel);
-    r.text(timeTxt, e.x + e.width - 42, e.y + 20, 16, ink, optText);
-    r.text(chkTxt, e.x + e.width - 46, e.y + 40, 13, ink, optLabel);
+    r.text(next, e.x + 90, e.y + 27, Math.max(30, minFont * 1.4), ink, optText);
+    r.text(texts.nextLabel, e.x + 150, e.y + 27, fs, subInk, optLabel);
+    r.text(timeTxt, e.x + e.width - 42, e.y + 18, Math.max(16, minFont), ink, optText);
+    r.text(chkTxt, e.x + e.width - 46, e.y + 40, Math.max(14, minFont), ink, optLabel);
+  } else if (e.height < 150) {
+    const cx = e.x + e.width / 2;
+    r.text(texts.nextLabel, cx, e.y + 18, fs, subInk, optLabel);
+    drawArrow(r, cx - 22, e.y + 52, 18, s.dir, P.rope);
+    r.text(next, cx + 22, e.y + 52, Math.max(28, minFont * 1.4), ink, optText);
+    r.text(timeTxt, cx, e.y + 84, Math.max(16, minFont), ink, optText);
+    r.text(chkTxt, cx, e.y + 108, fs, ink, optLabel);
   } else {
     const cx = e.x + e.width / 2;
-    r.text(texts.nextLabel, cx, e.y + 22, 15, dark ? P.givenRimNight : P.stoneRimDay, optLabel);
+    r.text(texts.nextLabel, cx, e.y + 22, fs, subInk, optLabel);
     drawArrow(r, cx - 22, e.y + 62, 22, s.dir, P.rope);
-    r.text(next, cx + 22, e.y + 62, 32, ink, optText);
-    r.text(timeTxt, cx, e.y + Math.min(115, e.height - 46), 18, ink, optText);
-    r.text(chkTxt, cx, e.y + Math.min(145, e.height - 22), 14, ink, optLabel);
+    r.text(next, cx + 22, e.y + 62, Math.max(32, minFont * 1.4), ink, optText);
+    r.text(timeTxt, cx, e.y + Math.min(115, e.height - 46), Math.max(18, minFont), ink, optText);
+    r.text(chkTxt, cx, e.y + Math.min(145, e.height - 22), fs, ink, optLabel);
   }
 }
 
-function drawButtons(r: Renderer, layout: Layout, s: DrawState) {
+function drawButtons(r: Renderer, layout: Layout, s: DrawState, minFont: number) {
   const dark = r.theme.dark;
+  const fs = Math.max(15, minFont);
   optText.weight = 'label';
   for (const id of BUTTON_IDS) {
     const btn = layout.buttons[id];
@@ -210,7 +221,8 @@ function drawButtons(r: Renderer, layout: Layout, s: DrawState) {
     r.rect(btn.x, btn.y + (held ? 2 : 0), btn.width, btn.height - 2, fill, optR);
     optRS.radius = 10; optRS.stroke = 2;
     r.rect(btn.x, btn.y + (held ? 2 : 0), btn.width, btn.height - 2, dark ? P.btnEdgeNight : P.btnEdgeDay, optRS);
-    const label = id === 'check' && Number.isFinite(s.checksLeft) ? `${texts.buttons.check} (${s.checksLeft})` : texts.buttons[id];
-    r.text(label, btn.x + btn.width / 2, btn.y + btn.height / 2 + (held ? 1 : -1), layout.wide ? 14 : 15, ink, optText);
+    const label = id === 'check' && Number.isFinite(s.checksLeft) && btn.width >= 112
+      ? `${texts.buttons.check} (${s.checksLeft})` : texts.buttons[id];
+    r.text(label, btn.x + btn.width / 2, btn.y + btn.height / 2 + (held ? 1 : -1), fs, ink, optText);
   }
 }
