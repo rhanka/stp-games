@@ -4,7 +4,7 @@
  *
  * A 0 before the seconds, « 012 », has one meaning, whatever the night: the screen in play was begun in its new form. Two screens can have one: the stair of the second night,
  * with its sea, and the scaffold of the third night, kept for its bridge of arms. On any other screen it is not looked at, and it is gone once the screen is finished.
- * Without it, a screen that was begun goes on in the form that it had. Version 0.2.100 reads the same number of seconds and goes on with the screen that it knows: a version that
+ * Without it, a screen that was begun goes on in the form that it had. Version 0.2.100 reads the same number of seconds, 9999 at the most, and goes on with the screen that it knows: a version that
  * is taken back loses no round. Do not take this 0 away, nor write the seconds again without it: the child would find another screen.
  * A bare 0 is a screen where nothing is begun: it takes its new form too.
  * It is the last thing that this form can hold. A third screen, a third form of one of these two, or anything else to be kept takes a form with a number of its own, and a way to
