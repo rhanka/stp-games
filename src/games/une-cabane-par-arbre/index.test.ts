@@ -85,3 +85,12 @@ it('keeps the last real move on top of undo after an unchanged slide', () => {
   tap(round, ...middleOf(UPRIGHT.buttons[0]));
   expect(sheet.values[4]).toBe(-1);
 });
+
+it('can cross a tree while marking but cannot start erasing from it', () => {
+  const { sheet, slide, actions } = slidingRound();
+  slide(2, 4);
+  expect([...sheet.values.slice(2, 5)]).toEqual([0, 0, 0]);
+  slide(3, 2);
+  expect(sheet.values[2]).toBe(0);
+  expect(actions.filter(action => action === 'paint')).toHaveLength(1);
+});

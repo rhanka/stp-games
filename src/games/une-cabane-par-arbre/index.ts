@@ -1,5 +1,5 @@
 import type { TutorialStep } from '../../core/contract';
-import { gridGame, GridRound, type GridGame } from '../../grids/game';
+import { gridGame, GridRound, type GridGame, type Stroke } from '../../grids/game';
 import { cellRect, UPRIGHT } from '../../grids/layout';
 import { box } from './box';
 import { PATH } from './levels';
@@ -26,6 +26,10 @@ class Clearing extends GridRound<Glade> {
 
   protected override isDone() {
     return isDone(this.puzzle, this.sheet.values);
+  }
+
+  protected override slide(stroke: Stroke, x: number, y: number) {
+    if (!this.puzzle.given[stroke.from]) super.slide(stroke, x, y);
   }
 
   protected override touchCell(at: number, other: boolean) {
