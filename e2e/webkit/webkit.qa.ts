@@ -16,6 +16,11 @@ const root = join(import.meta.dirname, '../..');
 /** What the browser itself can do, without a line of the site: it tells a lack of the runner from a fault of ours. */
 interface Able { webgl2: string | null; drawn: string; frames: number; worker: boolean; secure: boolean; sound: string; agent: string }
 
+/** WebKit says it of every page that gets its files ahead: true of ours by design, and no fault. */
+const AHEAD = /^The resource \S+ was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it wasn't preloaded for nothing\.$/;
+/** Playwright hides the caret with a style of its own for each picture, which our rules for the content refuse in WebKit. At any other time this message is ours. */
+const OF_A_PICTURE = "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.";
+
 const test = base.extend<{ said: (text: string) => void; name: string; errors: string[] }>({
   name: async ({}, use, info) => use(`${info.project.name}-${info.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`),
   said: async ({}, use, info) => {
@@ -29,11 +34,22 @@ const test = base.extend<{ said: (text: string) => void; name: string; errors: s
   },
   errors: [async ({ page, said }, use) => {
     const errors: string[] = [];
-    page.on('console', (message) => { if (['error', 'warning'].includes(message.type())) errors.push(`console ${message.type()}: ${message.text()} (${message.location().url})`); });
+    let [taking, ahead, refused] = [0, 0, 0];
+    const take = page.screenshot.bind(page);
+    page.screenshot = async (options) => {
+      taking++;
+      try { return await take(options); } finally { setTimeout(() => { taking--; }, 200); }
+    };
+    page.on('console', (message) => {
+      if (AHEAD.test(message.text())) ahead++;
+      else if (taking > 0 && message.text() === OF_A_PICTURE) refused++;
+      else if (['error', 'warning'].includes(message.type())) errors.push(`console ${message.type()}: ${message.text()} (${message.location().url})`);
+    });
     page.on('pageerror', (error) => errors.push(`error: ${error.stack ?? error.message}`));
     page.on('crash', () => errors.push('the page crashed'));
     page.on('requestfailed', (request) => errors.push(`request: ${request.url()} ${request.failure()?.errorText}`));
     await use(errors);
+    said(`left out: ${ahead} files got ahead, ${refused} styles of the pictures of Playwright`);
     for (const error of new Set(errors)) said(`CONSOLE ${error}`);
     // Without a connection, or while the server changes its site, the failed requests are expected.
     expect.soft(errors.filter((error) => /^(console error|error|the page)/.test(error) && !/Failed to load resource|network connection was lost|Could not connect/i.test(error)), 'errors of the console').toEqual([]);
@@ -214,7 +230,8 @@ for (const [id, view] of GAMES) {
     const after = await clip();
     await picture(page, `${name}-played`);
     said(`${(drawnShare(before) * 100).toFixed(0)} % drawn, ${changedPixels(before, after)} pixels changed by the play`);
-    if (view) expect.soft(await page.locator(`.view-switch, .view-controls`).count(), 'the buttons of the view').toBeGreaterThan(0);
+    // The other games have this choice in their settings.
+    if (['flipper', 'echecs'].includes(id)) expect.soft(await page.locator(`.view-switch, .view-controls`).count(), 'the buttons of the view').toBeGreaterThan(0);
     expect.soft(await page.getByText('WebGL2 n’est pas disponible').count(), 'the game says that WebGL2 is missing').toBe(0);
     expect.soft(drawnShare(before), 'the share of the box that is drawn').toBeGreaterThan(0.05);
     expect.soft(changedPixels(before, after), 'the play changes the picture').toBeGreaterThan(50);
@@ -267,12 +284,13 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2',
 };
 /** A site that can change its version, or be cut: `site.folder` null. The emulated loss of the connection of a browser is not trusted here. */
-const served = test.extend<{ site: { folder: string | null; address: string } }>({
+const served = test.extend<{ site: { folder: string | null; address: string; asked: string[] } }>({
   site: async ({}, use) => {
-    const site = { folder: null as string | null, address: '' };
+    const site = { folder: null as string | null, address: '', asked: [] as string[] };
     const server: Server = createServer((request, response) => {
       if (!site.folder) return void request.socket.destroy();
       const { pathname } = new URL(request.url!, 'http://site');
+      site.asked.push(pathname);
       const file = join(site.folder, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
       if (!file.startsWith(site.folder) || !existsSync(file)) return void response.writeHead(404).end();
       response.writeHead(200, {
@@ -294,6 +312,18 @@ async function keepAll(page: Page) {
   await page.waitForTimeout(3000);
 }
 const versionOf = (page: Page) => page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content ?? null).catch(() => null);
+
+served.describe('without a worker', () => {
+  served.use({ serviceWorkers: 'block' });
+  served('each file is asked for once', async ({ page, site, said }) => {
+    site.folder = join(root, 'dist');
+    await firstPage(page, site.address);
+    await page.waitForTimeout(5000);
+    const again = [...new Set(site.asked.filter((path, i) => site.asked.indexOf(path) !== i))];
+    said(`${site.asked.length} requests, asked for again: ${again.join(', ') || 'none'}`);
+    expect.soft(again, 'files asked for again').toEqual([]);
+  });
+});
 
 served('without a connection', async ({ page, site, said, name }) => {
   site.folder = join(root, 'dist');
