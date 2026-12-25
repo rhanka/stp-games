@@ -167,7 +167,12 @@ export class GridRound<P extends Puzzle> implements GameInstance {
   private rest = 0;
   private gift = '';
 
-  constructor(protected readonly game: GridGame<P>, protected readonly ctx: GameContext) {
+  protected readonly game: GridGame<P>;
+  protected readonly ctx: GameContext;
+
+  constructor(game: GridGame<P>, ctx: GameContext) {
+    this.game = game;
+    this.ctx = ctx;
     // A picture of the catalogue and a test have no sound; a tutorial has steps. None of them is a round of the player.
     this.keeps = ctx.sound !== undefined && ctx.did === undefined && ctx.prepared === undefined;
     this.journey = createProgress(game.id, this.keeps ? () => window.localStorage : null, () => today.now().getTime());
