@@ -85,8 +85,9 @@ function create(ctx: GameContext): GameInstance {
 
   let phase: DrawState['phase'] = 'play';
   let pauseTimer = 0;
+  let crashAge = 0;
   let strutCompress = 0;
-  let lowFuelWarned = craft.fuel <= 20;
+  let lowFuelWarned = craft.fuel <= sector.fuelMax * 0.2;
   let stepCount = 0;
   let dustTimer = 0;
   let finished = false;
@@ -110,7 +111,7 @@ function create(ctx: GameContext): GameInstance {
   };
 
   let layout = upright;
-  const camera: CameraState = { camX: craft.x, camY: Math.max(36, craft.y - 6), halfH: 36 };
+  const camera: CameraState = { camX: craft.x, camY: Math.max(24, craft.y - 2), halfH: 15.5 };
   const lc = createLunarCamera(layout);
   const dust = createDustPool();
 
@@ -145,6 +146,7 @@ function create(ctx: GameContext): GameInstance {
     thrust: 0,
     turn: 0,
     phase,
+    crashAge,
     strutCompress,
     heldLeft: false,
     heldRight: false,
@@ -162,6 +164,7 @@ function create(ctx: GameContext): GameInstance {
     ds.thrust = currentThrust();
     ds.turn = currentTurn();
     ds.phase = phase;
+    ds.crashAge = crashAge;
     ds.strutCompress = strutCompress;
     ds.heldLeft = keyLeft || fingerOwner[0] === 'left' || fingerOwner[1] === 'left';
     ds.heldRight = keyRight || fingerOwner[0] === 'right' || fingerOwner[1] === 'right';
@@ -172,10 +175,10 @@ function create(ctx: GameContext): GameInstance {
   const snapCamera = () => {
     const alt = terrainClearance(sector, craft.x, craft.y, craft.time);
     const tZoom = Math.max(0, Math.min(1, alt / 40));
-    const targetHalfH = 20 + tZoom * 18;
+    const targetHalfH = 11.5 + tZoom * 4.0;
     camera.halfH = targetHalfH;
-    camera.camX = Math.max(24, Math.min(WORLD_W - 24, craft.x));
-    camera.camY = Math.max(targetHalfH * 0.65, Math.min(72, craft.y - 4 + tZoom * 4));
+    camera.camX = Math.max(18, Math.min(WORLD_W - 18, craft.x));
+    camera.camY = Math.max(targetHalfH * 0.55, Math.min(82, craft.y - 1.5 + tZoom * 1.5));
     updateLunarCamera(lc, layout, ds);
   };
 
@@ -195,7 +198,7 @@ function create(ctx: GameContext): GameInstance {
       vx: atEntry ? sec.entryVx : craft.vx,
       vy: atEntry ? sec.entryVy : craft.vy,
       theta: atEntry ? 0 : craft.theta,
-      fuel: atEntry ? 100 : craft.fuel,
+      fuel: atEntry ? sec.fuelMax : craft.fuel,
       time: atEntry ? 0 : craft.time,
       pickupTaken: atEntry ? false : craft.pickupTaken,
     });
@@ -208,6 +211,7 @@ function create(ctx: GameContext): GameInstance {
     strutCompress = 0;
     lowFuelWarned = false;
     pauseTimer = 0;
+    crashAge = 0;
     clearDust(dust);
     releaseAllControls();
     phase = 'play';
@@ -318,6 +322,7 @@ function create(ctx: GameContext): GameInstance {
 
       if (phase === 'crash') {
         pauseTimer += dt;
+        crashAge += dt;
         if (pauseTimer >= SECTOR_PAUSE * 0.85) {
           resetToSector(sectorIndex);
           persist();
@@ -354,22 +359,22 @@ function create(ctx: GameContext): GameInstance {
       }
 
       const tZoom = Math.max(0, Math.min(1, alt / 40));
-      const targetHalfH = 20 + tZoom * 18;
-      const targetX = Math.max(24, Math.min(WORLD_W - 24, craft.x + craft.vx * 1.4));
-      const targetY = Math.max(targetHalfH * 0.65, Math.min(72, craft.y - 4 + tZoom * 4));
+      const targetHalfH = 11.5 + tZoom * 4.0;
+      const targetX = Math.max(18, Math.min(WORLD_W - 18, craft.x + craft.vx * 1.4));
+      const targetY = Math.max(targetHalfH * 0.55, Math.min(82, craft.y - 1.5 + tZoom * 1.5));
       const k = 1 - Math.exp(-4.2 * dt);
       camera.halfH += (targetHalfH - camera.halfH) * k;
       camera.camX += (targetX - camera.camX) * k;
       camera.camY += (targetY - camera.camY) * k;
 
-      tension.value = Math.max(0, Math.min(1, 1 - alt / 45 + (craft.fuel <= 25 ? 0.25 : 0)));
+      tension.value = Math.max(0, Math.min(1, 1 - alt / 45 + (craft.fuel <= sector.fuelMax * 0.25 ? 0.25 : 0)));
 
       if (stepRes.kind === 'fly') {
         if (stepRes.pickedUp) {
           ctx.sound?.('bell', 0, 7);
           status.value = texts.pickup;
         }
-        if (!lowFuelWarned && craft.fuel <= 20) {
+        if (!lowFuelWarned && craft.fuel <= sector.fuelMax * 0.2) {
           lowFuelWarned = true;
           ctx.sound?.('warn');
           status.value = texts.lowFuel;
@@ -397,8 +402,21 @@ function create(ctx: GameContext): GameInstance {
       } else {
         lives--;
         hullsLost++;
+        crashAge = 0;
         ctx.sound?.('error');
         ctx.sound?.('thud');
+        const impactY = craft.y - 2.4 - Math.min(alt, 0.5);
+        for (let kDust = 0; kDust < 14; kDust++) {
+          const side = kDust % 2 === 0 ? 1 : -1;
+          spawnDust(
+            dust,
+            craft.x + side * (0.4 + ctx.random() * 1.6),
+            impactY + 0.35,
+            side * (2.5 + ctx.random() * 6.0),
+            1.4 + ctx.random() * 3.8,
+            0.85 + ctx.random() * 0.55,
+          );
+        }
         if (lives <= 0) {
           finishRound(false);
         } else {

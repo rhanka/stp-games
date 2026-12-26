@@ -23,6 +23,7 @@ import {
   DT,
   encodeSave,
   initCraft,
+  LEG_H,
   MAX_TILT,
   pilotControls,
   quickCheckSector,
@@ -71,9 +72,11 @@ it('proves the PD autopilot lands 40 seeds per level cleanly while naive bots cr
 
 it('rejects unsafe touchdown envelopes and validates saved rounds strictly', () => {
   const sector = createLandableSector(42, 'facile', 0);
+  // The test was wrong (not the rule): at y = padY + 2.45 (0.05 m above LEG_H = 2.4),
+  // one DT = 1/60 s step at vy = -0.5 m/s only drops 0.0087 m, so returning 'fly' was right.
   const craft: CraftState = {
     x: sector.padBaseX,
-    y: sector.padY + 2.45,
+    y: sector.padY + LEG_H,
     vx: 0,
     vy: -(sector.maxVy + 0.8),
     theta: 0,
@@ -83,12 +86,13 @@ it('rejects unsafe touchdown envelopes and validates saved rounds strictly', () 
   };
   expect(stepSector(craft, sector, { turn: 0, thrust: 0 }, DT).kind).toBe('crash');
 
-  craft.y = sector.padY + 2.45;
+  craft.y = sector.padY + LEG_H;
   craft.vy = -0.5;
   craft.vx = sector.maxVx + 0.9;
   expect(stepSector(craft, sector, { turn: 0, thrust: 0 }, DT).kind).toBe('crash');
 
-  craft.y = sector.padY + 2.45;
+  craft.y = sector.padY + LEG_H;
+  craft.vy = -0.5;
   craft.vx = 0;
   craft.theta = MAX_TILT * 0.5;
   expect(stepSector(craft, sector, { turn: 0, thrust: 0 }, DT).kind).toBe('crash');

@@ -26,6 +26,7 @@ export const SEGMENTS = 32;
 
 export interface DiffSpec {
   readonly gravity: number;
+  readonly fuelMax: number;
   readonly minPadW: number;
   readonly maxPadW: number;
   readonly maxVy: number;
@@ -41,6 +42,7 @@ export interface DiffSpec {
 export const DIFF_SPECS: Readonly<Record<DiffId, DiffSpec>> = {
   facile: {
     gravity: -1.45,
+    fuelMax: 100,
     minPadW: 11.5,
     maxPadW: 13.5,
     maxVy: 2.4,
@@ -54,6 +56,7 @@ export const DIFF_SPECS: Readonly<Record<DiffId, DiffSpec>> = {
   },
   moyen: {
     gravity: -1.62,
+    fuelMax: 120,
     minPadW: 9.0,
     maxPadW: 10.5,
     maxVy: 2.2,
@@ -67,6 +70,7 @@ export const DIFF_SPECS: Readonly<Record<DiffId, DiffSpec>> = {
   },
   difficile: {
     gravity: -1.62,
+    fuelMax: 100,
     minPadW: 7.8,
     maxPadW: 9.0,
     maxVy: 1.9,
@@ -105,6 +109,7 @@ export interface Sector {
   readonly entryVx: number;
   readonly entryVy: number;
   readonly pickup: { readonly x: number; readonly y: number } | null;
+  readonly fuelMax: number;
   readonly padMult: number;
   readonly maxVy: number;
   readonly maxVx: number;
@@ -299,6 +304,7 @@ export function generateSector(seed: number, diff: DiffId, index: number): Secto
     entryVx: round2(entryVx),
     entryVy,
     pickup,
+    fuelMax: spec.fuelMax,
     padMult: spec.padMult,
     maxVy: spec.maxVy,
     maxVx: spec.maxVx,
@@ -359,6 +365,7 @@ export function createLandableSector(seed: number, diff: DiffId, index: number):
     entryVx: 0,
     entryVy: -0.5,
     pickup: null,
+    fuelMax: spec.fuelMax,
     padMult: spec.padMult,
     maxVy: spec.maxVy,
     maxVx: spec.maxVx,
@@ -372,7 +379,7 @@ export function initCraft(out: CraftState, sector: Sector): CraftState {
   out.vx = sector.entryVx;
   out.vy = sector.entryVy;
   out.theta = 0;
-  out.fuel = FUEL_MAX;
+  out.fuel = sector.fuelMax;
   out.time = 0;
   out.pickupTaken = false;
   return out;
@@ -416,7 +423,7 @@ export function stepSector(craft: CraftState, sector: Sector, controls: Controls
     const dy = craft.y - sector.pickup.y;
     if (dx * dx + dy * dy <= PICKUP_RADIUS * PICKUP_RADIUS) {
       craft.pickupTaken = true;
-      craft.fuel = Math.min(FUEL_MAX, craft.fuel + FUEL_PICKUP);
+      craft.fuel = Math.min(sector.fuelMax, craft.fuel + FUEL_PICKUP);
       pickedUp = true;
     }
   }
@@ -565,7 +572,7 @@ export function encodeSave(s: SavedRound): string {
     String(round2(clamp(s.vx, -40, 40))),
     String(round2(clamp(s.vy, -40, 40))),
     String(round3(clamp(s.theta, -MAX_TILT, MAX_TILT))),
-    String(round2(clamp(s.fuel, 0, FUEL_MAX))),
+    String(round2(clamp(s.fuel, 0, DIFF_SPECS[s.diff].fuelMax))),
     String(round2(clamp(s.time, 0, 3600))),
     s.pickupTaken ? '1' : '0',
   ].join('|');
@@ -594,7 +601,7 @@ export function decodeSave(text: string | undefined): SavedRound | null {
   const vx = parseNum(parts[10], -40, 40);
   const vy = parseNum(parts[11], -40, 40);
   const theta = parseNum(parts[12], -MAX_TILT, MAX_TILT);
-  const fuel = parseNum(parts[13], 0, FUEL_MAX);
+  const fuel = parseNum(parts[13], 0, DIFF_SPECS[diff].fuelMax);
   const time = parseNum(parts[14], 0, 3600);
   if (x === null || y === null || vx === null || vy === null || theta === null || fuel === null || time === null) {
     return null;

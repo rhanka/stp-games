@@ -6,13 +6,13 @@ import {
   type CraftState,
   envelopeOf,
   FOOT_SPAN,
-  FUEL_MAX,
   LEG_H,
   LIVES_MAX,
   padCenterAt,
   SECTOR_COUNT,
   type Sector,
   terrainClearance,
+  type TerrainPoint,
   WORLD_W,
 } from './rules';
 import { texts } from './texts';
@@ -20,6 +20,7 @@ import { texts } from './texts';
 export const fontSize = (wanted: number, pixels = 1): number => Math.max(wanted, 12.2 / pixels);
 
 export const DUST_COUNT = 18;
+const WIDE_ZOOM = 11.0 / 15.5;
 
 export interface DustPool {
   readonly x: Float32Array;
@@ -84,6 +85,7 @@ export interface DrawState {
   thrust: number;
   turn: -1 | 0 | 1;
   phase: 'play' | 'pause' | 'crash' | 'won' | 'lost';
+  crashAge: number;
   strutCompress: number;
   heldLeft: boolean;
   heldRight: boolean;
@@ -96,27 +98,36 @@ export interface DrawState {
 export const PAL = {
   skyTopDay: hex(0x16243a),
   skyBotDay: hex(0x2d4361),
-  farRidgeDay: hex(0x3a4960),
-  midRidgeDay: hex(0x526075),
-  rockBodyDay: hex(0x475162),
-  rockTopDay: hex(0x9ca5b4),
-  rockShadeDay: hex(0x2c3442),
+  farRidgeDay: hex(0x728298),
+  midRidgeDay: hex(0x4d5b6e),
+  rockTopDay: hex(0x9aa6b6),
+  rockStrata1Day: hex(0x3b4656),
+  rockStrata2Day: hex(0x2c3543),
+  rockStrata3Day: hex(0x1f2631),
+  rockShadowDay: hex(0x1c232f),
+  craterRimDay: hex(0x8895a7),
+  craterBowlDay: hex(0x343e4d),
   skyTopNight: hex(0x050811),
   skyBotNight: hex(0x111a2c),
-  farRidgeNight: hex(0x1b2434),
-  midRidgeNight: hex(0x293244),
-  rockBodyNight: hex(0x262e3c),
-  rockTopNight: hex(0x747e90),
-  rockShadeNight: hex(0x141923),
+  farRidgeNight: hex(0x3f4c62),
+  midRidgeNight: hex(0x293345),
+  rockTopNight: hex(0x717d92),
+  rockStrata1Night: hex(0x212936),
+  rockStrata2Night: hex(0x171d27),
+  rockStrata3Night: hex(0x10141c),
+  rockShadowNight: hex(0x0c1017),
+  craterRimNight: hex(0x5d697e),
+  craterBowlNight: hex(0x181f2b),
   starSolid: hex(0xf2f7ff),
   starBright: [0.95, 0.97, 1.0, 0.9] as Color,
   starDim: [0.76, 0.84, 0.98, 0.55] as Color,
-  earthOcean: hex(0x2472b8),
-  earthDeep: hex(0x124478),
-  earthLand: hex(0x4b9468),
-  earthCloudSolid: hex(0xeaf2fc),
-  earthCloud: [0.94, 0.97, 1.0, 0.72] as Color,
-  earthHalo: [0.36, 0.68, 1.0, 0.34] as Color,
+  earthNight: hex(0x091322),
+  earthDusk: hex(0x144b82),
+  earthOcean: hex(0x2174bc),
+  earthLand: hex(0x558a62),
+  earthCloud: [0.93, 0.97, 1.0, 0.56] as Color,
+  earthRim: [0.38, 0.74, 1.0, 0.34] as Color,
+  earthHalo: [0.34, 0.68, 1.0, 0.24] as Color,
   foilHi: hex(0xf0c960),
   foil: hex(0xd19b30),
   foilLo: hex(0x8e6416),
@@ -132,12 +143,13 @@ export const PAL = {
   spotCone: [0.92, 0.96, 1.0, 0.14] as Color,
   spotPatch: [0.94, 0.97, 1.0, 0.26] as Color,
   dustCol: [0.72, 0.75, 0.8, 0.48] as Color,
-  crashTint: hex(0xd85846),
-  padDeck: hex(0x98a4b2),
-  padEdge: hex(0xe5b84b),
-  padBeaconOk: hex(0x52e0ff),
-  padBeaconHalo: [0.32, 0.86, 1.0, 0.42] as Color,
-  padAmber: hex(0xffbd48),
+  padDeckDark: hex(0x252f3d),
+  padDeckTrim: hex(0xc9d4e2),
+  padMark: hex(0xf4f8fc),
+  padRingOk: hex(0xe8fbff),
+  padRingWarn: hex(0xffcc54),
+  padBeaconHalo: [0.82, 0.95, 1.0, 0.42] as Color,
+  padWarnHalo: [1.0, 0.80, 0.32, 0.38] as Color,
   pickupCore: hex(0x4fd2a2),
   pickupHalo: [0.31, 0.82, 0.63, 0.38] as Color,
   panelDay: hex(0xf5efe0),
@@ -189,53 +201,382 @@ const optRight = { align: 'right' as const, baseline: 'middle' as const, weight:
 const quadPoly = [0, 0, 0, 0, 0, 0, 0, 0];
 const triPoly = [0, 0, 0, 0, 0, 0];
 const hexPoly = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const ellipsePoly = new Array<number>(24).fill(0);
 
-const farRidgePts = Array.from({ length: 18 }, (_, i) => ({
-  x: (i / 17) * WORLD_W,
-  y: 38 + Math.sin(i * 0.95 + 0.5) * 9 + Math.cos(i * 2.1) * 4,
-}));
-const midRidgePts = Array.from({ length: 20 }, (_, i) => ({
-  x: (i / 19) * WORLD_W,
-  y: 27 + Math.sin(i * 1.2 + 2.0) * 7 + Math.cos(i * 2.6) * 3.5,
-}));
+function craterDip(x: number, cx: number, rad: number, depth: number): number {
+  const t = Math.abs(x - cx) / rad;
+  if (t >= 1.35) return 0;
+  if (t < 0.8) {
+    const u = t / 0.8;
+    return depth * (1 - u * u);
+  }
+  const u = (t - 0.8) / 0.55;
+  return -depth * 0.22 * Math.sin(u * Math.PI);
+}
+
+const farRidgePts: readonly TerrainPoint[] = Array.from({ length: 96 }, (_, i) => {
+  const x = -80 + (i / 95) * (WORLD_W + 160);
+  const base = 46 + Math.sin(x * 0.055 + 0.6) * 7.2 + Math.cos(x * 0.11 - 0.9) * 3.8 + Math.sin(x * 0.23 + 1.4) * 1.4;
+  return {
+    x,
+    y: base - craterDip(x, 12, 11, 3.2) - craterDip(x, 48, 14, 4.0) - craterDip(x, 96, 12, 3.6) - craterDip(x, -26, 13, 3.4) - craterDip(x, 142, 13, 3.5),
+  };
+});
+
+const midRidgePts: readonly TerrainPoint[] = Array.from({ length: 96 }, (_, i) => {
+  const x = -80 + (i / 95) * (WORLD_W + 160);
+  const base = 32 + Math.sin(x * 0.072 + 2.3) * 5.8 + Math.cos(x * 0.145 + 0.4) * 3.2 + Math.sin(x * 0.29 - 0.5) * 1.3;
+  return {
+    x,
+    y: base - craterDip(x, -14, 9, 2.8) - craterDip(x, 28, 10, 3.0) - craterDip(x, 72, 11, 3.4) - craterDip(x, 110, 9, 2.6) - craterDip(x, 152, 10, 2.8),
+  };
+});
+
+interface EarthPatch2D {
+  readonly cx: number;
+  readonly cy: number;
+  readonly pts: readonly number[];
+}
+
+function makeEarthPatch(cx: number, cy: number, rx: number, ry: number, seed: number, segs = 14): EarthPatch2D {
+  const pts: number[] = [];
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const f = 1 + 0.22 * Math.sin(a * 2 + seed) + 0.16 * Math.cos(a * 3 - seed * 1.3);
+    let px = cx + Math.cos(a) * rx * f;
+    let py = cy + Math.sin(a) * ry * f;
+    const len = Math.hypot(px, py);
+    if (len > 0.94) {
+      px = (px / len) * 0.94;
+      py = (py / len) * 0.94;
+    }
+    pts.push(px, py);
+  }
+  return { cx, cy, pts };
+}
+
+const EARTH_LIT_SEGS = 28;
+const EARTH_LIT_POLY: readonly number[] = (() => {
+  const out: number[] = [];
+  const startA = Math.PI * 0.68;
+  const endA = Math.PI * 1.68;
+  for (let i = 0; i <= EARTH_LIT_SEGS; i++) {
+    const a = startA + (i / EARTH_LIT_SEGS) * (endA - startA);
+    out.push(Math.cos(a), Math.sin(a));
+  }
+  return out;
+})();
+
+const EARTH_LAND_2D: readonly EarthPatch2D[] = [
+  makeEarthPatch(-0.28, -0.26, 0.28, 0.2, 1.3),
+  makeEarthPatch(-0.34, 0.22, 0.2, 0.24, 2.7),
+  makeEarthPatch(0.16, -0.18, 0.18, 0.14, 4.1),
+  makeEarthPatch(-0.08, 0.42, 0.11, 0.08, 5.5),
+];
+
+const EARTH_CLOUDS_2D: readonly (readonly number[])[] = [
+  [-0.78, -0.06, -0.42, -0.14, -0.04, -0.1, 0.34, -0.02],
+  [-0.68, -0.42, -0.34, -0.5, 0.06, -0.44, 0.4, -0.32],
+  [-0.62, 0.28, -0.26, 0.22, 0.1, 0.3, 0.42, 0.36],
+  [-0.24, -0.68, 0.04, -0.72, 0.34, -0.64, 0.56, -0.52],
+];
+
+const earthScratch = new Array<number>((EARTH_LIT_SEGS + 1) * 2).fill(0);
+
+const DEBRIS_2D = [
+  { vx: -2.8, w: 0.72, h: 0.18, spin: 2.0, foil: true },
+  { vx: 2.6, w: 0.58, h: 0.16, spin: -1.8, foil: true },
+  { vx: 1.7, w: 0.82, h: 0.12, spin: 2.9, foil: false },
+  { vx: -1.6, w: 0.6, h: 0.12, spin: -2.5, foil: false },
+  { vx: 3.4, w: 0.46, h: 0.16, spin: 1.4, foil: true },
+] as const;
+
+interface CachedCrater {
+  readonly x: number;
+  readonly y: number;
+  readonly rx: number;
+}
+
+interface CachedRock {
+  readonly x: number;
+  readonly y: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly tilt: number;
+}
+
+interface CachedTerrain2D {
+  key: string;
+  pts: TerrainPoint[];
+  craters: CachedCrater[];
+  rocks: CachedRock[];
+}
+
+const terrainCache: CachedTerrain2D = { key: '', pts: [], craters: [], rocks: [] };
+
+function ensureTerrain2D(sector: Sector): CachedTerrain2D {
+  const key = `${sector.seed}:${sector.index}`;
+  if (terrainCache.key === key) return terrainCache;
+  terrainCache.key = key;
+  const pts = terrainCache.pts;
+  pts.length = 0;
+
+  const first = sector.points[0];
+  for (let i = 10; i >= 1; i--) {
+    pts.push({ x: -i * 8, y: first.y + Math.sin(i * 0.45) * 2.4 + i * 0.35 });
+  }
+  for (let i = 0; i < sector.points.length; i++) pts.push(sector.points[i]);
+  const last = sector.points[sector.points.length - 1];
+  for (let i = 1; i <= 10; i++) {
+    pts.push({ x: WORLD_W + i * 8, y: last.y + Math.sin(i * 0.42 + 0.8) * 2.4 + i * 0.35 });
+  }
+
+  const trenchHalf = sector.padMoveAmp > 0 ? sector.padMoveAmp + sector.padW * 0.5 + 2.4 : sector.padW * 0.5 + 1.8;
+  const padX0 = sector.padBaseX - trenchHalf;
+  const padX1 = sector.padBaseX + trenchHalf;
+
+  const yAt = (x: number): number => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      if (x <= b.x) {
+        const span = b.x - a.x;
+        return span <= 1e-5 ? a.y : a.y + ((b.y - a.y) * (x - a.x)) / span;
+      }
+    }
+    return pts[pts.length - 1].y;
+  };
+
+  terrainCache.craters.length = 0;
+  terrainCache.rocks.length = 0;
+  let h = (sector.seed ^ Math.imul(sector.index + 3, 0x9e3779b1)) >>> 0;
+  const nextRnd = () => {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+    return h / 0x100000000;
+  };
+
+  for (let i = 0; i < 16; i++) {
+    const x = -12 + nextRnd() * (WORLD_W + 24);
+    if (x > padX0 && x < padX1) continue;
+    terrainCache.craters.push({ x, y: yAt(x), rx: 1.4 + nextRnd() * 1.9 });
+  }
+  for (let i = 0; i < 20; i++) {
+    const x = -16 + nextRnd() * (WORLD_W + 32);
+    if (x > padX0 && x < padX1) continue;
+    terrainCache.rocks.push({
+      x,
+      y: yAt(x),
+      rx: 0.65 + nextRnd() * 1.05,
+      ry: 0.45 + nextRnd() * 0.72,
+      tilt: (nextRnd() - 0.5) * 0.35,
+    });
+  }
+  return terrainCache;
+}
+
+export function effHalfHOf(layout: Layout, cam: CameraState): number {
+  return layout.wide ? cam.halfH * WIDE_ZOOM : cam.halfH;
+}
+
+export function effScaleOf(layout: Layout, cam: CameraState): number {
+  return layout.height / (effHalfHOf(layout, cam) * 2);
+}
+
+export function effCamYOf(layout: Layout, cam: CameraState, scale: number): number {
+  const playMid = layout.playArea.y + layout.playArea.height * 0.5;
+  return cam.camY - (layout.height * 0.5 - playMid) / scale;
+}
 
 export function worldToScreenX(wx: number, cam: CameraState, scale: number, viewW: number): number {
   return viewW * 0.5 + (wx - cam.camX) * scale;
 }
 
-export function worldToScreenY(wy: number, cam: CameraState, scale: number, viewH: number): number {
-  return viewH * 0.5 - (wy - cam.camY) * scale;
+export function worldToScreenY(wy: number, camY: number, scale: number, viewH: number): number {
+  return viewH * 0.5 - (wy - camY) * scale;
 }
 
-function drawRidgePlane(
+function drawEarth2D(r: Renderer, ex: number, ey: number, er: number) {
+  r.circle(ex, ey, er * 1.38, PAL.earthHalo, optHalo);
+  r.circle(ex - er * 0.05, ey - er * 0.04, er * 1.11, PAL.earthRim);
+  r.circle(ex, ey, er, PAL.earthNight);
+
+  for (let i = 0; i <= EARTH_LIT_SEGS; i++) {
+    earthScratch[i * 2] = ex + EARTH_LIT_POLY[i * 2] * er;
+    earthScratch[i * 2 + 1] = ey + EARTH_LIT_POLY[i * 2 + 1] * er;
+  }
+  r.poly(earthScratch, PAL.earthDusk);
+
+  const lOff = er * 0.06;
+  for (let i = 0; i <= EARTH_LIT_SEGS; i++) {
+    earthScratch[i * 2] = ex - lOff + EARTH_LIT_POLY[i * 2] * (er * 0.94);
+    earthScratch[i * 2 + 1] = ey - lOff + EARTH_LIT_POLY[i * 2 + 1] * (er * 0.94);
+  }
+  r.poly(earthScratch, PAL.earthOcean);
+
+  for (let p = 0; p < EARTH_LAND_2D.length; p++) {
+    const patch = EARTH_LAND_2D[p];
+    const cx = ex + patch.cx * er;
+    const cy = ey + patch.cy * er;
+    const n = patch.pts.length;
+    for (let i = 0; i < n; i += 2) {
+      const ni = (i + 2) % n;
+      triPoly[0] = cx;
+      triPoly[1] = cy;
+      triPoly[2] = ex + patch.pts[i] * er;
+      triPoly[3] = ey + patch.pts[i + 1] * er;
+      triPoly[4] = ex + patch.pts[ni] * er;
+      triPoly[5] = ey + patch.pts[ni + 1] * er;
+      r.poly(triPoly, PAL.earthLand);
+    }
+  }
+
+  const cw = Math.max(1.2, er * 0.075);
+  for (let c = 0; c < EARTH_CLOUDS_2D.length; c++) {
+    const cl = EARTH_CLOUDS_2D[c];
+    for (let i = 0; i < cl.length - 2; i += 2) {
+      r.line(
+        ex + cl[i] * er,
+        ey + cl[i + 1] * er,
+        ex + cl[i + 2] * er,
+        ey + cl[i + 3] * er,
+        cw * (i === 2 ? 1.15 : 0.72),
+        PAL.earthCloud,
+      );
+    }
+  }
+}
+
+function drawHillBand2D(
   r: Renderer,
-  pts: readonly { readonly x: number; readonly y: number }[],
+  pts: readonly TerrainPoint[],
   cam: CameraState,
+  camY: number,
   scale: number,
   viewW: number,
   viewH: number,
   parallax: number,
   col: Color,
-  topCol: Color | null,
 ) {
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
     const x0 = viewW * 0.5 + (a.x - cam.camX * parallax - WORLD_W * 0.5 * (1 - parallax)) * scale;
     const x1 = viewW * 0.5 + (b.x - cam.camX * parallax - WORLD_W * 0.5 * (1 - parallax)) * scale;
-    if (x1 < -10 || x0 > viewW + 10) continue;
-    const y0 = worldToScreenY(a.y, cam, scale, viewH);
-    const y1 = worldToScreenY(b.y, cam, scale, viewH);
-    quadPoly[0] = x0 - 0.5;
+    if (x1 < -12 || x0 > viewW + 12) continue;
+    const y0 = worldToScreenY(a.y, camY, scale, viewH);
+    const y1 = worldToScreenY(b.y, camY, scale, viewH);
+    quadPoly[0] = x0 - 0.8;
     quadPoly[1] = y0;
-    quadPoly[2] = x1 + 0.5;
+    quadPoly[2] = x1 + 0.8;
     quadPoly[3] = y1;
-    quadPoly[4] = x1 + 0.5;
-    quadPoly[5] = viewH + 2;
-    quadPoly[6] = x0 - 0.5;
-    quadPoly[7] = viewH + 2;
+    quadPoly[4] = x1 + 0.8;
+    quadPoly[5] = viewH + 4;
+    quadPoly[6] = x0 - 0.8;
+    quadPoly[7] = viewH + 4;
     r.poly(quadPoly, col);
-    if (topCol) r.line(x0, y0, x1, y1, Math.max(1.8, scale * 0.28), topCol);
+  }
+}
+
+function drawEllipse(r: Renderer, cx: number, cy: number, rx: number, ry: number, col: Color) {
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ellipsePoly[i * 2] = cx + Math.cos(a) * rx;
+    ellipsePoly[i * 2 + 1] = cy + Math.sin(a) * ry;
+  }
+  r.poly(ellipsePoly, col);
+}
+
+function drawNearTerrain2D(
+  r: Renderer,
+  sector: Sector,
+  cam: CameraState,
+  camY: number,
+  scale: number,
+  viewW: number,
+  viewH: number,
+  dark: boolean,
+) {
+  const cached = ensureTerrain2D(sector);
+  const pts = cached.pts;
+  const topCol = dark ? PAL.rockTopNight : PAL.rockTopDay;
+  const s1Col = dark ? PAL.rockStrata1Night : PAL.rockStrata1Day;
+  const s2Col = dark ? PAL.rockStrata2Night : PAL.rockStrata2Day;
+  const s3Col = dark ? PAL.rockStrata3Night : PAL.rockStrata3Day;
+  const rimCol = dark ? PAL.craterRimNight : PAL.craterRimDay;
+  const bowlCol = dark ? PAL.craterBowlNight : PAL.craterBowlDay;
+  const shadowCol = dark ? PAL.rockShadowNight : PAL.rockShadowDay;
+  const rimW = Math.max(4, scale * 0.62);
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const x0 = worldToScreenX(a.x, cam, scale, viewW);
+    const x1 = worldToScreenX(b.x, cam, scale, viewW);
+    if (x1 < -16 || x0 > viewW + 16) continue;
+    const y0 = worldToScreenY(a.y, camY, scale, viewH);
+    const y1 = worldToScreenY(b.y, camY, scale, viewH);
+    const d1a = (2.8 + Math.sin(a.x * 0.11 + 0.5) * 1.4) * scale;
+    const d1b = (2.8 + Math.sin(b.x * 0.11 + 0.5) * 1.4) * scale;
+    const d2a = (8.6 + Math.sin(a.x * 0.08 + 2.1) * 2.2) * scale;
+    const d2b = (8.6 + Math.sin(b.x * 0.08 + 2.1) * 2.2) * scale;
+
+    quadPoly[0] = x0 - 0.8;
+    quadPoly[1] = y0 + rimW * 0.4;
+    quadPoly[2] = x1 + 0.8;
+    quadPoly[3] = y1 + rimW * 0.4;
+    quadPoly[4] = x1 + 0.8;
+    quadPoly[5] = viewH + 4;
+    quadPoly[6] = x0 - 0.8;
+    quadPoly[7] = viewH + 4;
+    r.poly(quadPoly, s3Col);
+
+    quadPoly[4] = x1 + 0.8;
+    quadPoly[5] = y1 + d2b;
+    quadPoly[6] = x0 - 0.8;
+    quadPoly[7] = y0 + d2a;
+    r.poly(quadPoly, s2Col);
+
+    quadPoly[4] = x1 + 0.8;
+    quadPoly[5] = y1 + d1b;
+    quadPoly[6] = x0 - 0.8;
+    quadPoly[7] = y0 + d1a;
+    r.poly(quadPoly, s1Col);
+
+    r.line(x0, y0 + rimW * 0.35, x1, y1 + rimW * 0.35, rimW, topCol);
+  }
+
+  for (let i = 0; i < cached.craters.length; i++) {
+    const c = cached.craters[i];
+    const cx = worldToScreenX(c.x, cam, scale, viewW);
+    if (cx < -40 || cx > viewW + 40) continue;
+    const cy = worldToScreenY(c.y, camY, scale, viewH) + rimW * 0.55;
+    const rx = c.rx * scale;
+    drawEllipse(r, cx, cy, rx, Math.max(2.5, rx * 0.28), rimCol);
+    drawEllipse(r, cx, cy + 1, rx * 0.72, Math.max(1.8, rx * 0.19), bowlCol);
+  }
+
+  for (let i = 0; i < cached.rocks.length; i++) {
+    const rk = cached.rocks[i];
+    const rx = worldToScreenX(rk.x, cam, scale, viewW);
+    if (rx < -40 || rx > viewW + 40) continue;
+    const ry = worldToScreenY(rk.y, camY, scale, viewH);
+    const rw = rk.rx * scale;
+    const rh = rk.ry * scale;
+    drawEllipse(r, rx + rw * 0.72, ry + 1.5, rw * 1.1, Math.max(2.5, rh * 0.28), shadowCol);
+    hexPoly[0] = rx - rw;
+    hexPoly[1] = ry + 1.5;
+    hexPoly[2] = rx - rw * 0.65;
+    hexPoly[3] = ry - rh * 0.75;
+    hexPoly[4] = rx - rw * 0.08 + rk.tilt * rw;
+    hexPoly[5] = ry - rh;
+    hexPoly[6] = rx + rw * 0.55;
+    hexPoly[7] = ry - rh * 0.65;
+    hexPoly[8] = rx + rw;
+    hexPoly[9] = ry + 1.5;
+    hexPoly[10] = rx;
+    hexPoly[11] = ry + 2.5;
+    r.poly(hexPoly, s1Col);
+    r.line(hexPoly[2], hexPoly[3], hexPoly[4], hexPoly[5], Math.max(1.4, scale * 0.16), topCol);
   }
 }
 
@@ -244,7 +585,8 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
   const W = layout.width;
   const H = layout.height;
   const cam = st.camera;
-  const scale = H / (cam.halfH * 2);
+  const scale = effScaleOf(layout, cam);
+  const camY = effCamYOf(layout, cam, scale);
 
   r.clear(dark ? PAL.skyTopNight : PAL.skyTopDay);
   r.rect(0, H * 0.36, W, H * 0.64, dark ? PAL.skyBotNight : PAL.skyBotDay);
@@ -254,69 +596,71 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
     r.circle(s.u * W, s.v * H, s.size, s.bright ? PAL.starBright : PAL.starDim);
   }
 
-  const ex = W * 0.72 - (cam.camX - WORLD_W * 0.5) * 0.25;
-  const ey = H * 0.22;
-  const er = Math.max(24, Math.min(44, H * 0.08));
-  r.circle(ex, ey, er * 1.65, PAL.earthHalo, optHalo);
-  r.circle(ex, ey, er, PAL.earthDeep);
-  r.circle(ex - er * 0.08, ey - er * 0.08, er * 0.88, PAL.earthOcean);
-  r.circle(ex - er * 0.26, ey - er * 0.14, er * 0.28, PAL.earthLand);
-  r.circle(ex + er * 0.18, ey + er * 0.12, er * 0.22, PAL.earthLand);
-  r.line(ex - er * 0.62, ey - er * 0.32, ex + er * 0.42, ey - er * 0.22, er * 0.14, PAL.earthCloud);
-  r.line(ex - er * 0.44, ey + er * 0.28, ex + er * 0.56, ey + er * 0.16, er * 0.11, PAL.earthCloud);
+  const ex = W * (layout.wide ? 0.82 : 0.78) - (cam.camX - WORLD_W * 0.5) * 0.08;
+  const ey = H * (layout.wide ? 0.22 : 0.26);
+  const er = Math.min(layout.wide ? 30 : 28, H * (layout.wide ? 0.075 : 0.056));
+  drawEarth2D(r, ex, ey, er);
 
-  drawRidgePlane(r, farRidgePts, cam, scale, W, H, 0.32, dark ? PAL.farRidgeNight : PAL.farRidgeDay, null);
-  drawRidgePlane(r, midRidgePts, cam, scale, W, H, 0.62, dark ? PAL.midRidgeNight : PAL.midRidgeDay, null);
-  drawRidgePlane(
-    r,
-    st.sector.points,
-    cam,
-    scale,
-    W,
-    H,
-    1.0,
-    dark ? PAL.rockBodyNight : PAL.rockBodyDay,
-    dark ? PAL.rockTopNight : PAL.rockTopDay,
-  );
+  drawHillBand2D(r, farRidgePts, cam, camY, scale, W, H, 0.3, dark ? PAL.farRidgeNight : PAL.farRidgeDay);
+  drawHillBand2D(r, midRidgePts, cam, camY, scale, W, H, 0.58, dark ? PAL.midRidgeNight : PAL.midRidgeDay);
+  drawNearTerrain2D(r, st.sector, cam, camY, scale, W, H, dark);
 
   const pc = padCenterAt(st.sector, st.craft.time);
   const px0 = worldToScreenX(pc - st.sector.padW * 0.5, cam, scale, W);
   const px1 = worldToScreenX(pc + st.sector.padW * 0.5, cam, scale, W);
-  const py = worldToScreenY(st.sector.padY, cam, scale, H);
+  const py = worldToScreenY(st.sector.padY, camY, scale, H);
   const pw = px1 - px0;
-  const deckH = Math.max(5, scale * 0.75);
+  const deckH = Math.max(8, scale * 0.68);
   const env = envelopeOf(st.craft, st.sector);
   const allOk = env.vyOk && env.vxOk && env.tiltOk;
-  const beaconCol = allOk ? PAL.padBeaconOk : PAL.padAmber;
+  const ringCol = allOk ? PAL.padRingOk : PAL.padRingWarn;
+  const lampHalo = allOk ? PAL.padBeaconHalo : PAL.padWarnHalo;
 
   if (st.sector.padMoveAmp > 0) {
     const r0 = worldToScreenX(st.sector.padBaseX - st.sector.padMoveAmp - st.sector.padW * 0.5, cam, scale, W);
     const r1 = worldToScreenX(st.sector.padBaseX + st.sector.padMoveAmp + st.sector.padW * 0.5, cam, scale, W);
-    r.rect(r0, py + deckH, r1 - r0, Math.max(3, scale * 0.45), PAL.steelLo);
+    r.rect(r0, py + deckH, r1 - r0, Math.max(4, scale * 0.42), PAL.steelLo);
   }
-  r.rect(px0, py, pw, deckH, PAL.padDeck, optR4);
-  r.rect(px0, py, pw, Math.max(2, deckH * 0.34), PAL.padEdge);
-  const mastH = Math.max(10, scale * 1.9);
-  for (let side = 0; side < 2; side++) {
-    const mx = side === 0 ? px0 + 2 : px1 - 2;
-    r.line(mx, py, mx, py - mastH, Math.max(2, scale * 0.22), PAL.steel);
-    r.circle(mx, py - mastH, Math.max(8, scale * 1.6), PAL.padBeaconHalo, optHalo);
-    r.circle(mx, py - mastH, Math.max(2.6, scale * 0.42), beaconCol);
+  r.rect(px0, py, pw, deckH, PAL.padDeckDark, optR4);
+  const stripeCount = 6;
+  const stripeW = pw / (stripeCount * 2);
+  for (let s = 0; s < stripeCount; s++) {
+    r.rect(px0 + s * stripeW * 2 + 2, py + deckH * 0.48, stripeW * 0.9, deckH * 0.36, PAL.padMark);
   }
+  r.rect(px0 - 1, py - 2, pw + 2, Math.max(3, deckH * 0.36), ringCol, optR4);
   const pmx = (px0 + px1) * 0.5;
+  r.rect(pmx - Math.max(10, pw * 0.14), py + 2, Math.max(20, pw * 0.28), Math.max(3, deckH * 0.24), PAL.padMark);
+
+  const mastHs = [1.8, 1.25, 1.25, 1.8];
+  const mastFracs = [0.02, 0.26, 0.74, 0.98];
+  for (let i = 0; i < 4; i++) {
+    const mx = px0 + pw * mastFracs[i];
+    const mh = Math.max(9, scale * mastHs[i]);
+    r.line(mx, py, mx, py - mh, Math.max(2, scale * 0.18), PAL.padDeckTrim);
+    r.circle(mx, py - mh, Math.max(7, scale * 0.95), lampHalo, optHalo);
+    r.circle(mx, py - mh, Math.max(2.6, scale * 0.3), ringCol);
+  }
+
   const bob = r.reducedMotion ? 0 : Math.sin(st.time * 4) * 2.5;
-  const triY = py - mastH - 8 + bob;
-  triPoly[0] = pmx - 6;
-  triPoly[1] = triY - 8;
-  triPoly[2] = pmx + 6;
-  triPoly[3] = triY - 8;
+  const triY = py - Math.max(14, scale * 2.2) - 6 + bob;
+  triPoly[0] = pmx - 7;
+  triPoly[1] = triY - 9;
+  triPoly[2] = pmx + 7;
+  triPoly[3] = triY - 9;
   triPoly[4] = pmx;
   triPoly[5] = triY;
-  r.poly(triPoly, beaconCol);
+  r.poly(triPoly, PAL.padDeckDark);
+  triPoly[0] = pmx - 5;
+  triPoly[1] = triY - 8;
+  triPoly[2] = pmx + 5;
+  triPoly[3] = triY - 8;
+  triPoly[4] = pmx;
+  triPoly[5] = triY - 2;
+  r.poly(triPoly, ringCol);
 
   if (st.sector.pickup && !st.craft.pickupTaken) {
     const fx = worldToScreenX(st.sector.pickup.x, cam, scale, W);
-    const fy = worldToScreenY(st.sector.pickup.y, cam, scale, H);
+    const fy = worldToScreenY(st.sector.pickup.y, camY, scale, H);
     const fr = Math.max(5, scale * 0.9);
     r.circle(fx, fy, fr * 2.2, PAL.pickupHalo, optHalo);
     r.rect(fx - fr * 0.65, fy - fr, fr * 1.3, fr * 2, PAL.pickupCore, optR4);
@@ -337,18 +681,24 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
     for (let i = 0; i < DUST_COUNT; i++) {
       if (st.dust.life[i] <= 0) continue;
       const dx = worldToScreenX(st.dust.x[i], cam, scale, W);
-      const dy = worldToScreenY(st.dust.y[i], cam, scale, H);
+      const dy = worldToScreenY(st.dust.y[i], camY, scale, H);
       const t = 1 - st.dust.life[i] / Math.max(0.01, st.dust.maxLife[i]);
       const dr = Math.max(2, (0.35 + t * 0.9) * scale);
       r.circle(dx, dy, dr, PAL.dustCol);
     }
   }
 
+  const damaged = st.phase === 'crash';
+  const crashT = Math.min(1, st.crashAge / 0.65);
+  const leanSign = st.craft.theta >= 0 ? 1 : -1;
+  const renderTheta = damaged ? st.craft.theta + leanSign * (0.28 * crashT + 0.08) : st.craft.theta;
+  const dropY = damaged ? -0.38 * crashT : 0;
+
   const cx = worldToScreenX(st.craft.x, cam, scale, W);
-  const cy = worldToScreenY(st.craft.y, cam, scale, H);
+  const cy = worldToScreenY(st.craft.y + dropY, camY, scale, H);
   const alt = terrainClearance(st.sector, st.craft.x, st.craft.y, st.craft.time);
+  const gy = worldToScreenY(st.craft.y - LEG_H - alt, camY, scale, H);
   if (alt < 26) {
-    const gy = worldToScreenY(st.craft.y - LEG_H - alt, cam, scale, H);
     const sw = Math.max(8, (2.2 + alt * 0.28) * scale);
     triPoly[0] = cx;
     triPoly[1] = cy + scale * 0.6;
@@ -360,12 +710,28 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
     r.circle(cx, gy, sw * 0.75, PAL.spotPatch, optHalo);
   }
 
-  const sinT = Math.sin(st.craft.theta);
-  const cosT = Math.cos(st.craft.theta);
+  if (damaged) {
+    for (let i = 0; i < 4; i++) {
+      const dx = cx + (i - 1.5) * scale * 1.15;
+      r.circle(dx, gy - scale * 0.2, Math.max(4, scale * (0.65 + (i % 2) * 0.25)), PAL.dustCol);
+    }
+    for (let i = 0; i < DEBRIS_2D.length; i++) {
+      const p = DEBRIS_2D[i];
+      const ddx = cx + p.vx * (0.25 + crashT * 0.9) * scale;
+      const bounce = Math.sin(crashT * Math.PI) * 1.25 * scale;
+      const ddy = gy - p.h * 0.5 * scale - bounce;
+      r.rect(ddx - p.w * 0.5 * scale, ddy - p.h * 0.5 * scale, p.w * scale, p.h * scale, p.foil ? PAL.foilHi : PAL.steel, {
+        rotation: r.reducedMotion ? p.spin * 0.3 : p.spin * crashT,
+      });
+    }
+  }
+
+  const sinT = Math.sin(renderTheta);
+  const cosT = Math.cos(renderTheta);
   const lx = (x: number, y: number) => cx + (x * cosT - y * sinT) * scale;
   const ly = (x: number, y: number) => cy - (x * sinT + y * cosT) * scale;
 
-  if (st.thrust > 0 && st.craft.fuel > 0 && st.phase !== 'crash') {
+  if (st.thrust > 0 && st.craft.fuel > 0 && !damaged) {
     const flicker = r.reducedMotion ? 1 : 0.88 + Math.sin(st.time * 48) * 0.14;
     const pLen = (2.6 + st.thrust * 2.4) * flicker;
     r.circle(lx(0, -1.8), ly(0, -1.8), Math.max(10, scale * 2.6), PAL.plumeHalo, optHalo);
@@ -388,9 +754,19 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
   const footY = -LEG_H + st.strutCompress;
   const legW = Math.max(1.8, scale * 0.2);
   for (let s = -1; s <= 1; s += 2) {
-    r.line(lx(s * 0.85, -0.35), ly(s * 0.85, -0.35), lx(s * FOOT_SPAN, footY), ly(s * FOOT_SPAN, footY), legW, PAL.steel);
-    r.line(lx(s * 1.12, 0.35), ly(s * 1.12, 0.35), lx(s * (FOOT_SPAN * 0.72), footY * 0.55), ly(s * (FOOT_SPAN * 0.72), footY * 0.55), legW * 0.78, PAL.steelLo);
-    r.line(lx(s * (FOOT_SPAN - 0.38), footY), ly(s * (FOOT_SPAN - 0.38), footY), lx(s * (FOOT_SPAN + 0.38), footY), ly(s * (FOOT_SPAN + 0.38), footY), Math.max(2.6, scale * 0.32), PAL.foilHi);
+    if (damaged && s === leanSign) {
+      const kx = s * 1.48;
+      const ky = -1.05;
+      const fx = s * (FOOT_SPAN + 0.72);
+      const fy = footY + 0.68;
+      r.line(lx(s * 0.85, -0.35), ly(s * 0.85, -0.35), lx(kx, ky), ly(kx, ky), legW, PAL.steel);
+      r.line(lx(kx, ky), ly(kx, ky), lx(fx, fy), ly(fx, fy), legW, PAL.steel);
+      r.line(lx(fx - 0.34, fy + 0.22), ly(fx - 0.34, fy + 0.22), lx(fx + 0.34, fy - 0.22), ly(fx + 0.34, fy - 0.22), Math.max(2.6, scale * 0.32), PAL.foilHi);
+    } else {
+      r.line(lx(s * 0.85, -0.35), ly(s * 0.85, -0.35), lx(s * FOOT_SPAN, footY), ly(s * FOOT_SPAN, footY), legW, PAL.steel);
+      r.line(lx(s * 1.12, 0.35), ly(s * 1.12, 0.35), lx(s * (FOOT_SPAN * 0.72), footY * 0.55), ly(s * (FOOT_SPAN * 0.72), footY * 0.55), legW * 0.78, PAL.steelLo);
+      r.line(lx(s * (FOOT_SPAN - 0.38), footY), ly(s * (FOOT_SPAN - 0.38), footY), lx(s * (FOOT_SPAN + 0.38), footY), ly(s * (FOOT_SPAN + 0.38), footY), Math.max(2.6, scale * 0.32), PAL.foilHi);
+    }
   }
 
   quadPoly[0] = lx(-0.34, -0.6);
@@ -403,7 +779,6 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
   quadPoly[7] = ly(-0.62, -1.25);
   r.poly(quadPoly, PAL.steelLo);
 
-  const damaged = st.phase === 'crash';
   hexPoly[0] = lx(-1.25, -0.58);
   hexPoly[1] = ly(-1.25, -0.58);
   hexPoly[2] = lx(1.25, -0.58);
@@ -416,7 +791,7 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
   hexPoly[9] = ly(-1.25, 0.6);
   hexPoly[10] = lx(-1.42, -0.1);
   hexPoly[11] = ly(-1.42, -0.1);
-  r.poly(hexPoly, damaged ? PAL.crashTint : PAL.foil);
+  r.poly(hexPoly, PAL.foil);
 
   quadPoly[0] = lx(-1.2, 0.52);
   quadPoly[1] = ly(-1.2, 0.52);
@@ -426,7 +801,7 @@ export function drawMoon2D(r: Renderer, layout: Layout, st: DrawState): void {
   quadPoly[5] = ly(0.1, -0.52);
   quadPoly[6] = lx(-1.2, -0.52);
   quadPoly[7] = ly(-1.2, -0.52);
-  r.poly(quadPoly, damaged ? PAL.crashTint : PAL.foilHi);
+  r.poly(quadPoly, PAL.foilHi);
 
   r.line(lx(0.45, 0.55), ly(0.45, 0.55), lx(0.45, -0.6), ly(0.45, -0.6), Math.max(1.2, scale * 0.12), PAL.steelHi);
   r.line(lx(0.75, 0.55), ly(0.75, 0.55), lx(0.75, -0.6), ly(0.75, -0.6), Math.max(1.2, scale * 0.12), PAL.steelHi);
@@ -495,7 +870,8 @@ export function drawOverlay(r: Renderer, layout: Layout, st: DrawState): void {
   const W = layout.width;
   const H = layout.height;
   const cam = st.camera;
-  const scale = H / (cam.halfH * 2);
+  const scale = effScaleOf(layout, cam);
+  const camY = effCamYOf(layout, cam, scale);
 
   const panel = dark ? PAL.panelNight : PAL.panelDay;
   const edge = dark ? PAL.panelEdgeNight : PAL.panelEdgeDay;
@@ -508,7 +884,7 @@ export function drawOverlay(r: Renderer, layout: Layout, st: DrawState): void {
 
   const pc = padCenterAt(st.sector, st.craft.time);
   const padSx = worldToScreenX(pc, cam, scale, W);
-  const padSy = worldToScreenY(st.sector.padY, cam, scale, H);
+  const padSy = worldToScreenY(st.sector.padY, camY, scale, H);
   const offLeft = padSx < 12;
   const offRight = padSx > W - 12;
   const offDown = padSy > layout.playArea.height + 6;
@@ -582,7 +958,7 @@ export function drawOverlay(r: Renderer, layout: Layout, st: DrawState): void {
   const bx = fx - barW * 0.5;
   const by = row2Y - barH * 0.5;
   r.rect(bx, by, barW, barH, fuelBg, optR4);
-  const frac = Math.max(0, Math.min(1, st.craft.fuel / FUEL_MAX));
+  const frac = Math.max(0, Math.min(1, st.craft.fuel / st.sector.fuelMax));
   if (frac > 0.01) r.rect(bx, by, barW * frac, barH, frac <= 0.2 ? badCol : fuelFill, optR4);
   r.rect(bx, by, barW, barH, edge, optS1);
 
