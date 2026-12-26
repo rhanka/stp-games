@@ -100,3 +100,10 @@ it('has the same texts in both languages', () => {
   for (const text of [...Object.values(fr), ...Object.values(en)].map((text) => (typeof text === 'string' ? text : text('7' as never)))) expect(text).toMatch(/\S/);
   expect(frenchFaults([fr.best(7), fr.wonAt('x')])).toEqual([]);
 });
+
+it('never puts a look in the place of the levels while there is something else to choose', () => {
+  const look: GameOption = { ...option('decor', ['a', 'b', 'c']), choices: [{ value: 'a', label: 'a' }, { value: 'b', label: 'b', ages: ['11-14'] }, { value: 'c', label: 'c', ages: ['3-6'] }] };
+  const board = option('plateau', ['1', '2', '3', '4', '5']);
+  expect(planStart({ options: [board, look] }, { plateau: '1', decor: 'a' })).toMatchObject({ level: { id: 'plateau' }, pawns: false, row: { id: 'decor' } });
+  expect(planStart({ options: [look] }, { decor: 'a' }).level?.id).toBe('decor');
+});

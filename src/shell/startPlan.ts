@@ -1,6 +1,6 @@
 // Which option goes where on the start screen of a game: no DOM here.
 import type { GameMeta, GameOption } from '../core/contract';
-import { optionApplies } from '../core/options';
+import { isLook, optionApplies } from '../core/options';
 
 export interface StartPlan {
   /** What each choice downloads: a story, a world. Pictures over the levels. Not a way to play that only some choices download: it stays in its place. */
@@ -57,13 +57,15 @@ export function planStart({ options = [], parts }: Pick<GameMeta, 'options' | 'p
   const part = parts?.only ? null : options.find(({ id }) => id === parts?.option) ?? null;
   const own = options.filter((option) => option.id !== VIEW && option !== part);
   const applying = own.filter((option) => optionApplies(option, values));
+  // A look changes nothing of the round: it stands in the place of the levels only when there is nothing else to choose.
+  const rules = applying.filter((option) => !isLook(option));
   const scale = applying.find(isLevel);
   const absent = scale ? undefined : own.find((option) => isLevel(option) && !applying.includes(option));
   // Another way to play can have a list of its own, such as lessons: it takes the place of the levels.
   const list = absent && applying.find(({ when, choices }) => when && when.option === absent.when?.option && choices.length > 3);
   const waiting = !list && absent?.when?.value === COMPUTER;
   // The levels of the computer keep their place, and wait. A size of grid with one level only has none to show, and nothing takes their place.
-  const level = scale ?? list ?? (absent ? (waiting ? absent : null) : applying.find(({ choices }) => choices.length === 3) ?? applying[0] ?? null);
+  const level = scale ?? list ?? (absent ? (waiting ? absent : null) : rules.find(({ choices }) => choices.length === 3) ?? rules[0] ?? applying[0] ?? null);
   const others = applying.filter((option) => option !== level);
   const row = others.find(({ choices }) => choices.length === 2 || choices.length === 3) ?? null;
   const view = options.filter((option) => option.id === VIEW && optionApplies(option, values));

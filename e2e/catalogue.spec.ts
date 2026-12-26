@@ -139,7 +139,8 @@ test.describe('catalogue on a phone', () => {
     await expect(page.getByRole('region').first()).toHaveAccessibleName('De 3 à 6 ans');
     await expect(cards).toHaveCount(all + fit);
     await expect(page.getByRole('status').filter({ hasText: `De 3 à 6 ans : ${fit} jeux.` })).toHaveCount(1);
-    await expect(shelf.locator('.g-badges').first()).toContainText(/^3-|^Nouveau3-/);
+    const firstAgeBadge = shelf.locator('a.card').first().locator('.g-badge:not(.g-new)').first();
+    await expect(firstAgeBadge).toHaveText(/^3(?:\+|-(?:6|10|14))$/);
     await new Driver(page, 'phone', 'catalogue').expectNoOverflow('catalogue with an age');
     // One entry holds it, and nothing else on the device. It is still there after a game.
     const holding = await page.evaluate(() => [localStorage, sessionStorage].flatMap((store) => Object.entries(store)).filter(([key, value]) => /age$/.test(key) || /3-6|"(age|band)"/.test(String(value))));
