@@ -36,7 +36,7 @@ const meta: GameMeta = {
     {
       id: 'tuiles',
       label: texts.options.tiles,
-      choices: (['images', 'familles'] as const).map((id) => ({ value: id, label: texts.sets[id] })),
+      choices: (['images', 'familles'] as const).map((id) => ({ value: id, label: texts.sets[id], ages: id === 'images' ? ['3-6', '7-10'] : ['11-14', '15'] })),
       default: 'images',
     },
     {

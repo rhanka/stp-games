@@ -66,7 +66,7 @@ export const fr: Texts = {
     citadelle: 'Citadelle', montagne: 'Montagne',
   },
   sets: { images: 'Images faciles', familles: 'Grandes familles' },
-  decors: { salon: 'Salon classique', laque: 'Laque & ardoise', doux: 'Bois tendre' },
+  decors: { salon: 'Salon', laque: 'Ardoise', doux: 'Bois' },
   size: (name, tiles) => `${name}, ${tiles} tuiles`,
   buttons: { undo: 'Annuler', hint: 'Indice', shuffle: 'Mélanger' },
   names: {
@@ -123,7 +123,7 @@ export const en: Texts = {
     citadelle: 'Citadel', montagne: 'Mountain',
   },
   sets: { images: 'Easy pictures', familles: 'Great families' },
-  decors: { salon: 'Classic parlour', laque: 'Lacquer & slate', doux: 'Soft wood' },
+  decors: { salon: 'Parlour', laque: 'Slate', doux: 'Wood' },
   size: (name, tiles) => `${name}, ${tiles} tiles`,
   buttons: { undo: 'Undo', hint: 'Hint', shuffle: 'Shuffle' },
   names: {
