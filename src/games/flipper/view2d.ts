@@ -3,12 +3,12 @@
  * update and never changes it. Sections 3.3 and 7.3 of docs/PINBALL.md.
  */
 import type { Color, Renderer } from '../../gl/types';
-import type { Brush, FlatTable, FlatView } from './flat';
+import { type Brush, FLAT_TOOLS, type FlatTable, type FlatTools, type FlatView } from './flat';
 import { hex } from './kit';
 import {
-  ARC, DISC, type Flipper, GATE, LOWER, mirror, type Rail, radians, SIDES, sincos, type Solid, THICK,
+  ARC, AXIS, BALL, type Ball, DISC, type Flipper, GATE, LOWER, mirror, PIVOT, type Rail, radians, SIDES, sincos, type Solid, THICK,
 } from './physics';
-import { type Arrow, arrowAt, arrowState, LANES, SAVER, STORY } from './lamps';
+import { type Arrow, arrowAt, type ArrowKind, arrowState, LANES, SAVER, STORY } from './lamps';
 import { ENDED } from './motion';
 import { ORIGIN, UNIT } from './place';
 import { leftOf, riding, type Round } from './rules';
@@ -16,6 +16,7 @@ import type { Place } from './tables/types';
 
 const TO_DO = hex('ffc400');
 const BLUE = hex('35b2e0');
+const VIOLET = hex('b05cff');
 const DONE = hex('2fae66');
 const TO_COME = hex('d9e2ea');
 const SAVED = hex('ff9a4a');
@@ -54,9 +55,9 @@ const PLAIN: FlatTable = {
   trail: hex('ffb347'),
 };
 
-/** `extra`: what the table adds. */
-export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View2D {
-  const look: FlatTable = { ...PLAIN, ...extra };
+/** `extra`: what the table adds, or the function that makes it with the tools of flat.ts. */
+export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: FlatTools) => Partial<FlatTable>) = {}): View2D {
+  const look: FlatTable = { ...PLAIN, ...(typeof extra === 'function' ? extra(FLAT_TOOLS) : extra) };
   const { sim } = round;
   const { world } = sim;
   const { table, parts, solids, byId } = world;
@@ -77,6 +78,8 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
   let calm = false;
   /** How far the lamps have gone down once the last ball is lost. */
   let dim = 0;
+  let lead: Ball | null = null;
+  let trailBall: Ball | null = null;
 
   const view: FlatView = {
     hit: (id) => flash[byId[id].index],
@@ -168,14 +171,21 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
     if (!made) arrows.set(id, (made = arrowAt(world, id)));
     return made;
   };
-  const litArrows = new Map<string, 'goal' | 'blue'>();
+  const litArrows = new Map<string, ArrowKind>();
   let pulse = 1;
-  const drawArrow = (state: 'goal' | 'blue', id: string) => {
+  let beat = 1;
+  const drawArrow = (state: ArrowKind, id: string) => {
     const { x, z, dx, dz } = arrowOf(id);
     const goal = state === 'goal';
-    const size = goal ? 1 : 0.88;
+    const treasure = id === round.treasure && (goal || state === 'treasure');
+    if (treasure) {
+      b.disc(x, z, 1.35, withAlpha(VIOLET, 0.32 * beat));
+      b.disc(x, z, 1.35, withAlpha(VIOLET, 0.85 * beat), 0.11);
+      if (calm) b.disc(x, z, 1.75, withAlpha(VIOLET, 0.75), 0.09);
+    }
+    const size = goal || treasure ? 1 : 0.88;
     arrow(x, z, dx, dz, size * 1.3, DARK);
-    arrow(x, z, dx, dz, size, lit(goal ? TO_DO : BLUE, goal ? pulse : 1));
+    arrow(x, z, dx, dz, size, lit(goal ? TO_DO : treasure ? VIOLET : BLUE, goal ? pulse : treasure ? beat : 1));
   };
   const LANE_LAMP = hex('6fc3d8');
 
@@ -223,6 +233,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
 
   function lights(still: boolean) {
     pulse = still ? 1 : 0.85 + 0.15 * wave(time / 1.2);
+    beat = still ? 1 : 0.55 + 0.45 * wave(time / 0.6);
     for (let i = 0; i < STORY.length; i++) {
       const done = round.told || i < round.step;
       lamp(STORY[i], 0.21, done ? lit(DONE) : i === round.step ? lit(TO_DO, pulse) : lit(TO_COME, 0.75));
@@ -363,6 +374,27 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
     b.disc(x, z, radius * 0.88, STEEL);
     b.disc(x - radius * 0.24, z - radius * 0.28, radius * 0.42, WHITE);
   }
+  const nearestBall = (freeOnly: boolean): Ball | null => {
+    let best: Ball | null = null;
+    let least = Infinity;
+    for (let i = 0; i < sim.balls.length; i++) {
+      const q = sim.balls[i];
+      if (!q.live || (freeOnly && (q.rail || q.hole))) continue;
+      const d = (q.x - AXIS) * (q.x - AXIS) + (q.z - PIVOT.z) * (q.z - PIVOT.z);
+      if (d < least) {
+        least = d;
+        best = q;
+      }
+    }
+    return best;
+  };
+  const ballRing = (q: Ball, nearest: Ball | null) => {
+    if (!round.loose || !q.live) return;
+    const alpha = q === nearest ? 0.85 : 0.425;
+    const size = q.r * (q.rail ? 1 + 0.06 * q.y : 1) * 1.6;
+    b.disc(q.x, q.z, size, withAlpha(WHITE, alpha * 0.25));
+    b.disc(q.x, q.z, size, withAlpha(look.trail, alpha), 0.1);
+  };
 
   const { colors: strips, share: shown } = look.stripes ?? { colors: [look.ramp], share: () => 1 };
   /** One piece of a ramp: strips side by side, or a single colour. */
@@ -424,9 +456,13 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
       for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].age += dt) > REACHED) rings.splice(i, 1);
       shake.left = Math.max(0, shake.left - dt);
       if (round.over) dim = Math.min(1, dim + dt / 0.6);
-      const [first] = sim.balls;
-      const speed = first && !first.rail && !first.hole ? Math.sqrt(first.vx * first.vx + first.vz * first.vz) : 0;
-      if (speed > FAST) {
+      const first = nearestBall(true);
+      if (first !== trailBall) {
+        trailBall = first;
+        while (trail.length) spare.push(trail.pop()!);
+      }
+      const speed = first ? Math.sqrt(first.vx * first.vx + first.vz * first.vz) : 0;
+      if (first && speed > FAST) {
         const place = spare.pop() ?? { x: 0, z: 0 };
         place.x = first.x;
         place.z = first.z;
@@ -466,15 +502,22 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
         tick(x, z, 0.14, WHITE);
       }
       sim.flippers.forEach((f, i) => f.floor === 0 && (i > 1 && look.paddle ? look.paddle(b, f) : flipper(f)));
+      lead = nearestBall(false);
       if (!still) for (let i = 0; i < trail.length; i++) b.disc(trail[i].x, trail[i].z, 0.34 * ((i + 1) / trail.length), withAlpha(look.trail, 0.12 + (0.4 * i) / trail.length));
-      for (const q of sim.balls) if (!q.rail && q.floor === 0) ball(q.x, q.z, q.hole ? q.r * 0.86 : q.r);
+      for (const q of sim.balls) if (!q.rail && q.floor === 0) { ballRing(q, lead); ball(q.x, q.z, q.hole ? q.r * 0.86 : q.r); }
       // From here on, all that stands higher than a ball on the floor.
       for (const { part, floor, a, b: end } of world.lines) if (part.kind === 'spinner' && floor === 0) spinner(a, end, sim.turns[part.index]);
       look.over?.(b, view);
       plate(still);
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();
-      for (const q of sim.balls) if (q.rail) ball(q.x, q.z, q.r * (1 + 0.06 * q.y));
+      for (const q of sim.balls) if (q.rail) { ballRing(q, lead); ball(q.x, q.z, q.r * (1 + 0.06 * q.y)); }
+      if (round.waitAt) {
+        const [wx, wy, wz] = round.waitAt;
+        const halo = still ? 1 : 0.72 + 0.28 * wave(time / 1.2);
+        b.disc(wx, wz, 0.9 * halo, withAlpha(TO_DO, 0.35 * halo), 0.08);
+        ball(wx, wz, BALL * (1 + 0.06 * wy));
+      }
       look.roofs?.(b, view);
       if (!still) for (const { x, z, age } of rings) b.disc(x, z, 0.4 + 2 * (age / REACHED), withAlpha(DONE, 0.9 * (1 - age / REACHED)), 0.14);
     },
@@ -486,7 +529,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> = {}): View
     if (edge) b.disc(edge.c[0], edge.c[1], edge.r, withAlpha(look.floor, 0.92));
     partsOf(1);
     for (const f of sim.flippers) if (f.floor === 1) flipper(f);
-    for (const q of sim.balls) if (!q.rail && q.floor === 1) ball(q.x, q.z, q.r);
+    for (const q of sim.balls) if (!q.rail && q.floor === 1) { ballRing(q, lead); ball(q.x, q.z, q.r); }
   }
 }
 

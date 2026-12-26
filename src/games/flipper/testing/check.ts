@@ -170,7 +170,7 @@ export function unreached(world: World, enough = LEAST_REACH): string[] {
 export interface Result { ended: boolean; told: boolean; steps: number; seconds: number; score: number; stuck: number; bySides: number }
 /** A round of a robot, 10 minutes at most. */
 export function play(world: World, who: Player, seed: number): Result {
-  // The points and the chains have their own tests: this measures the shape of the table.
+  // One ball: this measures the shape of the table; the rounds of several balls have their own tests.
   const round = createRound(world, 1000 + seed, true);
   const act = createRobot(round.sim, PLAYERS[who], seed, round.wants);
   let bySides = 0;

@@ -63,7 +63,7 @@ function create(ctx: GameContext): GameInstance {
   };
   /** Makes the flat view, or asks for its file. */
   const bring = () => {
-    if (!flat && FLAT.make) flat = FLAT.make(round, picture());
+    if (!flat && FLAT.make) flat = FLAT.make(round, picture);
     if (!flat && file !== 'coming') {
       file = 'coming';
       (ctx.later?.() ?? Promise.reject(new Error('no flat view'))).then(bring).catch((error) => {
@@ -157,6 +157,7 @@ function create(ctx: GameContext): GameInstance {
   const score = signal<number | null>(0);
   const chapter = signal(chapterNow());
   const outcome = signal<Outcome | null>(null);
+  const loose = signal(false);
 
   const say = (what: typeof news, text: string, seconds: number) => {
     what.text = text;
@@ -168,6 +169,7 @@ function create(ctx: GameContext): GameInstance {
         if (scene) setScene();
         else say(news, TEXTS.status.saved, NEWS);
       } else if (e.type === 'lost' && round.balls > 0) say(news, TEXTS.status.lost(round.balls), NEWS);
+      else if (e.type === 'loose' && show?.loose) say(news, show.loose, NEWS);
       else if (e.type === 'goal') did?.('goal');
       else if (e.type === 'step') say(praise, story.steps[table.story[e.step].id].done ?? '', DONE);
       else if (e.type === 'told') {
@@ -182,7 +184,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status, score, hint, chapter, outcome,
-    tension: computed(() => chapter.value && round.step / table.story.length),
+    tension: computed(() => (loose.value ? 1 : chapter.value && round.step / table.story.length)),
     input(event) {
       if (outcome.peek()) return;
       if (event.type === 'action') hands.key(event.action, event.phase);
@@ -238,6 +240,7 @@ function create(ctx: GameContext): GameInstance {
       status.value = statusNow();
       hint.value = hintNow();
       score.value = round.score;
+      loose.value = round.loose;
       const now = chapterNow();
       if (now.name !== chapter.peek().name || now.count !== chapter.peek().count) chapter.value = now;
       if (!end || (end.left -= dt) > 0) return;
