@@ -441,7 +441,11 @@ export function createTileGame(game: TileGame): GameModule {
       if (queue.length > 0) finish();
       const result = rules.tap(state, cell, s.chosen);
       if (!result) {
-        // Nothing there, and nothing chosen before: the advice of the level comes back, rather than no answer.
+        // Nothing there, and nothing chosen before: the tile is framed and the advice of the level comes back, rather than no answer.
+        if (game.cursor && s.chosen < 0) {
+          aim = cell;
+          isAimed = true;
+        }
         if (game.cursor && isPath && !s.lost && !pointed && !wants && s.chosen < 0) say(game.advice[level] ?? game.aim, game.aim);
         return;
       }

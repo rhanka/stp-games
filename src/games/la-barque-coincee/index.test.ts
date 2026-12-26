@@ -46,6 +46,21 @@ it.each(['2d', '3d'])('answers a touch on the water with the advice of the level
   expect(g.status.value).not.toBe(before);
 });
 
+it.each(['2d', '3d'])('frames the water that is touched, each time, in %s', (vue) => {
+  const g = game.create(createTestContext({ meta: game.meta, options: { partie: 'chemin', vue } }));
+  const picture = () => {
+    const r = createRecordingRenderer(game.meta.view);
+    g.render(r);
+    return JSON.stringify(r.calls);
+  };
+  const seen = [picture()];
+  for (const y of [0.5, 0.65]) {
+    tap(g, game.meta.view.width / 2, game.meta.view.height * y);
+    seen.push(picture());
+  }
+  expect(new Set(seen).size).toBe(3);
+});
+
 it('keeps the words of a hint when the water is touched', () => {
   const g = game.create(createTestContext({ meta: game.meta, options: { partie: 'chemin', vue: '2d' } }));
   const { hint } = upright.buttons;
