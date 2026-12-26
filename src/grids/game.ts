@@ -57,6 +57,10 @@ export interface GridTexts {
   readonly start: Words;
   /** When a part is right, and the last words of a grid. */
   readonly right: string;
+  /** What to say when a hint points out an incorrect entry. */
+  readonly mistake?: string;
+  /** What to say for the value of one remaining cell when no deduction applies, from 0. */
+  readonly left?: readonly string[];
   readonly won: (name: string) => string;
   /** What comes in the scene, one after the other. */
   readonly gifts: readonly string[];
@@ -80,6 +84,8 @@ export interface GridGame<P extends Puzzle> {
   readonly marks?: boolean;
   /** A slide only writes marks, whatever the brush: where no line ever has two values side by side. */
   readonly slidesMarks?: boolean;
+  /** Show the deduction and let the player write it, with no automatic move. */
+  readonly explainOnly?: boolean;
   readonly rules: readonly Rule<P>[];
   /** Lines, zones, tries: whatever becomes right by itself. */
   parts(puzzle: P): number;
@@ -465,10 +471,13 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     const only = game.marks || count === 2 ? -1 : sheet.values.findIndex((value, at) => value < 0 && isOne(whole & ~sheet.without[at]));
     // Every other deduction is worth a word: once none is left, what is still to be written is seen at a glance.
     const left = solution.flatMap((value, at) => (sheet.values[at] !== value && this.inHand(at) ? [{ at, mask: bit(value) }] : []));
+    const first = left[0];
+    const single = first ? game.texts.left?.[solution[first.at]] : undefined;
     const found: Hint = mistakes.length > 0
-      ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: texts.mistake }
+      ? { rule: 'mistake', cells: mistakes, why: mistakes.map(({ at }) => at), text: game.texts.mistake ?? texts.mistake }
       : only >= 0 ? { rule: 'only', cells: [{ at: only, mask: whole & ~sheet.without[only] }], text: texts.only }
-      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without)) ?? { rule: 'left', cells: left, text: texts.left };
+      : hintFor(puzzle, game.rules, masksOf(puzzle, count, sheet.values, sheet.without))
+        ?? (first && single ? { rule: 'left', cells: [first], text: single } : { rule: 'left', cells: left, text: texts.left });
     if (!found.cells.length) return;
     this.helped = true;
     this.showHint(this.shorter(found));
@@ -603,7 +612,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     if (!keys) return;
     if (zone === 'path') this.sayNamed(this.stoneName(focus));
     else if (zone === 'button') this.sayNamed([texts.undo, texts.hint, this.days ? texts.days : texts.path][focus]);
-    else if (zone === 'hint') this.sayNamed([texts.doIt, texts.close][focus]);
+    else if (zone === 'hint') this.sayNamed(this.game.explainOnly ? texts.close : [texts.doIt, texts.close][focus]);
     else if (zone === 'brush') {
       const cross = this.brushCount > 2 ? texts.cross(excludes) : '';
       const value = this.brushAt(focus);
@@ -655,7 +664,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
       return { zone: 'path', index };
     }
     if (this.sheet.hint) {
-      const index = layout.panelButtons.findIndex((box) => holds(box, x, y));
+      const index = layout.panelButtons.findIndex((box, i) => (!this.game.explainOnly || i === 0) && holds(box, x, y));
       return index >= 0 || holds(layout.panel, x, y) ? { zone: 'hint', index } : null;
     }
     const brush = layout.brushes(this.brushCount).findIndex((box) => holds(box, x, y));
@@ -668,7 +677,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     if (index < 0) return;
     if (zone === 'path') this.chooseStone(index);
     else if (zone === 'hint') {
-      if (index === 0) this.followHint();
+      if (index === 0 && !this.game.explainOnly) this.followHint();
       else this.closePanel();
     } else if (zone === 'button') [() => this.undo(), () => this.askHint(), () => this.showPath()][index]?.();
     else if (zone === 'brush') {
@@ -741,8 +750,12 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     this.stroke = null;
     if (!stroke.done) {
       if (stroke.line) {
-        this.commit(true);
-        this.ctx.did?.('paint');
+        // A slide can return to its starting state before the finger lifts.
+        const { before } = this;
+        const changed = before !== null && sheet.values.some((value, i) =>
+          value !== before.values[i] || sheet.without[i] !== before.without[i]);
+        this.commit(changed);
+        if (changed) this.ctx.did?.('paint');
       } else this.touchCell(stroke.from, false);
     }
     sheet.cursor = this.idle;
@@ -805,7 +818,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
       this.sayControl();
       return;
     }
-    const count = this.zone === 'brush' ? this.brushCount : this.zone === 'button' ? 3 : 2;
+    const count = this.zone === 'brush' ? this.brushCount : this.zone === 'button' ? 3 : this.game.explainOnly ? 1 : 2;
     this.focus = Math.min(count - 1, Math.max(0, this.focus + across));
     if (this.zone === 'brush' && down > 0) this.goTo('button', Math.min(2, this.focus));
     else if (this.zone === 'button' && down < 0) this.goTo('brush', this.focus);
@@ -895,7 +908,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
       return;
     }
     if (sheet.hint) {
-      drawHint(r, layout, sheet.hint.text, hintWidth(layout), at('hint'), down('hint'));
+      drawHint(r, layout, sheet.hint.text, hintWidth(layout), at('hint'), down('hint'), game.explainOnly);
       return;
     }
     drawBrushes(r, layout.brushes(this.brushCount), layout.letter, this.brushCount === 2 ? game.texts.brushes : null, (index) => this.brushAt(index), {
