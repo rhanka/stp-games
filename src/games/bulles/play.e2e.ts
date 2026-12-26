@@ -14,7 +14,8 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   for (const { x, y, swap, score, status: answer, next } of shots) {
     if (swap) await tap((BASKET.x + BASKET.width / 2) / VIEW.width, (BASKET.y + BASKET.height / 2) / VIEW.height);
     await tap(x, y);
-    await expect(page.locator('.score')).toHaveText(`Score : ${score}`);
+    // The page writes numbers in groups of three, with a space of its own.
+    await expect(page.locator('.score')).toHaveText(new RegExp(`Score : ${String(score).replace(/\B(?=(\d{3})+$)/g, '\\s?')}$`));
     if (answer) await expect(status).toHaveText(answer);
     if (next) await expect(status).toHaveText(next);
   }
