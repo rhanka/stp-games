@@ -461,10 +461,21 @@ export function quickCheckSector(sector: Sector): boolean {
   return true;
 }
 
+/** A crater is offered only once the pilot has landed there, with fuel to spare. */
+function pilotLands(sector: Sector): boolean {
+  const craft = initCraft({ x: 0, y: 0, vx: 0, vy: 0, theta: 0, fuel: 0, time: 0, pickupTaken: false }, sector);
+  const controls: Controls = { turn: 0, thrust: 0 };
+  for (let step = 0; step < 3600; step++) {
+    const { kind } = stepSector(craft, sector, pilotControls(craft, sector, controls));
+    if (kind !== 'fly') return kind === 'landed' && craft.fuel >= 20;
+  }
+  return false;
+}
+
 export function createLandableSector(seed: number, diff: DiffId, index: number): Sector {
   for (let attempt = 0; attempt < 12; attempt++) {
     const candidate = generateSector((seed + Math.imul(attempt, 0x27d4eb2d)) >>> 0, diff, index);
-    if (quickCheckSector(candidate)) return candidate;
+    if (quickCheckSector(candidate) && pilotLands(candidate)) return candidate;
   }
   const spec = DIFF_SPECS[diff];
   return {

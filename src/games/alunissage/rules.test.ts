@@ -436,15 +436,15 @@ it('keeps a button held until the last finger on it lifts', () => {
   const g = game.create(createTestContext({ seed: 1, meta: game.meta, prepared: prep, options: { vue: '2d' } }));
   const tx = upright.buttons.thrust.x + 20;
   const ty = upright.buttons.thrust.y + 20;
-  g.input({ type: 'pointer', phase: 'down', x: tx, y: ty, finger: 3 });
-  g.input({ type: 'pointer', phase: 'down', x: tx, y: ty, finger: 7 });
-  g.input({ type: 'pointer', phase: 'up', x: tx, y: ty, finger: 3 });
+  g.input({ type: 'pointer', phase: 'down', x: tx, y: ty, finger: 0 });
+  g.input({ type: 'pointer', phase: 'down', x: tx, y: ty, finger: 1 });
+  g.input({ type: 'pointer', phase: 'up', x: tx, y: ty, finger: 0 });
   for (let i = 0; i < 120; i++) g.update(DT);
   const afterOneUp = decodeSave(g.saves!.value);
   expect(afterOneUp).not.toBeNull();
   expect(afterOneUp!.fuel).toBeLessThan(95);
 
-  g.input({ type: 'pointer', phase: 'up', x: tx, y: ty, finger: 7 });
+  g.input({ type: 'pointer', phase: 'up', x: tx, y: ty, finger: 1 });
   for (let i = 0; i < 120; i++) g.update(DT);
   const afterBothUp = decodeSave(g.saves!.value);
   expect(afterBothUp).not.toBeNull();
