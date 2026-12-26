@@ -71,7 +71,7 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
-  categories: ['reflexion'],
+  categories: ['grilles'],
   educational: true,
   energy: 'calm',
   hands: 'one',
