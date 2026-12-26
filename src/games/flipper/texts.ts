@@ -33,6 +33,8 @@ export interface Common {
   ended(name: string): string;
   /** Shown when several balls start playing together, by table id. */
   readonly loose: Readonly<Record<string, string>>;
+  readonly final: Readonly<Record<string, string>>;
+  readonly commonFinal: string;
 }
 export interface StepText {
   readonly name: string;
@@ -58,7 +60,7 @@ export const fr: Common = {
     'En haut de la rampe, une balle attend : monte la libérer.',
     'À plusieurs balles, la flèche violette montre le trésor.',
     'Une balle ne se perd qu’entre les deux flippers.',
-    'Quatre étapes, et l’histoire est racontée.',
+    'Quatre étapes, et l’histoire est racontée : toutes les balles jouent, et tout compte double.',
     'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
     ['', 'Au clavier, la touche V passe de la 3D à la 2D, sans arrêter la partie.'],
   ],
@@ -90,6 +92,14 @@ export const fr: Common = {
     odyssee: 'Tout l’équipage aux rames !',
     'neuf-mondes': 'Les balles courent sur le pont !',
   },
+  final: {
+    'ile-au-tresor': 'Le partage du trésor',
+    'vingt-mille-lieues': 'Retour à l’air libre',
+    'tour-du-monde': 'Le jour gagné',
+    odyssee: 'Le festin d’Ithaque',
+    'neuf-mondes': 'La fête des neuf mondes',
+  },
+  commonFinal: 'Le grand final',
 };
 export const en: Common = {
   title: 'Storybook Pinball',
@@ -106,7 +116,7 @@ export const en: Common = {
     'A ball waits at the top of the ramp: go up and free it.',
     'With several balls, the treasure shines violet.',
     'A ball is lost only between the two flippers.',
-    'Four steps, and the story is told.',
+    'Four steps, and the story is told: every ball plays, and all counts double.',
     'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
     ['', 'The V key goes from 3D to 2D, without ending the round.'],
   ],
@@ -138,6 +148,14 @@ export const en: Common = {
     odyssee: 'The whole crew at the oars!',
     'neuf-mondes': 'The balls run on the bridge!',
   },
+  final: {
+    'ile-au-tresor': 'Sharing the treasure',
+    'vingt-mille-lieues': 'Back to the open air',
+    'tour-du-monde': 'The day gained',
+    odyssee: 'The feast of Ithaca',
+    'neuf-mondes': 'Feast of the nine worlds',
+  },
+  commonFinal: 'The grand finale',
 };
 
 export const texts = spoken({ fr, en });
