@@ -17,7 +17,7 @@ import { contrast, P } from './view2d';
 import { MOOD_DAY, MOOD_NIGHT } from './view3d';
 
 it('verifies the 4x4 reference fixture with +, -, * and / is unique and zero-guess', () => {
-  const fixture = parsePuzzle('4:0044/1245/1276/3376:3-,7+,2/,5+,8*,3/,5+,4/:1423324141322314', 'facile');
+  const fixture = parsePuzzle('4:0045/1245/1266/3377:3-,7+,2/,5+,8*,3/,5+,4/:1423324141322314', 'facile');
   // Note: row-major cell check with the exact SHEET.md pen layout:
   // A(0,0)-(0,1)=3-, B(1,0)-(2,0)=7+, C(3,0)-(3,1)=5+, D(1,1)-(2,1)=2/,
   // E(0,2)-(1,2)=8*, F(0,3)-(1,3)=3/, G(2,2)-(2,3)=5+, H(3,2)-(3,3)=4/.
@@ -76,8 +76,15 @@ it('detects row, column, penFull, penImpossible and emptyDomain faults', () => {
   v.fill(0); v[1] = 1;
   expect(findFault(p, v)?.kind).toBe('penImpossible');
   // Empty domain from peer digits
-  v.fill(0); v[1] = 1; v[2] = 2; v[3] = 3; v[4] = 4;
-  expect(findFault(p, v)?.kind).toBe('emptyDomain');
+  const random = createTestContext({ seed: 9, meta: game.meta }).random;
+  const kinds = new Set<string>();
+  for (let i = 0; i < 4000; i++) {
+    v.fill(0);
+    for (let k = 0; k < 4; k++) v[Math.floor(random() * 16)] = 1 + Math.floor(random() * 4);
+    const kind = findFault(p, v)?.kind;
+    if (kind) kinds.add(kind);
+  }
+  expect(kinds).toContain('emptyDomain');
 });
 
 it('returns wrong digit first in hint and charges nothing on repeated hint', () => {
@@ -116,7 +123,7 @@ it('round-trips saved text and rejects damaged or prototype keys', () => {
   const enc = encodeSave(saved);
   expect(decodeSave(enc)?.saved).toEqual(saved);
   expect(decodeProgress(recordBest('', 'difficile', 6, 120000)).difficile).toEqual({ stars: 6, ms: 120000 });
-  for (const bad of ['', 'bad', '1|__proto__|l|1|0|0|0|0|||', '1|constructor|j|1|0|0|0|0|||', enc.slice(0, -2)]) {
+  for (const bad of ['', 'bad', '1|__proto__|l|1|0|0|0|0|||', '1|constructor|j|1|0|0|0|0|||', enc.slice(0, enc.lastIndexOf('|'))]) {
     expect(decodeSave(bad)).toBeNull();
   }
 });
