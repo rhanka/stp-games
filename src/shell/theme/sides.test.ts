@@ -12,7 +12,7 @@ const hex = (text: string): Color => [...[1, 3, 5].map((at) => parseInt(text.sli
 /** Of the house, then of each age that has its own. */
 const grounds = [/\.g-token\.g-now \{[^}]*background: var\([\w-]+, (#[\da-f]{6})\);/.exec(css)!, ...values.matchAll(/--st-semantic-game-turn-ground: (#[\da-f]{6});/g)].map((match) => hex(match[1]));
 
-it.each(['echecs', 'dames', 'reversi', 'aligne-4', 'moulin', 'renard', 'mare', 'paires'])('shows both pawns of %s at 3:1 or more on the ground of who plays', (id) => {
+it.each(['echecs', 'dames', 'reversi', 'aligne-4', 'moulin', 'le-morpion-gigogne', 'renard', 'mare', 'paires'])('shows both pawns of %s at 3:1 or more on the ground of who plays', (id) => {
   for (const [side, pair] of sidesOf(id).entries()) {
     for (const color of pair) {
       for (const ground of grounds) expect(contrast(hex(color), ground), `side ${side}, ${color}`).toBeGreaterThanOrEqual(3);
