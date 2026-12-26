@@ -65,6 +65,8 @@ const ROOMS = {
   cipher: ['le-message-code'],
   /** A hill meadow: read by the rails, the posts and dark numbers on ivory plaques. */
   meadow: ['la-cloture-du-pre'],
+  /** Grey dust and craters under a blue planet. */
+  moonscape: ['alunissage'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */

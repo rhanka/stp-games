@@ -1,0 +1,3 @@
+What changes: added "Alunissage" / "Moon Landing" (three-crater rounds in Free and Daily modes, three difficulty levels, gold-foil 3D lunar module and 2D view, multi-touch hold controls, off-screen pad indicator, shape-and-word gauges, and live save resume).
+To see in the browser: open Alunissage, hold Left, Right and Burn with two fingers or keys, switch 2D and 3D, check Day and Evening themes, and test upright (360x640) and wide (1280x720) layouts.
+Saved data: keeps live round position (`1|mode|diff|sector|lives|hullsLost|score|seed|x|y|vx|vy|theta|fuel|time|pickup`) and best score per difficulty.
