@@ -32,7 +32,7 @@ export const BOARDS_FR: readonly BoardEntry[] = [
     id: 'fr-f-1', level: 'facile',
     families: [
       { title: 'Arbres de la forêt', tier: 0, words: [w('Chêne'), w('Hêtre'), w('Bouleau'), w('Érable')] },
-      { title: 'Instruments à vent', tier: 1, words: [w('Flûte'), w('Hautbois'), w('Cor'), w('Tuba')] },
+      { title: 'Instruments à vent', tier: 1, words: [w('Flûte'), w('Hautbois'), w('Cor'), w('Basson')] },
       { title: 'Outils du menuisier', tier: 2, words: [w('Rabot'), w('Scie'), w('Marteau'), w('Ciseau')] },
       { title: 'Légumes racines', tier: 3, words: [w('Carotte'), w('Navet'), w('Radis'), w('Panais')] },
     ],
@@ -284,7 +284,7 @@ export const BOARDS_FR: readonly BoardEntry[] = [
       { title: 'Se prononcent « sô »', tier: 3, words: [w('Seau', [1]), w('Sceau', [2]), w('Sot'), w('Saut', [3])] },
       { title: 'Outils du potager', tier: 0, words: [w('Bêche'), w('Râteau'), w('Binette'), w('Tuyau')] },
       { title: 'Courrier d’autrefois', tier: 1, words: [w('Lettre'), w('Timbre'), w('Plume'), w('Cire')] },
-      { title: 'Épreuves sur piste', tier: 2, words: [w('Course'), w('Relais'), w('Lancer'), w('Sprint')] },
+      { title: 'Épreuves d’athlétisme', tier: 2, words: [w('Course'), w('Relais'), w('Lancer'), w('Sprint')] },
     ],
   },
   {
@@ -305,7 +305,7 @@ export const BOARDS_FR: readonly BoardEntry[] = [
       // yet each literally has a wing (« aile ») to complete family 0 with « Moulin » and « Oiseau ».
       { title: 'Possèdent une aile', tier: 3, words: [w('Avion', [1]), w('Moulin'), w('Oiseau'), w('Palais', [2])] },
       { title: 'Véhicules de voyage', tier: 0, words: [w('Train'), w('Car'), w('Bateau'), w('Vélo')] },
-      { title: 'Grandes demeures', tier: 1, words: [w('Château'), w('Villa'), w('Manoir'), w('Beffroi')] },
+      { title: 'Grandes demeures', tier: 1, words: [w('Château'), w('Villa'), w('Manoir'), w('Bastide')] },
       { title: 'Sur le plan de travail', tier: 2, words: [w('Poêle'), w('Marmite'), w('Couvercle'), w('Spatule')] },
     ],
   },
@@ -354,7 +354,7 @@ export const BOARDS_EN: readonly BoardEntry[] = [
       { title: 'Woodland trees', tier: 0, words: [w('Oak'), w('Beech'), w('Birch'), w('Maple')] },
       { title: 'Baking staples', tier: 1, words: [w('Flour'), w('Yeast'), w('Sugar'), w('Butter')] },
       { title: 'Water sports', tier: 2, words: [w('Rowing'), w('Sailing'), w('Surfing'), w('Diving')] },
-      { title: 'Drawing tools', tier: 3, words: [w('Pencil'), w('Chalk'), w('Brush'), w('Crayon')] },
+      { title: 'Drawing tools', tier: 3, words: [w('Pencil'), w('Chalk'), w('Brush'), w('Marker')] },
     ],
   },
   {
@@ -606,7 +606,7 @@ export const BOARDS_EN: readonly BoardEntry[] = [
       // yet both begin with a colour word alongside « Greyhound » and « Whitewash ».
       { title: 'Start with a colour', tier: 3, words: [w('Bluebell', [2]), w('Redwood', [1]), w('Greyhound'), w('Whitewash')] },
       { title: 'Woodland trees', tier: 0, words: [w('Birch'), w('Cedar'), w('Larch'), w('Spruce')] },
-      { title: 'Spring flowers', tier: 1, words: [w('Crocus'), w('Snowdrop'), w('Daisy'), w('Violet')] },
+      { title: 'Spring flowers', tier: 1, words: [w('Crocus'), w('Snowdrop'), w('Daisy'), w('Primrose')] },
       { title: 'Bakery treats', tier: 2, words: [w('Scone'), w('Muffin'), w('Tart'), w('Strudel')] },
     ],
   },
