@@ -83,7 +83,7 @@ A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at cal
   and nothing solid ever appears under a ball or less than one unit from it (`sim.clear`).
 - A new ball starts with no chain (`×1`, window closed). Different open ways or lit goals inside 4 s of film time build the chain up to `×5`; the clock runs
   only while a ball is free.
-- The last goal tells the story: the flippers still answer, the ball can no longer be lost, the finale lasts 1.6 s, then `outcome` is `won`.
+- The last goal tells the story and opens a 30 s final of film time: at least 2 balls play (up to 2 at calm, 3 at classic and quick), spare balls that do not play pay 5,000 × level, lost balls return for 30, 12 or 10 s of film, everything counts double, the treasure is lit and the chain works. The final ends with its time or the last ball, and `outcome` is always `won`.
 - When the last ball is lost, the lights go down slowly to the ones of the story lamps, and `outcome` is `lost` with the name of the step reached. No other sign.
 
 `status` is `Balle 2 sur 3. Tire, puis lâche !` on the launcher, then `Le coffre du marin : 1 sur 3`. `hint` is the sentence of the goal. Both are in `texts.mjs`.
@@ -464,7 +464,7 @@ halos and sparks are left out.
 | `rail` | small lamps run along it ahead of the ball | 300 ms | |
 | A goal is reached | its lamp turns green, a tick is drawn on it | 200 ms | 10 sparks |
 | A step is done | the set piece of the table, at the far end | 1 to 2.5 s | then the new arrows light one after the other, every 90 ms |
-| Told | the finale of the table; all lamps of the story light in a wave | 1.6 s | 24 sparks; the camera steps back by 4 % |
+| Told | the finale of the table; all lamps of the story light in a wave; the final begins | 30 s of film | 24 sparks; the camera steps back by 4 % |
 | Lost | lamps go down to 40 % | 600 ms | nothing else |
 | Push | the whole table, camera included, moves by 4 px in that direction and comes back | 180 ms | scenery on the frame trembles for 300 ms |
 

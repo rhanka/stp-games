@@ -96,7 +96,7 @@ interface Hands {
 - Keys as in 2.2 of the design. `hold(side, true)` goes to the simulation at once; the next `update` moves the flipper.
 
 **Round.** `update(dt)` calls `hands.update`, then `round.update()` exactly once. Then it reads the events: `served` and `saved` change `status`; `goal` and `step`
-change `status` and `hint`. When a step is done, `hint` shows its `done` sentence for 3.4 s, then the goal of the next step. `told`: 1.6 s later `outcome` is `won`;
+change `status` and `hint`. When a step is done, `hint` shows its `done` sentence for 3.4 s, then the goal of the next step. `told` starts the final: 30 s of film, everything double; then `over`: 1.6 s later `outcome` is `won` (in the prepared rounds of the lesson `told` still ends the round);
 `over`: 0.6 s later it is `lost`. `score` is `round.score`. The seed is `Math.floor(ctx.random() * 2 ** 31)`.
 
 **Flat view.** Section 3.3 of the design; `plan.mjs` draws the same thing in SVG and shows the order: floor, zones, spots, lamps and arrow, holes, targets, bumpers,
