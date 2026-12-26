@@ -8,7 +8,7 @@ import type { Print } from '../gl3d/cards/print';
 import type { Suit } from './cards';
 import { SALON } from './salon';
 
-type Pen = Pick<Print<null>, 'circle' | 'rect' | 'line' | 'poly' | 'word' | 'measure'>;
+export type Pen = Pick<Print<null>, 'circle' | 'rect' | 'line' | 'poly' | 'word' | 'measure'>;
 
 /** Outlines of the ranks: Liberation Serif Bold made narrower, SIL Open Font License 1.1 (docs/design/fonts/liberation-serif-LICENSE.txt). */
 export const RANKS: Readonly<Record<string, string>> = {

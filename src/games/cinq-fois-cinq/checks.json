@@ -1,0 +1,6 @@
+{
+  "round": {
+    "seconds": 90,
+    "from": "estimated: 25 card placements at ~3 s each, not yet measured in CI"
+  }
+}
