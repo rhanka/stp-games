@@ -61,6 +61,8 @@ const ROOMS = {
   jewels: ['trois-qui-vont-ensemble'],
   /** An orrery on a slate table: read by the shape of the bodies, the ring and the pins of the last flight. */
   orrery: ['en-orbite'],
+  /** A cipher clerk's desk: read by the strokes of 26 signs on cream paper and by letters on ivory keys. */
+  cipher: ['le-message-code'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
