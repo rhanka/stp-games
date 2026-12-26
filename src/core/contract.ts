@@ -98,6 +98,7 @@ export interface GameOption {
   default: string;
   when?: { option: string; value: string }; // shown only while another option has this value
   rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
+  beyond?: true;                   // a ladder that goes on past its last declared choice with positive integer values
   was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
 }
 
@@ -226,6 +227,8 @@ export interface GameModule {
   later?: GameContext['later'];
   /** What the page of the game says of the progress that the device keeps: one sentence, or '' for nothing. */
   kept?(progress: string): string;
+  /** Option values of ladder rungs already won according to `progress` (`<value>` or `<region>/<value>`). */
+  wonRungs?(progress: string): readonly string[];
   /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
   voice?: { readonly create: typeof createVoice; readonly start: Spoken };
 }

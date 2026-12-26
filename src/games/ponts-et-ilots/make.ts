@@ -1,7 +1,8 @@
 /** Regenerate with node make.ts from this directory. */
 import { writeFileSync } from 'node:fs';
-import { createRandom, shuffled } from '../../core/random.ts';
-import { empty, groups, read, total } from './rules.ts';
+import { createRandom } from '../../core/random.ts';
+import { candidate } from './generate.ts';
+import { read } from './rules.ts';
 import { solve, solutions } from './solver.ts';
 
 const random = createRandom(82);
@@ -13,33 +14,13 @@ for (const sample of samples) {
   console.error(sample, low, rank, steps.length);
 }
 
-function candidate(n: number) {
-  const field = Array.from({ length: n }, () => Array<string>(n).fill('.'));
-  const count = Math.floor(n * (1.5 + random() * 1.4));
-  for (const k of shuffled(random, Array.from({ length: n * n }, (_, i) => i)).slice(0, count))
-    field[Math.floor(k / n)][k % n] = '1';
-  if (field.some(row => !row.includes('1')) || field.some((_, x) => field.every(row => row[x] === '.'))) return;
-  const show = () => field.map(row => row.join('')).join('/');
-  const map = read(show());
-  const values = empty(map);
-  for (const e of shuffled(random, [...values.keys()])) {
-    const { a, b, crosses } = map.edges[e];
-    if (crosses.some(j => values[j])) continue;
-    if (groups(map, values).some(g => g.includes(a) && g.includes(b)) && random() < 0.74) continue;
-    values[e] = random() < (n === 3 ? 0.14 : 0.45) ? 2 : 1;
-  }
-  if (groups(map, values).length !== 1) return;
-  for (const island of map.islands) field[island.y][island.x] = String(total(island, values));
-  return show();
-}
-
 const seen = new Set<string>();
 const levels: string[] = [];
 for (const [group, n] of [3, 4, 5, 6].entries()) {
   const pool: { text: string; steps: number; size: number; moves: number }[] = [];
   let attempts = 0;
   for (; attempts < 5000 && pool.length < 50; attempts++) {
-    const text = candidate(n);
+    const text = candidate(n, random);
     if (!text || seen.has(text)) continue;
     const map = read(text);
     if (group >= 2 && !map.edges.some(e => e.crosses.length)) continue;

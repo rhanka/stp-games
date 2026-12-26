@@ -625,6 +625,10 @@ body:has(.page) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.g-slabs.g-ladder .g-suite {
+  grid-column: 1 / -1;
+}
+
 .g-scene .g-chips {
   position: relative;
 }

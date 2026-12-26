@@ -13,7 +13,7 @@ export interface SavedRound {
   /** Milliseconds since the epoch. */
   readonly at: number;
 }
-export interface SavedGame { readonly round?: SavedRound; readonly progress?: string }
+export interface SavedGame { readonly round?: SavedRound; readonly progress?: string; readonly rungs?: readonly string[] }
 type SavedGames = Readonly<Record<string, SavedGame>>;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,7 +38,8 @@ export function parseSaved(text: string | null): SavedGames {
     if (!isObject(value)) return [];
     const round = roundOf(value.round);
     const progress = isText(value.progress, LONGEST.progress) ? value.progress : undefined;
-    return round || progress ? [[id, { ...(round && { round }), ...(progress && { progress }) }]] : [];
+    const rungs = Array.isArray(value.rungs) ? value.rungs.filter((entry): entry is string => isText(entry, 64)).slice(-500) : [];
+    return round || progress || rungs.length ? [[id, { ...(round && { round }), ...(progress && { progress }), ...(rungs.length && { rungs }) }]] : [];
   }));
 }
 
@@ -48,6 +49,8 @@ export interface SavedStore {
   /** Undefined removes it. */
   keepRound(id: string, round: SavedRound | undefined): void;
   keepProgress(id: string, progress: string): void;
+  /** Records a won ladder rung key for this game. */
+  keepRung(id: string, rung: string): void;
   /** The view of the kept round, if there is one: it may change after the last move. */
   keepView(id: string, view: string): void;
   /** The player starts again: nothing of the former round comes back, even if the new one is left at once. */
@@ -72,8 +75,10 @@ export function createSaved(storage: () => Storage): SavedStore {
     const text = read(); // another tab may have written since
     const games = text === null ? state.peek() : parseSaved(text);
     const { [id]: before = {}, ...others } = games;
-    const { round, progress } = next(before);
-    state.value = round || progress ? { ...others, [id]: { ...(round && { round }), ...(progress && { progress }) } } : others;
+    const { round, progress, rungs } = next(before);
+    state.value = round || progress || rungs?.length
+      ? { ...others, [id]: { ...(round && { round }), ...(progress && { progress }), ...(rungs?.length && { rungs }) } }
+      : others;
     attempt((store) => store.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, games: state.peek() })));
   };
   const of = (id: string) => (Object.hasOwn(state.value, id) ? state.value[id] : {});
@@ -81,6 +86,13 @@ export function createSaved(storage: () => Storage): SavedStore {
     of,
     keepRound: (id, round) => change(id, (game) => ({ ...game, round })),
     keepProgress: (id, progress) => change(id, (game) => ({ ...game, progress })),
+    keepRung(id, rung) {
+      if (!isText(rung, 64)) return;
+      change(id, (game) => {
+        const current = game.rungs ?? [];
+        return current.includes(rung) ? game : { ...game, rungs: [...current, rung].slice(-500) };
+      });
+    },
     keepView(id, view) {
       const { round } = of(id);
       if (round?.options.vue && round.options.vue !== view) change(id, (game) => ({ ...game, round: game.round && { ...game.round, options: { ...game.round.options, vue: view } } }));

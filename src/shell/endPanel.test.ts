@@ -92,7 +92,7 @@ it('proposes the level under after a loss, never chosen in advance', async () =>
   expect(all('input').filter((input) => input.checked).map((input) => input.value)).toEqual(['moyen']);
 });
 
-it('names the rung of a ladder, without stars, and proposes the one under it', async () => {
+it('names the rung of a ladder, without stars, does not advance on win, and proposes the one under it on loss', async () => {
   const ladder = (options: GameModule['meta']['options'] = []) => options.map((option) => ({ ...option, default: '3', rungs: true as const, choices: ['1', '2', '3', '4'].map((value) => ({ value, label: value })) }));
   vi.useFakeTimers();
   started.length = 0;
@@ -101,6 +101,7 @@ it('names the rung of a ladder, without stars, and proposes the one under it', a
   await show(h(GamePage, { module, games: [] }));
   await act(() => { submit(); });
   await end({ result: 'won', message: 'Voilà.' });
+  expect(started.map(({ niveau }) => niveau)).toEqual(['3']);
   expect(one('section', 'Gagné !').textContent).toMatch(/^Gagné !Échelon 3 sur 4Voilà\./);
   await push('Rejouer');
   await end({ result: 'lost', message: 'Voilà.' });

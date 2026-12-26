@@ -10,6 +10,7 @@ import { drawKeys } from '../../tiles/ui';
 import { buttons, Hand, neighbour, touch, tray } from './hand';
 import first from './levels';
 import { cycle, empty, isolated, link, read, total, valid, won, type Counts } from './rules';
+import { generateLevel } from './generate';
 import { solve } from './solver';
 import { texts } from './texts';
 import { drawFlat, duration, ink, overlay, tour, type Picture } from './view';
@@ -18,14 +19,18 @@ import { drawSea } from './view3d';
 export const lesson = '23./.1./...';
 export const regions = ['start', 'doubles', 'straits', 'bay'];
 const progressPrefix = 'v1:';
+const progressRe = /^v1:([01]{60})(?:\+([1-9]\d*))?$/;
+const formatProgress = (bits: string, endless: number) => progressPrefix + bits + (endless > 0 ? '+' + endless : '');
 const sentence = (line: string) => line ? line[0].toUpperCase() + line.slice(1) + (/[.!?]$/.test(line) ? '' : '.') : '';
 
 /** Returns true when a stored progress string comes from a newer version. */
 export const isNewerProgress = (raw: string) => Number(/^v(\d+):/.exec(raw)?.[1] ?? 0) > 1;
 
-/** Returns the 60 completion marks for the current version, or an empty string. */
-export const readProgress = (raw: string) =>
-  raw.startsWith(progressPrefix) && /^[01]{60}$/.test(raw.slice(progressPrefix.length)) ? raw.slice(progressPrefix.length) : '';
+/** Returns the 60 completion marks for the current version (with or without endless count), or an empty string. */
+export const readProgress = (raw: string) => progressRe.exec(raw)?.[1] ?? '';
+
+/** Returns how many endless levels past 60 have been completed in the current version. */
+export const readEndless = (raw: string) => Number(progressRe.exec(raw)?.[2] ?? 0);
 
 function controls(layout: Layout): Layout {
   const { map, again } = layout.buttons;
@@ -35,9 +40,12 @@ function controls(layout: Layout): Layout {
 
 export function create(ctx: GameContext): GameInstance {
   const charts = (ctx.part as string[] | undefined) ?? first;
-  const level = Number(ctx.options.niveau ?? 1) - 1;
+  const region = regions.indexOf(ctx.options.region);
+  const rawLevel = Number(ctx.options.niveau ?? 1);
+  const level = Number.isInteger(rawLevel) && rawLevel >= 1 ? rawLevel - 1 : 0;
+  const endless = region === regions.length - 1 && level >= 15;
   const lessonStep = ctx.did && ctx.prepared?.startsWith('lesson') ? Number(ctx.prepared.slice(6)) : -1;
-  const text = lessonStep >= 0 ? lesson : charts[level] ?? charts[0];
+  const text = lessonStep >= 0 ? lesson : endless ? generateLevel(60 + level - 14) : charts[level] ?? charts[0];
   const map = read(text);
   const solid = ctx.options.vue !== '2d';
   const place = (i: number) => texts.place(map.islands[i].x + 1, map.islands[i].y + 1);
@@ -45,6 +53,9 @@ export function create(ctx: GameContext): GameInstance {
   const history: Counts[] = [];
   const status = signal(texts.start), saves = signal(''), outcome = signal<Outcome | null>(null);
   const progress = signal(ctx.progress ?? '');
+  const chapter = lessonStep >= 0 ? undefined : signal({
+    name: texts.level, count: String(Math.max(region, 0) * 15 + level + 1),
+  });
   const s: Picture = {
     map, values: empty(map), hand, time: 0, finish: -1, walk: [], closed: [],
     laid: map.edges.map(() => -1), from: [], refused: -1,
@@ -176,7 +187,7 @@ export function create(ctx: GameContext): GameInstance {
     changed(texts.bridges(next[e]));
   }
   return {
-    status, written: signal(true), saves, progress, score: signal(null), outcome,
+    chapter, status, written: signal(true), saves, progress, score: signal(null), outcome,
     input(event) {
       if (s.finish >= 0 || event.type === 'swipe') return;
       if (event.type === 'action') {
@@ -189,11 +200,15 @@ export function create(ctx: GameContext): GameInstance {
       if (s.finish < 0) return;
       s.finish += dt;
       if (calm || s.finish >= duration(s)) {
-        const region = regions.indexOf(ctx.options.region);
-        if (!isNewerProgress(progress.value) && region >= 0 && level >= 0 && level < 15) {
+        if (!isNewerProgress(progress.value) && region >= 0 && level >= 0) {
           const marks = [...(readProgress(progress.value) || '0'.repeat(60))];
-          marks[region * 15 + level] = '1';
-          progress.value = progressPrefix + marks.join('');
+          const done = readEndless(progress.value);
+          if (level < 15) {
+            marks[region * 15 + level] = '1';
+            progress.value = formatProgress(marks.join(''), done);
+          } else if (endless) {
+            progress.value = formatProgress(marks.join(''), Math.max(done, level - 14));
+          }
         }
         outcome.value = { result: 'won', message: texts.win };
       }

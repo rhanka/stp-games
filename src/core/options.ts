@@ -15,7 +15,9 @@ export function resolveOptions(meta: GameMeta, chosen: Readonly<Record<string, s
   for (const option of meta.options ?? []) {
     const asked = chosen[option.id];
     const value = option.was && Object.hasOwn(option.was, asked) ? option.was[asked] : asked;
-    result[option.id] = option.choices.some((choice) => choice.value === value) ? value : (age && option.choices.find(({ ages }) => ages?.includes(age))?.value) ?? option.default;
+    const beyond = option.rungs === true && option.beyond === true && typeof value === 'string'
+      && /^[1-9]\d*$/.test(value) && Number(value) > option.choices.length && Number(value) <= 1_000_000;
+    result[option.id] = option.choices.some((choice) => choice.value === value) || beyond ? value : (age && option.choices.find(({ ages }) => ages?.includes(age))?.value) ?? option.default;
   }
   return result;
 }

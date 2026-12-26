@@ -5,7 +5,7 @@ import { upright, VIEW, WIDE } from '../../tiles/layout';
 import { texts as common } from '../../tiles/texts';
 import { tray } from './hand';
 import { box } from './box';
-import { create, readProgress, regions } from './round';
+import { create, readEndless, readProgress, regions } from './round';
 import { texts } from './texts';
 
 const { title, summary, learning, rules } = texts;
@@ -24,7 +24,7 @@ const game: GameModule = {
     options: [
       { id: 'region', label: texts.region, default: regions[0],
         choices: regions.map((value, i) => ({ value, label: texts.chapters[i] })) },
-      { id: 'niveau', label: common.level, default: '1', rungs: true,
+      { id: 'niveau', label: common.level, default: '1', rungs: true, beyond: true,
         choices: Array.from({ length: 15 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })) },
       { id: 'vue', label: common.view, default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
     ],
@@ -34,7 +34,19 @@ const game: GameModule = {
   create,
   kept: progress => {
     const bits = readProgress(progress);
-    return bits ? texts.kept([...bits].filter(c => c === '1').length) : '';
+    if (!bits) return '';
+    const fixed = [...bits].filter(c => c === '1').length;
+    const extra = readEndless(progress);
+    return extra ? texts.keptMore(fixed + extra) : texts.kept(fixed);
+  },
+  wonRungs: progress => {
+    const bits = readProgress(progress);
+    if (!bits) return [];
+    const keys = regions.flatMap((region, r) =>
+      Array.from({ length: 15 }, (_, i) => bits[r * 15 + i] === '1' ? `${region}/${i + 1}` : ''));
+    const extra = readEndless(progress);
+    for (let k = 1; k <= extra; k++) keys.push(`${regions[regions.length - 1]}/${15 + k}`);
+    return keys.filter(Boolean);
   },
 };
 
