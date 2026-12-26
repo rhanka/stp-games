@@ -12,8 +12,15 @@ export const TILE_GAP = 0.024;
 export const TILE_WIDTH = 1 - TILE_GAP;
 export const TILE_DEPTH = 1.28 - TILE_GAP;
 export const TILE_HEIGHT = 0.44;
+export interface TileShape {
+  readonly id: string;
+  readonly planRadius: number;
+  readonly crownRadius: number;
+}
+
 export const PLAN_RADIUS = 0.095;
 export const CROWN_RADIUS = 0.036;
+export const SALON_SHAPE: TileShape = { id: 'salon', planRadius: PLAN_RADIUS, crownRadius: CROWN_RADIUS };
 export const BED_Y = -0.032;
 
 const BACK_TOP = -0.275;
@@ -182,9 +189,9 @@ function buildLoft(specs: readonly RingSpec[], perCorner: number, smooth: boolea
 }
 
 /** Single continuous thin rounded engraved line lying flush inside the rim plateau. */
-function buildFrameRing(perCorner: number, planRadius: number): Mesh {
-  const hxMid = TILE_WIDTH / 2 - FRAME_INSET;
-  const hzMid = TILE_DEPTH / 2 - FRAME_INSET;
+function buildFrameRing(perCorner: number, planRadius: number, frameInset = FRAME_INSET): Mesh {
+  const hxMid = TILE_WIDTH / 2 - frameInset;
+  const hzMid = TILE_DEPTH / 2 - frameInset;
   const rMid = Math.max(0.015, Math.min(planRadius * 0.63, hxMid - FRAME_HALF_W - 0.005));
   const outer = roundedRing({ y: FRAME_Y, hx: hxMid + FRAME_HALF_W, hz: hzMid + FRAME_HALF_W, r: rMid + FRAME_HALF_W }, perCorner);
   const inner = roundedRing({ y: FRAME_Y, hx: hxMid - FRAME_HALF_W, hz: hzMid - FRAME_HALF_W, r: rMid - FRAME_HALF_W }, perCorner);
@@ -241,16 +248,25 @@ function buildShadowQuad(): Mesh {
   return fit({ points, indices: [0, 1, 2, 0, 2, 3] }, [], []);
 }
 
-function faceSpecsFor(hi: boolean, plain: boolean, hx: number, hz: number, r: number, rc: number): RingSpec[] {
+function faceSpecsFor(
+  hi: boolean,
+  plain: boolean,
+  hx: number,
+  hz: number,
+  r: number,
+  rc: number,
+  rimInner = RIM_INNER,
+  bedInset = BED_INSET,
+): RingSpec[] {
   const innerR = Math.max(0.01, r * 0.65);
-  const bedR = Math.max(0.01, innerR - (BED_INSET - RIM_INNER));
+  const bedR = Math.max(0.01, innerR - (bedInset - rimInner));
   if (plain) {
     return [
       { y: FACE_BOT, hx, hz, r },
       { y: -rc, hx, hz, r },
       { y: 0, hx: hx - rc, hz: hz - rc, r: Math.max(0.01, r - rc) },
-      { y: 0, hx: hx - RIM_INNER, hz: hz - RIM_INNER, r: innerR },
-      { y: BED_Y, hx: hx - BED_INSET, hz: hz - BED_INSET, r: bedR },
+      { y: 0, hx: hx - rimInner, hz: hz - rimInner, r: innerR },
+      { y: BED_Y, hx: hx - bedInset, hz: hz - bedInset, r: bedR },
     ];
   }
   if (hi) {
@@ -259,8 +275,8 @@ function faceSpecsFor(hi: boolean, plain: boolean, hx: number, hz: number, r: nu
       { y: FACE_LIP, hx, hz, r },
       { y: -rc, hx, hz, r },
       { y: 0, hx: hx - rc, hz: hz - rc, r: Math.max(0.01, r - rc) },
-      { y: 0, hx: hx - RIM_INNER, hz: hz - RIM_INNER, r: innerR },
-      { y: BED_Y, hx: hx - BED_INSET, hz: hz - BED_INSET, r: bedR },
+      { y: 0, hx: hx - rimInner, hz: hz - rimInner, r: innerR },
+      { y: BED_Y, hx: hx - bedInset, hz: hz - bedInset, r: bedR },
     ];
   }
   return [
@@ -268,8 +284,8 @@ function faceSpecsFor(hi: boolean, plain: boolean, hx: number, hz: number, r: nu
     { y: FACE_LIP, hx, hz, r },
     { y: -rc, hx, hz, r },
     { y: 0, hx: hx - rc, hz: hz - rc, r: Math.max(0.01, r - rc) },
-    { y: 0, hx: hx - RIM_INNER, hz: hz - RIM_INNER, r: innerR },
-    { y: BED_Y, hx: hx - BED_INSET, hz: hz - BED_INSET, r: bedR },
+    { y: 0, hx: hx - rimInner, hz: hz - rimInner, r: innerR },
+    { y: BED_Y, hx: hx - bedInset, hz: hz - bedInset, r: bedR },
   ];
 }
 
@@ -310,6 +326,7 @@ export function buildTileMeshes(level: Level, planRadius = PLAN_RADIUS, crownRad
 
 const meshCache = new Map<Level, TileMeshes>();
 const bodyCache = new Map<Level, TileBodyMeshes>();
+let cachedShapeId = SALON_SHAPE.id;
 let sharedNode: Mesh | null = null;
 let sharedShadowQuad: Mesh | null = null;
 
@@ -323,14 +340,21 @@ export function tileMeshesOf(level: Level): TileMeshes {
   return meshes;
 }
 
-/** Optimized rendering meshes without hidden undersides, plus bamboo fibres, node, frame line and shadow quad. */
-export function tileBodyMeshesOf(level: Level): TileBodyMeshes {
+/** Optimized rendering meshes without hidden undersides, rebuilt and freed only when the look changes. */
+export function tileBodyMeshesOf(level: Level, shape: TileShape = SALON_SHAPE): TileBodyMeshes {
+  if (shape.id !== cachedShapeId) {
+    bodyCache.clear();
+    cachedShapeId = shape.id;
+  }
   let meshes = bodyCache.get(level);
   if (!meshes) {
     const hx = TILE_WIDTH / 2;
     const hz = TILE_DEPTH / 2;
-    const r = PLAN_RADIUS;
-    const rc = CROWN_RADIUS;
+    const r = shape.planRadius;
+    const rc = shape.crownRadius;
+    const rimInner = rc + 0.044;
+    const bedInset = rimInner + 0.026;
+    const frameInset = (rc + rimInner) / 2;
     const plain = level === 'plain';
     const hi = level === 'high' || level === 'medium';
     const perCorner = hi ? 3 : 2;
@@ -347,13 +371,13 @@ export function tileBodyMeshesOf(level: Level): TileBodyMeshes {
       { y: JOINT_BOT, hx: hx - 0.014, hz: hz - 0.014, r: Math.max(0.01, r - 0.014) },
       { y: JOINT_TOP, hx: hx - 0.014, hz: hz - 0.014, r: Math.max(0.01, r - 0.014) },
     ];
-    const faceSpecs = faceSpecsFor(hi, plain, hx, hz, r, rc);
+    const faceSpecs = faceSpecsFor(hi, plain, hx, hz, r, rc, rimInner, bedInset);
 
     meshes = {
       back: buildLoft(backSpecs, perCorner, smooth, false, false),
       joint: buildLoft(jointSpecs, perCorner, smooth, false, false),
       face: buildLoft(faceSpecs, perCorner, smooth, false, true),
-      freeFrame: buildFrameRing(perCorner, r),
+      freeFrame: buildFrameRing(perCorner, r, frameInset),
       fibreLight: buildLoft([{ y: -0.382, hx: fHx, hz: fHz, r: fR }, { y: -0.352, hx: fHx, hz: fHz, r: fR }], perCorner, smooth, false, false),
       fibreDark: buildLoft([{ y: -0.332, hx: fHx, hz: fHz, r: fR }, { y: -0.308, hx: fHx, hz: fHz, r: fR }], perCorner, smooth, false, false),
       node: (sharedNode ??= buildBambooNode()),
