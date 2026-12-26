@@ -373,4 +373,137 @@ describe('age-matched looks (salon, laque, doux)', () => {
       }
     }
   });
+
+  it('keeps settled frames bake-free and stable, and avoids re-baking during undo and shuffle glides', () => {
+    const createRecorder = () => {
+      const seen = new Map<string, unknown>();
+      const allNames = new Set<string>();
+      const record = (game: GameInstance, r3: ReturnType<typeof createRecordingRenderer3D>) => {
+        const fresh: string[] = [];
+        const stillCalls: { name: string; draw: Parameters<Renderer3D['still']>[2]; state: unknown }[] = [];
+        let camera: Parameters<Renderer3D['begin']>[0] | undefined;
+        let sceneLook: Parameters<Renderer3D['begin']>[1];
+        const proxyGame: GameInstance = {
+          ...game,
+          render3d(target: Renderer3D) {
+            const proxy = new Proxy(target, {
+              get(obj, prop) {
+                if (prop === 'begin') {
+                  return (...args: Parameters<Renderer3D['begin']>) => {
+                    camera = args[0];
+                    sceneLook = args[1];
+                    return obj.begin(...args);
+                  };
+                }
+                if (prop === 'still') {
+                  return (...args: Parameters<Renderer3D['still']>) => {
+                    const [name, , draw, state] = args;
+                    allNames.add(name);
+                    stillCalls.push({ name, draw, state });
+                    if (!seen.has(name) || seen.get(name) !== state) {
+                      seen.set(name, state);
+                      fresh.push(`${name}:${String(state)}`);
+                    }
+                    return obj.still(...args);
+                  };
+                }
+                return Reflect.get(obj, prop);
+              },
+            });
+            game.render3d?.(proxy);
+          },
+        };
+        r3.record(proxyGame);
+        return { fresh, stillCalls, camera, sceneLook };
+      };
+      return { record, allNames };
+    };
+
+    for (const [name, skin] of SKIN_LIST) {
+      const game = createWithSkin({ plateau: 'montagne', tuiles: 'familles', vue: '3d', decor: name }, skin, 3);
+      const r3 = createRecordingRenderer3D({ ...VIEW, level: 'high' });
+      const { record, allNames } = createRecorder();
+      advance(game, 2);
+      const warm = record(game, r3);
+      for (let i = 0; i < 30; i++) {
+        advance(game, 1 / 60);
+        const frame = record(game, r3);
+        expect(frame.fresh, `${name} settled frame ${i}`).toEqual([]);
+        expect(frame.camera, `${name} camera ref`).toBe(warm.camera);
+        expect(frame.sceneLook, `${name} look ref`).toBe(warm.sceneLook);
+        expect(frame.stillCalls.length).toBe(warm.stillCalls.length);
+        for (let j = 0; j < warm.stillCalls.length; j++) {
+          expect(frame.stillCalls[j]?.name).toBe(warm.stillCalls[j]?.name);
+          expect(frame.stillCalls[j]?.draw).toBe(warm.stillCalls[j]?.draw);
+          expect(frame.stillCalls[j]?.state).toBe(warm.stillCalls[j]?.state);
+        }
+      }
+      if (name === 'doux') {
+        expect(allNames.has('faces:blocked')).toBe(true);
+        expect(allNames.has('faces:blocked-dyn')).toBe(false);
+      } else {
+        expect(allNames.has('faces:blocked')).toBe(false);
+        expect([...allNames].some((n) => n.startsWith('coin-b:') || n.startsWith('stalk-b:'))).toBe(false);
+      }
+    }
+
+    // doux: shuffle glide bakes at most at start and end, never mid-glide, and draws moving blocked faces one by one.
+    const shuffleGame = createWithSkin({ plateau: 'montagne', tuiles: 'familles', vue: '3d', decor: 'doux' }, doux, 3);
+    const shuffleR3 = createRecordingRenderer3D({ ...VIEW, level: 'high' });
+    const shuffleRec = createRecorder();
+    advance(shuffleGame, 2);
+    shuffleRec.record(shuffleGame, shuffleR3);
+    tap(shuffleGame, buttonRect('shuffle').x + 20, buttonRect('shuffle').y + 20);
+    shuffleRec.record(shuffleGame, shuffleR3);
+    for (let i = 0; i < 8; i++) {
+      advance(shuffleGame, 0.06);
+      expect(shuffleRec.record(shuffleGame, shuffleR3).fresh, `doux shuffle mid-glide ${i}`).toEqual([]);
+    }
+    advance(shuffleGame, 0.2);
+    shuffleRec.record(shuffleGame, shuffleR3);
+    for (let i = 0; i < 30; i++) {
+      advance(shuffleGame, 1 / 60);
+      expect(shuffleRec.record(shuffleGame, shuffleR3).fresh, `doux post-shuffle frame ${i}`).toEqual([]);
+    }
+    expect(shuffleRec.allNames.has('faces:blocked')).toBe(true);
+    expect(shuffleRec.allNames.has('faces:blocked-dyn')).toBe(false);
+    expect([...shuffleRec.allNames].some((n) => n.startsWith('coin-b:') || n.startsWith('stalk-b:') || n.startsWith('face-b:'))).toBe(true);
+
+    // doux: undo glide keeps stationary blocked faces in the still batch with zero mid-glide bakes.
+    const options = { plateau: 'montagne', tuiles: 'familles', vue: '3d', decor: 'doux' };
+    const undoGame = createWithSkin(options, doux, 3);
+    const { random } = createTestContext({ seed: 3, meta, options });
+    const layout = createLayout(LAYOUT_SLOTS.montagne);
+    const board = deal(layout, choosePairs('familles', layout.slots.length / 2, random), random);
+    const boardFrame = fitBoard(layout.slots, LOOK_3D);
+    advance(undoGame, 2);
+    for (const tile of board.plan![0]) {
+      const { x, y, z } = layout.slots[board.slotOf[tile]!]!;
+      const face = faceAt(boardFrame, x, y, z);
+      const pt = Array.from({ length: 25 }, (_, i) => ({
+        x: face.x + ((i % 5) + 0.5) * (face.width / 5),
+        y: face.y + (Math.floor(i / 5) + 0.5) * (face.height / 5),
+      })).find((p) => tileAt(board, boardFrame, p.x, p.y) === tile)!;
+      tap(undoGame, pt.x, pt.y);
+      advance(undoGame, 0.1);
+    }
+    advance(undoGame, 1);
+    const undoR3 = createRecordingRenderer3D({ ...VIEW, level: 'high' });
+    const undoRec = createRecorder();
+    undoRec.record(undoGame, undoR3);
+    tap(undoGame, buttonRect('undo').x + 20, buttonRect('undo').y + 20);
+    undoRec.record(undoGame, undoR3);
+    for (let i = 0; i < 6; i++) {
+      advance(undoGame, 0.05);
+      expect(undoRec.record(undoGame, undoR3).fresh, `doux undo mid-glide ${i}`).toEqual([]);
+    }
+    advance(undoGame, 0.15);
+    undoRec.record(undoGame, undoR3);
+    expect(undoRec.allNames.has('faces:blocked')).toBe(true);
+    expect(undoRec.allNames.has('faces:blocked-dyn')).toBe(false);
+    for (let i = 0; i < 30; i++) {
+      advance(undoGame, 1 / 60);
+      expect(undoRec.record(undoGame, undoR3).fresh, `doux post-undo frame ${i}`).toEqual([]);
+    }
+  });
 });

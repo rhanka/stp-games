@@ -192,6 +192,7 @@ interface StillEntry {
 
 interface SharedPart {
   readonly entry: StillEntry;
+  readonly blockedEntry?: StillEntry;
   readonly marks: readonly Mark[];
 }
 
@@ -200,6 +201,7 @@ interface CoinUse {
   readonly y: number;
   readonly r: number;
   readonly entry: StillEntry;
+  readonly blockedEntry?: StillEntry;
   readonly marks: readonly Mark[];
 }
 
@@ -210,6 +212,7 @@ interface StalkUse {
   readonly h: number;
   readonly turn: number;
   readonly entry: StillEntry;
+  readonly blockedEntry?: StillEntry;
   readonly marks: readonly Mark[];
 }
 
@@ -339,8 +342,10 @@ function extractCoins(
   marks: readonly Mark[],
   half: number,
   inks: Readonly<Record<Ink, Color>>,
+  inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
   shared: Map<string, SharedPart>,
+  separateBlocked: boolean,
 ): { coins: CoinUse[]; extras: Mark[] } | null {
   const groups = new Map<string, Mark[]>();
   for (const m of marks) {
@@ -363,10 +368,16 @@ function extractCoins(
       let part = shared.get(name);
       if (!part) {
         const normalized = normalizeCoin(group, base.r);
-        part = { entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) }, marks: normalized };
+        part = {
+          entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) },
+          blockedEntry: separateBlocked
+            ? { name: `coin-b:${rim.ink}:${core.ink}`, draw: (sub) => drawMarksBatch(sub, normalized, half, inksBlocked, level, true) }
+            : undefined,
+          marks: normalized,
+        };
         shared.set(name, part);
       }
-      coins.push({ x: base.x, y: base.y, r: base.r, entry: part.entry, marks: part.marks });
+      coins.push({ x: base.x, y: base.y, r: base.r, entry: part.entry, blockedEntry: part.blockedEntry, marks: part.marks });
     } else if (group.every((m) => m.shape === 'disc' || m.shape === 'bar')) {
       for (const m of group) extras.push(m);
     } else {
@@ -380,8 +391,10 @@ function extractStalks(
   marks: readonly Mark[],
   half: number,
   inks: Readonly<Record<Ink, Color>>,
+  inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
   shared: Map<string, SharedPart>,
+  separateBlocked: boolean,
 ): StalkUse[] | null {
   const anchors = marks.filter((m): m is Extract<Mark, { shape: 'bar' }> => m.shape === 'bar' && m.d === 0 && m.ink === 'ink');
   if (anchors.length === 0 || marks.length !== anchors.length * 8) return null;
@@ -430,10 +443,16 @@ function extractStalks(
         const dy = bar.y - a.y;
         return { ...bar, x: (dx * cos + dy * sin) / sw, y: (-dx * sin + dy * cos) / sh, w: bar.w / sw, h: bar.h / sh, turn: 0 };
       });
-      part = { entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) }, marks: normalized };
+      part = {
+        entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) },
+        blockedEntry: separateBlocked
+          ? { name: `stalk-b:${shaft.ink}:${node.ink}`, draw: (sub) => drawMarksBatch(sub, normalized, half, inksBlocked, level, true) }
+          : undefined,
+        marks: normalized,
+      };
       shared.set(name, part);
     }
-    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry: part.entry, marks: part.marks });
+    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry: part.entry, blockedEntry: part.blockedEntry, marks: part.marks });
   }
   return stalks;
 }
@@ -445,20 +464,24 @@ function buildFacePlan(
   inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
   shared: Map<string, SharedPart>,
+  separateBlocked: boolean,
 ): FacePlan {
   const marks = sortedMarksOf(kind);
   if (kind.startsWith('galet-') && kind !== 'galet-1') {
-    const coins = extractCoins(marks, half, inks, level, shared);
+    const coins = extractCoins(marks, half, inks, inksBlocked, level, shared, separateBlocked);
     if (coins) return coins;
   }
   if (kind.startsWith('roseau-') && kind !== 'roseau-1') {
-    const stalks = extractStalks(marks, half, inks, level, shared);
+    const stalks = extractStalks(marks, half, inks, inksBlocked, level, shared, separateBlocked);
     if (stalks) return { stalks };
   }
   const hasFaceCutout = marks.some((m) => m.ink === 'face');
   return {
     entry: { name: `face:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inks, level) },
-    blockedEntry: hasFaceCutout ? { name: `face-b:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inksBlocked, level) } : undefined,
+    blockedEntry:
+      separateBlocked || hasFaceCutout
+        ? { name: `face-b:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inksBlocked, level) }
+        : undefined,
   };
 }
 
@@ -520,13 +543,18 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
   const half = ART_SCALE / 2;
   let theme: Theme | null = null;
   let level: Level | null = null;
+  let sizeChanged = false;
   let activeSkin: TileSkin | null = skin ?? null;
+  let separateBlocked = false;
   let colors!: Palette;
   let litColors!: Palette;
+  let bodyColors!: Palette;
+  let plain = false;
   let meshes!: TileBodyMeshes;
   let sceneLook!: SceneLook;
   const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: DEFAULT_LAMP_COLOR, reach: 5.2 };
   let stillState = '';
+  let tableKey = '';
   let haloSelected: Color = [1, 1, 1, 0];
   let haloHinted: Color = [1, 1, 1, 0];
   let sight: Sight[] = [];
@@ -537,31 +565,45 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
   const spot: Spot = { x: 0, y: 0, z: 0 };
   const faceCache = new Map<Kind, FacePlan>();
   const sharedModels = new Map<string, SharedPart>();
+  const blockedStatic: BlockedFaceDraw[] = [];
+  let blockedInStatic = new Uint8Array(0);
+  let blockedStaticKey = '';
+  let blockedDirty = true;
 
   const planOf = (kind: Kind): FacePlan => {
     let plan = faceCache.get(kind);
     if (!plan) {
       const inks = level === 'plain' ? colors.inks : litColors.inks;
       const inksBlocked = level === 'plain' ? colors.inksBlocked : litColors.inksBlocked;
-      plan = buildFacePlan(kind, half, inks, inksBlocked, level!, sharedModels);
+      plan = buildFacePlan(kind, half, inks, inksBlocked, level!, sharedModels, separateBlocked);
       faceCache.set(kind, plan);
     }
     return plan;
   };
+  const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain, activeSkin ?? undefined);
+  const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain, activeSkin ?? undefined);
+  const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide, activeSkin ?? undefined);
+  const drawBlockedStatic = (sub: Renderer3D) => drawBlockedFacesBatch(sub, blockedStatic, planOf, half, bodyColors.inksBlocked, level!);
 
   return {
     resize(next) {
       camera = createTableCamera(next);
       isWide = next.plan.wide;
+      sizeChanged = true;
+      blockedDirty = true;
     },
     draw(r3, scene) {
       const nextSkin = scene.skin ?? skin ?? null;
-      if (r3.theme !== theme || r3.level !== level || nextSkin !== activeSkin) {
+      const lookChanged = r3.theme !== theme || r3.level !== level || nextSkin !== activeSkin;
+      if (lookChanged) {
         theme = r3.theme;
         level = r3.level;
         activeSkin = nextSkin;
+        separateBlocked = Boolean(activeSkin?.day.freeInkGround);
         colors = paletteOf(theme, activeSkin ?? undefined);
         litColors = palette3DOf(theme, activeSkin ?? undefined);
+        bodyColors = level === 'plain' ? colors : litColors;
+        plain = level === 'plain';
         meshes = tileBodyMeshesOf(level, activeSkin?.shape);
         stillState = `${activeSkin?.id ?? 's'}:${theme.dark ? 'e' : 'd'}:${level}`;
         haloSelected = withAlpha(litColors.spark, 0.28);
@@ -580,43 +622,49 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
         };
         faceCache.clear();
         sharedModels.clear();
+        blockedDirty = true;
       }
       const { round: { board, selected, hint }, motion } = scene;
-      if (board.version !== version) {
+      const boardChanged = board.version !== version;
+      if (boardChanged) {
         version = board.version;
         const looked = look(board);
         sight = looked.sight;
         bounds = looked.bounds;
         const [lx, lz] = lampSpot(bounds);
         eveningLamp.at = [lx, 1.38, lz];
+        if (blockedInStatic.length < sight.length) blockedInStatic = new Uint8Array(sight.length);
+        blockedDirty = true;
+      }
+      if (lookChanged || boardChanged || sizeChanged) {
+        sizeChanged = false;
+        tableKey = `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`;
       }
       if (motion.settled && board.version !== shadowedVersion) {
         shadowedVersion = board.version;
         sceneLook.shadows = ++shadowTick;
       }
-      const bodyColors = level === 'plain' ? colors : litColors;
-      const plain = level === 'plain';
       const still = r3.reducedMotion;
-      const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain, activeSkin ?? undefined);
-      const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain, activeSkin ?? undefined);
-      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide, activeSkin ?? undefined);
 
       r3.begin(camera, sceneLook);
       // Drawn outside any group so the table, tray and props stay fixed and baked once.
-      r3.still('mahjong-table', bake, drawTable, `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`);
+      r3.still('mahjong-table', bake, drawTable, tableKey);
       drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad, activeSkin ?? undefined);
 
       // While a tile comes down, those under it are seen, and it has no shadow on them yet.
       let falling = false;
-      if (!still) for (const s of sight) if (motion.moves(s.tile)) { falling = true; break; }
-      const separateBlocked = Boolean(activeSkin?.day.freeInkGround);
-      const blockedStatic: BlockedFaceDraw[] = [];
-      const blockedDyn: BlockedFaceDraw[] = [];
-      let dynTileIds = '';
-      let dynKey = '';
-      for (const { tile, slotZ, free, face, body } of sight) {
+      if (!still) for (let i = 0; i < sight.length; i++) if (motion.moves(sight[i].tile)) { falling = true; break; }
+      let blockedChanged = false;
+      for (let i = 0; i < sight.length; i++) {
+        const { tile, slotZ, free, face, body } = sight[i];
         const moves = !still && motion.moves(tile);
-        if (!body && !falling) continue;
+        if (!body && !falling) {
+          if (separateBlocked && blockedInStatic[i] !== 0) {
+            blockedInStatic[i] = 0;
+            blockedChanged = true;
+          }
+          continue;
+        }
         const style = styleOf(scene, tile, free);
         const { x, y, z } = motion.pose(tile, tile === selected, hint?.includes(tile) ?? false, still, spot);
         const cx = x / 2 + 0.5;
@@ -628,19 +676,18 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
         const zAdj = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
         const tilt = style === 'selected' ? SELECT_TILT : 0;
         const glow = style === 'selected' ? 0.16 : style === 'pressed' || style === 'hinted' ? 0.1 : style === 'marked' ? 0.08 : 0;
-        const separate = separateBlocked && !free && (face || falling);
-        if (separate) {
+        let inStatic = false;
+        if (separateBlocked && !free) {
           const slot = board.layout.slots[board.slotOf[tile]];
-          const item: BlockedFaceDraw = { kind: board.kinds[tile], x, y, z, zAdj, glow };
-          if (style === 'blocked' && !falling && x === slot.x && y === slot.y && z === slot.z) {
-            blockedStatic.push(item);
-          } else {
-            blockedDyn.push(item);
-            dynTileIds += `${tile},`;
-            if (!(style === 'marked' && !falling && x === slot.x && y === slot.y && z === slot.z)) {
-              dynKey += `${tile}:${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)};`;
-            }
+          inStatic = face && style === 'blocked' && !moves && (still || (x === slot.x && y === slot.y && z === slot.z));
+          const nextFlag = inStatic ? 1 : 0;
+          if (blockedInStatic[i] !== nextFlag) {
+            blockedInStatic[i] = nextFlag;
+            blockedChanged = true;
           }
+        } else if (separateBlocked && blockedInStatic[i] !== 0) {
+          blockedInStatic[i] = 0;
+          blockedChanged = true;
         }
         drawTile(
           r3,
@@ -660,24 +707,34 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
           stillState,
           drawFreeBody,
           drawBlockedBody,
-          separate,
+          inStatic,
+          separateBlocked,
         );
       }
-      if (blockedStatic.length > 0) {
-        r3.still(
-          'faces:blocked',
-          bake,
-          (sub) => drawBlockedFacesBatch(sub, blockedStatic, planOf, half, bodyColors.inksBlocked, level!, false),
-          `${stillState}:b:${board.version}:${dynTileIds}`,
-        );
-      }
-      if (blockedDyn.length > 0) {
-        r3.still(
-          'faces:blocked-dyn',
-          bake,
-          (sub) => drawBlockedFacesBatch(sub, blockedDyn, planOf, half, bodyColors.inksBlocked, level!, true),
-          `${stillState}:bd:${board.version}:${dynTileIds}:${dynKey}`,
-        );
+      if (separateBlocked) {
+        if (blockedDirty || blockedChanged) {
+          blockedDirty = false;
+          blockedStatic.length = 0;
+          let excludedIds = '';
+          for (let i = 0; i < sight.length; i++) {
+            const s = sight[i];
+            if (s.free || !s.face) continue;
+            if (blockedInStatic[i] === 1) {
+              const slot = board.layout.slots[board.slotOf[s.tile]];
+              blockedStatic.push({ kind: board.kinds[s.tile], x: slot.x, y: slot.y, z: slot.z, zAdj: -0.026 });
+            } else {
+              excludedIds += `${s.tile},`;
+            }
+          }
+          blockedStaticKey = blockedStatic.length > 0 ? `${stillState}:b:${board.version}:${excludedIds}` : '';
+        }
+        if (blockedStatic.length > 0) {
+          r3.still('faces:blocked', bake, drawBlockedStatic, blockedStaticKey);
+        }
+      } else if (blockedDirty) {
+        blockedDirty = false;
+        blockedStatic.length = 0;
+        blockedStaticKey = '';
       }
 
       // Clean straight warm-brown contact shadow quads along sides covered by higher tiles.
@@ -686,7 +743,8 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
       r3.glow(0);
       const spanX = TILE_WIDTH - 0.08;
       const spanZ = TILE_DEPTH - 0.08;
-      if (!falling) for (const s of sight) {
+      if (!falling) for (let i = 0; i < sight.length; i++) {
+        const s = sight[i];
         if (!s.face || (!s.shadowLeft && !s.shadowBack && !s.shadowFront && !s.shadowHalfBack && !s.shadowHalfFront)) continue;
         const style = styleOf(scene, s.tile, s.free);
         const { x, y, z } = motion.pose(s.tile, s.tile === selected, hint?.includes(s.tile) ?? false, still, spot);
@@ -737,7 +795,6 @@ interface BlockedFaceDraw {
   readonly y: number;
   readonly z: number;
   readonly zAdj: number;
-  readonly glow: number;
 }
 
 /** Bakes blocked tile faces (coins, stalks, extras, and full faces) with `inksBlocked` in one draw call. */
@@ -748,13 +805,12 @@ function drawBlockedFacesBatch(
   half: number,
   inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
-  withGlow: boolean,
 ): void {
-  for (const item of items) {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
     const plan = planOf(item.kind);
     sub.push();
     sub.translate(item.x / 2 + 0.5, (item.z + item.zAdj + 1) * HEIGHT, (item.y / 2 + 0.5) * DEPTH);
-    if (withGlow && item.glow > 0) sub.glow(item.glow);
     if (plan.coins) {
       for (const coin of plan.coins) {
         sub.push();
@@ -776,7 +832,6 @@ function drawBlockedFacesBatch(
     } else {
       drawMarksBatch(sub, sortedMarksOf(item.kind), half, inksBlocked, level);
     }
-    if (withGlow && item.glow > 0) sub.glow(0);
     sub.pop();
   }
 }
@@ -801,6 +856,7 @@ function drawTile(
   drawFreeBody: (sub: Renderer3D) => void,
   drawBlockedBody: (sub: Renderer3D) => void,
   skipMarks = false,
+  blockedInks = false,
 ): void {
   r3.push();
   r3.translate(x / 2 + 0.5, (z + 1) * HEIGHT, (y / 2 + 0.5) * DEPTH);
@@ -818,17 +874,22 @@ function drawTile(
           r3.push();
           r3.translate(coin.x * half, 0, coin.y * half);
           r3.scale(coin.r, 1, coin.r);
-          r3.still(coin.entry.name, bake, coin.entry.draw, stillState);
+          const entry = !free && coin.blockedEntry ? coin.blockedEntry : coin.entry;
+          r3.still(entry.name, bake, entry.draw, stillState);
           r3.pop();
         }
-        if (plan.extras) for (const mark of plan.extras) drawExtraMark(r3, mark, half, c.inks);
+        if (plan.extras) {
+          const extraInks = !free && blockedInks ? c.inksBlocked : c.inks;
+          for (const mark of plan.extras) drawExtraMark(r3, mark, half, extraInks);
+        }
       } else if (plan.stalks) {
         for (const stalk of plan.stalks) {
           r3.push();
           r3.translate(stalk.x * half, 0, stalk.y * half);
           r3.rotateY(-stalk.turn);
           r3.scale(stalk.w, 1, stalk.h);
-          r3.still(stalk.entry.name, bake, stalk.entry.draw, stillState);
+          const entry = !free && stalk.blockedEntry ? stalk.blockedEntry : stalk.entry;
+          r3.still(entry.name, bake, entry.draw, stillState);
           r3.pop();
         }
       } else {
