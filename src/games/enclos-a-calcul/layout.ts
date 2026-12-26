@@ -48,7 +48,7 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     // Row 1 (y = 472..520): digits 1..N (>= 50.4 x 44.8 CSS px at 360x640).
     const digits = cacheRects((size) => rowBoxes(rowX, 472, rowW, 48, 4, size));
     // Row 2 (y = 526..574): Notes, Effacer, Annuler, Indice, Vider (sum = 328 + 16 = 344).
-    const [notes, erase, undo, hint, reset] = weightedRow(rowX, 526, 48, 4, [62, 68, 82, 62, 54]);
+    const [notes, erase, undo, hint, reset] = weightedRow(rowX, 526, 48, 4, [58, 66, 94, 60, 50]);
     return {
       width: shape.width,
       height: shape.height,
@@ -62,8 +62,9 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   const { width: W, height: H } = shape;
   if (W >= 680) {
     // Wide flat phone (740x360) and ultra-wide (1024x360, 1280x360).
-    const side = 340;
-    const bx = W >= 1024 ? 304 : 248;
+    // Clear the 225 CSS px top-left message pill including the oak table frame overhang.
+    const side = W >= 1024 ? 340 : W >= 720 ? 316 : 304;
+    const bx = W >= 1024 ? 304 : W >= 720 ? Math.max(266, Math.min(278, shape.over.left + 28)) : 260;
     const by = (H - side) / 2;
     const lx = 10;
     const lw = 226;
@@ -80,7 +81,7 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       ];
     });
     const [notes, erase] = rowBoxes(lx, y0 + 2 * (bh + gap), lw, bh, 6, 2);
-    const rx = bx + side + 12;
+    const rx = Math.min(bx + side + 28, W - 106);
     const rw = Math.max(96, W - rx - 10);
     const [undo, hint, reset] = [0, 1, 2].map((i) => ({
       x: rx, y: y0 + i * (bh + gap), width: rw, height: bh,
@@ -117,7 +118,13 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     const toolsRow2 = (size: number) => rowBoxes(lx, y0 + bh + gap, lw, bh, 4, size <= 4 ? 2 : 4);
     const [notes, erase] = rowBoxes(lx, y0 + bh + gap, lw, bh, 4, 4).slice(2, 4);
     void toolsRow2;
-    const [undo, hint, reset] = rowBoxes(lx, y0 + 2 * (bh + gap), lw, bh, 4, 3);
+    const bw3Wide = (lw - 8) / 3;
+    const extraWide = Math.min(24, Math.max(0, lw - 140) * 0.45);
+    const [undo, hint, reset] = weightedRow(lx, y0 + 2 * (bh + gap), bh, 4, [
+      bw3Wide + extraWide,
+      bw3Wide - extraWide / 2,
+      bw3Wide - extraWide / 2,
+    ]);
     return {
       width: W,
       height: H,
@@ -145,7 +152,13 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     return [...r1, ...r2];
   });
   const [notes, erase] = rowBoxes(lx, y0 + 2 * (bh + gap), lw, bh, 4, 2);
-  const [undo, hint, reset] = rowBoxes(lx, y0 + 3 * (bh + gap), lw, bh, 3, 3);
+  const bw3 = (lw - 6) / 3;
+  const extra = Math.min(24, Math.max(0, lw - 140) * 0.45);
+  const [undo, hint, reset] = weightedRow(lx, y0 + 3 * (bh + gap), bh, 3, [
+    bw3 + extra,
+    bw3 - extra / 2,
+    bw3 - extra / 2,
+  ]);
   const trayH = 56;
   const trayY = y0 - trayH - 8;
   return {

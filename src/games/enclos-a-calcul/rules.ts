@@ -490,7 +490,7 @@ function tupleMatchesMasks(tup: readonly number[], cells: readonly number[], mas
   return true;
 }
 
-function findRuleStep(puzzle: Puzzle, masks: Uint16Array, maxTier: Difficulty): RuleStep | null {
+function findRuleStepNoConflict(puzzle: Puzzle, masks: Uint16Array, maxTier: Difficulty): RuleStep | null {
   const n = puzzle.size;
   // Tier 0: single '=' pen
   for (let pid = 0; pid < puzzle.pens.length; pid++) {
@@ -807,9 +807,19 @@ function findRuleStep(puzzle: Puzzle, masks: Uint16Array, maxTier: Difficulty): 
     }
   }
 
-  // Tier 2: tuple conflict (single-cell contradiction with peer pens after 1-pass propagation)
-  const scratch = new Uint16Array(n * n);
-  for (let c = 0; c < n * n; c++) {
+  return null;
+}
+
+// Tier 2: tuple conflict (single-cell contradiction with peer pens after 1-pass propagation)
+function findTupleConflictRange(
+  puzzle: Puzzle,
+  masks: Uint16Array,
+  fromCell: number,
+  toCell: number,
+  scratch: Uint16Array,
+): RuleStep | null {
+  const n = puzzle.size;
+  for (let c = fromCell; c < toCell; c++) {
     const m = masks[c];
     if (isOne(m)) continue;
     for (let d = 1; d <= n; d++) {
@@ -857,6 +867,13 @@ function findRuleStep(puzzle: Puzzle, masks: Uint16Array, maxTier: Difficulty): 
     }
   }
   return null;
+}
+
+function findRuleStep(puzzle: Puzzle, masks: Uint16Array, maxTier: Difficulty): RuleStep | null {
+  const step = findRuleStepNoConflict(puzzle, masks, maxTier);
+  if (step || maxTier < 2) return step;
+  const total = puzzle.size * puzzle.size;
+  return findTupleConflictRange(puzzle, masks, 0, total, new Uint16Array(total));
 }
 
 export function measureDifficulty(puzzle: Puzzle): Difficulty | -1 {
@@ -1157,35 +1174,67 @@ export function tutorialPuzzle(): Puzzle {
 
 export function createPuzzleStepper(level: LevelId, seed: number, puzzleIndex = 0): PuzzleStepper {
   const cfg = LEVELS[level];
-  const mixed = (Math.imul(seed | 0, 0x85ebca6b) ^ Math.imul((puzzleIndex + 1) | 0, 0xc2b2ae35) ^ (cfg.size * 131)) | 0;
+  const n = cfg.size;
+  const totalCells = n * n;
+  const allMask = fullMask(n);
+  const maxSingle = level === 'facile' ? 1 : level === 'moyen' ? 1 : 0;
+  const maxPenSize = level === 'facile' ? 3 : level === 'moyen' ? 3 : 4;
+  const pensPerStep = n >= 6 ? 1 : 2;
+  const tcCellsPerStep = 6;
+  const countNodesPerStep = 25;
+
+  const mixed = (Math.imul(seed | 0, 0x85ebca6b) ^ Math.imul((puzzleIndex + 1) | 0, 0xc2b2ae35) ^ (n * 131)) | 0;
   const rng = mulberry32(mixed || 1);
+
   let attempt = 0;
   let result: Puzzle | null = null;
+  let phase: 'setup' | 'pens' | 'measure' | 'count' = 'setup';
+  let curSolution: number[] | null = null;
+  let curGroups: number[][] | null = null;
+  let curPenOf: number[] = [];
+  let curPens: Pen[] = [];
+  let curCandidate: Puzzle | null = null;
+  let buildIdx = 0;
 
-  const tryOneAttempt = (): Puzzle | null => {
-    const solution = randomLatinSquare(cfg.size, rng);
-    const maxSingle = level === 'facile' ? 1 : level === 'moyen' ? 1 : 0;
-    const maxPenSize = level === 'facile' ? 3 : level === 'moyen' ? 3 : 4;
-    const groups = partitionGrid(cfg.size, maxSingle, maxPenSize, rng);
-    if (!groups) return null;
-    const penOf = new Array<number>(cfg.size * cfg.size);
-    const pens: Pen[] = [];
-    for (let pid = 0; pid < groups.length; pid++) {
-      const cells = groups[pid];
-      for (let i = 0; i < cells.length; i++) penOf[cells[i]] = pid;
-      const { op, target } = choosePenOp(cells, solution, cfg.ops, rng);
-      pens.push(buildPen(pid, cfg.size, cells, op, target));
+  const measureMasks = new Uint16Array(totalCells);
+  const measureScratch = new Uint16Array(totalCells);
+  let hardest: Difficulty = 0;
+  let measureGuard = 0;
+  let tcCell = -1;
+
+  const countStack: Uint16Array[] = [];
+  const countUnion = new Uint16Array(Math.max(4, maxPenSize));
+  let countFound = 0;
+  let countNodes = 0;
+  let countAborted = false;
+
+  const finishFallback = (): Puzzle => {
+    result = fallbackPuzzle(level, (Math.abs(seed) + puzzleIndex) % FALLBACK_STRINGS[level].length, seed);
+    return result;
+  };
+
+  const failAttempt = (): Puzzle | null => {
+    curSolution = null;
+    curGroups = null;
+    curPenOf = [];
+    curPens = [];
+    curCandidate = null;
+    countStack.length = 0;
+    tcCell = -1;
+    phase = 'setup';
+    if (attempt >= cfg.maxAttempts) return finishFallback();
+    return null;
+  };
+
+  const applyMeasureStep = (step: RuleStep): boolean => {
+    if (step.tier > hardest) hardest = step.tier;
+    for (let i = 0; i < step.updates.length; i++) {
+      const [cell, next] = step.updates[i];
+      if (next === 0) return false;
+      measureMasks[cell] = next;
     }
-    const candidate: Puzzle = { level, seed, puzzleIndex, size: cfg.size, diff: cfg.diff, penOf, pens, solution, fallback: false };
-    const tier = measureDifficulty(candidate);
-    if (tier < 0) return null;
-    // Match difficulty cleanly while keeping generation fast.
-    if (level === 'facile' && tier > 1) return null;
-    if (level === 'moyen' && tier !== 1) return null;
-    if (level === 'difficile' && tier < 1) return null;
-    const cnt = countSolutions(candidate, 2, 1600);
-    if (cnt.aborted || cnt.count !== 1) return null;
-    return candidate;
+    measureGuard++;
+    return true;
   };
 
   return {
@@ -1193,16 +1242,161 @@ export function createPuzzleStepper(level: LevelId, seed: number, puzzleIndex = 
     get result() { return result; },
     step() {
       if (result) return result;
-      if (attempt >= cfg.maxAttempts) {
-        result = fallbackPuzzle(level, (Math.abs(seed) + puzzleIndex) % FALLBACK_STRINGS[level].length, seed);
-        return result;
+
+      if (phase === 'setup') {
+        if (attempt >= cfg.maxAttempts) return finishFallback();
+        attempt++;
+        const solution = randomLatinSquare(n, rng);
+        const groups = partitionGrid(n, maxSingle, maxPenSize, rng);
+        if (!groups) return failAttempt();
+        curSolution = solution;
+        curGroups = groups;
+        curPenOf = new Array<number>(totalCells);
+        curPens = [];
+        buildIdx = 0;
+        phase = 'pens';
+        return null;
       }
-      attempt++;
-      const found = tryOneAttempt();
-      if (found) { result = found; return result; }
-      if (attempt >= cfg.maxAttempts) {
-        result = fallbackPuzzle(level, (Math.abs(seed) + puzzleIndex) % FALLBACK_STRINGS[level].length, seed);
-        return result;
+
+      if (phase === 'pens') {
+        const groups = curGroups!;
+        const solution = curSolution!;
+        const end = Math.min(groups.length, buildIdx + pensPerStep);
+        while (buildIdx < end) {
+          const cells = groups[buildIdx];
+          for (let i = 0; i < cells.length; i++) curPenOf[cells[i]] = buildIdx;
+          const { op, target } = choosePenOp(cells, solution, cfg.ops, rng);
+          curPens.push(buildPen(buildIdx, n, cells, op, target));
+          buildIdx++;
+        }
+        if (buildIdx >= groups.length) {
+          curCandidate = {
+            level, seed, puzzleIndex, size: n, diff: cfg.diff,
+            penOf: curPenOf, pens: curPens, solution, fallback: false,
+          };
+          measureMasks.fill(allMask);
+          hardest = 0;
+          measureGuard = 0;
+          tcCell = -1;
+          phase = 'measure';
+        }
+        return null;
+      }
+
+      if (phase === 'measure') {
+        const candidate = curCandidate!;
+        if (tcCell < 0) {
+          if (measureGuard >= 220) return failAttempt();
+          if (!eliminatePeers(n, measureMasks)) return failAttempt();
+          let solved = true;
+          for (let i = 0; i < totalCells; i++) {
+            if (!isOne(measureMasks[i])) { solved = false; break; }
+          }
+          if (solved) {
+            const vals = new Array<number>(totalCells);
+            for (let i = 0; i < totalCells; i++) vals[i] = singleDigit(measureMasks[i]);
+            if (!isSolved(candidate, vals)) return failAttempt();
+            // Match difficulty cleanly while keeping generation fast.
+            if (level === 'facile' && hardest > 1) return failAttempt();
+            if (level === 'moyen' && hardest !== 1) return failAttempt();
+            if (level === 'difficile' && hardest < 1) return failAttempt();
+            countStack.length = 0;
+            countStack.push(new Uint16Array(totalCells).fill(allMask));
+            countFound = 0;
+            countNodes = 0;
+            countAborted = false;
+            phase = 'count';
+            return null;
+          }
+          const step = findRuleStepNoConflict(candidate, measureMasks, 2);
+          if (step) {
+            if (!applyMeasureStep(step)) return failAttempt();
+            return null;
+          }
+          tcCell = 0;
+          return null;
+        }
+        const end = Math.min(totalCells, tcCell + tcCellsPerStep);
+        const step = findTupleConflictRange(candidate, measureMasks, tcCell, end, measureScratch);
+        if (step) {
+          tcCell = -1;
+          if (!applyMeasureStep(step)) return failAttempt();
+          return null;
+        }
+        tcCell = end;
+        if (tcCell >= totalCells) return failAttempt();
+        return null;
+      }
+
+      // phase === 'count': exact iterative DFS matching countSolutions(candidate, 2, 1600)
+      const candidate = curCandidate!;
+      let processed = 0;
+      while (countStack.length > 0 && countFound < 2 && !countAborted && processed < countNodesPerStep) {
+        const cur = countStack.pop()!;
+        if (++countNodes > 1600) { countAborted = true; break; }
+        processed++;
+        if (!eliminatePeers(n, cur)) continue;
+        let pruned = true;
+        let dead = false;
+        while (pruned && !dead) {
+          pruned = false;
+          for (let pid = 0; pid < candidate.pens.length; pid++) {
+            const pen = candidate.pens[pid];
+            const k = pen.cells.length;
+            countUnion.fill(0, 0, k);
+            let any = false;
+            for (let ti = 0; ti < pen.tuples.length; ti++) {
+              const tup = pen.tuples[ti];
+              if (!tupleMatchesMasks(tup, pen.cells, cur)) continue;
+              any = true;
+              for (let j = 0; j < k; j++) countUnion[j] |= bit(tup[j]);
+            }
+            if (!any) { dead = true; break; }
+            for (let j = 0; j < k; j++) {
+              const cell = pen.cells[j];
+              const next = cur[cell] & countUnion[j];
+              if (next === 0) { dead = true; break; }
+              if (next !== cur[cell]) {
+                cur[cell] = next;
+                pruned = true;
+              }
+            }
+            if (dead) break;
+          }
+          if (!dead && pruned && !eliminatePeers(n, cur)) dead = true;
+        }
+        if (dead) continue;
+        let pick = -1;
+        let best = n + 1;
+        for (let i = 0; i < totalCells; i++) {
+          const cnt = popCount(cur[i]);
+          if (cnt === 0) { dead = true; break; }
+          if (cnt > 1 && cnt < best) { best = cnt; pick = i; }
+        }
+        if (dead) continue;
+        if (pick < 0) {
+          const sol = new Array<number>(totalCells);
+          for (let i = 0; i < totalCells; i++) sol[i] = singleDigit(cur[i]);
+          if (isSolved(candidate, sol)) countFound++;
+          continue;
+        }
+        const m = cur[pick];
+        for (let d = n; d >= 1; d--) {
+          const b = bit(d);
+          if ((m & b) === 0) continue;
+          const next = cur.slice();
+          next[pick] = b;
+          countStack.push(next);
+        }
+      }
+
+      if (countAborted || countFound >= 2 || countStack.length === 0) {
+        if (!countAborted && countFound === 1) {
+          result = candidate;
+          countStack.length = 0;
+          return result;
+        }
+        return failAttempt();
       }
       return null;
     },

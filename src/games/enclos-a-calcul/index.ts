@@ -76,7 +76,7 @@ function create(ctx: GameContext): GameInstance {
   const saves = signal('');
   const progress = signal(ctx.progress ?? '');
 
-  // Run one initial small slice (<= 6 ms) so easy grids open ready without blocking.
+  // Run one initial small slice (<= 3.5 ms) so easy grids open ready without blocking.
   const runSlice = (active: PuzzleStepper, budgetMs: number): Puzzle | null => {
     const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     let out: Puzzle | null = null;
@@ -88,7 +88,7 @@ function create(ctx: GameContext): GameInstance {
     return out;
   };
   if (stepper) {
-    const ready = runSlice(stepper, 6);
+    const ready = runSlice(stepper, 3.5);
     if (ready) {
       puzzle = ready;
       stepper = null;
@@ -462,7 +462,7 @@ function create(ctx: GameContext): GameInstance {
         if (penPulse[i] > 0) penPulse[i] = Math.max(0, penPulse[i] - dt * 2.4);
       }
       if (making && stepper) {
-        const ready = runSlice(stepper, 7);
+        const ready = runSlice(stepper, 3.5);
         if (ready) {
           puzzle = ready;
           stepper = null;
@@ -473,7 +473,7 @@ function create(ctx: GameContext): GameInstance {
         }
         return;
       }
-      if (nextStepper && !nextStepper.done) runSlice(nextStepper, 6);
+      if (nextStepper && !nextStepper.done) runSlice(nextStepper, 3.5);
       if (finished || outcome.value) return;
       if (!puzzleWon) {
         if (!teaching) {
