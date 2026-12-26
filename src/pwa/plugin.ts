@@ -20,8 +20,8 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 /** Hidden files are left out: a host may skip them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
-/** The ergonomics debugger and the drawings behind the painted boxes are published but not stored: every player would download them. */
-const isStored = (path: string) => isPublished(path) && !DEBUGGER.test(path) && !SPARE.test(path);
+/** The ergonomics debugger, the drawings behind the painted boxes and the list for the service of the opinions are published but not stored: every player would download them. */
+const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !DEBUGGER.test(path) && !SPARE.test(path);
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });
