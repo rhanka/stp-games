@@ -1,0 +1,65 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application'
+}
+
+def packageJsonFile = rootProject.file('../package.json')
+if (!packageJsonFile.isFile()) {
+    throw new GradleException("Missing package.json at ${packageJsonFile}")
+}
+def packageJson = new JsonSlurper().parse(packageJsonFile)
+def pkgVersion = packageJson?.version?.toString()?.trim()
+if (!pkgVersion || !(pkgVersion ==~ /^\d+\.\d+\.\d+$/)) {
+    throw new GradleException("Invalid version in ${packageJsonFile}: '${pkgVersion}' (expected major.minor.patch)")
+}
+
+def versionParts = pkgVersion.tokenize('.')
+long major = versionParts[0].toLong()
+long minor = versionParts[1].toLong()
+long patch = versionParts[2].toLong()
+
+if (major >= 2100L) {
+    throw new GradleException("Major version ${major} must be < 2100 for versionCode formula")
+}
+if (minor >= 100L) {
+    throw new GradleException("Minor version ${minor} must be < 100 for versionCode formula")
+}
+if (patch >= 10_000L) {
+    throw new GradleException("Patch version ${patch} must be < 10000 for versionCode formula")
+}
+
+long computedVersionCode = major * 1_000_000L + minor * 10_000L + patch
+if (computedVersionCode <= 0L || computedVersionCode >= 2_100_000_000L) {
+    throw new GradleException("Computed versionCode ${computedVersionCode} must be between 1 and 2099999999")
+}
+
+android {
+    namespace = 'ca.senttech.games'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'ca.senttech.games'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = computedVersionCode.toInteger()
+        versionName = pkgVersion
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = false
+            proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'))
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
