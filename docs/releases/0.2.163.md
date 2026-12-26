@@ -1,0 +1,3 @@
+What changes: added "Enclos à calcul" / "Number Pens" (4x4, 5x5 and 6x6 arithmetic pens with + − × ÷, standalone rules with zero-guess rule solver, incremental generator with reserve grids, pencil notes, undo, truthful hints, saved rounds and daily mode).
+To see in the browser: open Enclos à calcul, play a slate-and-dry-stone garden round in 3D or 2D by day and evening, tap cells and the >= 44 px digit bar with Notes/Erase/Undo, and check upright (360x640) and wide (1280x720) layouts.
+Saved data: keeps current round (`1|level|mode|seed|index|ms|hints|stars|values|notes|history|shownKeys`) and best stars/time per level.

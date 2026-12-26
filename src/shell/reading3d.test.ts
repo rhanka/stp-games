@@ -67,6 +67,8 @@ const ROOMS = {
   meadow: ['la-cloture-du-pre'],
   /** Grey dust and craters under a blue planet. */
   moonscape: ['alunissage'],
+  /** A slate table in a garden of dry-stone walls. */
+  pens: ['enclos-a-calcul'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
