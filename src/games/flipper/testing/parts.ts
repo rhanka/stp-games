@@ -13,5 +13,5 @@ const files = import.meta.glob<TablePart>('../parts/*.ts', { import: 'default', 
 export const PARTS: Readonly<Record<string, TablePart>> = Object.fromEntries(Object.entries(files).map(([path, part]) => [path.slice('../parts/'.length, -'.ts'.length), part]));
 export const game = withParts(module, (value) => PARTS[value]);
 
-export const flatView = (round: Round) => createView2D(round, PARTS[round.sim.world.table.id]?.flat());
+export const flatView = (round: Round) => createView2D(round, PARTS[round.sim.world.table.id]?.flat);
 export const solidView = (round: Round) => createView3D(round, PARTS[round.sim.world.table.id]?.scene ?? plain);

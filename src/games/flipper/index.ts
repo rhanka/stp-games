@@ -4,7 +4,7 @@ import { worded } from '../../core/words';
 import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
 import { type Ball, compile, type LevelName } from './physics';
-import { VIEW } from './place';
+import { ORIGIN, UNIT, VIEW } from './place';
 import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
@@ -45,9 +45,15 @@ function create(ctx: GameContext): GameInstance {
   const { options, prepared, did } = ctx;
   const { table, story, scene: scenery, flat: picture, sounds, aim } = ctx.part as TablePart;
   const world = compile(table, LEVEL[options.niveau] ?? 'classic');
-  const round = createRound(world, Math.floor(ctx.random() * 2 ** 31));
+  const round = createRound(world, Math.floor(ctx.random() * 2 ** 31), prepared !== undefined);
   const { sim } = round;
   let listen: (() => void) | undefined;
+  let show: ReturnType<NonNullable<typeof FLAT.show>> | undefined;
+  const flatAt = (x: number, _y: number, z: number, out: [number, number]) => {
+    out[0] = ORIGIN.x + UNIT * x;
+    out[1] = ORIGIN.y + UNIT * z;
+    return true;
+  };
   // Both follow the round, so that each one is right as soon as it is shown. The flat one comes in a file of its own.
   let flat: View2D | null = null;
   let file: 'absent' | 'coming' | 'failed' = 'absent';
@@ -57,7 +63,7 @@ function create(ctx: GameContext): GameInstance {
   };
   /** Makes the flat view, or asks for its file. */
   const bring = () => {
-    if (!flat && FLAT.make) flat = FLAT.make(round, picture());
+    if (!flat && FLAT.make) flat = FLAT.make(round, picture);
     if (!flat && file !== 'coming') {
       file = 'coming';
       (ctx.later?.() ?? Promise.reject(new Error('no flat view'))).then(bring).catch((error) => {
@@ -151,6 +157,7 @@ function create(ctx: GameContext): GameInstance {
   const score = signal<number | null>(0);
   const chapter = signal(chapterNow());
   const outcome = signal<Outcome | null>(null);
+  const loose = signal(false);
 
   const say = (what: typeof news, text: string, seconds: number) => {
     what.text = text;
@@ -162,6 +169,7 @@ function create(ctx: GameContext): GameInstance {
         if (scene) setScene();
         else say(news, TEXTS.status.saved, NEWS);
       } else if (e.type === 'lost' && round.balls > 0) say(news, TEXTS.status.lost(round.balls), NEWS);
+      else if (e.type === 'loose' && show?.loose) say(news, show.loose, NEWS);
       else if (e.type === 'goal') did?.('goal');
       else if (e.type === 'step') say(praise, story.steps[table.story[e.step].id].done ?? '', DONE);
       else if (e.type === 'told') {
@@ -176,7 +184,7 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status, score, hint, chapter, outcome,
-    tension: computed(() => chapter.value && round.step / table.story.length),
+    tension: computed(() => (loose.value ? 1 : chapter.value && round.step / table.story.length)),
     input(event) {
       if (outcome.peek()) return;
       if (event.type === 'action') hands.key(event.action, event.phase);
@@ -214,10 +222,13 @@ function create(ctx: GameContext): GameInstance {
       round.update();
       listen ??= FLAT.sounds?.(ctx, round, (id) => world.byId[id]?.kind, sounds);
       listen?.();
+      show ??= FLAT.show?.(round);
       flat?.see();
       solid.see();
+      show?.see();
       flat?.update(dt);
       solid.update(dt);
+      show?.update(dt);
       news.left = Math.max(0, news.left - dt);
       praise.left = Math.max(0, praise.left - dt);
       read();
@@ -229,6 +240,7 @@ function create(ctx: GameContext): GameInstance {
       status.value = statusNow();
       hint.value = hintNow();
       score.value = round.score;
+      loose.value = round.loose;
       const now = chapterNow();
       if (now.name !== chapter.peek().name || now.count !== chapter.peek().count) chapter.value = now;
       if (!end || (end.left -= dt) > 0) return;
@@ -237,10 +249,12 @@ function create(ctx: GameContext): GameInstance {
     },
     render(r) {
       calm = r.reducedMotion;
-      if (ink === 0 || !flat) return;
-      if (ink < 1) r.opacity(ink);
-      flat.render(r, hands.pull);
-      if (ink < 1) r.opacity(1);
+      if (ink > 0 && flat) {
+        if (ink < 1) r.opacity(ink);
+        flat.render(r, hands.pull);
+        if (ink < 1) r.opacity(1);
+      }
+      if (ink === 0 || ink === 1) show?.flat(r, ink === 1 ? flatAt : solid.at);
     },
     render3d(r3) {
       calm = r3.reducedMotion;

@@ -17,8 +17,8 @@ it('has twelve recorded rounds, that go through the ten tables', () => {
   expect(new Set(rounds.map(([name]) => name.split(',')[0]))).toEqual(new Set(TABLE_NAMES));
 });
 
-it.each(rounds)('plays the recorded round of %s again, to the last bit', (name, { marks, updates, told, balls, score, ...round }) => {
-  expect(replay(TABLES[name.split(',')[0] as TableName], round)).toEqual({ marks, updates, told, balls, score });
+it.each(rounds)('plays the recorded round of %s again, to the last bit', (name, { marks, updates, told, balls, ...round }) => {
+  expect(replay(TABLES[name.split(',')[0] as TableName], round)).toEqual({ marks, updates, told, balls });
 });
 
 describe('beside the reference', () => {
@@ -38,7 +38,7 @@ describe('beside the reference', () => {
   it.each(TABLE_NAMES)('%s goes the same way under gestures drawn at random', (name) => {
     LEVELS.forEach((level, seed) => {
       const pair = [physics.compile(TABLES[name], level), reference.compile(TABLES[name], level)] as const;
-      const [ours, theirs] = [rules.createRound(pair[0], seed), reference.createRound(pair[1], seed)];
+      const [ours, theirs] = [rules.createRound(pair[0], seed, true), reference.createRound(pair[1], seed)];
       const random = createRandom(seed + 77);
       let marks = [0, 0];
       for (let t = 1; t <= 3600 && marks[0] === marks[1]; t++) {

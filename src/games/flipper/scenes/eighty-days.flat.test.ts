@@ -7,7 +7,7 @@ import table from '../tables/eighty-days';
 import { flatView, solidView } from '../testing/parts';
 import { placed } from '../testing/space';
 import { tell } from '../testing/story';
-import type { FlatView } from '../flat';
+import { FLAT_TOOLS, type FlatView } from '../flat';
 import { ORIGIN, UNIT } from '../place';
 import type { View2D } from '../view2d';
 import { eightyDaysFlat } from './eighty-days.flat';
@@ -109,7 +109,7 @@ it('ends inside the last turn with a short movement, never a jump: the planet go
 const moment = (more: Partial<FlatView> = {}): FlatView => ({ wide: false, time: 1.7, pace: 1, ball: () => undefined, balls: [], step: 0, since: 1e9, told: -1, carrier: 0, on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, hit: () => 0, ...more });
 
 it('shows the three bands of the sky at the side of the planet', () => {
-  const look = eightyDaysFlat();
+  const look = eightyDaysFlat(FLAT_TOOLS);
   SKIES.slice(0, 4).forEach((tones, step) => {
     const polys: { points: number[]; color: Color }[] = [];
     const none = () => {};
@@ -125,7 +125,7 @@ it('shows the three bands of the sky at the side of the planet', () => {
 });
 
 it('makes no colour and no shape in a frame', () => {
-  const look = eightyDaysFlat();
+  const look = eightyDaysFlat(FLAT_TOOLS);
   const ink = hex('000000');
   for (const step of [0, 1, 2, 3]) {
     const brush = { disc() {}, line() {}, poly() {}, mix: () => ink, withAlpha: () => ink };

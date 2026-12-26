@@ -31,6 +31,8 @@ export interface Common {
   readonly won: string;
   /** `name`: step where the last ball was lost. */
   ended(name: string): string;
+  /** Shown when several balls start playing together, by table id. */
+  readonly loose: Readonly<Record<string, string>>;
 }
 export interface StepText {
   readonly name: string;
@@ -43,7 +45,7 @@ export interface Story { readonly title: string; readonly from: string; readonly
 
 export const fr: Common = {
   title: 'Flipper des histoires',
-  summary: 'Une histoire à raconter avec deux flippers et une balle.',
+  summary: 'Une histoire à raconter avec deux flippers, une balle, puis plusieurs.',
   learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
   rules: [
     ['Tire le lanceur vers le bas, puis lâche.', 'Garde la flèche du bas appuyée, puis lâche : la balle part.'],
@@ -52,6 +54,9 @@ export const fr: Common = {
       'Flèche gauche ou flèche droite : le flipper de ce côté se lève. Espace lève les deux.',
     ],
     'La flèche ambre montre le but du moment.',
+    'Enchaîne des tirs différents : ×2, ×3, jusqu’à ×5.',
+    'En haut de la rampe, une balle attend : monte la libérer.',
+    'À plusieurs balles, la flèche violette montre le trésor.',
     'Une balle ne se perd qu’entre les deux flippers.',
     'Quatre étapes, et l’histoire est racontée.',
     'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
@@ -78,10 +83,17 @@ export const fr: Common = {
   },
   won: 'L’histoire est racontée !',
   ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
+  loose: {
+    'ile-au-tresor': 'À l’abordage, toutes les balles !',
+    'vingt-mille-lieues': 'Les balles plongent ensemble !',
+    'tour-du-monde': 'Tous les voyageurs en route !',
+    odyssee: 'Tout l’équipage aux rames !',
+    'neuf-mondes': 'Les balles courent sur le pont !',
+  },
 };
 export const en: Common = {
   title: 'Storybook Pinball',
-  summary: 'A story to tell with two flippers and one ball.',
+  summary: 'A story to tell with two flippers, one ball, then several.',
   learning: 'Aim, wait for the right moment, follow a story to its end.',
   rules: [
     ['Pull the launcher down, then let go.', 'Hold the down arrow, then let go: the ball leaves.'],
@@ -90,6 +102,9 @@ export const en: Common = {
       'Left arrow or right arrow: the flipper on that side rises. Space raises both.',
     ],
     'The amber arrow shows the goal of the moment.',
+    'Link different shots: ×2, ×3, up to ×5.',
+    'A ball waits at the top of the ramp: go up and free it.',
+    'With several balls, the treasure shines violet.',
     'A ball is lost only between the two flippers.',
     'Four steps, and the story is told.',
     'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
@@ -116,6 +131,13 @@ export const en: Common = {
   },
   won: 'The story is told!',
   ended: (name) => `The last ball has gone, at the step “${name}”.`,
+  loose: {
+    'ile-au-tresor': 'All aboard, every ball!',
+    'vingt-mille-lieues': 'The balls dive together!',
+    'tour-du-monde': 'All the travellers set off!',
+    odyssee: 'The whole crew at the oars!',
+    'neuf-mondes': 'The balls run on the bridge!',
+  },
 };
 
 export const texts = spoken({ fr, en });

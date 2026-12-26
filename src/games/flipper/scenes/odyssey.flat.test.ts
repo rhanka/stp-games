@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createRecordingRenderer, freshObjects, STEP } from '../../../core/testing';
 import type { Color } from '../../../gl/types';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
-import type { Brush, FlatView } from '../flat';
+import { type Brush, FLAT_TOOLS, type FlatView } from '../flat';
 import { hex, Painter } from '../kit';
 import table from '../tables/odyssey';
 import { flatView, solidView } from '../testing/parts';
@@ -110,7 +110,7 @@ const inside = ({ points }: { points: number[] }, x: number, z: number) => {
 };
 
 it('shows on its cup the face of the same hour as in 3D, as narrow when it turns', () => {
-  const look = odysseyFlat();
+  const look = odysseyFlat(FLAT_TOOLS);
   /** The colours of each face, in the order they are painted, and how wide it is. */
   const faces = FACES.map((draw) => {
     const p = new Painter(2) as Painter & { fill(points: readonly Pair[], color: Color): void };
@@ -135,7 +135,7 @@ it('shows on its cup the face of the same hour as in 3D, as narrow when it turns
 });
 
 it('has one cup, that is seen: over the arch, or beside the table on a wide screen', () => {
-  const look = odysseyFlat();
+  const look = odysseyFlat(FLAT_TOOLS);
   for (const [width, height, side] of [[390, 844, 0], [360, 640, 0], [320, 568, 0], [600, 700, 0], [800, 1280, 0], [700, 600, 0], [720, 600, 1], [1280, 800, 1], [1024, 768, 1], [740, 360, 1]] as const) {
     const { left, top, scale, free } = screenOf(width, height);
     const wide = !!free.clear && free.width > free.height; // as setFree of the renderer
@@ -158,7 +158,7 @@ it('has one cup, that is seen: over the arch, or beside the table on a wide scre
 });
 
 it('shows the three bands of the sky beside the cup', () => {
-  const look = odysseyFlat();
+  const look = odysseyFlat(FLAT_TOOLS);
   SKIES.slice(0, 4).forEach((tones, step) => {
     const polys: { points: number[]; color: Color }[] = [];
     look.behind!(brushTo(polys), moment({ step, since: step === 3 ? 0 : 1e9 }));
@@ -171,7 +171,7 @@ it('shows the three bands of the sky beside the cup', () => {
 });
 
 it('makes no colour and no shape in a frame', () => {
-  const look = odysseyFlat();
+  const look = odysseyFlat(FLAT_TOOLS);
   const ink = hex('000000');
   for (const step of [0, 1, 2, 3]) {
     const brush = { disc() {}, line() {}, poly() {}, mix: () => ink, withAlpha: () => ink };
