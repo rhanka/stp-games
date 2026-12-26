@@ -82,7 +82,7 @@ export interface DrawState {
 const optR3 = { radius: 3 }, optR4 = { radius: 4 }, optR6 = { radius: 6 };
 const optR8 = { radius: 8 }, optR10 = { radius: 10 };
 const optR6S2 = { radius: 6, stroke: 2 }, optR6S25 = { radius: 6, stroke: 2.5 };
-const optR6S3 = { radius: 6, stroke: 3 }, optR8S2 = { radius: 8, stroke: 2 };
+const optR6S3 = { radius: 6, stroke: 3 };
 const optR10S2 = { radius: 10, stroke: 2 };
 const optS15 = { stroke: 1.5 };
 const optHalo = { halo: true as const };
