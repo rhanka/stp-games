@@ -7,13 +7,15 @@ import type { TablePart } from './part';
 import type { Ball, PartKind } from './physics';
 import type { Round, RoundEvent } from './rules';
 
-const STORY: Readonly<Partial<Record<RoundEvent['type'], SoundEffect>>> = { told: 'step', step: 'step', goal: 'pickup', lost: 'error' };
+const STORY: Readonly<Partial<Record<RoundEvent['type'], SoundEffect>>> = { told: 'step', step: 'step', goal: 'pickup', lost: 'error', saved: 'spring' };
 /** What the ball of steel hits, by its matter. */
 const HITS: Readonly<Partial<Record<PartKind, SoundEffect>>> = { bumper: 'brass', sling: 'rubber', target: 'wood', drop: 'wood', door: 'wood' };
 /** The bumpers that are not of brass: the jellyfish, the lanterns and the giants of ice; the barrels. */
 const matterOf = (id: string): SoundEffect | undefined => (/^(jelly|lantern|giant)/.test(id) ? 'glass' : /^barrel/.test(id) ? 'wood' : undefined);
 /** The strongest first: a goal that is hit says that it is a goal. */
-const ORDER: readonly SoundEffect[] = ['step', 'dive', 'splash', 'whistle', 'bell', 'gust', 'pickup', 'error', 'brass', 'glass', 'rubber', 'wood'];
+const ORDER: readonly SoundEffect[] = [
+  'step', 'dive', 'splash', 'whistle', 'bell', 'gust', 'pickup', 'error', 'spring', 'crank', 'brass', 'glass', 'rubber', 'wood',
+];
 
 /** On what the ball rolls: wood, the rails of metal, the bottom of the sea. */
 const GROUNDS = ['rolling', 'rail', 'seabed'] as const satisfies readonly HeldSound[];
@@ -112,6 +114,26 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
   const roll = hold && createRolling(hold, round);
   const passes = createSieve();
   const jolt = createJolts(round, passes);
+  let lastChain = 1;
+  let wasAboard = Boolean(round.aboard);
+  let treasureNote = 0;
+  let lastClink = -1;
+  const checkClink = () => {
+    if (sim.balls.length < 2 || sim.time - lastClink < 0.3) return false;
+    for (let i = 0; i < sim.balls.length; i++) {
+      const a = sim.balls[i];
+      if (!a.live || a.rail || a.hole) continue;
+      for (let j = i + 1; j < sim.balls.length; j++) {
+        const b = sim.balls[j];
+        if (!b.live || b.rail || b.hole || a.floor !== b.floor) continue;
+        if (Math.hypot(b.x - a.x, b.z - a.z) > a.r + b.r + 0.15) continue;
+        if (Math.hypot(b.vx - a.vx, b.vz - a.vz) < 2) continue;
+        lastClink = sim.time;
+        return true;
+      }
+    }
+    return false;
+  };
   return () => {
     roll?.();
     const wall = jolt();
@@ -121,24 +143,73 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
       if (up && !risen[n]) play('flip');
       risen[n] = up;
     }
-    if (events.length === 0 && sim.events.length === 0 && !wall) return;
+    if (round.window <= 0) lastChain = 1;
+    const aboard = Boolean(round.aboard);
+    const crank = aboard && !wasAboard;
+    wasAboard = aboard;
+    const clink = checkClink();
+    if (events.length === 0 && sim.events.length === 0 && !wall && !crank && !clink) return;
     /** How hard, for what has a matter; the others have their whole level. The hardest of an update is kept. */
-    const heard = new Map<SoundEffect, number>();
-    const add = (effect: SoundEffect | undefined, force = 1) => { if (effect) heard.set(effect, Math.max(force, heard.get(effect) ?? 0)); };
-    for (const { type } of events) add(STORY[type]);
+    const heard = new Map<SoundEffect, { force: number; note?: number }>();
+    const add = (effect: SoundEffect | undefined, force = 1, note?: number) => {
+      if (!effect) return;
+      const prev = heard.get(effect);
+      if (!prev || force >= prev.force) heard.set(effect, { force, note: note ?? prev?.note });
+    };
+    let chain = 0;
+    let step = false;
+    let freed = false;
+    let gotTreasure = false;
+    let back: SoundEffect | undefined;
+    for (const e of events) {
+      add(STORY[e.type]);
+      if (e.type === 'step' || e.type === 'told') step = true;
+      else if (e.type === 'loose') freed = true;
+      else if (e.type === 'treasure') gotTreasure = true;
+      else if (e.type === 'gain' && e.chain > chain) chain = e.chain;
+    }
+    if (crank) add('crank');
+    if (clink) add('glass', 0.35);
     for (const { type, id, speed, ball } of sim.events) {
-      if (type === 'hit' || type === 'catch' || type === 'arrive') add(own[id]);
+      if (type === 'hit' || type === 'catch' || type === 'arrive') {
+        add(own[id]);
+        if (type === 'arrive' && round.loose && own[id]) back = own[id];
+      }
       const kind = type === 'hit' ? kindOf(id) : undefined;
       const matter = kind && ((kind === 'bumper' && matterOf(id)) || HITS[kind]);
       if (!matter) continue;
       const force = Math.max(kind === 'bumper' || (kind === 'sling' && speed > 3) ? STRIKES : 0, Number.isFinite(speed) ? Math.min(1, speed / HARD) : 1);
       if (passes(ball, force)) add(matter, force);
     }
+    if (freed) {
+      play('brass', 0, undefined, 1);
+      play('bell', 0.12);
+      play('bell', 0.24);
+      if (back) play(back);
+      if (chain > lastChain) lastChain = chain;
+      return;
+    }
+    if (gotTreasure) {
+      play('bell', 0, treasureNote);
+      treasureNote = Math.min(5, treasureNote + 1);
+      if (back) play(back);
+      if (chain > lastChain) lastChain = chain;
+      return;
+    }
+    // A rising chain note beats own-part sounds, while step and told still win.
+    if (chain >= 2 && chain > lastChain && !step) {
+      lastChain = chain;
+      play('pickup', 0, Math.min(8, 2 * (chain - 1)));
+      if (back) play(back);
+      return;
+    }
+    if (chain > lastChain) lastChain = chain;
     if (wall && !ORDER.some((one) => heard.has(one))) add(wall.effect, wall.force);
     const effect = ORDER.find((one) => heard.has(one));
     if (!effect) return;
-    const force = heard.get(effect);
-    if (force === 1) play(effect);
-    else play(effect, 0, undefined, force);
+    const { force, note } = heard.get(effect)!;
+    if (force === 1 && note === undefined) play(effect);
+    else play(effect, 0, note, force);
+    if (back && back !== effect) play(back);
   };
 }

@@ -1,11 +1,11 @@
 /** The lamps in the floor: section 7.3 of docs/PINBALL.md. The flat view and the one in 3D use the same places. */
 import type { Color } from '../../gl/types';
-import { plate } from '../../gl3d/shapes';
+import { type Mesh, plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
 import { AXIS, PIVOT, type World } from './physics';
-import { middle, type Round } from './rules';
+import { chainId, isWay, middle, type Round } from './rules';
 import type { Colors, TableView } from './scenes/types';
 import type { Place } from './tables/types';
 
@@ -27,7 +27,7 @@ export function arrowAt(world: World, goal: string): Arrow {
 /** Darker than they look: the sun is on them, and too much light would turn them pale. Then as they look, for a device without lights. */
 const [SUNNY, BARE] = [true, false].map((sun) => {
   const paint = (color: string, light: number) => (sun ? dim(hex(color), light) : hex(color));
-  return { AMBER: paint('ffe600', 0.36), GREEN: paint('1fc26a', 0.4), ORANGE: paint('ffa02a', 0.45), BLUE: paint('35b2e0', 0.45) };
+  return { AMBER: paint('ffe600', 0.36), GREEN: paint('1fc26a', 0.4), ORANGE: paint('ffa02a', 0.45), BLUE: paint('35b2e0', 0.45), VIOLET: paint('b05cff', 0.42) };
 });
 const TICK = hex('fffaf0');
 const GLASS_DARK = hex('2a1710');
@@ -41,19 +41,57 @@ const SIZE = 0.34;
 const GLASS = topOf(plate(ARROW.map(([x, z]) => [x * SIZE * 0.84, z * SIZE * 0.84]), 0.02, 0));
 const EDGE = 1.2 / 0.84;
 
+/** Top face alone: a flat socket of 0.02 units is half a pixel thick on a phone. */
+const faceOf = (mesh: Mesh): Mesh => {
+  const { vertices: v, indices } = mesh;
+  const kept: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+    if (v[a * 6 + 5] > 0.5 && v[b * 6 + 5] > 0.5 && v[c * 6 + 5] > 0.5) kept.push(a, b, c);
+  }
+  return { ...mesh, indices: new Uint16Array(kept) };
+};
+
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
 const HALO = 3.1;
 
+export type ArrowKind = 'goal' | 'treasure' | 'blue';
+
+/** Fills `out` with up to 5 lit arrows: active goals, then the treasure, then steady blue open ways while a chain runs. */
+export function arrowState(world: World, round: Round, out: Map<string, ArrowKind>): void {
+  out.clear();
+  if (round.told) return;
+  const { byId, parts } = world;
+  for (let i = 0; i < round.left.length && out.size < 5; i++) {
+    const g = round.left[i];
+    const id = g.by ?? g.id;
+    if (g.count > 0 && round.wants(g.id) && !byId[id].def.floor) out.set(id, 'goal');
+  }
+  if (round.loose) {
+    const t = round.treasure;
+    if (t && out.size < 5 && !out.has(t) && !byId[t].def.floor) out.set(t, 'treasure');
+    return;
+  }
+  if (round.window <= 0) return;
+  for (let i = 0; i < parts.length && out.size < 5; i++) {
+    const p = parts[i];
+    if (isWay(p) && round.sim.on[p.index] && chainId(p) !== round.last && !out.has(p.id)) out.set(p.id, 'blue');
+  }
+}
+
 export function createLamps(world: World, round: Round, { brass, quiet }: Colors) {
   const { table, byId } = world;
-  /** Every place that the story asks for, once. */
-  const ways = [...new Set(table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)))].filter((id) => !byId[id].def.floor);
+  /** Every story goal way and every open floor way, once. */
+  const ways = [
+    ...new Set([...table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id)), ...world.parts.filter(isWay).map((p) => p.id)]),
+  ].filter((id) => !byId[id].def.floor);
   const arrows = ways.map((id) => ({ id, ...arrowAt(world, id) }));
   /** Smaller where two of them are close to each other. */
   const sizes = arrows.map((a) => (arrows.some((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 0.95) ? 0.23 : SIZE));
   const turns = arrows.map(({ dx, dz }) => Math.atan2(-dx, -dz));
   const halo: [number, number, number, number] = [0, 0, 0, 0];
+  const litArrows = new Map<string, ArrowKind>();
 
   const shine = (r: Renderer3D, x: number, z: number, size: number, color: Color, on: number) => {
     if (on <= 0.02) return;
@@ -98,15 +136,20 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     /** Rings of brass, dark rings and dark glasses. */
     still(w: Pen) {
       const DISC = disc(w.few(20));
+      const slab = (outline: readonly Place[], y: number, height: number, bevel: number) => {
+        if (w.cut < 2) return w.slab(outline, y, height, bevel);
+        const made = faceOf(plate(outline.map(([a, b]) => [a, -b]), height, 0));
+        w.at(0, y, 0, () => w.mesh(made), 0, -Math.PI / 2);
+      };
       const ring = (outline: readonly Place[], x: number, z: number, radius: number, turn: number, color: Color, high = 0) => {
         const grown = (k: number) => outline.map(([a, b]): Place => [a * radius * k, -b * radius * k]);
         w.at(x, high, z, () => {
           w.use('brass', brass, 1);
-          w.slab(grown(1.17), 0.012, 0.02, 0.006);
+          slab(grown(1.17), 0.012, 0.02, 0.006);
           w.use('glass', GLASS_DARK, 2);
-          w.slab(grown(1.06), 0.02, 0.02, 0.006);
+          slab(grown(1.06), 0.02, 0.02, 0.006);
           w.use('glass', color, 2);
-          w.slab(grown(0.84), 0.028, 0.02, 0.006);
+          slab(grown(0.84), 0.028, 0.02, 0.006);
         }, turn);
       };
       arrows.forEach(({ x, z }, i) => ring(ARROW, x, z, sizes[i], turns[i], quiet));
@@ -117,8 +160,9 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
     /** `lost`: from 0 to 1 once the last ball is gone. */
     draw(r: Renderer3D, view: TableView, calm: boolean, lost: number) {
       const strong = 1 - 0.6 * lost;
-      const { AMBER, GREEN, ORANGE, BLUE } = r.level === 'plain' ? BARE : SUNNY;
+      const { AMBER, GREEN, ORANGE, BLUE, VIOLET } = r.level === 'plain' ? BARE : SUNNY;
       const pulse = calm ? 1 : breath(view.time);
+      const beat = calm ? 1 : 0.55 + 0.45 * Math.cos((2 * Math.PI * view.time) / 0.6);
       r.push();
       r.material('matte');
       for (let i = 0; i < STORY.length; i++) {
@@ -132,18 +176,23 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
       // It blinks slowly in the last two seconds.
       if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong, PLATE);
       for (const [id, at] of LANES) lit(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
+      arrowState(world, round, litArrows);
       for (let i = 0; i < arrows.length; i++) {
         const { id, x, z } = arrows[i];
-        const wanted = !round.told && round.wants(id);
+        const state = litArrows.get(id);
         const green = left(view.reached(id), TIME.reached);
-        if (!wanted && green <= 0) continue;
-        const color = wanted ? AMBER : GREEN;
-        const on = (wanted ? pulse : green) * strong;
+        if (!state && green <= 0) continue;
+        const wanted = state === 'goal';
+        const treasure = id === round.treasure && (wanted || state === 'treasure');
+        const blue = state === 'blue';
+        const color = wanted ? AMBER : treasure ? VIOLET : blue ? BLUE : GREEN;
+        const on = (wanted ? pulse : treasure ? beat : blue ? 0.85 : green) * strong;
+        const grow = (sizes[i] / SIZE) * (wanted || treasure ? 1.25 : 1);
         r.push();
         r.translate(x, 0.04, z);
         r.rotateY(turns[i]);
         r.rotateX(-Math.PI / 2);
-        r.scale((sizes[i] / SIZE) * (wanted ? 1.25 : 1), (sizes[i] / SIZE) * (wanted ? 1.25 : 1), 1);
+        r.scale(grow, grow, 1);
         r.push();
         r.scale(EDGE, EDGE, 1);
         r.mesh(GLASS, 0, 0, 0, GLASS_DARK);
@@ -151,7 +200,15 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
         r.glow(LIT * on);
         r.mesh(GLASS, 0, 0, 0.012, color);
         r.pop();
-        shine(r, x, z, sizes[i], color, on);
+        if (treasure) {
+          for (let k = 0; k < 3; k++) halo[k] = VIOLET[k];
+          halo[3] = (calm ? 0.85 : 0.7 * beat) * strong;
+          r.halo(x, 0.07, z, sizes[i] * 2.2 * HALO, halo, true);
+          if (calm) {
+            halo[3] = 0.55 * strong;
+            r.halo(x, 0.07, z, sizes[i] * 2.9 * HALO, halo, true);
+          }
+        } else if (!blue) shine(r, x, z, sizes[i], color, on);
       }
       r.pop();
     },

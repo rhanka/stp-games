@@ -3,7 +3,7 @@
  * table. Where everything is comes from norse-myths.journey.ts, for both views.
  */
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, type FlatView, placing, PLAIN, shape, traced } from '../flat';
+import type { Brush, FlatTable, FlatTools, FlatView } from '../flat';
 import { hex, times } from '../kit';
 import { arch, hour, left, smooth, stands } from '../motion';
 import table from '../tables/norse-myths';
@@ -27,7 +27,7 @@ const GIANTS = ['giant1', 'giant2', 'giant3'] as const;
 const RUNE_SPOTS = RUNES.map((id) => table.parts[id].p.map((place) => place));
 
 /** Made once when a round opens. */
-export function norseMythsFlat(): FlatTable {
+export function norseMythsFlat({ placing, shape, traced }: FlatTools): Partial<FlatTable> {
   const move = placing();
   const at = (x: number, z: number): Place => [x, z];
   const [horse, wolf, serpent, bolt] = (['horse', 'wolf', 'serpent', 'bolt'] as FigureName[]).map((name) => traced((p) => paint(p, name, at)));
@@ -53,7 +53,7 @@ export function norseMythsFlat(): FlatTable {
   };
 
   return {
-    ...PLAIN, far: hex(SKIES[0][0]), around: WATER, floor: ICE, ink: NIGHT, frame: hex('4a3026'), trim: GOLD, shoulder: hex('38505e'), wall: hex('5a3a2a'), target: IRON,
+    far: hex(SKIES[0][0]), around: WATER, floor: ICE, ink: NIGHT, frame: hex('4a3026'), trim: GOLD, shoulder: hex('38505e'), wall: hex('5a3a2a'), target: IRON,
     drop: STONE, bumper: GLASS, bumperTop: FROST, sling: RED, flipper: hex('a8382e'), band: SNOW, ramp: hex('6fa3ba'), wire: GOLD, hole: BLUE, trail: hex('9fe8ff'),
     stripes: { colors: RAINBOW.map(hex), share: (view, i) => (i < colored(view) ? 0.8 : 0.3) + 0.2 * shines(view) },
     paddle(b, { x, z, ux, uz, len, base }) {

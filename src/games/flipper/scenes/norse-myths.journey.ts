@@ -36,12 +36,16 @@ export const howls = (view: Saga) => left(view.age('wolf'), 1.6);
 /** The colours of the rainbow light up after the first step, one after the other: how many of the seven. All of them shine once more when a ball has crossed. */
 export const colored = (view: Saga) => Math.floor(7 * smooth(hour(view) * 1.2) + 1e-6);
 export const shines = (view: Saga) => 0.12 + 0.5 * left(view.age('bifrost'), 1.2);
-/** How far the gate at the foot of the bridge is up, from 0 to 1: before the ball comes, until it has gone. */
+/** How far the gate at the foot of the bridge is up, from 0 to 1: before the furthest ball on it comes, until it has gone. */
 export function lifts(view: Saga) {
-  const ball = view.riding('bifrost');
-  // One is still under it: from the front nobody comes so near.
-  if (view.balls.some(({ rail, x, z }) => !rail && x > -4.1 && x < -2.7 && z > 6.85 && z < 7.72)) return 1;
-  return Math.max(ball ? smooth((ball.s - ball.rail!.len + 2.4) / 1.2) : 0, smooth(4 * left(view.age('bifrost'), 1)));
+  let far = 0;
+  for (let i = 0; i < view.balls.length; i++) {
+    const b = view.balls[i];
+    // One is still under it: from the front nobody comes so near.
+    if (!b.rail && b.x > -4.1 && b.x < -2.7 && b.z > 6.85 && b.z < 7.72) return 1;
+    if (b.rail?.part.id === 'bifrost') far = Math.max(far, smooth((b.s - b.rail.len + 2.4) / 1.2));
+  }
+  return Math.max(far, smooth(4 * left(view.age('bifrost'), 1)));
 }
 
 /** The seven colours, from the outside. */
