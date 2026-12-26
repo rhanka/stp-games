@@ -77,6 +77,8 @@ const ROOMS = {
   fairStall: ['la-foire-aux-noisettes'],
   /** a car park seen from above and behind the wheel */
   carPark: ['le-creneau'],
+  /** stone blocks and three drafting screens in a carver's workshop */
+  atelier3d: ['vu-d-en-haut'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
