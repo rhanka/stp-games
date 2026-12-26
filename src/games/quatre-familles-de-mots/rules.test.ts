@@ -154,6 +154,7 @@ it('round-trips saves and progress strictly and rejects damaged or prototype-key
   submitSelection(b0); // wrong guess
   applyHint(b0);
   shuffleRemaining(b0, mulberry32(99));
+  for (const i of [...b0.selected]) toggleWord(b0, i); // a miss keeps the four words picked
   toggleWord(b0, 14); toggleWord(b0, 13); // non-sorted selection order
   b0.elapsedMs = 4567;
   const enc = encodeSave(b0);
