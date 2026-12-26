@@ -743,7 +743,7 @@ function drawTile(
 
     if (style !== 'blocked' && style !== 'free') {
       const line = frameWidth(style) * TILE_WIDTH;
-      drawFrame(r3, style, Math.min(line, 0.052), c.frames[style]);
+      drawFrame(r3, style, Math.min(line, 0.052), c.frames[style], style === 'selected' ? c.selectedLight : undefined);
     }
   }
   r3.pop();
@@ -752,18 +752,35 @@ function drawTile(
 const CORNERS: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 /** State border for pressed, selected, hinted and marked tiles (free tiles use the thin baked rim line). */
-function drawFrame(r3: Renderer3D, style: Exclude<Style, 'blocked' | 'free'>, line: number, color: Color): void {
-  r3.material(style === 'selected' ? 'brass' : 'enamel', 0);
+function drawFrame(
+  r3: Renderer3D,
+  style: Exclude<Style, 'blocked' | 'free'>,
+  line: number,
+  color: Color,
+  outerLight?: Color,
+): void {
+  const fx = outerLight ? FRAME_X - 0.014 : FRAME_X;
+  const fz = outerLight ? FRAME_Z - 0.014 : FRAME_Z;
+  r3.material(style === 'selected' && !outerLight ? 'brass' : 'enamel', 0);
+  if (outerLight) {
+    const outLine = line * 0.85;
+    const outX = fx + (line + outLine) / 2;
+    const outZ = fz + (line + outLine) / 2;
+    for (let side = -1; side <= 1; side += 2) {
+      r3.box(side * outX, FRAME_Y, 0, outLine, FRAME_H, 2 * outZ + outLine, outerLight, 0);
+      r3.box(0, FRAME_Y, side * outZ, 2 * outX - outLine, FRAME_H, outLine, outerLight, 0);
+    }
+  }
   for (let side = -1; side <= 1; side += 2) {
-    r3.box(side * FRAME_X, FRAME_Y, 0, line, FRAME_H, 2 * FRAME_Z, color, 0);
-    r3.box(0, FRAME_Y, side * FRAME_Z, 2 * FRAME_X, FRAME_H, line, color, 0);
+    r3.box(side * fx, FRAME_Y, 0, line, FRAME_H, 2 * fz, color, 0);
+    r3.box(0, FRAME_Y, side * fz, 2 * fx, FRAME_H, line, color, 0);
   }
   if (style === 'selected') {
     const arm = 0.17 * TILE_WIDTH;
     const thick = 0.055 * TILE_WIDTH;
     for (const [si, sj] of CORNERS) {
-      r3.box(si * (FRAME_X - arm / 2 + thick / 2), 0.009, sj * FRAME_Z, arm, 0.018, thick, color, 0);
-      r3.box(si * FRAME_X, 0.009, sj * (FRAME_Z - arm / 2 + thick / 2), thick, 0.018, arm, color, 0);
+      r3.box(si * (fx - arm / 2 + thick / 2), 0.009, sj * fz, arm, 0.018, thick, color, 0);
+      r3.box(si * fx, 0.009, sj * (fz - arm / 2 + thick / 2), thick, 0.018, arm, color, 0);
     }
   } else if (style === 'hinted' || style === 'marked') {
     const size = 0.18 * TILE_WIDTH;

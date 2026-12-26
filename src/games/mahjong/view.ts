@@ -50,7 +50,7 @@ export interface PaletteSpec {
   readonly end: Color;
   readonly pale: Color;
   readonly inks: Readonly<Record<'blue' | 'orange' | 'red' | 'teal' | 'green' | 'gold' | 'purple' | 'pink' | 'brown', Color>>;
-  readonly frames: Readonly<{ free: Color; selected: Color; hinted: Color; marked: Color }>;
+  readonly frames: Readonly<{ free: Color; selected: Color; selectedLight?: Color; hinted: Color; marked: Color }>;
   readonly spark: Color;
 }
 
@@ -104,6 +104,8 @@ export interface Palette {
   inksBlocked: Readonly<Record<Ink, Color>>;
   /** Frame of a tile. A blocked tile has none. */
   frames: Readonly<Record<Style, Color>>;
+  /** Optional bright outer ring paired with `frames.selected` for a light-and-dark double frame. */
+  selectedLight?: Color;
   spark: Color;
 }
 
@@ -199,6 +201,7 @@ function createSkinPalette(theme: Theme, lit3d: boolean, skin: TileSkin): Palett
       hinted: standOut(spec.frames.hinted, faceBlocked, end, 3.2),
       selected,
     },
+    selectedLight: spec.frames.selectedLight,
     spark: spec.spark,
   };
 }
@@ -395,6 +398,18 @@ function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Styl
   const line = frameWidth(style) * width;
   if (line === 0) return;
   const color = c.frames[style];
+  if (style === 'selected' && c.selectedLight) {
+    const outer = width * 0.068;
+    const inner = width * 0.072;
+    frameOpts.radius = faceRectOpts.radius + outer * 0.35;
+    frameOpts.stroke = outer;
+    r.rect(x - outer * 0.5, y - outer * 0.5, width + outer, height + outer, c.selectedLight, frameOpts);
+    frameOpts.radius = Math.max(0, faceRectOpts.radius - inner * 0.35);
+    frameOpts.stroke = inner;
+    r.rect(x + inner * 0.5, y + inner * 0.5, width - inner, height - inner, color, frameOpts);
+    drawCornerBrackets(r, x, y, width, height, width * 0.17, width * 0.055, color);
+    return;
+  }
   const inset = style === 'free' ? width * 0.048 : 0;
   frameOpts.radius = Math.max(0, faceRectOpts.radius - inset * 0.6);
   frameOpts.stroke = line;

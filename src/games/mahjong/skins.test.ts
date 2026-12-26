@@ -15,11 +15,11 @@ import { LAYOUT_SLOTS } from './layouts';
 import { look } from './look';
 import doux from './parts/doux';
 import laque from './parts/laque';
-import { createLayout, deal, removePair } from './rules';
+import { createLayout, deal, freeTiles, removePair } from './rules';
 import { en, fr } from './texts';
 import { buildTileMeshes, type Level, SALON_SHAPE, tileBodyMeshesOf } from './tileMesh';
 import { choosePairs, SETS } from './tiles';
-import { BLOCKED_INK, palette3DOf, paletteOf, type TileSkin } from './view';
+import { BLOCKED_INK, LOOK_2D, palette3DOf, paletteOf, type TileSkin } from './view';
 import { LOOK_3D } from './view3d';
 
 const { meta } = module;
@@ -214,5 +214,110 @@ describe('age-matched looks (salon, laque, doux)', () => {
     game2d.render(rHint);
     const diamonds = rHint.calls.filter((c) => c.method === 'rect' && c.args[4] === (p.frames.hinted as Color) && c.args[5]?.rotation);
     expect(diamonds.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('doux: draws a light-and-dark double frame on the chosen tile with >= 3:1 contrast in 2D and lit 3D', () => {
+    const sameRgb = (a: Color | undefined, b: Color) =>
+      a !== undefined && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+    const themes: readonly (readonly [string, Theme])[] = [['day', testTheme], ['evening', darkTestTheme]];
+    const up: readonly [number, number, number] = [0, 1, 0];
+
+    expect(paletteOf(testTheme, laque).selectedLight).toBeUndefined();
+
+    for (const [lightName, theme] of themes) {
+      const p = paletteOf(theme, doux);
+      expect(p.selectedLight, `${lightName} selectedLight`).toBeDefined();
+      expect(contrast(p.frames.selected, p.face), `${lightName} 2D dark/face`).toBeGreaterThanOrEqual(3);
+      expect(contrast(p.selectedLight!, p.table), `${lightName} 2D light/table`).toBeGreaterThanOrEqual(3);
+      expect(contrast(p.selectedLight!, p.frames.selected), `${lightName} 2D light/dark`).toBeGreaterThanOrEqual(3);
+
+      const mood = theme.dark ? doux.moodEvening! : doux.moodDay!;
+      const p3 = palette3DOf(theme, doux);
+      const sFace = shade(mood, up, p3.face, { material: doux.faceMaterial });
+      const sTable = shade(mood, up, theme.dark ? doux.evening.table : doux.day.table, { material: doux.matMaterial });
+      const sDark = shade(mood, up, p3.frames.selected, { material: 'enamel' });
+      const sLight = shade(mood, up, p3.selectedLight!, { material: 'enamel' });
+      expect(contrast(sDark, sFace), `${lightName} 3D dark/face`).toBeGreaterThanOrEqual(3);
+      expect(contrast(sLight, sTable), `${lightName} 3D light/table`).toBeGreaterThanOrEqual(3);
+      expect(contrast(sLight, sDark), `${lightName} 3D light/dark`).toBeGreaterThanOrEqual(3);
+    }
+
+    const pickFree = (vue: '2d' | '3d') => {
+      const options = { plateau: 'nid', tuiles: 'images', vue, decor: 'doux' };
+      const game = createWithSkin(options, doux, 5);
+      const { random } = createTestContext({ seed: 5, meta, options });
+      const layout = createLayout(LAYOUT_SLOTS.nid);
+      const board = deal(layout, choosePairs('images', layout.slots.length / 2, random), random);
+      const frame = fitBoard(layout.slots, vue === '3d' ? LOOK_3D : LOOK_2D);
+      const tile = freeTiles(board)[0]!;
+      const { x, y, z } = layout.slots[board.slotOf[tile]!];
+      const face = faceAt(frame, x, y, z);
+      const pt = Array.from({ length: 25 }, (_, i) => ({
+        x: face.x + ((i % 5) + 0.5) * (face.width / 5),
+        y: face.y + (Math.floor(i / 5) + 0.5) * (face.height / 5),
+      })).find((q) => tileAt(board, frame, q.x, q.y) === tile)!;
+      advance(game, 2);
+      tap(game, pt.x, pt.y);
+      return game;
+    };
+
+    const p2 = paletteOf(testTheme, doux);
+    const r2 = createRecordingRenderer(VIEW);
+    pickFree('2d').render(r2);
+    expect(r2.calls.some((c) => c.method === 'rect' && sameRgb(c.args[4], p2.selectedLight!) && (c.args[5]?.stroke ?? 0) > 0)).toBe(true);
+    expect(r2.calls.some((c) => c.method === 'rect' && sameRgb(c.args[4], p2.frames.selected) && (c.args[5]?.stroke ?? 0) > 0)).toBe(true);
+
+    const p3 = palette3DOf(testTheme, doux);
+    const game3d = pickFree('3d');
+    const boxColors: (Color | undefined)[] = [];
+    const proxyGame: GameInstance = {
+      ...game3d,
+      render3d(r3: Renderer3D) {
+        const proxy = new Proxy(r3, {
+          get(target, prop) {
+            if (prop === 'box') {
+              return (...args: Parameters<Renderer3D['box']>) => {
+                boxColors.push(args[6]);
+                return target.box(...args);
+              };
+            }
+            return Reflect.get(target, prop);
+          },
+        });
+        game3d.render3d?.(proxy);
+      },
+    };
+    createRecordingRenderer3D({ ...VIEW, level: 'high' }).record(proxyGame);
+    expect(boxColors.some((c) => sameRgb(c, p3.selectedLight!))).toBe(true);
+    expect(boxColors.some((c) => sameRgb(c, p3.frames.selected))).toBe(true);
+  });
+
+  // WCAG luminance C=(max(L1,L2)+0.05)/(min(L1,L2)+0.05); lit 3D est. uses ACES filmic x*(2.51x+0.03)/(x*(2.43x+0.59)+0.14).
+  // doux before (#d6c09a/#cbb38c): 2D 1.67:1 day / 1.74:1 eve; lit 3D est. ~1.21:1 day / ~1.23:1 eve.
+  // doux after  (#b89968/#ab8f61): 2D 2.55:1 day / 2.64:1 eve; lit 3D est. ~1.55:1 day / ~1.60:1 eve (blocked/table 4.38:1/4.67:1 2D, ~6.89:1 3D).
+  // laque unchanged (#eef2f8/#b2bccb, #e2e8f2/#a6b1c2): 2D 1.71:1 day / 1.76:1 eve; lit 3D est. ~1.24:1 day / ~1.26:1 eve.
+  it('doux: separates free and blocked faces by >= 1.35:1 in 2D and lit 3D while keeping blocked inks and tray contrast', () => {
+    const themes: readonly (readonly [string, Theme])[] = [['day', testTheme], ['evening', darkTestTheme]];
+    const up: readonly [number, number, number] = [0, 1, 0];
+    for (const [lightName, theme] of themes) {
+      const p = paletteOf(theme, doux);
+      expect(contrast(p.face, p.faceBlocked), `doux ${lightName} 2D face/blocked`).toBeGreaterThanOrEqual(1.35);
+      expect(contrast(p.faceBlocked, p.table), `doux ${lightName} 2D blocked/table`).toBeGreaterThanOrEqual(3);
+      for (const ink of ALL_INKS) {
+        expect(contrast(p.inksBlocked[ink], p.faceBlocked), `doux ${lightName} 2D blocked ${ink}`).toBeGreaterThanOrEqual(BLOCKED_INK);
+      }
+
+      const mood = theme.dark ? doux.moodEvening! : doux.moodDay!;
+      const p3 = palette3DOf(theme, doux);
+      const sFace = shade(mood, up, p3.face, { material: doux.faceMaterial });
+      const sBlocked = shade(mood, up, p3.faceBlocked, { material: 'satin' });
+      const sTable = shade(mood, up, theme.dark ? doux.evening.table : doux.day.table, { material: doux.matMaterial });
+      expect(contrast(sFace, sBlocked), `doux ${lightName} 3D face/blocked`).toBeGreaterThanOrEqual(1.35);
+      expect(contrast(sBlocked, sTable), `doux ${lightName} 3D blocked/table`).toBeGreaterThanOrEqual(3);
+      for (const ink of ALL_INKS) {
+        const sInkB = shade(mood, up, p3.inksBlocked[ink], { material: 'enamel' });
+        expect(contrast(sInkB, sBlocked), `doux ${lightName} 3D blocked ${ink}`).toBeGreaterThanOrEqual(BLOCKED_INK);
+      }
+    }
   });
 });

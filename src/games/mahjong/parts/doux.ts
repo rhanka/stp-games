@@ -93,7 +93,7 @@ const INKS = {
   pink: hex(0xad3466),
   brown: hex(0x663d24),
 };
-const FRAMES = { free: hex(0x7a5126), selected: hex(0x9e4f0e), hinted: hex(0x17686b), marked: hex(0xa1252d) };
+const FRAMES = { free: hex(0x7a5126), selected: hex(0x5c2d08), selectedLight: hex(0xf5d98a), hinted: hex(0x17686b), marked: hex(0xa1252d) };
 
 const doux: TileSkin = {
   id: 'doux',
@@ -106,9 +106,9 @@ const doux: TileSkin = {
     brassLine: hex(0xd4a85a),
     shadow: [0.1, 0.07, 0.04, 0.24],
     face: hex(0xfff8ea),
-    faceBlocked: hex(0xd6c09a),
+    faceBlocked: hex(0xb89968),
     edge: hex(0xf0e0c4),
-    edgeBlocked: hex(0xcab086),
+    edgeBlocked: hex(0xaa8a58),
     joint: hex(0xb5834a),
     back: hex(0x5fa58c),
     backBlocked: hex(0x51907a),
@@ -126,9 +126,9 @@ const doux: TileSkin = {
     brassLine: hex(0xc99d50),
     shadow: [0.06, 0.04, 0.02, 0.36],
     face: hex(0xf7edd9),
-    faceBlocked: hex(0xcbb38c),
+    faceBlocked: hex(0xab8f61),
     edge: hex(0xe5d3b4),
-    edgeBlocked: hex(0xbea278),
+    edgeBlocked: hex(0x9e8153),
     joint: hex(0xb5834a),
     back: hex(0x5fa58c),
     backBlocked: hex(0x51907a),
