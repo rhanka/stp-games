@@ -24,7 +24,7 @@ export function Capsule({ meta, game, plain, onAgain }: CapsuleProps) {
       {turn === undefined ? (
         <>
           {name}
-          {score !== null && <span class="score"><span class="visually-hidden"> {texts.score} : </span>{formatNumber(score)}</span>}
+          {score !== null && !chapter && <span class="score"><span class="visually-hidden"> {texts.score} : </span>{formatNumber(score)}</span>}
         </>
       ) : (
         <>

@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { Action, Chapter, GameContext, GameInstance, GameMeta, GameModule, Outcome, Rect } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
+import { texts as tileTexts } from '../../tiles/texts';
 import { box } from './box';
 import { instrument } from './instrument';
 import { layout, pick, places, view, type Layout } from './layout';
@@ -93,13 +94,13 @@ function create(ctx: GameContext): GameInstance {
   };
   const keep = () => { saves.value = save(level,p.state); };
   const chapterOf = () => {
-    chapter.value = { name:t.chapters[Math.floor(level/10)], count:`${level+1}/${tunes.length}` };
+    chapter.value = { name:tileTexts.level, count:`${level+1}/${tunes.length}` };
   };
   chapterOf();
   if (kept) { keep(); say('',t.resume); }
   else if (prepared && !lesson && !['call','more'].includes(prepared)) say('',t.damaged);
   else if (progress.value === 'done' && !prepared) say(t.end);
-  else say();
+  else say(prepared ? '' : t.chapters[0]);
 
   function answerWith(id: number, at = clock) {
     const s = p.state;
@@ -118,7 +119,7 @@ function create(ctx: GameContext): GameInstance {
       }
       p.state = start(tunes[level],pace);
       chapterOf();
-      say('',t.fresh);
+      say(level % 10 === 0 ? t.chapters[Math.floor(level/10)] : '',t.fresh);
     } else if (p.state.length > s.length) say('',t.growth);
     else say(p.state.phase === 'answer' ? names([id]) : '');
     keep();
