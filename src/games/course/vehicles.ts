@@ -1,16 +1,19 @@
 import type { Renderer3D } from '../../gl3d/types';
 import { marks, type Finish, type Paint } from './paint';
 import { Pen } from '../../gl3d/loft';
+import { bake } from '../../gl3d/bake';
 import type { Mesh } from '../../gl3d/shapes';
 
 export const SHAPES = ['sprint', 'aileron', 'dune', 'bolide', 'derive'] as const;
 export type ShapeId = (typeof SHAPES)[number];
 type Role = 'body' | 'trim' | 'glass' | 'dark';
+type DriverRole = 'body' | 'trim' | 'dark';
 type Brush = Pen<Role>;
 interface Shape {
   id: ShapeId;
   ride: number;
   knobby?: boolean;
+  closed?: boolean;
   front: number;
   rear: number;
   track: number;
@@ -867,10 +870,105 @@ export function vehicle(id: ShapeId) {
   return { spec, body, wheel };
 }
 
-export function drawCar(r: Renderer3D, id: ShapeId, colors: Finish, travel = 0, steer = 0, square = false) {
+const NECK_Z = -0.075;
+let pilot: { torso: [DriverRole, Mesh][]; head: [DriverRole, Mesh][] } | null = null;
+
+export function driverMesh() {
+  if (!pilot) {
+    const torso = new Pen<DriverRole>();
+    const head = new Pen<DriverRole>();
+    const hex = (y: number, w: number, z0: number, z1: number) => {
+      const z = (z0 + z1) / 2,
+        d = (z1 - z0) / 2;
+      return [
+        [0, y, z1],
+        [w, y, z + 0.52 * d],
+        [w, y, z - 0.52 * d],
+        [0, y, z0],
+        [-w, y, z - 0.52 * d],
+        [-w, y, z + 0.52 * d],
+      ];
+    };
+    const ring = (n: number, y: number, w: number, z0: number, z1: number) => {
+      const z = (z0 + z1) / 2,
+        d = (z1 - z0) / 2;
+      return around(n, (a) => [w * Math.sin(a), y, z + d * Math.cos(a)]);
+    };
+    const limb = (x: number, y: number, z: number, rx: number, ry: number) => [
+      [x + rx, y, z],
+      [x, y + ry, z],
+      [x - rx, y, z],
+      [x, y - ry, z],
+    ];
+    torso.use('body').loft(
+      hex(0.022, 0.155, -0.135, 0.135),
+      hex(0.26, 0.186, -0.175, 0.062),
+      hex(0.435, 0.226, -0.18, 0.022),
+      hex(0.495, 0.088, -0.154, -0.002),
+    );
+    torso.use('trim').loft(ring(5, 0.486, 0.106, -0.17, 0.02), ring(5, 0.526, 0.088, -0.154, 0.004));
+    for (const s of sides) {
+      torso.use('body').loft(
+        limb(s * 0.178, 0.412, -0.065, 0.048, 0.052),
+        limb(s * 0.186, 0.295, 0.115, 0.041, 0.043),
+        limb(s * 0.162, 0.326, 0.254, 0.031, 0.033),
+      );
+      torso.use('dark').loft(limb(s * 0.162, 0.325, 0.25, 0.034, 0.035), limb(s * 0.158, 0.342, 0.308, 0.035, 0.034));
+    }
+    head.use('body').loft(
+      ring(8, 0.524, 0.092, -0.165, 0.056),
+      ring(8, 0.568, 0.114, -0.196, 0.064),
+      ring(8, 0.632, 0.106, -0.184, 0.048),
+      ring(8, 0.678, 0.05, -0.128, -0.02),
+    );
+    head.use('dark').loft(
+      ...[-1.16, -0.58, 0, 0.58, 1.16].map((a) => {
+        const s = Math.sin(a),
+          c = Math.cos(a),
+          t = a * a * 0.005;
+        return [
+          [0.05 * s, 0.592, -0.068 + 0.05 * c],
+          [0.126 * s, 0.565 + t, -0.068 + 0.14 * c],
+          [0.124 * s, 0.621 - t, -0.068 + 0.136 * c],
+        ];
+      }),
+    );
+    const crest = (x: number) => [
+      [x, 0.585, -0.075],
+      [x, 0.634, 0.054],
+      [x, 0.685, -0.03],
+      [x, 0.683, -0.126],
+      [x, 0.578, -0.204],
+    ];
+    head.use('trim').loft(crest(-0.021), crest(0.021));
+    pilot = { torso: torso.meshes(), head: head.meshes() };
+  }
+  return pilot;
+}
+
+export function drawCar(r: Renderer3D, id: ShapeId, colors: Finish, travel = 0, steer = 0, square = false, occupied = false, look = steer) {
   const { spec, body, wheel } = vehicle(id);
-  for (const [role, mesh] of body) r.mesh(mesh, 0, 0, 0, colors[role]);
-  r.mesh(decal(id, colors.paint), 0, 0, 0, colors.trim);
+  // Bake each car's static opaque shell once so the body, trim, dark and decal share one draw call.
+  const key = `${r.theme.dark ? 1 : 0}:${colors.body[0]},${colors.body[1]},${colors.body[2]}`;
+  r.still(`car:${id}:${colors.paint}`, bake, (s) => {
+    for (const [role, mesh] of body) if (colors[role][3] === 1) s.mesh(mesh, 0, 0, 0, colors[role]);
+    if (colors.trim[3] === 1) s.mesh(decal(id, colors.paint), 0, 0, 0, colors.trim);
+  }, key);
+  for (const [role, mesh] of body) if (colors[role][3] < 1) r.mesh(mesh, 0, 0, 0, colors[role]);
+  if (colors.trim[3] < 1) r.mesh(decal(id, colors.paint), 0, 0, 0, colors.trim);
+  if (occupied && !spec.closed) {
+    const { torso, head } = driverMesh();
+    r.push();
+    r.translate(0, spec.seatY, spec.seatZ);
+    for (const [role, mesh] of torso) r.mesh(mesh, 0, 0, 0, colors[role]);
+    if (look) {
+      r.translate(0, 0, NECK_Z);
+      r.rotateY(-look * 0.22);
+      r.translate(0, 0, -NECK_Z);
+    }
+    for (const [role, mesh] of head) r.mesh(mesh, 0, 0, 0, colors[role]);
+    r.pop();
+  }
   for (const sign of sides)
     for (const front of [true, false]) {
       const radius = front ? spec.front : spec.rear;

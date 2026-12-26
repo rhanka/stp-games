@@ -242,7 +242,7 @@ function drawRacer(r3: Renderer3D, p: Palette, race: Race, index: number): void 
   r3.push();
   r3.translate(kart.x, 0.05 + lift, kart.z);
   r3.rotateY(kart.heading - (kart.drift ? kart.drift.hand * 0.3 : 0) + sway * 0.28);
-  drawKart(r3, p, kart, still ? 0 : kart.progress, kart.steer, kart.square > 0);
+  drawKart(r3, p, kart, still ? 0 : kart.progress, kart.steer, kart.square > 0, kart.drift ? kart.drift.hand : kart.steer);
 
   const time = still ? 0 : race.clock;
   if (kart.drift) {
@@ -290,11 +290,11 @@ function drawRacer(r3: Renderer3D, p: Palette, race: Race, index: number): void 
 }
 
 /** Stands on the origin of the group and drives along -z. */
-function drawKart(r3: Renderer3D, p: Palette, kart: Kart, travel: number, steer: number, square: boolean): void {
+function drawKart(r3: Renderer3D, p: Palette, kart: Kart, travel: number, steer: number, square: boolean, look = steer): void {
   r3.push();
   r3.rotateY(Math.PI);
   if (square) r3.translate(0, Math.abs(Math.sin(travel * 6)) * 0.09, 0);
-  drawCar(r3, was[kart.pilot], p.pilots[kart.pilot], travel, steer, square);
+  drawCar(r3, was[kart.pilot], p.pilots[kart.pilot], travel, steer, square, true, look);
   r3.pop();
 }
 
