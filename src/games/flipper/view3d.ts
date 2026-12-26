@@ -345,7 +345,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       since += dt;
       push.age += dt;
       if (told >= 0) told += dt;
-      if (round.over) lost = Math.min(1, lost + dt / TIME.lost);
+      if (round.over && !round.told) lost = Math.min(1, lost + dt / TIME.lost);
       for (const list of ages) for (let i = 0; i < list.length; i++) list[i] += dt;
       dust ??= FLAT.dust?.(round, wake, bubbles);
       dust?.update(dt);

@@ -141,6 +141,7 @@ function create(ctx: GameContext): GameInstance {
   const statusNow = () => {
     if (asked !== null && askedFor > SOON) return TEXTS.status.soon;
     if (news.left > 0) return news.text;
+    if (round.final > 0 && show?.final) return show.final;
     if (!round.told && waits(sim)) return worded(TEXTS.status.ready(total - round.balls + 1, total));
     return TEXTS.status.step(stepText().name, doneNow(), round.total);
   };
@@ -169,15 +170,20 @@ function create(ctx: GameContext): GameInstance {
         if (scene) setScene();
         else say(news, TEXTS.status.saved, NEWS);
       } else if (e.type === 'lost' && round.balls > 0) say(news, TEXTS.status.lost(round.balls), NEWS);
-      else if (e.type === 'loose' && show?.loose) say(news, show.loose, NEWS);
+      else if (e.type === 'loose' && !round.told && show?.loose) say(news, show.loose, NEWS);
       else if (e.type === 'goal') did?.('goal');
       else if (e.type === 'step') say(praise, story.steps[table.story[e.step].id].done ?? '', DONE);
       else if (e.type === 'told') {
         news.left = 0;
         say(praise, story.told, Infinity);
-        end = { outcome: { result: 'won', message: `${TEXTS.won} ${story.told}` }, left: TOLD };
+        if (prepared !== undefined) end = { outcome: { result: 'won', message: `${TEXTS.won} ${story.told}` }, left: TOLD };
       } else if (e.type === 'over') {
-        end = { outcome: { result: 'lost', message: TEXTS.ended(stepText().name) }, left: OVER };
+        end = {
+          outcome: round.told
+            ? { result: 'won', message: `${TEXTS.won} ${story.told}` }
+            : { result: 'lost', message: TEXTS.ended(stepText().name) },
+          left: OVER,
+        };
       }
     }
   }
