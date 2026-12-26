@@ -26,11 +26,11 @@ export function listedBoard(mode: number, level: number, part: unknown) {
 }
 
 export function oldRound(position: string) {
-  const saved = /^([0-4])\/(\d{1,2})\/[012]\/([\s\S]*)$/.exec(position);
+  const saved = /^([0-4])\/(\d{1,2})\/([012])\/([\s\S]*)$/.exec(position);
   if (!saved || Number(saved[2]) >= 15) return;
   const chapter = Number(saved[1]);
   const mode = chapter === 0 ? 0 : chapter <= 2 ? 1 : 2;
   const slot = 15 * chapter + Number(saved[2]) - offsets[mode];
   const level = order[mode].findIndex(value => value === slot) + 2;
-  return { mode, level, log: saved[3] };
+  return { mode, level, priorWins: Number(saved[3]), log: saved[4] };
 }

@@ -61,6 +61,7 @@ export interface GameMeta {
   showcase?: ShowcaseSpec;
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  winsPerReward?: number;            // level wins grouped into one educational reward
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
   parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
@@ -123,7 +124,13 @@ export interface MusicBeat { readonly tempo: number; readonly beats: number; rea
 /** The beat of the game, on its own clock: the music follows it, never the other way. `now` is in beats, whole on the beat, 0 on the first of a bar. */
 export interface GamePulse { readonly tempo: number; now(): number }
 
-export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
+export type Outcome = {
+  result: 'won' | 'lost' | 'draw' | 'finished';
+  score?: number;
+  message: string;
+  /** Earlier level wins carried by a save from before levels became individual rounds. */
+  priorWins?: number;
+};
 
 /** The box of a game now, in logical units. */
 export interface GameShape {

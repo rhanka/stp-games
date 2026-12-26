@@ -25,8 +25,9 @@ function create(ctx: GameContext): GameInstance {
   const mode = legacy?.mode ?? modeOf(ctx.options.chapitre);
   const requested = Number(ctx.options.niveau);
   const level = legacy?.level ?? (Number.isSafeInteger(requested) && requested > 0 && requested <= 1_000_000 ? requested : 1);
-  const saved = /^v1\/([0-2])\/(\d+)\/([\s\S]*)$/.exec(prepared);
+  const saved = /^v1\/([0-2])\/(\d+)\/(?:(1|2)\/)?([\s\S]*)$/.exec(prepared);
   const restored = saved && Number(saved[1]) === mode && Number(saved[2]) === level;
+  const priorWins = legacy?.priorWins ?? (restored ? Number(saved[3] ?? 0) : 0);
   const board = teaching ? lesson : level <= fixed[mode] ? listedBoard(mode, level, ctx.part)
     : generateLevel(mode, level, listedBoard(mode, fixed[mode], ctx.part));
   const progress = signal(ctx.progress ?? '');
@@ -54,7 +55,7 @@ function create(ctx: GameContext): GameInstance {
   let askedHint = false;
 
   const save = () => {
-    if (!teaching) saves.value = ['v1', mode, level, log].join('/');
+    if (!teaching) saves.value = ['v1', mode, level, ...(priorWins ? [priorWins] : []), log].join('/');
   };
   function stuck(line: string) {
     blocked = true;
@@ -101,7 +102,7 @@ function create(ctx: GameContext): GameInstance {
     if (!blocked) say(log !== historyText ? texts.damaged : history.length ? shared.saved : texts.start[mode]);
   }
 
-  reset(legacy?.log ?? (restored ? saved[3] : prepared === 'teachUndo' ? '03' : ''));
+  reset(legacy?.log ?? (restored ? saved[4] : prepared === 'teachUndo' ? '03' : ''));
   if (prepared === 'teachPour') picked = 0;
   if (prepared && !teaching && !restored && !legacy) say(texts.damaged);
 
@@ -258,7 +259,7 @@ function create(ctx: GameContext): GameInstance {
     say(shared.solved[1]);
     ctx.sound?.('bell');
     if (!teaching) progress.value = markWon(progress.value, mode, level);
-    outcome.value = { result: 'won', message: texts.done };
+    outcome.value = { result: 'won', message: texts.done, ...(priorWins ? { priorWins } : {}) };
   }
 
   const picture = () => ({ state, plan: p, flight: queue[0] });
@@ -289,7 +290,7 @@ function create(ctx: GameContext): GameInstance {
 const game: GameModule = {
   meta: {
     id: 'bocaux-de-sable', title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
-    players: 1, hands: 'one', energy: 'calm', categories: ['pousser'], educational: true,
+    players: 1, hands: 'one', energy: 'calm', categories: ['pousser'], educational: true, winsPerReward: 3,
     view: VIEW, wide: WIDE, around: true,
     parts: { option: 'chapitre', only: ['hauts', 'cols', 'secrets', 'dunes'] },
     levelPaths: { mode: 'chapitre', fixed: Object.fromEntries(modes.map((mode, i) => [mode, fixed[i]])) },

@@ -127,7 +127,7 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
         >
           <Icon name="star" />
           {meta.levelPaths
-            ? <h2 id="rung-win-title" aria-label={texts.won}>{texts.rungWon(label)}</h2>
+            ? <h2 id="rung-win-title" aria-label={texts.rungWon(label)}>{texts.rungWon(label)}</h2>
             : <span id="rung-win-title">{texts.rungWon(label)}</span>}
         </div>
         {chapterDone && <p id="rung-chapter-done" class="rung-win-note">{texts.chapterDone(chapterDone)}</p>}

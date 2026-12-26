@@ -1,6 +1,10 @@
+import { signal } from '@preact/signals';
 import { expect, it } from 'vitest';
 import { resolveOptions } from '../../core/options';
 import { advance, createTestContext, tap } from '../../core/testing';
+import { createLearningStore } from '../../shell/learning/store';
+import { createStorage } from '../../shell/learning/testStorage';
+import { combineRules } from '../../shell/roundPolicy';
 import { flatEye } from '../../tiles/eye';
 import { upright } from '../../tiles/layout';
 import { generateLevel } from './generate';
@@ -50,6 +54,25 @@ it('keeps options past 15 valid only as clean positive integers', () => {
   for (const bad of ['0', '-1', '016', 'abc', '1e3']) {
     expect(resolveOptions(game.meta, { region: 'bay', niveau: bad }).niveau).toBe('1');
   }
+});
+
+it('still earns educational minutes after a single level, including past the fixed levels', () => {
+  const { storage } = createStorage();
+  const store = createLearningStore(() => storage);
+  store.set({ on: true });
+  const options = signal(resolveOptions(game.meta, { region: 'bay', niveau: '15' }));
+  const { policy, minutes } = combineRules(store, game.meta, options);
+  const gameId = game.meta.id;
+  for (const niveau of ['15', '16']) {
+    options.value = { ...options.value, niveau };
+    policy.record({ type: 'round-start', gameId, startedAt: 0 });
+    policy.record({
+      type: 'round-end', gameId, startedAt: 0, endedAt: 31_000, activeSeconds: 31, actedSeconds: 4,
+      outcome: { result: 'won', message: '' },
+    });
+    expect(minutes.reward.value).toEqual({ kind: 'earned', minutes: 5 });
+  }
+  expect(store.state.value.balance).toBe(600);
 });
 
 it('resumes level 61 cleanly and keeps old 60-bit progress compatible', () => {

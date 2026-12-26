@@ -27,7 +27,7 @@ type Options = ReadonlySignal<Readonly<Record<string, string>>>;
  * adult, which is used first, once, and that no limit touches.
  */
 export function combineRules(store: LearningStore, meta: GameMeta, options: Options): RoundRules {
-  const minutes = createLearningPolicy(store, isEducational(meta));
+  const minutes = createLearningPolicy(store, isEducational(meta), meta.winsPerReward);
   const limits = createLimitPolicy(store);
   const played = () => playedAs(meta, options.peek());
 
