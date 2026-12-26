@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta, Outcome } from '../core/contract';
+import { formatNumber } from '../core/i18n';
 import type { Session } from '../core/session';
 import { RoundReward } from './learning/MinutesText';
 import { NextRound } from './limits/TimeText';
@@ -45,7 +46,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
         {stars && <Stars id="end-stars" count={rank.stars} />}
         <h2 id="end-title" class="g-result" style={{ '--g-letters': texts[result].length }}>{texts[result]}</h2>
         {won && <p id="end-level">{rank.rungs ? texts.rung(rank.label, rank.rungs) : texts.level(rank.label)}</p>}
-        <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${score}.`}</span>}</p>
+        <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${formatNumber(score)}.`}</span>}</p>
         <div class="end-notes">
           <RoundReward id="end-minutes" minutes={minutes} />
           <NextRound meta={meta} />
