@@ -262,7 +262,7 @@ it('counts the 3D part once, within a limit of its own, and not in the games', (
 
 it('gives a higher limit only to the small game that declares it', () => {
   const check = (id: string, size: number) => () => checkBudgets(1, [{ id }], new Map([[id, ['f']]]), new Map([['f', size]]));
-  expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000 });
+  expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000, course: 41_000 });
   expect(check('petit-saut', 80_000)()).toContain('/ 80 kB');
   expect(check('petit-saut', 80_001)).toThrow('petit-saut (light): 80001 bytes, over the limit of 80000');
   for (const id of ['serpent', 'constructor']) {
