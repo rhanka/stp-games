@@ -20,7 +20,7 @@ import { en, fr } from './texts';
 import { buildTileMeshes, type Level, SALON_SHAPE, tileBodyMeshesOf } from './tileMesh';
 import { choosePairs, SETS } from './tiles';
 import { BLOCKED_INK, LOOK_2D, palette3DOf, paletteOf, type TileSkin } from './view';
-import { LOOK_3D } from './view3d';
+import { DEPTH, HEIGHT, LOOK_3D } from './view3d';
 
 const { meta } = module;
 const ALL_INKS = [...new Set([...SETS.images, ...SETS.familles].flatMap((kind) => marksOf(kind).map(({ ink }) => ink)))]
@@ -250,46 +250,99 @@ describe('age-matched looks (salon, laque, doux)', () => {
       const board = deal(layout, choosePairs('images', layout.slots.length / 2, random), random);
       const frame = fitBoard(layout.slots, vue === '3d' ? LOOK_3D : LOOK_2D);
       const tile = freeTiles(board)[0]!;
-      const { x, y, z } = layout.slots[board.slotOf[tile]!];
-      const face = faceAt(frame, x, y, z);
+      const slot = layout.slots[board.slotOf[tile]!]!;
+      const face = faceAt(frame, slot.x, slot.y, slot.z);
       const pt = Array.from({ length: 25 }, (_, i) => ({
         x: face.x + ((i % 5) + 0.5) * (face.width / 5),
         y: face.y + (Math.floor(i / 5) + 0.5) * (face.height / 5),
       })).find((q) => tileAt(board, frame, q.x, q.y) === tile)!;
       advance(game, 2);
       tap(game, pt.x, pt.y);
-      return game;
+      return { game, slot, face };
     };
 
     const p2 = paletteOf(testTheme, doux);
     const r2 = createRecordingRenderer(VIEW);
-    pickFree('2d').render(r2);
-    expect(r2.calls.some((c) => c.method === 'rect' && sameRgb(c.args[4], p2.selectedLight!) && (c.args[5]?.stroke ?? 0) > 0)).toBe(true);
-    expect(r2.calls.some((c) => c.method === 'rect' && sameRgb(c.args[4], p2.frames.selected) && (c.args[5]?.stroke ?? 0) > 0)).toBe(true);
+    const picked2d = pickFree('2d');
+    const cx2 = picked2d.face.x + picked2d.face.width / 2;
+    const cy2 = picked2d.face.y + picked2d.face.height / 2;
+    picked2d.game.render(r2);
+    const lightRects = r2.calls.flatMap((c) =>
+      c.method === 'rect' && sameRgb(c.args[4], p2.selectedLight!) && (c.args[5]?.stroke ?? 0) > 0
+        ? [{ x: c.args[0] + c.args[2] / 2, y: c.args[1] + c.args[3] / 2 }]
+        : [],
+    );
+    const darkRects = r2.calls.flatMap((c) =>
+      c.method === 'rect' && sameRgb(c.args[4], p2.frames.selected) && (c.args[5]?.stroke ?? 0) > 0
+        ? [{ x: c.args[0] + c.args[2] / 2, y: c.args[1] + c.args[3] / 2 }]
+        : [],
+    );
+    expect(lightRects).toHaveLength(1);
+    expect(darkRects).toHaveLength(1);
+    expect(lightRects[0]!.x).toBeCloseTo(cx2, 1);
+    expect(lightRects[0]!.y).toBeCloseTo(cy2, 1);
+    expect(darkRects[0]!.x).toBeCloseTo(cx2, 1);
+    expect(darkRects[0]!.y).toBeCloseTo(cy2, 1);
 
     const p3 = palette3DOf(testTheme, doux);
-    const game3d = pickFree('3d');
-    const boxColors: (Color | undefined)[] = [];
+    const picked3d = pickFree('3d');
+    const cx3 = picked3d.slot.x / 2 + 0.5;
+    const cy3 = (picked3d.slot.z + 1) * HEIGHT;
+    const cz3 = (picked3d.slot.y / 2 + 0.5) * DEPTH;
+    const boxes: { x: number; y: number; z: number; color: Color | undefined }[] = [];
+    const origins: [number, number, number][] = [[0, 0, 0]];
     const proxyGame: GameInstance = {
-      ...game3d,
+      ...picked3d.game,
       render3d(r3: Renderer3D) {
+        origins.length = 1;
+        origins[0] = [0, 0, 0];
         const proxy = new Proxy(r3, {
           get(target, prop) {
+            if (prop === 'push') {
+              return () => {
+                const [x, y, z] = origins[origins.length - 1]!;
+                origins.push([x, y, z]);
+                return target.push();
+              };
+            }
+            if (prop === 'pop') {
+              return () => {
+                origins.pop();
+                return target.pop();
+              };
+            }
+            if (prop === 'translate') {
+              return (dx: number, dy: number, dz: number) => {
+                const top = origins[origins.length - 1]!;
+                top[0] += dx;
+                top[1] += dy;
+                top[2] += dz;
+                return target.translate(dx, dy, dz);
+              };
+            }
             if (prop === 'box') {
               return (...args: Parameters<Renderer3D['box']>) => {
-                boxColors.push(args[6]);
+                const [x, y, z] = origins[origins.length - 1]!;
+                boxes.push({ x, y, z, color: args[6] });
                 return target.box(...args);
               };
             }
             return Reflect.get(target, prop);
           },
         });
-        game3d.render3d?.(proxy);
+        picked3d.game.render3d?.(proxy);
       },
     };
     createRecordingRenderer3D({ ...VIEW, level: 'high' }).record(proxyGame);
-    expect(boxColors.some((c) => sameRgb(c, p3.selectedLight!))).toBe(true);
-    expect(boxColors.some((c) => sameRgb(c, p3.frames.selected))).toBe(true);
+    const lightBoxes = boxes.filter((b) => sameRgb(b.color, p3.selectedLight!));
+    const darkBoxes = boxes.filter((b) => sameRgb(b.color, p3.frames.selected));
+    expect(lightBoxes).toHaveLength(4);
+    expect(darkBoxes).toHaveLength(12);
+    for (const box of [...lightBoxes, ...darkBoxes]) {
+      expect(box.x).toBeCloseTo(cx3, 3);
+      expect(box.y).toBeCloseTo(cy3, 3);
+      expect(box.z).toBeCloseTo(cz3, 3);
+    }
   });
 
   // WCAG luminance C=(max(L1,L2)+0.05)/(min(L1,L2)+0.05); lit 3D est. uses ACES filmic x*(2.51x+0.03)/(x*(2.43x+0.59)+0.14).

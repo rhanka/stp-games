@@ -41,6 +41,7 @@ export interface PaletteSpec {
   readonly shadow: Color;
   readonly face: Color;
   readonly faceBlocked: Color;
+  readonly freeInkGround?: Color;
   readonly edge: Color;
   readonly edgeBlocked: Color;
   readonly joint: Color;
@@ -157,7 +158,7 @@ export function palette3DOf(theme: Theme, skin?: TileSkin): Palette {
 function createSkinPalette(theme: Theme, lit3d: boolean, skin: TileSkin): Palette {
   const spec = lit3d ? (skin.lit ?? skin.day) : theme.dark ? skin.evening : skin.day;
   const { face, faceBlocked, end, pale } = spec;
-  const strong = (color: Color) => standOut(color, faceBlocked, end, lit3d ? 3.3 : 3.15);
+  const strong = (color: Color) => standOut(color, spec.freeInkGround ?? faceBlocked, end, lit3d ? 3.3 : 3.15);
   const inks: Record<Ink, Color> = {
     blue: strong(spec.inks.blue),
     orange: strong(spec.inks.orange),
@@ -173,8 +174,9 @@ function createSkinPalette(theme: Theme, lit3d: boolean, skin: TileSkin): Palett
     dot: end,
     face,
   };
+  const blockedMin = lit3d ? BLOCKED_INK + (spec.freeInkGround ? 0.45 : 0.3) : BLOCKED_INK;
   const faded = Object.fromEntries(Object.entries(inks).map(([ink, color]) =>
-    [ink, standOut(mix(color, faceBlocked, 0.22), faceBlocked, end, lit3d ? BLOCKED_INK + 0.3 : BLOCKED_INK)])) as Record<Ink, Color>;
+    [ink, standOut(mix(color, faceBlocked, 0.22), faceBlocked, end, blockedMin)])) as Record<Ink, Color>;
   const selected = standOut(spec.frames.selected, face, end, 3.5);
   return {
     table: spec.table,
@@ -288,6 +290,8 @@ const sparkOpts: { rotation: number } = { rotation: 0 };
 const ringOpts: RectOptions = { stroke: 3 };
 const cursorOuterOpts: RectOptions = { radius: 10, stroke: 6 };
 const cursorInnerOpts: RectOptions = { radius: 9, stroke: 3.5 };
+const cursorDoubleOuterOpts: { radius: number; stroke: number } = { radius: 10, stroke: 6 };
+const cursorDoubleInnerOpts: { radius: number; stroke: number } = { radius: 9, stroke: 3.5 };
 const labelTextOpts = { align: 'left', weight: 'bold' } as const;
 const measureBoldOpts = { weight: 'bold' } as const;
 const trayOuterOpts: RectOptions = { radius: 8 };
@@ -524,7 +528,7 @@ export function drawOver(r: Renderer, scene: Scene): void {
   }
   if (cursor?.type === 'tile' && round.board.slotOf[cursor.tile] >= 0) {
     const at = motion.pose(cursor.tile, cursor.tile === round.selected, round.hint?.includes(cursor.tile) ?? false, r.reducedMotion, spot);
-    drawCursor(r, faceAt(frame, at.x, at.y, at.z));
+    drawCursor(r, faceAt(frame, at.x, at.y, at.z), cursor.tile === round.selected && c.selectedLight !== undefined);
   }
   const { plan } = frame;
   const size = plan.wide ? Math.max(14, 12.2 / (r.pixels ?? plan.pixels)) : 14;
@@ -553,9 +557,19 @@ function drawTable2D(r: Renderer, c: Palette, frame: Frame): void {
 }
 
 /** Outside of the tile, so that it hides neither its drawing nor its frame. */
-function drawCursor(r: Renderer, { x, y, width, height }: Rect): void {
-  r.rect(x - 5, y - 5, width + 10, height + 10, r.theme.background, cursorOuterOpts);
-  r.rect(x - 4, y - 4, width + 8, height + 8, r.theme.text, cursorInnerOpts);
+function drawCursor(r: Renderer, { x, y, width, height }: Rect, doubleFrame = false): void {
+  if (!doubleFrame) {
+    r.rect(x - 5, y - 5, width + 10, height + 10, r.theme.background, cursorOuterOpts);
+    r.rect(x - 4, y - 4, width + 8, height + 8, r.theme.text, cursorInnerOpts);
+    return;
+  }
+  const band = width * 0.034;
+  const halo = band + 6;
+  const line = halo - 1.25;
+  cursorDoubleOuterOpts.radius = 10 + band;
+  cursorDoubleInnerOpts.radius = 9 + band;
+  r.rect(x - halo, y - halo, width + 2 * halo, height + 2 * halo, r.theme.background, cursorDoubleOuterOpts);
+  r.rect(x - line, y - line, width + 2 * line, height + 2 * line, r.theme.text, cursorDoubleInnerOpts);
 }
 
 const isUseful = (button: Button, { history }: Board) => button !== 'undo' || history.length > 0;

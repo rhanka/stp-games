@@ -190,11 +190,17 @@ interface StillEntry {
   readonly draw: (sub: Renderer3D) => void;
 }
 
+interface SharedPart {
+  readonly entry: StillEntry;
+  readonly marks: readonly Mark[];
+}
+
 interface CoinUse {
   readonly x: number;
   readonly y: number;
   readonly r: number;
   readonly entry: StillEntry;
+  readonly marks: readonly Mark[];
 }
 
 interface StalkUse {
@@ -204,6 +210,7 @@ interface StalkUse {
   readonly h: number;
   readonly turn: number;
   readonly entry: StillEntry;
+  readonly marks: readonly Mark[];
 }
 
 interface FacePlan {
@@ -333,7 +340,7 @@ function extractCoins(
   half: number,
   inks: Readonly<Record<Ink, Color>>,
   level: Level,
-  shared: Map<string, StillEntry>,
+  shared: Map<string, SharedPart>,
 ): { coins: CoinUse[]; extras: Mark[] } | null {
   const groups = new Map<string, Mark[]>();
   for (const m of marks) {
@@ -353,13 +360,13 @@ function extractCoins(
     const bead = group.find((m) => m.shape === 'ring' && m.d === 2 && m.ink === 'pale');
     if (group.length === 6 && base?.shape === 'disc' && rim?.shape === 'ring' && core?.shape === 'bar' && bars1 === 2 && bead) {
       const name = `coin:${rim.ink}:${core.ink}`;
-      let entry = shared.get(name);
-      if (!entry) {
+      let part = shared.get(name);
+      if (!part) {
         const normalized = normalizeCoin(group, base.r);
-        entry = { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) };
-        shared.set(name, entry);
+        part = { entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) }, marks: normalized };
+        shared.set(name, part);
       }
-      coins.push({ x: base.x, y: base.y, r: base.r, entry });
+      coins.push({ x: base.x, y: base.y, r: base.r, entry: part.entry, marks: part.marks });
     } else if (group.every((m) => m.shape === 'disc' || m.shape === 'bar')) {
       for (const m of group) extras.push(m);
     } else {
@@ -374,7 +381,7 @@ function extractStalks(
   half: number,
   inks: Readonly<Record<Ink, Color>>,
   level: Level,
-  shared: Map<string, StillEntry>,
+  shared: Map<string, SharedPart>,
 ): StalkUse[] | null {
   const anchors = marks.filter((m): m is Extract<Mark, { shape: 'bar' }> => m.shape === 'bar' && m.d === 0 && m.ink === 'ink');
   if (anchors.length === 0 || marks.length !== anchors.length * 8) return null;
@@ -413,8 +420,8 @@ function extractStalks(
     const node = group.find((m) => m.d === 2 && m.ink !== 'pale');
     if (!shaft || !node) return null;
     const name = `stalk:${shaft.ink}:${node.ink}`;
-    let entry = shared.get(name);
-    if (!entry) {
+    let part = shared.get(name);
+    if (!part) {
       const cos = Math.cos(a.turn);
       const sin = Math.sin(a.turn);
       const normalized: Mark[] = group.map((m) => {
@@ -423,10 +430,10 @@ function extractStalks(
         const dy = bar.y - a.y;
         return { ...bar, x: (dx * cos + dy * sin) / sw, y: (-dx * sin + dy * cos) / sh, w: bar.w / sw, h: bar.h / sh, turn: 0 };
       });
-      entry = { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) };
-      shared.set(name, entry);
+      part = { entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) }, marks: normalized };
+      shared.set(name, part);
     }
-    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry });
+    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry: part.entry, marks: part.marks });
   }
   return stalks;
 }
@@ -437,7 +444,7 @@ function buildFacePlan(
   inks: Readonly<Record<Ink, Color>>,
   inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
-  shared: Map<string, StillEntry>,
+  shared: Map<string, SharedPart>,
 ): FacePlan {
   const marks = sortedMarksOf(kind);
   if (kind.startsWith('galet-') && kind !== 'galet-1') {
@@ -529,7 +536,7 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
   let shadowTick = 0;
   const spot: Spot = { x: 0, y: 0, z: 0 };
   const faceCache = new Map<Kind, FacePlan>();
-  const sharedModels = new Map<string, StillEntry>();
+  const sharedModels = new Map<string, SharedPart>();
 
   const planOf = (kind: Kind): FacePlan => {
     let plan = faceCache.get(kind);
@@ -602,6 +609,11 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
       // While a tile comes down, those under it are seen, and it has no shadow on them yet.
       let falling = false;
       if (!still) for (const s of sight) if (motion.moves(s.tile)) { falling = true; break; }
+      const separateBlocked = Boolean(activeSkin?.day.freeInkGround);
+      const blockedStatic: BlockedFaceDraw[] = [];
+      const blockedDyn: BlockedFaceDraw[] = [];
+      let dynTileIds = '';
+      let dynKey = '';
       for (const { tile, slotZ, free, face, body } of sight) {
         const moves = !still && motion.moves(tile);
         if (!body && !falling) continue;
@@ -616,6 +628,20 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
         const zAdj = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
         const tilt = style === 'selected' ? SELECT_TILT : 0;
         const glow = style === 'selected' ? 0.16 : style === 'pressed' || style === 'hinted' ? 0.1 : style === 'marked' ? 0.08 : 0;
+        const separate = separateBlocked && !free && (face || falling);
+        if (separate) {
+          const slot = board.layout.slots[board.slotOf[tile]];
+          const item: BlockedFaceDraw = { kind: board.kinds[tile], x, y, z, zAdj, glow };
+          if (style === 'blocked' && !falling && x === slot.x && y === slot.y && z === slot.z) {
+            blockedStatic.push(item);
+          } else {
+            blockedDyn.push(item);
+            dynTileIds += `${tile},`;
+            if (!(style === 'marked' && !falling && x === slot.x && y === slot.y && z === slot.z)) {
+              dynKey += `${tile}:${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)};`;
+            }
+          }
+        }
         drawTile(
           r3,
           bodyColors,
@@ -634,6 +660,23 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
           stillState,
           drawFreeBody,
           drawBlockedBody,
+          separate,
+        );
+      }
+      if (blockedStatic.length > 0) {
+        r3.still(
+          'faces:blocked',
+          bake,
+          (sub) => drawBlockedFacesBatch(sub, blockedStatic, planOf, half, bodyColors.inksBlocked, level!, false),
+          `${stillState}:b:${board.version}:${dynTileIds}`,
+        );
+      }
+      if (blockedDyn.length > 0) {
+        r3.still(
+          'faces:blocked-dyn',
+          bake,
+          (sub) => drawBlockedFacesBatch(sub, blockedDyn, planOf, half, bodyColors.inksBlocked, level!, true),
+          `${stillState}:bd:${board.version}:${dynTileIds}:${dynKey}`,
         );
       }
 
@@ -688,6 +731,56 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
   };
 }
 
+interface BlockedFaceDraw {
+  readonly kind: Kind;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly zAdj: number;
+  readonly glow: number;
+}
+
+/** Bakes blocked tile faces (coins, stalks, extras, and full faces) with `inksBlocked` in one draw call. */
+function drawBlockedFacesBatch(
+  sub: Renderer3D,
+  items: readonly BlockedFaceDraw[],
+  planOf: (kind: Kind) => FacePlan,
+  half: number,
+  inksBlocked: Readonly<Record<Ink, Color>>,
+  level: Level,
+  withGlow: boolean,
+): void {
+  for (const item of items) {
+    const plan = planOf(item.kind);
+    sub.push();
+    sub.translate(item.x / 2 + 0.5, (item.z + item.zAdj + 1) * HEIGHT, (item.y / 2 + 0.5) * DEPTH);
+    if (withGlow && item.glow > 0) sub.glow(item.glow);
+    if (plan.coins) {
+      for (const coin of plan.coins) {
+        sub.push();
+        sub.translate(coin.x * half, 0, coin.y * half);
+        sub.scale(coin.r, 1, coin.r);
+        drawMarksBatch(sub, coin.marks, half, inksBlocked, level, true);
+        sub.pop();
+      }
+      if (plan.extras) for (const mark of plan.extras) drawExtraMark(sub, mark, half, inksBlocked);
+    } else if (plan.stalks) {
+      for (const stalk of plan.stalks) {
+        sub.push();
+        sub.translate(stalk.x * half, 0, stalk.y * half);
+        sub.rotateY(-stalk.turn);
+        sub.scale(stalk.w, 1, stalk.h);
+        drawMarksBatch(sub, stalk.marks, half, inksBlocked, level, true);
+        sub.pop();
+      }
+    } else {
+      drawMarksBatch(sub, sortedMarksOf(item.kind), half, inksBlocked, level);
+    }
+    if (withGlow && item.glow > 0) sub.glow(0);
+    sub.pop();
+  }
+}
+
 /** Origin of the tile group sits at the centre of the top rim plane (y = 0). */
 function drawTile(
   r3: Renderer3D,
@@ -707,6 +800,7 @@ function drawTile(
   stillState: string,
   drawFreeBody: (sub: Renderer3D) => void,
   drawBlockedBody: (sub: Renderer3D) => void,
+  skipMarks = false,
 ): void {
   r3.push();
   r3.translate(x / 2 + 0.5, (z + 1) * HEIGHT, (y / 2 + 0.5) * DEPTH);
@@ -718,27 +812,29 @@ function drawTile(
   r3.still(free ? 'tile:free' : 'tile:blocked', bake, free ? drawFreeBody : drawBlockedBody, stillState);
 
   if (face) {
-    if (plan.coins) {
-      for (const coin of plan.coins) {
-        r3.push();
-        r3.translate(coin.x * half, 0, coin.y * half);
-        r3.scale(coin.r, 1, coin.r);
-        r3.still(coin.entry.name, bake, coin.entry.draw, stillState);
-        r3.pop();
+    if (!skipMarks) {
+      if (plan.coins) {
+        for (const coin of plan.coins) {
+          r3.push();
+          r3.translate(coin.x * half, 0, coin.y * half);
+          r3.scale(coin.r, 1, coin.r);
+          r3.still(coin.entry.name, bake, coin.entry.draw, stillState);
+          r3.pop();
+        }
+        if (plan.extras) for (const mark of plan.extras) drawExtraMark(r3, mark, half, c.inks);
+      } else if (plan.stalks) {
+        for (const stalk of plan.stalks) {
+          r3.push();
+          r3.translate(stalk.x * half, 0, stalk.y * half);
+          r3.rotateY(-stalk.turn);
+          r3.scale(stalk.w, 1, stalk.h);
+          r3.still(stalk.entry.name, bake, stalk.entry.draw, stillState);
+          r3.pop();
+        }
+      } else {
+        const entry = !free && plan.blockedEntry ? plan.blockedEntry : plan.entry!;
+        r3.still(entry.name, bake, entry.draw, stillState);
       }
-      if (plan.extras) for (const mark of plan.extras) drawExtraMark(r3, mark, half, c.inks);
-    } else if (plan.stalks) {
-      for (const stalk of plan.stalks) {
-        r3.push();
-        r3.translate(stalk.x * half, 0, stalk.y * half);
-        r3.rotateY(-stalk.turn);
-        r3.scale(stalk.w, 1, stalk.h);
-        r3.still(stalk.entry.name, bake, stalk.entry.draw, stillState);
-        r3.pop();
-      }
-    } else {
-      const entry = !free && plan.blockedEntry ? plan.blockedEntry : plan.entry!;
-      r3.still(entry.name, bake, entry.draw, stillState);
     }
 
     if (style !== 'blocked' && style !== 'free') {
