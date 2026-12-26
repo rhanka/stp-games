@@ -1,0 +1,9 @@
+import type { GameLook } from '../../core/look';
+
+export const look: GameLook = {
+  ages: ['7-10', '11-14', '15'],
+  since: '0.2.146',
+  on: '2026-12-26',
+  band: '#5e3418',
+  effects: true,
+};
