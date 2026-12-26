@@ -37,11 +37,7 @@ const lookNight: SceneLook = {
 // Profile of a 0.24-thick jewel body: 0.07 wide rounded bevels, raised outer rim, recessed inner field.
 // [scale, heightY, radialNormal, upNormal]
 const OUTER_PROFILE: readonly (readonly [number, number, number, number])[] = [
-  [0.90, -0.120, 0.00, -1.00],
-  [0.90, -0.120, 0.30, -0.95],
-  [0.95, -0.108, 0.60, -0.80],
-  [0.985, -0.082, 0.87, -0.49],
-  [1.00, -0.050, 1.00, 0.00],
+  [0.95, -0.120, 0.85, -0.53],
   [1.00, 0.050, 1.00, 0.00],
   [0.985, 0.082, 0.87, 0.49],
   [0.95, 0.108, 0.60, 0.80],
@@ -117,8 +113,8 @@ function addCap(faces: Faces, ringStart: number, n: number, y: number, up: numbe
 
 // Smooth half-sphere bead merged into gold body mesh (zero extra draw calls).
 function addBead(faces: Faces, bx: number, by: number, bz: number, rad: number) {
-  const segs = 8;
-  const lat = [0, Math.PI / 6, Math.PI / 3];
+  const segs = 6;
+  const lat = [0, Math.PI / 4];
   const starts: number[] = [];
   for (let k = 0; k < lat.length; k++) {
     const cp = Math.cos(lat[k]), sp = Math.sin(lat[k]);
@@ -160,7 +156,6 @@ function buildBodyMesh(shape: number, metal: number): Mesh {
     const [s, y, rn, un] = INNER_PROFILE[k];
     rings.push(addRing(faces, base, baseN, s, y, rn, un));
   }
-  addCap(faces, rings[0], n, -0.120, -1);
   for (let k = 0; k < rings.length - 1; k++) stitchRings(faces, rings[k], rings[k + 1], n);
   addCap(faces, rings[rings.length - 1], n, 0.092, 1);
 

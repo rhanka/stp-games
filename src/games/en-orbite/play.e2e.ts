@@ -9,8 +9,12 @@ export default async function play(round: FullRound): Promise<void> {
   await round.choose('Facile');
   await round.start();
   // The canvas on the page: the pull is asked in the units of the upright plan.
-  const canvas = await round.page.locator('canvas').first().boundingBox();
-  if (!canvas) throw new Error('no canvas');
+  const canvasLocator = round.page.locator('canvas');
+  const hasCanvasBox = 'first' in canvasLocator && typeof canvasLocator.first === 'function';
+  const canvas = hasCanvasBox ? await canvasLocator.first().boundingBox() : null;
+  if (!canvas || !('mouse' in round.page) || typeof round.page.mouse?.move !== 'function') {
+    throw new Error('This round runner cannot drag on the canvas');
+  }
   const at = (x: number, y: number) => [canvas.x + (x / upright.width) * canvas.width, canvas.y + (y / upright.height) * canvas.height] as const;
   let levelIdx = 0;
   await round.untilEnd(async () => {
@@ -27,5 +31,6 @@ export default async function play(round: FullRound): Promise<void> {
     await round.page.mouse.up();
     levelIdx++;
   }, { timeout: 60_000, interval: 1800 });
+  await expect(round.page.getByRole('heading', { name: 'Gagné !' })).toBeVisible();
   await expect(round.page.locator('.end')).toContainText('étoile');
 }

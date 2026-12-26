@@ -37,17 +37,17 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   const { width: W, height: H } = shape;
   if (W < 540) {
     // 4:3 (W = 480) down to 6:5 (W = 432): buttons in a bottom row, counters stacked on the right.
-    const pad = 10, gap = 8, bh = 44;
+    const pad = 8, gap = 8, bh = 44;
     const bw = Math.floor((W - pad * 2 - gap * 2) / 3);
     const rowW = bw * 3 + gap * 2;
     const rowX = (W - rowW) / 2;
     const rowY = H - pad - bh;
-    const side = Math.min(280, W - 144, rowY - 26);
-    const bx = 14, by = 14;
+    const side = Math.min(290, W - 144, rowY - 18);
+    const bx = 14, by = 10;
     const rx = bx + side + 14;
     const rw = W - rx - pad;
     const trayH = 56, edgeH = 88, midGap = 12;
-    const trayY = rowY - 12 - trayH;
+    const trayY = rowY - 10 - trayH;
     const edgeY = trayY - midGap - edgeH;
     const buttons: Record<ButtonId, Rect> = {
       undo: { x: rowX, y: rowY, width: bw, height: bh },
@@ -62,12 +62,12 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       buttons,
     };
   }
-  const side = W >= 680 ? 304 : W >= 638 ? 323 : 308;
-  const bx = W >= 680 ? 232 : W >= 638 ? 225 : W >= 540 ? 136 : 104;
+  const side = W >= 680 ? 304 : W >= 644 ? 332 : W >= 638 ? 323 : 320;
+  const bx = W >= 680 ? 232 : W >= 644 ? 186 : W >= 638 ? 225 : W >= 540 ? 136 : 104;
   const by = (H - side) / 2;
   const lx = 12, lw = Math.min(148, Math.max(92, bx - 22)), ly = 210, lh = 88;
-  const margin = W >= 680 ? 12 : W >= 638 ? 5 : 8;
-  const rx = bx + side + margin, rw = Math.max(W >= 638 ? 80 : 88, W - rx - margin);
+  const margin = W >= 680 ? 12 : W >= 644 ? 16 : W >= 638 ? 5 : 8;
+  const rx = bx + side + margin, rw = Math.max(W >= 638 && W < 644 ? 80 : 88, W - rx - margin);
   const trayH = 56, bh = 52, gap = 10, midGap = 12;
   // Keep right tray clear below the top-right help button while leaving room for all three buttons.
   const maxTrayY = H - 12 - (3 * bh + 2 * gap) - midGap - trayH;

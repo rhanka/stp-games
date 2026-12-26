@@ -55,5 +55,5 @@ export default async function play(round: FullRound): Promise<void> {
     const firstWord = entry.text.split(' ')[0];
     return endText.includes(entry.text) && endText.includes(firstWord);
   });
-  expect(hasSentence).toBe(true);
+  if (!hasSentence) throw new Error(`Expected a known French sentence in end message, got: ${endText}`);
 }

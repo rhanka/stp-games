@@ -69,7 +69,7 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   }
   if (W >= 620) {
     // 568x320 (W=639, px=0.889) and 1280x720 (W=649.7, px=1.933): keep 44 CSS px buttons below status.
-    const side = 320;
+    const side = 336;
     const bx = W - side - 12;
     const by = (H - side) / 2;
     const bh = 49.5;

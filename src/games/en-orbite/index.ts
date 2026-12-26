@@ -660,7 +660,6 @@ const game: GameModule = {
     rules: texts.rules,
     players: 1,
     hands: 'one',
-    educational: true,
     categories: ['adresse', 'reflexion'],
     energy: 'calm',
     view: VIEW,

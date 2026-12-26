@@ -202,19 +202,24 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       buttons,
     };
   }
-  if (W >= 520) {
-    // 16:10 tablet/desktop (1280 x 800 -> W = 576, pixels = 800/360): board below the message pill (> 51% of stage),
-    // counters and buttons stacked cleanly on the right.
-    const top = Math.max(88, shape.over.left + 8);
-    const rw = 122;
-    const rx = W - rw - 12;
-    const availW = rx - 28;
+  if (W >= 472) {
+    // 16:10 tablet/desktop (1280 x 800 -> W = 582.7) and 4:3 tablet (1024 x 768 -> W = 483.9):
+    // board below the message pill, counters and buttons stacked cleanly on the right.
+    const spacious = W >= 520;
+    const top = Math.max(spacious ? 88 : 80, shape.over.left + 8);
+    const rw = spacious ? 122 : 98;
+    const right = spacious ? 12 : 6;
+    const left = spacious ? 16 : 10;
+    const gap = spacious ? 12 : 10;
+    const rx = W - rw - right;
+    const availW = rx - gap - left;
     const availH = H - top - 10;
     const bh = Math.min(availH, (availW * MAP_W) / MAP_H);
     const bw = (bh * MAP_H) / MAP_W;
-    const bx = 16 + (availW - bw) / 2;
+    const bx = left + (availW - bw) / 2;
     const by = top + (availH - bh) / 2;
-    const info: Rect = { x: rx, y: top, width: rw, height: 128 };
+    const infoTop = spacious ? top : Math.max(78, shape.over.right + 8);
+    const info: Rect = { x: rx, y: infoTop, width: rw, height: Math.min(128, 218 - infoTop) };
     const buttons: Record<ButtonId, Rect> = {
       hint: { x: rx, y: 228, width: rw, height: 54 },
       reset: { x: rx, y: 294, width: rw, height: 54 },

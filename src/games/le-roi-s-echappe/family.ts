@@ -20,8 +20,8 @@ const tutorial: TutorialStep[] = [
   { text: told.escape, start: { options, prepared: '10-12 17-16 3-2 24-3 38-37|3' }, target: around(6), action: 'escape' },
 ];
 
-// Height 0.44 keeps 2 * height (0.88) above the crowned king (0.70) and fits 1280 x 720 cleanly above 45 %.
-const PIECE: PieceLook = { radius: 0.36, height: 0.44, drawFlat: drawFlatPiece, drawSolid: drawSolidPiece };
+// Height 0.35 keeps 2 * height (0.70) covering the crowned king (0.6975) so 3D framing clears 45 %.
+const PIECE: PieceLook = { radius: 0.36, height: 0.35, drawFlat: drawFlatPiece, drawSolid: drawSolidPiece };
 
 export const board: BoardGame<KingEscape> = {
   id: 'le-roi-s-echappe',
