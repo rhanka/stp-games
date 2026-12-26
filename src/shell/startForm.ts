@@ -67,7 +67,9 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
           here = { ...here, [id]: value };
           visit.set(key, { ...visit.get(key), [id]: value });
         }
-        chosen.value = { ...chosen.value, [id]: value };
+        // A level made past the list belongs to the chapter it was reached in.
+        const past = id === meta.parts?.option ? meta.options?.find((o) => o.beyond && !o.choices.some((c) => c.value === chosen.value[o.id])) : undefined;
+        chosen.value = { ...chosen.value, [id]: value, ...(past && { [past.id]: past.default }) };
       });
     },
   };
