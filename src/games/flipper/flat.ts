@@ -3,7 +3,7 @@
  * that it can be played before anybody draws it. Places in units of the table. See section 3.3 of docs/PINBALL.md.
  */
 import type { Color } from '../../gl/types';
-import { hex, Painter } from './kit';
+import { Painter } from './kit';
 import type { Flipper } from './physics';
 import type { TableView } from './scenes/types';
 import type { Place } from './tables/types';
@@ -72,6 +72,13 @@ export function placing() {
     return placed;
   };
 }
+/** Tools that a table uses to draw its flat view, passed by the late file so they stay out of the main script. */
+export interface FlatTools {
+  readonly traced: typeof traced;
+  readonly shape: typeof shape;
+  readonly placing: typeof placing;
+}
+export const FLAT_TOOLS: FlatTools = { traced, shape, placing };
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
 export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'balls' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */
@@ -123,10 +130,3 @@ export interface FlatTable {
   /** Over the ball that comes down a ramp. */
   roofs?(b: Brush, view: FlatView): void;
 }
-
-/** For a table that nobody has drawn yet; the others change what they need. */
-export const PLAIN: FlatTable = {
-  far: hex('5f8fa8'), around: hex('cfd6d8'), floor: hex('f1e7cf'), ink: hex('2b2118'), frame: hex('4f3a2c'), trim: hex('dba94e'), shoulder: hex('7a5a44'),
-  wall: hex('8a6042'), target: hex('d98f2a'), drop: hex('a86f1c'), door: hex('8c49a3'), bumper: hex('c75a34'), bumperTop: hex('f7d9a8'), sling: hex('1f6f78'),
-  flipper: hex('2f63b8'), band: hex('fff4dc'), ramp: hex('3f86bd'), wire: hex('b8862f'), hole: hex('16202c'), spot: hex('f0cf62'), zone: hex('8fcfda'), trail: hex('ffb347'),
-};

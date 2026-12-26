@@ -52,7 +52,7 @@ it('gives each flipper its sound when it rises, not while it is held', () => {
 it('dives with the ball in the salon of the second table, and splashes for each arm that is pushed back', () => {
   const { table, sounds } = PARTS['vingt-mille-lieues'];
   const world = compile(table, 'classic');
-  const round = createRound(world, 3);
+  const round = createRound(world, 3, true);
   const { sim } = round;
   const heard: SoundEffect[] = [];
   const listen = createSounds({ sound: (effect) => heard.push(effect) }, round, (id) => world.byId[id]?.kind, sounds);
@@ -323,4 +323,77 @@ it('hears no hit in the whirl under the sea, the strongest of the zones', () => 
     listen();
     expect(play(0.25), `${x} ${z}`).toEqual([]);
   }
+});
+
+it('plays rising pickup notes on chains ×1 to ×5 even on own-sound parts, unless a step ends', () => {
+  const heard: { effect: SoundEffect; note?: number }[] = [];
+  const sim = { balls: [], flippers: [{ a: 0 }, { a: 0 }], events: [] as Partial<SimEvent>[] };
+  const events: RoundEvent[] = [];
+  const round = { sim, events, window: 4 } as unknown as Round;
+  const own = { station: 'whistle', gong: 'bell' } as const;
+  const listen = createSounds({ sound: (effect, _after, note) => heard.push({ effect, note }) }, round, () => 'target', own);
+  const fire = (story: RoundEvent[], simEvents: Partial<SimEvent>[] = []) => {
+    events.splice(0, Infinity, ...story);
+    sim.events.splice(0, Infinity, ...simEvents);
+    heard.length = 0;
+    listen();
+    return heard.map(({ effect, note }) => ({ effect, note: note ?? 0 }));
+  };
+  expect(fire([{ type: 'goal', id: 'plate', left: 1 }, { type: 'gain', id: 'plate', points: 2500, chain: 1 }])).toEqual([{ effect: 'pickup', note: 0 }]);
+  expect(fire([{ type: 'gain', id: 'station', points: 4000, chain: 2 }], [{ type: 'catch', id: 'station' }])).toEqual([{ effect: 'pickup', note: 2 }]);
+  expect(fire([{ type: 'gain', id: 'gong', points: 7500, chain: 3 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'pickup', note: 4 }]);
+  expect(fire([{ type: 'gain', id: 'station', points: 8000, chain: 4 }], [{ type: 'catch', id: 'station' }])).toEqual([{ effect: 'pickup', note: 6 }]);
+  expect(fire([{ type: 'gain', id: 'gong', points: 12500, chain: 5 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'pickup', note: 8 }]);
+  // Repeating ×5 does not replay the rising note.
+  expect(fire([{ type: 'gain', id: 'gong', points: 12500, chain: 5 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'bell', note: 0 }]);
+  // After the window expires, the next ×2 rises again unless a step completes.
+  round.window = 0;
+  expect(fire([])).toEqual([]);
+  round.window = 4;
+  expect(fire([{ type: 'gain', id: 'station', points: 4000, chain: 2 }, { type: 'step', step: 0 }], [{ type: 'catch', id: 'station' }])).toEqual([
+    { effect: 'step', note: 0 },
+  ]);
+  expect(fire([{ type: 'gain', id: 'gong', points: 7500, chain: 3 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'pickup', note: 4 }]);
+});
+
+it('plays the sounds of several balls, treasure, saved balls, waiting balls and collisions once each', () => {
+  const heard: { effect: SoundEffect; after?: number; note?: number; force?: number }[] = [];
+  const balls: { live: boolean; rail: null; hole: null; floor: number; x: number; z: number; r: number; vx: number; vz: number }[] = [];
+  const sim = { balls, flippers: [{ a: 0 }, { a: 0 }], events: [] as Partial<SimEvent>[], time: 0, rested: 0 };
+  const events: RoundEvent[] = [];
+  const state = { sim, events, aboard: false, loose: false, window: 0 };
+  const listen = createSounds(
+    { sound: (effect, after, note, force) => heard.push({ effect, after, note, force }) },
+    state as unknown as Round,
+    () => 'target',
+  );
+  const fire = (story: RoundEvent[] = []) => {
+    events.splice(0, Infinity, ...story);
+    heard.length = 0;
+    listen();
+    return [...heard];
+  };
+  state.aboard = true;
+  expect(fire().map((h) => h.effect)).toEqual(['crank']);
+  expect(fire()).toEqual([]);
+  state.aboard = false;
+  expect(fire([{ type: 'loose', balls: 2 }])).toEqual([
+    { effect: 'brass', after: 0, note: undefined, force: 1 },
+    { effect: 'bell', after: 0.12, note: undefined, force: undefined },
+    { effect: 'bell', after: 0.24, note: undefined, force: undefined },
+  ]);
+  const notes = [0, 1, 2, 3, 4, 5, 6].map(() => fire([{ type: 'treasure', id: 'plank' }])[0]);
+  expect(notes.map((h) => [h.effect, h.note])).toEqual([
+    ['bell', 0], ['bell', 1], ['bell', 2], ['bell', 3], ['bell', 4], ['bell', 5], ['bell', 5],
+  ]);
+  expect(fire([{ type: 'saved' }]).map((h) => h.effect)).toEqual(['spring']);
+  balls.push(
+    { live: true, rail: null, hole: null, floor: 0, x: 0, z: 10, r: 0.36, vx: 3, vz: 0 },
+    { live: true, rail: null, hole: null, floor: 0, x: 0.72, z: 10, r: 0.36, vx: -3, vz: 0 },
+  );
+  expect(fire().map((h) => [h.effect, h.force])).toEqual([['glass', 0.35]]);
+  sim.time = 0.1;
+  expect(fire()).toEqual([]);
+  sim.time = 0.3;
+  expect(fire().map((h) => [h.effect, h.force])).toEqual([['glass', 0.35]]);
 });

@@ -1,7 +1,7 @@
 /** Twenty Thousand Leagues Under the Seas seen from above: the chart of the depths, the ship beyond the arch, and what lives on the reef. */
 import { mix, withAlpha } from '../../../gl/color';
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, PLAIN } from '../flat';
+import type { Brush, FlatTable } from '../flat';
 import { hex, RAD, times } from '../kit';
 import { curve, radians, sincos } from '../physics';
 import type { Place } from '../tables/types';
@@ -18,7 +18,7 @@ const [SX, SZ, UX, UZ] = [0.2, -1.32, 0.963, 0.27];
 const onShip = (along: number, across: number): Place => [SX + along * UX - across * UZ, SZ + along * UZ + across * UX];
 
 /** Made once when a round opens. */
-export function twentyThousandLeaguesFlat(): FlatTable {
+export function twentyThousandLeaguesFlat(): Partial<FlatTable> {
   const [ink, shallow, water, deep, line, gold, foam, iron, light] = ['0a2430', '2a9296', '14697f', '0a2a50', '6cc4c4', 'e2b35a', 'dff6f2', '3f6b7a', 'ffc46a'].map(hex);
   const corals = ['ff6a5a', 'ffab45', 'ee5a9c', 'b57ae8'].map(hex);
   const [sand, blue] = ['cdb684', '0c3a5c'].map(hex);
@@ -57,7 +57,7 @@ export function twentyThousandLeaguesFlat(): FlatTable {
   };
 
   return {
-    ...PLAIN, far: hex('0f6076'), around: sand, floor: shallow, ink, frame: hex('12303c'), trim: hex('dba94e'), shoulder: hex('1b4354'), wall: hex('4c7a86'),
+    far: hex('0f6076'), around: sand, floor: shallow, ink, frame: hex('12303c'), trim: hex('dba94e'), shoulder: hex('1b4354'), wall: hex('4c7a86'),
     target: hex('ff8a6a'), drop: hex('c4513f'), door: hex('e6c3a4'), bumper: hex('3f6b7a'), bumperTop: hex('9fbcc5'), sling: hex('c4513f'), flipper: hex('f06a1f'), band: hex('fff0d8'),
     ramp: hex('6f9fb0'), wire: hex('a5dfe6'), hole: hex('041220'), zone: hex('bfe9e4'), trail: hex('8fe8f2'),
     carries: { rail: 'salon', back: 1 },

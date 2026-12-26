@@ -31,7 +31,7 @@ export interface Moment { readonly step: number; readonly told: boolean; readonl
  */
 export function tell(table: Table, viewOf: (round: Round) => View3D, see: (view: View3D, moment: Moment, round: Round) => void, level: LevelName = 'calm', last = LAST) {
   const world = compile(table, level);
-  const round = createRound(world, 3);
+  const round = createRound(world, 3, true); // plain round: the waiting ball disturbs the scripted crossing timing
   const view = viewOf(round);
   const { sim } = round;
   const bumpers = world.parts.filter(({ kind }) => kind === 'bumper');
