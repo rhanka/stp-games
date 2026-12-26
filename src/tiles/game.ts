@@ -249,6 +249,7 @@ export function createTileGame(game: TileGame): GameModule {
       answer = [];
       wants = false;
       pointed = null;
+      touched = -1;
       isWon = card = false;
       focus = null;
       look();
@@ -442,10 +443,7 @@ export function createTileGame(game: TileGame): GameModule {
       const result = rules.tap(state, cell, s.chosen);
       if (!result) {
         // Nothing there, and nothing chosen before: the tile is framed and the advice of the level comes back, rather than no answer.
-        if (game.cursor && s.chosen < 0) {
-          aim = cell;
-          isAimed = true;
-        }
+        if (game.cursor && s.chosen < 0) touched = cell;
         if (game.cursor && isPath && !s.lost && !pointed && !wants && s.chosen < 0) say(game.advice[level] ?? game.aim, game.aim);
         return;
       }
@@ -628,9 +626,12 @@ export function createTileGame(game: TileGame): GameModule {
     /** The tile under the arrow keys, for a game where they choose. */
     let aim = -1;
     let isAimed = false;
+    /** The empty tile under the last touch: framed until the next input, and never the tile of the arrow keys. */
+    let touched = -1;
 
     const input = (event: InputEvent) => {
       if (outcome.value || event.type === 'swipe') return;
+      if (event.type === 'action' || event.phase === 'down') touched = -1;
       if (event.type === 'action') {
         if (rules.pull && event.phase === 'down') {
           drag = null;
@@ -764,6 +765,7 @@ export function createTileGame(game: TileGame): GameModule {
         }
         if (pointed && queue.length === 0) drawPointer(r, eye, arrow, s.time);
         if (isAimed && aim >= 0) eye.outline(r, aim);
+        else if (touched >= 0 && queue.length === 0 && !pointed && !isWon && !s.lost) eye.outline(r, touched);
         drawHead(r, layout, { counted: game.counted, count, best, stars: starsNow() });
         if (card) drawCard(r, layout.card, layout.size, cardBoxes(layout), shared.solved[gained - 1], gained, focus, pressed);
         else if (!isWon) {
