@@ -158,12 +158,14 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
     };
     let chain = 0;
     let step = false;
+    let told = false;
     let freed = false;
     let gotTreasure = false;
     let back: SoundEffect | undefined;
     for (const e of events) {
       add(STORY[e.type]);
-      if (e.type === 'step' || e.type === 'told') step = true;
+      if (e.type === 'step') step = true;
+      else if (e.type === 'told') told = step = true;
       else if (e.type === 'loose') freed = true;
       else if (e.type === 'treasure') gotTreasure = true;
       else if (e.type === 'gain' && e.chain > chain) chain = e.chain;
@@ -180,6 +182,14 @@ export function createSounds({ sound: play, hold }: Pick<GameContext, 'sound' | 
       if (!matter) continue;
       const force = Math.max(kind === 'bumper' || (kind === 'sling' && speed > 3) ? STRIKES : 0, Number.isFinite(speed) ? Math.min(1, speed / HARD) : 1);
       if (passes(ball, force)) add(matter, force);
+    }
+    if (told) {
+      play('step');
+      play('bell', 0.12);
+      play('bell', 0.24);
+      if (back) play(back);
+      if (chain > lastChain) lastChain = chain;
+      return;
     }
     if (freed) {
       play('brass', 0, undefined, 1);
