@@ -437,13 +437,13 @@ export function createTileGame(game: TileGame): GameModule {
         ctx.sound?.('bump');
       }
     };
-    const tapCell = (cell: number) => {
+    const tapCell = (cell: number, byFinger = false) => {
       if (isWon) return;
       if (queue.length > 0) finish();
       const result = rules.tap(state, cell, s.chosen);
       if (!result) {
         // Nothing there, and nothing chosen before: the tile is framed and the advice of the level comes back, rather than no answer.
-        if (game.cursor && s.chosen < 0) touched = cell;
+        if (byFinger && game.cursor && s.chosen < 0) touched = cell;
         if (game.cursor && isPath && !s.lost && !pointed && !wants && s.chosen < 0) say(game.advice[level] ?? game.aim, game.aim);
         return;
       }
@@ -672,7 +672,7 @@ export function createTileGame(game: TileGame): GameModule {
         if (id && !drag) press(id);
         else if (drag && !drag.moved && Math.hypot(x - drag.x, y - drag.y) < SURE) {
           const cell = eye.pick(x, y);
-          if (cell >= 0) tapCell(cell);
+          if (cell >= 0) tapCell(cell, true);
           else s.chosen = -1;
         }
         drag = null;
@@ -765,7 +765,7 @@ export function createTileGame(game: TileGame): GameModule {
         }
         if (pointed && queue.length === 0) drawPointer(r, eye, arrow, s.time);
         if (isAimed && aim >= 0) eye.outline(r, aim);
-        else if (touched >= 0 && queue.length === 0 && !pointed && !isWon && !s.lost) eye.outline(r, touched);
+        else if (touched >= 0 && queue.length === 0 && !pointed && !wants && !isWon && !s.lost) eye.outline(r, touched);
         drawHead(r, layout, { counted: game.counted, count, best, stars: starsNow() });
         if (card) drawCard(r, layout.card, layout.size, cardBoxes(layout), shared.solved[gained - 1], gained, focus, pressed);
         else if (!isWon) {
