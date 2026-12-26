@@ -365,3 +365,37 @@ it('opens the tutorial in the view of the player, and keeps 2D when the scene is
   expect([solid.session.state.value.phase, in3D(solid)]).toEqual(['playing', false]);
   solid.stop();
 });
+
+it('goes on from saves with the same seed when 3D fails without an inner view', () => {
+  const seen: [string | undefined, number][] = [];
+  const saves = signal('turn 4');
+  const { module } = setup(['2d', '3d']);
+  let nextSeed = 0;
+  const session = createSession({
+    ...module,
+    create: (ctx) => {
+      seen.push([ctx.prepared, ctx.random()]);
+      return { ...module.create(ctx), saves };
+    },
+  }, { seed: () => ++nextSeed });
+  session.start({});
+  expect(openView(session, only2D)).toEqual({ renderer: 'flat', scene: false });
+  expect(seen).toEqual([[undefined, seen[0][1]], ['turn 4', seen[0][1]]]);
+});
+
+it('starts a tutorial step afresh from its own scene when 3D fails', () => {
+  const seen: (string | undefined)[] = [];
+  const saves = signal('turn 4');
+  const { module } = setup(['2d', '3d']);
+  const tutorial = createTutorial({
+    ...module,
+    meta: { ...module.meta, tutorial: [{ text: 'Un.', start: { prepared: 'step 1' } }, { text: 'Deux.' }] },
+    create: (ctx) => {
+      seen.push(ctx.prepared);
+      return { ...module.create(ctx), saves };
+    },
+  })!;
+  expect(openView(tutorial.session, only2D)).toEqual({ renderer: 'flat', scene: false });
+  expect(seen).toEqual(['step 1', 'step 1']);
+  tutorial.stop();
+});
