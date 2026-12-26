@@ -71,6 +71,8 @@ const ROOMS = {
   pens: ['enclos-a-calcul'],
   /** A travertine court for flanking stones. */
   sandwich: ['pris-en-sandwich'],
+  /** A tray of ivory and walnut word plaques. */
+  wordTray: ['quatre-familles-de-mots'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
