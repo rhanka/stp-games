@@ -2,8 +2,8 @@ import { test } from '@playwright/test';
 import { TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 
-/** Milliseconds of play. Without a player, three balls last about 40 s at the hard level; at the easy one, five balls last almost three minutes. */
-const ROUND = 200_000;
+/** Milliseconds of play. At the hard level three balls last about 40 s, plus up to 30 s for the final. */
+const ROUND = 230_000;
 /** Between two touches. */
 const EVERY = 350;
 
