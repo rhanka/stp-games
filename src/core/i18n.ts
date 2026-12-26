@@ -17,6 +17,10 @@ export function speak(chosen: Language) {
 /** The locale of dates, sizes and alphabetical order. */
 export const locale = () => ({ fr: 'fr-FR', en: 'en-GB' })[language];
 
+const numbers: Partial<Record<Language, Intl.NumberFormat>> = {};
+/** A number grouped by thousands: narrow no-break space in French, comma in English. */
+export const formatNumber = (value: number) => (numbers[language] ??= new Intl.NumberFormat(locale())).format(value);
+
 /**
  * The texts in the language of the page. A file ends with `export const texts = spoken({ fr, en });`. In a build, those of the shell come
  * in a file for each language, and the page loads one of them: src/shell/build/languages.ts looks for this very form.
