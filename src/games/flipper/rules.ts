@@ -120,7 +120,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
   const dt = level.pace / 60;
   const [worth, many, all, saver, care] = BY_LEVEL[levelName];
   const mult = plain ? 1 : worth;
-  const finalTotal = Math.ceil((FILM.final * 60) / level.pace);
+  const finalTotal = -Math.floor(-((FILM.final * 60) / level.pace));
   /** Solid parts that wait to appear, and groups of drop targets that wait to stand up again. */
   const waiting: { readonly ids: readonly string[]; wait: number; readonly group?: GroupDef }[] = [];
   let gust: { readonly ids: readonly string[]; readonly every: number; wait: number; n: number } | null = null;
@@ -341,7 +341,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     due = 0;
     finalLeft = 0;
     round.over = true;
-    sim.goals = [];
+    if (!plain) sim.goals = [];
     round.events.push({ type: 'over' });
   }
 
