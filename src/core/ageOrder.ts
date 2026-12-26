@@ -10,7 +10,7 @@ export const AGE_ORDER: Partial<Record<Age, readonly string[]>> = {
     'degringolade', 'grand-ressort', 'nuit-des-huit-bras', 'station-muette', 'gare-en-retard', 'theatre-des-ombres', 'flipper', 'echecs', 'poudre-d-escampette', 'avis-de-beau-temps', 'asteroides',
     'cascade', 'reversi', 'dames', 'demineur', 'cube', 'moulin', 'la-percee', 'le-morpion-gigogne', 'labyrinthe', 'quatre-cases-libres', 'cinq-fois-cinq',
     'le-grand-demenagement', 'doublons', 'les-quatre-escaliers', 'solitaire', 'aligne-4', 'sudoku', 'en-orbite', 'trois-qui-vont-ensemble', 'le-palet-glissant', 'rayon-de-lune', 'les-veilleuses',
-    'six-nombres', 'la-suite-en-chemin', 'bloc-qui-roule', 'taquin', 'mare', 'renard', 'les-toits-en-vue',
+    'six-nombres', 'la-suite-en-chemin', 'bloc-qui-roule', 'taquin', 'mare', 'renard', 'le-roi-s-echappe', 'les-toits-en-vue',
     // Beyond the first 24, behind "Tout voir".
     'mot-mystere', 'dernier-pion', 'caisses-au-quai', 'pyramide-de-treize', 'les-collines', 'le-code-des-coquillages', 'tableau-cache', 'les-bassins', 'envahisseurs',
     'serpent', 'un-chat-par-jardin', 'mahjong', 'sur-la-glace', 'balance-du-marche', 'chacun-sa-part',
