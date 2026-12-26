@@ -177,4 +177,9 @@ describe('mahjong tile drawings', () => {
     }
     expect(worst, pair).toBeLessThanOrEqual(0.78);
   });
+
+  it('keeps nombre-3 and nombre-5 clearly distinct at phone size (34 x 44 px)', () => {
+    const iou = greyIoU(paintGrey('nombre-3', 34, 44), paintGrey('nombre-5', 34, 44));
+    expect(iou, `nombre-3 vs nombre-5 (${iou.toFixed(3)})`).toBeLessThanOrEqual(0.72);
+  });
 });
