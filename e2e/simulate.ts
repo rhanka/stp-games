@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, STEP, tap as touch } from '../src/core/testing';
 import type { Happening } from './pace';
-import type { FullRound, PlayFullRound } from './play';
+import type { Direction, FullRound, PlayFullRound } from './play';
 import { playUntilEnd, RoundEnded } from './touch';
 
 type Shown = (() => string | null) & { textContent?(): Promise<string | null>; isVisible?(): Promise<boolean> };
@@ -98,6 +98,14 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
       if (ended()) throw new RoundEnded();
       happened.push({ at: played(), what: 'touch', text: '' });
       if (!drop(++touches)) touch(game!, x * width, y * height);
+      look(played());
+      sleep(LOOK);
+    },
+    swipe: async (direction: Direction) => {
+      sleep(busy);
+      if (ended()) throw new RoundEnded();
+      happened.push({ at: played(), what: 'touch', text: '' });
+      if (!drop(++touches)) game!.input({ type: 'swipe', direction });
       look(played());
       sleep(LOOK);
     },
