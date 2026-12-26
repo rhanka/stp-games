@@ -9,7 +9,7 @@ import { createLayout, createRound, deal, isFree, type Layout, play, type Reques
 import { createSounds } from './sounds';
 import { nameOf, texts } from './texts';
 import { choosePairs, type SetId } from './tiles';
-import { drawScene2D, LOOK_2D, type Scene } from './view';
+import { drawScene2D, LOOK_2D, type Scene, type TileSkin } from './view';
 import { createView3D, LOOK_3D } from './view3d';
 
 const meta: GameMeta = {
@@ -25,6 +25,7 @@ const meta: GameMeta = {
   energy: 'calm',
   view: VIEW,
   wide: { height: VIEW.height, paper: WIDE_PAPER },
+  skins: { option: 'decor', only: ['laque', 'doux'] },
   options: [
     {
       id: 'plateau',
@@ -37,6 +38,16 @@ const meta: GameMeta = {
       label: texts.options.tiles,
       choices: (['images', 'familles'] as const).map((id) => ({ value: id, label: texts.sets[id] })),
       default: 'images',
+    },
+    {
+      id: 'decor',
+      label: texts.options.decor,
+      choices: [
+        { value: 'salon', label: texts.decors.salon, ages: ['15'] },
+        { value: 'laque', label: texts.decors.laque, ages: ['11-14'] },
+        { value: 'doux', label: texts.decors.doux, ages: ['3-6', '7-10'] },
+      ],
+      default: 'salon',
     },
     {
       id: 'vue',
@@ -69,9 +80,10 @@ function create(ctx: GameContext): GameInstance {
   const searchRandom = createRandom(Math.floor(ctx.random() * 2 ** 32));
   const round = createRound(board);
   const solid = ctx.options.vue === '3d';
+  const skin = ctx.skin as TileSkin | undefined;
   let plan = planBoard({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
   let frame = fitBoard(layout.slots, solid ? LOOK_3D : LOOK_2D, plan);
-  const view3d = solid ? createView3D(frame) : null;
+  const view3d = solid ? createView3D(frame, skin) : null;
   const motion = new Motion(board, frame);
   const listen = createSounds(ctx.sound);
 
@@ -89,6 +101,7 @@ function create(ctx: GameContext): GameInstance {
   const scene: Scene = {
     round,
     motion,
+    skin,
     get frame() {
       return frame;
     },

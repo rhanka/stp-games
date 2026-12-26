@@ -2,14 +2,19 @@
 import { contrast, hex, mix, withAlpha } from '../../gl/color';
 import { BRASS, drawButton, drawUndo, inkOf, IVORY } from '../../gl/ivory';
 import type { Color, RectOptions, Renderer, Theme } from '../../gl/types';
+import type { Material } from '../../gl3d/materials';
+import type { Mood } from '../../gl3d/moods';
 import { STUFFS } from '../../gl3d/stuffs';
+import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { type Ink, type Mark, marksOf, outline, type Point2 } from './art';
 import {
   type Button, buttonRect, BUTTONS, type Cursor, faceAt, type Frame, type Look, paintingOrder, type Rect, sameTarget, type Target,
 } from './board';
 import type { Motion, Spot } from './motion';
 import { type Board, isFree, type Round } from './rules';
+import type { TableBounds } from './table3d';
 import { texts } from './texts';
+import { type Level, TILE_WIDTH, type TileShape } from './tileMesh';
 import type { Kind } from './tiles';
 
 export { contrast };
@@ -23,6 +28,55 @@ export interface Scene {
   readonly pressed: Target | null;
   /** Null as long as the keyboard is not used. */
   readonly cursor: Cursor | null;
+  /** Lazy age-specific look, or undefined for the default adult salon look. */
+  readonly skin?: TileSkin;
+}
+
+export interface PaletteSpec {
+  readonly table: Color;
+  readonly wood: Color;
+  readonly woodPlank: Color;
+  readonly trayRail: Color;
+  readonly brassLine: Color;
+  readonly shadow: Color;
+  readonly face: Color;
+  readonly faceBlocked: Color;
+  readonly edge: Color;
+  readonly edgeBlocked: Color;
+  readonly joint: Color;
+  readonly jointTrim?: Color;
+  readonly back: Color;
+  readonly backBlocked: Color;
+  readonly end: Color;
+  readonly pale: Color;
+  readonly inks: Readonly<Record<'blue' | 'orange' | 'red' | 'teal' | 'green' | 'gold' | 'purple' | 'pink' | 'brown', Color>>;
+  readonly frames: Readonly<{ free: Color; selected: Color; hinted: Color; marked: Color }>;
+  readonly spark: Color;
+}
+
+/** Declarative specification for an age-specific look loaded lazily from parts/<id>.ts. */
+export interface TileSkin {
+  readonly id: string;
+  readonly shape: TileShape;
+  readonly day: PaletteSpec;
+  readonly evening: PaletteSpec;
+  readonly lit?: PaletteSpec;
+  readonly faceMaterial: Material;
+  readonly backMaterial: Material;
+  readonly jointMaterial: Material;
+  readonly matMaterial: Material;
+  readonly railMaterial: Material;
+  readonly plankMaterial: Material;
+  readonly moodDay?: Mood;
+  readonly moodEvening?: Mood;
+  readonly lampColor?: Vec3;
+  readonly plankTones: readonly Color[];
+  readonly seamWood: Color;
+  readonly railBevelLight: Color;
+  readonly railInnerDark: Color;
+  readonly trimColor: Color;
+  readonly drawProps?: (sub: Renderer3D, bounds: TableBounds, dark: boolean, level: Level) => void;
+  readonly propShadows?: (r3: Renderer3D, bounds: TableBounds, dark: boolean) => void;
 }
 
 /** The tiles of the 2D view are flat, with a crisp two-layer bevel edge. */
@@ -43,6 +97,7 @@ export interface Palette {
   edge: Color;
   edgeBlocked: Color;
   joint: Color;
+  jointTrim?: Color;
   back: Color;
   backBlocked: Color;
   inks: Readonly<Record<Ink, Color>>;
@@ -76,19 +131,76 @@ export const frameWidth = (style: Style): number => FRAME_WIDTH[style];
 /** Least contrast of a drawing on a blocked tile. */
 export const BLOCKED_INK = 3.05;
 
-let lastPalette: { theme: Theme; palette: Palette } | null = null;
-let lastPalette3D: { theme: Theme; palette: Palette } | null = null;
+let lastPalette: { theme: Theme; skinId: string; palette: Palette } | null = null;
+let lastPalette3D: { theme: Theme; skinId: string; palette: Palette } | null = null;
 
-/** Mixed once for each theme (2D and plain unlit 3D). */
-export function paletteOf(theme: Theme): Palette {
-  if (lastPalette?.theme !== theme) lastPalette = { theme, palette: createPalette(theme, false) };
+/** Mixed once for each theme and look (2D and plain unlit 3D). */
+export function paletteOf(theme: Theme, skin?: TileSkin): Palette {
+  const skinId = skin?.id ?? 'salon';
+  if (lastPalette?.theme !== theme || lastPalette.skinId !== skinId) {
+    lastPalette = { theme, skinId, palette: skin ? createSkinPalette(theme, false, skin) : createPalette(theme, false) };
+  }
   return lastPalette.palette;
 }
 
-/** Physical daytime ivory and bamboo albedo for lit 3D rendering so evening lamplight never makes brown tiles. */
-export function palette3DOf(theme: Theme): Palette {
-  if (lastPalette3D?.theme !== theme) lastPalette3D = { theme, palette: createPalette(theme, true) };
+/** Physical daytime albedo for lit 3D rendering so evening lamplight never makes brown or muddy tiles. */
+export function palette3DOf(theme: Theme, skin?: TileSkin): Palette {
+  const skinId = skin?.id ?? 'salon';
+  if (lastPalette3D?.theme !== theme || lastPalette3D.skinId !== skinId) {
+    lastPalette3D = { theme, skinId, palette: skin ? createSkinPalette(theme, true, skin) : createPalette(theme, true) };
+  }
   return lastPalette3D.palette;
+}
+
+function createSkinPalette(theme: Theme, lit3d: boolean, skin: TileSkin): Palette {
+  const spec = lit3d ? (skin.lit ?? skin.day) : theme.dark ? skin.evening : skin.day;
+  const { face, faceBlocked, end, pale } = spec;
+  const strong = (color: Color) => standOut(color, faceBlocked, end, lit3d ? 3.3 : 3.15);
+  const inks: Record<Ink, Color> = {
+    blue: strong(spec.inks.blue),
+    orange: strong(spec.inks.orange),
+    red: strong(spec.inks.red),
+    teal: strong(spec.inks.teal),
+    green: strong(spec.inks.green),
+    gold: strong(spec.inks.gold),
+    purple: strong(spec.inks.purple),
+    pink: strong(spec.inks.pink),
+    brown: strong(spec.inks.brown),
+    ink: end,
+    pale,
+    dot: end,
+    face,
+  };
+  const faded = Object.fromEntries(Object.entries(inks).map(([ink, color]) =>
+    [ink, standOut(mix(color, faceBlocked, 0.22), faceBlocked, end, BLOCKED_INK)])) as Record<Ink, Color>;
+  const selected = standOut(spec.frames.selected, face, end, 3.5);
+  return {
+    table: spec.table,
+    wood: spec.wood,
+    woodPlank: spec.woodPlank,
+    trayRail: spec.trayRail,
+    brassLine: spec.brassLine,
+    shadow: spec.shadow,
+    face,
+    faceBlocked,
+    edge: spec.edge,
+    edgeBlocked: spec.edgeBlocked,
+    joint: spec.joint,
+    jointTrim: spec.jointTrim,
+    back: spec.back,
+    backBlocked: spec.backBlocked,
+    inks,
+    inksBlocked: { ...faded, face: faceBlocked, dot: end, pale: mix(faceBlocked, pale, 0.35) },
+    frames: {
+      blocked: faceBlocked,
+      free: standOut(spec.frames.free, faceBlocked, end, 3.25),
+      marked: standOut(spec.frames.marked, faceBlocked, end, 3.3),
+      pressed: selected,
+      hinted: standOut(spec.frames.hinted, faceBlocked, end, 3.2),
+      selected,
+    },
+    spark: spec.spark,
+  };
 }
 
 function createPalette(theme: Theme, lit3d: boolean): Palette {
@@ -259,7 +371,7 @@ export function drawArt(r: Renderer, kind: Kind, cx: number, cy: number, half: n
   for (let i = 0; i < marks.length; i++) drawMark(r, marks[i], cx, cy, scaled, inks[marks[i].ink]);
 }
 
-function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Style, free: boolean, at: Spot, size = 1): void {
+function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Style, free: boolean, at: Spot, size = 1, skin?: TileSkin): void {
   const zOffset = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
   const full = faceAt(frame, at.x, at.y, at.z + zOffset);
   const gap = frame.scale * 0.012;
@@ -268,12 +380,13 @@ function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Styl
   if (width < 1) return;
   const x = full.x + (full.width - width) / 2;
   const y = full.y + (full.height - height) / 2;
-  faceRectOpts.radius = width * 0.098;
+  faceRectOpts.radius = width * (skin ? skin.shape.planRadius / TILE_WIDTH : 0.098);
   const dx = frame.liftX * frame.scale * size;
   const dy = frame.liftY * frame.scale * size;
 
-  // Two-layer body: varnished back, recessed dark mortise joint, bevelled ivory face.
+  // Two-layer body: back, recessed joint (with optional brass trim line), bevelled face.
   r.rect(x - dx, y + dy, width, height, free ? c.back : c.backBlocked, faceRectOpts);
+  if (c.jointTrim) r.rect(x - dx * 0.72, y + dy * 0.72, width, height, c.jointTrim, faceRectOpts);
   r.rect(x - dx * 0.62, y + dy * 0.62, width, height, c.joint, faceRectOpts);
   r.rect(x - dx * 0.56, y + dy * 0.56, width, height, free ? c.edge : c.edgeBlocked, faceRectOpts);
   r.rect(x, y, width, height, free ? c.face : c.faceBlocked, faceRectOpts);
@@ -325,7 +438,7 @@ function drawShadow(r: Renderer, c: Palette, frame: Frame, at: Spot): void {
 }
 
 export function drawScene2D(r: Renderer, scene: Scene): void {
-  const c = paletteOf(r.theme);
+  const c = paletteOf(r.theme, scene.skin);
   const { round: { board, selected, hint }, motion, frame } = scene;
   const { slots } = board.layout;
   const still = r.reducedMotion;
@@ -350,14 +463,14 @@ export function drawScene2D(r: Renderer, scene: Scene): void {
   if (!still) {
     for (const leaving of motion.leaving) {
       const size = motion.flight(leaving, spot);
-      drawTile(r, c, frame, board.kinds[leaving.tile], 'free', true, spot, size);
+      drawTile(r, c, frame, board.kinds[leaving.tile], 'free', true, spot, size, scene.skin);
     }
   }
   drawOver(r, scene);
 
   function drawOne(tile: number) {
     const free = isFree(board, tile);
-    drawTile(r, c, frame, board.kinds[tile], styleOf(scene, tile, free), free, pose(tile));
+    drawTile(r, c, frame, board.kinds[tile], styleOf(scene, tile, free), free, pose(tile), 1, scene.skin);
   }
 }
 
@@ -366,7 +479,7 @@ export function drawScene2D(r: Renderer, scene: Scene): void {
 /** Sparkles, the answer to a tap on the table, the cursor and the buttons. */
 export function drawOver(r: Renderer, scene: Scene): void {
   const { round, motion, frame, cursor, pressed } = scene;
-  const c = paletteOf(r.theme);
+  const c = paletteOf(r.theme, scene.skin);
   if (!r.reducedMotion) {
     for (let i = 0; i < motion.leaving.length; i += 2) {
       const t = motion.sparkle(motion.leaving[i]);
