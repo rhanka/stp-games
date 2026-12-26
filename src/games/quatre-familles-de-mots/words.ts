@@ -228,7 +228,7 @@ export const BOARDS_FR: readonly BoardEntry[] = [
       // Traps: « Main » fits « Parties du corps » and « Chapeau » fits « Couvre-chefs »,
       // yet both are required to complete « Après "coup de" » because neither target family can trade back.
       { title: 'Après « coup de »', tier: 3, words: [w('Foudre'), w('Vent'), w('Main', [1]), w('Chapeau', [3])] },
-      { title: 'Parties du corps', tier: 0, words: [w('Bras'), w('Dos'), w('Pied'), w('Coude')] },
+      { title: 'Parties du corps', tier: 0, words: [w('Bras'), w('Dos'), w('Cheville'), w('Épaule')] },
       { title: 'Palindromes', tier: 2, words: [w('Kayak'), w('Radar'), w('Rotor'), w('Été')] },
       { title: 'Couvre-chefs', tier: 1, words: [w('Béret'), w('Feutre'), w('Canotier'), w('Panama')] },
     ],
@@ -495,7 +495,7 @@ export const BOARDS_EN: readonly BoardEntry[] = [
     id: 'en-m-7', level: 'moyen',
     families: [
       // Trap: « Onion » fits kitchen vegetables, yet completes things defined by rings.
-      { title: 'Have natural rings', tier: 0, words: [w('Bell'), w('Tree'), w('Onion', [1]), w('Saturn')] },
+      { title: 'Have rings', tier: 0, words: [w('Binder'), w('Tree'), w('Onion', [1]), w('Saturn')] },
       { title: 'Savoury greens', tier: 1, words: [w('Garlic'), w('Leek'), w('Celery'), w('Pea')] },
       { title: 'Theatre spaces', tier: 2, words: [w('Stage'), w('Box'), w('Stall'), w('Wings')] },
       { title: 'Soft quiet sounds', tier: 3, words: [w('Whisper'), w('Murmur'), w('Rustle'), w('Hum')] },
@@ -639,7 +639,7 @@ export const BOARDS_EN: readonly BoardEntry[] = [
       // yet both follow « paper » (paperback, papertrail) alongside « Weight » and « Clip ».
       { title: 'After « paper »', tier: 3, words: [w('Weight'), w('Trail', [2]), w('Clip'), w('Back', [1])] },
       { title: 'Parts of a book', tier: 0, words: [w('Spine'), w('Cover'), w('Page'), w('Index')] },
-      { title: 'Paths and tracks', tier: 1, words: [w('Lane'), w('Path'), w('Route'), w('Alley')] },
+      { title: 'Paths and tracks', tier: 1, words: [w('Lane'), w('Path'), w('Avenue'), w('Alley')] },
       { title: 'Woven fabrics', tier: 2, words: [w('Denim'), w('Felt'), w('Flannel'), w('Velvet')] },
     ],
   },
