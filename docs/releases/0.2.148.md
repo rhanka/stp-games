@@ -1,0 +1,3 @@
+What changes: Six nombres, un total (no. 62), a mental arithmetic game at a mountain-pass post office counter with brass weights, wooden tokens, a slate, 2D and 3D views, unlimited undo, exact shortest hints, and a five-total round.
+To see in the browser: open it from the catalogue, play easy/medium/hard in 3D and 2D, try day and evening themes, drag and tap stones, check disabled subtraction/division buttons, toggle the timer, use Hint and Undo, and test the four screen sizes.
+Saved data: stp-games.six-nombres keeps the round in progress (seed, level, timer choice, completed scores, and step history); the shell results store keeps the best score out of 50 per level on this device.
