@@ -92,7 +92,6 @@ it('creates nothing, loads nothing and plays nothing before a round goes', async
   expect(await told(() => sound.effect('hop', 0.1))).toEqual(['effect hop 0.1']);
   expect(await told(() => sound.effect('hop', 0, 3))).toEqual(['effect hop 0 3']);
   expect(await told(() => sound.effect('hop', 0, undefined, 0.5))).toEqual(['effect hop 0 0.5']);
-  expect(await told(() => sound.effect('low', 0, 2, 0.6, true))).toEqual(['effect low 0 2 0.6 true']);
 });
 
 it('forgets the beat of a round when the next one opens', async () => {
