@@ -18,7 +18,7 @@ import { AXES, FIGURES } from './odyssey.paint';
 const [drawnByHand] = Object.values(import.meta.glob<{ FIGURES: Record<string, unknown[]>; coded(shape: unknown): string }>('../../../../docs/design/pinball/figures.mjs', { eager: true }));
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
-  const round = createRound(compile(table, level), 3);
+  const round = createRound(compile(table, level), 3, true); // plain round: teleporting onto the ship skips the plank that frees the waiting ball
   const view = solidView(round);
   round.save = 99;
   const step = (times = 1) => {

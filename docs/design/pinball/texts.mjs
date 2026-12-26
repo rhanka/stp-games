@@ -7,12 +7,15 @@
 export const COMMON = {
   fr: {
     title: 'Flipper des histoires',
-    summary: 'Une histoire à raconter avec deux flippers et une balle.',
+    summary: 'Une histoire à raconter avec deux flippers, une balle, puis plusieurs.',
     learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
     rules: [
       'Tirez le lanceur vers le bas, puis lâchez.',
       'Touchez la moitié gauche ou la moitié droite : le flipper de ce côté se lève.',
       'La flèche ambre montre le but du moment.',
+      'Enchaînez des tirs différents : ×2, ×3, jusqu’à ×5.',
+      'En haut de la rampe, une balle attend : montez la libérer.',
+      'À plusieurs balles, la flèche violette montre le trésor.',
       'Une balle ne se perd qu’entre les deux flippers.',
       'Quatre étapes, et l’histoire est racontée.',
       'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
@@ -32,15 +35,25 @@ export const COMMON = {
     status: { ready: 'Balle 2 sur 3. Tirez, puis lâchez !', step: 'Le coffre du marin : 1 sur 3', saved: 'La balle revient !', lost: 'Il reste 2 balles.', last: 'Dernière balle.' },
     won: 'L’histoire est racontée !',
     ended: 'La dernière balle est partie, à l’étape « Le fortin ».',
+    loose: {
+      'ile-au-tresor': 'À l’abordage, toutes les balles !',
+      'vingt-mille-lieues': 'Les balles plongent ensemble !',
+      'tour-du-monde': 'Tous les voyageurs en route !',
+      odyssee: 'Tout l’équipage aux rames !',
+      'neuf-mondes': 'Les balles courent sur le pont !',
+    },
   },
   en: {
     title: 'Storybook Pinball',
-    summary: 'A story to tell with two flippers and one ball.',
+    summary: 'A story to tell with two flippers, one ball, then several.',
     learning: 'Aim, wait for the right moment, follow a story to its end.',
     rules: [
       'Pull the launcher down, then let go.',
       'Touch the left half or the right half: the flipper on that side rises.',
       'The amber arrow shows the goal of the moment.',
+      'Link different shots: ×2, ×3, up to ×5.',
+      'A ball waits at the top of the ramp: go up and free it.',
+      'With several balls, the treasure shines violet.',
       'A ball is lost only between the two flippers.',
       'Four steps, and the story is told.',
       'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
@@ -60,6 +73,13 @@ export const COMMON = {
     status: { ready: 'Ball 2 of 3. Pull, then let go!', step: 'The seaman’s chest: 1 of 3', saved: 'The ball comes back!', lost: '2 balls left.', last: 'Last ball.' },
     won: 'The story is told!',
     ended: 'The last ball has gone, at the step “The stockade”.',
+    loose: {
+      'ile-au-tresor': 'All aboard, every ball!',
+      'vingt-mille-lieues': 'The balls dive together!',
+      'tour-du-monde': 'All the travellers set off!',
+      odyssee: 'The whole crew at the oars!',
+      'neuf-mondes': 'The balls run on the bridge!',
+    },
   },
 };
 
