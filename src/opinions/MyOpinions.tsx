@@ -8,6 +8,7 @@ import {
   type Opinion,
   type OpinionError,
   type OpinionsClient,
+  type Result,
 } from './client';
 import { opinionsDraft, type DraftStore } from './draft';
 import { loginUrl } from './flow';
@@ -19,6 +20,52 @@ export interface MyOpinionsProps {
   readonly draftStore?: DraftStore | undefined;
   readonly titleFor?: ((gameId: string) => string) | undefined;
   readonly onNavigate?: ((url: string) => void) | undefined;
+  readonly onBack?: (() => void) | undefined;
+  readonly onSessionEnded?: ((reason: 'signed_out' | 'erased') => void) | undefined;
+}
+
+export type MyOpinionsLoadOutcome =
+  | { readonly view: 'silent' }
+  | { readonly view: 'unauthenticated'; readonly me: null; readonly items: readonly Opinion[]; readonly listLoaded: false; readonly error: null }
+  | { readonly view: 'ready'; readonly me: MeResponse; readonly items: readonly Opinion[]; readonly listLoaded: boolean; readonly error: string | null };
+
+/** Keeps export and erasure available whenever `me` succeeds, whatever `age` says or `mine/all` returns. */
+export function resolveMyOpinionsLoad(
+  meRes: Result<MeResponse>,
+  listRes: Result<{ readonly items: readonly Opinion[] }> | null,
+): MyOpinionsLoadOutcome {
+  if (!meRes.ok) {
+    if (meRes.error === 'unauthenticated') {
+      return { view: 'unauthenticated', me: null, items: [], listLoaded: false, error: null };
+    }
+    return { view: 'silent' };
+  }
+  if (listRes === null || !listRes.ok) {
+    if (listRes !== null && listRes.error === 'unauthenticated') {
+      return { view: 'unauthenticated', me: null, items: [], listLoaded: false, error: null };
+    }
+    const error = listRes !== null && listRes.error === 'adult_required' && meRes.value.age === 'declared'
+      ? texts.realCheckBody
+      : texts.listUnavailable;
+    return { view: 'ready', me: meRes.value, items: [], listLoaded: false, error };
+  }
+  return { view: 'ready', me: meRes.value, items: listRes.value.items, listLoaded: true, error: null };
+}
+
+export type SignOutOutcome =
+  | { readonly status: 'signed_out'; readonly clearDevice: true; readonly message: string }
+  | { readonly status: 'already_signed_out'; readonly clearDevice: true; readonly message: string }
+  | { readonly status: 'still_signed_in'; readonly clearDevice: false; readonly message: string };
+
+/** Maps `POST /session/end` responses: `204` signed out, `401` was no longer signed in, else still signed in. */
+export function resolveSignOutResult(res: Result<null>): SignOutOutcome {
+  if (res.ok) {
+    return { status: 'signed_out', clearDevice: true, message: texts.signedOutBody };
+  }
+  if (res.error === 'unauthenticated') {
+    return { status: 'already_signed_out', clearDevice: true, message: texts.alreadySignedOutBody };
+  }
+  return { status: 'still_signed_in', clearDevice: false, message: texts.stillSignedIn };
 }
 
 type ViewState =
@@ -62,25 +109,47 @@ export function MyOpinions({
   draftStore = opinionsDraft,
   titleFor = (gameId) => gameId,
   onNavigate = defaultNavigate,
+  onBack,
+  onSessionEnded,
 }: MyOpinionsProps) {
   const id = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const aliveRef = useRef(true);
+  const hasFocusedMountRef = useRef(false);
   const prevViewRef = useRef<ViewState>('loading');
 
   const [view, setView] = useState<ViewState>('loading');
   const [me, setMe] = useState<MeResponse | null>(null);
   const [items, setItems] = useState<readonly Opinion[]>([]);
+  const [listLoaded, setListLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [exported, setExported] = useState<ExportResponse | null>(null);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [erasedBackupsUntil, setErasedBackupsUntil] = useState<string | null>(null);
+  const [signedOutReason, setSignedOutReason] = useState<'signed_out' | 'already_signed_out'>('signed_out');
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   useEffect(() => () => {
     if (exportUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(exportUrl);
     }
   }, [exportUrl]);
+
+  useEffect(() => {
+    if (onBack && !hasFocusedMountRef.current) {
+      hasFocusedMountRef.current = true;
+      titleRef.current?.focus();
+    }
+  }, [onBack]);
 
   useEffect(() => {
     if (prevViewRef.current !== view) {
@@ -93,37 +162,28 @@ export function MyOpinions({
     setView('loading');
     setError(null);
     setStatus(null);
+    setListLoaded(false);
     const meRes = await client.getMe();
-    if (!meRes.ok) {
-      if (meRes.error === 'unauthenticated') {
-        setMe(null);
-        setItems([]);
-        setView('unauthenticated');
-        return;
-      }
+    if (!aliveRef.current) return;
+    const listRes = meRes.ok ? await client.getMineAll() : null;
+    if (!aliveRef.current) return;
+    const outcome = resolveMyOpinionsLoad(meRes, listRes);
+    if (outcome.view === 'silent') {
       setView('silent');
       return;
     }
-    setMe(meRes.value);
-    const listRes = await client.getMineAll();
-    if (!listRes.ok) {
-      if (listRes.error === 'unauthenticated') {
-        setMe(null);
-        setItems([]);
-        setView('unauthenticated');
-        return;
-      }
-      // Still allow export/erase even when mine/all fails (both work whatever age says).
-      if (listRes.error === 'adult_required' && meRes.value.age === 'declared') {
-        setItems([]);
-        setError(texts.realCheckBody);
-        setView('ready');
-        return;
-      }
-      setView('silent');
+    if (outcome.view === 'unauthenticated') {
+      onSessionEnded?.('signed_out');
+      setMe(null);
+      setItems([]);
+      setListLoaded(false);
+      setView('unauthenticated');
       return;
     }
-    setItems(listRes.value.items);
+    setMe(outcome.me);
+    setItems(outcome.items);
+    setListLoaded(outcome.listLoaded);
+    setError(outcome.error);
     setView('ready');
   };
 
@@ -132,8 +192,8 @@ export function MyOpinions({
   }, [client]);
 
   const showError = (code: OpinionError) => {
-    if (code === 'adult_required' && me?.age === 'declared') {
-      setError(texts.realCheckBody);
+    if (code === 'adult_required') {
+      setError(me?.age === 'declared' ? texts.realCheckBody : texts.listUnavailable);
       return;
     }
     setError(texts.errorMessage(code));
@@ -144,10 +204,11 @@ export function MyOpinions({
     setError(null);
     setStatus(null);
     const res = await client.deleteRating(gameId);
+    if (!aliveRef.current) return;
     setBusyId(null);
     if (res.ok) {
       setItems((prev) => prev.filter((item) => item.target.id !== gameId));
-      setStatus(texts.withdrawnBody);
+      setStatus(texts.withdrawnBody(res.value.backupsUntil));
       return;
     }
     if (res.error === 'not_found') {
@@ -156,6 +217,9 @@ export function MyOpinions({
       return;
     }
     if (res.error === 'unauthenticated') {
+      onSessionEnded?.('signed_out');
+      setMe(null);
+      setItems([]);
       setView('unauthenticated');
       return;
     }
@@ -166,8 +230,12 @@ export function MyOpinions({
     setError(null);
     setStatus(null);
     const res = await client.exportMyData();
+    if (!aliveRef.current) return;
     if (!res.ok) {
       if (res.error === 'unauthenticated') {
+        onSessionEnded?.('signed_out');
+        setMe(null);
+        setItems([]);
         setView('unauthenticated');
         return;
       }
@@ -192,15 +260,21 @@ export function MyOpinions({
     setError(null);
     setStatus(null);
     const res = await client.eraseMyData();
+    if (!aliveRef.current) return;
     if (res.ok) {
       draftStore.resetAfterErase();
+      onSessionEnded?.('erased');
       setItems([]);
       setMe(null);
       setExported(null);
+      setErasedBackupsUntil(res.value.backupsUntil);
       setView('erased');
       return;
     }
     if (res.error === 'unauthenticated') {
+      onSessionEnded?.('signed_out');
+      setMe(null);
+      setItems([]);
       setView('unauthenticated');
       return;
     }
@@ -212,26 +286,45 @@ export function MyOpinions({
     setError(null);
     setStatus(null);
     const res = await client.endSession();
-    if (res.ok || res.error === 'unauthenticated') {
+    if (!aliveRef.current) return;
+    const outcome = resolveSignOutResult(res);
+    if (outcome.clearDevice) {
       draftStore.setAdult(false);
       draftStore.setReturning(null);
+      onSessionEnded?.('signed_out');
       setMe(null);
       setItems([]);
       setExported(null);
+      setSignedOutReason(outcome.status === 'already_signed_out' ? 'already_signed_out' : 'signed_out');
       setView('signed_out');
       return;
     }
     // Any other result leaves the person signed in: say so and keep adult flag.
-    setError(texts.stillSignedIn);
+    setError(outcome.message);
   };
 
   const formatDay = (iso: string) => iso.slice(0, 10);
 
   return (
     <section class="my-opinions" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} ref={view === 'loading' || view === 'ready' ? headingRef : undefined} tabIndex={-1}>
+      <h2
+        id={`${id}-title`}
+        ref={(node) => {
+          titleRef.current = node;
+          if (view === 'loading' || view === 'ready') headingRef.current = node;
+        }}
+        tabIndex={-1}
+      >
         {texts.myTitle}
       </h2>
+
+      {onBack && (
+        <div class="op-actions">
+          <button type="button" class="op-btn" onClick={onBack}>
+            {texts.backToPanel}
+          </button>
+        </div>
+      )}
 
       {view === 'loading' && <p role="status">{texts.checking}</p>}
 
@@ -259,8 +352,12 @@ export function MyOpinions({
 
       {view === 'signed_out' && (
         <>
-          <h3 ref={headingRef} tabIndex={-1}>{texts.signedOutTitle}</h3>
-          <p role="status">{texts.signedOutBody}</p>
+          <h3 ref={headingRef} tabIndex={-1}>
+            {signedOutReason === 'already_signed_out' ? texts.alreadySignedOutTitle : texts.signedOutTitle}
+          </h3>
+          <p role="status">
+            {signedOutReason === 'already_signed_out' ? texts.alreadySignedOutBody : texts.signedOutBody}
+          </p>
         </>
       )}
 
@@ -269,7 +366,7 @@ export function MyOpinions({
       {view === 'erased' && (
         <>
           <h3 ref={headingRef} tabIndex={-1}>{texts.erasedTitle}</h3>
-          <p role="status">{texts.erasedBody}</p>
+          <p role="status">{texts.erasedBody(erasedBackupsUntil)}</p>
         </>
       )}
 
@@ -293,9 +390,11 @@ export function MyOpinions({
           {error && <p class="op-error" role="alert">{error}</p>}
           {status && <p role="status">{status}</p>}
 
-          {items.length === 0 ? (
+          {listLoaded && items.length === 0 && (
             <p>{texts.myEmpty}</p>
-          ) : (
+          )}
+
+          {items.length > 0 && (
             <ul class="op-list">
               {items.map((item) => (
                 <li class="op-card" key={item.reference}>
@@ -340,6 +439,11 @@ export function MyOpinions({
           )}
 
           <div class="op-actions">
+            {!listLoaded && (
+              <button type="button" class="op-btn" onClick={() => void load()}>
+                {texts.retry}
+              </button>
+            )}
             <button type="button" class="op-btn" onClick={() => void handleExport()}>
               {texts.exportButton}
             </button>

@@ -132,42 +132,166 @@ describe('opinions flow state machine', () => {
     expect(res.state.step).toBe('not_allowed');
   });
 
-  it('checks mine/all before saying anything when a send gets no_answer', () => {
+  it('pauses before sign-in when storage fails and only navigates after explicit confirmation', () => {
+    const start = initialFlowState({
+      gameId: 'example',
+      returnTo: '/games/example',
+      deviceAdult: false,
+      draft: { stars: 4, text: 'Super jeu' },
+    });
+    const paused = run(start, [
+      { type: 'START' },
+      { type: 'ME_RESULT', result: { ok: false, error: 'unauthenticated' } },
+      { type: 'SUBMIT_YEAR', rawYear: String(YEAR - 19) },
+      { type: 'SIGN_IN_STORAGE_UNAVAILABLE' },
+    ]);
+    expect(paused.state.step).toBe('sign_in_unsaved');
+    expect(paused.state.draft).toEqual({ stars: 4, text: 'Super jeu' });
+
+    const confirmed = reduceFlow(paused.state, { type: 'GO_SIGN_IN_ANYWAY' }, YEAR);
+    expect(confirmed.state.step).toBe('redirecting');
+    expect(confirmed.effects).toContainEqual({
+      type: 'navigate',
+      url: '/auth/login?return_to=%2Fgames%2Fexample',
+      force: true,
+    });
+  });
+
+  it('keeps the return marker when me fails so retry 401 does not redirect again', () => {
+    const start = initialFlowState({ gameId: 'example', returnTo: '/games/example', deviceAdult: true });
+    const failed = run(start, [
+      { type: 'START', returning: true },
+      { type: 'ME_RESULT', result: { ok: false, error: 'no_answer' } },
+    ]);
+    expect(failed.state.step).toBe('silent');
+    expect(failed.state.returning).toBe(true);
+    expect(failed.effects).toEqual([{ type: 'fetch_me' }]);
+
+    const retried = run(failed.state, [
+      { type: 'RETRY' },
+      { type: 'ME_RESULT', result: { ok: false, error: 'unauthenticated' } },
+    ]);
+    expect(retried.state.step).toBe('sign_in');
+    expect(retried.state.returning).toBe(false);
+    expect(retried.effects).toEqual([
+      { type: 'fetch_me' },
+      { type: 'set_returning', gameId: null },
+    ]);
+
+    // Closing from silent and starting again also keeps the return marker until me answers or 401.
+    const closedThenStarted = run(failed.state, [
+      { type: 'CLOSE' },
+      { type: 'START' },
+      { type: 'ME_RESULT', result: { ok: false, error: 'unauthenticated' } },
+    ]);
+    expect(closedThenStarted.state.step).toBe('sign_in');
+    expect(closedThenStarted.effects.some((effect) => effect.type === 'navigate')).toBe(false);
+  });
+
+  it('checks mine/all before sending and confirms sent only when stars, text, version and server updatedAt advance', () => {
     const base = initialFlowState({
       gameId: 'example',
       returnTo: '/',
+      version: '0.2.138',
       deviceAdult: true,
       draft: { stars: 4, text: 'Bien' },
     });
+    const prior: Opinion = {
+      ...sampleOpinion(4, 'Bien'),
+      version: '0.2.138',
+      updatedAt: '2026-12-31T18:00:00.000Z',
+    };
     const checking = run(base, [
       { type: 'START' },
       { type: 'ME_RESULT', result: { ok: true, value: { kind: 'adult', age: 'declared' } } },
       { type: 'CONFIRM_SEND' },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [prior] } } },
       { type: 'SEND_RESULT', result: { ok: false, error: 'no_answer' } },
     ]);
     expect(checking.state.step).toBe('checking_send');
     expect(checking.state.lastError).toBeNull();
     expect(checking.effects).toContainEqual({ type: 'fetch_mine_all' });
 
-    // Case 1: opinion actually landed on server.
-    const landed = reduceFlow(
+    // Same timestamp -> uncertain, draft kept.
+    const sameTime = reduceFlow(
       checking.state,
-      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [sampleOpinion(4, 'Bien')] } } },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [prior] } } },
+      YEAR,
+    );
+    expect(sameTime.state.step).toBe('send_uncertain');
+    expect(sameTime.state.draft).toEqual({ stars: 4, text: 'Bien' });
+    expect(sameTime.effects).toEqual([]);
+
+    // Later timestamp but different version -> uncertain, draft kept.
+    const wrongVersion = reduceFlow(
+      checking.state,
+      {
+        type: 'MINE_ALL_RESULT',
+        result: {
+          ok: true,
+          value: { items: [{ ...prior, version: '0.2.137', updatedAt: '2026-12-31T18:05:00.000Z' }] },
+        },
+      },
+      YEAR,
+    );
+    expect(wrongVersion.state.step).toBe('send_uncertain');
+    expect(wrongVersion.effects).toEqual([]);
+
+    // User looks again without resending PUT, then sees newer matching opinion -> sent.
+    const lookAgain = reduceFlow(sameTime.state, { type: 'CHECK_SEND_AGAIN' }, YEAR);
+    expect(lookAgain.state.step).toBe('checking_send');
+    expect(lookAgain.effects).toEqual([{ type: 'fetch_mine_all' }]);
+
+    const newerMatch: Opinion = { ...prior, updatedAt: '2026-12-31T18:05:00.000Z' };
+    const landed = reduceFlow(
+      lookAgain.state,
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [newerMatch] } } },
       YEAR,
     );
     expect(landed.state.step).toBe('sent');
     expect(landed.effects).toEqual([{ type: 'clear_draft', gameId: 'example' }]);
+  });
 
-    // Case 2: opinion is not on server -> draft stays, no automatic resend.
-    const missing = reduceFlow(
-      checking.state,
+  it('accepts any matching opinion after no_answer when no opinion existed before, and stays uncertain if pre-send read failed', () => {
+    const base = initialFlowState({
+      gameId: 'example',
+      returnTo: '/',
+      version: '0.2.138',
+      deviceAdult: true,
+      draft: { stars: 4, text: 'Bien' },
+    });
+    const noPrior = run(base, [
+      { type: 'START' },
+      { type: 'ME_RESULT', result: { ok: true, value: { kind: 'adult', age: 'declared' } } },
+      { type: 'CONFIRM_SEND' },
       { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [] } } },
-      YEAR,
-    );
-    expect(missing.state.step).toBe('review');
-    expect(missing.state.lastError).toBe('no_answer');
+      { type: 'SEND_RESULT', result: { ok: false, error: 'no_answer' } },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [sampleOpinion(4, 'Bien')] } } },
+    ]);
+    expect(noPrior.state.step).toBe('sent');
+    expect(noPrior.effects).toContainEqual({ type: 'clear_draft', gameId: 'example' });
+
+    const missing = run(base, [
+      { type: 'START' },
+      { type: 'ME_RESULT', result: { ok: true, value: { kind: 'adult', age: 'declared' } } },
+      { type: 'CONFIRM_SEND' },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [] } } },
+      { type: 'SEND_RESULT', result: { ok: false, error: 'no_answer' } },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [] } } },
+    ]);
+    expect(missing.state.step).toBe('send_uncertain');
     expect(missing.state.draft).toEqual({ stars: 4, text: 'Bien' });
-    expect(missing.effects).toEqual([]);
+
+    const unknownPrior = run(base, [
+      { type: 'START' },
+      { type: 'ME_RESULT', result: { ok: true, value: { kind: 'adult', age: 'declared' } } },
+      { type: 'CONFIRM_SEND' },
+      { type: 'MINE_ALL_RESULT', result: { ok: false, error: 'no_answer' } },
+      { type: 'SEND_RESULT', result: { ok: false, error: 'no_answer' } },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [sampleOpinion(4, 'Bien')] } } },
+    ]);
+    expect(unknownPrior.state.step).toBe('send_uncertain');
+    expect(unknownPrior.state.draft).toEqual({ stars: 4, text: 'Bien' });
   });
 
   it('keeps the draft after any failure and moves to real_check_required on adult_required while declared', () => {
@@ -185,6 +309,7 @@ describe('opinions flow state machine', () => {
     for (const error of ['denied', 'rate_limited', 'internal', 'invalid_text'] as const) {
       const failed = run(ready, [
         { type: 'CONFIRM_SEND' },
+        { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [] } } },
         { type: 'SEND_RESULT', result: { ok: false, error } },
       ]);
       expect(failed.state.step).toBe('review');
@@ -194,13 +319,14 @@ describe('opinions flow state machine', () => {
 
     const realCheck = run(ready, [
       { type: 'CONFIRM_SEND' },
+      { type: 'MINE_ALL_RESULT', result: { ok: true, value: { items: [] } } },
       { type: 'SEND_RESULT', result: { ok: false, error: 'adult_required' } },
     ]);
     expect(realCheck.state.step).toBe('real_check_required');
     expect(realCheck.state.draft).toEqual({ stars: 5, text: 'Génial' });
   });
 
-  it('distinguishes withdraw 200 from 404 already_gone', () => {
+  it('distinguishes withdraw 200 from 404 already_gone and retains backupsUntil', () => {
     const sentState: FlowState = {
       ...initialFlowState({ gameId: 'example', returnTo: '/', deviceAdult: true }),
       step: 'sent',
@@ -208,9 +334,10 @@ describe('opinions flow state machine', () => {
     };
     const ok200 = run(sentState, [
       { type: 'WITHDRAW' },
-      { type: 'WITHDRAW_RESULT', result: { ok: true, value: { withdrawn: true, backupsUntil: null } } },
+      { type: 'WITHDRAW_RESULT', result: { ok: true, value: { withdrawn: true, backupsUntil: '2027-01-15' } } },
     ]);
     expect(ok200.state.step).toBe('withdrawn');
+    expect(ok200.state.backupsUntil).toBe('2027-01-15');
 
     const gone404 = run(sentState, [
       { type: 'WITHDRAW' },
@@ -218,5 +345,6 @@ describe('opinions flow state machine', () => {
     ]);
     expect(gone404.state.step).toBe('idle');
     expect(gone404.state.notice).toBe('already_gone');
+    expect(gone404.state.backupsUntil).toBeNull();
   });
 });

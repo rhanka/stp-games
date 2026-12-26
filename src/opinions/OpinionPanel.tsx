@@ -1,4 +1,5 @@
 import './opinions.css';
+import type { ComponentType } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { STARS, type Rating, type Stars } from '../shell/ratings/store';
 import {
@@ -11,12 +12,16 @@ import { MAX_OPINION_TEXT, opinionsDraft, type DraftStore } from './draft';
 import {
   initialFlowState,
   loginUrl,
+  nextFocusTarget,
   reduceFlow,
   type FlowEffect,
   type FlowEvent,
   type FlowState,
 } from './flow';
+import type { MyOpinionsProps } from './MyOpinions';
 import { texts } from './texts';
+
+type MyOpinionsModule = { readonly MyOpinions: ComponentType<MyOpinionsProps> };
 
 export interface OpinionPanelProps {
   readonly gameId: string;
@@ -28,6 +33,7 @@ export interface OpinionPanelProps {
   readonly client?: OpinionsClient | undefined;
   readonly draftStore?: DraftStore | undefined;
   readonly onNavigate?: ((url: string) => void) | undefined;
+  readonly loadMyOpinions?: (() => Promise<MyOpinionsModule>) | undefined;
 }
 
 function OpinionStar({ on }: { on: boolean }) {
@@ -60,6 +66,7 @@ function defaultNavigate(url: string) {
 }
 
 const defaultClient = createOpinionsClient();
+const defaultLoadMyOpinions = (): Promise<MyOpinionsModule> => import('./MyOpinions');
 
 /**
  * Separate gesture under "Ma note" to send an opinion, plus public average and accepted comments when available.
@@ -75,9 +82,14 @@ export function OpinionPanel({
   client = defaultClient,
   draftStore = opinionsDraft,
   onNavigate = defaultNavigate,
+  loadMyOpinions = defaultLoadMyOpinions,
 }: OpinionPanelProps) {
   const id = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const myOpinionsButtonRef = useRef<HTMLButtonElement>(null);
+  const myTitleRef = useRef<HTMLHeadingElement>(null);
+  const returningFromMyOpinionsRef = useRef(false);
   const aliveRef = useRef(true);
   const targetReturnTo = returnTo ?? defaultReturnTo();
   const nowYear = () => currentYear ?? new Date().getUTCFullYear();
@@ -95,7 +107,12 @@ export function OpinionPanel({
   const [yearInput, setYearInput] = useState('');
   const [aggregate, setAggregate] = useState<Aggregate | null>(null);
   const [publicTexts, setPublicTexts] = useState<readonly PublicText[]>([]);
+  const [signedIn, setSignedIn] = useState(false);
+  const [showMyOpinions, setShowMyOpinions] = useState(false);
+  const [MyOpinionsComp, setMyOpinionsComp] = useState<ComponentType<MyOpinionsProps> | null>(null);
+  const [myOpinionsLoadError, setMyOpinionsLoadError] = useState(false);
   const prevStepRef = useRef<FlowState['step']>(state.step);
+  const isSignedIn = signedIn || state.me !== null;
 
   useEffect(() => {
     aliveRef.current = true;
@@ -120,6 +137,10 @@ export function OpinionPanel({
           draftStore.setReturning(effect.gameId);
           break;
         case 'navigate':
+          if (!effect.force && !draftStore.kept.peek()) {
+            dispatch({ type: 'SIGN_IN_STORAGE_UNAVAILABLE' });
+            break;
+          }
           onNavigate(effect.url);
           break;
         case 'fetch_me':
@@ -160,6 +181,21 @@ export function OpinionPanel({
     const transition = reduceFlow(stateRef.current, event, nowYear());
     stateRef.current = transition.state;
     setState(transition.state);
+    if (event.type === 'ME_RESULT' && event.result.ok) {
+      setSignedIn(true);
+    } else if (
+      (event.type === 'ME_RESULT'
+        || event.type === 'AGE_RESULT'
+        || event.type === 'SEND_RESULT'
+        || event.type === 'MINE_ALL_RESULT'
+        || event.type === 'WITHDRAW_RESULT')
+      && !event.result.ok
+      && event.result.error === 'unauthenticated'
+    ) {
+      setSignedIn(false);
+    } else if (event.type === 'SESSION_ENDED') {
+      setSignedIn(false);
+    }
     if (event.type === 'SUBMIT_YEAR' && transition.state.step !== 'ask_year') {
       // Clear the birth year field immediately after evaluation.
       setYearInput('');
@@ -184,24 +220,77 @@ export function OpinionPanel({
     };
   }, [client, gameId]);
 
-  // Resume automatically when returning from /auth/login for this game.
+  // Resume automatically when returning from /auth/login for this game; otherwise check silently if signed in.
   useEffect(() => {
     if (draftStore.getReturning() === gameId) {
       dispatch({ type: 'START', returning: true });
+      return;
     }
-  }, [gameId]);
+    let active = true;
+    void client.getMe().then((res) => {
+      if (!active || !res.ok) return;
+      if (stateRef.current.me === null && stateRef.current.step === 'idle') {
+        setSignedIn(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [client, draftStore, gameId]);
 
-  // Place focus on the new step's heading whenever the step changes.
+  // Move focus to the new step's heading, or back to "Envoyer mon avis" when returning to idle.
   useEffect(() => {
-    if (prevStepRef.current !== state.step) {
-      prevStepRef.current = state.step;
-      if (state.step !== 'idle') headingRef.current?.focus();
-    }
+    const target = nextFocusTarget(prevStepRef.current, state.step);
+    prevStepRef.current = state.step;
+    if (showMyOpinions) return;
+    if (target === 'send_button') sendButtonRef.current?.focus();
+    else if (target === 'heading') headingRef.current?.focus();
   }, [state.step]);
+
+  // Focus MyOpinions's title while loading on demand, and restore focus when returning.
+  useEffect(() => {
+    if (showMyOpinions) {
+      if (!MyOpinionsComp) myTitleRef.current?.focus();
+      return;
+    }
+    if (!returningFromMyOpinionsRef.current) return;
+    returningFromMyOpinionsRef.current = false;
+    if (isSignedIn && myOpinionsButtonRef.current) {
+      myOpinionsButtonRef.current.focus();
+    } else if (state.step === 'idle') {
+      sendButtonRef.current?.focus();
+    } else {
+      headingRef.current?.focus();
+    }
+  }, [showMyOpinions, MyOpinionsComp]);
 
   const startGesture = () => {
     const seed = localRating ? { stars: localRating.stars, text: localRating.comment } : undefined;
     dispatch({ type: 'START', seed });
+  };
+
+  const openMyOpinions = () => {
+    setMyOpinionsLoadError(false);
+    setShowMyOpinions(true);
+    if (!MyOpinionsComp) {
+      void loadMyOpinions()
+        .then((mod) => {
+          if (aliveRef.current) setMyOpinionsComp(() => mod.MyOpinions);
+        })
+        .catch(() => {
+          if (aliveRef.current) setMyOpinionsLoadError(true);
+        });
+    }
+  };
+
+  const closeMyOpinions = () => {
+    returningFromMyOpinionsRef.current = true;
+    setShowMyOpinions(false);
+  };
+
+  const handleSessionEnded = (reason: 'signed_out' | 'erased') => {
+    setSignedIn(false);
+    dispatch({ type: 'SESSION_ENDED', erased: reason === 'erased' });
   };
 
   const renderStep = () => {
@@ -211,9 +300,14 @@ export function OpinionPanel({
           <>
             {state.notice === 'already_gone' && <p role="status">{texts.alreadyGone}</p>}
             <div class="op-actions">
-              <button type="button" class="op-btn" onClick={startGesture}>
+              <button type="button" class="op-btn" ref={sendButtonRef} onClick={startGesture}>
                 {texts.sendButton}
               </button>
+              {isSignedIn && (
+                <button type="button" class="op-btn" ref={myOpinionsButtonRef} onClick={openMyOpinions}>
+                  {texts.allMyOpinions}
+                </button>
+              )}
             </div>
           </>
         );
@@ -315,6 +409,25 @@ export function OpinionPanel({
           </>
         );
 
+      case 'sign_in_unsaved':
+        return (
+          <>
+            <h3 ref={headingRef} tabIndex={-1}>{texts.signInTitle}</h3>
+            <p class="op-error" role="alert">{texts.storageRefusedSignIn}</p>
+            {state.draft.text.length > 0 && (
+              <p class="op-text" dir="auto">{state.draft.text}</p>
+            )}
+            <div class="op-actions">
+              <button type="button" class="op-btn op-btn-primary" onClick={() => dispatch({ type: 'GO_SIGN_IN_ANYWAY' })}>
+                {texts.signInAnyway}
+              </button>
+              <button type="button" class="op-btn" onClick={() => dispatch({ type: 'CLOSE' })}>
+                {texts.cancel}
+              </button>
+            </div>
+          </>
+        );
+
       case 'redirecting':
         return (
           <>
@@ -404,12 +517,33 @@ export function OpinionPanel({
           </>
         );
 
+      case 'preparing_send':
       case 'sending':
       case 'checking_send':
         return (
           <>
             <h3 ref={headingRef} tabIndex={-1}>{texts.reviewTitle}</h3>
             <p role="status">{texts.sending}</p>
+          </>
+        );
+
+      case 'send_uncertain':
+        return (
+          <>
+            <h3 ref={headingRef} tabIndex={-1}>{texts.reviewTitle}</h3>
+            <p class="op-error" role="alert">{texts.sendUncertain}</p>
+            <p class="op-note">{texts.draftSavedLocal}</p>
+            <div class="op-actions">
+              <button type="button" class="op-btn op-btn-primary" onClick={() => dispatch({ type: 'CHECK_SEND_AGAIN' })}>
+                {texts.checkAgain}
+              </button>
+              <button type="button" class="op-btn" onClick={() => dispatch({ type: 'BACK_TO_EDIT' })}>
+                {texts.back}
+              </button>
+              <button type="button" class="op-btn" onClick={() => dispatch({ type: 'CLOSE' })}>
+                {texts.cancel}
+              </button>
+            </div>
           </>
         );
 
@@ -454,7 +588,7 @@ export function OpinionPanel({
         return (
           <>
             <h3 ref={headingRef} tabIndex={-1}>{texts.withdrawnTitle}</h3>
-            <p role="status">{texts.withdrawnBody}</p>
+            <p role="status">{texts.withdrawnBody(state.backupsUntil)}</p>
             <div class="op-actions">
               <button type="button" class="op-btn" onClick={() => dispatch({ type: 'EDIT_EXISTING' })}>
                 {texts.sendButton}
@@ -479,6 +613,44 @@ export function OpinionPanel({
     }
   };
 
+  if (showMyOpinions) {
+    if (MyOpinionsComp) {
+      return (
+        <MyOpinionsComp
+          returnTo={targetReturnTo}
+          client={client}
+          draftStore={draftStore}
+          titleFor={(targetId) => (targetId === gameId ? gameTitle : targetId)}
+          onNavigate={onNavigate}
+          onBack={closeMyOpinions}
+          onSessionEnded={handleSessionEnded}
+        />
+      );
+    }
+    return (
+      <section class="my-opinions" aria-labelledby={`${id}-my-title`}>
+        <h2 id={`${id}-my-title`} ref={myTitleRef} tabIndex={-1}>{texts.myTitle}</h2>
+        <div class="op-actions">
+          <button type="button" class="op-btn" onClick={closeMyOpinions}>
+            {texts.backToPanel}
+          </button>
+        </div>
+        {myOpinionsLoadError ? (
+          <p class="op-error" role="alert">{texts.silentBody}</p>
+        ) : (
+          <p role="status">{texts.checking}</p>
+        )}
+      </section>
+    );
+  }
+
+  const showMyButtonAfterStep = isSignedIn && (
+    state.step === 'sent'
+    || state.step === 'withdrawn'
+    || state.step === 'not_allowed'
+    || state.step === 'real_check_required'
+  );
+
   return (
     <section class="opinions" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{texts.sectionTitle}</h2>
@@ -488,6 +660,13 @@ export function OpinionPanel({
         </p>
       )}
       {renderStep()}
+      {showMyButtonAfterStep && (
+        <div class="op-actions">
+          <button type="button" class="op-btn" ref={myOpinionsButtonRef} onClick={openMyOpinions}>
+            {texts.allMyOpinions}
+          </button>
+        </div>
+      )}
       {publicTexts.length > 0 && (
         <>
           <h3>{texts.playersTexts}</h3>

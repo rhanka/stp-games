@@ -2,6 +2,32 @@
 import { spoken } from '../core/i18n';
 import type { OpinionError, TextState } from './client';
 
+const ISO_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Formats a UTC calendar day (`YYYY-MM-DD`) in the given locale, or returns `null` when absent or invalid. */
+export function formatUtcDay(day: string | null, locale = 'fr-FR'): string | null {
+  if (day === null) return null;
+  const match = ISO_DAY_RE.exec(day);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const date = Number(match[3]);
+  const instant = new Date(Date.UTC(year, month - 1, date));
+  if (
+    instant.getUTCFullYear() !== year
+    || instant.getUTCMonth() !== month - 1
+    || instant.getUTCDate() !== date
+  ) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(instant);
+}
+
 export const fr = {
   sectionTitle: 'Avis des joueurs',
   sendButton: 'Envoyer mon avis',
@@ -42,6 +68,8 @@ export const fr = {
   // Sign-in prompt (after returning unauthenticated or retrying).
   signInTitle: 'Connexion requise',
   signInBody: 'Pour envoyer votre avis, connectez-vous avec Google. Votre brouillon reste sur cet appareil.',
+  storageRefusedSignIn: 'Cet appareil ne peut pas garder votre brouillon. Copiez votre texte avant de vous connecter.',
+  signInAnyway: 'Me connecter quand même',
 
   // Editor & review.
   editTitle: (game: string) => `Votre avis sur ${game}`,
@@ -56,6 +84,8 @@ export const fr = {
   reviewNoComment: 'Aucun commentaire.',
   draftSavedLocal: 'Votre brouillon reste sur cet appareil.',
   draftNotKept: 'Ce navigateur n’a pas pu garder le brouillon : il sera perdu à la fermeture de la page.',
+  sendUncertain: 'Nous ne savons pas si votre avis est arrivé.',
+  checkAgain: 'Vérifier à nouveau',
 
   // Sent states.
   sentTitle: 'Avis envoyé',
@@ -69,9 +99,14 @@ export const fr = {
   noTextSent: 'Note enregistrée sans commentaire.',
 
   // Withdrawal & erasure (only shown after HTTP 200).
-  backupsLater: 'Les copies de sauvegarde sont vidées plus tard.',
+  backupsLater: (until: string | null): string => {
+    const day = formatUtcDay(until, 'fr-FR');
+    return day
+      ? `Les copies de sauvegarde seront vidées au plus tard le ${day}.`
+      : 'Les copies de sauvegarde sont vidées plus tard.';
+  },
   withdrawnTitle: 'Avis retiré',
-  withdrawnBody: 'Votre avis a été retiré. Les copies de sauvegarde sont vidées plus tard.',
+  withdrawnBody: (until: string | null): string => `Votre avis a été retiré. ${fr.backupsLater(until)}`,
   alreadyGone: 'Cet avis n’existait déjà plus.',
 
   // Silent service & required messages.
@@ -106,6 +141,7 @@ export const fr = {
   // My opinions screen.
   myTitle: 'Mes avis',
   myEmpty: 'Vous n’avez encore envoyé aucun avis.',
+  listUnavailable: 'La liste de vos avis n’est pas disponible pour le moment. Vous pouvez exporter ou effacer vos données.',
   myGameLabel: (game: string) => `Jeu : ${game}`,
   myUpdated: (date: string) => `Mis à jour le ${date}`,
   myVersion: (version: string) => `Version ${version}`,
@@ -118,12 +154,16 @@ export const fr = {
   eraseConfirmBody: 'Vos avis envoyés et votre confirmation d’âge seront effacés, et ce navigateur sera déconnecté. Votre compte Google reste intact.',
   eraseConfirmAction: 'Confirmer l’effacement',
   erasedTitle: 'Effacé',
-  erasedBody: 'Effacé. Les copies de sauvegarde sont vidées plus tard.',
+  erasedBody: (until: string | null): string => `Effacé. ${fr.backupsLater(until)}`,
   eraseError: 'Les données n’ont pas été effacées. Réessayez plus tard.',
   signedOutTitle: 'Vous êtes déconnecté',
-  signedOutBody: 'Ce navigateur est déconnecté des avis.',
+  signedOutBody: 'Vous êtes déconnecté.',
+  alreadySignedOutTitle: "Vous n'étiez plus connecté",
+  alreadySignedOutBody: "Vous n'étiez plus connecté.",
   stillSignedIn: 'Vous êtes toujours connecté. La déconnexion n’a pas abouti.',
   manageLink: 'Gérer mes avis',
+  allMyOpinions: 'Tous mes avis',
+  backToPanel: 'Retour',
 };
 
 export type OpinionsTexts = typeof fr;
@@ -164,6 +204,8 @@ export const en: OpinionsTexts = {
 
   signInTitle: 'Sign-in required',
   signInBody: 'To send your opinion, sign in with Google. Your draft stays on this device.',
+  storageRefusedSignIn: 'This device cannot keep your draft. Copy your text before signing in.',
+  signInAnyway: 'Sign in anyway',
 
   editTitle: (game) => `Your opinion on ${game}`,
   starsLegend: 'How many stars?',
@@ -177,6 +219,8 @@ export const en: OpinionsTexts = {
   reviewNoComment: 'No comment.',
   draftSavedLocal: 'Your draft stays on this device.',
   draftNotKept: 'This browser could not keep the draft: it will be lost when the page is closed.',
+  sendUncertain: 'We do not know whether your opinion arrived.',
+  checkAgain: 'Check again',
 
   sentTitle: 'Opinion sent',
   textStateLabel: (state) => {
@@ -188,9 +232,14 @@ export const en: OpinionsTexts = {
   },
   noTextSent: 'Rating saved without a comment.',
 
-  backupsLater: 'Backup copies are emptied later.',
+  backupsLater: (until) => {
+    const day = formatUtcDay(until, 'en-GB');
+    return day
+      ? `Backup copies will be emptied no later than ${day}.`
+      : 'Backup copies are emptied later.';
+  },
   withdrawnTitle: 'Opinion withdrawn',
-  withdrawnBody: 'Your opinion has been withdrawn. Backup copies are emptied later.',
+  withdrawnBody: (until) => `Your opinion has been withdrawn. ${en.backupsLater(until)}`,
   alreadyGone: 'This opinion was already gone.',
 
   silentTitle: 'Service unavailable',
@@ -222,6 +271,7 @@ export const en: OpinionsTexts = {
 
   myTitle: 'My opinions',
   myEmpty: 'You have not sent any opinion yet.',
+  listUnavailable: 'Your list of opinions is not available right now. You can still export or erase your data.',
   myGameLabel: (game) => `Game: ${game}`,
   myUpdated: (date) => `Updated on ${date}`,
   myVersion: (version) => `Version ${version}`,
@@ -234,12 +284,16 @@ export const en: OpinionsTexts = {
   eraseConfirmBody: 'Your sent opinions and age confirmation will be erased, and this browser will be signed out. Your Google account stays untouched.',
   eraseConfirmAction: 'Confirm erasure',
   erasedTitle: 'Erased',
-  erasedBody: 'Erased. Backup copies are emptied later.',
+  erasedBody: (until) => `Erased. ${en.backupsLater(until)}`,
   eraseError: 'Your data was not erased. Try again later.',
   signedOutTitle: 'You are signed out',
-  signedOutBody: 'This browser is signed out of opinions.',
+  signedOutBody: 'You are signed out.',
+  alreadySignedOutTitle: 'You were no longer signed in',
+  alreadySignedOutBody: 'You were no longer signed in.',
   stillSignedIn: 'You are still signed in. Sign-out did not succeed.',
   manageLink: 'Manage my opinions',
+  allMyOpinions: 'All my opinions',
+  backToPanel: 'Back',
 };
 
 export const texts = spoken({ fr, en });

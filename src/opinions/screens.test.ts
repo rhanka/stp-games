@@ -168,14 +168,14 @@ it('shows exact messages for silent service, unknown game (denied), and adult_re
   await act(() => { choose(fr.stars(3)); });
   await act(() => { type(fr.commentLabel, 'Mon avis'); });
   await act(() => { submit(); });
-  fake.faultNext('403:denied');
+  fake.faultNext('403:denied', 'PUT');
   await press(fr.confirmSend);
   await flush();
   expect(text()).toContain("Ce jeu n'est pas encore ouvert aux avis. Votre brouillon reste sur cet appareil.");
   expect(draftStore.getDraft(EXAMPLE_ID)).toEqual({ stars: 3, text: 'Mon avis' });
 
   // adult_required while me says declared.
-  fake.faultNext('403:adult_required');
+  fake.faultNext('403:adult_required', 'PUT');
   await press(fr.confirmSend);
   await flush();
   expect(text()).toContain("Une vraie vérification d'âge est nécessaire. Elle n'est pas encore disponible.");

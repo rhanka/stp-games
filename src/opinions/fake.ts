@@ -58,7 +58,8 @@ export interface FakeOpinionsService {
   readonly calls: RecordedCall[];
   setMe(me: { readonly kind: string | null; readonly age: AgeState } | null): void;
   setFault(fault: FakeFault | null): void;
-  faultNext(fault: FakeFault): void;
+  /** The next call fails; with a method, the next call of that method. */
+  faultNext(fault: FakeFault, method?: string): void;
   setTextsOpen(open: boolean): void;
   setOpinions(opinions: readonly Opinion[]): void;
   getOpinions(): readonly Opinion[];
@@ -139,6 +140,7 @@ export function createFakeOpinionsService(options: FakeOptions = {}): FakeOpinio
   let textsOpen = options.textsOpen ?? true;
   let persistentFault: FakeFault | null = null;
   let nextFault: FakeFault | null = null;
+  let nextMethod: string | undefined;
   const slowMs = options.slowMs ?? 250;
   const calls: RecordedCall[] = [];
 
@@ -156,8 +158,9 @@ export function createFakeOpinionsService(options: FakeOptions = {}): FakeOpinio
       body,
     });
 
-    const fault = nextFault ?? persistentFault;
-    nextFault = null;
+    const due = nextMethod === undefined || nextMethod === method;
+    const fault = (due ? nextFault : null) ?? persistentFault;
+    if (due) nextFault = null;
     if (fault === 'silent') {
       await waitWithSignal(null, init?.signal);
       throw new TypeError('Aborted');
@@ -315,7 +318,7 @@ export function createFakeOpinionsService(options: FakeOptions = {}): FakeOpinio
     calls,
     setMe: (next) => { me = next ? { kind: next.kind, age: next.age } : null; },
     setFault: (fault) => { persistentFault = fault; },
-    faultNext: (fault) => { nextFault = fault; },
+    faultNext: (fault, method) => { nextFault = fault; nextMethod = method; },
     setTextsOpen: (open) => { textsOpen = open; },
     setOpinions: (next) => { opinions = [...next]; },
     getOpinions: () => opinions,

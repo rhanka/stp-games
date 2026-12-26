@@ -29,16 +29,27 @@ export type FlowStep =
   | 'ask_year'
   | 'under_age'
   | 'sign_in'
+  | 'sign_in_unsaved'
   | 'redirecting'
   | 'declaring_age'
   | 'edit'
   | 'review'
+  | 'preparing_send'
   | 'sending'
   | 'checking_send'
+  | 'send_uncertain'
   | 'sent'
   | 'withdrawing'
   | 'withdrawn'
   | 'real_check_required';
+
+export interface SentSnapshot {
+  readonly stars: Stars;
+  readonly text: string;
+  readonly version: string | null;
+  /** Server `updatedAt` known before sending; `null` if confirmed absent; `'unknown'` if unreadable. */
+  readonly previousUpdatedAt: string | null | 'unknown';
+}
 
 export interface FlowState {
   readonly step: FlowStep;
@@ -53,11 +64,14 @@ export interface FlowState {
   readonly draft: OpinionDraft;
   readonly rawText: string;
   readonly opinion: Opinion | null;
+  /** True once `opinion` (or confirmed absence) is known from the server for this game. */
+  readonly baselineKnown: boolean;
+  readonly backupsUntil: string | null;
   readonly yearError: 'invalid' | null;
   readonly starsMissing: boolean;
   readonly lastError: OpinionError | null;
   readonly notice: 'already_gone' | null;
-  readonly sentSnapshot: { readonly stars: Stars; readonly text: string } | null;
+  readonly sentSnapshot: SentSnapshot | null;
 }
 
 export type FlowEffect =
@@ -67,7 +81,7 @@ export type FlowEffect =
   | { readonly type: 'save_draft'; readonly gameId: string; readonly draft: OpinionDraft }
   | { readonly type: 'clear_draft'; readonly gameId: string }
   | { readonly type: 'set_returning'; readonly gameId: string | null }
-  | { readonly type: 'navigate'; readonly url: string }
+  | { readonly type: 'navigate'; readonly url: string; readonly force?: boolean | undefined }
   | { readonly type: 'put_rating'; readonly gameId: string; readonly stars: Stars; readonly text: string | null; readonly version: string | undefined }
   | { readonly type: 'fetch_mine_all' }
   | { readonly type: 'delete_rating'; readonly gameId: string };
@@ -78,6 +92,8 @@ export type FlowEvent =
   | { readonly type: 'ME_RESULT'; readonly result: { readonly ok: true; readonly value: MeResponse } | { readonly ok: false; readonly error: OpinionError } }
   | { readonly type: 'SUBMIT_YEAR'; readonly rawYear: string }
   | { readonly type: 'GO_SIGN_IN' }
+  | { readonly type: 'GO_SIGN_IN_ANYWAY' }
+  | { readonly type: 'SIGN_IN_STORAGE_UNAVAILABLE' }
   | { readonly type: 'AGE_RESULT'; readonly result: { readonly ok: true; readonly value: MeResponse } | { readonly ok: false; readonly error: OpinionError } }
   | { readonly type: 'EDIT_STARS'; readonly stars: Stars }
   | { readonly type: 'EDIT_TEXT'; readonly text: string }
@@ -86,10 +102,32 @@ export type FlowEvent =
   | { readonly type: 'CONFIRM_SEND' }
   | { readonly type: 'SEND_RESULT'; readonly result: { readonly ok: true; readonly value: Opinion } | { readonly ok: false; readonly error: OpinionError } }
   | { readonly type: 'MINE_ALL_RESULT'; readonly result: { readonly ok: true; readonly value: { readonly items: readonly Opinion[] } } | { readonly ok: false; readonly error: OpinionError } }
+  | { readonly type: 'CHECK_SEND_AGAIN' }
   | { readonly type: 'EDIT_EXISTING' }
   | { readonly type: 'WITHDRAW' }
   | { readonly type: 'WITHDRAW_RESULT'; readonly result: { readonly ok: true; readonly value: WithdrawResponse } | { readonly ok: false; readonly error: OpinionError } }
+  | { readonly type: 'SESSION_ENDED'; readonly erased: boolean }
   | { readonly type: 'CLOSE' };
+
+export type FocusTarget = 'none' | 'send_button' | 'heading';
+
+/** Determines where focus moves on a step change without stealing focus on initial mount. */
+export function nextFocusTarget(previous: FlowStep, next: FlowStep): FocusTarget {
+  if (previous === next) return 'none';
+  return next === 'idle' ? 'send_button' : 'heading';
+}
+
+/** Confirms an opinion returned by `mine/all` was written by the send described in `target`. */
+export function isOpinionFromThisSend(found: Opinion, target: SentSnapshot): boolean {
+  if (found.stars !== target.stars) return false;
+  if ((found.text ?? '') !== target.text) return false;
+  if (found.version !== target.version) return false;
+  if (target.previousUpdatedAt === 'unknown') return false;
+  if (target.previousUpdatedAt === null) return true;
+  const foundMs = Date.parse(found.updatedAt);
+  const prevMs = Date.parse(target.previousUpdatedAt);
+  return Number.isFinite(foundMs) && Number.isFinite(prevMs) && foundMs > prevMs;
+}
 
 export interface FlowTransition {
   readonly state: FlowState;
@@ -119,6 +157,8 @@ export function initialFlowState(options: InitialFlowOptions): FlowState {
     draft,
     rawText: draft.text,
     opinion: null,
+    baselineKnown: false,
+    backupsUntil: null,
     yearError: null,
     starsMissing: false,
     lastError: null,
@@ -141,8 +181,11 @@ function enterEditorOrReview(state: FlowState): FlowTransition {
   });
 }
 
-function redirectToLogin(state: FlowState): FlowTransition {
+function redirectToLogin(state: FlowState, force = false): FlowTransition {
   const cleanedDraft: OpinionDraft = { stars: state.draft.stars, text: cleanOpinionText(state.rawText) };
+  const navigateEffect: FlowEffect = force
+    ? { type: 'navigate', url: loginUrl(state.returnTo), force: true }
+    : { type: 'navigate', url: loginUrl(state.returnTo) };
   return stay(
     {
       ...state,
@@ -156,7 +199,7 @@ function redirectToLogin(state: FlowState): FlowTransition {
       { type: 'set_adult', adult: true },
       { type: 'save_draft', gameId: state.gameId, draft: cleanedDraft },
       { type: 'set_returning', gameId: state.gameId },
-      { type: 'navigate', url: loginUrl(state.returnTo) },
+      navigateEffect,
     ],
   );
 }
@@ -180,7 +223,8 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
           step: 'checking_me',
           draft: seededDraft,
           rawText: seededDraft.text,
-          returning: event.returning ?? false,
+          returning: event.returning ?? state.returning,
+          backupsUntil: null,
           lastError: null,
           yearError: null,
           notice: null,
@@ -201,8 +245,6 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
 
     case 'ME_RESULT': {
       if (state.step !== 'checking_me') return stay(state);
-      const effects: FlowEffect[] = [];
-      if (state.returning) effects.push({ type: 'set_returning', gameId: null });
 
       if (!event.result.ok) {
         if (event.result.error === 'unauthenticated') {
@@ -210,17 +252,20 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
             // Returning from /auth/login still unauthenticated (cancelled or refused passkey): stop without looping.
             return stay(
               { ...state, step: 'sign_in', me: null, returning: false, lastError: null },
-              effects,
+              [{ type: 'set_returning', gameId: null }],
             );
           }
           if (state.deviceAdult) {
             return redirectToLogin({ ...state, me: null });
           }
-          return stay({ ...state, step: 'ask_year', me: null, returning: false, yearError: null, lastError: null }, effects);
+          return stay({ ...state, step: 'ask_year', me: null, returning: false, yearError: null, lastError: null });
         }
-        return stay({ ...state, step: 'silent', returning: false, lastError: event.result.error }, effects);
+        // Keep the return marker until `me` gives a good answer or 401.
+        return stay({ ...state, step: 'silent', lastError: event.result.error });
       }
 
+      const effects: FlowEffect[] = [];
+      if (state.returning) effects.push({ type: 'set_returning', gameId: null });
       const me = event.result.value;
       if (me.kind === 'adult') {
         effects.push({ type: 'set_adult', adult: true });
@@ -275,6 +320,16 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
         return stay({ ...state, step: 'ask_year', yearError: null, lastError: null });
       }
       return redirectToLogin(state);
+    }
+
+    case 'SIGN_IN_STORAGE_UNAVAILABLE': {
+      if (state.step !== 'redirecting') return stay(state);
+      return stay({ ...state, step: 'sign_in_unsaved', lastError: null });
+    }
+
+    case 'GO_SIGN_IN_ANYWAY': {
+      if (state.step !== 'sign_in_unsaved' || state.yearBlockedForVisit) return stay(state);
+      return redirectToLogin(state, true);
     }
 
     case 'AGE_RESULT': {
@@ -336,14 +391,37 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
     }
 
     case 'BACK_TO_EDIT': {
-      if (state.step !== 'review') return stay(state);
-      return stay({ ...state, step: 'edit', rawText: state.draft.text, lastError: null });
+      if (state.step !== 'review' && state.step !== 'send_uncertain') return stay(state);
+      const resetBaseline = state.step === 'send_uncertain';
+      return stay({
+        ...state,
+        step: 'edit',
+        rawText: state.draft.text,
+        lastError: null,
+        sentSnapshot: resetBaseline ? null : state.sentSnapshot,
+        baselineKnown: resetBaseline ? false : state.baselineKnown,
+      });
     }
 
     case 'CONFIRM_SEND': {
       if (state.step !== 'review' || state.draft.stars === null) return stay(state);
       const trimmed = cleanOpinionText(state.draft.text);
       const draft: OpinionDraft = { stars: state.draft.stars, text: trimmed };
+      if (!state.baselineKnown) {
+        return stay(
+          {
+            ...state,
+            step: 'preparing_send',
+            draft,
+            rawText: trimmed,
+            lastError: null,
+          },
+          [
+            { type: 'save_draft', gameId: state.gameId, draft },
+            { type: 'fetch_mine_all' },
+          ],
+        );
+      }
       return stay(
         {
           ...state,
@@ -351,7 +429,12 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
           draft,
           rawText: trimmed,
           lastError: null,
-          sentSnapshot: { stars: state.draft.stars, text: trimmed },
+          sentSnapshot: {
+            stars: state.draft.stars,
+            text: trimmed,
+            version: state.version ?? null,
+            previousUpdatedAt: state.opinion?.updatedAt ?? null,
+          },
         },
         [
           { type: 'save_draft', gameId: state.gameId, draft },
@@ -374,6 +457,7 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
             ...state,
             step: 'sent',
             opinion: event.result.value,
+            baselineKnown: true,
             sentSnapshot: null,
             lastError: null,
             notice: null,
@@ -400,21 +484,73 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
     }
 
     case 'MINE_ALL_RESULT': {
+      if (state.step === 'preparing_send') {
+        if (state.draft.stars === null) {
+          return stay({ ...state, step: 'edit', lastError: null });
+        }
+        const trimmed = cleanOpinionText(state.draft.text);
+        const draft: OpinionDraft = { stars: state.draft.stars, text: trimmed };
+        let existing: Opinion | null = state.opinion;
+        let previousUpdatedAt: string | null | 'unknown' = 'unknown';
+        let baselineKnown = false;
+        if (!event.result.ok) {
+          if (event.result.error === 'unauthenticated') {
+            return stay({ ...state, step: 'sign_in', me: null, sentSnapshot: null, lastError: 'unauthenticated' });
+          }
+          if (event.result.error === 'adult_required' && state.me?.age === 'declared') {
+            return stay({ ...state, step: 'real_check_required', sentSnapshot: null, lastError: event.result.error });
+          }
+        } else {
+          existing = event.result.value.items.find((item) => item.target.id === state.gameId) ?? null;
+          previousUpdatedAt = existing?.updatedAt ?? null;
+          baselineKnown = true;
+        }
+        return stay(
+          {
+            ...state,
+            step: 'sending',
+            draft,
+            rawText: trimmed,
+            opinion: existing,
+            baselineKnown,
+            lastError: null,
+            sentSnapshot: {
+              stars: state.draft.stars,
+              text: trimmed,
+              version: state.version ?? null,
+              previousUpdatedAt,
+            },
+          },
+          [
+            {
+              type: 'put_rating',
+              gameId: state.gameId,
+              stars: state.draft.stars,
+              text: trimmed.length > 0 ? trimmed : null,
+              version: state.version,
+            },
+          ],
+        );
+      }
       if (state.step !== 'checking_send') return stay(state);
       if (!event.result.ok) {
         if (event.result.error === 'unauthenticated') {
-          return stay({ ...state, step: 'sign_in', me: null, sentSnapshot: null, lastError: 'unauthenticated' });
+          return stay({ ...state, step: 'sign_in', me: null, sentSnapshot: null, baselineKnown: false, lastError: 'unauthenticated' });
         }
-        return stay({ ...state, step: 'silent', sentSnapshot: null, lastError: event.result.error });
+        if (event.result.error === 'adult_required' && state.me?.age === 'declared') {
+          return stay({ ...state, step: 'real_check_required', sentSnapshot: null, baselineKnown: false, lastError: event.result.error });
+        }
+        return stay({ ...state, step: 'send_uncertain', lastError: event.result.error });
       }
       const target = state.sentSnapshot;
       const found = event.result.value.items.find((item) => item.target.id === state.gameId);
-      if (found && target && found.stars === target.stars && (found.text ?? '') === target.text) {
+      if (found && target && isOpinionFromThisSend(found, target)) {
         return stay(
           {
             ...state,
             step: 'sent',
             opinion: found,
+            baselineKnown: true,
             sentSnapshot: null,
             lastError: null,
             notice: null,
@@ -422,7 +558,15 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
           [{ type: 'clear_draft', gameId: state.gameId }],
         );
       }
-      return stay({ ...state, step: 'review', sentSnapshot: null, lastError: 'no_answer' });
+      return stay({ ...state, step: 'send_uncertain', lastError: 'no_answer' });
+    }
+
+    case 'CHECK_SEND_AGAIN': {
+      if (state.step !== 'send_uncertain' || state.sentSnapshot === null) return stay(state);
+      return stay(
+        { ...state, step: 'checking_send', lastError: null },
+        [{ type: 'fetch_mine_all' }],
+      );
     }
 
     case 'EDIT_EXISTING': {
@@ -436,6 +580,8 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
           step: 'edit',
           draft: nextDraft,
           rawText: nextDraft.text,
+          baselineKnown: true,
+          backupsUntil: null,
           lastError: null,
           notice: null,
           starsMissing: false,
@@ -447,7 +593,7 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
     case 'WITHDRAW': {
       if (state.step !== 'sent') return stay(state);
       return stay(
-        { ...state, step: 'withdrawing', lastError: null, notice: null },
+        { ...state, step: 'withdrawing', backupsUntil: null, lastError: null, notice: null },
         [{ type: 'delete_rating', gameId: state.gameId }],
       );
     }
@@ -459,6 +605,8 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
           ...state,
           step: 'withdrawn',
           opinion: null,
+          baselineKnown: true,
+          backupsUntil: event.result.value.backupsUntil,
           draft: { stars: null, text: '' },
           rawText: '',
           lastError: null,
@@ -472,6 +620,8 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
           ...state,
           step: 'idle',
           opinion: null,
+          baselineKnown: true,
+          backupsUntil: null,
           lastError: null,
           notice: 'already_gone',
         });
@@ -485,11 +635,47 @@ export function reduceFlow(state: FlowState, event: FlowEvent, nowYear: number):
       return stay({ ...state, step: 'sent', lastError: err });
     }
 
+    case 'SESSION_ENDED': {
+      const nextDraft: OpinionDraft = event.erased ? { stars: null, text: '' } : state.draft;
+      return stay({
+        ...state,
+        step: 'idle',
+        me: null,
+        deviceAdult: false,
+        returning: false,
+        draft: nextDraft,
+        rawText: nextDraft.text,
+        opinion: null,
+        baselineKnown: false,
+        backupsUntil: null,
+        yearError: null,
+        starsMissing: false,
+        lastError: null,
+        notice: null,
+        sentSnapshot: null,
+      });
+    }
+
     case 'CLOSE': {
-      if (state.step === 'sending' || state.step === 'checking_send' || state.step === 'withdrawing') {
+      if (
+        state.step === 'preparing_send'
+        || state.step === 'sending'
+        || state.step === 'checking_send'
+        || state.step === 'withdrawing'
+      ) {
         return stay(state);
       }
-      return stay({ ...state, step: 'idle', lastError: null, yearError: null, starsMissing: false });
+      const resetBaseline = state.step === 'send_uncertain';
+      return stay({
+        ...state,
+        step: 'idle',
+        backupsUntil: null,
+        lastError: null,
+        yearError: null,
+        starsMissing: false,
+        sentSnapshot: resetBaseline ? null : state.sentSnapshot,
+        baselineKnown: resetBaseline ? false : state.baselineKnown,
+      });
     }
   }
 }
