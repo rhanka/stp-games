@@ -579,7 +579,8 @@ const SAVE_MAX_LEN = 512;
 
 export function encodeSave(state: PlayState): string {
   if (state.finished || state.cadenceLeft >= 0 || state.beat < state.chart.barBeats) return '';
-  const barIndex = Math.max(1, Math.min(state.chart.bars - 2, Math.floor(state.beat / state.chart.barBeats)));
+  // Not below the bar the round was resumed at: the count-in before it must not move the saved place back.
+  const barIndex = Math.max(1, Math.min(state.chart.bars - 2, Math.floor(Math.max(state.beat, state.resumeUntilBeat) / state.chart.barBeats)));
   const tIdx = ALL_TRACKS.indexOf(state.chart.track);
   const lIdx = LEVELS.indexOf(state.chart.level);
   const mCode = state.mains === 'une' ? '1' : '0';
