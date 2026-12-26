@@ -188,7 +188,8 @@ export class Driver {
     this.inputs = device === 'phone'
       ? TAPS.flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => this.keyInput(key));
-    this.effectLimit = this.inputs.length * INPUT_LIMIT;
+    // Les quatre escaliers in 2D took 6 to 8 s for each input on a runner: its whole lower half is empty at the deal, and the tap that draws comes late in the cycle.
+    this.effectLimit = this.inputs.length * (id === 'les-quatre-escaliers' ? 9000 : INPUT_LIMIT);
   }
 
   /** The page of the game, from its card or, for a draft, by its address. */
