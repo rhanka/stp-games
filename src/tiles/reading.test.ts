@@ -5,6 +5,7 @@ import { createRecordingRenderer, createTestContext, darkTestTheme, testTheme } 
 import { C as GARDEN } from '../games/bloc-qui-roule/view2d';
 import { C as QUAY } from '../games/caisses-au-quai/view2d';
 import { C as PEGS } from '../games/dernier-pion/view2d';
+import { C as PORT } from '../games/la-barque-coincee/view2d';
 import { C as ICE } from '../games/sur-la-glace/view2d';
 import { contrast, mix } from '../gl/color';
 import type { Color } from '../gl/types';
@@ -13,7 +14,7 @@ import { moodOf, shade } from '../gl3d/moods';
 import { RecordingRenderer3D } from '../gl3d/testing';
 
 const modules = Object.fromEntries(Object.values(import.meta.glob<GameModule>(
-  '../games/{caisses-au-quai,sur-la-glace,bloc-qui-roule,dernier-pion}/index.ts', { import: 'default', eager: true })).map((module) => [module.meta.id, module]));
+  '../games/{caisses-au-quai,sur-la-glace,bloc-qui-roule,dernier-pion,la-barque-coincee}/index.ts', { import: 'default', eager: true })).map((module) => [module.meta.id, module]));
 
 type Paint = readonly [Color, Material];
 /**
@@ -29,6 +30,11 @@ const PAIRS: Readonly<Record<string, readonly (readonly [string, Paint, readonly
     ['the seal of a crate on its mark', [QUAY.tick, 'enamel'], [[QUAY.mark, 'enamel']], 2],
     ['the ring under the otter', [QUAY.eye, 'matte'], [[QUAY.jersey, 'matte'], ...QUAY.plank.map((plank): Paint => [plank, 'wood'])], 3],
     ['the fur of the otter on the quay', [QUAY.fur, 'fur'], QUAY.plank.map((plank) => [plank, 'wood']), 1.5],
+  ],
+  'la-barque-coincee': [
+    ['the sail against its mast', [PORT.sail, 'cloth'], [[PORT.ink, 'wood']], 3],
+    ['the oars on the deck', [PORT.ink, 'varnish'], [[PORT.deck, 'varnish']], 3],
+    ['the ring on a rock', [PORT.sail, 'stone'], [[PORT.rock, 'stone']], 3],
   ],
   'sur-la-glace': [
     ['the penguin on the ice', [ICE.back, 'satin'], ICE.ice.map((ice) => [ice, 'ceramic']), 3],
