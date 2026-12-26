@@ -1,5 +1,7 @@
 // From make.ts, seed 2406.
-export default [
+import cols from './cols';
+
+export const legacy = [
   '+baabb/abaa/cccc//',
   '+abccb/baac/caab//',
   '+aabac/bacc/bacb//',
@@ -16,3 +18,5 @@ export default [
   '+gabha/bdfe/aehc/dhcc/cafg/fdbg/edeb/aghf//',
   '+bdefa/hfic/edhg/aifa/gdib/hbch/dbeg/ceai/agcf//',
 ];
+
+export default [legacy, cols];
