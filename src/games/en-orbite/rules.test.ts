@@ -89,10 +89,36 @@ it('round-trips upright/wide coordinates and saves while rejecting damaged data'
     expect(back.x).toBeCloseTo(4.5, 5);
     expect(back.y).toBeCloseTo(12.2, 5);
   }
+  expect(upright.info.y).toBe(6);
+  expect(upright.info.y + upright.info.height).toBe(32);
+  expect(upright.board.y).toBeGreaterThanOrEqual(38);
+  expect(upright.board.y + upright.board.height).toBeLessThanOrEqual(490);
+  expect(upright.board.width / upright.board.height).toBeCloseTo(MAP_W / MAP_H, 4);
+  expect(upright.buttons.hint.y).toBe(500);
+  expect(upright.buttons.reset.y).toBe(500);
+
   expect(wideLayout.board.x).toBeGreaterThanOrEqual(225);
   expect(wideLayout.info.y).toBeGreaterThanOrEqual(185);
   expect(MAP_W).toBe(9);
   expect(MAP_H).toBe(14);
+
+  // Nothing of the board lies under the page message band at 1280x720, 1280x800 and 740x360;
+  // desktop boards keep at least 45% of the stage area.
+  const bandChecks = [
+    { width: 740, height: 360, bandW: 225, bandH: 185, minShare: 0 },
+    { width: 640, height: 360, bandW: 296 / 2, bandH: 165 / 2, minShare: 0.45 },
+    { width: 576, height: 360, bandW: 296 / (800 / 360), bandH: 165 / (800 / 360), minShare: 0.45 },
+  ];
+  for (const bc of bandChecks) {
+    const l = layoutOf({ width: bc.width, height: bc.height, wide: true, over: { left: 0, right: 0 } });
+    const clearRight = l.board.x >= bc.bandW;
+    const clearBelow = l.board.y >= bc.bandH;
+    expect(clearRight || clearBelow, `board under message band at ${bc.width}x${bc.height}`).toBe(true);
+    if (bc.minShare > 0) {
+      const share = (l.board.width * l.board.height) / (bc.width * bc.height);
+      expect(share).toBeGreaterThanOrEqual(bc.minShare);
+    }
+  }
 
   const saved = {
     chapter: 2 as const,
@@ -147,6 +173,8 @@ it('allocates no fresh objects in 2D render and keeps contrasts, 12 px words and
   expect(darkTestTheme.dark).toBe(true);
   expect(contrast(PAL.panelInkDay, PAL.panelDay)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(PAL.panelInkNight, PAL.panelNight)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(PAL.panelSubDay, PAL.panelDay)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(PAL.panelSubNight, PAL.panelNight)).toBeGreaterThanOrEqual(4.5);
   expect(checkTutorial(game)).toEqual([]);
   expect(frenchFaults(texts)).toEqual([]);
   expect(en.title).toBe('In Orbit');

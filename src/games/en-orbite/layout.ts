@@ -97,11 +97,12 @@ export function screenVecToMap(layout: Layout, dx: number, dy: number, out: Pt =
 
 export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
   if (!shape.wide) {
-    // 234 x 364 keeps exact 9:14 proportions and uses the full height between status and buttons.
-    const bw = 234;
-    const bh = 364;
+    // Upright phone: one thin counter bar at y = 6..32, full 9:14 board in y = 38..490, buttons at y = 500.
+    const bw = 288;
+    const bh = 448;
     const bx = (shape.width - bw) / 2;
-    const by = 128;
+    const by = 41;
+    const info: Rect = { x: 8, y: 6, width: shape.width - 16, height: 26 };
     const buttons: Record<ButtonId, Rect> = {
       hint: { x: 16, y: 500, width: 160, height: 48 },
       reset: { x: 184, y: 500, width: 160, height: 48 },
@@ -111,24 +112,26 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       height: shape.height,
       wide: false,
       board: { x: bx, y: by, width: bw, height: bh },
-      info: { x: 6, y: by, width: 51, height: bh },
-      leftTag: { x: 6, y: by, width: 51, height: bh },
-      rightTag: { x: bx + bw + 6, y: by, width: 51, height: bh },
+      info,
+      leftTag: info,
+      rightTag: info,
       buttons,
     };
   }
   const W = shape.width;
   const H = shape.height;
   if (W >= 680) {
-    // Flat phone (740 x 360): keep board right of x = 225 and left info panel below y = 185.
-    const rx = W - 108;
-    const rw = 96;
-    const availW = rx - 12 - 226;
+    // Flat phone (740 x 360): board right of x = 225, counters under the left band (y >= 185), buttons at right.
+    const rw = 104;
+    const rx = W - rw - 10;
+    const left = 234;
+    const availW = rx - 10 - left;
     const availH = H - 24;
     const bh = Math.min(availH, (availW * MAP_W) / MAP_H);
     const bw = (bh * MAP_H) / MAP_W;
-    const bx = 226 + (availW - bw) / 2;
+    const bx = left + (availW - bw) / 2;
     const by = (H - bh) / 2;
+    const info: Rect = { x: 12, y: 192, width: 200, height: 152 };
     const buttons: Record<ButtonId, Rect> = {
       hint: { x: rx, y: 224, width: rw, height: 54 },
       reset: { x: rx, y: 290, width: rw, height: 54 },
@@ -138,41 +141,97 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       height: H,
       wide: true,
       board: { x: bx, y: by, width: bw, height: bh },
-      info: { x: 12, y: 200, width: 198, height: 148 },
-      leftTag: { x: 12, y: 200, width: 198, height: 148 },
-      rightTag: { x: rx, y: Math.max(72, shape.over.right + 10), width: rw, height: 120 },
+      info,
+      leftTag: info,
+      rightTag: info,
       buttons,
     };
   }
-  if (W >= 540) {
-    // Wide desktop/tablet (1280 x 720 -> ~650, 1280 x 800 -> ~583) and narrow flat phone.
-    const top = Math.max(12, Math.min(48, shape.over.left + 4));
-    const availH = H - top - 16;
-    const rx = W - 106;
-    const rw = 94;
-    const availW = rx - 24;
+  if (W >= 640) {
+    // 16:9 desktop (1280 x 720 -> W = 640, pixels = 2): board right of the 296 CSS px message band (x = 148)
+    // and >= 45% of the stage, counters under the left band, buttons at the right.
+    const rw = 58;
+    const rx = W - rw - 6;
+    const left = 156;
+    const availW = rx - 10 - left;
+    const availH = H - 20;
     const bh = Math.min(availH, (availW * MAP_W) / MAP_H);
     const bw = (bh * MAP_H) / MAP_W;
-    const bx = 12 + (availW - bw) / 2;
-    const by = top + (availH - bh) / 2;
-    const infoY = Math.max(72, shape.over.right + 10);
+    const bx = left + (availW - bw) / 2;
+    const by = (H - bh) / 2;
+    const info: Rect = { x: 8, y: 186, width: 134, height: 158 };
     const buttons: Record<ButtonId, Rect> = {
-      hint: { x: rx, y: 228, width: rw, height: 54 },
-      reset: { x: rx, y: 292, width: rw, height: 54 },
+      hint: { x: rx, y: 238, width: rw, height: 52 },
+      reset: { x: rx, y: 300, width: rw, height: 52 },
     };
     return {
       width: W,
       height: H,
       wide: true,
       board: { x: bx, y: by, width: bw, height: bh },
-      info: { x: rx, y: infoY, width: rw, height: Math.max(90, 218 - infoY) },
-      leftTag: { x: rx, y: infoY, width: rw, height: Math.max(90, 218 - infoY) },
-      rightTag: { x: rx, y: infoY, width: rw, height: Math.max(90, 218 - infoY) },
+      info,
+      leftTag: info,
+      rightTag: info,
       buttons,
     };
   }
-  // 4:3 tablet (1024 x 768 -> ~484): place controls along the bottom so the board stays large.
-  const top = Math.max(12, Math.min(54, shape.over.left + 4));
+  if (W >= 600) {
+    // Narrow flat phone (568 x 320 -> W = 639, pixels = 320/360): clear of x = 225 and y = 185, buttons >= 44 CSS px.
+    const rw = 104;
+    const rx = W - rw - 8;
+    const left = 234;
+    const availW = rx - 10 - left;
+    const availH = H - 24;
+    const bh = Math.min(availH, (availW * MAP_W) / MAP_H);
+    const bw = (bh * MAP_H) / MAP_W;
+    const bx = left + (availW - bw) / 2;
+    const by = (H - bh) / 2;
+    const info: Rect = { x: 10, y: 192, width: 204, height: 152 };
+    const buttons: Record<ButtonId, Rect> = {
+      hint: { x: rx, y: 222, width: rw, height: 56 },
+      reset: { x: rx, y: 290, width: rw, height: 56 },
+    };
+    return {
+      width: W,
+      height: H,
+      wide: true,
+      board: { x: bx, y: by, width: bw, height: bh },
+      info,
+      leftTag: info,
+      rightTag: info,
+      buttons,
+    };
+  }
+  if (W >= 520) {
+    // 16:10 tablet/desktop (1280 x 800 -> W = 576, pixels = 800/360): board below the message pill (> 51% of stage),
+    // counters and buttons stacked cleanly on the right.
+    const top = Math.max(88, shape.over.left + 8);
+    const rw = 122;
+    const rx = W - rw - 12;
+    const availW = rx - 28;
+    const availH = H - top - 10;
+    const bh = Math.min(availH, (availW * MAP_W) / MAP_H);
+    const bw = (bh * MAP_H) / MAP_W;
+    const bx = 16 + (availW - bw) / 2;
+    const by = top + (availH - bh) / 2;
+    const info: Rect = { x: rx, y: top, width: rw, height: 128 };
+    const buttons: Record<ButtonId, Rect> = {
+      hint: { x: rx, y: 228, width: rw, height: 54 },
+      reset: { x: rx, y: 294, width: rw, height: 54 },
+    };
+    return {
+      width: W,
+      height: H,
+      wide: true,
+      board: { x: bx, y: by, width: bw, height: bh },
+      info,
+      leftTag: info,
+      rightTag: info,
+      buttons,
+    };
+  }
+  // 4:3 tablet (1024 x 768 -> W = 480): sit below the message pill with controls along the bottom.
+  const top = Math.max(78, shape.over.left + 8);
   const availH = H - 68 - top;
   const availW = W - 24;
   const bh = Math.min(availH, (availW * MAP_W) / MAP_H);
@@ -180,18 +239,19 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   const bx = (W - bw) / 2;
   const by = top + (availH - bh) / 2;
   const byRow = H - 60;
+  const info: Rect = { x: 272, y: byRow, width: W - 284, height: 48 };
   const buttons: Record<ButtonId, Rect> = {
-    hint: { x: 12, y: byRow, width: 136, height: 48 },
-    reset: { x: 158, y: byRow, width: 136, height: 48 },
+    hint: { x: 12, y: byRow, width: 120, height: 48 },
+    reset: { x: 142, y: byRow, width: 120, height: 48 },
   };
   return {
     width: W,
     height: H,
     wide: true,
     board: { x: bx, y: by, width: bw, height: bh },
-    info: { x: 304, y: byRow, width: W - 316, height: 48 },
-    leftTag: { x: 304, y: byRow, width: W - 316, height: 48 },
-    rightTag: { x: 304, y: byRow, width: W - 316, height: 48 },
+    info,
+    leftTag: info,
+    rightTag: info,
     buttons,
   };
 }

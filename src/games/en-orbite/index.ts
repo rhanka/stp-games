@@ -489,7 +489,18 @@ function create(ctx: GameContext): GameInstance {
       layout.board.x,
       layout.board.y + layout.board.height,
     ],
-    render3d: solid ? (r3) => { syncDraw(); drawOrrery3D(r3, camera, ds, layout.wide); } : undefined,
+    render3d: solid
+      ? (r3) => {
+          syncDraw();
+          drawOrrery3D(
+            r3,
+            camera,
+            ds,
+            layout.wide,
+            `${Math.round(layout.board.x)},${Math.round(layout.board.y)},${Math.round(layout.board.width)},${Math.round(layout.board.height)}`,
+          );
+        }
+      : undefined,
     render(r) {
       syncDraw();
       if (!solid) drawOrrery2D(r, layout, ds);
@@ -563,7 +574,7 @@ const game: GameModule = {
       {
         ...tut[0],
         start: { prepared: 'tut' },
-        target: { x: 148, y: 416, width: 64, height: 64 },
+        target: { x: 148, y: 399, width: 64, height: 64 },
         action: 'launch',
       },
       {
