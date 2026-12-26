@@ -661,7 +661,7 @@ const game: GameModule = {
     players: 1,
     hands: 'one',
     educational: true,
-    categories: ['reflexion'],
+    categories: ['adresse', 'reflexion'],
     energy: 'calm',
     view: VIEW,
     wide: WIDE,

@@ -21,7 +21,7 @@ export const fr = {
   ] as Words[],
   players: { label: 'Joueurs', solo: 'Seul', duo: 'À deux' },
   level: { label: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' } satisfies Record<'label' | LevelId, string>,
-  table: { label: 'Table', glace: 'Glace', laiton: 'Laiton', neon: 'Néon' } satisfies Record<'label' | TableId, string>,
+  table: { label: 'Plateau', glace: 'Glace', laiton: 'Laiton', neon: 'Néon' } satisfies Record<'label' | TableId, string>,
   view: 'Vue',
   start: 'Premier à sept buts : protège ta fente et attaque !',
   startDuo: [

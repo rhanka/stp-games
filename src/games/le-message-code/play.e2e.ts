@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { FullRound } from '../../../e2e/play';
 import { upright, VIEW } from './layout';
-import { SENTENCES_FR } from './sentences';
+import { SENTENCES_FR } from './words';
 
 const toFrac = (x: number, y: number) => ({ x: x / VIEW.width, y: y / VIEW.height });
 const HINT_PT = toFrac(upright.buttons.hint.x + upright.buttons.hint.width / 2, upright.buttons.hint.y + upright.buttons.hint.height / 2);

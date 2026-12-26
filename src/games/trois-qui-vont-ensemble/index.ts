@@ -375,7 +375,7 @@ const game: GameModule = {
   cover: { box: drawBox, area: { x: 0, y: 0, size: 336 }, play: ({ wait }) => wait(0.1) },
   meta: {
     id, title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
-    players: 1, hands: 'one', educational: true, categories: ['reflexion'], energy: 'calm',
+    players: 1, hands: 'one', educational: true, categories: ['grilles', 'reflexion'], energy: 'calm',
     view: VIEW, wide: WIDE, around: true,
     options: [
       { id: 'niveau', label: texts.level.label, choices: [

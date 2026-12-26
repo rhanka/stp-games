@@ -1,4 +1,4 @@
-import { SENTENCES_EN, SENTENCES_FR, type SentenceEntry } from './sentences';
+import { SENTENCES_EN, SENTENCES_FR, type SentenceEntry } from './words';
 
 export type LevelId = 'facile' | 'moyen' | 'difficile';
 export type Lang = 'fr' | 'en';

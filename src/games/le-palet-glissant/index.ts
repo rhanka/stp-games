@@ -226,7 +226,7 @@ const game: GameModule = {
   cover: { box: drawBox, area: { x: 0, y: 79, size: 336 }, play: ({ wait }) => wait(0.1) },
   meta: {
     id, title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
-    players: '1-2', fingers: 2, categories: ['adresse'],
+    players: '1-2', fingers: 2, categories: ['adresse'], energy: 'lively',
     view: VIEW, wide: WIDE, around: true,
     options: [
       { id: 'joueurs', label: texts.players.label, choices: [{ value: '1', label: texts.players.solo }, { value: '2', label: texts.players.duo }], default: '1' },

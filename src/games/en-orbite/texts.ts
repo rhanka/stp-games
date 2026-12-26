@@ -32,7 +32,7 @@ export const fr = {
   lostOut: 'Hors du cadran. Essaie moins fort !',
   lostTime: 'Temps écoulé. Vise plus franc !',
   restarted: 'Niveau repris au départ.',
-  hintShown: (left: number) => `Flèche d’indice affichée (${left} restants).`,
+  hintShown: (left: number) => `Repère d’aide affiché (${left} restants).`,
   noHint: 'Plus d’indice pour ce chapitre.',
   stageLabel: (n: number, total: number) => `Niveau ${n}/${total}`,
   tryNum: (n: number) => `Essai ${n}`,
@@ -58,8 +58,8 @@ export const fr = {
       keys: 'Règle le tir avec les flèches et appuie sur Entrée.',
     },
     {
-      text: 'Touche Indice pour voir la flèche d’aide.',
-      keys: 'Choisis Indice pour voir la flèche d’aide.',
+      text: 'Touche Indice pour voir le repère d’aide.',
+      keys: 'Choisis Indice pour voir le repère d’aide.',
     },
     {
       text: 'Touche Refaire pour repartir au départ.',
@@ -97,7 +97,7 @@ export const en: typeof fr = {
   lostOut: 'Out of the table. Try less force!',
   lostTime: 'Time up. Aim bolder!',
   restarted: 'Stage reset to start.',
-  hintShown: (left: number) => `Hint arrow shown (${left} left).`,
+  hintShown: (left: number) => `Guide mark shown (${left} left).`,
   noHint: 'No hints left in this chapter.',
   stageLabel: (n: number, total: number) => `Stage ${n}/${total}`,
   tryNum: (n: number) => `Try ${n}`,
@@ -123,8 +123,8 @@ export const en: typeof fr = {
       keys: 'Aim with the arrows and press Enter.',
     },
     {
-      text: 'Tap Hint to reveal the guide arrow.',
-      keys: 'Select Hint to reveal the guide arrow.',
+      text: 'Tap Hint to reveal the guide mark.',
+      keys: 'Select Hint to reveal the guide mark.',
     },
     {
       text: 'Tap Restart to start again.',

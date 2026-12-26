@@ -105,7 +105,7 @@ const isNewer = (raw: string | null): boolean => {
 };
 
 /**
- * Keeps drafts and the boolean `adult` flag under the single key `stp-games.opinions` (version 1).
+ * Keeps drafts and the boolean `adult` flag under the one key above (version 1).
  * When storage is unavailable, full or holds a newer version, changes last for the visit only.
  */
 export function createDraftStore(storage: () => Storage): DraftStore {

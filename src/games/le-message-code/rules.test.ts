@@ -11,7 +11,7 @@ import {
   decodeSave, encodeSave, eraseSym, findBestHint, isMessageSolved, makeDerangement, MESSAGES_PER_ROUND, mulberry32,
   nextEmptySym, plainStringOf, recordBest, undoEdit, wrapMessage,
 } from './rules';
-import { SENTENCES_EN, SENTENCES_FR } from './sentences';
+import { SENTENCES_EN, SENTENCES_FR } from './words';
 import { formatTime, texts } from './texts';
 import { contrast, P } from './view2d';
 

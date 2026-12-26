@@ -43,7 +43,7 @@ export const fr = {
   resumed: 'Série reprise là où tu t’étais arrêté.',
   pickSign: 'Choisis d’abord un signe sur la bande.',
   signChosen: 'Signe éclairé : choisis une lettre.',
-  placed: (letter: string) => `${letter} posé.`,
+  placed: (letter: string) => `Lettre posée : ${letter}.`,
   placedRight: (letter: string) => `Oui ! ${letter} est bien posé.`,
   placedWrong: (letter: string) => `Non, ${letter} ne va pas ici.`,
   moved: (letter: string) => `${letter} déplacé ici.`,
