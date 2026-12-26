@@ -2,14 +2,19 @@
 import { contrast, hex, mix, withAlpha } from '../../gl/color';
 import { BRASS, drawButton, drawUndo, inkOf, IVORY } from '../../gl/ivory';
 import type { Color, RectOptions, Renderer, Theme } from '../../gl/types';
+import type { Material } from '../../gl3d/materials';
+import type { Mood } from '../../gl3d/moods';
 import { STUFFS } from '../../gl3d/stuffs';
+import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { type Ink, type Mark, marksOf, outline, type Point2 } from './art';
 import {
   type Button, buttonRect, BUTTONS, type Cursor, faceAt, type Frame, type Look, paintingOrder, type Rect, sameTarget, type Target,
 } from './board';
 import type { Motion, Spot } from './motion';
 import { type Board, isFree, type Round } from './rules';
+import type { TableBounds } from './table3d';
 import { texts } from './texts';
+import { type Level, TILE_WIDTH, type TileShape } from './tileMesh';
 import type { Kind } from './tiles';
 
 export { contrast };
@@ -23,6 +28,56 @@ export interface Scene {
   readonly pressed: Target | null;
   /** Null as long as the keyboard is not used. */
   readonly cursor: Cursor | null;
+  /** Lazy age-specific look, or undefined for the default adult salon look. */
+  readonly skin?: TileSkin;
+}
+
+export interface PaletteSpec {
+  readonly table: Color;
+  readonly wood: Color;
+  readonly woodPlank: Color;
+  readonly trayRail: Color;
+  readonly brassLine: Color;
+  readonly shadow: Color;
+  readonly face: Color;
+  readonly faceBlocked: Color;
+  readonly freeInkGround?: Color;
+  readonly edge: Color;
+  readonly edgeBlocked: Color;
+  readonly joint: Color;
+  readonly jointTrim?: Color;
+  readonly back: Color;
+  readonly backBlocked: Color;
+  readonly end: Color;
+  readonly pale: Color;
+  readonly inks: Readonly<Record<'blue' | 'orange' | 'red' | 'teal' | 'green' | 'gold' | 'purple' | 'pink' | 'brown', Color>>;
+  readonly frames: Readonly<{ free: Color; selected: Color; selectedLight?: Color; hinted: Color; marked: Color }>;
+  readonly spark: Color;
+}
+
+/** Declarative specification for an age-specific look loaded lazily from parts/<id>.ts. */
+export interface TileSkin {
+  readonly id: string;
+  readonly shape: TileShape;
+  readonly day: PaletteSpec;
+  readonly evening: PaletteSpec;
+  readonly lit?: PaletteSpec;
+  readonly faceMaterial: Material;
+  readonly backMaterial: Material;
+  readonly jointMaterial: Material;
+  readonly matMaterial: Material;
+  readonly railMaterial: Material;
+  readonly plankMaterial: Material;
+  readonly moodDay?: Mood;
+  readonly moodEvening?: Mood;
+  readonly lampColor?: Vec3;
+  readonly plankTones: readonly Color[];
+  readonly seamWood: Color;
+  readonly railBevelLight: Color;
+  readonly railInnerDark: Color;
+  readonly trimColor: Color;
+  readonly drawProps?: (sub: Renderer3D, bounds: TableBounds, dark: boolean, level: Level) => void;
+  readonly propShadows?: (r3: Renderer3D, bounds: TableBounds, dark: boolean) => void;
 }
 
 /** The tiles of the 2D view are flat, with a crisp two-layer bevel edge. */
@@ -43,12 +98,15 @@ export interface Palette {
   edge: Color;
   edgeBlocked: Color;
   joint: Color;
+  jointTrim?: Color;
   back: Color;
   backBlocked: Color;
   inks: Readonly<Record<Ink, Color>>;
   inksBlocked: Readonly<Record<Ink, Color>>;
   /** Frame of a tile. A blocked tile has none. */
   frames: Readonly<Record<Style, Color>>;
+  /** Optional bright outer ring paired with `frames.selected` for a light-and-dark double frame. */
+  selectedLight?: Color;
   spark: Color;
 }
 
@@ -76,19 +134,78 @@ export const frameWidth = (style: Style): number => FRAME_WIDTH[style];
 /** Least contrast of a drawing on a blocked tile. */
 export const BLOCKED_INK = 3.05;
 
-let lastPalette: { theme: Theme; palette: Palette } | null = null;
-let lastPalette3D: { theme: Theme; palette: Palette } | null = null;
+let lastPalette: { theme: Theme; skinId: string; palette: Palette } | null = null;
+let lastPalette3D: { theme: Theme; skinId: string; palette: Palette } | null = null;
 
-/** Mixed once for each theme (2D and plain unlit 3D). */
-export function paletteOf(theme: Theme): Palette {
-  if (lastPalette?.theme !== theme) lastPalette = { theme, palette: createPalette(theme, false) };
+/** Mixed once for each theme and look (2D and plain unlit 3D). */
+export function paletteOf(theme: Theme, skin?: TileSkin): Palette {
+  const skinId = skin?.id ?? 'salon';
+  if (lastPalette?.theme !== theme || lastPalette.skinId !== skinId) {
+    lastPalette = { theme, skinId, palette: skin ? createSkinPalette(theme, false, skin) : createPalette(theme, false) };
+  }
   return lastPalette.palette;
 }
 
-/** Physical daytime ivory and bamboo albedo for lit 3D rendering so evening lamplight never makes brown tiles. */
-export function palette3DOf(theme: Theme): Palette {
-  if (lastPalette3D?.theme !== theme) lastPalette3D = { theme, palette: createPalette(theme, true) };
+/** Physical daytime albedo for lit 3D rendering so evening lamplight never makes brown or muddy tiles. */
+export function palette3DOf(theme: Theme, skin?: TileSkin): Palette {
+  const skinId = skin?.id ?? 'salon';
+  if (lastPalette3D?.theme !== theme || lastPalette3D.skinId !== skinId) {
+    lastPalette3D = { theme, skinId, palette: skin ? createSkinPalette(theme, true, skin) : createPalette(theme, true) };
+  }
   return lastPalette3D.palette;
+}
+
+function createSkinPalette(theme: Theme, lit3d: boolean, skin: TileSkin): Palette {
+  const spec = lit3d ? (skin.lit ?? skin.day) : theme.dark ? skin.evening : skin.day;
+  const { face, faceBlocked, end, pale } = spec;
+  const strong = (color: Color) => standOut(color, spec.freeInkGround ?? faceBlocked, end, lit3d ? 3.3 : 3.15);
+  const inks: Record<Ink, Color> = {
+    blue: strong(spec.inks.blue),
+    orange: strong(spec.inks.orange),
+    red: strong(spec.inks.red),
+    teal: strong(spec.inks.teal),
+    green: strong(spec.inks.green),
+    gold: strong(spec.inks.gold),
+    purple: strong(spec.inks.purple),
+    pink: strong(spec.inks.pink),
+    brown: strong(spec.inks.brown),
+    ink: end,
+    pale,
+    dot: end,
+    face,
+  };
+  const blockedMin = lit3d ? BLOCKED_INK + (spec.freeInkGround ? 0.45 : 0.3) : BLOCKED_INK;
+  const faded = Object.fromEntries(Object.entries(inks).map(([ink, color]) =>
+    [ink, standOut(mix(color, faceBlocked, 0.22), faceBlocked, end, blockedMin)])) as Record<Ink, Color>;
+  const selected = standOut(spec.frames.selected, face, end, 3.5);
+  return {
+    table: spec.table,
+    wood: spec.wood,
+    woodPlank: spec.woodPlank,
+    trayRail: spec.trayRail,
+    brassLine: spec.brassLine,
+    shadow: spec.shadow,
+    face,
+    faceBlocked,
+    edge: spec.edge,
+    edgeBlocked: spec.edgeBlocked,
+    joint: spec.joint,
+    jointTrim: spec.jointTrim,
+    back: spec.back,
+    backBlocked: spec.backBlocked,
+    inks,
+    inksBlocked: { ...faded, face: faceBlocked, dot: end, pale: mix(faceBlocked, pale, 0.35) },
+    frames: {
+      blocked: faceBlocked,
+      free: standOut(spec.frames.free, faceBlocked, end, 3.25),
+      marked: standOut(spec.frames.marked, faceBlocked, end, 3.3),
+      pressed: selected,
+      hinted: standOut(spec.frames.hinted, faceBlocked, end, 3.2),
+      selected,
+    },
+    selectedLight: spec.frames.selectedLight,
+    spark: spec.spark,
+  };
 }
 
 function createPalette(theme: Theme, lit3d: boolean): Palette {
@@ -173,6 +290,8 @@ const sparkOpts: { rotation: number } = { rotation: 0 };
 const ringOpts: RectOptions = { stroke: 3 };
 const cursorOuterOpts: RectOptions = { radius: 10, stroke: 6 };
 const cursorInnerOpts: RectOptions = { radius: 9, stroke: 3.5 };
+const cursorDoubleOuterOpts: { radius: number; stroke: number } = { radius: 10, stroke: 6 };
+const cursorDoubleInnerOpts: { radius: number; stroke: number } = { radius: 9, stroke: 3.5 };
 const labelTextOpts = { align: 'left', weight: 'bold' } as const;
 const measureBoldOpts = { weight: 'bold' } as const;
 const trayOuterOpts: RectOptions = { radius: 8 };
@@ -259,7 +378,7 @@ export function drawArt(r: Renderer, kind: Kind, cx: number, cy: number, half: n
   for (let i = 0; i < marks.length; i++) drawMark(r, marks[i], cx, cy, scaled, inks[marks[i].ink]);
 }
 
-function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Style, free: boolean, at: Spot, size = 1): void {
+function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Style, free: boolean, at: Spot, size = 1, skin?: TileSkin): void {
   const zOffset = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
   const full = faceAt(frame, at.x, at.y, at.z + zOffset);
   const gap = frame.scale * 0.012;
@@ -268,12 +387,13 @@ function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Styl
   if (width < 1) return;
   const x = full.x + (full.width - width) / 2;
   const y = full.y + (full.height - height) / 2;
-  faceRectOpts.radius = width * 0.098;
+  faceRectOpts.radius = width * (skin ? skin.shape.planRadius / TILE_WIDTH : 0.098);
   const dx = frame.liftX * frame.scale * size;
   const dy = frame.liftY * frame.scale * size;
 
-  // Two-layer body: varnished back, recessed dark mortise joint, bevelled ivory face.
+  // Two-layer body: back, recessed joint (with optional brass trim line), bevelled face.
   r.rect(x - dx, y + dy, width, height, free ? c.back : c.backBlocked, faceRectOpts);
+  if (c.jointTrim) r.rect(x - dx * 0.72, y + dy * 0.72, width, height, c.jointTrim, faceRectOpts);
   r.rect(x - dx * 0.62, y + dy * 0.62, width, height, c.joint, faceRectOpts);
   r.rect(x - dx * 0.56, y + dy * 0.56, width, height, free ? c.edge : c.edgeBlocked, faceRectOpts);
   r.rect(x, y, width, height, free ? c.face : c.faceBlocked, faceRectOpts);
@@ -282,6 +402,18 @@ function drawTile(r: Renderer, c: Palette, frame: Frame, kind: Kind, style: Styl
   const line = frameWidth(style) * width;
   if (line === 0) return;
   const color = c.frames[style];
+  if (style === 'selected' && c.selectedLight) {
+    const outer = width * 0.068;
+    const inner = width * 0.072;
+    frameOpts.radius = faceRectOpts.radius + outer * 0.35;
+    frameOpts.stroke = outer;
+    r.rect(x - outer * 0.5, y - outer * 0.5, width + outer, height + outer, c.selectedLight, frameOpts);
+    frameOpts.radius = Math.max(0, faceRectOpts.radius - inner * 0.35);
+    frameOpts.stroke = inner;
+    r.rect(x + inner * 0.5, y + inner * 0.5, width - inner, height - inner, color, frameOpts);
+    drawCornerBrackets(r, x, y, width, height, width * 0.17, width * 0.055, color);
+    return;
+  }
   const inset = style === 'free' ? width * 0.048 : 0;
   frameOpts.radius = Math.max(0, faceRectOpts.radius - inset * 0.6);
   frameOpts.stroke = line;
@@ -325,7 +457,7 @@ function drawShadow(r: Renderer, c: Palette, frame: Frame, at: Spot): void {
 }
 
 export function drawScene2D(r: Renderer, scene: Scene): void {
-  const c = paletteOf(r.theme);
+  const c = paletteOf(r.theme, scene.skin);
   const { round: { board, selected, hint }, motion, frame } = scene;
   const { slots } = board.layout;
   const still = r.reducedMotion;
@@ -350,14 +482,14 @@ export function drawScene2D(r: Renderer, scene: Scene): void {
   if (!still) {
     for (const leaving of motion.leaving) {
       const size = motion.flight(leaving, spot);
-      drawTile(r, c, frame, board.kinds[leaving.tile], 'free', true, spot, size);
+      drawTile(r, c, frame, board.kinds[leaving.tile], 'free', true, spot, size, scene.skin);
     }
   }
   drawOver(r, scene);
 
   function drawOne(tile: number) {
     const free = isFree(board, tile);
-    drawTile(r, c, frame, board.kinds[tile], styleOf(scene, tile, free), free, pose(tile));
+    drawTile(r, c, frame, board.kinds[tile], styleOf(scene, tile, free), free, pose(tile), 1, scene.skin);
   }
 }
 
@@ -366,7 +498,7 @@ export function drawScene2D(r: Renderer, scene: Scene): void {
 /** Sparkles, the answer to a tap on the table, the cursor and the buttons. */
 export function drawOver(r: Renderer, scene: Scene): void {
   const { round, motion, frame, cursor, pressed } = scene;
-  const c = paletteOf(r.theme);
+  const c = paletteOf(r.theme, scene.skin);
   if (!r.reducedMotion) {
     for (let i = 0; i < motion.leaving.length; i += 2) {
       const t = motion.sparkle(motion.leaving[i]);
@@ -396,7 +528,7 @@ export function drawOver(r: Renderer, scene: Scene): void {
   }
   if (cursor?.type === 'tile' && round.board.slotOf[cursor.tile] >= 0) {
     const at = motion.pose(cursor.tile, cursor.tile === round.selected, round.hint?.includes(cursor.tile) ?? false, r.reducedMotion, spot);
-    drawCursor(r, faceAt(frame, at.x, at.y, at.z));
+    drawCursor(r, faceAt(frame, at.x, at.y, at.z), cursor.tile === round.selected && c.selectedLight !== undefined);
   }
   const { plan } = frame;
   const size = plan.wide ? Math.max(14, 12.2 / (r.pixels ?? plan.pixels)) : 14;
@@ -425,9 +557,19 @@ function drawTable2D(r: Renderer, c: Palette, frame: Frame): void {
 }
 
 /** Outside of the tile, so that it hides neither its drawing nor its frame. */
-function drawCursor(r: Renderer, { x, y, width, height }: Rect): void {
-  r.rect(x - 5, y - 5, width + 10, height + 10, r.theme.background, cursorOuterOpts);
-  r.rect(x - 4, y - 4, width + 8, height + 8, r.theme.text, cursorInnerOpts);
+function drawCursor(r: Renderer, { x, y, width, height }: Rect, doubleFrame = false): void {
+  if (!doubleFrame) {
+    r.rect(x - 5, y - 5, width + 10, height + 10, r.theme.background, cursorOuterOpts);
+    r.rect(x - 4, y - 4, width + 8, height + 8, r.theme.text, cursorInnerOpts);
+    return;
+  }
+  const band = width * 0.034;
+  const halo = band + 6;
+  const line = halo - 1.25;
+  cursorDoubleOuterOpts.radius = 10 + band;
+  cursorDoubleInnerOpts.radius = 9 + band;
+  r.rect(x - halo, y - halo, width + 2 * halo, height + 2 * halo, r.theme.background, cursorDoubleOuterOpts);
+  r.rect(x - line, y - line, width + 2 * line, height + 2 * line, r.theme.text, cursorDoubleInnerOpts);
 }
 
 const isUseful = (button: Button, { history }: Board) => button !== 'undo' || history.length > 0;
