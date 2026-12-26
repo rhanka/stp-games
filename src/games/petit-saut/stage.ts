@@ -234,6 +234,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
         effects.burst('trail', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.5);
         effects.burst('wake', hog.x, ground + 0.12, -hog.row + 0.2, TRAIL_COUNT / 2, 0.6);
       }
+      if (tally.blown !== seen.blown) effects.burst('dust', hog.x, ground + 0.3, -hog.row, 9, 1.6);
       if (tally.springs !== seen.springs) effects.burst('dust', hog.x, ground + 0.3, -hog.row, 8, 1.5);
       if (tally.flights !== seen.flights) effects.burst('dust', hog.x, ground + 0.2, -hog.row, 8, 1.4);
       if (tally.sky !== seen.sky) effects.burst('star', hog.x, HEIGHTS.meadow + SKY + 0.5, -(world.flight?.row ?? hog.row), 8, 1.3);

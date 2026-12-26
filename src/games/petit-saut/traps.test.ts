@@ -6,7 +6,7 @@ import { advance, createRecordingRenderer, createTestContext, press, STEP } from
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { createFlatView, createPortraits } from './view';
 import {
-  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, itemX, type Lane, logAt, type Meadow, parts, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
+  carry, COLUMNS, createWorld, cycleOf, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, isCracking, isStruck, isWatched, itemX, type Lane, logAt, type Meadow, parts, PLAN_STEP, requestHop, type Row, stepWorld, toldRow, trapAhead, type World,
 } from './rules';
 import { createSounds } from './sounds';
 import { createStage, HEIGHTS } from './stage';
@@ -74,7 +74,7 @@ describe('the obstacles of each world', () => {
   it.each(WORLDS.map((data) => [data.id, data] as const))('come alone and slowly before row 25, then often, and are named in both languages: %s', (_, { course, texts, traps }) => {
     expect([2, 3]).toContain(course.traps!.length);
     for (const kind of course.traps!) for (const words of [texts.fr, texts.en]) expect(words.traps[kind]!.length, words.traps[kind]).toBeLessThanOrEqual(38);
-    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters', 'parades', 'cracks', 'stiles', 'crates'].includes(kind));
+    for (const kind of course.traps!) expect(Boolean(traps[kind]), kind).toBe(!['waves', 'gusts', 'gutters', 'parades', 'cracks', 'stiles', 'crates', 'naps'].includes(kind));
     const times = new Map<string, number>();
     for (const pace of PACES) {
       for (let seed = 1; seed <= 60; seed++) {
@@ -97,8 +97,8 @@ describe('the obstacles of each world', () => {
     for (const [kind, all] of times) expect(all / 120, kind).toBeGreaterThan(5);
   });
 
-  it('are twenty, all different, and never in the minute of a giant', () => {
-    expect(new Set(KINDS).size).toBe(20);
+  it('are twenty-one, all different, and never in the minute of a giant', () => {
+    expect(new Set(KINDS).size).toBe(21);
     const world = createWorld(createRandom(3), 'vif', WORLDS[0].course, 'geant');
     ensureRows(world, 200);
     expect(world.rows.some((row) => row.kind !== 'meadow' && row.trap)).toBe(false);
@@ -948,7 +948,9 @@ describe('the crates of the harbour', () => {
   it.each(PACES)('leave a way on from every place that one can reach, whatever has been pushed and in whatever order: %s', (pace) => {
     const { course } = dataOf('port');
     let [met, useless, roads] = [0, 0, 0];
-    for (let seed = 1; seed <= 25; seed++) {
+    // The first draws hold the places that need the longest way back: calm, rows 75 and 127 of the first; lively, rows 116 of the first and 181 of the second.
+    // The draws 7 to 25, in the whole proof only, bring three times as many quays again, with other lanes before them: none has shown a place without a way on.
+    for (let seed = 1; seed <= (process.env.WHOLE ? 25 : 6); seed++) {
       const world = createWorld(createRandom(seed), pace, course);
       ensureRows(world, 260);
       const { rows } = world;
@@ -1050,10 +1052,10 @@ describe('the crates of the harbour', () => {
         }
       });
     }
-    expect(met).toBeGreaterThan(20);
+    expect(met).toBeGreaterThan(process.env.WHOLE ? 20 : 10);
     // Some crates lead in front of something: there is a choice.
-    expect(useless).toBeGreaterThan(5);
-    expect(roads).toBeGreaterThan(3);
+    expect(useless).toBeGreaterThan(process.env.WHOLE ? 5 : 1);
+    expect(roads).toBeGreaterThan(process.env.WHOLE ? 3 : 1);
   });
 
   it.each(PACES)('always give way when one stands behind them, and what closes the way in front or behind is a thing that one sees: %s', (pace) => {
@@ -1164,5 +1166,171 @@ describe('the crates of the harbour', () => {
     run(world, 1);
     expect([world.hog.row, afloat(world), world.end]).toEqual([2, [2, 6], null]);
     expect((world.rows[1] as Lane).trap!.cells.some(({ across }) => across)).toBe(false);
+  });
+});
+
+describe('the sleeper of the valley', () => {
+  /** The time when its eyes open, some rounds later, and the columns that it leaves free. */
+  const opening = (lane: Lane) => lane.trap!.cells[0].at + 2 * lane.trap!.period;
+  const asleep = (seed = 1, pace: (typeof PACES)[number] = 'calme') => {
+    const lanes = lanesOf('naps', seed, pace, false);
+    const world = worldWith(...lanes, { ...free } as unknown as Lane);
+    return { world, lanes, trap: lanes[0].trap!, open: opening(lanes[0]) };
+  };
+  const put = (world: World, row: number, time: number, x = 4) => {
+    Object.assign(world.hog, { row, x, hop: null, bump: null, next: null });
+    Object.assign(world, { time, end: null });
+  };
+
+  it.each(PACES)('warns long enough and looks for a short time, however fast the round goes, over three rows and two columns: %s', (pace) => {
+    for (const haste of [1, 1.2, 1.5]) for (const gentle of [true, false]) for (let seed = 1; seed <= 10; seed++) {
+      const lanes = makeTrap(createRandom(seed), 'naps', { pace, haste, level: 1, gentle });
+      expect(lanes.map(({ trap }) => trap!.top)).toEqual([false, false, true]);
+      for (const { trap, items } of lanes) {
+        expect(trap!.warn).toBeGreaterThanOrEqual(pace === 'calme' ? 0.8 : 0.6);
+        expect(trap!.hot).toBeLessThanOrEqual(1.2);
+        // It sleeps for longer than three hops and a little thought.
+        expect(trap!.period - trap!.hot - trap!.warn).toBeGreaterThan(0.75);
+        expect([trap!.strikes, items, trap!.cells]).toEqual([false, [], lanes[0].trap!.cells]);
+        expect(trap!.cells.map(({ column }) => column)).toEqual(trap!.way === 1 ? [0, 1] : [7, 8]);
+      }
+      for (let column = 0; column < COLUMNS; column++) expect(hopTarget(lanes[1], column, 'up', 3) === null).toBe(lanes[1].trap!.cells.some((cell) => cell.column === column));
+    }
+  });
+
+  it('blows back by one row whoever moves under its eyes, whichever way, and never ends the round', () => {
+    for (const way of ['up', 'down', 'left', 'right'] as const) for (const row of [1, 2, 3]) {
+      const { world, open, trap } = asleep();
+      put(world, row, open + trap.hot / 2);
+      expect(trapAhead(world)).toBe('gaze');
+      expect(requestHop(world, way)).toBe('blown');
+      run(world, HOP_TIME + STEP);
+      expect([world.hog.row, world.hog.x, world.hog.hop, world.end, world.tally.blown, world.tally.hops]).toEqual([row - 1, 4, null, null, 1, 0]);
+    }
+    // Something stands on the ground behind: it stays where it is.
+    const { world, open } = asleep();
+    world.rows[0] = { ...free, blocks: Array<1>(COLUMNS).fill(1) };
+    put(world, 1, open + 0.5);
+    expect(requestHop(world, 'up')).toBe('blown');
+    run(world, 0.5);
+    expect([world.hog.row, world.end]).toEqual([1, null]);
+    // From the ground in front of it, one can always come in: it looks at its own rows.
+    put(world, 0, open + 0.5);
+    expect([trapAhead(world), fr.trapNow.watch.length <= 38, en.trapNow.watch.length <= 38]).toEqual(['watch', true, true]);
+    expect(requestHop(world, 'up')).toBe('started');
+  });
+
+  it('does nothing to whoever stays, nor to a hop that had begun, nor to one asked in the air', () => {
+    const { world, open, trap } = asleep();
+    put(world, 2, open - 1);
+    run(world, trap.period + 2);
+    expect([world.hog.row, world.hog.x, world.tally.blown, world.end]).toEqual([2, 4, 0, null]);
+    for (let early = 0; early <= HOP_TIME; early += STEP) {
+      put(world, 1, open - early);
+      expect(requestHop(world, 'up')).toBe('started');
+      requestHop(world, 'up');
+      run(world, HOP_TIME + 0.4);
+      // Asleep again or not, it is on the next row, or on the one after when both hops had time.
+      expect([world.tally.blown, world.end]).toEqual([0, null]);
+      expect(world.hog.row).toBeGreaterThanOrEqual(2);
+    }
+    // Who presses as the eyes open meant to go before.
+    put(world, 1, open + 0.08);
+    expect(requestHop(world, 'up')).toBe('started');
+  });
+
+  it.each(PACES)('lets everyone by: who stops when it stirs is never blown, and who never stops is never hurt: %s', (pace) => {
+    const { course } = dataOf('vallee');
+    let met = 0;
+    let blown = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const world = createWorld(createRandom(seed), pace, course);
+      ensureRows(world, 260);
+      for (let at = 1; at < 250; at++) {
+        const row = world.rows[at];
+        if (row.kind === 'meadow' || row.trap?.kind !== 'naps' || world.rows[at - 1].kind !== 'meadow') continue;
+        met++;
+        const lanes = world.rows.slice(at, at + 3) as Lane[];
+        const [before, after] = [world.rows[at - 1], world.rows[at + 3]] as Meadow[];
+        expect([lanes.every(({ trap }) => trap?.kind === 'naps'), after.kind]).toEqual([true, 'meadow']);
+        for (const trail of parts(before)) {
+          const plan = findCrossing({ ...before, trail }, lanes, after)!;
+          expect(plan, `seed ${seed}, row ${at}`).not.toBeNull();
+          // The plans know its eyes: none moves under them.
+          let on = -1;
+          plan.moves.forEach((move, i) => {
+            if (move !== 'stay' && on >= 0) expect(isWatched(lanes[on], plan.start + i * PLAN_STEP), `seed ${seed}, row ${at}, move ${i}`).toBe(false);
+            if (move === 'up') on++;
+          });
+        }
+        const goal = entryColumns(after).find((column) => column > 1 && column < COLUMNS - 2) ?? -1;
+        if (goal < 0) continue;
+        for (const careful of [true, false]) for (let start = 0; start < 6; start += 0.7) {
+          put(world, at, start, goal);
+          Object.assign(world, { flight: null, giant: null });
+          const { blown: known } = world.tally;
+          let steps = 0;
+          for (; steps < 60 * 30 && world.hog.row >= at && world.hog.row < at + 3; steps++) {
+            const told = trapAhead(world);
+            if (!careful || (told !== 'stir' && told !== 'gaze')) requestHop(world, 'up');
+            run(world, STEP);
+          }
+          expect(world.end).toBeNull();
+          if (careful) expect([world.hog.row, world.tally.blown - known]).toEqual([at + 3, 0]);
+          else blown += world.tally.blown - known;
+        }
+      }
+    }
+    expect(met).toBeGreaterThan(20);
+    expect(blown).toBeGreaterThan(20);
+  });
+
+  it.each(['pixels', 'doux'] as const)('shows in both views that it sleeps, stirs or looks, without any motion too, and says it: %s', (aspect) => {
+    const data = dataOf('vallee');
+    const { world, open, trap } = asleep(1);
+    world.rows.push(...Array.from({ length: 20 }, () => ({ ...free })));
+    const stage = createStage(world, () => 'herisson');
+    const init = { data, trail: () => null, stage, texts: fr, record: 0 };
+    const solid = createView3D(world, { ...init, look: aspect, hero: 'herisson', hat: null });
+    const flat = createFlatView(world, { ...init, hero: () => 'herisson', hat: () => null, portraits: createPortraits() });
+    for (let i = 0; i < 60; i++) solid.follow(0.1);
+    const look = (time: number, still: boolean) => {
+      put(world, 1, time);
+      stage.look(still);
+      const r3 = createRecordingRenderer3D({ ...meta.view, reducedMotion: still });
+      const r = createRecordingRenderer({ ...meta.view, reducedMotion: still });
+      flat.draw(r, 1, null);
+      // Every shape: in the soft look its lids and its eyes have round corners, and are no plain boxes.
+      return [JSON.stringify(r3.record({ render3d: solid.draw } as unknown as GameInstance).shapes()), JSON.stringify(r.calls)];
+    };
+    const moments = [open - trap.warn - 0.5, open - trap.warn / 2, open + trap.hot / 2];
+    const told = moments.map((time) => { put(world, 1, time); return trapAhead(world); });
+    expect(told).toEqual([null, 'stir', 'gaze']);
+    for (const texts of [fr, en]) for (const key of ['stir', 'gaze'] as const) expect(texts.trapNow[key].length).toBeLessThanOrEqual(38);
+    for (const view of [0, 1]) {
+      expect(new Set(moments.map((time) => look(time, true)[view])).size).toBe(3);
+      // Nothing moves by itself: the same picture a little later.
+      for (const time of moments) expect(look(time + 0.1, true)[view]).toBe(look(time, true)[view]);
+      expect(look(moments[1] + 0.05, false)[view]).not.toBe(look(moments[1], false)[view]);
+    }
+  });
+
+  it('runs away for good from a giant that lands beside it, with all of its rows', () => {
+    for (const row of [0, 1]) {
+      const { world, trap } = asleep();
+      world.rows.push({ ...free }, { ...free }, { ...free });
+      put(world, row, 1);
+      world.giant = { left: 5, time: 10, leaving: false };
+      requestHop(world, 'up');
+      run(world, 1);
+      for (const at of [1, 2, 3]) {
+        const lane = world.rows[at] as Lane;
+        expect(isFlat(lane.trap!)).toBe(true);
+        for (const { column } of trap.cells) expect(hopTarget(lane, column, 'up', world.time)).toBe(column);
+      }
+      world.giant = null;
+      put(world, 2, opening(world.rows[1] as Lane) + 0.5);
+      expect(requestHop(world, 'left')).toBe('started');
+    }
   });
 });

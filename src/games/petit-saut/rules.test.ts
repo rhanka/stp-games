@@ -9,8 +9,8 @@ import { GIANT_ROUND, LONGEST_WAIT, ROUNDS } from './fullRound';
 import { FIELD_HEIGHT, PAD, padButton, VIEW } from './layout';
 import { progress } from './progress';
 import {
-  cartAt, COLUMNS, createWorld, type Crossing, CYCLE, cycleOf, depthOf, type Direction, DIVE, END_TIME, entryColumns, findCrossing, HOP_TIME, hopTarget, HURRY_TIME,
-  isOver, isSpecial, type Lane, logAt, type Meadow, openColumns, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME, stepWorld, type World,
+  cartAt, COLUMNS, createWorld, type Crossing, CYCLE, cycleOf, depthOf, type Direction, DIVE, END_TIME, ensureRows, entryColumns, findCrossing, HOP_TIME, hopTarget, HURRY_TIME,
+  isOver, isSpecial, type Lane, logAt, type Meadow, openColumns, PLAN_STEP, requestHop, type Row, SLIDE_TIME, SPRING_TIME, stepWorld, trapAhead, type World,
 } from './rules';
 import { createStage } from './stage';
 import { fr } from './texts';
@@ -397,6 +397,38 @@ describe('game instance', () => {
       expect(game.outcome.value!.message).not.toMatch(/rangée|commence/);
       game.dispose();
     }
+  });
+
+  it('warns of the sleeper even when it has just said that a way is closed', () => {
+    const game = create(3, { rythme: 'calme', monde: 'vallee' });
+    const mirror = createWorld(createRandom(3), 'calme', dataOf('vallee').course);
+    const { act, wait } = acts(game, mirror);
+    ensureRows(mirror, 80);
+    const at = mirror.rows.findIndex((row) => row.kind === 'path' && row.trap?.kind === 'naps');
+    playTo(game, mirror, at - 1);
+    expect(mirror.hog.row).toBe(at - 1);
+    const lanes = mirror.rows.slice(at, at + 3) as Lane[];
+    const plan = findCrossing({ ...(mirror.rows[at - 1] as Meadow), trail: mirror.hog.x }, lanes, mirror.rows[at + 3] as Meadow)!;
+    expect(walkTo(game, mirror, plan.column)).toBe(true);
+    wait(untilStart(plan, lanes, mirror));
+    act('up');
+    wait(PLAN_STEP);
+    // Against its flank, or against the edge, as long as it sleeps.
+    const side = lanes[0].trap!.way === 1 ? 'left' : 'right';
+    const seen = new Set<string>();
+    for (let i = 0; i < 60 * 14; i++) {
+      const told = trapAhead(mirror);
+      if (told === null && !mirror.hog.hop) act(side);
+      wait(STEP);
+      const now = trapAhead(mirror);
+      if (now === 'stir' || now === 'gaze') {
+        seen.add(now);
+        expect(game.status.value).toBe(fr.trapNow[now]);
+      } else if (hopTarget(lanes[0], mirror.hog.x, side) === null && !mirror.hog.hop) seen.add(String(game.status.value));
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['stir', 'gaze', fr.blocked]));
+    expect(mirror.tally.blown).toBe(0);
+    game.dispose();
   });
 
   const draw = (game: GameInstance, reducedMotion: boolean) => {
