@@ -36,14 +36,14 @@ const meta: GameMeta = {
     {
       id: 'tuiles',
       label: texts.options.tiles,
-      choices: (['images', 'familles'] as const).map((id) => ({ value: id, label: texts.sets[id], ages: id === 'images' ? ['3-6', '7-10'] : ['11-14', '15'] })),
+      choices: (['images', 'familles'] as const).map((id) => ({ value: id, label: texts.sets[id] })),
       default: 'images',
     },
     {
       id: 'decor',
       label: texts.options.decor,
       choices: [
-        { value: 'salon', label: texts.decors.salon, ages: ['15'] },
+        { value: 'salon', label: texts.decors.salon },
         { value: 'laque', label: texts.decors.laque, ages: ['11-14'] },
         { value: 'doux', label: texts.decors.doux, ages: ['3-6', '7-10'] },
       ],

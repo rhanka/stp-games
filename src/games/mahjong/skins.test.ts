@@ -80,8 +80,7 @@ describe('age-matched looks (salon, laque, doux)', () => {
     const decorOpt = meta.options!.find((o) => o.id === 'decor')!;
     const tilesOpt = meta.options!.find((o) => o.id === 'tuiles')!;
     expect(isLook(decorOpt)).toBe(true);
-    expect(isLook(tilesOpt)).toBe(true);
-    expect(['3-6', '7-10', '11-14', '15'].map((age) => resolveOptions(meta, {}, age as never).tuiles)).toEqual(['images', 'images', 'familles', 'familles']);
+    expect(isLook(tilesOpt)).toBe(false);
     expect(look.looksFor).toEqual(['3-6', '7-10', '11-14', '15']);
     expect(fr.decors).toEqual({ salon: 'Salon', laque: 'Ardoise', doux: 'Bois' });
     expect(en.decors).toEqual({ salon: 'Parlour', laque: 'Slate', doux: 'Wood' });
