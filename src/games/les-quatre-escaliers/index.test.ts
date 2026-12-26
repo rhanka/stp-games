@@ -12,7 +12,7 @@ checkPatience(patience, { shortest: 95, longest: 190, choices: 2 });
 describe('Les quatre escaliers interactions', () => {
   const { meta } = patienceGame(patience);
   const open = (prepared: string) =>
-    createPatience(patience, { ...createTestContext({ seed: 1, meta, options: { vue: '2d' } }), prepared });
+    createPatience(patience, { ...createTestContext({ seed: 1, meta, options: { vue: '2d' } }), prepared, did: () => {} });
 
   it('announces staircases as home and refuses buried waiting cards', () => {
     const game = open('AS/2H/3C/4D/9S KD/-/-/-/-/5C@0|.');
