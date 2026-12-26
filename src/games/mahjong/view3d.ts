@@ -23,7 +23,7 @@ import {
 } from './tileMesh';
 import type { Kind } from './tiles';
 import {
-  ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, palette3DOf, paletteOf, type Scene, sortedMarksOf, type Style, styleOf,
+  ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, palette3DOf, paletteOf, type Scene, sortedMarksOf, type Style, styleOf, type TileSkin,
 } from './view';
 
 const PITCH = (58 * Math.PI) / 180;
@@ -87,6 +87,7 @@ const EVENING_MOOD: Mood = {
 };
 
 const STAGE: Box3 = { min: [-2.6, -0.2, -1.6], max: [9.6, 3.6, 11.6] };
+const DEFAULT_LAMP_COLOR: readonly [number, number, number] = [0.95, 0.62, 0.28];
 
 export const LOOK_3D: Look = { depth: DEPTH * Math.sin(PITCH), liftX: LEAN * HEIGHT, liftY: HEIGHT * Math.cos(PITCH) };
 
@@ -454,19 +455,22 @@ function buildFacePlan(
   };
 }
 
-/** Baked two-layer tile body with bamboo fibres, node, clean dark joint and subtle continuous rim line. */
-function drawBodyStill(sub: Renderer3D, meshes: TileBodyMeshes, c: Palette, free: boolean, plain: boolean): void {
+/** Baked two-layer tile body with look-specific materials, joint trim, and subtle continuous rim line. */
+function drawBodyStill(sub: Renderer3D, meshes: TileBodyMeshes, c: Palette, free: boolean, plain: boolean, skin?: TileSkin): void {
   const back = free ? c.back : c.backBlocked;
-  sub.material('wood', 0);
+  sub.material(skin ? skin.backMaterial : 'wood', 0);
   sub.mesh(meshes.back, 0, 0, 0, back);
-  if (!plain) {
+  if (!plain && !skin) {
     sub.mesh(meshes.fibreLight, 0, 0, 0, mix(back, IVORY.day.dark, 0.16));
     sub.mesh(meshes.fibreDark, 0, 0, 0, mix(back, IVORY.day.text, 0.14));
     sub.mesh(meshes.node, 0, 0, 0, mix(back, IVORY.day.text, 0.3));
+  } else if (!plain && c.jointTrim) {
+    sub.material('brass', 0);
+    sub.mesh(meshes.fibreDark, 0, 0, 0, c.jointTrim);
   }
-  sub.material('matte', 0);
+  sub.material(skin ? skin.jointMaterial : 'matte', 0);
   sub.mesh(meshes.joint, 0, 0, 0, c.joint);
-  sub.material(free ? 'enamel' : 'satin', 0);
+  sub.material(free ? (skin ? skin.faceMaterial : 'enamel') : 'satin', 0);
   sub.mesh(meshes.face, 0, 0, 0, free ? c.face : c.faceBlocked);
   if (free) {
     sub.material('matte', 0);
@@ -503,17 +507,18 @@ export interface View3D {
   resize(frame: Frame): void;
 }
 
-export function createView3D(frame: Frame): View3D {
+export function createView3D(frame: Frame, skin?: TileSkin): View3D {
   let camera = createTableCamera(frame);
   let isWide = frame.plan.wide;
   const half = ART_SCALE / 2;
   let theme: Theme | null = null;
   let level: Level | null = null;
+  let activeSkin: TileSkin | null = skin ?? null;
   let colors!: Palette;
   let litColors!: Palette;
   let meshes!: TileBodyMeshes;
   let sceneLook!: SceneLook;
-  const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: [0.95, 0.62, 0.28], reach: 5.2 };
+  const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: DEFAULT_LAMP_COLOR, reach: 5.2 };
   let stillState = '';
   let haloSelected: Color = [1, 1, 1, 0];
   let haloHinted: Color = [1, 1, 1, 0];
@@ -543,18 +548,21 @@ export function createView3D(frame: Frame): View3D {
       isWide = next.plan.wide;
     },
     draw(r3, scene) {
-      if (r3.theme !== theme || r3.level !== level) {
+      const nextSkin = scene.skin ?? skin ?? null;
+      if (r3.theme !== theme || r3.level !== level || nextSkin !== activeSkin) {
         theme = r3.theme;
         level = r3.level;
-        colors = paletteOf(theme);
-        litColors = palette3DOf(theme);
-        meshes = tileBodyMeshesOf(level);
-        stillState = `${theme.dark ? 'e' : 'd'}:${level}`;
+        activeSkin = nextSkin;
+        colors = paletteOf(theme, activeSkin ?? undefined);
+        litColors = palette3DOf(theme, activeSkin ?? undefined);
+        meshes = tileBodyMeshesOf(level, activeSkin?.shape);
+        stillState = `${activeSkin?.id ?? 's'}:${theme.dark ? 'e' : 'd'}:${level}`;
         haloSelected = withAlpha(litColors.spark, 0.28);
         haloHinted = withAlpha(litColors.frames.hinted, 0.22);
+        eveningLamp.color = activeSkin?.lampColor ?? DEFAULT_LAMP_COLOR;
         sceneLook = {
-          background: TABLE_WOOD_COLOR,
-          mood: theme.dark ? EVENING_MOOD : DAY_MOOD,
+          background: activeSkin ? (theme.dark ? activeSkin.evening.wood : activeSkin.day.wood) : TABLE_WOOD_COLOR,
+          mood: theme.dark ? (activeSkin?.moodEvening ?? EVENING_MOOD) : (activeSkin?.moodDay ?? DAY_MOOD),
           lamp: theme.dark ? eveningLamp : undefined,
           whole: true,
           shadow: GROUND_SHADOW,
@@ -582,14 +590,14 @@ export function createView3D(frame: Frame): View3D {
       const bodyColors = level === 'plain' ? colors : litColors;
       const plain = level === 'plain';
       const still = r3.reducedMotion;
-      const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain);
-      const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain);
-      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide);
+      const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain, activeSkin ?? undefined);
+      const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain, activeSkin ?? undefined);
+      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide, activeSkin ?? undefined);
 
       r3.begin(camera, sceneLook);
       // Drawn outside any group so the table, tray and props stay fixed and baked once.
       r3.still('mahjong-table', bake, drawTable, `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`);
-      drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad);
+      drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad, activeSkin ?? undefined);
 
       // While a tile comes down, those under it are seen, and it has no shadow on them yet.
       let falling = false;
