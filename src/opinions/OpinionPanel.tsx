@@ -48,13 +48,15 @@ function OpinionStarsShown({ stars }: { stars: Stars }) {
 }
 
 function defaultReturnTo(): string {
-  if (typeof window === 'undefined') return '/';
+  if (typeof window === 'undefined' || !window.location) return '/';
   const { pathname, search, hash } = window.location;
-  return `${pathname || '/'}${search}${hash}`;
+  return `${pathname || '/'}${search ?? ''}${hash ?? ''}`;
 }
 
 function defaultNavigate(url: string) {
-  if (typeof window !== 'undefined') window.location.assign(url);
+  if (typeof window !== 'undefined' && typeof window.location?.assign === 'function') {
+    window.location.assign(url);
+  }
 }
 
 const defaultClient = createOpinionsClient();

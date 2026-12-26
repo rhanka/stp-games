@@ -107,7 +107,7 @@ describe('opinions client', () => {
   it('maps every contract error code strictly', async () => {
     const fake = createFakeOpinionsService({ me: { kind: 'adult', age: 'declared' } });
     const client = createOpinionsClient({ fetchImpl: () => fake.fetch });
-    const cases: [Parameters<typeof fake.setFault>[0], string][] = [
+    const cases: [Parameters<typeof fake.faultNext>[0], string][] = [
       ['401', 'unauthenticated'],
       ['403:adult_required', 'adult_required'],
       ['403:denied', 'denied'],

@@ -50,7 +50,9 @@ function StarsRow({ stars }: { stars: Stars }) {
 
 const defaultClient = createOpinionsClient();
 const defaultNavigate = (url: string) => {
-  if (typeof window !== 'undefined') window.location.assign(url);
+  if (typeof window !== 'undefined' && typeof window.location?.assign === 'function') {
+    window.location.assign(url);
+  }
 };
 
 /** Manages all sent opinions of the signed-in person: list, withdraw, export, confirmed erase and sign-out. */

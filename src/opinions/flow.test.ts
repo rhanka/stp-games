@@ -89,6 +89,7 @@ describe('opinions flow state machine', () => {
     expect(toLogin.state.step).toBe('redirecting');
     expect(JSON.stringify(toLogin)).not.toContain(String(YEAR - 19));
     expect(toLogin.effects).toEqual([
+      { type: 'fetch_me' },
       { type: 'set_adult', adult: true },
       { type: 'save_draft', gameId: 'example', draft: { stars: 4, text: 'Super jeu' } },
       { type: 'set_returning', gameId: 'example' },
@@ -119,7 +120,7 @@ describe('opinions flow state machine', () => {
       { type: 'ME_RESULT', result: { ok: false, error: 'unauthenticated' } },
     ]);
     expect(res.state.step).toBe('sign_in');
-    expect(res.effects).toEqual([{ type: 'set_returning', gameId: null }]);
+    expect(res.effects).toEqual([{ type: 'fetch_me' }, { type: 'set_returning', gameId: null }]);
   });
 
   it('shows no opinion form for any kind other than null or adult', () => {

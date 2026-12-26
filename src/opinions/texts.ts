@@ -59,7 +59,7 @@ export const fr = {
 
   // Sent states.
   sentTitle: 'Avis envoyé',
-  textStateLabel: (state: TextState) => {
+  textStateLabel: (state: TextState): string => {
     switch (state) {
       case 'received': return 'Commentaire reçu : en attente de lecture.';
       case 'approved': return 'Commentaire approuvé : affiché publiquement sans aucun nom.';
@@ -81,7 +81,7 @@ export const fr = {
   realCheckBody: "Une vraie vérification d'âge est nécessaire. Elle n'est pas encore disponible.",
 
   // Errors (closed list).
-  errorMessage: (code: OpinionError) => {
+  errorMessage: (code: OpinionError): string => {
     switch (code) {
       case 'denied': return "Ce jeu n'est pas encore ouvert aux avis. Votre brouillon reste sur cet appareil.";
       case 'adult_required': return "Une vraie vérification d'âge est nécessaire. Elle n'est pas encore disponible.";

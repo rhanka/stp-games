@@ -134,6 +134,7 @@ export function createDraftStore(storage: () => Storage): DraftStore {
 
   const commit = (apply: (next: { adult: boolean; returning: string | null; drafts: Map<string, OpinionDraft> }) => void) => {
     const stored = read();
+    const keepMemory = stored === undefined || !kept.peek();
     if (stored !== undefined) {
       if (isNewer(stored)) {
         // Keep in-memory state for the visit, never touching the newer entry on disk.
@@ -144,9 +145,9 @@ export function createDraftStore(storage: () => Storage): DraftStore {
         kept.value = false;
         return;
       }
-      device = parse(stored);
+      if (!keepMemory) device = parse(stored);
     }
-    const base = stored === undefined ? state.peek() : device;
+    const base = keepMemory ? state.peek() : device;
     const next = { adult: base.adult, returning: base.returning, drafts: new Map(base.drafts) };
     apply(next);
     state.value = next;

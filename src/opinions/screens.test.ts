@@ -17,7 +17,9 @@ const { fr } = await import('./texts');
 const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
 const text = () => page.root.textContent;
 const press = (label: string) => act(() => { click(one('button', label)); });
-const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+const flush = () => act(async () => {
+  for (let i = 0; i < 4; i++) await new Promise<void>((resolve) => setTimeout(() => resolve(), 0));
+});
 
 let entries: Map<string, string>;
 beforeEach(() => {
@@ -152,9 +154,9 @@ it('shows exact messages for silent service, unknown game (denied), and adult_re
   const draftStore = createDraftStore(() => page.storage());
 
   // Silent service on me.
-  fake.faultNext('network');
   await show(h(OpinionPanel, { gameId: EXAMPLE_ID, gameTitle: 'Exemple', client, draftStore }));
   await flush();
+  fake.faultNext('network');
   await press(fr.sendButton);
   await flush();
   expect(text()).toContain('Le service des avis ne répond pas. Vos jeux continuent.');
