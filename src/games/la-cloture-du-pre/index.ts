@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { Action, GameContext, GameInstance, GameModule, Outcome } from '../../core/contract';
+import type { Action, GameContext, GameInstance, GameModule, Outcome, Rect } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { drawBox } from './box';
 import {
@@ -8,8 +8,8 @@ import {
 import {
   computeInsideRegion, computeLoopOrder, createPuzzleStepper, dailySeed, decodeProgress, decodeSave,
   edgeBetweenPosts, type EdgeState, encodeSave, findHint, gridTopo, isSolved, type LevelId, LEVELS,
-  type LoopOrder, MAX_HINTS, MAX_UNDO, type ModeId, type Puzzle, type PuzzleStepper, PUZZLES_PER_ROUND,
-  recordBest, type SavedEdit, starsForHints, tutorialPuzzle,
+  type LoopOrder, MAX_HINTS, type ModeId, postPathBetween, type Puzzle, type PuzzleStepper, PUZZLES_PER_ROUND,
+  recordBest, type SavedEdit, starsForHints, trimHistory, tutorialPuzzle,
 } from './rules';
 import { texts } from './texts';
 import { drawMeadow2D, drawOverlay, type DrawState, type SheepSpot } from './view2d';
@@ -24,6 +24,15 @@ const DIRS: Readonly<Record<Exclude<Action, 'primary' | 'secondary'>, readonly [
 };
 const WIN_CELEBRATION_SEC = 2.0;
 const EMPTY_ORDER: LoopOrder = { edges: [], posts: [] };
+const TUT_EDGE = edgeRect(upright.board, 5, 0);
+const TUT_UNDO = upright.buttons.undo;
+const TUT_HINT = upright.buttons.hint;
+
+function clampRect(r: Rect, w: number, h: number): Rect {
+  const x = Math.max(0, r.x);
+  const y = Math.max(0, r.y);
+  return { x, y, width: Math.min(w, r.x + r.width) - x, height: Math.min(h, r.y + r.height) - y };
+}
 
 function pickSheepSpots(size: number, insideArr: Uint8Array, seed: number): SheepSpot[] {
   const cells: number[] = [];
@@ -57,7 +66,7 @@ function create(ctx: GameContext): GameInstance {
   const level: LevelId = loaded ? loaded.saved.level : optLevel;
   const mode: ModeId = loaded ? loaded.saved.mode : optMode;
   const size = LEVELS[level].size;
-  const puzzlesTotal = mode === 'jour' ? 1 : PUZZLES_PER_ROUND;
+  const puzzlesTotal = PUZZLES_PER_ROUND;
   const seed = loaded
     ? loaded.saved.seed
     : mode === 'jour'
@@ -95,6 +104,11 @@ function create(ctx: GameContext): GameInstance {
   let slidePost = -1;
   let slideTrail: number[] = [];
   let slideEdits: SavedEdit[] = [];
+  let slideHintEdge = -1;
+  let slideHintIsError = false;
+  let slideStatus = '';
+  let dsDirty = true;
+  let dropping = false;
   let puzzleWon = false;
   let winWait = 0;
   let waveT = 0;
@@ -148,7 +162,7 @@ function create(ctx: GameContext): GameInstance {
   const pushHistory = (edits: SavedEdit[]) => {
     if (edits.length === 0) return;
     history.push(edits);
-    if (history.length > MAX_UNDO) history.shift();
+    trimHistory(history);
   };
 
   const checkWin = (lastEdge = -1) => {
@@ -160,6 +174,7 @@ function create(ctx: GameContext): GameInstance {
     hintIsError = false;
     cursor = -1;
     btnFocus = null;
+    dsDirty = true;
     insideArr = computeInsideRegion(size, edges);
     loopOrder = computeLoopOrder(size, edges, lastEdge);
     sheep = pickSheepSpots(size, insideArr, seed + puzzleIndex * 17);
@@ -170,7 +185,8 @@ function create(ctx: GameContext): GameInstance {
     if (puzzleIndex + 1 >= puzzlesTotal) {
       saves.value = '';
       const prev = decodeProgress(progress.value)[level];
-      const isBest = !prev || starsSum > prev.stars || (starsSum === prev.stars && Math.round(elapsedMs) < prev.ms);
+      const ms = Math.max(1000, Math.round(elapsedMs));
+      const isBest = !prev || starsSum > prev.stars || (starsSum === prev.stars && ms < prev.ms);
       progress.value = recordBest(progress.value, level, starsSum, elapsedMs);
       status.value = texts.won(puzzlesTotal, starsSum, elapsedMs, isBest);
     } else {
@@ -180,17 +196,22 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const cancelPointer = () => {
-    if (dragging && slideEdits.length > 0) {
-      pushHistory(slideEdits);
-      slideEdits = [];
-      persist();
+    if (dragging) {
+      for (let i = slideEdits.length - 1; i >= 0; i--) {
+        edges[slideEdits[i].edge] = slideEdits[i].prev;
+      }
+      hintEdge = slideHintEdge;
+      hintIsError = slideHintIsError;
+      status.value = slideStatus;
     }
     dragging = false;
     downEdge = -1;
     downPost = -1;
     slidePost = -1;
     slideTrail = [];
+    slideEdits = [];
     pressed = null;
+    dsDirty = true;
   };
 
   const toggleEdge = (edge: number, crossOnly = false) => {
@@ -200,8 +221,10 @@ function create(ctx: GameContext): GameInstance {
     edges[edge] = next;
     hintEdge = -1;
     hintIsError = false;
+    dsDirty = true;
     if (next === 1) {
       edgeDrop[edge] = 0;
+      dropping = true;
       ctx.sound?.('wood', 0, 3);
       status.value = texts.placed;
       ctx.did?.('fence');
@@ -227,6 +250,7 @@ function create(ctx: GameContext): GameInstance {
     }
     hintEdge = -1;
     hintIsError = false;
+    dsDirty = true;
     status.value = texts.undone;
     ctx.sound?.('flip', 0, 2);
     ctx.did?.('undo');
@@ -243,6 +267,7 @@ function create(ctx: GameContext): GameInstance {
     pushHistory(edits);
     hintEdge = -1;
     hintIsError = false;
+    dsDirty = true;
     status.value = texts.restarted;
     ctx.sound?.('flip', 0, 0);
     persist();
@@ -250,28 +275,35 @@ function create(ctx: GameContext): GameInstance {
 
   const runHint = () => {
     if (making || puzzleWon || !puzzle) return;
-    if (!teaching && hintsUsed >= MAX_HINTS) {
+    const h = findHint(puzzle, edges);
+    const sameError = h.isError && hintIsError && hintEdge === h.edge;
+    if (!teaching && !sameError && hintsUsed >= MAX_HINTS) {
       status.value = texts.noHint;
       ctx.sound?.('warn');
       return;
     }
-    const h = findHint(puzzle, edges);
     hintEdge = h.edge;
     hintIsError = h.isError;
-    if (!teaching) hintsUsed++;
+    dsDirty = true;
+    if (!teaching && !sameError) hintsUsed++;
     if (!h.isError) {
       const next: EdgeState = h.value === 1 ? 1 : 2;
       if (edges[h.edge] !== next) {
         pushHistory([{ edge: h.edge, prev: edges[h.edge] }]);
         edges[h.edge] = next;
-        if (next === 1) edgeDrop[h.edge] = 0;
+        if (next === 1) {
+          edgeDrop[h.edge] = 0;
+          dropping = true;
+        }
       }
     }
     status.value = texts.reason(h.reason, h.clue);
     ctx.sound?.(h.isError ? 'error' : 'glass', 0, h.isError ? 1 : 5);
     ctx.did?.('hint');
-    persist();
-    checkWin(h.edge);
+    if (!sameError) {
+      persist();
+      checkWin(h.edge);
+    }
   };
 
   const pressBtn = (b: ButtonId) => {
@@ -286,6 +318,7 @@ function create(ctx: GameContext): GameInstance {
     history.length = 0;
     edges = new Array<EdgeState>(numEdges).fill(0);
     edgeDrop.fill(1);
+    dropping = false;
     insideArr.fill(0);
     loopOrder = EMPTY_ORDER;
     sheep = [];
@@ -294,6 +327,7 @@ function create(ctx: GameContext): GameInstance {
     waveT = 0;
     hintEdge = -1;
     hintIsError = false;
+    dsDirty = true;
     if (nextStepper?.done && nextStepper.result) {
       puzzle = nextStepper.result;
       nextStepper = null;
@@ -312,6 +346,7 @@ function create(ctx: GameContext): GameInstance {
   const onAction = (action: Action) => {
     cancelPointer();
     if (making || puzzleWon || finished || outcome.value) return;
+    dsDirty = true;
     if (action === 'secondary') {
       if (btnFocus === null && cursor >= 0) toggleEdge(cursor, true);
       else undo();
@@ -371,28 +406,31 @@ function create(ctx: GameContext): GameInstance {
   };
 
   const sync = () => {
-    ds.puzzle = puzzle;
-    ds.size = size;
-    ds.edges = edges;
-    ds.inside = insideArr;
-    ds.loopOrder = loopOrder;
-    ds.sheep = sheep;
-    ds.puzzleIndex = puzzleIndex;
-    ds.puzzlesTotal = puzzlesTotal;
-    ds.hintsLeft = Math.max(0, MAX_HINTS - hintsUsed);
-    ds.starsSum = starsSum;
+    if (dsDirty) {
+      dsDirty = false;
+      ds.puzzle = puzzle;
+      ds.size = size;
+      ds.edges = edges;
+      ds.inside = insideArr;
+      ds.loopOrder = loopOrder;
+      ds.sheep = sheep;
+      ds.puzzleIndex = puzzleIndex;
+      ds.puzzlesTotal = puzzlesTotal;
+      ds.hintsLeft = Math.max(0, MAX_HINTS - hintsUsed);
+      ds.starsSum = starsSum;
+      ds.cursor = cursor;
+      ds.btnFocus = btnFocus;
+      ds.pressed = pressed;
+      ds.hintEdge = hintEdge;
+      ds.hintIsError = hintIsError;
+      ds.canUndo = history.length > 0;
+      ds.won = puzzleWon;
+      ds.making = making;
+    }
     ds.elapsedMs = elapsedMs;
-    ds.cursor = cursor;
-    ds.btnFocus = btnFocus;
-    ds.pressed = pressed;
-    ds.hintEdge = hintEdge;
-    ds.hintIsError = hintIsError;
-    ds.canUndo = history.length > 0;
-    ds.won = puzzleWon;
-    ds.winT = Math.min(1, winWait / WIN_CELEBRATION_SEC);
+    ds.winT = puzzleWon ? Math.min(1, winWait / WIN_CELEBRATION_SEC) : 0;
     ds.waveT = waveT;
     ds.time = time;
-    ds.making = making;
   };
 
   if (loaded) { persist(); checkWin(); }
@@ -414,6 +452,7 @@ function create(ctx: GameContext): GameInstance {
       if (phase === 'down') {
         cursor = -1;
         btnFocus = null;
+        dsDirty = true;
         const btn = BUTTON_IDS.find((k) => inside(layout.buttons[k], x, y));
         if (btn) { pressed = btn; return; }
         downX = x;
@@ -434,45 +473,65 @@ function create(ctx: GameContext): GameInstance {
             slidePost = anchor;
             slideTrail = [anchor];
             slideEdits = [];
+            slideHintEdge = hintEdge;
+            slideHintIsError = hintIsError;
+            slideStatus = status.value;
           }
         }
         if (!dragging || slidePost < 0) return;
         const p = postAt(layout.board, size, x, y, 0.42);
         if (p < 0 || p === slidePost) return;
-        const e = edgeBetweenPosts(size, slidePost, p);
-        if (e < 0) return;
-        if (slideTrail.length >= 2 && p === slideTrail[slideTrail.length - 2]) {
-          slideTrail.pop();
-          const last = slideEdits.pop();
-          if (last) edges[last.edge] = last.prev;
-          slidePost = p;
-          ctx.sound?.('flip', 0, 1);
-          return;
+        const path = postPathBetween(size, slidePost, p);
+        let played = false;
+        let backtracked = false;
+        for (let i = 0; i < path.length; i++) {
+          const nextP = path[i];
+          if (slideTrail.length >= 2 && nextP === slideTrail[slideTrail.length - 2]) {
+            slideTrail.pop();
+            const last = slideEdits.pop();
+            if (last) edges[last.edge] = last.prev;
+            slidePost = nextP;
+            backtracked = true;
+            continue;
+          }
+          const e = edgeBetweenPosts(size, slidePost, nextP);
+          if (e < 0) break;
+          const prev = edges[e];
+          slideEdits.push({ edge: e, prev });
+          if (prev !== 1) {
+            edges[e] = 1;
+            edgeDrop[e] = 0;
+            dropping = true;
+            hintEdge = -1;
+            hintIsError = false;
+            played = true;
+          }
+          slideTrail.push(nextP);
+          slidePost = nextP;
         }
-        if (edges[e] !== 1) {
-          slideEdits.push({ edge: e, prev: edges[e] });
-          edges[e] = 1;
-          edgeDrop[e] = 0;
-          hintEdge = -1;
-          hintIsError = false;
+        if (played) {
+          dsDirty = true;
+          status.value = texts.slid;
           ctx.sound?.('wood', 0, 3);
+        } else if (backtracked) {
+          dsDirty = true;
+          ctx.sound?.('flip', 0, 1);
         }
-        slideTrail.push(p);
-        slidePost = p;
-        status.value = texts.slid;
       } else if (phase === 'cancel') {
         cancelPointer();
       } else {
         if (pressed) {
           if (BUTTON_IDS.find((k) => inside(layout.buttons[k], x, y)) === pressed) pressBtn(pressed);
           pressed = null;
+          dsDirty = true;
         } else if (dragging) {
-          if (slideEdits.length > 0) {
-            pushHistory(slideEdits);
-            slideEdits = [];
+          const changed = slideEdits.filter((ed) => ed.prev !== 1);
+          if (changed.length > 0) {
+            pushHistory(changed);
+            status.value = texts.slid;
             ctx.did?.('fence');
             persist();
-            checkWin();
+            checkWin(changed[changed.length - 1].edge);
           }
         } else if (downEdge >= 0 && edgeAt(layout.board, size, x, y) === downEdge) {
           toggleEdge(downEdge, false);
@@ -487,8 +546,15 @@ function create(ctx: GameContext): GameInstance {
     },
     update(dt) {
       time += dt;
-      for (let e = 0; e < edgeDrop.length; e++) {
-        if (edgeDrop[e] < 1) edgeDrop[e] = Math.min(1, edgeDrop[e] + dt / 0.34);
+      if (dropping) {
+        let any = false;
+        for (let e = 0; e < edgeDrop.length; e++) {
+          if (edgeDrop[e] < 1) {
+            edgeDrop[e] = Math.min(1, edgeDrop[e] + dt / 0.34);
+            if (edgeDrop[e] < 1) any = true;
+          }
+        }
+        dropping = any;
       }
       if (making && stepper) {
         const ready = runSlice(stepper, 7);
@@ -496,6 +562,7 @@ function create(ctx: GameContext): GameInstance {
           puzzle = ready;
           stepper = null;
           making = false;
+          dsDirty = true;
           status.value = texts.start;
           persist();
         }
@@ -517,7 +584,8 @@ function create(ctx: GameContext): GameInstance {
         else {
           finished = true;
           const prev = decodeProgress(ctx.progress)[level];
-          const isBest = !prev || starsSum > prev.stars || (starsSum === prev.stars && Math.round(elapsedMs) < prev.ms);
+          const ms = Math.max(1000, Math.round(elapsedMs));
+          const isBest = !prev || starsSum > prev.stars || (starsSum === prev.stars && ms < prev.ms);
           outcome.value = { result: 'won', message: texts.won(puzzlesTotal, starsSum, elapsedMs, isBest) };
         }
       }
@@ -532,9 +600,17 @@ function create(ctx: GameContext): GameInstance {
       layout.board.x + layout.board.width, layout.board.y + layout.board.height,
       layout.board.x, layout.board.y + layout.board.height,
     ],
+    target3d(target) {
+      if (target.x === TUT_EDGE.x && target.y === TUT_EDGE.y) {
+        return clampRect(edgeRect(layout.board, size, 0), layout.width, layout.height);
+      }
+      if (target.x === TUT_UNDO.x && target.y === TUT_UNDO.y) return layout.buttons.undo;
+      if (target.x === TUT_HINT.x && target.y === TUT_HINT.y) return layout.buttons.hint;
+      return null;
+    },
     render3d: solid ? (r3) => { sync(); drawMeadow3D(r3, camera, ds); } : undefined,
     render(r) { sync(); if (!solid) drawMeadow2D(r, layout, ds); drawOverlay(r, layout, ds, solid); },
-    dispose() { if (!puzzleWon && saves.value) persist(); cancelPointer(); },
+    dispose() { cancelPointer(); if (!puzzleWon && saves.value) persist(); },
   };
 }
 
@@ -586,10 +662,10 @@ const game: GameModule = {
       },
     ],
     tutorial: [
-      { ...tut[0], start: { prepared: 'tut' }, target: edgeRect(upright.board, 5, 0), action: 'fence' },
-      { ...tut[1], start: { prepared: 'tut-cross' }, target: edgeRect(upright.board, 5, 0), action: 'cross' },
-      { ...tut[2], start: { prepared: 'tut-undo' }, target: upright.buttons.undo, action: 'undo' },
-      { ...tut[3], start: { prepared: 'tut' }, target: upright.buttons.hint, action: 'hint' },
+      { ...tut[0], start: { prepared: 'tut' }, target: TUT_EDGE, action: 'fence' },
+      { ...tut[1], start: { prepared: 'tut-cross' }, target: TUT_EDGE, action: 'cross' },
+      { ...tut[2], start: { prepared: 'tut-undo' }, target: TUT_UNDO, action: 'undo' },
+      { ...tut[3], start: { prepared: 'tut' }, target: TUT_HINT, action: 'hint' },
     ],
   },
 };

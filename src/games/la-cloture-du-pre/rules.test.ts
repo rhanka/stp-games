@@ -5,11 +5,13 @@ import {
 } from '../../core/testing';
 import type { Renderer } from '../../gl/types';
 import game from './index';
-import { edgeAt, edgeMidpoint, layoutOf, upright, VIEW } from './layout';
+import { edgeAt, edgeMidpoint, layoutOf, nextEdgeCursor, upright, VIEW } from './layout';
 import {
   countSolutions, dailySeed, decodeProgress, decodeSave, edgeBetweenPosts, type EdgeState,
   encodeSave, fallbackPuzzle, findHint, generatePuzzle, gridTopo, hEdgeIndex, isSolved,
-  LEVEL_IDS, type LevelId, measureDifficulty, mulberry32, recordBest, solvePuzzle, vEdgeIndex,
+  LEVEL_IDS, type LevelId, MAX_HINTS, MAX_SAVE_EDITS, MAX_UNDO, measureDifficulty, mulberry32,
+  postPathBetween, PUZZLES_PER_ROUND, recordBest, solvePuzzle, starsForHints, trimHistory,
+  tutorialPuzzle, vEdgeIndex,
 } from './rules';
 import { en, formatTime, texts } from './texts';
 import { contrast, P } from './view2d';
@@ -269,4 +271,252 @@ it('keeps layout, edge lengths, 12 px words, contrasts, zero fresh objects, tuto
   expect(en.won(3, 1, 10_000, false)).toContain('1 star');
   expect(checkTutorial(game)).toEqual([]);
   expect(frenchFaults(texts)).toEqual([]);
+});
+
+it('connects all edges in both directions with arrows on 5x5, 6x6 and 7x7 and returns near on reverse', () => {
+  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const;
+  for (const size of [5, 6, 7]) {
+    const topo = gridTopo(size);
+    const mid = (e: number) => {
+      const info = topo.edgeInfo[e];
+      return info.horiz ? [info.c + 0.5, info.r] : [info.c, info.r + 0.5];
+    };
+    for (let start = 0; start < topo.numEdges; start++) {
+      const seen = new Uint8Array(topo.numEdges);
+      const q = [start];
+      seen[start] = 1;
+      for (let head = 0; head < q.length; head++) {
+        const cur = q[head];
+        for (const [dx, dy] of dirs) {
+          const next = nextEdgeCursor(size, cur, dx, dy);
+          if (next >= 0 && !seen[next]) { seen[next] = 1; q.push(next); }
+        }
+      }
+      expect(q.length).toBe(topo.numEdges);
+    }
+    for (let e = 0; e < topo.numEdges; e++) {
+      const [x0, y0] = mid(e);
+      for (const [dx, dy] of dirs) {
+        const e2 = nextEdgeCursor(size, e, dx, dy);
+        if (e2 < 0) continue;
+        const e3 = nextEdgeCursor(size, e2, -dx, -dy);
+        if (e3 < 0) continue;
+        const [x3, y3] = mid(e3);
+        expect(Math.hypot(x3 - x0, y3 - y0)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+});
+
+it('handles slide backtracking over pre-placed edges, fast inline jumps, diagonal jumps, cancel rollback and single end win', () => {
+  const size = 5;
+  const w = size + 1;
+  const u = upright.board.width / size;
+  const px = (post: number) => upright.board.x + (post % w) * u;
+  const py = (post: number) => upright.board.y + ((post / w) | 0) * u;
+  const p = fallbackPuzzle('facile', 0, 1);
+  const topo = gridTopo(size);
+  const eAB = edgeBetweenPosts(size, 0, 1);
+  const eBC = edgeBetweenPosts(size, 1, 2);
+
+  // Pre-place B-C, then slide A-B-C-B: backtracking restores B-C and keeps A-B.
+  const init1 = new Array<EdgeState>(topo.numEdges).fill(0);
+  init1[eBC] = 1;
+  const g1 = game.create(createTestContext({
+    seed: 1, meta: game.meta, options: { vue: '2d' },
+    prepared: encodeSave({ level: 'facile', mode: 'libre', seed: 1, puzzleIndex: 0, elapsedMs: 0, hintsUsed: 0, starsSum: 0, edges: init1, history: [] }),
+  }));
+  g1.input({ type: 'pointer', phase: 'down', x: px(0), y: py(0) });
+  g1.input({ type: 'pointer', phase: 'move', x: px(1), y: py(1) });
+  g1.input({ type: 'pointer', phase: 'move', x: px(2), y: py(2) });
+  g1.input({ type: 'pointer', phase: 'move', x: px(1), y: py(1) });
+  g1.input({ type: 'pointer', phase: 'up', x: px(1), y: py(1) });
+  const s1 = decodeSave(g1.saves!.value)!.saved;
+  expect(s1.edges[eAB]).toBe(1);
+  expect(s1.edges[eBC]).toBe(1);
+  expect(s1.history.length).toBe(1);
+  tap(g1, upright.buttons.undo.x + upright.buttons.undo.width / 2, upright.buttons.undo.y + upright.buttons.undo.height / 2);
+  const s1After = decodeSave(g1.saves!.value)!.saved;
+  expect(s1After.edges[eAB]).toBe(0);
+  expect(s1After.edges[eBC]).toBe(1);
+
+  // Fast inline jump A-C skipping B lays both edges as one undoable stroke.
+  const g2 = game.create(createTestContext({
+    seed: 1, meta: game.meta, options: { vue: '2d' },
+    prepared: encodeSave({ level: 'facile', mode: 'libre', seed: 1, puzzleIndex: 0, elapsedMs: 0, hintsUsed: 0, starsSum: 0, edges: new Array<EdgeState>(topo.numEdges).fill(0), history: [] }),
+  }));
+  g2.input({ type: 'pointer', phase: 'down', x: px(0), y: py(0) });
+  g2.input({ type: 'pointer', phase: 'move', x: px(2), y: py(2) });
+  g2.input({ type: 'pointer', phase: 'up', x: px(2), y: py(2) });
+  const s2 = decodeSave(g2.saves!.value)!.saved;
+  expect(s2.edges[eAB]).toBe(1);
+  expect(s2.edges[eBC]).toBe(1);
+  expect(s2.history.length).toBe(1);
+
+  // Diagonal jump follows orthogonal cell-crossing segment.
+  const diag = postPathBetween(size, 0, w + 2);
+  expect(diag).toEqual([1, 2, w + 2]);
+  let prevP = 0;
+  for (const nextP of diag) {
+    expect(edgeBetweenPosts(size, prevP, nextP)).toBeGreaterThanOrEqual(0);
+    prevP = nextP;
+  }
+
+  // Cancelling a closing stroke rolls back and awards no win; releasing awards once.
+  const almost = p.solution.slice() as EdgeState[];
+  const lastE = almost.indexOf(1);
+  almost[lastE] = 0;
+  const g3 = game.create(createTestContext({
+    seed: 1, meta: game.meta, options: { vue: '2d' },
+    prepared: encodeSave({ level: 'facile', mode: 'libre', seed: 1, puzzleIndex: 0, elapsedMs: 0, hintsUsed: 0, starsSum: 0, edges: almost, history: [] }),
+  }));
+  const [pA, pB] = topo.edgePosts[lastE];
+  g3.input({ type: 'pointer', phase: 'down', x: px(pA), y: py(pA) });
+  g3.input({ type: 'pointer', phase: 'move', x: px(pB), y: py(pB) });
+  expect(g3.status.value).toBe(texts.slid);
+  g3.input({ type: 'pointer', phase: 'cancel', x: px(pB), y: py(pB) });
+  const afterCancel = decodeSave(g3.saves!.value)!.saved;
+  expect(afterCancel.edges[lastE]).toBe(0);
+  expect(afterCancel.starsSum).toBe(0);
+  expect(afterCancel.history).toEqual([]);
+  g3.input({ type: 'pointer', phase: 'down', x: px(pA), y: py(pA) });
+  g3.input({ type: 'pointer', phase: 'move', x: px(pB), y: py(pB) });
+  expect(g3.status.value).toBe(texts.slid);
+  g3.input({ type: 'pointer', phase: 'up', x: px(pB), y: py(pB) });
+  expect(g3.status.value).toBe(texts.puzzleWon(1, PUZZLES_PER_ROUND, 3));
+});
+
+it('gives every tutorial puzzle a unique solution and keeps the hint lesson true', () => {
+  for (let step = 0; step < 4; step++) {
+    const p = tutorialPuzzle(step);
+    const res = countSolutions(p.size, p.clues, 2, 8000);
+    expect(res.aborted).toBe(false);
+    expect(res.count).toBe(1);
+    expect(res.solution).toEqual(p.solution);
+    expect(isSolved(p, p.solution)).toBe(true);
+    const edges = new Array<EdgeState>(gridTopo(p.size).numEdges).fill(0);
+    edges[hEdgeIndex(p.size, 1, 0)] = 1;
+    expect(findHint(p, edges).isError).toBe(false);
+  }
+});
+
+it('charges nothing when Hint repeats the same error without edits', () => {
+  const p = fallbackPuzzle('facile', 0, 1);
+  const topo = gridTopo(p.size);
+  const wrongEdge = p.solution.indexOf(0);
+  const initSave = encodeSave({
+    level: 'facile', mode: 'libre', seed: 1, puzzleIndex: 0, elapsedMs: 0, hintsUsed: 0, starsSum: 0,
+    edges: new Array<EdgeState>(topo.numEdges).fill(0), history: [],
+  });
+  const g = game.create(createTestContext({ seed: 1, meta: game.meta, options: { vue: '2d' }, prepared: initSave }));
+  const pt = edgeMidpoint(upright.board, p.size, wrongEdge);
+  tap(g, pt.x, pt.y);
+  const hintBtn = upright.buttons.hint;
+  tap(g, hintBtn.x + hintBtn.width / 2, hintBtn.y + hintBtn.height / 2);
+  expect(decodeSave(g.saves!.value)?.saved.hintsUsed).toBe(1);
+  expect(g.status.value).toBe(texts.reason('error-fence'));
+  tap(g, hintBtn.x + hintBtn.width / 2, hintBtn.y + hintBtn.height / 2);
+  tap(g, hintBtn.x + hintBtn.width / 2, hintBtn.y + hintBtn.height / 2);
+  expect(decodeSave(g.saves!.value)?.saved.hintsUsed).toBe(1);
+  expect(g.status.value).toBe(texts.reason('error-fence'));
+
+  const maxedEdges = new Array<EdgeState>(topo.numEdges).fill(0);
+  maxedEdges[wrongEdge] = 1;
+  const maxedSave = encodeSave({
+    level: 'facile', mode: 'libre', seed: 1, puzzleIndex: 0, elapsedMs: 0, hintsUsed: MAX_HINTS - 1, starsSum: 0,
+    edges: maxedEdges, history: [],
+  });
+  const g2 = game.create(createTestContext({ seed: 1, meta: game.meta, options: { vue: '2d' }, prepared: maxedSave }));
+  tap(g2, hintBtn.x + hintBtn.width / 2, hintBtn.y + hintBtn.height / 2);
+  expect(decodeSave(g2.saves!.value)?.saved.hintsUsed).toBe(MAX_HINTS);
+  expect(g2.status.value).toBe(texts.reason('error-fence'));
+  tap(g2, hintBtn.x + hintBtn.width / 2, hintBtn.y + hintBtn.height / 2);
+  expect(g2.status.value).toBe(texts.reason('error-fence'));
+});
+
+it('matches star bounds and keeps Free and Daily bests comparable over 3 puzzles', () => {
+  expect(starsForHints(0)).toBe(3);
+  expect(starsForHints(1)).toBe(2);
+  expect(starsForHints(2)).toBe(1);
+  expect(starsForHints(3)).toBe(1);
+  expect(starsForHints(10)).toBe(1);
+  // Reviewer case: a 4-star Free round can be beaten by a perfect 3-puzzle Daily (9 stars).
+  const afterFree = recordBest('', 'facile', 4, 90_000);
+  const afterDaily = recordBest(afterFree, 'facile', PUZZLES_PER_ROUND * 3, 120_000);
+  expect(decodeProgress(afterDaily).facile).toEqual({ stars: 9, ms: 120_000 });
+  const dailySave = encodeSave({
+    level: 'facile', mode: 'jour', seed: 1, puzzleIndex: PUZZLES_PER_ROUND - 1, elapsedMs: 1000,
+    hintsUsed: 0, starsSum: PUZZLES_PER_ROUND * 3,
+    edges: new Array<EdgeState>(gridTopo(5).numEdges).fill(0), history: [],
+  });
+  expect(decodeSave(dailySave)?.saved.mode).toBe('jour');
+});
+
+it('caps live history at both MAX_UNDO and MAX_SAVE_EDITS to match saved undo', () => {
+  const h: { edge: number; prev: EdgeState }[][] = [];
+  for (let i = 0; i < 8; i++) h.push(Array.from({ length: 100 }, (_, k) => ({ edge: k, prev: 0 as EdgeState })));
+  trimHistory(h);
+  expect(h.length).toBe(6);
+  expect(h.reduce((s, g) => s + g.length, 0)).toBe(MAX_SAVE_EDITS);
+
+  const many: { edge: number; prev: EdgeState }[][] = [];
+  for (let i = 0; i < MAX_UNDO + 15; i++) many.push([{ edge: 0, prev: 0 }]);
+  trimHistory(many);
+  expect(many.length).toBe(MAX_UNDO);
+
+  const p = fallbackPuzzle('difficile', 0, 1);
+  const size = p.size;
+  const w = size + 1;
+  const u = upright.board.width / size;
+  const px = (post: number) => upright.board.x + (post % w) * u;
+  const py = (post: number) => upright.board.y + ((post / w) | 0) * u;
+  const initSave = encodeSave({
+    level: 'difficile', mode: 'libre', seed: 1, puzzleIndex: 0, elapsedMs: 0, hintsUsed: 0, starsSum: 0,
+    edges: new Array<EdgeState>(gridTopo(size).numEdges).fill(0), history: [],
+  });
+  const g = game.create(createTestContext({ seed: 1, meta: game.meta, options: { niveau: 'difficile', vue: '2d' }, prepared: initSave }));
+  const snake: number[] = [];
+  for (let r = 0; r <= size; r++) {
+    for (let i = 0; i <= size; i++) snake.push(r * w + (r % 2 === 0 ? i : size - i));
+  }
+  const resetBtn = upright.buttons.reset;
+  for (let round = 0; round < 6; round++) {
+    g.input({ type: 'pointer', phase: 'down', x: px(snake[0]), y: py(snake[0]) });
+    for (let i = 1; i < snake.length; i++) g.input({ type: 'pointer', phase: 'move', x: px(snake[i]), y: py(snake[i]) });
+    g.input({ type: 'pointer', phase: 'up', x: px(snake[snake.length - 1]), y: py(snake[snake.length - 1]) });
+    tap(g, resetBtn.x + resetBtn.width / 2, resetBtn.y + resetBtn.height / 2);
+  }
+  const savedAfter = decodeSave(g.saves!.value)!.saved;
+  const savedEdits = savedAfter.history.reduce((s, grp) => s + grp.length, 0);
+  expect(savedEdits).toBeLessThanOrEqual(MAX_SAVE_EDITS);
+  expect(savedAfter.history.length).toBeLessThan(MAX_UNDO);
+  const undoBtn = upright.buttons.undo;
+  let liveUndos = 0;
+  for (let i = 0; i < MAX_UNDO; i++) {
+    tap(g, undoBtn.x + undoBtn.width / 2, undoBtn.y + undoBtn.height / 2);
+    if (g.status.value === texts.nothingUndo) break;
+    liveUndos++;
+  }
+  expect(liveUndos).toBe(savedAfter.history.length);
+});
+
+it('keeps board right of message band at 1280x360, 1024x360 and 740x360 and maps tutorial targets on wide screens', () => {
+  expect(layoutOf({ width: 1280, height: 360, wide: true, over: { left: 0, right: 0 } }).board.x).toBeGreaterThanOrEqual(296);
+  expect(layoutOf({ width: 1024, height: 360, wide: true, over: { left: 0, right: 0 } }).board.x).toBeGreaterThanOrEqual(296);
+  expect(layoutOf({ width: 740, height: 360, wide: true, over: { left: 0, right: 0 } }).board.x).toBeGreaterThanOrEqual(240);
+  for (const w of [740, 1280]) {
+    const l = layoutOf({ width: w, height: 360, wide: true, over: { left: 0, right: 0 } });
+    const g = game.create(createTestContext({ seed: 1, meta: game.meta, options: { vue: '2d' }, prepared: 'tut', did: () => {} }));
+    g.fit?.({ width: w, height: 360, wide: true, over: { left: 0, right: 0 } });
+    for (const step of game.meta.tutorial!) {
+      const rect = g.target3d!(step.target!);
+      expect(rect).not.toBeNull();
+      expect(rect!.x).toBeGreaterThanOrEqual(0);
+      expect(rect!.y).toBeGreaterThanOrEqual(0);
+      expect(rect!.x + rect!.width).toBeLessThanOrEqual(w);
+      expect(rect!.y + rect!.height).toBeLessThanOrEqual(360);
+    }
+    const first = g.target3d!(game.meta.tutorial![0].target!)!;
+    expect(edgeAt(l.board, 5, first.x + first.width / 2, first.y + first.height / 2)).toBe(0);
+  }
 });

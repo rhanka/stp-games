@@ -41,7 +41,8 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
   const { width: W, height: H } = shape;
   if (W >= 680) {
     const side = 336;
-    const bx = 248;
+    // Clear the page message band: 296 CSS px from 1024 px on, 240 at 740.
+    const bx = W >= 1024 ? 304 : 248;
     const by = (H - side) / 2;
     const lx = 12;
     const lw = 224;
@@ -209,7 +210,7 @@ export function nextEdgeCursor(size: number, cur: number, dx: number, dy: number
     const dot = vx * dx + vy * dy;
     if (dot <= 0.05) continue;
     const perp = Math.abs(vx * dy - vy * dx);
-    const cost = dot + 0.7 * perp;
+    const cost = dot + 1.5 * perp;
     if (cost < bestCost) {
       bestCost = cost;
       best = e;

@@ -188,6 +188,55 @@ export function edgeBetweenPosts(size: number, a: number, b: number): number {
   return -1;
 }
 
+/** Orthogonal post steps from post `a` to post `b` (excluding `a`): straight line when aligned, cell-crossing segment on a diagonal. */
+export function postPathBetween(size: number, a: number, b: number): number[] {
+  if (a === b) return [];
+  const w = size + 1;
+  let r = (a / w) | 0;
+  let c = a % w;
+  const br = (b / w) | 0;
+  const bc = b % w;
+  const dr = br - r;
+  const dc = bc - c;
+  const sr = Math.sign(dr);
+  const sc = Math.sign(dc);
+  const absR = Math.abs(dr);
+  const absC = Math.abs(dc);
+  const path: number[] = [];
+  if (dr === 0 || dc === 0) {
+    const steps = absR + absC;
+    for (let i = 1; i <= steps; i++) {
+      r += sr;
+      c += sc;
+      path.push(r * w + c);
+    }
+    return path;
+  }
+  let k = 1;
+  let m = 1;
+  while (k <= absC || m <= absR) {
+    const lhs = k * absR;
+    const rhs = m * absC;
+    if (k <= absC && (m > absR || lhs < rhs)) {
+      c += sc;
+      k++;
+      path.push(r * w + c);
+    } else if (m <= absR && (k > absC || rhs < lhs)) {
+      r += sr;
+      m++;
+      path.push(r * w + c);
+    } else {
+      c += sc;
+      k++;
+      path.push(r * w + c);
+      r += sr;
+      m++;
+      path.push(r * w + c);
+    }
+  }
+  return path;
+}
+
 export function mulberry32(seed: number): () => number {
   let a = (seed | 0) || 1;
   return () => {
@@ -1032,10 +1081,10 @@ export function generatePuzzle(level: LevelId, seed: number, puzzleIndex = 0): P
 export function tutorialPuzzle(step: number): Puzzle {
   const size = 5;
   const topo = gridTopo(size);
-  // Simple corner meadow with a clear 3-in-corner loop.
+  // Simple corner meadow with a unique 2x1 loop around two adjacent 3s.
   const clues = parseClues(
-    '32.00' +
-    '22.00' +
+    '33.00' +
+    '11000' +
     '00000' +
     '00000' +
     '00000',
@@ -1044,13 +1093,22 @@ export function tutorialPuzzle(step: number): Puzzle {
   solution[hEdgeIndex(size, 0, 0)] = 1;
   solution[hEdgeIndex(size, 0, 1)] = 1;
   solution[vEdgeIndex(size, 0, 0)] = 1;
-  solution[vEdgeIndex(size, 1, 0)] = 1;
-  solution[hEdgeIndex(size, 2, 0)] = 1;
-  solution[hEdgeIndex(size, 2, 1)] = 1;
-  solution[vEdgeIndex(size, 1, 2)] = 1;
   solution[vEdgeIndex(size, 0, 2)] = 1;
+  solution[hEdgeIndex(size, 1, 0)] = 1;
+  solution[hEdgeIndex(size, 1, 1)] = 1;
   void step;
   return { level: 'facile', seed: 1, puzzleIndex: 0, size, diff: 0, clues, solution, fallback: true };
+}
+
+/** Drops oldest undo groups so history stays within both MAX_UNDO and MAX_SAVE_EDITS. */
+export function trimHistory(history: SavedEdit[][]): void {
+  let total = 0;
+  for (let i = 0; i < history.length; i++) total += history[i].length;
+  while (history.length > MAX_UNDO || total > MAX_SAVE_EDITS) {
+    const dropped = history.shift();
+    if (!dropped) break;
+    total -= dropped.length;
+  }
 }
 
 export function encodeSave(s: SavedRound): string {
@@ -1093,7 +1151,7 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; puzzl
   const elapsedMs = parseInt(parts[5], 36);
   const hintsUsed = Number(parts[6]);
   const starsSum = Number(parts[7]);
-  const maxPuzzles = mode === 'jour' ? 1 : PUZZLES_PER_ROUND;
+  const maxPuzzles = PUZZLES_PER_ROUND;
   if (!Number.isSafeInteger(seed) || seed < 1 || seed > 0xffffffff) return null;
   if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) return null;
   if (puzzleIndex >= maxPuzzles || hintsUsed > 99 || starsSum > maxPuzzles * 3) return null;
