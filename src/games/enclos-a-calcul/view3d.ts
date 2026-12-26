@@ -163,6 +163,10 @@ let tagSize = -1;
 let tagPuzzle: Puzzle | null = null;
 const lanternXZ: [number, number] = [0, 0];
 
+export function puzzleDrawKey(p: Puzzle): string {
+  return `${p.size}:${p.penOf.join(',')}:${p.pens.map((pen) => `${pen.anchor}:${pen.target}${pen.op}`).join(',')}`;
+}
+
 function getGardenKey(dark: boolean, size: number, p: Puzzle | null, layout?: Layout): string {
   const wide = layout ? layout.wide : false;
   const w = layout ? layout.width : 0;
@@ -188,7 +192,7 @@ function getGardenKey(dark: boolean, size: number, p: Puzzle | null, layout?: La
   gardenBy = by;
   gardenBw = bw;
   gardenBh = bh;
-  const pid = p ? `${p.level}:${p.seed}:${p.puzzleIndex}` : 'none';
+  const pid = p ? puzzleDrawKey(p) : 'none';
   gardenKey = `${dark ? 'n' : 'd'}:${size}:${pid}:${wide ? 1 : 0}:${w.toFixed(1)},${h.toFixed(1)},${bx.toFixed(1)},${by.toFixed(1)},${bw.toFixed(1)},${bh.toFixed(1)}`;
   return gardenKey;
 }
@@ -198,7 +202,7 @@ function getTagKey(dark: boolean, size: number, p: Puzzle): string {
   tagDark = dark;
   tagSize = size;
   tagPuzzle = p;
-  tagKey = `${dark ? 'n' : 'd'}:${size}:${p.level}:${p.seed}:${p.puzzleIndex}`;
+  tagKey = `${dark ? 'n' : 'd'}:${size}:${puzzleDrawKey(p)}`;
   return tagKey;
 }
 

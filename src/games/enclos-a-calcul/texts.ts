@@ -81,7 +81,7 @@ export const fr = {
     if (kind === 'penImpossible') return 'Aucun chiffre ne finit cet enclos.';
     return 'Plus aucun chiffre ne va dans cette case.';
   },
-  reason: (r: HintReason, digit: number, isElim: boolean): string => {
+  reason: (r: HintReason, digit: number, isElim: boolean, lineKind?: 'row' | 'column'): string => {
     if (r === 'error-digit') return `Ce ${digit} n’est pas à sa place.`;
     if (r === 'error-note') return `Tes pistes écartent le bon chiffre ici.`;
     if (r === 'single') return `Cet enclos impose le chiffre ${digit}.`;
@@ -93,8 +93,16 @@ export const fr = {
     if (r === 'naked-pair') return isElim ? `Une paire écarte le ${digit} ici.` : `Une paire ne laisse que le ${digit} ici.`;
     if (r === 'prime-factor') return isElim ? `Le produit réserve 3 et 6 : écarte ${digit}.` : `Le produit impose le ${digit} ici.`;
     if (r === 'line-sum') return `La somme de la ligne impose le ${digit}.`;
+    if (r === 'line-conflict') {
+      const where = lineKind === 'column' ? 'une colonne' : 'une ligne';
+      return isElim ? `Le ${digit} bloque ${where}.` : `Seul le ${digit} laisse ${where} valide.`;
+    }
     return isElim ? `Le ${digit} bloque un enclos voisin.` : `Seul le ${digit} laisse un enclos valide.`;
   },
+  cursorCell: (row: number, col: number, digit: number, clue: string) =>
+    `Ligne ${row}, colonne ${col}, ${digit > 0 ? `chiffre ${digit}` : 'vide'}, enclos ${clue}.`,
+  cursorDigit: (d: number) => `Touche ${d}.`,
+  cursorTool: (tool: ToolId) => `${fr.tools[tool]}.`,
   tutorial: [
     { text: 'Touche la case marquée 1= pour la choisir.', keys: 'Va sur la case 1= et appuie sur Entrée.' },
     { text: 'Touche la touche 1 pour y inscrire le 1.', keys: 'Va sur la touche 1 et appuie sur Entrée.' },
@@ -173,7 +181,7 @@ export const en: typeof fr = {
     if (kind === 'penImpossible') return 'No digit can finish this pen.';
     return 'No digit can fit in this cell.';
   },
-  reason: (r, digit, isElim) => {
+  reason: (r, digit, isElim, lineKind) => {
     if (r === 'error-digit') return `This ${digit} is out of place.`;
     if (r === 'error-note') return `Your notes rule out the right digit here.`;
     if (r === 'single') return `This pen forces digit ${digit}.`;
@@ -185,8 +193,16 @@ export const en: typeof fr = {
     if (r === 'naked-pair') return isElim ? `A pair rules out ${digit} here.` : `A pair leaves only ${digit} here.`;
     if (r === 'prime-factor') return isElim ? `This product reserves 3 and 6: drop ${digit}.` : `This product forces ${digit} here.`;
     if (r === 'line-sum') return `The line sum forces digit ${digit}.`;
+    if (r === 'line-conflict') {
+      const where = lineKind === 'column' ? 'a column' : 'a row';
+      return isElim ? `Digit ${digit} breaks ${where}.` : `Only ${digit} keeps ${where} valid.`;
+    }
     return isElim ? `Digit ${digit} breaks a nearby pen.` : `Only ${digit} keeps nearby pens valid.`;
   },
+  cursorCell: (row, col, digit, clue) =>
+    `Row ${row}, column ${col}, ${digit > 0 ? `digit ${digit}` : 'empty'}, pen ${clue}.`,
+  cursorDigit: (d) => `Key ${d}.`,
+  cursorTool: (tool) => `${en.tools[tool]}.`,
   tutorial: [
     { text: 'Tap the cell marked 1= to select it.', keys: 'Move to the 1= cell and press Enter.' },
     { text: 'Tap key 1 to write 1 in that cell.', keys: 'Move to key 1 and press Enter.' },

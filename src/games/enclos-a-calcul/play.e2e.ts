@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { FullRound } from '../../../e2e/play';
 import { createRandom } from '../../core/random';
 import { cellRect, layoutOf, upright, WIDE } from './layout';
-import { generatePuzzle, puzzlesPerRound, solvePuzzle } from './rules';
+import { decodeSave, generatePuzzle, puzzlesPerRound, solvePuzzle } from './rules';
 import { texts } from './texts';
 
 async function currentLayout(round: FullRound) {
@@ -31,37 +31,52 @@ export default async function play(round: FullRound): Promise<void> {
     return { size: puzzle.size, solution };
   });
 
-  const wonPrefix = 'Grille ';
-  let pIdx = 0;
-  let cIdx = 0;
-  let tapDigit = false;
-  let waitingNext = false;
+  let pickedPuzzle = -1;
+  let pickedCell = -1;
+  let lastPosition = '';
+  let lastDecoded: ReturnType<typeof decodeSave> = null;
   await round.untilEnd(async () => {
     const line = await round.status.textContent();
     if (!line || line === texts.preparing) return;
-    if (line.startsWith(wonPrefix)) {
-      if (!waitingNext) {
-        waitingNext = true;
-        pIdx++;
-        cIdx = 0;
-        tapDigit = false;
+    const position = await round.page.evaluate(() => {
+      try {
+        const raw = window.localStorage.getItem('stp-games.saved');
+        const data: unknown = raw ? JSON.parse(raw) : null;
+        if (!data || typeof data !== 'object') return '';
+        const games = (data as Record<string, unknown>).games;
+        if (!games || typeof games !== 'object') return '';
+        const entry = (games as Record<string, unknown>)['enclos-a-calcul'];
+        if (!entry || typeof entry !== 'object') return '';
+        const kept = (entry as Record<string, unknown>).round;
+        if (!kept || typeof kept !== 'object') return '';
+        const pos = (kept as Record<string, unknown>).position;
+        return typeof pos === 'string' ? pos : '';
+      } catch {
+        return '';
       }
-      return;
+    });
+    if (position !== lastPosition) {
+      lastPosition = position;
+      lastDecoded = decodeSave(position);
     }
-    waitingNext = false;
+    const decoded = lastDecoded;
+    const pIdx = decoded ? decoded.saved.puzzleIndex : 0;
     if (pIdx >= queues.length) return;
     const cur = queues[pIdx];
-    if (cIdx >= cur.solution.length) return;
-    if (!tapDigit) {
+    const cIdx = decoded
+      ? decoded.saved.values.findIndex((v, i) => v !== cur.solution[i])
+      : 0;
+    if (cIdx < 0) return;
+    if (pickedPuzzle !== pIdx || pickedCell !== cIdx) {
       const cr = cellRect(layout.board, cur.size, cIdx);
       await round.tap((cr.x + cr.width / 2) / layout.width, (cr.y + cr.height / 2) / layout.height);
-      tapDigit = true;
+      pickedPuzzle = pIdx;
+      pickedCell = cIdx;
     } else {
       const digit = cur.solution[cIdx];
       const dr = layout.digits(cur.size)[digit - 1];
       await round.tap((dr.x + dr.width / 2) / layout.width, (dr.y + dr.height / 2) / layout.height);
-      tapDigit = false;
-      cIdx++;
+      pickedCell = -1;
     }
   }, { timeout: 60_000, interval: 60 });
   await expect(round.page.getByRole('heading', { name: 'Gagné !' })).toBeVisible();

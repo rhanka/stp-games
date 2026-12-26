@@ -1,7 +1,7 @@
 import { drawButton, drawUndo, faceOf, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { type Layout, TOOL_IDS, type ToolId } from './layout';
-import { type Fault, type Hint, isPenSatisfied, OP_SYMBOL, type Puzzle } from './rules';
+import { type Fault, type Hint, isPenSatisfied, MAX_HINTS, OP_SYMBOL, type Puzzle, starsForHints } from './rules';
 import { formatTime, texts } from './texts';
 
 export const hex = (v: number): Color => [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, 1];
@@ -672,7 +672,7 @@ export function drawOverlay(r: Renderer, layout: Layout, s: DrawState, is3D: boo
     const ink = dark ? P.panelInkNight : P.panelInkDay;
     const cx = tr.x + tr.width / 2;
     r.text(puzzleHudText(s), cx, tr.y + 18, sz, sub, optLabel);
-    const stars = s.hintsLeft >= 3 ? 3 : s.hintsLeft >= 2 ? 2 : 1;
+    const stars = starsForHints(MAX_HINTS - s.hintsLeft);
     for (let k = 0; k < 3; k++) drawStar(r, cx + (k - 1) * 18, tr.y + tr.height * 0.54, 5.5, k < stars);
     r.text(timeHudText(s.elapsedMs), cx, tr.y + tr.height - 14, sz, ink, optLabel);
   }

@@ -5,7 +5,7 @@ import { drawBox } from './box';
 import { cellAt, cellRect, inside, layoutOf, TOOL_IDS, type ToolId, upright, VIEW, WIDE } from './layout';
 import {
   createPuzzleStepper, dailySeed, decodeProgress, decodeSave, encodeSave, findFault, findHint,
-  isPenSatisfied, isSolved, type LevelId, LEVELS, MAX_HINTS, type ModeId, type Puzzle,
+  isPenSatisfied, isSolved, type LevelId, LEVELS, MAX_HINTS, type ModeId, OP_SYMBOL, type Puzzle,
   puzzlesPerRound, type PuzzleStepper, recordBest, type SavedEdit, starsForHints, trimHistory,
   tutorialPuzzle,
 } from './rules';
@@ -55,7 +55,7 @@ function create(ctx: GameContext): GameInstance {
   let elapsedMs = loaded ? loaded.saved.elapsedMs : 0;
   let savedSec = Math.floor(elapsedMs / 1000);
   let selected = ctx.prepared === 'tut-pick' ? 0 : -1;
-  let pencil = false;
+  let pencil = loaded ? loaded.saved.pencil : false;
   let activeDigit = 1;
   let cursorZone: 'board' | 'digit' | 'tool' = 'board';
   let cursorIdx = 0;
@@ -116,13 +116,11 @@ function create(ctx: GameContext): GameInstance {
   };
   syncPenFlags(false);
 
-  const boardSig = () => `${puzzleIndex}|${values.join('')}|${notes.map((n) => n.toString(36)).join('.')}`;
-
   const persist = () => {
     if (teaching || finished || puzzleWon || making || !puzzle) return;
     savedSec = Math.floor(elapsedMs / 1000);
     saves.value = encodeSave({
-      level, mode, seed, puzzleIndex, elapsedMs, hintsUsed, starsSum, values, notes, history,
+      level, mode, seed, puzzleIndex, elapsedMs, hintsUsed, starsSum, pencil, values, notes, history,
       shownKeys: Array.from(shownKeys),
     });
   };
@@ -154,7 +152,7 @@ function create(ctx: GameContext): GameInstance {
     starsSum += earned;
     ctx.sound?.('capture', 0.06, 7);
     if (puzzleIndex + 1 >= totalPuzzles) {
-      // Persist completion immediately so quitting during end animation never gives a move back.
+      // Clear the save and store progress immediately so quitting during the end celebration never leaves a solved grid on disk.
       saves.value = '';
       const prev = decodeProgress(progress.value)[level];
       const ms = Math.max(1000, Math.round(elapsedMs));
@@ -210,8 +208,8 @@ function create(ctx: GameContext): GameInstance {
     ctx.sound?.('move', 0, nextVal);
     if (nextVal === 1 && cell === 0) ctx.did?.('digit');
     refreshState(true);
-    persist();
     checkWin();
+    persist();
   };
 
   const eraseCell = (cell: number) => {
@@ -265,8 +263,8 @@ function create(ctx: GameContext): GameInstance {
   const runHint = () => {
     if (making || puzzleWon || !puzzle) return;
     const h = findHint(puzzle, values, notes);
-    const sig = h.isError ? `e:${h.cell}:${values[h.cell]}` : `h:${boardSig().slice(0, 10)}`;
-    const freeRepeat = shownKeys.has(sig) || (hint !== null && hint.cell === h.cell && hint.reason === h.reason);
+    const sig = `${h.reason}:${h.cell}:${h.digit}`;
+    const freeRepeat = shownKeys.has(sig);
     if (!teaching && !freeRepeat && hintsUsed >= MAX_HINTS) {
       status.value = texts.noHint;
       ctx.sound?.('warn', 0, 0);
@@ -279,7 +277,7 @@ function create(ctx: GameContext): GameInstance {
       hintsUsed++;
       shownKeys.add(sig);
     }
-    status.value = texts.reason(h.reason, h.digit, h.isElim);
+    status.value = texts.reason(h.reason, h.digit, h.isElim, h.lineKind);
     ctx.sound?.(h.isError ? 'error' : 'pop', 0, h.isError ? 1 : 6);
     ctx.did?.('hint');
     if (!freeRepeat) persist();
@@ -292,6 +290,7 @@ function create(ctx: GameContext): GameInstance {
       status.value = pencil ? texts.notesOn : texts.notesOff;
       ctx.sound?.('tap', 0, 4);
       ctx.did?.('notes');
+      persist();
     } else if (tool === 'erase') eraseCell(selected);
     else if (tool === 'undo') undo();
     else if (tool === 'hint') runHint();
@@ -326,6 +325,20 @@ function create(ctx: GameContext): GameInstance {
       puzzle = null;
       making = true;
       status.value = texts.preparing;
+    }
+  };
+
+  const announceCursor = () => {
+    if (!puzzle) return;
+    if (cursorZone === 'board') {
+      const r = (cursorIdx / size) | 0;
+      const c = cursorIdx % size;
+      const pen = puzzle.pens[puzzle.penOf[cursorIdx]];
+      status.value = texts.cursorCell(r + 1, c + 1, values[cursorIdx], `${pen.target}${OP_SYMBOL[pen.op]}`);
+    } else if (cursorZone === 'digit') {
+      status.value = texts.cursorDigit(cursorIdx + 1);
+    } else {
+      status.value = texts.cursorTool(TOOL_IDS[cursorIdx]);
     }
   };
 
@@ -369,6 +382,7 @@ function create(ctx: GameContext): GameInstance {
       else if (action === 'right') cursorIdx = Math.min(TOOL_IDS.length - 1, cursorIdx + 1);
       else if (action === 'up') { cursorZone = 'digit'; cursorIdx = Math.min(size - 1, cursorIdx); }
     }
+    announceCursor();
   };
 
   const ds: DrawState = {

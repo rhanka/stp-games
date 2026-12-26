@@ -15,7 +15,24 @@ export type HintReason =
   | 'naked-pair'
   | 'prime-factor'
   | 'line-sum'
+  | 'line-conflict'
   | 'tuple-conflict';
+
+export const HINT_REASONS: ReadonlySet<string> = new Set<HintReason>([
+  'error-digit',
+  'error-note',
+  'single',
+  'naked-single',
+  'pen-last',
+  'hidden-single',
+  'pen-domain',
+  'locked-line',
+  'naked-pair',
+  'prime-factor',
+  'line-sum',
+  'line-conflict',
+  'tuple-conflict',
+]);
 
 export type FaultKind = 'row' | 'column' | 'penFull' | 'penImpossible' | 'emptyDomain';
 
@@ -105,6 +122,7 @@ export interface SavedRound {
   readonly elapsedMs: number;
   readonly hintsUsed: number;
   readonly starsSum: number;
+  readonly pencil: boolean;
   readonly values: number[];
   readonly notes: number[];
   readonly history: SavedEdit[][];
@@ -124,7 +142,7 @@ export interface PuzzleStepper {
   step(): Puzzle | null;
 }
 
-interface RuleStep {
+export interface RuleStep {
   readonly tier: Difficulty;
   readonly reason: HintReason;
   readonly cell: number;
@@ -336,13 +354,34 @@ export function parsePuzzle(text: string, level: LevelId, seed = 1, puzzleIndex 
 export function isPenSatisfied(puzzle: Puzzle, values: ArrayLike<number>, penId: number): boolean {
   const pen = puzzle.pens[penId];
   if (!pen) return false;
-  const vals: number[] = new Array(pen.cells.length);
-  for (let i = 0; i < pen.cells.length; i++) {
-    const v = values[pen.cells[i]];
-    if (v <= 0) return false;
-    vals[i] = v;
+  const k = pen.cells.length;
+  if (k === 0) return false;
+  if (pen.op === '=') return k === 1 && values[pen.cells[0]] === pen.target;
+  if (pen.op === '+') {
+    let sum = 0;
+    for (let i = 0; i < k; i++) {
+      const v = values[pen.cells[i]];
+      if (v <= 0) return false;
+      sum += v;
+    }
+    return sum === pen.target;
   }
-  return checkPen(pen, vals);
+  if (pen.op === '*') {
+    let prod = 1;
+    for (let i = 0; i < k; i++) {
+      const v = values[pen.cells[i]];
+      if (v <= 0) return false;
+      prod *= v;
+    }
+    return prod === pen.target;
+  }
+  if (k !== 2) return false;
+  const a = values[pen.cells[0]];
+  const b = values[pen.cells[1]];
+  if (a <= 0 || b <= 0) return false;
+  const hi = a >= b ? a : b;
+  const lo = a >= b ? b : a;
+  return pen.op === '-' ? hi - lo === pen.target : pen.target >= 0 && hi === pen.target * lo;
 }
 
 export function isSolved(puzzle: Puzzle, values: ArrayLike<number>): boolean {
@@ -481,6 +520,38 @@ function eliminatePeers(size: number, masks: Uint16Array): boolean {
     }
   }
   return true;
+}
+
+function eliminatePeersConflict(
+  size: number,
+  masks: Uint16Array,
+): { lineKind: 'row' | 'column'; lineIndex: number; emptyCell: number } | null {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < size * size; i++) {
+      const m = masks[i];
+      if (m === 0) return { lineKind: 'row', lineIndex: (i / size) | 0, emptyCell: i };
+      if (!isOne(m)) continue;
+      const r = (i / size) | 0;
+      const c = i % size;
+      for (let k = 0; k < size; k++) {
+        const ri = r * size + k;
+        if (ri !== i && (masks[ri] & m) !== 0) {
+          masks[ri] &= ~m;
+          if (masks[ri] === 0) return { lineKind: 'row', lineIndex: r, emptyCell: ri };
+          changed = true;
+        }
+        const ci = k * size + c;
+        if (ci !== i && (masks[ci] & m) !== 0) {
+          masks[ci] &= ~m;
+          if (masks[ci] === 0) return { lineKind: 'column', lineIndex: c, emptyCell: ci };
+          changed = true;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 function tupleMatchesMasks(tup: readonly number[], cells: readonly number[], masks: Uint16Array): boolean {
@@ -827,21 +898,20 @@ function findTupleConflictRange(
       if ((m & b) === 0) continue;
       scratch.set(masks);
       scratch[c] = b;
-      let ok = eliminatePeers(n, scratch);
-      if (ok) {
+      const lineConflict = eliminatePeersConflict(n, scratch);
+      let conflictPenId = -1;
+      if (!lineConflict) {
         for (let pid = 0; pid < puzzle.pens.length; pid++) {
           const pen = puzzle.pens[pid];
           const k = pen.cells.length;
-          let unionAll = 0;
           let any = false;
           for (let ti = 0; ti < pen.tuples.length; ti++) {
             const tup = pen.tuples[ti];
             if (!tupleMatchesMasks(tup, pen.cells, scratch)) continue;
             any = true;
-            unionAll |= bit(tup[0]);
-            void unionAll;
+            break;
           }
-          if (!any) { ok = false; break; }
+          if (!any) { conflictPenId = pid; break; }
           // Check each cell of the pen still has at least one matching digit
           for (let j = 0; j < k; j++) {
             let cellUnion = 0;
@@ -849,24 +919,45 @@ function findTupleConflictRange(
               const tup = pen.tuples[ti];
               if (tupleMatchesMasks(tup, pen.cells, scratch)) cellUnion |= bit(tup[j]);
             }
-            if ((scratch[pen.cells[j]] & cellUnion) === 0) { ok = false; break; }
+            if ((scratch[pen.cells[j]] & cellUnion) === 0) { conflictPenId = pid; break; }
           }
-          if (!ok) break;
+          if (conflictPenId >= 0) break;
         }
       }
-      if (!ok) {
+      if (lineConflict) {
+        const next = m & ~b;
+        const direct = isOne(next);
+        const lineCells = new Array<number>(n);
+        for (let k = 0; k < n; k++) {
+          lineCells[k] = lineConflict.lineKind === 'row'
+            ? lineConflict.lineIndex * n + k
+            : k * n + lineConflict.lineIndex;
+        }
+        return {
+          tier: 2, reason: 'line-conflict', cell: c,
+          digit: direct ? singleDigit(next) : d, isElim: !direct,
+          whyCells: lineCells, lineKind: lineConflict.lineKind, lineIndex: lineConflict.lineIndex,
+          updates: [[c, next]],
+        };
+      }
+      if (conflictPenId >= 0) {
         const next = m & ~b;
         const direct = isOne(next);
         return {
           tier: 2, reason: 'tuple-conflict', cell: c,
           digit: direct ? singleDigit(next) : d, isElim: !direct,
-          whyCells: puzzle.pens[puzzle.penOf[c]].cells, penId: puzzle.penOf[c],
+          whyCells: puzzle.pens[conflictPenId].cells, penId: conflictPenId,
           updates: [[c, next]],
         };
       }
     }
   }
   return null;
+}
+
+export function findTupleConflict(puzzle: Puzzle, masks: Uint16Array): RuleStep | null {
+  const total = puzzle.size * puzzle.size;
+  return findTupleConflictRange(puzzle, masks, 0, total, new Uint16Array(total));
 }
 
 function findRuleStep(puzzle: Puzzle, masks: Uint16Array, maxTier: Difficulty): RuleStep | null {
@@ -1209,7 +1300,8 @@ export function createPuzzleStepper(level: LevelId, seed: number, puzzleIndex = 
   let countAborted = false;
 
   const finishFallback = (): Puzzle => {
-    result = fallbackPuzzle(level, (Math.abs(seed) + puzzleIndex) % FALLBACK_STRINGS[level].length, seed);
+    const slot = (Math.abs(seed) + puzzleIndex) % FALLBACK_STRINGS[level].length;
+    result = parsePuzzle(FALLBACK_STRINGS[level][slot], level, seed, puzzleIndex, true);
     return result;
   };
 
@@ -1431,9 +1523,9 @@ export function encodeSave(s: SavedRound): string {
   kept.reverse();
   const hist = kept.map((g) => g.map((e) => `${e.cell}:${e.prevVal}:${e.prevNote.toString(36)}`).join(',')).join(';');
   const notes = s.notes.map((m) => m.toString(36)).join(',');
-  const shown = s.shownKeys.slice(-40).join(',');
+  const shown = s.shownKeys.slice(-MAX_HINTS).join(',');
   return [
-    '1',
+    '2',
     LEVELS[s.level].code,
     s.mode === 'jour' ? 'j' : 'l',
     (s.seed >>> 0).toString(36),
@@ -1441,6 +1533,7 @@ export function encodeSave(s: SavedRound): string {
     Math.max(0, Math.round(s.elapsedMs)).toString(36),
     String(s.hintsUsed),
     String(s.starsSum),
+    s.pencil ? '1' : '0',
     s.values.join(''),
     notes,
     hist,
@@ -1451,25 +1544,27 @@ export function encodeSave(s: SavedRound): string {
 export function decodeSave(text: string | undefined): { saved: SavedRound; puzzle: Puzzle } | null {
   if (!text) return null;
   const parts = text.split('|');
-  if (parts.length !== 12 || parts[0] !== '1') return null;
+  if (parts.length !== 13 || parts[0] !== '2') return null;
   const level: LevelId | null = parts[1] === 'f' ? 'facile' : parts[1] === 'm' ? 'moyen' : parts[1] === 'd' ? 'difficile' : null;
   const mode: ModeId | null = parts[2] === 'l' ? 'libre' : parts[2] === 'j' ? 'jour' : null;
   if (!level || !mode) return null;
   if (!/^[0-9a-z]+$/.test(parts[3]) || !/^[0-2]$/.test(parts[4]) || !/^[0-9a-z]+$/.test(parts[5])) return null;
   if (!/^\d+$/.test(parts[6]) || !/^\d+$/.test(parts[7])) return null;
+  if (parts[8] !== '0' && parts[8] !== '1') return null;
   const seed = parseInt(parts[3], 36);
   const puzzleIndex = Number(parts[4]);
   const elapsedMs = parseInt(parts[5], 36);
   const hintsUsed = Number(parts[6]);
   const starsSum = Number(parts[7]);
+  const pencil = parts[8] === '1';
   const maxPuzzles = puzzlesPerRound(level);
   if (!Number.isSafeInteger(seed) || seed < 1 || seed > 0xffffffff) return null;
   if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0) return null;
-  if (puzzleIndex >= maxPuzzles || hintsUsed > 99 || starsSum > maxPuzzles * 3) return null;
+  if (puzzleIndex >= maxPuzzles || hintsUsed > MAX_HINTS || starsSum < puzzleIndex || starsSum > puzzleIndex * 3) return null;
   const puzzle = generatePuzzle(level, seed, puzzleIndex);
   const totalCells = puzzle.size * puzzle.size;
   const maxMask = fullMask(puzzle.size);
-  const rawVals = parts[8];
+  const rawVals = parts[9];
   if (rawVals.length !== totalCells) return null;
   const values: number[] = new Array(totalCells);
   for (let i = 0; i < totalCells; i++) {
@@ -1478,7 +1573,7 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; puzzl
     if (v < 0 || v > puzzle.size) return null;
     values[i] = v;
   }
-  const rawNotes = parts[9].split(',');
+  const rawNotes = parts[10].split(',');
   if (rawNotes.length !== totalCells) return null;
   const notes: number[] = new Array(totalCells);
   for (let i = 0; i < totalCells; i++) {
@@ -1488,8 +1583,8 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; puzzl
     notes[i] = nm;
   }
   const history: SavedEdit[][] = [];
-  if (parts[10] !== '') {
-    const groups = parts[10].split(';');
+  if (parts[11] !== '') {
+    const groups = parts[11].split(';');
     if (groups.length > MAX_UNDO) return null;
     let totalEdits = 0;
     for (let gi = 0; gi < groups.length; gi++) {
@@ -1510,16 +1605,22 @@ export function decodeSave(text: string | undefined): { saved: SavedRound; puzzl
     }
   }
   const shownKeys: string[] = [];
-  if (parts[11] !== '') {
-    const tokens = parts[11].split(',');
-    if (tokens.length > 40) return null;
+  if (parts[12] !== '') {
+    const tokens = parts[12].split(',');
+    if (tokens.length > MAX_HINTS || tokens.length > hintsUsed) return null;
+    const seenShown = new Set<string>();
     for (let i = 0; i < tokens.length; i++) {
-      if (!/^[0-9a-z\-:]+$/.test(tokens[i])) return null;
+      const m = /^([a-z-]+):(\d{1,2}):([1-6])$/.exec(tokens[i]);
+      if (!m || !HINT_REASONS.has(m[1])) return null;
+      const cell = Number(m[2]);
+      const digit = Number(m[3]);
+      if (cell >= totalCells || digit > puzzle.size || seenShown.has(tokens[i])) return null;
+      seenShown.add(tokens[i]);
       shownKeys.push(tokens[i]);
     }
   }
   return {
-    saved: { level, mode, seed, puzzleIndex, elapsedMs, hintsUsed, starsSum, values, notes, history, shownKeys },
+    saved: { level, mode, seed, puzzleIndex, elapsedMs, hintsUsed, starsSum, pencil, values, notes, history, shownKeys },
     puzzle,
   };
 }
