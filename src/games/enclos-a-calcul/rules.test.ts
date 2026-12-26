@@ -84,7 +84,7 @@ it('detects row, column, penFull, penImpossible and emptyDomain faults', () => {
     const kind = findFault(p, v)?.kind;
     if (kind) kinds.add(kind);
   }
-  expect(kinds).toContain('emptyDomain');
+  expect(kinds.has('emptyDomain')).toBe(true);
 });
 
 it('returns wrong digit first in hint and charges nothing on repeated hint', () => {
