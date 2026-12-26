@@ -396,4 +396,9 @@ it('plays the sounds of several balls, treasure, saved balls, waiting balls and 
   expect(fire()).toEqual([]);
   sim.time = 0.3;
   expect(fire().map((h) => [h.effect, h.force])).toEqual([['glass', 0.35]]);
+  expect(fire([{ type: 'told' }, { type: 'loose', balls: 2 }])).toEqual([
+    { effect: 'step', after: undefined, note: undefined, force: undefined },
+    { effect: 'bell', after: 0.12, note: undefined, force: undefined },
+    { effect: 'bell', after: 0.24, note: undefined, force: undefined },
+  ]);
 });

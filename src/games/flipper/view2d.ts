@@ -216,7 +216,9 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
     for (let i = 0; i < round.balls - 1; i++) ball(-4.62 + 0.62 * i, 20.95, 0.24);
     const evening = shade;
     shade = 0;
-    if (round.save > 0 && !round.told) lamp(SAVER, 0.26, lit(SAVED, still || round.save > 2 || round.save % 1 < 0.5 ? 1 : 0.2));
+    if (round.save > 0 && !round.over && (!round.told || round.loose)) {
+      lamp(SAVER, 0.26, lit(SAVED, still || round.save > 2 || round.save % 1 < 0.5 ? 1 : 0.2));
+    }
     else lamp(SAVER, 0.26, lit(TO_COME, 0.2));
     shade = evening;
   }
@@ -455,7 +457,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
       for (let i = 0; i < flash.length; i++) if (flash[i] > 0) flash[i] = Math.max(0, flash[i] - dt / (parts[i].kind === 'lane' ? LAMP : HIT));
       for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].age += dt) > REACHED) rings.splice(i, 1);
       shake.left = Math.max(0, shake.left - dt);
-      if (round.over) dim = Math.min(1, dim + dt / 0.6);
+      if (round.over && !round.told) dim = Math.min(1, dim + dt / 0.6);
       const first = nearestBall(true);
       if (first !== trailBall) {
         trailBall = first;
