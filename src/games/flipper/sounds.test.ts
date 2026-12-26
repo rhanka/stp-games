@@ -324,3 +324,34 @@ it('hears no hit in the whirl under the sea, the strongest of the zones', () => 
     expect(play(0.25), `${x} ${z}`).toEqual([]);
   }
 });
+
+it('plays rising pickup notes on chains ×1 to ×5 even on own-sound parts, unless a step ends', () => {
+  const heard: { effect: SoundEffect; note?: number }[] = [];
+  const sim = { balls: [], flippers: [{ a: 0 }, { a: 0 }], events: [] as Partial<SimEvent>[] };
+  const events: RoundEvent[] = [];
+  const round = { sim, events, window: 4 } as unknown as Round;
+  const own = { station: 'whistle', gong: 'bell' } as const;
+  const listen = createSounds({ sound: (effect, _after, note) => heard.push({ effect, note }) }, round, () => 'target', own);
+  const fire = (story: RoundEvent[], simEvents: Partial<SimEvent>[] = []) => {
+    events.splice(0, Infinity, ...story);
+    sim.events.splice(0, Infinity, ...simEvents);
+    heard.length = 0;
+    listen();
+    return heard.map(({ effect, note }) => ({ effect, note: note ?? 0 }));
+  };
+  expect(fire([{ type: 'goal', id: 'plate', left: 1 }, { type: 'gain', id: 'plate', points: 2500, chain: 1 }])).toEqual([{ effect: 'pickup', note: 0 }]);
+  expect(fire([{ type: 'gain', id: 'station', points: 4000, chain: 2 }], [{ type: 'catch', id: 'station' }])).toEqual([{ effect: 'pickup', note: 2 }]);
+  expect(fire([{ type: 'gain', id: 'gong', points: 7500, chain: 3 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'pickup', note: 4 }]);
+  expect(fire([{ type: 'gain', id: 'station', points: 8000, chain: 4 }], [{ type: 'catch', id: 'station' }])).toEqual([{ effect: 'pickup', note: 6 }]);
+  expect(fire([{ type: 'gain', id: 'gong', points: 12500, chain: 5 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'pickup', note: 8 }]);
+  // Repeating ×5 does not replay the rising note.
+  expect(fire([{ type: 'gain', id: 'gong', points: 12500, chain: 5 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'bell', note: 0 }]);
+  // After the window expires, the next ×2 rises again unless a step completes.
+  round.window = 0;
+  expect(fire([])).toEqual([]);
+  round.window = 4;
+  expect(fire([{ type: 'gain', id: 'station', points: 4000, chain: 2 }, { type: 'step', step: 0 }], [{ type: 'catch', id: 'station' }])).toEqual([
+    { effect: 'step', note: 0 },
+  ]);
+  expect(fire([{ type: 'gain', id: 'gong', points: 7500, chain: 3 }], [{ type: 'hit', id: 'gong' }])).toEqual([{ effect: 'pickup', note: 4 }]);
+});

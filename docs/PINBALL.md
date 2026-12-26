@@ -36,9 +36,9 @@ The game ports it to TypeScript and does not invent it again.
    hard.
 5. **The ball is the brightest thing** and is never hidden, except inside a toy that carries it, and then the toy is what the player looks at.
 
-**What it refuses.** Nothing that looks like gambling: no coin, credit, jackpot, bonus wheel or flashing of the whole screen. No score with zeros to impress: a round
-ends between 300 and 1,200 points. No pressure to play again: no countdown, no "one more ball", no streak, no ranking, no sad music. No punishment: pushing the table
-is allowed and never blocks the flippers.
+**What it refuses.** Nothing that looks like gambling: no coin, credit, draw, wheel or flashing of the whole screen. The word jackpot is never written. No
+pressure to play again: no countdown, no "one more ball", no daily streak, no ranking, no "only N points to beat", no sad music. No punishment: pushing the
+table is allowed and never blocks the flippers.
 
 ## 2. A round
 
@@ -81,6 +81,8 @@ A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at cal
   during that time.
 - A step begins at the very update where the last goal of the step before was reached. The set piece that goes with it plays behind the ball: the game never stops,
   and nothing solid ever appears under a ball or less than one unit from it (`sim.clear`).
+- A new ball starts with no chain (`×1`, window closed). Different open ways or lit goals inside 4 s of film time build the chain up to `×5`; the clock runs
+  only while a ball is free.
 - The last goal tells the story: the flippers still answer, the ball can no longer be lost, the finale lasts 1.6 s, then `outcome` is `won`.
 - When the last ball is lost, the lights go down slowly to the ones of the story lamps, and `outcome` is `lost` with the name of the step reached. No other sign.
 
@@ -88,14 +90,30 @@ A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at cal
 
 ### 2.4 Points
 
-| Part | Points | | Part | Points |
-| --- | --- | --- | --- | --- |
-| bumper, spot, lane, turn of a spinner | 1 | | a goal of the step | 10 |
-| target, drop target, door | 2 | | a step done | 50 |
-| hole | 3 | | the story told | 200 |
-| rail, at its end | 5 | | each ball left at the end | 50 |
+Every payout is multiplied by the level (`calm` ×1, `classic` ×2, `quick` ×3). Plain mode (`createRound(world, seed, true)`) keeps the legacy 1 to 200 point
+values for recorded rounds (`trace.json`), reference comparison and tutorial scenes.
 
-The score says how much of the story was told, not how long the ball turned among the bumpers.
+| Part or event | Base | Calm (×1) | Classic (×2) | Quick (×3) |
+| --- | --- | --- | --- | --- |
+| sling; other unlit target | 10 | 10 | 20 | 30 |
+| bumper; turn of a spinner; right side target | 100 | 100 | 200 | 300 |
+| left side target | 250 | 250 | 500 | 750 |
+| drop target, door, spot, spinner pass | 500 | 500 | 1,000 | 1,500 |
+| lane upwards; hole; lost ball | 1,000 | 1,000 | 2,000 | 3,000 |
+| ramp with a mouth on the floor, once at its end | 2,500 | 2,500 | 5,000 | 7,500 |
+| lit goal of the step, on top of the part | +1,000 | +1,000 | +2,000 | +3,000 |
+| step done | 5,000 | 5,000 | 10,000 | 15,000 |
+| story told | 20,000 | 20,000 | 40,000 | 60,000 |
+| each ball left at the end | 5,000 | 5,000 | 10,000 | 15,000 |
+
+- Return lanes (`inL`, `inR`) and lanes or spinners taken downwards pay nothing. A target hit slower than 3 units/s pays nothing unless it is a lit goal.
+- A non-mouth carrier rail pays nothing unlit, and +1,000 × level without advancing the chain when it is a lit goal.
+- **Chain:** hitting an open floor way (`isWay`) or a lit goal opens a 4 s film-time window. A different shot within the window raises the chain (`×2` to `×5`,
+  capped at `×5`); repeating the same shot pays `×1` and does not extend the window. The timer pauses while no ball is free (on a rail or in a hole). A new ball
+  resets the chain to `×1`.
+- **Feedback (`show.ts`):** gains of 1,000 × level or more float briefly above the part; while a chain of `×2` to `×5` is active, `×N` and a 4 s draining bar
+  appear between the flippers.
+- `show.ts` is loaded by `later.ts` and must stay out of the `flipper` group of `vite.config.ts`, or its bytes go back to the main script.
 
 ## 3. Space and camera
 
@@ -411,13 +429,13 @@ its radius on the floor, never a real light.
 
 | Lamp | Where | States |
 | --- | --- | --- |
-| Arrow, 0.34 long side | 1.3 unit in front of each goal of the step, on the line from the flippers; `arrowAt` computes it, a table may move it | amber `ffc400` to do, breathing between 70 and 100 % in 1.2 s; off for a goal that comes later in the order; it turns green `5fd08a` for 400 ms, then goes out |
+| Arrow, 0.34 long side | 1.3 unit in front of each story goal way and open floor way (`helm` and `pier` on Treasure Island) | amber `ffe600` (breathes 70–100 %, 1.2 s); steady blue `35b2e0` on other open ways during a chain window; green `1fc26a` for 400 ms when reached |
 | Story, four discs of 0.21 | (-1.3, 14.15), (-0.7, 13.98), (-0.1, 13.98), (0.5, 14.15) | green done, amber present, grey `d9e2ea` to come |
 | Ball saver, 0.26 | (-0.4, 21.1), on the plate under the flippers | orange `ff9a4a` while a lost ball comes back; it blinks three times in the last 2 s, slowly (0.5 s) |
 | Lanes, 0.19 | (-3.77, 14.75), (2.97, 14.75) | a short light when the ball passes |
 
-Never more than one arrow that breathes for each goal, never more than five lit lamps in the upper part. Colour never speaks alone: an arrow has a shape, a lamp done
-shows a tick on the plate of its goal.
+Never more than one arrow that breathes for each goal, and at most five lit arrows total (active goals first, then steady blue open ways). Colour never speaks
+alone: an arrow has a shape, a goal breathes while a blue chain arrow is steady, and a lamp done shows a tick on the plate of its goal.
 
 **The share of the screen** that the frame of the table takes, in percent, held by `room.test.ts`: before the version 0.24.5, with it, then with the low camera of the wide screens.
 
