@@ -83,6 +83,8 @@ const ROOMS = {
   luthier3d: ['tape-en-rythme'],
   /** a slate board with chalk sums */
   ardoise3d: ['sommes-croisees'],
+  /** a stone vault with brass lantern plates */
+  caveau3d: ['le-labyrinthe-de-memoire'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
