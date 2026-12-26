@@ -59,6 +59,8 @@ const ROOMS = {
   airTable: ['le-palet-glissant'],
   /** Small turned pendants on a velvet tray. */
   jewels: ['trois-qui-vont-ensemble'],
+  /** An orrery on a slate table: read by the shape of the bodies, the ring and the pins of the last flight. */
+  orrery: ['en-orbite'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
