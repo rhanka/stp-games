@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameContext, GameInstance } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import module, { game as spec, PATH, read } from './index';
-import { fr } from './texts';
+import { en, fr } from './texts';
 import { boardFor } from './view';
 import { setClock } from '../../grids/game';
 import { cellRect, CLOSE, layoutFor, stoneRect, UPRIGHT, VIEW } from '../../grids/layout';
@@ -344,4 +344,191 @@ it('reads the same picture from both sides', () => {
   const [one, other] = [read('l0', 0), read('l0', 1)];
   expect(other.solution).not.toEqual(one.solution);
   expect(other.clues[0]).toEqual([...one.clues[0]].reverse());
+});
+
+describe('the gap between numbers', () => {
+  const sum = (clue: readonly number[]) => clue.reduce((total, n) => total + n, 0);
+  const clueAt = (pic: ReturnType<typeof read>, cell: number) => {
+    const row = Math.floor(cell / pic.columns);
+    const col = pic.rows + (cell % pic.columns);
+    return pic.clues[row].length >= 2 ? pic.clues[row] : pic.clues[col];
+  };
+  const smallWithPair = () => {
+    for (const name of PATH.facile) {
+      const pic = read(name, 0);
+      const part = pic.clues.findIndex((clue) => clue.length === 2);
+      if (part < 0) continue;
+      const cell = pic.lines[part].find((i) => sum(pic.clues[Math.floor(i / pic.columns)]) > 1 && sum(pic.clues[pic.rows + (i % pic.columns)]) > 1);
+      if (cell !== undefined) return { name, pic, part, cell };
+    }
+    throw new Error('No 5x5 picture with a safe 2-number clue cell');
+  };
+  const watch = (round: GameInstance) => {
+    const seen: string[] = [];
+    round.status.subscribe((text) => seen.push(text));
+    seen.length = 0;
+    return seen;
+  };
+
+  it('says the real numbers in French and English within 60 characters, and stays general for three or more', () => {
+    expect(fr.gap([5, 1])).toBe('5, un vide au moins, puis 1.');
+    expect(en.gap([5, 1])).toBe('5, at least one gap, then 1.');
+    expect(fr.gap([2, 1, 2])).toBe(fr.gap([1, 1, 1]));
+    expect(en.gap([2, 1, 2])).toBe(en.gap([1, 1, 1]));
+    for (const clue of [[5, 1], [8, 1], [2, 1, 2], [3, 2, 1, 1]]) {
+      expect(fr.gap(clue).length).toBeLessThanOrEqual(60);
+      expect(en.gap(clue).length).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it('keeps the first message, explains once on touch, and does not repeat the same clue', () => {
+    const { name, pic, cell } = smallWithPair();
+    const round = openGrid(module, {}, { prepared: name });
+    expect(round.status.value).toBe(fr.start[0]);
+    const tip = fr.gap(clueAt(pic, cell));
+    const seen = watch(round);
+    tap(round, ...at(cell));
+    expect(seen).toEqual([tip]);
+    expect(round.written!.value).toBe(false);
+    tap(round, ...at(cell));
+    expect(round.status.value).not.toBe(tip);
+  });
+
+  it('does not explain a line that is already finished', () => {
+    // A picture where only one line has these two numbers.
+    const alone = (pic: ReturnType<typeof read>) => pic.clues.findIndex((clue) => clue.length === 2 && pic.clues.filter((other) => String(other) === String(clue)).length === 1);
+    const name = PATH.facile.find((id) => alone(read(id, 0)) >= 0)!;
+    const pic = read(name, 0);
+    const part = alone(pic);
+    const prefilled = pic.solution.map((v, i) => (pic.lines[part].includes(i) && v === 1 ? '1' : '.')).join('');
+    const tip = fr.gap(pic.clues[part]);
+    /** Aims with the keys at each cell of the line: nothing changes in the grid. */
+    const saidAlong = (grid: string) => {
+      const round = openGrid(module, {}, { prepared: grid });
+      const sheet = sheetOf(round);
+      const said: string[] = [];
+      for (const cell of pic.lines[part]) {
+        for (let i = 0; i < 20 && sheet.cursor !== cell; i++) {
+          const [row, column] = [Math.floor(sheet.cursor / pic.columns), sheet.cursor % pic.columns];
+          const down = Math.floor(cell / pic.columns) - row;
+          press(round, down > 0 ? 'down' : down < 0 ? 'up' : cell % pic.columns > column ? 'right' : 'left');
+        }
+        expect(sheet.cursor).toBe(cell);
+        said.push(round.status.value);
+      }
+      return said.some((text) => text.includes(tip));
+    };
+    expect(saidAlong(name)).toBe(true);
+    expect(saidAlong(`${name}|${prefilled}`)).toBe(false);
+  });
+
+  it('explains once on the board when the keys aim at an unfinished multi-number clue, after the description in status', () => {
+    const { name, pic } = smallWithPair();
+    const round = openGrid(module, {}, { prepared: name });
+    const actions: Parameters<typeof press>[1][] = [
+      'right', 'right', 'right', 'right',
+      'down', 'left', 'left', 'left', 'left',
+      'down', 'right', 'right', 'right', 'right',
+      'down', 'left', 'left', 'left', 'left',
+      'down', 'right', 'right', 'right', 'right',
+    ];
+    let firstCell = -1;
+    let firstLine = '';
+    let firstTip = '';
+    const seen = watch(round);
+    for (const action of actions) {
+      seen.length = 0;
+      press(round, action);
+      const cursor = sheetOf(round).cursor;
+      const row = Math.floor(cursor / pic.columns);
+      const col = pic.rows + (cursor % pic.columns);
+      if (pic.clues[row].length < 2 && pic.clues[col].length < 2) continue;
+      firstCell = cursor;
+      firstLine = fr.cell(-1, row + 1, pic.clues[row], col - pic.rows + 1, pic.clues[col]);
+      firstTip = fr.gap(clueAt(pic, cursor));
+      expect(round.written!.value).toBe(true);
+      expect(seen).toEqual([`${firstLine} ${firstTip}`]);
+      expect(round.hint!.value).toBe('');
+      break;
+    }
+    expect(firstCell).toBeGreaterThanOrEqual(0);
+    // Moving back onto the same cell does not repeat the same clue.
+    const col = firstCell % pic.columns;
+    const away: Parameters<typeof press>[1] = col > 0 ? 'left' : 'right';
+    const back: Parameters<typeof press>[1] = col > 0 ? 'right' : 'left';
+    press(round, away);
+    press(round, back);
+    expect(round.status.value.startsWith(firstLine)).toBe(true);
+    expect(round.status.value).not.toContain(firstTip);
+    expect(round.hint!.value).toBe('');
+  });
+
+  it('never hides a mistake, an open hint, or the end of the picture', () => {
+    const { name, pic, part, cell } = smallWithPair();
+    // Mistake: extending the longest run of a 2-number clue makes it impossible.
+    const line = pic.lines[part];
+    const runs: number[][] = [];
+    let run: number[] = [];
+    for (const i of line) {
+      if (pic.solution[i] === 1) run.push(i);
+      else if (run.length) { runs.push(run); run = []; }
+    }
+    if (run.length) runs.push(run);
+    const longest = runs.reduce((best, next) => (next.length > best.length ? next : best));
+    const badCell = line.find((i, idx) => pic.solution[i] === 0 && ((idx > 0 && longest.includes(line[idx - 1])) || (idx + 1 < line.length && longest.includes(line[idx + 1]))))!;
+    const almostBad = pic.solution.map((_, i) => (longest.includes(i) ? '1' : '.')).join('');
+    const withFault = openGrid(module, {}, { prepared: `${name}|${almostBad}` });
+    const faultText = part < pic.rows ? fr.badRow : fr.badColumn;
+    const faultSeen = watch(withFault);
+    tap(withFault, ...at(badCell));
+    expect(faultSeen).toEqual([faultText]);
+    // Open hint panel.
+    const withHint = openGrid(module, {}, { prepared: name });
+    tap(withHint, ...middleOf(UPRIGHT.buttons[1]));
+    const hintStatus = withHint.status.value;
+    pointer(withHint, 'down', cell);
+    expect(withHint.status.value).toBe(hintStatus);
+    // Last cell of the picture (winning move).
+    const last = pic.lines[part].find((i) => pic.solution[i] === 1)!;
+    const nearly = pic.solution.map((v, i) => (v === 1 && i !== last ? '1' : '.')).join('');
+    const winning = openGrid(module, {}, { prepared: `${name}|${nearly}` });
+    const winSeen = watch(winning);
+    tap(winning, ...at(last));
+    expect(winSeen).toEqual([fr.won(spec.name!(pic))]);
+  });
+
+  it('leaves the clue of none of the earlier cells on a drag', () => {
+    let found: { name: string; pic: ReturnType<typeof read>; start: number; steps: number[]; earlyTip: string } | null = null;
+    for (const name of PATH.facile) {
+      const pic = read(name, 0);
+      for (let dragPart = 0; dragPart < pic.lines.length && !found; dragPart++) {
+        const dragClue = pic.clues[dragPart];
+        if (dragClue.length !== 1 || dragClue[0] < 4) continue;
+        const line = pic.lines[dragPart];
+        const perp = (i: number) => (dragPart < pic.rows ? pic.rows + (i % pic.columns) : Math.floor(i / pic.columns));
+        for (const [idx, cell] of line.entries()) {
+          const early = pic.clues[perp(cell)];
+          if (early.length < 2) continue;
+          const steps = idx + 2 < line.length ? [line[idx + 1], line[idx + 2]] : idx - 2 >= 0 ? [line[idx - 1], line[idx - 2]] : [];
+          if (!steps.length || pic.clues[perp(steps.at(-1)!)].length >= 2) continue;
+          found = { name, pic, start: cell, steps, earlyTip: fr.gap(early) };
+          break;
+        }
+      }
+      if (found) break;
+    }
+    expect(found).not.toBeNull();
+    const { name, pic, start, steps, earlyTip } = found!;
+    const round = openGrid(module, {}, { prepared: name });
+    const seen = watch(round);
+    pointer(round, 'down', start);
+    for (const cell of steps) pointer(round, 'move', cell);
+    pointer(round, 'up', steps.at(-1)!);
+    expect(seen).not.toContain(earlyTip);
+    const perpPart = Math.abs(steps[0] - start) === 1 ? (i: number) => pic.rows + (i % pic.columns) : (i: number) => Math.floor(i / pic.columns);
+    for (const earlier of [start, steps[0]]) {
+      const clue = pic.clues[perpPart(earlier)];
+      if (clue.length >= 2) expect(seen).not.toContain(fr.gap(clue));
+    }
+  });
 });
