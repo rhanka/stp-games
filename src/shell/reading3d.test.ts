@@ -73,6 +73,8 @@ const ROOMS = {
   sandwich: ['pris-en-sandwich'],
   /** A tray of ivory and walnut word plaques. */
   wordTray: ['quatre-familles-de-mots'],
+  /** A fair stall of walnut and brass for the sealed bids. */
+  fairStall: ['la-foire-aux-noisettes'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
