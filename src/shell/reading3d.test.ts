@@ -55,6 +55,8 @@ const ROOMS = {
   moonlight: ['rayon-de-lune'],
   /** The cards of the family on the cloth: measured with the patiences. */
   lines: ['cinq-fois-cinq'],
+  /** A table with a puck on air: read from above, by the shape of the puck and the mallets. */
+  airTable: ['le-palet-glissant'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
