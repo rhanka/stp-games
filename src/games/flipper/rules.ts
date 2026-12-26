@@ -5,15 +5,34 @@
 import { type Ball, createSim, LANE, type LevelName, type Part, type PartKind, type Sim, type SimEvent, type SimEventType, type World } from './physics';
 import type { GroupDef } from './tables/types';
 
-/** Points stay small: a round ends between 300 and 1,200. */
+/** Points for each kind of part and bonus, multiplied by the level factor. */
 export const POINTS = {
-  bumper: 1, spot: 1, lane: 1, spinner: 1, target: 2, drop: 2, door: 2, hole: 3, rail: 5, goal: 10, step: 50, story: 200, spare: 50,
+  sling: 10, other: 10, right: 100, bumper: 100, turn: 100, target: 250, drop: 500, door: 500, spot: 500, spinner: 500,
+  lane: 1000, hole: 1000, rail: 2500, goal: 1000, step: 5000, story: 20000, spare: 5000,
 } as const;
+/** Legacy points kept for the recorded rounds and reference comparison in `plain` mode. */
+const PLAIN_POINTS: Readonly<Record<string, number>> = {
+  bumper: 1, spot: 1, lane: 1, spinner: 1, target: 2, drop: 2, door: 2, hole: 3, rail: 5, goal: 10, step: 50, story: 200, spare: 50,
+};
+/** Film-time seconds for the chain window. */
+export const FILM = { chain: 4 } as const;
 /** The event of the physics that makes a part count. */
 const COUNTS: Readonly<Partial<Record<PartKind, SimEventType>>> = {
-  bumper: 'hit', target: 'hit', drop: 'hit', door: 'hit', spot: 'pass', lane: 'pass', spinner: 'pass', hole: 'catch', rail: 'arrive',
+  sling: 'hit', bumper: 'hit', target: 'hit', drop: 'hit', door: 'hit', spot: 'pass', lane: 'pass', spinner: 'pass', hole: 'catch', rail: 'arrive',
 };
 const LEVEL: Readonly<Record<LevelName, 0 | 1 | 2>> = { calm: 0, classic: 1, quick: 2 };
+const MULT: Readonly<Record<LevelName, 1 | 2 | 3>> = { calm: 1, classic: 2, quick: 3 };
+
+/** Whether a part is an open way on the main floor that opens or extends a chain. */
+export function isWay(part: Part): boolean {
+  return !part.def.floor && (part.kind === 'hole' || part.kind === 'spinner'
+    || (part.kind === 'lane' && part.id !== 'inL' && part.id !== 'inR')
+    || (part.kind === 'rail' && !!part.def.mouth));
+}
+/** Shared chain name: swapped mouths share one. */
+export function chainId({ id, def }: Part): string {
+  return def.swap && def.mouth ? (id < def.swap ? id : def.swap) : id;
+}
 
 /** Where a shot at a part should go: `aim` when the straight way to its middle is not free. */
 export function middle(world: World, id: string): { x: number; z: number } {
@@ -31,6 +50,7 @@ export interface Goal { readonly id: string; readonly by?: string; count: number
 export type RoundEvent =
   | { readonly type: 'goal'; readonly id: string; readonly left: number }
   | { readonly type: 'step'; readonly step: number }
+  | { readonly type: 'gain'; readonly id: string; readonly points: number; readonly chain: number }
   | { readonly type: 'served' | 'saved' | 'lost' | 'told' | 'over' };
 
 export interface Round {
@@ -46,6 +66,12 @@ export interface Round {
   total: number;
   /** Seconds during which a lost ball still comes back. */
   save: number;
+  /** Current chain multiplier, from 1 to 5. */
+  chain: number;
+  /** Seconds of film left in the chain window. */
+  window: number;
+  /** Canonical id of the last shot in the chain. */
+  last: string;
   told: boolean;
   over: boolean;
   /** Emptied at each update. */
@@ -67,10 +93,11 @@ export function riding({ balls }: Pick<Sim, 'balls'>, rail: string): Ball | unde
   return undefined;
 }
 
-export function createRound(world: World, seed = 1): Round {
+export function createRound(world: World, seed = 1, plain = false): Round {
   const { table, level, levelName, byId } = world;
   const sim = createSim(world, seed);
   const dt = level.pace / 60;
+  const mult = plain ? 1 : MULT[levelName];
   /** Solid parts that wait to appear, and groups of drop targets that wait to stand up again. */
   const waiting: { readonly ids: readonly string[]; wait: number; readonly group?: GroupDef }[] = [];
   let gust: { readonly ids: readonly string[]; readonly every: number; wait: number; n: number } | null = null;
@@ -80,6 +107,9 @@ export function createRound(world: World, seed = 1): Round {
     left: [],
     total: 0,
     save: 0,
+    chain: 1,
+    window: 0,
+    last: '',
     told: false, over: false,
     events: [],
     wants(id) {
@@ -117,12 +147,17 @@ export function createRound(world: World, seed = 1): Round {
   function serve() {
     sim.add();
     round.save = level.save;
+    round.chain = 1;
+    round.window = 0;
+    round.last = '';
     round.events.push({ type: 'served' });
   }
 
   function update() {
     if (round.events.length) round.events.length = 0;
+    const wasFree = !plain && round.window > 0 && hasFreeBall();
     sim.step();
+    if (wasFree && hasFreeBall()) round.window = Math.max(0, round.window - dt);
     if (!isOnLauncher()) round.save = Math.max(0, round.save - dt); // it waits with the ball on the launcher
     blow();
     standUp();
@@ -130,9 +165,13 @@ export function createRound(world: World, seed = 1): Round {
       const e = sim.events[i];
       const part = byId[e.id];
       if (e.type === 'lost') lose();
-      else if (e.type === 'spin') round.score += POINTS.spinner;
-      else if (part && COUNTS[part.kind] === e.type) count(part, e);
+      else if (e.type === 'spin') round.score += (plain ? PLAIN_POINTS.spinner : POINTS.turn) * mult;
+      else if (part && COUNTS[part.kind] === e.type && (!plain || part.kind !== 'sling')) count(part, e);
     }
+  }
+  function hasFreeBall(): boolean {
+    for (let i = 0; i < sim.balls.length; i++) if (!sim.balls[i].rail && !sim.balls[i].hole) return true;
+    return false;
   }
   function isOnLauncher(): boolean {
     for (let i = 0; i < sim.balls.length; i++) if (sim.balls[i].x > LANE && sim.balls[i].z > 19) return true;
@@ -172,6 +211,7 @@ export function createRound(world: World, seed = 1): Round {
       round.events.push({ type: 'saved' });
       return;
     }
+    if (!plain) round.score += POINTS.lane * mult; // each ball gives something at its end
     round.balls--;
     round.events.push({ type: 'lost' });
     if (round.balls > 0) return serve();
@@ -179,9 +219,37 @@ export function createRound(world: World, seed = 1): Round {
     round.events.push({ type: 'over' });
   }
 
-  function count({ id, kind, def }: Part, e: SimEvent) {
-    if (kind === 'lane' && (id === 'inL' || id === 'inR' || (e.speed < 0 && !def.both))) return; // a lane counts when the ball goes away from the player
-    round.score += POINTS[kind as keyof typeof POINTS];
+  function pay(id: string, points: number, c: number) {
+    const gained = points * c * mult;
+    round.score += gained;
+    if (points * c >= 1000) round.events.push({ type: 'gain', id, points: gained, chain: c });
+  }
+  function shoot(id: string, points: number) {
+    if (round.window > 0 && id === round.last) return pay(id, points, 1);
+    round.chain = round.window > 0 ? Math.min(5, round.chain + 1) : 1;
+    round.window = FILM.chain;
+    round.last = id;
+    pay(id, points, round.chain);
+  }
+
+  function count(part: Part, e: SimEvent) {
+    const { id, kind, def } = part;
+    // A lane (or a spinner outside plain mode) counts upwards unless it says `both`.
+    if ((kind === 'lane' || (!plain && kind === 'spinner')) && (id === 'inL' || id === 'inR' || (e.speed < 0 && !def.both))) return;
+    let goal: Goal | null = null;
+    for (let i = 0; i < round.left.length && !goal; i++) if (round.left[i].id === id && isLit(i)) goal = round.left[i];
+    if (!plain && kind === 'target' && e.speed < 3 && !goal) return;
+    const hitGoal = !!goal && !round.told;
+    if (plain) round.score += PLAIN_POINTS[kind];
+    else if (kind === 'rail' && (!def.mouth || !!def.floor)) {
+      if (hitGoal) pay(id, POINTS.goal, 1);
+    } else {
+      const thing = kind === 'target'
+        ? (id === table.sides.left ? POINTS.target : id === table.sides.right ? POINTS.right : POINTS.other)
+        : POINTS[kind as keyof typeof POINTS];
+      if (isWay(part) || hitGoal) shoot(chainId(part), thing + (hitGoal ? POINTS.goal : 0));
+      else round.score += thing * mult;
+    }
     if (def.size) sim.size = def.size;
     if (def.swap) {
       sim.set(id, false);
@@ -192,23 +260,21 @@ export function createRound(world: World, seed = 1): Round {
       const group = table.groups?.find((g) => g.ids.includes(id));
       if (group && !keeps(group) && group.ids.every((q) => !sim.on[byId[q].index])) waiting.push({ ids: group.ids, wait: group.back, group });
     }
-    let goal: Goal | null = null;
-    for (let i = 0; i < round.left.length && !goal; i++) if (round.left[i].id === id && isLit(i)) goal = round.left[i];
     if (!goal || round.told) return;
     goal.count--;
-    round.score += POINTS.goal;
+    if (plain) round.score += PLAIN_POINTS.goal;
     round.events.push({ type: 'goal', id, left: goal.count });
     if (kind === 'door' && goal.count === 0) { // it opens only when the story asks for it
       sim.set(id, false);
       sim.set(def.opens!, true);
     }
     if (round.left.some((g) => g.count > 0)) return aim();
-    round.score += POINTS.step;
+    round.score += (plain ? PLAIN_POINTS.step : POINTS.step) * mult;
     round.events.push({ type: 'step', step: round.step });
     if (round.step + 1 < table.story.length) return begin(round.step + 1);
     round.told = true;
     sim.goals = [];
-    round.score += POINTS.story + POINTS.spare * (round.balls - 1);
+    round.score += (plain ? PLAIN_POINTS.story + PLAIN_POINTS.spare * (round.balls - 1) : POINTS.story + POINTS.spare * (round.balls - 1)) * mult;
     round.events.push({ type: 'told' });
   }
 
