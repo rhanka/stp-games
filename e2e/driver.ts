@@ -20,6 +20,11 @@ const PART = 64;
 const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]] as const;
 const SWIPES: readonly Direction[] = ['right', 'down', 'left', 'up'];
 /**
+ * Les quatre escaliers in 2D: at the deal only the stock answers, in the top row where none of the generic taps goes, and each input takes long on a
+ * runner. One tap out of two goes to the stock.
+ */
+const tapsOf = (id: string, view?: string) => (id === 'les-quatre-escaliers' && view === '2D' ? TAPS.map((tap, i) => (i % 2 ? tap : ([0.8, 0.08] as const))) : TAPS);
+/**
  * Height at the bottom of the phone screen where the buttons of a finished round appear, on two rows. They lie over the canvas, so a
  * generic tap aimed at a round in progress could press one of them: it stays above.
  */
@@ -186,7 +191,7 @@ export class Driver {
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
     this.endPanel = page.locator('.end');
     this.inputs = device === 'phone'
-      ? TAPS.flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
+      ? tapsOf(id, view).flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => this.keyInput(key));
     this.effectLimit = this.inputs.length * INPUT_LIMIT;
   }
