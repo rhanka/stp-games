@@ -164,7 +164,7 @@ jobs:
     needs: [build, proof]
     if: ${{ needs.proof.outputs.run == '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
