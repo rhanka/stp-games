@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replay } from '../../boards/game';
-import { NODES_PER_STEP, createBoardGame } from '../../boards/module' extends never ? never : '../../boards/game';
+import { NODES_PER_STEP, replay } from '../../boards/game';
 import { createBoardGame as makeGame } from '../../boards/module';
 import { Thinker } from '../../boards/search';
 import { faultsOf } from '../../boards/testing';
