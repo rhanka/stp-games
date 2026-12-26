@@ -698,10 +698,15 @@ export function eightyDays(world: World): Scenery {
       }
       smoke(r, at[0] + 0.4 * Math.cos(at[3]), at[1] + 1.15, at[2] - 0.4 * Math.sin(at[3]), time * (rides ? 2 : 1), rides || view.age('station') < 1.4 ? 6 : 3, 0.62); // more of it with the whistle
 
-      // The bridge stands up before the engine, and lies down after it.
+      // Follow the furthest ball on the quay and hold the bridge down briefly after one arrives.
       const [hx, hy, hz] = ramp[hinge];
-      const comes = view.riding('quay');
-      const up = (rides ? smooth(rides.wait / 0.45) : 1 - smooth((view.age('train') - 2) / 0.6)) * (comes ? 1 - smooth(comes.s / 5) : smooth(view.age('quay') * 2 - 2));
+      let comes = -1;
+      for (let i = 0; i < view.balls.length; i++) {
+        const b = view.balls[i];
+        if (b.rail?.part.id === 'quay' && b.s > comes) comes = b.s;
+      }
+      const clear = smooth(view.age('quay') * 2 - 2);
+      const up = (rides ? smooth(rides.wait / 0.45) : 1 - smooth((view.age('train') - 2) / 0.6)) * (comes >= 0 ? Math.min(1 - smooth(comes / 5), clear) : clear);
       stand(r, show.bridge, hx, hy, hz, 0, 1.2 * up);
 
       // The map: the hand that goes round the pole, the traveller.
