@@ -76,19 +76,18 @@ function create(ctx: GameContext): GameInstance {
   const saves = signal('');
   const progress = signal(ctx.progress ?? '');
 
-  // Run one initial small slice (<= 3.5 ms) so easy grids open ready without blocking.
-  const runSlice = (active: PuzzleStepper, budgetMs: number): Puzzle | null => {
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  // Run one initial deterministic slice so easy grids open ready without blocking or diverging.
+  const sliceSteps = size <= 4 ? 120 : size === 5 ? 40 : 12;
+  const runSlice = (active: PuzzleStepper, maxSteps: number): Puzzle | null => {
     let out: Puzzle | null = null;
-    while (!active.done) {
+    for (let i = 0; i < maxSteps && !active.done; i++) {
       out = active.step();
       if (out) break;
-      if (typeof performance !== 'undefined' && performance.now() - t0 >= budgetMs) break;
     }
     return out;
   };
   if (stepper) {
-    const ready = runSlice(stepper, 3.5);
+    const ready = runSlice(stepper, sliceSteps);
     if (ready) {
       puzzle = ready;
       stepper = null;
@@ -451,6 +450,7 @@ function create(ctx: GameContext): GameInstance {
       } else if (ev.phase === 'cancel') {
         cancelPointer();
       } else if (ev.phase === 'up') {
+        if (downKind === null) return;
         const hit = hitControl(ev.x, ev.y);
         const match = hit && hit.kind === downKind && hit.idx === downIdx;
         downKind = null;
@@ -476,7 +476,7 @@ function create(ctx: GameContext): GameInstance {
         if (penPulse[i] > 0) penPulse[i] = Math.max(0, penPulse[i] - dt * 2.4);
       }
       if (making && stepper) {
-        const ready = runSlice(stepper, 3.5);
+        const ready = runSlice(stepper, sliceSteps);
         if (ready) {
           puzzle = ready;
           stepper = null;
@@ -487,7 +487,7 @@ function create(ctx: GameContext): GameInstance {
         }
         return;
       }
-      if (nextStepper && !nextStepper.done) runSlice(nextStepper, 3.5);
+      if (nextStepper && !nextStepper.done) runSlice(nextStepper, sliceSteps);
       if (finished || outcome.value) return;
       if (!puzzleWon) {
         if (!teaching) {
