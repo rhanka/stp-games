@@ -53,6 +53,8 @@ const ROOMS = {
   sliding: ['taquin'],
   /** A garden at night with a ray of light: read by the ray, the shape of the flowers and the mirrors. */
   moonlight: ['rayon-de-lune'],
+  /** The cards of the family on the cloth: measured with the patiences. */
+  lines: ['cinq-fois-cinq'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
