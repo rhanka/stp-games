@@ -53,6 +53,7 @@ Share won by the first of the two, a draw for one half. Each starts half of the 
 | Le moulin | 62 | 26 | 89 | 100 | 53 | 65 |
 | Le renard et les oies | 68 | 41 | 78 | 88 | 94 | 24 |
 | Les nénuphars | 66 | 28 | 86 | 100 | 17 | 52 |
+| Le roi s’échappe | 75 | 30 | 90 | 100 | 21 | 58 |
 
 "Middle round" and "Side that starts", the share of the side that starts, are those of the hard level against itself, over 40 rounds. The others come from 40, 100, 200 and 10 rounds.
 In Le moulin the easy level overlooks half of what it sees and nothing of the answer; the medium one sees the answer, so it closes the lines of the other side, and overlooks
