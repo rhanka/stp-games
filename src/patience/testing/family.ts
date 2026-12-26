@@ -11,7 +11,7 @@ import { SALON } from '../salon';
 import type { Skin } from '../view3d';
 import { lessonHeight, placeWide } from '../../shell/placeBoard';
 import { createPatience, packOf, type Patience, patienceGame, type PatienceInstance, seedsOf } from '../game';
-import { type Move, play, type State, targetsOf } from '../rules';
+import { type Move, play, type State, stepsOf } from '../rules';
 import { createSearch } from '../search';
 import { AIM, BOTTOM, BUTTON, type ButtonId, CARD, cardY, planOf, type Spot, spotAt, VIEW, WIDE } from '../table';
 import { texts } from '../texts';
@@ -315,7 +315,7 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       const lost = starts[2].map((start) => {
         let state = start;
         for (let i = 0; i < 300; i++) {
-          const next = state.piles.flatMap((_, from) => targetsOf(rules, state, from, 1).filter((to) => !rules.idle?.(state, { from, count: 1, to })).map((to) => ({ from, count: 1, to }))).at(-1);
+          const next = stepsOf(rules, state).at(-1);
           const after = next ? play(rules, state, next) : rules.stock?.(state) ?? null;
           if (!after) return state;
           state = after;
@@ -388,7 +388,8 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       expect(game.status.value).toBe(patience.words.start);
       const pile = places.findIndex(({ x, y }) => x === target!.x && y === target!.y);
       const box = game.target3d!(target!)!;
-      const middle = point(game, pile, 1);
+      const spot = target!.height < CARD.height ? spotAt(places, game.state, target!.x + target!.width / 2, target!.y + target!.height / 2) : null;
+      const middle = point(game, pile, spot?.pile === pile && spot.index >= 0 ? game.state.piles[pile].length - spot.index : 1);
       expect(middle.x).toBeGreaterThan(box.x);
       expect(middle.x).toBeLessThan(box.x + box.width);
       expect(middle.y).toBeGreaterThan(box.y);
