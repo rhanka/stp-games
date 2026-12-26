@@ -63,6 +63,8 @@ const ROOMS = {
   orrery: ['en-orbite'],
   /** A cipher clerk's desk: read by the strokes of 26 signs on cream paper and by letters on ivory keys. */
   cipher: ['le-message-code'],
+  /** A hill meadow: read by the rails, the posts and dark numbers on ivory plaques. */
+  meadow: ['la-cloture-du-pre'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
