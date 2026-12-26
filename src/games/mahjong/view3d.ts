@@ -23,7 +23,7 @@ import {
 } from './tileMesh';
 import type { Kind } from './tiles';
 import {
-  ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, palette3DOf, paletteOf, type Scene, sortedMarksOf, type Style, styleOf,
+  ART_SCALE, DIAMONDS, drawOver, frameWidth, type Palette, palette3DOf, paletteOf, type Scene, sortedMarksOf, type Style, styleOf, type TileSkin,
 } from './view';
 
 const PITCH = (58 * Math.PI) / 180;
@@ -87,6 +87,7 @@ const EVENING_MOOD: Mood = {
 };
 
 const STAGE: Box3 = { min: [-2.6, -0.2, -1.6], max: [9.6, 3.6, 11.6] };
+const DEFAULT_LAMP_COLOR: readonly [number, number, number] = [0.95, 0.62, 0.28];
 
 export const LOOK_3D: Look = { depth: DEPTH * Math.sin(PITCH), liftX: LEAN * HEIGHT, liftY: HEIGHT * Math.cos(PITCH) };
 
@@ -189,11 +190,19 @@ interface StillEntry {
   readonly draw: (sub: Renderer3D) => void;
 }
 
+interface SharedPart {
+  readonly entry: StillEntry;
+  readonly blockedEntry?: StillEntry;
+  readonly marks: readonly Mark[];
+}
+
 interface CoinUse {
   readonly x: number;
   readonly y: number;
   readonly r: number;
   readonly entry: StillEntry;
+  readonly blockedEntry?: StillEntry;
+  readonly marks: readonly Mark[];
 }
 
 interface StalkUse {
@@ -203,6 +212,8 @@ interface StalkUse {
   readonly h: number;
   readonly turn: number;
   readonly entry: StillEntry;
+  readonly blockedEntry?: StillEntry;
+  readonly marks: readonly Mark[];
 }
 
 interface FacePlan {
@@ -331,8 +342,10 @@ function extractCoins(
   marks: readonly Mark[],
   half: number,
   inks: Readonly<Record<Ink, Color>>,
+  inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
-  shared: Map<string, StillEntry>,
+  shared: Map<string, SharedPart>,
+  separateBlocked: boolean,
 ): { coins: CoinUse[]; extras: Mark[] } | null {
   const groups = new Map<string, Mark[]>();
   for (const m of marks) {
@@ -352,13 +365,19 @@ function extractCoins(
     const bead = group.find((m) => m.shape === 'ring' && m.d === 2 && m.ink === 'pale');
     if (group.length === 6 && base?.shape === 'disc' && rim?.shape === 'ring' && core?.shape === 'bar' && bars1 === 2 && bead) {
       const name = `coin:${rim.ink}:${core.ink}`;
-      let entry = shared.get(name);
-      if (!entry) {
+      let part = shared.get(name);
+      if (!part) {
         const normalized = normalizeCoin(group, base.r);
-        entry = { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) };
-        shared.set(name, entry);
+        part = {
+          entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) },
+          blockedEntry: separateBlocked
+            ? { name: `coin-b:${rim.ink}:${core.ink}`, draw: (sub) => drawMarksBatch(sub, normalized, half, inksBlocked, level, true) }
+            : undefined,
+          marks: normalized,
+        };
+        shared.set(name, part);
       }
-      coins.push({ x: base.x, y: base.y, r: base.r, entry });
+      coins.push({ x: base.x, y: base.y, r: base.r, entry: part.entry, blockedEntry: part.blockedEntry, marks: part.marks });
     } else if (group.every((m) => m.shape === 'disc' || m.shape === 'bar')) {
       for (const m of group) extras.push(m);
     } else {
@@ -372,8 +391,10 @@ function extractStalks(
   marks: readonly Mark[],
   half: number,
   inks: Readonly<Record<Ink, Color>>,
+  inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
-  shared: Map<string, StillEntry>,
+  shared: Map<string, SharedPart>,
+  separateBlocked: boolean,
 ): StalkUse[] | null {
   const anchors = marks.filter((m): m is Extract<Mark, { shape: 'bar' }> => m.shape === 'bar' && m.d === 0 && m.ink === 'ink');
   if (anchors.length === 0 || marks.length !== anchors.length * 8) return null;
@@ -412,8 +433,8 @@ function extractStalks(
     const node = group.find((m) => m.d === 2 && m.ink !== 'pale');
     if (!shaft || !node) return null;
     const name = `stalk:${shaft.ink}:${node.ink}`;
-    let entry = shared.get(name);
-    if (!entry) {
+    let part = shared.get(name);
+    if (!part) {
       const cos = Math.cos(a.turn);
       const sin = Math.sin(a.turn);
       const normalized: Mark[] = group.map((m) => {
@@ -422,10 +443,16 @@ function extractStalks(
         const dy = bar.y - a.y;
         return { ...bar, x: (dx * cos + dy * sin) / sw, y: (-dx * sin + dy * cos) / sh, w: bar.w / sw, h: bar.h / sh, turn: 0 };
       });
-      entry = { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) };
-      shared.set(name, entry);
+      part = {
+        entry: { name, draw: (sub) => drawMarksBatch(sub, normalized, half, inks, level, true) },
+        blockedEntry: separateBlocked
+          ? { name: `stalk-b:${shaft.ink}:${node.ink}`, draw: (sub) => drawMarksBatch(sub, normalized, half, inksBlocked, level, true) }
+          : undefined,
+        marks: normalized,
+      };
+      shared.set(name, part);
     }
-    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry });
+    stalks.push({ x: a.x, y: a.y, w: sw, h: sh, turn: a.turn, entry: part.entry, blockedEntry: part.blockedEntry, marks: part.marks });
   }
   return stalks;
 }
@@ -436,37 +463,44 @@ function buildFacePlan(
   inks: Readonly<Record<Ink, Color>>,
   inksBlocked: Readonly<Record<Ink, Color>>,
   level: Level,
-  shared: Map<string, StillEntry>,
+  shared: Map<string, SharedPart>,
+  separateBlocked: boolean,
 ): FacePlan {
   const marks = sortedMarksOf(kind);
   if (kind.startsWith('galet-') && kind !== 'galet-1') {
-    const coins = extractCoins(marks, half, inks, level, shared);
+    const coins = extractCoins(marks, half, inks, inksBlocked, level, shared, separateBlocked);
     if (coins) return coins;
   }
   if (kind.startsWith('roseau-') && kind !== 'roseau-1') {
-    const stalks = extractStalks(marks, half, inks, level, shared);
+    const stalks = extractStalks(marks, half, inks, inksBlocked, level, shared, separateBlocked);
     if (stalks) return { stalks };
   }
   const hasFaceCutout = marks.some((m) => m.ink === 'face');
   return {
     entry: { name: `face:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inks, level) },
-    blockedEntry: hasFaceCutout ? { name: `face-b:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inksBlocked, level) } : undefined,
+    blockedEntry:
+      separateBlocked || hasFaceCutout
+        ? { name: `face-b:${kind}`, draw: (sub) => drawMarksBatch(sub, marks, half, inksBlocked, level) }
+        : undefined,
   };
 }
 
-/** Baked two-layer tile body with bamboo fibres, node, clean dark joint and subtle continuous rim line. */
-function drawBodyStill(sub: Renderer3D, meshes: TileBodyMeshes, c: Palette, free: boolean, plain: boolean): void {
+/** Baked two-layer tile body with look-specific materials, joint trim, and subtle continuous rim line. */
+function drawBodyStill(sub: Renderer3D, meshes: TileBodyMeshes, c: Palette, free: boolean, plain: boolean, skin?: TileSkin): void {
   const back = free ? c.back : c.backBlocked;
-  sub.material('wood', 0);
+  sub.material(skin ? skin.backMaterial : 'wood', 0);
   sub.mesh(meshes.back, 0, 0, 0, back);
-  if (!plain) {
+  if (!plain && !skin) {
     sub.mesh(meshes.fibreLight, 0, 0, 0, mix(back, IVORY.day.dark, 0.16));
     sub.mesh(meshes.fibreDark, 0, 0, 0, mix(back, IVORY.day.text, 0.14));
     sub.mesh(meshes.node, 0, 0, 0, mix(back, IVORY.day.text, 0.3));
+  } else if (!plain && c.jointTrim) {
+    sub.material('brass', 0);
+    sub.mesh(meshes.fibreDark, 0, 0, 0, c.jointTrim);
   }
-  sub.material('matte', 0);
+  sub.material(skin ? skin.jointMaterial : 'matte', 0);
   sub.mesh(meshes.joint, 0, 0, 0, c.joint);
-  sub.material(free ? 'enamel' : 'satin', 0);
+  sub.material(free ? (skin ? skin.faceMaterial : 'enamel') : 'satin', 0);
   sub.mesh(meshes.face, 0, 0, 0, free ? c.face : c.faceBlocked);
   if (free) {
     sub.material('matte', 0);
@@ -503,18 +537,24 @@ export interface View3D {
   resize(frame: Frame): void;
 }
 
-export function createView3D(frame: Frame): View3D {
+export function createView3D(frame: Frame, skin?: TileSkin): View3D {
   let camera = createTableCamera(frame);
   let isWide = frame.plan.wide;
   const half = ART_SCALE / 2;
   let theme: Theme | null = null;
   let level: Level | null = null;
+  let sizeChanged = false;
+  let activeSkin: TileSkin | null = skin ?? null;
+  let separateBlocked = false;
   let colors!: Palette;
   let litColors!: Palette;
+  let bodyColors!: Palette;
+  let plain = false;
   let meshes!: TileBodyMeshes;
   let sceneLook!: SceneLook;
-  const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: [0.95, 0.62, 0.28], reach: 5.2 };
+  const eveningLamp: Lamp = { at: [-1.53, 1.38, 5.25], color: DEFAULT_LAMP_COLOR, reach: 5.2 };
   let stillState = '';
+  let tableKey = '';
   let haloSelected: Color = [1, 1, 1, 0];
   let haloHinted: Color = [1, 1, 1, 0];
   let sight: Sight[] = [];
@@ -524,37 +564,54 @@ export function createView3D(frame: Frame): View3D {
   let shadowTick = 0;
   const spot: Spot = { x: 0, y: 0, z: 0 };
   const faceCache = new Map<Kind, FacePlan>();
-  const sharedModels = new Map<string, StillEntry>();
+  const sharedModels = new Map<string, SharedPart>();
+  const blockedStatic: BlockedFaceDraw[] = [];
+  let blockedInStatic = new Uint8Array(0);
+  let blockedStaticKey = '';
+  let blockedDirty = true;
 
   const planOf = (kind: Kind): FacePlan => {
     let plan = faceCache.get(kind);
     if (!plan) {
       const inks = level === 'plain' ? colors.inks : litColors.inks;
       const inksBlocked = level === 'plain' ? colors.inksBlocked : litColors.inksBlocked;
-      plan = buildFacePlan(kind, half, inks, inksBlocked, level!, sharedModels);
+      plan = buildFacePlan(kind, half, inks, inksBlocked, level!, sharedModels, separateBlocked);
       faceCache.set(kind, plan);
     }
     return plan;
   };
+  const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain, activeSkin ?? undefined);
+  const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain, activeSkin ?? undefined);
+  const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide, activeSkin ?? undefined);
+  const drawBlockedStatic = (sub: Renderer3D) => drawBlockedFacesBatch(sub, blockedStatic, planOf, half, bodyColors.inksBlocked, level!);
 
   return {
     resize(next) {
       camera = createTableCamera(next);
       isWide = next.plan.wide;
+      sizeChanged = true;
+      blockedDirty = true;
     },
     draw(r3, scene) {
-      if (r3.theme !== theme || r3.level !== level) {
+      const nextSkin = scene.skin ?? skin ?? null;
+      const lookChanged = r3.theme !== theme || r3.level !== level || nextSkin !== activeSkin;
+      if (lookChanged) {
         theme = r3.theme;
         level = r3.level;
-        colors = paletteOf(theme);
-        litColors = palette3DOf(theme);
-        meshes = tileBodyMeshesOf(level);
-        stillState = `${theme.dark ? 'e' : 'd'}:${level}`;
+        activeSkin = nextSkin;
+        separateBlocked = Boolean(activeSkin?.day.freeInkGround);
+        colors = paletteOf(theme, activeSkin ?? undefined);
+        litColors = palette3DOf(theme, activeSkin ?? undefined);
+        bodyColors = level === 'plain' ? colors : litColors;
+        plain = level === 'plain';
+        meshes = tileBodyMeshesOf(level, activeSkin?.shape);
+        stillState = `${activeSkin?.id ?? 's'}:${theme.dark ? 'e' : 'd'}:${level}`;
         haloSelected = withAlpha(litColors.spark, 0.28);
         haloHinted = withAlpha(litColors.frames.hinted, 0.22);
+        eveningLamp.color = activeSkin?.lampColor ?? DEFAULT_LAMP_COLOR;
         sceneLook = {
-          background: TABLE_WOOD_COLOR,
-          mood: theme.dark ? EVENING_MOOD : DAY_MOOD,
+          background: activeSkin ? (theme.dark ? activeSkin.evening.wood : activeSkin.day.wood) : TABLE_WOOD_COLOR,
+          mood: theme.dark ? (activeSkin?.moodEvening ?? EVENING_MOOD) : (activeSkin?.moodDay ?? DAY_MOOD),
           lamp: theme.dark ? eveningLamp : undefined,
           whole: true,
           shadow: GROUND_SHADOW,
@@ -565,38 +622,49 @@ export function createView3D(frame: Frame): View3D {
         };
         faceCache.clear();
         sharedModels.clear();
+        blockedDirty = true;
       }
       const { round: { board, selected, hint }, motion } = scene;
-      if (board.version !== version) {
+      const boardChanged = board.version !== version;
+      if (boardChanged) {
         version = board.version;
         const looked = look(board);
         sight = looked.sight;
         bounds = looked.bounds;
         const [lx, lz] = lampSpot(bounds);
         eveningLamp.at = [lx, 1.38, lz];
+        if (blockedInStatic.length < sight.length) blockedInStatic = new Uint8Array(sight.length);
+        blockedDirty = true;
+      }
+      if (lookChanged || boardChanged || sizeChanged) {
+        sizeChanged = false;
+        tableKey = `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`;
       }
       if (motion.settled && board.version !== shadowedVersion) {
         shadowedVersion = board.version;
         sceneLook.shadows = ++shadowTick;
       }
-      const bodyColors = level === 'plain' ? colors : litColors;
-      const plain = level === 'plain';
       const still = r3.reducedMotion;
-      const drawFreeBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, true, plain);
-      const drawBlockedBody = (sub: Renderer3D) => drawBodyStill(sub, meshes, bodyColors, false, plain);
-      const drawTable = (sub: Renderer3D) => drawTable3D(sub, bounds, !!theme?.dark, level!, isWide);
 
       r3.begin(camera, sceneLook);
       // Drawn outside any group so the table, tray and props stay fixed and baked once.
-      r3.still('mahjong-table', bake, drawTable, `${stillState}:${isWide ? 'w' : 'u'}:${bounds.key}`);
-      drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad);
+      r3.still('mahjong-table', bake, drawTable, tableKey);
+      drawTableEffects(r3, bounds, !!theme?.dark, level!, isWide, meshes.shadowQuad, activeSkin ?? undefined);
 
       // While a tile comes down, those under it are seen, and it has no shadow on them yet.
       let falling = false;
-      if (!still) for (const s of sight) if (motion.moves(s.tile)) { falling = true; break; }
-      for (const { tile, slotZ, free, face, body } of sight) {
+      if (!still) for (let i = 0; i < sight.length; i++) if (motion.moves(sight[i].tile)) { falling = true; break; }
+      let blockedChanged = false;
+      for (let i = 0; i < sight.length; i++) {
+        const { tile, slotZ, free, face, body } = sight[i];
         const moves = !still && motion.moves(tile);
-        if (!body && !falling) continue;
+        if (!body && !falling) {
+          if (separateBlocked && blockedInStatic[i] !== 0) {
+            blockedInStatic[i] = 0;
+            blockedChanged = true;
+          }
+          continue;
+        }
         const style = styleOf(scene, tile, free);
         const { x, y, z } = motion.pose(tile, tile === selected, hint?.includes(tile) ?? false, still, spot);
         const cx = x / 2 + 0.5;
@@ -608,6 +676,19 @@ export function createView3D(frame: Frame): View3D {
         const zAdj = style === 'blocked' ? -0.026 : style === 'pressed' ? -0.06 : 0;
         const tilt = style === 'selected' ? SELECT_TILT : 0;
         const glow = style === 'selected' ? 0.16 : style === 'pressed' || style === 'hinted' ? 0.1 : style === 'marked' ? 0.08 : 0;
+        let inStatic = false;
+        if (separateBlocked && !free) {
+          const slot = board.layout.slots[board.slotOf[tile]];
+          inStatic = face && style === 'blocked' && !moves && (still || (x === slot.x && y === slot.y && z === slot.z));
+          const nextFlag = inStatic ? 1 : 0;
+          if (blockedInStatic[i] !== nextFlag) {
+            blockedInStatic[i] = nextFlag;
+            blockedChanged = true;
+          }
+        } else if (separateBlocked && blockedInStatic[i] !== 0) {
+          blockedInStatic[i] = 0;
+          blockedChanged = true;
+        }
         drawTile(
           r3,
           bodyColors,
@@ -626,7 +707,33 @@ export function createView3D(frame: Frame): View3D {
           stillState,
           drawFreeBody,
           drawBlockedBody,
+          inStatic,
+          separateBlocked,
         );
+      }
+      if (separateBlocked) {
+        if (blockedDirty || blockedChanged) {
+          blockedDirty = false;
+          blockedStatic.length = 0;
+          let faces = ''; // what is drawn, and where: the same key never stands for two deals
+          for (let i = 0; i < sight.length; i++) {
+            const s = sight[i];
+            if (s.free || !s.face) continue;
+            if (blockedInStatic[i] === 1) {
+              const slot = board.layout.slots[board.slotOf[s.tile]];
+              blockedStatic.push({ kind: board.kinds[s.tile], x: slot.x, y: slot.y, z: slot.z, zAdj: -0.026 });
+              faces += `${slot.x},${slot.y},${slot.z}=${board.kinds[s.tile]};`;
+            }
+          }
+          blockedStaticKey = blockedStatic.length > 0 ? `${stillState}:b:${faces}` : '';
+        }
+        if (blockedStatic.length > 0) {
+          r3.still('faces:blocked', bake, drawBlockedStatic, blockedStaticKey);
+        }
+      } else if (blockedDirty) {
+        blockedDirty = false;
+        blockedStatic.length = 0;
+        blockedStaticKey = '';
       }
 
       // Clean straight warm-brown contact shadow quads along sides covered by higher tiles.
@@ -635,7 +742,8 @@ export function createView3D(frame: Frame): View3D {
       r3.glow(0);
       const spanX = TILE_WIDTH - 0.08;
       const spanZ = TILE_DEPTH - 0.08;
-      if (!falling) for (const s of sight) {
+      if (!falling) for (let i = 0; i < sight.length; i++) {
+        const s = sight[i];
         if (!s.face || (!s.shadowLeft && !s.shadowBack && !s.shadowFront && !s.shadowHalfBack && !s.shadowHalfFront)) continue;
         const style = styleOf(scene, s.tile, s.free);
         const { x, y, z } = motion.pose(s.tile, s.tile === selected, hint?.includes(s.tile) ?? false, still, spot);
@@ -680,6 +788,53 @@ export function createView3D(frame: Frame): View3D {
   };
 }
 
+interface BlockedFaceDraw {
+  readonly kind: Kind;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly zAdj: number;
+}
+
+/** Bakes blocked tile faces (coins, stalks, extras, and full faces) with `inksBlocked` in one draw call. */
+function drawBlockedFacesBatch(
+  sub: Renderer3D,
+  items: readonly BlockedFaceDraw[],
+  planOf: (kind: Kind) => FacePlan,
+  half: number,
+  inksBlocked: Readonly<Record<Ink, Color>>,
+  level: Level,
+): void {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const plan = planOf(item.kind);
+    sub.push();
+    sub.translate(item.x / 2 + 0.5, (item.z + item.zAdj + 1) * HEIGHT, (item.y / 2 + 0.5) * DEPTH);
+    if (plan.coins) {
+      for (const coin of plan.coins) {
+        sub.push();
+        sub.translate(coin.x * half, 0, coin.y * half);
+        sub.scale(coin.r, 1, coin.r);
+        drawMarksBatch(sub, coin.marks, half, inksBlocked, level, true);
+        sub.pop();
+      }
+      if (plan.extras) for (const mark of plan.extras) drawExtraMark(sub, mark, half, inksBlocked);
+    } else if (plan.stalks) {
+      for (const stalk of plan.stalks) {
+        sub.push();
+        sub.translate(stalk.x * half, 0, stalk.y * half);
+        sub.rotateY(-stalk.turn);
+        sub.scale(stalk.w, 1, stalk.h);
+        drawMarksBatch(sub, stalk.marks, half, inksBlocked, level, true);
+        sub.pop();
+      }
+    } else {
+      drawMarksBatch(sub, sortedMarksOf(item.kind), half, inksBlocked, level);
+    }
+    sub.pop();
+  }
+}
+
 /** Origin of the tile group sits at the centre of the top rim plane (y = 0). */
 function drawTile(
   r3: Renderer3D,
@@ -699,6 +854,8 @@ function drawTile(
   stillState: string,
   drawFreeBody: (sub: Renderer3D) => void,
   drawBlockedBody: (sub: Renderer3D) => void,
+  skipMarks = false,
+  blockedInks = false,
 ): void {
   r3.push();
   r3.translate(x / 2 + 0.5, (z + 1) * HEIGHT, (y / 2 + 0.5) * DEPTH);
@@ -710,32 +867,39 @@ function drawTile(
   r3.still(free ? 'tile:free' : 'tile:blocked', bake, free ? drawFreeBody : drawBlockedBody, stillState);
 
   if (face) {
-    if (plan.coins) {
-      for (const coin of plan.coins) {
-        r3.push();
-        r3.translate(coin.x * half, 0, coin.y * half);
-        r3.scale(coin.r, 1, coin.r);
-        r3.still(coin.entry.name, bake, coin.entry.draw, stillState);
-        r3.pop();
+    if (!skipMarks) {
+      if (plan.coins) {
+        for (const coin of plan.coins) {
+          r3.push();
+          r3.translate(coin.x * half, 0, coin.y * half);
+          r3.scale(coin.r, 1, coin.r);
+          const entry = !free && coin.blockedEntry ? coin.blockedEntry : coin.entry;
+          r3.still(entry.name, bake, entry.draw, stillState);
+          r3.pop();
+        }
+        if (plan.extras) {
+          const extraInks = !free && blockedInks ? c.inksBlocked : c.inks;
+          for (const mark of plan.extras) drawExtraMark(r3, mark, half, extraInks);
+        }
+      } else if (plan.stalks) {
+        for (const stalk of plan.stalks) {
+          r3.push();
+          r3.translate(stalk.x * half, 0, stalk.y * half);
+          r3.rotateY(-stalk.turn);
+          r3.scale(stalk.w, 1, stalk.h);
+          const entry = !free && stalk.blockedEntry ? stalk.blockedEntry : stalk.entry;
+          r3.still(entry.name, bake, entry.draw, stillState);
+          r3.pop();
+        }
+      } else {
+        const entry = !free && plan.blockedEntry ? plan.blockedEntry : plan.entry!;
+        r3.still(entry.name, bake, entry.draw, stillState);
       }
-      if (plan.extras) for (const mark of plan.extras) drawExtraMark(r3, mark, half, c.inks);
-    } else if (plan.stalks) {
-      for (const stalk of plan.stalks) {
-        r3.push();
-        r3.translate(stalk.x * half, 0, stalk.y * half);
-        r3.rotateY(-stalk.turn);
-        r3.scale(stalk.w, 1, stalk.h);
-        r3.still(stalk.entry.name, bake, stalk.entry.draw, stillState);
-        r3.pop();
-      }
-    } else {
-      const entry = !free && plan.blockedEntry ? plan.blockedEntry : plan.entry!;
-      r3.still(entry.name, bake, entry.draw, stillState);
     }
 
     if (style !== 'blocked' && style !== 'free') {
       const line = frameWidth(style) * TILE_WIDTH;
-      drawFrame(r3, style, Math.min(line, 0.052), c.frames[style]);
+      drawFrame(r3, style, Math.min(line, 0.052), c.frames[style], style === 'selected' ? c.selectedLight : undefined);
     }
   }
   r3.pop();
@@ -744,18 +908,35 @@ function drawTile(
 const CORNERS: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 /** State border for pressed, selected, hinted and marked tiles (free tiles use the thin baked rim line). */
-function drawFrame(r3: Renderer3D, style: Exclude<Style, 'blocked' | 'free'>, line: number, color: Color): void {
-  r3.material(style === 'selected' ? 'brass' : 'enamel', 0);
+function drawFrame(
+  r3: Renderer3D,
+  style: Exclude<Style, 'blocked' | 'free'>,
+  line: number,
+  color: Color,
+  outerLight?: Color,
+): void {
+  const fx = outerLight ? FRAME_X - 0.014 : FRAME_X;
+  const fz = outerLight ? FRAME_Z - 0.014 : FRAME_Z;
+  r3.material(style === 'selected' && !outerLight ? 'brass' : 'enamel', 0);
+  if (outerLight) {
+    const outLine = line * 0.85;
+    const outX = fx + (line + outLine) / 2;
+    const outZ = fz + (line + outLine) / 2;
+    for (let side = -1; side <= 1; side += 2) {
+      r3.box(side * outX, FRAME_Y, 0, outLine, FRAME_H, 2 * outZ + outLine, outerLight, 0);
+      r3.box(0, FRAME_Y, side * outZ, 2 * outX - outLine, FRAME_H, outLine, outerLight, 0);
+    }
+  }
   for (let side = -1; side <= 1; side += 2) {
-    r3.box(side * FRAME_X, FRAME_Y, 0, line, FRAME_H, 2 * FRAME_Z, color, 0);
-    r3.box(0, FRAME_Y, side * FRAME_Z, 2 * FRAME_X, FRAME_H, line, color, 0);
+    r3.box(side * fx, FRAME_Y, 0, line, FRAME_H, 2 * fz, color, 0);
+    r3.box(0, FRAME_Y, side * fz, 2 * fx, FRAME_H, line, color, 0);
   }
   if (style === 'selected') {
     const arm = 0.17 * TILE_WIDTH;
     const thick = 0.055 * TILE_WIDTH;
     for (const [si, sj] of CORNERS) {
-      r3.box(si * (FRAME_X - arm / 2 + thick / 2), 0.009, sj * FRAME_Z, arm, 0.018, thick, color, 0);
-      r3.box(si * FRAME_X, 0.009, sj * (FRAME_Z - arm / 2 + thick / 2), thick, 0.018, arm, color, 0);
+      r3.box(si * (fx - arm / 2 + thick / 2), 0.009, sj * fz, arm, 0.018, thick, color, 0);
+      r3.box(si * fx, 0.009, sj * (fz - arm / 2 + thick / 2), thick, 0.018, arm, color, 0);
     }
   } else if (style === 'hinted' || style === 'marked') {
     const size = 0.18 * TILE_WIDTH;
