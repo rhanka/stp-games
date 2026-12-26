@@ -172,7 +172,7 @@ function createSkinPalette(theme: Theme, lit3d: boolean, skin: TileSkin): Palett
     face,
   };
   const faded = Object.fromEntries(Object.entries(inks).map(([ink, color]) =>
-    [ink, standOut(mix(color, faceBlocked, 0.22), faceBlocked, end, BLOCKED_INK)])) as Record<Ink, Color>;
+    [ink, standOut(mix(color, faceBlocked, 0.22), faceBlocked, end, lit3d ? BLOCKED_INK + 0.3 : BLOCKED_INK)])) as Record<Ink, Color>;
   const selected = standOut(spec.frames.selected, face, end, 3.5);
   return {
     table: spec.table,

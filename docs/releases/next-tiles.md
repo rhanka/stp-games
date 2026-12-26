@@ -1,3 +1,3 @@
-What changes: Twin Tiles adds two age-matched looks loaded only when chosen: « Lacquer & slate » (11–14) and « Soft wood » (3–6, 7–10), with their own tile bevels, materials, table mats, two turned props each, and matching 2D palettes; the adult « Classic parlour » look stays unchanged and the default.
-To see in the browser: Open Twin Tiles and switch the Style option between Classic parlour, Lacquer & slate, and Soft wood in 3D and 2D, in light and dark themes (and with different age profiles).
-Saved data: A kept round without the new decor option continues with Classic parlour; the chosen style never changes a deal.
+What changes: Mahjong has two more looks: "Lacquer & slate" for teenagers and "Soft wood" for children, each with its own tiles and table. The classic parlour stays as it is.
+To see in the browser: in Mahjong, choose the style, or choose an age in the catalogue; look at the tiles by day and by evening, in 3D and in 2D.
+Saved data: a round kept before goes on with the classic parlour; the style never changes a deal.
