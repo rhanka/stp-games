@@ -17,3 +17,5 @@ export const [parents, loadParents] = script(() => import('./learning/ParentsPag
 
 /** In the pack of a game with an exhibit only. Its page and flat fallback are ready before Play. */
 export const [exhibit, loadExhibit] = script(() => import('./Showcase'));
+/** Online account and opinions on a game page, loaded only after the service answers. */
+export const [account, loadAccount] = script(() => import('./account/AccountOpinion'));

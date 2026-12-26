@@ -182,6 +182,7 @@ self.addEventListener('fetch', (event) => {
   if (RETIRED || request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (/^\/(?:api|auth)(?:\/|$)/.test(url.pathname)) return;
   url.hash = '';
   if (request.mode === 'navigate') url.search = '';
   if (url.href === `${BASE}index.html`) url.href = BASE;
