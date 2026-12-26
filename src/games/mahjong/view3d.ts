@@ -715,18 +715,17 @@ export function createView3D(frame: Frame, skin?: TileSkin): View3D {
         if (blockedDirty || blockedChanged) {
           blockedDirty = false;
           blockedStatic.length = 0;
-          let excludedIds = '';
+          let faces = ''; // what is drawn, and where: the same key never stands for two deals
           for (let i = 0; i < sight.length; i++) {
             const s = sight[i];
             if (s.free || !s.face) continue;
             if (blockedInStatic[i] === 1) {
               const slot = board.layout.slots[board.slotOf[s.tile]];
               blockedStatic.push({ kind: board.kinds[s.tile], x: slot.x, y: slot.y, z: slot.z, zAdj: -0.026 });
-            } else {
-              excludedIds += `${s.tile},`;
+              faces += `${board.slotOf[s.tile]}=${board.kinds[s.tile]},`;
             }
           }
-          blockedStaticKey = blockedStatic.length > 0 ? `${stillState}:b:${board.version}:${excludedIds}` : '';
+          blockedStaticKey = blockedStatic.length > 0 ? `${stillState}:b:${faces}` : '';
         }
         if (blockedStatic.length > 0) {
           r3.still('faces:blocked', bake, drawBlockedStatic, blockedStaticKey);
