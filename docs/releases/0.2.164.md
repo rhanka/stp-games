@@ -1,0 +1,3 @@
+What changes: added "Pris en sandwich" / "Sandwiched" (8x8 custodial capture board game in 3D and 2D, three computer levels, two players on one device, brass corner clamps, carved obsidian and alabaster stones, travertine and slate board, hints, undo, and five-step tutorial).
+To see in the browser: open Pris en sandwich, test line sandwich and corner clamp captures, safe self-insertion between two enemies, 2D and 3D views by day and evening, and upright (360x640) and wide (1280x720) layouts.
+Saved data: uses the board family format (move history as cell pairs separated by spaces, and alternating starter side in progress).
