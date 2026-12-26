@@ -1,0 +1,3 @@
+What changes: added "Quatre familles de mots" / "Four Word Families" (60 boards, 30 French and 30 English across Easy, Medium and Hard, two boards per round, decoy uniqueness test, brass clasp 3D/2D desk view, daily mode, hints costing a star, and saved rounds).
+To see in the browser: open Quatre familles de mots, pick a level, select four plaques and press Valider/Check to clasp a family, try a three-of-four guess, test Mélanger/Shuffle and Indice/Hint, and check upright (360x640), flat phone (568x320, 740x360) and wide (1280x720) layouts in day and evening themes.
+Saved data: keeps the current round (`1|mode|lang|level|seed|board|seals|hints|solved|hinted|order|tried|elapsed`) and best stars per board across both languages and all three levels.
