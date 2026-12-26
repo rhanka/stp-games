@@ -70,7 +70,7 @@ export const DIFF_SPECS: Readonly<Record<DiffId, DiffSpec>> = {
   },
   difficile: {
     gravity: -1.62,
-    fuelMax: 100,
+    fuelMax: 125,
     minPadW: 7.8,
     maxPadW: 9.0,
     maxVy: 1.9,
