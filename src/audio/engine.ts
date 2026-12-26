@@ -42,9 +42,8 @@ export interface Engine<Name extends string = string, Id extends string = string
    * made yet is left out: rounds call this inside a frame, which must not wait for its making.
    * `note`: how many steps higher, on a scale of five notes that agrees with any music; from 0 to 10, two octaves.
    * `force`: how hard a thing is hit, from 0, a touch, to 1, its whole level, as without it. A light one tires the ear less, and lowers the music less.
-   * `distinct`: play even an identical strike in the same frame, still softening a burst.
    */
-  effect(name: Name | Ending, after?: number, note?: number, force?: number, distinct?: boolean): void;
+  effect(name: Name | Ending, after?: number, note?: number, force?: number): void;
   /** How loud a sound that lasts is now, from 0 to 1, and its pitch, 1 as made. To say again and again: without news it dies away. The first calls are left out, while it is made. */
   hold(name: Long, level: number, rate?: number): void;
   /** From 0 to 1 each. */
@@ -96,7 +95,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
     player?.close();
     player = null;
   };
-  const effect = (name: Name | Ending, after = 0, note?: number, force = 1, distinct = false) => {
+  const effect = (name: Name | Ending, after = 0, note?: number, force = 1) => {
     const buffer = samples.effect(name);
     if (!buffer) return;
     const at = context.currentTime + after;
@@ -105,7 +104,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
     const step = note === undefined ? undefined : Math.min(SCALE.length - 1, Math.max(0, Math.round(note) || 0));
     const heard = `${name} ${step}`;
     const last = latest.get(heard) ?? { at: -Infinity, heat: 0, count: 0, hard: 0 };
-    if (!distinct && Math.abs(at - last.at) < APART && hard <= 2 * last.hard) return; // a hit more than twice as hard is heard even right after the other
+    if (Math.abs(at - last.at) < APART && hard <= 2 * last.hard) return; // a hit more than twice as hard is heard even right after the other
     const heat = last.heat * Math.exp(-Math.max(0, at - last.at) / REST) + hard;
     latest.set(heard, { at, heat, count: last.count + 1, hard });
     const { level, tuned, steps = [0], duck }: Effect = effects[name];

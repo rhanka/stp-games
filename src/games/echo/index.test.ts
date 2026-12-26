@@ -10,7 +10,7 @@ function open(vue = '3d', prepared?: string) {
   const heard: number[] = [];
   const round = game.create(createTestContext({ meta:game.meta, options:{ vue, pace:'quick' }, prepared,
     sound(effect,after,note) {
-      if (effect !== 'low' || after !== 0 || note === undefined) throw Error('sound');
+      if (effect !== 'low' || after === undefined || after < 0 || note === undefined) throw Error('sound');
       heard.push(note);
     },
   }));
