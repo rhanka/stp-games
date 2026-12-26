@@ -428,8 +428,9 @@ test.describe('catalogue on a desktop', () => {
     const search = page.getByRole('searchbox', { name: 'Rechercher' });
     await expect(search).toBeFocused();
     await search.fill('MEMOIRE');
-    await expect(titles(page)).toHaveText(['Paires']);
-    await expect(page.locator('.count')).toHaveText('1 jeu');
+    await expect(titles(page)).toHaveCount(2);
+    await expect(titles(page).filter({ hasText: /^(Écho|Paires)$/ })).toHaveCount(2);
+    await expect(page.locator('.count')).toHaveText('2 jeux');
     await search.fill('zzz');
     await expect(page.locator('.count')).toHaveText('Aucun jeu trouvé');
     await page.getByRole('button', { name: 'Voir tous les jeux' }).press('Enter');

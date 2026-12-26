@@ -247,3 +247,7 @@ Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide bo
 - **A phone held flat**: the buttons keep 44 px and the letters 12 px from 568 x 320 on; each plate then has one line, since the capsule of the page has the names.
   The capsule, the message and the paper are no wider than what the board leaves at its left, `--g-aside` in theme/round.css: `src/boards/flat.test.ts`.
 - What is measured is the board with its frame, from the first seat.
+
+### Écho
+
+The stones keep their clockwise order in two rows. On a wide screen the buttons move to the right and the pool starts below the capsule. Both views use the same positions for the stone signs and for touches. The beat clock and the length of the call stay the same at every width.
