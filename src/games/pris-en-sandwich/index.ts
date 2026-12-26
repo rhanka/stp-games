@@ -3,7 +3,7 @@ import type { BoardGame, PieceLook } from '../../boards/types';
 import { areaOf, centreOf, layoutOf } from '../../boards/view';
 import type { TutorialStep } from '../../core/contract';
 import { drawBox } from './box';
-import { Sandwich, SIZE } from './rules';
+import { isCentre, Sandwich, SIZE } from './rules';
 import { texts } from './texts';
 import { drawFlat, drawFlatPiece, readBoard } from './view';
 import { courtyardGround, drawSolid, drawSolidPiece } from './view3d';
@@ -49,7 +49,8 @@ export const board: BoardGame<Sandwich> = {
       if (position.isCornerCapture(move) && caps === 1) return texts.cornerTake;
       return caps === 1 ? texts.takesOne : texts.takesMany(caps);
     }
-    return position.isSelfInserted(move) ? texts.safeBetween : texts.pushes;
+    if (position.isSelfInserted(move)) return texts.safeBetween;
+    return isCentre(move & 63) ? texts.pushes : texts.repositions;
   },
   achieves: (position, move) => {
     const done: string[] = ['slide'];

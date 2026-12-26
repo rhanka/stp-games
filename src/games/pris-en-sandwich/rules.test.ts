@@ -6,11 +6,12 @@ import { faultsOf } from '../../boards/testing';
 import { texts as common } from '../../boards/texts';
 import type { LevelName } from '../../boards/types';
 import { createRandom, randomInt } from '../../core/random';
-import { checkTutorial, createRecordingRenderer, createTestContext, freshObjects } from '../../core/testing';
+import { checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, freshObjects } from '../../core/testing';
 import { DAY, shade, toLinear } from '../../gl3d/moods';
 import type { Color } from '../../gl/types';
 import { board } from './index';
-import { Sandwich, SIZE } from './rules';
+import { isCentre, QUIET_LIMIT, QUIET_MARGIN, Sandwich, SIZE } from './rules';
+import { en, fr, texts } from './texts';
 import { ALABASTER, OBSIDIAN, SLATE, SLATE_ALT, TRAVERTINE, TRAVERTINE_ALT, drawFlat, drawFlatPiece } from './view';
 import { EVENING_YARD, courtyardGround } from './view3d';
 
@@ -194,6 +195,50 @@ describe('rules', () => {
         expect(contrast(evePc, eveSq), `evening ${pc} on ${sq}`).toBeGreaterThanOrEqual(3);
       }
     }
+  });
+
+  it('documents threefold draw and forty-move quiet endings consistently in both languages', () => {
+    expect(QUIET_LIMIT).toBe(40);
+    expect(QUIET_MARGIN).toBe(3);
+    const frRules = fr.rules.join(' ');
+    const enRules = en.rules.join(' ');
+    expect(frRules).toContain('troisième position identique');
+    expect(frRules).toContain('quarante coups sans prise');
+    expect(frRules).toContain('trois pierres');
+    expect(fr.reasons.count).toContain('quarante coups sans prise');
+    expect(fr.reasons.quiet).toBe('quarante coups sans prise');
+    expect(fr.reasons.count).not.toMatch(/vingt|tour/i);
+    expect(fr.reasons.quiet).not.toMatch(/vingt|tour/i);
+    expect(enRules).toContain('third identical position');
+    expect(enRules).toContain('forty moves without a capture');
+    expect(enRules).toContain('three stones');
+    expect(en.reasons.count).toContain('forty moves without a capture');
+    expect(en.reasons.quiet).toBe('forty moves without a capture');
+    expect(en.reasons.count).not.toMatch(/twenty|turn|plies/i);
+    expect(en.reasons.quiet).not.toMatch(/twenty|turn|plies/i);
+    expect(frenchFaults(fr)).toEqual([]);
+  });
+
+  it('says the stone controls the centre only when it arrives in the centre', () => {
+    for (const cell of [27, 28, 35, 36]) expect(isCentre(cell)).toBe(true);
+    for (const cell of [19, 20, 26, 37, 40, 47]) expect(isCentre(cell)).toBe(false);
+
+    const col3 = custom([43, 56, 57, 58, 59], [0, 1, 2, 3, 4], 0);
+    expect(board.why!(col3, (43 << 6) | 35)).toBe(texts.pushes);
+    expect(board.why!(col3, (43 << 6) | 27)).toBe(texts.pushes);
+    expect(board.why!(col3, (43 << 6) | 19)).toBe(texts.repositions);
+    expect(board.why!(col3, (43 << 6) | 40)).toBe(texts.repositions);
+
+    const col4 = custom([44, 56, 57, 58, 59], [0, 1, 2, 3, 4], 0);
+    expect(board.why!(col4, (44 << 6) | 36)).toBe(texts.pushes);
+    expect(board.why!(col4, (44 << 6) | 28)).toBe(texts.pushes);
+    expect(board.why!(col4, (44 << 6) | 20)).toBe(texts.repositions);
+    expect(board.why!(col4, (44 << 6) | 47)).toBe(texts.repositions);
+
+    const sideLeft = custom([24, 56, 57, 58, 59], [0, 1, 2, 3, 4], 0);
+    expect(board.why!(sideLeft, (24 << 6) | 26)).toBe(texts.repositions);
+    const sideRight = custom([39, 56, 57, 58, 59], [0, 1, 2, 3, 4], 0);
+    expect(board.why!(sideRight, (39 << 6) | 37)).toBe(texts.repositions);
   });
 
   it('allocates nothing in 2D draw callbacks', () => {

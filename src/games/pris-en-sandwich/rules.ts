@@ -9,13 +9,19 @@ const MOBILITY = 6;
 const CENTRE = 4;
 const PAIR = 8;
 const EXPOSED = 35;
-const QUIET_LIMIT = 40;
-const QUIET_MARGIN = 3;
+export const QUIET_LIMIT = 40;
+export const QUIET_MARGIN = 3;
 const WIN_STONES = 3;
 
 const DR = [-1, 1, 0, 0] as const;
 const DC = [0, 0, -1, 1] as const;
 const CENTRE_WEIGHT = [0, 1, 2, 3, 3, 2, 1, 0] as const;
+
+export function isCentre(cell: number): boolean {
+  const r = cell >> 3;
+  const c = cell & 7;
+  return r >= 3 && r <= 4 && c >= 3 && c <= 4;
+}
 
 // Zobrist numbers: 64 cells x 2 camps, plus 1 side-to-play flag.
 const NOISE = Array.from({ length: 129 }, (_, i) => {
