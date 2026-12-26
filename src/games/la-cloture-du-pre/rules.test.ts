@@ -14,7 +14,7 @@ import {
   tutorialPuzzle, vEdgeIndex,
 } from './rules';
 import { en, formatTime, texts } from './texts';
-import { contrast, P } from './view2d';
+import { contrast, lum, P } from './view2d';
 
 it('builds 60 valid unique puzzles per level at the exact difficulty depth under 150 ms', () => {
   for (const level of LEVEL_IDS) {
@@ -257,6 +257,22 @@ it('keeps layout, edge lengths, 12 px words, contrasts, zero fresh objects, tuto
   expect(contrast(P.plaqueErrNight, P.plaqueNight)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(P.panelInkDay, P.panelDay)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(P.panelInkNight, P.panelNight)).toBeGreaterThanOrEqual(4.5);
+  // Fence rail luminance contrast with meadow grass (>= 3:1 by day and evening, normal and won)
+  for (const g of [P.grassDayA, P.grassDayB, P.grassDayC]) {
+    expect(contrast(P.railLight, g)).toBeGreaterThanOrEqual(3);
+    expect(contrast(P.railMid, g)).toBeGreaterThanOrEqual(3);
+  }
+  for (const g of [P.grassWinDayA, P.grassWinDayB, P.grassWinDayC]) {
+    expect(contrast(P.railLight, g)).toBeGreaterThanOrEqual(3);
+  }
+  for (const g of [P.grassNightA, P.grassNightB, P.grassNightC]) {
+    expect(contrast(P.railLight, g)).toBeGreaterThanOrEqual(3);
+    expect(contrast(P.railMid, g)).toBeGreaterThanOrEqual(3);
+    expect(lum(g)).toBeGreaterThan(lum(P.hillNight) * 2.5);
+  }
+  for (const g of [P.grassWinNightA, P.grassWinNightB, P.grassWinNightC]) {
+    expect(contrast(P.railLight, g)).toBeGreaterThanOrEqual(3);
+  }
   // Zero fresh objects per frame
   const g0 = game.create(createTestContext({ seed: 1, meta: game.meta, options: { vue: '2d' } }));
   const rec0 = createRecordingRenderer(VIEW);

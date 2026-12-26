@@ -34,19 +34,37 @@ function clampRect(r: Rect, w: number, h: number): Rect {
   return { x, y, width: Math.min(w, r.x + r.width) - x, height: Math.min(h, r.y + r.height) - y };
 }
 
-function pickSheepSpots(size: number, insideArr: Uint8Array, seed: number): SheepSpot[] {
+function pickSheepSpots(size: number, insideArr: Uint8Array, clues: readonly number[], seed: number): SheepSpot[] {
   const cells: number[] = [];
-  for (let c = 0; c < size * size; c++) if (insideArr[c] === 1) cells.push(c);
+  for (let c = 0; c < size * size; c++) {
+    if (insideArr[c] === 1 && clues[c] < 0) cells.push(c);
+  }
   if (cells.length === 0) return [];
+  const target = Math.min(3, cells.length);
+  const chosenCells: number[] = [];
   const chosen: SheepSpot[] = [];
-  const used = new Set<number>();
-  for (let k = 0; k < 3; k++) {
-    let pick = cells[(Math.abs(seed * 7 + k * 5) % cells.length)];
-    for (let step = 0; step < cells.length; step++) {
-      const cand = cells[(cells.indexOf(pick) + step) % cells.length];
-      if (!used.has(cand) || used.size >= cells.length) { pick = cand; break; }
+  for (let k = 0; k < target; k++) {
+    let pick = cells[Math.abs(seed * 7 + k * 5) % cells.length];
+    let bestScore = -1;
+    for (let i = 0; i < cells.length; i++) {
+      const cand = cells[i];
+      if (chosenCells.includes(cand)) continue;
+      if (chosenCells.length === 0) {
+        if (cand === pick) { bestScore = 1; break; }
+        continue;
+      }
+      const cr = (cand / size) | 0;
+      const cc = cand % size;
+      let minDist = Infinity;
+      for (let j = 0; j < chosenCells.length; j++) {
+        const pr = (chosenCells[j] / size) | 0;
+        const pc = chosenCells[j] % size;
+        const d = Math.abs(cr - pr) + Math.abs(cc - pc);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist > bestScore) { bestScore = minDist; pick = cand; }
     }
-    used.add(pick);
+    chosenCells.push(pick);
     chosen.push({
       r: (pick / size) | 0,
       c: pick % size,
@@ -92,6 +110,7 @@ function create(ctx: GameContext): GameInstance {
   let elapsedMs = loaded ? loaded.saved.elapsedMs : 0;
   let savedSec = Math.floor(elapsedMs / 1000);
   let cursor = -1;
+  let usedKeys = false;
   let btnFocus: ButtonId | null = null;
   let pressed: ButtonId | null = null;
   let hintEdge = -1;
@@ -173,11 +192,12 @@ function create(ctx: GameContext): GameInstance {
     hintEdge = -1;
     hintIsError = false;
     cursor = -1;
+    usedKeys = false;
     btnFocus = null;
     dsDirty = true;
     insideArr = computeInsideRegion(size, edges);
     loopOrder = computeLoopOrder(size, edges, lastEdge);
-    sheep = pickSheepSpots(size, insideArr, seed + puzzleIndex * 17);
+    sheep = pickSheepSpots(size, insideArr, puzzle.clues, seed + puzzleIndex * 17);
     const earned = starsForHints(hintsUsed);
     starsSum += earned;
     ctx.sound?.('bell', 0.08, 6);
@@ -346,6 +366,7 @@ function create(ctx: GameContext): GameInstance {
   const onAction = (action: Action) => {
     cancelPointer();
     if (making || puzzleWon || finished || outcome.value) return;
+    usedKeys = true;
     dsDirty = true;
     if (action === 'secondary') {
       if (btnFocus === null && cursor >= 0) toggleEdge(cursor, true);
@@ -418,7 +439,7 @@ function create(ctx: GameContext): GameInstance {
       ds.puzzlesTotal = puzzlesTotal;
       ds.hintsLeft = Math.max(0, MAX_HINTS - hintsUsed);
       ds.starsSum = starsSum;
-      ds.cursor = cursor;
+      ds.cursor = usedKeys ? cursor : -1;
       ds.btnFocus = btnFocus;
       ds.pressed = pressed;
       ds.hintEdge = hintEdge;
@@ -451,6 +472,7 @@ function create(ctx: GameContext): GameInstance {
       const { phase, x, y } = ev;
       if (phase === 'down') {
         cursor = -1;
+        usedKeys = false;
         btnFocus = null;
         dsDirty = true;
         const btn = BUTTON_IDS.find((k) => inside(layout.buttons[k], x, y));
@@ -608,7 +630,7 @@ function create(ctx: GameContext): GameInstance {
       if (target.x === TUT_HINT.x && target.y === TUT_HINT.y) return layout.buttons.hint;
       return null;
     },
-    render3d: solid ? (r3) => { sync(); drawMeadow3D(r3, camera, ds); } : undefined,
+    render3d: solid ? (r3) => { sync(); drawMeadow3D(r3, camera, ds, layout); } : undefined,
     render(r) { sync(); if (!solid) drawMeadow2D(r, layout, ds); drawOverlay(r, layout, ds, solid); },
     dispose() { cancelPointer(); if (!puzzleWon && saves.value) persist(); },
   };
