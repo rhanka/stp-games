@@ -71,7 +71,7 @@ it('waits for no game that is gone, or that has its wide box', () => {
 
 it('limits narrow messages and low lessons to the games that ask for them: all others keep the places that they had', () => {
   const asking = Object.entries(modules).filter(([, { meta }]) => meta.wide?.paper !== undefined || meta.wide?.lesson !== undefined);
-  expect(asking.map(([id]) => id).sort()).toEqual(['course', 'le-grand-demenagement', 'les-collines', 'mahjong', 'pyramide-de-treize', 'quatre-cases-libres', 'solitaire']);
+  expect(asking.map(([id]) => id).sort()).toEqual(['course', 'le-grand-demenagement', 'les-collines', 'les-quatre-escaliers', 'mahjong', 'pyramide-de-treize', 'quatre-cases-libres', 'solitaire']);
 });
 
 describe.each(Object.entries(modules))('%s', (id, module) => {
