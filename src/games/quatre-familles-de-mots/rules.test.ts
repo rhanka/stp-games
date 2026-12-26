@@ -5,10 +5,10 @@ import {
 } from '../../core/testing';
 import type { Renderer } from '../../gl/types';
 import game from './index';
-import { layoutOf, slotRect, upright, VIEW } from './layout';
+import { bannerRect, layoutOf, slotRect, upright, VIEW } from './layout';
 import {
-  applyHint, BOARDS_PER_LEVEL, BOARDS_PER_ROUND, countPartitions, createBoardState,
-  currentBoardStars, dailySeed, decodeProgress, decodeSave, encodeSave, MAX_SEALS,
+  applyHint, BOARDS_PER_LEVEL, BOARDS_PER_ROUND, boardsFor, countPartitions, createBoardState,
+  currentBoardStars, dailySeed, decodeProgress, decodeSave, encodeSave, hintPairOf, MAX_SEALS,
   MAX_WORD_CHARS, mulberry32, normalizeWord, recordBoardStars, remainingWordIndices,
   shuffleRemaining, submitSelection, summarizeProgress, toggleWord, undoSelection,
 } from './rules';
@@ -145,37 +145,124 @@ it('keeps random-quartet guesser win rate far below 1/3', () => {
 });
 
 it('round-trips saves and progress strictly and rejects damaged or prototype-key strings', () => {
-  const st = createBoardState('jour', 'en', 'moyen', 1234, 0);
-  toggleWord(st, 0); toggleWord(st, 1); toggleWord(st, 2); toggleWord(st, 5);
-  submitSelection(st);
-  applyHint(st);
-  shuffleRemaining(st, mulberry32(99));
-  undoSelection(st);
-  const enc = encodeSave(st);
+  const b0 = createBoardState('jour', 'en', 'moyen', 1234, 0);
+  toggleWord(b0, 8); toggleWord(b0, 9); toggleWord(b0, 10); toggleWord(b0, 11);
+  submitSelection(b0); // solve family 2 first
+  toggleWord(b0, 0); toggleWord(b0, 1); toggleWord(b0, 2); toggleWord(b0, 3);
+  submitSelection(b0); // solve family 0 second
+  toggleWord(b0, 4); toggleWord(b0, 5); toggleWord(b0, 6); toggleWord(b0, 12);
+  submitSelection(b0); // wrong guess
+  applyHint(b0);
+  shuffleRemaining(b0, mulberry32(99));
+  toggleWord(b0, 14); toggleWord(b0, 13); // non-sorted selection order
+  b0.elapsedMs = 4567;
+  const enc = encodeSave(b0);
   const dec = decodeSave(enc);
   expect(dec).not.toBeNull();
   expect(dec!.mode).toBe('jour');
   expect(dec!.lang).toBe('en');
   expect(dec!.level).toBe('moyen');
-  expect(dec!.sealsLeft).toBe(st.sealsLeft);
-  expect(dec!.hintsUsed).toBe(st.hintsUsed);
-  expect(dec!.hintMask).toBe(st.hintMask);
-  expect(dec!.order).toEqual(st.order);
-  expect(dec!.tried).toEqual(st.tried);
+  expect(dec!.solvedOrder).toEqual([2, 0]);
+  expect(dec!.selected).toEqual([14, 13]);
+  expect(dec!.sealsLeft).toBe(b0.sealsLeft);
+  expect(dec!.hintsUsed).toBe(b0.hintsUsed);
+  expect(dec!.hintMask).toBe(b0.hintMask);
+  expect(dec!.order).toEqual(b0.order);
+  expect(dec!.tried).toEqual(b0.tried);
+  expect(dec!.elapsedMs).toBe(4567);
+  expect(encodeSave(dec!)).toBe(enc);
+  expect(undoSelection(dec!)).toBe(dec!.words[13].text);
+  expect(dec!.selected).toEqual([14]);
+
+  // Saving board 1 keeps board 0's earned stars and produces the same final rating.
+  const b1 = createBoardState('libre', 'fr', 'facile', 5, 1, 0);
+  const saveB1 = encodeSave(b1);
+  expect(decodeSave(saveB1)!.board0Stars).toBe(0);
+  expect(decodeSave(encodeSave(createBoardState('libre', 'fr', 'facile', 5, 1, 3)))!.board0Stars).toBe(3);
+  const g1 = game.create(createTestContext({ meta: game.meta, prepared: saveB1, options: { vue: '2d' } }));
+  const stPlay = decodeSave(saveB1)!;
+  for (let f = 0; f < 3; f++) {
+    const rem = remainingWordIndices(stPlay);
+    for (let k = 0; k < 4; k++) {
+      const pos = rem.indexOf(f * 4 + k);
+      const r = slotRect(upright, stPlay.solvedOrder.length, pos);
+      tap(g1, r.x + r.width / 2, r.y + r.height / 2);
+      toggleWord(stPlay, f * 4 + k);
+    }
+    const sb = upright.buttons.submit;
+    tap(g1, sb.x + sb.width / 2, sb.y + sb.height / 2);
+    submitSelection(stPlay);
+  }
+  const lastTitle = stPlay.board.families[stPlay.solvedOrder[3]].title;
+  expect(g1.outcome.value?.result).toBe('won');
+  expect(g1.outcome.value?.message).toBe(texts.won(2, 0, lastTitle));
+
+  // Saving a won board 0 preserves board0Stars.
+  const won0 = createBoardState('libre', 'fr', 'facile', 5, 0);
+  applyHint(won0);
+  applyHint(won0);
+  for (const f of [0, 1, 2]) {
+    won0.selected = [f * 4, f * 4 + 1, f * 4 + 2, f * 4 + 3];
+    submitSelection(won0);
+  }
+  won0.board0Stars = currentBoardStars(won0.sealsLeft, won0.hintsUsed);
+  const won0Enc = encodeSave(won0);
+  expect(decodeSave(won0Enc)!.board0Stars).toBe(1);
 
   const p1 = recordBoardStars('', 'fr', 'facile', 2, 3);
   const p2 = recordBoardStars(p1, 'fr', 'facile', 2, 1);
   expect(summarizeProgress(decodeProgress(p2), 'fr').stars).toBe(3);
 
+  const clean = createBoardState('libre', 'fr', 'facile', 12, 0);
+  const cleanEnc = encodeSave(clean);
+  const otherBoard = boardsFor('fr', 'facile').find((b) => b.id !== clean.board.id)!.id;
+  const withField = (raw: string, idx: number, val: string): string => {
+    const p = raw.split('|');
+    p[idx] = val;
+    return p.join('|');
+  };
+
   for (const bad of [
     '',
     'bad',
-    '1|j|e|constructor|a|0|4|0|0|0|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15||0',
-    '1|__proto__|f|f|a|0|4|0|0|0|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15||0',
-    '1|l|f|f|a|9|4|0|0|0|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15||0',
-    enc.slice(0, -2),
+    withField(cleanEnc, 3, 'constructor'),
+    withField(cleanEnc, 1, '__proto__'),
+    withField(cleanEnc, 5, '9'),
+    cleanEnc.slice(0, -2),
+    // True family listed among wrong guesses.
+    withField(withField(cleanEnc, 7, '3'), 14, '0,1,2,3'),
+    // Wrong guess repeated or not 4 distinct sorted words.
+    withField(withField(cleanEnc, 7, '2'), 14, '0,1,2,4;0,1,2,4'),
+    withField(withField(cleanEnc, 7, '3'), 14, '0,1,2'),
+    withField(withField(cleanEnc, 7, '3'), 14, '0,1,2,4,5'),
+    withField(withField(cleanEnc, 7, '3'), 14, '0,0,1,2'),
+    withField(withField(cleanEnc, 7, '3'), 14, '0,2,1,4'),
+    // Impossible found families (3 found, duplicate, out of bounds).
+    withField(cleanEnc, 10, '0,1,2'),
+    withField(cleanEnc, 10, '0,0'),
+    withField(cleanEnc, 10, '4'),
+    // Tries out of range or mismatched with sealsLeft.
+    withField(cleanEnc, 7, '5'),
+    withField(cleanEnc, 14, '0,1,2,4'),
+    withField(cleanEnc, 7, '3'),
+    withField(withField(cleanEnc, 7, '0'), 14, '0,1,2,4;0,1,2,5;0,1,2,6;0,1,2,7;0,1,2,8'),
+    // Stars out of bounds or wrong for board state.
+    withField(cleanEnc, 9, '4'),
+    withField(cleanEnc, 9, '-1'),
+    withField(cleanEnc, 9, '2'),
+    withField(saveB1, 9, '4'),
+    withField(saveB1, 9, '-1'),
+    withField(won0Enc, 9, '3'),
+    // Save for another board.
+    withField(cleanEnc, 6, otherBoard),
+    withField(cleanEnc, 2, 'e'),
+    // Hint count / selection / won-with-zero-seals inconsistencies.
+    withField(cleanEnc, 8, '1'),
+    withField(withField(cleanEnc, 10, '0'), 12, '0'),
+    withField(cleanEnc, 12, '5,5'),
+    withField(withField(cleanEnc, 10, '0,1,2,3'), 7, '0'),
   ]) {
-    expect(decodeSave(bad)).toBeNull();
+    expect(decodeSave(bad), bad).toBeNull();
   }
 });
 
@@ -231,6 +318,11 @@ it('meets layout bounds, 44 px targets, 12 px text, contrasts, wide share, tutor
   expect(checkTutorial(game)).toEqual([]);
   expect(frenchFaults(texts)).toEqual([]);
 
+  expect(bannerRect(upright, 0)).toBe(bannerRect(upright, 0));
+  expect(slotRect(upright, 1, 2)).toBe(slotRect(upright, 1, 2));
+  expect(slotRect(upright, 0, 4)).toBe(slotRect(upright, 1, 0));
+  expect(hintPairOf(0)).toBe(hintPairOf(0));
+
   const g = game.create(createTestContext({ seed: 1, meta: game.meta, options: { vue: '2d' } }));
   const rec = createRecordingRenderer(VIEW);
   expect(freshObjects(rec, (ren) => g.render(ren))).toEqual([]);
@@ -238,6 +330,14 @@ it('meets layout bounds, 44 px targets, 12 px text, contrasts, wide share, tutor
   tap(g, 180, 200);
   advance(g, 0.2);
   expect(freshObjects(rec, (ren) => g.render(ren))).toEqual([]);
+
+  const live = createBoardState('libre', 'fr', 'facile', 1, 0);
+  live.selected = [0, 1, 2, 3];
+  submitSelection(live);
+  applyHint(live);
+  toggleWord(live, 8);
+  const gLive = game.create(createTestContext({ meta: game.meta, prepared: encodeSave(live), options: { vue: '2d' } }));
+  expect(freshObjects(rec, (ren) => gLive.render(ren))).toEqual([]);
 });
 
 it('keeps board 1 save until Next, then publishes won without score on board 2', () => {

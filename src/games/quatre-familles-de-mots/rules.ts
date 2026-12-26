@@ -226,10 +226,16 @@ export function countPartitions(board: BoardEntry): number {
   return solutions;
 }
 
+const HINT_PAIRS: readonly (readonly [number, number])[] = [
+  [0, 1],
+  [WORDS_PER_FAMILY, WORDS_PER_FAMILY + 1],
+  [WORDS_PER_FAMILY * 2, WORDS_PER_FAMILY * 2 + 1],
+  [WORDS_PER_FAMILY * 3, WORDS_PER_FAMILY * 3 + 1],
+];
+
 /** The 2 word indices that receive a brass link-pin hint for a given family. */
 export function hintPairOf(family: number): readonly [number, number] {
-  const base = family * WORDS_PER_FAMILY;
-  return [base, base + 1];
+  return HINT_PAIRS[family];
 }
 
 export type ToggleResult =
@@ -354,9 +360,16 @@ export function submitSelection(state: RoundState): SubmitResult {
   return { kind: 'miss', sealsLeft: state.sealsLeft, lost: state.boardLost, shaken };
 }
 
+const FOUR_BIT_RE = /^(?:0|[1-9]|1[0-5])$/;
+const BASE36_RE = /^(?:0|[1-9a-z][0-9a-z]*)$/;
+const SEED_RE = /^[1-9a-z][0-9a-z]*$/;
+const FAMILY_RE = /^[0-3]$/;
+
 export function encodeSave(state: RoundState): string {
   const orderStr = state.order.join(',');
   const triedStr = state.tried.join(';');
+  const solvedStr = state.solvedOrder.join(',');
+  const selectedStr = state.selected.join(',');
   const elapsedStr = Math.min(86_400_000, Math.max(0, Math.round(state.elapsedMs))).toString(36);
   const levelCode = state.level === 'moyen' ? 'm' : state.level === 'difficile' ? 'd' : 'f';
   return [
@@ -366,10 +379,13 @@ export function encodeSave(state: RoundState): string {
     levelCode,
     state.seed.toString(36),
     String(state.boardIndex),
+    state.board.id,
     String(state.sealsLeft),
     String(state.hintsUsed),
-    String(state.solvedMask),
+    String(state.board0Stars),
+    solvedStr,
     String(state.hintMask),
+    selectedStr,
     orderStr,
     triedStr,
     elapsedStr,
@@ -379,92 +395,124 @@ export function encodeSave(state: RoundState): string {
 export function decodeSave(raw: string | undefined): RoundState | null {
   if (!raw || raw.length > 1024) return null;
   const parts = raw.split('|');
-  if (parts.length !== 13 || parts[0] !== '1') return null;
+  if (parts.length !== 16 || parts[0] !== '1') return null;
 
   const mode: PartyMode | null = parts[1] === 'l' ? 'libre' : parts[1] === 'j' ? 'jour' : null;
   const lang: Lang | null = parts[2] === 'f' ? 'fr' : parts[2] === 'e' ? 'en' : null;
   const level: LevelId | null = parts[3] === 'f' ? 'facile' : parts[3] === 'm' ? 'moyen' : parts[3] === 'd' ? 'difficile' : null;
   if (!mode || !lang || !level) return null;
 
-  if (!/^[0-9a-z]+$/.test(parts[4])) return null;
+  if (!SEED_RE.test(parts[4])) return null;
   const seed = parseInt(parts[4], 36);
   if (!Number.isSafeInteger(seed) || seed < 1 || seed > 0x7ffffffe) return null;
 
   if (!/^[01]$/.test(parts[5])) return null;
   const boardIndex = (Number(parts[5]) as 0 | 1);
 
-  if (!/^[0-4]$/.test(parts[6])) return null;
-  const sealsLeft = Number(parts[6]);
+  const picked = pickRoundBoards(lang, level, seed);
+  const localIdx = picked[boardIndex];
+  const board = boardsFor(lang, level)[localIdx];
+  if (parts[6] !== board.id) return null;
+  const words = buildWords(board);
 
-  if (!/^[0-3]$/.test(parts[7])) return null;
-  const hintsUsed = Number(parts[7]);
+  if (!/^[0-4]$/.test(parts[7])) return null;
+  const sealsLeft = Number(parts[7]);
 
-  if (!/^\d{1,2}$/.test(parts[8])) return null;
-  const solvedMask = Number(parts[8]);
-  if (solvedMask < 0 || solvedMask > 15) return null;
+  if (!/^[0-3]$/.test(parts[8])) return null;
+  const hintsUsed = Number(parts[8]);
 
-  if (!/^\d{1,2}$/.test(parts[9])) return null;
-  const hintMask = Number(parts[9]);
-  if (hintMask < 0 || hintMask > 15) return null;
+  if (!/^[0-3]$/.test(parts[9])) return null;
+  const board0Stars = Number(parts[9]);
+
+  // Validate solvedOrder strictly (unique 0..3; 3 found is impossible because the 4th clasps automatically).
+  const solvedOrder: number[] = [];
+  let solvedMask = 0;
+  if (parts[10] !== '') {
+    const famToks = parts[10].split(',');
+    if (famToks.length > FAMILIES_PER_BOARD || famToks.length === FAMILIES_PER_BOARD - 1) return null;
+    for (let i = 0; i < famToks.length; i++) {
+      if (!FAMILY_RE.test(famToks[i])) return null;
+      const f = Number(famToks[i]);
+      if ((solvedMask & (1 << f)) !== 0) return null;
+      solvedMask |= 1 << f;
+      solvedOrder.push(f);
+    }
+  }
+  const boardWon = solvedOrder.length === FAMILIES_PER_BOARD;
+  if (boardWon && sealsLeft === 0) return null;
+  const boardLost = sealsLeft === 0 && !boardWon;
+
+  if (boardIndex === 0) {
+    if (!boardWon && board0Stars !== 0) return null;
+    if (boardWon && board0Stars !== 0 && board0Stars !== currentBoardStars(sealsLeft, hintsUsed)) return null;
+  }
+
+  if (!FOUR_BIT_RE.test(parts[11])) return null;
+  const hintMask = Number(parts[11]);
+  let hintBits = 0;
+  for (let f = 0; f < FAMILIES_PER_BOARD; f++) {
+    if ((hintMask & (1 << f)) !== 0) hintBits++;
+  }
+  if (hintBits !== hintsUsed) return null;
+
+  // Validate currently selected words (preserve pick order, unique, unsolved, empty once board ends).
+  const selected: number[] = [];
+  if (parts[12] !== '') {
+    if (boardWon || boardLost) return null;
+    const selToks = parts[12].split(',');
+    if (selToks.length > MAX_SELECTED) return null;
+    const seenSel = new Uint8Array(WORDS_PER_BOARD);
+    for (let i = 0; i < selToks.length; i++) {
+      if (!FOUR_BIT_RE.test(selToks[i])) return null;
+      const v = Number(selToks[i]);
+      if (seenSel[v] || (solvedMask & (1 << words[v].family)) !== 0) return null;
+      seenSel[v] = 1;
+      selected.push(v);
+    }
+  }
 
   // Validate exact permutation of 0..15.
-  const ordTokens = parts[10].split(',');
+  const ordTokens = parts[13].split(',');
   if (ordTokens.length !== WORDS_PER_BOARD) return null;
   const seen = new Uint8Array(WORDS_PER_BOARD);
   const order: number[] = [];
   for (let i = 0; i < WORDS_PER_BOARD; i++) {
-    if (!/^\d{1,2}$/.test(ordTokens[i])) return null;
+    if (!FOUR_BIT_RE.test(ordTokens[i])) return null;
     const v = Number(ordTokens[i]);
-    if (v < 0 || v >= WORDS_PER_BOARD || seen[v]) return null;
+    if (seen[v]) return null;
     seen[v] = 1;
     order.push(v);
   }
 
-  // Validate tried combos strictly (ascending 4-tuples, no duplicates).
+  // Validate tried combos strictly (ascending 4 distinct words, no duplicates, never a true family, exact lost-seal count).
   const tried: string[] = [];
-  if (parts[11] !== '') {
-    const groups = parts[11].split(';');
-    if (groups.length > MAX_TRIED_KEEP) return null;
+  if (parts[14] !== '') {
+    const groups = parts[14].split(';');
+    if (groups.length > MAX_SEALS) return null;
     const seenKeys = new Set<string>();
     for (let g = 0; g < groups.length; g++) {
       const toks = groups[g].split(',');
       if (toks.length !== MAX_SELECTED) return null;
       const vals: number[] = [];
       for (let t = 0; t < MAX_SELECTED; t++) {
-        if (!/^\d{1,2}$/.test(toks[t])) return null;
+        if (!FOUR_BIT_RE.test(toks[t])) return null;
         const v = Number(toks[t]);
-        if (v < 0 || v >= WORDS_PER_BOARD) return null;
         if (t > 0 && v <= vals[t - 1]) return null;
         vals.push(v);
       }
+      const f0 = words[vals[0]].family;
+      if (words[vals[1]].family === f0 && words[vals[2]].family === f0 && words[vals[3]].family === f0) return null;
       const key = `${vals[0]},${vals[1]},${vals[2]},${vals[3]}`;
       if (seenKeys.has(key)) return null;
       seenKeys.add(key);
       tried.push(key);
     }
   }
+  if (tried.length !== MAX_SEALS - sealsLeft) return null;
 
-  if (!/^[0-9a-z]+$/.test(parts[12])) return null;
-  const elapsedMs = parseInt(parts[12], 36);
+  if (!BASE36_RE.test(parts[15])) return null;
+  const elapsedMs = parseInt(parts[15], 36);
   if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0 || elapsedMs > 86_400_000) return null;
-
-  const picked = pickRoundBoards(lang, level, seed);
-  const localIdx = picked[boardIndex];
-  const board = boardsFor(lang, level)[localIdx];
-  const words = buildWords(board);
-  const solvedOrder: number[] = [];
-  let finalMask = solvedMask;
-  for (let f = 0; f < FAMILIES_PER_BOARD; f++) {
-    if ((solvedMask & (1 << f)) !== 0) solvedOrder.push(f);
-  }
-  if (solvedOrder.length === FAMILIES_PER_BOARD - 1) {
-    for (let f = 0; f < FAMILIES_PER_BOARD; f++) {
-      if ((finalMask & (1 << f)) === 0) {
-        finalMask |= 1 << f;
-        solvedOrder.push(f);
-      }
-    }
-  }
 
   return {
     mode,
@@ -476,17 +524,17 @@ export function decodeSave(raw: string | undefined): RoundState | null {
     board,
     words,
     order,
-    solvedMask: finalMask,
+    solvedMask,
     solvedOrder,
     hintMask,
-    selected: [],
+    selected,
     tried,
     sealsLeft,
     hintsUsed,
-    board0Stars: boardIndex === 1 ? 2 : 0,
+    board0Stars,
     elapsedMs,
-    boardWon: solvedOrder.length === FAMILIES_PER_BOARD,
-    boardLost: sealsLeft === 0 && solvedOrder.length < FAMILIES_PER_BOARD,
+    boardWon,
+    boardLost,
   };
 }
 

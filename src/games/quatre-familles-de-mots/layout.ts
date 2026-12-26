@@ -21,10 +21,33 @@ export interface Layout {
   readonly gapY: number;
   readonly plaqueW: number;
   readonly plaqueH: number;
+  readonly banners: readonly Rect[];
+  readonly cells: readonly Rect[];
   readonly buttons: Readonly<Record<ButtonId, Rect>>;
   readonly nextBtn: Rect;
   /** Convex playfield covering the tray for wide-screen share checks. */
   readonly field: readonly number[];
+}
+
+function makeGridRects(
+  grid: Rect,
+  padX: number,
+  padY: number,
+  gapX: number,
+  gapY: number,
+  plaqueW: number,
+  plaqueH: number,
+): { banners: Rect[]; cells: Rect[] } {
+  const banners: Rect[] = [];
+  const cells: Rect[] = [];
+  for (let r = 0; r < FAMILIES_PER_BOARD; r++) {
+    const y = grid.y + padY + r * (plaqueH + gapY);
+    banners.push({ x: grid.x + padX, y, width: grid.width - padX * 2, height: plaqueH });
+    for (let c = 0; c < WORDS_PER_FAMILY; c++) {
+      cells.push({ x: grid.x + padX + c * (plaqueW + gapX), y, width: plaqueW, height: plaqueH });
+    }
+  }
+  return { banners, cells };
 }
 
 export const inside = (r: Rect, x: number, y: number): boolean =>
@@ -32,19 +55,12 @@ export const inside = (r: Rect, x: number, y: number): boolean =>
 
 /** Rectangle of row `row` (0..3) banner spanning all 4 columns inside the tray. */
 export function bannerRect(layout: Layout, row: number): Rect {
-  const x = layout.grid.x + layout.padX;
-  const y = layout.grid.y + layout.padY + row * (layout.plaqueH + layout.gapY);
-  const width = layout.grid.width - layout.padX * 2;
-  return { x, y, width, height: layout.plaqueH };
+  return layout.banners[row];
 }
 
 /** Rectangle of the `pos`-th remaining plaque (0..remaining-1) given `solvedRows` banners above it. */
 export function slotRect(layout: Layout, solvedRows: number, pos: number): Rect {
-  const r = solvedRows + Math.floor(pos / WORDS_PER_FAMILY);
-  const c = pos % WORDS_PER_FAMILY;
-  const x = layout.grid.x + layout.padX + c * (layout.plaqueW + layout.gapX);
-  const y = layout.grid.y + layout.padY + r * (layout.plaqueH + layout.gapY);
-  return { x, y, width: layout.plaqueW, height: layout.plaqueH };
+  return layout.cells[solvedRows * WORDS_PER_FAMILY + pos];
 }
 
 export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout {
@@ -72,6 +88,7 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       submit: { x: btnStartX + 3 * (btnW + btnGap), y: btnY, width: btnW, height: btnH },
     };
     const nextBtn: Rect = { x: padOuter + Math.floor((contentW - 220) / 2), y: btnY, width: 220, height: btnH };
+    const { banners, cells } = makeGridRects(tray, padX, padY, gapX, gapY, plaqueW, plaqueH);
     const field = [
       tray.x, tray.y,
       tray.x + tray.width, tray.y,
@@ -92,6 +109,8 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
       gapY,
       plaqueW,
       plaqueH,
+      banners,
+      cells,
       buttons,
       nextBtn,
       field,
@@ -165,6 +184,7 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     tray.x + tray.width, tray.y + tray.height,
     tray.x, tray.y + tray.height,
   ];
+  const { banners, cells } = makeGridRects(grid, padX, padY, gapX, gapY, plaqueW, plaqueH);
   return {
     width: W,
     height: H,
@@ -179,6 +199,8 @@ export function layoutOf(shape: Pick<GameShape, 'width' | 'height' | 'wide' | 'o
     gapY,
     plaqueW,
     plaqueH,
+    banners,
+    cells,
     buttons,
     nextBtn,
     field,
