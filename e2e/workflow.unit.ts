@@ -247,7 +247,8 @@ test('what the workflows run to choose or to prove is known as such: a change of
 });
 
 test('no workflow names a game: a new one needs no edit', () => {
-  for (const id of ids) expect(ci + release, id).not.toMatch(new RegExp(`\\b${id}\\b`));
+  // `echo` is a game and a command of the shell: it would be named between quotes or commas.
+  for (const id of ids) expect(ci + release, id).not.toMatch(id === 'echo' ? /['",]echo\b/ : new RegExp(`\\b${id}\\b`));
 });
 
 test('the long proofs run on demand alone: off by default, and never in a pull request, on main or in a release', () => {
