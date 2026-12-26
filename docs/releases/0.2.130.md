@@ -1,0 +1,3 @@
+What changes: the lively pace of Petit Saut is fairer in two worlds. On the roofs, a gutter always ends with a passage and the ground behind it, as at the calm pace, and never right in front of the signs that light up. In the desert, the hero can stay 1.9 seconds in the sun rather than 1.4; the calm pace keeps its 2.4. On the roofs, the rows of a given draw at the lively pace can differ from before from row 61 on; in the desert, none did over the first 130 rows of 200 draws.
+To see in the browser: choose the roofs at the lively pace and play past row 61, up to a gutter, in 3D and in 2D; then the desert at the lively pace, and stay in the sun between two shadows of the carpets.
+Saved data: nothing new and nothing changed.
