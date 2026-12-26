@@ -12,6 +12,8 @@ import {
   type DiffId,
   DT,
   encodeSave,
+  envelopeOf,
+  FOOT_SPAN,
   initCraft,
   LIVES_MAX,
   type ModeId,
@@ -39,6 +41,7 @@ import { createLunarCamera, drawMoon3D, updateLunarCamera } from './view3d';
 
 const id = 'alunissage';
 const SAVE_INTERVAL_STEPS = 120;
+const STATUS_INTERVAL = 3;
 
 function parseDiff(raw: string | undefined): DiffId {
   if (raw === 'moyen') return 'moyen';
@@ -88,21 +91,45 @@ function create(ctx: GameContext): GameInstance {
   let crashAge = 0;
   let strutCompress = 0;
   let lowFuelWarned = craft.fuel <= sector.fuelMax * 0.2;
+  let lastStatusAt = 0;
   let stepCount = 0;
   let dustTimer = 0;
   let finished = false;
   let time = 0;
 
-  const fingerOwner: [ControlId | null, ControlId | null] = [null, null];
+  const fingerIds: number[] = [];
+  const fingerCtrls: ControlId[] = [];
   let keyLeft = false;
   let keyRight = false;
   let keyUp = false;
   let keyPrimary = false;
   let keyDown = false;
 
+  const fingerHolds = (cid: ControlId): boolean => {
+    for (let i = 0; i < fingerCtrls.length; i++) {
+      if (fingerCtrls[i] === cid) return true;
+    }
+    return false;
+  };
+
+  const setFinger = (fid: number, cid: ControlId | null) => {
+    const idx = fingerIds.indexOf(fid);
+    if (cid === null) {
+      if (idx >= 0) {
+        fingerIds.splice(idx, 1);
+        fingerCtrls.splice(idx, 1);
+      }
+    } else if (idx >= 0) {
+      fingerCtrls[idx] = cid;
+    } else {
+      fingerIds.push(fid);
+      fingerCtrls.push(cid);
+    }
+  };
+
   const releaseAllControls = () => {
-    fingerOwner[0] = null;
-    fingerOwner[1] = null;
+    fingerIds.length = 0;
+    fingerCtrls.length = 0;
     keyLeft = false;
     keyRight = false;
     keyUp = false;
@@ -123,15 +150,15 @@ function create(ctx: GameContext): GameInstance {
   const progress = signal(ctx.progress ?? '');
 
   const currentTurn = (): -1 | 0 | 1 => {
-    const wantLeft = keyLeft || fingerOwner[0] === 'left' || fingerOwner[1] === 'left';
-    const wantRight = keyRight || fingerOwner[0] === 'right' || fingerOwner[1] === 'right';
+    const wantLeft = keyLeft || fingerHolds('left');
+    const wantRight = keyRight || fingerHolds('right');
     if (wantLeft && !wantRight) return 1;
     if (wantRight && !wantLeft) return -1;
     return 0;
   };
 
   const currentThrust = (): number => {
-    const full = keyUp || keyPrimary || fingerOwner[0] === 'thrust' || fingerOwner[1] === 'thrust';
+    const full = keyUp || keyPrimary || fingerHolds('thrust');
     if (full) return 1;
     if (keyDown) return 0.5;
     return 0;
@@ -166,9 +193,9 @@ function create(ctx: GameContext): GameInstance {
     ds.phase = phase;
     ds.crashAge = crashAge;
     ds.strutCompress = strutCompress;
-    ds.heldLeft = keyLeft || fingerOwner[0] === 'left' || fingerOwner[1] === 'left';
-    ds.heldRight = keyRight || fingerOwner[0] === 'right' || fingerOwner[1] === 'right';
-    ds.heldThrust = keyUp || keyPrimary || fingerOwner[0] === 'thrust' || fingerOwner[1] === 'thrust';
+    ds.heldLeft = keyLeft || fingerHolds('left');
+    ds.heldRight = keyRight || fingerHolds('right');
+    ds.heldThrust = keyUp || keyPrimary || fingerHolds('thrust');
     ds.time = time;
   };
 
@@ -210,6 +237,7 @@ function create(ctx: GameContext): GameInstance {
     initCraft(craft, sector);
     strutCompress = 0;
     lowFuelWarned = false;
+    lastStatusAt = time;
     pauseTimer = 0;
     crashAge = 0;
     clearDust(dust);
@@ -288,16 +316,14 @@ function create(ctx: GameContext): GameInstance {
         handleAction(ev.action, ev.phase === 'down');
         return;
       }
-      const fIdx: 0 | 1 = ev.finger === 1 ? 1 : 0;
+      const fid = ev.finger ?? 0;
       if (ev.phase === 'down') {
         const hit = controlAt(ev.x, ev.y);
         if (!hit) return;
-        const other: 0 | 1 = fIdx === 0 ? 1 : 0;
-        if (fingerOwner[other] === hit) return;
-        fingerOwner[fIdx] = hit;
+        setFinger(fid, hit);
         ctx.did?.(hit);
       } else if (ev.phase === 'up' || ev.phase === 'cancel') {
-        fingerOwner[fIdx] = null;
+        setFinger(fid, null);
       }
     },
     update(dt) {
@@ -372,12 +398,37 @@ function create(ctx: GameContext): GameInstance {
       if (stepRes.kind === 'fly') {
         if (stepRes.pickedUp) {
           ctx.sound?.('bell', 0, 7);
+          lastStatusAt = time;
           status.value = texts.pickup;
-        }
-        if (!lowFuelWarned && craft.fuel <= sector.fuelMax * 0.2) {
+        } else if (!lowFuelWarned && craft.fuel <= sector.fuelMax * 0.2) {
           lowFuelWarned = true;
           ctx.sound?.('warn');
+          lastStatusAt = time;
           status.value = texts.lowFuel;
+        } else if (time - lastStatusAt >= STATUS_INTERVAL) {
+          const env = envelopeOf(craft, sector);
+          const pc = padCenterAt(sector, craft.time);
+          const dx = pc - craft.x;
+          const dist = Math.hypot(dx, sector.padY - craft.y);
+          const overPad = Math.abs(dx) <= Math.max(0.5, sector.padW * 0.5 - FOOT_SPAN);
+          const dir = overPad ? 'over' : dx < 0 ? 'left' : 'right';
+          let advice: 'fast' | 'tilt' | 'drift' | 'safe';
+          let val: number;
+          if (!env.vyOk) {
+            advice = 'fast';
+            val = Math.abs(craft.vy);
+          } else if (!env.tiltOk) {
+            advice = 'tilt';
+            val = Math.abs((craft.theta * 180) / Math.PI);
+          } else if (!env.vxOk) {
+            advice = 'drift';
+            val = Math.abs(env.relVx);
+          } else {
+            advice = 'safe';
+            val = 0;
+          }
+          lastStatusAt = time;
+          status.value = texts.guidance(advice, val, dir, dist);
         }
         if (stepCount % SAVE_INTERVAL_STEPS === 0) persist();
       } else if (stepRes.kind === 'landed') {
@@ -449,7 +500,7 @@ function create(ctx: GameContext): GameInstance {
     },
     dispose() {
       releaseAllControls();
-      if (!finished && saves.value) persist();
+      if (!finished && saves.value && phase === 'play') persist();
     },
   };
 }

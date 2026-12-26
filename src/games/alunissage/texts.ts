@@ -46,6 +46,30 @@ export const fr = {
   },
   sector: (n: number, total: number) => `Secteur ${n}/${total}`,
   padDist: (m: number) => `${Math.max(1, Math.round(m))} m`,
+  guidance: (
+    advice: 'fast' | 'tilt' | 'drift' | 'safe',
+    val: number,
+    dir: 'left' | 'right' | 'over',
+    dist: number,
+  ) => {
+    const num = val.toFixed(1).replace('.', ',');
+    const head =
+      advice === 'fast'
+        ? `Trop vite : ${num}.`
+        : advice === 'tilt'
+          ? `Trop penché : ${Math.round(val)}°.`
+          : advice === 'drift'
+            ? `Glisse trop forte : ${num}.`
+            : 'Approche sûre.';
+    const m = Math.max(0, Math.round(dist));
+    const where =
+      dir === 'left'
+        ? `Plateforme à gauche, ${m} m.`
+        : dir === 'right'
+          ? `Plateforme à droite, ${m} m.`
+          : `Au-dessus de la plateforme, ${m} m.`;
+    return `${head} ${where}`;
+  },
   start: (n: number, total: number) => `Secteur ${n}/${total} : pose le module à plat.`,
   resumed: 'Partie reprise, commandes relâchées.',
   sectorCleared: (n: number, total: number, pts: number, perfect: boolean) =>
@@ -134,6 +158,30 @@ export const en: typeof fr = {
   },
   sector: (n: number, total: number) => `Sector ${n}/${total}`,
   padDist: (m: number) => `${Math.max(1, Math.round(m))} m`,
+  guidance: (
+    advice: 'fast' | 'tilt' | 'drift' | 'safe',
+    val: number,
+    dir: 'left' | 'right' | 'over',
+    dist: number,
+  ) => {
+    const num = val.toFixed(1);
+    const head =
+      advice === 'fast'
+        ? `Too fast: ${num}.`
+        : advice === 'tilt'
+          ? `Too tilted: ${Math.round(val)}°.`
+          : advice === 'drift'
+            ? `Drift too wide: ${num}.`
+            : 'Safe approach.';
+    const m = Math.max(0, Math.round(dist));
+    const where =
+      dir === 'left'
+        ? `Pad left, ${m} m.`
+        : dir === 'right'
+          ? `Pad right, ${m} m.`
+          : `Over the pad, ${m} m.`;
+    return `${head} ${where}`;
+  },
   start: (n: number, total: number) => `Sector ${n}/${total}: land flat on the lit pad.`,
   resumed: 'Round resumed, controls released.',
   sectorCleared: (n: number, total: number, pts: number, perfect: boolean) =>

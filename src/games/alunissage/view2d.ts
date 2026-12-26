@@ -297,25 +297,20 @@ interface CachedCrater {
   readonly rx: number;
 }
 
-interface CachedRock {
-  readonly x: number;
-  readonly y: number;
-  readonly rx: number;
-  readonly ry: number;
-  readonly tilt: number;
-}
-
 interface CachedTerrain2D {
   key: string;
   pts: TerrainPoint[];
   craters: CachedCrater[];
-  rocks: CachedRock[];
 }
 
-const terrainCache: CachedTerrain2D = { key: '', pts: [], craters: [], rocks: [] };
+const terrainCache: CachedTerrain2D = { key: '', pts: [], craters: [] };
+
+export function terrainKeyOf(sector: Pick<Sector, 'seed' | 'index' | 'diff'>): string {
+  return `${sector.seed}:${sector.index}:${sector.diff}`;
+}
 
 function ensureTerrain2D(sector: Sector): CachedTerrain2D {
-  const key = `${sector.seed}:${sector.index}`;
+  const key = terrainKeyOf(sector);
   if (terrainCache.key === key) return terrainCache;
   terrainCache.key = key;
   const pts = terrainCache.pts;
@@ -348,7 +343,6 @@ function ensureTerrain2D(sector: Sector): CachedTerrain2D {
   };
 
   terrainCache.craters.length = 0;
-  terrainCache.rocks.length = 0;
   let h = (sector.seed ^ Math.imul(sector.index + 3, 0x9e3779b1)) >>> 0;
   const nextRnd = () => {
     h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
@@ -359,17 +353,6 @@ function ensureTerrain2D(sector: Sector): CachedTerrain2D {
     const x = -12 + nextRnd() * (WORLD_W + 24);
     if (x > padX0 && x < padX1) continue;
     terrainCache.craters.push({ x, y: yAt(x), rx: 1.4 + nextRnd() * 1.9 });
-  }
-  for (let i = 0; i < 20; i++) {
-    const x = -16 + nextRnd() * (WORLD_W + 32);
-    if (x > padX0 && x < padX1) continue;
-    terrainCache.rocks.push({
-      x,
-      y: yAt(x),
-      rx: 0.65 + nextRnd() * 1.05,
-      ry: 0.45 + nextRnd() * 0.72,
-      tilt: (nextRnd() - 0.5) * 0.35,
-    });
   }
   return terrainCache;
 }
@@ -555,8 +538,8 @@ function drawNearTerrain2D(
     drawEllipse(r, cx, cy + 1, rx * 0.72, Math.max(1.8, rx * 0.19), bowlCol);
   }
 
-  for (let i = 0; i < cached.rocks.length; i++) {
-    const rk = cached.rocks[i];
+  for (let i = 0; i < sector.rocks.length; i++) {
+    const rk = sector.rocks[i];
     const rx = worldToScreenX(rk.x, cam, scale, viewW);
     if (rx < -40 || rx > viewW + 40) continue;
     const ry = worldToScreenY(rk.y, camY, scale, viewH);

@@ -4,8 +4,17 @@ import type { Mood } from '../../gl3d/moods';
 import { fit, lathe, type Mesh } from '../../gl3d/shapes';
 import type { Camera, Renderer3D, SceneLook } from '../../gl3d/types';
 import type { Layout } from './layout';
-import { FOOT_SPAN, LEG_H, padCenterAt, terrainClearance, type TerrainPoint, WORLD_W } from './rules';
-import { DUST_COUNT, type DrawState, effCamYOf, effHalfHOf, PAL } from './view2d';
+import {
+  envelopeOf,
+  FOOT_SPAN,
+  LEG_H,
+  padCenterAt,
+  type Sector,
+  terrainClearance,
+  type TerrainPoint,
+  WORLD_W,
+} from './rules';
+import { DUST_COUNT, type DrawState, effCamYOf, effHalfHOf, PAL, terrainKeyOf } from './view2d';
 
 const FOV = 0.72;
 const PITCH = 0.08;
@@ -693,24 +702,22 @@ function drawStaticLunar(r: Renderer3D): void {
     r.pop();
   }
 
-  for (let i = 0; i < 24; i++) {
-    const rx = -22 + nextRnd() * (WORLD_W + 44);
-    if (rx > padX0 && rx < padX1) continue;
-    const hit = yAtPts(near.pts, rx);
-    const rz = -2.8 + nextRnd() * 5.6;
-    const sx = 0.42 + nextRnd() * 0.72;
-    const sy = 0.34 + nextRnd() * 0.56;
-    const sz = 0.42 + nextRnd() * 0.68;
+  for (let i = 0; i < s.sector.rocks.length; i++) {
+    const rk = s.sector.rocks[i];
+    const hit = yAtPts(near.pts, rk.x);
+    const sx = rk.rx;
+    const sy = rk.ry / 0.88;
+    const sz = rk.rz;
     r.push();
-    r.translate(rx, hit.y + sy * 0.14, rz);
+    r.translate(rk.x, hit.y + sy * 0.14, rk.z);
     r.rotateZ(hit.slope);
-    r.rotateY(nextRnd() * Math.PI * 2);
+    r.rotateY(rk.yaw);
     r.scale(sx, sy, sz);
     r.material('stone', 40 + i);
     r.mesh(m.boulder, 0, 0, 0, rockCol);
     r.pop();
     r.push();
-    r.translate(rx + sx * 0.62, hit.y + 0.03, rz - sz * 0.24);
+    r.translate(rk.x + sx * 0.62, hit.y + 0.03, rk.z - sz * 0.24);
     r.rotateZ(hit.slope);
     r.scale(1.25, 1, 0.78);
     r.material('matte');
@@ -727,14 +734,22 @@ function drawStaticLunar(r: Renderer3D): void {
   }
 }
 
+export function staticBakeKeyOf(
+  sector: Pick<Sector, 'seed' | 'index' | 'diff'>,
+  dark: boolean,
+  layoutKey: string,
+  quality: string,
+): string {
+  return `${sector.seed}:${sector.index}:${sector.diff}:${dark ? 'n' : 'd'}:${layoutKey}:${quality}`;
+}
+
 export function drawMoon3D(r: Renderer3D, lc: LunarCamera, st: DrawState, layoutKey: string): void {
   const dark = r.theme.dark;
   const m = meshesOf();
   stState = st;
   stDark = dark;
-  stNearKey = `${st.sector.seed}:${st.sector.index}`;
-  const staticKey = `${dark ? 'n' : 'd'}:${stNearKey}`;
-  void layoutKey;
+  stNearKey = terrainKeyOf(st.sector);
+  const staticKey = staticBakeKeyOf(st.sector, dark, layoutKey, r.level);
 
   r.begin(lc.camera, dark ? LOOK_EVENING : LOOK_DAY);
   r.still('lunar-static', bake, drawStaticLunar, staticKey);
@@ -774,10 +789,8 @@ export function drawMoon3D(r: Renderer3D, lc: LunarCamera, st: DrawState, layout
   const pc = padCenterAt(st.sector, st.craft.time);
   const py = st.sector.padY;
   const pw = st.sector.padW;
-  const envOk =
-    Math.abs(st.craft.vy) <= st.sector.maxVy &&
-    Math.abs(st.craft.vx) <= st.sector.maxVx + st.sector.padMoveAmp * st.sector.padMoveOmega &&
-    Math.abs(st.craft.theta) <= st.sector.maxTilt;
+  const env = envelopeOf(st.craft, st.sector);
+  const envOk = env.vyOk && env.vxOk && env.tiltOk;
   const ringCol = envOk ? PAL.padRingOk : PAL.padRingWarn;
   const lampHalo = envOk ? PAL.padBeaconHalo : PAL.padWarnHalo;
 

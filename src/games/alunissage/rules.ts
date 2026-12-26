@@ -89,12 +89,38 @@ export interface TerrainPoint {
   readonly y: number;
 }
 
+export interface SectorRock {
+  readonly x: number;
+  readonly y: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly tilt: number;
+  readonly z: number;
+  readonly rz: number;
+  readonly yaw: number;
+}
+
+const CONTACT_POINTS: readonly (readonly [number, number])[] = [
+  [-FOOT_SPAN, -LEG_H],
+  [FOOT_SPAN, -LEG_H],
+  [-0.62, -1.28],
+  [0, -1.28],
+  [0.62, -1.28],
+  [-1.25, -0.62],
+  [1.25, -0.62],
+  [-1.42, -0.1],
+  [1.42, -0.1],
+  [-0.78, 1.85],
+  [0.78, 1.85],
+];
+
 export interface Sector {
   readonly seed: number;
   readonly diff: DiffId;
   readonly index: number;
   readonly gravity: number;
   readonly points: readonly TerrainPoint[];
+  readonly rocks: readonly SectorRock[];
   readonly padBaseX: number;
   readonly padW: number;
   readonly padY: number;
@@ -191,6 +217,75 @@ export function terrainYAt(sector: Sector, x: number): number {
   return pts[pts.length - 1].y;
 }
 
+export function rockTopY(rock: SectorRock, x: number): number | null {
+  const u = (x - rock.x) / rock.rx;
+  if (u < -1 || u > 1) return null;
+  const peakU = -0.08 + rock.tilt;
+  if (u <= -0.65) {
+    return rock.y + rock.ry * (0.75 * ((u + 1) / 0.35));
+  }
+  if (u <= peakU) {
+    return rock.y + rock.ry * (0.75 + 0.25 * ((u + 0.65) / (peakU + 0.65)));
+  }
+  if (u <= 0.55) {
+    return rock.y + rock.ry * (1 - 0.35 * ((u - peakU) / (0.55 - peakU)));
+  }
+  return rock.y + rock.ry * (0.65 * ((1 - u) / 0.45));
+}
+
+export function surfaceYAt(sector: Sector, x: number): number {
+  let y = terrainYAt(sector, x);
+  for (let i = 0; i < sector.rocks.length; i++) {
+    const top = rockTopY(sector.rocks[i], x);
+    if (top !== null && top > y) y = top;
+  }
+  return y;
+}
+
+export function craftPoseHitsSurface(
+  sector: Sector,
+  x: number,
+  y: number,
+  theta: number,
+  time: number,
+): boolean {
+  const sinT = Math.sin(theta);
+  const cosT = Math.cos(theta);
+  const pc = padCenterAt(sector, time);
+  const px0 = pc - sector.padW * 0.5;
+  const px1 = pc + sector.padW * 0.5;
+  for (let i = 0; i < CONTACT_POINTS.length; i++) {
+    const pt = CONTACT_POINTS[i];
+    const wx = x + pt[0] * cosT - pt[1] * sinT;
+    const wy = y + pt[0] * sinT + pt[1] * cosT;
+    if (wy <= terrainYAt(sector, wx)) return true;
+    if (wx >= px0 && wx <= px1 && wy <= sector.padY) return true;
+    for (let j = 0; j < sector.rocks.length; j++) {
+      const top = rockTopY(sector.rocks[j], wx);
+      if (top !== null && wy <= top) return true;
+    }
+  }
+  return false;
+}
+
+export function craftPoseBlocked(
+  sector: Sector,
+  x: number,
+  y: number,
+  theta: number,
+  time: number,
+): boolean {
+  if (y > CEILING_Y - 1.5) return true;
+  const sinT = Math.sin(theta);
+  const cosT = Math.cos(theta);
+  for (let i = 0; i < CONTACT_POINTS.length; i++) {
+    const pt = CONTACT_POINTS[i];
+    const wx = x + pt[0] * cosT - pt[1] * sinT;
+    if (wx < 0 || wx > WORLD_W) return true;
+  }
+  return craftPoseHitsSurface(sector, x, y, theta, time);
+}
+
 export function terrainClearance(sector: Sector, x: number, y: number, t = 0): number {
   let ground = terrainYAt(sector, x);
   if (sector.padMoveAmp > 0) {
@@ -284,12 +379,44 @@ export function generateSector(seed: number, diff: DiffId, index: number): Secto
     ? { x: round2((entryX + padBaseX) * 0.5), y: round2(clamp(padY + 28, 36, 56)) }
     : null;
 
+  const rocks: SectorRock[] = [];
+  const rockClearHalf = trenchHalf + 2.2;
+  let rh = (seed ^ Math.imul(index + 3, 0x9e3779b1)) >>> 0;
+  const rockRnd = () => {
+    rh = (Math.imul(rh, 1664525) + 1013904223) >>> 0;
+    return rh / 0x100000000;
+  };
+  const yOnPts = (x: number): number => {
+    if (x <= points[0].x) return points[0].y;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      if (x <= b.x) {
+        const span = b.x - a.x;
+        return span <= 1e-6 ? Math.max(a.y, b.y) : a.y + ((b.y - a.y) * (x - a.x)) / span;
+      }
+    }
+    return points[points.length - 1].y;
+  };
+  for (let i = 0; i < 18; i++) {
+    const rxPos = round2(2 + rockRnd() * (WORLD_W - 4));
+    const rx = round2(0.65 + rockRnd() * 1.05);
+    const ry = round2(0.45 + rockRnd() * 0.72);
+    const tilt = round3((rockRnd() - 0.5) * 0.35);
+    const z = round2((rockRnd() - 0.5) * 1.2);
+    const rz = round2(Math.max(0.45, rx * 0.85));
+    const yaw = round3(rockRnd() * Math.PI * 2);
+    if (rxPos + rx > padBaseX - rockClearHalf && rxPos - rx < padBaseX + rockClearHalf) continue;
+    rocks.push({ x: rxPos, y: yOnPts(rxPos), rx, ry, tilt, z, rz, yaw });
+  }
+
   return {
     seed: seed >>> 0,
     diff,
     index,
     gravity: spec.gravity,
     points,
+    rocks,
     padBaseX,
     padW,
     padY,
@@ -351,6 +478,7 @@ export function createLandableSector(seed: number, diff: DiffId, index: number):
       { x: 80, y: 14 },
       { x: WORLD_W, y: 28 },
     ],
+    rocks: [],
     padBaseX: 60,
     padW: spec.minPadW + 1,
     padY: 14,
@@ -428,51 +556,61 @@ export function stepSector(craft: CraftState, sector: Sector, controls: Controls
     }
   }
 
-  if (craft.x < FOOT_SPAN || craft.x > WORLD_W - FOOT_SPAN) {
-    return { kind: 'crash', reason: 'bounds' };
-  }
   if (craft.y > CEILING_Y - 1.5) {
     return { kind: 'crash', reason: 'ceiling' };
   }
+  for (let i = 0; i < CONTACT_POINTS.length; i++) {
+    const pt = CONTACT_POINTS[i];
+    const wx = craft.x + pt[0] * cosT - pt[1] * sinT;
+    if (wx < 0 || wx > WORLD_W) {
+      return { kind: 'crash', reason: 'bounds' };
+    }
+  }
 
-  const footY = craft.y - LEG_H;
+  const lfx = craft.x - FOOT_SPAN * cosT + LEG_H * sinT;
+  const lfy = craft.y - FOOT_SPAN * sinT - LEG_H * cosT;
+  const rfx = craft.x + FOOT_SPAN * cosT + LEG_H * sinT;
+  const rfy = craft.y + FOOT_SPAN * sinT - LEG_H * cosT;
   const pc = padCenterAt(sector, craft.time);
   const px0 = pc - sector.padW * 0.5;
   const px1 = pc + sector.padW * 0.5;
   const pvx = padVxAt(sector, craft.time);
 
-  if (footY <= sector.padY && craft.x >= px0 - 0.35 && craft.x <= px1 + 0.35) {
-    const bothFeetOnPad = craft.x - FOOT_SPAN >= px0 - 0.5 && craft.x + FOOT_SPAN <= px1 + 0.5;
-    if (!bothFeetOnPad) return { kind: 'crash', reason: 'edge' };
+  const leftOnPadX = lfx >= px0 && lfx <= px1;
+  const rightOnPadX = rfx >= px0 && rfx <= px1;
+  const padContact =
+    (lfy <= sector.padY && leftOnPadX) ||
+    (rfy <= sector.padY && rightOnPadX) ||
+    (Math.min(lfy, rfy) <= sector.padY && lfx < px0 && rfx > px1);
+
+  if (padContact) {
+    if (!leftOnPadX || !rightOnPadX) return { kind: 'crash', reason: 'edge' };
     if (Math.abs(craft.vy) > sector.maxVy) return { kind: 'crash', reason: 'hard' };
-    if (Math.abs(craft.vx - pvx) > sector.maxVx) return { kind: 'crash', reason: 'drift' };
+    const relVx = craft.vx - pvx;
+    if (Math.abs(relVx) > sector.maxVx) return { kind: 'crash', reason: 'drift' };
     if (Math.abs(craft.theta) > sector.maxTilt) return { kind: 'crash', reason: 'tilt' };
+    const perfect = Math.abs(craft.theta) <= 0.06 && Math.abs(relVx) <= 0.6;
     craft.y = sector.padY + LEG_H;
     craft.vx = pvx;
     craft.vy = 0;
-    const perfect = Math.abs(craft.theta) <= 0.06 && Math.abs(craft.vx - pvx) <= 0.6;
     return { kind: 'landed', perfect, score: scoreForLanding(sector, craft.fuel, perfect) };
   }
 
-  if (
-    footY <= terrainYAt(sector, craft.x) ||
-    footY <= terrainYAt(sector, craft.x - FOOT_SPAN * 0.8) ||
-    footY <= terrainYAt(sector, craft.x + FOOT_SPAN * 0.8)
-  ) {
+  if (craftPoseHitsSurface(sector, craft.x, craft.y, craft.theta, craft.time)) {
     return { kind: 'crash', reason: 'rock' };
   }
 
   return { kind: 'fly', pickedUp };
 }
 
-/** Deterministic PD autopilot used by the physics prover test and the touch pilot script. */
+/** Deterministic PD autopilot used by the physics prover test. */
 export function pilotControls(craft: CraftState, sector: Sector, out: Controls = { turn: 0, thrust: 0 }): Controls {
   const px = padCenterAt(sector, craft.time);
   const pvx = padVxAt(sector, craft.time);
   const dx = px - craft.x;
   const padHalf = sector.padW * 0.5;
   const h = Math.max(0, craft.y - LEG_H - sector.padY);
-  const overPad = Math.abs(dx) < Math.max(0.8, padHalf - FOOT_SPAN * 0.55);
+  const overPad = Math.abs(dx) < Math.max(0.5, padHalf - FOOT_SPAN - 0.2);
   const windAx = windAt(sector, craft.x, craft.y, craft.time);
 
   const vxTarget =
@@ -484,8 +622,8 @@ export function pilotControls(craft: CraftState, sector: Sector, out: Controls =
   const axCmd = clamp((vxTarget - craft.vx) * 0.95 - windAx, -2.9, 2.9);
 
   const localGround = Math.max(
-    terrainYAt(sector, craft.x),
-    terrainYAt(sector, craft.x + Math.sign(craft.vx || dx) * 4),
+    surfaceYAt(sector, craft.x),
+    surfaceYAt(sector, craft.x + Math.sign(craft.vx || dx) * 4),
   );
   const rockClear = craft.y - LEG_H - localGround;
 
@@ -607,12 +745,18 @@ export function decodeSave(text: string | undefined): SavedRound | null {
     return null;
   }
   if (parts[15] !== '0' && parts[15] !== '1') return null;
+  const sectorIndex = Number(parts[3]);
+  const lives = Number(parts[4]);
+  const hullsLost = Number(parts[5]);
+  if (lives + hullsLost !== LIVES_MAX) return null;
+  const sector = createLandableSector(seed >>> 0, diff, sectorIndex);
+  if (craftPoseBlocked(sector, x, y, theta, time)) return null;
   return {
     mode,
     diff,
-    sectorIndex: Number(parts[3]),
-    lives: Number(parts[4]),
-    hullsLost: Number(parts[5]),
+    sectorIndex,
+    lives,
+    hullsLost,
     score: Number(parts[6]),
     seed: seed >>> 0,
     x,
