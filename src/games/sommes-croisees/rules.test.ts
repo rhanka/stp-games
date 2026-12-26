@@ -29,7 +29,7 @@ import {
   solveCross,
   TUTORIAL_F0,
 } from './rules';
-import { fr, texts } from './texts';
+import { en, fr, texts } from './texts';
 
 describe('Sommes croisées rules & seeded generator', () => {
   it('defines 4 distinct block patterns per level with valid runs and tutorial anchor', () => {
@@ -274,5 +274,14 @@ describe('Sommes croisées rules & seeded generator', () => {
     const msg = texts.clueCombos(20, many, many.length);
     expect(msg.length).toBeLessThanOrEqual(42);
     expect(msg).toContain('(+5)');
+  });
+
+  it('directs keyboard players to Undo then Enter instead of X in tutorial step 5', () => {
+    expect(fr.tutorial[4].keys).toContain('Annuler');
+    expect(fr.tutorial[4].keys).toContain('Entrée');
+    expect(fr.tutorial[4].keys).not.toContain('X');
+    expect(en.tutorial[4].keys).toContain('Undo');
+    expect(en.tutorial[4].keys).toContain('Enter');
+    expect(en.tutorial[4].keys).not.toContain('X');
   });
 });

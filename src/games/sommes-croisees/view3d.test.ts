@@ -4,7 +4,7 @@ import { createRecordingRenderer, createTestContext, testTheme } from '../../cor
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import module from './index';
 import { type ControlId, makeLayout, VIEW, WIDE_HEIGHT } from './layout';
-import { decodeSave, encodeSave, generateStage } from './rules';
+import { decodeSave, encodeSave, generateStage, TUTORIAL_F0 } from './rules';
 import { createSceneView3D } from './view3d';
 
 describe('Sommes croisées 3D view', () => {
@@ -207,6 +207,22 @@ describe('Sommes croisées grid stability on resize and resume', () => {
     game.update(0.4);
     expect(() => game.render(createRecordingRenderer(wide))).not.toThrow();
     expect(decodeSave(game.saves!.value)!.level).toBe('moyen');
+    game.dispose();
+  });
+
+  it('completes step 1 and focuses the digit keypad when pressing Enter on a white cell', () => {
+    const did: string[] = [];
+    const ctx = {
+      ...createTestContext({ meta: module.meta, options: { vue: '2d', niveau: 'facile' }, prepared: TUTORIAL_F0 }),
+      did: (action: string) => {
+        did.push(action);
+      },
+    };
+    const game = module.create(ctx);
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    expect(did).toEqual(['select']);
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    expect(did).toEqual(['select', 'place']);
     game.dispose();
   });
 });

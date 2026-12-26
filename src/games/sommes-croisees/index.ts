@@ -543,6 +543,7 @@ function create(ctx: GameContext): GameInstance {
         if (puzzle.given[selectedCell] === 1) selectClue(selectedCell);
         else {
           // Move focus smoothly to the digit keypad so keyboard players can pick any digit.
+          selectBoardCell(selectedCell);
           focusedBtn = 'd1';
           syncDrawState();
         }

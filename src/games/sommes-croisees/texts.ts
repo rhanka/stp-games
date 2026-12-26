@@ -90,7 +90,7 @@ export const fr = {
     { text: 'Touche le chiffre 9 pour le poser.', keys: 'Choisis le 9 avec les flèches, puis Entrée.' },
     { text: 'Active « Crayon » pour noter tes candidats.', keys: 'Active « Crayon » avec Entrée.' },
     { text: 'Demande un indice si tu bloques.', keys: 'Va sur « Indice », puis Entrée.' },
-    { text: 'Annule un coup avec ce bouton.', keys: 'Utilise Annuler ou la touche X.' },
+    { text: 'Annule un coup avec ce bouton.', keys: 'Va sur « Annuler », puis Entrée.' },
   ],
 };
 
@@ -178,7 +178,7 @@ export const en: typeof fr = {
     { text: 'Tap digit 9 to place it.', keys: 'Pick 9 with the arrows, then press Enter.' },
     { text: 'Turn on “Pencil” to note candidates.', keys: 'Turn on “Pencil” with Enter.' },
     { text: 'Ask for a hint if stuck.', keys: 'Move to “Hint”, then press Enter.' },
-    { text: 'Undo a move with this button.', keys: 'Use Undo or the X key.' },
+    { text: 'Undo a move with this button.', keys: 'Move to “Undo”, then press Enter.' },
   ],
 };
 
