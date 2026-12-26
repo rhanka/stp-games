@@ -67,10 +67,10 @@ describe('rules', () => {
     expect(position.board[19]).toBe(2);
   });
 
-  it('captures along all four orthogonal directions simultaneously', () => {
+  it('captures along the three directions open to a move from below, never through the square just left', () => {
     const position = custom([3, 24, 30, 59, 43], [11, 19, 25, 26, 28, 29, 35, 51]);
     const move = (43 << 6) | 27;
-    expect(position.captureCount(move)).toBe(7);
+    expect(position.captureCount(move)).toBe(6);
   });
 
   it('clamps enemy stones in all four corners from either adjacent square', () => {
