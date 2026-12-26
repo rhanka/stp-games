@@ -268,8 +268,8 @@ describe('scoring and chains', () => {
     expect(spun.score).toBe((POINTS.spinner + turns * POINTS.turn) * mult);
 
     const story = start({ t: plate(0) }, [{ id: 'one', goals: [{ id: 't' }] }], {}, level);
+    const spare = Math.max(0, story.balls - (level === 'calm' ? 2 : 3)) * POINTS.spare;
     shoot(story, 't');
-    const spare = (story.balls - 1) * POINTS.spare;
     expect(story.score).toBe((POINTS.other + POINTS.goal + POINTS.step + POINTS.story + spare) * mult);
   });
 

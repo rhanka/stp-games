@@ -61,7 +61,7 @@ export type ArrowKind = 'goal' | 'treasure' | 'blue';
 /** Fills `out` with up to 5 lit arrows: active goals, then the treasure, then steady blue open ways while a chain runs. */
 export function arrowState(world: World, round: Round, out: Map<string, ArrowKind>): void {
   out.clear();
-  if (round.told) return;
+  if (round.over || (round.told && !round.loose)) return;
   const { byId, parts } = world;
   for (let i = 0; i < round.left.length && out.size < 5; i++) {
     const g = round.left[i];
@@ -174,7 +174,9 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
         if (done) tick(r, STORY[i][0], STORY[i][1], 0.1);
       }
       // It blinks slowly in the last two seconds.
-      if (round.save > 0 && !round.told) lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong, PLATE);
+      if (round.save > 0 && !round.over && (!round.told || round.loose)) {
+        lit(r, SAVER, 0.26, ORANGE, (calm || round.save > 2 || round.save % 1 < 0.5 ? 0.85 : 0.1) * strong, PLATE);
+      }
       for (const [id, at] of LANES) lit(r, at, 0.19, BLUE, left(view.age(id), TIME.lamp) * strong);
       arrowState(world, round, litArrows);
       for (let i = 0; i < arrows.length; i++) {
