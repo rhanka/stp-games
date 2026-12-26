@@ -2,7 +2,7 @@
  * Around the World in Eighty Days seen from above: the floor of the trunk as in 3D, the planet that turns beyond the arch, and on the table the train,
  * the steamer, the days that pass. Where everything is comes from eighty-days.journey.ts, for both views.
  */
-import { type FlatTable, shape, traced } from '../flat';
+import type { FlatTable, FlatTools } from '../flat';
 import { along, hex, RAD, sideAt, times } from '../kit';
 import { left, smooth } from '../motion';
 import table from '../tables/eighty-days';
@@ -31,7 +31,7 @@ const [SLICE, PLANKS, HAND, LEAVES, SAIL, HULL] = [
 const CARS = [[[-0.55, -0.47, 0.55, -0.47, 0.55, 0, -0.55, 0], [-0.45, -0.37, 0.45, -0.37, 0.45, 0, -0.45, 0]], [[-0.5, -0.32, 0.5, -0.32, 0.5, 0.32, -0.5, 0.32], [0.15, -0.14, 0.42, -0.14, 0.42, 0.14, 0.15, 0.14]]];
 
 /** Made once when a round opens. */
-export function eightyDaysFlat(): Partial<FlatTable> {
+export function eightyDaysFlat({ shape, traced }: FlatTools): Partial<FlatTable> {
   const prints = INKS.map((_, n) => traced((p) => print(p, n)));
   const dates = times(81, (n) => traced((p) => date(p, n, CALENDAR)));
   const skies = SKIES.map((tones) => tones.map(hex));

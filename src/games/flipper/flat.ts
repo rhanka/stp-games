@@ -72,6 +72,13 @@ export function placing() {
     return placed;
   };
 }
+/** Tools that a table uses to draw its flat view, passed by the late file so they stay out of the main script. */
+export interface FlatTools {
+  readonly traced: typeof traced;
+  readonly shape: typeof shape;
+  readonly placing: typeof placing;
+}
+export const FLAT_TOOLS: FlatTools = { traced, shape, placing };
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
 export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'balls' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
   /** 1 when the part has just been hit, then down to 0. */

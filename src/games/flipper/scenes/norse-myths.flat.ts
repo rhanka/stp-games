@@ -3,7 +3,7 @@
  * table. Where everything is comes from norse-myths.journey.ts, for both views.
  */
 import type { Color } from '../../../gl/types';
-import { type Brush, type FlatTable, type FlatView, placing, shape, traced } from '../flat';
+import type { Brush, FlatTable, FlatTools, FlatView } from '../flat';
 import { hex, times } from '../kit';
 import { arch, hour, left, smooth, stands } from '../motion';
 import table from '../tables/norse-myths';
@@ -27,7 +27,7 @@ const GIANTS = ['giant1', 'giant2', 'giant3'] as const;
 const RUNE_SPOTS = RUNES.map((id) => table.parts[id].p.map((place) => place));
 
 /** Made once when a round opens. */
-export function norseMythsFlat(): Partial<FlatTable> {
+export function norseMythsFlat({ placing, shape, traced }: FlatTools): Partial<FlatTable> {
   const move = placing();
   const at = (x: number, z: number): Place => [x, z];
   const [horse, wolf, serpent, bolt] = (['horse', 'wolf', 'serpent', 'bolt'] as FigureName[]).map((name) => traced((p) => paint(p, name, at)));
