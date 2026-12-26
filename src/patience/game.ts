@@ -789,7 +789,10 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     target3d(target) {
       const pile = places.findLastIndex(({ x, y }) => x === target.x && y === target.y);
       if (pile < 0) return null;
-      if (!inFlat()) return solid.frame(pile);
+      if (!inFlat()) {
+        const spot = target.height < CARD.height ? spotAt(places, state, target.x + target.width / 2, target.y + target.height / 2) : null;
+        return solid.frame(pile, spot?.pile === pile && spot.index >= 0 ? spot.index : undefined);
+      }
       if (target.height < CARD.height) {
         return { x: plan.places[pile].x - RING, y: target.y - RING, width: target.width + 2 * RING, height: target.height + 2 * RING };
       }

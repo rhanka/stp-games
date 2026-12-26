@@ -388,7 +388,8 @@ export function checkPatience(patience: Patience, floor: { shortest: number; lon
       expect(game.status.value).toBe(patience.words.start);
       const pile = places.findIndex(({ x, y }) => x === target!.x && y === target!.y);
       const box = game.target3d!(target!)!;
-      const middle = point(game, pile, 1);
+      const spot = target!.height < CARD.height ? spotAt(places, game.state, target!.x + target!.width / 2, target!.y + target!.height / 2) : null;
+      const middle = point(game, pile, spot?.pile === pile && spot.index >= 0 ? game.state.piles[pile].length - spot.index : 1);
       expect(middle.x).toBeGreaterThan(box.x);
       expect(middle.x).toBeLessThan(box.x + box.width);
       expect(middle.y).toBeGreaterThan(box.y);
