@@ -3,21 +3,20 @@ import { testTheme } from '../../core/testing';
 import { orbit, perspective } from '../../gl3d/matrix';
 import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { Scene, type Model } from '../../gl3d/scene';
+import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
 import { TODAY } from '../themes/today';
-import { geographic, mercator, PILOT, PILOT_BOX, PILOT_ORIGIN, PILOT_ZOOM, worldPoint, type Address, type Point } from './grid';
-import { tileModel } from './model';
-import { readTile, tileKey, worldBounds } from './tile';
+import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
+import { PlainTileSource, TileStream, type Quality } from './stream';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector<HTMLOutputElement>('#status')!;
 const mode = document.querySelector<HTMLSelectElement>('#mode')!;
+const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
 const gl = canvas.getContext('webgl2', { depth: true, antialias: true, alpha: false });
 const radians = Math.PI / 180;
 const initial = [2.33316, 48.86865, 343, -1] as const;
 const query = new URLSearchParams(location.search);
-
 
 const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const [west, north] = worldPoint([PILOT[0], PILOT[1]]);
@@ -27,7 +26,7 @@ const groundMap = ([x, z]: Point): Point => {
   return geographic([PILOT_ORIGIN[0] + x / mx, PILOT_ORIGIN[1] + z / mz]);
 };
 
-async function start(gl: WebGL2RenderingContext) {
+function start(gl: WebGL2RenderingContext) {
   const keys = new Set<string>();
   const camera = {
     x: 0, z: 0, yaw: 0, pitch: 0, speed: 0,
@@ -47,27 +46,22 @@ async function start(gl: WebGL2RenderingContext) {
   camera.jump(param('lon', initial[0]), param('lat', initial[1]), param('bearing', initial[2]), param('pitch', initial[3]));
   const eye = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, width: 0, height: 0 } };
   const views = { views: [eye] };
-  const look: SceneLook = { mood: TODAY.mood, whole: true, fog: { near: 170, far: 530, color: [0.64, 0.73, 0.81, 1] } };
+  const fog: Record<Quality, NonNullable<SceneLook['fog']>> = {
+    high: { near: 155, far: 425, color: [0.64, 0.73, 0.81, 1] },
+    medium: { near: 135, far: 345, color: [0.64, 0.73, 0.81, 1] },
+    low: { near: 100, far: 230, color: [0.64, 0.73, 0.81, 1] },
+  };
+  const quality = () => qualitySelect.value as Quality;
+  const preset = query.get('quality');
+  if (preset === 'medium' || preset === 'low') qualitySelect.value = preset;
+  const look: SceneLook = { mood: TODAY.mood, whole: true, fog: fog[quality()] };
   const init = { view: eye.area, theme: testTheme, reducedMotion: true };
-  const meter: Meter = { level: 'high', begin: () => false, add: () => false, end: () => {} };
+  const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
   const scene = new Scene(init);
   const renderer = new SceneRenderer(gl, init, scene, meter);
   const place = { left: 0, top: 0, scale: 1 };
-  const tiles: { address: Address; model: Model; bounds: ReturnType<typeof worldBounds> }[] = [];
-  const addresses: Address[] = [];
-  for (let x = PILOT_BOX[0]; x < PILOT_BOX[2]; x++) for (let z = PILOT_BOX[1]; z < PILOT_BOX[3]; z++) addresses.push([PILOT_ZOOM, x, z]);
-  let next = 0;
-  async function load() {
-    while (next < addresses.length) {
-      const address = addresses[next++];
-      const url = './city-data/' + tileKey(address) + '.json';
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Cannot load ' + url);
-      const tile = readTile(await response.json(), address);
-      tiles.push({ address, model: tileModel(tile, TODAY, 1), bounds: worldBounds(address) });
-    }
-  }
-  await Promise.all([load(), load()]);
+  const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)));
+  const slots = new Map<string, number>();
 
   addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -90,7 +84,9 @@ async function start(gl: WebGL2RenderingContext) {
   });
   canvas.addEventListener('lostpointercapture', () => { pointer = null; });
 
-  let last = 0;
+  let last = 0, lastHud = -Infinity;
+  let ready = false;
+  const times: number[] = [];
   const move = (dt: number) => {
     const driving = mode.value === 'Drive';
     const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
@@ -105,7 +101,8 @@ async function start(gl: WebGL2RenderingContext) {
     camera.z = limit(camera.z + (-Math.cos(angle) * camera.speed - Math.sin(angle) * strafe) * dt, north + 3, south - 3);
   };
   function frame(now: number) {
-    move(Math.min(0.05, (now - last) / 1000));
+    const elapsed = now - last;
+    move(Math.min(0.05, elapsed / 1000));
     last = now;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     const ratio = pixelRatioFor(QUALITIES[meter.level], width, height, devicePixelRatio);
@@ -121,23 +118,51 @@ async function start(gl: WebGL2RenderingContext) {
     const driving = mode.value === 'Drive';
     perspective(eye.projection, (driving ? 62 : 54) * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
-    if (renderer.record((s) => {
+    const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(camera.yaw), lookZ: -Math.cos(camera.yaw),
+      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), TODAY);
+    const activeKeys = new Set(view.models.map(({ key }) => key));
+    for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
+    const taken = new Set(slots.values());
+    for (const { key } of view.models) if (!slots.has(key)) {
+      let slot = 0;
+      while (taken.has(slot)) slot++;
+      slots.set(key, slot);
+      taken.add(slot);
+    }
+    look.fog = fog[quality()];
+    const painted = renderer.record((s) => {
       scene.begin(views, look);
-      for (const { address, model, bounds: [w, n, e, s_] } of tiles) {
-        const dx = Math.max(w - camera.x, camera.x - e, 0), dz = Math.max(n - camera.z, camera.z - s_, 0);
-        if (Math.hypot(dx, dz) > 195) continue;
-        s.still(tileKey(address), () => model, () => {}, model);
+      s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [0.62, 0.59, 0.54, 1], 0);
+      for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
+    }, testTheme, true);
+    if (painted) {
+      renderer.draw(canvas.width, canvas.height, now, place);
+      if (ready && elapsed > 0) {
+        times.push(elapsed);
+        if (times.length > 240) times.shift();
       }
-    }, testTheme, true)) renderer.draw(canvas.width, canvas.height, now, place);
-    const stats = scene.stats();
-    const [lon, lat] = groundMap([camera.x, camera.z]);
-    status.value = `${stats.triangles.toLocaleString()} triangles · ${stats.drawCalls} calls · ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    }
+    ready = view.ready;
+    if (now - lastHud > 230) {
+      const { triangles, drawCalls } = scene.stats();
+      const [lon, lat] = groundMap([camera.x, camera.z]);
+      status.value = ready ? `${triangles.toLocaleString()} triangles · ${drawCalls} calls · ${lat.toFixed(5)}, ${lon.toFixed(5)}` :
+        view.failures ? `Retrying ${view.failures} tiles · ${view.lastFailure}` : `Street tiles ${view.models.length} / ${view.visible}…`;
+      lastHud = now;
+    }
     requestAnimationFrame(frame);
   }
-  Object.assign(window, { cityTiles: { jump: camera.jump.bind(camera), stats: () => scene.stats(), renderer: gl.getExtension('WEBGL_debug_renderer_info') ?
-    gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) } });
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  Object.assign(window, { cityTiles: { jump: camera.jump.bind(camera), stats: () => scene.stats(), ready: () => ready,
+    timings: () => ({ frames: [...times], fetch: [...stream.loads], mesh: [...stream.bakes], ...stream.memory() }),
+    resetTimings: () => { times.length = 0; }, renderer: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) } });
   requestAnimationFrame(frame);
 }
 
-if (gl) void start(gl).catch((error: unknown) => { status.value = String(error); console.error(error); });
-else status.value = 'WebGL 2 is required for this pilot.';
+try {
+  if (gl) start(gl);
+  else status.value = 'WebGL 2 is required for this pilot.';
+} catch (error) {
+  status.value = String(error);
+  console.error(error);
+}

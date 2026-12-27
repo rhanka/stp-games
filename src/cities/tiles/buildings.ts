@@ -45,7 +45,7 @@ function frontage(a: Point, b: Point, road: readonly StreetSegment[]): boolean {
 
 function facade(
   m: Mason, theme: Theme, detail: Detail, id: number, side: number, a: Point, b: Point,
-  outsetA: Point, outsetB: Point, high: number, paint: Paint, publicSide: boolean, monument: boolean,
+  outsetA: Point, outsetB: Point, high: number, paint: Paint, monument: boolean,
 ) {
   const length = distance(a, b);
   if (length < 0.014) return;
@@ -58,7 +58,10 @@ function facade(
 
   m.base = at(a, 0);
   m.use(theme.wall, 0, id % 23);
-  face(paint, 0, length, -0.18, high);
+  if (detail === 0) {
+    face(paint, 0, length, -0.18, high);
+    return;
+  }
   if (length < 0.65 || high < 3) return;
 
   const trim = mix(theme.trim, paint, 0.3);
@@ -68,7 +71,6 @@ function facade(
     if (detail > 0) m.face(dim(trim, 0.87), DOWN, at(a, bottom), at(b, bottom), at(outsetB, bottom), at(outsetA, bottom));
   };
   strip(high - Math.min(0.42, high * 0.1), high);
-  if (!publicSide || detail === 0) return;
 
   m.use('stone');
   face(dim(trim, 0.86), 0, length, -0.12, 0.49, 0.06);
@@ -105,7 +107,7 @@ function facade(
       if (top < bottom + 0.62) continue;
       const lit = theme.night && chance(id, side, floor, i) < theme.lit.share;
       m.use('stone');
-      face(trim, left - 0.13, right + 0.13, bottom - 0.13, top + 0.11, 0.04);
+      if (detail > 1 || floor === 0) face(trim, left - 0.13, right + 0.13, bottom - 0.13, top + 0.11, 0.04);
       m.use(lit ? 'enamel' : 'glass', lit ? 0.68 : 0);
       face(lit ? pick(theme.lit.paints, chance(id, floor, i)) : glass, left, right, bottom, top, 0.055);
       if (detail < 2) continue;
@@ -131,7 +133,9 @@ function facade(
   }
 }
 
-function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail) {
+interface FrontDetail { distance: number; length: number; height: number; draw(detail: Detail): void }
+
+function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, fronts: FrontDetail[], focus?: Point) {
   const id = identity(building.id);
   const rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
   const ring = rings[0];
@@ -147,8 +151,12 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
     outline.forEach((a, i) => {
       const j = (i + 1) % outline.length;
       const b = outline[j];
-      const visible = detail > 0 && outline === ring && frontage(a, b, road);
-      facade(m, theme, detail, id, i, a, b, rim[i], rim[j], eaves, paint, visible, building.monument === true);
+      const draw = (detail: Detail) => facade(m, theme, detail, id, i, a, b, rim[i], rim[j], eaves, paint, building.monument === true);
+      draw(0);
+      const far = focus ? segmentDistance(focus, a, b) : 0;
+      if (detail && far < 125 && outline === ring && distance(a, b) > 0.65 && frontage(a, b, road)) {
+        fronts.push({ distance: far, length: distance(a, b), height: eaves, draw });
+      }
       if (roof && outline === ring) {
         m.use(theme.roof.material);
         m.face(zinc, UP, at(a, eaves), at(b, eaves), at(ridge[j], height), at(ridge[i], height));
@@ -161,8 +169,19 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   });
 }
 
-export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail) {
-  for (const building of tile.buildings) drawBuilding(m, tile, building, road, theme, detail);
+export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
+  const fronts: FrontDetail[] = [];
+  for (const building of tile.buildings) drawBuilding(m, tile, building, road, theme, detail, fronts, focus);
+  const start = m.triangles;
+  const allowance = detail === 2 ? 7900 : 4100;
+  for (const front of fronts.sort((a, b) => a.distance - b.distance)) {
+    const bays = Math.max(1, Math.round(front.length / 2.66));
+    const floors = Math.max(1, Math.ceil(front.height / 3.14));
+    const left = allowance - (m.triangles - start);
+    const fine = detail === 2 && front.distance < 39 && (28 * floors + 30) * bays < left * 0.27;
+    if (left < bays * (3 * floors + 9) + 16) continue;
+    front.draw(fine ? 2 : 1);
+  }
 }
 
 export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail) {
