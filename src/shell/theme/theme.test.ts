@@ -132,13 +132,13 @@ it.each(DRESSED)('writes over the lit horizon what can be read, also on a ray of
 it('counts a shelf that is not laid out as high as the same one laid out, so that a pin moves nothing under the finger', () => {
   const rem = (source: string, rule: string, property: string) => {
     const body = source.split(`\n${rule} {\n`)[1].split('}')[0];
-    return Number(new RegExp(`(?:^|\\s)${property}: (?:auto |[\\d.]+rem minmax\\()?(-?[\\d.]+)rem`).exec(body)![1]);
+    return Number(new RegExp(`(?:^|\\s)${property}: (?:auto )?(-?[\\d.]+)rem`).exec(body)![1]);
   };
   const head = rem(scenery, '.g-head', 'min-height');
   const row = 2 * rem(css, '.g-row', 'padding') + rem(css, '.g-row', 'margin');
-  const box = 9.5 + rem(css, '.g-box', 'grid-template-rows');
+  const [, picture, title] = /grid-template: ([\d.]+)rem ([\d.]+)rem /.exec(css.split('\n.g-box {\n')[1].split('}')[0])!;
+  const box = Number(picture) + Number(title);
   // On every shelf, not only on those that wait: the second one becomes the third, and has to know its height.
   expect(rem(scenery, '.g-niche', 'contain-intrinsic-size')).toBe(head + row + box);
-  expect(css).toContain('grid-template-rows: 9.5rem minmax(2.5rem, auto);');
   expect(scenery.match(/contain-intrinsic-size:/g)).toHaveLength(1);
 });

@@ -15,9 +15,6 @@ import { isEducational, isForTwo } from './organise';
 import { PinButton } from './PinButton';
 import { texts } from './texts';
 
-/** Letters: beside the two pawns, a longer title would take three lines. The place that is kept for the boxes to come has two. */
-const LONG_TITLE = 14;
-
 /**
  * The box of a game, on a shelf or in the search. The pin sits in a corner of its own, wider than its button: a finger that misses the
  * button there does nothing, rather than opening the game.
@@ -33,8 +30,8 @@ export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isN
       <a class="card g-box" href={gameHref(meta.id)} aria-labelledby={`${id}-title`} aria-describedby={described} style={{ '--g-band': meta.look?.band }}>
         <Cover id={meta.id} print />
         {wait !== null && <WaitSign id={`${id}-wait`} wait={wait} />}
-        <h3 id={`${id}-title`} class={isForTwo(meta) && meta.title.length > LONG_TITLE ? 'g-long-title' : undefined}>
-          {meta.title}
+        <h3 id={`${id}-title`}>
+          <span class="g-box-title" style={{ '--g-letters': meta.title.length }}>{meta.title}</span>
           {isForTwo(meta) && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}
         </h3>
         <span class="g-badges" aria-hidden="true">

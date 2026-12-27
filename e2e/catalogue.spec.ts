@@ -123,6 +123,25 @@ test.describe('catalogue on a phone', () => {
     await page.screenshot({ path: 'e2e-output/screenshots/game-page-phone-dark.png' });
   });
 
+  test('long titles keep the first shelf in place and its first game in view', async ({ page }) => {
+    await page.goto('./');
+    await allBoxes(page);
+    await page.evaluate(() => document.fonts.ready);
+    const shelf = page.locator('.shelf .g-niche').first();
+    const first = shelf.locator('a.card').first();
+    const before = await shelf.boundingBox();
+    const title = first.locator('.g-box-title');
+    for (const name of ['Un titre qui pourrait prendre beaucoup plus de deux lignes sur sa boîte', 'Labyrinthe'.repeat(12)]) {
+      await title.evaluate((label, name) => {
+        label.textContent = name;
+        label.style.setProperty('--g-letters', String(name.length));
+      }, name);
+      await expect(first).toHaveAccessibleName(name);
+      await expect(first).toBeInViewport({ ratio: 1 });
+      expect(await shelf.boundingBox()).toEqual(before);
+    }
+  });
+
   test('puts the games of an age first in one touch, hides none, and comes back to all of them in one touch', async ({ page }) => {
     // By its source, not by what the page shows: a row that is lost must fail here.
     test.skip(!existsSync('src/shell/catalogue/AgeChoice.tsx'), 'this version has no ages');
@@ -429,9 +448,8 @@ test.describe('catalogue on a desktop', () => {
     const search = page.getByRole('searchbox', { name: 'Rechercher' });
     await expect(search).toBeFocused();
     await search.fill('MEMOIRE');
-    await expect(titles(page)).toHaveCount(2);
-    await expect(titles(page).filter({ hasText: /^(Écho|Paires)$/ })).toHaveCount(2);
-    await expect(page.locator('.count')).toHaveText('2 jeux');
+    await expect(titles(page)).toHaveText(['Écho', 'Le labyrinthe de mémoire', 'Paires']);
+    await expect(page.locator('.count')).toHaveText('3 jeux');
     await search.fill('zzz');
     await expect(page.locator('.count')).toHaveText('Aucun jeu trouvé');
     await page.getByRole('button', { name: 'Voir tous les jeux' }).press('Enter');

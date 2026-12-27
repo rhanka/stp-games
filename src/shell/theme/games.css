@@ -627,7 +627,8 @@
 .g-box {
   position: relative;
   display: grid;
-  grid-template-rows: 9.5rem minmax(2.5rem, auto);
+  /* Keep the same height as the empty boxes that reserve the shelf before the cards arrive. */
+  grid-template: 9.5rem 2.5rem / minmax(0, 1fr);
   width: 8.75rem;
   overflow: hidden;
   border-radius: var(--st-semantic-game-radius-piece, .5rem);
@@ -671,6 +672,20 @@
   margin: 0;
   padding: .125rem .5rem .125rem .625rem;
   font: 400 1.0625rem/1.125rem var(--st-semantic-game-font-display);
+}
+
+.g-box-title {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: clamp(.75rem, var(--g-title-space, 18rem) / var(--g-letters, 1), 1.0625rem);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.g-box-title:has(+ .g-two) {
+  --g-title-space: 13rem;
 }
 
 .g-box h3 > svg {
