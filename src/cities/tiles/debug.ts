@@ -5,14 +5,15 @@ import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
-import { TODAY } from '../themes/today';
 import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
+import { LOOKS, type Look } from './look';
 import { PlainTileSource, TileStream, type Quality } from './stream';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector<HTMLOutputElement>('#status')!;
 const mode = document.querySelector<HTMLSelectElement>('#mode')!;
 const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
+const themeSelect = document.querySelector<HTMLSelectElement>('#theme')!;
 const gl = canvas.getContext('webgl2', { depth: true, antialias: true, alpha: false });
 const radians = Math.PI / 180;
 const initial = [2.33316, 48.86865, 343, -1] as const;
@@ -54,7 +55,12 @@ function start(gl: WebGL2RenderingContext) {
   const quality = () => qualitySelect.value as Quality;
   const preset = query.get('quality');
   if (preset === 'medium' || preset === 'low') qualitySelect.value = preset;
-  const look: SceneLook = { mood: TODAY.mood, whole: true, fog: fog[quality()] };
+  const lookPreset = query.get('look');
+  if (lookPreset === 'cyberpunk' || lookPreset === '1900') themeSelect.value = lookPreset;
+  const looks = Object.fromEntries(Object.entries(LOOKS).map(([name, theme]) => [
+    name, { mood: theme.mood, whole: true, fog: fog[quality()] } satisfies SceneLook,
+  ]));
+  const nightFog = (level: Quality): NonNullable<SceneLook['fog']> => ({ ...fog[level], color: [0.09, 0.054, 0.14, 1] });
   const init = { view: eye.area, theme: testTheme, reducedMotion: true };
   const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
   const scene = new Scene(init);
@@ -116,10 +122,12 @@ function start(gl: WebGL2RenderingContext) {
     scene.height = height;
     place.scale = ratio;
     const driving = mode.value === 'Drive';
+    const name = themeSelect.value as Look;
+    const theme = LOOKS[name], look = looks[name];
     perspective(eye.projection, (driving ? 62 : 54) * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(camera.yaw), lookZ: -Math.cos(camera.yaw),
-      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), TODAY);
+      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), theme);
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());
@@ -129,10 +137,10 @@ function start(gl: WebGL2RenderingContext) {
       slots.set(key, slot);
       taken.add(slot);
     }
-    look.fog = fog[quality()];
+    look.fog = theme.night ? nightFog(quality()) : fog[quality()];
     const painted = renderer.record((s) => {
       scene.begin(views, look);
-      s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [0.62, 0.59, 0.54, 1], 0);
+      s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [...theme.road.pavement[0], 1], 0);
       for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
     }, testTheme, true);
     if (painted) {

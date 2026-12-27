@@ -38,6 +38,7 @@ interface Entry {
   warm: boolean;
   tile?: Tile;
   base?: Model;
+  baseTheme?: string;
   detail?: { model: Model; key: string };
   loading?: true;
   retry?: number;
@@ -86,7 +87,6 @@ export class PlainTileSource implements TileSource {
 export class TileStream {
   private readonly entries: Entry[];
   private reading = 0;
-  private currentTheme?: string;
   private lastFailure = '';
   readonly loads: number[] = [];
   readonly bakes: number[] = [];
@@ -98,10 +98,8 @@ export class TileStream {
 
   update(eye: Eye, quality: Quality, theme: Theme) {
     const { reach, near, detail } = VIEWS[quality];
-    const themeChanged = theme.id !== this.currentTheme;
-    this.currentTheme = theme.id;
     const focus: Point = [Math.floor(eye.x / BAND) * BAND + BAND / 2, Math.floor(eye.z / BAND) * BAND + BAND / 2];
-    const focusKey = `${detail}:${focus.join(',')}`;
+    const focusKey = `${theme.id}:${detail}:${focus.join(',')}`;
 
     for (const entry of this.entries) {
       const { distance, visible } = visibility(entry.bounds, eye);
@@ -110,10 +108,6 @@ export class TileStream {
       entry.warm = entry.visible || distance <= PRELOAD;
       if (distance > reach + PRELOAD) {
         entry.tile = undefined;
-        entry.base = undefined;
-        entry.detail = undefined;
-      }
-      if (themeChanged) {
         entry.base = undefined;
         entry.detail = undefined;
       }
@@ -126,9 +120,13 @@ export class TileStream {
     }
 
     // At most one model is built per frame. Ground and masses arrive before ornaments.
-    const missing = wanted.find((entry) => entry.tile && !entry.base && (entry.visible || entry.distance < 40));
+    const missing = wanted.find((entry) => entry.tile && (!entry.base || entry.baseTheme !== theme.id) && (entry.visible || entry.distance < 40));
     const richer = wanted.find((entry) => entry.base && entry.distance < near && entry.detail?.key !== focusKey);
-    if (missing) missing.base = this.bake(missing.tile!, theme, 0);
+    if (missing) {
+      missing.base = this.bake(missing.tile!, theme, 0);
+      missing.baseTheme = theme.id;
+      missing.detail = undefined;
+    }
     else if (richer) richer.detail = { key: focusKey, model: this.bake(richer.tile!, theme, detail, focus) };
 
     const visible = wanted.filter((entry) => entry.visible);
@@ -152,7 +150,7 @@ export class TileStream {
     return {
       models: chosen.map(({ entry, model }) => ({ key: entry.key, model })),
       visible: visible.length,
-      ready: visible.every((entry) => entry.base && (entry.distance >= near || entry.detail?.key === focusKey)),
+      ready: visible.every((entry) => entry.base && entry.baseTheme === theme.id && (entry.distance >= near || entry.detail?.key === focusKey)),
       loading: this.reading,
       failures: wanted.filter(({ retry }) => retry !== undefined).length,
       lastFailure: this.lastFailure,

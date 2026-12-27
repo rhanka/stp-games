@@ -1,4 +1,5 @@
 import { chance, dim, hex, mix, pick, type Mason, type Paint, type V } from '../mason';
+import { widthOf, write } from '../letters';
 import type { Theme } from '../theme';
 import type { Point } from './grid';
 import { area, distance, inRing, offset, segmentDistance, toward } from './plan';
@@ -83,6 +84,21 @@ function facade(
   const storeys = Math.max(0, Math.floor((high - ground + 0.4) / 3.14));
   const glass = pick(theme.glass, chance(id, side));
   const shop = length > 3.5 && chance(id, side, 31) < 0.47;
+  if (theme.night && shop && length > 6) {
+    const color = pick(theme.signs.paints, chance(id, side, 19));
+    const span = Math.min(4.2, length * 0.45);
+    const middle = length / 2;
+    m.use('satin');
+    face(hex(0x242137), middle - span / 2, middle + span / 2, 3.48, 4.10, 0.125);
+    m.use('enamel', theme.signs.glow);
+    face(color, middle - span / 2, middle + span / 2, 3.48, 3.54, 0.15);
+    if (detail > 1) {
+      const word = pick(['CAFÉ', 'BAR', 'HÔTEL', 'NUIT'], chance(id, side, 47));
+      const size = 0.38;
+      const start = middle + widthOf(word, size) / 2;
+      write(m, word, size, 0.036, color, out, (x, y) => point(start - x, 3.62 + y, 0.18));
+    }
+  }
   for (let i = 0; i < count; i++) {
     const center = (i + 0.5) * bay, left = center - half, right = center + half;
     const base = shop ? 0.54 : 0.28;
