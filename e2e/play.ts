@@ -25,6 +25,8 @@ export interface FullRound {
   start(): Promise<void>;
   /** Taps the canvas, or throws: it never touches anything else. Positions go from 0 to 1, from the top left corner. */
   tap(x: number, y: number): Promise<void>;
+  /** Holds a touch on the canvas while the script advances the round. */
+  hold(x: number, y: number, whileHeld: () => Promise<void>): Promise<void>;
   /** Swipes across the middle of the canvas, or throws. */
   swipe(direction: Direction): Promise<void>;
   /**

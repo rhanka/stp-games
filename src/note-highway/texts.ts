@@ -12,10 +12,15 @@ export const fr = {
   miss: 'Manquée',
   wrong: 'Essaie la note éclairée',
   waiting: 'À toi de jouer',
+  resumeHold: 'Reprends la note tenue',
+  scoreRule: 'Chaque touche ou corde jouée par erreur coûte un point.',
   hits: (count: number) => `Justes ${formatNumber(count)}`,
   misses: (count: number) => `Manquées ${formatNumber(count)}`,
+  errors: (count: number) => `Erreurs ${formatNumber(count)}`,
   progress: (percent: number) => `${formatNumber(percent)} %`,
-  result: (hits: number, total: number) => `${formatNumber(hits)} notes justes sur ${formatNumber(total)}.`,
+  result: (hits: number, total: number, wrongs: number, score: number) =>
+    `${formatNumber(hits)} ${hits < 2 ? 'note juste' : 'notes justes'} sur ${formatNumber(total)}.`
+    + (wrongs ? ` ${formatNumber(wrongs)} ${wrongs === 1 ? 'erreur' : 'erreurs'} de frappe. ${formatNumber(score)} ${score < 2 ? 'point' : 'points'}.` : ''),
   keyRule: 'Au clavier : flèches pour choisir, espace pour jouer.',
   learnRule: 'En mode Apprendre, la mélodie attend que tu joues la bonne note.',
   pitches: ['Do', 'Do♯', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'],
@@ -42,10 +47,15 @@ export const en: typeof fr = {
   miss: 'Missed',
   wrong: 'Try the lit note',
   waiting: 'Your turn',
+  resumeHold: 'Hold the note again',
+  scoreRule: 'Each wrong key or string costs one point.',
   hits: (count) => `Hits ${formatNumber(count)}`,
   misses: (count) => `Misses ${formatNumber(count)}`,
+  errors: (count) => `Errors ${formatNumber(count)}`,
   progress: (percent) => `${formatNumber(percent)}%`,
-  result: (hits, total) => `${formatNumber(hits)} of ${formatNumber(total)} notes hit.`,
+  result: (hits, total, wrongs, score) =>
+    `${formatNumber(hits)} of ${formatNumber(total)} ${total === 1 ? 'note' : 'notes'} hit.`
+    + (wrongs ? ` ${formatNumber(wrongs)} wrong ${wrongs === 1 ? 'tap' : 'taps'}. ${formatNumber(score)} ${score === 1 ? 'point' : 'points'}.` : ''),
   keyRule: 'On a keyboard: arrows to choose, space to play.',
   learnRule: 'In Learn mode, the tune waits for you to play the right note.',
   pitches: ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'],

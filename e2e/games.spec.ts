@@ -5,7 +5,7 @@ import { keyOf as imageKey } from '../src/shell/image';
 import { ids, KEPT, played as lists, runsOnce } from './catalogue';
 import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { drafts, fullRounds, keyRounds, otherViews, phone, roundOf, shortHolds } from './games';
+import { afterRounds, drafts, fullRounds, keyRounds, otherViews, phone, roundOf, shortHolds } from './games';
 import { TEST_LIMIT } from './pace';
 import { drawnShare } from './pixels';
 import type { ShortHold } from './play';
@@ -77,7 +77,8 @@ for (const device of ['phone', 'desktop'] as const) {
   test.describe(device, () => {
     test.use(devices[device]);
     for (const id of played) {
-      test(id, async ({ page }) => playable(new Driver(page, device, id), device === 'phone' ? shortHolds.get(id) : undefined));
+      const held = shortHolds.get(id);
+      test(id, async ({ page }) => playable(new Driver(page, device, id), device === 'phone' && held?.before !== undefined ? held : undefined));
     }
     for (const id of played) {
       for (const label of otherViews.get(id) ?? []) {
@@ -142,6 +143,7 @@ test.describe('full round', () => {
       await play(roundOf(page, driver));
       await driver.expectEnded();
       await driver.screenshot('end');
+      await afterRounds.get(id)?.(page);
     });
   }
 });
