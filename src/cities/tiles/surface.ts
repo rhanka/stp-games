@@ -26,7 +26,7 @@ export function surface(
   sets: readonly (readonly Shape[])[], [west, north, east, south]: Bounds,
   kindOf: (winding: readonly number[]) => number,
   top: (kind: number, a: Point, b: Point, c: Point, d: Point) => void,
-  curb?: (a: Point, b: Point, side: number) => void,
+  curb?: (a: Point, b: Point, side: number, inner?: readonly [Point, Point]) => void,
 ): void {
   const edges: Edge[] = [];
   const vertical: { x: number; a: number; b: number }[] = [];
@@ -67,11 +67,12 @@ export function surface(
   order.set(s, -2);
   const clamp = (z: number) => Math.max(north, Math.min(south, z));
   const finish = ({ left, right, north: a, south: b, kind }: Strip) => {
-    top(kind, [left, clamp(zAt(a, left))], [right, clamp(zAt(a, right))],
-      [right, clamp(zAt(b, right))], [left, clamp(zAt(b, left))]);
+    const nw: Point = [left, clamp(zAt(a, left))], ne: Point = [right, clamp(zAt(a, right))];
+    const sw: Point = [left, clamp(zAt(b, left))], se: Point = [right, clamp(zAt(b, right))];
+    top(kind, nw, ne, se, sw);
     if (curb && kind === 1) {
-      if (a !== n) curb([left, clamp(zAt(a, left))], [right, clamp(zAt(a, right))], 1);
-      if (b !== s) curb([left, clamp(zAt(b, left))], [right, clamp(zAt(b, right))], -1);
+      if (a !== n) curb(nw, ne, 1, [sw, se]);
+      if (b !== s) curb(sw, se, -1, [nw, ne]);
     }
   };
   let before = new Map<string, Strip>();

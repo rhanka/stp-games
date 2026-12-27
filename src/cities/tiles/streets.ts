@@ -1,7 +1,7 @@
 import type { Bounds, Point } from './grid';
-import { dim, hex, type Mason, type Paint, type V } from '../mason';
+import { chance, dim, hex, type Mason, type Paint, type V } from '../mason';
 import type { Theme } from '../theme';
-import { boundsOf, distance, expand, offset, segmentDistance, toward } from './plan';
+import { boundsOf, distance, expand, inRing, offset, segmentDistance, toward } from './plan';
 import { contains, intersects } from './grid';
 import { circle, clampBounds, clip, rectangle, surface } from './surface';
 import { roadWidth, toWorld, worldBounds, type Shape, type Tile } from './tile';
@@ -47,7 +47,7 @@ function ribbon(segments: readonly StreetSegment[], bounds: Bounds, outer: boole
   const out: Shape[] = [];
   const caps = new Map<string, { p: Point; radius: number }>();
   for (const { a, b, width } of segments) {
-    const radius = width / 2 + (outer ? Math.min(5.5, 1.6 + width * 0.21) : 0);
+    const radius = width / 2 + (outer ? pavementWidth(width) : 0);
     if (!intersects(expand(boundsOf([a, b]), radius), bounds)) continue;
     out.push([rectangle(a, b, radius)]);
     for (const p of [a, b]) {
@@ -61,6 +61,8 @@ function ribbon(segments: readonly StreetSegment[], bounds: Bounds, outer: boole
   return out;
 }
 
+const pavementWidth = (width: number) => Math.min(5.5, 1.6 + width * 0.21);
+
 const paleStone = hex(0xbab2a4);
 export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
   const bounds = worldBounds(tile.xyz);
@@ -68,7 +70,8 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
   const surfaceColor = theme.night ? dim(theme.road.pavement[0], 0.82) : paleStone;
   const [asphalt, roadMaterial] = theme.road.coat;
   const [pavement, pavementMaterial] = theme.road.pavement;
-  const curbColor = theme.night ? theme.trim : hex(0xbdb8ae);
+  const curbColor = hex(theme.night ? 0x777183 : 0xbdb8ae);
+  const gutter = dim(asphalt, theme.night ? 0.69 : 0.76);
   const road = segments.filter((segment) => !segment.path);
   const path = segments.filter((segment) => segment.path);
   const top = (paint: Paint, y: number, a: Point, b: Point, c: Point, d: Point) =>
@@ -93,14 +96,18 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
       m.use(kind === 1 ? roadMaterial : pavementMaterial);
       top(kind === 1 ? asphalt : pavement, kind === 1 ? ASPHALT : PAVEMENT, a, b, c, d);
     },
-    (a, b, side) => {
+    (a, b, side, inner) => {
       const [dx, dz] = toward(a, b);
       const normal: V = [-dz * side, 0, dx * side];
-      m.use('stone');
+      m.use('matte');
       m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
       if (detail > 0) {
         const rim: Point = [dz * side, -dx * side];
-        flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.13), offset(a, rim, 0.13)], bounds));
+        flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.15), offset(a, rim, 0.15)], bounds));
+        if (inner) {
+          const edge = (p: Point, q: Point): Point => [p[0], p[1] + Math.sign(q[1] - p[1]) * Math.min(distance(p, q), 0.24 / Math.max(0.1, Math.abs(dx)))];
+          flat(m, gutter, ASPHALT + 0.001, [a, b, edge(b, inner[1]), edge(a, inner[0])]);
+        }
       }
     });
 
@@ -162,6 +169,41 @@ export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail,
       m.turn(hex(theme.night ? 0xffbd70 : 0xe1d4b7), base, [[0.16, 3.56], [0.22, 3.9]], 4);
       m.use('satin');
       m.turn(iron, base, [[0.25, 3.9], [0.16, 4.02], [0.045, 4.13], [0, 4.22]], 5);
+    }
+  }
+}
+
+/** Infer a planting row only where the recorded carriageway leaves a wide pavement. */
+export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
+  const bounds = expand(worldBounds(tile.xyz), -2.7);
+  const roads = segments.filter(({ path }) => !path);
+  const footprint = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
+  const crossings = tile.crossings.map(([p]) => toWorld(tile, p));
+  const trees: Point[] = [];
+  for (const segment of roads) {
+    const { a, b, width, from, length, whole, name } = segment;
+    const boulevard = name?.startsWith('Boulevard ');
+    const avenue = name?.startsWith('Avenue ') && name !== "Avenue de l'Opéra"; // Keep the historic view corridor open.
+    if ((!avenue && !boulevard) || pavementWidth(width) < 3.8 || whole < 29) continue;
+    const way = toward(a, b);
+    for (const side of [-1, 1]) {
+      const stagger = side < 0 ? 0 : 8;
+      for (let d = Math.ceil((Math.max(from + 2, 8) - stagger) / 17) * 17 + stagger;
+        d < Math.min(whole - 8, from + length - 2); d += 17) {
+        const p = offset(offset(a, way, d - from), [way[1], -way[0]], (width / 2 + 1.55) * side);
+        if (!contains(p, bounds) || crossings.some((q) => distance(p, q) < 5) || trees.some((q) => distance(p, q) < 7)) continue;
+        if (roads.some((other) => other !== segment && segmentDistance(p, other.a, other.b) < other.width / 2 + 1.2)) continue;
+        if (footprint.some((ring) => inRing(p, ring) || ring.some((q, i) => segmentDistance(p, q, ring[(i + 1) % ring.length]) < 2.85))) continue;
+        trees.push(p);
+        const h = 6.5 + 2.5 * chance(Math.round(d), side, name?.length ?? 0);
+        const base = at(p, PAVEMENT);
+        m.use('matte');
+        m.turn(hex(0x64594a), base, [[0.17, 0], [0.10, h * 0.68]], 4);
+        m.use('leaf');
+        const leaf = hex(theme.night ? 0x3b5262 : theme.year === 1900 ? 0x687c48 : 0x507141);
+        m.turn((ring, side) => dim(leaf, 0.79 + 0.21 * chance(ring, side, Math.round(d))), base,
+          [[0, h * 0.37], [1.8, h * 0.49], [2.43, h * 0.71], [1.54, h * 0.94], [0, h]], detail === 2 ? 7 : 5);
+      }
     }
   }
 }

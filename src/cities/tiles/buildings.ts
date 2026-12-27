@@ -4,28 +4,13 @@ import type { Theme } from '../theme';
 import type { Point } from './grid';
 import { OPERA_FRONT, OPERA_ROOF, operaFront, operaRoof } from './opera';
 import { area, distance, inRing, offset, segmentDistance, toward } from './plan';
+import { chimneys, dormers, mansard, zincSlope } from './roofs';
 import { at, type Detail, type StreetSegment } from './streets';
 import { polygonRoof } from './surface';
 import { toWorld, type Building, type Tile } from './tile';
 
 const UP: V = [0, 1, 0];
 const DOWN: V = [0, -1, 0];
-
-function inset(ring: readonly Point[], amount: number): Point[] {
-  return ring.map((p, i) => {
-    const [ax, az] = toward(ring[(i + ring.length - 1) % ring.length], p);
-    const [bx, bz] = toward(p, ring[(i + 1) % ring.length]);
-    const join: Point = [-az - bz, ax + bx];
-    return offset(p, join, amount / Math.max(0.55, 1 + ax * bx + az * bz));
-  });
-}
-
-function convex(ring: readonly Point[]): boolean {
-  return ring.every((a, i) => {
-    const b = ring[(i + 1) % ring.length], c = ring[(i + 2) % ring.length];
-    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) >= -0.002;
-  });
-}
 
 export function identity(id: string): number {
   let hash = 0;
@@ -180,10 +165,8 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   }
   const paint = pick(theme.walls, chance(id, 5));
   const zinc = pick(theme.roof.paints, chance(id, 7));
-  const ridge = inset(ring, 1.7);
-  const roof = height > 8 && rings.length === 1 && convex(ring) && convex(ridge) && area(ridge) > area(ring) * 0.16 &&
-    area(ridge) < area(ring) * 0.82;
-  const eaves = height - (roof ? Math.min(2.7, height * 0.14) : 0);
+  const roof = building.id === OPERA_FRONT ? undefined : mansard(rings, height);
+  const eaves = roof?.eaves ?? height;
   for (const outline of rings) {
     outline.forEach((a, i) => {
       const j = (i + 1) % outline.length;
@@ -197,15 +180,16 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       if (street) front.shop = eaves >= 4.6 && length > 3.4 && chance(id, i, 31) < 0.75;
       facade(m, theme, front, street ? spend(front, far) : 0);
       if (roof && outline === ring) {
-        m.use(theme.roof.material);
-        m.face(zinc, UP, at(a, eaves), at(b, eaves), at(ridge[j], height), at(ridge[i], height));
+        zincSlope(m, zinc, ring, roof, i, height);
+        if (frontage(a, b, road)) dormers(m, theme, zinc, ring, roof, i);
       }
     });
   }
   m.use(theme.roof.material);
-  polygonRoof(roof ? [ridge] : rings, (a, b, c, d) => {
+  polygonRoof(roof ? [roof.ridge] : rings, (a, b, c, d) => {
     m.face(dim(zinc, 0.93), UP, at(a, height), at(b, height), at(c, height), at(d, height));
   });
+  if (roof) chimneys(m, theme, roof.ridge, height);
   if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 
