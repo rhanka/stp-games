@@ -12,9 +12,10 @@ import { createRecordingRenderer, createTestContext, STEP } from '../src/core/te
 import { dailySeed, encodeSave, gridTopo, LEVELS, type EdgeState, type LevelId } from '../src/games/la-cloture-du-pre/rules';
 import { INSTANCE_FLOATS } from '../src/gl3d/scene';
 import { RecordingRenderer3D } from '../src/gl3d/testing';
-import { tested } from './catalogue';
 
 const ROUNDS = 12;
+/** The alphabetical cut nearest half the measured time of the original hand suite. */
+export const LAST_GAME_IN_PART_ONE = 'les-veilleuses';
 /** Gestures of a round that has no end before. */
 const GESTURES = 400;
 /** The drawings are compared for one gesture in so many, at each of its moments, and the words for every one: a drawing takes longer than the rest. */
@@ -42,8 +43,6 @@ async function load(id: string): Promise<GameModule> {
   for (const value of [...values, ...(skins?.only ?? [])]) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
   return withParts(module, (value) => loaded.get(value));
 }
-const modules = new Map<string, GameModule>();
-for (const id of tested) modules.set(id, await load(id));
 
 /** The options by default, then each other choice alone. */
 const waysOf = ({ meta: { options = [] } }: GameModule): Record<string, string>[] => [
@@ -249,43 +248,61 @@ function listenToErrors() {
  * for its answer, which goes on during the round, made the same test last 1 s on one day and 38 s on another.
  */
 const DAY = new Date('2026-12-23T12:00:00Z');
-beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: DAY }));
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-describe.each(tested)('%s goes on when a finger leaves after a key', (id) => {
-  const module = modules.get(id)!;
-  const ways = waysOf(module);
-  const ends: string[] = [];
-  // A test for each round, with its own time: all is computed here, nothing is waited for, and a dozen rounds under one limit measured how busy the machine was.
-  test.each(Array.from({ length: Math.max(ROUNDS, ways.length) }, (_, index) => index + 1))('round %i', (seed) => {
-    const errors = listenToErrors();
-    const { phase, acted } = play(module, seed, ways[(seed - 1) % ways.length]);
-    ends.push(phase);
-    expect(errors).toEqual([]);
-    expect(acted, 'the finger has played after the key').toBeNull();
-    expect(phase).not.toBe('failed');
-  }, TIME);
-  if (!NO_END_BY_CHANCE.includes(id)) test('one of them came to its end', () => expect(ends, 'no round came to its end').toContain('ended'));
-});
 
 /** Two sides that play in turn, or more. */
 const hasSides = (module: GameModule) => waysOf(module).some((options) => module.create(createTestContext({ meta: module.meta, options })).turn !== undefined);
 /** All play together, with no side. Their own test says that a late finger plays nothing: a game is added here only with that test. */
 const TOGETHER = ['avant-la-pluie', 'le-palet-glissant'];
-const sided = tested.filter((id) => modules.get(id)!.meta.players !== 1 && !TOGETHER.includes(id));
-test('finds the sides of every game for two or more', () => {
-  expect(sided.filter((id) => !hasSides(modules.get(id)!))).toEqual([]);
-  expect(TOGETHER.filter((id) => tested.includes(id) && hasSides(modules.get(id)!))).toEqual([]);
-});
-test.each(sided)('%s forgets a finger that was down before the turn has changed', (id) => {
-  const module = modules.get(id)!;
-  const errors = listenToErrors();
-  const ways = waysOf(module).flatMap((way) => ('vue' in way ? [] : [{ ...way, vue: '2d' }, { ...way, vue: '3d' }]));
-  const rounds = Array.from({ length: Math.max(ROUNDS, ways.length) }, (_, seed) => takeTurns(module, seed + 1, ways[seed % ways.length]));
-  expect(errors).toEqual([]);
-  expect(rounds.flatMap(({ acted }) => acted ?? [])).toEqual([]);
-  expect(rounds.reduce((sum, { late }) => sum + late, 0), 'no finger was late').toBeGreaterThan(0);
-}, TIME);
+const hasOpponents = (id: string, module: GameModule) => module.meta.players !== 1 && !TOGETHER.includes(id);
+
+/** Register the same per-game cases for one part. The first part also checks the catalogue-wide sides assertion. */
+export async function testHands(games: readonly string[], allGames?: readonly string[]) {
+  const modules = new Map<string, GameModule>();
+  for (const id of allGames ?? games) modules.set(id, await load(id));
+
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: DAY }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  // TEST_GAMES can leave this part empty.
+  if (!allGames && games.length === 0) {
+    test.skip('no selected games in this part', () => {});
+    return;
+  }
+
+  describe.each(games)('%s goes on when a finger leaves after a key', (id) => {
+    const module = modules.get(id)!;
+    const ways = waysOf(module);
+    const ends: string[] = [];
+    // A test for each round, with its own time: all is computed here, nothing is waited for, and a dozen rounds under one limit measured how busy the machine was.
+    test.each(Array.from({ length: Math.max(ROUNDS, ways.length) }, (_, index) => index + 1))('round %i', (seed) => {
+      const errors = listenToErrors();
+      const { phase, acted } = play(module, seed, ways[(seed - 1) % ways.length]);
+      ends.push(phase);
+      expect(errors).toEqual([]);
+      expect(acted, 'the finger has played after the key').toBeNull();
+      expect(phase).not.toBe('failed');
+    }, TIME);
+    if (!NO_END_BY_CHANCE.includes(id)) test('one of them came to its end', () => expect(ends, 'no round came to its end').toContain('ended'));
+  });
+
+  if (allGames) {
+    test('finds the sides of every game for two or more', () => {
+      expect(allGames.filter((id) => hasOpponents(id, modules.get(id)!) && !hasSides(modules.get(id)!))).toEqual([]);
+      expect(TOGETHER.filter((id) => allGames.includes(id) && hasSides(modules.get(id)!))).toEqual([]);
+    });
+  }
+
+  const sided = games.filter((id) => hasOpponents(id, modules.get(id)!));
+  test.each(sided)('%s forgets a finger that was down before the turn has changed', (id) => {
+    const module = modules.get(id)!;
+    const errors = listenToErrors();
+    const ways = waysOf(module).flatMap((way) => ('vue' in way ? [] : [{ ...way, vue: '2d' }, { ...way, vue: '3d' }]));
+    const rounds = Array.from({ length: Math.max(ROUNDS, ways.length) }, (_, seed) => takeTurns(module, seed + 1, ways[seed % ways.length]));
+    expect(errors).toEqual([]);
+    expect(rounds.flatMap(({ acted }) => acted ?? [])).toEqual([]);
+    expect(rounds.reduce((sum, { late }) => sum + late, 0), 'no finger was late').toBeGreaterThan(0);
+  }, TIME);
+}

@@ -44,7 +44,7 @@ In a pull request:
 The films and the [ergonomics checker](ERGONOMICS.md) take over half of the time of a game, and only report. In a pull request they are made for the games whose own files change and, when a shared file changes, for the games of `REPRESENTATIVES` that
 use it. A run of every game makes them all. The check, the checker and the films of a game, and its two views, can be in different jobs: `play (…)` checks games, `short (…)` gives the short check and `look (…)` only reports.
 
-One witness, `WITNESS`, is played whole in every case, and its job runs once the tests of the shell itself: catalogue, loading, sound, ratings, educational mode.
+One witness, `WITNESS`, is played whole in every case. Separate `once (…)` jobs run the tests of the shell itself: catalogue, loading, sound, ratings, educational mode.
 Who uses a file is read from the imports (`e2e/graph.ts`), never from a list: a new game or a new file needs no edit. An import of types alone does not count, since nothing is left of it in the browser. `e2e/graph.unit.ts` compares
 the graph with the imports that the bundler follows, and with the files that the build reads to make up the cards of each language. The uses before the change and after it count together (`e2e/changes.ts`). The summary of the job `plan` gives the reason of each choice.
 
@@ -57,9 +57,9 @@ What is proved where:
 | CI on `main`, every day and on demand | all | all, whole |
 | Release | by the run of its pull request for the same tree, when it ran the unit tests of every game that changed since the last published version; or all, by itself | by that run, what the table above asks for since the last published version; without such a proof, all, whole; always one game from the archive ([RELEASE.md](RELEASE.md)) |
 
-The unit tests of a game are those of its directory, with its cases in `e2e/hands.unit.ts` and `e2e/plays.unit.ts`. They run when a file that they use changes, through any import (`e2e/units.ts`), and for every game when the change is in what goes
+The unit tests of a game are those of its directory, with its cases in `e2e/hands-*.unit.ts` and `e2e/plays.unit.ts`. They run when a file that they use changes, through any import (`e2e/units.ts`), and for every game when the change is in what goes
 through all of them, a dependency, a configuration, what chooses or a file that the graph does not reach. `TEST_GAMES=serpent npm run check` does the same on a computer.
-In CI, the job `check` makes the types and the build, and three jobs `units (…)` share the unit tests: together they are `npm run check`. In run 51442079434, where one job did it all, the tests took 299 s of its 305. Three parts, dealt by the names of the files, take about 100 s each by the times of that run: this is computed, not measured. More parts would not end sooner: `e2e/hands.unit.ts` alone takes 86 s.
+In CI and in a release that needs its own checks, five jobs `units (…)` share the unit tests by file. The sequencer in `e2e/unit-sequencer.ts` balances them using observed file times, and gives new files a default cost of 3 s. The hand tests are divided by game between two files so they can run in separate parts. The job `check` makes the types and the build. Together these jobs are `npm run check`.
 
 A proof too long for every run waits for `process.env.WHOLE`, in a test file of its game that can end in eight minutes on a runner: `gh workflow run ci.yml --ref <branch> -f games=<ids> -f whole=true` finds these files, runs them in eight jobs at most (`e2e/whole.ts`) and says the time of each. With more than eight files, those of one job share its 510 s: a job runs three at once on a usual runner of four cores, so 24 files can each take that time, and with more some must be shorter.
 A file that does not end, does not run or runs no test is red, and so is the run when one of the games asked for has no such file. Nothing else starts these jobs, and the status `browser` does not say how they ended: look at the run.
@@ -142,20 +142,21 @@ A unit test computes the sums below from them, and fails when this page does not
 | --- | --- | --- |
 | Game check, per view: phone, desktop | 18 + 11 | 31 + 19 |
 | The same for a 3D view, on top | | 19 + 9 |
-| Short check, per view: flat, 3D | | 22, 30: an estimate, not timed in the CI yet |
+| Short check, per view: flat, 3D | | 22, 30: an estimate, on the same scale as the game check |
 | Full round, for a game with a script | 8 to 16 | 20 |
 | Longer full round | | `round` in `src/games/<id>/checks.json` |
 | Ergonomics checker, per view | 55 | 80, and 5 more in 3D |
 | Film, per view: phone, desktop, smallest | 41 + 25 + 18 | 60 + 50 + 25 |
 | Longer film on the two touch screens, for a game with a script | | 30 |
-| Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | 175 | 220 |
+| Tests needed once: catalogue, first tap, loading, sound, voice, ratings, educational mode, debugger, languages of the pages, a board that turns | | 302 and 235, the computed times of the two jobs |
 | Also for each game, whole or by the short check: the first words of a round, per language, on the smallest screen | | 5 |
 | Places of a story, per language, in a job apart from its check: each place, the full bag, its second file | 26 | 45, 15, 25: the last one is an estimate |
 | Installation, build, browser | 25 | 50 |
 | First and last job | 25 | 60, estimated for a large sheet |
 
 Measured in the CI runs 51196232278 (every step, 16 games), 51198079241, 51199920886, 51203003122 and 51203292249 (game check of 16 games in one job).
-The tests needed once: runs 51396150289 and 51362771675; the first words of the games: runs 51398758220 and 51401242198, where one job had them all.
+The tests needed once use per-test means from runs 52099016710 and 52126590411. In run 52126590411 the short check took 41 s in 2D and 28 s in 3D for each test, on the slower runners of today, and the first words 4 to 8 s.
+The game check above was measured on faster runners: the values of both are to be measured again together, never one alone.
 The places of the stories: run 51646226483. `E2E_GAMES=bac-endormi` leaves them out, and `E2E_GAMES=bac-endormi,bac-endormi:fr,bac-endormi:en` has them.
 A slow runner takes 1.6 times as long (36 s against 23, runs 51181087084 and 51179885993). A film and an ergonomics checker stop by themselves after 150 s, so they count for 160 s at most there.
 
@@ -163,7 +164,7 @@ A game whose full round is longer than usual says so in its own directory, in `c
 number comes from; replace an estimate after the first run. A round longer than that gives a warning in the run, and no failure. Its film stops the script after 70 s and its ergonomics checker stops after 150 s, and the sums count both in full: past them, both report the end as not
 covered. A game whose 3D view keeps a still picture on a slow device (`FluidRenderer`, [3D_GAMES.md](3D_GAMES.md)) says `"kept": { "seconds": 60, "from": "…" }` in the same file: its pixels are then read at every step, in two tests of that length.
 A script that raises its time limit without saying how long it is counts for 200 s.
-The tests needed once run in the job of the witness, Sudoku: one view and a short round, since every pull request plays it. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`.
+The tests needed once have their own jobs in CI and in a release without a proof. Each spec stays in one job. A new `e2e/*.spec.ts` joins them without any edit, and counts for 30 s until its times are in `ONCE`. The witness, Sudoku, runs its game check in a game job.
 
 A step lasts at most half of the sum of its tests, plus half of the longest one. For five games with one view, the largest job of a full run,
 check, ergonomics and film take 165.5 + 240 + 367.5 = 773 s.
@@ -172,11 +173,11 @@ The times below are computed from the costs above, not measured:
 
 | Run | Games | Jobs | Tests of the longest job | On a slow runner | Whole run |
 | --- | --- | --- | --- | --- | --- |
-| Pull request, one game | 2 | 3 | 166 s | 266 s | 4.6 min |
-| Pull request, one game with a 3D view and a script | 2 | 5 | 166 s | 266 s | 4.6 min |
-| Every game, one view each | 20 | 24 | 178 s | 285 s | 4.8 min |
-| Every game, one view each | 200 | 40 | 773 s | 1237 s | 14.7 min |
-| Every game, 40 of them with a 3D view, 67 with a script | 200 | 80 | 581 s | 930 s | 21.7 min |
+| Pull request, one game | 2 | 4 | 302 s | 483 s | 6.9 min |
+| Pull request, one game with a 3D view and a script | 2 | 7 | 302 s | 483 s | 6.9 min |
+| Every game, one view each | 20 | 26 | 302 s | 483 s | 6.9 min |
+| Every game, one view each | 200 | 40 | 831 s | 1330 s | 15.7 min |
+| Every game, 40 of them with a 3D view, 67 with a script | 200 | 78 | 592 s | 947 s | 22.4 min |
 
 This page has no figure that changes with each game. These commands print the present ones, jobs, games and seconds; they need Node 22.18 or later, and no installation (the Node of some Linux distributions is built without the reading of TypeScript):
 
@@ -187,17 +188,17 @@ STEPS=check node e2e/plan.ts            # a release without a proof
 BASE=v0.24.5 node e2e/plan.ts           # what changed since that version
 ```
 
-**A change of one game** needs 8 to 10 jobs, two or three of them for the short check of the others, and about 5 minutes: the longest ones are the films of the game and the job of the witness, with the tests run once. This is computed from the times of runs 51409688493 and 51406961855, not measured yet. The merge puts nothing online: a [release](RELEASE.md) does.
+**A change of one game** includes the changed game, the whole check of the witness, the short checks of the other games and the separate shell jobs. The examples in the table count the whole checks, reports and shell jobs. The jobs for the other games' short checks also run in parallel, subject to the same 40-job limit. The merge puts nothing online: a [release](RELEASE.md) does.
 The jobs wait longer when other runs use the places of the account: a run of every game can take all of them.
 
 Not worth a cache or a shared build, from the logs of runs 51208258655 and 51366549659: the build takes 2 s, `npm ci` 3 s with the cache of npm, the download of the browser 3 s. The rest was apt: 10 to 30 s in
 general, but 17 minutes for 22 MB in run 51325255527 and 8 minutes in run 51366549659. It only brought fonts that no page needs and a minor update of Pango: the image of the runner has all the libraries. So `scripts/chromium.sh` downloads
 the browser alone, twice at most, one minute each, starts it, and asks apt only if it does not start.
 
-The whole run is given at the slowest costs seen, on usual runners, with 40 free places, `PARALLEL` in `e2e/cost.ts`; the other jobs wait. An account that runs 20 at once needs about twice as long for the largest runs.
+The whole-run estimates use the costs in the table and 40 free places, `PARALLEL` in `e2e/cost.ts`. An account that runs 20 at once needs about twice as long for the largest runs.
 
-**A run of every game holds in 40 jobs up to 72 games** like those of version 0.2.92, where two in three have a long round. From 74 on, it can have two halves of 40 jobs, up to 145 games:
-`max-parallel` in both workflows makes the second one wait for the first. The films fill the jobs first, three long ones in each. A hundred games take about 31 minutes, and their game check alone, for a release without a proof, about 11.
+**A run of every game holds in 40 jobs at 70 games** like those of version 0.2.92, where two in three have a long round. At 140 games it fits in two groups of up to 40 jobs, including the shell jobs.
+`max-parallel` in both workflows caps the number running at once. The films fill the game jobs first, three long ones in each. At a hundred games, the model gives about 27 minutes for CI and 7 minutes for the release check without a proof.
 The daily run and a change that every game depends on are such runs; a change of one game plays it whole and the others by the short check, in 40 jobs at most. So does a change of common code, up to a hundred games. `cost.unit.ts` fails before a third half is needed: `e2e/proof.ts` reads 100 jobs of a run, no more.
 
 **A run of every game does not hold in ten minutes at two hundred games**: 200 games are 200 x 170 / 2 = 17000 s of work, or 7 minutes for 40 jobs without any

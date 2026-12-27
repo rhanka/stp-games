@@ -9,6 +9,7 @@ import { arrowAt } from './lamps';
 import { ARC, compile, DISC, distance, GATE, SEG, type Solid } from './physics';
 import { createRound } from './rules';
 import { TABLE_NAMES, TABLES, type TableName } from './tables';
+import { playTime } from './testing/playTime';
 import { apart, drawn, DRAWN, loose, onFloor, openScene } from './testing/space';
 import { PARTS, solidView } from './testing/parts';
 import { tell } from './testing/story';
@@ -318,6 +319,7 @@ describe('several balls and the treasure', () => {
 
   it('draws the waiting ball at its place and removes it when freed', () => {
     const { round, view } = open('treasure-island');
+    playTime(round);
     const at = round.waitAt!;
     expect(at).not.toBeNull();
     const waitingCount = () => {

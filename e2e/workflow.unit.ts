@@ -4,9 +4,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { ids } from './catalogue';
+import { ids, onceParts } from './catalogue';
 import { PARALLEL } from './cost';
 import { readUsers } from './graph';
+import { onceNames } from './selection';
 import { LIMIT, RUNNERS } from './whole';
 
 const directory = join(import.meta.dirname, '../.github/workflows');
@@ -154,10 +155,15 @@ test.each([
   ['success', 'success', `${runs}12`, 'skipped', 'failure', 'success', 'skipped', false],
 ])('a release with build %s, proof %s (%s), check %s, units %s, archive %s, browser %s: %s', (build, proof, run, check, units, archive, browser, passes) => {
   const [, script] = /run: \|\n([\s\S]*?)\n {8}env:/.exec(jobsOf(release).get('played')!)!;
-  const results = Object.entries({ build, proof, check, units, archive, browser }).map(([id, result]) => [id, { result, outputs: id === 'proof' && run !== undefined ? { run } : {} }]);
-  const gate = () => execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(Object.fromEntries(results), null, 2), RUNS: runs }, stdio: 'pipe' });
+  const shards = onceNames(onceParts.length).map((name, i) => ({ name, once: String(i + 1) }));
+  const gate = (matrix = shards) => {
+    const outputs = { run, once: String(onceParts.length), shards: JSON.stringify(matrix) };
+    const results = Object.entries({ build, proof, check, units, archive, browser }).map(([id, result]) => [id, { result, outputs: id === 'proof' ? outputs : {} }]);
+    return execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, NEEDS: JSON.stringify(Object.fromEntries(results)), RUNS: runs }, stdio: 'pipe' });
+  };
   if (passes) expect(gate).not.toThrow();
   else expect(gate).toThrow();
+  if (passes && !run) expect(() => gate(shards.slice(1))).toThrow();
 });
 
 test('the lines for the host come first in the notes, as data; without them, no release', () => {
@@ -216,8 +222,9 @@ test('no workflow puts an expression inside a command', () => {
 
 test('a job of CI runs the parts that have something to play, and no other', () => {
   const play = jobs.get('play')!;
-  for (const [name, value] of Object.entries({ GAMES: 'games', SHORT: 'short', ERGONOMICS: 'ergonomics', FILMS: 'films' })) expect(play).toContain(`E2E_${name}: \${{ matrix.${value} }}\n`);
-  expect(play).toContain('- if: matrix.games || matrix.short\n        run: npm run e2e\n');
+  for (const [name, value] of Object.entries({ GAMES: 'games', SHORT: 'short', ONCE: 'once', ERGONOMICS: 'ergonomics', FILMS: 'films' })) expect(play).toContain(`E2E_${name}: \${{ matrix.${value} }}\n`);
+  expect(jobsOf(release).get('browser')).toContain('E2E_ONCE: ${{ matrix.once }}');
+  expect(play).toContain('- if: matrix.games || matrix.short || matrix.once\n        run: npm run e2e\n');
   expect(play).toContain('- if: (success() || failure()) && matrix.ergonomics\n        run: npm run ergonomics\n');
   expect(play).toContain('- if: (success() || failure()) && matrix.films\n        run: npm run visual\n');
 });

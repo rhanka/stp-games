@@ -59,6 +59,7 @@ async function publish(count: number) {
   made.push(site);
   for (const name of ['index.html', 'vite.config.ts', 'package.json', 'tsconfig.json', 'public']) cpSync(join(root, name), join(site, name), { recursive: true });
   cpSync(join(root, 'src'), join(site, 'src'), { recursive: true, filter: (path) => !path.startsWith(join(root, 'src/games')) && !/\.test\.tsx?$/.test(path) });
+  cpSync(join(root, 'e2e/unit-sequencer.ts'), join(site, 'e2e/unit-sequencer.ts')); // vite.config.ts reads it
   symlinkSync(join(root, 'node_modules'), join(site, 'node_modules'));
   for (let index = 0; index < count; index++) writeGame(join(site, 'src/games'), index);
   let table = '';

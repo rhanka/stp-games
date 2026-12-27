@@ -3,7 +3,7 @@
  * examples and the French is the formal one: here it says "tu".
  * A name of a step has 26 characters at most and a status 38; a goal, what is said when it is done and a step of the tutorial, 60.
  */
-import { spoken } from '../../core/i18n';
+import { formatNumber, spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 
 export type Lang = 'fr' | 'en';
@@ -13,11 +13,11 @@ export interface Common {
   readonly summary: string;
   readonly learning: string;
   readonly rules: readonly Words[];
-  /** Labels of the options `table`, `niveau`, `doigts` and `vue`, and of their choices. */
-  readonly options: Readonly<Record<'table' | 'niveau' | 'facile' | 'moyen' | 'difficile' | 'doigts' | 'cotes' | 'ensemble' | 'vue', string>>;
+  /** Labels of the options `table`, `doigts` and `vue`, and of their choices. */
+  readonly options: Readonly<Record<'table' | 'doigts' | 'cotes' | 'ensemble' | 'vue', string>>;
   /** Of the stories that players can choose, in this order, by the value of the option. */
   readonly tables: Readonly<Record<string, string>>;
-  /** Launcher, left, right, goal, push. `keys`: the same gesture with the keyboard. */
+  /** Launcher, left, right, goal, push, story bonus. `keys`: the same gesture with the keyboard. */
   readonly tutorial: readonly { readonly text: string; readonly keys?: string }[];
   readonly status: {
     ready(ball: number, balls: number): Words;
@@ -28,7 +28,7 @@ export interface Common {
     /** The launcher was let go, and the ball still waits for the pictures. */
     readonly soon: string;
   };
-  readonly won: string;
+  storyBonus(points: number): string;
   /** `name`: step where the last ball was lost. */
   ended(name: string): string;
   /** Shown when several balls start playing together, by table id. */
@@ -57,15 +57,16 @@ export const fr: Common = {
     ],
     'La flèche ambre montre le but du moment.',
     'Enchaîne des tirs différents : ×2, ×3, jusqu’à ×5.',
-    'En haut de la rampe, une balle attend : monte la libérer.',
+    'Après 90 secondes de jeu, une balle attend en haut de la rampe. Monte la libérer !',
     'À plusieurs balles, la flèche violette montre le trésor.',
     'Une balle ne se perd qu’entre les deux flippers.',
-    'Quatre étapes, et l’histoire est racontée : toutes les balles jouent, et tout compte double.',
-    'Facile et Moyen : un bon tir se courbe un peu vers son but. Difficile : jamais.',
+    'Une balle perdue juste après le lancement revient.',
+    'Termine l’histoire pour gagner une étoile et des points bonus, puis recommence pour un bonus plus gros.',
+    'La partie se termine quand tu perds ta dernière balle.',
     ['', 'Au clavier, la touche V passe de la 3D à la 2D, sans arrêter la partie.'],
   ],
   options: {
-    table: 'Histoire', niveau: 'Niveau', facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile',
+    table: 'Histoire',
     doigts: 'Flippers', cotes: 'Un flipper par côté', ensemble: 'Les deux flippers ensemble', vue: 'Vue',
   },
   tables: { 'ile-au-tresor': 'L’Île au trésor', 'vingt-mille-lieues': 'Vingt mille lieues sous les mers', 'tour-du-monde': 'Le Tour du monde en 80 jours', odyssee: 'L’Odyssée', 'neuf-mondes': 'Les Neuf Mondes' },
@@ -75,6 +76,7 @@ export const fr: Common = {
     { text: 'Touche à droite : le flipper droit se lève.', keys: 'Flèche droite : le flipper droit se lève.' },
     { text: 'Touche l’écran : la balle part vers la flèche ambre.', keys: 'Appuie sur Espace : elle part vers la flèche ambre.' },
     { text: 'Glisse vers le haut : la table bouge un peu.', keys: 'Flèche du haut : la table bouge un peu.' },
+    { text: 'Termine l’histoire et rejoue-la pour un plus gros bonus.' },
   ],
   status: {
     ready: (ball, balls) => [`Balle ${ball} sur ${balls}. Tire, puis lâche !`, `Balle ${ball} sur ${balls}. Tiens la flèche du bas.`],
@@ -83,7 +85,7 @@ export const fr: Common = {
     lost: (left) => (left > 1 ? `Il reste ${left} balles.` : 'Dernière balle.'),
     soon: 'La balle part dans un instant.',
   },
-  won: 'L’histoire est racontée !',
+  storyBonus: (points) => `Histoire terminée ! +${formatNumber(points)}`,
   ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
   loose: {
     'ile-au-tresor': 'À l’abordage, toutes les balles !',
@@ -113,15 +115,16 @@ export const en: Common = {
     ],
     'The amber arrow shows the goal of the moment.',
     'Link different shots: ×2, ×3, up to ×5.',
-    'A ball waits at the top of the ramp: go up and free it.',
+    'After 90 seconds of play, a ball waits at the top of the ramp. Shoot up the ramp to free it!',
     'With several balls, the treasure shines violet.',
     'A ball is lost only between the two flippers.',
-    'Four steps, and the story is told: every ball plays, and all counts double.',
-    'Easy and Medium: a good shot bends a little towards its goal. Hard: never.',
+    'A ball lost just after launch comes back.',
+    'Finish the story to earn a star and bonus points, then play it again for a bigger bonus.',
+    'The round ends when you lose your last ball.',
     ['', 'The V key goes from 3D to 2D, without ending the round.'],
   ],
   options: {
-    table: 'Story', niveau: 'Level', facile: 'Easy', moyen: 'Medium', difficile: 'Hard',
+    table: 'Story',
     doigts: 'Flippers', cotes: 'One flipper on each side', ensemble: 'Both flippers together', vue: 'View',
   },
   tables: { 'ile-au-tresor': 'Treasure Island', 'vingt-mille-lieues': 'Twenty Thousand Leagues Under the Seas', 'tour-du-monde': 'Around the World in Eighty Days', odyssee: 'The Odyssey', 'neuf-mondes': 'The Nine Worlds' },
@@ -131,6 +134,7 @@ export const en: Common = {
     { text: 'Touch the right side: the right flipper rises.', keys: 'Right arrow: the right flipper rises.' },
     { text: 'Touch the screen: the ball goes to the amber arrow.', keys: 'Press Space: it goes to the amber arrow.' },
     { text: 'Swipe up: the table moves a little.', keys: 'Up arrow: the table moves a little.' },
+    { text: 'Finish the story and play it again for a bigger bonus.' },
   ],
   status: {
     ready: (ball, balls) => [`Ball ${ball} of ${balls}. Pull, then let go!`, `Ball ${ball} of ${balls}. Hold the down arrow.`],
@@ -139,7 +143,7 @@ export const en: Common = {
     lost: (left) => (left > 1 ? `${left} balls left.` : 'Last ball.'),
     soon: 'The ball leaves in a moment.',
   },
-  won: 'The story is told!',
+  storyBonus: (points) => `Story complete! +${formatNumber(points)}`,
   ended: (name) => `The last ball has gone, at the step “${name}”.`,
   loose: {
     'ile-au-tresor': 'All aboard, every ball!',

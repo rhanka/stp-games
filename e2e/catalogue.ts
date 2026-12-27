@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import type { KnownDefects } from '../src/ergo/summary';
 import { readChecks } from './checks.ts';
-import { type GameShape, LONG_ROUND, NEW_SPEC, ONCE, type View } from './cost.ts';
+import { type GameShape, LONG_ROUND, splitOnce, type View } from './cost.ts';
 import { PLAYERS } from './graph.ts';
-import { requested, runsOnce, toPlay } from './selection.ts';
+import { requested, type Shard, toPlay, WITNESS } from './selection.ts';
 
 export type { View };
 
@@ -34,7 +34,7 @@ export const KNOWN: KnownDefects = Object.fromEntries(checks.flatMap(({ id, know
 export const stories = ids.filter((id) => placesOf(id).length > 0);
 
 /** What this job plays: see `toPlay`. */
-export const played = toPlay(process.env, ids, viewsOf, stories);
+export const played = { ...toPlay(process.env, ids, viewsOf, stories), once: process.env.E2E_ONCE };
 
 /** The games whose unit tests run: see units.ts. */
 export const tested = requested(process.env.TEST_GAMES, ids) ?? ids;
@@ -42,12 +42,35 @@ export const tested = requested(process.env.TEST_GAMES, ids) ?? ids;
 /** The files of the game check. All of them but games.spec.ts run once, whatever the games: a new one needs no edit. */
 export const checkSpecs = readdirSync(import.meta.dirname).filter((file) => file.endsWith('.spec.ts') && (file === 'games.spec.ts' || !PLAYERS.includes(`e2e/${file}`))).sort();
 
-const once = checkSpecs.flatMap((file) => ONCE[file] ?? [NEW_SPEC]);
+export const onceParts = splitOnce(checkSpecs);
 
-/** What this job runs. Every file of shared tests is in one job only: the one that plays the witness of selection.ts. */
-export const specsOf = ({ games, short }: Pick<typeof played, 'games' | 'short'> = played): string[] => [
-  ...(runsOnce(games) ? checkSpecs : games.length > 0 ? ['games.spec.ts'] : []), ...(short.length > 0 ? ['short.spec.ts'] : []), 'words.spec.ts',
-];
+type Check = Pick<typeof played, 'games' | 'short'> & { once?: string };
+
+function sharedSpecs({ games, once }: Pick<Check, 'games' | 'once'>): readonly string[] {
+  // The local check and the release archive check still run without a matrix.
+  if (once === undefined) return games.includes(WITNESS) ? checkSpecs : [];
+  if (once === '') return [];
+  const part = onceParts[Number(once) - 1];
+  if (!/^[1-9]\d*$/.test(once) || !part) throw new Error(`Unknown shared browser part: ${once}`);
+  return part.files;
+}
+
+/** games.spec.ts also contains two shared tests that run only in its assigned part. */
+export const runsOnce = (file: string) => sharedSpecs(played).includes(file);
+
+export function specsOf(job: Check = played): string[] {
+  const shared = sharedSpecs(job);
+  if (job.once) return [...shared];
+  return [...new Set([...shared, ...(job.games.length > 0 ? ['games.spec.ts'] : []), ...(job.short.length > 0 ? ['short.spec.ts'] : []), 'words.spec.ts'])];
+}
+
+export function assertOnceCoverage(shards: readonly Shard[], files: readonly string[] = checkSpecs) {
+  const assigned = shards.flatMap(({ once }) => sharedSpecs({ games: [], once }));
+  for (const file of new Set([...files, ...assigned])) {
+    const count = assigned.filter((spec) => spec === file).length;
+    if (count !== Number(files.includes(file))) throw new Error(`Shared browser spec ${file} is assigned to ${count} jobs`);
+  }
+}
 
 /**
  * The places of a story where something is done: words.spec.ts has one test for each, per language. None for the other games. A bench is not one of them: it shows the steps
@@ -64,5 +87,5 @@ export function shapeOf(id: string): GameShape {
   const script = existsSync(scriptOf(id));
   const places = placesOf(id).length;
   const long = script ? LONG_ROUNDS[id] ?? (/\bsetTimeout\(/.test(readFileSync(scriptOf(id), 'utf8')) ? LONG_ROUND : undefined) : undefined;
-  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(places && { places }), ...(runsOnce([id]) && { once }) };
+  return { id, views: viewsOf(id).length, script, ...(long && { long }), ...(KEPT[id] && { kept: KEPT[id] }), ...(places && { places }) };
 }

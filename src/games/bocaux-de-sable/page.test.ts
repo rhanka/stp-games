@@ -1,6 +1,6 @@
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { withParts } from '../../core/parts';
 import type { Session } from '../../core/session';
 import { activate, all, choose, installPage, one, page, submit } from '../../shell/testPage';
@@ -57,10 +57,15 @@ const win = async () => {
   expect(session.state.peek().phase).toBe('ended');
 };
 
+beforeEach(() => {
+  const { storage } = createStorage();
+  page.storage = () => storage;
+  saved.refresh();
+});
+
 afterEach(async () => {
   await show(null);
   learning.erase();
-  saved.erase(id);
   page.storage = () => { throw new Error('No storage'); };
 });
 

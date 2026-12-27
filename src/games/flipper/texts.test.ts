@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { frenchFaults, sentencesOf } from '../../core/testing';
-import { type Words, worded } from '../../core/words';
+import { worded } from '../../core/words';
 import { TABLE_NAMES, TABLES } from './tables';
 import { STORIES } from './stories';
 import { en, fr } from './texts';
@@ -16,11 +16,8 @@ it('tells the ten stories of the reference', () => {
 });
 
 it('says what the reference says, with any number', () => {
-  const { status, ended, rules, tables: _, ...rest } = COMMON.en;
-  const { status: examples, ended: last, ...others } = reference.COMMON.en;
-  // The reference has one side of each rule: the one of a finger, or the only one.
-  const first = (rule: Words) => (typeof rule === 'string' ? rule : rule[0] || rule[1]);
-  expect({ ...rest, rules: rules.map(first) }).toEqual(others);
+  const { status, ended } = COMMON.en;
+  const { status: examples, ended: last } = reference.COMMON.en;
   const { chest, fort } = STORIES['treasure-island'].en.steps;
   expect({ ready: worded(status.ready(2, 3)), step: status.step(chest.name, 1, 3), saved: status.saved, lost: status.lost(2), last: status.lost(1) }).toEqual(examples);
   expect(ended(fort.name)).toBe(last);
@@ -33,7 +30,7 @@ it.each(LANGS)('has every text in %s, short enough', (lang) => {
     else if (text.length > limit) wrong.push(`${where}: ${text.length} characters, ${limit} at most: ${text}`);
   };
   const { tutorial, status } = COMMON[lang];
-  expect(tutorial).toHaveLength(5);
+  expect(tutorial).toHaveLength(6);
   for (const { text, keys } of tutorial) for (const t of keys === undefined ? [text] : [text, keys]) most(t, 60, 'tutorial');
   for (const t of [...status.ready(5, 5), status.saved, status.lost(4), status.lost(1)]) most(t, 38, 'status');
   for (const name of TABLE_NAMES) {

@@ -1,9 +1,9 @@
-import { computed, signal } from '@preact/signals';
+import { batch, computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameModule, LateView, Outcome, ShownView, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
 import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
-import { type Ball, compile, type LevelName } from './physics';
+import { type Ball, compile } from './physics';
 import { ORIGIN, UNIT, VIEW } from './place';
 import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
@@ -12,12 +12,9 @@ import { texts as TEXTS } from './texts';
 import type { View2D } from './view2d';
 import { createView3D } from './view3d';
 
-const LEVEL: Readonly<Record<string, LevelName>> = { facile: 'calm', moyen: 'classic', difficile: 'quick' };
-
 /** Seconds: what is said when a step is done, a ball that comes back or is lost, then the wait before the end. */
 const DONE = 3.4;
 const NEWS = 2;
-const TOLD = 1.6;
 const OVER = 0.6;
 /** From 3D to 2D and back: the ball waits. */
 const CROSSING = 0.25;
@@ -39,13 +36,14 @@ const SCENES: Readonly<Record<string, Partial<Ball>>> = {
 };
 
 const step = (index: number, prepared: string, target: TutorialStep['target'], action: string, options = {}): TutorialStep =>
-  ({ ...TEXTS.tutorial[index], start: { prepared, options: { niveau: 'facile', ...options } }, target, action });
+  ({ ...TEXTS.tutorial[index], start: { prepared, options }, target, action });
 
 function create(ctx: GameContext): GameInstance {
   const { options, prepared, did } = ctx;
   const { table, story, scene: scenery, flat: picture, sounds, aim } = ctx.part as TablePart;
-  const world = compile(table, LEVEL[options.niveau] ?? 'classic');
-  const round = createRound(world, Math.floor(ctx.random() * 2 ** 31), prepared !== undefined);
+  // The tutorial's staged shots are calibrated for the slower practice physics.
+  const world = compile(table, did ? 'calm' : 'classic');
+  const round = createRound(world, Math.floor(ctx.random() * 2 ** 31), did !== undefined);
   const { sim } = round;
   let listen: (() => void) | undefined;
   let show: ReturnType<NonNullable<typeof FLAT.show>> | undefined;
@@ -134,15 +132,17 @@ function create(ctx: GameContext): GameInstance {
   /** A sentence that takes the place of the usual one for some seconds. */
   const news = { text: '', left: 0 };
   const praise = { text: '', left: 0 };
-  let end: { outcome: Outcome; left: number } | null = null;
+  const celebration = { text: '', left: 0 };
+  let end = OVER;
   const risen = [false, false];
 
   const stepText = () => story.steps[table.story[round.step].id];
   const statusNow = () => {
     if (asked !== null && askedFor > SOON) return TEXTS.status.soon;
+    if (celebration.left > 0) return celebration.text;
     if (news.left > 0) return news.text;
     if (round.final > 0 && show?.final) return show.final;
-    if (!round.told && waits(sim)) return worded(TEXTS.status.ready(total - round.balls + 1, total));
+    if (waits(sim)) return worded(TEXTS.status.ready(total - round.balls + 1, total));
     return TEXTS.status.step(stepText().name, doneNow(), round.total);
   };
   const doneNow = () => round.total - round.left.reduce((sum, { count }) => sum + count, 0);
@@ -158,6 +158,7 @@ function create(ctx: GameContext): GameInstance {
   const score = signal<number | null>(0);
   const chapter = signal(chapterNow());
   const outcome = signal<Outcome | null>(null);
+  const stars = signal(0);
   const loose = signal(false);
 
   const say = (what: typeof news, text: string, seconds: number) => {
@@ -173,23 +174,14 @@ function create(ctx: GameContext): GameInstance {
       else if (e.type === 'loose' && !round.told && show?.loose) say(news, show.loose, NEWS);
       else if (e.type === 'goal') did?.('goal');
       else if (e.type === 'step') say(praise, story.steps[table.story[e.step].id].done ?? '', DONE);
-      else if (e.type === 'told') {
-        news.left = 0;
-        say(praise, story.told, Infinity);
-        if (prepared !== undefined) end = { outcome: { result: 'won', message: `${TEXTS.won} ${story.told}` }, left: TOLD };
-      } else if (e.type === 'over') {
-        end = {
-          outcome: round.told
-            ? { result: 'won', message: `${TEXTS.won} ${story.told}` }
-            : { result: 'lost', message: TEXTS.ended(stepText().name) },
-          left: OVER,
-        };
-      }
+      else if (e.type === 'told') say(praise, story.told, DONE);
+      else if (e.type === 'story-bonus') say(celebration, TEXTS.storyBonus(e.points), DONE);
     }
   }
 
   return {
-    status, score, hint, chapter, outcome,
+    status, score, hint, chapter, outcome, stars,
+    atRest: () => !round.over && !round.loose && asked === null && hands.pull === null && waits(sim),
     tension: computed(() => (loose.value ? 1 : chapter.value && round.step / table.story.length)),
     input(event) {
       if (outcome.peek()) return;
@@ -237,6 +229,7 @@ function create(ctx: GameContext): GameInstance {
       show?.update(dt);
       news.left = Math.max(0, news.left - dt);
       praise.left = Math.max(0, praise.left - dt);
+      celebration.left = Math.max(0, celebration.left - dt);
       read();
       for (const n of [0, 1]) {
         const up = sim.flippers[n].a > 0;
@@ -245,13 +238,16 @@ function create(ctx: GameContext): GameInstance {
       }
       status.value = statusNow();
       hint.value = hintNow();
-      score.value = round.score;
+      batch(() => {
+        score.value = round.score;
+        stars.value = Math.min(3, round.stories);
+      });
       loose.value = round.loose;
       const now = chapterNow();
       if (now.name !== chapter.peek().name || now.count !== chapter.peek().count) chapter.value = now;
-      if (!end || (end.left -= dt) > 0) return;
-      if (end.outcome.result === 'won') hint.value = ''; // the end panel says it
-      outcome.value = { ...end.outcome, score: round.score };
+      if (round.over && (end -= dt) <= 0) {
+        outcome.value = { result: 'lost', message: TEXTS.ended(stepText().name), score: round.score };
+      }
     },
     render(r) {
       calm = r.reducedMotion;
@@ -309,13 +305,10 @@ const module: GameModule = {
     // The ball never stops, and the hands follow it.
     energy: 'lively',
     fingers: 2,
-    parts: { option: storyOption.id, first: storyOption.default },
+    endless: true,
+    parts: { option: storyOption.id, first: storyOption.default, levels: false },
     options: [
       ...(READY.length > 1 ? [storyOption] : []), // a single story is no choice
-      {
-        id: 'niveau', label: TEXTS.options.niveau, default: 'moyen',
-        choices: (['facile', 'moyen', 'difficile'] as const).map((value) => ({ value, label: TEXTS.options[value] })),
-      },
       {
         id: 'doigts', label: TEXTS.options.doigts, default: 'cotes',
         choices: (['cotes', 'ensemble'] as const).map((value) => ({ value, label: TEXTS.options[value] })),
@@ -328,6 +321,7 @@ const module: GameModule = {
       step(2, 'right', { x: 176, y: 372, width: 112, height: 200 }, 'right'),
       step(3, 'goal', { x: 36, y: 292, width: 96, height: 106 }, 'goal', { doigts: 'ensemble' }),
       step(4, 'push', { x: 60, y: 152, width: 230, height: 260 }, 'pushed'),
+      TEXTS.tutorial[5],
     ],
   },
   create,

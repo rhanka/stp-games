@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import type { GameModule } from '../src/core/contract';
 import { partOf, withParts } from '../src/core/parts';
 import { createTestContext } from '../src/core/testing';
-import { checkSpecs, directory, ids, KEPT, KNOWN, LONG_ROUNDS, scriptOf, shapeOf, specsOf, stories, viewsOf } from './catalogue';
+import { assertOnceCoverage, checkSpecs, directory, ids, KEPT, KNOWN, LONG_ROUNDS, onceParts, scriptOf, shapeOf, specsOf, stories, viewsOf } from './catalogue';
 import { readChecks } from './checks';
 import { PLAYERS } from './graph';
 import { FILM, ONCE } from './cost';
@@ -68,7 +68,7 @@ test('the costs name real files', () => {
   expect(Object.keys(ONCE).filter((file) => !existsSync(join(import.meta.dirname, file)))).toEqual([]);
 });
 
-test('the job of the witness runs every file of the game check, and is the only one that counts the shared tests', () => {
+test('the local check with the witness runs every shared spec', () => {
   expect(base.projects?.[0].testMatch).toEqual(specsOf());
   // The first words of a round go with each game, whole or not: no job is without them.
   expect(specsOf({ games: [WITNESS], short: [] })).toEqual([...checkSpecs, 'words.spec.ts']);
@@ -77,9 +77,22 @@ test('the job of the witness runs every file of the game check, and is the only 
   for (const file of ['short.spec.ts', 'words.spec.ts']) expect(checkSpecs).not.toContain(file);
   for (const file of PLAYERS) expect(existsSync(join(import.meta.dirname, '..', file)), file).toBe(true);
   expect(checkSpecs).toEqual(expect.arrayContaining(['catalogue.spec.ts', 'games.spec.ts', 'learning.spec.ts', 'ratings.spec.ts', 'view.spec.ts']));
-  expect(ids.filter((id) => shapeOf(id).once)).toEqual([WITNESS]);
 });
 
+test('each shared spec has one matrix job and a missing spec fails the plan', () => {
+  for (const steps of [['check'] as const, undefined]) {
+    const jobs = split([shapeOf(WITNESS)], { steps, once: onceParts });
+    const shared = jobs.filter(({ once }) => once);
+    const specs = shared.flatMap(({ games, short, once }) => specsOf({ ...toPlay({ E2E_GAMES: games, E2E_SHORT: short, E2E_ONCE: once }, ids, viewsOf, stories), once }));
+    expect(specs.sort()).toEqual(checkSpecs);
+    expect(() => assertOnceCoverage(jobs)).not.toThrow();
+    expect(() => assertOnceCoverage(jobs.slice(1))).toThrow(/Shared browser spec .* is assigned to 0 jobs/);
+    expect(() => assertOnceCoverage(jobs, [...checkSpecs, 'new.spec.ts'])).toThrow('Shared browser spec new.spec.ts is assigned to 0 jobs');
+    expect(() => assertOnceCoverage([...jobs, shared[0]])).toThrow(/is assigned to 2 jobs/);
+    expect(specsOf({ games: [WITNESS], short: [], once: '' })).toEqual(['games.spec.ts', 'words.spec.ts']);
+    expect(() => specsOf({ games: [], short: [], once: '0' })).toThrow('Unknown shared browser part');
+  }
+});
 test('the jobs of a run have together the first words of every game, each one once', () => {
   for (const whole of [ids, REPRESENTATIVES, [WITNESS]]) {
     const shapes = (some: readonly string[]) => some.map((id) => shapeOf(id));

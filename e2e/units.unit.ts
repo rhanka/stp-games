@@ -6,6 +6,30 @@ import { compare } from './changes';
 import { gameOf, graphOf, isTest, listFiles, readText, together } from './graph';
 import { WITNESS } from './selection';
 import { filesFor, readGraph, testedBy } from './units';
+import { balanceUnits, UNIT_TIMINGS, unitSeconds } from './unit-sequencer';
+
+test('unit timings name existing test files', () => {
+  const tests = new Set(listFiles().filter(isTest));
+  expect(Object.keys(UNIT_TIMINGS).filter((file) => !tests.has(file))).toEqual([]);
+});
+
+test('unit shards spread the expensive files and assign new files exactly once', () => {
+  const files = [
+    'e2e/hands-1.unit.ts', 'e2e/hands-2.unit.ts', 'src/games/petit-saut/course.test.ts', 'src/games/petit-saut/full.test.ts',
+    'src/games/degringolade/balance.test.ts', 'src/games/flipper/view3d.test.ts', 'scripts/look/marks.test.ts',
+    ...Array.from({ length: 500 }, (_, i) => `src/new/test-${i}.test.ts`),
+  ];
+  const split = (names: string[]) => balanceUnits(names, 5, (file) => file);
+  const parts = split(files);
+  expect(parts).toEqual(split(files.toReversed()));
+  expect(parts.flat().sort()).toEqual(files.toSorted());
+  expect(parts.find((part) => part.includes('e2e/hands-1.unit.ts'))).not.toContain('e2e/hands-2.unit.ts');
+  const seconds = parts.map((part) => {
+    const costs = part.map(unitSeconds);
+    return (costs.reduce((total, seconds) => total + seconds, 0) + Math.max(...costs)) / 2;
+  });
+  expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThanOrEqual(unitSeconds('src/new/test-0.test.ts'));
+});
 
 const graph = readGraph();
 const tested = (...files: string[]) => testedBy(ids, files.map((file) => ({ file })), graph).games;
@@ -26,7 +50,7 @@ test('a file that some games share runs their unit tests', () => {
 });
 
 test.each([
-  'src/core/session.ts', 'src/core/random.ts', 'e2e/hands.unit.ts', 'e2e/plays.unit.ts', 'e2e/units.ts', 'e2e/selection.ts', 'vite.config.ts', 'package.json', 'package-lock.json', 'tsconfig.json',
+  'src/core/session.ts', 'src/core/random.ts', 'e2e/hands-1.unit.ts', 'e2e/hands-2.unit.ts', 'e2e/hands.ts', 'e2e/plays.unit.ts', 'e2e/units.ts', 'e2e/selection.ts', 'vite.config.ts', 'package.json', 'package-lock.json', 'tsconfig.json',
   '.nvmrc', '.github/workflows/ci.yml', 'scripts/site.mjs', 'src/core/removed.ts', 'src/games/removed/index.ts', 'unknown',
 ])('a change of %s runs the unit tests of every game', (file) => {
   expect(tested('src/games/briques/rules.ts', file)).toEqual(ids);
@@ -71,7 +95,7 @@ test.each(ids)('for the builder of %s: its tests, those beside what it uses, and
   const files = filesFor(id, graph);
   expect(files.filter((file) => gameOf(file) === id)).toEqual([...graph.uses.keys()].filter((file) => gameOf(file) === id && isTest(file)));
   expect(files.filter((file) => (gameOf(file) ?? id) !== id)).toEqual([]);
-  expect(files).toEqual(expect.arrayContaining(['e2e/hands.unit.ts', 'e2e/plays.unit.ts']));
+  expect(files).toEqual(expect.arrayContaining(['e2e/hands-1.unit.ts', 'e2e/hands-2.unit.ts', 'e2e/plays.unit.ts']));
   expect(files.some((file) => /^src\/(core|gl3d)\//.test(file))).toBe(true);
   expect(new Set(files).size).toBe(files.length);
 });

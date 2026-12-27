@@ -15,8 +15,8 @@ export default defineConfig({
   retries: 0,
   timeout: 90_000,
   // Shorter than the limit of the CI job, so that the screenshots are still uploaded.
-  // Without E2E_GAMES or E2E_SHORT, every game is played, for as long as it takes: only on a computer, never in a workflow.
-  globalTimeout: process.env.E2E_GAMES || process.env.E2E_SHORT ? MINUTES.check * 60_000 : 0,
+  // Without a selection, the local run plays every game for as long as it takes.
+  globalTimeout: process.env.E2E_GAMES || process.env.E2E_SHORT || process.env.E2E_ONCE ? MINUTES.check * 60_000 : 0,
   expect: { timeout: 10_000 },
   reporter: [['list'], ...(process.env.CI ? [['github'] as const] : []), ['./e2e/ergonomics-reporter.ts'], ['./e2e/red-reporter.ts']],
   use: {

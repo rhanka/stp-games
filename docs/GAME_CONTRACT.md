@@ -51,7 +51,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
-  parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
+  parts?: { option: string; first?: string; only?: readonly string[]; levels?: false }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough
@@ -127,6 +127,7 @@ export interface GameInstance {
   status: ReadonlySignal<string>;           // shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
+  stars?: ReadonlySignal<number>;           // stars earned in this round (0 to 3), recorded as soon as awarded for a game with parts
   hint?: ReadonlySignal<string>;            // help of the moment, 60 characters at most, '' for none
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
@@ -235,6 +236,12 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
 - A game that `saves` is resumed: the shell keeps its latest position on the device (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
   to resume. `progress` stays until the player erases it. Nothing of this leaves the device.
+- Keep `stp-games.saved` readable by v0.2.173. In `stp-games.levels`, `profiles.default.games` keeps the full progress for Bridges and Jars of Sand,
+  won rungs, and rounds v0.2.173 cannot resume. Changes reread both entries and write levels before saved. Reads combine each game's wins across
+  both entries and prefer the round in saved. Storage events only reread. Unreleased saves migrate when their game is written.
+  Refused changes can stay in memory for the visit. Writes retain readable games in damaged entries and leave higher versions untouched.
+  Erasing a game removes it from both entries. A win from a tab with an open round, or from a v0.2.173 tab, can restore earlier progress. The parents page clears only learning data.
+  Pinball stars stay in `stp-games.result-stars` and are hidden in v0.2.173.
 - A game with a `panel` fills the screen with its picture. The panel runs each control through `act`, which works as an input: nothing outside the round.
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
@@ -309,7 +316,7 @@ export const texts = spoken({ fr, en });
 - A game that one hand plays, with a finger or with the keys, declares `meta.hands: 'one'`. Leave it out only when a finger and a key do two things at
   the same time on purpose, such as steering and shooting.
 - A touch that began before the turn of another player, another sector or another customer does nothing after it. At most, against the computer, it
-  shows its aim again when it slides. `e2e/hands.unit.ts` plays every game with a finger and keys together, and looks for an action or a drawing
+  shows its aim again when it slides. `e2e/hands-*.unit.ts` plays every game with a finger and keys together, and looks for an action or a drawing
   of a touch that is over: a key in a game of one hand, a change of `turn` in a game for two.
 - Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
 - Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).

@@ -5,10 +5,12 @@ import type { Session } from '../core/session';
 import { RoundReward } from './learning/MinutesText';
 import { NextRound } from './limits/TimeText';
 import { RatingInvitation } from './ratings/RatingInvitation';
+import { resultPlace, results } from './results/store';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
 import { texts } from './roundTexts';
 import { useSettle } from './settle';
+import { texts as startTexts } from './startTexts';
 import type { Rank } from './startPlan';
 import { Icon, Pawn, StarIcon } from './theme/Icon';
 import { painted, useCutPicture } from './theme/painted';
@@ -18,6 +20,7 @@ interface EndPanelProps {
   session: Session;
   minutes: RoundRules['minutes'];
   outcome: Outcome;
+  earnedStars?: number;
   /** The level of the round, if it is easy, medium or hard, or a rung. */
   rank: Rank | null;
   /** Starts a round at the level under this one. */
@@ -28,7 +31,7 @@ interface EndPanelProps {
  * Lies over the last picture of the round, which stays in sight between the result and the buttons. What the round brought comes before the
  * invitation to rate.
  */
-export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: EndPanelProps) {
+export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, onEasier }: EndPanelProps) {
   useSettle('end');
   // The panel takes the focus, not its first button: a key still pressed must not start a new round. At once, as in the pause.
   const panel = useRef<HTMLElement>(null);
@@ -38,15 +41,19 @@ export function EndPanel({ meta, outcome, session, minutes, rank, onEasier }: En
   const won = result === 'won' && rank !== null;
   const under = result === 'lost' ? rank?.easier : null;
   const lower = easier ? under : null;
-  const stars = won && rank.stars > 0;
+  const count = earnedStars ?? (won ? rank.stars : 0);
+  const stars = earnedStars !== undefined || count > 0;
+  const at = earnedStars !== undefined && resultPlace(meta, session.options());
+  const best = at ? results.of(meta.id, at.part, at.level)?.best : undefined;
+  const title = texts[meta.endless && result === 'lost' && earnedStars !== undefined ? 'finished' : result];
   const names = [stars && 'end-stars', 'end-title', won && 'end-level', 'end-message', minutes.reward.value && 'end-minutes'].filter(Boolean).join(' ');
   return (
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
       <div class={stars ? 'end-head' : 'end-head end-plain'}>
-        {stars && <Stars id="end-stars" count={rank.stars} />}
-        <h2 id="end-title" class="g-result" style={{ '--g-letters': texts[result].length }}>{texts[result]}</h2>
+        {stars && <Stars id="end-stars" count={count} />}
+        <h2 id="end-title" class="g-result" style={{ '--g-letters': title.length }}>{title}</h2>
         {won && <p id="end-level">{rank.rungs ? texts.rung(rank.label, rank.rungs) : texts.level(rank.label)}</p>}
-        <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${formatNumber(score)}.`}</span>}</p>
+        <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${formatNumber(score)}.`}</span>}{best !== undefined && <span class="end-score"> {startTexts.best(best)}.</span>}</p>
         <div class="end-notes">
           <RoundReward id="end-minutes" minutes={minutes} />
           <NextRound meta={meta} />

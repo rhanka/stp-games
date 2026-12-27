@@ -2,7 +2,8 @@
  * The story of a table: steps made of goals, small points, balls. The same rules for the ten tables. Pure, on top of `physics.ts`. Port of
  * `docs/design/pinball/rules.mjs`, which stays the reference.
  */
-import { type Ball, createSim, LANE, type LevelName, type Part, type PartKind, type Sim, type SimEvent, type SimEventType, type World } from './physics';
+import { waits } from './hands';
+import { BALL, type Ball, createSim, LANE, type LevelName, type Part, type PartKind, type Sim, type SimEvent, type SimEventType, type World } from './physics';
 import type { GroupDef, Point } from './tables/types';
 
 /** Points for each kind of part and bonus, multiplied by the level factor. */
@@ -14,7 +15,10 @@ export const POINTS = {
 const PLAIN_POINTS: Readonly<Record<string, number>> = {
   bumper: 1, spot: 1, lane: 1, spinner: 1, target: 2, drop: 2, door: 2, hole: 3, rail: 5, goal: 10, step: 50, story: 200, spare: 50,
 };
-/** Film-time seconds for the chain window, the final, spacing between auto-launched balls, and treasure stay. */
+/** Fixed updates with a ball in play before multiball can start. */
+export const MULTIBALL_UPDATES = 90 * 60;
+
+/** Film-time seconds for the chain window, the story bonus, the gap between launches and the treasure. */
 export const FILM = { chain: 4, final: 30, apart: 0.7, stay: 10 } as const;
 /** The event of the physics that makes a part count. */
 const COUNTS: Readonly<Partial<Record<PartKind, SimEventType>>> = {
@@ -56,11 +60,12 @@ export type RoundEvent =
   | { readonly type: 'gain'; readonly id: string; readonly points: number; readonly chain: number }
   | { readonly type: 'loose'; readonly balls: number }
   | { readonly type: 'treasure'; readonly id: string }
-  | { readonly type: 'served' | 'saved' | 'lost' | 'told' | 'over' | 'alone' };
+  | { readonly type: 'story-bonus'; readonly points: number }
+  | { readonly type: 'served' | 'saved' | 'lost' | 'told' | 'over' | 'alone' | 'restart' };
 
 export interface Round {
   readonly sim: Sim;
-  /** Step of the story, from 0. It stays at the last one once the story is told. */
+  /** Step of the story, from 0. The last one stays visible during the celebration. */
   step: number;
   score: number;
   /** Balls left, with the one that plays. */
@@ -92,6 +97,7 @@ export interface Round {
   /** Open way that holds the treasure, or null. */
   readonly treasure: string | null;
   told: boolean;
+  stories: number;
   over: boolean;
   /** Emptied at each update. */
   readonly events: RoundEvent[];
@@ -139,6 +145,8 @@ export function createRound(world: World, seed = 1, plain = false): Round {
   }
   const ways = parts.filter(isWay);
   const isOpen = (w: Part) => sim.on[w.index];
+  let activeUpdates = 0;
+  const canLoosen = () => activeUpdates >= MULTIBALL_UPDATES;
   let trips = 0;
   let need = 1;
   let due = 0;
@@ -161,13 +169,13 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     last: '',
     loose: false,
     ramp: ramp?.part.id,
-    get aboard() { return !!ramp && !plain && !round.loose && !round.told && trips + 1 === need; },
+    get aboard() { return !!ramp && !plain && !round.loose && !round.told && canLoosen() && trips + 1 >= need; },
     get waitAt() { return round.aboard ? spot : null; },
     get treasure() {
       const w = ways[at];
       return round.loose && w && isOpen(w) ? w.id : null;
     },
-    told: false, over: false,
+    told: false, stories: 0, over: false,
     events: [],
     wants(id) {
       for (let i = 0; i < round.left.length; i++) if (isLit(i) && (round.left[i].id === id || round.left[i].by === id)) return true;
@@ -226,6 +234,8 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     if (round.events.length) round.events.length = 0;
     const wasFree = !plain && round.window > 0 && hasFreeBall();
     const wasFinal = finalLeft > 0;
+    if (round.over && !plain) return;
+    if (!plain && !canLoosen() && !waits(sim) && countLive()) activeUpdates++;
     sim.step();
     if (ended()) return;
     if (wasFree && hasFreeBall()) round.window = Math.max(0, round.window - dt);
@@ -248,12 +258,10 @@ export function createRound(world: World, seed = 1, plain = false): Round {
       apart = FILM.apart;
       sim.add();
       sim.launch(0.8);
-      if (round.told) round.balls = Math.max(1, round.balls - 1);
     }
     if (wasFinal) {
       if (!isOnLauncher()) round.save = Math.max(0, round.save - dt);
-      // End before clearing round.double so the ending bonus uses the active factor.
-      if (--finalLeft <= 0) end();
+      if (--finalLeft <= 0) restartStory();
       else round.final = round.double = (finalLeft / finalTotal) * FILM.final;
     }
   }
@@ -332,6 +340,21 @@ export function createRound(world: World, seed = 1, plain = false): Round {
   }
   const keeps = (group: GroupDef) => (table.story[round.step].keep ?? []).includes(group.id);
 
+  function restartStory() {
+    round.told = false;
+    round.double = round.final = 0;
+    waiting.length = 0;
+    gust = null;
+    sim.size = BALL;
+    for (const part of parts) {
+      if (part.on && !sim.on[part.index] && !sim.clear(part.id)) waiting.push({ ids: [part.id], wait: 0 });
+      else sim.set(part.id, part.on);
+    }
+    begin(0);
+    if (round.loose) move();
+    round.events.push({ type: 'restart' });
+  }
+
   function end() {
     if (!plain) round.score += POINTS.lane * factor(); // each ball gives something at its end
     round.double = 0;
@@ -351,24 +374,24 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     if (live && !round.loose) return;
     if (round.save > 0) {
       if (round.loose) {
-        if (!round.told || live < cap) due++;
+        if (live < cap) due++;
       } else sim.add();
       round.events.push({ type: 'saved' });
       return;
     }
-    if (live > 1 || (live && round.told)) return;
+    if (live > 1) return;
     if (live) {
       round.loose = false;
       paid = false;
       round.events.push({ type: 'alone' });
       return aim();
     }
-    if (round.told) return end();
     round.loose = false;
+    paid = false;
     round.balls--;
     round.events.push({ type: 'lost' });
     if (round.balls > 0) {
-      if (!plain) round.score += POINTS.lane * mult; // each ball gives something at its end
+      if (!plain) round.score += POINTS.lane * factor(); // each ball gives something at its end
       return serve();
     }
     end();
@@ -441,20 +464,23 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     round.events.push({ type: 'step', step: round.step });
     if (round.step + 1 < table.story.length) return begin(round.step + 1);
     round.told = true;
-    round.score += (plain
-      ? PLAIN_POINTS.story + PLAIN_POINTS.spare * (round.balls - 1)
-      : POINTS.story + POINTS.spare * Math.max(0, round.balls - all)) * mult;
+    round.stories++;
     round.events.push({ type: 'told' });
     if (plain) {
+      round.score += PLAIN_POINTS.story + PLAIN_POINTS.spare * (round.balls - 1);
       due = 0;
       round.loose = false;
       round.window = 0;
       sim.goals = [];
       return;
     }
-    round.balls = Math.min(all, round.balls);
-    loosen(Math.max(2, round.balls));
-    round.save = care;
+    const bonus = (POINTS.story * round.stories + POINTS.spare * Math.max(0, round.balls - all)) * mult;
+    round.score += bonus;
+    round.events.push({ type: 'story-bonus', points: bonus });
+    if (canLoosen()) {
+      loosen(Math.max(2, Math.min(all, round.balls)));
+      round.save = Math.max(round.save, care);
+    } else aim();
     round.double = round.final = FILM.final;
     finalLeft = finalTotal;
   }

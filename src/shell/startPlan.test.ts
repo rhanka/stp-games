@@ -69,6 +69,12 @@ it('sets apart what each choice downloads', () => {
   expect([part?.id, level?.id, row?.id, settings]).toEqual(['table', 'niveau', 'doigts', []]);
 });
 
+it('puts the controls below the part choice when the game has no levels', () => {
+  const options = [option('table', ['a', 'b']), option('doigts', ['un', 'deux'])];
+  expect(planStart({ options, parts: { option: 'table', levels: false } }, {}))
+    .toMatchObject({ part: options[0], level: null, row: options[1] });
+});
+
 it('gives one star for each step of the level, and the level under it', () => {
   const options = [option('mode', ['ordinateur', 'duo']), option('niveau', SCALE, { option: 'mode', value: 'ordinateur' })];
   const rank = (values: Record<string, string>) => levelRank({ options }, values);

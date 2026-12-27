@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 
 type Sources = Readonly<Record<string, string>>;
-const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../**/testing/**'], { query: '?raw', import: 'default', eager: true });
 const gameOf = (path: string) => /\/games\/([^/]+)\//.exec(path)?.[1];
 const gamesOf = (files: Sources) => Object.keys(files).filter((path) => /\/games\/[^/]+\/index\.ts$/.test(path)).map((path) => gameOf(path)!);
 
