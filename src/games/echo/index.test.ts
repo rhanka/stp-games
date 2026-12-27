@@ -5,6 +5,7 @@ import { layout, places, view } from './layout';
 import { LEAD, MOVE, start } from './rules';
 import { resume, save, tunes } from './tunes';
 import { fr } from './texts';
+import { fr as tileFr } from '../../tiles/texts';
 
 function open(vue = '3d', prepared?: string) {
   const heard: number[] = [];
@@ -86,6 +87,8 @@ it('keeps the same game through a whole journey with either view', () => {
       });
     }
     expect(flat.round.score.value).toBe(level+1);
+    expect(flat.round.chapter!.value).toEqual({ name: tileFr.level, count: `${Math.min(level+2, tunes.length)}/${tunes.length}` });
+    if (level+1 === 10) expect(flat.round.status.value).toBe(`${fr.fresh} · ${fr.chapters[1]}`);
   });
   expect(solid.heard).toEqual(flat.heard);
   expect(flat.heard).toHaveLength(1870);
@@ -164,7 +167,7 @@ it('keeps the finished journey across visits and lets the child begin again', ()
   expect(round.progress?.value).toBe('done');
   expect(game.kept?.(round.progress!.value)).toBe(fr.end);
   const reopened = game.create({ ...createTestContext({ meta: game.meta, options: { vue: '2d' } }), progress: round.progress!.value });
-  expect(reopened.chapter!.value.count).toBe(`1/${tunes.length}`);
+  expect(reopened.chapter!.value).toEqual({ name: tileFr.level, count: `1/${tunes.length}` });
   expect(reopened.outcome.value).toBeNull();
   expect(reopened.status.value).toContain(fr.end);
   expect(reopened.progress?.value).toBe('done');
