@@ -75,6 +75,8 @@ const ROOMS = {
   wordTray: ['quatre-familles-de-mots'],
   /** A fair stall of walnut and brass for the sealed bids. */
   fairStall: ['la-foire-aux-noisettes'],
+  /** a car park seen from above and behind the wheel */
+  carPark: ['le-creneau'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
