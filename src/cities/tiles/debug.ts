@@ -121,7 +121,33 @@ function start(gl: WebGL2RenderingContext) {
     const counts = scene.stats();
     return { ...counts, drawCalls: counts.drawCalls + 1, triangles: counts.triangles + 1 }; // Fullscreen backdrop
   };
-  const times: number[] = [];
+  const frameTimes: number[] = [], submitTimes: number[] = [], gpuTimes: number[] = [];
+  const queries: WebGLQuery[] = [];
+  const measuring = query.get('measure') === '1';
+  const timer = measuring ? gl.getExtension('EXT_disjoint_timer_query_webgl2') as {
+    GPU_DISJOINT_EXT: number; TIME_ELAPSED_EXT: number;
+  } | null : null;
+  const sample = (values: number[], value: number) => {
+    values.push(value);
+    if (values.length > 240) values.shift();
+  };
+  const beginGpuSample = () => {
+    if (!timer) return null;
+    if (gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+      for (const pending of queries.splice(0)) gl.deleteQuery(pending);
+      gpuTimes.length = 0;
+      return null;
+    }
+    while (queries[0] && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const finished = queries.shift()!;
+      sample(gpuTimes, gl.getQueryParameter(finished, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(finished);
+    }
+    if (queries.length >= 6) return null;
+    const token = gl.createQuery();
+    if (token) gl.beginQuery(timer.TIME_ELAPSED_EXT, token);
+    return token;
+  };
   const move = (dt: number) => {
     const driving = mode.value === 'Drive';
     const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
@@ -136,6 +162,7 @@ function start(gl: WebGL2RenderingContext) {
     camera.z = limit(camera.z + (-Math.cos(angle) * camera.speed - Math.sin(angle) * strafe) * dt, north + 3, south - 3);
   };
   function frame(now: number) {
+    const start = measuring ? performance.now() : 0;
     const elapsed = now - last;
     move(Math.min(0.05, elapsed / 1000));
     last = now;
@@ -174,10 +201,15 @@ function start(gl: WebGL2RenderingContext) {
       if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
     }, testTheme, true);
     if (painted) {
+      const token = ready ? beginGpuSample() : null;
       renderer.draw(canvas.width, canvas.height, now, place);
+      if (token && timer) {
+        gl.endQuery(timer.TIME_ELAPSED_EXT);
+        queries.push(token);
+      }
       if (ready && elapsed > 0) {
-        times.push(elapsed);
-        if (times.length > 240) times.shift();
+        sample(frameTimes, elapsed);
+        if (measuring) sample(submitTimes, performance.now() - start);
       }
     }
     ready = view.ready;
@@ -193,8 +225,13 @@ function start(gl: WebGL2RenderingContext) {
   }
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   Object.assign(window, { cityTiles: { jump: camera.jump.bind(camera), stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
-    timings: () => ({ frames: [...times], fetch: [...stream.loads], mesh: [...stream.bakes], ...stream.memory() }),
-    resetTimings: () => { times.length = 0; }, renderer: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) } });
+    timings: () => ({ frames: [...frameTimes], submit: [...submitTimes], gpu: [...gpuTimes],
+      fetch: [...stream.loads], mesh: [...stream.bakes], ...stream.memory() }),
+    resetTimings: () => {
+      for (const values of [frameTimes, submitTimes, gpuTimes]) values.length = 0;
+      for (const pending of queries.splice(0)) gl.deleteQuery(pending);
+    },
+    renderer: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) } });
   requestAnimationFrame(frame);
 }
 
