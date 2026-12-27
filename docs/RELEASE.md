@@ -148,7 +148,7 @@ and the page would stay out of reach.
 | `immutable` | Hashed files in `assets/` and the versioned voice bank | `public, max-age=31536000, immutable` |
 | `no-cache` | All others, including `index.html`, `sw.js` and `manifest.webmanifest` | `no-cache` |
 
-The production host uses the one-year immutable cache under `assets/` and a five-minute cache elsewhere.
+The production host follows this table for `assets/`, `index.html`, `sw.js` and `manifest.webmanifest` (measured on 27 December 2026). Its team states a five-minute cache for other files outside `assets/`.
 If the server derives its ETag from the date and size of a file, keep the dates of the archive: they change with the version.
 Serve HTTPS only, `.webmanifest` as `application/manifest+json`, and these headers on every file, `sw.js` included:
 
