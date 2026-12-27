@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Paris · City tiles</title>
+  <link rel="stylesheet" href="./city-tiles.css">
+</head>
+<body>
+  <canvas aria-label="Street-level view of the Paris Opéra district"></canvas>
+  <header>
+    <h1>Paris <span>Quartier de l’Opéra</span></h1>
+    <div class="controls">
+      <label>Move <select id="mode"><option>Walk</option><option>Drive</option></select></label>
+    </div>
+    <p>WASD or arrow keys to move · drag to look</p>
+    <output id="status" role="status">Loading street tiles…</output>
+  </header>
+  <footer><a href="https://geoservices.ign.fr/bdtopo">IGN BD TOPO®</a> · <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte 2.0</a> · 27 Dec 2026 · modified data</footer>
+  <script type="module" src="/src/cities/tiles/debug.ts"></script>
+</body>
+</html>

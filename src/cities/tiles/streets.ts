@@ -1,0 +1,134 @@
+import type { Bounds, Point } from './grid';
+import { dim, hex, type Mason, type Paint, type V } from '../mason';
+import type { Theme } from '../theme';
+import { boundsOf, distance, expand, offset, segmentDistance, toward } from './plan';
+import { intersects } from './grid';
+import { circle, clampBounds, clip, rectangle, surface } from './surface';
+import { roadWidth, toWorld, worldBounds, type Shape, type Tile } from './tile';
+
+export const ASPHALT = 0.055;
+export const PAVEMENT = 0.19;
+export type Detail = 0 | 1 | 2;
+
+export interface StreetSegment {
+  readonly a: Point;
+  readonly b: Point;
+  readonly width: number;
+  readonly name?: string;
+  readonly from: number;
+  readonly length: number;
+  readonly whole: number;
+  readonly path: boolean;
+}
+
+export function streetsOf(tile: Tile): StreetSegment[] {
+  const bounds = expand(worldBounds(tile.xyz), 30);
+  return tile.roads.filter((road) => road.level === 0).flatMap((road) => {
+    const points = road.points.map((p) => toWorld(tile, p));
+    const lengths = points.slice(1).map((b, i) => distance(points[i], b));
+    const whole = lengths.reduce((a, b) => a + b, 0);
+    let from = 0;
+    return lengths.flatMap((length, i) => {
+      const [a, b] = [points[i], points[i + 1]];
+      const segment = { a, b, from, length, whole, path: road.kind !== 0, width: roadWidth(road), name: road.name };
+      from += length;
+      return length > 0.03 && intersects(boundsOf([a, b]), bounds) ? [segment] : [];
+    });
+  });
+}
+
+const up: V = [0, 1, 0];
+export const at = ([x, z]: Point, y: number): V => [x, y, z];
+function flat(m: Mason, paint: Paint, y: number, outline: readonly Point[]) {
+  for (let i = 1; i + 1 < outline.length; i++) m.face(paint, up, at(outline[0], y), at(outline[i], y), at(outline[i + 1], y));
+}
+
+function ribbon(segments: readonly StreetSegment[], bounds: Bounds, outer: boolean): Shape[] {
+  const out: Shape[] = [];
+  const caps = new Map<string, { p: Point; radius: number }>();
+  for (const { a, b, width } of segments) {
+    const radius = width / 2 + (outer ? Math.min(5.5, 1.6 + width * 0.21) : 0);
+    if (!intersects(expand(boundsOf([a, b]), radius), bounds)) continue;
+    out.push([rectangle(a, b, radius)]);
+    for (const p of [a, b]) {
+      const key = p.join(',');
+      if ((caps.get(key)?.radius ?? 0) < radius) caps.set(key, { p, radius });
+    }
+  }
+  for (const { p, radius } of caps.values()) if (intersects(expand(boundsOf([p]), radius), bounds)) {
+    out.push([circle(p, radius, radius > 5 ? 12 : 8)]);
+  }
+  return out;
+}
+
+const paleStone = hex(0xbab2a4);
+export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
+  const bounds = worldBounds(tile.xyz);
+  const [w, n, e, s] = bounds;
+  const surfaceColor = theme.night ? dim(theme.road.pavement[0], 0.82) : paleStone;
+  const [asphalt, roadMaterial] = theme.road.coat;
+  const [pavement, pavementMaterial] = theme.road.pavement;
+  const curbColor = theme.night ? theme.trim : hex(0xbdb8ae);
+  const road = segments.filter((segment) => !segment.path);
+  const path = segments.filter((segment) => segment.path);
+  const top = (paint: Paint, y: number, a: Point, b: Point, c: Point, d: Point) =>
+    m.face(paint, up, at(a, y), at(b, y), at(c, y), at(d, y));
+  m.use(pavementMaterial);
+  top(surfaceColor, 0, [w, n], [e, n], [e, s], [w, s]);
+  for (const { kind, rings } of tile.cover) {
+    const world = rings.map((ring) => ring.map((p) => toWorld(tile, p)));
+    const salt = kind === 'water';
+    const color = salt ? hex(theme.night ? 0x29264b : 0x517686) : hex(theme.night ? 0x262d37 : 0x667b48);
+    m.use(salt ? 'ceramic' : 'grass');
+    surface([[world]], clampBounds(boundsOf(world[0]), bounds), ([inside]) => inside ? 1 : 0,
+      (_, a, b, c, d) => top(color, salt ? 0.022 : 0.014, a, b, c, d));
+  }
+
+  m.use(pavementMaterial);
+  for (const [strip] of ribbon(path, bounds, false)) flat(m, pavement, 0.037, clip(strip, bounds));
+  const roads = ribbon(road, bounds, false);
+  const pavements = ribbon(road, bounds, true);
+  surface([roads, pavements], bounds, ([inner, outer]) => inner ? 1 : outer ? 2 : 0,
+    (kind, a, b, c, d) => {
+      m.use(kind === 1 ? roadMaterial : pavementMaterial);
+      top(kind === 1 ? asphalt : pavement, kind === 1 ? ASPHALT : PAVEMENT, a, b, c, d);
+    },
+    (a, b, side) => {
+      const [dx, dz] = toward(a, b);
+      const normal: V = [-dz * side, 0, dx * side];
+      m.use('stone');
+      m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
+      if (detail > 0) {
+        const rim: Point = [dz * side, -dx * side];
+        flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.13), offset(a, rim, 0.13)], bounds));
+      }
+    });
+
+  // Zebra bars run with traffic. Leave a clear margin inside the true kerbs.
+  const marks = theme.night ? hex(0xaaa7bb) : theme.road.line ?? hex(0xe9e8e2);
+  m.use('matte', theme.night ? 0.15 : 0);
+  for (const [p, vector, width] of tile.crossings) {
+    const center = toWorld(tile, p);
+    const along = toward(center, toWorld(tile, offset(p, vector, 1)));
+    const across: Point = [-along[1], along[0]];
+    const stripes = Math.max(2, Math.floor((width - 0.65) / 0.92));
+    for (let i = 0; i < stripes; i++) {
+      const middle = offset(center, across, (i + 0.5 - stripes / 2) * 0.92);
+      const a = offset(middle, along, -1.45), b = offset(middle, along, 1.45);
+      flat(m, marks, ASPHALT + 0.006, clip(rectangle(a, b, 0.24), bounds));
+    }
+  }
+  if (detail === 0) return;
+  const faded = dim(marks, theme.night ? 0.76 : 0.92);
+  for (const segment of road) {
+    if (segment.width < 6 || segment.whole < 24) continue;
+    const { a, b, from, length, whole } = segment;
+    if (!intersects(boundsOf([a, b]), expand(bounds, 0.5))) continue;
+    const along = toward(a, b);
+    for (let d = Math.ceil(Math.max(from + 0.06, 9) / 8) * 8; d + 2.4 < Math.min(from + length, whole - 9); d += 8) {
+      const start = offset(a, along, d - from), end = offset(start, along, 2.4);
+      if (tile.crossings.some(([p]) => segmentDistance(toWorld(tile, p), start, end) < 1.8)) continue;
+      flat(m, faded, ASPHALT + 0.004, clip(rectangle(start, end, 0.075), bounds));
+    }
+  }
+}
