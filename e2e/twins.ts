@@ -97,6 +97,10 @@ export const pass = (page: Page, frames: number, pace: number) => page.evaluate(
 export const roundsOf = (page: Page) => page.evaluate(() => window.stpTime!.rounds());
 
 export interface Twin {
+  /** Frames before the first gesture, when a game needs a longer approach. */
+  before?: number;
+  /** Frames for a held first gesture. */
+  firstGesture?: number;
   /** Opens the game again and starts the round of the same seed. */
   start(): Promise<void>;
   /** Lets some frames of the game go by, each one at least `pace` milliseconds after the other. */
@@ -113,7 +117,7 @@ export interface Twin {
  * gestures, and the one without any is played again, until the first picture that differs. To draw it whole for every game took 8 s more for each view
  * (run 51478952997).
  */
-export async function expectAnswer({ start, pass, gesture, look: picture, rounds }: Twin): Promise<void> {
+export async function expectAnswer({ start, pass, gesture, look: picture, rounds, before: approach = FRAMES.before, firstGesture = FRAMES.gesture }: Twin): Promise<void> {
   // Another round has another seed: its picture differs without any answer.
   const look = async () => {
     const seen = await picture();
@@ -122,13 +126,16 @@ export async function expectAnswer({ start, pass, gesture, look: picture, rounds
   };
   const begin = async () => {
     await start();
-    await pass(FRAMES.before, 0);
+    await pass(approach, 0);
   };
   /** The same time as a turn, without its gestures. */
-  const wait = (turn: number) => pass(turn * FRAMES.gesture + FRAMES.after, 0);
+  const wait = (turn: number, first = false) => pass(turn * FRAMES.gesture + FRAMES.after + (first ? firstGesture - FRAMES.gesture : 0), 0);
   let given = 0;
   const play = async (turn: number) => {
-    for (const end = given + turn; given < end; given++) await gesture(() => pass(FRAMES.gesture, PACE));
+    for (const end = given + turn; given < end; given++) {
+      const frames = given === 0 ? firstGesture : FRAMES.gesture;
+      await gesture(() => pass(frames, PACE));
+    }
     await pass(FRAMES.after, 0);
     const after = await look();
     if (drawnShare(after) <= DRAWN) throw new Error(`The canvas is blank after gesture ${given}`);
@@ -138,7 +145,7 @@ export async function expectAnswer({ start, pass, gesture, look: picture, rounds
   const [first, ...others] = TURNS;
   await begin();
   const before = await look();
-  await wait(first);
+  await wait(first, true);
   const alone = await look();
   await begin();
   if (changedPixels(before, await look()) > NOISE) throw new Error('Two rounds of the same seed are not the same before any gesture: chance or the clock changes the picture');
@@ -147,7 +154,7 @@ export async function expectAnswer({ start, pass, gesture, look: picture, rounds
   const played: Pixels[] = [];
   for (const turn of others) played.push(await play(turn));
   await begin();
-  await wait(first);
+  await wait(first, true);
   for (const [i, turn] of others.entries()) {
     await wait(turn);
     if (changedPixels(await look(), played[i]) > NOISE) return;

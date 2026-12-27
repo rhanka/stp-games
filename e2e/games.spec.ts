@@ -5,14 +5,15 @@ import { keyOf as imageKey } from '../src/shell/image';
 import { ids, KEPT, played as lists, runsOnce } from './catalogue';
 import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
-import { drafts, fullRounds, keyRounds, otherViews, phone, roundOf } from './games';
+import { drafts, fullRounds, keyRounds, otherViews, phone, roundOf, shortHolds } from './games';
 import { TEST_LIMIT } from './pace';
 import { drawnShare } from './pixels';
+import type { ShortHold } from './play';
 import { WITNESS } from './selection';
 
 const played = lists.games;
 
-async function playable(driver: Driver) {
+async function playable(driver: Driver, held?: ShortHold) {
   // The two checks of the inputs can take 48 s each on the phone, and the two looks at the canvas 24 s each: more than the 90 s of the
   // configuration. The rest gets 60 s: whole phone tests that passed took 21 to 34 s in CI. So a game that does not answer, or that
   // draws nothing, fails with the message of the check.
@@ -21,7 +22,7 @@ async function playable(driver: Driver) {
   await driver.start();
   await driver.expectDrawn();
   await driver.expectNoOverflow('round');
-  await driver.expectInputHasEffect();
+  await driver.expectInputHasEffect(held);
   await driver.playFor(4);
 
   await driver.screenshotInPlay('light');
@@ -32,7 +33,7 @@ async function playable(driver: Driver) {
   await driver.pause();
   await driver.expectPaused();
   await driver.resume();
-  await driver.expectInputHasEffect();
+  await driver.expectInputHasEffect(held);
   await driver.quit();
 }
 
@@ -76,7 +77,7 @@ for (const device of ['phone', 'desktop'] as const) {
   test.describe(device, () => {
     test.use(devices[device]);
     for (const id of played) {
-      test(id, async ({ page }) => playable(new Driver(page, device, id)));
+      test(id, async ({ page }) => playable(new Driver(page, device, id), device === 'phone' ? shortHolds.get(id) : undefined));
     }
     for (const id of played) {
       for (const label of otherViews.get(id) ?? []) {

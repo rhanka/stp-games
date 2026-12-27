@@ -347,9 +347,9 @@ export class Driver {
   }
 
   /** One full cycle of the generic inputs at most. The time limit leaves room for all of them on a slow runner. */
-  async expectInputHasEffect() {
+  async expectInputHasEffect(held?: ShortHold) {
     const start = Date.now();
-    const cycle = this.inputs.length;
+    const cycle = this.inputs.length + (held ? 1 : 0);
     let tried = 0;
     const failure = () => {
       const seconds = Math.round((Date.now() - start) / 1000);
@@ -361,7 +361,10 @@ export class Driver {
     const before = await step(this.look('without the message'));
     for (let i = 0; i <= cycle; i++) {
       if (i < cycle) {
-        await step(this.nextInput());
+        if (held && i === 0) {
+          await step(this.replayIfEnded());
+          await step(unlessEnded(this.hold(held.x, held.y, () => this.page.waitForTimeout((held.frames ?? 3) * 100))));
+        } else await step(this.nextInput());
         tried++;
       } else {
         await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs

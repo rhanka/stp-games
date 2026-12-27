@@ -7,6 +7,10 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 export interface ShortHold {
   x: number;
   y: number;
+  /** Frames to reach the first playable note before the check gives an input. */
+  before?: number;
+  /** Frames to keep the first press down. */
+  frames?: number;
 }
 
 /** What a full-round script receives: a 360 x 640 touch screen, the game page open, no round started. */
