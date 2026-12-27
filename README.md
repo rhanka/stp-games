@@ -61,3 +61,7 @@ Names, art, sounds and layouts must be original.
 ## License
 
 [MIT](LICENSE)
+
+### Instrument recordings
+
+- **Pluie de touches** uses Bengt Nilsson’s Headroom Piano under CC BY 4.0. [Recording credits and provenance](public/instrument-samples/headroom/PROVENANCE.md)

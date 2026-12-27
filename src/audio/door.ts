@@ -8,10 +8,11 @@
  *   what the package gives: `engine`, `synthesis`, `notes`, `score`, `instruments`, `testing`. `door.test.ts` checks both.
  * `src/core/random.ts` stays the generator of the rounds: the noise of the sounds has its own copy.
  */
-import type { HeldSound, Outcome, SoundEffect } from '../core/contract';
+import type { HeldSound, Outcome, PitchedEffect, SoundEffect } from '../core/contract';
 import { EFFECTS } from './effects';
-import { createEngine as createSoundEngine, type Engine as SoundEngine, type Figure } from './engine';
+import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine, type Figure } from './engine';
 import { HELD } from './held';
+import { createPitchedEffects } from './pitched';
 import type { Piece } from './score';
 import { loadWorld, type WorldId } from './worlds';
 
@@ -19,9 +20,12 @@ export type { WorldId } from './worlds';
 
 type Result = Outcome['result'];
 
-export interface Engine extends Omit<SoundEngine<SoundEffect, WorldId, HeldSound>, 'end'> {
+export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEffect>, WorldId, HeldSound>, 'end' | 'effect'> {
   /** Ends the music with a short phrase. Without any music, an effect takes its place. */
   end(result: Result): void;
+  effect(name: SoundEffect | Ending, after?: number, note?: number, force?: number): void;
+  prepareInstrument?(name: PitchedEffect): void;
+  note?(name: PitchedEffect, pitch: number): (() => void) | undefined;
 }
 
 const FIGURE_OF: Readonly<Record<Result, Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
@@ -29,7 +33,32 @@ const FIGURE_OF: Readonly<Record<Result, Figure>> = { won: 'won', lost: 'lost', 
 /** Each world is a file of its own, asked for when a round opens it. */
 export function createEngine(context: BaseAudioContext, worlds: (id: WorldId) => Piece | Promise<Piece> = loadWorld): Engine {
   const engine = createSoundEngine(context, { effects: EFFECTS, held: HELD, pieces: worlds });
-  const { end } = engine;
-  // The engine itself is given, not a copy: its number of voices is counted when it is read.
-  return Object.assign(engine, { end: (result: Result) => end(FIGURE_OF[result]) });
+  const pitched = createPitchedEffects(context);
+  return {
+    ...engine,
+    get beat() { return engine.beat; },
+    get voices() { return engine.voices + pitched.voices; },
+    prepareInstrument: pitched.prepare,
+    note: (name, pitch) => pitched.strike(name, pitch, 0),
+    effect(name, after, note, force) {
+      if (name === 'piano-note') pitched.strike(name, note ?? 64, after ?? 0);
+      else engine.effect(name, after, note, force);
+    },
+    pause(cut) {
+      pitched.stop(cut);
+      engine.pause(cut);
+    },
+    close() {
+      pitched.stop();
+      engine.close();
+    },
+    end(result) {
+      pitched.stop();
+      engine.end(FIGURE_OF[result]);
+    },
+    setVolumes(music, effects) {
+      pitched.volume(effects);
+      engine.setVolumes(music, effects);
+    },
+  };
 }
