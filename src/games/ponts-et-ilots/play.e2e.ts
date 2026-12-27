@@ -11,7 +11,8 @@ const play: PlayFullRound = async ({ start, tap, untilEnd, page }) => {
     const [x, y] = stops[route[turn]];
     await tap(x / 360, y / 528);
   }, { interval: 300, timeout: 12_000 });
-  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Niveau 1 réussi', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Niveau suivant', exact: true })).toBeVisible();
 };
 
 export default play;

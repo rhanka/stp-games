@@ -21,7 +21,7 @@ export function followFailure({ id, options }: GameMeta, store: Pick<SavedStore,
 }
 
 /** The options shown before a round, with the view last chosen for this game on this device. The view is 2D once 3D has failed on this device, until the player chooses 3D again. `age`: the band chosen for the visit, whose looks come first, until the player chooses one. `kept`: the options of the kept round, whose look is the one shown. */
-export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Record<string, string>>, visit = choices) {
+export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Record<string, string>>, visit = choices, initialChoices?: Readonly<Record<string, string>> | null) {
   const key = meta.showcase ? `${meta.id}/${age ?? ''}` : meta.id;
   /** The looks and the view chosen on this page: the player sees the kept round while choosing. */
   let here: Readonly<Record<string, string>> = {};
@@ -32,7 +32,7 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
   };
   // A showcase reopens on the kept item. Ordinary choices last for this visit only.
   const defaults = age && meta.showcase?.defaults?.[age];
-  const initial = meta.showcase ? { ...defaults, ...kept } : {};
+  const initial = meta.showcase ? { ...defaults, ...kept } : initialChoices ?? {};
   const opening = resolveOptions(meta, { ...initial, ...(kept ? lookOf(kept) : visit.get(key)), ...views.of(meta.id) }, age);
   const chosen = signal(opening);
   const options = computed(() => (failed3D.value ? resolveOptions(meta, { ...chosen.value, vue: '2d' }) : chosen.value));
@@ -67,7 +67,9 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
           here = { ...here, [id]: value };
           visit.set(key, { ...visit.get(key), [id]: value });
         }
-        chosen.value = { ...chosen.value, [id]: value };
+        // A level made past the list belongs to the chapter it was reached in.
+        const past = id === meta.parts?.option ? meta.options?.find((o) => o.beyond && !o.choices.some((c) => c.value === chosen.value[o.id])) : undefined;
+        chosen.value = { ...chosen.value, [id]: value, ...(past && { [past.id]: past.default }) };
       });
     },
   };

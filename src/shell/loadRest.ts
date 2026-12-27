@@ -19,3 +19,6 @@ export const [parents, loadParents] = script(() => import('./learning/ParentsPag
 export const [exhibit, loadExhibit] = script(() => import('./Showcase'));
 /** Online account and opinions on a game page, loaded only after the service answers. */
 export const [account, loadAccount] = script(() => import('./account/AccountOpinion'));
+
+/** The win bar of a level ladder, kept with the app beside the rest of the shell. */
+export const [winBar, loadWinBar] = script(() => import('./LevelWinBar'));

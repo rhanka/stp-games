@@ -47,7 +47,13 @@ export function levelRank(meta: Pick<GameMeta, 'options' | 'parts'>, values: Rea
   const { level, waiting } = planStart(meta, values);
   if (!level || !isLevel(level) || waiting) return null;
   const index = level.choices.findIndex(({ value }) => value === values[level.id]);
-  if (index < 0) return null;
+  if (index < 0) {
+    const raw = values[level.id];
+    const num = Number(raw);
+    if (!level.rungs || !level.beyond || typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw) || num <= level.choices.length) return null;
+    const under = num - 1 <= level.choices.length ? level.choices[num - 2] : { value: String(num - 1), label: String(num - 1) };
+    return { stars: 0, label: String(num), rungs: level.choices.length, easier: { option: level.id, value: under.value, label: under.label } };
+  }
   const under = level.choices[index - 1];
   const rungs = level.rungs ? level.choices.length : null;
   return { stars: rungs ? 0 : index + 1, label: level.choices[index].label, rungs, easier: under ? { option: level.id, value: under.value, label: under.label } : null };

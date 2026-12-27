@@ -40,7 +40,7 @@ interface Wanted {
 export function raiseShield({ selector, place }: Wanted): Aim {
   const shielded = window as Window & Shielded;
   shielded.stpShield?.();
-  if (document.querySelector('.end')) return 'ended';
+  if (document.querySelector('.play-ended')) return 'ended';
   // The bench of a story lies over the canvas of the round, which draws nothing then: the thing is turned where neither the page nor the words are.
   const bench = selector === '.stage canvas' ? document.querySelector('.g-bench-view') : null;
   const wanted = bench ?? document.querySelector(selector);
@@ -66,7 +66,7 @@ export function raiseShield({ selector, place }: Wanted): Aim {
     // A touch that ends the round can have its click on the end panel: it was given all the same.
     if (!given && !move && stopped === null) {
       stopped = `${element.localName ?? 'page'} “${element.textContent?.trim().slice(0, 40) ?? ''}”`;
-      during = document.querySelector('.end') === null;
+      during = document.querySelector('.play-ended') === null;
     }
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
@@ -84,7 +84,7 @@ export function raiseShield({ selector, place }: Wanted): Aim {
 export async function lowerShield(): Promise<Lowered> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
   const told = (window as Window & Shielded).stpShield?.() ?? { stopped: null, during: false };
-  return { ...told, ended: document.querySelector('.end') !== null };
+  return { ...told, ended: document.querySelector('.play-ended') !== null };
 }
 
 type Evaluating = Pick<Page, 'evaluate'>;

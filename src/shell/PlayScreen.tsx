@@ -1,3 +1,4 @@
+import type { ComponentChild } from 'preact';
 import { useEffect, useMemo } from 'preact/hooks';
 import type { GameInstance, GameMeta } from '../core/contract';
 import { lacksLook, skinOf } from '../core/parts';
@@ -31,6 +32,7 @@ interface PlayScreenProps {
   voice?: Voice | null;
   minutes: RoundRules['minutes'];
   rank: Rank | null;
+  levelWin?: ComponentChild;
   onHelp(): void;
   /** Starts a round at the level under this one. */
   onEasier(): void;
@@ -38,7 +40,7 @@ interface PlayScreenProps {
   onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp, onEasier, onView }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const Panel = game.panel;
   const told = !!voice?.paper.value;
@@ -118,7 +120,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, onHelp,
         />
         {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
-      {state.phase === 'ended' && <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />}
+      {state.phase === 'ended' && (levelWin ?? <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
     </main>
   );

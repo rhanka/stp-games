@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
   vi.stubGlobal('document', {
     querySelector: (selector: string) => {
-      if (selector === '.end') return ended ? {} : null;
+      if (selector === '.play-ended') return ended ? {} : null;
       return present ? { '.play-bar button': pause, '.stage canvas': canvas, '.stage .board': board, '.turn': turn }[selector] ?? null : null;
     },
   });

@@ -216,6 +216,7 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
   const elements: Partial<Record<string, () => object | null>> = {
     '.score': () => ({ textContent: `Score : ${(game?.score.value ?? 0) + (broken === 'score' && time > 5000 ? 1 : 0)}` }),
     '.end': () => (ended() ? panel : null),
+    '.play-ended': () => (ended() ? panel : null),
     '.stage canvas': () => canvas,
     '.stage .board': () => ({ getBoundingClientRect: () => box }),
   };
