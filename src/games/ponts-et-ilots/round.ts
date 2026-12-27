@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { formatProgress, isNewerProgress, readEndless, readProgress } from '../../core/bridgeProgress';
 import type { GameContext, GameInstance, Outcome } from '../../core/contract';
 import { tied } from '../../core/words';
 import { faceOf } from '../../gl/ivory';
@@ -16,21 +17,11 @@ import { texts } from './texts';
 import { drawFlat, duration, ink, overlay, tour, type Picture } from './view';
 import { drawSea } from './view3d';
 
+export { isNewerProgress, readEndless, readProgress } from '../../core/bridgeProgress';
+
 export const lesson = '23./.1./...';
 export const regions = ['start', 'doubles', 'straits', 'bay'];
-const progressPrefix = 'v1:';
-const progressRe = /^v1:([01]{60})(?:\+([1-9]\d*))?$/;
-const formatProgress = (bits: string, endless: number) => progressPrefix + bits + (endless > 0 ? '+' + endless : '');
 const sentence = (line: string) => line ? line[0].toUpperCase() + line.slice(1) + (/[.!?]$/.test(line) ? '' : '.') : '';
-
-/** Returns true when a stored progress string comes from a newer version. */
-export const isNewerProgress = (raw: string) => Number(/^v(\d+):/.exec(raw)?.[1] ?? 0) > 1;
-
-/** Returns the 60 completion marks for the current version (with or without endless count), or an empty string. */
-export const readProgress = (raw: string) => progressRe.exec(raw)?.[1] ?? '';
-
-/** Returns how many endless levels past 60 have been completed in the current version. */
-export const readEndless = (raw: string) => Number(progressRe.exec(raw)?.[2] ?? 0);
 
 function controls(layout: Layout): Layout {
   const { map, again } = layout.buttons;

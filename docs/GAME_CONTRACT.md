@@ -236,6 +236,12 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
 - A game that `saves` is resumed: the shell keeps its latest position on the device (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
   to resume. `progress` stays until the player erases it. Nothing of this leaves the device.
+- Keep `stp-games.saved` readable by v0.2.173. In `stp-games.levels`, `profiles.default.games` keeps the full progress for Bridges and Jars of Sand,
+  won rungs, and rounds v0.2.173 cannot resume. Changes reread both entries and write levels before saved. Reads combine each game's wins across
+  both entries and prefer the round in saved. Storage events only reread. Unreleased saves migrate when their game is written.
+  Refused changes can stay in memory for the visit. Writes retain readable games in damaged entries and leave higher versions untouched.
+  Erasing a game removes it from both entries. A win from a tab with an open round, or from a v0.2.173 tab, can restore earlier progress. The parents page clears only learning data.
+  Pinball stars stay in `stp-games.result-stars` and are hidden in v0.2.173.
 - A game with a `panel` fills the screen with its picture. The panel runs each control through `act`, which works as an input: nothing outside the round.
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.

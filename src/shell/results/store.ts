@@ -1,11 +1,14 @@
-// The best results of the games made of parts, by part and by level. They stay on this device: one versioned entry, no network.
+// The best results of the games made of parts, by part and by level. They stay on this device.
 import { effect, signal, untracked } from '@preact/signals';
 import type { GameInstance, GameMeta } from '../../core/contract';
 import type { Session } from '../../core/session';
 import { planStart } from '../startPlan';
+import { decode, fields, newer, profileOf, tryStorage, withProfile } from '../storageData';
 
 export const STORAGE_KEY = 'stp-games.results';
+export const STARS_KEY = 'stp-games.result-stars';
 const VERSION = 2;
+const STARS_VERSION = 1;
 
 export interface Result {
   readonly best: number;
@@ -16,88 +19,92 @@ export interface Result {
 /** By game, then `<part>/<level>`. */
 type Results = Readonly<Record<string, Readonly<Record<string, Result>>>>;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-function decode(text: string | null): Record<string, unknown> {
-  try {
-    const data: unknown = JSON.parse(text ?? 'null');
-    return isObject(data) ? data : {};
-  } catch {
-    return {};
-  }
-}
-
 const scale = (version: unknown, game: string, place: string) =>
   version === 1 && game === 'flipper' ? (place.endsWith('/moyen') ? 200 : place.endsWith('/difficile') ? 300 : 100) : 1;
 
-/** Reads each result on its own: a damaged one is left out, the others stay. Version 1 flipper scores become version 2 once. */
-export function parseResults(text: string | null): Results {
-  const { version, results } = decode(text);
-  if ((version !== 1 && version !== VERSION) || !isObject(results)) return {};
-  return Object.fromEntries(Object.entries(results).map(([game, places]) => [game, Object.fromEntries(Object.entries(isObject(places) ? places : {})
-    .flatMap(([place, value]) => {
-      const k = scale(version, game, place);
-      return isObject(value) && typeof value.best === 'number' && Number.isFinite(value.best * k)
-        ? [[place, { best: value.best * k, won: value.won === true, ...(validStars(value.stars) && { stars: value.stars }) }] as const] : [];
-    }))]));
-}
+type Data = { version?: unknown; results?: unknown };
+const scoresOf = (root: Data) => root.version === 1 || root.version === VERSION ? root : {};
+const starsOf = (root: ReturnType<typeof decode>): Data => newer(root.version, STARS_VERSION) ? {} : { results: profileOf(root).results };
 
 const validStars = (value: unknown): value is number => value === 1 || value === 2 || value === 3;
+const hasStars = (results: Results) => Object.values(results).some(places => Object.values(places).some(result => result.stars));
 
 function better(a: Result | undefined, b: Result): Result {
   if (!a) return b;
   const stars = Math.max(a.stars ?? 0, b.stars ?? 0);
   return { best: Math.max(a.best, b.best), won: a.won || b.won, ...(stars > 0 && { stars }) };
 }
-/** Both, with the best of each place. */
-function merge(a: Results, b: Results): Results {
-  const all: Record<string, Record<string, Result>> = {};
-  for (const results of [a, b]) for (const [game, places] of Object.entries(results)) for (const [place, result] of Object.entries(places)) {
-    const known = (all[game] ??= {});
-    known[place] = better(known[place], result);
+/** Reads each result on its own, keeping the best at each place. Version 1 flipper scores become version 2 once. */
+function merge(...copies: Data[]): Results {
+  const all: Record<string, Record<string, Result>> = Object.create(null);
+  for (const { version, results } of copies) for (const [game, places] of Object.entries(fields(results))) {
+    const known = (all[game] ??= Object.create(null));
+    for (const [place, raw] of Object.entries(fields(places))) {
+      const { best, won, stars } = fields(raw);
+      if (typeof best !== 'number') continue;
+      const score = best * scale(version, game, place);
+      if (Number.isFinite(score)) known[place] = better(known[place],
+        { best: score, won: won === true, ...(validStars(stars) && { stars }) });
+    }
   }
   return all;
 }
 
+export const parseResults = (text: string | null): Results => merge(scoresOf(decode(text)));
+
 /** `storage` is a function because reading `localStorage` can throw. Without it, results last for the visit. */
 export function createResults(storage: () => Storage) {
-  const read = () => {
-    try {
-      return storage().getItem(STORAGE_KEY);
-    } catch {
-      return null;
+  const read = (key: string) => tryStorage(() => storage().getItem(key));
+  const initial = decode(read(STORAGE_KEY));
+  const original = merge(scoresOf(initial));
+  const starData = () => decode(read(STARS_KEY));
+  const state = signal(merge({ results: original }, starsOf(starData())));
+  function write(key: string, data: object, filter?: (key: string, value: unknown) => unknown) {
+    return tryStorage(() => {
+      storage().setItem(key, JSON.stringify(data, filter));
+      return true;
+    });
+  }
+  function save(root: Data, side: ReturnType<typeof decode>, migrate = false) {
+    const all = state.peek();
+    // Keep inline stars until the side entry accepts them.
+    const stars: Record<string, Record<string, Result>> = Object.create(null);
+    for (const [game, places] of Object.entries(all)) for (const [place, result] of Object.entries(places)) {
+      if (result.stars) (stars[game] ??= Object.create(null))[place] = result;
     }
-  };
-  const state = signal(parseResults(read()));
+    const kept = !Object.keys(stars).length || !newer(side.version, STARS_VERSION) &&
+      write(STARS_KEY, withProfile({ ...side, version: STARS_VERSION }, { results: stars }));
+    if ((migrate && !kept) || newer(root.version, VERSION)) return;
+    write(STORAGE_KEY, { version: VERSION, results: all },
+      kept ? (key, value) => key === 'stars' && typeof value === 'number' ? undefined : value : undefined);
+  }
+  if (hasStars(original)) save(initial, starData(), true);
   return {
     /** Follows the changes when a component calls it. */
     of(game: string, part: string, level: string): Result | undefined {
       const places = state.value[game];
       let result = places?.[`${part}/${level}`];
       // Fold the old difficulty records into the table record, including the stars awarded for each level.
-      if (game === 'flipper' && level === '' && places) {
-        ['facile', 'moyen', 'difficile'].forEach((old, index) => {
-          const legacy = places[`${part}/${old}`];
-          if (legacy) result = better(result, { ...legacy, ...(legacy.won && { stars: index + 1 }) });
-        });
+      if (game !== 'flipper' || level !== '' || !places) return result;
+      for (const [index, old] of ['facile', 'moyen', 'difficile'].entries()) {
+        const legacy = places[`${part}/${old}`];
+        if (legacy) result = better(result, { ...legacy, ...(legacy.won && { stars: index + 1 }) });
       }
       return result;
     },
     put(game: string, part: string, level: string, result: Result) {
-      const text = read(); // another tab may have written since
-      state.value = merge(merge(state.peek(), parseResults(text)), { [game]: { [`${part}/${level}`]: result } });
-      if (Number(decode(text).version) > VERSION) return; // of a later release: never overwritten
-      try {
-        storage().setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, results: state.peek() }));
-      } catch {
-        // Kept for the visit, and written with the next result: each one writes all that is known.
-      }
+      const root = decode(read(STORAGE_KEY)); // another tab may have written since
+      const side = starData();
+      state.value = merge({ results: state.peek() }, scoresOf(root), starsOf(side), { results: { [game]: { [`${part}/${level}`]: result } } });
+      save(root, side);
     },
     /**
      * Adds the text written by another tab. Nothing known here goes away: it may not be written yet, and the text may be null, when that tab
      * cleared the storage, or of a later release.
      */
-    receive(text: string | null) {
-      state.value = merge(state.peek(), parseResults(text));
+    receive(text: string | null, key = STORAGE_KEY) {
+      const root = decode(text);
+      state.value = merge({ results: state.peek() }, key === STARS_KEY ? starsOf(root) : scoresOf(root));
     },
   };
 }
@@ -108,7 +115,7 @@ export const results = createResults(() => window.localStorage);
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     // The key is null when another tab cleared the whole storage.
-    if (event.key === STORAGE_KEY || event.key === null) results.receive(event.newValue);
+    if (event.key === STORAGE_KEY || event.key === STARS_KEY || event.key === null) results.receive(event.newValue, event.key ?? undefined);
   });
 }
 

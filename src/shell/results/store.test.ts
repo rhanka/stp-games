@@ -2,7 +2,8 @@ import { signal } from '@preact/signals';
 import { expect, it } from 'vitest';
 import type { GameInstance, GameMeta, Outcome } from '../../core/contract';
 import { createSession, type RoundEvent, type SessionState } from '../../core/session';
-import { createResults, followResults, parseResults, STORAGE_KEY } from './store';
+import { createResults as createOldResults, parseResults as parseOldResults } from '../testing/v0.2.173Results';
+import { createResults, followResults, parseResults, STARS_KEY, STORAGE_KEY } from './store';
 
 function createStorage(text?: string) {
   const entries = new Map<string, string>(text === undefined ? [] : [[STORAGE_KEY, text]]);
@@ -226,7 +227,7 @@ it('records the stars while the story is still playing, even if the round is aba
   const store = createResults(() => storage);
   const meta = {
     id: 'flipper', parts: { option: 'table', levels: false },
-    options: [{ id: 'table', default: 'a', choices: [{ value: 'a', label: 'A' }] }],
+    options: [{ id: 'table', label: 'Table', default: 'a', choices: [{ value: 'a', label: 'A' }] }],
   } as GameMeta;
   const stars = signal(0);
   const score = signal(0);
@@ -255,7 +256,7 @@ it.each([
   const meta: GameMeta = {
     id: 'test', title: 'Test', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 }, endless,
     parts: { option: 'table', levels: false },
-    options: [{ id: 'table', default: 'a', choices: [{ value: 'a', label: 'A' }] }],
+    options: [{ id: 'table', label: 'Table', default: 'a', choices: [{ value: 'a', label: 'A' }] }],
   };
   const score = signal(100);
   const stars = signal(0);
@@ -294,4 +295,56 @@ it.each([
   expect(events.at(-1)).toMatchObject({ type: 'round-end', outcome: null });
   expect(createResults(() => storage).of(meta.id, 'a', '')).toEqual({ best: endless ? 350 : 100, stars: 2, won: false });
   stop();
+});
+
+it('v0.2.173 reads table-only keys with stars and preserves the rest on write', () => {
+  const flipper = { 'a/': { best: 80_000, won: true, stars: 3 }, 'a/moyen': { best: 50_000, won: true } };
+  const other = { 'mountain/1': { best: 200, won: false } };
+  const before = JSON.stringify({ version: 2, results: { flipper, other } });
+  const { entries, storage } = createStorage(before);
+  expect(parseOldResults(before)).toEqual({
+    flipper: { 'a/': { best: 80_000, won: true }, 'a/moyen': flipper['a/moyen'] }, other,
+  });
+  createResults(() => storage); // moves the stars written by the unreleased version
+  const starText = entries.get(STARS_KEY);
+  expect(starText).toBeDefined();
+  const old = createOldResults(() => storage);
+  expect(old.of('flipper', 'a', '')).toEqual({ best: 80_000, won: true });
+  old.put('flipper', 'a', 'difficile', { best: 100_000, won: false });
+  expect(entries.get(STARS_KEY)).toBe(starText);
+  expect(parseOldResults(entries.get(STORAGE_KEY)!)).toMatchObject({ other, flipper: { 'a/': { best: 80_000, won: true } } });
+  const next = createResults(() => storage);
+  expect(next.of('flipper', 'a', '')).toEqual({ best: 100_000, won: true, stars: 3 });
+});
+
+it.each(['{', 'null', '{"version":"bad"}'])('repairs result-stars on the next star (%s)', damaged => {
+  const { storage } = createStorage();
+  storage.setItem(STARS_KEY, damaged);
+  const won = { best: 100, won: true, stars: 2 };
+  createResults(() => storage).put('flipper', 'a', '', won);
+  expect(JSON.parse(storage.getItem(STARS_KEY)!).profiles.default.results.flipper['a/']).toEqual(won);
+  createOldResults(() => storage).put('flipper', 'b', '', { best: 200, won: false });
+  expect(createResults(() => storage).of('flipper', 'a', '')).toEqual(won);
+});
+
+it('keeps readable stars and other profiles when part of the star entry is damaged', () => {
+  const { storage } = createStorage();
+  const won = { best: 100, won: true, stars: 2 };
+  const guest = { results: { flipper: { 'a/': won } } };
+  storage.setItem(STARS_KEY, JSON.stringify({
+    profiles: { guest, default: { results: { flipper: { 'a/': won, 'b/': null }, broken: null } } },
+  }));
+  createResults(() => storage).put('flipper', 'c', '', { best: 200, won: true, stars: 1 });
+  expect(createResults(() => storage).of('flipper', 'a', '')).toEqual(won);
+  expect(JSON.parse(storage.getItem(STARS_KEY)!).profiles.guest).toEqual(guest);
+});
+
+it('preserves a higher version of result-stars byte for byte', () => {
+  const { storage } = createStorage();
+  const future = '{"version":3,"profiles":"future data"}';
+  storage.setItem(STARS_KEY, future);
+  const won = { best: 100, won: true, stars: 2 };
+  createResults(() => storage).put('flipper', 'a', '', won);
+  expect(storage.getItem(STARS_KEY)).toBe(future);
+  expect(createResults(() => storage).of('flipper', 'a', '')).toEqual(won);
 });

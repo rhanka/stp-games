@@ -9,6 +9,8 @@ import { all, click, field, installPage, one, page, submit, type } from '../test
 installPage();
 const { learning } = await import('./store');
 const { ParentsPage } = await import('./ParentsPage');
+const { saved, STORAGE_KEY: SAVED_KEY, LEVELS_KEY } = await import('../saved');
+const { createStorage } = await import('./testStorage');
 const { openSettings } = await import('./openSettings');
 const { GamePage } = await import('../GamePage');
 const { failed3D } = await import('../openView');
@@ -288,5 +290,31 @@ it('says what a round brought, and keeps the line of the warning from the start'
   ] as const) {
     await show(h(RoundReward, { id: 'x', minutes: { ...minutes, reward: signal(reward) } }));
     expect(text()).toBe(said);
+  }
+});
+
+it('erases learning data without changing saved rounds or game progress', async () => {
+  const { storage, entries } = createStorage();
+  page.storage = () => storage;
+  const id = 'ponts-et-ilots';
+  try {
+    saved.keepProgress(id, 'v1:' + '1'.repeat(60) + '+2');
+    saved.keepRound(id, { position: 'starting board', options: { niveau: '16' }, at: NOON });
+    saved.keepRung(id, 'bay/17');
+    const game = saved.of(id);
+    const saves = [entries.get(SAVED_KEY), entries.get(LEVELS_KEY)];
+    await act(() => { openSettings(); });
+    await show(h(ParentsPage, { games }));
+    await act(() => {
+      field(fr.settings.on).checked = true;
+      field(fr.settings.on).dispatchEvent(new Event('change'));
+    });
+    expect(learning.state.value.settings.on).toBe(true);
+    await act(() => { click(one('button', fr.settings.erase)); });
+    expect(learning.state.value.settings.on).toBe(false);
+    expect(saved.of(id)).toEqual(game);
+    expect([entries.get(SAVED_KEY), entries.get(LEVELS_KEY)]).toEqual(saves);
+  } finally {
+    page.storage = () => { throw new Error('No storage'); };
   }
 });

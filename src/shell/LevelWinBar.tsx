@@ -63,8 +63,8 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
   if (currentKey) wonWithCurrent.add(currentKey);
   useLayoutEffect(() => {
     panel.current?.focus();
-    if (currentKey) saved.keepRung(meta.id, currentKey);
-  }, [currentKey]);
+    if (currentKey && !module.wonRungs) saved.keepRung(meta.id, currentKey);
+  }, [currentKey, module]);
 
   const next = nextUnwonRung(meta, options, wonWithCurrent);
   const part = next ? partOf(module, next) : undefined;

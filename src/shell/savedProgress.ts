@@ -1,0 +1,25 @@
+import { formatProgress, isNewerProgress, mergeBridgeProgress, readProgress } from '../core/bridgeProgress';
+import { legacySandProgress, mergeSandProgress } from '../core/sandProgress';
+
+const bridges = 'ponts-et-ilots';
+const sand = 'bocaux-de-sable';
+
+/** Only these games changed their progress format after v0.2.173. */
+export const hasLevelProgress = (id: string) => id === bridges || id === sand;
+
+export function legacyProgress(id: string, progress?: string): string | undefined {
+  if (!progress) return;
+  if (id === sand) return isNewerProgress(progress) ? undefined : legacySandProgress(progress);
+  if (id !== bridges) return progress;
+  const bits = readProgress(progress);
+  return bits ? formatProgress(bits, 0) : undefined;
+}
+
+/** Keeps the union of wins. Where both copies specify a mode, the second one is the latest. */
+export function mergeProgress(id: string, first?: string, second?: string): string | undefined {
+  if (!first || !second) return first || second;
+  if (!hasLevelProgress(id)) return second;
+  if (isNewerProgress(second)) return first;
+  if (isNewerProgress(first)) return second;
+  return (id === bridges ? mergeBridgeProgress(first, second) : mergeSandProgress(first, second)) || undefined;
+}

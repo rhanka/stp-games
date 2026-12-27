@@ -348,7 +348,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />
-        {(round || progress || (levels && !!kept.rungs?.length)) && (
+        {(round || progress || !!kept.rungs?.length) && (
           <button
             type="button"
             class="g-chip g-erase"

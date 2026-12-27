@@ -1,7 +1,7 @@
+import { modes } from '../../core/sandProgress';
 import beach from './beach';
 
-export const modes = ['plage', 'hauts', 'secrets'] as const;
-export const intros = ['aaab/bbba//', '+aaaab/bbba/cccd/dddc//*', '+aaAba/bbbc/ccca/ddde/eeEd/ffff//*'];
+export { fixed, modes } from '../../core/sandProgress';
 
 // Old slots, grouped by mode and interleaved by the shortest solver path.
 // Keep these orders stable, as both the map and legacy round migration use them.
@@ -11,9 +11,10 @@ const order = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 10, 17, 18, 11, 19, 20, 21, 12, 13, 22, 23, 24, 25, 26, 27, 28, 29, 14],
 ] as const;
 const offsets = [0, 15, 45];
-export const fixed = order.map(list => list.length + 1);
 export const modeOf = (value: string) => Math.max(0, modes.findIndex(mode => mode === value));
 export const legacySlot = (mode: number, level: number) => offsets[mode] + order[mode][level - 2];
+
+export const intros = ['aaab/bbba//', '+aaaab/bbba/cccd/dddc//*', '+aaAba/bbbc/ccca/ddde/eeEd/ffff//*'];
 
 export function listedBoard(mode: number, level: number, part: unknown) {
   if (level === 1) return intros[mode];
