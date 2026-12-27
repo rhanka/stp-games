@@ -5,7 +5,9 @@ import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
+import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
+import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { PlainTileSource, TileStream, type Quality } from './stream';
 
@@ -14,6 +16,7 @@ const status = document.querySelector<HTMLOutputElement>('#status')!;
 const mode = document.querySelector<HTMLSelectElement>('#mode')!;
 const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
 const themeSelect = document.querySelector<HTMLSelectElement>('#theme')!;
+const kart = document.querySelector<HTMLInputElement>('#kart')!;
 const gl = canvas.getContext('webgl2', { depth: true, antialias: true, alpha: false });
 const radians = Math.PI / 180;
 const initial = [2.33316, 48.86865, 343, -1] as const;
@@ -68,9 +71,32 @@ function start(gl: WebGL2RenderingContext) {
   const place = { left: 0, top: 0, scale: 1 };
   const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)));
   const slots = new Map<string, number>();
+  const audit = JSON.parse(rawAudit) as RouteAudit;
+  const overlay = kartModel(audit.flags);
+  const auditPanel = document.querySelector<HTMLElement>('#audit')!;
+  const updateAudit = () => { auditPanel.hidden = !kart.checked; };
+  kart.checked = query.get('kart') === '1';
+  updateAudit();
+  kart.addEventListener('change', updateAudit);
+  document.querySelector('#audit-total')!.textContent =
+    `${Math.round(audit.outside)} m across ${audit.deviations.length} stretches, more than 1 m from an IGN carriageway. Coral marks the excursions.`;
+  const deviations = document.querySelector('#deviations')!;
+  for (const run of audit.deviations) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.textContent = `${run.from}–${run.to} m · ${run.nearest} · +${run.max.toFixed(1)} m`;
+    button.addEventListener('click', () => {
+      const i = (run.from + kartLine.length - 12) % kartLine.length;
+      const [x, z] = kartLine[i], [tx, tz] = kartLine[run.at];
+      const [lon, lat] = groundMap([x, z]);
+      camera.jump(lon, lat, Math.atan2(tx - x, z - tz) / radians, 3);
+    });
+    item.append(button);
+    deviations.append(item);
+  }
 
   addEventListener('keydown', (event) => {
-    if (event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
     if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) return;
     keys.add(key);
@@ -127,7 +153,7 @@ function start(gl: WebGL2RenderingContext) {
     perspective(eye.projection, (driving ? 62 : 54) * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(camera.yaw), lookZ: -Math.cos(camera.yaw),
-      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), theme);
+      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), theme, kart.checked ? overlay.indices.length / 3 : 0);
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());
@@ -142,6 +168,7 @@ function start(gl: WebGL2RenderingContext) {
       scene.begin(views, look);
       s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [...theme.road.pavement[0], 1], 0);
       for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
+      if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
     }, testTheme, true);
     if (painted) {
       renderer.draw(canvas.width, canvas.height, now, place);

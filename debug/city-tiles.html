@@ -15,10 +15,18 @@
       <label>Move <select id="mode"><option>Walk</option><option>Drive</option></select></label>
       <label>Quality <select id="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
       <label>Look <select id="theme"><option value="day">Day</option><option value="1900">1900</option><option value="cyberpunk">Cyberpunk</option></select></label>
+      <label><input type="checkbox" id="kart"> Kart line</label>
     </div>
     <p>WASD or arrow keys to move · drag to look</p>
     <output id="status" role="status">Loading street tiles…</output>
   </header>
+  <aside id="audit" hidden>
+    <details open>
+      <summary>Where the kart leaves the carriageway</summary>
+      <p id="audit-total"></p>
+      <ol id="deviations"></ol>
+    </details>
+  </aside>
   <footer><a href="https://geoservices.ign.fr/bdtopo">IGN BD TOPO®</a> · <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte 2.0</a> · 27 Dec 2026 · modified data</footer>
   <script type="module" src="/src/cities/tiles/debug.ts"></script>
 </body>

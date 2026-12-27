@@ -96,7 +96,7 @@ export class TileStream {
     }));
   }
 
-  update(eye: Eye, quality: Quality, theme: Theme) {
+  update(eye: Eye, quality: Quality, theme: Theme, overlayTriangles = 0) {
     const { reach, near, detail } = VIEWS[quality];
     const focus: Point = [Math.floor(eye.x / BAND) * BAND + BAND / 2, Math.floor(eye.z / BAND) * BAND + BAND / 2];
     const focusKey = `${theme.id}:${detail}:${focus.join(',')}`;
@@ -131,9 +131,10 @@ export class TileStream {
 
     const visible = wanted.filter((entry) => entry.visible);
     const chosen = visible.flatMap((entry) => entry.base ? [{ entry, model: entry.base }] : []);
+    const budget = SHARE[quality] - overlayTriangles - 44;
     let triangles = chosen.reduce((total, { model }) => total + model.indices.length / 3, 0);
     // Omit the farthest complete models first if the base scenery alone fills the budget.
-    while (chosen.length > MAX_CALLS || triangles > SHARE[quality] - 1400) {
+    while (chosen.length > MAX_CALLS || triangles > budget) {
       const removed = chosen.pop();
       if (!removed) break;
       triangles -= removed.model.indices.length / 3;
@@ -143,7 +144,7 @@ export class TileStream {
       const refined = entry.detail?.model;
       if (!refined) continue;
       const extra = (refined.indices.length - choice.model.indices.length) / 3;
-      if (triangles + extra > SHARE[quality] - 1400) continue;
+      if (triangles + extra > budget) continue;
       choice.model = refined;
       triangles += extra;
     }
