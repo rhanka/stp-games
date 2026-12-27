@@ -5,7 +5,8 @@ import { BUTTONS, HINT, trayRect, VIEW } from './layout';
 import { openBook, storyOf } from './book';
 import { type MakeBook, whole } from './stories/kit';
 import { ask, createRound, drawRound, hop, isDone, isOpen, type Level, pick, piecesOf, start, thoughtOf, wanted } from './rules';
-import { asked, questionOf, texts } from './texts';
+import { asked, questionOf } from './questions';
+import { texts } from './texts';
 import { type Lang, partsOf } from './words';
 
 export interface Tap {

@@ -11,6 +11,7 @@ import { saved } from './saved';
 import { useSettle } from './settle';
 import { SoundChoice } from './sound/SoundControls';
 import { Icon, Pawn } from './theme/Icon';
+import { hasRecordedVoice } from './loadRest';
 
 interface PausePanelProps {
   meta: GameMeta;
@@ -44,7 +45,7 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
             ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
-          {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} />}
+          {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} recordings={hasRecordedVoice(meta.id)} />}
           {session.scene && <ImageSetting game={meta.id} />}
           <button type="button" class="g-slab" onClick={restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>

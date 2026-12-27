@@ -15,6 +15,12 @@ An educational game can say aloud what is to be done, for a child who does not r
 - The language is that of the page (`language` in `src/core/i18n.ts`): English sentences are read by an English voice of the device, French ones by a French voice. A device with no voice in the
   language of the page says nothing: the paper shows the words, and says why.
 
+## Recorded French voices
+
+In Écris, et hop !, Listen can use the synthetic catalogue voices Julien and Léa. The generator configures Mistral’s speech API with the `voxtral-mini-tts-3-1` model and two fixed voice IDs. It sends the game’s editorial text and the selected catalogue ID. The script uses no voice cloning or reference audio.
+
+The repository cannot verify the origins or consent behind the provider’s catalogue voices, the provider’s training data, or how any already-published MP3 was generated. These details are `unverified`. The device voice also handles English and takes over when recorded playback stalls. [Publishing the recordings](RELEASE.md#serve-it)
+
 ## Add it to a game
 
 1. In `src/games/<id>/voice.ts`: `export const voice = { create: createVoice, start }` and `taskOf(state)`, both `Spoken`: one or two sentences in `fr` and in `en`.

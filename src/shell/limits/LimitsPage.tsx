@@ -9,7 +9,8 @@ import { useHold } from '../hold';
 import { inMinutes } from '../learning/minutes';
 import { learning } from '../learning/store';
 import { t as learningTexts } from '../learning/texts';
-import { Evening, minutesOf, NONE, Select, useLimitSettings, valueOf } from './fields';
+import { Select } from '../Select';
+import { Evening, minutesOf, NONE, useLimitSettings, valueOf } from './fields';
 import { CHOICES, chooseGame, lastDays, levelLimit, levelOf, OPTIONAL, playedToday, type Amount } from './limits';
 import { t } from './texts';
 

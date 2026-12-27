@@ -40,6 +40,16 @@ const THEN = {
 const PASSING: Spoken = { fr: ['Bravo ! L’escargot passe.'], en: ['Well done! The snail gets past.'] };
 const ARRIVED: Spoken = { fr: ['L’escargot est arrivé ! Regarde son jardin.'], en: ['The snail is home! Look at its garden.'] };
 
+type Step = 0 | 1 | 2;
+const thoughtLine = (lang: keyof Spoken, thing: Thing, step: Step) =>
+  `${THINKS[lang](thing)}${lang === 'fr' ? ' ' : ''}: ${THEN[lang][step]}`;
+
+/** Editorial sources for the recording inventory. */
+export const frenchLines = () => ({
+  fixed: [...START.fr, ...Object.values(PROBLEM).map(({ fr }) => fr), FREE.fr, ...NEXT.fr, FULL.fr, ...PASSING.fr, ...ARRIVED.fr],
+  thought: (thing: Thing) => ([0, 1, 2] as const).map((step) => thoughtLine('fr', thing, step)),
+});
+
 /** `used`: a word has just helped, and the snail is on its way. */
 export function taskOf({ state, used }: { readonly state: State; readonly used: unknown }): Spoken {
   if (isDone(state)) return ARRIVED;
@@ -51,7 +61,7 @@ export function taskOf({ state, used }: { readonly state: State; readonly used: 
   const step = length >= boxesOf(state) ? 2 : length > 0 ? 1 : 0;
   const open = isOpen(state);
   const said = (lang: keyof Spoken) => {
-    if (open && lang === state.round.lang) return `${THINKS[lang](thoughtOf(state).thing)}${lang === 'fr' ? ' ' : ''}: ${THEN[lang][step]}`;
+    if (open && lang === state.round.lang) return thoughtLine(lang, thoughtOf(state).thing, step);
     return step === 2 ? FULL[lang] : step === 0 && !open ? FREE[lang] : NEXT[lang][step];
   };
   return { fr: [problem.fr, said('fr')], en: [problem.en, said('en')] };

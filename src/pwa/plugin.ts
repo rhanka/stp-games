@@ -115,11 +115,13 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const scene = findScene(bundle as unknown as Bundle);
         const later = findLater(bundle as unknown as Bundle, files);
         const rest = findRest(bundle as unknown as Bundle);
-        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, findStories(bundle as unknown as Bundle), later, rest);
+        const stories = findStories(bundle as unknown as Bundle);
+        const languages = new Map([...stories, ...findWords(bundle as unknown as Bundle, files.keys())]);
+        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, stories, later, rest);
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), ...shares, 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
-        logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), new Map([...findStories(bundle as unknown as Bundle), ...findWords(bundle as unknown as Bundle, files.keys())]), findPainter(bundle as unknown as Bundle), rest,
+        logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), languages, findPainter(bundle as unknown as Bundle), rest,
           { showcase: findShowcase(bundle as unknown as Bundle), cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle), parents: findParents(bundle as unknown as Bundle) })}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
         await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)]);
