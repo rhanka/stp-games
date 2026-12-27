@@ -50,12 +50,13 @@ function game({ deaf = false, frozen = false, clears = false, chance = false, on
     twin: {
       start: async () => { first = rounds++; frames = given = hero = 0; },
       pass: async (count: number) => void (frames += count),
-      gesture: async () => {
+      gesture: async (advance: () => Promise<void>) => {
         given++;
         said.push(`gesture ${given}`); // the status
         if (given === again) { rounds++; hero++; }
         if (!deaf && (only === undefined || only === given)) hero++;
         if (given === undone) hero--;
+        await advance();
       },
       look,
       rounds: async () => rounds - first,

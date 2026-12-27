@@ -1,4 +1,4 @@
-// What the two browser checks share: the games, their full-round scripts and the phone.
+// What the two browser checks share: the games, their scripts and the phone.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,17 +6,19 @@ import type { Page } from '@playwright/test';
 import type { GameModule } from '../src/core/contract';
 import { directory, ids, scriptOf, type View } from './catalogue';
 import type { Driver } from './driver';
-import type { FullRound, PlayFullRound } from './play';
+import type { FullRound, PlayFullRound, ShortHold } from './play';
 
 export const fullRounds = new Map<string, PlayFullRound>();
+export const shortHolds = new Map<string, ShortHold>();
 /** The games whose round is also finished with the keys: the ones that cannot be finished without every press. */
 const KEYED = ['labyrinthe'];
 export const keyRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
   const script = scriptOf(id);
   if (!existsSync(script)) continue;
-  const { default: play, byKeyboard } = await import(pathToFileURL(script).href);
+  const { default: play, byKeyboard, shortHold } = await import(pathToFileURL(script).href);
   fullRounds.set(id, play);
+  if (shortHold) shortHolds.set(id, shortHold);
   if (KEYED.includes(id)) keyRounds.set(id, byKeyboard);
 }
 

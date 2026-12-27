@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { played, viewsOf } from './catalogue';
 import { DRAWN_LIMIT, Driver } from './driver';
 import { expect, test } from './fixtures';
-import { phone, sizes } from './games';
+import { phone, shortHolds, sizes } from './games';
 import { type Kind, kindOf } from './kinds';
 import { expectAnswer, holdRounds, pass, roundsOf } from './twins';
 
@@ -31,7 +31,7 @@ const checks: Readonly<Record<Kind, (page: Page, id: string, view: ReturnType<ty
         await expect(page.locator('.view-news'), 'the 3D view has failed').toHaveText('');
       },
       pass: (frames, pace) => pass(page, frames, pace),
-      gesture: () => driver.nextInputOfRound(),
+      gesture: (advance) => driver.nextInputOfRound(advance, shortHolds.get(id)),
       look: () => driver.picture(),
       rounds: () => roundsOf(page),
     });
