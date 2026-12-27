@@ -84,10 +84,11 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   const round = {
     page: {
       getByRole: (role: string, { name }: { name: string }) => element(() => {
-        if (!ended()) return null;
-        if (role === 'heading') return name === (lost ? fr.lost : fr.won) ? name : null;
+        const outcome = game!.outcome.value;
+        if (!outcome) return null;
+        if (role === 'heading') return name === fr[lost ? 'lost' : outcome.result] ? name : null;
         const chapter = game!.chapter?.value;
-        if (lost || game!.outcome.value?.result !== 'won' || !chapter || !isLevelLadder(meta, options)) return null;
+        if (lost || outcome.result !== 'won' || !chapter || !isLevelLadder(meta, options)) return null;
         if (role === 'region' && name === fr.rungWon(chapter.count)) return name;
         return role === 'button' && name === fr.nextLevel && nextRung(meta, options) ? name : null;
       }),
@@ -97,7 +98,10 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
         if (selector.startsWith('.stage-controls')) return { count: async () => (options.vue === '3d' ? 1 : 0) };
         return element(() => game!.outcome.value?.message ?? null);
       },
-      getByText: (text: string) => ({ first: () => element(() => (game!.outcome.value?.message.includes(text) ? text : null)) }),
+      getByText: (text: string, { exact = false } = {}) => ({ first: () => element(() => {
+        const message = game!.outcome.value?.message;
+        return (exact ? message === text : message?.includes(text)) ? text : null;
+      }) }),
       waitForTimeout: async (milliseconds: number) => sleep(milliseconds),
       evaluateHandle: async (make: unknown) => {
         const clock = make === frameClock ? holdFrames() : undefined;

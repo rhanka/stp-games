@@ -48,6 +48,8 @@ export interface Engine<Name extends string = string, Id extends string = string
   hold(name: Long, level: number, rate?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
+  /** Connects an externally managed voice to the effects mix. */
+  connectEffect(source: AudioNode): void;
   /** Sounds that play or wait to play. */
   readonly voices: number;
 }
@@ -199,6 +201,7 @@ export function createEngine<Name extends string, Id extends string, Long extend
       one.voice.set(silent ? 0 : Math.min(1, level) * held[name].level, rate > 0 && rate < Infinity ? Math.min(FASTEST, rate) : 1);
     },
     setVolumes: mixer.setVolumes,
+    connectEffect: mixer.connectEffect,
     get voices() {
       return mixer.voices;
     },

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
 it.each([
-  ['fr', ['Ré♯', 'Sol♯', 'Ré♭', 'La♭', 'Mi♭'], 'Ah ! vous dirai-je, maman'],
+  ['fr', ['Ré♯', 'Sol♯', 'Ré♭', 'La♭', 'Mi♭'], 'Thème de Mozart'],
   ['en', ['D♯', 'G♯', 'D♭', 'A♭', 'E♭'], 'Twinkle, Twinkle'],
 ] as const)('uses the written accidentals and localized title in %s', async (language, labels, title) => {
   vi.resetModules();

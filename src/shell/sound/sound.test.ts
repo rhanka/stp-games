@@ -35,6 +35,7 @@ function setup({ muted = false, load: loads = async () => {} } = {}) {
   const engine: Engine = {
     open: note('open'), setTension: () => {}, play: note('go'), pause: (cut) => note('rest')(cut ? 'cut' : 'fade'), end: note('finish'), close: note('close'),
     effect: note('effect'), hold: note('hold'), setVolumes: note('volumes'), setPulse: (pulse) => { beats.push(pulse?.tempo ?? null); }, beat: { tempo: 150, beats: 4, place: 1.5 }, voices: 0,
+    prepareInstrument: note('prepare'), releaseInstrument: note('release instrument'),
   };
   const context = new FakeContext();
   let cut = () => {};
@@ -74,6 +75,23 @@ it('plays the sounds of a game that has no music', async () => {
   expect(heard.join()).not.toContain('open');
   expect(await told(() => sound.effect('low', 0, 4))).toEqual(['effect low 0 4']);
   expect(await told(() => sound.finish('won'))).toEqual(['finish won']);
+});
+
+it('keeps the instrument across a pause and releases it when the round ends or is left', async () => {
+  const { sound, told } = setup();
+  const open = () => sound.open(undefined, () => {}, 'piano-note');
+  const go = () => { open(); sound.go(); };
+  expect(await told(go)).toEqual([VOLUMES, 'prepare piano-note', 'go']);
+  expect(await told(sound.rest)).toEqual(['rest fade']);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(await told(sound.go)).toEqual(['go']);
+  expect(await told(() => sound.finish('finished'))).toEqual(['release instrument', 'finish finished']);
+
+  expect(await told(go)).toEqual(['prepare piano-note', 'go']);
+  expect(await told(go)).toEqual(['close', 'release instrument', 'prepare piano-note', 'go']);
+  sound.rest();
+  await vi.advanceTimersByTimeAsync(400);
+  expect(await told(sound.close)).toEqual(['close', 'release instrument']);
 });
 
 it('creates nothing, loads nothing and plays nothing before a round goes', async () => {

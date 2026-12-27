@@ -1,13 +1,22 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { createEngine } from './door';
 import { createPitchedEffects } from './pitched';
-import { createTestAudio } from './testing';
+import { CEILING, createTestAudio, measure } from './testing';
 
 afterEach(() => vi.unstubAllGlobals());
 
+const fast = { effectiveType: '4g', saveData: false };
+
 it.each([
-  { device: { hardwareConcurrency: 8, deviceMemory: 8 }, tier: 'rich', file: '60.flac', count: 16 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: fast }, tier: 'rich', file: '60.flac', count: 16 },
+  { device: { hardwareConcurrency: 8 }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8 }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, connection: fast }, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8, deviceMemory: 4 }, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8, connection: { saveData: true } }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...fast, saveData: true } }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...fast, effectiveType: '3g' } }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { effectiveType: '4g' } }, tier: 'light', file: '60.mp3', count: 8 },
 ])('requests only the $tier Headroom bank on demand', async ({ device, tier, file, count }) => {
   const { audio, context } = createTestAudio();
   audio.createConvolver = () => audio.createGain() as unknown as ConvolverNode;
@@ -20,7 +29,7 @@ it.each([
   vi.stubGlobal('navigator', device);
   vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
   vi.stubGlobal('fetch', fetchSample);
-  const effects = createPitchedEffects(audio);
+  const effects = createPitchedEffects(audio, () => {});
 
   effects.strike('piano-note', 60, 0);
   expect(fetchSample).not.toHaveBeenCalled();
@@ -36,4 +45,72 @@ it.each([
   expect([...context.sources].map((source) => source.buffer)).toEqual([
     expect.not.objectContaining({ length: 4 }), decoded, expect.not.objectContaining({ length: 4 }),
   ]);
+  effects.unload();
+  effects.strike('piano-note', 60, 0);
+  expect([...context.sources].at(-1)?.buffer).not.toBe(decoded);
+});
+
+it('cancels pending downloads and discards a decode that finishes after disposal', async () => {
+  const { audio, context } = createTestAudio();
+  audio.createConvolver = () => audio.createGain() as unknown as ConvolverNode;
+  const decoded = audio.createBuffer(1, 4, audio.sampleRate);
+  let finishDecode!: (buffer: AudioBuffer) => void;
+  const decode = vi.fn(() => new Promise<AudioBuffer>((resolve) => { finishDecode = resolve; }));
+  audio.decodeAudioData = decode;
+  const fetchSample = vi.fn(async (url: URL, _options: RequestInit) => {
+    const available = /\/60\.(mp3|flac)$/.test(url.pathname);
+    return new Response(available ? new ArrayBuffer(4) : null, { status: available ? 200 : 404 });
+  });
+  vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+  vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
+  vi.stubGlobal('fetch', fetchSample);
+  const effects = createPitchedEffects(audio, () => {});
+  const old = effects.prepare('piano-note');
+  await vi.waitFor(() => expect(decode).toHaveBeenCalledTimes(1));
+  effects.unload();
+  expect(fetchSample.mock.calls).toHaveLength(4);
+  for (const [, options] of fetchSample.mock.calls) expect(options.signal?.aborted).toBe(true);
+
+  finishDecode(decoded);
+  await old;
+  expect(fetchSample.mock.calls).toHaveLength(4);
+  effects.strike('piano-note', 60, 0);
+  expect([...context.sources].at(-1)?.buffer).not.toBe(decoded);
+
+  audio.decodeAudioData = async () => decoded;
+  vi.stubGlobal('navigator', { hardwareConcurrency: 8, deviceMemory: 8, connection: fast });
+  await effects.prepare('piano-note');
+  expect(fetchSample.mock.calls).toHaveLength(20);
+  expect(fetchSample.mock.calls.slice(4).every(([url]) => url.pathname.endsWith('.flac'))).toBe(true);
+  effects.strike('piano-note', 60, 0);
+  expect([...context.sources].at(-1)?.buffer).toBe(decoded);
+});
+
+it('mixes the dry and room piano through the effects volume and ceiling, and silences it on pause and mute', () => {
+  const { audio, context } = createTestAudio();
+  audio.createConvolver = () => audio.createGain() as unknown as ConvolverNode;
+  const engine = createEngine(audio);
+  const chord = () => {
+    for (let note = 0; note < 8; note++) engine.note?.('piano-note', 64);
+    return measure(context.run(0.12)[0]);
+  };
+  const full = chord();
+  expect(context.destination.inputs.size).toBe(1);
+  expect(context.beforeCeiling).toBeGreaterThan(0);
+  expect(full.peak).toBeGreaterThan(0.1);
+  expect(full.peak).toBeLessThanOrEqual(CEILING + 1e-6);
+  engine.pause();
+  context.run(0.3);
+  expect(measure(context.run(0.1)[0]).peak).toBe(0);
+
+  engine.play();
+  engine.setVolumes(1, 0.25);
+  context.run(0.5);
+  const soft = chord();
+  expect(soft.peak).toBeGreaterThan(0);
+  expect(soft.level).toBeLessThan(full.level);
+  engine.setVolumes(1, 0);
+  context.run(0.3);
+  expect(engine.note?.('piano-note', 64)).toBeUndefined();
+  expect(measure(context.run(0.1)[0]).peak).toBe(0);
 });

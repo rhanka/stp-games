@@ -23,6 +23,13 @@ export function highway(notes: readonly Note[], level: typeof LEVELS[number], le
   let misses = 0;
   let holding: { owner: Press | null; until: number; rejoinBy: number } | null = null;
   const current = () => notes[index];
+  const ready = () => {
+    const note = current();
+    if (!note) return false;
+    // The early window may not borrow more than half of the interval since the last note.
+    const spacing = index ? (note.at - notes[index - 1].at) / 2 : Infinity;
+    return clock >= note.at - (learn ? 0 : Math.min(spacing, level.early));
+  };
   const resolve = (result: 'hit' | 'miss') => {
     const note = notes[index++];
     holding = null;
@@ -39,6 +46,7 @@ export function highway(notes: readonly Note[], level: typeof LEVELS[number], le
     get hits() { return hits; },
     get misses() { return misses; },
     get active() { return holding !== null; },
+    get ready() { return ready(); },
     get waiting() { return learn && !holding && current()?.at === clock; },
     get current() { return current(); },
     visible,
@@ -61,9 +69,7 @@ export function highway(notes: readonly Note[], level: typeof LEVELS[number], le
         }
         return;
       }
-      // The early window may not borrow more than half of the interval since the last note.
-      const spacing = index ? (note.at - notes[index - 1].at) / 2 : Infinity;
-      if (clock < note.at - (learn ? 0 : Math.min(spacing, level.early))) return;
+      if (!ready()) return;
       if (lane !== note.lane) {
         judge(note, 'wrong');
         return;

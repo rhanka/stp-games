@@ -20,7 +20,7 @@ export const fr = {
   learnRule: 'En mode Apprendre, la mélodie attend que tu joues la bonne note.',
   pitches: ['Do', 'Do♯', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'],
   pieces: {
-    mozart: 'Ah ! vous dirai-je, maman',
+    mozart: 'Thème de Mozart',
     ode: 'Ode à la joie',
     fifth: 'Cinquième symphonie',
     largo: 'Largo du Nouveau Monde',

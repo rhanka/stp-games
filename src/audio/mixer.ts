@@ -62,6 +62,8 @@ export interface Mixer {
   duck(at: number, share: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
+  /** Connects an externally managed voice to the effects volume, compressor and ceiling. */
+  connectEffect(source: AudioNode): void;
   /** Silence, `seconds` from now. No sound, source or gate is left behind, also when the clock of the context has already stopped. */
   hush(seconds: number): void;
   /** Sounds that play or wait to play. */
@@ -272,6 +274,9 @@ export function createMixer(context: BaseAudioContext): Mixer {
       const now = context.currentTime;
       musicVolume.gain.setTargetAtTime(musicLevel, now, 0.02);
       effectsVolume.gain.setTargetAtTime(effectsLevel, now, 0.02);
+    },
+    connectEffect(source) {
+      source.connect(effectsVolume);
     },
     hush(seconds) {
       for (const take of [...takes]) take.fade(context.currentTime, seconds);
