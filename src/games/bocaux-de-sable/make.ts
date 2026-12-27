@@ -43,3 +43,35 @@ export function make(seed = 2406) {
     return levels.sort((a, b) => solve(read(a))!.length - solve(read(b))!.length);
   });
 }
+
+/** Numbered continuation. The attempt count and solver expansions are capped;
+ * relabelling a checked board preserves its solution if the search budget runs out. */
+export function generateLevel(mode: number, level: number, fallback: string): string {
+  const random = createRandom(1009 * level + 16729 * mode);
+  const n = mode === 0 && level < 46 ? 8 : 9;
+  const colours = 'abcdefghi'.slice(0, n);
+  const tall = mode !== 0;
+  const concealed = mode === 2 ? Math.min(5, 2 + Math.floor((level - 32) / 15)) : 0;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const sand = shuffled(random, [...colours.repeat(4) + (tall ? 'a' : '')]);
+    const jars = Array.from({ length: n }, (_, i) => {
+      const jar = sand.splice(0, tall && i === 0 ? 5 : 4).join('');
+      return i < concealed ? jar.replace(/([a-i])(?=(?!\1)[a-i])/, one => one.toUpperCase()) : jar;
+    });
+    if (concealed && !/[A-I]/.test(jars.join(''))) continue;
+    const board = (tall ? '+' : '') + jars.join('/') + (tall ? '//*' : '//');
+    const state = read(board);
+    if (boundaries(state) >= [17, 22, 23][mode] && solve(state, 160)) return board;
+  }
+  const renamed = shuffled(random, [...'abcdefghi']);
+  // Try a new jar order as well, while keeping the special jars in place.
+  const jars = fallback.split('/');
+  const start = jars[0].startsWith('+') ? 1 : 0;
+  const end = jars.length - 2;
+  const reordered = [...jars.slice(0, start), ...shuffled(random, jars.slice(start, end)), ...jars.slice(end)].join('/');
+  const board = solve(read(reordered), 160) ? reordered : fallback;
+  return board.replace(/[a-i]/gi, letter => {
+    const colour = renamed['abcdefghi'.indexOf(letter.toLowerCase())];
+    return letter === letter.toLowerCase() ? colour : colour.toUpperCase();
+  });
+}

@@ -1,0 +1,20 @@
+.g-level-map .g-plate {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .125rem;
+  min-height: 3.25rem;
+  padding-inline: .2rem;
+}
+
+.g-level-map small {
+  font-size: .6875rem;
+  line-height: .875rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.g-level-map-pages button:disabled {
+  opacity: .6;
+  cursor: default;
+}

@@ -10,6 +10,7 @@ import { inside, layoutOf, upright, VIEW, WIDE } from '../../tiles/layout';
 import module from './index';
 import { plan, poses } from './layout';
 import dunes from './parts/dunes';
+import hidden from './parts/secrets';
 import beach from './beach';
 import { texts } from './texts';
 import { read, solve } from './rules';
@@ -52,7 +53,7 @@ it('reveals only what this pour uncovered even with later pours queued', () => {
 
 it('shows depth, a translucent shell and an opaque rim, within budget', () => {
   for (const theme of [testTheme, darkTestTheme]) {
-    const game = module.create({ ...createTestContext({ meta: module.meta }), part: dunes, prepared: '0/14/0/' });
+    const game = module.create({ ...createTestContext({ meta: module.meta }), prepared: '4/14/0/', part: hidden });
     const scene = createRecordingRenderer3D({ ...VIEW, theme }).record(game);
     const mood = moodOf(scene.look);
     for (const [i, color] of sand.entries()) {
@@ -109,7 +110,7 @@ const wide = placeWide({ width: 544, height: 296 }, WIDE.height).shape;
 
 it('opens in 3D and only clears the canvas in the flat view', () => {
   for (const theme of [testTheme, darkTestTheme]) for (const flat of [false, true]) {
-    const game = module.create({ ...createTestContext({ meta, options: flat ? { vue: '2d' } : {} }), part: beach });
+    const game = module.create({ ...createTestContext({ meta, options: flat ? { vue: '2d' } : {} }), prepared: '0/0/0/' });
     expect(!!game.render3d).toBe(!flat);
     const r = createRecordingRenderer(VIEW);
     const scene = createRecordingRenderer3D({ ...VIEW, theme });
@@ -135,9 +136,10 @@ it('opens in 3D and only clears the canvas in the flat view', () => {
 it('picks each actual glass jar at its projected centre and four inner points', () => {
   for (const theme of [testTheme, darkTestTheme]) for (const shape of [undefined, wide]) {
     for (let n = 5; n <= 11; n++) {
-      const level = dunes.find(level => read(level).jars.length === n) ?? beach.find(level => read(level).jars.length === n)!;
-      const state = read(level);
-      const game = module.create({ ...createTestContext({ meta }), part: [level] });
+      const dune = dunes.findIndex(level => read(level).jars.length === n);
+      const index = dune < 0 ? beach.findIndex(level => read(level).jars.length === n) : dune;
+      const state = read((dune < 0 ? beach : dunes)[index]);
+      const game = module.create({ ...createTestContext({ meta }), prepared: `${dune < 0 ? 0 : 4}/${index}/0/`, part: hidden });
       if (shape) game.fit!(shape);
       const scene = createRecordingRenderer3D({ ...(shape ?? VIEW), theme }).record(game);
       const glass = jars(scene);
@@ -152,7 +154,7 @@ it('picks each actual glass jar at its projected centre and four inner points', 
           } else {
             tap(game, ...glass[0]());
             tap(game, ...at);
-            expect(game.saves!.value).toBe('0/0/0/0' + i.toString(11));
+            expect(game.saves!.value.split('/').at(-1)).toBe('0' + i.toString(11));
             const undo = (shape ? layoutOf(shape) : upright).buttons.undo;
             tap(game, undo.x + 10, undo.y + 10);
           }
@@ -163,7 +165,7 @@ it('picks each actual glass jar at its projected centre and four inner points', 
 });
 
 it('plays the same round step by step through the flat and projected centres', () => {
-  const play = (vue: string) => module.create({ ...createTestContext({ meta, options: { vue } }), part: [beach[0]] });
+  const play = (vue: string) => module.create({ ...createTestContext({ meta, options: { vue } }), prepared: '0/0/0/' });
   const flat = play('2d'), solid = play('3d');
   const glass = jars(createRecordingRenderer3D(VIEW).record(solid));
   const spots = plan(upright, glass.length).spots;

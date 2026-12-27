@@ -1,60 +1,60 @@
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, Outcome } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
-import { BUTTONS, inside, layoutOf, mapOf, PER_CHAPTER, upright, VIEW, WIDE } from '../../tiles/layout';
+import { BUTTONS, inside, layoutOf, upright, VIEW, WIDE } from '../../tiles/layout';
 import { texts as shared } from '../../tiles/texts';
-import beach from './beach';
 import { box } from './box';
-import { hud, map } from './hud';
+import { hud } from './hud';
 import { duration, type Flight, flowTime, plan } from './layout';
+import { fixed, listedBoard, modeOf, modes, oldRound } from './levels';
+import { generateLevel } from './make';
+import { lastMode, markWon, wonRungs } from './progress';
 import { capacity, kind, type Move, moves, pour, quantity, read, search, visible, won } from './rules';
 import { texts } from './texts';
 import { flat } from './view2d';
 import { solid } from './view3d';
 
-const parts = ['plage', 'hauts', 'cols', 'secrets', 'dunes'];
 const lesson = 'aabb/bbcc/ccaa//';
 const targets = plan(upright, 5).spots;
 const digits = '0123456789a';
-const total = PER_CHAPTER * parts.length;
-// A damaged flag must never shift later puzzles into another slot.
-const flags = (value: string) => value.replace(/[^01]/gu, '0').slice(0, total).padEnd(total, '0');
 
 function create(ctx: GameContext): GameInstance {
   const prepared = ctx.prepared ?? '';
   const teaching = ['teach', 'teachPour', 'teachUndo'].includes(prepared);
-  const levels = teaching ? [lesson] : (ctx.part as string[] | undefined) ?? beach;
-  const part = Math.max(0, parts.indexOf(ctx.options.chapitre));
-  const offset = part * PER_CHAPTER;
+  const legacy = oldRound(prepared);
+  const mode = legacy?.mode ?? modeOf(ctx.options.chapitre);
+  const requested = Number(ctx.options.niveau);
+  const level = legacy?.level ?? (Number.isSafeInteger(requested) && requested > 0 && requested <= 1_000_000 ? requested : 1);
+  const saved = /^v1\/([0-2])\/(\d+)\/([\s\S]*)$/.exec(prepared);
+  const restored = saved && Number(saved[1]) === mode && Number(saved[2]) === level;
+  const board = teaching ? lesson : level <= fixed[mode] ? listedBoard(mode, level, ctx.part)
+    : generateLevel(mode, level, listedBoard(mode, fixed[mode], ctx.part));
   const progress = signal(ctx.progress ?? '');
-  const completed = () => flags(progress.value).slice(offset, offset + PER_CHAPTER);
+  const showLevels = signal(false);
   const outcome = signal<Outcome | null>(null);
   const saves = signal('');
-  const status = signal(texts.start[part]);
+  const status = signal(texts.start[mode]);
   const written = signal(false);
-  const chapter = signal({ name: shared.level, count: '' });
+  const chapter = teaching ? undefined : signal({ name: shared.level, count: String(level) });
   const say = (line: string, shown = false) => {
     status.value = line;
     written.value = shown;
   };
 
-  let level = levels.length === 1 ? 0 : Math.max(0, completed().indexOf('0'));
-  let played = 0;
-  let state = read(levels[level]);
+  let state = read(board);
   let p = plan(upright, state.jars.length);
   let picked = -1, cursor = 0, held = -1, hover = -1;
   let keys = false, blocked = false;
-  let page = -1;
-  let elapsed = 0;
   const history: Flight[] = [];
   const queue: Flight[] = [];
   let pending: ReturnType<typeof search> | undefined;
   let path: Move[] | undefined;
   let guide: Move | undefined;
   let log = '';
+  let askedHint = false;
 
   const save = () => {
-    saves.value = [part, level, played, log].join('/');
+    if (!teaching) saves.value = ['v1', mode, level, log].join('/');
   };
   function stuck(line: string) {
     blocked = true;
@@ -67,10 +67,11 @@ function create(ctx: GameContext): GameInstance {
     guide = undefined;
     blocked = false;
     pending = undefined;
-    elapsed = 0;
+    askedHint = false;
     say(shared.counted(texts.count, history.length), true);
     if (won(state)) return;
     if (!moves(state).length) stuck(texts.stuck);
+    else if (!path?.length && history.length) pending = search(state);
   }
 
   function append(move: Move, animate: boolean) {
@@ -86,33 +87,23 @@ function create(ctx: GameContext): GameInstance {
     return true;
   }
 
-  function open(index: number, historyText = '') {
-    level = index;
-    state = read(levels[level]);
-    p = plan(p.layout, state.jars.length);
+  function reset(historyText = '') {
+    state = read(board);
     history.length = queue.length = 0;
     log = '';
     for (let i = 0; i + 1 < historyText.length; i += 2) {
       if (!append({ from: digits.indexOf(historyText[i]), to: digits.indexOf(historyText[i + 1]) }, false)) break;
     }
-    page = held = hover = -1;
+    held = hover = -1;
     cursor = 0;
     path = undefined;
-    chapter.value = { name: shared.level, count: `${level + 1}/${levels.length}` };
     changed();
-    if (!blocked) say(log !== historyText ? texts.damaged : history.length ? shared.saved : texts.start[part]);
+    if (!blocked) say(log !== historyText ? texts.damaged : history.length ? shared.saved : texts.start[mode]);
   }
 
-  const saved = /^(\d)\/(\d{1,2})\/([012])\/([\s\S]*)$/.exec(prepared);
-  if (saved && Number(saved[1]) === part && Number(saved[2]) < levels.length) {
-    played = Number(saved[3]);
-    open(Number(saved[2]), saved[4]);
-  } else {
-    open(level, prepared === 'teachUndo' ? '03' : '');
-    if (prepared === 'teachPour') picked = 0;
-    if (prepared && !teaching) say(texts.damaged);
-    saves.value = '';
-  }
+  reset(legacy?.log ?? (restored ? saved[3] : prepared === 'teachUndo' ? '03' : ''));
+  if (prepared === 'teachPour') picked = 0;
+  if (prepared && !teaching && !restored && !legacy) say(texts.damaged);
 
   function undo() {
     const last = history.pop();
@@ -131,6 +122,7 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function play(from: number, to: number) {
+    if (won(state)) return;
     if (!append({ from, to }, true)) {
       say(!state.jars[from] ? texts.empty : state.jars[to].length === capacity(state, to) ? texts.full :
         to === state.neck && state.lock ? texts.neck(texts.patterns[kind(state.lock)]) : texts.wrong);
@@ -147,6 +139,7 @@ function create(ctx: GameContext): GameInstance {
     if (guide) return play(guide.from, guide.to);
     if (!path?.length) {
       pending ??= search(state);
+      askedHint = true;
       say(shared.searching);
       return;
     }
@@ -157,9 +150,7 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function describe() {
-    if (page >= 0) {
-      say(page === PER_CHAPTER ? shared.buttons.back : texts.mapLevel(page + 1, completed()[page] === '1'));
-    } else if (cursor >= state.jars.length) {
+    if (cursor >= state.jars.length) {
       say(shared.chosen(shared.buttons[BUTTONS[cursor - state.jars.length]]));
     } else {
       const jar = visible(state.jars[cursor]);
@@ -170,24 +161,13 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function activate(i: number) {
-    if (page >= 0) {
-      if (i === PER_CHAPTER || i === level) {
-        page = -1;
-        describe();
-      } else {
-        played = 0;
-        open(i);
-      }
-      return;
-    }
     const id = BUTTONS[i - state.jars.length];
     if (id === 'undo') return undo();
-    if (id === 'again') return open(level);
+    if (id === 'again') return reset();
+    if (won(state)) return;
     if (id === 'hint') return suggest();
     if (id === 'map') {
-      if (levels.length === 1) return;
-      page = level;
-      describe();
+      if (!teaching) showLevels.value = true;
       return;
     }
     if (blocked && !moves(state).length) return stuck(texts.stuck);
@@ -204,16 +184,12 @@ function create(ctx: GameContext): GameInstance {
   }
 
   const hit = (x: number, y: number) => {
-    if (page >= 0) {
-      const m = mapOf(p.layout);
-      return [...m.levels, m.back].findIndex(b => inside(b, x, y));
-    }
     const index = BUTTONS.findIndex(id => inside(p.layout.buttons[id], x, y));
     return index < 0 ? p.hit(x, y) : state.jars.length + index;
   };
 
   function input(event: Parameters<GameInstance['input']>[0]) {
-    if (outcome.value || won(state) || event.type === 'swipe') return;
+    if (outcome.value || event.type === 'swipe') return;
     const n = state.jars.length;
     if (event.type === 'pointer') {
       const at = hit(event.x, event.y);
@@ -226,10 +202,10 @@ function create(ctx: GameContext): GameInstance {
         const from = held;
         held = hover = -1;
         if (event.phase === 'cancel' || from < 0 || at < 0) return;
-        if (page < 0) cursor = at;
+        cursor = at;
         if (from === at) activate(at);
-        else if (page < 0 && from < n && at < n) play(from, at);
-        else if (page < 0) say(texts.slide);
+        else if (from < n && at < n) play(from, at);
+        else say(texts.slide);
       }
       return;
     }
@@ -237,15 +213,11 @@ function create(ctx: GameContext): GameInstance {
     held = hover = -1;
     keys = true;
     const a = event.action;
-    if (a === 'primary') return activate(page < 0 ? cursor : page);
-    if (a === 'secondary') {
-      if (page >= 0) return activate(PER_CHAPTER);
-      return undo();
-    }
+    if (a === 'primary') return activate(cursor);
+    if (a === 'secondary') return undo();
     const dx = a === 'left' ? -1 : a === 'right' ? 1 : 0;
     const dy = a === 'up' ? -1 : a === 'down' ? 1 : 0;
-    if (page >= 0) page = Math.max(0, Math.min(PER_CHAPTER, page + dx + 5 * dy));
-    else if (dx) cursor = (cursor + dx + n + 4) % (n + 4);
+    if (dx) cursor = (cursor + dx + n + 4) % (n + 4);
     else if (cursor >= n) cursor = dy < 0 ? n - 1 : 0;
     else if (dy < 0) cursor = Math.max(0, cursor - p.columns);
     else cursor = cursor + p.columns < n ? cursor + p.columns : n + 3;
@@ -253,18 +225,19 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function update(dt: number) {
-    if (outcome.value || page >= 0) return;
+    if (outcome.value) return;
     const job = pending;
     if (job) {
       for (let i = 0; i < 6; i++) {
         const step = job.next();
         if (!step.done) continue;
         pending = undefined;
-        if (step.value === undefined) say(texts.unknown);
-        else if (step.value === null) stuck(texts.lost);
+        if (step.value === undefined) {
+          if (askedHint) say(texts.unknown);
+        } else if (step.value === null) stuck(texts.lost);
         else {
           path = step.value;
-          suggest();
+          if (askedHint) suggest();
         }
         break;
       }
@@ -282,22 +255,15 @@ function create(ctx: GameContext): GameInstance {
       return;
     }
     if (!won(state)) return;
-    if (!elapsed) {
-      say(shared.solved[1]);
-      ctx.sound?.('bell');
-      const i = offset + level;
-      const done = flags(progress.value);
-      progress.value = done.slice(0, i) + '1' + done.slice(i + 1);
-    }
-    elapsed += dt;
-    if (elapsed < 0.9) return;
-    if (++played >= 3 || level === levels.length - 1) outcome.value = { result: 'won', message: texts.done };
-    else open(level + 1);
+    say(shared.solved[1]);
+    ctx.sound?.('bell');
+    if (!teaching) progress.value = markWon(progress.value, mode, level);
+    outcome.value = { result: 'won', message: texts.done };
   }
 
   const picture = () => ({ state, plan: p, flight: queue[0] });
   return {
-    score: signal(null), chapter, status, written, saves, progress, outcome, input, update,
+    score: signal(null), chapter, status, written, saves, progress, outcome, showLevels, input, update,
     fit(shape) {
       held = hover = -1;
       p = plan(layoutOf(shape), state.jars.length);
@@ -312,7 +278,6 @@ function create(ctx: GameContext): GameInstance {
     render3d: ctx.options.vue === '3d' ? r => solid(r, picture()) : undefined,
     render(r) {
       if (ctx.options.vue !== '3d') flat(r, picture());
-      if (page >= 0) return map(r, p.layout, texts.names[part], completed(), page);
       const drag = held >= 0 && hover >= 0 && held !== hover && held < state.jars.length && hover < state.jars.length;
       const displayed = r.reducedMotion ? state : queue[0]?.before ?? state;
       hud(r, p, state, { picked, held, focus: keys ? cursor : drag ? hover : -1, guide, blocked, count: history.length, displayed });
@@ -326,9 +291,13 @@ const game: GameModule = {
     id: 'bocaux-de-sable', title: texts.title, summary: texts.summary, learning: texts.learning, rules: texts.rules,
     players: 1, hands: 'one', energy: 'calm', categories: ['pousser'], educational: true,
     view: VIEW, wide: WIDE, around: true,
-    parts: { option: 'chapitre', only: parts.slice(1) },
+    parts: { option: 'chapitre', only: ['hauts', 'cols', 'secrets', 'dunes'] },
+    levelPaths: { mode: 'chapitre', fixed: Object.fromEntries(modes.map((mode, i) => [mode, fixed[i]])) },
     options: [
-      { id: 'chapitre', label: texts.part, default: parts[0], choices: parts.map((value, i) => ({ value, label: texts.names[i] })) },
+      { id: 'niveau', label: shared.level, default: '1', rungs: true, beyond: true,
+        choices: Array.from({ length: Math.max(...fixed) }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })) },
+      { id: 'chapitre', label: texts.part, default: modes[0], was: { cols: 'hauts', dunes: 'secrets' },
+        choices: modes.map((value, i) => ({ value, label: texts.names[i] })) },
       { id: 'vue', label: shared.view, choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }], default: '3d' },
     ],
     tutorial: [
@@ -339,9 +308,15 @@ const game: GameModule = {
     ],
   },
   scene: SceneRenderer, create,
+  wonRungs,
+  lastLevelMode: lastMode,
+  restoreRound(options, position) {
+    const previous = oldRound(position);
+    return previous ? { ...options, chapitre: modes[previous.mode], niveau: String(previous.level) } : options;
+  },
   kept(value) {
-    const count = flags(value).replace(/0/g, '').length;
-    return count ? texts.kept(count, total) : '';
+    const count = wonRungs(value).length;
+    return count ? texts.kept(count) : '';
   },
   cover: { box, area: { x: 0, y: 90, size: 360 }, play: round => round.wait(0.1) },
 };

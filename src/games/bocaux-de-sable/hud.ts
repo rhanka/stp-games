@@ -1,29 +1,10 @@
-import { drawButton, inkOf } from '../../gl/ivory';
 import type { Renderer } from '../../gl/types';
-import { BUTTONS, type Layout, mapOf } from '../../tiles/layout';
-import { texts as shared } from '../../tiles/texts';
+import { BUTTONS } from '../../tiles/layout';
 import { drawKeys } from '../../tiles/ui';
 import type { Plan } from './layout';
 import { capacity, kind, type Move, quantity, type State } from './rules';
 import { gold, ink, pattern, sand, white } from './sand';
 import { texts } from './texts';
-
-export function map(r: Renderer, layout: Layout, name: string, done: string, focus: number) {
-  const { levels, back, title } = mapOf(layout);
-  const size = layout.size;
-  r.rect(0, 0, layout.width, layout.height, ink);
-  r.text(name, title.x, title.y, size + 5, white, { weight: 'title' });
-  [...levels, back].forEach((box, i) => {
-    const look = done[i] === '1' ? 'strong' : 'ready';
-    const y = drawButton(r, box, look, false, focus === i, 12);
-    const x = box.x + box.width / 2;
-    r.text(i === levels.length ? shared.buttons.back : String(i + 1), x, y, size, inkOf(r.theme, look), { weight: 'bold' });
-    if (look === 'strong') {
-      r.line(x - 7, y + 19, x - 2, y + 24, 3, ink);
-      r.line(x - 2, y + 24, x + 7, y + 15, 3, ink);
-    }
-  });
-}
 
 export interface Marks {
   picked: number;

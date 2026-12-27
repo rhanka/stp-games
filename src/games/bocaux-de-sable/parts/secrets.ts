@@ -1,5 +1,7 @@
 // From make.ts, seed 2406.
-export default [
+import dunes from './dunes';
+
+export const legacy = [
   'Acca/bbaa/cbcb//',
   'bBac/ccab/aacb//',
   'Bccc/abbb/daad/adcd//',
@@ -16,3 +18,5 @@ export default [
   '+Afdhh/Abde/Ebeg/Fecf/bhac/gcdg/dbaf/cgah//*',
   '+Aifhd/Bgfh/Iabc/Ciab/fdgf/egeb/ehca/aied/dchg//*',
 ];
+
+export default [legacy, dunes];

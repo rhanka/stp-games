@@ -1,4 +1,4 @@
-// The shelf advances on its own. Only the hint button needs a tap.
+// Two taps on Hint show and play a pour.
 import { expect } from '@playwright/test';
 import type { PlayFullRound } from '../../../e2e/play';
 import { upright, VIEW } from '../../tiles/layout';
