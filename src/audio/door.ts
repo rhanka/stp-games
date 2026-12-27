@@ -3,7 +3,9 @@
  *
  * The engine is on its way to the design system, as `@sentropic/sound`, so its files know nothing of this site.
  * - The vendored package sources are `engine`, `samples`, `mixer`, `player`, `score`, `notes`, `synthesis`, `instruments`, `testing`, `random`.
- *   Here 0.1.1 includes the `connectEffect` extension. To change a file, change the package sources first, then copy it here.
+ *   Compared with @sentropic/sound 0.1.1, only `engine.ts` and `mixer.ts` differ. Their local `connectEffect` extension routes
+ *   the sampled piano's dry and room signals through the shared effects volume, compressor and ceiling.
+ *   Apply the extension to the package before refreshing the vendored sources. Make future changes in the package first.
  *   The tests `apart`, `player` and `score` go with them.
  * - They stay: this door, `effects`, `held`, `worlds/`, and the tests `engine`, `held` and `instruments`, which use them. They import from the others only
  *   what the package gives: `engine`, `synthesis`, `notes`, `score`, `instruments`, `testing`. `door.test.ts` checks both.
@@ -26,7 +28,7 @@ export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEff
   end(result: Result): void;
   effect(name: SoundEffect | Ending, after?: number, note?: number, force?: number): void;
   prepareInstrument?(name: PitchedEffect): void;
-  /** Forgets this round's instrument buffers and cancels its downloads. */
+  /** Forgets the game page's instrument buffers and cancels its downloads. */
   releaseInstrument?(): void;
   note?(name: PitchedEffect, pitch: number): (() => void) | undefined;
 }

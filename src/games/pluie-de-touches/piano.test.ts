@@ -7,7 +7,7 @@ import { APPROACH, LEVELS } from '../../note-highway/rules';
 import { tunes } from '../../note-highway/scores';
 import { piano } from './piano';
 
-it.each(LEVELS.map((level, i) => [i + 1, level] as const))('lands a reduced-motion note on the line when level %i accepts it', (level, { speed, early }) => {
+it.each(LEVELS.map((level, i) => [i + 1, level] as const))('lights the key and lands a reduced-motion note when level %i accepts it', (level, { speed, early }) => {
   const { tones, bpm } = tunes.fifth;
   const layout = highwayLayout(PORTRAIT);
   const instrument = piano(tones);
@@ -20,6 +20,12 @@ it.each(LEVELS.map((level, i) => [i + 1, level] as const))('lands a reduced-moti
     game.render(renderer);
     return renderer.calls.some(({ method, args }) => method === 'text' && args[0] === second.label && args[1] === x && args[2] === layout.line);
   };
+  const lit = () => {
+    const renderer = createRecordingRenderer(PORTRAIT);
+    game.render(renderer);
+    // The piano draws a triangle above the label of a lit key.
+    return renderer.calls.some(({ method, args }) => method === 'poly' && Array.isArray(args[0]) && args[0][4] === x && args[0][5] > layout.line);
+  };
 
   game.update(APPROACH);
   tap(game, instrument.position(layout, first.lane), y);
@@ -28,11 +34,13 @@ it.each(LEVELS.map((level, i) => [i + 1, level] as const))('lands a reduced-moti
   game.update(gap - Math.min(early, gap / 2) - STEP / 2);
   game.between!(STEP * 0.9);
   expect(onLine()).toBe(false);
+  expect(lit()).toBe(false);
   tap(game, x, y);
   expect(game.status.value).toBe('Justes 1');
 
   game.update(STEP);
   expect(onLine()).toBe(true);
+  expect(lit()).toBe(true);
   tap(game, x, y);
   expect(game.status.value).toBe('Justes 2');
 });

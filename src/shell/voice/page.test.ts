@@ -6,6 +6,7 @@ import type { GameInstance } from '../../core/contract';
 import type { Session } from '../../core/session';
 import { thoughtRect } from '../../games/ecris-et-hop/layout';
 import { modules } from '../build/modules';
+import type { Sound } from '../sound/sound';
 import { all, click, installPage, one, page, submit } from '../testPage';
 
 let shown: Session;
@@ -17,7 +18,12 @@ vi.mock('../GameCanvas', () => ({
 }));
 vi.mock('../sound/sound', () => {
   const none = () => {};
-  return { sound: { open: none, setTension: none, go: none, rest: none, finish: none, close: none, effect: none, touch: none, hide: none, lower: none, setPulse: none, beat: () => null } };
+  const sound: Sound = {
+    open: none, setTension: none, go: none, rest: none, finish: none, close: none,
+    releaseInstrument: none, effect: none, hold: none, touch: none, hide: none,
+    lower: none, setPulse: none, beat: () => null,
+  };
+  return { sound };
 });
 
 installPage();

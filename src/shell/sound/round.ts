@@ -41,6 +41,7 @@ export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: 
     stopRounds();
     stopTension();
     if (current) sound.close();
+    sound.releaseInstrument();
   };
 }
 

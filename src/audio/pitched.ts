@@ -16,13 +16,15 @@ const DOWNLOAD_BATCH = 4;
 
 type SampleDevice = Pick<Navigator, 'hardwareConcurrency'> & {
   deviceMemory?: number;
-  connection?: { saveData?: boolean; effectiveType?: string };
+  connection?: { saveData?: boolean; effectiveType?: string; type?: string };
 };
 
 function sampleTier(device?: SampleDevice) {
   const network = device?.connection;
-  return (device?.hardwareConcurrency ?? 0) > 4 && (device?.deviceMemory ?? 0) > 4
-    && network?.effectiveType === '4g' && network.saveData === false ? 'rich' : 'light';
+  if ((device?.hardwareConcurrency ?? 0) <= 4 || (device?.deviceMemory ?? 0) <= 4
+    || network?.effectiveType !== '4g' || network.saveData !== false) return 'light';
+  const desktopPointer = globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+  return network.type === 'wifi' || network.type === 'ethernet' || desktopPointer ? 'rich' : 'light';
 }
 type SampleTier = ReturnType<typeof sampleTier>;
 

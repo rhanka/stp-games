@@ -19,13 +19,14 @@ it('keeps the engine apart from the effects, the worlds and the rest of the site
   }
 });
 
-/** The vendored `@sentropic/sound` 0.1.1 sources with `connectEffect`, in the order of their names, as one. */
-const PACKAGE = '8679f61ca18ed966e8e317fc00679c12cfc108976f77fa8d65b950650758dbf5';
+/** The vendored sources in filename order. Relative to `@sentropic/sound` 0.1.1, only `engine.ts` and `mixer.ts`
+ * add `connectEffect` so the sampled piano shares the effects volume, compressor and ceiling. */
+const VENDORED = '8679f61ca18ed966e8e317fc00679c12cfc108976f77fa8d65b950650758dbf5';
 
-it('has the very files of the package', () => {
+it('pins the vendored package sources with the local effects connection', () => {
   const hash = createHash('sha256');
   for (const path of ours.filter((path) => !path.endsWith('.test.ts')).sort()) hash.update(sources[path]);
-  expect(hash.digest('hex'), 'change the package first, then copy its files here').toBe(PACKAGE);
+  expect(hash.digest('hex'), 'change the package first, then copy its files here').toBe(VENDORED);
 });
 
 it('takes from the engine only what its package gives', () => {
