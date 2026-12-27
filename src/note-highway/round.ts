@@ -44,7 +44,7 @@ export const highwayOptions = (): GameOption[] => [
   { id: 'level', label: texts.level, default: '1', choices: texts.levels.map((label, i) => ({ value: String(i + 1), label })) },
 ];
 
-export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly Tone[]) => Instrument): GameInstance {
+export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly Tone[]) => Instrument, finalHoldLimit = Infinity): GameInstance {
   const id = (Object.hasOwn(tunes, ctx.options.piece) ? ctx.options.piece : 'ode') as TuneId;
   const tune = tunes[id];
   const instrument = makeInstrument(tune.tones);
@@ -55,7 +55,8 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
   const notes = chart.notes.map((note, i): Note => {
     const tone = tune.tones[i];
     const length = tone.beats * secondsPerBeat;
-    return { ...note, at: tone.beat * secondsPerBeat, hold: chart.sustain && tone.beats >= 1.5 ? length * 0.76 : 0 };
+    const hold = chart.sustain && tone.beats >= 1.5 ? length * 0.76 : 0;
+    return { ...note, at: tone.beat * secondsPerBeat, hold: i === chart.notes.length - 1 ? Math.min(hold, finalHoldLimit) : hold };
   });
   let layout = highwayLayout(PORTRAIT);
   let selected = notes[0].lane;
@@ -74,7 +75,7 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
   const game = highway(notes, level, learn, (note, result) => {
     feedback = { note, result, age: 0 };
     status.value = result === 'hit' ? texts.hits(game.hits) : result === 'miss' ? texts.misses(game.misses) : texts.wrong;
-  });
+  }, chart.sustain);
 
   const liftPedal = () => {
     pedal = false;
@@ -89,15 +90,21 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
   };
   const release = (owner: Press, cancelled = false) => {
     held.delete(owner);
+    const replacement = game.active
+      ? [...held].find(([, lane]) => lane === game.current?.lane)?.[0]
+      : undefined;
+    const transfer = game.release(owner, cancelled, replacement);
     const voice = sounding.get(owner);
     sounding.delete(owner);
     if (voice) {
-      if (pedal && !cancelled) {
+      if (transfer !== undefined) {
+        sounding.get(transfer)?.damp();
+        sounding.set(transfer, voice);
+      } else if (pedal && !cancelled) {
         sustained.get(voice.pitch)?.();
         sustained.set(voice.pitch, voice.damp);
       } else voice.damp();
     }
-    game.release(owner, cancelled);
   };
   const press = (lane: number, owner: Press) => {
     if (lane < 0 || held.has(owner)) return;
@@ -137,13 +144,14 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
     const lineY = titleY + 23;
     r.rect(x, lineY, barWidth, 4, rail, { radius: 2 });
     if (complete) r.rect(x, lineY, barWidth * complete / 100, 4, instrument.accent, { radius: 2 });
-    const detail = `${texts.hits(game.hits)}  ·  ${texts.misses(game.misses)}`;
+    const errors = chart.sustain ? texts.errors(game.misses + game.wrongs) : texts.misses(game.misses);
+    const detail = `${texts.hits(game.hits)}  ·  ${errors}`;
     r.text(detail, x, lineY + 19, small, dim, { align: 'left', weight: 'label' });
     if (!wide) r.text(texts.progress(complete), x + barWidth, lineY + 19, small, dim, { align: 'right' });
     if (wide) r.text(texts.progress(complete), x, lineY + 41, small, dim, { align: 'left' });
-    const message = feedback ? texts[feedback.result] : waiting ? texts.waiting : '';
+    const message = game.rejoining ? texts.resumeHold : feedback ? texts[feedback.result] : waiting ? texts.waiting : '';
     if (message) {
-      const colour = feedback && feedback.result !== 'hit' ? bad : instrument.accent;
+      const colour = !game.rejoining && feedback && feedback.result !== 'hit' ? bad : instrument.accent;
       const messageY = wide ? lineY + 69 : layout.top + 22;
       if (!wide) r.rect(r.width / 2 - 108, messageY - 13, 216, 26, ink, { radius: 13 });
       r.text(message, wide ? x : r.width / 2, messageY, size, colour, { align: wide ? 'left' : 'center', weight: 'label' });
@@ -153,7 +161,7 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
   function render(r: Renderer) {
     const { left, width, top, line, bottom } = layout;
     const clock = game.visible(ahead);
-    const ready = learn && !r.reducedMotion ? game.current && game.current.at - clock <= 0.45 : game.ready;
+    const ready = learn && !chart.sustain && !r.reducedMotion ? game.current && game.current.at - clock <= 0.45 : game.ready;
     const cue = ready || game.active ? game.current : undefined;
     const centre = (lane: number) => instrument.position(layout, lane);
     r.clear(ink);
@@ -213,7 +221,10 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
       return [left, top, left + width, top, left + width, bottom, left, bottom];
     },
     between(seconds) { ahead = seconds; },
-    pause: releaseAll,
+    pause() {
+      releaseAll();
+      game.pause();
+    },
     input(event) {
       if (event.type === 'pointer') {
         const owner = event.finger ?? 0;
@@ -246,7 +257,11 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
         if (feedback.age >= LIFE) feedback = undefined;
       }
       if (!game.current && (ending += dt) >= 0.65) {
-        outcome.value = { result: 'finished', score: game.hits, message: texts.result(game.hits, notes.length) };
+        outcome.value = {
+          result: 'finished',
+          score: game.score,
+          message: texts.result(game.hits, notes.length, game.wrongs, game.score),
+        };
       }
     },
     render,

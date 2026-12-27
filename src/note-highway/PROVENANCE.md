@@ -1,6 +1,6 @@
 # Classical theme transcriptions
 
-The game charts in [scores.ts](scores.ts) were entered by hand from the historical scores below. Each edition dates from 1894 or earlier and the compositions are in the public domain. We distribute our monophonic note data and play it in the browser. The [piano recordings](../../public/instrument-samples/headroom/PROVENANCE.md) are credited separately. All tempos are gameplay choices, expressed in quarter notes per minute.
+The game charts in [scores.ts](scores.ts) were entered by hand from the historical scores below. Each edition dates from 1894 or earlier and the compositions are in the public domain. We distribute our monophonic note data and play it in the browser. The [piano](../../public/instrument-samples/headroom/PROVENANCE.md), [acoustic guitar](../../public/instrument-samples/guitarset/PROVENANCE.md) and [electric guitar](../../public/instrument-samples/geoffs-guitar-di/PROVENANCE.md) recordings have their own credits. All tempos are gameplay choices, expressed in quarter notes per minute.
 
 | Chart | Composer and work | Public-domain score and excerpt | Transcription |
 | --- | --- | --- | --- |
@@ -14,3 +14,7 @@ The game charts in [scores.ts](scores.ts) were entered by hand from the historic
 | `farmer` | Robert Schumann (1810–1856), “Fröhlicher Landmann”, *Album für die Jugend*, Op. 68 No. 10 | Breitkopf & Härtel, Serie VII (1887), plate R.S. 67, p. 8. [Score 51556](https://imslp.org/wiki/Special:ImagefromIndex/51556) | Left-hand melody, pickup and first three complete bars. |
 
 Pitches, note values, rests, accidentals, and excerpt boundaries were checked against the staves listed above.
+
+## Guitar arrangement
+
+Cordes d’ambre uses the same onsets and melodic intervals. The arranger moves an excerpt down one octave when its lowest pitch is C4 or above. It assigns each pitch to the highest open string at or below that pitch, in standard E2–A2–D3–G3–B3–E4 tuning. The chart prints the semitone distance from the open string as the fret. Notes of at least 1½ quarter-note beats become holds, with release room before the next onset.

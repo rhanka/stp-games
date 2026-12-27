@@ -130,3 +130,23 @@ it('mixes the dry and room piano through the effects volume and ceiling, and sil
   expect(engine.note?.('piano-note', 64)).toBeUndefined();
   expect(measure(context.run(0.1)[0]).peak).toBe(0);
 });
+
+it.each([
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: fast }, tier: 'rich', format: 'flac', count: 29 },
+  { device: { hardwareConcurrency: 4 }, tier: 'light', format: 'mp3', count: 9 },
+])('prepares only the selected $tier electric bank', async ({ device, tier, format, count }) => {
+  const { audio } = createTestAudio();
+  const fetchSample = vi.fn(async (_url: URL) => new Response(null, { status: 404 }));
+  vi.stubGlobal('fetch', fetchSample);
+  vi.stubGlobal('navigator', device);
+  vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
+  const effects = createPitchedEffects(audio, () => {});
+  expect(fetchSample).not.toHaveBeenCalled();
+
+  await effects.prepare('electric-guitar-note');
+  const paths = fetchSample.mock.calls.map(([url]) => url.pathname);
+  expect(paths).toHaveLength(count);
+  expect(paths.every((path) => path.startsWith(`/arcade/instrument-samples/geoffs-guitar-di/${tier}/`) && path.endsWith(`.${format}`))).toBe(true);
+  expect(paths[0]).toMatch(`/40.${format}`);
+  expect(paths.at(-1)).toMatch(`/72.${format}`);
+});
