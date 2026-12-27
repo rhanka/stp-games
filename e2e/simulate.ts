@@ -25,7 +25,7 @@ const until = async (what: string, isTrue: () => boolean) => {
 export const playwright = {
   test: { setTimeout: () => {}, info: () => ({ annotations: [{ type: 'seed', description: String(stand.seed) }] }) },
   expect: (shown: Shown, message = 'the element') => ({
-    toHaveText: (text: string) => until(text, () => shown() === text),
+    toHaveText: (text: string | RegExp) => until(String(text), () => typeof text === 'string' ? shown() === text : text.test(shown() ?? '')),
     toContainText: (text: string) => until(text, () => shown()?.includes(text) ?? false),
     toBeVisible: () => until(message, () => shown() !== null),
   }),

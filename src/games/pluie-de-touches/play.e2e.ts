@@ -13,12 +13,13 @@ const { bpm, tones } = tunes.fifth;
 const instrument = piano(tones);
 const { notes } = instrument.arrange(tones);
 const STEPS_PER_FRAME = Math.round(LONGEST_FRAME / STEP);
-const key = (lane: number) => ({
-  x: instrument.position(layout, lane) / PORTRAIT.width,
+const key = (lane: number, keyboard = instrument) => ({
+  x: keyboard.position(layout, lane) / PORTRAIT.width,
   y: (layout.line + 24) / PORTRAIT.height,
 });
 
-export const shortHold = key(notes[0].lane);
+const opening = piano(tunes.ode.tones);
+export const shortHold = { ...key(opening.arrange(tunes.ode.tones).notes[0].lane, opening), before: 25 };
 
 const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
   await choose('Cinquième symphonie');
@@ -44,7 +45,9 @@ const play: PlayFullRound = async ({ page, status, choose, start, tap }) => {
     await clock.dispose();
   }
   await expect(page.getByRole('heading', { name: 'Partie terminée', exact: true })).toBeVisible();
-  await expect(page.getByText(`${notes.length} notes justes sur ${notes.length}.`, { exact: true }).first()).toBeVisible();
+  await expect(page.locator('#end-message')).toHaveText(
+    new RegExp(`^${notes.length} notes justes sur ${notes.length}\\.(?: Score\\s: ${notes.length}\\.(?: .*)?)?$`),
+  );
 };
 
 export default play;

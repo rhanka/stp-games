@@ -23,7 +23,10 @@ const checks: Readonly<Record<Kind, (page: Page, id: string, view: ReturnType<ty
   async canvas(page, id, view) {
     await holdRounds(page, id);
     let driver = new Driver(page, 'phone', id, view);
+    const held = shortHolds.get(id);
     await expectAnswer({
+      before: held?.before,
+      firstGesture: held?.frames,
       start: async () => {
         driver = new Driver(page, 'phone', id, view); // its gestures begin again
         await driver.open(new Set([id])); // by its address: the catalogue has its own tests
@@ -31,7 +34,7 @@ const checks: Readonly<Record<Kind, (page: Page, id: string, view: ReturnType<ty
         await expect(page.locator('.view-news'), 'the 3D view has failed').toHaveText('');
       },
       pass: (frames, pace) => pass(page, frames, pace),
-      gesture: (advance) => driver.nextInputOfRound(advance, shortHolds.get(id)),
+      gesture: (advance) => driver.nextInputOfRound(advance, held),
       look: () => driver.picture(),
       rounds: () => roundsOf(page),
     });
