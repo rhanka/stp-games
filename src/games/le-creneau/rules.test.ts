@@ -18,6 +18,7 @@ import {
   MAX_STEER,
   PARK_HOLD,
   pickRoundStages,
+  PULSE_SPEED,
   PULSE_TICKS,
   restoreCheckpoint,
   checkpointOf,
@@ -54,6 +55,23 @@ describe('Ackermann kinematics & SAT collisions', () => {
     expect(car.z).toBeCloseTo(0, 4);
     expect(car.theta).toBeCloseTo(0, 4);
     expect(PULSE_TICKS).toBe(12);
+  });
+
+  it.each([1, -1] as const)('moves 1.20 m for two taps in direction %s at any rhythm', (direction) => {
+    for (const gap of [36, 6, 0, 1, 12, 16, 17]) {
+      const stage = { ...STAGES[0], obstacles: [] };
+      const car = createCarState({ x: -4, z: 0, theta: 0 });
+      const step = () => {
+        stepCar(car, stage, DT);
+        expect(Math.abs(car.v)).toBeLessThanOrEqual(PULSE_SPEED);
+      };
+      tapDrive(car, direction);
+      for (let tick = 0; tick < gap; tick++) step();
+      tapDrive(car, direction);
+      for (let tick = 0; tick < 40; tick++) step();
+      expect(car.v).toBe(0);
+      expect((car.x + 4) * direction, `gap of ${gap} ticks`).toBeCloseTo(1.2, 3);
+    }
   });
 
   it('detects bollard and parked-car collisions with SAT', () => {
@@ -235,6 +253,42 @@ describe('All 12 stages are solvable with zero scrapes', () => {
 });
 
 describe('Regression checks', () => {
+  it.each(['keyboard', 'touch'] as const)('counts rapid taps and queued reversals from %s', (input) => {
+    const x = -5.2, z = 0.5;
+    const prepared = encodeSave({
+      level: 'facile', roundStages: [0, 1, 2], stagePos: 0, x, z, theta: 0, v: 0, delta: 0, targetDelta: 0,
+      manoeuvres: 0, scrapes: 0, hints: 0, helped: false, gearDir: 0, gearDist: 0,
+      totalMoves: 0, totalScrapes: 0, totalStars: 0, undo: [],
+    });
+    const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared }));
+    const buttons = makeLayout().buttons;
+    const tap = (direction: 'forward' | 'reverse') => {
+      for (const phase of ['down', 'up'] as const) {
+        if (input === 'keyboard') {
+          game.input({ type: 'action', action: direction === 'forward' ? 'up' : 'down', phase });
+        } else {
+          const button = buttons[direction];
+          game.input({ type: 'pointer', phase, x: button.x + button.width / 2, y: button.y + button.height / 2 });
+        }
+      }
+    };
+    try {
+      tap('forward');
+      advance(game, 6 * DT);
+      tap('forward');
+      advance(game, 40 * DT);
+      expect(decodeSave(game.saves!.value)).toMatchObject({ x: -4, z, v: 0, scrapes: 0 });
+      tap('reverse');
+      advance(game, 6 * DT);
+      tap('reverse');
+      tap('forward');
+      advance(game, 60 * DT);
+      expect(decodeSave(game.saves!.value)).toMatchObject({ x: -4.6, z, v: 0, manoeuvres: 2, scrapes: 0 });
+    } finally {
+      game.dispose();
+    }
+  });
+
   it('saves when a drive stops and does not write again when disposed mid-drive', () => {
     const prepared = encodeSave({
       level: 'facile',
@@ -466,7 +520,10 @@ describe('Regression checks', () => {
     advance(game, 0.6);
     game.input({ type: 'action', action: 'up', phase: 'up' });
     advance(game, 1.0);
-    expect(decodeSave(game.saves!.value)!.x).toBeGreaterThan(-2.5);
+    const stopped = decodeSave(game.saves!.value)!;
+    expect(stopped.gearDir).toBe(1);
+    expect(stopped.manoeuvres).toBe(2);
+    expect(stopped.x).toBeGreaterThan(-5.2);
     game.dispose();
   });
 

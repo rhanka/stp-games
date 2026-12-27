@@ -56,10 +56,16 @@ const play: PlayFullRound = async (round) => {
     if (stage < 0) throw new Error(`Unknown parking stage: ${title}`);
 
     for (let played = 0; played < ROUND_STAGES; played++) {
-      for (const move of SCRIPTS[stage]) {
-        await round.tap(...move);
-        // A new drive tap restarts the pulse, so let the car finish braking first.
-        await advance(move === FWD || move === REV ? DRIVE_STEPS : STEER_STEPS);
+      const moves = SCRIPTS[stage];
+      for (let i = 0; i < moves.length;) {
+        const move = moves[i];
+        const driving = move === FWD || move === REV;
+        const first = i;
+        do {
+          await round.tap(...moves[i++]);
+        } while (driving && moves[i] === move);
+        // Repeated pedal taps reach the game before it can finish even its first pulse.
+        await advance(driving ? (i - first) * DRIVE_STEPS : STEER_STEPS);
       }
       await advance(PARK_STEPS);
       if (played < ROUND_STAGES - 1) {

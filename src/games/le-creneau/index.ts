@@ -33,6 +33,7 @@ import {
   STAGES,
   starsForStage,
   stepCar,
+  stopDrive,
   tapDrive,
   tapSteer,
   totalProgressStars,
@@ -260,6 +261,7 @@ function create(ctx: GameContext): GameInstance {
       else if (id === 'forward') drive = 1;
     }
     car.heldSteer = steer;
+    if (car.heldDrive !== drive) car.holdDriveTimer = 0;
     car.heldDrive = drive;
   }
 
@@ -345,9 +347,7 @@ function create(ctx: GameContext): GameInstance {
       // Publish outcome immediately so quitting never gives a move back.
       saves.value = '';
       releaseAll();
-      car.pulseTicks = 0;
-      car.pulseDir = 0;
-      car.v = 0;
+      stopDrive(car);
       outcome.value = {
         result: 'won',
         message: texts.outcomeWon(fmt(totalStars), fmt(totalMoves), fmt(totalScrapes)),
@@ -462,9 +462,7 @@ function create(ctx: GameContext): GameInstance {
         triggerControlDown(focused);
       } else {
         const wasMoving = car.v !== 0;
-        car.v = 0;
-        car.pulseTicks = 0;
-        car.pulseDir = 0;
+        stopDrive(car);
         if (wasMoving) persist();
         const idx = CONTROL_ORDER.indexOf('right');
         focused = CONTROL_ORDER[idx];
