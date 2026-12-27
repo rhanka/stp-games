@@ -21,7 +21,6 @@ import {
   createCarState,
   decodeProgress,
   decodeSave,
-  DT,
   encodeProgress,
   encodeSave,
   isLevelId,
@@ -94,9 +93,7 @@ const meta: GameMeta = {
 
 function create(ctx: GameContext): GameInstance {
   const is3d = ctx.options.vue !== '2d';
-  const scene3d = is3d ? createSceneView3D() : null;
   let layout = makeLayout();
-  scene3d?.fit(layout);
 
   const saved = ctx.prepared ? decodeSave(ctx.prepared) : null;
   const optLevel = ctx.options.niveau;
@@ -127,6 +124,9 @@ function create(ctx: GameContext): GameInstance {
     resetControls(car);
   }
 
+  const scene3d = is3d ? createSceneView3D(car.x) : null;
+  scene3d?.fit(layout);
+
   const prog = decodeProgress(ctx.progress ?? '');
   const status = signal('');
   const hint = signal('');
@@ -138,7 +138,6 @@ function create(ctx: GameContext): GameInstance {
   let showHint = false;
   let stagePause = 0;
   let time = 0;
-  let lastDt = DT;
   let focused: ControlId | null = null;
   const owners = new Map<number, ControlId>();
 
@@ -535,7 +534,7 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     update(dt: number) {
-      lastDt = dt;
+      scene3d?.update(car.x, dt);
       time += dt;
       drawState.time = time;
       if (outcome.value) {
@@ -604,7 +603,7 @@ function create(ctx: GameContext): GameInstance {
       drawOverlay(r, drawState, !is3d);
     },
     render3d: scene3d
-      ? (r3) => scene3d.draw(r3, stage, car, showHint, drawState.lockGlow, time, lastDt)
+      ? (r3) => scene3d.draw(r3, stage, car, showHint, drawState.lockGlow, time)
       : undefined,
     dispose() {
       releaseAll();
