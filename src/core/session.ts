@@ -74,6 +74,7 @@ export interface SessionInit {
   seed?: () => number;
   /** Plays the effects of the game. Never called for the seconds that run unseen. */
   sound?: GameContext['sound'];
+  note?: GameContext['note'];
   /** Keeps up the sounds that last, in the same way. */
   hold?: GameContext['hold'];
   /** The beat of the music that is heard. */
@@ -138,7 +139,7 @@ const LATE_END_STEPS = Math.round(5 / STEP);
 
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
-export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, hold, beat, progress, acted }: SessionInit = {}): Session {
+export function createSession(module: GameModule, { policy = allowAll, now = Date.now, seed = randomSeed, sound, note, hold, beat, progress, acted }: SessionInit = {}): Session {
   const state = signal<SessionState>({ phase: 'idle' });
   const blocked = signal<string | null>(null);
   let options: Readonly<Record<string, string>> = {};
@@ -260,6 +261,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       sound: sound && ((...heard) => {
         if (!unseen) sound(...heard);
       }),
+      note: note && ((...played) => unseen ? undefined : note(...played)),
       hold: hold && ((...heard) => {
         if (!unseen) hold(...heard);
       }),
@@ -328,6 +330,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
 
   const pause = () => {
     if (state.peek().phase !== 'playing') return;
+    guard(() => current?.pause?.());
     interrupt();
     // The release itself can end the round.
     if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };

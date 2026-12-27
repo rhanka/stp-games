@@ -15,13 +15,13 @@ export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: 
     if (state.phase === 'playing') {
       // A round that starts again comes from its pause or from its end. A game made again in the middle of a round, because its 3D view has
       // failed, is still the same round: its music goes on.
-      if (!current || (paused && state.game !== current)) sound.open(worldIn(state.game), session.pause);
+      if (!current || (paused && state.game !== current)) sound.open(worldIn(state.game), session.pause, state.game.instrument);
       current = state.game;
       paused = false;
       sound.setPulse(current.pulse ?? null);
       sound.go();
     } else if (state.phase === 'paused') {
-      if (!current) sound.open(worldIn(state.game), session.pause);
+      if (!current) sound.open(worldIn(state.game), session.pause, state.game.instrument);
       current = state.game;
       paused = true;
       sound.setPulse(current.pulse ?? null);

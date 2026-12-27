@@ -1,11 +1,11 @@
 /** The effects: one short sound for each word of `SoundEffect`, and two for the end of a round without music. Those with notes are in C, and move to the key of the music. */
-import type { SoundEffect } from '../core/contract';
+import type { PitchedEffect, SoundEffect } from '../core/contract';
 import type { Effect, Ending } from './engine';
 import { frequencyOf } from './notes';
 import { PLATFORM } from './platform';
 import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from './synthesis';
 
-export type EffectName = SoundEffect | Ending;
+export type EffectName = Exclude<SoundEffect, PitchedEffect> | Ending;
 
 const sound = (seconds: number, fillIn: (out: Float32Array) => void) => () => {
   const out = samplesFor(seconds);

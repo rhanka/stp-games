@@ -250,3 +250,7 @@ Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide bo
 ### Écho
 
 The stones keep their clockwise order in two rows. On a wide screen the buttons move to the right and the pool starts below the capsule. Both views use the same positions for the stone signs and for touches. The beat clock and the length of the call stay the same at every width.
+
+### Pluie de touches
+
+The highway uses the middle 59% of a flat stage. The tune, progress and feedback are to its left, below the shell controls. The strike line and keys stay at the foot of the stage. Both orientations show the same 2.15 seconds before each note reaches the strike line.
