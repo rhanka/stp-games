@@ -1,4 +1,4 @@
-import { signal, type ReadonlySignal } from '@preact/signals';
+import { batch, signal, type ReadonlySignal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
@@ -63,7 +63,7 @@ export type SessionState =
   | { phase: 'idle' }
   | { phase: 'refused'; message: string }
   /** The policy stopped the round before its end. */
-  | { phase: 'stopped'; message: string; score: number | null }
+  | { phase: 'stopped'; message: string; score: number | null; stars?: number }
   | { phase: 'playing' | 'paused'; game: GameInstance }
   | { phase: 'ended'; game: GameInstance; outcome: Outcome }
   | { phase: 'failed' };
@@ -227,11 +227,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
    * Stops the round for the policy. A game sets its outcome after its last animation, so a round already over may not say so yet:
    * the next seconds run unseen, and an outcome among them counts, whatever it is. A game at rest has nothing to finish.
    */
-  const cut = (message: string, atRest = false) => {
+  const cutRound = (message: string, atRest = false) => {
     interrupt();
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
+    const stars = module.meta.endless ? game.stars?.peek() ?? 0 : 0;
     unseen = true;
     try {
       for (let left = atRest ? 0 : LATE_END_STEPS; left > 0 && !game.outcome.peek(); left--) game.update(STEP);
@@ -244,8 +245,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     }
     closeRound(null);
     disposeGame();
-    state.value = { phase: 'stopped', message, score };
+    state.value = { phase: 'stopped', message, score, ...(stars > 0 && { stars }) };
   };
+  // Publish the stopped snapshot before result observers can see any unseen steps.
+  const cut = module.meta.endless ? (message: string, atRest?: boolean) => batch(() => cutRound(message, atRest)) : cutRound;
 
   const createGame = (prepared?: string) => {
     const game = module.create({

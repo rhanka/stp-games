@@ -117,12 +117,20 @@ export function resultPlace(meta: GameMeta, options: Readonly<Record<string, str
   return part && { part: options[part.id], level: level ? options[level.id] : '' };
 }
 
-/** Keeps each finished round and any stars earned along the way. */
+/** Keeps finished rounds, endless rounds stopped by policy, and any stars earned along the way. */
 export function followResults(session: Pick<Session, 'state' | 'options'>, meta: GameMeta, store: ResultStore = results) {
   let game: GameInstance | undefined;
   let earned = 0;
+  const save = (best: number, won: boolean, stars: number) => {
+    const at = resultPlace(meta, session.options());
+    if (at) untracked(() => store.put(meta.id, at.part, at.level, { best, won, ...(stars > 0 && { stars }) }));
+  };
   return effect(() => {
     const state = session.state.value;
+    if (state.phase === 'stopped' && meta.endless && state.score !== null) {
+      save(state.score, false, state.stars ?? 0);
+      return;
+    }
     if (!('game' in state)) return;
     const stars = state.game.stars?.value ?? 0;
     if (game !== state.game) {
@@ -133,7 +141,6 @@ export function followResults(session: Pick<Session, 'state' | 'options'>, meta:
     const best = outcome ? outcome.score : stars > earned ? state.game.score.peek() ?? 0 : undefined;
     if (best === undefined) return;
     earned = stars;
-    const at = resultPlace(meta, session.options());
-    if (at) untracked(() => store.put(meta.id, at.part, at.level, { best, won: outcome?.result === 'won', ...(stars > 0 && { stars }) }));
+    save(best, outcome?.result === 'won', stars);
   });
 }

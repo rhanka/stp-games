@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { expect, it } from 'vitest';
 import type { GameInstance, GameMeta, Outcome } from '../../core/contract';
-import type { SessionState } from '../../core/session';
+import { createSession, type RoundEvent, type SessionState } from '../../core/session';
 import { createResults, followResults, parseResults, STORAGE_KEY } from './store';
 
 function createStorage(text?: string) {
@@ -242,5 +242,56 @@ it('records the stars while the story is still playing, even if the round is aba
   state.value = { phase: 'playing', game };
   state.value = { phase: 'idle' };
   expect(createResults(() => storage).of('flipper', 'a', '')).toEqual({ best: 40_000, won: false, stars: 1 });
+  stop();
+});
+
+it.each([
+  { endless: true, limit: 'Time limit' },
+  { endless: true, limit: { message: 'Time limit', atRest: true } as const },
+  { endless: false, limit: 'Time limit' },
+])('records scores from a policy stop only for endless rounds ($endless, $limit)', ({ endless, limit }) => {
+  const { storage } = createStorage();
+  const store = createResults(() => storage);
+  const meta: GameMeta = {
+    id: 'test', title: 'Test', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 }, endless,
+    parts: { option: 'table', levels: false },
+    options: [{ id: 'table', default: 'a', choices: [{ value: 'a', label: 'A' }] }],
+  };
+  const score = signal(100);
+  const stars = signal(0);
+  const events: RoundEvent[] = [];
+  let checkingForLateOutcome = false;
+  const session = createSession({
+    meta,
+    create: () => ({
+      status: signal(''), score, stars, outcome: signal(null), atRest: () => true,
+      input() {},
+      update() {
+        if (!checkingForLateOutcome) return;
+        score.value = 500;
+        stars.value = 3;
+      },
+      render() {}, dispose() {},
+    }),
+  }, {
+    seed: () => 1,
+    policy: {
+      refusal: () => null,
+      spend: () => {
+        checkingForLateOutcome = endless && typeof limit === 'string';
+        return limit;
+      },
+      record: (event) => events.push(event),
+    },
+  });
+  const stop = followResults(session, meta, store);
+  session.start({});
+  stars.value = 2;
+  score.value = 350;
+  expect(store.of(meta.id, 'a', '')).toEqual({ best: 100, stars: 2, won: false });
+  for (let i = 0; i < 8 && session.state.peek().phase === 'playing'; i++) session.tick(0.25);
+  expect(session.state.peek()).toMatchObject({ phase: 'stopped', score: 350 });
+  expect(events.at(-1)).toMatchObject({ type: 'round-end', outcome: null });
+  expect(createResults(() => storage).of(meta.id, 'a', '')).toEqual({ best: endless ? 350 : 100, stars: 2, won: false });
   stop();
 });

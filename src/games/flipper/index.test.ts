@@ -17,8 +17,8 @@ import { createRound } from './rules';
 import { createShow } from './show';
 import { TABLE_NAMES, TABLES } from './tables';
 import { READY } from './tables/ready';
-import { arrowAt, arrowState } from './lamps';
-import { flatView, game as module, PARTS } from './testing/parts';
+import { arrowAt, arrowState, SAVER } from './lamps';
+import { flatView, game as module, PARTS, solidView } from './testing/parts';
 import { createView3D } from './view3d';
 
 const { meta } = module;
@@ -610,6 +610,34 @@ describe('the gains, multiplier bar and blue arrows', () => {
     arrowState(world, round, out);
     expect([round.sim.on[world.byId.west.index], round.last, round.window > 0]).toEqual([true, 'east', true]);
     expect(out.get('west')).toBeUndefined();
+  });
+
+  it('draws blue chain arrows and the saver in 3D during the single-ball story bonus', () => {
+    const world = compile({
+      id: 'bonus-lamps',
+      sides: { left: 'left', right: 'right' },
+      parts: {
+        goal: { kind: 'target', p: [[-0.5, 7], [0.5, 7]] },
+        spin: { kind: 'spinner', p: [[-1, 6], [1, 6]] },
+      },
+      story: [{ id: 'one', goals: [{ id: 'goal' }] }],
+    });
+    const round = createRound(world);
+    round.sim.balls.length = 0;
+    round.sim.add({ x: 0, z: 7.45, vz: -20 });
+    round.save = 3;
+    round.update();
+    expect(round).toMatchObject({ told: true, loose: false, final: 30 });
+
+    const view = solidView(round);
+    const r = new RecordingRenderer3D({ ...meta.view, reducedMotion: true });
+    view.render(r, null);
+    // The recorder reports the centre of the arrow mesh, slightly forward of its anchor.
+    const litAt = (kind: 'mesh' | 'cylinder', x: number, z: number) => r.shapes(kind).some(({ position, glow }) =>
+      glow > 0 && Math.hypot(position[0] - x, position[2] - z) < 0.05);
+    const arrow = arrowAt(world, 'spin');
+    expect(litAt('mesh', arrow.x, arrow.z)).toBe(true);
+    expect(litAt('cylinder', ...SAVER)).toBe(true);
   });
 
   it('lights the treasure arrow after goals and with a steady second ring in 2D reduced motion', () => {
