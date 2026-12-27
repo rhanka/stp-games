@@ -54,7 +54,11 @@ export function profileSpaces(close: () => void, reload: () => void) {
 }
 
 export function openProfileDebug(close: () => void) {
-  const api = profileSpaces(close, () => location.reload());
+  const api = profileSpaces(() => {
+    // Give the mounted game the same chance to save as on navigation.
+    window.dispatchEvent(new Event('pagehide'));
+    close();
+  }, () => location.reload());
   Object.assign(window, { profileSpaces: api });
 
   // Each tab can clear only its own catalogue position.

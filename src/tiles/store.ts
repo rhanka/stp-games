@@ -1,5 +1,5 @@
 /** What a game of tiles keeps on this device: the stars of each level, the level under way and the level of the day. One versioned entry, no network. */
-import { profileKey, type TileEntry } from '../core/storage';
+import { profileKey, type TileEntry, type StorageEntries } from '../core/storage';
 
 const VERSION = 1;
 /** Moves that can still be taken back after a pause of some days. */
@@ -18,7 +18,7 @@ type Data = Record<string, unknown>;
 const dataOf = (value: unknown): Data => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Data) : {});
 const whole = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0);
 
-export function createStore(id: TileEntry, storage: () => Storage) {
+export function createStore(id: TileEntry, storage: () => StorageEntries) {
   const name = profileKey(id);
   const load = (): Data => {
     try {

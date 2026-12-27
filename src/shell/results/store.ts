@@ -1,5 +1,5 @@
 // The best results of the games made of parts, by part and by level. They stay on this device.
-import { profileKey, profileStore } from '../../core/storage';
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { effect, signal, untracked } from '@preact/signals';
 import type { GameInstance, GameMeta } from '../../core/contract';
 import type { Session } from '../../core/session';
@@ -54,7 +54,7 @@ function merge(...copies: Data[]): Results {
 export const parseResults = (text: string | null): Results => merge(scoresOf(decode(text)));
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, results last for the visit. */
-export function createResults(storage: () => Storage) {
+export function createResults(storage: () => StorageEntries) {
   const read = (key: string) => tryStorage(() => storage().getItem(key));
   const initial = decode(read(STORAGE_KEY));
   const original = merge(scoresOf(initial));

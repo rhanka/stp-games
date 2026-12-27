@@ -1,5 +1,5 @@
-// The educational mode and the time limits on this device: one versioned entry, shared by the tabs. No account, no network.
-import { profileKey, profileStore } from '../../core/storage';
+// The educational mode and the time limits: one versioned entry per space, shared by its tabs.
+import { defaultProfileKey, localStore, profileKey, profileStore, slot, type StorageEntries } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { recentErrors, waitLeft } from './adult';
 import type { Go, LimitState } from '../limits/limits';
@@ -7,6 +7,7 @@ import { DEFAULTS, earn, earnLevels, give, parseState, serialize, use, useGift, 
 import type { RoundEnd } from '../../core/session';
 
 export const STORAGE_KEY = profileKey('learning');
+const DEVICE_SETTINGS_KEY = defaultProfileKey('learning');
 
 export interface LearningStore {
   readonly state: ReadonlySignal<LearningState>;
@@ -30,7 +31,7 @@ export interface LearningStore {
   refresh(): void;
   /** Takes the text written by another tab. */
   receive(text: string | null): void;
-  /** Removes the entry from the device: the mode and the limits are off again. */
+  /** Erases this space's data. In the original space this also resets the device settings. */
   erase(): void;
 }
 
@@ -42,7 +43,7 @@ const notAfter = (state: LearningState, now: number): LearningState => {
 };
 
 /** `storage` is a function because reading `localStorage` can throw. */
-export function createLearningStore(storage: () => Storage): LearningStore {
+export function createLearningStore(storage: () => StorageEntries, device?: () => LearningState): LearningStore {
   const read = (): string | null | undefined => {
     try {
       return storage().getItem(STORAGE_KEY);
@@ -50,7 +51,12 @@ export function createLearningStore(storage: () => Storage): LearningStore {
       return undefined; // no storage: the memory is all there is
     }
   };
-  const state = signal(parseState(read() ?? null));
+  const withSettings = (progress: LearningState): LearningState => {
+    if (!device) return progress;
+    const { settings, limits } = device();
+    return { ...progress, settings, limits: { ...progress.limits, settings: limits.settings } };
+  };
+  const state = signal(withSettings(parseState(read() ?? null)));
   const kept = signal(true);
 
   const write = (text: string) => {
@@ -69,7 +75,7 @@ export function createLearningStore(storage: () => Storage): LearningStore {
    */
   const change = (next: (latest: LearningState) => LearningState) => {
     const stored = kept.peek() ? read() : undefined;
-    const latest = stored === undefined ? state.peek() : parseState(stored);
+    const latest = withSettings(stored === undefined ? state.peek() : parseState(stored));
     const changed = next(latest);
     if (changed === latest) {
       // The same text gives an equal state: keep the object, so that nothing is drawn again.
@@ -77,13 +83,13 @@ export function createLearningStore(storage: () => Storage): LearningStore {
       return;
     }
     state.value = changed;
-    write(serialize(changed));
+    write(serialize(changed, !device));
   };
 
   return {
     state,
     kept,
-    set: (part) => change((latest) => ({ ...latest, settings: { ...latest.settings, ...part } })),
+    set: (part) => change((latest) => device ? latest : { ...latest, settings: { ...latest.settings, ...part } }),
     give: (minutes) => change((latest) => give(latest, minutes)),
     useGift(seconds) {
       let left = seconds;
@@ -96,7 +102,9 @@ export function createLearningStore(storage: () => Storage): LearningStore {
     },
     limit: (next) => change((latest) => {
       const limits = next(latest.limits);
-      return limits === latest.limits ? latest : { ...latest, limits };
+      return limits === latest.limits ? latest : {
+        ...latest, limits: device ? { ...limits, settings: latest.limits.settings } : limits,
+      };
     }),
     use(seconds, now) {
       let missing = 0;
@@ -132,11 +140,11 @@ export function createLearningStore(storage: () => Storage): LearningStore {
     },
     refresh: () => change((latest) => latest),
     receive(text) {
-      state.value = parseState(text);
+      state.value = withSettings(parseState(text));
       kept.value = true;
     },
     erase() {
-      state.value = DEFAULTS;
+      state.value = withSettings(DEFAULTS);
       try {
         storage().removeItem(STORAGE_KEY);
         kept.value = true;
@@ -147,11 +155,17 @@ export function createLearningStore(storage: () => Storage): LearningStore {
   };
 }
 
-export const learning = createLearningStore(profileStore);
+let parentSettings = DEFAULTS;
+const readParentSettings = () => {
+  try { parentSettings = parseState(localStore().getItem(DEVICE_SETTINGS_KEY)); } catch { /* keep the last settings read */ }
+  return parentSettings;
+};
+export const learning = createLearningStore(profileStore, slot ? readParentSettings : undefined);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     // The key is null when another tab cleared the whole storage.
     if (event.key === STORAGE_KEY || event.key === null) learning.receive(event.newValue);
+    else if (slot && event.key === DEVICE_SETTINGS_KEY) learning.refresh();
   });
 }

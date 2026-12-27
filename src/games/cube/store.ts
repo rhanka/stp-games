@@ -1,5 +1,5 @@
 /** What stays on this device: the cube that is not finished, the best results and the lessons done. One versioned entry, no network. */
-import { profileKey, profileStore } from '../../core/storage';
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { solutionOf } from './method';
 import { type Cube, type Depth, type Move, read, readMoves, written, writtenMoves } from './rules';
 
@@ -28,7 +28,7 @@ export function savedFrom(value: unknown): Saved | null {
   return { cube, time: amount(time), turns: Math.round(amount(turns)), helps: Math.round(amount(helps)), history: readMoves(history) };
 }
 
-export function createStore(storage: () => Storage) {
+export function createStore(storage: () => StorageEntries) {
   const load = (): Data => {
     try {
       return dataOf(JSON.parse(storage().getItem(STORAGE_KEY) ?? 'null'));

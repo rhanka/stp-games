@@ -125,7 +125,9 @@ export function parseState(text: string | null): LearningState {
   };
 }
 
-export const serialize = (state: LearningState) => JSON.stringify({ version: VERSION, ...state });
+export const serialize = (state: LearningState, keepSettings = true) => JSON.stringify(keepSettings ?
+  { version: VERSION, ...state } :
+  { version: VERSION, ...state, settings: undefined, limits: { ...state.limits, settings: undefined } });
 
 /**
  * Moves to the present day. A clock moved backwards keeps what was used, and a day that has already been counted finds its count

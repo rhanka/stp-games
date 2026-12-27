@@ -28,26 +28,31 @@ function currentSlot(): string {
 export const slot = currentSlot();
 const namespace = slot ? slotMarker(slot) + '.' : '';
 
-export const profileKey = (entry: ProfileEntry) => namespace + 'stp-games.' + entry;
+export const defaultProfileKey = (entry: ProfileEntry) => 'stp-games.' + entry;
+export const profileKey = (entry: ProfileEntry) => namespace + defaultProfileKey(entry);
 export const deviceKey = (entry: DeviceEntry) => 'stp-games.' + entry;
 
-function scoped(store: () => Storage): () => Storage {
+export type StorageEntries = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function scoped(store: () => Storage): () => StorageEntries {
   if (!slot) return store;
   const live = () => localStore().getItem(slotMarker(slot)) === '1';
-  return () => {
+  const check = () => {
     if (!live()) throw new Error('Profile space is unavailable');
-    return new Proxy(store(), {
-      get(target, member) {
-        if (member === 'setItem') return (key: string, value: string) => {
-          if (!live()) throw new Error('Profile space is unavailable');
-          target.setItem(key, value);
-          // Removal in another tab can race with the write.
-          if (!live()) target.removeItem(key);
-        };
-        const value = Reflect.get(target, member, target);
-        return typeof value === 'function' ? value.bind(target) : value;
+  };
+  return () => {
+    check();
+    const target = store();
+    return {
+      getItem: target.getItem.bind(target),
+      removeItem: target.removeItem.bind(target),
+      setItem(key, value) {
+        check();
+        target.setItem(key, value);
+        // Removal in another tab can race with the write.
+        if (!live()) target.removeItem(key);
       },
-    });
+    };
   };
 }
 

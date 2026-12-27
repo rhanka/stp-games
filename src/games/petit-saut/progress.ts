@@ -9,7 +9,7 @@
  * A device can also come back from a later game to this one. What this one does not know in the entry, such as another world, its
  * record or a mission, is written again as it was found.
  */
-import { profileKey, profileStore } from '../../core/storage';
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { type Feats, noFeats } from './feats';
 import { HERO_IDS, type HeroId, UNLOCKS } from './heroes';
 import { advanceMissions, change, FIRST_MISSIONS, type Mission, missionOf, MISSIONS, type MissionState, renew, SHOWN } from './missions';
@@ -222,8 +222,8 @@ const NONE = noFeats();
 const LISTS = { hero: 'opened', hat: 'hats', trail: 'trails', thing: 'things', world: 'worlds' } as const;
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, what is opened lasts for the visit. */
-export function createProgress(storage: () => Storage): ProgressStore {
-  const attempt = <T>(use: (storage: Storage) => T): T | null => {
+export function createProgress(storage: () => StorageEntries): ProgressStore {
+  const attempt = <T>(use: (storage: StorageEntries) => T): T | null => {
     try {
       return use(storage());
     } catch {

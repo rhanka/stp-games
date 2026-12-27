@@ -1,7 +1,7 @@
 // Device-side helpers and versioned storage for the account flow.
 // Stores ONLY `adult: true`, the unsent opinion draft, the game to return to after sign-in, and a session-end counter.
 // The birth year is NEVER stored or sent.
-import { deviceKey, localStore } from '../../core/storage';
+import { deviceKey, localStore, slot } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { MAX_COMMENT, STARS, type Stars } from '../ratings/store';
 
@@ -260,7 +260,21 @@ export function createAccountStore(storage: () => Storage): AccountStore {
   };
 }
 
-export const accountStore = createAccountStore(localStore);
+const ignore = () => {};
+export const accountStore: AccountStore = slot ? {
+  kept: signal(true),
+  isAdult: () => false,
+  setAdult: ignore,
+  forgetAdult: ignore,
+  getDraft: () => null,
+  setDraft: ignore,
+  clearDraft: ignore,
+  getPendingGame: () => null,
+  setPendingGame: ignore,
+  getSession: () => 0,
+  syncSession: () => 0,
+  applySessionEnd: () => false,
+} : createAccountStore(localStore);
 
 interface SessionEndListener {
   readonly source?: object;

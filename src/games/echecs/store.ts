@@ -1,5 +1,5 @@
 /** What the school keeps on this device: where each lesson has stopped. One versioned entry, no network. */
-import { profileKey, profileStore } from '../../core/storage';
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { LESSONS, LESSON_IDS, type LessonId } from './lessons';
 
 export const STORAGE_KEY = profileKey('echecs');
@@ -20,7 +20,7 @@ const keptFrom = (id: LessonId, value: unknown): Kept => {
 };
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, all lasts for the visit. */
-export function createStore(storage: () => Storage) {
+export function createStore(storage: () => StorageEntries) {
   let memory: Data = {};
   /** Written by a later release: read as nothing, and never written over. */
   let ahead = false;

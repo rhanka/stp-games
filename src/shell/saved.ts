@@ -1,5 +1,5 @@
 // The round to resume and the progress of each game, kept on this device.
-import { profileKey, profileStore } from '../core/storage';
+import { profileKey, profileStore, type StorageEntries } from '../core/storage';
 import { effect, signal, untracked } from '@preact/signals';
 import type { Session } from '../core/session';
 import { hasLevelProgress, legacyProgress, mergeProgress } from './savedProgress';
@@ -65,7 +65,7 @@ function extendedRound(id: string, round?: SavedRound) {
 }
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, a round can be resumed during the visit only. */
-export function createSaved(storage: () => Storage) {
+export function createSaved(storage: () => StorageEntries) {
   let visit: Games = Object.create(null);
   const read = (key: string) => {
     const text = tryStorage(() => storage().getItem(key));

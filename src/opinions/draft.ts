@@ -1,4 +1,4 @@
-import { profileKey, profileStore } from '../core/storage';
+import { profileKey, profileStore, type StorageEntries } from '../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import type { Stars } from '../shell/ratings/store';
 
@@ -109,7 +109,7 @@ const isNewer = (raw: string | null): boolean => {
  * Keeps drafts and the boolean `adult` flag under the one key above (version 1).
  * When storage is unavailable, full or holds a newer version, changes last for the visit only.
  */
-export function createDraftStore(storage: () => Storage): DraftStore {
+export function createDraftStore(storage: () => StorageEntries): DraftStore {
   const read = (): string | null | undefined => {
     try {
       return storage().getItem(OPINIONS_STORAGE_KEY);

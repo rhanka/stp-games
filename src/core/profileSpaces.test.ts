@@ -140,9 +140,12 @@ test('all game-specific writers use the slot, with the same formats as the relea
   await writers(1);
   const entryOf = (id: string, key: string) => `${marker(id)}.${key}`;
   const scoped = (id: string) => Object.fromEntries(Object.entries(bytes(local)).filter(([key]) => key.startsWith(marker(id) + '.')));
+  const learning = JSON.parse(release.local['stp-games.learning']);
+  delete learning.settings;
+  delete learning.limits.settings;
   const expected = Object.fromEntries(Object.entries(release.local)
     .filter(([key]) => !/^stp-games\.(language|account|view|image\.|sound|voice-playback|3d-quality)/.test(key))
-    .map(([key, value]) => [entryOf(first, key), value]));
+    .map(([key, value]) => [entryOf(first, key), key === 'stp-games.learning' ? JSON.stringify(learning) : value]));
   expect(scoped(first)).toEqual(expected);
   expect(bytes(firstTab.sessionStorage)).toEqual({
     'stp-games.active-slot': first,
@@ -238,6 +241,87 @@ test('a regular address ignores a debug tab selection', async () => {
   expect(profileKey('saved')).toBe('stp-games.saved');
 });
 
+test('every added space enforces and follows the original space’s parent settings', async () => {
+  const local = {};
+  const original = tab(local, '', true);
+  const { learning: parent, STORAGE_KEY } = await import('../shell/learning/store');
+  const { profileSpaces } = await import('./profileSpaces');
+  const api = profileSpaces(() => {}, () => {});
+  const slots = [api.create(), api.create()];
+  parent.set({ code: '2468', perDay: 15 });
+  parent.limit(limits => ({ ...limits, settings: { ...limits.settings, on: true, games: { doublons: { perDay: 10 } } } }));
+  const initial = original.localStorage.getItem(STORAGE_KEY);
+  const now = new Date(2026, 11, 22, 12).getTime();
+  const card = { id: 'doublons', energy: 'calm', title: 'Doublons', summary: '', learning: '', players: 1 } as const;
+  const { closureOf } = await import('../shell/limits/closure');
+  const { play } = await import('../shell/limits/limits');
+  const children = [];
+  for (const id of slots) {
+    vi.resetModules();
+    const { window } = tab(local, id);
+    const { learning, STORAGE_KEY: childKey } = await import('../shell/learning/store');
+    children.push({ learning, window });
+    expect(learning.state.value.settings).toMatchObject({ code: '2468', perDay: 15 });
+    expect(closureOf(learning.state.value, card, now)).toBeNull();
+    learning.set({ code: null });
+    learning.limit(limits => ({ ...limits, settings: { ...limits.settings, on: false } }));
+    learning.limit(limits => play(limits, card, 600, 0, now));
+    expect(learning.state.value.settings.code).toBe('2468');
+    expect(closureOf(learning.state.value, card, now)?.reason).toBe('game');
+    expect(original.localStorage.getItem(childKey)).not.toContain('2468');
+    learning.erase();
+    expect(learning.state.value.limits.settings.on).toBe(true);
+    expect(original.localStorage.getItem(STORAGE_KEY)).toBe(initial);
+  }
+
+  parent.set({ code: '8642', on: true, perDay: 30 });
+  parent.limit(limits => ({ ...limits, settings: { ...limits.settings, games: { doublons: { perDay: 20 } } } }));
+  for (const { learning, window } of children) {
+    window.dispatchEvent(Object.assign(new Event('storage'), { key: STORAGE_KEY, newValue: original.localStorage.getItem(STORAGE_KEY) }));
+    expect(learning.state.value.settings).toMatchObject({ code: '8642', on: true, perDay: 30 });
+    expect(learning.state.value.limits.settings.games.doublons.perDay).toBe(20);
+    expect(closureOf(learning.state.value, card, now)?.reason).toBe('stock');
+  }
+});
+
+test('the device’s draft and adult state stay in the original space', async () => {
+  const key = 'stp-games.account';
+  const original = JSON.stringify({ version: 1, adult: true, drafts: { doublons: { stars: 5, text: 'private' } }, pendingGameId: 'doublons', session: 3 });
+  const id = '12'.repeat(16);
+  const local = { [key]: original, [`stp-games.slot.${id}`]: '1' };
+  tab(local);
+  const { accountStore: parent } = await import('../shell/account/storage');
+  expect(parent.isAdult()).toBe(true);
+  expect(parent.getDraft('doublons')?.text).toBe('private');
+
+  vi.resetModules();
+  tab(local, id);
+  const { accountStore } = await import('../shell/account/storage');
+  expect(accountStore.syncSession(original)).toBe(0);
+  accountStore.setAdult(true);
+  accountStore.setDraft('doublons', { stars: 3, text: 'another draft' });
+  expect(accountStore.isAdult()).toBe(false);
+  expect(accountStore.getDraft('doublons')).toBeNull();
+  expect(accountStore.getPendingGame()).toBeNull();
+  expect(local[key]).toBe(original);
+});
+
+test('the debug switch lets the mounted game save before unmount and reload', async () => {
+  const { window, reload } = tab({}, '', true);
+  const { openProfileDebug } = await import('./profileSpaces');
+  const { followSaved, saved } = await import('../shell/saved');
+  const active = round();
+  const stop = followSaved(active, 'le-creneau', saved, () => 1);
+  active.saves.value = 'last checkpoint';
+  window.addEventListener('pagehide', () => { active.saves.value = 'last move'; });
+  const close = vi.fn(stop);
+  openProfileDebug(close);
+  const { profileSpaces } = window as typeof window & { profileSpaces: ReturnType<typeof import('./profileSpaces').profileSpaces> };
+  profileSpaces.switch(profileSpaces.create());
+  expect(saved.of('le-creneau').round?.position).toBe('last move');
+  expect(close).toHaveBeenCalledBefore(reload);
+});
+
 test('a tab receiving removal clears its session entries and leaves the removed slot', async () => {
   const id = '12'.repeat(16);
   const marker = `stp-games.slot.${id}`;
@@ -254,4 +338,21 @@ test('a tab receiving removal clears its session entries and leaves the removed 
   expect(close).toHaveBeenCalledBefore(storage.reload);
   expect(storage.sessionStorage.getItem(place)).toBeNull();
   expect(storage.sessionStorage.getItem('stp-games.active-slot')).toBeNull();
+});
+
+test('a storage handle cannot leave a late write behind in a removed slot', async () => {
+  const id = '12'.repeat(16);
+  const marker = `stp-games.slot.${id}`;
+  const { localStorage } = tab({ [marker]: '1' }, id);
+  const { profileKey, profileStore } = await import('./storage');
+  const key = profileKey('saved');
+  const set = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    set(key, value);
+    localStorage.removeItem(marker);
+  };
+  const store = profileStore();
+  store.setItem(key, 'write during removal');
+  expect(localStorage.getItem(key)).toBeNull();
+  expect(() => store.setItem(key, 'write after removal')).toThrow();
 });
