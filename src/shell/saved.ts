@@ -125,7 +125,6 @@ export function createSaved(storage: () => StorageEntries) {
   const keepRound = (id: string, round?: SavedRound) => change(id, game => ({ ...game, round }));
   return {
     of, keepRound, refresh,
-    hasUnkept: () => Object.keys(visit).length > 0,
     keepProgress(id: string, progress: string) {
       if (isText(progress, hasLevelProgress(id) ? Infinity : LONGEST.progress)) {
         change(id, game => ({ ...game, progress: mergeProgress(id, game.progress, progress) }));

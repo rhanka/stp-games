@@ -303,6 +303,7 @@ test('switching, erasing and playing in a second tab preserve the device counts 
   const { profileSpaces } = await import('./profileSpaces');
   const api = profileSpaces(() => {}, () => {});
   const first = api.create(), second = api.create();
+  expect(local).not.toHaveProperty('stp-games.play-count');
   api.switch(first);
   expect(original.sessionStorage.getItem('stp-games.active-slot')).toBe(first);
   const open = async (id: string) => {
@@ -349,6 +350,86 @@ test('switching, erasing and playing in a second tab preserve the device counts 
   b.learning.earn(reward);
   expect(b.learning.use(60, midnight)).toBe(0);
   expect(b.learning.state.value.used).toBe(60);
+});
+
+test.each(['old tab beside the new one', 'rollback followed by update'])('keeps the higher daily counts after an %s', async (scenario) => {
+  const now = new Date(2026, 11, 22, 12).getTime();
+  const card = { id: 'kart', title: 'Kart', energy: 'very-lively', summary: '', learning: '', players: 1 } as const;
+  const { DEFAULTS, dayOf, serialize } = await import('../shell/learning/minutes');
+  const { play } = await import('../shell/limits/limits');
+  const day = dayOf(now);
+  const initial = { ...DEFAULTS, day, used: 180, balance: 600, limits: play(DEFAULTS.limits, card, 180, 0, now) };
+  const key = 'stp-games.play-count';
+  const id = '12'.repeat(16);
+  const local = {
+    'stp-games.learning': serialize(initial),
+    [key]: serialize(initial, false),
+    [`stp-games.slot.${id}`]: '1',
+  };
+  tab(local);
+  const { createLearningStore, learning: alreadyOpen } = await import('../shell/learning/store');
+  const legacy = createLearningStore(() => localStorage);
+  expect(alreadyOpen.state.value.used).toBe(180);
+  legacy.use(240, now);
+  legacy.limit(limits => play(limits, card, 240, 0, now));
+
+  let updated = alreadyOpen;
+  if (scenario === 'old tab beside the new one') updated.refresh();
+  else {
+    vi.resetModules();
+    tab(local);
+    updated = (await import('../shell/learning/store')).learning;
+  }
+  expect(updated.state.value.used).toBe(420);
+  expect(updated.state.value.limits.today).toMatchObject({ day, used: { kart: 420 }, very: 420 });
+  expect(local[key]).toBe(serialize(initial, false));
+});
+
+test('takes the largest counters separately on today and on retained days', async () => {
+  const now = new Date(2026, 11, 22, 12).getTime();
+  const { DEFAULTS, dayOf, onDay, serialize } = await import('../shell/learning/minutes');
+  const day = dayOf(now), tomorrow = dayOf(now + 86_400_000);
+  const playDay = (day: string, used: number, given: number) => ({ day, used: { kart: used }, given: { kart: given }, very: used });
+  const shared = { ...DEFAULTS, day, used: 180, later: [{ day: tomorrow, used: 420 }], limits: {
+    ...DEFAULTS.limits, today: playDay(day, 180, 100), later: [playDay(tomorrow, 420, 0)],
+  } };
+  const legacy = { ...DEFAULTS, day, used: 420, later: [{ day: tomorrow, used: 180 }], limits: {
+    ...DEFAULTS.limits, today: playDay(day, 420, 50), later: [playDay(tomorrow, 180, 30)],
+  } };
+  tab({ 'stp-games.learning': serialize(legacy), 'stp-games.play-count': serialize(shared, false) });
+  const { learning } = await import('../shell/learning/store');
+  const state = learning.state.value;
+  expect(state.used).toBe(420);
+  expect(onDay(state, now + 86_400_000).used).toBe(420);
+  expect(state.limits.today).toEqual(playDay(day, 420, 100));
+  expect(state.limits.later).toEqual([playDay(tomorrow, 420, 30)]);
+});
+
+test('rereads another tab’s higher count after a refused device counter write', async () => {
+  const now = new Date(2026, 11, 22, 12).getTime();
+  const card = { id: 'kart', title: 'Kart', energy: 'very-lively', summary: '', learning: '', players: 1 } as const;
+  const { DEFAULTS, dayOf, parseState, serialize } = await import('../shell/learning/minutes');
+  const { play } = await import('../shell/limits/limits');
+  const id = '12'.repeat(16), key = 'stp-games.play-count';
+  const local = { [`stp-games.slot.${id}`]: '1', [key]: serialize(DEFAULTS, false) };
+  const { localStorage } = tab(local, id);
+  const { learning } = await import('../shell/learning/store');
+  const write = localStorage.setItem;
+  localStorage.setItem = (entry, text) => {
+    if (entry === key) throw new Error('full');
+    write(entry, text);
+  };
+  learning.limit(limits => play(limits, card, 180, 0, now));
+  expect(learning.kept.value).toBe(false);
+  expect(learning.state.value.limits.today.used.kart).toBe(180);
+
+  write(key, serialize({ ...DEFAULTS, day: dayOf(now), used: 420, limits: play(DEFAULTS.limits, card, 420, 0, now) }, false));
+  localStorage.setItem = write;
+  learning.limit(limits => play(limits, card, 1, 0, now));
+  const saved = parseState(local[key]);
+  expect(saved.used).toBe(420);
+  expect(saved.limits.today.used.kart).toBe(421);
+  expect(learning.kept.value).toBe(true);
 });
 
 test('the device’s draft and adult state stay in the original space', async () => {
@@ -419,6 +500,40 @@ test.each(['refuses', 'forgets'])('a failed round save stays in the current spac
   }
 });
 
+test.each([
+  ['sur-la-glace', 'prepare'], ['les-bassins', 'close'], ['caisses-au-quai', 'prepare'],
+  ['cube', 'close'], ['petit-saut', 'close'], ['learning', 'prepare'], ['play-count', 'close'],
+] as const)('stays in the current slot when %s fails during %s', async (entry, when) => {
+  const id = '12'.repeat(16);
+  const { window, localStorage, sessionStorage, reload } = tab({ [`stp-games.slot.${id}`]: '1' }, id);
+  const { openProfileDebug } = await import('./profileSpaces');
+  const { deviceKey, profileKey, profileStore } = await import('./storage');
+  const key = entry === 'play-count' ? deviceKey(entry) : profileKey(entry);
+  const target = profileStore();
+  const set = localStorage.setItem;
+  localStorage.setItem = (keyToWrite, text) => {
+    if (keyToWrite !== key) set(keyToWrite, text);
+  };
+  const save = () => target.setItem(key, 'last move');
+  const close = vi.fn(when === 'close' ? save : () => {});
+  const reopen = vi.fn();
+  const alert = vi.fn();
+  Object.assign(window, { alert });
+  if (when === 'prepare') window.addEventListener('pagehide', save);
+  openProfileDebug(close, reopen);
+  const { profileSpaces } = window as typeof window & { profileSpaces: ReturnType<typeof import('./profileSpaces').profileSpaces> };
+  expect(() => profileSpaces.switch('')).toThrow('Profile data could not be kept');
+  expect(alert).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledTimes(when === 'close' ? 1 : 0);
+  expect(reopen).toHaveBeenCalledTimes(when === 'close' ? 1 : 0);
+  expect(reload).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('stp-games.active-slot')).toBe(id);
+
+  localStorage.setItem = set;
+  profileSpaces.switch('');
+  expect(localStorage.getItem(key)).toBe('last move');
+  expect(reload).toHaveBeenCalledOnce();
+});
 test('a tab receiving removal clears its session entries and leaves the removed slot', async () => {
   const id = '12'.repeat(16);
   const marker = `stp-games.slot.${id}`;
@@ -452,4 +567,19 @@ test('a storage handle cannot leave a late write behind in a removed slot', asyn
   store.setItem(key, 'write during removal');
   expect(localStorage.getItem(key)).toBeNull();
   expect(() => store.setItem(key, 'write after removal')).toThrow();
+});
+
+test('a device counter survives a slot removal during its write', async () => {
+  const id = '12'.repeat(16);
+  const marker = `stp-games.slot.${id}`;
+  const { localStorage } = tab({ [marker]: '1' }, id);
+  const { deviceKey, profileStore } = await import('./storage');
+  const set = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    set(key, value);
+    localStorage.removeItem(marker);
+  };
+  const key = deviceKey('play-count');
+  profileStore().setItem(key, 'device time');
+  expect(localStorage.getItem(key)).toBe('device time');
 });

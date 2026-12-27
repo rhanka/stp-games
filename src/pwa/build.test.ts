@@ -19,7 +19,8 @@ const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } 
 
 type Output = Rolldown.RolldownOutput['output'][number];
 async function bundle(output: Rolldown.OutputOptions = {}, outDir?: string): Promise<Record<string, Output>> {
-  const result = await build({ logLevel: 'silent', build: { outDir, write: outDir !== undefined, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
+  // The worktree may share a read-only node_modules, where the bundled config would write a temporary file.
+  const result = await build({ configLoader: 'runner', logLevel: 'silent', build: { outDir, write: outDir !== undefined, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
   return Object.fromEntries(result.output.map((file) => [file.fileName, file]));
 }
 const plan = (files: Record<string, Output>) => files as unknown as Bundle;
@@ -72,6 +73,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/TimeUp.tsx', '/src/shell/learning/Unlock.tsx', '/src/shell/roundPolicy.ts', '/src/gl/renderer.ts', '/src/core/session.ts']) {
     expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
     expect(modulesOf(rest).filter((id) => id.endsWith(name)), name).toHaveLength(1);
+  }
+  const later = findLater(plan(files), packs);
+  for (const name of ['/src/shell/ImageSetting.tsx', '/src/shell/ViewControls.tsx']) {
+    expect(modulesOf([...core, ...rest]).filter((id) => id.endsWith(name)), name).toEqual([]);
+    expect(modulesOf(later).filter((id) => id.endsWith(name)), name).toHaveLength(1);
   }
 
   // What the first page needs is in one file, beside the first scripts: src/shell/build/pageCode.ts.

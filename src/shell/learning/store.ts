@@ -1,9 +1,10 @@
 // The educational mode and the time limits, shared by the tabs of this device.
-import { defaultProfileKey, deviceKey, localStore, profileKey, profileStore, slot, type StorageEntries } from '../../core/storage';
+import { defaultProfileKey, deviceKey, hasAddedSlots, localStore, profileKey, profileStore, slot, type StorageEntries } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { recentErrors, waitLeft } from './adult';
-import type { Go, LimitState } from '../limits/limits';
+import { mergePlayDays, type Go, type LimitState } from '../limits/limits';
 import { countUse, DEFAULTS, earn, earnLevels, give, parseState, serialize, use, useGift, type LearningState, type Reward, type Settings } from './minutes';
+import { MAX_LATER } from './values';
 import type { RoundEnd } from '../../core/session';
 
 export const STORAGE_KEY = profileKey('learning');
@@ -48,6 +49,20 @@ function withCounts(state: LearningState, counts: LearningState): LearningState 
   return { ...state, day, used, later, errors, failedAt, limits: { ...limits, settings: state.limits.settings } };
 }
 
+function mergeDaily(state: LearningState, other: LearningState, playedDay = ''): LearningState {
+  const days = new Map<string, number>();
+  for (const { day, used } of [state, other, ...state.later, ...other.later]) {
+    if (day) days.set(day, Math.max(days.get(day) ?? 0, used));
+  }
+  const ordered = [...days.keys()].sort();
+  const day = playedDay || ordered[0] || '';
+  return {
+    ...state, day, used: days.get(day) ?? 0,
+    later: ordered.filter(otherDay => otherDay > day).slice(0, MAX_LATER).map(day => ({ day, used: days.get(day)! })),
+    limits: mergePlayDays(state.limits, other.limits),
+  };
+}
+
 function read(open: () => StorageEntries, key: string) {
   try { return open().getItem(key); } catch { return undefined; }
 }
@@ -60,19 +75,24 @@ function write(open: () => StorageEntries, key: string, text: string) {
   } catch { return false; }
 }
 
-function deviceCounts(open: () => StorageEntries) {
+function deviceCounts() {
   let pending: LearningState | undefined;
+  const readCounts = () => {
+    const text = read(localStore, COUNT_KEY);
+    if (!slot && text == null && !pending) return;
+    const legacy = readParentSettings();
+    const stored = text == null ? legacy : mergeDaily(parseState(text), legacy);
+    return pending ? mergeDaily(pending, stored) : stored;
+  };
   return {
-    read() {
-      if (pending) return pending;
-      const text = read(open, COUNT_KEY);
-      return text != null ? parseState(text) : slot ? readParentSettings() : undefined;
-    },
+    read: readCounts,
+    clearPending() { pending = undefined; },
     write(state: LearningState) {
-      const counts = withCounts(DEFAULTS, state);
-      const ok = write(open, COUNT_KEY, serialize(counts, false));
+      const latest = readCounts();
+      const counts = withCounts(DEFAULTS, latest ? mergeDaily(state, latest, state.day) : state);
+      const ok = write(profileStore, COUNT_KEY, serialize(counts, false));
       pending = ok ? undefined : counts;
-      return ok;
+      return { ok, counts };
     },
   };
 }
@@ -95,26 +115,35 @@ export function createLearningStore(storage: () => StorageEntries, counts?: Retu
 
   /**
    * Applies a change to what the device holds now, not to what this tab saw last: another tab may have earned or used minutes.
-   * After a write that failed, the memory is ahead of the device and stays the reference.
+   * After a write that failed, keep local changes and take any higher daily counts from storage.
    */
   const change = (next: (latest: LearningState) => LearningState,
     record?: (profile: LearningState, latest: LearningState, changed: LearningState) => LearningState) => {
-    const stored = profileKept ? read(storage, STORAGE_KEY) : undefined;
-    const profile = stored === undefined ? detail : parseState(stored);
+    const stored = read(storage, STORAGE_KEY);
+    const profile = stored === undefined ? detail : profileKept ? parseState(stored) : mergeDaily(detail, parseState(stored));
     const shared = counts?.read();
     const latest = view(profile, shared);
-    const changed = next(latest);
+    let changed = next(latest);
     let own = profile;
     if (changed !== latest) {
       own = changed;
-      if (shared && counts) {
+      const usesShared = shared && counts && (slot || hasAddedSlots());
+      if (usesShared) {
         const local = record?.(withSettings(profile), latest, changed) ?? profile;
         own = withCounts(changed, local);
         const before = serialize(withCounts(DEFAULTS, latest), false);
-        if (before !== serialize(withCounts(DEFAULTS, changed), false)) countsKept = counts.write(changed);
+        if (before !== serialize(withCounts(DEFAULTS, changed), false)) {
+          const result = counts.write(changed);
+          countsKept = result.ok;
+          changed = withCounts(changed, result.counts);
+        }
       }
       const text = serialize(own, !slot);
       if (!shared || text !== serialize(profile, !slot)) profileKept = write(storage, STORAGE_KEY, text);
+      if (!usesShared && profileKept) {
+        counts?.clearPending();
+        countsKept = true;
+      }
     }
     detail = own;
     // The same text gives an equal state: keep the object, so that nothing is drawn again.
@@ -204,13 +233,7 @@ const readParentSettings = () => {
   try { parentSettings = parseState(localStore().getItem(DEVICE_SETTINGS_KEY)); } catch { /* keep the last settings read */ }
   return parentSettings;
 };
-export const learning = createLearningStore(profileStore, deviceCounts(localStore));
-
-/** Start a shared count from the original space, once the device has added a space. */
-export function startDeviceCount() {
-  const stored = localStore().getItem(COUNT_KEY);
-  if (stored === null && !deviceCounts(localStore).write(readParentSettings())) throw new Error('Device play count could not be kept');
-}
+export const learning = createLearningStore(profileStore, deviceCounts());
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

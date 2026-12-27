@@ -175,6 +175,26 @@ const plus = (times: Times, id: string, seconds: number): Times => (seconds > 0 
 const most = (a: Times, b: Times): Times =>
   Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => [id, Math.max(a[id] ?? 0, b[id] ?? 0)]));
 
+/** Each day's counters can also have been written by a release that only knew the original space. */
+export function mergePlayDays(state: LimitState, other: LimitState): LimitState {
+  const days = new Map<string, PlayDay>();
+  for (const day of [state.today, ...state.later, ...state.past, other.today, ...other.later, ...other.past]) {
+    if (!day.day) continue;
+    const before = days.get(day.day);
+    days.set(day.day, before ? {
+      day: day.day, used: most(before.used, day.used), given: most(before.given, day.given), very: Math.max(before.very, day.very),
+    } : day);
+  }
+  const today = state.today.day || other.today.day;
+  const ordered = inOrder([...days.values()]);
+  return {
+    ...state,
+    today: days.get(today) ?? state.today,
+    later: ordered.filter(day => day.day > today).slice(0, MAX_LATER),
+    past: ordered.filter(day => day.day < today).slice(-MAX_PAST),
+  };
+}
+
 /** Moves to the present day, by the rules of the educational mode: what was used stays counted when the clock goes back. */
 export function onDay(state: LimitState, now: number): LimitState {
   const { today, later, past } = state;

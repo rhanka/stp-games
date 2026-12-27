@@ -14,9 +14,10 @@ export const slotSelection = 'stp-games.active-slot';
 
 export const localStore = () => globalThis.window?.localStorage ?? globalThis.localStorage;
 export const tabStore = () => globalThis.sessionStorage;
+const debugSpaces = new URLSearchParams(globalThis.location?.search).get('debug') === 'spaces';
 
 function currentSlot(): string {
-  if (new URLSearchParams(globalThis.location?.search).get('debug') !== 'spaces') return '';
+  if (!debugSpaces) return '';
   try {
     const id = tabStore().getItem(slotSelection) ?? '';
     return slotPattern.test(id) ? id : '';
@@ -34,30 +35,84 @@ export const deviceKey = (entry: DeviceEntry) => 'stp-games.' + entry;
 
 export type StorageEntries = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+let onWriteFailure: (() => void) | undefined;
+
+/** A switch can flush several stores whose callers normally keep failed writes for the visit. */
+export function checkProfileWrites(run: () => void): boolean {
+  const previous = onWriteFailure;
+  let kept = true;
+  onWriteFailure = () => {
+    kept = false;
+    previous?.();
+  };
+  try {
+    run();
+    return kept;
+  } catch (error) {
+    if (kept) throw error;
+    return false;
+  } finally {
+    onWriteFailure = previous;
+  }
+}
+
 function scoped(store: () => Storage): () => StorageEntries {
-  if (!slot) return store;
-  const live = () => localStore().getItem(slotMarker(slot)) === '1';
+  const live = () => !slot || localStore().getItem(slotMarker(slot)) === '1';
   const check = () => {
     if (!live()) throw new Error('Profile space is unavailable');
   };
-  return () => {
+  const open = () => {
     check();
-    const target = store();
-    return {
-      getItem: target.getItem.bind(target),
-      removeItem: target.removeItem.bind(target),
-      setItem(key, value) {
-        check();
-        target.setItem(key, value);
-        // Removal in another tab can race with the write.
-        if (!live()) target.removeItem(key);
-      },
-    };
+    return store();
+  };
+  const write = (key: string, value: string | null) => {
+    try {
+      const target = open();
+      if (value === null) target.removeItem(key);
+      else target.setItem(key, value);
+      // Removal in another tab can race with the write of a slot entry.
+      if (value !== null && slot && key.startsWith(namespace) && !live()) target.removeItem(key);
+      if (onWriteFailure && target.getItem(key) !== value) onWriteFailure();
+    } catch (error) {
+      onWriteFailure?.();
+      throw error;
+    }
+  };
+  return () => {
+    if (!debugSpaces && !onWriteFailure) return store();
+    try {
+      const target = open();
+      return {
+        getItem(key) {
+          try {
+            return target.getItem(key);
+          } catch (error) {
+            onWriteFailure?.();
+            throw error;
+          }
+        },
+        removeItem: key => write(key, null),
+        setItem: write,
+      };
+    } catch (error) {
+      onWriteFailure?.();
+      throw error;
+    }
   };
 }
 
 export const profileStore = scoped(localStore);
 export const profileTabStore = scoped(tabStore);
+
+export function hasAddedSlots(): boolean {
+  try {
+    const store = localStore();
+    return Object.keys(store).some(key => key.startsWith(slotPrefix)
+      && slotPattern.test(key.slice(slotPrefix.length)) && store.getItem(key) === '1');
+  } catch {
+    return false;
+  }
+}
 
 /** The first screen needs all cards when there is a choice on the device or in this space. */
 export function hasStoredChoices(): boolean {
