@@ -18,7 +18,7 @@ export function RecordingChoices() {
             const choice = VOICES.find((item) => item === value);
             if (choice) voicePreferences.set('voice', choice);
           }} />
-        <small id={description}>voix de synthèse</small>
+        <small id={description}>Voix de synthèse. Les enregistrements sont disponibles en ligne.</small>
       </>}
       <Select label={french ? 'Vitesse de lecture' : 'Reading speed'} value={String(speed)} options={SPEEDS.map((choice) => [String(choice), `${formatNumber(choice)}×`])}
         onChange={(value) => {

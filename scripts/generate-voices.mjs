@@ -100,9 +100,9 @@ async function audioFor(input, model, voiceId, apiKey, request) {
   }
 }
 
-/** Production callers always use the fixed Mistral endpoint. Tests supply a local transport. */
+/** Production callers use the fixed Mistral endpoint and write outside the repository. */
 export async function generate(args, { inventory, model, voices, locale, game, servedPath }, {
-  request = fetch, envFile = process.env.MISTRAL_ENV_FILE, log = console.log,
+  request = fetch, envFile = process.env.MISTRAL_ENV_FILE, log = console.log, outputDirectory = outsideRepository,
 } = {}) {
   const { values } = parseArgs({
     args,
@@ -110,7 +110,7 @@ export async function generate(args, { inventory, model, voices, locale, game, s
   });
   const dry = values['dry-run'];
   const max = values['max-usd'] === undefined && dry ? null : budget(values['max-usd']);
-  const output = await outsideRepository(values.out);
+  const output = await outputDirectory(values.out);
   const rows = inventory();
   let lock;
   const lockPath = join(output, '.generate-voices.lock');
@@ -155,6 +155,7 @@ export async function generate(args, { inventory, model, voices, locale, game, s
         await publish(path, () => audioFor(input, model, voices[voice], apiKey, request));
       }
     }
+    // The manifest travels with the clips when the flat output is copied into public/<servedPath>.
     const manifest = { version: 1, game, locale, model, voices, servedPath, charactersPerVoice: characters, clips: rows };
     await publish(manifestPath, () => `${JSON.stringify(manifest, null, 2)}\n`);
   } finally {

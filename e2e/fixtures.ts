@@ -52,6 +52,7 @@ export const test = base.extend<{ seed: void; watch: void; networkErrors: boolea
         if (message.type() !== 'error') return;
         const expected = networkErrors instanceof RegExp ? networkErrors.test(`${message.text()} ${message.location().url}`) : networkErrors;
         if (expected && /net::ERR_|Failed to fetch|fetching the script/.test(message.text())) return;
+        if (networkErrors instanceof RegExp && expected && /Failed to load resource:.*404/.test(message.text())) return;
         errors.push(message.text());
       });
       context.on('weberror', (failure) => errors.push(String(failure.error())));

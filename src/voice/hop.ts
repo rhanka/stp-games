@@ -1,5 +1,5 @@
 export const model = 'voxtral-mini-tts-3-1';
-export const servedPath = 'voice/ecris-et-hop/fr/v1';
+export const servedPath = 'assets/voice/ecris-et-hop/fr/v1';
 export const voices = {
   julien: '01a27ceb-a5ae-7126-bbc1-e3abb137b262',
   lea: '01a151d2-8c29-766d-9ca2-30f33707cef6',

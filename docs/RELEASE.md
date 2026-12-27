@@ -137,7 +137,7 @@ gives the same bytes. The build asks git, or reads `STP_VERSION="<commit> <secon
 
 ## Serve it
 
-Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited
+Serve the bytes unchanged (compression in transit is fine). The service worker checks the SHA-256 of the files it installs, and an edited
 file blocks the update. Switch to a new version in one step, or copy `assets/` first and `index.html` then `sw.js` last.
 Keep the `assets/` of the version before, at least: a page left open can then still download what it has not asked for yet. Their names never clash. Without them, that page asks the player
 to load the new version ([LOADING.md](LOADING.md)). A missing file under `assets/` answers 404, never `index.html`, and without the `Cache-Control` of the table: a browser would keep the wrong answer for a year,
@@ -145,9 +145,10 @@ and the page would stay out of reach.
 
 | Cache class | Files | `Cache-Control` |
 | --- | --- | --- |
-| `immutable` | `assets/*`, whose names hold a hash | `public, max-age=31536000, immutable` |
+| `immutable` | Hashed files in `assets/` and the versioned voice bank | `public, max-age=31536000, immutable` |
 | `no-cache` | All others, including `index.html`, `sw.js` and `manifest.webmanifest` | `no-cache` |
 
+The production host uses the one-year immutable cache under `assets/` and a five-minute cache elsewhere.
 If the server derives its ETag from the date and size of a file, keep the dates of the archive: they change with the version.
 Serve HTTPS only, `.webmanifest` as `application/manifest+json`, and these headers on every file, `sw.js` included:
 
@@ -161,11 +162,23 @@ Permissions-Policy: camera=(), geolocation=(), microphone=()
 ```
 
 The app needs its own scripts, styles, icons, fonts, manifest and service worker, and `connect-src` for the downloads of that worker and of the games.
-Copy the `*.mp3` files from the external output directory of `scripts/generate-voices.mjs` into `voice/ecris-et-hop/fr/v1/` alongside the served `index.html`. On the production host, their URLs start with `https://games.sent-tech.ca/voice/ecris-et-hop/fr/v1/`. The generator keeps local filenames flat and records the publication directory as `servedPath` in `manifest.json`.
-Serve the MP3s with `Content-Type: audio/mpeg`, HTTP byte-range support and `Cache-Control: public, max-age=31536000, immutable`. Return 404 for missing clips. Publish this directory separately from the release archive. When regenerating a clip for an existing filename, advance `servedPath` in `src/voice/hop.ts` and publish the complete bank at the new path before deploying the build. Keep earlier versions available to older builds.
 It needs no inline code, `eval`, `data:` or `blob:` URL or other origin. Without `font-src 'self'`, the names of the games are shown in Georgia. The browser check runs under these headers.
 Do not add `require-trusted-types-for 'script'`: it blocks the registration of the worker. Add `Strict-Transport-Security` as
 your domain allows. Installed players get a changed header with the next version only, since the page comes from their cache.
+
+The release archive includes the 476 French MP3s of Écris, et hop ! and their inventory at `assets/voice/ecris-et-hop/fr/v1/`.
+Julien and Léa are synthetic voices generated with Mistral AI’s `voxtral-mini-tts-3-1` speech API. Section 3.1 of Mistral’s
+Commercial Terms assigns Mistral’s rights, if any, in the output to the customer, to the extent permitted by law. Use of the
+service is also subject to Mistral’s Usage Policy.
+[Commercial Terms of Service](https://legal.mistral.ai/terms/commercial-terms-of-service/) · [Usage Policy](https://legal.mistral.ai/terms/usage-policy/)
+
+Serve MP3s as `audio/mpeg` with HTTP byte-range support, the immutable cache header above, and a 404 for missing clips.
+The page requests a French clip when the player presses Écouter. If the clip is unavailable, it uses the device voice when available and shows the words. The inventory stays beside the MP3s for release verification. When the recordings grow beyond about 20 MB, move them to a separate data folder on the host.
+
+A file published under `v1` must keep the same bytes permanently. The tests check the bank against `scripts/voice/v1.sha256`.
+For corrections, publish the complete bank under `v2`, update `servedPath` in `src/voice/hop.ts` and the release allowlist,
+and keep older URLs available to older builds. The generator writes flat filenames and records `servedPath` in its manifest.
+Copy its output into `public/<servedPath>/` for a new bank. Use only unaccented letters, digits and `.`, `_`, `~`, `@`, `-` in filenames.
 
 ## Roll back
 

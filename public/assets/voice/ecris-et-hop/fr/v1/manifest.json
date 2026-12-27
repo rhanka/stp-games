@@ -1,0 +1,1918 @@
+{
+  "version": 1,
+  "game": "ecris-et-hop",
+  "locale": "fr",
+  "model": "voxtral-mini-tts-3-1",
+  "voices": {
+    "julien": "01a27ceb-a5ae-7126-bbc1-e3abb137b262",
+    "lea": "01a151d2-8c29-766d-9ca2-30f33707cef6"
+  },
+  "servedPath": "assets/voice/ecris-et-hop/fr/v1",
+  "charactersPerVoice": 10319,
+  "clips": [
+    {
+      "input": "Bravo ! L’escargot passe.",
+      "characters": 25,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-16kidejgdhspd.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-16kidejgdhspd.mp3"
+      }
+    },
+    {
+      "input": "Choisis les morceaux du mot, puis le grand bouton.",
+      "characters": 50,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2tlwkduek31hj.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2tlwkduek31hj.mp3"
+      }
+    },
+    {
+      "input": "Continue le mot, puis choisis le grand bouton.",
+      "characters": 46,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2e0c5s5u519e6.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2e0c5s5u519e6.mp3"
+      }
+    },
+    {
+      "input": "C’est l’anniversaire du cochon !",
+      "characters": 32,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2jyvbv7shjujn.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2jyvbv7shjujn.mp3"
+      }
+    },
+    {
+      "input": "Il pense à de la laine : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-ka8fd2pzf779.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-ka8fd2pzf779.mp3"
+      }
+    },
+    {
+      "input": "Il pense à de la laine : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1wvtjfgcpegvh.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1wvtjfgcpegvh.mp3"
+      }
+    },
+    {
+      "input": "Il pense à de la laine : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-283m1nj6zpadc.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-283m1nj6zpadc.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du charbon : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2aod5borln9ru.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2aod5borln9ru.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du charbon : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1qjdsj9gm557e.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1qjdsj9gm557e.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du charbon : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1b474n4xoo60r.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1b474n4xoo60r.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du poivre : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1r1t8o4a60o18.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1r1t8o4a60o18.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du poivre : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-18l2zzvcqvglc.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-18l2zzvcqvglc.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du poivre : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-5eu7tmhl17ix.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-5eu7tmhl17ix.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du raisin : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-ai4mow97w0z7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-ai4mow97w0z7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du raisin : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2snwse0mlv2rj.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2snwse0mlv2rj.mp3"
+      }
+    },
+    {
+      "input": "Il pense à du raisin : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-30ft59bq66smq.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-30ft59bq66smq.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un avion : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2ankggef3c30e.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2ankggef3c30e.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un avion : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-10cz75cq35opq.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-10cz75cq35opq.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un avion : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-27i0vyuu2zspj.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-27i0vyuu2zspj.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un ballon : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1m22vki2moawx.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1m22vki2moawx.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un ballon : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-dspm5jid8d21.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-dspm5jid8d21.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un ballon : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-vkblj3h68c2c.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-vkblj3h68c2c.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bateau : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3z86qcg7w1rd.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3z86qcg7w1rd.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bateau : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2ztkarjn80e75.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2ztkarjn80e75.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bateau : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3lcrwofutwjl8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3lcrwofutwjl8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bonnet : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2ouio6qzfr0uj.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2ouio6qzfr0uj.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bonnet : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1fvvp35vzs5o7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1fvvp35vzs5o7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bonnet : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-35lg0hr6o7lp6.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-35lg0hr6o7lp6.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bouchon : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-kkpqeaz6ylm3.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-kkpqeaz6ylm3.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bouchon : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-135vrovh40nmf.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-135vrovh40nmf.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un bouchon : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-g6of6w0bljqy.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-g6of6w0bljqy.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un café : continue le mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3ldip5i7bwh09.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3ldip5i7bwh09.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un café : relis, puis choisis le grand bouton.",
+      "characters": 57,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3ecz4txrs9ak1.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3ecz4txrs9ak1.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un café : écris ce mot.",
+      "characters": 34,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2bj0b45elg00s.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2bj0b45elg00s.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un camion : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-13vb5h23yk47g.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-13vb5h23yk47g.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un camion : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-x72l1g8kbk9s.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-x72l1g8kbk9s.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un camion : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2769jml6hkks9.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2769jml6hkks9.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un canot : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-18ma8rku0g0yk.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-18ma8rku0g0yk.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un canot : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-yzrfj0u5o9qo.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-yzrfj0u5o9qo.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un canot : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2e5zh1t7nndc9.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2e5zh1t7nndc9.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un chapeau : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3f4dqn1b4dzni.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3f4dqn1b4dzni.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un chapeau : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-13hwzos8w2yn2.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-13hwzos8w2yn2.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un chapeau : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-29sx3c63wvonr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-29sx3c63wvonr.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un chausson : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2zbyleiofmanv.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2zbyleiofmanv.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un chausson : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2z38lbsy8lwjr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2z38lbsy8lwjr.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un chausson : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-319saifeptcwa.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-319saifeptcwa.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un cheval : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1kw0icx263xza.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1kw0icx263xza.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un cheval : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2qr6lzdvoai6e.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2qr6lzdvoai6e.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un cheval : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1zf13ocybrgwf.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1zf13ocybrgwf.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un citron : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-37kqi6zm545iw.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-37kqi6zm545iw.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un citron : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2syo3lk6r1rcc.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2syo3lk6r1rcc.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un citron : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2kakrq4rk122l.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2kakrq4rk122l.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un drapeau : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2ai3zwnembaz7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2ai3zwnembaz7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un drapeau : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-26d9i7daqqckf.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-26d9i7daqqckf.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un drapeau : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1nzw4t93juoi.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1nzw4t93juoi.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un filet : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2wekgc3r8m2kl.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2wekgc3r8m2kl.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un filet : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-4yrd6ztxg0bh.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-4yrd6ztxg0bh.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un filet : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2u52tjers4s9c.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2u52tjers4s9c.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un frigo : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1gbb8viznpuig.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1gbb8viznpuig.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un frigo : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1m5wfzw1clzzg.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1m5wfzw1clzzg.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un frigo : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1oqd41s7aifwd.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1oqd41s7aifwd.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un gâteau : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2v3f0zlgbccj8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2v3f0zlgbccj8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un gâteau : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1rfl1wy9g7xag.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1rfl1wy9g7xag.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un gâteau : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1fhl4jmh9ni9d.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1fhl4jmh9ni9d.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un livre : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-21cf3k7sh4fnx.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-21cf3k7sh4fnx.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un livre : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2xhc1cgoro211.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2xhc1cgoro211.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un livre : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-31cu1f0sho2lk.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-31cu1f0sho2lk.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un manteau : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3a7i2axlp0ff8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3a7i2axlp0ff8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un manteau : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2zxlhe9fqf2lk.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2zxlhe9fqf2lk.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un manteau : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1my3uc6nwan0x.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1my3uc6nwan0x.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un masque : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2bhh7ica3rapt.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2bhh7ica3rapt.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un masque : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2pp819ac3v2zd.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2pp819ac3v2zd.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un masque : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2l63y9w9o21g.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2l63y9w9o21g.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un mouton : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-33qt2qyyz1ogp.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-33qt2qyyz1ogp.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un mouton : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-v4bn3lyxwy41.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-v4bn3lyxwy41.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un mouton : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-187umi4n7dzq4.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-187umi4n7dzq4.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un nounours : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-157vhqfesxwzs.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-157vhqfesxwzs.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un nounours : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-24g6kvlinbrh8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-24g6kvlinbrh8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un nounours : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2ytbgxxlevmfh.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2ytbgxxlevmfh.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un oreiller : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3k12kbjrayo05.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3k12kbjrayo05.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un oreiller : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2gw43xl4h1tel.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2gw43xl4h1tel.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un oreiller : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-pir8ma77ci34.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-pir8ma77ci34.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un panier : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2unnpcod5tdui.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2unnpcod5tdui.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un panier : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1n00sq18r4fui.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1n00sq18r4fui.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un panier : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-q5c29ndxs3ff.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-q5c29ndxs3ff.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un parapluie : continue le mot.",
+      "characters": 42,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3d5l51bbz7nli.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3d5l51bbz7nli.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un parapluie : relis, puis choisis le grand bouton.",
+      "characters": 62,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-5wa38uev62hi.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-5wa38uev62hi.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un parapluie : écris ce mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-tqpkbyny5zsv.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-tqpkbyny5zsv.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un parasol : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1ppuflnqwbjgz.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1ppuflnqwbjgz.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un parasol : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1hoarwobf0s2n.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1hoarwobf0s2n.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un parasol : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-zcikk39ux7gy.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-zcikk39ux7gy.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un pigeon : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2c6ifkjohjuhv.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2c6ifkjohjuhv.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un pigeon : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-16kzblzhsdgy7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-16kzblzhsdgy7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un pigeon : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2wxavy1wr0r8i.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2wxavy1wr0r8i.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un radeau : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-x7lwhyn7ik09.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-x7lwhyn7ik09.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un radeau : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-176xu3o2ym05d.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-176xu3o2ym05d.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un radeau : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-vxwd73qnagcs.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-vxwd73qnagcs.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un ruban : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2zru99p9ldx1l.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2zru99p9ldx1l.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un ruban : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-ogjsxuduglxd.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-ogjsxuduglxd.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un ruban : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2gt4zixcc7ngs.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2gt4zixcc7ngs.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un réveil : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-15ylvtytqk3j1.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-15ylvtytqk3j1.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un réveil : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-wijw9yufvsc5.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-wijw9yufvsc5.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un réveil : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-10s9yukawm6d4.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-10s9yukawm6d4.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un soleil : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1ik170cers4kp.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1ik170cers4kp.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un soleil : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-fh05nkpm884h.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-fh05nkpm884h.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un soleil : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3ohih7l00m8do.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3ohih7l00m8do.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un sucre : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-11bpskuvheprb.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-11bpskuvheprb.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un sucre : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-oswnoqkt9i9f.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-oswnoqkt9i9f.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un sucre : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-109qo9e7dupxa.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-109qo9e7dupxa.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un vélo : continue le mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2p9ibqd713a8q.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2p9ibqd713a8q.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un vélo : relis, puis choisis le grand bouton.",
+      "characters": 57,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1gmb53tq971x6.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1gmb53tq971x6.mp3"
+      }
+    },
+    {
+      "input": "Il pense à un vélo : écris ce mot.",
+      "characters": 34,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3f24j23dlv50b.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3f24j23dlv50b.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une auto : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-29vf5v174lg8d.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-29vf5v174lg8d.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une auto : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-19s9e5ntd184l.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-19s9e5ntd184l.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une auto : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-pnw7wvwzpmvc.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-pnw7wvwzpmvc.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une botte : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-nzffpysem7jy.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-nzffpysem7jy.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une botte : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2qcs2erb23t26.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2qcs2erb23t26.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une botte : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-o4v6zk220ec7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-o4v6zk220ec7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une bougie : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3co2h7to7hqp7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3co2h7to7hqp7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une bougie : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-c77r38y7pct3.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-c77r38y7pct3.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une bougie : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3ng7by5nqt29m.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3ng7by5nqt29m.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une cloche : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3e4nhg0eyrcqe.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3e4nhg0eyrcqe.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une cloche : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1e48s8gwezvva.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1e48s8gwezvva.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une cloche : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-219c6k259qbun.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-219c6k259qbun.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une colle : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-290td12ebmse3.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-290td12ebmse3.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une colle : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3sdxtxk8bxsjr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3sdxtxk8bxsjr.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une colle : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3gmqhuywfad3e.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3gmqhuywfad3e.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une corde : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2qakcre08132p.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2qakcre08132p.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une corde : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-y5lseh26esp5.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-y5lseh26esp5.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une corde : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-p0bg89c6vqlg.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-p0bg89c6vqlg.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une ficelle : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-16zktfpvv6zl4.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-16zktfpvv6zl4.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une ficelle : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2uluselg0am9o.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2uluselg0am9o.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une ficelle : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3hlscoh6trd9p.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3hlscoh6trd9p.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une flûte : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3bcaa3ncxz5wx.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3bcaa3ncxz5wx.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une flûte : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-321rr67q9mpt5.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-321rr67q9mpt5.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une flûte : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-28rlmfb3uktj8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-28rlmfb3uktj8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une fusée : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1oqnl5q1kbrm7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1oqnl5q1kbrm7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une fusée : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2tmt96jk1657.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2tmt96jk1657.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une fusée : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1hg5p7u5c6fdi.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1hg5p7u5c6fdi.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une gaufre : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1bwbeybojvszm.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1bwbeybojvszm.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une gaufre : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-105rwgq878b7m.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-105rwgq878b7m.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une gaufre : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-28l7abhu99plf.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-28l7abhu99plf.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une glace : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1kgx1y1v9x0bu.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1kgx1y1v9x0bu.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une glace : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1oluhurxcndnu.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1oluhurxcndnu.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une glace : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3diansqpqa97.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3diansqpqa97.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une guitare : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-10t3ec41bd23f.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-10t3ec41bd23f.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une guitare : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-27ewhpr5x0wdj.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-27ewhpr5x0wdj.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une guitare : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-iq2i0k5hp50q.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-iq2i0k5hp50q.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lampe : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2avb12trbcn0z.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2avb12trbcn0z.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lampe : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-39o9etdvgzs67.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-39o9etdvgzs67.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lampe : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2vng5kdm9v45u.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2vng5kdm9v45u.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lanterne : continue le mot.",
+      "characters": 42,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2gq74m3a820f9.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2gq74m3a820f9.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lanterne : relis, puis choisis le grand bouton.",
+      "characters": 62,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3pk8lwmf7w43h.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3pk8lwmf7w43h.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lanterne : écris ce mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2iixaou6gwigg.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2iixaou6gwigg.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lune : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3puv69obr3xqy.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3puv69obr3xqy.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lune : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1op6jxg3axt2y.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1op6jxg3axt2y.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une lune : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-26hzliebkdrmj.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-26hzliebkdrmj.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une maison : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-yqmxi8em77at.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-yqmxi8em77at.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une maison : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2oe564x3alkz1.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2oe564x3alkz1.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une maison : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3ovv72lni8hmo.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3ovv72lni8hmo.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une moto : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-s7z3yrac0og7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-s7z3yrac0og7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une moto : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-12cztsfwynqj7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-12cztsfwynqj7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une moto : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1kvh53n14pefy.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1kvh53n14pefy.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une moufle : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-f1pkdemvzpus.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-f1pkdemvzpus.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une moufle : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3uo8c3ij635g8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3uo8c3ij635g8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une moufle : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-sw47nadu5rmp.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-sw47nadu5rmp.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une perruque : continue le mot.",
+      "characters": 42,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-ot4gsgyedb8l.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-ot4gsgyedb8l.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une perruque : relis, puis choisis le grand bouton.",
+      "characters": 62,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-26afqr55fpo3h.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-26afqr55fpo3h.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une perruque : écris ce mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3kmmhpwofp5gw.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3kmmhpwofp5gw.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une pile : continue le mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3dyn7gkaa00ws.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3dyn7gkaa00ws.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une pile : relis, puis choisis le grand bouton.",
+      "characters": 58,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2d0wnqyjwyyog.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2d0wnqyjwyyog.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une pile : écris ce mot.",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-v5ov0jytlf9l.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-v5ov0jytlf9l.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une planche : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3c5peo1pumfnp.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3c5peo1pumfnp.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une planche : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-5jkmsnduwel9.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-5jkmsnduwel9.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une planche : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-u3136csy7e8g.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-u3136csy7e8g.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une poire : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2xw8eigfy8hv7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2xw8eigfy8hv7.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une poire : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-28v8i3lyntt1b.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-28v8i3lyntt1b.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une poire : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-fnh6sdcqxs6q.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-fnh6sdcqxs6q.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une pomme : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1o2kju4zt3s4i.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1o2kju4zt3s4i.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une pomme : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2iwamjvge1jhe.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2iwamjvge1jhe.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une pomme : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-r3i9qaij6lyr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-r3i9qaij6lyr.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une prise : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2t0fzrfqq963v.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2t0fzrfqq963v.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une prise : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2qdyiza2ayswn.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2qdyiza2ayswn.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une prise : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-klahuq5d3da2.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-klahuq5d3da2.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une soupe : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-11ol9f11q896a.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-11ol9f11q896a.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une soupe : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2brf3w74icifm.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2brf3w74icifm.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une soupe : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-iuhy8pgs38jn.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-iuhy8pgs38jn.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tarte : continue le mot.",
+      "characters": 39,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2alwoi3mu19c.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2alwoi3mu19c.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tarte : relis, puis choisis le grand bouton.",
+      "characters": 59,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-wjpgefxozp04.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-wjpgefxozp04.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tarte : écris ce mot.",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1esir5sa6wctx.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1esir5sa6wctx.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tisane : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-28dxuwb5f8mom.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-28dxuwb5f8mom.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tisane : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3rvvdy6tu3pyu.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3rvvdy6tu3pyu.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tisane : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1kbltxsbpj7tr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1kbltxsbpj7tr.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tomate : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3fizbf8ibete8.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3fizbf8ibete8.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tomate : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2id8hj8pgtq3o.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2id8hj8pgtq3o.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une tomate : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1e5j502e8ufhh.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1e5j502e8ufhh.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une écharpe : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-288ujzd5qpzf5.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-288ujzd5qpzf5.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une écharpe : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-qw2llruuofpl.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-qw2llruuofpl.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une écharpe : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3arxxkyfhu2zo.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3arxxkyfhu2zo.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une échelle : continue le mot.",
+      "characters": 41,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3mz6922f1gjvn.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3mz6922f1gjvn.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une échelle : relis, puis choisis le grand bouton.",
+      "characters": 61,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2u5rl37i9eemn.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2u5rl37i9eemn.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une échelle : écris ce mot.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2xwg31i7r3eci.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2xwg31i7r3eci.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une éponge : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2b47zgmxmi58j.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2b47zgmxmi58j.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une éponge : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-120if86ldphf3.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-120if86ldphf3.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une éponge : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-t24syp38xawy.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-t24syp38xawy.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une étoile : continue le mot.",
+      "characters": 40,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-12jovvvnk2vbl.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-12jovvvnk2vbl.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une étoile : relis, puis choisis le grand bouton.",
+      "characters": 60,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2u7nrm5ar3ocp.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2u7nrm5ar3ocp.mp3"
+      }
+    },
+    {
+      "input": "Il pense à une étoile : écris ce mot.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-31zs7a4qitcmc.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-31zs7a4qitcmc.mp3"
+      }
+    },
+    {
+      "input": "La baleine a le hoquet !",
+      "characters": 24,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-vnmif15id1b9.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-vnmif15id1b9.mp3"
+      }
+    },
+    {
+      "input": "La barque du canard a un trou !",
+      "characters": 31,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-39bbij29m9j7l.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-39bbij29m9j7l.mp3"
+      }
+    },
+    {
+      "input": "La girafe a un rhume !",
+      "characters": 22,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2zzx0g0wxz620.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2zzx0g0wxz620.mp3"
+      }
+    },
+    {
+      "input": "La locomotive est trop fatiguée !",
+      "characters": 33,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1uahz8f9f4hca.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1uahz8f9f4hca.mp3"
+      }
+    },
+    {
+      "input": "La lune est tombée dans la mare !",
+      "characters": 33,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1sunf346mezi.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1sunf346mezi.mp3"
+      }
+    },
+    {
+      "input": "La pieuvre a froid aux pieds !",
+      "characters": 30,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1ab7g04x6pcvr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1ab7g04x6pcvr.mp3"
+      }
+    },
+    {
+      "input": "La soupe n’a aucun goût !",
+      "characters": 25,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-jl2wn4cau649.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-jl2wn4cau649.mp3"
+      }
+    },
+    {
+      "input": "Le bonhomme de neige fond !",
+      "characters": 27,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2sizzwrdrekae.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2sizzwrdrekae.mp3"
+      }
+    },
+    {
+      "input": "Le chevalier est coincé dans la boue !",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-q267usplobie.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-q267usplobie.mp3"
+      }
+    },
+    {
+      "input": "Le crocodile n’arrive pas à dormir !",
+      "characters": 36,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-kp5e7ess8fpn.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-kp5e7ess8fpn.mp3"
+      }
+    },
+    {
+      "input": "Le jouet du renard est cassé !",
+      "characters": 30,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3qtwjstvflzwr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3qtwjstvflzwr.mp3"
+      }
+    },
+    {
+      "input": "Le pirate a froid à la tête !",
+      "characters": 29,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2ivac5qb22e2v.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2ivac5qb22e2v.mp3"
+      }
+    },
+    {
+      "input": "Le robot ne bouge plus !",
+      "characters": 24,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-170xe7awafjjs.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-170xe7awafjjs.mp3"
+      }
+    },
+    {
+      "input": "Le roi ne rit jamais !",
+      "characters": 22,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3nrx49h582zj6.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3nrx49h582zj6.mp3"
+      }
+    },
+    {
+      "input": "L’escargot a une longue route à faire.",
+      "characters": 38,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2087ewlo0ne8a.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2087ewlo0ne8a.mp3"
+      }
+    },
+    {
+      "input": "L’escargot est arrivé ! Regarde son jardin.",
+      "characters": 43,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-azc13g5ftqev.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-azc13g5ftqev.mp3"
+      }
+    },
+    {
+      "input": "L’escargot est dans le noir.",
+      "characters": 28,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-xi6polfer44d.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-xi6polfer44d.mp3"
+      }
+    },
+    {
+      "input": "L’escargot est sous la pluie.",
+      "characters": 29,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-s7b45v7n16dm.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-s7b45v7n16dm.mp3"
+      }
+    },
+    {
+      "input": "L’escargot veut passer le mur.",
+      "characters": 30,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-yscttegpyurd.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-yscttegpyurd.mp3"
+      }
+    },
+    {
+      "input": "L’escargot veut traverser la rivière.",
+      "characters": 37,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1b1m4t5viwtn7.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1b1m4t5viwtn7.mp3"
+      }
+    },
+    {
+      "input": "Relis ton mot, puis choisis le grand bouton.",
+      "characters": 44,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-oegf4e9uvyfg.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-oegf4e9uvyfg.mp3"
+      }
+    },
+    {
+      "input": "Un dragon dort sur le pont !",
+      "characters": 28,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1vsnczqeobwtf.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1vsnczqeobwtf.mp3"
+      }
+    },
+    {
+      "input": "Un fantôme a peur du noir !",
+      "characters": 27,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2555zg04ddwoz.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2555zg04ddwoz.mp3"
+      }
+    },
+    {
+      "input": "Un hérisson à la fête des ballons !",
+      "characters": 35,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-33x4d95eg5pqo.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-33x4d95eg5pqo.mp3"
+      }
+    },
+    {
+      "input": "Un oisillon est tombé du nid !",
+      "characters": 30,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-3aek8oaa1px7m.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-3aek8oaa1px7m.mp3"
+      }
+    },
+    {
+      "input": "Un ours affamé barre le chemin de l’escargot.",
+      "characters": 45,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-wjpbr4o0irdv.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-wjpbr4o0irdv.mp3"
+      }
+    },
+    {
+      "input": "Une lettre doit partir très loin !",
+      "characters": 34,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-2in3a7d38e3au.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-2in3a7d38e3au.mp3"
+      }
+    },
+    {
+      "input": "Écris ce qu’il a dans sa bulle.",
+      "characters": 31,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-s8ew9wktce15.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-s8ew9wktce15.mp3"
+      }
+    },
+    {
+      "input": "Écris le nom d’une chose qui aide l’escargot.",
+      "characters": 45,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-1isoohemowhbr.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-1isoohemowhbr.mp3"
+      }
+    },
+    {
+      "input": "Écris un mot qui l’aide, ou choisis l’indice.",
+      "characters": 45,
+      "files": {
+        "julien": "voxtral-mini-tts-3-1-01a27ceb-a5ae-7126-bbc1-e3abb137b262-fbqq1zlg42k3.mp3",
+        "lea": "voxtral-mini-tts-3-1-01a151d2-8c29-766d-9ca2-30f33707cef6-fbqq1zlg42k3.mp3"
+      }
+    }
+  ]
+}
