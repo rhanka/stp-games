@@ -10,25 +10,27 @@ nice -n 19 env TMPDIR="$PWD/tmp/city-tiles" RAYON_NUM_THREADS=2 UV_THREADPOOL_SI
   npm run dev -- --config debug/vite.config.mjs --configLoader runner
 ```
 
-Use WASD or the arrow keys to walk or drive, drag to look, and hold Shift to move faster. The walk camera is 1.70 m from the pilot datum. The three looks use the same street geometry. The Kart line checkbox adds the published route, coloured coral where it leaves the carriageway by more than 1 m. Each entry in the audit opens a street-level view near the excursion. Camera links accept `lon`, `lat`, `bearing`, `pitch`, `quality`, `look` and `kart=1`.
+Use WASD or the arrow keys to walk or drive, drag to look, and hold Shift to move faster. The walk camera is 1.70 m above the pilot datum. The drive camera is at 1.18 m and its normal top speed is 60 km/h. The three looks use the same street geometry. The Kart line checkbox adds the published route, coloured coral where it leaves the carriageway by more than 1 m. Each entry in the audit opens a street-level view near the excursion. Camera links accept `lon`, `lat`, `bearing`, `pitch`, `quality`, `look` and `kart=1`.
 
-The production Vite entry has no reference to the debug page, imagery or payloads. The debug server uses the existing WebGL renderer and batches the scenery into one model per visible tile.
+The debug page uses the existing WebGL renderer with a debug-only façade shader. The production build audit checks input modules and emitted files for the pilot page, code and payloads.
 
 ## Survey and rendering
 
-The pilot covers 1.417 km² in 35 tiles at z17, from x66383 through x66387 and y45083 through y45089. The IGN BD TOPO® WFS supplied footprints and heights, road axes with width and level, water polygons and vegetation polygons on 27 December 2026. The requests used the pilot bounds plus a 30 projected metre collar for edge features and an explicit field list. The raw pages and normalized working data are under `tmp/city-tiles`. Their IGN `cleabs` and source dates, including null dates, are retained verbatim. Licence Ouverte 2.0. [IGN BD TOPO®](https://geoservices.ign.fr/bdtopo) · [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+The pilot covers 1.417 km² in 35 tiles at z17, from x66383 through x66387 and y45083 through y45089. The IGN BD TOPO® WFS supplied footprints and heights, road axes with width and level, water polygons and vegetation polygons on 27 December 2026. The requests used the pilot bounds plus a 30 projected metre collar for edge features and an explicit field list. The raw pages and normalized working data under `tmp/city-tiles` occupy 9.90 MB together. Their IGN `cleabs` and source dates, including null dates, are retained verbatim. Licence Ouverte 2.0. [IGN BD TOPO®](https://geoservices.ign.fr/bdtopo) · [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
 
 Each v1 JSON payload has an XYZ address, longitude and latitude of the northwest corner, and two local scale factors. At the pilot origin, one projected metre measures 0.65905 m east or 0.65713 m south on WGS84. EPSG:3857 therefore enlarges lengths by about 51.7% east and 52.2% north–south. The encoder computes the pair at each tile centre and stores millimetre-rounded local metres. The renderer puts all tiles in one east/south metric frame so adjacent ground edges coincide. Tile-local scale variation over the district is below 0.02%.
 
-The street surface uses the recorded IGN carriageway width, including 18 m on Avenue de l’Opéra and 10.5 m on Rue de la Paix. The pavement is derived from a wider buffer and joined at intersections. The 13.5 cm kerb follows the union of carriageway surfaces. Zebra crossings are inferred from the surface road graph and checked against the carriageway before drawing. Footpaths have their own surface. Below-ground road records are kept in the payload and omitted from the surface. Where IGN omits widths, the model uses 5 m for a carriageway and 1.8 m for a footpath.
+The street surface uses recorded IGN carriageway widths, including 18 m on Avenue de l’Opéra and 10.5 m on Rue de la Paix. Pavements use a wider buffer joined at intersections. Close streets use a 13.5 cm kerb and a shallow gutter ribbon along the carriageway union. Distant roads keep their traced widths and use flat pavement ribbons. Zebra crossings are inferred from the surface road graph and checked against the carriageway before drawing. Footpaths have their own surface. Below-ground records stay in the payload. The surface model uses 5 m when a carriageway width is missing and 1.8 m for a footpath.
 
-Buildings remain on the IGN footprints, including courtyard holes. Each footprint has one owner tile, and the visibility calculation makes allowance for overhang into neighbours. Shared storey heights and continuous stone bands align the cornices and balconies. Window bays, zinc roof slopes, lamps and the architectural treatment of the Palais Garnier are modelled approximations. The pilot uses flat terrain with buildings seated into it. Exact kerb surveys, road gradients, underground geometry and individual tree positions are outside its coverage. Walking and driving are free camera modes without collision or traffic.
+Each building has its own rhythm and limestone tone. The detailed fronts use recessed glazing, railings on the second and fifth floors where the height allows, and shopfronts with awnings and invented names. The base walls carry an anti-aliased window pattern in all three looks, including the far fronts visible along the avenues. Close roofs use steep zinc slopes, dormers and chimney pots where the footprint has room. The simpler roofs keep a zinc and dormer pattern. Courtyards stay open. Near detail follows the IGN footprint. The base mesh simplifies small footprint jogs. The Palais Garnier remains a hand-modelled approximation fitted to two IGN volumes.
 
-The streamer fetches at most two tiles at once. It prioritizes the view and warms nearby addresses outside it. It draws footprints and street surfaces first, then spends the remaining triangle budget on the nearest façades. It drops decoded data and meshes as they leave the working radius and bounds the GPU model slots. Once a tile body has been read, the open page can revisit it offline. The dev page and its modules still need to load on a new visit.
+Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The 1900 look uses the current IGN plan. Historic parcels, road grades and camber, parked vehicles, traffic, driving collision and tunnels are outside this pass.
+
+The streamer fetches at most two tiles at once. It warms the wider view ahead and a 155 m radius around the camera. Mesh cells carry bounds that include whole triangles and footprint overhangs. The renderer culls the cells horizontally and fades the distance limit into the backdrop. It reserves the base geometry for the view, spends spare triangles on nearby detail and batches the far tiles together when needed. The draw budget includes the sky and ground. The pilot uses local material shading without shadow-map passes. Tile bodies that have loaded can be revisited offline while the page remains open. A new visit still needs the page and its modules.
 
 ## PMTiles handoff
 
-The plain files are test payloads on the same XYZ grid as the geo PMTiles service. A PMTiles archive can carry the JSON as a custom tile payload. The archive metadata should name the schema and licence. A range-backed tile source can then return the same bytes to the tile reader. The IGN ID is preserved as supplied while geo decides on a stable building identifier.
+The plain files are test payloads on the same XYZ grid as the geo PMTiles service. A PMTiles archive can carry the JSON as a custom tile payload. The archive metadata should name the schema and licence. A range-backed tile source can then return the same bytes to the tile reader. The IGN identifier stays as supplied. Geo’s provisional design keeps linkage to `rnb_id` separate and places detailed GLB models in a separate OGC 3D Tiles 1.1 layer.
 
 Serve an archive with byte-range support and stable object versioning. Range requests should return 206 with `Content-Range`, and the browser should see `Accept-Ranges` and the object ETag. For a separate origin, allow the debug or game origin and expose those headers with CORS. Allow `Range` and any conditional request header the chosen client adds when preflight applies. Avoid HTTP recompression of the archive, since offsets refer to its stored bytes.
 
@@ -42,6 +44,45 @@ For reloadable offline play, cache an area archive or persist decoded tile bodie
 | gzip level 9 | 5.46 kB | 9.11 kB | 19.07 kB | 346.8 kB |
 
 At the same coverage density, the 105.4 km² of Paris extrapolate to about 2,603 tile equivalents, 25.8 MB gzipped or 77.6 MB of JSON. That uses the Opéra district's per-area weights. Citywide density, parks, edge tiles and archive overhead will change the result.
+
+### Chromium, street-height view
+
+Chromium 161.0.8219.4 used the Radeon 8060S through ANGLE, Vulkan and RADV. The browser had a 1120×700 CSS viewport at device scale 1. The sample used the day look on Avenue de l’Opéra after 30 warm-up frames. Frame interval is measured between animation callbacks. GPU time is the WebGL elapsed timer for the draw. CPU time includes stream updates and draw submission. The three timings report median and 95th percentile in milliseconds.
+
+| Quality | Render buffer | Triangles / calls | Frame interval | CPU time | GPU time | Retained mesh arrays |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| High | 1120×700 | 41,527 / 12 | 16.7 / 16.7 | 0.8 / 2.2 | 0.52 / 0.53 | 20.92 MB |
+| Medium | 1120×700 | 30,049 / 10 | 16.7 / 16.8 | 0.7 / 3.2 | 0.51 / 0.52 | 14.41 MB |
+| Light | 840×525 | 21,153 / 9 | 16.7 / 16.7 | 0.7 / 2.4 | 0.42 / 0.45 | 13.20 MB |
+
+Each quality recorded 119 intervals and 118 GPU samples. Each retained 23 decoded tiles. Mesh memory is the byte count of retained CPU vertex and index arrays, including merged batches. Browser heap and GPU allocation were not measured.
+
+| Quality | Tile load median / p95 | Mesh bake median / p95 |
+| --- | ---: | ---: |
+| High | 51 / 208 ms | 21 / 86 ms |
+| Medium | 33 / 226 ms | 18 / 91 ms |
+| Light | 32 / 240 ms | 21 / 94 ms |
+
+Tile load runs from scheduling the local Vite fetch to validating the body, including any time the browser was busy baking. Mesh bake includes construction and packing into cells. These are shared-host samples with a single Chromium window, two allowed CPU cores and nice level 19. WAN, mobile and offline reload performance were not measured.
+
+### Streaming at 60 km/h
+
+A scripted 1.18 m drive camera followed 746 m of rounded IGN road-axis vertices, from Avenue de l’Opéra through the Opéra turn onto Boulevard des Capucines and Boulevard des Italiens. It advanced at 60 km/h against elapsed wall time with a smoothed heading, after the starting view settled.
+
+| Quality | Frames sampled | Frames missing a visible tile | Triangles p95 / max | Calls max | Frame interval p95 / max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| High | 2,566 | 0 | 48,374 / 51,008 | 14 | 16.8 / 83.3 ms |
+| Light | 2,656 | 0 | 24,775 / 24,988 | 11 | 16.8 / 50.0 ms |
+
+The coverage counter checks whether tiles in range and in view already have a base mesh. It does not measure visual differences when a façade or a pavement changes detail level. The drive did not exercise cold teleports, packet loss, or every route within the district.
+
+### Production build
+
+Vite’s existing transfer budgets passed. The French core was 107.7 kB against 130 kB, shared 3D was 19.7 kB against 20 kB, cities was 10.3 kB against 12 kB, and the kart base pack was 40.7 kB against its 41 kB limit. The audit checked the chunk module lists and 557 output files for the pilot modules, debug page and tile payloads. It found zero pilot files or references. The built site was 21.80 MB on disk before cleanup.
+
+### Street-height pictures
+
+The 15 JPEGs in `tmp/city-tiles/review2` reuse the five first-review poses at 1.70 m and 1120×700. Each has day, 1900 and cyberpunk views. The places are Avenue de l’Opéra, Palais Garnier, Rue de la Paix, Rue Gomboust and Rivoli at Rue de l’Échelle. The five views submitted between 38,470 and 48,552 triangles and between 8 and 12 calls in High, with the same counts across all three looks. The picture manifest in `tmp/city-tiles/review2.json` records each pose and its counts.
 
 ## Published kart line
 
@@ -64,18 +105,18 @@ All 1,998 points from the released Paris line are inverse-projected from its rot
 
 The next geo step is to validate the carriageway and pavement extents in the Opéra forecourt and Rivoli first, then publish this payload in one versioned PMTiles district archive.
 
-## Reproduce
+## Reproduce from the saved IGN data
 
 ```sh
-mkdir -p tmp/city-tiles
 export TMPDIR="$PWD/tmp/city-tiles" RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2
-nice -n 19 node scripts/cities/city-tiles-source.mjs
 nice -n 19 node scripts/cities/city-tiles.mjs
 nice -n 19 node scripts/cities/city-tiles-audit.mjs
 nice -n 19 npm run types
 nice -n 19 npm run test -- --configLoader runner --no-cache --maxWorkers=2 src/cities
-nice -n 19 npm run build -- --configLoader runner
-nice -n 19 node scripts/cities/city-tiles-review.mjs --final
+nice -n 19 node scripts/cities/city-tiles-drive.mjs
+nice -n 19 node scripts/cities/city-tiles-perf.mjs
+nice -n 19 node scripts/cities/city-tiles-build.mjs
+nice -n 19 node scripts/cities/city-tiles-review.mjs
 ```
 
-Source dates and licence notice should be refreshed together if regenerating from a later IGN snapshot. Review creates screenshots and writes the measurement report under `tmp/city-tiles`. The main build enforces the existing download budgets.
+The browser scripts write `drive.json`, `measurements.json` and `review2.json` under `tmp/city-tiles` and close Chromium before returning. The build script runs the unchanged site budgets and audits the result in `dist`.
