@@ -1,6 +1,6 @@
 // Chooses the games whose unit tests a pull request runs, by the same graph as the games of the browser (graph.ts). Every other unit test always runs.
 // Usage: `node e2e/units.ts`, Node only. BASE: commit to compare with; empty for every game. Writes the output `games`, for TEST_GAMES in the next step:
-// vite.config.ts, hands.unit.ts and plays.unit.ts read it.
+// vite.config.ts, the hand tests and plays.unit.ts read it.
 import { appendFileSync } from 'node:fs';
 import { ids } from './catalogue.ts';
 import { compare } from './changes.ts';
@@ -8,7 +8,7 @@ import { gameOf, graphOf, isList, isTest, listFiles, type Graph, readText, UNSEE
 import { type Change, onlyVersion, WITNESS } from './selection.ts';
 
 /** The unit tests that go through all the games, one after the other. Without their directory here, or this file would seem to use them. */
-const THROUGH = ['hands.unit.ts', 'plays.unit.ts'].map((file) => `e2e/${file}`);
+const THROUGH = ['e2e/hands-1.unit.ts', 'e2e/hands-2.unit.ts', 'e2e/plays.unit.ts'];
 
 export interface Tests {
   games: string[];

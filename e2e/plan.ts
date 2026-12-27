@@ -2,7 +2,7 @@
 // BASE: commit to compare with; empty for every game. GAMES: games asked for by name.
 // STEPS: the parts that the jobs run, separated by commas, for example `check`; empty for all.
 import { appendFileSync } from 'node:fs';
-import { ids, shapeOf } from './catalogue.ts';
+import { assertOnceCoverage, ids, onceParts, shapeOf } from './catalogue.ts';
 import { compare } from './changes.ts';
 import { runSeconds, STEPS } from './cost.ts';
 import { usersOf } from './graph.ts';
@@ -23,10 +23,12 @@ const steps = process.env.STEPS ? process.env.STEPS.split(',').map((name) => {
   return step;
 }) : STEPS;
 const shapes = (some: readonly string[]) => some.map(shapeOf);
-const shards = split(shapes(games), { short: shapes(short), reports: shapes(reports), steps });
+const shards = split(shapes(games), { short: shapes(short), reports: shapes(reports), steps, once: onceParts });
+const checks = steps.includes('check');
+if (checks) assertOnceCoverage(shards);
 const minutes = Math.ceil(runSeconds(shards) / 60);
 const text = `${games.length} of ${ids.length} games whole, ${short.length} by the short check, in ${shards.length} jobs, ${minutes} minutes at most on a usual runner (${reason}).`;
 console.log(text);
 for (const { name, ergonomics, films, seconds } of shards) console.log(`${name}: ${seconds} s${ergonomics || films ? `, with ergonomics of ${ergonomics || 'none'} and films of ${films || 'none'}` : ''}`);
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\ngames=${games.join(',')}\nshort=${short.join(',')}\nfilms=${shards.map(({ films }) => films).filter(Boolean).join(',')}\n`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\ngames=${games.join(',')}\nshort=${short.join(',')}\nfilms=${shards.map(({ films }) => films).filter(Boolean).join(',')}\nonce=${checks ? onceParts.length : 0}\n`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);

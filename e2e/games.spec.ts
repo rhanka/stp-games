@@ -2,13 +2,13 @@
 import type { Page } from '@playwright/test';
 import { keyOf, STEPS } from '../src/gl3d/fluidMeter';
 import { keyOf as imageKey } from '../src/shell/image';
-import { ids, KEPT, played as lists } from './catalogue';
+import { ids, KEPT, played as lists, runsOnce } from './catalogue';
 import { DRAWN_LIMIT, Driver, type Device } from './driver';
 import { expect, test } from './fixtures';
 import { drafts, fullRounds, keyRounds, otherViews, phone, roundOf } from './games';
 import { TEST_LIMIT } from './pace';
 import { drawnShare } from './pixels';
-import { runsOnce, WITNESS } from './selection';
+import { WITNESS } from './selection';
 
 const played = lists.games;
 
@@ -40,7 +40,7 @@ async function playable(driver: Driver) {
 // catalogue of the built site: a game missing from it, or one without a test, fails here.
 // `@archive`, here and below: the short check of the archive of every release, `npm run e2e:archive`.
 test('the catalogue lists every game', { tag: '@archive' }, async ({ page }) => {
-  test.skip(!runsOnce(played), 'Needed once: another job runs it.');
+  test.skip(!runsOnce('games.spec.ts'), 'Needed once: another job runs it.');
   // The shelves of the first page can show a game several times, and only the first ones of a large category. The search shows each one once.
   await page.goto('./#/recherche');
   const cards = page.locator('a.card');
@@ -52,7 +52,7 @@ test('the catalogue lists every game', { tag: '@archive' }, async ({ page }) => 
 // When a round ends on a swipe, the next touch is on "Rejouer" and has to count.
 test.describe('after a swipe', () => {
   test.use(phone);
-  test.skip(!runsOnce(played), 'Needed once: the job that plays this game runs it.');
+  test.skip(!runsOnce('games.spec.ts'), 'Needed once: another job runs it.');
   test('a button answers to the first tap', { tag: '@archive' }, async ({ page }) => {
     const driver = new Driver(page, 'phone', WITNESS);
     await driver.openFromCatalogue();

@@ -201,6 +201,7 @@ test('a job knows its part from its variables; without any, every game', () => {
   const views = (id: string) => (id === 'paires' ? ['2D', '3D'] as const : [null]);
   const of = (env: Record<string, string>) => toPlay(env, ids, views);
   expect(of({})).toMatchObject({ games: ids, short: [] });
+  expect(of({ E2E_GAMES: '', E2E_ONCE: '1' })).toEqual({ games: [], short: [], told: [], ergonomics: [], films: [] });
   expect(of({}).films).toHaveLength(ids.length + 1);
   expect(of({ E2E_GAMES: 'paires' })).toEqual({ games: ['paires'], short: [], told: [], ergonomics: [{ id: 'paires', view: '2D' }, { id: 'paires', view: '3D' }], films: [{ id: 'paires', view: '2D' }, { id: 'paires', view: '3D' }] });
   // A job of the workflow, where every variable is there, most of them empty.

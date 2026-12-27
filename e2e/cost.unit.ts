@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import base from '../playwright.config';
 import visual from '../playwright.visual.config';
-import { checkOf, COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, PARALLEL, playSeconds, reportsOf, runSeconds, SETUP_SECONDS, SLOW, STEPS, stepSeconds, sum } from './cost';
-import { ids, shapeOf } from './catalogue';
+import { checkOf, COST, FILM, fits, type GameShape, LAST_FILM_MS, LONG_ROUND, MINUTES, NEW_SPEC, ONCE, PARALLEL, playSeconds, reportsOf, runSeconds, SETUP_SECONDS, SLOW, splitOnce, STEPS, stepSeconds, sum, wallOf } from './cost';
+import { ids, onceParts, shapeOf } from './catalogue';
 import { split, WITNESS } from './selection';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
@@ -27,26 +27,35 @@ test('a game with two views and a script fits alone in a job, even with the long
 });
 
 test('the tests needed once count in the job that runs them', () => {
-  const [plainGame] = plain(1);
-  expect(stepSeconds(all({ ...plainGame, once: [10, 6] }))).toEqual({ check: 31 + (19 + 16 + words) / 2, ergonomics: 80, film: 97.5 });
+  const files = [...Object.keys(ONCE), 'new.spec.ts'];
+  const parts = splitOnce(files);
+  expect(parts).toEqual(splitOnce(files.toReversed()));
+  expect(parts.flatMap(({ files }) => files).sort()).toEqual(files.sort());
+  expect(parts.length).toBeGreaterThanOrEqual(2);
+  for (const { files, seconds } of parts) {
+    const tests = files.flatMap((file) => ONCE[file] ?? [NEW_SPEC]);
+    expect(seconds).toBe(Math.ceil(wallOf(sum(tests), Math.max(...tests))));
+    expect(seconds).toBeLessThanOrEqual(310);
+    expect(fits([{ step: 'check', game: '', view: null, tests }])).toBe(true);
+  }
 });
 
 test('the short check takes some seconds for each view, and has no report', () => {
   const [plainGame] = plain(1);
-  expect(checkOf({ ...plainGame, once: [10, 6] }, true)).toEqual({ step: 'check', game: 'game-0', short: true, view: null, tests: [COST.short.flat, COST.words, COST.words] });
-  expect(playSeconds([checkOf(solid, true)])).toBe(COST.short.solid + (COST.short.flat + words) / 2);
+  expect(checkOf(plainGame, true)).toEqual({ step: 'check', game: 'game-0', short: true, view: null, tests: [COST.short.flat, COST.words, COST.words] });
+  expect(playSeconds([checkOf(solid, true)])).toBe(wallOf(COST.short.flat + COST.short.solid + words, Math.max(COST.short.flat, COST.short.solid)));
   expect(playSeconds([checkOf(solid, true)])).toBeLessThan(playSeconds([checkOf(solid)]) / 2);
 });
 
 /** A run of every game has two halves at most, one after the other: with a third one, e2e/proof.ts would not see all its jobs in one page of 100. */
 const HALVES = 2;
-/** The jobs of ci.yml around those of the games. */
-const AROUND = 9;
+/** Outside the play matrix: five unit parts, proof, check, plan, whole, contact-sheet and browser. */
+const AROUND = 11;
 
 test.each([[['check'] as const], [undefined]])('the games of today fit in their jobs, all together or few: %j', (steps) => {
   const runs = [ids, ...ids.map((id) => [...new Set([id, WITNESS])])];
   for (const run of runs) {
-    const jobs = split(run.map(shapeOf), { short: ids.filter((id) => !run.includes(id)).map(shapeOf), steps });
+    const jobs = split(run.map(shapeOf), { short: ids.filter((id) => !run.includes(id)).map(shapeOf), steps, once: onceParts });
     // A change of one game never waits for a second half.
     expect(jobs.length).toBeLessThanOrEqual(run === ids ? HALVES * PARALLEL : PARALLEL);
     for (const { name, seconds } of jobs) expect(seconds * SLOW, name).toBeLessThan((MINUTES.check + MINUTES.ergonomics + MINUTES.film) * 60);
@@ -66,7 +75,7 @@ test('a whole run holds in one half up to seventy games like those of today, and
 test('a change of one game holds in the jobs that go at the same time, with a hundred and forty games', () => {
   const [changed, ...others] = likeToday(140).reverse();
   expect(changed).toMatchObject({ views: 2, long: 90 });
-  expect(split([changed, shapeOf(WITNESS)], { short: others, reports: [changed] }).length).toBeLessThanOrEqual(PARALLEL);
+  expect(split([changed, shapeOf(WITNESS)], { short: others, reports: [changed], once: onceParts }).length).toBeLessThanOrEqual(PARALLEL);
 });
 
 test('a slow runner makes a check longer, but no report longer than its own limit', () => {
@@ -90,7 +99,7 @@ test('the limits of the steps hold within the limit of the job', () => {
 test('a job of the release has the time of its installation, its game check and its upload', () => {
   const [, minutes] = /\n {2}browser:\n(?:.*\n)*? {4}timeout-minutes: (\d+)/.exec(read('.github/workflows/release.yml'))!;
   expect(MINUTES.setup + MINUTES.check + MINUTES.upload).toBeLessThanOrEqual(Number(minutes));
-  expect(base.globalTimeout).toBe(process.env.E2E_GAMES || process.env.E2E_SHORT ? MINUTES.check * 60_000 : 0);
+  expect(base.globalTimeout).toBe(process.env.E2E_GAMES || process.env.E2E_SHORT || process.env.E2E_ONCE ? MINUTES.check * 60_000 : 0);
 });
 
 test('a slow film ends by itself, before any limit of Playwright', () => {
@@ -101,11 +110,19 @@ test('a slow film ends by itself, before any limit of Playwright', () => {
   expect(LAST_FILM_MS + visual.timeout!).toBeLessThan(visual.globalTimeout!);
 });
 
+test('the duration model includes every step and schedules the jobs in waves', () => {
+  const steps = stepSeconds(all(...plain(5)));
+  expect(playSeconds(all(...plain(5)))).toBe(steps.check + steps.ergonomics + steps.film);
+  const jobs = Array.from({ length: PARALLEL }, () => ({ seconds: 200 }));
+  expect(runSeconds([...jobs, ...jobs])).toBe(runSeconds(jobs) + 200 + SETUP_SECONDS);
+  expect(read('docs/VISUAL_QA.md')).toContain(`${Object.values(MINUTES).join(' + ')} = ${sum(Object.values(MINUTES))} minutes`);
+});
+
 // docs/VISUAL_QA.md, "Duration": the failure lists the lines that the page should have, so a change of cost has to change the page.
 test('the docs show the sums of the present costs', () => {
   const minutes = (seconds: number) => (seconds / 60).toFixed(1);
   const row = (name: string, games: GameShape[], reports = games) => {
-    const jobs = split(games, { reports });
+    const jobs = split(games, { reports, once: onceParts });
     const longest = jobs.reduce((a, b) => (b.seconds > a.seconds ? b : a));
     return `| ${name} | ${games.length} | ${jobs.length} | ${longest.seconds} s | ${Math.round(longest.seconds * SLOW)} s | ${minutes(runSeconds(jobs))} min |`;
   };
@@ -113,7 +130,7 @@ test('the docs show the sums of the present costs', () => {
   const steps = stepSeconds(all(...plain(5)));
   const { flat, solid: scene } = COST.short;
   const expected = [
-    `| Short check, per view: flat, 3D | | ${flat}, ${scene}: an estimate, not timed in the CI yet |`,
+    `| Short check, per view: flat, 3D | | ${flat}, ${scene}: an estimate, on the same scale as the game check |`,
     row('Pull request, one game', [...plain(1), shapeOf(WITNESS)], plain(1)),
     row('Pull request, one game with a 3D view and a script', [solid, shapeOf(WITNESS)], [solid]),
     row('Every game, one view each', plain(20)),

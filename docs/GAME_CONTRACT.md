@@ -316,7 +316,7 @@ export const texts = spoken({ fr, en });
 - A game that one hand plays, with a finger or with the keys, declares `meta.hands: 'one'`. Leave it out only when a finger and a key do two things at
   the same time on purpose, such as steering and shooting.
 - A touch that began before the turn of another player, another sector or another customer does nothing after it. At most, against the computer, it
-  shows its aim again when it slides. `e2e/hands.unit.ts` plays every game with a finger and keys together, and looks for an action or a drawing
+  shows its aim again when it slides. `e2e/hands-*.unit.ts` plays every game with a finger and keys together, and looks for an action or a drawing
   of a touch that is over: a key in a game of one hand, a change of `turn` in a game for two.
 - Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
 - Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).

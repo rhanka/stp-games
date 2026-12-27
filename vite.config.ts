@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { configDefaults, defineConfig } from 'vitest/config';
+import UnitSequencer from './e2e/unit-sequencer.ts';
 import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
 import { versionMeta } from './src/pwa/version.ts';
@@ -47,6 +48,7 @@ export default defineConfig({
   // A loaded runner is five times slower than a workstation: 5 s, the default, once stopped a release on a test that was right.
   test: {
     testTimeout: 20_000, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'e2e/**/*.unit.ts'], environment: 'node', css: true,
+    sequence: { sequencer: UnitSequencer },
     exclude: [...configDefaults.exclude, ...(tested.length > 0 ? [`src/games/!(${tested.join('|')})/**`] : [])],
   },
 });

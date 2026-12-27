@@ -1,9 +1,9 @@
 // Chooses the games that a browser run plays, and splits them between parallel jobs. Run by plan.ts without any dependency.
-import { add, checkOf, fits, type GameShape, holds, type Language, LANGUAGES, type Load, NOTHING, PARALLEL, placesUnits, playSeconds, reportsOf, type Step, STEPS, sum, type Unit, type View } from './cost.ts';
+import { add, checkOf, fits, type GameShape, holds, type Language, LANGUAGES, type Load, NOTHING, type OncePart, PARALLEL, placesUnits, playSeconds, reportsOf, type Step, STEPS, sum, type Unit, type View } from './cost.ts';
 import { gameOf, UNSEEN, type Users } from './graph.ts';
 
 /**
- * Played with every changed game. Its job also runs the tests needed once, so the catalogue is checked in every run. A game with one view and
+ * Played with every changed game. A game with one view and
  * a short round, because every pull request waits for it: catalogue.unit.ts checks that. The 3D of the common code has view.spec.ts, on chess.
  */
 export const WITNESS = 'sudoku';
@@ -12,9 +12,6 @@ export const WITNESS = 'sudoku';
  * stands still. catalogue.unit.ts checks that.
  */
 export const REPRESENTATIVES: readonly string[] = [WITNESS, 'a-sa-place', 'aligne-4', 'asteroides'];
-/** Whether a job that plays these games also runs the tests needed once: the catalogue, the ratings, the educational mode... */
-export const runsOnce = (played: readonly string[]) => played.includes(WITNESS);
-
 /** Read by nobody in the browser, unless the graph says so: the documents, and the unit tests themselves, which always all run. */
 const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)/;
 /**
@@ -23,7 +20,7 @@ const HARMLESS = /^(docs\/|[^/]+\.md$|(src|e2e|scripts)\/.*\.(test|unit)\.tsx?$)
  */
 export const VERSIONED = ['package.json', 'package-lock.json'];
 
-/** A job with several units plays at most this long, at the cost of cost.ts, as long as there are fewer jobs than PARALLEL. Under that, the job of the witness is the longest one: less gains nothing. */
+/** Target for jobs with several game units when they can all run in the first wave. */
 export const QUICK_SECONDS = 180;
 /** Jobs that GitHub accepts in one matrix. */
 const MAX_JOBS = 256;
@@ -36,6 +33,8 @@ export interface Shard {
   games: string;
   /** The same for the short check, E2E_SHORT. */
   short: string;
+  /** The number of a shared browser part in E2E_ONCE, or an empty string. */
+  once: string;
   /** Games, or one of their views, such as `echecs:3D`: E2E_ERGONOMICS and E2E_FILMS. */
   ergonomics: string;
   films: string;
@@ -77,7 +76,7 @@ export const partsOf = (id: string): string[] => LANGUAGES.map((language) => `${
 export function toPlay(env: Readonly<Record<string, string | undefined>>, ids: readonly string[], viewsOf: (id: string) => readonly (View | null)[], stories: readonly string[] = []) {
   const short = requested(env.E2E_SHORT, ids) ?? [];
   const parts = stories.flatMap(partsOf);
-  const asked = requested(env.E2E_GAMES, [...ids, ...parts]) ?? (short.length > 0 ? [] : [...ids, ...parts]);
+  const asked = requested(env.E2E_GAMES, [...ids, ...parts]) ?? (short.length > 0 || env.E2E_ONCE ? [] : [...ids, ...parts]);
   const games = asked.filter((name) => !name.includes(':'));
   const told = asked.filter((name) => name.includes(':')).map((name): Told => {
     const [id, language] = name.split(':');
@@ -192,6 +191,8 @@ export function playedBy(name: string): { games: string[]; short: boolean } | nu
   return games ? { games: games.split(','), short: kind === 'short' } : null;
 }
 
+export const onceNames = (count: number) => Array.from({ length: count }, (_, i) => `once (${i + 1} of ${count})`);
+
 /**
  * Deals the work between parallel jobs: the heaviest unit first, each to the job with the least to do,
  * among those that can still end in time. There are as many jobs as needed for short
@@ -233,14 +234,25 @@ function listsOf(units: readonly Unit[]) {
  * The jobs of a run: `games` whole, `short` by the short check alone, which has its own jobs. The check, the ergonomics and the films of a game can be in
  * several jobs at once, and so can its two views in a report: a heavy game does not hold the run alone. `steps` are the parts that the jobs run.
  */
-export function split(games: readonly GameShape[], { short = [], reports = games, steps = STEPS }: { short?: readonly GameShape[]; reports?: readonly GameShape[]; steps?: readonly Step[] } = {}): Shard[] {
-  const quick = deal(short.map((game) => checkOf(game, true)), PARALLEL);
+export function split(games: readonly GameShape[], { short = [], reports = games, steps = STEPS, once = [] }: {
+  short?: readonly GameShape[]; reports?: readonly GameShape[]; steps?: readonly Step[]; once?: readonly OncePart[];
+} = {}): Shard[] {
+  const shared = steps.includes('check') ? once : [];
+  const places = Math.max(1, PARALLEL - shared.length);
+  const quick = deal(short.map((game) => checkOf(game, true)), places);
   const units = [...games.map((game) => checkOf(game)), ...[...games, ...short].flatMap(placesUnits), ...reports.flatMap(reportsOf)].filter(({ step }) => steps.includes(step));
-  const whole = deal(units, Math.max(1, PARALLEL - quick.length));
+  const whole = deal(units, Math.max(1, places - quick.length));
   const jobs = [...whole, ...quick];
-  if (jobs.length > MAX_JOBS) throw new Error(`${games.length + short.length} games need ${jobs.length} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);
-  return jobs.map((units, i) => {
+  const total = jobs.length + shared.length;
+  if (total > MAX_JOBS) throw new Error(`${games.length + short.length} games and the shared tests need ${total} jobs, and GitHub accepts ${MAX_JOBS}: see "Duration" in docs/VISUAL_QA.md`);
+  const names = onceNames(shared.length);
+  const sharedJobs = shared.map(({ seconds }, i) => ({
+    shard: i + 1, name: names[i], games: '', short: '', once: String(i + 1), ergonomics: '', films: '', count: 0, seconds,
+  }));
+  const gameJobs = jobs.map((units, i) => {
     const lists = listsOf(units);
-    return { shard: i + 1, name: nameOf(i + 1, lists), ...lists, count: new Set(units.map(({ game }) => game)).size, seconds: Math.ceil(playSeconds(units)) };
+    const shard = shared.length + i + 1;
+    return { shard, name: nameOf(shard, lists), ...lists, once: '', count: new Set(units.map(({ game }) => game)).size, seconds: Math.ceil(playSeconds(units)) };
   });
+  return [...sharedJobs, ...gameJobs];
 }

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { type Commit, decide, ghArguments, gitHub, type GitHub, type Job, patient, type Pull, reasonOf, type Run, toldBy, type Wanted } from './proof';
-import type { Change } from './selection';
+import { onceParts } from './catalogue';
+import { type Change, onceNames } from './selection';
 
 const sha = (letter: string) => letter.repeat(40);
 const [commit, base, head, merge, tree, other] = ['c', 'b', 'a', 'e', 'd', 'f'].map(sha);
@@ -19,7 +20,7 @@ const pull: Pull = {
   head: { ref: 'feature', sha: head, repo: { full_name: repository } },
 };
 const main: Run = { ...run, id: 2, event: 'push', head_branch: 'main', head_sha: commit };
-const full = ['check', 'plan', 'play (1, petit-saut)', 'play (2, serpent,paires)', 'contact-sheet', 'browser', 'units (1 of 2)', 'units (2 of 2)'].map((name, id): Job => ({ id, name, conclusion: 'success' }));
+const full = ['check', 'plan', 'play (1, petit-saut)', 'play (2, serpent,paires)', 'contact-sheet', 'browser', 'units (1 of 2)', 'units (2 of 2)', ...onceNames(onceParts.length)].map((name, id): Job => ({ id, name, conclusion: 'success' }));
 
 /** The log of a job, as GitHub gives it. */
 const time = '2026-12-23T15:17:25.0164824Z ';
@@ -54,6 +55,16 @@ test('every part of the unit tests must be there, on the same commit', () => {
   }
   expect(proof({ logs: ({ name }) => log(name === 'units (2 of 2)' ? other : merge) })).toContain('in a whole log');
   expect(proof({ jobs: full.map((job) => (job.name === 'units (2 of 2)' ? { ...job, conclusion: 'failure' } : job)) })).toContain('units (2 of 2) is failure');
+});
+
+test('every shared browser part must be green on the same commit and build', () => {
+  const part = full.find(({ name }) => name.startsWith('once ('))!;
+  const remaining = full.filter((job) => job !== part);
+  expect(proof({ jobs: remaining })).toContain('not every shared browser part');
+  expect(proof({ jobs: [...remaining, remaining.at(-1)!] })).toContain('not every shared browser part');
+  expect(proof({ jobs: [...remaining, { ...part, conclusion: 'skipped' }] })).toContain('is skipped');
+  expect(proof({ logs: (job) => log(job === part ? other : merge) })).toContain('in a whole log');
+  expect(proof({ logs: (job) => log(merge, job === part ? other : site) })).toContain('did not play the same build');
 });
 
 test('a run of main proves nothing by itself: it may have been asked for some games', () => {
@@ -334,5 +345,5 @@ test('CI writes what is read here', () => {
   const ci = readFileSync(join(import.meta.dirname, '../.github/workflows/ci.yml'), 'utf8');
   expect(ci).toContain('    name: ${{ matrix.name }}\n');
   // The build that is named is the one that is played.
-  expect(ci).toMatch(/- run: npm run build\n {6}#.*\n {6}- run: node scripts\/site\.mjs\n(?:(?!.*build).*\n)*? {6}- if: matrix\.games \|\| matrix\.short\n {8}run: npm run e2e\n/);
+  expect(ci).toMatch(/- run: npm run build\n {6}#.*\n {6}- run: node scripts\/site\.mjs\n(?:(?!.*build).*\n)*? {6}- if: matrix\.games \|\| matrix\.short \|\| matrix\.once\n {8}run: npm run e2e\n/);
 });

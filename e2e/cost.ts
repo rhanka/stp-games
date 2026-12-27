@@ -14,8 +14,6 @@ export interface GameShape {
   kept?: number;
   /** Places of a story where something is done: words.spec.ts has one test for each, per language. */
   places?: number;
-  /** Seconds of the tests that are needed once, which its job also runs: see ONCE. */
-  once?: number[];
 }
 
 /** The parts of a browser job. The release workflow only runs the first one, and the two others only report. */
@@ -53,20 +51,24 @@ export const COST = {
 export const LONG_ROUND = 200;
 
 /**
- * Seconds of the tests that a whole run needs once, by file of e2e/: the slowest time in runs 51396150289 and 51362771675. The job that plays the
- * witness runs them.
+ * Seconds per completed test, by file of e2e/. Means of runs 52099016710 and 52126590411,
+ * rounded to a tenth. Run 52134834211 attempts 1 and 2 provide the slow comparison.
+ * The games.spec.ts values cover only its two shared archive tests.
  */
 export const ONCE: Record<string, number[]> = {
-  'catalogue.spec.ts': [13, 7, 4, 3, 2, 1],
-  'debugger.spec.ts': [5, 3],
-  'games.spec.ts': [7, 1],
-  'language.spec.ts': [4, 4, 3],
-  'learning.spec.ts': [16, 1],
-  'loading.spec.ts': [20, 12, 6, 3, 3, 2],
-  'ratings.spec.ts': [23, 5, 2, 2, 2],
-  'sound.spec.ts': [29, 15],
-  'view.spec.ts': [17],
-  'voice.spec.ts': [5],
+  'catalogue.spec.ts': [
+    90, 75, 66, 63, 21.1, 16.7, 14.2, 14, 13, 12.5, 9.7, 7, 6.6, 6.5, 6.1, 5.4, 4.9, 4, 4, 3.9, 3.9, 3.8, 3.8, 3.8, 3.6, 3.2,
+    3, 3, 2.9, 2.8, 2.8, 2.7, 2.7, 2, 2, 2, 1.9, 1.9, 1.9, 1.8, 1.8, 1.5, 1.3, 1.3, 1.3, 1.2, 1.2, 1.2, 1.1, 1, 1,
+  ],
+  'debugger.spec.ts': [10.8, 7.1],
+  'games.spec.ts': [11.9, 1.1],
+  'language.spec.ts': [17, 15.8, 12.8, 11.6, 9.6, 8.3, 5.2],
+  'learning.spec.ts': [20.1, 1.7],
+  'loading.spec.ts': [46.9, 22.7, 19.8, 9.9, 8.7, 6, 5.9, 4.1, 2.6, 2.5, 2.4, 2.3, 2.3, 1.8, 1.4, 1.1, 1, 0.7, 0.3],
+  'ratings.spec.ts': [38.3, 8.6, 3.1, 2.9, 2.3],
+  'sound.spec.ts': [38.5, 21.5],
+  'view.spec.ts': [20.5],
+  'voice.spec.ts': [10],
 };
 /** For a new file of shared tests, until its times are written above. */
 export const NEW_SPEC = 30;
@@ -123,12 +125,12 @@ export interface Unit {
 export const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
 /** The whole check of a game, or only the short one. */
-export function checkOf({ id: game, views, script, long, kept, once = [] }: GameShape, short = false): Unit {
+export function checkOf({ id: game, views, script, long, kept }: GameShape, short = false): Unit {
   const { check, solid } = COST;
   const words = [COST.words, COST.words];
   if (short) return { step: 'check', game, short, view: null, tests: [COST.short.flat, ...(views > 1 ? [COST.short.solid] : []), ...words] };
   return { step: 'check', game, view: null, tests: [
-    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...(kept ? [kept, kept] : []), ...words, ...once,
+    check.phone, check.desktop, ...(views > 1 ? [check.phone + solid.phone, check.desktop + solid.desktop] : []), ...(script ? [long ?? check.script] : []), ...(kept ? [kept, kept] : []), ...words,
   ] };
 }
 
@@ -151,6 +153,34 @@ export function reportsOf({ id: game, views, script, long }: GameShape): Unit[] 
 
 /** Time of tests that take `total` seconds together, and `longest` for the longest one. */
 export const wallOf = (total: number, longest: number) => (total - longest) / WORKERS + longest;
+
+export interface OncePart {
+  files: string[];
+  seconds: number;
+}
+
+/** Keep each spec intact. Add a job when the current ones cannot fit another file in the time budget. */
+export function splitOnce(files: readonly string[]): OncePart[] {
+  const duration = (tests: number[]) => Math.ceil(wallOf(sum(tests), Math.max(0, ...tests)));
+  const specs = files.map((file) => ({ file, tests: ONCE[file] ?? [NEW_SPEC] }));
+  specs.sort((a, b) => sum(b.tests) - sum(a.tests) || a.file.localeCompare(b.file, 'en'));
+  const limit = Math.min(310, (MINUTES.check * 60 - SPARE_SECONDS) / SLOW);
+  for (const { file, tests } of specs) {
+    const seconds = duration(tests);
+    if (seconds > limit) throw new Error(`The shared browser spec ${file} needs ${seconds} s and exceeds the ${limit} s budget`);
+  }
+  for (let count = Math.min(2, files.length); ; count++) {
+    const parts = Array.from({ length: count }, () => ({ files: [] as string[], tests: [] as number[], seconds: 0 }));
+    for (const { file, tests } of specs) {
+      const including = (part: (typeof parts)[number]) => duration([...part.tests, ...tests]);
+      const part = parts.reduce((least, next) => including(next) < including(least) ? next : least);
+      part.files.push(file);
+      part.tests.push(...tests);
+      part.seconds = duration(part.tests);
+    }
+    if (parts.every(({ seconds }) => seconds <= limit)) return parts.filter(({ files }) => files.length > 0).map(({ files, seconds }) => ({ files, seconds }));
+  }
+}
 
 /**
  * Longest time that each step can take: with tests given in turn to the free worker, the last one starts at the latest when the others

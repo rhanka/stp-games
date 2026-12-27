@@ -5,9 +5,9 @@
 // release checks everything itself, with the whole catalogue. docs/RELEASE.md says what is trusted.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { ids, stories } from './catalogue.ts';
+import { ids, onceParts, stories } from './catalogue.ts';
 import { compare } from './changes.ts';
-import { type Change, partsOf, playedBy, requested, trusted } from './selection.ts';
+import { type Change, onceNames, partsOf, playedBy, requested, trusted } from './selection.ts';
 import { testedBy } from './units.ts';
 
 /** What is read from the API of GitHub. */
@@ -239,6 +239,10 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   const parts = units[0]?.parts ?? 0;
   if (parts < 1 || units.length !== parts || units.some((one) => one.parts !== parts || one.part < 1 || one.part > parts) || new Set(units.map(({ part }) => part)).size !== parts) return 'not every part of the unit tests';
 
+  const shared = jobs.filter(({ name }) => name.startsWith('once ('));
+  const expected = onceNames(onceParts.length);
+  if (shared.length !== expected.length || expected.some((name) => !shared.some((job) => job.name === name))) return 'not every shared browser part';
+
   // The names of the jobs hold their games: a run can have played only some of them.
   const plays = jobs.flatMap((job) => {
     const played = playedBy(job.name);
@@ -253,7 +257,7 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
   if (wanted.games.length === 0 || missing.length > 0) return `did not play ${missing.join(', ') || 'any game'}`;
 
   // All the jobs of a run take the same commit. Each one that counts says it, and none may differ.
-  const played = plays.map(({ job }) => toldBy(github.log(job)));
+  const played = [...plays.map(({ job }) => job), ...shared].map((job) => toldBy(github.log(job)));
   const taken = [...played, ...[jobs.find(({ name }) => name === 'check')!, ...units.map(({ job }) => job)].map((job) => toldBy(github.log(job)))];
   const [first] = taken;
   if (!first || taken.some((one) => one?.commit !== first.commit || one.pull !== first.pull)) return 'the tested commit cannot be read in a whole log';

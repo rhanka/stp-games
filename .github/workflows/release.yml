@@ -98,6 +98,7 @@ jobs:
     outputs:
       run: ${{ steps.proof.outputs.run }}
       shards: ${{ steps.plan.outputs.shards }}
+      once: ${{ steps.changed.outputs.once }}
       games: ${{ steps.plan.outputs.games || steps.changed.outputs.games }}
       short: ${{ steps.proof.outputs.run && steps.changed.outputs.short }}
       since: ${{ steps.published.outputs.since }}
@@ -170,7 +171,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -234,6 +235,7 @@ jobs:
         include: ${{ fromJSON(needs.proof.outputs.shards) }}
     env:
       E2E_GAMES: ${{ matrix.games }}
+      E2E_ONCE: ${{ matrix.once }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -276,7 +278,11 @@ jobs:
       - run: |
           jq --exit-status --arg runs "$RUNS" '
             .build.result == "success" and .proof.result == "success" and .archive.result == "success" and
-            ([.check.result, .units.result, .browser.result] as $here | (.proof.outputs.run // "") as $run | if $run == "" then $here == ["success", "success", "success"]
+            ([.check.result, .units.result, .browser.result] as $here | (.proof.outputs.run // "") as $run | if $run == "" then
+              (.proof.outputs.once | tonumber) as $count | $count > 0 and
+              $here == ["success", "success", "success"] and
+              ([.proof.outputs.shards | fromjson | .[] | select(.once != "") | {once, name}] | sort_by(.once)) ==
+                ([range(1; $count + 1) | {once: tostring, name: "once (\(.) of \($count))"}] | sort_by(.once))
             else $here == ["skipped", "skipped", "skipped"] and ($run | startswith($runs)) and ($run[($runs | length):] | test("^[0-9]+$")) end)' <<< "$NEEDS"
         env:
           NEEDS: ${{ toJSON(needs) }}
