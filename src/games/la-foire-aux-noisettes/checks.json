@@ -1,0 +1,6 @@
+{
+  "round": {
+    "seconds": 90,
+    "from": "estimated: 12 simultaneous turns at ~7 s each, not yet measured in CI"
+  }
+}
