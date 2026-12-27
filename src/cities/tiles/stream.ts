@@ -1,10 +1,10 @@
 import type { Model } from '../engine';
-import { SHARE } from '../city';
 import type { Theme } from '../theme';
 import { PILOT_BOX, PILOT_ZOOM, type Address, type Bounds, type Point } from './grid';
-import { tileModel } from './model';
+import { boundsOf, distance, expand } from './plan';
+import { cellsOf, joinModels, tileModel, type Cell } from './model';
 import type { Detail } from './streets';
-import { readTile, tileKey, worldBounds, type Tile } from './tile';
+import { readTile, tileKey, toWorld, worldBounds, type Tile } from './tile';
 
 export type Quality = 'high' | 'medium' | 'low';
 export interface Eye {
@@ -15,14 +15,15 @@ export interface Eye {
   readonly wide: number;
 }
 
-const VIEWS = {
-  high: { reach: 410, detail: 2, near: 112 },
-  medium: { reach: 325, detail: 1, near: 86 },
-  low: { reach: 210, detail: 1, near: 32 },
+export const VIEWS = {
+  high: { reach: 365, detail: 2, near: 115, budget: 60_000, fog: 195 },
+  medium: { reach: 335, detail: 1, near: 75, budget: 40_000, fog: 165 },
+  low: { reach: 310, detail: 1, near: 36, budget: 25_000, fog: 155 },
 } as const;
-const PRELOAD = 72;
-const MAX_CALLS = 23; // City allotment of 25, leaving ground and line-overlay calls.
-const BAND = 34;
+const PRELOAD = 84;
+const SIDE_WARM = 155;
+const MAX_CALLS = 15; // Includes the backdrop and ground, with room for the optional overlay.
+const UNKNOWN_OVERHANG = 200; // The largest overhang in the checked-in pilot is 191.3 m.
 
 export const pilotAddresses: Address[] = [];
 for (let x = PILOT_BOX[0]; x < PILOT_BOX[2]; x++) {
@@ -32,27 +33,37 @@ for (let x = PILOT_BOX[0]; x < PILOT_BOX[2]; x++) {
 interface Entry {
   readonly address: Address;
   readonly key: string;
-  readonly bounds: Bounds;
+  readonly ground: Bounds;
+  bounds?: Bounds;
   distance: number;
   visible: boolean;
   warm: boolean;
   tile?: Tile;
-  base?: Model;
+  base?: TileMesh;
   baseTheme?: string;
-  detail?: { model: Model; key: string };
+  detail?: TileMesh & { theme: string; level: Detail; focus: Point };
   loading?: true;
   retry?: number;
 }
 
+interface TileMesh {
+  cells: Cell[];
+  batch?: { parts: Model[]; model: Model };
+}
+
+function sameParts(prior: readonly Model[] | undefined, current: readonly Model[]) {
+  return prior?.length === current.length && prior.every((part, i) => part === current[i]);
+}
+
+
 function visibility(bounds: Bounds, eye: Eye) {
   const [w, n, e, s] = bounds;
   const distance = Math.hypot(Math.max(w - eye.x, eye.x - e, 0), Math.max(n - eye.z, eye.z - s, 0));
-  if (distance < 29) return { distance, visible: true };
+  if (distance < 22) return { distance, visible: true };
 
-  // Expand the ground bounds for buildings which extend from their owner tile
-  // and the screen-space effect of tall roofs near the edge of the view.
-  const xs = [w - eye.x - 22, e - eye.x + 22];
-  const zs = [n - eye.z - 22, s - eye.z + 22];
+  // Leave a margin at the edges of the horizontal frustum for the pitched camera.
+  const xs = [w - eye.x - 12, e - eye.x + 12];
+  const zs = [n - eye.z - 12, s - eye.z + 12];
   const corners = xs.flatMap((x) => zs.map((z) => ({
     depth: x * eye.lookX + z * eye.lookZ, side: x * eye.lookZ - z * eye.lookX,
   })));
@@ -87,71 +98,93 @@ export class PlainTileSource implements TileSource {
 export class TileStream {
   private readonly entries: Entry[];
   private reading = 0;
+  private focus?: Point;
+  private joined?: { parts: Model[]; model: Model };
   private lastFailure = '';
   readonly loads: number[] = [];
   readonly bakes: number[] = [];
   constructor(private readonly source: TileSource, addresses = pilotAddresses) {
     this.entries = addresses.map((address) => ({
-      address, key: tileKey(address), bounds: worldBounds(address), distance: Infinity, visible: false, warm: false,
+      address, key: tileKey(address), ground: worldBounds(address), distance: Infinity, visible: false, warm: false,
     }));
   }
 
   update(eye: Eye, quality: Quality, theme: Theme, overlayTriangles = 0) {
-    const { reach, near, detail } = VIEWS[quality];
-    const focus: Point = [Math.floor(eye.x / BAND) * BAND + BAND / 2, Math.floor(eye.z / BAND) * BAND + BAND / 2];
-    const focusKey = `${theme.id}:${detail}:${focus.join(',')}`;
-
+    const { reach, near, detail, budget } = VIEWS[quality];
+    const point: Point = [eye.x, eye.z];
+    if (!this.focus || distance(this.focus, point) >= 24) this.focus = point;
+    const focus = this.focus;
+    const ahead = { ...eye, wide: eye.wide + 0.58 };
     for (const entry of this.entries) {
-      const { distance, visible } = visibility(entry.bounds, eye);
-      entry.distance = distance;
-      entry.visible = visible && distance <= reach;
-      entry.warm = entry.visible || distance <= PRELOAD;
-      if (distance > reach + PRELOAD) {
+      const bounds = entry.bounds ?? entry.ground;
+      const view = visibility(bounds, eye);
+      const approach = visibility(entry.bounds ?? expand(entry.ground, UNKNOWN_OVERHANG), ahead);
+      entry.distance = view.distance;
+      entry.visible = view.visible && view.distance < reach;
+      entry.warm = entry.visible || view.distance < SIDE_WARM || (approach.visible && approach.distance < reach + PRELOAD);
+      if (approach.distance > reach + PRELOAD * 2) {
         entry.tile = undefined;
         entry.base = undefined;
-        entry.detail = undefined;
       }
-      if (distance > near + 30) entry.detail = undefined;
+      if (entry.distance > near + 65) entry.detail = undefined;
     }
-    const wanted = this.entries.filter((entry) => entry.warm).sort((a, b) => Number(b.visible) - Number(a.visible) || a.distance - b.distance);
-    for (const entry of wanted) {
+    const wanted = this.entries.filter((entry) => entry.warm).sort((a, b) => a.distance - b.distance);
+    const visible = wanted.filter(({ visible }) => visible);
+    const priority = [...visible, ...wanted.filter(({ visible }) => !visible)];
+    for (const entry of priority) {
       if (this.reading >= 2) break;
       if (!entry.tile && !entry.loading && (entry.retry ?? 0) <= performance.now()) this.load(entry);
     }
 
-    // At most one model is built per frame. Ground and masses arrive before ornaments.
-    const missing = wanted.find((entry) => entry.tile && (!entry.base || entry.baseTheme !== theme.id) && (entry.visible || entry.distance < 40));
-    const richer = wanted.find((entry) => entry.base && entry.distance < near && entry.detail?.key !== focusKey);
+    const current = (entry: Entry) => entry.detail?.theme === theme.id && entry.detail.level === detail &&
+      distance(entry.detail.focus, focus) < 1;
+    const missing = priority.find((entry) => entry.tile && (!entry.base || entry.baseTheme !== theme.id));
+    const richer = priority.find((entry) => entry.tile && entry.distance < near && !current(entry));
     if (missing) {
       missing.base = this.bake(missing.tile!, theme, 0);
       missing.baseTheme = theme.id;
-      missing.detail = undefined;
+    } else if (richer) {
+      richer.detail = { theme: theme.id, level: detail, focus, ...this.bake(richer.tile!, theme, detail, focus) };
     }
-    else if (richer) richer.detail = { key: focusKey, model: this.bake(richer.tile!, theme, detail, focus) };
 
-    const visible = wanted.filter((entry) => entry.visible);
-    const chosen = visible.flatMap((entry) => entry.base ? [{ entry, model: entry.base }] : []);
-    const budget = SHARE[quality] - overlayTriangles - 44;
-    let triangles = chosen.reduce((total, { model }) => total + model.indices.length / 3, 0);
-    // Omit the farthest complete models first if the base scenery alone fills the budget.
-    while (chosen.length > MAX_CALLS || triangles > budget) {
-      const removed = chosen.pop();
-      if (!removed) break;
-      triangles -= removed.model.indices.length / 3;
-    }
+    const partsOf = (mesh: TileMesh) => mesh.cells.flatMap(({ bounds, model }) => {
+      const view = visibility(bounds, eye);
+      return view.visible && view.distance < reach ? [model] : [];
+    });
+    const count = (parts: readonly Model[]) => parts.reduce((sum, model) => sum + model.indices.length / 3, 0);
+    const chosen = visible.flatMap((entry) => entry.base ? [{ entry, mesh: entry.base, parts: partsOf(entry.base) }] : []);
+    let triangles = 13 + overlayTriangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
     for (const choice of chosen) {
       const { entry } = choice;
-      const refined = entry.detail?.model;
-      if (!refined) continue;
-      const extra = (refined.indices.length - choice.model.indices.length) / 3;
-      if (triangles + extra > budget) continue;
-      choice.model = refined;
+      const refined = entry.detail;
+      if (!refined || refined.theme !== entry.baseTheme || refined.level > detail || entry.distance > near + 35) continue;
+      const parts = partsOf(refined);
+      const extra = count(parts) - count(choice.parts);
+      if (!parts.length || triangles + extra > budget) continue;
+      choice.parts = parts;
+      choice.mesh = refined;
       triangles += extra;
     }
+    const models = chosen.flatMap(({ entry, mesh, parts }) => {
+      if (!parts.length) return [];
+      if (parts.length === 1) return [{ key: entry.key, model: parts[0] }];
+      if (!mesh.batch || !sameParts(mesh.batch.parts, parts)) mesh.batch = { parts, model: joinModels(parts) };
+      return [{ key: entry.key, model: mesh.batch.model }];
+    });
+    const maxTiles = MAX_CALLS - 2 - Number(overlayTriangles > 0);
+    if (models.length > maxTiles) {
+      const parts = models.splice(maxTiles - 1).map(({ model }) => model);
+      if (!this.joined || !sameParts(this.joined.parts, parts)) {
+        this.joined = { parts, model: joinModels(parts) };
+      }
+      models.push({ key: 'far-tiles', model: this.joined.model });
+    } else this.joined = undefined;
     return {
-      models: chosen.map(({ entry, model }) => ({ key: entry.key, model })),
+      models,
       visible: visible.length,
-      ready: visible.every((entry) => entry.base && entry.baseTheme === theme.id && (entry.distance >= near || entry.detail?.key === focusKey)),
+      missing: visible.filter(({ base }) => !base).length,
+      ready: priority.every((entry) => !!entry.bounds) &&
+        visible.every((entry) => entry.base && entry.baseTheme === theme.id && (entry.distance >= near || current(entry))),
       loading: this.reading,
       failures: wanted.filter(({ retry }) => retry !== undefined).length,
       lastFailure: this.lastFailure,
@@ -160,10 +193,10 @@ export class TileStream {
 
   private bake(tile: Tile, theme: Theme, detail: Detail, focus?: Point) {
     const start = performance.now();
-    const model = tileModel(tile, theme, detail, focus);
+    const mesh: TileMesh = { cells: cellsOf(tileModel(tile, theme, detail, focus)) };
     this.bakes.push(performance.now() - start);
     if (this.bakes.length > 240) this.bakes.shift();
-    return model;
+    return mesh;
   }
 
   private load(entry: Entry) {
@@ -172,6 +205,10 @@ export class TileStream {
     const since = performance.now();
     void this.source.get(entry.address).then((body) => {
       const tile = readTile(JSON.parse(body), entry.address);
+      if (!entry.bounds) {
+        const [w, n, e, s] = entry.ground;
+        entry.bounds = boundsOf([[w, n], [e, s], ...tile.buildings.flatMap(({ rings }) => rings[0].map((p) => toWorld(tile, p)))]);
+      }
       if (entry.warm) entry.tile = tile;
       entry.retry = undefined;
       this.loads.push(performance.now() - since);
@@ -188,7 +225,8 @@ export class TileStream {
   memory() {
     const active = this.entries.filter((entry) => entry.tile).length;
     const bytesOf = (model?: Model) => model ? model.vertices.byteLength + model.indices.byteLength : 0;
-    const meshBytes = this.entries.reduce((sum, entry) => sum + bytesOf(entry.base) + bytesOf(entry.detail?.model), 0);
+    const bytesOfMesh = (mesh?: TileMesh) => mesh ? mesh.cells.reduce((bytes, cell) => bytes + bytesOf(cell.model), bytesOf(mesh.batch?.model)) : 0;
+    const meshBytes = this.entries.reduce((sum, entry) => sum + bytesOfMesh(entry.base) + bytesOfMesh(entry.detail), bytesOf(this.joined?.model));
     return { active, meshBytes };
   }
 }

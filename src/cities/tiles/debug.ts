@@ -9,7 +9,7 @@ import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } fro
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { TileRenderer } from './renderer';
-import { PlainTileSource, TileStream, type Quality } from './stream';
+import { PlainTileSource, TileStream, VIEWS, type Quality } from './stream';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector<HTMLOutputElement>('#status')!;
@@ -50,24 +50,22 @@ function start(gl: WebGL2RenderingContext) {
   camera.jump(param('lon', initial[0]), param('lat', initial[1]), param('bearing', initial[2]), param('pitch', initial[3]));
   const eye = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, width: 0, height: 0 } };
   const views = { views: [eye] };
-  const fog: Record<Quality, NonNullable<SceneLook['fog']>> = {
-    high: { near: 155, far: 425, color: [0.64, 0.73, 0.81, 1] },
-    medium: { near: 135, far: 345, color: [0.64, 0.73, 0.81, 1] },
-    low: { near: 100, far: 230, color: [0.64, 0.73, 0.81, 1] },
-  };
   const quality = () => qualitySelect.value as Quality;
   const preset = query.get('quality');
   if (preset === 'medium' || preset === 'low') qualitySelect.value = preset;
   const lookPreset = query.get('look');
   if (lookPreset === 'cyberpunk' || lookPreset === '1900') themeSelect.value = lookPreset;
+  const fog = (level: Quality): NonNullable<SceneLook['fog']> => ({
+    near: VIEWS[level].fog, far: VIEWS[level].reach, color: [0, 0, 0, 0],
+  });
   const looks = Object.fromEntries(Object.entries(LOOKS).map(([name, theme]) => [
-    name, { mood: theme.mood, whole: true, fog: fog[quality()] } satisfies SceneLook,
+    name, { mood: theme.mood, whole: true, fog: fog(quality()) } satisfies SceneLook,
   ]));
-  const nightFog = (level: Quality): NonNullable<SceneLook['fog']> => ({ ...fog[level], color: [0.09, 0.054, 0.14, 1] });
   const init = { view: eye.area, theme: testTheme, reducedMotion: true };
   const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
   const scene = new Scene(init);
   const renderer = new TileRenderer(gl, init, scene, meter);
+  qualitySelect.addEventListener('change', () => renderer.refreshQuality());
   const place = { left: 0, top: 0, scale: 1 };
   const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)));
   const slots = new Map<string, number>();
@@ -118,13 +116,18 @@ function start(gl: WebGL2RenderingContext) {
 
   let last = 0, lastHud = -Infinity;
   let ready = false;
+  let coverage = { visible: 0, missing: 0 };
+  const stats = () => {
+    const counts = scene.stats();
+    return { ...counts, drawCalls: counts.drawCalls + 1, triangles: counts.triangles + 1 }; // Fullscreen backdrop
+  };
   const times: number[] = [];
   const move = (dt: number) => {
     const driving = mode.value === 'Drive';
     const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
     const side = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
     if (driving) {
-      const target = forward * (keys.has('shift') ? 28 : 15);
+      const target = forward * (keys.has('shift') ? 28 : 60 / 3.6);
       camera.speed += limit(target - camera.speed, -22 * dt, 12 * dt);
       camera.yaw -= side * dt * Math.min(1.7, Math.abs(camera.speed) * 0.14) * Math.sign(camera.speed);
     } else camera.speed = forward * (keys.has('shift') ? 6 : 2.1);
@@ -137,7 +140,7 @@ function start(gl: WebGL2RenderingContext) {
     move(Math.min(0.05, elapsed / 1000));
     last = now;
     const width = canvas.clientWidth, height = canvas.clientHeight;
-    const ratio = pixelRatioFor(QUALITIES[meter.level], width, height, devicePixelRatio);
+    const ratio = pixelRatioFor(QUALITIES[meter.level], width, height, devicePixelRatio) * (quality() === 'low' ? 0.75 : 1);
     const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
@@ -163,7 +166,7 @@ function start(gl: WebGL2RenderingContext) {
       slots.set(key, slot);
       taken.add(slot);
     }
-    look.fog = theme.night ? nightFog(quality()) : fog[quality()];
+    look.fog = fog(quality());
     const painted = renderer.record((s) => {
       scene.begin(views, look);
       s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [...theme.road.pavement[0], 1], 0);
@@ -178,8 +181,9 @@ function start(gl: WebGL2RenderingContext) {
       }
     }
     ready = view.ready;
+    coverage = { visible: view.visible, missing: view.missing };
     if (now - lastHud > 230) {
-      const { triangles, drawCalls } = scene.stats();
+      const { triangles, drawCalls } = stats();
       const [lon, lat] = groundMap([camera.x, camera.z]);
       status.value = ready ? `${triangles.toLocaleString()} triangles · ${drawCalls} calls · ${lat.toFixed(5)}, ${lon.toFixed(5)}` :
         view.failures ? `Retrying ${view.failures} tiles · ${view.lastFailure}` : `Street tiles ${view.models.length} / ${view.visible}…`;
@@ -188,7 +192,7 @@ function start(gl: WebGL2RenderingContext) {
     requestAnimationFrame(frame);
   }
   const info = gl.getExtension('WEBGL_debug_renderer_info');
-  Object.assign(window, { cityTiles: { jump: camera.jump.bind(camera), stats: () => scene.stats(), ready: () => ready,
+  Object.assign(window, { cityTiles: { jump: camera.jump.bind(camera), stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     timings: () => ({ frames: [...times], fetch: [...stream.loads], mesh: [...stream.bakes], ...stream.memory() }),
     resetTimings: () => { times.length = 0; }, renderer: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) } });
   requestAnimationFrame(frame);

@@ -44,11 +44,14 @@ export function mansard(rings: readonly (readonly Point[])[], height: number) {
 
 type Mansard = NonNullable<ReturnType<typeof mansard>>;
 
-export function zincSlope(m: Mason, paint: Paint, ring: readonly Point[], roof: Mansard, i: number, height: number) {
+export function zincSlope(m: Mason, paint: Paint, ring: readonly Point[], roof: Mansard, i: number, height: number, facing: boolean) {
   const j = (i + 1) % ring.length;
   const { shoulder, ridge, eaves, breakY } = roof;
-  m.use('satin');
+  const length = distance(ring[i], ring[j]);
+  m.base = at(ring[i], eaves);
+  m.use('satin', 0, facing ? -512 - length / Math.max(1, Math.round(length / 5.5)) : 0);
   m.face(paint, UP, at(ring[i], eaves), at(ring[j], eaves), at(shoulder[j], breakY), at(shoulder[i], breakY));
+  m.use('satin');
   m.face(dim(paint, 0.9), UP, at(shoulder[i], breakY), at(shoulder[j], breakY), at(ridge[j], height), at(ridge[i], height));
 }
 
@@ -85,7 +88,7 @@ export function dormers(m: Mason, theme: Theme, zinc: Paint, ring: readonly Poin
   }
 }
 
-export function chimneys(m: Mason, theme: Theme, ridge: readonly Point[], height: number) {
+export function chimneys(m: Mason, theme: Theme, ridge: readonly Point[], height: number, detailed: boolean) {
   const long = ridge.reduce((best, p, i) => distance(p, ridge[(i + 1) % ridge.length]) >
     distance(ridge[best], ridge[(best + 1) % ridge.length]) ? i : best, 0);
   const a = ridge[long], b = ridge[(long + 1) % ridge.length];
@@ -94,11 +97,12 @@ export function chimneys(m: Mason, theme: Theme, ridge: readonly Point[], height
   const [dx, dz] = toward(a, b);
   const turn = Math.atan2(-dz, dx);
   const paint = theme.night ? hex(0x705969) : hex(0xa27765);
-  for (const t of length > 16 ? [0.25, 0.75] : [0.5]) {
+  for (const t of length > 16 && detailed ? [0.25, 0.75] : [0.5]) {
     const p = offset(offset(a, [dx, dz], length * t), [-dz, dx], 0.72);
     if (!inRing(p, ridge)) continue;
     m.use('matte');
     m.box(paint, at(p, height + 0.60), [1.35, 1.25, 0.66], turn);
+    if (!detailed) continue;
     m.box(dim(paint, 0.69), at(p, height + 1.22), [1.47, 0.16, 0.77], turn);
     for (const d of [-0.36, 0.36]) {
       m.turn(hex(0x995b43), at(offset(p, [dx, dz], d), height + 1.26), [[0.14, 0], [0.12, 0.42], [0, 0.43]], 4);

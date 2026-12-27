@@ -1,3 +1,4 @@
+import { triangulate } from '../../gl3d/faces';
 import { chance, dim, hex, mix, pick, type Mason, type Paint, type V } from '../mason';
 import { widthOf, write } from '../letters';
 import type { Theme } from '../theme';
@@ -154,15 +155,40 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
 }
 
 
+/** Suppress sub-metre jogs only in the base mesh. Keep reversals and courtyard rings. */
+function distantOutline(points: Point[]) {
+  const ring = [...points];
+  for (let i = ring.length - 1; i >= 0 && ring.length > 3; i--) {
+    const a = ring[(i + ring.length - 1) % ring.length], b = ring[i], c = ring[(i + 1) % ring.length];
+    if (segmentDistance(b, a, c) < 0.48 && distance(a, c) > 0.53) ring.splice(i, 1);
+  }
+  return ring;
+}
+
+function roofTop(m: Mason, paint: Paint, rings: readonly (readonly Point[])[], height: number) {
+  if (rings.length === 1) {
+    const outline = rings[0];
+    try {
+      const triangles = triangulate(outline);
+      for (const [a, b, c] of triangles) m.face(paint, UP, at(outline[a], height), at(outline[b], height), at(outline[c], height));
+      return;
+    } catch {
+      // The sweep also handles surveyed rings with touching or collinear edges.
+    }
+  }
+  polygonRoof(rings, (a, b, c, d) => m.face(paint, UP, at(a, height), at(b, height), at(c, height), at(d, height)));
+}
+
 function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, spend: (front: Front, far: number) => Detail, focus?: Point) {
   const id = identity(building.id);
-  const rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
-  const ring = rings[0];
+  let rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
   const height = building.height ?? 12;
-  if (building.id === OPERA_ROOF && ring.length === 43) {
-    operaRoof(m, theme, ring, height);
+  if (building.id === OPERA_ROOF && rings[0].length === 43) {
+    operaRoof(m, theme, rings[0], height);
     return;
   }
+  if (!detail && rings.length === 1 && building.id !== OPERA_FRONT) rings = [distantOutline(rings[0])];
+  const ring = rings[0];
   const paint = pick(theme.walls, chance(id, 5));
   const zinc = pick(theme.roof.paints, chance(id, 7));
   const roof = building.id === OPERA_FRONT ? undefined : mansard(rings, height);
@@ -176,25 +202,26 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const rhythm = 2.4 + chance(id, 33) * 0.58;
       const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, shop: false };
       const far = focus ? segmentDistance(focus, a, b) : 0;
-      const street = detail && building.id !== OPERA_FRONT && outline === ring && far < 96 && length > 1.2 && frontage(a, b, road);
+      const [tx, tz] = toward(a, b);
+      const seen = !focus || (focus[0] - a[0]) * tz - (focus[1] - a[1]) * tx > -12;
+      const street = detail && seen && building.id !== OPERA_FRONT && outline === ring && far < 96 && length > 1.2 && frontage(a, b, road);
       if (street) front.shop = eaves >= 4.6 && length > 3.4 && chance(id, i, 31) < 0.75;
       facade(m, theme, front, street ? spend(front, far) : 0);
       if (roof && outline === ring) {
-        zincSlope(m, zinc, ring, roof, i, height);
-        if (frontage(a, b, road)) dormers(m, theme, zinc, ring, roof, i);
+        const facing = length > 3.2 && frontage(a, b, road);
+        zincSlope(m, zinc, ring, roof, i, height, facing);
+        if (detail && facing) dormers(m, theme, zinc, ring, roof, i);
       }
     });
   }
   m.use(theme.roof.material);
-  polygonRoof(roof ? [roof.ridge] : rings, (a, b, c, d) => {
-    m.face(dim(zinc, 0.93), UP, at(a, height), at(b, height), at(c, height), at(d, height));
-  });
-  if (roof) chimneys(m, theme, roof.ridge, height);
+  roofTop(m, dim(zinc, 0.93), roof ? [roof.ridge] : rings, height);
+  if (roof && (detail || chance(id, 19) < 0.47)) chimneys(m, theme, roof.ridge, height, detail > 0);
   if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 
 export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
-  let allowance = detail === 2 ? 2800 : 1700;
+  let allowance = detail === 2 ? 6100 : 2150;
   const buildings = focus ? [...tile.buildings].sort((a, b) => {
     const nearest = (building: Building) => Math.min(...building.rings[0].map((p) => distance(focus, toWorld(tile, p))));
     return nearest(a) - nearest(b);

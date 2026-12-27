@@ -6,6 +6,17 @@ const WINDOWS = `
 float mask(float value, float low, float high, float aa) {
   return smoothstep(low - aa, low + aa, value) * (1.0 - smoothstep(high - aa, high + aa, value));
 }
+vec3 zincPaint(vec3 zinc) {
+  float bay = -vOwn.y - 512.0;
+  float u = dot(vLocal.xz, normalize(vec2(-vShape.z, vShape.x))) / bay;
+  float x = abs(fract(u) - 0.5);
+  float y = vLocal.y;
+  vec2 aa = max(vec2(0.002), fwidth(vec2(u, y)));
+  float standingSeam = 1.0 - smoothstep(0.009, 0.009 + aa.x, abs(fract(u * 4.0) - 0.5));
+  float trim = (1.0 - smoothstep(0.7 / bay - aa.x, 0.7 / bay + aa.x, x)) * mask(y, 0.35, 1.96, aa.y);
+  float pane = (1.0 - smoothstep(0.46 / bay - aa.x, 0.46 / bay + aa.x, x)) * mask(y, 0.53, 1.77, aa.y);
+  return mix(mix(zinc * (1.0 - 0.15 * standingSeam), zinc * 2.05, trim), zinc * 0.28, pane);
+}
 vec4 facadePaint(vec3 stone) {
   float bay = -vOwn.y;
   float u = dot(vLocal.xz, normalize(vec2(-vShape.z, vShape.x))) / bay;
@@ -36,15 +47,27 @@ vec4 facadePaint(vec3 stone) {
 `;
 
 export class TileRenderer extends SceneRenderer {
+  override get quality() {
+    // The pilot has one colour pass. Keep the shared renderer's shadow-map
+    // redraws out of the street budget as the camera crosses tile boundaries.
+    return { ...super.quality, taps: 0 as const, reads: 0 as const, window: this.level === 'high' };
+  }
+
+  refreshQuality() {
+    this.changeSolid();
+  }
+
   protected override link(vertex: string, fragment: string) {
     if (vertex === LIT_VERTEX) {
       fragment = fragment
         .replace('void main() {\n  vec3 base = vColor.rgb;', WINDOWS + `
 void main() {
-  bool front = vOwn.y < 0.0;
+  bool roof = vOwn.y < -512.0;
+  bool front = !roof && vOwn.y < 0.0;
   vec4 pattern = front ? facadePaint(vColor.rgb) : vec4(vColor.rgb, 0.0);
-  vec3 base = pattern.rgb;`)
-        .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : vColor.rgb * vOwn.z;');
+  vec3 base = roof ? zincPaint(pattern.rgb) : pattern.rgb;`)
+        .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : vColor.rgb * vOwn.z;')
+        .replace('vDepth - fog.x', 'length(eye.xyz - vWorld) - fog.x');
     }
     return super.link(vertex, fragment);
   }

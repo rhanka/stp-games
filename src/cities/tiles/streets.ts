@@ -91,25 +91,31 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
   for (const [strip] of ribbon(path, bounds, false)) flat(m, pavement, 0.037, clip(strip, bounds));
   const roads = ribbon(road, bounds, false);
   const pavements = ribbon(road, bounds, true);
-  surface([roads, pavements], bounds, ([inner, outer]) => inner ? 1 : outer ? 2 : 0,
-    (kind, a, b, c, d) => {
-      m.use(kind === 1 ? roadMaterial : pavementMaterial);
-      top(kind === 1 ? asphalt : pavement, kind === 1 ? ASPHALT : PAVEMENT, a, b, c, d);
-    },
-    (a, b, side, inner) => {
-      const [dx, dz] = toward(a, b);
-      const normal: V = [-dz * side, 0, dx * side];
-      m.use('matte');
-      m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
-      if (detail > 0) {
+  if (!detail) {
+    m.use(pavementMaterial);
+    for (const [ring] of pavements) flat(m, pavement, ASPHALT - 0.002, clip(ring, bounds));
+    // The same carriageway union, drawn over the overlapping pavement ribbons.
+    m.use(roadMaterial);
+    for (const [ring] of roads) flat(m, asphalt, ASPHALT, clip(ring, bounds));
+  } else {
+    surface([roads, pavements], bounds, ([inner, outer]) => inner ? 1 : outer ? 2 : 0,
+      (kind, a, b, c, d) => {
+        m.use(kind === 1 ? roadMaterial : pavementMaterial);
+        top(kind === 1 ? asphalt : pavement, kind === 1 ? ASPHALT : PAVEMENT, a, b, c, d);
+      },
+      (a, b, side, inner) => {
+        const [dx, dz] = toward(a, b);
+        const normal: V = [-dz * side, 0, dx * side];
+        m.use('matte');
+        m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
         const rim: Point = [dz * side, -dx * side];
         flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.15), offset(a, rim, 0.15)], bounds));
         if (inner) {
           const edge = (p: Point, q: Point): Point => [p[0], p[1] + Math.sign(q[1] - p[1]) * Math.min(distance(p, q), 0.24 / Math.max(0.1, Math.abs(dx)))];
           flat(m, gutter, ASPHALT + 0.001, [a, b, edge(b, inner[1]), edge(a, inner[0])]);
         }
-      }
-    });
+      });
+  }
 
   // Zebra bars run with traffic. Leave a clear margin inside the true kerbs.
   const marks = theme.night ? hex(0xaaa7bb) : theme.road.line ?? hex(0xe9e8e2);
