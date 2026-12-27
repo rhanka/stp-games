@@ -2,7 +2,7 @@ import type { Bounds, Point } from './grid';
 import { dim, hex, type Mason, type Paint, type V } from '../mason';
 import type { Theme } from '../theme';
 import { boundsOf, distance, expand, offset, segmentDistance, toward } from './plan';
-import { intersects } from './grid';
+import { contains, intersects } from './grid';
 import { circle, clampBounds, clip, rectangle, surface } from './surface';
 import { roadWidth, toWorld, worldBounds, type Shape, type Tile } from './tile';
 
@@ -115,7 +115,10 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
     for (let i = 0; i < stripes; i++) {
       const middle = offset(center, across, (i + 0.5 - stripes / 2) * 0.92);
       const a = offset(middle, along, -1.45), b = offset(middle, along, 1.45);
-      flat(m, marks, ASPHALT + 0.006, clip(rectangle(a, b, 0.24), bounds));
+      const stripe = rectangle(a, b, 0.24);
+      if (stripe.every((p) => road.some(({ a, b, width }) => segmentDistance(p, a, b) <= width / 2))) {
+        flat(m, marks, ASPHALT + 0.006, clip(stripe, bounds));
+      }
     }
   }
   if (detail === 0) return;
@@ -129,6 +132,36 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
       const start = offset(a, along, d - from), end = offset(start, along, 2.4);
       if (tile.crossings.some(([p]) => segmentDistance(toWorld(tile, p), start, end) < 1.8)) continue;
       flat(m, faded, ASPHALT + 0.004, clip(rectangle(start, end, 0.075), bounds));
+    }
+  }
+}
+
+/** Cast-iron lanterns on the inferred kerb, with their feet checked against roads and walls. */
+export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], focus?: Point) {
+  if (detail === 0) return;
+  const bounds = worldBounds(tile.xyz);
+  const roads = segments.filter(({ path }) => !path);
+  const positions: Point[] = [];
+  const footprint = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
+  for (const segment of roads) {
+    if (segment.width < 6.5 || segment.length < 14) continue;
+    const { a, b, width, from, length, whole } = segment;
+    const way = toward(a, b);
+    for (let d = Math.ceil(Math.max(from + 3, 11) / 26) * 26; d < Math.min(whole - 10, from + length - 3); d += 26) {
+      const p = offset(offset(a, way, d - from), [way[1], -way[0]], (width / 2 + 0.83) * (Math.round(d / 26) % 2 ? 1 : -1));
+      if (!contains(p, bounds) || (focus && distance(focus, p) > 95)) continue;
+      if (roads.some((other) => other !== segment && segmentDistance(p, other.a, other.b) < other.width / 2 + 1.2)) continue;
+      if (tile.crossings.some(([c]) => distance(p, toWorld(tile, c)) < 3.4) || positions.some((q) => distance(p, q) < 13)) continue;
+      if (footprint.some((ring) => ring.some((q, i) => segmentDistance(p, q, ring[(i + 1) % ring.length]) < 0.95))) continue;
+      positions.push(p);
+      const base = at(p, PAVEMENT - 0.025);
+      const iron = hex(theme.night ? 0x232639 : 0x333938);
+      m.use('satin');
+      m.turn(iron, base, [[0.15, 0], [0.15, 0.12], [0.07, 0.42], [0.044, 3.35], [0.14, 3.56]], 5);
+      m.use('enamel', theme.night ? 1.45 : 0.14);
+      m.turn(hex(theme.night ? 0xffbd70 : 0xe1d4b7), base, [[0.16, 3.56], [0.22, 3.9]], 4);
+      m.use('satin');
+      m.turn(iron, base, [[0.25, 3.9], [0.16, 4.02], [0.045, 4.13], [0, 4.22]], 5);
     }
   }
 }

@@ -2,6 +2,7 @@ import { chance, dim, hex, mix, pick, type Mason, type Paint, type V } from '../
 import { widthOf, write } from '../letters';
 import type { Theme } from '../theme';
 import type { Point } from './grid';
+import { OPERA_FRONT, OPERA_ROOF, operaFront, operaRoof } from './opera';
 import { area, distance, inRing, offset, segmentDistance, toward } from './plan';
 import { at, type Detail, type StreetSegment } from './streets';
 import { polygonRoof } from './surface';
@@ -156,6 +157,10 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   const rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
   const ring = rings[0];
   const height = building.height ?? 12;
+  if (building.id === OPERA_ROOF && ring.length === 43) {
+    operaRoof(m, theme, ring, height);
+    return;
+  }
   const paint = pick(theme.walls, chance(id, 5));
   const zinc = pick(theme.roof.paints, chance(id, 7));
   const ridge = inset(ring, 1.7);
@@ -170,7 +175,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const draw = (detail: Detail) => facade(m, theme, detail, id, i, a, b, rim[i], rim[j], eaves, paint, building.monument === true);
       draw(0);
       const far = focus ? segmentDistance(focus, a, b) : 0;
-      if (detail && far < 125 && outline === ring && distance(a, b) > 0.65 && frontage(a, b, road)) {
+      if (detail && building.id !== OPERA_FRONT && far < 125 && outline === ring && distance(a, b) > 0.65 && frontage(a, b, road)) {
         fronts.push({ distance: far, length: distance(a, b), height: eaves, draw });
       }
       if (roof && outline === ring) {
@@ -183,6 +188,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   polygonRoof(roof ? [ridge] : rings, (a, b, c, d) => {
     m.face(dim(zinc, 0.93), UP, at(a, height), at(b, height), at(c, height), at(d, height));
   });
+  if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 
 export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
