@@ -77,8 +77,10 @@ export function createSaved(storage: () => StorageEntries) {
     if (key === LEVELS_KEY && text === null && !Object.keys(games).length) return true;
     const data = key === LEVELS_KEY ? withProfile({ ...root, version: VERSION }, { games }) : { version: VERSION, games };
     return tryStorage(() => {
-      storage().setItem(key, JSON.stringify(data));
-      return true;
+      const target = storage();
+      const value = JSON.stringify(data);
+      target.setItem(key, value);
+      return target.getItem(key) === value;
     });
   };
   const readBoth = () => {
@@ -123,6 +125,7 @@ export function createSaved(storage: () => StorageEntries) {
   const keepRound = (id: string, round?: SavedRound) => change(id, game => ({ ...game, round }));
   return {
     of, keepRound, refresh,
+    hasUnkept: () => Object.keys(visit).length > 0,
     keepProgress(id: string, progress: string) {
       if (isText(progress, hasLevelProgress(id) ? Infinity : LONGEST.progress)) {
         change(id, game => ({ ...game, progress: mergeProgress(id, game.progress, progress) }));

@@ -5,7 +5,7 @@ type GameEntry = 'cube' | 'echecs' | 'degringolade' | 'degringolade.choices' | '
   | 'petit-saut' | 'petit-saut.2' | 'petit-saut.2.spare' | 'poudre-d-escampette';
 type ProfileEntry = GridEntry | TileEntry | GameEntry
   | 'saved' | 'levels' | 'results' | 'result-stars' | 'learning' | 'opinions' | 'ratings' | 'catalogue' | 'age' | 'voice' | 'place';
-type DeviceEntry = 'language' | 'sound' | `image.${string}` | 'view' | '3d-quality' | 'reloaded' | 'account' | 'voice-playback';
+type DeviceEntry = 'language' | 'sound' | `image.${string}` | 'view' | '3d-quality' | 'reloaded' | 'account' | 'voice-playback' | 'play-count';
 
 export const slotPattern = /^[0-9a-f]{32}$/;
 export const slotPrefix = 'stp-games.slot.';

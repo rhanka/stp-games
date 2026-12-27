@@ -262,7 +262,7 @@ test('every added space enforces and follows the original space’s parent setti
     const { learning, STORAGE_KEY: childKey } = await import('../shell/learning/store');
     children.push({ learning, window });
     expect(learning.state.value.settings).toMatchObject({ code: '2468', perDay: 15 });
-    expect(closureOf(learning.state.value, card, now)).toBeNull();
+    expect(closureOf(learning.state.value, card, now)?.reason ?? null).toBe(children.length === 1 ? null : 'game');
     learning.set({ code: null });
     learning.limit(limits => ({ ...limits, settings: { ...limits.settings, on: false } }));
     learning.limit(limits => play(limits, card, 600, 0, now));
@@ -275,13 +275,80 @@ test('every added space enforces and follows the original space’s parent setti
   }
 
   parent.set({ code: '8642', on: true, perDay: 30 });
-  parent.limit(limits => ({ ...limits, settings: { ...limits.settings, games: { doublons: { perDay: 20 } } } }));
+  parent.limit(limits => ({ ...limits, settings: { ...limits.settings, games: { doublons: { perDay: 30 } } } }));
   for (const { learning, window } of children) {
     window.dispatchEvent(Object.assign(new Event('storage'), { key: STORAGE_KEY, newValue: original.localStorage.getItem(STORAGE_KEY) }));
     expect(learning.state.value.settings).toMatchObject({ code: '8642', on: true, perDay: 30 });
-    expect(learning.state.value.limits.settings.games.doublons.perDay).toBe(20);
+    expect(learning.state.value.limits.settings.games.doublons.perDay).toBe(30);
     expect(closureOf(learning.state.value, card, now)?.reason).toBe('stock');
   }
+});
+
+test('switching, erasing and playing in a second tab preserve the device counts until midnight', async () => {
+  const local: Record<string, string> = {};
+  const original = tab(local, '', true);
+  const { learning: parent, STORAGE_KEY } = await import('../shell/learning/store');
+  const { play, roomsOf, quietNow } = await import('../shell/limits/limits');
+  const { parseState, shortage } = await import('../shell/learning/minutes');
+  const now = new Date(2026, 11, 22, 23, 59, 55).getTime();
+  const card = { id: 'kart', energy: 'very-lively', title: 'Kart', summary: '', learning: '', players: 1 } as const;
+  const reward = { type: 'round-end', gameId: 'a', startedAt: 0, endedAt: 1, activeSeconds: 60, actedSeconds: 10,
+    outcome: { result: 'won', message: '' } } as const;
+  parent.set({ on: true, perRound: 20, perDay: 15 });
+  parent.limit(limits => ({ ...limits, settings: { ...limits.settings, on: true, bed: null, goVery: 10, very: 10 } }));
+  parent.earn(reward);
+  expect(parent.use(300, now)).toBe(0);
+  parent.limit(limits => play(limits, card, 300, 0, now));
+
+  const { profileSpaces } = await import('./profileSpaces');
+  const api = profileSpaces(() => {}, () => {});
+  const first = api.create(), second = api.create();
+  api.switch(first);
+  expect(original.sessionStorage.getItem('stp-games.active-slot')).toBe(first);
+  const open = async (id: string) => {
+    vi.resetModules();
+    const { window } = tab(local, id);
+    const { learning, STORAGE_KEY } = await import('../shell/learning/store');
+    return { learning, window, detail: () => parseState(local[STORAGE_KEY] ?? null) };
+  };
+  const a = await open(first), b = await open(second);
+  for (const { learning, detail } of [a, b]) {
+    expect(learning.state.value.used).toBe(300);
+    expect(learning.state.value.limits.today.used.kart).toBe(300);
+    expect(detail().used).toBe(0);
+    learning.earn(reward);
+  }
+  for (const { learning, detail } of [a, b]) {
+    expect(learning.use(300, now)).toBe(0);
+    learning.limit(limits => play(limits, card, 150, 0, now));
+    expect(detail().used).toBe(300);
+    expect(detail().limits.today.used.kart).toBe(150);
+  }
+  expect(a.learning.answer(false, now)).toBe('wrong');
+  const key = 'stp-games.play-count';
+  const notify = (to: EventTarget) => to.dispatchEvent(Object.assign(new Event('storage'), { key, newValue: local[key] }));
+  notify(b.window);
+  expect(b.learning.state.value.errors).toBe(1);
+  b.learning.erase();
+  expect(b.detail().limits.today.used).toEqual({});
+  expect(b.learning.answer(true, now + 4999)).toBe('wait');
+  expect(shortage(b.learning.state.value, now)).toBe('day');
+  expect(quietNow(b.learning.state.value.limits, 0, now)?.reason).toBe('break');
+  api.remove(first);
+  notify(original.window);
+  expect(parent.state.value.used).toBe(900);
+  expect(parseState(local[STORAGE_KEY]).used).toBe(300);
+  expect(parent.state.value.limits.today.used.kart).toBe(600);
+
+  const regular = await open('');
+  expect(shortage(regular.learning.state.value, now)).toBe('day');
+  const midnight = now + 5000;
+  expect(b.learning.answer(true, midnight)).toBe('open');
+  expect(roomsOf(b.learning.state.value.limits, card, 0, midnight).find(room => room.reason === 'game')?.left).toBe(600);
+  expect(quietNow(b.learning.state.value.limits, 0, midnight)?.reason).toBe('break');
+  b.learning.earn(reward);
+  expect(b.learning.use(60, midnight)).toBe(0);
+  expect(b.learning.state.value.used).toBe(60);
 });
 
 test('the device’s draft and adult state stay in the original space', async () => {
@@ -320,6 +387,36 @@ test('the debug switch lets the mounted game save before unmount and reload', as
   profileSpaces.switch(profileSpaces.create());
   expect(saved.of('le-creneau').round?.position).toBe('last move');
   expect(close).toHaveBeenCalledBefore(reload);
+});
+
+test.each(['refuses', 'forgets'])('a failed round save stays in the current space and reports that storage %s it', async (failure) => {
+  const { window, localStorage, sessionStorage, reload } = tab({}, '', true);
+  const alert = vi.fn();
+  Object.assign(window, { alert });
+  const { openProfileDebug } = await import('./profileSpaces');
+  const { followSaved, saved, STORAGE_KEY } = await import('../shell/saved');
+  const set = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    if (key !== STORAGE_KEY) return set(key, value);
+    if (failure === 'refuses') throw new Error('full');
+  };
+  const active = round();
+  const stop = followSaved(active, 'le-creneau', saved, () => 1);
+  window.addEventListener('pagehide', () => { active.saves.value = 'unsaved move'; });
+  const close = vi.fn();
+  openProfileDebug(close);
+  const { profileSpaces } = window as typeof window & { profileSpaces: ReturnType<typeof import('./profileSpaces').profileSpaces> };
+  const next = profileSpaces.create();
+  try {
+    expect(() => profileSpaces.switch(next)).toThrow();
+    expect(alert).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('stp-games.active-slot')).toBeNull();
+    expect(saved.of('le-creneau').round?.position).toBe('unsaved move');
+  } finally {
+    stop();
+  }
 });
 
 test('a tab receiving removal clears its session entries and leaves the removed slot', async () => {

@@ -143,6 +143,16 @@ export function onDay(state: LearningState, now: number): LearningState {
 
 const roomToday = ({ settings, used }: LearningState) => Math.max(settings.perDay * MINUTE - used, 0);
 
+/** Counts seconds paid from the stock, also on any later days retained after a clock change. */
+export function countUse(state: LearningState, earned: number, now: number): LearningState {
+  const today = onDay(state, now);
+  return {
+    ...today,
+    used: today.used + earned,
+    later: today.later.map((count) => ({ ...count, used: count.used + earned })),
+  };
+}
+
 /** Seconds of other games that can be played now. */
 export function secondsLeft(state: LearningState, now: number): number {
   const today = onDay(state, now);
@@ -174,12 +184,9 @@ export function use(state: LearningState, seconds: number, now: number): { state
   if (given + earned === 0) return { state, missing };
   return {
     state: {
-      ...today,
+      ...countUse(today, earned, now),
       gift: today.gift - given,
       balance: today.balance - earned,
-      used: today.used + earned,
-      // Played while the clock is behind these days: it counts for them too.
-      later: today.later.map((count) => ({ ...count, used: count.used + earned })),
     },
     missing,
   };

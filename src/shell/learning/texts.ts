@@ -69,6 +69,7 @@ const fr = {
   settings: {
     title: 'Réglages des parents',
     intro: 'Deux aides, chacune utilisable seule : le mode éducatif, et des limites de temps pour les jeux toniques.',
+    deviceSpace: 'Pour modifier les réglages des parents, revenez à l’espace par défaut de cet appareil.',
     mode: 'Mode éducatif',
     modeIntro: 'Le mode éducatif laisse les jeux éducatifs toujours ouverts. Les autres jeux utilisent des minutes, gagnées en jouant aux jeux éducatifs ou données par un adulte.',
     question: 'Pour ouvrir les réglages',
@@ -169,6 +170,7 @@ const en: LearningTexts = {
   settings: {
     title: 'Parent settings',
     intro: 'Two kinds of help. Each one works on its own: the educational mode, and time limits for the lively games.',
+    deviceSpace: 'To change parent settings, return to the default space on this device.',
     mode: 'Educational mode',
     modeIntro: 'The educational mode keeps the educational games always open. The other games use minutes, earned by playing educational games or given by an adult.',
     question: 'To open the settings',

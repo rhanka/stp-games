@@ -2,10 +2,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  isBinaryExpression, isCallExpression, isComputedPropertyName, isElementAccessExpression,
+  isBinaryExpression, isBindingElement, isCallExpression, isComputedPropertyName, isElementAccessExpression,
   isIdentifier, isImportDeclaration, isImportSpecifier, isLiteralTypeNode, isNoSubstitutionTemplateLiteral,
-  isParenthesizedExpression, isPropertyAccessExpression, isStringLiteral, isTemplateExpression,
-  isTypeAliasDeclaration, isUnionTypeNode, SyntaxKind, type Node, type SourceFile,
+  isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isStringLiteral, isTemplateExpression,
+  isTypeAliasDeclaration, isUnionTypeNode, isVariableDeclaration, NodeFlags, SyntaxKind, type Node, type SourceFile,
 } from 'typescript/ast';
 import { API } from 'typescript/sync';
 import { expect, test } from 'vitest';
@@ -32,22 +32,40 @@ function parse<T>(api: API, file: string, code: string, inspect: (tree: SourceFi
   }
 }
 
-function literal(node?: Node): string | undefined {
+type Constants = ReadonlyMap<string, Node>;
+
+function literal(node?: Node, constants?: Constants, seen = new Set<string>()): string | undefined {
   if (!node) return;
   if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (isParenthesizedExpression(node)) return literal(node.expression);
+  if (isIdentifier(node) && !seen.has(node.text)) {
+    return literal(constants?.get(node.text), constants, new Set([...seen, node.text]));
+  }
+  if (isParenthesizedExpression(node)) return literal(node.expression, constants, seen);
   if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.PlusToken) {
-    const left = literal(node.left), right = literal(node.right);
+    const left = literal(node.left, constants, seen), right = literal(node.right, constants, seen);
     if (left !== undefined && right !== undefined) return left + right;
+  }
+  if (isTemplateExpression(node)) {
+    let text = node.head.text;
+    for (const { expression, literal: tail } of node.templateSpans) {
+      const part = literal(expression, constants, seen);
+      if (part === undefined) return;
+      text += part + tail.text;
+    }
+    return text;
   }
   return undefined;
 }
 
-function name(node: Node): string | undefined {
+function name(node: Node | undefined, constants?: Constants): string | undefined {
+  if (!node) return;
   if (isIdentifier(node)) return node.text;
   if (isPropertyAccessExpression(node)) return node.name.text;
-  if (isElementAccessExpression(node)) return literal(node.argumentExpression);
-  if (isComputedPropertyName(node)) return literal(node.expression);
+  if (isPropertyAssignment(node)) return name(node.name, constants);
+  if (isBindingElement(node)) return name(node.propertyName, constants);
+  if (isElementAccessExpression(node)) return literal(node.argumentExpression, constants);
+  if (isComputedPropertyName(node)) return literal(node.expression, constants);
+  if (isStringLiteral(node)) return node.text;
   return undefined;
 }
 
@@ -69,23 +87,37 @@ function inspect(file: string, tree: SourceFile, grids: string[] = [], tiles: st
   const faults = new Set<string>();
   const keys = new Set<string>();
   const aliases = new Map<string, string>();
+  const constants = new Map<string, Node>();
   walk(tree, node => {
     if (isImportSpecifier(node) && node.propertyName) aliases.set(node.name.text, node.propertyName.text);
+    if (isVariableDeclaration(node) && node.parent.flags & NodeFlags.Const && isIdentifier(node.name) && node.initializer) {
+      constants.set(node.name.text, node.initializer);
+    }
   });
-  const original = (id = '') => aliases.get(id) ?? id;
+  const original = (id = '') => {
+    const seen = new Set<string>();
+    while (!seen.has(id)) {
+      seen.add(id);
+      const value = constants.get(id);
+      const next = aliases.get(id) ?? (value && name(value, constants));
+      if (!next) break;
+      id = next;
+    }
+    return id;
+  };
   walk(tree, node => {
-    const member = original(name(node));
+    const member = original(isStringLiteral(node) ? undefined : name(node, constants));
     if (file !== 'src/shell/testPage.ts' && browserNames.has(member)) faults.add('direct browser storage: ' + member);
     if (cacheNames.has(member) && !siteCaches.has(file)) faults.add('Cache API outside the site-file cache: ' + member);
     if ((member === 'localStore' || member === 'tabStore') && !deviceStores.get(file)?.includes(member)) {
       faults.add('device storage outside its owners: ' + member);
     }
-    const text = isTemplateExpression(node) ? node.head.text : literal(node);
+    const text = literal(node, constants) ?? (isTemplateExpression(node) ? node.head.text : undefined);
     if (text?.startsWith('stp-games.')) faults.add('raw entry name: ' + text);
     if (!isCallExpression(node)) return;
-    const called = original(name(node.expression));
+    const called = original(name(node.expression, constants));
     const [argument] = node.arguments;
-    const entry = literal(argument);
+    const entry = literal(argument, constants);
     if (itemMethods.has(called) && entry !== undefined && !entry.startsWith('stp-games.')) faults.add('raw storage key: ' + entry);
     if (!keyFactories.has(called)) return;
     if (entry !== undefined) {
@@ -194,6 +226,10 @@ test('storage entries have one owner and production code uses the approved stora
 test.each([
   ['src/shell/language.ts', 'localStore().setItem("stp-games.x", "value")', 'raw entry name: stp-games.x'],
   ['src/other.ts', "window['local' + 'Storage'].clear()", 'direct browser storage: localStorage'],
+  ['src/other.ts', "const part = 'Storage'; const key = `local${part}`; window[key].clear()", 'direct browser storage: localStorage'],
+  ['src/other.ts', "window[`local${'Storage'}`].clear()", 'direct browser storage: localStorage'],
+  ['src/other.ts', "const {'localStorage': s} = window; s.clear()", 'direct browser storage: localStorage'],
+  ['src/other.ts', "const wrapped = {'localStorage': s}", 'direct browser storage: localStorage'],
   ['src/other.ts', "const mime = 'image/*'; window.localStorage.clear(); /* end */", 'direct browser storage: localStorage'],
   ['src/other.ts', 'localStore().clear()', 'device storage outside its owners: localStore'],
   ['src/other.ts', "await (await caches.open('player')).put(path, response)", 'Cache API outside the site-file cache: caches'],
@@ -214,7 +250,7 @@ test.each([
   try {
     const second = 'src/other.ts';
     const keys = parse(api, second,
-      "import { profileKey as key } from './core/storage'; const duplicate = key('" + entry + "');",
+      "import { profileKey as key } from './core/storage'; const k = key; const duplicate = k('" + entry + "');",
       tree => inspect(second, tree).keys);
     const claims = new Map([[owner, new Set([entry])], [second, keys]]);
     expect(duplicateOwners(ownersOf(claims))).toEqual([[entry, [owner, second]]]);

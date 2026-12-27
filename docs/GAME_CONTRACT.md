@@ -262,12 +262,14 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 | Profile, local, grid games | `le-code-des-coquillages`, `les-bassins`, `les-toits-en-vue`, `tableau-cache`, `un-chat-par-jardin`, `une-cabane-par-arbre` |
 | Profile, local, tile games | `bloc-qui-roule`, `bonne-nuit-la-maison`, `caisses-au-quai`, `dernier-pion`, `la-barque-coincee`, `sur-la-glace` |
 | Profile, session | `place` (catalogue search, filters and scroll in this tab) |
-| Device, local | `language`, `sound`, `image.<game>`, `view`, `3d-quality`, `account`, `voice-playback`, `slot.<id>` (slot marker) |
+| Device, local | `language`, `sound`, `image.<game>`, `view`, `3d-quality`, `account`, `voice-playback`, `slot.<id>` (slot marker), `play-count` |
 | Device, session | `reloaded`, `active-slot` (debug selection in this tab) |
 
 The original space uses the release's names and byte formats. An added space prefixes its profile entry names with `stp-games.slot.<id>.`, where the ID is random. The selection stays in the tab and is read once per document. A switch asks the old document to save as on `pagehide`, closes the round and reloads the same address with the route intact. Other tabs keep their selection, and listeners on profile entries match the names for their own slot. Removal drops the slot marker before deleting that slot's entries. Each open debug tab can clear its own session entries when it sees the marker disappear.
 
-The original `learning` entry holds the parent's code, educational mode settings and time-limit settings for the device. Added spaces read these settings from the original entry and keep their own progress and play counts. The `account` entry is available only in the original space, and the account and opinions screens are turned off.
+The original `learning` entry holds the parent's code, educational mode settings and time-limit settings for the device. Adding a space starts `play-count` with the original space's counters. All tabs then share the daily counts, breaks and wait after wrong codes, including tabs at the ordinary address. Each `learning` entry keeps the profile's own play history, stock, gifts and educational progress. Erasing a profile leaves the device counts in place. The account panel is available in the original space. Added spaces have neither account access nor an opinions panel.
+
+The storage test checks source syntax, including static strings and simple `const` aliases within a file. It does not resolve computed values from function calls, mutations, alias chains through objects or imports from other files, or code constructed at runtime. Review those cases when touching storage.
 
 At `?debug=spaces`, the lazy module exposes `window.profileSpaces` with `current`, `list()`, `create()`, `switch(id)` and `remove(id)`. The empty ID denotes the original space. An added slot can be removed. The selection is ignored at ordinary addresses.
 

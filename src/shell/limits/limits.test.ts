@@ -2,10 +2,12 @@ import { expect, it } from 'vitest';
 import type { GameMeta } from '../../core/contract';
 import type { Energy } from '../../core/energy';
 import { dayOf, timeOf } from '../learning/values';
+import { chooseGame, presetOf } from './fields';
 import {
-  CHOICES, chooseGame, gameLimit, isLong, lastDays, levelOf, LIMIT_DEFAULTS, onDay, parseLimits, play, playedToday, PRESETS, presetOf, quietNow,
+  CHOICES, gameLimit, isLong, levelOf, LIMIT_DEFAULTS, onDay, parseLimits, play, PRESETS, quietNow,
   roomsOf, usesGift, type Amount, type LimitReason, type LimitSettings, type LimitState,
 } from './limits';
+import { lastDays, playedToday } from './reports';
 
 const at = (hours: number, minutes = 0, day = 22) => new Date(2026, 11, day, hours, minutes).getTime();
 const NOON = at(12);

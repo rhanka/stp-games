@@ -111,7 +111,7 @@ function parseAmount(name: Amount, value: unknown): number | null {
   return CHOICES[name].find((choice) => choice === value) ?? LIMIT_DEFAULTS.settings[name];
 }
 
-function parseGame(value: unknown): GameChoice {
+export function parseGame(value: unknown): GameChoice {
   const { energy, perDay } = record(value);
   const level = ENERGIES.find((known) => known === energy);
   const minutes = perDay === null ? null : DAILY.find((choice) => choice === perDay);
@@ -158,11 +158,6 @@ export function parseLimits(value: unknown): LimitState {
   };
 }
 
-/** The ready choice that has exactly these amounts, or null for amounts chosen one by one. */
-export const presetOf = (amounts: Amounts): Preset | null =>
-  (Object.keys(PRESETS) as Preset[]).find((name) =>
-    Object.entries(PRESETS[name]).every(([amount, value]) => amounts[amount as Amount] === value)) ?? null;
-
 export const levelOf = ({ games }: LimitSettings, meta: CardMeta): Energy => games[meta.id]?.energy ?? energyOf(meta);
 
 /** Minutes a day for each game of this level, or null. */
@@ -174,13 +169,6 @@ const goLimit = ({ goVery, goLively }: LimitSettings, energy: Energy) => ({ calm
 export function gameLimit(settings: LimitSettings, meta: CardMeta): number | null {
   const own = settings.games[meta.id]?.perDay;
   return own === undefined ? levelLimit(settings, levelOf(settings, meta)) : own;
-}
-
-/** Changes what was decided for one game. An undefined field goes back to the game or to its level. */
-export function chooseGame(settings: LimitSettings, id: string, part: GameChoice): LimitSettings {
-  const { [id]: before, ...others } = settings.games;
-  const choice = parseGame({ ...before, ...part });
-  return { ...settings, games: Object.keys(choice).length > 0 ? { ...others, [id]: choice } : others };
 }
 
 const plus = (times: Times, id: string, seconds: number): Times => (seconds > 0 ? { ...times, [id]: (times[id] ?? 0) + seconds } : times);
@@ -308,27 +296,3 @@ export function quietNow(state: LimitState, gift: number, now: number): { reason
 const LONG = 30;
 export const isLong = (state: LimitState, now: number) =>
   state.settings.on && !isRested(state, state.long, now) && state.long.seconds >= LONG * MINUTE;
-
-export interface DayView {
-  /** Noon of that day, in milliseconds. */
-  readonly time: number;
-  readonly total: number;
-  /** Seconds by game, the most played first. */
-  readonly games: readonly (readonly [string, number])[];
-}
-
-const playedOn = ({ used, given }: PlayDay) => Object.entries(given).reduce((times, [id, seconds]) => plus(times, id, seconds), used);
-
-/** Seconds played today by game, with the gifts. */
-export const playedToday = (state: LimitState, now: number): Times => playedOn(onDay(state, now).today);
-
-/** The last seven days, today first. */
-export function lastDays(state: LimitState, now: number): DayView[] {
-  const { today, past } = onDay(state, now);
-  return Array.from({ length: 7 }, (_, index) => {
-    const time = timeOf(now, 12 * 60, -index);
-    const found = [today, ...past].find(({ day }) => day === dayOf(time));
-    const games = Object.entries(found ? playedOn(found) : {}).filter(([, seconds]) => seconds > 0).sort(([, a], [, b]) => b - a);
-    return { time, games, total: games.reduce((sum, [, seconds]) => sum + seconds, 0) };
-  });
-}

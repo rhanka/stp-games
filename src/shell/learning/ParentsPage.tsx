@@ -1,5 +1,6 @@
 import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { slot } from '../../core/storage';
 import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
 import { useHold } from '../hold';
@@ -34,7 +35,7 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
       <h1 ref={title} tabIndex={-1}>{texts.title}</h1>
       <LanguageChoice />
       <p class="lead">{texts.intro}</p>
-      {open ? <SettingsPanel back={view === 'back'} onAdjust={() => setView('adjust')} /> : (
+      {slot ? <p role="status">{texts.deviceSpace}</p> : open ? <SettingsPanel back={view === 'back'} onAdjust={() => setView('adjust')} /> : (
         <>
           <h2>{texts.question}</h2>
           <Unlock onUnlock={() => setOpen(true)} />
