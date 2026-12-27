@@ -3,6 +3,7 @@
 import { vi } from 'vitest';
 import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, STEP, tap as touch } from '../src/core/testing';
+import { frameClock } from './frameClock';
 import type { Happening } from './pace';
 import type { Direction, FullRound, PlayFullRound } from './play';
 import { playUntilEnd, RoundEnded } from './touch';
@@ -49,8 +50,9 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   let game: GameInstance | undefined;
   const options: Record<string, string> = Object.fromEntries((meta.options ?? []).map(({ id, default: value }) => [id, value]));
   let touches = 0;
+  let held = false;
   const start = Date.now();
-  const sleep = (milliseconds: number) => {
+  const pass = (milliseconds: number) => {
     const from = played();
     vi.setSystemTime(Date.now() + milliseconds);
     if (!game) return;
@@ -58,6 +60,12 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
       advance(game, STEP);
       look(from + step * STEP);
     }
+  };
+  // Scripted frames advance the game explicitly while the clock is held.
+  const sleep = (milliseconds: number) => { if (!held) pass(milliseconds); };
+  const holdFrames = (): ReturnType<typeof frameClock> => {
+    held = true;
+    return { advance: pass, restore: () => { held = false; } };
   };
   /** What the page would note: see roundClock. */
   const happened: Happening[] = [];
@@ -82,7 +90,14 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
       },
       getByText: (text: string) => ({ first: () => element(() => (game!.outcome.value?.message.includes(text) ? text : null)) }),
       waitForTimeout: async (milliseconds: number) => sleep(milliseconds),
-      evaluateHandle: async () => ({ evaluate: async (read: (told: { seconds: number; happened: Happening[] }) => unknown) => read({ seconds: played(), happened }) }),
+      evaluateHandle: async (make: unknown) => {
+        const clock = make === frameClock ? holdFrames() : undefined;
+        return {
+          evaluate: async (read: (value: ReturnType<typeof frameClock> | { seconds: number; happened: Happening[] }, arg: unknown) => unknown, arg?: unknown) =>
+            read(clock ?? { seconds: played(), happened }, arg),
+          dispose: async () => {},
+        };
+      },
     },
     status: element(() => game!.status.value),
     choose: async (label: string) => {

@@ -4,10 +4,12 @@
 // the finger is still down and once it has left.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { type Action, type GameModule, type InputEvent, showsScene } from '../src/core/contract';
+import { resolveOptions } from '../src/core/options';
 import { withParts } from '../src/core/parts';
 import { createRandom } from '../src/core/random';
 import { createSession } from '../src/core/session';
 import { createRecordingRenderer, createTestContext, STEP } from '../src/core/testing';
+import { dailySeed, encodeSave, gridTopo, LEVELS, type EdgeState, type LevelId } from '../src/games/la-cloture-du-pre/rules';
 import { INSTANCE_FLOATS } from '../src/gl3d/scene';
 import { RecordingRenderer3D } from '../src/gl3d/testing';
 import { tested } from './catalogue';
@@ -25,7 +27,7 @@ const WAITS = [[0, 0, 0, 0, 0.1], [0, 0, 0, 0.05, 0.3, 1, 3]] as const;
  * Chance alone does not bring these rounds to their end. Their end was read in the code; À sa place !, Dix par boîte and Écris, et hop ! play it in
  * their own tests.
  */
-const NO_END_BY_CHANCE = ['a-sa-place', 'alunissage', 'avis-de-beau-temps', 'bac-endormi', 'balance-du-marche', 'bocaux-de-sable', 'bond-par-bond', 'bonne-nuit-la-maison', 'chacun-sa-part', 'dames', 'dix-par-boite', 'doublons', 'echecs', 'echo', 'ecris-et-hop', 'en-orbite', 'enclos-a-calcul', 'gare-en-retard', 'grand-ressort', 'jardin-des-nombres', 'la-barque-coincee', 'la-cloture-du-pre', 'la-corde-a-sauter', 'la-foire-aux-noisettes', 'la-percee', 'la-suite-en-chemin', 'le-code-des-coquillages', 'le-creneau', 'le-grand-demenagement', 'le-message-code', 'le-morpion-gigogne', 'le-palet-glissant', 'le-roi-s-echappe', 'les-bassins', 'les-collines', 'les-quatre-escaliers', 'les-toits-en-vue', 'les-veilleuses', 'mahjong', 'mare', 'moulin', 'ponts-et-ilots', 'pris-en-sandwich', 'pyramide-de-treize', 'quatre-cases-libres', 'quatre-familles-de-mots', 'rayon-de-lune', 'renard', 'six-nombres', 'solitaire', 'station-muette', 'sudoku', 'tableau-cache', 'taquin', 'theatre-des-ombres', 'trois-qui-vont-ensemble', 'un-chat-par-jardin', 'une-cabane-par-arbre', 'vu-d-en-haut'];
+const NO_END_BY_CHANCE = ['a-sa-place', 'alunissage', 'avis-de-beau-temps', 'bac-endormi', 'balance-du-marche', 'bocaux-de-sable', 'bond-par-bond', 'bonne-nuit-la-maison', 'chacun-sa-part', 'dames', 'dix-par-boite', 'doublons', 'echecs', 'echo', 'ecris-et-hop', 'en-orbite', 'enclos-a-calcul', 'gare-en-retard', 'grand-ressort', 'jardin-des-nombres', 'la-barque-coincee', 'la-cloture-du-pre', 'la-corde-a-sauter', 'la-foire-aux-noisettes', 'la-percee', 'la-suite-en-chemin', 'le-code-des-coquillages', 'le-creneau', 'le-grand-demenagement', 'le-message-code', 'le-morpion-gigogne', 'le-palet-glissant', 'le-roi-s-echappe', 'les-bassins', 'les-collines', 'les-quatre-escaliers', 'les-toits-en-vue', 'les-veilleuses', 'mahjong', 'mare', 'moulin', 'ponts-et-ilots', 'pris-en-sandwich', 'pyramide-de-treize', 'quatre-cases-libres', 'quatre-familles-de-mots', 'rayon-de-lune', 'renard', 'six-nombres', 'solitaire', 'station-muette', 'sudoku', 'tableau-cache', 'tape-en-rythme', 'taquin', 'theatre-des-ombres', 'trois-qui-vont-ensemble', 'un-chat-par-jardin', 'une-cabane-par-arbre', 'vu-d-en-haut'];
 
 /** The rounds of the games in 3D are long to compute, and two workers share the processor. */
 const TIME = 60_000;
@@ -67,11 +69,11 @@ class Scenery extends RecordingRenderer3D {
   }
 }
 
-function open(module: GameModule, seed: number, options: Record<string, string>) {
+function open(module: GameModule, seed: number, options: Record<string, string>, prepared?: string) {
   const session = createSession(module, { seed: () => seed });
   const r = createRecordingRenderer(module.meta.view);
   const r3 = new Scenery(module.meta.view);
-  session.start(options);
+  session.start(options, prepared);
   const game = () => {
     const state = session.state.peek();
     return 'game' in state ? state.game : null;
@@ -131,8 +133,9 @@ function chance(module: GameModule, seed: number) {
  */
 function play(module: GameModule, seed: number, options: Record<string, string>) {
   const { random, pick, place, waits } = chance(module, seed);
-  const round = open(module, seed, options);
-  const twin = module.meta.hands === 'one' ? open(module, seed, options) : null;
+  const prepared = prepareMeadow(module, seed, options);
+  const round = open(module, seed, options, prepared);
+  const twin = module.meta.hands === 'one' ? open(module, seed, options, prepared) : null;
   let acted: string | null = null;
   for (let i = 0; i < GESTURES && round.phase === 'playing' && !acted; i++) {
     let at = place();
@@ -183,6 +186,19 @@ function play(module: GameModule, seed: number, options: Record<string, string>)
   round.stop();
   twin?.stop();
   return { phase, acted };
+}
+
+/** Start both meadows at the first puzzle, whose preparation otherwise depends on wall time. */
+function prepareMeadow(module: GameModule, seed: number, options: Record<string, string>): string | undefined {
+  if (module.meta.id !== 'la-cloture-du-pre') return undefined;
+  const chosen = resolveOptions(module.meta, options);
+  const level = chosen.niveau as LevelId;
+  const mode = chosen.partie === 'jour' ? 'jour' : 'libre';
+  return encodeSave({
+    level, mode, seed: mode === 'jour' ? dailySeed() : Math.floor(createRandom(seed)() * 0x7ffffffe) + 1,
+    puzzleIndex: 0, elapsedMs: 0, hintsUsed: 0, starsSum: 0,
+    edges: new Array<EdgeState>(gridTopo(LEVELS[level].size).numEdges).fill(0), history: [],
+  });
 }
 
 /**

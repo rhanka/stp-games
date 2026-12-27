@@ -79,6 +79,8 @@ const ROOMS = {
   carPark: ['le-creneau'],
   /** stone blocks and three drafting screens in a carver's workshop */
   atelier3d: ['vu-d-en-haut'],
+  /** a luthier's workbench with two resonant pads */
+  luthier3d: ['tape-en-rythme'],
   /** Sand markings and glass are checked in bocaux-de-sable/view3d.test.ts. */
   jars: ['bocaux-de-sable'],
   /** Things made of toys: src/gl3d/toys/toys.test.ts measures them. */
