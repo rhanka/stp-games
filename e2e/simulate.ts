@@ -3,6 +3,8 @@
 import { vi } from 'vitest';
 import type { GameInstance, GameModule } from '../src/core/contract';
 import { advance, createTestContext, STEP, tap as touch } from '../src/core/testing';
+import { fr } from '../src/shell/roundTexts';
+import { isLevelLadder, nextRung } from '../src/shell/rungs';
 import { frameClock } from './frameClock';
 import type { Happening } from './pace';
 import type { Direction, FullRound, PlayFullRound } from './play';
@@ -81,7 +83,14 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   const played = () => (Date.now() - start) / 1000;
   const round = {
     page: {
-      getByRole: (_role: string, { name }: { name: string }) => element(() => (ended() && name === (lost ? 'Pas cette fois' : 'Gagné !') ? name : null)),
+      getByRole: (role: string, { name }: { name: string }) => element(() => {
+        if (!ended()) return null;
+        if (role === 'heading') return name === (lost ? fr.lost : fr.won) ? name : null;
+        const chapter = game!.chapter?.value;
+        if (lost || game!.outcome.value?.result !== 'won' || !chapter || !isLevelLadder(meta, options)) return null;
+        if (role === 'region' && name === fr.rungWon(chapter.count)) return name;
+        return role === 'button' && name === fr.nextLevel && nextRung(meta, options) ? name : null;
+      }),
       locator: (selector: string) => {
         const chapter = game!.chapter?.value;
         if (selector === '.g-capsule-name') return element(() => (chapter ? `${chapter.name} ${chapter.count}` : meta.title));

@@ -87,10 +87,10 @@ function Character({ kind, index }: { kind: Characters; index: number }) {
 }
 
 /** The first choice of a game: three characters standing in its place, or slabs one under the other. */
-export function LevelChoice({ characters, plan, ...props }: Omit<ChoiceProps, 'option'> & { characters: Characters; plan: StartPlan }) {
+export function LevelChoice({ characters, plan, beyond = null, ...props }: Omit<ChoiceProps, 'option'> & { characters: Characters; plan: StartPlan; beyond?: number | null }) {
   const { level: option, pawns, ranked, waiting } = plan;
   if (!option) return null;
-  if (!pawns) return <Slabs option={option} waiting={waiting} {...props} />;
+  if (!pawns) return <Slabs option={option} waiting={waiting} beyond={beyond} {...props} />;
   return (
     <fieldset class="g-level" disabled={waiting}>
       <legend>{waiting ? texts.eachInTurn : option.label}</legend>
@@ -109,8 +109,11 @@ export function LevelChoice({ characters, plan, ...props }: Omit<ChoiceProps, 'o
   );
 }
 
-function Slabs({ option, waiting, ...props }: ChoiceProps & { waiting: boolean }) {
+function Slabs({ option, waiting, beyond, ...props }: ChoiceProps & { waiting: boolean; beyond: number | null }) {
   const lines = option.rungs ? 'g-slabs g-many g-ladder' : option.choices.length > 4 ? 'g-slabs g-many' : 'g-slabs';
+  const currentNum = Number(props.value);
+  const inBeyond = option.beyond === true && /^[1-9]\d*$/.test(props.value) && currentNum > option.choices.length;
+  const nextValue = inBeyond ? props.value : beyond !== null ? String(beyond) : null;
   return (
     <fieldset class={lines} disabled={waiting}>
       <legend>{waiting ? texts.eachInTurn : option.label}</legend>
@@ -120,6 +123,12 @@ function Slabs({ option, waiting, ...props }: ChoiceProps & { waiting: boolean }
           <span class="g-plate"><span>{label}</span><Tick /></span>
         </label>
       ))}
+      {beyond !== null && nextValue !== null && (
+        <label key="suite" class="g-choice g-suite">
+          <Radio option={option} choice={nextValue} {...props} />
+          <span class="g-plate"><span>{texts.suite} ({nextValue})</span><Tick /></span>
+        </label>
+      )}
     </fieldset>
   );
 }

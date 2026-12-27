@@ -12,7 +12,7 @@ import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
 import { ImageSetting } from './ImageSetting';
 import { learning } from './learning/store';
-import { exhibit } from './loadRest';
+import { exhibit, winBar } from './loadRest';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
 import { closureOf } from './limits/closure';
@@ -52,7 +52,13 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
-  const form = useMemo(() => createStartForm(meta, chosenAge.peek(), saved.of(meta.id).round?.options), [meta]);
+  // The numbered game opens only once its level controls are ready.
+  const levels = useMemo(() => winBar.peek(), [module]);
+  const form = useMemo(() => {
+    const kept = saved.of(meta.id);
+    const age = chosenAge.peek();
+    return createStartForm(meta, age, kept.round?.options, undefined, levels?.initialLevel(module, kept, age));
+  }, [meta, levels]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
   const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, hold: sound.hold, beat: sound.beat, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);
@@ -63,7 +69,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
-  const { round, progress = '' } = saved.of(meta.id);
+  const kept = saved.of(meta.id);
+  const { round, progress = '' } = kept;
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
     const voice = (spoken.current = module.voice?.create({ id: meta.id, start: module.voice.start, session, allowed: speaks, lower: sound.lower }) ?? null);
@@ -177,6 +184,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     // Those of the round: a saved one can have others than the form.
     const own = session.options();
     const rank = levelRank(meta, own);
+    const WinBar = state.phase === 'ended' && state.outcome.result === 'won' && levels?.isLevelLadder(meta, own) ? levels.LevelWinBar : null;
     return (
       <PlayScreen
         meta={played}
@@ -185,6 +193,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         voice={spoken.current}
         minutes={rules.minutes}
         rank={rank}
+        levelWin={WinBar && rank && (
+          <WinBar key={session.round()} module={module} meta={played} session={session} minutes={rules.minutes}
+            label={state.game.chapter?.value.count ?? rank.label} choose={form.choose} />
+        )}
         onEasier={() => {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
           session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
@@ -214,6 +226,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }
 
   const plan = planStart(meta, options);
+  const beyond = levels?.beyondLevel(module, kept, options);
   const spec = meta.showcase;
   const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
   const settingsRows = Showcase && spec
@@ -253,7 +266,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         >
           {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
             <>
-              <LevelChoice characters={charactersOf(meta)} plan={plan} {...choose(plan.level)} />
+              <LevelChoice characters={charactersOf(meta)} plan={plan} beyond={beyond} {...choose(plan.level)} />
               {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
             </>
           )}
@@ -301,7 +314,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />
-        {(round || progress) && (
+        {(round || progress || (levels && !!kept.rungs?.length)) && (
           <button
             type="button"
             class="g-chip g-erase"

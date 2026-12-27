@@ -189,7 +189,7 @@ export class Driver {
     this.board = page.locator('.stage .board');
     this.pauseButton = page.getByRole('button', { name: 'Pause', exact: true });
     this.pausePanel = page.getByRole('dialog', { name: 'Pause' });
-    this.endPanel = page.locator('.end');
+    this.endPanel = page.locator('.end, .end-rung');
     this.inputs = device === 'phone'
       ? tapsOf(id, view).flatMap(([x, y], i) => [this.tapInput(x, y), ...(i % 2 ? [this.swipeInput(SWIPES[(i - 1) / 2])] : [])])
       : KEYS.map((key) => this.keyInput(key));

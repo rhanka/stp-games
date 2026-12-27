@@ -20,6 +20,7 @@ export const fr = {
   fromStart: 'Recommencer au début',
   erase: 'Effacer ma progression',
   eraseNow: 'Oui, effacer',
+  suite: 'Suite',
   failed: 'Ce jeu a rencontré un problème et la partie s’est arrêtée.',
 };
 
@@ -41,6 +42,7 @@ export const en: typeof fr = {
   fromStart: 'Start from the beginning',
   erase: 'Erase my progress',
   eraseNow: 'Yes, erase it',
+  suite: 'Continue',
   failed: 'This game had a problem and the round has stopped.',
 };
 
