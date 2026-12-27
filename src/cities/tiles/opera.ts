@@ -5,6 +5,7 @@ import { mercator, worldPoint, type Point } from './grid';
 import { at } from './streets';
 
 export const OPERA_FRONT = 'BATIMENT0000000253245873';
+export const LANDMARK_SEED = 1024;
 export const OPERA_ROOF = 'BATIMENT0000000253245869';
 const origin = worldPoint(mercator(2.3319, 48.87148));
 const cos = 0.965, sin = 0.262;
@@ -19,12 +20,13 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   const dark = theme.night ? hex(0x26324a) : hex(0x62574b);
   const shadow = theme.night ? hex(0x73506b) : hex(0x927d60);
   const enameled = theme.night ? hex(0xffb776) : hex(0x525557);
+  const masonry = () => m.use(theme.wall, theme.night ? 0 : 0.13, LANDMARK_SEED);
   const face = (paint: typeof stone, left: number, right: number, low: number, high: number, depth: number) =>
     m.face(paint, forward, point(left, low, depth), point(right, low, depth), point(right, high, depth), point(left, high, depth));
   const box = (paint: typeof stone, x: number, y: number, z: number, w: number, h: number, d: number) =>
     m.box(paint, point(x, y, z), [w, h, d], Math.atan2(sin, cos));
   m.base = point(3, 0, 10);
-  m.use(theme.wall);
+  masonry();
   for (let i = 0; i < 4; i++) {
     const edge = 16.6 - i * 1.35;
     box(dim(pale, 0.89), 3, 0.13 + i * 0.32, (edge + 7) / 2, 59.5 - i * 0.55, 0.33, edge - 7);
@@ -36,9 +38,9 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   for (let bay = -3; bay <= 3; bay++) {
     const x = center + bay * pitch;
     const radius = 2.04, spring = 5.2;
-    m.use('enamel', theme.night ? 0.55 : 0);
+    m.use('enamel', theme.night ? 0.55 : 0, LANDMARK_SEED);
     face(enameled, x - radius - 0.08, x + radius + 0.08, 1.02, 7.33, 11.19);
-    m.use(theme.wall);
+    masonry();
     for (let i = 0; i < 10; i++) {
       const corner = (i: number, r: number) => point(x + Math.cos(i * Math.PI / 10) * r, spring + Math.sin(i * Math.PI / 10) * r, 11.24);
       const a = corner(i, radius), b = corner(i + 1, radius);
@@ -51,32 +53,32 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
     }
 
     // Recessed tall windows, a gilded medallion and paired stone columns.
-    m.use('enamel', theme.night ? 1.05 : 0);
+    m.use('enamel', theme.night ? 1.05 : 0, LANDMARK_SEED);
     face(enameled, x - 2.55, x + 2.55, 10.5, 18.3, 11.18);
-    m.use('satin');
+    m.use('satin', 0, LANDMARK_SEED);
     face(shadow, x - 2.45, x + 2.45, 13.25, 13.41, 11.25);
     face(shadow, x - 0.105, x + 0.105, 10.5, 18.3, 11.25);
     for (const sign of [-1, 1]) {
       const y = 9.85;
       const column = x + sign * 2.77;
-      m.use(theme.wall);
+      masonry();
       m.turn(pale, point(column, y, 11.83), [[0.67, 0], [0.62, 0.26], [0.46, 0.42], [0.39, 7.25], [0.65, 7.85], [0.61, 8.00]], 8);
       box(stone, column, y + 8.05, 11.74, 1.39, 0.32, 1.25);
     }
-    m.use('brass', theme.night ? 0.5 : 0.06);
+    m.use('brass', theme.night ? 0.5 : 0.06, LANDMARK_SEED);
     face(gold, x - 0.5, x + 0.5, 18.4, 19.39, 11.25);
   }
   for (const sign of [-1, 1]) {
     const x = center + sign * 25.6;
-    m.use(theme.wall);
+    masonry();
     box(stone, x, 11.55, 10.55, 7.5, 21.1, 3.7);
     box(pale, x, 20.4, 11.08, 8.6, 0.74, 3.4);
     face(dark, x - 1.65, x + 1.65, 11.12, 17.5, 12.52);
-    m.use('brass', theme.night ? 0.55 : 0.06);
+    m.use('brass', theme.night ? 0.55 : 0.06, LANDMARK_SEED);
     m.turn(gold, point(x, 22.10, 10.84), [[1.75, 0], [1.25, 1.1], [1.47, 2.15], [0.62, 3.4], [0, 4.75]], 8);
   }
 
-  m.use(theme.wall);
+  masonry();
   box(pale, center, 9.13, 10.63, 57.8, 0.77, 3.4);
   box(stone, center, 19.64, 10.54, 58, 1.03, 3.22);
   face(pale, -22.12, 27.72, 20.05, 24.2, 11.25);
@@ -86,7 +88,7 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
     box(pale, x, 21.05, 11.27, 3.65, 0.3, 0.48);
   }
   box(pale, center, height - 0.48, 10.75, 51.6, 0.62, 2.55);
-  m.use('brass', theme.night ? 0.4 : 0.07);
+  m.use('brass', theme.night ? 0.4 : 0.07, LANDMARK_SEED);
   for (let i = 0; i < 23; i++) m.turn(gold, point(center + (i - 11) * 2.13, height - 0.18, 10.98), [[0.4, 0], [0.28, 0.53], [0, 0.97]], 4);
 }
 
@@ -99,7 +101,7 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
   const stone = theme.walls[0], bronze = hex(theme.night ? 0x42787c : 0x609489);
   const eaves = height - 15.2;
   const wall = (a: Point, b: Point, ay: number, by: number) => {
-    m.use(theme.wall);
+    m.use(theme.wall, theme.night ? 0 : 0.13, LANDMARK_SEED);
     m.face(stone, [b[1] - a[1], 0, a[0] - b[0]], at(a, 23), at(b, 23), at(b, by), at(a, ay));
   };
   const stripe = (p: Point, scale: number, y: number): V =>
@@ -108,7 +110,7 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
   dome.forEach((a, i) => {
     const b = dome[(i + 1) % dome.length];
     if (i + 1 < dome.length) wall(a, b, eaves, eaves);
-    m.use('satin');
+    m.use('satin', 0, LANDMARK_SEED);
     for (let j = 1; j < bands.length; j++) {
       const [r, y] = bands[j - 1], [inner, high] = bands[j];
       m.face(dim(bronze, i % 2 ? 0.92 : 1), up, stripe(a, r, y), stripe(b, r, y), stripe(b, inner, high), stripe(a, inner, high));
@@ -124,7 +126,7 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
     wall(stage[b], stage[c], low, low);
   }
   const zinc = theme.roof.paints[0];
-  m.use(theme.roof.material);
+  m.use(theme.roof.material, 0, LANDMARK_SEED);
   m.face(zinc, up, at(stage[0], low), at(stage[1], low), at(ridge[1], height), at(ridge[0], height));
   m.face(zinc, up, at(stage[4], low), at(stage[5], low), at(ridge[0], height), at(ridge[1], height));
   for (const [a, b, c] of [[0, 5, 0], [1, 4, 1]]) {

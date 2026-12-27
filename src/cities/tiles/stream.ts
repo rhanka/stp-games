@@ -16,7 +16,7 @@ export interface Eye {
 }
 
 export const VIEWS = {
-  high: { reach: 365, detail: 2, near: 115, budget: 60_000, fog: 195 },
+  high: { reach: 365, detail: 2, near: 115, budget: 60_000, fog: 275 },
   medium: { reach: 335, detail: 1, near: 75, budget: 40_000, fog: 165 },
   low: { reach: 310, detail: 1, near: 36, budget: 25_000, fog: 155 },
 } as const;

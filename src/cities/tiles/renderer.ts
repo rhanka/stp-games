@@ -1,5 +1,6 @@
 import { SceneRenderer } from '../../gl3d/renderer';
 import { LIT_VERTEX } from '../../gl3d/shaders';
+import { LANDMARK_SEED } from './opera';
 
 /** Local coordinates and a per-front bay width give the base tile windows at every distance. */
 const WINDOWS = `
@@ -67,7 +68,11 @@ void main() {
   vec4 pattern = front ? facadePaint(vColor.rgb) : vec4(vColor.rgb, 0.0);
   vec3 base = roof ? zincPaint(pattern.rgb) : pattern.rgb;`)
         .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : vColor.rgb * vOwn.z;')
-        .replace('vDepth - fog.x', 'length(eye.xyz - vWorld) - fog.x');
+        .replace('float veil = clamp((vDepth - fog.x) * fog.y, 0.0, 1.0);', `
+  float landmark = vOwn.y == ${LANDMARK_SEED}.0 ? 85.0 : 0.0;
+  float fogRate = fog.y / (1.0 + landmark * fog.y);
+  float veil = clamp((length(eye.xyz - vWorld) - fog.x) * fogRate, 0.0, 1.0);
+  if (landmark > 0.0) veil = pow(veil, 4.0);`);
     }
     return super.link(vertex, fragment);
   }

@@ -56,7 +56,7 @@ function start(gl: WebGL2RenderingContext) {
   const lookPreset = query.get('look');
   if (lookPreset === 'cyberpunk' || lookPreset === '1900') themeSelect.value = lookPreset;
   const fog = (level: Quality): NonNullable<SceneLook['fog']> => ({
-    near: VIEWS[level].fog, far: VIEWS[level].reach, color: [0, 0, 0, 0],
+    near: VIEWS[level].fog, far: VIEWS[level].reach,
   });
   const looks = Object.fromEntries(Object.entries(LOOKS).map(([name, theme]) => [
     name, { mood: theme.mood, whole: true, fog: fog(quality()) } satisfies SceneLook,

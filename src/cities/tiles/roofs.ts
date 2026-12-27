@@ -42,6 +42,25 @@ export function mansard(rings: readonly (readonly Point[])[], height: number) {
   return undefined;
 }
 
+/** A shallow roof bay fits long street edges even when a courtyard prevents a full inset. */
+export function streetRoof(a: Point, b: Point, rings: readonly (readonly Point[])[]) {
+  const length = distance(a, b);
+  if (length < 6) return;
+  const [dx, dz] = toward(a, b);
+  const way: Point = [dx, dz], inward: Point = [-dz, dx];
+  const left = offset(offset(a, way, 0.68), inward, 0.055);
+  const right = offset(offset(b, way, -0.68), inward, 0.055);
+  const backLeft = offset(offset(left, way, 0.7), inward, 1.48);
+  const backRight = offset(offset(right, way, -0.7), inward, 1.48);
+  const corners = [left, right, backRight, backLeft] as const;
+  if (corners.every((p, i) => {
+    const q = corners[(i + 1) % corners.length];
+    return inRing(p, rings[0]) && !rings.slice(1).some((ring) => inRing(p, ring)) &&
+      !rings.some((ring) => ring.some((r, j) => crosses(p, q, r, ring[(j + 1) % ring.length])));
+  })) return corners;
+  return undefined;
+}
+
 type Mansard = NonNullable<ReturnType<typeof mansard>>;
 
 export function zincSlope(m: Mason, paint: Paint, ring: readonly Point[], roof: Mansard, i: number, height: number, facing: boolean) {

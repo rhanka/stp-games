@@ -26,8 +26,8 @@ const NIGHT: Theme = {
 
 const DAY: Theme = {
   ...TODAY,
-  walls: paints(0xe9e5dd, 0xe0dcd4, 0xede9e1, 0xd9d7d0, 0xe6e2da),
-  trim: hex(0xf0ede6),
+  walls: paints(0xded1bb, 0xd6c9b4, 0xe5d9c5, 0xcfc4b1, 0xdbcfbc),
+  trim: hex(0xe8ddc9),
   mood: { ...TODAY.mood, key: { ...TODAY.mood.key, color: [2.27, 2.14, 1.98] }, bounce: [0.41, 0.39, 0.36] },
 };
 const EARLY: Theme = {
