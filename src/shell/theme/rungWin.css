@@ -143,3 +143,8 @@
     transform: scale(.84) translateY(.5rem);
   }
 }
+
+.rung-win-badge h2 {
+  margin: 0;
+  font: inherit;
+}

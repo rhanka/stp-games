@@ -61,8 +61,10 @@ export interface GameMeta {
   showcase?: ShowcaseSpec;
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
+  winsPerReward?: number;            // level wins grouped into one educational reward
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
   parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
+  levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
@@ -122,7 +124,13 @@ export interface MusicBeat { readonly tempo: number; readonly beats: number; rea
 /** The beat of the game, on its own clock: the music follows it, never the other way. `now` is in beats, whole on the beat, 0 on the first of a bar. */
 export interface GamePulse { readonly tempo: number; now(): number }
 
-export type Outcome = { result: 'won' | 'lost' | 'draw' | 'finished'; score?: number; message: string };
+export type Outcome = {
+  result: 'won' | 'lost' | 'draw' | 'finished';
+  score?: number;
+  message: string;
+  /** Earlier level wins carried by a save from before levels became individual rounds. */
+  priorWins?: number;
+};
 
 /** The box of a game now, in logical units. */
 export interface GameShape {
@@ -189,6 +197,7 @@ export interface GameInstance {
   turn?: ReadonlySignal<0 | 1>;             // who plays, for two players in turn: 0 is the side that starts. Shown by the shell
   robot?: 0 | 1;                            // the one of the two that the computer plays, if any
   tokens?: readonly [PlayerToken, PlayerToken]; // the two of `turn` as this look draws them, in the place of the pawns of the site
+  showLevels?: ReadonlySignal<boolean>;     // the player asked to return to the level map
   saves?: ReadonlySignal<string>;           // the round, in the format of `ctx.prepared`; '' until there is something to keep. The shell keeps the latest one on the device
   progress?: ReadonlySignal<string>;        // what outlives the round, 2 kB at most. The shell keeps it until the player erases it
   panel?: ComponentType<PanelProps>;        // texts and controls over the scene, or under it on an upright screen. Only src/narrative/ gives one
@@ -229,6 +238,10 @@ export interface GameModule {
   kept?(progress: string): string;
   /** Option values of ladder rungs already won according to `progress` (`<value>` or `<region>/<value>`). */
   wonRungs?(progress: string): readonly string[];
+  /** Updates the options of a saved round before the shell resumes it. */
+  restoreRound?(options: Readonly<Record<string, string>>, position: string): Readonly<Record<string, string>>;
+  /** The mode to show when there is no round to resume. */
+  lastLevelMode?(progress: string): string | undefined;
   /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
   voice?: { readonly create: typeof createVoice; readonly start: Spoken };
 }

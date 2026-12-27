@@ -81,10 +81,14 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';
   const isReady = isHere(part);
   /** The saved round goes on with its own options, so with its own part, whatever the form shows: only its look can be another one. */
-  const left = round && form.ofKept(round.options);
+  const keptOptions = round && (module.restoreRound?.(round.options, round.position) ?? round.options);
+  const left = keptOptions && form.ofKept(keptOptions);
   const leftPart = left && partOf(module, left);
   const canResume = round ? isHere(leftPart) : isReady;
-  const fresh = !!round && !form.matchesRound(round.options);
+  const path = meta.levelPaths;
+  const levelOption = path && planStart(meta, options).level;
+  const fresh = !!keptOptions && (!form.matchesRound(keptOptions) || !!(path && left && levelOption &&
+    (left[path.mode] !== options[path.mode] || left[levelOption.id] !== options[levelOption.id])));
   /** The look that these options need. No round waits for it. */
   const skin = skinOf(module, fresh ? options : left ?? options);
   useEffect(() => void (skin !== undefined && openings.askPart(meta.id, skin)), [meta, skin]);
@@ -129,6 +133,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }, [help]);
 
   const state = session.state.value;
+  useEffect(() => effect(() => {
+    if (state.phase === 'playing' && state.game.showLevels?.value) session.stop();
+  }), [session, state]);
   const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
   /** A round on screen without its look says so, however it began, again after the help, and asks for the look again: the next one may have it. */
   const plain = !help && (state.phase === 'playing' || state.phase === 'paused') && lacksLook(state.game) ? state.game : null;
@@ -235,7 +242,19 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const submit = fresh ? texts.fromStart : round ? texts.resume : texts.play;
   const resumeIcon = <span class="g-resume"><Icon name="pause" /><Icon name="play" /></span>;
   const hasSettings = settingsRows.length > 0 || isHeardIn(meta) || module.scene !== undefined;
-  const choose = (option: GameOption | null) => ({ value: option ? options[option.id] : '', onChange: (value: string) => option && form.choose(option.id, value) });
+  const won = path && levels?.wonSet(module, kept);
+  const choose = (option: GameOption | null) => ({
+    value: option ? options[option.id] : '',
+    onChange: (value: string) => {
+      if (!option) return;
+      form.choose(option.id, value);
+      if (path?.mode === option.id && levelOption && won && levels) {
+        const first = keptOptions?.[path.mode] === value ? keptOptions : levels.firstUnwonRung(meta, { ...options, [path.mode]: value }, won);
+        form.choose(levelOption.id, first?.[levelOption.id] ?? levelOption.default);
+      }
+    },
+  });
+  const LevelMap = path && levels?.LevelMap;
   return (
     <main class={Showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>
       <form
@@ -266,8 +285,18 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         >
           {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
             <>
-              <LevelChoice characters={charactersOf(meta)} plan={plan} beyond={beyond} {...choose(plan.level)} />
-              {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+              {LevelMap && levelOption && won && path ? (
+                <>
+                  {plan.row && <Chips option={plan.row} {...choose(plan.row)} />}
+                  <LevelMap option={levelOption} mode={options[path.mode]} fixed={path.fixed[options[path.mode]]} won={won}
+                    resumed={left?.[path.mode] === options[path.mode] ? left?.[levelOption.id] : undefined} {...choose(levelOption)} />
+                </>
+              ) : (
+                <>
+                  <LevelChoice characters={charactersOf(meta)} plan={plan} beyond={beyond} {...choose(plan.level)} />
+                  {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+                </>
+              )}
             </>
           )}
         </StartScene>

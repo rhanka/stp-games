@@ -18,17 +18,20 @@ import { useSettle } from './settle';
 import { planStart } from './startPlan';
 import { Icon } from './theme/Icon';
 
-export { isLevelLadder };
+export { isLevelLadder, firstUnwonRung };
+export { LevelMap } from './LevelMap';
 
-function wonSet(module: GameModule, { progress = '', rungs = [] }: SavedGame) {
+export function wonSet(module: GameModule, { progress = '', rungs = [] }: SavedGame) {
   return new Set([...rungs, ...(module.wonRungs?.(progress) ?? [])]);
 }
 
 export function initialLevel(module: GameModule, kept: SavedGame, age?: Age) {
   const { meta } = module;
-  const base = resolveOptions(meta, {}, age);
+  const path = meta.levelPaths;
+  const mode = path && module.lastLevelMode?.(kept.progress ?? '');
+  const base = resolveOptions(meta, path && mode ? { [path.mode]: mode } : {}, age);
   if (!isLevelLadder(meta, base)) return null;
-  const resumed = kept.round && resolveOptions(meta, kept.round.options, age);
+  const resumed = kept.round && resolveOptions(meta, module.restoreRound?.(kept.round.options, kept.round.position) ?? kept.round.options, age);
   return resumed ?? firstUnwonRung(meta, base, wonSet(module, kept));
 }
 
@@ -91,7 +94,7 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
     session.start(next);
   };
   const chapterDone = (() => {
-    if (!region || !level) return null;
+    if (!region || !level || meta.levelPaths) return null;
     const lastChoice = level.choices.at(-1)?.value;
     if (options[level.id] !== lastChoice && !(next && next[region.id] !== options[region.id])) return null;
     if (!level.choices.every((choice) => wonWithCurrent.has(`${options[region.id]}/${choice.value}`))) return null;
@@ -123,7 +126,9 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
           onAnimationEnd={skip}
         >
           <Icon name="star" />
-          <span id="rung-win-title">{texts.rungWon(label)}</span>
+          {meta.levelPaths
+            ? <h2 id="rung-win-title" aria-label={texts.rungWon(label)}>{texts.rungWon(label)}</h2>
+            : <span id="rung-win-title">{texts.rungWon(label)}</span>}
         </div>
         {chapterDone && <p id="rung-chapter-done" class="rung-win-note">{texts.chapterDone(chapterDone)}</p>}
         {allDone && <p id="rung-all-done" class="rung-win-note">{texts.allLevelsWon}</p>}
