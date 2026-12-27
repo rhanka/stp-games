@@ -41,32 +41,30 @@ export function LevelMap({ option, value, mode, fixed, won, resumed, onChange }:
   for (const key of won) if (key.startsWith(prefix)) last = Math.max(last, Number(key.slice(prefix.length)));
   const first = page * PER_PAGE + 1;
   return (
-    <>
-      <fieldset class="g-slabs g-many g-ladder g-level-map">
-        <legend>{option.label}</legend>
-        {Array.from({ length: Math.min(PER_PAGE, Math.max(0, last - first + 1)) }, (_, i) => {
-          const n = first + i;
-          const done = won.has(prefix + n);
-          const paused = String(n) === resumed;
-          const locked = !paused && !done && !open.includes(n);
-          const state = paused ? texts.resumed : done ? texts.done : locked ? texts.locked : texts.open;
-          return (
-            <label key={n} class="g-choice" ref={n === current ? currentTile : undefined}>
-              <input type="radio" name={option.id} value={String(n)} checked={n === current} aria-current={n === current ? 'true' : undefined}
-                disabled={locked} onChange={() => onChange(String(n))} />
-              <span class="g-plate">
-                <span>{n}</span>
-                <small>{state}</small>
-                {done && <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>}
-              </span>
-            </label>
-          );
-        })}
-      </fieldset>
+    <fieldset class="g-slabs g-many g-ladder g-level-map">
+      <legend>{option.label}</legend>
+      {Array.from({ length: Math.min(PER_PAGE, Math.max(0, last - first + 1)) }, (_, i) => {
+        const n = first + i;
+        const done = won.has(prefix + n);
+        const paused = String(n) === resumed;
+        const locked = !paused && !done && !open.includes(n);
+        const state = paused ? texts.resumed : done ? texts.done : locked ? texts.locked : texts.open;
+        return (
+          <label key={n} class="g-choice" ref={n === current ? currentTile : undefined}>
+            <input type="radio" name={option.id} value={String(n)} checked={n === current} aria-current={n === current ? 'true' : undefined}
+              disabled={locked} onChange={() => onChange(String(n))} />
+            <span class="g-plate">
+              <span>{n}</span>
+              <small>{state}</small>
+              {done && <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>}
+            </span>
+          </label>
+        );
+      })}
       <div class="g-chips g-level-map-pages">
         <button type="button" class="g-chip" disabled={page === 0} onClick={() => setPage(page - 1)}>{nav.previous}</button>
         <button type="button" class="g-chip" disabled={page >= pageOf(last)} onClick={() => setPage(page + 1)}>{nav.next}</button>
       </div>
-    </>
+    </fieldset>
   );
 }
