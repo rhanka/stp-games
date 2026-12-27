@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { TEST_LIMIT } from '../../../e2e/pace';
+import { frameClock } from '../../../e2e/frameClock';
+import { LONGEST_FRAME, TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
+import { DT, HALF_STEER, PARK_HOLD, PULSE_ACCEL, PULSE_SPEED, PULSE_TICKS, ROUND_STAGES, WHEEL_SLEW } from './rules';
+
+const STEPS_PER_FRAME = Math.round(LONGEST_FRAME / DT);
+const DRIVE_STEPS = PULSE_TICKS + Math.ceil(PULSE_SPEED / (PULSE_ACCEL * DT));
+const STEER_STEPS = Math.ceil(HALF_STEER / (WHEEL_SLEW * DT));
+const PARK_STEPS = Math.ceil(PARK_HOLD / DT) + 1;
+const STAGE_PAUSE_STEPS = Math.ceil(0.55 / DT) + 1;
 
 /** Normalized button centers on 360x540 upright view. */
 const LEFT = [49 / 360, 484 / 540] as const;
@@ -32,22 +40,40 @@ const STAGE_TITLES = [
 const play: PlayFullRound = async (round) => {
   test.setTimeout(TEST_LIMIT);
   await round.choose('Facile');
-  await round.start();
+  // Hold game time through each touch so rendering delays cannot turn a tap into a hold.
+  const clock = await round.page.evaluateHandle(frameClock);
+  const advance = (steps: number) => clock.evaluate((held, { steps, perFrame, stepMs }) => {
+    for (let left = steps; left > 0; left -= perFrame) held.advance(Math.min(left, perFrame) * stepMs);
+  }, { steps, perFrame: STEPS_PER_FRAME, stepMs: DT * 1000 });
 
-  for (let s = 0; s < 3; s++) {
-    const title = (await round.page.locator('.g-capsule-name').textContent()) ?? '';
-    const idx = STAGE_TITLES.findIndex((name) => title.includes(name));
-    const script = SCRIPTS[idx >= 0 ? idx : s];
-    for (const [x, y] of script) {
-      await round.tap(x, y);
+  try {
+    await round.start();
+    await clock.evaluate((held) => held.advance(0));
+
+    const capsule = () => round.page.locator('.g-capsule-name');
+    const title = (await capsule().textContent()) ?? '';
+    let stage = STAGE_TITLES.findIndex((name) => title.includes(name));
+    if (stage < 0) throw new Error(`Unknown parking stage: ${title}`);
+
+    for (let played = 0; played < ROUND_STAGES; played++) {
+      for (const move of SCRIPTS[stage]) {
+        await round.tap(...move);
+        // A new drive tap restarts the pulse, so let the car finish braking first.
+        await advance(move === FWD || move === REV ? DRIVE_STEPS : STEER_STEPS);
+      }
+      await advance(PARK_STEPS);
+      if (played < ROUND_STAGES - 1) {
+        await advance(STAGE_PAUSE_STEPS);
+        stage = (stage + 1) % SCRIPTS.length;
+        await expect(capsule()).toContainText(STAGE_TITLES[stage]);
+      }
     }
-    if (s < 2) {
-      // Wait for braking (0.25 s) + park hold (0.45 s) + stage transition (0.55 s).
-      await round.page.waitForTimeout(1500);
-    } else {
-      await expect(round.page.getByRole('heading', { name: 'Gagné !' })).toBeVisible();
-    }
+  } finally {
+    await clock.evaluate((held) => held.restore());
+    await clock.dispose();
   }
+
+  await expect(round.page.getByRole('heading', { name: 'Gagné !' })).toBeVisible();
 };
 
 export default play;
