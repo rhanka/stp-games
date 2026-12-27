@@ -11,6 +11,7 @@ import { fit, type Mesh } from '../../gl3d/shapes';
 import { STUFFS, toneOf } from '../../gl3d/stuffs';
 import type { Renderer3D } from '../../gl3d/types';
 import type { Level } from './tileMesh';
+import type { TileSkin } from './view';
 
 export interface TableBounds {
   readonly minX: number;
@@ -512,13 +513,14 @@ function drawStraightShadow(
   }
 }
 
-/** Draws the entire baked mahjong table, tray, pinned brass corners, and optional lamp and teacup. */
+/** Draws the entire baked mahjong table, tray, optional brass corners, and two props per look. */
 export function drawTable3D(
   sub: Renderer3D,
   bounds: TableBounds,
   dark: boolean,
   level: Level,
   showProps = level === 'high' || level === 'medium',
+  skin?: TileSkin,
 ): void {
   const innerW = bounds.maxX - bounds.minX + 2 * TRAY_PAD;
   const innerD = bounds.maxZ - bounds.minZ + 2 * TRAY_PAD;
@@ -528,54 +530,65 @@ export function drawTable3D(
   const plain = level === 'plain';
   const detail = level === 'high' || level === 'medium';
 
-  // Full-bleed mahogany tabletop planks extending to every screen edge.
+  // Full-bleed tabletop planks extending to every screen edge.
   if (plain) {
     sub.material('matte', 0);
-    sub.box(cx, TABLE_Y - TABLE_THICK / 2, cz, fullTableW, TABLE_THICK, TABLE_DEPTH, TABLE_WOOD_COLOR, 0);
+    sub.box(cx, TABLE_Y - TABLE_THICK / 2, cz, fullTableW, TABLE_THICK, TABLE_DEPTH, skin ? (dark ? skin.evening.wood : skin.day.wood) : TABLE_WOOD_COLOR, 0);
   } else {
+    const seam = skin ? skin.seamWood : SEAM_WOOD;
+    const tones = skin ? skin.plankTones : PLANK_TONES;
+    const plankMat = skin ? skin.plankMaterial : 'polish';
     sub.material('matte', 0);
-    sub.box(cx, TABLE_Y - PLANK_DROP - 0.01, cz, fullTableW, 0.02, TABLE_DEPTH, SEAM_WOOD, 0);
+    sub.box(cx, TABLE_Y - PLANK_DROP - 0.01, cz, fullTableW, 0.02, TABLE_DEPTH, seam, 0);
     const planks = plankMeshesOf();
     const halfCount = (PLANK_COUNT - 1) / 2;
     for (let i = 0; i < PLANK_COUNT; i++) {
       const px = cx + (i - halfCount) * PLANK_WIDTH;
-      const tone = PLANK_TONES[i % PLANK_TONES.length];
-      sub.material('polish', i);
+      const tone = tones[i % tones.length];
+      sub.material(plankMat, i);
       sub.mesh(planks.top, px, 0, cz, tone);
-      sub.mesh(planks.bevels, px, 0, cz, mix(tone, SEAM_WOOD, 0.42));
+      sub.mesh(planks.bevels, px, 0, cz, mix(tone, seam, 0.42));
       for (const grain of planks.grains[i]) {
-        const gColor = grain.lighter ? mix(tone, hex(0x7c4527), 0.12) : mix(tone, hex(0x28130a), 0.14);
+        const gColor = skin
+          ? grain.lighter ? mix(tone, skin.railBevelLight, 0.1) : mix(tone, seam, 0.14)
+          : grain.lighter ? mix(tone, hex(0x7c4527), 0.12) : mix(tone, hex(0x28130a), 0.14);
         sub.mesh(grain.mesh, px, 0, cz, gColor);
       }
     }
   }
 
-  // Green baize felt recessed inside the tray.
-  sub.material('felt', 0);
-  sub.box(cx, FELT_TOP - FELT_THICK / 2, cz, innerW, FELT_THICK, innerD, FELT_ALBEDO, 0);
+  // Cloth or stone mat recessed inside the tray.
+  sub.material(skin ? skin.matMaterial : 'felt', 0);
+  sub.box(cx, FELT_TOP - FELT_THICK / 2, cz, innerW, FELT_THICK, innerD, skin ? (dark ? skin.evening.table : skin.day.table) : FELT_ALBEDO, 0);
 
-  // Brass inlay line framing the green felt.
+  // Inlay line framing the mat.
   const lineW = innerW - 2 * BRASS_INSET;
   const lineD = innerD - 2 * BRASS_INSET;
   const halfLineX = (lineW - BRASS_WIDTH) / 2;
   const halfLineZ = (lineD - BRASS_WIDTH) / 2;
+  const trim = skin ? skin.trimColor : STUFFS.brass.color;
   sub.material('brass', 0);
-  sub.box(cx, BRASS_Y, cz - halfLineZ, lineW, BRASS_H, BRASS_WIDTH, STUFFS.brass.color, 0);
-  sub.box(cx, BRASS_Y, cz + halfLineZ, lineW, BRASS_H, BRASS_WIDTH, STUFFS.brass.color, 0);
-  sub.box(cx - halfLineX, BRASS_Y, cz, BRASS_WIDTH, BRASS_H, lineD - 2 * BRASS_WIDTH, STUFFS.brass.color, 0);
-  sub.box(cx + halfLineX, BRASS_Y, cz, BRASS_WIDTH, BRASS_H, lineD - 2 * BRASS_WIDTH, STUFFS.brass.color, 0);
+  sub.box(cx, BRASS_Y, cz - halfLineZ, lineW, BRASS_H, BRASS_WIDTH, trim, 0);
+  sub.box(cx, BRASS_Y, cz + halfLineZ, lineW, BRASS_H, BRASS_WIDTH, trim, 0);
+  sub.box(cx - halfLineX, BRASS_Y, cz, BRASS_WIDTH, BRASS_H, lineD - 2 * BRASS_WIDTH, trim, 0);
+  sub.box(cx + halfLineX, BRASS_Y, cz, BRASS_WIDTH, BRASS_H, lineD - 2 * BRASS_WIDTH, trim, 0);
 
-  // Four mitred walnut rails with lighter upper bevels and darker inner sides.
+  // Four mitred rails with lighter upper bevels and darker inner sides.
   const { rails } = trayMeshesOf(bounds, detail);
   for (let i = 0; i < rails.length; i++) {
-    const walnut = toneOf(STUFFS.walnut, i);
-    sub.material('polish', i);
-    sub.mesh(rails[i].main, 0, 0, 0, walnut);
-    if (rails[i].bevel) sub.mesh(rails[i].bevel!, 0, 0, 0, mix(walnut, RAIL_BEVEL_LIGHT, 0.28));
-    if (rails[i].inner) sub.mesh(rails[i].inner!, 0, 0, 0, mix(walnut, RAIL_INNER_DARK, 0.48));
+    const baseRail = skin ? (dark ? skin.evening.trayRail : skin.day.trayRail) : toneOf(STUFFS.walnut, i);
+    const railColor = skin && i % 2 === 1 ? mix(baseRail, skin.railBevelLight, 0.08) : baseRail;
+    sub.material(skin ? skin.railMaterial : 'polish', i);
+    sub.mesh(rails[i].main, 0, 0, 0, railColor);
+    if (rails[i].bevel) sub.mesh(rails[i].bevel!, 0, 0, 0, mix(railColor, skin ? skin.railBevelLight : RAIL_BEVEL_LIGHT, 0.28));
+    if (rails[i].inner) sub.mesh(rails[i].inner!, 0, 0, 0, mix(railColor, skin ? skin.railInnerDark : RAIL_INNER_DARK, 0.48));
   }
 
   if (!detail) return;
+  if (skin) {
+    if (showProps) skin.drawProps?.(sub, bounds, dark, level);
+    return;
+  }
 
   // Four flush brass L-plates laid squarely on the mitred corners, each fastened with two tiny pins.
   const midX = innerW / 2 + RAIL_WIDTH / 2;
@@ -633,6 +646,7 @@ export function drawTableEffects(
   level: Level,
   showProps: boolean,
   shadowQuad: Mesh,
+  skin?: TileSkin,
 ): void {
   if (level === 'plain') return;
   const innerW = bounds.maxX - bounds.minX + 2 * TRAY_PAD;
@@ -662,6 +676,10 @@ export function drawTableEffects(
   r3.pop();
 
   if (!showProps || (level !== 'high' && level !== 'medium')) return;
+  if (skin) {
+    skin.propShadows?.(r3, bounds, dark);
+    return;
+  }
 
   const lamp = lampSpot(bounds);
   const cup = cupSpot(bounds);

@@ -17,9 +17,10 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { layout: string; tiles: string; view: string };
+  options: { layout: string; tiles: string; decor: string; view: string };
   layouts: Record<LayoutId, string>;
   sets: Record<SetId, string>;
+  decors: Record<'salon' | 'laque' | 'doux', string>;
   size: (name: string, tiles: number) => string;
   buttons: Record<Button, string>;
   names: Record<Named, string>;
@@ -59,12 +60,13 @@ export const fr: Texts = {
     'Avec les images et 24 ou 36 tuiles, chaque dessin n’est là que deux fois : aucun choix ne peut bloquer la partie.',
     ['', 'Au clavier : flèches pour choisir, Entrée pour jouer, Retour arrière pour reposer la tuile ou annuler.'],
   ],
-  options: { layout: 'Plateau', tiles: 'Tuiles', view: 'Vue' },
+  options: { layout: 'Plateau', tiles: 'Tuiles', decor: 'Décor', view: 'Vue' },
   layouts: {
     nid: 'Nid', escargot: 'Escargot', papillon: 'Papillon', pont: 'Pont', volcan: 'Volcan', sapin: 'Sapin', moulin: 'Moulin',
     citadelle: 'Citadelle', montagne: 'Montagne',
   },
   sets: { images: 'Images faciles', familles: 'Grandes familles' },
+  decors: { salon: 'Salon', laque: 'Ardoise', doux: 'Bois' },
   size: (name, tiles) => `${name}, ${tiles} tuiles`,
   buttons: { undo: 'Annuler', hint: 'Indice', shuffle: 'Mélanger' },
   names: {
@@ -115,12 +117,13 @@ export const en: Texts = {
     'With the pictures and 24 or 36 tiles, each drawing is there only twice: no choice can block the game.',
     ['', 'On a keyboard: arrows to choose, Enter to play, Backspace to put the tile back or undo.'],
   ],
-  options: { layout: 'Board', tiles: 'Tiles', view: 'View' },
+  options: { layout: 'Board', tiles: 'Tiles', decor: 'Style', view: 'View' },
   layouts: {
     nid: 'Nest', escargot: 'Snail', papillon: 'Butterfly', pont: 'Bridge', volcan: 'Volcano', sapin: 'Fir tree', moulin: 'Windmill',
     citadelle: 'Citadel', montagne: 'Mountain',
   },
   sets: { images: 'Easy pictures', familles: 'Great families' },
+  decors: { salon: 'Parlour', laque: 'Slate', doux: 'Wood' },
   size: (name, tiles) => `${name}, ${tiles} tiles`,
   buttons: { undo: 'Undo', hint: 'Hint', shuffle: 'Shuffle' },
   names: {

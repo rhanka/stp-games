@@ -15,7 +15,9 @@ import { type Board, createLayout, deal, freeTiles, isFree, remaining, removePai
 import { en, fr, MAX_STATUS, nameOf, type Texts } from './texts';
 import { prepareCover } from '../../shell/catalogue/cover';
 import { choosePairs, type Kind, SETS } from './tiles';
-import { BLOCKED_INK, contrast, LOOK_2D, paletteOf } from './view';
+import doux from './parts/doux';
+import laque from './parts/laque';
+import { BLOCKED_INK, contrast, LOOK_2D, paletteOf, type TileSkin } from './view';
 import { LOOK_3D } from './view3d';
 import { energyOf } from '../../shell/catalogue/organise';
 
@@ -483,28 +485,40 @@ const darkTheme: Theme = {
   pieces: [hex(0x5386ac), hex(0xe89b3e), ...testTheme.pieces.slice(2, 4), hex(0x53af65), ...testTheme.pieces.slice(5)] as unknown as Theme['pieces'],
 };
 
-describe.each([['light', testTheme], ['evening', darkTestTheme], ['dark', darkTheme]] as const)('drawings, %s theme', (_name, theme) => {
-  const palette = paletteOf(theme);
+const LOOK_CASES: readonly (readonly [string, TileSkin | undefined])[] = [['salon', undefined], ['laque', laque], ['doux', doux]];
+const THEME_CASES: readonly (readonly [string, Theme])[] = [['light', testTheme], ['evening', darkTestTheme], ['dark', darkTheme]];
 
-  it('keeps warm ivory faces and tells free tiles from blocked ones', () => {
-    expect(luminance(palette.face)).toBeGreaterThanOrEqual(0.75);
-    expect(palette.face[0]).toBeGreaterThanOrEqual(palette.face[1]);
-    expect(palette.face[1]).toBeGreaterThanOrEqual(palette.face[2]);
-    expect(contrast(palette.face, palette.faceBlocked)).toBeGreaterThan(1.5);
-    expect(contrast(palette.frames.free, palette.face)).toBeGreaterThan(2);
-    expect(contrast(palette.frames.free, palette.faceBlocked)).toBeGreaterThanOrEqual(3.2);
-  });
+describe.each(LOOK_CASES)('drawings, %s look', (lookName, skin) => {
+  describe.each(THEME_CASES)('%s theme', (_name, theme) => {
+    const palette = paletteOf(theme, skin);
 
-  it('keeps every drawing visible, also on a blocked tile', () => {
-    // The light parts and the holes lie on another ink, so they are not measured against the tile.
-    const inks = [...new Set([...SETS.images, ...SETS.familles].flatMap((kind) => marksOf(kind).map(({ ink }) => ink)))]
-      .filter((ink: Ink) => ink !== 'pale' && ink !== 'face' && ink !== 'dot');
-    expect(inks.length).toBeGreaterThan(8);
-    for (const ink of inks) {
-      expect(contrast(palette.inks[ink], palette.face), ink).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeGreaterThanOrEqual(BLOCKED_INK);
-      expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeLessThan(contrast(palette.inks.ink, palette.face));
-    }
+    it('keeps bright faces, clear table contour, and tells free tiles from blocked ones', () => {
+      expect(luminance(palette.face)).toBeGreaterThanOrEqual(0.75);
+      if (lookName === 'laque') {
+        expect(palette.face[2]).toBeGreaterThanOrEqual(palette.face[1]);
+        expect(palette.face[1]).toBeGreaterThanOrEqual(palette.face[0]);
+      } else {
+        expect(palette.face[0]).toBeGreaterThanOrEqual(palette.face[1]);
+        expect(palette.face[1]).toBeGreaterThanOrEqual(palette.face[2]);
+      }
+      expect(contrast(palette.face, palette.faceBlocked)).toBeGreaterThan(1.5);
+      expect(contrast(palette.face, palette.table)).toBeGreaterThanOrEqual(3);
+      expect(contrast(palette.faceBlocked, palette.table)).toBeGreaterThanOrEqual(3);
+      expect(contrast(palette.frames.free, palette.face)).toBeGreaterThan(2);
+      expect(contrast(palette.frames.free, palette.faceBlocked)).toBeGreaterThanOrEqual(3.2);
+    });
+
+    it('keeps every drawing visible, also on a blocked tile', () => {
+      // The light parts and the holes lie on another ink, so they are not measured against the tile.
+      const inks = [...new Set([...SETS.images, ...SETS.familles].flatMap((kind) => marksOf(kind).map(({ ink }) => ink)))]
+        .filter((ink: Ink) => ink !== 'pale' && ink !== 'face' && ink !== 'dot');
+      expect(inks.length).toBeGreaterThan(8);
+      for (const ink of inks) {
+        expect(contrast(palette.inks[ink], palette.face), ink).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeGreaterThanOrEqual(BLOCKED_INK);
+        expect(contrast(palette.inksBlocked[ink], palette.faceBlocked), ink).toBeLessThan(contrast(palette.inks.ink, palette.face));
+      }
+    });
   });
 });
 
