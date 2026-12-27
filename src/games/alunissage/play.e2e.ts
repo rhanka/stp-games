@@ -1,4 +1,5 @@
 import { expect, type JSHandle, type Page } from '@playwright/test';
+import { frameClock } from '../../../e2e/frameClock';
 import { LONGEST_FRAME } from '../../../e2e/pace';
 import type { PlayFullRound, ShortHold } from '../../../e2e/play';
 import { parseSaved, STORAGE_KEY } from '../../shell/saved';
@@ -11,47 +12,8 @@ import {
 const STEPS_PER_FRAME = Math.round(LONGEST_FRAME / DT);
 const TOUCH_BATCH = 24;
 const IDLE: Readonly<Controls> = { turn: 0, thrust: 0 };
-type FlightClock = JSHandle<ReturnType<typeof flightClock>>;
+type FlightClock = JSHandle<ReturnType<typeof frameClock>>;
 interface Maneuver { controls: Readonly<Controls>; steps: number }
-
-/** Hold the browser clock between inputs. Each advance runs the pending callbacks once,
- * with exactly the chosen number of physics steps, even when the runner misses frames. */
-function flightClock() {
-  const request = window.requestAnimationFrame;
-  const cancel = window.cancelAnimationFrame;
-  const pending = new Map<number, FrameRequestCallback>();
-  let time = performance.now();
-  let held = true;
-  window.requestAnimationFrame = (callback) => {
-    const id = request.call(window, (now) => {
-      pending.delete(id);
-      callback(held ? time : now);
-    });
-    pending.set(id, callback);
-    return id;
-  };
-  window.cancelAnimationFrame = (id) => {
-    pending.delete(id);
-    cancel.call(window, id);
-  };
-  return {
-    advance(milliseconds: number) {
-      time += milliseconds;
-      for (const id of [...pending.keys()]) {
-        const callback = pending.get(id);
-        if (!callback) continue;
-        window.cancelAnimationFrame(id);
-        callback(time);
-      }
-    },
-    restore() {
-      held = false;
-      pending.clear();
-      window.requestAnimationFrame = request;
-      window.cancelAnimationFrame = cancel;
-    },
-  };
-}
 
 async function touchControls(page: Page, clock: FlightClock) {
   const pointer = await page.evaluateHandle(({ buttons, width, height }) => {
@@ -146,7 +108,7 @@ const playWith = (controlsFor: typeof touchControls): PlayFullRound => async ({ 
   await choose('Facile');
   await choose('Du jour');
   await choose('2D');
-  const clock = await page.evaluateHandle(flightClock);
+  const clock = await page.evaluateHandle(frameClock);
   const read = async () => {
     const stored = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
     return parseSaved(stored).alunissage?.round?.position;
