@@ -1,0 +1,168 @@
+/* Online account and opinions under "Ma note". Reuses shell.css and ratings.css tokens and controls. */
+
+.account-opinions {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-3);
+  width: 100%;
+  max-width: 40rem;
+  min-width: 0;
+  margin-top: var(--st-foundation-spacing-6);
+  padding-top: var(--st-foundation-spacing-4);
+  border-top: 2px solid var(--st-semantic-border-subtle);
+}
+
+.account-opinions h2,
+.account-opinions h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-opinions h2:focus,
+.account-opinions h3:focus {
+  outline: none;
+}
+
+.account-form {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-3);
+  width: 100%;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.account-field {
+  display: grid;
+  justify-self: stretch;
+  gap: var(--st-foundation-spacing-1);
+  min-width: 0;
+}
+
+.account-field label {
+  font-size: var(--st-typography-label-size);
+  font-weight: var(--st-typography-label-weight);
+}
+
+/* 1rem minimum avoids iOS zoom on focus. */
+.account-field input,
+.account-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--st-foundation-spacing-2) var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-semantic-border-strong);
+  border-radius: var(--st-component-input-radius);
+  background: var(--st-component-input-background);
+  color: var(--st-semantic-text-primary);
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.account-field input {
+  max-width: 12rem;
+  min-height: var(--st-component-button-anatomy-density-lg-controlHeight);
+}
+
+.account-field textarea {
+  resize: vertical;
+}
+
+.account-note {
+  color: var(--st-semantic-text-secondary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.account-meta {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account-error {
+  width: 100%;
+  padding: var(--st-foundation-spacing-2) var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-semantic-feedback-error);
+  border-radius: var(--st-radius-md);
+  color: var(--st-semantic-feedback-error);
+  overflow-wrap: anywhere;
+}
+
+.account-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--st-foundation-spacing-1) var(--st-foundation-spacing-2);
+  border-radius: var(--st-radius-md);
+  background: var(--st-semantic-surface-subtle);
+  color: var(--st-semantic-text-secondary);
+  font-size: 0.875rem;
+}
+
+.account-text {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.account-list {
+  display: grid;
+  gap: var(--st-foundation-spacing-3);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-1);
+  width: 100%;
+  min-width: 0;
+  padding: var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-semantic-border-subtle);
+  border-radius: var(--st-radius-md);
+  background: var(--st-semantic-surface-raised);
+}
+
+.account-confirm {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-foundation-spacing-2);
+  width: 100%;
+  padding: var(--st-foundation-spacing-3);
+  border: 1px solid var(--st-semantic-feedback-warning);
+  border-radius: var(--st-radius-md);
+  overflow-wrap: anywhere;
+}
+
+.account-export {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--st-foundation-spacing-3);
+  overflow: auto;
+  border: 1px solid var(--st-semantic-border-subtle);
+  border-radius: var(--st-radius-md);
+  background: var(--st-semantic-surface-raised);
+  color: var(--st-semantic-text-primary);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.account-opinions .actions {
+  max-width: 100%;
+}
+
+.account-opinions .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
