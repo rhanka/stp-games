@@ -286,8 +286,10 @@ export class Driver {
   }
 
   async start() {
-    this.actions.push('“Jouer”');
-    await this.activate(this.button('Jouer'));
+    // A round that was left can be started over after the options are chosen.
+    const start = this.page.getByRole('button', { name: /^(Jouer|Recommencer au début)$/ });
+    this.actions.push(`“${(await start.innerText()).trim()}”`);
+    await this.activate(start);
     await this.expectReady();
   }
 
