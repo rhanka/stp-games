@@ -1,3 +1,4 @@
+import { deviceKey, localStore } from '../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 
 export const VOICES = ['julien', 'lea', 'device'] as const;
@@ -6,12 +7,12 @@ export const SPEEDS = [0.8, 1, 1.25, 1.5] as const;
 export type VoiceSpeed = typeof SPEEDS[number];
 
 type Preferences = { voice: VoiceChoice; speed: VoiceSpeed };
-const key = 'stp-games.voice-playback';
+const key = deviceKey('voice-playback');
 const defaults: Preferences = { voice: 'julien', speed: 1 };
 
 function read(): Preferences {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(key) ?? 'null');
+    const saved = JSON.parse(localStore().getItem(key) ?? 'null');
     return {
       voice: VOICES.find((voice) => voice === saved?.voice) ?? defaults.voice,
       speed: SPEEDS.find((speed) => speed === saved?.speed) ?? defaults.speed,
@@ -27,7 +28,7 @@ export const voicePreferences = {
   set<Preference extends keyof Preferences>(name: Preference, value: Preferences[Preference]) {
     selected.value = { ...selected.peek(), [name]: value };
     try {
-      window.localStorage.setItem(key, JSON.stringify(selected.peek()));
+      localStore().setItem(key, JSON.stringify(selected.peek()));
     } catch {
       // The choice still applies in this tab.
     }

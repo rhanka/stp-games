@@ -94,8 +94,9 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(recorded).toHaveLength(1);
   expect(recorded.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
 
-  // The ergonomics debugger is one file, in no list and no size.
-  expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
+  // Each debugger is loaded on demand and absent from the default packs.
+  const debuggers = Object.keys(files).filter((path) => DEBUGGER.test(path));
+  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'profileSpaces']);
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.

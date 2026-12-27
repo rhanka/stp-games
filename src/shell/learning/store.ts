@@ -1,11 +1,12 @@
 // The educational mode and the time limits on this device: one versioned entry, shared by the tabs. No account, no network.
+import { profileKey, profileStore } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { recentErrors, waitLeft } from './adult';
 import type { Go, LimitState } from '../limits/limits';
 import { DEFAULTS, earn, earnLevels, give, parseState, serialize, use, useGift, type LearningState, type Reward, type Settings } from './minutes';
 import type { RoundEnd } from '../../core/session';
 
-export const STORAGE_KEY = 'stp-games.learning';
+export const STORAGE_KEY = profileKey('learning');
 
 export interface LearningStore {
   readonly state: ReadonlySignal<LearningState>;
@@ -146,7 +147,7 @@ export function createLearningStore(storage: () => Storage): LearningStore {
   };
 }
 
-export const learning = createLearningStore(() => window.localStorage);
+export const learning = createLearningStore(profileStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

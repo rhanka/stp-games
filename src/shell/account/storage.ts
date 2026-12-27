@@ -1,10 +1,11 @@
 // Device-side helpers and versioned storage for the account flow.
 // Stores ONLY `adult: true`, the unsent opinion draft, the game to return to after sign-in, and a session-end counter.
 // The birth year is NEVER stored or sent.
+import { deviceKey, localStore } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { MAX_COMMENT, STARS, type Stars } from '../ratings/store';
 
-export const ACCOUNT_STORAGE_KEY = 'stp-games.account';
+export const ACCOUNT_STORAGE_KEY = deviceKey('account');
 const STORAGE_VERSION = 1;
 const MIN_ADULT_AGE = 19;
 const MIN_BIRTH_YEAR = 1900;
@@ -259,7 +260,7 @@ export function createAccountStore(storage: () => Storage): AccountStore {
   };
 }
 
-export const accountStore = createAccountStore(() => window.localStorage);
+export const accountStore = createAccountStore(localStore);
 
 interface SessionEndListener {
   readonly source?: object;

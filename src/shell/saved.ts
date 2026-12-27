@@ -1,11 +1,12 @@
 // The round to resume and the progress of each game, kept on this device.
+import { profileKey, profileStore } from '../core/storage';
 import { effect, signal, untracked } from '@preact/signals';
 import type { Session } from '../core/session';
 import { hasLevelProgress, legacyProgress, mergeProgress } from './savedProgress';
 import { decode, fields, newer, profileOf, tryStorage, withProfile } from './storageData';
 
-export const STORAGE_KEY = 'stp-games.saved';
-export const LEVELS_KEY = 'stp-games.levels';
+export const STORAGE_KEY = profileKey('saved');
+export const LEVELS_KEY = profileKey('levels');
 const VERSION = 1;
 /** Letters. A longer text is a fault of the game: it is not kept. */
 const LONGEST = { position: 20_000, progress: 2_000 };
@@ -146,7 +147,7 @@ export function createSaved(storage: () => Storage) {
 }
 export type SavedStore = ReturnType<typeof createSaved>;
 
-export const saved = createSaved(() => window.localStorage);
+export const saved = createSaved(profileStore);
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY || event.key === LEVELS_KEY || event.key === null) saved.refresh();

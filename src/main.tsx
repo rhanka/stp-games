@@ -81,6 +81,9 @@ try {
   throw error;
 }
 scrollBack();
+if (debug === 'spaces') {
+  void import('./core/profileSpaces').then(({ openProfileDebug }) => openProfileDebug(() => render(null, place))).catch(console.error);
+}
 // The other cards, right after the first display. Whatever cut them, they are asked for again at the next occasion.
 let asked = Promise.resolve();
 const completeCards = () => void (asked = loadCards().catch(console.error));

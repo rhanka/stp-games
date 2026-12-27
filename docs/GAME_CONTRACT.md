@@ -239,7 +239,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
-- A game that `saves` is resumed: the shell keeps its latest position on the device (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
+- A game that `saves` is resumed: the shell keeps its latest position in the local profile space (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
   to resume. `progress` stays until the player erases it. Nothing of this leaves the device.
 - Keep `stp-games.saved` readable by v0.2.173. In `stp-games.levels`, `profiles.default.games` keeps the full progress for Bridges and Jars of Sand,
   won rungs, and rounds v0.2.173 cannot resume. Changes reread both entries and write levels before saved. Reads combine each game's wins across
@@ -250,6 +250,24 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - A game with a `panel` fills the screen with its picture. The panel runs each control through `act`, which works as an input: nothing outside the round.
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
+
+### Local storage spaces
+
+`src/core/storage.ts` owns the browser storage accessors and entry names. Add a new persistent entry there with its scope. Names below omit the `stp-games.` prefix.
+
+| Scope and storage | Entries |
+| --- | --- |
+| Profile, local | `saved`, `levels`, `results`, `result-stars`, `learning`, `opinions`, `ratings`, `catalogue`, `age`, `voice` (which introductions were heard) |
+| Profile, local, game entries | `cube`, `echecs`, `degringolade`, `degringolade.choices`, `ecris-et-hop`, `petit-saut`, `petit-saut.2`, `petit-saut.2.spare`, `poudre-d-escampette` |
+| Profile, local, grid games | `le-code-des-coquillages`, `les-bassins`, `les-toits-en-vue`, `tableau-cache`, `un-chat-par-jardin`, `une-cabane-par-arbre` |
+| Profile, local, tile games | `bloc-qui-roule`, `bonne-nuit-la-maison`, `caisses-au-quai`, `dernier-pion`, `la-barque-coincee`, `sur-la-glace` |
+| Profile, session | `place` (catalogue search, filters and scroll in this tab) |
+| Device, local | `language`, `sound`, `image.<game>`, `view`, `3d-quality`, `account`, `voice-playback`, `slot.<id>` (slot marker) |
+| Device, session | `reloaded`, `active-slot` (debug selection in this tab) |
+
+The original space uses the release's names and byte formats. An added space prefixes its profile entry names with `stp-games.slot.<id>.`, where the ID is random. The selection stays in the tab and is read once per document. A switch closes the round in the old document and reloads the same address with the route intact. Other tabs keep their selection, and listeners on profile entries match the names for their own slot. Removal drops the slot marker before deleting that slot's entries. Each open debug tab can clear its own session entries when it sees the marker disappear.
+
+At `?debug=spaces`, the lazy module exposes `window.profileSpaces` with `current`, `list()`, `create()`, `switch(id)` and `remove(id)`. The empty ID denotes the original space. An added slot can be removed. The selection is ignored at ordinary addresses.
 
 ## Files of a game
 

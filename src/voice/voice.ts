@@ -2,6 +2,7 @@
  * Says aloud what is to be done and gives the same words to a paper on the page. A game that speaks brings this
  * file, as a game in 3D brings its renderer: `voice` in src/core/contract.ts. docs/VOICE.md has the rules, and the traps of the browsers.
  */
+import { profileKey, profileStore } from '../core/storage';
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
 import { language } from '../core/i18n';
 import type { Session } from '../core/session';
@@ -9,7 +10,7 @@ import { type Lang, type Spoken, texts, type VoiceTexts } from './texts';
 
 export type { Lang, Spoken } from './texts';
 
-export const STORAGE_KEY = 'stp-games.voice';
+export const STORAGE_KEY = profileKey('voice');
 /** Rounds of a game that explain themselves. Later ones wait for the button. */
 export const ROUNDS = 3;
 /** The act of the player that ends the explanation: the first one may still follow it. */
@@ -89,7 +90,7 @@ function attempt<T>(call: () => T): T | undefined {
 /** How many rounds of each game have been explained aloud. A damaged entry counts for nothing. */
 function readHeard(): Record<string, number> {
   try {
-    const { version, heard } = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') ?? {};
+    const { version, heard } = JSON.parse(profileStore().getItem(STORAGE_KEY) ?? 'null') ?? {};
     if (version !== 1 || typeof heard !== 'object' || heard === null) return {};
     return Object.fromEntries(Object.entries(heard).filter((entry): entry is [string, number] => typeof entry[1] === 'number'));
   } catch {
@@ -264,7 +265,7 @@ export function createVoice({ id, start, session, allowed, lower, recording }: V
     // Counted once the device speaks: a round started by a key, or without a voice, leaves the next ones their explanation.
     show(() => start[lang], pressed, () => {
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, heard: { ...heard, [id]: count + 1 } }));
+        profileStore().setItem(STORAGE_KEY, JSON.stringify({ version: 1, heard: { ...heard, [id]: count + 1 } }));
       } catch {
         // Nothing to keep it in: every round explains itself.
       }

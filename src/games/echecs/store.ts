@@ -1,7 +1,8 @@
 /** What the school keeps on this device: where each lesson has stopped. One versioned entry, no network. */
+import { profileKey, profileStore } from '../../core/storage';
 import { LESSONS, LESSON_IDS, type LessonId } from './lessons';
 
-export const STORAGE_KEY = 'stp-games.echecs';
+export const STORAGE_KEY = profileKey('echecs');
 const VERSION = 1;
 
 export interface Kept {
@@ -57,4 +58,4 @@ export function createStore(storage: () => Storage) {
   };
 }
 export type Store = ReturnType<typeof createStore>;
-export const store = createStore(() => window.localStorage);
+export const store = createStore(profileStore);

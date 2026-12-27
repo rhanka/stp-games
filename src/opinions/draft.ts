@@ -1,7 +1,8 @@
+import { profileKey, profileStore } from '../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import type { Stars } from '../shell/ratings/store';
 
-export const OPINIONS_STORAGE_KEY = 'stp-games.opinions';
+export const OPINIONS_STORAGE_KEY = profileKey('opinions');
 export const MAX_OPINION_TEXT = 500;
 const VERSION = 1;
 const ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
@@ -205,7 +206,7 @@ export function createDraftStore(storage: () => Storage): DraftStore {
   };
 }
 
-export const opinionsDraft = createDraftStore(() => window.localStorage);
+export const opinionsDraft = createDraftStore(profileStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

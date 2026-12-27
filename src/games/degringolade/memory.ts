@@ -1,7 +1,8 @@
 /** The best time of each circuit and speed, and the race that made it: one entry on this device, no network. Without it, nothing is lost but the ghost. */
+import { profileKey, profileStore } from '../../core/storage';
 import { type KartId, KARTS, LAPS, type Level, type PilotId, PILOTS } from './state';
 
-export const KEY = 'stp-games.degringolade';
+export const KEY = profileKey('degringolade');
 const VERSION = 1;
 /** Seconds between two marks of a trace. */
 export const MARK = 0.2;
@@ -27,7 +28,7 @@ function isBest(value: unknown): value is Best {
 
 function readAll(): Record<string, Best> {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { version?: number; best?: Record<string, Best> } | null;
+    const data = JSON.parse(profileStore().getItem(KEY) ?? 'null') as { version?: number; best?: Record<string, Best> } | null;
     return data?.version === VERSION && typeof data.best === 'object' && data.best ? Object.fromEntries(Object.entries(data.best).filter(([, best]) => isBest(best))) : {};
   } catch {
     return {};
@@ -40,20 +41,20 @@ export function bestOf(circuit: string, level: Level, laps = LAPS, list: List = 
 
 export function saveBest(circuit: string, level: Level, best: Best, laps = LAPS, list: List = 'alone'): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps, list)]: best } }));
+    profileStore().setItem(KEY, JSON.stringify({ version: VERSION, best: { ...readAll(), [keyOf(circuit, level, laps, list)]: best } }));
   } catch {
     // No room, or no storage: the race was run all the same.
   }
 }
 
 /** How the player drives, in an entry of its own: a page of before, when it writes a time, drops all that it does not know beside the times. */
-export const CHOICES = `${KEY}.choices`;
+export const CHOICES = profileKey('degringolade.choices');
 const CHOICES_VERSION = 1;
 export type Choice = 'conduite' | 'aide';
 
 function readChoices(): Record<string, unknown> {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(CHOICES) ?? 'null');
+    const data: unknown = JSON.parse(profileStore().getItem(CHOICES) ?? 'null');
     return typeof data === 'object' && data !== null && !Array.isArray(data) ? { ...data } : {};
   } catch {
     return {};
@@ -69,7 +70,7 @@ export function choiceOf(id: Choice, known: readonly string[]): string {
 /** Leaves the fields that it does not know as they are. */
 export function keepChoices(choices: Readonly<Record<Choice, string>>): void {
   try {
-    localStorage.setItem(CHOICES, JSON.stringify({ ...readChoices(), version: CHOICES_VERSION, ...choices }));
+    profileStore().setItem(CHOICES, JSON.stringify({ ...readChoices(), version: CHOICES_VERSION, ...choices }));
   } catch {
     // No room, or no storage: they last for the visit.
   }

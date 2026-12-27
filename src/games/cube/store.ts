@@ -1,8 +1,9 @@
 /** What stays on this device: the cube that is not finished, the best results and the lessons done. One versioned entry, no network. */
+import { profileKey, profileStore } from '../../core/storage';
 import { solutionOf } from './method';
 import { type Cube, type Depth, type Move, read, readMoves, written, writtenMoves } from './rules';
 
-export const STORAGE_KEY = 'stp-games.cube';
+export const STORAGE_KEY = profileKey('cube');
 const VERSION = 1;
 /** Turns that can still be taken back after a pause of some days. */
 const KEPT = 200;
@@ -73,4 +74,4 @@ export function createStore(storage: () => Storage) {
   };
 }
 export type Store = ReturnType<typeof createStore>;
-export const store = createStore(() => window.localStorage);
+export const store = createStore(profileStore);

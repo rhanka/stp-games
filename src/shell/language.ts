@@ -1,7 +1,8 @@
 // The language of the page: chosen by the player on this device, or else that of the browser.
+import { deviceKey, localStore } from '../core/storage';
 import { type Language, LANGUAGES, speak } from '../core/i18n';
 
-export const STORAGE_KEY = 'stp-games.language';
+export const STORAGE_KEY = deviceKey('language');
 const VERSION = 1;
 
 const isLanguage = (value: unknown): value is Language => LANGUAGES.some((language) => language === value);
@@ -25,7 +26,7 @@ export const languageOf = (languages: readonly string[]): Language =>
 
 function read(): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY);
+    return localStore().getItem(STORAGE_KEY);
   } catch {
     return null;
   }
@@ -45,7 +46,7 @@ export function takeLanguage(): Language {
 export function chooseLanguage(language: Language): boolean {
   const text = JSON.stringify({ version: VERSION, language });
   try {
-    localStorage.setItem(STORAGE_KEY, text);
+    localStore().setItem(STORAGE_KEY, text);
   } catch {
     // The page that comes would not know.
   }

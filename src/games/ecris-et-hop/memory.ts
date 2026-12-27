@@ -1,5 +1,6 @@
+import { profileKey, profileStore } from '../../core/storage';
 /** Which stories the player has seen: one small entry of this device, `{ "seen": ["mur", …] }`, the last one at the end. Without it, all are new. */
-export const KEY = 'stp-games.ecris-et-hop';
+export const KEY = profileKey('ecris-et-hop');
 /** Stories of a round. */
 export const ROUND = 6;
 
@@ -49,4 +50,4 @@ export function createMemory(storage: () => Storage): Memory {
     },
   };
 }
-export const memory = createMemory(() => window.localStorage);
+export const memory = createMemory(profileStore);
