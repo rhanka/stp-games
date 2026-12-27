@@ -150,8 +150,8 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
 }
 
 /** Cast-iron lanterns on the inferred kerb, with their feet checked against roads and walls. */
-export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], focus?: Point) {
-  if (detail === 0) return;
+export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], focus?: Point): Point[] {
+  if (detail === 0) return [];
   const bounds = worldBounds(tile.xyz);
   const roads = segments.filter(({ path }) => !path);
   const positions: Point[] = [];
@@ -177,10 +177,12 @@ export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail,
       m.turn(iron, base, [[0.25, 3.9], [0.16, 4.02], [0.045, 4.13], [0, 4.22]], 5);
     }
   }
+  return positions;
 }
 
 /** Infer a planting row only where the recorded carriageway leaves a wide pavement. */
 export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
+  if (!detail) return [];
   const bounds = expand(worldBounds(tile.xyz), -2.7);
   const roads = segments.filter(({ path }) => !path);
   const footprint = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
@@ -212,4 +214,5 @@ export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Deta
       }
     }
   }
+  return trees;
 }
