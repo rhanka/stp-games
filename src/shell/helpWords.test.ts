@@ -118,8 +118,6 @@ it('follows a player who goes from the finger to the keys in the middle of a rou
   expect(both(serpent, () => serpent.status.value)).toEqual(['Bords fermés : glisse pour partir.', 'Bords fermés : flèche ou Entrée pour partir.', 'Bords fermés : glisse pour partir.']);
   const saut = open('petit-saut');
   expect(new Set(both(saut, () => saut.hint!.value)).size).toBe(2);
-  const course = open('course');
-  expect(both(course, () => course.hint!.value)[1]).toBe('Pour tourner, tiens une flèche.');
   const nuit = open('envahisseurs');
   expect(both(nuit, () => nuit.hint!.value)[1]).toBe('Tiens une flèche pour rouler.');
   const flipper = open('flipper');

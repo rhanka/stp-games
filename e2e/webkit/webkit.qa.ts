@@ -204,7 +204,7 @@ test('the four ages', async ({ page, said, name }) => {
 });
 
 const GAMES: readonly [id: string, view: '2D' | '3D' | null][] = [
-  ['petit-saut', '3D'], ['petit-saut', '2D'], ['course', '3D'], ['course', '2D'], ['flipper', '3D'], ['flipper', '2D'], ['echecs', '3D'], ['echecs', '2D'], ['bac-endormi', null],
+  ['petit-saut', '3D'], ['petit-saut', '2D'], ['flipper', '3D'], ['flipper', '2D'], ['echecs', '3D'], ['echecs', '2D'], ['bac-endormi', null],
 ];
 for (const [id, view] of GAMES) {
   test(`${id}${view ? ` in ${view}` : ''}`, async ({ page, said, name }) => {

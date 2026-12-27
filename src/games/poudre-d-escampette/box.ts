@@ -38,5 +38,5 @@ export function box({ room, block, ball, turned, rod, group }: BoxKit): void {
     ball([0, 1.94, 0.02], 0.24, SNOW);
   });
   // What the edge throws up.
-  for (const [x, y, z, size] of [[-0.72, 0.16, 0.6, 0.3], [-0.98, 0.4, 0.5, 0.2]] as const) ball([x, y, z], size, SNOW);
+  ball([-0.72, 0.16, 0.6], 0.3, SNOW);
 }

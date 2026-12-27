@@ -19,7 +19,7 @@ it('keeps the view of each game from one visit to the next, and gives none to a 
   first.choose('echecs', '3d');
   first.choose('echecs', '2d');
   const next = createViewStore(() => storage);
-  expect([next.of('echecs'), next.of('dames'), next.of('course')]).toEqual([{ vue: '2d' }, { vue: '3d' }, {}]);
+  expect([next.of('echecs'), next.of('dames'), next.of('serpent')]).toEqual([{ vue: '2d' }, { vue: '3d' }, {}]);
   expect([...entries.keys()]).toEqual([STORAGE_KEY]);
 });
 

@@ -15,7 +15,8 @@ it('keeps the host, styles and turntable with only the games that display them',
       viteMetadata: { importedCss: new Set([style]), importedAssets: new Set() } },
   };
   const packs = findPacks(bundle, [{ id: 'one', showcase: { option: 'piece' } }, { id: 'two' }]);
-  expect(findLater(bundle,packs)).toEqual([]);
+  expect(findLater(bundle, packs)).toEqual([]);
+  expect(findLater(bundle, findPacks(bundle, [{ id: 'one' }, { id: 'two' }]))).toEqual([]);
   expect(findScene(bundle)).toEqual([scene]);
   expect(packs.get('one')).toEqual([rig,style,host,scene,path('one')]);
   expect(packs.get('two')).toEqual([scene,path('two')]);

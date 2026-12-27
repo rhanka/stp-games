@@ -18,7 +18,6 @@ played is smaller still.
 | `briques` | 32.1 | 28.5 | 38.5 |
 | `bulles` | 38.9 | 34.5 | 46.6 |
 | `cascade` | 40.4 | 35.9 | 48.5 |
-| `course` | 38.9 | 34.5 | 46.6 |
 | `dames` | 44.3 | 39.4 | 53.2 |
 | `demineur` | 38.8 | 34.5 | 46.5 |
 | `dix-par-boite` | 38.8 | 34.4 | 46.5 |
