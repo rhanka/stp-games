@@ -57,6 +57,8 @@ export const test = base.extend<{ seed: void; watch: void; networkErrors: boolea
       context.on('weberror', (failure) => errors.push(String(failure.error())));
       context.on('request', (request) => visit(request.url()));
       page.on('websocket', (socket) => visit(socket.url()));
+      // The trial server has no account service: a static host answers this probe with a page, not with a 404.
+      await context.route('**/api/games/v1/me', (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 204 }) : route.fallback()));
       const documents = followDocuments(page);
       await page.addInitScript(() => {
         window.longTasks = [];
