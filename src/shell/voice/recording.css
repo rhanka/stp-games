@@ -1,0 +1,19 @@
+.g-voice-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: .375rem;
+  text-align: start;
+}
+
+.g-voice-settings > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.g-voice-settings select {
+  min-height: 2.75rem;
+  max-width: 60%;
+  font: inherit;
+}

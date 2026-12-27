@@ -152,7 +152,7 @@ If the server derives its ETag from the date and size of a file, keep the dates 
 Serve HTTPS only, `.webmanifest` as `application/manifest+json`, and these headers on every file, `sw.js` included:
 
 ```
-Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 Cross-Origin-Opener-Policy: same-origin
@@ -161,6 +161,8 @@ Permissions-Policy: camera=(), geolocation=(), microphone=()
 ```
 
 The app needs its own scripts, styles, icons, fonts, manifest and service worker, and `connect-src` for the downloads of that worker and of the games.
+Copy the `*.mp3` files from the external output directory of `scripts/generate-voices.mjs` into `voice/ecris-et-hop/fr/v1/` alongside the served `index.html`. On the production host, their URLs start with `https://games.sent-tech.ca/voice/ecris-et-hop/fr/v1/`. The generator keeps local filenames flat and records the publication directory as `servedPath` in `manifest.json`.
+Serve the MP3s with `Content-Type: audio/mpeg`, HTTP byte-range support and `Cache-Control: public, max-age=31536000, immutable`. Return 404 for missing clips. Publish this directory separately from the release archive. When regenerating a clip for an existing filename, advance `servedPath` in `src/voice/hop.ts` and publish the complete bank at the new path before deploying the build. Keep earlier versions available to older builds.
 It needs no inline code, `eval`, `data:` or `blob:` URL or other origin. Without `font-src 'self'`, the names of the games are shown in Georgia. The browser check runs under these headers.
 Do not add `require-trusted-types-for 'script'`: it blocks the registration of the worker. Add `Strict-Transport-Security` as
 your domain allows. Installed players get a changed header with the next version only, since the page comes from their cache.

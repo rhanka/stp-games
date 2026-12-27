@@ -12,6 +12,9 @@ function script<T>(ask: () => Promise<T>): [Signal<T | null>, () => Promise<void
 }
 
 export const [rest, loadRest] = script(() => import('./rest'));
+/** The French recordings and their controls are used by one game. */
+export const [recordedVoice, loadRecordedVoice] = script(() => import('./voice/recorded'));
+export const hasRecordedVoice = (id: string) => id === 'ecris-et-hop';
 /** The page of the settings, once a parent opens it: the only one that needs its script. What guards a child is in the rest of the shell. */
 export const [parents, loadParents] = script(() => import('./learning/ParentsPage'));
 

@@ -10,7 +10,8 @@ import { fullRound } from './fullRound';
 import module, { tutorialOf } from './index';
 import { AGAIN, againRect, boxRects, BUTTONS, FRAME, HINT, LETTERS, RAIL, rowsOf, same, screenY, type Target, targetAt, textWidth, THOUGHT, thoughtRect, trayRect, VIEW } from './layout';
 import { ask, boxesOf, clear, createRound, HINT_AFTER, helpful, hop, isDone, isWon, type Level, pick, piecesOf, rethink, start, type State, type Thought, thoughtOf, wanted, wordsOf, write } from './rules';
-import { asked, en, fr, questionOf } from './texts';
+import { asked, questionOf } from './questions';
+import { en, fr } from './texts';
 import { ASKS, boundsOf } from './view';
 import { joined, type Lang, OBSTACLES, partsOf, type Thing, THINGS, thingOf, TRAYS, trayOf } from './words';
 

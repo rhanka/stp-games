@@ -1,3 +1,4 @@
+import { recordedVoice } from '../loadRest';
 import { Icon } from '../theme/Icon';
 import { hearsEffects, hearsMusic, hearsVoice, isHeard, settings } from './settings';
 import { texts } from './texts';
@@ -17,8 +18,9 @@ export function SoundButton({ voice }: { voice: boolean }) {
 const PARTS = [['music', hearsMusic], ['effects', hearsEffects], ['voice', hearsVoice]] as const;
 
 /** Music and effects, and the voice of a game that speaks, each on or off. A tick says which ones are on. */
-export function SoundChoice({ hideLegend = false, music = true, voice }: { hideLegend?: boolean; music?: boolean; voice: boolean }) {
+export function SoundChoice({ hideLegend = false, music = true, voice, recordings = false }: { hideLegend?: boolean; music?: boolean; voice: boolean; recordings?: boolean }) {
   const chosen = settings.state.value;
+  const RecordingChoices = recordings && recordedVoice.value?.RecordingChoices;
   return (
     <fieldset class="g-chips">
       <legend class={hideLegend ? 'visually-hidden' : undefined}>{texts.title}</legend>
@@ -28,6 +30,7 @@ export function SoundChoice({ hideLegend = false, music = true, voice }: { hideL
           <span class="g-chip"><Icon name={name} />{texts[name]}<span class="g-tick" aria-hidden="true"><Icon name="check" /></span></span>
         </label>
       ))}
+      {RecordingChoices && <RecordingChoices />}
     </fieldset>
   );
 }

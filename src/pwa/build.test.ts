@@ -1,4 +1,7 @@
-// The real build, in memory: the shape of the files depends on the bundler, so a made-up list of files cannot show that it is right.
+// The real build: the shape of the files depends on the bundler, so a made-up list of files cannot show that it is right.
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
@@ -8,20 +11,43 @@ import { shareOf, sharesFor } from '../core/shares';
 import { firstPart } from '../shell/catalogue/firstPart';
 import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
+import { readShare } from './pack';
 import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } }) => ({ id, parts, skins, showcase }));
 
 type Output = Rolldown.RolldownOutput['output'][number];
-async function bundle(output: Rolldown.OutputOptions = {}): Promise<Record<string, Output>> {
-  const result = await build({ logLevel: 'silent', build: { write: false, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
+async function bundle(output: Rolldown.OutputOptions = {}, outDir?: string): Promise<Record<string, Output>> {
+  const result = await build({ logLevel: 'silent', build: { outDir, write: outDir !== undefined, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
   return Object.fromEntries(result.output.map((file) => [file.fileName, file]));
 }
 const plan = (files: Record<string, Output>) => files as unknown as Bundle;
 
 beforeAll(() => vi.stubEnv('NODE_ENV', 'production')); // otherwise the build is one for development
 afterAll(() => vi.unstubAllEnvs());
+
+it('publishes both languages for split game and part texts and one language for stories', { timeout: 60_000 }, async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'stp-packs-'));
+  try {
+    const files = plan(await bundle({}, outDir));
+    const assets = join(outDir, 'assets');
+    const shares = await Promise.all((await readdir(assets)).filter((name) => /^packs-.*\.json$/.test(name))
+      .map((name) => readFile(join(assets, name), 'utf8')));
+    for (const language of ['fr', 'en'] as const) {
+      const packs = shares.flatMap((share) => readShare(share, language).packs);
+      const pathsOf = (id: string) => packs.find((pack) => pack.id === id)!.files.map(([path]) => decodeURI(path.slice(2)));
+      for (const id of ['ecris-et-hop', 'flipper/tour-du-monde']) {
+        const languages = pathsOf(id).flatMap((path) => /virtual:words-(fr|en)\//.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
+        expect.soft(languages.sort(), `${id} in ${language}`).toEqual(['en', 'fr']);
+      }
+      const languages = pathsOf('bac-endormi').flatMap((path) => /\/scenario\.json\?language=(fr|en)$/.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
+      expect(languages, `bac-endormi in ${language}`).toEqual([language]);
+    }
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
 
 it('gives each game a file of its own, within the limits, and none to the page', { timeout: 60_000 }, async () => {
   const files = await bundle();
@@ -59,9 +85,14 @@ it('gives each game a file of its own, within the limits, and none to the page',
   // The page of the settings is apart: in no game, and kept with the app, as all that the page asks for by itself. It holds its own screens, and nothing that a game or a limit needs.
   const parents = findParents(plan(files));
   expect(parents).not.toEqual([]);
-  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx']);
+  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/Select.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx']);
   expect(parents.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
   expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(parents));
+
+  // The French recordings and their controls are loaded when their game opens.
+  const recorded = Object.keys(files).filter((path) => modulesOf([path]).some((id) => id.endsWith('/shell/voice/recorded.ts')));
+  expect(recorded).toHaveLength(1);
+  expect(recorded.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
 
   // The ergonomics debugger is one file, in no list and no size.
   expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
@@ -142,11 +173,13 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const [name, list] of packs) if (name.startsWith('flipper')) expect(list.filter((path) => flatFiles.includes(path)), name).toEqual([]);
 
   // The texts of a game made of parts are in one file for each language, and so are those of each part: both on the device, one of them read.
-  for (const [name, list] of [['flipper', packs.get('flipper')!], ['echecs', packs.get('echecs')!], ...parts] as const) {
+  const translatedGames = ['flipper', 'echecs', 'ecris-et-hop'].map(name => [name, packs.get(name)!] as const);
+  for (const [name, list] of [...translatedGames, ...parts]) {
     const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
-    // The game comes with its first part. The chess has its two languages, and its parts have none: the texts of its school stay in their script.
-    expect(words, name).toHaveLength(name === 'flipper' ? 4 : name === 'echecs' || name.startsWith('flipper/') ? 2 : 0);
-    if (name === 'echecs') expect(words.map((path) => /words-(fr|en)/.exec((files[path] as Rolldown.OutputChunk).facadeModuleId!)![1]).sort()).toEqual(['en', 'fr']);
+    // The pinball comes with its first part. Chess and Écris, et hop ! have one pair each.
+    const languages = words.map(path => /words-(fr|en)/.exec((files[path] as Rolldown.OutputChunk).facadeModuleId!)![1]).sort();
+    const ownWords = translatedGames.some(([game]) => game === name) || name.startsWith('flipper/');
+    expect(languages, name).toEqual(name === 'flipper' ? ['en', 'en', 'fr', 'fr'] : ownWords ? ['en', 'fr'] : []);
   }
   const told = (list: readonly string[]) => list.map((path) => ('code' in files[path] ? files[path].code : '')).filter((code) => code.includes('Les deux flippers ensemble') || code.includes('Both flippers together'));
   const both = told(packs.get('flipper')!);
