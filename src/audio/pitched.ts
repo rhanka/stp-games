@@ -21,11 +21,12 @@ type SampleDevice = Pick<Navigator, 'hardwareConcurrency'> & {
 
 function sampleTier(device?: SampleDevice) {
   const network = device?.connection;
-  return (device?.hardwareConcurrency ?? 0) <= 4 || (device?.deviceMemory ?? Infinity) <= 4
-    || network?.saveData || ['slow-2g', '2g', '3g'].includes(network?.effectiveType ?? '') ? 'light' : 'rich';
+  return (device?.hardwareConcurrency ?? 0) > 4 && (device?.deviceMemory ?? 0) > 4
+    && network?.effectiveType === '4g' && network.saveData === false ? 'rich' : 'light';
 }
+type SampleTier = ReturnType<typeof sampleTier>;
 
-function connectRoom(context: BaseAudioContext, output: GainNode) {
+function createRoom(context: BaseAudioContext) {
   const reflections = context.createBuffer(2, Math.ceil(context.sampleRate * 0.11), context.sampleRate);
   const taps = [[0.013, 0.32], [0.027, 0.23], [0.043, 0.14], [0.061, 0.09], [0.087, 0.05]];
   for (let channel = 0; channel < 2; channel++) {
@@ -37,73 +38,98 @@ function connectRoom(context: BaseAudioContext, output: GainNode) {
   const room = context.createConvolver();
   room.normalize = false;
   room.buffer = reflections;
-  output.connect(room);
-  room.connect(context.destination);
+  return room;
 }
 
-export function createPitchedEffects(context: BaseAudioContext) {
-  const tier = sampleTier(globalThis.navigator);
-  const samplePath = (directory: string, root: number) =>
+export function createPitchedEffects(context: BaseAudioContext, connectEffect: (source: AudioNode) => void) {
+  const samplePath = (tier: SampleTier, directory: string, root: number) =>
     `instrument-samples/${directory}/${tier}/${root}.${tier === 'rich' ? 'flac' : 'mp3'}`;
   const fallback = new Map<PitchedEffect, AudioBuffer>();
   const samples = new Map<string, AudioBuffer>();
   const loading = new Map<PitchedEffect, Promise<void>>();
   const voices = new Map<AudioBufferSourceNode, { gain: GainNode; time: number; released: boolean }>();
+  let bank: { controller: AbortController; tier: SampleTier } | undefined;
   let output: GainNode | undefined;
-  let volume = 1;
+  let room: ConvolverNode | undefined;
+  let muted = false;
 
-  const download = async (path: string) => {
+  const download = async (path: string, signal: AbortSignal) => {
     if (samples.has(path)) return;
     try {
-      const response = await fetch(new URL(path, document.baseURI));
+      const response = await fetch(new URL(path, document.baseURI), { signal });
       if (!response.ok) throw new Error(`Sample unavailable: ${response.status}`);
-      samples.set(path, await context.decodeAudioData(await response.arrayBuffer()));
+      const data = await response.arrayBuffer();
+      if (signal.aborted) return;
+      const buffer = await context.decodeAudioData(data);
+      if (!signal.aborted) samples.set(path, buffer);
     } catch {
       // Offline, missing or undecodable: the synthesizer plays while the round goes on.
     }
   };
 
-  const downloadBank = async (effect: PitchedEffect) => {
+  const downloadBank = async (effect: PitchedEffect, tier: SampleTier, signal: AbortSignal) => {
     const instrument = VOICES[effect];
     const roots: readonly number[] = instrument[tier];
-    for (let i = 0; i < roots.length; i += DOWNLOAD_BATCH) {
-      await Promise.all(roots.slice(i, i + DOWNLOAD_BATCH).map((root) => download(samplePath(instrument.directory, root))));
+    for (let i = 0; i < roots.length && !signal.aborted; i += DOWNLOAD_BATCH) {
+      await Promise.all(roots.slice(i, i + DOWNLOAD_BATCH).map((root) => download(samplePath(tier, instrument.directory, root), signal)));
     }
   };
 
   const prepare = (effect: PitchedEffect) => {
     const pending = loading.get(effect);
     if (pending) return pending;
-    const request = downloadBank(effect).finally(() => { loading.delete(effect); });
+    const { controller, tier } = (bank ??= { controller: new AbortController(), tier: sampleTier(globalThis.navigator) });
+    const { signal } = controller;
+    const request = downloadBank(effect, tier, signal).finally(() => {
+      if (!signal.aborted) loading.delete(effect);
+    });
     loading.set(effect, request);
     return request;
   };
 
   const stop = (cut = false) => {
+    cut ||= context.state !== 'running';
+    if (cut) {
+      output?.disconnect();
+      room?.disconnect();
+      output = room = undefined;
+    }
     for (const [source, { gain }] of voices) {
       const now = context.currentTime;
       if (!cut) gain.gain.setTargetAtTime(0, now, FADE / 4);
       source.stop(now + (cut ? 0 : FADE));
+      if (cut) {
+        source.onended = null;
+        source.disconnect();
+        gain.disconnect();
+      }
     }
     voices.clear();
   };
 
   return {
     prepare,
+    unload() {
+      bank?.controller.abort();
+      bank = undefined;
+      loading.clear();
+      samples.clear();
+      fallback.clear();
+    },
     get voices() { return voices.size; },
-    volume(level: number) {
-      volume = level;
-      if (level <= 0) stop();
-      output?.gain.setTargetAtTime(level, context.currentTime, 0.025);
+    setMuted(silent: boolean) {
+      muted = silent;
+      if (silent) stop();
     },
     stop,
     strike(effect: PitchedEffect, pitch: number, after: number): (() => void) | undefined {
-      if (!Number.isFinite(pitch) || volume <= 0) return;
+      if (!Number.isFinite(pitch) || muted) return;
       const instrument = VOICES[effect];
+      const tier = bank?.tier ?? 'light';
       const note = Math.min(91, Math.max(36, Math.round(pitch)));
       const roots: readonly number[] = instrument[tier];
       const nearest = roots.reduce((best, root) => Math.abs(root - note) < Math.abs(best - note) ? root : best);
-      const sample = samples.get(samplePath(instrument.directory, nearest));
+      const sample = samples.get(samplePath(tier, instrument.directory, nearest));
       let buffer = sample ?? fallback.get(effect);
       if (!buffer) {
         const data = instrument.wave.make(instrument.pitch);
@@ -113,9 +139,10 @@ export function createPitchedEffects(context: BaseAudioContext) {
       }
       if (!output) {
         output = context.createGain();
-        output.gain.value = volume;
-        output.connect(context.destination);
-        connectRoom(context, output);
+        room = createRoom(context);
+        output.connect(room);
+        connectEffect(output);
+        connectEffect(room);
       }
       const previous = voices.entries().next().value;
       if (previous && voices.size >= POLYPHONY) {

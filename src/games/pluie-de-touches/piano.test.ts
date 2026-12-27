@@ -1,9 +1,41 @@
 import { expect, it } from 'vitest';
-import { advance, createTestContext } from '../../core/testing';
+import { STEP } from '../../core/loop';
+import { advance, createRecordingRenderer, createTestContext, tap } from '../../core/testing';
 import pianoGame from './index';
 import { highwayLayout, PORTRAIT } from '../../note-highway/layout';
+import { APPROACH, LEVELS } from '../../note-highway/rules';
 import { tunes } from '../../note-highway/scores';
 import { piano } from './piano';
+
+it.each(LEVELS.map((level, i) => [i + 1, level] as const))('lands a reduced-motion note on the line when level %i accepts it', (level, { speed, early }) => {
+  const { tones, bpm } = tunes.fifth;
+  const layout = highwayLayout(PORTRAIT);
+  const instrument = piano(tones);
+  const [first, second] = instrument.arrange(tones).notes;
+  const game = pianoGame.create(createTestContext({ meta: pianoGame.meta, options: { piece: 'fifth', mode: 'timed', level: String(level) } }));
+  const x = instrument.position(layout, second.lane);
+  const y = layout.line + 24;
+  const onLine = () => {
+    const renderer = createRecordingRenderer({ ...PORTRAIT, reducedMotion: true });
+    game.render(renderer);
+    return renderer.calls.some(({ method, args }) => method === 'text' && args[0] === second.label && args[1] === x && args[2] === layout.line);
+  };
+
+  game.update(APPROACH);
+  tap(game, instrument.position(layout, first.lane), y);
+  expect(game.status.value).toBe('Justes 1');
+  const gap = (tones[1].beat - tones[0].beat) * 60 / (bpm * speed);
+  game.update(gap - Math.min(early, gap / 2) - STEP / 2);
+  game.between!(STEP * 0.9);
+  expect(onLine()).toBe(false);
+  tap(game, x, y);
+  expect(game.status.value).toBe('Justes 1');
+
+  game.update(STEP);
+  expect(onLine()).toBe(true);
+  tap(game, x, y);
+  expect(game.status.value).toBe('Justes 2');
+});
 
 it('lands each melody note over its own touch target on phones and tablets', () => {
   for (const shape of [PORTRAIT, { ...PORTRAIT, width: 790, wide: true }]) {

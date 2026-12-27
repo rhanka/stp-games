@@ -213,6 +213,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   /** A round is left: its music goes, and also, without music, what lasts. */
   const quit = () => {
     if (round?.opened || round?.instrument || lasting) engine?.close();
+    if (round?.instrument) engine?.releaseInstrument?.();
     lasting = false;
   };
 
@@ -261,6 +262,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     finish(result) {
       going = lasting = false; // its end takes them away
       forgive();
+      if (round?.instrument) engine?.releaseInstrument?.();
       round = null;
       if (!awake) return;
       if (running) engine?.end(result);

@@ -1,7 +1,6 @@
 # Music and sounds
 
-Everything heard is computed on the device with Web Audio: no audio file, no dependency, no network call but the code itself. It is in `src/audio/`:
-the engine is loaded apart when a round starts with some sound on, then the one piece that the round plays. All of it is kept offline with the app. `src/shell/sound/` connects it to the rounds.
+Web Audio plays the scores and synthesizes the effects on the device. The engine in `src/audio/` loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments). `src/shell/sound/` connects the engine to the rounds.
 
 | File | Holds |
 | --- | --- |
@@ -10,6 +9,7 @@ the engine is loaded apart when a round starts with some sound on, then the one 
 | `player.ts` | Plays a world beat by beat, and follows the game |
 | `synthesis.ts`, `random.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
 | `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves, a ball of steel on wood, on a rail of metal and under water |
+| `pitched.ts` | Recorded instrument banks, pitch shifting, note release and synthesized fallback |
 | `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
 | `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are those of the package of the design system: to change one, change the package first |
 | `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
@@ -30,10 +30,11 @@ A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game t
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
 - `ctx.sound?.('capture')` plays an effect: `tap`, `move`, `capture`, `card`, `hop`, `pickup`, `error`, `flip`, `bump`, `step`, `pop`, `warn`, `dive`, `splash`, `whistle`,
   `bell`, `gust`, `low`, `middle`, `high`, `thud`, `spring`, `crank`, `creak`, `puff`, `rubber`, `wood`, `brass`, `glass`. A second argument
-  gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays the effect higher, for something that goes up step by step:
+  gives the seconds to wait, for a piece that is still on its way. A third one, `note`, plays an ordinary effect higher, for something that goes up step by step:
   from 0, its usual note, to 10, two octaves over it, on a scale of five notes in the key of the music. A number outside is brought back to the nearest end. Without
   it nothing changes. A fourth one, `force`, says how hard a thing is hit, from 0, a touch, 18 dB lower, to 1; without it, or when it is no number, the effect has its whole level. Every effect doubles something visible: nothing is told by the sound alone.
   In the first half second of the engine, an effect that is not made yet is left out: making it would hold the frame that asks for it.
+  For `ctx.sound?.('piano-note', after, pitch)`, the third argument is a MIDI pitch.
 - `ctx.hold?.('motor', level, rate)` keeps up a sound that lasts, `motor`, `tyres`, `wind`, `rain`, `waves`, `rolling`, `rail` or `seabed`: say in each `update` how loud it is, from 0 to 1, and its pitch, 1 as made. There is nothing
   to stop: without news for a third of a second it dies away, and a pause, a hidden page or the end of the round ends it. It has the volume of the effects. The samples are made when a game first asks.
   A sound that is heard for minutes stays far under the music (`held.test.ts`), moves with what is seen, and goes back when nothing changes: the motor of Gomme brûlée is loud only while the machine pulls.
@@ -137,6 +138,14 @@ version, `<id>-calme`, slower and without cymbals, made by `calm.ts` from the sa
 
 A work of the past is also welcome when its composer died more than a hundred years ago. Write it from the notes themselves, never from
 a modern edition or a recording, and give its title, composer and dates in the table.
+
+## Recorded instruments
+
+Games may use individual recorded instrument samples under CC BY or CC0. Keep their source, creator, licence and any edits with the assets, and show the credit in French and English in the game or the site's credits. Use scores for the music itself. Pluie de touches uses Bengt Nilsson’s Headroom Piano, with the original SFZ mapping by kinwie, under CC BY 4.0. [Piano sample provenance](../public/instrument-samples/headroom/PROVENANCE.md)
+
+- Set `GameInstance.instrument` to the pitched effect ID to load its bank when the round runs with effects enabled. The rich piano bank requires reported device memory above 4 GB, more than four logical processors and a reported `4g` connection with data saving explicitly off. Other devices use the light bank.
+- `ctx.note?.('piano-note', midiPitch)` strikes a note and returns a damper function when the note plays. Call that function on key release, or when the sustain pedal comes up. The engine synthesizes a piano note while its recording is unavailable. Both use the effects volume, compressor and ceiling.
+- `GameInstance.pause()` runs before the session releases held inputs. Use it to lift the pedal and damp any remaining notes. The bank stays decoded across a pause. Ending or leaving the round cancels outstanding downloads and releases the decoded buffers.
 
 ## How the music follows a round
 

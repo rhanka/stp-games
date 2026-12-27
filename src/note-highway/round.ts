@@ -153,7 +153,8 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
   function render(r: Renderer) {
     const { left, width, top, line, bottom } = layout;
     const clock = game.visible(ahead);
-    const cue = game.current && (game.current.at - clock <= (learn ? 0.45 : 0.34) || game.active) ? game.current : undefined;
+    const ready = r.reducedMotion ? game.ready : game.current && game.current.at - clock <= (learn ? 0.45 : 0.34);
+    const cue = ready || game.active ? game.current : undefined;
     const centre = (lane: number) => instrument.position(layout, lane);
     r.clear(ink);
     r.rect(left, top, width, bottom - top, panel, { radius: 10 });
@@ -169,9 +170,9 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
       const note = notes[i];
       const delta = note.at - clock;
       const active = i === game.index && game.active;
-      const y = active || r.reducedMotion
-        ? line - (r.reducedMotion && delta > 0.36 ? Math.ceil(delta / 0.36) * travel / 6 : 0)
-        : line - Math.max(0, delta) / APPROACH * travel;
+      const onLine = active || (i === game.index && r.reducedMotion && game.ready);
+      const offset = r.reducedMotion ? Math.max(1, Math.ceil(delta / 0.36)) / 6 : Math.max(0, delta) / APPROACH;
+      const y = onLine ? line : line - offset * travel;
       if (r.reducedMotion && y < top + 12) continue;
       const x = centre(note.lane);
       if (note.hold) {
@@ -183,7 +184,7 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
     r.line(left + 2, line, left + width - 2, line, 5, margin);
     r.line(left + 2, line, left + width - 2, line, 2, instrument.accent);
     // Redraw the arriving head above the strike line.
-    if (cue && (cue.at <= clock || game.active)) instrument.head(r, centre(cue.lane), line, cue, true);
+    if (cue && (r.reducedMotion || cue.at <= clock || game.active)) instrument.head(r, centre(cue.lane), line, cue, true);
     instrument.board(r, layout, { cue, selected: keyboard ? selected : -1, held, judgment: feedback?.result });
     if (feedback) {
       const x = centre(feedback.note.lane);

@@ -19,8 +19,8 @@ it('keeps the engine apart from the effects, the worlds and the rest of the site
   }
 });
 
-/** The files of `@sentropic/sound` 0.1.1, in the order of their names, as one. */
-const PACKAGE = '9e496bc2a232d996a9d4540500a80287ebc45f0c67834110e825d732d6e9e3cc';
+/** The vendored `@sentropic/sound` 0.1.1 sources with `connectEffect`, in the order of their names, as one. */
+const PACKAGE = '8679f61ca18ed966e8e317fc00679c12cfc108976f77fa8d65b950650758dbf5';
 
 it('has the very files of the package', () => {
   const hash = createHash('sha256');
