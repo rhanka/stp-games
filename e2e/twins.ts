@@ -101,8 +101,8 @@ export interface Twin {
   start(): Promise<void>;
   /** Lets some frames of the game go by, each one at least `pace` milliseconds after the other. */
   pass(frames: number, pace: number): Promise<void>;
-  /** The next one of the generic gestures, or nothing when the round is over: it never begins another one. */
-  gesture(): Promise<void>;
+  /** Gives the next gesture and calls advance once. A held control stays down through those frames. */
+  gesture(advance: () => Promise<void>): Promise<void>;
   look(): Promise<Pixels>;
   /** The rounds begun since `start`, that one included. */
   rounds(): Promise<number>;
@@ -128,7 +128,7 @@ export async function expectAnswer({ start, pass, gesture, look: picture, rounds
   const wait = (turn: number) => pass(turn * FRAMES.gesture + FRAMES.after, 0);
   let given = 0;
   const play = async (turn: number) => {
-    for (const end = given + turn; given < end; given++) await Promise.all([gesture(), pass(FRAMES.gesture, PACE)]);
+    for (const end = given + turn; given < end; given++) await gesture(() => pass(FRAMES.gesture, PACE));
     await pass(FRAMES.after, 0);
     const after = await look();
     if (drawnShare(after) <= DRAWN) throw new Error(`The canvas is blank after gesture ${given}`);

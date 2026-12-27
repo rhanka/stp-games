@@ -2,7 +2,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
-import type { Direction } from './play';
+import type { Direction, ShortHold } from './play';
 import type { FrameReport } from '../src/ergo/ergo';
 import { TWO_LINES } from '../src/shell/message';
 import { SETTLE_MS } from '../src/shell/settle';
@@ -707,9 +707,12 @@ export class Driver {
     await this.inputs[this.turn++ % this.inputs.length].run();
   }
 
-  /** The same input, in the round that goes on: nothing once it is over. */
-  async nextInputOfRound() {
-    if (!(await this.hasEnded())) await this.inputs[this.turn++ % this.inputs.length].run();
+  /** Advances the test clock during the input, even when the round has already ended. */
+  async nextInputOfRound(advance: () => Promise<void>, shortHold?: ShortHold) {
+    if (await this.hasEnded()) return advance();
+    const turn = this.turn++;
+    if (turn === 0 && shortHold) return this.hold(shortHold.x, shortHold.y, advance);
+    await Promise.all([this.inputs[turn % this.inputs.length].run(), advance()]);
   }
 
   /** The generic inputs whose effect can be timed: a tap or a key, not a swipe. */
@@ -743,6 +746,25 @@ export class Driver {
 
   private swipeInput(direction: Direction): Input {
     return { label: `swipe ${direction}`, kind: 'swipe', run: () => unlessEnded(this.swipe(direction)) };
+  }
+
+  private async hold(x: number, y: number, whileHeld: () => Promise<void>) {
+    this.actions.push(`hold ${percent(x)}, ${percent(y)}`);
+    await touchCanvas(this.page, async (box) => {
+      const devtools = await this.page.context().newCDPSession(this.page);
+      const send = (type: 'touchStart' | 'touchEnd', touchPoints: { x: number; y: number }[]) =>
+        within(DEVTOOLS_LIMIT, devtools.send('Input.dispatchTouchEvent', { type, touchPoints }), () => `The page did not take the ${type} of a hold`);
+      try {
+        await send('touchStart', [{ x: box.x + x * box.width, y: box.y + y * box.height }]);
+        try {
+          await whileHeld();
+        } finally {
+          await send('touchEnd', []);
+        }
+      } finally {
+        await devtools.detach();
+      }
+    });
   }
 
   private keyInput(key: string): Input {

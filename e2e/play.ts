@@ -2,6 +2,13 @@ import type { Locator, Page } from '@playwright/test';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
+/** Optional `shortHold` export of a game's script. Holds its first gesture through the comparison frames.
+ * Coordinates run from 0 to 1 from the top left of the canvas. */
+export interface ShortHold {
+  x: number;
+  y: number;
+}
+
 /** What a full-round script receives: a 360 x 640 touch screen, the game page open, no round started. */
 export interface FullRound {
   /** A loop has a `tap` or a `page.waitForTimeout` at each turn: there a script that was cut stops, see `endLeft` in driver.ts. */

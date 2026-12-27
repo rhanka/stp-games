@@ -1,6 +1,6 @@
 import { expect, type JSHandle, type Page } from '@playwright/test';
 import { LONGEST_FRAME } from '../../../e2e/pace';
-import type { PlayFullRound } from '../../../e2e/play';
+import type { PlayFullRound, ShortHold } from '../../../e2e/play';
 import { parseSaved, STORAGE_KEY } from '../../shell/saved';
 import { type ControlId, upright } from './layout';
 import {
@@ -224,6 +224,13 @@ const playWith = (controlsFor: typeof touchControls): PlayFullRound => async ({ 
 
   await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
   await expect(page.locator('.end')).toContainText('étoile');
+};
+
+/** The thruster burns only while a finger holds it through the physics steps. */
+const thrust = upright.buttons.thrust;
+export const shortHold: ShortHold = {
+  x: (thrust.x + thrust.width / 2) / upright.width,
+  y: (thrust.y + thrust.height / 2) / upright.height,
 };
 
 export default playWith(touchControls);
