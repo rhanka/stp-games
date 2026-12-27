@@ -22,9 +22,9 @@ Each v1 JSON payload has an XYZ address, longitude and latitude of the northwest
 
 The street surface uses recorded IGN carriageway widths, including 18 m on Avenue de l’Opéra and 10.5 m on Rue de la Paix. Pavements use a wider buffer joined at intersections. Close streets use a 13.5 cm kerb and a shallow gutter ribbon along the carriageway union. Distant roads keep their traced widths and use flat pavement ribbons. Zebra crossings are inferred from the surface road graph and checked against the carriageway before drawing. Footpaths have their own surface. Below-ground records stay in the payload. The surface model uses 5 m when a carriageway width is missing and 1.8 m for a footpath.
 
-Each building has its own rhythm and limestone tone. The detailed fronts use recessed glazing, railings on the second and fifth floors where the height allows, and shopfronts with awnings and invented names. The base walls carry an anti-aliased window pattern in all three looks, including the far fronts visible along the avenues. Close roofs use steep zinc slopes, dormers and chimney pots where the footprint has room. The simpler roofs keep a zinc and dormer pattern. Courtyards stay open. Near detail follows the IGN footprint. The base mesh simplifies small footprint jogs. The Palais Garnier remains a hand-modelled approximation fitted to two IGN volumes.
+Each building has its own rhythm and limestone tone. The detailed fronts use recessed glazing, railings on the second and fifth floors where the height allows, and shopfronts with awnings and double-sided projecting signs with invented names. The day palette uses warm pale limestone. Simple shops and balcony rails stay in the Avenue de l’Opéra base mesh, and shallow zinc roof bays follow long street edges where a full mansard inset does not fit. The base walls carry an anti-aliased window pattern in all three looks, including the far fronts visible along the avenues. Close roofs use steep zinc slopes, dormers and chimney pots where the footprint has room. The simpler roofs keep a zinc and dormer pattern. Courtyards stay open. Near detail follows the IGN footprint. The base mesh simplifies small footprint jogs. The Palais Garnier remains a hand-modelled approximation fitted to two IGN volumes. Its landmark material carries farther into the distance fade so the dome and the front remain visible down the avenue.
 
-Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The 1900 look uses the current IGN plan. Historic parcels, road grades and camber, parked vehicles, traffic, driving collision and tunnels are outside this pass.
+Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The street mesh also carries two invented parked-car shapes, bollards, benches, advertising columns with fictional posters and a few standing figures. Cars use recorded carriageway width and leave at least 6 m for moving traffic in the rendered layout. Placement avoids nearby crossings, other carriageway axes, building footprints and known lamps and trees in the tile. These are illustrative placements. Parking legality, neighbouring overhangs and usable pavement widths require field checks. The 1900 look uses the current IGN plan and skips modern cars. Historic parcels, terrain, camber, moving traffic, pedestrian animation, driving collision and tunnels are outside this pass.
 
 The streamer fetches at most two tiles at once. It warms the wider view ahead and a 155 m radius around the camera. Mesh cells carry bounds that include whole triangles and footprint overhangs. The renderer culls the cells horizontally and fades the distance limit into the backdrop. It reserves the base geometry for the view, spends spare triangles on nearby detail and batches the far tiles together when needed. The draw budget includes the sky and ground. The pilot uses local material shading without shadow-map passes. Tile bodies that have loaded can be revisited offline while the page remains open. A new visit still needs the page and its modules.
 
@@ -51,17 +51,17 @@ Chromium 161.0.8219.4 used the Radeon 8060S through ANGLE, Vulkan and RADV. The 
 
 | Quality | Render buffer | Triangles / calls | Frame interval | CPU time | GPU time | Retained mesh arrays |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| High | 1120×700 | 41,527 / 12 | 16.7 / 16.7 | 0.8 / 2.2 | 0.52 / 0.53 | 20.92 MB |
-| Medium | 1120×700 | 30,049 / 10 | 16.7 / 16.8 | 0.7 / 3.2 | 0.51 / 0.52 | 14.41 MB |
-| Light | 840×525 | 21,153 / 9 | 16.7 / 16.7 | 0.7 / 2.4 | 0.42 / 0.45 | 13.20 MB |
+| High | 1120×700 | 44,882 / 12 | 16.7 / 16.8 | 0.7 / 1.5 | 0.55 / 0.56 | 22.46 MB |
+| Medium | 1120×700 | 32,059 / 10 | 16.7 / 16.7 | 0.6 / 1.7 | 0.53 / 0.54 | 15.74 MB |
+| Light | 840×525 | 22,932 / 9 | 16.7 / 16.7 | 0.6 / 1.4 | 0.44 / 0.47 | 14.53 MB |
 
 Each quality recorded 119 intervals and 118 GPU samples. Each retained 23 decoded tiles. Mesh memory is the byte count of retained CPU vertex and index arrays, including merged batches. Browser heap and GPU allocation were not measured.
 
 | Quality | Tile load median / p95 | Mesh bake median / p95 |
 | --- | ---: | ---: |
-| High | 51 / 208 ms | 21 / 86 ms |
-| Medium | 33 / 226 ms | 18 / 91 ms |
-| Light | 32 / 240 ms | 21 / 94 ms |
+| High | 50 / 238 ms | 17 / 75 ms |
+| Medium | 36 / 258 ms | 20 / 110 ms |
+| Light | 31 / 198 ms | 18 / 77 ms |
 
 Tile load runs from scheduling the local Vite fetch to validating the body, including any time the browser was busy baking. Mesh bake includes construction and packing into cells. These are shared-host samples with a single Chromium window, two allowed CPU cores and nice level 19. WAN, mobile and offline reload performance were not measured.
 
@@ -71,8 +71,8 @@ A scripted 1.18 m drive camera followed 746 m of rounded IGN road-axis vertices,
 
 | Quality | Frames sampled | Frames missing a visible tile | Triangles p95 / max | Calls max | Frame interval p95 / max |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| High | 2,566 | 0 | 48,374 / 51,008 | 14 | 16.8 / 83.3 ms |
-| Light | 2,656 | 0 | 24,775 / 24,988 | 11 | 16.8 / 50.0 ms |
+| High | 2,500 | 0 | 53,158 / 56,473 | 14 | 16.8 / 133.4 ms |
+| Light | 2,641 | 0 | 24,774 / 24,978 | 11 | 16.8 / 66.7 ms |
 
 The coverage counter checks whether tiles in range and in view already have a base mesh. It does not measure visual differences when a façade or a pavement changes detail level. The drive did not exercise cold teleports, packet loss, or every route within the district.
 
@@ -82,7 +82,7 @@ Vite’s existing transfer budgets passed. The French core was 107.7 kB against 
 
 ### Street-height pictures
 
-The 15 JPEGs in `tmp/city-tiles/review2` reuse the five first-review poses at 1.70 m and 1120×700. Each has day, 1900 and cyberpunk views. The places are Avenue de l’Opéra, Palais Garnier, Rue de la Paix, Rue Gomboust and Rivoli at Rue de l’Échelle. The five views submitted between 38,470 and 48,552 triangles and between 8 and 12 calls in High, with the same counts across all three looks. The picture manifest in `tmp/city-tiles/review2.json` records each pose and its counts.
+The 10 JPEGs in `tmp/city-tiles/review3` reuse the five review poses at 1.70 m and 1120×700. Each has day and cyberpunk views. The places are Avenue de l’Opéra, Palais Garnier, Rue de la Paix, Rue Gomboust and Rivoli at Rue de l’Échelle. High submitted 41,036–54,251 triangles and 8–12 calls, with matching counts across the two looks. The picture manifest in `tmp/city-tiles/review3.json` records each pose and its counts.
 
 ## Published kart line
 
@@ -103,7 +103,7 @@ All 1,998 points from the released Paris line are inverse-projected from its rot
 | 1231–1242 | Rue d’Argenteuil | 2.56 m |
 | 1577–1699 | Rivoli to Rue de l’Échelle | 8.05 m |
 
-The next geo step is to validate the carriageway and pavement extents in the Opéra forecourt and Rivoli first, then publish this payload in one versioned PMTiles district archive.
+The geo handoff records the current kart envelope, sampled speeds and turning radii, proposed tolerances and width judgments for all 12 excursions. Survey the connected carriageway and pavement extents at Opéra and Rivoli first. The archive stays local while the owner’s choices and tile validation are pending. [Kart on surveyed streets](KART_ON_STREETS.md)
 
 ## Reproduce from the saved IGN data
 
@@ -119,4 +119,4 @@ nice -n 19 node scripts/cities/city-tiles-build.mjs
 nice -n 19 node scripts/cities/city-tiles-review.mjs
 ```
 
-The browser scripts write `drive.json`, `measurements.json` and `review2.json` under `tmp/city-tiles` and close Chromium before returning. The build script runs the unchanged site budgets and audits the result in `dist`.
+The browser scripts write `drive3.json`, `measurements3.json` and `review3.json` under `tmp/city-tiles` and close Chromium before returning. The build script runs the unchanged site budgets and audits the result in `dist`.

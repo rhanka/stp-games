@@ -29,5 +29,5 @@ await withPilot(async ({ page, open, renderer, software, chromium }) => {
   }
   const report = { chromium, renderer, software, viewport, measurements };
   console.log(JSON.stringify(report, null, 2));
-  await writeFile(work + '/measurements.json', JSON.stringify(report, null, 2) + '\n');
+  await writeFile(work + '/measurements3.json', JSON.stringify(report, null, 2) + '\n');
 });

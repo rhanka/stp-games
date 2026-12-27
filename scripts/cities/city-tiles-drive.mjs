@@ -64,6 +64,6 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
     console.log(JSON.stringify(result));
     measurements.push(result);
   }
-  await writeFile(work + '/drive.json', JSON.stringify({ speedKmh: 60, chromium, renderer, measurements }, null, 2) + '\n');
+  await writeFile(work + '/drive3.json', JSON.stringify({ speedKmh: 60, chromium, renderer, measurements }, null, 2) + '\n');
   if (measurements.some(({ missingFrames }) => missingFrames)) throw new Error('A visible tile arrived late during the drive');
 });

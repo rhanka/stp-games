@@ -1,8 +1,8 @@
-/** Match the first review's five cameras at street height, in each look. */
+/** Match the five review cameras at street height in day and cyberpunk. */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { diskCheck, viewport, withPilot, work } from './city-tiles-browser.mjs';
 
-const out = work + '/review2';
+const out = work + '/review3';
 const spots = [
   ['avenue-opera', 2.33316, 48.86865, 343, -1],
   ['palais-garnier', 2.332155, 48.87092, 347, -8],
@@ -15,7 +15,7 @@ diskCheck();
 await mkdir(out, { recursive: true });
 await withPilot(async ({ page, open, renderer, chromium }) => {
   const views = [];
-  for (const look of ['day', '1900', 'cyberpunk']) {
+  for (const look of ['day', 'cyberpunk']) {
     await open('?look=' + look);
     await page.addStyleTag({ content: 'header { visibility: hidden }' });
     for (const [place, ...pose] of spots) {
@@ -32,5 +32,5 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
       console.log(image, stats.triangles, 'triangles,', stats.drawCalls, 'calls');
     }
   }
-  await writeFile(work + '/review2.json', JSON.stringify({ chromium, renderer, viewport, cameraHeight: 1.7, views }, null, 2) + '\n');
+  await writeFile(work + '/review3.json', JSON.stringify({ chromium, renderer, viewport, cameraHeight: 1.7, views }, null, 2) + '\n');
 });
