@@ -11,7 +11,7 @@ it('reads the game route and falls back to the catalogue', () => {
   expect(parseRoute(gameHref('aligne-4'))).toEqual({ page: 'game', id: 'aligne-4' });
   expect(parseRoute(parentsHref)).toEqual({ page: 'parents' });
   expect(parseRoute(searchHref)).toEqual({ page: 'search' });
-  for (const hash of ['', '#', '#/', '#/jeu/', '#/jeu/../x', '#/autre', '#/parents/x', '#/recherche/x']) {
+  for (const hash of ['', '#', '#/', '#/jeu/', '#/jeu/course', '#/jeu/course/', '#/jeu/../x', '#/autre', '#/parents/x', '#/recherche/x']) {
     expect(parseRoute(hash)).toEqual({ page: 'catalogue' });
   }
 });

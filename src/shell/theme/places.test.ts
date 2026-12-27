@@ -15,7 +15,7 @@ const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
 /** The first games have a painted box. Those that came after draw their own: `cover.box`, docs/GAME_CONTRACT.md. No painting is added. */
-const PAINTED = 27;
+const PAINTED = 26;
 
 it('has a painted box for each of the first games, and a drawn one for the others', () => {
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);

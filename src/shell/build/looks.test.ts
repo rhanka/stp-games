@@ -100,7 +100,7 @@ it('gives a story the age that it says itself', () => {
 
 /** A game can be silent, but none of these loses its music by accident. A new game has nothing to write here. */
 const SOUNDING = [
-  'a-sa-place', 'aligne-4', 'asteroides', 'bloc-qui-roule', 'bond-par-bond', 'briques', 'bulles', 'caisses-au-quai', 'cascade', 'course', 'cube',
+  'a-sa-place', 'aligne-4', 'asteroides', 'bloc-qui-roule', 'bond-par-bond', 'briques', 'bulles', 'caisses-au-quai', 'cascade', 'cube',
   'dames', 'degringolade', 'demineur', 'dernier-pion', 'dix-par-boite', 'echecs', 'ecris-et-hop', 'envahisseurs', 'flipper', 'jardin-des-nombres',
   'labyrinthe', 'mahjong', 'mot-mystere', 'paires', 'petit-saut', 'poudre-d-escampette', 'reversi', 'serpent', 'solitaire', 'sudoku', 'sur-la-glace',
   'un-chat-par-jardin', 'verger',
@@ -109,7 +109,7 @@ const SILENT = ['avis-de-beau-temps', 'bac-endormi', 'gare-en-retard', 'theatre-
 
 it('keeps the look and the music of the games that have one', () => {
   const looks = Object.fromEntries(written);
-  expect(SOUNDING).toHaveLength(34);
+  expect(SOUNDING).toHaveLength(33);
   expect(Object.keys(looks)).toEqual(expect.arrayContaining([...SOUNDING, ...SILENT]));
   expect(SOUNDING.filter((id) => !looks[id].music)).toEqual([]);
   expect(SILENT.filter((id) => looks[id].music)).toEqual([]);
@@ -119,7 +119,6 @@ it('keeps the look and the music of the games that have one', () => {
     village: 'poudreuse', port: 'abordage', vallee: 'canyon', marche: 'fanfare', midi: 'rivage', toits: 'neons',
     'village calme': 'poudreuse-calme', 'port calme': 'abordage-calme', 'vallee calme': 'canyon-calme', 'marche calme': 'fanfare', 'midi calme': 'rivage', 'toits calme': 'neons',
   });
-  expect(looks.course.musicAt).toEqual({ plage: 'rivage', montagne: 'canyon' });
 });
 
 it('shows the button for the sound where something is heard: a music, or only the sounds of the game', () => {

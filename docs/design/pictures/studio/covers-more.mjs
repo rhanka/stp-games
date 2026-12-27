@@ -30,23 +30,6 @@ const snail = (first, rest, wrap, decal) => ({ bg: ['#5a9fd0', '#3274ab'], cam: 
 } });
 
 export const more = ({ glyph, wrap, decal, rot, apple, applePaint, BRASS }) => ({
-  // Margot the goose, in the blue teapot on wheels
-  course: { bg: ['#b5473c', '#95342c'], cam: [0.5, 1.75, 5.5, 0.06, 0.86, 0, 33], build: () => ({
-    put: (X, y, Z, put) => {
-      const [u, w] = rot(X, Z, 0.5); const r = len2(u, w);
-      let d = ell(u, y - 0.68, w, 0.7, 0.5, 0.6);
-      d = smin(d, sdCap(u, y, w, 0.5, 0.58, 0, 0.92, 0.72, 0, 0.13), 0.14); d = smin(d, sdCap(u, y, w, 0.92, 0.72, 0, 1.12, 1.06, 0, 0.085), 0.08);
-      d = smin(d, max(len2(len2(u + 0.68, y - 0.74) - 0.3, w) - 0.06, u + 0.5), 0.05); put(d, abs(y - 0.7) < 0.09 && u < 0.72 && u > -0.72 ? 2 : 1);
-      put(len2(r - 0.36, y - 1.1) - 0.06, 3);
-      for (const a of [-0.5, 0.48]) { const q = len2(u - a, y - 0.27), t = abs(w) - 0.52; put(sdBox2(q, t, 0.27, 0.1, 0.06), 4); put(sdBox2(q, t - 0.07, 0.12, 0.06, 0.03), 5); }
-      put(smin(smin(ell(u, y - 1.12, w, 0.31, 0.24, 0.29), sdCap(u, y, w, 0, 1.1, 0, 0.05, 1.62, 0, 0.125), 0.16), len3(u - 0.07, y - 1.72, w) - 0.21, 0.08), 6);
-      put(ell(u - 0.34, y - 1.68, w, 0.2, 0.062, 0.12), 7);
-      for (const s of [-1, 1]) { put(len3(u - 0.2, y - 1.79, w - s * 0.14) - 0.042, 8); put(len3(u - 0.225, y - 1.805, w - s * 0.165) - 0.014, 9); }
-      put(len2(len2(u - 0.03, w) - 0.145, y - 1.36) - 0.06, 5); put(sdBox(u + 0.42 + (y - 1.42) * 0.1, y - 1.42 - 0.04 * sin(u * 9), w + 0.05, 0.3, 0.075, 0.03, 0.025), 5);
-      put(sdBox(X, y - 0.05, Z - 1.42, 3, 0.07, 0.16, 0.04), floor(X / 0.42 + 40) & 1 ? 10 : 11);
-    },
-    paint: (m) => { setC(m === 1 ? lin('#2f66ad') : m === 2 ? lin('#cfe0f2') : m === 3 ? lin('#f4ead6') : m === 4 ? lin('#262b38') : m === 5 ? lin('#f2a72c') : m === 6 ? lin('#fbf5ea') : m === 7 ? lin('#ef8a1e') : m === 8 ? INK : m === 9 ? [1, 1, 1] : m === 10 ? lin('#f6ead2') : lin('#c8322f'), m === 1 || m === 2 ? 0.62 : m === 4 ? 0.2 : 0.3); if (m === 6) C.wrap = 0.4; },
-  }) },
   // two tiles with the same pear, one of them in the air
   mahjong: { bg: ['#2d6f8e', '#1f536d'], cam: [0.45, 3.35, 4.55, 0.02, 0.5, 0.1, 33], build: async () => {
     const pear = '<path d="M100 52c22 0 30 20 32 44 2 26 38 44 38 82 0 40-32 58-70 58s-70-18-70-58c0-38 36-56 38-82 2-24 10-44 32-44z" fill="#4f9a45"/><path d="M72 150c-14 12-20 26-16 44" fill="none" stroke="#a8d67e" stroke-width="12" stroke-linecap="round"/><path d="M100 58q-2-26 12-40" fill="none" stroke="#5b3a24" stroke-width="11" stroke-linecap="round"/><path d="M112 36c18-22 44-20 56-12-10 20-36 28-56 12z" fill="#2f7d3f"/>';

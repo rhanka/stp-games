@@ -66,7 +66,6 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Sudoku | 3 and up | 4 × 4 with shapes, 6 × 6, 9 × 9 Facile, 9 × 9 Moyen | The size makes the level | |
 | Sur la glace | 7-14 | The first levels | A path to follow with the eyes, short rules | 15: another tone than a penguin going home |
 | Tableau caché | 7 and up | Facile, Moyen, Difficile | Two lists of numbers to cross | |
-| Tout Roule ! | 3-10 | Facile, Moyen | At "Facile" the car follows the road | 11-14: "Difficile" is hard enough. Other drivers than animals in a teapot |
 | Tuiles jumelles | 3 and up | Nid, Escargot, Volcan, Montagne; pictures, then families | Finding the same picture, then a plan over 144 tiles | |
 | Un chat par jardin | 7 and up | Facile, Moyen, Difficile | Elimination, one place after the other | |
 

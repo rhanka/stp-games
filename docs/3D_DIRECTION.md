@@ -61,7 +61,7 @@ matrix is `w`; at `lens = 0` it is exactly the parallel projection of the 2D vie
 | Things to read | Sudoku, Démineur, Jardin des nombres | 56° | 0.76 | tiles are wedges: their face leans 15 to 18° more towards the eye |
 | Tray | Briques; pinball | 60°; 52° | 0.75; 0.66 | the tray leans on the table |
 | Upright frame | Aligne 4, Cascade | 12° | far side / near side 0.82 | seen from a corner, yaw of -20°: thickness and back show |
-| Place | Petit Saut, Serpent, Labyrinthe, course | 42 to 50° | 0.60 on 10 m | sky or hedge on top; an endless ground bends down: `y -= 0.0062 (z0 - z)²` |
+| Place | Petit Saut, Serpent, Labyrinthe | 42 to 50° | 0.60 on 10 m | sky or hedge on top; an endless ground bends down: `y -= 0.0062 (z0 - z)²` |
 
 Briques keeps its present camera: 60° and `fov` 40° already give 0.75. The seated camera of Échecs (branch `echecs-3d-camera`, 50° and `fov` 40°)
 gives 0.75 too: section 2.4 replaces its body, not its look.

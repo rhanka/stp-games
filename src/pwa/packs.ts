@@ -221,7 +221,8 @@ export function findMusic(bundle: Bundle): Map<string, string[]> {
 /** The files that the page asks for by itself once it is displayed: the painted pictures, and what the games without one draw. */
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
-  const others = new Set([findRest(bundle), findCode(bundle), [...findCards(bundle).values()], ...packs.values(), findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
+  const exhibits = startingWith(bundle, '/src/shell/Showcase.tsx');
+  const others = new Set([findRest(bundle), findCode(bundle), [...findCards(bundle).values()], ...packs.values(), exhibits, findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, findShell(bundle))];
 }
@@ -280,10 +281,9 @@ export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
  * Petit Saut is featured on the home page and must stay playable offline, so it cannot be `large`.
- * The race stays offline too: the car parking game now shares 3D code with it, which is counted apart, with its own overhead.
  * The two shell and pool games sit just under 40 kB and pass it with the shared share of 170 games; they stay offline.
  */
-export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, course: 41 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB };
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;

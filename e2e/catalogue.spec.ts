@@ -207,6 +207,21 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator(`.g-grid a.card[href="${address}"] .g-new`)).toHaveCount(0);
   });
 
+  test('an old racing game link opens the catalogue even with saved data', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: ['course'], played: { course: 1 } }));
+      localStorage.setItem('stp-games.saved', JSON.stringify({
+        version: 1,
+        games: { course: { round: { position: 'old race', options: { vue: '3d' }, at: 1 } } },
+      }));
+    });
+    await page.goto('./#/jeu/course');
+    await allBoxes(page);
+    await expect(page.locator('.g-home')).toBeVisible();
+    await expect(page.locator('a[href="#/jeu/course"]')).toHaveCount(0);
+    await expect(page.locator('a.card[href="#/jeu/degringolade"]').first()).toBeVisible();
+  });
+
   test('pins by touch, on a card and on the page of a game, then erases', async ({ page }) => {
     await page.goto('./');
     // On a shelf below: the shelf of the pins comes above it, and nothing moves under the finger.

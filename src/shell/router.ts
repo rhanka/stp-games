@@ -8,7 +8,8 @@ export function parseRoute(hash: string): Route {
   if (/^#\/parents\/?$/.test(hash)) return { page: 'parents' };
   if (/^#\/recherche\/?$/.test(hash)) return { page: 'search' };
   const match = /^#\/jeu\/([a-z0-9-]+)\/?$/.exec(hash);
-  return match ? { page: 'game', id: match[1] } : { page: 'catalogue' };
+  if (!match || match[1] === 'course') return { page: 'catalogue' };
+  return { page: 'game', id: match[1] };
 }
 
 export const gameHref = (id: string) => `#/jeu/${id}`;
