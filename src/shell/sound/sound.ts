@@ -23,6 +23,8 @@ export interface Sound {
   rest(): void;
   finish(result: Outcome['result']): void;
   close(): void;
+  /** Releases instrument samples when the player leaves the game page. */
+  releaseInstrument(): void;
   effect: NonNullable<GameContext['sound']>;
   note?: GameContext['note'];
   /** A sound that lasts, told again and again. */
@@ -213,7 +215,6 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   /** A round is left: its music goes, and also, without music, what lasts. */
   const quit = () => {
     if (round?.opened || round?.instrument || lasting) engine?.close();
-    if (round?.instrument) engine?.releaseInstrument?.();
     lasting = false;
   };
 
@@ -262,7 +263,6 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
     finish(result) {
       going = lasting = false; // its end takes them away
       forgive();
-      if (round?.instrument) engine?.releaseInstrument?.();
       round = null;
       if (!awake) return;
       if (running) engine?.end(result);
@@ -274,6 +274,9 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       quit();
       round = null;
       if (awake) sleep(AFTER.leaving);
+    },
+    releaseInstrument() {
+      engine?.releaseInstrument?.();
     },
     effect(name, after, note, force) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note, force);

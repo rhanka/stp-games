@@ -153,7 +153,7 @@ export function createHighway(ctx: GameContext, makeInstrument: (tones: readonly
   function render(r: Renderer) {
     const { left, width, top, line, bottom } = layout;
     const clock = game.visible(ahead);
-    const ready = r.reducedMotion ? game.ready : game.current && game.current.at - clock <= (learn ? 0.45 : 0.34);
+    const ready = learn && !r.reducedMotion ? game.current && game.current.at - clock <= 0.45 : game.ready;
     const cue = ready || game.active ? game.current : undefined;
     const centre = (lane: number) => instrument.position(layout, lane);
     r.clear(ink);

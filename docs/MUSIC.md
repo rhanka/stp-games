@@ -143,9 +143,9 @@ a modern edition or a recording, and give its title, composer and dates in the t
 
 Games may use individual recorded instrument samples under CC BY or CC0. Keep their source, creator, licence and any edits with the assets, and show the credit in French and English in the game or the site's credits. Use scores for the music itself. Pluie de touches uses Bengt Nilsson’s Headroom Piano, with the original SFZ mapping by kinwie, under CC BY 4.0. [Piano sample provenance](../public/instrument-samples/headroom/PROVENANCE.md)
 
-- Set `GameInstance.instrument` to the pitched effect ID to load its bank when the round runs with effects enabled. The rich piano bank requires reported device memory above 4 GB, more than four logical processors and a reported `4g` connection with data saving explicitly off. Other devices use the light bank.
+- Set `GameInstance.instrument` to the pitched effect ID to load its bank when the round runs with effects enabled. The rich piano bank requires reported device memory above 4 GB, more than four logical processors, and a reported `4g` effective connection with data saving explicitly off. It also requires Wi-Fi, Ethernet, or a primary pointer that supports fine pointing and hover. Other devices use the light bank.
 - `ctx.note?.('piano-note', midiPitch)` strikes a note and returns a damper function when the note plays. Call that function on key release, or when the sustain pedal comes up. The engine synthesizes a piano note while its recording is unavailable. Both use the effects volume, compressor and ceiling.
-- `GameInstance.pause()` runs before the session releases held inputs. Use it to lift the pedal and damp any remaining notes. The bank stays decoded across a pause. Ending or leaving the round cancels outstanding downloads and releases the decoded buffers.
+- `GameInstance.pause()` runs before the session releases held inputs. Use it to lift the pedal and damp any remaining notes. The bank stays decoded across pauses and rounds on the same game page. Leaving the game page cancels outstanding downloads and releases the decoded buffers.
 
 ## How the music follows a round
 

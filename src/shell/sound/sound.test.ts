@@ -77,7 +77,7 @@ it('plays the sounds of a game that has no music', async () => {
   expect(await told(() => sound.finish('won'))).toEqual(['finish won']);
 });
 
-it('keeps the instrument across a pause and releases it when the round ends or is left', async () => {
+it('keeps the instrument across pauses and rounds until the game page is left', async () => {
   const { sound, told } = setup();
   const open = () => sound.open(undefined, () => {}, 'piano-note');
   const go = () => { open(); sound.go(); };
@@ -85,13 +85,14 @@ it('keeps the instrument across a pause and releases it when the round ends or i
   expect(await told(sound.rest)).toEqual(['rest fade']);
   await vi.advanceTimersByTimeAsync(400);
   expect(await told(sound.go)).toEqual(['go']);
-  expect(await told(() => sound.finish('finished'))).toEqual(['release instrument', 'finish finished']);
+  expect(await told(() => sound.finish('finished'))).toEqual(['finish finished']);
 
   expect(await told(go)).toEqual(['prepare piano-note', 'go']);
-  expect(await told(go)).toEqual(['close', 'release instrument', 'prepare piano-note', 'go']);
+  expect(await told(go)).toEqual(['close', 'prepare piano-note', 'go']);
   sound.rest();
   await vi.advanceTimersByTimeAsync(400);
-  expect(await told(sound.close)).toEqual(['close', 'release instrument']);
+  expect(await told(sound.close)).toEqual(['close']);
+  expect(await told(sound.releaseInstrument)).toEqual(['release instrument']);
 });
 
 it('creates nothing, loads nothing and plays nothing before a round goes', async () => {

@@ -5,10 +5,17 @@ import { CEILING, createTestAudio, measure } from './testing';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const fast = { effectiveType: '4g', saveData: false };
+const fast = { type: 'wifi', effectiveType: '4g', saveData: false };
+const cellular = { ...fast, type: 'cellular' };
+const unreported = { effectiveType: '4g', saveData: false };
 
 it.each([
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: fast }, tier: 'rich', file: '60.flac', count: 16 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...fast, type: 'ethernet' } }, tier: 'rich', file: '60.flac', count: 16 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: cellular }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: unreported }, tier: 'light', file: '60.mp3', count: 8 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: unreported }, desktop: true, tier: 'rich', file: '60.flac', count: 16 },
+  { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...unreported, saveData: true } }, desktop: true, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8 }, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8, deviceMemory: 8 }, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8, connection: fast }, tier: 'light', file: '60.mp3', count: 8 },
@@ -17,7 +24,7 @@ it.each([
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...fast, saveData: true } }, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...fast, effectiveType: '3g' } }, tier: 'light', file: '60.mp3', count: 8 },
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { effectiveType: '4g' } }, tier: 'light', file: '60.mp3', count: 8 },
-])('requests only the $tier Headroom bank on demand', async ({ device, tier, file, count }) => {
+])('requests only the $tier Headroom bank on demand ($device.connection, desktop $desktop)', async ({ device, desktop, tier, file, count }) => {
   const { audio, context } = createTestAudio();
   audio.createConvolver = () => audio.createGain() as unknown as ConvolverNode;
   const decoded = audio.createBuffer(1, 4, audio.sampleRate);
@@ -27,6 +34,7 @@ it.each([
     { status: url.pathname.endsWith(file) ? 200 : 404 },
   ));
   vi.stubGlobal('navigator', device);
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: desktop === true && query === '(hover: hover) and (pointer: fine)' }));
   vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
   vi.stubGlobal('fetch', fetchSample);
   const effects = createPitchedEffects(audio, () => {});
@@ -45,6 +53,14 @@ it.each([
   expect([...context.sources].map((source) => source.buffer)).toEqual([
     expect.not.objectContaining({ length: 4 }), decoded, expect.not.objectContaining({ length: 4 }),
   ]);
+  fetchSample.mockClear();
+  effects.stop();
+  await effects.prepare('piano-note');
+  expect(fetchSample).toHaveBeenCalledTimes(count - 1);
+  expect(audio.decodeAudioData).toHaveBeenCalledTimes(1);
+  effects.strike('piano-note', 60, 0);
+  expect([...context.sources].at(-1)?.buffer).toBe(decoded);
+
   effects.unload();
   effects.strike('piano-note', 60, 0);
   expect([...context.sources].at(-1)?.buffer).not.toBe(decoded);
