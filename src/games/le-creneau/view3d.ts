@@ -414,12 +414,15 @@ function drawGuideArcs3d(r: Renderer3D, stage: StageDef, car: CarState): void {
 
 export interface SceneView3D {
   fit(layout: Layout): void;
-  draw(r3: Renderer3D, stage: StageDef, car: CarState, showHint: boolean, lockGlow: number, time: number, dt: number): void;
+  update(carX: number, dt: number): void;
+  draw(r3: Renderer3D, stage: StageDef, car: CarState, showHint: boolean, lockGlow: number, time: number): void;
 }
 
-export function createSceneView3D(): SceneView3D {
+const yawFor = (carX: number): number => Math.max(-0.08, Math.min(0.08, carX * 0.012));
+
+export function createSceneView3D(startX: number): SceneView3D {
   let camera: CameraRig = createPerspectiveCamera({ width: 360, height: 540 }, { distance: 26, pitch: PITCH, fov: 46 * DEG, near: 2, far: 120 });
-  let curYaw = 0;
+  let yaw = yawFor(startX);
 
   return {
     fit(layout) {
@@ -440,11 +443,12 @@ export function createSceneView3D(): SceneView3D {
         far: distance * 5,
       });
     },
-    draw(r3, stage, car, showHint, lockGlow, time, dt) {
+    update(carX, dt) {
+      yaw = approach(yaw, yawFor(carX), 3, dt);
+    },
+    draw(r3, stage, car, showHint, lockGlow, time) {
       const dark = r3.theme.dark;
-      const targetYaw = r3.reducedMotion ? 0 : Math.max(-0.08, Math.min(0.08, car.x * 0.012));
-      curYaw = r3.reducedMotion ? 0 : approach(curYaw, targetYaw, 3, dt);
-      camera.turnTo(curYaw, PITCH);
+      camera.turnTo(r3.reducedMotion ? 0 : yaw, PITCH);
       r3.begin(camera, dark ? NIGHT_LOOK : DAY_LOOK);
 
       const bakeKey = `${stage.index}:${stage.level}:${dark ? 'd' : 'l'}`;
