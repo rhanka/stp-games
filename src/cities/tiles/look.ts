@@ -24,5 +24,16 @@ const NIGHT: Theme = {
   signs: { ...CYBERPUNK.signs, paints: paints(0xff626b, 0xffaa97), glow: 1.45 },
 };
 
-export const LOOKS = { day: TODAY, cyberpunk: NIGHT, '1900': BELLE_EPOQUE };
+const DAY: Theme = {
+  ...TODAY,
+  walls: paints(0xe9e5dd, 0xe0dcd4, 0xede9e1, 0xd9d7d0, 0xe6e2da),
+  trim: hex(0xf0ede6),
+  mood: { ...TODAY.mood, key: { ...TODAY.mood.key, color: [2.27, 2.14, 1.98] }, bounce: [0.41, 0.39, 0.36] },
+};
+const EARLY: Theme = {
+  ...BELLE_EPOQUE,
+  walls: paints(0xe8e2d7, 0xdcd6ca, 0xeee8dc, 0xd9d3c7),
+  trim: hex(0xeee7d9),
+};
+export const LOOKS = { day: DAY, cyberpunk: NIGHT, '1900': EARLY };
 export type Look = keyof typeof LOOKS;

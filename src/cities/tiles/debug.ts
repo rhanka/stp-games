@@ -2,13 +2,13 @@
 import { testTheme } from '../../core/testing';
 import { orbit, perspective } from '../../gl3d/matrix';
 import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
-import { SceneRenderer } from '../../gl3d/renderer';
 import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
+import { TileRenderer } from './renderer';
 import { PlainTileSource, TileStream, type Quality } from './stream';
 
 const canvas = document.querySelector('canvas')!;
@@ -67,7 +67,7 @@ function start(gl: WebGL2RenderingContext) {
   const init = { view: eye.area, theme: testTheme, reducedMotion: true };
   const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
   const scene = new Scene(init);
-  const renderer = new SceneRenderer(gl, init, scene, meter);
+  const renderer = new TileRenderer(gl, init, scene, meter);
   const place = { left: 0, top: 0, scale: 1 };
   const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)));
   const slots = new Map<string, number>();
