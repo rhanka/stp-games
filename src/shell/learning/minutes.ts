@@ -27,10 +27,18 @@ export interface DayCount {
   readonly used: number;
 }
 
+interface RewardProgress {
+  readonly wins: number;
+  readonly activeSeconds: number;
+  readonly actedSeconds: number;
+}
+
 export interface LearningState {
   readonly settings: Settings;
   /** Seconds earned with educational games and not used yet. */
   readonly balance: number;
+  /** Unfinished reward groups, by game, saved across visits. */
+  readonly rewardProgress?: Readonly<Record<string, RewardProgress>>;
   /** Seconds given by an adult, used first. No limit applies to them. */
   readonly gift: number;
   /** Local day of `used`, as YYYY-MM-DD, or '' before the first use. */
@@ -87,6 +95,16 @@ export function parseState(text: string | null): LearningState {
   const settings = record(data.settings);
   const day = isDay(data.day) ? data.day : '';
   const amount = (name: Amount) => CHOICES[name].find((choice) => choice === settings[name]) ?? DEFAULTS.settings[name];
+  const rewardProgress = Object.entries(record(data.rewardProgress)).flatMap(([id, value]) => {
+    const pending = record(value);
+    const wins = Math.floor(between(pending.wins, Number.MAX_SAFE_INTEGER));
+    if (!wins) return [];
+    return [[id, {
+      wins,
+      activeSeconds: between(pending.activeSeconds, REAL_ROUND.active),
+      actedSeconds: between(pending.actedSeconds, REAL_ROUND.acted),
+    }] as const];
+  });
   return {
     settings: {
       on: settings.on === true,
@@ -96,6 +114,7 @@ export function parseState(text: string | null): LearningState {
       code: isCode(settings.code) ? settings.code : null,
     },
     balance: between(data.balance, MAX_BALANCE),
+    ...(rewardProgress.length && { rewardProgress: Object.fromEntries(rewardProgress) }),
     gift: between(data.gift, MAX_GIFT),
     day,
     used: between(data.used, DAY),
@@ -183,6 +202,23 @@ export function earn(
   if (room === 0) return { state, reward: { kind: 'full' } };
   if (room < perRound * MINUTE) return { state: { ...state, balance: stock * MINUTE }, reward: { kind: 'filled', minutes: stock } };
   return { state: { ...state, balance: state.balance + perRound * MINUTE }, reward: { kind: 'earned', minutes: perRound } };
+}
+
+/** A level game can accumulate wins and play time before applying the usual round reward. */
+export function earnLevels(state: LearningState, round: RoundEnd, winsPerReward: number): ReturnType<typeof earn> {
+  const { gameId, outcome } = round;
+  if (!state.settings.on || outcome?.result !== 'won') return { state, reward: null };
+  const { [gameId]: pending, ...others } = state.rewardProgress ?? {};
+  const wins = (pending?.wins ?? outcome.priorWins ?? 0) + 1;
+  const activeSeconds = (pending?.activeSeconds ?? 0) + round.activeSeconds;
+  const actedSeconds = (pending?.actedSeconds ?? 0) + round.actedSeconds;
+  if (wins < winsPerReward) {
+    const rewardProgress = { ...others, [gameId]: { wins, activeSeconds, actedSeconds } };
+    return { state: { ...state, rewardProgress }, reward: null };
+  }
+  const { rewardProgress, ...rest } = state;
+  const next = Object.keys(others).length ? { ...rest, rewardProgress: others } : rest;
+  return earn(next, { outcome, activeSeconds, actedSeconds });
 }
 
 export const give = (state: LearningState, minutes: number): LearningState =>

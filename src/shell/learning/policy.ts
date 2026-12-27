@@ -20,7 +20,7 @@ export interface LearningPolicy extends SessionPolicy {
 }
 
 /** The policy of one game page. Without the mode, or for an educational game, the time played is not counted. */
-export function createLearningPolicy(store: LearningStore, educational: boolean): LearningPolicy {
+export function createLearningPolicy(store: LearningStore, educational: boolean, winsPerReward?: number): LearningPolicy {
   const notice = signal<'soon' | 'over' | null>(null);
   const reward = signal<Reward | null>(null);
   let grace = 0; // seconds already played in this round without any minutes
@@ -51,7 +51,7 @@ export function createLearningPolicy(store: LearningStore, educational: boolean)
         if (limited.peek()) look(event.startedAt);
       } else {
         notice.value = null;
-        reward.value = isOn.peek() && educational ? store.earn(event) : null;
+        reward.value = isOn.peek() && educational ? store.earn(event, winsPerReward) : null;
       }
     },
     spend(_, seconds, now) {

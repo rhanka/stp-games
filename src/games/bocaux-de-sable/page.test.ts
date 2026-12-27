@@ -28,7 +28,8 @@ installPage();
 const { GamePage } = await import('../../shell/GamePage');
 await (await import('../../shell/loadRest')).loadWinBar();
 const { saved } = await import('../../shell/saved');
-const { learning } = await import('../../shell/learning/store');
+const { learning, STORAGE_KEY } = await import('../../shell/learning/store');
+const { createStorage } = await import('../../shell/learning/testStorage');
 const id = game.meta.id;
 const parts = { hauts: tall, secrets: hidden };
 const module = withParts(game, key => parts[key as keyof typeof parts]);
@@ -49,11 +50,18 @@ const tapBoard = (id: 'hint' | 'map') => {
   const b = upright.buttons[id];
   for (const phase of ['down', 'up'] as const) session.input({ type: 'pointer', phase, x: b.x + b.width / 2, y: b.y + b.height / 2 });
 };
+const win = async () => {
+  for (let i = 0; i < 12 && session.state.peek().phase === 'playing'; i++) {
+    await act(() => { tapBoard('hint'); tick(1); });
+  }
+  expect(session.state.peek().phase).toBe('ended');
+};
 
 afterEach(async () => {
   await show(null);
   learning.erase();
   saved.erase(id);
+  page.storage = () => { throw new Error('No storage'); };
 });
 
 it('preselects each mode’s first unwon level and shows won, open and locked tiles', async () => {
@@ -61,7 +69,12 @@ it('preselects each mode’s first unwon level and shows won, open and locked ti
   await show();
   expect(selected()).toBe('2');
   expect(available()).toEqual(['1', '2', '3', '4']);
-  expect(one('label', '1Réussi')).toBeDefined();
+  const ticks = () => page.root.querySelectorAll('.g-level-map')[0].querySelectorAll('.g-tick');
+  expect(ticks()).toHaveLength(1);
+  expect(one('label', '1Réussi').contains(ticks()[0])).toBe(true);
+  await act(() => choose('1Réussi'));
+  expect(selected()).toBe('1');
+  expect(ticks()).toHaveLength(1);
   expect(all('label').some(label => label.textContent === '5Verrouillé')).toBe(true);
   await act(() => choose('Moyen'));
   expect(selected()).toBe('2');
@@ -77,7 +90,7 @@ it('shows and resumes a legacy round in the proper mode and returns to the same 
   expect(one('label', n + 'En cours')).toBeDefined();
   await act(() => { submit(); });
   expect(session.options()).toMatchObject({ chapitre: 'hauts', niveau: n, vue: '2d' });
-  expect(activeRound().saves?.value).toBe(`v1/1/${n}/03`);
+  expect(activeRound().saves?.value).toBe(`v1/1/${n}/2/03`);
   await act(() => tapBoard('map'));
   expect(selected()).toBe(n);
   expect(one('button', 'Reprendre')).toBeDefined();
@@ -88,13 +101,8 @@ it('holds a solved board at the win bar, replays it, and offers generated levels
   progress = markWon(progress, 0, 1);
   await show();
   await act(() => { submit(); });
-  const winFirst = async () => {
-    for (let i = 0; i < 6 && session.state.peek().phase === 'playing'; i++) {
-      await act(() => { tapBoard('hint'); tick(1); });
-    }
-  };
-  await winFirst();
-  expect(session.state.peek().phase).toBe('ended');
+  await win();
+  expect(one('h2', 'Niveau 1 réussi').getAttribute('aria-label')).toBe('Niveau 1 réussi');
   const wonRound = activeRound();
   await act(() => tick(6));
   expect(activeRound()).toBe(wonRound);
@@ -102,7 +110,7 @@ it('holds a solved board at the win bar, replays it, and offers generated levels
   await act(() => activate(one('button', 'Rejouer')));
   expect(session.options().niveau).toBe('1');
   expect(activeRound()).not.toBe(wonRound);
-  await winFirst();
+  await win();
   await act(() => activate(one('button', 'Niveaux')));
   expect(selected()).toBe('2');
   await show(null);
@@ -114,4 +122,48 @@ it('holds a solved board at the win bar, replays it, and offers generated levels
   await act(() => { submit(); });
   expect(session.options()).toMatchObject({ chapitre: 'plage', niveau: '17' });
   expect(activeRound().chapter?.value.count).toBe('17');
+});
+
+it('earns minutes on the third win, adding time from levels won across visits', async () => {
+  const { storage } = createStorage();
+  page.storage = () => storage;
+  learning.set({ on: true });
+  await show();
+  await act(() => { submit(); });
+  await act(() => tick(11));
+  await win();
+  expect(learning.state.peek().balance).toBe(0);
+
+  await show(null);
+  learning.receive(storage.getItem(STORAGE_KEY));
+  await show();
+  await act(() => { submit(); });
+  await act(() => tick(11));
+  await win();
+  expect(learning.state.peek().balance).toBe(0);
+
+  await act(() => activate(one('button', 'Niveau suivant')));
+  await act(() => tick(11));
+  await win();
+  expect(learning.state.peek().balance).toBe(300);
+  expect(one('section', 'Niveau 3 réussi').querySelectorAll('p').some(p => p.getAttribute('id') === 'rung-minutes')).toBe(true);
+  await act(() => activate(one('button', 'Rejouer')));
+  await win();
+  expect(learning.state.peek().balance).toBe(300);
+  expect(all('p').some(p => p.getAttribute('id') === 'rung-minutes')).toBe(false);
+});
+
+it('counts the two wins of a legacy save when the resumed level is won', async () => {
+  learning.set({ on: true });
+  saved.keepRound(id, { options: { chapitre: 'plage', vue: '2d' }, position: '0/0/2/', at: 1 });
+  await show();
+  await act(() => { submit(); });
+  expect(activeRound().saves?.value).toBe('v1/0/2/2/');
+  await show(null);
+  await show();
+  await act(() => { submit(); });
+  expect(activeRound().saves?.value).toBe('v1/0/2/2/');
+  await act(() => tick(31));
+  await win();
+  expect(learning.state.peek().balance).toBe(300);
 });

@@ -57,7 +57,7 @@ export function LevelMap({ option, value, mode, fixed, won, resumed, onChange }:
               <span class="g-plate">
                 <span>{n}</span>
                 <small>{state}</small>
-                <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>
+                {done && <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>}
               </span>
             </label>
           );

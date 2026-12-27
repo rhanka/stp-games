@@ -7,6 +7,7 @@ const play: PlayFullRound = async ({ start, page, tap, untilEnd }) => {
   await start();
   const { x, y, width, height } = upright.buttons.hint;
   await untilEnd(() => tap((x + width / 2) / VIEW.width, (y + height / 2) / VIEW.height), { timeout: 40_000, interval: 300 });
-  await expect(page.getByRole('heading', { name: 'Gagné !', exact: true })).toBeVisible();
+  if (await page.getByRole('heading', { name: 'Pas cette fois', exact: true }).isVisible()) throw new Error('Never seen: the won level');
+  await expect(page.locator('.end-rung')).toBeVisible();
 };
 export default play;

@@ -133,10 +133,10 @@ it('explains a slide between a jar and a button without acting on it', () => {
 it('keeps the legal prefix of a damaged round and its undo history', () => {
   for (const tail of ['2', '?3', '00', 'aa']) {
     const round = open('2d', { prepared: '0/0/1/03' + tail });
-    expect(round.saves!.value).toBe('v1/0/2/03');
+    expect(round.saves!.value).toBe('v1/0/2/1/03');
     expect(round.status.value).toBe(texts.damaged);
     press(round, 'secondary');
-    expect(round.saves!.value).toBe('v1/0/2/');
+    expect(round.saves!.value).toBe('v1/0/2/1/');
   }
 });
 

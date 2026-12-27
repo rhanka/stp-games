@@ -2,7 +2,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { recentErrors, waitLeft } from './adult';
 import type { Go, LimitState } from '../limits/limits';
-import { DEFAULTS, earn, give, parseState, serialize, use, useGift, type LearningState, type Reward, type Settings } from './minutes';
+import { DEFAULTS, earn, earnLevels, give, parseState, serialize, use, useGift, type LearningState, type Reward, type Settings } from './minutes';
 import type { RoundEnd } from '../../core/session';
 
 export const STORAGE_KEY = 'stp-games.learning';
@@ -19,8 +19,8 @@ export interface LearningStore {
   limit(next: (limits: LimitState) => LimitState): void;
   /** Uses the time played. Returns the seconds that no minutes covered. */
   use(seconds: number, now: number): number;
-  /** Counts a finished educational round. Returns what to tell the player, or null for an abandoned round. */
-  earn(round: RoundEnd): Reward | null;
+  /** Counts a finished educational round or level. Returns what to tell the player, or null while no reward is due. */
+  earn(round: RoundEnd, winsPerReward?: number): Reward | null;
   /** Counts an answer to the question for adults. */
   answer(right: boolean, now: number): 'open' | 'wrong' | 'wait';
   /** Starts the wait after an error, or the break of the limits, again when the clock went back before it, so that it still ends. */
@@ -106,10 +106,10 @@ export function createLearningStore(storage: () => Storage): LearningStore {
       });
       return missing;
     },
-    earn(round) {
+    earn(round, winsPerReward) {
       let reward: Reward | null = null;
       change((latest) => {
-        const result = earn(latest, round);
+        const result = winsPerReward ? earnLevels(latest, round, winsPerReward) : earn(latest, round);
         reward = result.reward;
         return result.state;
       });
