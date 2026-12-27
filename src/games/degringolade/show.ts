@@ -350,13 +350,11 @@ const model = (r3: Renderer3D, name: keyof typeof MODELS): void => r3.still(name
 }, 0);
 
 export const NIGHT = [0, 0, 0.02] as const;
-const HEADLIGHT = [0.75, 0.85, 1] as const;
 
 /** Everything that moves, seen from the kart at `seat`. */
 export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, seat: number, eye: { readonly x: number; readonly z: number }): void {
   const calm = r3.reducedMotion;
-  /** The wet road of a city is translucent and lies over the halos: they are stronger there. */
-  const wet = r3.level === 'high' || r3.level === 'medium';
+  const full = r3.level === 'high';
   const { karts, bodies, foams, boxes, nuts, time } = race;
   const mine = karts[seat];
   const { clock } = show;
@@ -374,7 +372,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     if (i === seat && !kart.air) {
       // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
-      if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, wet ? 0.95 : 0.34], true);
+      if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, 0.34], true);
     }
     if (kart.wet <= 0 && !isWater(track, kart.s, kart.d)) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     r3.translate(0, kart.y, 0);
@@ -394,7 +392,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!wet || r3.level === 'medium' || gap > 78 || gap < 42)));
+    drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!full || gap > 78 || gap < 42)));
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);
@@ -422,15 +420,6 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
     }
     r3.pop();
-    // Headlights, on the road ahead.
-    if (show.part.lamps && gap < 200 && !kart.air) {
-      const ahead = wrap(track, kart.s + 6.5);
-      r3.push();
-      stand(r3, track, ahead, kart.d + pose.nose * 4, 0);
-      r3.rotateX(Math.atan(read(track.slope, ahead)));
-      r3.halo(0, 0.06, 0, 6.5, [HEADLIGHT[0], HEADLIGHT[1], HEADLIGHT[2], wet ? 0.45 : 0.16], true);
-      r3.pop();
-    }
   }
   const near = (s: number) => wrap(track, s - mine.s + 12) < 190;
   track.boxes.forEach((s, row) => {
@@ -493,11 +482,11 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   }
   if (calm) return;
   drawSparks(r3, show);
-  wind(r3, track, mine, clock, !show.part.lamps);
+  wind(r3, track, mine, clock);
 }
 
 /** Lines of air, only when one goes faster than usual: low and short, along both edges of the road, none on the sky. */
-function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: boolean): void {
+function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number): void {
   const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : 0;
   if (force === 0) return;
   r3.push();
@@ -508,7 +497,7 @@ function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number, day: bool
   for (let i = 0; i < 18; i++) {
     const [side, far, long] = [i % 2 ? 1 : -1, 3.4 + ((i * 7) % 5) * 0.8, 1.6 + (i % 3) * 0.7];
     const z = 4 - ((((i * 13.7 - clock * (70 + (i % 5) * 9)) % 40) + 40) % 40);
-    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, (day ? 0.7 : 0.45) * force], 0);
+    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, 0.7 * force], 0);
   }
   r3.pop();
 }

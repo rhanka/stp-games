@@ -132,6 +132,7 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, shown }: Wheel
   if (kart.gadget) {
     round(use, CORAL);
     drawIcon(r, kart.gadget, use.x, use.y, 1.15);
+    say(r, texts.gadgets[kart.gadget], use.x, use.y - use.r - 10, 14, WHITE);
     if (kart.count > 1) say(r, `${kart.count}`, use.x + 22, use.y - 20, 17, WHITE);
   } else if (isReady(kart)) {
     // Six rays in the colour of the pilot.
@@ -178,9 +179,9 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
 
 /** The race in a few flat shapes, for the pictures of the catalogue that have no depth: `cover` in index.ts. */
 export function drawFlat(r: Renderer): void {
-  const [navy, light, pale] = [hex(0x1b2140), hex(0x37e0ff), hex(0xeef1fa)];
-  r.clear(hex(0x3b1270));
-  r.poly([128, 240, 208, 240, 408, 640, -72, 640], hex(0x1d0f38));
+  const [navy, light, pale] = [hex(0x1b2140), hex(0xffdb62), hex(0xfff4c9)];
+  r.clear(hex(0x5bb8ec));
+  r.poly([128, 240, 208, 240, 408, 640, -72, 640], hex(0x54565a));
   for (const side of [-1, 1]) r.line(168 + side * 40, 240, 168 + side * 240, 640, 6, side < 0 ? light : CORAL);
   for (const side of [-1, 1]) {
     r.rect(168 + side * 92 - 26, 400, 52, 84, hex(0x14111f), { radius: 16 });
@@ -194,4 +195,11 @@ export function drawFlat(r: Renderer): void {
 
 export function drawBanner(r: Renderer, free: Area, text: string): void {
   say(r, text, free.x + free.width / 2, free.y + free.height * 0.24, 30, WHITE);
+}
+
+export function drawWarning(r: Renderer, free: Area, name: string, counter: string, belowBanner = false): void {
+  const x = free.x + free.width / 2;
+  const y = free.y + free.height * 0.24 + (belowBanner ? readable(r, 36) : 0);
+  say(r, name, x, y, 22, hex(0xffdf62));
+  say(r, counter, x, y + readable(r, 25), 17, WHITE);
 }

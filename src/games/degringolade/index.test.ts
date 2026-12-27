@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import { withParts } from '../../core/parts';
+import { partOf, withParts } from '../../core/parts';
+import { resolveOptions } from '../../core/options';
+import { planStart } from '../../shell/startPlan';
 import game from './index';
 import './later';
 import { LATER } from './ways';
@@ -13,11 +15,57 @@ import col from './parts/col';
 import jungle from './parts/jungle';
 import plage from './parts/plage';
 import { en, fr } from './texts';
+import * as rules from './rules';
+import { note, type RaceEvent } from './state';
 
 const module = withParts(game, (value) => ({ paris, paris1900, cartoon, col, jungle, plage })[value]);
 const start = (options = {}) => module.create(createTestContext({ seed: 2, meta: module.meta, options: { vitesse: 'normal', pilote: 'nox', bolide: 'lame', ...options } }));
 
 describe('degringolade', () => {
+  it.each([
+    ['lap', fr.last], ['hit', fr.struck.other], ['splash', fr.splash], ['parry', fr.saved],
+  ] as const)('shows the %s banner while a hazard is visible and announced', (type, banner) => {
+    let event: RaceEvent['type'] | null = type;
+    let hazard = true;
+    const step = vi.spyOn(rules, 'step').mockImplementation((race) => {
+      const seat = 5;
+      const player = race.karts[seat];
+      race.time = 5;
+      player.vs = 30;
+      race.foams = hazard ? [{ s: player.s + 20, d: player.d, age: 2, by: 0 }] : [];
+      race.events.length = 0;
+      if (event) note(race, event, seat, undefined, race.laps);
+      event = null;
+    });
+    try {
+      const game = start({ conduite: 'pouce', tours: '3' });
+      const draw = () => {
+        const r = createRecordingRenderer();
+        game.render(r);
+        return r;
+      };
+      const [name, counter] = fr.warnings.mousse;
+      advance(game, 1 / 60);
+      const r = draw();
+      expect(r.texts()).toEqual(expect.arrayContaining([banner, name, counter]));
+      const yOf = (text: string) => Number(r.calls.findLast(({ method, args }) => method === 'text' && args[0] === text)?.args[2]);
+      expect(yOf(name) - yOf(banner)).toBeGreaterThanOrEqual(30);
+      expect(game.status.value).toBe(`${name} ${counter}`);
+      expect(game.written?.value).toBe(true);
+
+      advance(game, 2);
+      expect(draw().texts()).not.toContain(banner);
+      expect(game.status.value).toBe(`${name} ${counter}`);
+      hazard = false;
+      advance(game, 1 / 60);
+      expect(draw().texts()).not.toContain(name);
+      expect(game.status.value).toBe(fr.state(1, 3));
+      expect(game.written?.value).toBe(false);
+    } finally {
+      step.mockRestore();
+    }
+  });
+
   it('plays a whole race with a thumb that does nothing clever', () => {
     const game = start({ vitesse: 'nuit' });
     expect(game.status.value).toBe(fr.ready);
@@ -53,18 +101,27 @@ describe('degringolade', () => {
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
 
-  it('offers the same choices in the same order as before the lists came from the texts', () => {
+  it('offers four circuits and puts the Paris looks under the Paris card', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
-    expect(values).toEqual({ circuit: 'paris plage jungle paris1900 cartoon col', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
-    for (const key of ['circuits', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
+    expect(values).toEqual({ circuit: 'paris plage jungle col', aspect: 'paris cartoon paris1900', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
+    for (const key of ['circuits', 'looks', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
+    expect(planStart(module.meta, { circuit: 'paris' }).variant?.id).toBe('aspect');
+    expect(planStart(module.meta, { circuit: 'plage' }).variant).toBeNull();
+    for (const aspect of ['cartoon', 'paris1900']) {
+      const saved = resolveOptions(module.meta, { circuit: aspect });
+      expect(saved).toMatchObject({ circuit: 'paris', aspect });
+      expect(partOf(module, saved)).toBe(aspect);
+      expect(partOf(module, { circuit: 'plage', aspect })).toBe('plage');
+    }
   });
 
-  it('has a sky of night on a device without the lights, also when the page is light', () => {
+  it('opens Paris in daylight even without the lights', () => {
     const r3 = createRecordingRenderer3D({ level: 'plain' });
     const game = module.create(createTestContext({ meta: module.meta }));
     r3.record(game);
     const [red, green, blue] = r3.look!.background!;
-    expect(Math.max(red, green, blue)).toBeLessThan(0.55);
+    expect(red).toBeGreaterThan(0.7);
+    expect(green).toBeGreaterThan(red);
     expect(blue).toBeGreaterThan(red);
   });
 
@@ -91,15 +148,16 @@ describe('degringolade', () => {
     }
   });
 
-  it('has one road for the two looks of Paris, so one best time, and a set of models and a music for each', () => {
+  it('keeps the forward record key for both looks and the reverse key for 1900', () => {
     expect(cartoon.circuit).toBe(paris.circuit);
-    const looks = ['paris', 'cartoon'].map((circuit) => {
+    expect([paris.circuit.id, paris1900.circuit.id]).toEqual(['paris', 'paris1900']);
+    const looks = ['paris', 'cartoon', 'paris1900'].map((aspect) => {
       const r3 = createRecordingRenderer3D(module.meta.view);
-      const game = start({ circuit });
+      const game = start({ circuit: 'paris', aspect });
       r3.record(game);
       return [r3.look!.set, game.place];
     });
-    expect(looks).toEqual([['paris', 'paris'], ['cartoon', 'cartoon']]);
+    expect(looks).toEqual([['paris', 'paris'], ['cartoon', 'cartoon'], ['paris1900', 'paris1900']]);
   });
 
   it('drives in the way that was chosen, and keeps the time without a podium when its file has not come', () => {

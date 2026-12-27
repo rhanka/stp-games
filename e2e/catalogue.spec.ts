@@ -207,7 +207,7 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator(`.g-grid a.card[href="${address}"] .g-new`)).toHaveCount(0);
   });
 
-  test('an old racing game link opens the catalogue even with saved data', async ({ page }) => {
+  test('an old racing game link opens the remaining kart game with four circuit cards', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: ['course'], played: { course: 1 } }));
       localStorage.setItem('stp-games.saved', JSON.stringify({
@@ -216,10 +216,16 @@ test.describe('catalogue on a phone', () => {
       }));
     });
     await page.goto('./#/jeu/course');
-    await allBoxes(page);
-    await expect(page.locator('.g-home')).toBeVisible();
-    await expect(page.locator('a[href="#/jeu/course"]')).toHaveCount(0);
-    await expect(page.locator('a.card[href="#/jeu/degringolade"]').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Gomme brûlée' })).toBeVisible();
+    await expect(page.locator('.g-parts label')).toHaveCount(4);
+    const looks = page.getByRole('group', { name: 'Décor de Paris' });
+    await expect(looks.getByRole('radio')).toHaveCount(3);
+    const driver = new Driver(page, 'phone', 'degringolade');
+    await driver.choose('1900');
+    await expect(looks.getByText('Sens inverse et chrono à part.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Jouer', exact: true })).toBeEnabled();
+    await driver.choose('La plage À découvrir');
+    await expect(looks).toHaveCount(0);
   });
 
   test('pins by touch, on a card and on the page of a game, then erases', async ({ page }) => {

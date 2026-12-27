@@ -1,26 +1,19 @@
-/** The streets around the opera, at midnight. */
+/** The streets around the opera, in the afternoon. */
 import { PARIS } from '../../../cities/places/paris';
-import { CYBERPUNK } from '../../../cities/themes/cyberpunk';
+import { TODAY } from '../../../cities/themes/today';
 import { PARIS_ROAD } from '../parisRoad';
 import { paint } from '../solid';
 import type { Part } from '../world';
 
-/** The light of the theme, stronger on what moves: a machine must stand out from its road. */
 const part: Part = {
   place: PARIS,
-  theme: CYBERPUNK,
-  mood: {
-    ...CYBERPUNK.mood,
-    key: { direction: [0.35, 0.75, 0.6], color: [0.5, 0.62, 1.05], soft: 0.25 },
-    sky: [0.14, 0.16, 0.34],
-    rim: { direction: [0.1, 0.45, -0.85], color: [0.95, 0.45, 1.05] },
-  },
-  lamps: true,
+  theme: TODAY,
+  mood: TODAY.mood,
   circuit: PARIS_ROAD,
   ink: {
-    road: paint(0x1b1d2e, 'satin'), rough: paint(0x4a4038, 'earth'), line: paint(0xdce8ff, 'matte', 1.1), dash: paint(0x8f9ad0, 'matte', 0.7),
-    kerbs: [paint(0xe23a30, 'satin', 0.4), paint(0xe8edff, 'satin', 0.35)], wall: paint(0x2b2a4c), rail: paint(0x9fc3ff, 'matte', 1.2), under: paint(0x1b1a36, 'stone'),
-    accent: paint(0xff4f45, 'matte', 1.5), board: paint(0x14132a),
+    road: paint(0x54565a, 'matte'), rough: paint(0xd0b897, 'earth'), line: paint(0xfff7e5), dash: paint(0xe9e8e2),
+    kerbs: [paint(0xe23a30, 'satin'), paint(0xfff7e5)], wall: paint(0xc98e58), rail: paint(0x416e78), under: paint(0x7d8791, 'stone'),
+    accent: paint(0xff6b26), board: paint(0x293951),
   },
   /** A rubbish container that got away. */
   danger(solid) {

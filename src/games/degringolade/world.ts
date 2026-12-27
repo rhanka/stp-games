@@ -19,8 +19,6 @@ export interface Part {
   readonly circuit: Circuit;
   /** What the race paints on the road. */
   readonly ink: RoadPaints;
-  /** At night the machines light the road. */
-  readonly lamps?: true;
   /** What the wheels throw up at this place of the lap, or null: nothing. */
   readonly trail?: (track: Track, s: number, d: number) => Color | null;
   /** What rolls down the road once in each lap. */

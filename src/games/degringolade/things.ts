@@ -3,7 +3,7 @@ import { clamp, DT, length, roll, sign } from './maths';
 import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
-import { isCovered, under } from './powers';
+import { isCovered, isReady, nextOf, under } from './powers';
 import { groundAt, read, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
@@ -92,6 +92,51 @@ const gapOf = (track: Track, a: number, b: number): number => {
   const gap = wrap(track, a - b);
   return gap > track.length / 2 ? gap - track.length : gap;
 };
+
+export type Threat = BodyId | 'mousse' | 'gant' | 'piano' | 'bison' | 'moka' | 'remi' | 'croc';
+
+/** The next obstacle in the player's lane, or a rival close enough to use a trick. */
+export function threatTo(race: Race, track: Track, seat: number): Threat | null {
+  const kart = race.karts[seat];
+  if (kart.ride > 0 || under(kart, 'nox')) return null;
+  let soonest = 1.7;
+  let threat: Threat | null = null;
+  const mark = (kind: Threat, distance: number, closing: number) => {
+    if (closing <= 0 || distance < 0) return;
+    const seconds = distance / closing;
+    if (seconds >= soonest) return;
+    soonest = seconds;
+    threat = kind;
+  };
+  for (const body of race.bodies) {
+    const gap = gapOf(track, body.s, kart.s);
+    if ((body.by === seat && body.age < 0.7) || Math.abs(body.d - kart.d) > BODIES[body.kind].radius + 2) continue;
+    if (gap >= 0) mark(body.kind, gap, kart.vs - body.vs);
+    else mark(body.kind, -gap, body.vs - kart.vs);
+  }
+  for (const foam of race.foams) {
+    if (Math.abs(kart.d - foam.d) <= FOAM.half + 1 && (foam.by !== seat || foam.age >= 1.2)) {
+      mark('mousse', gapOf(track, foam.s, kart.s), kart.vs);
+    }
+  }
+  for (let i = 0; i < race.karts.length; i++) {
+    if (i === seat) continue;
+    const rival = race.karts[i];
+    if (rival.finish !== null) continue;
+    const gap = kart.s - rival.s;
+    const across = Math.abs(rival.d - kart.d);
+    if (gap > 0 && gap < 30 && across < 3 && (rival.gadget === 'gant' || rival.arm > 0)) mark('gant', gap, 20);
+    if (Math.abs(gap) < 25 && across < 4) {
+      if (rival.ride > 0) mark('piano', Math.abs(gap), 22);
+      if (under(rival, 'bison') || (rival.pilot === 'bison' && isReady(rival))) mark('bison', Math.abs(gap), 22);
+    }
+    if (!isReady(rival)) continue;
+    if (rival.pilot === 'remi' && Math.abs(gap) < 60) mark('remi', Math.abs(gap), 40);
+    if (rival.pilot === 'croc' && nextOf(race, i, 70) === seat) mark('croc', gap, 44);
+    if (rival.pilot === 'moka' && kart.gadget && nextOf(race, i, 90) === seat) mark('moka', gap, 56);
+  }
+  return threat;
+}
 
 /** Karts against karts, the arm, the piano that one rides. */
 export function stepContacts(race: Race): void {

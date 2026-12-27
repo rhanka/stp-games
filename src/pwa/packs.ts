@@ -1,5 +1,6 @@
 // Runs when the site is built: which files belong to each game, and whether they stay within their budget.
 import { gzipSync } from 'node:zlib';
+import type { GameMeta } from '../core/contract';
 import { type Language, LANGUAGES } from '../core/i18n.ts';
 import { shareOf } from '../core/shares.ts';
 import type { Pack, PackList } from './pack.ts';
@@ -20,9 +21,8 @@ export interface GameWeight {
   showcase?: object;
   id: string;
   weight?: 'light' | 'large';
-  /** src/core/contract.ts */
-  parts?: { option: string; first?: string; only?: readonly string[] };
-  skins?: { option: string; only: readonly string[] };
+  parts?: GameMeta['parts'];
+  skins?: GameMeta['skins'];
 }
 
 /**
@@ -115,7 +115,7 @@ export function findParts(bundle: Bundle, games: readonly GameWeight[]): Map<str
       if (values.length > 0) throw new Error(`The game ${id} has parts, but does not say which option names them`);
       continue;
     }
-    for (const value of [parts?.first, ...(parts?.only ?? []), ...(skins?.only ?? [])]) if (value !== undefined && !values.includes(value)) throw new Error(`The game ${id} has no part ${value}`);
+    for (const value of [parts?.first, ...(parts?.only ?? []), ...(parts?.variants?.only ?? []), ...(skins?.only ?? [])]) if (value !== undefined && !values.includes(value)) throw new Error(`The game ${id} has no part ${value}`);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
     for (const value of values) {
       const start = startOf(bundle, `${id}/parts/${value}`);
@@ -282,8 +282,9 @@ export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
  * Petit Saut is featured on the home page and must stay playable offline, so it cannot be `large`.
  * The two shell and pool games sit just under 40 kB and pass it with the shared share of 170 games; they stay offline.
+ * Gomme brûlée includes the bilingual gadget and sabotage cues in its base pack.
  */
-export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB };
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 41 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;

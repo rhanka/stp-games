@@ -6,6 +6,6 @@ export const look: GameLook = {
   ages: ['7-10', '11-14', '15'],
   looksFor: ['11-14'],
   band: '#5c1450',
-  music: 'neons',
+  music: 'fanfare',
   musicAt: { plage: 'rivage', jungle: 'rivage', paris1900: 'fanfare', cartoon: 'abordage', col: 'poudreuse' },
 };

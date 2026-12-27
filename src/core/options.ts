@@ -11,6 +11,11 @@ export const isLook = ({ choices }: GameOption): boolean => choices.some(({ ages
 
 /** The first choice made for this `age`, or else the default of the game: overridden by the known and valid values of `chosen`, or by what an earlier value is today. */
 export function resolveOptions(meta: GameMeta, chosen: Readonly<Record<string, string>> = {}, age?: Age): Record<string, string> {
+  const { parts } = meta;
+  const variant = parts?.variants;
+  if (parts && variant && variant.only.includes(chosen[parts.option])) {
+    chosen = { ...chosen, [variant.option]: chosen[parts.option], [parts.option]: variant.parent };
+  }
   const result: Record<string, string> = {};
   for (const option of meta.options ?? []) {
     const asked = chosen[option.id];

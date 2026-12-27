@@ -281,6 +281,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
+              {plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
               {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} onFreed={toRound} />}
               {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
