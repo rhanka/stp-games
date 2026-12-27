@@ -62,7 +62,7 @@ export const fr: Texts = {
     'La voiture ne tourne qu’en roulant : règle d’abord les roues avant, puis avance ou recule.',
     [
       'Maintiens les deux gros boutons de gauche pour braquer et ceux de droite pour avancer ou reculer. Un appui bref donne une impulsion précise.',
-      'Au clavier, les touches gauche et droite braquent, haut et bas avancent ou reculent. Entrée valide, X reprend le rapport précédent.',
+      'Au clavier, les touches gauche et droite braquent, haut et bas avancent ou reculent. Entrée freine, X reprend le rapport précédent.',
     ],
     [
       'Chaque changement entre marche avant et marche arrière compte une manœuvre.',
@@ -152,7 +152,7 @@ export const en: Texts = {
     'The car turns only while rolling: set the front wheels first, then drive or reverse.',
     [
       'Hold the two large left buttons to steer and the right buttons to drive or reverse. A quick tap gives a crisp short pulse.',
-      'With the keyboard, left and right arrows steer, up and down drive or reverse. Enter confirms, X rewinds the last gear leg.',
+      'With the keyboard, left and right arrows steer, up and down drive or reverse. Enter brakes, X rewinds the last gear leg.',
     ],
     [
       'Each shift between forward and reverse counts as one move.',

@@ -14,7 +14,7 @@ import { locale } from '../../core/i18n';
 import { worded } from '../../core/words';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { drawBox } from './box';
-import { CONTROL_ORDER, type ControlId, makeLayout, pickControl, VIEW } from './layout';
+import { type ControlId, makeLayout, pickControl, VIEW } from './layout';
 import {
   checkpointOf,
   type Checkpoint,
@@ -33,7 +33,6 @@ import {
   STAGES,
   starsForStage,
   stepCar,
-  stopDrive,
   tapDrive,
   tapSteer,
   totalProgressStars,
@@ -223,24 +222,15 @@ function create(ctx: GameContext): GameInstance {
   const doc = typeof document !== 'undefined' ? document : null;
   const win = typeof window !== 'undefined' ? window : null;
   const onHidden = (): void => {
-    if (doc?.hidden) saveLive();
-  };
-  const onKeyPause = (event: KeyboardEvent): void => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code === 'Escape' || event.code === 'KeyP') saveLive();
-  };
-  const onFocusOut = (event: FocusEvent): void => {
-    if (typeof HTMLCanvasElement !== 'undefined' && event.target instanceof HTMLCanvasElement) saveLive();
+    if (doc?.hidden) brake();
   };
   if (doc) {
     doc.addEventListener('visibilitychange', onHidden);
-    doc.addEventListener('freeze', saveLive);
-    doc.addEventListener('focusout', onFocusOut);
+    doc.addEventListener('freeze', brake);
   }
   if (win) {
-    win.addEventListener('pagehide', saveLive);
-    win.addEventListener('blur', saveLive);
-    win.addEventListener('keydown', onKeyPause);
+    win.addEventListener('pagehide', brake);
+    win.addEventListener('blur', brake);
   }
 
   function vehicleName(): string {
@@ -267,11 +257,19 @@ function create(ctx: GameContext): GameInstance {
 
   function releaseAll(): void {
     owners.clear();
-    syncHeldControls();
+    resetControls(car);
+  }
+
+  function brake(): void {
+    const wasMoving = car.v !== 0;
+    releaseAll();
+    if (wasMoving) persist();
+    refreshHud();
   }
 
   function undoLeg(): void {
     if (undoStack.length === 0) {
+      brake();
       ctx.did?.('undo');
       return;
     }
@@ -317,6 +315,7 @@ function create(ctx: GameContext): GameInstance {
     } else if (id === 'undo') {
       undoLeg();
     } else if (id === 'hint') {
+      brake();
       showHint = !showHint;
       if (showHint) {
         hints++;
@@ -333,6 +332,7 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function completeStage(): void {
+    releaseAll();
     const earned = starsForStage(stage, car.scrapes, car.manoeuvres, helped);
     totalStars += earned;
     totalMoves += car.manoeuvres;
@@ -346,8 +346,6 @@ function create(ctx: GameContext): GameInstance {
     if (stagePos + 1 >= ROUND_STAGES) {
       // Publish outcome immediately so quitting never gives a move back.
       saves.value = '';
-      releaseAll();
-      stopDrive(car);
       outcome.value = {
         result: 'won',
         message: texts.outcomeWon(fmt(totalStars), fmt(totalMoves), fmt(totalScrapes)),
@@ -458,15 +456,7 @@ function create(ctx: GameContext): GameInstance {
     } else if (action === 'secondary') {
       undoLeg();
     } else if (action === 'primary') {
-      if (focused) {
-        triggerControlDown(focused);
-      } else {
-        const wasMoving = car.v !== 0;
-        stopDrive(car);
-        if (wasMoving) persist();
-        const idx = CONTROL_ORDER.indexOf('right');
-        focused = CONTROL_ORDER[idx];
-      }
+      brake();
     }
     refreshHud();
   }
@@ -485,6 +475,7 @@ function create(ctx: GameContext): GameInstance {
       scene3d?.fit(layout);
     },
     field: () => layout.field,
+    pause: brake,
     input(event: InputEvent) {
       if (event.type === 'swipe') return;
       if (event.type === 'action') {
@@ -607,13 +598,11 @@ function create(ctx: GameContext): GameInstance {
       releaseAll();
       if (doc) {
         doc.removeEventListener('visibilitychange', onHidden);
-        doc.removeEventListener('freeze', saveLive);
-        doc.removeEventListener('focusout', onFocusOut);
+        doc.removeEventListener('freeze', brake);
       }
       if (win) {
-        win.removeEventListener('pagehide', saveLive);
-        win.removeEventListener('blur', saveLive);
-        win.removeEventListener('keydown', onKeyPause);
+        win.removeEventListener('pagehide', brake);
+        win.removeEventListener('blur', brake);
       }
     },
   };

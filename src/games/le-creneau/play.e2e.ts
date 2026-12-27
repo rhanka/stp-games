@@ -63,8 +63,8 @@ const play: PlayFullRound = async (round) => {
         const first = i;
         do {
           await round.tap(...moves[i++]);
-        } while (driving && moves[i] === move);
-        // Repeated pedal taps reach the game before it can finish even its first pulse.
+        } while (driving && moves[i] === move && i - first < 3);
+        // The first tap starts the pulse and two more may extend it.
         await advance(driving ? (i - first) * DRIVE_STEPS : STEER_STEPS);
       }
       await advance(PARK_STEPS);

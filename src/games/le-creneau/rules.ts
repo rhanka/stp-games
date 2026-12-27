@@ -15,6 +15,9 @@ export const BRAKE_DECEL = 9.0;
 export const PULSE_TICKS = 12;
 export const PULSE_SPEED = 3.0;
 export const PULSE_ACCEL = 30.0; // 0.5 m/s per tick -> 6 ramp + 6 cruise + 6 brake = 0.600 m!
+const PULSE_BRAKE_DISTANCE = PULSE_SPEED * (PULSE_SPEED / PULSE_ACCEL - DT) / 2;
+const PULSE_DISTANCE = PULSE_SPEED * PULSE_TICKS * DT;
+const DISTANCE_EPSILON = 1e-9;
 
 export const PARK_SPEED = 0.08;
 export const PARK_HOLD = 0.45;
@@ -354,9 +357,8 @@ export interface CarState {
   bumpedStrict: boolean;
   inContact: boolean;
   lastEvent: 'none' | 'kerb' | 'bump' | 'shift' | 'parked';
-  pulseTicks: number;
+  pulseDistance: number;
   pulseDir: -1 | 0 | 1;
-  driveTaps: (-1 | 1)[];
   heldSteer: -1 | 0 | 1;
   heldDrive: -1 | 0 | 1;
   holdSteerTimer: number;
@@ -396,9 +398,8 @@ export function createCarState(start: Pose): CarState {
     bumpedStrict: false,
     inContact: false,
     lastEvent: 'none',
-    pulseTicks: 0,
+    pulseDistance: 0,
     pulseDir: 0,
-    driveTaps: [],
     heldSteer: 0,
     heldDrive: 0,
     holdSteerTimer: 0,
@@ -417,11 +418,14 @@ export function resetControls(car: CarState): void {
 export function stopDrive(car: CarState): void {
   car.v = 0;
   stopDrivePulse(car);
-  car.driveTaps.length = 0;
+}
+
+export function isBraking(car: CarState): boolean {
+  return car.heldDrive === 0 && car.pulseDistance <= PULSE_BRAKE_DISTANCE && Math.abs(car.v) > 0.05;
 }
 
 function stopDrivePulse(car: CarState): void {
-  car.pulseTicks = 0;
+  car.pulseDistance = 0;
   car.pulseDir = 0;
 }
 
@@ -459,7 +463,12 @@ export function tapSteer(car: CarState, dir: -1 | 1): void {
 }
 
 export function tapDrive(car: CarState, dir: -1 | 1): void {
-  if (!car.bumpedStrict) car.driveTaps.push(dir);
+  if (car.bumpedStrict) return;
+  if (car.pulseDir === -dir || car.v * dir < 0) stopDrive(car);
+  if (car.pulseDistance <= 2 * PULSE_DISTANCE + DISTANCE_EPSILON) {
+    car.pulseDir = dir;
+    car.pulseDistance += PULSE_DISTANCE;
+  }
 }
 
 /** SAT OBB-vs-OBB and OBB-vs-circle test writing into `out` (zero allocation). */
@@ -657,32 +666,29 @@ export function stepCar(
   const maxStep = WHEEL_SLEW * dt;
   car.delta += clamp(deltaDiff, -maxStep, maxStep);
 
-  // Each tap runs the same 0.600 m pulse from rest, in press order, including when changing gear.
+  // A hold takes over its pulse once any earlier taps have run.
   car.holdDriveTimer = car.heldDrive === 0 ? 0 : car.holdDriveTimer + dt;
   if (car.bumpedStrict) {
     stopDrive(car);
+  } else if (car.heldDrive !== 0 && car.holdDriveTimer >= 0.16 && car.pulseDistance <= PULSE_DISTANCE
+    && (car.pulseDir === 0 || car.pulseDir === car.heldDrive)) {
+    stopDrivePulse(car);
+    const target = car.heldDrive > 0 ? MAX_FWD : MAX_REV;
+    const rate = (car.heldDrive > 0 ? ACCEL_FWD : ACCEL_REV) * dt;
+    car.v += clamp(target - car.v, -rate, rate);
+  } else if (car.pulseDir !== 0) {
+    const rate = PULSE_ACCEL * dt;
+    // The stopping distance sums the speeds of this tick and each following braking tick.
+    const distance = car.pulseDistance / dt;
+    const brakingTicks = Math.floor((Math.sqrt(1 + 8 * distance / rate) - 1) / 2);
+    const stopSpeed = distance / (brakingTicks + 1) + rate * brakingTicks / 2;
+    const speed = Math.min(Math.abs(car.v) + rate, PULSE_SPEED, stopSpeed);
+    car.v = car.pulseDir * speed;
+    car.pulseDistance -= speed * dt;
+    if (car.pulseDistance < DISTANCE_EPSILON) car.pulseDistance = 0;
+    if (speed === 0) stopDrivePulse(car);
   } else {
-    if (car.v === 0 && car.pulseDir === 0 && car.driveTaps.length > 0) {
-      car.pulseDir = car.driveTaps.shift()!;
-      car.pulseTicks = PULSE_TICKS;
-    }
-    // A hold takes over its own pulse after the earlier taps have finished.
-    if (car.heldDrive !== 0 && car.holdDriveTimer >= 0.16 && car.driveTaps.length === 0
-      && (car.pulseDir === 0 || car.pulseDir === car.heldDrive)) {
-      stopDrivePulse(car);
-      const target = car.heldDrive > 0 ? MAX_FWD : MAX_REV;
-      const rate = (car.heldDrive > 0 ? ACCEL_FWD : ACCEL_REV) * dt;
-      car.v += clamp(target - car.v, -rate, rate);
-    } else if (car.pulseTicks > 0) {
-      const target = car.pulseDir * PULSE_SPEED;
-      const rate = PULSE_ACCEL * dt;
-      car.v += clamp(target - car.v, -rate, rate);
-      car.pulseTicks--;
-    } else {
-      const rate = (car.pulseDir !== 0 || car.driveTaps.length > 0 ? PULSE_ACCEL : BRAKE_DECEL) * dt;
-      car.v -= clamp(car.v, -rate, rate);
-      if (car.v === 0) stopDrivePulse(car);
-    }
+    car.v -= clamp(car.v, -BRAKE_DECEL * dt, BRAKE_DECEL * dt);
   }
 
   // Exact Ackermann kinematics: heading cannot change when v === 0!
@@ -739,9 +745,7 @@ export function stepCar(
         car.z = prevZ;
         car.theta = prevTheta;
       }
-      car.v = 0;
-      stopDrivePulse(car);
-      if (car.bumpedStrict) car.driveTaps.length = 0;
+      stopDrive(car);
     } else {
       car.inContact = false;
       const moveDir: -1 | 1 = travel > 0 ? 1 : -1;
@@ -768,7 +772,7 @@ export function stepCar(
   }
 
   // Berth lock timer
-  if (car.driveTaps.length === 0 && isParked(car, stage)) {
+  if (car.pulseDir === 0 && isParked(car, stage)) {
     car.parkTimer += dt;
     if (car.parkTimer >= PARK_HOLD) car.lastEvent = 'parked';
   } else {

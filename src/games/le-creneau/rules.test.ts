@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Rect } from '../../core/contract';
+import type { Action, Rect } from '../../core/contract';
 import { createSession } from '../../core/session';
 import { advance, createTestContext } from '../../core/testing';
 import gameModule from './index';
-import { makeLayout } from './layout';
+import { type ControlId, makeLayout } from './layout';
 import {
   type Checkpoint,
   type Contact,
@@ -72,6 +72,21 @@ describe('Ackermann kinematics & SAT collisions', () => {
       expect(car.v).toBe(0);
       expect((car.x + 4) * direction, `gap of ${gap} ticks`).toBeCloseTo(1.2, 3);
     }
+  });
+
+  it('steers on the next tick with two extensions remaining', () => {
+    const stage = { ...STAGES[0], obstacles: [] };
+    const car = createCarState({ x: -5.2, z: 0.5, theta: 0 });
+    for (let i = 0; i < 10; i++) tapDrive(car, 1);
+    for (let i = 0; i < 12; i++) stepCar(car, stage, DT);
+    expect(car.x).toBeCloseTo(-4.725, 6);
+    expect(car.pulseDistance).toBeCloseTo(1.325, 6);
+    tapSteer(car, 1);
+    stepCar(car, stage, DT);
+    expect(car.delta).toBeCloseTo(3 * DT, 6);
+    expect(car.theta).toBeGreaterThan(0);
+    for (let i = 0; i < 40; i++) stepCar(car, stage, DT);
+    expect(car.wheelSpin * 0.34).toBeCloseTo(1.8, 6);
   });
 
   it('detects bollard and parked-car collisions with SAT', () => {
@@ -253,40 +268,104 @@ describe('All 12 stages are solvable with zero scrapes', () => {
 });
 
 describe('Regression checks', () => {
-  it.each(['keyboard', 'touch'] as const)('counts rapid taps and queued reversals from %s', (input) => {
-    const x = -5.2, z = 0.5;
-    const prepared = encodeSave({
-      level: 'facile', roundStages: [0, 1, 2], stagePos: 0, x, z, theta: 0, v: 0, delta: 0, targetDelta: 0,
-      manoeuvres: 0, scrapes: 0, hints: 0, helped: false, gearDir: 0, gearDist: 0,
-      totalMoves: 0, totalScrapes: 0, totalStars: 0, undo: [],
-    });
-    const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared }));
+  const formerSave = 'p1|facile|0,1,2|0|-5.2|0.5|0|0|0|0|0|0|0|0|0|0|0|0|0|-';
+
+  function controls(game: ReturnType<typeof gameModule.create>, input: 'keyboard' | 'touch') {
     const buttons = makeLayout().buttons;
-    const tap = (direction: 'forward' | 'reverse') => {
-      for (const phase of ['down', 'up'] as const) {
-        if (input === 'keyboard') {
-          game.input({ type: 'action', action: direction === 'forward' ? 'up' : 'down', phase });
-        } else {
-          const button = buttons[direction];
-          game.input({ type: 'pointer', phase, x: button.x + button.width / 2, y: button.y + button.height / 2 });
-        }
+    const actions: Partial<Record<ControlId, Action>> = { forward: 'up', reverse: 'down', left: 'left', right: 'right', undo: 'secondary' };
+    const press = (id: ControlId, phase: 'down' | 'up', finger: 0 | 1 = 0) => {
+      const action = actions[id];
+      if (input === 'keyboard' && action) {
+        game.input({ type: 'action', action, phase });
+      } else {
+        const button = buttons[id];
+        game.input({ type: 'pointer', phase, finger, x: button.x + button.width / 2, y: button.y + button.height / 2 });
       }
     };
-    try {
-      tap('forward');
-      advance(game, 6 * DT);
-      tap('forward');
-      advance(game, 40 * DT);
-      expect(decodeSave(game.saves!.value)).toMatchObject({ x: -4, z, v: 0, scrapes: 0 });
-      tap('reverse');
-      advance(game, 6 * DT);
-      tap('reverse');
-      tap('forward');
-      advance(game, 60 * DT);
-      expect(decodeSave(game.saves!.value)).toMatchObject({ x: -4.6, z, v: 0, manoeuvres: 2, scrapes: 0 });
-    } finally {
+    return {
+      press,
+      tap(id: ControlId) {
+        press(id, 'down');
+        press(id, 'up');
+      },
+    };
+  }
+
+  describe.each(['keyboard', 'touch'] as const)('%s pedals', (input) => {
+    const start = () => gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared: formerSave }));
+
+    it('accepts three rapid taps and ignores the rest', () => {
+      const game = start();
+      const { tap } = controls(game, input);
+      for (let i = 0; i < 10; i++) tap('forward');
+      advance(game, 1);
+      expect(decodeSave(game.saves!.value)).toMatchObject({ x: -3.4, z: 0.5, v: 0, scrapes: 0 });
       game.dispose();
+    });
+
+    it.each(['tap', 'hold'])('brakes immediately on an opposite %s and discards the remaining distance', (pressType) => {
+      const game = start();
+      const { tap, press } = controls(game, input);
+      for (let i = 0; i < 10; i++) tap('forward');
+      advance(game, 9 * DT);
+      const before = decodeSave(game.saves!.value)!;
+      press('reverse', 'down');
+      if (pressType === 'tap') press('reverse', 'up');
+      advance(game, DT);
+      expect(decodeSave(game.saves!.value)).toMatchObject({ x: before.x - 0.008, v: -0.5, gearDir: -1, manoeuvres: 1 });
+      if (pressType === 'hold') {
+        advance(game, 0.4);
+        press('reverse', 'up');
+      }
+      advance(game, 1);
+      const stopped = decodeSave(game.saves!.value)!;
+      expect(stopped.v).toBe(0);
+      if (pressType === 'tap') expect(stopped.x).toBeCloseTo(before.x - 0.6, 3);
+      else expect(stopped.x).toBeLessThan(before.x - 0.6);
+      game.dispose();
+    });
+
+    it.each(['hint', 'undo'] as const)('discards drive and held input on %s', (button) => {
+      const game = start();
+      const { tap, press } = controls(game, input);
+      tap('forward');
+      tap('forward');
+      press('forward', 'down');
+      advance(game, 9 * DT);
+      const moving = decodeSave(game.saves!.value)!;
+      press(button, 'down', 1);
+      press(button, 'up', 1);
+      advance(game, 1);
+      expect(decodeSave(game.saves!.value)).toMatchObject({ x: button === 'undo' ? -5.2 : moving.x, v: 0 });
+      game.dispose();
+    });
+  });
+
+  it.each(['up', 'right'] as const)('uses Enter as a brake after %s', (arrow) => {
+    const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared: formerSave }));
+    for (let i = 0; i < 3; i++) {
+      game.input({ type: 'action', action: 'up', phase: 'down' });
+      game.input({ type: 'action', action: 'up', phase: 'up' });
     }
+    advance(game, 6 * DT);
+    game.input({ type: 'action', action: arrow, phase: 'down' });
+    game.input({ type: 'action', action: arrow, phase: 'up' });
+    game.input({ type: 'action', action: 'primary', phase: 'down' });
+    advance(game, 1);
+    expect(decodeSave(game.saves!.value)).toMatchObject({ x: -5.025, v: 0, targetDelta: arrow === 'right' ? 0.314 : 0 });
+    game.dispose();
+  });
+
+  it('does not restart a burst after a bump clears it', () => {
+    const car = createCarState({ x: 3.7, z: 0.5, theta: 0 });
+    for (let i = 0; i < 3; i++) tapDrive(car, 1);
+    const stage = STAGES[0];
+    for (let i = 0; !car.scrapes && i < 40; i++) stepCar(car, stage, DT);
+    expect(car.scrapes).toBe(1);
+    expect(car.pulseDistance).toBe(0);
+    const x = car.x;
+    stepCar(car, { ...stage, obstacles: [] }, DT);
+    expect(car.x).toBe(x);
   });
 
   it('saves when a drive stops and does not write again when disposed mid-drive', () => {
@@ -523,7 +602,7 @@ describe('Regression checks', () => {
     const stopped = decodeSave(game.saves!.value)!;
     expect(stopped.gearDir).toBe(1);
     expect(stopped.manoeuvres).toBe(2);
-    expect(stopped.x).toBeGreaterThan(-5.2);
+    expect(stopped.x).toBe(-4.542);
     game.dispose();
   });
 
@@ -593,7 +672,7 @@ describe('Regression checks', () => {
     ptrGame.dispose();
   });
 
-  it('saves a rolling pulse on visibilitychange and pagehide', () => {
+  it.each(['visibilitychange', 'pagehide'])('stops and saves a rolling burst on %s', (event) => {
     const doc = Object.assign(new EventTarget(), { hidden: false });
     const win = new EventTarget();
     vi.stubGlobal('document', doc);
@@ -621,24 +700,20 @@ describe('Regression checks', () => {
     });
     const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { niveau: 'facile', vue: '2d' }, prepared }));
     try {
-      game.input({ type: 'action', action: 'up', phase: 'down' });
-      game.input({ type: 'action', action: 'up', phase: 'up' });
+      for (let i = 0; i < 3; i++) controls(game, 'touch').tap('forward');
       advance(game, DT);
       const first = decodeSave(game.saves!.value)!;
       advance(game, DT * 5);
       expect(decodeSave(game.saves!.value)!.x).toBeGreaterThan(first.x + 0.05);
 
-      doc.hidden = true;
+      if (event === 'visibilitychange') doc.hidden = true;
+      (event === 'visibilitychange' ? doc : win).dispatchEvent(new Event(event));
+      const stopped = game.saves!.value;
+      expect(decodeSave(stopped)).toMatchObject({ x: -5.025, v: 0 });
+      doc.hidden = false;
       doc.dispatchEvent(new Event('visibilitychange'));
-      const afterHidden = decodeSave(game.saves!.value)!;
-      expect(afterHidden.x).toBeGreaterThan(first.x + 0.1);
-
-      advance(game, DT * 5);
-      expect(decodeSave(game.saves!.value)!.x).toBeGreaterThan(afterHidden.x + 0.1);
-
-      win.dispatchEvent(new Event('pagehide'));
-      const afterHide = decodeSave(game.saves!.value)!;
-      expect(afterHide.x).toBeGreaterThan(afterHidden.x + 0.15);
+      advance(game, 1);
+      expect(game.saves!.value).toBe(stopped);
     } finally {
       game.dispose();
       vi.unstubAllGlobals();
@@ -681,7 +756,7 @@ describe('Regression checks', () => {
     game.dispose();
   });
 
-  it('keeps the saved position fresh while coasting into a session pause without writing on dispose', () => {
+  it('saves and clears the drive on session pause and stays stopped on resume', () => {
     const prepared = encodeSave({
       level: 'facile',
       roundStages: [0, 1, 2],
@@ -712,8 +787,10 @@ describe('Regression checks', () => {
       const { game } = state;
 
       // Tap forward and release so no key or pointer is held while the car coasts.
-      session.input({ type: 'action', action: 'up', phase: 'down' });
-      session.input({ type: 'action', action: 'up', phase: 'up' });
+      for (let i = 0; i < 3; i++) {
+        session.input({ type: 'action', action: 'up', phase: 'down' });
+        session.input({ type: 'action', action: 'up', phase: 'up' });
+      }
       session.tick(DT * 2);
       const beforeCoast = decodeSave(game.saves!.value)!;
 
@@ -723,9 +800,13 @@ describe('Regression checks', () => {
       session.pause();
       expect(session.state.peek().phase).toBe('paused');
       const afterPauseRaw = game.saves!.value;
-      expect(afterPauseRaw).toBe(beforePauseRaw);
       const afterPause = decodeSave(afterPauseRaw)!;
+      expect(afterPause.x).toBe(decodeSave(beforePauseRaw)!.x);
       expect(afterPause.x).toBeGreaterThan(beforeCoast.x + 0.1);
+      expect(afterPause.v).toBe(0);
+      session.resume();
+      for (let i = 0; i < 60; i++) session.tick(DT);
+      expect(game.saves!.value).toBe(afterPauseRaw);
 
       // Disposing (e.g. Quit or Restart) must not write again.
       session.stop();
