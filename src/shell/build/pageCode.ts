@@ -14,12 +14,14 @@ function isNeededBy(start: string, id: string, links: Links): boolean {
 }
 
 /**
- * All that src/main.tsx needs goes in one file. Left to itself, the bundler makes one for each way of sharing, with the rest of the shell, the page of the
- * settings or the games: they compress less well, and the first page has to load them all anyway. What the first script needs comes before, by itself: src/start.ts.
+ * The first page and the game shell each load their static dependencies together, which also lets those dependencies compress together.
+ * What the first script needs comes before both, by itself: src/start.ts.
  */
 export const pageCode = {
   name(id: string, bundler: { getModuleInfo: Links }) {
     const links: Links = (module) => bundler.getModuleInfo(module);
-    return isNeededBy('/src/main.tsx', id, links) && !isNeededBy('/src/start.ts', id, links) ? 'page' : null;
+    if (isNeededBy('/src/start.ts', id, links)) return null;
+    if (isNeededBy('/src/main.tsx', id, links)) return 'page';
+    return isNeededBy('/src/shell/rest.ts', id, links) ? 'game-shell' : null;
   },
 };

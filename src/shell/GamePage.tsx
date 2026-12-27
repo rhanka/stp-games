@@ -26,6 +26,7 @@ import { texts as pageTexts } from './pageTexts';
 import { PartChoice } from './PartChoice';
 import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
+import { followResults } from './results/store';
 import { createRoundRules } from './roundPolicy';
 import { followSaved, saved } from './saved';
 import { useSettle } from './settle';
@@ -61,7 +62,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }, [meta, levels]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
-  const session = useMemo(() => createSession(module, { policy: rules.policy, sound: sound.effect, hold: sound.hold, beat: sound.beat, progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted() }), [module, rules]);
+  const session = useMemo(() => createSession(module, {
+    policy: rules.policy, sound: sound.effect, hold: sound.hold, beat: sound.beat,
+    progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
+  }), [module, rules]);
   const options = form.options.value;
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
@@ -69,6 +73,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
+  useEffect(() => followResults(session, meta), [session, meta]);
   const kept = saved.of(meta.id);
   const { round, progress = '' } = kept;
   // Before the round: the browser needs time to give its voices.

@@ -51,7 +51,7 @@ export interface GameMeta {
   categories?: readonly Category[]; // src/core/categories.ts
   educational?: boolean;            // teaches while playing; false when missing
   weight?: 'light' | 'large';       // light when missing; see LOADING.md
-  parts?: { option: string; first?: string; only?: readonly string[] }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
+  parts?: { option: string; first?: string; only?: readonly string[]; levels?: false }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; see LOADING.md
   energy?: Energy;                  // src/core/energy.ts; by category when missing
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough
@@ -127,6 +127,7 @@ export interface GameInstance {
   status: ReadonlySignal<string>;           // shown and announced (aria-live)
   score: ReadonlySignal<number | null>;
   outcome: ReadonlySignal<Outcome | null>;  // non-null ends the round
+  stars?: ReadonlySignal<number>;           // stars earned in this round (0 to 3), recorded as soon as awarded for a game with parts
   hint?: ReadonlySignal<string>;            // help of the moment, 60 characters at most, '' for none
   written?: ReadonlySignal<boolean>;         // true while the scene writes itself what the status says: the page shows the hint alone
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show

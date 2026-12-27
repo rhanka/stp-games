@@ -1,6 +1,8 @@
 // The best results of the games made of parts, by part and by level. They stay on this device: one versioned entry, no network.
-import { signal } from '@preact/signals';
-import { allowAll, type SessionPolicy } from '../../core/session';
+import { effect, signal, untracked } from '@preact/signals';
+import type { GameInstance, GameMeta } from '../../core/contract';
+import type { Session } from '../../core/session';
+import { planStart } from '../startPlan';
 
 export const STORAGE_KEY = 'stp-games.results';
 const VERSION = 2;
@@ -9,6 +11,7 @@ export interface Result {
   readonly best: number;
   /** A round was won there, perhaps not the best one. */
   readonly won: boolean;
+  readonly stars?: number;
 }
 /** By game, then `<part>/<level>`. */
 type Results = Readonly<Record<string, Readonly<Record<string, Result>>>>;
@@ -34,11 +37,17 @@ export function parseResults(text: string | null): Results {
     .flatMap(([place, value]) => {
       const k = scale(version, game, place);
       return isObject(value) && typeof value.best === 'number' && Number.isFinite(value.best * k)
-        ? [[place, { best: value.best * k, won: value.won === true }] as const] : [];
+        ? [[place, { best: value.best * k, won: value.won === true, ...(validStars(value.stars) && { stars: value.stars }) }] as const] : [];
     }))]));
 }
 
-const better = (a: Result | undefined, b: Result): Result => (a ? { best: Math.max(a.best, b.best), won: a.won || b.won } : b);
+const validStars = (value: unknown): value is number => value === 1 || value === 2 || value === 3;
+
+function better(a: Result | undefined, b: Result): Result {
+  if (!a) return b;
+  const stars = Math.max(a.stars ?? 0, b.stars ?? 0);
+  return { best: Math.max(a.best, b.best), won: a.won || b.won, ...(stars > 0 && { stars }) };
+}
 /** Both, with the best of each place. */
 function merge(a: Results, b: Results): Results {
   const all: Record<string, Record<string, Result>> = {};
@@ -61,7 +70,18 @@ export function createResults(storage: () => Storage) {
   const state = signal(parseResults(read()));
   return {
     /** Follows the changes when a component calls it. */
-    of: (game: string, part: string, level: string): Result | undefined => state.value[game]?.[`${part}/${level}`],
+    of(game: string, part: string, level: string): Result | undefined {
+      const places = state.value[game];
+      let result = places?.[`${part}/${level}`];
+      // Fold the old difficulty records into the table record, including the stars awarded for each level.
+      if (game === 'flipper' && level === '' && places) {
+        ['facile', 'moyen', 'difficile'].forEach((old, index) => {
+          const legacy = places[`${part}/${old}`];
+          if (legacy) result = better(result, { ...legacy, ...(legacy.won && { stars: index + 1 }) });
+        });
+      }
+      return result;
+    },
     put(game: string, part: string, level: string, result: Result) {
       const text = read(); // another tab may have written since
       state.value = merge(merge(state.peek(), parseResults(text)), { [game]: { [`${part}/${level}`]: result } });
@@ -92,12 +112,28 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** Session policy that keeps the result of each round played to its end. `place`: its part and its level, or null for a game without parts. */
-export const rememberResults = (place: () => { part: string; level: string } | null, store: ResultStore = results): SessionPolicy => ({
-  ...allowAll,
-  record(event) {
-    if (event.type !== 'round-end' || event.outcome?.score === undefined) return;
-    const at = place();
-    if (at) store.put(event.gameId, at.part, at.level, { best: event.outcome.score, won: event.outcome.result === 'won' });
-  },
-});
+export function resultPlace(meta: GameMeta, options: Readonly<Record<string, string>>) {
+  const { part, level } = planStart(meta, options);
+  return part && { part: options[part.id], level: level ? options[level.id] : '' };
+}
+
+/** Keeps each finished round and any stars earned along the way. */
+export function followResults(session: Pick<Session, 'state' | 'options'>, meta: GameMeta, store: ResultStore = results) {
+  let game: GameInstance | undefined;
+  let earned = 0;
+  return effect(() => {
+    const state = session.state.value;
+    if (!('game' in state)) return;
+    const stars = state.game.stars?.value ?? 0;
+    if (game !== state.game) {
+      game = state.game;
+      earned = 0;
+    }
+    const outcome = state.phase === 'ended' ? state.outcome : null;
+    const best = outcome ? outcome.score : stars > earned ? state.game.score.peek() ?? 0 : undefined;
+    if (best === undefined) return;
+    earned = stars;
+    const at = resultPlace(meta, session.options());
+    if (at) untracked(() => store.put(meta.id, at.part, at.level, { best, won: outcome?.result === 'won', ...(stars > 0 && { stars }) }));
+  });
+}

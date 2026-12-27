@@ -110,7 +110,8 @@ for (const [directory, module] of Object.entries(modules)) {
       }
       expect(rest).toBe(true);
       expect(game.outcome.value).toBeNull();
-      game.input({ type: 'action', action: 'up', phase: 'down' });
+      // Flipper's first move is pulling the launcher with the down arrow.
+      game.input({ type: 'action', action: meta.id === 'flipper' ? 'down' : 'up', phase: 'down' });
       expect(game.atRest!(), 'in the middle of a move').toBe(false);
     });
 

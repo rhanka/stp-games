@@ -4,6 +4,7 @@ import { useConnection } from './loading/connection';
 import { openings } from './loading/opening';
 import { library } from './library';
 import { results } from './results/store';
+import { texts as roundTexts } from './roundTexts';
 import { texts } from './startTexts';
 import { Icon, StarIcon } from './theme/Icon';
 import { painted, useCutPicture } from './theme/painted';
@@ -70,14 +71,15 @@ export function PartChoice({ id, option, value, onChange, level, chosen }: PartC
 function Done({ id, part, level, chosen }: { id: string; part: string } & Pick<PartChoiceProps, 'level' | 'chosen'>) {
   const levels = level?.choices ?? [];
   const won = levels.map(({ value }) => results.of(id, part, value)?.won).lastIndexOf(true);
-  const best = results.of(id, part, chosen)?.best;
-  if (won < 0 && best === undefined) return <>{texts.untold}</>;
+  const { best, stars = 0 } = results.of(id, part, chosen) ?? {};
+  const count = won < 0 ? stars : won + 1;
+  if (!count && best === undefined) return <>{texts.untold}</>;
   return (
     <>
-      {won >= 0 && (
+      {count > 0 && (
         <>
-          <span class="g-rank" aria-hidden="true">{levels.slice(0, won + 1).map(({ value }) => <StarIcon key={value} />)}</span>
-          <span class="visually-hidden"> {texts.wonAt(levels[won].label)} </span>
+          <span class="g-rank" aria-hidden="true">{Array.from({ length: count }, (_, index) => <StarIcon key={index} />)}</span>
+          <span class="visually-hidden"> {won >= 0 ? texts.wonAt(levels[won].label) : roundTexts.stars(count)} </span>
         </>
       )}
       {best !== undefined && <span>{texts.best(best)}</span>}

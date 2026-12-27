@@ -1,6 +1,8 @@
+import { signal } from '@preact/signals';
 import { expect, it } from 'vitest';
-import type { Outcome } from '../../core/contract';
-import { createResults, parseResults, rememberResults, STORAGE_KEY } from './store';
+import type { GameInstance, GameMeta, Outcome } from '../../core/contract';
+import type { SessionState } from '../../core/session';
+import { createResults, followResults, parseResults, STORAGE_KEY } from './store';
 
 function createStorage(text?: string) {
   const entries = new Map<string, string>(text === undefined ? [] : [[STORAGE_KEY, text]]);
@@ -96,20 +98,32 @@ it('lasts for the visit when the storage cannot be reached, or refuses to write'
 
 it('remembers the rounds played to their end, and only for a game made of parts', () => {
   const store = createResults(() => createStorage().storage);
-  let place: { part: string; level: string } | null = { part: 'a', level: 'calme' };
-  const policy = rememberResults(() => place, store);
-  const end = (outcome?: Outcome) => policy.record({ type: 'round-end', gameId: 'flipper', outcome } as never);
-  policy.record({ type: 'round-start', gameId: 'flipper' } as never);
-  end();
+  const meta = {
+    id: 'flipper', parts: { option: 'table' },
+    options: [
+      { id: 'table', label: 'Table', default: 'a', choices: [{ value: 'a', label: 'A' }] },
+      { id: 'level', label: 'Level', default: 'calme', choices: [{ value: 'calme', label: 'Calme' }, { value: 'vif', label: 'Vif' }] },
+    ],
+  } as GameMeta;
+  const state = signal<SessionState>({ phase: 'idle' });
+  const session = { state, options: () => ({ table: 'a', level: 'calme' }) };
+  const game = { score: signal(900) } as GameInstance;
+  const stop = followResults(session, meta, store);
+  const end = (outcome: Outcome) => { state.value = { phase: 'ended', game, outcome }; };
+  state.value = { phase: 'playing', game };
+  state.value = { phase: 'idle' };
+  expect(store.of('flipper', 'a', 'calme')).toBeUndefined();
   end({ result: 'won', message: '' });
   expect(store.of('flipper', 'a', 'calme')).toBeUndefined();
   end({ result: 'lost', message: '', score: 50 });
   expect(store.of('flipper', 'a', 'calme')).toEqual({ best: 50, won: false });
   end({ result: 'won', message: '', score: 40 });
   expect(store.of('flipper', 'a', 'calme')).toEqual({ best: 50, won: true });
-  place = null;
+  stop();
+  const stopWithoutParts = followResults(session, { ...meta, parts: undefined }, store);
   end({ result: 'won', message: '', score: 900 });
   expect(store.of('flipper', 'a', 'calme')).toEqual({ best: 50, won: true });
+  stopWithoutParts();
 });
 
 it('reads version 1 flipper scores once as version 2 and leaves other games as they are', () => {
@@ -195,4 +209,38 @@ it('converts version 1 flipper scores for the visit when writing is refused', ()
   store.put('flipper', 'a', 'difficile', { best: 3720, won: false });
   expect(store.of('flipper', 'a', 'facile')).toEqual({ best: 78200, won: true });
   expect(store.of('flipper', 'a', 'difficile')).toEqual({ best: 3720, won: false });
+});
+
+it('keeps the best of the retired difficulties and the highest stars per Flipper table', () => {
+  const { storage } = createStorage('{"version":1,"results":{"flipper":{"a/facile":{"best":1000,"won":false},"a/moyen":{"best":30,"won":true}}}}');
+  const store = createResults(() => storage);
+  expect(store.of('flipper', 'a', '')).toEqual({ best: 100_000, won: true, stars: 2 });
+  store.put('flipper', 'a', '', { best: 70_000, won: false, stars: 3 });
+  store.put('flipper', 'a', '', { best: 125_000, won: false });
+  expect(createResults(() => storage).of('flipper', 'a', '')).toEqual({ best: 125_000, won: true, stars: 3 });
+  expect(store.of('flipper', 'b', '')).toBeUndefined();
+});
+
+it('records the stars while the story is still playing, even if the round is abandoned', () => {
+  const { storage } = createStorage();
+  const store = createResults(() => storage);
+  const meta = {
+    id: 'flipper', parts: { option: 'table', levels: false },
+    options: [{ id: 'table', default: 'a', choices: [{ value: 'a', label: 'A' }] }],
+  } as GameMeta;
+  const stars = signal(0);
+  const score = signal(0);
+  const game = { stars, score } as GameInstance;
+  const state = signal<SessionState>({ phase: 'playing', game });
+  const stop = followResults({ state, options: () => ({ table: 'a' }) }, meta, store);
+  expect(store.of('flipper', 'a', '')).toBeUndefined();
+  score.value = 40_000;
+  stars.value = 1;
+  expect(store.of('flipper', 'a', '')).toEqual({ best: 40_000, won: false, stars: 1 });
+  state.value = { phase: 'paused', game };
+  score.value = 50_000;
+  state.value = { phase: 'playing', game };
+  state.value = { phase: 'idle' };
+  expect(createResults(() => storage).of('flipper', 'a', '')).toEqual({ best: 40_000, won: false, stars: 1 });
+  stop();
 });

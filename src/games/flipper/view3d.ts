@@ -326,6 +326,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
           reached[index] = 0;
         } else if (e.type === 'step' && !round.told) since = 0; // the last step stays
         else if (e.type === 'told') told = 0;
+        else if (e.type === 'restart') { told = -1; since = 0; }
       }
       for (let i = 0; i < there.length; i++) {
         if (there[i] === sim.on[i]) continue;
@@ -345,7 +346,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       since += dt;
       push.age += dt;
       if (told >= 0) told += dt;
-      if (round.over && !round.told) lost = Math.min(1, lost + dt / TIME.lost);
+      if (round.over) lost = Math.min(1, lost + dt / TIME.lost);
       for (const list of ages) for (let i = 0; i < list.length; i++) list[i] += dt;
       dust ??= FLAT.dust?.(round, wake, bubbles);
       dust?.update(dt);

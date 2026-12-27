@@ -120,7 +120,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         />
         {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
-      {state.phase === 'ended' && (levelWin ?? <EndPanel meta={meta} outcome={state.outcome} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
+      {state.phase === 'ended' && (levelWin ?? <EndPanel meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
       {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
     </main>
   );

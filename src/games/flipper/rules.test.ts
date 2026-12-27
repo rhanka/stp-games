@@ -374,40 +374,38 @@ describe('scoring and chains', () => {
     expect([r.chain, r.last, r.score]).toEqual([3, 'ramp', POINTS.rail * 3 * 2]);
   });
 
-  it('scores meaningfully across 60 robot rounds on the five tables', () => {
+  it('scores meaningfully across 90 robot rounds on the five tables', () => {
     const tables = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths'] as const;
-    const play = (name: (typeof tables)[number], level: LevelName, who: Player, seed: number) => {
-      const round = createRound(compile(TABLES[name], level), seed);
+    const play = (name: (typeof tables)[number], who: Player, seed: number) => {
+      const round = createRound(compile(TABLES[name]), seed);
       const act = createRobot(round.sim, PLAYERS[who], seed, round.wants);
-      for (let t = 0; !round.told && !round.over && t < 60 * 300; t++) {
+      for (let t = 0; !round.over && t < 60 * 300; t++) {
         act();
         round.update();
       }
       return round.score;
     };
-    const runAll = (level: LevelName, who: Player, seeds: number[]) => tables.flatMap((name) => seeds.map((seed) => play(name, level, who, seed)));
+    const runAll = (who: Player) => tables.flatMap((name) => [1, 2, 3, 4, 5, 6].map((seed) => play(name, who, seed)));
     const median = (scores: number[]) => {
       const sorted = [...scores].sort((a, b) => a - b);
       const mid = sorted.length >> 1;
       return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     };
-    const calmChild = runAll('calm', 'child', [1, 2, 3, 4, 5, 6, 7, 8]);
-    const classicChild = runAll('classic', 'child', [1, 2]);
-    const classicAdult = runAll('classic', 'adult', [1, 2, 3]);
-    const classicFan = runAll('classic', 'fan', [1, 2]);
-    const quickFan = runAll('quick', 'fan', [1, 2]);
-    const all = [...calmChild, ...classicChild, ...classicAdult, ...classicFan, ...quickFan];
-    expect(all).toHaveLength(85);
+    const child = runAll('child');
+    const adult = runAll('adult');
+    const fan = runAll('fan');
+    const all = [...child, ...adult, ...fan];
+    expect(all).toHaveLength(90);
     expect(Math.min(...all)).toBeGreaterThanOrEqual(5000);
-    const sum = (scores: number[]) => scores.reduce((a, b) => a + b, 0);
-    // Several balls bring players closer together: over so few rounds, the best one is only never far behind.
-    expect(sum(classicFan)).toBeGreaterThan(sum(classicChild) * 0.9);
-    expect(median(calmChild)).toBeGreaterThanOrEqual(90_000);
-    expect(median(calmChild)).toBeLessThanOrEqual(125_000);
-    expect(median(classicAdult)).toBeGreaterThanOrEqual(175_000);
-    expect(median(classicAdult)).toBeLessThanOrEqual(245_000);
-    expect(median(quickFan)).toBeGreaterThanOrEqual(220_000);
-    expect(median(quickFan)).toBeLessThanOrEqual(460_000);
+    // The same seeds and rules measure the effect of aiming and timing over five minutes of play.
+    const medians = [median(child), median(adult), median(fan)];
+    expect(medians[0]).toBeGreaterThanOrEqual(350_000);
+    expect(medians[0]).toBeLessThanOrEqual(650_000);
+    expect(medians[1]).toBeGreaterThanOrEqual(500_000);
+    expect(medians[1]).toBeLessThanOrEqual(800_000);
+    expect(medians[2]).toBeGreaterThanOrEqual(700_000);
+    expect(medians[2]).toBeLessThanOrEqual(1_200_000);
+    expect(medians[2]).toBeGreaterThan(medians[0] * 1.3);
   }, 60_000);
 });
 

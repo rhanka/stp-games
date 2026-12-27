@@ -43,7 +43,7 @@ const byFinger = (game: Game, turn: number) => {
   finger(game, 'down', turn % 2 ? 270 : 90);
   finger(game, 'up', turn % 2 ? 270 : 90);
 };
-const byKey = (game: Game, turn: number) => press(game, (['left', 'primary', 'right'] as const)[turn % 3]);
+const byKey = (game: Game, turn: number) => press(game, turn < 200 ? (['left', 'primary', 'right'] as const)[turn % 3] : 'down');
 
 it('says what to do, from the launcher to the first step', () => {
   const game = open();
@@ -75,20 +75,11 @@ it('gives the same round twice for the same seed and the same gestures', () => {
   expect(b.game.outcome.value).toEqual(a.game.outcome.value);
 });
 
-it('tells the whole story at the easy level, plays the final, and says it once', () => {
-  // Both flippers together, as a small child plays: 40 rounds out of 40 were told so.
-  const { game, seen } = playToTheEnd({ niveau: 'facile', doigts: 'ensemble' }, byFinger, 5);
-  expect(game.outcome.value).toEqual({ result: 'won', score: game.score.value, message: 'L’histoire est racontée ! Ben Gunn avait mis le trésor à l’abri. Il est à toi !' });
-  expect(game.hint!.value).toBe('');
-  expect(game.status.value).toBe('La croix rouge : 2 sur 2');
-  expect(game.chapter!.value).toEqual({ name: 'La croix rouge', count: '2/2' });
-  const text = seen.join('\n');
-  // The total of a step stays the same while its goals are reached, and what is said when it is done comes before the next goal.
-  for (const sentence of [
-    'Le coffre du marin : 1 sur 3 |', 'Le départ : 0 sur 1 | Une carte ! Elle montre une île et une croix rouge.', 'Le départ : 0 sur 1 | Monte par la passerelle',
-    'Le fortin : 1 sur 4 |', 'La croix rouge : 1 sur 2 | Le trou est vide ! Cherche dans la grotte.',
-    'Le partage du trésor | Ben Gunn avait mis le trésor à l’abri. Il est à toi !',
-  ]) expect(text).toContain(sentence);
+it('celebrates finishing the story during play and ends at the last drain', () => {
+  const { game, seen } = playToTheEnd({ doigts: 'ensemble' }, byFinger, 5);
+  expect(game.outcome.value).toMatchObject({ result: 'lost', score: game.score.value });
+  expect(game.stars?.value).toBeGreaterThan(0);
+  expect(seen.join('\n')).toMatch(/Histoire terminée ! \+40.000 \| Ben Gunn/);
 });
 
 it('says how many balls are left, then where the story stopped', () => {
@@ -101,17 +92,16 @@ it('says how many balls are left, then where the story stopped', () => {
 });
 
 describe('the options', () => {
-  it('names three levels, and offers only stories that are ready', () => {
+  it('offers the available stories without a difficulty choice', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
-    expect(labels('niveau')).toEqual(['Facile', 'Moyen', 'Difficile']);
+    expect(labels('niveau')).toBeUndefined();
     expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours', 'L’Odyssée', 'Les Neuf Mondes']);
-    expect(meta).toMatchObject({ fingers: 2 });
-    expect(meta.rules.at(-2)).toMatch(/^Facile et Moyen : un bon tir se courbe/);
+    expect(meta).toMatchObject({ fingers: 2, endless: true });
     expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
-    expect(rulesFor(meta.rules, 'touch').at(-1)).toMatch(/^Facile et Moyen/);
+    expect(rulesFor(meta.rules, 'touch').at(-1)).toMatch(/^La partie se termine/);
   });
-  it('gives five balls at the easy level', () => {
-    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 5. Tire, puis lâche !');
+  it('ignores the difficulty in old options', () => {
+    expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
     expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
   });
 });
