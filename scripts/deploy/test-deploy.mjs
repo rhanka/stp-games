@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import {
-  buildCommit, deploymentDirection, loadPolicy, productionUrl, publicationSite, requireAgreement, selectVersions,
+  buildCommit, checkPublicationSite, deploymentDirection, loadPolicy, productionUrl, registeredSite, requireAgreement, selectVersions,
 } from './decision.mjs';
 import { releaseProvenance, sha256, toolsDir } from './releases.mjs';
 import * as releases from './releases.mjs';
@@ -44,15 +45,28 @@ test('a saved-data agreement must cover the exact versions and every protected p
   }
 });
 
-test('preproduction fails closed without its own host and folder', () => {
-  const prod = { app: 'stp-games', host: new URL(productionUrl).hostname, folder: 'stp-games' };
-  const preprod = (url, folder) => publicationSite('games-preprod', url, folder, prod, 'workflow');
+test('both environments use their exact ten-field registry entry', async () => {
+  const publisher = await releases.loadPublisher();
+  const sites = releases.loadPublisherSites(publisher);
+  const [production, preproduction] = ['games-production', 'games-preprod'].map((name) => registeredSite(sites, name));
+  for (const site of [production, preproduction]) {
+    assert.equal(site, sites.find(({ app }) => app === site.app));
+    assert.deepEqual(Object.keys(site).sort(), ['app', 'archivePattern', 'folder', 'host', 'maxArchiveBytes', 'maxFiles',
+      'maxTotalBytes', 'oidcIssuer', 'repository', 'workflowIdentity']);
+    assert.ok(Object.values(site).every((value) => value !== undefined));
+  }
+  assert.equal(production.app, 'stp-games');
+  assert.equal(preproduction.app, 'stp-games-preprod');
+  assert.equal(preproduction.workflowIdentity, production.workflowIdentity);
+  const preprod = (url, folder) => checkPublicationSite('games-preprod', url, folder, preproduction);
+  const preprodUrl = `https://${preproduction.host}/`;
   assert.throws(() => preprod('', ''), /Configure SPA_SITE_URL and SPA_SITE_FOLDER.*games-preprod/);
-  assert.throws(() => preprod(productionUrl, 'preprod'), /own host and folder/);
-  assert.throws(() => preprod('https://preprod.example.com/', prod.folder), /own host and folder/);
-  assert.throws(() => preprod('https://preprod.example.com/path', 'preprod'), /HTTPS origin/);
-  assert.equal(preprod('https://preprod.example.com/', 'preprod').app, 'stp-games-preprod');
-  assert.throws(() => publicationSite('games-production', 'https://preprod.example.com/', 'preprod', prod), /pinned production/);
+  assert.throws(() => preprod(productionUrl, preproduction.folder), /registered host/);
+  assert.throws(() => preprod(preprodUrl, production.folder), /registered host.*folder/);
+  assert.throws(() => preprod(`${preprodUrl}path`, preproduction.folder), /HTTPS origin/);
+  assert.equal(preprod(preprodUrl, preproduction.folder), preprodUrl);
+  assert.equal(checkPublicationSite('games-production', productionUrl, production.folder, production), productionUrl);
+  assert.throws(() => checkPublicationSite('games-production', preprodUrl, preproduction.folder, production), /registered host/);
 });
 
 test('storage writes in src are covered by the saved-data rule', () => {
@@ -343,4 +357,130 @@ test('the pinned publisher can return only under its own previous-release and si
   assert.equal(isReturn('former', online, former, 4_000, 9_999), false);
   assert.throws(() => mustFollow('0.2.173', former.time, '0.2.176', online.time), /not newer/);
   assert.doesNotThrow(() => mustFollow('0.2.173', 6_000, '0.2.176', online.time));
+});
+
+async function publisherFixture(t) {
+  const publisher = await releases.loadPublisher();
+  const sites = releases.loadPublisherSites(publisher);
+  const site = registeredSite(sites, 'games-production');
+  const directory = mkdtempSync(join(tmpdir(), 'deploy-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const cosignBin = join(directory, 'fake-cosign');
+  writeFileSync(cosignBin, '#!/bin/sh\ncase "$1" in\n  version) echo v3.1.4 ;;\n  verify-blob-attestation) exit 0 ;;\n  *) exit 1 ;;\nesac\n', { mode: 0o700 });
+
+  const version = '0.2.176';
+  const archiveName = `stp-games-${version}.tar.gz`;
+  const manifestName = `stp-games-${version}.manifest.json`;
+  const index = 'candidate home page';
+  writeFileSync(join(directory, 'index.html'), index);
+  const archive = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', directory, 'index.html']);
+  const manifest = Buffer.from(JSON.stringify({ version, commit: 'a'.repeat(40),
+    files: [{ ...fileEntry('index.html', index), cache: 'no-cache' }] }));
+  const digest = sha256(archive);
+  const manifestDigest = sha256(manifest);
+  const subject = (name, sha256) => ({ name, digest: { sha256 } });
+  const bundle = (signed, subjects) => ({
+    verificationMaterial: { tlogEntries: [{ integratedTime: Date.parse(signed) / 1000 }] },
+    dsseEnvelope: { payload: Buffer.from(JSON.stringify({ predicateType: publisher.SLSA_PREDICATE_TYPE, subject: subjects })).toString('base64') },
+  });
+  const attestation = bundle('2026-12-25T00:00:00Z', [subject(archiveName, digest), subject(manifestName, manifestDigest)]);
+  const tag = `v${version}`;
+  const api = 'https://api.github.com';
+  const release = { tag_name: tag, assets: [
+    { name: archiveName, digest: `sha256:${digest}`, url: `${api}/archive` },
+    { name: manifestName, url: `${api}/manifest` },
+  ] };
+  const responses = new Map([
+    [`/repos/${site.repository}/releases/tags/${tag}`, () => Response.json(release)],
+    ['/archive', () => new Response(archive)],
+    ['/manifest', () => new Response(manifest)],
+    ...[digest, manifestDigest].map((hash) => [`/repos/${site.repository}/attestations/sha256:${hash}`,
+      () => Response.json({ attestations: [{ bundle: attestation }] })]),
+  ]);
+  const pointer = `${site.folder}/release.txt`;
+  const lock = `${site.folder}/publish.lock.json`;
+  const storage = new Map();
+  const writes = [];
+  const s3 = {
+    get: async (key) => storage.get(key) ?? null,
+    list: async (prefix) => [...storage.keys()].filter((key) => key.startsWith(prefix)),
+    put: async (key, bytes) => { writes.push(key); storage.set(key, bytes); },
+  };
+  const publicReads = [];
+  const fetchFn = async (url) => {
+    const { origin, pathname } = new URL(url);
+    if (origin === api && responses.has(pathname)) return responses.get(pathname)();
+    assert.equal(new URL(url).hostname, site.host);
+    publicReads.push(pathname);
+    if (pathname === '/index.html') return new Response(index);
+    return new Response(null, { status: 404 });
+  };
+  const options = { app: site.app, sites: [site], digest, expectedManifestDigest: manifestDigest, releaseTag: tag,
+    env: {}, cosignBin, fetchFn, s3, keepLockOnFailure: true, readBackTimeoutMs: 0,
+    now: () => new Date('2026-12-28T00:00:00Z') };
+  return { publish: (overrides) => publisher.publishApp({ ...options, ...overrides }),
+    site, digest, bundle, pointer, lock, storage, writes, s3, index, fetchFn, publicReads };
+}
+
+test('the served digest cannot authorize an expired return', async (t) => {
+  const { publish, site, digest, bundle, pointer, storage, writes } = await publisherFixture(t);
+  const pending = 'b'.repeat(64);
+  storage.set(pointer, Buffer.from(`${pending}\n${digest}\n`));
+  const pendingRelease = `${site.folder}/releases/${pending}`;
+  storage.set(`${pendingRelease}/bundle.json`, Buffer.from(JSON.stringify(
+    bundle('2026-12-26T00:00:00Z', [{ name: 'stp-games-0.2.179.tar.gz', digest: { sha256: pending } }]))));
+  storage.set(`${pendingRelease}/receipt.json`, Buffer.from(JSON.stringify({ since: '2026-12-26T12:00:00Z' })));
+  storage.set(`${site.folder}/releases/${digest}/bundle.json`, Buffer.from(JSON.stringify(
+    bundle('2026-12-25T00:00:00Z', [{ name: 'stp-games-0.2.176.tar.gz', digest: { sha256: digest } }]))));
+  await assert.rejects(publish({ servedDigest: digest }), /not newer/);
+  await assert.rejects(publish({ servedDigest: 'c'.repeat(64) }), /checked baseline missing/);
+  assert.deepEqual(writes, []);
+});
+
+test('a changed public file fails built-in read-back before the CI callback', async (t) => {
+  const { publish, site, digest, pointer, storage, writes, fetchFn, publicReads } = await publisherFixture(t);
+  const former = 'b'.repeat(64);
+  storage.set(pointer, Buffer.from(`${digest}\n${former}\n`));
+  const receiptKey = `${site.folder}/releases/${digest}/receipt.json`;
+  await assert.rejects(publish({
+    servedDigest: former,
+    fetchFn: (url, init) => new URL(url).pathname === '/index.html' ? new Response('altered') : fetchFn(url, init),
+    beforeWrite: () => assert.deepEqual(writes, []),
+    readBack: () => assert.fail('CI reading must follow successful built-in reading'),
+  }), /read-back mismatch for index\.html.*HTTP 404/);
+  assert.equal(JSON.parse(storage.get(receiptKey)).ok, false);
+  const later = () => new Date('2026-12-28T00:11:00Z');
+  const receipt = await publish({ servedDigest: digest, now: later,
+    readBack: () => assert.deepEqual(publicReads, ['/.release.json', '/index.html']) });
+  assert.equal(receipt.ok, true);
+  assert.equal(storage.get(pointer).toString(), `${digest}\n${former}\n`);
+});
+
+test('a pointer changed during publication blocks the pointer switch', async (t) => {
+  const { publish, site, pointer, storage, writes, s3 } = await publisherFixture(t);
+  const moved = Buffer.from(`${'b'.repeat(64)}\n`);
+  await assert.rejects(publish({ beforeWrite: () => storage.set(pointer, moved) }), /release pointer changed during publication/);
+  assert.deepEqual(writes, []);
+  storage.delete(pointer);
+  await assert.rejects(publish({
+    beforeWrite: () => assert.deepEqual(writes, []),
+    s3: { ...s3, put: async (key, bytes) => {
+      await s3.put(key, bytes);
+      if (key === `${site.folder}/live/index.html`) storage.set(pointer, moved);
+    } },
+  }), /release pointer changed during publication/);
+  assert.ok(writes.includes(`${site.folder}/live/index.html`));
+  assert.ok(!writes.includes(pointer));
+  assert.equal(storage.get(pointer), moved);
+});
+
+test('a lock expiring during CI read-back blocks the success receipt', async (t) => {
+  const { publish, lock, storage, writes, publicReads } = await publisherFixture(t);
+  let now = new Date('2026-12-28T00:00:00Z');
+  await assert.rejects(publish({ now: () => now, readBack: () => {
+    assert.deepEqual(publicReads, ['/index.html']);
+    now = new Date('2026-12-28T00:10:00Z');
+  } }), /publication lock expired after CI read-back/);
+  assert.ok(JSON.parse(storage.get(lock)).token);
+  assert.ok(!writes.some((key) => key.endsWith('/receipt.json')));
 });
