@@ -172,8 +172,15 @@ export async function release({
   }, 'Server rollout did not settle with a ready pod running the proven images.');
 
   // Compare all live members before taking the lock or changing any serving object.
+  let restartNoted = false;
   const inspect = async () => {
     const current = await api.get(primary);
+    const restartedAt = current?.spec.template.metadata.annotations?.['kubectl.kubernetes.io/restartedAt'];
+    if (restartedAt && !restartNoted) {
+      restartNoted = true;
+      print('Note: the live Deployment carries a manual rollout restart annotation ' +
+        `(kubectl.kubernetes.io/restartedAt: ${restartedAt}); it is accepted and ignored.`);
+    }
     const empty = mayBootstrap && !before && published && (!current || current.spec.replicas === 0);
     // An interrupted rollout left the wanted spec live but unsettled: a later
     // run continues it instead of refusing, on every tier. The saved compare

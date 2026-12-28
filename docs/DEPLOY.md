@@ -144,6 +144,10 @@ held. Inspect the Deployment, pointer and `/.release.json` before the
 platform clears the `owner` by hand, and only once the recorded run is
 finished. Keep publication runs serialized.
 
+A manual `kubectl rollout restart` stamps a
+`kubectl.kubernetes.io/restartedAt` annotation on the Deployment; a
+release accepts it, ignores it, and notes it in the run log.
+
 The archive limit is 64 MiB, with 96 MiB unpacked and 2,000 files. The pull
 request build must fit within 80% of each limit. The verifier and nginx share
 a 512 MiB pod limit. The checker heap is capped at 192 MiB, so external

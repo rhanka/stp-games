@@ -23,6 +23,16 @@ export function strip({ apiVersion, kind, metadata, status, ...body }) {
   const { name, namespace, annotations, labels, finalizers, ownerReferences } = metadata;
   const kept = { ...annotations };
   for (const key of ['kubectl.kubernetes.io/last-applied-configuration', 'deployment.kubernetes.io/revision']) delete kept[key];
+  // A manual `kubectl rollout restart` only stamps this annotation on the
+  // pod template. It is accepted (and noted in the release log), never a
+  // difference between the live Deployment and an approved render.
+  const template = body.spec?.template?.metadata;
+  if (template?.annotations?.['kubectl.kubernetes.io/restartedAt']) {
+    body = { ...body, spec: structuredClone(body.spec) };
+    const clone = body.spec.template.metadata;
+    delete clone.annotations['kubectl.kubernetes.io/restartedAt'];
+    if (!Object.keys(clone.annotations).length) delete clone.annotations;
+  }
   return { apiVersion, kind, metadata: {
     name, namespace, ...(Object.keys(kept).length && { annotations: kept }), labels, finalizers, ownerReferences,
   }, ...body };

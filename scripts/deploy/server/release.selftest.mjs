@@ -463,6 +463,17 @@ test('without a cluster account a return publishes production without a preprodu
   await returned.call;
   assert.deepEqual(returned.events, ['publish bootstrap=false', 'check']);
 });
+test('a manual rollout restart annotation is accepted and noted in the log', async () => {
+  const f = fixture('production');
+  const live = f.objects.get(deployment);
+  live.spec.template.metadata.annotations = { 'kubectl.kubernetes.io/restartedAt': '2026-01-01T00:00:00Z' };
+  const logs = [];
+  await f.launch({ print: message => logs.push(message) });
+  assert.ok(f.writes().includes('publish'));
+  assert.equal(logs.filter(message => message.includes('rollout restart annotation')).length, 1);
+  assert.equal(live.spec.template.metadata.annotations['kubectl.kubernetes.io/restartedAt'],
+    '2026-01-01T00:00:00Z');
+});
 test('production compares the live address, policy, storage and served data before writing', async () => {
   for (const mutate of [
     f => { f.objects.get('ingress/spa').spec.rules[0].host = 'other.example'; },
