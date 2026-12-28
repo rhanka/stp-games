@@ -42,6 +42,8 @@ export type HeldSound = 'motor' | 'tyres' | 'wind' | 'rain' | 'waves' | 'rolling
 export interface UprightBox {
   /** Logical units: the width of the box, which then fills the stage; its height follows from the stage below the message. */
   readonly width: number;
+  /** Logical units: the least height of that box. Under it, the game keeps `meta.view` as before. Absent: no least height. */
+  readonly height?: number;
 }
 
 /** What a game asks for on a screen held flat. docs/WIDE_SCREENS.md */

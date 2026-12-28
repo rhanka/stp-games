@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { flatRatio, LARGE, lessonHeight, MESSAGE, placeBoard, placeForHands, placeUpright, placeWide, ROOM, TOAST } from './placeBoard';
+import { flatRatio, LARGE, lessonHeight, MESSAGE, placeBoard, placeForHands, placeUpright, placeWide, ROOM, TOAST, uprightFor } from './placeBoard';
 
 // The boards of chess and of draughts, and the buttons of their view as round.css draws them.
 const VIEWS = [{ width: 328, height: 428 }, { width: 360, height: 480 }];
@@ -164,19 +164,27 @@ it('gives a lesson a lower box on a phone held flat, when the game says how much
 it('gives a game that asks for it the usable stage of a screen held upright, under the message: all the width, and the height that is left', () => {
   // A phone of 360 x 740: the stage leaves 336 x 656 below the bar (12 px of margin around, the bar and its gap).
   const stage = { width: 336, height: 656 };
-  const { scale, left, top, message, controls, shape } = placeUpright(stage, 360, { width: 48, height: 76 });
+  const row = { width: 300, height: 52 };
+  const { scale, left, top, message, controls, shape } = placeUpright(stage, 360, row);
   expect([left, top]).toEqual([0, MESSAGE]);
   expect(message).toEqual({ top: 0, height: TOAST });
   expect(scale).toBeCloseTo(336 / 360, 9);
   expect(shape).toMatchObject({ width: 360, wide: false, upright: true });
   expect(shape.pixels).toBeCloseTo(scale, 9);
-  expect(shape.height * scale).toBeCloseTo(stage.height - MESSAGE, 9); // no empty band: the box ends at the foot of the stage
+  // The buttons of the page are one row at the foot, their height taken off the box: the box ends over the row.
+  expect(shape.height * scale + MESSAGE + row.height).toBeCloseTo(stage.height, 9);
   expect(shape.width * scale).toBeCloseTo(stage.width, 9);
-  expect(controls).toEqual({ at: 'corner', left: stage.width - 48, top: MESSAGE });
-  expect(shape.over).toEqual({ left: 0, right: 76 / scale });
-  // Without a message to show (a lesson), the box has the whole stage.
-  const lesson = placeUpright(stage, 360, null, false);
-  expect([lesson.top, lesson.controls, lesson.shape.height * lesson.scale]).toEqual([0, null, stage.height]);
+  expect(controls).toEqual({ at: 'below', left: (stage.width - row.width) / 2, top: stage.height - row.height });
+  expect(shape.over).toEqual({ left: 0, right: 0 });
+  // Without buttons, the box ends at the foot of the stage, with no empty band.
+  const bare = placeUpright(stage, { width: 360 });
+  expect(bare.controls).toBeNull();
+  expect(bare.shape.height * bare.scale).toBeCloseTo(stage.height - MESSAGE, 9);
+  expect(bare.shape.over).toEqual({ left: 0, right: 0 });
+  // Without a message to show (a lesson), the box has the whole stage over the row.
+  const lesson = placeUpright(stage, 360, row, false);
+  expect([lesson.top, lesson.shape.height * lesson.scale]).toEqual([0, stage.height - row.height]);
+  expect(lesson.controls).toEqual({ at: 'below', left: (stage.width - row.width) / 2, top: stage.height - row.height });
   expect(lesson.shape.over).toEqual({ left: 0, right: 0 });
   // On a taller phone the width stays, the height follows, and one unit is more CSS pixels on a wider one.
   const tall = placeUpright({ width: 388, height: 808 }, 360);
@@ -185,6 +193,11 @@ it('gives a game that asks for it the usable stage of a screen held upright, und
   // A button of 52 CSS px is 52 / pixels units high here, inside the 48 to 56 of the rule.
   expect(52 / tall.shape.pixels!).toBeGreaterThanOrEqual(44);
   expect(52 / tall.shape.pixels!).toBeLessThanOrEqual(56);
+  // Under the least logical height it declares, a game keeps `meta.view`: no upright placement is given at all.
+  expect(uprightFor(stage, { upright: { width: 360, height: 500 } }, row)?.shape.height).toBeCloseTo((656 - MESSAGE - row.height) / scale, 9);
+  expect(uprightFor(stage, { upright: { width: 360, height: 700 } }, row)).toBeNull();
+  expect(uprightFor({ width: 336, height: 344 }, { upright: { width: 360, height: 440 } })).toBeNull();
+  expect(uprightFor(stage, {})).toBeNull();
 });
 
 it('draws a flat picture of the whole screen with as many pixels as a slow tablet can fill, and never fewer than a plain screen has', () => {

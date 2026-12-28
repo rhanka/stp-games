@@ -150,6 +150,9 @@ export function placeForHands(stage: Size, view: Size, column: Size | null = nul
 /** A screen held flat. A game with `meta.wide` then has the whole stage, and the bar of a round lies over its two upper corners. */
 export const WIDE = LARGE.wide;
 
+/** The least height of a page row of buttons, in CSS pixels: one round button with its edge (round.css). */
+export const VIEW_ROW = 52;
+
 /** CSS pixels of a unit: a lesson is not drawn larger. */
 const LARGE_ENOUGH = 1.25;
 /** Logical height of a wide box in a lesson, on a stage of `room` CSS pixels. */
@@ -181,22 +184,28 @@ export function placeWide(stage: Size, height: number, column: Size | null = nul
   };
 }
 
+/** What a game asks for upright, or only its width in logical units (the low-level form of `placeUpright`). */
+export type UprightAsk = { readonly width: number; readonly height?: number } | number;
+
 /**
  * The box is the usable stage of a screen held upright: the whole width, and the height that the stage leaves under the message
  * band. The stage itself is already below the bar of the page and inside its safe areas. `width` logical units fill it, so the
  * height in units follows from the stage, and `shape.pixels` says how many CSS pixels one unit is on this screen: a game sizes
- * its buttons in CSS pixels with it, at every size. The buttons of a view stand in a column over the top right corner, as on a
- * wide box. `says`: false in a lesson, where no message lies under the bar: the box then has the whole stage.
+ * its buttons in CSS pixels with it, at every size. The buttons of a view are one row at the foot of the stage, never a column
+ * in a corner of an upright stage: their height is taken off the box, so `over.right` is 0 and nothing of the page lies over
+ * the field. `says`: false in a lesson, where no message lies under the bar: the box then has the whole stage over the row.
  */
-export function placeUpright(stage: Size, width: number, column: Size | null = null, says = true): Placed & { shape: GameShape } {
+export function placeUpright(stage: Size, ask: UprightAsk, row: Size | null = null, says = true): Placed & { shape: GameShape } {
+  const width = typeof ask === 'number' ? ask : ask.width;
   const scale = stage.width / width;
   const band = says ? MESSAGE : 0;
-  const height = Math.max(0, stage.height - band) / scale;
+  const rowH = row ? row.height : 0;
+  const height = Math.max(0, stage.height - band - rowH) / scale;
   return {
     scale,
     left: 0,
     top: band,
-    controls: column && { at: 'corner', left: stage.width - column.width, top: band },
+    controls: row && { at: 'below', left: (stage.width - row.width) / 2, top: stage.height - row.height },
     message: { top: 0, height: TOAST },
     shape: {
       width,
@@ -204,9 +213,25 @@ export function placeUpright(stage: Size, width: number, column: Size | null = n
       wide: false,
       upright: true,
       pixels: scale,
-      over: { left: 0, right: column ? column.height / scale : 0 },
+      over: { left: 0, right: 0 },
     },
   };
+}
+
+/**
+ * The upright placement of a game, or null when it asks for none, or when the stage leaves it less than the least logical
+ * height it declares (`meta.upright.height`): under that height the game keeps `meta.view` as before.
+ */
+export function uprightFor(
+  stage: Size,
+  meta: { readonly upright?: UprightAsk },
+  row: Size | null = null,
+  says = true,
+): (Placed & { shape: GameShape }) | null {
+  if (meta.upright === undefined) return null;
+  const placed = placeUpright(stage, meta.upright, row, says);
+  const least = typeof meta.upright === 'number' ? undefined : meta.upright.height;
+  return least !== undefined && placed.shape.height < least ? null : placed;
 }
 
 /** Pixels of a flat picture that covers the screen, at most: as many as for a scene. A slow tablet draws each of them, at each frame. */

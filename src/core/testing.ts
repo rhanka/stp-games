@@ -8,6 +8,7 @@ import { createRandom } from './random';
 import { createSession } from './session';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
 import { tied } from './words';
+import { uprightFor, VIEW_ROW } from '../shell/placeBoard';
 
 export { STEP };
 
@@ -326,11 +327,23 @@ export function checkTutorial(module: GameModule): string[] {
   });
   if (problems.length > 0) return problems;
 
+  // A game that takes the upright stage is played in the shape really given on the phone of the checks (360 x 640:
+  // a stage of 336 x 556), with the row of its view buttons at the foot when it has a view — as on the page.
+  const fitUpright = (tutorial: Tutorial) => {
+    if (!meta.upright) return;
+    const state = tutorial.session.state.peek();
+    const shown = 'game' in state ? state.game : undefined;
+    const row = shown?.view ? { width: 300, height: VIEW_ROW } : null;
+    const placed = uprightFor({ width: 336, height: 556 }, meta, row, true);
+    if (placed) tutorial.session.fit(placed.shape);
+  };
+
   for (const played of [false, true]) {
     const path: InputEvent[][] = [];
     /** A new tutorial at this step. */
     const reach = (index: number) => {
       const tutorial = createTutorial(module)!;
+      fitUpright(tutorial);
       for (let i = 0; i < index; i++) {
         if (played && path[i].length > 0) {
           seenTarget(tutorial, steps[i].target);
@@ -338,6 +351,7 @@ export function checkTutorial(module: GameModule): string[] {
           run(tutorial, STEP_PAUSE / 1000);
         }
         tutorial.next();
+        fitUpright(tutorial);
       }
       return tutorial;
     };

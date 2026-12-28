@@ -68,14 +68,16 @@ export function start(source: FrameSource, visible: boolean): void {
       status: textOf('.status'),
       end: textOf('#end-message'),
     };
-    const { defects, texts } = inspect({ view, theme, calls, measure, shell });
+    // The shape really given on the page, as GameCanvas writes it on the stage (`data-shape`).
+    const upright = document.querySelector('.stage')?.getAttribute('data-shape') === 'upright';
+    const { defects, texts } = inspect({ view, theme, calls, measure, shell, upright });
     return {
       game: /^#\/jeu\/([^/]+)/.exec(location.hash)?.[1] ?? '',
       mode: theme.dark ? 'dark' : 'light',
       screen: { width: window.innerWidth, height: window.innerHeight },
       view,
       scale: box.getBoundingClientRect().width / view.width,
-      phoneScale: phoneScale(view),
+      phoneScale: phoneScale(view, upright),
       defects,
       texts: texts.map(({ value, size, box }) => ({ value, size, box })),
     };

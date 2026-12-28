@@ -86,10 +86,10 @@ const shapes: GameShape[] = [];
 const inputs: InputEvent[] = [];
 const outcome = signal<Outcome | null>(null);
 
-async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide'], around?: true, upright?: GameModule['meta']['upright'], shown = settle, withMessage = false) {
+async function open(vue: '2d' | '3d', controls?: string, fingers?: 2, wide?: GameModule['meta']['wide'], around?: true, upright?: GameModule['meta']['upright'], shown = settle, withMessage = false, viewSize = { width: 190, height: 200 }) {
   const module: GameModule = {
     meta: {
-      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 190, height: 200 }, fingers, wide, around, upright,
+      id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: viewSize, fingers, wide, around, upright,
       options: [{ id: 'vue', label: 'Vue', choices: ['2d', '3d'].map((value) => ({ value, label: value })), default: vue }],
     },
     create: (ctx) => ({
@@ -246,6 +246,33 @@ it('gives the usable stage to a game that asks for it upright, under the message
     }
     await act(() => render(null, page.root as unknown as Element));
   }
+});
+
+it('puts the buttons of the view in one row at the foot of an upright stage, square board, their height off the box', async () => {
+  // Three buttons (the row the fake page measures at 300 x 44) and a square board.
+  const { stage, board, buttons } = await open('2d', 'Vue', undefined, undefined, undefined, { width: 200 }, undefined, true, { width: 200, height: 200 });
+  expect(stage.classes.has('stage-upright')).toBe(true);
+  expect(stage.classes.has('stage-under')).toBe(true);
+  expect(buttons.classes.has('stage-column')).toBe(false);
+  expect(buttons.style).toMatchObject({ left: '40px', top: '646px' });
+  // The stage is 380 x 690: the message keeps 58 px, the row 44 px at the foot, the box fills what is left between them.
+  expect(board.style).toMatchObject({ width: '380px', height: '588px', left: '0px', top: '58px' });
+  expect(shapes.at(-1)).toMatchObject({ width: 200, wide: false, upright: true, over: { left: 0, right: 0 } });
+  expect(shapes.at(-1)!.height * shapes.at(-1)!.pixels!).toBeCloseTo(588, 9);
+  await act(() => render(null, page.root as unknown as Element));
+  // No button: the box ends at the foot of the stage, over nothing.
+  const bare = await open('2d', undefined, undefined, undefined, undefined, { width: 200 }, undefined, true, { width: 200, height: 200 });
+  expect(bare.board.style).toMatchObject({ width: '380px', height: '632px', left: '0px', top: '58px' });
+  expect(bare.buttons.style.left).toBeFalsy();
+  expect(shapes.at(-1)).toMatchObject({ width: 200, upright: true, over: { left: 0, right: 0 } });
+});
+
+it('never gives the upright stage to a game of two thumbs, even when it asks for it', async () => {
+  const { stage, buttons } = await open('2d', 'Vue', 2, undefined, undefined, { width: 190 }, undefined, true);
+  expect(stage.classes.has('stage-upright')).toBe(false);
+  expect(shapes.every((shape) => shape.upright !== true)).toBe(true);
+  expect(shapes.at(-1)).toEqual({ width: 190, height: 200, wide: false, over: { left: 0, right: 0 } });
+  expect(buttons.classes.has('stage-column')).toBe(true);
 });
 
 it('keeps the round when a game that asks for the upright stage is turned flat and back, and never tells a game that does not ask', async () => {

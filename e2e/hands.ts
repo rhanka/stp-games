@@ -12,6 +12,7 @@ import { createRecordingRenderer, createTestContext, STEP } from '../src/core/te
 import { dailySeed, encodeSave, gridTopo, LEVELS, type EdgeState, type LevelId } from '../src/games/la-cloture-du-pre/rules';
 import { INSTANCE_FLOATS } from '../src/gl3d/scene';
 import { RecordingRenderer3D } from '../src/gl3d/testing';
+import { uprightFor, VIEW_ROW } from '../src/shell/placeBoard';
 
 const ROUNDS = 12;
 /** The alphabetical cut nearest half the measured time of the original hand suite. */
@@ -70,9 +71,16 @@ class Scenery extends RecordingRenderer3D {
 
 function open(module: GameModule, seed: number, options: Record<string, string>, prepared?: string) {
   const session = createSession(module, { seed: () => seed });
-  const r = createRecordingRenderer(module.meta.view);
-  const r3 = new Scenery(module.meta.view);
   session.start(options, prepared);
+  // A game that takes the upright stage is told the shape really given on the phone of the checks, with the row of
+  // its view buttons at the foot when it has a view — as on the page (GameCanvas). Random fingers then fall in that box.
+  const shownNow = session.state.peek();
+  const current = 'game' in shownNow ? shownNow.game : undefined;
+  const upright = uprightFor({ width: 336, height: 556 }, module.meta, current?.view ? { width: 300, height: VIEW_ROW } : null, true);
+  if (upright) session.fit(upright.shape);
+  const view = upright ? upright.shape : module.meta.view;
+  const r = createRecordingRenderer(view);
+  const r3 = new Scenery(view);
   const game = () => {
     const state = session.state.peek();
     return 'game' in state ? state.game : null;
@@ -117,7 +125,8 @@ function apart(round: Round, twin: Round, looks: boolean): string | null {
 
 function chance(module: GameModule, seed: number) {
   const random = createRandom(seed);
-  const { view } = module.meta;
+  // The box really given on the phone of the checks for a game that takes the upright stage, else `meta.view`.
+  const view = uprightFor({ width: 336, height: 556 }, module.meta, null, true)?.shape ?? module.meta.view;
   return {
     random,
     pick: <T>(list: readonly T[]) => list[Math.floor(random() * list.length)],

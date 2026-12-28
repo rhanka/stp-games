@@ -47,7 +47,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2' | '1-4';   // '1-4': all together, on one device
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
-  upright?: { width: number };     // on a screen held upright the box is the usable stage, this wide; needs `fit` and `field`: see Wide screens
+  upright?: { width: number; height?: number }; // on a screen held upright the box is the usable stage, this wide, at least this high (under it, `meta.view`); needs `fit` and `field`: see Wide screens
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
@@ -373,6 +373,10 @@ A tablet or a computer held flat shows an upright box as a band in the middle. A
 - **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
   the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
 - An upright screen keeps `meta.view`, with exactly the same picture, unless the game declares `meta.upright`: then it takes the usable stage, and the rule of WIDE_SCREENS.md holds — what is played at least 60 % of the stage height on a phone of 360 x 740 and more, the buttons at most 20 %, a button 48 to 56 CSS px high and never under 44, no empty band over 10 %.
+  `meta.upright = { width, height }`: `height` is the least logical height of the box; under it the game keeps `meta.view`.
+  The buttons of the page are one row at the foot of the stage, their height taken off the box (`over.right` is 0), never a column in a corner.
+  A game with a panel, or played with two thumbs (`fingers: 2`), must not declare it: the test of the catalogue refuses it.
+  `field()` gives the real outline of what is played, not a padded rectangle: a square board takes the width less 8 px on each side, another field at least 60 % of the stage height, and the empty bands over and under the field are 10 % of the stage height at most each.
 
 [WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
 

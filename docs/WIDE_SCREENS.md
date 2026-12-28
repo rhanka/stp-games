@@ -92,19 +92,32 @@ Held upright, a phone gives a game less width than its box was drawn for and mor
 everything around it is lost — buttons of about 85 CSS px, the thing played on a quarter of the screen, empty bands above and below.
 A game may instead declare that it takes the real shape of the upright stage, as `meta.wide` does for a flat screen.
 
-1. `meta.upright = { width }` in a game asks for the usable stage below the bar of the page, on a screen that is not held flat.
+1. `meta.upright = { width, height }` in a game asks for the usable stage below the bar of the page, on a screen that is not held flat.
    `placeUpright` in `src/shell/placeBoard.ts` lays it out: the box fills the whole width at `width` logical units, the message
    keeps its band of 58 px above it, and the height in units follows from what is left, down to the foot of the stage. The stage
    is already inside the margins and safe areas of the page, so the box respects them. In a lesson there is no message under the
    bar, and the box has the whole stage. The canvas covers the screen in 2D as in 3D, as with a wide box.
+   `height` is the least logical height of the box: on a stage that leaves it less, the game keeps `meta.view` as before, and
+   no upright shape is told to it (`uprightFor` in `placeBoard.ts` says so, for the page and for the tests alike).
 2. The game is told with `fit(shape)`, before its first picture, at each change, and after each new round, exactly as for
    `meta.wide`. Turning the phone flat and back tells it the other shapes in turn; the round itself is untouched, since the shape
    is a matter of drawing and of touch. `shape.upright` is true and `shape.pixels` is the CSS pixels of one unit on this screen:
    a button whose height in units is its target in CSS pixels divided by `pixels` is that high everywhere. The buttons of a view
-   stand in a column over the top right corner; `shape.over.right` says how far down they go, and no button of the game goes there.
-3. `field()` gives the outline of what is played, as for a wide box: not the scenery, nor the buttons. `src/shell/upright.test.ts`
-   holds the measures below for every game that declares `meta.upright`, in each view. Without the declaration, nothing changes:
-   the game is never told a shape, and the same test draws each other game as a fresh one when it is told `meta.view`.
+   are one row at the foot of the stage, never a column in the corner of an upright stage: their height is taken off the box,
+   `shape.over.right` is 0, and nothing of the page lies over the field. A game with a panel, or played with two thumbs
+   (`fingers: 2`), must not declare `meta.upright`: the shell never gives it there, and the test of the catalogue refuses it.
+3. `field()` gives the real outline of what is played, as for a wide box: not the scenery, nor the buttons, and not a padded
+   rectangle — in 3D the outline of the thing itself as it is seen, in 2D the board and its frame in the field that holds them.
+   A square board takes the width less 8 px on each side; another field takes at least 60 % of the stage height. The empty
+   bands over and under the field — between it and the plans and the buttons around it — are 10 % of the stage height at most
+   each. `src/shell/upright.test.ts` holds the measures below for every game that declares `meta.upright`, in each view.
+   Without the declaration, nothing changes: the game is never told a shape (a wide game, upright, is told `meta.view`), and
+   the same test goes through the placement of the page (`placeBoard`, `placeForHands`, as `GameCanvas` lays it out) for
+   the whole catalogue, and draws each other game as a fresh one that was told nothing.
+   The browser check (`expectBoardFits` in `e2e/driver.ts`), the two-hands rounds (`e2e/hands.ts`), the shared tutorial
+   check (`checkTutorial` in `src/core/testing.ts`), the ergonomics debugger (`phoneScale` in `src/ergo/check.ts`, told
+   the shape really given by `data-shape` on the stage) and the simulated full rounds (`e2e/simulate.ts`, which passes
+   the row of the view buttons when the game has a view) all compare with that shape when `meta.upright` is set.
 4. A 3D scene fills the whole screen, edge to edge, behind the plans and the buttons, as on the upright box: the camera area is
    the whole box, never the field, and only the framing follows the field — the eye is fitted (distance, and target so the
    field's middle is the picture's middle) so that what must be seen stays inside the field rectangle. The renderer then carries
@@ -116,6 +129,11 @@ A game may instead declare that it takes the real shape of the upright stage, as
 
 - What is played takes at least 60 % of the stage height on a phone of 360 x 740 and more. The buttons take at most 20 %.
 - A button is 48 to 56 CSS px high, never under 44. No empty band is over 10 % of the height. The field is the thing one looks at first.
+- `field()` is the real outline of what is played, not a padded rectangle. A square board takes the width less 8 px on each
+  side; another field takes the 60 % over it. The empty bands over and under the field are 10 % of the stage height at most each.
+- The buttons of the page are one row at the foot, their height taken off the box (`over.right` is 0). A game with a panel,
+  or played with two thumbs, does not take the upright stage.
+- `meta.upright.height` is the least logical height of the box; under it, the game keeps `meta.view` as before.
 - On a screen too small for all of it, the 44 px floor wins: everything stays reachable, and the field gives way first.
 
 ### Vu d’en haut

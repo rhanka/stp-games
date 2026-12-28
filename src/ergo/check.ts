@@ -46,6 +46,8 @@ export interface Frame {
   calls: readonly DrawCall[];
   measure: MeasureText;
   shell?: ShellTexts;
+  /** The box is the usable stage of a screen held upright (`meta.upright`): lengths are judged with its real scale. */
+  upright?: boolean;
 }
 
 export interface Inspection {
@@ -71,9 +73,12 @@ export const LIMITS = {
   contact: 3,
 } as const;
 
-/** CSS px per logical unit at 360 x 640. */
-export const phoneScale = (view: { width: number; height: number }): number =>
-  Math.min(PHONE_STAGE.width / view.width, PHONE_STAGE.height / view.height);
+/**
+ * CSS px per logical unit at 360 x 640. Upright: the shape really given there (`placeUpright` on the phone stage,
+ * `src/shell/placeBoard.ts`), whose width in units is the box's, so one unit is the stage width over that width.
+ */
+export const phoneScale = (view: { width: number; height: number }, upright = false): number =>
+  upright ? PHONE_STAGE.width / view.width : Math.min(PHONE_STAGE.width / view.width, PHONE_STAGE.height / view.height);
 
 /** From this opacity a shape hides what is under it; below, it only tints it. */
 const SOLID = 0.5;
@@ -82,8 +87,8 @@ const SAME = 0.04;
 const solid = (shape: Shape) => shape.color[3] >= SOLID;
 const name = (shape: Shape) => `${shape.method} ${hex(shape.color)}`;
 
-export function inspect({ view, theme, calls, measure, shell = {} }: Frame): Inspection {
-  const px = 1 / phoneScale(view); // logical units per CSS px
+export function inspect({ view, theme, calls, measure, shell = {}, upright = false }: Frame): Inspection {
+  const px = 1 / phoneScale(view, upright); // logical units per CSS px
   // A `clear` hides everything drawn before it.
   const start = calls.findLastIndex((call) => call.method === 'clear');
   const cleared = calls[start];
