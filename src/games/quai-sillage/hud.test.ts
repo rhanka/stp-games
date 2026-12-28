@@ -8,14 +8,14 @@ import { createRace, FINISH } from "./rules";
 const PIXELS = 0.56;
 const shape: GameShape = { width: 1278, height: 600, wide: true, over: { left: 296, right: 86 } };
 
-function fakeRenderer() {
-  const texts: { value: string; size: number }[] = [];
+function fakeRenderer(pixels = PIXELS) {
+  const texts: { value: string; size: number; y: number }[] = [];
   const rects: { x: number; y: number; width: number; height: number }[] = [];
   const renderer = {
-    pixels: PIXELS,
+    pixels,
     reducedMotion: true,
     rect: (x: number, y: number, width: number, height: number) => { rects.push({ x, y, width, height }); },
-    text: (value: string, _x: number, _y: number, size: number) => { texts.push({ value: String(value), size }); },
+    text: (value: string, _x: number, y: number, size: number) => { texts.push({ value: String(value), size, y }); },
     line: () => {},
   } as unknown as Renderer;
   return { renderer, texts, rects };
@@ -49,6 +49,27 @@ it("keeps the countdown banner above the road's vanishing point on a flat phone"
   const banner = rects.find(({ width, height }) => width === 222 && height >= 50);
   expect(banner).toBeDefined();
   expect(banner!.y + banner!.height).toBeLessThan(0.36 * shape.height);
+});
+
+it("keeps the upright panels in one compact row above y 128 at 390 x 700 and 320 x 568, road clear below", () => {
+  const upright: GameShape = { width: 360, height: 600, wide: false, over: { left: 0, right: 0 } };
+  for (const pixels of [700 / 600, 568 / 600]) {
+    const race = createRace();
+    race.time = 5;
+    race.player.speed = 40;
+    race.drafting = true;
+    const { renderer, texts, rects } = fakeRenderer(pixels);
+    drawHud(renderer, race, upright, controlLayout(upright, pixels), () => false, true, 0);
+    const panels = rects.filter(({ y }) => y < 200);
+    expect(panels.length).toBeGreaterThanOrEqual(4);
+    for (const panel of panels) expect((panel.y + panel.height) * pixels).toBeLessThanOrEqual(128);
+    for (const { size } of texts) expect(size * pixels).toBeGreaterThanOrEqual(12.99);
+    const values = texts.map(({ value }) => value);
+    expect(values).toContain("144");
+    expect(values.some((value) => /m (ahead|behind)|m (devant|derrière)/.test(value))).toBe(true);
+    expect(values.some((value) => value.includes("/2"))).toBe(true);
+    expect(values.some((value) => value.includes("/ 4"))).toBe(true);
+  }
 });
 
 it("shows the finish gap in seconds at the end of the race", () => {

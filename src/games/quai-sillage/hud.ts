@@ -79,40 +79,79 @@ export function drawHud(
   if (!reducedMotion && kph >= 50) streaks(r, state, shape, Math.max(rush, clamp((kph - 48) / 175, 0.09, 0.91)));
   const left = 13;
   const right = width - 13;
-  const topLeft = (wide ? over.left : 51) + 12;
-  const topRight = (wide ? over.right : 51) + 12;
-  const labelSize = fit(11);
-  const valueSize = fit(26);
-  const labelY = labelSize + 3;
-  const valueY = labelY + valueSize + 4;
-  const rowY = valueY + small + 6;
-  const panelH = rowY + 16;
-  const panelW = Math.max(114, small * 7.2);
-  r.rect(left, topLeft, panelW, panelH, DARK, { radius: 8 });
-  r.text(texts.position, left + 10, topLeft + labelY, labelSize, MUTED, { weight: "label", align: "left" });
-  r.text(`${position(state)} / 4`, left + 10, topLeft + valueY, valueSize, INK, { weight: "label", align: "left" });
-  const gap = nextGap(state);
-  if (state.time >= 0 && state.player.finish === null) {
-    const label = gap < 0 ? texts.gapBehind(Math.round(-gap)) : texts.gapAhead(Math.round(gap));
-    r.text(label, left + 10, topLeft + rowY, small, INK, { weight: "label", align: "left" });
-  }
-  const timePanelW = Math.max(123, small * 7.8, fit(25) * 6.2);
-  r.rect(right - timePanelW, topRight, timePanelW, panelH, DARK, { radius: 8 });
-  r.text(texts.time, right - 10, topRight + labelY, labelSize, MUTED, { weight: "label", align: "right" });
-  r.text(timeLabel(state.player.finish ?? state.time), right - 10, topRight + valueY, fit(25), GOLD, { weight: "label", align: "right" });
-  r.text(texts.lap(lap(state), LAPS), right - 10, topRight + rowY, small, INK, { weight: "label", align: "right" });
-  r.rect(right - timePanelW + 11, topRight + panelH - 6, timePanelW - 21, 2, MUTED, { radius: 1 });
-  r.rect(right - timePanelW + 11, topRight + panelH - 6, (timePanelW - 21) * Math.min(1, state.player.s / FINISH), 2, GOLD, { radius: 1 });
+  let tagY: number;
+  if (!wide) {
+    // Upright: one compact row at the top, speed included, so the road below stays clear.
+    const rowY = 10;
+    const valueSize = fit(22);
+    const panelH = 9 + valueSize + 5 + small + 16;
+    const avail = width - 16 - 12;
+    const leftW = avail * 0.33;
+    const speedW = avail * 0.28;
+    const timeW = avail - leftW - speedW;
+    const valueBase = rowY + 9 + valueSize;
+    const subBase = valueBase + 5 + small;
+    r.rect(8, rowY, leftW, panelH, DARK, { radius: 8 });
+    r.text(`${position(state)} / 4`, 18, valueBase, valueSize, INK, { weight: "label", align: "left" });
+    const gap = nextGap(state);
+    if (state.time >= 0 && state.player.finish === null) {
+      const label = gap < 0 ? texts.gapBehind(Math.round(-gap)) : texts.gapAhead(Math.round(gap));
+      r.text(label, 18, subBase, small, INK, { weight: "label", align: "left" });
+    }
+    const speedX = 8 + leftW + 6;
+    r.rect(speedX, rowY, speedW, panelH, DARK, { radius: 8 });
+    const speedBase = rowY + 9 + fit(26);
+    r.text(String(kph), width * 0.5 + 2, speedBase, fit(26), INK, { weight: "label", align: "right" });
+    r.text(texts.units, width * 0.5 + 8, speedBase, small, MUTED, { weight: "label", align: "left" });
+    const barW = speedW - 18;
+    const barX = width * 0.5 - barW / 2;
+    const barY = rowY + panelH - 13;
+    r.rect(barX, barY, barW, 5, [0.19, 0.28, 0.39, 1], { radius: 2.5 });
+    if (state.nitrous > 0) r.rect(barX, barY, barW * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
+    const timeX = speedX + speedW + 6;
+    r.rect(timeX, rowY, timeW, panelH, DARK, { radius: 8 });
+    r.text(timeLabel(state.player.finish ?? state.time), width - 18, valueBase, fit(20), GOLD, { weight: "label", align: "right" });
+    r.text(texts.lap(lap(state), LAPS), width - 18, subBase, small, INK, { weight: "label", align: "right" });
+    r.rect(timeX + 10, rowY + panelH - 6, timeW - 20, 2, MUTED, { radius: 1 });
+    r.rect(timeX + 10, rowY + panelH - 6, (timeW - 20) * Math.min(1, state.player.s / FINISH), 2, GOLD, { radius: 1 });
+    tagY = rowY + panelH + 6;
+  } else {
+    const topLeft = over.left + 12;
+    const topRight = over.right + 12;
+    const labelSize = fit(11);
+    const valueSize = fit(26);
+    const labelY = labelSize + 3;
+    const valueY = labelY + valueSize + 4;
+    const rowY = valueY + small + 6;
+    const panelH = rowY + 16;
+    const panelW = Math.max(114, small * 7.2);
+    r.rect(left, topLeft, panelW, panelH, DARK, { radius: 8 });
+    r.text(texts.position, left + 10, topLeft + labelY, labelSize, MUTED, { weight: "label", align: "left" });
+    r.text(`${position(state)} / 4`, left + 10, topLeft + valueY, valueSize, INK, { weight: "label", align: "left" });
+    const gap = nextGap(state);
+    if (state.time >= 0 && state.player.finish === null) {
+      const label = gap < 0 ? texts.gapBehind(Math.round(-gap)) : texts.gapAhead(Math.round(gap));
+      r.text(label, left + 10, topLeft + rowY, small, INK, { weight: "label", align: "left" });
+    }
+    const timePanelW = Math.max(123, small * 7.8, fit(25) * 6.2);
+    r.rect(right - timePanelW, topRight, timePanelW, panelH, DARK, { radius: 8 });
+    r.text(texts.time, right - 10, topRight + labelY, labelSize, MUTED, { weight: "label", align: "right" });
+    r.text(timeLabel(state.player.finish ?? state.time), right - 10, topRight + valueY, fit(25), GOLD, { weight: "label", align: "right" });
+    r.text(texts.lap(lap(state), LAPS), right - 10, topRight + rowY, small, INK, { weight: "label", align: "right" });
+    r.rect(right - timePanelW + 11, topRight + panelH - 6, timePanelW - 21, 2, MUTED, { radius: 1 });
+    r.rect(right - timePanelW + 11, topRight + panelH - 6, (timePanelW - 21) * Math.min(1, state.player.s / FINISH), 2, GOLD, { radius: 1 });
 
-  const speedY = wide ? 77 : topLeft + 106;
-  const speedW = Math.max(124, small * 6.4);
-  r.rect(width * 0.5 - speedW / 2, speedY - 26, speedW, 59, DARK, { radius: 11 });
-  r.text(String(kph), width * 0.5 - 20, speedY - 4, fit(32), INK, { weight: "label" });
-  r.text(texts.units, width * 0.5 + 31, speedY, fit(12), MUTED, { weight: "label" });
-  const barW = speedW - 26;
-  const barX = width * 0.5 - barW / 2;
-  r.rect(barX, speedY + 17, barW, 5, [0.19, 0.28, 0.39, 1], { radius: 2.5 });
-  if (state.nitrous > 0) r.rect(barX, speedY + 17, barW * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
+    const speedY = 77;
+    const speedW = Math.max(124, small * 6.4);
+    r.rect(width * 0.5 - speedW / 2, speedY - 26, speedW, 59, DARK, { radius: 11 });
+    r.text(String(kph), width * 0.5 - 20, speedY - 4, fit(32), INK, { weight: "label" });
+    r.text(texts.units, width * 0.5 + 31, speedY, fit(12), MUTED, { weight: "label" });
+    const barW = speedW - 26;
+    const barX = width * 0.5 - barW / 2;
+    r.rect(barX, speedY + 17, barW, 5, [0.19, 0.28, 0.39, 1], { radius: 2.5 });
+    if (state.nitrous > 0) r.rect(barX, speedY + 17, barW * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
+    tagY = speedY + 38;
+  }
   const banner = state.player.finish !== null ? texts.finishLine
     : state.time < 0 ? String(Math.ceil(-state.time)) : state.time < 0.66 ? texts.go
       : lap(state) === LAPS && state.time - state.lapStarted < 1.8 ? texts.lastLap : "";
@@ -121,8 +160,8 @@ export function drawHud(
   if (tag) {
     const tagW = Math.max(144, small * 8.2);
     const tagH = Math.max(24, small + 12);
-    r.rect(width * 0.5 - tagW / 2, speedY + 38, tagW, tagH, DARK, { radius: 7 });
-    r.text(tag, width * 0.5, speedY + 38 + tagH / 2 + small * 0.36, small, recharge ? BLUE : INK, { weight: "label" });
+    r.rect(width * 0.5 - tagW / 2, tagY, tagW, tagH, DARK, { radius: 7 });
+    r.text(tag, width * 0.5, tagY + tagH / 2 + small * 0.36, small, recharge ? BLUE : INK, { weight: "label" });
   }
 
   if (banner) {
