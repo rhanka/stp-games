@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, it } from "vitest";
-import { CAR_DIRECTORY, carIds, carOf, cars, decodeCar, defaultCar, rivalOf } from "./models";
+import { CAR_DIRECTORY, carStem, carIds, carOf, cars, decodeCar, defaultCar, rivalOf } from "./models";
 
 const directory = new URL(`../../../public/${CAR_DIRECTORY}`, import.meta.url);
 const budgets = [
@@ -11,8 +11,8 @@ const budgets = [
 ] as const;
 
 it.each(carIds)("%s ships three compatible meshes with distinct wheel pivots", (car) => {
-  const triangles = budgets.map(({ tier, bytes, triangles }) => {
-    const stem = car + "-" + tier;
+  const triangles = budgets.map(({ bytes, triangles }, tier) => {
+    const stem = carStem(car, tier as 0 | 1 | 2);
     const compressed = readFileSync(new URL(stem + ".car", directory));
     const atlas = car === "goblin" ? statSync(new URL(stem + ".webp", directory)).size : 0;
     expect(compressed.length + atlas, `${stem} compressed bytes`).toBeLessThanOrEqual(bytes);

@@ -45,13 +45,14 @@ const BASE = new URL('./', self.location.href).href;
 const PREFIX = `stp-games ${BASE} `;
 const CACHE = PREFIX + VERSION;
 const GAMES_CACHE = `${PREFIX}games`; // the same names as in src/pwa/pack.ts
-const CARS_CACHE = `${PREFIX}race-cars`; // filled on demand by the race, including on the first visit
+const CARS_CACHE = `${PREFIX}race-cars`; // Light cars are kept on demand
 const keptMark = (id) => `${BASE}kept/${id}`;
 const absolute = (files) => files.map(([path, integrity]) => [new URL(path, BASE).href, integrity]);
 const urls = new Map(absolute(FILES));
 const boxes = new Map(absolute(BOXES));
 /** Every file here has a hash of its content in its name. */
 const ASSETS = `${BASE}assets/`;
+const CARS = `${BASE}race-cars/v3/`;
 
 const siteCaches = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX));
 
@@ -158,6 +159,16 @@ async function answer(url, request) {
   return box;
 }
 
+/** Only keep the small meshes used by the garage and by the offline race. */
+async function lightCar(url, request, keep) {
+  const cache = await caches.open(CARS_CACHE).catch(() => undefined);
+  const saved = await cache?.match(url).catch(() => undefined);
+  if (saved) return saved;
+  const response = await fetch(request);
+  if (response.ok && cache) keep(cache.put(url, response.clone()).catch(() => {}));
+  return response;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(RETIRED ? self.skipWaiting() : install());
 });
@@ -188,5 +199,12 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') url.search = '';
   if (url.href === `${BASE}index.html`) url.href = BASE;
   // Anything that is not a file of the site goes to the network as if there were no worker.
-  if (urls.has(url.href) || url.href.startsWith(ASSETS)) event.respondWith(answer(url.href, request));
+  if (url.href.startsWith(CARS) && /^[a-z-]+-(?:low|light)\.(?:car|webp)$/.test(url.href.slice(CARS.length))) {
+    let written;
+    const response = lightCar(url.href, request, (task) => { written = task; });
+    event.respondWith(response);
+    event.waitUntil(response.then(() => written, () => {}));
+  } else if (urls.has(url.href) || url.href.startsWith(ASSETS)) {
+    event.respondWith(answer(url.href, request));
+  }
 });

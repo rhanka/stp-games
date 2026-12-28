@@ -176,7 +176,7 @@ export class SceneRenderer {
   /** Between the last two frames that were drawn one after the other, or 0. */
   private interval = 0;
   /** Time of the last frame that was drawn, or 0 when the one before was not. */
-  protected lastDrawn = 0;
+  private lastDrawn = 0;
   /** Matrices and areas of the last frame, then its look and its theme. */
   private eyes = new Float32Array(0);
   protected shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;

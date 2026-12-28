@@ -238,7 +238,7 @@ function assemble(id, { chunks, pivots }, tier) {
       const skin = slot === 1 || (slot === 0 && (finish[0] === 'glass' || finish[0] === 'enamel'));
       let share = isRoad ? [0.065, 0.25][tier] : work[id][tier];
       if (tier === 0 && id === 'orvane' && slot >= 2) share = 0.049;
-      if (tier === 0 && !isRoad && skin) share = id === 'vacum-gt' ? 0.020 : 0.05;
+      if (tier === 0 && !isRoad && skin) share = id === 'vacum-gt' ? 0.019 : id === 'selva' ? 0.05 : 0.17;
       const target = Math.max(12, Math.floor(indices.length * share / 3) * 3);
       const bodywork = isRoad && tier === 0 && /^(Paint_|Plastic|Grille_Frame)/.test(material);
       if (slot === 1 && (id === 'selva' || id === 'goblin')) {
@@ -248,6 +248,16 @@ function assemble(id, { chunks, pivots }, tier) {
       } else if (isRoad && (slot === 1 || /^(Exhaust|Lamp|LED|Reflector)/.test(material))) {
         [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, normals, 3,
           [0.2, 0.2, 0.2], null, target, [0.006, 0.003][tier], ['LockBorder', 'ErrorAbsolute']);
+      } else if (tier === 0 && skin && (id === 'goblin' || id === 'vacum-gt')) {
+        // Use an absolute error limit to keep the curves and mapped seams close to the source.
+        const attributes = id === 'goblin' ? Float32Array.from({ length: points.length / 3 * 5 }, (_, i) => {
+          const vertex = Math.floor(i / 5);
+          const channel = i % 5;
+          return channel < 3 ? normals[vertex * 3 + channel] : uv[vertex * 2 + channel - 3];
+        }) : normals;
+        const weights = id === 'goblin' ? [0.15, 0.15, 0.15, 0.18, 0.18] : [0.2, 0.2, 0.2];
+        [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, attributes, weights.length,
+          weights, null, target, id === 'goblin' ? 0.025 : 0.043, ['Permissive', 'ErrorAbsolute']);
       } else if (bodywork) {
         [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, normals, 3,
           [0.33, 0.33, 0.33], null, target, 0.016, ['Permissive', 'ErrorAbsolute']);
@@ -365,7 +375,7 @@ async function goblinAtlas(gltf, bin, width) {
   }));
   await sharp({ create: { width, height: width, channels: 4, background: '#00000000' } })
     .composite(images.map((input, i) => ({ input, left: 0, top: i * height })))
-    .webp({ quality: 91, alphaQuality: 100 }).toFile(resolve(output, 'goblin-' + tierNames[[256, 512, 1024].indexOf(width)] + '.webp'));
+    .webp({ quality: 91, alphaQuality: 100 }).toFile(resolve(output, 'goblin-' + ['light', 'medium', 'high'][[256, 512, 1024].indexOf(width)] + '.webp'));
 }
 for (const id of selected.length ? selected : Object.keys(sizes)) {
   if (!Object.hasOwn(sizes, id)) throw new Error('Unknown car: ' + id);
@@ -375,7 +385,8 @@ for (const id of selected.length ? selected : Object.keys(sizes)) {
     const parts = assemble(id, model, tier);
     const atlasWidth = id === 'goblin' ? [256, 512, 1024][tier] : 0;
     const bytes = encode(parts, model.pivots, atlasWidth);
-    await writeFile(resolve(output, id + '-' + name + '.car'), bytes);
+    const stem = tier === 0 && (id === 'goblin' || id === 'vacum-gt') ? 'light' : name;
+    await writeFile(resolve(output, id + '-' + stem + '.car'), bytes);
     if (atlasWidth) await goblinAtlas(gltf, bin, atlasWidth);
     console.log(id, name, parts.map((p) => p.indices.length / 3).join('+'), bytes.length);
   }

@@ -263,8 +263,7 @@ export class FluidMeter implements Meter {
     this.frames = this.total = 0;
   }
 
-  /** Starts a fresh sample at the current step. */
-  restart() {
+  private restart() {
     this.seen = this.warm = this.count = this.sum = this.longest = this.second = this.worked = this.looks = this.frames = this.total = 0;
   }
 

@@ -11,6 +11,8 @@ it("selects a tier from the shared performance meter or the start option", () =>
   expect(qualityTier("high", "plain")).toBe(2);
   expect(qualityTier("auto", "high", { saveData: true })).toBe(1);
   expect(qualityTier("auto", "high", { type: "cellular" })).toBe(1);
+  expect(qualityTier("auto", "high", undefined, true)).toBe(1);
+  expect(qualityTier("high", "high", undefined, true)).toBe(2);
   expect(qualityTier("high", "high", { saveData: true, type: "cellular" })).toBe(2);
 });
 

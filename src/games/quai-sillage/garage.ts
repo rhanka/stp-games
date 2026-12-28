@@ -41,7 +41,7 @@ export function createGarage(): ShowcaseView {
       if (selected !== value || !models) {
         selected = value;
         models?.dispose();
-        models = carModels(value, () => changed.value++, false);
+        models = carModels(value, () => changed.value++);
         models.want(0);
       }
       const { width, height } = r;

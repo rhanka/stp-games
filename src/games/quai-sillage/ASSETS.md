@@ -47,13 +47,13 @@ npm install --prefix tmp/car-tools --ignore-scripts --no-audit --no-fund --save-
 node scripts/cars/prepare.mjs tmp/car-sources
 ```
 
-The assets are served from `public/race-cars/v3/` and fetched on demand. Use a new versioned directory and update the runtime URL when publishing changes to those files.
+The assets are served from `public/race-cars/v3/` and fetched on demand. Give revised files new paths when publishing them, so the service worker can keep serving the original files to an open page.
 
 ### Transfer and mesh counts
 
 Each cell gives compressed bytes / triangles / mesh draw calls per car at that tier. Goblin's bytes include its WebP atlas. The six calls cover the shell, glazing and four wheels. The scene batches contact shadows and lamp effects separately.
 
-The full car directory weighs 13,814,055 bytes including the source record and licence. The preceding v3 directory weighed 32,831,825 bytes.
+The full car directory weighs 13,879,394 bytes including the source record and licence. The preceding v3 directory weighed 32,831,825 bytes.
 
 | Car | Light | Balanced | Detailed |
 | --- | ---: | ---: | ---: |
@@ -62,9 +62,9 @@ The full car directory weighs 13,814,055 bytes including the source record and l
 | Cadrin GT | 133,847 / 11,622 / 6 | 371,638 / 33,234 / 6 | 1,247,423 / 128,852 / 6 |
 | Sorell | 131,244 / 11,616 / 6 | 398,395 / 35,100 / 6 | 1,316,840 / 136,490 / 6 |
 | Ioneve | 123,284 / 11,151 / 6 | 363,976 / 32,821 / 6 | 1,259,368 / 128,156 / 6 |
-| Goblin | 80,918 / 5,425 / 6 | 442,793 / 31,619 / 6 | 880,868 / 64,556 / 6 |
+| Goblin | 148,442 / 10,473 / 6 | 442,793 / 31,619 / 6 | 880,868 / 64,556 / 6 |
 | Selva | 118,879 / 11,502 / 6 | 369,980 / 39,113 / 6 | 1,184,177 / 122,778 / 6 |
-| Vacum GT | 119,264 / 11,725 / 6 | 293,930 / 28,282 / 6 | 1,170,888 / 117,198 / 6 |
+| Vacum GT | 117,079 / 11,518 / 6 | 293,930 / 28,282 / 6 | 1,170,888 / 117,198 / 6 |
 
 | Other asset | Source | Rights |
 | --- | --- | --- |

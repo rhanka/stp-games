@@ -64,15 +64,18 @@ describe('file list', () => {
     for (const path of Object.keys(files)) expect(await worker.request(base + path)).toBeNull();
   });
 
-  it('keeps the Light cars saved by a visit when it cleans old versions', async () => {
+  it('keeps requested Light cars available offline and through version cleanup', async () => {
     const base = 'https://family.example/stp-games/';
-    const worker = start(await publish(build), base);
+    const path = 'race-cars/v3/goblin-light.car';
+    const worker = start(await publish({ ...build, [path]: 'geometry' }), base);
     await worker.run('install');
-    const cache = await worker.caches.open(`stp-games ${base} race-cars`);
-    const car = base + 'race-cars/v3/goblin-low.car';
-    await cache.put(car, new Response('geometry'));
+    const car = base + path;
+    expect(await worker.caches.match(car)).toBeUndefined();
+    expect(await worker.request(car)).toBe('geometry');
     await worker.run('message', { data: { clean: base + 'assets/index-1.js' } });
-    expect(await (await worker.caches.match(car))?.text()).toBe('geometry');
+    worker.fetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await worker.request(car)).toBe('geometry');
+    await expect(worker.request(base + 'race-cars/v3/selva-low.car')).rejects.toThrow('offline');
   });
 
   it('refuses a directory without a page and a worker without its placeholders', async () => {

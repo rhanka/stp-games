@@ -101,47 +101,30 @@ async function readAtlas(reply: Response) {
   return createImageBitmap(await reply.blob(), { premultiplyAlpha: "none" });
 }
 
-interface LoadedCar {
-  parts: Part[];
-  keep?: () => void;
+export function carStem(car: Car, tier: Tier): string {
+  const name = tier === 0 && (car === "goblin" || car === "vacum-gt") ? "light" : tierNames[tier];
+  return car + "-" + name;
 }
 
-async function download(car: Car, tier: Tier): Promise<LoadedCar> {
-  const stem = CAR_DIRECTORY + car + "-" + tierNames[tier];
-  const paths = car === "goblin" ? [stem + ".car", stem + ".webp"] : [stem + ".car"];
-  // The garage and the grid can open before the service worker controls the page.
-  const cache = tier === 0 && typeof caches !== "undefined"
-    ? await caches.open(`stp-games ${new URL("./", document.baseURI).href} race-cars`).catch(() => undefined)
-    : undefined;
+async function download(car: Car, tier: Tier): Promise<Part[]> {
+  const stem = CAR_DIRECTORY + carStem(car, tier);
   const signal = AbortSignal.timeout(30_000);
-  const copies = await Promise.all(paths.map(async (path) => {
-    const kept = await cache?.match(path).catch(() => undefined);
-    if (kept) return { reply: kept };
-    const reply = await fetch(path, { signal });
+  const request = async (suffix: string) => {
+    const reply = await fetch(stem + suffix, { signal });
     if (!reply.ok || !reply.body) throw new Error("Car download failed");
-    return { reply, copy: cache ? reply.clone() : undefined };
-  }));
-  try {
-    const [buffer, atlas] = await Promise.all([
-      new Response(copies[0].reply.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
-      copies[1] && readAtlas(copies[1].reply),
-    ]);
-    const parts = decodeCar(buffer, atlas);
-    // The garage can hand its downloaded Light bytes to the first round.
-    const keep = copies.some(({ copy }) => copy) ? () => {
-      copies.forEach(({ copy }, i) => { if (copy) void cache?.put(paths[i], copy).catch(() => {}); });
-    } : undefined;
-    return { parts, keep };
-  } catch (error) {
-    await Promise.all(paths.map((path) => cache?.delete(path).catch(() => {})));
-    throw error;
-  }
+    return reply;
+  };
+  const [buffer, atlas] = await Promise.all([
+    request(".car").then((reply) => new Response(reply.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
+    car === "goblin" ? request(".webp").then(readAtlas) : undefined,
+  ]);
+  return decodeCar(buffer, atlas);
 }
 
 /** Share in-flight downloads and keep recent decoded tiers within a 24 MiB budget. */
 const MAX_DECODED = 24 * 1024 * 1024;
-const decoded = new Map<string, LoadedCar & { bytes: number }>();
-const downloads = new Map<string, Promise<LoadedCar>>();
+const decoded = new Map<string, { parts: Part[]; bytes: number }>();
+const downloads = new Map<string, Promise<Part[]>>();
 let decodedBytes = 0;
 
 function cached(key: string) {
@@ -156,11 +139,11 @@ function cached(key: string) {
 function load(car: Car, tier: Tier, key: string) {
   let result = downloads.get(key);
   if (!result) {
-    result = download(car, tier).then(({ parts, keep }) => {
+    result = download(car, tier).then((parts) => {
       const atlas = parts[0].model.atlas;
-      const initial = (atlas ? atlas.width * atlas.height * 4 : 0) + (keep ? 150_000 : 0);
+      const initial = (atlas ? atlas.width * atlas.height * 4 : 0);
       const bytes = parts.reduce((size, { model }) => size + model.vertices.byteLength + model.indices.byteLength, initial);
-      const model = { parts, keep, bytes };
+      const model = { parts, bytes };
       decoded.set(key, model);
       decodedBytes += bytes;
       for (const [oldest, model] of decoded) {
@@ -168,14 +151,14 @@ function load(car: Car, tier: Tier, key: string) {
         decoded.delete(oldest);
         decodedBytes -= model.bytes;
       }
-      return model;
+      return parts;
     }).finally(() => downloads.delete(key));
     downloads.set(key, result);
   }
   return result;
 }
 
-export function carModels(car: Car, change = () => {}, rememberLight = true) {
+export function carModels(car: Car, change = () => {}) {
   const loaded: (Part[] | undefined)[] = [];
   const tried = new Set<Tier>();
   const pending = new Set<Tier>();
@@ -185,17 +168,10 @@ export function carModels(car: Car, change = () => {}, rememberLight = true) {
       if (disposed || tried.has(tier)) return;
       tried.add(tier);
       const key = car + ":" + tier;
-      const show = (model: LoadedCar) => {
-        if (disposed) return;
-        loaded[tier] = model.parts;
-        if (rememberLight && model.keep) {
-          model.keep();
-          model.keep = undefined;
-        }
-      };
+      const show = (parts: Part[]) => { if (!disposed) loaded[tier] = parts; };
       const model = cached(key);
       if (model) {
-        show(model);
+        show(model.parts);
         return;
       }
       pending.add(tier);

@@ -120,7 +120,6 @@ void main() {
   int material = 2 * int(own.x + 0.5);
   vSurface = materials[material];
   vGrain = materials[material + 1];
-  if (within.w < -0.5) vGrain.y = -1.0;
   vec4 eyePoint = view * vec4(vWorld, 1.0);
   vDepth = -eyePoint.z;
   vColor = vec4(toLinear(color.rgb), color.a);
@@ -193,7 +192,6 @@ flat in vec4 vSurface;
 flat in vec4 vGrain;
 flat in vec4 vColor;
 flat in vec3 vOwn;
-uniform sampler2D modelAtlas;
 uniform vec4 eye;           // homogeneous: xyz / w is the eye, and w = 0 when the lines of the view are parallel
 uniform vec3 keyDir;
 uniform vec3 keyColor;
@@ -319,8 +317,7 @@ float grainAt(int kind, float s, inout vec3 n, inout float gloss) {
 }
 
 void main() {
-  vec4 texel = vGrain.y < 0.0 ? texture(modelAtlas, vLocal.xy) : vec4(1.0);
-  vec3 base = vColor.rgb * mix(texel.rgb / 12.92, pow((texel.rgb + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), texel.rgb));
+  vec3 base = vColor.rgb;
   vec3 n = normalize(vNormal);
   vec3 v = normalize(eye.xyz - vWorld * eye.w);
   float gloss = vSurface.x;
@@ -367,7 +364,7 @@ void main() {
     vec3 mirror = mix(f0, max(vec3(gloss), f0), pow(edge, 5.0) * 0.9);
     rgb += f0 * key * spot + mirror * room * (0.35 + 0.65 * air) * (0.35 + 0.65 * gloss) * (1.0 + 0.35 * metal);
   }
-  rgb += base * (vOwn.z + 3.0 * (1.0 - texel.a));
+  rgb += vColor.rgb * vOwn.z;
 
   if (haze.w > 0.0 && eye.w > 0.0) {
     float away = distance(eye.xyz / eye.w, vWorld);
@@ -437,7 +434,7 @@ void main() {
   vec4 eyePoint = view * vec4(place(shapePoint()), 1.0);
   vNormal = turn(shapeNormal());
   vFog = fogAt(eyePoint);
-  vColor = within.w < -0.5 ? vec4(0.24, 0.47, 0.53, 1.0) : color;
+  vColor = color;
   gl_Position = projection * eyePoint;
 }`;
 
