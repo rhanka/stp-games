@@ -4,7 +4,8 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import gameModule from './index';
 import { makeLayout, VIEW } from './layout';
 import { createProjections, STAGES, vBit, writeProjections } from './rules';
-import { createSceneView3D, projectWorldPoint } from './view3d';
+import { placeUpright } from '../../shell/placeBoard';
+import { BASE_PITCH, BASE_YAW, createSceneView3D, projectWorldPoint, SCULPTURE_POINTS } from './view3d';
 
 it('picks every face of a placed block and plinth squares across four orbit yaws', () => {
   const view = createSceneView3D();
@@ -70,6 +71,50 @@ it('applies reduced motion immediately without lingering sweep or drop tilt', ()
     render3d: (r) => view.draw(r, stage, stage.witnessMask, proj, { top: true, front: true, side: true }, null, null, 0, 0, 0, 1 / 60),
   });
   expect(recA.shapes('box')).toEqual(recB.shapes('box'));
+});
+
+it('fits the whole sculpture in the field of the upright stage, as large as the stage allows, and picks on it', () => {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const [w, h] of [[360, 740], [412, 892], [320, 568], [768, 1024]] as const) {
+    const layout = makeLayout(placeUpright({ width: w - 24, height: h - 84 }, VIEW.width, null, true).shape);
+    const view = createSceneView3D();
+    view.fit(layout);
+    view.camera.turnTo(BASE_YAW, BASE_PITCH);
+    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const p of SCULPTURE_POINTS) {
+      expect(projectWorldPoint(view.camera, p[0], p[1], p[2], out), `${w} x ${h}`).toBe(true);
+      expect(out[0], `${w} x ${h}`).toBeGreaterThanOrEqual(layout.stageRect.x);
+      expect(out[0], `${w} x ${h}`).toBeLessThanOrEqual(layout.stageRect.x + layout.stageRect.width);
+      expect(out[1], `${w} x ${h}`).toBeGreaterThanOrEqual(layout.stageRect.y);
+      expect(out[1], `${w} x ${h}`).toBeLessThanOrEqual(layout.stageRect.y + layout.stageRect.height);
+      minX = Math.min(minX, out[0]); maxX = Math.max(maxX, out[0]);
+      minY = Math.min(minY, out[1]); maxY = Math.max(maxY, out[1]);
+    }
+    const [filledW, filledH] = [(maxX - minX) / layout.stageRect.width, (maxY - minY) / layout.stageRect.height];
+    expect(filledW, `${w} x ${h} width filled`).toBeGreaterThanOrEqual(0.65);
+    expect(filledH, `${w} x ${h} height filled`).toBeGreaterThanOrEqual(0.3);
+    // As large as the field allows: one of its sides is saturated, the other follows the shape of the sculpture.
+    expect(Math.max(filledW, filledH), `${w} x ${h} saturated`).toBeGreaterThanOrEqual(0.8);
+    const mask = vBit(1, 0, 1);
+    expect(projectWorldPoint(view.camera, 0, 1, 0, out)).toBe(true);
+    expect(view.pick(mask, out[0], out[1])).toEqual({ kind: 'block', x: 1, y: 0, z: 1, nx: 0, ny: 1, nz: 0 });
+  }
+});
+
+it('keeps the chosen eye between two upright stages, and comes back to the base view after a wide box', () => {
+  const view = createSceneView3D();
+  view.fit(makeLayout(placeUpright({ width: 336, height: 656 }, VIEW.width, null, true).shape));
+  view.orbitBy(0.63, 0.18);
+  const stage = STAGES[0];
+  const rec = createRecordingRenderer3D({ ...VIEW });
+  rec.record({ render3d: (r) => view.draw(r, stage, 0, createProjections(), { top: false, front: false, side: false }, null, null, 0, 0, 0, 1) });
+  const turned = view.yaw;
+  expect(turned).toBeCloseTo(BASE_YAW + 0.63, 1);
+  view.fit(makeLayout(placeUpright({ width: 388, height: 808 }, VIEW.width, null, true).shape));
+  expect(view.yaw).toBe(turned);
+  view.fit(makeLayout({ width: 1000, height: VIEW.height, wide: true, over: { left: 0, right: 0 } }));
+  expect(view.yaw).toBe(BASE_YAW);
+  expect(view.pitch).toBe(BASE_PITCH);
 });
 
 it('allocates no fresh objects during repeated 2D overlay renders', () => {

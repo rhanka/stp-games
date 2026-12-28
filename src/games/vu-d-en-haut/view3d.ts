@@ -428,6 +428,38 @@ export interface SceneView3D {
   ): void;
 }
 
+/** What must stay in sight from the base view: plinth, both screens and the top of the tallest stack. */
+export const SCULPTURE_POINTS: readonly (readonly [number, number, number])[] = [
+  ...[-1.64, 1.64].flatMap((x) => [-0.1, 3.12].map((y) => [x, y, -2.08] as const)),
+  ...[-1.64, 1.64].flatMap((z) => [-0.1, 3.12].map((y) => [-2.08, y, z] as const)),
+  ...[-1.62, 1.62].flatMap((x) => [-1.62, 1.62].map((z) => [x, 0, z] as const)),
+  ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [x, 3, z] as const)),
+];
+
+/** The nearest eye that keeps the whole sculpture inside the field of the upright stage, with a little room to turn. */
+function uprightCamera(layout: Layout): CameraRig {
+  const area = layout.stageRect;
+  const fov = 42 * DEG;
+  const at = (distance: number): CameraRig => {
+    const cam = createPerspectiveCamera(layout, { area, target: [0, 1.05, 0], distance, pitch: BASE_PITCH, fov, near: 1, far: distance * 6 });
+    cam.turnTo(BASE_YAW, BASE_PITCH);
+    return cam;
+  };
+  const fits = (cam: CameraRig): boolean => {
+    const out: [number, number, number] = [0, 0, 0];
+    return SCULPTURE_POINTS.every((p) => projectWorldPoint(cam, p[0], p[1], p[2], out)
+      && out[0] >= area.x + area.width * 0.03 && out[0] <= area.x + area.width * 0.97
+      && out[1] >= area.y + area.height * 0.04 && out[1] <= area.y + area.height * 0.96);
+  };
+  let [lo, hi] = [4, 80];
+  for (let i = 0; i < 28; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(at(mid))) hi = mid; else lo = mid;
+  }
+  const cam = at(hi * 1.05);
+  return cam;
+}
+
 function snapQuarter(yaw: number): number {
   const quarter = Math.PI / 2;
   const k = Math.round(yaw / quarter);
@@ -444,6 +476,7 @@ export function createSceneView3D(): SceneView3D {
   let targetPitch = BASE_PITCH;
   let curYaw = BASE_YAW;
   let curPitch = BASE_PITCH;
+  let wasWide = false;
   camera.turnTo(curYaw, curPitch);
 
   const view: SceneView3D = {
@@ -457,27 +490,33 @@ export function createSceneView3D(): SceneView3D {
       return curPitch;
     },
     fit(layout) {
-      const fov = layout.wide ? 38 * DEG : 42 * DEG;
-      const halfV = Math.tan(fov / 2);
-      const halfH = halfV * (layout.width / layout.height);
-      const distW = 4.6 / halfH;
-      const distH = 4.5 / halfV;
-      const distance = Math.max(distW, distH, 8.6);
-      camera = createPerspectiveCamera(layout, {
-        area: { x: 0, y: 0, width: layout.width, height: layout.height },
-        target: [0, 1.05, 0],
-        distance,
-        pitch: BASE_PITCH,
-        fov,
-        near: 1.0,
-        far: distance * 6,
-      });
-      // Reset immediately when returning to upright so wide->upright comparisons match exactly.
-      if (!layout.wide) {
+      if (layout.upright) {
+        camera = uprightCamera(layout);
+      } else {
+        const fov = layout.wide ? 38 * DEG : 42 * DEG;
+        const halfV = Math.tan(fov / 2);
+        const halfH = halfV * (layout.width / layout.height);
+        const distW = 4.6 / halfH;
+        const distH = 4.5 / halfV;
+        const distance = Math.max(distW, distH, 8.6);
+        camera = createPerspectiveCamera(layout, {
+          area: { x: 0, y: 0, width: layout.width, height: layout.height },
+          target: [0, 1.05, 0],
+          distance,
+          pitch: BASE_PITCH,
+          fov,
+          near: 1.0,
+          far: distance * 6,
+        });
+      }
+      // Reset immediately when coming back from a wide box so wide->upright comparisons match exactly.
+      // Between two upright stages the eye the player chose stays.
+      if (layout.wide !== wasWide) {
         targetYaw = BASE_YAW;
         targetPitch = BASE_PITCH;
         curYaw = BASE_YAW;
         curPitch = BASE_PITCH;
+        wasWide = layout.wide;
       }
       camera.turnTo(curYaw, curPitch);
     },

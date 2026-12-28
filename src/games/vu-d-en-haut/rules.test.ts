@@ -25,6 +25,7 @@ import {
   TUTORIAL_EMPTY,
   vBit,
 } from './rules';
+import { placeUpright } from '../../shell/placeBoard';
 import { en, fr } from './texts';
 import { drawView2D, PALETTE } from './view2d';
 
@@ -585,6 +586,118 @@ describe('vu-d-en-haut rules and generator proofs', () => {
         expect(grid.y, `${screen.label} bp grid ${bpId} y`).toBeGreaterThanOrEqual(bp.y);
         expect(grid.y + grid.height, `${screen.label} bp grid ${bpId} bottom`).toBeLessThanOrEqual(bp.y + bp.height);
       }
+    }
+  });
+
+  /** The shape the shell gives on a phone of this size: the stage below the bar, message band kept. */
+  const uprightAt = (w: number, h: number) => placeUpright({ width: w - 24, height: h - 84 }, VIEW.width, null, true);
+  const overlapsBox = (a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+  it('takes the upright stage: the field first, small buttons at the foot, no empty band, at every size', () => {
+    for (const [w, h] of [[360, 740], [412, 892], [320, 568], [768, 1024], [336, 344]] as const) {
+      const placed = uprightAt(w, h);
+      const layout = makeLayout(placed.shape);
+      const px = layout.pixels;
+      const stageH = h - 84;
+      const about = `${w} x ${h}`;
+      expect(layout.upright, about).toBe(true);
+      const inside = [layout.stageRect, layout.budgetRect, layout.blueprints.top, layout.blueprints.front, layout.blueprints.side, ...Object.values(layout.buttons)];
+      for (const box of inside) {
+        expect(box.x, about).toBeGreaterThanOrEqual(0);
+        expect(box.y, about).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, about).toBeLessThanOrEqual(layout.width);
+        expect(box.y + box.height, about).toBeLessThanOrEqual(layout.height);
+      }
+      for (let i = 0; i < inside.length; i++) {
+        for (let j = i + 1; j < inside.length; j++) expect(overlapsBox(inside[i], inside[j]), `${about}: pieces ${i} and ${j}`).toBe(false);
+      }
+      for (const id of ['place', 'remove', 'undo', 'hint', 'clear', 'layer0', 'layer1', 'layer2'] as const) {
+        expect(layout.buttons[id].height * px, `${about} ${id} height CSS px`).toBeGreaterThanOrEqual(44);
+      }
+      for (const id of ['undo', 'hint', 'clear'] as const) {
+        expect(layout.buttons[id].width * px, `${about} ${id} width CSS px`).toBeGreaterThanOrEqual(44);
+      }
+      const switchW = layout.buttons.remove.x + layout.buttons.remove.width - layout.buttons.place.x;
+      expect(switchW * px, `${about} switch width CSS px`).toBeGreaterThanOrEqual(80);
+      if (w >= 360 && h >= 740) {
+        for (const id of ['place', 'remove', 'undo', 'hint', 'clear', 'layer0'] as const) {
+          const css = layout.buttons[id].height * px;
+          expect(css, `${about} ${id}`).toBeGreaterThanOrEqual(48);
+          expect(css, `${about} ${id}`).toBeLessThanOrEqual(56);
+        }
+        expect((layout.stageRect.height * px) / stageH, `${about} field share`).toBeGreaterThanOrEqual(0.6);
+        const buttonsCss = (layout.buttons.place.height + 8 + layout.buttons.layer0.height) * px;
+        expect(buttonsCss / stageH, `${about} buttons share`).toBeLessThanOrEqual(0.2);
+        const gaps = [
+          layout.blueprints.top.y,
+          layout.stageRect.y - (layout.blueprints.top.y + layout.blueprints.top.height),
+          layout.buttons.layer0.y - (layout.stageRect.y + layout.stageRect.height),
+          layout.buttons.place.y - (layout.buttons.layer0.y + layout.buttons.layer0.height),
+          layout.height - (layout.buttons.place.y + layout.buttons.place.height),
+        ];
+        for (const gap of gaps) expect((gap * px) / stageH, `${about} empty band`).toBeLessThanOrEqual(0.1);
+      }
+      for (const id of ['top', 'front', 'side'] as const) {
+        const grid = layout.blueprintGrids[id];
+        expect(grid.height, `${about} ${id} grid`).toBeGreaterThan(0);
+        expect(grid.y + grid.height, `${about} ${id} grid`).toBeLessThanOrEqual(layout.blueprints[id].y + layout.blueprints[id].height);
+      }
+    }
+  });
+
+  it('plays in 2D on the upright stage, with its layer buttons, and keeps the round when the phone turns', () => {
+    const center = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2] as const;
+    const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' } }));
+    game.fit!(uprightAt(360, 740).shape);
+    const layout = makeLayout(uprightAt(360, 740).shape);
+    for (const cell of layout.cellRects) tap(game, ...center(cell));
+    expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(9);
+    tap(game, ...center(layout.buttons.clear));
+    expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(0);
+    tap(game, ...center(layout.buttons.undo));
+    expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(9);
+    tap(game, ...center(layout.buttons.remove));
+    tap(game, ...center(layout.cellRects[0]));
+    expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(8);
+    tap(game, ...center(layout.buttons.place));
+    const kept = game.saves?.value ?? '';
+    game.fit!({ width: 1000, height: VIEW.height, wide: true, over: { left: 0, right: 0 } });
+    expect(game.saves?.value).toBe(kept);
+    game.fit!(uprightAt(412, 892).shape);
+    expect(game.saves?.value).toBe(kept);
+    const taller = makeLayout(uprightAt(412, 892).shape);
+    tap(game, ...center(taller.cellRects[0]));
+    expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(9);
+    game.dispose();
+
+    const prepared = encodeSave({
+      level: 'difficile', roundStages: [24, 28, 32], stagePos: 0, mask: vBit(0, 0, 0),
+      tool: 'remove', layer: 1, actions: 1, hints: 0, helped: false, totalActions: 0, totalStars: 0, undo: [0],
+    });
+    const hard = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared }));
+    hard.fit!(uprightAt(360, 740).shape);
+    tap(hard, ...center(layout.buttons.place));
+    tap(hard, ...center(layout.cellRects[0]));
+    expect(decodeSave(hard.saves?.value ?? '')?.mask).toBe(vBit(0, 0, 0) | vBit(0, 1, 0));
+    tap(hard, ...center(layout.buttons.remove));
+    tap(hard, ...center(layout.cellRects[0]));
+    expect(decodeSave(hard.saves?.value ?? '')?.mask).toBe(vBit(0, 0, 0));
+    hard.dispose();
+  });
+
+  it('points the tutorial at the same things in the box of its view, upright and wide', () => {
+    const shapes = [undefined, uprightAt(360, 740).shape, { width: 1000, height: VIEW.height, wide: true, over: { left: 0, right: 0 } }] as const;
+    for (const shape of shapes) {
+      const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' } }));
+      if (shape) game.fit!(shape);
+      const layout = makeLayout(shape);
+      const steps = gameModule.meta.tutorial!;
+      expect(game.target3d!(steps[0].target!), JSON.stringify(shape)).toEqual(layout.cellRects[0]);
+      expect(game.target3d!(steps[1].target!)).toEqual(layout.buttons.remove);
+      expect(game.target3d!(steps[2].target!)).toEqual(layout.buttons.hint);
+      expect(game.target3d!(steps[3].target!)).toEqual(layout.buttons.undo);
+      game.dispose();
     }
   });
 });

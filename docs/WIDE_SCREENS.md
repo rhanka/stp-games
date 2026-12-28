@@ -112,6 +112,25 @@ A game may instead declare that it takes the real shape of the upright stage, as
 - A button is 48 to 56 CSS px high, never under 44. No empty band is over 10 % of the height. The field is the thing one looks at first.
 - On a screen too small for all of it, the 44 px floor wins: everything stays reachable, and the field gives way first.
 
+### Vu d’en haut
+
+| Share of the stage height | 360 x 740 | 412 x 892 |
+| --- | ---: | ---: |
+| The field, before | 26.2 % | 24.5 % |
+| The field, now | 60.2 % | 66.9 % |
+| The buttons at the foot, before | 26.5 % | 24.8 % |
+| The buttons at the foot, now | 17.0 % | 13.9 % |
+
+- **3D**: the camera is fitted on what must be seen — plinth, both screens, tallest stack — inside the field, as large as the
+  field allows, instead of on the box. No part of the sculpture is under a button. The three plans and the count stand just
+  above the field, readable, without covering it.
+- **Buttons**: one row at the foot, in the thumb's reach: Place / Remove as one switch, Undo, Hint, then Clear, smaller and
+  apart. Their height is 52 CSS px. The layer buttons of Hard mode have a reserved row under the field.
+- **2D**: the board is centred in the same field, with the same buttons. On the small screens of the checks the buttons keep
+  44 CSS px and everything stays reachable, though the field gives way.
+- **Fair play**: nothing moves by itself, and nothing comes. A round kept on the old box opens as it was; turning the phone
+  flat and back keeps it.
+
 ## Recipe for a board game
 
 What the cube has taught, for a square of the catalogue. `src/games/cube/layout.ts` and its `wide.test.ts` are the example.

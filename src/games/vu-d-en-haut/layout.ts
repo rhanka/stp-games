@@ -12,6 +12,10 @@ export interface Layout {
   readonly width: number;
   readonly height: number;
   readonly wide: boolean;
+  /** The usable stage of a screen held upright (`meta.upright`): height and buttons follow the screen, not the box. */
+  readonly upright: boolean;
+  /** CSS pixels per unit of this layout (1 unless the shell gave an upright shape). */
+  readonly pixels: number;
   readonly overLeft: number;
   readonly overRight: number;
   readonly stageRect: Rect;
@@ -61,6 +65,106 @@ export function makeLayout(shape?: GameShape): Layout {
   const wide = shape?.wide ?? false;
   const overLeft = shape?.over.left ?? 0;
   const overRight = shape?.over.right ?? 0;
+
+  if (shape?.upright) {
+    // The usable stage: plans on top, the sculpture or board in the middle, one row of buttons at the foot.
+    // Button heights are CSS pixels turned into units with `pixels`, so they stay 48 to 56 px high (44 at the least on a
+    // very short screen) whatever the phone; the layer row is reserved under the field, drawn only in Hard mode.
+    const pixels = shape.pixels ?? 1;
+    const pad = 12;
+    const innerW = width - pad * 2;
+    const btnCss = Math.max(44, Math.min(52, height * pixels * 0.22));
+    const btnH = btnCss / pixels;
+    const layersH = btnH;
+    const bottomPad = 10;
+    const buttonsY = height - bottomPad - btnH;
+    const layersY = buttonsY - 8 - layersH;
+    const fieldBottom = layersY - 8;
+    let planH = Math.max(40, Math.min(80, 56 / pixels));
+    planH = Math.min(planH, Math.max(24, height * 0.24));
+    let fieldY = 10 + planH + 10;
+    if (fieldBottom - fieldY < 56) {
+      planH = Math.max(24, planH - (56 - (fieldBottom - fieldY)));
+      fieldY = 10 + planH + 10;
+    }
+    const stageRect: Rect = { x: pad, y: fieldY, width: innerW, height: Math.max(20, fieldBottom - fieldY) };
+
+    const cardW = (innerW - 24) / 4;
+    const bpTop: Rect = { x: pad, y: 10, width: cardW, height: planH };
+    const bpFront: Rect = { x: pad + cardW + 8, y: 10, width: cardW, height: planH };
+    const bpSide: Rect = { x: pad + (cardW + 8) * 2, y: 10, width: cardW, height: planH };
+    const budgetRect: Rect = { x: pad + (cardW + 8) * 3, y: 10, width: cardW, height: planH };
+
+    // Place / Remove as one switch, then Undo and Hint, then Clear: rare, smaller and apart.
+    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const clearW = clamp(46 / pixels, 40, 60);
+    const undoW = clamp(70 / pixels, 58, 96);
+    const hintW = clamp(60 / pixels, 50, 84);
+    const switchW = innerW - clearW - undoW - hintW - 22;
+    const placeW = Math.round(switchW * 0.46);
+    const undoX = pad + switchW + 6;
+    const hintX = undoX + undoW + 6;
+    const buttons: Record<ControlId, Rect> = {
+      place: { x: pad, y: buttonsY, width: placeW, height: btnH },
+      remove: { x: pad + placeW, y: buttonsY, width: switchW - placeW, height: btnH },
+      undo: { x: undoX, y: buttonsY, width: undoW, height: btnH },
+      hint: { x: hintX, y: buttonsY, width: hintW, height: btnH },
+      clear: { x: hintX + hintW + 10, y: buttonsY, width: clearW, height: btnH },
+      layer0: { x: pad, y: layersY, width: (innerW - 12) / 3, height: layersH },
+      layer1: { x: pad + (innerW - 12) / 3 + 6, y: layersY, width: (innerW - 12) / 3, height: layersH },
+      layer2: { x: pad + ((innerW - 12) / 3 + 6) * 2, y: layersY, width: (innerW - 12) / 3, height: layersH },
+    };
+
+    const cellSize = Math.max(8, Math.min(112, Math.floor(Math.min(stageRect.width - 28, stageRect.height - 28) / N)));
+    const gridPx = cellSize * N;
+    const boardRect: Rect = {
+      x: stageRect.x + Math.round((stageRect.width - gridPx) / 2),
+      y: stageRect.y + Math.round((stageRect.height - gridPx) / 2),
+      width: gridPx,
+      height: gridPx,
+    };
+    const cellRects: Rect[] = [];
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        cellRects.push({
+          x: boardRect.x + x * cellSize,
+          y: boardRect.y + z * cellSize,
+          width: cellSize,
+          height: cellSize,
+        });
+      }
+    }
+
+    const field = [
+      stageRect.x, stageRect.y,
+      stageRect.x + stageRect.width, stageRect.y,
+      stageRect.x + stageRect.width, stageRect.y + stageRect.height,
+      stageRect.x, stageRect.y + stageRect.height,
+    ];
+
+    return {
+      width,
+      height,
+      wide: false,
+      upright: true,
+      pixels,
+      overLeft,
+      overRight,
+      stageRect,
+      field,
+      boardRect,
+      cellSize,
+      cellRects,
+      blueprints: { top: bpTop, front: bpFront, side: bpSide },
+      blueprintGrids: {
+        top: makeBlueprintGrid(bpTop),
+        front: makeBlueprintGrid(bpFront),
+        side: makeBlueprintGrid(bpSide),
+      },
+      budgetRect,
+      buttons,
+    };
+  }
 
   if (!wide) {
     // Upright phone layout (360 x 528): 2x4 grid of 90x92 controls stays >= 44x44 CSS px down to 336x344.
@@ -121,6 +225,8 @@ export function makeLayout(shape?: GameShape): Layout {
       width,
       height,
       wide: false,
+      upright: false,
+      pixels: 1,
       overLeft,
       overRight,
       stageRect,
@@ -286,6 +392,8 @@ export function makeLayout(shape?: GameShape): Layout {
     width,
     height,
     wide: true,
+    upright: false,
+    pixels: 1,
     overLeft,
     overRight,
     stageRect,

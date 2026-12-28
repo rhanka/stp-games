@@ -9,6 +9,7 @@ import type {
   GameShape,
   InputEvent,
   Outcome,
+  Rect,
 } from '../../core/contract';
 import { locale } from '../../core/i18n';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -71,6 +72,7 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
+  upright: { width: VIEW.width },
   categories: ['grilles'],
   educational: true,
   energy: 'calm',
@@ -601,6 +603,15 @@ function create(ctx: GameContext): GameInstance {
       scene3d?.fit(layout);
     },
     field: () => layout.field,
+    target3d(target: Rect) {
+      // The tutorial targets are written for the box of `meta.view`: in another shape, point at the same thing there.
+      const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+      if (same(target, uprightLayout.cellRects[0])) return { ...layout.cellRects[0] };
+      for (const id of ['remove', 'hint', 'undo'] as const) {
+        if (same(target, uprightLayout.buttons[id])) return { ...layout.buttons[id] };
+      }
+      return null;
+    },
     input(event: InputEvent) {
       if (event.type === 'swipe') return;
       if (event.type === 'action') {

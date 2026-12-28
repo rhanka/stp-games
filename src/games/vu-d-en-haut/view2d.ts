@@ -1,5 +1,5 @@
 import { hex, withAlpha } from '../../gl/color';
-import { type ButtonLook, drawButton, drawUndo, inkOf } from '../../gl/ivory';
+import { type ButtonLook, drawButton, drawUndo, faceOf, inkOf } from '../../gl/ivory';
 import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import type { BlueprintId, ControlId, Layout } from './layout';
 import {
@@ -66,6 +66,12 @@ const R6: RectOptions = { radius: 6 };
 const R4: RectOptions = { radius: 4 };
 const R2: RectOptions = { radius: 2 };
 const BORDER2: RectOptions = { radius: 8, stroke: 2 };
+const SWITCH_R: RectOptions = { radius: 10 };
+const SWITCH_RING: RectOptions = { radius: 10, stroke: 2 };
+const PILL_R: RectOptions = { radius: 8 };
+const PILL_RING: RectOptions = { radius: 8, stroke: 2 };
+const FOCUS_HALO: RectOptions = { radius: 12, stroke: 5 };
+const FOCUS_LINE: RectOptions = { radius: 10, stroke: 2 };
 const BORDER_OK: RectOptions = { radius: 8, stroke: 2.5 };
 const CELL_STROKE: RectOptions = { radius: 3, stroke: 1.5 };
 const CELL_STROKE_DASH: RectOptions = { radius: 3, stroke: 2 };
@@ -202,19 +208,50 @@ function drawBudgetBadge(r: Renderer, state: DrawState): void {
 function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void {
   const { layout, tool, canUndo, canHint, hint, focusedBtn, pressed, stage, layer } = state;
   const compact = layout.buttons.undo.width < 100;
-  const labelSz = Math.min(compact ? 13 : 14, fs(r, compact ? 12 : 13));
-  const smallSz = Math.min(13, fs(r, 12));
+  const labelSz = layout.upright ? Math.max(8.5, Math.min(13, 12.5 / layout.pixels)) : Math.min(compact ? 13 : 14, fs(r, compact ? 12 : 13));
+  const smallSz = layout.upright ? Math.max(8, Math.min(12, 11.5 / layout.pixels)) : Math.min(13, fs(r, 12));
 
   const placeLook: ButtonLook = tool === 'place' ? 'strong' : 'ready';
   const removeLook: ButtonLook = tool === 'remove' ? 'strong' : 'ready';
   const undoLook: ButtonLook = canUndo ? 'ready' : 'flat';
   const hintLook: ButtonLook = hint !== null ? 'strong' : canHint ? 'ready' : 'flat';
 
-  const py = drawButton(r, layout.buttons.place, placeLook, pressed === 'place', focusedBtn === 'place', 12);
-  r.text(texts.buttons.place, layout.buttons.place.x + layout.buttons.place.width / 2, py, labelSz, inkOf(r.theme, placeLook), TEXT_BOLD_CENTER);
+  if (layout.upright) {
+    // Place / Remove as one switch: a track, and the chosen half standing out as a pill.
+    const place = layout.buttons.place;
+    const remove = layout.buttons.remove;
+    const track = faceOf(r.theme, 'ready');
+    const strong = faceOf(r.theme, 'strong');
+    const tall = place.height - 3;
+    const top = place.y + 3;
+    const width = remove.x + remove.width - place.x;
+    r.rect(place.x, place.y + 3, width, tall, track.edge, SWITCH_R);
+    r.rect(place.x, top, width, tall, track.face, SWITCH_R);
+    r.rect(place.x, top, width, tall, track.ring, SWITCH_RING);
+    const active = tool === 'place' ? place : remove;
+    r.rect(active.x + 3, top + 3, active.width - 6, tall - 6, strong.face, PILL_R);
+    r.rect(active.x + 3, top + 3, active.width - 6, tall - 6, strong.ring, PILL_RING);
+    if (pressed === 'place' || pressed === 'remove') {
+      const half = pressed === 'place' ? place : remove;
+      const face = pressed === tool ? strong : track;
+      r.rect(half.x + 1, top + 1, half.width - 2, tall - 2, face.wash, SWITCH_R);
+    }
+    if (focusedBtn === 'place' || focusedBtn === 'remove') {
+      const half = focusedBtn === 'place' ? place : remove;
+      r.rect(half.x, half.y, half.width, half.height, PALETTE.focusHalo, FOCUS_HALO);
+      r.rect(half.x + 1.5, half.y + 1.5, half.width - 3, half.height - 3, PALETTE.focusLine, FOCUS_LINE);
+    }
+    const midY = top + tall / 2;
+    const fitSz = (text: string, w: number) => labelSz * Math.min(1, (w - 16) / Math.max(1, r.measureText(text, labelSz, TEXT_BOLD_CENTER)));
+    r.text(texts.buttons.place, place.x + place.width / 2, midY, fitSz(texts.buttons.place, place.width), tool === 'place' ? strong.ink : track.ink, TEXT_BOLD_CENTER);
+    r.text(texts.buttons.remove, remove.x + remove.width / 2, midY, fitSz(texts.buttons.remove, remove.width), tool === 'remove' ? strong.ink : track.ink, TEXT_BOLD_CENTER);
+  } else {
+    const py = drawButton(r, layout.buttons.place, placeLook, pressed === 'place', focusedBtn === 'place', 12);
+    r.text(texts.buttons.place, layout.buttons.place.x + layout.buttons.place.width / 2, py, labelSz, inkOf(r.theme, placeLook), TEXT_BOLD_CENTER);
 
-  const ry = drawButton(r, layout.buttons.remove, removeLook, pressed === 'remove', focusedBtn === 'remove', 12);
-  r.text(texts.buttons.remove, layout.buttons.remove.x + layout.buttons.remove.width / 2, ry, labelSz, inkOf(r.theme, removeLook), TEXT_BOLD_CENTER);
+    const ry = drawButton(r, layout.buttons.remove, removeLook, pressed === 'remove', focusedBtn === 'remove', 12);
+    r.text(texts.buttons.remove, layout.buttons.remove.x + layout.buttons.remove.width / 2, ry, labelSz, inkOf(r.theme, removeLook), TEXT_BOLD_CENTER);
+  }
 
   drawUndo(r, layout.buttons.undo, undoLook, pressed === 'undo', focusedBtn === 'undo', labelSz, 12);
 

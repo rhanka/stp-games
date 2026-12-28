@@ -250,8 +250,8 @@ it('gives the usable stage to a game that asks for it upright, under the message
 
 it('keeps the round when a game that asks for the upright stage is turned flat and back, and never tells a game that does not ask', async () => {
   const uprightStage = { ...STAGE };
-  const media = Object.assign(new EventTarget(), { matches: false }) as unknown as MediaQueryList;
-  const flat = vi.spyOn(window, 'matchMedia').mockImplementation(() => media);
+  const media = Object.assign(new EventTarget(), { matches: false });
+  const flat = vi.spyOn(window, 'matchMedia').mockImplementation(() => media as unknown as MediaQueryList);
   try {
     const { session } = await open('2d', undefined, undefined, undefined, undefined, { width: 190 }, undefined, true);
     const round = session.state.peek();
