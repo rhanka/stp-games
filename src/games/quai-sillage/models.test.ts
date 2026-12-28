@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, it } from "vitest";
+import { createGarage } from "./garage";
 import { CAR_DIRECTORY, carStem, carIds, carOf, cars, decodeCar, defaultCar, rivalOf } from "./models";
 
 const directory = new URL(`../../../public/${CAR_DIRECTORY}`, import.meta.url);
@@ -41,6 +42,17 @@ it("limits the published car directory to 17 MB", () => {
     return sum + (stat.isFile() ? stat.size : 0);
   }, 0);
   expect(bytes).toBeLessThanOrEqual(17_000_000);
+});
+
+it.each(carIds)("credits the chosen car and all three rivals in the race for %s", (car) => {
+  const view = createGarage();
+  const credits = view.describe({ voiture: car }).credits!;
+  const grid = [car, ...[0, 1, 2].map((index) => rivalOf(car, index))];
+  expect(credits).toHaveLength(4);
+  expect(credits.map(({ title }) => title)).toEqual(grid.map((id) => cars[id].title));
+  expect(new Set(credits.map(({ role }) => role)).size).toBe(4);
+  expect(credits.every(({ source }) => source.startsWith("http"))).toBe(true);
+  view.dispose();
 });
 
 it("retains valid car selections and chooses another car in the same class", () => {

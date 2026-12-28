@@ -31,7 +31,8 @@ export function createGarage(): ShowcaseView {
     changed,
     describe(options) {
       const value = carOf(options.voiture);
-      const credits = [[value, texts.player], [rivalOf(value), texts.rival]] as const;
+      const credits = [[value, texts.player],
+        ...[0, 1, 2].map((index) => [rivalOf(value, index), `${texts.rival} ${index + 1}`] as const)] as const;
       return { value, credits: credits.map(([id, role]) => ({
         ...cars[id], role, by: texts.by, licence: "https://creativecommons.org/licenses/by/4.0/", changes: texts.modified,
       })) };
