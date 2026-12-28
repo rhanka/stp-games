@@ -24,7 +24,7 @@ it("keeps wet cues on low and stays within the scene budget around the loop", ()
   for (const tier of ["low", "medium", "high"] as const) {
     for (let s = 0; s < LENGTH; s += 5) {
       race.player.s = s;
-      race.rival.s = s + 8;
+      race.rivals.forEach((car, i) => { car.s = s + 6 + i * 7; });
       race.player.speed = 22;
       camera.step(race, 1);
       r.record({ render3d: (renderer) => camera.draw(renderer, race, tier, false) });
@@ -60,7 +60,7 @@ it("draws the grid with built-in cars while downloads are pending and blends in 
   });
   const player = delivery();
   const rival = delivery();
-  const eye = chase({ player, rival });
+  const eye = chase({ player, rivals: [rival, rival, rival], choice: "ternik" });
   const race = createRace();
   const renderer = createRecordingRenderer3D();
   const draw = vi.spyOn(renderer, "still");
@@ -70,6 +70,7 @@ it("draws the grid with built-in cars while downloads are pending and blends in 
   expect(draw.mock.calls.some(([id]) => id.startsWith("wake-car"))).toBe(true);
   expect(player.want).toHaveBeenCalledWith(2);
   expect(rival.want).toHaveBeenCalledWith(1);
+  expect(player.want).toHaveBeenCalledWith(1);
   waiting = false;
   frame();
   eye.step(race, 0.12);
@@ -78,8 +79,8 @@ it("draws the grid with built-in cars while downloads are pending and blends in 
   expect(material).toHaveBeenCalledWith("satin", -0.5);
   eye.step(race, 0.24);
   frame();
-  expect(draw.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(["player1-0", "rival1-0"]));
-  race.rival.s = 40;
+  expect(draw.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(["-1-1-0", "1-1-0"]));
+  race.rivals.forEach((car, index) => { car.s = 40 + index * 7; });
   frame();
   expect(rival.best).toHaveBeenLastCalledWith(0);
 });

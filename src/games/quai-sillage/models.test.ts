@@ -45,10 +45,12 @@ it("limits the published car directory to 17 MB", () => {
 
 it("retains valid car selections and chooses another car in the same class", () => {
   expect(carOf("giimann")).toBe(defaultCar);
-  expect(new Set(carIds.map(rivalOf)).size).toBe(carIds.length);
+  expect(new Set(carIds.map((car) => rivalOf(car))).size).toBe(carIds.length);
   for (const car of carIds) {
     expect(carOf(car)).toBe(car);
     expect(rivalOf(car)).not.toBe(car);
     expect(cars[rivalOf(car)].class).toBe(cars[car].class);
+    const grid = [car, ...[0, 1, 2].map((index) => rivalOf(car, index))];
+    expect(new Set(grid).size).toBe(4);
   }
 });

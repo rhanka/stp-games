@@ -3,7 +3,7 @@ import type { Action, GameContext, GameInstance, GameModule, GameShape, Outcome 
 import { box, coverPicture } from "./box";
 import { createGarage, garage } from "./garage";
 import { type Button, controlAt, controlLayout, drawHud, timeLabel } from "./hud";
-import { createRace, position, step } from "./rules";
+import { BOOST_SPEED, createRace, lap, LAPS, position, step } from "./rules";
 import { chase, RaceRenderer } from "./scene";
 import { texts } from "./texts";
 import { carIds, carModels, carOf, cars, defaultCar, rivalOf } from "./models";
@@ -15,11 +15,11 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(texts.grid);
   const score = signal<number | null>(null);
   const outcome = signal<Outcome | null>(null);
-  const race = createRace();
+  const race = createRace(ctx.random);
   const choice = carOf(ctx.options.voiture);
   const player = carModels(choice);
-  const rival = carModels(rivalOf(choice));
-  const eye = chase({ player, rival, choice });
+  const rivals = race.rivals.map((_, index) => carModels(rivalOf(choice, index)));
+  const eye = chase({ player, rivals, choice });
   const flat = ctx.prepared === COVER;
   const quality = ctx.options.qualite ?? "auto";
   const keys = new Set<Action>();
@@ -53,21 +53,29 @@ function create(ctx: GameContext): GameInstance {
     update(dt) {
       if (flat || outcome.value) return;
       const before = race.time;
+      const previousLap = lap(race);
+      const wasFinished = race.player.finish !== null;
       const wasBoosting = race.boosting;
       const impact = race.impact;
       const brake = braking();
-      step(race, { steer: steering(), brake, boost: pressed("primary") }, dt);
+      step(race, { steer: steering(), brake, boost: pressed("primary") }, dt, ctx.random);
       eye.step(race, dt);
       if (Math.ceil(-race.time) !== Math.ceil(-before) && before < 0) ctx.sound?.(race.time >= 0 ? "high" : "low");
       if (race.boosting && !wasBoosting) ctx.sound?.("gust");
       if (race.impact > impact) ctx.sound?.("bump");
-      ctx.hold?.("motor", 0.41 + race.player.speed * 0.005, 0.66 + race.player.speed * 0.024 - race.shift * 0.064);
-      ctx.hold?.("tyres", Math.max(race.slide * 0.46, brake ? race.player.speed * 0.008 : 0), 0.89);
-      ctx.hold?.("wind", race.player.speed * 0.008 + (race.boosting ? 0.22 : 0), 0.87 + race.player.speed * 0.013);
+      const pace = race.player.speed / BOOST_SPEED;
+      ctx.hold?.("motor", 0.29 + pace * 0.52, 0.64 + pace * 1.24 - race.shift * 0.09);
+      ctx.hold?.("tyres", Math.max(race.slide * 0.56, brake ? pace * 0.37 : 0), 0.75 + pace * 0.41);
+      ctx.hold?.("wind", pace ** 2 * 0.69 + (race.boosting ? 0.23 : 0), 0.79 + pace * 0.94);
       ctx.hold?.("rain", 0.14);
-      if (race.time >= 0) status.value = texts.place(position(race));
+      const lastLap = lap(race) === LAPS && previousLap !== LAPS;
+      if (lastLap) ctx.sound?.("bell");
       const finish = race.player.finish;
-      if (finish !== null) {
+      if (finish !== null && !wasFinished) ctx.sound?.("whistle");
+      if (finish !== null) status.value = texts.finish(position(race), timeLabel(finish));
+      else if (lastLap) status.value = texts.lastLap;
+      else if (race.time >= 0 && race.time - race.lapStarted > 1.8) status.value = texts.place(position(race));
+      if (finish !== null && race.time - finish > 2.1) {
         const rank = position(race);
         score.value = Math.round(finish * 100);
         outcome.value = { result: rank === 1 ? "won" : "lost", message: texts.finish(rank, timeLabel(finish)) };
@@ -76,14 +84,14 @@ function create(ctx: GameContext): GameInstance {
     render(r) {
       if (flat) return coverPicture(r);
       layout = controlLayout(shape, r.pixels);
-      drawHud(r, race, shape, layout, pressed, r.reducedMotion, eye.rush, true);
+      drawHud(r, race, shape, layout, pressed, r.reducedMotion, eye.rush);
     },
     render3d: flat ? undefined : (r) => {
       eye.draw(r, race, quality, braking(), steering());
     },
     dispose() {
       player.dispose();
-      rival.dispose();
+      for (const rival of rivals) rival.dispose();
       keys.clear();
       fingers.fill(null);
       touching.fill(false);

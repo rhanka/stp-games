@@ -29,9 +29,11 @@ export function carOf(choice: string | undefined): Car {
   return choice && Object.hasOwn(cars, choice) ? choice as Car : defaultCar;
 }
 
-export function rivalOf(car: Car): Car {
+export function rivalOf(car: Car, index = 0): Car {
   const sameClass = carIds.filter((id) => cars[id].class === cars[car].class);
-  return sameClass[(sameClass.indexOf(car) + 1) % sameClass.length];
+  const same = (sameClass.indexOf(car) + 1 + index) % sameClass.length;
+  if (index < sameClass.length - 1) return sameClass[same];
+  return carIds.find((id) => cars[id].class !== cars[car].class)!;
 }
 
 /** Convert the quantised file into the renderer's baked vertex format. */

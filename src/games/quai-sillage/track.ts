@@ -1,7 +1,7 @@
 /** Metres, counterclockwise as seen on a map with -z up. Positive offset is right of the driver. */
-export const LENGTH = 400;
+export const LENGTH = 1000;
 export const HALF_ROAD = 5.6;
-export const RADIUS = 28;
+export const RADIUS = 64;
 const ARC = Math.PI * RADIUS;
 const STRAIGHT = LENGTH / 2 - ARC;
 
@@ -39,4 +39,13 @@ export function curvature(s: number): number {
 
 export function metresToBend(s: number): number {
   return Math.max(0, STRAIGHT - (wrap(s) % (LENGTH / 2)));
+}
+
+export const TUNNEL = { start: 105, end: 200 };
+export const BRIDGE = { start: 588, end: 745 };
+
+export function sector(s: number): "tunnel" | "bridge" | "finish" {
+  const d = wrap(s);
+  if (d >= TUNNEL.start - 36 && d < LENGTH / 2) return "tunnel";
+  return d >= BRIDGE.start - 38 && d < 846 ? "bridge" : "finish";
 }
