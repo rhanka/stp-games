@@ -1,0 +1,13 @@
+{
+  "0.2.173": [{ "trial": "api-auth" }],
+  "0.2.174": [{ "trial": "bridges-next" }],
+  "0.2.175": [{ "trial": "sand-modes" }],
+  "0.2.176": [{ "trial": "saves-old-tab", "baseline": "0.2.173" }],
+  "0.2.177": [],
+  "0.2.178": [],
+  "0.2.179": [{ "trial": "new-game", "game": "pluie-de-touches" }],
+  "0.2.180": [{ "trial": "new-game", "game": "cordes-d-ambre" }],
+  "0.2.181": [],
+  "0.2.182": [],
+  "0.2.183": [{ "trial": "spaces-back", "baseline": "0.2.182" }]
+}

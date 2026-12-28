@@ -1,0 +1,279 @@
+import { join } from 'node:path';
+import { setTimeout as waitFor } from 'node:timers/promises';
+import { buildCommit, productionUrl, publicationSite, publicationUrl } from './decision.mjs';
+import { cosignBin, github, loadPublisher, manifestFor, PublicHttpError, publicFile, readJson, sha256, toolsDir } from './releases.mjs';
+
+const settings = ['SPA_S3_ENDPOINT', 'SPA_S3_REGION', 'SPA_S3_BUCKET', 'SPA_S3_ACCESS_KEY_ID', 'SPA_S3_SECRET_ACCESS_KEY'];
+const digestPattern = /^[a-f0-9]{64}$/;
+const matches = (file, bytes) => bytes.length === file.size && sha256(bytes) === file.sha256;
+const publicPath = (path) => path === 'index.html' ? '' : path;
+
+async function readInParallel(files, read, signal) {
+  let next = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (!signal.aborted && next < files.length) await read(files[next++]);
+  }));
+}
+
+function canRetry(error) {
+  return error.status ? [408, 425, 429].includes(error.status) || error.status >= 500 :
+    error instanceof TypeError || ['TimeoutError', 'AbortError'].includes(error.name);
+}
+
+async function readWithRetries(read, path, wait, signal) {
+  for (let retries = 0; ; retries++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (signal?.aborted || retries === 5 || !canRetry(error)) {
+        throw new Error(`${path}: ${error.message}`, { cause: error });
+      }
+      console.log(`${path}: ${error.message}. Retrying in 30 seconds (${retries + 1}/5).`);
+      await wait(30_000, undefined, { signal });
+    }
+  }
+}
+
+export async function verifyLive(base, manifest, { read = publicFile, wait = waitFor } = {}) {
+  const stop = new AbortController();
+  try {
+    await readInParallel(manifest.files, async (file) => {
+      const bytes = await readWithRetries(() => read(base, publicPath(file.path), stop.signal), file.path, wait, stop.signal);
+      if (!matches(file, bytes)) throw new Error(`${file.path}: different bytes`);
+    }, stop.signal);
+    console.log(`${manifest.files.length}/${manifest.files.length} files agree with v${manifest.version} at ${base}`);
+  } finally {
+    stop.abort();
+  }
+}
+
+// The server polls release.txt. Wait for its known former home page to switch before comparing every file.
+async function waitForActivation(base, candidate, before) {
+  const expected = candidate.files.find(({ path }) => path === 'index.html');
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const read = () => publicFile(base, '').then(sha256, (error) => {
+      if (error.status !== 404 || before !== null) throw error;
+      return null;
+    });
+    const hash = await readWithRetries(read, 'index.html', waitFor);
+    if (hash === expected.sha256) return;
+    if (hash !== before) throw new Error('index.html: different bytes');
+    if (Date.now() >= deadline) throw new Error('The home page did not switch to the requested release within 60 seconds');
+    await waitFor(2_000);
+  }
+}
+
+function pointerDigests(bytes) {
+  const [current, former] = (bytes ?? '').toString().trim().split('\n');
+  if (!digestPattern.test(current) || (former && !digestPattern.test(former))) {
+    throw new Error('release.txt does not name valid release digests');
+  }
+  return [current, former || null];
+}
+
+export async function onlineReport(base, known, { pointer, read = publicFile, report = console.error } = {}) {
+  try {
+    const [current, former] = pointerDigests(await pointer());
+    const identify = (digest) => {
+      const release = known.find((item) => item.digest === digest);
+      return release ? `v${release.version} (${digest})` : digest ?? 'none';
+    };
+    report(`release.txt names current ${identify(current)}, former ${identify(former)}`);
+  } catch (error) {
+    report(`release.txt could not be read: ${error.message}`);
+  }
+
+  const signal = AbortSignal.timeout(120_000);
+  const observed = new Map();
+  try {
+    const bytes = await read(base, '', signal);
+    observed.set('index.html', bytes);
+    const build = buildCommit(bytes.toString('utf8'));
+    const release = known.find(({ files }) => files.some((file) => file.path === 'index.html' && matches(file, bytes)));
+    report(release ? `The home page serves v${release.version}, build ${build}` :
+      `The home page serves build ${build}, SHA-256 ${sha256(bytes)}`);
+  } catch (error) {
+    report(`The home page could not be identified: ${error.message}`);
+  }
+
+  const paths = [...new Set(known.flatMap(({ files }) => files.map(({ path }) => path)))];
+  await readInParallel(paths.filter((path) => !observed.has(path)), async (path) => {
+    try {
+      observed.set(path, await read(base, publicPath(path), signal));
+    } catch (error) {
+      if (error.status === 404) observed.set(path, null);
+    }
+  }, signal);
+  for (const { files, version } of known) {
+    const matched = files.filter((file) => observed.get(file.path) && matches(file, observed.get(file.path))).length;
+    const unread = files.filter(({ path }) => !observed.has(path)).length;
+    report(`${matched}/${files.length} files match v${version} (${unread} could not be read)`);
+  }
+}
+
+export async function environmentProtection(get = github) {
+  for (const name of ['games-preprod', 'games-production']) {
+    const path = `/environments/${name}`;
+    const environment = await get(path).catch((error) => {
+      throw new Error(`Cannot check GitHub environment ${name}: ${error.message}`);
+    });
+    const policy = environment.deployment_branch_policy;
+    if (!policy?.custom_branch_policies || policy.protected_branches) {
+      throw new Error(`Restrict ${name} deployments to the main branch with a custom branch policy`);
+    }
+    const { branch_policies: rules, total_count: count } = await get(`${path}/deployment-branch-policies`);
+    if (count !== 1 || rules?.length !== 1 || rules[0].type !== 'branch' || rules[0].name !== 'main') {
+      throw new Error(`Restrict ${name} deployments to only the main branch`);
+    }
+    if (name === 'games-production' &&
+        !environment.protection_rules?.some((rule) => rule.type === 'required_reviewers' && rule.reviewers?.length > 0)) {
+      throw new Error('Configure games-production with the owner as a required reviewer');
+    }
+    console.log(`GitHub reports a main-only branch policy for ${name}`);
+  }
+  console.log('GitHub reports a required reviewer for games-production');
+}
+
+export function publicBucket(address, fetchFn = fetch) {
+  if (!address) throw new Error('Configure the repository variable SPA_PRODUCTION_PUBLIC_BUCKET_URL');
+  const url = new URL(address);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('SPA_PRODUCTION_PUBLIC_BUCKET_URL must be an HTTPS bucket URL without credentials');
+  }
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  return {
+    async get(key) {
+      const object = new URL(key.split('/').map(encodeURIComponent).join('/'), url);
+      const response = await fetchFn(object, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new PublicHttpError(`Public production bucket GET ${key}`, response.status);
+      return Buffer.from(await response.arrayBuffer());
+    },
+    async list() {
+      throw new Error('The dry run requires the published GitHub release');
+    },
+  };
+}
+
+export async function checkProductionPointer(bucket, folder, { candidate, previous, direction }, now = Date.now(), report) {
+  try {
+    await checkPointer();
+  } catch (error) {
+    if (!report || error.status !== 403) throw error;
+    report(`${error.message}. Release order unknown until checked with production credentials.`);
+  }
+
+  async function checkPointer() {
+    const [online, former] = pointerDigests(await bucket.get(`${folder}/release.txt`));
+    if (online !== previous.digest) {
+      // The pointer was written, but the site still serves the entry on its second line.
+      if (former === previous.digest && direction !== 'return') return;
+      throw new Error('The production release.txt disagrees with the checked home page. Resolve the site state before deploying.');
+    }
+    if (direction !== 'return') return;
+    if (former !== candidate.digest) throw new Error('A return must target the previously served release');
+    const receipt = await bucket.get(`${folder}/releases/${online}/receipt.json`);
+    // Cut after the site switched and before the receipt: the return stays open, as in the publisher.
+    if (!receipt) return;
+    const record = JSON.parse(receipt.toString('utf8'));
+    const since = Date.parse(record.since ?? record.time);
+    if (!record.ok || record.digest !== online || !Number.isFinite(since) || since > now) {
+      throw new Error('Cannot confirm the start of the production return window from the current release receipt');
+    }
+    if (now >= since + 24 * 60 * 60 * 1000) {
+      throw new Error('The publisher’s 24-hour return window has expired. Revert by pull request and publish a new version.');
+    }
+  }
+}
+
+async function publish(environment, output, dryRun = false) {
+  const missing = dryRun ? [] : settings.filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Configure ${environment}: missing ${missing.join(', ')}`);
+  const plan = readJson(join(output, 'plan.json'));
+  const { candidate, previous } = plan;
+  const publisher = await loadPublisher();
+  const original = publisher.loadSites(join(toolsDir(), 'publisher/sites.json'))[0];
+  const address = dryRun ? productionUrl : process.env.SPA_SITE_URL;
+  const folder = dryRun ? original.folder : process.env.SPA_SITE_FOLDER;
+  const site = publicationSite(environment, address, folder, original, candidate.identity);
+  const sites = publisher.validateSites({ sites: environment === 'games-preprod' ? [original, site] : [site] });
+  const url = publicationUrl(address).href;
+  const options = {
+    app: site.app, digest: candidate.digest, sites,
+    releaseTag: `v${candidate.version}`, expectedManifestDigest: candidate.manifestDigest, cosignBin: cosignBin(),
+  };
+
+  if (dryRun) {
+    const s3 = publicBucket(process.env.SPA_PRODUCTION_PUBLIC_BUCKET_URL);
+    const unknownOrder = new Set();
+    let unknownAssets = 0;
+    await checkProductionPointer(s3, folder, plan, Date.now(), (message) => unknownOrder.add(message));
+    const receipt = await publisher.publishApp({
+      ...options, dryRun: true, s3, servedDigest: previous.digest,
+      env: { SPA_GITHUB_READ_TOKEN: process.env.GH_TOKEN },
+      onUnknownRead: (error, asset) => {
+        if (asset) unknownAssets++;
+        else unknownOrder.add(`${error.message}. Release order unknown until checked with production credentials.`);
+      },
+    });
+    await checkProductionPointer(s3, folder, plan, Date.now(), (message) => unknownOrder.add(message));
+    for (const message of unknownOrder) console.log(message);
+    if (unknownAssets) console.log(`${unknownAssets} immutable asset reads returned HTTP 403. Their state is unknown until checked with production credentials.`);
+    console.log(`Read-only production dry run finished for v${receipt.version} (${receipt.files.length} files)`);
+    return;
+  }
+
+  const [targetManifest, previousManifest] = [candidate, previous].map((release) => ({
+    ...manifestFor(output, release), digest: release.digest,
+  }));
+  const s3 = new publisher.S3({
+    endpoint: process.env.SPA_S3_ENDPOINT, region: process.env.SPA_S3_REGION, bucket: process.env.SPA_S3_BUCKET,
+    accessKey: process.env.SPA_S3_ACCESS_KEY_ID, secretKey: process.env.SPA_S3_SECRET_ACCESS_KEY,
+    fetchFn: (input, init) => fetch(input, { ...init, redirect: 'error', signal: AbortSignal.timeout(20_000) }),
+  });
+  let before;
+  async function verifyBeforeWrite() {
+    before = await publicFile(url, '').then(sha256, (error) => {
+      if (environment === 'games-preprod' && error.status === 404) return null;
+      throw error;
+    });
+    if (environment !== 'games-production') return;
+    const expectedIndex = previousManifest.files.find(({ path }) => path === 'index.html').sha256;
+    if (before !== expectedIndex) {
+      throw new Error('Production changed since the checks. Dispatch a new deployment against what is online.');
+    }
+    await checkProductionPointer(s3, folder, plan);
+  }
+
+  console.log(`Publishing v${candidate.version} (${candidate.digest}) to ${environment}`);
+  try {
+    const receipt = await publisher.publishApp({
+      ...options, s3, keepLockOnFailure: true,
+      servedDigest: environment === 'games-production' ? previous.digest : undefined,
+      beforeWrite: verifyBeforeWrite,
+      readBack: async () => {
+        await waitForActivation(url, targetManifest, before);
+        await verifyLive(url, targetManifest);
+      },
+    });
+    console.log(`v${receipt.version} verified at ${url} (${receipt.digest}, ${receipt.files.length} files)`);
+  } catch (error) {
+    console.error(`Publication stopped: ${error.message}`);
+    await onlineReport(url, [targetManifest, previousManifest], { pointer: () => s3.get(`${folder}/release.txt`) });
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] === import.meta.filename) {
+  const [, , command, output] = process.argv;
+  try {
+    if (command === 'environment-protection') await environmentProtection();
+    else if (command === 'production-dry-run' && output) await publish('games-production', output, true);
+    else if (output) await publish(command, output);
+    else throw new Error('A deployment artifact directory is required');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

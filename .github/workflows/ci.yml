@@ -86,6 +86,9 @@ jobs:
       - run: npm ci
       - run: npm run types
       - run: npm run build
+      - name: Check saved-data storage coverage
+        if: github.event_name == 'pull_request'
+        run: node --test --test-name-pattern='storage writes in src' scripts/deploy/test-deploy.mjs
 
   # The unit tests, dealt by Vitest file by file. main does not require these jobs by name: the last one, `browser`, waits for them.
   units:

@@ -1,0 +1,346 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import {
+  buildCommit, deploymentDirection, loadPolicy, productionUrl, publicationSite, requireAgreement, selectVersions,
+} from './decision.mjs';
+import { releaseProvenance, sha256, toolsDir } from './releases.mjs';
+import * as releases from './releases.mjs';
+import * as decision from './decision.mjs';
+import * as publication from './publish.mjs';
+
+test('automatic deployment compares with the online build even when versions were skipped', () => {
+  assert.deepEqual(selectVersions('workflow_run', '0.2.175', '0.2.176', '0.2.173'),
+    { current: '0.2.173', target: '0.2.176', direction: 'update' });
+  assert.equal(deploymentDirection('0.2.10', '0.2.9'), 'update');
+  assert.equal(buildCommit('<title>Games</title><meta name="version" content="c3e1331 1798370151">'), 'c3e1331');
+  assert.throws(() => buildCommit('<title>Games</title>'), /did not identify/);
+  assert.throws(() => selectVersions('workflow_dispatch', 'latest', undefined, '0.2.173'), /Expected a version/);
+  assert.throws(() => selectVersions('pull_request', '0.2.175', undefined, '0.2.173'), /Unsupported/);
+});
+
+test('a manual return uses the live baseline, while an older Release cannot return automatically', () => {
+  assert.deepEqual(selectVersions('workflow_dispatch', '0.2.173', undefined, '0.2.176'),
+    { current: '0.2.176', target: '0.2.173', direction: 'return' });
+  assert.equal(selectVersions('workflow_dispatch', '0.2.176', undefined, '0.2.176').direction, 'same');
+  assert.throws(() => selectVersions('workflow_run', undefined, '0.2.173', '0.2.176'), /Dispatch it manually/);
+});
+
+test('a saved-data agreement must cover the exact versions and every protected path', () => {
+  const changes = ['src/shell/saved.ts', 'src/shell/results/store.ts'];
+  const agreements = loadPolicy('agreements');
+  const agree = (target, current, files, entries = agreements) => requireAgreement(target, current, files, entries);
+  const recorded = agree('0.2.176', '0.2.173', changes);
+  assert.equal(recorded.who, 'Sentropic');
+  assert.equal(agree('0.2.176', '0.2.175', ['src/core/session.ts']), null);
+  assert.throws(() => agree('0.2.176', '0.2.175', changes), /compared with 0\.2\.175/);
+  assert.throws(() => agree('0.2.173', '0.2.176', changes), /compared with 0\.2\.176/);
+  assert.throws(() => agree('0.2.176', '0.2.173', [...changes, 'src/pwa/sw.js']), /src\/pwa\/sw\.js/);
+  for (const record of [{ ...recorded, who: ' ' }, { ...recorded, date: '2026-02-30' }]) {
+    assert.throws(() => agree('0.2.176', '0.2.173', changes, [record]), /reviewed agreement/);
+  }
+});
+
+test('preproduction fails closed without its own host and folder', () => {
+  const prod = { app: 'stp-games', host: new URL(productionUrl).hostname, folder: 'stp-games' };
+  const preprod = (url, folder) => publicationSite('games-preprod', url, folder, prod, 'workflow');
+  assert.throws(() => preprod('', ''), /Configure SPA_SITE_URL and SPA_SITE_FOLDER.*games-preprod/);
+  assert.throws(() => preprod(productionUrl, 'preprod'), /own host and folder/);
+  assert.throws(() => preprod('https://preprod.example.com/', prod.folder), /own host and folder/);
+  assert.throws(() => preprod('https://preprod.example.com/path', 'preprod'), /HTTPS origin/);
+  assert.equal(preprod('https://preprod.example.com/', 'preprod').app, 'stp-games-preprod');
+  assert.throws(() => publicationSite('games-production', 'https://preprod.example.com/', 'preprod', prod), /pinned production/);
+});
+
+test('storage writes in src are covered by the saved-data rule', () => {
+  const storageCalls = [
+    '\\.(setItem|removeItem)[[:space:]]*\\(',
+    '(localStore|tabStore)[[:space:]]*\\(',
+    '=>[[:space:]]*(window\\.|globalThis\\.)?(localStorage|sessionStorage)\\b',
+    '\\b(localStorage|sessionStorage)\\.clear[[:space:]]*\\(',
+    '\\b(localStorage|sessionStorage)[[:space:]]*\\[.*\\][[:space:]]*=([^=>]|$)',
+    '\\bindexedDB\\b',
+    'document\\.cookie[[:space:]]*=',
+    '\\bcaches\\.(open|delete)[[:space:]]*\\(',
+  ].join('|');
+  const files = execFileSync('git', ['grep', '--untracked', '-IlzE',
+    storageCalls,
+    '--', 'src', ':(exclude,glob)**/*.test.*', ':(exclude,glob)**/*.e2e.*',
+    ':(exclude,glob)**/testing/**', ':(exclude)src/shell/testPage.ts',
+  ], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  assert.ok(files.includes('src/shell/saved.ts'));
+  const missing = files.filter((file) => !decision.isProtectedSavedData(file));
+  assert.deepEqual(missing, [], `Storage writes missing from the saved-data rule: ${missing.join(', ')}`);
+});
+
+test('new games are exempt and an agreement with back: true also covers its reverse', () => {
+  const files = ['src/core/storage.ts', 'src/games/new-game/store.ts', 'src/games/old-game/progress.ts'];
+  const entry = { version: '0.2.183', comparedWith: '0.2.182', back: true,
+    files: [files[0], files[2]], who: 'Sentropic', date: '2026-12-27' };
+  const olderGames = new Set(['old-game']);
+  assert.equal(requireAgreement('0.2.183', '0.2.182', files, [entry], olderGames), entry);
+  assert.equal(requireAgreement('0.2.182', '0.2.183', files, [entry], olderGames), entry);
+  assert.throws(() => requireAgreement('0.2.182', '0.2.183', files, [{ ...entry, back: false }], olderGames),
+    /src\/core\/storage\.ts.*src\/games\/old-game\/progress\.ts/);
+  assert.throws(() => requireAgreement('0.2.183', '0.2.182', files, [
+    { ...entry, files: [files[0]] },
+  ], olderGames), /src\/games\/old-game\/progress\.ts/);
+});
+
+test('saved-data format modules are protected even when they do not write', () => {
+  for (const path of ['src/shell/learning/minutes.ts', 'src/core/bridgeProgress.ts',
+    'src/core/sandProgress.ts', 'src/shell/savedProgress.ts']) {
+    assert.equal(decision.isProtectedSavedData(path), true, path);
+  }
+});
+
+test('the recorded bidirectional agreements cannot authorize a jump over a neighbour', () => {
+  const agreements = loadPolicy('agreements');
+  const changes = agreements.filter(({ version }) => ['0.2.181', '0.2.183'].includes(version))
+    .flatMap(({ files }) => files);
+  assert.throws(() => requireAgreement('0.2.180', '0.2.183', changes, agreements), /compared with 0\.2\.183/);
+});
+
+test('trial policy distinguishes a missing version from an intentionally empty list', () => {
+  assert.throws(() => decision.trialsFor('0.2.172'), /0\.2\.172.*trials\.json/);
+  for (let patch = 177; patch <= 183; patch++) assert.ok(Array.isArray(decision.trialsFor(`0.2.${patch}`)));
+  const required = { trial: 'spaces-back', baseline: '0.2.182' };
+  assert.deepEqual(decision.trialsFor('0.2.183').find(({ trial }) => trial === required.trial), required);
+  for (const list of [[], [{ trial: 'spaces-back', baseline: '0.2.181' }]]) {
+    assert.throws(() => decision.trialsFor('0.2.183', { '0.2.183': list }), /spaces-back.*0\.2\.182/);
+  }
+  assert.equal(decision.trialsFor('0.2.179')[0].game, 'pluie-de-touches');
+  assert.equal(decision.trialsFor('0.2.180')[0].game, 'cordes-d-ambre');
+});
+
+test('a successful rerun can publish attestations from an earlier attempt of that run', async () => {
+  const repo = 'rhanka/stp-games';
+  const path = '.github/workflows/release.yml';
+  const identity = `https://github.com/${repo}/${path}@refs/heads/main`;
+  const commit = 'a'.repeat(40);
+  const archive = { id: '12', attempt: '1', identity };
+  const manifest = { ...archive, attempt: '2' };
+  const run = { conclusion: 'success', run_attempt: 2, head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
+  const getRun = async (id) => {
+    assert.equal(id, '12');
+    return run;
+  };
+  assert.deepEqual(await releases.publishedProof([archive], [manifest], commit, getRun, '12'), archive);
+  assert.equal(await releases.publishedProof([archive], [manifest], commit, getRun, '13'), null);
+  assert.equal(await releases.publishedProof([archive], [{ ...manifest, id: '13' }], commit, getRun, '12'), null);
+  assert.equal(await releases.publishedProof([archive], [{ ...manifest, identity: 'other' }], commit, getRun, '12'), null);
+  assert.equal(await releases.publishedProof([archive], [manifest], commit, async () => ({ ...run, conclusion: 'failure' }), '12'), null);
+});
+
+test('an attested Release remains successful after a failed or unfinished rerun', async () => {
+  const repo = 'rhanka/stp-games';
+  const path = '.github/workflows/release.yml';
+  const commit = 'a'.repeat(40);
+  const proof = { id: '12', attempt: '1', identity: `https://github.com/${repo}/${path}@refs/heads/main` };
+  const run = { id: 12, head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
+  for (const conclusion of [null, 'failure', 'cancelled']) {
+    const attempts = [];
+    const found = await releases.publishedProof([proof], [proof], commit, async (id, attempt) => {
+      assert.equal(id, '12');
+      attempts.push(attempt);
+      if (!attempt) return { ...run, run_attempt: 3, conclusion };
+      return { ...run, run_attempt: attempt, conclusion: attempt === 1 ? 'success' : 'failure' };
+    });
+    assert.deepEqual(found, proof);
+    assert.ok(attempts.includes(1));
+  }
+});
+
+test('both environments must restrict deployments to the main branch and production needs a reviewer', async () => {
+  const check = (policies, reviewers, branchPolicy = { custom_branch_policies: true, protected_branches: false }) =>
+    publication.environmentProtection(async (path) => {
+      if (path.endsWith('/deployment-branch-policies')) return { branch_policies: policies, total_count: policies.length };
+      return {
+        deployment_branch_policy: branchPolicy,
+        protection_rules: [{ type: 'required_reviewers', reviewers: path.endsWith('games-production') ? reviewers : [] }],
+      };
+    });
+  const main = { name: 'main', type: 'branch' };
+  await check([main], [{}]);
+  await assert.rejects(check([main, { name: '*', type: 'tag' }], [{}]), /games-preprod.*main/);
+  await assert.rejects(check([{ ...main, type: 'tag' }], [{}]), /games-preprod.*main/);
+  await assert.rejects(check([main], [{}], { custom_branch_policies: false, protected_branches: true }), /games-preprod.*main/);
+  await assert.rejects(check([main], []), /games-production.*reviewer/);
+  await assert.rejects(publication.environmentProtection(async (path) => {
+    if (path.includes('games-production/')) return { branch_policies: [], total_count: 0 };
+    if (path.endsWith('/deployment-branch-policies')) return { branch_policies: [main], total_count: 1 };
+    return { deployment_branch_policy: { custom_branch_policies: true },
+      protection_rules: [{ type: 'required_reviewers', reviewers: [{}] }] };
+  }), /games-production.*main/);
+});
+
+const fileEntry = (path, content) => ({ path, size: Buffer.byteLength(content), sha256: sha256(content) });
+
+test('final read-back retries a network fault five times and stops immediately on different bytes', async () => {
+  const expected = { version: '0.2.183', files: [fileEntry('index.html', 'new')] };
+  const delays = [];
+  let reads = 0;
+  await publication.verifyLive(productionUrl, expected, {
+    read: async () => {
+      if (++reads <= 5) throw new TypeError('fetch failed');
+      return Buffer.from('new');
+    },
+    wait: async (ms) => { delays.push(ms); },
+  });
+  assert.equal(reads, 6);
+  assert.deepEqual(delays, Array(5).fill(30_000));
+  reads = 0;
+  await assert.rejects(publication.verifyLive(productionUrl, expected, {
+    read: async () => {
+      reads++;
+      throw new TypeError('fetch failed');
+    },
+    wait: async () => {},
+  }), /index\.html: fetch failed/);
+  assert.equal(reads, 6);
+  await assert.rejects(publication.verifyLive(productionUrl, expected, {
+    read: async () => Buffer.from('old'),
+    wait: () => assert.fail('Different bytes must not be retried'),
+  }), /index\.html: different bytes/);
+});
+
+test('publication fault diagnostics report the pointer, home page and both versions independently', async () => {
+  const home = '<meta name="version" content="aaaaaaa 1000000000">';
+  const former = '<meta name="version" content="bbbbbbb 1000000000">';
+  const known = [
+    { version: '0.2.183', digest: 'a'.repeat(64), files: [fileEntry('index.html', home), fileEntry('health.txt', 'new')] },
+    { version: '0.2.182', digest: 'b'.repeat(64), files: [fileEntry('index.html', former), fileEntry('health.txt', 'old')] },
+  ];
+  const log = [];
+  await publication.onlineReport(productionUrl, known, {
+    pointer: async () => Buffer.from(`${known[1].digest}\n${known[0].digest}\n`),
+    read: async (_base, path) => Buffer.from(path ? 'old' : home),
+    report: (line) => log.push(line),
+  });
+  assert.match(log[0], /release\.txt.*v0\.2\.182.*v0\.2\.183/);
+  assert.match(log[1], /home page.*v0\.2\.183.*aaaaaaa/);
+  assert.match(log[2], /1\/2.*v0\.2\.183/);
+  assert.match(log[3], /1\/2.*v0\.2\.182/);
+
+  log.length = 0;
+  await publication.onlineReport(productionUrl, known, {
+    pointer: async () => { throw new Error('bucket unavailable'); },
+    read: async (_base, path) => {
+      if (!path) throw new Error('home unavailable');
+      return Buffer.from('old');
+    },
+    report: (line) => log.push(line),
+  });
+  assert.match(log[0], /release\.txt.*bucket unavailable/);
+  assert.match(log[1], /home page.*home unavailable/);
+  assert.match(log[2], /0\/2.*v0\.2\.183.*1 could not be read/);
+  assert.match(log[3], /1\/2.*v0\.2\.182.*1 could not be read/);
+});
+
+test('a production dry run has no write method or keys and refuses an unprovable return', async () => {
+  const digest = 'a'.repeat(64);
+  const previous = 'b'.repeat(64);
+  const requested = 'c'.repeat(64);
+  const bundle = Buffer.from('{}');
+  const receipt = Buffer.from(JSON.stringify({ ok: true, digest, since: '2026-12-27T00:00:00.000Z' }));
+  const objects = new Map([
+    ['stp-games/release.txt', Buffer.from(`${digest}\n${previous}\n`)],
+    [`stp-games/releases/${digest}/bundle.json`, bundle],
+    [`stp-games/releases/${previous}/bundle.json`, bundle],
+    [`stp-games/releases/${digest}/receipt.json`, receipt],
+  ]);
+  const bucket = publication.publicBucket('https://bucket.example.com/', async (url) =>
+    new Response(objects.get(new URL(url).pathname.slice(1)) ?? null,
+      { status: objects.has(new URL(url).pathname.slice(1)) ? 200 : 404 }));
+  assert.equal(bucket.put, undefined);
+  assert.equal(await bucket.get('stp-games/missing'), null);
+  await assert.rejects(publication.checkProductionPointer(bucket, 'stp-games',
+    { direction: 'return', candidate: { digest: requested }, previous: { digest } }), /previously served release/);
+  await assert.rejects(publication.checkProductionPointer(bucket, 'stp-games',
+    { direction: 'return', candidate: { digest: previous }, previous: { digest } }, Date.parse('2026-12-28T00:00:00Z')),
+  /24.hour/);
+  await publication.checkProductionPointer(bucket, 'stp-games',
+    { direction: 'return', candidate: { digest: previous }, previous: { digest } }, Date.parse('2026-12-27T23:59:59Z'));
+  objects.delete(`stp-games/releases/${digest}/receipt.json`);
+  await publication.checkProductionPointer(bucket, 'stp-games',
+    { direction: 'return', candidate: { digest: previous }, previous: { digest } });
+});
+
+test('anonymous bucket 403 defers the order decision in dry runs only', async () => {
+  const current = 'a'.repeat(64);
+  const former = 'b'.repeat(64);
+  const bucket = publication.publicBucket('https://bucket.example.com/', async (url) =>
+    url.pathname.endsWith('/release.txt') ? new Response(`${current}\n${former}\n`) : new Response(null, { status: 403 }));
+  const plan = { direction: 'return', candidate: { digest: former }, previous: { digest: current } };
+  const messages = [];
+  await publication.checkProductionPointer(bucket, 'stp-games', plan, Date.now(), (message) => messages.push(message));
+  assert.match(messages.join('\n'), /receipt\.json.*403.*unknown/i);
+  await assert.rejects(publication.checkProductionPointer(bucket, 'stp-games', plan), /403/);
+
+  const unreadable = publication.publicBucket('https://bucket.example.com/', async () => new Response(null, { status: 403 }));
+  await publication.checkProductionPointer(unreadable, 'stp-games', { ...plan, direction: 'update' },
+    Date.now(), (message) => messages.push(message));
+  assert.match(messages.at(-1), /release\.txt.*403.*unknown/i);
+});
+
+for (const [name, version, digest, direction] of [
+  ['retry the pending release', '0.2.183', 'a', 'update'],
+  ['deploy a newer release', '0.2.184', 'c', 'update'],
+  ['republish the version still served', '0.2.182', 'b', 'same'],
+]) {
+  test(`a half-finished publication can ${name}`, async () => {
+    const live = 'b'.repeat(64);
+    const bucket = { get: async () => Buffer.from(`${'a'.repeat(64)}\n${live}\n`) };
+    await publication.checkProductionPointer(bucket, 'stp-games', {
+      candidate: { version, digest: digest.repeat(64) }, previous: { version: '0.2.182', digest: live }, direction,
+    });
+  });
+}
+
+test('provenance binds the file to the matching release ref, run, source commit and hosted runner', () => {
+  const repository = 'https://github.com/rhanka/stp-games';
+  const path = '.github/workflows/release.yml';
+  const ref = 'refs/tags/v0.2.176';
+  const file = 'stp-games-0.2.176.tar.gz';
+  const digest = 'a'.repeat(64);
+  const commit = 'b'.repeat(40);
+  const identity = `${repository}/${path}@${ref}`;
+  const build = {
+    buildType: 'https://actions.github.io/buildtypes/workflow/v1',
+    externalParameters: { workflow: { repository, path, ref } },
+    internalParameters: { github: { runner_environment: 'github-hosted' } },
+    resolvedDependencies: [{ uri: `git+${repository}@${ref}`, digest: { gitCommit: commit } }],
+  };
+  const bundle = () => ({ dsseEnvelope: { payload: Buffer.from(JSON.stringify({
+    subject: [{ name: file, digest: { sha256: digest } }],
+    predicateType: 'https://slsa.dev/provenance/v1',
+    predicate: { buildDefinition: build, runDetails: { builder: { id: identity },
+      metadata: { invocationId: `${repository}/actions/runs/12/attempts/2` } } },
+  })).toString('base64') } });
+  assert.deepEqual(releaseProvenance(bundle(), file, digest, '0.2.176', commit), { identity, id: '12', attempt: '2' });
+  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.175', commit), null);
+  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', 'c'.repeat(40)), null);
+  assert.equal(releaseProvenance(bundle(), file, 'c'.repeat(64), '0.2.176', commit), null);
+  build.externalParameters.workflow.path = '.github/workflows/other.yml';
+  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', commit), null);
+  build.externalParameters.workflow.path = path;
+  build.internalParameters.github.runner_environment = 'self-hosted';
+  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', commit), null);
+});
+
+test('the pinned publisher can return only under its own previous-release and signing-time rules', async () => {
+  const path = join(toolsDir(), 'publisher/release-check/check.mjs');
+  assert.equal(sha256(readFileSync(path)), '7986c3104b5ff0cdd896eba98cf0b4963bbc11e9345900e585e1af70d422f73d');
+  const { isReturn, mustFollow } = await import(pathToFileURL(path));
+  const online = { digest: 'online', time: 5_000, until: 10_000 };
+  const former = { digest: 'former', time: 4_000 };
+  assert.equal(isReturn('former', online, former, 0, 9_999), true);
+  assert.equal(isReturn('former', online, former, 0, 10_000), false);
+  assert.equal(isReturn('another', online, former, 0, 9_999), false);
+  assert.equal(isReturn('former', online, former, 4_000, 9_999), false);
+  assert.throws(() => mustFollow('0.2.173', former.time, '0.2.176', online.time), /not newer/);
+  assert.doesNotThrow(() => mustFollow('0.2.173', 6_000, '0.2.176', online.time));
+});

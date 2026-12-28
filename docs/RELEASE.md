@@ -17,7 +17,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green: `browser` waits for the unit tests too.
 4. Merge with a merge commit, never a squash or a rebase: the release finds the run of the pull request through the second parent of the merge.
 5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.2.9` on that commit, does the same.
-6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
+6. **Deploy** verifies the release, serves it in preproduction and waits for production approval. The reviewer checks what the second line asks to see. [Deploy the games](DEPLOY.md)
 
 Numbers are 0.2.z from 0.2.1 on, after a series that went up to 0.24.5: the newest version is the one with the latest date, never the highest number. The second number changes only for a true evolution of the site.
 The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
@@ -167,7 +167,7 @@ your domain allows. Installed players get a changed header with the next version
 
 ## Roll back
 
-- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update. A version from before the separate loading of the
-  games deletes the large games of the device, never the results.
+- Dispatch **Deploy** with the previous version. Browsers install it as an ordinary update. A version from before the separate loading of the
+  games deletes the large games of the device, never the results. [Agreements and return](DEPLOY.md#agreements-and-return)
 - **Repository**: revert on `main` and publish a new version. Never move a tag or replace a file of a release.
 - If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.
