@@ -105,6 +105,8 @@ for (const [overlay, namespace, app, tls] of [
     assert.equal(CONTENT_TYPES['.mp3'], 'audio/mpeg');
     assert.equal(CONTENT_TYPES['.md'], 'text/plain; charset=utf-8');
     assert.equal(CONTENT_TYPES['.car'], 'application/octet-stream');
+    assert.match(config, /add_header Permissions-Policy "[^"]*magnetometer=\(\)[^"]*" always;/);
+    assert.match(maps, /gzip_comp_level 6;/);
     assert.match(config, /add_header X-Robots-Tag \$spa_robots always;/);
     assert.match(maps, /games-preprod\.sent-tech\.ca "noindex, nofollow";/);
   });
