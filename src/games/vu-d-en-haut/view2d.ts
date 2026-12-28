@@ -208,8 +208,9 @@ function drawBudgetBadge(r: Renderer, state: DrawState): void {
 function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void {
   const { layout, tool, canUndo, canHint, hint, focusedBtn, pressed, stage, layer } = state;
   const compact = layout.buttons.undo.width < 100;
-  const labelSz = layout.upright ? Math.max(8.5, Math.min(13, 12.5 / layout.pixels)) : Math.min(compact ? 13 : 14, fs(r, compact ? 12 : 13));
-  const smallSz = layout.upright ? Math.max(8, Math.min(12, 11.5 / layout.pixels)) : Math.min(13, fs(r, 12));
+  // Upright: 12 CSS px at least, with the same floor as the rest (`fs`), turned into units with the pixels of the shape.
+  const labelSz = layout.upright ? fs(r, 12 / layout.pixels) : Math.min(compact ? 13 : 14, fs(r, compact ? 12 : 13));
+  const smallSz = layout.upright ? fs(r, 12 / layout.pixels) : Math.min(13, fs(r, 12));
 
   const placeLook: ButtonLook = tool === 'place' ? 'strong' : 'ready';
   const removeLook: ButtonLook = tool === 'remove' ? 'strong' : 'ready';
@@ -243,7 +244,7 @@ function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void 
       r.rect(half.x + 1.5, half.y + 1.5, half.width - 3, half.height - 3, PALETTE.focusLine, FOCUS_LINE);
     }
     const midY = top + tall / 2;
-    const fitSz = (text: string, w: number) => labelSz * Math.min(1, (w - 16) / Math.max(1, r.measureText(text, labelSz, TEXT_BOLD_CENTER)));
+    const fitSz = (text: string, w: number) => labelSz * Math.min(1, (w - 8 / layout.pixels) / Math.max(1, r.measureText(text, labelSz, TEXT_BOLD_CENTER)));
     r.text(texts.buttons.place, place.x + place.width / 2, midY, fitSz(texts.buttons.place, place.width), tool === 'place' ? strong.ink : track.ink, TEXT_BOLD_CENTER);
     r.text(texts.buttons.remove, remove.x + remove.width / 2, midY, fitSz(texts.buttons.remove, remove.width), tool === 'remove' ? strong.ink : track.ink, TEXT_BOLD_CENTER);
   } else {
@@ -261,7 +262,7 @@ function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void 
   let undoSize = labelSz;
   if (layout.upright) {
     const need = (12 / 14) * labelSz + (7 / 14) * labelSz + r.measureText(texts.buttons.undo, labelSz, TEXT_BOLD_CENTER);
-    undoSize = labelSz * Math.min(1, (undoBox.width - 12) / need);
+    undoSize = labelSz * Math.min(1, (undoBox.width - 8 / layout.pixels) / need);
   }
   drawUndo(r, undoBox, undoLook, pressed === 'undo', focusedBtn === 'undo', undoSize, 12, layout.upright ? texts.buttons.undo : undefined);
 

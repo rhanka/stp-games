@@ -72,7 +72,7 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
-  upright: { width: VIEW.width },
+  upright: { width: VIEW.width, height: 440 },
   categories: ['grilles'],
   educational: true,
   energy: 'calm',
@@ -144,7 +144,7 @@ function create(ctx: GameContext): GameInstance {
   const roundStages = saved ? saved.roundStages : pickRoundStages(level, Math.floor(ctx.random() * 1_000_000));
   let stagePos = saved ? saved.stagePos : 0;
   let stage = STAGES[roundStages[stagePos]];
-  layout = makeLayout(undefined, stage.overhangs);
+  layout = makeLayout(undefined, stage.overhangs && !scene3d);
   scene3d?.fit(layout);
   let mask = saved ? saved.mask : 0;
   let tool: ToolMode = saved ? saved.tool : 'place';
@@ -261,6 +261,13 @@ function create(ctx: GameContext): GameInstance {
     return stage.overhangs && (!scene3d || keyboardActive);
   }
 
+  /** The layout for the shape now, with the layer row reserved only when its buttons are shown. */
+  function relayout(): void {
+    layout = makeLayout(shapeNow, layersVisible());
+    drawState.layout = layout;
+    scene3d?.fit(layout);
+  }
+
   function persist(): void {
     if (outcome.value || stagePause > 0) return;
     saves.value = encodeSave({
@@ -334,9 +341,7 @@ function create(ctx: GameContext): GameInstance {
   function advanceStage(): void {
     stagePos++;
     stage = STAGES[roundStages[stagePos]];
-    layout = makeLayout(shapeNow, stage.overhangs);
-    drawState.layout = layout;
-    scene3d?.fit(layout);
+    relayout();
     mask = 0;
     tool = 'place';
     layer = 0;
@@ -527,7 +532,11 @@ function create(ctx: GameContext): GameInstance {
 
   function handleAction(action: Action, phase: 'down' | 'up'): void {
     if (phase !== 'down' || outcome.value) return;
-    keyboardActive = true;
+    if (!keyboardActive) {
+      keyboardActive = true;
+      // The layer buttons come into sight: their row is reserved from then on, on an upright stage in 3D.
+      if (scene3d && stage.overhangs && shapeNow?.upright) relayout();
+    }
     // Key cancels any active touch gesture so its release plays nothing.
     downTarget = null;
     draggingOrbit = false;
@@ -605,9 +614,7 @@ function create(ctx: GameContext): GameInstance {
     progress,
     fit(shape: GameShape) {
       shapeNow = shape;
-      layout = makeLayout(shape, stage.overhangs);
-      drawState.layout = layout;
-      scene3d?.fit(layout);
+      relayout();
     },
     field: () => layout.field,
     target3d(target: Rect) {

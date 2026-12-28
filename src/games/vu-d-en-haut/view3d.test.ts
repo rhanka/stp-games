@@ -103,7 +103,7 @@ it('fits the whole sculpture in the field of the upright stage, as large as the 
   }
 });
 
-it('keeps the chosen eye between two upright stages, and comes back to the base view after a wide box', () => {
+it('keeps the chosen eye between two upright stages and through a wide box, when the phone turns flat and back', () => {
   const view = createSceneView3D();
   view.fit(makeLayout(placeUpright({ width: 336, height: 656 }, VIEW.width, null, true).shape));
   view.orbitBy(0.63, 0.18);
@@ -111,12 +111,42 @@ it('keeps the chosen eye between two upright stages, and comes back to the base 
   const rec = createRecordingRenderer3D({ ...VIEW });
   rec.record({ render3d: (r) => view.draw(r, stage, 0, createProjections(), { top: false, front: false, side: false }, null, null, 0, 0, 0, 1) });
   const turned = view.yaw;
+  const turnedPitch = view.pitch;
   expect(turned).toBeCloseTo(BASE_YAW + 0.63, 1);
+  expect(turnedPitch).toBeCloseTo(BASE_PITCH + 0.18, 1);
   view.fit(makeLayout(placeUpright({ width: 388, height: 808 }, VIEW.width, null, true).shape));
   expect(view.yaw).toBe(turned);
+  expect(view.pitch).toBe(turnedPitch);
+  // Turned flat: the angle chosen by the player stays, and it stays when the phone is upright again.
   view.fit(makeLayout({ width: 1000, height: VIEW.height, wide: true, over: { left: 0, right: 0 } }));
-  expect(view.yaw).toBe(BASE_YAW);
-  expect(view.pitch).toBe(BASE_PITCH);
+  expect(view.yaw).toBe(turned);
+  expect(view.pitch).toBe(turnedPitch);
+  view.fit(makeLayout(placeUpright({ width: 336, height: 656 }, VIEW.width, null, true).shape));
+  expect(view.yaw).toBe(turned);
+  expect(view.pitch).toBe(turnedPitch);
+});
+
+it('never makes a plinth square smaller than on the old box, on a stage of 336 x 344 and in a split screen', () => {
+  const pitch = (view: ReturnType<typeof createSceneView3D>) => {
+    const a: [number, number, number] = [0, 0, 0];
+    const b: [number, number, number] = [0, 0, 0];
+    expect(projectWorldPoint(view.camera, -1, 0, -1, a)).toBe(true);
+    expect(projectWorldPoint(view.camera, 0, 0, -1, b)).toBe(true);
+    return Math.hypot(b[0] - a[0], b[1] - a[1]);
+  };
+  const old = createSceneView3D();
+  old.fit(makeLayout());
+  const oldPitch = pitch(old);
+  // Asserted on the stage (CSS pixels), not on the page size around it.
+  for (const stage of [{ width: 336, height: 344 }, { width: 336, height: 296 }] as const) {
+    const shape = placeUpright(stage, VIEW.width, null, true).shape;
+    const oldScale = Math.min(stage.width / VIEW.width, (stage.height - 52) / VIEW.height);
+    for (const layers of [false, true] as const) {
+      const view = createSceneView3D();
+      view.fit(makeLayout(shape, layers));
+      expect(pitch(view) * shape.pixels!, `${stage.width} x ${stage.height}, layers ${layers}`).toBeGreaterThanOrEqual(oldPitch * oldScale - 1e-9);
+    }
+  }
 });
 
 it('allocates no fresh objects during repeated 2D overlay renders', () => {

@@ -60,8 +60,9 @@ function makeBlueprintGrid(box: Rect): Rect {
 }
 
 /**
- * `layers`: a stage with overhangs shows the layer buttons, so their row is reserved under the field. Without them the row
- * would be an empty band: the field takes it instead. The upright box layout does not use it.
+ * `layers`: true only when the layer buttons are shown (a stage with overhangs in 2D, or in 3D once the keyboard is
+ * used), so their row is reserved under the field only then. Without them the row would be an empty band: the field
+ * takes it instead. The upright box layout does not use it.
  */
 export function makeLayout(shape?: GameShape, layers = true): Layout {
   const width = shape?.width ?? VIEW.width;
@@ -73,54 +74,117 @@ export function makeLayout(shape?: GameShape, layers = true): Layout {
   if (shape?.upright) {
     // The usable stage: plans on top, the sculpture or board in the middle, one row of buttons at the foot.
     // Button heights are CSS pixels turned into units with `pixels`, so they stay 48 to 56 px high (44 at the least on a
-    // very short screen) whatever the phone; the layer row is reserved under the field only on a stage that shows it.
+    // very short screen) whatever the phone; the layer row is reserved under the field only when it is shown.
+    // On a short stage the plans, then the button height (44 px), then the pads give way before the field does: a 2D
+    // cell is never smaller, in CSS pixels, than on the old box scaled to the same stage (the message band is 58 px).
     const pixels = shape.pixels ?? 1;
-    const pad = 12;
+    const stageCssW = width * pixels;
+    const small = stageCssW < 320;
+    const pad = small ? 6 / pixels : 12;
     const innerW = width - pad * 2;
-    const btnCss = Math.max(44, Math.min(52, height * pixels * 0.22));
-    const btnH = btnCss / pixels;
-    const layersH = layers ? btnH : 0;
-    const bottomPad = 10;
-    const buttonsY = height - bottomPad - btnH;
-    const layersY = buttonsY - 8 - layersH;
-    const fieldBottom = layers ? layersY - 8 : buttonsY - 8;
+    let btnCss = Math.max(44, Math.min(52, height * pixels * 0.22));
     let planH = Math.max(40, Math.min(80, 56 / pixels));
     planH = Math.min(planH, Math.max(24, height * 0.24));
-    let fieldY = 10 + planH + 10;
-    if (fieldBottom - fieldY < 56) {
-      planH = Math.max(24, planH - (56 - (fieldBottom - fieldY)));
-      fieldY = 10 + planH + 10;
+    let topPad = 10;
+    let bottomPad = 10;
+    let planGap = 10;
+    let between = 8;
+    const rows = () => {
+      const btnH = btnCss / pixels;
+      const buttonsY = height - bottomPad - btnH;
+      const layersY = buttonsY - between - (layers ? btnH : 0);
+      const fieldBottom = layers ? layersY - between : buttonsY - between;
+      const fieldY = topPad + planH + planGap;
+      return { btnH, buttonsY, layersY, fieldBottom, fieldY, fieldH: fieldBottom - fieldY };
+    };
+    let laid = rows();
+    if (laid.fieldH < 56) {
+      planH = Math.max(24, planH - (56 - laid.fieldH));
+      laid = rows();
     }
+    const oldScale = Math.min(pixels, Math.max(0, (height * pixels + 58 - 52) / VIEW.height));
+    // The 2D cell of the old box, and a 3D plinth square at least as wide as on it (the fitted eye: a plinth pitch
+    // grows with the field height on a short stage, about 260 old-scale units of field for one of pitch).
+    const needFieldH = Math.max(Math.ceil((56 * oldScale) / pixels) * N + 16, Math.ceil((260 * oldScale) / pixels));
+    if (laid.fieldH < needFieldH) {
+      planH = Math.max(24, planH - (needFieldH - laid.fieldH));
+      laid = rows();
+    }
+    if (laid.fieldH < needFieldH && btnCss > 44) {
+      btnCss = 44;
+      laid = rows();
+    }
+    if (laid.fieldH < needFieldH) {
+      topPad = 4;
+      bottomPad = 4;
+      planGap = 4;
+      between = 4;
+      laid = rows();
+    }
+    const { btnH, buttonsY, layersY, fieldBottom, fieldY } = laid;
+    const layersH = layers ? btnH : 0;
     const stageRect: Rect = { x: pad, y: fieldY, width: innerW, height: Math.max(20, fieldBottom - fieldY) };
 
     const cardW = (innerW - 24) / 4;
-    const bpTop: Rect = { x: pad, y: 10, width: cardW, height: planH };
-    const bpFront: Rect = { x: pad + cardW + 8, y: 10, width: cardW, height: planH };
-    const bpSide: Rect = { x: pad + (cardW + 8) * 2, y: 10, width: cardW, height: planH };
-    const budgetRect: Rect = { x: pad + (cardW + 8) * 3, y: 10, width: cardW, height: planH };
+    const bpTop: Rect = { x: pad, y: topPad, width: cardW, height: planH };
+    const bpFront: Rect = { x: pad + cardW + 8, y: topPad, width: cardW, height: planH };
+    const bpSide: Rect = { x: pad + (cardW + 8) * 2, y: topPad, width: cardW, height: planH };
+    const budgetRect: Rect = { x: pad + (cardW + 8) * 3, y: topPad, width: cardW, height: planH };
 
-    // Place / Remove as one switch, then Undo and Hint, then Clear: rare, smaller and apart.
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    const clearW = clamp(46 / pixels, 40, 60);
-    const hintW = clamp(60 / pixels, 50, 84);
-    // Annuler is wide enough for its word, but never at the expense of the switch: it keeps 81 CSS px.
-    const undoW = Math.min(clamp(82 / pixels, 58, 100), Math.max(58, innerW - 22 - clearW - hintW - 81 / pixels));
-    const switchW = innerW - clearW - undoW - hintW - 22;
-    const placeW = Math.round(switchW * 0.46);
-    const undoX = pad + switchW + 6;
-    const hintX = undoX + undoW + 6;
+    // Place / Remove as one switch, then Undo and Hint, then Clear: rare, smaller and apart. Widths are budgeted in
+    // CSS pixels: each half of the switch is at least 44 px wide (the remove half at least 60, for its word at 12 px),
+    // Annuler keeps its word, and only on the narrowest stage do the gaps and margins shrink to 4 and 6 px.
+    const gap1 = small ? 4 / pixels : 6;
+    const gap2 = gap1;
+    const gap3 = small ? 4 / pixels : 10;
+    const avail = innerW * pixels - (gap1 + gap2 + gap3) * pixels;
+    let undoCss = 88;
+    let hintCss = 60;
+    let clearCss = 46;
+    let switchCss = avail - undoCss - hintCss - clearCss;
+    if (switchCss < 110) {
+      const take = (from: number, to: number) => {
+        const cut = Math.min(from - to, 110 - switchCss);
+        switchCss += cut;
+        return from - cut;
+      };
+      clearCss = take(clearCss, 44);
+      hintCss = take(hintCss, small ? 50 : 52);
+      undoCss = take(undoCss, small ? 71 : 76);
+      switchCss = avail - undoCss - hintCss - clearCss;
+    }
+    if (switchCss > 150) {
+      let extra = switchCss - 150;
+      const give = (from: number, cap: number) => {
+        const add = Math.min(Math.max(0, cap - from), extra);
+        extra -= add;
+        return from + add;
+      };
+      undoCss = give(undoCss, Math.max(undoCss, 58 * pixels));
+      hintCss = give(hintCss, Math.max(hintCss, 50 * pixels));
+      clearCss = give(clearCss, Math.max(clearCss, 40 * pixels));
+      switchCss = 150 + extra;
+    }
+    const placeCss = switchCss < 110 ? 45 : Math.min(Math.max(44, switchCss * 0.46), switchCss - 60);
+    const switchW = switchCss / pixels;
+    const placeW = placeCss / pixels;
+    const undoW = undoCss / pixels;
+    const hintW = hintCss / pixels;
+    const clearW = clearCss / pixels;
+    const undoX = pad + switchW + gap1;
+    const hintX = undoX + undoW + gap2;
     const buttons: Record<ControlId, Rect> = {
       place: { x: pad, y: buttonsY, width: placeW, height: btnH },
       remove: { x: pad + placeW, y: buttonsY, width: switchW - placeW, height: btnH },
       undo: { x: undoX, y: buttonsY, width: undoW, height: btnH },
       hint: { x: hintX, y: buttonsY, width: hintW, height: btnH },
-      clear: { x: hintX + hintW + 10, y: buttonsY, width: clearW, height: btnH },
+      clear: { x: hintX + hintW + gap3, y: buttonsY, width: clearW, height: btnH },
       layer0: { x: pad, y: layersY, width: (innerW - 12) / 3, height: layersH },
       layer1: { x: pad + (innerW - 12) / 3 + 6, y: layersY, width: (innerW - 12) / 3, height: layersH },
       layer2: { x: pad + ((innerW - 12) / 3 + 6) * 2, y: layersY, width: (innerW - 12) / 3, height: layersH },
     };
 
-    const cellSize = Math.max(8, Math.min(112, Math.floor(Math.min(stageRect.width - 28, stageRect.height - 28) / N)));
+    const cellSize = Math.max(8, Math.min(112, Math.floor(Math.min(stageRect.width - 16, stageRect.height - 16) / N)));
     const gridPx = cellSize * N;
     const boardRect: Rect = {
       x: stageRect.x + Math.round((stageRect.width - gridPx) / 2),

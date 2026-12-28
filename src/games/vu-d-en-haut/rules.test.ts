@@ -618,6 +618,10 @@ describe('vu-d-en-haut rules and generator proofs', () => {
       for (const id of ['undo', 'hint', 'clear'] as const) {
         expect(layout.buttons[id].width * px, `${about} ${id} width CSS px`).toBeGreaterThanOrEqual(44);
       }
+      // Each half of the switch on its own, not only the whole switch.
+      for (const id of ['place', 'remove'] as const) {
+        expect(layout.buttons[id].width * px, `${about} ${id} half width CSS px`).toBeGreaterThanOrEqual(44);
+      }
       const switchW = layout.buttons.remove.x + layout.buttons.remove.width - layout.buttons.place.x;
       expect(switchW * px, `${about} switch width CSS px`).toBeGreaterThanOrEqual(80);
       if (w >= 360 && h >= 740) {
@@ -729,6 +733,62 @@ describe('vu-d-en-haut rules and generator proofs', () => {
       expect(game.target3d!(steps[2].target!)).toEqual(layout.buttons.hint);
       expect(game.target3d!(steps[3].target!)).toEqual(layout.buttons.undo);
       game.dispose();
+    }
+  });
+
+  it('keeps each half of Place / Remove at least 44 px wide with its word at 12 px, and no text under 12 px at 360', () => {
+    const sized = (r: ReturnType<typeof createRecordingRenderer>, word: string) =>
+      r.calls.filter((call) => call.method === 'text' && call.args[0] === word).map((call) => call.args[3] as number);
+    // 320 x 568: each half on its own is at least 44 px wide, and its label is 12 px or more.
+    const small = makeLayout(uprightAt(320, 568).shape, false);
+    for (const id of ['place', 'remove'] as const) {
+      expect(small.buttons[id].width * small.pixels, `${id} half at 320 x 568`).toBeGreaterThanOrEqual(44);
+    }
+    const gameSmall = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' } }));
+    gameSmall.fit!(uprightAt(320, 568).shape);
+    const rSmall = createRecordingRenderer(VIEW);
+    gameSmall.render(rSmall);
+    for (const word of [fr.buttons.place, fr.buttons.remove]) {
+      for (const size of sized(rSmall, word)) expect(size * small.pixels, `${word} at 320 x 568`).toBeGreaterThanOrEqual(12);
+    }
+    expect(sized(rSmall, fr.buttons.place).length, 'Poser is written').toBeGreaterThan(0);
+    expect(sized(rSmall, fr.buttons.remove).length, 'Retirer is written').toBeGreaterThan(0);
+    gameSmall.dispose();
+    // 360 x 740, Hard mode in 2D: every button word and every layer label is 12 px or more.
+    const prepared = encodeSave({
+      level: 'difficile', roundStages: [24, 28, 32], stagePos: 0, mask: 0,
+      tool: 'place', layer: 0, actions: 0, hints: 0, helped: false, totalActions: 0, totalStars: 0, undo: [],
+    });
+    const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared }));
+    game.fit!(uprightAt(360, 740).shape);
+    const layout = makeLayout(uprightAt(360, 740).shape, true);
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    const words = [fr.buttons.place, fr.buttons.remove, fr.buttons.undo, fr.buttons.hint, fr.buttons.clear, fr.layerLabel(0), fr.layerLabel(1), fr.layerLabel(2)];
+    for (const word of words) {
+      const found = sized(r, word);
+      expect(found.length, `${word} is written`).toBeGreaterThan(0);
+      for (const size of found) expect(size * layout.pixels, `${word} at 360 x 740`).toBeGreaterThanOrEqual(12);
+    }
+    game.dispose();
+  });
+
+  it('never makes a 2D cell smaller than on the old box, on a stage of 336 x 344 and in a split screen', () => {
+    // Asserted on the stage (the usable stage, CSS pixels), not on the page size around it.
+    for (const stage of [{ width: 336, height: 344 }, { width: 336, height: 296 }] as const) {
+      const shape = placeUpright(stage, VIEW.width, null, true).shape;
+      const oldScale = Math.min(stage.width / VIEW.width, (stage.height - 52) / VIEW.height);
+      const oldCell = 56 * oldScale;
+      for (const layers of [false, true] as const) {
+        const layout = makeLayout(shape, layers);
+        expect(layout.cellSize * layout.pixels, `${stage.width} x ${stage.height} stage, layers ${layers}`).toBeGreaterThanOrEqual(oldCell - 1e-9);
+        // The board and its frame take the width of the field, less their frame: centred in what is left.
+        expect(layout.boardRect.width + 16, `${stage.width} x ${stage.height} board with frame`).toBeLessThanOrEqual(layout.stageRect.width + 1e-9);
+        expect(layout.boardRect.x - 8, `${stage.width} x ${stage.height} board left`).toBeGreaterThanOrEqual(layout.stageRect.x - 1e-9);
+      }
+      // The layer row is reserved only when shown: without layer buttons there is no row to reserve.
+      expect(makeLayout(shape, false).buttons.layer0.height, `${stage.height} layer row hidden`).toBe(0);
+      expect(makeLayout(shape, true).buttons.layer0.height, `${stage.height} layer row shown`).toBeGreaterThan(0);
     }
   });
 });

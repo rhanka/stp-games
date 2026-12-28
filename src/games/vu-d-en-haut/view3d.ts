@@ -503,7 +503,6 @@ export function createSceneView3D(): SceneView3D {
   let targetPitch = BASE_PITCH;
   let curYaw = BASE_YAW;
   let curPitch = BASE_PITCH;
-  let wasWide = false;
   camera.turnTo(curYaw, curPitch);
 
   const view: SceneView3D = {
@@ -536,15 +535,7 @@ export function createSceneView3D(): SceneView3D {
           far: distance * 6,
         });
       }
-      // Reset immediately when coming back from a wide box so wide->upright comparisons match exactly.
-      // Between two upright stages the eye the player chose stays.
-      if (layout.wide !== wasWide) {
-        targetYaw = BASE_YAW;
-        targetPitch = BASE_PITCH;
-        curYaw = BASE_YAW;
-        curPitch = BASE_PITCH;
-        wasWide = layout.wide;
-      }
+      // The eye the player chose stays, whatever the shape: turning the phone flat and back keeps the angle.
       camera.turnTo(curYaw, curPitch);
     },
     orbitBy(dyaw, dpitch) {

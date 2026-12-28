@@ -107,7 +107,7 @@ A game may instead declare that it takes the real shape of the upright stage, as
    `shape.over.right` is 0, and nothing of the page lies over the field. A game with a panel, or played with two thumbs
    (`fingers: 2`), must not declare `meta.upright`: the shell never gives it there, and the test of the catalogue refuses it.
 3. `field()` gives the real outline of what is played, as for a wide box: not the scenery, nor the buttons, and not a padded
-   rectangle — in 3D the outline of the thing itself as it is seen, in 2D the board and its frame in the field that holds them.
+   rectangle — the field that holds the play, tight to the board and its frame in 2D and to the framing of the sculpture in 3D.
    A square board takes the width less 8 px on each side; another field takes at least 60 % of the stage height. The empty
    bands over and under the field — between it and the plans and the buttons around it — are 10 % of the stage height at most
    each. `src/shell/upright.test.ts` holds the measures below for every game that declares `meta.upright`, in each view.
@@ -152,13 +152,22 @@ A game may instead declare that it takes the real shape of the upright stage, as
   field allows. No part of the sculpture is under a button. The three plans and the count stand just above the field,
   readable, without covering it. Touches use the same camera area, so they land where the scene is seen.
 - **Buttons**: one row at the foot, in the thumb's reach: Place / Remove as one switch, Undo, Hint, then Clear, smaller and
-  apart, all on one line at 52 CSS px. Undo is 82 CSS px wide, so its word fits with room (the switch keeps 81 px at the
-  smallest). The layer buttons of Hard mode alone reserve their row under the field: without them there is no empty band,
-  and at 320 x 568 the field takes that row instead (59.2 % of the stage, a band of 1.4 % left under it).
-- **2D**: the board is centred in the same field, with the same buttons. On the small screens of the checks the buttons keep
-  44 CSS px and everything stays reachable, though the field gives way.
+  apart, all on one line at 52 CSS px, their words at 12 CSS px or more at every size. Each half of the switch is at least
+  44 CSS px wide on its own (Poser 45 px, Retirer 59 px at 320 x 568; the switch keeps 110 px at 360 and more), and Undo
+  is 88 CSS px wide at 412 and more (85 px at 360, 74 px at 320), so its word fits with room; at 320 x 568 the margins and gaps alone shrink (6 and 4 px) to keep
+  every word whole. The layer row under the field is reserved only when the layer buttons are shown — in 2D in Hard mode,
+  and in 3D once the keyboard is used: by touch in 3D Hard there is no empty band, and the field takes the row instead.
+- **2D**: the board is centred in the same field, as large as the width allows (its frame takes the width of the field),
+  with the same buttons. On a short stage the plans, then the button height down to its 44 px floor, then the pads give
+  way before the field does: on a stage of 336 x 344, and in a split screen, a 2D cell in CSS pixels is never smaller
+  than on the old box scaled to that stage — and in the page those stages are under the least height of 440 logical
+  units, so the old box is kept there exactly.
+- **Field**: `field()` is the field that holds the play — the mat and plinth in 2D, the framing field of the sculpture
+  in 3D, where the eye keeps the whole sculpture (plinth, both screens, tallest stack) inside it. The board in 2D is
+  centred in what is left of it and as large as its width allows. The empty bands over and under the field are the
+  gaps to the plans and to the buttons, 10 % of the stage height at most each.
 - **Fair play**: nothing moves by itself, and nothing comes. A round kept on the old box opens as it was; turning the phone
-  flat and back keeps it.
+  flat and back keeps the round, and keeps the eye the player chose in 3D.
 
 ## Recipe for a board game
 
