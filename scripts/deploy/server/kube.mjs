@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { isDeepStrictEqual as equal } from 'node:util';
-import { permissions } from './rbac.mjs';
+import { bootstrapPermissions, permissions } from './rbac.mjs';
 import site from './site.json' with { type: 'json' };
 import { ReleaseError, requireRelease as need } from './verify.mjs';
 
@@ -45,7 +45,10 @@ export function checkRights(status, tier) {
   need(!incomplete && !evaluationError && Array.isArray(resourceRules) && Array.isArray(nonResourceRules),
     'The API did not report complete permissions.');
   const actual = permissionsList(resourceRules);
-  const allowed = permissionsList([...permissions(tier).items[1].rules, ...self]);
+  // Bootstrap create rights are allowed while they exist and never required:
+  // the separate bootstrap Role is removed after the first installation.
+  const bootstrapRules = bootstrapPermissions(tier).items.find(item => item.kind === 'Role')?.rules ?? [];
+  const allowed = permissionsList([...permissions(tier).items[1].rules, ...bootstrapRules, ...self]);
   const required = permissionsList(permissions(tier).items[1].rules);
   need([...actual].every(entry => allowed.has(entry)) && [...required].every(entry => actual.has(entry)) &&
     nonResourceRules.every(rule => rule.verbs.every(v => v === 'get') && rule.nonResourceURLs.every(url => discovery.has(url))),
@@ -75,12 +78,20 @@ export async function connect({ run = command, kubeconfig, tier, server }) {
     apiVersion: 'authorization.k8s.io/v1', kind: 'SelfSubjectRulesReview', spec: { namespace },
   }))).status;
   checkRights(await rules(ns), tier);
+  const onlySelf = status => {
+    const allowed = permissionsList(self);
+    need(!status.incomplete && !status.evaluationError &&
+      [...permissionsList(status.resourceRules)].every(entry => allowed.has(entry)) &&
+      status.nonResourceRules.every(rule => rule.verbs.every(v => v === 'get') &&
+        rule.nonResourceURLs.every(url => discovery.has(url))),
+    'The account has rights outside its namespace.');
+  };
+  // An empty namespace reviews cluster-scoped rights, which a per-namespace
+  // review cannot see.
+  onlySelf(await rules(''));
   for (const other of ['default', 'kube-system', ...['preproduction', 'production'].map(name => site[name].namespace)]) {
     if (other === ns) continue;
-    const { resourceRules, incomplete, evaluationError } = await rules(other);
-    const allowed = permissionsList(self);
-    need(!incomplete && !evaluationError && [...permissionsList(resourceRules)].every(entry => allowed.has(entry)),
-      'The account has rights outside its namespace.');
+    onlySelf(await rules(other));
   }
   const get = async key => {
     const out = await k(['get', key, '--ignore-not-found', '-o', 'json']);
@@ -131,6 +142,8 @@ export async function observe(api, deployment, images, fresh) {
     !running.metadata.deletionTimestamp && running.status?.phase === 'Running' &&
     running.status.conditions?.some(c => c.type === 'Ready' && c.status === 'True') &&
     !running.spec.initContainers?.length && !running.spec.ephemeralContainers?.length &&
+    !running.spec.imagePullSecrets?.length && running.spec.volumes.every(volume => !volume.secret) &&
+    running.spec.containers.every(container => !(container.env ?? []).some(entry => entry.valueFrom?.secretKeyRef)) &&
     equal(running.spec.volumes, pod.volumes) && equal(running.spec.securityContext, pod.securityContext) &&
     running.spec.automountServiceAccountToken === false && ['default', undefined].includes(running.spec.serviceAccountName) &&
     running.spec.containers.length === pod.containers.length && statuses?.length === pod.containers.length &&

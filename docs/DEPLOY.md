@@ -22,15 +22,38 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
    `notBefore`, `patienceSeconds` and `everySeconds`. Leave `asked` unset.
    Supply DNS and certificates for both Ingress hosts. Check the policy's
    DNS and OVH addresses before rollout.
-4. Apply [preproduction RBAC](../deploy/site/preproduction-rbac.json) and
-   [production RBAC](../deploy/site/production-rbac.json) in their own
+4. Apply the steady [preproduction RBAC](../deploy/site/preproduction-rbac.json)
+   and [production RBAC](../deploy/site/production-rbac.json) in their own
    namespaces. Give each `games-deploy` account only its generated
    RoleBinding and the standard Kubernetes self-review/discovery rights.
-   Audit other RoleBindings and all ClusterRoleBindings. Restrict admitted
-   workloads to the Games pod and its declared mounts. Kubernetes cannot
-   restrict a create grant to an object name. Production creates only the
-   versioned ConfigMaps and the lock. Compare the files with
+   Audit other RoleBindings and all ClusterRoleBindings: CI reviews its own
+   namespace, cluster scope and the other known namespaces, and refuses any
+   extra right. Compare the files with
    `node scripts/deploy/server/rbac.mjs preproduction` or `production`.
+
+   In plain terms, the steady rights are: get and update only the Deployment
+   named `spa`; get and create ConfigMaps (each release needs new versioned
+   maps, and Kubernetes cannot restrict a create grant to an object name);
+   update only the lock ConfigMap; get the Service, Ingress and
+   NetworkPolicy named `spa`; list pods, ReplicaSets and resource quotas.
+   "Update the deployment" lets the account replace the whole `spa` spec —
+   images, volumes, probes, service account fields, everything. RBAC cannot
+   narrow that further, so the platform must set an admission rule (a
+   ValidatingAdmissionPolicy or an admission webhook) that rejects a `spa`
+   Deployment change by `games-deploy` unless it keeps: the name `spa` in
+   this namespace, exactly the two pinned container images, no
+   `serviceAccountName` other than the default, no `imagePullSecrets`, no
+   secret volumes and no secret environment values, and only the declared
+   volume mounts. CI dry-runs and re-checks the live object, but admission
+   is the platform's guarantee between CI runs.
+
+   Create rights exist only for the first installation, in a separate Role:
+   apply [preproduction bootstrap RBAC](../deploy/site/preproduction-bootstrap-rbac.json)
+   in the preproduction namespace before the first run, then remove it as
+   soon as that install succeeds:
+   `kubectl delete rolebinding/games-deploy-bootstrap role/games-deploy-bootstrap -n sentropic-apps-spa-preprod`.
+   Production needs no bootstrap Role: its Deployment already exists, and
+   the takeover below only updates it and creates ConfigMaps.
 5. Configure the two GitHub environments as below. Once the platform has
    compared production and configured preproduction, enable the Deploy
    workflow and dispatch the current signed version from `main`. An empty

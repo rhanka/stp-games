@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { checkApproval } from './approval.mjs';
 import { connect, podSpec, resource } from './kube.mjs';
-import { permissions } from './rbac.mjs';
+import { bootstrapPermissions, permissions } from './rbac.mjs';
 import { release } from './release.mjs';
 import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers } from './render.mjs';
 import site from './site.json' with { type: 'json' };
@@ -111,8 +111,10 @@ function fixture(tier = 'preproduction', options = {}) {
       groups: ['system:serviceaccounts', 'system:serviceaccounts:' + ns, 'system:authenticated'],
     } } });
     if (verb === 'create' && key === '--raw') {
-      const rules = JSON.parse(input).spec.namespace === ns ? permissions(tier).items[1].rules : [];
+      const reviewed = JSON.parse(input).spec.namespace;
+      const rules = reviewed === ns ? permissions(tier).items[1].rules : [];
       if (options.extraRight) rules.push({ apiGroups: [''], resources: ['secrets'], verbs: ['get'] });
+      if (options.clusterRight && reviewed === '') rules.push({ apiGroups: [''], resources: ['secrets'], verbs: ['get'] });
       if (options.missingRight) rules.pop();
       return response({ status: { resourceRules: rules, nonResourceRules: [] } });
     }
@@ -170,7 +172,7 @@ function fixture(tier = 'preproduction', options = {}) {
 
 for (const [option, message] of [
   ['wrongNamespace', /tier namespace/], ['wrongAccount', /authenticated account/],
-  ['extraRight', /extra or missing/], ['missingRight', /extra or missing/],
+  ['extraRight', /extra or missing/], ['missingRight', /extra or missing/], ['clusterRight', /outside its namespace/],
   ['unproven', /Image proof/], ['noRoom', /Quota demand/], ['denyTrial', /Admission denied/],
 ]) {
   test(option + ' refuses before the first write', async () => {
@@ -306,7 +308,13 @@ test('production needs the owner, the main branch and approval of this run', () 
 test('CI uses local sources and the platform files match the generated permissions', () => {
   for (const tier of tiers) {
     assert.deepEqual(JSON.parse(readFileSync('deploy/site/' + tier + '-rbac.json')), permissions(tier));
+    assert.deepEqual(JSON.parse(readFileSync('deploy/site/' + tier + '-bootstrap-rbac.json')), bootstrapPermissions(tier));
   }
+  const steadyPreprod = permissions('preproduction').items[1].rules;
+  assert.ok(!steadyPreprod.some(rule => rule.resources.includes('deployments') && rule.verbs.includes('create')));
+  const bootstrapRole = bootstrapPermissions('preproduction').items.find(item => item.kind === 'Role');
+  assert.ok(bootstrapRole.rules.some(rule => rule.resources.includes('deployments') && rule.verbs.includes('create')));
+  assert.deepEqual(bootstrapPermissions('production').items, []);
   const upstream = ['rhanka', 'sentropic-apps'].join('/');
   for (const root of ['.github', 'scripts/deploy', 'deploy']) {
     for (const file of readdirSync(root, { recursive: true, withFileTypes: true })) {
