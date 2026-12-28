@@ -15,7 +15,9 @@ const CAR_WIDTH = 2.05;
 const ZONE_WIDTH = 2.3;
 const PUSH_SPEED = 4.2;
 const CATCH_UP_BEHIND = 0.03;
-const CATCH_UP_AHEAD = 0.15;
+/** How far ahead a rival may be before it starts waiting, and how much pace the waiting can take. */
+const WAIT_FROM = 14;
+const CATCH_UP_AHEAD = 0.5;
 
 interface Car {
   s: number;
@@ -111,8 +113,11 @@ function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
   }
   rival.lapse = Math.max(0, rival.lapse - dt);
   const gap = rival.s - player.s;
-  // A car in the player's mirrors has more room to catch up than a leader has to pull away.
-  const pace = rival.pace - clamp(gap * (gap < 0 ? 0.0115 : 0.0034), -CATCH_UP_BEHIND, CATCH_UP_AHEAD);
+  // A car in the player's mirrors has more room to catch up than a leader has to pull away. A leader
+  // far ahead eases off only once the player is far behind: steady slower pace, never a brake for nothing.
+  const pace = rival.pace - (gap < 0
+    ? clamp(gap * 0.0115, -CATCH_UP_BEHIND, 0)
+    : clamp((gap - WAIT_FROM) * 0.009, 0, CATCH_UP_AHEAD));
   const gripLimit = Math.sqrt(GRIP * (RADIUS + rival.lane));
   const bendSpeed = Math.min(gripLimit * 1.035 * pace, gripLimit * 1.15);
   const straight = 54.8 * pace;
@@ -246,7 +251,7 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   player.lane += player.lateral * dt;
   const acceleration = command.brake ? -BRAKE : 9.5 - player.speed * 0.12 + (race.boosting ? 8 : 0) + (race.drafting ? 0.7 : 0);
   const limit = race.boosting ? BOOST_SPEED : Math.max(TOP_SPEED, player.speed - 3.1 * dt);
-  player.speed = clamp(player.speed + (acceleration - race.slide * 26) * dt, 0, limit);
+  player.speed = clamp(player.speed + (acceleration - race.slide * 26) * dt, Math.min(player.speed, 18), limit);
   // Close on the car ahead only as fast as the gap allows: hitting it costs speed, passing beside it does not.
   for (const rival of rivals) {
     const gap = rival.s - player.s;

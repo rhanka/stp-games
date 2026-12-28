@@ -52,6 +52,19 @@ describe("the race", () => {
     expect(drafting.nitrous).toBeGreaterThan(0.76);
   });
 
+  it("never lets late braking alone stop the car: braking holds about 18 m/s", () => {
+    const race = createRace();
+    race.time = 1;
+    Object.assign(race.player, { s: 10, speed: 40 });
+    let lowest = Infinity;
+    for (let i = 0; i < 60 * 6; i++) {
+      tick(race, 1, { ...handsOff, brake: true });
+      lowest = Math.min(lowest, race.player.speed);
+    }
+    expect(lowest).toBeGreaterThanOrEqual(18);
+    expect(race.player.speed).toBeCloseTo(18, 5);
+  });
+
   it("loses grip entering a bend above the limit", () => {
     const fast = createRace();
     fast.time = 1;
@@ -155,7 +168,7 @@ describe("the race", () => {
   });
 });
 
-type Profile = "good" | "average" | "never" | "save" | "inside";
+type Profile = "good" | "average" | "weak" | "never" | "save" | "inside";
 
 function drive(seed: number, profile: Profile) {
   const random = createRandom(seed);
@@ -164,20 +177,27 @@ function drive(seed: number, profile: Profile) {
   const margin = random() * 2.6 - 0.6;
   const lineDraw = random();
   const clean = profile !== "never";
-  const corner = 35.0 + margin * 0.7 + (profile === "average" ? 5.5 : 0);
-  const decel = profile === "inside" ? 11.8 : profile === "average" ? 10.2 : 11.3;
-  const line = profile === "inside" ? -3.2 : profile === "average" ? 0.6 + lineDraw * 1.5 : -0.5 + lineDraw * 1.5;
+  const corner = profile === "average" ? 34.0 + margin * 1.1 : profile === "weak" ? 37.0 + margin * 0.7 : 35.0 + margin * 0.7;
+  const decel = profile === "inside" ? 11.8 : profile === "average" ? 11.8 : profile === "weak" ? 16.5 : 11.3;
+  const line = profile === "inside" ? -3.2 : profile === "average" ? -0.2 + lineDraw * 1.2 : profile === "weak" ? (lineDraw - 0.5) * 3 : -0.5 + lineDraw * 1.5;
   let seen = 0, frames = 0, changes = 0, rank = position(race), pending = rank, held = 0, top = 0;
   let overlaps = 0, jump = 0, rivalTop = 0, minRivalSpeed = Infinity, maxLane = 0;
+  let near = 0, near2 = 0, frames2 = 0, walls = 0, prevImpact = 0;
   let before = [race.player.lane, ...race.rivals.map((rival) => rival.lane)];
   for (let frame = 0; frame < 60 * 75 && race.player.finish === null; frame++) {
     const { player } = race;
     const d = metresToBend(player.s);
     const boost = profile === "average"
-      ? d > 95 && player.speed > 40 && race.nitrous > 0.5
-      : d > 125 && player.speed > 37 && race.nitrous > 0.025 && (profile !== "save" || player.s >= LENGTH);
+      ? d > 70 && player.speed > 40 && race.nitrous > 0.6
+      : profile === "weak"
+        ? d > 150 && player.speed > 45 && race.nitrous > 0.6
+        : d > 125 && player.speed > 37 && race.nitrous > 0.025 && (profile !== "save" || player.s >= LENGTH);
     let steerLine = line;
-    const overtakeGap = profile === "average" ? 7 : 13;
+    if (profile === "weak") {
+      steerLine = clamp(Math.sin(race.time * 0.5 + seed * 1.7) * 5.2, -5.2, 5.2);
+      if (race.rivals.some((rival) => Math.abs(rival.s - player.s) < 14)) steerLine = player.lane;
+    }
+    const overtakeGap = profile === "average" ? 7 : profile === "weak" ? 14 : 13;
     for (const rival of race.rivals) {
       const gap = rival.s - player.s;
       if (gap > 0 && gap < overtakeGap && Math.abs(rival.lane - player.lane) < 2.1) {
@@ -194,10 +214,12 @@ function drive(seed: number, profile: Profile) {
       }
     }
     step(race, {
-      steer: clamp((steerLine - player.lane) * (profile === "average" ? 0.62 : 0.85), -1, 1),
+      steer: clamp((steerLine - player.lane) * (profile === "average" ? 0.8 : profile === "weak" ? 0.45 : 0.85), -1, 1),
       brake: clean && player.speed > Math.sqrt(corner ** 2 + 2 * decel * d),
       boost,
     }, DT, random);
+    if (race.impact > prevImpact) walls++;
+    prevImpact = race.impact;
     camera.step(race, DT);
     const lanes = [player.lane, ...race.rivals.map((rival) => rival.lane)];
     jump = Math.max(jump, ...lanes.map((lane, i) => Math.abs(lane - before[i])));
@@ -211,6 +233,12 @@ function drive(seed: number, profile: Profile) {
     }
     if (race.time <= 0) continue;
     frames++;
+    const nearest = Math.min(...race.rivals.map((rival) => Math.abs(rival.s - player.s)));
+    if (nearest < 80) near++;
+    if (player.s >= LENGTH) {
+      frames2++;
+      if (nearest < 80) near2++;
+    }
     if (camera.rivalInSight(race, 360, 600)) seen++;
     const place = position(race);
     held = pending === place ? held + DT : 0;
@@ -226,6 +254,7 @@ function drive(seed: number, profile: Profile) {
   return {
     time: race.player.finish ?? Infinity, rank: position(race), seen: seen / frames, changes, top,
     overlaps, jump, rivalTop, minRivalSpeed, maxLane,
+    near: near / frames, near2: frames2 ? near2 / frames2 : 0, walls,
   };
 }
 
@@ -239,6 +268,8 @@ function summary(profile: Profile) {
   const podium = share(results.map(({ rank }) => rank <= 3));
   console.log(profile, JSON.stringify({
     wins, podium, seen: average(results.map(({ seen }) => seen)),
+    near: average(results.map(({ near }) => near)), near2: average(results.map(({ near2 }) => near2)),
+    walls: average(results.map(({ walls }) => walls)),
     time: average(results.map(({ time }) => time)), changes: average(results.map(({ changes }) => changes)),
     overlaps: results.reduce((sum, { overlaps }) => sum + overlaps, 0),
     jump: Math.max(...results.map(({ jump }) => jump)), rivalTop: Math.max(...results.map(({ rivalTop }) => rivalTop)),
@@ -257,7 +288,8 @@ it("lets a clean driver win about half of 300 seeded races, with solid cars thro
   expect(results.every(({ time, changes, top, overlaps, jump, rivalTop, maxLane }) =>
     time >= 45 && time <= 60 && changes >= 2 && top <= BOOST_SPEED && overlaps === 0 && jump < 0.35 &&
     rivalTop <= BOOST_SPEED && maxLane <= HALF_ROAD - 1.02 + 1e-9)).toBe(true);
-  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.1);
+  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.14);
+  expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.85);
   expect(Math.min(...results.map(({ minRivalSpeed }) => minRivalSpeed))).toBeGreaterThan(8);
 });
 
@@ -267,7 +299,17 @@ it("puts an average driver on the podium half of the time and ahead sometimes", 
   expect(share(results.map(({ rank }) => rank <= 3))).toBeLessThanOrEqual(0.6);
   expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.1);
   expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.25);
+  expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.85);
   expect(results.every(({ overlaps }) => overlaps === 0)).toBe(true);
+});
+
+it("keeps a weak driver company in lap 2 without letting that driver win", () => {
+  const results = summary("weak");
+  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.1);
+  expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.7);
+  expect(average(results.map(({ near2 }) => near2))).toBeGreaterThanOrEqual(0.5);
+  expect(average(results.map(({ walls }) => walls))).toBeGreaterThanOrEqual(1);
+  expect(results.every(({ time, overlaps }) => time < 75 && overlaps === 0)).toBe(true);
 });
 
 it("never lets a driver who never brakes win, while still showing rivals", () => {
