@@ -5,11 +5,23 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
 
 ## Platform setup
 
-1. Confirm the production render at `771b4f80` describes the running Games
-   Deployment, ConfigMaps, Service, Ingress and NetworkPolicy. Keep the
-   service IP, public host, TLS reference, storage prefix and volume mounts.
-   CI will compare the live objects and running pod before its first write.
-   Keep the baseline commit in main's history.
+1. First production run: an explicit takeover, never automatic. The render
+   at `771b4f80` is **not** what runs — do not confirm the live server
+   against it. Instead, the platform team records the exact live objects in
+   [legacy-production.json](../scripts/deploy/server/legacy-production.json)
+   (`"filled": true`, `objects` holding the Deployment `spa`, its Service,
+   Ingress and NetworkPolicy, and the two ConfigMaps its `nginx-conf` and
+   `release-check` volumes mount):
+   `kubectl get deployment/spa service/spa ingress/spa networkpolicy/spa configmap/<nginx> configmap/<release-check> -n sentropic-apps-spa-prod -o json`.
+   Keep the baseline commit in main's history. On the first production run,
+   CI compares every live object and the running pod exactly with that file
+   and refuses anything unknown. Under the namespace lock, before changing
+   anything, it saves the live objects in the `spa-legacy-snapshot`
+   ConfigMap — the saved state for the return path — then updates the
+   Deployment. The takeover runs only inside the `games-production`
+   environment, after the owner's approval. Until the file is filled,
+   production publishes content without touching the server, as the current
+   tool on main does, and the run log says so.
 2. Provide the namespaces `sentropic-apps-spa-preprod` and
    `sentropic-apps-spa-prod`. Give each room for two pods during rollout
    (400m CPU and 1 GiB memory in limits, plus any other workloads). The
@@ -53,7 +65,7 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
    soon as that install succeeds:
    `kubectl delete rolebinding/games-deploy-bootstrap role/games-deploy-bootstrap -n sentropic-apps-spa-preprod`.
    Production needs no bootstrap Role: its Deployment already exists, and
-   the takeover below only updates it and creates ConfigMaps.
+   the takeover in step 1 only updates it and creates ConfigMaps.
 5. Configure the two GitHub environments as below. Once the platform has
    compared production and configured preproduction, enable the Deploy
    workflow and dispatch the current signed version from `main`. An empty

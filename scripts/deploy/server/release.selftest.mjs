@@ -41,7 +41,15 @@ function fixture(tier = 'preproduction', options = {}) {
   let now = 0;
   let online = options.empty ? null : one;
   let state;
-  const from = options.returnServer ? desired : baseline;
+  const legacyObjects = options.legacy ? Object.fromEntries(tiers.map(name => {
+    const objects = structuredClone(baseline[name]);
+    const pod = podSpec(objects.find(o => o.kind === 'Deployment'));
+    pod.containers[0].image = 'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64);
+    pod.containers[1].image = 'ghcr.io/rhanka/base/node@sha256:' + '5'.repeat(64);
+    if (options.legacySecret) pod.volumes[0] = { name: 'site', secret: { secretName: 'never' } };
+    return [name, objects];
+  })) : null;
+  const from = legacyObjects ?? (options.returnServer ? desired : baseline);
   const to = options.returnServer ? baseline : desired;
   const targetRevision = options.returnServer ? site.baseline : revision;
   const originalRevision = options.returnServer ? revision : site.baseline;
@@ -147,7 +155,8 @@ function fixture(tier = 'preproduction', options = {}) {
     scope: options.scope ?? 'both', content: candidate, manifest: '3'.repeat(64),
     server: hash(serverBytes((options.scope === 'content' ? from : to)[tier], tier)),
     ...Object.fromEntries(tiers.map(name => [name, {
-      baseline: from[name], desired: (options.scope === 'content' ? from : to)[name],
+      baseline: (options.returnServer ? desired : baseline)[name],
+      desired: (options.scope === 'content' ? from : to)[name],
       from: originalRevision, revision: options.scope === 'content' ? originalRevision : targetRevision, before: online,
       pairedReturn: options.returnServer && options.returnContent,
     }])),
@@ -166,6 +175,7 @@ function fixture(tier = 'preproduction', options = {}) {
     },
     check: async () => { events.push('check'); },
     print: () => {}, now: () => now, pause: async ms => { now += ms; },
+    legacy: options.legacy ? legacyObjects[tier] : null,
     lock: options.lockInfo ?? { runId: '7', attempt: '1' },
     runFinished: options.runFinished ?? (async () => false), ...overrides,
   });
@@ -199,6 +209,28 @@ test('a failed first publication retires the incomplete server', async () => {
 test('an empty production namespace is refused', async () => {
   const f = fixture('production', { empty: true });
   await assert.rejects(f.launch(), /baseline resource is missing|production Deployment is missing/);
+  assert.deepEqual(f.writes(), []);
+});
+test('production takeover recognises the exact legacy server, saves it, then installs', async () => {
+  const f = fixture('production', { legacy: true });
+  await f.launch();
+  const writes = f.writes();
+  const snapshotAt = writes.indexOf('create configmap/' + site.legacySnapshot);
+  assert.ok(snapshotAt > -1 && snapshotAt < writes.indexOf('replace ' + deployment));
+  const saved = JSON.parse(f.objects.get('configmap/' + site.legacySnapshot).data['objects.json']);
+  const savedDeployment = saved.find(o => o.kind === 'Deployment');
+  assert.equal(podSpec(savedDeployment).containers[0].image, 'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64));
+  await assert.rejects(f.launch(), /differs/);
+});
+test('production takeover refuses a live server that differs from the expected legacy file', async () => {
+  const f = fixture('production', { legacy: true });
+  f.objects.get('ingress/spa').spec.rules[0].host = 'other.example';
+  await assert.rejects(f.launch(), /baseline/);
+  assert.ok(!f.writes().includes('replace ' + deployment));
+});
+test('an expected legacy server with a secret volume is refused', async () => {
+  const f = fixture('production', { legacy: true, legacySecret: true });
+  await assert.rejects(f.launch(), /legacy server/);
   assert.deepEqual(f.writes(), []);
 });
 test('an ordinary deployment verifies the server before publishing', async () => {

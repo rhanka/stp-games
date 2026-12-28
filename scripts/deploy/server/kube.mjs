@@ -128,6 +128,33 @@ export function settled(deployment, replicas = 1) {
     ['replicas', 'updatedReplicas', 'readyReplicas', 'availableReplicas'].every(k => (status[k] ?? 0) === replicas);
 }
 
+// The legacy pod carries no image proof: it must be the exact pod its
+// Deployment template describes, ready and running, with no other account,
+// pull secret or secret source appearing in the live object.
+export async function observeLegacy(api, deployment) {
+  if (!settled(deployment)) return false;
+  const pod = podSpec(deployment);
+  const ownedBy = (object, owner, kind) => object.metadata.ownerReferences?.some(ref =>
+    ref.controller && ref.kind === kind && ref.uid === owner.metadata.uid);
+  const sets = (await api.list('replicasets')).filter(set => ownedBy(set, deployment, 'Deployment'));
+  const selected = (await api.list('pods')).filter(p => p.metadata.labels?.[label] === nameOf(deployment) ||
+    sets.some(set => ownedBy(p, set, 'ReplicaSet')));
+  const running = selected[0];
+  const statuses = running?.status?.containerStatuses;
+  return selected.length === 1 && sets.some(set => ownedBy(running, set, 'ReplicaSet')) &&
+    !running.metadata.deletionTimestamp && running.status?.phase === 'Running' &&
+    running.status.conditions?.some(c => c.type === 'Ready' && c.status === 'True') &&
+    !running.spec.initContainers?.length && !running.spec.ephemeralContainers?.length &&
+    !running.spec.imagePullSecrets?.length && ['default', undefined].includes(running.spec.serviceAccountName) &&
+    equal(running.spec.volumes, pod.volumes) && running.spec.volumes.every(volume => !volume.secret) &&
+    equal(running.spec.containers, pod.containers) &&
+    statuses?.length === pod.containers.length &&
+    pod.containers.every(container => {
+      const status = statuses.find(s => s.name === container.name);
+      return status?.ready && status.state?.running;
+    }) && running;
+}
+
 export async function observe(api, deployment, images, fresh) {
   if (!settled(deployment)) return false;
   const pod = podSpec(deployment);

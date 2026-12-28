@@ -113,6 +113,40 @@ export function serverBytes(objects, tier) {
   return canonical(normalized);
 }
 
+// The live legacy production server, as recorded by the platform team. This
+// is deliberately looser than validateBundle: the render of the baseline
+// commit is not what runs. Exact equality with the live objects is enforced
+// where the objects are compared, never by shape alone here.
+export function validateLegacy(objects, tier) {
+  const config = site[tier];
+  const byKind = kind => objects.filter(o => o.kind === kind);
+  const [deployment] = byKind('Deployment');
+  const [service] = byKind('Service');
+  const [ingress] = byKind('Ingress');
+  const [policy] = byKind('NetworkPolicy');
+  const maps = byKind('ConfigMap');
+  const versions = {
+    Deployment: 'apps/v1', ConfigMap: 'v1', Service: 'v1',
+    Ingress: 'networking.k8s.io/v1', NetworkPolicy: 'networking.k8s.io/v1',
+  };
+  need(objects.length === 6 && maps.length === 2 && [deployment, service, ingress, policy].every(o => o &&
+    nameOf(o) === site.deployment && equal(o.metadata.labels, { [label]: site.deployment })) &&
+    objects.every(o => o.apiVersion === versions[o.kind] && o.metadata.namespace === config.namespace) &&
+    new Set(objects.map(resource)).size === 6, 'Unexpected resources in the expected legacy server.');
+  const pod = podSpec(deployment);
+  const volume = name => pod.volumes.find(entry => entry.name === name);
+  const images = Object.fromEntries(pod.containers.map(c => [c.name, c.image]));
+  need(pod.containers.length === 2 && equal(Object.keys(images).sort(), ['release-check', 'spa']) &&
+    Object.values(images).every(image => /^ghcr\.io\/[^@]+@sha256:[a-f0-9]{64}$/.test(image)) &&
+    deployment.spec.replicas >= 1 &&
+    ['default', undefined].includes(pod.serviceAccountName) && !pod.imagePullSecrets?.length &&
+    pod.volumes.every(v => Object.keys(v).length === 2 && (v.emptyDir || v.configMap)) &&
+    pod.containers.every(c => !c.envFrom && !(c.env ?? []).some(entry => entry.valueFrom)) &&
+    equal(maps.map(nameOf).sort(), ['nginx-conf', 'release-check'].map(name => volume(name)?.configMap?.name).sort()),
+  'Unexpected containers, images, volumes or mounts in the expected legacy server.');
+  return { deployment, maps, staticObjects: [service, ingress, policy], images };
+}
+
 export function renderRevision(revision, work) {
   const root = mkdtempSync(join(work, 'render-'));
   try {

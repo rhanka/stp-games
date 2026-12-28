@@ -6,9 +6,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { manifestFor, publicFile, readJson, sha256 } from '../releases.mjs';
-import { connect, observe, podSpec, resource, settled, strip } from './kube.mjs';
+import { connect, observe, observeLegacy, podSpec, resource, settled, strip } from './kube.mjs';
 import { guardQuota } from './quota.mjs';
-import { serverBytes, status, validateBundle, validatePlan } from './render.mjs';
+import legacyFile from './legacy-production.json' with { type: 'json' };
+import { serverBytes, status, validateBundle, validateLegacy, validatePlan } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { hash, proveImages, requireRelease as need } from './verify.mjs';
 
@@ -110,18 +111,20 @@ async function acquire(api, ns, record, runFinished) {
 
 export async function release({
   api, plan, tier, verifyImage = proveImages, served, baselineCheck, publish, check, pointer,
-  pause = sleep, now = Date.now, print = console.log, lock = {}, runFinished = githubRunFinished,
+  pause = sleep, now = Date.now, print = console.log, lock = {}, runFinished = githubRunFinished, legacy = null,
 }) {
   validatePlan(plan);
   const { namespace, bootstrap: mayBootstrap } = site[tier];
   const { from, revision, baseline, desired, before, pairedReturn } = plan[tier];
   const next = validateBundle(desired, tier, revision);
-  const old = validateBundle(baseline, tier, from);
+  const legacyBundle = legacy ? validateLegacy(legacy, tier) : null;
+  need(!legacyBundle || tier === 'production', 'A legacy takeover is production only.');
+  const old = legacyBundle ?? validateBundle(baseline, tier, from);
   const published = plan.scope !== 'server';
   need(!pairedReturn || plan.scope === 'both' && before !== plan.content, 'Invalid paired return.');
-  const changed = serverBytes(baseline, tier) !== serverBytes(desired, tier);
-  const images = { ...await verifyImage(old.images), ...(changed ? await verifyImage(next.images) : {}) };
-  need([old.images, next.images].every(refs => Object.values(refs).every(ref => images[ref]?.length)),
+  const changed = legacyBundle ? true : serverBytes(baseline, tier) !== serverBytes(desired, tier);
+  const images = { ...(!legacyBundle && await verifyImage(old.images)), ...(changed ? await verifyImage(next.images) : {}) };
+  need([legacyBundle ? next.images : old.images, next.images].every(refs => Object.values(refs).every(ref => images[ref]?.length)),
     'Image proof is incomplete.');
 
   const wait = async (seconds, test, failure) => {
@@ -146,7 +149,8 @@ export async function release({
   const running = (expected, fresh) => wait(180, async () => {
     const live = await api.get(primary);
     if (!equivalent(live, expected)) return false;
-    const pod = await observe(api, live, images, fresh);
+    const pod = legacyBundle && equivalent(live, legacyBundle.deployment)
+      ? await observeLegacy(api, live) : await observe(api, live, images, fresh);
     return pod && stamp(live, pod);
   }, 'Server rollout did not settle with a ready pod running the proven images.');
 
@@ -185,7 +189,7 @@ export async function release({
       saved = await api.replace(expectedDeployment, current, true);
       need(deploymentMatches(saved, expectedDeployment) && equivalent(current, saved), 'The live Deployment differs from the approved baseline.');
       if (!empty && !desiredInPlace) {
-        ready = await observe(api, current, images, false);
+        ready = legacyBundle ? await observeLegacy(api, current) : await observe(api, current, images, false);
         need(ready, 'The baseline pod is not ready or differs from the approved Deployment.');
       }
       if (empty) need(settled(current, 0), 'The previous bootstrap has not stopped.');
@@ -231,6 +235,29 @@ export async function release({
       let beforeProof;
       if (installing) {
         attempted = true;
+        if (legacyBundle && current) {
+          // Save the exact live legacy objects before the first change. An
+          // interrupted takeover that already saved them resumes only when
+          // the snapshot still describes the live server.
+          const saved = [];
+          for (const object of [...old.staticObjects, ...old.maps]) saved.push(strip(await api.get(resource(object))));
+          saved.push(strip(current));
+          const snapshot = {
+            apiVersion: 'v1', kind: 'ConfigMap',
+            metadata: { name: site.legacySnapshot, namespace },
+            data: { 'objects.json': JSON.stringify(saved) },
+          };
+          const key = 'configmap/' + site.legacySnapshot;
+          const existing = await api.get(key);
+          if (existing) {
+            need(existing.data?.['objects.json'] === snapshot.data['objects.json'],
+              'A different legacy snapshot already exists in the namespace.');
+          } else {
+            const installed = await api.write('create', snapshot);
+            need(installed.data?.['objects.json'] === snapshot.data['objects.json'], 'The legacy snapshot differs.');
+            print('Saved the live legacy server in ' + key + ' before the takeover.');
+          }
+        }
         if (current) await api.replace(next.deployment, current);
         else await api.write('create', next.deployment);
         if (ready && !pairedReturn) {
@@ -359,9 +386,27 @@ async function main() {
     if (!bootstrap) need(before, 'The baseline server has no verified release status.');
     if (before) need(await pointer(before), 'The bucket pointer differs from the active release.');
   };
+  const legacy = legacyFile.filled ? legacyFile.objects : null;
+  need(!legacyFile.filled || Array.isArray(legacyFile.objects),
+    'The expected legacy production server file is malformed.');
+  if (tier === 'production' && !legacy) {
+    // No takeover is recognised yet: publish the content only, exactly as
+    // the tool on main does, and do not touch the production server at all.
+    print('The expected legacy production server is not filled yet ' +
+      '(scripts/deploy/server/legacy-production.json). Publishing content without touching the server.');
+    await runPublish(config.environment, output, false);
+    need(await signedHome(content.candidate), 'The public home page differs from the checked release.');
+    const missing = await fetch(url + '/assets/games-deploy-missing.probe', {
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    need(missing.status === 404, 'The server does not return 404 for a missing asset.');
+    writeFileSync(process.env.GITHUB_OUTPUT, 'proof=' + planToken(plan) + '\n', { flag: 'a' });
+    return;
+  }
   const api = await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER });
   const proof = await release({
     api, plan, tier, served, baselineCheck, pointer,
+    legacy: tier === 'production' ? legacy : null,
     lock: { runId: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT },
     publish: ({ bootstrap }) => runPublish(config.environment, output, bootstrap),
     check: async () => {

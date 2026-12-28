@@ -2,6 +2,7 @@
   "account": "games-deploy",
   "deployment": "spa",
   "lock": "games-deploy-lock",
+  "legacySnapshot": "spa-legacy-snapshot",
   "baseline": "771b4f801cd4e9e88e0e7369e92242b6cadfa474",
   "trust": "spa-release-trust",
   "images": {
