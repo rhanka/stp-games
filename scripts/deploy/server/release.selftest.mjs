@@ -426,7 +426,7 @@ test('a broken earlier render of ours is replaced by a newer revision under the 
     f.objects.set(resource(map), structuredClone(map));
   }
   const live = f.objects.get(deployment);
-  live.spec = structuredClone(f.plan.production.desired.find(o => o.kind === 'Deployment').spec);
+  live.spec = structuredClone(f.plan.production.baseline.find(o => o.kind === 'Deployment').spec);
   live.status.readyReplicas = 0;
   live.status.availableReplicas = 0;
   const newerRevision = 'c'.repeat(40);
@@ -448,6 +448,36 @@ test('a broken earlier render of ours is replaced by a newer revision under the 
   assert.ok(logs.some(message => message.includes('unsettled earlier render')));
   assert.equal(podSpec(f.objects.get(deployment)).containers[1].env
     .find(entry => entry.name === sourceVariable).value, newerRevision);
+});
+async function brokenRefused(mutate) {
+  const f = fixture('production');
+  const live = f.objects.get(deployment);
+  live.spec = structuredClone(f.plan.production.baseline.find(o => o.kind === 'Deployment').spec);
+  mutate(f, live);
+  live.status.readyReplicas = 0;
+  live.status.availableReplicas = 0;
+  await assert.rejects(f.launch(), /differs from the approved baseline/);
+  assert.ok(!f.writes().includes('replace ' + deployment));
+  assert.ok(!f.writes().includes('publish'));
+}
+test('a broken server with an unknown announced revision is refused', async () => {
+  await brokenRefused((f, live) => {
+    podSpec(live).containers[1].env = [{ name: sourceVariable, value: 'd'.repeat(40) }];
+  });
+});
+test('a broken server with an added command is refused', async () => {
+  await brokenRefused((f, live) => { podSpec(live).containers[0].command = ['evil']; });
+});
+test('a broken server with an added variable is refused', async () => {
+  await brokenRefused((f, live) => {
+    podSpec(live).containers[1].env = [{ name: 'EVIL', value: '1' }];
+  });
+});
+test('a broken server with a changed ConfigMap is refused', async () => {
+  await brokenRefused(f => {
+    const map = f.plan.production.baseline.find(o => o.kind === 'ConfigMap');
+    f.objects.get(resource(map)).data.evil = '1';
+  });
 });
 test('a broken live server that is not one of our renders is refused', async () => {
   const f = fixture('production');

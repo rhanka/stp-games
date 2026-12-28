@@ -169,7 +169,11 @@ export async function release({
   }, 'Server rollout did not settle with a ready pod running the proven images.');
 
   // A live Deployment assembled from the cluster is one of our renders
-  // when its cleaned bundle passes the same validation as a render.
+  // only when it equals, byte for byte after cleaning Kubernetes
+  // defaults, the real Git render of its announced revision made for
+  // this run (the baseline render for `from`, the desired render for
+  // the wanted revision). An unknown revision, an added command or
+  // variable, or a changed ConfigMap is refused.
   const ourRender = async current => {
     if (!current || current.metadata.deletionTimestamp || current.spec.replicas !== 1) return false;
     try {
@@ -188,8 +192,11 @@ export async function release({
         if (!live) return false;
         objects.push(live);
       }
-      validateBundle(objects.map(cleanLegacyObject), tier, revision);
-      return true;
+      const expected = revision === from ? baseline :
+        revision === plan[tier].revision ? desired : null;
+      if (!expected) return false;
+      const cleaned = bundle => bundle.map(cleanLegacyObject);
+      return serverBytes(cleaned(objects), tier) === serverBytes(cleaned(expected), tier);
     } catch {
       return false;
     }
