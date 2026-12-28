@@ -4,7 +4,41 @@ export const repository = 'rhanka/stp-games';
 export const releaseWorkflow = '.github/workflows/release.yml';
 export const productionUrl = 'https://games.sent-tech.ca/';
 const versionPattern = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
-const protectedPath = /^src\/(?:pwa\/sw\.js|.*\/(?:saved|preferences)\.ts|shell\/results\/store\.ts)$/;
+const gameStoragePath = /^src\/games\/([^/]+)\/(?:store|memory|progress|saved)\.ts$/;
+const protectedPaths = new Set([
+  'src/core/profileSpaces.ts',
+  'src/core/storage.ts',
+  'src/games/bonne-nuit-la-maison/index.ts',
+  'src/gl3d/fluidMeter.ts',
+  'src/gl3d/quality.ts',
+  'src/grids/game.ts',
+  'src/grids/progress.ts',
+  'src/opinions/draft.ts',
+  'src/pwa/library.ts',
+  'src/pwa/sw.js',
+  'src/pwa/update.ts',
+  'src/shell/account/storage.ts',
+  'src/shell/catalogue/place.ts',
+  'src/shell/catalogue/preferences.ts',
+  'src/shell/image.ts',
+  'src/shell/keptAge.ts',
+  'src/shell/language.ts',
+  'src/shell/learning/store.ts',
+  'src/shell/limits/limits.ts',
+  'src/shell/ratings/store.ts',
+  'src/shell/results/store.ts',
+  'src/shell/saved.ts',
+  'src/shell/sound/settings.ts',
+  'src/shell/viewStore.ts',
+  'src/tiles/game.ts',
+  'src/tiles/store.ts',
+  'src/voice/preferences.ts',
+  'src/voice/voice.ts',
+]);
+
+export function isProtectedSavedData(file) {
+  return protectedPaths.has(file) || gameStoragePath.test(file);
+}
 
 export function versionOf(value) {
   if (typeof value !== 'string' || !versionPattern.test(value)) throw new Error('Expected a version such as 0.2.176');
@@ -35,22 +69,40 @@ export function buildCommit(html) {
   return versions[0][1];
 }
 
-export function requireAgreement(target, current, changed, agreements) {
-  const files = [...new Set(changed.filter((file) => protectedPath.test(file)))].sort();
+export function requireAgreement(target, current, changed, agreements, olderGames) {
+  const files = [...new Set(changed.filter((file) => {
+    if (!isProtectedSavedData(file)) return false;
+    const game = /^src\/games\/([^/]+)\//.exec(file)?.[1];
+    return !olderGames || !game || olderGames.has(game);
+  }))].sort();
   if (!files.length) return null;
-  const matching = agreements.filter((entry) => entry.version === target && entry.comparedWith === current);
+  const exact = agreements.filter((entry) => entry.version === target && entry.comparedWith === current);
+  const matching = exact.length ? exact : agreements.filter((entry) =>
+    entry.back === true && entry.version === current && entry.comparedWith === target);
   const [entry] = matching;
+  const message = `A reviewed agreement for ${target} compared with ${current}`;
   if (matching.length !== 1 || typeof entry.who !== 'string' || !entry.who.trim() ||
       typeof entry.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(entry.date) ||
       !Number.isFinite(Date.parse(entry.date)) || new Date(entry.date).toISOString().slice(0, 10) !== entry.date ||
-      !Array.isArray(entry.files) || JSON.stringify([...entry.files].sort()) !== JSON.stringify(files)) {
-    throw new Error(`A reviewed agreement for ${target} compared with ${current} must name these files: ${files.join(', ')}`);
+      !Array.isArray(entry.files)) {
+    throw new Error(`${message} must name these files: ${files.join(', ')}`);
+  }
+  if (JSON.stringify([...entry.files].sort()) !== JSON.stringify(files)) {
+    const missing = files.filter((file) => !entry.files.includes(file));
+    const reason = missing.length ? `is missing: ${missing.join(', ')}` : `must name exactly: ${files.join(', ')}`;
+    throw new Error(`${message} ${reason}`);
   }
   return entry;
 }
 
 export function loadPolicy(name) {
   return JSON.parse(readFileSync(new URL(`./${name}.json`, import.meta.url), 'utf8'));
+}
+
+export function trialsFor(version) {
+  const trials = loadPolicy('trials')[versionOf(version)];
+  if (!Array.isArray(trials)) throw new Error(`v${version} needs an entry in scripts/deploy/trials.json (use [] for no extra trials)`);
+  return trials;
 }
 
 export function publicationUrl(value) {

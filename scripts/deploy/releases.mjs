@@ -26,10 +26,19 @@ export async function github(path) {
   return answer.json();
 }
 
-export async function publicFile(base, file) {
+export class PublicHttpError extends Error {
+  constructor(path, status) {
+    super(`${path} returned HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+export async function publicFile(base, file, signal) {
   const url = new URL(file.split('/').map(encodeURIComponent).join('/'), base);
-  const answer = await fetch(url, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20_000) });
-  if (!answer.ok) throw new Error(`${url.pathname} returned HTTP ${answer.status}`);
+  const timeout = AbortSignal.timeout(20_000);
+  const answer = await fetch(url, { redirect: 'error', cache: 'no-store',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  if (!answer.ok) throw new PublicHttpError(url.pathname, answer.status);
   return Buffer.from(await answer.arrayBuffer());
 }
 
@@ -92,16 +101,28 @@ export function releaseProvenance(bundle, filename, digest, version, commit) {
   return { identity, id, attempt };
 }
 
+export async function publishedProof(archive, manifest, commit, getRun, expectedRun) {
+  for (const proof of archive) {
+    if (expectedRun && proof.id !== expectedRun) continue;
+    if (!manifest.some((other) => other.id === proof.id && other.identity === proof.identity)) continue;
+    const run = await getRun(proof.id);
+    if (run.conclusion === 'success' && run.head_sha === commit &&
+        run.head_repository?.full_name === repository && run.name === 'Release' &&
+        run.path.split('@')[0] === releaseWorkflow) return proof;
+  }
+  return null;
+}
+
 async function verifyAttestations(assets, version, commit, directory, expectedRun) {
-  const available = new Map();
+  const available = [];
   for (const { path, bytes } of assets) {
     const name = path.split('/').at(-1);
     const digest = sha256(bytes);
     const { attestations } = await github(`/attestations/sha256:${digest}`);
-    const verified = new Map();
+    const verified = [];
     for (const { bundle } of attestations) {
       const provenance = releaseProvenance(bundle, name, digest, version, commit);
-      if (!provenance || (expectedRun && `${provenance.id}/${provenance.attempt}` !== expectedRun)) continue;
+      if (!provenance || (expectedRun && provenance.id !== expectedRun)) continue;
       const bundlePath = join(directory, `${name}.sigstore.json`);
       writeFileSync(bundlePath, JSON.stringify(bundle));
       try {
@@ -111,20 +132,15 @@ async function verifyAttestations(assets, version, commit, directory, expectedRu
         console.error(`Attestation refused for ${name}: ${String(error.stderr || error.message).trim().split('\n').at(-1)}`);
         continue;
       }
-      verified.set(`${provenance.id}/${provenance.attempt}`, provenance);
+      verified.push(provenance);
     }
-    available.set(name, verified);
+    available.push(verified);
   }
-  const [archive, manifest] = available.values();
-  for (const [key, proof] of archive) {
-    if (manifest.get(key)?.identity !== proof.identity) continue;
-    const run = await github(`/actions/runs/${proof.id}/attempts/${proof.attempt}`);
-    if (run.conclusion === 'success' && run.head_sha === commit &&
-        run.head_repository?.full_name === repository && run.name === 'Release' &&
-        run.path.split('@')[0] === releaseWorkflow) {
-      console.log(`Signed archive and manifest verified for ${version} (Release run ${proof.id}, attempt ${proof.attempt})`);
-      return proof;
-    }
+  const [archive, manifest] = available;
+  const proof = await publishedProof(archive, manifest, commit, (id) => github(`/actions/runs/${id}`), expectedRun);
+  if (proof) {
+    console.log(`Signed archive and manifest verified for ${version} (Release run ${proof.id})`);
+    return proof;
   }
   throw new Error(`No matching successful Release attests both files for ${version}`);
 }
@@ -150,8 +166,11 @@ export async function verifyRelease(version, output, { source, expectedRun } = {
   versionOf(version);
   const directory = join(output, version);
   mkdirSync(directory, { recursive: true });
-  const release = await github(`/releases/tags/v${version}`);
-  if (release.draft || release.tag_name !== `v${version}`) throw new Error(`v${version} is not published`);
+  const release = await github(`/releases/tags/v${version}`).catch((error) => {
+    if (error.message.endsWith('returned HTTP 404')) throw new Error(`v${version} is not published`);
+    throw error;
+  });
+  if (release.draft || !release.published_at || release.tag_name !== `v${version}`) throw new Error(`v${version} is not published`);
   const { sha: commit } = await github(`/commits/v${version}`);
   if (!commitHash.test(commit)) throw new Error(`Could not resolve v${version}`);
   const stem = `stp-games-${version}`;

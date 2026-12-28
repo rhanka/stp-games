@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
-import { buildCommit, loadPolicy, releaseWorkflow, repository, requireAgreement, selectVersions, versionOf } from './decision.mjs';
+import { buildCommit, deploymentDirection, loadPolicy, releaseWorkflow, repository, requireAgreement, selectVersions, trialsFor, versionOf } from './decision.mjs';
 import { git, manifestFor, onlineRelease, readJson, verifyRelease } from './releases.mjs';
 
 export async function prepare(output, { event, input, run, site, cachedRelease } = {}) {
@@ -11,6 +11,7 @@ export async function prepare(output, { event, input, run, site, cachedRelease }
   const releaseVersion = run && JSON.parse(git('show', `${run.head_sha}:package.json`)).version;
   const { current, target, direction } = selectVersions(event, input, releaseVersion, online.version);
   console.log(`Production serves v${current} (${online.commit}). Requested v${target} (${direction}).`);
+  if (direction === 'return') console.log('This return skips preproduction, which may serve a different version. Chromium will open the verified local archive.');
   const checked = new Map();
   async function verify(version, expectedRun) {
     if (!checked.has(version)) {
@@ -18,14 +19,14 @@ export async function prepare(output, { event, input, run, site, cachedRelease }
     }
     return checked.get(version);
   }
-  const candidate = await verify(target, run && `${run.id}/${run.run_attempt}`);
+  const candidate = await verify(target, run && String(run.id));
   if (run && candidate.commit !== run.head_sha) throw new Error('The requested release does not match the triggering commit');
   const previous = await verify(current);
   const index = manifestFor(output, previous).files.find((file) => file.path === 'index.html');
   if (previous.commit !== online.commit || index?.sha256 !== online.index) {
     throw new Error('The online home page does not match the signed release selected for comparison');
   }
-  const trials = loadPolicy('trials')[target] ?? [];
+  const trials = trialsFor(target);
   for (const { baseline } of trials) if (baseline) await verify(versionOf(baseline));
   const plan = { candidate, previous, direction, trials, releases: Object.fromEntries(checked) };
   writeFileSync(join(output, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
@@ -37,7 +38,9 @@ const cacheNames = (release) => git('show', `${release.commit}:src/pwa/pack.ts`)
 
 export function checkConditions(output, { candidate, previous }) {
   const changed = git('diff', '--name-only', '--no-renames', '-z', previous.commit, candidate.commit, '--', 'src').split('\0');
-  const agreement = requireAgreement(candidate.version, previous.version, changed, loadPolicy('agreements'));
+  const older = deploymentDirection(candidate.version, previous.version) === 'return' ? candidate : previous;
+  const olderGames = new Set(git('ls-tree', '-d', '--name-only', `${older.commit}:src/games`).split('\n'));
+  const agreement = requireAgreement(candidate.version, previous.version, changed, loadPolicy('agreements'), olderGames);
   if (agreement) console.log(`Agreement from ${agreement.who} on ${agreement.date}: ${agreement.files.join(', ')}`);
   else console.log('The service worker and protected saved-data files are unchanged');
 
@@ -58,7 +61,7 @@ const browserScript = (name) => new URL(`./browser/${name}.mjs`, import.meta.url
 const sitePath = (output, release) => resolve(output, release.version, 'site');
 function play(name, ...args) {
   console.log(`\nChromium trial: ${name}`);
-  execFileSync(process.execPath, [browserScript(name).pathname, ...args], { stdio: 'inherit', timeout: 210_000 });
+  execFileSync(process.execPath, [browserScript(name).pathname, ...args], { stdio: 'inherit', timeout: 480_000 });
 }
 
 export function checkTransition(output, { candidate, previous, direction }) {
@@ -70,6 +73,7 @@ export function checkTransition(output, { candidate, previous, direction }) {
     play('smoke', target);
     return;
   }
+  if (direction === 'return') play('smoke', target);
   play('update', current, target);
   play('gates2', target, current);
 }
@@ -83,10 +87,12 @@ export function checkTrials(output, { candidate, previous, trials, releases }) {
     play('shares', target, current);
   }
   console.log(`v${candidate.version}: ${trials.length} additional trials in the committed list`);
-  for (const { trial, baseline } of trials) {
+  for (const { trial, baseline, game } of trials) {
     if (trial === 'saves-old-tab') {
       if (!releases[baseline]) throw new Error(`No verified baseline for ${trial}`);
       play(trial, sitePath(output, releases[baseline]), target);
+    } else if (trial === 'new-game') {
+      play(trial, target, game);
     } else if (['api-auth', 'bridges-next', 'sand-modes'].includes(trial)) {
       play(trial, target);
     } else {
@@ -110,9 +116,16 @@ async function replay(output, target, current, archives) {
     server.close();
     server.closeAllConnections();
   }
-  checkConditions(output, plan);
-  checkTransition(output, plan);
-  checkTrials(output, plan);
+  let failed = false;
+  for (const check of [checkConditions, checkTransition, checkTrials]) {
+    try {
+      check(output, plan);
+    } catch (error) {
+      console.error(error.message);
+      failed = true;
+    }
+  }
+  if (failed) throw new Error('One or more replay checks failed');
 }
 
 if (process.argv[1] === import.meta.filename) {

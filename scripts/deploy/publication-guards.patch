@@ -42,15 +42,52 @@
      // Best-effort lock: refuse when a fresh lock is held; verify we own it after writing.
      lockToken = randomUUID();
      const lockKey = `${folder}/publish.lock.json`;
-@@ -667,13 +679,15 @@
-         await sleep(retryDelay);
+@@ -650,30 +662,37 @@
+     const publicBase = (opts.publicBaseUrl ?? `https://${site.host}`).replace(/\/+$/, '');
+     // The site changes some seconds later, when its server has verified the release or when
+     // its cache ends: a file that is not there yet is read again for up to 60 s.
+-    const read = (url) => readPublic(fetchFn, url, site.host, opts.resolveIp);
+-    const retryDelay = opts.readBackRetryMs ?? 1000;
+-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+-    for (const f of files) {
+-      const url = `${publicBase}/${f.path.split('/').map(rfc3986).join('/')}`;
+-      const deadline = Date.now() + (opts.readBackTimeoutMs ?? 60000);
+-      for (;;) {
+-        const wrong = await read(url).then((body) => (sha256(body) === f.sha256 ? null : 'mismatch'), (e) => e.message);
+-        if (!wrong) break;
+-        if (Date.now() >= deadline) {
+-          receipt.results = written.map((p) => ({ path: p, readBack: p === f.path ? 'mismatch' : 'ok' }));
+-          await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' }).catch(() => {});
+-          fail(`read-back ${wrong} for ${f.path}; the site says: ${await read(`${publicBase}/.release.json`).catch((e) => e.message)}`);
++    if (opts.readBack) {
++      await opts.readBack();
++    } else {
++      const read = (url) => readPublic(fetchFn, url, site.host, opts.resolveIp);
++      const retryDelay = opts.readBackRetryMs ?? 1000;
++      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++      for (const f of files) {
++        const url = `${publicBase}/${f.path.split('/').map(rfc3986).join('/')}`;
++        const deadline = Date.now() + (opts.readBackTimeoutMs ?? 60000);
++        for (;;) {
++          const wrong = await read(url).then((body) => (sha256(body) === f.sha256 ? null : 'mismatch'), (e) => e.message);
++          if (!wrong) break;
++          if (Date.now() >= deadline) {
++            receipt.results = written.map((p) => ({ path: p, readBack: p === f.path ? 'mismatch' : 'ok' }));
++            await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' }).catch(() => {});
++            fail(`read-back ${wrong} for ${f.path}; the site says: ${await read(`${publicBase}/.release.json`).catch((e) => e.message)}`);
++          }
++          await sleep(retryDelay);
+         }
+-        await sleep(retryDelay);
        }
      }
-+    await opts.afterReadBack?.();
      await assertStillLocked('at the final read-back');
      receipt.ok = true;
      receipt.results = files.map((f) => ({ path: f.path, readBack: 'ok' }));
-     await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' });
+-    await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' });
++    await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), {
++      contentType: 'application/json', cacheControl: 'no-store', acl: opts.publicReceipt ? 'public-read' : undefined,
++    });
 +    completed = true;
      return receipt;
    } finally {

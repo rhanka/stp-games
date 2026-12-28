@@ -26,5 +26,51 @@
     "files": ["src/shell/results/store.ts", "src/shell/saved.ts"],
     "who": "Sentropic",
     "date": "2026-12-27"
+  },
+  {
+    "version": "0.2.181",
+    "comparedWith": "0.2.180",
+    "files": ["src/voice/preferences.ts"],
+    "who": "Sentropic",
+    "date": "2026-12-27"
+  },
+  {
+    "version": "0.2.183",
+    "comparedWith": "0.2.182",
+    "files": [
+      "src/core/profileSpaces.ts",
+      "src/core/storage.ts",
+      "src/games/bonne-nuit-la-maison/index.ts",
+      "src/games/cube/store.ts",
+      "src/games/degringolade/memory.ts",
+      "src/games/echecs/store.ts",
+      "src/games/ecris-et-hop/memory.ts",
+      "src/games/petit-saut/progress.ts",
+      "src/games/poudre-d-escampette/progress.ts",
+      "src/gl3d/quality.ts",
+      "src/grids/game.ts",
+      "src/grids/progress.ts",
+      "src/opinions/draft.ts",
+      "src/pwa/update.ts",
+      "src/shell/account/storage.ts",
+      "src/shell/catalogue/place.ts",
+      "src/shell/catalogue/preferences.ts",
+      "src/shell/image.ts",
+      "src/shell/keptAge.ts",
+      "src/shell/language.ts",
+      "src/shell/learning/store.ts",
+      "src/shell/limits/limits.ts",
+      "src/shell/ratings/store.ts",
+      "src/shell/results/store.ts",
+      "src/shell/saved.ts",
+      "src/shell/sound/settings.ts",
+      "src/shell/viewStore.ts",
+      "src/tiles/game.ts",
+      "src/tiles/store.ts",
+      "src/voice/preferences.ts",
+      "src/voice/voice.ts"
+    ],
+    "who": "Sentropic",
+    "date": "2026-12-27"
   }
 ]
