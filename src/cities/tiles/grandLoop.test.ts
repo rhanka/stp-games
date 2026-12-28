@@ -4,7 +4,7 @@ import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { edgeAt } from '../../games/degringolade/track';
 import { loopPosition, positionOn, sectionWidths, selectRadius, type Alignment } from './grandLoop';
 import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
-import { surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
+import { EDGE_SLOPE, surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
 import { distance, offset } from './plan';
 import { pilotAddresses } from './stream';
 import { readTile, tileKey } from './tile';
@@ -69,8 +69,10 @@ describe('Paris Grand Loop', () => {
     const route = audit.routes.find(({ id }) => id === audit.recommended) as unknown as GrandRoad;
     const tiles = pilotAddresses.map((address) => readTile(
       JSON.parse(readFileSync('debug/city-data/' + tileKey(address) + '.json', 'utf8')), address));
-    const { metres, section } = surveyedRoad(tiles, route);
+    const { metres, section, closures } = surveyedRoad(tiles, route);
     expect(metres.map((row) => row.map((d) => Math.round(d * 1000) / 1000 || 0))).toEqual(audit.driving.metres);
+    expect(closures).toEqual(audit.driving.closures);
+    expect(closures.length).toBeGreaterThan(10);
     const radii = route.alignment.flatMap((piece) => {
       if (!piece.arc) return [];
       const middle = piece.from + piece.length / 2;
@@ -85,6 +87,8 @@ describe('Paris Grand Loop', () => {
       const next = metres[(i + 1) % metres.length];
       expect(Math.hypot(next[0] - x, next[1] - z), 'metre ' + i).toBeCloseTo(1, 2);
       expect(left + right, 'two-width clearance at metre ' + i).toBeGreaterThan(8.55);
+      expect(Math.max(left, right), 'junction edge at metre ' + i).toBeLessThan(12);
+      expect(Math.max(Math.abs(left - next[2]), Math.abs(right - next[3]))).toBeLessThanOrEqual(EDGE_SLOPE + 1e-9);
     }
     for (let station = 0; station < route.length; station += 0.5) {
       const { point, way } = loopPosition(route, station);

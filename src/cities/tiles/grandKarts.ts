@@ -16,9 +16,10 @@ export function drawPilotKart(scene: Renderer3D, kart: Pick<Kart, 'kart' | 'pilo
   }
 }
 
-export function drawGrid(scene: Renderer3D, track: Track, karts: readonly Kart[], spins: readonly number[]) {
+export function drawGrid(scene: Renderer3D, track: Track, karts: readonly Kart[], spins: readonly number[], cuts?: ReadonlySet<number>) {
   const p = { x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 };
   for (const [i, kart] of karts.entries()) {
+    if (cuts?.has(i)) continue;
     placeAt(p, track, kart.s, kart.d, kart.y);
     const steer = Math.max(-0.42, Math.min(0.42, 13 * (kart.curve - read(track.bend, kart.s))));
     const yaw = Math.atan2(-p.wayX, -p.wayZ) - Math.atan2(kart.vd, Math.max(5, kart.vs)) - kart.slide * 0.32;

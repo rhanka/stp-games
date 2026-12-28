@@ -68,9 +68,9 @@ rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk node scripts/cities/p
 
 The debug race uses Normal handling, three laps, one keyboard seat and seven rivals. It starts 42 m along the surveyed centreline, which keeps all eight grid slots on Boulevard des Italiens. The rivals choose lanes and anticipate braking from the road geometry, then send ordinary steer and drift commands to the game. The trial uses a clear course with kerbs as the street hazard. The rough-ground slowdown starts when the kart centre is within 0.85 m of a kerb. The standard recovery handles stalled karts.
 
-The audit’s `driving.metres` table gives centre coordinates, kerb distances on each side, and the corresponding offset and station on the earlier racing line. It measures cross-sections against the same IGN carriageway ribbons and footprint polygons used for the city scene. Branching roads can open the measured section at a junction. The reference follows the middle of the through carriageway and eases onto the fitted 17 m arcs at the tight junctions. The geometry is resampled at one-metre intervals along the driving centre.
+The audit’s `driving.metres` table gives centre coordinates, race edges on each side, and the corresponding offset and station on the earlier racing line. The surveyed cross-sections use the same IGN carriageway ribbons and footprint polygons as the city scene. The reference follows the middle of the through carriageway and eases onto the fitted 17 m arcs at the tight junctions. The driving centre is resampled at one-metre intervals.
 
-The 1,750 m driving centre ran 24 seeds with eight rivals and no renderer. All 192 karts finished and completed 576 timed laps. Laps ranged from 43.65 to 52.13 seconds, with a 46.17 s median and 50.48 s p95. The last finisher took 156.38 s from green. A separate race with slot five steered by scripted player commands finished all eight karts. Slot five finished in 129.17 s.
+In the first trial, the 1,750 m driving centre ran 24 seeds with eight rivals and no renderer. All 192 karts finished and completed 576 timed laps. Laps ranged from 43.65 to 52.13 seconds, with a 46.17 s median and 50.48 s p95. The last finisher took 156.38 s from green. A separate race with slot five steered by scripted player commands finished all eight karts. Slot five finished in 129.17 s.
 
 The races recorded 5,172 pair contact episodes, with a new episode after 0.12 s apart. The game emitted zero bump events. No kart spent a full second below 7 m/s after launch or needed recovery. There were 1,453 runs into the kerb slowdown zone and four kart-centre exits at Richelieu–Drouot, reaching at most 0.137 m past the measured edge.
 
@@ -95,3 +95,26 @@ rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk bash -c '
   rtk node scripts/cities/paris-drive-review.mjs films
 '
 ```
+
+## Second driving trial
+
+The race edges stay inside the measured through carriageway and change by at most 0.38 m per metre. Thirty-six junction mouths have green iron rails with stone feet and amber markers. The ten full-race steering patterns went from a maximum 12.659 m sideways step to 0.565 m, below the 0.915 m one-tick distance at the player’s full boost target.
+
+The 24 seeded three-lap races finished all 192 karts with zero centre exits or recoveries. The median lap was 48.13 s. The pack averaged 15.1 pair contact episodes per lap, with a 0.12 s break defining a new episode. Nearby light contacts trigger a short tap and amber sparks in the debug trial.
+
+The camera probe counted karts in the line to the fifth starter's chassis over 208,332 ticks from green to that kart’s finish. The revised lanes alone put a kart on that line for 1.58% of ticks, with a longest run of 1.88 s. The rendered cutaways left zero obstructed ticks. This is a simulation sightline measurement.
+
+Short façade segments continue the bay rhythm through the four reported stretches. The Garnier stage house has cornices and blind arches. The curved Richelieu–Drouot frontage has recessed windows. All 88 settled poses in High and Light keep detailed streets beneath the kart and 40 m ahead, with all visible building cells within 80 m retained under the two budgets.
+
+The second set of stills, 24-second films, and capture manifests are in `tmp/city-tiles/paris-drive-2`. Both films follow the fifth starter with the same seed at 1280×720 and 20 fps. All six published fingerprints detected a +0.25 m rough-threshold mutation. The city suite with one complete trial race ran in 14.15 s, and all 557 production files matched the starting commit byte for byte.
+
+### Player transfer estimates
+
+The 35 district tiles cost 327.6 kB in one compact JSON gzip at level 6, or 324.7 kB at level 9. Individually compressed files cost 346.8 kB at level 9. The driving table with the closure ranges costs 29.9 kB separately. The level 9 district plus driving data totals 354.5 kB before request headers or code.
+
+| Proposed payload | Measured gzip estimate including driving data | Trade-off |
+| --- | ---: | --- |
+| Keep surveyed records intersecting a 100 m lap corridor and keep monuments | 88.1 kB | Less scenery beyond the corridor. |
+| Keep surveyed records within 45 m and add a full-district background | 123.6 kB | The background uses two-metre boxes and axes. |
+
+These are in-memory size estimates. The filters sampled the driving centre every 4 m with a 2 m margin and retained qualifying whole features. The second estimate sums a 39.7 kB detailed corridor, a 54.0 kB district envelope and the 29.9 kB driving table. Packaging and integration await the owner’s visual approval.

@@ -111,6 +111,7 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
         const normal: V = [-dz * side, 0, dx * side];
         m.use('matte');
         m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
+        if (detail === 1) return;
         const rim: Point = [dz * side, -dx * side];
         flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.15), offset(a, rim, 0.15)], bounds));
         if (asphaltFace) flat(m, gutter, ASPHALT + 0.001, gutterStrip(a, b, side, asphaltFace));

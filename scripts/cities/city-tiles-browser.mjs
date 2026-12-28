@@ -6,7 +6,6 @@ import { createServer } from 'vite';
 
 export const work = 'tmp/city-tiles';
 export const viewport = { width: 1120, height: 700 };
-const base = 'http://127.0.0.1:4186/debug/city-tiles.html';
 const software = /swiftshader|llvmpipe|softpipe|software|lavapipe/i;
 
 export function diskCheck() {
@@ -31,9 +30,11 @@ function hardwareDevice() {
 
 export async function withPilot(run, size = viewport, initial = '') {
   diskCheck();
-  const server = await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'runner', logLevel: 'error' });
+  const server = await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'runner', logLevel: 'error', server: { port: 0 } });
   await server.listen();
   try {
+    const { port } = server.httpServer.address();
+    const base = 'http://127.0.0.1:' + port + '/debug/city-tiles.html';
     const modes = hardwareDevice() ? ['vulkan', 'gl', 'swiftshader'] : ['swiftshader'];
     let lastError;
     for (const mode of modes) {

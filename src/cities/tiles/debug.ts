@@ -11,16 +11,19 @@ import { placeAt, type Place } from '../../games/degringolade/track';
 import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import rawGrandLoop from '../../../debug/city-data/paris-grand-loop.json?raw';
+import { barrierPanels } from './grandBarriers';
+import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
+import { GrandContacts, contactSound, sparkCost } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
 import { advanceGrandRace, grandDrivers, GRAND_PLAYER, installGrandRace, newGrandRace } from './grandRace';
-import type { RoadMetre } from './grandRoad';
+import type { Closure, RoadMetre } from './grandRoad';
 import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { offset } from './plan';
 import { TileRenderer } from './renderer';
-import { PlainTileSource, TileStream, VIEWS, type Quality } from './stream';
+import { PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
 import { ASPHALT, at, PAVEMENT } from './streets';
 
 const canvas = document.querySelector('canvas')!;
@@ -42,8 +45,6 @@ const initial = [2.33316, 48.86865, 343, -1] as const;
 const query = new URLSearchParams(location.search);
 const recording = query.get('record') === '1';
 const gl = canvas.getContext('webgl2', { depth: true, antialias: true, alpha: false, preserveDrawingBuffer: recording });
-const CHASE_BACK = 6.8;
-const CHASE_UP = 2.5;
 
 const previewKart = { kart: 'lame', pilot: 'nox' } as const;
 const player = GRAND_PLAYER;
@@ -120,10 +121,14 @@ function start(gl: WebGL2RenderingContext) {
   const slots = new Map<string, number>();
   const audit = JSON.parse(rawAudit) as RouteAudit;
   const overlay = kartModel(audit.flags);
-  const grandAudit = JSON.parse(rawGrandLoop) as { recommended: string; routes: GrandRoute[]; driving: { metres: RoadMetre[] } };
+  const grandAudit = JSON.parse(rawGrandLoop) as { recommended: string; routes: GrandRoute[];
+    driving: { metres: RoadMetre[]; closures: Closure[] } };
   const grandRoute = grandAudit.routes.find(({ id }) => id === grandAudit.recommended)!;
   const lapStreets = new Set(grandRoute.sourceRoads.map(({ street }) => street));
-  const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)), undefined, lapStreets);
+  const source = new PlainTileSource(new URL('./city-data/', location.href));
+  const streetStream = new TileStream(source, undefined, lapStreets);
+  const raceStream = new TileStream(source, undefined, lapStreets, barrierPanels(grandAudit.driving.metres, grandAudit.driving.closures));
+  let stream = streetStream;
   const grandLine = grandModel(grandRoute);
   const preview = new Scene(init);
   preview.begin(views, looks.day);
@@ -133,29 +138,29 @@ function start(gl: WebGL2RenderingContext) {
   const spins = new Array<number>(8).fill(0);
   preview.begin(views, looks.day);
   drawGrid(preview, trial.track, newGrandRace(1).karts, spins);
-  const gridCost = preview.stats();
+  const grid = preview.stats();
+  const gridCost = { triangles: grid.triangles + sparkCost.triangles, drawCalls: grid.drawCalls + sparkCost.drawCalls };
   let race: Race | undefined;
   let driver = grandDrivers(trial.track, trial.line, 1);
   let wheel = createWheel();
   let demo = false, running = false, accumulator = 0;
-  let replayPan = 0, replayFov = 59, manualFrames = false;
-  const racePosition: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 };
-  const aheadPosition = { ...racePosition };
+  let replayPan = 0, replayFov = 59, replayPitch = 6, manualFrames = false;
+  const raceChase = new GrandChase();
+  const racePosition = raceChase.player;
+  const aheadPosition: Place = { ...racePosition };
+  const contacts = new GrandContacts();
+  const raceContact = (a: number, b: number) => contacts.touch(race!, trial.track, a, b, recording);
   const raceInput = new Map<string, 'left' | 'right' | 'primary' | 'secondary'>([
     ['a', 'left'], ['arrowleft', 'left'], ['d', 'right'], ['arrowright', 'right'],
     ['shift', 'primary'], [' ', 'primary'], ['e', 'secondary'],
   ]);
   const held = new Set<string>();
-  let chase: { point: Point; yaw: number; ground: number; fov: number } | undefined;
+  let chase: { point: Point; ahead: Point; yaw: number; ground: number; fov: number } | undefined;
   const raceCamera = (dt: number) => {
-    const me = race!.karts[player];
-    placeAt(racePosition, trial.track, me.s, me.d, me.y);
-    placeAt(aheadPosition, trial.track, me.s + 5 + me.vs * 0.18, me.d * 0.88);
-    const target = Math.atan2(racePosition.x - aheadPosition.x, racePosition.z - aheadPosition.z);
-    const difference = Math.atan2(Math.sin(target - camera.yaw), Math.cos(target - camera.yaw));
-    camera.yaw += difference * (1 - Math.exp(-dt * 8));
-    camera.x = racePosition.x + CHASE_BACK * Math.sin(camera.yaw);
-    camera.z = racePosition.z + CHASE_BACK * Math.cos(camera.yaw);
+    raceChase.follow(trial.track, race!.karts, dt);
+    camera.yaw = raceChase.yaw;
+    camera.x = raceChase.x;
+    camera.z = raceChase.z;
     camera.pitch = 6 * radians;
   };
   const startRace = (seed = 1, replay = false) => {
@@ -165,6 +170,8 @@ function start(gl: WebGL2RenderingContext) {
     running = false;
     accumulator = 0;
     spins.fill(0);
+    contacts.reset();
+    raceChase.cuts.clear();
     wheel = createWheel();
     keys.clear();
     held.clear();
@@ -187,7 +194,7 @@ function start(gl: WebGL2RenderingContext) {
     instructions.textContent = 'WASD or arrow keys to move · drag to look';
     raceButton.textContent = 'Race Grands Boulevards';
   };
-  raceButton.addEventListener('click', () => { startRace(param('seed', 1)); raceButton.blur(); });
+  raceButton.addEventListener('click', () => { contacts.listen(); startRace(param('seed', 1)); raceButton.blur(); });
   mode.addEventListener('change', leaveRace);
   grand.checked = query.get('grand') === '1';
   grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; });
@@ -196,7 +203,7 @@ function start(gl: WebGL2RenderingContext) {
     const { point, way } = loopPosition(grandRoute, metres);
     const yaw = Math.atan2(-way[0], -way[1]);
     const ground = grandLine.outside((metres % grandRoute.length + grandRoute.length) % grandRoute.length) ? PAVEMENT : ASPHALT;
-    chase = { point, yaw, ground, fov };
+    chase = { point, ahead: loopPosition(grandRoute, metres + STREET_LOOKAHEAD).point, yaw, ground, fov };
     grand.checked = true;
     [camera.x, camera.z] = offset(point, way, -CHASE_BACK);
     camera.yaw = yaw + pan * radians;
@@ -236,6 +243,7 @@ function start(gl: WebGL2RenderingContext) {
       if (key === 'escape') { leaveRace(); return; }
       const action = raceInput.get(key);
       if (action) {
+        if (!event.repeat && !recording) contacts.listen();
         if (!held.has(key)) wheel.input({ type: 'action', action, phase: 'down' });
         held.add(key);
         event.preventDefault();
@@ -274,7 +282,8 @@ function start(gl: WebGL2RenderingContext) {
 
   let last = 0, lastHud = -Infinity;
   let ready = false;
-  let coverage: { visible: number; missing: number; nearStreet?: string } = { visible: 0, missing: 0 };
+  let coverage: Pick<ReturnType<TileStream['update']>, 'visible' | 'missing' | 'nearStreet' | 'aheadStreet' | 'droppedNearBuildings'> =
+    { visible: 0, missing: 0, nearStreet: undefined, aheadStreet: undefined, droppedNearBuildings: 0 };
   const stats = () => {
     const counts = scene.stats();
     return { ...counts, drawCalls: counts.drawCalls + 1, triangles: counts.triangles + 1 }; // Fullscreen backdrop
@@ -321,7 +330,7 @@ function start(gl: WebGL2RenderingContext) {
   };
   function tickRace(ticks: number) {
     for (let i = 0; race && i < ticks && !isOver(race); i++) {
-      advanceGrandRace(race, driver, demo ? null : wheel.step(race.karts[player].slide));
+      advanceGrandRace(race, driver, demo ? null : wheel.step(race.karts[player].slide), raceContact);
       race.karts.forEach((kart, seat) => { spins[seat] -= kart.vs * DT / 0.38; });
       raceCamera(DT);
     }
@@ -346,14 +355,16 @@ function start(gl: WebGL2RenderingContext) {
     const yaw = camera.yaw + (race ? replayPan * radians : 0);
     perspective(eye.projection, fov * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
-      camera.z, yaw, camera.pitch, 0);
+      camera.z, yaw, race ? replayPitch * radians : camera.pitch, 0);
     const overlays = [kart.checked && overlay, grand.checked && grandLine.model];
     const extras = race ? gridCost : chase ? kartCost : { triangles: 0, drawCalls: 0 };
+    stream = race ? raceStream : streetStream;
+    if (race) placeAt(aheadPosition, trial.track, race.karts[player].s + STREET_LOOKAHEAD);
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
       wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme, {
       triangles: overlays.reduce((sum, model) => sum + (model ? model.indices.length / 3 : 0), extras.triangles),
       drawCalls: overlays.filter(Boolean).length + extras.drawCalls,
-    }, race ? [racePosition.x, racePosition.z] : chase?.point);
+    }, race ? [racePosition.x, racePosition.z] : chase?.point, race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());
@@ -370,7 +381,10 @@ function start(gl: WebGL2RenderingContext) {
       for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
       if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
       if (grand.checked) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
-      if (race) drawGrid(s, trial.track, race.karts, spins);
+      if (race) {
+        drawGrid(s, trial.track, race.karts, spins, raceChase.cuts);
+        contacts.draw(s, race.time);
+      }
       else if (chase) {
         s.push();
         s.translate(chase.point[0], chase.ground, chase.point[1]);
@@ -392,7 +406,8 @@ function start(gl: WebGL2RenderingContext) {
       }
     }
     ready = view.ready;
-    coverage = { visible: view.visible, missing: view.missing, nearStreet: view.nearStreet };
+    const { visible, missing, nearStreet, aheadStreet, droppedNearBuildings } = view;
+    coverage = { visible, missing, nearStreet, aheadStreet, droppedNearBuildings };
     if (race) {
       const me = race.karts[player];
       raceLap.textContent = 'Lap ' + lapOf(race, me) + ' / ' + race.laps;
@@ -435,6 +450,7 @@ function start(gl: WebGL2RenderingContext) {
   if (query.get('race') === '1') startRace(param('seed', 1), recording);
   Object.assign(window, { cityTiles: { jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     raceState: () => race && { time: race.time, player, station: trial.racingStation(race.karts[player].s),
+      cuts: [...raceChase.cuts],
       karts: race.karts.map(({ s, d, vs, curve, finish }) => ({ s, d, vs, curve, finish })) },
     advanceReplay: recording ? (ticks: number, draw = true) => {
       tickRace(ticks);
@@ -442,7 +458,25 @@ function start(gl: WebGL2RenderingContext) {
       if (draw) paint(performance.now(), 0);
     } : undefined,
     manualReplay: recording ? () => { manualFrames = true; } : undefined,
-    frameReplay: recording ? (pan: number, fov: number) => { replayPan = pan; replayFov = fov; ready = false; } : undefined,
+    replayAudio: recording ? async (from: number, duration: number) => {
+      const rate = 24_000;
+      const audio = new OfflineAudioContext(1, Math.round(duration * rate), rate);
+      for (const { time, gain } of contacts.buffer) {
+        if (time >= from && time < from + duration) contactSound(audio, time - from, gain);
+      }
+      const data = (await audio.startRendering()).getChannelData(0);
+      const pcm = Int16Array.from(data, (sample) => Math.round(limit(sample, -1, 1) * 32767));
+      const bytes = new Uint8Array(pcm.buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return { rate, pcm: btoa(binary), cues: contacts.buffer.length };
+    } : undefined,
+    frameReplay: recording ? (pan: number, fov: number, pitch = 6) => {
+      replayPan = pan;
+      replayFov = fov;
+      replayPitch = pitch;
+      ready = false;
+    } : undefined,
     timings: () => ({ frames: [...frameTimes], submit: [...submitTimes], gpu: [...gpuTimes],
       fetch: [...stream.loads], mesh: [...stream.bakes], ...stream.memory() }),
     resetTimings: () => {

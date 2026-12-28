@@ -54,21 +54,33 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
     const edge = (side: number) =>
       Math.min(edgeAt(track, s, side), edgeAt(track, s + look, side), edgeAt(track, s + look + speed * 0.23, side));
     const low = -edge(-1) + 1.42, high = edge(1) - 1.42;
-    // Keep two lanes through the narrow streets and spare their full width at junctions.
-    const middle = clamp(read(line, s + look) * 0.24, low + 1.48, high - 1.48);
-    const favoured = middle + lane * (1.46 + 0.16 * Math.sin(s / 80 + seat + seed));
-    let wanted = clamp(favoured, low + 0.25, high - 0.25);
+    // Fan out on boulevards and tuck in when the narrower road requires it.
+    const spacing = Math.min(1.95, (high - low) / 2 - 0.2);
+    const middle = clamp(read(line, s + look) * 0.24, low + spacing, high - spacing);
+    const keepIn = (d: number) => clamp(d, low + 0.15, high - 0.15);
+    const me = race.karts[GRAND_PLAYER];
+    const cameraLane = me.d - clamp(me.vd * 0.16, -1, 1);
+    const inChase = seat !== GRAND_PLAYER && me.s - s > 1.5 && me.s - s < 15;
+    let wanted = keepIn(middle + lane * spacing);
+    if (inChase && Math.abs(wanted - cameraLane) < 2.4) {
+      const left = keepIn(Math.min(wanted, cameraLane - 2.4));
+      const right = keepIn(Math.max(wanted, cameraLane + 2.4));
+      wanted = Math.abs(left - cameraLane) >= Math.abs(right - cameraLane) ? left : right;
+    }
     let follow = Infinity;
     for (const other of race.karts) {
-      const gap = other.s - s, across = Math.abs(other.d - d);
-      if (other === kart || other.finish !== null || gap < -2.5 || gap > 25) continue;
-      if (gap < 13 && Math.abs(other.d - wanted) < 2.15) {
-        const alternate = clamp(middle - lane * 1.58, low + 0.25, high - 0.25);
-        if (Math.abs(alternate - other.d) > 2.45 && race.karts.every((k) =>
-          k === kart || Math.abs(k.s - s - 3) >= 8 || Math.abs(k.d - alternate) >= 2.15)) wanted = alternate;
+      const gap = other.s - s;
+      if (other === kart || other.finish !== null || gap < -4 || gap > 30) continue;
+      const predicted = other.d + clamp(other.vd * 0.22, -1.2, 1.2);
+      if (gap < 16 && Math.abs(predicted - wanted) < 2.65) {
+        const alternate = keepIn(middle - Math.sign(wanted - middle) * spacing);
+        if (Math.abs(alternate - predicted) > 2.75 && (!inChase || Math.abs(alternate - cameraLane) >= 2.4) &&
+            race.karts.every((k) => k === kart || Math.abs(k.s - s - 3) >= 9 || Math.abs(k.d - alternate) >= 2.65)) wanted = alternate;
       }
-      if (gap > 0 && across < 2.05 && Math.abs(other.d - wanted) < 2.05) {
-        follow = Math.min(follow, other.vs + Math.max(-10, (gap - 4.1) * 1.15));
+      const across = Math.min(Math.abs(predicted - wanted), Math.abs(other.d - d));
+      if (gap > 0 && across < 2.65) {
+        const buffer = inChase && other === me && Math.abs(wanted - cameraLane) < 2.4 ? 11 : 6.8;
+        follow = Math.min(follow, other.vs + Math.max(-12, (gap - buffer) * 1.34));
       }
     }
     const pace = Math.min((0.87 + ((seed * 29 + seat * 17) % 31) / 200), read(limit, s + speed * 0.33) / top(kart), follow / top(kart));

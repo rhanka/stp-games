@@ -1,9 +1,10 @@
 import type { Model } from '../engine';
 import type { Theme } from '../theme';
+import type { BarrierPanel } from './grandBarriers';
 import { contains, PILOT_BOX, PILOT_ZOOM, type Address, type Bounds, type Point } from './grid';
 import { boundsOf, distance, expand } from './plan';
-import { cellsOf, joinModels, tileModel, type Cell } from './model';
-import type { Detail } from './streets';
+import { cellsOf, frontageModels, joinModels, streetModel, type Cell } from './model';
+import { streetsOf, type Detail } from './streets';
 import { readTile, tileKey, toWorld, worldBounds, type Tile } from './tile';
 
 export type Quality = 'high' | 'medium' | 'low';
@@ -23,6 +24,8 @@ export const VIEWS = {
 const PRELOAD = 84;
 const SIDE_WARM = 155;
 export const MAX_CALLS = 15;
+export const STREET_LOOKAHEAD = 40;
+export const BUILDING_RESERVE = 80;
 const GROUND_AND_SKY = { triangles: 13, drawCalls: 2 };
 type RenderCost = typeof GROUND_AND_SKY;
 const NO_EXTRAS: RenderCost = { triangles: 0, drawCalls: 0 };
@@ -108,35 +111,39 @@ export class TileStream {
   private lastFailure = '';
   readonly loads: number[] = [];
   readonly bakes: number[] = [];
-  constructor(private readonly source: TileSource, addresses = pilotAddresses, private readonly lapStreets?: ReadonlySet<string>) {
+  constructor(private readonly source: TileSource, addresses = pilotAddresses, private readonly lapStreets?: ReadonlySet<string>,
+    private readonly barriers?: readonly BarrierPanel[]) {
     this.entries = addresses.map((address) => ({
       address, key: tileKey(address), ground: worldBounds(address), distance: Infinity, visible: false, warm: false,
     }));
   }
 
-  update(eye: Eye, quality: Quality, theme: Theme, extras = NO_EXTRAS, kart?: Point) {
+  update(eye: Eye, quality: Quality, theme: Theme, extras = NO_EXTRAS, kart?: Point, aheadOnLap?: Point) {
     const { reach, near, detail, budget } = VIEWS[quality];
     const point: Point = kart ?? [eye.x, eye.z];
     if (!this.focus || distance(this.focus, point) >= 24) this.focus = point;
     const focus = this.focus;
     const ahead = { ...eye, wide: eye.wide + 0.58 };
+    const front = kart && (aheadOnLap ?? [kart[0] + eye.lookX * STREET_LOOKAHEAD, kart[1] + eye.lookZ * STREET_LOOKAHEAD]);
+    const underKart = kart && this.entries.find(({ ground }) => contains(kart, ground));
+    const inFront = front && this.entries.find(({ ground }) => contains(front, ground));
+    const reserved = new Set([underKart, inFront].filter((entry): entry is Entry => !!entry));
     for (const entry of this.entries) {
       const bounds = entry.bounds ?? entry.ground;
       const view = visibility(bounds, eye);
       const approach = visibility(entry.bounds ?? expand(entry.ground, UNKNOWN_OVERHANG), ahead);
       entry.distance = view.distance;
-      entry.visible = view.visible && view.distance < reach;
+      entry.visible = reserved.has(entry) || view.visible && view.distance < reach;
       entry.warm = entry.visible || view.distance < SIDE_WARM || (approach.visible && approach.distance < reach + PRELOAD);
       if (approach.distance > reach + PRELOAD * 2) {
         entry.tile = undefined;
         entry.base = undefined;
       }
-      if (entry.distance > near + 65) entry.detail = undefined;
+      if (!reserved.has(entry) && entry.distance > near + 65) entry.detail = undefined;
     }
     const wanted = this.entries.filter((entry) => entry.warm).sort((a, b) => a.distance - b.distance);
     const visible = wanted.filter(({ visible }) => visible);
-    const underKart = kart && visible.find(({ ground }) => contains(kart, ground));
-    const priority = [...(underKart ? [underKart] : []), ...visible.filter((entry) => entry !== underKart), ...wanted.filter(({ visible }) => !visible)];
+    const priority = [...reserved, ...visible.filter((entry) => !reserved.has(entry)), ...wanted.filter(({ visible }) => !visible)];
     for (const entry of priority) {
       if (this.reading >= 2) break;
       if (!entry.tile && !entry.loading && (entry.retry ?? 0) <= performance.now()) this.load(entry);
@@ -144,53 +151,67 @@ export class TileStream {
 
     const current = (entry: Entry) => entry.detail?.theme === theme.id && entry.detail.level === detail &&
       distance(entry.detail.focus, focus) < 1;
-    const richer = priority.find((entry) => entry.tile && entry.distance < near && !current(entry));
+    const richer = priority.find((entry) => entry.tile && (reserved.has(entry) || entry.distance < near) && !current(entry));
     const fresh = (entry: Entry) => !!entry.base && entry.baseTheme === theme.id;
     const missing = priority.find((entry) => entry.tile && !fresh(entry));
-    if (richer && richer === underKart && fresh(richer)) {
-      richer.detail = { theme: theme.id, level: detail, focus, ...this.bake(richer.tile!, theme, detail, focus) };
+    if (richer && (!missing || reserved.has(richer) && fresh(richer))) {
+      const retained = richer.detail?.theme === theme.id && richer.detail.level === detail ? richer.detail.streets : undefined;
+      richer.detail = { theme: theme.id, level: detail, focus, ...this.bake(richer.tile!, theme, detail, focus, retained) };
     } else if (missing) {
       missing.base = this.bake(missing.tile!, theme, 0);
       missing.baseTheme = theme.id;
-    } else if (richer) {
-      richer.detail = { theme: theme.id, level: detail, focus, ...this.bake(richer.tile!, theme, detail, focus) };
     }
 
-    const partsOf = (cells: readonly Cell[]) => cells.filter(({ bounds }) => {
+    const partsOf = (cells: readonly Cell[], keep?: Point) => cells.filter(({ bounds }) => {
+      if (keep && contains(keep, expand(bounds, 3))) return true;
       const view = visibility(bounds, eye);
       return view.visible && view.distance < reach;
     });
     const count = (parts: readonly Cell[]) => parts.reduce((sum, { model }) => sum + model.indices.length / 3, 0);
     const usable = (entry: Entry) => entry.detail && entry.detail.theme === entry.baseTheme &&
-      entry.detail.level <= detail && entry.distance <= near + 35 ? entry.detail : undefined;
-    const protectedDetail = underKart && usable(underKart);
-    const streetParts = (mesh: TileMesh) => [...partsOf(mesh.streets), ...partsOf(mesh.fixtures)];
-    const protectedCells = protectedDetail ? new Set([...partsOf(protectedDetail.streets), ...partsOf(protectedDetail.fixtures)
-      .filter(({ bounds }) => contains(point, expand(bounds, near)))]) : new Set<Cell>();
+      entry.detail.level <= detail && (reserved.has(entry) || entry.distance <= near + 35) ? entry.detail : undefined;
+    const streetParts = (mesh: TileMesh, keep?: Point) => [...partsOf(mesh.streets, keep), ...partsOf(mesh.fixtures)];
+    const protectedCells = new Set<Cell>();
+    const nearBuildings = new Set<Cell>();
+    const nearbyFixtures = new Set<Cell>();
     const chosen = visible.flatMap((entry) => {
       if (!entry.base) return [];
-      const protectedStreet = entry === underKart && protectedDetail;
-      return [{ entry, parts: [...streetParts(protectedStreet || entry.base), ...partsOf(entry.base.buildings)] }];
+      const detail = reserved.has(entry) && usable(entry);
+      const keep = entry === inFront ? front : undefined;
+      if (detail) {
+        for (const part of partsOf(detail.streets, keep)) {
+          const bounds = expand(part.bounds, 2);
+          if (entry === underKart && contains(point, bounds) || keep && contains(keep, bounds)) protectedCells.add(part);
+        }
+        for (const part of partsOf(detail.fixtures)) {
+          if (entry === underKart && contains(point, expand(part.bounds, Math.min(near, 26)))) nearbyFixtures.add(part);
+        }
+      }
+      const buildings = partsOf(entry.base.buildings);
+      for (const part of buildings) if (visibility(part.bounds, eye).distance < BUILDING_RESERVE) nearBuildings.add(part);
+      return [{ entry, parts: [...streetParts(detail || entry.base, keep), ...buildings] }];
     });
     let triangles = GROUND_AND_SKY.triangles + extras.triangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
     for (const choice of chosen) {
       const { entry } = choice;
       const refined = usable(entry);
       if (!refined) continue;
-      const parts = [...streetParts(refined), ...partsOf(refined.buildings)];
+      const parts = [...streetParts(refined, entry === inFront ? front : undefined), ...partsOf(refined.buildings)];
       const extra = count(parts) - count(choice.parts);
       if (!parts.length || triangles + extra > budget) continue;
       choice.parts = parts;
       triangles += extra;
     }
-    // A wide view can reach the cap on base meshes alone. Drop the farthest
-    // cells first, even when the optional race overlays have filled the reserve.
+    let droppedNearBuildings = 0;
     if (triangles > budget) {
+      const keepRank = (cell: Cell) => nearBuildings.has(cell) ? 2 : nearbyFixtures.has(cell) ? 1 : 0;
       const farthest = chosen.flatMap((choice) => choice.parts.filter((cell) => !protectedCells.has(cell)).map((cell) =>
-        ({ choice, cell, distance: visibility(cell.bounds, eye).distance }))).sort((a, b) => b.distance - a.distance);
+        ({ choice, cell, distance: visibility(cell.bounds, eye).distance }))).sort((a, b) =>
+        keepRank(a.cell) - keepRank(b.cell) || b.distance - a.distance);
       for (const { choice, cell } of farthest) {
         choice.parts = choice.parts.filter((part) => part !== cell);
         triangles -= cell.model.indices.length / 3;
+        if (nearBuildings.has(cell)) droppedNearBuildings++;
         if (triangles <= budget) break;
       }
     }
@@ -215,25 +236,31 @@ export class TileStream {
       }
       models.push({ key: 'far-tiles', model: this.joined.model });
     } else this.joined = undefined;
+    const detailedStreetAt = (entry: Entry | undefined, at: Point | undefined) => at && entry &&
+      chosen.find((choice) => choice.entry === entry)?.parts.some((part) =>
+        protectedCells.has(part) && usable(entry)?.streets.includes(part) && contains(at, expand(part.bounds, 1))) ? entry.key : undefined;
     return {
       models,
-      nearStreet: protectedCells.size > 0 && chosen.some(({ entry, parts }) =>
-        entry === underKart && parts.filter((cell) => protectedCells.has(cell)).length === protectedCells.size) ?
-        underKart?.key : undefined,
+      nearStreet: detailedStreetAt(underKart, kart),
+      aheadStreet: detailedStreetAt(inFront, front),
+      droppedNearBuildings,
       visible: visible.length,
       missing: visible.filter(({ base }) => !base).length,
       ready: priority.every((entry) => !!entry.bounds) &&
-        visible.every((entry) => entry.base && entry.baseTheme === theme.id && (entry.distance >= near || current(entry))),
+        visible.every((entry) => entry.base && entry.baseTheme === theme.id &&
+          (!reserved.has(entry) && entry.distance >= near || current(entry))),
       loading: this.reading,
       failures: wanted.filter(({ retry }) => retry !== undefined).length,
       lastFailure: this.lastFailure,
     };
   }
 
-  private bake(tile: Tile, theme: Theme, detail: Detail, focus?: Point) {
+  private bake(tile: Tile, theme: Theme, detail: Detail, focus?: Point, retained?: Cell[]) {
     const start = performance.now();
-    const models = tileModel(tile, theme, detail, focus, this.lapStreets);
-    const mesh: TileMesh = { streets: cellsOf(models.streets), fixtures: cellsOf(models.fixtures), buildings: cellsOf(models.buildings) };
+    const roads = streetsOf(tile, this.lapStreets);
+    const streets = retained ?? cellsOf(streetModel(tile, roads, theme, detail, this.barriers));
+    const models = frontageModels(tile, roads, theme, detail, focus);
+    const mesh: TileMesh = { streets, fixtures: cellsOf(models.fixtures), buildings: cellsOf(models.buildings) };
     this.bakes.push(performance.now() - start);
     if (this.bakes.length > 240) this.bakes.shift();
     return mesh;

@@ -5,7 +5,9 @@ import { statistics, work } from './city-tiles-browser.mjs';
 
 const load = async (file) => (await runnerImport('src/' + file + '.ts', { configFile: false })).module;
 const { advanceGrandRace, grandDrivers, GRAND_PLAYER, installGrandRace, newGrandRace } = await load('cities/tiles/grandRace');
-const { edgeAt } = await load('games/degringolade/track');
+const { CHASE_BACK, CHASE_UP, GrandChase } = await load('cities/tiles/grandChase');
+const { DT } = await load('games/degringolade/maths');
+const { edgeAt, placeAt } = await load('games/degringolade/track');
 const audit = JSON.parse(await readFile('debug/city-data/paris-grand-loop.json', 'utf8'));
 const route = audit.routes.find(({ id }) => id === audit.driving.road);
 const { track, line, street, racingStation } = installGrandRace(audit.driving.metres);
@@ -33,6 +35,10 @@ for (let seed = 1; seed <= count; seed++) {
   const streetPasses = {};
   const alongside = Object.fromEntries(Object.keys(twoWide).map((key) => [key, { frames: 0, laps: new Set() }]));
   const lastContact = new Map();
+  const camera = new GrandChase(), rival = { ...camera.player };
+  camera.follow(track, race.karts, 10);
+  let viewed = 0, raw = 0, cuts = 0, occluded = 0, longest = 0, streak = 0;
+  let rawLongest = 0, rawStreak = 0;
   let contacts = 0, bumps = 0, blocked = 0, recoveries = 0, exits = 0, wheelRuns = 0, wall = 0;
   const wheel = [...off];
   const slowFrames = laps.map(() => 0);
@@ -45,7 +51,30 @@ for (let seed = 1; seed <= count; seed++) {
       if (race.time - (lastContact.get(pair) ?? -Infinity) >= 0.12) contacts++;
       lastContact.set(pair, race.time);
     });
+    camera.follow(track, race.karts, DT);
     if (race.time < 0) continue;
+    if (race.karts[GRAND_PLAYER].finish === null) {
+      viewed++;
+      if (camera.cuts.size) cuts++;
+      let blocked = false, visible = false;
+      for (const [seat, kart] of race.karts.entries()) {
+        if (seat === GRAND_PLAYER) continue;
+        placeAt(rival, track, kart.s, kart.d, kart.y);
+        const dx = rival.x - camera.player.x, dz = rival.z - camera.player.z;
+        const along = ((camera.x - camera.player.x) * dx + (camera.z - camera.player.z) * dz) / CHASE_BACK;
+        const across = Math.sqrt(Math.max(0, dx * dx + dz * dz - along ** 2));
+        const y = camera.player.y + 0.88 + (CHASE_UP - 0.88) * along / CHASE_BACK;
+        if (along <= 0.8 || along >= CHASE_BACK || across >= 1.55 || y - rival.y >= 1.69) continue;
+        blocked = true;
+        if (!camera.cuts.has(seat)) visible = true;
+      }
+      raw += Number(blocked);
+      rawStreak = blocked ? rawStreak + 1 : 0;
+      rawLongest = Math.max(rawLongest, rawStreak);
+      occluded += Number(visible);
+      streak = visible ? streak + 1 : 0;
+      longest = Math.max(longest, streak);
+    }
     for (const { type, seat } of race.events) {
       if (previous[seat]?.[1] !== null) continue;
       if (type === 'bump') bumps++;
@@ -96,9 +125,11 @@ for (let seed = 1; seed <= count; seed++) {
   allLaps.push(...validLaps);
   for (const [name, passes] of Object.entries(streetPasses)) overtakeTotals[name] = (overtakeTotals[name] ?? 0) + passes;
   runs.push({ seed, finished, elapsed: race.time, laps: validLaps, contacts, bumps, blocked, recoveries, exits, wheelRuns, wall, deepest, worst,
+    camera: { viewed, raw, cuts, occluded, longest: longest * DT, rawLongest: rawLongest * DT },
     alongside: Object.fromEntries(Object.entries(alongside).map(([name, { frames, laps }]) => [name, { frames, laps: [...laps] }])), overtakes: streetPasses });
 }
 const total = (key) => runs.reduce((sum, run) => sum + run[key], 0);
+const cameraTotal = (key) => runs.reduce((sum, { camera }) => sum + camera[key], 0);
 const commanded = newGrandRace(7), drivers = grandDrivers(track, line, 7);
 while (commanded.karts.some(({ finish }) => finish === null) && commanded.time < 280) {
   advanceGrandRace(commanded, drivers, drivers(commanded, track, GRAND_PLAYER).command);
@@ -107,6 +138,10 @@ const report = {
   seeds: count, seats: 8, lapsPerKart: 3, level: 'Normal', finished: total('finished'), laps: statistics(allLaps),
   fastestLap: Math.min(...allLaps), lastFinish: Math.max(...runs.map(({ elapsed }) => elapsed)),
   contacts: total('contacts'), bumps: total('bumps'), blocked: total('blocked'), recoveries: total('recoveries'), exits: total('exits'), wall: total('wall'),
+  contactEpisodesPerPackLap: total('contacts') / (count * 3),
+  camera: { ticks: cameraTotal('viewed'), rawPercent: 100 * cameraTotal('raw') / cameraTotal('viewed'),
+    cutPercent: 100 * cameraTotal('cuts') / cameraTotal('viewed'), visiblePercent: 100 * cameraTotal('occluded') / cameraTotal('viewed'),
+    longest: Math.max(...runs.map(({ camera }) => camera.longest)), rawLongest: Math.max(...runs.map(({ camera }) => camera.rawLongest)) },
   wheelRuns: total('wheelRuns'), deepestExit: Math.max(...runs.map(({ deepest }) => deepest)),
   twoWide: Object.fromEntries(Object.keys(twoWide).map((name) => [name, {
     races: runs.filter(({ alongside }) => alongside[name].frames > 0).length,
@@ -120,8 +155,9 @@ const report = {
   },
 };
 console.log(report);
-await writeFile(work + '/paris-drive-sim.json', JSON.stringify({ ...report, runs }, null, 2) + '\n');
+await writeFile(work + '/paris-drive-sim-2.json', JSON.stringify({ ...report, runs }, null, 2) + '\n');
 if (report.finished !== count * 8 || report.laps.count !== count * 24 || report.recoveries ||
+    report.camera.visiblePercent >= 3 || report.camera.longest > 1 ||
     report.commandControlled.finished !== 8 || Object.values(report.twoWide).some(({ races }) => races === 0)) {
   throw new Error('Grand Loop finish or pack check failed');
 }

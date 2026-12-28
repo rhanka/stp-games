@@ -4,20 +4,26 @@ import { MODEL_FLOATS } from '../engine';
 import { boundsOf } from './plan';
 import type { Theme } from '../theme';
 import { drawBuildings, drawGreen } from './buildings';
-import { drawLanterns, drawStreets, drawStreetTrees, streetsOf, type Detail } from './streets';
+import { drawGrandBarriers, type BarrierPanel } from './grandBarriers';
+import { drawLanterns, drawStreets, drawStreetTrees, type Detail, type StreetSegment } from './streets';
 import { drawStreetLife } from './streetLife';
-import type { Tile } from './tile';
+import { worldBounds, type Tile } from './tile';
 
-export function tileModel(tile: Tile, theme: Theme, detail: Detail, focus?: Point, lapStreets?: ReadonlySet<string>) {
-  const m = new Mason(), fixtures = new Mason(), blocks = new Mason();
-  const streets = streetsOf(tile, lapStreets);
+export function streetModel(tile: Tile, streets: readonly StreetSegment[], theme: Theme, detail: Detail, barriers?: readonly BarrierPanel[]) {
+  const m = new Mason();
   drawStreets(m, tile, theme, detail, streets);
+  if (barriers) drawGrandBarriers(m, theme, worldBounds(tile.xyz), barriers);
+  return m.model();
+}
+
+export function frontageModels(tile: Tile, streets: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
+  const fixtures = new Mason(), blocks = new Mason();
   const lamps = drawLanterns(fixtures, tile, theme, detail, streets, focus);
   const trees = drawStreetTrees(fixtures, tile, theme, detail, streets);
   drawStreetLife(fixtures, tile, theme, detail, streets, [...lamps, ...trees], focus);
   drawBuildings(blocks, fixtures, tile, streets, theme, detail, focus);
   drawGreen(fixtures, tile, theme, detail);
-  return { streets: m.model(), fixtures: fixtures.model(), buildings: blocks.model() };
+  return { fixtures: fixtures.model(), buildings: blocks.model() };
 }
 
 /** Keep every visible tile in the submission when the view spans more than one batch per tile. */

@@ -53,6 +53,7 @@ export function facadeStoreys(height: number, style: number) {
 }
 const SHOP_NAMES = ['CAFE NACRE', 'ORBEL', 'FLEURS', 'VELOR', 'LIBRAIRIE', 'ATELIER', 'THE NOIR', 'PAPIER', 'MORILLE', 'LUTIN', 'BOIS', 'IVOIRE'];
 const AVENUE = "Avenue de l'Opéra";
+const RICHELIEU_CORNER = 'BATIMENT0000000245183722';
 
 interface Front {
   a: Point;
@@ -68,6 +69,7 @@ interface Front {
   street: boolean;
   lowFixture: boolean;
   shortBayPhase?: number;
+  cutBays?: boolean;
 }
 
 function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Mason) {
@@ -142,8 +144,13 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
     face(paint, 0, length, top, end);
     const reveal = 0.23;
     let last = 0;
-    for (let i = 0; i < count; i++) {
-      const middle = (i + 0.5) * bay, l = middle - half, r = middle + half;
+    const pitch = front.cutBays ? 2.6 : bay;
+    const phase = front.cutBays ? front.shortBayPhase ?? 0 : 0;
+    for (let i = 0; i < Math.ceil((phase + length) / pitch); i++) {
+      const middle = (i + 0.5) * pitch - phase;
+      const l = Math.max(front.cutBays ? 0.012 : 0, middle - half);
+      const r = Math.min(length - (front.cutBays ? 0.012 : 0), middle + half);
+      if (r - l < 0.045) continue;
       m.use('matte');
       face(paint, last, l, bottom, top);
       m.face(trim, [tangent[0], 0, tangent[1]], point(l, bottom), point(l, top), point(l, top, -reveal), point(l, bottom, -reveal));
@@ -156,14 +163,20 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
       face(glazing, l, r, bottom, top, -reveal);
       m.use('matte');
       const frame = floor < 0 && shop ? pick(theme.shops.paints, chance(id, side)) : theme.frame;
-      face(frame, middle - 0.031, middle + 0.031, bottom, top, -reveal + 0.012);
+      face(frame, Math.max(l, middle - 0.031), Math.min(r, middle + 0.031), bottom, top, -reveal + 0.012);
       face(frame, l, r, top - 0.51, top - 0.45, -reveal + 0.012);
       last = r;
     }
     face(paint, last, length, bottom, top);
   };
 
-  if (high < 3.2 || (length < 1.2 && front.shortBayPhase === undefined)) {
+  if (front.cutBays) {
+    patterned(-0.18, ground);
+    for (let floor = 0; floor < floors; floor++) {
+      const h = ground + floor * storey;
+      row(h, h + storey, h + 0.17 * storey, h + 0.79 * storey, 0.68, floor);
+    }
+  } else if (high < 3.2 || (length < 1.2 && front.shortBayPhase === undefined)) {
     m.use('matte');
     face(paint, 0, length, -0.18, high);
   } else if (detail === 0 || front.shortBayPhase !== undefined) {
@@ -269,7 +282,9 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
     operaRoof(m, theme, rings[0], height);
     return;
   }
-  if (!detail && rings.length === 1 && building.id !== OPERA_FRONT) rings = [distantOutline(rings[0])];
+  if (!detail && rings.length === 1 && building.id !== OPERA_FRONT && building.id !== RICHELIEU_CORNER) {
+    rings = [distantOutline(rings[0])];
+  }
   const ring = rings[0];
   const paint = pick(theme.walls, chance(id, 5));
   const zinc = pick(theme.roof.paints, chance(id, 7));
@@ -291,10 +306,10 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const facing = outline === ring && building.id !== OPERA_FRONT ? facingRoad[i] : undefined;
       const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, style,
         shop: false, street: Boolean(facing), lowFixture };
-      if (outline === ring && length < 1.6 && eaves > 8 && building.id !== OPERA_FRONT) {
-        const nearStreet = facingRoad[i] || facingRoad.at(i - 1) || facingRoad[j] || road.some(({ a: start, b: end, width, path }) =>
-          !path && segmentDistance(a, start, end) - width / 2 < 22);
-        if (nearStreet) front.shortBayPhase = phase;
+      if (outline === ring && eaves > 8 && (length < 1.6 || building.id === OPERA_FRONT && length < 3.2)) {
+        // Continue the bay rhythm around surveyed curves and narrow stone piers.
+        front.shortBayPhase = phase;
+        front.cutBays = building.id === RICHELIEU_CORNER && i >= 6 && i <= 25;
       }
       const far = focus ? segmentDistance(focus, a, b) : 0;
       const [tx, tz] = toward(a, b);

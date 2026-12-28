@@ -3,6 +3,7 @@ import { dim, hex, type Mason, type V } from '../mason';
 import { widthOf, write } from '../letters';
 import type { Theme } from '../theme';
 import { mercator, worldPoint, type Point } from './grid';
+import { distance, offset, toward } from './plan';
 import { at } from './streets';
 
 export const OPERA_FRONT = 'BATIMENT0000000253245873';
@@ -138,16 +139,49 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
     [(stage[1][0] + stage[4][0]) / 2, (stage[1][1] + stage[4][1]) / 2],
   ];
   const low = height - 8.8;
+  const stageWall = (a: Point, b: Point) => {
+    wall(a, b, low, low);
+    const [dx, dz] = toward(a, b);
+    const outward: Point = [dz, -dx];
+    const normal: V = [dz, 0, -dx];
+    const length = distance(a, b);
+    const position = (u: number, y: number, depth: number) => at(offset(offset(a, [dx, dz], u), outward, depth), y);
+    const face = (paint: typeof stone, l: number, r: number, bottom: number, top: number, depth: number) =>
+      m.face(paint, normal, position(l, bottom, depth), position(r, bottom, depth), position(r, top, depth), position(l, top, depth));
+    const trim = theme.trim, blind = dim(stone, 0.70);
+    const box = (paint: typeof stone, mid: number, y: number, depth: number, wide: number, tall: number, deep: number) =>
+      m.box(paint, position(mid, y, depth), [wide, tall, deep], Math.atan2(-dz, dx));
+    m.use('matte', theme.night ? 0 : 0.10, LANDMARK_SEED);
+    for (const [y, h, depth] of [[24.1, 0.24, 0.21], [27.0, 0.33, 0.27], [low - 1.0, 0.25, 0.19], [low - 0.46, 0.52, 0.46]]) {
+      box(trim, length / 2, y, depth / 2, length + depth, h, depth);
+    }
+    const count = Math.round(length / 4.4);
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) * length / count;
+      const base = 27.48, spring = low - 3.22, r = 0.93;
+      face(blind, u - r, u + r, base, spring, 0.019);
+      for (let j = 0; j < 6; j++) {
+        const atAngle = (k: number, radius: number, depth: number) =>
+          position(u + radius * Math.cos(k * Math.PI / 6), spring + radius * Math.sin(k * Math.PI / 6), depth);
+        m.face(blind, normal, position(u, spring, 0.019), atAngle(j, r, 0.019), atAngle(j + 1, r, 0.019));
+        m.face(trim, normal, atAngle(j, r, 0.079), atAngle(j + 1, r, 0.079),
+          atAngle(j + 1, r + 0.19, 0.079), atAngle(j, r + 0.19, 0.079));
+      }
+      for (const side of [-1, 1]) box(trim, u + side * (r + 0.095), (base + spring) / 2, 0.04, 0.19, spring - base, 0.13);
+      box(trim, u, base, 0.09, 2.3, 0.19, 0.27);
+    }
+  };
   for (const [a, b, c] of [[0, 1, 2], [3, 4, 5]]) {
-    wall(stage[a], stage[b], low, low);
-    wall(stage[b], stage[c], low, low);
+    stageWall(stage[a], stage[b]);
+    stageWall(stage[b], stage[c]);
   }
   const zinc = theme.roof.paints[0];
   m.use(theme.roof.material, 0, LANDMARK_SEED);
   m.face(zinc, up, at(stage[0], low), at(stage[1], low), at(ridge[1], height), at(ridge[0], height));
   m.face(zinc, up, at(stage[4], low), at(stage[5], low), at(ridge[0], height), at(ridge[1], height));
   for (const [a, b, c] of [[0, 5, 0], [1, 4, 1]]) {
-    wall(stage[a], stage[b], low, low);
+    stageWall(stage[a], stage[b]);
+    m.use(theme.wall, theme.night ? 0 : 0.13, LANDMARK_SEED);
     m.face(stone, [stage[b][1] - stage[a][1], 0, stage[a][0] - stage[b][0]], at(stage[a], low), at(stage[b], low), at(ridge[c], height));
   }
 }

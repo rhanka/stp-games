@@ -535,8 +535,9 @@ const audit = {
   routes: out,
   driving: {
     road: out[0].id,
-    columns: ['centreX', 'centreZ', 'leftKerb', 'rightKerb', 'racingLineOffset', 'racingLineStation', 'sourceRoadIndex'],
+    columns: ['centreX', 'centreZ', 'leftRaceEdge', 'rightRaceEdge', 'racingLineOffset', 'racingLineStation', 'sourceRoadIndex'],
     metres: driving.metres.map((row) => row.map(round)),
+    closures: driving.closures,
   },
 };
 // Keep each row on one line to make consecutive stations easy to inspect in a text editor.

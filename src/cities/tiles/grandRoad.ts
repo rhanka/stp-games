@@ -16,6 +16,18 @@ export interface GrandRoad extends Alignment {
 
 /** One row per game metre in the surveyed centreline frame. */
 export type RoadMetre = readonly [x: number, z: number, left: number, right: number, offset: number, racingStation: number, street: number];
+export type Closure = readonly [from: number, to: number, side: -1 | 1];
+export const EDGE_SLOPE = 0.38;
+
+/** The greatest periodic profile bounded by both the survey and the taper. */
+function taper(edges: number[]) {
+  const count = edges.length;
+  for (const side of [1, -1]) for (let step = 0; step < 2 * count; step++) {
+    const i = (side > 0 ? step : 2 * count - 1 - step) % count;
+    edges[i] = Math.min(edges[i], edges[(i - side + count) % count] + EDGE_SLOPE);
+  }
+  return edges;
+}
 
 function crossings(point: Point, across: Point, ring: readonly Point[]) {
   return ring.flatMap((a, i) => {
@@ -113,7 +125,7 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
       point: offset(centre[at], difference(centre[(at + 1) % count], centre[at]), share) };
   });
   const points = stations.map(({ point }) => point);
-  const metres: RoadMetre[] = points.map((p, i) => {
+  const surveyed: RoadMetre[] = points.map((p, i) => {
     const way = toward(points[(i + length - 1) % length], points[(i + 1) % length]);
     const [lo, hi] = section(p, way) ?? [0, 0];
     const { racingStation } = stations[i];
@@ -123,5 +135,31 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
     const [dx, dz] = difference(racing, p);
     return [p[0], p[1], -lo, hi, dx * -way[1] + dz * way[0], racingStation, street.street!];
   });
-  return { metres, section };
+  const closures: Closure[] = [];
+  const [left, right] = ([2, 3] as const).map((column) => {
+    const opposite = column === 2 ? 3 : 2;
+    const capped = surveyed.map((row) => {
+      const width = roads.get(route.sourceRoads[row[6]].cleabs)!.width;
+      // Allow offset and oblique sections on the through street. Keep space for
+      // two karts where the line is close to the inside of a fitted bend.
+      return Math.min(row[column], Math.max(width / 2 + 1.35, 8.65 - row[opposite]));
+    });
+    const edges = taper(capped.slice());
+    // Close each continuous mouth. Ignore small differences at ordinary kerbs.
+    const open = (i: number) => surveyed[i][column] - capped[i] > 1.6;
+    const start = surveyed.findIndex((_, i) => !open(i));
+    for (let step = 1, from = -1; step <= length; step++) {
+      const i = (start + step) % length;
+      if (open(i)) {
+        if (from < 0) from = step;
+      } else if (from >= 0) {
+        if (step - from >= 3) closures.push([(start + from - 1) % length, i, column === 2 ? -1 : 1]);
+        from = -1;
+      }
+    }
+    return edges;
+  });
+  const metres: RoadMetre[] = surveyed.map(([x, z, , , line, station, street], i) =>
+    [x, z, left[i], right[i], line, station, street]);
+  return { metres, section, closures };
 }
