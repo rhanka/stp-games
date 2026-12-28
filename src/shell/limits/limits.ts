@@ -175,15 +175,37 @@ const plus = (times: Times, id: string, seconds: number): Times => (seconds > 0 
 const most = (a: Times, b: Times): Times =>
   Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => [id, Math.max(a[id] ?? 0, b[id] ?? 0)]));
 
-/** Each day's counters can also have been written by a release that only knew the original space. */
-export function mergePlayDays(state: LimitState, other: LimitState): LimitState {
+export const mergeTime = (total: number, fresh: number, seen?: number) =>
+  seen === undefined ? Math.max(total, fresh) : Math.min(DAY, total + Math.max(0, fresh - seen));
+
+function mergeDay(total: PlayDay, fresh: PlayDay, seen?: PlayDay): PlayDay {
+  const merge = (sum: Times, next: Times, old?: Times): Times => old ? Object.fromEntries(
+    [...new Set([...Object.keys(sum), ...Object.keys(next)])].map(id => [id, mergeTime(sum[id] ?? 0, next[id] ?? 0, old[id] ?? 0)]),
+  ) : most(sum, next);
+  return {
+    day: total.day,
+    used: merge(total.used, fresh.used, seen?.used), given: merge(total.given, fresh.given, seen?.given),
+    very: mergeTime(total.very, fresh.very, seen?.very),
+  };
+}
+
+function playDays({ today, later, past }: LimitState) {
   const days = new Map<string, PlayDay>();
-  for (const day of [state.today, ...state.later, ...state.past, other.today, ...other.later, ...other.past]) {
-    if (!day.day) continue;
-    const before = days.get(day.day);
-    days.set(day.day, before ? {
-      day: day.day, used: most(before.used, day.used), given: most(before.given, day.given), very: Math.max(before.very, day.very),
-    } : day);
+  for (const entry of [today, ...later, ...past]) {
+    if (!entry.day) continue;
+    const previous = days.get(entry.day);
+    days.set(entry.day, previous ? mergeDay(previous, entry) : entry);
+  }
+  return days;
+}
+
+/** An older release adds to the original space. Only its growth since the last sample is new play. */
+export function mergePlayDays(state: LimitState, other: LimitState, seen?: LimitState): LimitState {
+  const days = playDays(state);
+  const original = seen && playDays(seen);
+  for (const [day, fresh] of playDays(other)) {
+    const total = days.get(day) ?? emptyDay(day);
+    days.set(day, mergeDay(total, fresh, original && (original.get(day) ?? emptyDay(day))));
   }
   const today = state.today.day || other.today.day;
   const ordered = inOrder([...days.values()]);
@@ -193,6 +215,13 @@ export function mergePlayDays(state: LimitState, other: LimitState): LimitState 
     later: ordered.filter(day => day.day > today).slice(0, MAX_LATER),
     past: ordered.filter(day => day.day < today).slice(-MAX_PAST),
   };
+}
+
+export function stricterGo(settings: LimitSettings, a: Go, b: Go): Go {
+  const [older, newer] = a.at > b.at ? [b, a] : [a, b];
+  if (newer.at - older.at >= settings.rest * MINUTE * 1000) return newer;
+  const limit = (go: Go) => goLimit(settings, go.level) ?? Infinity;
+  return { ...newer, seconds: Math.max(a.seconds, b.seconds), level: limit(older) < limit(newer) ? older.level : newer.level };
 }
 
 /** Moves to the present day, by the rules of the educational mode: what was used stays counted when the clock goes back. */

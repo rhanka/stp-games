@@ -85,12 +85,15 @@ export const isCode = (value: unknown): value is string => typeof value === 'str
 
 /** Reads each field on its own: a damaged one falls back to its default, another version is ignored. */
 export function parseState(text: string | null): LearningState {
-  let data: Record<string, unknown>;
   try {
-    data = record(JSON.parse(text ?? 'null'));
+    return readState(JSON.parse(text ?? 'null'));
   } catch {
     return DEFAULTS;
   }
+}
+
+export function readState(value: unknown): LearningState {
+  const data = record(value);
   if (data.version !== VERSION) return DEFAULTS;
   const settings = record(data.settings);
   const day = isDay(data.day) ? data.day : '';

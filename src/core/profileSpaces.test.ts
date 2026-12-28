@@ -124,6 +124,39 @@ test('the default writes the same entry names and exact bytes as release 0.2.181
   expect({ local: bytes(localStorage), session: bytes(sessionStorage) }).toEqual(release);
 });
 
+test('rounds written in the default space open using the 0.2.181 layout', async () => {
+  const { localStorage } = tab({ ...release.local });
+  const { saved } = await import('../shell/saved');
+  const { default: doubles } = await import('../games/doublons');
+  const { createTestContext } = await import('./testing');
+  const options = { vue: '2d', niveau: 'moyen' };
+  const openRound = (prepared: string) => doubles.create(createTestContext({ meta: doubles.meta, options, prepared }));
+  const start = 'v1/moyen/4/0/3/0/9/0000022000000000|';
+  const active = openRound(start);
+  active.input({ type: 'action', action: 'left', phase: 'down' });
+  const next = { position: active.saves!.value, options, at: 2 };
+  expect(next.position).toBeTruthy();
+  expect(next.position).not.toBe(start);
+  saved.keepRound('doublons', next);
+  const sand = { position: 'v1/right', options: { niveau: '1' }, at: 2 };
+  saved.keepRound('bocaux-de-sable', sand);
+  const original = JSON.parse(release.local['stp-games.saved']);
+  const levels = JSON.parse(release.local['stp-games.levels']);
+  original.games.doublons.round = next;
+  levels.profiles.default.games['bocaux-de-sable'].round = sand;
+  expect(bytes(localStorage)).toEqual({
+    ...release.local,
+    'stp-games.saved': JSON.stringify(original),
+    'stp-games.levels': JSON.stringify(levels),
+  });
+  const kept = JSON.parse(localStorage.getItem('stp-games.saved')!).games.doublons.round;
+  const resumed = openRound(kept.position);
+  expect(resumed.saves?.value).toBe(next.position);
+  expect(resumed.score.value).toBe(active.score.value);
+  resumed.dispose();
+  active.dispose();
+});
+
 test('all game-specific writers use the slot, with the same formats as the release', async () => {
   const local = { ...release.local };
   tab(local, '', true);
@@ -352,7 +385,7 @@ test('switching, erasing and playing in a second tab preserve the device counts 
   expect(b.learning.state.value.used).toBe(60);
 });
 
-test.each(['old tab beside the new one', 'rollback followed by update'])('keeps the higher daily counts after an %s', async (scenario) => {
+test.each(['an old tab beside the new one', 'a rollback followed by update'])('adds distinct play with %s', async (scenario) => {
   const now = new Date(2026, 11, 22, 12).getTime();
   const card = { id: 'kart', title: 'Kart', energy: 'very-lively', summary: '', learning: '', players: 1 } as const;
   const { DEFAULTS, dayOf, serialize } = await import('../shell/learning/minutes');
@@ -370,19 +403,92 @@ test.each(['old tab beside the new one', 'rollback followed by update'])('keeps 
   const { createLearningStore, learning: alreadyOpen } = await import('../shell/learning/store');
   const legacy = createLearningStore(() => localStorage);
   expect(alreadyOpen.state.value.used).toBe(180);
+  vi.resetModules();
+  tab(local, id);
+  const { learning: child } = await import('../shell/learning/store');
+  child.earn({ type: 'round-end', gameId: 'a', startedAt: 0, endedAt: 1, activeSeconds: 60, actedSeconds: 10,
+    outcome: { result: 'won', message: '' } });
+  child.use(300, now);
+  child.limit(limits => play(limits, card, 300, 90, now));
+  expect(child.state.value.used).toBe(480);
+  expect(child.state.value.limits.today.used.kart).toBe(480);
+
   legacy.use(240, now);
-  legacy.limit(limits => play(limits, card, 240, 0, now));
+  legacy.limit(limits => play(limits, card, 240, 60, now));
 
   let updated = alreadyOpen;
-  if (scenario === 'old tab beside the new one') updated.refresh();
+  if (scenario === 'an old tab beside the new one') updated.refresh();
   else {
     vi.resetModules();
     tab(local);
     updated = (await import('../shell/learning/store')).learning;
   }
-  expect(updated.state.value.used).toBe(420);
-  expect(updated.state.value.limits.today).toMatchObject({ day, used: { kart: 420 }, very: 420 });
-  expect(local[key]).toBe(serialize(initial, false));
+  const expectTime = (total: number) => {
+    expect(updated.state.value.used).toBe(total);
+    expect(updated.state.value.limits.today).toEqual({ day, used: { kart: total }, given: { kart: 150 }, very: total });
+  };
+  expectTime(720);
+  updated.refresh();
+  expectTime(720);
+  const legacyAfterPlay = local['stp-games.learning'];
+  // An older tab can rewrite a lower value, for instance after its clock has moved back.
+  local['stp-games.learning'] = serialize(initial);
+  updated.refresh();
+  expectTime(720);
+  local['stp-games.learning'] = legacyAfterPlay;
+  updated.refresh();
+  expectTime(720);
+  updated.use(60, now);
+  updated.limit(limits => play(limits, card, 60, 0, now));
+  updated.refresh();
+  expectTime(780);
+});
+
+test('a checkpoint retry does not overwrite a different write from another tab', async () => {
+  const { window, localStorage, reload } = tab({}, '', true);
+  const alert = vi.fn();
+  Object.assign(window, { alert });
+  const { openProfileDebug } = await import('./profileSpaces');
+  const { profileKey, profileStore } = await import('./storage');
+  const key = profileKey('saved');
+  const write = localStorage.setItem;
+  localStorage.setItem = () => { throw new Error('full'); };
+  expect(() => profileStore().setItem(key, 'checkpoint')).toThrow('full');
+  write(key, 'other tab');
+  localStorage.setItem = write;
+  openProfileDebug(() => {});
+  const { profileSpaces } = window as typeof window & { profileSpaces: ReturnType<typeof import('./profileSpaces').profileSpaces> };
+  const next = profileSpaces.create();
+  expect(() => profileSpaces.switch(next)).toThrow('Profile data could not be kept');
+  expect(alert).toHaveBeenCalledOnce();
+  expect(reload).not.toHaveBeenCalled();
+  expect(localStorage.getItem(key)).toBe('other tab');
+});
+
+test('the stricter breaks and code wait survive mixing an old tab with slots', async () => {
+  const now = new Date(2026, 11, 22, 12).getTime();
+  const card = { id: 'kart', energy: 'very-lively', title: 'Kart', summary: '', learning: '', players: 1 } as const;
+  const { DEFAULTS, serialize } = await import('../shell/learning/minutes');
+  const { isLong, play, quietNow } = await import('../shell/limits/limits');
+  const id = '12'.repeat(16);
+  const settings = { ...DEFAULTS.limits.settings, on: true, bed: null, goVery: 10, rest: 5 };
+  const local = { [`stp-games.slot.${id}`]: '1', 'stp-games.learning': serialize({ ...DEFAULTS, limits: { ...DEFAULTS.limits, settings } }) };
+  tab(local, '', true);
+  const { createLearningStore } = await import('../shell/learning/store');
+  const legacy = createLearningStore(() => localStorage);
+  vi.resetModules();
+  tab(local, id);
+  const { learning } = await import('../shell/learning/store');
+  learning.limit(limits => play(limits, card, 60, 0, now));
+  legacy.limit(limits => play(limits, card, 1800, 0, now + 1000));
+  expect(legacy.answer(false, now + 1000)).toBe('wrong');
+  learning.refresh();
+  expect(quietNow(learning.state.value.limits, 0, now + 1000)).toEqual({ reason: 'break', at: now + 301_000 });
+  expect(isLong(learning.state.value.limits, now + 1000)).toBe(true);
+  expect(learning.answer(true, now + 5999)).toBe('wait');
+  expect(learning.answer(true, now + 6000)).toBe('open');
+  learning.refresh();
+  expect(learning.state.value.errors).toBe(0);
 });
 
 test('takes the largest counters separately on today and on retained days', async () => {
@@ -499,6 +605,49 @@ test.each(['refuses', 'forgets'])('a failed round save stays in the current spac
     stop();
   }
 });
+
+test.each(['refuses', 'forgets', 'recovers before switching'])(
+  'switching retries the latest checkpoint even without a new write when storage %s', async (failure) => {
+    const { window, localStorage, sessionStorage, reload } = tab({}, '', true);
+    const alert = vi.fn();
+    Object.assign(window, { alert });
+    const { openProfileDebug } = await import('./profileSpaces');
+    const { profileKey, profileStore } = await import('./storage');
+    const { createStore } = await import('../tiles/store');
+    const key = profileKey('sur-la-glace');
+    const write = localStorage.setItem;
+    localStorage.setItem = (entry, text) => {
+      if (entry !== key) write(entry, text);
+      else if (failure !== 'forgets') throw new Error('full');
+    };
+    const store = createStore('sur-la-glace', profileStore);
+    const checkpoint = { level: 0, state: 'last move', history: [], count: 1, helped: false };
+    store.save({ ...checkpoint, state: 'earlier move' });
+    store.save(checkpoint);
+    const close = vi.fn();
+    openProfileDebug(close);
+    const { profileSpaces } = window as typeof window & { profileSpaces: ReturnType<typeof import('./profileSpaces').profileSpaces> };
+    const next = profileSpaces.create();
+    if (failure === 'recovers before switching') {
+      localStorage.setItem = write;
+      store.save(checkpoint);
+      localStorage.setItem = (entry, text) => {
+        if (entry === key) throw new Error('full again');
+        write(entry, text);
+      };
+    } else {
+      expect(() => profileSpaces.switch(next)).toThrow('Profile data could not be kept');
+      expect(alert).toHaveBeenCalledOnce();
+      expect(close).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem('stp-games.active-slot')).toBeNull();
+      localStorage.setItem = write;
+    }
+    profileSpaces.switch(next);
+    expect(JSON.parse(localStorage.getItem(key)!).saved).toEqual(checkpoint);
+    expect(reload).toHaveBeenCalledOnce();
+  },
+);
 
 test.each([
   ['sur-la-glace', 'prepare'], ['les-bassins', 'close'], ['caisses-au-quai', 'prepare'],

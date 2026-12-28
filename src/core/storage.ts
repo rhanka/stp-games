@@ -35,70 +35,88 @@ export const deviceKey = (entry: DeviceEntry) => 'stp-games.' + entry;
 
 export type StorageEntries = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-let onWriteFailure: (() => void) | undefined;
+let onAccessFailure: ((read: boolean) => void) | undefined;
+const retries: (() => boolean)[] = [];
 
 /** A switch can flush several stores whose callers normally keep failed writes for the visit. */
 export function checkProfileWrites(run: () => void): boolean {
-  const previous = onWriteFailure;
-  let kept = true;
-  onWriteFailure = () => {
-    kept = false;
-    previous?.();
+  const previous = onAccessFailure;
+  let failed = false;
+  let readable = true;
+  let completed = false;
+  onAccessFailure = (read) => {
+    failed = true;
+    if (read) readable = false;
+    previous?.(read);
   };
   try {
     run();
-    return kept;
+    completed = true;
   } catch (error) {
-    if (kept) throw error;
-    return false;
+    if (!failed) throw error;
   } finally {
-    onWriteFailure = previous;
+    onAccessFailure = previous;
   }
+  // Try both stores even if one is still unavailable.
+  return retries.map(retry => retry()).every(Boolean) && readable && completed;
 }
 
 function scoped(store: () => Storage): () => StorageEntries {
   const live = () => !slot || localStore().getItem(slotMarker(slot)) === '1';
-  const check = () => {
-    if (!live()) throw new Error('Profile space is unavailable');
-  };
   const open = () => {
-    check();
+    if (!live()) throw new Error('Profile space is unavailable');
     return store();
   };
+  // Keep only refused values, one per entry. Successful checkpoints leave no retained copy.
+  const pending = new Map<string, { value: string | null; before: string | null | undefined }>();
+  const apply = (target: Storage, key: string, value: string | null) => {
+    if (value === null) target.removeItem(key);
+    else target.setItem(key, value);
+    // Removal in another tab can race with the write of a slot entry.
+    if (value !== null && slot && key.startsWith(namespace) && !live()) target.removeItem(key);
+  };
   const write = (key: string, value: string | null) => {
+    let target: Storage | undefined;
     try {
-      const target = open();
-      if (value === null) target.removeItem(key);
-      else target.setItem(key, value);
-      // Removal in another tab can race with the write of a slot entry.
-      if (value !== null && slot && key.startsWith(namespace) && !live()) target.removeItem(key);
-      if (onWriteFailure && target.getItem(key) !== value) onWriteFailure();
+      target = open();
+      apply(target, key, value);
+      const actual = target.getItem(key);
+      if (actual === value) pending.delete(key);
+      else pending.set(key, { value, before: actual });
     } catch (error) {
-      onWriteFailure?.();
+      let before: string | null | undefined;
+      try { before = target?.getItem(key); } catch { /* storage itself is inaccessible */ }
+      pending.set(key, { value, before });
+      onAccessFailure?.(false);
       throw error;
     }
   };
-  return () => {
-    if (!debugSpaces && !onWriteFailure) return store();
-    try {
-      const target = open();
-      return {
-        getItem(key) {
-          try {
-            return target.getItem(key);
-          } catch (error) {
-            onWriteFailure?.();
-            throw error;
-          }
-        },
-        removeItem: key => write(key, null),
-        setItem: write,
-      };
-    } catch (error) {
-      onWriteFailure?.();
-      throw error;
+  retries.push(() => {
+    for (const [key, { value, before }] of pending) {
+      try {
+        const target = open();
+        const actual = target.getItem(key);
+        if (actual !== value) {
+          // A newer write from another tab can carry changes absent from this checkpoint.
+          if (before !== undefined && actual !== before) continue;
+          apply(target, key, value);
+        }
+        if (target.getItem(key) === value) pending.delete(key);
+      } catch { /* leave it pending and let the switch report the refusal */ }
     }
+    return !pending.size;
+  });
+  const entries: StorageEntries = {
+    getItem(key) {
+      try { return open().getItem(key); } catch (error) {
+        onAccessFailure?.(true);
+        throw error;
+      }
+    },
+    removeItem: key => write(key, null),
+    setItem: write,
   };
+  return () => debugSpaces || onAccessFailure ? entries : store();
 }
 
 export const profileStore = scoped(localStore);

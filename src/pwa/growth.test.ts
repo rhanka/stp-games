@@ -65,7 +65,7 @@ async function publish(count: number) {
   let table = '';
   const logger = createLogger('silent');
   logger.info = (text) => { if (/^core /m.test(text)) table = text; };
-  await build({ root: site, configFile: join(site, 'vite.config.ts'), customLogger: logger, build: { outDir: join(site, 'dist'), reportCompressedSize: false } });
+  await build({ root: site, configFile: join(site, 'vite.config.ts'), configLoader: 'runner', customLogger: logger, build: { outDir: join(site, 'dist'), reportCompressedSize: false } });
   const size = (name: string) => Number(new RegExp(`^ *${name} +([\\d.]+)`, 'm').exec(table)![1]);
   // The page, and the scripts that it names: what comes whatever the language.
   const html = readFileSync(join(site, 'dist/index.html'), 'utf8');
