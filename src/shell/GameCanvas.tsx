@@ -16,7 +16,7 @@ import { MESSAGE_ID } from './components';
 import { HeldView } from './loading/HeldView';
 import { NO_VIEW, openView, type OpenedView } from './openView';
 import {
-  flatRatio, type Placed, type Size, LARGE, type Large, lessonHeight, paperBeside, placeBoard, placeForHands, placeForPanel, placeWide, TOAST, WIDE,
+  flatRatio, type Placed, type Size, LARGE, type Large, lessonHeight, paperBeside, placeBoard, placeForHands, placeForPanel, placeUpright, placeWide, TOAST, WIDE,
 } from './placeBoard';
 
 interface GameCanvasProps {
@@ -42,7 +42,7 @@ const lastRounds = new WeakMap<Session, { round: number; level?: GLRendererInit[
  * large as the stage allows, and the buttons take the room that it leaves. A scene is drawn on the whole screen, behind the bar and the
  * message. A flat board is a card on the painted table of the page: the canvas has the size of the box, or shows only that part.
  * A game of two fingers has the whole screen in 2D too: a thumb plays from the very edge of it. So has a game with a panel, which finds the place
- * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.around`, which draws its place beyond its box. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told.
+ * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.around`, which draws its place beyond its box. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told. So has a game with `meta.upright` on a screen held upright: its box is then the usable stage under the message, whose shape it is told.
  */
 export function GameCanvas({ meta, session, children, controls, filled = false, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
@@ -66,6 +66,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const flatScreen = window.matchMedia(WIDE);
     const isWide = () => meta.wide !== undefined && flatScreen.matches;
+    const isUpright = () => meta.upright !== undefined && !flatScreen.matches;
     let shape: GameShape | null = null; // as the game was last told
     let whole: boolean | null = null; // the canvas covers the screen
     let cut = ''; // what hides all of it but the box
@@ -109,7 +110,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const draw = () => (playing() ? untracked(frame) : ask());
 
     let shown: OpenedView<GLRenderer | FlatCanvas>;
-    const covers = () => shown.scene || spread || isWide();
+    const covers = () => shown.scene || spread || isWide() || isUpright();
     try {
       shown = openView(session, (scene, events) => {
         if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
@@ -142,7 +143,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     /** The game and the renderer learn a new shape before the next picture. */
     const tell = (next: GameShape) => {
-      if (shape && shape.wide === next.wide && shape.width === next.width && shape.height === next.height && shape.over.left === next.over.left && shape.over.right === next.over.right) return;
+      if (shape && shape.wide === next.wide && shape.upright === next.upright && shape.pixels === next.pixels && shape.width === next.width && shape.height === next.height && shape.over.left === next.over.left && shape.over.right === next.over.right) return;
       shape = next;
       view.width = next.width;
       view.height = next.height;
@@ -166,8 +167,9 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       const shown = row.width > 0 && row.height > 0;
       const lesson = container.closest('.play-lesson') !== null;
       const wide = isWide() ? placeWide(stage, lesson ? lessonHeight(meta.wide!, stage.height) : meta.wide!.height, shown ? measure(true) : null, !lesson, meta.wide!.paper) : null;
-      if (meta.wide) tell(wide?.shape ?? { ...meta.view, wide: false, over: { left: 0, right: 0 } });
-      const placed = wide ?? (filled ? placeForPanel(stage, view) : hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2, largeAs())
+      const up = !wide && isUpright() ? placeUpright(stage, meta.upright!.width, shown ? measure(true) : null, says) : null;
+      if (meta.wide || meta.upright) tell(wide?.shape ?? up?.shape ?? { ...meta.view, wide: false, over: { left: 0, right: 0 } });
+      const placed = wide ?? up ?? (filled ? placeForPanel(stage, view) : hands ? placeForHands(stage, view, shown ? measure(true) : null, (window.innerWidth - stage.width) / 2, largeAs())
         : shown ? placeBoard(stage, view, row, measure(true), says) : placeBoard(stage, view, null, null, says));
       const { controls, message } = placed;
       container.classList.toggle('stage-under', controls?.at === 'below');
@@ -191,13 +193,14 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     /** A board seen in 2D is a card on the table, also when its canvas covers the screen. */
     const lay = () => {
-      const open = spread || isWide();
+      const open = spread || isWide() || isUpright();
       container.classList.toggle('stage-flat', !open && (whole === false || flat));
       element.style.clipPath = whole && cut && !open ? (flat ? cut : 'inset(0)') : '';
     };
 
     const fit = () => {
       container.classList.toggle('stage-wide', isWide()); // round.css then puts the bar over the stage, which grows
+      container.classList.toggle('stage-upright', isUpright() && !isWide());
       container.classList.toggle('stage-brief', isWide() && meta.wide!.lesson !== undefined); // the same for the sentence of a lesson
       const stage = { width: container.clientWidth, height: container.clientHeight };
       if (stage.width <= 0 || stage.height <= 0) return;
@@ -229,7 +232,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
         const screen = element.getBoundingClientRect();
         const game = box.getBoundingClientRect();
         const free = container.getBoundingClientRect();
-        const dots = isWide() && !shown.scene ? flatRatio(screen, ratio) : ratio;
+        const dots = (isWide() || isUpright()) && !shown.scene ? flatRatio(screen, ratio) : ratio;
         const [x, y] = [game.left - screen.left, game.top - screen.top];
         cut = `inset(${y}px ${screen.width - x - size.width}px ${screen.height - y - size.height}px ${x}px round 0.5rem)`;
         const height = placed.controls?.at === 'below' ? placed.controls.top : free.height;

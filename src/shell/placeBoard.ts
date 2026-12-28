@@ -181,6 +181,34 @@ export function placeWide(stage: Size, height: number, column: Size | null = nul
   };
 }
 
+/**
+ * The box is the usable stage of a screen held upright: the whole width, and the height that the stage leaves under the message
+ * band. The stage itself is already below the bar of the page and inside its safe areas. `width` logical units fill it, so the
+ * height in units follows from the stage, and `shape.pixels` says how many CSS pixels one unit is on this screen: a game sizes
+ * its buttons in CSS pixels with it, at every size. The buttons of a view stand in a column over the top right corner, as on a
+ * wide box. `says`: false in a lesson, where no message lies under the bar: the box then has the whole stage.
+ */
+export function placeUpright(stage: Size, width: number, column: Size | null = null, says = true): Placed & { shape: GameShape } {
+  const scale = stage.width / width;
+  const band = says ? MESSAGE : 0;
+  const height = Math.max(0, stage.height - band) / scale;
+  return {
+    scale,
+    left: 0,
+    top: band,
+    controls: column && { at: 'corner', left: stage.width - column.width, top: band },
+    message: { top: 0, height: TOAST },
+    shape: {
+      width,
+      height,
+      wide: false,
+      upright: true,
+      pixels: scale,
+      over: { left: 0, right: column ? column.height / scale : 0 },
+    },
+  };
+}
+
 /** Pixels of a flat picture that covers the screen, at most: as many as for a scene. A slow tablet draws each of them, at each frame. */
 const MOST_FLAT = 1_100_000;
 /** Device pixels per CSS pixel of such a picture, never under those of a plain screen. */
