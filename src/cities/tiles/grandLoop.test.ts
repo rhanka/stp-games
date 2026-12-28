@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
+import { openGrandPack } from '../../../debug/grandPack';
 import { edgeAt } from '../../games/degringolade/track';
+import { barrierPanels } from './grandBarriers';
 import { loopPosition, positionOn, sectionWidths, selectRadius, type Alignment } from './grandLoop';
 import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
 import { EDGE_SLOPE, surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
-import { distance, offset } from './plan';
+import { distance, offset, toward } from './plan';
 import { pilotAddresses } from './stream';
 import { readTile, tileKey } from './tile';
 
@@ -42,6 +44,24 @@ describe('Paris Grand Loop', () => {
     expect(() => selectRadius(22, 17, 16.5, () => 0)).toThrow();
   });
 
+  it('decodes the packed lap within half a centimetre of the surveyed race edges', async () => {
+    const { metres, closures, addresses, source } = openGrandPack();
+    expect(metres).toHaveLength(audit.driving.metres.length);
+    expect(closures).toEqual(audit.driving.closures);
+    let worstEdge = 0, worstCentre = 0;
+    for (const [i, [x, z, left, right, line, station, street]] of metres.entries()) {
+      const [ax, az, al, ar, offset, s, id] = audit.driving.metres[i];
+      worstCentre = Math.max(worstCentre, Math.abs(x - ax), Math.abs(z - az), Math.abs(line - offset), Math.abs(station - s));
+      worstEdge = Math.max(worstEdge, Math.abs(left - al), Math.abs(right - ar));
+      expect(street).toBe(id);
+    }
+    expect(worstCentre).toBeLessThan(1e-8);
+    expect(worstEdge).toBeLessThanOrEqual(0.00500001);
+    const tiles = await Promise.all(addresses.map(async (address) => readTile(JSON.parse(await source.get(address)), address)));
+    expect(tiles.some(({ buildings }) => buildings.some(({ monument }) => monument))).toBe(true);
+    expect(tiles.some(({ xyz }) => xyz[1] > 66387)).toBe(true);
+  });
+
   it('uses the correct kerb on both sides and slows a command-controlled kart that runs wide', () => {
     const metres = audit.driving.metres as unknown as readonly RoadMetre[];
     const { track, line } = installGrandRace(metres);
@@ -71,8 +91,40 @@ describe('Paris Grand Loop', () => {
       JSON.parse(readFileSync('debug/city-data/' + tileKey(address) + '.json', 'utf8')), address));
     const { metres, section, closures } = surveyedRoad(tiles, route);
     expect(metres.map((row) => row.map((d) => Math.round(d * 1000) / 1000 || 0))).toEqual(audit.driving.metres);
-    expect(closures).toEqual(audit.driving.closures);
+    expect(closures.map((row) => row.map((d) => Math.round(d * 1000) / 1000))).toEqual(audit.driving.closures);
     expect(closures.length).toBeGreaterThan(10);
+    const invisible: string[] = [];
+    for (const [i, [x, z, left, right]] of metres.entries()) {
+      const [ax, az] = metres[(i + metres.length - 1) % metres.length];
+      const [bx, bz] = metres[(i + 1) % metres.length];
+      const band = section([x, z], toward([ax, az], [bx, bz]))!;
+      for (const side of [-1, 1] as const) {
+        const inset = side < 0 ? -band[0] - left : band[1] - right;
+        const closed = closures.some(([from, to, which]) => which === side &&
+          (from <= to ? i >= from && i <= to : i >= from || i <= to));
+        if (inset > 0.9 && !closed) invisible.push(`${i}/${side} (${inset.toFixed(2)} m)`);
+      }
+    }
+    expect(invisible, 'race edge without a visible barrier or kerb').toEqual([]);
+    const panels = barrierPanels(metres, closures);
+    let cursor = 0;
+    for (const [from, to, side, startKerb, endKerb] of closures) {
+      const anchor = (i: number, kerb: number) => {
+        const [x, z] = metres[i];
+        const [ax, az] = metres[(i + metres.length - 1) % metres.length];
+        const [bx, bz] = metres[(i + 1) % metres.length];
+        const [dx, dz] = toward([ax, az], [bx, bz]);
+        return offset([x, z], [-dz, dx], side * (kerb + 0.42));
+      };
+      expect(panels[cursor][0]).toEqual(anchor(from, startKerb));
+      while (!panels[cursor][3]) {
+        const [a, b] = panels[cursor++], [joint, c] = panels[cursor];
+        expect(b).toEqual(joint);
+        const [dx, dz] = toward(a, b), [ex, ez] = toward(joint, c);
+        expect(dx * ex + dz * ez, 'rail turn over 25°').toBeGreaterThan(Math.cos(25 * Math.PI / 180));
+      }
+      expect(panels[cursor++][1]).toEqual(anchor(to, endKerb));
+    }
     const radii = route.alignment.flatMap((piece) => {
       if (!piece.arc) return [];
       const middle = piece.from + piece.length / 2;

@@ -23,7 +23,7 @@ export interface StreetSegment {
   readonly lap: boolean;
 }
 
-export function streetsOf(tile: Tile, lapStreets?: ReadonlySet<string>): StreetSegment[] {
+export function streetsOf(tile: Tile, lapStreets?: ReadonlySet<string>, surveyedOnly = false): StreetSegment[] {
   const bounds = expand(worldBounds(tile.xyz), 30);
   return tile.roads.filter((road) => road.level === 0).flatMap((road) => {
     const points = road.points.map((p) => toWorld(tile, p));
@@ -32,7 +32,10 @@ export function streetsOf(tile: Tile, lapStreets?: ReadonlySet<string>): StreetS
     let from = 0;
     return lengths.flatMap((length, i) => {
       const [a, b] = [points[i], points[i + 1]];
-      const segment = { a, b, from, length, whole, path: road.kind !== 0, width: roadWidth(road), name: road.name,
+      // On the race, show unmeasured access strips in pavement so the visible
+      // kerb lines up with the carriageway the racing profile uses.
+      const path = road.kind !== 0 || surveyedOnly && road.width === null;
+      const segment = { a, b, from, length, whole, path, width: roadWidth(road), name: road.name,
         lap: road.name !== undefined && (lapStreets?.has(road.name) ?? false) };
       from += length;
       return length > 0.03 && intersects(boundsOf([a, b]), bounds) ? [segment] : [];

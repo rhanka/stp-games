@@ -248,7 +248,7 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
 
 
 /** Suppress sub-metre jogs only in the base mesh. Keep reversals and courtyard rings. */
-function distantOutline(points: Point[]) {
+function distantOutline(points: readonly Point[]) {
   const ring = [...points];
   for (let i = ring.length - 1; i >= 0 && ring.length > 3; i--) {
     const a = ring[(i + ring.length - 1) % ring.length], b = ring[i], c = ring[(i + 1) % ring.length];
@@ -359,8 +359,27 @@ export function drawBuildings(m: Mason, signs: Mason, tile: Tile, road: readonly
   for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, signs, focus);
 }
 
-export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail) {
+/** Low-quality distant frontages keep the IGN outlines and flat window shader. */
+export function drawSkylineBuilding(m: Mason, building: Building, outline: readonly Point[], theme: Theme) {
+  const high = building.height ?? 12;
+  const ring = distantOutline(outline);
+  if (high < 5 || (building.height === null && Math.abs(area(ring)) < 70)) return;
+  const id = identity(building.id);
+  const style = Math.floor(chance(id, 33) * 4);
+  const paint = pick(theme.walls, chance(id, 5));
+  for (const [side, a] of ring.entries()) {
+    const b = ring[(side + 1) % ring.length], length = distance(a, b);
+    if (length < 0.014) continue;
+    facade(m, theme, { a, b, length, count: Math.max(1, Math.round(length / 2.6)), high, style, paint, id, side,
+      shop: false, street: false, lowFixture: false }, 0);
+  }
+  m.use(theme.roof.material);
+  roofTop(m, pick(theme.roof.paints, chance(id, 7)), [ring], high);
+}
+
+export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail, streets: readonly StreetSegment[]) {
   if (!detail) return;
+  const roads = streets.filter(({ path }) => !path);
   tile.cover.forEach(({ id, kind, rings }) => {
     if (kind !== 'green') return;
     const shape = rings[0].map((p) => toWorld(tile, p));
@@ -374,6 +393,7 @@ export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail) {
       const p: Point = offset([x, z], toward([x, z], shape[Math.floor(chance(seed, i) * shape.length)]), 3 + 9 * chance(seed, i, 21));
       if (rings.length > 1 || shape.some((a, j) => segmentDistance(p, a, shape[(j + 1) % shape.length]) < 2.4)) continue;
       if (!inRing(p, shape)) continue;
+      if (roads.some(({ a, b, width }) => segmentDistance(p, a, b) < width / 2 + 0.9)) continue;
       const h = 4.5 + chance(seed, i, 3) * 3.4;
       drawTree(m, theme, at(p, 0), h, seed + i, detail === 2);
     }

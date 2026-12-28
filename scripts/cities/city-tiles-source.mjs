@@ -3,11 +3,12 @@ import { execFile, execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { runnerImport } from 'vite';
-const { module: { PILOT } } = await runnerImport('src/cities/tiles/grid.ts', { configFile: false });
+const { module: { PILOT, DROUOT_NEIGHBOURS, tileBounds } } = await runnerImport('src/cities/tiles/grid.ts', { configFile: false });
+const drouot = process.argv.includes('--drouot');
 
 const run = promisify(execFile);
 const dir = 'tmp/city-tiles';
-const raw = dir + '/raw';
+const raw = dir + (drouot ? '/raw-drouot' : '/raw');
 const megabyte = 1_000_000;
 const common = 'geometrie,cleabs,date_creation,date_modification,date_d_apparition,date_de_confirmation';
 const layers = [
@@ -17,8 +18,13 @@ const layers = [
   ['zone_de_vegetation', 'nature'],
 ];
 const pageSize = 500;
-const bbox = [PILOT[0] - 30, -PILOT[3] - 30, PILOT[2] + 30, -PILOT[1] + 30, 'EPSG:3857'].join(',');
+const [west, north, east, south] = drouot
+  ? [...tileBounds(DROUOT_NEIGHBOURS[0]).slice(0, 2), ...tileBounds(DROUOT_NEIGHBOURS.at(-1)).slice(2)]
+  : PILOT;
+const bbox = [west - 30, -south - 30, east + 30, -north + 30, 'EPSG:3857'].join(',');
 await mkdir(raw, { recursive: true });
+const allowance = drouot ? 48 * megabyte : 250 * megabyte;
+let downloaded = 0;
 
 async function checkSpace() {
   const free = Number(execFileSync('df', ['-BM', '/home'], { encoding: 'utf8' }).trim().split('\n').at(-1).trim().split(/\s+/)[3].replace('M', ''));
@@ -29,7 +35,7 @@ async function checkSpace() {
     return sizes.reduce((total, size) => total + size, 0);
   }
   // At most two concurrent 20 MB page downloads.
-  if (await bytes(dir) > 250 * megabyte) throw new Error('City working data exceeds the download allowance');
+  if (await bytes(drouot ? raw : dir) > allowance) throw new Error('City working data exceeds the download allowance');
 }
 
 async function download([type, fields]) {
@@ -43,10 +49,14 @@ async function download([type, fields]) {
       PROPERTYNAME: common + ',' + fields,
     });
     try {
-      await run('curl', ['--fail', '--silent', '--show-error', '--max-time', '60', '--retry', '2', '--max-filesize', String(20 * megabyte),
+      const cap = drouot ? Math.min(8 * megabyte, allowance - downloaded) : 20 * megabyte;
+      if (cap <= 0) throw new Error('Drouot download allowance exhausted');
+      await run('rtk', ['curl', '--fail', '--silent', '--show-error', '--max-time', '60', '--retry', drouot ? '0' : '2', '--max-filesize', String(cap),
         '--output', pending, 'https://data.geopf.fr/wfs/ows?' + query]);
+      downloaded += (await stat(pending)).size;
       const result = JSON.parse(await readFile(pending, 'utf8'));
-      if (!Array.isArray(result.features) || result.crs?.properties.name !== 'urn:ogc:def:crs:EPSG::3857') throw new Error('Unexpected WFS response for ' + type);
+      if (!Array.isArray(result.features) || (result.features.length &&
+          result.crs?.properties.name !== 'urn:ogc:def:crs:EPSG::3857')) throw new Error('Unexpected WFS response for ' + type);
       await rename(pending, path);
       console.log(type, start, result.numberReturned, result.numberMatched, result.timeStamp);
       if (start + result.features.length >= result.numberMatched || result.features.length < pageSize) return;
@@ -60,5 +70,6 @@ let next = 0;
 async function worker() {
   while (next < layers.length) await download(layers[next++]);
 }
-const results = await Promise.allSettled([worker(), worker()]);
+const results = await Promise.allSettled(drouot ? [worker()] : [worker(), worker()]);
 for (const result of results) if (result.status === 'rejected') throw result.reason;
+console.log('Downloaded bytes:', downloaded);

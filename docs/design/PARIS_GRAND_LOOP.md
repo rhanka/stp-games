@@ -98,23 +98,18 @@ rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk bash -c '
 
 ## Second driving trial
 
-The race edges stay inside the measured through carriageway and change by at most 0.38 m per metre. Thirty-six junction mouths have green iron rails with stone feet and amber markers. The ten full-race steering patterns went from a maximum 12.659 m sideways step to 0.565 m, below the 0.915 m one-tick distance at the player’s full boost target.
+The second pass finished all 192 karts in 24 seeded races, with a 48.13 s median lap and a maximum lateral step of 0.565 m in the steering trials. The 88 settled poses kept the detailed street and visible buildings within 80 m. Stills and films are in `tmp/city-tiles/paris-drive-2`. The 35 baseline tiles and driving table occupied 354.5 kB gzipped as compact JSON.
 
-The 24 seeded three-lap races finished all 192 karts with zero centre exits or recoveries. The median lap was 48.13 s. The pack averaged 15.1 pair contact episodes per lap, with a 0.12 s break defining a new episode. Nearby light contacts trigger a short tap and amber sparks in the debug trial.
+## Third driving trial
 
-The camera probe counted karts in the line to the fifth starter's chassis over 208,332 ticks from green to that kart’s finish. The revised lanes alone put a kart on that line for 1.58% of ticks, with a longest run of 1.88 s. The rendered cutaways left zero obstructed ticks. This is a simulation sightline measurement.
+The racing view adds nine adjacent IGN BD TOPO® tiles east and north of Richelieu–Drouot. The 28 December 2026 fetch supplied 1.16 MB of Licence Ouverte 2.0 data, and the encoded tiles occupy 251.7 kB. The race uses the measured carriageway for asphalt and marks unmeasured access strips as pavement. Junction rails reach the kerbs and the driving line eases through the Scribe, Auber and Drouot bends.
 
-Short façade segments continue the bay rhythm through the four reported stretches. The Garnier stage house has cornices and blind arches. The curved Richelieu–Drouot frontage has recessed windows. All 88 settled poses in High and Light keep detailed streets beneath the kart and 40 m ahead, with all visible building cells within 80 m retained under the two budgets.
+The rendered sweep checks 19 stations from 1,385 to 1,565 m in both High and Low. Low keeps the avenue in view by drawing complete, simplified IGN frontages and reserving geometry down the sightline. The stills and contact sheets show the results at 1280×720 and at review scale.
 
-The second set of stills, 24-second films, and capture manifests are in `tmp/city-tiles/paris-drive-2`. Both films follow the fifth starter with the same seed at 1280×720 and 20 fps. All six published fingerprints detected a +0.25 m rough-threshold mutation. The city suite with one complete trial race ran in 14.15 s, and all 557 production files matched the starting commit byte for byte.
+The chase camera fades a close obstruction over 0.2 s and retains at least 28% of the kart surface with its shadow. Nearby contacts use amber sparks and a short, distance-attenuated tap. Stills, paired views and 1280×720 day and night films are in `tmp/city-tiles/paris-drive-3`. Each film follows the grid and then the Drouot approach and turn.
 
-### Player transfer estimates
+All 800 karts completed three laps across 100 seeds without a jam or recovery. The largest lateral step in the seeded pack was 0.473 m. The film seed’s slowest player and rival speeds in the three reported sectors were 50.6 and 46.3 km/h respectively. Across all seeds the lowest readings were 40.7 km/h for the player at Auber and 34.8 km/h for a rival at Drouot. The camera recorded 2,701 player contact episodes with all rivals submitted for drawing.
 
-The 35 district tiles cost 327.6 kB in one compact JSON gzip at level 6, or 324.7 kB at level 9. Individually compressed files cost 346.8 kB at level 9. The driving table with the closure ranges costs 29.9 kB separately. The level 9 district plus driving data totals 354.5 kB before request headers or code.
+Add `&pack=1` to the debug race URL to load the independent 83.8 kB gzip corridor chunk, decoder included. It stores each retained feature once within 100 m of the driving line, with monuments and the eastward view extension. The edge table uses signed centimetre deltas and takes 4.7 kB encoded. The centreline keeps millimetre positions. The pack is compared at 20 chase poses across both looks.
 
-| Proposed payload | Measured gzip estimate including driving data | Trade-off |
-| --- | ---: | --- |
-| Keep surveyed records intersecting a 100 m lap corridor and keep monuments | 88.1 kB | Less scenery beyond the corridor. |
-| Keep surveyed records within 45 m and add a full-district background | 123.6 kB | The background uses two-metre boxes and axes. |
-
-These are in-memory size estimates. The filters sampled the driving centre every 4 m with a 2 m margin and retained qualifying whole features. The second estimate sums a 39.7 kB detailed corridor, a 54.0 kB district envelope and the 29.9 kB driving table. Packaging and integration await the owner’s visual approval.
+Run `scripts/cities/city-tiles-source.mjs --drouot` and `scripts/cities/city-tiles.mjs --drouot` to refresh the nine neighbours. After regenerating the alignment, run `scripts/cities/paris-corridor.mjs --check-build` for the isolated chunk size. The driving review accepts `pictures`, `horizon`, `compare` and `films` with the same shared lock and runtime settings as above.

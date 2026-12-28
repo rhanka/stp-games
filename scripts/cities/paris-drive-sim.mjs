@@ -5,7 +5,7 @@ import { statistics, work } from './city-tiles-browser.mjs';
 
 const load = async (file) => (await runnerImport('src/' + file + '.ts', { configFile: false })).module;
 const { advanceGrandRace, grandDrivers, GRAND_PLAYER, installGrandRace, newGrandRace } = await load('cities/tiles/grandRace');
-const { CHASE_BACK, CHASE_UP, GrandChase } = await load('cities/tiles/grandChase');
+const { CHASE_BACK, CHASE_UP, GrandChase, KART_OPACITY_FLOOR } = await load('cities/tiles/grandChase');
 const { DT } = await load('games/degringolade/maths');
 const { edgeAt, placeAt } = await load('games/degringolade/track');
 const audit = JSON.parse(await readFile('debug/city-data/paris-grand-loop.json', 'utf8'));
@@ -18,6 +18,8 @@ const onWidth = (name, width) => (s) => {
   return road.street === name && road.recordedWidth === width;
 };
 const count = Number(process.argv[2] ?? 24);
+const reviewSeed = 7;
+const braking = { Scribe: [545, 630], Auber: [720, 835], Drouot: [1538, 1645] };
 const twoWide = {
   Richelieu: (s) => racingStation(s) >= 1561 && racingStation(s) <= 1610,
   Halévy: onWidth('Rue Halévy', 9),
@@ -37,25 +39,36 @@ for (let seed = 1; seed <= count; seed++) {
   const lastContact = new Map();
   const camera = new GrandChase(), rival = { ...camera.player };
   camera.follow(track, race.karts, 10);
-  let viewed = 0, raw = 0, cuts = 0, occluded = 0, longest = 0, streak = 0;
+  let viewed = 0, raw = 0, faded = 0, occluded = 0, longest = 0, streak = 0;
   let rawLongest = 0, rawStreak = 0;
+  let hiddenHits = 0, playerHits = 0, veiledHits = 0, maxStep = 0, minOpacity = 1;
+  const speeds = Object.fromEntries(Object.keys(braking).map((name) => [name, [Infinity, Infinity]]));
+  const brakingDetails = Object.fromEntries(Object.keys(braking).map((name) => [name, [null, null]]));
   let contacts = 0, bumps = 0, blocked = 0, recoveries = 0, exits = 0, wheelRuns = 0, wall = 0;
   const wheel = [...off];
   const slowFrames = laps.map(() => 0);
   let deepest = 0, worst = null;
   while (race.karts.some(({ finish }) => finish === null) && race.time < 280) {
-    const previous = race.karts.map(({ s, finish }) => [s, finish]);
+    const previous = race.karts.map(({ s, finish, d }) => [s, finish, d]);
     advanceGrandRace(race, driver, null, (a, b) => {
       if (previous[a][1] !== null || previous[b][1] !== null) return;
       const pair = a * 8 + b;
-      if (race.time - (lastContact.get(pair) ?? -Infinity) >= 0.12) contacts++;
+      if (race.time - (lastContact.get(pair) ?? -Infinity) >= 0.12) {
+        contacts++;
+        if (a === GRAND_PLAYER || b === GRAND_PLAYER) {
+          playerHits++;
+          const opacity = camera.veils.get(a === GRAND_PLAYER ? b : a) ?? 1;
+          veiledHits += Number(opacity < 1);
+          hiddenHits += Number(opacity <= 0);
+        }
+      }
       lastContact.set(pair, race.time);
     });
     camera.follow(track, race.karts, DT);
     if (race.time < 0) continue;
     if (race.karts[GRAND_PLAYER].finish === null) {
       viewed++;
-      if (camera.cuts.size) cuts++;
+      if (camera.veils.size) faded++;
       let blocked = false, visible = false;
       for (const [seat, kart] of race.karts.entries()) {
         if (seat === GRAND_PLAYER) continue;
@@ -66,7 +79,7 @@ for (let seed = 1; seed <= count; seed++) {
         const y = camera.player.y + 0.88 + (CHASE_UP - 0.88) * along / CHASE_BACK;
         if (along <= 0.8 || along >= CHASE_BACK || across >= 1.55 || y - rival.y >= 1.69) continue;
         blocked = true;
-        if (!camera.cuts.has(seat)) visible = true;
+        if ((camera.veils.get(seat) ?? 1) > 0.84) visible = true;
       }
       raw += Number(blocked);
       rawStreak = blocked ? rawStreak + 1 : 0;
@@ -75,7 +88,7 @@ for (let seed = 1; seed <= count; seed++) {
       streak = visible ? streak + 1 : 0;
       longest = Math.max(longest, streak);
     }
-    for (const { type, seat } of race.events) {
+    for (const { type, kart: seat } of race.events) {
       if (previous[seat]?.[1] !== null) continue;
       if (type === 'bump') bumps++;
       if (type === 'back') recoveries++;
@@ -85,6 +98,19 @@ for (let seed = 1; seed <= count; seed++) {
     for (const [i, kart] of race.karts.entries()) {
       if (previous[i][1] !== null) continue;
       const { s, d } = kart;
+      maxStep = Math.max(maxStep, Math.abs(d - previous[i][2]));
+      minOpacity = Math.min(minOpacity, camera.veils.get(i) ?? 1);
+      const station = racingStation(s);
+      if (race.time >= 2) for (const [name, [from, to]] of Object.entries(braking)) {
+        if (station < from || station > to) continue;
+        const group = i === GRAND_PLAYER ? 0 : 1;
+        const speed = Math.hypot(kart.vs, kart.vd) * 3.6;
+        if (speed < speeds[name][group]) {
+          speeds[name][group] = speed;
+          brakingDetails[name][group] = { seat: i + 1, time: race.time, station, d, edge: edgeAt(track, s, d),
+            pace: driver(race, track, i).pace, bend: track.bend[Math.floor((s % track.length + track.length) % track.length)] };
+        }
+      }
       const progress = Math.floor(s / track.length), before = Math.floor(previous[i][0] / track.length);
       if (progress > before && progress === laps[i].length + 1) {
         laps[i].push(race.time - splits[i]);
@@ -125,7 +151,8 @@ for (let seed = 1; seed <= count; seed++) {
   allLaps.push(...validLaps);
   for (const [name, passes] of Object.entries(streetPasses)) overtakeTotals[name] = (overtakeTotals[name] ?? 0) + passes;
   runs.push({ seed, finished, elapsed: race.time, laps: validLaps, contacts, bumps, blocked, recoveries, exits, wheelRuns, wall, deepest, worst,
-    camera: { viewed, raw, cuts, occluded, longest: longest * DT, rawLongest: rawLongest * DT },
+    playerHits, hiddenHits, veiledHits, maxStep, speeds, brakingDetails,
+    camera: { viewed, raw, faded, occluded, minOpacity, longest: longest * DT, rawLongest: rawLongest * DT },
     alongside: Object.fromEntries(Object.entries(alongside).map(([name, { frames, laps }]) => [name, { frames, laps: [...laps] }])), overtakes: streetPasses });
 }
 const total = (key) => runs.reduce((sum, run) => sum + run[key], 0);
@@ -139,8 +166,14 @@ const report = {
   fastestLap: Math.min(...allLaps), lastFinish: Math.max(...runs.map(({ elapsed }) => elapsed)),
   contacts: total('contacts'), bumps: total('bumps'), blocked: total('blocked'), recoveries: total('recoveries'), exits: total('exits'), wall: total('wall'),
   contactEpisodesPerPackLap: total('contacts') / (count * 3),
+  playerHits: total('playerHits'), hiddenHits: total('hiddenHits'), veiledHits: total('veiledHits'),
+  maxStep: Math.max(...runs.map(({ maxStep }) => maxStep)),
+  braking: Object.fromEntries(Object.keys(braking).map((name) => [name,
+    [0, 1].map((i) => Math.min(...runs.map(({ speeds }) => speeds[name][i])))])),
+  reviewBraking: runs.find(({ seed }) => seed === reviewSeed)?.speeds,
   camera: { ticks: cameraTotal('viewed'), rawPercent: 100 * cameraTotal('raw') / cameraTotal('viewed'),
-    cutPercent: 100 * cameraTotal('cuts') / cameraTotal('viewed'), visiblePercent: 100 * cameraTotal('occluded') / cameraTotal('viewed'),
+    fadedPercent: 100 * cameraTotal('faded') / cameraTotal('viewed'), opaqueObstructionPercent: 100 * cameraTotal('occluded') / cameraTotal('viewed'),
+    minOpacity: Math.min(...runs.map(({ camera }) => camera.minOpacity)),
     longest: Math.max(...runs.map(({ camera }) => camera.longest)), rawLongest: Math.max(...runs.map(({ camera }) => camera.rawLongest)) },
   wheelRuns: total('wheelRuns'), deepestExit: Math.max(...runs.map(({ deepest }) => deepest)),
   twoWide: Object.fromEntries(Object.keys(twoWide).map((name) => [name, {
@@ -155,9 +188,10 @@ const report = {
   },
 };
 console.log(report);
-await writeFile(work + '/paris-drive-sim-2.json', JSON.stringify({ ...report, runs }, null, 2) + '\n');
-if (report.finished !== count * 8 || report.laps.count !== count * 24 || report.recoveries ||
-    report.camera.visiblePercent >= 3 || report.camera.longest > 1 ||
+await writeFile(work + '/paris-drive-sim-3.json', JSON.stringify({ ...report, runs }, null, 2) + '\n');
+if (report.finished !== count * 8 || report.laps.count !== count * 24 || report.recoveries || report.blocked ||
+    report.maxStep >= 0.6 || report.hiddenHits || report.camera.minOpacity < KART_OPACITY_FLOOR ||
+    Object.values(report.reviewBraking ?? {}).some(([player, pack]) => Math.min(player, pack) < 43) ||
     report.commandControlled.finished !== 8 || Object.values(report.twoWide).some(({ races }) => races === 0)) {
   throw new Error('Grand Loop finish or pack check failed');
 }

@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
 
 const load = async (name) => (await runnerImport('src/cities/tiles/' + name + '.ts', { configFile: false })).module;
-const { PILOT, PILOT_ORIGIN, contains, geographic, metresAt, worldPoint } = await load('grid');
+const { DROUOT_NEIGHBOURS, PILOT, PILOT_ORIGIN, contains, geographic, metresAt, worldPoint } = await load('grid');
 const { boundsOf, distance, expand, inRing, offset, segmentDistance, toward } = await load('plan');
 const { positionOn, loopPosition, sectionWidths, selectRadius } = await load('grandLoop');
 const { circle, rectangle } = await load('surface');
@@ -515,7 +515,7 @@ const tiles = await Promise.all(pilotAddresses.map(async (address) =>
   readTile(JSON.parse(await readFile('debug/city-data/' + tileKey(address) + '.json', 'utf8')), address)));
 const driving = surveyedRoad(tiles, out[0]);
 const audit = {
-  version: 3, source: 'IGN BD TOPO® · Licence Ouverte 2.0 · saved pilot, 27 December 2026',
+  version: 4, source: 'IGN BD TOPO® · Licence Ouverte 2.0 · saved pilot, 27 December 2026',
   frame: { origin: [2.332, 48.868], axes: 'east, south', units: 'metres' },
   definitions: {
     recordedWidth: 'IGN width of the nearest traversed axis segment. Widths retain their individual carriageway records.',
@@ -531,13 +531,15 @@ const audit = {
     rangeEnd: 'Intervals use lap metres. An end greater than lap length wraps through station zero.',
   },
   thresholds: { targetWidth, pinchWidth, targetRadius, minimumRadius, pinchMaxLength, straightLead, neutralKart, sweptKartWidth, facadeReserve, scanStepMax: step },
-  tiles: { existing: 35, added: 0 }, sampleStep: 10, recommended: 'paris-grand-loop', rivoli,
+  tiles: { existing: 35, added: 0, raceViewNeighbours: DROUOT_NEIGHBOURS },
+  sampleStep: 10, recommended: 'paris-grand-loop', rivoli,
   routes: out,
   driving: {
     road: out[0].id,
     columns: ['centreX', 'centreZ', 'leftRaceEdge', 'rightRaceEdge', 'racingLineOffset', 'racingLineStation', 'sourceRoadIndex'],
+    closureColumns: ['firstMetre', 'lastMetre', 'side', 'firstKerbOffset', 'lastKerbOffset'],
     metres: driving.metres.map((row) => row.map(round)),
-    closures: driving.closures,
+    closures: driving.closures.map((row) => row.map(round)),
   },
 };
 // Keep each row on one line to make consecutive stations easy to inspect in a text editor.

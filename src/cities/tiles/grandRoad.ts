@@ -16,8 +16,8 @@ export interface GrandRoad extends Alignment {
 
 /** One row per game metre in the surveyed centreline frame. */
 export type RoadMetre = readonly [x: number, z: number, left: number, right: number, offset: number, racingStation: number, street: number];
-export type Closure = readonly [from: number, to: number, side: -1 | 1];
-export const EDGE_SLOPE = 0.38;
+export type Closure = readonly [from: number, to: number, side: -1 | 1, startKerb: number, endKerb: number];
+export const EDGE_SLOPE = 0.57;
 
 /** The greatest periodic profile bounded by both the survey and the taper. */
 function taper(edges: number[]) {
@@ -101,11 +101,11 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
   });
   // Carry a single smooth centre through junction mouths and small kerb jogs.
   const centred = soften(soften(shifts, 16), 16);
-  const hairpins = route.alignment.filter(({ arc }) => arc && arc.radius <= 17.01);
+  const hairpins = route.alignment.filter(({ arc }) => arc && arc.radius < 20);
   const centre = poses.map(({ point, way }, i) => {
     const [lo, hi] = sections[i] ?? [0, 0];
     const station = i * route.length / count;
-    // The two 17 m connectors have no meaningful straight-street midpoint.
+    // The tight connectors have no meaningful straight-street midpoint.
     // Ease onto their fitted arcs before turning and pick up the next axis after.
     const approach = Math.min(1, ...hairpins.map(({ from, length }) =>
       Math.max(0, from - station, station - from - length) / 30));
@@ -142,18 +142,22 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
       const width = roads.get(route.sourceRoads[row[6]].cleabs)!.width;
       // Allow offset and oblique sections on the through street. Keep space for
       // two karts where the line is close to the inside of a fitted bend.
-      return Math.min(row[column], Math.max(width / 2 + 1.35, 8.65 - row[opposite]));
+      return Math.min(row[column], 11.65, Math.max(width / 2 + 1.85, 12 - row[opposite]));
     });
     const edges = taper(capped.slice());
-    // Close each continuous mouth. Ignore small differences at ordinary kerbs.
-    const open = (i: number) => surveyed[i][column] - capped[i] > 1.6;
+    // The taper itself can create a cut across the asphalt. Follow the finished
+    // edge and carry the rail onto the kerb at both ends.
+    const kerb = (i: number) => surveyed[i][column];
+    const inset = (i: number) => kerb(i) - edges[i];
+    const open = (i: number) => inset(i) > 0.55;
     const start = surveyed.findIndex((_, i) => !open(i));
     for (let step = 1, from = -1; step <= length; step++) {
       const i = (start + step) % length;
       if (open(i)) {
         if (from < 0) from = step;
       } else if (from >= 0) {
-        if (step - from >= 3) closures.push([(start + from - 1) % length, i, column === 2 ? -1 : 1]);
+        const a = (start + from - 1) % length;
+        closures.push([a, i, column === 2 ? -1 : 1, kerb(a), kerb(i)]);
         from = -1;
       }
     }

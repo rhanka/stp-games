@@ -1,5 +1,7 @@
 import { SceneRenderer } from '../../gl3d/renderer';
+import { INSTANCE_FLOATS, Scene, type Batch } from '../../gl3d/scene';
 import { LIT_VERTEX } from '../../gl3d/shaders';
+import type { Color } from '../../gl/types';
 import { LANDMARK_SEED } from './opera';
 import { FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
 
@@ -64,6 +66,20 @@ vec4 facadePaint(vec3 stone) {
 }
 `;
 
+export class TileScene extends Scene {
+  kartOpacity = 1;
+
+  protected override write(batch: Batch, x: number, y: number, z: number, width: number, height: number, depth: number,
+    radius: number, color: Color) {
+    const before = batch.count;
+    super.write(batch, x, y, z, width, height, depth, radius, color);
+    if (this.kartOpacity >= 1 || batch.count === before) return;
+    const end = batch.count * INSTANCE_FLOATS;
+    if (batch.shape === 'shadow') batch.data[end - 5] *= 0.55 + 0.45 * this.kartOpacity;
+    else batch.data[end - 1] = 1 - this.kartOpacity;
+  }
+}
+
 export class TileRenderer extends SceneRenderer {
   override get quality() {
     // The pilot has one colour pass. Keep the shared renderer's shadow-map
@@ -77,15 +93,23 @@ export class TileRenderer extends SceneRenderer {
 
   protected override link(vertex: string, fragment: string) {
     if (vertex === LIT_VERTEX) {
-      vertex = vertex.replace('out vec3 vWorld;', 'out float vBayPhase;\nout vec3 vWorld;')
-        .replace('bool model = within.w < 0.5;', 'bool model = within.w < 0.5;\n  vBayPhase = own.w;');
+      vertex = vertex.replace('out vec3 vWorld;', 'out float vBayPhase;\nflat out float vKartVeil;\nout vec3 vWorld;')
+        .replace('bool model = within.w < 0.5;', 'bool model = within.w < 0.5;\n  vBayPhase = own.w;\n  vKartVeil = model ? group.w : 0.0;');
       fragment = fragment
         .replace('void main() {\n  vec3 base = vColor.rgb;', WINDOWS + `
+flat in float vKartVeil;
 void main() {
+  // Screen-door coverage keeps back faces from layering and karts in the opaque
+  // depth pass. The retained samples carry the whole model at every fade level.
+  if (vKartVeil > 0.0) {
+    float sampleRank = fract(dot(floor(gl_FragCoord.xy), vec2(0.754877666, 0.569840296)));
+    if (sampleRank < vKartVeil) discard;
+  }
   bool roof = vOwn.y < -512.0;
   bool front = !roof && vOwn.y < 0.0;
   vec4 pattern = front ? facadePaint(vColor.rgb) : vec4(vColor.rgb, 0.0);
-  vec3 base = roof ? zincPaint(pattern.rgb) : pattern.rgb;`)
+  vec3 base = roof ? zincPaint(pattern.rgb) : pattern.rgb;
+  base = mix(base, vec3(0.43, 0.68, 0.76), vKartVeil * 0.38);`)
         .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : vColor.rgb * vOwn.z;')
         .replace('float veil = clamp((vDepth - fog.x) * fog.y, 0.0, 1.0);', `
   float landmark = vOwn.y == ${LANDMARK_SEED}.0 ? 85.0 : 0.0;

@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { runnerImport } from 'vite';
 
 const load = async (name) => (await runnerImport('src/cities/tiles/' + name + '.ts', { configFile: false })).module;
-const { PILOT_BOX, PILOT_ZOOM, PILOT, addressAt, intersects, metresAt, tileBounds } = await load('grid');
+const { PILOT_BOX, PILOT_ZOOM, PILOT, DROUOT_NEIGHBOURS, addressAt, intersects, metresAt, tileBounds } = await load('grid');
 const { tileHeader, tileKey, toLocal, readTile, roadWidth, CREDIT } = await load('tile');
 const { boundsOf, area, expand, offset, distance, toward } = await load('plan');
 
@@ -14,12 +14,14 @@ const freeMiB = Number(execFileSync('df', ['-BM', '/home'], { encoding: 'utf8' }
 if (freeMiB < 42 * 1024) throw new Error('Under 42 GiB available on /home');
 const work = 'tmp/city-tiles';
 const output = 'debug/city-data';
+const drouot = process.argv.includes('--drouot');
+const raw = work + (drouot ? '/raw-drouot/' : '/raw/');
 const workingMiB = Number(execFileSync('du', ['-sm', work], { encoding: 'utf8' }).split(/\s/)[0]);
-if (workingMiB > 255) throw new Error('No room for the working data within the 300 MB cap');
-const files = (await readdir(work + '/raw')).filter((file) => file.endsWith('.json')).sort();
+if (!drouot && workingMiB > 255) throw new Error('No room for the working data within the 300 MB cap');
+const files = (await readdir(raw)).filter((file) => file.endsWith('.json')).sort();
 const loadFeatures = async (layer) => {
   const pages = [];
-  for (const file of files.filter((name) => name.startsWith(layer + '-'))) pages.push(JSON.parse(await readFile(work + '/raw/' + file, 'utf8')));
+  for (const file of files.filter((name) => name.startsWith(layer + '-'))) pages.push(JSON.parse(await readFile(raw + file, 'utf8')));
   const features = pages.flatMap((page) => page.features);
   if (!pages.length || new Set(features.map((f) => f.properties.cleabs)).size !== features.length ||
     pages.some((page) => Number.isInteger(page.numberMatched) && page.numberMatched !== features.length)) throw new Error('Incomplete WFS layer: ' + layer);
@@ -53,7 +55,7 @@ const roads = (await loadFeatures('troncon_de_route')).map(({ geometry, properti
     name: p.nom_voie_ban_gauche || p.nom_voie_ban_droite || undefined,
   };
 });
-await writeFile(work + '/working.json', JSON.stringify({ buildings, roads, cover }));
+if (!drouot) await writeFile(work + '/working.json', JSON.stringify({ buildings, roads, cover }));
 
 const surfaceRoads = roads.filter((road) => !road.fictitious && road.points.length > 1);
 // Every connected carriageway arm. Intermediate vertices count only when a third arm meets there.
@@ -87,13 +89,21 @@ for (const arms of nodes.values()) {
 }
 const owner = ([w, n, e, s]) => {
   const [zoom, x, y] = addressAt([(w + e) / 2, (n + s) / 2], PILOT_ZOOM);
+  if (drouot) return tileKey([zoom, x, y]);
   return tileKey([zoom, Math.max(PILOT_BOX[0], Math.min(x, PILOT_BOX[2] - 1)), Math.max(PILOT_BOX[1], Math.min(y, PILOT_BOX[3] - 1))]);
 };
-const byOwner = Map.groupBy(buildings.filter(({ bounds }) => intersects(PILOT, bounds)), ({ bounds }) => owner(bounds));
+const pilot = [];
+for (let x = PILOT_BOX[0]; x < PILOT_BOX[2]; x++) for (let y = PILOT_BOX[1]; y < PILOT_BOX[3]; y++) pilot.push([PILOT_ZOOM, x, y]);
+const existing = new Set();
+if (drouot) for (const xyz of pilot) {
+  const original = JSON.parse(await readFile(output + '/' + tileKey(xyz) + '.json', 'utf8'));
+  for (const { id } of original.buildings) existing.add(id);
+}
+const byOwner = Map.groupBy(buildings.filter(({ id, bounds }) => drouot ? !existing.has(id) : intersects(PILOT, bounds)),
+  ({ bounds }) => owner(bounds));
 
 const sizes = [];
-for (let x = PILOT_BOX[0]; x < PILOT_BOX[2]; x++) for (let y = PILOT_BOX[1]; y < PILOT_BOX[3]; y++) {
-  const xyz = [PILOT_ZOOM, x, y];
+for (const xyz of drouot ? DROUOT_NEIGHBOURS : pilot) {
   const key = tileKey(xyz);
   const bounds = tileBounds(xyz);
   const tile = tileHeader(xyz);
@@ -117,6 +127,6 @@ for (let x = PILOT_BOX[0]; x < PILOT_BOX[2]; x++) for (let y = PILOT_BOX[1]; y <
   sizes.push({ key, raw: Buffer.byteLength(json) + 1, gzip: gzipSync(json + '\n', { level: 9 }).length, buildings: tile.buildings.length,
     roads: tile.roads.length, crossings: tile.crossings.length });
 }
-await writeFile(output + '/CREDIT.txt', CREDIT + '\nhttps://data.geopf.fr/wfs/ows\nhttps://www.etalab.gouv.fr/licence-ouverte-open-licence/\n');
-await writeFile(work + '/sizes.json', JSON.stringify(sizes, null, 2));
+if (!drouot) await writeFile(output + '/CREDIT.txt', CREDIT + '\nhttps://data.geopf.fr/wfs/ows\nhttps://www.etalab.gouv.fr/licence-ouverte-open-licence/\n');
+await writeFile(work + (drouot ? '/sizes-drouot.json' : '/sizes.json'), JSON.stringify(sizes, null, 2));
 console.log({ tiles: sizes.length, crossings: crossings.length, bytes: sizes.reduce((sum, item) => sum + item.raw, 0), gzip: sizes.reduce((sum, item) => sum + item.gzip, 0) });

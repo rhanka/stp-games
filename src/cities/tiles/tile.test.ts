@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { addressAt, geographic, mercator, metresAt, PILOT_BOX, PILOT_ZOOM, tileBounds, type Address } from './grid';
-import { readTile, tileHeader, toLocal, toWorld } from './tile';
+import { addressAt, DROUOT_NEIGHBOURS, geographic, mercator, metresAt, PILOT_ZOOM, tileBounds, type Address } from './grid';
+import { pilotAddresses } from './stream';
+import { readTile, tileHeader, tileKey, toLocal, toWorld } from './tile';
 
 describe('Paris XYZ payload', () => {
   const opera = mercator(2.3316, 48.8719);
@@ -38,7 +39,8 @@ describe('Paris XYZ payload', () => {
 
   it('reads every checked-in payload with real IDs, widths, levels and footprints', () => {
     const root = new URL('../../../debug/city-data/' + PILOT_ZOOM + '/', import.meta.url);
-    let buildings = 0, roads = 0, crossings = 0, water = 0, green = 0, tiles = 0, belowGround = 0;
+    let buildings = 0, roads = 0, crossings = 0, water = 0, green = 0, belowGround = 0;
+    const tiles = new Set<string>();
     for (const column of readdirSync(root)) for (const file of readdirSync(new URL(column + '/', root))) {
       const xyz: Address = [PILOT_ZOOM, Number(column), Number(file.replace('.json', ''))];
       const tile = readTile(JSON.parse(readFileSync(new URL(column + '/' + file, root), 'utf8')), xyz);
@@ -48,9 +50,9 @@ describe('Paris XYZ payload', () => {
       crossings += tile.crossings.length;
       water += tile.cover.filter((c) => c.kind === 'water').length;
       green += tile.cover.filter((c) => c.kind === 'green').length;
-      tiles++;
+      tiles.add(tileKey(xyz));
     }
-    expect(tiles).toBe((PILOT_BOX[2] - PILOT_BOX[0]) * (PILOT_BOX[3] - PILOT_BOX[1]));
+    expect(tiles).toEqual(new Set([...pilotAddresses, ...DROUOT_NEIGHBOURS].map(tileKey)));
     expect(buildings).toBeGreaterThan(1500);
     for (const count of [roads, crossings, water, green, belowGround]) expect(count).toBeGreaterThan(0);
   });

@@ -5,5 +5,6 @@ export default defineConfig({
   publicDir: false,
   cacheDir: 'tmp/city-tiles/vite',
   optimizeDeps: { noDiscovery: true, include: [] },
+  build: { outDir: 'tmp/city-tiles/debug-dist', rolldownOptions: { input: 'debug/city-tiles.html' } },
   server: { host: '127.0.0.1', port: 4186, strictPort: true, watch: null, hmr: false },
 });

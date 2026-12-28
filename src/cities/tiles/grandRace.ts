@@ -12,6 +12,7 @@ export const GRAND_PLAYER = 4;
 export const GRAND_SEATS = [...PILOTS, 'nox' as const].map((pilot, i) =>
   ({ pilot, kart: (['lame', 'frelon', 'bulldog', 'comete'] as const)[i % 4] }));
 const zero = { pull: 0, slide: false, use: false, held: false };
+const MANUAL_STEP_LIMIT = 0.59;
 
 export function installGrandRace(metres: readonly RoadMetre[]) {
   const length = metres.length;
@@ -40,27 +41,36 @@ export const newGrandRace = (seed: number) => createRace({ circuit: GRAND_ID, le
 export function grandDrivers(track: Track, line: Float64Array, seed: number): RivalDriver {
   const top = (kart: Kart) => LEVELS.normal.top * KARTS[kart.kart].top;
   // Back-propagate the corner speeds with room for the game’s gradual off-throttle deceleration.
-  const limit = track.bend.map((bend) => Math.min(41, 1.52 / Math.max(0.001, Math.abs(bend))));
+  const limit = track.bend.map((bend) => {
+    const turn = Math.abs(bend);
+    return Math.min(41, (turn > 0.054 ? 1.10 : 1.19) / Math.max(0.001, turn));
+  });
   for (let i = 2 * track.length - 1; i >= 0; i--) {
     const here = i % track.length, next = (i + 1) % track.length;
-    limit[here] = Math.min(limit[here], Math.sqrt(limit[next] ** 2 + 2 * 6.3));
+    limit[here] = Math.min(limit[here], Math.sqrt(limit[next] ** 2 + 2 * 5.8));
   }
   return (race, _, seat) => {
     const kart = race.karts[seat];
     const { s, d, vd } = kart;
     if (race.time < 0) return { command: { ...zero, held: -race.time < 0.16 + ((seed * 17 + seat * 13) % 43) / 100 }, pace: 1 };
     const speed = Math.max(8, kart.vs), look = speed * 0.17;
+    const upcoming = read(track.bend, s + look);
     const lane = seat % 2 ? 1 : -1;
     const edge = (side: number) =>
-      Math.min(edgeAt(track, s, side), edgeAt(track, s + look, side), edgeAt(track, s + look + speed * 0.23, side));
-    const low = -edge(-1) + 1.42, high = edge(1) - 1.42;
+      Math.min(edgeAt(track, s, side), edgeAt(track, s + look, side), edgeAt(track, s + speed * 0.36, side), edgeAt(track, s + speed * 0.55, side));
+    // Start moving towards the open side before the pinch. An extra margin
+    // keeps a lane change clear of the rough kerb even while the kart slides.
+    const low = -edge(-1) + 2 + clamp(-vd * 0.18, 0, 0.75);
+    const high = edge(1) - 2 - clamp(vd * 0.18, 0, 0.75);
     // Fan out on boulevards and tuck in when the narrower road requires it.
-    const spacing = Math.min(1.95, (high - low) / 2 - 0.2);
-    const middle = clamp(read(line, s + look) * 0.24, low + spacing, high - spacing);
+    const tight = Math.abs(upcoming) > 0.042;
+    const spacing = Math.min(tight ? 1.65 : 1.95, Math.max(0, (high - low) / 2 - 0.2));
+    const outside = -clamp(upcoming * 7, -0.38, 0.38);
+    const middle = clamp(read(line, s + look) * 0.24 + outside, low + spacing, high - spacing);
     const keepIn = (d: number) => clamp(d, low + 0.15, high - 0.15);
     const me = race.karts[GRAND_PLAYER];
     const cameraLane = me.d - clamp(me.vd * 0.16, -1, 1);
-    const inChase = seat !== GRAND_PLAYER && me.s - s > 1.5 && me.s - s < 15;
+    const inChase = !tight && seat !== GRAND_PLAYER && me.s - s > 1.5 && me.s - s < 15;
     let wanted = keepIn(middle + lane * spacing);
     if (inChase && Math.abs(wanted - cameraLane) < 2.4) {
       const left = keepIn(Math.min(wanted, cameraLane - 2.4));
@@ -72,35 +82,51 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
       const gap = other.s - s;
       if (other === kart || other.finish !== null || gap < -4 || gap > 30) continue;
       const predicted = other.d + clamp(other.vd * 0.22, -1.2, 1.2);
-      if (gap < 16 && Math.abs(predicted - wanted) < 2.65) {
+      if (!tight && gap < 16 && Math.abs(predicted - wanted) < 2.65) {
         const alternate = keepIn(middle - Math.sign(wanted - middle) * spacing);
         if (Math.abs(alternate - predicted) > 2.75 && (!inChase || Math.abs(alternate - cameraLane) >= 2.4) &&
             race.karts.every((k) => k === kart || Math.abs(k.s - s - 3) >= 9 || Math.abs(k.d - alternate) >= 2.65)) wanted = alternate;
       }
-      const across = Math.min(Math.abs(predicted - wanted), Math.abs(other.d - d));
+      const myNext = d + clamp(vd * 0.22, -1.2, 1.2);
+      const across = Math.min(Math.abs(predicted - wanted), Math.abs(predicted - myNext));
       if (gap > 0 && across < 2.65) {
-        const buffer = inChase && other === me && Math.abs(wanted - cameraLane) < 2.4 ? 11 : 6.8;
-        follow = Math.min(follow, other.vs + Math.max(-12, (gap - buffer) * 1.34));
+        const buffer = inChase && other === me && Math.abs(wanted - cameraLane) < 2.4 ? 10 : tight ? 8.2 : 7.3;
+        follow = Math.min(follow, other.vs + Math.max(-4, (gap - buffer) * 0.95));
       }
     }
     const pace = Math.min((0.87 + ((seed * 29 + seat * 17) % 31) / 200), read(limit, s + speed * 0.33) / top(kart), follow / top(kart));
     const bend = read(track.bend, s);
-    const upcoming = read(track.bend, s + look);
-    const sideways = clamp((wanted - d) * 1.85, -8, 8);
-    const curve = upcoming / Math.max(0.50, 1 - upcoming * d) + (sideways - vd) * 4.0 / speed ** 2;
+    const sideways = clamp((wanted - d) * 2.35, -8, 8);
+    const curve = upcoming / Math.max(0.50, 1 - upcoming * d) + (sideways - vd) * 5.6 / speed ** 2;
     const { turn } = KARTS[kart.kart];
     const asked = (curve - LEVELS.normal.hold * bend) / (TURN.wheels * turn);
-    const drift = kart.slide !== 0 ? Math.sign(kart.slide) * curve > 0.018 : Math.abs(asked) > 0.89 && speed > 14;
+    const drift = kart.slide !== 0 ? Math.sign(kart.slide) * curve > 0.018 :
+      Math.abs(asked) > 0.76 && speed > 14 && (!tight || Math.sign(asked) === Math.sign(upcoming));
     const pull = drift ?
       (kart.slide || Math.sign(curve)) * (2 * (Math.abs(curve) / turn - TURN.slideFrom) / (TURN.slideTo - TURN.slideFrom) - 1) :
       Math.sign(asked) * (Math.sqrt(0.1225 + 2.6 * Math.abs(asked)) - 0.35) / 1.3;
+    // A follower at the kerb still loses speed through the native rough-ground
+    // rule. Keep throttle available there so a brief squeeze does not stall
+    // both lanes and force the rest of the pack to brake again.
+    const nearKerb = Math.abs(d) > edgeAt(track, s, d) - 1.25;
+    const minimumPace = (nearKerb ? 35 : 15) / top(kart);
     return { command: { ...zero, pull: Math.round(100 * clamp(kart.slide || !drift ? pull : Math.sign(curve), -1, 1)), slide: drift },
-      pace: Math.max(0.23, pace) };
+      pace: Math.max(minimumPace, pace) };
   };
 }
 
 export function advanceGrandRace(race: Race, driver: RivalDriver, human: Command | null, contact?: (a: number, b: number) => void) {
   const commands: (Command | null)[] = [];
   if (human) commands[GRAND_PLAYER] = human;
+  const player = race.karts[GRAND_PLAYER];
+  const prior = player.d;
   step(race, commands, driver, contact);
+  if (human && Math.abs(player.d - prior) > MANUAL_STEP_LIMIT &&
+      !race.events.some((event) => event.type === 'back' && event.kart === GRAND_PLAYER)) {
+    // A fast manual steer can meet a taper and the wall correction in one tick.
+    // Ease the centre back across the lane while keeping it inside the kerb.
+    const track = trackOf(GRAND_ID);
+    player.d = clamp(clamp(player.d, prior - MANUAL_STEP_LIMIT, prior + MANUAL_STEP_LIMIT),
+      -edgeAt(track, player.s, -1) + 0.3, edgeAt(track, player.s, 1) - 0.3);
+  }
 }

@@ -43,5 +43,12 @@ export const PILOT = tileBounds([PILOT_ZOOM, PILOT_BOX[0], PILOT_BOX[1]]).slice(
   .concat(tileBounds([PILOT_ZOOM, PILOT_BOX[2], PILOT_BOX[3]]).slice(0, 2)) as unknown as Bounds;
 
 export const PILOT_ORIGIN = mercator(2.332, 48.868);
+/** Eastward view down Haussmann at Richelieu–Drouot, including its north flank. */
+export const DROUOT_NEIGHBOURS: Address[] = [
+  [17, 66387, 45082], [17, 66388, 45082], [17, 66389, 45082],
+  [17, 66388, 45083], [17, 66389, 45083],
+  [17, 66388, 45084], [17, 66389, 45084],
+  [17, 66388, 45085], [17, 66389, 45085],
+];
 const WORLD_METRES = metresAt(PILOT_ORIGIN);
 export const worldPoint = ([x, z]: Point): Point => [(x - PILOT_ORIGIN[0]) * WORLD_METRES[0], (z - PILOT_ORIGIN[1]) * WORLD_METRES[1]];

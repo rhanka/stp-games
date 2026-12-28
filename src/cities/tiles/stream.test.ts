@@ -2,15 +2,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { testTheme } from '../../core/testing';
-import { Scene } from '../../gl3d/scene';
 import { TODAY } from '../themes/today';
-import { type Address, type Point } from './grid';
+import { DROUOT_NEIGHBOURS, type Address, type Point } from './grid';
 import { barrierPanels } from './grandBarriers';
 import { sparkCost } from './grandContacts';
 import { drawGrid } from './grandKarts';
 import type { Closure, RoadMetre } from './grandRoad';
 import { installGrandRace, newGrandRace } from './grandRace';
 import { toward } from './plan';
+import { TileScene } from './renderer';
 import { MAX_CALLS, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Eye } from './stream';
 import { tileHeader, tileKey, worldBounds } from './tile';
 
@@ -78,21 +78,22 @@ it('reserves every extra draw and triangle before batching the visible tiles', a
 });
 
 it('keeps the detailed street under and ahead of the kart and the buildings within 80 m at all 88 poses', async () => {
-  const bodies = new Map(pilotAddresses.map((a) => [tileKey(a), readFileSync('debug/city-data/' + tileKey(a) + '.json', 'utf8')]));
+  const addresses = [...pilotAddresses, ...DROUOT_NEIGHBOURS];
+  const bodies = new Map(addresses.map((a) => [tileKey(a), readFileSync('debug/city-data/' + tileKey(a) + '.json', 'utf8')]));
   const route = audit.routes.find(({ id }) => id === audit.driving.road)!;
   const lapStreets = new Set(route.sourceRoads.map(({ street }) => street));
   const metres = audit.driving.metres as unknown as readonly RoadMetre[];
   const panels = barrierPanels(metres, audit.driving.closures as unknown as readonly Closure[]);
   const { track } = installGrandRace(metres);
   const area = { x: 0, y: 0, width: 1280, height: 720 };
-  const scene = new Scene({ view: area, theme: testTheme, reducedMotion: true });
+  const scene = new TileScene({ view: area, theme: testTheme, reducedMotion: true });
   scene.begin({ views: [{ area, projection: new Float32Array(16), view: new Float32Array(16) }] });
   drawGrid(scene, track, newGrandRace(1).karts, new Array<number>(8).fill(0));
   const grid = scene.stats();
   expect(grid.drawCalls).toBe(10);
   const extras = { drawCalls: grid.drawCalls + sparkCost.drawCalls, triangles: grid.triangles + sparkCost.triangles };
   for (const quality of ['high', 'low'] as const) {
-    const stream = new TileStream({ get: async (address) => bodies.get(tileKey(address))! }, pilotAddresses, lapStreets, panels);
+    const stream = new TileStream({ get: async (address) => bodies.get(tileKey(address))! }, addresses, lapStreets, panels);
     for (let i = 0; i < 88; i++) {
       const s = i * 20, [x, z] = metres[s], [tx, tz] = metres[(s + 7) % metres.length];
       const kart: Point = [x, z];

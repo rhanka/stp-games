@@ -3,7 +3,7 @@ import type { Theme } from '../theme';
 import type { BarrierPanel } from './grandBarriers';
 import { contains, PILOT_BOX, PILOT_ZOOM, type Address, type Bounds, type Point } from './grid';
 import { boundsOf, distance, expand } from './plan';
-import { cellsOf, frontageModels, joinModels, streetModel, type Cell } from './model';
+import { cellsOf, frontageModels, joinModels, skylineCells, streetModel, type Cell } from './model';
 import { streetsOf, type Detail } from './streets';
 import { readTile, tileKey, toWorld, worldBounds, type Tile } from './tile';
 
@@ -47,6 +47,7 @@ interface Entry {
   tile?: Tile;
   base?: TileMesh;
   baseTheme?: string;
+  skyline?: { theme: string; cells: Cell[] };
   detail?: TileMesh & { theme: string; level: Detail; focus: Point };
   loading?: true;
   retry?: number;
@@ -118,7 +119,7 @@ export class TileStream {
     }));
   }
 
-  update(eye: Eye, quality: Quality, theme: Theme, extras = NO_EXTRAS, kart?: Point, aheadOnLap?: Point) {
+  update(eye: Eye, quality: Quality, theme: Theme, extras = NO_EXTRAS, kart?: Point, aheadOnLap?: Point, keepVista = false) {
     const { reach, near, detail, budget } = VIEWS[quality];
     const point: Point = kart ?? [eye.x, eye.z];
     if (!this.focus || distance(this.focus, point) >= 24) this.focus = point;
@@ -138,6 +139,7 @@ export class TileStream {
       if (approach.distance > reach + PRELOAD * 2) {
         entry.tile = undefined;
         entry.base = undefined;
+        entry.skyline = undefined;
       }
       if (!reserved.has(entry) && entry.distance > near + 65) entry.detail = undefined;
     }
@@ -170,7 +172,10 @@ export class TileStream {
     const count = (parts: readonly Cell[]) => parts.reduce((sum, { model }) => sum + model.indices.length / 3, 0);
     const usable = (entry: Entry) => entry.detail && entry.detail.theme === entry.baseTheme &&
       entry.detail.level <= detail && (reserved.has(entry) || entry.distance <= near + 35) ? entry.detail : undefined;
-    const streetParts = (mesh: TileMesh, keep?: Point) => [...partsOf(mesh.streets, keep), ...partsOf(mesh.fixtures)];
+    const streetParts = (mesh: TileMesh, keep?: Point) => [
+      ...partsOf(mesh.streets, keep),
+      ...partsOf(mesh.fixtures).filter(({ bounds }) => !keepVista || visibility(bounds, eye).distance < 32),
+    ];
     const protectedCells = new Set<Cell>();
     const nearBuildings = new Set<Cell>();
     const nearbyFixtures = new Set<Cell>();
@@ -187,15 +192,19 @@ export class TileStream {
           if (entry === underKart && contains(point, expand(part.bounds, Math.min(near, 26)))) nearbyFixtures.add(part);
         }
       }
-      const buildings = partsOf(entry.base.buildings);
+      const useSkyline = keepVista && entry.tile !== undefined;
+      if (useSkyline && entry.skyline?.theme !== theme.id) {
+        entry.skyline = { theme: theme.id, cells: skylineCells(entry.tile!, theme) };
+      }
+      const buildings = partsOf(useSkyline ? entry.skyline!.cells : entry.base.buildings);
       for (const part of buildings) if (visibility(part.bounds, eye).distance < BUILDING_RESERVE) nearBuildings.add(part);
-      return [{ entry, parts: [...streetParts(detail || entry.base, keep), ...buildings] }];
+      return [{ entry, useSkyline, parts: [...streetParts(detail || entry.base, keep), ...buildings] }];
     });
     let triangles = GROUND_AND_SKY.triangles + extras.triangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
     for (const choice of chosen) {
       const { entry } = choice;
       const refined = usable(entry);
-      if (!refined) continue;
+      if (!refined || choice.useSkyline) continue;
       const parts = [...streetParts(refined, entry === inFront ? front : undefined), ...partsOf(refined.buildings)];
       const extra = count(parts) - count(choice.parts);
       if (!parts.length || triangles + extra > budget) continue;
@@ -204,7 +213,17 @@ export class TileStream {
     }
     let droppedNearBuildings = 0;
     if (triangles > budget) {
-      const keepRank = (cell: Cell) => nearBuildings.has(cell) ? 2 : nearbyFixtures.has(cell) ? 1 : 0;
+      const keepRank = (cell: Cell) => {
+        if (nearBuildings.has(cell)) return 3;
+        const [w, n, e, s] = cell.bounds;
+        const x = (w + e) / 2 - eye.x, z = (n + s) / 2 - eye.z;
+        const depth = x * eye.lookX + z * eye.lookZ;
+        const across = Math.abs(x * eye.lookZ - z * eye.lookX);
+        // Keep the road and the first rows of façades down the avenue at
+        // Richelieu–Drouot. Off-axis blocks can give up their triangles first.
+        if (keepVista && depth > 35 && across < 35 + depth * 0.13) return 2;
+        return nearbyFixtures.has(cell) ? 1 : 0;
+      };
       const farthest = chosen.flatMap((choice) => choice.parts.filter((cell) => !protectedCells.has(cell)).map((cell) =>
         ({ choice, cell, distance: visibility(cell.bounds, eye).distance }))).sort((a, b) =>
         keepRank(a.cell) - keepRank(b.cell) || b.distance - a.distance);
@@ -257,7 +276,7 @@ export class TileStream {
 
   private bake(tile: Tile, theme: Theme, detail: Detail, focus?: Point, retained?: Cell[]) {
     const start = performance.now();
-    const roads = streetsOf(tile, this.lapStreets);
+    const roads = streetsOf(tile, this.lapStreets, this.barriers !== undefined);
     const streets = retained ?? cellsOf(streetModel(tile, roads, theme, detail, this.barriers));
     const models = frontageModels(tile, roads, theme, detail, focus);
     const mesh: TileMesh = { streets, fixtures: cellsOf(models.fixtures), buildings: cellsOf(models.buildings) };
@@ -295,7 +314,8 @@ export class TileStream {
     const bytesOfMesh = (mesh?: TileMesh) => mesh ?
       [...mesh.streets, ...mesh.fixtures, ...mesh.buildings].reduce((bytes, cell) => bytes + bytesOf(cell.model), 0) : 0;
     const batchBytes = [...this.batches.values()].reduce((sum, batch) => sum + bytesOf(batch.model), bytesOf(this.joined?.model));
-    const meshBytes = this.entries.reduce((sum, entry) => sum + bytesOfMesh(entry.base) + bytesOfMesh(entry.detail), batchBytes);
+    const meshBytes = this.entries.reduce((sum, entry) => sum + bytesOfMesh(entry.base) + bytesOfMesh(entry.detail) +
+      (entry.skyline?.cells.reduce((bytes, cell) => bytes + bytesOf(cell.model), 0) ?? 0), batchBytes);
     return { active, meshBytes };
   }
 }

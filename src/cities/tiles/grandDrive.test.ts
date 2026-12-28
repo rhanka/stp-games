@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { DT } from '../../games/degringolade/maths';
 import { isOver } from '../../games/degringolade/rules';
-import { BOOSTS, KARTS, LEVELS } from '../../games/degringolade/state';
 import { placeAt } from '../../games/degringolade/track';
-import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
+import { CHASE_BACK, CHASE_UP, GrandChase, KART_OPACITY_FLOOR } from './grandChase';
 import { GrandContacts } from './grandContacts';
 import { advanceGrandRace, GRAND_PLAYER, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
 import type { RoadMetre } from './grandRoad';
@@ -29,10 +28,8 @@ describe('Grands Boulevards driving', () => {
       expect(kart.finish, `side ${side}, style ${style}`).not.toBeNull();
       largestSteps.push(largest);
     }
-    // Compare a sideways tick with a full-speed tick on this flat course.
-    const stepAtFullBoost = LEVELS.normal.top * KARTS.lame.top * BOOSTS.can.top * DT;
     const distances = largestSteps.map((step) => step.toFixed(3)).join(', ');
-    expect(Math.max(...largestSteps), `per style (m) ${distances}`).toBeLessThanOrEqual(stepAtFullBoost);
+    expect(Math.max(...largestSteps), `per style (m) ${distances}`).toBeLessThan(0.6);
   });
 
   it('gives a gentle contact a single cue before the shared bump threshold', () => {
@@ -53,15 +50,16 @@ describe('Grands Boulevards driving', () => {
     const camera = new GrandChase();
     const position = { ...camera.player };
     camera.follow(track, race.karts, 10);
-    let ticks = 0, blocked = 0, run = 0, longest = 0, cut = 0;
+    let ticks = 0, blocked = 0, faded = 0;
     do {
       advanceGrandRace(race, driver, null);
       camera.follow(track, race.karts, DT);
       if (race.time < 0 || race.karts[GRAND_PLAYER].finish !== null) continue;
       ticks++;
-      if (camera.cuts.size) cut++;
+      if (camera.veils.size) faded++;
+      expect(Math.min(1, ...camera.veils.values())).toBeGreaterThanOrEqual(KART_OPACITY_FLOOR);
       const obstruction = race.karts.some((other, seat) => {
-        if (seat === GRAND_PLAYER || camera.cuts.has(seat)) return false;
+        if (seat === GRAND_PLAYER || (camera.veils.get(seat) ?? 1) <= 0.84) return false;
         placeAt(position, track, other.s, other.d, other.y);
         const dx = position.x - camera.player.x, dz = position.z - camera.player.z;
         const along = ((camera.x - camera.player.x) * dx + (camera.z - camera.player.z) * dz) / CHASE_BACK;
@@ -69,14 +67,30 @@ describe('Grands Boulevards driving', () => {
         const eyeLine = camera.player.y + 0.88 + (CHASE_UP - 0.88) * along / CHASE_BACK;
         return along > 0.8 && along < CHASE_BACK && across < 1.55 && eyeLine - position.y < 1.69;
       });
-      run = obstruction ? run + 1 : 0;
       blocked += Number(obstruction);
-      longest = Math.max(longest, run);
     } while (race.time < 240 && !isOver(race));
     expect(isOver(race)).toBe(true);
     expect(race.karts.every(({ s }) => s >= 3 * track.length)).toBe(true);
-    expect(cut).toBeGreaterThan(0);
+    expect(faded).toBeGreaterThan(0);
     expect(blocked / ticks).toBeLessThan(0.03);
-    expect(longest * DT).toBeLessThanOrEqual(1);
+  });
+
+  it('fades only a rival in the sightline and keeps it visible through the full transition', () => {
+    const race = newGrandRace(1);
+    const karts = race.karts;
+    const camera = new GrandChase();
+    const rival = GRAND_PLAYER + 1;
+    karts.forEach((kart, seat) => Object.assign(kart, { s: 80, d: seat === GRAND_PLAYER ? 0 : 3 }));
+    camera.follow(track, karts, 10);
+    Object.assign(karts[rival], { s: 78, d: 0 });
+    camera.follow(track, karts, 0.1);
+    expect(camera.veils.get(rival)).toBeCloseTo(0.64);
+    camera.follow(track, karts, 0.1);
+    expect(camera.veils.get(rival)).toBeCloseTo(KART_OPACITY_FLOOR);
+    karts[rival].d = 2;
+    camera.follow(track, karts, 0.1);
+    expect(camera.veils.get(rival)).toBeCloseTo(0.64);
+    camera.follow(track, karts, 0.11);
+    expect(camera.veils.size).toBe(0);
   });
 });

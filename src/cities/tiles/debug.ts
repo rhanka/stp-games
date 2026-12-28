@@ -2,7 +2,6 @@
 import { testTheme } from '../../core/testing';
 import { orbit, perspective } from '../../gl3d/matrix';
 import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
-import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
 import { createWheel } from '../../games/degringolade/controls';
 import { DT } from '../../games/degringolade/maths';
@@ -10,20 +9,19 @@ import { isOver, lapOf, type Race } from '../../games/degringolade/rules';
 import { placeAt, type Place } from '../../games/degringolade/track';
 import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
-import rawGrandLoop from '../../../debug/city-data/paris-grand-loop.json?raw';
 import { barrierPanels } from './grandBarriers';
 import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
 import { GrandContacts, contactSound, sparkCost } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
-import { advanceGrandRace, grandDrivers, GRAND_PLAYER, installGrandRace, newGrandRace } from './grandRace';
+import { advanceGrandRace, grandDrivers, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import type { Closure, RoadMetre } from './grandRoad';
-import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
+import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { offset } from './plan';
-import { TileRenderer } from './renderer';
-import { PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
+import { TileRenderer, TileScene } from './renderer';
+import { pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
 import { ASPHALT, at, PAVEMENT } from './streets';
 
 const canvas = document.querySelector('canvas')!;
@@ -80,7 +78,7 @@ const groundMap = ([x, z]: Point): Point => {
   return geographic([PILOT_ORIGIN[0] + x / mx, PILOT_ORIGIN[1] + z / mz]);
 };
 
-function start(gl: WebGL2RenderingContext) {
+async function start(gl: WebGL2RenderingContext) {
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const keys = new Set<string>();
   const camera = {
@@ -114,27 +112,31 @@ function start(gl: WebGL2RenderingContext) {
   ]));
   const init = { view: eye.area, theme: testTheme, reducedMotion: true };
   const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
-  const scene = new Scene(init);
+  const scene = new TileScene(init);
   const renderer = new TileRenderer(gl, init, scene, meter);
   qualitySelect.addEventListener('change', () => renderer.refreshQuality());
   const place = { left: 0, top: 0, scale: 1 };
   const slots = new Map<string, number>();
   const audit = JSON.parse(rawAudit) as RouteAudit;
   const overlay = kartModel(audit.flags);
-  const grandAudit = JSON.parse(rawGrandLoop) as { recommended: string; routes: GrandRoute[];
-    driving: { metres: RoadMetre[]; closures: Closure[] } };
-  const grandRoute = grandAudit.routes.find(({ id }) => id === grandAudit.recommended)!;
-  const lapStreets = new Set(grandRoute.sourceRoads.map(({ street }) => street));
+  const packed = query.get('pack') === '1' ? (await import('../../../debug/grandPack')).openGrandPack() : undefined;
+  const grandAudit = packed ? undefined : JSON.parse((await import('../../../debug/city-data/paris-grand-loop.json?raw')).default) as {
+    recommended: string; routes: GrandRoute[]; driving: { metres: RoadMetre[]; closures: Closure[] };
+  };
+  const grandRoute = grandAudit?.routes.find(({ id }) => id === grandAudit.recommended);
+  const lapStreets = packed?.streets ?? new Set(grandRoute?.sourceRoads.map(({ street }) => street));
+  const raceData = packed ?? grandAudit!.driving;
   const source = new PlainTileSource(new URL('./city-data/', location.href));
   const streetStream = new TileStream(source, undefined, lapStreets);
-  const raceStream = new TileStream(source, undefined, lapStreets, barrierPanels(grandAudit.driving.metres, grandAudit.driving.closures));
+  const raceStream = new TileStream(packed?.source ?? source, packed?.addresses ?? [...pilotAddresses, ...DROUOT_NEIGHBOURS],
+    lapStreets, barrierPanels(raceData.metres, raceData.closures));
   let stream = streetStream;
-  const grandLine = grandModel(grandRoute);
-  const preview = new Scene(init);
+  const grandLine = grandRoute && grandModel(grandRoute);
+  const preview = new TileScene(init);
   preview.begin(views, looks.day);
   drawPilotKart(preview, previewKart, false);
   const kartCost = preview.stats();
-  const trial = installGrandRace(grandAudit.driving.metres);
+  const trial = installGrandRace(raceData.metres);
   const spins = new Array<number>(8).fill(0);
   preview.begin(views, looks.day);
   drawGrid(preview, trial.track, newGrandRace(1).karts, spins);
@@ -145,6 +147,7 @@ function start(gl: WebGL2RenderingContext) {
   let wheel = createWheel();
   let demo = false, running = false, accumulator = 0;
   let replayPan = 0, replayFov = 59, replayPitch = 6, manualFrames = false;
+  let soloPose = false;
   const raceChase = new GrandChase();
   const racePosition = raceChase.player;
   const aheadPosition: Place = { ...racePosition };
@@ -167,11 +170,12 @@ function start(gl: WebGL2RenderingContext) {
     race = newGrandRace(seed);
     driver = grandDrivers(trial.track, trial.line, seed);
     demo = replay;
+    soloPose = false;
     running = false;
     accumulator = 0;
     spins.fill(0);
     contacts.reset();
-    raceChase.cuts.clear();
+    raceChase.veils.clear();
     wheel = createWheel();
     keys.clear();
     held.clear();
@@ -189,16 +193,19 @@ function start(gl: WebGL2RenderingContext) {
   const leaveRace = () => {
     if (!race) return;
     race = undefined;
-    grand.disabled = kart.disabled = false;
+    grand.disabled = !grandRoute;
+    kart.disabled = false;
     raceHud.hidden = true;
     instructions.textContent = 'WASD or arrow keys to move · drag to look';
     raceButton.textContent = 'Race Grands Boulevards';
   };
   raceButton.addEventListener('click', () => { contacts.listen(); startRace(param('seed', 1)); raceButton.blur(); });
   mode.addEventListener('change', leaveRace);
-  grand.checked = query.get('grand') === '1';
+  grand.disabled = !grandRoute;
+  grand.checked = !!grandRoute && query.get('grand') === '1';
   grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; });
   const showGrandLoopAt = (metres: number, pan = 0, pitch = 6, fov = 62) => {
+    if (!grandRoute || !grandLine) return;
     leaveRace();
     const { point, way } = loopPosition(grandRoute, metres);
     const yaw = Math.atan2(-way[0], -way[1]);
@@ -356,15 +363,17 @@ function start(gl: WebGL2RenderingContext) {
     perspective(eye.projection, fov * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
       camera.z, yaw, race ? replayPitch * radians : camera.pitch, 0);
-    const overlays = [kart.checked && overlay, grand.checked && grandLine.model];
+    const overlays = [kart.checked && overlay, grand.checked && grandLine?.model];
     const extras = race ? gridCost : chase ? kartCost : { triangles: 0, drawCalls: 0 };
     stream = race ? raceStream : streetStream;
     if (race) placeAt(aheadPosition, trial.track, race.karts[player].s + STREET_LOOKAHEAD);
+    const station = race ? trial.racingStation(race.karts[player].s) : -1;
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
       wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme, {
       triangles: overlays.reduce((sum, model) => sum + (model ? model.indices.length / 3 : 0), extras.triangles),
       drawCalls: overlays.filter(Boolean).length + extras.drawCalls,
-    }, race ? [racePosition.x, racePosition.z] : chase?.point, race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
+    }, race ? [racePosition.x, racePosition.z] : chase?.point, race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead,
+    quality() === 'low' && station >= 1375 && station <= 1575);
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());
@@ -377,12 +386,13 @@ function start(gl: WebGL2RenderingContext) {
     look.fog = fog(quality());
     const painted = renderer.record((s) => {
       scene.begin(views, look);
-      s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [...theme.road.pavement[0], 1], 0);
+      const margin = race ? VIEWS.high.reach + 60 : 80;
+      s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 2 * margin, 0.14, south - north + 2 * margin, [...theme.road.pavement[0], 1], 0);
       for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
       if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
-      if (grand.checked) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
+      if (grand.checked && grandRoute && grandLine) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
       if (race) {
-        drawGrid(s, trial.track, race.karts, spins, raceChase.cuts);
+        drawGrid(scene, trial.track, race.karts, spins, raceChase.veils, soloPose ? player : undefined);
         contacts.draw(s, race.time);
       }
       else if (chase) {
@@ -447,10 +457,11 @@ function start(gl: WebGL2RenderingContext) {
   };
   const grandMetres = query.get('grandAt');
   if (grandMetres && Number.isFinite(Number(grandMetres))) showGrandLoopAt(Number(grandMetres));
-  if (query.get('race') === '1') startRace(param('seed', 1), recording);
+  if (packed || query.get('race') === '1') startRace(param('seed', 1), recording);
   Object.assign(window, { cityTiles: { jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     raceState: () => race && { time: race.time, player, station: trial.racingStation(race.karts[player].s),
-      cuts: [...raceChase.cuts],
+      veils: [...raceChase.veils],
+      eye: { x: camera.x, z: camera.z, yaw: camera.yaw + replayPan * radians },
       karts: race.karts.map(({ s, d, vs, curve, finish }) => ({ s, d, vs, curve, finish })) },
     advanceReplay: recording ? (ticks: number, draw = true) => {
       tickRace(ticks);
@@ -458,18 +469,28 @@ function start(gl: WebGL2RenderingContext) {
       if (draw) paint(performance.now(), 0);
     } : undefined,
     manualReplay: recording ? () => { manualFrames = true; } : undefined,
+    poseReplay: recording ? (station: number) => {
+      const index = raceData.metres.findIndex((row) => row[5] >= station);
+      if (index < 0) throw new Error('Pose beyond the Grand Loop');
+      const me = race!.karts[player];
+      Object.assign(me, { s: (index - GRAND_START + trial.track.length) % trial.track.length, d: 0, vs: 20, vd: 0, curve: 0, slide: 0 });
+      soloPose = true;
+      raceCamera(4);
+      ready = false;
+    } : undefined,
     replayAudio: recording ? async (from: number, duration: number) => {
       const rate = 24_000;
       const audio = new OfflineAudioContext(1, Math.round(duration * rate), rate);
-      for (const { time, gain } of contacts.buffer) {
-        if (time >= from && time < from + duration) contactSound(audio, time - from, gain);
-      }
+      const cues = contacts.buffer.filter(({ time }) => time >= from && time < from + duration);
+      for (const { time, gain } of cues) contactSound(audio, time - from, gain);
       const data = (await audio.startRendering()).getChannelData(0);
       const pcm = Int16Array.from(data, (sample) => Math.round(limit(sample, -1, 1) * 32767));
       const bytes = new Uint8Array(pcm.buffer);
       let binary = '';
       for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
-      return { rate, pcm: btoa(binary), cues: contacts.buffer.length };
+      return { rate, pcm: btoa(binary), cues: cues.length,
+        playerCueTimes: cues.filter(({ player }) => player).map(({ time }) => time - from),
+        peak: data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) };
     } : undefined,
     frameReplay: recording ? (pan: number, fov: number, pitch = 6) => {
       replayPan = pan;
@@ -488,7 +509,7 @@ function start(gl: WebGL2RenderingContext) {
 }
 
 try {
-  if (gl) start(gl);
+  if (gl) await start(gl);
   else status.value = 'WebGL 2 is required for this pilot.';
 } catch (error) {
   status.value = String(error);

@@ -4,13 +4,15 @@ import { GRAND_PLAYER } from './grandRace';
 
 export const CHASE_BACK = 6.8;
 export const CHASE_UP = 2.5;
+export const KART_OPACITY_FLOOR = 0.28;
+const FADE_TIME = 0.2;
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
 export class GrandChase {
   readonly player = place();
   private readonly ahead = place();
   private readonly rival = place();
-  readonly cuts = new Set<number>();
+  readonly veils = new Map<number, number>();
   x = 0;
   z = 0;
   yaw = 0;
@@ -31,13 +33,15 @@ export class GrandChase {
       const dx = this.rival.x - this.player.x, dz = this.rival.z - this.player.z;
       const along = dx * backX + dz * backZ;
       const across = Math.abs(dx * backZ - dz * backX);
-      const sightY = this.player.y + 0.66 + along * (CHASE_UP - 0.66) / CHASE_BACK;
-      const margin = this.cuts.has(seat) ? 0.24 : 0;
-      // Include the body corners and driver above the chassis. A wider exit
-      // margin keeps a rival from flickering at the edge of the sightline.
-      if (along > 0.5 - margin && along < CHASE_BACK + 0.5 && across < 1.65 + margin &&
-          sightY - this.rival.y < 1.88 + margin && sightY - this.rival.y > 0.12) this.cuts.add(seat);
-      else this.cuts.delete(seat);
+      const sightY = this.player.y + 0.68 + along * (CHASE_UP - 0.68) / CHASE_BACK;
+      const before = this.veils.get(seat) ?? 1;
+      const projectedHalfWidth = 1.02 + 0.39 * (1 - along / CHASE_BACK);
+      const blocks = along > 0.62 && along < CHASE_BACK && across < projectedHalfWidth &&
+        sightY - this.rival.y < 1.59 && sightY - this.rival.y > 0.18;
+      const change = dt * (1 - KART_OPACITY_FLOOR) / FADE_TIME;
+      const opacity = blocks ? Math.max(KART_OPACITY_FLOOR, before - change) : Math.min(1, before + change);
+      if (opacity < 1) this.veils.set(seat, opacity);
+      else this.veils.delete(seat);
     }
   }
 }

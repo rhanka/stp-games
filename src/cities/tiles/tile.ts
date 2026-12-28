@@ -1,7 +1,7 @@
 import { geographic, metresAt, tileBounds, worldPoint, type Address, type Bounds, type Point } from './grid.ts';
 
 export const TILE_VERSION = 1;
-export const CREDIT = 'Source : IGN, BD TOPO® (WFS, 27 décembre 2026), Licence Ouverte 2.0. Données modifiées.';
+export const CREDIT = 'Source : IGN, BD TOPO® (WFS, 27–28 décembre 2026), Licence Ouverte 2.0. Données modifiées.';
 export type Shape = readonly (readonly Point[])[];
 
 export interface Building {
