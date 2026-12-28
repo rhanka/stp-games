@@ -2,7 +2,7 @@
 set -euo pipefail
 
 destination=${1:?tools directory required}
-tool=${2:-all}
+tool=${2:-cosign}
 mkdir -p "$destination"
 
 download() {
