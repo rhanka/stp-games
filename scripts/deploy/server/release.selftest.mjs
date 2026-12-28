@@ -346,6 +346,49 @@ test('an interrupted rollout continues when the live spec is the wanted one', as
   assert.ok(f.writes().includes('publish'));
   assert.ok(!f.writes().includes('replace ' + deployment));
 });
+function contentOnlyPlan(scope = 'both', direction = 'update') {
+  return { scope, direction, content: two, manifest: '3'.repeat(64), server: '4'.repeat(64) };
+}
+function contentOnly(tier, overrides = {}) {
+  const events = [];
+  const logs = [];
+  const call = release({
+    api: null, plan: contentOnlyPlan(overrides.scope, overrides.direction), tier,
+    verifyImage: async () => { throw new Error('images must not be proven without a cluster'); },
+    publish: async ({ bootstrap }) => events.push('publish bootstrap=' + bootstrap),
+    check: async () => events.push('check'),
+    print: message => logs.push(message), ...overrides.extra,
+  });
+  return { call, events, logs };
+}
+test('without a cluster account preproduction publishes content only', async () => {
+  const { call, events, logs } = contentOnly('preproduction');
+  const proof = await call;
+  assert.match(proof, /^[a-f0-9]{64}$/);
+  assert.deepEqual(events, ['publish bootstrap=false', 'check']);
+  assert.ok(logs.some(message => message.includes('server is not touched')));
+});
+test('without a cluster account a server-only release is refused before publishing', async () => {
+  const { call, events, logs } = contentOnly('preproduction', { scope: 'server' });
+  await assert.rejects(call, /requires a cluster account/);
+  assert.deepEqual(events, []);
+  assert.ok(logs.some(message => message.includes('server is not touched')));
+});
+test('without a cluster account production needs the preproduction proof for an update', async () => {
+  const rejected = contentOnly('production');
+  await assert.rejects(rejected.call, /preproduction token/);
+  assert.deepEqual(rejected.events, []);
+  const preprod = contentOnly('preproduction');
+  const proof = await preprod.call;
+  const accepted = contentOnly('production', { extra: { preprodProof: proof } });
+  assert.equal(await accepted.call, proof);
+  assert.deepEqual(accepted.events, ['publish bootstrap=false', 'check']);
+});
+test('without a cluster account a return publishes production without a preproduction proof', async () => {
+  const returned = contentOnly('production', { direction: 'return' });
+  await returned.call;
+  assert.deepEqual(returned.events, ['publish bootstrap=false', 'check']);
+});
 test('production compares the live address, policy, storage and served data before writing', async () => {
   for (const mutate of [
     f => { f.objects.get('ingress/spa').spec.rules[0].host = 'other.example'; },

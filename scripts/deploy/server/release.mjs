@@ -112,7 +112,22 @@ async function acquire(api, ns, record, runFinished) {
 export async function release({
   api, plan, tier, verifyImage = proveImages, served, baselineCheck, publish, check, pointer,
   pause = sleep, now = Date.now, print = console.log, lock = {}, runFinished = githubRunFinished, legacy = null,
+  direction = plan.direction, preprodProof,
 }) {
+  if (!api) {
+    // No cluster account for this tier: publish the content only, exactly
+    // as the tool on main does, and never touch the server.
+    need(site[tier], 'Unknown server tier.');
+    print('No cluster account configured. The server is not touched; publishing content only.');
+    need(plan.scope !== 'server',
+      'A server-only release requires a cluster account. The server is not touched.');
+    if (tier === 'production' && direction !== 'return') {
+      need(preprodProof === planToken(plan), 'Missing matching preproduction token.');
+    }
+    await publish({ bootstrap: false, before: null });
+    await check();
+    return planToken(plan);
+  }
   validatePlan(plan);
   const { namespace, bootstrap: mayBootstrap } = site[tier];
   const { from, revision, baseline, desired, before, pairedReturn } = plan[tier];
@@ -341,7 +356,7 @@ async function main() {
   const plan = readJson(join(output, 'server.json'));
   const content = readJson(join(output, 'plan.json'));
   need(plan.content === content.candidate.digest && plan.manifest === content.candidate.manifestDigest &&
-    config && (!plan[tier].pairedReturn || content.direction === 'return') && KUBECONFIG && SPA_SITE_URL?.replace(/\/$/, '') === 'https://' + config.host && SPA_SITE_FOLDER === config.folder &&
+    config && (!plan[tier].pairedReturn || content.direction === 'return') && SPA_SITE_URL?.replace(/\/$/, '') === 'https://' + config.host && SPA_SITE_FOLDER === config.folder &&
     (plan.scope === 'server' || Object.entries(site.storage).every(([key, value]) => process.env[key]?.replace(/\/$/, '') === value)),
   'The server target or signed release differs from the approved plan.');
   const url = 'https://' + config.host;
@@ -360,8 +375,10 @@ async function main() {
     need(live?.digest === digest && (live.server ?? site.baseline) === source, 'The public site does not serve the checked server and content.');
   };
   // As on main, a return skips preproduction: production needs no
-  // preproduction token or status for it, only its own approval.
-  if (tier === 'production' && content.direction !== 'return') {
+  // preproduction token or status for it, only its own approval. Without a
+  // cluster account the content-only path below rechecks the token, and
+  // like main it does not read the preproduction status here.
+  if (tier === 'production' && KUBECONFIG && content.direction !== 'return') {
     need(PREPROD_PROOF === planToken(plan), 'Missing matching preproduction token.');
     await served(plan.content, plan.preproduction.revision, 'preproduction');
   }
@@ -391,10 +408,10 @@ async function main() {
   const legacy = legacyFile.filled ? legacyFile.objects : null;
   need(!legacyFile.filled || Array.isArray(legacyFile.objects),
     'The expected legacy production server file is malformed.');
-  if (tier === 'production' && !legacy) {
+  if (tier === 'production' && KUBECONFIG && !legacy) {
     // No takeover is recognised yet: publish the content only, exactly as
     // the tool on main does, and do not touch the production server at all.
-    print('The expected legacy production server is not filled yet ' +
+    console.log('The expected legacy production server is not filled yet ' +
       '(scripts/deploy/server/legacy-production.json). Publishing content without touching the server.');
     await runPublish(config.environment, output, false);
     need(await signedHome(content.candidate), 'The public home page differs from the checked release.');
@@ -405,9 +422,9 @@ async function main() {
     writeFileSync(process.env.GITHUB_OUTPUT, 'proof=' + planToken(plan) + '\n', { flag: 'a' });
     return;
   }
-  const api = await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER });
+  const api = KUBECONFIG ? await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER }) : null;
   const proof = await release({
-    api, plan, tier, served, baselineCheck, pointer,
+    api, plan, tier, served, baselineCheck, pointer, direction: content.direction, preprodProof: PREPROD_PROOF,
     legacy: tier === 'production' ? legacy : null,
     lock: { runId: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT },
     publish: ({ bootstrap }) => runPublish(config.environment, output, bootstrap),

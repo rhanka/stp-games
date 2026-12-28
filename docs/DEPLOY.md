@@ -101,7 +101,10 @@ signature — anyone with the plan can recompute it. Production rechecks the
 live preproduction status inside the approved environment; that recheck,
 not the token, is what binds the two runs.
 
-CI checks account, namespace, rights, state, image digests and quota. It
+Without a cluster account for a tier, that tier publishes content only,
+exactly as the tool on main does: the log says the server is not touched,
+a server-only release is refused there, and the run writes a content-only
+proof. CI checks account, namespace, rights, state, image digests and quota. It
 tries the server changes with server-side dry run. It rolls the server with
 one surge pod, checks the running image and public status, then publishes
 content. The server verifies files before switching the pointer it serves.
