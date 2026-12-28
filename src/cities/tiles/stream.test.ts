@@ -1,8 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import audit from '../../../debug/city-data/paris-grand-loop.json';
+import { testTheme } from '../../core/testing';
+import { Scene } from '../../gl3d/scene';
 import { TODAY } from '../themes/today';
-import { type Address } from './grid';
-import { PlainTileSource, TileStream, type Eye } from './stream';
-import { tileHeader, worldBounds } from './tile';
+import { type Address, type Point } from './grid';
+import { drawGrid } from './grandKarts';
+import type { RoadMetre } from './grandRoad';
+import { installGrandRace, newGrandRace } from './grandRace';
+import { toward } from './plan';
+import { MAX_CALLS, pilotAddresses, PlainTileSource, TileStream, VIEWS, type Eye } from './stream';
+import { tileHeader, tileKey, worldBounds } from './tile';
 
 const origin: Address = [17, 66384, 45084];
 const fixture = (address: Address) => JSON.stringify({ ...tileHeader(address), buildings: [], roads: [], crossings: [], cover: [] });
@@ -66,3 +74,37 @@ it('reserves every extra draw and triangle before batching the visible tiles', a
   expect(models).toHaveLength(1);
   expect(models.reduce((sum, { model }) => sum + model.indices.length / 3, extras.triangles + 13)).toBeLessThanOrEqual(60_000);
 });
+
+it('keeps the detailed street mesh under the kart at all 88 Grand Loop poses in High and Light', async () => {
+  const bodies = new Map(pilotAddresses.map((a) => [tileKey(a), readFileSync('debug/city-data/' + tileKey(a) + '.json', 'utf8')]));
+  const route = audit.routes.find(({ id }) => id === audit.driving.road)!;
+  const lapStreets = new Set(route.sourceRoads.map(({ street }) => street));
+  const metres = audit.driving.metres as unknown as readonly RoadMetre[];
+  const { track } = installGrandRace(metres);
+  const area = { x: 0, y: 0, width: 1280, height: 720 };
+  const scene = new Scene({ view: area, theme: testTheme, reducedMotion: true });
+  scene.begin({ views: [{ area, projection: new Float32Array(16), view: new Float32Array(16) }] });
+  drawGrid(scene, track, newGrandRace(1).karts, new Array<number>(8).fill(0));
+  const grid = scene.stats();
+  expect(grid.drawCalls).toBe(10);
+  for (const quality of ['high', 'low'] as const) {
+    const stream = new TileStream({ get: async (address) => bodies.get(tileKey(address))! }, pilotAddresses, lapStreets);
+    for (let i = 0; i < 88; i++) {
+      const s = i * 20, [x, z] = metres[s], [tx, tz] = metres[(s + 7) % metres.length];
+      const kart: Point = [x, z];
+      const [lookX, lookZ] = toward(kart, [tx, tz]);
+      const eye = { x: x - 6.8 * lookX, z: z - 6.8 * lookZ, lookX, lookZ, wide: 1.006 };
+      let view = stream.update(eye, quality, TODAY, grid, kart);
+      for (let retry = 0; !view.ready && retry < 60; retry++) {
+        await Promise.resolve();
+        view = stream.update(eye, quality, TODAY, grid, kart);
+      }
+      const triangles = view.models.reduce((sum, { model }) => sum + model.indices.length / 3, grid.triangles + 13);
+      const label = quality + ' at ' + s + ' m';
+      expect(view.ready, label).toBe(true);
+      expect(view.nearStreet, label).toBeTruthy();
+      expect(triangles, label).toBeLessThanOrEqual(VIEWS[quality].budget);
+      expect(view.models.length + grid.drawCalls + 2, label).toBeLessThanOrEqual(MAX_CALLS);
+    }
+  }
+}, 120_000);

@@ -5,12 +5,14 @@
 Open `http://127.0.0.1:4186/debug/city-tiles.html` after starting the standalone Vite server from this worktree.
 
 ```sh
-mkdir -p tmp/city-tiles
-nice -n 19 env TMPDIR="$PWD/tmp/city-tiles" RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 \
-  npm run dev -- --config debug/vite.config.mjs --configLoader runner
+rtk mkdir -p tmp/city-tiles
+rtk env TMPDIR="$PWD/tmp/city-tiles" RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2 \
+  rtk nice -n 19 rtk npm run dev -- --config debug/vite.config.mjs --configLoader runner
 ```
 
 Use WASD or the arrow keys to walk or drive, drag to look, and hold Shift to move faster. The walk camera is 1.70 m above the pilot datum. The drive camera is at 1.18 m and its normal top speed is 60 km/h. The three looks use the same street geometry. The Kart line checkbox adds the published route, coloured coral where it leaves the carriageway by more than 1 m. Each entry in the audit opens a street-level view near the excursion. Camera links accept `lon`, `lat`, `bearing`, `pitch`, `quality`, `look` and `kart=1`.
+
+Choose **Race Grands Boulevards** or open `/debug/city-tiles.html?race=1` for the three-lap trial. The kart accelerates automatically. Steer with A/D or the arrow keys, drift with Shift or Space, use power with E and return to the street camera with Escape. The Look and Quality controls work during a race. [Driving trial and results](PARIS_GRAND_LOOP.md#driving-trial)
 
 The debug page uses the existing WebGL renderer with a debug-only façade shader. The production build audit checks input modules and emitted files for the pilot page, code and payloads.
 
@@ -24,9 +26,9 @@ The street surface uses recorded IGN carriageway widths, including 18 m on Avenu
 
 Each building has its own rhythm and limestone tone. The detailed fronts use recessed glazing, railings on the second and fifth floors where the height allows, and shopfronts with awnings and double-sided projecting signs with invented names. The day palette uses warm pale limestone. Glazing, fascias and awnings stay in the base mesh on both sides of the Grand Loop and Avenue de l’Opéra. Close shops add lettering and projecting signs. The window pattern varies by building and fits complete storeys below the eaves. Continuous zinc mansards follow the outside and courtyard edges where the inset fits. Close roofs add dormers and chimney pots. Other roofs have a zinc cap and continuous trim. Courtyards stay open. Near detail follows the IGN footprint. The base mesh simplifies small footprint jogs. The Palais Garnier remains a hand-modelled approximation fitted to two IGN volumes. Its landmark material carries farther into the distance fade so the dome and the front remain visible down the avenue.
 
-Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The street mesh also carries two invented parked-car shapes, bollards, benches, advertising columns with fictional posters and a few standing figures. Grand Loop streets carry no parked cars. Elsewhere, cars use recorded carriageway width and leave at least 6 m for moving traffic in the rendered layout. Placement avoids nearby crossings, other carriageway axes, building footprints and known lamps and trees in the tile. These are illustrative placements. Parking legality, neighbouring overhangs and usable pavement widths require field checks. The 1900 look uses the current IGN plan and skips modern cars. Historic parcels, terrain, camber, moving traffic, pedestrian animation, driving collision and tunnels are outside this pass.
+Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The street mesh also carries two invented parked-car shapes, bollards, benches, advertising columns with fictional posters and a few standing figures. Grand Loop streets carry no parked cars. Elsewhere, cars use recorded carriageway width and leave at least 6 m for moving traffic in the rendered layout. Placement avoids nearby crossings, other carriageway axes, building footprints and known lamps and trees in the tile. These are illustrative placements. Parking legality, neighbouring overhangs and usable pavement widths require field checks. The 1900 look uses the current IGN plan and skips modern cars. Historic parcels, terrain, camber, moving traffic, pedestrian animation and tunnels are outside this pass.
 
-The streamer fetches at most two tiles at once. It warms the wider view ahead and a 155 m radius around the camera. Mesh cells carry bounds that include whole triangles and footprint overhangs. The renderer culls the cells horizontally and fades the distance limit into the backdrop. It reserves the base geometry for the view, spends spare triangles on nearby detail and batches the far tiles together when needed. If the base meshes reach the triangle cap, the renderer drops the farthest cells first. The budget includes the sky, ground, both line overlays and the chase kart. The two overlays each reserve a draw. The kart and its wheels reserve their actual triangles and two draws. The pilot uses local material shading without shadow-map passes. Tile bodies that have loaded can be revisited offline while the page remains open. A new visit still needs the page and its modules.
+The streamer fetches at most two tiles at once. It warms the wider view ahead and a 155 m radius around the camera. Mesh cells carry bounds that include whole triangles and footprint overhangs. The renderer culls the cells horizontally and fades the distance limit into the backdrop. The detailed street surface in the tile under the kart and its nearby lamps, trees and shop signs get first claim on the triangle budget. Building detail spends the remaining budget. If the base meshes reach the cap, the renderer drops the farthest unreserved cells first. The budget includes the sky, ground, line overlays and every kart, wheel and contact shadow. Visible tiles share draw calls through batching. The pilot shades materials locally and uses no shadow-map passes. Tile bodies that have loaded can be revisited offline while the page remains open. A new visit still needs the page and its modules.
 
 ## PMTiles handoff
 
@@ -47,33 +49,41 @@ At the same coverage density, the 105.4 km² of Paris extrapolate to about 2,603
 
 ### Chromium, street-height view
 
-Chromium 161.0.8219.4 used ANGLE and SwiftShader software rendering. The browser had a 1120×700 CSS viewport at device scale 1. The sample used the day look on Avenue de l’Opéra after 30 warm-up frames. Frame interval is measured between animation callbacks. The WebGL timer measures the draw. CPU submission time includes stream updates and draw submission. Times are median and 95th percentile in milliseconds.
+Chromium 161.0.8219.4 used ANGLE in both runs. The earlier Radeon 8060S measurements used Vulkan and RADV during the second city tiles review. The Grand Loop pass used SwiftShader software rendering. Both sampled the day look on Avenue de l’Opéra at 1120×700 CSS pixels and device scale 1 after 30 warm-up frames. Frame interval is measured between animation callbacks. The WebGL timer measures the draw. CPU submission time includes stream updates and draw submission. Times are median and 95th percentile in milliseconds.
 
-| Quality | Render buffer | Triangles / calls | Frame interval | CPU submission | WebGL timer | Retained mesh arrays |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| High | 1120×700 | 54,399 / 12 | 199.9 / 233.3 | 0.7 / 1.4 | 192.84 / 226.03 | 28.12 MB |
-| Medium | 1120×700 | 27,313 / 10 | 233.3 / 283.4 | 0.7 / 1.5 | 231.27 / 275.87 | 19.32 MB |
-| Light | 840×525 | 22,452 / 9 | 133.3 / 166.7 | 0.7 / 1.7 | 132.29 / 159.00 | 17.95 MB |
+| Renderer | Quality | Render buffer | Triangles / calls | Frame interval | CPU submission | WebGL timer | Retained mesh arrays |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Radeon 8060S | High | 1120×700 | 44,882 / 12 | 16.7 / 16.8 | 0.7 / 1.5 | 0.55 / 0.56 | 22.46 MB |
+| SwiftShader | High | 1120×700 | 54,399 / 12 | 199.9 / 233.3 | 0.7 / 1.4 | 192.84 / 226.03 | 28.12 MB |
+| Radeon 8060S | Medium | 1120×700 | 32,059 / 10 | 16.7 / 16.7 | 0.6 / 1.7 | 0.53 / 0.54 | 15.74 MB |
+| SwiftShader | Medium | 1120×700 | 27,313 / 10 | 233.3 / 283.4 | 0.7 / 1.5 | 231.27 / 275.87 | 19.32 MB |
+| Radeon 8060S | Light | 840×525 | 22,932 / 9 | 16.7 / 16.7 | 0.6 / 1.4 | 0.44 / 0.47 | 14.53 MB |
+| SwiftShader | Light | 840×525 | 22,452 / 9 | 133.3 / 166.7 | 0.7 / 1.7 | 132.29 / 159.00 | 17.95 MB |
 
-Each quality recorded 119 frame intervals, 86–87 WebGL timer samples and 23 retained decoded tiles. Mesh memory is the byte count of retained CPU vertex and index arrays, including merged batches.
+Each quality recorded 119 frame intervals and retained 23 decoded tiles. Radeon has 118 WebGL timer samples per quality and SwiftShader has 86–87. Mesh memory is the byte count of retained CPU vertex and index arrays, including merged batches.
 
-| Quality | Tile load median / p95 | Mesh bake median / p95 |
-| --- | ---: | ---: |
-| High | 22 / 1,029 ms | 17 / 54 ms |
-| Medium | 16 / 103 ms | 16 / 73 ms |
-| Light | 45 / 450 ms | 19 / 150 ms |
+| Renderer | Quality | Tile load median / p95 | Mesh bake median / p95 |
+| --- | --- | ---: | ---: |
+| Radeon 8060S | High | 50 / 238 ms | 17 / 75 ms |
+| SwiftShader | High | 22 / 1,029 ms | 17 / 54 ms |
+| Radeon 8060S | Medium | 36 / 258 ms | 20 / 110 ms |
+| SwiftShader | Medium | 16 / 103 ms | 16 / 73 ms |
+| Radeon 8060S | Light | 31 / 198 ms | 18 / 77 ms |
+| SwiftShader | Light | 45 / 450 ms | 19 / 150 ms |
 
-Tile load runs from scheduling the local Vite fetch to validating the body, including time the browser spends baking. Mesh bake includes construction and packing into cells. These shared-host samples used one Chromium window at nice level 19. Hardware frame timing, browser heap, GPU allocation, WAN, mobile and offline reload performance remain unverified for this pass.
+Tile load runs from scheduling the local Vite fetch to validating the body, including time the browser spends baking. Mesh bake includes construction and packing into cells. These shared-host samples used one Chromium window at nice level 19. Hardware timing for the driving trial, browser heap, GPU allocation, WAN, mobile and offline reload performance remain unverified.
 
 ### Streaming at 60 km/h
 
 A scripted 1.18 m drive camera followed 746 m of rounded IGN road-axis vertices, from Avenue de l’Opéra through the Opéra turn onto Boulevard des Capucines and Boulevard des Italiens. It advanced at 60 km/h against elapsed wall time with a smoothed heading, after the starting view settled.
-The run used the same Chromium and software renderer as the street-height sample.
+Each run used the same Chromium and renderer as its corresponding street-height sample.
 
-| Quality | Frames sampled | Frames missing a visible tile | Triangles p95 / max | Calls max | Frame interval p95 / max |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| High | 221 | 0 | 59,885 / 59,995 | 14 | 416.7 / 566.6 ms |
-| Light | 409 | 0 | 24,819 / 24,985 | 11 | 233.3 / 300.1 ms |
+| Renderer | Quality | Frames sampled | Frames missing a visible tile | Triangles p95 / max | Calls max | Frame interval p95 / max |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Radeon 8060S | High | 2,500 | 0 | 53,158 / 56,473 | 14 | 16.8 / 133.4 ms |
+| SwiftShader | High | 221 | 0 | 59,885 / 59,995 | 14 | 416.7 / 566.6 ms |
+| Radeon 8060S | Light | 2,641 | 0 | 24,774 / 24,978 | 11 | 16.8 / 66.7 ms |
+| SwiftShader | Light | 409 | 0 | 24,819 / 24,985 | 11 | 233.3 / 300.1 ms |
 
 The coverage counter checks whether tiles in range and in view already have a base mesh. It does not measure visual differences when a façade or a pavement changes detail level. The drive did not exercise cold teleports, packet loss, or every route within the district.
 

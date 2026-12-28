@@ -70,7 +70,7 @@ interface Front {
   shortBayPhase?: number;
 }
 
-function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs: boolean) {
+function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Mason) {
   const { a, b, length, count, high, paint, id, side, shop, street, lowFixture, style } = front;
   const tangent = toward(a, b);
   const [nx, nz] = [tangent[1], -tangent[0]];
@@ -98,10 +98,13 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs: boo
     return;
   }
   const patterned = (bottom: number, top: number) => {
-    // A negative seed carries the bay width, façade style and shop flag.
+    // The seed gives the window proportions. Interpolate phase across the face
+    // so the seed's half-float rounding cannot accumulate from bay to bay.
     const width = front.shortBayPhase === undefined ? bay : 2.6;
     m.use('matte', theme.night ? 1 : 0, -(width + FACADE_STYLE_STEP * style + (shop ? STOREFRONT_SEED : 0)));
-    face(paint, 0, length, bottom, top);
+    const phase = (front.shortBayPhase ?? 0) / width;
+    if (top > bottom) m.face(paint, out, point(0, bottom), point(length, bottom), point(length, top), point(0, top),
+      [phase, front.shortBayPhase === undefined ? count : phase + length / width]);
   };
   if (front.shortBayPhase !== undefined) m.base = at(offset(a, tangent, -front.shortBayPhase), high);
   const cornice = () => {
@@ -207,8 +210,9 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs: boo
     const word = pick(SHOP_NAMES, chance(id, seed, 47));
     const size = Math.min(0.32, (r - l - 0.25) / widthOf(word, 1));
     const middle = (l + r) / 2, width = widthOf(word, size);
-    m.use('matte', theme.night ? 0.70 : 0.14);
-    write(m, word, size, size * 0.105, hex(0xf6e4be), out,
+    signs.base = at(a, high);
+    signs.use('matte', theme.night ? 0.70 : 0.14);
+    write(signs, word, size, size * 0.105, hex(0xf6e4be), out,
       (x, y) => point(middle + width / 2 - x, base + (fascia - size) / 2 + y, 0.092));
 
     if (unit !== 0 || unitWidth < 5.5) continue;
@@ -218,11 +222,11 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs: boo
     const blade = (side: number, d: number, y: number) => point(u + side * 0.025, y, d);
     for (const side of [-1, 1]) {
       const normal: V = [tangent[0] * side, 0, tangent[1] * side];
-      m.use('matte');
-      m.face(shopPaint, normal, blade(side, 0.18, base - 0.46), blade(side, 0.18, base - 0.07),
+      signs.use('matte');
+      signs.face(shopPaint, normal, blade(side, 0.18, base - 0.46), blade(side, 0.18, base - 0.07),
         blade(side, 1.07, base - 0.07), blade(side, 1.07, base - 0.46));
-      m.use('matte', theme.night ? 0.65 : 0);
-      write(m, short, bladeSize, bladeSize * 0.105, hex(0xf3e7ce), normal,
+      signs.use('matte', theme.night ? 0.65 : 0);
+      write(signs, short, bladeSize, bladeSize * 0.105, hex(0xf3e7ce), normal,
         (x, y) => point(u + side * 0.033, base - 0.36 + y, 0.62 + side * (x - widthOf(short, bladeSize) / 2)));
     }
   }
@@ -254,7 +258,7 @@ function roofTop(m: Mason, paint: Paint, rings: readonly (readonly Point[])[], h
   polygonRoof(rings, (a, b, c, d) => m.face(paint, UP, at(a, height), at(b, height), at(c, height), at(d, height)));
 }
 
-function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, spend: (front: Front, far: number) => Detail, focus?: Point) {
+function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, spend: (front: Front, far: number) => Detail, signs: Mason, focus?: Point) {
   const id = identity(building.id);
   let rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
   const areaOnGround = Math.abs(area(rings[0]));
@@ -287,8 +291,11 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const facing = outline === ring && building.id !== OPERA_FRONT ? facingRoad[i] : undefined;
       const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, style,
         shop: false, street: Boolean(facing), lowFixture };
-      if (outline === ring && length < 1.6 && eaves > 8 && building.id !== OPERA_FRONT &&
-        (facingRoad[i] || facingRoad.at(i - 1) || facingRoad[j])) front.shortBayPhase = phase;
+      if (outline === ring && length < 1.6 && eaves > 8 && building.id !== OPERA_FRONT) {
+        const nearStreet = facingRoad[i] || facingRoad.at(i - 1) || facingRoad[j] || road.some(({ a: start, b: end, width, path }) =>
+          !path && segmentDistance(a, start, end) - width / 2 < 22);
+        if (nearStreet) front.shortBayPhase = phase;
+      }
       const far = focus ? segmentDistance(focus, a, b) : 0;
       const [tx, tz] = toward(a, b);
       const seen = !focus || (focus[0] - a[0]) * tz - (focus[1] - a[1]) * tx > -12;
@@ -296,7 +303,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       front.shop = !building.monument && eaves >= 4.6 && length > 3.1 &&
         Boolean(facing?.lap || facing?.name === AVENUE || (close && chance(id, i, 31) < 0.57));
       facade(m, theme, front, lowFixture ? detail : close ? spend(front, far) : 0,
-        Boolean(front.shop && close && far < 46));
+        front.shop && close && far < 46 ? signs : undefined);
       if (roof) {
         const windows = length > 3.2 && Boolean(facing);
         const slope = ringIndex === 0 ? roof : { ...roof, ...roof.courts[ringIndex - 1] };
@@ -315,7 +322,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 
-export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
+export function drawBuildings(m: Mason, signs: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
   let allowance = detail === 2 ? 6100 : 2150;
   const buildings = focus ? [...tile.buildings].sort((a, b) => {
     const nearest = (building: Building) => Math.min(...building.rings[0].map((p) => distance(focus, toWorld(tile, p))));
@@ -334,7 +341,7 @@ export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment
     allowance -= simple;
     return 1;
   };
-  for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, focus);
+  for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, signs, focus);
 }
 
 export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail) {

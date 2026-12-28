@@ -9,7 +9,13 @@ import { clamp } from './maths';
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
 
 /** `ville` is a drawn road of the tests: testCircuit.ts. It is not in what a player downloads. */
-export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'col' | 'ville';
+export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'col' | 'ville' | 'paris-grand-loop';
+
+export interface RoadEdges {
+  /** Positive distances from the centre to each kerb, for every metre. */
+  readonly left: Float64Array;
+  readonly right: Float64Array;
+}
 
 /** On its right, a ramp and a hole after it; on its left, the road goes on. */
 export interface Fork {
@@ -33,6 +39,7 @@ export interface Circuit {
   readonly line: number;
   /** A line that is already made, from the finish: for the tests. Else the road is exactly the one of its place in `src/cities`, for its times and traces last as long as it does. */
   readonly path?: Line;
+  readonly edges?: RoadEdges;
   /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
   readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];
   readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
@@ -52,8 +59,8 @@ export interface Circuit {
    * barriers. Measured with testHands.ts. At the slowest speed only what is above 0 counts; in a tight pack, nothing.
    */
   readonly rivals?: number;
-  /** Where the danger of each lap starts to roll. */
-  readonly danger: number;
+  /** Where the danger of each lap starts to roll, when the circuit has one. */
+  readonly danger?: number;
   /** Where the scenes of the lessons begin, as shares of the lap: on a straight, with the time to read before the bend. */
   readonly lessons?: Readonly<Record<string, number>>;
 }
@@ -67,6 +74,7 @@ export interface Track {
   readonly slope: Float64Array;
   readonly high: Float64Array;
   readonly half: Float64Array;
+  readonly edges?: RoadEdges;
   /** Of the line, for the drawing: its place, and its way as a unit vector. */
   readonly x: Float64Array;
   readonly z: Float64Array;
@@ -78,6 +86,7 @@ export interface Track {
   readonly pads: readonly { readonly s: number; readonly d: number }[];
   readonly boxes: readonly number[];
   readonly nuts: readonly { readonly s: number; readonly d: number }[];
+  /** Metres from the start, or Infinity for a circuit without a danger. */
   readonly danger: number;
 }
 
@@ -127,6 +136,7 @@ export function buildTrack(circuit: Circuit): Track {
   });
   return {
     circuit, length, bend: soften(bend, 4), slope, high, half, x, z, wayX, wayZ,
+    ...(circuit.edges && { edges: circuit.edges }),
     fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
     sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
@@ -136,7 +146,7 @@ export function buildTrack(circuit: Circuit): Track {
       const s = (place(at) + i * 6) % length;
       return { s, d: (from + ((to - from) * i) / (NUTS_IN_ROW - 1)) * (half[s] - 1) };
     })),
-    danger: place(circuit.danger),
+    danger: circuit.danger === undefined ? Infinity : place(circuit.danger),
   };
 }
 
@@ -181,10 +191,15 @@ export const isWater = (track: Track, s: number, d: number): boolean =>
 /** Whether `s`, on the ring, is from `from` to `to`. */
 export const between = (s: number, from: number, to: number): boolean => (from <= to ? s >= from && s < to : s >= from || s < to);
 
+/** Distance to the asphalt edge on the specified side. */
+export function edgeAt(track: Track, s: number, side: number): number {
+  return read(track.edges ? (side < 0 ? track.edges.left : track.edges.right) : track.half, s);
+}
+
 /** How far from the line a kart can go on this side. */
 export function sideAt(track: Track, s: number, side: number): number {
   const at = wrap(track, s);
-  const edge = read(track.half, at) + VERGE;
+  const edge = edgeAt(track, at, side) + VERGE;
   for (const cut of track.cuts) {
     if (cut.side !== side || !between(at, cut.from, cut.to)) continue;
     const span = (cut.to - cut.from + track.length) % track.length;

@@ -42,7 +42,7 @@ export class Mason {
   }
 
   /** Thousands of them while the race goes on: no array is made here nor in `face`, and nothing is left to collect. */
-  private point(p: V, nx: number, ny: number, nz: number, paint: Paint): number {
+  private point(p: V, nx: number, ny: number, nz: number, paint: Paint, phase: number): number {
     if (this.points * MODEL_FLOATS >= this.floats.length) {
       const wider = new Float32Array(this.floats.length * 2);
       wider.set(this.floats);
@@ -64,6 +64,7 @@ export class Mason {
     halves[h + 12] = half(this.material);
     halves[h + 13] = half(this.seed);
     halves[h + 14] = half(this.shine);
+    halves[h + 15] = half(phase);
     return this.points++;
   }
 
@@ -79,7 +80,7 @@ export class Mason {
   }
 
   /** A flat face of three or four corners, in order. `out` is on the side that is seen: near enough is good enough. */
-  face(paint: Paint, out: V, a: V, b: V, c: V, d?: V): void {
+  face(paint: Paint, out: V, a: V, b: V, c: V, d?: V, phase?: readonly [left: number, right: number]): void {
     const e = d ?? a;
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
     const vx = e[0] - b[0], vy = e[1] - b[1], vz = e[2] - b[2];
@@ -89,13 +90,13 @@ export class Mason {
     nx /= far;
     ny /= far;
     nz /= far;
-    const i = this.point(a, nx, ny, nz, paint);
-    const j = this.point(b, nx, ny, nz, paint);
-    const k = this.point(c, nx, ny, nz, paint);
+    const i = this.point(a, nx, ny, nz, paint, phase?.[0] ?? 0);
+    const j = this.point(b, nx, ny, nz, paint, phase?.[1] ?? 0);
+    const k = this.point(c, nx, ny, nz, paint, phase?.[1] ?? 0);
     if (flip) this.corner(i, k, j);
     else this.corner(i, j, k);
     if (d) {
-      const l = this.point(d, nx, ny, nz, paint);
+      const l = this.point(d, nx, ny, nz, paint, phase?.[0] ?? 0);
       if (flip) this.corner(i, l, k);
       else this.corner(i, k, l);
     }

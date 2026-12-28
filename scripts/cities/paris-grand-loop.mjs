@@ -7,6 +7,9 @@ const { PILOT, PILOT_ORIGIN, contains, geographic, metresAt, worldPoint } = awai
 const { boundsOf, distance, expand, inRing, offset, segmentDistance, toward } = await load('plan');
 const { positionOn, loopPosition, sectionWidths, selectRadius } = await load('grandLoop');
 const { circle, rectangle } = await load('surface');
+const { surveyedRoad } = await load('grandRoad');
+const { pilotAddresses } = await load('stream');
+const { readTile, tileKey } = await load('tile');
 
 const work = 'tmp/city-tiles';
 const snapshot = JSON.parse(await readFile(work + '/working.json', 'utf8'));
@@ -508,8 +511,11 @@ const out = routes.map(({ roads, controls = [], ...route }) => {
 });
 
 const rivoli = surface.filter((r) => r.name === 'Rue de Rivoli').map((r) => ({ cleabs: r.id, recordedWidth: r.width }));
+const tiles = await Promise.all(pilotAddresses.map(async (address) =>
+  readTile(JSON.parse(await readFile('debug/city-data/' + tileKey(address) + '.json', 'utf8')), address)));
+const driving = surveyedRoad(tiles, out[0]);
 const audit = {
-  version: 2, source: 'IGN BD TOPO® · Licence Ouverte 2.0 · saved pilot, 27 December 2026',
+  version: 3, source: 'IGN BD TOPO® · Licence Ouverte 2.0 · saved pilot, 27 December 2026',
   frame: { origin: [2.332, 48.868], axes: 'east, south', units: 'metres' },
   definitions: {
     recordedWidth: 'IGN width of the nearest traversed axis segment. Widths retain their individual carriageway records.',
@@ -527,11 +533,18 @@ const audit = {
   thresholds: { targetWidth, pinchWidth, targetRadius, minimumRadius, pinchMaxLength, straightLead, neutralKart, sweptKartWidth, facadeReserve, scanStepMax: step },
   tiles: { existing: 35, added: 0 }, sampleStep: 10, recommended: 'paris-grand-loop', rivoli,
   routes: out,
+  driving: {
+    road: out[0].id,
+    columns: ['centreX', 'centreZ', 'leftKerb', 'rightKerb', 'racingLineOffset', 'racingLineStation', 'sourceRoadIndex'],
+    metres: driving.metres.map((row) => row.map(round)),
+  },
 };
 // Keep each row on one line to make consecutive stations easy to inspect in a text editor.
 const compactRows = (json) => json.replace(/^( {8})\{\n(.*?)^ {8}\}(,?)$/gms, (_, indent, body, comma) =>
   indent + JSON.stringify(JSON.parse('{' + body + '}')) + comma);
-await writeFile('debug/city-data/paris-grand-loop.json', compactRows(JSON.stringify(audit, null, 2)) + '\n');
+const formatted = compactRows(JSON.stringify(audit, null, 2)).replace(/^      \[\n((?:        -?[\d.]+,?\n)+)      \](,?)$/gm,
+  (_, body, comma) => '      [' + body.trim().replace(/\s+/g, '') + ']' + comma);
+await writeFile('debug/city-data/paris-grand-loop.json', formatted + '\n');
 for (const { label, length, fullStreetWidth, symmetricCorridorWidth, minRadius, minFacade, misses, straightRuns } of out) {
   const summary = ({ shareAtLeast12m, minimum, metresBelow8_55m }) => ({ shareAtLeast12m, minimum, metresBelow8_55m });
   console.log(label, round(length), minRadius, minFacade, {

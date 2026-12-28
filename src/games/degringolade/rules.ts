@@ -10,7 +10,7 @@ import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
+import { type CircuitId, edgeAt, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -47,8 +47,10 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
 export const lapOf = (race: Race, { s }: Pick<Kart, 's'>): number => clamp(Math.floor(s / trackOf(race.circuit).length) + 1, 1, race.laps);
 export const isOver = (race: Race): boolean => race.karts.every(({ finish }) => finish !== null);
 
+export type RivalDriver = (race: Race, track: Track, seat: number) => { command: Command; pace: number };
+
 /** One step of 1/60 s. `commands` has one entry for each seat; null: the computer drives. */
-export function step(race: Race, commands: readonly (Command | null)[]): void {
+export function step(race: Race, commands: readonly (Command | null)[], rival?: RivalDriver, contact?: (a: number, b: number) => void): void {
   const track = trackOf(race.circuit);
   const { karts, minds } = race;
   race.events.length = 0;
@@ -59,13 +61,16 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   const person = karts.findIndex((kart, seat) => commands[seat] && kart.finish === null);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
-    const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
-    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
+    const human = kart.finish === null && commands[seat];
+    const driver = !human && rival?.(race, track, seat);
+    const command = human || (driver && driver.command) || think(race, track, seat);
+    const pace = driver ? driver.pace :
+      commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
     if (race.time < 0) wait(kart, command);
     else drive(race, track, seat, command, pace, before < 0);
   }
   if (race.time < 0) return;
-  stepContacts(race);
+  stepContacts(race, contact);
   stepBodies(race, track);
   stepBoxes(race, track);
   rank(race);
@@ -162,7 +167,8 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // The push.
   let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
   let push = 21 * make.push * (level.top / 39);
-  const rough = Math.abs(kart.d) > track.half[i] + VERGE;
+  // On a surveyed street, a wheel reaching the raised kerb is already on rough ground.
+  const rough = Math.abs(kart.d) > (track.edges ? edgeAt(track, at, kart.d) - 0.85 : track.half[i] + VERGE);
   if (kart.boost > 0) {
     kart.boost = Math.max(0, kart.boost - DT);
     kart.fast += DT;

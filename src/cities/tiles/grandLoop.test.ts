@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
+import { edgeAt } from '../../games/degringolade/track';
 import { loopPosition, positionOn, sectionWidths, selectRadius, type Alignment } from './grandLoop';
+import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
+import { surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
+import { distance, offset } from './plan';
+import { pilotAddresses } from './stream';
+import { readTile, tileKey } from './tile';
 
 describe('Paris Grand Loop', () => {
   it('joins tangent to arc and wraps stations in either direction', () => {
@@ -35,12 +42,59 @@ describe('Paris Grand Loop', () => {
     expect(() => selectRadius(22, 17, 16.5, () => 0)).toThrow();
   });
 
-  it('keeps the kart on the lap and the swept width within the Richelieu–Drouot exit', () => {
-    const route = audit.routes.find(({ id }) => id === audit.recommended)!;
-    expect(route.minRadius).toBeGreaterThanOrEqual(17);
-    expect(route.misses.pavement).toEqual([]);
-    expect(route.misses.neutralKart).toEqual([]);
-    expect(route.misses.sweptKart.every(({ streets }) => !streets.includes('Boulevard des Italiens'))).toBe(true);
-    expect(route.samples.every((row) => row.fullStreetWidth >= row.symmetricCorridorWidth)).toBe(true);
+  it('uses the correct kerb on both sides and slows a command-controlled kart that runs wide', () => {
+    const metres = audit.driving.metres as unknown as readonly RoadMetre[];
+    const { track, line } = installGrandRace(metres);
+    const driver = grandDrivers(track, line, 1);
+    const s = 1564 - GRAND_START;
+    expect(edgeAt(track, s, -1)).toBe(metres[1564][2]);
+    expect(edgeAt(track, s, 1)).toBe(metres[1564][3]);
+    expect(edgeAt(track, s, 1) - edgeAt(track, s, -1)).toBeGreaterThan(2);
+    const run = (nearKerb: boolean) => {
+      const race = newGrandRace(1);
+      race.time = 6;
+      const kart = race.karts[GRAND_PLAYER];
+      // Empty the other lanes for a one-tick comparison on the start straight.
+      race.karts.forEach((other, i) => { other.s = -200 - 6 * i; });
+      kart.s = 80;
+      kart.d = nearKerb ? edgeAt(track, 80, 1) - 0.76 : 0;
+      kart.vs = 35;
+      advanceGrandRace(race, driver, { pull: 0, held: false, slide: false, use: false });
+      return kart.vs;
+    };
+    expect(run(true)).toBeLessThan(run(false) - 0.5);
   });
+
+  it('keeps the kart on the lap and the swept width within the Richelieu–Drouot exit', () => {
+    const route = audit.routes.find(({ id }) => id === audit.recommended) as unknown as GrandRoad;
+    const tiles = pilotAddresses.map((address) => readTile(
+      JSON.parse(readFileSync('debug/city-data/' + tileKey(address) + '.json', 'utf8')), address));
+    const { metres, section } = surveyedRoad(tiles, route);
+    expect(metres.map((row) => row.map((d) => Math.round(d * 1000) / 1000 || 0))).toEqual(audit.driving.metres);
+    const radii = route.alignment.flatMap((piece) => {
+      if (!piece.arc) return [];
+      const middle = piece.from + piece.length / 2;
+      const step = Math.min(0.5, piece.length / 4);
+      const [a, b, c] = [-step, 0, step].map((d) => positionOn(piece, middle + d).point);
+      const twiceArea = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      return [distance(a, b) * distance(b, c) * distance(c, a) / (2 * twiceArea)];
+    });
+    expect(Math.min(...radii)).toBeCloseTo(17, 4);
+
+    for (const [i, [x, z, left, right]] of metres.entries()) {
+      const next = metres[(i + 1) % metres.length];
+      expect(Math.hypot(next[0] - x, next[1] - z), 'metre ' + i).toBeCloseTo(1, 2);
+      expect(left + right, 'two-width clearance at metre ' + i).toBeGreaterThan(8.55);
+    }
+    for (let station = 0; station < route.length; station += 0.5) {
+      const { point, way } = loopPosition(route, station);
+      const swept = station >= 1600 && station <= 1636;
+      for (const along of [-1.42, 0, 1.64]) {
+        const band = section(offset(point, way, along), way);
+        const half = swept && along === 0 ? 1.645 : 1.07;
+        expect(band?.[0], 'left clearance at ' + station).toBeLessThan(-half);
+        expect(band?.[1], 'right clearance at ' + station).toBeGreaterThan(half);
+      }
+    }
+  }, 25_000);
 });

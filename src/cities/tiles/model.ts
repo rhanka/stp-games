@@ -9,15 +9,15 @@ import { drawStreetLife } from './streetLife';
 import type { Tile } from './tile';
 
 export function tileModel(tile: Tile, theme: Theme, detail: Detail, focus?: Point, lapStreets?: ReadonlySet<string>) {
-  const m = new Mason();
+  const m = new Mason(), fixtures = new Mason(), blocks = new Mason();
   const streets = streetsOf(tile, lapStreets);
   drawStreets(m, tile, theme, detail, streets);
-  const lamps = drawLanterns(m, tile, theme, detail, streets, focus);
-  const trees = drawStreetTrees(m, tile, theme, detail, streets);
-  drawStreetLife(m, tile, theme, detail, streets, [...lamps, ...trees], focus);
-  drawBuildings(m, tile, streets, theme, detail, focus);
-  drawGreen(m, tile, theme, detail);
-  return m.model();
+  const lamps = drawLanterns(fixtures, tile, theme, detail, streets, focus);
+  const trees = drawStreetTrees(fixtures, tile, theme, detail, streets);
+  drawStreetLife(fixtures, tile, theme, detail, streets, [...lamps, ...trees], focus);
+  drawBuildings(blocks, fixtures, tile, streets, theme, detail, focus);
+  drawGreen(fixtures, tile, theme, detail);
+  return { streets: m.model(), fixtures: fixtures.model(), buildings: blocks.model() };
 }
 
 /** Keep every visible tile in the submission when the view spans more than one batch per tile. */

@@ -13,7 +13,7 @@ The debug road ID is `paris-grand-loop`. Select **Grand Loop** on the city tiles
 
 The inner connector meets the 17 m radius floor. The east option reaches Rue de Richelieu and returns on a 7 m IGN carriageway for about 54 m. Both options follow the same streets through the Opéra district.
 
-Station zero is on Boulevard des Italiens at 2.3375983° E, 48.8715666° N. The 560 m tangent across the square is the longest straight with at least 12 m of symmetric corridor width. The first 36 m have 15 m of recorded street width.
+Survey station zero is on Boulevard des Italiens at 2.3375983° E, 48.8715666° N. The 560 m tangent across the square is the longest straight with at least 12 m of symmetric corridor width. The first 36 m have 15 m of recorded street width.
 
 ## Grands Boulevards misses
 
@@ -62,4 +62,36 @@ rtk mkdir -p tmp/city-tiles/grand-runtime
 export TMPDIR="$PWD/tmp/city-tiles/grand-runtime" RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2
 rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk node scripts/cities/paris-grand-loop.mjs
 rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk node scripts/cities/paris-grand-loop-review.mjs
+```
+
+## Driving trial
+
+The debug race uses Normal handling, three laps, one keyboard seat and seven rivals. It starts 42 m along the surveyed centreline, which keeps all eight grid slots on Boulevard des Italiens. The rivals choose lanes and anticipate braking from the road geometry, then send ordinary steer and drift commands to the game. The trial uses a clear course with kerbs as the street hazard. The rough-ground slowdown starts when the kart centre is within 0.85 m of a kerb. The standard recovery handles stalled karts.
+
+The audit’s `driving.metres` table gives centre coordinates, kerb distances on each side, and the corresponding offset and station on the earlier racing line. It measures cross-sections against the same IGN carriageway ribbons and footprint polygons used for the city scene. Branching roads can open the measured section at a junction. The reference follows the middle of the through carriageway and eases onto the fitted 17 m arcs at the tight junctions. The geometry is resampled at one-metre intervals along the driving centre.
+
+The 1,750 m driving centre ran 24 seeds with eight rivals and no renderer. All 192 karts finished and completed 576 timed laps. Laps ranged from 43.65 to 52.13 seconds, with a 46.17 s median and 50.48 s p95. The last finisher took 156.38 s from green. A separate race with slot five steered by scripted player commands finished all eight karts. Slot five finished in 129.17 s.
+
+The races recorded 5,172 pair contact episodes, with a new episode after 0.12 s apart. The game emitted zero bump events. No kart spent a full second below 7 m/s after launch or needed recovery. There were 1,453 runs into the kerb slowdown zone and four kart-centre exits at Richelieu–Drouot, reaching at most 0.137 m past the measured edge.
+
+| Section | Races with two abreast | Lap numbers with two abreast, across 24 races |
+| --- | ---: | ---: |
+| Richelieu–Drouot, 17 m bend | 24 / 24 | 71 / 72 |
+| Halévy, 9 m recorded | 24 / 24 | 70 / 72 |
+| Haussmann, 10.5 m recorded | 24 / 24 | 72 / 72 |
+
+Two abreast means within 3.1 m along the road, at least 2.14 m apart across it, and both kart centres at least 1.07 m inside their kerbs. Pair passes require a reversal of order by at least 2.6 m and exclude the first four seconds and finished karts. Italiens recorded 331 passes, Haussmann 305, Capucines 216, Scribe 169, Halévy 148, Auber 113 and Place de l’Opéra 47.
+
+The 12 pack stills and two 24-second day and night WebM films are in `tmp/city-tiles/paris-drive`. The films follow slot five in the same seeded simulation at 1280×720 and 20 fps. Night uses the debug page’s cyberpunk look. In Chromium with SwiftShader, both films peaked at 59,974 triangles and 15 draws, with the near street present in every frame.
+
+The 88-pose budget test reserves all eight karts and retains the detailed street under the player in both High and Light. The test checks the 60,000 and 25,000 triangle caps and 15 draws. The browser check also steers the player’s kart in Light. Kerb placement and elevations still require a field survey.
+
+```sh
+rtk mkdir -p tmp/city-tiles/drive-runtime
+export TMPDIR="$PWD/tmp/city-tiles/drive-runtime" RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2
+rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk bash -c '
+  rtk node scripts/cities/paris-drive-sim.mjs &&
+  rtk node scripts/cities/paris-drive-review.mjs pictures &&
+  rtk node scripts/cities/paris-drive-review.mjs films
+'
 ```

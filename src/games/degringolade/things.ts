@@ -139,7 +139,7 @@ export function threatTo(race: Race, track: Track, seat: number): Threat | null 
 }
 
 /** Karts against karts, the arm, the piano that one rides. */
-export function stepContacts(race: Race): void {
+export function stepContacts(race: Race, contact?: (a: number, b: number) => void): void {
   const { karts } = race;
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i];
@@ -148,6 +148,7 @@ export function stepContacts(race: Race): void {
       const b = karts[j];
       const [along, across] = [b.s - a.s, b.d - a.d];
       if (Math.abs(along) > 2.6 || Math.abs(across) > 1.9 || Math.abs(a.y - b.y) > 1.2 || under(a, 'nox') || under(b, 'nox')) continue;
+      contact?.(i, j);
       if (under(a, 'bison') && hit(race, j, 'bison')) b.vd += (sign(across) || 1) * 7;
       if (under(b, 'bison') && hit(race, i, 'bison')) a.vd -= (sign(across) || 1) * 7;
       if (a.ride > 0 && hit(race, j, 'piano')) continue;

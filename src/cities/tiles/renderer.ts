@@ -5,6 +5,7 @@ import { FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOR
 
 /** Local coordinates and a per-front bay width give the base tile windows at every distance. */
 const WINDOWS = `
+in float vBayPhase;
 float mask(float value, float low, float high, float aa) {
   return smoothstep(low - aa, low + aa, value) * (1.0 - smoothstep(high - aa, high + aa, value));
 }
@@ -24,7 +25,7 @@ vec4 facadePaint(vec3 stone) {
   bool shop = seed >= ${STOREFRONT_SEED}.0;
   float style = floor(mod(seed, ${STOREFRONT_SEED}.0) / ${FACADE_STYLE_STEP}.0);
   float bay = mod(seed, ${FACADE_STYLE_STEP}.0);
-  float u = dot(vLocal.xz, normalize(vec2(-vShape.z, vShape.x))) / bay;
+  float u = vBayPhase;
   float top = vWorld.y - vLocal.y;
   float ground = min(top, ${GROUND_BASE} + style * ${GROUND_VARIATION});
   float upper = top - ground;
@@ -76,6 +77,8 @@ export class TileRenderer extends SceneRenderer {
 
   protected override link(vertex: string, fragment: string) {
     if (vertex === LIT_VERTEX) {
+      vertex = vertex.replace('out vec3 vWorld;', 'out float vBayPhase;\nout vec3 vWorld;')
+        .replace('bool model = within.w < 0.5;', 'bool model = within.w < 0.5;\n  vBayPhase = own.w;');
       fragment = fragment
         .replace('void main() {\n  vec3 base = vColor.rgb;', WINDOWS + `
 void main() {

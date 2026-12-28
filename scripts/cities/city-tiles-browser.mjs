@@ -29,7 +29,7 @@ function hardwareDevice() {
   }
 }
 
-export async function withPilot(run, size = viewport) {
+export async function withPilot(run, size = viewport, initial = '') {
   diskCheck();
   const server = await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'runner', logLevel: 'error' });
   await server.listen();
@@ -55,13 +55,13 @@ export async function withPilot(run, size = viewport) {
         page.on('pageerror', (error) => errors.push(String(error)));
         const open = async (params = '') => {
           await page.goto(base + params, { waitUntil: 'load', timeout: 30_000 });
-          await page.waitForFunction(() => window.cityTiles?.ready(), undefined, { timeout: 25_000 });
+          await page.waitForFunction(() => window.cityTiles?.ready(), undefined, { timeout: 50_000 });
           const failure = await page.evaluate(() => String(window.cityTiles.error ?? ''));
           if (failure || errors.length) throw new Error([failure, ...errors].filter(Boolean).join('\n'));
         };
         let renderer;
         try {
-          await open();
+          await open(initial);
           renderer = await page.evaluate(() => window.cityTiles.renderer);
         } catch (error) {
           if (errors.length || mode === 'swiftshader') throw error;
