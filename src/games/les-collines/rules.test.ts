@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameContext } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press } from '../../core/testing';
+import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { rankOf } from '../../patience/cards';
 import { createPatience, packOf, seedsOf } from '../../patience/game';
 import { isWhole, parseState, play, type State, stepsOf, targetsOf, writeState } from '../../patience/rules';
@@ -145,6 +145,22 @@ describe('a round', () => {
     }
     // The table did turn.
     expect(seen.size).toBeGreaterThan(6);
+  });
+
+  it('keeps a card that has nowhere to go framed after its shake, until the stock is touched', () => {
+    const { game } = start(HILL.replace('7C', 'KC'));
+    // The king of clubs (row 1, column 2): no neighbour of the 6. The shake is over after a second, but the frame stays.
+    tap(game, 129, 88);
+    expect(game.status.value).toBe(texts.needs('5 ou 7'));
+    advance(game, 1);
+    const framed = () => {
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      return r.calls.some(({ method, args }) => method === 'rect' && args[0] === 105 && (args[5] as { stroke?: number })?.stroke === 3.5);
+    };
+    expect(framed()).toBe(true);
+    tap(game, 103, 266); // the stock: the refusal is spent
+    expect(framed()).toBe(false);
   });
 
   it('says what a card needs, and shows the two values on the easy level only', () => {

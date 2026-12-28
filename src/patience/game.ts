@@ -178,6 +178,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   let hint: Move | null = null;
   let hintWanted = false;
   let shake: { cards: readonly Card[]; time: number } | null = null;
+  /** Cards refused at the last press: they stay framed until the next one, so the answer is still there to see once the shake is over. */
+  let refused: readonly Card[] | null = null;
   let ending: { outcome: Outcome; delay: number } | null = null;
   /** Seconds since the end was won. */
   let won: number | null = wonResult ? 0 : null;
@@ -265,6 +267,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     hint = null;
     hintWanted = false;
     shake = null;
+    refused = null;
     score.value = rules.placed(state);
     finish = rules.finish?.(state) ?? null;
     way = known;
@@ -312,6 +315,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
 
   function refuse(cards: readonly Card[], text: string): void {
     shake = { cards, time: 0 };
+    refused = cards.length ? cards : null;
     ctx.sound?.('error');
     status.value = text;
   }
@@ -480,6 +484,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   }
   function pointerDown(x: number, y: number): void {
     keyboard = false;
+    refused = null;
     const button = buttonAt(plan, x, y, middle() !== null);
     const spot = button ? null : spotOf(x, y);
     const source = spot && sourceAt(spot);
@@ -514,7 +519,10 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     gesture = null;
     if (button) {
       if (buttonAt(plan, x, y, middle() !== null) === button) pressButton(button);
-    } else if (Math.hypot(x - current.startX, y - current.startY) <= TAP_SLOP && spot) tapSpot(spot, source);
+    }
+    // A swipe that starts on a card nothing can take has nowhere to go either: it answers like a tap on it.
+    else if (spot && !pairs && !source && spot.pile !== stock && spot.index >= 0) tapSpot(spot, source);
+    else if (Math.hypot(x - current.startX, y - current.startY) <= TAP_SLOP && spot) tapSpot(spot, source);
   }
   function tapSpot({ pile, index }: Spot, source: Gesture['source']): void {
     if (pile === stock) useStock();
@@ -586,6 +594,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   const sayHeld = () => { status.value = texts.idea(describe({ ...held!, to: held!.targets[held!.at] })); };
   function pressKey(action: Action): void {
     keyboard = true;
+    refused = null;
     if (held && !pairs) {
       const { from, count, targets } = held;
       if (action === 'secondary') {
@@ -734,6 +743,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       targets = pairs ? gesture.targets.filter((to) => to === gesture!.aimed) : gesture.targets;
       aimed = gesture.aimed;
     }
+    if (picked.length === 0 && refused) picked = refused;
     return {
       state, placements, flights, lifted: liftedCards(), picked, targets, aimed,
       stockAimed: (gesture?.spot?.pile === stock && stock >= 0) || hint === 'stock', cursor: sceneCursor(), shake, buttons: buttons(), won, time, row: row(), level,
