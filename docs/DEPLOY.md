@@ -81,7 +81,11 @@ reviewer and disable administrator bypass.
 A successful Release starts Deploy. For a manual run, enter the published
 version without `v`. The plan shows the signed content digest, the server
 commits and a link to the production changes. Production starts after the
-preproduction checks, browser trial and owner approval.
+preproduction checks, browser trial and owner approval. The token passed
+from preproduction to production is a hash of the plan fields, not a
+signature — anyone with the plan can recompute it. Production rechecks the
+live preproduction status inside the approved environment; that recheck,
+not the token, is what binds the two runs.
 
 CI checks account, namespace, rights, state, image digests and quota. It
 tries the server changes with server-side dry run. It rolls the server with

@@ -16,7 +16,10 @@ const primary = 'deployment/' + site.deployment;
 const lockKey = 'configmap/' + site.lock;
 const equivalent = (actual, expected) => actual && !actual.metadata.deletionTimestamp && equal(strip(actual), strip(expected));
 const stamp = (deployment, pod) => [deployment.metadata.uid, deployment.metadata.generation, pod.metadata.uid];
-const proofFor = plan => hash(JSON.stringify([plan.server, plan.content, plan.manifest]));
+// Not a signature: anyone with the plan can recompute this token. Production
+// rechecks the live preproduction status inside the approved environment;
+// that recheck, not this token, is what binds the two runs.
+const planToken = plan => hash(JSON.stringify([plan.server, plan.content, plan.manifest]));
 const versionAt = (object, replicas) => ({ ...object, spec: { ...object.spec, replicas } });
 
 function staticMatches(live, desired, dry = false) {
@@ -249,7 +252,7 @@ export async function release({
       for (const object of [...next.staticObjects, ...next.maps]) {
         need(staticMatches(await api.get(resource(object)), object), 'A server resource changed after rollout.');
       }
-      return proofFor(plan);
+      return planToken(plan);
     } catch (error) {
       if (attempted || recovering) {
         try {
@@ -330,7 +333,7 @@ async function main() {
     need(live?.digest === digest && (live.server ?? site.baseline) === source, 'The public site does not serve the checked server and content.');
   };
   if (tier === 'production') {
-    need(PREPROD_PROOF === proofFor(plan), 'Missing matching preproduction proof.');
+    need(PREPROD_PROOF === planToken(plan), 'Missing matching preproduction token.');
     await served(plan.content, plan.preproduction.revision, 'preproduction');
   }
   const pointer = async before => {
