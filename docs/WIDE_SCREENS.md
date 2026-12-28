@@ -105,6 +105,12 @@ A game may instead declare that it takes the real shape of the upright stage, as
 3. `field()` gives the outline of what is played, as for a wide box: not the scenery, nor the buttons. `src/shell/upright.test.ts`
    holds the measures below for every game that declares `meta.upright`, in each view. Without the declaration, nothing changes:
    the game is never told a shape, and the same test draws each other game as a fresh one when it is told `meta.view`.
+4. A 3D scene fills the whole screen, edge to edge, behind the plans and the buttons, as on the upright box: the camera area is
+   the whole box, never the field, and only the framing follows the field — the eye is fitted (distance, and target so the
+   field's middle is the picture's middle) so that what must be seen stays inside the field rectangle. The renderer then carries
+   a whole scene on to the edges of the canvas. Touches are read through the same camera area (`project`, `pick`), so a finger
+   lands where the scene is seen. A camera area cut down to the field would clip the table, the carpet and the sky at a hard
+   rectangle instead.
 
 ### The rule, upright
 
@@ -117,15 +123,20 @@ A game may instead declare that it takes the real shape of the upright stage, as
 | Share of the stage height | 360 x 740 | 412 x 892 |
 | --- | ---: | ---: |
 | The field, before | 26.2 % | 24.5 % |
-| The field, now | 60.2 % | 66.9 % |
+| The field, now | 69.3 % | 74.4 % |
+| The field in Hard mode, layer row kept | 60.2 % | 66.9 % |
 | The buttons at the foot, before | 26.5 % | 24.8 % |
-| The buttons at the foot, now | 17.0 % | 13.9 % |
+| The buttons at the foot, now | 7.9 % | 6.4 % |
+| The buttons at the foot in Hard mode | 17.0 % | 13.9 % |
 
-- **3D**: the camera is fitted on what must be seen — plinth, both screens, tallest stack — inside the field, as large as the
-  field allows, instead of on the box. No part of the sculpture is under a button. The three plans and the count stand just
-  above the field, readable, without covering it.
+- **3D**: the scene fills the screen edge to edge, behind the plans and the buttons: the camera area is the whole box, and the
+  eye is fitted on what must be seen — plinth, both screens, tallest stack — inside the middle of the field, as large as the
+  field allows. No part of the sculpture is under a button. The three plans and the count stand just above the field,
+  readable, without covering it. Touches use the same camera area, so they land where the scene is seen.
 - **Buttons**: one row at the foot, in the thumb's reach: Place / Remove as one switch, Undo, Hint, then Clear, smaller and
-  apart. Their height is 52 CSS px. The layer buttons of Hard mode have a reserved row under the field.
+  apart, all on one line at 52 CSS px. Undo is 82 CSS px wide, so its word fits with room (the switch keeps 81 px at the
+  smallest). The layer buttons of Hard mode alone reserve their row under the field: without them there is no empty band,
+  and at 320 x 568 the field takes that row instead (59.2 % of the stage, a band of 1.4 % left under it).
 - **2D**: the board is centred in the same field, with the same buttons. On the small screens of the checks the buttons keep
   44 CSS px and everything stays reachable, though the field gives way.
 - **Fair play**: nothing moves by itself, and nothing comes. A round kept on the old box opens as it was; turning the phone

@@ -436,20 +436,47 @@ export const SCULPTURE_POINTS: readonly (readonly [number, number, number])[] = 
   ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [x, 3, z] as const)),
 ];
 
-/** The nearest eye that keeps the whole sculpture inside the field of the upright stage, with a little room to turn. */
+/**
+ * The nearest eye that keeps the whole sculpture inside the field of the upright stage, with a little room to turn.
+ * The camera area is the whole box, not the field: the scene then fills the screen edge to edge behind the plans and the
+ * buttons, as on the upright box, and only this framing follows the field. Touches are read in the same area, so they land
+ * where the scene is seen.
+ */
 function uprightCamera(layout: Layout): CameraRig {
-  const area = layout.stageRect;
+  const field = layout.stageRect;
   const fov = 42 * DEG;
   const at = (distance: number): CameraRig => {
-    const cam = createPerspectiveCamera(layout, { area, target: [0, 1.05, 0], distance, pitch: BASE_PITCH, fov, near: 1, far: distance * 6 });
+    const cam = createPerspectiveCamera(layout, { target: [0, 1.05, 0], distance, pitch: BASE_PITCH, fov, near: 1, far: distance * 6 });
     cam.turnTo(BASE_YAW, BASE_PITCH);
+    // The area is the whole box, whose middle is not the field's: move the eye so the sculpture is centred in the field.
+    const out: [number, number, number] = [0, 0, 0];
+    const plusX: [number, number, number] = [0, 0, 0];
+    const plusY: [number, number, number] = [0, 0, 0];
+    for (let i = 0; i < 2; i++) {
+      let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+      let ok = true;
+      for (const p of SCULPTURE_POINTS) {
+        if (!projectWorldPoint(cam, p[0], p[1], p[2], out)) { ok = false; break; }
+        minX = Math.min(minX, out[0]); maxX = Math.max(maxX, out[0]);
+        minY = Math.min(minY, out[1]); maxY = Math.max(maxY, out[1]);
+      }
+      if (!ok || !projectWorldPoint(cam, 0, 1.05, 0, out) || !projectWorldPoint(cam, 1, 1.05, 0, plusX) || !projectWorldPoint(cam, 0, 2.05, 0, plusY)) break;
+      const dx = (minX + maxX) / 2 - (field.x + field.width / 2);
+      const dy = (minY + maxY) / 2 - (field.y + field.height / 2);
+      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) break;
+      // Moving the target moves the eye with it: a fixed point shifts by the opposite of its own axis directions.
+      const [ax, ay, bx, by] = [plusX[0] - out[0], plusX[1] - out[1], plusY[0] - out[0], plusY[1] - out[1]];
+      const det = ax * by - bx * ay;
+      if (Math.abs(det) < 1e-6) break;
+      cam.moveTo(cam.target[0] + (dx * by - dy * bx) / det, cam.target[1] + (ax * dy - ay * dx) / det, 0);
+    }
     return cam;
   };
   const fits = (cam: CameraRig): boolean => {
     const out: [number, number, number] = [0, 0, 0];
     return SCULPTURE_POINTS.every((p) => projectWorldPoint(cam, p[0], p[1], p[2], out)
-      && out[0] >= area.x + area.width * 0.03 && out[0] <= area.x + area.width * 0.97
-      && out[1] >= area.y + area.height * 0.04 && out[1] <= area.y + area.height * 0.96);
+      && out[0] >= field.x + field.width * 0.03 && out[0] <= field.x + field.width * 0.97
+      && out[1] >= field.y + field.height * 0.04 && out[1] <= field.y + field.height * 0.96);
   };
   let [lo, hi] = [4, 80];
   for (let i = 0; i < 28; i++) {

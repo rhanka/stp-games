@@ -135,6 +135,7 @@ function create(ctx: GameContext): GameInstance {
   const is3d = ctx.options.vue !== '2d';
   const scene3d = is3d ? createSceneView3D() : null;
   let layout = makeLayout();
+  let shapeNow: GameShape | undefined;
   scene3d?.fit(layout);
 
   const saved = ctx.prepared ? decodeSave(ctx.prepared) : null;
@@ -143,6 +144,8 @@ function create(ctx: GameContext): GameInstance {
   const roundStages = saved ? saved.roundStages : pickRoundStages(level, Math.floor(ctx.random() * 1_000_000));
   let stagePos = saved ? saved.stagePos : 0;
   let stage = STAGES[roundStages[stagePos]];
+  layout = makeLayout(undefined, stage.overhangs);
+  scene3d?.fit(layout);
   let mask = saved ? saved.mask : 0;
   let tool: ToolMode = saved ? saved.tool : 'place';
   let layer = saved ? saved.layer : 0;
@@ -331,6 +334,9 @@ function create(ctx: GameContext): GameInstance {
   function advanceStage(): void {
     stagePos++;
     stage = STAGES[roundStages[stagePos]];
+    layout = makeLayout(shapeNow, stage.overhangs);
+    drawState.layout = layout;
+    scene3d?.fit(layout);
     mask = 0;
     tool = 'place';
     layer = 0;
@@ -598,7 +604,8 @@ function create(ctx: GameContext): GameInstance {
     saves,
     progress,
     fit(shape: GameShape) {
-      layout = makeLayout(shape);
+      shapeNow = shape;
+      layout = makeLayout(shape, stage.overhangs);
       drawState.layout = layout;
       scene3d?.fit(layout);
     },

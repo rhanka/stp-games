@@ -59,7 +59,11 @@ function makeBlueprintGrid(box: Rect): Rect {
   };
 }
 
-export function makeLayout(shape?: GameShape): Layout {
+/**
+ * `layers`: a stage with overhangs shows the layer buttons, so their row is reserved under the field. Without them the row
+ * would be an empty band: the field takes it instead. The upright box layout does not use it.
+ */
+export function makeLayout(shape?: GameShape, layers = true): Layout {
   const width = shape?.width ?? VIEW.width;
   const height = shape?.height ?? VIEW.height;
   const wide = shape?.wide ?? false;
@@ -69,17 +73,17 @@ export function makeLayout(shape?: GameShape): Layout {
   if (shape?.upright) {
     // The usable stage: plans on top, the sculpture or board in the middle, one row of buttons at the foot.
     // Button heights are CSS pixels turned into units with `pixels`, so they stay 48 to 56 px high (44 at the least on a
-    // very short screen) whatever the phone; the layer row is reserved under the field, drawn only in Hard mode.
+    // very short screen) whatever the phone; the layer row is reserved under the field only on a stage that shows it.
     const pixels = shape.pixels ?? 1;
     const pad = 12;
     const innerW = width - pad * 2;
     const btnCss = Math.max(44, Math.min(52, height * pixels * 0.22));
     const btnH = btnCss / pixels;
-    const layersH = btnH;
+    const layersH = layers ? btnH : 0;
     const bottomPad = 10;
     const buttonsY = height - bottomPad - btnH;
     const layersY = buttonsY - 8 - layersH;
-    const fieldBottom = layersY - 8;
+    const fieldBottom = layers ? layersY - 8 : buttonsY - 8;
     let planH = Math.max(40, Math.min(80, 56 / pixels));
     planH = Math.min(planH, Math.max(24, height * 0.24));
     let fieldY = 10 + planH + 10;
@@ -98,8 +102,9 @@ export function makeLayout(shape?: GameShape): Layout {
     // Place / Remove as one switch, then Undo and Hint, then Clear: rare, smaller and apart.
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const clearW = clamp(46 / pixels, 40, 60);
-    const undoW = clamp(70 / pixels, 58, 96);
     const hintW = clamp(60 / pixels, 50, 84);
+    // Annuler is wide enough for its word, but never at the expense of the switch: it keeps 81 CSS px.
+    const undoW = Math.min(clamp(82 / pixels, 58, 100), Math.max(58, innerW - 22 - clearW - hintW - 81 / pixels));
     const switchW = innerW - clearW - undoW - hintW - 22;
     const placeW = Math.round(switchW * 0.46);
     const undoX = pad + switchW + 6;

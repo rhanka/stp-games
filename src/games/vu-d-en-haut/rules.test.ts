@@ -646,11 +646,41 @@ describe('vu-d-en-haut rules and generator proofs', () => {
     }
   });
 
+  it('gives the layer row to the field without layer buttons, and keeps one line and a whole Annuler', () => {
+    for (const [w, h] of [[320, 568], [360, 740], [412, 892]] as const) {
+      const placed = uprightAt(w, h);
+      const facile = makeLayout(placed.shape, false);
+      const hard = makeLayout(placed.shape, true);
+      const stageH = h - 84;
+      const gap = (facile.buttons.place.y - (facile.stageRect.y + facile.stageRect.height)) * facile.pixels;
+      expect(gap / stageH, `${w} x ${h} band under the field`).toBeLessThanOrEqual(0.1);
+      expect(facile.stageRect.height, `${w} x ${h} field with the row`).toBeGreaterThan(hard.stageRect.height);
+      expect(facile.buttons.undo.width * facile.pixels, `${w} x ${h} Annuler width CSS px`).toBeGreaterThanOrEqual(w === 320 ? 70 : 80);
+    }
+    const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' } }));
+    game.fit!(uprightAt(412, 892).shape);
+    const layout = makeLayout(uprightAt(412, 892).shape, false);
+    const r = createRecordingRenderer(VIEW);
+    game.render(r);
+    const faces = (box: { x: number; y: number }) =>
+      r.calls.some((call) => call.method === 'rect' && call.args[0] === box.x && call.args[1] === box.y);
+    expect(faces(layout.buttons.place), 'the switch face starts on the line').toBe(true);
+    expect(faces(layout.buttons.undo), 'Annuler face starts on the line').toBe(true);
+    expect(faces(layout.buttons.hint), 'Indice face starts on the line').toBe(true);
+    expect(faces(layout.buttons.clear), 'Vider face starts on the line').toBe(true);
+    const word = r.calls.find((call) => call.method === 'text' && call.args[0] === 'Annuler');
+    expect(word, 'Annuler is written').toBeDefined();
+    const size = word!.args[3] as number;
+    const need = (12 / 14) * size + (7 / 14) * size + r.measureText('Annuler', size, { weight: 'bold' });
+    expect(need, 'word and arrow inside the button, with room').toBeLessThanOrEqual(layout.buttons.undo.width - 12);
+    game.dispose();
+  });
+
   it('plays in 2D on the upright stage, with its layer buttons, and keeps the round when the phone turns', () => {
     const center = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2] as const;
     const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' } }));
     game.fit!(uprightAt(360, 740).shape);
-    const layout = makeLayout(uprightAt(360, 740).shape);
+    const layout = makeLayout(uprightAt(360, 740).shape, false);
     for (const cell of layout.cellRects) tap(game, ...center(cell));
     expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(9);
     tap(game, ...center(layout.buttons.clear));
@@ -666,7 +696,7 @@ describe('vu-d-en-haut rules and generator proofs', () => {
     expect(game.saves?.value).toBe(kept);
     game.fit!(uprightAt(412, 892).shape);
     expect(game.saves?.value).toBe(kept);
-    const taller = makeLayout(uprightAt(412, 892).shape);
+    const taller = makeLayout(uprightAt(412, 892).shape, false);
     tap(game, ...center(taller.cellRects[0]));
     expect(popCount(decodeSave(game.saves?.value ?? '')?.mask ?? 0)).toBe(9);
     game.dispose();
@@ -677,11 +707,12 @@ describe('vu-d-en-haut rules and generator proofs', () => {
     });
     const hard = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' }, prepared }));
     hard.fit!(uprightAt(360, 740).shape);
-    tap(hard, ...center(layout.buttons.place));
-    tap(hard, ...center(layout.cellRects[0]));
+    const hardLayout = makeLayout(uprightAt(360, 740).shape, true);
+    tap(hard, ...center(hardLayout.buttons.place));
+    tap(hard, ...center(hardLayout.cellRects[0]));
     expect(decodeSave(hard.saves?.value ?? '')?.mask).toBe(vBit(0, 0, 0) | vBit(0, 1, 0));
-    tap(hard, ...center(layout.buttons.remove));
-    tap(hard, ...center(layout.cellRects[0]));
+    tap(hard, ...center(hardLayout.buttons.remove));
+    tap(hard, ...center(hardLayout.cellRects[0]));
     expect(decodeSave(hard.saves?.value ?? '')?.mask).toBe(vBit(0, 0, 0));
     hard.dispose();
   });
@@ -691,7 +722,7 @@ describe('vu-d-en-haut rules and generator proofs', () => {
     for (const shape of shapes) {
       const game = gameModule.create(createTestContext({ meta: gameModule.meta, options: { vue: '2d' } }));
       if (shape) game.fit!(shape);
-      const layout = makeLayout(shape);
+      const layout = makeLayout(shape, false);
       const steps = gameModule.meta.tutorial!;
       expect(game.target3d!(steps[0].target!), JSON.stringify(shape)).toEqual(layout.cellRects[0]);
       expect(game.target3d!(steps[1].target!)).toEqual(layout.buttons.remove);

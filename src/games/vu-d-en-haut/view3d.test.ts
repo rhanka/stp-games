@@ -79,6 +79,8 @@ it('fits the whole sculpture in the field of the upright stage, as large as the 
     const layout = makeLayout(placeUpright({ width: w - 24, height: h - 84 }, VIEW.width, null, true).shape);
     const view = createSceneView3D();
     view.fit(layout);
+    // The area is the whole box, so the scene fills the screen edge to edge; only the framing follows the field.
+    expect(view.camera.views[0].area, `${w} x ${h} camera area`).toEqual({ x: 0, y: 0, width: layout.width, height: layout.height });
     view.camera.turnTo(BASE_YAW, BASE_PITCH);
     let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const p of SCULPTURE_POINTS) {

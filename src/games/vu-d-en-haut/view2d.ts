@@ -1,5 +1,5 @@
 import { hex, withAlpha } from '../../gl/color';
-import { type ButtonLook, drawButton, drawUndo, faceOf, inkOf } from '../../gl/ivory';
+import { type ButtonLook, drawButton, drawUndo, EDGE, faceOf, inkOf } from '../../gl/ivory';
 import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import type { BlueprintId, ControlId, Layout } from './layout';
 import {
@@ -222,10 +222,11 @@ function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void 
     const remove = layout.buttons.remove;
     const track = faceOf(r.theme, 'ready');
     const strong = faceOf(r.theme, 'strong');
-    const tall = place.height - 3;
-    const top = place.y + 3;
+    // Same line as the other buttons of the row: the face starts at the box, its edge below it, as in drawButton.
+    const tall = place.height - EDGE;
+    const top = place.y;
     const width = remove.x + remove.width - place.x;
-    r.rect(place.x, place.y + 3, width, tall, track.edge, SWITCH_R);
+    r.rect(place.x, place.y + EDGE, width, tall, track.edge, SWITCH_R);
     r.rect(place.x, top, width, tall, track.face, SWITCH_R);
     r.rect(place.x, top, width, tall, track.ring, SWITCH_RING);
     const active = tool === 'place' ? place : remove;
@@ -253,12 +254,22 @@ function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void 
     r.text(texts.buttons.remove, layout.buttons.remove.x + layout.buttons.remove.width / 2, ry, labelSz, inkOf(r.theme, removeLook), TEXT_BOLD_CENTER);
   }
 
-  drawUndo(r, layout.buttons.undo, undoLook, pressed === 'undo', focusedBtn === 'undo', labelSz, 12);
+  // One row, one line: a flat button of the upright row is drawn on the same top and height as its neighbours.
+  const aligned = (box: Layout['buttons']['undo'], look: ButtonLook) =>
+    layout.upright && look === 'flat' ? { ...box, y: box.y - EDGE, height: box.height + EDGE } : box;
+  const undoBox = aligned(layout.buttons.undo, undoLook);
+  let undoSize = labelSz;
+  if (layout.upright) {
+    const need = (12 / 14) * labelSz + (7 / 14) * labelSz + r.measureText(texts.buttons.undo, labelSz, TEXT_BOLD_CENTER);
+    undoSize = labelSz * Math.min(1, (undoBox.width - 12) / need);
+  }
+  drawUndo(r, undoBox, undoLook, pressed === 'undo', focusedBtn === 'undo', undoSize, 12, layout.upright ? texts.buttons.undo : undefined);
 
-  const hy = drawButton(r, layout.buttons.hint, hintLook, pressed === 'hint', focusedBtn === 'hint', 12);
+  const hintBox = aligned(layout.buttons.hint, hintLook);
+  const hy = drawButton(r, hintBox, hintLook, pressed === 'hint', focusedBtn === 'hint', 12);
   r.text(texts.buttons.hint, layout.buttons.hint.x + layout.buttons.hint.width / 2, hy, labelSz, inkOf(r.theme, hintLook), TEXT_BOLD_CENTER);
 
-  const cy = drawButton(r, layout.buttons.clear, canUndo ? 'ready' : 'flat', pressed === 'clear', focusedBtn === 'clear', 12);
+  const cy = drawButton(r, aligned(layout.buttons.clear, canUndo ? 'ready' : 'flat'), canUndo ? 'ready' : 'flat', pressed === 'clear', focusedBtn === 'clear', 12);
   r.text(texts.buttons.clear, layout.buttons.clear.x + layout.buttons.clear.width / 2, cy, labelSz, inkOf(r.theme, canUndo ? 'ready' : 'flat'), TEXT_BOLD_CENTER);
 
   if (showLayers && stage.overhangs) {

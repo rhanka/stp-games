@@ -8,7 +8,7 @@ import { fr } from './texts';
 // The phone of the checks (360 x 640) now gives the game its upright stage: 336 x 556 below the bar, message band kept.
 // A tap is given in the box of the game, so a cell is its place in that box, whatever the screen around it.
 const placed = placeUpright({ width: 336, height: 556 }, VIEW.width, null, true);
-const layout = makeLayout(placed.shape);
+const layout = makeLayout(placed.shape, false);
 const facileStages = stagesOfLevel('facile');
 
 /** Plays a complete 3-sculpture facile round by reading each stage name and tapping its plinth columns. */
