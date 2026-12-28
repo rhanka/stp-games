@@ -336,7 +336,7 @@ export async function release({
         }
         if (current) await api.replace(next.deployment, current);
         else await api.write('create', next.deployment);
-        if (ready && !pairedReturn) {
+        if ((ready || replaceable) && !pairedReturn) {
           beforeProof = await running(trial, true);
           await publicChecks(before, revision);
         }

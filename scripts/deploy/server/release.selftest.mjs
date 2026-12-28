@@ -442,9 +442,15 @@ test('a broken earlier render of ours is replaced by a newer revision under the 
     production: { ...f.plan.production, desired: newer, revision: newerRevision },
     preproduction: { ...f.plan.preproduction, desired: newerFor('preproduction'), revision: newerRevision } };
   const logs = [];
-  await f.launch({ plan, print: message => logs.push(message) });
+  await f.launch({ plan, print: message => logs.push(message),
+    served: async digest => f.events.push('served ' + digest) });
   assert.ok(f.writes().includes('replace ' + deployment));
   assert.ok(f.writes().includes('publish'));
+  const writes = f.writes();
+  assert.ok(writes.indexOf('replace ' + deployment) < writes.indexOf('served ' + one),
+    'replacement server checked before publishing');
+  assert.ok(writes.indexOf('served ' + one) < writes.indexOf('publish'));
+  assert.ok(writes.indexOf('publish') < writes.indexOf('served ' + two));
   assert.ok(logs.some(message => message.includes('unsettled earlier render')));
   assert.equal(podSpec(f.objects.get(deployment)).containers[1].env
     .find(entry => entry.name === sourceVariable).value, newerRevision);
