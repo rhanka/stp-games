@@ -281,6 +281,8 @@ test('recording raw kubectl output cleans it into an accepted legacy file', () =
   Object.assign(service.spec, { clusterIP: '10.0.0.20', clusterIPs: ['10.0.0.20'],
     ipFamilies: ['IPv4'], ipFamilyPolicy: 'SingleStack', internalTrafficPolicy: 'Cluster',
     sessionAffinity: 'None', type: 'ClusterIP' });
+  for (const port of service.spec.ports) port.protocol = 'TCP';
+  for (const port of pod.containers[0].ports ?? []) port.protocol = 'TCP';
   Object.assign(dep.spec, { progressDeadlineSeconds: 600, revisionHistoryLimit: 10, minReadySeconds: 0 });
   dep.spec.template.metadata.annotations = { 'kubectl.kubernetes.io/restartedAt': '2026-01-01T00:00:00Z' };
   Object.assign(pod, { dnsPolicy: 'ClusterFirst', restartPolicy: 'Always',
@@ -296,7 +298,7 @@ test('recording raw kubectl output cleans it into an accepted legacy file', () =
     'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64));
   const text = JSON.stringify(cleaned);
   for (const gone of ['last-applied', 'resourceVersion', 'managedFields', 'clusterIP',
-    'restartedAt', '"status"', 'creationTimestamp', 'progressDeadlineSeconds']) {
+    'restartedAt', '"status"', 'creationTimestamp', 'progressDeadlineSeconds', '"protocol"']) {
     assert.ok(!text.includes(gone), gone + ' kept');
   }
   const cli = spawnSync(process.execPath, ['scripts/deploy/server/record-legacy.mjs'],

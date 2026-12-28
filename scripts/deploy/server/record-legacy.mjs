@@ -24,6 +24,7 @@ export function cleanLegacyObject(object) {
     for (const field of ['clusterIP', 'clusterIPs', 'ipFamilies', 'ipFamilyPolicy',
       'internalTrafficPolicy', 'sessionAffinity']) delete cleaned.spec[field];
     if (cleaned.spec.type === 'ClusterIP') delete cleaned.spec.type;
+    for (const port of cleaned.spec.ports ?? []) dropDefault(port, 'protocol', 'TCP');
   }
   if (cleaned.kind === 'Deployment') {
     dropDefault(cleaned.spec, 'progressDeadlineSeconds', 600);
