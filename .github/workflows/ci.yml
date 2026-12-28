@@ -99,6 +99,12 @@ jobs:
       - name: Check publishable file types
         if: github.event_name == 'pull_request'
         run: node --test scripts/deploy/publisher/tests/content-types.test.mjs
+      - name: Test the release checker, archive guards and publisher
+        if: github.event_name == 'pull_request'
+        run: node --test --test-concurrency=2 scripts/deploy/publisher/release-check/check.test.mjs scripts/deploy/publisher/release-check/archive.test.mjs scripts/deploy/publisher/tests/github-read.test.mjs scripts/deploy/publisher/tests/publish.test.mjs
+      - name: Test the pinned web image serves the rendered site
+        if: github.event_name == 'pull_request'
+        run: bash deploy/site/tests/nginx-test.sh
       - name: Check saved-data storage coverage
         if: github.event_name == 'pull_request'
         run: node --test --test-name-pattern='storage writes in src' scripts/deploy/test-deploy.mjs

@@ -354,6 +354,8 @@ test('happy path: write order, ACLs, cache, receipt, no secret', async (t) => {
   assert.equal(keys.filter((k) => k.startsWith('stp-games/live/')).at(-1), 'stp-games/live/sw.js');
   assert.equal(keyBody(fx, 'stp-games/release.txt'), `${digest}\n`);
   assert.ok(idx('live/sw.js') < idx('stp-games/release.txt'), 'the site server learns of a release when all of it is there');
+  assert.ok(idx('publish.lock.json') < idx('live/'), 'the publication lock is taken before any live file is written');
+  assert.ok(idx('publish.lock.json') < idx('stp-games/release.txt'), 'the publication lock is taken before release.txt is switched');
   const live = fx.puts.filter((p) => p.key.startsWith('stp-games/live/'));
   assert.ok(live.every((p) => p.headers['x-amz-acl'] === 'public-read'));
   const open = fx.puts.filter((p) => p.headers['x-amz-acl'] && !p.key.startsWith('stp-games/live/')).map((p) => p.key.replace(`stp-games/releases/${digest}/`, ''));
