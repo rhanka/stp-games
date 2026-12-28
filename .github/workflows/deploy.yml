@@ -147,7 +147,7 @@ jobs:
 
   preprod:
     needs: [prepare, check]
-    if: needs.prepare.outputs.direction == 'update' || needs.prepare.outputs.direction == 'same'
+    if: needs.prepare.outputs.direction == 'update'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -249,7 +249,7 @@ jobs:
     needs: [prepare, check, preprod-browser]
     if: >-
       !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
-      ((needs.prepare.outputs.direction == 'return' && needs.preprod-browser.result == 'skipped') ||
+      ((needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped') ||
         needs.preprod-browser.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 25

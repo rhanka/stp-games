@@ -47,15 +47,22 @@ try {
   await expect(page.locator('a.card').first()).toBeVisible();
 
   // Seed the earlier release's device data once. Subsequent writes are made by the games and settings pages.
-  await page.evaluate(({ code, day }) => {
-    localStorage.setItem('stp-games.learning', JSON.stringify({
-      version: 1, settings: { on: true, perDay: 30, code }, day, balance: 690, used: 190,
-      limits: { settings: { on: true, games: { serpent: { perDay: 10 } } }, today: { day, used: { serpent: 600 } } },
-    }));
+  const learning = {
+    version: 1, settings: { on: true, perDay: 30, code }, day, balance: 690, gift: 0, used: 190,
+    limits: { settings: { on: true, games: { serpent: { perDay: 10 } } }, today: { day, used: { serpent: 600 } } },
+  };
+  // The feature is off: the shared count of 0.2.183 must not exist, and no field may move.
+  const sameData = async (version) => {
+    const kept = await page.evaluate(() => ({ ...localStorage }));
+    assert.deepEqual(Object.keys(kept).filter((key) => key.includes('play-count') || key.includes('slot.')), [], `v${version}`);
+    expect(JSON.parse(kept['stp-games.learning']), `v${version}`).toMatchObject(learning);
+  };
+  await page.evaluate((learning) => {
+    localStorage.setItem('stp-games.learning', JSON.stringify(learning));
     localStorage.setItem('stp-games.results', JSON.stringify({
       version: 2, results: { flipper: { 'ile-au-tresor/': { best: 1200, won: false, stars: 2 } } },
     }));
-  }, { code, day });
+  }, learning);
   await go('jeu/gare-en-retard');
   await page.reload();
   await press('Jouer');
@@ -92,8 +99,27 @@ try {
     const serpent = page.locator('.limits-games > li').filter({ has: page.getByRole('heading', { name: 'Serpent', exact: true }) });
     await expect(serpent.getByText('Aujourd’hui : 10 minutes', { exact: true })).toBeVisible();
     await expect(serpent.getByLabel(/Par jour/)).toHaveValue('10');
+    await sameData(version);
     assert.deepEqual(errors, []);
     console.log(`v${version} (${builds.get(path)}): saved round, stars, minutes, daily limits and parent code verified`);
+  }
+
+  // A second pass with a gift, which would have opened the game limited above.
+  learning.gift = 300;
+  await page.evaluate((data) => localStorage.setItem('stp-games.learning', JSON.stringify(data)), learning);
+  for (const [version, path] of [['0.2.182', old], ['0.2.183', next], ['0.2.182', old], ['0.2.183', next]]) {
+    root = path;
+    await go('jeu/serpent');
+    await page.reload();
+    await expect(page.locator('meta[name="version"]')).toHaveAttribute('content', new RegExp(`^${builds.get(path)} `));
+    await expect(button('Jouer')).toBeVisible();
+    await go('parents');
+    await page.getByLabel('Votre code à 4 chiffres').fill(code);
+    await press('Valider');
+    await expect(page.getByRole('checkbox', { name: 'Activer le mode éducatif' })).toBeChecked();
+    await sameData(version);
+    assert.deepEqual(errors, []);
+    console.log(`v${version} (${builds.get(path)}): the gift and every counter are unchanged`);
   }
 } finally {
   await browser?.close();

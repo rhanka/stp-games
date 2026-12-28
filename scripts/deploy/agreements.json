@@ -59,6 +59,7 @@
       "src/shell/image.ts",
       "src/shell/keptAge.ts",
       "src/shell/language.ts",
+      "src/shell/learning/minutes.ts",
       "src/shell/learning/store.ts",
       "src/shell/limits/limits.ts",
       "src/shell/ratings/store.ts",

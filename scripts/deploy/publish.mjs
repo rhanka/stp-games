@@ -174,9 +174,11 @@ export async function checkProductionPointer(bucket, folder, { candidate, previo
     if (direction !== 'return') return;
     if (former !== candidate.digest) throw new Error('A return must target the previously served release');
     const receipt = await bucket.get(`${folder}/releases/${online}/receipt.json`);
-    const record = receipt && JSON.parse(receipt.toString('utf8'));
-    const since = Date.parse(record?.since ?? record?.time);
-    if (!record?.ok || record.digest !== online || !Number.isFinite(since) || since > now) {
+    // Cut after the site switched and before the receipt: the return stays open, as in the publisher.
+    if (!receipt) return;
+    const record = JSON.parse(receipt.toString('utf8'));
+    const since = Date.parse(record.since ?? record.time);
+    if (!record.ok || record.digest !== online || !Number.isFinite(since) || since > now) {
       throw new Error('Cannot confirm the start of the production return window from the current release receipt');
     }
     if (now >= since + 24 * 60 * 60 * 1000) {

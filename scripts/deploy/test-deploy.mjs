@@ -264,6 +264,9 @@ test('a production dry run has no write method or keys and refuses an unprovable
   /24.hour/);
   await publication.checkProductionPointer(bucket, 'stp-games',
     { direction: 'return', candidate: { digest: previous }, previous: { digest } }, Date.parse('2026-12-27T23:59:59Z'));
+  objects.delete(`stp-games/releases/${digest}/receipt.json`);
+  await publication.checkProductionPointer(bucket, 'stp-games',
+    { direction: 'return', candidate: { digest: previous }, previous: { digest } });
 });
 
 test('anonymous bucket 403 defers the order decision in dry runs only', async () => {
