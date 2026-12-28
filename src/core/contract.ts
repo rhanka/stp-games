@@ -32,7 +32,7 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type PitchedEffect = 'piano-note';
+export type PitchedEffect = 'piano-note' | 'guitar-note' | 'electric-guitar-note';
 export type SoundEffect = PitchedEffect | 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud' | 'spring' | 'crank' | 'creak' | 'puff' | 'rubber' | 'wood' | 'brass' | 'glass';
 
 /** Sounds that last as long as what makes them: a motor, tyres that slide, the wind, the rain, the sea, a ball of steel on wood, on a rail of metal and under water. */
@@ -54,6 +54,7 @@ export interface GameMeta {
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
   rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
+  credits?: readonly { text: string; href: string }[];
   players: 1 | 2 | '1-2' | '1-4';
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: WideBox;                   // on a screen held flat the box is the whole stage; needs `fit` and `field`: docs/WIDE_SCREENS.md

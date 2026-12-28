@@ -9,6 +9,7 @@ import type { Driver } from './driver';
 import type { FullRound, PlayFullRound, ShortHold } from './play';
 
 export const fullRounds = new Map<string, PlayFullRound>();
+export const afterRounds = new Map<string, (page: Page) => Promise<void>>();
 export const shortHolds = new Map<string, ShortHold>();
 /** The games whose round is also finished with the keys: the ones that cannot be finished without every press. */
 const KEYED = ['labyrinthe'];
@@ -16,8 +17,9 @@ export const keyRounds = new Map<string, PlayFullRound>();
 for (const id of ids) {
   const script = scriptOf(id);
   if (!existsSync(script)) continue;
-  const { default: play, byKeyboard, shortHold } = await import(pathToFileURL(script).href);
+  const { default: play, byKeyboard, shortHold, afterRound } = await import(pathToFileURL(script).href);
   fullRounds.set(id, play);
+  if (afterRound) afterRounds.set(id, afterRound);
   if (shortHold) shortHolds.set(id, shortHold);
   if (KEYED.includes(id)) keyRounds.set(id, byKeyboard);
 }
@@ -47,6 +49,7 @@ export function roundOf(page: Page, driver: Driver, view: View | null = null): F
     choose: (label) => driver.choose(view && (label === '2D' || label === '3D') ? view : label),
     start: () => driver.start(),
     tap: (x, y) => driver.tap(x, y),
+    hold: (x, y, whileHeld) => driver.hold(x, y, whileHeld),
     swipe: (direction) => driver.swipe(direction),
     untilEnd: (move, times) => driver.untilEnd(move, times),
   };

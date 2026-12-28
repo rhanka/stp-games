@@ -254,3 +254,7 @@ The stones keep their clockwise order in two rows. On a wide screen the buttons 
 ### Pluie de touches
 
 The highway uses the middle 59% of a flat stage. The tune, progress and feedback are to its left, below the shell controls. The strike line and keys stay at the foot of the stage. Both orientations show the same 2.15 seconds before each note reaches the strike line.
+
+### Cordes d’ambre
+
+The six guitar strings use the same 59%-wide highway and the same 2.15-second approach in either orientation. The sustain tail ends at the same time at both sizes, and only its visible length changes with the height of the track.

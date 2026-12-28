@@ -45,7 +45,7 @@ it('offers the installation, and ends with the version', async () => {
   expect(last('cb3a4ca 1798000000').props.class).toBe('version');
   expect(text(last('cb3a4ca 1798000000'))).toMatch(/^Version cb3a4ca · /);
   expect(text(last())).toBe('Version développement');
-});
+}, 60_000); // the first one loads the whole application: 19 s on a slow runner
 
 it('opens a draft by its address, and names it nowhere else', async () => {
   const { App, GameEntry, route } = await open();

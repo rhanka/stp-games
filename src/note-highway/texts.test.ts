@@ -1,4 +1,16 @@
 import { expect, it, vi } from 'vitest';
+import { en, fr } from './texts';
+
+it.each([
+  [0, 0, 0, '0 note juste sur 3.', '0 of 3 notes hit.'],
+  [1, 1, 0, '1 note juste sur 3. 1 erreur de frappe. 0 point.', '1 of 3 notes hit. 1 wrong tap. 0 points.'],
+  [2, 1, 1, '2 notes justes sur 3. 1 erreur de frappe. 1 point.', '2 of 3 notes hit. 1 wrong tap. 1 point.'],
+  [4, 2, 2, '4 notes justes sur 5. 2 erreurs de frappe. 2 points.', '4 of 5 notes hit. 2 wrong taps. 2 points.'],
+] as const)('agrees hits (%i), wrong taps (%i) and points (%i) with the locale', (hits, wrongs, score, french, english) => {
+  const total = Math.max(3, hits + 1);
+  expect(fr.result(hits, total, wrongs, score)).toBe(french);
+  expect(en.result(hits, total, wrongs, score)).toBe(english);
+});
 
 it.each([
   ['fr', ['Ré♯', 'Sol♯', 'Ré♭', 'La♭', 'Mi♭'], 'Thème de Mozart'],

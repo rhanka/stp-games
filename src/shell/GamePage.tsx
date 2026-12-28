@@ -346,6 +346,13 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <GameTags meta={meta} />
         <h2>{texts.rules}</h2>
         <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        {meta.credits && (
+          <ul class="rules g-credits">
+            {meta.credits.map(({ text, href }) => (
+              <li key={href}><a href={href} target="_blank" rel="noopener noreferrer">{text}</a></li>
+            ))}
+          </ul>
+        )}
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

@@ -81,6 +81,12 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   const ended = () => game!.outcome.value !== null;
   const { width, height } = meta.view;
   const played = () => (Date.now() - start) / 1000;
+  const giveGesture = () => {
+    sleep(busy);
+    if (ended()) throw new RoundEnded();
+    happened.push({ at: played(), what: 'touch', text: '' });
+    return !drop(++touches);
+  };
   const round = {
     page: {
       getByRole: (role: string, { name }: { name: string }) => element(() => {
@@ -122,18 +128,25 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
       look(played());
     },
     tap: async (x: number, y: number) => {
-      sleep(busy);
-      if (ended()) throw new RoundEnded();
-      happened.push({ at: played(), what: 'touch', text: '' });
-      if (!drop(++touches)) touch(game!, x * width, y * height);
+      if (giveGesture()) touch(game!, x * width, y * height);
       look(played());
       sleep(LOOK);
     },
+    hold: async (x: number, y: number, whileHeld: () => Promise<void>) => {
+      const given = giveGesture();
+      const pointer = { type: 'pointer', x: x * width, y: y * height } as const;
+      if (given) game!.input({ ...pointer, phase: 'down' });
+      look(played());
+      try {
+        await whileHeld();
+      } finally {
+        if (given && !ended()) game!.input({ ...pointer, phase: 'up' });
+        look(played());
+        sleep(LOOK);
+      }
+    },
     swipe: async (direction: Direction) => {
-      sleep(busy);
-      if (ended()) throw new RoundEnded();
-      happened.push({ at: played(), what: 'touch', text: '' });
-      if (!drop(++touches)) game!.input({ type: 'swipe', direction });
+      if (giveGesture()) game!.input({ type: 'swipe', direction });
       look(played());
       sleep(LOOK);
     },

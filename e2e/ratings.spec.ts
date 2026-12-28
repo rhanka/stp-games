@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
-import { fullRounds } from './games';
+import { fullRounds, roundOf } from './games';
 import { WITNESS } from './selection';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -56,16 +56,11 @@ test.describe('ratings on a phone', () => {
     const driver = new Driver(page, 'phone', WITNESS);
     const invitation = page.locator('.rating-invitation');
     const play = () => fullRounds.get(WITNESS)!({
-      page,
-      status: driver.status,
-      choose: (label) => driver.choose(label),
+      ...roundOf(page, driver),
       start: async () => {
         await driver.start();
         await expect(invitation).toHaveCount(0);
       },
-      tap: (x, y) => driver.tap(x, y),
-      swipe: (direction) => driver.swipe(direction),
-      untilEnd: (move, times) => driver.untilEnd(move, times),
     });
     await driver.openFromCatalogue();
     await play();

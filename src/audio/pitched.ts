@@ -1,5 +1,7 @@
 import type { PitchedEffect } from '../core/contract';
+import { connectGuitarAmp, guitarVibrato } from './guitar-amp';
 import { INSTRUMENTS } from './instruments';
+import { frequencyOf } from './notes';
 import { RATE } from './synthesis';
 
 const VOICES = {
@@ -9,10 +11,23 @@ const VOICES = {
     light: [42, 48, 54, 60, 66, 72, 78, 84],
     wave: INSTRUMENTS.piano, pitch: 64, fallbackLevel: 0.27, level: 0.43, release: 0.24,
   },
+  'guitar-note': {
+    directory: 'guitarset',
+    rich: [45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72],
+    light: [45, 49, 53, 57, 61, 65, 69, 72],
+    wave: INSTRUMENTS.pluck, pitch: 55, fallbackLevel: 0.26, level: 0.41, release: 0.17,
+  },
+  'electric-guitar-note': {
+    directory: 'geoffs-guitar-di',
+    rich: [40, 41, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 72],
+    light: [40, 44, 49, 52, 56, 60, 64, 68, 72],
+    wave: INSTRUMENTS.pluck, pitch: 55, fallbackLevel: 0.45, level: 0.6, release: 0.15,
+  },
 } as const;
 const FADE = 0.035;
 const POLYPHONY = 8;
 const DOWNLOAD_BATCH = 4;
+const SUSTAIN_DECAY = 1.2;
 
 type SampleDevice = Pick<Navigator, 'hardwareConcurrency'> & {
   deviceMemory?: number;
@@ -27,6 +42,44 @@ function sampleTier(device?: SampleDevice) {
   return network.type === 'wifi' || network.type === 'ethernet' || desktopPointer ? 'rich' : 'light';
 }
 type SampleTier = ReturnType<typeof sampleTier>;
+
+function pluckLoop(context: BaseAudioContext, sample: AudioBuffer, root: number) {
+  const { sampleRate: rate, duration } = sample;
+  const start = Math.floor(Math.min(0.26, duration * 0.35) * rate);
+  const fade = Math.floor(Math.min(0.065, duration * 0.1) * rate);
+  const splice = Math.floor(Math.min(0.52, duration * 0.75) * rate);
+  const period = Math.ceil(rate / frequencyOf(root));
+  if (splice - period <= start + fade || splice + period + fade >= sample.length) return;
+
+  // Match the waveform phase before crossfading so the overlap keeps the string's tone.
+  const data = sample.getChannelData(0);
+  let best = -Infinity;
+  let join = splice;
+  for (let offset = splice - period; offset <= splice + period; offset++) {
+    let dot = 0;
+    let power = 0;
+    for (let i = 0; i < fade; i += 4) {
+      dot += data[start + i] * data[offset + i];
+      power += data[offset + i] ** 2;
+    }
+    const match = power > 0 ? dot / Math.sqrt(power) : 0;
+    if (match > best) {
+      best = match;
+      join = offset;
+    }
+  }
+  const buffer = context.createBuffer(sample.numberOfChannels, join + fade, rate);
+  for (let channel = 0; channel < sample.numberOfChannels; channel++) {
+    const from = sample.getChannelData(channel);
+    const to = buffer.getChannelData(channel);
+    to.set(from.subarray(0, join));
+    for (let i = 0; i < fade; i++) {
+      const blend = 0.5 - 0.5 * Math.cos(Math.PI * i / fade);
+      to[join + i] = from[join + i] * (1 - blend) + from[start + i] * blend;
+    }
+  }
+  return { buffer, start: (start + fade) / rate };
+}
 
 function createRoom(context: BaseAudioContext) {
   const reflections = context.createBuffer(2, Math.ceil(context.sampleRate * 0.11), context.sampleRate);
@@ -49,11 +102,33 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
   const fallback = new Map<PitchedEffect, AudioBuffer>();
   const samples = new Map<string, AudioBuffer>();
   const loading = new Map<PitchedEffect, Promise<void>>();
+  const pluckLoops = new WeakMap<AudioBuffer, ReturnType<typeof pluckLoop>>();
   const voices = new Map<AudioBufferSourceNode, { gain: GainNode; time: number; released: boolean }>();
   let bank: { controller: AbortController; tier: SampleTier } | undefined;
   let output: GainNode | undefined;
   let room: ConvolverNode | undefined;
+  let electric: { input: GainNode; output: GainNode } | undefined;
   let muted = false;
+
+  const route = (effect: PitchedEffect) => {
+    if (effect === 'electric-guitar-note') {
+      if (!electric) {
+        const ampOutput = context.createGain();
+        ampOutput.gain.value = 0.15;
+        electric = { input: connectGuitarAmp(context, ampOutput), output: ampOutput };
+        connectEffect(ampOutput);
+      }
+      return electric.input;
+    }
+    if (!output) {
+      output = context.createGain();
+      room = createRoom(context);
+      output.connect(room);
+      connectEffect(output);
+      connectEffect(room);
+    }
+    return output;
+  };
 
   const download = async (path: string, signal: AbortSignal) => {
     if (samples.has(path)) return;
@@ -89,16 +164,23 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
     return request;
   };
 
+  const fadeOut = (gain: GainNode, now: number, timeConstant: number) => {
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, timeConstant);
+  };
+
   const stop = (cut = false) => {
     cut ||= context.state !== 'running';
     if (cut) {
       output?.disconnect();
       room?.disconnect();
       output = room = undefined;
+      electric?.output.disconnect();
+      electric = undefined;
     }
     for (const [source, { gain }] of voices) {
       const now = context.currentTime;
-      if (!cut) gain.gain.setTargetAtTime(0, now, FADE / 4);
+      if (!cut) fadeOut(gain, now, FADE / 4);
       source.stop(now + (cut ? 0 : FADE));
       if (cut) {
         source.onended = null;
@@ -124,7 +206,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       if (silent) stop();
     },
     stop,
-    strike(effect: PitchedEffect, pitch: number, after: number): (() => void) | undefined {
+    strike(effect: PitchedEffect, pitch: number, after: number, sustain = false): (() => void) | undefined {
       if (!Number.isFinite(pitch) || muted) return;
       const instrument = VOICES[effect];
       const tier = bank?.tier ?? 'light';
@@ -139,17 +221,11 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
         buffer.getChannelData(0).set(data);
         fallback.set(effect, buffer);
       }
-      if (!output) {
-        output = context.createGain();
-        room = createRoom(context);
-        output.connect(room);
-        connectEffect(output);
-        connectEffect(room);
-      }
+      const input = route(effect);
       const previous = voices.entries().next().value;
       if (previous && voices.size >= POLYPHONY) {
         const [source, { gain }] = previous;
-        gain.gain.setTargetAtTime(0, context.currentTime, FADE / 4);
+        fadeOut(gain, context.currentTime, FADE / 4);
         source.stop(context.currentTime + FADE);
         voices.delete(source);
       }
@@ -157,11 +233,22 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       const gain = context.createGain();
       const time = context.currentTime + Math.max(0, after);
       const voice = { gain, time, released: false };
-      source.buffer = buffer;
-      source.playbackRate.value = 2 ** ((note - (sample ? nearest : instrument.pitch)) / 12);
+      const root = sample ? nearest : instrument.pitch;
+      if (sustain && effect === 'guitar-note' && !pluckLoops.has(buffer)) {
+        pluckLoops.set(buffer, pluckLoop(context, buffer, root));
+      }
+      const loop = sustain && effect === 'guitar-note' ? pluckLoops.get(buffer) : undefined;
+      source.buffer = loop?.buffer ?? buffer;
+      source.playbackRate.value = 2 ** ((note - root) / 12);
       gain.gain.value = sample ? instrument.level : instrument.fallbackLevel;
+      if (loop) {
+        source.loop = true;
+        source.loopStart = loop.start;
+        gain.gain.setTargetAtTime(0, time + loop.buffer.duration / source.playbackRate.value, SUSTAIN_DECAY);
+      }
+      if (effect === 'electric-guitar-note') guitarVibrato(source.detune, time);
       source.connect(gain);
-      gain.connect(output);
+      gain.connect(input);
       voices.set(source, voice);
       source.onended = () => {
         voices.delete(source);
@@ -169,6 +256,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
         gain.disconnect();
       };
       source.start(time);
+      if (loop) source.stop(time + 8);
       return () => {
         if (!voices.has(source) || voice.released) return;
         voice.released = true;
@@ -177,7 +265,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
           source.stop(now);
           return;
         }
-        gain.gain.setTargetAtTime(0, now, instrument.release / 5);
+        fadeOut(gain, now, instrument.release / 5);
         source.stop(now + instrument.release);
       };
     },

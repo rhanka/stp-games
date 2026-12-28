@@ -4,7 +4,7 @@
  * The engine is on its way to the design system, as `@sentropic/sound`, so its files know nothing of this site.
  * - The vendored package sources are `engine`, `samples`, `mixer`, `player`, `score`, `notes`, `synthesis`, `instruments`, `testing`, `random`.
  *   Compared with @sentropic/sound 0.1.1, only `engine.ts` and `mixer.ts` differ. Their local `connectEffect` extension routes
- *   the sampled piano's dry and room signals through the shared effects volume, compressor and ceiling.
+ *   the instruments' dry and room signals through the shared effects volume, compressor and ceiling.
  *   Apply the extension to the package before refreshing the vendored sources. Make future changes in the package first.
  *   The tests `apart`, `player` and `score` go with them.
  * - They stay: this door, `effects`, `held`, `worlds/`, and the tests `engine`, `held` and `instruments`, which use them. They import from the others only
@@ -45,10 +45,17 @@ export function createEngine(context: BaseAudioContext, worlds: (id: WorldId) =>
     get voices() { return engine.voices + pitched.voices; },
     prepareInstrument: pitched.prepare,
     releaseInstrument: pitched.unload,
-    note: (name, pitch) => pitched.strike(name, pitch, 0),
+    note: (name, pitch) => pitched.strike(name, pitch, 0, true),
     effect(name, after, note, force) {
-      if (name === 'piano-note') pitched.strike(name, note ?? 64, after ?? 0);
-      else engine.effect(name, after, note, force);
+      switch (name) {
+        case 'piano-note':
+        case 'guitar-note':
+        case 'electric-guitar-note':
+          pitched.strike(name, note ?? 64, after ?? 0);
+          break;
+        default:
+          engine.effect(name, after, note, force);
+      }
     },
     pause(cut) {
       pitched.stop(cut);
