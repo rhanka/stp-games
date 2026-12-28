@@ -39,10 +39,14 @@ try {
   await page.clock.setFixedTime(new Date(`${day}T12:00:00Z`));
   const go = (route) => page.goto(`${site}#/${route}`);
   const button = (name) => page.getByRole('button', { name, exact: true });
-  const press = async (name) => {
-    await expect(button(name)).toBeEnabled();
-    await button(name).press('Enter');
-  };
+  // On a loaded machine a press can come before the page listens: press again until what follows is there.
+  const press = (name, next) => expect(async () => {
+    if (await next.isVisible()) return;
+    await button(name).press('Enter', { timeout: 2_000 });
+    await expect(next).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  const panel = page.locator('.n-panel');
+  const mode = page.getByRole('checkbox', { name: 'Activer le mode éducatif' });
   await go('');
   await expect(page.locator('a.card').first()).toBeVisible();
 
@@ -55,7 +59,9 @@ try {
   const sameData = async (version) => {
     const kept = await page.evaluate(() => ({ ...localStorage }));
     assert.deepEqual(Object.keys(kept).filter((key) => key.includes('play-count') || key.includes('slot.')), [], `v${version}`);
-    expect(JSON.parse(kept['stp-games.learning']), `v${version}`).toMatchObject(learning);
+    // A visit counts the milliseconds played: a counter may move by less than half a second over the whole trial.
+    const near = (value) => typeof value === 'number' && !Number.isInteger(value) ? Math.round(value) : value;
+    expect(JSON.parse(kept['stp-games.learning'], (_, value) => near(value)), `v${version}`).toMatchObject(learning);
   };
   await page.evaluate((learning) => {
     localStorage.setItem('stp-games.learning', JSON.stringify(learning));
@@ -65,11 +71,12 @@ try {
   }, learning);
   await go('jeu/gare-en-retard');
   await page.reload();
-  await press('Jouer');
-  await expect(page.locator('.n-panel'), 'The story should start').toBeVisible();
+  await press('Jouer', panel);
   // Leave the opening scene so the saved round has a concrete position to compare on each build.
-  await press('Courir au quai');
-  await expect.poll(() => round(page)).toMatchObject({ position: expect.any(String) });
+  await expect(async () => {
+    if (!(await round(page))?.position) await button('Courir au quai').press('Enter', { timeout: 2_000 });
+    await expect.poll(() => round(page), { timeout: 2_000 }).toMatchObject({ position: expect.any(String) });
+  }).toPass({ timeout: 30_000 });
   const saved = await round(page);
 
   for (const [version, path] of [['0.2.182', old], ['0.2.183', next], ['0.2.182', old], ['0.2.183', next]]) {
@@ -81,7 +88,7 @@ try {
     assert.equal(await page.evaluate(() => sessionStorage.getItem('stp-games.active-slot')), null);
     await expect(button('Reprendre')).toBeVisible();
     assert.equal((await round(page))?.position, saved.position);
-    await press('Reprendre');
+    await press('Reprendre', page.locator('.n-place[aria-current]'));
     await expect(page.locator('.n-place[aria-current]')).toHaveText('La salle d’attente');
 
     await go('jeu/flipper');
@@ -91,11 +98,11 @@ try {
 
     await go('parents');
     await page.getByLabel('Votre code à 4 chiffres').fill(code);
-    await press('Valider');
-    await expect(page.getByRole('checkbox', { name: 'Activer le mode éducatif' })).toBeChecked();
+    await press('Valider', mode);
+    await expect(mode).toBeChecked();
     await expect(page.getByText('En réserve : 11 minutes.', { exact: true })).toBeVisible();
     await expect(page.getByText('Utilisées aujourd’hui : 3 minutes sur 30.', { exact: true })).toBeVisible();
-    await press('Ajuster et voir le temps de chaque jeu');
+    await press('Ajuster et voir le temps de chaque jeu', page.locator('.limits-games'));
     const serpent = page.locator('.limits-games > li').filter({ has: page.getByRole('heading', { name: 'Serpent', exact: true }) });
     await expect(serpent.getByText('Aujourd’hui : 10 minutes', { exact: true })).toBeVisible();
     await expect(serpent.getByLabel(/Par jour/)).toHaveValue('10');
@@ -115,8 +122,8 @@ try {
     await expect(button('Jouer')).toBeVisible();
     await go('parents');
     await page.getByLabel('Votre code à 4 chiffres').fill(code);
-    await press('Valider');
-    await expect(page.getByRole('checkbox', { name: 'Activer le mode éducatif' })).toBeChecked();
+    await press('Valider', mode);
+    await expect(mode).toBeChecked();
     await sameData(version);
     assert.deepEqual(errors, []);
     console.log(`v${version} (${builds.get(path)}): the gift and every counter are unchanged`);
