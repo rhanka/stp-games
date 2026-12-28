@@ -8,7 +8,7 @@ import { checkApproval } from './approval.mjs';
 import { connect, podSpec, resource } from './kube.mjs';
 import { bootstrapPermissions, permissions } from './rbac.mjs';
 import { cleanLegacy } from './record-legacy.mjs';
-import { release } from './release.mjs';
+import { preprodGate, release } from './release.mjs';
 import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers, validateLegacy } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
@@ -521,6 +521,15 @@ test('production needs the owner, the main branch and approval of this run', () 
   assert.ok(warnings.length === 1 && warnings[0].includes('administrators to bypass'));
   assert.throws(() => checkApproval(get, env.name, owner.login, true, '123',
     { bypassRequired: true, warn: () => {} }), /administrator bypass/);
+});
+test('a same-version production release needs a readable preproduction, not its token', () => {
+  assert.equal(preprodGate('update', 'both'), 'token');
+  assert.equal(preprodGate('update', 'content'), 'token');
+  assert.equal(preprodGate('same', 'both'), 'readable');
+  assert.equal(preprodGate('same', 'content'), 'readable');
+  assert.equal(preprodGate('same', 'server'), 'none');
+  assert.equal(preprodGate('return', 'both'), 'none');
+  assert.equal(preprodGate('return', 'server'), 'none');
 });
 test('CI uses local sources and the platform files match the generated permissions', () => {
   for (const tier of tiers) {

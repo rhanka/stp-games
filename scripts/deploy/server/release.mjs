@@ -22,6 +22,16 @@ const stamp = (deployment, pod) => [deployment.metadata.uid, deployment.metadata
 // rechecks the live preproduction status inside the approved environment;
 // that recheck, not this token, is what binds the two runs.
 const planToken = plan => hash(JSON.stringify([plan.server, plan.content, plan.manifest]));
+// Production with a cluster account: an update needs the preproduction
+// token and served status. A same-version release needs no token (the
+// preproduction job is skipped, as on main) but preproduction must be
+// readable, unless this run repairs the server (scope=server). A return
+// needs neither, as on main.
+export function preprodGate(direction, scope) {
+  if (direction === 'return' || direction === 'same' && scope === 'server') return 'none';
+  if (direction === 'same') return 'readable';
+  return 'token';
+}
 const versionAt = (object, replicas) => ({ ...object, spec: { ...object.spec, replicas } });
 
 function staticMatches(live, desired, dry = false) {
@@ -423,9 +433,14 @@ async function main() {
   // preproduction token or status for it, only its own approval. Without a
   // cluster account the content-only path below rechecks the token, and
   // like main it does not read the preproduction status here.
-  if (tier === 'production' && KUBECONFIG && content.direction !== 'return') {
+  const gate = preprodGate(content.direction, plan.scope);
+  if (tier === 'production' && KUBECONFIG && gate === 'token') {
     need(PREPROD_PROOF === planToken(plan), 'Missing matching preproduction token.');
     await served(plan.content, plan.preproduction.revision, 'preproduction');
+  } else if (tier === 'production' && KUBECONFIG && gate === 'readable') {
+    const live = await status('preproduction').catch(() => null);
+    need(live, 'Preproduction is unreadable for a same-version production release. ' +
+      'Repair it with a server-only Deploy, or start a new Deploy once it is readable.');
   }
   const pointer = async before => {
     try {
