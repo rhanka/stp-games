@@ -273,7 +273,7 @@ export interface ShowcaseItem {
   readonly family?: string;
   readonly tagline?: string;
   readonly bars?: readonly ShowcaseBar[];
-  readonly credit?: { title: string; author: string; source: string; licence: string; changes: string };
+  readonly credits?: readonly { role: string; title: string; by: string; author: string; source: string; licence: string; changes: string }[];
 }
 
 /** All the choices belong to the usual start form. A level may start on another rung without becoming an age-specific look. */
@@ -284,6 +284,7 @@ export interface ShowcaseSpec {
   readonly pitchDeg?: number;
   readonly spinRadPerSec?: number;
   readonly rows?: readonly string[];
+  readonly labelRows?: boolean;
   readonly defaults?: Partial<Record<Age, Readonly<Record<string, string>>>>;
 }
 

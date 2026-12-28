@@ -154,26 +154,43 @@
   padding-bottom: 8px;
 }
 
-.g-model-credit {
-  position: absolute;
-  inset: auto 8px 8px;
-  margin: 0 auto;
+.g-model-credits {
+  box-sizing: border-box;
+  width: calc(100% - 24px);
   padding: 5px 9px;
-  max-width: max-content;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #111d30ed;
   color: #f4f7fd;
   text-align: center;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
 }
 
-.g-model-credit a {
+.g-model-credits p {
+  margin: 0;
+}
+
+.g-model-credits p + p {
+  margin-top: 3px;
+}
+
+.g-model-credits a {
   color: inherit;
   text-decoration: underline;
 }
 
-.g-showcase:has(.g-model-credit) .g-inspect {
+.g-showcase:has(.g-model-credits) .g-inspect {
   grid-template-rows: auto;
+}
+
+.g-row-label {
+  margin: 0 0 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #111d30ed;
+  color: #f4f7fd;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .g-pace .g-chip > svg {

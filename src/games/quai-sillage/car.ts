@@ -58,7 +58,7 @@ const tyre = lathe([[0, -0.147], [0.26, -0.147], [0.33, -0.115], [0.358, -0.063]
   [0.33, 0.122], [0.269, 0.148], [0, 0.148]], 18);
 const rim = lathe([[0, -0.03], [0.237, -0.03], [0.24, 0.018], [0.195, 0.028], [0, 0.022]], 18);
 
-function model(r: Renderer3D, paint: Color): void {
+function model(r: Renderer3D, paint: Color, brake: boolean): void {
   const finishes = { paint, glass: [0.072, 0.117, 0.165, 1] as Color, trim: rubber };
   const materials = { paint: "enamel", glass: "glass", trim: "rubber" } as const;
   for (const [role, mesh] of body) {
@@ -81,9 +81,10 @@ function model(r: Renderer3D, paint: Color): void {
     r.box(sign * 0.70, 0.29, 2.266, 0.24, 0.095, 0.05, alloy, 0.020);
     r.box(sign * 0.93, 0.81, -0.71, 0.24, 0.098, 0.215, paint, 0.029);
     r.box(sign * 0.92, 0.245, 0, 0.095, 0.105, 1.82, rubber, 0.019);
-    r.glow(1.12);
+    r.glow(brake ? 2.45 : 1.12);
     r.box(sign * 0.58, 0.574, 2.262, 0.49, 0.046, 0.028, red, 0.013);
     r.box(sign * 0.77, 0.54, 2.263, 0.077, 0.09, 0.031, red, 0.014);
+    r.glow(1.12);
     r.box(sign * 0.67, 0.503, -2.25, 0.30, 0.060, 0.055, [0.76, 0.92, 1, 1], 0.022);
     r.glow(0);
     for (const axle of [-1.36, 1.36]) {
@@ -99,11 +100,12 @@ function model(r: Renderer3D, paint: Color): void {
   }
 }
 
-export function drawCar(r: Renderer3D, paint: Color, rival: boolean, brake: boolean, boost: boolean) {
-  r.shadow(0, 0.044, 0, 2.58, 4.92);
+export function drawCar(r: Renderer3D, paint: Color, rival: boolean, brake: boolean, boost: boolean, mix = 0) {
+  if (mix >= 0 && mix < 1) r.shadow(0, 0.044, 0, 2.58, 4.92);
   r.push();
-  r.still(`wake-car-${rival}`, bake, (modelRenderer) => model(modelRenderer, paint));
-  if (brake || boost) {
+  r.material("satin", mix);
+  r.still(`wake-car-${rival}-${brake}`, bake, (modelRenderer) => model(modelRenderer, paint, brake));
+  if (mix >= 0 && (brake || boost)) {
     for (const side of [-1, 1]) {
       if (brake) r.halo(side * 0.64, 0.57, 2.30, 0.83, [1, 0.07, 0.13, 0.56]);
       if (boost) r.halo(side * 0.70, 0.30, 2.39, 0.72, [0.25, 0.63, 1, 0.59]);

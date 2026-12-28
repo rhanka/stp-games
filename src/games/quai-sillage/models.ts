@@ -3,7 +3,7 @@ import { materialIndex, type Material } from "../../gl3d/materials";
 import { MODEL_FLOATS, type Model } from "../../gl3d/scene";
 import type { Renderer3D, Vec3 } from "../../gl3d/types";
 
-const roadCredit = { author: "vinish.dev", source: "https://vinish.dev/free-3d-models/realistic-cars", class: "road" } as const;
+const roadCredit = { author: "vinish.dev", source: "https://vinish.dev/free-3d-models/", class: "road" } as const;
 
 export const cars = {
   ternik: { name: "Ternik", title: "Hot Hatchback", ...roadCredit },
@@ -16,7 +16,7 @@ export const cars = {
   "vacum-gt": { name: "Vacum GT", title: "vacum gt", author: "MZdesignart", source: "https://sketchfab.com/3d-models/vacum-gt-2b4231d8c4bf405893e3f7385e69e9be", class: "prototype" },
 } as const;
 
-type Car = keyof typeof cars;
+export type Car = keyof typeof cars;
 export const carIds = Object.keys(cars) as readonly Car[];
 export const defaultCar: Car = "ternik";
 export type Tier = 0 | 1 | 2;
@@ -35,7 +35,7 @@ export function rivalOf(car: Car): Car {
 }
 
 /** Convert the quantised file into the renderer's baked vertex format. */
-export function decodeCar(buffer: ArrayBuffer, atlas?: HTMLImageElement): Part[] {
+export function decodeCar(buffer: ArrayBuffer, atlas?: ImageBitmap): Part[] {
   const bytes = new Uint8Array(buffer);
   const data = new DataView(buffer);
   if (bytes.length < 8 || data.getUint32(0) !== 0x57435231) throw new Error("Invalid car header");
@@ -52,6 +52,7 @@ export function decodeCar(buffer: ArrayBuffer, atlas?: HTMLImageElement): Part[]
       surface: half(materialIndex(surface)),
       glow: half(bytes[from + 5] / 64),
       mapped: bytes[from + 6] > 0,
+      brake: bytes[from + 7] > 0,
     });
   }
   const parts: Part[] = [];
@@ -77,6 +78,7 @@ export function decodeCar(buffer: ArrayBuffer, atlas?: HTMLImageElement): Part[]
       packed.set(material.color, v * 4 + 20);
       halves[v * 2 + 12] = material.surface;
       halves[v * 2 + 14] = material.glow;
+      if (material.brake) packed[v * 4 + 19] = 127;
       if (mapped && material.mapped) {
         halves[v * 2 + 16] = half(data.getUint16(from + 10, true) / 65535);
         halves[v * 2 + 17] = half(data.getUint16(from + 12, true) / 65535);
@@ -95,59 +97,109 @@ export function decodeCar(buffer: ArrayBuffer, atlas?: HTMLImageElement): Part[]
   return parts;
 }
 
-async function download(car: Car, tier: Tier, cancelled?: AbortSignal) {
-  const url = CAR_DIRECTORY + car + "-" + tierNames[tier];
-  const timeout = AbortSignal.timeout(30_000);
-  const signal = cancelled ? AbortSignal.any([cancelled, timeout]) : timeout;
-  const geometry = async () => {
-    const reply = await fetch(url + ".car", { signal });
-    if (!reply.ok || !reply.body) throw new Error("Car download failed");
-    return new Response(reply.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  };
-  const texture = async () => {
-    if (car !== "goblin") return;
-    const image = new Image();
-    image.src = url + ".webp";
-    const abort = () => image.removeAttribute("src");
-    signal.addEventListener("abort", abort, { once: true });
-    try {
-      await image.decode();
-    } finally {
-      signal.removeEventListener("abort", abort);
-    }
-    return image;
-  };
-  const [buffer, atlas] = await Promise.all([geometry(), texture()]);
-  return decodeCar(buffer, atlas);
+async function readAtlas(reply: Response) {
+  return createImageBitmap(await reply.blob(), { premultiplyAlpha: "none" });
 }
 
-/** The small models fit in the visit's memory and are shared by the garage and the track. */
-const lightModels = new Map<Car, Promise<Part[]>>();
-function light(car: Car) {
-  let result = lightModels.get(car);
+interface LoadedCar {
+  parts: Part[];
+  keep?: () => void;
+}
+
+async function download(car: Car, tier: Tier): Promise<LoadedCar> {
+  const stem = CAR_DIRECTORY + car + "-" + tierNames[tier];
+  const paths = car === "goblin" ? [stem + ".car", stem + ".webp"] : [stem + ".car"];
+  // The garage and the grid can open before the service worker controls the page.
+  const cache = tier === 0 && typeof caches !== "undefined"
+    ? await caches.open(`stp-games ${new URL("./", document.baseURI).href} race-cars`).catch(() => undefined)
+    : undefined;
+  const signal = AbortSignal.timeout(30_000);
+  const copies = await Promise.all(paths.map(async (path) => {
+    const kept = await cache?.match(path).catch(() => undefined);
+    if (kept) return { reply: kept };
+    const reply = await fetch(path, { signal });
+    if (!reply.ok || !reply.body) throw new Error("Car download failed");
+    return { reply, copy: cache ? reply.clone() : undefined };
+  }));
+  try {
+    const [buffer, atlas] = await Promise.all([
+      new Response(copies[0].reply.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
+      copies[1] && readAtlas(copies[1].reply),
+    ]);
+    const parts = decodeCar(buffer, atlas);
+    // The garage can hand its downloaded Light bytes to the first round.
+    const keep = copies.some(({ copy }) => copy) ? () => {
+      copies.forEach(({ copy }, i) => { if (copy) void cache?.put(paths[i], copy).catch(() => {}); });
+    } : undefined;
+    return { parts, keep };
+  } catch (error) {
+    await Promise.all(paths.map((path) => cache?.delete(path).catch(() => {})));
+    throw error;
+  }
+}
+
+/** Share in-flight downloads and keep recent decoded tiers within a 24 MiB budget. */
+const MAX_DECODED = 24 * 1024 * 1024;
+const decoded = new Map<string, LoadedCar & { bytes: number }>();
+const downloads = new Map<string, Promise<LoadedCar>>();
+let decodedBytes = 0;
+
+function cached(key: string) {
+  const model = decoded.get(key);
+  if (model) {
+    decoded.delete(key);
+    decoded.set(key, model);
+  }
+  return model;
+}
+
+function load(car: Car, tier: Tier, key: string) {
+  let result = downloads.get(key);
   if (!result) {
-    result = download(car, 0).catch((error) => {
-      lightModels.delete(car);
-      throw error;
-    });
-    lightModels.set(car, result);
+    result = download(car, tier).then(({ parts, keep }) => {
+      const atlas = parts[0].model.atlas;
+      const initial = (atlas ? atlas.width * atlas.height * 4 : 0) + (keep ? 150_000 : 0);
+      const bytes = parts.reduce((size, { model }) => size + model.vertices.byteLength + model.indices.byteLength, initial);
+      const model = { parts, keep, bytes };
+      decoded.set(key, model);
+      decodedBytes += bytes;
+      for (const [oldest, model] of decoded) {
+        if (decodedBytes <= MAX_DECODED) break;
+        decoded.delete(oldest);
+        decodedBytes -= model.bytes;
+      }
+      return model;
+    }).finally(() => downloads.delete(key));
+    downloads.set(key, result);
   }
   return result;
 }
 
-export function carModels(car: Car, change = () => {}) {
+export function carModels(car: Car, change = () => {}, rememberLight = true) {
   const loaded: (Part[] | undefined)[] = [];
   const tried = new Set<Tier>();
   const pending = new Set<Tier>();
-  const controller = new AbortController();
   let disposed = false;
   return {
     want(tier: Tier) {
-      if (tried.has(tier)) return;
+      if (disposed || tried.has(tier)) return;
       tried.add(tier);
+      const key = car + ":" + tier;
+      const show = (model: LoadedCar) => {
+        if (disposed) return;
+        loaded[tier] = model.parts;
+        if (rememberLight && model.keep) {
+          model.keep();
+          model.keep = undefined;
+        }
+      };
+      const model = cached(key);
+      if (model) {
+        show(model);
+        return;
+      }
       pending.add(tier);
-      const result = tier === 0 ? light(car) : download(car, tier, controller.signal);
-      void result.then((parts) => { if (!disposed) loaded[tier] = parts; }, () => {}).finally(() => {
+      void load(car, tier, key).then(show, () => {}).finally(() => {
         pending.delete(tier);
         if (!disposed) change();
       });
@@ -159,7 +211,6 @@ export function carModels(car: Car, change = () => {}) {
     pending(tier: Tier) { return pending.has(tier); },
     dispose() {
       disposed = true;
-      controller.abort();
       loaded.length = 0;
     },
   };
@@ -167,8 +218,8 @@ export function carModels(car: Car, change = () => {}) {
 
 const prebuilt = () => {};
 
-export function drawImported(r: Renderer3D, parts: readonly Part[], slot: string, travel = 0, steer = 0) {
-  r.shadow(0, 0.044, 0, 2.58, 4.92);
+export function drawImported(r: Renderer3D, parts: readonly Part[], slot: string, travel = 0, steer = 0, brake = false, mix = 0) {
+  if (mix >= 0 && mix < 1) r.shadow(0, 0.044, 0, 2.58, 4.92);
   parts.forEach(({ pivot, model }, part) => {
     if (model.indices.length === 0) return;
     r.push();
@@ -177,6 +228,8 @@ export function drawImported(r: Renderer3D, parts: readonly Part[], slot: string
       if (part < 4) r.rotateY(-steer);
       r.rotateX(-travel / Math.max(0.2, pivot[1]));
     }
+    // RaceRenderer reads the instance seed as a signed blend threshold and a brake flag.
+    r.material("satin", mix + (brake && part === 0 ? 3 : 0));
     r.still(slot + part, () => model, prebuilt, model, part === 1);
     r.pop();
   });

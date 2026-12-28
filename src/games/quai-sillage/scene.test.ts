@@ -9,6 +9,9 @@ it("selects a tier from the shared performance meter or the start option", () =>
   expect(qualityTier("low", "high")).toBe(0);
   expect(qualityTier("medium", "low")).toBe(1);
   expect(qualityTier("high", "plain")).toBe(2);
+  expect(qualityTier("auto", "high", { saveData: true })).toBe(1);
+  expect(qualityTier("auto", "high", { type: "cellular" })).toBe(1);
+  expect(qualityTier("high", "high", { saveData: true, type: "cellular" })).toBe(2);
 });
 
 it("keeps wet cues on low and stays within the scene budget around the loop", () => {
@@ -47,7 +50,7 @@ it("keeps the reduced-motion camera fixed when nitrous comes on", () => {
   expect(record()).toEqual(before);
 });
 
-it("waits for the imported cars on the detailed grid and uses a lighter mesh for a distant rival", () => {
+it("draws the grid with built-in cars while downloads are pending and blends in the imports", () => {
   const model = [{ pivot: [0, 0, 0] as const, model: { vertices: new Float32Array(0), indices: new Uint32Array(3) } }];
   let waiting = true;
   const delivery = () => ({
@@ -59,16 +62,21 @@ it("waits for the imported cars on the detailed grid and uses a lighter mesh for
   const race = createRace();
   const renderer = createRecordingRenderer3D();
   const draw = vi.spyOn(renderer, "still");
+  const material = vi.spyOn(renderer, "material");
   const frame = () => renderer.record({ render3d: (r) => eye.draw(r, race, "high", false) });
   frame();
-  expect(eye.ready).toBe(false);
-  expect(draw.mock.calls.some(([id]) => id.startsWith("wake-car"))).toBe(false);
+  expect(draw.mock.calls.some(([id]) => id.startsWith("wake-car"))).toBe(true);
   expect(player.want).toHaveBeenCalledWith(2);
   expect(rival.want).toHaveBeenCalledWith(1);
   waiting = false;
   frame();
-  expect(eye.ready).toBe(true);
-  expect(draw.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(["player0", "rival0"]));
+  eye.step(race, 0.12);
+  frame();
+  expect(material).toHaveBeenCalledWith("satin", 0.5);
+  expect(material).toHaveBeenCalledWith("satin", -0.5);
+  eye.step(race, 0.24);
+  frame();
+  expect(draw.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(["player1-0", "rival1-0"]));
   race.rival.s = 40;
   frame();
   expect(rival.best).toHaveBeenLastCalledWith(0);

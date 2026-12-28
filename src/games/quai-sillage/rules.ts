@@ -20,6 +20,7 @@ export interface Race {
   time: number;
   nitrous: number;
   boosting: boolean;
+  rivalBraking: boolean;
   slide: number;
   impact: number;
   shift: number;
@@ -29,7 +30,7 @@ export function createRace(): Race {
   const car = (s: number, lane: number): Car => ({ s, lane, lateral: 0, speed: 0, finish: null });
   return {
     player: car(0, 1.5), rival: car(7, -1.5), time: -START,
-    nitrous: 1, boosting: false, slide: 0, impact: 0, shift: 0,
+    nitrous: 1, boosting: false, rivalBraking: false, slide: 0, impact: 0, shift: 0,
   };
 }
 
@@ -85,6 +86,7 @@ export function step(race: Race, command: Command, dt: number): void {
   // Brake for the bend as a function of distance, with the same wet grip limit.
   const cornerSpeed = Math.sqrt(GRIP * 0.91 * (RADIUS + rival.lane));
   const target = Math.min(33, Math.sqrt(cornerSpeed ** 2 + 2 * 5.8 * metresToBend(rival.s)));
+  race.rivalBraking = target < rival.speed - 0.25;
   rival.speed += clamp((target - rival.speed) * 2.3, -6.5, 5.65) * dt;
   const line = -1.55 + 0.45 * Math.sin(rival.s * Math.PI / 100);
   rival.lane += (line - rival.lane) * dt * 1.7;

@@ -20,6 +20,7 @@ const trim = (color) => ['satin', color];
 const rubber = ['rubber', [32, 35, 40]];
 const white = lamp([196, 228, 255]);
 const red = lamp([252, 29, 55]);
+const tail = (color = [250, 24, 41], glow = 0.95) => ['ceramic', color, glow, 0, true];
 const tinted = [79, 123, 151];
 
 // Slots: shell, glass, then left/right front and left/right rear.
@@ -34,7 +35,7 @@ function classify(id, { n, p, path }, x, y, z) {
     const rolling = /\/car_wheel_/.test(path);
     if (m === 2) {
       if (z < -1.55) return [0, white];
-      if (z > 1.55) return [0, lamp([215, 23, 53], 0.70)];
+      if (z > 1.55) return [0, tail([222, 31, 44], 0.68)];
       return [1, glass([116, 167, 190], 171)];
     }
     return [rolling ? wheel(x, z) : 0, m === 0 ? ['rubber', [255, 255, 255], 0, 2]
@@ -44,15 +45,16 @@ function classify(id, { n, p, path }, x, y, z) {
     const rolling = [43, 44, 50, 57, 58, 64, 96, 97, 103].includes(n);
     const finish = [paint([232, 154, 48]), trim([55, 54, 56]), metal([131, 141, 154]),
       trim([31, 33, 41]), metal([118, 122, 133]), paint([39, 43, 57]), white,
-      glass(tinted, 153), red, metal([145, 134, 122]), rubber, trim([100, 72, 52]), rubber, trim([152, 68, 42])][m];
+      glass(tinted, 153), n === 30 ? tail() : red, metal([145, 134, 122]), rubber, trim([100, 72, 52]), rubber, trim([152, 68, 42])][m];
     if (m === 7 && [125, 128].includes(n)) return [1, finish];
     return [rolling ? wheel(x, z) : 0, m === 7 ? glass([69, 101, 126], 255) : finish];
   }
   const rolling = n < 137;
   if (rolling && m === 2) return [wheel(x, z), metal([103, 110, 123])];
-  if (n === 156) return [1, ['glass', [171, 35, 47, 94], 0.45]];
+  if (n === 156) return [0, trim([86, 25, 36])];
+  if (n === 158) return [0, trim([42, 25, 33])];
   if (n === 188) return [1, glass([148, 185, 208], 87)];
-  const finish = [paint([101, 191, 148]), metal([150, 155, 165]), metal([142, 145, 151]), rubber,
+  const finish = [paint([83, 154, 135]), metal([150, 155, 165]), metal([142, 145, 151]), rubber,
     trim([197, 208, 211]), red, rubber, rubber, rubber, metal([175, 184, 190]), trim([49, 52, 59]),
     glass([93, 147, 157], 179), glass([67, 84, 96], 152), red, paint([40, 46, 55]), trim([38, 43, 48]),
     white, metal([134, 141, 152]), metal([148, 156, 161])][m];
@@ -74,9 +76,9 @@ const sizes = {
   ...Object.fromEntries(Object.entries(roadCars).map(([id, { scale, centre }]) => [id, [scale, 0, 0, centre, -1]])),
 };
 const work = {
-  goblin: [0.17, 0.55],
-  selva: [0.009, 0.059],
-  'vacum-gt': [0.008, 0.06],
+  goblin: [0.145, 0.49, 1],
+  selva: [0.009, 0.023, 0.097],
+  'vacum-gt': [0.006, 0.024, 0.102],
 };
 const tierNames = ['low', 'medium', 'high'];
 const materials = ['satin', 'matte', 'rubber', 'enamel', 'steel', 'glass', 'ceramic'];
@@ -96,6 +98,34 @@ function goblinMark(x, y, z) {
     if (between(y, 0.289, 0.351) && between(z, -2.050, -2.040)) return true;
   }
   return Math.abs(x) < 0.097 && Math.abs(x) > 0.07 && between(y, 0.524, 0.539) && between(z, 2.127, 2.136);
+}
+
+// Wider emitters follow the original curved rear light housings.
+function rearLamps(id) {
+  const profile = id === 'selva'
+    ? [[0.26, 0.769, 2.220], [0.34, 0.766, 2.202], [0.46, 0.763, 2.180], [0.56, 0.758, 2.145],
+      [0.66, 0.753, 2.103], [0.76, 0.747, 2.042], [0.84, 0.740, 1.983], [0.91, 0.731, 1.917], [0.96, 0.724, 1.845]]
+    : id === 'vacum-gt'
+      ? [[0.28, 0.380, 2.225], [0.42, 0.380, 2.211], [0.55, 0.381, 2.193], [0.66, 0.382, 2.162],
+        [0.75, 0.384, 2.126], [0.81, 0.386, 2.090], [0.86, 0.389, 2.048], [0.90, 0.391, 2.000]]
+      : [];
+  if (profile.length === 0) return [];
+  return [-1, 1].map((side) => {
+    const points = [], normals = [], indices = [];
+    for (const [i, [x, y, z]] of profile.entries()) {
+      const end = i === 0 || i === profile.length - 1;
+      const height = end ? 0.010 : 0.025;
+      points.push(side * x, y - height, z, side * x, y + height, z);
+      normals.push(side * x * 0.7, 0, 1, side * x * 0.7, 0, 1);
+      if (i) {
+        const a = i * 2 - 2;
+        const face = side > 0 ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 1, 3, 2];
+        indices.push(...face.map((j) => a + j));
+      }
+    }
+    return { slot: 0, finish: tail(), points: Float32Array.from(points), normals: Float32Array.from(normals),
+      indices: Uint32Array.from(indices), uv: new Float32Array(points.length / 3 * 2), preserve: true };
+  });
 }
 
 function vacumSpokes(pivots, tyreBounds) {
@@ -121,7 +151,7 @@ function vacumSpokes(pivots, tyreBounds) {
 
 function extract(id, gltf, bin) {
   const isRoad = Object.hasOwn(roadCars, id);
-  const chunks = roadGrille(id);
+  const chunks = [...roadGrille(id), ...rearLamps(id)];
   const tyreBounds = Array.from({ length: partCount }, () => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
   const [s, cx, ground, cz, dir] = sizes[id];
   for (const piece of all(gltf)) {
@@ -153,7 +183,11 @@ function extract(id, gltf, bin) {
         || [a, b, c].every((i) => goblinMark(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])))) continue;
       const centre = [0, 1, 2].map((axis) => (pos[3 * a + axis] + pos[3 * b + axis] + pos[3 * c + axis]) / 3);
       if (isRoad && plateMount(id, material, centre[0], centre[2])) continue;
-      const [slot, finish] = isRoad ? roadFinish(id, material, path, ...centre) : classify(id, piece, ...centre);
+      let [slot, finish] = isRoad ? roadFinish(id, material, path, ...centre) : classify(id, piece, ...centre);
+      if (id === 'goblin' && n === 37 && centre[2] > 2 && between(centre[1], 0.50, 0.69)
+        && between(Math.abs(centre[0]), 0.09, 0.36) && [a, b, c].every(i => uv[i * 2 + 1] > 0.93)) {
+        finish = ['matte', [218, 27, 40], 0.80, 0, true];
+      }
       const key = slot + JSON.stringify(finish);
       if (!parts.has(key)) parts.set(key, { slot, finish, indices: [] });
       parts.get(key).indices.push(a, b, c);
@@ -198,22 +232,29 @@ function assemble(id, { chunks, pivots }, tier) {
   for (const { n, slot, finish, points, normals, uv, indices, material, preserve } of chunks) {
     const part = parts[slot];
     let simplified = indices;
-    if (tier !== 2 && !preserve) {
+    if (!preserve && (isRoad ? tier !== 2 : work[id][tier] < 1)) {
       // The small tier spends most of its triangles on the visible surfaces.
       if (id === 'selva' && tier === 0 && [18, 19, 20, 47, 61, 101, 117, 122].includes(n)) continue;
       const skin = slot === 1 || (slot === 0 && (finish[0] === 'glass' || finish[0] === 'enamel'));
-      const share = isRoad ? [0.065, 0.25][tier] : tier === 0 && skin ? Math.max(0.05, work[id][tier]) : work[id][tier];
+      let share = isRoad ? [0.065, 0.25][tier] : work[id][tier];
+      if (tier === 0 && id === 'orvane' && slot >= 2) share = 0.049;
+      if (tier === 0 && !isRoad && skin) share = id === 'vacum-gt' ? 0.020 : 0.05;
       const target = Math.max(12, Math.floor(indices.length * share / 3) * 3);
-      if (slot === 1 && id === 'selva') {
-        // The canopy sits against tightly fitted painted panels. Keep its seams and silhouette.
+      const bodywork = isRoad && tier === 0 && /^(Paint_|Plastic|Grille_Frame)/.test(material);
+      if (slot === 1 && (id === 'selva' || id === 'goblin')) {
+        // The canopies sit against tightly fitted painted panels. Keep seams and silhouettes.
         [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, normals, 3,
-          [0.2, 0.2, 0.2], null, target, [0.003, 0.0015][tier], ['LockBorder', 'ErrorAbsolute']);
+          [0.2, 0.2, 0.2], null, target, [0.003, 0.002, 0.0015][tier], ['LockBorder', 'ErrorAbsolute']);
       } else if (isRoad && (slot === 1 || /^(Exhaust|Lamp|LED|Reflector)/.test(material))) {
         [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, normals, 3,
           [0.2, 0.2, 0.2], null, target, [0.006, 0.003][tier], ['LockBorder', 'ErrorAbsolute']);
+      } else if (bodywork) {
+        [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, normals, 3,
+          [0.33, 0.33, 0.33], null, target, 0.016, ['Permissive', 'ErrorAbsolute']);
       } else if (target < indices.length) {
         [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, normals, 3, [0.11, 0.11, 0.11], null,
-          target, skin ? 0.012 : tier === 0 ? 0.065 : 0.024, skin ? ['Permissive'] : ['Permissive', 'Prune']);
+          target, isRoad && skin ? 0.012 : tier === 0 ? 0.065 : 0.055,
+          skin ? ['Permissive'] : ['Permissive', 'Prune']);
         if (tier === 0 && !skin && simplified.length > Math.max(target * 3, 270)) {
           const [smaller] = MeshoptSimplifier.simplifySloppy(indices, points, 3, null, target, 0.024);
           if (smaller.length && smaller.length < simplified.length) simplified = smaller;
@@ -251,8 +292,8 @@ function encode(parts, pivots, atlasWidth) {
   head.writeUInt8(palette.size, 4);
   head.writeUInt8(atlasWidth ? 1 : 0, 5);
   for (const [key, i] of palette) {
-    const [name, [r, g, b, a = 255], glow = 0, map = 0] = JSON.parse(key);
-    head.set([r, g, b, a, materials.indexOf(name), Math.round(glow * 64), map, 0], 8 + i * 8);
+    const [name, [r, g, b, a = 255], glow = 0, map = 0, brake = false] = JSON.parse(key);
+    head.set([r, g, b, a, materials.indexOf(name), Math.round(glow * 64), map, Number(brake)], 8 + i * 8);
   }
   const out = [head];
   for (let slot = 0; slot < partCount; slot++) {

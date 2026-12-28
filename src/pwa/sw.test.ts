@@ -64,6 +64,17 @@ describe('file list', () => {
     for (const path of Object.keys(files)) expect(await worker.request(base + path)).toBeNull();
   });
 
+  it('keeps the Light cars saved by a visit when it cleans old versions', async () => {
+    const base = 'https://family.example/stp-games/';
+    const worker = start(await publish(build), base);
+    await worker.run('install');
+    const cache = await worker.caches.open(`stp-games ${base} race-cars`);
+    const car = base + 'race-cars/v3/goblin-low.car';
+    await cache.put(car, new Response('geometry'));
+    await worker.run('message', { data: { clean: base + 'assets/index-1.js' } });
+    expect(await (await worker.caches.match(car))?.text()).toBe('geometry');
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');

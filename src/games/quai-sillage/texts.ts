@@ -27,8 +27,9 @@ const fr = {
   roadTypes: { ternik: "Compacte sportive", orvane: "Berline sportive", "cadrin-gt": "Coupé grand tourisme",
     sorell: "Berline de luxe", ioneve: "Berline électrique" },
   prototype: (name: string) => `Prototype ${name}`,
-  loading: "Chargement de la voiture…",
-  unavailable: "Modèle indisponible",
+  player: "Toi",
+  rival: "Rival",
+  by: "par",
   modified: "Modèle modifié",
 };
 
@@ -58,8 +59,9 @@ const en: typeof fr = {
   roadTypes: { ternik: "Hot hatch", orvane: "Sport sedan", "cadrin-gt": "Grand tourer",
     sorell: "Executive sedan", ioneve: "Electric fastback" },
   prototype: (name) => `${name} prototype`,
-  loading: "Loading car…",
-  unavailable: "Model unavailable",
+  player: "You",
+  rival: "Rival",
+  by: "by",
   modified: "Modified model",
 };
 

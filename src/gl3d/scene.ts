@@ -24,7 +24,7 @@ const SHARP = 0.1;
 const GROUND = 9;
 
 /** Triangles with their own colours and materials, as `bake` of bake.ts writes them. */
-export type Model = Pick<Geometry, 'vertices' | 'indices'> & { atlas?: HTMLImageElement };
+export type Model = Pick<Geometry, 'vertices' | 'indices'> & { atlas?: ImageBitmap };
 export type Bake = (batches: readonly Batch[]) => Model;
 /**
  * One vertex of a model, 40 bytes: its position, as 3 floats; then, as 4 signed bytes each, its normal and the normal of its shape before

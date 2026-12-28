@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import type { Action, GameContext, GameInstance, GameModule, GameShape, Outcome } from "../../core/contract";
-import { box } from "./box";
+import { box, coverPicture } from "./box";
 import { createGarage, garage } from "./garage";
 import { type Button, controlAt, controlLayout, drawHud, timeLabel } from "./hud";
 import { createRace, position, step } from "./rules";
@@ -9,6 +9,7 @@ import { texts } from "./texts";
 import { carIds, carModels, carOf, cars, defaultCar, rivalOf } from "./models";
 
 const view = { width: 360, height: 600 };
+const COVER = "dessin";
 
 function create(ctx: GameContext): GameInstance {
   const status = signal(texts.grid);
@@ -18,7 +19,8 @@ function create(ctx: GameContext): GameInstance {
   const choice = carOf(ctx.options.voiture);
   const player = carModels(choice);
   const rival = carModels(rivalOf(choice));
-  const eye = chase({ player, rival });
+  const eye = chase({ player, rival, choice });
+  const flat = ctx.prepared === COVER;
   const quality = ctx.options.qualite ?? "auto";
   const keys = new Set<Action>();
   const fingers: [Button | null, Button | null] = [null, null];
@@ -49,7 +51,7 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     update(dt) {
-      if (!eye.ready || outcome.value) return;
+      if (flat || outcome.value) return;
       const before = race.time;
       const wasBoosting = race.boosting;
       const impact = race.impact;
@@ -72,11 +74,11 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     render(r) {
+      if (flat) return coverPicture(r);
       layout = controlLayout(shape, r.pixels);
-      const notice = eye.loading && race.time < 0 ? texts.loading : eye.missing && race.time < 0 ? texts.unavailable : "";
-      drawHud(r, race, shape, layout, pressed, r.reducedMotion, eye.rush, true, notice);
+      drawHud(r, race, shape, layout, pressed, r.reducedMotion, eye.rush, true);
     },
-    render3d(r) {
+    render3d: flat ? undefined : (r) => {
       eye.draw(r, race, quality, braking(), steering());
     },
     dispose() {
@@ -118,7 +120,7 @@ const game: GameModule = {
   create,
   createShowcase: createGarage,
   scene: RaceRenderer,
-  cover: { box, area: { x: 0, y: view.height - view.width, size: view.width } },
+  cover: { box, prepared: COVER, area: { x: 0, y: view.height - view.width, size: view.width }, play: () => {} },
 };
 
 export default game;

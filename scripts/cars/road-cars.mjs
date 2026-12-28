@@ -47,13 +47,24 @@ export function roadFinish(id, material, path, x, y, z) {
   }
   let finish = dark;
   if (material.startsWith('Paint_')) finish = paint(car);
+  else if (material === 'Gap' && id === 'sorell' && front && Math.abs(x) < 0.62) finish = intake;
+  else if (material === 'Gap' && y > 0.32) {
+    finish = ['enamel', car.color.map((channel) => Math.round(channel * 0.66 + 10))];
+  }
   else if (tyre.has(material)) finish = ['rubber', material.startsWith('Tread') ? [36, 40, 46] : [32, 35, 41]];
-  else if (material === 'LED_Red') finish = emitted([255, 38, 54], 1.18);
-  else if (material === 'Lamp_Red') finish = emitted([224, 30, 46], 0.64);
+  else if (material === 'LED_Red') {
+    finish = id === 'sorell' && y < 0.893 ? satin([100, 25, 37]) : tail([255, 32, 43], 0.90);
+  }
+  else if (material === 'Lamp_Red') finish = tail([185, 29, 44], 0.42);
   else if (material === 'Lamp_RedDark') finish = satin([112, 17, 33]);
   else if (material === 'LED') finish = emitted([206, 233, 255], 0.86);
   else if (material === 'Lamp_Amber') finish = emitted([230, 108, 30], 0.29);
   else if (material === 'Reflector') finish = emitted([151, 28, 42], 0.17);
+  else if (id === 'sorell' && /^Grille_Frame/.test(material)) finish = satin([63, 67, 66]);
+  else if (id === 'sorell' && front && material === 'Chrome') finish = satin([69, 73, 70]);
+  else if (material === 'Plastic' && slot === 0 && y > 0.42 && Math.abs(z - car.centre) < 1.89) {
+    finish = satin(car.color.map((channel) => Math.round(channel * 0.51 + 20)));
+  }
   else if (/^(Chrome|Mirror$|Projector)/.test(material)) finish = steel([150, 162, 176]);
   else if (/^(Steel|Disc|Bolt|Cast|Exhaust|Pedal)/.test(material)) finish = steel([107, 112, 116]);
   else if (material === 'Alloy') finish = steel([152, 160, 168]);
@@ -65,13 +76,13 @@ export function roadFinish(id, material, path, x, y, z) {
   return [slot, finish];
 }
 
-// The painted former grille supports two horizontal slots on the sports sedan
-// and a pair of separated, stacked vents on the coupé.
+const tail = (color, glow) => ['ceramic', color, glow, 0, true];
+
+// Two slots in the sedan's painted panel, and a single intake across the coupé.
 export function roadGrille(id) {
   const sport = id === 'orvane';
   if (!sport && id !== 'cadrin-gt') return [];
-  const spans = sport ? [[-0.40, 0.40, 0.521], [-0.34, 0.34, 0.302]] :
-    [-1, 1].flatMap((side) => [0.408, 0.478, 0.548].map((y) => side < 0 ? [-0.36, -0.065, y] : [0.065, 0.36, y]));
+  const spans = sport ? [[-0.40, 0.40, 0.521], [-0.34, 0.34, 0.302]] : [[-0.47, 0.47, 0.449]];
   const { centre, scale } = roadCars[id];
   const panelDepth = (x) => centre - 2.332 + 0.36 * x * x;
   const grille = spans.map(([from, to, y]) => {
@@ -80,7 +91,7 @@ export function roadGrille(id) {
     for (let i = 0; i <= segments; i++) {
       const x = from + (to - from) * i / segments;
       const z = (sport ? panelDepth(x) - 0.007 : centre - 2.353 + 0.33 * x * x) * scale;
-      const height = i === 0 || i === segments ? 0.011 : sport ? 0.034 : 0.025;
+      const height = i === 0 || i === segments ? 0.011 : sport ? 0.034 : 0.117;
       points.push(x * scale, (y - height) * scale, z, x * scale, (y + height) * scale, z);
       normals.push(0, 0, -1, 0, 0, -1);
       const a = i * 2;

@@ -3,11 +3,11 @@ import type { ShowcaseSpec, ShowcaseView } from "../../core/contract";
 import { createPerspectiveCamera, type CameraRig } from "../../gl3d/camera";
 import type { SceneLook } from "../../gl3d/types";
 import { drawCar } from "./car";
-import { carModels, carOf, cars, drawImported } from "./models";
+import { carModels, carOf, cars, drawImported, rivalOf } from "./models";
 import { texts } from "./texts";
 import "./garage.css";
 
-export const garage: ShowcaseSpec = { option: "voiture", rows: ["qualite"], spinRadPerSec: 0.3 };
+export const garage: ShowcaseSpec = { option: "voiture", rows: ["qualite"], labelRows: true, spinRadPerSec: 0.3 };
 
 const look: SceneLook = {
   set: "wake-garage", whole: true, shadows: 0, ambient: 0.78,
@@ -31,14 +31,17 @@ export function createGarage(): ShowcaseView {
     changed,
     describe(options) {
       const value = carOf(options.voiture);
-      return { value, credit: { ...cars[value], licence: "https://creativecommons.org/licenses/by/4.0/", changes: texts.modified } };
+      const credits = [[value, texts.player], [rivalOf(value), texts.rival]] as const;
+      return { value, credits: credits.map(([id, role]) => ({
+        ...cars[id], role, by: texts.by, licence: "https://creativecommons.org/licenses/by/4.0/", changes: texts.modified,
+      })) };
     },
     draw3d(r, options, angle) {
       const value = carOf(options.voiture);
       if (selected !== value || !models) {
         selected = value;
         models?.dispose();
-        models = carModels(value, () => changed.value++);
+        models = carModels(value, () => changed.value++, false);
         models.want(0);
       }
       const { width, height } = r;

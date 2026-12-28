@@ -1,16 +1,22 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { CAR_DIRECTORY, carIds, carOf, cars, decodeCar, defaultCar, rivalOf } from "./models";
 
-function readParts(car: keyof typeof cars, tier: string) {
-  const file = new URL(`../../../public/${CAR_DIRECTORY}${car}-${tier}.car`, import.meta.url);
-  return decodeCar(Uint8Array.from(gunzipSync(readFileSync(file))).buffer);
-}
+const directory = new URL(`../../../public/${CAR_DIRECTORY}`, import.meta.url);
+const budgets = [
+  { tier: "low", bytes: 150_000, triangles: 12_000 },
+  { tier: "medium", bytes: 450_000, triangles: 40_000 },
+  { tier: "high", bytes: 1_500_000, triangles: 150_000 },
+] as const;
 
 it.each(carIds)("%s ships three compatible meshes with distinct wheel pivots", (car) => {
-  const triangles = ["low", "medium", "high"].map((tier) => {
-    const parts = readParts(car, tier);
+  const triangles = budgets.map(({ tier, bytes, triangles }) => {
+    const stem = car + "-" + tier;
+    const compressed = readFileSync(new URL(stem + ".car", directory));
+    const atlas = car === "goblin" ? statSync(new URL(stem + ".webp", directory)).size : 0;
+    expect(compressed.length + atlas, `${stem} compressed bytes`).toBeLessThanOrEqual(bytes);
+    const parts = decodeCar(Uint8Array.from(gunzipSync(compressed)).buffer);
     expect(parts.every(({ model }) => model.indices.length > 0)).toBe(true);
     const wheels = parts.slice(2);
     expect(wheels).toHaveLength(4);
@@ -21,11 +27,20 @@ it.each(carIds)("%s ships three compatible meshes with distinct wheel pivots", (
       expect(pivot[1]).toBeLessThan(0.45);
       expect(model.indices.length).toBeGreaterThan(24);
     }
-    return parts.reduce((sum, { model }) => sum + model.indices.length / 3, 0);
+    const count = parts.reduce((sum, { model }) => sum + model.indices.length / 3, 0);
+    expect(count, `${stem} triangles`).toBeLessThanOrEqual(triangles);
+    return count;
   });
-  expect(triangles[0]).toBeLessThan(27_000);
   expect(triangles[1]).toBeGreaterThan(triangles[0] * 2);
   expect(triangles[2]).toBeGreaterThan(triangles[1] * 1.6);
+});
+
+it("limits the published car directory to 17 MB", () => {
+  const bytes = readdirSync(directory, { recursive: true, encoding: "utf8" }).reduce((sum, path) => {
+    const stat = statSync(new URL(path, directory));
+    return sum + (stat.isFile() ? stat.size : 0);
+  }, 0);
+  expect(bytes).toBeLessThanOrEqual(17_000_000);
 });
 
 it("retains valid car selections and chooses another car in the same class", () => {

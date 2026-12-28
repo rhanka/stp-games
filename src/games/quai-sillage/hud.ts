@@ -59,7 +59,7 @@ function streaks(r: Renderer, race: Race, { width, height }: GameShape, rush: nu
 
 export function drawHud(
   r: Renderer, state: Race, shape: GameShape, layout: Record<Button, Rect>, pressed: (button: Action) => boolean,
-  reducedMotion: boolean, rush: number, showControls: boolean, notice = "",
+  reducedMotion: boolean, rush: number, showControls: boolean,
 ) {
   const { width, height, wide, over } = shape;
   if (!reducedMotion) streaks(r, state, shape, Math.max(rush, clamp((state.player.speed - 24) / 38, 0, 0.48)));
@@ -85,10 +85,7 @@ export function drawHud(
   if (state.nitrous > 0) r.rect(barX, speedY + 17, 98 * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
 
   const count = state.time < 0 ? String(Math.ceil(-state.time)) : state.time < 0.66 ? texts.go : "";
-  if (notice) {
-    r.rect(width * 0.5 - 110, height * 0.34 - 20, 220, 40, DARK, { radius: 10 });
-    r.text(notice, width * 0.5, height * 0.34, 15, INK, { weight: "label" });
-  } else if (count) {
+  if (count) {
     r.rect(width * 0.5 - 58, height * 0.34 - 29, 116, 58, DARK, { radius: 10 });
     r.text(count, width * 0.5, height * 0.34, 35, GOLD, { weight: "title" });
   } else if (metresToBend(state.player.s) < 30 && metresToBend(state.player.s) > 2 && state.player.speed > 16) {

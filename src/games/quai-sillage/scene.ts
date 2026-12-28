@@ -1,4 +1,4 @@
-import type { Color } from "../../gl/types";
+import type { Color, Theme } from "../../gl/types";
 import { approach } from "../../gl3d/camera";
 import { orbit, perspective } from "../../gl3d/matrix";
 import type { Mood } from "../../gl3d/moods";
@@ -6,11 +6,12 @@ import { QUALITIES, type ImageChoice, type Quality } from "../../gl3d/quality";
 import { MODEL_ATLAS_UNIT } from "../../gl3d/renderer";
 import { ScaledRenderer } from "../../gl3d/scaled";
 import type { Batch, SceneInit } from "../../gl3d/scene";
+import { LIT_VERTEX, PLAIN_VERTEX } from "../../gl3d/shaders";
 import type { EyeView, MutableVec3, Renderer3D, SceneLook } from "../../gl3d/types";
 import { drawCar } from "./car";
 import { street } from "./city";
-import { drawImported, type carModels, type Tier } from "./models";
-import { START, type Race } from "./rules";
+import { drawImported, rivalOf, type Car, type carModels, type Tier } from "./models";
+import type { Race } from "./rules";
 import { clamp, road } from "./track";
 
 const NIGHT: Color = [0.058, 0.082, 0.15, 1];
@@ -35,11 +36,24 @@ const QUALITIES_WITHOUT_MAPS = {
   medium: { ...QUALITIES.medium, taps: 0, reads: 0 },
 } satisfies Record<keyof typeof QUALITIES, Quality>;
 
+const main = /void main\(\)\s*\{/;
+const screenedModel = `
+flat in float vModelMix;
+bool showModel() {
+  if (vModelMix == 0.0) return true;
+  float dither = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+  return vModelMix > 0.0 ? dither >= vModelMix : dither < 1.0 + vModelMix;
+}
+void main() {
+  if (!showModel()) discard;
+`;
+
 /** Contact shadows do the work on this flat road, leaving the frame budget for the moving view. */
 export class RaceRenderer extends ScaledRenderer {
   private readonly choice: string | undefined;
-  private readonly atlases = new Map<HTMLImageElement, WebGLTexture>();
-  private boundAtlas?: HTMLImageElement;
+  private readonly atlases = new Map<ImageBitmap, WebGLTexture>();
+  private boundAtlas?: ImageBitmap;
+  private loadingModels = false;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     const choice = init.options?.qualite;
@@ -60,6 +74,50 @@ export class RaceRenderer extends ScaledRenderer {
 
   override get quality(): Quality {
     return QUALITIES_WITHOUT_MAPS[this.level];
+  }
+
+  override record(draw: (r: Renderer3D) => void, theme: Theme, reducedMotion: boolean) {
+    const changed = super.record(draw, theme, reducedMotion);
+    const busy = this.scene.busy === true;
+    if (this.loadingModels !== busy) {
+      this.loadingModels = busy;
+      this.meter.restart();
+      this.lastDrawn = 0;
+    }
+    if (busy) this.lastDrawn = 0;
+    return changed;
+  }
+
+  protected override link(vertex: string, fragment: string) {
+    const plain = vertex === PLAIN_VERTEX;
+    if (!plain && vertex !== LIT_VERTEX) return super.link(vertex, fragment);
+    // For race models, the instance seed is a signed blend threshold from -1 to 1.
+    // Braking adds 3 to that seed and affects only the vertices marked as brake lamps.
+    vertex = vertex.replace(main, `
+flat out float vModelMix;
+${plain ? "out vec2 vModelUv; flat out float vMapped; flat out float vBrake;" : ""}
+void main() {
+  float effect = within.w < 0.5 ? group.y : 0.0;
+  float brakeOn = step(2.0, effect);
+  vModelMix = effect - 3.0 * brakeOn;
+  float brake = 1.35 * brakeOn * facet.w;
+`).replace("gl_Position", `${plain ? "vBrake = brake;" : "vOwn.z += brake;"} gl_Position`);
+    fragment = fragment.replace(main, screenedModel);
+    if (plain) {
+      vertex = vertex.replace(/vColor\s*=.*?;/, `
+  vColor = color;
+  vModelUv = within.xy;
+  vMapped = within.w < -0.5 ? 1.0 : 0.0;`);
+      fragment = fragment.replace(main, `
+in vec2 vModelUv;
+flat in float vMapped;
+flat in float vBrake;
+uniform sampler2D modelAtlas;
+void main() {
+  vec4 texel = vMapped > 0.5 ? texture(modelAtlas, vModelUv) : vec4(1.0);
+`).replace("vColor.rgb", "(vColor.rgb * texel.rgb * (1.0 + 0.35 * (vBrake + 1.0 - texel.a)))");
+    }
+    return super.link(vertex, fragment);
   }
 
   override setup() {
@@ -105,14 +163,54 @@ function raceImage(choice: string | undefined, image: ImageChoice | undefined) {
   return image;
 }
 
-type Cars = { player: ReturnType<typeof carModels>; rival: ReturnType<typeof carModels> };
-export function qualityTier(choice: string | undefined, level: Renderer3D["level"]): Tier {
+type Cars = { player: ReturnType<typeof carModels>; rival: ReturnType<typeof carModels>; choice?: Car };
+type Connection = { saveData?: boolean; type?: string };
+export function qualityTier(choice: string | undefined, level: Renderer3D["level"],
+  connection = (globalThis.navigator as (Navigator & { connection?: Connection }) | undefined)?.connection): Tier {
   switch (choice) {
     case "low": return 0;
     case "medium": return 1;
     case "high": return 2;
-    default: return level === "high" ? 2 : level === "medium" ? 1 : 0;
+    default:
+      if (level === "high" && !connection?.saveData && connection?.type !== "cellular") return 2;
+      return level === "high" || level === "medium" ? 1 : 0;
   }
+}
+
+const lamps: Record<Car, readonly [x: number, y: number, z: number]> = {
+  ternik: [0.68, 0.87, 1.92], orvane: [0.70, 0.86, 2.24], "cadrin-gt": [0.71, 0.71, 2.16],
+  sorell: [0.70, 0.88, 2.43], ioneve: [0.77, 0.81, 2.15],
+  goblin: [0.55, 0.71, 2.10], selva: [0.58, 0.76, 2.13], "vacum-gt": [0.58, 0.38, 2.19],
+};
+
+type Parts = ReturnType<ReturnType<typeof carModels>["best"]>;
+const SWAP_SECONDS = 0.24;
+
+function carDisplay() {
+  let current: Parts;
+  let previous: Parts;
+  let remaining = 0;
+  let initialized = false;
+  let slot = 0;
+  return {
+    step(dt: number) { remaining = Math.max(0, remaining - dt); },
+    show(model: Parts, onScreen: boolean, draw: (parts: Parts, slot: number, mix: number) => void) {
+      if (!initialized || !onScreen) {
+        current = model;
+        remaining = 0;
+        initialized = true;
+      } else if (current !== model && remaining === 0) {
+        previous = current;
+        current = model;
+        slot = 1 - slot;
+        remaining = SWAP_SECONDS;
+      }
+      const mix = remaining / SWAP_SECONDS;
+      if (mix > 0) draw(previous, 1 - slot, mix - 1);
+      draw(current, slot, mix);
+      return mix > 0;
+    },
+  };
 }
 
 export function chase(cars?: Cars) {
@@ -136,15 +234,16 @@ export function chase(cars?: Cars) {
   let lane = 1.5;
   let aim = 0;
   let rush = 0;
+  const playerDisplay = carDisplay();
+  const rivalDisplay = carDisplay();
   const smoothAngle = (from: number, to: number, dt: number) =>
     approach(from, from + Math.atan2(Math.sin(to - from), Math.cos(to - from)), 8, dt);
 
   return {
     get rush() { return rush; },
-    ready: true,
-    loading: false,
-    missing: false,
     step(race: Race, dt: number) {
+      playerDisplay.step(dt);
+      rivalDisplay.step(dt);
       lane = approach(lane, race.player.lane, 10, dt);
       const ahead = clamp(race.player.speed * 0.14, 0, 5);
       aim = smoothAngle(aim, road(race.player.s + ahead).yaw, dt);
@@ -152,24 +251,18 @@ export function chase(cars?: Cars) {
     },
     draw(r: Renderer3D, race: Race, quality: string | undefined, brake: boolean, steer = 0) {
       const tier = qualityTier(quality, r.level);
-      const measured = r.settled !== false;
-      const wanted = measured || quality !== "auto" ? tier : 0;
       const { player, rival } = race;
-      const near = Math.abs(player.s - rival.s) < 30;
-      const rivalTier = wanted === 2 && near ? 1 : 0;
+      const gap = rival.s - player.s;
+      const near = gap > -9 && gap < 30;
+      const rivalTier = tier === 2 && near ? 1 : 0;
       cars?.player.want(0);
-      cars?.player.want(wanted);
+      cars?.player.want(tier);
       cars?.rival.want(0);
       cars?.rival.want(rivalTier);
-      const selected = cars?.player.best(wanted);
+      const selected = cars?.player.best(tier);
       const opponent = cars?.rival.best(rivalTier);
-      const playerPending = cars?.player.pending(0) || cars?.player.pending(wanted);
-      const rivalPending = cars?.rival.pending(0) || cars?.rival.pending(rivalTier);
-      this.loading = !!(playerPending || rivalPending);
-      this.missing = !!cars && ((!playerPending && !selected) || (!rivalPending && !opponent));
-      this.ready = measured && (!this.loading || race.time > -START);
-      // An offline round can still run with Light scenery and its built-in cars.
-      const sceneTier = this.missing && tier === 2 ? 0 : tier;
+      let changing = !!(cars?.player.pending(tier) || (!selected && cars?.player.pending(0))
+        || (near && (cars?.rival.pending(rivalTier) || (!opponent && cars?.rival.pending(0)))));
       const calm = r.reducedMotion;
       const portrait = r.width < r.height;
       const point = road(player.s, calm ? player.lane * 0.93 : lane * 0.93);
@@ -187,28 +280,36 @@ export function chase(cars?: Cars) {
       lampAt[0] = lamp.x; lampAt[1] = 0.91; lampAt[2] = lamp.z;
       keyAt[0] = point.x + 1.2; keyAt[1] = 4; keyAt[2] = point.z + 1.5;
       r.begin(camera, look);
-      street(r, player.s, sceneTier, eye);
+      street(r, player.s, tier, eye);
       for (const [car, other] of [[player, false], [rival, true]] as const) {
         if (other && Math.abs(car.s - player.s) > 113) continue;
         const p = road(car.s, car.lane);
         r.push();
         r.translate(p.x, 0.053, p.z);
         r.rotateY(p.yaw - Math.atan2(car.lateral * 0.55, Math.max(9, car.speed)));
-        const model = other ? opponent : selected;
-        if (model) {
-          drawImported(r, model, other ? "rival" : "player", car.s, other ? 0 : steer * 0.19);
-          if (!other && brake) r.halo(0, 0.52, 2.25, 1.58, [1, 0.09, 0.15, 0.39]);
-        } else if (sceneTier < 2 || !cars) {
-          drawCar(r, other ? RIVAL : PLAYER, other, !other && brake, !other && race.boosting);
-        }
+        const braking = other ? race.rivalBraking : brake;
+        const display = other ? rivalDisplay : playerDisplay;
+        const swapping = display.show(other ? opponent : selected, !other || (gap > -9 && gap < 46), (model, slot, mix) => {
+          if (model) {
+            drawImported(r, model, (other ? "rival" : "player") + slot + "-", car.s, other ? 0 : steer * 0.19, braking, mix);
+          } else {
+            drawCar(r, other ? RIVAL : PLAYER, other, braking, !other && race.boosting, mix);
+          }
+          if (cars?.choice && model && braking && mix >= 0) {
+            const [x, y, z] = lamps[other ? rivalOf(cars.choice) : cars.choice];
+            for (const side of [-1, 1]) r.halo(side * x, y, z + 0.045, 0.69, [1, 0.065, 0.12, 0.48 * (1 - mix)]);
+          }
+        });
+        changing ||= swapping;
         r.pop();
         r.push();
         r.translate(p.x, 0.035, p.z);
         r.rotateY(p.yaw);
-        r.scale(0.49, 1, sceneTier > 0 ? 1.94 : 1.36);
-        for (const side of [-1, 1]) r.halo(side * 1.32, 0, 1.55, 1.66, [1, 0.11, 0.20, !other && brake ? 0.56 : 0.31], true);
+        r.scale(0.49, 1, tier > 0 ? 1.94 : 1.36);
+        for (const side of [-1, 1]) r.halo(side * 1.32, 0, 1.55, 1.66, [1, 0.11, 0.20, braking ? 0.56 : 0.31], true);
         r.pop();
       }
+      r.busy = changing;
     },
   };
 }
