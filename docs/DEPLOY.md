@@ -98,12 +98,15 @@ after the owner's approval. The token passed
 from preproduction to production is a hash of the plan fields, not a
 signature — anyone with the plan can recompute it. Production rechecks the
 live preproduction status inside the approved environment; that recheck,
-not the token, is what binds the two runs.
+not the token, is what binds the two runs. A same-version release needs
+no token, but preproduction must be readable there, unless the run
+repairs the server alone (`server`).
 
-Without a cluster account for a tier, that tier publishes content only,
-exactly as the tool on main does: the log says the server is not touched,
-a server-only release is refused there, and the run writes a content-only
-proof. CI checks account, namespace, rights, state, image digests and quota. It
+Without a cluster account for a tier, that tier runs the steps and
+scripts of the tool on main word for word and no server script starts:
+the log says the server is not touched, and a server-only release is
+refused there. With a cluster account, CI checks account, namespace,
+rights, state, image digests and quota. It
 tries the server changes with server-side dry run. It rolls the server with
 one surge pod, checks the running image and public status, then publishes
 content. The server verifies files before switching the pointer it serves.
