@@ -53,7 +53,7 @@ async function waitForActivation(base, candidate, before) {
   const deadline = Date.now() + 60_000;
   for (;;) {
     const read = () => publicFile(base, '').then(sha256, (error) => {
-      if (error.status !== 404 || before !== null) throw error;
+      if (![404, 503].includes(error.status) || before !== null) throw error;
       return null;
     });
     const hash = await readWithRetries(read, 'index.html', waitFor);
@@ -236,8 +236,8 @@ async function publish(environment, output, dryRun = false) {
   let before;
   async function verifyBeforeWrite() {
     before = await publicFile(url, '').then(sha256, (error) => {
-      // An empty preproduction answers 404 without a server and 503 with a server waiting for its first release.
-      if (environment === 'games-preprod' && [404, 503].includes(error.status)) return null;
+      if (environment === 'games-preprod' && (error.status === 404 ||
+        (error.status === 503 && process.env.GAMES_BOOTSTRAP === 'true'))) return null;
       throw error;
     });
     if (environment !== 'games-production') return;

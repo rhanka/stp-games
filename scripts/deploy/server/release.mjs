@@ -1,0 +1,335 @@
+import { randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { isDeepStrictEqual as equal } from 'node:util';
+import { pathToFileURL } from 'node:url';
+import { manifestFor, publicFile, readJson, sha256 } from '../releases.mjs';
+import { connect, observe, podSpec, resource, settled, strip } from './kube.mjs';
+import { guardQuota } from './quota.mjs';
+import { serverBytes, status, validateBundle, validatePlan } from './render.mjs';
+import site from './site.json' with { type: 'json' };
+import { hash, proveImages, requireRelease as need } from './verify.mjs';
+
+const primary = 'deployment/' + site.deployment;
+const lockKey = 'configmap/' + site.lock;
+const equivalent = (actual, expected) => actual && !actual.metadata.deletionTimestamp && equal(strip(actual), strip(expected));
+const stamp = (deployment, pod) => [deployment.metadata.uid, deployment.metadata.generation, pod.metadata.uid];
+const proofFor = plan => hash(JSON.stringify([plan.server, plan.content, plan.manifest]));
+const versionAt = (object, replicas) => ({ ...object, spec: { ...object.spec, replicas } });
+
+function staticMatches(live, desired, dry = false) {
+  if (!live) return false;
+  if (desired.kind !== 'Service') return equivalent(live, desired);
+  const { clusterIP, clusterIPs, ipFamilies, ipFamilyPolicy, internalTrafficPolicy, sessionAffinity, type, ...spec } = live.spec;
+  const allocated = typeof clusterIP === 'string' && clusterIP !== 'None' && clusterIPs?.[0] === clusterIP &&
+    ipFamilies?.length === 1 && clusterIPs.length === 1 && ['IPv4', 'IPv6'].includes(ipFamilies[0]);
+  return (allocated || dry && !clusterIP && !clusterIPs?.length && !ipFamilies?.length) &&
+    (ipFamilyPolicy === 'SingleStack' || dry && !ipFamilyPolicy) && type === 'ClusterIP' && internalTrafficPolicy === 'Cluster' &&
+    sessionAffinity === 'None' && equivalent({ ...live, spec }, {
+      ...desired, spec: { ...desired.spec, ports: desired.spec.ports.map(port => ({ protocol: 'TCP', ...port })) },
+    });
+}
+
+// Only Kubernetes defaults may appear during server-side admission.
+function deploymentMatches(admitted, desired) {
+  const normalized = object => {
+    const copy = structuredClone(strip(object));
+    const ignoreDefaults = (target, defaults) => {
+      for (const [key, value] of Object.entries(defaults)) {
+        if (target[key] === value) delete target[key];
+      }
+    };
+    ignoreDefaults(copy.spec, { progressDeadlineSeconds: 600, revisionHistoryLimit: 10, minReadySeconds: 0 });
+    const pod = podSpec(copy);
+    ignoreDefaults(pod, {
+      dnsPolicy: 'ClusterFirst', restartPolicy: 'Always', schedulerName: 'default-scheduler',
+      enableServiceLinks: true, preemptionPolicy: 'PreemptLowerPriority',
+    });
+    for (const container of pod.containers) {
+      ignoreDefaults(container, {
+        imagePullPolicy: 'IfNotPresent', terminationMessagePath: '/dev/termination-log', terminationMessagePolicy: 'File',
+      });
+      for (const port of container.ports ?? []) ignoreDefaults(port, { protocol: 'TCP' });
+      for (const probe of [container.livenessProbe, container.readinessProbe].filter(Boolean)) {
+        ignoreDefaults(probe, { failureThreshold: 3, successThreshold: 1, timeoutSeconds: 1, initialDelaySeconds: 0 });
+        ignoreDefaults(probe.httpGet, { scheme: 'HTTP' });
+      }
+    }
+    for (const volume of pod.volumes) if (volume.configMap) ignoreDefaults(volume.configMap, { defaultMode: 420 });
+    return copy;
+  };
+  return !admitted.metadata.deletionTimestamp && equal(normalized(admitted), normalized(desired));
+}
+
+async function acquire(api, ns) {
+  const current = await api.get(lockKey);
+  need(!current || (typeof current.data?.owner === 'string' && current.data.owner === '' &&
+    !current.metadata.deletionTimestamp), 'Another release holds the namespace lock.');
+  const object = {
+    apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: site.lock, namespace: ns }, data: { owner: randomUUID() },
+  };
+  if (current) await api.replace(object, current);
+  else await api.write('create', object);
+  return async () => {
+    const held = await api.get(lockKey);
+    need(held?.data?.owner === object.data.owner, 'The release lost its namespace lock.');
+    await api.replace({ ...object, data: { owner: '' } }, held);
+  };
+}
+
+export async function release({
+  api, plan, tier, verifyImage = proveImages, served, baselineCheck, publish, check, pointer,
+  pause = sleep, now = Date.now, print = console.log,
+}) {
+  validatePlan(plan);
+  const { namespace, bootstrap: mayBootstrap } = site[tier];
+  const { from, revision, baseline, desired, before, pairedReturn } = plan[tier];
+  const next = validateBundle(desired, tier, revision);
+  const old = validateBundle(baseline, tier, from);
+  const published = plan.scope !== 'server';
+  need(!pairedReturn || plan.scope === 'both' && before !== plan.content, 'Invalid paired return.');
+  const changed = serverBytes(baseline, tier) !== serverBytes(desired, tier);
+  const images = { ...await verifyImage(old.images), ...(changed ? await verifyImage(next.images) : {}) };
+  need([old.images, next.images].every(refs => Object.values(refs).every(ref => images[ref]?.length)),
+    'Image proof is incomplete.');
+
+  const wait = async (seconds, test, failure) => {
+    const deadline = now() + seconds * 1000;
+    for (;;) {
+      const value = await test();
+      if (value) return value;
+      if (now() >= deadline) break;
+      await pause(3000);
+    }
+    need(false, failure);
+  };
+  const publicChecks = (digest, source) => wait(90, async () => {
+    try {
+      await served(digest, source);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'The public site did not serve the checked server and content.');
+
+  const running = (expected, fresh) => wait(180, async () => {
+    const live = await api.get(primary);
+    if (!equivalent(live, expected)) return false;
+    const pod = await observe(api, live, images, fresh);
+    return pod && stamp(live, pod);
+  }, 'Server rollout did not settle with a ready pod running the proven images.');
+
+  // Compare all live members before taking the lock or changing any serving object.
+  const inspect = async () => {
+    const current = await api.get(primary);
+    const empty = mayBootstrap && !before && published && (!current || current.spec.replicas === 0);
+    const desiredInPlace = mayBootstrap && !before && published && current &&
+      !current.metadata.deletionTimestamp && !settled(current);
+    const expected = empty || desiredInPlace ? next : old;
+    const existing = new Map();
+    const missing = [];
+    for (const object of [...expected.staticObjects, ...expected.maps, ...next.maps]) {
+      if (existing.has(resource(object))) {
+        const prior = existing.get(resource(object));
+        need(equal(prior, object), 'Two server revisions use the same name for different data.');
+        continue;
+      }
+      existing.set(resource(object), object);
+      const live = await api.get(resource(object));
+      if (!live) {
+        need(object.kind === 'ConfigMap' && !expected.maps.includes(object) || empty, 'A baseline resource is missing: ' + resource(object));
+        missing.push(object);
+      } else {
+        need(staticMatches(live, object), 'A live resource differs from the approved baseline: ' + resource(object));
+      }
+    }
+    need(equal(old.staticObjects, next.staticObjects), 'The platform must reconcile changes to the public route, service or network policy.');
+    let saved, ready;
+    if (current) {
+      const expectedDeployment = empty ? versionAt(expected.deployment, 0) : expected.deployment;
+      saved = await api.replace(expectedDeployment, current, true);
+      need(deploymentMatches(saved, expectedDeployment) && equivalent(current, saved), 'The live Deployment differs from the approved baseline.');
+      if (!empty && !desiredInPlace) {
+        ready = await observe(api, current, images, false);
+        need(ready, 'The baseline pod is not ready or differs from the approved Deployment.');
+      }
+      if (empty) need(settled(current, 0), 'The previous bootstrap has not stopped.');
+    } else {
+      need(empty, 'The production Deployment is missing or server-only bootstrap was requested.');
+    }
+    const installing = Boolean(empty || changed && !desiredInPlace);
+    const creates = { configmaps: (await api.get(lockKey)) ? 0 : 1, replicasets: installing ? 1 : 0 };
+    const plural = { Deployment: 'deployments', ConfigMap: 'configmaps', Service: 'services', Ingress: 'ingresses',
+      NetworkPolicy: 'networkpolicies' };
+    for (const { kind } of [...missing, ...(!current ? [next.deployment] : [])]) {
+      creates[plural[kind]] = (creates[plural[kind]] ?? 0) + 1;
+    }
+    guardQuota(await api.list('resourcequotas'), installing ? podSpec(next.deployment) : null, creates);
+    for (const object of missing) {
+      need(staticMatches(await api.write('create', object, true), object, true),
+        'Admission changed a server resource: ' + resource(object));
+    }
+    const trial = installing ? current ? await api.replace(next.deployment, current, true) :
+      await api.write('create', next.deployment, true) : saved;
+    need(!installing || deploymentMatches(trial, next.deployment), 'Admission changed the requested Deployment.');
+    await baselineCheck(before, !ready);
+    return { current, ready, installing, trial, missing, recovering: desiredInPlace };
+  };
+  const checked = await inspect();
+  const unlock = await acquire(api, namespace);
+  let hold = false;
+  try {
+    const state = await inspect();
+    need(state.current?.metadata.uid === checked.current?.metadata.uid &&
+      state.current?.metadata.generation === checked.current?.metadata.generation &&
+      state.ready?.metadata.uid === checked.ready?.metadata.uid, 'The live server changed while acquiring the lock.');
+    const { current, ready, installing, trial, missing, recovering } = state;
+    let attempted = false, publishing = false;
+    try {
+      for (const object of missing) {
+        const installed = await api.write('create', object);
+        need(staticMatches(installed, object), 'An installed resource differs: ' + resource(object));
+      }
+      let beforeProof;
+      if (installing) {
+        attempted = true;
+        if (current) await api.replace(next.deployment, current);
+        else await api.write('create', next.deployment);
+        if (ready && !pairedReturn) {
+          beforeProof = await running(trial, true);
+          await publicChecks(before, revision);
+        }
+      } else {
+        print('Server bytes unchanged. No installation.');
+        if (ready) beforeProof = stamp(current, ready);
+      }
+      if (published) {
+        publishing = true;
+        await publish({ bootstrap: !ready, before });
+      }
+      const after = await running(trial, installing || recovering);
+      need(!beforeProof || equal(beforeProof, after), 'The verified server changed during publication.');
+      await publicChecks(plan.content, revision);
+      await check();
+      for (const object of [...next.staticObjects, ...next.maps]) {
+        need(staticMatches(await api.get(resource(object)), object), 'A server resource changed after rollout.');
+      }
+      return proofFor(plan);
+    } catch (error) {
+      if (attempted || recovering) {
+        try {
+          // Once the pointer moves, keep the verified server. The older server
+          // might not have room for the new release, even if the content check failed.
+          const beforeStillSelected = !ready || !publishing || await pointer(before);
+          if (!beforeStillSelected && (!pairedReturn || !await pointer(plan.content))) {
+            print('Publication may have switched the pointer. Leaving the server in place.');
+            throw error;
+          }
+          const live = await api.get(primary);
+          if (current && !recovering && equivalent(live, current)) throw error;
+          if (!live && !current) throw error;
+          need(equivalent(live, trial) && (!current || live.metadata.uid === current.metadata.uid),
+            'Server changed during release. Refused to overwrite it.');
+          if (ready) {
+            await api.replace(strip(current), live);
+            await running(current, false);
+            await publicChecks(beforeStillSelected ? before : plan.content, from);
+          } else {
+            await api.replace(versionAt(strip(live), 0), live);
+            await wait(180, async () => settled(await api.get(primary), 0), 'Bootstrap did not stop.');
+          }
+          print('Returned the server to its previous state.');
+        } catch (restoreError) {
+          if (restoreError !== error) {
+            hold = true;
+            throw new AggregateError([error, restoreError], 'Release and automatic server return failed. The namespace lock is held.');
+          }
+        }
+      }
+      throw error;
+    }
+  } finally {
+    if (!hold) await unlock();
+  }
+}
+
+async function runPublish(environment, output, bootstrap) {
+  const env = { ...process.env, GAMES_BOOTSTRAP: bootstrap ? 'true' : '' };
+  delete env.KUBECONFIG;
+  const child = spawn(process.execPath, ['scripts/deploy/publish.mjs', environment, output], { stdio: 'inherit', env });
+  await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('exit', code => code === 0 ? resolve() : reject(new Error('Content publication failed.')));
+  });
+}
+
+async function main() {
+  const [, , tier, output] = process.argv;
+  const config = site[tier];
+  const { KUBECONFIG, GAMES_KUBE_SERVER, PREPROD_PROOF, SPA_SITE_URL, SPA_SITE_FOLDER } = process.env;
+  const plan = readJson(join(output, 'server.json'));
+  const content = readJson(join(output, 'plan.json'));
+  need(plan.content === content.candidate.digest && plan.manifest === content.candidate.manifestDigest &&
+    config && (!plan[tier].pairedReturn || content.direction === 'return') && KUBECONFIG && SPA_SITE_URL?.replace(/\/$/, '') === 'https://' + config.host && SPA_SITE_FOLDER === config.folder &&
+    (plan.scope === 'server' || Object.entries(site.storage).every(([key, value]) => process.env[key]?.replace(/\/$/, '') === value)),
+  'The server target or signed release differs from the approved plan.');
+  const url = 'https://' + config.host;
+  const signedHome = async release => {
+    const index = manifestFor(output, release).files.find(file => file.path === 'index.html');
+    return index?.sha256 === sha256(await publicFile(url, ''));
+  };
+  const legacyBaseline = tier === 'production' && plan.production.statusWasMissing &&
+    plan.production.from === site.baseline && plan.production.revision !== site.baseline;
+  const served = async (digest, source, at = tier) => {
+    const live = await status(at);
+    if (!live && legacyBaseline && at === tier && source === site.baseline && digest === content.previous.digest) {
+      need(await signedHome(content.previous) && await pointer(digest), 'The legacy server no longer serves the signed baseline.');
+      return;
+    }
+    need(live?.digest === digest && (live.server ?? site.baseline) === source, 'The public site does not serve the checked server and content.');
+  };
+  if (tier === 'production') {
+    need(PREPROD_PROOF === proofFor(plan), 'Missing matching preproduction proof.');
+    await served(plan.content, plan.preproduction.revision, 'preproduction');
+  }
+  const pointer = async before => {
+    try {
+      const response = await fetch(site.bucket + '/' + config.folder + '/release.txt', {
+        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000),
+      });
+      return before ? response.ok && (await response.text()).split('\n')[0] === before : response.status === 404;
+    } catch {
+      return false;
+    }
+  };
+  const baselineCheck = async (before, bootstrap) => {
+    const current = await status(tier);
+    need(((current?.digest ?? null) === before || (!current && legacyBaseline)) &&
+      (current?.server ?? site.baseline) === plan[tier].from,
+      'The public baseline changed since approval preparation.');
+    if (tier === 'production') {
+      need(await signedHome(content.previous) && await pointer(content.previous.digest),
+        'The production home page or bucket pointer differs from the signed baseline.');
+    }
+    if (plan.scope === 'server') need(before === plan.content, 'Server-only changes require the checked content already online.');
+    if (!bootstrap) need(before, 'The baseline server has no verified release status.');
+    if (before) need(await pointer(before), 'The bucket pointer differs from the active release.');
+  };
+  const api = await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER });
+  const proof = await release({
+    api, plan, tier, served, baselineCheck, pointer,
+    publish: ({ bootstrap }) => runPublish(config.environment, output, bootstrap),
+    check: async () => {
+      need(await signedHome(content.candidate), 'The public home page differs from the checked release.');
+      const missing = await fetch(url + '/assets/games-deploy-missing.probe', {
+        redirect: 'error', signal: AbortSignal.timeout(10000),
+      });
+      need(missing.status === 404, 'The server does not return 404 for a missing asset.');
+    },
+  });
+  writeFileSync(process.env.GITHUB_OUTPUT, 'proof=' + proof + '\n', { flag: 'a' });
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) await main();

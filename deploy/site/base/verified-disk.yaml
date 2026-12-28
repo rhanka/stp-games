@@ -9,7 +9,7 @@ spec:
         - name: spa
           # The pod keeps its limit of 512Mi, shared between the two containers: the quota does not change.
           resources:
-            limits: { memory: 256Mi }
+            limits: { memory: 96Mi }
           volumeMounts:
             - name: site
               mountPath: /site
@@ -42,7 +42,10 @@ spec:
               drop: [ALL]
           resources:
             requests: { cpu: 10m, memory: 64Mi }
-            limits: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 100m, memory: 416Mi }
+          env:
+            - name: NODE_OPTIONS
+              value: --max-old-space-size=416
           volumeMounts:
             - name: release-check
               mountPath: /check
@@ -61,4 +64,4 @@ spec:
             name: spa-release-check
         - name: site
           emptyDir:
-            sizeLimit: 512Mi
+            sizeLimit: 640Mi

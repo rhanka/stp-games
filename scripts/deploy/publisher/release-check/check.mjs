@@ -81,7 +81,7 @@ export function readSigned(bundle, trust) {
   return { time, names: new Map(subject.map(({ name, digest }) => [digest.sha256, name])) };
 }
 
-const archiveLimits = { maxArchiveBytes: 32 * MIB, maxTotalBytes: 50 * MIB, maxFiles: 2000 };
+export const archiveLimits = { maxArchiveBytes: 64 * MIB, maxTotalBytes: 96 * MIB, maxFiles: 2000 };
 
 /** What is known of a release on the disk: `current`, or `current/former`, the one that was served before it. */
 function placed(folder, link) {
@@ -123,9 +123,15 @@ function place(folder, release, former) {
 export async function look(folder, trust) {
   const read = async (path, limit) => {
     const answer = await fetch(`${trust.bucket}/${path}`, { signal: AbortSignal.timeout(trust.patienceSeconds * 1000), redirect: 'error' });
-    const parts = []; let size = 0;
-    for await (const part of answer.body) { size += part.length; if (size > limit) refuse(`${path} is too large`); parts.push(part); }
-    return answer.ok ? Buffer.concat(parts) : refuse(`the bucket answers ${answer.status} for ${path}`);
+    if (!answer.ok) { await answer.body?.cancel(); refuse(`the bucket answers ${answer.status} for ${path}`); }
+    const bytes = Buffer.allocUnsafe(limit);
+    let size = 0;
+    for await (const part of answer.body) {
+      if (size + part.length > limit) refuse(`${path} is too large`);
+      bytes.set(part, size);
+      size += part.length;
+    }
+    return bytes.subarray(0, size);
   };
   const now = placed(folder, 'current'), before = placed(folder, 'current/former'), oldest = Date.parse(trust.notBefore);
   const [wanted, former] = trust.asked ? [trust.asked] : String(await read('release.txt', KIB)).split('\n');
@@ -163,7 +169,7 @@ export async function look(folder, trust) {
 /** What is served, and what was refused: one line on the console, and /.release.json on the site. */
 function describe(folder, trust, problem) {
   const { version, digest, time } = placed(folder, 'current') ?? {}, former = placed(folder, 'current/former')?.version;
-  return JSON.stringify({ version, digest, signed: time && day(time), asked: trust.asked ? true : undefined, former, problem });
+  return JSON.stringify({ version, digest, signed: time && day(time), asked: trust.asked ? true : undefined, server: process.env.GAMES_SERVER_SOURCE, former, problem });
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

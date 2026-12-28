@@ -10,6 +10,14 @@ on:
         description: Published version, such as 0.2.176
         required: true
         type: string
+      scope:
+        description: Change the server, the content, or both
+        type: choice
+        options: [both, server, content]
+        default: both
+      server_revision:
+        description: Full main commit for a server return. Empty uses the latest server.
+        type: string
 
 permissions: {}
 
@@ -51,7 +59,6 @@ jobs:
       pull-requests: read
     outputs:
       inputs-artifact: ${{ steps.upload.outputs.artifact-id }}
-      direction: ${{ steps.prepare.outputs.direction }}
     steps:
       - name: Validate the dispatched version
         if: github.event_name == 'workflow_dispatch'
@@ -71,21 +78,27 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: Verify signed archives, attestations and reviewed trees
-        id: prepare
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
           GH_TOKEN: ${{ github.token }}
           REQUESTED_VERSION: ${{ inputs.version }}
+          SERVER_SCOPE: ${{ inputs.scope || 'both' }}
+          SERVER_REVISION: ${{ inputs.server_revision }}
+          PREPROD: games-preprod
+          PRODUCTION: games-production
           SPA_PRODUCTION_PUBLIC_BUCKET_URL: ${{ vars.SPA_PRODUCTION_PUBLIC_BUCKET_URL }}
         run: |
           {
-            node scripts/deploy/publish.mjs environment-protection
+            node scripts/deploy/server/approval.mjs
             bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
             node --test --test-concurrency=2 scripts/deploy/test-deploy.mjs scripts/deploy/publisher/tests/github-read.test.mjs scripts/deploy/publisher/tests/publish.test.mjs
             node scripts/deploy/check.mjs prepare deploy-inputs
             node scripts/deploy/publish.mjs production-dry-run deploy-inputs
-            direction=$(jq -er .direction deploy-inputs/plan.json)
-            printf 'direction=%s\n' "$direction" >> "$GITHUB_OUTPUT"
+            if ! command -v js-yaml >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y node-js-yaml
+            fi
+            node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
           } 2>&1 | tee prepare.log
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -147,9 +160,8 @@ jobs:
 
   preprod:
     needs: [prepare, check]
-    if: needs.prepare.outputs.direction == 'update'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions:
       actions: read
       attestations: read
@@ -158,7 +170,8 @@ jobs:
       name: games-preprod
       url: ${{ vars.SPA_SITE_URL }}
     outputs:
-      address: ${{ steps.publish.outputs.address }}
+      address: ${{ vars.SPA_SITE_URL }}
+      proof: ${{ steps.publish.outputs.proof }}
     steps:
       - name: Require preproduction configuration
         env:
@@ -187,11 +200,15 @@ jobs:
       - name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/deploy/publish.mjs environment-protection
-      - name: Publish and read every file from preproduction
+          SELECTED: games-preprod
+          PRODUCTION: games-production
+        run: node scripts/deploy/server/approval.mjs
+      - name: Release server and content in preproduction
         id: publish
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
+          GAMES_KUBE_SERVER: ${{ vars.GAMES_KUBE_SERVER }}
           SPA_GITHUB_READ_TOKEN: ${{ github.token }}
           SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
           SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
@@ -201,8 +218,7 @@ jobs:
           SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
           SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
         run: |
-          node scripts/deploy/publish.mjs games-preprod deploy-inputs 2>&1 | tee preprod.log
-          printf 'address=%s\n' "$SPA_SITE_URL" >> "$GITHUB_OUTPUT"
+          bash scripts/deploy/server/run.sh preproduction deploy-inputs 2>&1 | tee preprod.log
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -246,13 +262,10 @@ jobs:
           if-no-files-found: warn
 
   production:
-    needs: [prepare, check, preprod-browser]
-    if: >-
-      !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
-      ((needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped') ||
-        needs.preprod-browser.result == 'success')
+    needs: [prepare, check, preprod, preprod-browser]
+    if: needs.preprod.outputs.proof != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions:
       actions: read
       attestations: read
@@ -272,17 +285,21 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - name: Recheck GitHub environment protections
+      - name: Verify production owner approval for this run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/deploy/publish.mjs environment-protection
+          SELECTED: games-production
+          PRODUCTION: games-production
+        run: node scripts/deploy/server/approval.mjs
       - name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
-      - name: Publish and read every file from production
+      - name: Release server and content in production
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
+          GAMES_KUBE_SERVER: ${{ vars.GAMES_KUBE_SERVER }}
           SPA_GITHUB_READ_TOKEN: ${{ github.token }}
           SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
           SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
@@ -291,7 +308,8 @@ jobs:
           SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
           SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
           SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
-        run: node scripts/deploy/publish.mjs games-production deploy-inputs 2>&1 | tee production.log
+          PREPROD_PROOF: ${{ needs.preprod.outputs.proof }}
+        run: bash scripts/deploy/server/run.sh production deploy-inputs 2>&1 | tee production.log
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -1,0 +1,33 @@
+{
+  "account": "games-deploy",
+  "deployment": "spa",
+  "lock": "games-deploy-lock",
+  "baseline": "771b4f801cd4e9e88e0e7369e92242b6cadfa474",
+  "trust": "spa-release-trust",
+  "images": {
+    "spa": "rhanka/base/web",
+    "release-check": "rhanka/base/node"
+  },
+  "bucket": "https://sentropic-apps-spa.s3.bhs.io.cloud.ovh.net",
+  "preproduction": {
+    "namespace": "sentropic-apps-spa-preprod",
+    "environment": "games-preprod",
+    "host": "games-preprod.sent-tech.ca",
+    "folder": "stp-games-preprod",
+    "tls": "spa-games-preprod-tls",
+    "bootstrap": true
+  },
+  "production": {
+    "namespace": "sentropic-apps-spa-prod",
+    "environment": "games-production",
+    "host": "games.sent-tech.ca",
+    "folder": "stp-games",
+    "tls": "spa-games-tls",
+    "bootstrap": false
+  },
+  "storage": {
+    "SPA_S3_ENDPOINT": "https://s3.bhs.io.cloud.ovh.net",
+    "SPA_S3_REGION": "bhs",
+    "SPA_S3_BUCKET": "sentropic-apps-spa"
+  }
+}

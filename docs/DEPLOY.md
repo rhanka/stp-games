@@ -1,80 +1,98 @@
 # Deploy the games
 
-This repository owns the site content, publisher and static server files under
-[`deploy/site`](../deploy/site). The platform team supplies the namespaces,
-quota, access, DNS addresses, certificates and scoped storage keys. It also
-installs the server for the first time. The server files and tests share the
-[publisher's upstream source and MIT licence](../scripts/deploy/publisher/README.md).
+This repository delivers the static server and signed content. The platform
+supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
 
-## First installation
+## Platform setup
 
-1. Render `kubectl kustomize deploy/site/overlays/preproduction` and the
-   equivalent `production` overlay. The platform compares the production
-   render with the running Games resources before changing anything. The
-   owner must approve the production server update before any publication.
-2. In `sentropic-apps-spa-preprod` and `sentropic-apps-spa-prod`, the platform
-   supplies a ConfigMap named `spa-release-trust` containing `trust.json` from
-   the existing Games trust policy. It includes trusted authorities and logs,
-   the Release workflow identity on `refs/heads/main`, GitHub issuer and
-   repository claims, the Games archive pattern, `notBefore`,
-   `patienceSeconds` and `everySeconds`. Leave `asked` unset for ordinary
-   operation. The overlay supplies the bucket prefix. Restart the checker
-   pods after changing the trust policy. The TLS Secret is referenced by name.
-3. The platform applies preproduction, checks the ingress certificate and DNS
-   for `games-preprod.sent-tech.ca`, and seeds a verified release for the
-   readiness check. Check `/` and `/.release.json` over HTTPS, verify the
-   digest and former version, and check a missing asset returns 404.
-4. The conductor disabled **Deploy** on 28 December. Once preproduction
-   answers, enable it with `gh workflow enable deploy.yml`.
+1. Confirm the production render at `771b4f80` describes the running Games
+   Deployment, ConfigMaps, Service, Ingress and NetworkPolicy. Keep the
+   service IP, public host, TLS reference, storage prefix and volume mounts.
+   CI will compare the live objects and running pod before its first write.
+   Keep the baseline commit in main's history.
+2. Provide the namespaces `sentropic-apps-spa-preprod` and
+   `sentropic-apps-spa-prod`. Give each room for two pods during rollout
+   (400m CPU and 1 GiB memory in limits, plus any other workloads). The
+   checker uses a 640 MiB disk-backed volume for the current, former and
+   incoming release. Allow disk and object quota for the surge, extra
+   ReplicaSet and versioned ConfigMaps. Keep previous ConfigMaps for returns.
+3. Install the existing Games trust policy in each `spa-release-trust`
+   ConfigMap. Mount it as `trust.json`, with the Release workflow identity on
+   `main`, GitHub claims, archive pattern, trusted authorities and logs,
+   `notBefore`, `patienceSeconds` and `everySeconds`. Leave `asked` unset.
+   Supply DNS and certificates for both Ingress hosts. Check the policy's
+   DNS and OVH addresses before rollout.
+4. Apply [preproduction RBAC](../deploy/site/preproduction-rbac.json) and
+   [production RBAC](../deploy/site/production-rbac.json) in their own
+   namespaces. Give each `games-deploy` account only its generated
+   RoleBinding and the standard Kubernetes self-review/discovery rights.
+   Audit other RoleBindings and all ClusterRoleBindings. Restrict admitted
+   workloads to the Games pod and its declared mounts. Kubernetes cannot
+   restrict a create grant to an object name. Production creates only the
+   versioned ConfigMaps and the lock. Compare the files with
+   `node scripts/deploy/server/rbac.mjs preproduction` or `production`.
+5. Configure the two GitHub environments as below. Once the platform has
+   compared production and configured preproduction, enable the Deploy
+   workflow and dispatch the current signed version from `main`. An empty
+   preproduction server is installed by this run.
 
-## Publication and checks
+## GitHub environments
 
-Configure GitHub environments `games-preprod` and `games-production` with
-`SPA_SITE_URL`, `SPA_SITE_FOLDER`, `SPA_S3_ENDPOINT`, `SPA_S3_REGION`,
-`SPA_S3_BUCKET` and scoped secrets `SPA_S3_ACCESS_KEY_ID` and
-`SPA_S3_SECRET_ACCESS_KEY`. Each environment needs exactly one deployment
-branch policy, of type Branch for `main`. Set the owner as a required reviewer
-for production. The URL and folder must match the exact site registry entry.
+Use `games-preprod` and `games-production`. Limit deployments to a single
+branch policy for `main`. Require the repository owner as the sole production
+reviewer and disable administrator bypass.
 
-Set `SPA_PRODUCTION_PUBLIC_BUCKET_URL` to the HTTPS bucket-host origin for
-anonymous preflight. The release checker fetches `release.txt`, the archive,
-manifest and bundle anonymously from its own prefix, and nginx serves its
-verified local files. Both sites therefore require `writeAccess: public-read`
-in [the registry](../scripts/deploy/publisher/sites.json). An authenticated
-reader can use `writeAccess: none`, which omits `x-amz-acl`. The server here
-needs readable objects before it can become ready. Receipts and locks are
-written without a public ACL.
+- Vars `GAMES_KUBE_SERVER`, `SPA_SITE_URL`, `SPA_SITE_FOLDER`,
+  `SPA_S3_ENDPOINT`, `SPA_S3_REGION` and `SPA_S3_BUCKET`. Match the targets
+  in [site.json](../scripts/deploy/server/site.json).
+- Secrets `GAMES_KUBE_CONFIG_DATA` (base64 kubeconfig with an inline
+  account token, HTTPS and the tier namespace), `SPA_S3_ACCESS_KEY_ID`
+  and `SPA_S3_SECRET_ACCESS_KEY`. Scope storage access to the tier prefix.
+- Repository var `SPA_PRODUCTION_PUBLIC_BUCKET_URL` points to the public
+  bucket origin. The checker reads the pointer and signed objects over
+  anonymous HTTPS. Both [site entries](../scripts/deploy/publisher/sites.json)
+  use `public-read`. Receipts and publication locks stay private.
 
-A successful **Release** starts **Deploy**. To deploy an existing release,
-dispatch **Deploy** from `main` with the version without `v`. The jobs verify
-the signed archive and manifest, check the production home page and pointer,
-run the saved-data and browser checks, publish to preproduction and check its
-public bytes. A return or repeat of the served version uses the checked
-archive for its browser smoke test. Production requires owner approval and
-rechecks the baseline before its first write. Publication uses the in-repo
-publisher and pinned cosign. The GitHub read token is sent only on original
-API requests.
+## Release and return
 
-Production currently returns 404 for `/.release.json`. Matching the home
-page to a signed manifest can identify the live version. Server acceptance,
-former version and server-side return timing remain unconfirmed. An
-anonymous bucket read returning 403 leaves that check unknown until an
-authenticated read. The readiness gate and owner approval still apply.
+A successful Release starts Deploy. For a manual run, enter the published
+version without `v`. The plan shows the signed content digest, the server
+commits and a link to the production changes. Production starts after the
+preproduction checks, browser trial and owner approval.
 
-## Return
+CI checks account, namespace, rights, state, image digests and quota. It
+tries the server changes with server-side dry run. It rolls the server with
+one surge pod, checks the running image and public status, then publishes
+content. The server verifies files before switching the pointer it serves.
+An unchanged server skips installation. On the first install, the pod
+becomes ready after the first signed content arrives.
 
-Dispatch **Deploy** with the previous version within the 24-hour return
-window. `release.txt` selects the former digest. The verified home page can
-block deployment if it disagrees with the pointer. After the window, revert
-through a pull request and publish a new version. If a publication was cut
-after the pointer switched, check the public status and receipt. With a
-missing receipt the server decides using its own return window. Repeat a
-pending publication or use a version signed after both pointer entries.
-The publisher checks the pointer and advisory lock through the switch and
-verifies public file hashes before recording success.
+For a server-only return, select `server`, enter the version already online
+in both tiers, and supply the earlier server commit. For a content-only
+return, select `content` and enter the previous version within the 24-hour
+return window. Select `both` with the earlier server commit and previous
+content version to return both. The current pod serves while the older server
+starts. Both archives named by the pointer must fit the returned verifier.
+After the window, revert through a pull request and publish a new version.
 
-Record changes to protected saved-data files in
-[`agreements.json`](../scripts/deploy/agreements.json). Put applicable
-browser trials in [`trials.json`](../scripts/deploy/trials.json), using an empty
-list when there are no extra trials. Review queued runs before an urgent
-return. An individual running deployment is allowed to finish.
+A failed rollout returns the saved server. A content failure before the
+pointer moves also returns a changed server. On a failed first publication,
+CI retires the unverified server. If the pointer moved during an update,
+CI keeps the server that can serve the new content. The checker keeps the last
+verified files on disk until the next release passes. For a paired return,
+CI can restore the newer server with either of the two checked releases
+selected. If automatic server return fails, the namespace lock stays held.
+Inspect the Deployment, pointer and `/.release.json` before the platform
+clears the `owner` in `games-deploy-lock`. Keep publication runs serialized.
+
+The archive limit is 64 MiB, with 96 MiB unpacked and 2,000 files. The pull
+request build must fit within 80% of each limit. The verifier and nginx share
+a 512 MiB pod limit. Node 24.18 peaked at 348,120 KiB RSS (340 MiB)
+while loading the current and former releases at all three limits. The
+checker has 416 MiB, leaving about 76 MiB above the measured peak. Run
+`node scripts/deploy/server/measure.mjs prepare <work>`, then run
+`node --max-old-space-size=416 scripts/deploy/server/measure.mjs verify <work>`.
+
+Record protected saved-data changes in
+[agreements.json](../scripts/deploy/agreements.json) and extra browser trials
+in [trials.json](../scripts/deploy/trials.json).
