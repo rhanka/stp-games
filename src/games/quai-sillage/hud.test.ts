@@ -3,6 +3,7 @@ import type { GameShape } from "../../core/contract";
 import type { Renderer } from "../../gl/types";
 import { controlLayout, drawHud, finishGapLabel } from "./hud";
 import { createRace, FINISH } from "./rules";
+import { texts as gameTexts } from "./texts";
 
 // A phone of 740 x 360 held flat: the wide board is 600 logical units high at 0.56 CSS pixels each.
 const PIXELS = 0.56;
@@ -72,6 +73,18 @@ it("keeps the upright panels in one compact row above y 128 at 390 x 700 and 320
   }
 });
 
+it("calls a lead a lead: first of four reads metres ahead, not behind", () => {
+  const race = createRace();
+  race.time = 5;
+  race.player.speed = 40;
+  race.player.s = 14;
+  const { renderer, texts } = fakeRenderer();
+  drawHud(renderer, race, shape, controlLayout(shape, PIXELS), () => false, true, 0);
+  const values = texts.map(({ value }) => value);
+  expect(values.some((value) => /m (lead|d'avance)/.test(value))).toBe(true);
+  expect(values.some((value) => /m (behind|derrière)/.test(value))).toBe(false);
+});
+
 it("shows the finish gap in seconds at the end of the race", () => {
   const race = createRace();
   race.time = 52;
@@ -85,4 +98,8 @@ it("shows the finish gap in seconds at the end of the race", () => {
   drawHud(renderer, race, shape, controlLayout(shape, PIXELS), () => false, true, 0);
   expect(texts.map(({ value }) => value)).toContain(finishGapLabel(race));
   expect(race.player.s).toBeLessThan(FINISH);
+  race.time = 53;
+  const settled = fakeRenderer();
+  drawHud(settled.renderer, race, shape, controlLayout(shape, PIXELS), () => false, true, 0);
+  expect(settled.texts.map(({ value }) => value)).not.toContain(gameTexts.finishLine);
 });

@@ -104,6 +104,29 @@ describe('file list', () => {
     expect(await worker.request(car)).toBe('geometry');
   });
 
+  it('never keeps a redirected or HTML answer as a car', async () => {
+    const base = 'https://family.example/stp-games/';
+    const path = 'race-cars/v3/goblin-light.car';
+    const worker = start(await publish({ ...build, [path]: 'geometry', 'race-cars/v3/selva-low.car': 'geometry', 'race-cars/v3/ioneve-light.webp': 'texture' }), base);
+    await worker.run('install');
+    const car = base + path;
+    worker.fetch.mockResolvedValueOnce(new Response('<html>page</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    expect(await worker.request(car)).toBe('<html>page</html>');
+    expect(await worker.caches.match(car)).toBeUndefined();
+    const redirected = new Response('geometry');
+    Object.defineProperty(redirected, 'redirected', { value: true });
+    worker.fetch.mockResolvedValueOnce(redirected);
+    const other = base + 'race-cars/v3/selva-low.car';
+    expect(await worker.request(other)).toBe('geometry');
+    expect(await worker.caches.match(other)).toBeUndefined();
+    const texture = base + 'race-cars/v3/ioneve-light.webp';
+    worker.fetch.mockResolvedValueOnce(new Response('<html>page</html>', { headers: { 'content-type': 'text/html' } }));
+    await worker.run('message', { data: { cars: [texture] } });
+    expect(await worker.caches.match(texture)).toBeUndefined();
+    expect(await worker.request(car)).toBe('geometry');
+    await expect((await worker.caches.match(car))?.text()).resolves.toBe('geometry');
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');

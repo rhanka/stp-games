@@ -95,7 +95,7 @@ export function drawHud(
     r.text(`${position(state)} / 4`, 18, valueBase, valueSize, INK, { weight: "label", align: "left" });
     const gap = nextGap(state);
     if (state.time >= 0 && state.player.finish === null) {
-      const label = gap < 0 ? texts.gapBehind(Math.round(-gap)) : texts.gapAhead(Math.round(gap));
+      const label = gap < 0 ? texts.gapAhead(Math.round(-gap)) : texts.gapBehind(Math.round(gap));
       r.text(label, 18, subBase, small, INK, { weight: "label", align: "left" });
     }
     const speedX = 8 + leftW + 6;
@@ -130,7 +130,7 @@ export function drawHud(
     r.text(`${position(state)} / 4`, left + 10, topLeft + valueY, valueSize, INK, { weight: "label", align: "left" });
     const gap = nextGap(state);
     if (state.time >= 0 && state.player.finish === null) {
-      const label = gap < 0 ? texts.gapBehind(Math.round(-gap)) : texts.gapAhead(Math.round(gap));
+      const label = gap < 0 ? texts.gapAhead(Math.round(-gap)) : texts.gapBehind(Math.round(gap));
       r.text(label, left + 10, topLeft + rowY, small, INK, { weight: "label", align: "left" });
     }
     const timePanelW = Math.max(123, small * 7.8, fit(25) * 6.2);
@@ -152,7 +152,8 @@ export function drawHud(
     if (state.nitrous > 0) r.rect(barX, speedY + 17, barW * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
     tagY = speedY + 38;
   }
-  const banner = state.player.finish !== null ? texts.finishLine
+  const banner = state.player.finish !== null
+    ? state.time - state.player.finish > 2.1 ? "" : texts.finishLine
     : state.time < 0 ? String(Math.ceil(-state.time)) : state.time < 0.66 ? texts.go
       : lap(state) === LAPS && state.time - state.lapStarted < 1.8 ? texts.lastLap : "";
   const recharge = state.drafting ? texts.slipstream : state.brakingCleanly ? texts.cleanBrake : "";

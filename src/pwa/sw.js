@@ -161,6 +161,9 @@ async function answer(url, request) {
 
 const LIGHT_CAR = /^[a-z-]+-(?:low|light)\.(?:car|webp)$/;
 
+/** Never keep a redirected answer, nor a page served in a car's place, as if it were the car. */
+const keepableCar = (reply) => reply.ok && !reply.redirected && !(reply.headers.get('content-type') || '').includes('text/html');
+
 /** A page names the light cars it downloaded before this worker controlled it: fetch and keep them now. */
 async function keepCars(urls) {
   const cache = await caches.open(CARS_CACHE).catch(() => undefined);
@@ -170,7 +173,7 @@ async function keepCars(urls) {
     .map(async (url) => {
       if (await cache.match(url, { ignoreVary: true })) return;
       const reply = await fetch(url);
-      if (reply.ok) await cache.put(url, reply);
+      if (keepableCar(reply)) await cache.put(url, reply);
     }));
 }
 
@@ -180,7 +183,7 @@ async function lightCar(url, request, keep) {
   const saved = await cache?.match(url).catch(() => undefined);
   if (saved) return saved;
   const response = await fetch(request);
-  if (response.ok && cache) keep(cache.put(url, response.clone()).catch(() => {}));
+  if (keepableCar(response) && cache) keep(cache.put(url, response.clone()).catch(() => {}));
   return response;
 }
 
