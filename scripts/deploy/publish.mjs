@@ -236,7 +236,8 @@ async function publish(environment, output, dryRun = false) {
   let before;
   async function verifyBeforeWrite() {
     before = await publicFile(url, '').then(sha256, (error) => {
-      if (environment === 'games-preprod' && error.status === 404) return null;
+      // An empty preproduction answers 404 without a server and 503 with a server waiting for its first release.
+      if (environment === 'games-preprod' && [404, 503].includes(error.status)) return null;
       throw error;
     });
     if (environment !== 'games-production') return;
