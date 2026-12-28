@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import { checkApproval } from './approval.mjs';
 import { connect, podSpec, resource } from './kube.mjs';
 import { bootstrapPermissions, permissions } from './rbac.mjs';
+import { cleanLegacy } from './record-legacy.mjs';
 import { release } from './release.mjs';
-import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers } from './render.mjs';
+import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers, validateLegacy } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 import { hash, proveImages } from './verify.mjs';
@@ -42,10 +43,18 @@ function fixture(tier = 'preproduction', options = {}) {
   let online = options.empty ? null : one;
   let state;
   const legacyObjects = options.legacy ? Object.fromEntries(tiers.map(name => {
-    const objects = structuredClone(baseline[name]);
+    let objects = structuredClone(baseline[name]);
     const pod = podSpec(objects.find(o => o.kind === 'Deployment'));
     pod.containers[0].image = 'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64);
     pod.containers[1].image = 'ghcr.io/rhanka/base/node@sha256:' + '5'.repeat(64);
+    if (options.relayLegacy) {
+      pod.containers = [pod.containers[0]];
+      pod.containers[0].volumeMounts = pod.containers[0].volumeMounts
+        .filter(mount => ['nginx-conf', 'tmp'].includes(mount.name));
+      pod.volumes = pod.volumes.filter(volume => ['nginx-conf', 'tmp'].includes(volume.name));
+      const nginxName = pod.volumes.find(volume => volume.name === 'nginx-conf').configMap.name;
+      objects = objects.filter(object => object.kind !== 'ConfigMap' || object.metadata.name === nginxName);
+    }
     if (options.legacySecret) pod.volumes[0] = { name: 'site', secret: { secretName: 'never' } };
     return [name, objects];
   })) : null;
@@ -74,7 +83,7 @@ function fixture(tier = 'preproduction', options = {}) {
     const version = String(++generation);
     Object.assign(object.metadata, { uid: current?.metadata.uid ?? key, resourceVersion: version, generation });
     if (key === deployment) {
-      const source = podSpec(object).containers[1].env?.find(entry => entry.name === sourceVariable)?.value ?? site.baseline;
+      const source = podSpec(object).containers[1]?.env?.find(entry => entry.name === sourceVariable)?.value ?? site.baseline;
       const replicas = options.neverReady && source === targetRevision ? 0 : object.spec.replicas;
       object.status = { observedGeneration: generation, replicas, updatedReplicas: replicas, readyReplicas: replicas, availableReplicas: replicas };
     }
@@ -232,6 +241,64 @@ test('an expected legacy server with a secret volume is refused', async () => {
   const f = fixture('production', { legacy: true, legacySecret: true });
   await assert.rejects(f.launch(), /legacy server/);
   assert.deepEqual(f.writes(), []);
+});
+test('production takeover accepts the one-container relay legacy server', async () => {
+  const f = fixture('production', { legacy: true, relayLegacy: true });
+  await f.launch();
+  const saved = JSON.parse(f.objects.get('configmap/' + site.legacySnapshot).data['objects.json']);
+  assert.equal(saved.length, 5);
+  assert.equal(podSpec(saved.find(o => o.kind === 'Deployment')).containers.length, 1);
+});
+test('recording raw kubectl output cleans it into an accepted legacy file', () => {
+  const dep = structuredClone(baseline.production.find(o => o.kind === 'Deployment'));
+  const pod = podSpec(dep);
+  pod.containers[0].image = 'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64);
+  pod.containers = [pod.containers[0]];
+  pod.containers[0].volumeMounts = pod.containers[0].volumeMounts
+    .filter(mount => ['nginx-conf', 'tmp'].includes(mount.name));
+  pod.volumes = pod.volumes.filter(volume => ['nginx-conf', 'tmp'].includes(volume.name));
+  const nginxName = pod.volumes.find(volume => volume.name === 'nginx-conf').configMap.name;
+  const objects = structuredClone(baseline.production)
+    .filter(object => object.kind !== 'ConfigMap' || object.metadata.name === nginxName)
+    .map(object => object.kind === 'Deployment' ? dep : object);
+  for (const object of objects) {
+    Object.assign(object.metadata, { resourceVersion: '42', uid: 'uid-1', generation: 3,
+      creationTimestamp: '2026-01-01T00:00:00Z', managedFields: [{ manager: 'kubectl' }],
+      selfLink: '/apis/apps/v1/namespaces/x/deployments/spa',
+      annotations: { ...(object.metadata.annotations ?? {}),
+        'kubectl.kubernetes.io/last-applied-configuration': '{"kind":"Deployment"}',
+        'deployment.kubernetes.io/revision': '7' } });
+    object.status = { readyReplicas: 1 };
+  }
+  const service = objects.find(o => o.kind === 'Service');
+  Object.assign(service.spec, { clusterIP: '10.0.0.20', clusterIPs: ['10.0.0.20'],
+    ipFamilies: ['IPv4'], ipFamilyPolicy: 'SingleStack', internalTrafficPolicy: 'Cluster',
+    sessionAffinity: 'None', type: 'ClusterIP' });
+  Object.assign(dep.spec, { progressDeadlineSeconds: 600, revisionHistoryLimit: 10, minReadySeconds: 0 });
+  dep.spec.template.metadata.annotations = { 'kubectl.kubernetes.io/restartedAt': '2026-01-01T00:00:00Z' };
+  Object.assign(pod, { dnsPolicy: 'ClusterFirst', restartPolicy: 'Always',
+    schedulerName: 'default-scheduler', enableServiceLinks: true, preemptionPolicy: 'PreemptLowerPriority' });
+  Object.assign(pod.containers[0], { imagePullPolicy: 'IfNotPresent',
+    terminationMessagePath: '/dev/termination-log', terminationMessagePolicy: 'File' });
+  pod.volumes.find(volume => volume.configMap).configMap.defaultMode = 420;
+  const raw = { kind: 'List', apiVersion: 'v1', metadata: { resourceVersion: '42' }, items: objects };
+  const cleaned = cleanLegacy(raw);
+  assert.equal(cleaned.filled, true);
+  assert.equal(cleaned.objects.length, 5);
+  assert.equal(validateLegacy(cleaned.objects, 'production').images.spa,
+    'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64));
+  const text = JSON.stringify(cleaned);
+  for (const gone of ['last-applied', 'resourceVersion', 'managedFields', 'clusterIP',
+    'restartedAt', '"status"', 'creationTimestamp', 'progressDeadlineSeconds']) {
+    assert.ok(!text.includes(gone), gone + ' kept');
+  }
+  const cli = spawnSync(process.execPath, ['scripts/deploy/server/record-legacy.mjs'],
+    { input: JSON.stringify(raw), encoding: 'utf8' });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), cleaned);
+  const refused = spawnSync(process.execPath, ['scripts/deploy/server/record-legacy.mjs'],
+    { input: '{"kind":"List","items":[]}', encoding: 'utf8' });
+  assert.equal(refused.status, 1);
 });
 test('an ordinary deployment verifies the server before publishing', async () => {
   const f = fixture('production');

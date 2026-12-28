@@ -10,9 +10,14 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
    against it. Instead, the platform team records the exact live objects in
    [legacy-production.json](../scripts/deploy/server/legacy-production.json)
    (`"filled": true`, `objects` holding the Deployment `spa`, its Service,
-   Ingress and NetworkPolicy, and the two ConfigMaps its `nginx-conf` and
-   `release-check` volumes mount):
-   `kubectl get deployment/spa service/spa ingress/spa networkpolicy/spa configmap/<nginx> configmap/<release-check> -n sentropic-apps-spa-prod -o json`.
+   Ingress and NetworkPolicy, and the ConfigMap(s) its `nginx-conf` and
+   `release-check` volumes mount — the relay model has one container and
+   the nginx ConfigMap only, and that recorded state is accepted):
+   `kubectl get deployment/spa service/spa ingress/spa networkpolicy/spa configmap/<nginx-conf-name> configmap/<release-check-name> -n sentropic-apps-spa-prod -o json | node scripts/deploy/server/record-legacy.mjs > scripts/deploy/server/legacy-production.json`
+   (omit the `release-check` ConfigMap when the Deployment does not mount
+   it). The recorder cleans the raw output — status, managed fields,
+   resource versions, allocated Service fields and Kubernetes defaults
+   are removed — and refuses anything it does not recognise.
    Keep the baseline commit in main's history. On the first production run,
    CI compares every live object and the running pod exactly with that file
    and refuses anything unknown. Under the namespace lock, before changing
