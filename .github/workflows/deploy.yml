@@ -287,6 +287,7 @@ jobs:
       - name: Verify production owner approval for this run
         env:
           GH_TOKEN: ${{ github.token }}
+          GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
           SELECTED: games-production
           PRODUCTION: games-production
         run: node scripts/deploy/server/approval.mjs

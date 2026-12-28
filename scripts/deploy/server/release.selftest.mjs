@@ -387,8 +387,13 @@ test('production needs the owner, the main branch and approval of this run', () 
   checkApproval(get, env.name, owner.login, true, '123');
   reviews[0].user = { login: 'other', type: 'User' };
   assert.throws(() => checkApproval(get, env.name, owner.login, true, '123'), /unexpected reviewer/);
+  reviews[0].user = owner;
   env.can_admins_bypass = true;
-  assert.throws(() => checkApproval(get, env.name, owner.login, true, '123'), /administrator bypass/);
+  const warnings = [];
+  checkApproval(get, env.name, owner.login, true, '123', { warn: message => warnings.push(message) });
+  assert.ok(warnings.length === 1 && warnings[0].includes('administrators to bypass'));
+  assert.throws(() => checkApproval(get, env.name, owner.login, true, '123',
+    { bypassRequired: true, warn: () => {} }), /administrator bypass/);
 });
 test('CI uses local sources and the platform files match the generated permissions', () => {
   for (const tier of tiers) {
