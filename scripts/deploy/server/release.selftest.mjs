@@ -296,9 +296,13 @@ test('recording raw kubectl output cleans it into an accepted legacy file', () =
   assert.equal(cleaned.objects.length, 5);
   assert.equal(validateLegacy(cleaned.objects, 'production').images.spa,
     'ghcr.io/rhanka/base/web@sha256:' + '4'.repeat(64));
+  assert.ok(cleaned.objects.find(o => o.kind === 'Service').spec.ports
+    .every(port => !('protocol' in port)), 'Service port protocol kept');
+  assert.ok(podSpec(cleaned.objects.find(o => o.kind === 'Deployment')).containers[0].ports
+    .every(port => !('protocol' in port)), 'container port protocol kept');
   const text = JSON.stringify(cleaned);
   for (const gone of ['last-applied', 'resourceVersion', 'managedFields', 'clusterIP',
-    'restartedAt', '"status"', 'creationTimestamp', 'progressDeadlineSeconds', '"protocol"']) {
+    'restartedAt', '"status"', 'creationTimestamp', 'progressDeadlineSeconds']) {
     assert.ok(!text.includes(gone), gone + ' kept');
   }
   const cli = spawnSync(process.execPath, ['scripts/deploy/server/record-legacy.mjs'],
