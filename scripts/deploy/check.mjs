@@ -88,7 +88,7 @@ export function checkTrials(output, { candidate, previous, trials, releases }) {
   }
   console.log(`v${candidate.version}: ${trials.length} additional trials in the committed list`);
   for (const { trial, baseline, game } of trials) {
-    if (trial === 'saves-old-tab') {
+    if (trial === 'saves-old-tab' || trial === 'spaces-back') {
       if (!releases[baseline]) throw new Error(`No verified baseline for ${trial}`);
       play(trial, sitePath(output, releases[baseline]), target);
     } else if (trial === 'new-game') {

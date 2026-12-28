@@ -61,7 +61,8 @@ test('storage writes in src are covered by the saved-data rule', () => {
     '(localStore|tabStore)[[:space:]]*\\(',
     '=>[[:space:]]*(window\\.|globalThis\\.)?(localStorage|sessionStorage)\\b',
     '\\b(localStorage|sessionStorage)\\.clear[[:space:]]*\\(',
-    'indexedDB[[:space:]]*\\.',
+    '\\b(localStorage|sessionStorage)[[:space:]]*\\[.*\\][[:space:]]*=([^=>]|$)',
+    '\\bindexedDB\\b',
     'document\\.cookie[[:space:]]*=',
     '\\bcaches\\.(open|delete)[[:space:]]*\\(',
   ].join('|');
@@ -89,10 +90,28 @@ test('new games are exempt and an agreement with back: true also covers its reve
   ], olderGames), /src\/games\/old-game\/progress\.ts/);
 });
 
+test('saved-data format modules are protected even when they do not write', () => {
+  for (const path of ['src/shell/learning/minutes.ts', 'src/core/bridgeProgress.ts',
+    'src/core/sandProgress.ts', 'src/shell/savedProgress.ts']) {
+    assert.equal(decision.isProtectedSavedData(path), true, path);
+  }
+});
+
+test('the recorded bidirectional agreements cannot authorize a jump over a neighbour', () => {
+  const agreements = loadPolicy('agreements');
+  const changes = agreements.filter(({ version }) => ['0.2.181', '0.2.183'].includes(version))
+    .flatMap(({ files }) => files);
+  assert.throws(() => requireAgreement('0.2.180', '0.2.183', changes, agreements), /compared with 0\.2\.183/);
+});
+
 test('trial policy distinguishes a missing version from an intentionally empty list', () => {
   assert.throws(() => decision.trialsFor('0.2.172'), /0\.2\.172.*trials\.json/);
   for (let patch = 177; patch <= 183; patch++) assert.ok(Array.isArray(decision.trialsFor(`0.2.${patch}`)));
-  assert.deepEqual(decision.trialsFor('0.2.183'), []);
+  const required = { trial: 'spaces-back', baseline: '0.2.182' };
+  assert.deepEqual(decision.trialsFor('0.2.183').find(({ trial }) => trial === required.trial), required);
+  for (const list of [[], [{ trial: 'spaces-back', baseline: '0.2.181' }]]) {
+    assert.throws(() => decision.trialsFor('0.2.183', { '0.2.183': list }), /spaces-back.*0\.2\.182/);
+  }
   assert.equal(decision.trialsFor('0.2.179')[0].game, 'pluie-de-touches');
   assert.equal(decision.trialsFor('0.2.180')[0].game, 'cordes-d-ambre');
 });
@@ -104,7 +123,7 @@ test('a successful rerun can publish attestations from an earlier attempt of tha
   const commit = 'a'.repeat(40);
   const archive = { id: '12', attempt: '1', identity };
   const manifest = { ...archive, attempt: '2' };
-  const run = { conclusion: 'success', head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
+  const run = { conclusion: 'success', run_attempt: 2, head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
   const getRun = async (id) => {
     assert.equal(id, '12');
     return run;
@@ -114,6 +133,25 @@ test('a successful rerun can publish attestations from an earlier attempt of tha
   assert.equal(await releases.publishedProof([archive], [{ ...manifest, id: '13' }], commit, getRun, '12'), null);
   assert.equal(await releases.publishedProof([archive], [{ ...manifest, identity: 'other' }], commit, getRun, '12'), null);
   assert.equal(await releases.publishedProof([archive], [manifest], commit, async () => ({ ...run, conclusion: 'failure' }), '12'), null);
+});
+
+test('an attested Release remains successful after a failed or unfinished rerun', async () => {
+  const repo = 'rhanka/stp-games';
+  const path = '.github/workflows/release.yml';
+  const commit = 'a'.repeat(40);
+  const proof = { id: '12', attempt: '1', identity: `https://github.com/${repo}/${path}@refs/heads/main` };
+  const run = { id: 12, head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
+  for (const conclusion of [null, 'failure', 'cancelled']) {
+    const attempts = [];
+    const found = await releases.publishedProof([proof], [proof], commit, async (id, attempt) => {
+      assert.equal(id, '12');
+      attempts.push(attempt);
+      if (!attempt) return { ...run, run_attempt: 3, conclusion };
+      return { ...run, run_attempt: attempt, conclusion: attempt === 1 ? 'success' : 'failure' };
+    });
+    assert.deepEqual(found, proof);
+    assert.ok(attempts.includes(1));
+  }
 });
 
 test('both environments must restrict deployments to the main branch and production needs a reviewer', async () => {
@@ -227,6 +265,37 @@ test('a production dry run has no write method or keys and refuses an unprovable
   await publication.checkProductionPointer(bucket, 'stp-games',
     { direction: 'return', candidate: { digest: previous }, previous: { digest } }, Date.parse('2026-12-27T23:59:59Z'));
 });
+
+test('anonymous bucket 403 defers the order decision in dry runs only', async () => {
+  const current = 'a'.repeat(64);
+  const former = 'b'.repeat(64);
+  const bucket = publication.publicBucket('https://bucket.example.com/', async (url) =>
+    url.pathname.endsWith('/release.txt') ? new Response(`${current}\n${former}\n`) : new Response(null, { status: 403 }));
+  const plan = { direction: 'return', candidate: { digest: former }, previous: { digest: current } };
+  const messages = [];
+  await publication.checkProductionPointer(bucket, 'stp-games', plan, Date.now(), (message) => messages.push(message));
+  assert.match(messages.join('\n'), /receipt\.json.*403.*unknown/i);
+  await assert.rejects(publication.checkProductionPointer(bucket, 'stp-games', plan), /403/);
+
+  const unreadable = publication.publicBucket('https://bucket.example.com/', async () => new Response(null, { status: 403 }));
+  await publication.checkProductionPointer(unreadable, 'stp-games', { ...plan, direction: 'update' },
+    Date.now(), (message) => messages.push(message));
+  assert.match(messages.at(-1), /release\.txt.*403.*unknown/i);
+});
+
+for (const [name, version, digest, direction] of [
+  ['retry the pending release', '0.2.183', 'a', 'update'],
+  ['deploy a newer release', '0.2.184', 'c', 'update'],
+  ['republish the version still served', '0.2.182', 'b', 'same'],
+]) {
+  test(`a half-finished publication can ${name}`, async () => {
+    const live = 'b'.repeat(64);
+    const bucket = { get: async () => Buffer.from(`${'a'.repeat(64)}\n${live}\n`) };
+    await publication.checkProductionPointer(bucket, 'stp-games', {
+      candidate: { version, digest: digest.repeat(64) }, previous: { version: '0.2.182', digest: live }, direction,
+    });
+  });
+}
 
 test('provenance binds the file to the matching release ref, run, source commit and hosted runner', () => {
   const repository = 'https://github.com/rhanka/stp-games';

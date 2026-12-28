@@ -13,8 +13,27 @@ on:
 
 permissions: {}
 
+concurrency:
+  # Keep this condition in sync with jobs.prepare.if.
+  group: >-
+    ${{ (
+      github.repository == 'rhanka/stp-games' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          (github.event.workflow_run.path == '.github/workflows/release.yml' ||
+            startsWith(github.event.workflow_run.path, '.github/workflows/release.yml@')) &&
+          (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    ) && 'games-deployment' || format('games-deployment-filtered-{0}', github.run_id) }}
+  queue: max
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  gate:
+  prepare:
     if: >-
       github.repository == 'rhanka/stp-games' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
@@ -24,8 +43,15 @@ jobs:
             startsWith(github.event.workflow_run.path, '.github/workflows/release.yml@')) &&
           (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+      pull-requests: read
+    outputs:
+      inputs-artifact: ${{ steps.upload.outputs.artifact-id }}
+      direction: ${{ steps.prepare.outputs.direction }}
     steps:
       - name: Validate the dispatched version
         if: github.event_name == 'workflow_dispatch'
@@ -36,19 +62,239 @@ jobs:
             echo '::error::Expected a published version such as 0.2.176'
             exit 1
           fi
-      - name: Admit the deployment
-        run: echo 'Deployment trigger accepted'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify signed archives, attestations and reviewed trees
+        id: prepare
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          SPA_PRODUCTION_PUBLIC_BUCKET_URL: ${{ vars.SPA_PRODUCTION_PUBLIC_BUCKET_URL }}
+        run: |
+          {
+            node scripts/deploy/publish.mjs environment-protection
+            bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+            node --test scripts/deploy/test-deploy.mjs "$DEPLOY_TOOLS/publisher/tests/github-read.test.mjs"
+            node scripts/deploy/check.mjs prepare deploy-inputs
+            node scripts/deploy/publish.mjs production-dry-run deploy-inputs
+            direction=$(jq -er .direction deploy-inputs/plan.json)
+            printf 'direction=%s\n' "$direction" >> "$GITHUB_OUTPUT"
+          } 2>&1 | tee prepare.log
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-inputs
+          path: deploy-inputs
+          if-no-files-found: error
+          retention-days: 30
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-log-prepare
+          path: prepare.log
+          if-no-files-found: warn
 
-  deploy:
-    needs: gate
-    concurrency:
-      group: games-deployment
-      cancel-in-progress: false
+  check:
+    name: check (${{ matrix.check }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [conditions, transition, trials]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
+          path: deploy-inputs
+      - name: Run the check on the published bytes
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          {
+            if [[ "$CHECK" != conditions ]]; then
+              npm ci
+              bash scripts/chromium.sh
+            fi
+            node scripts/deploy/check.mjs "$CHECK" deploy-inputs
+          } 2>&1 | tee check.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-log-${{ matrix.check }}
+          path: |
+            check.log
+            deploy-shots/
+          if-no-files-found: warn
+
+  preprod:
+    needs: [prepare, check]
+    if: needs.prepare.outputs.direction == 'update' || needs.prepare.outputs.direction == 'same'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     permissions:
       actions: read
       attestations: read
       contents: read
-      pull-requests: read
-    uses: ./.github/workflows/deploy-eligible.yml
-    with:
-      version: ${{ inputs.version || '' }}
+    environment:
+      name: games-preprod
+      url: ${{ vars.SPA_SITE_URL }}
+    outputs:
+      address: ${{ steps.publish.outputs.address }}
+    steps:
+      - name: Require preproduction configuration
+        env:
+          SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
+          SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
+        run: |
+          if [[ -z "$SPA_SITE_URL" || -z "$SPA_SITE_FOLDER" ]]; then
+            echo "::error::Configure SPA_SITE_URL and SPA_SITE_FOLDER in the GitHub environment games-preprod"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
+          path: deploy-inputs
+      - name: Install the pinned publisher and cosign
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+        run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+      - name: Recheck GitHub environment protections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy/publish.mjs environment-protection
+      - name: Publish and read every file from preproduction
+        id: publish
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          SPA_GITHUB_READ_TOKEN: ${{ github.token }}
+          SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
+          SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
+          SPA_S3_ENDPOINT: ${{ vars.SPA_S3_ENDPOINT }}
+          SPA_S3_REGION: ${{ vars.SPA_S3_REGION }}
+          SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
+          SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
+          SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+        run: |
+          node scripts/deploy/publish.mjs games-preprod deploy-inputs 2>&1 | tee preprod.log
+          printf 'address=%s\n' "$SPA_SITE_URL" >> "$GITHUB_OUTPUT"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-log-preprod
+          path: preprod.log
+          if-no-files-found: warn
+
+  preprod-browser:
+    needs: [prepare, preprod]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
+          path: deploy-inputs
+      - name: Play a game in preproduction
+        env:
+          SITE: ${{ needs.preprod.outputs.address }}
+        run: |
+          {
+            npm ci
+            bash scripts/chromium.sh
+            EXPECTED_BUILD=$(jq -er .candidate.commit deploy-inputs/plan.json) \
+              timeout 480s node scripts/deploy/browser/smoke.mjs "$SITE"
+          } 2>&1 | tee preprod-browser.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-log-preprod-browser
+          path: preprod-browser.log
+          if-no-files-found: warn
+
+  production:
+    needs: [prepare, check, preprod-browser]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
+      ((needs.prepare.outputs.direction == 'return' && needs.preprod-browser.result == 'skipped') ||
+        needs.preprod-browser.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    environment:
+      name: games-production
+      url: ${{ vars.SPA_SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
+          path: deploy-inputs
+      - name: Recheck GitHub environment protections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy/publish.mjs environment-protection
+      - name: Install the pinned publisher and cosign
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+        run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+      - name: Publish and read every file from production
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          SPA_GITHUB_READ_TOKEN: ${{ github.token }}
+          SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
+          SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
+          SPA_S3_ENDPOINT: ${{ vars.SPA_S3_ENDPOINT }}
+          SPA_S3_REGION: ${{ vars.SPA_S3_REGION }}
+          SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
+          SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
+          SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+        run: node scripts/deploy/publish.mjs games-production deploy-inputs 2>&1 | tee production.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-log-production
+          path: production.log
+          if-no-files-found: warn

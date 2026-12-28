@@ -6,7 +6,9 @@ export const productionUrl = 'https://games.sent-tech.ca/';
 const versionPattern = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 const gameStoragePath = /^src\/games\/([^/]+)\/(?:store|memory|progress|saved)\.ts$/;
 const protectedPaths = new Set([
+  'src/core/bridgeProgress.ts',
   'src/core/profileSpaces.ts',
+  'src/core/sandProgress.ts',
   'src/core/storage.ts',
   'src/games/bonne-nuit-la-maison/index.ts',
   'src/gl3d/fluidMeter.ts',
@@ -23,11 +25,13 @@ const protectedPaths = new Set([
   'src/shell/image.ts',
   'src/shell/keptAge.ts',
   'src/shell/language.ts',
+  'src/shell/learning/minutes.ts',
   'src/shell/learning/store.ts',
   'src/shell/limits/limits.ts',
   'src/shell/ratings/store.ts',
   'src/shell/results/store.ts',
   'src/shell/saved.ts',
+  'src/shell/savedProgress.ts',
   'src/shell/sound/settings.ts',
   'src/shell/viewStore.ts',
   'src/tiles/game.ts',
@@ -99,9 +103,12 @@ export function loadPolicy(name) {
   return JSON.parse(readFileSync(new URL(`./${name}.json`, import.meta.url), 'utf8'));
 }
 
-export function trialsFor(version) {
-  const trials = loadPolicy('trials')[versionOf(version)];
+export function trialsFor(version, policy = loadPolicy('trials')) {
+  const trials = policy[versionOf(version)];
   if (!Array.isArray(trials)) throw new Error(`v${version} needs an entry in scripts/deploy/trials.json (use [] for no extra trials)`);
+  if (version === '0.2.183' && !trials.some((entry) => entry.trial === 'spaces-back' && entry.baseline === '0.2.182')) {
+    throw new Error('v0.2.183 requires the spaces-back trial against v0.2.182');
+  }
   return trials;
 }
 

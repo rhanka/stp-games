@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { setTimeout as waitFor } from 'node:timers/promises';
 import { buildCommit, productionUrl, publicationSite, publicationUrl } from './decision.mjs';
-import { cosignBin, github, loadPublisher, manifestFor, publicFile, readJson, sha256, toolsDir } from './releases.mjs';
+import { cosignBin, github, loadPublisher, manifestFor, PublicHttpError, publicFile, readJson, sha256, toolsDir } from './releases.mjs';
 
 const settings = ['SPA_S3_ENDPOINT', 'SPA_S3_REGION', 'SPA_S3_BUCKET', 'SPA_S3_ACCESS_KEY_ID', 'SPA_S3_SECRET_ACCESS_KEY'];
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -147,7 +147,7 @@ export function publicBucket(address, fetchFn = fetch) {
       const object = new URL(key.split('/').map(encodeURIComponent).join('/'), url);
       const response = await fetchFn(object, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20_000) });
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error(`Public production bucket GET ${key}: HTTP ${response.status}`);
+      if (!response.ok) throw new PublicHttpError(`Public production bucket GET ${key}`, response.status);
       return Buffer.from(await response.arrayBuffer());
     },
     async list() {
@@ -156,25 +156,38 @@ export function publicBucket(address, fetchFn = fetch) {
   };
 }
 
-export async function checkProductionPointer(bucket, folder, { candidate, previous, direction }, now = Date.now()) {
-  const [online, former] = pointerDigests(await bucket.get(`${folder}/release.txt`));
-  if (online !== previous.digest) {
-    throw new Error('The production release.txt disagrees with the checked home page. Resolve the site state before deploying.');
+export async function checkProductionPointer(bucket, folder, { candidate, previous, direction }, now = Date.now(), report) {
+  try {
+    await checkPointer();
+  } catch (error) {
+    if (!report || error.status !== 403) throw error;
+    report(`${error.message}. Release order unknown until checked with production credentials.`);
   }
-  if (direction !== 'return') return;
-  if (former !== candidate.digest) throw new Error('A return must target the previously served release');
-  const receipt = await bucket.get(`${folder}/releases/${online}/receipt.json`);
-  const record = receipt && JSON.parse(receipt.toString('utf8'));
-  const since = Date.parse(record?.since ?? record?.time);
-  if (!record?.ok || record.digest !== online || !Number.isFinite(since) || since > now) {
-    throw new Error('Cannot confirm the start of the production return window from the current release receipt');
-  }
-  if (now >= since + 24 * 60 * 60 * 1000) {
-    throw new Error('The publisher’s 24-hour return window has expired. Revert by pull request and publish a new version.');
+
+  async function checkPointer() {
+    const [online, former] = pointerDigests(await bucket.get(`${folder}/release.txt`));
+    if (online !== previous.digest) {
+      // The pointer was written, but the site still serves the entry on its second line.
+      if (former === previous.digest && direction !== 'return') return;
+      throw new Error('The production release.txt disagrees with the checked home page. Resolve the site state before deploying.');
+    }
+    if (direction !== 'return') return;
+    if (former !== candidate.digest) throw new Error('A return must target the previously served release');
+    const receipt = await bucket.get(`${folder}/releases/${online}/receipt.json`);
+    const record = receipt && JSON.parse(receipt.toString('utf8'));
+    const since = Date.parse(record?.since ?? record?.time);
+    if (!record?.ok || record.digest !== online || !Number.isFinite(since) || since > now) {
+      throw new Error('Cannot confirm the start of the production return window from the current release receipt');
+    }
+    if (now >= since + 24 * 60 * 60 * 1000) {
+      throw new Error('The publisher’s 24-hour return window has expired. Revert by pull request and publish a new version.');
+    }
   }
 }
 
 async function publish(environment, output, dryRun = false) {
+  const missing = dryRun ? [] : settings.filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Configure ${environment}: missing ${missing.join(', ')}`);
   const plan = readJson(join(output, 'plan.json'));
   const { candidate, previous } = plan;
   const publisher = await loadPublisher();
@@ -191,16 +204,24 @@ async function publish(environment, output, dryRun = false) {
 
   if (dryRun) {
     const s3 = publicBucket(process.env.SPA_PRODUCTION_PUBLIC_BUCKET_URL);
-    await checkProductionPointer(s3, folder, plan);
-    const receipt = await publisher.publishApp({ ...options, dryRun: true, s3,
-      env: { SPA_GITHUB_READ_TOKEN: process.env.GH_TOKEN } });
-    await checkProductionPointer(s3, folder, plan);
-    console.log(`Read-only production dry run passed for v${receipt.version} (${receipt.files.length} files)`);
+    const unknownOrder = new Set();
+    let unknownAssets = 0;
+    await checkProductionPointer(s3, folder, plan, Date.now(), (message) => unknownOrder.add(message));
+    const receipt = await publisher.publishApp({
+      ...options, dryRun: true, s3, servedDigest: previous.digest,
+      env: { SPA_GITHUB_READ_TOKEN: process.env.GH_TOKEN },
+      onUnknownRead: (error, asset) => {
+        if (asset) unknownAssets++;
+        else unknownOrder.add(`${error.message}. Release order unknown until checked with production credentials.`);
+      },
+    });
+    await checkProductionPointer(s3, folder, plan, Date.now(), (message) => unknownOrder.add(message));
+    for (const message of unknownOrder) console.log(message);
+    if (unknownAssets) console.log(`${unknownAssets} immutable asset reads returned HTTP 403. Their state is unknown until checked with production credentials.`);
+    console.log(`Read-only production dry run finished for v${receipt.version} (${receipt.files.length} files)`);
     return;
   }
 
-  const missing = settings.filter((name) => !process.env[name]);
-  if (missing.length) throw new Error(`Configure ${environment}: missing ${missing.join(', ')}`);
   const [targetManifest, previousManifest] = [candidate, previous].map((release) => ({
     ...manifestFor(output, release), digest: release.digest,
   }));
@@ -226,7 +247,8 @@ async function publish(environment, output, dryRun = false) {
   console.log(`Publishing v${candidate.version} (${candidate.digest}) to ${environment}`);
   try {
     const receipt = await publisher.publishApp({
-      ...options, s3, keepLockOnFailure: true, publicReceipt: environment === 'games-production',
+      ...options, s3, keepLockOnFailure: true,
+      servedDigest: environment === 'games-production' ? previous.digest : undefined,
       beforeWrite: verifyBeforeWrite,
       readBack: async () => {
         await waitForActivation(url, targetManifest, before);

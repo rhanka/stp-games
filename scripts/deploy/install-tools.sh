@@ -24,7 +24,7 @@ rm -f -- "$destination/publisher/tests/github-read.test.mjs"
 for proposal in github-read-token publication-guards; do
   patch --directory "$destination/publisher" --strip=1 --batch --forward --fuzz=0 < "$patches/$proposal.patch"
 done
-printf '%s  %s\n' f053af4fcbab01315b4b400931df5b6d52aa563b3393b30a130608316a0605d8 \
+printf '%s  %s\n' 3d692b681e4833132a78a6487f05cf96622162bb74a4599c7388d8cbaaf4882f \
   "$destination/publisher/scripts/publish.mjs" | sha256sum --check
 
 download https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64 "$destination/cosign" \

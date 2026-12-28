@@ -102,13 +102,27 @@ export function releaseProvenance(bundle, filename, digest, version, commit) {
 }
 
 export async function publishedProof(archive, manifest, commit, getRun, expectedRun) {
+  const trusted = (run) => run.head_sha === commit && run.head_repository?.full_name === repository &&
+    run.name === 'Release' && run.path?.split('@')[0] === releaseWorkflow;
+  const attempts = new Map();
+  function readAttempt(id, attempt) {
+    const key = `${id}/${attempt ?? 'latest'}`;
+    if (!attempts.has(key)) attempts.set(key, getRun(id, attempt));
+    return attempts.get(key);
+  }
   for (const proof of archive) {
     if (expectedRun && proof.id !== expectedRun) continue;
-    if (!manifest.some((other) => other.id === proof.id && other.identity === proof.identity)) continue;
-    const run = await getRun(proof.id);
-    if (run.conclusion === 'success' && run.head_sha === commit &&
-        run.head_repository?.full_name === repository && run.name === 'Release' &&
-        run.path.split('@')[0] === releaseWorkflow) return proof;
+    const matches = manifest.filter((other) => other.id === proof.id && other.identity === proof.identity);
+    if (!matches.length) continue;
+    // A successful rerun can reuse an attestation from an earlier attempt.
+    const first = Math.max(Number(proof.attempt), Math.min(...matches.map(({ attempt }) => Number(attempt))));
+    const latest = await readAttempt(proof.id);
+    if (!trusted(latest)) continue;
+    if (latest.conclusion === 'success' && latest.run_attempt >= first) return proof;
+    for (let attempt = latest.run_attempt - 1; attempt >= first; attempt--) {
+      const run = await readAttempt(proof.id, attempt);
+      if (trusted(run) && run.run_attempt === attempt && run.conclusion === 'success') return proof;
+    }
   }
   return null;
 }
@@ -137,7 +151,8 @@ async function verifyAttestations(assets, version, commit, directory, expectedRu
     available.push(verified);
   }
   const [archive, manifest] = available;
-  const proof = await publishedProof(archive, manifest, commit, (id) => github(`/actions/runs/${id}`), expectedRun);
+  const proof = await publishedProof(archive, manifest, commit, (id, attempt) =>
+    github(`/actions/runs/${id}${attempt ? `/attempts/${attempt}` : ''}`), expectedRun);
   if (proof) {
     console.log(`Signed archive and manifest verified for ${version} (Release run ${proof.id})`);
     return proof;
