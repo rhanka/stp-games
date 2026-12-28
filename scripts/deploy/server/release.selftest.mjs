@@ -168,6 +168,7 @@ function fixture(tier = 'preproduction', options = {}) {
       desired: (options.scope === 'content' ? from : to)[name],
       from: originalRevision, revision: options.scope === 'content' ? originalRevision : targetRevision, before: online,
       pairedReturn: options.returnServer && options.returnContent,
+      statusWasMissing: Boolean(options.legacy),
     }])),
   };
   const launch = async (overrides = {}) => release({
@@ -236,6 +237,12 @@ test('production takeover refuses a live server that differs from the expected l
   f.objects.get('ingress/spa').spec.rules[0].host = 'other.example';
   await assert.rejects(f.launch(), /baseline/);
   assert.ok(!f.writes().includes('replace ' + deployment));
+});
+test('a legacy takeover is refused once a release status is served', async () => {
+  const f = fixture('production', { legacy: true });
+  const plan = { ...f.plan, production: { ...f.plan.production, statusWasMissing: false } };
+  await assert.rejects(f.launch({ plan }), /only while no release status/);
+  assert.deepEqual(f.writes(), []);
 });
 test('an expected legacy server with a secret volume is refused', async () => {
   const f = fixture('production', { legacy: true, legacySecret: true });

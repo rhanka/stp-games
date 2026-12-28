@@ -134,6 +134,8 @@ export async function release({
   const next = validateBundle(desired, tier, revision);
   const legacyBundle = legacy ? validateLegacy(legacy, tier) : null;
   need(!legacyBundle || tier === 'production', 'A legacy takeover is production only.');
+  need(!legacyBundle || plan[tier].statusWasMissing,
+    'The legacy server applies only while no release status is served.');
   const old = legacyBundle ?? validateBundle(baseline, tier, from);
   const published = plan.scope !== 'server';
   need(!pairedReturn || plan.scope === 'both' && before !== plan.content, 'Invalid paired return.');
@@ -405,10 +407,14 @@ async function main() {
     if (!bootstrap) need(before, 'The baseline server has no verified release status.');
     if (before) need(await pointer(before), 'The bucket pointer differs from the active release.');
   };
-  const legacy = legacyFile.filled ? legacyFile.objects : null;
   need(!legacyFile.filled || Array.isArray(legacyFile.objects),
     'The expected legacy production server file is malformed.');
-  if (tier === 'production' && KUBECONFIG && !legacy) {
+  // The recorded legacy server describes only the server live while
+  // /.release.json is missing. Once a status is served, later releases
+  // use their rendered baseline and the filled file never blocks them.
+  const legacy = tier === 'production' && legacyFile.filled && plan.production.statusWasMissing
+    ? legacyFile.objects : null;
+  if (tier === 'production' && KUBECONFIG && !legacyFile.filled) {
     // No takeover is recognised yet: publish the content only, exactly as
     // the tool on main does, and do not touch the production server at all.
     console.log('The expected legacy production server is not filled yet ' +
