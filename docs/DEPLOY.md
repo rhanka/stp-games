@@ -62,19 +62,13 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
    `serviceAccountName` other than the default, no `imagePullSecrets`, no
    secret volumes and no secret environment values, and only the declared
    volume mounts. CI dry-runs and re-checks the live object, but admission
-   is the platform's guarantee between CI runs.
-
-   Create rights exist only for the first installation, in a separate Role:
-   apply [preproduction bootstrap RBAC](../deploy/site/preproduction-bootstrap-rbac.json)
-   in the preproduction namespace before the first run, then remove it as
-   soon as that install succeeds:
-   `kubectl delete rolebinding/games-deploy-bootstrap role/games-deploy-bootstrap -n sentropic-apps-spa-preprod`.
-   Production needs no bootstrap Role: its Deployment already exists, and
-   the takeover in step 1 only updates it and creates ConfigMaps.
+   is the platform's guarantee between CI runs. No bootstrap Role is
+   asked for: preproduction already exists and runs its server, so the
+   steady RBAC above is all the platform applies. (The bootstrap Role
+   survives only in the appendix, for a namespace that is empty.)
 5. Configure the two GitHub environments as below. Once the platform has
    compared production and configured preproduction, enable the Deploy
-   workflow and dispatch the current signed version from `main`. An empty
-   preproduction server is installed by this run.
+   workflow and dispatch the current signed version from `main`.
 
 ## GitHub environments
 
@@ -163,3 +157,16 @@ three limits under that heap cap. Run
 Record protected saved-data changes in
 [agreements.json](../scripts/deploy/agreements.json) and extra browser trials
 in [trials.json](../scripts/deploy/trials.json).
+
+## Appendix: an empty preproduction namespace
+
+Preproduction already exists today, so the platform is not asked for a
+bootstrap Role. Only if the preproduction namespace were ever recreated
+empty would the first installation need create rights, held in a
+separate Role: apply
+[preproduction bootstrap RBAC](../deploy/site/preproduction-bootstrap-rbac.json)
+in `sentropic-apps-spa-preprod` before that first run, let the run
+install the server, then remove it as soon as the install succeeds:
+`kubectl delete rolebinding/games-deploy-bootstrap role/games-deploy-bootstrap -n sentropic-apps-spa-preprod`.
+Production never needs a bootstrap Role: its Deployment already exists,
+and the takeover in step 1 only updates it and creates ConfigMaps.

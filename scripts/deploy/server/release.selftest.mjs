@@ -590,4 +590,9 @@ test('CI uses local sources and the platform files match the generated permissio
   assert.ok(deploy.includes("needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped'"));
   assert.ok((deploy.match(/GH_TOKEN: \$\{\{ github\.token \}\}/g) ?? []).length >= 5,
     'publish steps carry GH_TOKEN for the stale-lock check');
+  const doc = readFileSync('docs/DEPLOY.md', 'utf8');
+  const setup = doc.slice(0, doc.indexOf('## GitHub environments'));
+  assert.ok(!setup.includes('preproduction-bootstrap-rbac'), 'bootstrap Role asked in the platform steps');
+  assert.ok(doc.slice(doc.indexOf('## Appendix')).includes('preproduction-bootstrap-rbac'),
+    'bootstrap Role kept in the appendix');
 });
