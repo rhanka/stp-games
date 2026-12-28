@@ -30,7 +30,8 @@
   {
     "version": "0.2.181",
     "comparedWith": "0.2.180",
-    "files": ["src/voice/preferences.ts"],
+    "files": ["src/voice/preferences.ts", "src/voice/voice.ts"],
+    "back": true,
     "who": "Sentropic",
     "date": "2026-12-27"
   },
@@ -70,6 +71,7 @@
       "src/voice/preferences.ts",
       "src/voice/voice.ts"
     ],
+    "back": true,
     "who": "Sentropic",
     "date": "2026-12-27"
   }
