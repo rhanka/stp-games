@@ -28,42 +28,36 @@ function fits(inner: Point[], outer: readonly Point[]) {
   });
 }
 
-export function mansard(rings: readonly (readonly Point[])[], height: number) {
-  if (height < 10 || rings.length !== 1) return;
+export function mansard(rings: readonly (readonly Point[])[], height: number, rise = 3.3) {
+  if (height < 10) return;
   const ring = rings[0];
-  for (const setback of [2.7, 1.65, 0.95]) {
+  for (const setback of [2.7, 1.65, 0.95, 0.5]) {
     const shoulder = inset(ring, setback * 0.47);
     const ridge = inset(ring, setback);
-    if (fits(shoulder, ring) && fits(ridge, shoulder)) {
-      const eaves = height - Math.min(3.65, height * 0.22);
-      return { ridge, shoulder, eaves, breakY: height - 0.55, setback };
-    }
+    if (!fits(shoulder, ring) || !fits(ridge, shoulder)) continue;
+    const courts = rings.slice(1).map((court) => ({
+      shoulder: inset(court, setback * 0.47), ridge: inset(court, setback),
+    }));
+    const overlap = (a: readonly Point[], b: readonly Point[]) =>
+      a.some((p, i) => b.some((q, j) => crosses(p, a[(i + 1) % a.length], q, b[(j + 1) % b.length])));
+    if (courts.some(({ ridge: opening, shoulder }, i) => {
+      const court = rings[i + 1];
+      return !fits([...court].reverse(), [...shoulder].reverse()) ||
+        !fits([...shoulder].reverse(), [...opening].reverse()) ||
+        opening.some((p) => !inRing(p, ridge)) || overlap(opening, ridge) ||
+        courts.slice(0, i).some(({ ridge: other }) =>
+          inRing(other[0], opening) || inRing(opening[0], other) || overlap(opening, other));
+    })) continue;
+    const eaves = height - Math.min(rise, height * 0.22, 1.4 + setback);
+    return { ridge, shoulder, courts, eaves, breakY: height - 0.55, setback };
   }
-  return undefined;
-}
-
-/** A shallow roof bay fits long street edges even when a courtyard prevents a full inset. */
-export function streetRoof(a: Point, b: Point, rings: readonly (readonly Point[])[]) {
-  const length = distance(a, b);
-  if (length < 6) return;
-  const [dx, dz] = toward(a, b);
-  const way: Point = [dx, dz], inward: Point = [-dz, dx];
-  const left = offset(offset(a, way, 0.68), inward, 0.055);
-  const right = offset(offset(b, way, -0.68), inward, 0.055);
-  const backLeft = offset(offset(left, way, 0.7), inward, 1.48);
-  const backRight = offset(offset(right, way, -0.7), inward, 1.48);
-  const corners = [left, right, backRight, backLeft] as const;
-  if (corners.every((p, i) => {
-    const q = corners[(i + 1) % corners.length];
-    return inRing(p, rings[0]) && !rings.slice(1).some((ring) => inRing(p, ring)) &&
-      !rings.some((ring) => ring.some((r, j) => crosses(p, q, r, ring[(j + 1) % ring.length])));
-  })) return corners;
   return undefined;
 }
 
 type Mansard = NonNullable<ReturnType<typeof mansard>>;
 
-export function zincSlope(m: Mason, paint: Paint, ring: readonly Point[], roof: Mansard, i: number, height: number, facing: boolean) {
+export function zincSlope(m: Mason, paint: Paint, ring: readonly Point[], roof: Pick<Mansard, 'ridge' | 'shoulder' | 'eaves' | 'breakY'>,
+  i: number, height: number, facing: boolean) {
   const j = (i + 1) % ring.length;
   const { shoulder, ridge, eaves, breakY } = roof;
   const length = distance(ring[i], ring[j]);

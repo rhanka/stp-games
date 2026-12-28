@@ -5,7 +5,8 @@ import { runnerImport } from 'vite';
 const load = async (name) => (await runnerImport('src/cities/tiles/' + name + '.ts', { configFile: false })).module;
 const { PILOT, PILOT_ORIGIN, contains, geographic, metresAt, worldPoint } = await load('grid');
 const { boundsOf, distance, expand, inRing, offset, segmentDistance, toward } = await load('plan');
-const { positionOn, loopPosition } = await load('grandLoop');
+const { positionOn, loopPosition, sectionWidths, selectRadius } = await load('grandLoop');
+const { circle, rectangle } = await load('surface');
 
 const work = 'tmp/city-tiles';
 const snapshot = JSON.parse(await readFile(work + '/working.json', 'utf8'));
@@ -19,7 +20,9 @@ const step = 0.25;
 const epsilon = 1e-6;
 const targetWidth = 12, pinchWidth = 8.55, targetRadius = 22, minimumRadius = 17;
 const pinchMaxLength = 35, straightLead = 15;
-const facadeReserve = 3.29 / 2 + 0.6;
+const sweptKartWidth = 3.29;
+const neutralKart = { halfWidth: 1.07, front: 1.64, rear: 1.42 };
+const facadeReserve = sweptKartWidth / 2 + 0.6;
 const widthTolerance = 0.0001;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
@@ -45,14 +48,16 @@ const italiensToCapucines = [
 const operaControls = [
   { near: [6, -292], points: [] }, // Stay on one tangent across the square.
   { near: [190, -338], points: [] },
-  { near: [-149, -252], points: [[-164, -247]] }, // Capucines into Scribe
-  { near: [-153, -269], points: [[-132.7, -338]] },
-  { near: [-104, -421], points: [[-107, -428]] }, // Scribe into Auber
-  { near: [-21, -351], points: [] },
-  { near: [23, -353], points: [[26, -353]] },
+  { near: [-149, -252], points: [[-162.19, -247.28]], radius: 17.25 }, // Capucines into Scribe
+  { near: [-153, -269], points: [[-137.769, -315.781], [-119.094, -374.6603]], radius: 180 },
+  { near: [-104, -421], points: [[-110.114, -433.463]], radius: 19.416 }, // Scribe into Auber
+  { near: [-21, -351], points: [[-42.0054, -368.9351]], radius: 180 },
+  { near: [-10, -344], points: [[-12.06, -344.0096058]], radius: 31 },
+  { near: [23, -353], points: [[27.9050192, -353.87]], radius: 24 },
   { near: [30, -363], points: [] },
+  { near: [60, -469], points: [[59.8959696, -469.1961398]], radius: 180 },
   { near: [81, -535], points: [] },
-  { near: [91, -550], points: [[88, -554]] }, // Halévy into Haussmann
+  { near: [91, -550], points: [[86.17, -551.49]], radius: 21.5 }, // Halévy into Haussmann
 ];
 const landmarks = ['Palais Garnier', 'Galeries Lafayette', 'Opéra-Comique approaches', 'Richelieu–Drouot'];
 const routes = [
@@ -60,11 +65,11 @@ const routes = [
     id: 'paris-grand-loop', label: 'Grands Boulevards', landmarks,
     roads: [...capucinesToHaussmann, ...haussmann, '0000002007665060', ...italiensToCapucines],
     controls: [...operaControls,
-      { near: [529, -459], points: [[462.3, -473.5], [528.68, -462]] },
-      { near: [565, -451], points: [[614, -441]] },
+      { near: [529, -459], points: [[462.35, -473.48], [504,-462.7953]], radius: 110 },
+      { near: [565, -451], points: [[672.2981,-448.0711]], radius: 17 },
       { near: [562, -440], points: [] },
-      { near: [536, -428], points: [] },
-      { near: [443, -406], points: [[443.112, -402.5], [405, -395]] },
+      { near: [536, -428], points: [[511,-419.6299]], radius: 110 },
+      { near: [443, -406], points: [[413.38, -397.34]], radius: 180 },
     ],
   },
   {
@@ -100,7 +105,8 @@ const roadSegments = surface.filter(({ width }) => width > 0).flatMap((road) => 
   const points = road.points.map(worldPoint);
   return points.slice(1).map((b, i) => {
     const a = points[i], half = road.width / 2;
-    return { a, b, half, bounds: expand(boundsOf([a, b]), half + 16), along: toward(a, b), length: distance(a, b) };
+    const ribbon = [rectangle(a, b, half), ...[a, b].map((p) => circle(p, half, half > 5 ? 12 : 8))];
+    return { a, b, half, ribbon, bounds: expand(boundsOf([a, b]), half + 16), along: toward(a, b), length: distance(a, b) };
   });
 });
 const buildings = snapshot.buildings.map(({ id, rings }) => {
@@ -170,10 +176,10 @@ function carriagewayIntervals(point, normal, nearby) {
 }
 
 function clearWidth(point, way, nearby, width, inside) {
-  if (inside) return { clear: 0, centred: 0 };
+  if (inside) return sectionWidths(undefined);
   const normal = left(way);
   const asphalt = carriagewayIntervals(point, normal, nearby);
-  if (!asphalt) return { clear: 0, centred: 0 };
+  if (!asphalt) return sectionWidths(undefined);
   let lo = Math.max(-width, asphalt[0]), hi = Math.min(width, asphalt[1]);
   for (const { edges, bounds } of buildings) {
     if (!contains(point, expand(bounds, width + epsilon))) continue;
@@ -189,7 +195,9 @@ function clearWidth(point, way, nearby, width, inside) {
       else lo = Math.max(lo, onNormal);
     }
   }
-  return { clear: Math.min(width, hi - lo), centred: Math.min(width, Math.max(0, 2 * Math.min(-lo, hi))) };
+  const widths = sectionWidths([lo, hi]);
+  return { fullStreetWidth: Math.min(width, widths.fullStreetWidth),
+    symmetricCorridorWidth: Math.min(width, widths.symmetricCorridorWidth) };
 }
 
 function simplify(points, tolerance) {
@@ -210,7 +218,7 @@ function fillet(corner, radius) {
     arc: { centre: offset(a, left(inWay), Math.sign(angle) * radius), radius, sweep: angle } };
 }
 
-function alignmentFor(source, controls) {
+function alignmentFor(source, controls, recommended) {
   const raw = source.map(({ a }) => a);
   const midway = Math.floor(raw.length / 2);
   const simplification = 1.15;
@@ -219,47 +227,51 @@ function alignmentFor(source, controls) {
   for (const { near } of controls) {
     if (simplified.filter((point) => distance(point, near) < 2).length !== 1) throw new Error('Source junction moved at ' + near);
   }
-  const vertices = simplified.flatMap((p) => controls.find(({ near }) => distance(p, near) < 2)?.points ?? [p]);
-  const corners = vertices.map((point, i) => {
-    const before = vertices.at(i - 1), after = vertices[(i + 1) % vertices.length];
+  const vertices = simplified.flatMap((p) => {
+    const control = controls.find(({ near }) => distance(p, near) < 2);
+    return (control?.points ?? [p]).map((point) => ({ point, radius: control?.radius }));
+  });
+  const corners = vertices.map(({ point, radius }, i) => {
+    const before = vertices.at(i - 1).point, after = vertices[(i + 1) % vertices.length].point;
     const inWay = toward(before, point), outWay = toward(point, after);
     const angle = Math.atan2(cross(inWay, outWay), dot(inWay, outWay));
-    return { point, inWay, outWay, angle, tangent: Math.tan(Math.abs(angle) / 2), span: distance(point, after), trim: 0 };
+    const tangent = Math.tan(Math.abs(angle) / 2);
+    return { point, inWay, outWay, angle, tangent, span: distance(point, after),
+      preferred: radius ?? Math.min(110, Math.max(targetRadius, 1.1 / (1 - Math.cos(angle / 2)))) };
   });
-  for (const corner of corners) {
-    // Keep shallow bends close to the axis. Sweep sharper junctions on larger arcs where the source permits.
-    const radius = Math.min(110, Math.max(targetRadius, 1.1 / (1 - Math.cos(corner.angle / 2))));
-    corner.trim = radius * corner.tangent;
+  const trims = corners.map(({ tangent, preferred }) => tangent * (recommended ? minimumRadius : preferred));
+  if (!recommended) {
+    // The east option is a comparison. Record its geometric misses on the shorter chords.
+    for (const [i, corner] of corners.entries()) {
+      const next = (i + 1) % corners.length;
+      const share = (corner.span - 0.001) / (trims[i] + trims[next]);
+      if (share < 1) { trims[i] *= share; trims[next] *= share; }
+    }
   }
-  for (const [i, corner] of corners.entries()) {
-    const next = corners[(i + 1) % corners.length];
-    const share = (corner.span - 0.001) / (corner.trim + next.trim);
-    if (share < 1) { corner.trim *= share; next.trim *= share; }
-  }
-  const arcs = corners.map((corner) => {
+  const arcs = corners.map((corner, i) => {
     if (Math.abs(corner.angle) < epsilon) return { from: 0, a: corner.point, b: corner.point, length: 0 };
-    const preferred = corner.trim / corner.tangent;
-    const ranks = [preferred, ...Array.from({ length: Math.floor(Math.min(30, preferred) * 2) }, (_, i) => (i + 1) / 2)];
-    let best = Infinity, selected;
-    for (const radius of ranks) {
+    const prev = corners.at(i - 1);
+    const floor = recommended ? minimumRadius : Math.min(minimumRadius, trims[i] / corner.tangent);
+    const limit = Math.min(180, (Math.min(prev.span - trims.at(i - 1), corner.span - trims[(i + 1) % corners.length]) - 0.001) / corner.tangent);
+    const preferred = recommended ? corner.preferred : trims[i] / corner.tangent;
+    const penalty = (radius) => {
       const arc = fillet(corner, radius);
-      const checks = Math.ceil(arc.length / 0.75);
-      let pavement = 0, facade = Infinity, halfClear = Infinity;
+      const checks = Math.ceil(arc.length / 0.5);
+      let pavement = 0, halfClear = Infinity;
       for (let i = 0; i <= checks; i++) {
         const { point, way } = positionOn(arc, arc.length * i / checks);
         const nearby = nearbyRoads(point);
         pavement = Math.max(pavement, outside(point, nearby));
         const section = carriagewayIntervals(point, left(way), nearby);
         halfClear = Math.min(halfClear, section ? Math.min(-section[0], section[1]) : 0);
-        const wall = nearestFacade(point);
-        facade = Math.min(facade, wall.inside ? -wall.gap : wall.gap);
       }
-      const cost = Math.max(0, targetRadius - radius) + Math.max(0, minimumRadius - radius) +
-        45 * pavement + 12 * Math.max(0, facadeReserve - Math.min(facade, halfClear));
-      if (cost < best) { best = cost; selected = arc; }
-      if (best < epsilon) break;
-    }
-    return selected;
+      return 45 * pavement + 12 * Math.max(0, facadeReserve - halfClear);
+    };
+    if (recommended && limit < minimumRadius) throw new Error('Tangents too short for a 17 m turn near ' + corner.point);
+    const radius = selectRadius(recommended ? Math.max(targetRadius, preferred) : preferred,
+      Math.min(floor, limit), limit, penalty, preferred);
+    trims[i] = radius * corner.tangent;
+    return fillet(corner, radius);
   });
   const alignment = [];
   let length = 0;
@@ -306,6 +318,29 @@ function checkAlignment({ id, length, alignment }) {
   if (length > 2600) throw new Error('Unexpected lap length for ' + id);
 }
 
+function neutralKartCut(point, way, roads) {
+  const normal = left(way);
+  let depth = 0;
+  for (let i = 0; i <= 12; i++) {
+    const along = offset(point, way, -neutralKart.rear + (neutralKart.front + neutralKart.rear) * i / 12);
+    for (let j = -4; j <= 4; j++) {
+      const probe = offset(along, normal, neutralKart.halfWidth * j / 4);
+      let gap = Infinity;
+      for (const { a, b, half, ribbon } of roads) {
+        if (segmentDistance(probe, a, b) - half > gap) continue;
+        for (const ring of ribbon) {
+          if (inRing(probe, ring)) gap = 0;
+          else for (const [k, edge] of ring.entries()) gap = Math.min(gap, segmentDistance(probe, edge, ring[(k + 1) % ring.length]));
+          if (gap === 0) break;
+        }
+        if (gap === 0) break;
+      }
+      depth = Math.max(depth, gap);
+    }
+  }
+  return depth;
+}
+
 function readAt(pose, source) {
   const { point, way, radius } = pose;
   let nearest, deviation = Infinity;
@@ -316,8 +351,8 @@ function readAt(pose, source) {
   const roads = nearbyRoads(point);
   const pavement = outside(point, roads);
   const facade = nearestFacade(point);
-  const { clear, centred } = clearWidth(point, way, roads, nearest.width, facade.inside);
-  return { point, radius, deviation, clear, centred, pavement, facade, road: nearest };
+  const widths = clearWidth(point, way, roads, nearest.width, facade.inside);
+  return { point, radius, ...widths, pavement, facade, road: nearest };
 }
 
 function runs(rows, condition, summarize) {
@@ -343,23 +378,23 @@ const limits = (rows) => ({
   from: round(rows[0].from), to: round(rows.at(-1).to),
   streets: [...new Set(rows.map(({ road }) => nameOf(road)))],
   cleabs: [...new Set(rows.map(({ road }) => road.id))],
-  minClear: round(minOf(rows, (r) => r.clear)),
-  minCentred: round(minOf(rows, (r) => r.centred)),
+  minFullStreetWidth: round(minOf(rows, (r) => r.fullStreetWidth)),
+  minSymmetricCorridorWidth: round(minOf(rows, (r) => r.symmetricCorridorWidth)),
   minRadius: Number.isFinite(minOf(rows, (r) => r.radius ?? Infinity)) ? round(minOf(rows, (r) => r.radius ?? Infinity)) : null,
   maxPavementDepth: round(maxOf(rows, (r) => r.pavement)),
   minFacade: round(minOf(rows, (r) => r.facade.gap)),
 });
-const narrow = (r) => r.clear < targetWidth - widthTolerance;
-const undersized = (r) => r.clear < pinchWidth - widthTolerance;
+const below = (width, threshold) => (r) => r[width] < threshold - widthTolerance;
 
 function scan(route, source) {
   return route.alignment.flatMap((piece) => {
     const count = Math.ceil(piece.length / step);
     return Array.from({ length: count }, (_, i) => {
       const from = piece.from + i * piece.length / count, to = piece.from + (i + 1) * piece.length / count;
-      const row = readAt(positionOn(piece, (from + to) * 0.5), source);
+      const pose = positionOn(piece, (from + to) * 0.5);
+      const row = readAt(pose, source);
       if (!contains(row.point, pilot) || !Number.isFinite(row.pavement)) throw new Error('Alignment leaves the saved IGN coverage');
-      return { ...row, from, to };
+      return { ...row, from, to, way: pose.way };
     });
   });
 }
@@ -367,21 +402,21 @@ function scan(route, source) {
 function startOnWideStraight(route, source) {
   const rows = scan(route, source);
   // The grid sits on the proposed centreline, so use the symmetric width here.
-  const wide = runs(rows, (r) => r.radius === null && r.centred >= targetWidth - widthTolerance,
+  const wide = runs(rows, (r) => r.radius === null && r.symmetricCorridorWidth >= targetWidth - widthTolerance,
     (run) => ({ from: run[0].from, length: run.at(-1).to - run[0].from }))
     .sort((a, b) => b.length - a.length)[0];
   if (!wide || wide.length < 36) throw new Error('No 36 m starting straight on ' + route.id);
   const { alignment } = route;
   // Step just inside the tangent so rounding cannot select the preceding arc.
   const edge = wide.from + 2 * epsilon;
-  const gridAt = readAt(loopPosition(route, edge), source).centred >= targetWidth - widthTolerance ? edge : wide.from + step;
+  const gridAt = readAt(loopPosition(route, edge), source).symmetricCorridorWidth >= targetWidth - widthTolerance ? edge : wide.from + step;
   const i = alignment.findIndex((p) => p.from + p.length > gridAt);
   const first = alignment[i];
   const length = wide.from + wide.length - gridAt;
   const grid = positionOn(first, gridAt);
   for (let s = 0; s <= 36; s += step) {
     const start = readAt(loopPosition(route, gridAt + s), source);
-    if (start.radius !== null || start.centred < targetWidth - widthTolerance) {
+    if (start.radius !== null || start.symmetricCorridorWidth < targetWidth - widthTolerance) {
       throw new Error('Starting grid leaves the 12 m straight on ' + route.id);
     }
   }
@@ -400,14 +435,17 @@ function startOnWideStraight(route, source) {
 
 function assess(route, source) {
   const { length, alignment } = route;
-  const rows = scan(route, source);
+  const rows = scan(route, source).map((row) => ({
+    ...row, neutralKartCut: neutralKartCut(row.point, row.way, nearbyRoads(row.point)),
+  }));
   const straightAt = (at) => loopPosition(route, at).radius === null;
-  const widths = runs(rows, narrow, (run) => {
+  const widthRuns = (width, atLeast) => runs(rows, below(width, atLeast), (run) => {
     const info = limits(run);
     const testFrom = info.from - straightLead, testTo = info.to + straightLead;
     const straightApproaches = Array.from({ length: Math.ceil((testTo - testFrom) / step) + 1 }, (_, i) =>
       straightAt(Math.min(testTo, testFrom + i * step))).every(Boolean);
-    return { ...info, qualifiesAsShortStraightPinch: !run.some(undersized) &&
+    if (atLeast !== targetWidth) return info;
+    return { ...info, qualifiesAsShortStraightPinch: !run.some(below(width, pinchWidth)) &&
       info.to - info.from <= pinchMaxLength && straightApproaches };
   });
   const straightRuns = alignment.filter((p) => !p.arc && p.length >= 36).sort((a, b) => b.length - a.length)
@@ -415,22 +453,31 @@ function assess(route, source) {
       from: round(from), length: round(length),
       streets: [...new Set(rows.filter((r) => r.from >= from && r.from < from + length).map(({ road }) => nameOf(road)))],
     }));
+  const widths = (name) => {
+    const narrow = below(name, targetWidth), pinched = below(name, pinchWidth);
+    const total = (condition) => rows.reduce((sum, row) => sum + (condition(row) ? row.to - row.from : 0), 0);
+    return { shareAtLeast12m: round(100 * total((row) => !narrow(row)) / length), metresBelow8_55m: round(total(pinched)),
+      minimum: round(minOf(rows, (row) => row[name])),
+      below12m: widthRuns(name, targetWidth), below8_55m: widthRuns(name, pinchWidth) };
+  };
   return {
-    widthShare: round(100 * rows.reduce((sum, r) => sum + (narrow(r) ? 0 : r.to - r.from), 0) / length),
+    fullStreetWidth: widths('fullStreetWidth'),
+    symmetricCorridorWidth: widths('symmetricCorridorWidth'),
     minRadius: round(Math.min(...alignment.flatMap((p) => p.arc ? [p.arc.radius] : []))),
-    minClear: round(minOf(rows, (r) => r.clear)),
     minFacade: round(minOf(rows, (r) => r.facade.gap)),
     straightRuns,
     misses: {
-      width12: widths,
-      width8_55: runs(rows, undersized, limits),
       radius22: runs(rows, (r) => r.radius !== null && r.radius < targetRadius - epsilon, limits),
       radius17: runs(rows, (r) => r.radius !== null && r.radius < minimumRadius - epsilon, limits),
       pavement: runs(rows, (r) => r.pavement > epsilon, (run) => {
         const deepest = run.reduce((a, b) => a.pavement >= b.pavement ? a : b);
         return { ...limits(run), peakAt: round((deepest.from + deepest.to) / 2), peakLonLat: lonLat(deepest.point) };
       }),
-      sweptEdgeReserve: runs(rows, (r) => r.centred < 2 * facadeReserve - widthTolerance, limits),
+      neutralKart: runs(rows, (r) => r.neutralKartCut > epsilon, (run) => ({
+        ...limits(run), maxKartCut: round(maxOf(run, (r) => r.neutralKartCut)),
+      })),
+      sweptKart: runs(rows, below('symmetricCorridorWidth', sweptKartWidth), limits),
+      sweptEdgeReserve: runs(rows, below('symmetricCorridorWidth', 2 * facadeReserve), limits),
       facadeReserve: runs(rows, (r) => r.facade.gap < facadeReserve || r.facade.inside, limits),
       footprint: runs(rows, (r) => r.facade.inside, limits),
     },
@@ -441,17 +488,17 @@ function sampleAt(route, source, metres) {
   const r = readAt(loopPosition(route, metres), source);
   return {
     at: metres, lonLat: lonLat(r.point), street: nameOf(r.road), cleabs: r.road.id, recordedWidth: r.road.width,
-    clearWidth: round(r.clear), centredWidth: round(r.centred), radius: r.radius === null ? null : round(r.radius),
+    fullStreetWidth: round(r.fullStreetWidth), symmetricCorridorWidth: round(r.symmetricCorridorWidth), radius: r.radius === null ? null : round(r.radius),
     facadeGap: round(r.facade.gap), facadeCleabs: r.facade.id, pavementDepth: round(r.pavement),
   };
 }
 
 const out = routes.map(({ roads, controls = [], ...route }) => {
   const source = stitched(roads);
-  const design = startOnWideStraight({ ...route, ...alignmentFor(source, controls) }, source);
+  const design = startOnWideStraight({ ...route, ...alignmentFor(source, controls, route.id === routes[0].id) }, source);
   checkAlignment(design);
   const analysis = assess(design, source);
-  if (design.length < 1500 && analysis.misses.width12.length) throw new Error('Short lap has a width miss on ' + route.id);
+  if (design.length < 1500 && analysis.symmetricCorridorWidth.below12m.length) throw new Error('Short lap has a width miss on ' + route.id);
   if (analysis.misses.footprint.length) throw new Error('Alignment enters an IGN building footprint on ' + route.id);
   const samples = Array.from({ length: Math.ceil(design.length / 10) }, (_, i) => sampleAt(design, source, i * 10));
   const sourceRoads = [...new Set(source.map(({ road }) => road))].map((r) => ({
@@ -462,19 +509,22 @@ const out = routes.map(({ roads, controls = [], ...route }) => {
 
 const rivoli = surface.filter((r) => r.name === 'Rue de Rivoli').map((r) => ({ cleabs: r.id, recordedWidth: r.width }));
 const audit = {
-  version: 1, source: 'IGN BD TOPO® · Licence Ouverte 2.0 · saved pilot, 27 December 2026',
+  version: 2, source: 'IGN BD TOPO® · Licence Ouverte 2.0 · saved pilot, 27 December 2026',
   frame: { origin: [2.332, 48.868], axes: 'east, south', units: 'metres' },
   definitions: {
     recordedWidth: 'IGN width of the nearest traversed axis segment. Widths retain their individual carriageway records.',
-    clearWidth: 'Contiguous known-width carriageway at the racing line normal, clipped by IGN footprints and capped at recorded width. Zero if the centre is outside.',
-    centredWidth: 'Symmetric share of that clear cross-section about the proposed centreline.',
+    fullStreetWidth: 'Contiguous known-width carriageway at the racing line normal, clipped by IGN footprints and capped at recorded width. Zero if the centre is outside.',
+    symmetricCorridorWidth: 'Twice the smaller of the distances to each edge on that normal, clipped by IGN footprints and capped at recorded width.',
+    neutralKart: 'The straight-steer 2.14 × 3.06 m kart envelope. Probes at most 0.27 m apart check the polygonal carriageway used for rendering.',
+    sweptKart: 'Symmetric corridor below the 3.29 m swept kart width.',
+    islands: 'The saved IGN data carries no traffic islands.',
     sweptEdgeReserve: 'Centred width below 4.49 m, the 3.29 m swept kart plus 0.60 m on each side.',
     facadeGap: 'Shortest horizontal distance to an IGN footprint boundary, including courtyard walls.',
     radius: 'Centreline circular-arc radius, or null on a tangent.',
     pavementDepth: 'Distance of the racing centreline past the nearest modelled carriageway edge.',
     rangeEnd: 'Intervals use lap metres. An end greater than lap length wraps through station zero.',
   },
-  thresholds: { targetWidth, pinchWidth, targetRadius, minimumRadius, pinchMaxLength, straightLead, facadeReserve, scanStepMax: step },
+  thresholds: { targetWidth, pinchWidth, targetRadius, minimumRadius, pinchMaxLength, straightLead, neutralKart, sweptKartWidth, facadeReserve, scanStepMax: step },
   tiles: { existing: 35, added: 0 }, sampleStep: 10, recommended: 'paris-grand-loop', rivoli,
   routes: out,
 };
@@ -482,7 +532,10 @@ const audit = {
 const compactRows = (json) => json.replace(/^( {8})\{\n(.*?)^ {8}\}(,?)$/gms, (_, indent, body, comma) =>
   indent + JSON.stringify(JSON.parse('{' + body + '}')) + comma);
 await writeFile('debug/city-data/paris-grand-loop.json', compactRows(JSON.stringify(audit, null, 2)) + '\n');
-for (const { label, length, widthShare, minRadius, minClear, minFacade, misses, straightRuns } of out) {
-  console.log(label, round(length), widthShare, minRadius, minClear, minFacade,
+for (const { label, length, fullStreetWidth, symmetricCorridorWidth, minRadius, minFacade, misses, straightRuns } of out) {
+  const summary = ({ shareAtLeast12m, minimum, metresBelow8_55m }) => ({ shareAtLeast12m, minimum, metresBelow8_55m });
+  console.log(label, round(length), minRadius, minFacade, {
+    fullStreetWidth: summary(fullStreetWidth), symmetricCorridorWidth: summary(symmetricCorridorWidth),
+  },
     Object.fromEntries(Object.entries(misses).map(([kind, entries]) => [kind, entries.length])), straightRuns.slice(0, 3));
 }

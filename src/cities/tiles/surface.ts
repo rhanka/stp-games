@@ -1,5 +1,5 @@
 import type { Bounds, Point } from './grid';
-import { boundsOf, offset, toward } from './plan';
+import { area, boundsOf, offset, toward } from './plan';
 import type { Shape } from './tile';
 
 interface Edge {
@@ -26,7 +26,7 @@ export function surface(
   sets: readonly (readonly Shape[])[], [west, north, east, south]: Bounds,
   kindOf: (winding: readonly number[]) => number,
   top: (kind: number, a: Point, b: Point, c: Point, d: Point) => void,
-  curb?: (a: Point, b: Point, side: number, inner?: readonly [Point, Point]) => void,
+  curb?: (a: Point, b: Point, side: number, asphalt?: readonly Point[]) => void,
 ): void {
   const edges: Edge[] = [];
   const vertical: { x: number; a: number; b: number }[] = [];
@@ -71,8 +71,9 @@ export function surface(
     const sw: Point = [left, clamp(zAt(b, left))], se: Point = [right, clamp(zAt(b, right))];
     top(kind, nw, ne, se, sw);
     if (curb && kind === 1) {
-      if (a !== n) curb(nw, ne, 1, [sw, se]);
-      if (b !== s) curb(sw, se, -1, [nw, ne]);
+      const asphalt = [nw, ne, se, sw];
+      if (a !== n) curb(nw, ne, 1, asphalt);
+      if (b !== s) curb(sw, se, -1, asphalt);
     }
   };
   let before = new Map<string, Strip>();
@@ -151,6 +152,30 @@ export function rectangle(a: Point, b: Point, half: number): Point[] {
   const [dx, dz] = toward(a, b);
   const side: Point = [-dz, dx];
   return [offset(a, side, -half), offset(b, side, -half), offset(b, side, half), offset(a, side, half)];
+}
+
+/** Keep the 24 cm ribbon inside the asphalt trapezoid, including at tapering corners. */
+export function gutterStrip(a: Point, b: Point, side: number, asphalt: readonly Point[]): Point[] {
+  const [dx, dz] = toward(a, b);
+  const normal: Point = [-dz * side, dx * side];
+  let ring = [a, b, offset(b, normal, 0.24), offset(a, normal, 0.24)];
+  const winding = Math.sign(area(asphalt));
+  for (const [i, p] of asphalt.entries()) {
+    const q = asphalt[(i + 1) % asphalt.length];
+    const inside = ([x, z]: Point) => winding * ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]));
+    const input = ring;
+    ring = [];
+    for (const [j, end] of input.entries()) {
+      const start = input.at(j - 1)!;
+      const u = inside(start), v = inside(end);
+      if ((u >= 0) !== (v >= 0)) {
+        const t = u / (u - v);
+        ring.push([start[0] + t * (end[0] - start[0]), start[1] + t * (end[1] - start[1])]);
+      }
+      if (v >= 0) ring.push(end);
+    }
+  }
+  return ring;
 }
 
 export function circle(p: Point, radius: number, steps: number): Point[] {

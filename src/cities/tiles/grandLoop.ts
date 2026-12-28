@@ -35,3 +35,28 @@ export function loopPosition(route: Alignment, metres: number) {
   const piece = route.alignment.find(({ from, length }) => at < from + length) ?? route.alignment.at(-1)!;
   return positionOn(piece, at);
 }
+
+/** Widths of the connected carriageway on the normal through a station. */
+export function sectionWidths(section: readonly [number, number] | undefined) {
+  const [lo, hi] = section ?? [0, 0];
+  return { fullStreetWidth: hi - lo, symmetricCorridorWidth: 2 * Math.max(0, Math.min(-lo, hi)) };
+}
+
+/** First try the desired arc, then rounder arcs, then tighter arcs to the floor. */
+export function selectRadius(preferred: number, floor: number, limit: number, penalty: (radius: number) => number, fitted = preferred) {
+  if (limit < floor) throw new Error('Tangents too short for the minimum radius');
+  const target = Math.max(floor, Math.min(preferred, limit));
+  let best = target, score = penalty(target);
+  if (score === 0) return best;
+  const candidates = [limit, floor];
+  if (fitted >= floor && fitted <= limit) candidates.push(fitted);
+  for (let radius = Math.ceil(floor * 2) / 2; radius < limit; radius += 0.5) candidates.push(radius);
+  candidates.sort((a, b) => Number(a < target) - Number(b < target) || Math.abs(a - target) - Math.abs(b - target));
+  for (const radius of candidates) {
+    if (radius === target) continue;
+    const cost = penalty(radius);
+    if (cost < score) { best = radius; score = cost; }
+    if (score === 0) break;
+  }
+  return best;
+}

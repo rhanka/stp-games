@@ -8,9 +8,9 @@ import { drawLanterns, drawStreets, drawStreetTrees, streetsOf, type Detail } fr
 import { drawStreetLife } from './streetLife';
 import type { Tile } from './tile';
 
-export function tileModel(tile: Tile, theme: Theme, detail: Detail, focus?: Point) {
+export function tileModel(tile: Tile, theme: Theme, detail: Detail, focus?: Point, lapStreets?: ReadonlySet<string>) {
   const m = new Mason();
-  const streets = streetsOf(tile);
+  const streets = streetsOf(tile, lapStreets);
   drawStreets(m, tile, theme, detail, streets);
   const lamps = drawLanterns(m, tile, theme, detail, streets, focus);
   const trees = drawStreetTrees(m, tile, theme, detail, streets);

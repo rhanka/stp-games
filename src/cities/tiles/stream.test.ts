@@ -51,3 +51,18 @@ describe('city streaming', () => {
     for (const release of pending.splice(0)) release();
   });
 });
+
+it('reserves every extra draw and triangle before batching the visible tiles', async () => {
+  const addresses = Array.from({ length: 4 }, (_, i): Address => [17, 66384, 45084 - i]);
+  const stream = new TileStream({ get: async (address) => fixture(address) }, addresses);
+  const extras = { drawCalls: 12, triangles: 59_980 };
+  const eye = eyeAt(origin);
+  for (let i = 0; i < 12; i++) {
+    stream.update(eye, 'high', TODAY, extras);
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+  const { models } = stream.update(eye, 'high', TODAY, extras);
+  expect(models).toHaveLength(1);
+  expect(models.reduce((sum, { model }) => sum + model.indices.length / 3, extras.triangles + 13)).toBeLessThanOrEqual(60_000);
+});

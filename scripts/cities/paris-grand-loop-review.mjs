@@ -7,6 +7,7 @@ const load = async (name) => (await runnerImport('src/cities/tiles/' + name + '.
 const { worldPoint } = await load('grid');
 const { loopPosition } = await load('grandLoop');
 const { boundsOf } = await load('plan');
+const { MAX_CALLS, VIEWS } = await load('stream');
 
 const output = work + '/grand-loop';
 const viewport = { width: 1280, height: 720 };
@@ -28,7 +29,8 @@ const line = Array.from({ length: Math.ceil(route.length) + 1 }, (_, i) => {
   return {
     at, ...loopPosition(route, at),
     class: inRun(middle, route.misses.pavement) ? 'pavement' :
-      inRun(middle, route.misses.width8_55) ? 'pinch' : inRun(middle, route.misses.width12) ? 'narrow' : 'wide',
+      inRun(middle, route.symmetricCorridorWidth.below8_55m) ? 'pinch' :
+      inRun(middle, route.symmetricCorridorWidth.below12m) ? 'narrow' : 'wide',
   };
 });
 const views = viewSpecs.map(({ near, ...spot }, i) => {
@@ -38,7 +40,7 @@ const views = viewSpecs.map(({ near, ...spot }, i) => {
 });
 const cuts = route.misses.pavement.map(({ peakAt, maxPavementDepth }) =>
   ({ point: loopPosition(route, peakAt).point, metres: maxPavementDepth }));
-const tightTurns = route.misses.radius17.map(({ from, to, minRadius }) =>
+const tightTurns = route.misses.radius22.map(({ from, to, minRadius }) =>
   ({ point: loopPosition(route, (from + to) / 2).point, minRadius }));
 const geometry = {
   buildings: snapshot.buildings.map(({ rings }) => rings.map((ring) => ring.map(worldPoint))),
@@ -48,7 +50,7 @@ const geometry = {
 };
 const bounds = boundsOf(line.map(({ point }) => point));
 
-function paintPlan({ geometry, bounds, line, views, cuts, tightTurns, grid, length, widthShare, minRadius, look }) {
+function paintPlan({ geometry, bounds, line, views, cuts, tightTurns, grid, length, fullWidthShare, corridorShare, minRadius, look }) {
   const canvas = document.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -185,15 +187,16 @@ function paintPlan({ geometry, bounds, line, views, cuts, tightTurns, grid, leng
   }
   for (const { point: [x, z], minRadius } of tightTurns) {
     const x1 = px(x), y1 = py(z);
+    const labelX = x1 < 90 ? x1 + 20 : x1 - 87;
     ctx.fillStyle = theme.panel;
-    ctx.fillRect(x1 - 87, y1 + 24, 69, 22);
+    ctx.fillRect(labelX, y1 + 24, 69, 22);
     ctx.strokeStyle = theme.muted;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x1 - 18, y1 + 30);
+    ctx.moveTo(x1 < 90 ? labelX : labelX + 69, y1 + 30);
     ctx.lineTo(x1, y1);
     ctx.stroke();
-    text('R ' + minRadius.toFixed(1) + ' m', x1 - 82, y1 + 39, 12, 680, theme.text);
+    text('R ' + minRadius.toFixed(1) + ' m', labelX + 5, y1 + 39, 12, 680, theme.text);
   }
 
   const { point: [sx, sz], way: [dx, dz] } = line[0];
@@ -232,34 +235,38 @@ function paintPlan({ geometry, bounds, line, views, cuts, tightTurns, grid, leng
   const rules = (y) => { ctx.fillStyle = theme.faint; ctx.fillRect(left, y, width - left - 28, 1); };
   rules(133);
   text((length / 1000).toFixed(2) + ' km', left, 169, 27, 700);
-  text(widthShare.toFixed(1) + '% at 12 m clear', left, 198, 15, 600, theme.muted);
-  text(minRadius.toFixed(1) + ' m tightest radius', left, 222, 15, 600, theme.muted);
-  rules(244);
-  const legend = [['wide', '12 m clear or more'], ['narrow', '8.55–12 m clear'], ['pinch', 'Below 8.55 m clear'], ['pavement', 'Pavement cut']];
+  text('Lap share at least 12 m wide', left, 196, 14, 720);
+  text(fullWidthShare.toFixed(1) + '% full street width', left, 218, 14, 600, theme.muted);
+  text(corridorShare.toFixed(1) + '% symmetric corridor width', left, 239, 14, 600, theme.muted);
+  text(minRadius.toFixed(1) + ' m tightest radius', left, 263, 14, 600, theme.muted);
+  rules(281);
+  text('Symmetric corridor width', left, 307, 14, 720);
+  const legend = [['wide', '12 m or more'], ['narrow', '8.55 m to under 12 m'], ['pinch', 'Below 8.55 m'], ['pavement', 'Pavement cut']];
   for (const [i, [kind, label]] of legend.entries()) {
-    const y = 271 + 27 * i;
+    const y = 333 + 24 * i;
     ctx.strokeStyle = theme[kind];
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(left + 2, y - 5); ctx.lineTo(left + 25, y - 5); ctx.stroke();
     text(label, left + 39, y, 14, 560);
   }
-  text('Start grid · ' + grid.street, left, 371, 13, 600, theme.muted);
-  rules(383);
-  text('Driver views', left, 405, 15, 730);
+  text('Start grid · ' + grid.street, left, 433, 13, 600, theme.muted);
+  rules(451);
+  text('Driver views', left, 475, 15, 730);
   for (const { index, name } of views) {
-    const y = 413 + index * 28;
+    const y = 482 + index * 24;
     text(String(index).padStart(2, '0'), left, y, 12, 720, theme.muted);
     text(name, left + 30, y, 14, 540);
   }
-  rules(573);
-  text('IGN BD TOPO® · Licence Ouverte 2.0', left, 602, 12, 560, theme.muted);
-  text('27 December 2026 · Modified data', left, 622, 12, 490, theme.muted);
-  text('Kerbs and obstructions await survey.', left, 670, 12, 540, theme.muted);
+  rules(621);
+  text('IGN BD TOPO® · Licence Ouverte 2.0', left, 645, 12, 560, theme.muted);
+  text('27 December 2026 · Modified data', left, 665, 12, 490, theme.muted);
+  text('Kerbs and obstructions await survey.', left, 691, 12, 540, theme.muted);
 }
 
 await mkdir(output, { recursive: true });
 await withPilot(async ({ page, open, renderer, chromium }) => {
   const captures = [];
+  const budgets = [];
   for (const [look, palette] of [['day', 'day'], ['night', 'cyberpunk']]) {
     await open('?look=' + palette);
     await page.addStyleTag({ content: 'header { display: none } footer { font-size: 10px; opacity: 0.75; }' });
@@ -271,6 +278,22 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
       const image = `${String(index).padStart(2, '0')}-${slug}-${look}.jpg`;
       await page.screenshot({ path: output + '/' + image, type: 'jpeg', quality: 94 });
       captures.push({ image, look, palette, at, place: name, pan, verticalFov: fov, ...pose, ...stats });
+      const bothLines = await page.evaluate(async () => {
+        const published = document.querySelector('#kart');
+        published.checked = true;
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        await frame();
+        await frame();
+        const stats = window.cityTiles.stats();
+        published.checked = false;
+        return stats;
+      });
+      for (const counts of [stats, bothLines]) {
+        if (counts.triangles > VIEWS.high.budget || counts.drawCalls > MAX_CALLS) {
+          throw new Error(image + ' exceeds the preview budget: ' + JSON.stringify(counts));
+        }
+      }
+      budgets.push({ image, bothLines });
       console.log(image, stats.triangles, 'triangles');
     }
   }
@@ -278,7 +301,8 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
   await page.setContent('<body style="margin:0"><canvas width="1280" height="720"></canvas></body>');
   for (const look of ['day', 'night']) {
     await page.evaluate(paintPlan, { geometry, bounds, line, views, cuts, tightTurns, grid: route.grid,
-      length: route.length, widthShare: route.widthShare, minRadius: route.minRadius, look });
+      length: route.length, fullWidthShare: route.fullStreetWidth.shareAtLeast12m,
+      corridorShare: route.symmetricCorridorWidth.shareAtLeast12m, minRadius: route.minRadius, look });
     const image = 'plan-' + look + '.png';
     await page.screenshot({ path: output + '/' + image });
     captures.push({ image, look });
@@ -286,6 +310,6 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
   }
   await writeFile(output + '/manifest.json', JSON.stringify({
     road: route.id, length: route.length, chromium, renderer, viewport, kart: 'Lame / Nox',
-    camera: { behind: 6.8, aboveGround: 2.5 }, captures,
+    camera: { behind: 6.8, aboveGround: 2.5 }, captures, budgets,
   }, null, 2) + '\n');
 }, viewport);

@@ -142,6 +142,10 @@ function fixture(m: Mason, kind: Fixture, p: Point, way: Point, seed: number, th
   }
 }
 
+export function parkingFits({ lap, width }: Pick<StreetSegment, 'lap' | 'width'>, side: number) {
+  return !lap && width - PARKING >= 6 && (width - 2 * PARKING >= 6 || side > 0);
+}
+
 /** Lay out local props from the same inferred kerbs as the street surface. */
 export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], obstacles: readonly Point[], focus?: Point) {
   if (!detail) return;
@@ -171,14 +175,13 @@ export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detai
         if (m.triangles - start >= (detail === 2 ? 2050 : 660)) return;
         const axis = offset(a, way, d - from);
         const seed = Math.round(axis[0]) * 143 + Math.round(axis[1]) * 37 + side;
-        const park = theme.year !== 1900 && width - PARKING >= 6 &&
-          (width - 2 * PARKING >= 6 || side > 0) && chance(seed, 3) < 0.68;
+        const park = theme.year !== 1900 && parkingFits(street, side) && chance(seed, 3) < 0.68;
         if (park) {
           const p = offset(axis, across, side * (width / 2 - PARKING + CAR_WIDTH / 2));
           const half = CAR_LENGTH / 2 + 0.13;
           const front = offset(p, way, half), rear = offset(p, way, -half);
           if (visible(p, half) && clear(p, half) && roads.every((other) => other === street ||
-            segmentDistance(p, other.a, other.b) >= other.width / 2 + half)) {
+            segmentDistance(p, other.a, other.b) >= other.width / 2 + Math.hypot(half, CAR_WIDTH / 2))) {
             // Test both ends against the frontage and tile edge as well.
             if ([front, rear].every((end) => contains(end, bounds) && clear(end, CAR_WIDTH / 2))) {
               parkedCar(m, p, side < 0 ? way : [-way[0], -way[1]], seed, theme);

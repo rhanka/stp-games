@@ -3,7 +3,7 @@ import { chance, dim, hex, type Mason, type Paint, type V } from '../mason';
 import type { Theme } from '../theme';
 import { boundsOf, distance, expand, inRing, offset, segmentDistance, toward } from './plan';
 import { contains, intersects } from './grid';
-import { circle, clampBounds, clip, rectangle, surface } from './surface';
+import { circle, clampBounds, clip, gutterStrip, rectangle, surface } from './surface';
 import { roadWidth, toWorld, worldBounds, type Shape, type Tile } from './tile';
 import { drawTree } from './trees';
 
@@ -20,9 +20,10 @@ export interface StreetSegment {
   readonly length: number;
   readonly whole: number;
   readonly path: boolean;
+  readonly lap: boolean;
 }
 
-export function streetsOf(tile: Tile): StreetSegment[] {
+export function streetsOf(tile: Tile, lapStreets?: ReadonlySet<string>): StreetSegment[] {
   const bounds = expand(worldBounds(tile.xyz), 30);
   return tile.roads.filter((road) => road.level === 0).flatMap((road) => {
     const points = road.points.map((p) => toWorld(tile, p));
@@ -31,7 +32,8 @@ export function streetsOf(tile: Tile): StreetSegment[] {
     let from = 0;
     return lengths.flatMap((length, i) => {
       const [a, b] = [points[i], points[i + 1]];
-      const segment = { a, b, from, length, whole, path: road.kind !== 0, width: roadWidth(road), name: road.name };
+      const segment = { a, b, from, length, whole, path: road.kind !== 0, width: roadWidth(road), name: road.name,
+        lap: road.name !== undefined && (lapStreets?.has(road.name) ?? false) };
       from += length;
       return length > 0.03 && intersects(boundsOf([a, b]), bounds) ? [segment] : [];
     });
@@ -104,17 +106,14 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
         m.use(kind === 1 ? roadMaterial : pavementMaterial);
         top(kind === 1 ? asphalt : pavement, kind === 1 ? ASPHALT : PAVEMENT, a, b, c, d);
       },
-      (a, b, side, inner) => {
+      (a, b, side, asphaltFace) => {
         const [dx, dz] = toward(a, b);
         const normal: V = [-dz * side, 0, dx * side];
         m.use('matte');
         m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
         const rim: Point = [dz * side, -dx * side];
         flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.15), offset(a, rim, 0.15)], bounds));
-        if (inner) {
-          const edge = (p: Point, q: Point): Point => [p[0], p[1] + Math.sign(q[1] - p[1]) * Math.min(distance(p, q), 0.24 / Math.max(0.1, Math.abs(dx)))];
-          flat(m, gutter, ASPHALT + 0.001, [a, b, edge(b, inner[1]), edge(a, inner[0])]);
-        }
+        if (asphaltFace) flat(m, gutter, ASPHALT + 0.001, gutterStrip(a, b, side, asphaltFace));
       });
   }
 

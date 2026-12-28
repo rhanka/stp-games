@@ -22,7 +22,10 @@ export const VIEWS = {
 } as const;
 const PRELOAD = 84;
 const SIDE_WARM = 155;
-const MAX_CALLS = 15; // Includes the backdrop and ground, with room for the optional overlay.
+export const MAX_CALLS = 15;
+const GROUND_AND_SKY = { triangles: 13, drawCalls: 2 };
+type RenderCost = typeof GROUND_AND_SKY;
+const NO_EXTRAS: RenderCost = { triangles: 0, drawCalls: 0 };
 const UNKNOWN_OVERHANG = 200; // The largest overhang in the checked-in pilot is 191.3 m.
 
 export const pilotAddresses: Address[] = [];
@@ -103,13 +106,13 @@ export class TileStream {
   private lastFailure = '';
   readonly loads: number[] = [];
   readonly bakes: number[] = [];
-  constructor(private readonly source: TileSource, addresses = pilotAddresses) {
+  constructor(private readonly source: TileSource, addresses = pilotAddresses, private readonly lapStreets?: ReadonlySet<string>) {
     this.entries = addresses.map((address) => ({
       address, key: tileKey(address), ground: worldBounds(address), distance: Infinity, visible: false, warm: false,
     }));
   }
 
-  update(eye: Eye, quality: Quality, theme: Theme, overlayTriangles = 0) {
+  update(eye: Eye, quality: Quality, theme: Theme, extras = NO_EXTRAS) {
     const { reach, near, detail, budget } = VIEWS[quality];
     const point: Point = [eye.x, eye.z];
     if (!this.focus || distance(this.focus, point) >= 24) this.focus = point;
@@ -153,7 +156,7 @@ export class TileStream {
     });
     const count = (parts: readonly Model[]) => parts.reduce((sum, model) => sum + model.indices.length / 3, 0);
     const chosen = visible.flatMap((entry) => entry.base ? [{ entry, mesh: entry.base, parts: partsOf(entry.base) }] : []);
-    let triangles = 13 + overlayTriangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
+    let triangles = GROUND_AND_SKY.triangles + extras.triangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
     for (const choice of chosen) {
       const { entry } = choice;
       const refined = entry.detail;
@@ -165,13 +168,24 @@ export class TileStream {
       choice.mesh = refined;
       triangles += extra;
     }
+    // A wide view can reach the cap on base meshes alone. Drop the farthest
+    // cells first, even when the optional race overlays have filled the reserve.
+    if (triangles > budget) {
+      const farthest = chosen.flatMap((choice) => choice.mesh.cells.flatMap(({ model, bounds }) => choice.parts.includes(model) ?
+        [{ choice, model, distance: visibility(bounds, eye).distance }] : [])).sort((a, b) => b.distance - a.distance);
+      for (const { choice, model } of farthest) {
+        choice.parts = choice.parts.filter((part) => part !== model);
+        triangles -= model.indices.length / 3;
+        if (triangles <= budget) break;
+      }
+    }
     const models = chosen.flatMap(({ entry, mesh, parts }) => {
       if (!parts.length) return [];
       if (parts.length === 1) return [{ key: entry.key, model: parts[0] }];
       if (!mesh.batch || !sameParts(mesh.batch.parts, parts)) mesh.batch = { parts, model: joinModels(parts) };
       return [{ key: entry.key, model: mesh.batch.model }];
     });
-    const maxTiles = MAX_CALLS - 2 - Number(overlayTriangles > 0);
+    const maxTiles = MAX_CALLS - GROUND_AND_SKY.drawCalls - extras.drawCalls;
     if (models.length > maxTiles) {
       const parts = models.splice(maxTiles - 1).map(({ model }) => model);
       if (!this.joined || !sameParts(this.joined.parts, parts)) {
@@ -193,7 +207,7 @@ export class TileStream {
 
   private bake(tile: Tile, theme: Theme, detail: Detail, focus?: Point) {
     const start = performance.now();
-    const mesh: TileMesh = { cells: cellsOf(tileModel(tile, theme, detail, focus)) };
+    const mesh: TileMesh = { cells: cellsOf(tileModel(tile, theme, detail, focus, this.lapStreets)) };
     this.bakes.push(performance.now() - start);
     if (this.bakes.length > 240) this.bakes.shift();
     return mesh;

@@ -1,6 +1,7 @@
 import { SceneRenderer } from '../../gl3d/renderer';
 import { LIT_VERTEX } from '../../gl3d/shaders';
 import { LANDMARK_SEED } from './opera';
+import { FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
 
 /** Local coordinates and a per-front bay width give the base tile windows at every distance. */
 const WINDOWS = `
@@ -19,28 +20,43 @@ vec3 zincPaint(vec3 zinc) {
   return mix(mix(zinc * (1.0 - 0.15 * standingSeam), zinc * 2.05, trim), zinc * 0.28, pane);
 }
 vec4 facadePaint(vec3 stone) {
-  float bay = -vOwn.y;
+  float seed = -vOwn.y;
+  bool shop = seed >= ${STOREFRONT_SEED}.0;
+  float style = floor(mod(seed, ${STOREFRONT_SEED}.0) / ${FACADE_STYLE_STEP}.0);
+  float bay = mod(seed, ${FACADE_STYLE_STEP}.0);
   float u = dot(vLocal.xz, normalize(vec2(-vShape.z, vShape.x))) / bay;
-  float y = vLocal.y - 4.3;
-  vec2 aa = clamp(fwidth(vec2(u, y)), vec2(0.003), vec2(0.22, 0.75));
+  float top = vWorld.y - vLocal.y;
+  float ground = min(top, ${GROUND_BASE} + style * ${GROUND_VARIATION});
+  float upper = top - ground;
+  float floors = floor(upper / (${STOREY_BASE} + style * ${STOREY_VARIATION}) + 0.5);
+  float storey = max(0.1, upper / max(1.0, floors));
+  float y = vWorld.y - ground;
+  vec2 aa = clamp(fwidth(vec2(u, vWorld.y)), vec2(0.003), vec2(0.22, 0.75));
   float bayIndex = floor(u);
   float x = abs(fract(u) - 0.5);
-  float floorIndex = floor(y / 3.14);
-  float h = y < 0.0 ? vLocal.y : mod(y, 3.14);
-  float lo = y < 0.0 ? 0.55 : 0.37;
-  float hi = y < 0.0 ? 3.1 : 2.55;
-  float width = min(0.28, 0.74 / bay);
-  float recess = (1.0 - smoothstep(width - aa.x, width + aa.x, x)) * mask(h, lo, hi, aa.y);
-  float surround = (1.0 - smoothstep(width + 0.036 - aa.x, width + 0.036 + aa.x, x))
+  float floorIndex = y < 0.0 ? -1.0 : floor(y / storey);
+  float h = y < 0.0 ? vWorld.y : mod(y, storey);
+  bool display = shop && y < 0.0;
+  float lo = y < 0.0 ? (display ? 0.28 : 0.61) : storey * 0.16;
+  float hi = y < 0.0 ? ground - (display ? 0.63 : 0.71) : storey * (0.78 + style * 0.025);
+  float width = display ? 0.43 : min(0.24 + style * 0.025, 0.83 / bay);
+  if (!display && (style == 0.0 || (style == 2.0 && floorIndex == 0.0))) {
+    hi -= 0.29 * (1.0 - sqrt(max(0.0, 1.0 - (x / width) * (x / width))));
+  }
+  float openings = (y < 0.0 || floors > 0.0) ? 1.0 : 0.0;
+  float recess = openings * (1.0 - smoothstep(width - aa.x, width + aa.x, x)) * mask(h, lo, hi, aa.y);
+  float surround = openings * (1.0 - smoothstep(width + 0.037 - aa.x, width + 0.037 + aa.x, x))
     * mask(h, lo - 0.13, hi + 0.12, aa.y);
-  float pane = (1.0 - smoothstep(width - 0.045 - aa.x, width - 0.045 + aa.x, x))
+  float pane = (1.0 - smoothstep(width - 0.046 - aa.x, width - 0.046 + aa.x, x))
     * mask(h, lo + 0.11, hi - 0.14, aa.y);
-  float frame = (1.0 - smoothstep(0.018 - aa.x, 0.018 + aa.x, x)) + mask(h, hi - 0.57, hi - 0.51, aa.y);
-  float course = 1.0 - smoothstep(0.012, 0.012 + aa.y, abs(mod(vLocal.y + 0.29, 0.57) - 0.285));
+  float frameX = display ? abs(x - 0.145) : x;
+  float frame = (1.0 - smoothstep(0.019 - aa.x, 0.019 + aa.x, frameX)) + mask(h, hi - 0.57, hi - 0.51, aa.y);
+  float course = 1.0 - smoothstep(0.012, 0.012 + aa.y, abs(mod(vWorld.y + 0.29, 0.57) - 0.285));
   float band = mask(h, 0.08, 0.22, aa.y);
   vec3 wall = stone * (1.0 - 0.045 * course + 0.13 * band + 0.17 * surround);
-  float lamp = vOwn.z * step(0.76, fract(sin(bayIndex * 8.14 + floorIndex * 33.3 + stone.r * 81.2) * 4238.7));
-  vec3 glass = mix(vec3(0.023, 0.034, 0.049), vec3(0.37, 0.17, 0.068), lamp);
+  float lamp = vOwn.z * step(display ? 0.18 : 0.77, fract(sin(bayIndex * 8.14 + floorIndex * 33.3 + stone.r * 81.2) * 4238.7));
+  vec3 dayGlass = mix(vec3(0.023, 0.034, 0.049), vec3(0.084, 0.108, 0.103), style / 5.0 + (display ? 0.35 : 0.0));
+  vec3 glass = mix(dayGlass, vec3(0.37, 0.17, 0.068), lamp);
   vec3 inside = mix(stone * 0.43, glass * (0.73 + 0.38 * clamp((h - lo) / (hi - lo), 0.0, 1.0)), pane);
   inside = mix(inside, stone * 0.65, pane * clamp(frame, 0.0, 1.0));
   return vec4(mix(wall, inside, recess), lamp * pane * recess * (1.0 - clamp(frame, 0.0, 1.0)));

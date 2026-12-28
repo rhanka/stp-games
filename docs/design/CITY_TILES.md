@@ -20,13 +20,13 @@ The pilot covers 1.417 km² in 35 tiles at z17, from x66383 through x66387 and y
 
 Each v1 JSON payload has an XYZ address, longitude and latitude of the northwest corner, and two local scale factors. At the pilot origin, one projected metre measures 0.65905 m east or 0.65713 m south on WGS84. EPSG:3857 therefore enlarges lengths by about 51.7% east and 52.2% north–south. The encoder computes the pair at each tile centre and stores millimetre-rounded local metres. The renderer puts all tiles in one east/south metric frame so adjacent ground edges coincide. Tile-local scale variation over the district is below 0.02%.
 
-The street surface uses recorded IGN carriageway widths, including 18 m on Avenue de l’Opéra and 10.5 m on Rue de la Paix. Pavements use a wider buffer joined at intersections. Close streets use a 13.5 cm kerb and a shallow gutter ribbon along the carriageway union. Distant roads keep their traced widths and use flat pavement ribbons. Zebra crossings are inferred from the surface road graph and checked against the carriageway before drawing. Footpaths have their own surface. Below-ground records stay in the payload. The surface model uses 5 m when a carriageway width is missing and 1.8 m for a footpath.
+The street surface uses recorded IGN carriageway widths, including 18 m on Avenue de l’Opéra and 10.5 m on Rue de la Paix. Pavements use a wider buffer joined at intersections. Close streets use a 13.5 cm kerb and a gutter up to 24 cm wide along the kerb normal. The gutter is clipped inside the carriageway union. Distant roads keep their traced widths and use flat pavement ribbons. Zebra crossings are inferred from the surface road graph and checked against the carriageway before drawing. Footpaths have their own surface. Below-ground records stay in the payload. The surface model uses 5 m when a carriageway width is missing and 1.8 m for a footpath.
 
-Each building has its own rhythm and limestone tone. The detailed fronts use recessed glazing, railings on the second and fifth floors where the height allows, and shopfronts with awnings and double-sided projecting signs with invented names. The day palette uses warm pale limestone. Simple shops and balcony rails stay in the Avenue de l’Opéra base mesh, and shallow zinc roof bays follow long street edges where a full mansard inset does not fit. The base walls carry an anti-aliased window pattern in all three looks, including the far fronts visible along the avenues. Close roofs use steep zinc slopes, dormers and chimney pots where the footprint has room. The simpler roofs keep a zinc and dormer pattern. Courtyards stay open. Near detail follows the IGN footprint. The base mesh simplifies small footprint jogs. The Palais Garnier remains a hand-modelled approximation fitted to two IGN volumes. Its landmark material carries farther into the distance fade so the dome and the front remain visible down the avenue.
+Each building has its own rhythm and limestone tone. The detailed fronts use recessed glazing, railings on the second and fifth floors where the height allows, and shopfronts with awnings and double-sided projecting signs with invented names. The day palette uses warm pale limestone. Glazing, fascias and awnings stay in the base mesh on both sides of the Grand Loop and Avenue de l’Opéra. Close shops add lettering and projecting signs. The window pattern varies by building and fits complete storeys below the eaves. Continuous zinc mansards follow the outside and courtyard edges where the inset fits. Close roofs add dormers and chimney pots. Other roofs have a zinc cap and continuous trim. Courtyards stay open. Near detail follows the IGN footprint. The base mesh simplifies small footprint jogs. The Palais Garnier remains a hand-modelled approximation fitted to two IGN volumes. Its landmark material carries farther into the distance fade so the dome and the front remain visible down the avenue.
 
-Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The street mesh also carries two invented parked-car shapes, bollards, benches, advertising columns with fictional posters and a few standing figures. Cars use recorded carriageway width and leave at least 6 m for moving traffic in the rendered layout. Placement avoids nearby crossings, other carriageway axes, building footprints and known lamps and trees in the tile. These are illustrative placements. Parking legality, neighbouring overhangs and usable pavement widths require field checks. The 1900 look uses the current IGN plan and skips modern cars. Historic parcels, terrain, camber, moving traffic, pedestrian animation, driving collision and tunnels are outside this pass.
+Street trees are inferred where a named avenue or boulevard and its recorded width allow a wide pavement. Candidates are checked against nearby carriageways, crossings and the footprints in their tile. Avenue de l’Opéra’s central vista is kept open. Individual tree positions, species, kerbs, gutters, storefronts and roof forms still need survey evidence. The street mesh also carries two invented parked-car shapes, bollards, benches, advertising columns with fictional posters and a few standing figures. Grand Loop streets carry no parked cars. Elsewhere, cars use recorded carriageway width and leave at least 6 m for moving traffic in the rendered layout. Placement avoids nearby crossings, other carriageway axes, building footprints and known lamps and trees in the tile. These are illustrative placements. Parking legality, neighbouring overhangs and usable pavement widths require field checks. The 1900 look uses the current IGN plan and skips modern cars. Historic parcels, terrain, camber, moving traffic, pedestrian animation, driving collision and tunnels are outside this pass.
 
-The streamer fetches at most two tiles at once. It warms the wider view ahead and a 155 m radius around the camera. Mesh cells carry bounds that include whole triangles and footprint overhangs. The renderer culls the cells horizontally and fades the distance limit into the backdrop. It reserves the base geometry for the view, spends spare triangles on nearby detail and batches the far tiles together when needed. The draw budget includes the sky and ground. The pilot uses local material shading without shadow-map passes. Tile bodies that have loaded can be revisited offline while the page remains open. A new visit still needs the page and its modules.
+The streamer fetches at most two tiles at once. It warms the wider view ahead and a 155 m radius around the camera. Mesh cells carry bounds that include whole triangles and footprint overhangs. The renderer culls the cells horizontally and fades the distance limit into the backdrop. It reserves the base geometry for the view, spends spare triangles on nearby detail and batches the far tiles together when needed. If the base meshes reach the triangle cap, the renderer drops the farthest cells first. The budget includes the sky, ground, both line overlays and the chase kart. The two overlays each reserve a draw. The kart and its wheels reserve their actual triangles and two draws. The pilot uses local material shading without shadow-map passes. Tile bodies that have loaded can be revisited offline while the page remains open. A new visit still needs the page and its modules.
 
 ## PMTiles handoff
 
@@ -47,32 +47,33 @@ At the same coverage density, the 105.4 km² of Paris extrapolate to about 2,603
 
 ### Chromium, street-height view
 
-Chromium 161.0.8219.4 used the Radeon 8060S through ANGLE, Vulkan and RADV. The browser had a 1120×700 CSS viewport at device scale 1. The sample used the day look on Avenue de l’Opéra after 30 warm-up frames. Frame interval is measured between animation callbacks. GPU time is the WebGL elapsed timer for the draw. CPU time includes stream updates and draw submission. The three timings report median and 95th percentile in milliseconds.
+Chromium 161.0.8219.4 used ANGLE and SwiftShader software rendering. The browser had a 1120×700 CSS viewport at device scale 1. The sample used the day look on Avenue de l’Opéra after 30 warm-up frames. Frame interval is measured between animation callbacks. The WebGL timer measures the draw. CPU submission time includes stream updates and draw submission. Times are median and 95th percentile in milliseconds.
 
-| Quality | Render buffer | Triangles / calls | Frame interval | CPU time | GPU time | Retained mesh arrays |
+| Quality | Render buffer | Triangles / calls | Frame interval | CPU submission | WebGL timer | Retained mesh arrays |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| High | 1120×700 | 44,882 / 12 | 16.7 / 16.8 | 0.7 / 1.5 | 0.55 / 0.56 | 22.46 MB |
-| Medium | 1120×700 | 32,059 / 10 | 16.7 / 16.7 | 0.6 / 1.7 | 0.53 / 0.54 | 15.74 MB |
-| Light | 840×525 | 22,932 / 9 | 16.7 / 16.7 | 0.6 / 1.4 | 0.44 / 0.47 | 14.53 MB |
+| High | 1120×700 | 54,399 / 12 | 199.9 / 233.3 | 0.7 / 1.4 | 192.84 / 226.03 | 28.12 MB |
+| Medium | 1120×700 | 27,313 / 10 | 233.3 / 283.4 | 0.7 / 1.5 | 231.27 / 275.87 | 19.32 MB |
+| Light | 840×525 | 22,452 / 9 | 133.3 / 166.7 | 0.7 / 1.7 | 132.29 / 159.00 | 17.95 MB |
 
-Each quality recorded 119 intervals and 118 GPU samples. Each retained 23 decoded tiles. Mesh memory is the byte count of retained CPU vertex and index arrays, including merged batches. Browser heap and GPU allocation were not measured.
+Each quality recorded 119 frame intervals, 86–87 WebGL timer samples and 23 retained decoded tiles. Mesh memory is the byte count of retained CPU vertex and index arrays, including merged batches.
 
 | Quality | Tile load median / p95 | Mesh bake median / p95 |
 | --- | ---: | ---: |
-| High | 50 / 238 ms | 17 / 75 ms |
-| Medium | 36 / 258 ms | 20 / 110 ms |
-| Light | 31 / 198 ms | 18 / 77 ms |
+| High | 22 / 1,029 ms | 17 / 54 ms |
+| Medium | 16 / 103 ms | 16 / 73 ms |
+| Light | 45 / 450 ms | 19 / 150 ms |
 
-Tile load runs from scheduling the local Vite fetch to validating the body, including any time the browser was busy baking. Mesh bake includes construction and packing into cells. These are shared-host samples with a single Chromium window, two allowed CPU cores and nice level 19. WAN, mobile and offline reload performance were not measured.
+Tile load runs from scheduling the local Vite fetch to validating the body, including time the browser spends baking. Mesh bake includes construction and packing into cells. These shared-host samples used one Chromium window at nice level 19. Hardware frame timing, browser heap, GPU allocation, WAN, mobile and offline reload performance remain unverified for this pass.
 
 ### Streaming at 60 km/h
 
 A scripted 1.18 m drive camera followed 746 m of rounded IGN road-axis vertices, from Avenue de l’Opéra through the Opéra turn onto Boulevard des Capucines and Boulevard des Italiens. It advanced at 60 km/h against elapsed wall time with a smoothed heading, after the starting view settled.
+The run used the same Chromium and software renderer as the street-height sample.
 
 | Quality | Frames sampled | Frames missing a visible tile | Triangles p95 / max | Calls max | Frame interval p95 / max |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| High | 2,500 | 0 | 53,158 / 56,473 | 14 | 16.8 / 133.4 ms |
-| Light | 2,641 | 0 | 24,774 / 24,978 | 11 | 16.8 / 66.7 ms |
+| High | 221 | 0 | 59,885 / 59,995 | 14 | 416.7 / 566.6 ms |
+| Light | 409 | 0 | 24,819 / 24,985 | 11 | 233.3 / 300.1 ms |
 
 The coverage counter checks whether tiles in range and in view already have a base mesh. It does not measure visual differences when a façade or a pavement changes detail level. The drive did not exercise cold teleports, packet loss, or every route within the district.
 
@@ -80,9 +81,13 @@ The coverage counter checks whether tiles in range and in view already have a ba
 
 Vite’s existing transfer budgets passed. The French core was 107.7 kB against 130 kB, shared 3D was 19.7 kB against 20 kB, cities was 10.3 kB against 12 kB, and the kart base pack was 40.7 kB against its 41 kB limit. The audit checked the chunk module lists and 557 output files for the pilot modules, debug page and tile payloads. It found zero pilot files or references. The built site was 21.80 MB on disk before cleanup.
 
+### Grand Loop chase pictures
+
+The 1280×720 day and cyberpunk captures used the released Lame kart with Nox. The ten street frames submitted **49,135–59,673 triangles and 10–14 draws** in High. With both line overlays enabled, the same poses submitted **45,567–55,512 triangles and 11–15 draws**. The caps are 60,000 triangles and 15 draws. The checks ran in Chromium 161.0.8219.4 with ANGLE and SwiftShader. The plans, street pictures and per-pose manifest are in `tmp/city-tiles/grand-loop`. [Paris Grand Loop](PARIS_GRAND_LOOP.md)
+
 ### Street-height pictures
 
-The 10 JPEGs in `tmp/city-tiles/review3` reuse the five review poses at 1.70 m and 1120×700. Each has day and cyberpunk views. The places are Avenue de l’Opéra, Palais Garnier, Rue de la Paix, Rue Gomboust and Rivoli at Rue de l’Échelle. High submitted 41,036–54,251 triangles and 8–12 calls, with matching counts across the two looks. The picture manifest in `tmp/city-tiles/review3.json` records each pose and its counts.
+The 10 JPEGs in `tmp/city-tiles/review3` reuse the five review poses at 1.70 m and 1120×700. Each has day and cyberpunk views. The places are Avenue de l’Opéra, Palais Garnier, Rue de la Paix, Rue Gomboust and Rivoli at Rue de l’Échelle. High submitted 45,485–57,824 triangles and 8–12 calls, with matching counts across the two looks. The picture manifest in `tmp/city-tiles/review3.json` records each pose and its counts.
 
 ## Published kart line
 
@@ -109,14 +114,16 @@ The geo handoff records the current kart envelope, sampled speeds and turning ra
 
 ```sh
 export TMPDIR="$PWD/tmp/city-tiles" RAYON_NUM_THREADS=2 UV_THREADPOOL_SIZE=2
-nice -n 19 node scripts/cities/city-tiles.mjs
-nice -n 19 node scripts/cities/city-tiles-audit.mjs
-nice -n 19 npm run types
-nice -n 19 npm run test -- --configLoader runner --no-cache --maxWorkers=2 src/cities
-nice -n 19 node scripts/cities/city-tiles-drive.mjs
-nice -n 19 node scripts/cities/city-tiles-perf.mjs
-nice -n 19 node scripts/cities/city-tiles-build.mjs
-nice -n 19 node scripts/cities/city-tiles-review.mjs
+rtk flock "$HOME/.cache/stp-games.lock" rtk nice -n 19 rtk bash -c '
+  rtk node scripts/cities/city-tiles.mjs &&
+  rtk node scripts/cities/city-tiles-audit.mjs &&
+  rtk npm run types &&
+  rtk npm run test -- --configLoader runner --no-cache --maxWorkers=2 src/cities &&
+  rtk node scripts/cities/city-tiles-drive.mjs &&
+  rtk node scripts/cities/city-tiles-perf.mjs &&
+  rtk node scripts/cities/city-tiles-build.mjs &&
+  rtk node scripts/cities/city-tiles-review.mjs
+'
 ```
 
 The browser scripts write `drive3.json`, `measurements3.json` and `review3.json` under `tmp/city-tiles` and close Chromium before returning. The build script runs the unchanged site budgets and audits the result in `dist`.

@@ -3,7 +3,7 @@ import { testTheme } from '../../core/testing';
 import { orbit, perspective } from '../../gl3d/matrix';
 import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
 import { Scene } from '../../gl3d/scene';
-import type { SceneLook } from '../../gl3d/types';
+import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { drawMachine, drawWheel, WHEELS } from '../../games/degringolade/karts3d';
 import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
@@ -31,8 +31,20 @@ const query = new URLSearchParams(location.search);
 const CHASE_BACK = 6.8;
 const CHASE_UP = 2.5;
 
+function drawChaseKart(scene: Renderer3D) {
+  drawMachine(scene, 'lame', 'nox');
+  for (const { x, z, r, wide } of WHEELS) {
+    scene.push();
+    scene.translate(x, r, z);
+    scene.scale(wide, r, r);
+    drawWheel(scene);
+    scene.pop();
+  }
+}
+
 interface GrandRoute extends Alignment {
   readonly misses: { readonly pavement: readonly { readonly from: number; readonly to: number }[] };
+  readonly sourceRoads: readonly { readonly street: string }[];
 }
 
 function grandModel(route: GrandRoute) {
@@ -98,13 +110,18 @@ function start(gl: WebGL2RenderingContext) {
   const renderer = new TileRenderer(gl, init, scene, meter);
   qualitySelect.addEventListener('change', () => renderer.refreshQuality());
   const place = { left: 0, top: 0, scale: 1 };
-  const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)));
   const slots = new Map<string, number>();
   const audit = JSON.parse(rawAudit) as RouteAudit;
   const overlay = kartModel(audit.flags);
   const grandAudit = JSON.parse(rawGrandLoop) as { recommended: string; routes: GrandRoute[] };
   const grandRoute = grandAudit.routes.find(({ id }) => id === grandAudit.recommended)!;
+  const lapStreets = new Set(grandRoute.sourceRoads.map(({ street }) => street));
+  const stream = new TileStream(new PlainTileSource(new URL('./city-data/', location.href)), undefined, lapStreets);
   const grandLine = grandModel(grandRoute);
+  const preview = new Scene(init);
+  preview.begin(views, looks.day);
+  drawChaseKart(preview);
+  const kartCost = preview.stats();
   let chase: { point: Point; yaw: number; ground: number; fov: number } | undefined;
   grand.checked = query.get('grand') === '1';
   grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; });
@@ -236,10 +253,12 @@ function start(gl: WebGL2RenderingContext) {
     const fov = chase?.fov ?? (driving ? 62 : 54);
     perspective(eye.projection, fov * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
-    const overlayTriangles = (kart.checked ? overlay.indices.length / 3 : 0) +
-      (grand.checked ? grandLine.model.indices.length / 3 : 0);
+    const overlays = [kart.checked && overlay, grand.checked && grandLine.model];
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(camera.yaw), lookZ: -Math.cos(camera.yaw),
-      wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme, overlayTriangles);
+      wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme, {
+      triangles: overlays.reduce((sum, model) => sum + (model ? model.indices.length / 3 : 0), chase ? kartCost.triangles : 0),
+      drawCalls: overlays.filter(Boolean).length + (chase ? kartCost.drawCalls : 0),
+    });
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());
@@ -260,14 +279,7 @@ function start(gl: WebGL2RenderingContext) {
         s.push();
         s.translate(chase.point[0], chase.ground, chase.point[1]);
         s.rotateY(chase.yaw);
-        drawMachine(s, 'lame', 'nox');
-        for (const { x, z, r, wide } of WHEELS) {
-          s.push();
-          s.translate(x, r, z);
-          s.scale(wide, r, r);
-          drawWheel(s);
-          s.pop();
-        }
+        drawChaseKart(s);
         s.pop();
       }
     }, testTheme, true);

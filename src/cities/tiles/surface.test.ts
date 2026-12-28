@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from './grid';
-import { area, distance } from './plan';
-import { clip, polygonRoof, rectangle, surface } from './surface';
+import { area, distance, segmentDistance } from './plan';
+import { clip, gutterStrip, polygonRoof, rectangle, surface } from './surface';
 
 describe('tiled street surfaces', () => {
   it('unions overlapping arms and keeps kerbs off the crossing', () => {
@@ -30,4 +30,12 @@ describe('tiled street surfaces', () => {
     polygonRoof([outside, inside], (...face) => { roof += area(face); });
     expect(roof).toBeCloseTo(64);
   });
+});
+
+it('offsets a gutter by the kerb normal and clips its ends to the asphalt', () => {
+  const a: Point = [1, 1], b: Point = [1.1, 5];
+  const asphalt: Point[] = [a, b, [2, 5], [3, 1]];
+  const gutter = gutterStrip(a, b, -1, asphalt);
+  expect(Math.max(...gutter.map((p) => segmentDistance(p, a, b)))).toBeCloseTo(0.24, 4);
+  expect(Math.abs(area(gutter))).toBeLessThan(1);
 });
