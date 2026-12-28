@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 export const repository = 'rhanka/stp-games';
 export const releaseWorkflow = '.github/workflows/release.yml';
 export const productionUrl = 'https://games.sent-tech.ca/';
+const deploymentApps = new Map([['games-production', 'stp-games'], ['games-preprod', 'stp-games-preprod']]);
 const versionPattern = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 const gameStoragePath = /^src\/games\/([^/]+)\/(?:store|memory|progress|saved)\.ts$/;
 const protectedPaths = new Set([
@@ -121,19 +122,19 @@ export function publicationUrl(value) {
   return url;
 }
 
-export function publicationSite(environment, address, folder, site, identity) {
-  if (!['games-preprod', 'games-production'].includes(environment)) throw new Error('Unknown deployment environment');
+export function registeredSite(sites, environment) {
+  const app = deploymentApps.get(environment);
+  if (!app) throw new Error('Unknown deployment environment');
+  const site = sites.find((entry) => entry.app === app);
+  if (!site) throw new Error(`The publisher registry has no entry for ${app}`);
+  return site;
+}
+
+export function checkPublicationSite(environment, address, folder, site) {
   if (!address || !folder) throw new Error(`Configure SPA_SITE_URL and SPA_SITE_FOLDER in the GitHub environment ${environment}`);
   const url = publicationUrl(address);
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(folder)) throw new Error('SPA_SITE_FOLDER must be a plain folder name');
-  if (environment === 'games-production') {
-    if (url.href !== productionUrl || url.hostname !== site.host || folder !== site.folder) {
-      throw new Error('games-production must use the pinned production host and folder');
-    }
-    return { ...site, workflowIdentity: identity };
+  if (url.hostname !== site.host || folder !== site.folder) {
+    throw new Error(`${environment} must use the registered host ${site.host} and folder ${site.folder}`);
   }
-  if (url.href === productionUrl || url.hostname === site.host || folder === site.folder) {
-    throw new Error('games-preprod must have its own host and folder');
-  }
-  return { ...site, app: 'stp-games-preprod', host: url.hostname, folder, workflowIdentity: identity };
+  return url.href;
 }

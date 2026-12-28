@@ -2,11 +2,16 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
-import { buildCommit, deploymentDirection, loadPolicy, releaseWorkflow, repository, requireAgreement, selectVersions, trialsFor, versionOf } from './decision.mjs';
-import { git, manifestFor, onlineRelease, readJson, verifyRelease } from './releases.mjs';
+import { buildCommit, deploymentDirection, loadPolicy, productionUrl, releaseWorkflow, repository, requireAgreement, selectVersions, trialsFor, versionOf } from './decision.mjs';
+import { git, manifestFor, onlineRelease, publicFile, readJson, verifyRelease } from './releases.mjs';
 
 export async function prepare(output, { event, input, run, site, cachedRelease } = {}) {
   mkdirSync(output, { recursive: true });
+  if (!site || site === productionUrl) {
+    await publicFile(productionUrl, '.release.json').catch((error) => {
+      console.log(`Server release status unavailable (${error.message}). A home page match against the signed manifest can identify the live release. Server acceptance and the former release remain unverified.`);
+    });
+  }
   const online = await onlineRelease(site);
   const releaseVersion = run && JSON.parse(git('show', `${run.head_sha}:package.json`)).version;
   const { current, target, direction } = selectVersions(event, input, releaseVersion, online.version);

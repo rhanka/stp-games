@@ -2,19 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { buildCommit, productionUrl, releaseWorkflow, repository, versionOf } from './decision.mjs';
+import { fileURLToPath } from 'node:url';
+import { buildCommit, productionUrl, registeredSite, releaseWorkflow, repository, versionOf } from './decision.mjs';
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const toolsDir = () => resolve(process.env.DEPLOY_TOOLS || '.h2a/deploy-work/tools');
-export const loadPublisher = () => import(pathToFileURL(join(toolsDir(), 'publisher/scripts/publish.mjs')));
+export const loadPublisher = () => import('./publisher/scripts/publish.mjs');
+export const loadPublisherSites = (publisher) => publisher.loadSites(fileURLToPath(new URL('./publisher/sites.json', import.meta.url)));
 export const cosignBin = () => join(toolsDir(), 'cosign');
 
 const origin = `https://github.com/${repository}`;
 const repoApi = `https://api.github.com/repos/${repository}`;
-const issuer = 'https://token.actions.githubusercontent.com';
 const hex = /^[a-f0-9]{64}$/;
 const commitHash = /^[a-f0-9]{40}$/;
 
@@ -127,7 +127,7 @@ export async function publishedProof(archive, manifest, commit, getRun, expected
   return null;
 }
 
-async function verifyAttestations(assets, version, commit, directory, expectedRun) {
+async function verifyAttestations(assets, version, commit, directory, site, expectedRun) {
   const available = [];
   for (const { path, bytes } of assets) {
     const name = path.split('/').at(-1);
@@ -136,12 +136,12 @@ async function verifyAttestations(assets, version, commit, directory, expectedRu
     const verified = [];
     for (const { bundle } of attestations) {
       const provenance = releaseProvenance(bundle, name, digest, version, commit);
-      if (!provenance || (expectedRun && provenance.id !== expectedRun)) continue;
+      if (provenance?.identity !== site.workflowIdentity || (expectedRun && provenance.id !== expectedRun)) continue;
       const bundlePath = join(directory, `${name}.sigstore.json`);
       writeFileSync(bundlePath, JSON.stringify(bundle));
       try {
         execFileSync(cosignBin(), ['verify-blob-attestation', '--bundle', bundlePath, '--type', 'slsaprovenance1',
-          '--certificate-identity', provenance.identity, '--certificate-oidc-issuer', issuer, path], { stdio: 'pipe' });
+          '--certificate-identity', site.workflowIdentity, '--certificate-oidc-issuer', site.oidcIssuer, path], { stdio: 'pipe' });
       } catch (error) {
         console.error(`Attestation refused for ${name}: ${String(error.stderr || error.message).trim().split('\n').at(-1)}`);
         continue;
@@ -157,7 +157,7 @@ async function verifyAttestations(assets, version, commit, directory, expectedRu
     console.log(`Signed archive and manifest verified for ${version} (Release run ${proof.id})`);
     return proof;
   }
-  throw new Error(`No matching successful Release attests both files for ${version}`);
+  throw new Error(`No matching successful Release from ${site.workflowIdentity} attests both files for ${version}`);
 }
 
 async function verifyReviewedTree(commit) {
@@ -198,10 +198,10 @@ export async function verifyRelease(version, output, { source, expectedRun } = {
   if (entries.size !== 2 || entries.get(archiveName) !== sha256(archive.bytes) || entries.get(manifestName) !== sha256(manifest.bytes)) {
     throw new Error(`SHA256SUMS differs for v${version}`);
   }
-  const proof = await verifyAttestations([archive, manifest], version, commit, directory, expectedRun);
-  await verifyReviewedTree(commit);
   const publisher = await loadPublisher();
-  const site = publisher.loadSites(join(toolsDir(), 'publisher/sites.json'))[0];
+  const site = registeredSite(loadPublisherSites(publisher), 'games-production');
+  const proof = await verifyAttestations([archive, manifest], version, commit, directory, site, expectedRun);
+  await verifyReviewedTree(commit);
   const list = publisher.parseManifest(manifest.bytes);
   if (list.version !== version || list.commit !== commit) throw new Error(`Manifest does not identify v${version} at ${commit}`);
   const files = publisher.parseTarGzip(archive.bytes, site);

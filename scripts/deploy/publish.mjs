@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { setTimeout as waitFor } from 'node:timers/promises';
-import { buildCommit, productionUrl, publicationSite, publicationUrl } from './decision.mjs';
-import { cosignBin, github, loadPublisher, manifestFor, PublicHttpError, publicFile, readJson, sha256, toolsDir } from './releases.mjs';
+import { buildCommit, checkPublicationSite, productionUrl, registeredSite } from './decision.mjs';
+import { cosignBin, github, loadPublisher, loadPublisherSites, manifestFor, PublicHttpError, publicFile, readJson, sha256 } from './releases.mjs';
 
 const settings = ['SPA_S3_ENDPOINT', 'SPA_S3_REGION', 'SPA_S3_BUCKET', 'SPA_S3_ACCESS_KEY_ID', 'SPA_S3_SECRET_ACCESS_KEY'];
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -193,15 +193,16 @@ async function publish(environment, output, dryRun = false) {
   const plan = readJson(join(output, 'plan.json'));
   const { candidate, previous } = plan;
   const publisher = await loadPublisher();
-  const original = publisher.loadSites(join(toolsDir(), 'publisher/sites.json'))[0];
+  const sites = loadPublisherSites(publisher);
+  const site = registeredSite(sites, environment);
   const address = dryRun ? productionUrl : process.env.SPA_SITE_URL;
-  const folder = dryRun ? original.folder : process.env.SPA_SITE_FOLDER;
-  const site = publicationSite(environment, address, folder, original, candidate.identity);
-  const sites = publisher.validateSites({ sites: environment === 'games-preprod' ? [original, site] : [site] });
-  const url = publicationUrl(address).href;
+  const folder = dryRun ? site.folder : process.env.SPA_SITE_FOLDER;
+  const url = checkPublicationSite(environment, address, folder, site);
+  if (candidate.identity !== site.workflowIdentity) throw new Error('Checked release signer differs from the registered site');
   const options = {
-    app: site.app, digest: candidate.digest, sites,
+    app: site.app, digest: candidate.digest, sites: [site],
     releaseTag: `v${candidate.version}`, expectedManifestDigest: candidate.manifestDigest, cosignBin: cosignBin(),
+    fetchFn: (input, init) => fetch(input, { redirect: 'error', signal: AbortSignal.timeout(90_000), ...init }),
   };
 
   if (dryRun) {
@@ -235,7 +236,8 @@ async function publish(environment, output, dryRun = false) {
   let before;
   async function verifyBeforeWrite() {
     before = await publicFile(url, '').then(sha256, (error) => {
-      if (environment === 'games-preprod' && error.status === 404) return null;
+      // An empty preproduction answers 404 without a server and 503 with a server waiting for its first release.
+      if (environment === 'games-preprod' && [404, 503].includes(error.status)) return null;
       throw error;
     });
     if (environment !== 'games-production') return;
@@ -250,9 +252,11 @@ async function publish(environment, output, dryRun = false) {
   try {
     const receipt = await publisher.publishApp({
       ...options, s3, keepLockOnFailure: true,
+      // The checked home page can veto a publication. The pointer determines release order.
       servedDigest: environment === 'games-production' ? previous.digest : undefined,
       beforeWrite: verifyBeforeWrite,
       readBack: async () => {
+        // The publisher has already hashed its public reads. Also check the root URL used by browsers.
         await waitForActivation(url, targetManifest, before);
         await verifyLive(url, targetManifest);
       },
