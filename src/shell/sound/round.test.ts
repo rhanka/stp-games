@@ -17,6 +17,7 @@ function setup() {
       note('open')(world);
     },
     setTension: note('tension'), go: note('go'), rest: note('rest'), finish: note('finish'), close: note('close'), effect: note('effect'), hold: note('hold'), lower: note('lower'),
+    releaseInstrument: note('release instrument'),
     setPulse: (pulse) => note('pulse')(pulse?.tempo ?? 'none'), beat: () => null, touch: () => note('touch')(), hide: () => note('hide')(),
   };
   const outcome = signal<Outcome | null>(null);
@@ -97,8 +98,18 @@ it('stays silent for a round that starts blocked, and pauses the round when the 
 it('leaves the round with the page', () => {
   const { session, told, leave } = setup();
   session.start({});
-  expect(told(leave)).toEqual(['close']);
+  expect(told(leave)).toEqual(['close', 'release instrument']);
   expect(told(session.pause)).toEqual([]);
+});
+
+it('releases the instrument on page exit after the final round has ended', () => {
+  const { session, outcome, told, leave } = setup();
+  session.start({});
+  expect(told(() => {
+    outcome.value = { result: 'won', message: '' };
+    session.tick(1);
+  })).toEqual(['finish won']);
+  expect(told(leave)).toEqual(['release instrument']);
 });
 
 it('is silent as soon as the page is hidden, frozen or left', () => {

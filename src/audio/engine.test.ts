@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { SoundEffect } from '../core/contract';
 import { createEngine } from './door';
-import { EFFECTS } from './effects';
+import { EFFECTS, type EffectName } from './effects';
 import { createTestAudio, measure } from './testing';
 import { scoreOf } from './worlds/testing';
 
@@ -28,6 +27,7 @@ async function setup() {
 /** An engine whose effects are made, without any music. */
 async function ready() {
   const { context, audio } = createTestAudio();
+  audio.createConvolver = () => audio.createGain() as unknown as ConvolverNode;
   const engine = createEngine(audio, scoreOf);
   await vi.advanceTimersByTimeAsync(3000);
   return { context, engine };
@@ -124,7 +124,7 @@ it('leaves out an effect that is not made yet: nothing is made inside the call',
   const { context, audio } = createTestAudio();
   const made = vi.spyOn(context, 'createBuffer');
   const engine = createEngine(audio, scoreOf);
-  const names = Object.keys(EFFECTS) as SoundEffect[];
+  const names = Object.keys(EFFECTS) as EffectName[];
   for (const name of names) engine.effect(name);
   engine.end('won');
   expect(made).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ it('makes the effects before the music', async () => {
   const engine = createEngine(audio, scoreOf);
   engine.open('fanfare');
   engine.play();
-  const names = Object.keys(EFFECTS) as SoundEffect[];
+  const names = Object.keys(EFFECTS) as EffectName[];
   while (made.mock.calls.length < names.length) await vi.advanceTimersByTimeAsync(1);
   expect(engine.voices).toBe(0);
   const lengths = made.mock.calls.slice(0, names.length).map(([, length]) => length);
@@ -237,4 +237,18 @@ it('hits as hard as the game tells, and holds a burst of bumpers under the ceili
   }
   expect(context.beforeCeiling).toBeLessThan(1);
   expect(peak).toBeGreaterThan(0.05);
+});
+
+it('plays chromatic piano pitches through the effects volume and cuts them on pause', async () => {
+  const { context, engine } = await ready();
+  engine.effect('piano-note', 0, 64);
+  engine.effect('piano-note', 0, 65);
+  expect([...context.sources].map((source) => source.playbackRate.value)).toEqual([1, 2 ** (1 / 12)]);
+  expect(engine.voices).toBe(2);
+  engine.pause(true);
+  context.run(0.05);
+  expect(context.sources.size).toBe(0);
+  engine.setVolumes(1, 0);
+  engine.effect('piano-note', 0, 64);
+  expect(engine.voices).toBe(0);
 });

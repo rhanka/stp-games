@@ -32,7 +32,8 @@ export type InputEvent =
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
-export type SoundEffect = 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud' | 'spring' | 'crank' | 'creak' | 'puff' | 'rubber' | 'wood' | 'brass' | 'glass';
+export type PitchedEffect = 'piano-note';
+export type SoundEffect = PitchedEffect | 'tap' | 'move' | 'capture' | 'card' | 'hop' | 'pickup' | 'error' | 'flip' | 'bump' | 'step' | 'pop' | 'warn' | 'dive' | 'splash' | 'whistle' | 'bell' | 'gust' | 'low' | 'middle' | 'high' | 'thud' | 'spring' | 'crank' | 'creak' | 'puff' | 'rubber' | 'wood' | 'brass' | 'glass';
 
 /** Sounds that last as long as what makes them: a motor, tyres that slide, the wind, the rain, the sea, a ball of steel on wood, on a rail of metal and under water. */
 export type HeldSound = 'motor' | 'tyres' | 'wind' | 'rain' | 'waves' | 'rolling' | 'rail' | 'seabed';
@@ -120,7 +121,8 @@ export interface GameContext {
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
-  sound?(effect: SoundEffect, after?: number, note?: number, force?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10; `force`: how hard a thing is hit, from 0 to 1, its whole level without it
+  sound?(effect: SoundEffect, after?: number, note?: number, force?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a scale step from 0 to 10, or a MIDI pitch for an instrument note; `force`: how hard a thing is hit, from 0 to 1, its whole level without it
+  note?(instrument: PitchedEffect, pitch: number): (() => void) | undefined; // strikes a MIDI note and returns its damper
   hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: how loud it is now, from 0 to 1, and its pitch, 1 as made. It dies away by itself once the calls stop
   beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
 }
@@ -191,10 +193,12 @@ export interface GameInstance {
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   pulse?: GamePulse;                        // things of the game act on a beat: the music is set on it, at this tempo, which is the one of the music
+  instrument?: PitchedEffect;              // the sampled instrument to load when this round starts
   place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
   fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`
   field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
   input(event: InputEvent): void;
+  pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   between?(ahead: number): void;            // before a frame: the seconds since the last `update`, less than one step, for things that glide

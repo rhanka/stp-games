@@ -4,13 +4,13 @@
  */
 import { effect } from '@preact/signals';
 import type { Engine, WorldId } from '../../audio/door';
-import type { GameContext, GamePulse, MusicBeat, Outcome } from '../../core/contract';
+import type { GameContext, GamePulse, MusicBeat, Outcome, PitchedEffect } from '../../core/contract';
 import { insist } from '../../pwa/update';
 import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
 
 export interface Sound {
   /** A round opens. Nothing is heard before `go`. Without a world, only the sounds of the game are heard. `onCut` is called when the system takes the sound away while it goes. */
-  open(world: WorldId | undefined, onCut: () => void): void;
+  open(world: WorldId | undefined, onCut: () => void, instrument?: PitchedEffect): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
   /** The clock of the game that the music follows, or null. */
@@ -23,7 +23,10 @@ export interface Sound {
   rest(): void;
   finish(result: Outcome['result']): void;
   close(): void;
+  /** Releases instrument samples when the player leaves the game page. */
+  releaseInstrument(): void;
   effect: NonNullable<GameContext['sound']>;
+  note?: GameContext['note'];
   /** A sound that lasts, told again and again. */
   hold: NonNullable<GameContext['hold']>;
   /** While a voice speaks, music and effects are under it. */
@@ -69,7 +72,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   let context: AudioContext | null = null;
   let engine: Engine | null = null;
   let loading = false;
-  let round: { readonly world: WorldId | undefined; readonly onCut: () => void; opened: boolean } | null = null;
+  let round: { readonly world: WorldId | undefined; readonly onCut: () => void; readonly instrument?: PitchedEffect; opened: boolean; sampled: boolean } | null = null;
   let tension = 0;
   let pulse: GamePulse | null = null;
   let lowered = false; // a voice of the page speaks
@@ -98,6 +101,10 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   /** Plays what should be heard. */
   const follow = () => {
     if (!engine || !round || !going || !running) return;
+    if (round.instrument && !round.sampled && hearsEffects(settings.state.peek())) {
+      round.sampled = true;
+      engine.prepareInstrument?.(round.instrument);
+    }
     const wanted = round.world !== undefined && hearsMusic(settings.state.peek());
     if (wanted && !round.opened) engine.open(round.world!);
     else if (!wanted && round.opened) engine.close();
@@ -207,7 +214,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
 
   /** A round is left: its music goes, and also, without music, what lasts. */
   const quit = () => {
-    if (round?.opened || lasting) engine?.close();
+    if (round?.opened || round?.instrument || lasting) engine?.close();
     lasting = false;
   };
 
@@ -227,9 +234,9 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   effect(applySettings);
 
   return {
-    open(world, onCut) {
+    open(world, onCut, instrument) {
       quit();
-      round = { world, onCut, opened: false };
+      round = { world, onCut, instrument, opened: false, sampled: false };
       tension = 0;
       pulse = null;
     },
@@ -268,8 +275,15 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
       round = null;
       if (awake) sleep(AFTER.leaving);
     },
+    releaseInstrument() {
+      engine?.releaseInstrument?.();
+    },
     effect(name, after, note, force) {
       if (going && running && hearsEffects(settings.state.peek())) engine?.effect(name, after, note, force);
+    },
+    note(instrument, pitch) {
+      if (going && running && hearsEffects(settings.state.peek())) return engine?.note?.(instrument, pitch);
+      return undefined;
     },
     hold(name, level, rate) {
       if (going && running && hearsEffects(settings.state.peek())) {

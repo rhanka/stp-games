@@ -93,7 +93,8 @@ export interface GameContext {
   prepared?: string;                // position to start from: a tutorial, a round to resume, the picture of the catalogue
   progress?: string;                // what the game kept from earlier rounds; '' the first time
   did?(action: string): void;       // tutorial only: names what the player has just achieved
-  sound?(effect: SoundEffect, after?: number, note?: number): void; // plays a sound with what has just become visible, or `after` seconds later; `note`: a step of a scale, from 0 to 10: MUSIC.md
+  sound?(effect: SoundEffect, after?: number, note?: number, force?: number): void; // `note` is a scale step from 0 to 10 for ordinary effects or a MIDI pitch for a pitched effect
+  note?(instrument: PitchedEffect, pitch: number): (() => void) | undefined; // strikes a MIDI note and returns its damper when played
   hold?(sound: HeldSound, level: number, rate?: number): void; // to call in each `update`: a sound that lasts, how loud it is now, from 0 to 1, and its pitch. It dies away once the calls stop: MUSIC.md
   beat?(): MusicBeat | null;        // for a drawing only: null when no music is heard (off, not started, refused by the browser, paused). No rule may read it
 }
@@ -133,10 +134,12 @@ export interface GameInstance {
   task?(): Spoken;                          // for a `voice`: what is to be done now, said when the player asks; never an answer that the game does not show
   tension?: ReadonlySignal<number>;         // from 0, the start, to 1, the last moments: the music grows with it
   pulse?: GamePulse;                        // things of the game act on a beat: the music is set on it, at this tempo, which is the one of the music
+  instrument?: PitchedEffect;               // load this sampled instrument when the round starts with effects enabled
   place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
   fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
   field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
+  pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
@@ -231,6 +234,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 ## Shell and rounds
 
 - The shell owns start, pause, restart, exit, the seed, and automatic pause when the page is hidden.
+- Use `pause()` to clear held musical controls, including a sustain pedal. Use the damper from `ctx.note` to release a struck note. The shell keeps the selected instrument bank across pauses and releases it when the round ends or closes. [Music and sounds guide](MUSIC.md#recorded-instruments)
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
@@ -320,7 +324,8 @@ export const texts = spoken({ fr, en });
   of a touch that is over: a key in a game of one hand, a change of `turn` in a game for two.
 - Respects `prefers-reduced-motion`. No flashing, violence, gambling mechanics, or pressure to keep playing.
 - Everything heard is also seen or written, so that a round without the sound misses nothing. See [MUSIC.md](MUSIC.md).
-- Original names, art, sounds and layouts. No third-party brand in code or UI.
+- Original names, art, sounds and layouts. Individual recorded instrument samples may use CC BY or CC0 with provenance and a bilingual credit. [Recorded instruments](MUSIC.md#recorded-instruments)
+- No third-party brand in code or UI.
 - Computer opponents answer within 300 ms on a phone and never block the frame loop for longer.
 - `npm run check` passes (types, unit tests, build). Between two of them, `npm run test:game -- <id>` is enough: the types, the unit tests of the game and of what it uses.
 

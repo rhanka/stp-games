@@ -63,7 +63,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
   const session = useMemo(() => createSession(module, {
-    policy: rules.policy, sound: sound.effect, hold: sound.hold, beat: sound.beat,
+    policy: rules.policy, sound: sound.effect, note: sound.note, hold: sound.hold, beat: sound.beat,
     progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
   }), [module, rules]);
   const options = form.options.value;

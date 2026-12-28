@@ -31,7 +31,7 @@ The build in `dist/` uses relative paths only, so it can be served from a sub-di
 
 ## Music and sounds
 
-Music and effects are computed on the device, without any audio file. [docs/MUSIC.md](docs/MUSIC.md) explains the worlds, what a game can add, and the choices of the player.
+Web Audio plays the music and synthesizes the effects on the device. Games may also use individual instrument recordings licensed under CC BY or CC0, with credits in the game and provenance in the repository. [Music and sounds guide](docs/MUSIC.md)
 
 ## Installation and offline play
 
@@ -56,8 +56,12 @@ A game is one directory, `src/games/<id>/`. The catalogue finds it by itself; no
 4. Choose its categories and its picture: see [the catalogue](docs/CATALOGUE.md). Both are optional.
 5. Run `npm run check`, then open a pull request.
 
-Names, art, sounds and layouts must be original.
+Names, art, sounds and layouts must be original, with the [instrument sample exception](docs/MUSIC.md#recorded-instruments) for sound.
 
 ## License
 
 [MIT](LICENSE)
+
+### Instrument recordings
+
+- **Pluie de touches** uses Bengt Nilsson’s Headroom Piano under CC BY 4.0. [Recording credits and provenance](public/instrument-samples/headroom/PROVENANCE.md)
