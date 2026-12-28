@@ -795,6 +795,7 @@ test('write access is required and an anonymous reader needs public objects', as
   const publish = (entry) => publishApp(optsFor(fx, cosignBin, { digest, sites: [entry] }));
   const { writeAccess, ...missing } = site();
   await assert.rejects(publish(missing), /missing field writeAccess/);
+  await assert.rejects(publish(site({ readAccess: 'unknown' })), /bad readAccess/);
   await assert.rejects(publish(site({ writeAccess: 'private' })), /must be public-read or none/);
   await assert.rejects(publish(site({ writeAccess: 'none' })), /anonymous site requires public-read/);
   assert.deepEqual(fx.puts, []);
