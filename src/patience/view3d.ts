@@ -18,7 +18,7 @@ import { project } from '../gl3d/picking';
 import type { Area, MutableVec3, Renderer3D, SceneLook } from '../gl3d/types';
 import { type Card, rankOf, type Suit, suitOf } from './cards';
 import { drawAgain } from './figures';
-import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, type Part, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
+import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, type Part, drawRing, drawShaded, drawSign, drawThinRing, drawTurning } from './face3d';
 import { rankLabel } from './names';
 import { type State, topOf } from './rules';
 import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, stepsIn, TOP, VIEW, WIDE } from './table';
@@ -124,6 +124,8 @@ interface Style {
   ink(r3: Renderer3D, card: Card, part: Part, size: number, strip: number, read: readonly [rank: number, suit: Suit, label: string]): void;
   /** Around a card or a place: one that can take the cards, or the cards that are meant. */
   mark(r3: Renderer3D, target: boolean, strong: boolean): void;
+  /** Around a refused card: thinner, in the colour of an error, never lifted. */
+  refuse(r3: Renderer3D): void;
 }
 /** Other cards on another table, for the same places: a file of `parts/`. It draws the places too, and they have no stand. */
 export interface Skin extends Style, Setting {
@@ -141,6 +143,11 @@ const CLASSIC: Style = {
     r3.translate(0, 0.004, 0);
     r3.glow(strong ? 0.6 : 0.25);
     drawRing(r3, target ? SIGNAL : MEANT, strong ? 1.13 : 1.07);
+  },
+  refuse(r3) {
+    r3.material('matte');
+    drawRing(r3, MEANT, 1.08);
+    drawThinRing(r3, woodsOf(r3.theme).alarm, 1.045);
   },
 };
 
@@ -409,9 +416,11 @@ export function createView3D(table: Table, skin?: Skin): View3D {
     const top = topOf(state!, pile);
     return top === undefined ? slots[pile] : { ...cards[top].pose, turn: 0 };
   };
-  const drawMarks = (r3: Renderer3D, { targets, aimed, picked, cursor, stockAimed }: Scene) => {
+  const drawMarks = (r3: Renderer3D, { targets, aimed, picked, refused, cursor, stockAimed }: Scene) => {
     for (const target of targets) drawFrame(r3, poseOf(target), true, target === aimed);
-    for (const card of new Set([...picked, ...(cursor?.cards ?? [])])) drawFrame(r3, cards[card].pose, false, true);
+    const meant = new Set([...picked, ...(cursor?.cards ?? [])]);
+    for (const card of refused) if (!meant.has(card)) { pushCard(r3, { ...cards[card].pose, turn: 0 }); style.refuse(r3); r3.pop(); }
+    for (const card of meant) drawFrame(r3, cards[card].pose, false, true);
     if (cursor && cursor.pile !== null) drawFrame(r3, poseOf(cursor.pile), false, true);
     if (stockAimed) drawFrame(r3, poseOf(look.stock!), true, true);
   };

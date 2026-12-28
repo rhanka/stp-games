@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { GameContext } from '../../core/contract';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
+import { hex } from '../../gl/color';
+import { RecordingRenderer3D } from '../../gl3d/testing';
 import { rankOf } from '../../patience/cards';
+import { PAPER, SHADED } from '../../patience/face3d';
 import { createPatience, packOf, seedsOf } from '../../patience/game';
 import { isWhole, parseState, play, type State, stepsOf, targetsOf, writeState } from '../../patience/rules';
 import { measure } from '../../patience/testing/measure';
-import { VIEW } from '../../patience/table';
+import { planOf, VIEW } from '../../patience/table';
 import { RING } from '../../patience/view';
 import { texts as shared } from '../../patience/texts';
 import { patience } from './index';
@@ -81,6 +84,8 @@ describe('a round', () => {
   };
   // On the left hill 6 and 8 lie on the 9, on the right hill nothing is a neighbour.
   const HILL = `9S/-/8H/7C/${Array(HILLS - 4).fill('-').join('/')}/2D QD*/6D`;
+  const ALARM = hex(0xa5110a);
+  const sameColor = (a: readonly number[], b: readonly number[]) => a.every((value, i) => Math.abs(value - b[i]) < 1e-4);
 
   it('goes up by one note for each card of a row, and starts again after the stock, without a sad sound', () => {
     const { game, heard } = start(HILL);
@@ -156,11 +161,100 @@ describe('a round', () => {
     const framed = () => {
       const r = createRecordingRenderer(VIEW);
       game.render(r);
-      return r.calls.some(({ method, args }) => method === 'rect' && args[0] === 105 && (args[5] as { stroke?: number })?.stroke === 3.5);
+      return r.calls.some(({ method, args }) => method === 'rect' && args[0] === 107.5 && (args[5] as { stroke?: number })?.stroke === 1.6 && sameColor(args[4] as readonly number[], ALARM));
     };
     expect(framed()).toBe(true);
     tap(game, 103, 266); // the stock: the refusal is spent
     expect(framed()).toBe(false);
+  });
+
+  it('does not answer a swipe that starts on a card nothing can take', () => {
+    const { game, heard } = start(HILL.replace('7C', 'KC'));
+    // The 9 of spades: covered by the 8 and the king, no source at all.
+    const place = planOf(patience.places, { ...VIEW, wide: false }).places[0];
+    game.input({ type: 'pointer', phase: 'down', x: place.x + 24, y: place.y + 6 });
+    game.input({ type: 'pointer', phase: 'move', x: place.x + 24, y: place.y + 90 });
+    game.input({ type: 'pointer', phase: 'up', x: place.x + 24, y: place.y + 90 });
+    expect(heard.map(([name]) => name)).not.toContain('error');
+    expect(game.status.value).toBe(texts.start);
+  });
+
+  it('frames a chosen card otherwise than a refused one in 2D', () => {
+    const rectsOf = (game: ReturnType<typeof start>['game']) => {
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      return r.calls.filter(({ method }) => method === 'rect').map(({ args }) => args);
+    };
+    const refusedGame = start(HILL.replace('7C', 'KC')).game;
+    tap(refusedGame, 129, 88);
+    advance(refusedGame, 1);
+    const refused = rectsOf(refusedGame).filter((args) => (args[5] as { stroke?: number })?.stroke === 1.6 && sameColor(args[4] as readonly number[], ALARM));
+    expect(refused).toHaveLength(1);
+    // A finger down on the 7 of clubs holds it: the frame of the cards about to move.
+    const { game } = start(HILL);
+    game.input({ type: 'pointer', phase: 'down', x: 129, y: 88 });
+    const chosen = rectsOf(game).filter((args) => args[0] === 105 && (args[5] as { stroke?: number })?.stroke === 3.5);
+    expect(chosen).toHaveLength(1);
+    expect(chosen[0][4]).toEqual(hex(0x45b8f0));
+    // Thinner, inset from the edge, in the colour of an error: not the frame of a chosen card.
+    expect(refused[0][2]).toBe((chosen[0][2] as number) - 5);
+    expect(refused[0][0]).toBe(107.5);
+  });
+
+  it('keeps a covered refused card shaded in 3D, framed thin until the next press', () => {
+    const game = createPatience(patience, { ...createTestContext({ seed: 1, options: { vue: '3d', niveau: 'facile' } }), prepared: HILL, did: () => {} });
+    advance(game, 2);
+    const counts = () => {
+      const meshes = new RecordingRenderer3D(VIEW).record(game).shapes('mesh');
+      const of = (color: readonly number[]) => meshes.filter(({ color: seen }) => sameColor(seen, color)).length;
+      return { open: of(PAPER), shaded: of(SHADED), alarm: meshes.filter(({ color: seen }) => sameColor(seen, ALARM)).length };
+    };
+    const before = counts();
+    expect(before.shaded).toBeGreaterThan(0);
+    // The 9 of spades lies under the 8 and the 7: tap the strip that is seen of it.
+    const frame = game.solid.frame(0);
+    tap(game, frame.x + frame.width / 2, frame.y + RING + 6);
+    expect(game.status.value).toBe(shared.covered);
+    const refused = counts();
+    expect(refused.open).toBe(before.open);
+    expect(refused.shaded).toBe(before.shaded);
+    expect(refused.alarm).toBeGreaterThan(0);
+    const stock = game.solid.frame(STOCK);
+    tap(game, stock.x + stock.width / 2, stock.y + stock.height / 2);
+    expect(counts().alarm).toBe(0);
+  });
+
+  it('draws a chosen card otherwise than a refused one in 3D', () => {
+    const MEANT = hex(0xf6e7c8);
+    const solid = (prepared: string) => {
+      const game = createPatience(patience, { ...createTestContext({ seed: 1, options: { vue: '3d', niveau: 'facile' } }), prepared, did: () => {} });
+      advance(game, 2);
+      return game;
+    };
+    const rings = (game: ReturnType<typeof solid>) => {
+      const meshes = new RecordingRenderer3D(VIEW).record(game).shapes('mesh');
+      return {
+        alarm: meshes.filter(({ color }) => sameColor(color, ALARM)),
+        strong: meshes.filter(({ color, scale }) => sameColor(color, MEANT) && scale[0] > 1.1),
+        rim: meshes.filter(({ color, scale }) => sameColor(color, MEANT) && scale[0] <= 1.1),
+      };
+    };
+    // A finger down on the 7 of clubs: chosen, lifted, ringed strong.
+    const chosenGame = solid(HILL);
+    const seven = chosenGame.solid.frame(3);
+    chosenGame.input({ type: 'pointer', phase: 'down', x: seven.x + seven.width / 2, y: seven.y + RING + 6 });
+    const chosen = rings(chosenGame);
+    expect(chosen.alarm).toHaveLength(0);
+    expect(chosen.strong.length).toBeGreaterThan(0);
+    // The king that has nowhere to go: a thin ring of error, close in, never the strong one.
+    const refusedGame = solid(HILL.replace('7C', 'KC'));
+    const king = refusedGame.solid.frame(2);
+    tap(refusedGame, king.x + king.width / 2, king.y + king.height / 2);
+    const refused = rings(refusedGame);
+    expect(refused.alarm.length).toBeGreaterThan(0);
+    expect(refused.alarm.every(({ scale }) => scale[0] < 1.1)).toBe(true);
+    expect(refused.strong).toHaveLength(0);
+    expect(refused.rim.length).toBeGreaterThan(0);
   });
 
   it('says what a card needs, and shows the two values on the easy level only', () => {

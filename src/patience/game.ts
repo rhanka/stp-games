@@ -520,8 +520,6 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     if (button) {
       if (buttonAt(plan, x, y, middle() !== null) === button) pressButton(button);
     }
-    // A swipe that starts on a card nothing can take has nowhere to go either: it answers like a tap on it.
-    else if (spot && !pairs && !source && spot.pile !== stock && spot.index >= 0) tapSpot(spot, source);
     else if (Math.hypot(x - current.startX, y - current.startY) <= TAP_SLOP && spot) tapSpot(spot, source);
   }
   function tapSpot({ pile, index }: Spot, source: Gesture['source']): void {
@@ -743,9 +741,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       targets = pairs ? gesture.targets.filter((to) => to === gesture!.aimed) : gesture.targets;
       aimed = gesture.aimed;
     }
-    if (picked.length === 0 && refused) picked = refused;
     return {
-      state, placements, flights, lifted: liftedCards(), picked, targets, aimed,
+      state, placements, flights, lifted: liftedCards(), picked, targets, aimed, refused: refused ?? [],
       stockAimed: (gesture?.spot?.pile === stock && stock >= 0) || hint === 'stock', cursor: sceneCursor(), shake, buttons: buttons(), won, time, row: row(), level,
     };
   }

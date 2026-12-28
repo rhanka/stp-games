@@ -56,6 +56,8 @@ export interface Scene {
   lifted: { cards: readonly Card[]; x: number; y: number; step: number } | null;
   /** Cards about to move, and the piles where they can go. */
   picked: readonly Card[];
+  /** Cards refused at the last press: framed thin and inside their edge until the next one. Never picked, lifted or free. */
+  refused: readonly Card[];
   targets: readonly number[];
   aimed: number | null;
   stockAimed: boolean;
@@ -157,13 +159,14 @@ function drawLandings(r: Renderer, places: readonly Place[], { state, targets, a
   }
 }
 
-/** Outlines by card. Later rules win: a target, then the cursor, then the cards about to move. */
-function framesOf(r: Renderer, { state, picked, targets, aimed, cursor }: Scene): Map<Card, Frame> {
+/** Outlines by card. Later rules win: a target, then a refused card, then the cursor, then the cards about to move. */
+function framesOf(r: Renderer, { state, picked, refused, targets, aimed, cursor }: Scene): Map<Card, Frame> {
   const frames = new Map<Card, Frame>();
   for (const target of targets) {
     const card = topOf(state, target);
     if (card !== undefined) frames.set(card, frameOf(r, target === aimed ? 4 : 2.5));
   }
+  for (const card of refused) if (!picked.includes(card)) frames.set(card, { color: woodsOf(r.theme).alarm, width: 1.6, inset: 2.5 });
   for (const card of cursor?.cards ?? []) frames.set(card, { color: woodsOf(r.theme).ivory.mark, width: 3 });
   for (const card of picked) frames.set(card, frameOf(r, 3.5));
   return frames;
@@ -216,7 +219,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   for (const { card, pile, x, y, faceUp, hiddenBy, above, strip, dim, side } of placements) {
     if (pile === look.stock || away.has(card) || (hiddenBy !== undefined && !away.has(hiddenBy))) continue;
     if (!faceUp) {
-      drawBack(r, x, y, null, look.back);
+      drawBack(r, x, y, frames.get(card) ?? null, look.back);
       continue;
     }
     const covered = above.some((other) => !away.has(other));

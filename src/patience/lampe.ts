@@ -4,7 +4,7 @@ import type { Renderer3D } from '../gl3d/types';
 import type { Suit } from './cards';
 import type { Mark } from './figures';
 import {
-  drawAgainSign, drawBlank, drawCloth, drawHidden, drawInk, drawMark, drawOpen, drawPack, drawPlace, drawPlaceMark, drawShade, drawShaded, drawSlate, drawTurning, REAL_SHAPE, underLamp,
+  drawAgainSign, drawBlank, drawCloth, drawHidden, drawInk, drawMark, drawOpen, drawPack, drawPlace, drawPlaceMark, drawRefused, drawShade, drawShaded, drawSlate, drawTurning, REAL_SHAPE, underLamp,
 } from './realCards3d';
 import { LIGHTS } from './salon';
 import type { Skin } from './view3d';
@@ -19,6 +19,7 @@ export const LAMP = {
   margin: { x: -14, y: -22 },
   models: { blank: drawBlank, hidden: drawHidden, open: drawOpen, shaded: drawShaded, turning: drawTurning },
   mark: drawMark,
+  refuse: drawRefused,
   again: drawAgainSign,
   /** On the table, under a card. */
   under(r3: Renderer3D, { x, y, z, spin }: Readonly<CardPose>): void {

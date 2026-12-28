@@ -31,10 +31,13 @@ export const inkOf = (theme: Theme, card: Card): Color => (isRed(card) ? RED : w
 export interface Frame {
   color: Color;
   width: number;
+  /** Inside the card edge instead of on it: a refused card. */
+  inset?: number;
 }
 
 function outline(r: Renderer, x: number, y: number, width: number, frame: Frame | null, color: Color): void {
-  r.rect(x, y, width, CARD.height, frame?.color ?? color, { radius: RADIUS, stroke: frame?.width ?? 1.2 });
+  const inset = frame?.inset ?? 0;
+  r.rect(x + inset, y + inset, width - 2 * inset, CARD.height - 2 * inset, frame?.color ?? color, { radius: Math.max(1, RADIUS - inset), stroke: frame?.width ?? 1.2 });
 }
 
 export interface FaceOptions {

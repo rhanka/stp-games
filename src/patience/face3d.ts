@@ -148,9 +148,11 @@ export function drawInk(r3: Renderer3D, card: Card, part: Part, size = 1): void 
   r3.pop();
 }
 
-/** Around a place or a card: an outline just outside it, `size` times as large. */
-const ringPrint = kept((_: null) => prints(null, LETTERS, 48, 1, (pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 6, stroke: 2.6 })));
-export const drawRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(null), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
+/** Around a place or a card: an outline just outside it, `size` times as large, `stroke` thick. */
+const ringPrint = kept((stroke: number) => prints(null, LETTERS, 48, 1, (pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 6, stroke })));
+export const drawRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(2.6), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
+/** The same, half as thick: around a refused card. */
+export const drawThinRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(1.3), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
 
 /** What an empty place is for. Part of a model: it is made once. */
 export const drawSign = (r3: Renderer3D, mark: Mark, color: Color): void => lay(r3, prints(null, LETTERS, 48, 1, (pen) => mark(pen, 0, 0, color)), 0, 0, 1, null);
