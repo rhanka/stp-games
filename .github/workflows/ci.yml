@@ -86,6 +86,9 @@ jobs:
       - run: npm ci
       - run: npm run types
       - run: npm run build
+      - name: Check publishable file types
+        if: github.event_name == 'pull_request'
+        run: node --test scripts/deploy/publisher/tests/content-types.test.mjs
       - name: Check saved-data storage coverage
         if: github.event_name == 'pull_request'
         run: node --test --test-name-pattern='storage writes in src' scripts/deploy/test-deploy.mjs

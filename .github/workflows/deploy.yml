@@ -81,7 +81,7 @@ jobs:
           {
             node scripts/deploy/publish.mjs environment-protection
             bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
-            node --test scripts/deploy/test-deploy.mjs "$DEPLOY_TOOLS/publisher/tests/github-read.test.mjs"
+            node --test --test-concurrency=2 scripts/deploy/test-deploy.mjs scripts/deploy/publisher/tests/github-read.test.mjs scripts/deploy/publisher/tests/publish.test.mjs
             node scripts/deploy/check.mjs prepare deploy-inputs
             node scripts/deploy/publish.mjs production-dry-run deploy-inputs
             direction=$(jq -er .direction deploy-inputs/plan.json)
@@ -180,7 +180,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - name: Install the pinned publisher and cosign
+      - name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
@@ -276,7 +276,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/deploy/publish.mjs environment-protection
-      - name: Install the pinned publisher and cosign
+      - name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"

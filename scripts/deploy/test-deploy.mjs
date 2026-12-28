@@ -4,11 +4,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import {
   buildCommit, checkPublicationSite, deploymentDirection, loadPolicy, productionUrl, registeredSite, requireAgreement, selectVersions,
 } from './decision.mjs';
-import { releaseProvenance, sha256, toolsDir } from './releases.mjs';
+import { releaseProvenance, sha256 } from './releases.mjs';
 import * as releases from './releases.mjs';
 import * as decision from './decision.mjs';
 import * as publication from './publish.mjs';
@@ -45,14 +44,14 @@ test('a saved-data agreement must cover the exact versions and every protected p
   }
 });
 
-test('both environments use their exact ten-field registry entry', async () => {
+test('both environments use their exact registry entry', async () => {
   const publisher = await releases.loadPublisher();
   const sites = releases.loadPublisherSites(publisher);
   const [production, preproduction] = ['games-production', 'games-preprod'].map((name) => registeredSite(sites, name));
   for (const site of [production, preproduction]) {
     assert.equal(site, sites.find(({ app }) => app === site.app));
     assert.deepEqual(Object.keys(site).sort(), ['app', 'archivePattern', 'folder', 'host', 'maxArchiveBytes', 'maxFiles',
-      'maxTotalBytes', 'oidcIssuer', 'repository', 'workflowIdentity']);
+      'maxTotalBytes', 'oidcIssuer', 'readAccess', 'repository', 'workflowIdentity', 'writeAccess']);
     assert.ok(Object.values(site).every((value) => value !== undefined));
   }
   assert.equal(production.app, 'stp-games');
@@ -345,10 +344,8 @@ test('provenance binds the file to the matching release ref, run, source commit 
   assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', commit), null);
 });
 
-test('the pinned publisher can return only under its own previous-release and signing-time rules', async () => {
-  const path = join(toolsDir(), 'publisher/release-check/check.mjs');
-  assert.equal(sha256(readFileSync(path)), '7986c3104b5ff0cdd896eba98cf0b4963bbc11e9345900e585e1af70d422f73d');
-  const { isReturn, mustFollow } = await import(pathToFileURL(path));
+test('the publisher can return only under its own previous-release and signing-time rules', async () => {
+  const { isReturn, mustFollow } = await import('./publisher/release-check/check.mjs');
   const online = { digest: 'online', time: 5_000, until: 10_000 };
   const former = { digest: 'former', time: 4_000 };
   assert.equal(isReturn('former', online, former, 0, 9_999), true);

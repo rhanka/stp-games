@@ -2,15 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { buildCommit, productionUrl, registeredSite, releaseWorkflow, repository, versionOf } from './decision.mjs';
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const toolsDir = () => resolve(process.env.DEPLOY_TOOLS || '.h2a/deploy-work/tools');
-export const loadPublisher = () => import(pathToFileURL(join(toolsDir(), 'publisher/scripts/publish.mjs')));
-export const loadPublisherSites = (publisher) => publisher.loadSites(join(toolsDir(), 'publisher/sites.json'));
+export const loadPublisher = () => import('./publisher/scripts/publish.mjs');
+export const loadPublisherSites = (publisher) => publisher.loadSites(fileURLToPath(new URL('./publisher/sites.json', import.meta.url)));
 export const cosignBin = () => join(toolsDir(), 'cosign');
 
 const origin = `https://github.com/${repository}`;
