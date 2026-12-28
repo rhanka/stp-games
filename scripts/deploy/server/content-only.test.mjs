@@ -1,82 +1,70 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkApproval } from './approval.mjs';
-import { release } from './release.mjs';
+import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 
-// The merged-today case: no cluster account is configured for either
-// tier, GitHub still allows administrator bypass, and releases must go
-// out exactly as with main 38f16ce0 — preproduction, then production
-// after the owner's approval, and a return straight to production.
-const one = '1'.repeat(64);
-const two = '2'.repeat(64);
+// Without a cluster account for a tier, the workflow must run the steps,
+// scripts and inputs of main 38f16ce0 for that tier word for word, and no
+// script of scripts/deploy/server may start. The server steps sit behind
+// the one condition on env.GAMES_KUBE_CONFIG_DATA in deploy.yml.
+const mainWorkflow = () => loadYaml(execFileSync('git',
+  ['show', '38f16ce0:.github/workflows/deploy.yml'], { encoding: 'utf8' }))[0];
+const currentWorkflow = () => loadYaml(readFileSync('.github/workflows/deploy.yml', 'utf8'))[0];
 
-test('no cluster secret: preproduction, production after approval, then a return', async () => {
-  const events = [];
-  const planFor = (direction, content) => ({
-    scope: 'both', direction, content, manifest: '3'.repeat(64), server: '4'.repeat(64),
-  });
-  const tier = (name, overrides = {}) => ({
-    api: null, tier: name,
-    verifyImage: async () => { throw new Error('cluster proof without a cluster'); },
-    publish: async ({ bootstrap }) => {
-      assert.equal(bootstrap, false);
-      events.push('publish ' + name);
-    },
-    check: async () => events.push('check ' + name),
-    print: message => events.push('log ' + message),
-    ...overrides,
-  });
+function scriptsOf(run = '') {
+  const scripts = [];
+  for (const line of run.split('\n')) {
+    for (const match of line.matchAll(/(?:node|bash)\s+((?:--test\s+)?(?:--test-concurrency=\S+\s+)?scripts\/[^\s|;&\\]+(?:\s+[^\s|;&\\]+)*)/g)) {
+      scripts.push(match[1].trim().replace(/\s+/g, ' '));
+    }
+  }
+  return scripts;
+}
+const stepView = step => ({
+  id: step.name ?? step.uses,
+  uses: step.uses ?? null,
+  with: step.with ?? null,
+  env: step.env ?? null,
+  scripts: scriptsOf(step.run),
+});
+function included(step, account) {
+  if (step.if === undefined || String(step.if).includes('always()') ||
+    String(step.if).includes('workflow_dispatch')) return true;
+  if (String(step.if).includes("GAMES_KUBE_CONFIG_DATA != ''")) return account;
+  if (String(step.if).includes("GAMES_KUBE_CONFIG_DATA == ''")) return !account;
+  assert.fail('Unexpected step condition in deploy.yml: ' + step.if);
+}
+function jobsFor(workflow, direction, account) {
+  const names = direction === 'update'
+    ? ['prepare', 'check', 'preprod', 'preprod-browser', 'production']
+    : ['prepare', 'check', 'production'];
+  return Object.fromEntries(names.map(name => [name,
+    workflow.jobs[name].steps.filter(step => included(step, account)).map(stepView)]));
+}
 
-  // A server-only release cannot be honoured without a cluster account.
-  await assert.rejects(
-    release(tier('preproduction', { plan: { ...planFor('update', two), scope: 'server' } })),
-    /requires a cluster account/);
-  assert.deepEqual(events.filter(e => e.startsWith('publish')), []);
-  events.length = 0;
-
-  // 1. Preproduction publishes its content only and writes its proof.
-  const proof = await release(tier('preproduction', { plan: planFor('update', two) }));
-  assert.match(proof, /^[a-f0-9]{64}$/);
-
-  // 2. Production: the owner's approval of this run is the only gate
-  //    besides the preproduction proof. Administrator bypass is still
-  //    enabled today, so it is only a warning without a cluster account.
-  const owner = { login: 'owner', type: 'User' };
-  const env = {
-    id: 1, name: 'games-production', can_admins_bypass: true,
-    protection_rules: [{ type: 'required_reviewers', reviewers: [{ type: 'User', reviewer: owner }] }],
-    deployment_branch_policy: { custom_branch_policies: true },
-  };
-  const get = path => path.endsWith('/approvals')
-    ? [{ environments: [env], state: 'approved', user: owner }]
-    : path.endsWith('/deployment-branch-policies')
-      ? { total_count: 1, branch_policies: [{ type: 'branch', name: 'main' }] }
-      : env;
-  const warnings = [];
-  checkApproval(get, 'games-production', 'owner', true, '123', { warn: m => warnings.push(m) });
-  assert.equal(warnings.length, 1);
-  assert.ok(warnings[0].includes('administrators to bypass'));
-
-  await assert.rejects(
-    release(tier('production', { plan: planFor('update', two), preprodProof: '0'.repeat(64) })),
-    /preproduction token/);
-  assert.equal(await release(tier('production',
-    { plan: planFor('update', two), preprodProof: proof })), proof);
-
-  // 3. A return skips preproduction (as on main) and goes straight to
-  //    production, still after the environment's owner approval above.
-  await release(tier('production', { plan: planFor('return', one), direction: 'return' }));
-
-  assert.deepEqual(events.filter(e => e.startsWith('publish ')), [
-    'publish preproduction', 'publish production', 'publish production',
-  ]);
-  assert.ok(events.some(e => e.includes('server is not touched')));
+test('without a cluster account the steps, scripts and inputs equal main 38f16ce0', () => {
+  const main = mainWorkflow();
+  const current = currentWorkflow();
+  for (const direction of ['update', 'same', 'return']) {
+    assert.deepEqual(jobsFor(current, direction, false), jobsFor(main, direction, false),
+      direction + ' content-only path differs from main 38f16ce0');
+  }
+  // No server script starts on the content-only path, in any job.
+  const contentScripts = Object.values(jobsFor(current, 'update', false))
+    .flat().flatMap(step => step.scripts);
+  assert.ok(contentScripts.every(script => !script.includes('scripts/deploy/server/')));
+  // With an account the same condition admits the server scripts.
+  const serverScripts = Object.values(jobsFor(current, 'update', true))
+    .flat().flatMap(step => step.scripts);
+  for (const expected of ['scripts/deploy/server/approval.mjs', 'scripts/deploy/server/render.mjs',
+    'scripts/deploy/server/run.sh']) {
+    assert.ok(serverScripts.some(script => script.startsWith(expected)), expected + ' behind the condition');
+  }
 });
 
-test('run.sh without a cluster secret delegates without a kubeconfig, with one it decodes it', () => {
+test('run.sh refuses without a cluster account and decodes the kubeconfig with one', () => {
   mkdirSync('tmp', { recursive: true });
   const root = mkdtempSync(join('tmp', 'games-content-only-'));
   try {
@@ -102,14 +90,13 @@ test('run.sh without a cluster secret delegates without a kubeconfig, with one i
       });
 
     const empty = run('');
-    assert.equal(empty.status, 0, empty.stderr);
-    let seen = readFileSync(log, 'utf8');
-    assert.ok(seen.includes('scripts/deploy/server/release.mjs preproduction deploy-inputs'));
-    assert.ok(seen.includes('KUBECONFIG=<unset>'));
+    assert.equal(empty.status, 1);
+    assert.ok(empty.stderr.includes('needs a cluster account'), empty.stderr);
 
     const configured = run(Buffer.from('fake-kubeconfig').toString('base64'));
     assert.equal(configured.status, 0, configured.stderr);
-    seen = readFileSync(log, 'utf8');
+    const seen = readFileSync(log, 'utf8');
+    assert.ok(seen.includes('scripts/deploy/server/release.mjs preproduction deploy-inputs'));
     assert.ok(seen.includes('config-content:fake-kubeconfig'));
   } finally {
     rmSync(root, { recursive: true, force: true });

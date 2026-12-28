@@ -115,20 +115,6 @@ export async function release({
   pause = sleep, now = Date.now, print = console.log, lock = {}, runFinished = githubRunFinished, legacy = null,
   direction = plan.direction, preprodProof,
 }) {
-  if (!api) {
-    // No cluster account for this tier: publish the content only, exactly
-    // as the tool on main does, and never touch the server.
-    need(site[tier], 'Unknown server tier.');
-    print('No cluster account configured. The server is not touched; publishing content only.');
-    need(plan.scope !== 'server',
-      'A server-only release requires a cluster account. The server is not touched.');
-    if (tier === 'production' && direction !== 'return') {
-      need(preprodProof === planToken(plan), 'Missing matching preproduction token.');
-    }
-    await publish({ bootstrap: false, before: null });
-    await check();
-    return planToken(plan);
-  }
   validatePlan(plan);
   const { namespace, bootstrap: mayBootstrap } = site[tier];
   const { from, revision, baseline, desired, before, pairedReturn } = plan[tier];
@@ -485,7 +471,7 @@ async function main() {
     writeFileSync(process.env.GITHUB_OUTPUT, 'proof=' + planToken(plan) + '\n', { flag: 'a' });
     return;
   }
-  const api = KUBECONFIG ? await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER }) : null;
+  const api = await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER });
   const proof = await release({
     api, plan, tier, served, baselineCheck, pointer, direction: content.direction, preprodProof: PREPROD_PROOF,
     legacy: tier === 'production' ? legacy : null,
