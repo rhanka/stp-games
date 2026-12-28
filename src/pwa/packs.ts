@@ -182,8 +182,8 @@ export function findScene(bundle: Bundle): string[] {
 export const findCities = (bundle: Bundle): string[] =>
   Object.keys(bundle).filter((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/cities/city.ts')));
 
-/** The chunk of src/ergo/ergo.ts, loaded only when the address asks for it. The browser test of the debugger looks for the same name. */
-export const DEBUGGER = /^assets\/ergo-[^/]*\.js$/;
+/** Debug chunks are loaded only when the address asks for them. */
+export const DEBUGGER = /^assets\/(?:ergo|profileSpaces)-[^/]*\.js$/;
 
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;

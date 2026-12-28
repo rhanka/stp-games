@@ -25,3 +25,5 @@ export const [account, loadAccount] = script(() => import('./account/AccountOpin
 
 /** The win bar of a level ladder, kept with the app beside the rest of the shell. */
 export const [winBar, loadWinBar] = script(() => import('./LevelWinBar'));
+
+export const [imageControls, loadImageControls] = script(() => import('./imageControls'));

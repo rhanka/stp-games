@@ -1,7 +1,8 @@
 // What the player chose for the sound. It stays on this device: one versioned entry, no network.
+import { deviceKey, localStore } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 
-export const STORAGE_KEY = 'stp-games.sound';
+export const STORAGE_KEY = deviceKey('sound');
 const VERSION = 1;
 
 /**
@@ -110,7 +111,7 @@ export function createSettings(storage: () => Storage): SettingsStore {
   };
 }
 
-export const settings = createSettings(() => window.localStorage);
+export const settings = createSettings(localStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

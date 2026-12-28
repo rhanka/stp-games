@@ -2,6 +2,7 @@
  * What a player has done in one game of the family: the grids of the path, those of the days, and the one left in the middle. One versioned entry
  * for each game, on this device only. Without a storage, or for a picture and a tutorial, it lasts as long as the page.
  */
+import { type GridEntry, profileKey, type StorageEntries } from '../core/storage';
 import { LEVELS, type Level } from './logic';
 
 const VERSION = 1;
@@ -74,9 +75,9 @@ export interface Progress {
   leave(left: Left | null): void;
 }
 
-export function createProgress(id: string, storage: (() => Storage) | null, now: () => number): Progress {
-  const key = `stp-games.${id}`;
-  const attempt = <T>(use: (storage: Storage) => T): T | null => {
+export function createProgress(id: GridEntry, storage: (() => StorageEntries) | null, now: () => number): Progress {
+  const key = profileKey(id);
+  const attempt = <T>(use: (storage: StorageEntries) => T): T | null => {
     try {
       return storage ? use(storage()) : null;
     } catch {

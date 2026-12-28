@@ -1,3 +1,4 @@
+import { deviceKey, tabStore } from '../core/storage';
 import { signal } from '@preact/signals';
 
 /** A new version is downloaded, or already applied from another tab: this page is an old one until it is loaded again. */
@@ -25,7 +26,7 @@ export async function insist<T>(load: () => Promise<T>): Promise<T> {
 /** Time between two looks for a new version, in milliseconds. */
 export const LOOK_EVERY = 60_000;
 /** The version of the last automatic reload of this tab, kept by the tab only. */
-export const RELOADED_KEY = 'stp-games.reloaded';
+export const RELOADED_KEY = deviceKey('reloaded');
 const ANSWER_TIME = 5000;
 /** Time before the files of the older versions can go, in milliseconds: a tab that is only starting is not counted as open yet. */
 export const CLEAN_AFTER = 10_000;
@@ -171,7 +172,7 @@ async function versionOf(worker: ServiceWorker): Promise<string | null> {
 
 function canReloadFor(version: string): boolean {
   try {
-    return sessionStorage.getItem(RELOADED_KEY) !== version;
+    return tabStore().getItem(RELOADED_KEY) !== version;
   } catch {
     return false;
   }
@@ -180,9 +181,9 @@ function canReloadFor(version: string): boolean {
 /** False when the reload cannot be noted, hence could happen again and again. */
 function noteReload(version: string): boolean {
   try {
-    if (sessionStorage.getItem(RELOADED_KEY) === version) return false;
-    sessionStorage.setItem(RELOADED_KEY, version);
-    return sessionStorage.getItem(RELOADED_KEY) === version;
+    if (tabStore().getItem(RELOADED_KEY) === version) return false;
+    tabStore().setItem(RELOADED_KEY, version);
+    return tabStore().getItem(RELOADED_KEY) === version;
   } catch {
     return false;
   }
@@ -191,7 +192,7 @@ function noteReload(version: string): boolean {
 /** The reload did not take place: this version can make another attempt. */
 function forgetReload() {
   try {
-    sessionStorage.removeItem(RELOADED_KEY);
+    tabStore().removeItem(RELOADED_KEY);
   } catch {
     // Without storage, no reload was noted.
   }

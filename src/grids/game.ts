@@ -2,6 +2,7 @@
  * One grid of the family, from its opening to its last cell: touch, keys, undo, hint, path, both views. What the cells are, how they are
  * drawn and which deductions they allow come from the game: see `GridGame`.
  */
+import { type GridEntry, profileStore } from '../core/storage';
 import { computed, signal } from '@preact/signals';
 import type { Action, Chapter, GameContext, GameCover, GameInstance, GameMeta, GameModule, GameShape, GameView, InputEvent, Outcome, Rect, TutorialStep } from '../core/contract';
 import type { Words } from '../core/words';
@@ -67,7 +68,7 @@ export interface GridTexts {
 }
 
 export interface GridGame<P extends Puzzle> {
-  readonly id: string;
+  readonly id: GridEntry;
   readonly texts: GridTexts;
   readonly meta: Pick<GameMeta, 'energy' | 'educational'>;
   readonly tutorial: TutorialStep[];
@@ -181,7 +182,7 @@ export class GridRound<P extends Puzzle> implements GameInstance {
     this.ctx = ctx;
     // A picture of the catalogue and a test have no sound; a tutorial has steps. None of them is a round of the player.
     this.keeps = ctx.sound !== undefined && ctx.did === undefined && ctx.prepared === undefined;
-    this.journey = createProgress(game.id, this.keeps ? () => window.localStorage : null, () => today.now().getTime());
+    this.journey = createProgress(game.id, this.keeps ? profileStore : null, () => today.now().getTime());
     const [text, values] = ctx.prepared?.split('|') ?? [];
     this.spot = text ? { ...this.firstPlace(), text } : this.firstPlace();
     this.setUp();

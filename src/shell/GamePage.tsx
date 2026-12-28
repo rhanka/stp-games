@@ -10,9 +10,8 @@ import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
-import { ImageSetting } from './ImageSetting';
 import { learning } from './learning/store';
-import { exhibit, hasRecordedVoice, recordedVoice, winBar } from './loadRest';
+import { exhibit, hasRecordedVoice, imageControls, recordedVoice, winBar } from './loadRest';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
 import { closureOf } from './limits/closure';
@@ -250,6 +249,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const submit = fresh ? texts.fromStart : round ? texts.resume : texts.play;
   const resumeIcon = <span class="g-resume"><Icon name="pause" /><Icon name="play" /></span>;
   const hasSettings = settingsRows.length > 0 || isHeardIn(meta) || module.scene !== undefined;
+  const ImageSetting = imageControls.value?.ImageSetting;
   const won = path && levels?.wonSet(module, kept);
   const choose = (option: GameOption | null) => ({
     value: option ? options[option.id] : '',
@@ -315,7 +315,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {settingsRows.map((option) => (
               <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
             ))}
-            {module.scene && <ImageSetting game={meta.id} />}
+            {module.scene && ImageSetting && <ImageSetting game={meta.id} />}
             {isHeardIn(meta) && <SoundChoice music={worldOf(meta) !== undefined} voice={module.voice !== undefined} recordings={hasRecordedVoice(meta.id)} />}
           </section>
         )}

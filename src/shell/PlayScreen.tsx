@@ -10,6 +10,7 @@ import { EndPanel } from './EndPanel';
 import { GameCanvas } from './GameCanvas';
 import { placeOf } from './look';
 import { RoundNotice } from './learning/MinutesText';
+import { imageControls } from './loadRest';
 import { useLateNews } from './loading/HeldView';
 import { createRoundMessage, type RoundMessage, toldBy } from './message';
 import { expireNews, viewNews } from './openView';
@@ -19,7 +20,6 @@ import { texts } from './roundTexts';
 import type { Rank } from './startPlan';
 import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
-import { ViewControls } from './ViewControls';
 import { ListenButton, VoicePaper } from './voice/VoiceControls';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
@@ -43,6 +43,7 @@ interface PlayScreenProps {
 export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const Panel = game.panel;
+  const ViewControls = imageControls.value?.ViewControls;
   const told = !!voice?.paper.value;
   // The message waits behind the paper.
   const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
@@ -107,7 +108,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         <GameCanvas
           meta={meta}
           session={session}
-          controls={game.view && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
+          controls={game.view && ViewControls && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
           onTouch={() => told || message.close()}
           filled={Panel !== undefined}
           message={Panel ? undefined : (

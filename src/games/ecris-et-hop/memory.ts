@@ -1,5 +1,6 @@
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 /** Which stories the player has seen: one small entry of this device, `{ "seen": ["mur", …] }`, the last one at the end. Without it, all are new. */
-export const KEY = 'stp-games.ecris-et-hop';
+export const KEY = profileKey('ecris-et-hop');
 /** Stories of a round. */
 export const ROUND = 6;
 
@@ -28,7 +29,7 @@ export interface Memory {
   add(id: string, all: readonly string[]): void;
 }
 /** `storage` is a function because reading `localStorage` can throw. Without it, every story is new each time. */
-export function createMemory(storage: () => Storage): Memory {
+export function createMemory(storage: () => StorageEntries): Memory {
   let asked: { readonly key: number; readonly seen: readonly string[] } | null = null;
   const read = () => {
     try {
@@ -49,4 +50,4 @@ export function createMemory(storage: () => Storage): Memory {
     },
   };
 }
-export const memory = createMemory(() => window.localStorage);
+export const memory = createMemory(profileStore);

@@ -111,7 +111,7 @@ function parseAmount(name: Amount, value: unknown): number | null {
   return CHOICES[name].find((choice) => choice === value) ?? LIMIT_DEFAULTS.settings[name];
 }
 
-function parseGame(value: unknown): GameChoice {
+export function parseGame(value: unknown): GameChoice {
   const { energy, perDay } = record(value);
   const level = ENERGIES.find((known) => known === energy);
   const minutes = perDay === null ? null : DAILY.find((choice) => choice === perDay);
@@ -158,11 +158,6 @@ export function parseLimits(value: unknown): LimitState {
   };
 }
 
-/** The ready choice that has exactly these amounts, or null for amounts chosen one by one. */
-export const presetOf = (amounts: Amounts): Preset | null =>
-  (Object.keys(PRESETS) as Preset[]).find((name) =>
-    Object.entries(PRESETS[name]).every(([amount, value]) => amounts[amount as Amount] === value)) ?? null;
-
 export const levelOf = ({ games }: LimitSettings, meta: CardMeta): Energy => games[meta.id]?.energy ?? energyOf(meta);
 
 /** Minutes a day for each game of this level, or null. */
@@ -176,16 +171,58 @@ export function gameLimit(settings: LimitSettings, meta: CardMeta): number | nul
   return own === undefined ? levelLimit(settings, levelOf(settings, meta)) : own;
 }
 
-/** Changes what was decided for one game. An undefined field goes back to the game or to its level. */
-export function chooseGame(settings: LimitSettings, id: string, part: GameChoice): LimitSettings {
-  const { [id]: before, ...others } = settings.games;
-  const choice = parseGame({ ...before, ...part });
-  return { ...settings, games: Object.keys(choice).length > 0 ? { ...others, [id]: choice } : others };
-}
-
 const plus = (times: Times, id: string, seconds: number): Times => (seconds > 0 ? { ...times, [id]: (times[id] ?? 0) + seconds } : times);
 const most = (a: Times, b: Times): Times =>
   Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => [id, Math.max(a[id] ?? 0, b[id] ?? 0)]));
+
+export const mergeTime = (total: number, fresh: number, seen?: number) =>
+  seen === undefined ? Math.max(total, fresh) : Math.min(DAY, total + Math.max(0, fresh - seen));
+
+function mergeDay(total: PlayDay, fresh: PlayDay, seen?: PlayDay): PlayDay {
+  const merge = (sum: Times, next: Times, old?: Times): Times => old ? Object.fromEntries(
+    [...new Set([...Object.keys(sum), ...Object.keys(next)])].map(id => [id, mergeTime(sum[id] ?? 0, next[id] ?? 0, old[id] ?? 0)]),
+  ) : most(sum, next);
+  return {
+    day: total.day,
+    used: merge(total.used, fresh.used, seen?.used), given: merge(total.given, fresh.given, seen?.given),
+    very: mergeTime(total.very, fresh.very, seen?.very),
+  };
+}
+
+function playDays({ today, later, past }: LimitState) {
+  const days = new Map<string, PlayDay>();
+  for (const entry of [today, ...later, ...past]) {
+    if (!entry.day) continue;
+    const previous = days.get(entry.day);
+    days.set(entry.day, previous ? mergeDay(previous, entry) : entry);
+  }
+  return days;
+}
+
+/** An older release adds to the original space. Only its growth since the last sample is new play. */
+export function mergePlayDays(state: LimitState, other: LimitState, seen?: LimitState): LimitState {
+  const days = playDays(state);
+  const original = seen && playDays(seen);
+  for (const [day, fresh] of playDays(other)) {
+    const total = days.get(day) ?? emptyDay(day);
+    days.set(day, mergeDay(total, fresh, original && (original.get(day) ?? emptyDay(day))));
+  }
+  const today = state.today.day || other.today.day;
+  const ordered = inOrder([...days.values()]);
+  return {
+    ...state,
+    today: days.get(today) ?? state.today,
+    later: ordered.filter(day => day.day > today).slice(0, MAX_LATER),
+    past: ordered.filter(day => day.day < today).slice(-MAX_PAST),
+  };
+}
+
+export function stricterGo(settings: LimitSettings, a: Go, b: Go): Go {
+  const [older, newer] = a.at > b.at ? [b, a] : [a, b];
+  if (newer.at - older.at >= settings.rest * MINUTE * 1000) return newer;
+  const limit = (go: Go) => goLimit(settings, go.level) ?? Infinity;
+  return { ...newer, seconds: Math.max(a.seconds, b.seconds), level: limit(older) < limit(newer) ? older.level : newer.level };
+}
 
 /** Moves to the present day, by the rules of the educational mode: what was used stays counted when the clock goes back. */
 export function onDay(state: LimitState, now: number): LimitState {
@@ -308,27 +345,3 @@ export function quietNow(state: LimitState, gift: number, now: number): { reason
 const LONG = 30;
 export const isLong = (state: LimitState, now: number) =>
   state.settings.on && !isRested(state, state.long, now) && state.long.seconds >= LONG * MINUTE;
-
-export interface DayView {
-  /** Noon of that day, in milliseconds. */
-  readonly time: number;
-  readonly total: number;
-  /** Seconds by game, the most played first. */
-  readonly games: readonly (readonly [string, number])[];
-}
-
-const playedOn = ({ used, given }: PlayDay) => Object.entries(given).reduce((times, [id, seconds]) => plus(times, id, seconds), used);
-
-/** Seconds played today by game, with the gifts. */
-export const playedToday = (state: LimitState, now: number): Times => playedOn(onDay(state, now).today);
-
-/** The last seven days, today first. */
-export function lastDays(state: LimitState, now: number): DayView[] {
-  const { today, past } = onDay(state, now);
-  return Array.from({ length: 7 }, (_, index) => {
-    const time = timeOf(now, 12 * 60, -index);
-    const found = [today, ...past].find(({ day }) => day === dayOf(time));
-    const games = Object.entries(found ? playedOn(found) : {}).filter(([, seconds]) => seconds > 0).sort(([, a], [, b]) => b - a);
-    return { time, games, total: games.reduce((sum, [, seconds]) => sum + seconds, 0) };
-  });
-}

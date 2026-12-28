@@ -17,6 +17,8 @@ const { PlayScreen } = await import('../PlayScreen');
 const { Shelf } = await import('../catalogue/Shelf');
 const { SearchView } = await import('../catalogue/SearchView');
 const { preferences } = await import('../catalogue/preferences');
+const { loadAccount } = await import('../loadRest');
+const { texts: accountTexts } = await import('../account/texts');
 
 const instance = () => ({
   status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null),
@@ -62,6 +64,21 @@ beforeEach(() => {
 afterEach(async () => {
   await show(null);
   vi.restoreAllMocks();
+});
+
+it('shows the account opinions panel in the default space when the service answers', async () => {
+  const location = window.location;
+  Object.assign(window, { location: { ...location, origin: 'https://games.example' } });
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }));
+  try {
+    await show(h(GameRating, { meta: game('with-account').meta }));
+    await act(async () => { await loadAccount(); });
+    expect(fetch).toHaveBeenCalledWith('/api/games/v1/me', expect.anything());
+    await vi.waitFor(() => expect(text()).toContain(accountTexts.sectionTitle));
+  } finally {
+    Object.assign(window, { location });
+  }
 });
 
 it('gives, changes and deletes a rating on the page of a game, each with an undo', async () => {

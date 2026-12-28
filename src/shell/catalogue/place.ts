@@ -1,8 +1,9 @@
+import { profileKey, profileTabStore } from '../../core/storage';
 import { useLayoutEffect } from 'preact/hooks';
 import { route } from '../router';
 import { educationalOnly, query } from './query';
 
-const PLACE_KEY = 'stp-games.place';
+const PLACE_KEY = profileKey('place');
 
 /** Where the player was on the first page: how far down, and how far along each shelf. Kept while the page is open. */
 const rows = new Map<string, number>();
@@ -35,7 +36,7 @@ export function keepPlace() {
   // Measured from the list: the notice above it is gone after the reload.
   const top = window.scrollY > 0 ? shelfTop() : undefined;
   try {
-    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ search: query.peek(), educational: educationalOnly.peek(), top, rows: [...rows] }));
+    profileTabStore().setItem(PLACE_KEY, JSON.stringify({ search: query.peek(), educational: educationalOnly.peek(), top, rows: [...rows] }));
   } catch {
     // Without storage, the catalogue starts from its top.
   }
@@ -44,8 +45,8 @@ export function keepPlace() {
 /** Brings the search and the filter back, once. Returns what brings the scroll back, to call when the catalogue is on screen. */
 export function takePlace(): () => void {
   try {
-    const place: unknown = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null');
-    sessionStorage.removeItem(PLACE_KEY);
+    const place: unknown = JSON.parse(profileTabStore().getItem(PLACE_KEY) ?? 'null');
+    profileTabStore().removeItem(PLACE_KEY);
     if (typeof place !== 'object' || place === null) return () => {};
     const { search, educational, top, rows: along } = place as Record<string, unknown>;
     if (typeof search === 'string') query.value = search;

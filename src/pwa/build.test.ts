@@ -19,7 +19,8 @@ const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } 
 
 type Output = Rolldown.RolldownOutput['output'][number];
 async function bundle(output: Rolldown.OutputOptions = {}, outDir?: string): Promise<Record<string, Output>> {
-  const result = await build({ logLevel: 'silent', build: { outDir, write: outDir !== undefined, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
+  // The worktree may share a read-only node_modules, where the bundled config would write a temporary file.
+  const result = await build({ configLoader: 'runner', logLevel: 'silent', build: { outDir, write: outDir !== undefined, rolldownOptions: { output } } }) as Rolldown.RolldownOutput;
   return Object.fromEntries(result.output.map((file) => [file.fileName, file]));
 }
 const plan = (files: Record<string, Output>) => files as unknown as Bundle;
@@ -73,6 +74,11 @@ it('gives each game a file of its own, within the limits, and none to the page',
     expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
     expect(modulesOf(rest).filter((id) => id.endsWith(name)), name).toHaveLength(1);
   }
+  const later = findLater(plan(files), packs);
+  for (const name of ['/src/shell/ImageSetting.tsx', '/src/shell/ViewControls.tsx']) {
+    expect(modulesOf([...core, ...rest]).filter((id) => id.endsWith(name)), name).toEqual([]);
+    expect(modulesOf(later).filter((id) => id.endsWith(name)), name).toHaveLength(1);
+  }
 
   // What the first page needs is in one file, beside the first scripts: src/shell/build/pageCode.ts.
   expect([...core].filter((path) => modulesOf([path]).some((id) => id.includes('/src/shell/') && id.endsWith('.tsx')))).toHaveLength(1);
@@ -85,7 +91,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   // The page of the settings is apart: in no game, and kept with the app, as all that the page asks for by itself. It holds its own screens, and nothing that a game or a limit needs.
   const parents = findParents(plan(files));
   expect(parents).not.toEqual([]);
-  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/Select.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx']);
+  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/Select.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx', 'shell/limits/reports.ts']);
   expect(parents.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
   expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(parents));
 
@@ -94,8 +100,9 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(recorded).toHaveLength(1);
   expect(recorded.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
 
-  // The ergonomics debugger is one file, in no list and no size.
-  expect(Object.keys(files).filter((path) => DEBUGGER.test(path))).toHaveLength(1);
+  // Each debugger is loaded on demand and absent from the default packs.
+  const debuggers = Object.keys(files).filter((path) => DEBUGGER.test(path));
+  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'profileSpaces']);
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.

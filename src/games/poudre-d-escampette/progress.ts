@@ -1,7 +1,8 @@
 /** What is kept on this device, in one versioned entry. Without storage, all still plays: only what is opened is forgotten. */
+import { profileKey, profileStore } from '../../core/storage';
 import type { HeroId, Level } from './rules';
 
-export const STORAGE_KEY = 'stp-games.poudre-d-escampette';
+export const STORAGE_KEY = profileKey('poudre-d-escampette');
 const VERSION = 1;
 
 export interface Saved {
@@ -48,14 +49,14 @@ export function read(text: string | null): Saved {
 
 export function load(): Saved {
   try {
-    return read(localStorage.getItem(STORAGE_KEY));
+    return read(profileStore().getItem(STORAGE_KEY));
   } catch {
     return nothing();
   }
 }
 export function save(saved: Saved): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...saved }));
+    profileStore().setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, ...saved }));
   } catch {
     // Full or refused: the round was played, that is what matters.
   }

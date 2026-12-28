@@ -5,7 +5,7 @@ import type { GameCard } from '../catalogue/card';
 import { keepBoxes } from '../../pwa/update';
 import { hasPart, loadGame, loadPart } from '../games';
 import { library } from '../library';
-import { hasRecordedVoice, loadExhibit, loadRecordedVoice, loadRest, loadWinBar } from '../loadRest';
+import { hasRecordedVoice, loadExhibit, loadImageControls, loadRecordedVoice, loadRest, loadWinBar } from '../loadRest';
 
 export type Opening =
   /** The player has to ask for it. When a download has failed, the state in the library says why. */
@@ -123,9 +123,12 @@ export function createOpenings(
 export const openings = createOpenings(library, async (card) => {
   // The page of a game, its round and its tutorial are among the files that it has just been given.
   const [module] = await Promise.all([loadGame(card), loadRest()]);
-  if (module.meta.showcase && module.createShowcase) await loadExhibit();
-  if (module.wonRungs) await loadWinBar();
-  if (hasRecordedVoice(module.meta.id)) await loadRecordedVoice().catch(() => undefined);
+  await Promise.all([
+    module.meta.showcase && module.createShowcase && loadExhibit(),
+    module.wonRungs && loadWinBar(),
+    module.scene && loadImageControls().catch(() => undefined), // without them the game still opens
+    hasRecordedVoice(module.meta.id) && loadRecordedVoice().catch(() => undefined),
+  ]);
   keepBoxes();
   return module;
 }, { has: hasPart, load: loadPart });

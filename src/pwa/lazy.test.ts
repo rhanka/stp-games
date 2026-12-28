@@ -15,7 +15,7 @@ it('loads files from sixteen places only, and from no game, no renderer and no s
     './outdated.ts', // the version of the site, once a page has not come: no round is under way
     '../start.ts', // the texts of the language, then the page: nothing is shown before
     '../shell/firstLoad.ts', // the files of a first page that has not come: nothing is shown yet
-    '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
+    '../main.tsx', // gives `fetch` to the library, and loads debuggers when the address asks for them
     '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the page of the settings when it is opened
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/catalogue/allCards.ts', // the cards beyond the first screen, right after it, or with the page when its first screen needs them
@@ -69,5 +69,7 @@ it('waits for nothing before the first display, except for the debugger when the
   expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')", "import('./gl/renderer')"]);
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
   expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
-  expect(after).not.toMatch(/\bimport\(|\bawait\b/);
+  expect(after.match(/\bimport\(.*?\)/g)).toEqual(["import('./core/profileSpaces')"]);
+  expect(after).toMatch(/if \(debug === 'spaces'\) \{\s+void import\('\.\/core\/profileSpaces'\)/);
+  expect(after).not.toMatch(/\bawait\b/);
 });
