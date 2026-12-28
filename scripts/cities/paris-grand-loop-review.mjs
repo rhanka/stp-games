@@ -14,11 +14,11 @@ const audit = JSON.parse(await readFile('debug/city-data/paris-grand-loop.json',
 const route = audit.routes.find(({ id }) => id === audit.recommended);
 const snapshot = JSON.parse(await readFile(work + '/working.json', 'utf8'));
 const viewSpecs = [
-  { slug: 'avenue-de-l-opera', name: 'Avenue de l’Opéra', near: [50, -198] },
-  { slug: 'rue-scribe', name: 'Rue Scribe', near: [-118, -383] },
-  { slug: 'boulevard-haussmann', name: 'Boulevard Haussmann', near: [15, -564] },
-  { slug: 'place-de-l-opera', name: 'Place de l’Opéra approach', near: [73, -310] },
-  { slug: 'rue-du-quatre-septembre', name: 'Quatre Septembre approach', near: [96, -245] },
+  { slug: 'boulevard-des-italiens', name: 'Boulevard des Italiens start straight', near: [350, -380] },
+  { slug: 'place-de-l-opera', name: 'Place de l’Opéra', near: [57, -308] },
+  { slug: 'palais-garnier', name: 'Palais Garnier across the square', near: [39, -301], pan: -42, pitch: 4, fov: 78 },
+  { slug: 'boulevard-haussmann', name: 'Boulevard Haussmann', near: [160, -538] },
+  { slug: 'richelieu-drouot', name: 'Richelieu–Drouot', near: [565, -445], pan: -23 },
 ];
 const inRun = (at, runs) => runs.some(({ from, to }) => (at >= from && at < to) ||
   (at + route.length >= from && at + route.length < to));
@@ -38,6 +38,8 @@ const views = viewSpecs.map(({ near, ...spot }, i) => {
 });
 const cuts = route.misses.pavement.map(({ peakAt, maxPavementDepth }) =>
   ({ point: loopPosition(route, peakAt).point, metres: maxPavementDepth }));
+const tightTurns = route.misses.radius17.map(({ from, to, minRadius }) =>
+  ({ point: loopPosition(route, (from + to) / 2).point, minRadius }));
 const geometry = {
   buildings: snapshot.buildings.map(({ rings }) => rings.map((ring) => ring.map(worldPoint))),
   cover: snapshot.cover.map(({ kind, rings }) => ({ kind, rings: rings.map((ring) => ring.map(worldPoint)) })),
@@ -46,7 +48,7 @@ const geometry = {
 };
 const bounds = boundsOf(line.map(({ point }) => point));
 
-function paintPlan({ geometry, bounds, line, views, cuts, length, widthShare, minRadius, look }) {
+function paintPlan({ geometry, bounds, line, views, cuts, tightTurns, grid, length, widthShare, minRadius, look }) {
   const canvas = document.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -112,12 +114,13 @@ function paintPlan({ geometry, bounds, line, views, cuts, length, widthShare, mi
     text(label, 0, 0, 12, 650);
     ctx.restore();
   };
-  mapLabel('GALERIES LAFAYETTE', -47, -612, 11);
+  mapLabel('GALERIES LAFAYETTE', -40, -612, 11);
   mapLabel('PALAIS GARNIER', -78, -443);
-  mapLabel('OPÉRA-COMIQUE', 378, -308);
-  mapLabel('BOULEVARD HAUSSMANN', 151, -565, 11);
-  mapLabel('BOULEVARD DES ITALIENS', 218, -327, -15);
-  mapLabel('AVENUE DE L’OPÉRA', 16, -216, 74);
+  mapLabel('OPÉRA-COMIQUE', 392, -293);
+  mapLabel('RICHELIEU–DROUOT', 471, -490);
+  mapLabel('BOULEVARD HAUSSMANN', 182, -563, 11);
+  mapLabel('BOULEVARD DES ITALIENS', 216, -327, -15);
+  mapLabel('PLACE DE L’OPÉRA', 17, -268, -14);
 
   ctx.strokeStyle = theme.halo;
   ctx.lineWidth = 12;
@@ -180,6 +183,28 @@ function paintPlan({ geometry, bounds, line, views, cuts, length, widthShare, mi
     text(String(index), x1, y1 + 4, 11, 750);
     ctx.textAlign = 'left';
   }
+  for (const { point: [x, z], minRadius } of tightTurns) {
+    const x1 = px(x), y1 = py(z);
+    ctx.fillStyle = theme.panel;
+    ctx.fillRect(x1 - 87, y1 + 24, 69, 22);
+    ctx.strokeStyle = theme.muted;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1 - 18, y1 + 30);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    text('R ' + minRadius.toFixed(1) + ' m', x1 - 82, y1 + 39, 12, 680, theme.text);
+  }
+
+  const { point: [sx, sz], way: [dx, dz] } = line[0];
+  ctx.save();
+  ctx.translate(px(sx), py(sz));
+  ctx.rotate(Math.atan2(dz, dx));
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++) {
+    ctx.fillStyle = (row + col) % 2 ? theme.text : theme.panel;
+    ctx.fillRect(col * 4 - 4, row * 4 - 8, 4, 4);
+  }
+  ctx.restore();
 
   // Orientation and scale are in the same local metric frame as the route.
   ctx.fillStyle = theme.panel;
@@ -218,7 +243,8 @@ function paintPlan({ geometry, bounds, line, views, cuts, length, widthShare, mi
     ctx.beginPath(); ctx.moveTo(left + 2, y - 5); ctx.lineTo(left + 25, y - 5); ctx.stroke();
     text(label, left + 39, y, 14, 560);
   }
-  rules(375);
+  text('Start grid · ' + grid.street, left, 371, 13, 600, theme.muted);
+  rules(383);
   text('Driver views', left, 405, 15, 730);
   for (const { index, name } of views) {
     const y = 413 + index * 28;
@@ -237,27 +263,29 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
   for (const [look, palette] of [['day', 'day'], ['night', 'cyberpunk']]) {
     await open('?look=' + palette);
     await page.addStyleTag({ content: 'header { display: none } footer { font-size: 10px; opacity: 0.75; }' });
-    for (const { at, slug, name, index } of views) {
-      const pose = await page.evaluate((metres) => window.cityTiles.showGrandLoopAt(metres), at);
+    for (const { at, slug, name, index, pan = 0, pitch = 6, fov = 62 } of views) {
+      const pose = await page.evaluate(([metres, pan, pitch, fov]) => window.cityTiles.showGrandLoopAt(metres, pan, pitch, fov), [at, pan, pitch, fov]);
       await page.waitForFunction(() => window.cityTiles.ready() && window.cityTiles.coverage().missing === 0);
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       const stats = await page.evaluate(() => window.cityTiles.stats());
       const image = `${String(index).padStart(2, '0')}-${slug}-${look}.jpg`;
       await page.screenshot({ path: output + '/' + image, type: 'jpeg', quality: 94 });
-      captures.push({ image, look, palette, at, place: name, ...pose, ...stats });
+      captures.push({ image, look, palette, at, place: name, pan, verticalFov: fov, ...pose, ...stats });
       console.log(image, stats.triangles, 'triangles');
     }
   }
   await page.goto('about:blank');
   await page.setContent('<body style="margin:0"><canvas width="1280" height="720"></canvas></body>');
   for (const look of ['day', 'night']) {
-    await page.evaluate(paintPlan, { geometry, bounds, line, views, cuts, length: route.length, widthShare: route.widthShare, minRadius: route.minRadius, look });
+    await page.evaluate(paintPlan, { geometry, bounds, line, views, cuts, tightTurns, grid: route.grid,
+      length: route.length, widthShare: route.widthShare, minRadius: route.minRadius, look });
     const image = 'plan-' + look + '.png';
     await page.screenshot({ path: output + '/' + image });
     captures.push({ image, look });
     console.log(image);
   }
   await writeFile(output + '/manifest.json', JSON.stringify({
-    road: route.id, chromium, renderer, viewport, kart: 'Lame / Nox', camera: { behind: 6.8, aboveGround: 2.5 }, captures,
+    road: route.id, length: route.length, chromium, renderer, viewport, kart: 'Lame / Nox',
+    camera: { behind: 6.8, aboveGround: 2.5 }, captures,
   }, null, 2) + '\n');
 }, viewport);

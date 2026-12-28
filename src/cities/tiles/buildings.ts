@@ -9,6 +9,7 @@ import { chimneys, dormers, mansard, streetRoof, zincSlope } from './roofs';
 import { at, type Detail, type StreetSegment } from './streets';
 import { polygonRoof } from './surface';
 import { toWorld, type Building, type Tile } from './tile';
+import { drawTree } from './trees';
 
 const UP: V = [0, 1, 0];
 const DOWN: V = [0, -1, 0];
@@ -36,7 +37,7 @@ const GROUND = 4.3;
 const STOREY = 3.14;
 const WINDOW_BASE = 0.37;
 const WINDOW_TOP = 2.55;
-const SHOP_NAMES = ['NACRE', 'ORBEL', 'LUNOR', 'VELOR'];
+const SHOP_NAMES = ['CAFE NACRE', 'ORBEL', 'FLEURS', 'VELOR', 'LIBRAIRIE', 'ATELIER'];
 const AVENUE = "Avenue de l'Opéra";
 
 interface Front {
@@ -50,10 +51,13 @@ interface Front {
   side: number;
   shop: boolean;
   avenue: boolean;
+  street: boolean;
+  lowFixture: boolean;
+  shortBayPhase?: number;
 }
 
 function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
-  const { a, b, length, count, high, paint, id, side, shop, avenue } = front;
+  const { a, b, length, count, high, paint, id, side, shop, avenue, street, lowFixture } = front;
   const tangent = toward(a, b);
   const [nx, nz] = [tangent[1], -tangent[0]];
   const out: V = [nx, 0, nz];
@@ -64,13 +68,42 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
   const bay = length / count;
   const trim = mix(paint, theme.trim, 0.32);
   m.base = at(a, 0);
+  if (lowFixture) {
+    m.use('matte');
+    face(dim(paint, 0.78), 0, length, 0.16, high - 0.09);
+    face(trim, 0, length, high - 0.09, high, 0.012);
+    if (detail && length > 1.5) {
+      face(theme.rail, 0, length, high + 0.39, high + 0.43);
+      const posts = Math.ceil(length / 0.85);
+      for (let i = 0; i <= posts; i++) {
+        const u = i * length / posts;
+        face(theme.rail, Math.max(0, u - 0.022), Math.min(length, u + 0.022), high, high + 0.39);
+      }
+    }
+    return;
+  }
   const patterned = (bottom: number, top: number) => {
     // A negative seed reserves this face for the debug renderer's façade pattern.
     m.use('matte', theme.night ? 1 : 0, -bay);
     face(paint, 0, length, bottom, top);
   };
+  if (front.shortBayPhase !== undefined) {
+    // Carry a full window bay across the short chords of a rounded street corner.
+    m.base = at(offset(a, tangent, -front.shortBayPhase), 0);
+    m.use('matte', theme.night ? 1 : 0, -2.6);
+    face(paint, 0, length, -0.18, high);
+    return;
+  }
   if ((!detail && !avenue) || high < 3 || length < 1.2) {
-    patterned(-0.18, high);
+    if (high < 3.2 || length < 1.2) {
+      m.use('matte');
+      face(paint, 0, length, -0.18, high);
+    } else patterned(-0.18, high);
+    if (street && high > 8 && length > 2.3) {
+      m.use('matte');
+      face(trim, 0, length, GROUND - 0.19, GROUND, 0.04);
+      face(trim, 0, length, high - 0.33, high - 0.14, 0.085);
+    }
     return;
   }
 
@@ -150,24 +183,35 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
   const shopPaint = pick(theme.shops.paints, chance(id, side));
   const cloth = pick(theme.shops.stripes, chance(id, side, 17));
   const l = 0.17 * bay, r = length - l;
+  const word = pick(SHOP_NAMES, chance(id, side, 47));
   m.use('matte');
-  face(shopPaint, l, r, 3.57, 4.04, 0.09);
+  face(shopPaint, l, r, 3.53, 4.13, 0.09);
   m.use('cloth');
-  m.face(cloth, UP, point(l, 3.57, 0.08), point(r, 3.57, 0.08), point(r, 3.06, 0.97), point(l, 3.06, 0.97));
-  face(dim(cloth, 0.81), l, r, 2.94, 3.06, 0.97);
-  if (detail && length > 4) {
-    const word = pick(SHOP_NAMES, chance(id, side, 47));
-    const size = Math.min(0.157, bay / 9);
-    const u = length / 2;
+  if (chance(id, side, 18) < 0.61) {
+    m.face(cloth, UP, point(l, 3.53, 0.08), point(r, 3.53, 0.08), point(r, 3.06, 0.97), point(l, 3.06, 0.97));
+    face(dim(cloth, 0.81), l, r, 2.94, 3.06, 0.97);
+  }
+  if (detail && length > 3.4) {
+    const size = 0.32;
+    const middle = length / 2;
     const wordWidth = widthOf(word, size);
+    m.use('matte', theme.night ? 0.68 : 0.13);
+    write(m, word, size, size * 0.115, hex(0xf6e4be), out,
+      (x, y) => point(middle + wordWidth / 2 - x, 3.68 + y, 0.098));
+  }
+  if (detail && length > 6.5) {
+    const short = word.split(' ').at(-1)!;
+    const size = Math.min(0.22, 0.89 / widthOf(short, 1));
+    const u = Math.min(2.1, length * 0.23);
+    const wordWidth = widthOf(short, size);
     const blade = (side: number, d: number, y: number) => point(u + side * 0.032, y, d);
     for (const side of [-1, 1]) {
       const normal: V = [tangent[0] * side, 0, tangent[1] * side];
       m.use('matte');
-      m.face(shopPaint, normal, blade(side, 0.16, 3.63), blade(side, 0.16, 4.02), blade(side, 1.09, 4.02), blade(side, 1.09, 3.63));
+      m.face(shopPaint, normal, blade(side, 0.13, 2.75), blade(side, 0.13, 3.21), blade(side, 1.21, 3.21), blade(side, 1.21, 2.75));
       m.use('matte', theme.night ? 0.65 : 0);
-      write(m, word, size, size * 0.105, hex(0xf3e7ce), normal,
-        (x, y) => point(u + side * 0.04, 3.72 + y, 0.625 + side * (x - wordWidth / 2)));
+      write(m, short, size, size * 0.105, hex(0xf3e7ce), normal,
+        (x, y) => point(u + side * 0.04, 2.88 + y, 0.67 + side * (x - wordWidth / 2)));
     }
   }
 }
@@ -200,7 +244,10 @@ function roofTop(m: Mason, paint: Paint, rings: readonly (readonly Point[])[], h
 function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, spend: (front: Front, far: number) => Detail, focus?: Point) {
   const id = identity(building.id);
   let rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
-  const height = building.height ?? 12;
+  const areaOnGround = Math.abs(area(rings[0]));
+  // Near the squares the IGN inventory includes small fixtures without a height.
+  const lowFixture = building.height === null && !building.monument && areaOnGround < 70;
+  const height = building.height ?? (lowFixture ? (areaOnGround < 12 ? 0.52 : 0.82) : 12);
   if (building.id === OPERA_ROOF && rings[0].length === 43) {
     operaRoof(m, theme, rings[0], height);
     return;
@@ -213,23 +260,31 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   const avenueRoad = road.filter(({ name }) => name === AVENUE);
   const avenueFront = ring.map((a, i) => building.id !== OPERA_FRONT &&
     Boolean(frontage(a, ring[(i + 1) % ring.length], avenueRoad)));
+  const mainRoad = road.filter(({ width }) => width >= 9);
+  const mainFront = ring.map((a, i) => Boolean(frontage(a, ring[(i + 1) % ring.length], mainRoad)));
   const streetSlopes = !roof && height >= 10 ? ring.map((a, i) =>
-    avenueFront[i] && streetRoof(a, ring[(i + 1) % ring.length], rings)) : [];
+    building.id !== OPERA_FRONT && (avenueFront[i] || mainFront[i]) && streetRoof(a, ring[(i + 1) % ring.length], rings)) : [];
   const eaves = roof?.eaves ?? (streetSlopes.some(Boolean) ? height - 2.85 : height);
   for (const outline of rings) {
+    let perimeter = 0;
     outline.forEach((a, i) => {
       const j = (i + 1) % outline.length;
       const b = outline[j];
       const length = distance(a, b);
+      const phase = perimeter % 2.6;
+      perimeter += length;
       if (length < 0.014) return;
       const rhythm = 2.4 + chance(id, 33) * 0.58;
-      const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, shop: false, avenue: outline === ring && length > 3.4 && avenueFront[i] };
+      const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, shop: false,
+        avenue: outline === ring && length > 3.4 && avenueFront[i], street: outline === ring && mainFront[i], lowFixture };
+      if (outline === ring && length < 1.6 && eaves > 8 && building.id !== OPERA_FRONT &&
+        (mainFront[i] || mainFront.at(i - 1) || mainFront[j])) front.shortBayPhase = phase;
       const far = focus ? segmentDistance(focus, a, b) : 0;
       const [tx, tz] = toward(a, b);
       const seen = !focus || (focus[0] - a[0]) * tz - (focus[1] - a[1]) * tx > -12;
       const street = detail && seen && building.id !== OPERA_FRONT && outline === ring && far < 96 && length > 1.2 && frontage(a, b, road);
-      front.shop = eaves >= 4.6 && length > 3.4 && (front.avenue || Boolean(street && chance(id, i, 31) < 0.75));
-      facade(m, theme, front, street ? spend(front, far) : 0);
+      front.shop = eaves >= 4.6 && length > 3.4 && (front.avenue || Boolean(street && chance(id, i, 31) < 0.81));
+      facade(m, theme, front, lowFixture ? detail : street ? spend(front, far) : 0);
       if (roof && outline === ring) {
         const facing = length > 3.2 && Boolean(frontage(a, b, road));
         zincSlope(m, zinc, ring, roof, i, height, facing);
@@ -264,7 +319,7 @@ export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment
   }) : tile.buildings;
   const spend = ({ count, length, high, shop }: Front, far: number): Detail => {
     const balconies = high > GROUND + 3 * STOREY + 1.45 ? 2 : high > GROUND + 1.45 ? 1 : 0;
-    const simple = (shop && length > 4 ? 142 : 0) + 26 + balconies * (16 + Math.ceil(length / 0.38) * 2) + (shop ? 18 * count + 12 : 0);
+    const simple = (shop ? 210 : 0) + 26 + balconies * (16 + Math.ceil(length / 0.38) * 2) + (shop ? 18 * count + 12 : 0);
     const fine = simple + (shop ? 0 : 18 * count) + 64 * count;
     if (detail === 2 && far < 72 && fine <= allowance) {
       allowance -= fine;
@@ -293,11 +348,7 @@ export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail) {
       if (rings.length > 1 || shape.some((a, j) => segmentDistance(p, a, shape[(j + 1) % shape.length]) < 2.4)) continue;
       if (!inRing(p, shape)) continue;
       const h = 4.5 + chance(seed, i, 3) * 3.4;
-      m.use('wood');
-      m.turn(hex(0x584a3b), at(p, 0), [[0.16, 0], [0.10, h * 0.8]], 5);
-      m.use('leaf');
-      m.turn(dim(hex(theme.night ? 0x3c4657 : 0x597542), 0.8 + chance(seed, i, 77) * 0.2), at(p, 0),
-        [[0.7, h * 0.38], [2.2, h * 0.58], [1.95, h * 0.84], [0.7, h], [0, h * 1.06]], detail > 1 ? 8 : 5);
+      drawTree(m, theme, at(p, 0), h, seed + i, detail === 2);
     }
   });
 }

@@ -105,21 +105,21 @@ function start(gl: WebGL2RenderingContext) {
   const grandAudit = JSON.parse(rawGrandLoop) as { recommended: string; routes: GrandRoute[] };
   const grandRoute = grandAudit.routes.find(({ id }) => id === grandAudit.recommended)!;
   const grandLine = grandModel(grandRoute);
-  let chase: { point: Point; yaw: number; ground: number } | undefined;
+  let chase: { point: Point; yaw: number; ground: number; fov: number } | undefined;
   grand.checked = query.get('grand') === '1';
   grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; });
-  const showGrandLoopAt = (metres: number) => {
+  const showGrandLoopAt = (metres: number, pan = 0, pitch = 6, fov = 62) => {
     const { point, way } = loopPosition(grandRoute, metres);
     const yaw = Math.atan2(-way[0], -way[1]);
     const ground = grandLine.outside((metres % grandRoute.length + grandRoute.length) % grandRoute.length) ? PAVEMENT : ASPHALT;
-    chase = { point, yaw, ground };
+    chase = { point, yaw, ground, fov };
     grand.checked = true;
     [camera.x, camera.z] = offset(point, way, -CHASE_BACK);
-    camera.yaw = yaw;
-    camera.pitch = 6 * radians;
+    camera.yaw = yaw + pan * radians;
+    camera.pitch = pitch * radians;
     camera.speed = 0;
     ready = false;
-    return { point, camera: [camera.x, ground + CHASE_UP, camera.z], yaw, pitch: camera.pitch };
+    return { point, camera: [camera.x, ground + CHASE_UP, camera.z], yaw: camera.yaw, pitch: camera.pitch };
   };
   const auditPanel = document.querySelector<HTMLElement>('#audit')!;
   const updateAudit = () => { auditPanel.hidden = !kart.checked; };
@@ -233,12 +233,13 @@ function start(gl: WebGL2RenderingContext) {
     const driving = mode.value === 'Drive' || chase !== undefined;
     const name = themeSelect.value as Look;
     const theme = LOOKS[name], look = looks[name];
-    perspective(eye.projection, (driving ? 62 : 54) * radians, width / height, 0.14, 560);
+    const fov = chase?.fov ?? (driving ? 62 : 54);
+    perspective(eye.projection, fov * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
     const overlayTriangles = (kart.checked ? overlay.indices.length / 3 : 0) +
       (grand.checked ? grandLine.model.indices.length / 3 : 0);
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(camera.yaw), lookZ: -Math.cos(camera.yaw),
-      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), theme, overlayTriangles);
+      wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme, overlayTriangles);
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());

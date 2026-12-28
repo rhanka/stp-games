@@ -5,6 +5,7 @@ import { boundsOf, distance, expand, inRing, offset, segmentDistance, toward } f
 import { contains, intersects } from './grid';
 import { circle, clampBounds, clip, rectangle, surface } from './surface';
 import { roadWidth, toWorld, worldBounds, type Shape, type Tile } from './tile';
+import { drawTree } from './trees';
 
 export const ASPHALT = 0.055;
 export const PAVEMENT = 0.19;
@@ -203,14 +204,8 @@ export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Deta
         if (roads.some((other) => other !== segment && segmentDistance(p, other.a, other.b) < other.width / 2 + 1.2)) continue;
         if (footprint.some((ring) => inRing(p, ring) || ring.some((q, i) => segmentDistance(p, q, ring[(i + 1) % ring.length]) < 2.85))) continue;
         trees.push(p);
-        const h = 6.5 + 2.5 * chance(Math.round(d), side, name?.length ?? 0);
-        const base = at(p, PAVEMENT);
-        m.use('matte');
-        m.turn(hex(0x64594a), base, [[0.17, 0], [0.10, h * 0.68]], 4);
-        m.use('leaf');
-        const leaf = hex(theme.night ? 0x3b5262 : theme.year === 1900 ? 0x687c48 : 0x507141);
-        m.turn((ring, side) => dim(leaf, 0.79 + 0.21 * chance(ring, side, Math.round(d))), base,
-          [[0, h * 0.37], [1.8, h * 0.49], [2.43, h * 0.71], [1.54, h * 0.94], [0, h]], detail === 2 ? 7 : 5);
+        const seed = Math.round(p[0]) * 143 + Math.round(p[1]) * 37;
+        drawTree(m, theme, at(p, PAVEMENT), 6.6 + 2.25 * chance(seed), seed, detail === 2);
       }
     }
   }

@@ -1,5 +1,6 @@
 /** Architectural detail fitted to the two IGN volumes of the Palais Garnier. */
 import { dim, hex, type Mason, type V } from '../mason';
+import { widthOf, write } from '../letters';
 import type { Theme } from '../theme';
 import { mercator, worldPoint, type Point } from './grid';
 import { at } from './streets';
@@ -19,7 +20,7 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   const gold = theme.night ? hex(0xffb96a) : hex(0xb79049);
   const dark = theme.night ? hex(0x26324a) : hex(0x62574b);
   const shadow = theme.night ? hex(0x73506b) : hex(0x927d60);
-  const enameled = theme.night ? hex(0xffb776) : hex(0x525557);
+  const enameled = theme.night ? hex(0xcb8960) : hex(0x525557);
   const masonry = () => m.use(theme.wall, theme.night ? 0 : 0.13, LANDMARK_SEED);
   const face = (paint: typeof stone, left: number, right: number, low: number, high: number, depth: number) =>
     m.face(paint, forward, point(left, low, depth), point(right, low, depth), point(right, high, depth), point(left, high, depth));
@@ -35,10 +36,14 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   // The portico opens into a dark arcade. The backing sits against the IGN wall.
   const center = 2.8;
   const pitch = 7.05;
+  box(stone, center, 12.84, 9.21, 55.8, 23.78, 3.76);
+  for (const [low, high, depth] of [[8.51, 8.74, 11.31], [23.93, 24.18, 11.27]]) {
+    face(pale, center - 25.8, center + 25.8, low, high, depth);
+  }
   for (let bay = -3; bay <= 3; bay++) {
     const x = center + bay * pitch;
     const radius = 2.04, spring = 5.2;
-    m.use('enamel', theme.night ? 0.55 : 0, LANDMARK_SEED);
+    m.use('enamel', theme.night ? 0.63 : 0, LANDMARK_SEED);
     face(enameled, x - radius - 0.08, x + radius + 0.08, 1.02, 7.33, 11.19);
     masonry();
     for (let i = 0; i < 10; i++) {
@@ -49,15 +54,18 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
     }
     for (const sign of [-1, 1]) {
       face(stone, x + sign * (radius - 0.12), x + sign * pitch / 2, 1, 5.2, 11.24);
+      face(stone, x + sign * (radius - 0.02), x + sign * pitch / 2, 5.2, 8.85, 11.24);
       box(pale, x + sign * (radius + 0.3), 4.8, 11.18, 0.52, 0.34, 0.55);
     }
+    face(dark, x - 0.075, x + 0.075, 1.03, 7.23, 11.22);
+    face(dark, x - 1.89, x + 1.89, 4.61, 4.75, 11.22);
 
     // Recessed tall windows, a gilded medallion and paired stone columns.
-    m.use('enamel', theme.night ? 1.05 : 0, LANDMARK_SEED);
+    m.use('enamel', theme.night ? 0.75 : 0, LANDMARK_SEED);
     face(enameled, x - 2.55, x + 2.55, 10.5, 18.3, 11.18);
     m.use('satin', 0, LANDMARK_SEED);
-    face(shadow, x - 2.45, x + 2.45, 13.25, 13.41, 11.25);
-    face(shadow, x - 0.105, x + 0.105, 10.5, 18.3, 11.25);
+    for (const y of [13.25, 16.15]) face(dark, x - 2.45, x + 2.45, y, y + 0.15, 11.25);
+    for (const offset of [-1.22, 0, 1.22]) face(dark, x + offset - 0.075, x + offset + 0.075, 10.5, 18.3, 11.25);
     for (const sign of [-1, 1]) {
       const y = 9.85;
       const column = x + sign * 2.77;
@@ -74,6 +82,10 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
     box(stone, x, 11.55, 10.55, 7.5, 21.1, 3.7);
     box(pale, x, 20.4, 11.08, 8.6, 0.74, 3.4);
     face(dark, x - 1.65, x + 1.65, 11.12, 17.5, 12.52);
+    for (const dx of [-2.75, 2.75]) box(pale, x + dx, 12.64, 12.37, 0.69, 12.64, 0.51);
+    box(pale, x, 9.35, 12.55, 7.8, 0.39, 0.91);
+    box(shadow, x, 4.38, 12.42, 3.1, 4.55, 0.37);
+    face(dark, x - 1.14, x + 1.14, 2.2, 6.35, 12.62);
     m.use('brass', theme.night ? 0.55 : 0.06, LANDMARK_SEED);
     m.turn(gold, point(x, 22.10, 10.84), [[1.75, 0], [1.25, 1.1], [1.47, 2.15], [0.62, 3.4], [0, 4.75]], 8);
   }
@@ -81,6 +93,11 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   masonry();
   box(pale, center, 9.13, 10.63, 57.8, 0.77, 3.4);
   box(stone, center, 19.64, 10.54, 58, 1.03, 3.22);
+  const inscription = 'ACADEMIE NATIONALE DE MUSIQUE';
+  m.use('brass', theme.night ? 0.46 : 0.06, LANDMARK_SEED);
+  write(m, inscription, 0.59, 0.067, gold, forward,
+    (x, y) => point(center - widthOf(inscription, 0.59) / 2 + x, 19.37 + y, 12.18));
+  masonry();
   face(pale, -22.12, 27.72, 20.05, 24.2, 11.25);
   for (let i = 0; i < 7; i++) {
     const x = center + (i - 3) * pitch;

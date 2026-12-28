@@ -1,5 +1,5 @@
 import { write, widthOf } from '../letters';
-import { chance, dim, hex, paints, pick, type Mason, type Paint, type V } from '../mason';
+import { chance, dim, hex, mix, paints, pick, type Mason, type Paint, type V } from '../mason';
 import type { Theme } from '../theme';
 import { contains, type Point } from './grid';
 import { distance, inRing, offset, segmentDistance, toward } from './plan';
@@ -19,36 +19,78 @@ function parkedCar(m: Mason, p: Point, way: Point, seed: number, theme: Theme) {
   const point = (x: number, y: number, z: number): V => at(offset(offset(p, across, x), way, z), ASPHALT + y);
   const box = (paint: Paint, x: number, y: number, z: number, w: number, h: number, d: number, sides?: string) =>
     m.box(paint, point(x, y, z), [w, h, d], turn, sides);
-  const glass = hex(theme.night ? 0x46516b : 0x3f5963);
-  const tire = hex(0x252729), chrome = hex(0x8c9290);
+  const glass = hex(theme.night ? 0x46516b : 0x536a75);
+  const tire = hex(0x262a2c), bumper = hex(0x333a3c), chrome = hex(0xb0b7b4);
   const wagon = chance(seed, 13) < 0.47;
+  m.base = point(0, 0, 0);
   m.use('enamel');
-  box(color, 0, 0.54, 0, CAR_WIDTH, 0.62, CAR_LENGTH);
-  const near = wagon ? -1.49 : -1.22, far = 1.18;
-  const rear = wagon ? -1.31 : -0.78, front = 0.55;
-  m.face(color, up, point(-0.67, 1.48, rear), point(0.67, 1.48, rear), point(0.67, 1.48, front), point(-0.67, 1.48, front));
-  for (const [bottom, top, sign] of [[near, rear, -1], [far, front, 1]]) {
-    m.face(glass, [way[0] * sign, 0, way[1] * sign], point(-0.81, 0.85, bottom), point(0.81, 0.85, bottom),
-      point(0.67, 1.48, top), point(-0.67, 1.48, top));
+  const profile = [
+    // z, half-width, sill, beltline
+    [-2.12, 0.65, 0.34, 0.76], [-1.82, 0.88, 0.29, 0.88],
+    [-0.74, 0.91, 0.27, 0.89], [0.94, 0.91, 0.26, 0.88],
+    [1.85, 0.86, 0.31, 0.77], [2.12, 0.63, 0.34, 0.64],
+  ];
+  for (let i = 1; i < profile.length; i++) {
+    const [az, ax, ay, ah] = profile[i - 1], [bz, bx, by, bh] = profile[i];
+    m.face(color, up, point(-ax, ah, az), point(ax, ah, az), point(bx, bh, bz), point(-bx, bh, bz));
+    for (const side of [-1, 1]) {
+      const out: V = [across[0] * side, 0, across[1] * side];
+      m.face(color, out, point(side * (ax - 0.095), ay, az), point(side * (bx - 0.095), by, bz),
+        point(side * bx, bh - 0.08, bz), point(side * ax, ah - 0.08, az));
+      m.face(dim(color, 1.12), out, point(side * ax, ah - 0.08, az), point(side * bx, bh - 0.08, bz),
+        point(side * bx, bh, bz), point(side * ax, ah, az));
+    }
+  }
+  const near = wagon ? -1.71 : -1.48, far = 1.03;
+  const rear = wagon ? -1.40 : -0.86, front = 0.35;
+  const top = wagon ? 1.48 : 1.39;
+  const topWidth = wagon ? 0.65 : 0.61;
+  m.face(color, up, point(-topWidth, top, rear), point(topWidth, top, rear),
+    point(topWidth, top, front), point(-topWidth, top, front));
+  for (const [bottom, ceiling, sign] of [[near, rear, -1], [far, front, 1]]) {
+    const out: V = [way[0] * sign, 0, way[1] * sign];
+    const windscreen = (u: number, v: number, depth = 0) => point(u * (0.78 + (topWidth - 0.78) * v),
+      0.875 + (top - 0.875) * v, bottom + (ceiling - bottom) * v + sign * depth);
+    m.face(color, out, windscreen(-1, 0), windscreen(1, 0), windscreen(1, 1), windscreen(-1, 1));
+    m.face(glass, out, windscreen(-0.92, 0.10, 0.005), windscreen(0.92, 0.10, 0.005),
+      windscreen(0.90, 0.91, 0.005), windscreen(-0.90, 0.91, 0.005));
+  }
+  for (const [z, w, low, high] of [profile[0], profile.at(-1)!]) {
+    const out: V = [way[0] * Math.sign(z), 0, way[1] * Math.sign(z)];
+    m.face(color, out, point(-w, low, z), point(w, low, z), point(w, high, z), point(-w, high, z));
+    box(bumper, 0, 0.41, z, w * 1.97, 0.13, 0.045, z < 0 ? 'b' : 'f');
+    box(chrome, 0, 0.56, z * 1.012, 0.38, 0.10, 0.01, z < 0 ? 'b' : 'f');
   }
   for (const side of [-1, 1]) {
-    m.face(glass, [across[0] * side, 0, across[1] * side], point(0.81 * side, 0.85, near), point(0.81 * side, 0.85, far),
-      point(0.67 * side, 1.48, front), point(0.67 * side, 1.48, rear));
-    box(color, 0.755 * side, 1.13, -0.27, 0.16, 0.61, 0.095, side < 0 ? 'l' : 'r');
-    for (const z of [-1.26, 1.23]) {
-      const x = side * 0.87;
-      m.use('matte');
-      const out: V = [across[0] * side, 0, across[1] * side];
-      const ring = Array.from({ length: 8 }, (_, i) => {
-        const angle = i * Math.PI / 4;
-        return point(x + side * 0.025, 0.29 + Math.sin(angle) * 0.29, z + Math.cos(angle) * 0.29);
-      });
-      for (let i = 1; i < ring.length - 1; i++) m.face(tire, out, ring[0], ring[i], ring[i + 1]);
-      box(chrome, x + side * 0.028, 0.29, z, 0.01, 0.23, 0.23, side < 0 ? 'l' : 'r');
+    const out: V = [across[0] * side, 0, across[1] * side];
+    const sideGlass = (u: number, v: number, depth = 0) => {
+      const back = near + v * (rear - near), ahead = far + v * (front - far);
+      return point(side * (0.805 + v * (topWidth - 0.805) + depth), 0.875 + v * (top - 0.875), back + u * (ahead - back));
+    };
+    m.use('enamel');
+    m.face(color, out, sideGlass(0, 0), sideGlass(1, 0), sideGlass(1, 1), sideGlass(0, 1));
+    for (const [lo, hi, tint] of [[0.07, 0.52, 0.77], [0.55, 0.92, 1]]) {
+      m.face(dim(glass, tint), out, sideGlass(lo, 0.1, 0.005), sideGlass(hi, 0.1, 0.005),
+        sideGlass(hi, 0.91, 0.005), sideGlass(lo, 0.91, 0.005));
     }
-    m.use('enamel', theme.night ? 0.28 : 0);
-    box(hex(0xe7d5a6), side * 0.65, 0.68, CAR_LENGTH / 2 + 0.005, 0.38, 0.16, 0.01, 'f');
-    box(hex(0xa6413a), side * 0.68, 0.67, -CAR_LENGTH / 2 - 0.005, 0.29, 0.15, 0.01, 'b');
+    box(color, 0.87 * side, 0.99, 0.70, 0.15, 0.12, 0.21);
+    box(bumper, 0.908 * side, 0.82, -0.31, 0.012, 0.026, 0.16, side < 0 ? 'l' : 'r');
+    for (const z of [-1.33, 1.24]) {
+      m.use('matte');
+      const ring = (radius: number, x: number, i: number) => {
+        const angle = i * Math.PI / 6;
+        return point(x * side, 0.34 + Math.sin(angle) * radius, z + Math.cos(angle) * radius);
+      };
+      for (let i = 0; i < 12; i++) {
+        m.face(tire, out, ring(0.34, 0.928, i), ring(0.34, 0.928, i + 1),
+          ring(0.21, 0.936, i + 1), ring(0.21, 0.936, i));
+        m.face(i % 2 ? chrome : mix(chrome, tire, 0.45), out,
+          point(0.934 * side, 0.34, z), ring(0.21, 0.936, i), ring(0.21, 0.936, i + 1));
+      }
+    }
+    m.use('enamel', theme.night ? 0.48 : 0);
+    box(hex(0xe7dcc3), side * 0.46, 0.59, 2.125, 0.26, 0.09, 0.01, 'f');
+    box(hex(0xb54336), side * 0.48, 0.69, -2.125, 0.26, 0.11, 0.01, 'b');
   }
 }
 
