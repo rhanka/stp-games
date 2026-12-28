@@ -105,7 +105,7 @@ export async function release({
     }
     need(false, failure);
   };
-  const publicChecks = (digest, source) => wait(90, async () => {
+  const publicChecks = (digest, source) => wait(180, async () => {
     try {
       await served(digest, source);
       return true;

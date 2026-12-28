@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
-import { manifestFor } from '../releases.mjs';
+import { manifestFor, sha256 } from '../releases.mjs';
 import { label, nameOf, podSpec, resource } from './kube.mjs';
 import site from './site.json' with { type: 'json' };
 import { digestPattern, hash, requireRelease as need } from './verify.mjs';
@@ -14,6 +14,20 @@ const paths = ['deploy/site/base', 'deploy/site/nginx', 'deploy/site/overlays',
   'scripts/deploy/publisher/release-check/archive.mjs', 'scripts/deploy/publisher/release-check/check.mjs',
   'scripts/deploy/publisher/release-check/kustomization.yaml', 'scripts/deploy/publisher/release-check/mime.types'];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+
+export function limitsFromSource(text) {
+  const mib = 1024 ** 2;
+  const read = (name, unit) => {
+    const match = new RegExp(name + ':\\s*(\\d+)\\s*(\\*\\s*MIB)?').exec(text);
+    need(match, 'Cannot read the archive limits of the running server.');
+    return Number(match[1]) * (unit && match[2] ? mib : 1);
+  };
+  return {
+    maxArchiveBytes: read('maxArchiveBytes', true),
+    maxTotalBytes: read('maxTotalBytes', true),
+    maxFiles: read('maxFiles', false),
+  };
+}
 
 export function validateBundle(objects, tier, revision) {
   const config = site[tier];
@@ -159,6 +173,14 @@ async function prepare(output, work) {
     return cache.get(revision);
   };
   const cache = new Map();
+  const limitsCache = new Map();
+  const limitsAt = revision => {
+    if (!limitsCache.has(revision)) {
+      limitsCache.set(revision, limitsFromSource(
+        git('show', revision + ':scripts/deploy/publisher/release-check/check.mjs')));
+    }
+    return limitsCache.get(revision);
+  };
   const plan = { scope: SERVER_SCOPE, content: content.candidate.digest, manifest: content.candidate.manifestDigest };
   const previousFiles = new Map(manifestFor(output, content.previous).files.map(file => [file.path, file.sha256]));
   const nextFiles = manifestFor(output, content.candidate).files;
@@ -187,6 +209,21 @@ async function prepare(output, work) {
       } catch (error) {
         if (error.status !== 1) throw error;
       }
+    }
+    // The verifier that will run at publication must be able to take both releases the pointer names.
+    const runsRevision = SERVER_SCOPE === 'content' || same ? from : revision;
+    const limits = limitsAt(runsRevision);
+    for (const release of [content.candidate, content.previous]) {
+      const archivePath = join(output, release.version, `stp-games-${release.version}.tar.gz`);
+      need(existsSync(archivePath), 'The checked archive of v' + release.version + ' is missing.');
+      const archiveBytes = statSync(archivePath).size;
+      need(sha256(readFileSync(archivePath)) === release.digest, 'The checked archive digest changed for v' + release.version + '.');
+      const files = manifestFor(output, release).files;
+      const unpacked = files.reduce((total, file) => total + file.size, 0);
+      need(archiveBytes <= limits.maxArchiveBytes && unpacked <= limits.maxTotalBytes &&
+        files.length <= limits.maxFiles,
+      `Release v${release.version} does not fit the verifier of ${runsRevision} ` +
+      `(${archiveBytes} archive bytes, ${unpacked} unpacked, ${files.length} files).`);
     }
     plan[tier] = {
       from, revision: same ? from : revision, baseline, desired, pairedReturn,

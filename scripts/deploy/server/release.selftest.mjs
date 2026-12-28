@@ -8,7 +8,7 @@ import { checkApproval } from './approval.mjs';
 import { connect, podSpec, resource } from './kube.mjs';
 import { permissions } from './rbac.mjs';
 import { release } from './release.mjs';
-import { renderRevision, serverBytes, sourceVariable, tiers } from './render.mjs';
+import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { hash, proveImages } from './verify.mjs';
 
@@ -271,6 +271,12 @@ test('production compares the live address, policy, storage and served data befo
     await assert.rejects(f.launch(), /baseline|configuration/);
     assert.deepEqual(f.writes(), []);
   }
+});
+test('archive limits are read from the running verifier source', () => {
+  assert.deepEqual(
+    limitsFromSource('const archiveLimits = { maxArchiveBytes: 32 * MIB, maxTotalBytes: 50 * MIB, maxFiles: 2000 };'),
+    { maxArchiveBytes: 32 * 1024 ** 2, maxTotalBytes: 50 * 1024 ** 2, maxFiles: 2000 });
+  assert.throws(() => limitsFromSource('nothing here'), /archive limits/);
 });
 test('the public image manifest must match the immutable pin', async () => {
   const image = JSON.stringify({ config: { digest: 'sha256:' + one } });

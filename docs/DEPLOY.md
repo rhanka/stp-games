@@ -72,7 +72,9 @@ in both tiers, and supply the earlier server commit. For a content-only
 return, select `content` and enter the previous version within the 24-hour
 return window. Select `both` with the earlier server commit and previous
 content version to return both. The current pod serves while the older server
-starts. Both archives named by the pointer must fit the returned verifier.
+starts. Before publishing, CI refuses a candidate or former release that
+does not fit the verifier that will run (archive bytes, unpacked bytes and
+file count).
 After the window, revert through a pull request and publish a new version.
 
 A failed rollout returns the saved server. A content failure before the
