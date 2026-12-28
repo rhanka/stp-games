@@ -29,7 +29,7 @@ function hardwareDevice() {
   }
 }
 
-export async function withPilot(run) {
+export async function withPilot(run, size = viewport) {
   diskCheck();
   const server = await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'runner', logLevel: 'error' });
   await server.listen();
@@ -50,7 +50,7 @@ export async function withPilot(run) {
         }
       }, 10_000);
       try {
-        const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+        const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1 });
         const errors = [];
         page.on('pageerror', (error) => errors.push(String(error)));
         const open = async (params = '') => {

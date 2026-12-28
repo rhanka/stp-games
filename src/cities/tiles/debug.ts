@@ -4,12 +4,18 @@ import { orbit, perspective } from '../../gl3d/matrix';
 import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
 import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
+import { drawMachine, drawWheel, WHEELS } from '../../games/degringolade/karts3d';
+import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
+import rawGrandLoop from '../../../debug/city-data/paris-grand-loop.json?raw';
+import { loopPosition, type Alignment } from './grandLoop';
 import { geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
+import { offset } from './plan';
 import { TileRenderer } from './renderer';
 import { PlainTileSource, TileStream, VIEWS, type Quality } from './stream';
+import { ASPHALT, at, PAVEMENT } from './streets';
 
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector<HTMLOutputElement>('#status')!;
@@ -17,10 +23,35 @@ const mode = document.querySelector<HTMLSelectElement>('#mode')!;
 const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
 const themeSelect = document.querySelector<HTMLSelectElement>('#theme')!;
 const kart = document.querySelector<HTMLInputElement>('#kart')!;
+const grand = document.querySelector<HTMLInputElement>('#grand-loop')!;
 const gl = canvas.getContext('webgl2', { depth: true, antialias: true, alpha: false });
 const radians = Math.PI / 180;
 const initial = [2.33316, 48.86865, 343, -1] as const;
 const query = new URLSearchParams(location.search);
+const CHASE_BACK = 6.8;
+const CHASE_UP = 2.5;
+
+interface GrandRoute extends Alignment {
+  readonly misses: { readonly pavement: readonly { readonly from: number; readonly to: number }[] };
+}
+
+function grandModel(route: GrandRoute) {
+  const m = new Mason();
+  const { length, misses } = route;
+  const outside = (s: number) => misses.pavement.some(({ from, to }) =>
+    (s >= from && s < to) || (s + length >= from && s + length < to));
+  const stations = [...new Set([0, length, ...Array.from({ length: Math.ceil(length) - 1 }, (_, i) => i + 1),
+    ...misses.pavement.flatMap(({ from, to }) => [from % length, to % length])])].sort((a, b) => a - b);
+  m.use('enamel', 0.85);
+  for (let i = 1; i < stations.length; i++) {
+    const a = loopPosition(route, stations[i - 1]), b = loopPosition(route, stations[i]);
+    const cut = outside((stations[i - 1] + stations[i]) / 2);
+    const y = (cut ? PAVEMENT : ASPHALT) + 0.025;
+    const edge = (pose: typeof a, side: number) => at(offset(pose.point, [pose.way[1], -pose.way[0]], side * 0.15), y);
+    m.face(hex(cut ? 0xe46a4f : 0x2bd3bd), [0, 1, 0], edge(a, 1), edge(b, 1), edge(b, -1), edge(a, -1));
+  }
+  return { model: m.model(), outside };
+}
 
 const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const [west, north] = worldPoint([PILOT[0], PILOT[1]]);
@@ -71,6 +102,25 @@ function start(gl: WebGL2RenderingContext) {
   const slots = new Map<string, number>();
   const audit = JSON.parse(rawAudit) as RouteAudit;
   const overlay = kartModel(audit.flags);
+  const grandAudit = JSON.parse(rawGrandLoop) as { recommended: string; routes: GrandRoute[] };
+  const grandRoute = grandAudit.routes.find(({ id }) => id === grandAudit.recommended)!;
+  const grandLine = grandModel(grandRoute);
+  let chase: { point: Point; yaw: number; ground: number } | undefined;
+  grand.checked = query.get('grand') === '1';
+  grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; });
+  const showGrandLoopAt = (metres: number) => {
+    const { point, way } = loopPosition(grandRoute, metres);
+    const yaw = Math.atan2(-way[0], -way[1]);
+    const ground = grandLine.outside((metres % grandRoute.length + grandRoute.length) % grandRoute.length) ? PAVEMENT : ASPHALT;
+    chase = { point, yaw, ground };
+    grand.checked = true;
+    [camera.x, camera.z] = offset(point, way, -CHASE_BACK);
+    camera.yaw = yaw;
+    camera.pitch = 6 * radians;
+    camera.speed = 0;
+    ready = false;
+    return { point, camera: [camera.x, ground + CHASE_UP, camera.z], yaw, pitch: camera.pitch };
+  };
   const auditPanel = document.querySelector<HTMLElement>('#audit')!;
   const updateAudit = () => { auditPanel.hidden = !kart.checked; };
   kart.checked = query.get('kart') === '1';
@@ -84,6 +134,7 @@ function start(gl: WebGL2RenderingContext) {
     const button = document.createElement('button');
     button.textContent = `${run.from}–${run.to} m · ${run.nearest} · +${run.max.toFixed(1)} m`;
     button.addEventListener('click', () => {
+      chase = undefined;
       const i = (run.from + kartLine.length - 12) % kartLine.length;
       const [x, z] = kartLine[i], [tx, tz] = kartLine[run.at];
       const [lon, lat] = groundMap([x, z]);
@@ -97,6 +148,7 @@ function start(gl: WebGL2RenderingContext) {
     if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
     if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) return;
+    chase = undefined;
     keys.add(key);
     event.preventDefault();
   });
@@ -104,6 +156,7 @@ function start(gl: WebGL2RenderingContext) {
   addEventListener('blur', () => keys.clear());
   let pointer: number | null = null;
   canvas.addEventListener('pointerdown', (event) => {
+    chase = undefined;
     pointer = event.pointerId;
     canvas.setPointerCapture(pointer);
   });
@@ -149,7 +202,7 @@ function start(gl: WebGL2RenderingContext) {
     return token;
   };
   const move = (dt: number) => {
-    const driving = mode.value === 'Drive';
+    const driving = mode.value === 'Drive' || chase !== undefined;
     const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
     const side = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
     if (driving) {
@@ -177,13 +230,15 @@ function start(gl: WebGL2RenderingContext) {
     scene.width = width;
     scene.height = height;
     place.scale = ratio;
-    const driving = mode.value === 'Drive';
+    const driving = mode.value === 'Drive' || chase !== undefined;
     const name = themeSelect.value as Look;
     const theme = LOOKS[name], look = looks[name];
     perspective(eye.projection, (driving ? 62 : 54) * radians, width / height, 0.14, 560);
-    orbit(eye.view, camera.x, driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
+    orbit(eye.view, camera.x, chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7, camera.z, camera.yaw, camera.pitch, 0);
+    const overlayTriangles = (kart.checked ? overlay.indices.length / 3 : 0) +
+      (grand.checked ? grandLine.model.indices.length / 3 : 0);
     const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(camera.yaw), lookZ: -Math.cos(camera.yaw),
-      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), theme, kart.checked ? overlay.indices.length / 3 : 0);
+      wide: Math.tan((driving ? 31 : 27) * radians) * width / height }, quality(), theme, overlayTriangles);
     const activeKeys = new Set(view.models.map(({ key }) => key));
     for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
     const taken = new Set(slots.values());
@@ -199,6 +254,21 @@ function start(gl: WebGL2RenderingContext) {
       s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 160, 0.14, south - north + 160, [...theme.road.pavement[0], 1], 0);
       for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
       if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
+      if (grand.checked) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
+      if (chase) {
+        s.push();
+        s.translate(chase.point[0], chase.ground, chase.point[1]);
+        s.rotateY(chase.yaw);
+        drawMachine(s, 'lame', 'nox');
+        for (const { x, z, r, wide } of WHEELS) {
+          s.push();
+          s.translate(x, r, z);
+          s.scale(wide, r, r);
+          drawWheel(s);
+          s.pop();
+        }
+        s.pop();
+      }
     }, testTheme, true);
     if (painted) {
       const token = ready ? beginGpuSample() : null;
@@ -224,7 +294,13 @@ function start(gl: WebGL2RenderingContext) {
     requestAnimationFrame(frame);
   }
   const info = gl.getExtension('WEBGL_debug_renderer_info');
-  Object.assign(window, { cityTiles: { jump: camera.jump.bind(camera), stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
+  const jump = (lon: number, lat: number, bearing: number, pitch: number) => {
+    chase = undefined;
+    camera.jump(lon, lat, bearing, pitch);
+  };
+  const grandMetres = query.get('grandAt');
+  if (grandMetres && Number.isFinite(Number(grandMetres))) showGrandLoopAt(Number(grandMetres));
+  Object.assign(window, { cityTiles: { jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     timings: () => ({ frames: [...frameTimes], submit: [...submitTimes], gpu: [...gpuTimes],
       fetch: [...stream.loads], mesh: [...stream.bakes], ...stream.memory() }),
     resetTimings: () => {
