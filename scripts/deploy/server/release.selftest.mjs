@@ -165,7 +165,9 @@ function fixture(tier = 'preproduction', options = {}) {
       if (options.badReadback) throw new Error('Readback failed');
     },
     check: async () => { events.push('check'); },
-    print: () => {}, now: () => now, pause: async ms => { now += ms; }, ...overrides,
+    print: () => {}, now: () => now, pause: async ms => { now += ms; },
+    lock: options.lockInfo ?? { runId: '7', attempt: '1' },
+    runFinished: options.runFinished ?? (async () => false), ...overrides,
   });
   return { launch, events, objects, plan, writes: () => events.filter(e => !e.startsWith('trial ')) };
 }
@@ -260,6 +262,57 @@ test('two runs cannot hold the namespace lock', async () => {
     finish();
     await first;
   }
+});
+function seedLock(fixtureTier, data) {
+  const f = fixture(fixtureTier);
+  f.objects.set('configmap/' + site.lock, {
+    apiVersion: 'v1', kind: 'ConfigMap',
+    metadata: { name: site.lock, namespace: site[fixtureTier].namespace, resourceVersion: '1' }, data,
+  });
+  return f;
+}
+test('the namespace lock records run id, attempt and time', async () => {
+  const f = fixture('production');
+  let seen;
+  await f.launch({ check: async () => { seen = structuredClone(f.objects.get('configmap/' + site.lock).data); } });
+  assert.ok(seen.owner);
+  assert.equal(seen.runId, '7');
+  assert.equal(seen.attempt, '1');
+  assert.equal(seen.since, new Date(0).toISOString());
+  assert.equal(f.objects.get('configmap/' + site.lock).data.owner, '');
+});
+test('a lock from a finished GitHub run is taken over', async () => {
+  const f = seedLock('production', { owner: 'old-owner', runId: '999', attempt: '3', since: '2026-01-01T00:00:00.000Z' });
+  await f.launch({ runFinished: async runId => runId === '999' });
+  assert.equal(f.objects.get('configmap/' + site.lock).data.owner, '');
+});
+test('a lock from a still-running run is never taken over', async () => {
+  const f = seedLock('production', { owner: 'old-owner', runId: '999', attempt: '3', since: '2026-01-01T00:00:00.000Z' });
+  await assert.rejects(f.launch({ runFinished: async () => false }), /Another release holds the namespace lock/);
+  assert.deepEqual(f.writes(), []);
+});
+test('a lock from the previous attempt of this run is taken over', async () => {
+  const f = seedLock('production', { owner: 'old-owner', runId: '7', attempt: '1', since: '2026-01-01T00:00:00.000Z' });
+  await f.launch({ lock: { runId: '7', attempt: '2' } });
+  assert.equal(f.objects.get('configmap/' + site.lock).data.owner, '');
+});
+test('an interrupted rollout continues when the live spec is the wanted one', async () => {
+  const f = fixture('production');
+  const live = f.objects.get(deployment);
+  live.spec = structuredClone(f.plan.production.desired.find(o => o.kind === 'Deployment').spec);
+  live.status.readyReplicas = 0;
+  live.status.availableReplicas = 0;
+  await f.launch({
+    served: async () => {},
+    publish: async () => {
+      f.events.push('publish');
+      const current = f.objects.get(deployment);
+      current.status.readyReplicas = 1;
+      current.status.availableReplicas = 1;
+    },
+  });
+  assert.ok(f.writes().includes('publish'));
+  assert.ok(!f.writes().includes('replace ' + deployment));
 });
 test('production compares the live address, policy, storage and served data before writing', async () => {
   for (const mutate of [

@@ -106,9 +106,17 @@ CI retires the unverified server. If the pointer moved during an update,
 CI keeps the server that can serve the new content. The checker keeps the last
 verified files on disk until the next release passes. For a paired return,
 CI can restore the newer server with either of the two checked releases
-selected. If automatic server return fails, the namespace lock stays held.
-Inspect the Deployment, pointer and `/.release.json` before the platform
-clears the `owner` in `games-deploy-lock`. Keep publication runs serialized.
+selected. If a rollout is interrupted after the wanted spec is already
+live, a later run continues it instead of refusing, on every tier.
+
+The `games-deploy-lock` ConfigMap records the lock `owner`, the GitHub run
+id, its attempt and the time (`since`), and is cleared at the end of a
+release. A lock whose run is finished on GitHub — or a previous attempt of
+the current run — is taken over by a later run; a lock of a still-running
+run is never taken over. If automatic server return fails, the lock stays
+held. Inspect the Deployment, pointer and `/.release.json` before the
+platform clears the `owner` by hand, and only once the recorded run is
+finished. Keep publication runs serialized.
 
 The archive limit is 64 MiB, with 96 MiB unpacked and 2,000 files. The pull
 request build must fit within 80% of each limit. The verifier and nginx share

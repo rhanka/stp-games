@@ -63,12 +63,38 @@ function deploymentMatches(admitted, desired) {
   return !admitted.metadata.deletionTimestamp && equal(normalized(admitted), normalized(desired));
 }
 
-async function acquire(api, ns) {
+async function githubRunFinished(runId) {
+  const { GH_TOKEN, GITHUB_REPOSITORY } = process.env;
+  if (!GH_TOKEN || !GITHUB_REPOSITORY || !/^\d+$/.test(runId)) return false;
+  try {
+    const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${runId}`, {
+      headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json' },
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    return response.ok && (await response.json()).status === 'completed';
+  } catch {
+    return false;
+  }
+}
+
+async function acquire(api, ns, record, runFinished) {
   const current = await api.get(lockKey);
-  need(!current || (typeof current.data?.owner === 'string' && current.data.owner === '' &&
-    !current.metadata.deletionTimestamp), 'Another release holds the namespace lock.');
+  if (current?.data?.owner) {
+    // A lock may be taken over only when its run is finished: a completed
+    // GitHub run, or a previous attempt of this very run (attempts are
+    // sequential, so that attempt is over). A still-running run never is.
+    const held = current.data;
+    const finished = typeof held.runId === 'string' && held.runId !== '' &&
+      (held.runId === record.runId
+        ? /^\d+$/.test(held.attempt ?? '') && Number(held.attempt) < Number(record.attempt)
+        : await runFinished(held.runId));
+    need(finished && !current.metadata.deletionTimestamp, 'Another release holds the namespace lock.');
+  } else {
+    need(!current || (typeof current.data?.owner === 'string' && current.data.owner === '' &&
+      !current.metadata.deletionTimestamp), 'Another release holds the namespace lock.');
+  }
   const object = {
-    apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: site.lock, namespace: ns }, data: { owner: randomUUID() },
+    apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: site.lock, namespace: ns }, data: record,
   };
   if (current) await api.replace(object, current);
   else await api.write('create', object);
@@ -81,7 +107,7 @@ async function acquire(api, ns) {
 
 export async function release({
   api, plan, tier, verifyImage = proveImages, served, baselineCheck, publish, check, pointer,
-  pause = sleep, now = Date.now, print = console.log,
+  pause = sleep, now = Date.now, print = console.log, lock = {}, runFinished = githubRunFinished,
 }) {
   validatePlan(plan);
   const { namespace, bootstrap: mayBootstrap } = site[tier];
@@ -125,7 +151,10 @@ export async function release({
   const inspect = async () => {
     const current = await api.get(primary);
     const empty = mayBootstrap && !before && published && (!current || current.spec.replicas === 0);
-    const desiredInPlace = mayBootstrap && !before && published && current &&
+    // An interrupted rollout left the wanted spec live but unsettled: a later
+    // run continues it instead of refusing, on every tier. The saved compare
+    // below still refuses any live spec that is not exactly the wanted one.
+    const desiredInPlace = !empty && current &&
       !current.metadata.deletionTimestamp && !settled(current);
     const expected = empty || desiredInPlace ? next : old;
     const existing = new Map();
@@ -139,7 +168,8 @@ export async function release({
       existing.set(resource(object), object);
       const live = await api.get(resource(object));
       if (!live) {
-        need(object.kind === 'ConfigMap' && !expected.maps.includes(object) || empty, 'A baseline resource is missing: ' + resource(object));
+        need(empty || (object.kind === 'ConfigMap' &&
+          (next.maps.includes(object) || !expected.maps.includes(object))), 'A baseline resource is missing: ' + resource(object));
         missing.push(object);
       } else {
         need(staticMatches(live, object), 'A live resource differs from the approved baseline: ' + resource(object));
@@ -178,7 +208,10 @@ export async function release({
     return { current, ready, installing, trial, missing, recovering: desiredInPlace };
   };
   const checked = await inspect();
-  const unlock = await acquire(api, namespace);
+  const unlock = await acquire(api, namespace, {
+    owner: randomUUID(), runId: String(lock.runId ?? ''), attempt: String(lock.attempt ?? ''),
+    since: new Date(now()).toISOString(),
+  }, runFinished);
   let hold = false;
   try {
     const state = await inspect();
@@ -232,6 +265,12 @@ export async function release({
           if (!live && !current) throw error;
           need(equivalent(live, trial) && (!current || live.metadata.uid === current.metadata.uid),
             'Server changed during release. Refused to overwrite it.');
+          if (recovering && before) {
+            // The wanted server is already live. Leave it for a later run to
+            // continue rather than taking a released site down.
+            print('The wanted server stays in place. A later run continues the rollout.');
+            throw error;
+          }
           if (ready) {
             await api.replace(strip(current), live);
             await running(current, false);
@@ -268,7 +307,7 @@ async function runPublish(environment, output, bootstrap) {
 async function main() {
   const [, , tier, output] = process.argv;
   const config = site[tier];
-  const { KUBECONFIG, GAMES_KUBE_SERVER, PREPROD_PROOF, SPA_SITE_URL, SPA_SITE_FOLDER } = process.env;
+  const { KUBECONFIG, GAMES_KUBE_SERVER, PREPROD_PROOF, SPA_SITE_URL, SPA_SITE_FOLDER, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = process.env;
   const plan = readJson(join(output, 'server.json'));
   const content = readJson(join(output, 'plan.json'));
   need(plan.content === content.candidate.digest && plan.manifest === content.candidate.manifestDigest &&
@@ -320,6 +359,7 @@ async function main() {
   const api = await connect({ tier, kubeconfig: KUBECONFIG, server: GAMES_KUBE_SERVER });
   const proof = await release({
     api, plan, tier, served, baselineCheck, pointer,
+    lock: { runId: GITHUB_RUN_ID, attempt: GITHUB_RUN_ATTEMPT },
     publish: ({ bootstrap }) => runPublish(config.environment, output, bootstrap),
     check: async () => {
       need(await signedHome(content.candidate), 'The public home page differs from the checked release.');
