@@ -1,0 +1,75 @@
+import { expect, it, vi } from "vitest";
+import { createRecordingRenderer3D } from "../../gl3d/testing";
+import { createRace } from "./rules";
+import { chase, qualityTier } from "./scene";
+import { LENGTH } from "./track";
+
+it("selects a tier from the shared performance meter or the start option", () => {
+  expect(["plain", "low", "medium", "high"].map((level) => qualityTier("auto", level as "plain" | "low" | "medium" | "high"))).toEqual([0, 0, 1, 2]);
+  expect(qualityTier("low", "high")).toBe(0);
+  expect(qualityTier("medium", "low")).toBe(1);
+  expect(qualityTier("high", "plain")).toBe(2);
+});
+
+it("keeps wet cues on low and stays within the scene budget around the loop", () => {
+  const race = createRace();
+  const camera = chase();
+  const r = createRecordingRenderer3D({ width: 1024, height: 600 });
+  const max = { low: [0, 0], medium: [0, 0], high: [0, 0] };
+  for (const tier of ["low", "medium", "high"] as const) {
+    for (let s = 0; s < LENGTH; s += 5) {
+      race.player.s = s;
+      race.rival.s = s + 8;
+      race.player.speed = 22;
+      camera.step(race, 1);
+      r.record({ render3d: (renderer) => camera.draw(renderer, race, tier, false) });
+      const { triangles, drawCalls } = r.stats();
+      max[tier][0] = Math.max(max[tier][0], triangles);
+      max[tier][1] = Math.max(max[tier][1], drawCalls);
+    }
+  }
+  expect(r.shapes("halo").length).toBeGreaterThan(10);
+  expect(max.low[0]).toBeLessThanOrEqual(35_000);
+  expect(max.low[1]).toBeLessThanOrEqual(40);
+  expect(max.high[0]).toBeLessThanOrEqual(60_000);
+  expect(max.high[1]).toBeLessThanOrEqual(50);
+  expect(max.high[0]).toBeGreaterThan(max.low[0]);
+});
+
+it("keeps the reduced-motion camera fixed when nitrous comes on", () => {
+  const race = createRace();
+  const camera = chase();
+  const renderer = createRecordingRenderer3D({ reducedMotion: true });
+  const record = () => [...renderer.record({ render3d: (r) => camera.draw(r, race, "high", false) }).camera!.views[0].projection];
+  const before = record();
+  race.boosting = true;
+  camera.step(race, 1);
+  expect(record()).toEqual(before);
+});
+
+it("waits for the imported cars on the detailed grid and uses a lighter mesh for a distant rival", () => {
+  const model = [{ pivot: [0, 0, 0] as const, model: { vertices: new Float32Array(0), indices: new Uint32Array(3) } }];
+  let waiting = true;
+  const delivery = () => ({
+    want: vi.fn(), best: vi.fn(() => waiting ? undefined : model), pending: () => waiting, dispose() {},
+  });
+  const player = delivery();
+  const rival = delivery();
+  const eye = chase({ player, rival });
+  const race = createRace();
+  const renderer = createRecordingRenderer3D();
+  const draw = vi.spyOn(renderer, "still");
+  const frame = () => renderer.record({ render3d: (r) => eye.draw(r, race, "high", false) });
+  frame();
+  expect(eye.ready).toBe(false);
+  expect(draw.mock.calls.some(([id]) => id.startsWith("wake-car"))).toBe(false);
+  expect(player.want).toHaveBeenCalledWith(2);
+  expect(rival.want).toHaveBeenCalledWith(1);
+  waiting = false;
+  frame();
+  expect(eye.ready).toBe(true);
+  expect(draw.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(["player0", "rival0"]));
+  race.rival.s = 40;
+  frame();
+  expect(rival.best).toHaveBeenLastCalledWith(0);
+});

@@ -154,6 +154,28 @@
   padding-bottom: 8px;
 }
 
+.g-model-credit {
+  position: absolute;
+  inset: auto 8px 8px;
+  margin: 0 auto;
+  padding: 5px 9px;
+  max-width: max-content;
+  border-radius: 8px;
+  background: #111d30ed;
+  color: #f4f7fd;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.g-model-credit a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.g-showcase:has(.g-model-credit) .g-inspect {
+  grid-template-rows: auto;
+}
+
 .g-pace .g-chip > svg {
   width: min(6.2vw, 28px);
   height: min(6.2vw, 28px);

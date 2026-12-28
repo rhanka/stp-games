@@ -34,7 +34,7 @@ export function Showcase({ module, age, options, choose }: Props) {
   const inspector = all.filter(o => spec.rows?.includes(o.id) && (optionApplies(o, options) || (plan.waiting && plan.level === o)));
   const rows = inspector.map(o => o.id).join(',');
   const item = all.find((o) => o.id === spec.option)!;
-  const selected = view.describe(options, age).value;
+  const { value: selected, credit } = view.describe(options, age);
   const index = item.choices.findIndex((c) => c.value === selected);
   const next = (step: number) => item.choices[(index + step + item.choices.length) % item.choices.length];
   const change = (step: number) => choose(item.id, next(step).value);
@@ -99,6 +99,7 @@ export function Showcase({ module, age, options, choose }: Props) {
       }
     } else renderer = new FlatCanvas(canvas, init);
     redraw.current = frames.ask;
+    const stopChanges = view.changed?.subscribe(frames.ask);
     let onScreen = false;
     const visibility = () => frames.visible(onScreen && !document.hidden);
     const intersection = new IntersectionObserver(entries => {
@@ -117,6 +118,7 @@ export function Showcase({ module, age, options, choose }: Props) {
     motion.addEventListener('change', reset);
     return () => {
       redraw.current = () => {};
+      stopChanges?.();
       observer.disconnect();
       intersection.disconnect();
       document.removeEventListener('visibilitychange', visibility);
@@ -230,6 +232,10 @@ export function Showcase({ module, age, options, choose }: Props) {
           onPointerCancel={cancelTurn}
           onLostPointerCapture={cancelTurn}
         />
+        {credit && <p class="g-model-credit">
+          <a href={credit.source} target="_blank" rel="noreferrer">{credit.title}</a> · {credit.author} ·{' '}
+          <a href={credit.licence} target="_blank" rel="noreferrer">CC BY 4.0</a> · {credit.changes}
+        </p>}
         {[-1, 1].map((step) => (
           <button key={step} type="button" class="g-round" aria-label={`${step < 0 ? texts.previous : texts.next} · ${next(step).label}`} onClick={() => change(step)}>
             <Icon name={step < 0 ? 'back' : 'next'} />

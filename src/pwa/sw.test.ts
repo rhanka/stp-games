@@ -54,6 +54,16 @@ describe('file list', () => {
     expect(worker.caches.paths(base).filter((path) => path.startsWith(servedPath))).toEqual([]);
   });
 
+  it('publishes car meshes and textures without precaching them', async () => {
+    const files = { 'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture' };
+    const site = await publish({ ...build, ...files });
+    const base = 'https://family.example/stp-games/';
+    expect(listOf(site)).toEqual(listOf(await publish(build)));
+    const worker = start(site, base);
+    await worker.run('install');
+    for (const path of Object.keys(files)) expect(await worker.request(base + path)).toBeNull();
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');

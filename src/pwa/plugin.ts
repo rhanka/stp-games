@@ -22,7 +22,7 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
 /** Optional downloads are published without adding their weight to the first install. */
-const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !DEBUGGER.test(path) && !SPARE.test(path);
+const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !DEBUGGER.test(path) && !SPARE.test(path);
 const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {

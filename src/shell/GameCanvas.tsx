@@ -120,6 +120,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
           scene: scene ? session.scene : undefined,
           level: lastRounds.get(session)?.level,
           image: image.choice.peek(),
+          options: session.options(),
           name: meta.id,
           ...events,
         };
