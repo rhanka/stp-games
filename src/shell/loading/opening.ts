@@ -5,7 +5,7 @@ import type { GameCard } from '../catalogue/card';
 import { keepBoxes } from '../../pwa/update';
 import { hasPart, loadGame, loadPart } from '../games';
 import { library } from '../library';
-import { loadExhibit, loadRest, loadWinBar } from '../loadRest';
+import { hasRecordedVoice, loadExhibit, loadRecordedVoice, loadRest, loadWinBar } from '../loadRest';
 
 export type Opening =
   /** The player has to ask for it. When a download has failed, the state in the library says why. */
@@ -125,6 +125,7 @@ export const openings = createOpenings(library, async (card) => {
   const [module] = await Promise.all([loadGame(card), loadRest()]);
   if (module.meta.showcase && module.createShowcase) await loadExhibit();
   if (module.wonRungs) await loadWinBar();
+  if (hasRecordedVoice(module.meta.id)) await loadRecordedVoice().catch(() => undefined);
   keepBoxes();
   return module;
 }, { has: hasPart, load: loadPart });

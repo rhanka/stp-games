@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, InputEvent, Outcome } from '../core/contract';
 import { speak as speakLanguage } from '../core/i18n';
 import { createSession } from '../core/session';
+import { createRecordingPlayer } from '../shell/voice/recorded';
 import { spokenFaults } from './check';
+import { voicePreferences } from './preferences';
 import { type Lang, texts } from './texts';
 import { createVoice, NO_LIST, pickVoice, ROUNDS, type Spoken, STORAGE_KEY, type Voice } from './voice';
 
@@ -66,16 +68,19 @@ beforeEach(() => {
 afterEach(() => {
   opened.forEach((voice) => voice.dispose());
   opened = [];
+  voicePreferences.set('voice', 'julien');
+  voicePreferences.set('speed', 1);
   speakLanguage('fr');
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-function open({ lang = 'fr' as Lang, api = true, storage = true, task = true, tasks = TASK } = {}) {
+function open({ lang = 'fr' as Lang, api = true, storage = true, task = true, tasks = TASK, recording = undefined as Parameters<typeof createRecordingPlayer>[0] | undefined } = {}) {
   const localStorage = { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, value: string) => void entries.set(key, value) };
   const window = Object.assign(new EventTarget(), { speechSynthesis: api ? speech : undefined });
   Object.defineProperty(window, 'localStorage', { get: () => { if (!storage) throw new Error('No storage'); return localStorage; } });
   vi.stubGlobal('window', window);
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }));
   speakLanguage(lang);
   vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
   const outcome = signal<Outcome | null>(null);
@@ -87,7 +92,7 @@ function open({ lang = 'fr' as Lang, api = true, storage = true, task = true, ta
   const session = createSession(module, { acted: () => voice?.acted() });
   const allowed = signal(true);
   const lowered: boolean[] = [];
-  voice = createVoice({ id: 'demo', start: START, session, allowed, lower: (on) => void lowered.push(on) });
+  voice = createVoice({ id: 'demo', start: START, session, allowed, lower: (on) => void lowered.push(on), recording: recording && createRecordingPlayer(recording) });
   opened.push(voice);
   /** What the browser does for a finger (`detail` 1), or for a key and a screen reader (0). */
   const start = (detail = 1) => {
@@ -352,4 +357,178 @@ it('knows what a device says badly', () => {
   expect(faults('Touche les morceaux du mot, à toi !')).toEqual([]);
   for (const bad of ['Touche é.', 'Touche « chelle ».', 'Prends 10 billes.', 'Écris bateau.', 'Pas de fin', `${'Trop long '.repeat(8)}.`]) expect(faults(bad), bad).toHaveLength(1);
   expect(spokenFaults({ fr: ['Un.', 'Deux.', 'Trois.'], en: ['One.'] })).toHaveLength(2);
+});
+
+function recordings() {
+  const instances: Clip[] = [];
+  class Clip {
+    src = '';
+    currentTime = 0;
+    playbackRate = 1;
+    preservesPitch = false;
+    paused = false;
+    onended: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onpause: (() => void) | null = null;
+    ontimeupdate: (() => void) | null = null;
+    play = vi.fn(() => Promise.resolve());
+    pause = vi.fn();
+    removeAttribute = () => { this.src = ''; };
+    load = vi.fn();
+    constructor() { instances.push(this); }
+  }
+  vi.stubGlobal('Audio', Clip);
+  return instances;
+}
+
+it('plays the chosen recording only on request, keeps its pitch, then falls back for a missing second sentence', async () => {
+  const clips = recordings();
+  const recording = vi.fn((sentence: string) => sentence === START.fr[0] ? '/voice/ecris-et-hop/fr/clip.mp3' : undefined);
+  const { start, voice, lowered } = open({ recording, tasks: START });
+  start(0);
+  expect(clips).toHaveLength(0);
+  voicePreferences.set('voice', 'lea');
+  voicePreferences.set('speed', 1.25);
+  voice.listen();
+  expect(recording).toHaveBeenCalledWith(START.fr[0], 'lea');
+  const [clip] = clips;
+  expect(clip.src).toBe('/voice/ecris-et-hop/fr/clip.mp3');
+  expect(clip.play).toHaveBeenCalledOnce();
+  expect(clip.preservesPitch).toBe(true);
+  expect(clip.playbackRate).toBe(1.25);
+  await Promise.resolve();
+  expect(lowered).toEqual([true]);
+  expect(speech.said).toEqual([]);
+  clip.onended?.();
+  expect(speech.said).toEqual([START.fr[1]]);
+  expect(speech.queue[0]).toHaveProperty('rate', 0.9 * 1.25);
+  speech.end();
+  expect(lowered).toEqual([true, false]);
+  expect(clip.pause).toHaveBeenCalledOnce();
+});
+
+it('uses the device if a clip fails, and cancels requests on repeat, mute, or a hidden page', async () => {
+  const clips = recordings();
+  const { start, voice, allowed } = open({ recording: () => '/voice/ecris-et-hop/fr/clip.mp3' });
+  start(0);
+  voice.listen();
+  const [clip] = clips;
+  clip.onerror?.();
+  expect(speech.said).toEqual(TASK.fr);
+  voice.listen();
+  const cancelled = clip.onerror;
+  voice.listen();
+  expect(clip.pause).toHaveBeenCalledTimes(2);
+  cancelled?.();
+  expect(speech.said).toEqual(TASK.fr);
+  allowed.value = false;
+  expect(clip.pause).toHaveBeenCalledTimes(3);
+  allowed.value = true;
+  voice.listen();
+  vi.advanceTimersByTime(1200);
+  expect(speech.said).toEqual([...TASK.fr, ...TASK.fr]);
+  Object.defineProperty(document, 'hidden', { value: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(speech.queue).toHaveLength(0);
+  await Promise.resolve();
+  expect(clip.onended).toBeNull();
+  expect(clips).toHaveLength(1);
+});
+
+it('reuses the same media element for consecutive sentences and across Listen requests', async () => {
+  const clips = recordings();
+  const { start, voice } = open({ recording: (sentence) => `/voice/${sentence}.mp3`, tasks: START });
+  start(0);
+  voice.listen();
+  const [clip] = clips;
+  expect(clip.src).toContain(START.fr[0]);
+  await Promise.resolve();
+  clip.onended?.();
+  expect(clip.src).toContain(START.fr[1]);
+  await Promise.resolve();
+  clip.onended?.();
+  voice.listen();
+  expect(clip.src).toContain(START.fr[0]);
+  expect(clips).toHaveLength(1);
+  expect(clip.play).toHaveBeenCalledTimes(3);
+});
+
+it('restarts a stalled sentence on the device and reads every remaining sentence there', async () => {
+  const clips = recordings();
+  const recording = vi.fn((sentence: string) => `/voice/${sentence}.mp3`);
+  const { start, voice, lowered } = open({ recording, tasks: START });
+  start(0);
+  voice.listen();
+  await Promise.resolve();
+  const [clip] = clips;
+  await vi.advanceTimersByTimeAsync(900);
+  clip.currentTime = 0.75;
+  clip.ontimeupdate?.();
+  await vi.advanceTimersByTimeAsync(1199);
+  expect(speech.said).toEqual([]);
+  const staleEnd = clip.onended;
+  await vi.advanceTimersByTimeAsync(1);
+  expect(speech.said).toEqual([START.fr[0]]);
+  expect(clip.onended).toBeNull();
+  staleEnd?.();
+  speech.end();
+  expect(speech.said).toEqual(START.fr);
+  expect(recording).toHaveBeenCalledOnce();
+  speech.end();
+  expect(lowered).toEqual([true, false]);
+});
+
+it.each([true, false])('stops a system-paused recording quietly (pause event delivered: %s)', async (eventDelivered) => {
+  const clips = recordings();
+  const { start, voice, lowered } = open({ recording: () => '/voice/clip.mp3', tasks: START });
+  start(0);
+  voice.listen();
+  await Promise.resolve();
+  const [clip] = clips;
+  expect(lowered).toEqual([true]);
+
+  clip.paused = true;
+  if (eventDelivered) clip.onpause?.();
+  await vi.advanceTimersByTimeAsync(2400);
+  expect(clip.src).toBe('');
+  expect(clip.onpause).toBeNull();
+  expect(lowered).toEqual([true, false]);
+  expect(speech.said).toEqual([]);
+  expect(voice.paper.value).toEqual(START.fr);
+
+  clip.paused = false;
+  voice.listen();
+  await Promise.resolve();
+  expect(clip.play).toHaveBeenCalledTimes(2);
+  expect(lowered).toEqual([true, false, true]);
+});
+
+it('does not fall back if a system pause aborts the pending play request', async () => {
+  const clips = recordings();
+  const { start, voice, lowered } = open({ recording: () => '/voice/clip.mp3' });
+  start(0);
+  voice.listen();
+  const [clip] = clips;
+  clip.play.mockRejectedValueOnce(new DOMException('Playback interrupted', 'AbortError'));
+  voice.listen();
+  clip.paused = true;
+  await vi.advanceTimersByTimeAsync(2400);
+  expect(clip.src).toBe('');
+  expect(speech.said).toEqual([]);
+  expect(lowered).toEqual([]);
+});
+
+it.each(['english', 'device'] as const)('does not request a clip for %s playback', (mode) => {
+  const clips = recordings();
+  const lang = mode === 'english' ? 'en' : 'fr';
+  const recording = vi.fn(() => '/voice/ecris-et-hop/fr/clip.mp3');
+  const { start, voice } = open({ lang, recording });
+  if (mode === 'device') voicePreferences.set('voice', 'device');
+  voicePreferences.set('speed', 1.25);
+  start(0);
+  voice.listen();
+  expect(recording).not.toHaveBeenCalled();
+  expect(clips).toHaveLength(0);
+  expect(speech.said).toEqual(TASK[lang]);
+  expect(speech.queue[0]).toHaveProperty('rate', 0.9 * 1.25);
 });

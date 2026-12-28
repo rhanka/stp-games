@@ -73,7 +73,7 @@ it('explains Écris, et hop ! at its start, says the task of the moment again, a
   cancel.mockClear();
   await act(() => { shown.pause(); });
   expect(cancel).toHaveBeenCalledOnce();
-  expect(one('label', 'Voix')).toBeDefined();
+  expect(all('label').filter((label) => label.textContent === 'Voix')).toHaveLength(1);
   await act(() => { click(one('button', 'Reprendre')); });
   await act(() => { click(one('button', 'Écouter')); });
   cancel.mockClear();

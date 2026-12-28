@@ -1,6 +1,7 @@
-import { useId, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { learning } from '../learning/store';
 import { t as learningTexts } from '../learning/texts';
+import { Select } from '../Select';
 import { CHOICES, type LimitSettings } from './limits';
 import { t } from './texts';
 
@@ -8,28 +9,6 @@ import { t } from './texts';
 export const NONE = 'none';
 export const valueOf = (minutes: number | null) => (minutes === null ? NONE : String(minutes));
 export const minutesOf = (value: string) => (value === NONE ? null : Number(value));
-
-interface SelectProps {
-  /** Said before the label by a screen reader only. */
-  about?: string;
-  label: string;
-  value: string;
-  options: readonly (readonly [value: string, label: string])[];
-  disabled?: boolean;
-  onChange(value: string): void;
-}
-
-export function Select({ about, label, value, options, disabled, onChange }: SelectProps) {
-  const id = useId();
-  return (
-    <div>
-      <label for={id}>{about && <span class="visually-hidden">{`${about}, `}</span>}{label}</label>
-      <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.currentTarget.value)}>
-        {options.map(([choice, text]) => <option key={choice} value={choice}>{text}</option>)}
-      </select>
-    </div>
-  );
-}
 
 /** Changes the settings from what the device holds now, and says that it is done. */
 export function useLimitSettings() {

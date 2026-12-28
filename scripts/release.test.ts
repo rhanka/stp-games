@@ -3,7 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, u
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { cacheClass, describe as describeFiles, pack } from './release.mjs';
+import { cacheClass, checkPublicAssets, checkVoiceBank, describe as describeFiles, pack } from './release.mjs';
+import { servedPath } from '../src/voice/hop';
 
 const commit = '0123456789abcdef0123456789abcdef01234567';
 const files: Record<string, string> = {
@@ -30,12 +31,48 @@ function write(directory: string, paths: string[], date: number, mode: number) {
   return join(root, directory);
 }
 
-it('gives a long cache to hashed files only', () => {
+it('gives a long cache to hashed files and the versioned voice bank', () => {
   expect(cacheClass('assets/index-B1a_-9zQ.js')).toBe('immutable');
+  expect(cacheClass(`${servedPath}/manifest.json`)).toBe('immutable');
+  expect(cacheClass(`${servedPath}/lea.~@_123-FR.mp3`)).toBe('immutable');
   for (const path of ['index.html', 'sw.js', 'manifest.webmanifest', 'icons/icon-512.png', 'icons/icon-abcdefgh.png']) {
     expect(cacheClass(path)).toBe('no-cache');
   }
   expect(() => cacheClass('assets/index.js')).toThrow('No hash');
+});
+
+it('allows only the versioned bank under public/assets', () => {
+  const directory = join(root, 'public');
+  const bank = join(directory, servedPath);
+  mkdirSync(bank, { recursive: true });
+  writeFileSync(join(bank, 'clip.mp3'), 'speech');
+  writeFileSync(join(bank, 'manifest.json'), '{}');
+  expect(() => checkPublicAssets(directory)).not.toThrow();
+  for (const path of ['assets/index-B1a_-9zQ.js', 'assets/voice/elsewhere.mp3', `${servedPath}/Léa.mp3`, `${servedPath}/notes.txt`]) {
+    const file = join(directory, path);
+    writeFileSync(file, 'unexpected');
+    expect(() => checkPublicAssets(directory)).toThrow(`public/${path}`);
+    rmSync(file);
+  }
+  const link = join(bank, 'linked.mp3');
+  symlinkSync(join(bank, 'clip.mp3'), link);
+  expect(() => checkPublicAssets(directory)).toThrow('linked.mp3');
+  rmSync(join(directory, 'assets'), { recursive: true });
+  symlinkSync(join(root, 'absent'), join(directory, 'assets'));
+  expect(() => checkPublicAssets(directory)).toThrow('public/assets must be a directory');
+});
+
+it('requires the exact voice inventory in the packaged build', () => {
+  const directory = write('dist', Object.keys(files), 1, 0o644);
+  const bank = join(directory, servedPath);
+  mkdirSync(bank, { recursive: true });
+  writeFileSync(join(bank, 'manifest.json'), JSON.stringify({ servedPath, clips: [{ files: { lea: 'clip.mp3' } }] }));
+  const check = () => checkVoiceBank(directory, describeFiles(directory, '1.2.3', commit).files);
+  expect(check).toThrow('Missing voice files');
+  writeFileSync(join(bank, 'clip.mp3'), 'speech');
+  expect(check).not.toThrow();
+  writeFileSync(join(bank, 'extra.mp3'), 'extra');
+  expect(check).toThrow('Unexpected or empty voice file');
 });
 
 it('lists every file, sorted, with its size and hash', () => {
