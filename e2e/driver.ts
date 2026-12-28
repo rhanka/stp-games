@@ -1,5 +1,5 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction, ShortHold } from './play';
@@ -357,19 +357,72 @@ export class Driver {
     };
     const step = <T>(work: Promise<T>) => within(start + this.effectLimit - Date.now(), work, failure);
 
-    // Without the message: one that leaves by itself is not an effect of the inputs. The status, compared too, says what it said.
-    const before = await step(this.look('without the message'));
-    for (let i = 0; i <= cycle; i++) {
-      if (i < cycle) {
-        await step(this.nextInput());
-        tried++;
-      } else {
-        await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
+    const devtools = await step(this.page.context().newCDPSession(this.page));
+    let before: Look | undefined;
+    const changed = async () => {
+      const after = await this.effectLook(devtools, before?.status);
+      if (!after) return true; // the status already changed
+      if (before) return after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE;
+      before = after;
+      return false;
+    };
+    try {
+      await step(changed());
+      for (let i = 0; i <= cycle; i++) {
+        if (i < cycle) {
+          await step(this.nextInput());
+          tried++;
+        } else {
+          await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
+        }
+        if (await step(changed())) return;
       }
-      const after = await step(this.look('without the message'));
-      if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
+      throw new Error(failure());
+    } finally {
+      // A timed-out capture may still be in flight. Detaching cancels it without
+      // extending the check's deadline, and endLeft waits for its cleanup.
+      void devtools.detach().catch(() => {});
     }
-    throw new Error(failure());
+  }
+
+  /** A lossless screenshot of the whole board at device resolution, unless the status already answers. */
+  private async effectLook(devtools: CDPSession, previous?: string | null): Promise<Look | null> {
+    const seen = await this.page.evaluate(async (previous) => {
+      const statuses = document.querySelectorAll('.status');
+      if (statuses.length !== 1) return {};
+      const status = statuses[0].textContent;
+      if (previous !== undefined && status !== previous) return null;
+      await document.fonts.ready;
+      const box = document.querySelector('.stage .board')?.getBoundingClientRect();
+      if (!box?.width || !box.height || box.left < 0 || box.top < 0 ||
+          box.right > innerWidth || box.bottom > innerHeight || window.visualViewport?.scale !== 1) return {};
+      const x = Math.floor(box.left + scrollX + 1e-3);
+      const y = Math.floor(box.top + scrollY + 1e-3);
+      const right = Math.ceil(box.right + scrollX - 1e-3);
+      const bottom = Math.ceil(box.bottom + scrollY - 1e-3);
+      // The message or its shadow may disappear on its own.
+      const message = document.querySelector<HTMLElement>('.stage-message');
+      if (!message) return {};
+      const visibility = message.style.visibility;
+      message.style.visibility = 'hidden';
+      return { status, visibility, clip: { x, y, width: right - x, height: bottom - y, scale: 1 } };
+    }, previous);
+    if (!seen) return null;
+    // Let Playwright bring a board that is out of view into view as usual.
+    if (!seen.clip) return this.look('without the message');
+    try {
+      // The board is already on screen. Skip the element screenshot's stability
+      // and scroll checks and ask Chromium for the same clip.
+      const capture = devtools.send('Page.captureScreenshot', {
+        format: 'png', clip: seen.clip, captureBeyondViewport: false, optimizeForSpeed: true,
+      });
+      const { data } = await within(DEVTOOLS_LIMIT, capture, () => 'The page did not send a board screenshot in time');
+      return { status: seen.status, pixels: decodePng(Buffer.from(data, 'base64')) };
+    } finally {
+      await this.page.evaluate((visibility) => {
+        document.querySelector<HTMLElement>('.stage-message')?.style.setProperty('visibility', visibility);
+      }, seen.visibility);
+    }
   }
 
   /** Pauses the round, or a new one when it ends first. */

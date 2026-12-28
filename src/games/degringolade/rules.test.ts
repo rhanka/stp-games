@@ -5,7 +5,7 @@ import './testCircuit';
 import { createMind, paceOf, think } from './rivals';
 import { createRace, isOver, step } from './rules';
 import { CHARGE, type Command, COUNT, giveBoost, type Level, LEVELS, type Race, stageOf } from './state';
-import { drawGadget, hit } from './things';
+import { drawGadget, hit, threatTo, useGadget } from './things';
 
 const track = trackOf('ville');
 const FIELD = [['comete', 'suie'], ['lame', 'nox'], ['frelon', 'moka'], ['bulldog', 'bison'], ['comete', 'remi'], ['frelon', 'vesper'], ['bulldog', 'croc']] as const;
@@ -195,6 +195,36 @@ describe('powers', () => {
 });
 
 it('counts the seconds before the start', () => expect(raceOf(1).time).toBe(-COUNT));
+
+it('warns about sabotage before contact and clears it after changing lanes', () => {
+  const race = raceOf(1, 'normal', 2);
+  const [player, rival] = race.karts;
+  Object.assign(player, { s: track.length - 15, d: 0, vs: 30 });
+  Object.assign(rival, { s: player.s - 22, d: 0, gadget: 'gant' });
+  expect(threatTo(race, track, 0)).toBe('gant');
+
+  race.foams.push({ s: 5, d: 0, age: 2, by: 1 });
+  expect(threatTo(race, track, 0)).toBe('mousse');
+  expect(player.slip).toBe(0);
+  player.d = 5;
+  expect(threatTo(race, track, 0)).toBeNull();
+});
+
+it.each([
+  ['pneu', -20], ['matelas', 20], ['mousse', 20], ['piano', -20],
+] as const)('warns about %s only after the rival uses it', (gadget, gap) => {
+  const race = raceOf(1, 'normal', 2);
+  const [player, rival] = race.karts;
+  Object.assign(player, { s: 100, d: 0, vs: 30 });
+  Object.assign(rival, { s: player.s + gap, d: 0, vs: 30, gadget, count: 1 });
+  expect(threatTo(race, track, 0)).toBeNull();
+
+  useGadget(race, track, 1);
+  expect(threatTo(race, track, 0)).toBe(gadget);
+
+  player.d = 6;
+  expect(threatTo(race, track, 0)).toBeNull();
+});
 
 describe('the pace of a rival', () => {
   const race = raceOf(1);

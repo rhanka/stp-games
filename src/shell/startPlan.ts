@@ -5,6 +5,7 @@ import { isLook, optionApplies } from '../core/options';
 export interface StartPlan {
   /** What each choice downloads: a story, a world. Pictures over the levels. Not a way to play that only some choices download: it stays in its place. */
   part: GameOption | null;
+  variant: GameOption | null;
   level: GameOption | null;
   /** True for easy, medium and hard: each choice then shows its rank in stars. */
   ranked: boolean;
@@ -61,7 +62,8 @@ export function levelRank(meta: Pick<GameMeta, 'options' | 'parts'>, values: Rea
 
 export function planStart({ options = [], parts }: Pick<GameMeta, 'options' | 'parts'>, values: Readonly<Record<string, string>>): StartPlan {
   const part = parts?.only ? null : options.find(({ id }) => id === parts?.option) ?? null;
-  const own = options.filter((option) => option.id !== VIEW && option !== part);
+  const variant = options.find((option) => option.id === parts?.variants?.option && optionApplies(option, values)) ?? null;
+  const own = options.filter((option) => option.id !== VIEW && option !== part && option !== variant);
   const applying = own.filter((option) => optionApplies(option, values));
   // A look changes nothing of the round: it stands in the place of the levels only when there is nothing else to choose.
   const rules = applying.filter((option) => !isLook(option));
@@ -77,6 +79,7 @@ export function planStart({ options = [], parts }: Pick<GameMeta, 'options' | 'p
   const view = options.filter((option) => option.id === VIEW && optionApplies(option, values));
   return {
     part,
+    variant,
     level,
     ranked: level !== null && isScale(level),
     pawns: level?.choices.length === 3 && level.choices.every(({ label }) => label.length <= PLATE),

@@ -14,12 +14,12 @@ function plan(options: GameOption[], values: Record<string, string> = {}) {
 }
 
 it('has nothing to choose for a game without options', () => {
-  expect(plan([])).toEqual({ part: null, level: undefined, row: undefined, settings: [], ranked: false, pawns: false, waiting: false });
+  expect(plan([])).toEqual({ part: null, variant: null, level: undefined, row: undefined, settings: [], ranked: false, pawns: false, waiting: false });
 });
 
 it('puts easy, medium and hard on the table with their rank, whatever their place, and the rest under it', () => {
   const options = [option('mode', ['a', 'b']), option('niveau', SCALE), option('vue', ['2d', '3d']), option('regles', ['x', 'y'])];
-  expect(plan(options)).toEqual({ part: null, level: 'niveau', row: 'mode', settings: ['vue', 'regles'], ranked: true, pawns: true, waiting: false });
+  expect(plan(options)).toEqual({ part: null, variant: null, level: 'niveau', row: 'mode', settings: ['vue', 'regles'], ranked: true, pawns: true, waiting: false });
   expect(plan([option('level', ['easy', 'medium', 'hard'])]).ranked).toBe(true);
 });
 
@@ -54,7 +54,7 @@ it('puts the list of another way to play in the place of the levels', () => {
 it('uses the levels of the size of grid, and shows none for a size that has one only', () => {
   const options = [option('size', ['4', '6', '9']), option('level6', ['easy', 'medium', 'hard'], { option: 'size', value: '6' }), option('level9', ['easy', 'medium', 'hard'], { option: 'size', value: '9' })];
   expect(plan(options, { size: '9' })).toMatchObject({ level: 'level9', row: 'size', waiting: false });
-  expect(plan(options, { size: '4' })).toEqual({ part: null, level: undefined, row: 'size', settings: [], ranked: false, pawns: false, waiting: false });
+  expect(plan(options, { size: '4' })).toEqual({ part: null, variant: null, level: undefined, row: 'size', settings: [], ranked: false, pawns: false, waiting: false });
 });
 
 it('never loses an option that applies, and never shows the view on the table', () => {

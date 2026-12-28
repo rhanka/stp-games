@@ -63,7 +63,14 @@ export interface GameMeta {
   educational?: boolean;            // teaches while playing; false when missing
   winsPerReward?: number;            // level wins grouped into one educational reward
   weight?: 'light' | 'large';       // light when missing: kept offline with the app; large: downloaded when the player asks
-  parts?: { option: string; first?: string; only?: readonly string[]; levels?: false }; // each choice of this option, or those of `only`, has a file parts/<value>.ts, loaded when it is chosen; `first`, the default, comes with the game
+  parts?: {
+    option: string;
+    first?: string;
+    only?: readonly string[];
+    levels?: false;
+    /** Additional files selected by a secondary option under one primary choice. Old primary values of these files select the same variant. */
+    variants?: { option: string; parent: string; only: readonly string[] };
+  }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; `first` comes with the game
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
   energy?: Energy;                  // src/core/energy.ts; by category when missing

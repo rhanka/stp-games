@@ -36,7 +36,14 @@ it('has a part for each choice of the option that names them, and no other', () 
     const option = options.find((candidate) => candidate.id === parts.option);
     if (parts.only) return [...parts.only.map((value) => `${id}/${value}`), ...looks];
     expect(option?.default ?? parts.first, `${id}: the first part is the default`).toBe(parts.first);
-    return [...(option?.choices ?? [{ value: parts.first }]).map(({ value }) => `${id}/${value}`), ...looks];
+    const variant = parts.variants;
+    if (variant) {
+      const choice = options.find(({ id }) => id === variant.option);
+      expect(choice?.when).toEqual({ option: parts.option, value: variant.parent });
+      expect(choice?.choices.map(({ value }) => value)).toEqual([variant.parent, ...variant.only]);
+    }
+    const places = (option?.choices ?? [{ value: parts.first }]).map(({ value }) => value);
+    return [...[...places, ...variant?.only ?? []].map((value) => `${id}/${value}`), ...looks];
   });
   expect(named.sort()).toEqual([...partNames].sort());
 });

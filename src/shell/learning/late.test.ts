@@ -6,6 +6,8 @@ import type { CardMeta } from '../catalogue/card';
 import { all, click, installPage, one, page, submit, type } from '../testPage';
 
 vi.mock('../games', () => ({ loadGame: vi.fn(), loadPart: vi.fn(), hasPart: vi.fn() })); // the real one needs the cards of all the games
+// These routes use an empty catalogue. Importing the real first page would build the cards for both languages.
+vi.mock('virtual:first-cards', () => ({ default: { cards: [], rows: null } }));
 /** The answers to the requests for that script, in the order of the requests. Every other script comes at once. */
 let answers: { come(): Promise<void>; fail(): void }[] = [];
 vi.mock('../../pwa/update', async (original) => ({

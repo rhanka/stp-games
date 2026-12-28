@@ -1,4 +1,5 @@
 import { test } from '@playwright/test';
+import { playByFrames } from '../../../e2e/frameClock';
 import { TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 
@@ -6,20 +7,29 @@ import type { PlayFullRound } from '../../../e2e/play';
 const ROUND = 200_000;
 
 /** The station first, then a tap here and there: a still thumb crouches. In 2D, the rules are the same and a browser without a graphics card keeps the pace. */
-const play: PlayFullRound = async ({ choose, start, tap, untilEnd }) => {
+const play: PlayFullRound = async (round) => {
   test.setTimeout(TEST_LIMIT);
+  const { choose, tap } = round;
   await choose('2D');
-  await start();
-  await tap(0.5, 0.925);
-  await untilEnd(() => tap(0.5, 0.5), { timeout: ROUND, interval: 900 });
+  await playByFrames(round, { timeout: ROUND, between: 54 }, async (turn) => {
+    if (turn === 0) await tap(0.5, 0.925);
+    await tap(0.5, 0.5);
+  });
 };
 
-export const byKeyboard: PlayFullRound = async ({ choose, start, page, untilEnd }) => {
+export const byKeyboard: PlayFullRound = async (round) => {
   test.setTimeout(TEST_LIMIT);
+  const { choose, page } = round;
   await choose('2D');
-  await start();
-  await page.keyboard.press('Space');
-  await untilEnd(() => page.keyboard.press('ArrowUp', { delay: 400 }), { timeout: ROUND, interval: 500 });
+  await playByFrames(round, { timeout: ROUND, between: 30 }, async (turn, advance) => {
+    if (turn === 0) await page.keyboard.press('Space');
+    await page.keyboard.down('ArrowUp');
+    try {
+      await advance(24);
+    } finally {
+      await page.keyboard.up('ArrowUp');
+    }
+  });
 };
 
 export default play;

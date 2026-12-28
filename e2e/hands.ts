@@ -40,7 +40,7 @@ async function load(id: string): Promise<GameModule> {
   if (!parts && !skins) return module;
   const values = !parts ? [] : parts.only ?? options.find((option) => option.id === parts.option)?.choices.map(({ value }) => value) ?? (parts.first ? [parts.first] : []);
   const loaded = new Map<string, unknown>();
-  for (const value of [...values, ...(skins?.only ?? [])]) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
+  for (const value of [...values, ...(parts?.variants?.only ?? []), ...(skins?.only ?? [])]) loaded.set(value, ((await import(`../src/games/${id}/parts/${value}.ts`)) as { default: unknown }).default);
   return withParts(module, (value) => loaded.get(value));
 }
 

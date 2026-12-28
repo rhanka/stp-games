@@ -2,6 +2,7 @@
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { GadgetId, KartId, Level, PilotId } from './state';
+import type { Threat } from './things';
 
 export interface Texts {
   title: string;
@@ -10,7 +11,7 @@ export interface Texts {
   summary: string;
   learning: string;
   rules: Words[];
-  options: { circuit: string; level: string; laps: string; pilot: string; kart: string; side: string; drive: string; help: string };
+  options: { circuit: string; look: string; level: string; laps: string; pilot: string; kart: string; side: string; drive: string; help: string };
   drives: Record<'pouce' | 'boutons' | 'expert', string>;
   /** What each one asks for. */
   ways: Record<'pouce' | 'boutons' | 'expert', string>;
@@ -19,7 +20,9 @@ export interface Texts {
   where: Record<'oui' | 'non', string>;
   alone: Record<'fou', string>;
   sides: Record<'droite' | 'gauche', string>;
-  circuits: Record<'paris' | 'plage' | 'jungle' | 'paris1900' | 'cartoon' | 'col', string>;
+  circuits: Record<'paris' | 'plage' | 'jungle' | 'col', string>;
+  looks: Record<'paris' | 'cartoon' | 'paris1900', string>;
+  layouts: Partial<Record<keyof Texts['looks'], string>>;
   levels: Record<Level, string>;
   laps: Record<1 | 3, string>;
   pilots: Record<PilotId, string>;
@@ -31,6 +34,9 @@ export interface Texts {
   splash: string;
   karts: Record<KartId, string>;
   gadgets: Record<GadgetId, string>;
+  gadgetTips: Record<GadgetId, string>;
+  warnings: Record<Threat, readonly [string, string]>;
+  openUmbrella: string;
   ready: string;
   go: string;
   last: string;
@@ -54,7 +60,7 @@ const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time
 const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
-  summary: 'Des bolides dans Paris la nuit, en 1900 ou en dessin animé, au bord de la mer ou dans la jungle : glisse, lâche au bon moment et passe devant.',
+  summary: 'Quatre circuits de kart : Paris, la plage, la jungle et le col au couchant. Glisse, lance tes gadgets et esquive les coups des autres.',
   learning: 'On apprend à regarder loin devant, à choisir sa ligne et à sentir le bon moment.',
   rules: [
     'Ton bolide accélère tout seul. Pose le pouce et tire du côté où tu veux aller. Un geste vif et court tourne un peu.',
@@ -69,14 +75,16 @@ const fr: Texts = {
     'Ton meilleur temps est gardé, avec aide et sans aide à part : la prochaine fois, tu cours contre ton fantôme.',
     'Au départ, pose le pouce juste avant le feu vert pour partir plus vite. La course fait trois tours, ou un seul.',
   ],
-  options: { circuit: 'Circuit', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons', drive: 'Conduite', help: 'Aide' },
+  options: { circuit: 'Circuit', look: 'Décor de Paris', level: 'Vitesse', laps: 'Course', pilot: 'Pilote', kart: 'Bolide', side: 'Boutons', drive: 'Conduite', help: 'Aide' },
   drives: { pouce: 'Pouce', boutons: 'Deux boutons', expert: 'Expert' },
   ways: { pouce: 'Un pouce tourne, l’autre tient Glisse.', boutons: 'Deux boutons sous un pouce, Glisse sous l’autre.', expert: 'Un seul pouce fait tout : tire loin pour glisser, reviens au milieu pour lâcher.' },
   helps: { oui: 'Avec aide', non: 'Sans aide' },
   where: { oui: 'Elle adoucit tes écarts près du bord, à Rapide et à Très rapide. Folle n’a pas d’aide.', non: 'Tes temps sans aide sont gardés à part.' },
   alone: { fou: 'Sans aide : tu tiens la route tout seul.' },
   sides: { droite: 'À droite', gauche: 'À gauche' },
-  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', paris1900: 'Paris 1900', cartoon: 'Paris en dessin animé', col: 'Le col au couchant' },
+  circuits: { paris: 'Paris', plage: 'La plage', jungle: 'La jungle', col: 'Le col au couchant' },
+  looks: { paris: 'Aujourd’hui', cartoon: 'Dessin animé', paris1900: '1900' },
+  layouts: { paris1900: 'Sens inverse et chrono à part.' },
   levels: { nuit: 'Rapide', normal: 'Très rapide', fou: 'Folle' },
   laps: { 1: 'Un tour', 3: 'Trois tours' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Rémi', croc: 'Croc' },
@@ -94,6 +102,20 @@ const fr: Texts = {
   splash: 'Plouf !',
   karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
   gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
+  gadgetTips: { pneu: 'Roule devant toi', matelas: 'Rebond derrière toi', mousse: 'Mousse derrière toi', parapluie: 'Arrête un coup', gant: 'Frappe juste devant', canette: 'Te donne un élan', piano: 'Fonce à travers le peloton' },
+  warnings: {
+    pneu: ['Attention au pneu !', 'Change de ligne.'],
+    matelas: ['Attention au matelas !', 'Contourne-le.'],
+    mousse: ['Attention à la mousse !', 'Passe sur le côté.'],
+    danger: ['Obstacle roulant !', 'Passe sur le côté.'],
+    gant: ['Gant derrière toi !', 'Change de ligne.'],
+    piano: ['Attention au piano !', 'Reste à distance.'],
+    bison: ['Bison charge !', 'Reste à distance.'],
+    moka: ['Moka veut ton gadget !', 'Utilise ton gadget.'],
+    remi: ['Rémi prépare ses basses !', 'Éloigne-toi de Rémi.'],
+    croc: ['Croc se rapproche !', 'Prends de l’avance.'],
+  },
+  openUmbrella: 'Ouvre ton parapluie !',
   ready: 'Prépare-toi…',
   go: 'Fonce !',
   last: 'Dernier tour !',
@@ -127,7 +149,7 @@ const fr: Texts = {
 const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
-  summary: 'Racers through Paris at night, in 1900 or as a cartoon, along the sea or through the jungle: slide, let go at the right moment and get ahead.',
+  summary: 'Four kart tracks: Paris, the beach, the jungle and the mountain pass at sunset. Drift, use gadgets and dodge your rivals’ tricks.',
   learning: 'You learn to look far ahead, to choose your line and to feel the right moment.',
   rules: [
     'Your racer speeds up by itself. Put your thumb down and pull to the side you want to go. A quick short swipe turns a little.',
@@ -142,14 +164,16 @@ const en: Texts = {
     'Your best time is kept, with help and without it apart: next time, you race against your ghost.',
     'At the start, put your thumb down just before the green light to leave faster. A race has three laps, or one.',
   ],
-  options: { circuit: 'Track', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons', drive: 'Driving', help: 'Help' },
+  options: { circuit: 'Track', look: 'Paris scenery', level: 'Speed', laps: 'Race', pilot: 'Driver', kart: 'Racer', side: 'Buttons', drive: 'Driving', help: 'Help' },
   drives: { pouce: 'Thumb', boutons: 'Two buttons', expert: 'Expert' },
   ways: { pouce: 'One thumb steers, the other one holds Slide.', boutons: 'Two buttons under one thumb, Slide under the other.', expert: 'One thumb does it all: pull far to slide, come back to the middle to let go.' },
   helps: { oui: 'With help', non: 'No help' },
   where: { oui: 'It softens your swerves near the edge, on Fast and Very fast. Crazy has no help.', non: 'Your times without help are kept apart.' },
   alone: { fou: 'No help here: you hold the road by yourself.' },
   sides: { droite: 'On the right', gauche: 'On the left' },
-  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', paris1900: 'Paris 1900', cartoon: 'Cartoon Paris', col: 'The pass at sunset' },
+  circuits: { paris: 'Paris', plage: 'The beach', jungle: 'The jungle', col: 'The pass at sunset' },
+  looks: { paris: 'Today', cartoon: 'Cartoon', paris1900: '1900' },
+  layouts: { paris1900: 'Reverse route with its own times.' },
   levels: { nuit: 'Fast', normal: 'Very fast', fou: 'Crazy' },
   laps: { 1: 'One lap', 3: 'Three laps' },
   pilots: { nox: 'Nox', vesper: 'Vesper', bison: 'Bison', moka: 'Moka', suie: 'Suie', remi: 'Remy', croc: 'Croc' },
@@ -167,6 +191,20 @@ const en: Texts = {
   splash: 'Splash!',
   karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
+  gadgetTips: { pneu: 'Rolls out ahead', matelas: 'Drops a springy trap behind', mousse: 'Leaves slippery foam behind', parapluie: 'Blocks one hit', gant: 'Punches just ahead', canette: 'Gives you a boost', piano: 'Charge through the pack' },
+  warnings: {
+    pneu: ['Watch for the tyre!', 'Change lanes.'],
+    matelas: ['Watch for the mattress!', 'Steer around it.'],
+    mousse: ['Watch for the foam!', 'Go around it.'],
+    danger: ['Rolling obstacle!', 'Go around it.'],
+    gant: ['Glove behind you!', 'Change lanes.'],
+    piano: ['Watch for the piano!', 'Keep your distance.'],
+    bison: ['Bison is charging!', 'Keep your distance.'],
+    moka: ['Moka wants your gadget!', 'Use your gadget.'],
+    remi: ['Remy is about to play bass!', 'Move away from Remy.'],
+    croc: ['Croc is closing in!', 'Pull away.'],
+  },
+  openUmbrella: 'Open your umbrella!',
   ready: 'Get ready…',
   go: 'Go!',
   last: 'Last lap!',

@@ -3,6 +3,8 @@ import type { GameInstance, GameModule } from './contract';
 /** The value of the option that names the part of a round; undefined when this choice needs none. A choice that the options do not have is the first one. */
 export function partOf({ meta: { parts } }: Pick<GameModule, 'meta'>, options: Readonly<Record<string, string>>): string | undefined {
   const value = parts && (options[parts.option] ?? parts.first);
+  const variant = parts?.variants;
+  if (variant && value === variant.parent && variant.only.includes(options[variant.option])) return options[variant.option];
   return value !== undefined && parts?.only && !parts.only.includes(value) ? undefined : value;
 }
 
