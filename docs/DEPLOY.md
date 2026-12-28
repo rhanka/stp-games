@@ -133,7 +133,10 @@ CI keeps the server that can serve the new content. The checker keeps the last
 verified files on disk until the next release passes. For a paired return,
 CI can restore the newer server with either of the two checked releases
 selected. If a rollout is interrupted after the wanted spec is already
-live, a later run continues it instead of refusing, on every tier.
+live, a later run continues it instead of refusing, on every tier. A
+server left broken by an interruption, when the live Deployment is still
+one of our renders, is replaced by a newer revision under the namespace
+lock; anything else is refused.
 
 The `games-deploy-lock` ConfigMap records the lock `owner`, the GitHub run
 id, its attempt and the time (`since`), and is cleared at the end of a

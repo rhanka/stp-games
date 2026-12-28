@@ -9,7 +9,8 @@ import { manifestFor, publicFile, readJson, sha256 } from '../releases.mjs';
 import { connect, observe, observeLegacy, podSpec, resource, settled, strip } from './kube.mjs';
 import { guardQuota } from './quota.mjs';
 import legacyFile from './legacy-production.json' with { type: 'json' };
-import { serverBytes, status, validateBundle, validateLegacy, validatePlan } from './render.mjs';
+import { cleanLegacyObject } from './record-legacy.mjs';
+import { serverBytes, sourceVariable, status, validateBundle, validateLegacy, validatePlan } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { hash, proveImages, requireRelease as need } from './verify.mjs';
 
@@ -171,8 +172,36 @@ export async function release({
     return pod && stamp(live, pod);
   }, 'Server rollout did not settle with a ready pod running the proven images.');
 
+  // A live Deployment assembled from the cluster is one of our renders
+  // when its cleaned bundle passes the same validation as a render.
+  const ourRender = async current => {
+    if (!current || current.metadata.deletionTimestamp || current.spec.replicas !== 1) return false;
+    try {
+      const pod = podSpec(current);
+      const revision = pod.containers[1]?.env?.find(entry => entry.name === sourceVariable)?.value ?? site.baseline;
+      const objects = [current];
+      for (const object of old.staticObjects) {
+        const live = await api.get(resource(object));
+        if (!live) return false;
+        objects.push(live);
+      }
+      for (const name of ['nginx-conf', 'release-check']) {
+        const volume = pod.volumes.find(entry => entry.name === name);
+        if (!volume?.configMap) continue;
+        const live = await api.get('configmap/' + volume.configMap.name);
+        if (!live) return false;
+        objects.push(live);
+      }
+      validateBundle(objects.map(cleanLegacyObject), tier, revision);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   // Compare all live members before taking the lock or changing any serving object.
   let restartNoted = false;
+  let replaceNoted = false;
   const inspect = async () => {
     const current = await api.get(primary);
     const restartedAt = current?.spec.template.metadata.annotations?.['kubectl.kubernetes.io/restartedAt'];
@@ -186,8 +215,20 @@ export async function release({
     // run continues it instead of refusing, on every tier. The saved compare
     // below still refuses any live spec that is not exactly the wanted one.
     const desiredInPlace = !empty && current &&
-      !current.metadata.deletionTimestamp && !settled(current);
-    const expected = empty || desiredInPlace ? next : old;
+      !current.metadata.deletionTimestamp && !settled(current) && equivalent(current, next.deployment);
+    // A server broken by an interruption is neither the baseline nor the
+    // wanted revision, but a render of ours left unsettled. Once this run
+    // holds the namespace lock (the second inspect) it may be replaced by
+    // the newer wanted revision; the first inspect only recognises it so
+    // the lock can be taken.
+    const replaceable = !empty && !desiredInPlace && current && !settled(current) &&
+      await ourRender(current);
+    if (replaceable && !replaceNoted) {
+      replaceNoted = true;
+      print('The live server is an unsettled earlier render of ours. ' +
+        'It will be replaced by the wanted revision under the namespace lock.');
+    }
+    const expected = empty || desiredInPlace || replaceable ? next : old;
     const existing = new Map();
     const missing = [];
     for (const object of [...expected.staticObjects, ...expected.maps, ...next.maps]) {
@@ -199,7 +240,7 @@ export async function release({
       existing.set(resource(object), object);
       const live = await api.get(resource(object));
       if (!live) {
-        need(empty || (object.kind === 'ConfigMap' &&
+        need(empty || replaceable || (object.kind === 'ConfigMap' &&
           (next.maps.includes(object) || !expected.maps.includes(object))), 'A baseline resource is missing: ' + resource(object));
         missing.push(object);
       } else {
@@ -208,7 +249,10 @@ export async function release({
     }
     need(equal(old.staticObjects, next.staticObjects), 'The platform must reconcile changes to the public route, service or network policy.');
     let saved, ready;
-    if (current) {
+    if (current && replaceable) {
+      // No baseline compare or readiness proof: the unsettled render is
+      // recognised as ours above and replaced under the lock below.
+    } else if (current) {
       const expectedDeployment = empty ? versionAt(expected.deployment, 0) : expected.deployment;
       saved = await api.replace(expectedDeployment, current, true);
       need(deploymentMatches(saved, expectedDeployment) && equivalent(current, saved), 'The live Deployment differs from the approved baseline.');
@@ -220,7 +264,7 @@ export async function release({
     } else {
       need(empty, 'The production Deployment is missing or server-only bootstrap was requested.');
     }
-    const installing = Boolean(empty || changed && !desiredInPlace);
+    const installing = Boolean(empty || replaceable || changed && !desiredInPlace);
     const creates = { configmaps: (await api.get(lockKey)) ? 0 : 1, replicasets: installing ? 1 : 0 };
     const plural = { Deployment: 'deployments', ConfigMap: 'configmaps', Service: 'services', Ingress: 'ingresses',
       NetworkPolicy: 'networkpolicies' };
@@ -236,20 +280,25 @@ export async function release({
       await api.write('create', next.deployment, true) : saved;
     need(!installing || deploymentMatches(trial, next.deployment), 'Admission changed the requested Deployment.');
     await baselineCheck(before, !ready);
-    return { current, ready, installing, trial, missing, recovering: desiredInPlace };
+    return { current, ready, installing, trial, missing, recovering: desiredInPlace, replaceable };
   };
   const checked = await inspect();
-  const unlock = await acquire(api, namespace, {
+  const lockRecord = {
     owner: randomUUID(), runId: String(lock.runId ?? ''), attempt: String(lock.attempt ?? ''),
     since: new Date(now()).toISOString(),
-  }, runFinished);
+  };
+  const unlock = await acquire(api, namespace, lockRecord, runFinished);
   let hold = false;
   try {
     const state = await inspect();
+    if (state.replaceable) {
+      need((await api.get(lockKey))?.data.owner === lockRecord.owner,
+        'A broken server may only be replaced while this run holds the namespace lock.');
+    }
     need(state.current?.metadata.uid === checked.current?.metadata.uid &&
       state.current?.metadata.generation === checked.current?.metadata.generation &&
       state.ready?.metadata.uid === checked.ready?.metadata.uid, 'The live server changed while acquiring the lock.');
-    const { current, ready, installing, trial, missing, recovering } = state;
+    const { current, ready, installing, trial, missing, recovering, replaceable } = state;
     let attempted = false, publishing = false;
     try {
       for (const object of missing) {
@@ -319,9 +368,10 @@ export async function release({
           if (!live && !current) throw error;
           need(equivalent(live, trial) && (!current || live.metadata.uid === current.metadata.uid),
             'Server changed during release. Refused to overwrite it.');
-          if (recovering && before) {
-            // The wanted server is already live. Leave it for a later run to
-            // continue rather than taking a released site down.
+          if ((recovering || replaceable) && before) {
+            // The wanted server is already live (or replaced a broken one).
+            // Leave it for a later run to continue rather than taking a
+            // released site down.
             print('The wanted server stays in place. A later run continues the rollout.');
             throw error;
           }

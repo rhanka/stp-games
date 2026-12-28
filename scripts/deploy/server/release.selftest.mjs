@@ -435,6 +435,48 @@ function contentOnly(tier, overrides = {}) {
   });
   return { call, events, logs };
 }
+test('a broken earlier render of ours is replaced by a newer revision under the lock', async () => {
+  const f = fixture('production');
+  for (const map of f.plan.production.desired.filter(o => o.kind === 'ConfigMap')) {
+    f.objects.set(resource(map), structuredClone(map));
+  }
+  const live = f.objects.get(deployment);
+  live.spec = structuredClone(f.plan.production.desired.find(o => o.kind === 'Deployment').spec);
+  live.status.readyReplicas = 0;
+  live.status.availableReplicas = 0;
+  const newerRevision = 'c'.repeat(40);
+  const newerFor = tier => {
+    const objects = structuredClone(f.plan[tier].desired);
+    const pod = podSpec(objects.find(o => o.kind === 'Deployment'));
+    pod.containers[1].image = 'ghcr.io/rhanka/base/node@sha256:' + '6'.repeat(64);
+    pod.containers[1].env = [{ name: sourceVariable, value: newerRevision }];
+    return objects;
+  };
+  const newer = newerFor('production');
+  const plan = { ...f.plan, server: hash(serverBytes(newerFor('preproduction'), 'preproduction')),
+    production: { ...f.plan.production, desired: newer, revision: newerRevision },
+    preproduction: { ...f.plan.preproduction, desired: newerFor('preproduction'), revision: newerRevision } };
+  const logs = [];
+  await f.launch({ plan, print: message => logs.push(message) });
+  assert.ok(f.writes().includes('replace ' + deployment));
+  assert.ok(f.writes().includes('publish'));
+  assert.ok(logs.some(message => message.includes('unsettled earlier render')));
+  assert.equal(podSpec(f.objects.get(deployment)).containers[1].env
+    .find(entry => entry.name === sourceVariable).value, newerRevision);
+});
+test('a broken live server that is not one of our renders is refused', async () => {
+  const f = fixture('production');
+  for (const map of f.plan.production.desired.filter(o => o.kind === 'ConfigMap')) {
+    f.objects.set(resource(map), structuredClone(map));
+  }
+  const live = f.objects.get(deployment);
+  live.spec = structuredClone(f.plan.production.desired.find(o => o.kind === 'Deployment').spec);
+  podSpec(live).containers[0].image = 'ghcr.io/example/evil@sha256:' + '7'.repeat(64);
+  live.status.readyReplicas = 0;
+  live.status.availableReplicas = 0;
+  await assert.rejects(f.launch(), /differs from the approved baseline/);
+  assert.ok(!f.writes().includes('replace ' + deployment));
+});
 test('without a cluster account preproduction publishes content only', async () => {
   const { call, events, logs } = contentOnly('preproduction');
   const proof = await call;
