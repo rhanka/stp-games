@@ -35,7 +35,8 @@ export function checkApproval(get, name, owner, production, runId,
     .filter(r => r.environments.some(e => e.id === env.id && e.name === name));
   need(reviews.length && reviews.every(r => r.state === 'approved' && r.user?.login &&
     (!production || (r.user.type === 'User' && r.user.login === owner))),
-  'No matching run approval or unexpected reviewer.');
+  'No matching run approval or unexpected reviewer. Approval after this refusal cannot resume ' +
+  'this run; start a new Deploy after approval.');
 }
 
 if (process.argv[1]?.endsWith('/approval.mjs')) {

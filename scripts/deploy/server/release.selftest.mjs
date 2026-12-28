@@ -551,7 +551,8 @@ test('production needs the owner, the main branch and approval of this run', () 
   const get = path => path.endsWith('/approvals') ? reviews : path.endsWith('/deployment-branch-policies') ? policy : env;
   checkApproval(get, env.name, owner.login, true, '123');
   reviews[0].user = { login: 'other', type: 'User' };
-  assert.throws(() => checkApproval(get, env.name, owner.login, true, '123'), /unexpected reviewer/);
+  assert.throws(() => checkApproval(get, env.name, owner.login, true, '123'),
+    error => /unexpected reviewer/.test(error.message) && error.message.includes('start a new Deploy'));
   reviews[0].user = owner;
   env.can_admins_bypass = true;
   const warnings = [];
