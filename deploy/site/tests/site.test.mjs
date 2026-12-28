@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CONTENT_TYPES, loadSites } from '../../../scripts/deploy/publisher/scripts/publish.mjs';
+import { loadAll as loadYaml } from '../../../scripts/deploy/vendor/js-yaml.mjs';
 
 const sites = loadSites(new URL('../../../scripts/deploy/publisher/sites.json', import.meta.url));
 const pinned = [
@@ -13,7 +14,7 @@ const pinned = [
 function render(overlay) {
   const yaml = execFileSync('kubectl', ['kustomize', `deploy/site/overlays/${overlay}`]);
   assert.doesNotMatch(yaml.toString(), /-----BEGIN |(?:accessKey|secretKey):|SPA_S3_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)/i);
-  return JSON.parse(execFileSync('js-yaml', { input: yaml, encoding: 'utf8' }));
+  return loadYaml(yaml.toString('utf8'));
 }
 
 for (const [overlay, namespace, app, tls] of [

@@ -10,6 +10,7 @@ import { permissions } from './rbac.mjs';
 import { release } from './release.mjs';
 import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers } from './render.mjs';
 import site from './site.json' with { type: 'json' };
+import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 import { hash, proveImages } from './verify.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'games-server-test-'));
@@ -24,7 +25,7 @@ const one = '1'.repeat(64);
 const two = '2'.repeat(64);
 const desired = Object.fromEntries(tiers.map(tier => {
   const yaml = execFileSync('kubectl', ['kustomize', 'deploy/site/overlays/' + tier]);
-  const objects = JSON.parse(execFileSync('js-yaml', { input: yaml }));
+  const objects = loadYaml(yaml.toString('utf8'));
   podSpec(objects.find(o => o.kind === 'Deployment')).containers[1].env.push({ name: sourceVariable, value: revision });
   return [tier, objects];
 }));

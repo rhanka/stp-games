@@ -91,13 +91,10 @@ jobs:
           {
             node scripts/deploy/server/approval.mjs
             bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+            export PATH="$DEPLOY_TOOLS:$PATH"
             node --test --test-concurrency=2 scripts/deploy/test-deploy.mjs scripts/deploy/publisher/tests/github-read.test.mjs scripts/deploy/publisher/tests/publish.test.mjs
             node scripts/deploy/check.mjs prepare deploy-inputs
             node scripts/deploy/publish.mjs production-dry-run deploy-inputs
-            if ! command -v js-yaml >/dev/null; then
-              sudo apt-get update
-              sudo apt-get install -y node-js-yaml
-            fi
             node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
           } 2>&1 | tee prepare.log
       - id: upload
@@ -193,10 +190,12 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - name: Install pinned cosign
+      - name: Install pinned cosign and kubectl
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
-        run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+        run: |
+          bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+          echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
       - name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
@@ -291,10 +290,12 @@ jobs:
           SELECTED: games-production
           PRODUCTION: games-production
         run: node scripts/deploy/server/approval.mjs
-      - name: Install pinned cosign
+      - name: Install pinned cosign and kubectl
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
-        run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+        run: |
+          bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
+          echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
       - name: Release server and content in production
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools

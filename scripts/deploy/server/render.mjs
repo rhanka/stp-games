@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { manifestFor, sha256 } from '../releases.mjs';
+import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 import { label, nameOf, podSpec, resource } from './kube.mjs';
 import site from './site.json' with { type: 'json' };
 import { digestPattern, hash, requireRelease as need } from './verify.mjs';
@@ -119,7 +120,7 @@ export function renderRevision(revision, work) {
     execFileSync('tar', ['-x', '-C', root], { input: archive });
     return Object.fromEntries(tiers.map(tier => {
       const yaml = execFileSync('kubectl', ['kustomize', join(root, 'deploy/site/overlays', tier)]);
-      const objects = JSON.parse(execFileSync('js-yaml', { input: yaml, encoding: 'utf8' }));
+      const objects = loadYaml(yaml.toString('utf8'));
       if (revision !== site.baseline) {
         const checker = podSpec(objects.find(o => o.kind === 'Deployment')).containers[1];
         checker.env = [...(checker.env ?? []), { name: sourceVariable, value: revision }];
