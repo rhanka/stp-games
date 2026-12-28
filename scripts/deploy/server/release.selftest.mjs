@@ -414,4 +414,10 @@ test('CI uses local sources and the platform files match the generated permissio
     }
   }
   assert.match(readFileSync('.github/workflows/deploy.yml', 'utf8'), /group:[\s\S]+'games-deployment'[\s\S]+queue: max\s+cancel-in-progress: false/);
+  const deploy = readFileSync('.github/workflows/deploy.yml', 'utf8');
+  assert.ok(deploy.includes("direction: ${{ steps.prepare.outputs.direction }}"));
+  assert.ok(deploy.includes("if: needs.prepare.outputs.direction == 'update'"));
+  assert.ok(deploy.includes("needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped'"));
+  assert.ok((deploy.match(/GH_TOKEN: \$\{\{ github\.token \}\}/g) ?? []).length >= 5,
+    'publish steps carry GH_TOKEN for the stale-lock check');
 });

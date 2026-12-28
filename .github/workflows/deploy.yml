@@ -59,6 +59,7 @@ jobs:
       pull-requests: read
     outputs:
       inputs-artifact: ${{ steps.upload.outputs.artifact-id }}
+      direction: ${{ steps.prepare.outputs.direction }}
     steps:
       - name: Validate the dispatched version
         if: github.event_name == 'workflow_dispatch'
@@ -78,6 +79,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - name: Verify signed archives, attestations and reviewed trees
+        id: prepare
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
           GH_TOKEN: ${{ github.token }}
@@ -95,6 +97,8 @@ jobs:
             node --test --test-concurrency=2 scripts/deploy/test-deploy.mjs scripts/deploy/publisher/tests/github-read.test.mjs scripts/deploy/publisher/tests/publish.test.mjs
             node scripts/deploy/check.mjs prepare deploy-inputs
             node scripts/deploy/publish.mjs production-dry-run deploy-inputs
+            direction=$(jq -er .direction deploy-inputs/plan.json)
+            printf 'direction=%s\n' "$direction" >> "$GITHUB_OUTPUT"
             node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
           } 2>&1 | tee prepare.log
       - id: upload
@@ -157,6 +161,7 @@ jobs:
 
   preprod:
     needs: [prepare, check]
+    if: needs.prepare.outputs.direction == 'update'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -206,6 +211,7 @@ jobs:
         id: publish
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GH_TOKEN: ${{ github.token }}
           GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
           GAMES_KUBE_SERVER: ${{ vars.GAMES_KUBE_SERVER }}
           SPA_GITHUB_READ_TOKEN: ${{ github.token }}
@@ -262,7 +268,10 @@ jobs:
 
   production:
     needs: [prepare, check, preprod, preprod-browser]
-    if: needs.preprod.outputs.proof != ''
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
+      ((needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped') ||
+        needs.preprod-browser.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -300,6 +309,7 @@ jobs:
       - name: Release server and content in production
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GH_TOKEN: ${{ github.token }}
           GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
           GAMES_KUBE_SERVER: ${{ vars.GAMES_KUBE_SERVER }}
           SPA_GITHUB_READ_TOKEN: ${{ github.token }}

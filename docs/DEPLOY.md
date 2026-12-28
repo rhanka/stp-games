@@ -93,7 +93,9 @@ reviewer and disable administrator bypass.
 A successful Release starts Deploy. For a manual run, enter the published
 version without `v`. The plan shows the signed content digest, the server
 commits and a link to the production changes. Production starts after the
-preproduction checks, browser trial and owner approval. The token passed
+preproduction checks, browser trial and owner approval. A return to an
+older version skips preproduction, as on main, and goes to production
+after the owner's approval. The token passed
 from preproduction to production is a hash of the plan fields, not a
 signature — anyone with the plan can recompute it. Production rechecks the
 live preproduction status inside the approved environment; that recheck,

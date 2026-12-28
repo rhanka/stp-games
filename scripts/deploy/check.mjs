@@ -16,7 +16,7 @@ export async function prepare(output, { event, input, run, site, cachedRelease }
   const releaseVersion = run && JSON.parse(git('show', `${run.head_sha}:package.json`)).version;
   const { current, target, direction } = selectVersions(event, input, releaseVersion, online.version);
   console.log(`Production serves v${current} (${online.commit}). Requested v${target} (${direction}).`);
-  if (direction !== "update") console.log("Chromium will also open the verified local archive.");
+  if (direction !== 'update') console.log('This publication skips preproduction, which may serve a different version. Chromium will open the verified local archive.');
   const checked = new Map();
   async function verify(version, expectedRun) {
     if (!checked.has(version)) {

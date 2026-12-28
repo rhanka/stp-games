@@ -359,7 +359,9 @@ async function main() {
     }
     need(live?.digest === digest && (live.server ?? site.baseline) === source, 'The public site does not serve the checked server and content.');
   };
-  if (tier === 'production') {
+  // As on main, a return skips preproduction: production needs no
+  // preproduction token or status for it, only its own approval.
+  if (tier === 'production' && content.direction !== 'return') {
     need(PREPROD_PROOF === planToken(plan), 'Missing matching preproduction token.');
     await served(plan.content, plan.preproduction.revision, 'preproduction');
   }

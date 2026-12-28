@@ -216,7 +216,7 @@ async function prepare(output, work) {
     }
     return limitsCache.get(revision);
   };
-  const plan = { scope: SERVER_SCOPE, content: content.candidate.digest, manifest: content.candidate.manifestDigest };
+  const plan = { scope: SERVER_SCOPE, direction: content.direction, content: content.candidate.digest, manifest: content.candidate.manifestDigest };
   const previousFiles = new Map(manifestFor(output, content.previous).files.map(file => [file.path, file.sha256]));
   const nextFiles = manifestFor(output, content.candidate).files;
   const added = nextFiles.filter(file => !previousFiles.has(file.path)).length;
