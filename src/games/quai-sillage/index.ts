@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import type { Action, GameContext, GameInstance, GameModule, GameShape, Outcome } from "../../core/contract";
 import { box, coverPicture } from "./box";
 import { createGarage, garage } from "./garage";
-import { type Button, controlAt, controlLayout, drawHud, timeLabel } from "./hud";
+import { type Button, controlAt, controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
 import { BOOST_SPEED, createRace, lap, LAPS, position, step } from "./rules";
 import { chase, RaceRenderer } from "./scene";
 import { texts } from "./texts";
@@ -72,13 +72,17 @@ function create(ctx: GameContext): GameInstance {
       if (lastLap) ctx.sound?.("bell");
       const finish = race.player.finish;
       if (finish !== null && !wasFinished) ctx.sound?.("whistle");
-      if (finish !== null) status.value = texts.finish(position(race), timeLabel(finish));
+      const finishText = () => {
+        const gap = finishGapLabel(race);
+        return gap ? `${texts.finish(position(race), timeLabel(finish!))} · ${gap}` : texts.finish(position(race), timeLabel(finish!));
+      };
+      if (finish !== null) status.value = finishText();
       else if (lastLap) status.value = texts.lastLap;
       else if (race.time >= 0 && race.time - race.lapStarted > 1.8) status.value = texts.place(position(race));
       if (finish !== null && race.time - finish > 2.1) {
         const rank = position(race);
         score.value = Math.round(finish * 100);
-        outcome.value = { result: rank === 1 ? "won" : "lost", message: texts.finish(rank, timeLabel(finish)) };
+        outcome.value = { result: rank === 1 ? "won" : "lost", message: finishText() };
       }
     },
     render(r) {

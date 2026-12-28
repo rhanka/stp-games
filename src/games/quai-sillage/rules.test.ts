@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRandom } from "../../core/random";
-import { BOOST_SPEED, createRace, FINISH, lap, nextGap, position, START, step, type Command } from "./rules";
+import { BOOST_SPEED, createRace, FINISH, finishGap, lap, nextGap, position, START, step, type Command } from "./rules";
 import { chase } from "./scene";
 import { ahead, clamp, HALF_ROAD, LENGTH, metresToBend, offsetAt, road } from "./track";
 
@@ -87,6 +87,31 @@ describe("the race", () => {
     tick(race, 60, { ...handsOff, boost: true });
     expect(race.player.finish).toBe(finish);
     expect(position(race)).toBe(2);
+  });
+
+  it("reads the finish gap in seconds, to the winner or from second place", () => {
+    const lost = createRace();
+    expect(finishGap(lost)).toBeNull();
+    lost.player.finish = 50;
+    lost.rivals[0].finish = 48.7;
+    lost.rivals[1].finish = 52;
+    lost.rivals[2].finish = 54;
+    expect(finishGap(lost)).toBeCloseTo(1.3);
+
+    const won = createRace();
+    won.player.finish = 49;
+    won.rivals[0].finish = 50.2;
+    won.rivals[1].finish = 51;
+    won.rivals[2].finish = 52;
+    expect(finishGap(won)).toBeCloseTo(1.2);
+
+    const stillRacing = createRace();
+    stillRacing.player.finish = 49;
+    stillRacing.time = 51;
+    Object.assign(stillRacing.rivals[0], { s: FINISH - 100, speed: 50 });
+    Object.assign(stillRacing.rivals[1], { s: FINISH - 300, speed: 50 });
+    Object.assign(stillRacing.rivals[2], { s: FINISH - 400, speed: 50 });
+    expect(finishGap(stillRacing)).toBeCloseTo(4);
   });
 
   it("pushes bodywork apart over about a quarter of a second, beside the rail, without ever jumping", () => {

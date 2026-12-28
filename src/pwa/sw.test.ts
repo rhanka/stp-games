@@ -78,6 +78,32 @@ describe('file list', () => {
     await expect(worker.request(base + 'race-cars/v3/selva-low.car')).rejects.toThrow('offline');
   });
 
+  it('keeps the light cars a page names after downloading them before this worker', async () => {
+    const base = 'https://family.example/stp-games/';
+    const path = 'race-cars/v3/goblin-light.car';
+    const worker = start(await publish({ ...build, [path]: 'geometry', 'race-cars/v3/goblin-light.webp': 'texture' }), base);
+    await worker.run('install');
+    const car = base + path;
+    expect(await worker.caches.match(car)).toBeUndefined();
+    await worker.run('message', {
+      data: {
+        cars: [
+          car,
+          base + 'race-cars/v3/goblin-light.webp',
+          base + 'race-cars/v3/selva-high.car',
+          'https://elsewhere.example/race-cars/v3/goblin-light.car',
+          `${base}assets/index-1.js`,
+        ],
+      },
+    });
+    await expect((await worker.caches.match(car))?.text()).resolves.toBe('geometry');
+    expect(await worker.caches.match(base + 'race-cars/v3/goblin-light.webp')).toBeDefined();
+    expect(await worker.caches.match(base + 'race-cars/v3/selva-high.car')).toBeUndefined();
+    expect(await worker.caches.match('https://elsewhere.example/race-cars/v3/goblin-light.car')).toBeUndefined();
+    worker.fetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await worker.request(car)).toBe('geometry');
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');

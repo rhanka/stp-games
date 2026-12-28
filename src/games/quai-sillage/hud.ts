@@ -1,8 +1,9 @@
 import { locale } from "../../core/i18n";
 import type { Action, GameShape, Rect } from "../../core/contract";
 import type { Color, Renderer } from "../../gl/types";
+import { readable } from "../../gl/readable";
 import type { Race } from "./rules";
-import { FINISH, lap, LAPS, nextGap, position } from "./rules";
+import { FINISH, finishGap, lap, LAPS, nextGap, position } from "./rules";
 import { texts } from "./texts";
 import { clamp, metresToBend, sector } from "./track";
 
@@ -17,15 +18,24 @@ const clock = new Intl.NumberFormat(locale(), { minimumIntegerDigits: 2, useGrou
 const seconds = new Intl.NumberFormat(locale(), {
   minimumIntegerDigits: 2, minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false,
 });
+const gapSeconds = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
 export function timeLabel(time: number): string {
   const cs = Math.floor(Math.max(0, time) * 100 + 1e-5);
   return `${clock.format(Math.floor(cs / 6000))}′ ${seconds.format((cs % 6000) / 100)}″`;
 }
 
+/** The finish gap in seconds: to the winner, or to second when the player won. Empty before the finish. */
+export function finishGapLabel(race: Race): string {
+  const gap = finishGap(race);
+  if (gap === null) return "";
+  const value = gapSeconds.format(gap);
+  return position(race) === 1 ? texts.aheadSecond(value) : texts.behindWinner(value);
+}
+
 export function controlLayout({ width, height }: GameShape, pixels = 1): Record<Button, Rect> {
   const side = 13;
-  const size = clamp(48 / pixels, 61, (width - 60) / 4);
+  const size = clamp(readable({ pixels }, 48, 48), 61, (width - 60) / 4);
   const y = height - size - 22;
   return {
     left: { x: side, y, width: size, height: size },
@@ -62,56 +72,80 @@ export function drawHud(
   reducedMotion: boolean, rush: number,
 ) {
   const { width, height, wide, over } = shape;
+  // On a flat phone the logical board is shrunk, so even the smallest text stays at 13 CSS pixels.
+  const fit = (size: number) => readable(r, size, 13);
+  const small = fit(13);
   const kph = Math.round(state.player.speed * 3.6);
   if (!reducedMotion && kph >= 50) streaks(r, state, shape, Math.max(rush, clamp((kph - 48) / 175, 0.09, 0.91)));
   const left = 13;
   const right = width - 13;
   const topLeft = (wide ? over.left : 51) + 12;
   const topRight = (wide ? over.right : 51) + 12;
-  r.rect(left, topLeft, 114, 72, DARK, { radius: 8 });
-  r.text(texts.position, left + 10, topLeft + 14, 11, MUTED, { weight: "label", align: "left" });
-  r.text(`${position(state)} / 4`, left + 10, topLeft + 36, 26, INK, { weight: "label", align: "left" });
+  const labelSize = fit(11);
+  const valueSize = fit(26);
+  const labelY = labelSize + 3;
+  const valueY = labelY + valueSize + 4;
+  const rowY = valueY + small + 6;
+  const panelH = rowY + 16;
+  const panelW = Math.max(114, small * 7.2);
+  r.rect(left, topLeft, panelW, panelH, DARK, { radius: 8 });
+  r.text(texts.position, left + 10, topLeft + labelY, labelSize, MUTED, { weight: "label", align: "left" });
+  r.text(`${position(state)} / 4`, left + 10, topLeft + valueY, valueSize, INK, { weight: "label", align: "left" });
   const gap = nextGap(state);
   if (state.time >= 0 && state.player.finish === null) {
     const label = gap < 0 ? texts.gapBehind(Math.round(-gap)) : texts.gapAhead(Math.round(gap));
-    r.text(label, left + 10, topLeft + 58, 13, INK, { weight: "label", align: "left" });
+    r.text(label, left + 10, topLeft + rowY, small, INK, { weight: "label", align: "left" });
   }
-  r.rect(right - 123, topRight, 123, 72, DARK, { radius: 8 });
-  r.text(texts.time, right - 10, topRight + 14, 10, MUTED, { weight: "label", align: "right" });
-  r.text(timeLabel(state.player.finish ?? state.time), right - 10, topRight + 35, 25, GOLD, { weight: "label", align: "right" });
-  r.text(texts.lap(lap(state), LAPS), right - 10, topRight + 56, 13, INK, { weight: "label", align: "right" });
-  r.rect(right - 112, topRight + 66, 102, 2, MUTED, { radius: 1 });
-  r.rect(right - 112, topRight + 66, 102 * Math.min(1, state.player.s / FINISH), 2, GOLD, { radius: 1 });
+  const timePanelW = Math.max(123, small * 7.8, fit(25) * 6.2);
+  r.rect(right - timePanelW, topRight, timePanelW, panelH, DARK, { radius: 8 });
+  r.text(texts.time, right - 10, topRight + labelY, labelSize, MUTED, { weight: "label", align: "right" });
+  r.text(timeLabel(state.player.finish ?? state.time), right - 10, topRight + valueY, fit(25), GOLD, { weight: "label", align: "right" });
+  r.text(texts.lap(lap(state), LAPS), right - 10, topRight + rowY, small, INK, { weight: "label", align: "right" });
+  r.rect(right - timePanelW + 11, topRight + panelH - 6, timePanelW - 21, 2, MUTED, { radius: 1 });
+  r.rect(right - timePanelW + 11, topRight + panelH - 6, (timePanelW - 21) * Math.min(1, state.player.s / FINISH), 2, GOLD, { radius: 1 });
 
   const speedY = wide ? 77 : topLeft + 106;
-  r.rect(width * 0.5 - 62, speedY - 26, 124, 59, DARK, { radius: 11 });
-  r.text(String(kph), width * 0.5 - 20, speedY - 4, 32, INK, { weight: "label" });
-  r.text(texts.units, width * 0.5 + 31, speedY, 12, MUTED, { weight: "label" });
-  const barX = width * 0.5 - 49;
-  r.rect(barX, speedY + 17, 98, 5, [0.19, 0.28, 0.39, 1], { radius: 2.5 });
-  if (state.nitrous > 0) r.rect(barX, speedY + 17, 98 * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
-  const recharge = state.drafting ? texts.slipstream : state.brakingCleanly ? texts.cleanBrake : "";
-  const tag = recharge || (wide ? texts.sectors[sector(state.player.s)] : "");
-  if (tag) {
-    r.rect(width * 0.5 - 72, speedY + 38, 144, 24, DARK, { radius: 7 });
-    r.text(tag, width * 0.5, speedY + 50, 13, recharge ? BLUE : INK, { weight: "label" });
-  }
-
+  const speedW = Math.max(124, small * 6.4);
+  r.rect(width * 0.5 - speedW / 2, speedY - 26, speedW, 59, DARK, { radius: 11 });
+  r.text(String(kph), width * 0.5 - 20, speedY - 4, fit(32), INK, { weight: "label" });
+  r.text(texts.units, width * 0.5 + 31, speedY, fit(12), MUTED, { weight: "label" });
+  const barW = speedW - 26;
+  const barX = width * 0.5 - barW / 2;
+  r.rect(barX, speedY + 17, barW, 5, [0.19, 0.28, 0.39, 1], { radius: 2.5 });
+  if (state.nitrous > 0) r.rect(barX, speedY + 17, barW * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
   const banner = state.player.finish !== null ? texts.finishLine
     : state.time < 0 ? String(Math.ceil(-state.time)) : state.time < 0.66 ? texts.go
       : lap(state) === LAPS && state.time - state.lapStarted < 1.8 ? texts.lastLap : "";
+  const recharge = state.drafting ? texts.slipstream : state.brakingCleanly ? texts.cleanBrake : "";
+  const tag = wide && banner ? "" : recharge || (wide ? texts.sectors[sector(state.player.s)] : "");
+  if (tag) {
+    const tagW = Math.max(144, small * 8.2);
+    const tagH = Math.max(24, small + 12);
+    r.rect(width * 0.5 - tagW / 2, speedY + 38, tagW, tagH, DARK, { radius: 7 });
+    r.text(tag, width * 0.5, speedY + 38 + tagH / 2 + small * 0.36, small, recharge ? BLUE : INK, { weight: "label" });
+  }
+
   if (banner) {
-    const y = height * (wide ? 0.32 : 0.46);
-    r.rect(width * 0.5 - 111, y - 27, 222, 54, DARK, { radius: 10 });
-    r.text(banner, width * 0.5, y, 30, GOLD, { weight: "title" });
+    const y = height * (wide ? 0.25 : 0.46);
+    const mainH = fit(30) + 24;
+    r.rect(width * 0.5 - 111, y - mainH / 2, 222, mainH, DARK, { radius: 10 });
+    r.text(banner, width * 0.5, y + fit(30) * 0.36, fit(30), GOLD, { weight: "title" });
     if (state.player.finish !== null) {
-      r.rect(width * 0.5 - 117, y + 35, 234, 30, DARK, { radius: 7 });
-      r.text(texts.finish(position(state), timeLabel(state.player.finish)), width * 0.5, y + 50, 17, INK, { weight: "label" });
+      const resultSize = fit(17);
+      const subW = Math.max(234, small * 14);
+      const subH = resultSize + small + 18;
+      const subY = y + mainH / 2 + 8;
+      r.rect(width * 0.5 - subW / 2, subY, subW, subH, DARK, { radius: 7 });
+      r.text(texts.finish(position(state), timeLabel(state.player.finish)), width * 0.5, subY + resultSize + 6, resultSize, INK, { weight: "label" });
+      const gapLabel = finishGapLabel(state);
+      if (gapLabel) r.text(gapLabel, width * 0.5, subY + resultSize + small + 12, small, GOLD, { weight: "label" });
     }
   } else if (metresToBend(state.player.s) > 2 && metresToBend(state.player.s) < 105 && kph > 142) {
     const y = height * (wide ? 0.81 : 0.73);
-    r.rect(width * 0.5 - 58, y - 15, 116, 30, DARK, { radius: 7 });
-    r.text(texts.bend, width * 0.5, y, 16, GOLD, { weight: "label" });
+    const warnH = fit(16) + 14;
+    const warnW = Math.max(116, small * 5.6);
+    r.rect(width * 0.5 - warnW / 2, y - warnH / 2, warnW, warnH, DARK, { radius: 7 });
+    r.text(texts.bend, width * 0.5, y + fit(16) * 0.36, fit(16), GOLD, { weight: "label" });
   }
   if (state.player.finish !== null) return;
   for (const button of buttons) {
@@ -126,7 +160,7 @@ export function drawHud(
       r.line(cx - 5 * sign, cy - 10, cx + 5 * sign, cy, 3, color);
       r.line(cx + 5 * sign, cy, cx - 5 * sign, cy + 10, 3, color);
     } else {
-      r.text(button === "primary" ? texts.nitro : texts.brake, x + w / 2, y + h / 2 - 2, 12, color, { weight: "label" });
+      r.text(button === "primary" ? texts.nitro : texts.brake, x + w / 2, y + h / 2 - 2, small, color, { weight: "label" });
     }
   }
 }

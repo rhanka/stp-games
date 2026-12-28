@@ -90,6 +90,19 @@ export function nextGap({ player, rivals }: Race): number {
   return Number.isFinite(ahead) ? ahead : Math.max(...gaps);
 }
 
+/** Seconds from the player's finish to the winner's, or to the second's when the player won. A rival still racing is read at its current speed. */
+export function finishGap(race: Race): number | null {
+  const { player, rivals, time } = race;
+  if (player.finish === null) return null;
+  const finished = rivals.flatMap((rival) => rival.finish === null ? [] : [rival.finish]);
+  if (position(race) === 1) {
+    if (finished.length) return Math.min(...finished) - player.finish;
+    const second = rivals.reduce((best, rival) => rival.s > best.s ? rival : best, rivals[0]);
+    return Math.max(0, time + (FINISH - second.s) / Math.max(second.speed, 5) - player.finish);
+  }
+  return finished.length ? player.finish - Math.min(...finished) : null;
+}
+
 function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
   const { player, time } = race;
   if (rival.mistake <= time) {

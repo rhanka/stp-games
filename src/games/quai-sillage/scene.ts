@@ -182,6 +182,8 @@ export function chase(cars?: Cars) {
     ],
   };
   let lane = 1.75, aim = 0, rush = 0, speed = 0;
+  /** Downloads asked for, one per frame, so their decoding and first drawing stay spread at the start. */
+  const issued = new Set<string>();
   const playerDisplay = carDisplay();
   const rivalDisplays = Array.from({ length: 3 }, carDisplay);
 
@@ -229,12 +231,26 @@ export function chase(cars?: Cars) {
     draw(r: Renderer3D, race: Race, quality: string | undefined, brake: boolean, steer = 0) {
       const tier = qualityTier(quality, r.level);
       const { player, rivals } = race;
-      cars?.player.want(0);
-      if (tier === 2) cars?.player.want(1);
-      cars?.player.want(tier);
-      for (const models of cars?.rivals ?? []) models.want(0);
       const nearest = rivals.reduce((best, car) =>
         Math.abs(car.s - player.s) < Math.abs(best.s - player.s) ? car : best);
+      // One new download per frame, player first: the cars blend in over several frames instead of landing together.
+      if (cars) {
+        const candidates: readonly (readonly [ReturnType<typeof carModels>, string, Tier])[] = [
+          [cars.player, "player", tier],
+          ...(cars.rivals.map((models, index) => [models, `rival-${index}`, 0] as const)),
+          ...(tier !== 0 ? [[cars.player, "player", 0] as const] : []),
+          ...(tier === 2 ? [[cars.player, "player", 1] as const] : []),
+          ...(tier === 2 && nearest && Math.abs(nearest.s - player.s) < 27
+            ? [[cars.rivals[rivals.indexOf(nearest)], `rival-${rivals.indexOf(nearest)}`, 1] as const] : []),
+        ];
+        for (const [models, who, wanted] of candidates) {
+          const key = `${who}:${wanted}`;
+          if (issued.has(key)) continue;
+          issued.add(key);
+          models.want(wanted);
+          break;
+        }
+      }
 
       const calm = r.reducedMotion;
       const { point, yaw, fov, pitch } = framing(race, r.width < r.height, calm);
@@ -257,7 +273,6 @@ export function chase(cars?: Cars) {
         if (other && (gap < -9 || gap > IN_VIEW)) continue;
         const models = other ? cars?.rivals[index] : cars?.player;
         const modelTier = other ? (tier === 2 && car === nearest && Math.abs(gap) < 27 ? 1 : 0) : tier;
-        if (other && modelTier === 1) models?.want(1);
         const model = !other || gap < 49 || car === nearest ? models?.best(modelTier) : undefined;
         const p = road(car.s, car.lane);
         const braking = other ? rivals[index].braking : brake;

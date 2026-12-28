@@ -68,9 +68,12 @@ it("draws the grid with built-in cars while downloads are pending and blends in 
   const frame = () => renderer.record({ render3d: (r) => eye.draw(r, race, "high", false) });
   frame();
   expect(draw.mock.calls.some(([id]) => id.startsWith("wake-car"))).toBe(true);
-  expect(player.want).toHaveBeenCalledWith(2);
-  expect(rival.want).toHaveBeenCalledWith(1);
-  expect(player.want).toHaveBeenCalledWith(1);
+  // One download is asked for on the first frame, the rest follow over the next frames.
+  expect(player.want.mock.calls).toEqual([[2]]);
+  expect(rival.want).not.toHaveBeenCalled();
+  for (let i = 0; i < 8; i++) frame();
+  expect(player.want.mock.calls.map(([tier]) => tier).sort()).toEqual([0, 1, 2]);
+  expect(rival.want.mock.calls.map(([tier]) => tier).sort()).toEqual([0, 0, 0, 1]);
   waiting = false;
   frame();
   eye.step(race, 0.12);

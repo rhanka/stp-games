@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createGarage } from "./garage";
-import { CAR_DIRECTORY, carStem, carIds, carOf, cars, decodeCar, defaultCar, rivalOf } from "./models";
+import { CAR_DIRECTORY, carStem, carIds, carOf, cars, decodeCar, defaultCar, noteCarDownload, rivalOf } from "./models";
 
 const directory = new URL(`../../../public/${CAR_DIRECTORY}`, import.meta.url);
 const budgets = [
@@ -53,6 +53,27 @@ it.each(carIds)("credits the chosen car and all three rivals in the race for %s"
   expect(new Set(credits.map(({ role }) => role)).size).toBe(4);
   expect(credits.every(({ source }) => source.startsWith("http"))).toBe(true);
   view.dispose?.();
+});
+
+it("names a downloaded light car to the worker, and names it again when the worker takes over", () => {
+  const url = "https://games.example/race-cars/v3/ternik-low.car";
+  const controller = { postMessage: vi.fn() };
+  let heard: (() => void) | undefined;
+  vi.stubGlobal("navigator", {
+    serviceWorker: {
+      controller,
+      addEventListener: (_type: string, listener: () => void) => { heard = listener; },
+    },
+  });
+  try {
+    noteCarDownload(url);
+    expect(controller.postMessage).toHaveBeenLastCalledWith({ cars: [url] });
+    heard?.();
+    expect(controller.postMessage).toHaveBeenCalledTimes(2);
+    expect(controller.postMessage).toHaveBeenLastCalledWith({ cars: [url] });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("retains valid car selections and chooses another car in the same class", () => {

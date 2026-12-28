@@ -108,6 +108,26 @@ export function carStem(car: Car, tier: Tier): string {
   return car + "-" + name;
 }
 
+/** Light cars downloaded here, by address: named to the worker, which keeps them for offline play even when this page was not controlled yet. */
+const downloadedCars = new Set<string>();
+let carListener = false;
+
+function keepDownloadedCars() {
+  const workers = (globalThis.navigator as (Navigator & { serviceWorker?: ServiceWorkerContainer }) | undefined)?.serviceWorker;
+  workers?.controller?.postMessage({ cars: [...downloadedCars] });
+}
+
+export function noteCarDownload(url: string) {
+  if (downloadedCars.has(url)) return;
+  downloadedCars.add(url);
+  const workers = (globalThis.navigator as (Navigator & { serviceWorker?: ServiceWorkerContainer }) | undefined)?.serviceWorker;
+  if (!carListener && workers?.addEventListener) {
+    carListener = true;
+    workers.addEventListener("controllerchange", keepDownloadedCars);
+  }
+  if (workers?.controller) keepDownloadedCars();
+}
+
 async function download(car: Car, tier: Tier): Promise<Part[]> {
   const stem = CAR_DIRECTORY + carStem(car, tier);
   const signal = AbortSignal.timeout(30_000);
@@ -120,7 +140,19 @@ async function download(car: Car, tier: Tier): Promise<Part[]> {
     request(".car").then((reply) => new Response(reply.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
     car === "goblin" ? request(".webp").then(readAtlas) : undefined,
   ]);
-  return decodeCar(buffer, atlas);
+  const parts = decodeCar(buffer, atlas);
+  if (tier === 0) {
+    try {
+      const base = globalThis.location?.href;
+      if (base) {
+        noteCarDownload(new URL(stem + ".car", base).href);
+        if (car === "goblin") noteCarDownload(new URL(stem + ".webp", base).href);
+      }
+    } catch {
+      // Without an address to name, the worker keeps the car when it sees the download itself.
+    }
+  }
+  return parts;
 }
 
 /** Share in-flight downloads and keep recent decoded tiers within a 24 MiB budget. */
