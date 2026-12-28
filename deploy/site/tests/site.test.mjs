@@ -69,7 +69,7 @@ for (const [overlay, namespace, app, tls] of [
       { cpu: '100m', memory: '96Mi' }, { cpu: '100m', memory: '416Mi' },
     ]);
     assert.equal(web.env, undefined);
-    assert.deepEqual(check.env, [{ name: "NODE_OPTIONS", value: "--max-old-space-size=416" }]);
+    assert.deepEqual(check.env, [{ name: "NODE_OPTIONS", value: "--max-old-space-size=192" }]);
     assert.equal(volume("site").emptyDir.sizeLimit, "640Mi");
     assert.equal(volume("tmp").emptyDir.sizeLimit, "64Mi");
     for (const container of pod.containers) {

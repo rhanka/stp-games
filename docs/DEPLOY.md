@@ -89,11 +89,12 @@ clears the `owner` in `games-deploy-lock`. Keep publication runs serialized.
 
 The archive limit is 64 MiB, with 96 MiB unpacked and 2,000 files. The pull
 request build must fit within 80% of each limit. The verifier and nginx share
-a 512 MiB pod limit. Node 24.18 peaked at 348,120 KiB RSS (340 MiB)
-while loading the current and former releases at all three limits. The
-checker has 416 MiB, leaving about 76 MiB above the measured peak. Run
+a 512 MiB pod limit. The checker heap is capped at 192 MiB, so external
+buffers keep room inside its 416 MiB limit. Node 24.18 peaked at
+341,696 KiB RSS while loading the current and former releases at all
+three limits under that heap cap. Run
 `node scripts/deploy/server/measure.mjs prepare <work>`, then run
-`node --max-old-space-size=416 scripts/deploy/server/measure.mjs verify <work>`.
+`node --max-old-space-size=192 scripts/deploy/server/measure.mjs verify <work>`.
 
 Record protected saved-data changes in
 [agreements.json](../scripts/deploy/agreements.json) and extra browser trials

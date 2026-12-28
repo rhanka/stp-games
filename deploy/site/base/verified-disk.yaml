@@ -45,7 +45,7 @@ spec:
             limits: { cpu: 100m, memory: 416Mi }
           env:
             - name: NODE_OPTIONS
-              value: --max-old-space-size=416
+              value: --max-old-space-size=192
           volumeMounts:
             - name: release-check
               mountPath: /check
