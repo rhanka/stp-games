@@ -1,0 +1,30 @@
+[
+  {
+    "version": "0.2.109",
+    "comparedWith": "0.2.108",
+    "files": ["src/shell/saved.ts"],
+    "who": "Sentropic",
+    "date": "2026-12-25"
+  },
+  {
+    "version": "0.2.138",
+    "comparedWith": "0.2.137",
+    "files": ["src/shell/results/store.ts"],
+    "who": "Sentropic",
+    "date": "2026-12-26"
+  },
+  {
+    "version": "0.2.173",
+    "comparedWith": "0.2.172",
+    "files": ["src/pwa/sw.js"],
+    "who": "Sentropic",
+    "date": "2026-12-26"
+  },
+  {
+    "version": "0.2.176",
+    "comparedWith": "0.2.173",
+    "files": ["src/shell/results/store.ts", "src/shell/saved.ts"],
+    "who": "Sentropic",
+    "date": "2026-12-27"
+  }
+]

@@ -1,0 +1,61 @@
+--- a/scripts/publish.mjs
++++ b/scripts/publish.mjs
+@@ -504,6 +504,7 @@
+   const folder = site.folder;
+   const tmpDir = mkdtempSync(join(tmpdir(), 'spa-publish-'));
+   let lockToken = null, s3 = null, receipt = null;
++  let completed = false;
+   const now = opts.now ?? (() => new Date());
+   try {
+     s3 = opts.s3 ?? s3FromEnv(env, fetchFn);
+@@ -513,7 +514,15 @@
+     let archiveBundles = [], manifestBundles = [];
+     // GitHub can refuse (rate limit) or fail: fall through to the signed S3 copy.
+     let releases = null, githubError = null;
+-    try { releases = await fetchJson(readGitHub, `${api}/repos/${site.repository}/releases?per_page=100`); } catch (e) { githubError = e; }
++    try {
++      const endpoint = `${api}/repos/${site.repository}/releases`;
++      if (opts.releaseTag) {
++        const release = await fetchJson(readGitHub, `${endpoint}/tags/${encodeURIComponent(opts.releaseTag)}`);
++        releases = release && [release];
++      } else {
++        releases = await fetchJson(readGitHub, `${endpoint}?per_page=100`);
++      }
++    } catch (e) { githubError = e; }
+     const candidates = [];
+     if (Array.isArray(releases)) {
+       for (const rel of releases) for (const asset of rel.assets ?? []) {
+@@ -555,6 +564,8 @@
+     const actual = sha256(archive);
+     if (actual !== digest) fail(`digest mismatch: expected ${digest}, got ${actual}`);
+     const manifestDigest = sha256(manifestBytes);
++    if (opts.expectedManifestDigest && manifestDigest !== normalizeDigest(opts.expectedManifestDigest))
++      fail('manifest digest differs from the checked release');
+     // GitHub keeps every signature of a file. S3 holds the one published last, for when GitHub does not answer.
+     const bundlesFor = async (subject, saved) => {
+       try {
+@@ -613,6 +624,7 @@
+       files: files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size, contentType: f.contentType,
+         cacheControl: cacheControlFor(f.path), action: skipped.has(f.path) ? 'skipped-identical' : 'publish' })) };
+     if (opts.dryRun) { receipt.ok = true; receipt.dryRun = true; return receipt; }
++    await opts.beforeWrite?.();
+     // Best-effort lock: refuse when a fresh lock is held; verify we own it after writing.
+     lockToken = randomUUID();
+     const lockKey = `${folder}/publish.lock.json`;
+@@ -667,13 +679,15 @@
+         await sleep(retryDelay);
+       }
+     }
++    await opts.afterReadBack?.();
+     await assertStillLocked('at the final read-back');
+     receipt.ok = true;
+     receipt.results = files.map((f) => ({ path: f.path, readBack: 'ok' }));
+     await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' });
++    completed = true;
+     return receipt;
+   } finally {
+-    if (s3 && lockToken && !opts.dryRun) {
++    if (s3 && lockToken && !opts.dryRun && (completed || !opts.keepLockOnFailure)) {
+       try {
+         const cur = await s3.get(`${site.folder}/publish.lock.json`);
+         if (cur && JSON.parse(cur.toString('utf8')).token === lockToken)
