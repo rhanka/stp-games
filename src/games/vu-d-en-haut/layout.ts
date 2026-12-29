@@ -80,11 +80,25 @@ export function makeLayout(shape?: GameShape, layers = true): Layout {
     const pixels = shape.pixels ?? 1;
     const stageCssW = width * pixels;
     const small = stageCssW < 320;
-    const pad = small ? 6 / pixels : 12;
+    // 6 px on the narrowest stage, else 8 px: the field (the board and its frame) then takes the width less 8 px a side.
+    const pad = (small ? 6 : 8) / pixels;
     const innerW = width - pad * 2;
     let btnCss = Math.max(44, Math.min(52, height * pixels * 0.22));
     let planH = Math.max(40, Math.min(80, 56 / pixels));
     planH = Math.min(planH, Math.max(24, height * 0.24));
+    const cardW = (innerW - 24) / 4;
+    // On a stage of 320 px and more (not the narrowest), the plans grow until their counts are 12 CSS px at least:
+    // the stamps are drawn in the cells, so the cells must be that large. The field gives way below only where the
+    // short-stage guards after this still require it.
+    if (!small && pixels < 1.15) {
+      const stampCss = (h: number): number => {
+        const padBp = h >= 62 ? Math.min(8, cardW * 0.1) : Math.min(6, cardW * 0.1, Math.max(2, h * 0.08));
+        const headerH = h >= 62 ? Math.max(16, Math.min(20, h * 0.24)) : h >= 30 ? Math.max(12, Math.min(16, h * 0.34)) : Math.max(8, h * 0.38);
+        const size = Math.max(0, Math.floor(Math.min(cardW - padBp * 2, h - headerH - padBp) / N) * N);
+        return Math.max(10, Math.min(size / N - 2, 13)) * pixels;
+      };
+      while (stampCss(planH) < 12 && planH < 120) planH += 2;
+    }
     let topPad = 10;
     let bottomPad = 10;
     let planGap = 10;
@@ -125,7 +139,6 @@ export function makeLayout(shape?: GameShape, layers = true): Layout {
     const layersH = layers ? btnH : 0;
     const stageRect: Rect = { x: pad, y: fieldY, width: innerW, height: Math.max(20, fieldBottom - fieldY) };
 
-    const cardW = (innerW - 24) / 4;
     const bpTop: Rect = { x: pad, y: topPad, width: cardW, height: planH };
     const bpFront: Rect = { x: pad + cardW + 8, y: topPad, width: cardW, height: planH };
     const bpSide: Rect = { x: pad + (cardW + 8) * 2, y: topPad, width: cardW, height: planH };
@@ -204,11 +217,13 @@ export function makeLayout(shape?: GameShape, layers = true): Layout {
       }
     }
 
+    // The real outline in 2D: the board and its frame (8 units on each side, as drawn), centred in the field
+    // that is left. In 3D `field()` in index.ts gives the sculpture with its panels instead.
     const field = [
-      stageRect.x, stageRect.y,
-      stageRect.x + stageRect.width, stageRect.y,
-      stageRect.x + stageRect.width, stageRect.y + stageRect.height,
-      stageRect.x, stageRect.y + stageRect.height,
+      boardRect.x - 8, boardRect.y - 8,
+      boardRect.x + boardRect.width + 8, boardRect.y - 8,
+      boardRect.x + boardRect.width + 8, boardRect.y + boardRect.height + 8,
+      boardRect.x - 8, boardRect.y + boardRect.height + 8,
     ];
 
     return {

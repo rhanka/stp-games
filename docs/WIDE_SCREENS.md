@@ -161,14 +161,23 @@ A game may instead declare that it takes the real shape of the upright stage, as
 
 ### Vu d’en haut
 
+Shares of the stage height, for the real outline — the board with its frame in 2D, the sculpture with its panels in 3D,
+not the rectangle of the field that holds them (a square board cannot reach 60 % of a tall phone: at 412 x 892 it is
+limited by the width, 370 px of 388 px across, less 8 px a side):
+
 | Share of the stage height | 360 x 740 | 412 x 892 |
 | --- | ---: | ---: |
-| The field, before | 26.2 % | 24.5 % |
-| The field, now | 69.3 % | 74.4 % |
-| The field in Hard mode, layer row kept | 60.2 % | 66.9 % |
+| The board in 2D, before | 47.5 % | 44.6 % |
+| The board in 2D, now | 48.4 % | 45.8 % |
+| The sculpture in 3D, before | 42.3 % | 39.8 % |
+| The sculpture in 3D, now | 47.4 % | 45.0 % |
 | The buttons at the foot, before | 26.5 % | 24.8 % |
 | The buttons at the foot, now | 7.9 % | 6.4 % |
 | The buttons at the foot in Hard mode | 17.0 % | 13.9 % |
+
+At 768 x 1024 (a tablet held upright, through `uprightFor` at its least height of 360) the height arm holds instead:
+the board is 70.8 % and the sculpture 66.5 % of the stage height. At 320 x 568 the board and the sculpture keep
+95.3 % and 93.3 % of the stage width, with buttons of 52 px (44 px at the least on a shorter stage).
 
 - **3D**: the scene fills the screen edge to edge, behind the plans and the buttons: the camera area is the whole box, and the
   eye is fitted on what must be seen — plinth, both screens, tallest stack — inside the middle of the field, as large as the
@@ -176,19 +185,22 @@ A game may instead declare that it takes the real shape of the upright stage, as
   readable, without covering it. Touches use the same camera area, so they land where the scene is seen.
 - **Buttons**: one row at the foot, in the thumb's reach: Place / Remove as one switch, Undo, Hint, then Clear, smaller and
   apart, all on one line at 52 CSS px, their words at 12 CSS px or more at every size. Each half of the switch is at least
-  44 CSS px wide on its own (Poser 45 px, Retirer 59 px at 320 x 568; the switch keeps 110 px at 360 and more), and Undo
-  is 88 CSS px wide at 412 and more (85 px at 360, 74 px at 320), so its word fits with room; at 320 x 568 the margins and gaps alone shrink (6 and 4 px) to keep
-  every word whole. The layer row under the field is reserved only when the layer buttons are shown — in 2D in Hard mode,
+  44 CSS px wide on its own (Poser 45 px, Retirer 62 px at 320 x 568; the switch keeps 110 px at 360 and more), and Undo
+  is 88 CSS px wide at 360 and more (71 px at 320), so its word fits with room; at 320 x 568 the margins and gaps alone shrink (6 and 4 px) to keep
+  every word whole. The chosen half of the switch carries its word with at least 4 CSS px to spare inside its pill
+  (the pill inset is half a unit; the words are fitted inside it). The titles of the three plans and their counts are
+  12 CSS px or more at 360 x 740: the plans grow until their cells can hold them. The layer row under the field is reserved only when the layer buttons are shown — in 2D in Hard mode,
   and in 3D once the keyboard is used: by touch in 3D Hard there is no empty band, and the field takes the row instead.
 - **2D**: the board is centred in the same field, as large as the width allows (its frame takes the width of the field),
   with the same buttons. On a short stage the plans, then the button height down to its 44 px floor, then the pads give
   way before the field does: on a stage of 336 x 344, and in a split screen, a 2D cell in CSS pixels is never smaller
-  than on the old box scaled to that stage — and in the page those stages are under the least height of 440 logical
+  than on the old box scaled to that stage — and in the page those stages are under the least height of 360 logical
   units, so the old box is kept there exactly.
-- **Field**: `field()` is the field that holds the play — the mat and plinth in 2D, the framing field of the sculpture
-  in 3D, where the eye keeps the whole sculpture (plinth, both screens, tallest stack) inside it. The board in 2D is
-  centred in what is left of it and as large as its width allows. The empty bands over and under the field are the
-  gaps to the plans and to the buttons, 10 % of the stage height at most each.
+- **Field**: `field()` is the real outline of what is played: the board with its frame in 2D (8 units on each side, as
+  drawn, centred in what is left and as large as the width allows, less 8 px a side), and in 3D the sculpture with its
+  panels as the eye frames it (plinth, both screens, tallest stack), fitted to 99 % of the field width — not the
+  padded rectangle of the field, and not the table, carpet or sky around it. The empty bands over and under the field
+  are the gaps to the plans and to the buttons, 10 % of the stage height at most each where neither arm of the rule holds.
 - **Fair play**: nothing moves by itself, and nothing comes. A round kept on the old box opens as it was; turning the phone
   flat and back keeps the round, and keeps the eye the player chose in 3D.
 

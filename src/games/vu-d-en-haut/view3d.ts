@@ -472,18 +472,20 @@ function uprightCamera(layout: Layout): CameraRig {
     }
     return cam;
   };
+  // As wide as the field allows (the outline of the sculpture is the field): half a percent at the sides, three
+  // percent over and under, and a hair of distance to turn in — no more, or the sculpture falls short of the width.
   const fits = (cam: CameraRig): boolean => {
     const out: [number, number, number] = [0, 0, 0];
     return SCULPTURE_POINTS.every((p) => projectWorldPoint(cam, p[0], p[1], p[2], out)
-      && out[0] >= field.x + field.width * 0.03 && out[0] <= field.x + field.width * 0.97
-      && out[1] >= field.y + field.height * 0.04 && out[1] <= field.y + field.height * 0.96);
+      && out[0] >= field.x + field.width * 0.005 && out[0] <= field.x + field.width * 0.995
+      && out[1] >= field.y + field.height * 0.03 && out[1] <= field.y + field.height * 0.97);
   };
   let [lo, hi] = [4, 80];
   for (let i = 0; i < 28; i++) {
     const mid = (lo + hi) / 2;
     if (fits(at(mid))) hi = mid; else lo = mid;
   }
-  const cam = at(hi * 1.05);
+  const cam = at(hi * 1.005);
   return cam;
 }
 

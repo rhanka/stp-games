@@ -58,7 +58,7 @@ import {
 } from './rules';
 import { texts } from './texts';
 import { type DrawState, drawView2D } from './view2d';
-import { createSceneView3D } from './view3d';
+import { createSceneView3D, projectWorldPoint, SCULPTURE_POINTS } from './view3d';
 
 const fmt = (n: number): string => new Intl.NumberFormat(locale()).format(n);
 const uprightLayout = makeLayout();
@@ -72,7 +72,7 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
-  upright: { width: VIEW.width, height: 440 },
+  upright: { width: VIEW.width, height: 360 },
   categories: ['grilles'],
   educational: true,
   energy: 'calm',
@@ -616,7 +616,21 @@ function create(ctx: GameContext): GameInstance {
       shapeNow = shape;
       relayout();
     },
-    field: () => layout.field,
+    field: () => {
+      // Upright, the real outline: the board with its frame in 2D (`layout.field`), and in 3D the sculpture with
+      // its panels as the eye frames it — not the padded stage rectangle, and not the scenery around it.
+      if (layout.upright && scene3d) {
+        const out: [number, number, number] = [0, 0, 0];
+        let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const p of SCULPTURE_POINTS) {
+          if (!projectWorldPoint(scene3d.camera, p[0], p[1], p[2], out)) return layout.field;
+          minX = Math.min(minX, out[0]); maxX = Math.max(maxX, out[0]);
+          minY = Math.min(minY, out[1]); maxY = Math.max(maxY, out[1]);
+        }
+        return [minX, minY, maxX, minY, maxX, maxY, minX, maxY];
+      }
+      return layout.field;
+    },
     target3d(target: Rect) {
       // The tutorial targets are written for the box of `meta.view`: in another shape, point at the same thing there.
       const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;

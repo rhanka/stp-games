@@ -25,7 +25,7 @@ import {
   TUTORIAL_EMPTY,
   vBit,
 } from './rules';
-import { placeUpright } from '../../shell/placeBoard';
+import { placeUpright, uprightFor } from '../../shell/placeBoard';
 import { en, fr } from './texts';
 import { drawView2D, PALETTE } from './view2d';
 
@@ -589,8 +589,17 @@ describe('vu-d-en-haut rules and generator proofs', () => {
     }
   });
 
-  /** The shape the shell gives on a phone of this size: the stage below the bar, message band kept. */
-  const uprightAt = (w: number, h: number) => placeUpright({ width: w - 24, height: h - 84 }, VIEW.width, null, true);
+  /**
+   * The shape the shell gives on a phone of this size: the stage below the bar, message band kept, through
+   * `uprightFor` — the least height of `meta.upright` applies, so a tablet of 768 x 1024 (about 427 units with
+   * no row) takes the upright stage at its 360 least height instead of falling back to `meta.view` with its
+   * old big buttons. `placeUpright` alone remains only under that least height, where the layout itself is
+   * still held to the old box (the stage of 336 x 344 below).
+   */
+  const uprightAt = (w: number, h: number) => {
+    const stage = { width: w - 24, height: h - 84 };
+    return uprightFor(stage, gameModule.meta, null, true) ?? placeUpright(stage, VIEW.width, null, true);
+  };
   const overlapsBox = (a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean =>
     a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
@@ -602,6 +611,11 @@ describe('vu-d-en-haut rules and generator proofs', () => {
       const stageH = h - 84;
       const about = `${w} x ${h}`;
       expect(layout.upright, about).toBe(true);
+      if (w === 768) {
+        // Through `uprightFor`, not `placeUpright`: under the old least height of 440 this size fell back to
+        // `meta.view` (427 units) and its 92-unit buttons came out at about 164 px, not 52 px.
+        expect(uprightFor({ width: w - 24, height: h - 84 }, gameModule.meta, null, true), `${about} under the least height`).not.toBeNull();
+      }
       const inside = [layout.stageRect, layout.budgetRect, layout.blueprints.top, layout.blueprints.front, layout.blueprints.side, ...Object.values(layout.buttons)];
       for (const box of inside) {
         expect(box.x, about).toBeGreaterThanOrEqual(0);
@@ -630,7 +644,16 @@ describe('vu-d-en-haut rules and generator proofs', () => {
           expect(css, `${about} ${id}`).toBeGreaterThanOrEqual(48);
           expect(css, `${about} ${id}`).toBeLessThanOrEqual(56);
         }
-        expect((layout.stageRect.height * px) / stageH, `${about} field share`).toBeGreaterThanOrEqual(0.6);
+        // The real outline in 2D — the board with its frame, not the stage rectangle: either the full width
+        // less 8 px a side, or 60 % of the stage height.
+        let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < layout.field.length; i += 2) {
+          minX = Math.min(minX, layout.field[i]); maxX = Math.max(maxX, layout.field[i]);
+          minY = Math.min(minY, layout.field[i + 1]); maxY = Math.max(maxY, layout.field[i + 1]);
+        }
+        const outlineW = (maxX - minX) * px;
+        const outlineHShare = ((maxY - minY) * px) / stageH;
+        expect(outlineW >= w - 24 - 16 - 0.02 * (w - 24) || outlineHShare >= 0.6, `${about} outline ${Math.round(outlineW)} px wide, ${Math.round(outlineHShare * 100)} % high`).toBe(true);
         const buttonsCss = (layout.buttons.place.height + 8 + layout.buttons.layer0.height) * px;
         expect(buttonsCss / stageH, `${about} buttons share`).toBeLessThanOrEqual(0.2);
         const gaps = [
@@ -753,6 +776,14 @@ describe('vu-d-en-haut rules and generator proofs', () => {
     }
     expect(sized(rSmall, fr.buttons.place).length, 'Poser is written').toBeGreaterThan(0);
     expect(sized(rSmall, fr.buttons.remove).length, 'Retirer is written').toBeGreaterThan(0);
+    // At least 4 CSS px between the word and the edge of its pill, on each side (the pill inset is 1 unit in all).
+    const pillClearance = (lay: typeof small, r: ReturnType<typeof createRecordingRenderer>, word: string, halfW: number) => {
+      const size = sized(r, word)[0];
+      const wordCss = r.measureText(word, size, { weight: 'bold' }) * lay.pixels;
+      return ((halfW - 1) * lay.pixels - wordCss) / 2;
+    };
+    expect(pillClearance(small, rSmall, fr.buttons.place, small.buttons.place.width), 'Poser beside its pill at 320 x 568').toBeGreaterThanOrEqual(4);
+    expect(pillClearance(small, rSmall, fr.buttons.remove, small.buttons.remove.width), 'Retirer beside its pill at 320 x 568').toBeGreaterThanOrEqual(4);
     gameSmall.dispose();
     // 360 x 740, Hard mode in 2D: every button word and every layer label is 12 px or more.
     const prepared = encodeSave({
@@ -770,6 +801,16 @@ describe('vu-d-en-haut rules and generator proofs', () => {
       expect(found.length, `${word} is written`).toBeGreaterThan(0);
       for (const size of found) expect(size * layout.pixels, `${word} at 360 x 740`).toBeGreaterThanOrEqual(12);
     }
+    expect(pillClearance(layout, r, fr.buttons.place, layout.buttons.place.width), 'Poser beside its pill at 360 x 740').toBeGreaterThanOrEqual(4);
+    // The titles of the three plans and their counts are 12 px or more at 360 too.
+    for (const word of [fr.screens.top, fr.screens.front, fr.screens.side]) {
+      const found = sized(r, word);
+      expect(found.length, `${word} is written`).toBeGreaterThan(0);
+      for (const size of found) expect(size * layout.pixels, `${word} at 360 x 740`).toBeGreaterThanOrEqual(12);
+    }
+    const counts = r.calls.filter((call) => call.method === 'text' && ['1', '2', '3'].includes(call.args[0] as string));
+    expect(counts.length, 'counts are stamped in the plans').toBeGreaterThan(0);
+    for (const call of counts) expect((call.args[3] as number) * layout.pixels, `count ${call.args[0]} at 360 x 740`).toBeGreaterThanOrEqual(12);
     game.dispose();
   });
 
