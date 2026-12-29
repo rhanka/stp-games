@@ -1,9 +1,9 @@
 // What can be checked in a score without hearing it: time, range, key, and no harsh meeting of two long notes.
 import { describe, expect, it } from 'vitest';
-import { INSTRUMENTS } from '../instruments';
-import { type Chord, chordClasses, MODES, parseClass, pitchClass } from '../notes';
-import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, tonicOf, type Piece } from '../score';
-import { turnsOf } from '../testing';
+import { INSTRUMENTS } from '@sentropic/sound/instruments';
+import { type Chord, chordClasses, MODES, parseClass, pitchClass } from '@sentropic/sound/notes';
+import { arrange, arrangeFigure, barsOf, FIGURES, type Note, parseChords, type Section, tonicOf, type Piece } from '@sentropic/sound/score';
+import { turnsOf } from '@sentropic/sound/testing';
 import { WORLDS } from './testing';
 
 const scaleOf = (world: Piece) => MODES[world.mode].map((step) => pitchClass(step + parseClass(world.key)));

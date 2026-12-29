@@ -1,8 +1,8 @@
 /** Test helper: plays a world through the whole engine and measures what comes out, second after second. */
 import { expect, vi } from 'vitest';
+import { barsOf } from '@sentropic/sound/score';
+import { CEILING, createTestAudio, decibels, measure } from '@sentropic/sound/testing';
 import { createEngine } from '../door';
-import { CEILING, createTestAudio, decibels, measure } from '../testing';
-import { barsOf } from '../score';
 import type { WorldId } from '.';
 import { scoreOf, WORLDS } from './testing';
 

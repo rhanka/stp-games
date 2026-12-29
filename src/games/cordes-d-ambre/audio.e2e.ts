@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CEILING } from '@sentropic/sound/testing';
 import { build, type Rolldown } from 'vite';
-import { CEILING } from '../../audio/mixer';
 import type { createPitchedEffects as createEffects } from '../../audio/pitched';
 import type { PitchedEffect } from '../../core/contract';
 import { LEVELS } from '../../note-highway/rules';

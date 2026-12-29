@@ -1,19 +1,19 @@
 # Music and sounds
 
-Web Audio plays the scores and synthesizes the effects on the device. The engine in `src/audio/` loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments). `src/shell/sound/` connects the engine to the rounds.
+Web Audio plays the scores and synthesizes the effects on the device. The engine, the package `@sentropic/sound` behind `src/audio/door.ts`, loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments). `src/shell/sound/` connects the engine to the rounds.
 
 | File | Holds |
 | --- | --- |
 | `worlds/*.ts` | The music, as data: a file for each piece, 2.5 kB at most as transferred (`LIMITS.music` in `src/pwa/packs.ts`) |
-| `score.ts`, `notes.ts` | The score format: texts to notes |
-| `player.ts` | Plays a world beat by beat, and follows the game |
-| `synthesis.ts`, `random.ts`, `instruments.ts`, `effects.ts` | The samples of the notes and of the effects |
+| `@sentropic/sound/score`, `@sentropic/sound/notes` | The score format: texts to notes |
+| `@sentropic/sound` (private `player`) | Plays a world beat by beat, and follows the game |
+| `@sentropic/sound/synthesis`, `@sentropic/sound/instruments` (private `samples`, `random`), `effects.ts` | The samples of the notes and of the effects |
 | `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves, a ball of steel on wood, on a rail of metal and under water |
 | `pitched.ts` | Recorded instrument banks, pitch shifting, note release and synthesized fallback |
-| `engine.ts`, `samples.ts` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
-| `door.ts` | The engine with the effects and the worlds of this site, for the shell. It says which files are those of the package of the design system: to change one, change the package first |
-| `mixer.ts` | Volumes, compressor, ceiling, fades that leave nothing behind |
-| `testing.ts` | An audio context in plain numbers, for the tests |
+| `@sentropic/sound/engine` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
+| `door.ts` | The engine with the effects and the worlds of this site, for the shell. The engine is the package `@sentropic/sound`: to change it, change the package first |
+| `@sentropic/sound` (private `mixer`) | Volumes, compressor, ceiling, fades that leave nothing behind |
+| `@sentropic/sound/testing` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
 | `shell/sound/settings.ts` | What the player chose |
 | `shell/sound/sound.ts` | Loads the engine, and decides when it can be heard: gestures, pauses, hidden page, calls |
@@ -211,7 +211,7 @@ adds a delay that browsers do not always tell.
 
 ## Add a world
 
-1. Create `src/audio/worlds/<name>.ts`, which exports a `Piece`, the type of a music in `score.ts`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
+1. Create `src/audio/worlds/<name>.ts`, which exports a `Piece`, the type of a music in `@sentropic/sound/score`. The smallest existing one, `hearth.ts`, is a good start; `canyon.ts` for a lively one.
 2. Add its line to `src/audio/worlds/index.ts`, then name it in the `look.ts` of the games that play it.
 3. Copy one `*.render.test.ts` with the new id. `worlds.test.ts` finds the world by itself.
 4. Adjust `gain` until the level test passes: `AUDIO_REPORT=levels.txt npx vitest run src/audio/worlds` writes the measures.
@@ -276,7 +276,7 @@ frame or two during these first seconds. The load on a real phone is not measure
 
 **To do: thinner slices.** A slice ends between two sounds, never inside one, so a long note is one piece. Seen in the Labyrinthe de lucioles on 24 December 2026, in Chromium with a graphics card and the
 processor slowed 6 times: seven programs of 80 to 95 ms in the two seconds after the start, over 100 ms in some rounds, and more than 90 % of their time is the making of samples. `make` would have to
-stop inside a sound, for instance after each harmonic, for `inSlices` in `src/audio/samples.ts` to let a picture through.
+stop inside a sound, for instance after each harmonic, for `inSlices` in the package `@sentropic/sound` to let a picture through.
 
 `e2e/sound.spec.ts` listens to rounds in a browser: level of the music, silence of the pause, of a hidden page and of a call, change of view, no connection, a context whose
 promise never answers. `src/shell/sound/page.test.ts` hides, freezes, leaves and cuts a round of every game.

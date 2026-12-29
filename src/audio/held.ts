@@ -1,7 +1,7 @@
 /** The sounds that last: samples that go round. All of them are low, for they are heard for minutes: the music and the effects are over them. */
+import type { Effect } from '@sentropic/sound/engine';
+import { loopOf, noiseLoop } from '@sentropic/sound/synthesis';
 import type { HeldSound } from '../core/contract';
-import type { Effect } from './engine';
-import { loopOf, noiseLoop } from './synthesis';
 
 /** A small motor: a low note and all that is over it, uneven, so that it growls instead of singing. Its halves make it beat like four strokes. */
 const STROKES = [0.5, 0.35, 1, 0.75, 0.4, 0.62, 0.3, 0.42, 0.22, 0.3, 0.16, 0.18, 0.12, 0.14, 0.1, 0.11, 0.08, 0.08];

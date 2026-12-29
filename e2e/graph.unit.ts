@@ -82,7 +82,7 @@ test('on the real project: the games are found by what they import, and every fi
   expect(of('src/gl3d/board/board.ts')).toEqual(expect.arrayContaining(['aligne-4', 'dames', 'echecs', 'reversi']));
   expect(of('src/gl3d/renderer.ts').length).toBeLessThan(ids.length); // the flat games do without it
   for (const file of ['src/gl3d/renderer.ts', 'src/voice/voice.ts', 'src/gl3d/board/board.ts']) expect(users.everywhere.has(file), file).toBe(false);
-  for (const file of ['src/core/session.ts', 'src/core/input.ts', 'src/shell/App.tsx', 'src/audio/engine.ts', 'src/shell/theme/round.css', 'src/pwa/sw.js', 'src/shell/build/catalogue.ts', 'src/shell/build/catalogue.en.ts', 'src/core/english.ts', 'src/shell/catalogue/cover.ts', 'e2e/driver.ts', 'e2e/short.spec.ts']) {
+  for (const file of ['src/core/session.ts', 'src/core/input.ts', 'src/shell/App.tsx', 'src/audio/door.ts', 'src/shell/theme/round.css', 'src/pwa/sw.js', 'src/shell/build/catalogue.ts', 'src/shell/build/catalogue.en.ts', 'src/core/english.ts', 'src/shell/catalogue/cover.ts', 'e2e/driver.ts', 'e2e/short.spec.ts']) {
     expect(users.everywhere.has(file), file).toBe(true);
   }
   for (const file of ['e2e/selection.ts', 'e2e/graph.ts', 'e2e/cost.ts', 'e2e/plan.ts', 'e2e/proof.ts']) expect(users.choosing.has(file), file).toBe(true);

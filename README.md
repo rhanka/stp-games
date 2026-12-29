@@ -65,6 +65,7 @@ Names, art, sounds and layouts must be original, with the [instrument sample exc
 ### Dependencies
 
 - **Drawing engine** — `@sentropic/scene` 0.1.1, under Apache-2.0. It includes the PBR Neutral tone-mapping curve (Copyright 2024 The Khronos Group, Inc., Apache-2.0) and Mulberry32 by Tommy Ettinger (CC0-1.0); the engine began here under our MIT licence, and the package keeps that notice.
+- **Sound engine** — `@sentropic/sound` 0.1.2, under MIT AND CC0-1.0. It includes Mulberry32 by Tommy Ettinger (CC0-1.0); the engine began here under our MIT licence, and the package keeps that notice.
 
 ### Instrument recordings
 

@@ -1,8 +1,8 @@
 // Writes what the tests hear, for people: AUDIO_FILES=<folder> [AUDIO_ONLY=<id>,<id>] npx vitest run src/audio/worlds/record
 import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
-import { barsOf } from '../score';
-import { RATE } from '../synthesis';
+import { barsOf } from '@sentropic/sound/score';
+import { RATE } from '@sentropic/sound/synthesis';
 import { WORLD_IDS } from '.';
 import { record } from './render';
 import { WORLDS } from './testing';

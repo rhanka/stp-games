@@ -1,8 +1,8 @@
+import { INSTRUMENTS } from '@sentropic/sound/instruments';
+import { frequencyOf } from '@sentropic/sound/notes';
+import { RATE } from '@sentropic/sound/synthesis';
 import type { PitchedEffect } from '../core/contract';
 import { connectGuitarAmp, guitarVibrato } from './guitar-amp';
-import { INSTRUMENTS } from './instruments';
-import { frequencyOf } from './notes';
-import { RATE } from './synthesis';
 
 const VOICES = {
   'piano-note': {

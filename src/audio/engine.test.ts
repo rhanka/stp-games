@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestAudio, measure } from '@sentropic/sound/testing';
 import { createEngine } from './door';
 import { EFFECTS, type EffectName } from './effects';
-import { createTestAudio, measure } from './testing';
 import { scoreOf } from './worlds/testing';
 
 beforeEach(() => { vi.useFakeTimers(); });
