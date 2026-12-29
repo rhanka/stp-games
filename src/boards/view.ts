@@ -116,9 +116,10 @@ function stagePlace(size: BoardSize, shape: GameShape): Place {
   const innerW = width - 2 * pad;
   /** The height of the board with its frame at the full width. */
   const needH = (innerW * size.rows) / size.columns;
-  // The least region that still holds the upright rule: the full width, or 62 % of the stage (the message band
-  // and the row of the view buttons, 58 + 52 px in `placeBoard.ts`, over the box).
-  const targetH = Math.min(needH - 0.02 * width, (0.62 * (cssH + 110)) / pixels);
+  // The least region that still holds the upright rule: the full width, or 68 % of the stage (the message band
+  // and the row of the view buttons, 58 + 52 px in `placeBoard.ts`, over the box). At 768 x 1024 the old box
+  // gave the board 73 % of the height and the first upright stage 64.6 %: the region grows to hold 69 % there.
+  const targetH = Math.min(needH - 0.02 * width, (0.68 * (cssH + 110)) / pixels);
   let btnCss = 52;
   let plateCss = Math.min(84, Math.max(38, cssH * 0.12));
   let topPad = 9;
