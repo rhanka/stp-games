@@ -53,7 +53,6 @@ export interface Place {
 
 export type ButtonId = 'undo' | 'middle' | 'hint';
 export const BUTTON = { width: 114, height: 48, y: 435 };
-export const BUTTONS: readonly ButtonId[] = ['undo', 'middle', 'hint'];
 
 /** The table in the box of the moment, for the 2D view, and the buttons of both views. */
 export interface Plan {
@@ -92,7 +91,11 @@ export function planOf(places: readonly Place[], { width, height, wide, over }: 
   const middle = width / 2 + (wide && over?.left ? Math.max(0, Math.min(PAGE.left / pixels - beside, beside - (places.every(({ column, x, y }) => column || x < 250 || y + CARD.height < (over.right ?? 0) - PAGE.low / pixels) ? PAGE.right : PAGE.view) / pixels)) : 0);
   const x = (left: number) => middle + (left - VIEW.width / 2) * stretch;
   const corner = wide && over?.left && over.right ? { x: width - PAGE.view / pixels, y: over.right - PAGE.low / pixels } : null;
-  const apart = stretch === 1 && middle === VIEW.width / 2 ? places : places.map((place) => ({ ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } }));
+  const plain = stretch === 1 && middle === VIEW.width / 2;
+  const apart = places.map((place) => {
+    const moved = plain ? place : { ...place, x: x(place.x + CARD.width / 2) - CARD.width / 2, zone: place.zone && { ...place.zone, x: x(place.zone.x), width: place.zone.width * stretch } };
+    return corner && moved.column && moved.x + CARD.width > corner.x ? { ...moved, foot: corner.y } : moved;
+  });
   if (!wide) {
     const box = (i: number) => ({ x: LEFT + i * (BUTTON.width + 6), y: Math.min(BUTTON.y, height - tall), width: BUTTON.width, height: tall });
     return { width, places: apart, buttons: { undo: box(0), middle: box(1), hint: box(2) }, middle, stretch, corner, swaps: false };
@@ -103,7 +106,7 @@ export function planOf(places: readonly Place[], { width, height, wide, over }: 
   const size = { width: Math.min((BUTTON.width * tall) / BUTTON.height, beside + (left ? 0 : width / 2 - middle) - 10), height: tall };
   const hint = left ? { x: 5, y: y - tall - 8, ...size } : { x: width - 5 - size.width, y, ...size };
   return {
-    width, places: apart.map((place) => (corner && place.column && place.x + CARD.width > corner.x ? { ...place, foot: corner.y } : place)), middle, stretch, corner, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
+    width, places: apart, middle, stretch, corner, swaps: true, buttons: { undo: { x: 5, y, ...size }, middle: hint, hint },
   };
 }
 
@@ -113,7 +116,7 @@ const distance = ({ x: left, y: top, width, height }: Rect, x: number, y: number
 
 /** The button under a position. The one in the middle is not always there. */
 export const buttonAt = ({ buttons }: Plan, x: number, y: number, middle: boolean): ButtonId | null =>
-  BUTTONS.find((id) => (id !== 'middle' || middle) && distance(buttons[id], x, y) === 0) ?? null;
+  (['undo', 'middle', 'hint'] as const).find((id) => (id !== 'middle' || middle) && distance(buttons[id], x, y) === 0) ?? null;
 
 /** What a covered card shows at the least, so that its rank and its suit have 12 CSS px on every phone: seen from above, then by a seated player. */
 export const SEEN = { flat: 18, solid: 24 } as const;
@@ -149,14 +152,13 @@ const areaOf = (place: Place): Rect => (place.column
 /** A card that is home lies over the empty place beside it: what is seen there is the card. */
 const isUnder = (places: readonly Place[], { piles }: State, pile: number, x: number, y: number) =>
   places[pile].home && piles[pile].length === 0 && places[pile - 1]?.home && piles[pile - 1].length > 0 && distance(areaOf(places[pile - 1]), x, y) === 0;
-const isThere = (places: readonly Place[], { piles }: State, pile: number) => piles[pile].length > 0 || !places[pile].bare;
 
 /** The pile under a point, the last one first since it lies on the others; else the nearest one within reach. */
 export function spotAt(places: readonly Place[], state: State, x: number, y: number): Spot | null {
   let pile = -1;
   let nearest = AIM;
   for (let i = places.length - 1; i >= 0; i--) {
-    if (!isThere(places, state, i) || isUnder(places, state, i, x, y)) continue;
+    if ((state.piles[i].length === 0 && places[i].bare) || isUnder(places, state, i, x, y)) continue;
     const away = distance(areaOf(places[i]), x, y);
     if (away >= nearest) continue;
     pile = i;
