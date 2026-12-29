@@ -42,7 +42,7 @@ const allowedExtraJobKeys = {
 };
 const addedBlock = tier => [
   'echo "No GAMES_KUBE_CONFIG_DATA for ' + tier + '. The server is not touched; publishing content only."',
-  'if [[ "${{ inputs.scope || \'both\' }}" == "server" ]]; then',
+  'if [[ "$SCOPE" == "server" ]]; then',
   '  echo "::error::A server-only release requires a cluster account. The server is not touched."',
   '  exit 1',
   'fi',
@@ -148,6 +148,8 @@ test('without a cluster account the workflow equals main 38f16ce0 apart from the
           label + ': the added block must appear exactly once, word for word');
         assert.equal(stripOneNewline(actual.run.replace(block, '')),
           stripOneNewline(expected.run ?? ''), label + ': run differs from main');
+        assert.equal(actual.env?.SCOPE, "${{ inputs.scope || 'both' }}", label + ': scope variable');
+        delete actual.env.SCOPE;
         delete actual.run;
         delete expected.run;
       }

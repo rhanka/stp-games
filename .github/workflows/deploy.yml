@@ -262,9 +262,10 @@ jobs:
           SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
           SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
           SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+          SCOPE: ${{ inputs.scope || 'both' }}
         run: |
           echo "No GAMES_KUBE_CONFIG_DATA for preproduction. The server is not touched; publishing content only."
-          if [[ "${{ inputs.scope || 'both' }}" == "server" ]]; then
+          if [[ "$SCOPE" == "server" ]]; then
             echo "::error::A server-only release requires a cluster account. The server is not touched."
             exit 1
           fi
@@ -410,9 +411,10 @@ jobs:
           SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
           SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
           SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+          SCOPE: ${{ inputs.scope || 'both' }}
         run: |
           echo "No GAMES_KUBE_CONFIG_DATA for production. The server is not touched; publishing content only."
-          if [[ "${{ inputs.scope || 'both' }}" == "server" ]]; then
+          if [[ "$SCOPE" == "server" ]]; then
             echo "::error::A server-only release requires a cluster account. The server is not touched."
             exit 1
           fi
