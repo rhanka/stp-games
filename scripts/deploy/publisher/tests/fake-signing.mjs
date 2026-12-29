@@ -23,10 +23,10 @@ const claim = (number, text) => seq(oid(`2b0601040183bf3001${Number(number).toSt
 /** An authority and a public log, as the settings name them, and the way to sign with them. */
 export function world({ workflow = policy.workflows[0], claims = policy.claims, more = [], life = [0, 600], predicateType = 'https://slsa.dev/provenance/v1', signed, logged } = {}) {
   const authority = pair(), log = pair(), from = '2023-01-01T00:00:00Z';
-  const signs = (subjects, at) => {
+  const signDigests = (digests, at) => {
     const key = pair(), said = [...Object.entries(claims).map((one) => claim(...one)), ...more];
     const rawBytes = certificate('build', key.publicKey, authority.privateKey, [seq(oid('551d11'), der(4, seq(der(134, workflow)))), ...said], at + life[0], at + life[1]);
-    const payload = Buffer.from(JSON.stringify({ predicateType, subject: Object.entries(subjects).map(([name, data]) => ({ name, digest: { sha256: sha256(data) } })) }));
+    const payload = Buffer.from(JSON.stringify({ predicateType, subject: Object.entries(digests).map(([name, sha256]) => ({ name, digest: { sha256 } })) }));
     const sig = sign('sha256', Buffer.concat([Buffer.from(`DSSEv1 4 json ${payload.length} `), signed ?? payload]), key.privateKey).toString('base64');
     const verifier = Buffer.from(`-----BEGIN CERTIFICATE-----\n${rawBytes}\n-----END CERTIFICATE-----\n`).toString('base64');
     const spec = { value: sha256(payload), signature: sig, verifier, ...(logged && { [logged]: certificate('other', key.publicKey, authority.privateKey) }) }; // what the log wrote down
@@ -35,6 +35,8 @@ export function world({ workflow = policy.workflows[0], claims = policy.claims, 
     return { dsseEnvelope: { payload: payload.toString('base64'), payloadType: 'json', signatures: [{ sig }] }, verificationMaterial: { certificate: { rawBytes },
       tlogEntries: [{ canonicalizedBody: body, integratedTime: String(at), logIndex: '7', logId: { keyId: 'qg==' }, inclusionPromise: { signedEntryTimestamp } }] } };
   };
-  return { signs, authorities: [{ from, certificate: certificate('authority', authority.publicKey, authority.privateKey) }], logs: [{ from, key: spki(log.publicKey).toString('base64') }] };
+  const signs = (subjects, at) => signDigests(Object.fromEntries(Object.entries(subjects).map(([name, data]) =>
+    [name, sha256(data)])), at);
+  return { signs, signDigests, authorities: [{ from, certificate: certificate('authority', authority.publicKey, authority.privateKey) }], logs: [{ from, key: spki(log.publicKey).toString('base64') }] };
 }
 export { claim, seq, oid, der };

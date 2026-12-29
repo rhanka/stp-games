@@ -77,4 +77,4 @@ spec:
         - name: tmp
           emptyDir:
             medium: Memory
-            sizeLimit: 384Mi
+            sizeLimit: 64Mi
