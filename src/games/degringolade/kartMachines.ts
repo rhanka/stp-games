@@ -29,7 +29,6 @@ export interface MachinePose {
 
 const TAU = Math.PI * 2;
 const SIDES = [-1, 1] as const;
-const black = hex(0x151821);
 const iron = hex(0x393f4a);
 const steel = hex(0x8794a6);
 const zinc = hex(0xc3c6c3);
@@ -42,6 +41,8 @@ const lamp = paint(0xcce0ed, 'matte', 0.9);
 const castIron = paint(0x393f4a);
 const brushed = paint(0x8794a6, 'steel');
 const chrome = paint(0xc3c6c3, 'steel');
+const enamelWhite = paint(0xeef4f8, 'enamel');
+const tyre = paint(0x151821, 'rubber');
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
@@ -226,53 +227,39 @@ function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Col
   }
 }
 
-const washer: Part = (r, p, body, trim, pilot) => {
+const washer: Part = (r, p, body, trim) => {
   const { action, age, clock, stage, speed, calm } = p;
   const slam = action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.13, 1.62], [0.25, 0.1], [0.42, 1.44], [0.73, 0])
     : action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55) : 0;
-  const shake = calm ? 0 : action === 'boost' ? Math.sin(clock * 47) * 0.064 * Math.sin(Math.PI * smooth(age / 0.90)) : 0;
-  const hop = action === 'jump' ? 0.14 * smooth(age / 0.21) : 0;
+  // The door, hinged on the left of the porthole.
   r.push();
-  r.translate(shake, 0.88 + hop, 1.11);
-  r.rotateZ(shake * 0.71);
+  r.translate(-0.37, 0.52, -0.90);
+  r.rotateY(-slam);
+  r.translate(0.37, 0, 0);
   r.material('steel');
-  box(r, 0, 0.06, -0.38, 1.06, 0.99, 0.60, steel);
-  box(r, 0, 0.524, -0.34, 1.13, 0.18, 0.69, body);
-  box(r, 0, -0.467, -0.34, 1.09, 0.13, 0.68, iron);
-  clampPlate(r, pilot, -0.32, 0.527, 0.015, trim);
-  box(r, 0.31, 0.53, 0.02, 0.13, 0.058, 0.034, iron);
+  ring(r, 0.33, 0.07, 0.06, zinc, r.level === 'low' || r.level === 'plain' ? 8 : 12);
+  r.material('glass');
   r.push();
   r.rotateX(Math.PI / 2);
-  r.cylinder(0, 0, 0, 0.439, 0.19, iron);
-  r.cylinder(0, 0.104, 0, 0.363, 0.026, black);
+  r.cylinder(0, 0, 0, 0.30, 0.03, hex(0x0c0f18, 0.5));
   r.pop();
+  r.material('steel');
+  box(r, 0.30, 0, -0.05, 0.10, 0.14, 0.05, iron);
+  r.pop();
+  // The laundry, tumbling in the drum.
   r.push();
-  r.translate(0, 0, 0.13);
+  r.translate(0, 0.52, -0.80);
   const phase = calm || action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * (2.1 + age * 2.0) : action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : clock * (2.3 + speed * 6);
   r.rotateZ(phase);
   r.material('cloth');
   for (let i = 0; i < 3; i++) {
     r.rotateZ(TAU / 3);
-    const out = stage ? 0.16 + stage * 0.026 : action === 'jump' ? 0.095 : 0.15;
-    box(r, 0, out, 0.025, 0.24, 0.12, 0.10, [chalk, trim, body][i]);
-    if (stage && i < stage) box(r, 0.14, 0.30 + stage * 0.022, 0.082, 0.085, 0.075, 0.085, stages[stage - 1]);
+    const out = stage ? 0.13 + stage * 0.02 : action === 'jump' ? 0.08 : 0.12;
+    box(r, 0, out, 0, 0.18, 0.09, 0.06, [chalk, trim, body][i]);
+    if (stage && i < stage) box(r, 0.10, 0.20 + stage * 0.015, 0.03, 0.07, 0.06, 0.06, stages[stage - 1]);
   }
   r.pop();
-  r.push();
-  r.translate(-0.39, 0, 0.14);
-  r.rotateY(-slam);
-  r.translate(0.39, 0, 0);
-  r.material('steel');
-  ring(r, 0.399, 0.103, 0.106, zinc, r.level === 'low' ? 8 : 12);
-  box(r, 0.420, 0.012, 0.038, 0.13, 0.155, 0.075, black);
-  r.pop();
-  r.pop();
-  const end: Vec3 = [0.69 + shake, 0.51 + Math.min(slam, 0.65) * 0.19, 1.14];
-  r.material('rubber');
-  link(r, [0.44, 0.68, 0.54], [0.65, 0.57, 0.69], 0.115, 0.115, iron);
-  link(r, [0.65, 0.57, 0.69], [0.73, 0.39, 0.92], 0.115, 0.115, iron);
-  link(r, [0.73, 0.39, 0.92], end, 0.115, 0.115, iron);
 };
 
 const kettleMesh = (() => {
@@ -342,6 +329,8 @@ export interface Architecture {
   flames: readonly Flame[];
   /** Where a pilot's chain holds, or null when the machine carries none. */
   chain: { y?: number; z?: number } | null;
+  /** A shake of the whole body, in metres: [across, up]. */
+  rattle?: (p: Motion) => readonly [number, number];
 }
 
 /** Bras-en-l’Air: a reverse trike, two wide front wheels and a single rear wheel, a dart nose, and two inflated arms on a hazard-yellow blower. */
@@ -404,6 +393,44 @@ function buildBulldog(into: Renderer3D, pilot: PilotId): void {
   s.dr(into);
 }
 
+/** Essorage: a cab-forward washing machine on rollers, a glass porthole for a nose, a high saddle on the cabinet, and a drain hose for an exhaust. */
+function buildLame(into: Renderer3D, pilot: PilotId): void {
+  const look = LOOKS[pilot];
+  const [body, trim, tail] = [paint(look.body, 'enamel'), paint(look.trim, 'enamel'), paint(look.tail, 'matte', 1.7)];
+  const s = new Solid();
+  block(s, matte, [-0.44, 0.06, -0.60], [0.44, 0.16, 0.60]);
+  s.lo(enamelWhite, [
+    section(-0.77, [[0.50, 0.14], [0.46, 0.90]]),
+    section(0.41, [[0.56, 0.14], [0.52, 0.98]]),
+  ]);
+  s.lo(body, [
+    section(-0.77, [[0.52, 0.88], [0.48, 0.98]]),
+    section(0.45, [[0.58, 0.96], [0.54, 1.08]]),
+  ]);
+  s.lo(trim, [column(0.34, 0.94, -0.55, 0.07), column(0.34, 1.02, -0.55, 0.07)]);
+  // The porthole: a dark drum with its back, and a chrome ring around the opening.
+  s.lo(tyre, [circle(0, 0.52, -0.86, 0.29, 12), circle(0, 0.52, -0.70, 0.29, 12)], false);
+  s.lo(tyre, [circle(0, 0.52, -0.74, 0.285, 12), circle(0, 0.52, -0.71, 0.285, 12)]);
+  s.lo(chrome, [
+    circle(0, 0.52, -0.88, 0.295, 12), circle(0, 0.52, -0.88, 0.37, 12),
+    circle(0, 0.52, -0.78, 0.37, 12), circle(0, 0.52, -0.78, 0.295, 12),
+  ], false);
+  s.lo(body, [section(0.41, [[0.36, 0.18], [0.34, 0.50]]), section(0.96, [[0.24, 0.22], [0.22, 0.40]])]);
+  s.lo(castIron, [
+    circle(0.42, 0.42, 0.44, 0.08), circle(0.46, 0.52, 0.66, 0.08),
+    circle(0.40, 0.44, 0.88, 0.08), circle(0.28, 0.34, 1.08, 0.08),
+  ]);
+  for (const side of SIDES) {
+    block(s, alloy, [side * 0.30, 0.10, -0.78], [side * 0.54, 0.16, -0.70]);
+    block(s, alloy, [side * 0.20, 0.20, 0.72], [side * 0.56, 0.26, 0.84]);
+    block(s, trim, [side * 0.48, 0.92, -0.62], [side * 0.78, 0.97, -0.54]);
+  }
+  s.lo(matte, [section(0.00, [[0.16, 1.02], [0.14, 1.10]]), section(0.36, [[0.17, 1.06], [0.15, 1.28]])]);
+  block(s, tail, [-0.16, 0.30, 0.96], [0.16, 0.38, 1.00]);
+  s.dr(into);
+  clampPlate(into, pilot, -0.30, 1.06, -0.30, hex(look.trim));
+}
+
 /** The shared chassis of the prototype, kept while a machine waits for its own architecture. */
 const legacy = (id: MachineId): Architecture => ({
   wheels: WHEELS,
@@ -434,7 +461,21 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
     flames: [{ x: -0.52, y: 0.95, z: 0.48, tilt: 0 }, { x: 0.52, y: 0.95, z: 0.48, tilt: 0 }],
     chain: { y: 0.56, z: 0.84 },
   },
-  lame: legacy('lame'),
+  lame: {
+    wheels: [
+      { x: -0.56, z: -0.74, r: 0.16, wide: 0.14 }, { x: 0.56, z: -0.74, r: 0.16, wide: 0.14 },
+      { x: -0.54, z: 0.78, r: 0.26, wide: 0.14 }, { x: -0.34, z: 0.78, r: 0.26, wide: 0.14 },
+      { x: 0.34, z: 0.78, r: 0.26, wide: 0.14 }, { x: 0.54, z: 0.78, r: 0.26, wide: 0.14 },
+    ],
+    seat: { x: 0, y: 0.60, z: 0.10, tilt: -0.38 },
+    build: buildLame,
+    flames: [{ x: 0.28, y: 0.34, z: 1.06, tilt: Math.PI / 2 }],
+    chain: null,
+    rattle: (p) => [
+      p.calm ? 0 : p.action === 'boost' ? Math.sin(p.clock * 47) * 0.064 * Math.sin(Math.PI * smooth(p.age / 0.90)) : 0,
+      p.action === 'jump' ? 0.14 * smooth(p.age / 0.21) : 0,
+    ],
+  },
   comete: legacy('comete'),
 };
 
@@ -465,6 +506,8 @@ export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, p
     r.rotateX(action === 'boost' ? -0.045 * Math.sin(Math.PI * smooth(age / 0.64))
       : action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(age / 0.35)) : 0);
   }
+  const rattle = machine.rattle?.(motion);
+  if (rattle) r.translate(rattle[0], rattle[1], 0);
   r.still(`workshop-${id}-${pilot}`, bake, into => {
     machine.build(into, pilot);
     into.push();
