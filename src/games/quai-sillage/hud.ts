@@ -83,14 +83,14 @@ export function drawHud(
   if (!wide) {
     // Upright: one compact row at the top, speed included, so the road below stays clear.
     const rowY = 10;
-    const valueSize = fit(22);
-    const panelH = 9 + valueSize + 5 + small + 16;
+    const valueSize = fit(20);
+    const panelH = 7 + valueSize + 4 + small + 12;
     const avail = width - 16 - 12;
     const leftW = avail * 0.33;
     const speedW = avail * 0.28;
     const timeW = avail - leftW - speedW;
-    const valueBase = rowY + 9 + valueSize;
-    const subBase = valueBase + 5 + small;
+    const valueBase = rowY + 7 + valueSize;
+    const subBase = valueBase + 4 + small;
     r.rect(8, rowY, leftW, panelH, DARK, { radius: 8 });
     r.text(`${position(state)} / 4`, 18, valueBase, valueSize, INK, { weight: "label", align: "left" });
     const gap = nextGap(state);
@@ -101,7 +101,7 @@ export function drawHud(
     const speedX = 8 + leftW + 6;
     r.rect(speedX, rowY, speedW, panelH, DARK, { radius: 8 });
     const numSize = fit(26);
-    const speedBase = rowY + 9 + numSize;
+    const speedBase = rowY + 7 + numSize;
     // Centre the whole speed group on its own panel, not on the screen: at 320 wide the panel
     // centre sits well left of the screen centre, and the units used to spill over its edge.
     const centreX = speedX + speedW / 2;
@@ -120,7 +120,9 @@ export function drawHud(
     r.text(texts.lap(lap(state), LAPS), width - 18, subBase, small, INK, { weight: "label", align: "right" });
     r.rect(timeX + 10, rowY + panelH - 6, timeW - 20, 2, MUTED, { radius: 1 });
     r.rect(timeX + 10, rowY + panelH - 6, (timeW - 20) * Math.min(1, state.player.s / FINISH), 2, GOLD, { radius: 1 });
-    tagY = rowY + panelH + 6;
+    // The tag sits as a tab on the row's bottom edge, so the road below the row stays clear
+    // even where the board is placed lower on the stage (placeForHands keeps a message band).
+    tagY = rowY + panelH;
   } else {
     const topLeft = over.left + 12;
     const topRight = over.right + 12;
@@ -167,8 +169,9 @@ export function drawHud(
   if (tag) {
     const tagW = Math.max(144, small * 8.2);
     const tagH = Math.max(24, small + 12);
-    r.rect(width * 0.5 - tagW / 2, tagY, tagW, tagH, DARK, { radius: 7 });
-    r.text(tag, width * 0.5, tagY + tagH / 2 + small * 0.36, small, recharge ? BLUE : INK, { weight: "label" });
+    const tagTop = wide ? tagY : tagY - tagH / 2;
+    r.rect(width * 0.5 - tagW / 2, tagTop, tagW, tagH, DARK, { radius: 7 });
+    r.text(tag, width * 0.5, tagTop + tagH / 2 + small * 0.36, small, recharge ? BLUE : INK, { weight: "label" });
   }
 
   if (banner) {
@@ -187,8 +190,9 @@ export function drawHud(
       if (gapLabel) r.text(gapLabel, width * 0.5, subY + resultSize + small + 12, small, GOLD, { weight: "label" });
     }
   } else if (metresToBend(state.player.s) > 2 && metresToBend(state.player.s) < 105 && kph > 142) {
-    // Above the player's car on both shapes, so the warning never sits on its bodywork.
-    const y = height * 0.52;
+    // Above the player's car on both shapes, with room to spare over its roof, so the warning
+    // never sits on its bodywork at any board size.
+    const y = height * 0.505;
     const warnH = fit(16) + 14;
     const warnW = Math.max(116, small * 5.6);
     r.rect(width * 0.5 - warnW / 2, y - warnH / 2, warnW, warnH, DARK, { radius: 7 });

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { GameShape } from "../../core/contract";
 import type { Renderer } from "../../gl/types";
-import { placeForPanel } from "../../shell/placeBoard";
+import { placeForHands } from "../../shell/placeBoard";
 import { controlLayout, drawHud, finishGapLabel } from "./hud";
 import { createRace, FINISH } from "./rules";
 import { texts as gameTexts } from "./texts";
@@ -67,9 +67,10 @@ it("keeps the upright panels in one compact row above y 128 at 390 x 700 and 320
     expect(panels.length).toBeGreaterThanOrEqual(4);
     for (const panel of panels) expect((panel.y + panel.height) * pixels).toBeLessThanOrEqual(128);
     // The panels sit on the board, and the board sits on the stage under the play bar: measure from
-    // the stage top with the board's own scale and offset (placeForPanel), not from the viewport.
+    // the stage top with the board's own scale and offset. This game is placed by placeForHands
+    // (two thumbs), which keeps a message band over the board; placeForPanel would forget it.
     // The stage loses the body padding (12 px each side), the bar (52) and the gap (8) to the bar.
-    const placed = placeForPanel({ width: viewportW - 24, height: viewportH - 84 }, { width: 360, height: 600 });
+    const placed = placeForHands({ width: viewportW - 24, height: viewportH - 84 }, { width: 360, height: 600 }, null, 12);
     for (const panel of panels) {
       expect(placed.top + (panel.y + panel.height) * placed.scale).toBeLessThanOrEqual(128);
     }
@@ -103,7 +104,9 @@ it("keeps the speed group inside its panel and the bend and finish panels above 
   expect(number!.x - 3 * 0.58 * number!.size).toBeGreaterThanOrEqual(speedPanel.x + 2);
   const bend = rects.find(({ width, y }) => width >= 116 && y > 200);
   expect(bend).toBeDefined();
-  expect(bend!.y + bend!.height).toBeLessThanOrEqual(336);
+  // The player's roof sits near y 330 on this board: the warning's bottom keeps at least that
+  // 6 CSS px of air at the smallest placement scale (0.72 at 320 x 568).
+  expect(bend!.y + bend!.height).toBeLessThanOrEqual(322);
 
   const done = createRace();
   done.time = 52;
