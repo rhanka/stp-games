@@ -3,7 +3,7 @@
 // next bend, steering to the driver's line and gaps to rivals, never to a wall clock. A film
 // driven by elapsed-time key patterns is not a good (or weak) driver's film and must not be
 // named one. Usage: node scripts/cars/film.mjs [good|weak] [output-dir]
-// Needs a built game (vite preview) and a Chromium from Playwright; run it only with disk to spare.
+// Needs the dev server (vite, so window.wakeRace is exposed) and a Chromium from Playwright; run it only with disk to spare.
 import { mkdir, rename } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { chromium } from '../../node_modules/playwright/index.mjs';
@@ -56,12 +56,12 @@ function command(state) {
   };
 }
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
+const server = spawn('npx', ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], {
   cwd: new URL('../..', import.meta.url).pathname,
   env: { ...process.env, PATH: '/home/antoinefa/.nvm/versions/node/v24.18.0/bin:' + process.env.PATH },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
-console.log('preview-pid', server.pid);
+console.log('dev-pid', server.pid);
 server.stderr.on('data', (chunk) => process.stderr.write(String(chunk)));
 
 let browser;

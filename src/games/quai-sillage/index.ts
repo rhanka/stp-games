@@ -20,8 +20,9 @@ function create(ctx: GameContext): GameInstance {
   const levelWord = niveau === "facile" ? texts.levels.easy : niveau === "difficile" ? texts.levels.hard : texts.levels.medium;
   // Read by scripts/cars/film.mjs, which drives this race with the simulated good driver from the
   // track state (distance to the bend, speed, lanes) instead of a wall clock. Cleared on dispose.
+  // Development only: a published page never hands its race to the console.
   const filmState = globalThis as unknown as { wakeRace?: typeof race };
-  filmState.wakeRace = race;
+  if (import.meta.env.DEV) filmState.wakeRace = race;
   const choice = carOf(ctx.options.voiture);
   const player = carModels(choice);
   const rivals = race.rivals.map((_, index) => carModels(rivalOf(choice, index)));
