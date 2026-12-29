@@ -110,6 +110,9 @@ export function trialsFor(version, policy = loadPolicy('trials')) {
   if (version === '0.2.183' && !trials.some((entry) => entry.trial === 'spaces-back' && entry.baseline === '0.2.182')) {
     throw new Error('v0.2.183 requires the spaces-back trial against v0.2.182');
   }
+  if (version === '0.2.186' && !trials.some((entry) => entry.trial === 'cars-back' && entry.baseline === '0.2.185')) {
+    throw new Error('v0.2.186 requires the cars-back trial against v0.2.185');
+  }
   return trials;
 }
 

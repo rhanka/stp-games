@@ -143,15 +143,17 @@ function Target({ target, meta, game }: { target: Rect; meta: GameMeta; game: Ga
       const height = lessonHeight(wide!, room);
       return { width: (height * across) / room, height };
     };
+    const uprightBox = (across: number, room: number) => ({ width: meta.upright!.width, height: (meta.upright!.width * room) / across });
     let next = 0;
     const follow = () => {
       const { x, y, width, height } = game.target3d?.(target) ?? target;
-      const box = wide && parentElement?.closest('.stage-wide') ? wideBox(parentElement.clientWidth, parentElement.clientHeight) : view;
+      const box = wide && parentElement?.closest('.stage-wide') ? wideBox(parentElement.clientWidth, parentElement.clientHeight)
+        : meta.upright && parentElement?.closest('.stage-upright') ? uprightBox(parentElement.clientWidth, parentElement.clientHeight) : view;
       put('left', x, box.width);
       put('top', y, box.height);
       put('width', width, box.width);
       put('height', height, box.height);
-      if (game.target3d || wide) next = requestAnimationFrame(follow);
+      if (game.target3d || wide || meta.upright) next = requestAnimationFrame(follow);
     };
     follow();
     return () => cancelAnimationFrame(next);

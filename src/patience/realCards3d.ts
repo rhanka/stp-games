@@ -208,6 +208,16 @@ export function drawMark(r3: Renderer3D, target: boolean, strong: boolean): void
   lay(r3, lines, 0.005);
 }
 
+const refusedMark = kept(() => printed((pen) => {
+  ring(pen, 2.4, 2.2, PAPER);
+  ring(pen, 1.7, 1.1, DEEP);
+}));
+/** Around a refused card: a thin line of ink red on ivory, never lifted. */
+export function drawRefused(r3: Renderer3D): void {
+  r3.material('matte');
+  lay(r3, refusedMark(), 0.003);
+}
+
 /** One large warm lamp over the table, a room in the dark around it. */
 export const underLamp = ({ key, sky, bounce, around }: (typeof LIGHTS)['day']): Mood => ({
   key: { direction: [-0.34, 0.86, -0.38], color: key, soft: 0.13 },

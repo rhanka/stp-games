@@ -61,7 +61,10 @@ async function renderGuitar(page: Page) {
           if (!vibrato) source.detune.setValueCurveAtTime = () => source.detune;
           return source;
         };
-        const effects = createPitchedEffects(context, (output) => output.connect(context.destination));
+        const effects = createPitchedEffects(context, (output) => {
+          output.connect(context.destination);
+          return () => { try { output.disconnect(context.destination); } catch { /* already disconnected */ } };
+        });
         await effects.prepare(effect);
         const release = effects.strike(effect, pitch, 0, hold > 0);
         const released = hold ? context.suspend(hold).then(() => {

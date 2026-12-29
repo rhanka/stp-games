@@ -47,6 +47,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2' | '1-4';   // '1-4': all together, on one device
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
+  upright?: { width: number; height?: number }; // on a screen held upright the box is the usable stage, this wide, at least this high (under it, `meta.view`); needs `fit` and `field`: see Wide screens
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
@@ -112,6 +113,8 @@ export interface GameShape {
   readonly width: number;
   readonly height: number;
   readonly wide: boolean;                   // the whole stage of a screen held flat; false: the box is `meta.view`
+  readonly upright?: boolean;               // the usable stage of a screen held upright, under the message; absent: the box is `meta.view`
+  readonly pixels?: number;                 // CSS pixels per unit, for such an upright box
   readonly over: { readonly left: number; readonly right: number }; // how far down the pieces of the page go in the two upper corners
 }
 
@@ -137,8 +140,8 @@ export interface GameInstance {
   pulse?: GamePulse;                        // things of the game act on a beat: the music is set on it, at this tempo, which is the one of the music
   instrument?: PitchedEffect;               // load this sampled instrument when the round starts with effects enabled
   place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
-  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
-  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
+  fit?(shape: GameShape): void;             // for `meta.wide` and `meta.upright`: before the first picture and after each change of shape
+  field?(): readonly number[];              // for `meta.wide` and `meta.upright`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
   pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60
@@ -369,7 +372,11 @@ A tablet or a computer held flat shows an upright box as a band in the middle. A
 - The shape is a matter of drawing and of touch. `rules.ts` never knows it, and neither do `update`, the seeds and the results.
 - **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
   the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
-- An upright screen keeps `meta.view`, with exactly the same picture.
+- An upright screen keeps `meta.view`, with exactly the same picture, unless the game declares `meta.upright`: then it takes the usable stage, and the rule of WIDE_SCREENS.md holds — on a phone of 360 x 740 and more, what is played takes the full width less 8 px on each side, or at least 60 % of the stage height; the buttons at most 20 %, a button 48 to 56 CSS px high and never under 44.
+  `meta.upright = { width, height }`: `height` is the least logical height of the box; under it the game keeps `meta.view`.
+  The buttons of the page are one row at the foot of the stage, their height taken off the box (`over.right` is 0), never a column in a corner.
+  A game with a panel, or played with two thumbs (`fingers: 2`), must not declare it: the test of the catalogue refuses it.
+  `field()` gives the real outline of what is played, not a padded rectangle. The full width is met within 2 % of the stage width, for the rounding of cells and the framing of a 3D scene. The empty bands over and under the field count only when neither the width nor the height is met, and are then 10 % of the stage height at most each.
 
 [WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
 
@@ -394,7 +401,7 @@ A game with a `view` changes between 2D and 3D inside the round, as Échecs and 
 shell calls the second one only while `view.shown` is not `2d`. Its `render` calls `clear` only when the view is flat, or under an
 `opacity` below 1. The shell draws the buttons in the room that the box leaves on the stage, under it or beside it: on a
 phone of 360 x 640 the box is as large as without them. It sends two fingers and the keys of the view to `view.turn`. When 3D
-fails, the same round goes on in 2D, in the same position.
+fails, the same round goes on in 2D, in the same position. The canvas also covers the screen for a game with `meta.upright` on a screen held upright, whose box is then the usable stage.
 The choice of 2D or 3D is kept on the device for each game, in the `localStorage` entry `stp-games.view`: `{ version: 1, views }`, where
 `views` gives `2d` or `3d` for the id of a game. The start form and a change inside the round write it. A damaged entry is ignored.
 `rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.

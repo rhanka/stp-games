@@ -6,6 +6,8 @@ import type { Direction, ShortHold } from './play';
 import type { FrameReport } from '../src/ergo/ergo';
 import { TWO_LINES } from '../src/shell/message';
 import { SETTLE_MS } from '../src/shell/settle';
+import type { GameMeta } from '../src/core/contract';
+import { placeWide, uprightFor } from '../src/shell/placeBoard';
 import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 export type Device = 'phone' | 'desktop';
@@ -676,17 +678,34 @@ export class Driver {
 
   /**
    * The box of the game has its proportions, is whole on the screen, and takes the room that the page gives it: its width, or its height without what
-   * the message and the buttons of the view need (placeBoard.ts).
+   * the message and the buttons of the view need (placeBoard.ts). The proportions are those of the shape really given on this screen:
+   * `meta.view`, the wide stage when held flat, or the usable upright stage under the message. That shape is computed here from `meta`
+   * and the stage (held flat or not, then `placeWide` / `uprightFor` as GameCanvas decides) — `data-shape` on the stage, written by
+   * GameCanvas, must agree with it, and is not trusted alone — within the same 2 % as before, for every game.
    */
-  async expectBoardFits(where: string, view: { width: number; height: number }) {
-    const { board, stage } = await this.page.evaluate(() => {
+  async expectBoardFits(where: string, meta: GameMeta) {
+    const { board, stage, kind, controls, flat } = await this.page.evaluate(() => {
       const box = (selector: string) => {
         const { left, top, right, bottom, width, height } = document.querySelector(selector)!.getBoundingClientRect();
         return { left, top, right, bottom, width, height };
       };
-      return { board: box('.stage .board'), stage: box('.stage') };
+      const row = document.querySelector('.stage-controls')!.getBoundingClientRect();
+      return {
+        board: box('.stage .board'),
+        stage: box('.stage'),
+        kind: document.querySelector('.stage')!.getAttribute('data-shape') ?? '',
+        controls: row.width > 0 && row.height > 0 ? { width: row.width, height: row.height } : null,
+        flat: window.matchMedia('(min-aspect-ratio: 6/5)').matches,
+      };
     });
     const { width, height } = this.page.viewportSize()!;
+    const stageSize = { width: stage.width, height: stage.height };
+    const upright = meta.upright && !flat && meta.fingers !== 2 ? uprightFor(stageSize, meta, controls, true) : null;
+    const expected = meta.wide && flat ? 'wide' : upright ? 'upright' : '';
+    const view = expected === 'wide'
+      ? placeWide(stageSize, meta.wide!.height, null, true, meta.wide!.paper).shape
+      : upright?.shape ?? meta.view;
+    expect(kind, `${where}: data-shape`).toBe(expected);
     const shown = `${where}: the box of ${Math.round(board.width)} x ${Math.round(board.height)} on a stage of ${Math.round(stage.width)} x ${Math.round(stage.height)}`;
     expect(board.left >= -1 && board.top >= -1 && board.right <= width + 1 && board.bottom <= height + 1, `${shown} is whole on the screen`).toBe(true);
     expect(Math.abs((board.width / board.height) * (view.height / view.width) - 1), `${shown} has the proportions of the game`).toBeLessThan(0.02);
