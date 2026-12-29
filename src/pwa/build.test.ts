@@ -102,7 +102,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
 
   // Each debugger is loaded on demand and absent from the default packs.
   const debuggers = Object.keys(files).filter((path) => DEBUGGER.test(path));
-  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'profileSpaces']);
+  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'kartMachines', 'kartMachinesDebug', 'profileSpaces']);
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.

@@ -71,6 +71,7 @@ it('waits for nothing before the first display, except for the debugger when the
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
   expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
   expect(after.match(/\bimport\(.*?\)/g)).toEqual(["import('./core/profileSpaces')"]);
+  expect(after).toMatch(/if \(debug === 'kart-machines'\) \{[^}]*import\.meta\.glob[^}]*'\.\/games\/degringolade\/kartMachinesDebug\.ts'/);
   expect(after).toMatch(/if \(debug === 'spaces'\) \{\s+void import\('\.\/core\/profileSpaces'\)/);
   expect(after).not.toMatch(/\bawait\b/);
 });

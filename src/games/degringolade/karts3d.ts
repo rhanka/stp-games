@@ -84,7 +84,7 @@ export function buildBody(kart: KartId, pilot: PilotId): Solid {
 }
 
 /** The trunk and the arms on the wheel; and a head that one knows from behind, with a face for who stands in front. */
-function drawPilot(r3: Renderer3D, id: PilotId, part: 'all' | 'trunk' | 'head'): void {
+export function drawPilot(r3: Renderer3D, id: PilotId, part: 'all' | 'trunk' | 'head'): void {
   const look = LOOKS[id];
   const [suit, skin, tail, trim] = [paint(look.suit, 'cloth'), paint(look.skin, id === 'croc' ? 'skin' : 'fur'), paint(look.tail, 'matte', 1.1), paint(look.trim, 'enamel')];
   const solid = new Solid();
