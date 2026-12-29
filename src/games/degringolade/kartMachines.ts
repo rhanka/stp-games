@@ -77,7 +77,6 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
 
 type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean };
 
-
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
 }

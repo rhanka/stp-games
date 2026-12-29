@@ -19,10 +19,8 @@ await mkdir(work, { recursive: true });
 const names = [
   ['frelon', 'Bras-en-l’Air', 'Hands Up', 'croc', 'Air-filled sleeves'],
   ['bulldog', 'Haltère', 'Deadlift', 'bison', 'Barbell wing'],
-  ['comete', 'Second souffle', 'Second Wind', 'moka', 'Twin bellows'],
-  ['lame', 'Essuie-vent', 'Wind Wiper', 'suie', 'Single rear wiper'],
-  ['essorage', 'Essorage', 'Spin Cycle', 'nox', 'Laundry drum'],
-  ['flambee', 'Flambée', 'Flambé', 'remi', 'Kettle barbecue'],
+  ['lame', 'Essorage', 'Spin Cycle', 'nox', 'Laundry drum'],
+  ['comete', 'Flambée', 'Flambé', 'remi', 'Kettle barbecue'],
 ];
 
 async function gameGzip(root) {

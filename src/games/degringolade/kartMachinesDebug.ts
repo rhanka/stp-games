@@ -241,7 +241,7 @@ function workshop(canvas: HTMLCanvasElement) {
         roadObjects(meter, 0.19, 0, track);
         return { karts, withObjects: meter.stats() };
       };
-      return { level, each, mixed: crowd([...MACHINE_IDS, 'frelon', 'bulldog']), heavy: crowd(Array<MachineId>(8).fill('frelon'), true) };
+      return { level, each, mixed: crowd([...MACHINE_IDS, ...MACHINE_IDS]), heavy: crowd(Array<MachineId>(8).fill('frelon'), true) };
     });
     const widths = MACHINE_IDS.map(id => {
       const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
