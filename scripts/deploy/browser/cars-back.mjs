@@ -77,7 +77,9 @@ const LIGHT_CARS = ['ternik-low.car', 'orvane-low.car', 'cadrin-gt-low.car', 'so
 const KEPT_PARTS = [['echecs', 'mode', 'apprendre'], ['la-barque-coincee', 'partie', 'jour']];
 // The entries a driven round may move, and nothing else may move. A race left unfinished writes no result and
 // no round: only the played seconds, the played timestamps and the learnt 3D quality (fields in assertStorage).
-const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality.quai-sillage'];
+// The garage of the race learns its own picture quality, for the device, under the name `game`: a slow machine stores it.
+const GARAGE_QUALITY = 'stp-games.3d-quality.game';
+const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality.quai-sillage', GARAGE_QUALITY];
 
 const started = Date.now();
 // Under the 480 s that check.mjs allows the play step: past it, the trial stops here and says so.
@@ -182,6 +184,18 @@ try {
     remove(copy);
     return copy;
   };
+  // The quality of the garage holds four values of the picture and nothing about the player.
+  const checkGarageQuality = (entries, when) => {
+    const text = entries[GARAGE_QUALITY];
+    if (text === undefined) return;
+    const value = JSON.parse(text);
+    assert.deepEqual(Object.keys(value ?? {}).filter((key) => !['step', 'wait', 'next', 'room'].includes(key)), [],
+      `${when}: ${GARAGE_QUALITY} holds more than the four values of the picture`);
+    for (const [key, one] of Object.entries(value ?? {})) {
+      assert.ok(one === null || typeof one === 'number' || (key === 'room' && typeof one === 'boolean'),
+        `${when}: ${GARAGE_QUALITY} holds ${key} of type ${typeof one}`);
+    }
+  };
   const assertStorage = (before, after, when, { strict = false, openedParts = false } = {}) => {
     const changed = changedKeys(before, after);
     if (strict) {
@@ -195,6 +209,7 @@ try {
     const unexpected = changed.filter((key) => !RACE_KEYS.includes(key) && !learnt.includes(key));
     assert.deepEqual(unexpected, [],
       `${when}: entries changed that a driven round does not write: ${unexpected.join(', ')} (changed: ${changed.join(', ') || 'none'})`);
+    checkGarageQuality(after, when);
     const catalogue = (entries) => withoutFields(parseEntry(entries['stp-games.catalogue']), (value) => {
       if (value && typeof value === 'object') {
         value.played = { ...(value.played ?? {}) };
@@ -376,6 +391,13 @@ try {
   quiet('while the race runs offline on v0.2.186');
   off = false;
 
+  // A fast machine does not store the quality of the garage: write it, so that v0.2.185 always starts with it.
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(page.locator('a.card').first()).toBeVisible({ timeout: 30_000 });
+  await page.evaluate((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ step: 2, wait: 1, next: 2, room: false }));
+  }, GARAGE_QUALITY);
+
   // The way back: v0.2.185 as an ordinary update. Its worker cleans what it does not know, so the cache of
   // cars goes with the old version cache; the shared games cache and every entry of the profile must stay.
   root = oldRoot;
@@ -391,7 +413,9 @@ try {
   for (const [id, , value] of KEPT_PARTS) {
     assert.ok(await hasKeptMark(id, value), `The kept part ${id}/${value} is gone after the return to v0.2.185`);
   }
-  assertStorage(baseline, await storage(), 'After the return to v0.2.185');
+  const returned = await storage();
+  assert.ok(returned[GARAGE_QUALITY], 'The quality of the garage is not there after the return: the trial proves nothing about it');
+  assertStorage(baseline, returned, 'After the return to v0.2.185');
   quiet('after the return to v0.2.185');
 
   // Offline on v0.2.185: the round is still there to resume, and the two kept parts open.
@@ -426,13 +450,54 @@ try {
   quiet('offline on v0.2.185 after the return');
   off = false;
 
+  // With the quality of the garage on the device, v0.2.185 still drives its own race (Burnt Rubber), online then offline.
+  const driveOldRace = async (when) => {
+    await go('jeu/degringolade');
+    await expect(startButton.first()).toBeVisible({ timeout: 30_000 });
+    await expect(submitButton).toBeEnabled({ timeout: 30_000 });
+    await expect(async () => {
+      if (await board.isVisible()) return;
+      await submitButton.tap({ timeout: 2_000 });
+      await expect(board).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    let before = await board.screenshot();
+    let moves = 0;
+    await until(`The race of v0.2.185 moves ${when}`, async () => {
+      const now = await board.screenshot();
+      if (!now.equals(before)) moves++;
+      before = now;
+      return moves >= 3;
+    });
+    say('race of v0.2.185 running', when);
+  };
+  assert.ok((await metaVersion()).startsWith(`${builds.get(oldRoot).build} `), 'The old race is not driven on v0.2.185');
+  await driveOldRace('online');
+  // Its first circuit belongs to the game itself, which has no mark of its own: every file of the game must be in a cache.
+  const assets = path.join(oldRoot, 'assets');
+  const oldRace = fs.readdirSync(assets).filter((name) => /^packs-.*\.json$/.test(name)).flatMap((name) => {
+    const { files, games = [] } = JSON.parse(fs.readFileSync(path.join(assets, name), 'utf8'));
+    return games.filter(({ id }) => id === 'degringolade').flatMap((pack) => pack.files.map((at) => files[at][0]));
+  });
+  assert.ok(oldRace.length, 'The files of the old race are not listed in v0.2.185');
+  await until('Every file of the old race is kept on this device', () => page.evaluate(async (urls) =>
+    (await Promise.all(urls.map((url) => caches.match(new URL(url, document.baseURI).href)))).every(Boolean), oldRace));
+  say('files of the old race kept on this device:', oldRace.length);
+  off = true;
+  await driveOldRace('offline');
+  quiet('while v0.2.185 drives its own race');
+  off = false;
+  // That race writes its own entries: the last comparison starts from here.
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForTimeout(1_000);
+  const beforeLast = await storage();
+
   // Forward once more: the race opens on v0.2.186, and its light cars come back to the cache.
   root = newRoot;
   await page.evaluate(() => { location.hash = '#/'; });
   await awaitBuild(newRoot, 'Forward again to v0.2.186');
   await startRace('online again on v0.2.186');
   await awaitLightCars('after the return forward to v0.2.186');
-  assertStorage(baseline, await storage(), 'After the final round trip', { openedParts: true });
+  assertStorage(beforeLast, await storage(), 'After the final round trip', { openedParts: true });
   quiet('after the final round trip');
   say(`cars-back passed in ${Math.round((Date.now() - started) / 1000)}s`);
 } catch (error) {
