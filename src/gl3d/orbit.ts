@@ -105,6 +105,8 @@ export interface Orbit {
   endChange(): void;
   /** Comes back to the base view. */
   reset(): void;
+  /** From now on, this angle is the base view: the eye keeps the turn the player gave it, by the same difference. */
+  setBasePitch?(pitch: number, converge?: number): void;
   /** With reduced motion, everything is at its end at once and nothing glides. */
   update(dt: number, reducedMotion: boolean): void;
 }
@@ -137,13 +139,15 @@ interface Gesture {
 interface Drive { held: number; way: number; owed: number; since: number }
 
 export function createOrbit({ view, free, points, pitch: basePitch, converge, depth: ground, flat, back = false, arrives = false }: OrbitInit): Orbit {
-  const lens = lensFor(converge, ground, basePitch);
+  let base = basePitch;
+  let converging = converge;
+  let lens = lensFor(converging, ground, base);
   const shown = signal<ShownView>('3d');
   const moved = signal(false);
   let home = back ? Math.PI : 0;
   let yaw = home;
   /** As the finger asks, so possibly beyond the limits. */
-  let pitch = basePitch;
+  let pitch = base;
   let turned = false;
   let tween: Tween | null = null;
   let gesture: Gesture | null = null;
@@ -169,7 +173,7 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
       if (tween.goal === 'side') shown = Math.max(shown, Math.min(HIGHEST, shown + OVER * Math.sin(Math.PI * clamp(tween.time / tween.duration, 0, 1))));
     } else if (pitch < LOWEST) shown = LOWEST - Math.min(MOST_BEYOND, (LOWEST - pitch) * GIVE);
     else if (pitch > HIGHEST) shown = HIGHEST + Math.min(MOST_BEYOND, (pitch - HIGHEST) * GIVE);
-    return shown + (ARRIVAL_PITCH - basePitch) * (1 - arrival) ** 3;
+    return shown + (ARRIVAL_PITCH - base) * (1 - arrival) ** 3;
   };
 
   const pose: Pose = { yaw, pitch, lens, scale: 1, x: 0, y: 0 };
@@ -198,7 +202,7 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
     shown.value = change === 0 ? '3d' : change === CHANGE ? '2d' : 'both';
     const goesHome = tween?.goal === 'side' || tween?.goal === 'base';
     moved.value = !goesHome && changeGoal === 0
-      && (Math.abs(yaw - nearest(home, yaw)) > AWAY || Math.abs(shownPitch() - basePitch) > AWAY) && arrival === 1;
+      && (Math.abs(yaw - nearest(home, yaw)) > AWAY || Math.abs(shownPitch() - base) > AWAY) && arrival === 1;
   };
 
   const goTo = (goal: Tween['goal'], toYaw: number, toPitch: number, duration: number) => {
@@ -307,7 +311,7 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
     gesture = null;
     drop(sideways);
     drop(upright);
-    goTo('base', nearest(home, yaw), basePitch, TO_BASE);
+    goTo('base', nearest(home, yaw), base, TO_BASE);
     refresh();
   };
 
@@ -414,17 +418,26 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
         // Nobody sees the scene.
         tween = null;
         yaw = home;
-        pitch = basePitch;
+        pitch = base;
       } else {
         drop(sideways);
         drop(upright);
-        goTo('side', nearest(home, yaw), basePitch, TO_OTHER_SIDE);
+        goTo('side', nearest(home, yaw), base, TO_OTHER_SIDE);
       }
       refresh();
     },
     show,
     endChange,
     reset,
+  setBasePitch(next: number, nextConverge = converging) {
+    if (tween) endTween();
+    const delta = next - base;
+    base = next;
+    converging = nextConverge;
+    lens = lensFor(converging, ground, base);
+    if (delta !== 0) pitch = clamp(pitch + delta, LOWEST - MOST_BEYOND / GIVE, HIGHEST + MOST_BEYOND / GIVE);
+    refresh();
+  },
 
     update(dt, reducedMotion) {
       calm = reducedMotion;

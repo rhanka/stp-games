@@ -101,7 +101,7 @@ function widePlace(size: BoardSize, { width, height, over }: GameShape): Place {
 }
 
 /**
- * Held upright on the usable stage: the board takes the width less 8 px a side, centred in what the plates and the
+ * Held upright on the usable stage: the board takes the width less 4 px a side (its frame is inside the outline), centred in what the plates and the
  * buttons leave; the plates grow to their CSS size, and split over and under the board when the height would
  * otherwise leave a wide band empty on each side of it. On a short stage the pads, the plates,
  * then the buttons (48 px, then 44) give way before the board does; under the least height of `meta.upright` the
@@ -111,9 +111,8 @@ function widePlace(size: BoardSize, { width, height, over }: GameShape): Place {
 function stagePlace(size: BoardSize, shape: GameShape): Place {
   const { width, height } = shape;
   const pixels = shape.pixels ?? 1;
-  const cssW = width * pixels;
   const cssH = height * pixels;
-  const pad = (cssW < 320 ? 6 : 8) / pixels;
+  const pad = 4 / pixels;
   const innerW = width - 2 * pad;
   /** The height of the board with its frame at the full width. */
   const needH = (innerW * size.rows) / size.columns;
@@ -130,7 +129,7 @@ function stagePlace(size: BoardSize, shape: GameShape): Place {
   let split = false;
   const regionH = (): number =>
     height - topPad - bottomPad - plateCss / pixels - gapTop - gapBelow - btnCss / pixels - (split ? plateCss / pixels + gapBtn : 0);
-  if ((regionH() - needH) / 2 > (0.04 * (cssH + 110)) / pixels) split = true;
+  if ((regionH() - needH) / 2 > (0.06 * (cssH + 110)) / pixels) split = true;
   if (regionH() < targetH) {
     topPad = 5;
     bottomPad = 5;
@@ -160,9 +159,17 @@ function stagePlace(size: BoardSize, shape: GameShape): Place {
   const countCss = Math.max(12, Math.min(nameCss, plateCss * 0.3, nameCss * 0.82 + 12 * 0.18));
   const letter = Math.max(countCss, 12) / pixels;
   const pillHalf = Math.max(0, letter - 0.5);
+  // The board as the eye sees it in 3D: on a tall box the eye is steep (`view3d`), so its height is 0.95 of its width, else 0.77.
+  const steep = height > 1.4 * width;
+  const outlineH = Math.min(region.height, needH * (steep ? 0.95 : 0.77));
+  const outlineBottom = regionY + region.height / 2 + outlineH / 2;
+  // Lift the fitted area when the line of help would not fit under the board, without putting the board over the plate above.
+  const lift = Math.min(
+    Math.max(0, outlineBottom + 6 + 2 * pillHalf + 2 + gapBelow - belowTop),
+    Math.max(0, region.height / 2 - outlineH / 2 + gapTop - 2),
+  );
   // The line of help, just under the board as the eye sees it in 3D, clear of the plate or the buttons under it.
-  const seenH = Math.min(region.height, needH) * 0.8;
-  const helpY = Math.min(belowTop - gapBelow - pillHalf - 2, regionY + region.height / 2 + seenH / 2 + pillHalf + 8);
+  const helpY = Math.min(belowTop - gapBelow - pillHalf - 2, outlineBottom - lift + pillHalf + 6);
   const plateGap = 8;
   const halfW = (innerW - plateGap) / 2;
   const btnGap = 8;
@@ -171,7 +178,7 @@ function stagePlace(size: BoardSize, shape: GameShape): Place {
     width,
     height,
     layout: layoutIn(size, region, 120),
-    seated: region,
+    seated: { ...region, y: regionY - lift },
     helpY,
     letter,
     plates: split

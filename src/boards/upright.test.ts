@@ -5,7 +5,9 @@ import { modules } from '../shell/build/modules';
 import { placeUpright, uprightFor, VIEW_ROW } from '../shell/placeBoard';
 import type { BoardRound } from './game';
 import { VIEW, outlineOf, placeOf } from './view';
-import type { Area } from '../gl3d/types';
+import { columnX, rowZ } from '../gl3d/board/board';
+import { project } from '../gl3d/picking';
+import type { Area, MutableVec3 } from '../gl3d/types';
 
 const IDS = ['pris-en-sandwich', 'la-percee', 'le-roi-s-echappe', 'renard', 'moulin', 'mare', 'le-morpion-gigogne'] as const;
 const SIZES = [[412, 892], [360, 740], [320, 568], [768, 1024]] as const;
@@ -122,6 +124,51 @@ describe.each(IDS)('%s on the upright stage', (id) => {
       expect(game.turn.value, `${vue} on ${w} x ${h}`).toBe(1);
       game.dispose();
     }
+  });
+
+  // On a tall upright box the board is limited by the width, so its height comes from the angle: the eye is steep (72 degrees,
+  // parallel lines) at 412 x 892 and 360 x 740, and seated (58 degrees) where that already gives the height, at 320 x 568 and 768 x 1024.
+  it.each(SIZES)('frames the 3D board at the full width from the steep eye, pieces readable as volumes: %i x %i', (w, h) => {
+    const stage = stageOf(w, h);
+    const shape = shapeAt(w, h);
+    const px = shape.pixels!;
+    const game = open('3d', w, h) as unknown as {
+      field(): readonly number[];
+      look: { height: number };
+      solid: { camera: { base: { pose: { pitch: number; lens: number } } } };
+      dispose(): void;
+    };
+    const { base } = game.solid.camera;
+    const degrees = (w === 412 || w === 360 ? 72 : 58) * (Math.PI / 180);
+    expect(base.pose.pitch, `${id} on ${w} x ${h}`).toBeCloseTo(degrees, 6);
+    if (w === 412 || w === 360) {
+      expect(base.pose.lens, `${id}: near parallel, but the arc divides by the lens`).toBeGreaterThan(0);
+      expect(base.pose.lens, `${id}: near parallel`).toBeLessThan(0.01);
+    }
+    const outline = game.field();
+    const xs = outline.filter((_, i) => i % 2 === 0);
+    const ys = outline.filter((_, i) => i % 2 === 1);
+    const field = { width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    if (w === 412 || w === 360) {
+      expect((field.height * px) / stage.height, `${id} on ${w} x ${h}: 3D height share`).toBeGreaterThanOrEqual(0.44);
+      expect(field.width * px, `${id} on ${w} x ${h}: 3D width`).toBeGreaterThanOrEqual(stage.width - 16 - 0.02 * stage.width);
+    }
+    const size = (game as unknown as { game: { size: { columns: number; rows: number } } }).game.size;
+    const point: MutableVec3 = [0, 0, 0];
+    const column = Math.floor(size.columns / 2);
+    for (let row = 1; row < size.rows; row++) {
+      const [x, z] = [columnX(size, column), rowZ(size, row)];
+      project(base, x, game.look.height, z, point);
+      const top = point[1];
+      // The square behind is row - 1, away from the eye: its near edge is half a square towards the far side.
+      project(base, x, 0, z - 0.5, point);
+      expect(top, `${id} on ${w} x ${h}: piece top on row ${row} reaches the square behind`).toBeGreaterThan(point[1]);
+      project(base, x, 0, z, point);
+      const sidePx = (point[1] - top) * px;
+      if (w === 412) expect(sidePx, `${id}: side of a piece`).toBeGreaterThanOrEqual(2);
+      else if (w === 360) expect(sidePx, `${id}: side of a piece`).toBeGreaterThanOrEqual(1.5);
+    }
+    game.dispose();
   });
 
   it.each([[412, 892], [360, 740], [320, 568]] as const)('writes no text under 12 CSS px: %i x %i', (w, h) => {

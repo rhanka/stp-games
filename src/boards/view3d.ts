@@ -19,6 +19,11 @@ import type { Place, Scene } from './view';
 /** Pieces are low, and every cell can be a place to touch: the eye is high, so that the far ones stay tall. */
 const PITCH = (58 * Math.PI) / 180;
 const CONVERGE = 0.82;
+/** On a tall upright box the board is limited by the width, so its height comes from the angle: steeper, with parallel lines (0.99 keeps the arc, which divides by the lens). */
+const UPRIGHT_PITCH = (72 * Math.PI) / 180;
+const UPRIGHT_CONVERGE = 0.99;
+/** Taller than this, the steep eye is needed: 1.80 at 412 x 892 and 1.63 at 360 x 740, against 1.26 at 320 x 568 and 1.12 at 768 x 1024, where the seated eye already gives the board its height. */
+const STEEP_OVER = 1.4;
 /** How high the chosen piece and the piece in hand are, in cells. */
 const CHOSEN = 0.14;
 const IN_HAND = 0.4;
@@ -109,7 +114,8 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
       place = next;
       ({ layout } = place);
       Object.assign(flat, flatOf(layout));
-      camera.fitTo(place.seated, place);
+      const steep = place.upright && place.height > STEEP_OVER * place.width;
+      camera.fitTo(place.seated, place, steep ? UPRIGHT_PITCH : PITCH, steep ? UPRIGHT_CONVERGE : CONVERGE);
       help = createHelp(texts.help, place.helpY, place.letter);
       theme = null;
     },

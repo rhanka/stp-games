@@ -34,9 +34,9 @@ export interface BoardCamera extends Orbit, Camera {
   readonly lens: number;
   /**
    * Fills another part of the view, from now on: what the page leaves free can be wider than the view. `view`: when the view itself has another size,
-   * on a screen held flat. Make `seatColors` again after it.
+   * on a screen held flat. `pitch` and `converge`: a new base angle, for a shape that needs it. Make `seatColors` again after it.
    */
-  fitTo(area: Area, view?: ViewSize): void;
+  fitTo(area: Area, view?: ViewSize, pitch?: number, converge?: number): void;
 }
 
 type ViewSize = { width: number; height: number };
@@ -80,9 +80,14 @@ function createCamera(first: ViewSize, size: BoardSize, init: BoardCameraInit, r
   const base = createOrbit({ view, free, points: () => points, pitch, converge, depth: size.rows + 2 * rim });
   const camera = Object.assign(orbit, {
     views: orbit.camera.views, rim, behind, base: base.camera, lens: base.camera.pose.lens,
-    fitTo(area: Area, next?: ViewSize) {
+    fitTo(area: Area, next?: ViewSize, pitch?: number, converge?: number) {
       Object.assign(free, area);
       if (next) for (const box of [view, orbit.camera.views[0].area, base.camera.views[0].area]) Object.assign(box, { width: next.width, height: next.height });
+      if (pitch !== undefined) {
+        orbit.setBasePitch?.(pitch, converge);
+        base.setBasePitch?.(pitch, converge);
+        Object.assign(orbit, { lens: base.camera.pose.lens });
+      }
       orbit.update(0, false);
       base.update(0, true);
     },
