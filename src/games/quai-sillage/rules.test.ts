@@ -23,11 +23,11 @@ describe("the dockside loop", () => {
 });
 
 describe("the race", () => {
-  it("eases a free rival off its waiting pace on a straight without lighting its brakes", () => {
+  it("eases a free rival off its pace on a straight without lighting its brakes, mistake included", () => {
     const race = createRace();
     race.time = 1;
     Object.assign(race.player, { s: 0, speed: 20 });
-    Object.assign(race.rivals[0], { s: 100, speed: 50, lane: -3.55, laneTarget: -3.55, lapse: 0 });
+    Object.assign(race.rivals[0], { s: 100, speed: 58, lane: -3.55, laneTarget: -3.55, lapse: 0 });
     let previous = race.rivals[0].speed;
     for (let i = 0; i < 60; i++) {
       tick(race, 1);
@@ -35,7 +35,15 @@ describe("the race", () => {
       expect(previous - race.rivals[0].speed).toBeLessThanOrEqual(4 * DT + 1e-9);
       previous = race.rivals[0].speed;
     }
-    expect(race.rivals[0].speed).toBeLessThan(50);
+    expect(race.rivals[0].speed).toBeLessThan(58);
+
+    const lapsing = createRace();
+    lapsing.time = 1;
+    Object.assign(lapsing.player, { s: 0, speed: 20 });
+    Object.assign(lapsing.rivals[0], { s: 100, speed: 58, lane: -3.55, laneTarget: -3.55, lapse: 1.2 });
+    tick(lapsing, 10);
+    expect(lapsing.rivals[0].braking).toBe(false);
+    expect(lapsing.rivals[0].speed).toBeLessThan(58);
 
     const bending = createRace();
     bending.time = 1;
@@ -192,9 +200,9 @@ describe("the race", () => {
 
 type Profile = "good" | "average" | "weak" | "never" | "save" | "inside";
 
-function drive(seed: number, profile: Profile) {
+function drive(seed: number, profile: Profile, niveau: Parameters<typeof createRace>[1] = "moyen") {
   const random = createRandom(seed);
-  const race = createRace(random);
+  const race = createRace(random, niveau);
   const camera = chase();
   const margin = random() * 2.6 - 0.6;
   const lineDraw = random();
@@ -284,8 +292,8 @@ const seeds300 = Array.from({ length: 300 }, (_, i) => i + 1);
 const average = (values: number[]) => values.reduce((sum, n) => sum + n, 0) / values.length;
 const share = (values: boolean[]) => values.filter(Boolean).length / values.length;
 
-function summary(profile: Profile) {
-  const results = seeds300.map((seed) => drive(seed, profile));
+function summary(profile: Profile, niveau: Parameters<typeof createRace>[1] = "moyen") {
+  const results = seeds300.map((seed) => drive(seed, profile, niveau));
   const wins = share(results.map(({ rank }) => rank === 1));
   const podium = share(results.map(({ rank }) => rank <= 3));
   console.log(profile, JSON.stringify({
@@ -303,6 +311,26 @@ function summary(profile: Profile) {
   return results;
 }
 
+it("paces the rivals by level, with a seeded form of each race around its pace", () => {
+  const medianPace = (niveau: "facile" | "moyen" | "difficile", index: number) => {
+    const paces = Array.from({ length: 200 }, (_, seed) => createRace(createRandom(seed + 1), niveau).rivals[index].pace)
+      .sort((a, b) => a - b);
+    return paces[100];
+  };
+  for (const index of [0, 1, 2]) {
+    expect(medianPace("facile", index)).toBeLessThan(medianPace("moyen", index));
+    expect(medianPace("moyen", index)).toBeLessThan(medianPace("difficile", index));
+  }
+  expect(createRace(createRandom(3), "facile").level).toBe("facile");
+  expect(createRace(createRandom(3), "nope" as never).level).toBe("moyen");
+  // The form stays within 8 % around each rival's pace: the fastest and slowest draws of one rival
+  // over many races never spread wider than that band allows.
+  for (const index of [0, 1, 2]) {
+    const paces = Array.from({ length: 400 }, (_, seed) => createRace(createRandom(seed + 1), "moyen").rivals[index].pace);
+    expect(Math.max(...paces) / Math.min(...paces)).toBeLessThanOrEqual(1.08 / 0.92 + 1e-9);
+  }
+});
+
 it("lets a clean driver win most of 300 seeded races, with solid cars throughout", () => {
   const results = summary("good");
   expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.55);
@@ -310,17 +338,18 @@ it("lets a clean driver win most of 300 seeded races, with solid cars throughout
   expect(results.every(({ time, changes, top, overlaps, jump, rivalTop, maxLane }) =>
     time >= 45 && time <= 60 && changes >= 2 && top <= BOOST_SPEED && overlaps === 0 && jump < 0.35 &&
     rivalTop <= BOOST_SPEED && maxLane <= HALF_ROAD - 1.02 + 1e-9)).toBe(true);
-  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.13);
+  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.14);
   expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.85);
   expect(Math.min(...results.map(({ minRivalSpeed }) => minRivalSpeed))).toBeGreaterThan(8);
 });
 
-it("puts an average driver ahead often, on the podium most of the time", () => {
+it("puts an average driver ahead often at moyen, on the podium most of the time", () => {
   const results = summary("average");
   expect(share(results.map(({ rank }) => rank <= 3))).toBeGreaterThanOrEqual(0.4);
-  expect(share(results.map(({ rank }) => rank <= 3))).toBeLessThanOrEqual(0.85);
-  expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.2);
-  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.35);
+  // With no rival waiting any more, the average lane driver reaches the podium almost always;
+  // the wins share carries the anti-triviality check the podium cap used to carry.
+  expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.42);
+  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.6);
   expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.85);
   expect(results.every(({ overlaps }) => overlaps === 0)).toBe(true);
 });
@@ -328,9 +357,9 @@ it("puts an average driver ahead often, on the podium most of the time", () => {
 it("keeps a weak driver company in lap 2 without letting that driver win", () => {
   const results = summary("weak");
   expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.05);
-  expect(share(results.map(({ rank }) => rank < 4))).toBeGreaterThanOrEqual(0.33);
+  expect(share(results.map(({ rank }) => rank < 4))).toBeGreaterThanOrEqual(0.2);
   expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.7);
-  expect(average(results.map(({ near2 }) => near2))).toBeGreaterThanOrEqual(0.5);
+  expect(average(results.map(({ near2 }) => near2))).toBeGreaterThanOrEqual(0.45);
   expect(average(results.map(({ walls }) => walls))).toBeGreaterThanOrEqual(1);
   expect(results.every(({ time, overlaps }) => time < 75 && overlaps === 0)).toBe(true);
 });
@@ -338,7 +367,8 @@ it("keeps a weak driver company in lap 2 without letting that driver win", () =>
 it("never lets a driver who never brakes win, while still showing rivals", () => {
   const results = summary("never");
   expect(share(results.map(({ rank }) => rank === 1))).toBe(0);
-  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.55);
+  // Rivals no longer wait, so a slow driver sees them less of the race than the old waiting pace allowed.
+  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.3);
   expect(results.every(({ overlaps }) => overlaps === 0)).toBe(true);
 });
 

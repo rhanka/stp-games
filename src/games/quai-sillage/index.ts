@@ -3,7 +3,7 @@ import type { Action, GameContext, GameInstance, GameModule, GameShape, Outcome 
 import { box, coverPicture } from "./box";
 import { createGarage, garage } from "./garage";
 import { type Button, controlAt, controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
-import { BOOST_SPEED, createRace, lap, LAPS, position, step } from "./rules";
+import { BOOST_SPEED, createRace, lap, LAPS, type Niveau, position, step } from "./rules";
 import { chase, RaceRenderer } from "./scene";
 import { texts } from "./texts";
 import { carIds, carModels, carOf, cars, defaultCar, rivalOf } from "./models";
@@ -15,7 +15,9 @@ function create(ctx: GameContext): GameInstance {
   const status = signal(texts.grid);
   const score = signal<number | null>(null);
   const outcome = signal<Outcome | null>(null);
-  const race = createRace(ctx.random);
+  const niveau: Niveau = ctx.options.niveau === "facile" || ctx.options.niveau === "difficile" ? ctx.options.niveau : "moyen";
+  const race = createRace(ctx.random, niveau);
+  const levelWord = niveau === "facile" ? texts.levels.easy : niveau === "difficile" ? texts.levels.hard : texts.levels.medium;
   // Read by scripts/cars/film.mjs, which drives this race with the simulated good driver from the
   // track state (distance to the bend, speed, lanes) instead of a wall clock. Cleared on dispose.
   const filmState = globalThis as unknown as { wakeRace?: typeof race };
@@ -78,7 +80,8 @@ function create(ctx: GameContext): GameInstance {
       if (finish !== null && !wasFinished) ctx.sound?.("whistle");
       const finishText = () => {
         const gap = finishGapLabel(race);
-        return gap ? `${texts.finish(position(race), timeLabel(finish!))} · ${gap}` : texts.finish(position(race), timeLabel(finish!));
+        const result = gap ? `${texts.finish(position(race), timeLabel(finish!))} · ${gap}` : texts.finish(position(race), timeLabel(finish!));
+        return `${result} · ${texts.level} ${levelWord}`;
       };
       if (finish !== null) status.value = finishText();
       else if (lastLap) status.value = texts.lastLap;
@@ -132,6 +135,13 @@ const game: GameModule = {
     }, {
       id: "qualite", label: texts.quality, default: "auto",
       choices: Object.entries(texts.tiers).map(([value, label]) => ({ value, label })),
+    }, {
+      id: "niveau", label: texts.level, default: "moyen",
+      choices: [
+        { value: "facile", label: texts.levels.easy },
+        { value: "moyen", label: texts.levels.medium },
+        { value: "difficile", label: texts.levels.hard },
+      ],
     }],
   },
   create,

@@ -15,9 +15,15 @@ const CAR_WIDTH = 2.05;
 const ZONE_WIDTH = 2.3;
 const PUSH_SPEED = 4.2;
 const CATCH_UP_BEHIND = 0.03;
-/** How far ahead a rival may be before it starts waiting, and how much pace the waiting can take. */
-const WAIT_FROM = 8;
-const CATCH_UP_AHEAD = 0.3;
+
+export type Niveau = "facile" | "moyen" | "difficile";
+/** Rival pace by level, fastest first: one fast, one middle and one slow rival, clearly apart. Only
+ *  this pace changes with the level; the player's grip, the bends and every rule stay the same. */
+const PACES: Record<Niveau, readonly [number, number, number]> = {
+  facile: [0.955, 0.85, 0.75],
+  moyen: [1.005, 0.955, 0.905],
+  difficile: [1.06, 1.02, 0.98],
+};
 
 interface Car {
   s: number;
@@ -39,6 +45,7 @@ export interface Rival extends Car {
 export interface Command { steer: number; brake: boolean; boost: boolean }
 
 export interface Race {
+  level: Niveau;
   player: Car;
   rivals: Rival[];
   time: number;
@@ -55,13 +62,19 @@ export interface Race {
 
 const car = (s: number, lane: number): Car => ({ s, lane, lateral: 0, speed: 0, finish: null });
 
-export function createRace(random = () => 0.5): Race {
+export function createRace(random = () => 0.5, niveau: Niveau = "moyen"): Race {
+  const level = Object.hasOwn(PACES, niveau) ? niveau : "moyen";
+  const [fast, middle, slow] = PACES[level];
+  // Each rival draws a form for the race, within 8 % around its pace, so the same driver meets a
+  // stronger or weaker field from one race to the next without any waiting or staged lapse.
+  const form = (pace: number) => pace * (0.92 + random() * 0.16);
   return {
+    level,
     player: car(0, 1.75),
     rivals: [
-      { ...car(11, -3.55), laneTarget: -3.55, home: -3.55, pace: 1.052, mistake: 8 + random() * 6, lapse: 0, braking: false },
-      { ...car(5.5, 3.55), laneTarget: 3.55, home: 3.55, pace: 1.036, mistake: 15 + random() * 7, lapse: 0, braking: false },
-      { ...car(-5.5, -3.55), laneTarget: -3.55, home: -3.55, pace: 1.035, mistake: 5 + random() * 8, lapse: 0, braking: false },
+      { ...car(11, -3.55), laneTarget: -3.55, home: -3.55, pace: form(fast), mistake: 8 + random() * 6, lapse: 0, braking: false },
+      { ...car(5.5, 3.55), laneTarget: 3.55, home: 3.55, pace: form(middle), mistake: 15 + random() * 7, lapse: 0, braking: false },
+      { ...car(-5.5, -3.55), laneTarget: -3.55, home: -3.55, pace: form(slow), mistake: 5 + random() * 8, lapse: 0, braking: false },
     ],
     time: -START, nitrous: 0.7, boosting: false, drafting: false, brakingCleanly: false,
     slide: 0, impact: 0, shift: 0, cornerSlide: 0, lapStarted: -START,
@@ -108,16 +121,14 @@ export function finishGap(race: Race): number | null {
 function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
   const { player, time } = race;
   if (rival.mistake <= time) {
-    rival.lapse = 1.65 + random() * 1.15;
-    rival.mistake = time + 9 + random() * 11;
+    rival.lapse = 1.3 + random() * 0.9;
+    rival.mistake = time + 12 + random() * 14;
   }
   rival.lapse = Math.max(0, rival.lapse - dt);
   const gap = rival.s - player.s;
-  // A car in the player's mirrors has more room to catch up than a leader has to pull away. A leader
-  // far ahead eases off only once the player is far behind: steady slower pace, never a brake for nothing.
-  const pace = rival.pace - (gap < 0
-    ? clamp(gap * 0.0115, -CATCH_UP_BEHIND, 0)
-    : clamp((gap - WAIT_FROM) * 0.009, 0, CATCH_UP_AHEAD));
+  // A car in the player's mirrors has more room to catch up. A rival ahead never waits for the
+  // player: company for a slow driver comes from the level and the spread of rival paces.
+  const pace = rival.pace - (gap < 0 ? clamp(gap * 0.0115, -CATCH_UP_BEHIND, 0) : 0);
   const gripLimit = Math.sqrt(GRIP * (RADIUS + rival.lane));
   const bendSpeed = Math.min(gripLimit * 1.027 * pace, gripLimit * 1.15);
   const straight = 54.6 * pace;
@@ -147,9 +158,9 @@ function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
     if (free[0] !== undefined && Math.abs(free[0] - rival.laneTarget) >= 2) rival.laneTarget = free[0];
   } else rival.laneTarget = rival.home;
   target = Math.min(target - (rival.lapse > 0 ? 6.8 : 0), BOOST_SPEED);
-  // A free rival far from a bend eases toward its waiting pace without ever lighting its brakes:
-  // the slowdown is a gentle roll-off, so nobody behind it sees brake lights for nothing.
-  const calm = !following && metresToBend(rival.s) > 110 && rival.lapse === 0;
+  // A free rival far from a bend rolls off gently without ever lighting its brakes, mistake
+  // included: nobody behind it sees brake lights for nothing on a straight.
+  const calm = !following && metresToBend(rival.s) > 110;
   rival.braking = !calm && target < rival.speed - 0.8;
   rival.speed += clamp((target - rival.speed) * 3.5, following ? (closeAhead < 8 ? -55 : -26) : calm ? -4 : -13.3, 8.0 - 0.078 * rival.speed) * dt;
   rival.speed = clamp(rival.speed, 0, BOOST_SPEED);
@@ -224,16 +235,23 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   const speedRatio = Math.min(1, player.speed / 11);
   const load = player.speed ** 2 * turn / (1 + turn * player.lane);
   const understeer = Math.max(0, load - GRIP);
-  // Entering too fast breaks traction. The loss grows with the overspeed instead of a cliff, so a
-  // bend entered a little too hot costs a little speed and a bend entered far too hot loses over
-  // half of it. The tyres take time to settle again, longer for the bigger loss.
-  if (understeer > 7 && race.cornerSlide === 0) {
-    const loss = clamp(1 - (understeer - 7) * 0.14, 0.45, 0.96);
+  // Entering too fast breaks traction. The slide comes first, from just under the grip limit, so a
+  // driver who feels the tyres sing can still lift off and correct; only past the limit does speed
+  // go, and the loss grows spread over about 20 km/h of overspeed instead of a cliff, down to a
+  // floor of 0.6 for a bend entered far too hot. The tyres take time to settle again, longer for
+  // the bigger loss.
+  if (understeer > 5 && race.cornerSlide === 0) {
+    const loss = clamp(1 - (understeer - 5) * 0.055, 0.6, 0.98);
     player.speed *= loss;
-    race.cornerSlide = 2.9 * (1 - loss) / 0.4;
+    race.cornerSlide = 4.6 * (1 - loss) / 0.4;
   }
   else race.cornerSlide = Math.max(0, race.cornerSlide - dt);
-  race.slide = clamp(understeer / 9 + race.cornerSlide * 0.34, 0, 1);
+  race.slide = clamp((load - (GRIP - 4)) / 26 + race.cornerSlide * 0.34, 0, 1);
+  // Scrubbing along the wall: while the tyres are still sliding in the bend, speed keeps bleeding
+  // away, so a bend entered far too hot costs time all through the bend, not only at the entry cut.
+  if (race.cornerSlide > 0 && turn > 0) {
+    player.speed = Math.max(0, player.speed - clamp(race.cornerSlide * 1.8, 0, 6.5) * dt);
+  }
   race.drafting = player.speed > 23 && rivals.some((rival) => {
     const gap = rival.s - player.s;
     return gap > 5 && gap < 32 && Math.abs(rival.lane - player.lane) < 1.6;
@@ -245,6 +263,9 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   race.nitrous = clamp(race.nitrous + (race.boosting ? -1 / 2.6 : refill) * dt, 0, 1);
 
   let lateralGoal = command.steer * 5.9 * speedRatio + Math.min(8, understeer * 0.65);
+  // While the tyres are sliding the car runs wide toward the outside wall, and stays there
+  // scrubbing its speed away until the slide settles.
+  if (race.cornerSlide > 0 && turn !== 0) lateralGoal += Math.sign(turn) * 3.5;
   // A nearby car caps the drift toward it long before the bodies meet.
   for (const rival of rivals) {
     if (Math.abs(rival.s - player.s) < 5.5 && Math.abs(rival.lane - player.lane) < 2.6) {
