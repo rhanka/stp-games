@@ -15,7 +15,7 @@ it('gives every material to the shader', () => {
   }
   // Straw is what is left at the end of the function. The shader names of the kinds, in order:
   const KINDS = ['WD', 'TN', 'FT', 'BL', 'ST', 'FN', 'GR', 'WA'];
-  GRAINS.slice(0, -1).forEach((grain, i) => expect(litFragment(QUALITIES.high)).toContain(`const int ${KINDS[i]} = ${i + 1};`));
+  GRAINS.slice(0, -1).forEach((_grain, i) => expect(litFragment(QUALITIES.high)).toContain(`const int ${KINDS[i]} = ${i + 1};`));
 });
 
 it('makes a grain that is always the same, grey on average, and without a seam', () => {
