@@ -305,6 +305,18 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     game.dispose();
   });
 
+  it('never brings the arrival back when the phone turns twice between two frames', () => {
+    for (const view of ['3d', '2d'] as const) {
+      const game = open(view, 320, 568);
+      advance(game, 0.2);
+      game.fit(shapeAt(412, 892));
+      game.fit(shapeAt(320, 568));
+      if (view === '2d') game.view!.show('3d');
+      expect(poseOf(game).pitch, `${id}: ${view}`).toBeCloseTo(deg(58), 6);
+      game.dispose();
+    }
+  });
+
   it('shows no arrival with reduced motion, before or after a turn of the phone', () => {
     const game = open('3d', 320, 568);
     createRecordingRenderer3D({ reducedMotion: true }).record(game);

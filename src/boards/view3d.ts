@@ -132,7 +132,7 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
     // A replacement arrives only before any frame of the arrival has been shown, and never from a flat camera.
     const fresh = makeCamera(next, nextSteep, !seen && !flat2d, home > Math.PI / 2);
     camera = fresh;
-    seen = false;
+    seen ||= flat2d;
     arc = createArc(fresh, size);
     steep = nextSteep;
     // Before any turn of the player, the arrival of the new camera is its own carry: it starts high again.
