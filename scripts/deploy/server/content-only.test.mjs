@@ -42,6 +42,34 @@ const addedBlock = tier => [
   '',
 ].join('\n');
 const stripOneNewline = text => text.endsWith('\n') ? text.slice(0, -1) : text;
+// The one added prepare step: it only reads the public production status
+// and the checked-out history, and writes the server revision line to the
+// job summary the owner sees before approving production.
+const addedPrepareStep = {
+  if: "steps.prepare.outputs.direction != 'update'",
+  name: 'Show the production server revision for approval',
+  env: {
+    SERVER_SCOPE: "${{ inputs.scope || 'both' }}",
+    SERVER_REVISION: '${{ inputs.server_revision }}',
+  },
+  run: [
+    'baseline=771b4f801cd4e9e88e0e7369e92242b6cadfa474',
+    "from=$(curl -fsS --max-time 15 https://games.sent-tech.ca/.release.json 2>/dev/null | jq -r '.server // empty' || true)",
+    'if [[ -z "$from" ]]; then from=$baseline; fi',
+    'if [[ "$SERVER_SCOPE" == "content" ]]; then',
+    '  to=$from',
+    'elif [[ -n "$SERVER_REVISION" ]]; then',
+    '  to=$SERVER_REVISION',
+    'else',
+    '  to=$(git log -1 --format=%H HEAD -- deploy/site/base deploy/site/nginx deploy/site/overlays scripts/deploy/publisher/release-check/archive.mjs scripts/deploy/publisher/release-check/check.mjs scripts/deploy/publisher/release-check/kustomization.yaml scripts/deploy/publisher/release-check/mime.types || true)',
+    '  if [[ -z "$to" ]]; then to=$from; fi',
+    'fi',
+    'line="Server: \\`$from\\` → \\`$to\\`"',
+    'if [[ "$from" == "$to" ]]; then line="$line (unchanged)"; fi',
+    "printf '\\n%s\\n' \"$line\" >> \"$GITHUB_STEP_SUMMARY\"",
+    '',
+  ].join('\n'),
+};
 
 test('without a cluster account the workflow equals main 38f16ce0 apart from the closed list', () => {
   const main = mainWorkflow();
@@ -84,11 +112,20 @@ test('without a cluster account the workflow equals main 38f16ce0 apart from the
     }
     // No step condition outside the closed list may appear.
     for (const step of currentJob.steps) {
-      assert.ok([undefined, 'always()', "github.event_name == 'workflow_dispatch'", CONTENT_IF, SERVER_IF]
+      assert.ok([undefined, 'always()', "github.event_name == 'workflow_dispatch'", CONTENT_IF, SERVER_IF,
+        addedPrepareStep.if]
         .includes(step.if), 'unexpected step condition in job ' + jobName + ': ' + step.if);
     }
     serverRuns.push(...currentJob.steps.filter(step => step.if === SERVER_IF).map(step => step.run ?? ''));
     const contentSteps = currentJob.steps.filter(step => step.if !== SERVER_IF);
+    if (jobName === 'prepare') {
+      const addedIndex = contentSteps.findIndex(step => step.name === addedPrepareStep.name);
+      assert.ok(addedIndex >= 0, 'prepare job lacks the server revision summary step');
+      assert.equal(addedIndex, 4, 'prepare server revision summary step moved');
+      assert.deepEqual(contentSteps[addedIndex], addedPrepareStep,
+        'prepare server revision summary step differs from the closed list');
+      contentSteps.splice(addedIndex, 1);
+    }
     const expectedSteps = structuredClone(mainJob.steps);
     assert.equal(contentSteps.length, expectedSteps.length,
       'job ' + jobName + ' content-only step count differs from main');

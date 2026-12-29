@@ -95,6 +95,26 @@ jobs:
             direction=$(jq -er .direction deploy-inputs/plan.json)
             printf 'direction=%s\n' "$direction" >> "$GITHUB_OUTPUT"
           } 2>&1 | tee prepare.log
+      - if: steps.prepare.outputs.direction != 'update'
+        name: Show the production server revision for approval
+        env:
+          SERVER_SCOPE: ${{ inputs.scope || 'both' }}
+          SERVER_REVISION: ${{ inputs.server_revision }}
+        run: |
+          baseline=771b4f801cd4e9e88e0e7369e92242b6cadfa474
+          from=$(curl -fsS --max-time 15 https://games.sent-tech.ca/.release.json 2>/dev/null | jq -r '.server // empty' || true)
+          if [[ -z "$from" ]]; then from=$baseline; fi
+          if [[ "$SERVER_SCOPE" == "content" ]]; then
+            to=$from
+          elif [[ -n "$SERVER_REVISION" ]]; then
+            to=$SERVER_REVISION
+          else
+            to=$(git log -1 --format=%H HEAD -- deploy/site/base deploy/site/nginx deploy/site/overlays scripts/deploy/publisher/release-check/archive.mjs scripts/deploy/publisher/release-check/check.mjs scripts/deploy/publisher/release-check/kustomization.yaml scripts/deploy/publisher/release-check/mime.types || true)
+            if [[ -z "$to" ]]; then to=$from; fi
+          fi
+          line="Server: \`$from\` → \`$to\`"
+          if [[ "$from" == "$to" ]]; then line="$line (unchanged)"; fi
+          printf '\n%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
