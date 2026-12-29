@@ -1,10 +1,10 @@
 /** Held upright on the usable stage: the shared layout of `src/boards` (docs/WIDE_SCREENS.md, "Upright screens"). */
 import { describe, expect, it } from 'vitest';
-import { createRecordingRenderer, createTestContext, tap } from '../core/testing';
+import { advance, createRecordingRenderer, createTestContext, tap } from '../core/testing';
 import { modules } from '../shell/build/modules';
-import { placeUpright, uprightFor, VIEW_ROW } from '../shell/placeBoard';
+import { placeUpright, placeWide, uprightFor, VIEW_ROW } from '../shell/placeBoard';
 import type { BoardRound } from './game';
-import { VIEW, outlineOf, placeOf } from './view';
+import { VIEW, WIDE_HEIGHT, areaOf, centreOf, layoutOf, outlineOf, placeOf } from './view';
 import { columnX, rowZ } from '../gl3d/board/board';
 import { project } from '../gl3d/picking';
 import type { StageCamera } from '../gl3d/stage';
@@ -131,6 +131,40 @@ describe.each(IDS)('%s on the upright stage', (id) => {
       expect(game.saves.value, `${vue} on ${w} x ${h}`).toBe(cells.join('-'));
       expect(game.turn.value, `${vue} on ${w} x ${h}`).toBe(1);
       game.dispose();
+    }
+  });
+
+  it('points every tutorial target at its square in 2D and 3D, old box, upright and wide', () => {
+    const steps = mod.meta.tutorial!;
+    const configs = [
+      ['old box', undefined],
+      ['upright', shapeAt(412, 892)],
+      ['wide', placeWide({ width: 1256, height: 776 }, WIDE_HEIGHT, { width: 100, height: 228 }, true).shape],
+    ] as const;
+    for (const vue of ['2d', '3d'] as const) {
+      for (const [name, shape] of configs) {
+        for (const [i, step] of steps.entries()) {
+          const target = step.target!;
+          const game = mod.create(createTestContext({ meta: mod.meta, options: { ...step.start?.options, vue }, prepared: step.start?.prepared, did: () => {} })) as unknown as BoardRound;
+          if (shape) game.fit(shape);
+          advance(game, 1);
+          const size = (game as unknown as { game: { size: { columns: number; rows: number } } }).game.size;
+          const old = layoutOf(size);
+          const cell = Math.round((target.y + target.height / 2 - old.y) / old.cell) * size.columns + Math.round((target.x + target.width / 2 - old.x) / old.cell);
+          const about = `${id} step ${i + 1} ${vue} ${name}`;
+          const oldRect = areaOf(size, cell);
+          expect([oldRect.x, oldRect.y, oldRect.width, oldRect.height], about).toEqual([target.x, target.y, target.width, target.height]);
+          const shaped = (game as unknown as { shaped: { layout: ReturnType<typeof layoutOf> } }).shaped.layout;
+          const centre = centreOf(size, shaped, cell);
+          const cellRect = { x: centre.x - shaped.cell / 2, y: centre.y - shaped.cell / 2, width: shaped.cell, height: shaped.cell };
+          const expected = vue === '3d' ? (game as unknown as { solid: { seen(t: typeof cellRect): typeof cellRect } }).solid.seen(cellRect) : cellRect;
+          const actual = game.target3d!(target)!;
+          expect(Math.hypot(actual.x + actual.width / 2 - (expected.x + expected.width / 2), actual.y + actual.height / 2 - (expected.y + expected.height / 2)), about).toBeLessThan(0.01);
+          expect(actual.width, about).toBeCloseTo(expected.width, 3);
+          expect(actual.height, about).toBeCloseTo(expected.height, 3);
+          game.dispose();
+        }
+      }
     }
   });
 
