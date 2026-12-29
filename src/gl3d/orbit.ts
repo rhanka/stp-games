@@ -105,8 +105,6 @@ export interface Orbit {
   endChange(): void;
   /** Comes back to the base view. */
   reset(): void;
-  /** From now on, this angle is the base view: the eye keeps the turn the player gave it, by the same difference. */
-  setPitch(pitch: number, converge: number): void;
   /** With reduced motion, everything is at its end at once and nothing glides. */
   update(dt: number, reducedMotion: boolean): void;
 }
@@ -139,7 +137,7 @@ interface Gesture {
 interface Drive { held: number; way: number; owed: number; since: number }
 
 export function createOrbit({ view, free, points, pitch: basePitch, converge, depth: ground, flat, back = false, arrives = false }: OrbitInit): Orbit {
-  let lens = lensFor(converge, ground, basePitch);
+  const lens = lensFor(converge, ground, basePitch);
   const shown = signal<ShownView>('3d');
   const moved = signal(false);
   let home = back ? Math.PI : 0;
@@ -427,11 +425,6 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
     show,
     endChange,
     reset,
-  setPitch(next: number, cv: number) {
-    pitch += next - basePitch;
-    basePitch = next;
-    lens = lensFor(cv, ground, basePitch);
-  },
 
     update(dt, reducedMotion) {
       calm = reducedMotion;

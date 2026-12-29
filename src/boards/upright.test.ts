@@ -217,6 +217,66 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     game.dispose();
   });
 
+  const poseOf = (game: BoardRound) => (game as unknown as { solid: { camera: { camera: { pose: { yaw: number; pitch: number } } } } }).solid.camera.camera.pose;
+  const turnBy = (game: BoardRound, across: number, down: number): void => {
+    game.view!.turn({ phase: 'down', x: 180, y: 400 });
+    game.view!.turn({ phase: 'move', x: 180 + across, y: 400 + down });
+    game.view!.turn({ phase: 'up', x: 180 + across, y: 400 + down });
+  };
+  const deg = (value: number): number => (value * Math.PI) / 180;
+
+  it('carries the player turn across to the steep eye', () => {
+    const game = open('3d', 320, 568);
+    advance(game, 1);
+    turnBy(game, -60, 20);
+    expect(poseOf(game).yaw, id).toBeCloseTo(deg(30), 6);
+    expect(poseOf(game).pitch, id).toBeCloseTo(deg(63), 6);
+    game.fit(shapeAt(412, 892));
+    expect(poseOf(game).yaw, id).toBeCloseTo(deg(30), 6);
+    expect(poseOf(game).pitch, id).toBeCloseTo(deg(77), 6);
+    expect(game.view!.moved.peek(), id).toBe(true);
+    game.dispose();
+  });
+
+  it('never carries a turn over the orbit limits, 28 to 78 degrees', () => {
+    const game = open('3d', 320, 568);
+    advance(game, 1);
+    turnBy(game, 0, 160);
+    game.fit(shapeAt(412, 892));
+    expect(poseOf(game).pitch, `${id} on the steep eye`).toBeCloseTo(deg(78), 6);
+    turnBy(game, 0, -400);
+    game.fit(shapeAt(320, 568));
+    expect(poseOf(game).pitch, `${id} back on the seated eye`).toBeCloseTo(deg(28), 6);
+    game.dispose();
+  });
+
+  it('ends a return to base under way at the new base', () => {
+    const game = open('3d', 320, 568);
+    advance(game, 1);
+    turnBy(game, -60, 80);
+    game.view!.turn({ key: 'base', phase: 'down' });
+    game.view!.turn({ key: 'base', phase: 'up' });
+    advance(game, 0.1);
+    expect(game.view!.moved.peek(), id).toBe(false);
+    game.fit(shapeAt(412, 892));
+    advance(game, 1);
+    expect(poseOf(game).pitch, id).toBeCloseTo(deg(72), 6);
+    expect(poseOf(game).yaw, id).toBeCloseTo(0, 6);
+    expect(game.view!.moved.peek(), id).toBe(false);
+    game.dispose();
+  });
+
+  it('keeps the 2D view across the steep eye', () => {
+    const game = open('2d', 320, 568);
+    advance(game, 0.1);
+    game.fit(shapeAt(412, 892));
+    expect(game.view!.shown.peek(), id).toBe('2d');
+    game.view!.show('3d');
+    advance(game, 1);
+    expect(poseOf(game).pitch, id).toBeCloseTo(deg(72), 6);
+    game.dispose();
+  });
+
   // Against the old box of 60636510 (a fresh game, shown by `placeBoard` at this stage): no usual size loses
   // more than one point of height in either view, and the two tall phones keep their gain over the first pass.
   it.each(SWEEP)('loses no height against the old box on a usual size: %i x %i', (w, h) => {

@@ -198,7 +198,7 @@ const ARC_AWAY = 0.62;
  */
 export function drawArc(r3: Renderer3D, camera: BoardCamera, size: BoardSize, color: Color, knob: Color): void {
   const { yaw, lens } = camera.camera.pose;
-  const shown = 1 - 4 * (1 - lens / camera.base.pose.lens);
+  const shown = 1 - 4 * (1 - lens / camera.lens);
   if (!(shown > 0)) return;
   const front = (size.rows / 2) * Math.abs(Math.cos(yaw)) + (size.columns / 2) * Math.abs(Math.sin(yaw)) + camera.rim + ARC_AWAY;
   const y = -THICKNESS + 0.02;
