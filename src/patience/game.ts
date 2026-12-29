@@ -9,7 +9,7 @@ import { isSettled } from '../gl3d/board/camera';
 import { SceneRenderer } from '../gl3d/renderer';
 import { type Card, cardOf, PACK, rankOf, type Suit, SUITS, suitOf } from './cards';
 import { capitalise, cardName } from './names';
-import { cardsAt, isWhole, type Move, parseState, play, readMove, type Rules, type State, type Step, targetsOf, topOf, usefulTargets, writeMove, writeState } from './rules';
+import { cardsAt, isWhole, type Move, parseState, play, readMove, type Rules, type State, type Step, targetsOf, topOf, usefulTargets, writeState } from './rules';
 import { createSearch, type Search } from './search';
 import { aimedAt, buttonAt, type ButtonId, BOTTOM, CARD, cardY, PITCH, type Place, planOf, SEEN, type Spot, spotAt, stepsIn, VIEW, WIDE } from './table';
 import { texts } from './texts';
@@ -197,7 +197,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   /** The 3D view keeps the plan of the upright box, and turns a finger into a point of it. */
   const layout = () => (inFlat() ? plan.places : places);
 
-  const status = signal(wonResult ? (ctx.skin && words.real ? words.real.won : words.won) : repaired || words.start);
+  const wonText = () => (ctx.skin && words.real ? words.real.won : words.won);
+  const status = signal(wonResult ? wonText() : repaired || words.start);
   const score = signal<number | null>(rules.placed(state));
   const outcome = signal<Outcome | null>(wonResult);
   const saves = signal('');
@@ -214,10 +215,11 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
 
   // Words
 
+  const nameOf = (card: Card) => capitalise(cardName(card));
   /** What a step does, without the final punctuation. */
   function describe({ from, count, to }: Step): string {
     const cards = cardsAt(state, { from, count });
-    const what = cards.length === 1 ? capitalise(cardName(cards[0])) : texts.cards(cards.length);
+    const what = cards.length === 1 ? nameOf(cards[0]) : texts.cards(cards.length);
     const last = topOf(state, to);
     const { name } = places[to];
     if (last === undefined || places[to].exit) return words.to[name](what);
@@ -230,7 +232,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     const cards = cardsAt(state, { from: pile, count });
     const { name, home } = places[pile];
     if (cards.length !== 1) return cards.length ? texts.cards(cards.length) : words.empty?.[name] ?? words.to[name]('…');
-    const card = capitalise(cardName(cards[0]));
+    const card = nameOf(cards[0]);
     return home ? texts.home(card) : isCovered(pile) ? texts.under(card) : card;
   }
 
@@ -291,7 +293,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     // Once there is no way left, no move brings one back.
     const known = way && (sameMove(way[0], move) ? way.slice(1) : undefined);
     history.push({ state, way });
-    moves += ` ${writeMove(move)}`;
+    moves += move === 'stock' ? ' s' : ` ${move.from}.${move.count}.${move.to}`;
     state = next;
     keep();
     settle(before, known);
@@ -306,7 +308,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     ctx.did?.(move === 'stock' ? 'stock' : `to-${places[move.to].name}`);
     if (rules.isWon(state)) {
       running = null;
-      status.value = ctx.skin && words.real ? words.real.won : words.won;
+      status.value = wonText();
       ending = { outcome: { result: 'won', message: words.wonIn(history.length, row().best) }, delay: CELEBRATION };
     } else if (finish && !running) {
       status.value = texts.ready;
@@ -428,16 +430,17 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   const middle = (): 'finish' | 'stop' | null => (finish && !running ? 'finish' : way === null ? 'stop' : null);
 
   function pressButton(id: ButtonId): void {
+    const kind = middle();
     if (id === 'undo') undo();
     else if (id === 'hint') showHint();
-    else if (middle() === 'finish') {
+    else if (kind === 'finish') {
       hint = null;
       held = null;
       running = [...finish!];
       pause = 0;
       ctx.sound?.('card');
       status.value = texts.tidying;
-    } else if (middle() === 'stop') {
+    } else if (kind === 'stop') {
       ending = { outcome: { result: 'finished', message: texts.stopped(rules.placed(state)) }, delay: 0 };
     }
   }
@@ -453,6 +456,8 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
 
   // Touch and mouse
 
+  /** The button under a finger, when there is one to see. */
+  const atButton = (x: number, y: number): ButtonId | null => buttonAt(plan, x, y, middle() !== null);
   /** What is under a finger, in the view that is shown. */
   function spotOf(x: number, y: number): Spot | null {
     if (inFlat()) return spotAt(plan.places, state, x, y);
@@ -485,7 +490,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
   function pointerDown(x: number, y: number): void {
     keyboard = false;
     refused = null;
-    const button = buttonAt(plan, x, y, middle() !== null);
+    const button = atButton(x, y);
     const spot = button ? null : spotOf(x, y);
     const source = spot && sourceAt(spot);
     if (!pairs) held = null;
@@ -518,7 +523,7 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     }
     gesture = null;
     if (button) {
-      if (buttonAt(plan, x, y, middle() !== null) === button) pressButton(button);
+      if (atButton(x, y) === button) pressButton(button);
     }
     else if (Math.hypot(x - current.startX, y - current.startY) <= TAP_SLOP && spot) tapSpot(spot, source);
   }
@@ -529,17 +534,13 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       const to = preferred(source.from, source.count);
       if (to === null) refuseMove(source);
       else commit({ ...source, to });
-    } else if (index >= 0 && places[pile].home) status.value = texts.home(capitalise(cardName(topOf(state, pile)!)));
+    } else if (index >= 0 && places[pile].home) status.value = texts.home(nameOf(topOf(state, pile)!));
     else if (index >= 0) refuse([state.piles[pile][index]], texts.covered);
   }
 
   // Keyboard
 
-  /** An arrow goes where the player sees it go, however the table is turned. */
-  function seenAs(direction: Action): Action {
-    const { columns, rows } = solid.step(direction === 'left' ? -1 : direction === 'right' ? 1 : 0, direction === 'up' ? -1 : direction === 'down' ? 1 : 0);
-    return columns ? (columns < 0 ? 'left' : 'right') : rows < 0 ? 'up' : 'down';
-  }
+
   /** The middle of the last card of a pile, or of its place. */
   function middleOf(pile: number): { pile: number; x: number; y: number } {
     const { length } = state.piles[pile];
@@ -562,7 +563,9 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
       Object.assign(cursor, { button: null, pile: over.pile, count: 1 });
       return;
     }
-    const direction = inFlat() ? arrow : seenAs(arrow);
+    // An arrow goes where the player sees it go, however the table is turned.
+    const step = solid.step(arrow === 'left' ? -1 : arrow === 'right' ? 1 : 0, arrow === 'up' ? -1 : arrow === 'down' ? 1 : 0);
+    const direction: Action = inFlat() ? arrow : step.columns ? (step.columns < 0 ? 'left' : 'right') : step.rows < 0 ? 'up' : 'down';
     const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[direction as 'left'];
     const { pile, count } = cursor;
     if (places[pile].column && dy !== 0) {
@@ -633,13 +636,12 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     }
   }
 
-  /** A drag from here turns the table: nothing there answers a finger. */
-  const isFree = (x: number, y: number) => !buttonAt(plan, x, y, middle() !== null) && spotOf(x, y) === null;
 
   function input(event: InputEvent): void {
     // A swipe repeats a drag that the pointer events already played.
     if (outcome.value || event.type === 'swipe') return;
-    if (solid.input(event, isFree)) {
+    // A drag from here turns the table: nothing there answers a finger.
+    if (solid.input(event, (x, y) => !atButton(x, y) && spotOf(x, y) === null)) {
       gesture = null;
       return;
     }
@@ -697,15 +699,13 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     // Not while cards fly: somebody who plays fast needs no search between two moves.
     if (search && !search.over && (hintWanted || (!flights.size && search.seen < QUIET))) {
       search.step(SEARCH);
-      if (search.over) learn(search);
+      if (search.over) {
+        // A position of the tutorial is only a part of a round: it has no end to look for.
+        way = search.answer === null && ctx.did ? undefined : search.answer;
+        if (hintWanted) showHint();
+        else if (way === null && !finish && !gesture && !held && status.value !== texts.earlier) status.value = texts.stuck;
+      }
     }
-  }
-  /** The search is over. */
-  function learn({ answer }: Search): void {
-    // A position of the tutorial is only a part of a round: it has no end to look for.
-    way = answer === null && ctx.did ? undefined : answer;
-    if (hintWanted) showHint();
-    else if (way === null && !finish && !gesture && !held && status.value !== texts.earlier) status.value = texts.stuck;
   }
 
   // Drawing
@@ -725,21 +725,20 @@ export function createPatience(patience: Patience, ctx: GameContext): PatienceIn
     let picked: readonly Card[] = [];
     let targets: readonly number[] = [];
     let aimed: number | null = null;
-    if (hint && hint !== 'stock' && !gesture) {
-      picked = cardsAt(state, hint);
-      targets = [aimed = hint.to].filter((to) => !places[to].bare || state.piles[to].length > 0);
-    }
-    if (held) {
+    // What is about to move, strongest first: the finger, then the held cards, then the hint.
+    if (gesture?.source && (!pairs || gesture.dragging)) {
+      picked = cardsAt(state, gesture.source);
+      targets = pairs ? gesture.targets.filter((to) => to === gesture!.aimed) : gesture.targets;
+      aimed = gesture.aimed;
+    } else if (held) {
       picked = cardsAt(state, held);
       // In a game of pairs, finding the partner is the game: only the empty places are shown.
       targets = pairs ? held.targets.filter((to) => state.piles[to].length === 0 && !places[to].bare) : held.targets;
       aimed = pairs ? null : held.targets[held.at];
       if (pairs && hint && hint !== 'stock') targets = [aimed = hint.to];
-    }
-    if (gesture?.source && (!pairs || gesture.dragging)) {
-      picked = cardsAt(state, gesture.source);
-      targets = pairs ? gesture.targets.filter((to) => to === gesture!.aimed) : gesture.targets;
-      aimed = gesture.aimed;
+    } else if (hint && hint !== 'stock' && !gesture) {
+      picked = cardsAt(state, hint);
+      targets = [aimed = hint.to].filter((to) => !places[to].bare || state.piles[to].length > 0);
     }
     return {
       state, placements, flights, lifted: liftedCards(), picked, targets, aimed, refused: refused ?? [],

@@ -18,9 +18,9 @@ import { project } from '../gl3d/picking';
 import type { Area, MutableVec3, Renderer3D, SceneLook } from '../gl3d/types';
 import { type Card, rankOf, type Suit, suitOf } from './cards';
 import { drawAgain } from './figures';
-import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, type Part, drawRing, drawShaded, drawSign, drawThinRing, drawTurning } from './face3d';
+import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, type Part, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
 import { rankLabel } from './names';
-import { type State, topOf } from './rules';
+import { coversOf, type State, topOf } from './rules';
 import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, stepsIn, TOP, VIEW, WIDE } from './table';
 import { familyBeside, type Look, RING, type Scene } from './view';
 
@@ -148,7 +148,7 @@ const CLASSIC: Style = {
     r3.material('matte');
     drawRing(r3, MEANT, 1.08);
     r3.translate(0, 0.004, 0);
-    drawThinRing(r3, woodsOf(r3.theme).alarm, 1.045);
+    drawRing(r3, woodsOf(r3.theme).alarm, 1.045, 1.3);
   },
 };
 
@@ -257,7 +257,7 @@ export function createView3D(table: Table, skin?: Skin): View3D {
         if (place.column && index > 0) tilt = leaning(tilt, ((y - cardY(place, pile, index - 1, SEEN.solid)) * LONGER) / UNITS);
         rest.tilt = tilt;
         rest.y += (LONG / 2) * Math.sin(tilt);
-        const covers = (place.under ?? []).flatMap((other) => topOf(next, other) ?? []);
+        const covers = coversOf(next, place.under);
         order.push(card);
         Object.assign(cards[card], {
           spot: { pile: i, index }, level: place.home ? raised : index, rest, faceUp: isUp, above: isTop ? (place.home ? beside : covers) : [pile[index + 1]],
@@ -425,7 +425,6 @@ export function createView3D(table: Table, skin?: Skin): View3D {
     if (cursor && cursor.pile !== null) drawFrame(r3, poseOf(cursor.pile), false, true);
     if (stockAimed) drawFrame(r3, poseOf(look.stock!), true, true);
   };
-  const ground3d = (x: number, y: number) => [worldX(x), worldZ(y)] as const;
   const drawMat = (model: Renderer3D) => {
     const { cloth } = look;
     setting.still(model, size, slots, places, spread);
@@ -515,7 +514,7 @@ export function createView3D(table: Table, skin?: Skin): View3D {
       r3.begin(camera, cast.look);
       r3.still('mat', bake, drawMat, `${r3.theme.dark} ${spread}`);
       const scene = table.scene();
-      setting.moving?.(r3, ground3d, scene);
+      setting.moving?.(r3, (x, y) => [worldX(x), worldZ(y)] as const, scene);
       if (scene.won === null) drawMarks(r3, scene);
       const discs = r3.level === 'low' || r3.level === 'plain';
       for (const card of order) {

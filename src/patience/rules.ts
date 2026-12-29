@@ -49,6 +49,8 @@ export interface Rules {
 }
 
 export const topOf = (state: State, pile: number): Card | undefined => state.piles[pile].at(-1);
+/** The top cards of the piles that lie on this one. */
+export const coversOf = (state: State, under: readonly number[] | undefined): readonly Card[] => (under ?? []).flatMap((other) => topOf(state, other) ?? []);
 export const cardsAt = ({ piles }: State, { from, count }: Pick<Step, 'from' | 'count'>): readonly Card[] => piles[from].slice(piles[from].length - count);
 
 /** A copy with other piles; a hidden card that nothing covers any more is turned over. */
@@ -110,7 +112,6 @@ export function isWhole(text: string, piles: number): boolean {
 }
 
 /** `3.1.12`, or `s` for the stock. */
-export const writeMove = (move: Move): string => (move === 'stock' ? 's' : `${move.from}.${move.count}.${move.to}`);
 export function readMove(text: string): Move | null {
   if (text === 's') return 'stock';
   const [from, count, to] = text.split('.').map(Number);

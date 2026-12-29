@@ -25,7 +25,6 @@ const LINE = hex(0x9a8258);
 /** Darker than in 2D, for the light of the table makes them lighter. */
 export const INKS = { red: hex(0x7a0c0e), black: hex(0x1f1410) } as const;
 
-const inkOf = (card: Card) => (isRed(card) ? INKS.red : INKS.black);
 
 // The board --------------------------------------------------------------------------------------------------------
 
@@ -35,19 +34,7 @@ export function drawBlank(r3: Renderer3D): void {
   drawBody(r3, SHAPE, EDGE);
 }
 
-/** The same figure as the back of the 2D cards: a line and a sun of brass on lacquer. */
-function drawBack(r3: Renderer3D, { ground, line }: Back): void {
-  pushSide(r3, SHAPE, 'back');
-  r3.material('varnish');
-  print(r3, null, LETTERS, 48, SHAPE.width, (pen) => pen.rect(-22, -31, 44, 62, ground, { radius: 4 }));
-  r3.translate(0, LAYER, 0);
-  r3.material('brass');
-  print(r3, null, LETTERS, 48, SHAPE.width, (pen) => {
-    pen.rect(-19, -28, 38, 56, line, { radius: 3, stroke: 1.1 });
-    drawSun(pen, 0, 0, line);
-  });
-  r3.pop();
-}
+
 
 /** Of a card that lies under another one. */
 export const SHADED = hex(0xcbb88e);
@@ -61,21 +48,32 @@ function drawPaper(r3: Renderer3D, paper = PAPER): void {
   r3.pop();
 }
 
-/** Its face is blank, in the scene too. */
-export function drawHidden(r3: Renderer3D, back: Back): void {
+/** Its face is blank, in the scene too. The back is the same figure as in 2D: a line and a sun of brass on lacquer. */
+export function drawHidden(r3: Renderer3D, { ground, line }: Back): void {
   drawBlank(r3);
-  drawBack(r3, back);
+  pushSide(r3, SHAPE, 'back');
+  r3.material('varnish');
+  print(r3, null, LETTERS, 48, SHAPE.width, (pen) => pen.rect(-22, -31, 44, 62, ground, { radius: 4 }));
+  r3.translate(0, LAYER, 0);
+  r3.material('brass');
+  print(r3, null, LETTERS, 48, SHAPE.width, (pen) => {
+    pen.rect(-19, -28, 38, 56, line, { radius: 3, stroke: 1.1 });
+    drawSun(pen, 0, 0, line);
+  });
+  r3.pop();
 }
 
+const openPaper = (r3: Renderer3D, paper?: Color): void => {
+  drawBlank(r3);
+  drawPaper(r3, paper);
+};
 /** Lying with its face up: nobody sees its back. */
 export function drawOpen(r3: Renderer3D): void {
-  drawBlank(r3);
-  drawPaper(r3);
+  openPaper(r3);
 }
 /** The same under another card: it cannot be taken. */
 export function drawShaded(r3: Renderer3D): void {
-  drawBlank(r3);
-  drawPaper(r3, SHADED);
+  openPaper(r3, SHADED);
 }
 /** While it turns over. */
 export function drawTurning(r3: Renderer3D, back: Back): void {
@@ -129,7 +127,7 @@ export type Part = 'full' | 'strip' | 'side';
 
 /** Of a card that is open to all. The group is that of the card. `size`: of the signs, less than 1 on a narrow strip. */
 export function drawInk(r3: Renderer3D, card: Card, part: Part, size = 1): void {
-  const [rank, suit, ink] = [rankOf(card), suitOf(card), inkOf(card)];
+  const [rank, suit, ink] = [rankOf(card), suitOf(card), isRed(card) ? INKS.red : INKS.black];
   const suits = (x: number, y: number, size: number, layer = 2) => lay(r3, suitPrint(suit), x, y, layer, ink, size / UNITS);
   pushSide(r3, SHAPE, 'face');
   r3.material('matte');
@@ -148,11 +146,10 @@ export function drawInk(r3: Renderer3D, card: Card, part: Part, size = 1): void 
   r3.pop();
 }
 
-/** Around a place or a card: an outline just outside it, `size` times as large, `stroke` thick. */
+/** Around a place or a card: an outline just outside it, `size` times as large, `stroke` thick; half as thick around a refused card. */
 const ringPrint = kept((stroke: number) => prints(null, LETTERS, 48, 1, (pen) => pen.rect(-24, -33, 48, 66, PAPER, { radius: 6, stroke })));
-export const drawRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(2.6), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
-/** The same, half as thick: around a refused card. */
-export const drawThinRing = (r3: Renderer3D, color: Color, size: number): void => lay(r3, ringPrint(1.3), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
+export const drawRing = (r3: Renderer3D, color: Color, size: number, stroke = 2.6): void =>
+  lay(r3, ringPrint(stroke), 0, 0, 1, color, size, 1 + (size - 1) / SHAPE.length);
 
 /** What an empty place is for. Part of a model: it is made once. */
 export const drawSign = (r3: Renderer3D, mark: Mark, color: Color): void => lay(r3, prints(null, LETTERS, 48, 1, (pen) => mark(pen, 0, 0, color)), 0, 0, 1, null);

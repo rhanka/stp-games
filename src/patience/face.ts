@@ -35,9 +35,12 @@ export interface Frame {
   inset?: number;
 }
 
-function outline(r: Renderer, x: number, y: number, width: number, frame: Frame | null, color: Color): void {
+/** The card board: a thin shade under it, its ground, and its outline, inset for a refused card. */
+function board(r: Renderer, x: number, y: number, fill: Color, frame: Frame | null, edge: Color): void {
   const inset = frame?.inset ?? 0;
-  r.rect(x + inset, y + inset, width - 2 * inset, CARD.height - 2 * inset, frame?.color ?? color, { radius: Math.max(1, RADIUS - inset), stroke: frame?.width ?? 1.2 });
+  r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, woodsOf(r.theme).shades[1], CORNER);
+  r.rect(x, y, CARD.width, CARD.height, fill, CORNER);
+  r.rect(x + inset, y + inset, CARD.width - 2 * inset, CARD.height - 2 * inset, frame?.color ?? edge, { radius: RADIUS - inset, stroke: frame?.width ?? 1.2 });
 }
 
 export interface FaceOptions {
@@ -53,21 +56,20 @@ export interface FaceOptions {
 export function drawFace(r: Renderer, card: Card, x: number, y: number, { frame, part, strip = 30, dim = false }: FaceOptions): void {
   const { theme } = r;
   const ink = inkOf(theme, card);
-  const label = rankLabel(rankOf(card));
+  const [rank, suit] = [rankOf(card), suitOf(card)];
+  const label = rankLabel(rank);
   const wide = r.measureText(label, RANK_SIZE, { weight: 'bold' });
   const small = part === 'strip' ? Math.min(1, strip / 23) : 1;
   const size = Math.max(readable(r, 13), RANK_SIZE * Math.min(small, RANK_WIDTH / wide));
   const middleOfStrip = part === 'strip' ? Math.min(STRIP * small, strip / 2 - 0.5) : STRIP;
-  const { ivory, shades } = woodsOf(theme);
-  // The card throws a thin shade on the one that it covers.
-  r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, shades[1], CORNER);
-  r.rect(x, y, CARD.width, CARD.height, dim ? mix(ivory.face, ivory.edge, 0.4) : ivory.face, CORNER);
-  outline(r, x, y, CARD.width, frame, ivory.edge);
-  if (part === 'strip' && strip < readable(r, 12) - 0.7) return;
+  const { ivory } = woodsOf(theme);
+  board(r, x, y, dim ? mix(ivory.face, ivory.edge, 0.4) : ivory.face, frame, ivory.edge);
+  const least = readable(r, 12);
+  if (part === 'strip' && strip < least - 0.7) return;
   r.text(label, x + INSET, y + middleOfStrip, size, ink, { align: 'left', weight: 'bold' });
-  if (part !== 'side') drawSuit(r, suitOf(card), x + CARD.width - 11.5, y + middleOfStrip, Math.max(14 * small, Math.min(readable(r, 12), strip)), ink);
+  if (part !== 'side') drawSuit(r, suit, x + CARD.width - 11.5, y + middleOfStrip, Math.max(14 * small, Math.min(least, strip)), ink);
   if (part === 'strip') return;
-  const [suit, rank, middle] = [suitOf(card), rankOf(card), x + (part === 'side' ? SIDE : CARD.width / 2)];
+  const middle = x + (part === 'side' ? SIDE : CARD.width / 2);
   if (rank > 10) {
     drawSuit(r, suit, middle, y + 50, 25, ink);
     drawEyes(r, suit, middle, y + 50, ivory.face);
@@ -86,9 +88,7 @@ export const drawSun: Mark = (pen, cx, cy, color) => {
 
 export function drawBack(r: Renderer, x: number, y: number, frame: Frame | null, { ground, line }: Back): void {
   const pattern = withAlpha(line, 0.6);
-  r.rect(x - 0.5, y - 1.5, CARD.width + 1, CARD.height + 3, woodsOf(r.theme).shades[1], CORNER);
-  r.rect(x, y, CARD.width, CARD.height, ground, CORNER);
-  outline(r, x, y, CARD.width, frame, line);
+  board(r, x, y, ground, frame, line);
   r.rect(x + 5, y + 5, CARD.width - 10, CARD.height - 10, pattern, { radius: 4, stroke: 1 });
   drawSun(r, x + CARD.width / 2, y + CARD.height / 2, pattern);
 }
