@@ -17,7 +17,8 @@ export const pageStore = (): Store | null => {
   }
 };
 
-const memoryOf = (value: Store | Memory | null | undefined): Memory | null => {
+/** A bare store, a `memory`, null, or nothing (the guarded page store), as a `memory`. */
+export const memoryOf = (value: Store | Memory | null | undefined): Memory | null => {
   if (value === undefined) {
     const store = pageStore();
     return store ? { key: QUALITY_KEY, store } : null;

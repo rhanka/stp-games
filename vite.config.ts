@@ -26,19 +26,29 @@ function gitVersion() {
 }
 
 const catalogue = gameCatalogue();
+/** The noise of the package is our core random: materials get it from there, so it stands once, in the page. */
+const sceneRandom = {
+  name: 'stp-games:scene-random',
+  enforce: 'pre' as const,
+  transform(code: string, id: string) {
+    return /@sentropic\/scene\/dist\/[^/]+\.js$/.test(id)
+      ? code.replace("from './random.js'", `from '${import.meta.dirname}/src/core/random.ts'`)
+      : null;
+  },
+};
 /** Games whose unit tests run, beside all the shared ones; none named for every game (e2e/units.ts). */
 const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, gamesListFile(), usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
+  plugins: [sceneRandom, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, gamesListFile(), usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
     // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.
     // The parts of the pinball need its kit, and what the kart race loads later needs the race: without a file of its own, the bundler cuts the game in two that compress less well, with the list of all they exchange.
     // The 3D renderer too: a look of a game models its things without drawing them, and the bundler cut it in two for that.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'turntable', test: /\/src\/gl3d\/turntable\.ts$/ }, { name: 'solid3d', test: /\/src\/gl3d\/(renderer|scene|geometry|materials|matrix|moods|quality|shadows|shaders)\.ts$/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?!look\.|box\.|later\.|ghost\.|podium\.|sounds\.|expert\.|twoButtons\.|parisRoad\.|parts\/)[^?]*$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|flat\.|lamps\.|show\.|sounds\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }, pageCode] } } },
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'turntable', test: /\/src\/gl3d\/turntable\.ts$/ }, { name: 'solid3d', test: /(\/src\/gl3d\/(quality|renderer|shadows|shaders)\.ts$|\/@sentropic\/scene\/dist\/(scene|geometry|materials|matrix|moods|quality)\.js$)/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?!look\.|box\.|later\.|ghost\.|podium\.|sounds\.|expert\.|twoButtons\.|parisRoad\.|parts\/)[^?]*$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|flat\.|lamps\.|show\.|sounds\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }, pageCode] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.
