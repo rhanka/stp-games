@@ -372,11 +372,11 @@ A tablet or a computer held flat shows an upright box as a band in the middle. A
 - The shape is a matter of drawing and of touch. `rules.ts` never knows it, and neither do `update`, the seeds and the results.
 - **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
   the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
-- An upright screen keeps `meta.view`, with exactly the same picture, unless the game declares `meta.upright`: then it takes the usable stage, and the rule of WIDE_SCREENS.md holds — what is played at least 60 % of the stage height on a phone of 360 x 740 and more, the buttons at most 20 %, a button 48 to 56 CSS px high and never under 44, no empty band over 10 %.
+- An upright screen keeps `meta.view`, with exactly the same picture, unless the game declares `meta.upright`: then it takes the usable stage, and the rule of WIDE_SCREENS.md holds — on a phone of 360 x 740 and more, what is played takes the full width less 8 px on each side, or at least 60 % of the stage height; the buttons at most 20 %, a button 48 to 56 CSS px high and never under 44.
   `meta.upright = { width, height }`: `height` is the least logical height of the box; under it the game keeps `meta.view`.
   The buttons of the page are one row at the foot of the stage, their height taken off the box (`over.right` is 0), never a column in a corner.
   A game with a panel, or played with two thumbs (`fingers: 2`), must not declare it: the test of the catalogue refuses it.
-  `field()` gives the real outline of what is played, not a padded rectangle: a square board takes the width less 8 px on each side, another field at least 60 % of the stage height, and the empty bands over and under the field are 10 % of the stage height at most each.
+  `field()` gives the real outline of what is played, not a padded rectangle. The full width is met within 2 % of the stage width, for the rounding of cells and the framing of a 3D scene. The empty bands over and under the field count only when neither the width nor the height is met, and are then 10 % of the stage height at most each.
 
 [WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
 

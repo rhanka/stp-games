@@ -149,7 +149,8 @@ A game may instead declare that it takes the real shape of the upright stage, as
 ### The rule, upright
 
 - What is played takes either the full width less 8 px on each side, or at least 60 % of the stage height, on a phone of
-  360 x 740 and more. The buttons take at most 20 %.
+  360 x 740 and more. The full width is met within 2 % of the stage width (about 7 px on a phone): the cells are rounded to
+  whole units, and a 3D scene keeps a small margin when it is turned. The buttons take at most 20 %.
 - A button is 48 to 56 CSS px high, never under 44. The field is the thing one looks at first.
 - `field()` is the real outline of what is played, not a padded rectangle: the board with its frame in 2D, the sculpture
   with its panels in 3D. The empty bands over and under the field count only when neither arm of the rule holds, and are
