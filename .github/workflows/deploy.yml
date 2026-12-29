@@ -112,7 +112,7 @@ jobs:
             to=$(git log -1 --format=%H HEAD -- deploy/site/base deploy/site/nginx deploy/site/overlays scripts/deploy/publisher/release-check/archive.mjs scripts/deploy/publisher/release-check/check.mjs scripts/deploy/publisher/release-check/kustomization.yaml scripts/deploy/publisher/release-check/mime.types || true)
             if [[ -z "$to" ]]; then to=$from; fi
           fi
-          line="Server: \`$from\` → \`$to\`"
+          line="Server: \`$from\` → \`$to\` (only with a cluster account)"
           if [[ "$from" == "$to" ]]; then line="$line (unchanged)"; fi
           printf '\n%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
       - id: upload
@@ -334,8 +334,9 @@ jobs:
     needs: [prepare, check, preprod, preprod-browser]
     if: >-
       !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
-      ((needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped') ||
-        needs.preprod-browser.result == 'success')
+      (inputs.scope != 'server' || needs.preprod.result == 'success') &&
+      ((needs.prepare.outputs.direction != 'update' && needs.preprod.result == 'skipped' && needs.preprod-browser.result == 'skipped') ||
+      needs.preprod-browser.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:

@@ -33,6 +33,13 @@ export function preprodGate(direction, scope) {
   if (direction === 'same') return 'readable';
   return 'token';
 }
+// A server-only run needs the checked content already online: either the
+// served baseline is that content, or no release status is served at all
+// (404/503, so `before` is null) and the bucket pointer already names it.
+// The second case is the repair path for a tier whose server is down.
+export async function serverOnlyContentOnline(before, content, pointer) {
+  return before === content || (before === null && await pointer(content));
+}
 const versionAt = (object, replicas) => ({ ...object, spec: { ...object.spec, replicas } });
 
 function staticMatches(live, desired, dry = false) {
@@ -494,7 +501,7 @@ async function main() {
       need(await signedHome(content.previous) && await pointer(content.previous.digest),
         'The production home page or bucket pointer differs from the signed baseline.');
     }
-    if (plan.scope === 'server') need(before === plan.content, 'Server-only changes require the checked content already online.');
+    if (plan.scope === 'server') need(await serverOnlyContentOnline(before, plan.content, pointer), 'Server-only changes require the checked content already online.');
     if (!bootstrap) need(before, 'The baseline server has no verified release status.');
     if (before) need(await pointer(before), 'The bucket pointer differs from the active release.');
   };

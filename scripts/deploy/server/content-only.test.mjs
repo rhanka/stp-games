@@ -32,6 +32,7 @@ const allowedJobDiffs = {
   },
   production: {
     needs: ['prepare', 'check', 'preprod', 'preprod-browser'],
+    if: "!cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' && (inputs.scope != 'server' || needs.preprod.result == 'success') && ((needs.prepare.outputs.direction != 'update' && needs.preprod.result == 'skipped' && needs.preprod-browser.result == 'skipped') || needs.preprod-browser.result == 'success')",
     'timeout-minutes': 45,
   },
 };
@@ -70,7 +71,7 @@ const addedPrepareStep = {
     '  to=$(git log -1 --format=%H HEAD -- deploy/site/base deploy/site/nginx deploy/site/overlays scripts/deploy/publisher/release-check/archive.mjs scripts/deploy/publisher/release-check/check.mjs scripts/deploy/publisher/release-check/kustomization.yaml scripts/deploy/publisher/release-check/mime.types || true)',
     '  if [[ -z "$to" ]]; then to=$from; fi',
     'fi',
-    'line="Server: \\`$from\\` → \\`$to\\`"',
+    'line="Server: \\`$from\\` → \\`$to\\` (only with a cluster account)"',
     'if [[ "$from" == "$to" ]]; then line="$line (unchanged)"; fi',
     "printf '\\n%s\\n' \"$line\" >> \"$GITHUB_STEP_SUMMARY\"",
     '',
@@ -164,6 +165,42 @@ test('without a cluster account the workflow equals main 38f16ce0 apart from the
     'scripts/deploy/server/run.sh']) {
     assert.ok(serverText.includes(expected), expected + ' behind the condition');
   }
+});
+
+test('the production job condition admits exactly the table of directions, scopes and preprod results', () => {
+  const expression = currentWorkflow().jobs.production.if;
+  const evaluate = ({ direction, scope, preprodResult, browserResult, cancelled = false }) => {
+    const js = expression
+      .replaceAll('needs.preprod-browser.result', 'browserResult')
+      .replaceAll('needs.preprod.result', 'preprodResult')
+      .replaceAll('needs.prepare.outputs.direction', 'direction')
+      .replaceAll('needs.prepare.result', 'prepareResult')
+      .replaceAll('needs.check.result', 'checkResult')
+      .replaceAll('inputs.scope', 'scope')
+      .replaceAll('cancelled()', 'cancelled');
+    assert.ok(!/needs\.|inputs\.|cancelled\(\)/.test(js), 'unmapped expression in: ' + js);
+    return new Function('direction', 'scope', 'preprodResult', 'browserResult', 'prepareResult', 'checkResult', 'cancelled',
+      'return (' + js + ')')(direction, scope, preprodResult, browserResult, 'success', 'success', cancelled);
+  };
+  for (const direction of ['update', 'same', 'return']) {
+    for (const scope of ['both', 'server']) {
+      for (const preprodResult of ['success', 'failure', 'skipped', 'cancelled']) {
+        // preprod-browser has no if of its own: it runs only after a
+        // successful preprod, and here it then succeeds; otherwise skipped.
+        const browserResult = preprodResult === 'success' ? 'success' : 'skipped';
+        const expected = (scope !== 'server' || preprodResult === 'success') &&
+          (browserResult === 'success' ||
+            (direction !== 'update' && preprodResult === 'skipped' && browserResult === 'skipped'));
+        assert.equal(evaluate({ direction, scope, preprodResult, browserResult }), expected,
+          direction + ' scope=' + scope + ' preprod=' + preprodResult + ' browser=' + browserResult);
+      }
+      // A failed browser trial stops production even after a good preprod.
+      assert.equal(evaluate({ direction, scope, preprodResult: 'success', browserResult: 'failure' }), false,
+        direction + ' scope=' + scope + ' browser=failure');
+    }
+  }
+  assert.equal(evaluate({ direction: 'update', scope: 'both', preprodResult: 'success',
+    browserResult: 'success', cancelled: true }), false, 'a cancelled run never reaches production');
 });
 
 // Every expression in every workflow file may use only the contexts

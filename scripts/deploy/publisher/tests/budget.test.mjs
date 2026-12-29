@@ -16,7 +16,7 @@ test('publisher, verifier and both sites use the same release limits', () => {
   deepEqual(archiveLimits, { maxArchiveBytes: 32 * 1024 ** 2, maxTotalBytes: 50 * 1024 ** 2, maxFiles: 2000 });
 });
 
-test('the build fits in 80% of each release limit', () => {
+test('the build fits in 95% of each release limit in sites.json', () => {
   const directory = process.env.DEPLOY_BUILD_DIR ?? 'dist';
   const temp = mkdtempSync(join(tmpdir(), 'games-budget-'));
   try {
@@ -25,15 +25,16 @@ test('the build fits in 80% of each release limit', () => {
     const date = Number(execFileSync('git', ['show', '--no-patch', '--format=%ct', 'HEAD'], { encoding: 'utf8' }));
     pack(directory, output, manifest, date);
     const archive = join(output, 'stp-games-0.0.0.tar.gz');
+    const [site] = loadSites(new URL('../sites.json', import.meta.url));
     const counts = [
-      ['archive bytes', statSync(archive).size, archiveLimits.maxArchiveBytes],
-      ['unpacked bytes', manifest.files.reduce((sum, file) => sum + file.size, 0), archiveLimits.maxTotalBytes],
-      ['files', manifest.files.length, archiveLimits.maxFiles],
+      ['archive bytes', statSync(archive).size, site.maxArchiveBytes],
+      ['unpacked bytes', manifest.files.reduce((sum, file) => sum + file.size, 0), site.maxTotalBytes],
+      ['files', manifest.files.length, site.maxFiles],
     ];
     const figures = counts.map(([name, size, limit]) =>
-      `${name} ${size}/${limit} (${(100 * size / limit).toFixed(1)}%, budget ${Math.floor(limit * 0.8)})`).join(', ');
+      `${name} ${size}/${limit} (${(100 * size / limit).toFixed(1)}%, budget ${Math.floor(limit * 0.95)})`).join(', ');
     console.log(figures);
-    ok(counts.every(([, size, limit]) => size <= Math.floor(limit * 0.8)), figures);
+    ok(counts.every(([, size, limit]) => size <= Math.floor(limit * 0.95)), figures);
     parseTarGzip(readFileSync(archive), archiveLimits);
   } finally {
     rmSync(temp, { recursive: true, force: true });

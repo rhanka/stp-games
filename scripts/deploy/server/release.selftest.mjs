@@ -8,7 +8,7 @@ import { checkApproval } from './approval.mjs';
 import { connect, podSpec, resource } from './kube.mjs';
 import { bootstrapPermissions, permissions } from './rbac.mjs';
 import { cleanLegacy } from './record-legacy.mjs';
-import { preprodGate, release } from './release.mjs';
+import { preprodGate, release, serverOnlyContentOnline } from './release.mjs';
 import { limitsFromSource, renderRevision, serverBytes, sourceVariable, tiers, validateLegacy } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
@@ -620,6 +620,17 @@ test('a same-version production release needs a readable preproduction, not its 
   assert.equal(preprodGate('return', 'both'), 'none');
   assert.equal(preprodGate('return', 'server'), 'none');
 });
+test('a server-only run accepts checked content already online, even with no served status', async () => {
+  const content = '1'.repeat(64);
+  const other = '2'.repeat(64);
+  const calls = [];
+  const pointer = async digest => { calls.push(digest); return digest === content; };
+  assert.equal(await serverOnlyContentOnline(content, content, pointer), true);
+  assert.equal(await serverOnlyContentOnline(null, content, pointer), true);
+  assert.equal(await serverOnlyContentOnline(null, other, pointer), false);
+  assert.equal(await serverOnlyContentOnline(other, content, pointer), false);
+  assert.deepEqual(calls, [content, other]);
+});
 test('CI uses local sources and the platform files match the generated permissions', () => {
   for (const tier of tiers) {
     assert.deepEqual(JSON.parse(readFileSync('deploy/site/' + tier + '-rbac.json')), permissions(tier));
@@ -642,7 +653,7 @@ test('CI uses local sources and the platform files match the generated permissio
   const deploy = readFileSync('.github/workflows/deploy.yml', 'utf8');
   assert.ok(deploy.includes("direction: ${{ steps.prepare.outputs.direction }}"));
   assert.ok(deploy.includes("if: needs.prepare.outputs.direction == 'update'"));
-  assert.ok(deploy.includes("needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped'"));
+  assert.ok(deploy.includes("needs.prepare.outputs.direction != 'update' && needs.preprod.result == 'skipped' && needs.preprod-browser.result == 'skipped'"));
   assert.ok((deploy.match(/GH_TOKEN: \$\{\{ github\.token \}\}/g) ?? []).length >= 5,
     'publish steps carry GH_TOKEN for the stale-lock check');
   const doc = readFileSync('docs/DEPLOY.md', 'utf8');
