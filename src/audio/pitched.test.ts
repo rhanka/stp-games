@@ -3,7 +3,10 @@ import { createEngine } from './door';
 import { createPitchedEffects } from './pitched';
 import { CEILING, createTestAudio, measure } from './testing';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const fast = { type: 'wifi', effectiveType: '4g', saveData: false };
 const cellular = { ...fast, type: 'cellular' };
@@ -32,6 +35,27 @@ function withAmp({ audio, context }: ReturnType<typeof createTestAudio>) {
 
 const KINDS = ['piano-note', 'guitar-note', 'electric-guitar-note'] as const;
 const pitchOf = (kind: (typeof KINDS)[number]) => kind === 'piano-note' ? 64 : 55;
+
+/** Routes to one sink, counting every call of each detach function returned: a route dropped without that call fails here. */
+function countingRoutes(audio: ReturnType<typeof createTestAudio>['audio'], hear = false) {
+  const sink = audio.createGain();
+  if (hear) sink.connect(audio.destination);
+  const routes = new Map<AudioNode, () => void>();
+  const detachCalls = new Map<AudioNode, number>();
+  const connectEffect = (source: AudioNode) => {
+    source.connect(sink);
+    const detach = () => {
+      detachCalls.set(source, (detachCalls.get(source) ?? 0) + 1);
+      if (routes.get(source) !== detach) return;
+      routes.delete(source);
+      try { source.disconnect(sink); } catch { /* already disconnected */ }
+    };
+    routes.set(source, detach);
+    detachCalls.set(source, 0);
+    return detach;
+  };
+  return { routes, detachCalls, connectEffect };
+}
 
 it.each([
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: fast }, tier: 'rich', file: '60.flac', count: 16 },
@@ -254,35 +278,105 @@ it('makes a second engine on the same context play, once the first instrument is
 
 it('detaches each shared output it drops, on a cut and on unload, and makes none per note', () => {
   const { audio, context } = withAmp(createTestAudio());
-  const sink = audio.createGain();
-  const routes = new Map<AudioNode, () => void>();
-  const connectEffect = (source: AudioNode) => {
-    source.connect(sink);
-    const detach = () => {
-      if (routes.get(source) !== detach) return;
-      routes.delete(source);
-      try { source.disconnect(sink); } catch { /* already disconnected */ }
-    };
-    routes.set(source, detach);
-    return detach;
-  };
+  const { routes, detachCalls, connectEffect } = countingRoutes(audio);
   const effects = createPitchedEffects(audio, connectEffect);
   effects.strike('piano-note', 60, 0);
   effects.strike('guitar-note', 55, 0);
   expect(routes.size).toBe(2);
   effects.strike('electric-guitar-note', 55, 0);
   expect(routes.size).toBe(3);
+  expect([...detachCalls.values()].every((calls) => calls === 0)).toBe(true);
   for (let i = 0; i < 200; i++) effects.strike('piano-note', 60, 0);
   expect(routes.size).toBe(3);
+  expect(detachCalls.size).toBe(3);
 
   effects.stop(true);
   expect(routes.size).toBe(0);
+  expect([...detachCalls.values()].every((calls) => calls === 1)).toBe(true);
   effects.strike('piano-note', 60, 0);
   expect(routes.size).toBe(2);
+  expect([...detachCalls.values()].slice(3).every((calls) => calls === 0)).toBe(true);
   effects.unload();
   expect(routes.size).toBe(0);
+  expect([...detachCalls.values()].every((calls) => calls === 1)).toBe(true);
   effects.strike('guitar-note', 55, 0);
   effects.strike('electric-guitar-note', 55, 0);
   expect(routes.size).toBe(3);
+  expect(detachCalls.size).toBe(8);
+  expect([...detachCalls.values()].slice(5).every((calls) => calls === 0)).toBe(true);
   context.run(6, true);
+});
+
+it.each([...KINDS])('keeps the plain fade when leaving during a %s note, and leaves no route after it', (kind) => {
+  vi.useFakeTimers();
+  const { audio, context } = withAmp(createTestAudio());
+  const { routes, detachCalls, connectEffect } = countingRoutes(audio, true);
+  const effects = createPitchedEffects(audio, connectEffect);
+  effects.strike(kind, pitchOf(kind), 0);
+  expect(measure(context.run(0.12)[0]).peak).toBeGreaterThan(0.1);
+  const shared = routes.size;
+  expect(shared).toBe(kind === 'electric-guitar-note' ? 1 : 2);
+
+  effects.stop();
+  effects.unload();
+  expect(routes.size).toBe(shared);
+  expect([...detachCalls.values()].every((calls) => calls === 0)).toBe(true);
+  const tail = context.run(0.05)[0];
+  expect(measure(tail).peak).toBeGreaterThan(0.05);
+  const half = tail.length / 2;
+  expect(measure(tail.slice(half)).peak).toBeLessThan(measure(tail.slice(0, half)).peak);
+
+  vi.advanceTimersByTime(60);
+  expect(routes.size).toBe(0);
+  expect([...detachCalls.values()].every((calls) => calls === 1)).toBe(true);
+  expect(measure(context.run(0.1)[0]).peak).toBe(0);
+});
+
+it('hears a new note asked during the delay after leaving, and does not detach its new outputs', () => {
+  vi.useFakeTimers();
+  const { audio, context } = withAmp(createTestAudio());
+  const { routes, detachCalls, connectEffect } = countingRoutes(audio, true);
+  const effects = createPitchedEffects(audio, connectEffect);
+  effects.strike('piano-note', 64, 0);
+  expect(measure(context.run(0.12)[0]).peak).toBeGreaterThan(0.1);
+  effects.stop();
+  effects.unload();
+  const old = [...routes.keys()];
+  expect(old).toHaveLength(2);
+
+  effects.strike('piano-note', 64, 0);
+  const fresh = [...routes.keys()].filter((node) => !old.includes(node));
+  expect(fresh).toHaveLength(2);
+  expect(routes.size).toBe(4);
+  context.run(0.05);
+  expect(measure(context.run(0.12)[0]).peak).toBeGreaterThan(0.1);
+
+  vi.advanceTimersByTime(60);
+  expect(old.map((node) => detachCalls.get(node))).toEqual([1, 1]);
+  expect(fresh.map((node) => detachCalls.get(node))).toEqual([0, 0]);
+  expect(routes.size).toBe(2);
+  expect(measure(context.run(0.12)[0]).peak).toBeGreaterThan(0.1);
+
+  effects.unload();
+  expect(routes.size).toBe(0);
+  expect(fresh.map((node) => detachCalls.get(node))).toEqual([1, 1]);
+  expect(old.map((node) => detachCalls.get(node))).toEqual([1, 1]);
+});
+
+it('detaches after the delay without error when the context closes during it', () => {
+  vi.useFakeTimers();
+  const { audio, context } = withAmp(createTestAudio());
+  const { routes, detachCalls, connectEffect } = countingRoutes(audio, true);
+  const effects = createPitchedEffects(audio, connectEffect);
+  effects.strike('piano-note', 64, 0);
+  context.run(0.12);
+  effects.stop();
+  effects.unload();
+  expect(routes.size).toBe(2);
+  expect([...detachCalls.values()].every((calls) => calls === 0)).toBe(true);
+
+  context.state = 'closed';
+  expect(() => vi.advanceTimersByTime(60)).not.toThrow();
+  expect(routes.size).toBe(0);
+  expect([...detachCalls.values()].every((calls) => calls === 1)).toBe(true);
 });
