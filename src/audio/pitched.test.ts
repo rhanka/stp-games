@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { CEILING, createTestAudio, measure } from '@sentropic/sound/testing';
 import { createEngine } from './door';
 import { createPitchedEffects } from './pitched';
-import { CEILING, createTestAudio, measure } from './testing';
 
 afterEach(() => {
   vi.useRealTimers();

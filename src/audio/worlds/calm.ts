@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** Heard least in a calm round, and the first to go. */
 const LOUD = new Set(['crash', 'sweep', 'hat']);

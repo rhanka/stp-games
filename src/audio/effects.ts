@@ -1,9 +1,9 @@
 /** The effects: one short sound for each word of `SoundEffect`, and two for the end of a round without music. Those with notes are in C, and move to the key of the music. */
+import type { Effect, Ending } from '@sentropic/sound/engine';
+import { frequencyOf } from '@sentropic/sound/notes';
+import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from '@sentropic/sound/synthesis';
 import type { PitchedEffect, SoundEffect } from '../core/contract';
-import type { Effect, Ending } from './engine';
-import { frequencyOf } from './notes';
 import { PLATFORM } from './platform';
-import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from './synthesis';
 
 export type EffectName = Exclude<SoundEffect, PitchedEffect> | Ending;
 

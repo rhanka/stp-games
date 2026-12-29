@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** Racing: horns and marimba over a light street-band groove. */
 export const fanfare: Piece = {

@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** Cards and pairs: a slow waltz by the fire. */
 export const hearth: Piece = {
