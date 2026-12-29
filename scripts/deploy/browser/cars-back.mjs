@@ -39,7 +39,9 @@ let site;
 const gz = new Map();
 const server = http.createServer((request, response) => {
   let pathname = decodeURIComponent(new URL(request.url, site).pathname);
+  // Like the real site: an unknown address without an extension, such as the closed accounts, gets the home page.
   if (pathname.endsWith('/')) pathname += 'index.html';
+  else if (!path.extname(pathname)) pathname = '/index.html';
   if (off) {
     request.socket.destroy();
     return;
@@ -75,7 +77,7 @@ const LIGHT_CARS = ['ternik-low.car', 'orvane-low.car', 'cadrin-gt-low.car', 'so
 const KEPT_PARTS = [['echecs', 'mode', 'apprendre'], ['la-barque-coincee', 'partie', 'jour']];
 // The entries a driven round may move, and nothing else may move. A race left unfinished writes no result and
 // no round: only the played seconds, the played timestamps and the learnt 3D quality (fields in assertStorage).
-const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality'];
+const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality.quai-sillage'];
 
 const started = Date.now();
 // Under the 480 s that check.mjs allows the play step: past it, the trial stops here and says so.
@@ -102,7 +104,7 @@ try {
   const consoleErrors = [];
   const external = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
-  page.on('console', (line) => { if (line.type() === 'error') consoleErrors.push({ text: line.text(), off }); });
+  page.on('console', (line) => { if (line.type() === 'error') consoleErrors.push({ text: `${line.text()} ${line.location().url}`, off }); });
   page.on('request', (request) => {
     const url = new URL(request.url());
     if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== origin) external.push(request.url());
@@ -188,7 +190,9 @@ try {
       say(when, 'storage unchanged');
       return;
     }
-    const unexpected = changed.filter((key) => !RACE_KEYS.includes(key));
+    // A kept part opened in 3D can learn its quality too.
+    const learnt = openedParts ? KEPT_PARTS.map(([id]) => `stp-games.3d-quality.${id}`) : [];
+    const unexpected = changed.filter((key) => !RACE_KEYS.includes(key) && !learnt.includes(key));
     assert.deepEqual(unexpected, [],
       `${when}: entries changed that a driven round does not write: ${unexpected.join(', ')} (changed: ${changed.join(', ') || 'none'})`);
     const catalogue = (entries) => withoutFields(parseEntry(entries['stp-games.catalogue']), (value) => {
