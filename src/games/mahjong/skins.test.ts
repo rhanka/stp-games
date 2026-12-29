@@ -194,7 +194,8 @@ describe('age-matched looks (salon, laque, doux)', () => {
       render3d(r3: Renderer3D) {
         const proxy = new Proxy(r3, {
           get(target, prop) {
-            return prop === 'level' ? 'plain' : Reflect.get(target, prop);
+            const value = Reflect.get(target, prop);
+            return prop === 'level' ? 'plain' : typeof value === 'function' ? value.bind(target) : value;
           },
         });
         game3d.render3d?.(proxy);
@@ -327,7 +328,8 @@ describe('age-matched looks (salon, laque, doux)', () => {
                 return target.box(...args);
               };
             }
-            return Reflect.get(target, prop);
+            const value = Reflect.get(target, prop);
+            return typeof value === 'function' ? value.bind(target) : value;
           },
         });
         picked3d.game.render3d?.(proxy);
@@ -407,7 +409,8 @@ describe('age-matched looks (salon, laque, doux)', () => {
                     return obj.still(...args);
                   };
                 }
-                return Reflect.get(obj, prop);
+                const value = Reflect.get(obj, prop);
+                return typeof value === 'function' ? value.bind(obj) : value;
               },
             });
             game.render3d?.(proxy);

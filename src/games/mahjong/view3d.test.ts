@@ -118,7 +118,8 @@ describe('3D view', () => {
       render3d(r3: Renderer3D) {
         const proxy = new Proxy(r3, {
           get(target, prop) {
-            return prop === 'level' ? 'plain' : Reflect.get(target, prop);
+            const value = Reflect.get(target, prop);
+            return prop === 'level' ? 'plain' : typeof value === 'function' ? value.bind(target) : value;
           },
         });
         game.render3d?.(proxy);
