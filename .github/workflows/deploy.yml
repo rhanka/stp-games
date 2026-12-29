@@ -185,6 +185,8 @@ jobs:
     environment:
       name: games-preprod
       url: ${{ vars.SPA_SITE_URL }}
+    env:
+      GAMES_CLUSTER_CONFIGURED: ${{ secrets.GAMES_KUBE_CONFIG_DATA != '' }}
     outputs:
       address: ${{ vars.SPA_SITE_URL }}
       proof: ${{ steps.publish-server.outputs.proof }}
@@ -198,11 +200,11 @@ jobs:
             echo "::error::Configure SPA_SITE_URL and SPA_SITE_FOLDER in the GitHub environment games-preprod"
             exit 1
           fi
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -215,31 +217,31 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Install pinned cosign and kubectl
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: |
           bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS" all
           echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/deploy/publish.mjs environment-protection
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
           SELECTED: games-preprod
           PRODUCTION: games-production
         run: node scripts/deploy/server/approval.mjs
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Render the server for this run
         env:
           SERVER_SCOPE: ${{ inputs.scope || 'both' }}
@@ -247,7 +249,7 @@ jobs:
           PREPROD: games-preprod
           PRODUCTION: games-production
         run: node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         name: Publish and read every file from preproduction
         id: publish
         env:
@@ -268,7 +270,7 @@ jobs:
           fi
           node scripts/deploy/publish.mjs games-preprod deploy-inputs 2>&1 | tee preprod.log
           printf 'address=%s\n' "$SPA_SITE_URL" >> "$GITHUB_OUTPUT"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Release server and content in preproduction
         id: publish-server
         env:
@@ -343,12 +345,14 @@ jobs:
     environment:
       name: games-production
       url: ${{ vars.SPA_SITE_URL }}
+    env:
+      GAMES_CLUSTER_CONFIGURED: ${{ secrets.GAMES_KUBE_CONFIG_DATA != '' }}
     steps:
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -361,32 +365,31 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/deploy/publish.mjs environment-protection
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Verify production owner approval for this run
         env:
           GH_TOKEN: ${{ github.token }}
-          GAMES_CLUSTER_CONFIGURED: ${{ secrets.GAMES_KUBE_CONFIG_DATA != '' }}
           SELECTED: games-production
           PRODUCTION: games-production
         run: node scripts/deploy/server/approval.mjs
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Install pinned cosign and kubectl
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: |
           bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS" all
           echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Render the server for this run
         env:
           SERVER_SCOPE: ${{ inputs.scope || 'both' }}
@@ -394,7 +397,7 @@ jobs:
           PREPROD: games-preprod
           PRODUCTION: games-production
         run: node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
-      - if: secrets.GAMES_KUBE_CONFIG_DATA == ''
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
         name: Publish and read every file from production
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
@@ -413,7 +416,7 @@ jobs:
             exit 1
           fi
           node scripts/deploy/publish.mjs games-production deploy-inputs 2>&1 | tee production.log
-      - if: secrets.GAMES_KUBE_CONFIG_DATA != ''
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
         name: Release server and content in production
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
