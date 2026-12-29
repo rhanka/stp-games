@@ -1,6 +1,6 @@
 {
   "name": "stp-games",
-  "version": "0.2.187",
+  "version": "0.2.188",
   "private": true,
   "description": "Free, ad-free, open-source family games",
   "type": "module",
@@ -29,6 +29,7 @@
     "@preact/signals": "2.12.0",
     "@sentropic/design-system-themes": "0.23.0",
     "@sentropic/design-system-tokens": "0.23.0",
+    "@sentropic/scene": "0.1.1",
     "preact": "11.3.0"
   },
   "devDependencies": {

@@ -94,7 +94,7 @@ const downTo = ({ pts, s }: Rail, high: number) => {
 const FACE = [-0.6, 0, 0.6];
 /** How far a shader puts a light in front of its source: read in the shader itself. */
 const nearer = (shader: string) => {
-  const [, how] = shader.match(/eyePoint\.xyz ?\+= ?(.*?) ?\* ?normalize/)!;
+  const [, how] = shader.match(/eP\.xyz ?\+= ?(.*?) ?\* ?normalize/)!;
   return new Function('size', 'min', `return ${how}`) as (size: { x: number }, min: typeof Math.min) => number;
 };
 
@@ -432,20 +432,20 @@ describe('the shaders of the game', () => {
     expect(fragment.match(/\bin float vAbove;/g)).toHaveLength(1);
     expect(vertex).toContain('vAbove = 1.0;');
     expect(vertex).toMatch(/\+= min\(size\.x, 0\.50\) \* normalize\(/);
-    expect(fragment).toContain('alpha *= smoothstep(0.0, 1.0, vAbove);');
+    expect(fragment).toContain('alp *= smoothstep(0.0, 1.0, vAbove);');
     expect(nearer(vertex)({ x: 26 }, Math.min)).toBe(CLEAR);
     expect(nearer(vertex)({ x: 0.2 }, Math.min)).toBe(0.2);
     // What the new lines read is there before them, by name.
-    const before = built(DISC_VERTEX).split(/eyePoint\.xyz ?\+=/)[0];
-    for (const name of [/vec4 eyePoint ?=/, /\bvec3 place\(vec3 /, /uniform mat4 view;/, /in vec4 size;/]) expect(before).toMatch(name);
+    const before = built(DISC_VERTEX).split(/eP\.xyz ?\+=/)[0];
+    for (const name of [/vec4 eP ?=/, /\bvec3 pla\(vec3 /, /uniform mat4 view;/, /in vec4 size;/]) expect(before).toMatch(name);
     expect(before).not.toMatch(/\bsource\b/);
     // The depth of a sheet for the lights of the sky, once the place on the screen is known: by a point of the same ray of the eye.
-    const [place, sheet] = vertex.split(/gl_Position ?= ?projection ?\* ?eyePoint;/);
+    const [place, sheet] = vertex.split(/gl_Position ?= ?projection ?\* ?eP;/);
     expect(place).not.toMatch(/\b(rear|ray|sheet)\b/);
     expect(place).toMatch(/uniform mat4 projection;/);
     expect(sheet).toContain('if (own.w > 1.5 && rear < -4.0) {');
     expect(sheet.match(/gl_Position[^;]*=/g)).toEqual(['gl_Position.z =']);
-    expect(built(DISC_FRAGMENT)).toMatch(/float alpha ?= ?vColor\.a/);
+    expect(built(DISC_FRAGMENT)).toMatch(/float alp ?= ?vColor\.a/);
   });
 
   it.each([['as written', (text: string) => text], ['as built', withoutNotes]] as const)('put back a slope of the still picture, and never a rod before the ball, %s', (_, built) => {
@@ -478,7 +478,7 @@ describe('the shaders of the game', () => {
       expect(ordered(ordered(text))).toBe(ordered(text));
     }
     // The other games send these as they are.
-    expect(DISC_VERTEX).toContain('eyePoint.xyz += size.x * normalize(');
+    expect(DISC_VERTEX).toContain('eP.xyz += size.x * normalize(');
     expect(LAY_FRAGMENT).toContain(`gl_FragDepth = depth + min(${BACK.slope} * fwidth(depth), ${BACK.most});`);
   });
 });

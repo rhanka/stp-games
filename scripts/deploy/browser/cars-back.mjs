@@ -81,6 +81,8 @@ const KEPT_PARTS = [['echecs', 'mode', 'apprendre'], ['la-barque-coincee', 'part
 // no round: only the played seconds, the played timestamps and the learnt 3D quality (fields in assertStorage).
 // The garage of the race learns its own picture quality, for the device, under the name `game`: a slow machine stores it.
 const GARAGE_QUALITY = 'stp-games.3d-quality.game';
+// v0.2.185 itself stores this one when a slow machine opens one of its own 3D games: here a kept part.
+const DEVICE_QUALITY = 'stp-games.3d-quality';
 const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality.quai-sillage', GARAGE_QUALITY];
 
 const started = Date.now();
@@ -228,7 +230,11 @@ try {
       return;
     }
     // A kept part opened in 3D can learn its quality too.
-    const learnt = openedParts ? KEPT_PARTS.map(([id]) => `stp-games.3d-quality.${id}`) : [];
+    const learnt = openedParts ? [DEVICE_QUALITY, ...KEPT_PARTS.map(([id]) => `${DEVICE_QUALITY}.${id}`)] : [];
+    if (openedParts && after[DEVICE_QUALITY] !== undefined) {
+      assert.deepEqual(Object.keys(JSON.parse(after[DEVICE_QUALITY])).filter((key) => !['level', 'since', 'last', 'best', 'falls', 'wait', 'held'].includes(key)), [],
+        `${when}: ${DEVICE_QUALITY} holds more than the picture quality of the device`);
+    }
     const unexpected = changed.filter((key) => !RACE_KEYS.includes(key) && !learnt.includes(key));
     assert.deepEqual(unexpected, [],
       `${when}: entries changed that a driven round does not write: ${unexpected.join(', ')} (changed: ${changed.join(', ') || 'none'})`);
@@ -511,7 +517,7 @@ try {
   await page.waitForTimeout(1_000);
   const beforeLast = await storage();
   for (const key of Object.keys(baseline)) {
-    if (!RACE_KEYS.includes(key)) assert.equal(beforeLast[key], baseline[key], `The race of v0.2.185 changed ${key}`);
+    if (!RACE_KEYS.includes(key) && key !== DEVICE_QUALITY) assert.equal(beforeLast[key], baseline[key], `The race of v0.2.185 changed ${key}`);
   }
 
   // Forward once more: the race opens on v0.2.186, and its light cars come back to the cache.

@@ -26,9 +26,9 @@ const part: Part = {
     lessons: { route: 0.02, virage: 0.12, cube: 0.6 },
   },
   ink: {
-    road: paint(0x6a6078, 'matte'), rough: paint(0xf7ecf2, 'matte'), line: paint(0xffd35a, 'matte', 0.2), dash: paint(0xffd35a, 'matte', 0.1),
-    kerbs: [paint(0xe0413a, 'satin'), paint(0xfaf2ec, 'satin')], wall: paint(0x9a5f38, 'wood'), rail: paint(0xffc93c, 'satin'), under: paint(0x4a3a4a, 'wood'),
-    accent: paint(0xff7a2a, 'satin', 0.5), board: paint(0x2b2438, 'satin'),
+    rd: paint(0x6a6078, 'matte'), rg: paint(0xf7ecf2, 'matte'), ln: paint(0xffd35a, 'matte', 0.2), ds: paint(0xffd35a, 'matte', 0.1),
+    kb: [paint(0xe0413a, 'satin'), paint(0xfaf2ec, 'satin')], wl: paint(0x9a5f38, 'wood'), rl: paint(0xffc93c, 'satin'), un: paint(0x4a3a4a, 'wood'),
+    ac: paint(0xff7a2a, 'satin', 0.5), bd: paint(0x2b2438, 'satin'),
   },
   /** Snow under the wheels, above the last meadows. */
   trail(track, s) {
@@ -38,7 +38,7 @@ const part: Part = {
   /** A snowball as high as a house door. */
   danger(solid) {
     const ring = (y: number, wide: number): [number, number, number][] => Array.from({ length: 9 }, (_, i) => [Math.cos((i / 9) * Math.PI * 2) * wide, 1.15 + y, Math.sin((i / 9) * Math.PI * 2) * wide]);
-    solid.loft(paint(0xf7ecf2, 'matte'), [ring(-1.1, 0.3), ring(-0.75, 0.95), ring(0, 1.22), ring(0.75, 0.95), ring(1.1, 0.3)]);
+    solid.lo(paint(0xf7ecf2, 'matte'), [ring(-1.1, 0.3), ring(-0.75, 0.95), ring(0, 1.22), ring(0.75, 0.95), ring(1.1, 0.3)]);
   },
 };
 export default part;

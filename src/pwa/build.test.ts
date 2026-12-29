@@ -140,7 +140,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const path of scene) expect([...(owners.get(path) ?? [])].sort(), path).toEqual(solid);
   expect(scene.filter((path) => core.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
   // Nothing of it stays behind in the page.
-  const insideCore = [...core].flatMap((path) => plan(files)[path].moduleIds ?? []).filter((id) => /\/src\/gl3d\//.test(id));
+  const insideCore = [...core].flatMap((path) => plan(files)[path].moduleIds ?? []).filter((id) => /\/src\/gl3d\/|@sentropic\/scene\/dist\/(bake|camera|faces|fluid|fluidMeter|geometry|hazards|loft|materials|matrix|moods|offscreen|picking|plate|quality|renderer|scaled|scene|shaders|shadows|shapes|solid|stage|stepped|stuffs|surfaces|testing|theme|turning|types)\.js/.test(id));
   expect(insideCore).toEqual([]);
 
   // The audio engine is apart, and each music in a file of its own: in no game, and not among what the page asks for by itself.

@@ -17,8 +17,8 @@ const PAPER = [0x37e0ff, 0xff4f45, 0xffe14a, 0xb8ff2e, 0xf4f4ff].map((code) => h
 function buildSteps(solid: Solid): void {
   const [block, light] = [paint(0x232a45, 'enamel'), paint(0xff4f45, 'matte', 1.5)];
   STEPS.forEach(([x, high]) => {
-    solid.box(block, [x - 1.7, 0, -1.9], [x + 1.7, high, 1.9]);
-    solid.box(light, [x - 1.7, high - 0.14, -1.94], [x + 1.7, high - 0.04, -1.9]);
+    solid.bx(block, [x - 1.7, 0, -1.9], [x + 1.7, high, 1.9]);
+    solid.bx(light, [x - 1.7, high - 0.14, -1.94], [x + 1.7, high - 0.04, -1.9]);
   });
 }
 
@@ -30,7 +30,7 @@ export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track,
   r3.still('podium', bake, (into) => {
     const solid = new Solid();
     buildSteps(solid);
-    solid.draw(into);
+    solid.dr(into);
   }, 0);
   const beside = order.includes(seat) ? order : [...order, seat];
   beside.forEach((seat, i) => {

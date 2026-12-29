@@ -382,6 +382,26 @@ it('works without a storage', () => {
   expect(new QualityMeter(null).level).toBe('high');
 });
 
+it('reads and writes the record of today, by bare store and by memory', () => {
+  const phone = device({ level: 'low', since: 1e12 - DAY, last: 32, best: 'high', falls: 2, wait: 0, held: 0 });
+  expect(phone.open().level).toBe('low');
+  const meter = new QualityMeter({ key: QUALITY_KEY, store: phone.store }, () => 1e12);
+  expect(meter.level).toBe('low');
+  meter.begin();
+  run(meter, 200, 16.7);
+  meter.end();
+  expect(Object.keys(phone.kept()!).sort()).toEqual(['best', 'falls', 'held', 'last', 'level', 'since', 'wait']);
+});
+
+it('finds no store when the page refuses it', () => {
+  vi.stubGlobal('localStorage', undefined);
+  try {
+    expect(new QualityMeter(undefined, () => 1e12).level).toBe('high');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('limits the pixels of the canvas, but never below a plain screen', () => {
   expect(pixelRatioFor(QUALITIES.high, 300, 400, 3)).toBe(2);
   expect(pixelRatioFor(QUALITIES.high, 412, 915, 3)).toBeCloseTo(1.708, 3);
