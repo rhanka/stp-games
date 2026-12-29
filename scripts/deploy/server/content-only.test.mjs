@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 
@@ -136,26 +136,38 @@ test('run.sh refuses without a cluster account and decodes the kubeconfig with o
       'for a in "$@"; do printf \' %s\' "$a"; done',
       "printf '\\nKUBECONFIG=%s\\n' \"${KUBECONFIG:-<unset>}\"",
       'if [ -n "${KUBECONFIG:-}" ] && [ -f "$KUBECONFIG" ]; then printf \'config-content:\'; cat "$KUBECONFIG"; printf \'\\n\'; fi',
+      'exit "${FAKE_NODE_EXIT:-0}"',
       '',
     ].join('\n'));
     chmodSync(join(fakeBin, 'node'), 0o755);
-    const run = secret => spawnSync('bash',
+    const run = (secret, extra = {}) => spawnSync('bash',
       ['scripts/deploy/server/run.sh', 'preproduction', 'deploy-inputs'], {
         encoding: 'utf8',
         env: { ...process.env, PATH: fakeBin + ':' + process.env.PATH,
           DEPLOY_TOOLS: '', GAMES_KUBE_CONFIG_DATA: secret,
-          RUNNER_TEMP: join(process.cwd(), root), FAKE_NODE_LOG: join(process.cwd(), log) },
+          RUNNER_TEMP: join(process.cwd(), root), FAKE_NODE_LOG: join(process.cwd(), log),
+          ...extra },
       });
+    const kubeDirs = () => [...readFileSync(log, 'utf8')
+      .matchAll(/^KUBECONFIG=(.*)$/gm)].map(match => dirname(match[1]));
 
     const empty = run('');
     assert.equal(empty.status, 1);
     assert.ok(empty.stderr.includes('needs a cluster account'), empty.stderr);
 
-    const configured = run(Buffer.from('fake-kubeconfig').toString('base64'));
+    const secret = Buffer.from('fake-kubeconfig').toString('base64');
+    const configured = run(secret);
     assert.equal(configured.status, 0, configured.stderr);
     const seen = readFileSync(log, 'utf8');
     assert.ok(seen.includes('scripts/deploy/server/release.mjs preproduction deploy-inputs'));
     assert.ok(seen.includes('config-content:fake-kubeconfig'));
+    assert.equal(kubeDirs().length, 1);
+    assert.ok(!existsSync(kubeDirs()[0]), 'kubeconfig directory removed on success');
+
+    const failed = run(secret, { FAKE_NODE_EXIT: '7' });
+    assert.equal(failed.status, 7, 'run.sh keeps the node exit code');
+    assert.equal(kubeDirs().length, 2);
+    assert.ok(!existsSync(kubeDirs()[1]), 'kubeconfig directory removed on failure');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
