@@ -62,11 +62,11 @@ export interface Mixer {
   duck(at: number, share: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
-  /** Connects an externally managed voice to the effects volume, compressor and ceiling. */
-  connectEffect(source: AudioNode): void;
-  /** Silence, `seconds` from now. No sound, source or gate is left behind, also when the clock of the context has already stopped. */
+  /** Returns a function that detaches just this route. Another call with the same node returns the same one. The caller owns the source, silences it and counts its voices. */
+  connectEffect(source: AudioNode): () => void;
+  /** Fades our voices in `seconds`, or drops them if the clock has stopped. External routes stay. */
   hush(seconds: number): void;
-  /** Sounds that play or wait to play. */
+  /** Engine sounds that play or wait to play. */
   readonly voices: number;
 }
 
@@ -106,6 +106,9 @@ export function createMixer(context: BaseAudioContext): Mixer {
   const ducked = bus(compressor);
   const musicVolume = bus(ducked);
   const effectsVolume = bus(compressor);
+
+  /** What detaches each external node. Weak: a caller may drop a node without detaching it. */
+  const routes = new WeakMap<AudioNode, () => void>();
 
   /** Down in a few milliseconds, then up again: at 95 % after three times `back`. */
   const dip = ({ gain }: GainNode, at: number, share: number, back: number) => {
@@ -276,7 +279,27 @@ export function createMixer(context: BaseAudioContext): Mixer {
       effectsVolume.gain.setTargetAtTime(effectsLevel, now, 0.02);
     },
     connectEffect(source) {
+      if (source.context !== context) throw new DOMException('The effect belongs to another audio context.', 'InvalidAccessError');
+      if (context.state === 'closed') throw new DOMException('The audio context is closed.', 'InvalidStateError');
+      // Also for a known node: its owner may have disconnected all outputs. Web Audio ignores a second connection.
       source.connect(effectsVolume);
+      const existing = routes.get(source);
+      if (existing) return existing;
+
+      const detach = () => {
+        if (routes.get(source) !== detach) return; // done already, and the caller may have connected it again since
+        routes.delete(source);
+        source.removeEventListener('ended', detach);
+        try {
+          source.disconnect(effectsVolume);
+        } catch (error) {
+          // The owner may already have disconnected all outputs. By name: a context of another window has its own class of errors.
+          if ((error as Error).name !== 'InvalidAccessError') throw error;
+        }
+      };
+      routes.set(source, detach);
+      source.addEventListener('ended', detach);
+      return detach;
     },
     hush(seconds) {
       for (const take of [...takes]) take.fade(context.currentTime, seconds);

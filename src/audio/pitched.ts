@@ -96,7 +96,7 @@ function createRoom(context: BaseAudioContext) {
   return room;
 }
 
-export function createPitchedEffects(context: BaseAudioContext, connectEffect: (source: AudioNode) => void) {
+export function createPitchedEffects(context: BaseAudioContext, connectEffect: (source: AudioNode) => () => void) {
   const samplePath = (tier: SampleTier, directory: string, root: number) =>
     `instrument-samples/${directory}/${tier}/${root}.${tier === 'rich' ? 'flac' : 'mp3'}`;
   const fallback = new Map<PitchedEffect, AudioBuffer>();
@@ -108,6 +108,9 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
   let output: GainNode | undefined;
   let room: ConvolverNode | undefined;
   let electric: { input: GainNode; output: GainNode } | undefined;
+  let detachOutput: (() => void) | undefined;
+  let detachRoom: (() => void) | undefined;
+  let detachElectric: (() => void) | undefined;
   let muted = false;
 
   const route = (effect: PitchedEffect) => {
@@ -116,7 +119,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
         const ampOutput = context.createGain();
         ampOutput.gain.value = 0.15;
         electric = { input: connectGuitarAmp(context, ampOutput), output: ampOutput };
-        connectEffect(ampOutput);
+        detachElectric = connectEffect(ampOutput);
       }
       return electric.input;
     }
@@ -124,8 +127,8 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       output = context.createGain();
       room = createRoom(context);
       output.connect(room);
-      connectEffect(output);
-      connectEffect(room);
+      detachOutput = connectEffect(output);
+      detachRoom = connectEffect(room);
     }
     return output;
   };
@@ -169,15 +172,22 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
     gain.gain.setTargetAtTime(0, now, timeConstant);
   };
 
+  /** Retires the shared outputs: detaches their routes first, then takes them out of the graph. They never fire `ended`. */
+  const dropOutputs = () => {
+    detachOutput?.();
+    detachRoom?.();
+    detachElectric?.();
+    detachOutput = detachRoom = detachElectric = undefined;
+    output?.disconnect();
+    room?.disconnect();
+    output = room = undefined;
+    electric?.output.disconnect();
+    electric = undefined;
+  };
+
   const stop = (cut = false) => {
     cut ||= context.state !== 'running';
-    if (cut) {
-      output?.disconnect();
-      room?.disconnect();
-      output = room = undefined;
-      electric?.output.disconnect();
-      electric = undefined;
-    }
+    if (cut) dropOutputs();
     for (const [source, { gain }] of voices) {
       const now = context.currentTime;
       if (!cut) fadeOut(gain, now, FADE / 4);
@@ -199,6 +209,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       loading.clear();
       samples.clear();
       fallback.clear();
+      dropOutputs();
     },
     get voices() { return voices.size; },
     setMuted(silent: boolean) {

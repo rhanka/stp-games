@@ -50,19 +50,24 @@ const silence = (): Stereo => [new Float32Array(BLOCK), new Float32Array(BLOCK)]
 /** What a source gives before its start and after its end. Never written to. */
 const NOTHING = silence();
 
-class Node {
+class Node extends EventTarget {
   readonly inputs = new Set<Node>();
   private outputs = new Set<Node>();
   private done = -1;
   private last: Stereo = silence();
-  constructor(readonly context: TestContext) {}
+  constructor(readonly context: TestContext) { super(); }
   /** True for a node that gives silence for silence. */
   protected get skips() { return true; }
   connect(to: Node) {
     to.inputs.add(this);
     this.outputs.add(to);
   }
-  disconnect() {
+  disconnect(destination?: Node) {
+    if (destination) {
+      if (!this.outputs.delete(destination)) throw new DOMException('No such connection.', 'InvalidAccessError');
+      destination.inputs.delete(this);
+      return;
+    }
     for (const to of this.outputs) to.inputs.delete(this);
     this.outputs.clear();
   }
@@ -248,6 +253,7 @@ export class TestContext {
         if (Math.min(source.endsAt) > this.currentTime) continue;
         this.sources.delete(source);
         source.onended?.();
+        source.dispatchEvent(new Event('ended'));
       }
       this.busiest = Math.max(this.busiest, heard);
     }

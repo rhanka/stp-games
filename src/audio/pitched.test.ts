@@ -9,6 +9,30 @@ const fast = { type: 'wifi', effectiveType: '4g', saveData: false };
 const cellular = { ...fast, type: 'cellular' };
 const unreported = { effectiveType: '4g', saveData: false };
 
+/** The fake context has no convolver, filters or `detune`, and its `connect` does not chain: stand gains in for the amp. */
+function withAmp({ audio, context }: ReturnType<typeof createTestAudio>) {
+  audio.createConvolver = () => audio.createGain() as unknown as ConvolverNode;
+  const chainable = <T,>(node: T): T => {
+    const fake = node as { connect: (to: unknown) => unknown };
+    const connect = fake.connect.bind(fake);
+    fake.connect = (to: unknown) => { connect(to); return to; };
+    return node;
+  };
+  const waveShaper = context.createWaveShaper.bind(context);
+  audio.createWaveShaper = () => chainable(waveShaper()) as unknown as WaveShaperNode;
+  audio.createBiquadFilter = () => Object.assign(chainable(audio.createGain()), {
+    type: 'lowpass', frequency: { value: 0 }, Q: { value: 0 },
+  }) as unknown as BiquadFilterNode;
+  const bufferSource = context.createBufferSource.bind(context);
+  audio.createBufferSource = () => Object.assign(bufferSource(), {
+    detune: { setValueCurveAtTime: () => {} },
+  }) as unknown as AudioBufferSourceNode;
+  return { audio, context };
+}
+
+const KINDS = ['piano-note', 'guitar-note', 'electric-guitar-note'] as const;
+const pitchOf = (kind: (typeof KINDS)[number]) => kind === 'piano-note' ? 64 : 55;
+
 it.each([
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: fast }, tier: 'rich', file: '60.flac', count: 16 },
   { device: { hardwareConcurrency: 8, deviceMemory: 8, connection: { ...fast, type: 'ethernet' } }, tier: 'rich', file: '60.flac', count: 16 },
@@ -37,7 +61,7 @@ it.each([
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: desktop === true && query === '(hover: hover) and (pointer: fine)' }));
   vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
   vi.stubGlobal('fetch', fetchSample);
-  const effects = createPitchedEffects(audio, () => {});
+  const effects = createPitchedEffects(audio, () => () => {});
 
   effects.strike('piano-note', 60, 0);
   expect(fetchSample).not.toHaveBeenCalled();
@@ -80,7 +104,7 @@ it('cancels pending downloads and discards a decode that finishes after disposal
   vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
   vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
   vi.stubGlobal('fetch', fetchSample);
-  const effects = createPitchedEffects(audio, () => {});
+  const effects = createPitchedEffects(audio, () => () => {});
   const old = effects.prepare('piano-note');
   await vi.waitFor(() => expect(decode).toHaveBeenCalledTimes(1));
   effects.unload();
@@ -140,7 +164,7 @@ it.each([
   vi.stubGlobal('fetch', fetchSample);
   vi.stubGlobal('navigator', device);
   vi.stubGlobal('document', { baseURI: 'https://example.test/arcade/' });
-  const effects = createPitchedEffects(audio, () => {});
+  const effects = createPitchedEffects(audio, () => () => {});
   expect(fetchSample).not.toHaveBeenCalled();
 
   await effects.prepare('electric-guitar-note');
@@ -149,4 +173,116 @@ it.each([
   expect(paths.every((path) => path.startsWith(`/arcade/instrument-samples/geoffs-guitar-di/${tier}/`) && path.endsWith(`.${format}`))).toBe(true);
   expect(paths[0]).toMatch(`/40.${format}`);
   expect(paths.at(-1)).toMatch(`/72.${format}`);
+});
+
+it('hears piano and guitar notes again after a pause and a cut, and nothing while paused', () => {
+  const { audio, context } = withAmp(createTestAudio());
+  const engine = createEngine(audio);
+  const note = (kind: (typeof KINDS)[number]) => {
+    engine.effect(kind, 0, pitchOf(kind));
+    return measure(context.run(0.3)[0]).peak;
+  };
+  for (const kind of KINDS) expect(note(kind), kind).toBeGreaterThan(0.1);
+
+  engine.pause();
+  context.run(0.5);
+  expect(measure(context.run(0.2)[0]).peak).toBe(0);
+  engine.play();
+  for (const kind of KINDS) expect(note(kind), kind).toBeGreaterThan(0.1);
+
+  engine.pause(true);
+  expect(measure(context.run(0.2)[0]).peak).toBe(0);
+  engine.play();
+  for (const kind of KINDS) expect(note(kind), kind).toBeGreaterThan(0.1);
+  engine.note?.('piano-note', 64);
+  expect(measure(context.run(0.3)[0]).peak).toBeGreaterThan(0.1);
+});
+
+it('leaves no route behind after 200 notes, nor after releaseInstrument', () => {
+  const { audio, context } = withAmp(createTestAudio());
+  const engine = createEngine(audio);
+  const bare = context.nodes;
+  for (const kind of KINDS) engine.effect(kind, 0, pitchOf(kind));
+  context.run(6, true);
+  const shared = context.nodes;
+  expect(shared).toBeGreaterThan(bare);
+  expect(context.sources.size).toBe(0);
+
+  for (let i = 0; i < 200; i++) {
+    const kind = KINDS[i % KINDS.length];
+    engine.effect(kind, 0, pitchOf(kind));
+    if (i % 8 === 7) context.run(0.05);
+  }
+  context.run(6, true);
+  expect(engine.voices).toBe(0);
+  expect(context.sources.size).toBe(0);
+  expect(context.nodes).toBe(shared);
+
+  engine.releaseInstrument?.();
+  expect(context.nodes).toBe(bare);
+  engine.effect('piano-note', 0, 64);
+  expect(measure(context.run(0.3)[0]).peak).toBeGreaterThan(0.1);
+  context.run(6, true);
+  engine.releaseInstrument?.();
+  expect(context.nodes).toBe(bare);
+});
+
+it('makes a second engine on the same context play, once the first instrument is released', () => {
+  const { audio, context } = withAmp(createTestAudio());
+  const first = createEngine(audio);
+  const bare = context.nodes;
+  first.effect('piano-note', 0, 64);
+  expect(measure(context.run(0.3)[0]).peak).toBeGreaterThan(0.1);
+  context.run(6, true);
+  first.releaseInstrument?.();
+  expect(context.nodes).toBe(bare);
+
+  const second = createEngine(audio);
+  const twoEngines = context.nodes;
+  expect(twoEngines).toBeGreaterThan(bare);
+  for (const kind of KINDS) {
+    second.effect(kind, 0, pitchOf(kind));
+    const peak = measure(context.run(0.3)[0]).peak;
+    expect(peak, kind).toBeGreaterThan(0.1);
+    expect(peak, kind).toBeLessThanOrEqual(CEILING + 1e-6);
+  }
+  context.run(6, true);
+  expect(context.sources.size).toBe(0);
+  second.releaseInstrument?.();
+  expect(context.nodes).toBe(twoEngines);
+});
+
+it('detaches each shared output it drops, on a cut and on unload, and makes none per note', () => {
+  const { audio, context } = withAmp(createTestAudio());
+  const sink = audio.createGain();
+  const routes = new Map<AudioNode, () => void>();
+  const connectEffect = (source: AudioNode) => {
+    source.connect(sink);
+    const detach = () => {
+      if (routes.get(source) !== detach) return;
+      routes.delete(source);
+      try { source.disconnect(sink); } catch { /* already disconnected */ }
+    };
+    routes.set(source, detach);
+    return detach;
+  };
+  const effects = createPitchedEffects(audio, connectEffect);
+  effects.strike('piano-note', 60, 0);
+  effects.strike('guitar-note', 55, 0);
+  expect(routes.size).toBe(2);
+  effects.strike('electric-guitar-note', 55, 0);
+  expect(routes.size).toBe(3);
+  for (let i = 0; i < 200; i++) effects.strike('piano-note', 60, 0);
+  expect(routes.size).toBe(3);
+
+  effects.stop(true);
+  expect(routes.size).toBe(0);
+  effects.strike('piano-note', 60, 0);
+  expect(routes.size).toBe(2);
+  effects.unload();
+  expect(routes.size).toBe(0);
+  effects.strike('guitar-note', 55, 0);
+  effects.strike('electric-guitar-note', 55, 0);
+  expect(routes.size).toBe(3);
+  context.run(6, true);
 });

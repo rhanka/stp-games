@@ -48,9 +48,15 @@ export interface Engine<Name extends string = string, Id extends string = string
   hold(name: Long, level: number, rate?: number): void;
   /** From 0 to 1 each. */
   setVolumes(music: number, effects: number): void;
-  /** Connects an externally managed voice to the effects mix. */
-  connectEffect(source: AudioNode): void;
-  /** Sounds that play or wait to play. */
+  /**
+   * Routes a node from this context through the effects volume, compressor and ceiling.
+   * The caller owns the node and silences it: `pause`, `open`, `end` and `close` leave its route in place.
+   * The route lasts until the returned function is called, the source fires `ended`, or the context closes.
+   * Another call with the same node connects it again if its owner disconnected it, and returns the same function.
+   * Connect a one-shot source before its `start`, not to miss its `ended`. Detach a shared output when retiring it: it never fires one.
+   */
+  connectEffect(source: AudioNode): () => void;
+  /** Engine sounds that play or wait to play. External nodes are counted by their owner. */
   readonly voices: number;
 }
 
