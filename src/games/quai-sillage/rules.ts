@@ -17,11 +17,13 @@ const PUSH_SPEED = 4.2;
 const CATCH_UP_BEHIND = 0.03;
 
 export type Niveau = "facile" | "moyen" | "difficile";
-/** Rival pace by level, fastest first: one fast, one middle and one slow rival, clearly apart. Only
- *  this pace changes with the level; the player's grip, the bends and every rule stay the same. */
+/** Rival pace by level. Only this pace (and its form spread below) changes with the level; the
+ *  player's grip, the bends and every rule stay the same. At facile the middle starter is a slow
+ *  company car and the form is wide, so a weak driver can win some races while an average driver
+ *  still loses many. */
 const PACES: Record<Niveau, readonly [number, number, number]> = {
-  facile: [0.955, 0.85, 0.75],
-  moyen: [1.005, 0.955, 0.905],
+  facile: [0.84, 0.58, 0.80],
+  moyen: [1.01, 0.93, 0.88],
   difficile: [1.06, 1.02, 0.98],
 };
 
@@ -37,6 +39,7 @@ export interface Rival extends Car {
   laneTarget: number;
   home: number;
   braking: boolean;
+  brakeHold: number;
   pace: number;
   mistake: number;
   lapse: number;
@@ -57,6 +60,8 @@ export interface Race {
   impact: number;
   shift: number;
   cornerSlide: number;
+  bendLoss: number;
+  bendLossRate: number;
   lapStarted: number;
 }
 
@@ -65,19 +70,20 @@ const car = (s: number, lane: number): Car => ({ s, lane, lateral: 0, speed: 0, 
 export function createRace(random = () => 0.5, niveau: Niveau = "moyen"): Race {
   const level = Object.hasOwn(PACES, niveau) ? niveau : "moyen";
   const [fast, middle, slow] = PACES[level];
-  // Each rival draws a form for the race, within 8 % around its pace, so the same driver meets a
-  // stronger or weaker field from one race to the next without any waiting or staged lapse.
-  const form = (pace: number) => pace * (0.92 + random() * 0.16);
+  // Each rival draws a form for the race around its pace (within 7.5 %, or 40 % at facile), so the
+  // same driver meets a stronger or weaker field from one race to the next without any waiting.
+  const spread = level === "facile" ? 0.4 : 0.075;
+  const form = (pace: number) => pace * (1 - spread + random() * 2 * spread);
   return {
     level,
     player: car(0, 1.75),
     rivals: [
-      { ...car(11, -3.55), laneTarget: -3.55, home: -3.55, pace: form(fast), mistake: 8 + random() * 6, lapse: 0, braking: false },
-      { ...car(5.5, 3.55), laneTarget: 3.55, home: 3.55, pace: form(middle), mistake: 15 + random() * 7, lapse: 0, braking: false },
-      { ...car(-5.5, -3.55), laneTarget: -3.55, home: -3.55, pace: form(slow), mistake: 5 + random() * 8, lapse: 0, braking: false },
+      { ...car(11, -3.55), laneTarget: -3.55, home: -3.55, pace: form(fast), mistake: 8 + random() * 6, lapse: 0, braking: false, brakeHold: 0 },
+      { ...car(5.5, 3.55), laneTarget: 3.55, home: 3.55, pace: form(middle), mistake: 15 + random() * 7, lapse: 0, braking: false, brakeHold: 0 },
+      { ...car(-5.5, -3.55), laneTarget: -3.55, home: -3.55, pace: form(slow), mistake: 5 + random() * 8, lapse: 0, braking: false, brakeHold: 0 },
     ],
     time: -START, nitrous: 0.7, boosting: false, drafting: false, brakingCleanly: false,
-    slide: 0, impact: 0, shift: 0, cornerSlide: 0, lapStarted: -START,
+    slide: 0, impact: 0, shift: 0, cornerSlide: 0, bendLoss: 0, bendLossRate: 0, lapStarted: -START,
   };
 }
 
@@ -161,7 +167,9 @@ function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
   // A free rival far from a bend rolls off gently without ever lighting its brakes, mistake
   // included: nobody behind it sees brake lights for nothing on a straight.
   const calm = !following && metresToBend(rival.s) > 110;
-  rival.braking = !calm && target < rival.speed - 0.8;
+  // A brake light stays on at least 0.15 s once lit, so one-frame flashes never show.
+  rival.brakeHold = !calm && target < rival.speed - 0.8 ? 0.15 : Math.max(0, rival.brakeHold - dt);
+  rival.braking = rival.brakeHold > 0;
   rival.speed += clamp((target - rival.speed) * 3.5, following ? (closeAhead < 8 ? -55 : -26) : calm ? -4 : -13.3, 8.0 - 0.078 * rival.speed) * dt;
   rival.speed = clamp(rival.speed, 0, BOOST_SPEED);
   const line = rival.laneTarget;
@@ -242,15 +250,23 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   // the bigger loss.
   if (understeer > 5 && race.cornerSlide === 0) {
     const loss = clamp(1 - (understeer - 5) * 0.055, 0.6, 0.98);
-    player.speed *= loss;
+    // The entry loss is capped at 16 m/s and spread over about 0.3 s, so the car is
+    // seen to slow down instead of dropping its speed in a single frame.
+    race.bendLoss += player.speed - Math.max(player.speed * loss, player.speed - 16);
+    race.bendLossRate = race.bendLoss / 0.3;
     race.cornerSlide = 4.6 * (1 - loss) / 0.4;
   }
   else race.cornerSlide = Math.max(0, race.cornerSlide - dt);
+  if (race.bendLoss > 0) {
+    const shed = Math.min(race.bendLoss, race.bendLossRate * dt);
+    race.bendLoss -= shed;
+    player.speed = Math.max(0, player.speed - shed);
+  }
   race.slide = clamp((load - (GRIP - 4)) / 26 + race.cornerSlide * 0.34, 0, 1);
   // Scrubbing along the wall: while the tyres are still sliding in the bend, speed keeps bleeding
   // away, so a bend entered far too hot costs time all through the bend, not only at the entry cut.
   if (race.cornerSlide > 0 && turn > 0) {
-    player.speed = Math.max(0, player.speed - clamp(race.cornerSlide * 1.8, 0, 6.5) * dt);
+    player.speed = Math.max(Math.min(player.speed, 11), Math.max(0, player.speed - clamp(race.cornerSlide * 1.8, 0, 6.5) * dt));
   }
   race.drafting = player.speed > 23 && rivals.some((rival) => {
     const gap = rival.s - player.s;
@@ -290,10 +306,10 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   race.impact = Math.max(0, race.impact - dt);
   if (Math.abs(player.lane) > EDGE) {
     if (race.impact === 0 && Math.abs(player.lateral) > 1) {
-      player.speed *= 0.83;
+      player.speed = Math.max(Math.min(player.speed, 11), player.speed * 0.83);
       race.impact = 0.35;
     }
-    player.speed = Math.max(0, player.speed - (9 + race.slide * 5) * dt);
+    player.speed = Math.max(Math.min(player.speed, 11), Math.max(0, player.speed - (9 + race.slide * 5) * dt));
     player.lane = clamp(player.lane, -EDGE, EDGE);
     player.lateral = 0;
   }
