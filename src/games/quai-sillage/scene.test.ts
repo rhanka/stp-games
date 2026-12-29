@@ -1,7 +1,10 @@
 import { expect, it, vi } from "vitest";
+import { QUALITIES } from "../../gl3d/quality";
+import { LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from "../../gl3d/shaders";
 import { createRecordingRenderer3D } from "../../gl3d/testing";
 import { createRace } from "./rules";
 import { chase, qualityTier } from "./scene";
+import { raceShaders } from "./shaders";
 import { LENGTH } from "./track";
 
 it("selects a tier from the shared performance meter or the start option", () => {
@@ -86,4 +89,43 @@ it("draws the grid with built-in cars while downloads are pending and blends in 
   race.rivals.forEach((car, index) => { car.s = 40 + index * 7; });
   frame();
   expect(rival.best).toHaveBeenLastCalledWith(0);
+});
+
+it("changes the text at every replacement it makes, in the plain program and in the lit one", () => {
+  // One marker of its own from each replacement of raceShaders: if a replacement stops finding its text, its marker is missing.
+  const [plainVertex, plainFragment] = raceShaders(PLAIN_VERTEX, PLAIN_FRAGMENT);
+  expect([plainVertex, plainFragment]).not.toEqual([PLAIN_VERTEX, PLAIN_FRAGMENT]);
+  for (const marker of [
+    "flat out float vModelMix;",
+    "out vec2 vModelUv; flat out float vMapped; flat out float vBrake;",
+    "vModelMix = effect - 3.0 * brakeOn;",
+    "vBrake = brake; gl_Position",
+    "vModelUv = within.xy;",
+    "vMapped = within.w < -0.5 ? 1.0 : 0.0;",
+  ]) expect(plainVertex, marker).toContain(marker);
+  for (const marker of [
+    "bool showModel()",
+    "if (!showModel()) discard;",
+    "in vec2 vModelUv;",
+    "flat in float vMapped;",
+    "uniform sampler2D modelAtlas;",
+    "vec4 texel = vMapped > 0.5 ? texture(modelAtlas, vModelUv) : vec4(1.0);",
+    "(vColor.rgb * texel.rgb * (1.0 + 0.35 * (vBrake + 1.0 - texel.a)))",
+  ]) expect(plainFragment, marker).toContain(marker);
+
+  const lit = litFragment(QUALITIES.high);
+  const [litVertex, litText] = raceShaders(LIT_VERTEX, lit);
+  expect([litVertex, litText]).not.toEqual([LIT_VERTEX, lit]);
+  for (const marker of [
+    "flat out float vModelMix;",
+    "vModelMix = effect - 3.0 * brakeOn;",
+    "vOwn.z += brake; gl_Position",
+    "if (within.w < -0.5) vGrain.y = -1.0;",
+  ]) expect(litVertex, marker).toContain(marker);
+  for (const marker of [
+    "bool showModel()",
+    "uniform sampler2D modelAtlas;\nuniform vec4 eye;",
+    "vec4 texel = vGrain.y < 0.0 ? texture(modelAtlas, vLocal.xy) : vec4(1.0);",
+    "rgb += (vGrain.y < 0.0 ? base : vColor.rgb) * vOwn.z + base * 3.0 * (1.0 - texel.a);",
+  ]) expect(litText, marker).toContain(marker);
 });
