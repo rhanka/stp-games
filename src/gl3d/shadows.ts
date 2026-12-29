@@ -166,27 +166,27 @@ export class Maps {
   static readonly SHADOW_UNIT = 1;
   static readonly HEIGHT_UNIT = 2;
   readonly fit = createFit();
-  private readonly gl: WebGL2RenderingContext;
-  private readonly undo: (() => void)[] = [];
-  private readonly shadow: { program: WebGLProgram; at: Uniforms; frame: WebGLFramebuffer };
-  private readonly height: { program: WebGLProgram; at: Uniforms; frame: WebGLFramebuffer };
-  private readonly heights: WebGLTexture;
-  private drawn: number[] = [];
+  #gl: WebGL2RenderingContext;
+  #undo: (() => void)[] = [];
+  #shadow: { program: WebGLProgram; at: Uniforms; frame: WebGLFramebuffer };
+  #height: { program: WebGLProgram; at: Uniforms; frame: WebGLFramebuffer };
+  #heights: WebGLTexture;
+  #drawn: number[] = [];
   /** Both maps with the scenery alone, when things move in it. */
-  private base: { shadow: WebGLFramebuffer; height: WebGLFramebuffer } | null = null;
+  #base: { shadow: WebGLFramebuffer; height: WebGLFramebuffer } | null = null;
 
   /** Throws when the device refuses a program or a framebuffer, and then leaves nothing behind. */
   constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl;
+    this.#gl = gl;
     try {
-      const depths = this.texture(Maps.SHADOW_UNIT, gl.DEPTH_COMPONENT24, SHADOW_SIZE, 1, gl.LINEAR);
+      const depths = this.#texture(Maps.SHADOW_UNIT, gl.DEPTH_COMPONENT24, SHADOW_SIZE, 1, gl.LINEAR);
       gl.activeTexture(gl.TEXTURE0 + Maps.SHADOW_UNIT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
       gl.activeTexture(gl.TEXTURE0);
-      this.shadow = { ...this.program(SHADOW_VERTEX, SHADOW_FRAGMENT), frame: this.frame(gl.DEPTH_ATTACHMENT, depths) };
-      this.heights = this.texture(Maps.HEIGHT_UNIT, gl.R8, HEIGHT_SIZE, Math.log2(HEIGHT_SIZE) + 1, gl.LINEAR_MIPMAP_LINEAR);
-      this.height = { ...this.program(HEIGHT_VERTEX, HEIGHT_FRAGMENT), frame: this.frame(gl.COLOR_ATTACHMENT0, this.heights) };
+      this.#shadow = { ...this.#program(SHADOW_VERTEX, SHADOW_FRAGMENT), frame: this.#frame(gl.DEPTH_ATTACHMENT, depths) };
+      this.#heights = this.#texture(Maps.HEIGHT_UNIT, gl.R8, HEIGHT_SIZE, Math.log2(HEIGHT_SIZE) + 1, gl.LINEAR_MIPMAP_LINEAR);
+      this.#height = { ...this.#program(HEIGHT_VERTEX, HEIGHT_FRAGMENT), frame: this.#frame(gl.COLOR_ATTACHMENT0, this.#heights) };
     } catch (error) {
       this.dispose();
       throw error;
@@ -194,7 +194,7 @@ export class Maps {
   }
 
   dispose() {
-    for (const undo of this.undo.splice(0)) undo();
+    for (const undo of this.#undo.splice(0)) undo();
   }
 
   /** Metres of one point of the maps. */
@@ -212,20 +212,20 @@ export class Maps {
    * only the movers have changed. Returns whether it drew: the framebuffer and the viewport are then to be set again.
    */
   update(stage: Box3, light: Vec3, change: number, layered: boolean, draw: (part: Part) => void): boolean {
-    const { gl, fit, shadow, height } = this;
+    const { fit } = this, gl = this.#gl, shadow = this.#shadow, height = this.#height;
     fitMaps(fit, stage, light);
     const numbers = numbersOf(fit);
-    const same = numbers.length === this.drawn.length && numbers.every((value, i) => value === this.drawn[i]);
+    const same = numbers.length === this.#drawn.length && numbers.every((value, i) => value === this.#drawn[i]);
     if (same && change === NOTHING) return false;
-    this.drawn = numbers;
-    const kept = same && change === MOVERS && this.base !== null;
-    if (layered) this.base ??= {
-      shadow: this.frame(gl.DEPTH_ATTACHMENT, null, this.store(gl.DEPTH_COMPONENT24, SHADOW_SIZE)),
-      height: this.frame(gl.COLOR_ATTACHMENT0, null, this.store(gl.R8, HEIGHT_SIZE)),
+    this.#drawn = numbers;
+    const kept = same && change === MOVERS && this.#base !== null;
+    if (layered) this.#base ??= {
+      shadow: this.#frame(gl.DEPTH_ATTACHMENT, null, this.#store(gl.DEPTH_COMPONENT24, SHADOW_SIZE)),
+      height: this.#frame(gl.COLOR_ATTACHMENT0, null, this.#store(gl.R8, HEIGHT_SIZE)),
     };
-    const { base } = this;
+    const base = this.#base;
     const fill = (map: typeof shadow, scenery: WebGLFramebuffer, size: number, what: GLenum) => {
-      this.setFit(map);
+      this.#setFit(map);
       const put = (frame: WebGLFramebuffer, part: Part) => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
         gl.viewport(0, 0, size, size);
@@ -259,14 +259,14 @@ export class Maps {
     gl.blendEquation(gl.FUNC_ADD);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0 + Maps.HEIGHT_UNIT);
-    gl.bindTexture(gl.TEXTURE_2D, this.heights);
+    gl.bindTexture(gl.TEXTURE_2D, this.#heights);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
     return true;
   }
 
-  private setFit({ program, at }: { program: WebGLProgram; at: Uniforms }) {
-    const { gl, fit: { axes, shadowFrom, shadowScale, heightFrom, heightSide, low, range } } = this;
+  #setFit({ program, at }: { program: WebGLProgram; at: Uniforms }) {
+    const { fit: { axes, shadowFrom, shadowScale, heightFrom, heightSide, low, range } } = this, gl = this.#gl;
     gl.useProgram(program);
     gl.uniformMatrix3fv(at.lightAxes, false, axes);
     gl.uniform3f(at.shadowFrom, shadowFrom[0], shadowFrom[1], shadowFrom[2]);
@@ -275,17 +275,17 @@ export class Maps {
     gl.uniform1f(at.heightRange, range);
   }
 
-  private program(vertex: string, fragment: string) {
-    const { gl } = this;
+  #program(vertex: string, fragment: string) {
+    const gl = this.#gl;
     const program = link(gl, vertex, fragment);
-    this.undo.push(() => gl.deleteProgram(program));
+    this.#undo.push(() => gl.deleteProgram(program));
     return { program, at: Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) };
   }
 
-  private store(format: GLenum, size: number): WebGLRenderbuffer {
-    const { gl } = this;
+  #store(format: GLenum, size: number): WebGLRenderbuffer {
+    const gl = this.#gl;
     const store = gl.createRenderbuffer();
-    this.undo.push(() => gl.deleteRenderbuffer(store));
+    this.#undo.push(() => gl.deleteRenderbuffer(store));
     gl.bindRenderbuffer(gl.RENDERBUFFER, store);
     gl.renderbufferStorage(gl.RENDERBUFFER, format, size, size);
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
@@ -293,10 +293,10 @@ export class Maps {
   }
 
   /** Stays bound to its own unit. */
-  private texture(unitNumber: number, format: GLenum, size: number, levels: number, small: GLenum): WebGLTexture {
-    const { gl } = this;
+  #texture(unitNumber: number, format: GLenum, size: number, levels: number, small: GLenum): WebGLTexture {
+    const gl = this.#gl;
     const texture = gl.createTexture();
-    this.undo.push(() => gl.deleteTexture(texture));
+    this.#undo.push(() => gl.deleteTexture(texture));
     gl.activeTexture(gl.TEXTURE0 + unitNumber);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texStorage2D(gl.TEXTURE_2D, levels, format, size, size);
@@ -308,10 +308,10 @@ export class Maps {
     return texture;
   }
 
-  private frame(attachment: GLenum, texture: WebGLTexture | null, store: WebGLRenderbuffer | null = null): WebGLFramebuffer {
-    const { gl } = this;
+  #frame(attachment: GLenum, texture: WebGLTexture | null, store: WebGLRenderbuffer | null = null): WebGLFramebuffer {
+    const gl = this.#gl;
     const frame = gl.createFramebuffer();
-    this.undo.push(() => gl.deleteFramebuffer(frame));
+    this.#undo.push(() => gl.deleteFramebuffer(frame));
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     if (store) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, store);
     else gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, texture, 0);

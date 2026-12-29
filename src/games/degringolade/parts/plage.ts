@@ -32,9 +32,9 @@ const part: Part = {
     lessons: { route: 0.02, virage: 0.105, cube: 0.36 },
   },
   ink: {
-    road: paint(0x646b78, 'felt'), rough: paint(0xeed8a8, 'felt'), line: paint(0xffffff, 'matte', 0.15), dash: paint(0xffffff, 'matte', 0.1),
-    kerbs: [paint(0xe0402e, 'satin'), paint(0xf8f4ea, 'satin')], wall: paint(0x1f6f96), rail: paint(0xf8f4ea, 'satin'), under: paint(0x4f4336, 'wood'),
-    accent: paint(0xff3f2a, 'satin', 0.35), board: paint(0x14263a, 'satin'),
+    rd: paint(0x646b78, 'felt'), rg: paint(0xeed8a8, 'felt'), ln: paint(0xffffff, 'matte', 0.15), ds: paint(0xffffff, 'matte', 0.1),
+    kb: [paint(0xe0402e, 'satin'), paint(0xf8f4ea, 'satin')], wl: paint(0x1f6f96), rl: paint(0xf8f4ea, 'satin'), un: paint(0x4f4336, 'wood'),
+    ac: paint(0xff3f2a, 'satin', 0.35), bd: paint(0x14263a, 'satin'),
   },
   trail(track, s, d) {
     const at = wrap(track, s);
@@ -45,12 +45,12 @@ const part: Part = {
   danger(solid) {
     const [hull, white, dark] = [paint(0xe0402e, 'enamel'), paint(0xf8f4ea, 'enamel'), paint(0x171c26, 'rubber')];
     const ring = (z: number, wide: number, low: number): [number, number, number][] => [[-wide, 1.75, z], [wide, 1.75, z], [wide * 0.45, low, z], [-wide * 0.45, low, z]];
-    solid.loft(hull, [ring(-2.1, 0.2, 1.3), ring(-1, 1, 0.75), ring(1.7, 1.15, 0.7)]);
-    solid.loft(white, [[-1.35, 1.75], [1.75, 1.75]].map(([z, y]) => [[-0.75, y, z], [0.75, y, z], [0.75, y + 0.16, z], [-0.75, y + 0.16, z]]));
-    solid.box(white, [-0.6, 1.9, -0.1], [0.6, 2.6, 1]);
-    for (const x of [-1.15, 1.15]) solid.loft(dark, [-0.12, 0.12].map((out) => Array.from({ length: 8 }, (_, i): [number, number, number] => [x + out, 0.42 + Math.cos((i / 8) * Math.PI * 2) * 0.42, 0.5 + Math.sin((i / 8) * Math.PI * 2) * 0.42])));
-    solid.box(dark, [-1.1, 0.5, 0.4], [1.1, 0.66, 0.6]);
-    solid.box(dark, [-0.08, 0.5, -2.9], [0.08, 0.64, 1.6]);
+    solid.lo(hull, [ring(-2.1, 0.2, 1.3), ring(-1, 1, 0.75), ring(1.7, 1.15, 0.7)]);
+    solid.lo(white, [[-1.35, 1.75], [1.75, 1.75]].map(([z, y]) => [[-0.75, y, z], [0.75, y, z], [0.75, y + 0.16, z], [-0.75, y + 0.16, z]]));
+    solid.bx(white, [-0.6, 1.9, -0.1], [0.6, 2.6, 1]);
+    for (const x of [-1.15, 1.15]) solid.lo(dark, [-0.12, 0.12].map((out) => Array.from({ length: 8 }, (_, i): [number, number, number] => [x + out, 0.42 + Math.cos((i / 8) * Math.PI * 2) * 0.42, 0.5 + Math.sin((i / 8) * Math.PI * 2) * 0.42])));
+    solid.bx(dark, [-1.1, 0.5, 0.4], [1.1, 0.66, 0.6]);
+    solid.bx(dark, [-0.08, 0.5, -2.9], [0.08, 0.64, 1.6]);
   },
 };
 export default part;

@@ -62,6 +62,10 @@ Names, art, sounds and layouts must be original, with the [instrument sample exc
 
 [MIT](LICENSE)
 
+### Dependencies
+
+- **Drawing engine** — `@sentropic/scene` 0.1.1, under Apache-2.0. It includes the PBR Neutral tone-mapping curve (Copyright 2024 The Khronos Group, Inc., Apache-2.0) and Mulberry32 by Tommy Ettinger (CC0-1.0); the engine began here under our MIT licence, and the package keeps that notice.
+
 ### Instrument recordings
 
 - **Pluie de touches** uses Bengt Nilsson’s Headroom Piano under CC BY 4.0. [Recording credits and provenance](public/instrument-samples/headroom/PROVENANCE.md)
