@@ -36,6 +36,20 @@ it.each(carIds)("%s ships three compatible meshes with distinct wheel pivots", (
   expect(triangles[2]).toBeGreaterThan(triangles[1] * 1.6);
 });
 
+it("keeps every car file together within 8 MB compressed", () => {
+  // The files on disk are already gzipped (.car) or compressed (.webp atlas), so their sizes are the
+  // gzip weight the published archive would carry. 8 MB leaves the 32 MiB archive limit its room.
+  let bytes = 0;
+  for (const car of carIds) {
+    for (const tier of [0, 1, 2] as const) {
+      const stem = carStem(car, tier);
+      bytes += statSync(new URL(stem + ".car", directory)).size;
+      if (car === "goblin") bytes += statSync(new URL(stem + ".webp", directory)).size;
+    }
+  }
+  expect(bytes).toBeLessThanOrEqual(8_000_000);
+});
+
 it("limits the published car directory to 17 MB", () => {
   const bytes = readdirSync(directory, { recursive: true, encoding: "utf8" }).reduce((sum, path) => {
     const stat = statSync(new URL(path, directory));

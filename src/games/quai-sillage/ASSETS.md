@@ -45,7 +45,10 @@ Run from the project root with Node 24. Name each local source GLB by its game I
 ```sh
 npm install --prefix tmp/car-tools --ignore-scripts --no-audit --no-fund --save-exact meshoptimizer@1.3.0 sharp@0.35.6
 node scripts/cars/prepare.mjs tmp/car-sources
+node scripts/cars/lighten.mjs tmp/car-tools public/race-cars/v3
 ```
+
+The last step simplifies every tier per finish with meshoptimizer and gzips the result, keeping the packed format, palettes, pivots and the Goblin atlas unchanged. Detailed keeps roughly twice the triangles of Balanced and Balanced more than twice Light, with the wheels simplified hardest because their tread shows least. All car files together weigh 7,576,395 compressed bytes (7,682,159 with the Goblin atlases), within the 8 MB the published archive can spare; `models.test.ts` guards that total. Lightening only lowers the counts above, so the credits and the changes listed per car still describe the meshes.
 
 The assets are served from `public/race-cars/v3/` and fetched on demand. Give revised files new paths when publishing them, so the service worker can keep serving the original files to an open page.
 
@@ -53,18 +56,18 @@ The assets are served from `public/race-cars/v3/` and fetched on demand. Give re
 
 Each cell gives compressed bytes / triangles / mesh draw calls per car at that tier. Goblin's bytes include its WebP atlas. The six calls cover the shell, glazing and four wheels. The scene batches contact shadows and lamp effects separately.
 
-The full car directory weighs 13,879,394 bytes including the source record and licence. The preceding v3 directory weighed 32,831,825 bytes.
+The full car directory weighs 7,702,770 bytes including the source record and licence. The preceding v3 directory weighed 32,831,825 bytes.
 
 | Car | Light | Balanced | Detailed |
 | --- | ---: | ---: | ---: |
-| Ternik | 130,662 / 11,965 / 6 | 402,075 / 36,315 / 6 | 1,351,617 / 141,650 / 6 |
-| Orvane | 130,093 / 11,673 / 6 | 405,883 / 36,392 / 6 | 1,365,402 / 141,741 / 6 |
-| Cadrin GT | 133,847 / 11,622 / 6 | 371,638 / 33,234 / 6 | 1,247,423 / 128,852 / 6 |
-| Sorell | 131,244 / 11,616 / 6 | 398,395 / 35,100 / 6 | 1,316,840 / 136,490 / 6 |
-| Ioneve | 123,284 / 11,151 / 6 | 363,976 / 32,821 / 6 | 1,259,368 / 128,156 / 6 |
-| Goblin | 148,442 / 10,473 / 6 | 442,793 / 31,619 / 6 | 880,868 / 64,556 / 6 |
-| Selva | 118,879 / 11,502 / 6 | 369,980 / 39,113 / 6 | 1,184,177 / 122,778 / 6 |
-| Vacum GT | 117,079 / 11,518 / 6 | 293,930 / 28,282 / 6 | 1,170,888 / 117,198 / 6 |
+| Ternik | 115,950 / 10,802 / 6 | 320,929 / 28,688 / 6 | 572,131 / 54,059 / 6 |
+| Orvane | 114,825 / 10,467 / 6 | 321,334 / 28,636 / 6 | 567,379 / 53,433 / 6 |
+| Cadrin GT | 120,259 / 10,576 / 6 | 294,200 / 26,127 / 6 | 504,599 / 47,343 / 6 |
+| Sorell | 117,190 / 10,533 / 6 | 316,563 / 27,829 / 6 | 554,772 / 51,862 / 6 |
+| Ioneve | 112,286 / 10,275 / 6 | 279,821 / 26,139 / 6 | 516,213 / 48,188 / 6 |
+| Goblin | 137,443 / 9,771 / 6 | 341,937 / 24,816 / 6 | 617,293 / 44,833 / 6 |
+| Selva | 107,120 / 10,523 / 6 | 291,865 / 31,458 / 6 | 552,137 / 58,239 / 6 |
+| Vacum GT | 101,979 / 10,028 / 6 | 228,528 / 22,490 / 6 | 475,406 / 45,626 / 6 |
 
 | Other asset | Source | Rights |
 | --- | --- | --- |
