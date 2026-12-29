@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /**
  * Petit Saut, dressed for a dance: the tunes of Saute-ruisseau, with a bass that walks, claps, a break on the stones and a climb for the giant steps.

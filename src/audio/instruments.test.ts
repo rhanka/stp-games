@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { INSTRUMENTS } from '@sentropic/sound/instruments';
+import { frequencyOf } from '@sentropic/sound/notes';
+import { RATE } from '@sentropic/sound/synthesis';
+import { measure } from '@sentropic/sound/testing';
 import { EFFECTS } from './effects';
-import { INSTRUMENTS } from './instruments';
-import { frequencyOf } from './notes';
-import { RATE } from './synthesis';
-import { measure } from './testing';
 
 /** Strength of one frequency in the first half second. */
 function strength(samples: Float32Array, frequency: number): number {

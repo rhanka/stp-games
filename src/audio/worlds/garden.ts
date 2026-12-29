@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** Chess, draughts and other games of thought: a slow piano, a pad, and room between the notes. */
 export const garden: Piece = {

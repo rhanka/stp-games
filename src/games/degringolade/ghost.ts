@@ -11,7 +11,7 @@ import { read, type Track } from './track';
 function createGhost(kart: KartId, pilot: PilotId): (r3: Renderer3D) => void {
   const solid = buildBody(kart, pilot);
   return (r3) => {
-    solid.draw(r3, 0.3);
+    solid.dr(r3, 0.3);
     const tail = hex(LOOKS[pilot].tail, 0.35);
     r3.material('matte');
     for (const { x, z, r, wide } of WHEELS) r3.box(x, r, z, wide, r * 1.5, r * 1.5, tail, 0.3);

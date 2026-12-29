@@ -30,9 +30,9 @@ const part: Part = {
     lessons: { route: 0.02, virage: 0.075, cube: 0.6 },
   },
   ink: {
-    road: paint(0xb8683c, 'matte'), rough: paint(0x8a5a34, 'matte'), line: paint(0xfff2c4, 'matte', 0.2), dash: paint(0xfff2c4, 'matte', 0.1),
-    kerbs: [paint(0xf6b722, 'satin'), paint(0x33261c, 'satin')], wall: paint(0x7a4d28, 'wood'), rail: paint(0xf6b722, 'satin'), under: paint(0x4a3422, 'wood'),
-    accent: paint(0xffb51f, 'satin', 0.4), board: paint(0x2a2018, 'satin'),
+    rd: paint(0xb8683c, 'matte'), rg: paint(0x8a5a34, 'matte'), ln: paint(0xfff2c4, 'matte', 0.2), ds: paint(0xfff2c4, 'matte', 0.1),
+    kb: [paint(0xf6b722, 'satin'), paint(0x33261c, 'satin')], wl: paint(0x7a4d28, 'wood'), rl: paint(0xf6b722, 'satin'), un: paint(0x4a3422, 'wood'),
+    ac: paint(0xffb51f, 'satin', 0.4), bd: paint(0x2a2018, 'satin'),
   },
   trail(track, s, d) {
     const at = wrap(track, s);
@@ -42,8 +42,8 @@ const part: Part = {
   /** A trunk that rolls down. */
   danger(solid) {
     const ring = (x: number, wide: number): [number, number, number][] => Array.from({ length: 8 }, (_, i) => [x, 0.95 + Math.cos((i / 8) * Math.PI * 2) * wide, Math.sin((i / 8) * Math.PI * 2) * wide]);
-    solid.loft(paint(0x7a4d28, 'wood'), [ring(-1.7, 0.86), ring(0, 0.95), ring(1.7, 0.88)]);
-    for (const x of [-1, 0.9]) solid.loft(paint(0xffb51f, 'satin'), [ring(x - 0.16, 0.99), ring(x + 0.16, 0.99)]);
+    solid.lo(paint(0x7a4d28, 'wood'), [ring(-1.7, 0.86), ring(0, 0.95), ring(1.7, 0.88)]);
+    for (const x of [-1, 0.9]) solid.lo(paint(0xffb51f, 'satin'), [ring(x - 0.16, 0.99), ring(x + 0.16, 0.99)]);
   },
 };
 export default part;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { followInput } from './input';
-import { inputKind, rulesFor, tied, worded, type Words } from './words';
+import { inputKind, measured, rulesFor, tied, worded, type Words } from './words';
 
 afterEach(() => void (inputKind.value = 'mouse'));
 
@@ -60,4 +60,8 @@ it('ties a sign to its word, and touches nothing else', () => {
   expect(tied(' : 12')).toBe('\u00a0: 12');
   expect(tied('Avant 6 h. À 23 h 12, 2 heures.')).toBe('Avant 6\u00a0h. À 23\u00a0h\u00a012, 2 heures.');
   for (const text of ['Well done! One: two.', 'Un - deux', '']) expect(tied(text)).toBe(text);
+});
+
+it('keeps a number and its unit on the same line', () => {
+  expect(measured('13,58', 's')).toBe('13,58\u00a0s');
 });

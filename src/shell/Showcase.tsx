@@ -34,7 +34,7 @@ export function Showcase({ module, age, options, choose }: Props) {
   const inspector = all.filter(o => spec.rows?.includes(o.id) && (optionApplies(o, options) || (plan.waiting && plan.level === o)));
   const rows = inspector.map(o => o.id).join(',');
   const item = all.find((o) => o.id === spec.option)!;
-  const selected = view.describe(options, age).value;
+  const { value: selected, credits } = view.describe(options, age);
   const index = item.choices.findIndex((c) => c.value === selected);
   const next = (step: number) => item.choices[(index + step + item.choices.length) % item.choices.length];
   const change = (step: number) => choose(item.id, next(step).value);
@@ -99,6 +99,7 @@ export function Showcase({ module, age, options, choose }: Props) {
       }
     } else renderer = new FlatCanvas(canvas, init);
     redraw.current = frames.ask;
+    const stopChanges = view.changed?.subscribe(frames.ask);
     let onScreen = false;
     const visibility = () => frames.visible(onScreen && !document.hidden);
     const intersection = new IntersectionObserver(entries => {
@@ -117,6 +118,7 @@ export function Showcase({ module, age, options, choose }: Props) {
     motion.addEventListener('change', reset);
     return () => {
       redraw.current = () => {};
+      stopChanges?.();
       observer.disconnect();
       intersection.disconnect();
       document.removeEventListener('visibilitychange', visibility);
@@ -172,9 +174,9 @@ export function Showcase({ module, age, options, choose }: Props) {
     return () => window.removeEventListener('keydown', keys);
   }, [index, choose]);
 
-  const row = (option: GameOption, kind: string, waiting = false) => (
+  const row = (option: GameOption, kind: string, waiting = false, labelled = false) => (
     <fieldset class={kind} disabled={waiting} key={option.id}>
-      <legend class="visually-hidden">{waiting ? texts.eachInTurn : option.label}</legend>
+      <legend class={labelled ? 'g-row-label' : 'visually-hidden'}>{waiting ? texts.eachInTurn : option.label}</legend>
       {option.choices.map(({ value, label }, i) => (
         <label class="g-choice" key={value}>
           <input
@@ -236,10 +238,18 @@ export function Showcase({ module, age, options, choose }: Props) {
           </button>
         ))}
       </div>
+      {credits && <div class="g-model-credits">
+        {credits.map(({ role, title, by, source, author, licence, changes }) => (
+          <p key={role}>
+            <strong>{role}</strong> · “{title}” {by} <a href={source} target="_blank" rel="noreferrer">{author}</a>
+            {', '}<a href={licence} target="_blank" rel="noreferrer">CC BY 4.0</a> · {changes}
+          </p>
+        ))}
+      </div>}
       {row(item, 'g-items')}
       {paint && row(paint, 'g-paints')}
       <div class="g-inspect">
-        {inspector.map(o => row(o, isLevel(o) ? 'g-pace' : 'g-places', plan.waiting && plan.level === o))}
+        {inspector.map(o => row(o, isLevel(o) ? 'g-pace' : 'g-places', plan.waiting && plan.level === o, spec.labelRows))}
       </div>
     </div>
   );

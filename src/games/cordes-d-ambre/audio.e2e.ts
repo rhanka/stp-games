@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CEILING } from '@sentropic/sound/testing';
 import { build, type Rolldown } from 'vite';
-import { CEILING } from '../../audio/mixer';
 import type { createPitchedEffects as createEffects } from '../../audio/pitched';
 import type { PitchedEffect } from '../../core/contract';
 import { LEVELS } from '../../note-highway/rules';
@@ -61,7 +61,10 @@ async function renderGuitar(page: Page) {
           if (!vibrato) source.detune.setValueCurveAtTime = () => source.detune;
           return source;
         };
-        const effects = createPitchedEffects(context, (output) => output.connect(context.destination));
+        const effects = createPitchedEffects(context, (output) => {
+          output.connect(context.destination);
+          return () => { try { output.disconnect(context.destination); } catch { /* already disconnected */ } };
+        });
         await effects.prepare(effect);
         const release = effects.strike(effect, pitch, 0, hold > 0);
         const released = hold ? context.suspend(hold).then(() => {

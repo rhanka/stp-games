@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 import { calmer } from './calm';
 
 /** Each music is a file of its own, asked for by the round that plays it. The names are those of the table in docs/MUSIC.md. */

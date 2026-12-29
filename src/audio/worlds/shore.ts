@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** The last lap doubles the tune an octave lower. */
 const both = (tune: string) => ({ melody: tune, wide: tune });

@@ -286,6 +286,7 @@ export interface ShowcaseItem {
   readonly family?: string;
   readonly tagline?: string;
   readonly bars?: readonly ShowcaseBar[];
+  readonly credits?: readonly { role: string; title: string; by: string; author: string; source: string; licence: string; changes: string }[];
 }
 
 /** All the choices belong to the usual start form. A level may start on another rung without becoming an age-specific look. */
@@ -296,10 +297,13 @@ export interface ShowcaseSpec {
   readonly pitchDeg?: number;
   readonly spinRadPerSec?: number;
   readonly rows?: readonly string[];
+  readonly labelRows?: boolean;
   readonly defaults?: Partial<Record<Age, Readonly<Record<string, string>>>>;
 }
 
 export interface ShowcaseView {
+  /** An asynchronously loaded preview can ask for a redraw even with motion reduced. */
+  changed?: ReadonlySignal<number>;
   draw3d(r3: Renderer3D, options: Readonly<Record<string, string>>, angle: number): void;
   draw2d(r: Renderer, options: Readonly<Record<string, string>>, angle: number): void;
   describe(options: Readonly<Record<string, string>>, age: Age): ShowcaseItem;

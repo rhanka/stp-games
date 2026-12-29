@@ -153,7 +153,7 @@ export function makeLayout(shape?: GameShape, layers = true): Layout {
     const avail = innerW * pixels - (gap1 + gap2 + gap3) * pixels;
     let undoCss = 88;
     let hintCss = 60;
-    let clearCss = 46;
+    let clearCss = 52;
     let switchCss = avail - undoCss - hintCss - clearCss;
     if (switchCss < 110) {
       const take = (from: number, to: number) => {
@@ -161,8 +161,8 @@ export function makeLayout(shape?: GameShape, layers = true): Layout {
         switchCss += cut;
         return from - cut;
       };
-      clearCss = take(clearCss, 44);
-      hintCss = take(hintCss, small ? 50 : 52);
+      clearCss = take(clearCss, small ? 44 : 50); // its word keeps about 7 px on each side
+      hintCss = take(hintCss, small ? 50 : 54);
       undoCss = take(undoCss, small ? 71 : 76);
       switchCss = avail - undoCss - hintCss - clearCss;
     }

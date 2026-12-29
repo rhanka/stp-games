@@ -10,6 +10,14 @@ on:
         description: Published version, such as 0.2.176
         required: true
         type: string
+      scope:
+        description: Change the server, the content, or both
+        type: choice
+        options: [both, server, content]
+        default: both
+      server_revision:
+        description: Full main commit for a server return. Empty uses the latest server.
+        type: string
 
 permissions: {}
 
@@ -87,6 +95,26 @@ jobs:
             direction=$(jq -er .direction deploy-inputs/plan.json)
             printf 'direction=%s\n' "$direction" >> "$GITHUB_OUTPUT"
           } 2>&1 | tee prepare.log
+      - if: steps.prepare.outputs.direction != 'update'
+        name: Show the production server revision for approval
+        env:
+          SERVER_SCOPE: ${{ inputs.scope || 'both' }}
+          SERVER_REVISION: ${{ inputs.server_revision }}
+        run: |
+          baseline=771b4f801cd4e9e88e0e7369e92242b6cadfa474
+          from=$(curl -fsS --max-time 15 https://games.sent-tech.ca/.release.json 2>/dev/null | jq -r '.server // empty' || true)
+          if [[ -z "$from" ]]; then from=$baseline; fi
+          if [[ "$SERVER_SCOPE" == "content" ]]; then
+            to=$from
+          elif [[ -n "$SERVER_REVISION" ]]; then
+            to=$SERVER_REVISION
+          else
+            to=$(git log -1 --format=%H HEAD -- deploy/site/base deploy/site/nginx deploy/site/overlays scripts/deploy/publisher/release-check/archive.mjs scripts/deploy/publisher/release-check/check.mjs scripts/deploy/publisher/release-check/kustomization.yaml scripts/deploy/publisher/release-check/mime.types || true)
+            if [[ -z "$to" ]]; then to=$from; fi
+          fi
+          line="Server: \`$from\` → \`$to\` (only with a cluster account)"
+          if [[ "$from" == "$to" ]]; then line="$line (unchanged)"; fi
+          printf '\n%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -147,9 +175,9 @@ jobs:
 
   preprod:
     needs: [prepare, check]
-    if: needs.prepare.outputs.direction == 'update'
+    if: needs.prepare.outputs.direction == 'update' || inputs.scope == 'server'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions:
       actions: read
       attestations: read
@@ -157,8 +185,11 @@ jobs:
     environment:
       name: games-preprod
       url: ${{ vars.SPA_SITE_URL }}
+    env:
+      GAMES_CLUSTER_CONFIGURED: ${{ secrets.GAMES_KUBE_CONFIG_DATA != '' }}
     outputs:
-      address: ${{ steps.publish.outputs.address }}
+      address: ${{ vars.SPA_SITE_URL }}
+      proof: ${{ steps.publish-server.outputs.proof }}
     steps:
       - name: Require preproduction configuration
         env:
@@ -169,9 +200,15 @@ jobs:
             echo "::error::Configure SPA_SITE_URL and SPA_SITE_FOLDER in the GitHub environment games-preprod"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -180,15 +217,40 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - name: Install pinned cosign
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
-      - name: Recheck GitHub environment protections
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Install pinned cosign and kubectl
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+        run: |
+          bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS" all
+          echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/deploy/publish.mjs environment-protection
-      - name: Publish and read every file from preproduction
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Recheck GitHub environment protections
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECTED: games-preprod
+          PRODUCTION: games-production
+        run: node scripts/deploy/server/approval.mjs
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Render the server for this run
+        env:
+          SERVER_SCOPE: ${{ inputs.scope || 'both' }}
+          SERVER_REVISION: ${{ inputs.server_revision }}
+          PREPROD: games-preprod
+          PRODUCTION: games-production
+        run: node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        name: Publish and read every file from preproduction
         id: publish
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
@@ -200,9 +262,33 @@ jobs:
           SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
           SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
           SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+          SCOPE: ${{ inputs.scope || 'both' }}
         run: |
+          echo "No GAMES_KUBE_CONFIG_DATA for preproduction. The server is not touched; publishing content only."
+          if [[ "$SCOPE" == "server" ]]; then
+            echo "::error::A server-only release requires a cluster account. The server is not touched."
+            exit 1
+          fi
           node scripts/deploy/publish.mjs games-preprod deploy-inputs 2>&1 | tee preprod.log
           printf 'address=%s\n' "$SPA_SITE_URL" >> "$GITHUB_OUTPUT"
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Release server and content in preproduction
+        id: publish-server
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GH_TOKEN: ${{ github.token }}
+          GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
+          GAMES_KUBE_SERVER: ${{ vars.GAMES_KUBE_SERVER }}
+          SPA_GITHUB_READ_TOKEN: ${{ github.token }}
+          SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
+          SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
+          SPA_S3_ENDPOINT: ${{ vars.SPA_S3_ENDPOINT }}
+          SPA_S3_REGION: ${{ vars.SPA_S3_REGION }}
+          SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
+          SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
+          SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+        run: |
+          bash scripts/deploy/server/run.sh preproduction deploy-inputs 2>&1 | tee preprod.log
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -246,13 +332,14 @@ jobs:
           if-no-files-found: warn
 
   production:
-    needs: [prepare, check, preprod-browser]
+    needs: [prepare, check, preprod, preprod-browser]
     if: >-
       !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
-      ((needs.prepare.outputs.direction != 'update' && needs.preprod-browser.result == 'skipped') ||
-        needs.preprod-browser.result == 'success')
+      (inputs.scope != 'server' || needs.preprod.result == 'success') &&
+      ((needs.prepare.outputs.direction != 'update' && needs.preprod.result == 'skipped' && needs.preprod-browser.result == 'skipped') ||
+      needs.preprod-browser.result == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     permissions:
       actions: read
       attestations: read
@@ -260,10 +347,18 @@ jobs:
     environment:
       name: games-production
       url: ${{ vars.SPA_SITE_URL }}
+    env:
+      GAMES_CLUSTER_CONFIGURED: ${{ secrets.GAMES_KUBE_CONFIG_DATA != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -272,15 +367,40 @@ jobs:
         with:
           artifact-ids: ${{ needs.prepare.outputs.inputs-artifact }}
           path: deploy-inputs
-      - name: Recheck GitHub environment protections
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        name: Recheck GitHub environment protections
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/deploy/publish.mjs environment-protection
-      - name: Install pinned cosign
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Verify production owner approval for this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECTED: games-production
+          PRODUCTION: games-production
+        run: node scripts/deploy/server/approval.mjs
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        name: Install pinned cosign
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
         run: bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS"
-      - name: Publish and read every file from production
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Install pinned cosign and kubectl
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+        run: |
+          bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS" all
+          echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Render the server for this run
+        env:
+          SERVER_SCOPE: ${{ inputs.scope || 'both' }}
+          SERVER_REVISION: ${{ inputs.server_revision }}
+          PREPROD: games-preprod
+          PRODUCTION: games-production
+        run: node scripts/deploy/server/render.mjs deploy-inputs "$RUNNER_TEMP/games-render"
+      - if: env.GAMES_CLUSTER_CONFIGURED != 'true'
+        name: Publish and read every file from production
         env:
           DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
           SPA_GITHUB_READ_TOKEN: ${{ github.token }}
@@ -291,7 +411,31 @@ jobs:
           SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
           SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
           SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
-        run: node scripts/deploy/publish.mjs games-production deploy-inputs 2>&1 | tee production.log
+          SCOPE: ${{ inputs.scope || 'both' }}
+        run: |
+          echo "No GAMES_KUBE_CONFIG_DATA for production. The server is not touched; publishing content only."
+          if [[ "$SCOPE" == "server" ]]; then
+            echo "::error::A server-only release requires a cluster account. The server is not touched."
+            exit 1
+          fi
+          node scripts/deploy/publish.mjs games-production deploy-inputs 2>&1 | tee production.log
+      - if: env.GAMES_CLUSTER_CONFIGURED == 'true'
+        name: Release server and content in production
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+          GH_TOKEN: ${{ github.token }}
+          GAMES_KUBE_CONFIG_DATA: ${{ secrets.GAMES_KUBE_CONFIG_DATA }}
+          GAMES_KUBE_SERVER: ${{ vars.GAMES_KUBE_SERVER }}
+          SPA_GITHUB_READ_TOKEN: ${{ github.token }}
+          SPA_SITE_URL: ${{ vars.SPA_SITE_URL }}
+          SPA_SITE_FOLDER: ${{ vars.SPA_SITE_FOLDER }}
+          SPA_S3_ENDPOINT: ${{ vars.SPA_S3_ENDPOINT }}
+          SPA_S3_REGION: ${{ vars.SPA_S3_REGION }}
+          SPA_S3_BUCKET: ${{ vars.SPA_S3_BUCKET }}
+          SPA_S3_ACCESS_KEY_ID: ${{ secrets.SPA_S3_ACCESS_KEY_ID }}
+          SPA_S3_SECRET_ACCESS_KEY: ${{ secrets.SPA_S3_SECRET_ACCESS_KEY }}
+          PREPROD_PROOF: ${{ needs.preprod.outputs.proof }}
+        run: bash scripts/deploy/server/run.sh production deploy-inputs 2>&1 | tee production.log
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

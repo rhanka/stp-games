@@ -131,8 +131,8 @@ interface Sheet { color: WebGLTexture; depth: WebGLTexture; frame: WebGLFramebuf
 class Sheets {
   shown: Sheet;
   other: Sheet | null = null;
-  private store: Store | null = null;
-  private readonly gl: WebGL2RenderingContext;
+  #store: Store | null = null;
+  #gl: WebGL2RenderingContext;
   readonly width: number;
   readonly height: number;
   readonly left: number;
@@ -140,16 +140,16 @@ class Sheets {
 
   /** Of a canvas of this size. Throws when the device refuses them, and then leaves nothing behind. */
   constructor(gl: WebGL2RenderingContext, readonly forWidth: number, readonly forHeight: number) {
-    this.gl = gl;
+    this.#gl = gl;
     this.left = Math.ceil(forWidth * ASIDE);
     this.top = Math.ceil(forHeight * ABOVE);
     this.width = forWidth + 2 * this.left;
     this.height = forHeight + 2 * this.top;
-    this.shown = this.sheet();
+    this.shown = this.#sheet();
   }
 
-  private sheet(): Sheet {
-    const { gl, width, height } = this;
+  #sheet(): Sheet {
+    const { width, height } = this, gl = this.#gl;
     const texture = (format: GLenum, filter: GLenum) => createPicture(gl, format, filter, width, height);
     const sheet = {
       color: texture(gl.RGBA8, gl.LINEAR), depth: texture(gl.DEPTH_COMPONENT24, gl.NEAREST), frame: gl.createFramebuffer(),
@@ -163,12 +163,12 @@ class Sheets {
     gl.clearDepth(0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.clearDepth(1);
-    checkFrame(gl, () => this.freeSheet(sheet));
+    checkFrame(gl, () => this.#freeSheet(sheet));
     return sheet;
   }
 
-  private freeSheet({ color, depth, frame }: Sheet) {
-    const { gl } = this;
+  #freeSheet({ color, depth, frame }: Sheet) {
+    const gl = this.#gl;
     gl.deleteTexture(color);
     gl.deleteTexture(depth);
     gl.deleteFramebuffer(frame);
@@ -176,8 +176,8 @@ class Sheets {
 
   /** Gives back what only serves to draw a picture. */
   rest() {
-    if (this.store) freeStore(this.gl, this.store);
-    this.store = null;
+    if (this.#store) freeStore(this.#gl, this.#store);
+    this.#store = null;
   }
 
   /**
@@ -185,10 +185,10 @@ class Sheets {
    * after the last one: a copy of a part made Chromium lose the parts that were copied before.
    */
   draw(first: boolean, from: number, to: number, paint: () => void) {
-    const { gl, width, height } = this;
-    const sheet = first ? this.shown : (this.other ??= this.sheet());
+    const { width, height } = this, gl = this.#gl;
+    const sheet = first ? this.shown : (this.other ??= this.#sheet());
     // Several samples for each pixel, only while a picture is drawn.
-    const { frame } = (this.store ??= createStore(gl, width, height));
+    const { frame } = (this.#store ??= createStore(gl, width, height));
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, from, width, to - from);
@@ -210,8 +210,8 @@ class Sheets {
 
   dispose() {
     this.rest();
-    this.freeSheet(this.shown);
-    if (this.other) this.freeSheet(this.other);
+    this.#freeSheet(this.shown);
+    if (this.other) this.#freeSheet(this.other);
   }
 }
 
@@ -227,7 +227,7 @@ interface Made extends Recorded {
 export class FluidRenderer extends SteppedRenderer {
   declare protected readonly scene: FluidScene;
   /** The device cannot keep a picture. */
-  private refused = false;
+  #refused = false;
   /** A picture drawn at once, then one drawn in bands, have been seen to hold something on this device. */
   private readonly proved = [false, false];
   /** A look at a picture that the graphics card has not answered yet. A round makes a few: the browser frees them. */
@@ -239,14 +239,14 @@ export class FluidRenderer extends SteppedRenderer {
   private rich: { solid: Program; maps: Maps } | null = null;
   private made: Made | null = null;
   /** The next band to draw, or `BANDS`; how much of the new picture is seen, in frames. */
-  private band = BANDS;
-  private faded = FADE;
-  private idle = 0;
-  private settled = 0;
-  private readonly movers: Batch[] = [];
-  private readonly now: Mat4 = new Float32Array(16);
-  private readonly before: Mat4 = new Float32Array(16);
-  private readonly slides = [new Float32Array(4), new Float32Array(4)] as const;
+  #band = BANDS;
+  #faded = FADE;
+  #idle = 0;
+  #settled = 0;
+  #movers: Batch[] = [];
+  #now: Mat4 = new Float32Array(16);
+  #before: Mat4 = new Float32Array(16);
+  #slides = [new Float32Array(4), new Float32Array(4)] as const;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     super(gl, init, new FluidScene(init));
@@ -267,7 +267,7 @@ export class FluidRenderer extends SteppedRenderer {
 
   protected override releaseSolid() {
     super.releaseSolid();
-    this.drop();
+    this.#drop();
     if (this.lay) this.gl.deleteProgram(this.lay.program);
     this.lay = null;
     if (this.rich) {
@@ -277,99 +277,99 @@ export class FluidRenderer extends SteppedRenderer {
     this.rich = null;
   }
 
-  private drop() {
-    this.forget();
+  #drop() {
+    this.#forget();
     this.sheets?.dispose();
     this.sheets = this.made = null;
   }
 
   override record(draw: Draw, theme: Theme, reducedMotion: boolean): boolean {
     const { scene } = this;
-    scene.allowed = !this.refused && this.level !== 'high';
+    scene.allowed = !this.#refused && this.level !== 'high';
     const changed = super.record(draw, theme, reducedMotion);
     // A picture that is on its way must arrive, even when nothing else moves.
-    return changed || (scene.keeps && (this.band < BANDS || this.faded < FADE || this.proof !== null || this.otherStates()));
+    return changed || (scene.keeps && (this.#band < BANDS || this.#faded < FADE || this.proof !== null || this.#otherStates()));
   }
 
   protected override paint(width: number, height: number, place: Placement) {
     const { gl, scene } = this;
     if (!scene.keeps) {
-      if (this.sheets) this.drop();
+      if (this.sheets) this.#drop();
       super.paint(width, height, place);
       return;
     }
     try {
-      this.keep(width, height, place);
+      this.#keep(width, height, place);
     } catch (error) {
       console.warn('No still picture on this device.', error);
-      this.refused = true;
+      this.#refused = true;
       this.shown = null;
-      this.drop();
+      this.#drop();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       super.paint(width, height, place);
       return;
     }
-    this.layDown(width, height);
-    const { movers } = this;
+    this.#layDown(width, height);
+    const movers = this.#movers;
     movers.length = 0;
     for (const batch of scene.batches) if (!batch.fixed) movers.push(batch);
     this.drawBatches(width, height, place, movers, scene.camera!.views);
   }
 
   /** Has the still picture ready, as it is now or a few frames ago. */
-  private keep(width: number, height: number, place: Placement) {
-    const { before, now, scene, slides } = this;
+  #keep(width: number, height: number, place: Placement) {
+    const { scene } = this, before = this.#before, now = this.#now, slides = this.#slides;
     const [eye] = scene.camera!.views;
     const [right, bottom] = [place.left + Math.round(scene.width * place.scale), place.top + Math.round(scene.height * place.scale)];
     widen(now, eye.projection, [0, 0, width, height], [place.left, height - bottom, right, height - place.top]);
-    this.settled = now.every((value, i) => value === before[i]) ? this.settled + 1 : 0;
+    this.#settled = now.every((value, i) => value === before[i]) ? this.#settled + 1 : 0;
     before.set(now);
 
     if (this.sheets?.forWidth !== width || this.sheets.forHeight !== height) {
-      this.drop();
+      this.#drop();
       this.sheets = new Sheets(this.gl, width, height);
       this.proved.fill(false);
     }
     const sheets = this.sheets!;
-    this.hear(sheets);
+    this.#hear(sheets);
     const follows = () => slide(slides[1], sheets.shown.projection, now) && eye.view.every((value, i) => Math.abs(value - sheets.shown.view[i]) < 1e-5);
-    if (!this.made || !this.sameThings(this.made) || !follows()) {
-      this.forget(); // it was for a picture that nobody will see
-      this.make();
-      this.drawStill(true, 0, sheets.height, place);
-      this.band = BANDS;
-      this.faded = FADE;
-      if (!this.follow(sheets.shown)) throw new Error('still picture: camera');
-      if (!this.proved[0]) this.look(0, sheets.shown, width, height);
-    } else if (this.band < BANDS || (this.faded >= FADE && !this.proof && this.isStale(this.made))) {
-      if (this.band >= BANDS) {
-        this.make();
-        this.band = 0;
+    if (!this.made || !this.#sameThings(this.made) || !follows()) {
+      this.#forget(); // it was for a picture that nobody will see
+      this.#make();
+      this.#drawStill(true, 0, sheets.height, place);
+      this.#band = BANDS;
+      this.#faded = FADE;
+      if (!this.#follow(sheets.shown)) throw new Error('still picture: camera');
+      if (!this.proved[0]) this.#look(0, sheets.shown, width, height);
+    } else if (this.#band < BANDS || (this.#faded >= FADE && !this.proof && this.#isStale(this.made))) {
+      if (this.#band >= BANDS) {
+        this.#make();
+        this.#band = 0;
       }
       const at = (band: number) => Math.round((band * sheets.height) / BANDS);
-      this.drawStill(false, at(this.band), at(++this.band), place);
-      if (this.band === BANDS) {
-        if (this.proved[1]) this.turn(sheets);
-        else this.look(1, sheets.other!, width, height);
-        this.follow(sheets.shown);
+      this.#drawStill(false, at(this.#band), at(++this.#band), place);
+      if (this.#band === BANDS) {
+        if (this.proved[1]) this.#turn(sheets);
+        else this.#look(1, sheets.other!, width, height);
+        this.#follow(sheets.shown);
       }
-    } else if (++this.idle === IDLE) sheets.rest();
-    if (this.faded < FADE) {
-      this.faded++;
+    } else if (++this.#idle === IDLE) sheets.rest();
+    if (this.#faded < FADE) {
+      this.#faded++;
       // Seen from elsewhere, the last picture has nothing more to say.
-      if (!slide(slides[0], sheets.other!.projection, now)) this.faded = FADE;
+      if (!slide(slides[0], sheets.other!.projection, now)) this.#faded = FADE;
     }
   }
 
   /** Puts the picture where the eye is now. One that cannot go there keeps its last place for this frame, and the next one draws another. */
-  private follow(sheet: Sheet) {
-    return slide(this.slides[1], sheet.projection, this.now) || (this.made = null);
+  #follow(sheet: Sheet) {
+    return slide(this.#slides[1], sheet.projection, this.#now) || (this.made = null);
   }
 
   /** The new picture takes the place of the other one. */
-  private turn(sheets: Sheets) {
+  #turn(sheets: Sheets) {
     sheets.turn();
-    this.faded = this.scene.reducedMotion ? FADE : 0;
+    this.#faded = this.scene.reducedMotion ? FADE : 0;
   }
 
   /**
@@ -378,9 +378,9 @@ export class FluidRenderer extends SteppedRenderer {
    * graphics card, whose work of many frames would stop the game. Asked once for each way of drawing the picture, and once for each new size: the
    * first picture is shown meanwhile, the first one in bands waits for its answer.
    */
-  private look(way: number, sheet: Sheet, width: number, height: number) {
+  #look(way: number, sheet: Sheet, width: number, height: number) {
     const { gl } = this;
-    if (!this.follow(sheet)) return;
+    if (!this.#follow(sheet)) return;
     // Nothing else reads pixels, so it stays bound until it is gone. A new one is full of 0: what could not be read is empty as well.
     const pixels = gl.createBuffer();
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pixels);
@@ -392,7 +392,7 @@ export class FluidRenderer extends SteppedRenderer {
     // An empty depth is 0 everywhere, and nothing is behind that: the violet stays.
     gl.clearColor(1, 0, 1, 1);
     gl.clearDepth(0);
-    this.layDown(width, height, sheet, gl.GREATER);
+    this.#layDown(width, height, sheet, gl.GREATER);
     gl.clearDepth(1);
     gl.disable(gl.DEPTH_TEST); // as a picture finds it
     read(4);
@@ -402,7 +402,7 @@ export class FluidRenderer extends SteppedRenderer {
   }
 
   /** Whatever the answer is. */
-  private forget() {
+  #forget() {
     if (!this.proof) return;
     this.gl.deleteSync(this.proof.end);
     this.gl.deleteBuffer(this.proof.pixels);
@@ -410,37 +410,37 @@ export class FluidRenderer extends SteppedRenderer {
   }
 
   /** The answer to `look`, once it is there. Throws when the picture is empty: the screen would be black. */
-  private hear(sheets: Sheets) {
+  #hear(sheets: Sheets) {
     const { gl, proof } = this;
     if (!proof || gl.clientWaitSync(proof.end, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return;
     const pixels = new Uint32Array(2);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
-    this.forget();
+    this.#forget();
     if (gl.isContextLost()) return;
     // The background of a scene is opaque, so never 0. Then the violet, whose bytes are the same from both ends.
     if (!pixels[0] || pixels[1] === 0xffff00ff) throw new Error('still picture: empty');
     this.proved[proof.way] = true;
-    if (proof.way === 1) this.turn(sheets);
+    if (proof.way === 1) this.#turn(sheets);
   }
 
   /** The scenery and the eye are those of the picture. */
-  private sameThings({ fixed }: Made): boolean {
+  #sameThings({ fixed }: Made): boolean {
     let count = 0;
     for (const batch of this.scene.batches) if (batch.fixed && batch.count > 0 && fixed[count++] !== batch) return false;
     return count === fixed.length;
   }
 
   /** What `under` was given is not what the picture shows. */
-  private otherStates(): boolean {
+  #otherStates(): boolean {
     const { asked, count } = this.scene;
     const states = this.made?.states;
     return count !== states?.length || states.some((state, i) => asked[i].state !== state);
   }
 
   /** The light, or something that stays, is no longer the one of the picture. */
-  private isStale({ look, theme, air }: Made): boolean {
-    const { scene, settled, slides: [, [width, height, x, y]], sheets } = this;
-    if (scene.look!.mood !== look.mood || scene.theme !== theme || this.otherStates()) return true;
+  #isStale({ look, theme, air }: Made): boolean {
+    const { scene, sheets } = this, settled = this.#settled, [, [width, height, x, y]] = this.#slides;
+    if (scene.look!.mood !== look.mood || scene.theme !== theme || this.#otherStates()) return true;
     for (let i = 0; i < air.length; i++) {
       const [was, is] = [air[i], this.air[i]];
       if (was === is || (i === 8 && this.rich)) continue; // the shadows of what moves are not in this picture
@@ -453,7 +453,7 @@ export class FluidRenderer extends SteppedRenderer {
   }
 
   /** Takes all that the picture will show: it is drawn in several frames, and the round goes on. */
-  private make() {
+  #make() {
     const { scene } = this;
     scene.compose();
     const { behind, look, camera } = scene;
@@ -466,7 +466,7 @@ export class FluidRenderer extends SteppedRenderer {
       this.send(batch, sent);
     }
     const lamps = look!.lamps?.map(({ at, color, reach }) => ({ at: [...at] as const, color: [...color] as const, reach }));
-    this.idle = 0;
+    this.#idle = 0;
     this.made = {
       fixed, theme: scene.theme, look: { ...look!, lamps }, air: this.air.slice(), states: scene.asked.slice(0, scene.count).map(({ state }) => state),
       camera: { views: camera!.views.map(({ projection, view, area }) => ({ projection: projection.slice(), view: view.slice(), area })) },
@@ -479,7 +479,7 @@ export class FluidRenderer extends SteppedRenderer {
     }
   }
 
-  private drawStill(first: boolean, from: number, to: number, place: Placement) {
+  #drawStill(first: boolean, from: number, to: number, place: Placement) {
     const { solid, maps, rich, scene, sheets } = this;
     const made = this.made!;
     const { width, height, left, top, forWidth, forHeight } = sheets!;
@@ -504,8 +504,8 @@ export class FluidRenderer extends SteppedRenderer {
   }
 
   /** The still picture and its depth, on the whole canvas. */
-  private layDown(width: number, height: number, shown = this.sheets!.shown, test: GLenum = this.gl.ALWAYS) {
-    const { gl, faded, slides } = this;
+  #layDown(width: number, height: number, shown = this.sheets!.shown, test: GLenum = this.gl.ALWAYS) {
+    const { gl } = this, faded = this.#faded, slides = this.#slides;
     const { other } = this.sheets!;
     this.lay ??= this.link(LAY_VERTEX, LAY_FRAGMENT);
     const { program, at } = this.lay;

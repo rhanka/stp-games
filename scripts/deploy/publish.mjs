@@ -50,16 +50,16 @@ export async function verifyLive(base, manifest, { read = publicFile, wait = wai
 // The server polls release.txt. Wait for its known former home page to switch before comparing every file.
 async function waitForActivation(base, candidate, before) {
   const expected = candidate.files.find(({ path }) => path === 'index.html');
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 180_000;
   for (;;) {
     const read = () => publicFile(base, '').then(sha256, (error) => {
-      if (error.status !== 404 || before !== null) throw error;
+      if (![404, 503].includes(error.status) || before !== null) throw error;
       return null;
     });
     const hash = await readWithRetries(read, 'index.html', waitFor);
     if (hash === expected.sha256) return;
     if (hash !== before) throw new Error('index.html: different bytes');
-    if (Date.now() >= deadline) throw new Error('The home page did not switch to the requested release within 60 seconds');
+    if (Date.now() >= deadline) throw new Error('The home page did not switch to the requested release within 180 seconds');
     await waitFor(2_000);
   }
 }
@@ -236,7 +236,6 @@ async function publish(environment, output, dryRun = false) {
   let before;
   async function verifyBeforeWrite() {
     before = await publicFile(url, '').then(sha256, (error) => {
-      // An empty preproduction answers 404 without a server and 503 with a server waiting for its first release.
       if (environment === 'games-preprod' && [404, 503].includes(error.status)) return null;
       throw error;
     });

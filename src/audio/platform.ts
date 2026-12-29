@@ -1,7 +1,7 @@
 /** Four effects of the platform games. `effects.ts` has those that they share with the others. */
-import type { Effect } from './engine';
-import { frequencyOf } from './notes';
-import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from './synthesis';
+import type { Effect } from '@sentropic/sound/engine';
+import { frequencyOf } from '@sentropic/sound/notes';
+import { addGlide, addNoise, addPartials, addRoom, finish, samplesFor } from '@sentropic/sound/synthesis';
 
 const sound = (seconds: number, fillIn: (out: Float32Array) => void) => () => {
   const out = samplesFor(seconds);

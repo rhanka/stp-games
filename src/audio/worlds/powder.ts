@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 const both = (tune: string) => ({ melody: tune, wide: tune });
 

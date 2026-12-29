@@ -539,7 +539,7 @@ export async function publishApp(opts) {
     } }));
     receipt.results = [];
     for (const { path, run } of checks) {
-      const deadline = Date.now() + (opts.readBackTimeoutMs ?? 60000);
+      const deadline = Date.now() + (opts.readBackTimeoutMs ?? 180000);
       for (;;) {
         try { await run(); break; } catch (error) {
           if (Date.now() >= deadline) {
