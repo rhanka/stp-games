@@ -51,16 +51,31 @@
 }
 
 @media (max-width: 450px) and (max-height: 620px) {
+  /* Short phones (320 x 568, 360 x 568): the eight cars, the quality and level rows and the
+     credits all stay above the Play dock. The turntable and the credits give way first, the
+     car choices go to four across, and the level row joins the quality row in the inspect. */
   .g-showcase:has(> .g-items input[name="voiture"]) {
-    grid-template-rows: minmax(86px, 1fr) auto auto auto;
+    grid-template-rows: minmax(64px, 1fr) auto auto auto;
     gap: 4px;
   }
 
+  .g-showcase:has(> .g-items input[name="voiture"]) .g-items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .g-showcase:has(> .g-items input[name="voiture"]) .g-items .g-chip {
+    font-size: clamp(0.625rem, 2.9vw, 0.75rem);
+  }
+
   .g-showcase:has(> .g-items input[name="voiture"]) .g-model-credits {
-    max-height: 3.25rem;
+    max-height: 2.6rem;
     overflow-y: auto;
     padding-block: 4px;
     line-height: 1.12;
+  }
+
+  .g-showcase:has(> .g-items input[name="voiture"]) .g-inspect {
+    gap: 8px;
   }
 
   .g-exhibit:has(input[name="voiture"]) .g-dock {

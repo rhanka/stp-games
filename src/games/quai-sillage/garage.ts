@@ -7,7 +7,7 @@ import { carModels, carOf, cars, drawImported, rivalOf } from "./models";
 import { texts } from "./texts";
 import "./garage.css";
 
-export const garage: ShowcaseSpec = { option: "voiture", rows: ["qualite"], labelRows: true, spinRadPerSec: 0.3 };
+export const garage: ShowcaseSpec = { option: "voiture", rows: ["qualite", "niveau"], labelRows: true, spinRadPerSec: 0.3 };
 
 const look: SceneLook = {
   set: "wake-garage", whole: true, shadows: 0, ambient: 0.78,
