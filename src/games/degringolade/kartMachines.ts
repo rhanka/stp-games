@@ -41,6 +41,7 @@ const hazard = paint(0xf4c430, 'enamel');
 const lamp = paint(0xcce0ed, 'matte', 0.9);
 const castIron = paint(0x393f4a);
 const brushed = paint(0x8794a6, 'steel');
+const chrome = paint(0xc3c6c3, 'steel');
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
@@ -195,26 +196,24 @@ const deadlift: Part = (r, p, body, trim, pilot) => {
   const tilt = stage ? steer * (0.055 + stage * 0.042)
     : action === 'hit' ? stroke(age, [0, 0], [0.09, 0.20], [0.19, -0.17], [0.32, 0.07], [0.49, 0])
     : action === 'boost' && !p.calm ? Math.sin(clock * 32) * 0.024 * Math.sin(Math.PI * smooth(age / 0.57)) : 0;
-  const y = 1.16 + heave;
+  const y = 1.18 + heave;
   for (const side of SIDES) {
-    const x = side * 0.56;
-    box(r, x, 0.63, 1.1, 0.15, 0.25, 0.25, body);
-    link(r, [x, 0.61, 1.07], [x * Math.cos(tilt), y + x * Math.sin(tilt), 1.19], 0.081, 0.088, zinc);
+    link(r, [side * 0.54, 0.70, 0.70], [side * 0.54 * Math.cos(tilt), y + side * 0.54 * Math.sin(tilt), 0.82], 0.09, 0.10, zinc);
   }
   r.push();
-  r.translate(0, y, 1.19);
+  r.translate(0, y, 0.82);
   r.rotateZ(tilt);
   r.material('steel');
-  box(r, 0, 0, 0, 1.98, 0.086, 0.10, zinc);
+  box(r, 0, 0, 0, 2.06, 0.09, 0.10, zinc);
   for (const side of SIDES) {
     r.push();
     r.rotateZ(Math.PI / 2);
-    r.cylinder(0, side * 0.865, 0, 0.274, 0.26, iron);
-    r.cylinder(0, side * 0.730, 0, 0.203, 0.045, body);
-    r.cylinder(0, side * 0.989, 0, 0.129, 0.056, trim);
+    r.cylinder(0, side * 0.84, 0, 0.30, 0.14, iron);
+    r.cylinder(0, side * 0.96, 0, 0.22, 0.08, body);
+    r.cylinder(0, side * 1.02, 0, 0.13, 0.06, trim);
     r.pop();
   }
-  clampPlate(r, pilot, 0.49, 0, 0.062, trim);
+  clampPlate(r, pilot, 0.45, 0, 0.062, trim);
   r.pop();
 };
 
@@ -384,6 +383,27 @@ function buildFrelon(into: Renderer3D, pilot: PilotId): void {
   clampPlate(into, pilot, 0, 0.76, 0.42, hex(look.trim));
 }
 
+/** Haltère: a squat four-wheel gym tractor, a blunt bench nose, two tractor stacks, and a cast-iron barbell overhead on two struts. */
+function buildBulldog(into: Renderer3D, pilot: PilotId): void {
+  const look = LOOKS[pilot];
+  const [body, tail] = [paint(look.body, 'enamel'), paint(look.tail, 'matte', 1.7)];
+  const s = new Solid();
+  block(s, body, [-0.62, 0.16, -0.69], [0.62, 0.52, 0.79]);
+  for (const side of SIDES) block(s, castIron, [side * 0.62, 0.23, -0.38], [side * 0.67, 0.45, 0.48]);
+  s.lo(matte, [section(-1.20, [[0.50, 0.18], [0.44, 0.40]]), section(-0.64, [[0.59, 0.16], [0.52, 0.48]])]);
+  block(s, chrome, [-0.68, 0.10, -1.23], [0.68, 0.26, -1.01]);
+  for (const side of SIDES) {
+    block(s, lamp, [side * 0.30, 0.28, -1.22], [side * 0.44, 0.36, -1.18]);
+    block(s, alloy, [side * 0.30, 0.22, -0.80], [side * 0.86, 0.27, -0.72]);
+    block(s, alloy, [side * 0.40, 0.30, 0.66], [side * 0.84, 0.42, 0.78]);
+    s.lo(castIron, [column(side * 0.52, 0.49, 0.48, 0.07), column(side * 0.52, 0.95, 0.48, 0.07)]);
+    block(s, body, [side * 0.46, 0.52, 0.62], [side * 0.62, 0.72, 0.78]);
+  }
+  s.lo(matte, [section(-0.44, [[0.20, 0.50], [0.18, 0.56]]), section(0.04, [[0.21, 0.52], [0.19, 0.72]])]);
+  block(s, tail, [-0.30, 0.40, 0.79], [0.30, 0.48, 0.83]);
+  s.dr(into);
+}
+
 /** The shared chassis of the prototype, kept while a machine waits for its own architecture. */
 const legacy = (id: MachineId): Architecture => ({
   wheels: WHEELS,
@@ -404,7 +424,16 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
     flames: [{ x: -0.24, y: 0.52, z: 1.02, tilt: Math.PI / 2 }, { x: 0.24, y: 0.52, z: 1.02, tilt: Math.PI / 2 }],
     chain: { y: 0.58, z: 0.72 },
   },
-  bulldog: legacy('bulldog'),
+  bulldog: {
+    wheels: [
+      { x: -0.88, z: -0.76, r: 0.27, wide: 0.26 }, { x: 0.88, z: -0.76, r: 0.27, wide: 0.26 },
+      { x: -0.86, z: 0.72, r: 0.42, wide: 0.38 }, { x: 0.86, z: 0.72, r: 0.42, wide: 0.38 },
+    ],
+    seat: { x: 0, y: 0.14, z: -0.18, tilt: -0.17 },
+    build: buildBulldog,
+    flames: [{ x: -0.52, y: 0.95, z: 0.48, tilt: 0 }, { x: 0.52, y: 0.95, z: 0.48, tilt: 0 }],
+    chain: { y: 0.56, z: 0.84 },
+  },
   lame: legacy('lame'),
   comete: legacy('comete'),
 };
