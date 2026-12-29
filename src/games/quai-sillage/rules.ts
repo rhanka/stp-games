@@ -16,7 +16,7 @@ const ZONE_WIDTH = 2.3;
 const PUSH_SPEED = 4.2;
 const CATCH_UP_BEHIND = 0.03;
 /** How far ahead a rival may be before it starts waiting, and how much pace the waiting can take. */
-const WAIT_FROM = 14;
+const WAIT_FROM = 8;
 const CATCH_UP_AHEAD = 0.3;
 
 interface Car {
@@ -59,9 +59,9 @@ export function createRace(random = () => 0.5): Race {
   return {
     player: car(0, 1.75),
     rivals: [
-      { ...car(11, -3.55), laneTarget: -3.55, home: -3.55, pace: 1.038, mistake: 8 + random() * 6, lapse: 0, braking: false },
-      { ...car(5.5, 3.55), laneTarget: 3.55, home: 3.55, pace: 1.026, mistake: 15 + random() * 7, lapse: 0, braking: false },
-      { ...car(-5.5, -3.55), laneTarget: -3.55, home: -3.55, pace: 1.034, mistake: 5 + random() * 8, lapse: 0, braking: false },
+      { ...car(11, -3.55), laneTarget: -3.55, home: -3.55, pace: 1.052, mistake: 8 + random() * 6, lapse: 0, braking: false },
+      { ...car(5.5, 3.55), laneTarget: 3.55, home: 3.55, pace: 1.036, mistake: 15 + random() * 7, lapse: 0, braking: false },
+      { ...car(-5.5, -3.55), laneTarget: -3.55, home: -3.55, pace: 1.035, mistake: 5 + random() * 8, lapse: 0, braking: false },
     ],
     time: -START, nitrous: 0.7, boosting: false, drafting: false, brakingCleanly: false,
     slide: 0, impact: 0, shift: 0, cornerSlide: 0, lapStarted: -START,
@@ -108,8 +108,8 @@ export function finishGap(race: Race): number | null {
 function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
   const { player, time } = race;
   if (rival.mistake <= time) {
-    rival.lapse = 1.3 + random() * 0.9;
-    rival.mistake = time + 12 + random() * 14;
+    rival.lapse = 1.65 + random() * 1.15;
+    rival.mistake = time + 9 + random() * 11;
   }
   rival.lapse = Math.max(0, rival.lapse - dt);
   const gap = rival.s - player.s;
@@ -119,8 +119,8 @@ function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
     ? clamp(gap * 0.0115, -CATCH_UP_BEHIND, 0)
     : clamp((gap - WAIT_FROM) * 0.009, 0, CATCH_UP_AHEAD));
   const gripLimit = Math.sqrt(GRIP * (RADIUS + rival.lane));
-  const bendSpeed = Math.min(gripLimit * 1.035 * pace, gripLimit * 1.15);
-  const straight = 54.8 * pace;
+  const bendSpeed = Math.min(gripLimit * 1.027 * pace, gripLimit * 1.15);
+  const straight = 54.6 * pace;
   let target = Math.min(straight, Math.sqrt(bendSpeed ** 2 + 2 * 10.5 * metresToBend(rival.s)));
 
   const traffic = [player, ...race.rivals];
@@ -224,10 +224,13 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   const speedRatio = Math.min(1, player.speed / 11);
   const load = player.speed ** 2 * turn / (1 + turn * player.lane);
   const understeer = Math.max(0, load - GRIP);
-  // Entering too fast breaks traction. The tyres take time to settle again.
+  // Entering too fast breaks traction. The loss grows with the overspeed instead of a cliff, so a
+  // bend entered a little too hot costs a little speed and a bend entered far too hot loses over
+  // half of it. The tyres take time to settle again, longer for the bigger loss.
   if (understeer > 7 && race.cornerSlide === 0) {
-    player.speed *= 0.60;
-    race.cornerSlide = 2.9;
+    const loss = clamp(1 - (understeer - 7) * 0.14, 0.45, 0.96);
+    player.speed *= loss;
+    race.cornerSlide = 2.9 * (1 - loss) / 0.4;
   }
   else race.cornerSlide = Math.max(0, race.cornerSlide - dt);
   race.slide = clamp(understeer / 9 + race.cornerSlide * 0.34, 0, 1);
@@ -258,15 +261,15 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   // Close on the car ahead only as fast as the gap allows: hitting it costs speed, passing beside it does not.
   for (const rival of rivals) {
     const gap = rival.s - player.s;
-    if (gap > 0 && gap < CAR_LENGTH + 8 && Math.abs(rival.lane - player.lane) < ZONE_WIDTH) {
-      const allowed = rival.speed + Math.max(0, gap - CAR_LENGTH) * 2.0;
+    if (gap > 0 && gap < CAR_LENGTH + 12 && Math.abs(rival.lane - player.lane) < ZONE_WIDTH) {
+      const allowed = rival.speed + Math.max(0, gap - CAR_LENGTH) * 3.0;
       if (player.speed > allowed) player.speed = Math.max(allowed, player.speed - (gap < CAR_LENGTH + 0.3 ? 70 : 36) * dt);
     }
   }
   race.impact = Math.max(0, race.impact - dt);
   if (Math.abs(player.lane) > EDGE) {
     if (race.impact === 0 && Math.abs(player.lateral) > 1) {
-      player.speed *= 0.79;
+      player.speed *= 0.83;
       race.impact = 0.35;
     }
     player.speed = Math.max(0, player.speed - (9 + race.slide * 5) * dt);

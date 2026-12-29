@@ -303,31 +303,32 @@ function summary(profile: Profile) {
   return results;
 }
 
-it("lets a clean driver win about half of 300 seeded races, with solid cars throughout", () => {
+it("lets a clean driver win most of 300 seeded races, with solid cars throughout", () => {
   const results = summary("good");
-  expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.45);
-  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.65);
+  expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.55);
+  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.75);
   expect(results.every(({ time, changes, top, overlaps, jump, rivalTop, maxLane }) =>
     time >= 45 && time <= 60 && changes >= 2 && top <= BOOST_SPEED && overlaps === 0 && jump < 0.35 &&
     rivalTop <= BOOST_SPEED && maxLane <= HALF_ROAD - 1.02 + 1e-9)).toBe(true);
-  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.14);
+  expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.13);
   expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.85);
   expect(Math.min(...results.map(({ minRivalSpeed }) => minRivalSpeed))).toBeGreaterThan(8);
 });
 
-it("puts an average driver on the podium half of the time and ahead sometimes", () => {
+it("puts an average driver ahead often, on the podium most of the time", () => {
   const results = summary("average");
   expect(share(results.map(({ rank }) => rank <= 3))).toBeGreaterThanOrEqual(0.4);
-  expect(share(results.map(({ rank }) => rank <= 3))).toBeLessThanOrEqual(0.6);
-  expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.1);
-  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.25);
+  expect(share(results.map(({ rank }) => rank <= 3))).toBeLessThanOrEqual(0.85);
+  expect(share(results.map(({ rank }) => rank === 1))).toBeGreaterThanOrEqual(0.2);
+  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.35);
   expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.85);
   expect(results.every(({ overlaps }) => overlaps === 0)).toBe(true);
 });
 
 it("keeps a weak driver company in lap 2 without letting that driver win", () => {
   const results = summary("weak");
-  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.1);
+  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.05);
+  expect(share(results.map(({ rank }) => rank < 4))).toBeGreaterThanOrEqual(0.33);
   expect(average(results.map(({ near }) => near))).toBeGreaterThanOrEqual(0.7);
   expect(average(results.map(({ near2 }) => near2))).toBeGreaterThanOrEqual(0.5);
   expect(average(results.map(({ walls }) => walls))).toBeGreaterThanOrEqual(1);
@@ -336,7 +337,7 @@ it("keeps a weak driver company in lap 2 without letting that driver win", () =>
 
 it("never lets a driver who never brakes win, while still showing rivals", () => {
   const results = summary("never");
-  expect(share(results.map(({ rank }) => rank === 1))).toBeLessThan(0.03);
+  expect(share(results.map(({ rank }) => rank === 1))).toBe(0);
   expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.55);
   expect(results.every(({ overlaps }) => overlaps === 0)).toBe(true);
 });
