@@ -7,6 +7,7 @@ import type { BoardRound } from './game';
 import { VIEW, outlineOf, placeOf } from './view';
 import { columnX, rowZ } from '../gl3d/board/board';
 import { project } from '../gl3d/picking';
+import type { StageCamera } from '../gl3d/stage';
 import type { Area, MutableVec3 } from '../gl3d/types';
 
 const IDS = ['pris-en-sandwich', 'la-percee', 'le-roi-s-echappe', 'renard', 'moulin', 'mare', 'le-morpion-gigogne'] as const;
@@ -142,7 +143,7 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     const game = open('3d', w, h) as unknown as {
       field(): readonly number[];
       look: { height: number };
-      solid: { camera: { base: { pose: { pitch: number; lens: number } } } };
+      solid: { camera: { base: StageCamera } };
       dispose(): void;
     };
     const { base } = game.solid.camera;
