@@ -80,12 +80,13 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
   // The steep eye is owned here, not by the shared orbit: a tall upright box gets its own seated camera, and the
   // player's turn is carried across when the shape crosses between the seated and the steep eye.
   const steepOf = (next: Place): boolean => next.upright && next.height > STEEP_OVER * next.width;
-  const makeCamera = (next: Place, steep: boolean, back = false): BoardCamera =>
+  /** The first camera arrives from high above; a replacement only when the one it replaces was still arriving. */
+  const makeCamera = (next: Place, steep: boolean, arrives: boolean, back = false): BoardCamera =>
     createSeatedCamera(next, size, {
-      fit: next.seated, pitch: steep ? UPRIGHT_PITCH : PITCH, converge: steep ? UPRIGHT_CONVERGE : CONVERGE, tallest: 2 * look.height, arrives: true, flat, back,
+      fit: next.seated, pitch: steep ? UPRIGHT_PITCH : PITCH, converge: steep ? UPRIGHT_CONVERGE : CONVERGE, tallest: 2 * look.height, arrives, flat, back,
     });
   let steep = steepOf(place);
-  let camera = makeCamera(place, steep);
+  let camera = makeCamera(place, steep, true);
   let arc = createArc(camera, size);
   // One stable handle on whichever camera is showing now, so a round that kept it never sees a stale view.
   const shownNow = signal<ShownView>('3d');
@@ -101,6 +102,7 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
     moved: movedNow,
     get turned() { return camera.turned; },
     get still() { return camera.still; },
+    get arriving() { return camera.arriving; },
     get depth() { return camera.depth; },
     get ink() { return camera.ink; },
     get home() { return camera.home; },
@@ -124,9 +126,10 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
     // A return to the base view under way: the view is not `moved`, and the turn has not settled yet.
     const returning = !old.moved.peek() && !old.still;
     const turned = old.turned;
+    const arriving = old.arriving;
     const newBase = nextSteep ? UPRIGHT_PITCH : PITCH;
     const carried = clampPitch(newBase + (clampPitch(old.camera.pose.pitch) - oldBase)) - newBase;
-    const fresh = makeCamera(next, nextSteep, home > Math.PI / 2);
+    const fresh = makeCamera(next, nextSteep, arriving, home > Math.PI / 2);
     camera = fresh;
     arc = createArc(fresh, size);
     steep = nextSteep;

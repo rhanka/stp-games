@@ -266,6 +266,46 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     game.dispose();
   });
 
+  // The first camera arrives from high above (80 degrees) and sits down to its base. The camera that replaces it, when the
+  // shape crosses between the seated and the steep eye, arrives only when the one it replaces was still arriving: a turn of
+  // the phone once arrived does not play the arrival again, and a turn during it lets it go on to its end.
+  it('arrives on the first opening, and a turn of the phone once arrived does not play it again', () => {
+    const game = open('3d', 320, 568);
+    expect(poseOf(game).pitch, id).toBeCloseTo(deg(80), 6);
+    advance(game, 0.4);
+    expect(poseOf(game).pitch, `${id}: mid-arrival`).toBeGreaterThan(deg(58));
+    expect(poseOf(game).pitch, `${id}: mid-arrival`).toBeLessThan(deg(80));
+    advance(game, 1);
+    expect(poseOf(game).pitch, `${id}: arrived`).toBeCloseTo(deg(58), 6);
+    game.fit(shapeAt(412, 892));
+    expect(poseOf(game).pitch, `${id}: the turn after the arrival`).toBeCloseTo(deg(72), 6);
+    advance(game, 0.1);
+    expect(poseOf(game).pitch, `${id}: the turn after the arrival, later`).toBeCloseTo(deg(72), 6);
+    game.dispose();
+  });
+
+  it('lets a turn of the phone during the arrival go on to its end', () => {
+    const game = open('3d', 320, 568);
+    advance(game, 0.2);
+    expect(poseOf(game).pitch, `${id}: still arriving`).toBeGreaterThan(deg(58));
+    game.fit(shapeAt(412, 892));
+    expect(poseOf(game).pitch, `${id}: the new camera arrives too`).toBeCloseTo(deg(80), 6);
+    advance(game, 1);
+    expect(poseOf(game).pitch, `${id}: gone to its end`).toBeCloseTo(deg(72), 6);
+    game.dispose();
+  });
+
+  it('shows no arrival with reduced motion, before or after a turn of the phone', () => {
+    const game = open('3d', 320, 568);
+    game.render(createRecordingRenderer({ reducedMotion: true }));
+    advance(game, 0.1);
+    expect(poseOf(game).pitch, `${id}: arrived at once`).toBeCloseTo(deg(58), 6);
+    game.fit(shapeAt(412, 892));
+    advance(game, 0.1);
+    expect(poseOf(game).pitch, `${id}: no arrival on the turn either`).toBeCloseTo(deg(72), 6);
+    game.dispose();
+  });
+
   it('keeps the 2D view across the steep eye', () => {
     const game = open('2d', 320, 568);
     advance(game, 0.1);

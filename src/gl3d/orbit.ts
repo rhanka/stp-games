@@ -84,6 +84,7 @@ export interface Orbit {
   readonly turned: boolean;
   /** Nothing of the camera moves, by itself or under a finger. */
   readonly still: boolean;
+  readonly arriving: boolean;
   /** 1 for a scene, 0 when it is flat: the pieces lie down with it. */
   readonly depth: number;
   /** Opacity of the 2D drawing over the scene. */
@@ -358,6 +359,7 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
       return !tween && speed === 0 && !gesture?.turning && !sideways.held && !upright.held && sideways.owed === 0 && upright.owed === 0
         && change === changeGoal && arrival === 1;
     },
+    get arriving() { return arrival < 1; },
     get depth() { return 1 - smooth(part(change, LYING)); },
     get ink() { return part(change, INKING); },
     get home() { return home; },
