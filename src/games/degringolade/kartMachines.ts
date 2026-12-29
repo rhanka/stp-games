@@ -67,31 +67,31 @@ function chassis(id: MachineId, pilot: PilotId, r: Renderer3D) {
   const solid = new Solid();
   const noseRing = (z: number, x: number, y: number, floor: number): Vec3[] =>
     [[-x, floor, z], [x, floor, z], [x * 0.95, y * 0.72, z], [x * 0.58, y, z], [-x * 0.58, y, z], [-x * 0.95, y * 0.72, z]];
-  solid.loft(enamel, [noseRing(-nose + 0.03, w * 0.7, 0.22, 0.14), noseRing(-1.0, w * 0.96, h * 0.76, 0.16), noseRing(-0.38, w, h, 0.17)]);
-  solid.loft(stripe, [noseRing(-nose, w, 0.14, 0.10), noseRing(-nose + 0.38, w * 0.9, 0.16, 0.11)]);
-  solid.loft(stripe, [noseRing(-nose + 0.10, 0.06, 0.244, 0.21), noseRing(-1, 0.09, h * 0.78, h * 0.65), noseRing(-0.38, 0.135, h + 0.012, h * 0.8)]);
-  solid.box(matte, [-0.43, 0.13, -1.08], [0.43, 0.23, 1.19]);
-  solid.loft(enamel, [noseRing(0.37, w * 0.84, 0.60, 0.23), noseRing(0.82, w * 0.80, 0.64, 0.22), noseRing(1.17, w * 0.71, 0.49, 0.22)]);
-  solid.loft(matte, [noseRing(0.20, 0.27, 0.95, 0.32), noseRing(0.35, 0.235, 0.89, 0.30)]);
+  solid.lo(enamel, [noseRing(-nose + 0.03, w * 0.7, 0.22, 0.14), noseRing(-1.0, w * 0.96, h * 0.76, 0.16), noseRing(-0.38, w, h, 0.17)]);
+  solid.lo(stripe, [noseRing(-nose, w, 0.14, 0.10), noseRing(-nose + 0.38, w * 0.9, 0.16, 0.11)]);
+  solid.lo(stripe, [noseRing(-nose + 0.10, 0.06, 0.244, 0.21), noseRing(-1, 0.09, h * 0.78, h * 0.65), noseRing(-0.38, 0.135, h + 0.012, h * 0.8)]);
+  solid.bx(matte, [-0.43, 0.13, -1.08], [0.43, 0.23, 1.19]);
+  solid.lo(enamel, [noseRing(0.37, w * 0.84, 0.60, 0.23), noseRing(0.82, w * 0.80, 0.64, 0.22), noseRing(1.17, w * 0.71, 0.49, 0.22)]);
+  solid.lo(matte, [noseRing(0.20, 0.27, 0.95, 0.32), noseRing(0.35, 0.235, 0.89, 0.30)]);
   for (const side of SIDES) {
     const x = side * 0.57;
-    solid.loft(enamel, [-0.63, -0.14, 0.54].map((z, i): Vec3[] => {
+    solid.lo(enamel, [-0.63, -0.14, 0.54].map((z, i): Vec3[] => {
       const reach = [0.095, 0.14, 0.075][i];
       return [[x - reach, 0.19, z], [x + reach, 0.19, z], [x + reach, 0.31, z], [x - reach * 0.75, 0.37, z]];
     }));
-    solid.box(alloy, [x - 0.09, 0.205, 0.49], [x + 0.09, 0.25, 0.59]);
+    solid.bx(alloy, [x - 0.09, 0.205, 0.49], [x + 0.09, 0.25, 0.59]);
     const lamp = side * w * 0.55;
-    solid.box(paint(0xcce0ed, 'matte', 0.9), [lamp - 0.08, 0.25, -1.07], [lamp + 0.08, 0.283, -0.97]);
+    solid.bx(paint(0xcce0ed, 'matte', 0.9), [lamp - 0.08, 0.25, -1.07], [lamp + 0.08, 0.283, -0.97]);
   }
-  solid.box(alloy, [-0.83, 0.24, -0.92], [0.83, 0.30, -0.79]);
-  solid.box(alloy, [-0.87, 0.29, 0.74], [0.87, 0.37, 0.87]);
-  solid.box(matte, [-0.65, 0.22, 1.12], [0.65, 0.37, 1.26]);
-  solid.box(paint(tail, 'matte', 1.8), [-0.59, 0.278, 1.25], [0.59, 0.335, 1.28]);
+  solid.bx(alloy, [-0.83, 0.24, -0.92], [0.83, 0.30, -0.79]);
+  solid.bx(alloy, [-0.87, 0.29, 0.74], [0.87, 0.37, 0.87]);
+  solid.bx(matte, [-0.65, 0.22, 1.12], [0.65, 0.37, 1.26]);
+  solid.bx(paint(tail, 'matte', 1.8), [-0.59, 0.278, 1.25], [0.59, 0.335, 1.28]);
   for (const x of [-0.24, 0.24]) {
-    solid.box(alloy, [x - 0.09, 0.38, 0.99], [x + 0.09, 0.51, 1.30]);
-    solid.box(matte, [x - 0.065, 0.40, 1.295], [x + 0.065, 0.49, 1.315]);
+    solid.bx(alloy, [x - 0.09, 0.38, 0.99], [x + 0.09, 0.51, 1.30]);
+    solid.bx(matte, [x - 0.065, 0.40, 1.295], [x + 0.065, 0.49, 1.315]);
   }
-  solid.draw(r);
+  solid.dr(r);
   drawPilot(r, pilot, 'all');
 }
 
