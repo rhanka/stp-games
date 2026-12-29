@@ -63,6 +63,13 @@ export class ScaledRenderer extends SteppedRenderer {
     return canvas;
   }
 
+  /** Use the canvas's native pixels, up to the GPU's framebuffer limit. */
+  protected nativePixels(cssWidth: number, cssHeight: number, device: number): number {
+    const limit = this.gl.getParameter(this.gl.MAX_RENDERBUFFER_SIZE) as number;
+    this.share = 1;
+    return Math.min(device, limit / Math.max(1, cssWidth, cssHeight));
+  }
+
   override setup() {
     // Those of a lost context are gone with it.
     this.small = this.lay = null;

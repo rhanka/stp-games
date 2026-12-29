@@ -78,6 +78,7 @@ export interface GLRendererInit {
   level?: Level;
   /** What the player has chosen for the pictures of a scene, then the name of the game: some renderers keep what they learn for each one. */
   image?: ImageChoice;
+  options?: Readonly<Record<string, string>>;
   name?: string;
   /** Called when the context is lost: nothing is drawn until `onRestore`. */
   onLost(): void;

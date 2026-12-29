@@ -45,12 +45,14 @@ const BASE = new URL('./', self.location.href).href;
 const PREFIX = `stp-games ${BASE} `;
 const CACHE = PREFIX + VERSION;
 const GAMES_CACHE = `${PREFIX}games`; // the same names as in src/pwa/pack.ts
+const CARS_CACHE = `${PREFIX}race-cars`; // Light cars are kept on demand
 const keptMark = (id) => `${BASE}kept/${id}`;
 const absolute = (files) => files.map(([path, integrity]) => [new URL(path, BASE).href, integrity]);
 const urls = new Map(absolute(FILES));
 const boxes = new Map(absolute(BOXES));
 /** Every file here has a hash of its content in its name. */
 const ASSETS = `${BASE}assets/`;
+const CARS = `${BASE}race-cars/v3/`;
 
 const siteCaches = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX));
 
@@ -134,7 +136,7 @@ async function clean(script, asking) {
   // Asked last: what a newer version has already stored must stay.
   if (self.registration.installing || self.registration.waiting) return false;
   await Promise.all([
-    ...names.filter((name) => name !== CACHE && name !== GAMES_CACHE).map((name) => caches.delete(name)),
+    ...names.filter((name) => name !== CACHE && name !== GAMES_CACHE && name !== CARS_CACHE).map((name) => caches.delete(name)),
     ...stale.map((request) => games.delete(request, { ignoreVary: true })),
   ]);
   return true;
@@ -157,6 +159,34 @@ async function answer(url, request) {
   return box;
 }
 
+const LIGHT_CAR = /^[a-z-]+-(?:low|light)\.(?:car|webp)$/;
+
+/** Never keep a redirected answer, nor a page served in a car's place, as if it were the car. */
+const keepableCar = (reply) => reply.ok && !reply.redirected && !(reply.headers.get('content-type') || '').includes('text/html');
+
+/** A page names the light cars it downloaded before this worker controlled it: fetch and keep them now. */
+async function keepCars(urls) {
+  const cache = await caches.open(CARS_CACHE).catch(() => undefined);
+  if (!cache) return;
+  await Promise.allSettled([...new Set(urls)]
+    .filter((url) => typeof url === 'string' && url.startsWith(CARS) && LIGHT_CAR.test(url.slice(CARS.length)))
+    .map(async (url) => {
+      if (await cache.match(url, { ignoreVary: true })) return;
+      const reply = await fetch(url);
+      if (keepableCar(reply)) await cache.put(url, reply);
+    }));
+}
+
+/** Only keep the small meshes used by the garage and by the offline race. */
+async function lightCar(url, request, keep) {
+  const cache = await caches.open(CARS_CACHE).catch(() => undefined);
+  const saved = await cache?.match(url).catch(() => undefined);
+  if (saved) return saved;
+  const response = await fetch(request);
+  if (keepableCar(response) && cache) keep(cache.put(url, response.clone()).catch(() => {}));
+  return response;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(RETIRED ? self.skipWaiting() : install());
 });
@@ -170,6 +200,7 @@ self.addEventListener('message', (event) => {
   // Without a connection, the shelves still to be seen wait for the next game.
   if (event.data === 'boxes' && !RETIRED) event.waitUntil(fill(CACHE, [...boxes]).catch(() => {}));
   if (event.data?.seen && !RETIRED) event.waitUntil(fill(CACHE, [...boxes].filter(([url]) => event.data.seen.includes(url))).catch(() => {}));
+  if (Array.isArray(event.data?.cars) && !RETIRED) event.waitUntil(keepCars(event.data.cars));
   if (typeof event.data?.clean === 'string' && !RETIRED) {
     event.waitUntil(clean(event.data.clean, event.source).then((done) => event.ports?.[0]?.postMessage(done)));
   }
@@ -187,5 +218,12 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') url.search = '';
   if (url.href === `${BASE}index.html`) url.href = BASE;
   // Anything that is not a file of the site goes to the network as if there were no worker.
-  if (urls.has(url.href) || url.href.startsWith(ASSETS)) event.respondWith(answer(url.href, request));
+  if (url.href.startsWith(CARS) && LIGHT_CAR.test(url.href.slice(CARS.length))) {
+    let written;
+    const response = lightCar(url.href, request, (task) => { written = task; });
+    event.respondWith(response);
+    event.waitUntil(response.then(() => written, () => {}));
+  } else if (urls.has(url.href) || url.href.startsWith(ASSETS)) {
+    event.respondWith(answer(url.href, request));
+  }
 });
