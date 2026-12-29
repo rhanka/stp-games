@@ -16,8 +16,11 @@ import { hash, proveImages } from './verify.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'games-server-test-'));
 let baseline;
+let announced;
+const announcedRevision = execFileSync('git', ['rev-parse', 'HEAD~1'], { encoding: 'utf8' }).trim();
 try {
   baseline = renderRevision(site.baseline, root);
+  announced = renderRevision(announcedRevision, root);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
@@ -472,6 +475,39 @@ async function brokenRefused(mutate) {
   assert.ok(!f.writes().includes('replace ' + deployment));
   assert.ok(!f.writes().includes('publish'));
 }
+function brokenAnnouncedFromGit(f) {
+  const bundle = announced.production;
+  for (const object of bundle.filter(object => object.kind === 'ConfigMap')) {
+    f.objects.set(resource(object), structuredClone(object));
+  }
+  const live = f.objects.get(deployment);
+  live.spec = structuredClone(bundle.find(object => object.kind === 'Deployment').spec);
+  live.status.readyReplicas = 0;
+  live.status.availableReplicas = 0;
+  return live;
+}
+test('a broken server announcing an intermediate revision is replaced by a fix', async () => {
+  const f = fixture('production');
+  brokenAnnouncedFromGit(f);
+  await f.launch();
+  assert.ok(f.writes().includes('replace ' + deployment));
+  assert.ok(f.writes().includes('publish'));
+  const writes = f.writes();
+  assert.ok(writes.indexOf('replace ' + deployment) < writes.indexOf('publish'));
+});
+test('a broken server announcing an intermediate revision can return to the baseline', async () => {
+  const f = fixture('production');
+  brokenAnnouncedFromGit(f);
+  const plan = { ...f.plan, server: hash(serverBytes(baseline.production, 'production')),
+    production: { ...f.plan.production, baseline: baseline.production, desired: baseline.production,
+      from: site.baseline, revision: site.baseline },
+    preproduction: { ...f.plan.preproduction, baseline: baseline.preproduction,
+      desired: baseline.preproduction, from: site.baseline, revision: site.baseline } };
+  await f.launch({ plan });
+  assert.ok(f.writes().includes('replace ' + deployment));
+  assert.ok(f.writes().includes('publish'));
+  assert.equal(podSpec(f.objects.get(deployment)).containers[1].env, undefined);
+});
 test('a broken server with an unknown announced revision is refused', async () => {
   await brokenRefused((f, live) => {
     podSpec(live).containers[1].env = [{ name: sourceVariable, value: 'd'.repeat(40) }];

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual as equal } from 'node:util';
@@ -10,7 +11,7 @@ import { connect, observe, observeLegacy, podSpec, resource, settled, strip } fr
 import { guardQuota } from './quota.mjs';
 import legacyFile from './legacy-production.json' with { type: 'json' };
 import { cleanLegacyObject } from './record-legacy.mjs';
-import { serverBytes, sourceVariable, status, validateBundle, validateLegacy, validatePlan } from './render.mjs';
+import { renderRevision, serverBytes, sourceVariable, status, validateBundle, validateLegacy, validatePlan } from './render.mjs';
 import site from './site.json' with { type: 'json' };
 import { hash, proveImages, requireRelease as need } from './verify.mjs';
 
@@ -172,8 +173,33 @@ export async function release({
   // only when it equals, byte for byte after cleaning Kubernetes
   // defaults, the real Git render of its announced revision made for
   // this run (the baseline render for `from`, the desired render for
-  // the wanted revision). An unknown revision, an added command or
-  // variable, or a changed ConfigMap is refused.
+  // the wanted revision, or a fresh Git render of the announced
+  // revision itself when it is an ancestor of this main checkout: an
+  // installation cut midway can leave such a revision live and
+  // unsettled while an older one still serves). An unknown revision,
+  // an added command or variable, or a changed ConfigMap is refused.
+  const announcedRenders = new Map();
+  const renderAnnounced = revision => {
+    if (!announcedRenders.has(revision)) {
+      let bundle = null;
+      if (/^[a-f0-9]{40}$/.test(revision)) {
+        try {
+          execFileSync('git', ['merge-base', '--is-ancestor', revision, 'HEAD'], { stdio: 'ignore' });
+          execFileSync('git', ['merge-base', '--is-ancestor', site.baseline, revision], { stdio: 'ignore' });
+          const work = mkdtempSync(join(tmpdir(), 'games-announced-'));
+          try {
+            bundle = renderRevision(revision, work)[tier];
+          } finally {
+            rmSync(work, { recursive: true, force: true });
+          }
+        } catch {
+          bundle = null;
+        }
+      }
+      announcedRenders.set(revision, bundle);
+    }
+    return announcedRenders.get(revision);
+  };
   const ourRender = async current => {
     if (!current || current.metadata.deletionTimestamp || current.spec.replicas !== 1) return false;
     try {
@@ -193,7 +219,7 @@ export async function release({
         objects.push(live);
       }
       const expected = revision === from ? baseline :
-        revision === plan[tier].revision ? desired : null;
+        revision === plan[tier].revision ? desired : renderAnnounced(revision);
       if (!expected) return false;
       const cleaned = bundle => bundle.map(cleanLegacyObject);
       return serverBytes(cleaned(objects), tier) === serverBytes(cleaned(expected), tier);
