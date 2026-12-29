@@ -1,5 +1,6 @@
 // The engine comes from @sentropic/scene; the site keeps its own storage names and guard.
-import { FluidMeter as EngineMeter, type Level, type Memory, type Step, type Store } from '@sentropic/scene/fluidMeter';
+import { FluidMeter as EngineMeter, type Step } from '@sentropic/scene/fluidMeter';
+import type { Level, Memory, Store } from '@sentropic/scene/quality';
 import { memoryOf, QUALITY_KEY } from './quality';
 
 export * from '@sentropic/scene/fluidMeter';
