@@ -7,14 +7,12 @@ import { CHAINS, drawPilot, drawWheel, LOOKS, WHEELS } from './karts3d';
 import { hex, paint, Solid } from './solid';
 import type { KartId, PilotId } from './state';
 
-export type MachineId = KartId | 'essorage' | 'flambee';
+export type MachineId = KartId;
 export const MACHINES = {
   frelon: { fr: 'Bras-en-l’Air', en: 'Hands Up', pilot: 'croc', nose: 1.36, width: 0.52, height: 0.48 },
   bulldog: { fr: 'Haltère', en: 'Deadlift', pilot: 'bison', nose: 1.30, width: 0.74, height: 0.53 },
-  comete: { fr: 'Second souffle', en: 'Second Wind', pilot: 'moka', nose: 1.54, width: 0.64, height: 0.49 },
-  lame: { fr: 'Essuie-vent', en: 'Wind Wiper', pilot: 'suie', nose: 1.64, width: 0.66, height: 0.45 },
-  essorage: { fr: 'Essorage', en: 'Spin Cycle', pilot: 'nox', nose: 1.32, width: 0.72, height: 0.50 },
-  flambee: { fr: 'Flambée', en: 'Flambé', pilot: 'remi', nose: 1.52, width: 0.61, height: 0.47 },
+  lame: { fr: 'Essorage', en: 'Spin Cycle', pilot: 'nox', nose: 1.32, width: 0.72, height: 0.50 },
+  comete: { fr: 'Flambée', en: 'Flambé', pilot: 'remi', nose: 1.52, width: 0.61, height: 0.47 },
 } as const satisfies Record<MachineId, { fr: string; en: string; pilot: PilotId; nose: number; width: number; height: number }>;
 export const MACHINE_IDS = Object.keys(MACHINES) as MachineId[];
 
@@ -208,59 +206,6 @@ const deadlift: Part = (r, p, body, trim, pilot) => {
   r.pop();
 };
 
-const bellows: Part = (r, p, body, trim, pilot) => {
-  const { action, age, stage, speed } = p;
-  for (const side of SIDES) {
-    const t = Math.max(0, age - (side > 0 ? 0.105 : 0));
-    const breath = stage ? (stage - 0.25) * 0.103 * smooth(age / 0.17)
-      : action === 'boost' ? stroke(age, [0, 0], [0.14, -0.28], [0.24, -0.25], [0.54, 0.02], [0.67, 0])
-      : action === 'jump' ? 0.24 * smooth(age / 0.19)
-      : action === 'landing' ? stroke(t, [0, 0.14], [0.115, -0.26], [0.32, 0.06], [0.51, 0])
-      : action === 'hit' ? stroke(t, [0, 0], [0.11, -0.23], [0.26, 0.15], [0.45, 0])
-      : action === 'podium' ? Math.sin(age * 8) * side * 0.29 * Math.sin(Math.PI * smooth(age / 1.7)) : 0.09 * speed;
-    const high = (0.69 + breath) / 4;
-    const skew = action === 'hit' ? breath * side * 0.11 : 0;
-    r.material('enamel');
-    box(r, side * 0.755, 0.58, 0.48, 0.51, 0.26, 0.56, body);
-    for (let i = 0; i < 4; i++) {
-      const x = (j: number) => side * (j % 2 ? 0.535 : 0.975) + skew * j / 4;
-      const y = 0.68 + high * i;
-      r.material(i % 2 ? 'rubber' : 'steel');
-      link(r, [x(i), y, 0.48], [x(i + 1), y + high, 0.48], 0.082, 0.50, i % 2 ? iron : zinc);
-    }
-    r.material('enamel');
-    const y = 0.73 + high * 4;
-    box(r, side * 0.76 + skew, y, 0.48, 0.54, 0.09, 0.58, body);
-    if (side === 1) clampPlate(r, pilot, side * 0.76 + skew, y, 0.785, trim);
-  }
-};
-
-const wiper: Part = (r, p, body, trim, pilot) => {
-  const { action, age, stage, steer, speed } = p;
-  const park = mix(0.37, 0.29, speed);
-  const angle = stage ? mix(park, steer > 0 ? 0.35 + stage * 0.03 : 0.37 - stage * 0.19, smooth(age / 0.18))
-    : action === 'boost' ? stroke(age, [0, park], [0.12, -0.29], [0.29, 0.70], [0.48, park])
-    : action === 'jump' ? mix(park, -0.13, smooth(age / 0.17))
-    : action === 'landing' ? stroke(age, [0, -0.13], [0.085, 0.74], [0.20, 0.18], [0.34, park])
-    : action === 'hit' ? stroke(age, [0, park], [0.09, -0.36], [0.29, -0.36], [0.35, 0.23], [0.41, -0.25], [0.48, 0.31], [0.61, park])
-    : action === 'podium' ? park - Math.sin(age * 20) * 0.49 * Math.sin(Math.PI * smooth(age / 1.14)) : park;
-  box(r, 0.28, 0.58, 1.01, 0.52, 0.23, 0.49, body);
-  clampPlate(r, pilot, 0.28, 0.56, 1.272, trim);
-  r.push();
-  r.translate(0.29, 0.72, 1.17);
-  r.rotateZ(-Math.max(-0.62, Math.min(0.445, angle)));
-  r.material('steel');
-  box(r, 0, 0.275, 0, 0.11, 0.66, 0.083, steel);
-  box(r, 0, -0.052, 0.014, 0.19, 0.18, 0.12, iron);
-  r.translate(0.03, 0.50, 0.032);
-  r.rotateZ(-0.16);
-  box(r, 0, 0.29, 0.032, 0.197, 0.72, 0.08, zinc);
-  r.material('rubber');
-  box(r, 0.068, 0.30, 0.061, 0.113, 0.76, 0.089, black);
-  box(r, -0.027, 0.54, 0.078, 0.067, 0.18, 0.011, trim);
-  r.pop();
-};
-
 function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Color, count = 12) {
   for (let i = 0; i < count; i++) {
     r.push();
@@ -374,7 +319,7 @@ function drawKettle(r: Renderer3D, color: Color) {
   r.mesh(kettleMesh, 0, 0, 0, color);
 }
 
-const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, comete: bellows, lame: wiper, essorage: washer, flambee: barbecue };
+const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, lame: washer, comete: barbecue };
 
 export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {
   const { clock, action, age } = pose;
@@ -401,9 +346,9 @@ export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, p
       : action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(age / 0.35)) : 0);
   }
   r.still(`workshop-${id}-${pilot}`, bake, into => chassis(id, pilot, into), 0);
-  if (effects && id !== 'essorage' && id !== 'flambee') {
+  if (effects && (id === 'frelon' || id === 'bulldog')) {
     const chain = CHAINS[pilot];
-    const count = id === 'bulldog' || id === 'comete' ? 3 : chain.count;
+    const count = id === 'bulldog' ? 3 : chain.count;
     r.material('cloth');
     for (let i = 0; i < count; i++) {
       const t = i / count;

@@ -170,8 +170,8 @@ function workshop(canvas: HTMLCanvasElement) {
   const raceLook: SceneLook = { mood: world.mood, whole: true, set: 'paris-race', shadows: 0 };
   const eyeCamera = createEyeCamera(canvas);
   function raceFrame(time: number, width = 1280, height = 720, start = 16, group = 0, calm = false) {
-    const ids: MachineId[] = group === 2 ? ['flambee', 'essorage', 'bulldog', 'comete']
-      : group === 1 ? ['essorage', 'flambee', 'lame', 'frelon'] : ['frelon', 'bulldog', 'comete', 'lame'];
+    const ids: MachineId[] = group === 2 ? ['comete', 'lame', 'bulldog', 'frelon']
+      : group === 1 ? ['lame', 'frelon', 'comete', 'bulldog'] : ['frelon', 'bulldog', 'comete', 'lame'];
     const eye = createEye();
     for (let i = 18; i >= 0; i--) {
       const at = time - i / 60;
@@ -241,7 +241,7 @@ function workshop(canvas: HTMLCanvasElement) {
         roadObjects(meter, 0.19, 0, track);
         return { karts, withObjects: meter.stats() };
       };
-      return { level, each, mixed: crowd([...MACHINE_IDS, 'frelon', 'essorage']), heavy: crowd(Array<MachineId>(8).fill('frelon'), true) };
+      return { level, each, mixed: crowd([...MACHINE_IDS, 'frelon', 'bulldog']), heavy: crowd(Array<MachineId>(8).fill('frelon'), true) };
     });
     const widths = MACHINE_IDS.map(id => {
       const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
@@ -302,7 +302,7 @@ export function openKartMachines(place: HTMLElement) {
   const draw = (now: number) => {
     if (playing) time = ((now - since) / 1000) % (view.value === 'race' ? 6 : 2.4);
     const id = machine.value as MachineId;
-    if (view.value === 'race') preview.raceFrame(time, 1120, 630, 16, id === 'flambee' ? 2 : id === 'essorage' ? 1 : 0, calm.matches);
+    if (view.value === 'race') preview.raceFrame(time, 1120, 630, 16, id === 'comete' ? 2 : id === 'lame' ? 1 : 0, calm.matches);
     else preview.frame({ id, pilot: pilot.value === 'default' ? undefined : pilot.value as PilotId, view: view.value as View, light: light.value as Light,
       action: action.value as Action, time, calm: calm.matches, width: 1120, height: 630 });
     if (playing) requested = requestAnimationFrame(draw);
