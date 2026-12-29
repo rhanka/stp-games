@@ -10,7 +10,9 @@ const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx'], { query:
 const entriesOf = (code: string) => [...code.matchAll(/\b(?:from|import)\s*\(?\s*['"]@sentropic\/sound(?:\/([^'"]*))?['"]/g)].map(([, entry]) => entry ?? '');
 
 it('imports from @sentropic/sound only the entries the package gives', () => {
+  expect(entriesOf(sources['./door.ts'])).toContain('engine'); // the files are read, and an import is seen
   for (const [path, code] of Object.entries(sources)) {
+    expect(code, path).not.toMatch(/node_modules\/@sentropic\/sound/); // no way around the entries
     for (const entry of entriesOf(code)) expect(GIVEN, `${path} imports @sentropic/sound/${entry}`).toContain(entry);
   }
 });
