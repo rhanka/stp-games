@@ -26,7 +26,7 @@ export function shortened(code: string): string {
 /** Files with some whole shaders among their code: only these are made lean. shaders.test.ts finds a file that is missing here. No path between quotes: e2e/graph.ts would take it for a use of the file by every page. */
 export const AMONG_CODE = /\/src\/(gl\/renderer|gl3d\/(fluid|scaled))\.ts$/;
 /** A file whose texts are pieces of shader, put into a whole one when the page runs. Its texts alone are made lean: its patterns look for a space that may be there, and must keep it. */
-export const PIECES = /\/src\/games\/flipper\/order3d\.ts$/;
+export const PIECES = /\/src\/games\/(flipper\/order3d|quai-sillage\/shaders)\.ts$/;
 /** A shader from its first line to its last one. */
 const WHOLE = /`#version[^`]*`/g;
 

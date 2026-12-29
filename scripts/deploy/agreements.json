@@ -75,5 +75,13 @@
     "back": true,
     "who": "Sentropic",
     "date": "2026-12-27"
+  },
+  {
+    "version": "0.2.186",
+    "comparedWith": "0.2.185",
+    "files": ["src/pwa/sw.js"],
+    "back": true,
+    "who": "Sentropic",
+    "date": "2026-12-28"
   }
 ]

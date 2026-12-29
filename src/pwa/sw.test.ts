@@ -54,6 +54,79 @@ describe('file list', () => {
     expect(worker.caches.paths(base).filter((path) => path.startsWith(servedPath))).toEqual([]);
   });
 
+  it('publishes car meshes and textures without precaching them', async () => {
+    const files = { 'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture' };
+    const site = await publish({ ...build, ...files });
+    const base = 'https://family.example/stp-games/';
+    expect(listOf(site)).toEqual(listOf(await publish(build)));
+    const worker = start(site, base);
+    await worker.run('install');
+    for (const path of Object.keys(files)) expect(await worker.request(base + path)).toBeNull();
+  });
+
+  it('keeps requested Light cars available offline and through version cleanup', async () => {
+    const base = 'https://family.example/stp-games/';
+    const path = 'race-cars/v3/goblin-light.car';
+    const worker = start(await publish({ ...build, [path]: 'geometry' }), base);
+    await worker.run('install');
+    const car = base + path;
+    expect(await worker.caches.match(car)).toBeUndefined();
+    expect(await worker.request(car)).toBe('geometry');
+    await worker.run('message', { data: { clean: base + 'assets/index-1.js' } });
+    worker.fetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await worker.request(car)).toBe('geometry');
+    await expect(worker.request(base + 'race-cars/v3/selva-low.car')).rejects.toThrow('offline');
+  });
+
+  it('keeps the light cars a page names after downloading them before this worker', async () => {
+    const base = 'https://family.example/stp-games/';
+    const path = 'race-cars/v3/goblin-light.car';
+    const worker = start(await publish({ ...build, [path]: 'geometry', 'race-cars/v3/goblin-light.webp': 'texture' }), base);
+    await worker.run('install');
+    const car = base + path;
+    expect(await worker.caches.match(car)).toBeUndefined();
+    await worker.run('message', {
+      data: {
+        cars: [
+          car,
+          base + 'race-cars/v3/goblin-light.webp',
+          base + 'race-cars/v3/selva-high.car',
+          'https://elsewhere.example/race-cars/v3/goblin-light.car',
+          `${base}assets/index-1.js`,
+        ],
+      },
+    });
+    await expect((await worker.caches.match(car))?.text()).resolves.toBe('geometry');
+    expect(await worker.caches.match(base + 'race-cars/v3/goblin-light.webp')).toBeDefined();
+    expect(await worker.caches.match(base + 'race-cars/v3/selva-high.car')).toBeUndefined();
+    expect(await worker.caches.match('https://elsewhere.example/race-cars/v3/goblin-light.car')).toBeUndefined();
+    worker.fetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await worker.request(car)).toBe('geometry');
+  });
+
+  it('never keeps a redirected or HTML answer as a car', async () => {
+    const base = 'https://family.example/stp-games/';
+    const path = 'race-cars/v3/goblin-light.car';
+    const worker = start(await publish({ ...build, [path]: 'geometry', 'race-cars/v3/selva-low.car': 'geometry', 'race-cars/v3/ioneve-light.webp': 'texture' }), base);
+    await worker.run('install');
+    const car = base + path;
+    worker.fetch.mockResolvedValueOnce(new Response('<html>page</html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    expect(await worker.request(car)).toBe('<html>page</html>');
+    expect(await worker.caches.match(car)).toBeUndefined();
+    const redirected = new Response('geometry');
+    Object.defineProperty(redirected, 'redirected', { value: true });
+    worker.fetch.mockResolvedValueOnce(redirected);
+    const other = base + 'race-cars/v3/selva-low.car';
+    expect(await worker.request(other)).toBe('geometry');
+    expect(await worker.caches.match(other)).toBeUndefined();
+    const texture = base + 'race-cars/v3/ioneve-light.webp';
+    worker.fetch.mockResolvedValueOnce(new Response('<html>page</html>', { headers: { 'content-type': 'text/html' } }));
+    await worker.run('message', { data: { cars: [texture] } });
+    expect(await worker.caches.match(texture)).toBeUndefined();
+    expect(await worker.request(car)).toBe('geometry');
+    await expect((await worker.caches.match(car))?.text()).resolves.toBe('geometry');
+  });
+
   it('refuses a directory without a page and a worker without its placeholders', async () => {
     await expect(publish({ 'a.js': '' })).rejects.toThrow('index.html');
     await expect(publish(build, '')).rejects.toThrow('__VERSION__');

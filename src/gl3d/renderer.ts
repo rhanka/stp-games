@@ -22,6 +22,7 @@ const NO_FIT = createFit();
 /** What each part of a vertex of a model is for. The first one takes 12 bytes, those of bytes 4, those of halves 8. */
 const MODEL_LAYOUT = [[0, 3, 'FLOAT'], [1, 4, 'BYTE'], [9, 4, 'BYTE'], [6, 4, 'UNSIGNED_BYTE'], [7, 4, 'HALF_FLOAT'], [8, 4, 'HALF_FLOAT']] as const;
 const GRAIN_UNIT = 3;
+export const MODEL_ATLAS_UNIT = 5;
 
 /** Two matrices and an area. */
 const EYE_FLOATS = 36;
@@ -586,7 +587,7 @@ export class SceneRenderer {
     for (let i = 0; i < casters.length; i++) if (part === 'all' || (part === 'fixed') === !!casters[i].fixed) this.drawBatch(casters[i]);
   };
 
-  private drawBatch(batch: Batch) {
+  protected drawBatch(batch: Batch) {
     if (batch.count === 0) return;
     const { gl } = this;
     const { first, count } = trianglesOf(batch);
@@ -617,6 +618,7 @@ export class SceneRenderer {
       else gl.uniform4f(program.at.box, left, height - bottom, right, height - top);
       gl.uniform1f(program.at.melt, 1 / passage);
     }
+    gl.uniform1i(this.solid.at.modelAtlas ?? null, MODEL_ATLAS_UNIT);
 
     let current: 'solid' | 'shadow' | 'glass' = 'solid';
     gl.disable(gl.BLEND);
