@@ -231,7 +231,8 @@ test('a job of CI runs the parts that have something to play, and no other', () 
 
 test('no more jobs play at once than the plan counts on', () => {
   expect(AT_ONCE).toBeLessThanOrEqual(PARALLEL);
-  for (const [workflow, id] of [[ci, 'play'], [release, 'browser']]) expect(jobsOf(workflow).get(id), id).toContain(`      max-parallel: ${AT_ONCE}\n`);
+  expect(jobsOf(ci).get('play')).toContain(`      max-parallel: \${{ github.event_name == 'schedule' && 3 || ${AT_ONCE} }}\n`);
+  expect(jobsOf(release).get('browser')).toContain(`      max-parallel: ${AT_ONCE}\n`);
 });
 
 test('every job that plays has its games, so its limit', () => {
