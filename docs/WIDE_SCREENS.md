@@ -368,20 +368,24 @@ Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide bo
 
 Seven of them take the upright stage (`meta.upright = { width: 360, height: 360 }`, the shared branch in `stagePlace` in
 `src/boards/view.ts`): pris-en-sandwich, la-percee, le-roi-s-echappe, renard, moulin, mare and le-morpion-gigogne; the others keep the box above.
-The board takes the width less 8 px a side, centred between the plates and the buttons; the plates (name and pieces left) are
+The board takes the width less 4 px a side (its frame is inside the outline), centred between the plates and the buttons; the plates (name and pieces left) are
 84 px high at most and split over and under the board when the height leaves a wide band empty on each side, side by side over it
 otherwise. In 3D the table and its surroundings fill the box edge to edge and the eye frames the board at the full width, centred
-in the scene; the line of help stands under the board. Buttons are one row at the foot, 52 px (48 px at 320 x 568). Under the least
-height of 360 units the old box is kept exactly, and the wide box is untouched. `src/boards/upright.test.ts` holds the measures and
-the touches at 412 x 892, 360 x 740, 320 x 568 and 768 x 1024.
+in the scene; the line of help stands under the board. On a tall box (412 x 892, 360 x 740) the width is full, so the height comes
+from the angle: the eye is steep there, 72 degrees with near-parallel lines (convergence 0.99, keeping the player's turn), where
+the seated eye at 58 degrees already gives the height elsewhere (320 x 568, 768 x 1024). Buttons are one row at the foot, 52 px
+(48 px at 320 x 568), never larger. Under the least height of 360 units the old box is kept exactly, and the wide box is untouched.
+`src/boards/upright.test.ts` holds the measures and the touches at 412 x 892, 360 x 740, 320 x 568 and 768 x 1024: no height or
+width below the first upright stage in either view, at least 47 % of the height in 2D at the two tall phones, and no band between
+the plates, the field and the buttons over 10 % of the stage height.
 
-Shares of the stage, board with its frame in 2D and sculpture in 3D, before and now: at 412 x 892 the board was 47.5 % high in 2D
-and 37.1 % in 3D, with buttons of 50.7 px and the empty bands of the stage over and under the box; now it is 46.0 % in 2D and
-35.5 % in 3D, 95.9 % wide in both, buttons of 52 px, and no band of the stage left outside the box. At 360 x 740 it is 48.2 % (2D)
-and 37.6 % (3D) high, 94.1 % and 95.2 % wide; at 320 x 568, 58.4 % and 45.3 % high, 95.6 % and 95.9 % wide, buttons of 48 px; at
-768 x 1024 the height arm holds in 2D (64.6 % high) and the width arm in 3D (97.8 % wide, 59.8 % high). The largest band between the
-plates, the board and the buttons is at most 7 % of the stage in 2D (the table or the ground of the game shows there); in 3D the
-board is centred in its scene, the table and the arc under it.
+Shares of the stage height, board with its frame in 2D and sculpture in 3D — old box, first upright stage, now: at 412 x 892,
+47.5 %, 46.0 %, 47.0 % in 2D and 37.1 %, 35.5 %, 44.5 % in 3D, 97.9 % wide in both views now, with no band of the stage left outside
+the box. At 360 x 740: 50.7 %, 48.2 %, 50.0 % in 2D and 39.5 %, 37.6 %, 47.3 % in 3D, 97.6 % wide in both. At 320 x 568:
+60.5 %, 58.4 %, 58.4 % in 2D and 47.2 %, 45.3 %, 45.9 % in 3D, 95.6 % and 97.3 % wide now. At 768 x 1024: 73.1 %, 64.6 %, 69.0 %
+in 2D and 57.1 %, 59.8 %, 60.4 % in 3D, 87.2 % and 98.9 % wide now: the height arm holds in 2D, the width arm in 3D. The largest
+band between the plates, the board and the buttons is at most 9.2 % of the stage height (in 3D at 360 x 740, under the board to
+the buttons, where the table and the arc show); in 2D it is at most 6.4 % (the table or the ground of the game shows there).
 
 ### Écho
 
