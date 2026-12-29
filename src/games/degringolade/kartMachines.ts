@@ -3,17 +3,17 @@ import { latheFaces } from '../../gl3d/faces';
 import { soup } from '../../gl3d/surfaces';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import type { Color } from '../../gl/types';
-import { CHAINS, drawPilot, drawWheel, LOOKS, WHEELS } from './karts3d';
+import { CHAINS, drawPilot, drawWheel, LOOKS } from './karts3d';
 import { hex, paint, Solid, type Paint } from './solid';
 import type { KartId, PilotId } from './state';
 
 export type MachineId = KartId;
 export const MACHINES = {
-  frelon: { fr: 'Bras-en-l’Air', en: 'Hands Up', pilot: 'croc', nose: 1.36, width: 0.52, height: 0.48 },
-  bulldog: { fr: 'Haltère', en: 'Deadlift', pilot: 'bison', nose: 1.30, width: 0.74, height: 0.53 },
-  lame: { fr: 'Essorage', en: 'Spin Cycle', pilot: 'nox', nose: 1.32, width: 0.72, height: 0.50 },
-  comete: { fr: 'Flambée', en: 'Flambé', pilot: 'remi', nose: 1.52, width: 0.61, height: 0.47 },
-} as const satisfies Record<MachineId, { fr: string; en: string; pilot: PilotId; nose: number; width: number; height: number }>;
+  frelon: { fr: 'Bras-en-l’Air', en: 'Hands Up', pilot: 'croc' },
+  bulldog: { fr: 'Haltère', en: 'Deadlift', pilot: 'bison' },
+  lame: { fr: 'Essorage', en: 'Spin Cycle', pilot: 'nox' },
+  comete: { fr: 'Flambée', en: 'Flambé', pilot: 'remi' },
+} as const satisfies Record<MachineId, { fr: string; en: string; pilot: PilotId }>;
 export const MACHINE_IDS = Object.keys(MACHINES) as MachineId[];
 
 export const ACTIONS = ['rest', 'speed', 'slide 1', 'slide 2', 'slide 3', 'boost', 'jump', 'landing', 'hit', 'podium'] as const;
@@ -43,6 +43,7 @@ const brushed = paint(0x8794a6, 'steel');
 const chrome = paint(0xc3c6c3, 'steel');
 const enamelWhite = paint(0xeef4f8, 'enamel');
 const tyre = paint(0x151821, 'rubber');
+const wood = paint(0xaa5925, 'wood');
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
@@ -76,46 +77,12 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
 
 type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean };
 
-function chassis(id: MachineId, pilot: PilotId, r: Renderer3D) {
-  const { nose, width: w, height: h } = MACHINES[id];
-  const { body, trim, tail } = LOOKS[pilot];
-  const enamel = paint(body, 'enamel');
-  const stripe = paint(trim, 'enamel');
-  const solid = new Solid();
-  const noseRing = (z: number, x: number, y: number, floor: number): Vec3[] =>
-    [[-x, floor, z], [x, floor, z], [x * 0.95, y * 0.72, z], [x * 0.58, y, z], [-x * 0.58, y, z], [-x * 0.95, y * 0.72, z]];
-  solid.lo(enamel, [noseRing(-nose + 0.03, w * 0.7, 0.22, 0.14), noseRing(-1.0, w * 0.96, h * 0.76, 0.16), noseRing(-0.38, w, h, 0.17)]);
-  solid.lo(stripe, [noseRing(-nose, w, 0.14, 0.10), noseRing(-nose + 0.38, w * 0.9, 0.16, 0.11)]);
-  solid.lo(stripe, [noseRing(-nose + 0.10, 0.06, 0.244, 0.21), noseRing(-1, 0.09, h * 0.78, h * 0.65), noseRing(-0.38, 0.135, h + 0.012, h * 0.8)]);
-  solid.bx(matte, [-0.43, 0.13, -1.08], [0.43, 0.23, 1.19]);
-  solid.lo(enamel, [noseRing(0.37, w * 0.84, 0.60, 0.23), noseRing(0.82, w * 0.80, 0.64, 0.22), noseRing(1.17, w * 0.71, 0.49, 0.22)]);
-  solid.lo(matte, [noseRing(0.20, 0.27, 0.95, 0.32), noseRing(0.35, 0.235, 0.89, 0.30)]);
-  for (const side of SIDES) {
-    const x = side * 0.57;
-    solid.lo(enamel, [-0.63, -0.14, 0.54].map((z, i): Vec3[] => {
-      const reach = [0.095, 0.14, 0.075][i];
-      return [[x - reach, 0.19, z], [x + reach, 0.19, z], [x + reach, 0.31, z], [x - reach * 0.75, 0.37, z]];
-    }));
-    solid.bx(alloy, [x - 0.09, 0.205, 0.49], [x + 0.09, 0.25, 0.59]);
-    const lamp = side * w * 0.55;
-    solid.bx(paint(0xcce0ed, 'matte', 0.9), [lamp - 0.08, 0.25, -1.07], [lamp + 0.08, 0.283, -0.97]);
-  }
-  solid.bx(alloy, [-0.83, 0.24, -0.92], [0.83, 0.30, -0.79]);
-  solid.bx(alloy, [-0.87, 0.29, 0.74], [0.87, 0.37, 0.87]);
-  solid.bx(matte, [-0.65, 0.22, 1.12], [0.65, 0.37, 1.26]);
-  solid.bx(paint(tail, 'matte', 1.8), [-0.59, 0.278, 1.25], [0.59, 0.335, 1.28]);
-  for (const x of [-0.24, 0.24]) {
-    solid.bx(alloy, [x - 0.09, 0.38, 0.99], [x + 0.09, 0.51, 1.30]);
-    solid.bx(matte, [x - 0.065, 0.40, 1.295], [x + 0.065, 0.49, 1.315]);
-  }
-  solid.dr(r);
-}
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
 }
 
-/** A hinged or telescoping link, with its ends given in chassis coordinates. */
+/** A hinged or telescoping link, with its ends given in machine coordinates. */
 function link(r: Renderer3D, a: Vec3, b: Vec3, w: number, d: number, c: Color) {
   const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2];
   r.push();
@@ -197,7 +164,7 @@ const deadlift: Part = (r, p, body, trim, pilot) => {
   const tilt = stage ? steer * (0.055 + stage * 0.042)
     : action === 'hit' ? stroke(age, [0, 0], [0.09, 0.20], [0.19, -0.17], [0.32, 0.07], [0.49, 0])
     : action === 'boost' && !p.calm ? Math.sin(clock * 32) * 0.024 * Math.sin(Math.PI * smooth(age / 0.57)) : 0;
-  const y = 1.18 + heave;
+  const y = 1.35 + heave;
   for (const side of SIDES) {
     link(r, [side * 0.54, 0.70, 0.70], [side * 0.54 * Math.cos(tilt), y + side * 0.54 * Math.sin(tilt), 0.82], 0.09, 0.10, zinc);
   }
@@ -276,38 +243,38 @@ const barbecue: Part = (r, p, body, trim, pilot) => {
     : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
     : stage ? stage * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) * smooth(age / 0.14) : 0.055 * speed;
-  r.material('steel');
-  for (const x of [-0.35, 0.35]) link(r, [x * 1.3, 0.32, 0.67], [x, 0.65, 0.87], 0.075, 0.08, zinc);
-  r.push();
-  r.translate(0, 0.82, 0.89);
-  r.rotateX(Math.PI);
-  r.scale(1.37, 1.10, 1.05);
-  drawKettle(r, hex(0x242932));
-  r.pop();
-  r.material('steel');
-  box(r, 0, 0.829, 0.89, 1.08, 0.062, 0.77, steel);
+  // The embers on the grate.
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
   r.material('matte');
   r.glow(0.86);
-  for (const x of [-0.33, -0.11, 0.11, 0.33]) box(r, x, 0.852, 1.25, 0.139, 0.036, 0.075, embers);
+  for (const x of [-0.28, 0, 0.28]) for (const z of [0.66, 1.02]) box(r, x, 0.78, z, 0.15, 0.05, 0.15, embers);
   r.glow(0);
+  // The sausages; they float on a jump and drop back on a landing.
   const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
     : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0]) : 0;
   r.material('steel');
-  for (const x of [-0.34, -0.17, 0, 0.17, 0.34]) box(r, x, 0.868, 0.89, 0.025, 0.032, 0.65, zinc);
-  r.material('wood');
-  box(r, 0, 0.928 + food, 0.89, 0.45, 0.096, 0.15, hex(pilot === 'remi' ? 0xe7af24 : 0xaa5925));
-  box(r, 0, 0.941 + food, 0.89, 0.29, 0.10, 0.104, hex(0xb06a29));
+  for (const z of [0.70, 0.98]) {
+    r.push();
+    r.translate(0, 0.83 + food, z);
+    r.rotateZ(Math.PI / 2);
+    r.cylinder(0, 0, 0, 0.06, 0.44, hex(pilot === 'remi' ? 0xe7af24 : 0xb06a29));
+    r.pop();
+  }
+  // The lid, hinged at the front rim of the kettle.
   r.push();
-  r.translate(0, 0.878 + lift, 0.53);
+  r.translate(0, 0.75 + lift, 0.38);
   r.rotateX(-open);
-  r.translate(0, 0, 0.37);
-  r.scale(1.37, 1.07, 1.05);
+  r.push();
+  r.translate(0, 0, 0.46);
+  r.scale(1.52, 1.35, 1.32);
   drawKettle(r, body);
+  r.pop();
   r.material('steel');
-  for (const x of [-0.09, 0.09]) link(r, [x * 0.7, 0.40, 0.08], [x + 0.08, 0.53, 0.12], 0.049, 0.075, zinc);
+  for (const side of SIDES) link(r, [side * 0.10, 0.36, 0.88], [side * 0.10, 0.42, 0.90], 0.05, 0.06, zinc);
   r.material('wood');
-  box(r, 0.08, 0.554, 0.12, 0.30, 0.069, 0.10, trim);
+  box(r, 0, 0.42, 0.90, 0.32, 0.07, 0.10, trim);
+  r.material('steel');
+  r.cylinder(0, 0.55, 0.34, 0.11, 0.22, steel);
   r.pop();
 };
 
@@ -431,14 +398,46 @@ function buildLame(into: Renderer3D, pilot: PilotId): void {
   clampPlate(into, pilot, -0.30, 1.06, -0.30, hex(look.trim));
 }
 
-/** The shared chassis of the prototype, kept while a machine waits for its own architecture. */
-const legacy = (id: MachineId): Architecture => ({
-  wheels: WHEELS,
-  seat: { x: 0, y: 0, z: 0, tilt: 0 },
-  build: (into, pilot) => chassis(id, pilot, into),
-  flames: [{ x: -0.24, y: 0.446, z: 1.30, tilt: Math.PI / 2 }, { x: 0.24, y: 0.446, z: 1.30, tilt: Math.PI / 2 }],
-  chain: {},
-});
+/** Flambée: a long low dragster, a skewer nose between two exposed rails, and a kettle barbecue for an engine, its lid hinged at the front rim. */
+function buildComete(into: Renderer3D, pilot: PilotId): void {
+  const look = LOOKS[pilot];
+  const [body, trim, tail] = [paint(look.body, 'enamel'), paint(look.trim, 'enamel'), paint(look.tail, 'matte', 1.7)];
+  const s = new Solid();
+  for (const side of SIDES) {
+    block(s, chrome, [side * 0.40, 0.18, -1.38], [side * 0.47, 0.27, 0.30]);
+    block(s, alloy, [side * 0.34, 0.20, -0.02], [side * 0.42, 0.25, 0.02]);
+  }
+  s.lo(wood, [section(-1.41, [[0.26, 0.19], [0.24, 0.30]]), section(-0.79, [[0.32, 0.18], [0.30, 0.32]])]);
+  block(s, chrome, [-0.47, 0.28, -1.45], [0.47, 0.33, -1.40]);
+  for (const side of SIDES) s.lo(chrome, [circle(side * 0.40, 0.30, -1.44, 0.035, 6), circle(side * 0.45, 0.46, -1.44, 0.02, 6)]);
+  s.lo(body, [
+    section(-0.64, [[0.30, 0.12], [0.26, 0.34]]),
+    section(-0.12, [[0.39, 0.10], [0.34, 0.38]]),
+    section(0.40, [[0.36, 0.12], [0.30, 0.36]]),
+  ]);
+  s.lo(trim, [section(-0.60, [[0.32, 0.20], [0.32, 0.24]]), section(0.36, [[0.38, 0.20], [0.38, 0.24]])]);
+  s.lo(matte, [section(-0.36, [[0.17, 0.34], [0.15, 0.42]]), section(0.08, [[0.18, 0.36], [0.16, 0.58]])]);
+  block(s, chrome, [-0.03, 0.34, -0.46], [0.03, 0.64, -0.42]);
+  block(s, chrome, [-0.17, 0.60, -0.47], [0.17, 0.65, -0.41]);
+  for (const side of SIDES) {
+    block(s, alloy, [side * 0.26, 0.18, -1.22], [side * 0.76, 0.23, -1.14]);
+    block(s, alloy, [side * 0.28, 0.24, 0.36], [side * 0.71, 0.35, 0.94]);
+  }
+  block(s, tail, [-0.20, 0.24, 0.40], [0.20, 0.32, 0.44]);
+  s.dr(into);
+  // The kettle bowl, its grate, and the struts that hold it over the tub.
+  into.push();
+  into.translate(0, 0.75, 0.84);
+  into.rotateX(Math.PI);
+  into.scale(1.52, 1.35, 1.32);
+  into.material('enamel');
+  into.mesh(kettleMesh, 0, 0, 0, hex(0x242932));
+  into.pop();
+  into.material('steel');
+  into.cylinder(0, 0.75, 0.84, 0.52, 0.04, zinc);
+  for (const side of SIDES) link(into, [side * 0.30, 0.28, 0.38], [side * 0.35, 0.38, 0.70], 0.07, 0.08, zinc);
+  clampPlate(into, pilot, 0, 0.36, -0.90, hex(look.trim));
+}
 
 export const ARCHITECTURES: Record<MachineId, Architecture> = {
   frelon: {
@@ -476,7 +475,16 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
       p.action === 'jump' ? 0.14 * smooth(p.age / 0.21) : 0,
     ],
   },
-  comete: legacy('comete'),
+  comete: {
+    wheels: [
+      { x: -0.78, z: -1.18, r: 0.23, wide: 0.11 }, { x: 0.78, z: -1.18, r: 0.23, wide: 0.11 },
+      { x: -0.73, z: 0.88, r: 0.35, wide: 0.30 }, { x: 0.73, z: 0.88, r: 0.35, wide: 0.30 },
+    ],
+    seat: { x: 0, y: -0.04, z: -0.10, tilt: 0.35 },
+    build: buildComete,
+    flames: [{ x: -0.20, y: 0.55, z: 1.40, tilt: Math.PI / 2 }, { x: 0.20, y: 0.55, z: 1.40, tilt: Math.PI / 2 }],
+    chain: null,
+  },
 };
 
 const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, lame: washer, comete: barbecue };
