@@ -218,7 +218,8 @@ jobs:
     strategy:
       fail-fast: false
       # AT_ONCE in e2e/cost.ts. A run of every game can have two halves: the second one starts as the first one ends.
-      max-parallel: 12
+      # The daily run takes few runners: it can start hours late, beside a pull request, and the limit is for both.
+      max-parallel: ${{ github.event_name == 'schedule' && 3 || 12 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
