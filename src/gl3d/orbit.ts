@@ -84,7 +84,6 @@ export interface Orbit {
   readonly turned: boolean;
   /** Nothing of the camera moves, by itself or under a finger. */
   readonly still: boolean;
-  readonly arriving: boolean;
   /** 1 for a scene, 0 when it is flat: the pieces lie down with it. */
   readonly depth: number;
   /** Opacity of the 2D drawing over the scene. */
@@ -151,15 +150,13 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
   let speed = 0;
   let arrival = arrives ? 0 : 1;
   /** From 0, the scene, to `CHANGE`, the 2D drawing. */
-  let change = 0;
-  let changeGoal = 0;
+  let change = 0, changeGoal = 0;
   let calm = false;
   const sideways: Drive = { held: 0, way: 0, owed: 0, since: 0 };
   const upright: Drive = { held: 0, way: 0, owed: 0, since: 0 };
 
   /** Turn of each of the last steps, while a finger turns the view. */
-  const steps = new Float64Array(GLIDE_SAMPLES);
-  const times = new Float64Array(GLIDE_SAMPLES);
+  const steps = new Float64Array(GLIDE_SAMPLES), times = new Float64Array(GLIDE_SAMPLES);
   let step = 0;
   let sampledYaw = 0;
 
@@ -194,6 +191,8 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
   const camera = createStageCamera(view, pose);
 
   const refresh = () => {
+    // Flat: the arrival is over.
+    if (change === CHANGE) arrival = 1;
     compose();
     camera.set(pose);
     shown.value = change === 0 ? '3d' : change === CHANGE ? '2d' : 'both';
@@ -359,7 +358,6 @@ export function createOrbit({ view, free, points, pitch: basePitch, converge, de
       return !tween && speed === 0 && !gesture?.turning && !sideways.held && !upright.held && sideways.owed === 0 && upright.owed === 0
         && change === changeGoal && arrival === 1;
     },
-    get arriving() { return arrival < 1; },
     get depth() { return 1 - smooth(part(change, LYING)); },
     get ink() { return part(change, INKING); },
     get home() { return home; },

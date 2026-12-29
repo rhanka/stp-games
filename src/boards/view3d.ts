@@ -56,8 +56,8 @@ export interface View3D {
   readonly camera: Orbit;
   /** The outline of the board with its frame, as it is seen in the base view. */
   outline(): number[];
-  /** The view has another shape, from now on. */
-  fit(place: Place): void;
+  /** The view has another shape, from now on. `over`: the round is over, and no frame will carry a movement to its end. */
+  fit(place: Place, over: boolean): void;
   /** Where a touch would be in the 2D view. False above the horizon. */
   flatten(x: number, y: number, out: { x: number; y: number }): boolean;
   step(across: number, down: number): BoardStep;
@@ -80,13 +80,15 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
   // The steep eye is owned here, not by the shared orbit: a tall upright box gets its own seated camera, and the
   // player's turn is carried across when the shape crosses between the seated and the steep eye.
   const steepOf = (next: Place): boolean => next.upright && next.height > STEEP_OVER * next.width;
-  /** The first camera arrives from high above; a replacement only when the one it replaces was still arriving. */
+  /** The first camera arrives from high above; a replacement only when no frame of the arrival has been shown yet. */
   const makeCamera = (next: Place, steep: boolean, arrives: boolean, back = false): BoardCamera =>
     createSeatedCamera(next, size, {
       fit: next.seated, pitch: steep ? UPRIGHT_PITCH : PITCH, converge: steep ? UPRIGHT_CONVERGE : CONVERGE, tallest: 2 * look.height, arrives, flat, back,
     });
   let steep = steepOf(place);
   let camera = makeCamera(place, steep, true);
+  /** Time has moved on this camera, or a frame of it has been shown. */
+  let seen = false;
   let arc = createArc(camera, size);
   // One stable handle on whichever camera is showing now, so a round that kept it never sees a stale view.
   const shownNow = signal<ShownView>('3d');
@@ -102,7 +104,6 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
     moved: movedNow,
     get turned() { return camera.turned; },
     get still() { return camera.still; },
-    get arriving() { return camera.arriving; },
     get depth() { return camera.depth; },
     get ink() { return camera.ink; },
     get home() { return camera.home; },
@@ -112,10 +113,10 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
     show(view, atOnce) { camera.show(view, atOnce); syncView(); },
     endChange() { camera.endChange(); syncView(); },
     reset() { camera.reset(); syncView(); },
-    update(dt, reducedMotion) { camera.update(dt, reducedMotion); syncView(); },
+    update(dt, reducedMotion) { if (dt > 0) seen = true; camera.update(dt, reducedMotion); syncView(); },
   };
   /** A new seated or steep camera for `next`, with the player's turn carried across, inside the orbit's limits. */
-  const replaceCamera = (next: Place, nextSteep: boolean): void => {
+  const replaceCamera = (next: Place, nextSteep: boolean, over: boolean): void => {
     const old = camera;
     const oldBase = steep ? UPRIGHT_PITCH : PITCH;
     old.endChange();
@@ -126,11 +127,12 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
     // A return to the base view under way: the view is not `moved`, and the turn has not settled yet.
     const returning = !old.moved.peek() && !old.still;
     const turned = old.turned;
-    const arriving = old.arriving;
     const newBase = nextSteep ? UPRIGHT_PITCH : PITCH;
     const carried = clampPitch(newBase + (clampPitch(old.camera.pose.pitch) - oldBase)) - newBase;
-    const fresh = makeCamera(next, nextSteep, arriving, home > Math.PI / 2);
+    // A replacement arrives only before any frame of the arrival has been shown, and never from a flat camera.
+    const fresh = makeCamera(next, nextSteep, !seen && !flat2d, home > Math.PI / 2);
     camera = fresh;
+    seen = false;
     arc = createArc(fresh, size);
     steep = nextSteep;
     // Before any turn of the player, the arrival of the new camera is its own carry: it starts high again.
@@ -146,6 +148,8 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
       if (returning) fresh.reset();
     }
     if (flat2d) fresh.show('2d', true);
+    // A finished round gives no more frames: no movement may be left under way.
+    if (over) fresh.update(1, true);
     syncView();
   };
   let help = createHelp(texts.help, place.helpY, place.letter);
@@ -184,12 +188,12 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
         return [point[0], point[1]];
       });
     },
-    fit(next) {
+    fit(next, over) {
       place = next;
       ({ layout } = place);
       Object.assign(flat, flatOf(layout));
       const nextSteep = steepOf(place);
-      if (nextSteep !== steep) replaceCamera(place, nextSteep);
+      if (nextSteep !== steep) replaceCamera(place, nextSteep, over);
       else camera.fitTo(place.seated, place);
       help = createHelp(texts.help, place.helpY, place.letter);
       theme = null;
@@ -222,6 +226,7 @@ export function createView3D({ size, drawSolid, guides, ground, tiles }: BoardGa
       if (camera.shown.peek() !== '2d') help.update(dt);
     },
     draw(r3) {
+      seen = true;
       if (r3.theme !== theme) {
         theme = r3.theme;
         colors = seatColors(theme, camera, size, place.width);

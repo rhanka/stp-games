@@ -7,6 +7,7 @@ import type { BoardRound } from './game';
 import { VIEW, WIDE_HEIGHT, areaOf, centreOf, layoutOf, outlineOf, placeOf } from './view';
 import { columnX, rowZ } from '../gl3d/board/board';
 import { project } from '../gl3d/picking';
+import { createRecordingRenderer3D } from '../gl3d/testing';
 import type { StageCamera } from '../gl3d/stage';
 import type { Area, MutableVec3 } from '../gl3d/types';
 
@@ -267,8 +268,8 @@ describe.each(IDS)('%s on the upright stage', (id) => {
   });
 
   // The first camera arrives from high above (80 degrees) and sits down to its base. The camera that replaces it, when the
-  // shape crosses between the seated and the steep eye, arrives only when the one it replaces was still arriving: a turn of
-  // the phone once arrived does not play the arrival again, and a turn during it lets it go on to its end.
+  // shape crosses between the seated and the steep eye, arrives only when no frame of the arrival has been shown yet: a turn
+  // of the phone once arrived does not play the arrival again, and a turn during it puts the new camera at once at its base.
   it('arrives on the first opening, and a turn of the phone once arrived does not play it again', () => {
     const game = open('3d', 320, 568);
     expect(poseOf(game).pitch, id).toBeCloseTo(deg(80), 6);
@@ -284,36 +285,87 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     game.dispose();
   });
 
-  it('lets a turn of the phone during the arrival go on to its end', () => {
+  it('lets a turn of the phone before the first frame still play the arrival', () => {
     const game = open('3d', 320, 568);
-    advance(game, 0.2);
-    expect(poseOf(game).pitch, `${id}: still arriving`).toBeGreaterThan(deg(58));
     game.fit(shapeAt(412, 892));
-    expect(poseOf(game).pitch, `${id}: the new camera arrives too`).toBeCloseTo(deg(80), 6);
+    expect(poseOf(game).pitch, `${id}: the replacement arrives`).toBeCloseTo(deg(80), 6);
     advance(game, 1);
     expect(poseOf(game).pitch, `${id}: gone to its end`).toBeCloseTo(deg(72), 6);
     game.dispose();
   });
 
-  it('shows no arrival with reduced motion, before or after a turn of the phone', () => {
+  it('puts a turn of the phone during the arrival at once at the base of the new shape', () => {
     const game = open('3d', 320, 568);
-    game.render(createRecordingRenderer({ reducedMotion: true }));
-    advance(game, 0.1);
-    expect(poseOf(game).pitch, `${id}: arrived at once`).toBeCloseTo(deg(58), 6);
+    advance(game, 0.2);
+    expect(poseOf(game).pitch, `${id}: still arriving`).toBeGreaterThan(deg(58));
     game.fit(shapeAt(412, 892));
+    expect(poseOf(game).pitch, `${id}: at once at the new base`).toBeCloseTo(deg(72), 6);
     advance(game, 0.1);
-    expect(poseOf(game).pitch, `${id}: no arrival on the turn either`).toBeCloseTo(deg(72), 6);
+    expect(poseOf(game).pitch, `${id}: the arrival is not played again`).toBeCloseTo(deg(72), 6);
     game.dispose();
   });
 
-  it('keeps the 2D view across the steep eye', () => {
+  it('shows no arrival with reduced motion, before or after a turn of the phone', () => {
+    const game = open('3d', 320, 568);
+    createRecordingRenderer3D({ reducedMotion: true }).record(game);
+    expect(poseOf(game).pitch, `${id}: arrived at once, before time moves`).toBeCloseTo(deg(58), 6);
+    game.fit(shapeAt(412, 892));
+    expect(poseOf(game).pitch, `${id}: no arrival on the turn either, before time moves`).toBeCloseTo(deg(72), 6);
+    advance(game, 0.1);
+    expect(poseOf(game).pitch, `${id}: still at the base`).toBeCloseTo(deg(72), 6);
+    game.dispose();
+  });
+
+  it('keeps the 2D view across the steep eye, and shows no arrival when it leaves it', () => {
     const game = open('2d', 320, 568);
     advance(game, 0.1);
     game.fit(shapeAt(412, 892));
     expect(game.view!.shown.peek(), id).toBe('2d');
     game.view!.show('3d');
+    expect(poseOf(game).pitch, `${id}: at once at the base`).toBeCloseTo(deg(72), 6);
+    advance(game, 0.1);
+    expect(poseOf(game).pitch, `${id}: no arrival was hidden behind the flat view`).toBeCloseTo(deg(72), 6);
+    game.dispose();
+  });
+
+  it('shows no arrival when a round opened flat goes to 3D', () => {
+    const game = open('2d', 320, 568);
+    advance(game, 0.1);
+    game.view!.show('3d');
+    expect(poseOf(game).pitch, `${id}: at once at the base`).toBeCloseTo(deg(58), 6);
+    advance(game, 0.1);
+    expect(poseOf(game).pitch, `${id}: no arrival was hidden behind the flat view`).toBeCloseTo(deg(58), 6);
+    game.dispose();
+  });
+
+  it('rests a finished round at the base or at the turn of the player when the shape changes', () => {
+    const game = open('3d', 320, 568);
     advance(game, 1);
-    expect(poseOf(game).pitch, id).toBeCloseTo(deg(72), 6);
+    const inner = game as unknown as {
+      choices: readonly { steps: readonly { cell: number }[] }[];
+      choose(cell: number): boolean;
+      end: unknown;
+    };
+    for (let i = 0; i < 400 && !inner.end; i++) {
+      if (inner.choices.length === 0) break;
+      for (const { cell } of inner.choices[(i * 7) % inner.choices.length].steps) inner.choose(cell);
+      advance(game, 1 / 60);
+    }
+    expect(inner.end, `${id}: the round is over`).not.toBeNull();
+    // A small turn held under a finger: the view is not moved, and nothing has settled.
+    game.view!.turn({ phase: 'down', x: 180, y: 400 });
+    game.view!.turn({ phase: 'move', x: 185, y: 400 });
+    expect(game.view!.moved.peek(), id).toBe(false);
+    advance(game, 6);
+    expect(game.outcome.value, `${id}: the outcome is given`).not.toBeNull();
+    const held = poseOf(game).yaw;
+    game.fit(shapeAt(412, 892));
+    const camera = (game as unknown as { solid: { camera: { still: boolean } } }).solid.camera;
+    expect(camera.still, `${id}: no movement is left under way`).toBe(true);
+    const { yaw, pitch } = poseOf(game);
+    const atBase = Math.abs(yaw) < 1e-6 && Math.abs(pitch - deg(72)) < 1e-6;
+    const atTurn = Math.abs(yaw - held) < 1e-6 && Math.abs(pitch - deg(72)) < 1e-6;
+    expect(atBase || atTurn, `${id}: rests at the base or at the turn of the player, never between`).toBe(true);
     game.dispose();
   });
 

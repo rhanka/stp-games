@@ -701,7 +701,7 @@ export class BoardRound implements GameInstance {
   fit(shape: GameShape): void {
     this.letGo();
     this.shaped = placeOf(this.game.size, shape);
-    this.solid.fit(this.shaped);
+    this.solid.fit(this.shaped, this.outcome.value !== null);
   }
 
   field(): readonly number[] {
