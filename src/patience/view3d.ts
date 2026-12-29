@@ -147,6 +147,7 @@ const CLASSIC: Style = {
   refuse(r3) {
     r3.material('matte');
     drawRing(r3, MEANT, 1.08);
+    r3.translate(0, 0.004, 0);
     drawThinRing(r3, woodsOf(r3.theme).alarm, 1.045);
   },
 };

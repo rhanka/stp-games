@@ -255,6 +255,8 @@ describe('a round', () => {
     expect(refused.alarm.every(({ scale }) => scale[0] < 1.1)).toBe(true);
     expect(refused.strong).toHaveLength(0);
     expect(refused.rim.length).toBeGreaterThan(0);
+    // The red ring lies lifted over the ivory one: at the same height, drawn after it with depth LESS, it would never show inside it.
+    for (const red of refused.alarm) for (const rim of refused.rim) expect(red.position[1]).toBeGreaterThan(rim.position[1] + 0.002);
   });
 
   it('says what a card needs, and shows the two values on the easy level only', () => {
