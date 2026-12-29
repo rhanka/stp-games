@@ -23,6 +23,7 @@ const SERVER_IF = "env.GAMES_KUBE_CONFIG_DATA != ''";
 const JOB_ENV = { GAMES_KUBE_CONFIG_DATA: '${{ secrets.GAMES_KUBE_CONFIG_DATA }}' };
 const allowedJobDiffs = {
   preprod: {
+    if: "needs.prepare.outputs.direction == 'update' || inputs.scope == 'server'",
     'timeout-minutes': 45,
     outputs: { address: '${{ vars.SPA_SITE_URL }}', proof: '${{ steps.publish-server.outputs.proof }}' },
   },

@@ -473,7 +473,7 @@ async function main() {
   } else if (tier === 'production' && KUBECONFIG && gate === 'readable') {
     const live = await status('preproduction').catch(() => null);
     need(live, 'Preproduction is unreadable for a same-version production release. ' +
-      'Repair it with a server-only Deploy, or start a new Deploy once it is readable.');
+      'Repair both tiers with a server-only Deploy, or start a new Deploy once preproduction is readable.');
   }
   const pointer = async before => {
     try {

@@ -100,7 +100,8 @@ signature — anyone with the plan can recompute it. Production rechecks the
 live preproduction status inside the approved environment; that recheck,
 not the token, is what binds the two runs. A same-version release needs
 no token, but preproduction must be readable there, unless the run
-repairs the server alone (`server`).
+repairs the servers alone (`server`); a server-only Deploy also runs
+the preproduction job, so it repairs both tiers.
 
 Without a cluster account for a tier, that tier runs the steps and
 scripts of the tool on main word for word and no server script starts:

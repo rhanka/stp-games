@@ -155,7 +155,7 @@ jobs:
 
   preprod:
     needs: [prepare, check]
-    if: needs.prepare.outputs.direction == 'update'
+    if: needs.prepare.outputs.direction == 'update' || inputs.scope == 'server'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
