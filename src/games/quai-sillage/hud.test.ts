@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { GameShape } from "../../core/contract";
 import type { Renderer } from "../../gl/types";
+import { placeForPanel } from "../../shell/placeBoard";
 import { controlLayout, drawHud, finishGapLabel } from "./hud";
 import { createRace, FINISH } from "./rules";
 import { texts as gameTexts } from "./texts";
@@ -10,13 +11,13 @@ const PIXELS = 0.56;
 const shape: GameShape = { width: 1278, height: 600, wide: true, over: { left: 296, right: 86 } };
 
 function fakeRenderer(pixels = PIXELS) {
-  const texts: { value: string; size: number; y: number }[] = [];
+  const texts: { value: string; size: number; x: number; y: number }[] = [];
   const rects: { x: number; y: number; width: number; height: number }[] = [];
   const renderer = {
     pixels,
     reducedMotion: true,
     rect: (x: number, y: number, width: number, height: number) => { rects.push({ x, y, width, height }); },
-    text: (value: string, _x: number, y: number, size: number) => { texts.push({ value: String(value), size, y }); },
+    text: (value: string, x: number, y: number, size: number) => { texts.push({ value: String(value), size, x, y }); },
     line: () => {},
   } as unknown as Renderer;
   return { renderer, texts, rects };
@@ -54,7 +55,8 @@ it("keeps the countdown banner above the road's vanishing point on a flat phone"
 
 it("keeps the upright panels in one compact row above y 128 at 390 x 700 and 320 x 568, road clear below", () => {
   const upright: GameShape = { width: 360, height: 600, wide: false, over: { left: 0, right: 0 } };
-  for (const pixels of [700 / 600, 568 / 600]) {
+  for (const [viewportW, viewportH] of [[390, 700], [320, 568]] as const) {
+    const pixels = viewportH / 600;
     const race = createRace();
     race.time = 5;
     race.player.speed = 40;
@@ -64,6 +66,13 @@ it("keeps the upright panels in one compact row above y 128 at 390 x 700 and 320
     const panels = rects.filter(({ y }) => y < 200);
     expect(panels.length).toBeGreaterThanOrEqual(4);
     for (const panel of panels) expect((panel.y + panel.height) * pixels).toBeLessThanOrEqual(128);
+    // The panels sit on the board, and the board sits on the stage under the play bar: measure from
+    // the stage top with the board's own scale and offset (placeForPanel), not from the viewport.
+    // The stage loses the body padding (12 px each side), the bar (52) and the gap (8) to the bar.
+    const placed = placeForPanel({ width: viewportW - 24, height: viewportH - 84 }, { width: 360, height: 600 });
+    for (const panel of panels) {
+      expect(placed.top + (panel.y + panel.height) * placed.scale).toBeLessThanOrEqual(128);
+    }
     for (const { size } of texts) expect(size * pixels).toBeGreaterThanOrEqual(12.99);
     const values = texts.map(({ value }) => value);
     expect(values).toContain("144");
@@ -71,6 +80,47 @@ it("keeps the upright panels in one compact row above y 128 at 390 x 700 and 320
     expect(values.some((value) => value.includes("/2"))).toBe(true);
     expect(values.some((value) => value.includes("/ 4"))).toBe(true);
   }
+});
+
+it("keeps the speed group inside its panel and the bend and finish panels above the car, upright", () => {
+  const upright: GameShape = { width: 360, height: 600, wide: false, over: { left: 0, right: 0 } };
+  const pixels = 700 / 600;
+  const race = createRace();
+  race.time = 5;
+  race.player.speed = 45;
+  race.player.s = 250;
+  const { renderer, texts, rects } = fakeRenderer(pixels);
+  drawHud(renderer, race, upright, controlLayout(upright, pixels), () => false, true, 0);
+  const speedPanel = rects.filter(({ y }) => y === 10)[1];
+  expect(speedPanel).toBeDefined();
+  const units = texts.find(({ value }) => value === gameTexts.units);
+  const number = texts.find(({ value }) => value === "162");
+  expect(units).toBeDefined();
+  expect(number).toBeDefined();
+  // The units label (about 28 logical units wide at this size) ends inside the panel, and the
+  // three-digit speed starts inside it: centred on the panel, not on the screen.
+  expect(units!.x).toBeLessThanOrEqual(speedPanel.x + speedPanel.width - 24);
+  expect(number!.x - 3 * 0.58 * number!.size).toBeGreaterThanOrEqual(speedPanel.x + 2);
+  const bend = rects.find(({ width, y }) => width >= 116 && y > 200);
+  expect(bend).toBeDefined();
+  expect(bend!.y + bend!.height).toBeLessThanOrEqual(336);
+
+  const done = createRace();
+  done.time = 52;
+  done.player.finish = 50;
+  done.player.speed = 40;
+  done.rivals[0].finish = 48.7;
+  done.rivals[1].finish = 52;
+  done.rivals[2].finish = 53;
+  const settled = fakeRenderer(pixels);
+  drawHud(settled.renderer, done, upright, controlLayout(upright, pixels), () => false, true, 0);
+  const panels = settled.rects.filter(({ width }) => width >= 222);
+  expect(panels.length).toBeGreaterThanOrEqual(2);
+  for (const panel of panels) expect(panel.y + panel.height).toBeLessThanOrEqual(336);
+  const sub = panels.reduce((lowest, panel) => (panel.y > lowest.y ? panel : lowest));
+  const gapText = settled.texts.find(({ value }) => value === finishGapLabel(done));
+  expect(gapText).toBeDefined();
+  expect(sub.y + sub.height - gapText!.y).toBeGreaterThanOrEqual(8);
 });
 
 it("calls a lead a lead: first of four reads metres ahead, not behind", () => {

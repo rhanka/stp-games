@@ -100,11 +100,17 @@ export function drawHud(
     }
     const speedX = 8 + leftW + 6;
     r.rect(speedX, rowY, speedW, panelH, DARK, { radius: 8 });
-    const speedBase = rowY + 9 + fit(26);
-    r.text(String(kph), width * 0.5 + 2, speedBase, fit(26), INK, { weight: "label", align: "right" });
-    r.text(texts.units, width * 0.5 + 8, speedBase, small, MUTED, { weight: "label", align: "left" });
+    const numSize = fit(26);
+    const speedBase = rowY + 9 + numSize;
+    // Centre the whole speed group on its own panel, not on the screen: at 320 wide the panel
+    // centre sits well left of the screen centre, and the units used to spill over its edge.
+    const centreX = speedX + speedW / 2;
+    const numW = String(kph).length * 0.58 * numSize;
+    const numRight = centreX + (numW - 2.2 * small - 6) / 2;
+    r.text(String(kph), numRight, speedBase, numSize, INK, { weight: "label", align: "right" });
+    r.text(texts.units, numRight + 6, speedBase, small, MUTED, { weight: "label", align: "left" });
     const barW = speedW - 18;
-    const barX = width * 0.5 - barW / 2;
+    const barX = centreX - barW / 2;
     const barY = rowY + panelH - 13;
     r.rect(barX, barY, barW, 5, [0.19, 0.28, 0.39, 1], { radius: 2.5 });
     if (state.nitrous > 0) r.rect(barX, barY, barW * state.nitrous, 5, state.boosting ? INK : BLUE, { radius: 2.5 });
@@ -166,14 +172,14 @@ export function drawHud(
   }
 
   if (banner) {
-    const y = height * (wide ? 0.25 : 0.46);
+    const y = height * (wide ? 0.25 : 0.36);
     const mainH = fit(30) + 24;
     r.rect(width * 0.5 - 111, y - mainH / 2, 222, mainH, DARK, { radius: 10 });
     r.text(banner, width * 0.5, y + fit(30) * 0.36, fit(30), GOLD, { weight: "title" });
     if (state.player.finish !== null) {
       const resultSize = fit(17);
       const subW = Math.max(234, small * 14);
-      const subH = resultSize + small + 18;
+      const subH = resultSize + small + 26;
       const subY = y + mainH / 2 + 8;
       r.rect(width * 0.5 - subW / 2, subY, subW, subH, DARK, { radius: 7 });
       r.text(texts.finish(position(state), timeLabel(state.player.finish)), width * 0.5, subY + resultSize + 6, resultSize, INK, { weight: "label" });
@@ -181,7 +187,8 @@ export function drawHud(
       if (gapLabel) r.text(gapLabel, width * 0.5, subY + resultSize + small + 12, small, GOLD, { weight: "label" });
     }
   } else if (metresToBend(state.player.s) > 2 && metresToBend(state.player.s) < 105 && kph > 142) {
-    const y = height * (wide ? 0.81 : 0.73);
+    // Above the player's car on both shapes, so the warning never sits on its bodywork.
+    const y = height * 0.52;
     const warnH = fit(16) + 14;
     const warnW = Math.max(116, small * 5.6);
     r.rect(width * 0.5 - warnW / 2, y - warnH / 2, warnW, warnH, DARK, { radius: 7 });
