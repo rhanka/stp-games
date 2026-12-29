@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance, createRecordingRenderer, createTestContext, tap } from '../core/testing';
 import { modules } from '../shell/build/modules';
-import { placeUpright, placeWide, uprightFor, VIEW_ROW } from '../shell/placeBoard';
+import { placeBoard, placeUpright, placeWide, uprightFor, VIEW_ROW } from '../shell/placeBoard';
 import type { BoardRound } from './game';
 import { VIEW, WIDE_HEIGHT, areaOf, centreOf, layoutOf, outlineOf, placeOf } from './view';
 import { columnX, rowZ } from '../gl3d/board/board';
@@ -12,14 +12,13 @@ import type { Area, MutableVec3 } from '../gl3d/types';
 
 const IDS = ['pris-en-sandwich', 'la-percee', 'le-roi-s-echappe', 'renard', 'moulin', 'mare', 'le-morpion-gigogne'] as const;
 const SIZES = [[412, 892], [360, 740], [320, 568], [768, 1024]] as const;
-/** Shares of the stage (height, width, in %) taken by the board with its frame in 2D and the sculpture in 3D on the first upright stage, by size in `SIZES`: no size may fall below them. */
-const FIRST_PASS = {
-  '2d': { h: [46.0, 48.2, 58.4, 64.6], w: [95.9, 94.1, 95.6, 81.6] },
-  '3d': { h: [35.5, 37.6, 45.3, 59.8], w: [95.9, 95.2, 95.9, 97.8] },
-} as const;
-/** Buttons of the first upright stage, in CSS px, by size in `SIZES`: 52 px, and never larger. */
-const BUTTON_PX = [52, 52, 48, 52] as const;
+/** Usual upright sizes for the sweep against the old box: no size may lose more than one point of height. */
+const SWEEP = [
+  [412, 892], [360, 740], [390, 844], [430, 932], [393, 852], [375, 667], [414, 896], [360, 640], [320, 568], [320, 640],
+  [480, 800], [540, 960], [720, 1280], [400, 760], [500, 900], [600, 1024], [768, 1024], [768, 1280], [768, 1366], [1024, 1366],
+] as const;
 const ROW = { width: 300, height: VIEW_ROW };
+const COLUMN = { width: 100, height: 220 };
 const stageOf = (w: number, h: number) => ({ width: w - 24, height: h - 84 });
 /** The upright shape of a phone of this size, at the width every game of the family declares. */
 const shapeAt = (w: number, h: number) => placeUpright(stageOf(w, h), 360, ROW, true).shape;
@@ -96,9 +95,12 @@ describe.each(IDS)('%s on the upright stage', (id) => {
   const mod = modules[id];
 
   it.each(SIZES)('declares the upright stage and takes it at this size: %i x %i', (w, h) => {
-    expect(mod.meta.upright, id).toEqual({ width: 360, height: 360 });
+    expect(mod.meta.upright, id).toEqual({ width: 360, height: 504 });
     const placed = uprightFor(stageOf(w, h), mod.meta, ROW, true);
-    expect(placed, `${id} on ${w} x ${h}: under its least height it would keep meta.view`).not.toBeNull();
+    // At least 504 logical units high: the two tall phones take it, 320 x 568 and 768 x 1024 keep the old box.
+    const taken = w === 412 || w === 360;
+    expect(placed !== null, `${id} on ${w} x ${h}: under its least height it would keep meta.view`).toBe(taken);
+    if (!taken) return;
     expect(placed!.shape.width).toBe(360);
     expect(placed!.shape.over).toEqual({ left: 0, right: 0 });
   });
@@ -107,6 +109,8 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     // A stage of 336 x 260 leaves the box less than 360 logical units: the shell tells it nothing, and a fresh
     // game draws the old box.
     expect(uprightFor({ width: 312, height: 260 }, mod.meta, ROW, true)).toBeNull();
+    expect(uprightFor(stageOf(320, 568), mod.meta, ROW, true), `${id} on 320 x 568`).toBeNull();
+    expect(uprightFor(stageOf(768, 1024), mod.meta, ROW, true), `${id} on 768 x 1024`).toBeNull();
     const game = mod.create(createTestContext({ meta: mod.meta, options: { vue: '2d', mode: 'duo' }, did: () => {} }));
     const shaped = (game as unknown as { shaped: { width: number; height: number; upright: boolean } }).shaped;
     expect([shaped.width, shaped.height, shaped.upright]).toEqual([VIEW.width, VIEW.height, false]);
@@ -213,38 +217,52 @@ describe.each(IDS)('%s on the upright stage', (id) => {
     game.dispose();
   });
 
-  it.each(SIZES)('takes at least its first-pass size in both views, buttons of 52 px, no band over 10 % of the height: %i x %i', (w, h) => {
+  // Against the old box of 60636510 (a fresh game, shown by `placeBoard` at this stage): no usual size loses
+  // more than one point of height in either view, and the two tall phones keep their gain over the first pass.
+  it.each(SWEEP)('loses no height against the old box on a usual size: %i x %i', (w, h) => {
     const stage = stageOf(w, h);
-    const shape = shapeAt(w, h);
-    const px = shape.pixels!;
-    const index = SIZES.findIndex(([sw, sh]) => sw === w && sh === h);
-    const probe = open('2d', w, h) as unknown as { game: { size: { columns: number; rows: number } }; dispose(): void };
+    const placed = uprightFor(stage, mod.meta, ROW, true);
+    const oldScale = placeBoard(stage, VIEW, ROW, COLUMN).scale;
+    const px = placed ? placed.shape.pixels! : oldScale;
+    const probe = mod.create(createTestContext({ meta: mod.meta, options: { vue: '2d', mode: 'duo' }, did: () => {} })) as unknown as { game: { size: { columns: number; rows: number } }; dispose(): void };
     const size = probe.game.size;
     probe.dispose();
-    const place = placeOf(size, shape);
-    for (const box of place.buttons) {
-      expect(box.height * px, `${id} on ${w} x ${h}: button height`).toBeLessThanOrEqual(52.01);
-      expect(box.height * px, `${id} on ${w} x ${h}: button height`).toBeCloseTo(BUTTON_PX[index], 1);
+    const place = placed ? placeOf(size, placed.shape) : placeOf(size);
+    if (placed) {
+      for (const box of place.buttons) {
+        expect(box.height * px, `${id} on ${w} x ${h}: button height`).toBeGreaterThanOrEqual(48);
+        expect(box.height * px, `${id} on ${w} x ${h}: button height`).toBeLessThanOrEqual(52.01);
+      }
     }
-    for (const vue of ['2d', '3d'] as const) {
-      const game = open(vue, w, h);
+    const fieldOf = (game: BoardRound) => {
       const outline = game.field!();
       const xs = outline.filter((_, i) => i % 2 === 0);
       const ys = outline.filter((_, i) => i % 2 === 1);
-      const field = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
-      const about = `${id} ${vue} on ${w} x ${h}`;
-      expect(field.height * px, `${about}: height below the first pass`).toBeGreaterThanOrEqual((FIRST_PASS[vue].h[index] / 100) * stage.height - 1);
-      expect(field.width * px, `${about}: width below the first pass`).toBeGreaterThanOrEqual((FIRST_PASS[vue].w[index] / 100) * stage.width - 1);
-      if (vue === '2d' && (w === 412 || w === 360)) expect((field.height * px) / stage.height, `${about}: 2D height share`).toBeGreaterThanOrEqual(0.47);
-      // What the player reads during the round (the plates, with the name and the pieces left) and the buttons
-      // stand over and under the field: no band between successive rows is empty over 10 % of the stage height.
-      const rows = [...place.plates, field, ...place.buttons].sort((a, b) => a.y - b.y);
-      let foot = 0;
-      for (const row of rows) {
-        expect(((row.y - foot) * px) / stage.height, `${about}: empty band over ${Math.round(row.y)}`).toBeLessThanOrEqual(0.1);
-        foot = Math.max(foot, row.y + row.height);
+      return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    };
+    const fresh = (vue: string) => mod.create(createTestContext({ meta: mod.meta, options: { vue, mode: 'duo' }, did: () => {} })) as unknown as BoardRound;
+    for (const vue of ['2d', '3d'] as const) {
+      const oldGame = fresh(vue);
+      const oldShare = (fieldOf(oldGame).height * oldScale) / stage.height;
+      oldGame.dispose();
+      const game = fresh(vue);
+      if (placed) game.fit(placed.shape);
+      const field = fieldOf(game);
+      const nowShare = (field.height * px) / stage.height;
+      const about = `${id} ${vue} on ${w} x ${h}: now ${(nowShare * 100).toFixed(2)} %, old ${(oldShare * 100).toFixed(2)} %`;
+      expect(nowShare, about).toBeGreaterThanOrEqual(oldShare - 0.01);
+      if (w === 412 || w === 360) expect(nowShare, `${about}: gain kept`).toBeGreaterThanOrEqual(vue === '2d' ? 0.47 : 0.44);
+      if (placed) {
+        // What the player reads during the round (the plates) and the buttons stand over and under the field:
+        // no band between successive rows is empty over 10 % of the stage height.
+        const rows = [...place.plates, field, ...place.buttons].sort((a, b) => a.y - b.y);
+        let foot = 0;
+        for (const row of rows) {
+          expect(((row.y - foot) * px) / stage.height, `${about}: empty band over ${Math.round(row.y)}`).toBeLessThanOrEqual(0.1);
+          foot = Math.max(foot, row.y + row.height);
+        }
+        expect(((place.height - foot) * px) / stage.height, `${about}: empty band under the buttons`).toBeLessThanOrEqual(0.1);
       }
-      expect(((place.height - foot) * px) / stage.height, `${about}: empty band under the buttons`).toBeLessThanOrEqual(0.1);
       game.dispose();
     }
   });

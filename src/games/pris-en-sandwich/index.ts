@@ -31,7 +31,7 @@ export const board: BoardGame<Sandwich> = {
   id: 'pris-en-sandwich',
   texts,
   size: SIZE,
-  upright: { width: 360, height: 360 },
+  upright: { width: 360, height: 504 },
   start: () => new Sandwich(),
   levels: {
     facile: { depth: 1, nodes: 180, spread: 45, slip: 0.25 },

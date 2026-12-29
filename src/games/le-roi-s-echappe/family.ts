@@ -27,7 +27,7 @@ export const board: BoardGame<KingEscape> = {
   id: 'le-roi-s-echappe',
   texts,
   size: SIZE,
-  upright: { width: 360, height: 360 },
+  upright: { width: 360, height: 504 },
   start: () => new KingEscape(),
   // Besiegers (side 0), then king (side 1): calibrated pairs for fair chances from either side at each level.
   levels: {
