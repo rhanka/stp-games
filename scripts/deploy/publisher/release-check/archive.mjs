@@ -166,7 +166,7 @@ export function parseTarGzip(archive, site) {
     total += size;
     if (total > site.maxTotalBytes) fail('tar: total size exceeds the limit');
     if (files.size + 1 > site.maxFiles) fail('tar: file count exceeds the limit');
-    files.set(clean, { path: clean, bytes: Buffer.from(data), contentType, sha256: sha256(data), size, mtime });
+    files.set(clean, { path: clean, bytes: data, contentType, sha256: sha256(data), size, mtime });
   }
   if (!seenEnd) fail('tar: missing end blocks');
   if (pendingPax.size || pendingLongName !== null) fail('tar: pax or GNU longname without a following entry');

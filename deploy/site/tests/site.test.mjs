@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CONTENT_TYPES, loadSites } from '../../../scripts/deploy/publisher/scripts/publish.mjs';
+import { loadAll as loadYaml } from '../../../scripts/deploy/vendor/js-yaml.mjs';
 
 const sites = loadSites(new URL('../../../scripts/deploy/publisher/sites.json', import.meta.url));
 const pinned = [
@@ -13,7 +14,7 @@ const pinned = [
 function render(overlay) {
   const yaml = execFileSync('kubectl', ['kustomize', `deploy/site/overlays/${overlay}`]);
   assert.doesNotMatch(yaml.toString(), /-----BEGIN |(?:accessKey|secretKey):|SPA_S3_(?:ACCESS_KEY_ID|SECRET_ACCESS_KEY)/i);
-  return JSON.parse(execFileSync('js-yaml', { input: yaml, encoding: 'utf8' }));
+  return loadYaml(yaml.toString('utf8'));
 }
 
 for (const [overlay, namespace, app, tls] of [
@@ -66,13 +67,16 @@ for (const [overlay, namespace, app, tls] of [
       seccompProfile: { type: 'RuntimeDefault' },
     });
     assert.deepEqual(pod.containers.map(({ resources }) => resources.limits), [
-      { cpu: '100m', memory: '256Mi' }, { cpu: '100m', memory: '256Mi' },
+      { cpu: '100m', memory: '96Mi' }, { cpu: '100m', memory: '416Mi' },
     ]);
+    assert.equal(web.env, undefined);
+    assert.deepEqual(check.env, [{ name: "NODE_OPTIONS", value: "--max-old-space-size=192" }]);
+    assert.equal(volume("site").emptyDir.sizeLimit, "640Mi");
+    assert.equal(volume("tmp").emptyDir.sizeLimit, "64Mi");
     for (const container of pod.containers) {
       assert.deepEqual(container.securityContext, {
         allowPrivilegeEscalation: false, capabilities: { drop: ['ALL'] }, readOnlyRootFilesystem: true,
       });
-      assert.equal(container.env, undefined);
       assert.equal(container.envFrom, undefined);
     }
     assert.deepEqual(web.volumeMounts.find(({ name }) => name === 'site'), { name: 'site', mountPath: '/site', readOnly: true });
@@ -102,6 +106,8 @@ for (const [overlay, namespace, app, tls] of [
     assert.equal(CONTENT_TYPES['.mp3'], 'audio/mpeg');
     assert.equal(CONTENT_TYPES['.md'], 'text/plain; charset=utf-8');
     assert.equal(CONTENT_TYPES['.car'], 'application/octet-stream');
+    assert.match(config, /add_header Permissions-Policy "[^"]*magnetometer=\(\)[^"]*" always;/);
+    assert.match(maps, /gzip_comp_level 6;/);
     assert.match(config, /add_header X-Robots-Tag \$spa_robots always;/);
     assert.match(maps, /games-preprod\.sent-tech\.ca "noindex, nofollow";/);
   });
