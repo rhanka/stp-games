@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameModule } from '../core/contract';
 import { createRecordingRenderer, createTestContext } from '../core/testing';
 import { modules } from './build/modules';
-import { MESSAGE, placeBoard, placeForHands, placeUpright, uprightFor, VIEW_ROW } from './placeBoard';
+import { MESSAGE, placeBoard, placeForHands, placeForPanel, placeGame, placeUpright, uprightFor, VIEW_ROW } from './placeBoard';
 
 /** The games that take the upright stage. A new one joins this list with its `meta.upright`. */
 const TAKING: readonly string[] = ['vu-d-en-haut'];
@@ -37,7 +37,7 @@ describe.each(Object.entries(modules))('%s', (id, module) => {
     }
   });
 
-  it.runIf(module.meta.upright !== undefined)('takes at least 60 % of the stage height for what is played, on a phone held upright', () => {
+  it.runIf(module.meta.upright !== undefined)('takes the full width or at least 60 % of the stage height for what is played, on a phone held upright', () => {
     for (const options of viewsOf(module)) {
       for (const [width, height] of PHONES) {
         const stage = { width: width - 2 * MARGIN, height: height - 2 * MARGIN - BAR };
@@ -60,8 +60,16 @@ describe.each(Object.entries(modules))('%s', (id, module) => {
           expect(outline[i + 1]).toBeGreaterThanOrEqual(-0.001);
           expect(outline[i + 1]).toBeLessThanOrEqual(placed.shape.height + 0.001);
         }
+        // The real outline: either the full width less 8 px a side (a square board cannot reach 60 % of a tall
+        // phone), or at least 60 % of the stage height. The empty bands over and under the field are judged only
+        // when neither holds.
         const share = ((maxY - minY) * placed.scale) / stage.height;
-        expect(share, `${id} ${JSON.stringify(options)} on ${width} x ${height}`).toBeGreaterThanOrEqual(0.6);
+        const fullWidth = (maxX - minX) * placed.scale >= stage.width - 16 - 0.02 * stage.width;
+        expect(fullWidth || share >= 0.6, `${id} ${JSON.stringify(options)} on ${width} x ${height}: outline ${Math.round((maxX - minX) * placed.scale)} x ${Math.round((maxY - minY) * placed.scale)} px on a stage of ${stage.width} x ${stage.height}`).toBe(true);
+        if (!fullWidth && share < 0.6) {
+          expect((minY * placed.scale) / stage.height, `${id}: empty band over the field`).toBeLessThanOrEqual(0.1);
+          expect(((placed.shape.height - maxY) * placed.scale) / stage.height, `${id}: empty band under the field`).toBeLessThanOrEqual(0.1);
+        }
         // The field is the real outline of what is played, not the whole box: bands of the box remain over and under it
         // for the plans and the buttons of the game, measured in its own test.
         expect(maxY - minY, `${id}: field height in units`).toBeLessThan(placed.shape.height);
@@ -77,17 +85,32 @@ describe.each(Object.entries(modules))('%s', (id, module) => {
   });
 
   it.runIf(module.meta.upright === undefined)('draws as before through the placement of the page on a phone held upright, like a fresh game', () => {
-    // The placement of the page (GameCanvas.place, through placeBoard/placeForHands) for the whole catalogue at 360 x 640:
-    // a game without the declaration keeps `meta.view` proportions there, is told at most that box (a wide game, upright),
-    // and draws exactly as a fresh game that was told nothing.
+    // The real placement of the page (`placeGame`, which GameCanvas lays out through) for the whole catalogue at
+    // 360 x 640, compared with `placeBoard` / `placeForHands` / `placeForPanel` called directly with the measures
+    // GameCanvas passes: a game without the declaration keeps `meta.view` there, is told at most that box (a wide
+    // game, upright), and draws exactly as a fresh game that was told nothing.
     const stage = { width: 336, height: 556 };
     for (const options of viewsOf(module)) {
       const [game, still] = [create(module, options), create(module, options)];
       const view = module.meta.view;
-      const placed = module.meta.fingers === 2
-        ? placeForHands(stage, view, game.view ? { width: 48, height: 76 } : null, MARGIN)
+      const column = game.view ? COLUMN : null;
+      const placed = placeGame(stage, {
+        view, wide: module.meta.wide, upright: module.meta.upright, hands: module.meta.fingers === 2,
+        filled: game.panel !== undefined, flat: false, lesson: false, large: null, edge: MARGIN,
+      }, game.view ? ROW : null, column, true);
+      const expected = game.panel !== undefined ? placeForPanel(stage, view)
+        : module.meta.fingers === 2 ? placeForHands(stage, view, column, MARGIN)
         : game.view ? placeBoard(stage, view, ROW, COLUMN) : placeBoard(stage, view);
-      expect(Math.abs((view.width * placed.scale) / (view.height * placed.scale) - view.width / view.height), `${id}: proportions at 360 x 640`).toBeLessThan(1e-9);
+      expect([placed.scale, placed.left, placed.top], `${id} ${JSON.stringify(options)}: placement of the page at 360 x 640`).toEqual([expected.scale, expected.left, expected.top]);
+      if (game.panel !== undefined) {
+        // A game with a panel: the picture fills the stage and goes on at its sides.
+        expect(view.width * placed.scale >= stage.width - 1e-9 || view.height * placed.scale >= stage.height - 1e-9, `${id}: picture covers the stage`).toBe(true);
+      } else {
+        // A game of two thumbs has the page margin on each side (`placeForHands` with `edge`): its box is that wider.
+        const widest = stage.width + (module.meta.fingers === 2 ? 2 * MARGIN : 0);
+        expect(view.width * placed.scale, `${id}: box width on the stage`).toBeLessThanOrEqual(widest + 1e-9);
+        expect(view.height * placed.scale, `${id}: box height on the stage`).toBeLessThanOrEqual(stage.height + 1e-9);
+      }
       if (module.meta.wide) game.fit?.({ ...view, wide: false, over: { left: 0, right: 0 } });
       const pictureOf = (shown: typeof game) => {
         const r = createRecordingRenderer(view);

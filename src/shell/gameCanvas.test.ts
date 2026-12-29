@@ -267,6 +267,23 @@ it('puts the buttons of the view in one row at the foot of an upright stage, squ
   expect(shapes.at(-1)).toMatchObject({ width: 200, upright: true, over: { left: 0, right: 0 } });
 });
 
+it('decides the upright stage once, with the real row: within the row of its least height, the game keeps its view', async () => {
+  // The stage is 380 x 690, the message keeps 58 px and the row of the fake page is 44 px: the upright box is
+  // (690 - 58 - 44) / 2 = 294 units high at 2 px per unit. A least height of 300 is within that row of it: without
+  // the row the box would be 316 units and pass, so the stage, `data-shape` and the shape told must all agree
+  // that the game keeps `meta.view` — decided once, not again without the row.
+  const under = await open('2d', 'Vue', undefined, undefined, undefined, { width: 190, height: 300 }, undefined, true);
+  expect(under.stage.classes.has('stage-upright')).toBe(false);
+  expect(under.stage.getAttribute('data-shape')).toBe('');
+  expect(shapes.at(-1)).toEqual({ width: 190, height: 200, wide: false, over: { left: 0, right: 0 } });
+  await act(() => render(null, page.root as unknown as Element));
+  const over = await open('2d', 'Vue', undefined, undefined, undefined, { width: 190, height: 290 }, undefined, true);
+  expect(over.stage.classes.has('stage-upright')).toBe(true);
+  expect(over.stage.getAttribute('data-shape')).toBe('upright');
+  expect(shapes.at(-1)).toMatchObject({ width: 190, height: 294, wide: false, upright: true, pixels: 2, over: { left: 0, right: 0 } });
+  await act(() => render(null, page.root as unknown as Element));
+});
+
 it('never gives the upright stage to a game of two thumbs, even when it asks for it', async () => {
   const { stage, buttons } = await open('2d', 'Vue', 2, undefined, undefined, { width: 190 }, undefined, true);
   expect(stage.classes.has('stage-upright')).toBe(false);

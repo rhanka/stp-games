@@ -234,6 +234,39 @@ export function uprightFor(
   return least !== undefined && placed.shape.height < least ? null : placed;
 }
 
+/** What the page asks of the placement of a game: its declaration, and the screen of the moment. */
+export interface PlaceGame {
+  readonly view: Size;
+  readonly wide?: WideBox;
+  readonly upright?: UprightAsk;
+  readonly hands: boolean;
+  readonly filled: boolean;
+  /** A screen held flat (`WIDE`). */
+  readonly flat: boolean;
+  readonly lesson: boolean;
+  readonly large: Large | null;
+  /** CSS pixels of the page on each side of the stage. */
+  readonly edge: number;
+}
+
+/**
+ * The placement GameCanvas lays out, decided once here: a wide box held flat, else the upright stage, else the panel,
+ * the two hands, or the board with its row or column of buttons. `row` and `column` are the buttons of the view as
+ * the page measured them, or null when there are none. The shape told to the game, when it asks for a wide or an
+ * upright box, is in `shape`; the upright decision here — with the real row — is the only one: GameCanvas reuses it.
+ */
+export function placeGame(stage: Size, ask: PlaceGame, row: Size | null, column: Size | null, says: boolean): Placed & { shape?: GameShape } {
+  const wide = ask.wide !== undefined && ask.flat
+    ? placeWide(stage, ask.lesson ? lessonHeight(ask.wide, stage.height) : ask.wide.height, column, !ask.lesson, ask.wide.paper)
+    : null;
+  const up = !wide && !ask.flat && ask.upright !== undefined && !ask.hands && !ask.filled
+    ? uprightFor(stage, { upright: ask.upright }, row, says)
+    : null;
+  return wide ?? up ?? (ask.filled ? placeForPanel(stage, ask.view)
+    : ask.hands ? placeForHands(stage, ask.view, column, ask.edge, ask.large)
+    : row ? placeBoard(stage, ask.view, row, column, says) : placeBoard(stage, ask.view, null, null, says));
+}
+
 /** Pixels of a flat picture that covers the screen, at most: as many as for a scene. A slow tablet draws each of them, at each frame. */
 const MOST_FLAT = 1_100_000;
 /** Device pixels per CSS pixel of such a picture, never under those of a plain screen. */
