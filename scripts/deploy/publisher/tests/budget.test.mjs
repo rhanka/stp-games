@@ -13,7 +13,7 @@ test('publisher, verifier and both sites use the same release limits', () => {
     const { maxArchiveBytes, maxTotalBytes, maxFiles } = site;
     deepEqual({ maxArchiveBytes, maxTotalBytes, maxFiles }, archiveLimits);
   }
-  deepEqual(archiveLimits, { maxArchiveBytes: 64 * 1024 ** 2, maxTotalBytes: 96 * 1024 ** 2, maxFiles: 2000 });
+  deepEqual(archiveLimits, { maxArchiveBytes: 32 * 1024 ** 2, maxTotalBytes: 50 * 1024 ** 2, maxFiles: 2000 });
 });
 
 test('the build fits in 80% of each release limit', () => {

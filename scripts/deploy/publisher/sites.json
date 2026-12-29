@@ -8,8 +8,8 @@
       "workflowIdentity": "https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main",
       "oidcIssuer": "https://token.actions.githubusercontent.com",
       "archivePattern": "^stp-games-([0-9]+\\.[0-9]+\\.[0-9]+)\\.tar\\.gz$",
-      "maxArchiveBytes": 67108864,
-      "maxTotalBytes": 100663296,
+      "maxArchiveBytes": 33554432,
+      "maxTotalBytes": 52428800,
       "maxFiles": 2000,
       "readAccess": "anonymous",
       "writeAccess": "public-read"
@@ -22,8 +22,8 @@
       "workflowIdentity": "https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main",
       "oidcIssuer": "https://token.actions.githubusercontent.com",
       "archivePattern": "^stp-games-([0-9]+\\.[0-9]+\\.[0-9]+)\\.tar\\.gz$",
-      "maxArchiveBytes": 67108864,
-      "maxTotalBytes": 100663296,
+      "maxArchiveBytes": 33554432,
+      "maxTotalBytes": 52428800,
       "maxFiles": 2000,
       "readAccess": "anonymous",
       "writeAccess": "public-read"

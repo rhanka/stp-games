@@ -81,7 +81,7 @@ export function readSigned(bundle, trust) {
   return { time, names: new Map(subject.map(({ name, digest }) => [digest.sha256, name])) };
 }
 
-export const archiveLimits = { maxArchiveBytes: 64 * MIB, maxTotalBytes: 96 * MIB, maxFiles: 2000 };
+export const archiveLimits = { maxArchiveBytes: 32 * MIB, maxTotalBytes: 50 * MIB, maxFiles: 2000 };
 
 /** What is known of a release on the disk: `current`, or `current/former`, the one that was served before it. */
 function placed(folder, link) {
