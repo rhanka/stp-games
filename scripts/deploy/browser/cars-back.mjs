@@ -78,8 +78,12 @@ const KEPT_PARTS = [['echecs', 'mode', 'apprendre'], ['la-barque-coincee', 'part
 const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality'];
 
 const started = Date.now();
-// Under the 480 s that check.mjs allows the play step; every wait below stays bounded by it.
+// Under the 480 s that check.mjs allows the play step: past it, the trial stops here and says so.
 const BUDGET = 420_000;
+setTimeout(() => {
+  console.error('cars-back FAILED: over budget');
+  process.exit(1);
+}, BUDGET).unref();
 let browser;
 let livePage;
 try {
@@ -400,6 +404,7 @@ try {
   say('round in the middle still there, offline on v0.2.185');
   for (const [id, option, value] of KEPT_PARTS) {
     await go(`jeu/${id}`);
+    await expect(startButton.first()).toBeVisible({ timeout: 30_000 });
     await page.evaluate(([option, value]) => {
       document.querySelector(`input[name="${option}"][value="${value}"]`)?.click();
     }, [option, value]);
