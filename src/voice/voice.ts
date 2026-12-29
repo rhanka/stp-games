@@ -1,7 +1,8 @@
 /**
- * Says aloud what is to be done, with the speech of the device, and gives the same words to a paper on the page. A game that speaks brings this
+ * Says aloud what is to be done and gives the same words to a paper on the page. A game that speaks brings this
  * file, as a game in 3D brings its renderer: `voice` in src/core/contract.ts. docs/VOICE.md has the rules, and the traps of the browsers.
  */
+import { profileKey, profileStore } from '../core/storage';
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
 import { language } from '../core/i18n';
 import type { Session } from '../core/session';
@@ -9,7 +10,7 @@ import { type Lang, type Spoken, texts, type VoiceTexts } from './texts';
 
 export type { Lang, Spoken } from './texts';
 
-export const STORAGE_KEY = 'stp-games.voice';
+export const STORAGE_KEY = profileKey('voice');
 /** Rounds of a game that explain themselves. Later ones wait for the button. */
 export const ROUNDS = 3;
 /** The act of the player that ends the explanation: the first one may still follow it. */
@@ -21,6 +22,20 @@ const longest = (sentence: string) => 4000 + 150 * sentence.length;
 /** A little slower than an adult speaks. */
 const RATE = 0.9;
 
+export interface RecordingEvents {
+  start(): void;
+  end(): void;
+  interrupt(): void;
+  fallback(stalled?: boolean): void;
+}
+
+export interface RecordingPlayer {
+  readonly enabled: ReadonlySignal<boolean>;
+  plan(requested: boolean): { rate: number; play?: (sentence: string, limit: number, events: RecordingEvents) => void };
+  stop(): void;
+  onHide(stop: () => void, signal: AbortSignal): void;
+}
+
 export interface VoiceInit {
   id: string;
   /** What is said when a round starts. */
@@ -30,6 +45,7 @@ export interface VoiceInit {
   allowed: ReadonlySignal<boolean>;
   /** Lowers the music, or gives it back. */
   lower(on: boolean): void;
+  recording?: RecordingPlayer;
 }
 
 export interface Voice {
@@ -74,7 +90,7 @@ function attempt<T>(call: () => T): T | undefined {
 /** How many rounds of each game have been explained aloud. A damaged entry counts for nothing. */
 function readHeard(): Record<string, number> {
   try {
-    const { version, heard } = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') ?? {};
+    const { version, heard } = JSON.parse(profileStore().getItem(STORAGE_KEY) ?? 'null') ?? {};
     if (version !== 1 || typeof heard !== 'object' || heard === null) return {};
     return Object.fromEntries(Object.entries(heard).filter((entry): entry is [string, number] => typeof entry[1] === 'number'));
   } catch {
@@ -82,7 +98,7 @@ function readHeard(): Record<string, number> {
   }
 }
 
-export function createVoice({ id, start, session, allowed, lower }: VoiceInit): Voice {
+export function createVoice({ id, start, session, allowed, lower, recording }: VoiceInit): Voice {
   const lang = language;
   const words = texts[lang];
   const synth: SpeechSynthesis | undefined = attempt(() => window.speechSynthesis);
@@ -95,7 +111,11 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
   /** The browser has given its voices, or never will. */
   const known = signal(!synth);
   const chosen = computed(() => pickVoice(list.value, lang, navigator.languages));
-  const why = computed(() => (known.value && !chosen.value ? words.none : allowed.value ? null : words.off));
+  const unavailable = signal(false);
+  const why = computed(() => {
+    if (known.value && !chosen.value && (!recording?.enabled.value || unavailable.value)) return words.none;
+    return allowed.value ? null : words.off;
+  });
 
   // The speech -----------------------------------------------------------------------------------------------------
 
@@ -106,45 +126,68 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
   /** Asked for before the browser has given its voices: what to say then, if the player has not acted. */
   let waiting: (() => void) | null = null;
   let watch: ReturnType<typeof setTimeout> | undefined;
+  let requestedRecording = false;
 
   const stop = () => {
     waiting = null;
+    requestedRecording = false;
     clearTimeout(watch);
+    recording?.stop();
     if (!speaking) return;
     speaking = false;
+    const deviceSpeaking = now !== null;
     now = null;
-    attempt(() => synth?.cancel()); // never `pause`: Android ends the sentence, and other browsers keep it for later
+    if (deviceSpeaking) attempt(() => synth?.cancel());
     lower(false);
   };
   /** One sentence after the other, each one short: Chrome cuts what lasts about fifteen seconds. `heard`: the device has really begun. */
-  const speak = (sentences: readonly string[], later: () => void, heard?: () => void) => {
+  const speak = (sentences: readonly string[], later: () => void, heard?: () => void, requested = false) => {
     stop();
-    if (!synth || !allowed.peek()) return;
-    const voice = chosen.peek();
-    if (!voice) {
-      if (!known.peek()) waiting = later;
-      return;
-    }
-    // What another page of the site has left.
-    attempt(() => { if (synth.speaking || synth.pending) synth.cancel(); });
-    speaking = true;
-    lower(true);
+    if (!allowed.peek()) return;
+    const playback = recording?.plan(requested);
+    const speed = playback?.rate ?? 1;
+    const rate = RATE * speed;
+    let playClip = playback?.play;
+    requestedRecording = !!playClip;
     let begun = false;
+    let usedDevice = false;
     const begins = () => {
       if (!begun) heard?.();
       begun = true;
     };
-    const say = (index: number) => {
-      if (index === sentences.length) return stop();
+    const duck = () => {
+      if (speaking) return;
+      speaking = true;
+      lower(true);
+    };
+    const local = (index: number) => {
+      const voice = chosen.peek();
+      if (!synth || !voice) {
+        if (!known.peek()) {
+          waiting = requestedRecording ? () => { waiting = null; local(index); } : later;
+          return;
+        }
+        if (requestedRecording) {
+          unavailable.value = true;
+          silent.value = true;
+          say(index + 1);
+        }
+        return;
+      }
+      // What another page of the site has left.
+      if (!usedDevice) attempt(() => { if (synth.speaking || synth.pending) synth.cancel(); });
+      usedDevice = true;
+      duck();
       clearTimeout(watch);
-      watch = setTimeout(stop, longest(sentences[index]));
+      watch = setTimeout(stop, longest(sentences[index]) / Math.min(1, rate));
       const given = attempt(() => {
         const mine = (now = new SpeechSynthesisUtterance(sentences[index]));
-        Object.assign(mine, { voice, lang: voice.lang, rate: RATE });
+        Object.assign(mine, { voice, lang: voice.lang, rate });
         // A sentence that was cut also tells its end, later: it is not the one of now any more.
         mine.onstart = () => { if (now === mine) begins(); };
         mine.onend = () => {
           if (now !== mine) return;
+          now = null;
           begins(); // a browser can forget to say that it has begun
           say(index + 1);
         };
@@ -153,6 +196,20 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
         return true;
       });
       if (!given) stop();
+    };
+    const say = (index: number) => {
+      clearTimeout(watch);
+      if (index === sentences.length) return stop();
+      if (!playClip) return local(index);
+      playClip(sentences[index], longest(sentences[index]) / speed, {
+        start: duck,
+        end: () => say(index + 1),
+        interrupt: stop,
+        fallback(stalled) {
+          if (stalled) playClip = undefined;
+          local(index);
+        },
+      });
     };
     say(0);
   };
@@ -171,7 +228,8 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
   const lastLook = setTimeout(() => {
     readList();
     known.value = true;
-    waiting = null;
+    if (requestedRecording) waiting?.();
+    else waiting = null;
   }, NO_LIST);
 
   // The rounds -----------------------------------------------------------------------------------------------------
@@ -179,18 +237,20 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
   /** The last press came from a finger or a mouse. Keys and most screen readers click without a press: `detail` counts them. */
   let pressed = false;
   window.addEventListener('click', ({ detail }) => { pressed = detail > 0; }, { capture: true, signal: listening });
+  recording?.onHide(stop, listening);
 
   let round = 0;
   let acts = 0;
   /** `told` gives the words of the moment. `aloud`: the player has asked for the voice, or has started the round with a finger, not with a key or a screen reader. */
-  const show = (told: () => readonly string[], aloud: boolean, heard?: () => void) => {
+  const show = (told: () => readonly string[], aloud: boolean, heard?: () => void, requested = false) => {
     const sentences = told();
     acts = 0;
     batch(() => {
-      silent.value = !aloud || why.peek() !== null;
+      unavailable.value = false;
+      silent.value = !aloud || why.peek() !== null || (!requested && known.peek() && !chosen.peek());
       paper.value = sentences;
     });
-    if (aloud) speak(sentences, () => show(told, true, heard), heard);
+    if (aloud) speak(sentences, () => show(told, true, heard, requested), heard, requested);
     else stop();
   };
   const close = () => {
@@ -205,7 +265,7 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
     // Counted once the device speaks: a round started by a key, or without a voice, leaves the next ones their explanation.
     show(() => start[lang], pressed, () => {
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, heard: { ...heard, [id]: count + 1 } }));
+        profileStore().setItem(STORAGE_KEY, JSON.stringify({ version: 1, heard: { ...heard, [id]: count + 1 } }));
       } catch {
         // Nothing to keep it in: every round explains itself.
       }
@@ -233,7 +293,7 @@ export function createVoice({ id, start, session, allowed, lower }: VoiceInit): 
     why,
     listen() {
       const state = session.state.peek();
-      if (state.phase === 'playing') show(() => (state.game.task?.() ?? start)[lang], true);
+      if (state.phase === 'playing') show(() => (state.game.task?.() ?? start)[lang], true, undefined, true);
     },
     close,
     acted() {

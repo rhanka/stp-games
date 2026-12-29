@@ -2,8 +2,8 @@ import './limits.css';
 import { useEffect, useRef } from 'preact/hooks';
 import { Choice } from '../components';
 import { useHold } from '../hold';
-import { Evening, useLimitSettings } from './fields';
-import { BEFORE_BED, PRESETS, presetOf, type LimitSettings, type Preset } from './limits';
+import { Evening, presetOf, useLimitSettings } from './fields';
+import { BEFORE_BED, PRESETS, type LimitSettings, type Preset } from './limits';
 import { t } from './texts';
 
 /** The rules in force, in sentences. */

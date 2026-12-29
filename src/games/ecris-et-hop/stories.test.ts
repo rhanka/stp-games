@@ -18,7 +18,8 @@ import part from './parts/histoires';
 import { whole } from './stories/kit';
 import { createRound, drawRound, easeOf, isDone, makesSense, piecesOf, start, write } from './rules';
 import { compose, ENDING, PASS } from './stage';
-import { fr, questionOf } from './texts';
+import { questionOf } from './questions';
+import { fr } from './texts';
 import { taskOf } from './voice';
 import { bare, joined, type Lang, OBSTACLES, partsOf, THINGS, thingOf, trayOf } from './words';
 

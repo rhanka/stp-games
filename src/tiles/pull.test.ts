@@ -6,7 +6,7 @@ import { createTileGame } from './game';
 it('lands a direct pull before the next input, with one undo for a continued pull', () => {
   let across = 0;
   const module = createTileGame({
-    meta: { id: 'pull', title: '', summary: '', learning: '', rules: [] },
+    meta: { id: 'sur-la-glace', title: '', summary: '', learning: '', rules: [] },
     levels: ['..../..../..../....|3'], days: [], chapters: [], advice: [], counted: 'Moves', aim: '',
     cursor: true, reward() {},
     rulesOf: () => ({
@@ -47,7 +47,7 @@ it('lands a direct pull before the next input, with one undo for a continued pul
 it('lands both the walk and the push of a hint before the next input', () => {
   const actions: string[] = [];
   const module = createTileGame({
-    meta: { id: 'pull', title: '', summary: '', learning: '', rules: [] },
+    meta: { id: 'sur-la-glace', title: '', summary: '', learning: '', rules: [] },
     levels: ['..../..../..../....|1'], days: [], chapters: [], advice: [], counted: 'Moves', aim: '',
     cursor: true, reward() {},
     rulesOf: () => ({

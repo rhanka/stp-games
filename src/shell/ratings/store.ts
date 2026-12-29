@@ -1,7 +1,8 @@
 // The ratings given by the player. They stay on this device: one versioned entry, no network.
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 
-export const STORAGE_KEY = 'stp-games.ratings';
+export const STORAGE_KEY = profileKey('ratings');
 const VERSION = 1;
 
 /** Counted as the `maxlength` of a text field does: a line break is one, most emoji are two. */
@@ -90,7 +91,7 @@ const serialize = ({ ratings, dismissed }: State) =>
 const isNewer = (text: string | null) => Number(decode(text).version) > VERSION;
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, ratings last for the visit. */
-export function createRatings(storage: () => Storage): DeviceRatings {
+export function createRatings(storage: () => StorageEntries): DeviceRatings {
   const read = (): string | null | undefined => {
     try {
       return storage().getItem(STORAGE_KEY);
@@ -176,7 +177,7 @@ export function createRatings(storage: () => Storage): DeviceRatings {
   };
 }
 
-export const ratings = createRatings(() => window.localStorage);
+export const ratings = createRatings(profileStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { servedPath } from '../voice/hop';
 import { FakeCaches, publish, readSite, sharesOf, start, template, type FakeWindow, type Files, type Games } from './testSite';
 
 const build: Files = {
@@ -32,6 +33,25 @@ describe('file list', () => {
     // Its name is under assets/, where an old page looks for its files: no cache has it, so the server answers.
     expect(await worker.request(`${base}assets/ergo-D_x-12ab.js`)).toBe('debugger');
     expect(worker.caches.paths(base).filter((path) => path.includes('ergo'))).toEqual([]);
+  });
+
+  it('versions the voice bank without listing or installing it', async () => {
+    const base = 'https://family.example/stp-games/';
+    const clip = `${servedPath}/lea.mp3`;
+    const manifest = `${servedPath}/manifest.json`;
+    const withVoice = { ...build, [clip]: 'speech', [manifest]: '{}' };
+    const site = await publish(withVoice);
+    expect(site['sw.js']).not.toContain(servedPath);
+    expect(listOf(site)).toEqual(listOf(await publish(build)));
+    for (const files of [build, { ...withVoice, [clip]: 'other speech' }, { ...withVoice, [manifest]: '{"clips":[]}' }]) {
+      expect(versionOf(await publish(files))).not.toBe(versionOf(site));
+    }
+    const worker = start(site, base);
+    await worker.run('install');
+    expect(worker.fetch.mock.calls.filter(([url]) => String(url).includes(servedPath))).toEqual([]);
+    expect(await worker.request(base + clip)).toBe('speech');
+    expect((await worker.respond(`${base}${servedPath}/missing.mp3`))!.status).toBe(404);
+    expect(worker.caches.paths(base).filter((path) => path.startsWith(servedPath))).toEqual([]);
   });
 
   it('refuses a directory without a page and a worker without its placeholders', async () => {

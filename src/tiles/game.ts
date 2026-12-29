@@ -2,6 +2,7 @@
  * A game of tiles: levels one after the other, a level of the day, a finger or the arrows, undo without end, a hint worked out from the position as it is, and the
  * proof that a position is lost. A game gives its boards, its rules, its texts and its two views. docs/TILES.md
  */
+import { profileStore, type TileEntry } from '../core/storage';
 import { computed, signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../core/contract';
 import { createTouch } from '../core/touch';
@@ -83,7 +84,7 @@ export interface View {
 }
 
 export interface TileGame {
-  readonly meta: Omit<GameMeta, 'view' | 'wide' | 'around' | 'options' | 'players' | 'hands' | 'energy'> & Partial<Pick<GameMeta, 'energy'>>;
+  readonly meta: Omit<GameMeta, 'id' | 'view' | 'wide' | 'around' | 'options' | 'players' | 'hands' | 'energy'> & Partial<Pick<GameMeta, 'energy'>> & { id: TileEntry };
   /** The boards, then the moves for three stars: `text|moves`. The path goes from the first one to the last one. */
   readonly levels: readonly string[];
   readonly days: readonly string[];
@@ -141,7 +142,7 @@ type Focus = ButtonId | 'next' | 'retry' | null;
 
 export function createTileGame(game: TileGame): GameModule {
   const { levels } = game;
-  const store = createStore(game.meta.id, () => window.localStorage);
+  const store = createStore(game.meta.id, profileStore);
 
   function create(ctx: GameContext): GameInstance {
     const isTutorial = ctx.did !== undefined || ctx.prepared !== undefined;

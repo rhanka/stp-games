@@ -9,8 +9,10 @@ import { useHold } from '../hold';
 import { inMinutes } from '../learning/minutes';
 import { learning } from '../learning/store';
 import { t as learningTexts } from '../learning/texts';
-import { Evening, minutesOf, NONE, Select, useLimitSettings, valueOf } from './fields';
-import { CHOICES, chooseGame, lastDays, levelLimit, levelOf, OPTIONAL, playedToday, type Amount } from './limits';
+import { Select } from '../Select';
+import { chooseGame, Evening, minutesOf, NONE, useLimitSettings, valueOf } from './fields';
+import { CHOICES, levelLimit, levelOf, OPTIONAL, type Amount } from './limits';
+import { lastDays, playedToday } from './reports';
 import { t } from './texts';
 
 /** The value of a list for "what its level gives". */

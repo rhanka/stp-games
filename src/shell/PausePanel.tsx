@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
 import { rulesFor } from '../core/words';
-import { ImageSetting } from './ImageSetting';
 import { MinutesLeft } from './learning/MinutesText';
 import { isHeardIn, worldOf } from './look';
 import type { RoundRules } from './roundPolicy';
@@ -11,6 +10,7 @@ import { saved } from './saved';
 import { useSettle } from './settle';
 import { SoundChoice } from './sound/SoundControls';
 import { Icon, Pawn } from './theme/Icon';
+import { hasRecordedVoice, imageControls } from './loadRest';
 
 interface PausePanelProps {
   meta: GameMeta;
@@ -27,6 +27,7 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
+  const ImageSetting = imageControls.value?.ImageSetting;
   // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
   useLayoutEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
   const restart = () => {
@@ -44,8 +45,8 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
             ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
           {minutes.limited.value && <MinutesLeft />}
-          {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} />}
-          {session.scene && <ImageSetting game={meta.id} />}
+          {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} recordings={hasRecordedVoice(meta.id)} />}
+          {session.scene && ImageSetting && <ImageSetting game={meta.id} />}
           <button type="button" class="g-slab" onClick={restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>

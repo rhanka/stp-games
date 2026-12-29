@@ -8,20 +8,21 @@ const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScr
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-it('loads files from fifteen places only, and from no game, no renderer and no session', () => {
+it('loads files from sixteen places only, and from no game, no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
     './outdated.ts', // the version of the site, once a page has not come: no round is under way
     '../start.ts', // the texts of the language, then the page: nothing is shown before
     '../shell/firstLoad.ts', // the files of a first page that has not come: nothing is shown yet
-    '../main.tsx', // gives `fetch` to the library, and loads the ergonomics debugger when the address asks for it
+    '../main.tsx', // gives `fetch` to the library, and loads debuggers when the address asks for them
     '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the page of the settings when it is opened
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it
     '../shell/catalogue/allCards.ts', // the cards beyond the first screen, right after it, or with the page when its first screen needs them
     '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it
     '../shell/sound/sound.ts', // the audio engine, once a round with some sound is there: a round goes on in silence without it
     '../audio/pitched.ts', // individual instrument samples, when effects are enabled for a round that plays them
+    '../shell/voice/recorded.ts', // optional French recordings, with device speech as fallback
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
     '../opinions/load.ts', // the opinions panel, loaded only when OPINIONS_ON is true
@@ -68,5 +69,7 @@ it('waits for nothing before the first display, except for the debugger when the
   expect(before.match(/\bimport\(.*?\)/g)).toEqual(["import('./ergo/ergo')", "import('./gl/renderer')"]);
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
   expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
-  expect(after).not.toMatch(/\bimport\(|\bawait\b/);
+  expect(after.match(/\bimport\(.*?\)/g)).toEqual(["import('./core/profileSpaces')"]);
+  expect(after).toMatch(/if \(debug === 'spaces'\) \{\s+void import\('\.\/core\/profileSpaces'\)/);
+  expect(after).not.toMatch(/\bawait\b/);
 });

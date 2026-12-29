@@ -6,6 +6,7 @@ import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import { type ControlId, type Layout, worldToScreenX, worldToScreenY } from './layout';
 import {
   type CarState,
+  isBraking,
   LEVEL_GUIDE_LENGTH,
   nearestObstacleDistance,
   type Obstacle,
@@ -185,7 +186,7 @@ function drawScene2d(r: Renderer, state: DrawState): void {
   }
 
   // Player sculpted coupé
-  const braking = car.heldDrive === 0 && car.pulseTicks === 0 && Math.abs(car.v) > 0.05;
+  const braking = isBraking(car);
   const reversing = car.v < -0.05 || car.heldDrive < 0 || car.pulseDir < 0;
   const turning = Math.abs(car.delta) > 0.14 && Math.floor(time * 3) % 2 === 0;
   drawVehicle2d(r, layout, stage.vehicle, car.x, car.z, car.theta, car.delta, PALETTE.vermilion, PALETTE.vermilionDeep, braking, reversing, turning, false);

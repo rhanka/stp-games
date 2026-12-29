@@ -1,8 +1,9 @@
 // The pictures that the player has chosen for each game in 3D: the others keep theirs. It stays on this device: one entry for a game, no network.
+import { deviceKey, localStore } from '../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import type { ImageChoice } from '../gl3d/quality';
 
-export const keyOf = (game: string) => `stp-games.image.${game}`;
+export const keyOf = (game: string) => deviceKey(`image.${game}`);
 export const CHOICES: readonly ImageChoice[] = ['auto', 'belle', 'fluide'];
 
 export interface ImageStore {
@@ -38,7 +39,7 @@ export function createImageStore(game: string, storage: () => Storage): ImageSto
 const stores = new Map<string, ImageStore>();
 
 export function imageOf(game: string): ImageStore {
-  const known = stores.get(game) ?? createImageStore(game, () => window.localStorage);
+  const known = stores.get(game) ?? createImageStore(game, localStore);
   stores.set(game, known);
   return known;
 }

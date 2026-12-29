@@ -1,3 +1,4 @@
+import { deviceKey, localStore } from '../core/storage';
 /** How much light a device can afford, chosen by the time that its frames really take. */
 
 export type Level = 'high' | 'medium' | 'low' | 'plain';
@@ -49,7 +50,7 @@ export function pixelRatioFor({ pixelRatio }: Quality, cssWidth: number, cssHeig
   return Math.min(device, Math.max(affordable, 1));
 }
 
-export const QUALITY_KEY = 'stp-games.3d-quality';
+export const QUALITY_KEY = deviceKey('3d-quality');
 const DAY = 24 * 3600 * 1000;
 /** Of the first frames, which pay for the shaders, then of the frames whose average is the test of the device. */
 const WARM_UP = 10;
@@ -104,7 +105,7 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const pageStore = (): Store | null => {
   try {
-    return globalThis.localStorage ?? null;
+    return localStore() ?? null;
   } catch {
     return null; // refused by the browser
   }
