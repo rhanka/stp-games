@@ -78,7 +78,7 @@ it('leaves no comment in any shader of the site', () => {
   for (const file of holders) {
     if (PIECES.test(file)) {
       const [before, after] = [files[file], transform(files[file], file)!.code].map((code) => code.match(/`[^`]*`/g)!);
-      expect(after.filter((text) => /\bgl_|\beyePoint\b|\bmodelAtlas\b/.test(text)).length, file).toBeGreaterThan(2);
+      expect(after.filter((text) => /\bgl_|\beP\b|\bmodelAtlas\b/.test(text)).length, file).toBeGreaterThan(2);
       expect(after, file).toHaveLength(before.length);
       after.forEach((text, i) => {
         expect(text, file).not.toMatch(/\/\/|\/\*|^[ \t]| [*/=<>?:,;{}()|&!]|[*/=<>?:,;{}()|&!] /m);
