@@ -323,6 +323,16 @@ test('an ordinary deployment verifies the server before publishing', async () =>
   assert.ok(writes.indexOf('served ' + one) < writes.indexOf('publish'));
   assert.ok(writes.indexOf('served ' + two) > writes.indexOf('publish'));
 });
+test('a preproduction without a served release installs without checking a before digest', async () => {
+  const f = fixture('preproduction');
+  const plan = { ...f.plan,
+    preproduction: { ...f.plan.preproduction, before: null } };
+  const servedDigests = [];
+  await f.launch({ plan, baselineCheck: async () => {},
+    served: async digest => { servedDigests.push(digest); assert.notEqual(digest, null); } });
+  assert.ok(f.writes().includes('publish'));
+  assert.ok(!servedDigests.includes(null));
+});
 for (const [name, options, rolls, publishes] of [
   ['server return', { scope: 'server', returnServer: true }, true, false],
   ['content return', { scope: 'content', returnContent: true }, false, true],

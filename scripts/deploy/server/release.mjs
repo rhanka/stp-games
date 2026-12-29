@@ -364,7 +364,7 @@ export async function release({
         else await api.write('create', next.deployment);
         if ((ready || replaceable) && !pairedReturn) {
           beforeProof = await running(trial, true);
-          await publicChecks(before, revision);
+          if (before) await publicChecks(before, revision);
         }
       } else {
         print('Server bytes unchanged. No installation.');
