@@ -83,6 +83,8 @@ export const SLOW = 1.6;
 export const WORKERS = 2;
 /** Jobs of a run that are meant to go at the same time: 20 to 40 places are free. With only 20 a run of every game lasts two minutes more, and with 40 four minutes less, than in 20 jobs. */
 export const PARALLEL = 40;
+/** Jobs of a run that GitHub lets go at the same time. The account has 20 places for all its projects: the others keep some. A run lasts longer than `runSeconds` says, and plays the same tests. */
+export const AT_ONCE = 12;
 
 /** Limits of the parts of a browser job, in minutes. Together they stay within `timeout-minutes` in .github/workflows/ci.yml. */
 export const MINUTES = { setup: 3, check: 10, ergonomics: 10, film: 15, upload: 2 };
