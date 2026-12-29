@@ -17,12 +17,10 @@ const PUSH_SPEED = 4.2;
 const CATCH_UP_BEHIND = 0.03;
 
 export type Niveau = "facile" | "moyen" | "difficile";
-/** Rival pace by level. Only this pace (and its form spread below) changes with the level; the
- *  player's grip, the bends and every rule stay the same. At facile the middle starter is a slow
- *  company car and the form is wide, so a weak driver can win some races while an average driver
- *  still loses many. */
+/** Rival pace by level. Only this pace changes with the level; the
+ *  player's grip, the bends and every rule stay the same. */
 const PACES: Record<Niveau, readonly [number, number, number]> = {
-  facile: [0.84, 0.58, 0.80],
+  facile: [0.95, 0.84, 0.66],
   moyen: [1.01, 0.93, 0.88],
   difficile: [1.06, 1.02, 0.98],
 };
@@ -70,10 +68,9 @@ const car = (s: number, lane: number): Car => ({ s, lane, lateral: 0, speed: 0, 
 export function createRace(random = () => 0.5, niveau: Niveau = "moyen"): Race {
   const level = Object.hasOwn(PACES, niveau) ? niveau : "moyen";
   const [fast, middle, slow] = PACES[level];
-  // Each rival draws a form for the race around its pace (within 7.5 %, or 40 % at facile), so the
+  // Each rival draws a form for the race around its pace (within 7.5 %), so the
   // same driver meets a stronger or weaker field from one race to the next without any waiting.
-  const spread = level === "facile" ? 0.4 : 0.075;
-  const form = (pace: number) => pace * (1 - spread + random() * 2 * spread);
+  const form = (pace: number) => pace * (0.925 + random() * 0.15);
   return {
     level,
     player: car(0, 1.75),

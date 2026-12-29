@@ -359,15 +359,10 @@ it("paces the rivals by level, with a seeded form of each race around its pace",
   expect(createRace(createRandom(3), "facile").level).toBe("facile");
   expect(createRace(createRandom(3), "nope" as never).level).toBe("moyen");
   // The form stays within 7.5 % around each rival's pace: the fastest and slowest draws of one rival
-  // over many races never spread wider than that band allows.
-  for (const index of [0, 1, 2]) {
-    const paces = Array.from({ length: 400 }, (_, seed) => createRace(createRandom(seed + 1), "moyen").rivals[index].pace);
+  // over many races never spread wider than that band allows, at every level.
+  for (const niveau of ["facile", "moyen", "difficile"] as const) for (const index of [0, 1, 2]) {
+    const paces = Array.from({ length: 400 }, (_, seed) => createRace(createRandom(seed + 1), niveau).rivals[index].pace);
     expect(Math.max(...paces) / Math.min(...paces)).toBeLessThanOrEqual(1.075 / 0.925 + 1e-9);
-  }
-  // At facile the form is wide instead: within 40 % around each rival's pace.
-  for (const index of [0, 1, 2]) {
-    const paces = Array.from({ length: 400 }, (_, seed) => createRace(createRandom(seed + 1), "facile").rivals[index].pace);
-    expect(Math.max(...paces) / Math.min(...paces)).toBeLessThanOrEqual(1.4 / 0.6 + 1e-9);
   }
 });
 
@@ -410,9 +405,8 @@ it("never lets a driver who never brakes win, while still showing rivals", () =>
   expect(share(results.map(({ rank }) => rank <= 3))).toBeLessThan(0.4);
   expect(average(results.map(({ seen }) => seen))).toBeGreaterThanOrEqual(0.55);
   expect(results.every(({ overlaps }) => overlaps === 0)).toBe(true);
-  // Facile's wide form lets this driver win sometimes (a weak driver must too), so cap the share.
   const facileResults = summary("never", "facile");
-  expect(share(facileResults.map(({ rank }) => rank === 1))).toBeLessThanOrEqual(0.35);
+  expect(share(facileResults.map(({ rank }) => rank === 1))).toBe(0);
   expect(facileResults.every(({ overlaps }) => overlaps === 0)).toBe(true);
   const difficileResults = summary("never", "difficile");
   expect(share(difficileResults.map(({ rank }) => rank === 1))).toBe(0);
