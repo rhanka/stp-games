@@ -125,6 +125,11 @@ test('trial policy distinguishes a missing version from an intentionally empty l
   for (const list of [[], [{ trial: 'spaces-back', baseline: '0.2.181' }]]) {
     assert.throws(() => decision.trialsFor('0.2.183', { '0.2.183': list }), /spaces-back.*0\.2\.182/);
   }
+  assert.deepEqual(decision.trialsFor('0.2.186').find(({ trial }) => trial === 'cars-back'),
+    { trial: 'cars-back', baseline: '0.2.185' });
+  for (const list of [[], [{ trial: 'cars-back', baseline: '0.2.184' }]]) {
+    assert.throws(() => decision.trialsFor('0.2.186', { '0.2.186': list }), /cars-back.*0\.2\.185/);
+  }
   assert.equal(decision.trialsFor('0.2.179')[0].game, 'pluie-de-touches');
   assert.equal(decision.trialsFor('0.2.180')[0].game, 'cordes-d-ambre');
 });

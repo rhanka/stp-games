@@ -87,7 +87,7 @@ export function drawHud(
     const panelH = 7 + valueSize + 4 + small + 12;
     const avail = width - 16 - 12;
     const leftW = avail * 0.33;
-    const speedW = avail * 0.28;
+    const speedW = avail * 0.31;
     const timeW = avail - leftW - speedW;
     const valueBase = rowY + 7 + valueSize;
     const subBase = valueBase + 4 + small;
@@ -106,9 +106,9 @@ export function drawHud(
     // centre sits well left of the screen centre, and the units used to spill over its edge.
     const centreX = speedX + speedW / 2;
     const numW = String(kph).length * 0.58 * numSize;
-    const numRight = centreX + (numW - 2.2 * small - 6) / 2;
+    const numRight = centreX + (numW - 2.5 * small - 5) / 2;
     r.text(String(kph), numRight, speedBase, numSize, INK, { weight: "label", align: "right" });
-    r.text(texts.units, numRight + 6, speedBase, small, MUTED, { weight: "label", align: "left" });
+    r.text(texts.units, numRight + 5, speedBase, small, MUTED, { weight: "label", align: "left" });
     const barW = speedW - 18;
     const barX = centreX - barW / 2;
     const barY = rowY + panelH - 13;

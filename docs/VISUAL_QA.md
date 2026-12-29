@@ -196,7 +196,7 @@ Not worth a cache or a shared build, from the logs of runs 51208258655 and 51366
 general, but 17 minutes for 22 MB in run 51325255527 and 8 minutes in run 51366549659. It only brought fonts that no page needs and a minor update of Pango: the image of the runner has all the libraries. So `scripts/chromium.sh` downloads
 the browser alone, twice at most, one minute each, starts it, and asks apt only if it does not start.
 
-The whole-run estimates use the costs in the table and 40 free places, `PARALLEL` in `e2e/cost.ts`. An account that runs 20 at once needs about twice as long for the largest runs.
+The whole-run estimates use the costs in the table and 40 free places, `PARALLEL` in `e2e/cost.ts`. Since 28 December 2026, `AT_ONCE` lets 12 jobs go at the same time, to leave runners to the other projects: a run lasts longer and plays the same tests. An account that runs 20 at once needs about twice as long for the largest runs.
 
 **A run of every game holds in 40 jobs at 70 games** like those of version 0.2.92, where two in three have a long round. At 140 games it fits in two groups of up to 40 jobs, including the shell jobs.
 `max-parallel` in both workflows caps the number running at once. The films fill the game jobs first, three long ones in each. At a hundred games, the model gives about 27 minutes for CI and 7 minutes for the release check without a proof.

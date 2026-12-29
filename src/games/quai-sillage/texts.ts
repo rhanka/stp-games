@@ -1,5 +1,5 @@
 import { spoken } from "../../core/i18n";
-import type { Words } from "../../core/words";
+import { measured, type Words } from "../../core/words";
 
 const fr = {
   title: "Sillage de minuit",
@@ -29,8 +29,8 @@ const fr = {
   finish: (rank: number, time: string) => rank === 1 ? `Victoire en ${time}` : `${rank}e sur 4 en ${time}`,
   gapAhead: (gap: number) => `${gap} m d'avance`,
   gapBehind: (gap: number) => `${gap} m derrière`,
-  behindWinner: (gap: string) => `à ${gap} s du vainqueur`,
-  aheadSecond: (gap: string) => `${gap} s d'avance sur le deuxième`,
+  behindWinner: (gap: string) => `à ${measured(gap, "s")} du vainqueur`,
+  aheadSecond: (gap: string) => `${measured(gap, "s")} d'avance sur le deuxième`,
   lap: (now: number, total: number) => `Tour ${now}/${total}`,
   lastLap: "Dernier tour",
   finishLine: "Arrivée",
@@ -75,8 +75,8 @@ const en: typeof fr = {
   finish: (rank, time) => rank === 1 ? `You won in ${time}` : `${["", "", "2nd", "3rd", "4th"][rank]} of 4 in ${time}`,
   gapAhead: (gap) => `${gap} m lead`,
   gapBehind: (gap) => `${gap} m behind`,
-  behindWinner: (gap) => `${gap} s behind the winner`,
-  aheadSecond: (gap) => `${gap} s ahead of second`,
+  behindWinner: (gap) => `${measured(gap, "s")} behind the winner`,
+  aheadSecond: (gap) => `${measured(gap, "s")} ahead of second`,
   lap: (now, total) => `Lap ${now}/${total}`,
   lastLap: "Final lap",
   finishLine: "Finish",
