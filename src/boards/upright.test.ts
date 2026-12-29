@@ -1,0 +1,121 @@
+/** Held upright on the usable stage: the shared layout of `src/boards` (docs/WIDE_SCREENS.md, "Upright screens"). */
+import { describe, expect, it } from 'vitest';
+import { createRecordingRenderer, createTestContext, tap } from '../core/testing';
+import { modules } from '../shell/build/modules';
+import { placeUpright, VIEW_ROW } from '../shell/placeBoard';
+import type { BoardRound } from './game';
+import { VIEW, outlineOf, placeOf } from './view';
+import type { Area } from '../gl3d/types';
+
+const IDS = ['pris-en-sandwich', 'la-percee', 'le-roi-s-echappe', 'renard', 'moulin', 'mare', 'le-morpion-gigogne'] as const;
+const SIZES = [[412, 892], [360, 740], [320, 568], [768, 1024]] as const;
+const ROW = { width: 300, height: VIEW_ROW };
+const stageOf = (w: number, h: number) => ({ width: w - 24, height: h - 84 });
+/** The upright shape of a phone of this size, at the width every game of the family declares. */
+const shapeAt = (w: number, h: number) => placeUpright(stageOf(w, h), 360, ROW, true).shape;
+const boards = [{ columns: 8, rows: 8 }, { columns: 7, rows: 7 }, { columns: 9, rows: 9 }] as const;
+
+const outlineRect = (size: (typeof boards)[number], shape: ReturnType<typeof shapeAt>): Area => {
+  const outline = outlineOf(size, placeOf(size, shape).layout);
+  const xs = outline.filter((_, i) => i % 2 === 0);
+  const ys = outline.filter((_, i) => i % 2 === 1);
+  return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+};
+
+describe('the shared upright layout', () => {
+  it.each(SIZES)('gives the board the width or 60 % of the height, small buttons and no wide empty band: %i x %i', (w, h) => {
+    const stage = stageOf(w, h);
+    const shape = shapeAt(w, h);
+    const px = shape.pixels!;
+    for (const size of boards) {
+      const place = placeOf(size, shape);
+      const about = `${size.columns}x${size.rows} on ${w} x ${h}`;
+      expect(place.upright, about).toBe(true);
+      expect([place.width, place.height], about).toEqual([shape.width, shape.height]);
+      const field = outlineRect(size, shape);
+      const fullWidth = field.width * px >= stage.width - 16 - 0.02 * stage.width;
+      const tall = (field.height * px) / stage.height >= 0.6;
+      expect(fullWidth || tall, `${about}: field ${Math.round(field.width * px)} x ${Math.round(field.height * px)} px on ${stage.width} x ${stage.height}`).toBe(true);
+      // One row of buttons at the foot, 48 to 56 CSS px.
+      const [undo, hint] = place.buttons;
+      expect(undo.y, about).toBe(hint.y);
+      for (const box of place.buttons) {
+        expect(box.height * px, `${about} button height`).toBeGreaterThanOrEqual(48);
+        expect(box.height * px, `${about} button height`).toBeLessThanOrEqual(56);
+        expect(box.y + box.height, about).toBeLessThanOrEqual(place.height);
+        expect(box.x, about).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, about).toBeLessThanOrEqual(place.width);
+      }
+      expect(undo.x + undo.width, about).toBeLessThanOrEqual(hint.x);
+      expect(place.letter * px, `${about} plate letters`).toBeGreaterThanOrEqual(12);
+      // No element outside the box, and no empty band of more than 10 % of the stage between successive elements.
+      const bands = [...place.plates, field, ...place.buttons].sort((a, b) => a.y - b.y);
+      let foot = 0;
+      for (const band of bands) {
+        expect(band.x, about).toBeGreaterThanOrEqual(0);
+        expect(band.y, about).toBeGreaterThanOrEqual(0);
+        expect(band.x + band.width, `${about} right edge`).toBeLessThanOrEqual(place.width);
+        expect(band.y + band.height, `${about} foot`).toBeLessThanOrEqual(place.height);
+        expect(((band.y - foot) * px) / stage.height, `${about} band over ${Math.round(band.y)}`).toBeLessThanOrEqual(0.1);
+        foot = Math.max(foot, band.y + band.height);
+      }
+      expect(((place.height - foot) * px) / stage.height, `${about} band under the buttons`).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it('keeps the old upright box and the wide box exactly as before', () => {
+    const place = placeOf({ columns: 8, rows: 8 });
+    expect(place.upright).toBe(false);
+    expect([place.width, place.height, place.helpY, place.letter]).toEqual([VIEW.width, VIEW.height, 396, 12]);
+    expect(place.layout.cell).toBeCloseTo(42.25, 9);
+    expect(place.layout.x).toBeCloseTo(32.125, 9);
+    expect(place.layout.y).toBeCloseTo(80.125, 9);
+    expect(place.seated).toEqual({ x: 0, y: 44, width: 360, height: 322 });
+    expect(place.plates).toEqual([
+      { x: 2, y: 3, width: 168, height: 42 },
+      { x: 190, y: 3, width: 168, height: 42 },
+    ]);
+    expect(place.buttons.map(({ name, x, y, width, height }) => ({ name, x, y, width, height }))).toEqual([
+      { name: 'undo', x: 4, y: 411, width: 172, height: 47 },
+      { name: 'hint', x: 184, y: 411, width: 172, height: 47 },
+    ]);
+  });
+});
+
+describe.each(IDS)('%s on the upright stage', (id) => {
+  const mod = modules[id];
+  const open = (vue: string, w: number, h: number) => {
+    const game = mod.create(createTestContext({ meta: mod.meta, options: { vue, mode: 'duo' }, did: () => {} })) as unknown as BoardRound;
+    game.fit(shapeAt(w, h));
+    return game;
+  };
+
+  it.each(SIZES)('lands a touch on the right square in 2D and in 3D: %i x %i', (w, h) => {
+    for (const vue of ['2d', '3d']) {
+      const game = open(vue, w, h);
+      const { game: board } = game as unknown as { game: { start(): { moves(): number[]; steps(m: number): readonly { cell: number }[] } } };
+      const position = board.start();
+      const cells = position.steps(position.moves()[0]).map(({ cell }) => cell);
+      for (const cell of cells) {
+        const { x, y } = game.centre(cell);
+        tap(game, x, y);
+      }
+      expect(game.saves.value, `${vue} on ${w} x ${h}`).toBe(cells.join('-'));
+      expect(game.turn.value, `${vue} on ${w} x ${h}`).toBe(1);
+      game.dispose();
+    }
+  });
+
+  it.each([[412, 892], [360, 740], [320, 568]] as const)('writes no text under 12 CSS px: %i x %i', (w, h) => {
+    const px = shapeAt(w, h).pixels!;
+    for (const vue of ['2d', '3d']) {
+      const game = open(vue, w, h);
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      for (const call of r.calls) {
+        if (call.method === 'text') expect((call.args[3] as number) * px, `${vue} on ${w} x ${h}: ${String(call.args[0])}`).toBeGreaterThanOrEqual(12);
+      }
+      game.dispose();
+    }
+  });
+});

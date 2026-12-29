@@ -675,7 +675,8 @@ export class BoardRound implements GameInstance {
   }
 
   target3d(target: Rect): Rect | null {
-    return this.in3D && target.y < this.shaped.buttons[0].y ? this.solid.seen(target) : target;
+    // On the upright stage the buttons are at the foot, under every cell of the old box: a target is always a cell.
+    return this.in3D && (this.shaped.upright || target.y < this.shaped.buttons[0].y) ? this.solid.seen(target) : target;
   }
 
   /** The whole of a screen held flat, or the box of a phone. What was aimed at is somewhere else now. */
