@@ -73,17 +73,19 @@ const origin = new URL(site).origin;
 const LIGHT_CARS = ['ternik-low.car', 'orvane-low.car', 'cadrin-gt-low.car', 'sorell-low.car'];
 // Two parts kept for offline play, with the option and value that name each one.
 const KEPT_PARTS = [['echecs', 'mode', 'apprendre'], ['la-barque-coincee', 'partie', 'jour']];
-// What one race of Midnight Wake writes itself, and nothing else may move. The race is left unfinished, so it
-// writes no result and no round: only the played seconds, the played timestamp and the learnt 3D quality.
-const RACE_WRITES = new Map([
-  ['stp-games.learning', 'the seconds played in the race'],
-  ['stp-games.catalogue', 'the played timestamp of quai-sillage at the race start'],
-  ['stp-games.3d-quality', 'the rendering quality learnt from the race frames'],
-]);
+// The entries a driven round may move, and nothing else may move. A race left unfinished writes no result and
+// no round: only the played seconds, the played timestamps and the learnt 3D quality (fields in assertStorage).
+const RACE_KEYS = ['stp-games.learning', 'stp-games.catalogue', 'stp-games.3d-quality'];
 
 const started = Date.now();
-const BUDGET = 175_000;
+// Under the 480 s that check.mjs allows the play step: past it, the trial stops here and says so.
+const BUDGET = 420_000;
+setTimeout(() => {
+  console.error('cars-back FAILED: over budget');
+  process.exit(1);
+}, BUDGET).unref();
 let browser;
+let livePage;
 try {
   browser = await chromium.launch();
   const context = await browser.newContext({
@@ -92,8 +94,10 @@ try {
     hasTouch: true,
     isMobile: true,
     locale: 'fr-FR',
+    timezoneId: 'UTC',
   });
   const page = await context.newPage();
+  livePage = page;
   const pageErrors = [];
   const consoleErrors = [];
   const external = [];
@@ -129,6 +133,11 @@ try {
   };
   const button = (name) => page.getByRole('button', { name, exact: true });
   const startButton = page.getByRole('button', { name: /^(Jouer|Reprendre)$/ });
+  // The board of a round in progress. The garage of Midnight Wake already shows a canvas (its car, named by
+  // the car), so a plain canvas locator would pass without the race ever starting.
+  const board = page.getByRole('img', { name: /^Plateau du jeu/ });
+  const submitButton = page.locator('form button[type="submit"]');
+  const partRadio = (option, value) => page.locator(`input[name="${option}"][value="${value}"]`);
   const metaVersion = () => page.evaluate(() => document.querySelector('meta[name="version"]')?.content ?? '');
   const go = async (route) => {
     await page.goto(`${site}#/${route}`);
@@ -154,12 +163,56 @@ try {
   };
   const storage = () => page.evaluate(() =>
     Object.fromEntries(Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)])));
-  const assertOnlyRaceWrites = (before, after, when) => {
-    const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])]
-      .filter((key) => before[key] !== after[key]);
-    const unexpected = changed.filter((key) => !RACE_WRITES.has(key));
+  // Inside the race entries, only these fields may differ: in the catalogue the played timestamp of each
+  // driven round (a round start marks its game played, quai-sillage for the races and the kept parts when
+  // they are opened below); in learning the balance, the used seconds, the quai-sillage seconds of today and
+  // the two in-one-go counters. The 3d-quality entry may differ whole. Learning is compared with
+  // toMatchObject because its first writing adds the defaults the seed leaves out; the catalogue is compared
+  // exactly. With `strict`, after the update alone, no entry may differ at all.
+  const changedKeys = (before, after) => [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((key) => before[key] !== after[key]);
+  const parseEntry = (text) => {
+    if (text === undefined) return undefined;
+    try { return JSON.parse(text); } catch { return text; }
+  };
+  const withoutFields = (value, remove) => {
+    const copy = JSON.parse(JSON.stringify(value ?? {}));
+    remove(copy);
+    return copy;
+  };
+  const assertStorage = (before, after, when, { strict = false, openedParts = false } = {}) => {
+    const changed = changedKeys(before, after);
+    if (strict) {
+      assert.deepEqual(after, before,
+        `${when}: the update alone moved storage entries: ${changed.join(', ') || 'none'}`);
+      say(when, 'storage unchanged');
+      return;
+    }
+    const unexpected = changed.filter((key) => !RACE_KEYS.includes(key));
     assert.deepEqual(unexpected, [],
-      `${when}: entries changed that the race does not write: ${unexpected.join(', ')} (changed: ${changed.join(', ') || 'none'})`);
+      `${when}: entries changed that a driven round does not write: ${unexpected.join(', ')} (changed: ${changed.join(', ') || 'none'})`);
+    const catalogue = (entries) => withoutFields(parseEntry(entries['stp-games.catalogue']), (value) => {
+      if (value && typeof value === 'object') {
+        value.played = { ...(value.played ?? {}) };
+        delete value.played['quai-sillage'];
+        if (openedParts) for (const [id] of KEPT_PARTS) delete value.played[id];
+      }
+    });
+    assert.deepEqual(catalogue(after), catalogue(before),
+      `${when}: the catalogue changed beyond the played timestamps of the driven rounds`);
+    const learning = (entries) => withoutFields(parseEntry(entries['stp-games.learning']), (value) => {
+      if (value && typeof value === 'object') {
+        delete value.balance;
+        delete value.used;
+        if (value.limits && typeof value.limits === 'object') {
+          delete value.limits.go;
+          delete value.limits.long;
+          if (value.limits.today?.used) delete value.limits.today.used['quai-sillage'];
+        }
+      }
+    });
+    expect(learning(after), `${when}: learning changed beyond the seconds played in the driven rounds`)
+      .toMatchObject(learning(before));
     say(when, `only the race entries moved: ${changed.join(', ') || 'none'}`);
   };
   const cacheNames = () => page.evaluate(async () => caches.keys());
@@ -171,12 +224,11 @@ try {
   const carsInCache = async () => (await cacheFiles(' race-cars')).map((pathname) => pathname.split('/').pop());
   const hasKeptMark = async (id, value) =>
     (await cacheFiles(' games')).includes(`/kept/${id}/${value}`);
-  // The chosen part is open: its label no longer says that a connection is needed.
-  const partIsOpen = (option, value) => page.evaluate(([option, value]) => {
-    const input = document.querySelector(`input[name="${option}"][value="${value}"]`);
-    const small = input?.closest('label')?.querySelector('small')?.textContent ?? '';
-    return !small.includes('Connexion nécessaire');
-  }, [option, value]);
+  // The chosen part is open when its radio is checked and the form can be sent. Its label alone proves
+  // nothing: online it always shows the result instead of the connection warning, and the submit button
+  // stays visible while it is disabled, so both must be required.
+  const partIsOpen = async (option, value) =>
+    (await partRadio(option, value).isChecked()) && (await submitButton.isEnabled());
 
   await page.goto(site);
   await expect(page.locator('a.card').first()).toBeVisible({ timeout: 30_000 });
@@ -186,15 +238,27 @@ try {
 
   // A profile of 0.2.185: a named age band, a pinned game sorted by name, sound and language settings, parent
   // minutes with a code, stars in two games. The round below is then left in the middle by the game itself.
-  const day = new Date().toISOString().slice(0, 10);
-  await page.evaluate((day) => {
+  // No clock rule may close a game during the trial: the limits keep their on switch but every amount is
+  // null (no evening bedtime for the lively race, no daily minutes, no time in one go, nothing for a day
+  // change at midnight to reopen or close), and the educational minutes stay off, their fields kept as
+  // preserved data. The day is the device day (the context clock is UTC), as the limits read it.
+  await page.evaluate(() => {
+    const date = new Date();
+    const two = (value) => String(value).padStart(2, '0');
+    const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
     localStorage.setItem('stp-games.language', JSON.stringify({ version: 1, language: 'fr' }));
     localStorage.setItem('stp-games.sound', JSON.stringify({ version: 1, muted: false, music: true, effects: false, voice: true }));
     localStorage.setItem('stp-games.age', JSON.stringify({ version: 1, band: '11-14' }));
     localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: ['serpent'], sort: 'name', played: {} }));
     localStorage.setItem('stp-games.learning', JSON.stringify({
-      version: 1, settings: { on: true, perDay: 30, code: '1729' }, day, balance: 690, gift: 0, used: 190,
-      limits: { settings: { on: true, games: { serpent: { perDay: 10 } } }, today: { day, used: { serpent: 600 } } },
+      version: 1, settings: { on: false, perDay: 30, code: '1729' }, day, balance: 690, gift: 0, used: 190,
+      limits: {
+        settings: {
+          on: true, bed: null, goVery: null, goLively: null, very: null, lively: null, together: null,
+          games: { serpent: { perDay: 10 } },
+        },
+        today: { day, used: { serpent: 600 } },
+      },
     }));
     localStorage.setItem('stp-games.results', JSON.stringify({
       version: 2, results: {
@@ -202,7 +266,7 @@ try {
         echecs: { 'apprendre/suite': { best: 42, won: true, stars: 3 } },
       },
     }));
-  }, day);
+  });
 
   // A round of the story, left in the middle (the way spaces-back.mjs leaves it).
   const round = () => page.evaluate(() =>
@@ -224,7 +288,7 @@ try {
     await page.evaluate(([option, value]) => {
       document.querySelector(`input[name="${option}"][value="${value}"]`)?.click();
     }, [option, value]);
-    await expect(startButton.first()).toBeVisible({ timeout: 30_000 });
+    await expect(partRadio(option, value)).toBeChecked({ timeout: 30_000 });
     await until(`The part ${id}/${value} is kept on this device`, async () =>
       (await partIsOpen(option, value)) && (await hasKeptMark(id, value)));
   };
@@ -246,13 +310,12 @@ try {
   await go('');
   await awaitBuild(newRoot, 'Updated to v0.2.186');
   await page.waitForTimeout(2_000);
-  assertOnlyRaceWrites(baseline, await storage(), 'After the update to v0.2.186');
+  assertStorage(baseline, await storage(), 'After the update to v0.2.186', { strict: true });
   quiet('after the update to v0.2.186');
 
   // One race of Midnight Wake, driven a little, until the light cars of its grid are in the cars cache.
   const drive = async (turns) => {
-    const canvas = page.locator('canvas').first();
-    const box = await canvas.boundingBox();
+    const box = await board.boundingBox();
     assert.ok(box, 'The race canvas has no box');
     for (let turn = 0; turn < turns; turn++) {
       await page.touchscreen.tap(box.x + box.width * (turn % 2 ? 0.87 : 0.12), box.y + box.height * 0.89);
@@ -260,15 +323,26 @@ try {
       await page.waitForTimeout(700);
     }
   };
+  // A race is running only when its status has left the grid: after the countdown the race itself says
+  // its position (in French, Position X sur 4), which the garage canvas never gives.
+  const raceStatus = () => page.locator('#message .status').first().textContent().catch(() => '');
+  const proveRaceRunning = async (when) => {
+    await until(`The race runs ${when}`, async () =>
+      /Position \d+ (sur|of) 4|Dernier tour|Final lap|Victoire|You won/.test((await raceStatus()) ?? ''), 30_000);
+    say('race running', when, ((await raceStatus()) ?? '').trim());
+  };
+  const openRace = async (when) => {
+    await expect(async () => {
+      if (await board.isVisible()) return;
+      await startButton.first().tap({ timeout: 2_000 });
+      await expect(board).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await proveRaceRunning(when);
+  };
   const startRace = async (when) => {
     await go('jeu/quai-sillage');
     await expect(startButton.first()).toBeVisible({ timeout: 30_000 });
-    await expect(async () => {
-      if (await page.locator('canvas').first().isVisible()) return;
-      await startButton.first().tap({ timeout: 2_000 });
-      await expect(page.locator('canvas').first()).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
-    say('race started', when);
+    await openRace(when);
   };
   const awaitLightCars = async (when) => {
     const deadline = Math.min(Date.now() + 60_000, started + BUDGET);
@@ -294,12 +368,7 @@ try {
   await page.evaluate(() => { location.hash = '#/jeu/quai-sillage'; });
   await page.reload();
   await expect(startButton.first()).toBeVisible({ timeout: 30_000 });
-  await expect(async () => {
-    if (await page.locator('canvas').first().isVisible()) return;
-    await startButton.first().tap({ timeout: 2_000 });
-    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  say('race opened offline on v0.2.186');
+  await openRace('offline on v0.2.186');
   quiet('while the race runs offline on v0.2.186');
   off = false;
 
@@ -318,7 +387,7 @@ try {
   for (const [id, , value] of KEPT_PARTS) {
     assert.ok(await hasKeptMark(id, value), `The kept part ${id}/${value} is gone after the return to v0.2.185`);
   }
-  assertOnlyRaceWrites(baseline, await storage(), 'After the return to v0.2.185');
+  assertStorage(baseline, await storage(), 'After the return to v0.2.185');
   quiet('after the return to v0.2.185');
 
   // Offline on v0.2.185: the round is still there to resume, and the two kept parts open.
@@ -335,14 +404,21 @@ try {
   say('round in the middle still there, offline on v0.2.185');
   for (const [id, option, value] of KEPT_PARTS) {
     await go(`jeu/${id}`);
+    await expect(startButton.first()).toBeVisible({ timeout: 30_000 });
     await page.evaluate(([option, value]) => {
       document.querySelector(`input[name="${option}"][value="${value}"]`)?.click();
     }, [option, value]);
-    await until(`The kept part ${id}/${value} opens offline on v0.2.185`, async () =>
-      (await startButton.first().isVisible()) && (await partIsOpen(option, value)));
-    say(`kept game opened offline on v0.2.185: ${id}/${value}`);
+    await expect(partRadio(option, value)).toBeChecked({ timeout: 30_000 });
+    await until(`The kept part ${id}/${value} can be opened offline on v0.2.185`, async () =>
+      (await partIsOpen(option, value)) && (await hasKeptMark(id, value)));
+    await expect(async () => {
+      if (await board.isVisible()) return;
+      await submitButton.tap({ timeout: 2_000 });
+      await expect(board).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    say(`kept part opened offline on v0.2.185: ${id}/${value}`);
   }
-  assertOnlyRaceWrites(baseline, await storage(), 'Offline on v0.2.185 after the return');
+  assertStorage(baseline, await storage(), 'Offline on v0.2.185 after the return', { openedParts: true });
   quiet('offline on v0.2.185 after the return');
   off = false;
 
@@ -352,11 +428,21 @@ try {
   await awaitBuild(newRoot, 'Forward again to v0.2.186');
   await startRace('online again on v0.2.186');
   await awaitLightCars('after the return forward to v0.2.186');
-  assertOnlyRaceWrites(baseline, await storage(), 'After the final round trip');
+  assertStorage(baseline, await storage(), 'After the final round trip', { openedParts: true });
   quiet('after the final round trip');
   say(`cars-back passed in ${Math.round((Date.now() - started) / 1000)}s`);
 } catch (error) {
-  console.error(`cars-back FAILED: ${error.message}`);
+  // Nobody can look at the runner: the failure keeps the buttons on the page (and the race status with them).
+  let context = 'page context unavailable';
+  if (livePage) {
+    try {
+      const names = await livePage.evaluate(() => [...document.querySelectorAll('button')]
+        .map((item) => `${item.getAttribute('aria-label') || item.textContent?.trim() || '(button)'}${item.disabled ? ' (disabled)' : ''}`));
+      const status = (await livePage.locator('#message .status').first().textContent().catch(() => ''))?.trim();
+      context = `Page buttons: ${names.join(' | ') || 'none'}${status ? `; race status: ${status}` : ''} (${livePage.url()})`;
+    } catch { /* keep the unavailable context */ }
+  }
+  console.error(`cars-back FAILED: ${error.message}\n${context}`);
   process.exitCode = 1;
 } finally {
   await browser?.close();
