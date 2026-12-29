@@ -182,7 +182,7 @@ export class SceneRenderer {
   protected shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;
 
   /** The context needs a depth buffer. */
-  constructor(gl: WebGL2RenderingContext, init: SceneInit, scene = new Scene(init), meter: Meter = new QualityMeter(undefined, undefined, init.level)) {
+  constructor(gl: WebGL2RenderingContext, init: SceneInit, scene = new Scene(init), meter: Meter = new QualityMeter(init.memory, undefined, init.level)) {
     this.gl = gl;
     this.meter = meter;
     this.meter.image = init.image;
