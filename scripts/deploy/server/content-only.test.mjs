@@ -8,7 +8,7 @@ import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 // Without a cluster account for a tier, the workflow must run the steps,
 // scripts and inputs of main 38f16ce0 for that tier word for word, and no
 // script of scripts/deploy/server may start. The server steps sit behind
-// the one condition on env.GAMES_KUBE_CONFIG_DATA in deploy.yml.
+// the one condition on secrets.GAMES_KUBE_CONFIG_DATA in deploy.yml.
 const mainWorkflow = () => loadYaml(execFileSync('git',
   ['show', '38f16ce0:.github/workflows/deploy.yml'], { encoding: 'utf8' }))[0];
 const currentWorkflow = () => loadYaml(readFileSync('.github/workflows/deploy.yml', 'utf8'))[0];
@@ -18,9 +18,8 @@ const currentWorkflow = () => loadYaml(readFileSync('.github/workflows/deploy.ym
 // the content-only path. The only accepted differences are the closed list
 // below (job keys, the added block in the two publish steps, and the
 // account gates on steps). Any other change fails here.
-const CONTENT_IF = "env.GAMES_KUBE_CONFIG_DATA == ''";
-const SERVER_IF = "env.GAMES_KUBE_CONFIG_DATA != ''";
-const JOB_ENV = { GAMES_KUBE_CONFIG_DATA: '${{ secrets.GAMES_KUBE_CONFIG_DATA }}' };
+const CONTENT_IF = "secrets.GAMES_KUBE_CONFIG_DATA == ''";
+const SERVER_IF = "secrets.GAMES_KUBE_CONFIG_DATA != ''";
 const allowedJobDiffs = {
   preprod: {
     if: "needs.prepare.outputs.direction == 'update' || inputs.scope == 'server'",
@@ -32,7 +31,7 @@ const allowedJobDiffs = {
     'timeout-minutes': 45,
   },
 };
-const allowedExtraJobKeys = { preprod: { env: JOB_ENV }, production: { env: JOB_ENV } };
+const allowedExtraJobKeys = {};
 const addedBlock = tier => [
   'echo "No GAMES_KUBE_CONFIG_DATA for ' + tier + '. The server is not touched; publishing content only."',
   'if [[ "${{ inputs.scope || \'both\' }}" == "server" ]]; then',

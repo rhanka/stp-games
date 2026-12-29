@@ -43,7 +43,8 @@ if (process.argv[1]?.endsWith('/approval.mjs')) {
   const { GITHUB_REPOSITORY, GITHUB_REPOSITORY_OWNER, GITHUB_RUN_ID, PREPROD, PRODUCTION, SELECTED } = process.env;
   const get = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + GITHUB_REPOSITORY + '/' + path],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
-  const clusterConfigured = Boolean(process.env.GAMES_KUBE_CONFIG_DATA);
+  const clusterConfigured = Boolean(process.env.GAMES_KUBE_CONFIG_DATA ||
+    process.env.GAMES_CLUSTER_CONFIGURED === 'true');
   if (SELECTED) {
     need(GITHUB_RUN_ID, 'Missing run identity.');
     checkApproval(get, SELECTED, GITHUB_REPOSITORY_OWNER, SELECTED === PRODUCTION, GITHUB_RUN_ID,
