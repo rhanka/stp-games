@@ -35,6 +35,7 @@ export const board: BoardGame<Chase> = {
   id: 'renard',
   texts,
   size: SIZE,
+  upright: { width: 360, height: 360 },
   isCell: isPlace,
   // Easier at the first level, on the side of the player only: two more geese, or fewer of them to catch. Measured in docs/BOARD_FAMILY.md.
   start: (rival) => (rival?.level === 'facile' ? new Chase(rival.side === 0, rival.side === 0 ? EATEN : EATEN_EASY) : new Chase()),

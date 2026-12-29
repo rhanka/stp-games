@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer, createTestContext, tap } from '../core/testing';
 import { modules } from '../shell/build/modules';
-import { placeUpright, VIEW_ROW } from '../shell/placeBoard';
+import { placeUpright, uprightFor, VIEW_ROW } from '../shell/placeBoard';
 import type { BoardRound } from './game';
 import { VIEW, outlineOf, placeOf } from './view';
 import type { Area } from '../gl3d/types';
@@ -84,6 +84,24 @@ describe('the shared upright layout', () => {
 
 describe.each(IDS)('%s on the upright stage', (id) => {
   const mod = modules[id];
+
+  it.each(SIZES)('declares the upright stage and takes it at this size: %i x %i', (w, h) => {
+    expect(mod.meta.upright, id).toEqual({ width: 360, height: 360 });
+    const placed = uprightFor(stageOf(w, h), mod.meta, ROW, true);
+    expect(placed, `${id} on ${w} x ${h}: under its least height it would keep meta.view`).not.toBeNull();
+    expect(placed!.shape.width).toBe(360);
+    expect(placed!.shape.over).toEqual({ left: 0, right: 0 });
+  });
+
+  it('keeps the old box under its least height', () => {
+    // A stage of 336 x 260 leaves the box less than 360 logical units: the shell tells it nothing, and a fresh
+    // game draws the old box.
+    expect(uprightFor({ width: 312, height: 260 }, mod.meta, ROW, true)).toBeNull();
+    const game = mod.create(createTestContext({ meta: mod.meta, options: { vue: '2d', mode: 'duo' }, did: () => {} }));
+    const shaped = (game as unknown as { shaped: { width: number; height: number; upright: boolean } }).shaped;
+    expect([shaped.width, shaped.height, shaped.upright]).toEqual([VIEW.width, VIEW.height, false]);
+    game.dispose();
+  });
   const open = (vue: string, w: number, h: number) => {
     const game = mod.create(createTestContext({ meta: mod.meta, options: { vue, mode: 'duo' }, did: () => {} })) as unknown as BoardRound;
     game.fit(shapeAt(w, h));

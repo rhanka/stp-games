@@ -31,6 +31,7 @@ export const board: BoardGame<Breakthrough> = {
   id: 'la-percee',
   texts,
   size: SIZE,
+  upright: { width: 360, height: 360 },
   start: () => new Breakthrough(),
   levels: {
     facile: { depth: 1, nodes: 400, spread: 120, slip: 0.5 },

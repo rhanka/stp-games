@@ -38,6 +38,7 @@ export const board: BoardGame<Pond> = {
   id: 'mare',
   texts,
   size: SIZE,
+  upright: { width: 360, height: 360 },
   start: () => new Pond(),
   levels: {
     facile: { depth: 1, nodes: 2000, spread: 60, slip: 0.4 },

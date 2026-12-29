@@ -23,6 +23,7 @@ export const board: BoardGame<Morris> = {
   id: 'moulin',
   texts,
   size: SIZE,
+  upright: { width: 360, height: 360 },
   isCell: isPoint,
   start: () => new Morris(),
   levels: {

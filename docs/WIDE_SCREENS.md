@@ -366,6 +366,23 @@ Every game of `src/boards/` ([BOARD_FAMILY.md](BOARD_FAMILY.md)) has the wide bo
   The capsule, the message and the paper are no wider than what the board leaves at its left, `--g-aside` in theme/round.css: `src/boards/flat.test.ts`.
 - What is measured is the board with its frame, from the first seat.
 
+Seven of them take the upright stage (`meta.upright = { width: 360, height: 360 }`, the shared branch in `stagePlace` in
+`src/boards/view.ts`): pris-en-sandwich, la-percee, le-roi-s-echappe, renard, moulin, mare and le-morpion-gigogne; the others keep the box above.
+The board takes the width less 8 px a side, centred between the plates and the buttons; the plates (name and pieces left) are
+84 px high at most and split over and under the board when the height leaves a wide band empty on each side, side by side over it
+otherwise. In 3D the table and its surroundings fill the box edge to edge and the eye frames the board at the full width, centred
+in the scene; the line of help stands under the board. Buttons are one row at the foot, 52 px (48 px at 320 x 568). Under the least
+height of 360 units the old box is kept exactly, and the wide box is untouched. `src/boards/upright.test.ts` holds the measures and
+the touches at 412 x 892, 360 x 740, 320 x 568 and 768 x 1024.
+
+Shares of the stage, board with its frame in 2D and sculpture in 3D, before and now: at 412 x 892 the board was 47.5 % high in 2D
+and 37.1 % in 3D, with buttons of 50.7 px and the empty bands of the stage over and under the box; now it is 46.0 % in 2D and
+35.5 % in 3D, 95.9 % wide in both, buttons of 52 px, and no band of the stage left outside the box. At 360 x 740 it is 48.2 % (2D)
+and 37.6 % (3D) high, 94.1 % and 95.2 % wide; at 320 x 568, 58.4 % and 45.3 % high, 95.6 % and 95.9 % wide, buttons of 48 px; at
+768 x 1024 the height arm holds in 2D (64.6 % high) and the width arm in 3D (97.8 % wide, 59.8 % high). The largest band between the
+plates, the board and the buttons is at most 7 % of the stage in 2D (the table or the ground of the game shows there); in 3D the
+board is centred in its scene, the table and the arc under it.
+
 ### Écho
 
 The stones keep their clockwise order in two rows. On a wide screen the buttons move to the right and the pool starts below the capsule. Both views use the same positions for the stone signs and for touches. The beat clock and the length of the call stay the same at every width.
