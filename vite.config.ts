@@ -31,9 +31,11 @@ const sceneRandom = {
   name: 'stp-games:scene-random',
   enforce: 'pre' as const,
   transform(code: string, id: string) {
-    return /@sentropic\/scene\/dist\/[^/]+\.js$/.test(id)
-      ? code.replace("from './random.js'", `from '${import.meta.dirname}/src/core/random.ts'`)
-      : null;
+    if (!/@sentropic\/scene\/dist\/[^/]+\.js$/.test(id) || !code.includes('./random.js')) return null;
+    const ours = code.replace("from './random.js'", `from '${import.meta.dirname}/src/core/random.ts'`);
+    // A new form of this import would bring a second copy without a word.
+    if (ours.includes('./random.js')) throw new Error(`${id}: its import of random.js is not the one replaced here`);
+    return ours;
   },
 };
 /** Games whose unit tests run, beside all the shared ones; none named for every game (e2e/units.ts). */
