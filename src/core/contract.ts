@@ -38,6 +38,14 @@ export type SoundEffect = PitchedEffect | 'tap' | 'move' | 'capture' | 'card' | 
 /** Sounds that last as long as what makes them: a motor, tyres that slide, the wind, the rain, the sea, a ball of steel on wood, on a rail of metal and under water. */
 export type HeldSound = 'motor' | 'tyres' | 'wind' | 'rain' | 'waves' | 'rolling' | 'rail' | 'seabed';
 
+/** What a game asks for on a screen held upright. docs/WIDE_SCREENS.md */
+export interface UprightBox {
+  /** Logical units: the width of the box, which then fills the stage; its height follows from the stage below the message. */
+  readonly width: number;
+  /** Logical units: the least height of that box. Under it, the game keeps `meta.view` as before. Absent: no least height. */
+  readonly height?: number;
+}
+
 /** What a game asks for on a screen held flat. docs/WIDE_SCREENS.md */
 export interface WideBox {
   /** Logical units. */
@@ -58,6 +66,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2' | '1-4';
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: WideBox;                   // on a screen held flat the box is the whole stage; needs `fit` and `field`: docs/WIDE_SCREENS.md
+  upright?: UprightBox;             // on a screen held upright the box is the usable stage below the message; needs `fit` and `field`: docs/WIDE_SCREENS.md
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   showcase?: ShowcaseSpec;
@@ -148,6 +157,10 @@ export interface GameShape {
   readonly height: number;
   /** The whole stage of a screen held flat, for a game with `meta.wide`. False: the box is `meta.view`. */
   readonly wide: boolean;
+  /** The usable stage of a screen held upright, for a game with `meta.upright`: the stage below the message band, `width` units wide. Absent: the box is `meta.view`. */
+  readonly upright?: boolean;
+  /** CSS pixels per logical unit, for such an upright box: a height in units times this is its height on the screen. */
+  readonly pixels?: number;
   /** How far down the pieces of the page go in the corners of a wide box: pause, score and message at the left, help and view at the right. */
   readonly over: { readonly left: number; readonly right: number };
 }
@@ -196,8 +209,8 @@ export interface GameInstance {
   pulse?: GamePulse;                        // things of the game act on a beat: the music is set on it, at this tempo, which is the one of the music
   instrument?: PitchedEffect;              // the sampled instrument to load when this round starts
   place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
-  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape; until then, `meta.view`
-  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
+  fit?(shape: GameShape): void;             // for `meta.wide` and `meta.upright`: before the first picture and after each change of shape; until then, `meta.view`
+  field?(): readonly number[];              // for `meta.wide` and `meta.upright`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
   input(event: InputEvent): void;
   pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60

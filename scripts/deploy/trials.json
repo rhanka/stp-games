@@ -9,5 +9,7 @@
   "0.2.180": [{ "trial": "new-game", "game": "cordes-d-ambre" }],
   "0.2.181": [],
   "0.2.182": [],
-  "0.2.183": [{ "trial": "spaces-back", "baseline": "0.2.182" }]
+  "0.2.183": [{ "trial": "spaces-back", "baseline": "0.2.182" }],
+  "0.2.184": [],
+  "0.2.185": []
 }

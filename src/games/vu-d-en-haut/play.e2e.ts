@@ -1,10 +1,14 @@
 import { expect } from '@playwright/test';
 import type { FullRound } from '../../../e2e/play';
+import { placeUpright } from '../../shell/placeBoard';
 import { makeLayout, VIEW } from './layout';
 import { N, ROUND_STAGES, stagesOfLevel, vBit } from './rules';
 import { fr } from './texts';
 
-const layout = makeLayout();
+// The phone of the checks (360 x 640) now gives the game its upright stage: 336 x 556 below the bar, message band kept.
+// A tap is given in the box of the game, so a cell is its place in that box, whatever the screen around it.
+const placed = placeUpright({ width: 336, height: 556 }, VIEW.width, null, true);
+const layout = makeLayout(placed.shape, false);
 const facileStages = stagesOfLevel('facile');
 
 /** Plays a complete 3-sculpture facile round by reading each stage name and tapping its plinth columns. */
@@ -35,8 +39,8 @@ export default async function playFullRound(round: FullRound): Promise<void> {
         }
         if (h === 0) continue;
         const cell = layout.cellRects[z * N + x];
-        const cx = (cell.x + cell.width / 2) / VIEW.width;
-        const cy = (cell.y + cell.height / 2) / VIEW.height;
+        const cx = (cell.x + cell.width / 2) / layout.width;
+        const cy = (cell.y + cell.height / 2) / layout.height;
         for (let k = 0; k < h; k++) {
           await round.tap(cx, cy);
         }

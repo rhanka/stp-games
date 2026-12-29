@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { played, viewsOf } from './catalogue';
 import { DRAWN_LIMIT, Driver } from './driver';
 import { expect, test } from './fixtures';
-import { phone, shortHolds, sizes } from './games';
+import { metas, phone, shortHolds, sizes } from './games';
 import { type Kind, kindOf } from './kinds';
 import { expectAnswer, holdRounds, pass, roundsOf } from './twins';
 
@@ -40,10 +40,10 @@ const checks: Readonly<Record<Kind, (page: Page, id: string, view: ReturnType<ty
     });
     await driver.replayIfEnded();
     await driver.expectNoOverflow('round on a phone');
-    await driver.expectBoardFits('phone', sizes.get(id)!);
+    await driver.expectBoardFits('phone', metas.get(id)!);
 
     await page.setViewportSize(TABLET);
-    await expect(async () => driver.expectBoardFits('tablet', sizes.get(id)!)).toPass(SIZED);
+    await expect(async () => driver.expectBoardFits('tablet', metas.get(id)!)).toPass(SIZED);
     await driver.expectNoOverflow('round on a tablet');
     await driver.expectPartsDrawn('tablet');
   },

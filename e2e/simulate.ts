@@ -6,6 +6,7 @@ import { advance, createTestContext, STEP, tap as touch } from '../src/core/test
 import { fr } from '../src/shell/roundTexts';
 import { isLevelLadder, nextRung } from '../src/shell/rungs';
 import { frameClock } from './frameClock';
+import { uprightFor, VIEW_ROW } from '../src/shell/placeBoard';
 import type { Happening } from './pace';
 import type { Direction, FullRound, PlayFullRound } from './play';
 import { playUntilEnd, RoundEnded } from './touch';
@@ -80,6 +81,18 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
   stand.sleep = sleep;
   const ended = () => game!.outcome.value !== null;
   const { width, height } = meta.view;
+  // A game that takes the upright stage is told its shape on the phone of the checks (360 x 640), as the page tells it:
+  // a tap is in the box of the game, so it falls in that shape, not in `meta.view`. The buttons of the page go with it:
+  // when the game has a view, their row at the foot (VIEW_ROW high) is taken off the box, as in GameCanvas.
+  let upright: ReturnType<typeof uprightFor>;
+  const tellUpright = () => {
+    upright = uprightFor({ width: 336, height: 556 }, meta, game?.view ? { width: 300, height: VIEW_ROW } : null, true);
+    return upright;
+  };
+  tellUpright();
+  const logical = ([x, y]: readonly [number, number]) => upright
+    ? [x * upright.shape.width, y * upright.shape.height] as const
+    : [x * width, y * height] as const;
   const played = () => (Date.now() - start) / 1000;
   const giveGesture = () => {
     sleep(busy);
@@ -125,16 +138,18 @@ export async function simulate({ meta, create }: GameModule, script: PlayFullRou
     },
     start: async () => {
       game = create({ ...createTestContext({ seed, meta, options }), part });
+      if (tellUpright()) game.fit?.(upright!.shape);
       look(played());
     },
     tap: async (x: number, y: number) => {
-      if (giveGesture()) touch(game!, x * width, y * height);
+      if (giveGesture()) touch(game!, ...logical([x, y]));
       look(played());
       sleep(LOOK);
     },
     hold: async (x: number, y: number, whileHeld: () => Promise<void>) => {
       const given = giveGesture();
-      const pointer = { type: 'pointer', x: x * width, y: y * height } as const;
+      const [lx, ly] = logical([x, y]);
+      const pointer = { type: 'pointer', x: lx, y: ly } as const;
       if (given) game!.input({ ...pointer, phase: 'down' });
       look(played());
       try {

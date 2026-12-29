@@ -12,6 +12,10 @@ export interface Layout {
   readonly width: number;
   readonly height: number;
   readonly wide: boolean;
+  /** The usable stage of a screen held upright (`meta.upright`): height and buttons follow the screen, not the box. */
+  readonly upright: boolean;
+  /** CSS pixels per unit of this layout (1 unless the shell gave an upright shape). */
+  readonly pixels: number;
   readonly overLeft: number;
   readonly overRight: number;
   readonly stageRect: Rect;
@@ -55,12 +59,196 @@ function makeBlueprintGrid(box: Rect): Rect {
   };
 }
 
-export function makeLayout(shape?: GameShape): Layout {
+/**
+ * `layers`: true only when the layer buttons are shown (a stage with overhangs in 2D, or in 3D once the keyboard is
+ * used), so their row is reserved under the field only then. Without them the row would be an empty band: the field
+ * takes it instead. The upright box layout does not use it.
+ */
+export function makeLayout(shape?: GameShape, layers = true): Layout {
   const width = shape?.width ?? VIEW.width;
   const height = shape?.height ?? VIEW.height;
   const wide = shape?.wide ?? false;
   const overLeft = shape?.over.left ?? 0;
   const overRight = shape?.over.right ?? 0;
+
+  if (shape?.upright) {
+    // The usable stage: plans on top, the sculpture or board in the middle, one row of buttons at the foot.
+    // Button heights are CSS pixels turned into units with `pixels`, so they stay 48 to 56 px high (44 at the least on a
+    // very short screen) whatever the phone; the layer row is reserved under the field only when it is shown.
+    // On a short stage the plans, then the button height (44 px), then the pads give way before the field does: a 2D
+    // cell is never smaller, in CSS pixels, than on the old box scaled to the same stage (the message band is 58 px).
+    const pixels = shape.pixels ?? 1;
+    const stageCssW = width * pixels;
+    const small = stageCssW < 320;
+    // 6 px on the narrowest stage, else 8 px: the field (the board and its frame) then takes the width less 8 px a side.
+    const pad = (small ? 6 : 8) / pixels;
+    const innerW = width - pad * 2;
+    let btnCss = Math.max(44, Math.min(52, height * pixels * 0.22));
+    let planH = Math.max(40, Math.min(80, 56 / pixels));
+    planH = Math.min(planH, Math.max(24, height * 0.24));
+    const cardW = (innerW - 24) / 4;
+    // On a stage of 320 px and more (not the narrowest), the plans grow until their counts are 12 CSS px at least:
+    // the stamps are drawn in the cells, so the cells must be that large. The field gives way below only where the
+    // short-stage guards after this still require it.
+    if (!small && pixels < 1.15) {
+      const stampCss = (h: number): number => {
+        const padBp = h >= 62 ? Math.min(8, cardW * 0.1) : Math.min(6, cardW * 0.1, Math.max(2, h * 0.08));
+        const headerH = h >= 62 ? Math.max(16, Math.min(20, h * 0.24)) : h >= 30 ? Math.max(12, Math.min(16, h * 0.34)) : Math.max(8, h * 0.38);
+        const size = Math.max(0, Math.floor(Math.min(cardW - padBp * 2, h - headerH - padBp) / N) * N);
+        return Math.max(10, Math.min(size / N - 2, 13)) * pixels;
+      };
+      while (stampCss(planH) < 12 && planH < 120) planH += 2;
+    }
+    let topPad = 10;
+    let bottomPad = 10;
+    let planGap = 10;
+    let between = 8;
+    const rows = () => {
+      const btnH = btnCss / pixels;
+      const buttonsY = height - bottomPad - btnH;
+      const layersY = buttonsY - between - (layers ? btnH : 0);
+      const fieldBottom = layers ? layersY - between : buttonsY - between;
+      const fieldY = topPad + planH + planGap;
+      return { btnH, buttonsY, layersY, fieldBottom, fieldY, fieldH: fieldBottom - fieldY };
+    };
+    let laid = rows();
+    if (laid.fieldH < 56) {
+      planH = Math.max(24, planH - (56 - laid.fieldH));
+      laid = rows();
+    }
+    const oldScale = Math.min(pixels, Math.max(0, (height * pixels + 58 - 52) / VIEW.height));
+    // The 2D cell of the old box, and a 3D plinth square at least as wide as on it (the fitted eye: a plinth pitch
+    // grows with the field height on a short stage, about 260 old-scale units of field for one of pitch).
+    const needFieldH = Math.max(Math.ceil((56 * oldScale) / pixels) * N + 16, Math.ceil((260 * oldScale) / pixels));
+    if (laid.fieldH < needFieldH) {
+      planH = Math.max(24, planH - (needFieldH - laid.fieldH));
+      laid = rows();
+    }
+    if (laid.fieldH < needFieldH && btnCss > 44) {
+      btnCss = 44;
+      laid = rows();
+    }
+    if (laid.fieldH < needFieldH) {
+      topPad = 4;
+      bottomPad = 4;
+      planGap = 4;
+      between = 4;
+      laid = rows();
+    }
+    const { btnH, buttonsY, layersY, fieldBottom, fieldY } = laid;
+    const layersH = layers ? btnH : 0;
+    const stageRect: Rect = { x: pad, y: fieldY, width: innerW, height: Math.max(20, fieldBottom - fieldY) };
+
+    const bpTop: Rect = { x: pad, y: topPad, width: cardW, height: planH };
+    const bpFront: Rect = { x: pad + cardW + 8, y: topPad, width: cardW, height: planH };
+    const bpSide: Rect = { x: pad + (cardW + 8) * 2, y: topPad, width: cardW, height: planH };
+    const budgetRect: Rect = { x: pad + (cardW + 8) * 3, y: topPad, width: cardW, height: planH };
+
+    // Place / Remove as one switch, then Undo and Hint, then Clear: rare, smaller and apart. Widths are budgeted in
+    // CSS pixels: each half of the switch is at least 44 px wide (the remove half at least 60, for its word at 12 px),
+    // Annuler keeps its word, and only on the narrowest stage do the gaps and margins shrink to 4 and 6 px.
+    const gap1 = small ? 4 / pixels : 6;
+    const gap2 = gap1;
+    const gap3 = small ? 4 / pixels : 10;
+    const avail = innerW * pixels - (gap1 + gap2 + gap3) * pixels;
+    let undoCss = 88;
+    let hintCss = 60;
+    let clearCss = 46;
+    let switchCss = avail - undoCss - hintCss - clearCss;
+    if (switchCss < 110) {
+      const take = (from: number, to: number) => {
+        const cut = Math.min(from - to, 110 - switchCss);
+        switchCss += cut;
+        return from - cut;
+      };
+      clearCss = take(clearCss, 44);
+      hintCss = take(hintCss, small ? 50 : 52);
+      undoCss = take(undoCss, small ? 71 : 76);
+      switchCss = avail - undoCss - hintCss - clearCss;
+    }
+    if (switchCss > 150) {
+      let extra = switchCss - 150;
+      const give = (from: number, cap: number) => {
+        const add = Math.min(Math.max(0, cap - from), extra);
+        extra -= add;
+        return from + add;
+      };
+      undoCss = give(undoCss, Math.max(undoCss, 58 * pixels));
+      hintCss = give(hintCss, Math.max(hintCss, 50 * pixels));
+      clearCss = give(clearCss, Math.max(clearCss, 40 * pixels));
+      switchCss = 150 + extra;
+    }
+    const placeCss = switchCss < 110 ? 45 : Math.min(Math.max(44, switchCss * 0.46), switchCss - 60);
+    const switchW = switchCss / pixels;
+    const placeW = placeCss / pixels;
+    const undoW = undoCss / pixels;
+    const hintW = hintCss / pixels;
+    const clearW = clearCss / pixels;
+    const undoX = pad + switchW + gap1;
+    const hintX = undoX + undoW + gap2;
+    const buttons: Record<ControlId, Rect> = {
+      place: { x: pad, y: buttonsY, width: placeW, height: btnH },
+      remove: { x: pad + placeW, y: buttonsY, width: switchW - placeW, height: btnH },
+      undo: { x: undoX, y: buttonsY, width: undoW, height: btnH },
+      hint: { x: hintX, y: buttonsY, width: hintW, height: btnH },
+      clear: { x: hintX + hintW + gap3, y: buttonsY, width: clearW, height: btnH },
+      layer0: { x: pad, y: layersY, width: (innerW - 12) / 3, height: layersH },
+      layer1: { x: pad + (innerW - 12) / 3 + 6, y: layersY, width: (innerW - 12) / 3, height: layersH },
+      layer2: { x: pad + ((innerW - 12) / 3 + 6) * 2, y: layersY, width: (innerW - 12) / 3, height: layersH },
+    };
+
+    const cellSize = Math.max(8, Math.min(112, Math.floor(Math.min(stageRect.width - 16, stageRect.height - 16) / N)));
+    const gridPx = cellSize * N;
+    const boardRect: Rect = {
+      x: stageRect.x + Math.round((stageRect.width - gridPx) / 2),
+      y: stageRect.y + Math.round((stageRect.height - gridPx) / 2),
+      width: gridPx,
+      height: gridPx,
+    };
+    const cellRects: Rect[] = [];
+    for (let z = 0; z < N; z++) {
+      for (let x = 0; x < N; x++) {
+        cellRects.push({
+          x: boardRect.x + x * cellSize,
+          y: boardRect.y + z * cellSize,
+          width: cellSize,
+          height: cellSize,
+        });
+      }
+    }
+
+    // The real outline in 2D: the board and its frame (8 units on each side, as drawn), centred in the field
+    // that is left. In 3D `field()` in index.ts gives the sculpture with its panels instead.
+    const field = [
+      boardRect.x - 8, boardRect.y - 8,
+      boardRect.x + boardRect.width + 8, boardRect.y - 8,
+      boardRect.x + boardRect.width + 8, boardRect.y + boardRect.height + 8,
+      boardRect.x - 8, boardRect.y + boardRect.height + 8,
+    ];
+
+    return {
+      width,
+      height,
+      wide: false,
+      upright: true,
+      pixels,
+      overLeft,
+      overRight,
+      stageRect,
+      field,
+      boardRect,
+      cellSize,
+      cellRects,
+      blueprints: { top: bpTop, front: bpFront, side: bpSide },
+      blueprintGrids: {
+        top: makeBlueprintGrid(bpTop),
+        front: makeBlueprintGrid(bpFront),
+        side: makeBlueprintGrid(bpSide),
+      },
+      budgetRect,
+      buttons,
+    };
+  }
 
   if (!wide) {
     // Upright phone layout (360 x 528): 2x4 grid of 90x92 controls stays >= 44x44 CSS px down to 336x344.
@@ -121,6 +309,8 @@ export function makeLayout(shape?: GameShape): Layout {
       width,
       height,
       wide: false,
+      upright: false,
+      pixels: 1,
       overLeft,
       overRight,
       stageRect,
@@ -286,6 +476,8 @@ export function makeLayout(shape?: GameShape): Layout {
     width,
     height,
     wide: true,
+    upright: false,
+    pixels: 1,
     overLeft,
     overRight,
     stageRect,

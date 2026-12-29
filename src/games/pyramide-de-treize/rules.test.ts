@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { advance, createTestContext, press } from '../../core/testing';
+import { advance, createTestContext, press, tap } from '../../core/testing';
+import { hex } from '../../gl/color';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import { PAPER, SHADED } from '../../patience/face3d';
 import { createPatience, packOf, seedsOf } from '../../patience/game';
 import { parseState, play, targetsOf } from '../../patience/rules';
+import { VIEW } from '../../patience/table';
+import { RING } from '../../patience/view';
 import { patience } from './index';
 import { AGAIN, AWAY, coveredBy, isFree, PYRAMID, rules, STOCK, STONE, WASTE } from './rules';
 
@@ -75,4 +80,45 @@ it('says with the keyboard that a card is covered, and that the stock can start 
   };
   expect(said(1)).toBe('Pioche vide : elle peut recommencer');
   expect(said(0)).toBe('Pioche vide');
+});
+
+it('keeps a covered refused card shaded in 3D, framed thin until the next press', () => {
+  const empty = Array(PYRAMID - 3).fill('-').join('/');
+  const game = createPatience(patience, { ...createTestContext({ seed: 1, options: { vue: '3d', niveau: 'facile' } }), prepared: `TS/3H/4C/${empty}/9D*/-/-/-@1`, did: () => {} });
+  advance(game, 2);
+  const ALARM = hex(0xa5110a);
+  const MEANT = hex(0xf6e7c8);
+  const sameColor = (a: readonly number[], b: readonly number[]) => a.every((value, i) => Math.abs(value - b[i]) < 1e-4);
+  const counts = () => {
+    const meshes = new RecordingRenderer3D(VIEW).record(game).shapes('mesh');
+    const of = (color: readonly number[]) => meshes.filter(({ color: seen }) => sameColor(seen, color)).length;
+    return {
+      open: of(PAPER),
+      shaded: of(SHADED),
+      alarm: meshes.filter(({ color: seen }) => sameColor(seen, ALARM)).length,
+      strong: meshes.filter(({ color, scale }) => sameColor(color, MEANT) && scale[0] > 1.1).length,
+    };
+  };
+  const before = counts();
+  expect(before.shaded).toBeGreaterThan(0);
+  // The 10 of spades lies under the 3 and the 4: tap the strip that is seen of it.
+  const frame = game.solid.frame(0);
+  tap(game, frame.x + frame.width / 2, frame.y + RING + 6);
+  expect(game.status.value).toBe('Cette carte est encore sous une autre.');
+  // Refused is not picked: no lift, no open paper, the shade of a covered card stays.
+  const refused = counts();
+  expect(refused.open).toBe(before.open);
+  expect(refused.shaded).toBe(before.shaded);
+  expect(refused.alarm).toBeGreaterThan(0);
+  expect(refused.strong).toBe(0);
+  const stock = game.solid.frame(STOCK);
+  tap(game, stock.x + stock.width / 2, stock.y + stock.height / 2);
+  expect(counts().alarm).toBe(0);
+  // By keyboard the cursor takes the ring: a refusal under it is never drawn like it.
+  press(game, 'up');
+  press(game, 'primary');
+  expect(game.status.value).toBe('Cette carte est encore sous une autre.');
+  const byKeys = counts();
+  expect(byKeys.alarm).toBe(0);
+  expect(byKeys.strong).toBeGreaterThan(0);
 });

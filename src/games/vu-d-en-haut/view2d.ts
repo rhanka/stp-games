@@ -1,5 +1,5 @@
 import { hex, withAlpha } from '../../gl/color';
-import { type ButtonLook, drawButton, drawUndo, inkOf } from '../../gl/ivory';
+import { type ButtonLook, drawButton, drawUndo, EDGE, faceOf, inkOf } from '../../gl/ivory';
 import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import type { BlueprintId, ControlId, Layout } from './layout';
 import {
@@ -66,6 +66,12 @@ const R6: RectOptions = { radius: 6 };
 const R4: RectOptions = { radius: 4 };
 const R2: RectOptions = { radius: 2 };
 const BORDER2: RectOptions = { radius: 8, stroke: 2 };
+const SWITCH_R: RectOptions = { radius: 10 };
+const SWITCH_RING: RectOptions = { radius: 10, stroke: 2 };
+const PILL_R: RectOptions = { radius: 8 };
+const PILL_RING: RectOptions = { radius: 8, stroke: 2 };
+const FOCUS_HALO: RectOptions = { radius: 12, stroke: 5 };
+const FOCUS_LINE: RectOptions = { radius: 10, stroke: 2 };
 const BORDER_OK: RectOptions = { radius: 8, stroke: 2.5 };
 const CELL_STROKE: RectOptions = { radius: 3, stroke: 1.5 };
 const CELL_STROKE_DASH: RectOptions = { radius: 3, stroke: 2 };
@@ -108,6 +114,8 @@ function drawBlueprint(
   curMask: number,
   curCounts: readonly number[],
   matched: boolean,
+  pixels = 1,
+  upright = false,
 ): void {
   const dark = r.theme.dark;
   const paper = dark ? PALETTE.paperEvening : PALETTE.paperDay;
@@ -123,7 +131,8 @@ function drawBlueprint(
   r.rect(box.x, box.y, box.width, box.height, border, matched ? BORDER_OK : BORDER2);
 
   const titleY = box.y + (box.height < 52 ? 7.5 : box.height < 64 ? 9 : 10.5);
-  const labelSize = Math.min(13, fs(r, 12) * 0.72 + 3.2);
+  // Upright: the title is 12 CSS px at least, like the words of the buttons.
+  const labelSize = Math.max(Math.min(13, fs(r, 12) * 0.72 + 3.2), upright ? 12.2 / pixels : 0);
   r.text(title, box.x + box.width / 2, titleY, labelSize, ink, TEXT_LABEL_CENTER);
   if (matched) {
     const cx = box.x + box.width - 11;
@@ -134,7 +143,9 @@ function drawBlueprint(
 
   const cs = grid.width / N;
   const pad = 1.5;
-  const stampSize = Math.max(10, Math.min(cs - 2, 13));
+  // Upright: the counts are 12 CSS px at least where the cell allows it (the layout grows the plans until it does).
+  const stampBase = Math.max(10, Math.min(cs - 2, 13));
+  const stampSize = upright ? Math.min(Math.max(stampBase, 12.2 / pixels), Math.max(stampBase, cs - 2)) : stampBase;
   for (let row = 0; row < N; row++) {
     // Top screen: row = z (0..2). Front/Side screens: row = 2 - y (top row is y = 2).
     // Side screen faces +x so left-to-right shows z = 2..0, matching the 3D wall and side camera.
@@ -202,26 +213,72 @@ function drawBudgetBadge(r: Renderer, state: DrawState): void {
 function drawControls(r: Renderer, state: DrawState, showLayers: boolean): void {
   const { layout, tool, canUndo, canHint, hint, focusedBtn, pressed, stage, layer } = state;
   const compact = layout.buttons.undo.width < 100;
-  const labelSz = Math.min(compact ? 13 : 14, fs(r, compact ? 12 : 13));
-  const smallSz = Math.min(13, fs(r, 12));
+  // Upright: 12 CSS px at least, with the same floor as the rest (`fs`), turned into units with the pixels of the shape.
+  const labelSz = layout.upright ? fs(r, 12 / layout.pixels) : Math.min(compact ? 13 : 14, fs(r, compact ? 12 : 13));
+  const smallSz = layout.upright ? fs(r, 12 / layout.pixels) : Math.min(13, fs(r, 12));
 
   const placeLook: ButtonLook = tool === 'place' ? 'strong' : 'ready';
   const removeLook: ButtonLook = tool === 'remove' ? 'strong' : 'ready';
   const undoLook: ButtonLook = canUndo ? 'ready' : 'flat';
   const hintLook: ButtonLook = hint !== null ? 'strong' : canHint ? 'ready' : 'flat';
 
-  const py = drawButton(r, layout.buttons.place, placeLook, pressed === 'place', focusedBtn === 'place', 12);
-  r.text(texts.buttons.place, layout.buttons.place.x + layout.buttons.place.width / 2, py, labelSz, inkOf(r.theme, placeLook), TEXT_BOLD_CENTER);
+  if (layout.upright) {
+    // Place / Remove as one switch: a track, and the chosen half standing out as a pill.
+    const place = layout.buttons.place;
+    const remove = layout.buttons.remove;
+    const track = faceOf(r.theme, 'ready');
+    const strong = faceOf(r.theme, 'strong');
+    // Same line as the other buttons of the row: the face starts at the box, its edge below it, as in drawButton.
+    const tall = place.height - EDGE;
+    const top = place.y;
+    const width = remove.x + remove.width - place.x;
+    r.rect(place.x, place.y + EDGE, width, tall, track.edge, SWITCH_R);
+    r.rect(place.x, top, width, tall, track.face, SWITCH_R);
+    r.rect(place.x, top, width, tall, track.ring, SWITCH_RING);
+    const active = tool === 'place' ? place : remove;
+    // A hair of inset only: with 3 units the word had barely a pixel beside its pill on a narrow phone.
+    // The words are fitted below with 4 CSS px to spare inside the pill, inset included.
+    const pillInset = 0.5;
+    r.rect(active.x + pillInset, top + 3, active.width - 2 * pillInset, tall - 6, strong.face, PILL_R);
+    r.rect(active.x + pillInset, top + 3, active.width - 2 * pillInset, tall - 6, strong.ring, PILL_RING);
+    if (pressed === 'place' || pressed === 'remove') {
+      const half = pressed === 'place' ? place : remove;
+      const face = pressed === tool ? strong : track;
+      r.rect(half.x + 1, top + 1, half.width - 2, tall - 2, face.wash, SWITCH_R);
+    }
+    if (focusedBtn === 'place' || focusedBtn === 'remove') {
+      const half = focusedBtn === 'place' ? place : remove;
+      r.rect(half.x, half.y, half.width, half.height, PALETTE.focusHalo, FOCUS_HALO);
+      r.rect(half.x + 1.5, half.y + 1.5, half.width - 3, half.height - 3, PALETTE.focusLine, FOCUS_LINE);
+    }
+    const midY = top + tall / 2;
+    const fitSz = (text: string, w: number) => labelSz * Math.min(1, (w - 8 / layout.pixels - 2 * pillInset) / Math.max(1, r.measureText(text, labelSz, TEXT_BOLD_CENTER)));
+    r.text(texts.buttons.place, place.x + place.width / 2, midY, fitSz(texts.buttons.place, place.width), tool === 'place' ? strong.ink : track.ink, TEXT_BOLD_CENTER);
+    r.text(texts.buttons.remove, remove.x + remove.width / 2, midY, fitSz(texts.buttons.remove, remove.width), tool === 'remove' ? strong.ink : track.ink, TEXT_BOLD_CENTER);
+  } else {
+    const py = drawButton(r, layout.buttons.place, placeLook, pressed === 'place', focusedBtn === 'place', 12);
+    r.text(texts.buttons.place, layout.buttons.place.x + layout.buttons.place.width / 2, py, labelSz, inkOf(r.theme, placeLook), TEXT_BOLD_CENTER);
 
-  const ry = drawButton(r, layout.buttons.remove, removeLook, pressed === 'remove', focusedBtn === 'remove', 12);
-  r.text(texts.buttons.remove, layout.buttons.remove.x + layout.buttons.remove.width / 2, ry, labelSz, inkOf(r.theme, removeLook), TEXT_BOLD_CENTER);
+    const ry = drawButton(r, layout.buttons.remove, removeLook, pressed === 'remove', focusedBtn === 'remove', 12);
+    r.text(texts.buttons.remove, layout.buttons.remove.x + layout.buttons.remove.width / 2, ry, labelSz, inkOf(r.theme, removeLook), TEXT_BOLD_CENTER);
+  }
 
-  drawUndo(r, layout.buttons.undo, undoLook, pressed === 'undo', focusedBtn === 'undo', labelSz, 12);
+  // One row, one line: a flat button of the upright row is drawn on the same top and height as its neighbours.
+  const aligned = (box: Layout['buttons']['undo'], look: ButtonLook) =>
+    layout.upright && look === 'flat' ? { ...box, y: box.y - EDGE, height: box.height + EDGE } : box;
+  const undoBox = aligned(layout.buttons.undo, undoLook);
+  let undoSize = labelSz;
+  if (layout.upright) {
+    const need = (12 / 14) * labelSz + (7 / 14) * labelSz + r.measureText(texts.buttons.undo, labelSz, TEXT_BOLD_CENTER);
+    undoSize = labelSz * Math.min(1, (undoBox.width - 8 / layout.pixels) / need);
+  }
+  drawUndo(r, undoBox, undoLook, pressed === 'undo', focusedBtn === 'undo', undoSize, 12, layout.upright ? texts.buttons.undo : undefined);
 
-  const hy = drawButton(r, layout.buttons.hint, hintLook, pressed === 'hint', focusedBtn === 'hint', 12);
+  const hintBox = aligned(layout.buttons.hint, hintLook);
+  const hy = drawButton(r, hintBox, hintLook, pressed === 'hint', focusedBtn === 'hint', 12);
   r.text(texts.buttons.hint, layout.buttons.hint.x + layout.buttons.hint.width / 2, hy, labelSz, inkOf(r.theme, hintLook), TEXT_BOLD_CENTER);
 
-  const cy = drawButton(r, layout.buttons.clear, canUndo ? 'ready' : 'flat', pressed === 'clear', focusedBtn === 'clear', 12);
+  const cy = drawButton(r, aligned(layout.buttons.clear, canUndo ? 'ready' : 'flat'), canUndo ? 'ready' : 'flat', pressed === 'clear', focusedBtn === 'clear', 12);
   r.text(texts.buttons.clear, layout.buttons.clear.x + layout.buttons.clear.width / 2, cy, labelSz, inkOf(r.theme, canUndo ? 'ready' : 'flat'), TEXT_BOLD_CENTER);
 
   if (showLayers && stage.overhangs) {
@@ -336,19 +393,19 @@ export function drawView2D(r: Renderer, state: DrawState, drawFlatBoard: boolean
     r, 'top',
     layout.blueprints.top, layout.blueprintGrids.top,
     texts.screens.top,
-    stage.top, stage.topCounts, proj.top, proj.topCounts, screenOk.top,
+    stage.top, stage.topCounts, proj.top, proj.topCounts, screenOk.top, layout.pixels, layout.upright,
   );
   drawBlueprint(
     r, 'front',
     layout.blueprints.front, layout.blueprintGrids.front,
     texts.screens.front,
-    stage.front, stage.frontCounts, proj.front, proj.frontCounts, screenOk.front,
+    stage.front, stage.frontCounts, proj.front, proj.frontCounts, screenOk.front, layout.pixels, layout.upright,
   );
   drawBlueprint(
     r, 'side',
     layout.blueprints.side, layout.blueprintGrids.side,
     texts.screens.side,
-    stage.right, stage.rightCounts, proj.right, proj.rightCounts, screenOk.side,
+    stage.right, stage.rightCounts, proj.right, proj.rightCounts, screenOk.side, layout.pixels, layout.upright,
   );
   drawBudgetBadge(r, state);
   drawControls(r, state, showLayers);
