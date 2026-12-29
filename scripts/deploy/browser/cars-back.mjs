@@ -37,7 +37,9 @@ let root = oldRoot;
 let off = false;
 let site;
 const gz = new Map();
+const received = [];
 const server = http.createServer((request, response) => {
+  received.push([request.url, Date.now()]);
   let pathname = decodeURIComponent(new URL(request.url, site).pathname);
   // Like the real site: an unknown address without an extension, such as the closed accounts, gets the home page.
   if (pathname.endsWith('/')) pathname += 'index.html';
@@ -104,9 +106,16 @@ try {
   livePage = page;
   const pageErrors = [];
   const consoleErrors = [];
+  // The version that the page is leaving, only while an update goes on. The browser stops the worker of that version when the
+  // new one takes over: the files that the old page was reading at this very moment fail, then the page reloads.
+  let leaving = null;
+  const isFileOf = (dir, url) => {
+    const name = url.split('/assets/')[1] ?? '';
+    return /^[\w.-]+$/.test(name) && fs.existsSync(path.join(dir, 'assets', name));
+  };
   const external = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
-  page.on('console', (line) => { if (line.type() === 'error') consoleErrors.push({ text: `${line.text()} ${line.location().url}`, off }); });
+  page.on('console', (line) => { if (line.type() === 'error') consoleErrors.push({ text: `${line.text()} ${line.location().url}`, off, at: Date.now() - started, url: line.location().url, leaving: /net::ERR_FAILED/.test(line.text()) && leaving && isFileOf(leaving, line.location().url) ? leaving : null }); });
   page.on('request', (request) => {
     const url = new URL(request.url());
     if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== origin) external.push(request.url());
@@ -131,7 +140,9 @@ try {
   const quiet = (when) => {
     assert.deepEqual(pageErrors, [], `Page error ${when}: ${pageErrors.join(' | ')}`);
     // A request cut by the deliberate loss of connection is reported by the browser, not by the page.
-    const noise = consoleErrors.filter((entry) => !(entry.off && /Failed to load resource/.test(entry.text))).map((entry) => entry.text);
+    const noise = consoleErrors.filter((entry) => !(entry.off && /Failed to load resource/.test(entry.text)))
+      .filter((entry) => !entry.leaving)
+      .map((entry) => `${entry.text} (at ${entry.at} ms)`);
     assert.deepEqual(noise, [], `Console error ${when}: ${noise.join(' | ')}`);
     assert.deepEqual(external, [], `Request to another site ${when}: ${external.join(' | ')}`);
   };
@@ -157,11 +168,22 @@ try {
   const awaitBuild = async (which, label) => {
     const { version, build } = builds.get(which);
     let rounds = 0;
+    leaving = which === oldRoot ? newRoot : oldRoot;
     await until(label, async () => {
       if ((await metaVersion()).startsWith(`${build} `)) return true;
       if (++rounds % 6 === 0) await page.reload().catch(() => {});
       return false;
     }, 75_000);
+    leaving = null;
+    // A file cut by the update is forgiven only if the page of the new version gets it at once.
+    for (const entry of consoleErrors.filter((one) => one.leaving && !one.checked)) {
+      entry.checked = true;
+      const name = entry.url.split('/assets/')[1];
+      const asked = received.filter(([url, at]) => url.endsWith(name) && Math.abs(at - started - entry.at) < 3_000).length;
+      const size = await page.evaluate(async (url) => { const reply = await fetch(url); return reply.ok ? (await reply.arrayBuffer()).byteLength : 0; }, entry.url);
+      say(`cut by the update at ${entry.at} ms: ${name}; asked of the server ${asked} times around it; also in the new version: ${isFileOf(which, entry.url)}; read just after: ${size} bytes`);
+      assert.equal(size, fs.statSync(path.join(entry.leaving, 'assets', name)).size, `${label}: ${name} is still not there after the update`);
+    }
     assert.ok((await metaVersion()).startsWith(`${build} `), `${label}: the page is not v${version} (${build})`);
     say(label, `v${version} (${build})`);
   };
@@ -189,9 +211,10 @@ try {
     const text = entries[GARAGE_QUALITY];
     if (text === undefined) return;
     const value = JSON.parse(text);
-    assert.deepEqual(Object.keys(value ?? {}).filter((key) => !['step', 'wait', 'next', 'room'].includes(key)), [],
+    assert.ok(value && typeof value === 'object' && !Array.isArray(value), `${when}: ${GARAGE_QUALITY} is not an object`);
+    assert.deepEqual(Object.keys(value).filter((key) => !['step', 'wait', 'next', 'room'].includes(key)), [],
       `${when}: ${GARAGE_QUALITY} holds more than the four values of the picture`);
-    for (const [key, one] of Object.entries(value ?? {})) {
+    for (const [key, one] of Object.entries(value)) {
       assert.ok(one === null || typeof one === 'number' || (key === 'room' && typeof one === 'boolean'),
         `${when}: ${GARAGE_QUALITY} holds ${key} of type ${typeof one}`);
     }
@@ -460,15 +483,12 @@ try {
       await submitButton.tap({ timeout: 2_000 });
       await expect(board).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    let before = await board.screenshot();
-    let moves = 0;
-    await until(`The race of v0.2.185 moves ${when}`, async () => {
-      const now = await board.screenshot();
-      if (!now.equals(before)) moves++;
-      before = now;
-      return moves >= 3;
+    // The race itself says its lap, once the countdown is over.
+    await until(`The race of v0.2.185 runs ${when}`, async () => {
+      await page.keyboard.press('ArrowLeft', { delay: 110 });
+      return /Tour \d+ sur \d+/.test((await raceStatus()) ?? '');
     });
-    say('race of v0.2.185 running', when);
+    say('race of v0.2.185 running', when, ((await raceStatus()) ?? '').trim());
   };
   assert.ok((await metaVersion()).startsWith(`${builds.get(oldRoot).build} `), 'The old race is not driven on v0.2.185');
   await driveOldRace('online');
@@ -490,6 +510,9 @@ try {
   await page.evaluate(() => { location.hash = '#/'; });
   await page.waitForTimeout(1_000);
   const beforeLast = await storage();
+  for (const key of Object.keys(baseline)) {
+    if (!RACE_KEYS.includes(key)) assert.equal(beforeLast[key], baseline[key], `The race of v0.2.185 changed ${key}`);
+  }
 
   // Forward once more: the race opens on v0.2.186, and its light cars come back to the cache.
   root = newRoot;
@@ -497,6 +520,9 @@ try {
   await awaitBuild(newRoot, 'Forward again to v0.2.186');
   await startRace('online again on v0.2.186');
   await awaitLightCars('after the return forward to v0.2.186');
+  for (const [id, , value] of KEPT_PARTS) {
+    assert.ok(await hasKeptMark(id, value), `The kept part ${id}/${value} is gone after the final round trip`);
+  }
   assertStorage(beforeLast, await storage(), 'After the final round trip', { openedParts: true });
   quiet('after the final round trip');
   say(`cars-back passed in ${Math.round((Date.now() - started) / 1000)}s`);
