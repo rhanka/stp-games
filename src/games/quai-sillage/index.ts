@@ -16,6 +16,10 @@ function create(ctx: GameContext): GameInstance {
   const score = signal<number | null>(null);
   const outcome = signal<Outcome | null>(null);
   const race = createRace(ctx.random);
+  // Read by scripts/cars/film.mjs, which drives this race with the simulated good driver from the
+  // track state (distance to the bend, speed, lanes) instead of a wall clock. Cleared on dispose.
+  const filmState = globalThis as unknown as { wakeRace?: typeof race };
+  filmState.wakeRace = race;
   const choice = carOf(ctx.options.voiture);
   const player = carModels(choice);
   const rivals = race.rivals.map((_, index) => carModels(rivalOf(choice, index)));
@@ -94,6 +98,7 @@ function create(ctx: GameContext): GameInstance {
       eye.draw(r, race, quality, braking(), steering());
     },
     dispose() {
+      if (filmState.wakeRace === race) delete filmState.wakeRace;
       player.dispose();
       for (const rival of rivals) rival.dispose();
       keys.clear();
