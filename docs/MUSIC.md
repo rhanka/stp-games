@@ -6,13 +6,13 @@ Web Audio plays the scores and synthesizes the effects on the device. The engine
 | --- | --- |
 | `worlds/*.ts` | The music, as data: a file for each piece, 2.5 kB at most as transferred (`LIMITS.music` in `src/pwa/packs.ts`) |
 | `@sentropic/sound/score`, `@sentropic/sound/notes` | The score format: texts to notes |
-| `@sentropic/sound` (private `player`) | Plays a world beat by beat, and follows the game |
-| `@sentropic/sound/synthesis`, `@sentropic/sound/instruments` (private `samples`, `random`), `effects.ts` | The samples of the notes and of the effects |
+| Inside `@sentropic/sound`: `player` | Plays a world beat by beat, and follows the game |
+| `@sentropic/sound/synthesis`, `@sentropic/sound/instruments` (inside it: `samples`, `random`), `effects.ts` | The samples of the notes and of the effects |
 | `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves, a ball of steel on wood, on a rail of metal and under water |
 | `pitched.ts` | Recorded instrument banks, pitch shifting, note release and synthesized fallback |
 | `@sentropic/sound/engine` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
 | `door.ts` | The engine with the effects and the worlds of this site, for the shell. The engine is the package `@sentropic/sound`: to change it, change the package first |
-| `@sentropic/sound` (private `mixer`) | Volumes, compressor, ceiling, fades that leave nothing behind |
+| Inside `@sentropic/sound`: `mixer` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `@sentropic/sound/testing` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
 | `shell/sound/settings.ts` | What the player chose |
