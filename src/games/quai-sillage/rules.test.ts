@@ -23,6 +23,28 @@ describe("the dockside loop", () => {
 });
 
 describe("the race", () => {
+  it("eases a free rival off its waiting pace on a straight without lighting its brakes", () => {
+    const race = createRace();
+    race.time = 1;
+    Object.assign(race.player, { s: 0, speed: 20 });
+    Object.assign(race.rivals[0], { s: 100, speed: 50, lane: -3.55, laneTarget: -3.55, lapse: 0 });
+    let previous = race.rivals[0].speed;
+    for (let i = 0; i < 60; i++) {
+      tick(race, 1);
+      expect(race.rivals[0].braking).toBe(false);
+      expect(previous - race.rivals[0].speed).toBeLessThanOrEqual(4 * DT + 1e-9);
+      previous = race.rivals[0].speed;
+    }
+    expect(race.rivals[0].speed).toBeLessThan(50);
+
+    const bending = createRace();
+    bending.time = 1;
+    Object.assign(bending.player, { s: 0, speed: 20 });
+    Object.assign(bending.rivals[0], { s: 250, speed: 50, lane: -3.55, laneTarget: -3.55, lapse: 0 });
+    tick(bending, 1);
+    expect(bending.rivals[0].braking).toBe(true);
+  });
+
   it("holds behind the grid signal and charges from clean braking and slipstream", () => {
     const race = createRace();
     tick(race, 60, { ...handsOff, boost: true });

@@ -17,7 +17,7 @@ const PUSH_SPEED = 4.2;
 const CATCH_UP_BEHIND = 0.03;
 /** How far ahead a rival may be before it starts waiting, and how much pace the waiting can take. */
 const WAIT_FROM = 14;
-const CATCH_UP_AHEAD = 0.5;
+const CATCH_UP_AHEAD = 0.3;
 
 interface Car {
   s: number;
@@ -147,8 +147,11 @@ function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
     if (free[0] !== undefined && Math.abs(free[0] - rival.laneTarget) >= 2) rival.laneTarget = free[0];
   } else rival.laneTarget = rival.home;
   target = Math.min(target - (rival.lapse > 0 ? 6.8 : 0), BOOST_SPEED);
-  rival.braking = target < rival.speed - 0.8;
-  rival.speed += clamp((target - rival.speed) * 3.5, following ? (closeAhead < 8 ? -55 : -26) : -13.3, 8.0 - 0.078 * rival.speed) * dt;
+  // A free rival far from a bend eases toward its waiting pace without ever lighting its brakes:
+  // the slowdown is a gentle roll-off, so nobody behind it sees brake lights for nothing.
+  const calm = !following && metresToBend(rival.s) > 110 && rival.lapse === 0;
+  rival.braking = !calm && target < rival.speed - 0.8;
+  rival.speed += clamp((target - rival.speed) * 3.5, following ? (closeAhead < 8 ? -55 : -26) : calm ? -4 : -13.3, 8.0 - 0.078 * rival.speed) * dt;
   rival.speed = clamp(rival.speed, 0, BOOST_SPEED);
   const line = rival.laneTarget;
   rival.lateral = clamp((line - rival.lane) * 2.1, -4.6, 4.6);
