@@ -233,7 +233,7 @@ export function Showcase({ module, age, options, choose }: Props) {
           onLostPointerCapture={cancelTurn}
         />
         {[-1, 1].map((step) => (
-          <button key={step} type="button" class="g-round" aria-label={`${step < 0 ? texts.previous : texts.next} · ${next(step).label}`} onClick={() => change(step)}>
+          <button key={step} type="button" class="g-round g-pick" aria-label={`${step < 0 ? texts.previous : texts.next} · ${next(step).label}`} onClick={() => change(step)}>
             <Icon name={step < 0 ? 'back' : 'next'} />
           </button>
         ))}
