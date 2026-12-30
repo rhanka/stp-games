@@ -263,7 +263,7 @@ it.each(['medium', 'high'] as const)('keeps base fixtures while upgrading a rese
   triangle.face([1, 1, 1], [0, 1, 0], [eye.x, 0, eye.z], [eye.x + 1, 0, eye.z + 1], [eye.x + 1, 0, eye.z]);
   const model = triangle.model(), empty = new Mason().model();
   const roads = vi.spyOn(mesh, 'streetModel').mockReturnValue(model);
-  const frontage = vi.spyOn(mesh, 'frontageModels').mockImplementation((_, __, detail) =>
+  const frontage = vi.spyOn(mesh, 'frontageModels').mockImplementation((_tile, _streets, _theme, detail) =>
     ({ fixtures: detail === 0 ? model : empty, buildings: empty, opera: empty }));
   let releaseOther!: () => void;
   const stream = new TileStream({ get: (address) => address === origin ? Promise.resolve(parsed(origin)) :
