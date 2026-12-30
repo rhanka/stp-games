@@ -62,6 +62,7 @@ export function createEngine(
   let opening: AbortController | null = null;
   let usesRecording = false;
   let going = false;
+  let effectsVolume = 1;
   const cancel = () => {
     opening?.abort();
     opening = null;
@@ -90,11 +91,12 @@ export function createEngine(
           opening = null;
           if (going) recorded.play();
         } catch (error) {
-          if (request.signal.aborted) return;
+          if (opening !== request) return;
           opening = null;
           usesRecording = false;
           console.warn('The music cannot be loaded.', error);
           engine.open(entry.fallback);
+          if (going) engine.play();
         }
       })();
     },
@@ -106,24 +108,25 @@ export function createEngine(
       engine.play();
       recorded.play();
     },
-    effect(name, after, note, force) {
+    effect(name, after = 0, note, force) {
+      const delay = Number.isFinite(after) ? Math.max(0, after) : 0;
       switch (name) {
         case 'piano-note':
         case 'guitar-note':
         case 'electric-guitar-note':
-          pitched.strike(name, note ?? 64, after ?? 0);
+          pitched.strike(name, note ?? 64, delay);
           break;
         default:
-          engine.effect(name, after, note, force);
+          engine.effect(name, delay, note, force);
       }
       const duck = DUCKS[name];
-      if (duck !== undefined) {
+      if (usesRecording && effectsVolume > 0 && duck !== undefined) {
         // The share the engine gives its own music on a first hit: force says how hard the thing is hit.
         // The engine lessens a repeated duck by a heat it keeps private, which this door cannot see, so a
         // recorded loop is lowered the same way each time. An effect not made yet is left out by the engine
         // and still lowers the loop here; in a round the file outlasts the making of the effects.
         const hard = force === undefined || !Number.isFinite(force) ? 1 : Math.min(1, Math.max(0, force));
-        recorded.duck(context.currentTime + (after ?? 0), 1 - (1 - duck) * hard);
+        recorded.duck(context.currentTime + delay, 1 - (1 - duck) * hard);
       }
     },
     pause(cut) {
@@ -154,6 +157,7 @@ export function createEngine(
       }
     },
     setVolumes(music, effects) {
+      effectsVolume = effects;
       pitched.setMuted(effects <= 0);
       recorded.setVolume(music);
       engine.setVolumes(music, effects);

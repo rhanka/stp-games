@@ -12,13 +12,15 @@
  * number serves all five; each is still measured. The test context follows the Web Audio specification with a
  * simpler detector, so its levels are close to those of a browser, not equal: no ear, no browser here.
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { createTestAudio, type TestContext } from '@sentropic/sound/testing';
+import { CEILING, createTestAudio, measure, type TestContext } from '@sentropic/sound/testing';
 import { createEngine } from './door';
 import { createRecorded } from './recorded';
 import { RECORDED_LOOPS, type RecordedId } from './recorded-loops';
+import { LEVELS } from '../shell/sound/sound';
 import { scoreOf } from './worlds/testing';
 
 const masters = process.env.AUDIO_MASTERS;
@@ -77,9 +79,7 @@ it.runIf(masters)('brings each recorded piece to the level of the fanfare', asyn
       const one = RECORDED_LOOPS[id];
       const { context: own, audio: device } = createTestAudio();
       const samples = wav(join(masters!, one.master));
-      // The decoded file is the master plus the encoder's lead-in and tail padding; the buffer is given at
-      // the length the data file measures, filled with the master, so that the length guard of recorded.ts
-      // passes. The fold of the master goes in, as the test context plays one channel.
+      // The test context plays one channel. Fold the uncompressed master for the loudness comparison.
       const buffer = device.createBuffer(1, one.samples, one.rate);
       const fold = buffer.getChannelData(0);
       for (let i = 0; i < samples.length / 2 && i + one.loopStart < fold.length; i++) fold[i + one.loopStart] = (samples[2 * i] + samples[2 * i + 1]) / 2;
@@ -97,6 +97,68 @@ it.runIf(masters)('brings each recorded piece to the level of the fanfare', asyn
     for (const [id, gap, suggested] of gaps) {
       expect(Math.abs(gap), `${id} (suggested gain ${suggested.toFixed(4)})`).toBeLessThanOrEqual(1.5);
     }
+  } finally {
+    vi.useRealTimers();
+  }
+}, 120_000);
+
+it.runIf(masters)('keeps peak-aligned recordings and a full-force pinball effects burst below the ceiling', async () => {
+  vi.useFakeTimers();
+  try {
+    let effects = 0;
+    // Play the story-step sequence with flippers, a simultaneous table-specific sound,
+    // followed by a rapid run of full-strength impacts. Sweep the possible impact sounds.
+    for (const hit of ['pickup', 'error', 'dive', 'splash', 'whistle', 'bell', 'gust',
+      'spring', 'crank', 'brass', 'glass', 'rubber', 'wood'] as const) {
+      const { context, audio } = createTestAudio();
+      const engine = createEngine(audio, scoreOf);
+      engine.setVolumes(0, LEVELS.effects);
+      engine.hold('rolling', 1);
+      await vi.advanceTimersByTimeAsync(3000);
+      for (let frame = 0; frame < 20; frame++) {
+        engine.hold('rolling', frame < 10 ? 1 : 0, 1.4);
+        engine.hold('rail', frame < 10 ? 0 : 1, 1.4);
+        if (frame % 2 === 0) {
+          engine.effect('flip');
+          engine.effect('flip');
+        }
+        if (frame === 0) {
+          engine.effect('step');
+          engine.effect('bell', 0.12);
+          engine.effect('bell', 0.24);
+          engine.effect(hit);
+        } else {
+          engine.effect(hit);
+        }
+        effects = Math.max(effects, ...context.run(0.025).map((channel) => measure(channel).peak));
+      }
+      effects = Math.max(effects, ...context.run(2).map((channel) => measure(channel).peak));
+    }
+
+    let music = 0;
+    for (const entry of Object.values(RECORDED_LOOPS)) {
+      const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', `public/${entry.file}`, '-f', 'f32le', 'pipe:1'],
+        { maxBuffer: 16 * 1024 * 1024 });
+      const decoded = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4);
+      // Render both channels independently because the test context's buffers are mono.
+      for (const channel of [0, 1]) {
+        const { context: own, audio: device } = createTestAudio();
+        const buffer = device.createBuffer(1, entry.samples, entry.rate);
+        const samples = buffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = decoded[2 * i + channel];
+        const player = createRecorded(device);
+        player.setVolume(LEVELS.music);
+        player.open({ buffer, loopStart: entry.loopStart / entry.rate, loopEnd: entry.loopEnd / entry.rate, gain: entry.gain });
+        player.play();
+        const duration = (entry.loopEnd - entry.loopStart) / entry.rate;
+        for (let elapsed = 0; elapsed < duration + 1; elapsed++) {
+          music = Math.max(music, measure(own.run(1)[0]).peak);
+        }
+        player.dispose();
+      }
+    }
+    console.log(`Pinball peaks: music ${music.toFixed(4)}, effects ${effects.toFixed(4)}, worst-phase sum ${(music + effects).toFixed(4)} (ceiling ${CEILING})`);
+    expect(music + effects).toBeLessThan(CEILING);
   } finally {
     vi.useRealTimers();
   }

@@ -49,21 +49,31 @@ export interface RecordedMusic {
   end(): number;
   /** Leaves the music with a fade and releases the decoded buffer. */
   close(fade?: number): void;
+  /** Immediately releases all sources and disconnects the output chain. */
+  dispose(): void;
   /** The music volume, from 0 to 1, independent of the calibration gain of each piece. */
   setVolume(volume: number): void;
   /** Lowers the music for a moment, as the package's mixer does under an effect that ducks. */
   duck(at: number, share: number): void;
   /** True while a source plays or waits to play. */
   readonly playing: boolean;
-  /** Engine sounds that play or wait to play: 0 or 1. */
+  /** Sources scheduled, playing or fading out. */
   readonly voices: number;
 }
 
-export function createRecorded(context: BaseAudioContext): RecordedMusic {
+interface Voice {
+  source: AudioBufferSourceNode;
+  fade: GainNode;
+  at: number;
+  offset: number;
+  level: number;
+}
+
+export function createRecorded(context: BaseAudioContext, destination: AudioNode = context.destination): RecordedMusic {
   /** The chain, made on the first piece: the music volume, the duck, and a gentle limiter of its own —
    *  the compressor, headroom and ceiling of the package's mixer, which this file cannot reach. */
   let level = 1;
-  let chain: { volume: GainNode; duck: GainNode } | undefined;
+  let chain: { volume: GainNode; duck: GainNode; nodes: AudioNode[] } | undefined;
   const ensureChain = () => {
     if (chain) return chain;
     const volume = context.createGain();
@@ -83,45 +93,71 @@ export function createRecorded(context: BaseAudioContext): RecordedMusic {
     duck.connect(compressor);
     compressor.connect(headroom);
     headroom.connect(ceiling);
-    ceiling.connect(context.destination);
-    return (chain = { volume, duck });
+    ceiling.connect(destination);
+    return (chain = { volume, duck, nodes: [volume, duck, compressor, headroom, ceiling] });
   };
 
   let loop: RecordedLoop | null = null;
-  let source: AudioBufferSourceNode | null = null;
-  let fade: GainNode | null = null;
-  let startedAt = 0;
-  let startOffset = 0;
-  /** Seconds into the buffer where the next `play` resumes; null: from the loop start. */
+  let active: Voice | null = null;
+  let disposed = false;
+  const retiring = new Set<Voice>();
+  /** Seconds into the buffer where the next play resumes. */
   let place: number | null = null;
 
-  /** Stops the source after a fade, and takes it out of the graph when it has ended. */
+  const disconnect = (voice: Voice) => {
+    voice.source.onended = null;
+    voice.source.disconnect();
+    voice.fade.disconnect();
+    retiring.delete(voice);
+    if (active === voice) active = null;
+  };
+
+  const cut = (voice: Voice) => {
+    voice.source.stop(context.currentTime);
+    disconnect(voice);
+  };
+
+  /** Stops the source after a fade and keeps it available for an immediate cut meanwhile. */
   const release = (seconds: number) => {
-    if (!source || !fade) return;
+    if (!active) return;
+    const voice = active;
     const now = context.currentTime;
-    const retiring = source;
-    const gain = fade;
-    source = null;
-    fade = null;
-    if (context.state !== 'running' || now < startedAt) {
-      // A stopped clock or an unheard source needs no fade.
-      retiring.onended = null;
-      retiring.stop(now);
-      retiring.disconnect();
-      gain.disconnect();
+    if (seconds === 0 || context.state !== 'running' || now < voice.at) {
+      cut(voice);
       return;
     }
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setTargetAtTime(0, now, seconds / CONSTANTS);
-    retiring.stop(now + seconds);
-    retiring.onended = () => {
-      retiring.disconnect();
-      gain.disconnect();
-    };
+    active = null;
+    retiring.add(voice);
+    const param = voice.fade.gain;
+    if (typeof param.cancelAndHoldAtTime === 'function') {
+      param.cancelAndHoldAtTime(now);
+    } else {
+      // This gain has a single linear ramp. Its value during that ramp follows the audio clock.
+      const level = voice.level * Math.min(1, (now - voice.at) / START);
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(level, now);
+    }
+    param.setTargetAtTime(0, now, seconds / CONSTANTS);
+    voice.source.stop(now + seconds);
+  };
+
+  let holdUntil = -Infinity;
+  let heldShare = 1;
+  const futureDucks: { at: number; share: number }[] = [];
+
+  const resetDuck = () => {
+    holdUntil = -Infinity;
+    heldShare = 1;
+    futureDucks.length = 0;
+    const param = chain?.duck.gain;
+    if (param) {
+      param.cancelScheduledValues(context.currentTime);
+      param.setTargetAtTime(1, context.currentTime, DIP.back);
+    }
   };
 
   const start = () => {
-    if (!loop || source) return;
+    if (!loop || active) return;
     const { volume: bus } = ensureChain();
     const at = context.currentTime + LEAD;
     const offset = place ?? loop.loopStart;
@@ -135,60 +171,115 @@ export function createRecorded(context: BaseAudioContext): RecordedMusic {
     gain.gain.linearRampToValueAtTime(loop.gain, at + START);
     node.connect(gain);
     gain.connect(bus);
-    node.onended = () => {
-      node.disconnect();
-      gain.disconnect();
-      if (source === node) { source = null; fade = null; }
-    };
-    source = node;
-    fade = gain;
-    startedAt = at;
-    startOffset = offset;
+    const voice = { source: node, fade: gain, at, offset, level: loop.gain };
+    node.onended = () => disconnect(voice);
+    active = voice;
     place = null;
     node.start(at, offset);
   };
 
-  /** Where the loop is now, in seconds into the buffer, for a pause that keeps the place. */
+  /** Where the loop is now, for a pause that keeps the place. */
   const heard = () => {
-    if (!source || !loop) return place;
+    if (!active || !loop) return place;
     const around = loop.loopEnd - loop.loopStart;
-    const into = startOffset - loop.loopStart + Math.max(0, context.currentTime - startedAt);
+    const into = active.offset - loop.loopStart + Math.max(0, context.currentTime - active.at);
     return loop.loopStart + (into % around);
   };
 
   return {
     open(next) {
+      if (disposed) return;
+      const { buffer, loopStart, loopEnd } = next;
+      const start = Math.max(0, loopStart);
+      const end = loopEnd === 0 ? buffer.duration : Math.min(loopEnd, buffer.duration);
+      if (!Number.isFinite(loopStart) || !Number.isFinite(loopEnd) || !(end > start)) {
+        throw new RangeError('Invalid recording loop bounds');
+      }
       release(SWITCH);
+      resetDuck();
       place = null;
-      loop = next;
+      loop = { ...next, loopStart: start, loopEnd: end };
     },
     play: start,
-    pause(cut = false) {
+    pause(immediate = false) {
       place = heard();
-      release(cut ? CUT : PAUSE);
+      if (immediate || context.state !== 'running') retiring.forEach(cut);
+      release(immediate ? CUT : PAUSE);
+      resetDuck();
     },
     end() {
-      const fade = source && context.state === 'running' && context.currentTime >= startedAt ? SWITCH : 0;
+      const fade = active && context.state === 'running' && context.currentTime >= active.at ? SWITCH : 0;
       release(SWITCH);
       place = null;
       loop = null;
       return fade;
     },
     close(seconds = CLOSE) {
-      release(seconds);
+      const fade = Number.isFinite(seconds) ? Math.max(0, seconds) : CLOSE;
+      if (!fade || context.state !== 'running') retiring.forEach(cut);
+      release(fade);
+      resetDuck();
       place = null;
       loop = null;
     },
+    dispose() {
+      disposed = true;
+      retiring.forEach(cut);
+      release(0);
+      resetDuck();
+      place = null;
+      loop = null;
+      chain?.nodes.forEach((node) => node.disconnect());
+      chain = undefined;
+    },
     setVolume(next) {
-      level = next;
-      chain?.volume.gain.setTargetAtTime(next, context.currentTime, SMOOTH);
+      const target = Number.isFinite(next) ? Math.min(1, Math.max(0, next)) : 0;
+      const running = context.state === 'running';
+      if (running && target === level) return;
+      level = target;
+      const param = chain?.volume.gain;
+      if (!param) return;
+      const now = context.currentTime;
+      param.cancelScheduledValues(now);
+      if (running) param.setTargetAtTime(level, now, SMOOTH);
+      else param.setValueAtTime(level, now);
     },
     duck(at, share) {
-      if (!chain) return;
-      chain.duck.gain.setTargetAtTime(share, at, DIP.down);
-      chain.duck.gain.setTargetAtTime(1, at + DIP.hold, DIP.back);
+      if (!chain || !active || !Number.isFinite(at) || !Number.isFinite(share) || share >= 1) return;
+      const now = context.currentTime;
+      const param = chain.duck.gain;
+      while (futureDucks.length && futureDucks[0].at < now) {
+        const hit = futureDucks.shift()!;
+        heldShare = hit.at > holdUntil ? hit.share : Math.min(heldShare, hit.share);
+        holdUntil = hit.at + DIP.hold;
+      }
+      futureDucks.push({ at: Math.max(now, at), share: Math.max(0, share) });
+      futureDucks.sort((a, b) => a.at - b.at);
+      // Rebuild the future envelope so delayed effects can arrive out of order. Keep the deepest
+      // target until the last overlapping hold ends.
+      param.cancelScheduledValues(now);
+      let until = holdUntil;
+      let target = heldShare;
+      if (until >= now) param.setTargetAtTime(target, now, DIP.down);
+      for (const hit of futureDucks) {
+        if (hit.at > until) {
+          if (until >= now) param.setTargetAtTime(1, until, DIP.back);
+          target = 1;
+        }
+        const deeper = Math.min(target, hit.share);
+        if (deeper < target || hit.at === now) param.setTargetAtTime(deeper, hit.at, DIP.down);
+        target = deeper;
+        until = hit.at + DIP.hold;
+        if (hit.at === now) {
+          heldShare = target;
+          holdUntil = until;
+        }
+      }
+      param.setTargetAtTime(1, until, DIP.back);
+      // Future events that have since occurred become the baseline at the next call.
+      while (futureDucks.length && futureDucks[0].at <= now) futureDucks.shift();
     },
-    get playing() { return source !== null; },
-    get voices() { return source === null ? 0 : 1; },
+    get playing() { return active !== null; },
+    get voices() { return Number(active !== null) + retiring.size; },
   };
 }

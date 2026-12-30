@@ -129,7 +129,7 @@ it('keeps the place in the loop over a pause, and starts from the loop start aft
   recorded.play();
   await vi.advanceTimersByTimeAsync(0);
   expect(starts.length).toBe(3);
-  expect(recorded.voices).toBe(0);
+  expect(recorded.voices).toBe(1);
   recorded.open(loopOf(fakeBuffer(audio)));
   await vi.advanceTimersByTimeAsync(0);
   recorded.play();
@@ -149,8 +149,7 @@ it('cuts at once when the page is leaving, and stops at once when the context is
   context.state = 'suspended';
   const now = context.currentTime;
   recorded.pause();
-  const cut = [...context.sources].at(-1) as unknown as TestSource;
-  expect(cut.stopsAt).toBeCloseTo(now, 6);
+  expect(source.stopsAt).toBeCloseTo(now, 6);
   expect(recorded.voices).toBe(0);
 });
 
@@ -174,6 +173,9 @@ it('lowers the music under an effect that ducks, with the same share and time, a
   context.run(1); // and the music comes back
   expect(heard()).toBeCloseTo(plain, 1);
   engine.effect('pickup', 0, undefined, 0); // a touch: force 0 leaves the whole share
+  expect(heard()).toBeCloseTo(plain, 1);
+  engine.setVolumes(1, 0);
+  engine.effect('pickup', Infinity);
   expect(heard()).toBeCloseTo(plain, 1);
 });
 
@@ -271,14 +273,16 @@ it('plays the fallback world when the file does not come, and tells no beat for 
     for (let i = 0; i < seconds / 0.05; i++) { context.run(0.05); await vi.advanceTimersByTimeAsync(50); }
   };
   // The file does not come: the fanfare of the data file plays instead, with its beat.
-  const offline = createEngine(audio, scoreOf, async () => { throw new Error('offline'); });
+  let fail!: (error: Error) => void;
+  const offline = createEngine(audio, scoreOf, () => new Promise((_resolve, reject) => { fail = reject; }));
   offline.open(FIRST);
-  await vi.advanceTimersByTimeAsync(0);
   offline.play();
+  fail(new Error('offline'));
   await vi.advanceTimersByTimeAsync(3000);
   await run(1);
   expect(warned).toHaveBeenCalled();
   expect(offline.beat).not.toBeNull();
+  expect(offline.voices).toBeGreaterThan(0);
   // A loop that plays tells no beat: it has no bar grid, and the game keeps its own clock.
   const { context: other, audio: device } = createTestAudio();
   const playing = createEngine(device, scoreOf, loaderOf(fakeBuffer(device)));
@@ -328,7 +332,7 @@ it('pauses before a recording starts and resumes from the first sample of the lo
 });
 
 // The data file against the shipped files, without a browser: an MP3 frame walk counts the samples
-// every decoder will give, since the files carry no Xing/LAME tag that a browser could trim by.
+// carried by the MP3 frames. The runtime independently aligns the decoded buffer.
 const BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const RATES = [44100, 48000, 32000];
 
@@ -371,4 +375,120 @@ it('gives loop points that match the shipped files, sample for sample', () => {
     expect(one.lufs).toBeLessThan(-13);
     expect(Object.hasOwn(WORLDS, one.fallback), `${id} fallback`).toBe(true);
   }
+});
+
+it('counts retiring sources and cuts them before their scheduled stops', async () => {
+  const { context, audio } = createTestAudio();
+  const recorded = await opened(audio);
+  context.run(0.05);
+  const old = [...context.sources][0] as unknown as TestSource;
+  recorded.pause();
+  expect(recorded.voices).toBe(1);
+  recorded.play();
+  expect(recorded.voices).toBe(2);
+  recorded.pause(true);
+  expect(old.stopsAt).toBe(context.currentTime);
+  expect(recorded.voices).toBe(0);
+  recorded.play();
+  context.run(0.05);
+  recorded.close(0.4);
+  expect(recorded.voices).toBe(1);
+  recorded.close(0);
+  expect(recorded.voices).toBe(0);
+});
+
+it('routes to the supplied node and disconnects its chain on disposal', async () => {
+  const { context, audio } = createTestAudio();
+  const output = audio.createGain();
+  const ceiling = audio.createWaveShaper();
+  vi.spyOn(audio, 'createWaveShaper').mockReturnValue(ceiling);
+  const connect = vi.spyOn(ceiling, 'connect');
+  const disconnect = vi.spyOn(ceiling, 'disconnect');
+  const recorded = createRecorded(audio, output);
+  recorded.open(loopOf(fakeBuffer(audio, 0.05)));
+  recorded.play();
+  expect(connect).toHaveBeenCalledWith(output);
+  expect(measure(context.run(0.1)[0]).peak).toBe(0);
+  recorded.dispose();
+  recorded.dispose();
+  recorded.play();
+  expect(recorded.voices).toBe(0);
+  expect(disconnect).toHaveBeenCalledTimes(1);
+});
+
+it('normalizes default and oversized bounds and rejects invalid ones', () => {
+  const { context, audio } = createTestAudio();
+  const recorded = createRecorded(audio);
+  const buffer = audio.createBuffer(1, 4410, 44100);
+  const loop = { buffer, gain: 1, loopStart: -1, loopEnd: 0 };
+  const starts = startsOf(audio);
+  recorded.open(loop);
+  recorded.play();
+  expect(starts[0][1]).toBe(0);
+  expect(([...context.sources][0] as unknown as TestSource).loopEnd).toBe(buffer.duration);
+  context.run(0.2);
+  recorded.pause();
+  recorded.play();
+  expect(starts[1][1]).toBeCloseTo(0.08);
+  recorded.open({ ...loop, loopEnd: 10 });
+  recorded.play();
+  expect(([...context.sources].at(-1) as unknown as TestSource).loopEnd).toBe(buffer.duration);
+  for (const end of [-1, NaN, Infinity, 0.02]) {
+    expect(() => recorded.open({ ...loop, loopStart: 0.03, loopEnd: end })).toThrow(RangeError);
+  }
+});
+
+it('applies a suspended mute before playback resumes', async () => {
+  const { context, audio } = createTestAudio();
+  const recorded = await opened(audio);
+  context.run(0.05);
+  recorded.pause();
+  context.state = 'suspended';
+  recorded.setVolume(0);
+  context.state = 'running';
+  recorded.setVolume(0);
+  recorded.play();
+  expect(measure(context.run(0.1)[0]).peak).toBe(0);
+});
+
+it('holds the fade-in gain when pausing during the ramp', async () => {
+  const { context, audio } = createTestAudio();
+  const create = audio.createGain.bind(audio);
+  const gains: GainNode[] = [];
+  vi.spyOn(audio, 'createGain').mockImplementation(() => {
+    const gain = create();
+    gains.push(gain);
+    return gain;
+  });
+  const recorded = await opened(audio);
+  const param = gains.at(-1)!.gain;
+  const anchor = vi.spyOn(param, 'setValueAtTime');
+  context.run(0.025);
+  recorded.pause();
+  expect(anchor.mock.calls[0][0]).toBeCloseTo(entry.gain * (context.currentTime - 0.02) / 0.015, 6);
+});
+
+it('extends a deep duck through a softer overlapping hit and sorts delayed hits', () => {
+  const { context, audio } = createTestAudio();
+  const create = audio.createGain.bind(audio);
+  const gains: GainNode[] = [];
+  vi.spyOn(audio, 'createGain').mockImplementation(() => {
+    const gain = create();
+    gains.push(gain);
+    return gain;
+  });
+  const recorded = createRecorded(audio);
+  recorded.open(loopOf(fakeBuffer(audio, 0.05)));
+  recorded.play();
+  context.run(0.1);
+  const duck = gains[1].gain;
+  const target = vi.spyOn(duck, 'setTargetAtTime');
+  recorded.duck(0.14, 0.8);
+  recorded.duck(0.12, 0.35);
+  expect(target.mock.calls.slice(2)).toEqual([[0.35, 0.12, 0.006], [1, 0.14 + 0.035, 0.18]]);
+  context.run(0.041);
+  target.mockClear();
+  recorded.duck(-1, 0.6);
+  expect(target.mock.calls.every(([share]) => share === 0.35 || share === 1)).toBe(true);
+  expect(target.mock.calls.at(-1)?.[1]).toBeCloseTo(context.currentTime + 0.035);
 });
