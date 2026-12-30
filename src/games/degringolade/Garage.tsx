@@ -145,7 +145,7 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
       <fieldset class="kart-options">
         <legend class="visually-hidden">{option.label}</legend>
         {option.choices.map(choice => (
-          <label class="g-choice" key={choice.value}>
+          <label class="g-choice g-pick" key={choice.value}>
             <input type="radio" name={option.id} value={choice.value} checked={choice.value === value} onChange={() => onChange(choice.value)} />
             <span class="g-chip">
               <Profile id={choice.value as KartId} />{choice.label}

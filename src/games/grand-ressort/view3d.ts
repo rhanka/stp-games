@@ -102,6 +102,7 @@ function mover(r: Renderer3D, one: Mover, steps: number, i: number, inBox: boole
 
 /** Before the file of a level is there: the colour of its wall, and nothing on it. */
 const BARE: SceneLook = { background: INK.plum };
+let shadowTick = 0;
 
 export interface Scene3D { draw(r: Renderer3D, camera: Camera, view: Window, middle: number, area: Area, bare?: boolean): void }
 
@@ -109,8 +110,10 @@ export function createScene3D(level: Level, state: State): Scene3D {
   let rig: CameraRig | null = null;
   let made = '';
   const bulb: MutableVec3 = [0, 0, 2.2];
-  const look: SceneLook = { mood: NIGHT.mood, fog: NIGHT.fog, background: INK.air, set: level.id, whole: true, stage: { min: [0, 0, -4], max: [1, 1, 3] }, lamps: [{ at: bulb, color: [1.5, 0.95, 0.4], reach: 7 }] };
+  const look: SceneLook = { mood: NIGHT.mood, fog: NIGHT.fog, background: INK.air, set: level.id, whole: true, stage: { min: [0, 0, -4], max: [1, 1, 3] }, lamps: [{ at: bulb, color: [1.5, 0.95, 0.4], reach: 7 }], shadows: 0 };
   let staged = NaN;
+  let cast: number[] = [];
+  let castAt = -Infinity;
   // Its key: how far it has turned, and when that was read.
   let [turned, at, deep] = [0, state.steps, 0];
   const pose: { -readonly [K in keyof Pose]: Pose[K] } = { run: 0, stride: 0, air: false, rise: 0, key: 0, away: -1 };
@@ -142,10 +145,40 @@ export function createScene3D(level: Level, state: State): Scene3D {
         const far = Math.hypot(x - hero.x, y - hero.y);
         if ((name === 'exit' || (name === 'lamp' && state.taken[i])) && far < near) { near = far; bulb[0] = x; bulb[1] = y + 1.9; lamp.reach = 8; }
       });
+      const later = level.id === LAST.id ? LATER.file : undefined;
+      const showHero = !bare && (state.down === 0 || steps % 8 < 4);
+      const castHero = r.level === 'high' || r.level === 'medium';
+      const speed = Math.abs(hero.vx);
+      const lean = -clamp(speed * 0.014, 0, 0.13);
+      let tall = 1;
+      if (showHero) {
+        // Behind or before what turns: it comes back to its own way on the first floor that stays.
+        const goal = later?.depth(level, state) ?? 0;
+        if (hero.rider >= 0 || hero.ground || state.down > 0) deep += (goal - deep) * (hero.rider >= 0 && goal ? 0.5 : 0.2);
+        // The key turns as fast as the spring is wound: nearly nothing when it has run down.
+        turned = (turned + Math.max(0, steps - at) * (0.012 + 0.2 * woundOf(state))) % (Math.PI * 2);
+        at = steps;
+        pose.air = !hero.ground;
+        pose.run = hero.ground ? hero.x * 2.4 : 0.9;
+        pose.stride = hero.ground ? clamp(speed / 7, 0, 1) : 0.7;
+        pose.rise = hero.ground ? 0 : clamp(hero.vy, -16, 16);
+        pose.key = still ? 0.3 : turned;
+        pose.away = -hero.face;
+        // Stretched on its way up; it leans into its run.
+        tall = still ? 1 : 1 + clamp(hero.vy * 0.009, -0.1, 0.14) + (hero.ground ? 0.03 * Math.abs(Math.sin(pose.run)) * pose.stride : 0);
+        if (castHero && steps - castAt >= 2) {
+          // Only the baked shell casts a shadow. Its position and lean can change independently of the key and limbs.
+          const next = [hero.x, hero.y, deep, hero.face, tall, lean, pose.stride, Number(pose.air), pose.rise];
+          if (next.some((value, i) => !(Math.abs(value - cast[i]) < 0.001))) {
+            cast = next;
+            castAt = steps;
+            look.shadows = ++shadowTick;
+          }
+        }
+      }
       r.begin(rig!, bare ? BARE : look);
       if (bare) return;
       const detail = r.level === 'plain' ? 0 : r.level === 'low' ? 1 : 3;
-      const later = level.id === LAST.id ? LATER.file : undefined;
       if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, half, detail);
       const shown = (x: number, y: number, more = 1) => Math.abs(x - camera.x) < half + more && Math.abs(y - camera.y) < seen / 2 + more + 2;
       // Great wheels in the back, one tooth on each beat.
@@ -217,32 +250,20 @@ export function createScene3D(level: Level, state: State): Scene3D {
         r.pop();
         r.shadow(thing.x, thing.y + 0.01, 0, 1.2, 1);
       }
-      if (state.down === 0 || steps % 8 < 4) {
-        let ground = Math.floor(hero.y + 0.05);
-        while (ground > 0 && !(tileAt(level, Math.floor(hero.x), ground - 1) & (TILE.solid | TILE.ledge))) ground--;
-        if (hero.y - ground < 8) r.shadow(hero.x, hero.ground ? hero.y + 0.01 : ground + 0.02, 0, 0.9, 0.8);
-        // Behind or before what turns: it comes back to its own way on the first floor that stays.
-        const goal = later?.depth(level, state) ?? 0;
-        if (hero.rider >= 0 || hero.ground || state.down > 0) deep += (goal - deep) * (hero.rider >= 0 && goal ? 0.5 : 0.2);
+      if (showHero) {
+        // On the floor its real shadow is enough. In the air the disc says where it will land.
+        if (!castHero || !hero.ground) {
+          let ground = Math.floor(hero.y + 0.05);
+          while (ground > 0 && !(tileAt(level, Math.floor(hero.x), ground - 1) & (TILE.solid | TILE.ledge))) ground--;
+          if (hero.y - ground < 8) r.shadow(hero.x, hero.ground ? hero.y + 0.01 : ground + 0.02, 0, 0.9, 0.8);
+        }
         if (later) {
           const away = seen / 2 / Math.tan(FOV / 2);
           later.hidden(r, level, state, deep, [camera.x + (area.x + area.width / 2 - middle) / tile + away * Math.sin(sway), camera.y - (area.y + area.height / 2 - height / 2) / tile + away * 0.075, away]);
         }
         r.push(); r.translate(hero.x, hero.y, deep); r.rotateY(hero.face < 0 ? Math.PI + 0.35 : -0.35);
-        // The key turns as fast as the spring is wound: nearly nothing when it has run down.
-        turned = (turned + Math.max(0, steps - at) * (0.012 + 0.2 * woundOf(state))) % (Math.PI * 2);
-        at = steps;
-        const speed = Math.abs(hero.vx);
-        pose.air = !hero.ground;
-        pose.run = hero.ground ? hero.x * 2.4 : 0.9;
-        pose.stride = hero.ground ? clamp(speed / 7, 0, 1) : 0.7;
-        pose.rise = hero.ground ? 0 : clamp(hero.vy, -16, 16);
-        pose.key = still ? 0.3 : turned;
-        pose.away = -hero.face;
-        // Stretched on its way up; it leans into its run.
-        const tall = still ? 1 : 1 + clamp(hero.vy * 0.009, -0.1, 0.14) + (hero.ground ? 0.03 * Math.abs(Math.sin(pose.run)) * pose.stride : 0);
         r.scale(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
-        r.rotateZ(-clamp(speed * 0.014, 0, 0.13));
+        r.rotateZ(lean);
         drawHero(r, pose);
         r.pop();
       }

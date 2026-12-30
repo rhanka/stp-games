@@ -111,7 +111,9 @@ it('gives each game a file of its own, within the limits, and none to the page',
 
   // Each debugger is loaded on demand and absent from the default packs.
   const debuggers = Object.keys(files).filter((path) => DEBUGGER.test(path));
-  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'kartMachinesDebug', 'profileSpaces']);
+  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'profileSpaces']);
+  expect(files).not.toHaveProperty(['debug/kart-machines.html']);
+  expect(modulesOf(Object.keys(files)).some(id => id.endsWith('/kartMachinesDebug.ts'))).toBe(false);
   expect(packs.get('degringolade')).toContainEqual(expect.stringMatching(/^assets\/kartMachines-/));
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 

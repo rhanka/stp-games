@@ -170,7 +170,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   // A round can stop under the finger. The panels of a round have their own guard.
   // The first one takes the place of the loading, on the same page: the bar has not moved.
   const isOpened = useRef(false);
-  useSettle(help || inRound ? null : closure ? 'time up' : 'start', !isOpened.current && !closure);
+  const firstStart = !isOpened.current && !closure;
+  useSettle(help || inRound ? null : closure ? 'time up' : 'start', firstStart, firstStart);
   useEffect(() => {
     isOpened.current = true;
   }, []);
