@@ -14,13 +14,18 @@ const area = (outline: readonly Point2[]): number =>
 
 /**
  * Lofts `sections` along x into one role of `pen`, with the caps of `Pen.loft`. Every outline is a closed ring in
- * the (z, y) plane, given in either direction (they are all turned counterclockwise here), and every section has
- * the same number of points, in the same order. The first and the last rings are capped by a fan from their first
+ * the (z, y) plane. The sections have the same number of points in corresponding order, with a common winding
+ * chosen from the largest outline and turned counterclockwise here. The first and the last rings are capped by a fan from their first
  * point, so they must be convex; the rings between them may be concave, as the open cockpit of a hull is.
  */
 export function loftSections<Role extends string>(pen: Pen<Role>, role: Role, sections: readonly Section[]): void {
+  let widestArea = 0;
+  for (const [, outline] of sections) {
+    const signedArea = area(outline);
+    if (Math.abs(signedArea) > Math.abs(widestArea)) widestArea = signedArea;
+  }
   pen.use(role).loft(...sections.map(([at, outline]) => {
-    const ring = area(outline) < 0 ? [...outline].reverse() : outline;
+    const ring = widestArea < 0 ? [outline[0], ...outline.slice(1).reverse()] : outline;
     return ring.map(([z, y]) => [at, y, z]);
   }));
 }

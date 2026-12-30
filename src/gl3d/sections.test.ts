@@ -64,6 +64,14 @@ describe('loftSections', () => {
     expect(volume(mesh)).toBeGreaterThan(0);
   });
 
+  it('keeps the first point as the cap anchor when reversing the loft', () => {
+    const clockwise = [[-1, -1], [-1, 1], [1, 1], [1, -1]] as const;
+    const mesh = lofts([[0, clockwise], [2, clockwise]]);
+    const caps = trianglesOf(mesh).filter(triangle => triangle.every(([x]) => x === 0));
+    expect(caps).toHaveLength(2);
+    expect(caps.every(triangle => triangle.some(([, y, z]) => y === -1 && z === -1))).toBe(true);
+  });
+
   it('faces out whatever direction the outlines are given in', () => {
     const square = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
     for (const outline of [square, [...square].reverse()]) {
