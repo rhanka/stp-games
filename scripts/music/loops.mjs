@@ -6,14 +6,9 @@
 // as in .h2a/research/compose/flipper/opus. Default: that research folder. Everything is written inside
 // this repository: the masters are rendered in .h2a/music-scratch/ (gitignored).
 //
-// The format is MP3 at 112 kbit/s WITHOUT a Xing/LAME tag (-write_xing 0). An encoder adds silence
-// (measured here: 1105 samples of lead-in, and padding up to the frame end), and browsers trim that
-// silence differently when a gapless tag is present, so the decoded buffer would differ between browsers
-// and no loop point could be exact in all of them. Without the tag no decoder trims anything: every
-// browser decodes the same frames, hence the same samples at the same places. The script decodes the
-// shipped file, finds the loop points in that decoded buffer by cross-correlation with the master (never
-// assumed from the encoder), and writes them as samples. No-padding formats (FLAC, WAV) were measured and
-// do not fit the release archive (docs/MUSIC.md); Vorbis and Opus are not decoded by Safari.
+// To encode existing masters: node scripts/music/loops.mjs --encode-masters <master dir>
+// The MP3 carries musical context on both sides of the loop. Decoder delay and resampling can shift
+// the decoded start, so the player locates it with the mono fingerprint written here.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,8 +17,11 @@ import { join } from 'node:path';
 const root = new URL('../..', import.meta.url).pathname;
 const scratch = join(root, '.h2a/music-scratch');
 const verify = process.argv[2] === '--verify';
-const opus = process.argv[verify ? 3 : 2] ?? join(root, '../../research/compose/flipper/opus');
+const useMasters = verify || process.argv[2] === '--encode-masters';
+const opus = process.argv[useMasters ? 3 : 2] ?? join(root, '../../research/compose/flipper/opus');
 const SR = 44100;
+const ROLL = 4096;
+const FINGERPRINT_STRIDE = 16;
 /** kbit/s of the shipped files; measured against 96k and 128k (decode error below, music-kit/measure.mjs). */
 const KBPS = 112;
 /** The calibration gain of each piece, measured by src/audio/recorded-levels.test.ts with the package's test
@@ -77,26 +75,31 @@ function render() {
 function loopPoints(master, decoded) {
   const n = master.length / 2, m = decoded.length / 2;
   const mono = (x, i) => (x[2 * i] + x[2 * i + 1]) / 2;
-  const corr = (off, stride) => {
-    let dot = 0, pa = 0, pb = 0;
-    for (let i = 0; i < n && off + i < m; i += stride) {
-      const a = mono(master, i), b = mono(decoded, off + i);
-      dot += a * b; pa += a * a; pb += b * b;
+  const fingerprint = Array.from({ length: 256 }, (_, i) =>
+    Math.round(32767 * mono(master, i * FINGERPRINT_STRIDE)));
+  let at = 0, best = -Infinity;
+  for (let offset = 0; offset <= 2 * ROLL && offset + n <= m; offset++) {
+    let dot = 0, power = 0;
+    for (let i = 0; i < fingerprint.length; i++) {
+      const sample = mono(decoded, offset + i * FINGERPRINT_STRIDE);
+      dot += sample * fingerprint[i];
+      power += sample ** 2;
     }
-    return dot / Math.sqrt(pa * pb);
-  };
-  let best = -Infinity, at = 0;
-  for (let off = 0; off <= 4096 && off + n <= m; off++) { const c = corr(off, 7); if (c > best) { best = c; at = off; } }
-  let fine = -Infinity;
-  const coarse = at;
-  for (let off = Math.max(0, coarse - 8); off <= coarse + 8 && off + n <= m; off++) { const c = corr(off, 1); if (c > fine) { fine = c; at = off; } }
+    const match = dot / Math.sqrt(power);
+    if (match > best) { best = match; at = offset; }
+  }
+  let dot = 0, pa = 0, pb = 0;
+  for (let i = 0; i < n; i += 7) {
+    const a = mono(master, i), b = mono(decoded, at + i);
+    dot += a * b; pa += a * a; pb += b * b;
+  }
   let seam = 0, jump = 0, error = 0, power = 0;
   for (let c = 0; c < 2; c++) {
     seam = Math.max(seam, Math.abs(decoded[2 * at + c] - decoded[2 * (at + n - 1) + c]));
     for (let i = at + 1; i < at + n; i++) jump = Math.max(jump, Math.abs(decoded[2 * i + c] - decoded[2 * (i - 1) + c]));
   }
   for (let i = 0; i < 2 * n; i++) { const e = decoded[2 * at + i] - master[i]; error += e * e; power += master[i] ** 2; }
-  return { loopStart: at, loopEnd: at + n, decoded: m, correlation: fine, seam, jump, errorDb: 10 * Math.log10(error / power) };
+  return { loopStart: at, loopEnd: at + n, decoded: m, correlation: dot / Math.sqrt(pa * pb), seam, jump, errorDb: 10 * Math.log10(error / power), fingerprint };
 }
 
 /** Integrated loudness and true peak of a file, as music-kit/measure.mjs reads them (the report is on stderr). */
@@ -107,15 +110,23 @@ function loudness(file) {
   return { lufs: num('I'), peak: num('Peak') };
 }
 
-const masters = verify ? opus : render();
+const masters = useMasters ? opus : render();
 if (!verify) mkdirSync(join(root, 'public/music'), { recursive: true });
 const rows = [];
 for (const [id, score, fallback] of PIECES) {
   const master = decode(join(masters, `${score}.wav`));
   const file = join(root, `public/music/${id}.mp3`);
-  if (!verify) run('ffmpeg', ['-v', 'error', '-y', '-i', join(masters, `${score}.wav`), '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-write_xing', '0', file]);
+  if (!verify) {
+    const roll = ROLL * 2;
+    const padded = new Float32Array(master.length + 2 * roll);
+    padded.set(master.subarray(-roll));
+    padded.set(master, roll);
+    padded.set(master.subarray(0, roll), roll + master.length);
+    run('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', 'pipe:0',
+      '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-write_xing', '0', file], { input: Buffer.from(padded.buffer) });
+  }
   const decoded = decode(file);
-  const { loopStart, loopEnd, decoded: total, correlation, seam, jump, errorDb } = loopPoints(master, decoded);
+  const { loopStart, loopEnd, decoded: total, correlation, seam, jump, errorDb, fingerprint } = loopPoints(master, decoded);
   const { lufs, peak } = loudness(file);
   const gain = GAINS[id];
   const data = readFileSync(file);
@@ -123,18 +134,19 @@ for (const [id, score, fallback] of PIECES) {
   const integrity = `sha256-${createHash('sha256').update(data).digest('base64')}`;
   console.log(`${id}: ${bytes} B, ${Math.round((bytes * 8) / (total / SR) / 1000)} kbit/s, LUFS ${lufs}, TP ${peak}, loop ${loopStart}..${loopEnd} of ${total} samples, correlation ${correlation.toFixed(4)}, seam ${seam.toFixed(4)} vs jump ${jump.toFixed(4)}, decode error ${errorDb.toFixed(1)} dB, gain ${gain}`);
   if (correlation < 0.99) throw new Error(`${id}: the decoded file does not match its master`);
-  if (seam > jump * 0.5) throw new Error(`${id}: the loop seam would click`);
-  rows.push(`  '${id}': { file: 'music/${id}.mp3', master: '${score}.wav', loopStart: ${loopStart}, loopEnd: ${loopEnd}, samples: ${total}, rate: ${SR}, lufs: ${lufs}, gain: ${gain}, integrity: '${integrity}', fallback: '${fallback}' },`);
+  if (loopStart < ROLL || total - loopEnd < ROLL) throw new Error(`${id}: insufficient loop context`);
+  if (seam > jump * 0.15) throw new Error(`${id}: the loop seam would click`);
+  const signature = Array.from({ length: fingerprint.length / 16 }, (_, i) =>
+    fingerprint.slice(i * 16, (i + 1) * 16).join(', ')).join(',\n      ');
+  rows.push(`  '${id}': { file: 'music/${id}.mp3', master: '${score}.wav', loopStart: ${loopStart}, loopEnd: ${loopEnd}, samples: ${total}, rate: ${SR}, lufs: ${lufs}, gain: ${gain}, integrity: '${integrity}', fallback: '${fallback}', fingerprint: [\n      ${signature},\n    ] },`);
 }
 
 const data = `// Made by scripts/music/loops.mjs from the masters of the compose pipeline; do not edit by hand.
-// The files are MP3 without a Xing/LAME tag, so every browser decodes the same samples: the encoder's
-// lead-in and tail padding are baked into the frames and sit outside the loop. loopStart and loopEnd are
-// samples in that decoded buffer, measured by the script against the master, never assumed from the encoder.
-// samples is the whole decoded length, rate its sample rate, master the wav of the compose pipeline it was
-// measured against, lufs the integrated loudness of the file, gain the calibration that brings the chain of
-// src/audio/recorded.ts to the level of the worlds (src/audio/recorded-levels.test.ts), and fallback the world
-// that plays when the file does not come. Integrity identifies the file in the offline cache.
+// loopStart, loopEnd and samples describe the reference decode at rate. At runtime, match the
+// mono fingerprint (sampled every ${FINGERPRINT_STRIDE} master frames) and keep the measured loop duration.
+export const FINGERPRINT_STRIDE = ${FINGERPRINT_STRIDE};
+export const LOOP_ROLL = ${ROLL};
+
 export type RecordedId = keyof typeof RECORDED_LOOPS;
 
 export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED_LOOPS, id);

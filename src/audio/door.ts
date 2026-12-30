@@ -84,9 +84,9 @@ export function createEngine(
       const request = (opening = new AbortController());
       void (async () => {
         try {
-          const buffer = await loadRecording(context, piece, request.signal, load);
+          const loop = await loadRecording(context, piece, request.signal, load);
           if (opening !== request) return;
-          recorded.open({ buffer, loopStart: entry.loopStart / entry.rate, loopEnd: entry.loopEnd / entry.rate, gain: entry.gain });
+          recorded.open(loop);
           opening = null;
           if (going) recorded.play();
         } catch (error) {

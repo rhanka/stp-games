@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createTestAudio, measure } from '@sentropic/sound/testing';
 import { createEngine } from './door';
 import { createRecorded } from './recorded';
+import { stampFingerprint } from './recorded-fixture';
 import { isRecorded, RECORDED_LOOPS, type RecordedId } from './recorded-loops';
 import { scoreOf, WORLDS } from './worlds/testing';
 
@@ -23,6 +24,7 @@ function fakeBuffer(audio: AudioContext, value = 0, id: RecordedId = FIRST) {
   const one = RECORDED_LOOPS[id];
   const buffer = audio.createBuffer(1, one.samples, one.rate);
   buffer.getChannelData(0).fill(value);
+  stampFingerprint(buffer, id, one.loopStart);
   return buffer;
 }
 
@@ -81,7 +83,7 @@ it('loops the decoded buffer between the measured points', async () => {
   expect(recorded.voices).toBe(1);
 });
 
-it('refuses a file whose decoded length is not the measured one, and says so', async () => {
+it('refuses a file without the start fingerprint, and says so', async () => {
   const { audio } = createTestAudio();
   const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const wrong = audio.createBuffer(1, entry.samples + 4096, entry.rate);
