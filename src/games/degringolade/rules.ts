@@ -37,7 +37,7 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
     karts: karts.map((who, i): Kart => ({
       ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
       boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, wet: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
-      rank: i, finish: null, fast: 0, hits: 0, passed: 0,
+      rank: i, lapsDone: 0, finish: null, fast: 0, hits: 0, passed: 0,
     })),
     minds: karts.map((_, i) => createMind(seed * 131 + i * 17 + 3, LEVELS[level].skill)),
     bodies: [], foams: [], boxes: track.boxes.flatMap(() => [-9, -9, -9, -9, -9]), nuts: track.nuts.map(() => -9), nextId: 1, dangers: 0, events: [],
@@ -71,9 +71,15 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
-    if (kart.finish !== null || kart.s < race.laps * track.length) continue;
-    kart.finish = race.time;
-    note(race, 'finish', seat, undefined, kart.rank);
+    if (kart.finish !== null) continue;
+    const completed = Math.floor(kart.s / track.length);
+    if (completed <= kart.lapsDone) continue;
+    kart.lapsDone = completed;
+    note(race, 'lap', seat, undefined, Math.min(completed + 1, race.laps));
+    if (completed >= race.laps) {
+      kart.finish = race.time;
+      note(race, 'finish', seat, undefined, kart.rank);
+    }
   }
 }
 
@@ -162,15 +168,21 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // The push.
   let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
   let push = 21 * make.push * (level.top / 39);
-  const rough = Math.abs(kart.d) > track.half[i] + VERGE;
+  const deep = Math.abs(kart.d) - track.half[i] - VERGE;
+  const rough = deep > 0;
   if (kart.boost > 0) {
     kart.boost = Math.max(0, kart.boost - DT);
     kart.fast += DT;
     goal *= kart.power;
     push *= 2.6;
-  } else if (rough && !kart.air) goal *= 0.52;
+  } else if (rough && !kart.air) {
+    // The advantage on rough ground fades farther out, so no shortcut skips a bend.
+    const roughDelta = make.rough - 1;
+    goal *= 0.52 * (1 + (roughDelta > 0 ? roughDelta * clamp((7 - deep) / 3.5, 0, 1) : roughDelta));
+  }
   if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
-  goal *= soil.pace;
+  // On sand the dry half's loss is shared by `rough`; the wet half's gain is not.
+  goal *= soil.pace < 1 ? 1 - (1 - soil.pace) / make.rough : soil.pace;
   if (loose) goal *= 0.4;
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
@@ -206,9 +218,6 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
   walls(race, track, seat);
   findWay(race, seat);
-  if (Math.floor(kart.s / track.length) > Math.floor((kart.s - ahead) / track.length) && kart.s > track.length / 2 && kart.finish === null) {
-    note(race, 'lap', seat, undefined, lapOf(race, kart));
-  }
 }
 
 /** Who no longer goes on is put back in the middle of the road, slowly on its way: the time it took is the whole price. */

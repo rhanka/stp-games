@@ -4,8 +4,7 @@ import '../theme/games.css';
 import { drawMachine, drawWheel, WHEELS } from '../../games/degringolade/karts3d';
 import { BALLS, flipper, hex, Pen } from '../../games/flipper/kit';
 import { BALL } from '../../games/flipper/steel3d';
-import { C } from '../../games/la-barque-coincee/view2d';
-import { vessel } from '../../games/la-barque-coincee/view3d';
+import { vesselModel } from '../../games/la-barque-coincee/boats';
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
 import { createPerspectiveCamera } from '../../gl3d/camera';
@@ -62,10 +61,7 @@ const ICONS: Record<string, {
   },
   'la-barque-coincee': {
     distance: 4.5, yaw: -0.18, pitch: 0.48, target: [0, 0.35, 0],
-    draw: (r) => vessel(r, {
-      x: 0, y: 0, length: 2, hero: true, paint: C.red,
-      vertical: false, selected: false, wake: 0, ring: 0,
-    }, 0),
+    draw: (r) => vesselModel('hero').draw3d(r),
   },
 };
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { LIMITS } from './packs';
 import { servedPath } from '../voice/hop';
 import { FakeCaches, publish, readSite, sharesOf, start, template, type FakeWindow, type Files, type Games } from './testSite';
 
@@ -54,6 +55,33 @@ describe('file list', () => {
     expect(worker.caches.paths(base).filter((path) => path.startsWith(servedPath))).toEqual([]);
   });
 
+  it('versions the recorded loops in the games manifest and installs only their credits', async () => {
+    const base = 'https://family.example/stp-games/';
+    const loop = 'music/ile-au-tresor.mp3';
+    const credits = 'music/CREDITS.md';
+    const withMusic = { ...build, [loop]: 'loop', [credits]: 'credits' };
+    const site = await publish(withMusic);
+    expect(site['sw.js']).toContain(loop);
+    expect(listOf(site).map(([path]) => path)).toContain(`./${credits}`);
+    expect(listOf(site).map(([path]) => path)).not.toContain(`./${loop}`);
+    for (const files of [build, { ...withMusic, [loop]: 'other loop' }]) {
+      expect(versionOf(await publish(files))).not.toBe(versionOf(site));
+    }
+    const worker = start(site, base);
+    await worker.run('install');
+    expect(worker.fetch.mock.calls.filter(([url]) => String(url).endsWith(loop))).toEqual([]);
+    worker.fetch.mockRejectedValueOnce(new Error('offline'));
+    expect(await worker.request(base + credits)).toBe('credits');
+  });
+
+  it('enforces the per-file and aggregate limits on public MP3s', async () => {
+    const one = 'music/ile-au-tresor.mp3';
+    await expect(publish({ ...build, [one]: 'a'.repeat(LIMITS.recordedPiece + 1) })).rejects.toThrow(one);
+    const five = Object.fromEntries(Array.from({ length: 5 }, (_, index) =>
+      [`music/table-${index}.mp3`, 'a'.repeat(LIMITS.recordedPiece)]));
+    await expect(publish({ ...build, ...five })).rejects.toThrow('Recorded music:');
+  });
+
   it('publishes car meshes and textures without precaching them', async () => {
     const files = { 'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture' };
     const site = await publish({ ...build, ...files });
@@ -76,6 +104,20 @@ describe('file list', () => {
     worker.fetch.mockRejectedValueOnce(new Error('offline'));
     expect(await worker.request(car)).toBe('geometry');
     await expect(worker.request(base + 'race-cars/v3/selva-low.car')).rejects.toThrow('offline');
+  });
+
+  it('preserves heard loops in the games cache without a kept marker', async () => {
+    const base = 'https://family.example/stp-games/';
+    const path = 'music/ile-au-tresor.mp3';
+    const worker = start(await publish({ ...build, [path]: 'loop' }), base);
+    await worker.run('install');
+    const cache = await worker.caches.open(`stp-games ${base} games`);
+    const heard = base + path;
+    await cache.put(heard, new Response('loop'));
+    await cache.put(base + 'music/removed.mp3', new Response('retired'));
+    await worker.run('message', { data: { clean: base + 'assets/index-1.js' } });
+    await expect((await cache.match(heard))?.text()).resolves.toBe('loop');
+    expect(await cache.match(base + 'music/removed.mp3')).toBeUndefined();
   });
 
   it('keeps the light cars a page names after downloading them before this worker', async () => {

@@ -181,6 +181,8 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status, score, hint, chapter, outcome, stars,
+    // The table of the round, for the music of the place: `musicAt` in look.ts.
+    place: table.id,
     atRest: () => !round.over && !round.loose && asked === null && hands.pull === null && waits(sim),
     tension: computed(() => (loose.value ? 1 : chapter.value && round.step / table.story.length)),
     input(event) {
@@ -297,6 +299,10 @@ const module: GameModule = {
     summary: TEXTS.summary,
     learning: TEXTS.learning,
     rules: [...TEXTS.rules],
+    credits: [
+      { text: TEXTS.credits.music, href: 'https://creativecommons.org/licenses/by-nc/4.0/' },
+      { text: TEXTS.credits.instruments, href: './music/CREDITS.md' },
+    ],
     players: 1,
     view: VIEW,
     categories: ['adresse'],

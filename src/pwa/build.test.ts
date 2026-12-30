@@ -12,7 +12,7 @@ import { firstPart } from '../shell/catalogue/firstPart';
 import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
 import { readShare } from './pack';
-import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findInstrumentSamples, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRecordedPlayer, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 import { CONTACT_EMAIL, privacyPages } from './privacy';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
@@ -36,6 +36,7 @@ it('publishes both languages for split game and part texts and one language for 
     const assets = join(outDir, 'assets');
     const shares = await Promise.all((await readdir(assets)).filter((name) => /^packs-.*\.json$/.test(name))
       .map((name) => readFile(join(assets, name), 'utf8')));
+    const [player] = findRecordedPlayer(files);
     for (const language of ['fr', 'en'] as const) {
       const packs = shares.flatMap((share) => readShare(share, language).packs);
       const pathsOf = (id: string) => packs.find((pack) => pack.id === id)!.files.map(([path]) => decodeURI(path.slice(2)));
@@ -46,6 +47,13 @@ it('publishes both languages for split game and part texts and one language for 
       const languages = pathsOf('bac-endormi').flatMap((path) => /\/scenario\.json\?language=(fr|en)$/.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
       expect(languages, `bac-endormi in ${language}`).toEqual([language]);
     }
+    const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
+    const offline = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1])['flipper/recorded-loops'];
+    expect(offline).toContainEqual([`./${player}`, expect.stringMatching(/^sha256-/)]);
+    expect(offline).toContainEqual(['./music/ile-au-tresor.mp3', expect.stringMatching(/^sha256-/)]);
+    const stored = JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(worker)![1]);
+    expect(stored).toContainEqual(offline.find(([path]: [string]) => path === `./${player}`));
+    expect(await readFile(join(outDir, 'index.html'), 'utf8')).not.toContain(player);
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }
@@ -114,7 +122,8 @@ it('gives each game a file of its own, within the limits, and none to the page',
 
   // Each debugger is loaded on demand and absent from the default packs.
   const debuggers = Object.keys(files).filter((path) => DEBUGGER.test(path));
-  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'profileSpaces']);
+  expect(debuggers.map(path => path.split('/').at(-1)!.split('-')[0]).sort()).toEqual(['ergo', 'kartMachinesDebug', 'profileSpaces']);
+  expect(packs.get('degringolade')).toContainEqual(expect.stringMatching(/^assets\/kartMachines-/));
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.
@@ -163,6 +172,18 @@ it('gives each game a file of its own, within the limits, and none to the page',
   const heard = [...sound, ...[...music.values()].flat()];
   expect(new Set(heard).size).toBe(heard.length);
   expect(heard.filter((path) => core.has(path) || owners.has(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
+  const instrumentSamples = findInstrumentSamples(plan(files));
+  expect(instrumentSamples).toHaveLength(1);
+  expect(instrumentSamples.filter((path) => core.has(path) || owners.has(path) || heard.includes(path) || findLater(plan(files), packs).includes(path))).toEqual([]);
+  const recordedPlayer = findRecordedPlayer(plan(files));
+  expect(recordedPlayer).toHaveLength(1);
+  const [player] = recordedPlayer;
+  for (const name of ['recorded', 'recorded-file', 'recorded-loops']) {
+    expect(Object.keys(files).filter((path) => modulesOf([path]).some((id) => id.endsWith(`/src/audio/${name}.ts`)))).toEqual(recordedPlayer);
+  }
+  expect([...core, ...rest, ...heard, ...findLater(plan(files), packs)]).not.toContain(player);
+  expect(owners.has(player)).toBe(false);
+  expect(plan(files)[sound[0]].dynamicImports).toContain(player);
 
   // Opening one game asks for the code of no other one, although some of its files are in several lists.
   const page = 'https://games.example/stp/';
@@ -175,7 +196,9 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  checkBudgets(coreSize(plan(files), sizes), games, packs, sizes, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { showcase, code, cards: [...findCards(plan(files)).values()] });
+  const budgets = (weights: ReadonlyMap<string, number>) => checkBudgets(coreSize(plan(files), weights), games, packs, weights, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { recordedPlayer, instrumentSamples, showcase, code, cards: [...findCards(plan(files)).values()] });
+  expect(budgets(sizes)).toContain('recorded music player');
+  expect(() => budgets(new Map(sizes).set(player, LIMITS.recordedPlayer + 1))).toThrow('recorded music player: 8001 bytes');
   expect(rest.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.rest * 0.8);
   // The limit of the 3D part stays near its weight: when it becomes lighter, the limit goes down too.
   expect(scene.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.scene * 0.8);

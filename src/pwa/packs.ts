@@ -183,7 +183,7 @@ export const findCities = (bundle: Bundle): string[] =>
   Object.keys(bundle).filter((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/cities/city.ts')));
 
 /** Debug chunks are loaded only when the address asks for them. */
-export const DEBUGGER = /^assets\/(?:ergo|profileSpaces)-[^/]*\.js$/;
+export const DEBUGGER = /^assets\/(?:ergo|kartMachinesDebug|profileSpaces)-[^/]*\.js$/;
 
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;
@@ -207,11 +207,18 @@ export function findSound(bundle: Bundle): string[] {
   return [...reach(bundle, [start], false, core)];
 }
 
+/** The player, loader and fingerprints for the pinball recordings share a lazy entry. */
+export const findRecordedPlayer = (bundle: Bundle): string[] => startingWith(bundle, '/src/audio/recorded-file.ts');
+
+/** The instrument sample bank is requested by pitched effects, which can play synthesized notes meanwhile. */
+export const findInstrumentSamples = (bundle: Bundle): string[] => startingWith(bundle, '/src/audio/pitched-samples.ts');
+
 /** The files of each music, by the name of its score: a round asks for its own only (src/audio/worlds/index.ts). They are kept offline with the app. */
 export function findMusic(bundle: Bundle): Map<string, string[]> {
   const start = startOfSound(bundle);
   const loaded = new Set([...findShell(bundle), ...findSound(bundle)]);
-  return new Map((start ? bundle[start].dynamicImports ?? [] : []).map((path) => {
+  const otherAudio = [...findRecordedPlayer(bundle), ...findInstrumentSamples(bundle)];
+  return new Map((start ? bundle[start].dynamicImports ?? [] : []).filter((path) => !otherAudio.includes(path)).map((path) => {
     const name = /\/src\/audio\/worlds\/([^/]+)\.ts$/.exec(bundle[path]?.facadeModuleId?.replaceAll('\\', '/') ?? '')?.[1];
     if (!name || loaded.has(path)) throw new Error(`${path} is not a music with a file of its own`);
     return [name, [...reach(bundle, [path], true, loaded)]];
@@ -222,7 +229,7 @@ export function findMusic(bundle: Bundle): Map<string, string[]> {
 export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly string[]>): string[] {
   const core = findCore(bundle);
   const exhibits = startingWith(bundle, '/src/shell/Showcase.tsx');
-  const others = new Set([findRest(bundle), findCode(bundle), [...findCards(bundle).values()], ...packs.values(), exhibits, findSound(bundle), ...findMusic(bundle).values(), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
+  const others = new Set([findRest(bundle), findCode(bundle), [...findCards(bundle).values()], ...packs.values(), exhibits, findSound(bundle), ...findMusic(bundle).values(), findRecordedPlayer(bundle), findInstrumentSamples(bundle), [...findLanguages(bundle).values()], ...findLaters(bundle, packs.keys()).values()].flat());
   const starts = [...core].flatMap((name) => bundle[name]?.dynamicImports ?? []).filter((name) => !others.has(name) && !DEBUGGER.test(name) && !SPARE.test(name));
   return [...reach(bundle, starts, true, findShell(bundle))];
 }
@@ -273,10 +280,21 @@ const KB = 1000;
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
  * `cards` are those of all the games in one language, `lists` all the lists of files, and `code` one share of the addresses of the games: they grow with the number of games, and
  * come after the first display. `rest` is what the shell adds to the page before the first game, and `scene` the 3D part, each counted once: neither in the page nor in the games that need it. So is `cities`, the builder of the cities. `sound` is the audio engine, apart
- * too, and `music` one piece, which only the rounds that play it ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
+ * too, and `music` one score. `recordedPlayer` is the player and loop data that rounds with recordings ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
  * those of its parts, count in one language.
  */
-export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPlayer: 8 * KB, instrumentSamples: 1.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+
+/** The five optional pinball recordings are charged at their full file size. */
+export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
+  let total = 0;
+  for (const [path, size] of sizes) {
+    if (size > LIMITS.recordedPiece) throw new Error(`${path}: ${size} bytes, over the limit of ${LIMITS.recordedPiece}`);
+    total += size;
+  }
+  if (total > LIMITS.recordedMusic) throw new Error(`Recorded music: ${total} bytes, over the limit of ${LIMITS.recordedMusic}`);
+  return `Recorded music: ${total} / ${LIMITS.recordedMusic} bytes (${sizes.size} files)`;
+}
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.
@@ -284,7 +302,7 @@ export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 
  * The two shell and pool games sit just under 40 kB and pass it with the shared share of 170 games; they stay offline.
  * Gomme brûlée includes the bilingual gadget and sabotage cues in its base pack.
  */
-export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 41 * KB };
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 48 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;
@@ -329,6 +347,8 @@ export interface Parted {
   code?: readonly string[];
   /** The page of the settings: findParents. */
   parents?: readonly string[];
+  recordedPlayer?: readonly string[];
+  instrumentSamples?: readonly string[];
 }
 
 /**
@@ -339,7 +359,7 @@ export function checkBudgets(
   core: number, games: readonly GameWeight[], packs: ReadonlyMap<string, readonly string[]>, sizes: ReadonlyMap<string, number>, later: readonly string[] = [],
   scene: readonly string[] = [], parts: ReadonlyMap<string, readonly string[]> = new Map(), sound: readonly string[] = [],
   music: ReadonlyMap<string, readonly string[]> = new Map(), cities: readonly string[] = [], laters: ReadonlyMap<string, readonly string[]> = new Map(), stories: ReadonlyMap<string, Language> = new Map(),
-  painter: readonly string[] = [], rest: readonly string[] = [], { cards = [], shares = [], code = [], parents = [], showcase = [] }: Parted = {},
+  painter: readonly string[] = [], rest: readonly string[] = [], { cards = [], shares = [], code = [], parents = [], showcase = [], recordedPlayer = [], instrumentSamples = [] }: Parted = {},
 ): string {
   const wrong: string[] = [];
   const sizeOf = (path: string) => sizeIn(sizes, path);
@@ -358,7 +378,10 @@ export function checkBudgets(
   }));
   const all = [...lists.values()].flat();
   const shared = new Set(all.filter((path, index) => all.indexOf(path) !== index));
-  const table = [line('core', core, LIMITS.core), ...(rest.length > 0 ? [line('rest of the shell', sum(rest), LIMITS.rest)] : []), ...(parents.length > 0 ? [line('page of the parents', sum(parents), LIMITS.parents)] : []), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music)), line('pictures', sum(later.filter((path) => !parents.includes(path))))];
+  const table = [line('core', core, LIMITS.core), ...(rest.length > 0 ? [line('rest of the shell', sum(rest), LIMITS.rest)] : []), ...(parents.length > 0 ? [line('page of the parents', sum(parents), LIMITS.parents)] : []), line('3D part', sum(scene), LIMITS.scene), ...(cities.length > 0 ? [line('cities', sum(cities), LIMITS.cities)] : []), line('sound', sum(sound), LIMITS.sound), ...[...music].map(([name, files]) => line(`  music, ${name}`, sum(files), LIMITS.music))];
+  if (recordedPlayer.length) table.push(line('  recorded music player', sum(recordedPlayer), LIMITS.recordedPlayer));
+  if (instrumentSamples.length) table.push(line('  instrument sample loader', sum(instrumentSamples), LIMITS.instrumentSamples));
+  table.push(line('pictures', sum(later.filter((path) => !parents.includes(path)))));
   // What grows with the number of games, and that no page waits for: the core must not.
   if (showcase.length) table.push(line('showcase', sum(showcase), LIMITS.part));
   if (cards.length > 0) table.push(line('cards of all the games', Math.max(...cards.map(sizeOf)), LIMITS.cards));

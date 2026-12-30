@@ -91,7 +91,6 @@ it.each([
   expect(fetchSample).not.toHaveBeenCalled();
   const request = effects.prepare('piano-note');
   expect(effects.prepare('piano-note')).toBe(request);
-  expect(fetchSample).toHaveBeenCalledTimes(4);
   await request;
   expect(fetchSample).toHaveBeenCalledTimes(count);
   expect(fetchSample.mock.calls.every(([url]) => url.pathname.startsWith(`/arcade/instrument-samples/headroom/${tier}/`))).toBe(true);

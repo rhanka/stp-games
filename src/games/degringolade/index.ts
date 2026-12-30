@@ -2,9 +2,11 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../../core/contract';
 import { partOf } from '../../core/parts';
 import { type Words, worded } from '../../core/words';
+import { EVENING, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
+import { Garage } from './Garage';
 import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
@@ -35,7 +37,11 @@ const meta: GameMeta = {
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
-  rules: [...texts.rules, `Paris. ${texts.credit}`],
+  rules: [
+    ...texts.rules,
+    ...(Object.keys(texts.karts) as KartId[]).map(id => `${texts.karts[id]}. ${texts.handling[id]}`),
+    `Paris. ${texts.credit}`,
+  ],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -61,8 +67,6 @@ const meta: GameMeta = {
 const AFTER = 2.2;
 /** Seconds on the podium, and those after which a touch ends it. Where it stands, in metres after the line. */
 const PODIUM = { time: 6, least: 1.2, s: 12 };
-/** Before the start one sees who drives, from the front; then the eye goes round. */
-const GREET = { from: -3.6, to: -2.4 };
 /** The first of each is that of who has never chosen. */
 const DRIVES = Object.keys(texts.drives);
 const HELPS = Object.keys(texts.helps);
@@ -75,14 +79,18 @@ const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
   slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', splash: 'splash', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', foam: 'splash', trick: 'flip', pass: 'capture',
 };
-const smooth = (share: number): number => {
-  const x = Math.max(0, Math.min(1, share));
-  return x * x * (3 - 2 * x);
-};
 const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(milliseconds);
 
 /** The scene of the pictures of the catalogue. */
 const FLAT = 'dessin';
+
+/** Night lighting for pictures taken through the normal race page. */
+const CAPTURE_NIGHT: Mood = {
+  ...EVENING,
+  pool: undefined,
+  key: { direction: [-0.46, 0.60, 0.68], color: [1.25, 1.10, 1.45], soft: 0.12 },
+  backdrop: { top: [0.018, 0.027, 0.063], middle: [0.064, 0.095, 0.17], bottom: [0.035, 0.049, 0.08], horizon: 0.57 },
+};
 
 function create(ctx: GameContext): GameInstance {
   const { vitesse, tours, pilote, bolide } = ctx.options;
@@ -137,8 +145,10 @@ function create(ctx: GameContext): GameInstance {
   const world = createWorld(part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
-  const [red, green, blue] = world.mood.backdrop!.middle.map((light) => light ** 0.45);
-  const look: SceneLook = { mood: world.mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  const night = new URLSearchParams(globalThis.location?.search).get('debug') === 'kart-race-night';
+  const mood = night ? CAPTURE_NIGHT : world.mood;
+  const [red, green, blue] = mood.backdrop!.middle.map((light) => light ** 0.45);
+  const look: SceneLook = { mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
@@ -320,7 +330,7 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     render(r) {
-      if (flat) return drawFlat(r);
+      if (flat) return drawFlat(r, mine.kart, mine.pilot);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
         LATER.podium!.drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
@@ -352,7 +362,7 @@ function create(ctx: GameContext): GameInstance {
     render3d: flat ? undefined : (r3) => {
       if (!shape.wide) free = r3.free;
       const turn = honour >= 0 ? Math.PI + (r3.reducedMotion ? 0 : 0.42 * Math.sin(honour * 0.7 - 0.6))
-        : r3.reducedMotion || race.time > GREET.to ? 0 : Math.PI * (1 - smooth((race.time - GREET.from) / (GREET.to - GREET.from))) - 0.35 * (1 - smooth((race.time - GREET.from + 1.4) / 1.8));
+        : 0;
       camera.look(eye, track, free.width / free.height, r3.reducedMotion, turn, honour >= 0 ? 2.1 : 1);
       const { x, z, lookX, lookZ } = camera.sight;
       // The part of the world with real shadows goes with the eye, by steps: each one draws the shadows of the town again.
@@ -380,6 +390,7 @@ const module: GameModule = {
   meta,
   create,
   scene: ScaledRenderer,
+  startChoice: { option: 'bolide', Panel: Garage },
   cover: {
     box,
     prepared: FLAT,

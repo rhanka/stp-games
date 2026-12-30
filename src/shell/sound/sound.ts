@@ -3,14 +3,15 @@
  * a gesture of the player, with some sound on, and never while the round is paused, the page hidden or the phone busy with a call.
  */
 import { effect } from '@preact/signals';
-import type { Engine, WorldId } from '../../audio/door';
+import type { Engine } from '../../audio/door';
 import type { GameContext, GamePulse, MusicBeat, Outcome, PitchedEffect } from '../../core/contract';
+import type { MusicId } from '../../core/look';
 import { insist } from '../../pwa/update';
 import { hearsEffects, hearsMusic, settings, type SettingsStore, type SoundSettings } from './settings';
 
 export interface Sound {
   /** A round opens. Nothing is heard before `go`. Without a world, only the sounds of the game are heard. `onCut` is called when the system takes the sound away while it goes. */
-  open(world: WorldId | undefined, onCut: () => void, instrument?: PitchedEffect): void;
+  open(world: MusicId | undefined, onCut: () => void, instrument?: PitchedEffect): void;
   /** From 0 to 1: how lively the music is. */
   setTension(tension: number): void;
   /** The clock of the game that the music follows, or null. */
@@ -72,7 +73,7 @@ export function createSound({ settings, createContext, taken, load }: SoundInit)
   let context: AudioContext | null = null;
   let engine: Engine | null = null;
   let loading = false;
-  let round: { readonly world: WorldId | undefined; readonly onCut: () => void; readonly instrument?: PitchedEffect; opened: boolean; sampled: boolean } | null = null;
+  let round: { readonly world: MusicId | undefined; readonly onCut: () => void; readonly instrument?: PitchedEffect; opened: boolean; sampled: boolean } | null = null;
   let tension = 0;
   let pulse: GamePulse | null = null;
   let lowered = false; // a voice of the page speaks

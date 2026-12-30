@@ -17,6 +17,7 @@ import { groundOf, inThisLight, painted, useCutPicture } from './theme/painted';
 interface SceneProps {
   meta: CardMeta;
   showcase?: boolean;
+  choice?: boolean;
   /** Leaves out the button of the rules: the game is not there yet. */
   onHelp?: () => void;
   helpButton?: Ref<HTMLButtonElement>;
@@ -30,10 +31,10 @@ interface SceneProps {
 }
 
 /** The place of a game: the same while it loads and once it is ready, so that nothing jumps. */
-export function StartScene({ meta, onHelp, helpButton, notes, characters = false, voice = false, children, showcase }: SceneProps) {
+export function StartScene({ meta, onHelp, helpButton, notes, characters = false, voice = false, children, showcase, choice }: SceneProps) {
   const place = placeOf(meta);
   return (
-    <div class={showcase ? 'g-display' : 'g-scene'}>
+    <div class={choice ? 'g-machine-scene' : showcase ? 'g-display' : 'g-scene'}>
       <div
         class="g-place"
         aria-hidden="true"
@@ -54,7 +55,7 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         {notes}
       </div>
       {/* Not while the game loads: as the characters, it comes with the choices. */}
-      {onHelp && !characters && !showcase && (meta.look?.figure
+      {onHelp && !characters && !showcase && !choice && (meta.look?.figure
         ? <Figure id={meta.id} />
         // The horizon of an age has nothing of the game: its box stands on it.
         : ageLook.value && <span class="g-figure g-boxed" aria-hidden="true"><Cover id={meta.id} /></span>)}

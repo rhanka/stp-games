@@ -33,6 +33,9 @@ export interface Texts {
   saved: string;
   splash: string;
   karts: Record<KartId, string>;
+  handling: Record<KartId, string>;
+  easy: string;
+  gauges: readonly string[];
   gadgets: Record<GadgetId, string>;
   gadgetTips: Record<GadgetId, string>;
   warnings: Record<Threat, readonly [string, string]>;
@@ -57,7 +60,7 @@ export interface Texts {
 
 const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0').replace('.', comma)}`;
 
-const fr: Texts = {
+export const fr: Texts = {
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
   summary: 'Quatre circuits de kart : Paris, la plage, la jungle et le col au couchant. Glisse, lance tes gadgets et esquive les coups des autres.',
@@ -100,7 +103,15 @@ const fr: Texts = {
   struck: { other: 'Touché !', bison: 'Bousculé !', moka: 'Gadget volé !', remi: 'Ça dérape !', croc: 'Mordu !' },
   saved: 'Paré !',
   splash: 'Plouf !',
-  karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
+  karts: { lame: 'Essorage', frelon: 'Bras-en-l’Air', bulldog: 'Haltère', comete: 'Flambée' },
+  handling: {
+    frelon: 'Il part vite et serre les virages.',
+    bulldog: 'Il garde mieux sa vitesse sur le bas-côté et bouge peu quand on le cogne.',
+    lame: 'Tes glissades chargent le turbo plus vite.',
+    comete: 'Il file le plus vite en ligne droite et prend les virages large.',
+  },
+  easy: 'Facile',
+  gauges: ['Vitesse de pointe', 'Accélération', 'Virage serré', 'Poids', 'Charge du turbo'],
   gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
   gadgetTips: { pneu: 'Roule devant toi', matelas: 'Rebond derrière toi', mousse: 'Mousse derrière toi', parapluie: 'Arrête un coup', gant: 'Frappe juste devant', canette: 'Te donne un élan', piano: 'Fonce à travers le peloton' },
   warnings: {
@@ -146,7 +157,7 @@ const fr: Texts = {
   outcome: (rank, time, passed) => `Tu finis ${rank} en ${time}.${passed > 1 ? ` ${passed} dépassements.` : ''}`,
 };
 
-const en: Texts = {
+export const en: Texts = {
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
   summary: 'Four kart tracks: Paris, the beach, the jungle and the mountain pass at sunset. Drift, use gadgets and dodge your rivals’ tricks.',
@@ -189,7 +200,15 @@ const en: Texts = {
   struck: { other: 'Hit!', bison: 'Knocked away!', moka: 'Gadget stolen!', remi: 'You skid!', croc: 'Bitten!' },
   saved: 'Blocked!',
   splash: 'Splash!',
-  karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
+  karts: { lame: 'Spin Cycle', frelon: 'Hands Up', bulldog: 'Deadlift', comete: 'Cookout' },
+  handling: {
+    frelon: 'It pulls away quickly and takes tight turns.',
+    bulldog: 'It keeps more speed on the verge and barely moves when bumped.',
+    lame: 'Your slides charge the boost faster.',
+    comete: 'It’s fastest on the straight and takes wide turns.',
+  },
+  easy: 'Easy',
+  gauges: ['Top speed', 'Acceleration', 'Tight turning', 'Weight', 'Boost charge'],
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
   gadgetTips: { pneu: 'Rolls out ahead', matelas: 'Drops a springy trap behind', mousse: 'Leaves slippery foam behind', parapluie: 'Blocks one hit', gant: 'Punches just ahead', canette: 'Gives you a boost', piano: 'Charge through the pack' },
   warnings: {
@@ -236,4 +255,3 @@ const en: Texts = {
 };
 
 export const texts = spoken({ fr, en });
-export { en, fr };

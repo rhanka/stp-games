@@ -9,6 +9,8 @@ interface Texts {
   rules: Words[];
   aim: string;
   counted: string;
+  setting: string;
+  settings: { plaisance: string; petit: string };
   chapters: string[];
   advice: string[];
   names: BoatNames;
@@ -21,6 +23,8 @@ export const fr: Texts = {
   learning: 'Prévoir où chaque bateau pourra passer et dans quel ordre les déplacer.',
   aim: 'Mène la barque à voile entre les deux feux.',
   counted: 'Coups',
+  setting: 'Décor',
+  settings: { plaisance: 'Port de plaisance', petit: 'Petit port' },
   chapters: ['Le petit port', 'Les longs bateaux', 'Un chemin à ouvrir', 'Les rochers du quai'],
   names: { water: 'eau', rock: 'rocher', sail: 'barque à voile', dinghy: 'canot', barge: 'long bateau', horizontal: 'gauche ou droite', vertical: 'haut ou bas', held: 'en main' },
   rules: [
@@ -48,6 +52,8 @@ export const en: Texts = {
   learning: 'Planning where each boat can go and which one to move first.',
   aim: 'Take the sailboat between the lights.',
   counted: 'Moves',
+  setting: 'Setting',
+  settings: { plaisance: 'Marina', petit: 'Little harbour' },
   chapters: ['Small Harbour', 'Long Boats', 'Make a Path', 'Harbour Rocks'],
   names: { water: 'water', rock: 'rock', sail: 'sailboat', dinghy: 'dinghy', barge: 'long boat', horizontal: 'left or right', vertical: 'up or down', held: 'held' },
   rules: [

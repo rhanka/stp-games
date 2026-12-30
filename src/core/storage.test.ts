@@ -79,7 +79,8 @@ const deviceStores = new Map<string, readonly string[]>([
 ]);
 const browserNames = new Set(['localStorage', 'sessionStorage', 'indexedDB', 'cookieStore', 'openDatabase', 'cookie']);
 const cacheNames = new Set(['caches', 'CacheStorage', 'Cache']);
-const siteCaches = new Set(['src/main.tsx', 'src/pwa/library.ts', 'src/pwa/sw.js', 'src/pwa/testSite.ts']);
+// The recorded loops are files of the site too, kept beside the packs once they are verified.
+const siteCaches = new Set(['src/main.tsx', 'src/audio/recorded-file.ts', 'src/pwa/library.ts', 'src/pwa/sw.js', 'src/pwa/testSite.ts']);
 const keyFactories = new Set(['profileKey', 'defaultProfileKey', 'deviceKey']);
 const itemMethods = new Set(['getItem', 'setItem', 'removeItem']);
 
