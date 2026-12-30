@@ -1,6 +1,6 @@
 import { assist } from '../../games/degringolade/assist';
 import { addCircuit, trackOf } from '../../games/degringolade/circuits';
-import { clamp } from '../../games/degringolade/maths';
+import { clamp, createDice, roll } from '../../games/degringolade/maths';
 import { createRace, step, type RivalDriver } from '../../games/degringolade/rules';
 import { KARTS, LEVELS, PILOTS, TURN, type Command, type Kart, type Level, type Race } from '../../games/degringolade/state';
 import { edgeAt, read, type Track } from '../../games/degringolade/track';
@@ -25,6 +25,11 @@ const zero = { pull: 0, slide: false, use: false, held: false };
 export function installGrandRace(metres: readonly RoadMetre[]) {
   const length = metres.length;
   const row = (i: number) => metres[(i + GRAND_START + length) % length];
+  const at = (station: number) => {
+    const index = metres.findIndex((metre) => metre[5] >= station);
+    if (index < 0) throw new RangeError('Race feature beyond the surveyed lap');
+    return (index + length - GRAND_START) % length / length;
+  };
   const table = (index: 0 | 1 | 2 | 3 | 4) => Float64Array.from(metres, (_, i) => row(i)[index]);
   const x = table(0), z = table(1), left = table(2), right = table(3), line = table(4);
   const tangents = metres.map((_, i) => {
@@ -37,7 +42,11 @@ export function installGrandRace(metres: readonly RoadMetre[]) {
     path: { length, x, z, high: new Float64Array(length).fill(ASPHALT),
       half: left.map((l, i) => (l + right[i]) / 2),
       wayX: Float64Array.from(tangents, ([dx]) => dx), wayZ: Float64Array.from(tangents, ([, dz]) => dz) },
-    ramps: [], cuts: [], pads: [], boxes: [], nuts: [],
+    ramps: [{ at: at(330), long: 14, up: 1.2 }],
+    cuts: [],
+    pads: [[at(290), 0.95], [at(480), -0.95]],
+    boxes: [145, 440, 950, 1280].map(at),
+    nuts: [[at(180), -0.76, -0.76], [at(690), 0.78, 0.78], [at(1210), -0.78, -0.78]],
   });
   const metre = (s: number) => row(Math.floor((s % length + length) % length));
   return { track: trackOf(GRAND_ID), line, racingStation: (s: number) => metre(s)[5], street: (s: number) => metre(s)[6] };
@@ -50,11 +59,14 @@ export function assistGrand(command: Command, kart: Kart, track: Track, level: G
   if (level === 'fou') return;
   const pull = command.pull;
   assist(command, kart, track);
-  if (!command.slide && level === 'normal') command.pull = Math.round(pull + (command.pull - pull) * 0.64);
+  if (!command.slide && level === 'normal') command.pull = Math.round(pull + (command.pull - pull) * 0.22);
 }
 
 /** The computer plans a lane and speed, then steers and slides with ordinary race commands. */
 export function grandDrivers(track: Track, line: Float64Array, seed: number, difficulty: GrandLevel = 'normal'): RivalDriver {
+  const dice = createDice(seed * 131 + 3);
+  const baseCruise = { easy: 0.91, normal: 0.94, nuit: 0.96, fou: 0.95 }[difficulty];
+  const cruising = GRAND_SEATS.map(() => baseCruise + roll(dice) * 0.02);
   // Back-propagate the corner speeds with room for the game’s gradual off-throttle deceleration.
   const limit = track.bend.map((bend) => {
     const turn = Math.abs(bend);
@@ -114,8 +126,7 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
         follow = Math.min(follow, other.vs + Math.max(-4, (gap - buffer) * 0.95));
       }
     }
-    const cruising = (difficulty === 'easy' ? 0.91 : 0.968) + ((seed * 29 + seat * 17) % 31) / 1500;
-    const target = Math.min(top * cruising, read(limit, s + speed * 0.51), follow);
+    const target = Math.min(top * cruising[seat], read(limit, s + speed * 0.51), follow);
     const bend = read(track.bend, s);
     const sideways = clamp((wanted - d) * 2.35, -8, 8);
     const curve = upcoming / Math.max(0.50, 1 - upcoming * d) + (sideways - vd) * 5.6 / speed ** 2;

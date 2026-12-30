@@ -14,6 +14,7 @@ import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
 import { GrandContacts, contactSound, sparkCost } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
+import { drawGrandPickups, grandRoadFeatures } from './grandPickups';
 import { advanceGrandRace, assistGrand, grandDrivers, grandLevel, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import type { Closure, RoadMetre } from './grandRoad';
 import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
@@ -38,6 +39,7 @@ const raceHud = document.querySelector<HTMLElement>('#race-hud')!;
 const raceLap = document.querySelector('#race-lap')!;
 const racePlace = document.querySelector('#race-place')!;
 const raceSpeed = document.querySelector('#race-speed')!;
+const racePickups = document.querySelector('#race-pickups')!;
 const raceCount = document.querySelector('#race-count')!;
 const radians = Math.PI / 180;
 const initial = [2.33316, 48.86865, 343, -1] as const;
@@ -138,11 +140,17 @@ async function start(gl: WebGL2RenderingContext) {
   drawPilotKart(preview, previewKart, false);
   const kartCost = preview.stats();
   const trial = installGrandRace(raceData.metres);
+  const roadFeatures = grandRoadFeatures(trial.track);
   const spins = new Array<number>(8).fill(0);
   preview.begin(views, looks.day);
-  drawGrid(preview, trial.track, newGrandRace(1).karts, spins);
+  const previewRace = newGrandRace(1);
+  drawGrid(preview, trial.track, previewRace.karts, spins);
+  drawGrandPickups(preview, trial.track, previewRace, 0, Infinity);
   const grid = preview.stats();
-  const gridCost = { triangles: grid.triangles + sparkCost.triangles, drawCalls: grid.drawCalls + sparkCost.drawCalls };
+  const gridCost = {
+    triangles: grid.triangles + sparkCost.triangles + roadFeatures.indices.length / 3,
+    drawCalls: grid.drawCalls + sparkCost.drawCalls + 1,
+  };
   let race: Race | undefined;
   let difficulty = grandLevel(query.get('level'));
   raceLevel.value = difficulty;
@@ -412,6 +420,8 @@ async function start(gl: WebGL2RenderingContext) {
       if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
       if (grand.checked && grandRoute && grandLine) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
       if (race) {
+        s.still('grand-road-features', () => roadFeatures, () => {}, roadFeatures);
+        drawGrandPickups(scene, trial.track, race, race.karts[player].s);
         drawGrid(scene, trial.track, race.karts, spins, raceChase.veils, soloPose ? player : undefined);
         contacts.draw(s, race.time);
       }
@@ -443,6 +453,8 @@ async function start(gl: WebGL2RenderingContext) {
       raceLap.textContent = 'Lap ' + lapOf(race, me) + ' / ' + race.laps;
       racePlace.textContent = (me.rank + 1) + ' / ' + race.karts.length;
       raceSpeed.textContent = Math.round(Math.hypot(me.vs, me.vd) * 3.6) + ' km/h';
+      racePickups.textContent = [me.nuts > 0 ? `${me.nuts} ${me.nuts === 1 ? 'nut' : 'nuts'}` : '',
+        me.gadget ? `${me.gadget} ×${me.count}` : ''].filter(Boolean).join(' · ');
       raceCount.textContent = !ready && !running ? 'Preparing grid' : race.time < 0 ? String(Math.ceil(-race.time)) :
         race.time < 0.65 ? 'GO' : me.finish !== null && race.time <= me.finish + 4 ? 'Finish · ' + me.finish.toFixed(2) + ' s' : '';
     }

@@ -48,6 +48,24 @@ describe('Grands Boulevards driving', () => {
     expect(effects.buffer).toHaveLength(1);
   });
 
+  it('collects the circuit pickups and leaves the ramp using shared race physics', () => {
+    const enter = (s: number, d: number) => {
+      const race = newGrandRace(7);
+      race.time = 10;
+      const kart = race.karts[GRAND_PLAYER];
+      Object.assign(kart, { s: s - 0.4, d, vs: 36 });
+      advanceGrandRace(race, grandDrivers(track, line, 7), { pull: 0, slide: false, held: false, use: false });
+      return { kart, events: race.events };
+    };
+    expect(enter(track.boxes[0], 0).events).toContainEqual(expect.objectContaining({ type: 'box', kart: GRAND_PLAYER }));
+    const nut = track.nuts[0], pad = track.pads[0];
+    expect(enter(nut.s, nut.d).kart.nuts).toBe(1);
+    expect(enter(pad.s, pad.d).kart.boosted).toBe('pad');
+    expect(track.circuit.ramps).toHaveLength(1);
+    const ramp = track.circuit.ramps[0];
+    expect(enter(Math.round(ramp.at * track.length) + ramp.long, 0).kart.air).toBe(true);
+  });
+
   it('completes three laps with the entire eight-kart pack', () => {
     const seed = 7, race = newGrandRace(seed), driver = grandDrivers(track, line, seed);
     const camera = new GrandChase();

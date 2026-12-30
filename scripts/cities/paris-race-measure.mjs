@@ -88,10 +88,8 @@ function runRace(race, driver, human, { helped = false, sectors = false } = {}) 
       if (slow[i] === 60) jams++;
     }
   }
-  const finishOf = (i) => race.karts[i].finish;
-  const playerFinish = finishOf(GRAND_PLAYER);
-  const place = playerFinish === null ? null :
-    1 + race.karts.filter((kart, i) => i !== GRAND_PLAYER && kart.finish !== null && kart.finish < playerFinish).length;
+  const playerFinish = me.finish;
+  const place = playerFinish === null ? null : me.rank + 1;
   const rivals = race.karts.filter((_, i) => i !== GRAND_PLAYER).map((kart) => kart.finish);
   return { race, place, playerFinish, rivals, ticks, near, jams, recoveries, low, sector,
     finished: race.karts.filter((kart) => kart.finish !== null).length, elapsed: race.time };
@@ -140,7 +138,7 @@ if (mode === 'places' || mode === 'published') {
         }
       }
       const playerFinish = me.finish;
-      runs.push({ seed, place: playerFinish === null ? null : 1 + race.karts.filter((kart, i) => i !== seatOf && kart.finish !== null && kart.finish < playerFinish).length,
+      runs.push({ seed, place: playerFinish === null ? null : me.rank + 1,
         playerFinish, bestRival: Math.min(...race.karts.filter((_, i) => i !== seatOf).map((kart) => kart.finish ?? Infinity)),
         nearShare: ticks ? near / ticks : null, ticks, finished: race.karts.filter((kart) => kart.finish !== null).length, elapsed: race.time });
       continue;
