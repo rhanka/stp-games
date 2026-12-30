@@ -133,6 +133,21 @@ it('tells the four machines apart: speed after 2 s, radius of one tight bend, ti
   expect(Math.max(...given) / Math.min(...given), 'the hardest hitter against the lightest, in sideways m/s given').toBeGreaterThanOrEqual(1.8);
 }, 30_000);
 
+it('never rewards driving farther off the road', () => {
+  const s = 100;
+  const edge = trackOf('ville').half[s] + VERGE;
+  for (const id of IDS) {
+    const speeds = [1, 4, 7].map(depth => {
+      const d = edge + depth;
+      const { race, me } = placed(s, d, 20, id);
+      held(race, me, s, d, 150);
+      return me.vs;
+    });
+    expect(speeds[1], id).toBeLessThanOrEqual(speeds[0]);
+    expect(speeds[2], id).toBeLessThanOrEqual(speeds[1]);
+  }
+});
+
 it('keeps the four machines balanced on the five circuits, within wide bounds the seeds cannot break', () => {
   const means4: Record<string, number> = { frelon: 0, bulldog: 0, lame: 0, comete: 0 };
   const firsts: Record<string, number> = { frelon: 0, bulldog: 0, lame: 0, comete: 0 };

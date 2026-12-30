@@ -171,7 +171,8 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     push *= 2.6;
   } else if (rough && !kart.air) {
     // Off the road: `rough` holds on the verge, 3.5 m out, then ramps back to the standard penalty, so no shortcut skips a bend.
-    goal *= 0.52 * (1 + (make.rough - 1) * clamp((7 - deep) / 3.5, 0, 1));
+    const roughDelta = make.rough - 1;
+    goal *= 0.52 * (1 + (roughDelta > 0 ? roughDelta * clamp((7 - deep) / 3.5, 0, 1) : roughDelta));
   }
   if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
   // On sand the dry half's loss is shared by `rough`; the wet half's gain is not.
