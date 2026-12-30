@@ -2,6 +2,9 @@ import { LANES } from '../../games/degringolade/things';
 import { edgeAt, PAD, placeAt, read, wrap, type Track } from '../../games/degringolade/track';
 import type { Race } from '../../games/degringolade/state';
 import { hex, Mason, type V } from '../mason';
+import { drawGrandMarkings } from './grandMarkings';
+import { GRAND_START } from './grandRace';
+import type { RoadMetre } from './grandRoad';
 import type { TileScene } from './renderer';
 import { ASPHALT } from './streets';
 
@@ -15,8 +18,8 @@ const LIP = hex(0xffc35c);
 const BOOST = hex(0x48e9ff);
 const point = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
-/** Draw the ramp from the same height and kerb tables that the wheels use. */
-export function grandRoadFeatures(track: Track) {
+/** Render the race furniture with the same height and kerb tables that the wheels use. */
+export function grandRoadFeatures(track: Track, metres: readonly RoadMetre[]) {
   const mesh = new Mason();
   const position = point();
   const at = (s: number, d: number, above = 0): V => {
@@ -55,6 +58,7 @@ export function grandRoadFeatures(track: Track) {
       }
     }
   }
+  drawGrandMarkings(mesh, track, metres, GRAND_START);
   return mesh.model();
 }
 

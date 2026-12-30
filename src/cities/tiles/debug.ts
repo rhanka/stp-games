@@ -136,7 +136,7 @@ async function start(gl: WebGL2RenderingContext) {
   let stream = streetStream;
   const grandLine = grandRoute && grandModel(grandRoute);
   const trial = installGrandRace(raceData.metres);
-  const roadFeatures = grandRoadFeatures(trial.track);
+  const roadFeatures = grandRoadFeatures(trial.track, raceData.metres);
   const spins = new Array<number>(8).fill(0);
   let race: Race | undefined;
   let difficulty = grandLevel(query.get('level'));

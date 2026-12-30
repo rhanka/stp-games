@@ -90,7 +90,7 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
   const scene = new TileScene({ view: area, theme: testTheme, reducedMotion: true });
   const views = { views: [{ area, projection: new Float32Array(16), view: new Float32Array(16) }] };
   const race = newGrandRace(1);
-  const roadFeatures = grandRoadFeatures(track).indices.length / 3;
+  const roadFeatures = grandRoadFeatures(track, metres).indices.length / 3;
   for (const quality of ['high', 'low'] as const) {
     const stream = new TileStream({ get: async (address) => bodies.get(tileKey(address))! }, addresses, lapStreets, panels);
     const peaks = { triangles: 0, drawCalls: 0 };
