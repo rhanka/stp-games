@@ -29,8 +29,8 @@
       <li>Les réglages de son, de voix et d’affichage, le nombre de fois où la voix a présenté un jeu et les durées locales de rendu utilisées pour choisir la qualité graphique en 3D.</li>
       <li>Le contrôle parental et les réglages du mode éducatif, dont les horaires, les limites de temps, le code d’accès parental local, le temps gagné ou utilisé et les tentatives de déverrouillage échouées.</li>
     </ul>
-    <p>Le stockage de session permet de retrouver la recherche, le filtre et la position dans le catalogue après un rechargement lié à une mise à jour, évite de recharger la page plusieurs fois pour la même mise à jour, et garde la marque d’une application d’un seul jeu
-      (<code>?app=&lt;id&gt;</code> dans son adresse de départ) pour la durée de la visite. Le service worker utilise le cache du navigateur pour conserver les fichiers du site et les jeux téléchargés afin de jouer hors ligne.</p>
+    <p>Le stockage de session permet de retrouver la recherche, le filtre et la position dans le catalogue après un rechargement lié à une mise à jour, et évite de recharger la page plusieurs fois pour la même mise à jour. La marque d’une application d’un seul jeu
+      (<code>?app=&lt;id&gt;</code>) reste dans l’adresse : la page la lit à chaque chargement, et la navigation par ancres comme les rechargements la conservent. Le service worker utilise le cache du navigateur pour conserver les fichiers du site et les jeux téléchargés afin de jouer hors ligne.</p>
     <p>Vous pouvez supprimer une note sur la page du jeu. Pour retirer toutes les données sauvegardées et les téléchargements hors ligne, effacez les données du site games.sent-tech.ca dans votre navigateur ou dans celui qui fait fonctionner l’application installée :
       désinstaller une application seule n’efface pas ces données.</p>
 

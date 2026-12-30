@@ -1,69 +1,42 @@
 import { afterEach, expect, it } from 'vitest';
 import { solo, takeSolo } from './solo';
 
-/** A session storage of the test, with its content readable. */
-function store() {
-  const data = new Map<string, string>();
-  return {
-    data,
-    getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => void data.set(key, value),
-    removeItem: (key: string) => void data.delete(key),
-  } as unknown as Storage & { data: Map<string, string> };
-}
+// The accepted marks are the ids of android/games.json, read when the tests are built
+// (virtual:app-ids, src/shell/build/apps.ts): flipper, degringolade, la-barque-coincee today.
 
 afterEach(() => {
   solo.value = null;
 });
 
-it('takes the mark of the start address and keeps it for the visit', () => {
-  const kept = store();
-  takeSolo('?app=flipper', kept);
+it('takes the mark of the start address when it names an app', () => {
+  takeSolo('?app=flipper');
   expect(solo.value).toBe('flipper');
-  expect(kept.data.get('stp-games.app')).toBe('flipper');
-  // A page of the visit that lost the address still shows this game alone.
-  takeSolo('', kept);
-  expect(solo.value).toBe('flipper');
-  takeSolo('?debug=ergo', kept);
+  takeSolo('?app=degringolade');
+  expect(solo.value).toBe('degringolade');
+  takeSolo('?app=la-barque-coincee');
+  expect(solo.value).toBe('la-barque-coincee');
+  takeSolo('?debug=ergo&app=flipper');
   expect(solo.value).toBe('flipper');
 });
 
-it('leaves the site whole without the mark', () => {
-  takeSolo('', store());
-  expect(solo.value).toBeNull();
-  takeSolo('?debug=ergo', store());
-  expect(solo.value).toBeNull();
-});
-
-it('refuses a mark that names no game, and an empty mark ends the mode', () => {
-  const kept = store();
-  takeSolo('?app=flipper', kept);
-  takeSolo('?app=Not-A-Game', kept);
-  expect(solo.value).toBeNull();
-  expect(kept.data.has('stp-games.app')).toBe(false);
-  takeSolo('?app=flipper', kept);
-  takeSolo('?app=', kept);
-  expect(solo.value).toBeNull();
-  expect(kept.data.has('stp-games.app')).toBe(false);
-});
-
-it('ignores a kept mark that names no game', () => {
-  const kept = store();
-  kept.setItem('stp-games.app', 'Not A Game');
-  takeSolo('', kept);
-  expect(solo.value).toBeNull();
-});
-
-it('goes on when the storage is refused', () => {
-  const refused = {
-    getItem: () => { throw new Error('refused'); },
-    setItem: () => { throw new Error('refused'); },
-    removeItem: () => { throw new Error('refused'); },
-  } as unknown as Storage;
-  takeSolo('?app=flipper', refused);
+it('leaves the site whole without the mark, whatever the visit showed before', () => {
+  takeSolo('?app=flipper');
   expect(solo.value).toBe('flipper');
-  takeSolo('', refused);
+  // The query is the only truth: an address without the mark ends the single-game visit, even in
+  // the same tab that opened the app. Nothing is kept in a storage.
+  takeSolo('');
   expect(solo.value).toBeNull();
-  takeSolo('?app=flipper', undefined);
-  expect(solo.value).toBe('flipper');
+  takeSolo('?app=flipper');
+  takeSolo('?debug=ergo');
+  expect(solo.value).toBeNull();
+});
+
+it('refuses a mark that names no app, and an empty mark', () => {
+  takeSolo('?app=flippr'); // a typo names no app
+  expect(solo.value).toBeNull();
+  takeSolo('?app=Not-A-Game');
+  expect(solo.value).toBeNull();
+  takeSolo('?app=flipper');
+  takeSolo('?app=');
+  expect(solo.value).toBeNull();
 });

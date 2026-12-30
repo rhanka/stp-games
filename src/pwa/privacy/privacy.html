@@ -29,8 +29,8 @@
       <li>Sound, voice and display preferences, counts of spoken game introductions, and local frame timings used to choose a 3D graphics quality.</li>
       <li>Parental controls and learning-mode settings, including schedules, time limits, the local parent access code, time earned or used, and failed unlock attempts.</li>
     </ul>
-    <p>Session storage can restore the catalogue search, filter and scroll position after an update reload, prevents repeated reloads for the same update, and keeps the mark of an app of one game
-      (<code>?app=&lt;id&gt;</code> in its start address) for the visit. The service worker uses the browser’s cache to store site files and downloaded games for offline play.</p>
+    <p>Session storage can restore the catalogue search, filter and scroll position after an update reload, and prevents repeated reloads for the same update. The mark of an app of one game
+      (<code>?app=&lt;id&gt;</code>) stays in the address: the page reads it at each load, and hash navigation and reloads keep it. The service worker uses the browser’s cache to store site files and downloaded games for offline play.</p>
     <p>You can remove a rating on its game page. To remove all saved data and offline downloads, clear the site data for games.sent-tech.ca in your browser or in the browser that runs the installed app:
       uninstalling an app alone does not erase this data.</p>
 

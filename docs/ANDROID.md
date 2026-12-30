@@ -12,7 +12,9 @@ the data file, the build, the signing and the target Android level (with its sou
 ## One game alone, in the app
 
 The start address of each app carries a mark: `https://games.sent-tech.ca/?app=<id>#/jeu/<id>`.
-`src/shell/solo.ts` reads the mark once and keeps it for the visit in the session storage. With the
+`src/shell/solo.ts` reads the mark from the address at each load — the query is the only truth, and
+hash navigation and reloads keep it — and accepts only the ids of `android/games.json`, read when
+the site is built (`virtual:app-ids`, `src/shell/build/apps.ts`). With the
 mark, the router (`src/shell/router.ts`) leads every road but the settings back to this game, and
 each change of view (the game, the settings) replaces the history entry instead of adding one, so
 the back button leaves the app rather than returning to the settings; the catalogue links of the
