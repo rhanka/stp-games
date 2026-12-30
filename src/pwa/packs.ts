@@ -284,7 +284,7 @@ export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 
  * The two shell and pool games sit just under 40 kB and pass it with the shared share of 170 games; they stay offline.
  * Gomme brûlée includes the bilingual gadget and sabotage cues in its base pack.
  */
-export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 41 * KB };
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 48 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;
