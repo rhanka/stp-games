@@ -1,4 +1,5 @@
-// Run against a production build. The browser renders each view in order, using one WebGL context.
+// Run against an existing production build. Default: real-race stills.
+// --studio, --scout and --film use the workshop.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -35,21 +36,56 @@ async function gameGzip(root) {
   return bytes.reduce((total, size) => total + size, 0);
 }
 
-const server = await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } });
-let browser;
-try {
-  browser = await chromium.launch({
-    executablePath: process.env.KART_CHROMIUM,
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
-  });
+const circuits = { frelon: 'paris', bulldog: 'col', lame: 'jungle', comete: 'plage' };
+const screens = [
+  { name: 'phone-upright', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  { name: 'phone-flat', viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
+  { name: 'desktop', viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false },
+];
+
+async function captureRaces(browser, base) {
+  for (const [kart, , , pilot] of names) {
+    const circuit = circuits[kart];
+    for (const light of ['day', 'night']) {
+      for (const { name, ...screen } of screens) {
+        const page = await browser.newPage({
+          ...screen, locale: 'fr-CA', colorScheme: light === 'night' ? 'dark' : 'light', serviceWorkers: 'block',
+        });
+        page.on('pageerror', error => process.stderr.write(`${error.stack}\n`));
+        try {
+          const address = new URL(base);
+          if (light === 'night') address.searchParams.set('debug', 'kart-race-night');
+          address.hash = '#/jeu/course';
+          await page.clock.install();
+          await page.goto(address.href);
+          const play = page.getByRole('button', { name: 'Jouer', exact: true });
+          await play.waitFor();
+          await page.clock.runFor(450);
+          for (const [option, value] of Object.entries({ circuit, pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal' })) {
+            await page.locator(`input[type="radio"][name="${option}"][value="${value}"]`).check();
+          }
+          await page.clock.runFor(450);
+          await play.click();
+          await page.locator('.stage.stage-solid canvas').waitFor();
+          await page.clock.runFor(6_200);
+          await page.locator('.play .status').filter({ hasText: 'Tour 1 sur 1' }).waitFor({ state: 'attached' });
+          await page.screenshot({ path: `${out}/race-${kart}-${circuit}-${light}-${name}.png` });
+        } finally {
+          await page.close();
+        }
+      }
+    }
+  }
+}
+
+async function captureWorkshop(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, serviceWorkers: 'block' });
   page.setDefaultTimeout(30_000);
   page.on('pageerror', error => process.stderr.write(`${error.stack}\n`));
   page.on('console', message => {
     if (message.type() === 'error') process.stderr.write(`${message.text()}\n`);
   });
-  const { port } = server.httpServer.address();
-  await page.goto(`http://127.0.0.1:${port}/?debug=kart-machines`);
+  await page.goto(new URL('/?debug=kart-machines', base).href);
   await page.waitForFunction(() => window.kartMachines);
   const save = async (name, data) => writeFile(`${out}/${name}`, Buffer.from(data.split(',')[1], 'base64'));
   const raceStill = (time, start, group) => page.evaluate(({ time, start, group }) => {
@@ -209,7 +245,6 @@ try {
       return sheet.toDataURL();
     }, names);
     await save('outlines-40px.png', outlines);
-    if (!studioOnly) await save('race.png', await raceStill(1.93, 54, 0));
   }
 
   if (!scoutOnly && !studioOnly) {
@@ -303,6 +338,24 @@ try {
       await save('race-film-frames.png', film.strip);
       process.stderr.write('The browser has no VP8 encoder. Saved the race frame strip.\n');
     }
+  }
+}
+
+const server = await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } });
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.KART_CHROMIUM,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+  });
+  const base = `http://127.0.0.1:${server.httpServer.address().port}/`;
+  if (studioOnly || scoutOnly || filmOnly) await captureWorkshop(browser, base);
+  else {
+    if (baseline) {
+      const [gameBefore, gameAfter] = await Promise.all([gameGzip(baseline), gameGzip('dist')]);
+      await writeFile(`${out}/race-gzip.json`, `${JSON.stringify({ gameBefore, gameAfter, gameGrowth: gameAfter - gameBefore }, null, 2)}\n`);
+    }
+    await captureRaces(browser, base);
   }
 } finally {
   await browser?.close();

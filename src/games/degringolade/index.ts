@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../../core/contract';
 import { partOf } from '../../core/parts';
 import { type Words, worded } from '../../core/words';
+import { EVENING, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
@@ -78,6 +79,14 @@ const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(mil
 /** The scene of the pictures of the catalogue. */
 const FLAT = 'dessin';
 
+/** Night lighting for pictures taken through the normal race page. */
+const CAPTURE_NIGHT: Mood = {
+  ...EVENING,
+  pool: undefined,
+  key: { direction: [-0.46, 0.60, 0.68], color: [1.25, 1.10, 1.45], soft: 0.12 },
+  backdrop: { top: [0.018, 0.027, 0.063], middle: [0.064, 0.095, 0.17], bottom: [0.035, 0.049, 0.08], horizon: 0.57 },
+};
+
 function create(ctx: GameContext): GameInstance {
   const { vitesse, tours, pilote, bolide } = ctx.options;
   const part = ctx.part as Part;
@@ -131,8 +140,10 @@ function create(ctx: GameContext): GameInstance {
   const world = createWorld(part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
-  const [red, green, blue] = world.mood.backdrop!.middle.map((light) => light ** 0.45);
-  const look: SceneLook = { mood: world.mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  const night = new URLSearchParams(globalThis.location?.search).get('debug') === 'kart-race-night';
+  const mood = night ? CAPTURE_NIGHT : world.mood;
+  const [red, green, blue] = mood.backdrop!.middle.map((light) => light ** 0.45);
+  const look: SceneLook = { mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
