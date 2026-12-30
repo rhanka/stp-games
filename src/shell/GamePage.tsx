@@ -267,7 +267,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     },
   });
   const LevelMap = path && levels?.LevelMap;
-  const parts = plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
+  const parts = plan.part && plan.part !== choice && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
   const settingsPanel = hasSettings && (
     <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
       <h2>{texts.settings}</h2>
@@ -350,7 +350,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {Showcase && !choice ? <span class="visually-hidden">{submit}</span> : submit}
           </button>
         </div>
-        {choice && parts && <div class="g-panel">{parts}</div>}
+        {choice && parts && <div class="g-panel g-under-dock">{parts}</div>}
         {choice && settingsPanel}
       </form>
       <div class="g-panel g-about-game">
