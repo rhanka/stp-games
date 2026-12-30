@@ -6,12 +6,13 @@
  *   speeds     all eight seats driven by the rival AI: lowest speeds by seat group, per braking sector and overall,
  *              jams (a second below 7 m/s), recoveries, finishes.
  *   published  the same assisted player on the published Paris lap with its native rivals, for reference.
- * Levels are the game's own: nuit, normal, fou. Prints one JSON line on stdout and writes no file. */
+ * Debug levels are easy, normal, night and mad. Prints one JSON line on stdout and writes no file. */
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { runnerImport } from 'vite';
 
-const [mode = 'places', level = 'normal', fromArg = '1', toArg = '50', reference] = process.argv.slice(2);
+const [mode = 'places', requestedLevel = 'normal', fromArg = '1', toArg = '50', reference] = process.argv.slice(2);
+const level = ({ night: 'nuit', mad: 'fou' })[requestedLevel] ?? requestedLevel;
 const from = Number(fromArg), to = Number(toArg);
 if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from > to || to - from >= 50) {
   throw new Error('Specify an inclusive range of at most 50 integer seeds');
@@ -36,12 +37,16 @@ const plugins = baselineSources ? [{
 // One import, one module graph: the circuit registry must be shared with the rules.
 const {
   advanceGrandRace, grandDrivers, GRAND_ID, GRAND_PLAYER, GRAND_SEATS, installGrandRace,
-  assist, assistGrand = assist, addCircuit, trackOf, PARIS_ROAD, createRace, step,
+  assist, assistGrand = assist, addCircuit, trackOf, PARIS_ROAD, createRace, newGrandRace, step,
 } = (await runnerImport('scripts/cities/paris-race-entry', { configFile: false, plugins })).module;
 
-if (!['nuit', 'normal', 'fou'].includes(level)) throw new Error('level must be nuit, normal or fou');
+if (!['easy', 'nuit', 'normal', 'fou'].includes(level)) throw new Error('level must be easy, normal, night or mad');
+if (level === 'easy' && (reference || mode === 'published')) throw new Error('Easy exists only in the current debug trial');
 const audit = JSON.parse(await readFile('debug/city-data/paris-grand-loop.json', 'utf8'));
 const { track, line, racingStation } = installGrandRace(audit.driving.metres);
+const previewRace = reference
+  ? (seed) => createRace({ circuit: GRAND_ID, level, seed, laps: 3, karts: GRAND_SEATS })
+  : (seed) => newGrandRace(seed, level);
 const zero = () => ({ pull: 0, slide: false, use: false, held: false });
 const kmh = (kart) => Math.hypot(kart.vs, kart.vd) * 3.6;
 /** The three braking sectors of the driving reviews, in surveyed stations. */
@@ -59,7 +64,7 @@ function runRace(race, driver, human, { helped = false, sectors = false } = {}) 
     let command = null;
     if (human && me.finish === null) {
       command = zero();
-      if (helped) assistGrand(command, me, track);
+      if (helped) assistGrand(command, me, track, level);
     }
     advanceGrandRace(race, driver, command);
     for (const { type } of race.events) if (type === 'back') recoveries++;
@@ -97,8 +102,8 @@ const round = (value, digits = 2) => (value === null || value === undefined || !
 if (mode === 'places' || mode === 'published') {
   let makeRace, makeDriver, seatOf, helped, publishedTrack;
   if (mode === 'places') {
-    makeRace = (seed) => createRace({ circuit: GRAND_ID, level, seed, laps: 3, karts: GRAND_SEATS });
-    makeDriver = (seed) => grandDrivers(track, line, seed);
+    makeRace = previewRace;
+    makeDriver = (seed) => grandDrivers(track, line, seed, level);
     seatOf = GRAND_PLAYER;
     helped = level !== 'fou'; // the published default: the aid holds at Rapide and Très rapide, not at Folle
   } else {
@@ -161,8 +166,8 @@ if (mode === 'places' || mode === 'published') {
 } else if (mode === 'speeds') {
   const runs = [];
   for (let seed = from; seed <= to; seed++) {
-    const race = createRace({ circuit: GRAND_ID, level, seed, laps: 3, karts: GRAND_SEATS });
-    const driver = grandDrivers(track, line, seed);
+    const race = previewRace(seed);
+    const driver = grandDrivers(track, line, seed, level);
     const result = runRace(race, driver, null, { sectors: true });
     for (const group of ['player', 'rivals']) if (result.low.at[group]) result.low.at[group].seed = seed;
     for (const name of Object.keys(SECTORS)) for (const group of ['player', 'rivals']) if (result.sector[name].at[group]) result.sector[name].at[group].seed = seed;

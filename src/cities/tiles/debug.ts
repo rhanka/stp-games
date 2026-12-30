@@ -14,7 +14,7 @@ import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
 import { GrandContacts, contactSound, sparkCost } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
-import { advanceGrandRace, assistGrand, grandDrivers, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
+import { advanceGrandRace, assistGrand, grandDrivers, grandLevel, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import type { Closure, RoadMetre } from './grandRoad';
 import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
@@ -32,6 +32,7 @@ const themeSelect = document.querySelector<HTMLSelectElement>('#theme')!;
 const kart = document.querySelector<HTMLInputElement>('#kart')!;
 const grand = document.querySelector<HTMLInputElement>('#grand-loop')!;
 const raceButton = document.querySelector<HTMLButtonElement>('#race')!;
+const raceLevel = document.querySelector<HTMLSelectElement>('#race-level')!;
 const instructions = document.querySelector('#instructions')!;
 const raceHud = document.querySelector<HTMLElement>('#race-hud')!;
 const raceLap = document.querySelector('#race-lap')!;
@@ -143,6 +144,8 @@ async function start(gl: WebGL2RenderingContext) {
   const grid = preview.stats();
   const gridCost = { triangles: grid.triangles + sparkCost.triangles, drawCalls: grid.drawCalls + sparkCost.drawCalls };
   let race: Race | undefined;
+  let difficulty = grandLevel(query.get('level'));
+  raceLevel.value = difficulty;
   let driver = grandDrivers(trial.track, trial.line, 1);
   let wheel = createWheel();
   let brake = 0;
@@ -168,8 +171,10 @@ async function start(gl: WebGL2RenderingContext) {
     camera.pitch = 6 * radians;
   };
   const startRace = (seed = 1, replay = false) => {
-    race = newGrandRace(seed);
-    driver = grandDrivers(trial.track, trial.line, seed);
+    difficulty = grandLevel(raceLevel.value);
+    race = newGrandRace(seed, difficulty);
+    driver = grandDrivers(trial.track, trial.line, seed, difficulty);
+    if (difficulty === 'nuit') themeSelect.value = 'cyberpunk';
     demo = replay;
     soloPose = false;
     running = false;
@@ -350,7 +355,7 @@ async function start(gl: WebGL2RenderingContext) {
       if (command) {
         brake = held.has('arrowdown') ? Math.min(1, brake + 2.5 * DT) : 0;
         command.brake = brake;
-        assistGrand(command, kart, trial.track);
+        assistGrand(command, kart, trial.track, difficulty);
       }
       advanceGrandRace(race, driver, command, raceContact);
       race.karts.forEach((kart, seat) => { spins[seat] -= kart.vs * DT / 0.38; });
