@@ -103,6 +103,8 @@ export interface Kart extends Mover {
   held: number;
   /** 0 for the first one. */
   rank: number;
+  /** Highest completed lap, after contact with the other karts. */
+  lapsDone: number;
   finish: number | null;
   /** Counted for the measures and the end: seconds in a boost, hits taken, places won. */
   fast: number;

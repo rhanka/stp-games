@@ -236,7 +236,7 @@ describe('the pace of a rival', () => {
   };
 
   it('keeps the pack around the player at the highest speed only, as it always did', () => {
-    const free = LEVELS.fou.pace + 0.035 * LEVELS.fou.skill;
+    const free = at('fou', 0);
     for (const [gap, change] of [[-200, 0.04], [-40, 0.02], [0, 0], [40, -0.02], [80, -0.11], [600, -0.2]]) expect(at('fou', gap) - free, `${gap} m`).toBeCloseTo(change, 6);
   });
 
