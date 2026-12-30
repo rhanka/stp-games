@@ -17,8 +17,9 @@ owner can confirm.
 - All game data — scores, rounds in progress, progress, ratings and their comments, sound, voice,
   language and view settings, parental settings and the parent code — stays in the browser's local
   storage, session storage and offline cache on the device (`stp-games.*` keys, `src/core/storage.ts`).
-  The site never uploads it: the content security policy allows connections to the site itself only
-  (`connect-src 'self'`, `src/pwa/headers.ts`).
+  With accounts closed online, the site uploads none of this game data. The content security policy
+  permits connections only to the same origin (`connect-src 'self'`, `src/pwa/headers.ts`), where an
+  account service could receive ratings and comments if enabled.
 - Every request goes to the host, games.sent-tech.ca, which receives the usual connection data of
   any website: the requested address, the IP address, the browser headers. The files requested can
   show which games and languages the browser loads. `[TO CONFIRM]` what the host and the ingress in
@@ -34,8 +35,8 @@ owner can confirm.
   that run on the device (`localService === true`, `src/voice/voice.ts`).
 
 **Does the app collect or share any user data? — `[TO CONFIRM]` by the owner.** The app itself
-collects nothing and no game data leaves the device, but the host receives the usual connection
-data of every request, like any website. Whether that counts as collection for the console's form,
+collects nothing. With accounts closed online, game data stays on the device. The host receives
+the usual connection data of every request. Whether that counts as collection for the console's form,
 and the exact answer to paste, is the owner's call with the console's wording.
 
 **Does the app contain ads? — No.** (no ad SDK; the ad identifier permission is removed)
