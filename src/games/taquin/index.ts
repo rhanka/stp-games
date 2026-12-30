@@ -9,7 +9,7 @@ import {
 } from './rules';
 import { texts } from './texts';
 import { draw2d, drawOverlay, type SlideAnim } from './view';
-import { draw3d, warmMeshes } from './view3d';
+import { createDraw3d, warmMeshes } from './view3d';
 
 const SLIDE_TIME = 0.12;
 const UPRIGHT_LAYOUT = layoutFor(UPRIGHT);
@@ -20,6 +20,7 @@ const reduced = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'
 
 function create(ctx: GameContext): GameInstance {
   const solid = ctx.options.vue !== '2d';
+  const draw3d = solid ? createDraw3d() : null;
   const teaching = !!ctx.did;
   const saved = !teaching ? parseSave(ctx.prepared) : null;
   const tutSave = teaching ? parseSave(ctx.prepared) : null;
@@ -246,7 +247,7 @@ function create(ctx: GameContext): GameInstance {
         }
       }
     },
-    render3d: solid ? r3 => draw3d(r3, cam.camera, viewState()) : undefined,
+    render3d: draw3d ? r3 => draw3d(r3, cam.camera, viewState()) : undefined,
     render(r) { const st = viewState(); if (!solid) draw2d(r, layout, st); drawOverlay(r, layout, cam.pose, solid, st); },
     dispose() { queue.length = 0; drag = null; pressed = null; peeking = false; },
   };
