@@ -12,6 +12,8 @@ export interface Common {
   readonly title: string;
   readonly summary: string;
   readonly learning: string;
+  /** Of the recorded pieces, and of the instruments that play them. */
+  readonly credits: { readonly music: string; readonly instruments: string };
   readonly rules: readonly Words[];
   /** Labels of the options `table`, `doigts` and `vue`, and of their choices. */
   readonly options: Readonly<Record<'table' | 'doigts' | 'cotes' | 'ensemble' | 'vue', string>>;
@@ -49,6 +51,7 @@ export const fr: Common = {
   title: 'Flipper des histoires',
   summary: 'Une histoire à raconter avec deux flippers, une balle, puis plusieurs.',
   learning: 'Viser, attendre le bon moment, suivre une histoire jusqu’au bout.',
+  credits: { music: 'Musiques du flipper · CC BY-NC 4.0', instruments: 'Versilian Studios, Karoryfer, FreePats et autres · CC0 1.0' },
   rules: [
     ['Tire le lanceur vers le bas, puis lâche.', 'Garde la flèche du bas appuyée, puis lâche : la balle part.'],
     [
@@ -107,6 +110,7 @@ export const en: Common = {
   title: 'Storybook Pinball',
   summary: 'A story to tell with two flippers, one ball, then several.',
   learning: 'Aim, wait for the right moment, follow a story to its end.',
+  credits: { music: 'Pinball music · CC BY-NC 4.0', instruments: 'Versilian Studios, Karoryfer, FreePats and others · CC0 1.0' },
   rules: [
     ['Pull the launcher down, then let go.', 'Hold the down arrow, then let go: the ball leaves.'],
     [

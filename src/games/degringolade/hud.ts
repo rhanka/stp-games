@@ -8,7 +8,7 @@ import type { Button, Wheel } from './controls';
 import { LOOKS } from './karts3d';
 import { isReady } from './powers';
 import { STAGES } from './show';
-import { type GadgetId, type Kart, stageOf } from './state';
+import { type GadgetId, type Kart, type KartId, type PilotId, stageOf } from './state';
 import { hex } from './solid';
 import type { Texts } from './texts';
 
@@ -177,20 +177,74 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
   });
 }
 
-/** The race in a few flat shapes, for the pictures of the catalogue that have no depth: `cover` in index.ts. */
-export function drawFlat(r: Renderer): void {
-  const [navy, light, pale] = [hex(0x1b2140), hex(0xffdb62), hex(0xfff4c9)];
+/** Rear silhouettes for the flat race picture. */
+export function drawFlat(r: Renderer, kart: KartId, pilot: PilotId): void {
+  const look = LOOKS[pilot];
+  const [body, trim, tail, suit, skin] = [look.body, look.trim, look.tail, look.suit, look.skin].map((color) => hex(color));
+  const [white, chrome, rubber, wood] = [hex(0xeef4f8), hex(0xc3c6c3), hex(0x151821), hex(0xaa5925)];
   r.clear(hex(0x5bb8ec));
   r.poly([128, 240, 208, 240, 408, 640, -72, 640], hex(0x54565a));
-  for (const side of [-1, 1]) r.line(168 + side * 40, 240, 168 + side * 240, 640, 6, side < 0 ? light : CORAL);
-  for (const side of [-1, 1]) {
-    r.rect(168 + side * 92 - 26, 400, 52, 84, hex(0x14111f), { radius: 16 });
-    r.poly([168 + side * 14, 276, 168 + side * 42, 284, 168 + side * 38, 236], navy);
+  for (const side of [-1, 1]) r.line(168 + side * 40, 240, 168 + side * 240, 640, 6, side < 0 ? hex(0xffdb62) : CORAL);
+
+  const wheel = (x: number, y: number, w: number, h: number) => r.rect(x - w / 2, y, w, h, rubber, { radius: 8 });
+  const driver = (y: number) => {
+    r.circle(168, y, 26, pilot === 'nox' || pilot === 'vesper' ? body : skin);
+    r.rect(143, y - 4, 50, 9, tail, { radius: 4 });
+    r.rect(136, y + 23, 64, 45, suit, { radius: 9 });
+  };
+
+  switch (kart) {
+    case 'frelon':
+      for (const side of [-1, 1]) {
+        wheel(168 + side * 65, 406, 23, 54);
+        r.line(168 + side * 30, 374, 168 + side * 64, 283, 19, body);
+        r.circle(168 + side * 65, 279, 14, white);
+      }
+      driver(327);
+      r.poly([112, 416, 136, 365, 200, 365, 224, 416, 191, 463, 145, 463], body);
+      r.circle(168, 389, 27, hex(0xf4c430));
+      wheel(168, 445, 32, 75);
+      break;
+    case 'bulldog':
+      for (const side of [-1, 1]) wheel(168 + side * 69, 411, 39, 109);
+      driver(330);
+      r.rect(104, 385, 128, 86, body, { radius: 6 });
+      r.rect(126, 346, 9, 55, chrome);
+      r.rect(201, 346, 9, 55, chrome);
+      r.rect(79, 341, 178, 10, chrome);
+      for (const side of [-1, 1]) {
+        r.rect(168 + side * 76 - 10, 318, 20, 54, rubber, { radius: 4 });
+        r.rect(168 + side * 88 - 6, 325, 12, 40, trim, { radius: 3 });
+      }
+      r.rect(136, 431, 64, 6, tail, { radius: 3 });
+      break;
+    case 'lame':
+      for (const side of [-1, 1]) for (const out of [0, 1]) wheel(168 + side * (46 + out * 24), 452, 22, 64);
+      driver(306);
+      r.rect(96, 330, 144, 132, white, { radius: 14 });
+      r.circle(168, 398, 50, chrome);
+      r.circle(168, 398, 40, rubber);
+      r.rect(145, 381, 14, 10, white, { radius: 3 });
+      r.rect(177, 385, 14, 10, body, { radius: 3 });
+      r.rect(159, 407, 14, 10, trim, { radius: 3 });
+      r.rect(122, 340, 42, 14, body, { radius: 4 });
+      r.circle(200, 347, 8, tail);
+      break;
+    case 'comete':
+      for (const side of [-1, 1]) {
+        wheel(168 + side * 55, 382, 11, 46);
+        wheel(168 + side * 63, 435, 35, 85);
+        r.line(168 + side * 34, 469, 168 + side * 24, 359, 6, chrome);
+      }
+      driver(319);
+      r.poly([132, 382, 204, 382, 217, 467, 119, 467], body);
+      r.circle(168, 422, 46, rubber);
+      r.circle(168, 402, 45, body);
+      r.rect(120, 411, 96, 6, chrome, { radius: 3 });
+      r.rect(153, 351, 30, 9, wood, { radius: 4 });
+      r.rect(100, 445, 136, 10, body, { radius: 3 });
+      break;
   }
-  r.rect(100, 370, 136, 84, pale, { radius: 18 });
-  r.circle(168, 316, 46, pale);
-  r.rect(130, 306, 76, 18, light, { radius: 9 });
-  r.rect(72, 356, 192, 20, pale, { radius: 6 });
 }
 
 export function drawBanner(r: Renderer, free: Area, text: string): void {

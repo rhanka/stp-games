@@ -204,6 +204,7 @@ export const look: GameLook = {
   figure: true,                    // the things of its box stand on its start page: for a game without three levels, whose characters stand there
   music: 'ruisseau',               // docs/MUSIC.md; without it, the game is silent and shows no button for the sound; `effects: true` in its place for a game that has only sounds
   musicAt: { marche: 'fanfare' },  // only for places of the game with a music of their own
+  musicFrom: '11-14',              // optional: musicAt is heard from this band of age up, the younger ones keep music; without a chosen age, musicAt is heard
 };
 ```
 
