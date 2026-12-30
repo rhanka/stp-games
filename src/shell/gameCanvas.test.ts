@@ -128,14 +128,26 @@ it('gives the canvas the size of the box of the game in 2D', async () => {
 });
 
 it('spreads the canvas of a scene on the whole screen, with the box of the game where it was', async () => {
-  const { stage, board, canvas } = await open('3d');
+  const { stage, board, canvas, session } = await open('3d');
   expect(events.scene).toBe(SceneRenderer); // the one that the game gives
   expect(stage.classes.has('stage-solid')).toBe(true);
   expect(board.style).toMatchObject({ width: '380px', height: '400px' });
   expect(canvas.style.width).toBeFalsy();
   expect(last('resize')).toEqual([400, 800, 2, { x: 10, y: 245, width: 380 }]);
   expect(last('setFree')).toEqual([{ x: 0, y: -72.5, width: 190, height: 345 }]);
-  expect(last('frame')![1]).toBeTypeOf('function');
+  expect(last('frame')).toEqual([session.render, session.render3d]);
+});
+
+it('keeps the 3D scene without drawing the canvas controls for store banners', async () => {
+  document.documentElement.dataset.storeScene = '';
+  try {
+    const { session } = await open('3d');
+    const [overlay, scene] = last('frame')!;
+    expect(overlay).not.toBe(session.render);
+    expect(scene).toBe(session.render3d);
+  } finally {
+    delete document.documentElement.dataset.storeScene;
+  }
 });
 
 it('puts the canvas back in its box when the scene cannot come back', async () => {

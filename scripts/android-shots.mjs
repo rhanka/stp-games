@@ -104,8 +104,20 @@ async function featureScene(browser, base, id, language) {
   const context = await browser.newContext({ viewport: FEATURE, locale, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
   try {
     const page = await context.newPage();
-    const scene = SCENES[id][0];
+    const scene = SCENES[id][id === 'la-barque-coincee' ? 3 : 0];
+    await prepareBoard(page, scene.level);
+    await page.addInitScript(() => {
+      const sceneOnly = () => document.documentElement.setAttribute('data-store-scene', '');
+      if (document.documentElement) sceneOnly();
+      else document.addEventListener('DOMContentLoaded', sceneOnly, { once: true });
+    });
     await startRound(page, base, id, scene.options);
+    // A canvas screenshot also includes DOM elements painted in front of it.
+    await page.addStyleTag({ content: `
+      .play-body > :not(.stage), .stage > :not(canvas), .play > :not(.play-body):not(.play-ground) {
+        visibility: hidden;
+      }
+    ` });
     await page.locator('.stage-solid canvas').waitFor({ state: 'visible', timeout: 30_000 });
     if (id === 'degringolade') await race(page);
     else if (id === 'flipper') await flippers(page);
@@ -152,15 +164,18 @@ async function harbour(page, { language, win }) {
   throw new Error(win ? 'The harbour did not reach a win' : 'The harbour did not register a move');
 }
 
+async function prepareBoard(page, level) {
+  if (!level) return;
+  // An isolated player's progress opens the requested board via the same path as a returning player.
+  await page.addInitScript((level) => localStorage.setItem('stp-games.la-barque-coincee',
+    JSON.stringify({ version: 1, stars: '1'.repeat(level) })), level);
+}
+
 async function capture(browser, base, shot) {
   const context = await browser.newContext({ ...PHONE, locale: shot.locale, reducedMotion: 'reduce', serviceWorkers: 'block' });
   try {
     const page = await context.newPage();
-    if (shot.level) {
-      // An isolated player's progress opens the requested board via the same path as a returning player.
-      await page.addInitScript((level) => localStorage.setItem('stp-games.la-barque-coincee',
-        JSON.stringify({ version: 1, stars: '1'.repeat(level) })), shot.level);
-    }
+    await prepareBoard(page, shot.level);
     await startRound(page, base, shot.id, shot.options);
     const canvas = page.locator('.stage canvas');
     const before = await canvas.screenshot({ timeout: 30_000 });

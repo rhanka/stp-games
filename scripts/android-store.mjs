@@ -63,9 +63,9 @@ export async function makeStore(browser, games, sceneFor) {
             document.documentElement.lang = language;
             const image = document.querySelector('img');
             image.src = src;
+            if (!(await document.fonts.load('62px Caprasimo', title)).length) throw new Error('Caprasimo did not load');
             document.querySelector('h1').textContent = title;
             await image.decode();
-            if (!(await document.fonts.load('62px Caprasimo', title)).length) throw new Error('Caprasimo did not load');
           }, { src: `data:image/png;base64,${image.toString('base64')}`, title: output.title, language: output.language });
           const png = await page.screenshot({ path: output.file });
           const { width, height } = await sharp(png).metadata();
