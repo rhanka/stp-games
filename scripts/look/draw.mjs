@@ -12,11 +12,11 @@ import { createPainter } from './paint.mjs';
 import { paintScene } from './scene.mjs';
 
 /** Shows the models without baking them. */
-class Plain extends Scene {
+export class Plain extends Scene {
   still(_name, _bake, draw) { draw(this); }
 }
 
-function png(out, wide, high) {
+export function png(out, wide, high) {
   const raw = Buffer.alloc((wide * 3 + 1) * high);
   for (let y = 0; y < high; y++) for (let x = 0; x < wide * 3; x++) raw[y * (wide * 3 + 1) + 1 + x] = Math.round(Math.min(1, Math.max(0, out[y * wide * 3 + x])) * 255);
   const chunk = (type, data) => {
