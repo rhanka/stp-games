@@ -6,6 +6,7 @@ import { EVENING, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
+import { Garage } from './Garage';
 import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
@@ -385,6 +386,7 @@ const module: GameModule = {
   meta,
   create,
   scene: ScaledRenderer,
+  startChoice: { option: 'bolide', Panel: Garage },
   cover: {
     box,
     prepared: FLAT,

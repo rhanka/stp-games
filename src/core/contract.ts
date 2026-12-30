@@ -256,6 +256,10 @@ export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
   createShowcase?(): ShowcaseView;
+  startChoice?: {
+    option: string;
+    Panel: ComponentType<{ option: GameOption; value: string; onChange(value: string): void }>;
+  };
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;
