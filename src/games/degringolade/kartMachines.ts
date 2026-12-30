@@ -45,6 +45,8 @@ const enamelWhite = paint(0xeef4f8, 'enamel');
 const tyre = paint(0x151821, 'rubber');
 const wood = paint(0xaa5925, 'wood');
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** A colour made transparent, for the glass ghost of a best race. */
+const faint = (c: Color, alpha: number): Color => (alpha >= 1 ? c : [c[0], c[1], c[2], c[3] * alpha]);
 const smooth = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
@@ -93,16 +95,16 @@ function link(r: Renderer3D, a: Vec3, b: Vec3, w: number, d: number, c: Color) {
   r.pop();
 }
 
-function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: number, trim: Color) {
+function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: number, trim: Color, alpha = 1) {
   r.push();
   r.translate(x, y, z);
-  box(r, 0, 0, 0, 0.21, 0.11, 0.04, iron);
+  box(r, 0, 0, 0, 0.21, 0.11, 0.04, faint(iron, alpha));
   const index = Object.keys(LOOKS).indexOf(pilot);
   for (const i of SIDES) {
     r.push();
     r.translate(i * 0.065, 0, 0.025);
     r.rotateZ([0.32, i * 0.62, 0, 0, -0.42, 0, 0.2][index]);
-    box(r, 0, 0, 0, index === 2 ? 0.09 : 0.036, 0.078 + (index >= 5 ? i * 0.022 : 0), 0.028, trim);
+    box(r, 0, 0, 0, index === 2 ? 0.09 : 0.036, 0.078 + (index >= 5 ? i * 0.022 : 0), 0.028, faint(trim, alpha));
     r.pop();
   }
   r.pop();
@@ -290,8 +292,8 @@ export interface Architecture {
   wheels: readonly Wheel[];
   /** Where the driver sits, and how far the seat leans back, in radians. */
   seat: { x: number; y: number; z: number; tilt: number };
-  /** The static body, baked into one model; the driver is seated by the caller. */
-  build: (into: Renderer3D, pilot: PilotId) => void;
+  /** The static body, baked into one model; the driver is seated by the caller. `alpha` makes it glass, for the ghost of a best race. */
+  build: (into: Renderer3D, pilot: PilotId, alpha?: number) => void;
   flames: readonly Flame[];
   /** Where a pilot's chain holds, or null when the machine carries none. */
   chain: { y?: number; z?: number } | null;
@@ -300,7 +302,7 @@ export interface Architecture {
 }
 
 /** Bras-en-l’Air: a reverse trike, two wide front wheels and a single rear wheel, a dart nose, and two inflated arms on a hazard-yellow blower. */
-function buildFrelon(into: Renderer3D, pilot: PilotId): void {
+function buildFrelon(into: Renderer3D, pilot: PilotId, alpha = 1): void {
   const look = LOOKS[pilot];
   const [body, trim, tail] = [paint(look.body, 'enamel'), paint(look.trim, 'enamel'), paint(look.tail, 'matte', 1.7)];
   const s = new Solid();
@@ -334,12 +336,12 @@ function buildFrelon(into: Renderer3D, pilot: PilotId): void {
   }
   block(s, tail, [-0.14, 0.60, 0.80], [0.14, 0.68, 0.84]);
   s.lo(matte, [section(-0.24, [[0.15, 0.44], [0.13, 0.50]]), section(0.16, [[0.16, 0.46], [0.14, 0.64]])]);
-  s.dr(into);
-  clampPlate(into, pilot, 0, 0.76, 0.42, hex(look.trim));
+  s.dr(into, alpha);
+  clampPlate(into, pilot, 0, 0.76, 0.42, hex(look.trim), alpha);
 }
 
 /** Haltère: a squat four-wheel gym tractor, a blunt bench nose, two tractor stacks, and a cast-iron barbell overhead on two struts. */
-function buildBulldog(into: Renderer3D, pilot: PilotId): void {
+function buildBulldog(into: Renderer3D, pilot: PilotId, alpha = 1): void {
   const look = LOOKS[pilot];
   const [body, tail] = [paint(look.body, 'enamel'), paint(look.tail, 'matte', 1.7)];
   const s = new Solid();
@@ -356,7 +358,7 @@ function buildBulldog(into: Renderer3D, pilot: PilotId): void {
   }
   s.lo(matte, [section(-0.44, [[0.20, 0.50], [0.18, 0.56]]), section(0.04, [[0.21, 0.52], [0.19, 0.72]])]);
   block(s, tail, [-0.30, 0.40, 0.79], [0.30, 0.48, 0.83]);
-  s.dr(into);
+  s.dr(into, alpha);
 }
 
 /** The drum and the chrome ring of Essorage's porthole, on the back of the cabinet; drawn alone for the tests that see it from behind. */
@@ -370,7 +372,7 @@ export function lamePortholeFace(s: Solid): void {
 }
 
 /** Essorage: a washing machine turned around — the glass porthole and its drum on the back, facing the camera, the soap drawer and the dial above it, a bonnet nose in front, and the driver on a low saddle. */
-function buildLame(into: Renderer3D, pilot: PilotId): void {
+function buildLame(into: Renderer3D, pilot: PilotId, alpha = 1): void {
   const look = LOOKS[pilot];
   const [body, trim, tail] = [paint(look.body, 'enamel'), paint(look.trim, 'enamel'), paint(look.tail, 'matte', 1.7)];
   const s = new Solid();
@@ -410,12 +412,12 @@ function buildLame(into: Renderer3D, pilot: PilotId): void {
     block(s, alloy, [side * 0.30, 0.20, 0.72], [side * 0.66, 0.26, 0.84]);
     block(s, trim, [side * 0.52, 0.30, -0.30], [side * 0.56, 0.36, 0.60]);
   }
-  s.dr(into);
-  clampPlate(into, pilot, 0.30, 0.70, -0.43, hex(look.trim));
+  s.dr(into, alpha);
+  clampPlate(into, pilot, 0.30, 0.70, -0.43, hex(look.trim), alpha);
 }
 
 /** Flambée: a long low dragster, a skewer nose between two exposed rails, and a kettle barbecue for an engine, its lid hinged at the front rim. */
-function buildComete(into: Renderer3D, pilot: PilotId): void {
+function buildComete(into: Renderer3D, pilot: PilotId, alpha = 1): void {
   const look = LOOKS[pilot];
   const [body, trim, tail] = [paint(look.body, 'enamel'), paint(look.trim, 'enamel'), paint(look.tail, 'matte', 1.7)];
   const s = new Solid();
@@ -447,19 +449,19 @@ function buildComete(into: Renderer3D, pilot: PilotId): void {
     block(s, trim, [side * 0.85, 0.86, 1.28], [side * 0.89, 1.06, 1.50]);
   }
   block(s, body, [-0.85, 0.92, 1.30], [0.85, 1.00, 1.48]);
-  s.dr(into);
+  s.dr(into, alpha);
   // The kettle bowl, its grate, and the struts that hold it over the tub: a quarter smaller and lower than the lid line of the driver.
   into.push();
   into.translate(0, 0.55, 0.84);
   into.rotateX(Math.PI);
   into.scale(1.14, 1.01, 0.99);
   into.material('enamel');
-  into.mesh(kettleMesh, 0, 0, 0, hex(0x242932));
+  into.mesh(kettleMesh, 0, 0, 0, faint(hex(0x242932), alpha));
   into.pop();
   into.material('steel');
-  into.cylinder(0, 0.55, 0.84, 0.39, 0.04, zinc);
-  for (const side of SIDES) link(into, [side * 0.28, 0.30, 0.42], [side * 0.32, 0.17, 0.72], 0.06, 0.07, zinc);
-  clampPlate(into, pilot, 0, 0.36, -0.90, hex(look.trim));
+  into.cylinder(0, 0.55, 0.84, 0.39, 0.04, faint(zinc, alpha));
+  for (const side of SIDES) link(into, [side * 0.28, 0.30, 0.42], [side * 0.32, 0.17, 0.72], 0.06, 0.07, faint(zinc, alpha));
+  clampPlate(into, pilot, 0, 0.36, -0.90, hex(look.trim), alpha);
 }
 
 export const ARCHITECTURES: Record<MachineId, Architecture> = {
@@ -512,34 +514,35 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
 
 const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, lame: washer, comete: barbecue };
 
-export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {
-  const { clock, action, age } = pose;
-  const calm = r.reducedMotion;
-  const stage = action === 'slide 1' ? 1 : action === 'slide 2' ? 2 : action === 'slide 3' ? 3 : 0;
-  const speed = pose.speed ?? (action === 'rest' || action === 'podium' ? 0 : 1);
-  const steer = (pose.side ?? 1) * (0.32 + stage * 0.20) * Number(stage > 0) * smooth(age / 0.17);
-  const look = LOOKS[pilot];
-  const trim = hex(look.trim);
-  const motion = { ...pose, speed, age: calm ? 0.35 : age, steer, stage, calm };
+/** How the wheels of a machine are driven from outside: spin in radians, steer of the front wheels, bounce in metres. */
+export interface WheelDrive { spin: number; steer: number; bounce: (wheel: number) => number }
+
+/** What every drawing of a machine shares: its own wheels, its baked body and driver, and its motion part.
+ * `body` leans the body alone, after the wheels — the race's springs; zero in the workshop.
+ * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
+function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void): void {
   const machine = ARCHITECTURES[id];
-  for (const { x, z, r: radius, wide } of machine.wheels) {
+  const look = LOOKS[pilot];
+  machine.wheels.forEach(({ x, z, r: radius, wide }, wheel) => {
     r.push();
-    r.translate(x, radius, z);
-    if (z < 0) r.rotateY(steer * 0.21);
-    if (!calm) r.rotateX(-clock * speed * 60);
+    r.translate(x, radius + (m.calm ? 0 : drive.bounce(wheel)), z);
+    if (z < 0) r.rotateY(drive.steer);
+    if (!m.calm) r.rotateX(-drive.spin);
     r.scale(wide, radius, radius);
-    drawWheel(r, !fullWheels);
+    drawWheel(r, light);
     r.pop();
-  }
+  });
   r.push();
-  if (!calm) {
-    r.rotateZ(-steer * 0.012);
-    r.rotateX(action === 'boost' ? -0.045 * Math.sin(Math.PI * smooth(age / 0.64))
-      : action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(age / 0.35)) : 0);
+  if (!m.calm) {
+    r.translate(0, body.drop, 0);
+    r.rotateZ(body.lean - m.steer * 0.012);
+    r.rotateX(body.dive + (m.action === 'boost' ? -0.045 * Math.sin(Math.PI * smooth(m.age / 0.64))
+      : m.action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(m.age / 0.35)) : 0));
   }
-  const rattle = machine.rattle?.(motion);
+  const rattle = machine.rattle?.(m);
   if (rattle) r.translate(rattle[0], rattle[1], 0);
-  r.still(`workshop-${id}-${pilot}`, bake, into => {
+  r.still(`machine-${id}-${pilot}`, bake, (into) => {
     machine.build(into, pilot);
     into.push();
     into.translate(machine.seat.x, machine.seat.y, machine.seat.z);
@@ -547,32 +550,51 @@ export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, p
     drawPilot(into, pilot, 'all');
     into.pop();
   }, 0);
-  if (effects && machine.chain) {
-    const chain = CHAINS[pilot];
-    const count = id === 'bulldog' ? 3 : chain.count;
-    const y = machine.chain.y ?? chain.y;
-    const z = machine.chain.z ?? chain.z;
-    r.material('cloth');
-    for (let i = 0; i < count; i++) {
-      const t = i / count;
-      box(r, -steer * t * 0.21, y - t * (chain.drop + 0.18) + (calm ? 0 : Math.sin(clock * 13 - i) * t * 0.055),
-        z + (i + 0.5) * chain.long, chain.wide, chain.tall, chain.long * 1.06, chain.colors[i % chain.colors.length]);
-    }
-  }
   r.material('enamel');
-  PARTS[id](r, motion, hex(look.body), trim, pilot);
-  if (effects && action === 'boost') {
-    r.material('matte');
-    r.glow(2.2);
-    for (const { x, y, z, tilt } of machine.flames) {
-      const long = 0.32 + 0.23 * (calm ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 48 + x));
-      r.push();
-      r.translate(x, y, z);
-      r.rotateX(tilt);
-      r.cone(0, long / 2, 0, 0.071, long, hex(0x88ddff));
-      r.pop();
-    }
-    r.glow(0);
-  }
+  PARTS[id](r, m, hex(look.body), hex(look.trim), pilot);
+  inside?.(r);
   r.pop();
+}
+
+/** A machine in the race: its wheels turned by the race, its body and driver baked, its motion part driven by the race's state. */
+export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void): void {
+  machineCore(r, id, pilot, m, drive, light, body, inside);
+}
+
+export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {
+  const { clock, action, age } = pose;
+  const calm = r.reducedMotion;
+  const stage = action === 'slide 1' ? 1 : action === 'slide 2' ? 2 : action === 'slide 3' ? 3 : 0;
+  const speed = pose.speed ?? (action === 'rest' || action === 'podium' ? 0 : 1);
+  const steer = (pose.side ?? 1) * (0.32 + stage * 0.20) * Number(stage > 0) * smooth(age / 0.17);
+  const motion = { ...pose, speed, age: calm ? 0.35 : age, steer, stage, calm };
+  const machine = ARCHITECTURES[id];
+  machineCore(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, (r) => {
+    if (effects && machine.chain) {
+      const chain = CHAINS[pilot];
+      const count = id === 'bulldog' ? 3 : chain.count;
+      const y = machine.chain.y ?? chain.y;
+      const z = machine.chain.z ?? chain.z;
+      r.material('cloth');
+      for (let i = 0; i < count; i++) {
+        const t = i / count;
+        box(r, -steer * t * 0.21, y - t * (chain.drop + 0.18) + (calm ? 0 : Math.sin(clock * 13 - i) * t * 0.055),
+          z + (i + 0.5) * chain.long, chain.wide, chain.tall, chain.long * 1.06, chain.colors[i % chain.colors.length]);
+      }
+    }
+    if (effects && action === 'boost') {
+      r.material('matte');
+      r.glow(2.2);
+      for (const { x, y, z, tilt } of machine.flames) {
+        const long = 0.32 + 0.23 * (calm ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 48 + x));
+        r.push();
+        r.translate(x, y, z);
+        r.rotateX(tilt);
+        r.cone(0, long / 2, 0, 0.071, long, hex(0x88ddff));
+        r.pop();
+      }
+      r.glow(0);
+    }
+  });
 }

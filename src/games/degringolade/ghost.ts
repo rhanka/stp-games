@@ -1,20 +1,21 @@
 /** Whom one raced last time: the best race, read from its trace and drawn as clear glass. In later.ts: a race begins without it. */
 import type { Renderer3D } from '../../gl3d/types';
-import { buildBody, LOOKS, WHEELS } from './karts3d';
+import { ARCHITECTURES } from './kartMachines';
+import { LOOKS } from './karts3d';
 import { type Best, type Mark, MARK, MIDDLE, ZERO } from './memory';
 import { SIZE, stand } from './show';
 import { hex } from './solid';
 import type { Kart, KartId, PilotId } from './state';
 import { read, type Track } from './track';
 
-/** The best race of before: its machine as clear glass. */
+/** The best race of before: its machine as clear glass, without its driver, as today. */
 function createGhost(kart: KartId, pilot: PilotId): (r3: Renderer3D) => void {
-  const solid = buildBody(kart, pilot);
+  const machine = ARCHITECTURES[kart];
+  const tail = hex(LOOKS[pilot].tail, 0.35);
   return (r3) => {
-    solid.dr(r3, 0.3);
-    const tail = hex(LOOKS[pilot].tail, 0.35);
+    machine.build(r3, pilot, 0.3);
     r3.material('matte');
-    for (const { x, z, r, wide } of WHEELS) r3.box(x, r, z, wide, r * 1.5, r * 1.5, tail, 0.3);
+    for (const { x, z, r, wide } of machine.wheels) r3.box(x, r, z, wide, r * 1.5, r * 1.5, tail, 0.3);
   };
 }
 

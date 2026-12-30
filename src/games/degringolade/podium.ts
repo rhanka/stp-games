@@ -7,7 +7,7 @@ import { say, WHITE } from './hud';
 import { roll } from './maths';
 import { drawKart, drawSparks, fall, MOST, NIGHT, place, type Show, SIZE, stand } from './show';
 import { hex, paint, Solid } from './solid';
-import type { Race } from './state';
+import { LEVELS, type Race } from './state';
 import { placeAt, type Track } from './track';
 
 /** Of the podium: place across and height. */
@@ -41,7 +41,7 @@ export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track,
     if (i === 3) r3.rotateY(-0.3);
     r3.scale(SIZE);
     if (i < 3 && !r3.reducedMotion) r3.translate(0, Math.max(0, Math.sin(show.clock * (5.5 - i) + i)) * (i === 0 ? 0.22 : 0.1), 0);
-    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, true);
+    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, true, LEVELS[race.level].top);
     r3.pop();
   });
   r3.pop();
@@ -59,6 +59,9 @@ export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: 
     pose.sway = 0.4 * Math.sin(show.clock * 1.1 + i);
     pose.lean = pose.dive = pose.flame = 0;
     pose.bounce.fill(0);
+    pose.action = 'podium';
+    pose.age += dt;
+    pose.landed = 0;
     kart.vs = 0;
   }
   if (roll(show.dice) < 0.7) {

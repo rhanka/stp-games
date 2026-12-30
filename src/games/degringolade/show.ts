@@ -4,9 +4,10 @@ import { bake } from '../../gl3d/bake';
 import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
+import { ARCHITECTURES, drawRaceMachine, type Action, type Flame, type Motion } from './kartMachines';
 import { CHAINS, drawMachine, drawMachineAlive, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
 import { clamp, createDice, type Dice, roll } from './maths';
-import { type Kart, LEVELS, type Race, type RaceEvent } from './state';
+import { type Kart, type KartId, LEVELS, type Race, type RaceEvent, stageOf } from './state';
 import { hex, paint, Solid } from './solid';
 import { armOf, FOAM, LANES } from './things';
 import type { Part } from './world';
@@ -40,6 +41,11 @@ interface Pose {
   sway: number;
   swaying: number;
   look: number;
+  /** The motion of the machine's own part, and how long it has been on. */
+  action: Action;
+  age: number;
+  /** Seconds left of the landing pose after a jump. */
+  landed: number;
   readonly bounce: Float64Array;
   readonly bouncing: Float64Array;
 }
@@ -61,7 +67,7 @@ export interface Show {
 
 export const createShow = (race: Race, part: Part): Show => ({
   part,
-  poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, look: 0, bounce: new Float64Array(4), bouncing: new Float64Array(4) })),
+  poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, look: 0, action: 'rest' as Action, age: 0, landed: 0, bounce: new Float64Array(8), bouncing: new Float64Array(8) })),
   sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0, dice: createDice(1),
 });
 
@@ -115,8 +121,25 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
     pose.sway += pose.swaying * dt;
     // The head goes first: it looks into the bend.
     pose.look = approach(pose.look, clamp(-pose.nose * 0.9 + kart.curve * 14, -0.75, 0.75), 9, dt);
+    // The motion of the machine's own part: what the race is doing with it, and since when.
+    const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
+    let action: Action;
+    if (kart.stun > 0 || kart.wet > 0) action = 'hit';
+    else if (kart.air) action = 'jump';
+    else if (pose.action === 'jump' || pose.landed > 0) action = 'landing';
+    else if (kart.boost > 0) action = 'boost';
+    else if (kart.slide !== 0) action = stage >= 3 ? 'slide 3' : stage === 2 ? 'slide 2' : 'slide 1';
+    else if (kart.vs > 2) action = 'speed';
+    else action = 'rest';
+    if (action === 'landing' && pose.action !== 'landing') pose.landed = 0.6;
+    if (pose.landed > 0) pose.landed = Math.max(0, pose.landed - dt);
+    if (action !== pose.action) {
+      pose.action = action;
+      pose.age = 0;
+    } else pose.age += dt;
     const rough = Math.abs(kart.d) > read(track.half, kart.s) ? 3.4 : 0.9;
-    for (let wheel = 0; wheel < 4; wheel++) {
+    const wheels = ARCHITECTURES[kart.kart].wheels.length;
+    for (let wheel = 0; wheel < wheels; wheel++) {
       if (!kart.air) pose.bouncing[wheel] += (chance() - 0.5) * rough * Math.min(1, speed / 25) * 0.55;
       const rest = kart.air ? -0.1 : 0;
       pose.bouncing[wheel] += ((rest - pose.bounce[wheel]) * 700 - pose.bouncing[wheel] * 26) * dt;
@@ -170,9 +193,9 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
       pose.diving += 1.1;
     } else if (type === 'slide') {
       pose.leaning -= kart.slide * 2.4;
-      for (let i = 0; i < 4; i++) pose.bouncing[i] += 1.4;
+      for (let i = 0; i < ARCHITECTURES[kart.kart].wheels.length; i++) pose.bouncing[i] += 1.4;
     } else if (type === 'land') {
-      for (let i = 0; i < 4; i++) pose.bouncing[i] += 0.28 * Math.min(12, amount || 9);
+      for (let i = 0; i < ARCHITECTURES[kart.kart].wheels.length; i++) pose.bouncing[i] += 0.28 * Math.min(12, amount || 9);
       pose.diving -= 0.9;
       burst(8, show.part.trail?.(track, kart.s, kart.d) ?? DUST, 4, 0.1);
     } else if (type === 'splash') burst(track.fork?.deep ? 6 : 40, SPRAY, 9, 0.16);
@@ -211,21 +234,21 @@ export function drawSparks(r3: Renderer3D, { sparks }: Show): void {
   }
 }
 
-function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean): void {
+function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, flames: readonly Flame[]): void {
   if (pose.flame < 0.05) return;
   const color = FLAMES[kart.boosted];
   const beat = calm ? 1 : 0.92 + 0.12 * Math.sin(clock * 15); // under three beats a second, for eyes that flashes hurt
   const long = (0.45 + (kart.power - 1) * 1.6) * pose.flame * beat;
-  for (const x of PIPES) {
+  for (const { x, y, z, tilt } of flames) {
     r3.push();
-    r3.translate(x, PIPE.y, PIPE.z);
-    r3.rotateX(Math.PI / 2);
+    r3.translate(x, y, z);
+    r3.rotateX(tilt);
     r3.glow(2);
     r3.cone(0, long / 2, 0, 0.13 * pose.flame, long, color);
     r3.cone(0, long * 0.36, 0, 0.09 * pose.flame, long * 0.7, WHITE);
     r3.pop();
+    r3.halo(x, y, z + 0.35, 2.6 * pose.flame, [color[0], color[1], color[2], 0.55]);
   }
-  r3.halo(0, PIPE.y, PIPE.z + 0.35, 2.6 * pose.flame, [color[0], color[1], color[2], 0.55]);
 }
 
 /** Rises, turns and leans as the road does. The space that follows is that of the machine. */
@@ -235,12 +258,12 @@ export function stand(r3: Renderer3D, track: Track, s: number, d: number, y: num
   r3.rotateY(Math.atan2(-place.wayX, -place.wayZ));
 }
 
-/** Links that follow each other, each one a little later than the one before. */
-function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean): void {
+/** Links that follow each other, each one a little later than the one before. `anchor` is where the machine holds them. */
+function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, anchor: { y?: number; z?: number }): void {
   const { count, wide, tall, long, colors, y, z, drop } = CHAINS[kart.pilot];
   const wind = clamp(kart.vs / 40, 0, 1.2);
   r3.push();
-  r3.translate(0, y, z);
+  r3.translate(0, anchor.y ?? y, anchor.z ?? z);
   r3.material('cloth');
   r3.rotateX(drop * (1.6 - wind) + (drop < 0 ? 0 : 0.25 * (1 - Math.min(1, wind))));
   for (let i = 0; i < count; i++) {
@@ -254,8 +277,20 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
   r3.pop();
 }
 
-/** A machine with who drives it, in its own space: on its springs, its wheels turned. */
-export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, light = false): void {
+/** The machines whose own architecture the race already draws; the others still wear the old shared body. */
+const RACE_MACHINES = new Set<KartId>(['frelon']);
+
+/** The motion of a machine's own part, from what the race is doing with it. */
+function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
+  const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
+  const speed = clamp(kart.vs / top, 0, 1.5);
+  const t = Math.max(0, Math.min(1, pose.age / 0.17));
+  const steer = kart.slide !== 0 ? kart.slide * (0.32 + stage * 0.2) * (t * t * (3 - 2 * t)) : 0;
+  return { action: pose.action, age: calm ? 0.35 : pose.age, clock, stage, steer, speed, calm };
+}
+
+/** The old shared body, kept while the four machines come into the race one by one. */
+function drawOldKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, light: boolean): void {
   WHEELS.forEach(({ x, z, r, wide }, wheel) => {
     r3.push();
     r3.translate(x, r + (calm ? 0 : pose.bounce[wheel]), z);
@@ -273,10 +308,25 @@ export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, 
   }
   if (alive) {
     drawMachineAlive(r3, kart.kart, kart.pilot, pose.look, calm ? 0 : pose.look * 0.3);
-    drawChain(r3, kart, pose, clock, calm);
+    drawChain(r3, kart, pose, clock, calm, {});
   } else drawMachine(r3, kart.kart, kart.pilot);
-  drawFlames(r3, kart, pose, clock, calm);
+  drawFlames(r3, kart, pose, clock, calm, PIPES.map((x) => ({ x, y: PIPE.y, z: PIPE.z, tilt: Math.PI / 2 })));
   r3.pop();
+}
+
+/** A machine with who drives it, in its own space: on its springs, its wheels turned. */
+export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, top: number, light = false): void {
+  if (!RACE_MACHINES.has(kart.kart)) {
+    drawOldKart(r3, kart, pose, clock, calm, alive, light);
+    return;
+  }
+  const machine = ARCHITECTURES[kart.kart];
+  const m = motionOf(kart, pose, clock, calm, top);
+  drawRaceMachine(r3, kart.kart, kart.pilot, m, { spin: pose.spin, steer: -pose.steer, bounce: (wheel) => pose.bounce[wheel] }, light,
+    { lean: pose.lean, dive: pose.dive, drop: -0.5 * (pose.bounce[2] + pose.bounce[3]) }, (r) => {
+      if (machine.chain) drawChain(r, kart, pose, clock, calm, machine.chain);
+      drawFlames(r, kart, pose, clock, calm, machine.flames);
+    });
 }
 
 const MODELS = {
@@ -392,7 +442,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, i === seat, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!full || gap > 78 || gap < 42)));
+    drawKart(r3, kart, pose, clock, calm, i === seat, LEVELS[race.level].top, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!full || gap > 78 || gap < 42)));
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);
