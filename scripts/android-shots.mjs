@@ -93,7 +93,7 @@ async function startRound(page, base, id, options) {
 
 async function featureScene(browser, base, id, language) {
   const [, locale] = LANGUAGES.find(([key]) => key === language);
-  const context = await browser.newContext({ viewport: FEATURE, locale, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const context = await browser.newContext({ bypassCSP: true, viewport: FEATURE, locale, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
   try {
     const page = await context.newPage();
     const scene = SCENES[id][id === 'la-barque-coincee' ? 3 : 0];
