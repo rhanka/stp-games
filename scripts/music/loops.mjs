@@ -1,6 +1,7 @@
 // Makes the recorded loops of the pinball tables: public/music/<id>.mp3 and src/audio/recorded-loops.ts.
 //
 // Usage: node scripts/music/loops.mjs [opus dir]
+// Verify shipped MP3s against existing masters without writing: node scripts/music/loops.mjs --verify <master dir>
 // The opus dir holds the scores of the compose pipeline (*-v2.mjs) with music-kit at ../../../music-kit,
 // as in .h2a/research/compose/flipper/opus. Default: that research folder. Everything is written inside
 // this repository: the masters are rendered in .h2a/music-scratch/ (gitignored).
@@ -20,14 +21,15 @@ import { join } from 'node:path';
 
 const root = new URL('../..', import.meta.url).pathname;
 const scratch = join(root, '.h2a/music-scratch');
-const opus = process.argv[2] ?? join(root, '../../research/compose/flipper/opus');
+const verify = process.argv[2] === '--verify';
+const opus = process.argv[verify ? 3 : 2] ?? join(root, '../../research/compose/flipper/opus');
 const SR = 44100;
 /** kbit/s of the shipped files; measured against 96k and 128k (decode error below, music-kit/measure.mjs). */
 const KBPS = 112;
 /** The calibration gain of each piece, measured by src/audio/recorded-levels.test.ts with the package's test
  *  context (AUDIO_MASTERS=.h2a/music-scratch/compose/flipper/opus): the gain that brings the piece, through
  *  the chain of src/audio/recorded.ts, to the level of the fanfare through the engine, both measured the same
- *  way. All the masters come out of the compose pipeline at the same loudness, so one number serves all five. */
+ *  way, separately for each piece. */
 const GAINS = {
   'ile-au-tresor': 0.4316,
   'neuf-mondes': 0.4359,
@@ -86,7 +88,8 @@ function loopPoints(master, decoded) {
   let best = -Infinity, at = 0;
   for (let off = 0; off <= 4096 && off + n <= m; off++) { const c = corr(off, 7); if (c > best) { best = c; at = off; } }
   let fine = -Infinity;
-  for (let off = Math.max(0, at - 8); off <= at + 8 && off + n <= m; off++) { const c = corr(off, 1); if (c > fine) { fine = c; at = off; } }
+  const coarse = at;
+  for (let off = Math.max(0, coarse - 8); off <= coarse + 8 && off + n <= m; off++) { const c = corr(off, 1); if (c > fine) { fine = c; at = off; } }
   let seam = 0, jump = 0, error = 0, power = 0;
   for (let c = 0; c < 2; c++) {
     seam = Math.max(seam, Math.abs(decoded[2 * at + c] - decoded[2 * (at + n - 1) + c]));
@@ -104,13 +107,13 @@ function loudness(file) {
   return { lufs: num('I'), peak: num('Peak') };
 }
 
-const masters = render();
-mkdirSync(join(root, 'public/music'), { recursive: true });
+const masters = verify ? opus : render();
+if (!verify) mkdirSync(join(root, 'public/music'), { recursive: true });
 const rows = [];
 for (const [id, score, fallback] of PIECES) {
   const master = decode(join(masters, `${score}.wav`));
   const file = join(root, `public/music/${id}.mp3`);
-  run('ffmpeg', ['-v', 'error', '-y', '-i', join(masters, `${score}.wav`), '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-write_xing', '0', file]);
+  if (!verify) run('ffmpeg', ['-v', 'error', '-y', '-i', join(masters, `${score}.wav`), '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-write_xing', '0', file]);
   const decoded = decode(file);
   const { loopStart, loopEnd, decoded: total, correlation, seam, jump, errorDb } = loopPoints(master, decoded);
   const { lufs, peak } = loudness(file);
@@ -140,5 +143,10 @@ export const RECORDED_LOOPS = {
 ${rows.join('\n')}
 } as const;
 `;
-writeFileSync(join(root, 'src/audio/recorded-loops.ts'), data);
-console.log('wrote src/audio/recorded-loops.ts and public/music/', PIECES.map(([id]) => `${id}.mp3`).join(', '));
+const metadata = join(root, 'src/audio/recorded-loops.ts');
+if (verify) {
+  if (readFileSync(metadata, 'utf8') !== data) throw new Error('Shipped loop metadata differs from the measurements');
+} else {
+  writeFileSync(metadata, data);
+  console.log('wrote src/audio/recorded-loops.ts and public/music/', PIECES.map(([id]) => `${id}.mp3`).join(', '));
+}
