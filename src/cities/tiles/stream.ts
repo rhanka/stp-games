@@ -174,6 +174,7 @@ export class TileStream {
     const fixturesOf = (mesh: TileMesh) => partsOf(mesh.fixtures)
       .filter(({ bounds }) => visibility(bounds, eye).distance < STREET_FIXTURE_REACH);
     const protectedCells = new Set<Cell>();
+    const foregroundStreets = new Set<Cell>();
     const nearBuildings = new Set<Cell>();
     const landmarks = new Set<Cell>();
     const nearbyFixtures = new Set<Cell>();
@@ -181,8 +182,10 @@ export class TileStream {
       if (!entry.base) return [];
       const detail = reserved.has(entry) && usable(entry);
       const keep = entry === inFront ? front : undefined;
+      const streets = partsOf((detail || entry.base).streets, keep);
+      for (const part of streets) if (visibility(part.bounds, eye).distance < 72) foregroundStreets.add(part);
       if (detail) {
-        for (const part of partsOf(detail.streets, keep)) {
+        for (const part of streets) {
           const bounds = expand(part.bounds, 2);
           if (entry === underKart && contains(point, bounds) || keep && contains(keep, bounds)) protectedCells.add(part);
         }
@@ -193,7 +196,7 @@ export class TileStream {
       for (const part of buildings) if (visibility(part.bounds, eye).distance < BUILDING_RESERVE) nearBuildings.add(part);
       const opera = entry.base.opera ? partsOf([entry.base.opera]) : [];
       for (const part of opera) landmarks.add(part);
-      return [{ entry, opera, parts: [...partsOf((detail || entry.base).streets, keep), ...fixtures, ...buildings, ...opera] }];
+      return [{ entry, opera, parts: [...streets, ...fixtures, ...buildings, ...opera] }];
     });
     let triangles = GROUND_AND_SKY.triangles + extras.triangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
     for (const choice of chosen) {
@@ -211,6 +214,7 @@ export class TileStream {
     if (triangles > budget) {
       const keepRank = (cell: Cell) => {
         if (nearBuildings.has(cell) || landmarks.has(cell)) return 3;
+        if (foregroundStreets.has(cell)) return 3;
         const [w, n, e, s] = cell.bounds;
         const x = (w + e) / 2 - eye.x, z = (n + s) / 2 - eye.z;
         const depth = x * eye.lookX + z * eye.lookZ;

@@ -148,7 +148,7 @@ async function start(gl: WebGL2RenderingContext) {
   let wheel = createWheel();
   let brake = 0;
   let demo = false, running = false, accumulator = 0;
-  let replayPan = 0, replayFov = 59, replayPitch = 6, manualFrames = false;
+  let replayPan = 0, replayFov = 59, replayPitch = 6, manualFrames = false, framedReplay = false;
   let soloPose = false;
   const raceChase = new GrandChase();
   const racePosition = raceChase.player;
@@ -168,9 +168,25 @@ async function start(gl: WebGL2RenderingContext) {
     camera.z = raceChase.z;
     camera.pitch = 6 * radians;
   };
+  const gridEnd: Place = { ...racePosition };
   const raceView = () => {
-    const view = garnierView(trial.racingStation(race!.karts[player].s), raceChase, replayPitch, replayFov);
-    return { ...view, yaw: view.yaw + replayPan * radians };
+    const running = race!;
+    const height = racePosition.y + CHASE_UP;
+    const view = framedReplay
+      ? { x: raceChase.x, z: raceChase.z, yaw: raceChase.yaw, pitch: replayPitch, fov: replayFov, height }
+      : garnierView(trial.racingStation(running.karts[player].s), raceChase, replayPitch, replayFov);
+    if (soloPose || framedReplay || running.time >= 1.65) return { ...view, yaw: view.yaw + replayPan * radians };
+    const trailing = running.karts.reduce((a, b) => a.s < b.s ? a : b);
+    placeAt(gridEnd, trial.track, trailing.s, 0);
+    const t = Math.max(0, running.time) / 1.65;
+    const blend = t * t * (3 - 2 * t);
+    const x = gridEnd.x - gridEnd.wayX * 12;
+    const z = gridEnd.z - gridEnd.wayZ * 12;
+    return {
+      x: x + (view.x - x) * blend, z: z + (view.z - z) * blend, yaw: view.yaw,
+      pitch: 10 + (view.pitch - 10) * blend, fov: view.fov,
+      height: 5.35 + (height - 5.35) * blend,
+    };
   };
   const startRace = (seed = 1, replay = false) => {
     difficulty = grandLevel(raceLevel.value);
@@ -179,6 +195,10 @@ async function start(gl: WebGL2RenderingContext) {
     if (difficulty === 'nuit') themeSelect.value = 'cyberpunk';
     demo = replay;
     soloPose = false;
+    framedReplay = false;
+    replayPan = 0;
+    replayFov = 59;
+    replayPitch = 6;
     running = false;
     accumulator = 0;
     spins.fill(0);
@@ -386,7 +406,7 @@ async function start(gl: WebGL2RenderingContext) {
     const yaw = view ? view.yaw : camera.yaw;
     const eyeX = view ? view.x : camera.x, eyeZ = view ? view.z : camera.z;
     perspective(eye.projection, fov, aspect, 0.14, 560);
-    orbit(eye.view, eyeX, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
+    orbit(eye.view, eyeX, view ? view.height : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
       eyeZ, yaw, view ? view.pitch * radians : camera.pitch, 0);
     stream = race ? raceStream : streetStream;
     if (race) placeAt(aheadPosition, trial.track, race.karts[player].s + STREET_LOOKAHEAD);
@@ -407,7 +427,8 @@ async function start(gl: WebGL2RenderingContext) {
         drawGrandSpectators(scene, crowd, [eyeX, eyeZ], [-Math.sin(yaw), -Math.cos(yaw)],
           quality() === 'low' ? 66 : 105, theme);
         drawGrandPickups(scene, trial.track, race, race.karts[player].s);
-        drawGrid(scene, trial.track, race.karts, spins, raceChase.veils, soloPose ? player : undefined);
+        const chaseVeils = Math.hypot(eyeX - raceChase.x, eyeZ - raceChase.z) < 1 ? raceChase.veils : undefined;
+        drawGrid(scene, trial.track, race.karts, spins, chaseVeils, soloPose ? player : undefined);
         contacts.draw(s, race.time);
       }
       else if (chase) {
@@ -503,6 +524,28 @@ async function start(gl: WebGL2RenderingContext) {
       if (draw) paint(performance.now(), 0);
     } : undefined,
     manualReplay: recording ? () => { manualFrames = true; } : undefined,
+    seekReplay: recording ? (ticks: number) => {
+      startRace(param('seed', 1), true);
+      tickRace(ticks);
+    } : undefined,
+    visibleRivals: recording ? () => {
+      const view = raceView();
+      const cos = Math.cos(view.yaw), sin = Math.sin(view.yaw);
+      const pitch = view.pitch * radians;
+      const aspect = canvas.clientWidth / canvas.clientHeight;
+      const tall = Math.tan(raceVerticalFov(view.fov * radians, aspect) / 2);
+      const rival: Place = { ...racePosition };
+      return race!.karts.flatMap((kart, seat) => {
+        if (seat === player) return [];
+        placeAt(rival, trial.track, kart.s, kart.d, kart.y);
+        const x = rival.x - view.x, z = rival.z - view.z, y = rival.y + 0.60 - view.height;
+        const flat = -x * sin - z * cos;
+        const depth = flat * Math.cos(pitch) - y * Math.sin(pitch);
+        const rise = flat * Math.sin(pitch) + y * Math.cos(pitch);
+        return depth > 2 && depth < 145 && Math.abs(x * cos - z * sin) + 0.48 < depth * tall * aspect &&
+          Math.abs(rise) + 0.36 < depth * tall ? [seat] : [];
+      });
+    } : undefined,
     poseReplay: recording ? (station: number) => {
       const index = raceData.metres.findIndex((row) => row[5] >= station);
       if (index < 0) throw new Error('Pose beyond the Grand Loop');
@@ -527,6 +570,7 @@ async function start(gl: WebGL2RenderingContext) {
         peak: data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) };
     } : undefined,
     frameReplay: recording ? (pan: number, fov: number, pitch = 6) => {
+      framedReplay = true;
       replayPan = pan;
       replayFov = fov;
       replayPitch = pitch;

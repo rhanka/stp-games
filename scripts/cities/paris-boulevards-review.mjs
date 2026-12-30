@@ -9,8 +9,8 @@ import { withPilot, work } from './city-tiles-browser.mjs';
 
 const { MAX_CALLS, VIEWS } = (await runnerImport('src/cities/tiles/stream.ts', { configFile: false })).module;
 const [mode, filmLook, ...rest] = process.argv.slice(2);
-if (rest.length || !(mode === 'pictures' && !filmLook || mode === 'film' && ['day', 'night'].includes(filmLook))) {
-  throw new Error('Use pictures, film day, or film night');
+if (rest.length || !(['pictures', 'vistas'].includes(mode) && !filmLook || mode === 'film' && ['day', 'night'].includes(filmLook))) {
+  throw new Error('Use pictures, vistas, film day, or film night');
 }
 const output = work + '/paris-boulevards';
 const seed = 7;
@@ -20,9 +20,9 @@ const video = { width: 640, height: 360 };
 const fps = 12, seconds = 40, ticks = 60 / fps;
 const deadline = performance.now() + 153_000;
 const scenes = [
-  ['start-grid', 34], ['boulevard-des-italiens', 228], ['scribe-bend', 565],
-  ['auber-garnier', 824], ['boulevard-haussmann', 1200], ['richelieu-drouot', 1548],
-  ['capucines-garnier', 419],
+  ['start-grid', null], ['boulevard-des-italiens', 228], ['scribe-bend', 565],
+  ['auber-garnier', 856], ['boulevard-haussmann', 1200], ['richelieu-drouot', 1548],
+  ['capucines-garnier', 402],
 ];
 const query = (look, quality) => '?race=1&record=1&seed=' + seed + '&quality=' + quality +
   (look === 'night' ? '&look=cyberpunk&level=night' : '&look=day&level=normal');
@@ -60,13 +60,36 @@ async function pictures(page, open) {
       await open(query(look, quality));
       await page.addStyleTag({ content: 'header, #race-hud { display:none } footer { font-size:10px }' });
       await page.evaluate(() => window.cityTiles.manualReplay());
-      for (const [place, station] of scenes) {
+      const frames = await page.evaluate((scenes) => {
+        const city = window.cityTiles;
+        const best = scenes.map(() => ({ tick: 0, score: -Infinity }));
+        city.seekReplay(0);
+        for (let tick = 0; tick < 60 * 70; tick += 4) {
+          const { time, station, player, karts, veils } = city.raceState();
+          if (time > 0 && station > 1590) break;
+          if (time > 0 && karts[player].s > 0) {
+            for (const [index, [place, target]] of scenes.entries()) {
+              if (target === null || Math.abs(station - target) > (place.endsWith('garnier') ? 4 : 20)) continue;
+              const rivals = city.visibleRivals();
+              const gap = Math.min(...karts.filter((_, i) => i !== player).map((kart) => Math.abs(kart.s - karts[player].s)));
+              const fade = place.endsWith('garnier') ? 0 : veils.reduce((sum, [, opacity]) => sum + 1 - opacity, 0);
+              const score = rivals.length * 100 - fade * 240 - Math.abs(station - target) * 2 - Math.min(60, gap) * 0.30;
+              if (score > best[index].score) best[index] = { tick, score };
+            }
+          }
+          city.advanceReplay(4, false);
+        }
+        if (best.slice(1).some(({ tick }) => tick === 0)) throw new Error('Could not find every review station');
+        return best.map(({ tick }) => tick);
+      }, scenes);
+      for (const [index, [place, target]] of scenes.entries()) {
         checkTime();
-        await page.evaluate((s) => window.cityTiles.poseReplay(s), station);
+        await page.evaluate((tick) => window.cityTiles.seekReplay(tick), frames[index]);
         await settled(page);
         const metrics = await page.evaluate(() => {
           const city = window.cityTiles;
-          return { ...city.stats(), ...city.raceState().eye, coverage: city.coverage() };
+          const { station, time, eye } = city.raceState();
+          return { ...city.stats(), station, time, ...eye, visibleRivals: city.visibleRivals(), coverage: city.coverage() };
         });
         const image = (await page.screenshot({ type: 'jpeg', quality: 91, timeout: 5000 })).toString('base64');
         if (name === 'desktop') pairs.set(place, image);
@@ -91,11 +114,69 @@ async function pictures(page, open) {
           }, { left: pairs.get(place), right: image, desktop, phone });
           await writeFile(output + '/' + place + '-' + look + '.jpg', Buffer.from(pair, 'base64'));
         }
-        shots.push({ place, station, look, viewport, quality, ...metrics });
+        shots.push({ place, target, tick: frames[index], look, viewport, quality, ...metrics });
       }
     }
   }
+  checkTime();
+  await page.setViewportSize(desktop);
+  await open(query('day', 'medium'));
+  await page.evaluate(() => window.cityTiles.manualReplay());
+  for (const { place, tick } of shots.filter(({ look, quality }) => look === 'day' && quality === 'high')) {
+    checkTime();
+    await page.evaluate((tick) => window.cityTiles.seekReplay(tick), tick);
+    await settled(page);
+    const metrics = await page.evaluate(() => ({
+      ...window.cityTiles.stats(), coverage: window.cityTiles.coverage(), visibleRivals: window.cityTiles.visibleRivals(),
+    }));
+    shots.push({ place, tick, look: 'day', viewport: desktop, quality: 'medium', ...metrics });
+  }
   return shots;
+}
+
+async function vistas(page) {
+  await page.addStyleTag({ content: 'header, #race-hud { display:none } footer { font-size:10px }' });
+  const start = await page.evaluate(() => {
+    const city = window.cityTiles;
+    city.manualReplay();
+    city.seekReplay(0);
+    return city.raceState().time;
+  });
+  const strips = [];
+  for (const [place, first] of [['capucines-garnier', 8.25], ['auber-garnier', 20.55]]) {
+    const frames = [];
+    for (let i = 0; i <= 6; i++) {
+      checkTime();
+      const time = first + i / 2;
+      await page.evaluate((ticks) => window.cityTiles.seekReplay(ticks), Math.round((time - start) * 60));
+      await settled(page);
+      const station = await page.evaluate(() => window.cityTiles.raceState().station);
+      const data = (await page.screenshot({ type: 'jpeg', quality: 85, timeout: 5000 })).toString('base64');
+      frames.push({ time, station, data });
+    }
+    const strip = await page.evaluate(async (frames) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 230 * frames.length;
+      canvas.height = 520;
+      const ctx = canvas.getContext('2d');
+      for (const [i, { time, station, data }] of frames.entries()) {
+        const img = new Image();
+        img.src = 'data:image/jpeg;base64,' + data;
+        await img.decode();
+        ctx.drawImage(img, i * 230, 0, 230, 497);
+        ctx.fillStyle = '#151822';
+        ctx.fillRect(i * 230, 497, 230, 23);
+        ctx.fillStyle = '#fff';
+        ctx.font = '12px system-ui';
+        ctx.fillText(time.toFixed(2) + ' s   ·   ' + Math.round(station) + ' m', i * 230 + 8, 513);
+      }
+      return canvas.toDataURL('image/jpeg', 0.94).split(',')[1];
+    }, frames);
+    const image = place + '-sequence.jpg';
+    await writeFile(output + '/' + image, Buffer.from(strip, 'base64'));
+    strips.push({ image, samples: frames.map(({ time, station }) => ({ time, station })) });
+  }
+  return strips;
 }
 
 function ffmpeg(args) {
@@ -110,11 +191,11 @@ function ffmpeg(args) {
 async function film(page) {
   const silent = output + '/film-' + filmLook + '-video.mp4';
   const pcm = output + '/film-' + filmLook + '-contacts.pcm';
-  await page.evaluate(() => {
+  await page.evaluate((startTick) => {
     const city = window.cityTiles;
     city.manualReplay();
-    city.advanceReplay(19 * 60, false);
-  });
+    city.seekReplay(startTick);
+  }, (filmLook === 'night' ? 11 : 8) * 60);
   await settled(page);
   const begin = await page.evaluate(() => {
     const city = window.cityTiles;
@@ -190,11 +271,13 @@ async function film(page) {
 
 await mkdir(output, { recursive: true });
 await withPilot(async ({ page, open, renderer, chromium }) => {
-  const report = mode === 'pictures' ? await pictures(page, open) : await film(page);
+  const report = mode === 'pictures' ? await pictures(page, open) : mode === 'vistas' ? await vistas(page) : await film(page);
   await writeFile(output + '/' + (filmLook ? 'film-' + filmLook : mode) + '.json',
     JSON.stringify({ seed, renderer, chromium, report }, null, 2) + '\n');
-  if (Array.isArray(report) ? report.some((shot) => overBudget(shot) || shot.coverage.droppedNearBuildings)
-    : overBudget(report) || report.streetMisses || report.nearbyDrops || report.contestedFrames < fps * seconds * 0.7) {
+  const bad = mode === 'pictures' ? report.some((shot) => overBudget(shot) || shot.coverage.droppedNearBuildings ||
+    shot.place === 'start-grid' && shot.visibleRivals.length !== 7) : mode === 'film' &&
+    (overBudget(report) || report.streetMisses || report.nearbyDrops || report.contestedFrames < fps * seconds * 0.7);
+  if (bad) {
     throw new Error('See the capture manifest for budget, coverage or pack proximity failures');
   }
-}, mode === 'pictures' ? desktop : video, query(filmLook ?? 'day', mode === 'pictures' ? 'high' : 'low'));
+}, mode === 'pictures' ? desktop : mode === 'vistas' ? phone : video, query(filmLook ?? 'day', mode === 'pictures' ? 'high' : 'low'));

@@ -18,23 +18,25 @@ const smooth = (t: number) => {
 // Turn the chase camera through those openings while the IGN blocks stay put.
 export function garnierView(station: number, chase: GrandChase, pitch: number, fov: number) {
   const square = station < 600;
+  // A cut keeps the Auber camera clear of the block between the approach
+  // and the street opening.
   const amount = square ? smooth((station - 317) / 25) * smooth((489 - station) / 26)
-    : smooth((station - 748) / 29) * smooth((946 - station) / 27);
-  if (amount === 0) return { x: chase.x, z: chase.z, yaw: chase.yaw, pitch, fov };
+    : Number(station >= 775 && station < 922);
+  const height = chase.player.y + CHASE_UP;
+  if (amount === 0) return { x: chase.x, z: chase.z, yaw: chase.yaw, pitch, fov, height };
   const [targetX, , targetZ] = OPERA_VIEW_TARGET;
   const { x, z } = chase.player;
   // Hold the wider view across the mouth of Capucines as the kart crosses it.
-  const dollyX = square ? 23 + (x - 23) * 0.48 : x;
-  const aimed = Math.atan2(dollyX - targetX, z - targetZ);
-  const back = square ? 8.3 : 10;
-  const camX = dollyX + Math.sin(aimed) * back;
-  const camZ = z + Math.cos(aimed) * back;
+  const dollyX = square ? 23 + (x - 23) * 0.48 : -2 + (x + 15) * 0.10;
+  const camZ = square ? Math.min(-278, z + 8.0) : -305 + (z + 349) * 0.15;
+  const aimed = Math.atan2(dollyX - targetX, camZ - targetZ);
   const yaw = chase.yaw + Math.atan2(Math.sin(aimed - chase.yaw), Math.cos(aimed - chase.yaw)) * amount;
   return {
-    x: chase.x + (camX - chase.x) * amount,
+    x: chase.x + (dollyX - chase.x) * amount,
     z: chase.z + (camZ - chase.z) * amount,
-    yaw, pitch: pitch * (1 - amount) - (square ? 2 : 7) * amount,
+    yaw, pitch: pitch * (1 - amount) - (square ? 2 : 2.5) * amount,
     fov: fov + (square ? 10 : 29) * amount,
+    height: height + (square ? 0.55 : 7.2) * amount,
   };
 }
 
