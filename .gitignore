@@ -6,3 +6,4 @@ e2e-output/
 .env*
 *.log
 /android/app/generated/
+/android/store/

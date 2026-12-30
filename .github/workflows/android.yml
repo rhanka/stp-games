@@ -1,0 +1,44 @@
+name: Android
+
+on:
+  workflow_dispatch:
+  # A trial before the merge.
+  push:
+    branches: ['try/android*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pictures:
+    # The store pictures of the three apps, made from the games' own box and game pictures by
+    # scripts/android-store.mjs. Nothing is signed and no secret is read.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - name: Install sharp for the picture script
+        run: npm install --prefix "$RUNNER_TEMP/sharp" --no-save sharp
+      - name: Check the data file and make the store pictures
+        run: |
+          set -euo pipefail
+          node scripts/android-games.mjs check
+          node scripts/android-games.mjs res
+          SHARP_FROM="$RUNNER_TEMP/sharp" node scripts/android-store.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-store-pictures
+          path: android/store/
+          if-no-files-found: error
+          retention-days: 7

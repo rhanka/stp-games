@@ -28,6 +28,13 @@ confirms them before the first upload.**
   colours, the web relation of the site) into `android/app/generated/<id>/res`, which
   `android/app/build.gradle` wires into one product flavor per game. The folder is not committed.
 
+`scripts/android-store.mjs` makes the store pictures of each app from the game's own box and game
+pictures (the painted `box-<id>.webp` and `part-<id>-*.webp` of `src/shell/theme/pictures`, or the
+box the game draws itself): the store icon 512×512, the adaptive icon foreground at five densities,
+the feature graphic 1024×500 and two phone pictures 1080×1920. It needs sharp and runs on the
+runner (the Android workflow); its outputs go to `android/store/<id>/` and into the generated
+resources, neither committed.
+
 ## Build
 
 No Gradle wrapper and no binary in the repository: the build uses the Gradle of the runner (see the
