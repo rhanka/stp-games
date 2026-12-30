@@ -22,6 +22,9 @@ export const VIEWS = {
   low: { reach: 310, detail: 1, near: 36, budget: 32_000, fog: 155 },
 } as const;
 const PRELOAD = 84;
+export const TILE_TIMEOUT = 10_000;
+const RETRY_DELAY = 2500;
+const TILE_CACHE_SIZE = 32;
 const SIDE_WARM = 155;
 export const MAX_CALLS = 24;
 export const STREET_LOOKAHEAD = 40;
@@ -48,7 +51,7 @@ interface Entry {
   base?: TileMesh;
   baseTheme?: string;
   detail?: TileMesh & { theme: string; level: Detail; focus: Point };
-  loading?: true;
+  loading?: AbortController;
   retry?: number;
 }
 
@@ -81,31 +84,43 @@ function visibility(bounds: Bounds, eye: Eye) {
 }
 
 export interface TileSource {
-  get(address: Address): Promise<string>;
+  get(address: Address, signal?: AbortSignal): Promise<Tile>;
 }
 
-/** Keep the small bodies once loaded, including after meshes or a connection are dropped. */
+/** Keep a bounded cache of validated tiles even after meshes have been dropped. */
 export class PlainTileSource implements TileSource {
-  private readonly bodies = new Map<string, string>();
-  constructor(private readonly base: URL, private readonly request: typeof fetch = (input, init) => fetch(input, init)) {}
+  private readonly tiles = new Map<string, Tile>();
+  constructor(private readonly base: URL, private readonly request: typeof fetch = (input, init) => fetch(input, init),
+    private readonly capacity = TILE_CACHE_SIZE) {}
 
-  async get(address: Address): Promise<string> {
-    const url = new URL(tileKey(address) + '.json', this.base);
-    const key = url.href;
-    const known = this.bodies.get(key);
-    if (known !== undefined) return known;
-    const response = await this.request(url);
-    if (!response.ok) throw new Error('Tile ' + tileKey(address) + ' returned HTTP ' + response.status);
-    const json = await response.text();
-    readTile(JSON.parse(json), address);
-    this.bodies.set(key, json);
-    return json;
+  async get(address: Address, signal?: AbortSignal): Promise<Tile> {
+    signal?.throwIfAborted();
+    const key = tileKey(address);
+    const known = this.tiles.get(key);
+    if (known) {
+      this.tiles.delete(key);
+      this.tiles.set(key, known);
+      return known;
+    }
+    const response = await this.request(new URL(key + '.json', this.base), { signal });
+    if (!response.ok) throw new Error('Tile ' + key + ' returned HTTP ' + response.status);
+    const body: unknown = await response.json();
+    signal?.throwIfAborted();
+    const tile = readTile(body, address);
+    this.tiles.set(key, tile);
+    if (this.tiles.size > this.capacity) this.tiles.delete(this.tiles.keys().next().value!);
+    return tile;
   }
+}
+
+export function gridLoadingMessage({ ready, failures }: { ready: boolean; failures: number }) {
+  return !ready && failures > 0 ? 'Street tiles could not load. Retrying…' : undefined;
 }
 
 export class TileStream {
   private readonly entries: Entry[];
   private reading = 0;
+  private disposed = false;
   private focus?: Point;
   private joined?: { parts: Model[]; model: Model };
   private readonly batches = new Map<string, { parts: Model[]; model: Model }>();
@@ -120,6 +135,7 @@ export class TileStream {
   }
 
   update(eye: Eye, quality: Quality, theme: Theme, extras = NO_EXTRAS, kart?: Point, aheadOnLap?: Point) {
+    if (this.disposed) throw new Error('Tile stream is disposed');
     const { reach, near, detail, budget } = VIEWS[quality];
     const point: Point = kart ?? [eye.x, eye.z];
     if (!this.focus || distance(this.focus, point) >= 24) this.focus = point;
@@ -147,7 +163,7 @@ export class TileStream {
     const priority = [...reserved, ...visible.filter((entry) => !reserved.has(entry)), ...wanted.filter(({ visible }) => !visible)];
     for (const entry of priority) {
       if (this.reading >= 2) break;
-      if (!entry.tile && !entry.loading && (entry.retry ?? 0) <= performance.now()) this.load(entry);
+      if (!entry.tile && !entry.loading && (entry.retry ?? 0) <= performance.now()) void this.load(entry);
     }
 
     const current = (entry: Entry) => entry.detail?.theme === theme.id && entry.detail.level === detail &&
@@ -285,12 +301,33 @@ export class TileStream {
     return mesh;
   }
 
-  private load(entry: Entry) {
+  retryNow() {
+    for (const entry of this.entries) if (entry.retry !== undefined) entry.retry = 0;
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const entry of this.entries) entry.loading?.abort();
+    this.entries.length = 0;
+    this.batches.clear();
+    this.joined = undefined;
+  }
+
+  private async load(entry: Entry) {
+    const request = new AbortController();
+    entry.loading = request;
     this.reading++;
-    entry.loading = true;
     const since = performance.now();
-    void this.source.get(entry.address).then((body) => {
-      const tile = readTile(JSON.parse(body), entry.address);
+    const timeout = setTimeout(() => request.abort(new Error('Tile request timed out')), TILE_TIMEOUT);
+    let onAbort: () => void = () => {};
+    try {
+      const aborted = new Promise<never>((_, reject) => {
+        onAbort = () => reject(request.signal.reason);
+        request.signal.addEventListener('abort', onAbort, { once: true });
+      });
+      const tile = await Promise.race([aborted, this.source.get(entry.address, request.signal)]);
+      request.signal.throwIfAborted();
       if (!entry.bounds) {
         const [w, n, e, s] = entry.ground;
         entry.bounds = boundsOf([[w, n], [e, s], ...tile.buildings.flatMap(({ rings }) => rings[0].map((p) => toWorld(tile, p)))]);
@@ -299,13 +336,17 @@ export class TileStream {
       entry.retry = undefined;
       this.loads.push(performance.now() - since);
       if (this.loads.length > 240) this.loads.shift();
-    }).catch((error: unknown) => {
-      this.lastFailure = String(error);
-      entry.retry = performance.now() + 2500;
-    }).finally(() => {
+    } catch (error) {
+      if (!this.disposed) {
+        this.lastFailure = String(error);
+        entry.retry = performance.now() + RETRY_DELAY;
+      }
+    } finally {
+      clearTimeout(timeout);
+      request.signal.removeEventListener('abort', onAbort);
       entry.loading = undefined;
       this.reading--;
-    });
+    }
   }
 
   memory() {

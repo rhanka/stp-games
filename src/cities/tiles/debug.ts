@@ -24,7 +24,7 @@ import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { offset } from './plan';
 import { TileRenderer } from './renderer';
-import { pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
+import { gridLoadingMessage, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
 import { ASPHALT, at, PAVEMENT } from './streets';
 
 const canvas = document.querySelector('canvas')!;
@@ -133,10 +133,9 @@ async function start(gl: WebGL2RenderingContext) {
   const lapStreets = packed?.streets ?? new Set(grandRoute?.sourceRoads.map(({ street }) => street));
   const raceData = packed ?? grandAudit!.driving;
   const source = new PlainTileSource(new URL('./city-data/', location.href));
-  const streetStream = new TileStream(source, undefined, lapStreets);
-  const raceStream = new TileStream(packed?.source ?? source, packed?.addresses ?? [...pilotAddresses, ...DROUOT_NEIGHBOURS],
-    lapStreets, barrierPanels(raceData.metres, raceData.closures));
-  let stream = streetStream;
+  const panels = barrierPanels(raceData.metres, raceData.closures);
+  let stream = new TileStream(source, undefined, lapStreets);
+  let gridMessage: string | undefined;
   const grandLine = grandRoute && grandModel(grandRoute);
   const trial = installGrandRace(raceData.metres);
   const roadFeatures = grandRoadFeatures(trial.track, raceData.metres);
@@ -191,6 +190,11 @@ async function start(gl: WebGL2RenderingContext) {
     };
   };
   const startRace = (seed = 1, replay = false) => {
+    if (!race) {
+      stream.dispose();
+      stream = new TileStream(packed?.source ?? source, packed?.addresses ?? [...pilotAddresses, ...DROUOT_NEIGHBOURS],
+        lapStreets, panels);
+    }
     difficulty = grandLevel(raceLevel.value);
     race = newGrandRace(seed, difficulty, machine);
     driver = grandDrivers(trial.track, trial.line, seed, difficulty);
@@ -220,17 +224,26 @@ async function start(gl: WebGL2RenderingContext) {
     raceButton.textContent = 'Restart race';
     raceCamera(10);
     ready = false;
+    gridMessage = undefined;
   };
   const leaveRace = () => {
     if (!race) return;
     race = undefined;
+    stream.dispose();
+    stream = new TileStream(source, undefined, lapStreets);
+    ready = false;
     grand.disabled = !grandRoute;
     kart.disabled = false;
     raceHud.hidden = true;
     instructions.textContent = 'WASD or arrow keys to move · drag to look';
     raceButton.textContent = 'Race Grands Boulevards';
   };
-  raceButton.addEventListener('click', () => { contacts.listen(); startRace(param('seed', 1)); raceButton.blur(); });
+  raceButton.addEventListener('click', () => {
+    contacts.listen();
+    if (race && !running && gridMessage && !ready) stream.retryNow();
+    else startRace(param('seed', 1));
+    raceButton.blur();
+  });
   mode.addEventListener('change', leaveRace);
   grand.disabled = !grandRoute;
   grand.checked = !!grandRoute && query.get('grand') === '1';
@@ -410,7 +423,6 @@ async function start(gl: WebGL2RenderingContext) {
     perspective(eye.projection, fov, aspect, 0.14, 560);
     orbit(eye.view, eyeX, view ? view.height : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
       eyeZ, yaw, view ? view.pitch * radians : camera.pitch, 0);
-    stream = race ? raceStream : streetStream;
     if (race) placeAt(aheadPosition, trial.track, race.karts[player].s + STREET_LOOKAHEAD);
     const wasReady = ready;
     look.fog = fog(quality());
@@ -456,6 +468,8 @@ async function start(gl: WebGL2RenderingContext) {
       }
       for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
       ready = view.ready;
+      gridMessage = gridLoadingMessage(view);
+      if (race && !running) raceButton.textContent = gridMessage ? 'Retry street tiles' : 'Restart race';
       const { visible, missing, nearStreet, aheadStreet, droppedNearBuildings } = view;
       coverage = { visible, missing, nearStreet, aheadStreet, droppedNearBuildings };
       if (now - lastHud > 230) {
@@ -485,7 +499,7 @@ async function start(gl: WebGL2RenderingContext) {
       raceSpeed.textContent = Math.round(Math.hypot(me.vs, me.vd) * 3.6) + ' km/h';
       racePickups.textContent = [me.nuts > 0 ? `${me.nuts} ${me.nuts === 1 ? 'nut' : 'nuts'}` : '',
         me.gadget ? `${me.gadget} ×${me.count}` : ''].filter(Boolean).join(' · ');
-      raceCount.textContent = !ready && !running ? 'Preparing grid' : race.time < 0 ? String(Math.ceil(-race.time)) :
+      raceCount.textContent = !ready && !running ? (gridMessage ?? 'Preparing grid') : race.time < 0 ? String(Math.ceil(-race.time)) :
         race.time < 0.65 ? 'GO' : me.finish !== null && race.time <= me.finish + 4 ? 'Finish · ' + me.finish.toFixed(2) + ' s' : '';
     }
 

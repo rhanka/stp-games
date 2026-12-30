@@ -104,7 +104,7 @@ export function openGrandPack() {
         const [id, kind, rings] = pack.cover[index];
         return { id, kind, rings: rings.map((ring) => localLine(ring, tile)) };
       });
-      return JSON.stringify({ ...tile, buildings, roads, cover, crossings: crossingsOf(crossings) });
+      return { ...tile, buildings, roads, cover, crossings: crossingsOf(crossings) };
     },
   };
   return { metres, closures: pack.closures, streets: new Set(pack.streets), addresses: pack.tiles.map(([address]) => address), source };

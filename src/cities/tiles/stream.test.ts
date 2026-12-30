@@ -12,11 +12,12 @@ import type { Closure, RoadMetre } from './grandRoad';
 import { GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import { toward } from './plan';
 import { Scene } from '../../gl3d/scene';
-import { MAX_CALLS, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Eye } from './stream';
-import { tileHeader, tileKey, worldBounds } from './tile';
+import { gridLoadingMessage, MAX_CALLS, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TILE_TIMEOUT, TileStream, VIEWS, type Eye } from './stream';
+import { readTile, tileHeader, tileKey, worldBounds } from './tile';
 
 const origin: Address = [17, 66384, 45084];
 const fixture = (address: Address) => JSON.stringify({ ...tileHeader(address), buildings: [], roads: [], crossings: [], cover: [] });
+const parsed = (address: Address) => readTile(JSON.parse(fixture(address)), address);
 const eyeAt = (address: Address): Eye => {
   const [w, n, e, s] = worldBounds(address);
   return { x: (w + e) / 2, z: (n + s) / 2, lookX: 0, lookZ: -1, wide: 0.9 };
@@ -31,11 +32,11 @@ describe('city streaming', () => {
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(new Response(fixture(retry)));
     const source = new PlainTileSource(new URL('https://example.invalid/paris/'), request);
-    await expect(source.get(origin)).resolves.toEqual(fixture(origin));
+    const original = await source.get(origin);
     await expect(source.get(retry)).rejects.toThrow('503');
-    await expect(source.get(retry)).resolves.toEqual(fixture(retry));
+    await expect(source.get(retry)).resolves.toEqual(parsed(retry));
     request.mockRejectedValue(new Error('offline'));
-    await expect(source.get(origin)).resolves.toEqual(fixture(origin));
+    await expect(source.get(origin)).resolves.toBe(original);
     expect(request).toHaveBeenCalledTimes(3);
   });
 
@@ -45,7 +46,7 @@ describe('city streaming', () => {
     const addresses: Address[] = [origin, [17, 66384, 45083], [17, 66385, 45084]];
     const stream = new TileStream({ get: (address) => {
       requested.push(address);
-      return new Promise((resolve) => pending.push(() => resolve(fixture(address))));
+      return new Promise((resolve) => pending.push(() => resolve(parsed(address))));
     } }, addresses);
     const eye = eyeAt(origin);
     expect(stream.update(eye, 'high', TODAY).loading).toBe(2);
@@ -65,13 +66,12 @@ describe('city streaming', () => {
 
 it('reserves every extra draw and triangle before batching the visible tiles', async () => {
   const addresses = Array.from({ length: 4 }, (_, i): Address => [17, 66384, 45084 - i]);
-  const stream = new TileStream({ get: async (address) => fixture(address) }, addresses);
+  const stream = new TileStream({ get: async (address) => parsed(address) }, addresses);
   const extras = { drawCalls: MAX_CALLS - 3, triangles: VIEWS.high.budget - 20 };
   const eye = eyeAt(origin);
   for (let i = 0; i < 12; i++) {
     stream.update(eye, 'high', TODAY, extras);
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
   const { models } = stream.update(eye, 'high', TODAY, extras);
   expect(models).toHaveLength(1);
@@ -92,7 +92,7 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
   const race = newGrandRace(1);
   const roadFeatures = grandRoadFeatures(track, metres).indices.length / 3;
   for (const quality of ['high', 'low'] as const) {
-    const stream = new TileStream({ get: async (address) => bodies.get(tileKey(address))! }, addresses, lapStreets, panels);
+    const stream = new TileStream({ get: async (address) => readTile(JSON.parse(bodies.get(tileKey(address))!), address) }, addresses, lapStreets, panels);
     const peaks = { triangles: 0, drawCalls: 0 };
     for (let i = 0; i < 88; i++) {
       const s = i * 20, [x, z] = metres[s], [tx, tz] = metres[(s + 7) % metres.length];
@@ -125,3 +125,66 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
     console.log(quality, peaks);
   }
 }, 120_000);
+
+
+it('times out stalled reads, reports a retry to the grid and recovers both slots', async () => {
+  vi.useFakeTimers();
+  const addresses: Address[] = [origin, [17, 66384, 45083]];
+  const signals: AbortSignal[] = [];
+  const stream = new TileStream({ get: (address, signal) => {
+    signals.push(signal!);
+    return signals.length <= 2 ? new Promise(() => {}) : Promise.resolve(parsed(address));
+  } }, addresses);
+  const update = () => stream.update(eyeAt(origin), 'low', TODAY);
+  try {
+    expect(update().loading).toBe(2);
+    await vi.advanceTimersByTimeAsync(TILE_TIMEOUT);
+    expect(signals.every(({ aborted }) => aborted)).toBe(true);
+    const failed = update();
+    expect(failed.loading).toBe(0);
+    expect(gridLoadingMessage(failed)).toMatch(/Retrying/);
+    stream.retryNow();
+    expect(update().loading).toBe(2);
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 6; i++) update();
+    expect(update().ready).toBe(true);
+    expect(gridLoadingMessage(update())).toBeUndefined();
+  } finally {
+    stream.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it('releases a synchronous failure and aborts live requests on disposal', async () => {
+  let signal: AbortSignal | undefined;
+  const get = vi.fn((_: Address, token?: AbortSignal): Promise<never> => {
+    signal = token;
+    throw new Error('offline');
+  });
+  const stream = new TileStream({ get }, [origin]);
+  const update = () => stream.update(eyeAt(origin), 'low', TODAY);
+  expect(update()).toMatchObject({ loading: 0, failures: 1 });
+  get.mockImplementation((_, token) => {
+    signal = token;
+    return new Promise(() => {});
+  });
+  stream.retryNow();
+  expect(update().loading).toBe(1);
+  stream.dispose();
+  expect(signal?.aborted).toBe(true);
+  expect(stream.memory()).toEqual({ active: 0, meshBytes: 0 });
+  await Promise.resolve();
+});
+
+it('evicts the least recently used parsed tile from a full cache', async () => {
+  const addresses: Address[] = [origin, [17, 66384, 45083], [17, 66384, 45082]];
+  const request = vi.fn<typeof fetch>();
+  for (const address of [...addresses, addresses[1]]) request.mockResolvedValueOnce(new Response(fixture(address)));
+  const source = new PlainTileSource(new URL('https://example.invalid/'), request, 2);
+  const first = await source.get(origin);
+  await source.get(addresses[1]);
+  expect(await source.get(origin)).toBe(first);
+  await source.get(addresses[2]);
+  await source.get(addresses[1]);
+  expect(request).toHaveBeenCalledTimes(4);
+});
