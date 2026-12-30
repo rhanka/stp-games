@@ -75,7 +75,7 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
   return keys[keys.length - 1][1];
 }
 
-type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean };
+export type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
@@ -163,7 +163,7 @@ const deadlift: Part = (r, p, body, trim, pilot) => {
   const tilt = stage ? steer * (0.055 + stage * 0.042)
     : action === 'hit' ? stroke(age, [0, 0], [0.09, 0.20], [0.19, -0.17], [0.32, 0.07], [0.49, 0])
     : action === 'boost' && !p.calm ? Math.sin(clock * 32) * 0.024 * Math.sin(Math.PI * smooth(age / 0.57)) : 0;
-  const y = 1.35 + heave;
+  const y = 1.28 + heave;
   for (const side of SIDES) {
     link(r, [side * 0.54, 0.70, 0.70], [side * 0.54 * Math.cos(tilt), y + side * 0.54 * Math.sin(tilt), 0.82], 0.09, 0.10, zinc);
   }
@@ -193,7 +193,7 @@ function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Col
   }
 }
 
-const washer: Part = (r, p, body, trim) => {
+export const washer: Part = (r, p, body, trim) => {
   const { action, age, clock, stage, speed, calm } = p;
   const slam = action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.13, 1.62], [0.25, 0.1], [0.42, 1.44], [0.73, 0])
@@ -246,34 +246,34 @@ const barbecue: Part = (r, p, body, trim, pilot) => {
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
   r.material('matte');
   r.glow(0.86);
-  for (const x of [-0.28, 0, 0.28]) for (const z of [0.66, 1.02]) box(r, x, 0.78, z, 0.15, 0.05, 0.15, embers);
+  for (const x of [-0.21, 0, 0.21]) for (const z of [0.705, 0.975]) box(r, x, 0.58, z, 0.11, 0.04, 0.11, embers);
   r.glow(0);
   // The sausages; they float on a jump and drop back on a landing.
   const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
     : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0]) : 0;
   r.material('steel');
-  for (const z of [0.70, 0.98]) {
+  for (const z of [0.735, 0.945]) {
     r.push();
-    r.translate(0, 0.83 + food, z);
+    r.translate(0, 0.61 + food, z);
     r.rotateZ(Math.PI / 2);
-    r.cylinder(0, 0, 0, 0.06, 0.44, hex(pilot === 'remi' ? 0xe7af24 : 0xb06a29));
+    r.cylinder(0, 0, 0, 0.045, 0.33, hex(pilot === 'remi' ? 0xe7af24 : 0xb06a29));
     r.pop();
   }
-  // The lid, hinged at the front rim of the kettle.
+  // The lid, hinged at the front rim of the kettle: a quarter smaller and lower, it opens over the driver, not over the road.
   r.push();
-  r.translate(0, 0.75 + lift, 0.38);
+  r.translate(0, 0.55 + lift, 0.495);
   r.rotateX(-open);
   r.push();
-  r.translate(0, 0, 0.46);
-  r.scale(1.52, 1.35, 1.32);
+  r.translate(0, 0, 0.345);
+  r.scale(1.14, 1.01, 0.99);
   drawKettle(r, body);
   r.pop();
   r.material('steel');
-  for (const side of SIDES) link(r, [side * 0.10, 0.36, 0.88], [side * 0.10, 0.42, 0.90], 0.05, 0.06, zinc);
+  for (const side of SIDES) link(r, [side * 0.075, 0.27, 0.66], [side * 0.075, 0.315, 0.675], 0.04, 0.05, zinc);
   r.material('wood');
-  box(r, 0, 0.42, 0.90, 0.32, 0.07, 0.10, trim);
+  box(r, 0, 0.315, 0.675, 0.24, 0.05, 0.075, trim);
   r.material('steel');
-  r.cylinder(0, 0.55, 0.34, 0.11, 0.22, steel);
+  r.cylinder(0, 0.4125, 0.255, 0.0825, 0.165, steel);
   r.pop();
 };
 
@@ -359,6 +359,16 @@ function buildBulldog(into: Renderer3D, pilot: PilotId): void {
   s.dr(into);
 }
 
+/** The drum and the chrome ring of Essorage's porthole, on the back of the cabinet; drawn alone for the tests that see it from behind. */
+export function lamePortholeFace(s: Solid): void {
+  s.lo(tyre, [circle(0, 0.54, 0.70, 0.37, 12), circle(0, 0.54, 0.86, 0.37, 12)], false);
+  s.lo(tyre, [circle(0, 0.54, 0.73, 0.365, 12), circle(0, 0.54, 0.70, 0.365, 12)]);
+  s.lo(chrome, [
+    circle(0, 0.54, 0.88, 0.37, 12), circle(0, 0.54, 0.88, 0.44, 12),
+    circle(0, 0.54, 0.78, 0.44, 12), circle(0, 0.54, 0.78, 0.37, 12),
+  ], false);
+}
+
 /** Essorage: a washing machine turned around — the glass porthole and its drum on the back, facing the camera, the soap drawer and the dial above it, a bonnet nose in front, and the driver on a low saddle. */
 function buildLame(into: Renderer3D, pilot: PilotId): void {
   const look = LOOKS[pilot];
@@ -376,12 +386,7 @@ function buildLame(into: Renderer3D, pilot: PilotId): void {
   ]);
   s.lo(body, [section(-0.41, [[0.36, 0.18], [0.34, 0.50]]), section(-0.96, [[0.24, 0.22], [0.22, 0.40]])]);
   // The porthole on the back: a dark drum with its closed end inside, and a chrome ring around the opening, 0.88 m wide.
-  s.lo(tyre, [circle(0, 0.54, 0.70, 0.37, 12), circle(0, 0.54, 0.86, 0.37, 12)], false);
-  s.lo(tyre, [circle(0, 0.54, 0.73, 0.365, 12), circle(0, 0.54, 0.70, 0.365, 12)]);
-  s.lo(chrome, [
-    circle(0, 0.54, 0.88, 0.37, 12), circle(0, 0.54, 0.88, 0.44, 12),
-    circle(0, 0.54, 0.78, 0.44, 12), circle(0, 0.54, 0.78, 0.37, 12),
-  ], false);
+  lamePortholeFace(s);
   // The soap drawer and the dial, above the porthole, and the line of light under them.
   block(s, trim, [-0.32, 1.06, 0.46], [-0.04, 1.18, 0.70]);
   block(s, castIron, [-0.26, 1.10, 0.70], [-0.10, 1.14, 0.74]);
@@ -427,26 +432,33 @@ function buildComete(into: Renderer3D, pilot: PilotId): void {
     section(0.40, [[0.36, 0.12], [0.30, 0.36]]),
   ]);
   s.lo(trim, [section(-0.60, [[0.32, 0.20], [0.32, 0.24]]), section(0.36, [[0.38, 0.20], [0.38, 0.24]])]);
-  s.lo(matte, [section(-0.36, [[0.17, 0.34], [0.15, 0.42]]), section(0.08, [[0.18, 0.36], [0.16, 0.58]])]);
-  block(s, chrome, [-0.03, 0.34, -0.46], [0.03, 0.64, -0.42]);
-  block(s, chrome, [-0.17, 0.60, -0.47], [0.17, 0.65, -0.41]);
+  s.lo(matte, [section(-0.36, [[0.17, 0.34], [0.15, 0.42]]), section(0.08, [[0.18, 0.36], [0.16, 0.66]])]);
+  block(s, matte, [-0.17, 0.36, -0.30], [0.17, 0.50, 0.10]);
+  block(s, chrome, [-0.03, 0.34, -0.46], [0.03, 0.78, -0.42]);
+  block(s, chrome, [-0.17, 0.74, -0.47], [0.17, 0.80, -0.41]);
   for (const side of SIDES) {
     block(s, alloy, [side * 0.26, 0.18, -1.22], [side * 0.76, 0.23, -1.14]);
-    block(s, alloy, [side * 0.28, 0.24, 0.36], [side * 0.71, 0.35, 0.94]);
+    block(s, alloy, [side * 0.28, 0.24, 0.36], [side * 0.76, 0.35, 0.94]);
   }
   block(s, tail, [-0.20, 0.24, 0.40], [0.20, 0.32, 0.44]);
+  // The rear wing of a dragster: a wide bar high over the tail, on two struts behind the kettle.
+  for (const side of SIDES) {
+    block(s, castIron, [side * 0.36, 0.20, 1.22], [side * 0.44, 0.94, 1.36]);
+    block(s, trim, [side * 0.85, 0.86, 1.28], [side * 0.89, 1.06, 1.50]);
+  }
+  block(s, body, [-0.85, 0.92, 1.30], [0.85, 1.00, 1.48]);
   s.dr(into);
-  // The kettle bowl, its grate, and the struts that hold it over the tub.
+  // The kettle bowl, its grate, and the struts that hold it over the tub: a quarter smaller and lower than the lid line of the driver.
   into.push();
-  into.translate(0, 0.75, 0.84);
+  into.translate(0, 0.55, 0.84);
   into.rotateX(Math.PI);
-  into.scale(1.52, 1.35, 1.32);
+  into.scale(1.14, 1.01, 0.99);
   into.material('enamel');
   into.mesh(kettleMesh, 0, 0, 0, hex(0x242932));
   into.pop();
   into.material('steel');
-  into.cylinder(0, 0.75, 0.84, 0.52, 0.04, zinc);
-  for (const side of SIDES) link(into, [side * 0.30, 0.28, 0.38], [side * 0.35, 0.38, 0.70], 0.07, 0.08, zinc);
+  into.cylinder(0, 0.55, 0.84, 0.39, 0.04, zinc);
+  for (const side of SIDES) link(into, [side * 0.28, 0.30, 0.42], [side * 0.32, 0.17, 0.72], 0.06, 0.07, zinc);
   clampPlate(into, pilot, 0, 0.36, -0.90, hex(look.trim));
 }
 
@@ -466,7 +478,7 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
       { x: -0.88, z: -0.76, r: 0.27, wide: 0.26 }, { x: 0.88, z: -0.76, r: 0.27, wide: 0.26 },
       { x: -0.86, z: 0.72, r: 0.42, wide: 0.38 }, { x: 0.86, z: 0.72, r: 0.42, wide: 0.38 },
     ],
-    seat: { x: 0, y: 0.14, z: -0.18, tilt: -0.17 },
+    seat: { x: 0, y: 0.06, z: -0.18, tilt: 0.25 },
     build: buildBulldog,
     flames: [{ x: -0.52, y: 0.95, z: 0.48, tilt: 0 }, { x: 0.52, y: 0.95, z: 0.48, tilt: 0 }],
     chain: { y: 0.56, z: 0.84 },
@@ -477,7 +489,7 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
       { x: -0.64, z: 0.78, r: 0.26, wide: 0.14 }, { x: -0.46, z: 0.78, r: 0.26, wide: 0.14 },
       { x: 0.46, z: 0.78, r: 0.26, wide: 0.14 }, { x: 0.64, z: 0.78, r: 0.26, wide: 0.14 },
     ],
-    seat: { x: 0, y: 0.16, z: -0.85, tilt: 0.30 },
+    seat: { x: 0, y: 0.07, z: -0.85, tilt: 0.30 },
     build: buildLame,
     flames: [{ x: 0.42, y: 0.22, z: 1.20, tilt: Math.PI / 2 }],
     chain: null,
@@ -489,11 +501,11 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
   comete: {
     wheels: [
       { x: -0.78, z: -1.18, r: 0.23, wide: 0.11 }, { x: 0.78, z: -1.18, r: 0.23, wide: 0.11 },
-      { x: -0.73, z: 0.88, r: 0.35, wide: 0.30 }, { x: 0.73, z: 0.88, r: 0.35, wide: 0.30 },
+      { x: -0.78, z: 0.88, r: 0.35, wide: 0.30 }, { x: 0.78, z: 0.88, r: 0.35, wide: 0.30 },
     ],
-    seat: { x: 0, y: -0.04, z: -0.10, tilt: 0.35 },
+    seat: { x: 0, y: 0.10, z: -0.10, tilt: 0.35 },
     build: buildComete,
-    flames: [{ x: -0.20, y: 0.55, z: 1.40, tilt: Math.PI / 2 }, { x: 0.20, y: 0.55, z: 1.40, tilt: Math.PI / 2 }],
+    flames: [{ x: -0.15, y: 0.45, z: 1.32, tilt: Math.PI / 2 }, { x: 0.15, y: 0.45, z: 1.32, tilt: Math.PI / 2 }],
     chain: null,
   },
 };
