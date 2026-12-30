@@ -72,7 +72,6 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
 export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatModel[], poses: readonly Pose[],
   wakes: readonly Wake[], time: number, waterTime: number | undefined, interactive: boolean, detail: boolean) {
   const { width, height } = h.board;
-  const gate = h.boats[0].lane;
   poses.forEach((p, i) => {
     const { stations, look } = models[i];
     const { length, beam } = look.proportions;
@@ -80,10 +79,18 @@ export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatMode
     const stroke: WaterLine = (a,b,c,d,w,color) => {
       const x = p.x + (p.vertical ? -b : a), z = p.y + (p.vertical ? a : b);
       const u = p.x + (p.vertical ? -d : c), v = p.y + (p.vertical ? c : d);
-      const exit = i === 0 && Math.min(z,v) >= gate && Math.max(z,v) <= gate+1;
-      const far = width + (exit ? 4 : 0);
-      line(Math.max(0,Math.min(far,x)),Math.max(0,Math.min(height,z)),
-        Math.max(0,Math.min(far,u)),Math.max(0,Math.min(height,v)),w,color);
+      // The hero's wake can fan out past the gate. Quay geometry covers any foam beneath it.
+      const far = width + (i === 0 ? 4 : 0);
+      let start = 0, end = 1;
+      for (const [a, b, limit] of [[x,u,far],[z,v,height]]) {
+        if ((a < 0 && b < 0) || (a > limit && b > limit)) return;
+        if (a < 0) start = Math.max(start, -a / (b-a));
+        if (a > limit) start = Math.max(start, (limit-a) / (b-a));
+        if (b < 0) end = Math.min(end, -a / (b-a));
+        if (b > limit) end = Math.min(end, (limit-a) / (b-a));
+      }
+      if (start >= end) return;
+      line(x+(u-x)*start,z+(v-z)*start,x+(u-x)*end,z+(v-z)*end,w,color);
     };
     for (const side of [-1,1]) {
       for (let j = 1; detail && j < stations.length; j++) {
