@@ -6,6 +6,8 @@ import { BEYOND, ease, hash } from '../../tiles/numbers';
 import { PLAISANCE, type BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
 import type { Harbour } from './rules';
+import { basin, boatWater, type WaterLine } from './water';
+import type { Wake } from './wake';
 
 export const C = {
   sea: hex(0x207f98), night: hex(0x133653), pool: hex(0x49b9ca), deep: hex(0x21849b),
@@ -16,7 +18,7 @@ export const C = {
 export const rim = 0.32;
 export function poses(h: Harbour, s: Shown, still: boolean) {
   const held = h.at(s.to, s.pull?.cell ?? s.chosen);
-  const bump = s.bump && !still ? Math.max(0, 1 - (s.time - s.bump.time) / 0.28) : 0;
+  const bump = s.bump && !still ? Math.max(0, 1 - (s.time - s.bump.time) / 0.45) : 0;
   // A fast release may have carried the entire hull past the picked square.
   let bumped = bump && s.bump ? h.at(s.to, s.bump.cell) : -1;
   if (bumped < 0 && bump && s.bump) bumped = h.at(s.from, s.bump.cell);
@@ -26,11 +28,10 @@ export function poses(h: Harbour, s: Shown, still: boolean) {
     const delta = +s.to[i] - +s.from[i];
     const pull = held === i && s.pull ? s.pull.offset : 0;
     const at = +s.to[i] + length / 2 + pull + sail - (still ? 0 : delta * (1 - s.t) ** 2);
-    const wake = still ? 0 : Math.sign(pull || (sail && sail < 3.4 ? 1 : s.t < 1 ? delta : 0));
     const ring = bumped === i ? bump : 0;
     return {
       x: vertical ? lane + 0.5 : at, y: vertical ? at : lane + 0.5,
-      length, vertical, wake, ring, selected: i === held && s.joy < 0,
+      length, vertical, ring, selected: i === held && s.joy < 0,
     };
   });
 }
@@ -47,9 +48,7 @@ export function buoy(r: Renderer, x: number, y: number, size: number, won: boole
   r.circle(x, y, size * 0.37, C.ink);
 }
 
-// Harbours are at most nine squares on each side.
-const ripples = Array.from({ length: 81 }, (_, i) => 0.16 + hash(i) * 0.6);
-const glints = Array.from({ length: 130 }, (_, i) => ({
+const glints = Array.from({ length: 64 }, (_, i) => ({
   u: hash(i), v: hash(i * 71), length: 18 + 8 * Math.sin(i),
 }));
 
@@ -57,27 +56,24 @@ export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null, style
   r.clear(hex(style.sea[+r.theme.dark]));
   for (const { u, v, length } of glints) {
     const x = u * r.width, y = v * (r.height + 2 * BEYOND) - BEYOND;
-    r.line(x, y, x + length, y, 2, withAlpha(C.foam, 0.22));
+    r.line(x, y, x + length, y, 1.2, withAlpha(C.foam, 0.11));
   }
   if (rooms) {
     for (const { x, y } of rooms) buoy(r, x, y, 18, true);
   } else for (const x of [34, r.width - 34]) buoy(r, x, 22, 18, true);
 }
 
-function boat(r: Renderer, model: BoatModel, p: Pose, x: number, y: number, k: number) {
-  const at = (u: number, v: number) => p.vertical ? [x-v*k,y+u*k] as const : [x+u*k,y+v*k] as const;
-  const line = (a: number,b: number,c: number,d: number,w: number,color: Color) => r.line(...at(a,b), ...at(c,d), k*w, color);
-  if (p.wake) for (const side of [-1,1]) line(-p.wake*(p.length/2-0.3),0,-p.wake*(p.length/2+0.25),side*0.44,0.04,C.foam);
-  if (p.ring) r.circle(x,y,k*(0.78-p.ring*0.35),withAlpha(C.foam,p.ring),{stroke:2});
-  model.draw2d(r,x,y,k,p.vertical,p.selected);
-}
-
-export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[], style: BoatLook) {
+export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[], style: BoatLook, wakes: readonly Wake[]) {
   const { width:w, height:d, tiles } = h.board;
   const gate = h.boats[0].lane;
   const slab = (a:number,b:number,c:number,e:number,color:Color) =>
     r.rect(x+a*k,y+b*k,c*k,e*k,color,{radius:k*0.04});
   slab(0,0,w,d,hex(style.basin[+r.theme.dark]));
+  const line: WaterLine = (a,b,c,d,width,color) => r.line(x+a*k,y+b*k,x+c*k,y+d*k,width*k,color);
+  const positions = poses(h,s,r.reducedMotion);
+  const animated = !r.reducedMotion;
+  basin(line,h,style,r.theme.dark,s.time,animated,true);
+  boatWater(line,h,models,positions,wakes,s.time,animated);
   const stones = style.stone.map(hex), coping = hex(style.coping);
   for (let i=0;i<w;i++) for (const b of [-rim,d]) {
     slab(i,b,0.98,rim,stones[i%2]);
@@ -91,11 +87,10 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, mo
   }
   for (let i=0;i<tiles.length;i++) {
     const a = i%w, b = Math.floor(i/w);
-    slab(a+0.01,b+0.01,0.98,0.98,withAlpha(C.ink,0.09));
     if (tiles[i] === '#') {
       slab(a+0.1,b+0.12,0.8,0.76,C.rock);
       r.circle(x+(a+0.5)*k,y+(b+0.5)*k,0.19*k,C.sail,{stroke:3});
-    } else slab(a+0.14,b+ripples[i],0.22,0.035,withAlpha(C.foam,0.53));
+    }
   }
   for (const side of [-1,1]) {
     const a=x+(w+0.16)*k, b=y+(gate+0.5)*k;
@@ -104,5 +99,5 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, mo
     r.circle(a,b+side*0.68*k,0.105*k,C.gold);
     r.line(a-0.1*k,b+side*0.18*k,a+0.1*k,b,0.065*k,C.sail);
   }
-  poses(h,s,r.reducedMotion).forEach((p,i) => boat(r,models[i],p,x+p.x*k,y+p.y*k,k));
+  positions.forEach((p,i) => models[i].draw2d(r,x+p.x*k,y+p.y*k,k,p.vertical,p.selected));
 }

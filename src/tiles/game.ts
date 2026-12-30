@@ -76,6 +76,9 @@ export interface View {
   readonly high: number;
   /** Radians above the horizon. */
   readonly pitch?: number;
+  /** Optional round-local effects. Every new position from undo or restart resets them. */
+  reset?(shown: Shown): void;
+  update?(shown: Shown): void;
   /** One tile is one metre, the middle of the board is the origin, and its top is at the height 0. */
   draw3d(r3: Renderer3D, shown: Shown, begin: (look: Parameters<Renderer3D['begin']>[1]) => void): void;
   draw2d(r: Renderer, shown: Shown, grid: Grid): void;
@@ -253,6 +256,7 @@ export function createTileGame(game: TileGame): GameModule {
       touched = -1;
       isWon = card = false;
       focus = null;
+      view.reset?.(s);
       look();
     };
     /** Looks for the way from here, a little at each step: for a hint, and to say when there is none. */
@@ -717,6 +721,7 @@ export function createTileGame(game: TileGame): GameModule {
         s.joy = Math.min(1, s.joy + dt / JOY);
         if (s.joy === 1) settle();
       }
+      view.update?.(s);
     };
 
     // The start.

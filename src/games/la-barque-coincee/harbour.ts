@@ -1,7 +1,5 @@
-import { withAlpha } from '../../gl/color';
 import type { Renderer3D } from '../../gl3d/types';
 import type { Thing } from '../../tiles/around';
-import { hash } from '../../tiles/numbers';
 import { C } from './view2d';
 
 function beacon(r: Renderer3D, x: number, z: number, high: number, light: number) {
@@ -37,14 +35,6 @@ function jetty(r: Renderer3D) {
   r.pop();
 }
 
-const glints = Array.from({ length: 155 }, (_, i) => {
-  const gleam = Math.sin(i * 7);
-  return {
-    x: (hash(i * 13) - 0.5) * 16 + 0.09 * gleam, z: (hash(i * 47) - 0.5) * 16,
-    width: 0.25 + 0.12 * gleam, color: withAlpha(C.foam, 0.32 + 0.16 * gleam),
-  };
-});
-
 export function harbourPlace(w: number, d: number, gate: number): Thing[] {
   // The lights sit on the actual wall, even when the rest of the place scales up.
   const unit = 10 / (w + d);
@@ -58,10 +48,5 @@ export function harbourPlace(w: number, d: number, gate: number): Thing[] {
     }],
     [-4.07, 0, 0, jetty],
     [1.4, -4.58, 0, jetty],
-    [0, 0, 0, r => {
-      r.scale(unit);
-      r.material('water');
-      for (const g of glints) r.box(g.x, 0.006, g.z, g.width, 0.006, 0.028, g.color, 0);
-    }],
   ];
 }
