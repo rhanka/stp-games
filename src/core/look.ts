@@ -19,6 +19,8 @@ export interface GameLook {
   ages?: readonly Age[];
   /** Those of its ages for which its box also looks right: it stands among the first ones on the shelf of the age and on those of the categories. */
   looksFor?: readonly Age[];
+  /** Bands of age it is not made for: with one of them chosen, it leaves the first page, unless it is pinned. The search still finds it, and its address opens it. */
+  notFor?: readonly Age[];
   /** Its place on the shelf of an age that has an order, from 0. The build writes it, from src/core/ageOrder.ts: never in a look.ts. */
   places?: Partial<Record<Age, number>>;
   /** The age it starts from, when that is not the one of its first band: 13 for a story that is written for thirteen and over. */

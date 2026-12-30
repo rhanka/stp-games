@@ -130,7 +130,7 @@ it('is read by the first page, the look and the page of a game: not by the accou
   expect(naming(/stp-games\.age\b/)).toEqual([]); // the key is written in keptAge.ts alone
   expect(naming(/\bkeptAge\b(?!\.ts)/)).toEqual(['../start.ts', './ageLook.ts', './catalogue/age.ts']);
   const readers = naming(/\b(chosenAge|chooseAge|takeAge)\b/);
-  expect(readers).toEqual(['../main.tsx', './GamePage.tsx', './ageLook.ts', './catalogue/AgeChoice.tsx', './catalogue/Hero.tsx', './catalogue/Shelf.tsx', './catalogue/age.ts']);
+  expect(readers).toEqual(['../main.tsx', './App.tsx', './GamePage.tsx', './ageLook.ts', './catalogue/AgeChoice.tsx', './catalogue/Hero.tsx', './catalogue/Shelf.tsx', './catalogue/age.ts']);
   const asks = naming(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/);
   expect(asks.length).toBeGreaterThan(1);
   expect(asks.filter((file) => readers.includes(file))).toEqual(['../main.tsx']);
