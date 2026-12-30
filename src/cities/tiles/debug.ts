@@ -11,7 +11,7 @@ import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import { barrierPanels } from './grandBarriers';
 import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
-import { GrandContacts, contactSound, sparkCost } from './grandContacts';
+import { GrandContacts, contactSound } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
 import { drawGrandPickups, grandRoadFeatures } from './grandPickups';
@@ -135,22 +135,9 @@ async function start(gl: WebGL2RenderingContext) {
     lapStreets, barrierPanels(raceData.metres, raceData.closures));
   let stream = streetStream;
   const grandLine = grandRoute && grandModel(grandRoute);
-  const preview = new TileScene(init);
-  preview.begin(views, looks.day);
-  drawPilotKart(preview, previewKart, false);
-  const kartCost = preview.stats();
   const trial = installGrandRace(raceData.metres);
   const roadFeatures = grandRoadFeatures(trial.track);
   const spins = new Array<number>(8).fill(0);
-  preview.begin(views, looks.day);
-  const previewRace = newGrandRace(1);
-  drawGrid(preview, trial.track, previewRace.karts, spins);
-  drawGrandPickups(preview, trial.track, previewRace, 0, Infinity);
-  const grid = preview.stats();
-  const gridCost = {
-    triangles: grid.triangles + sparkCost.triangles + roadFeatures.indices.length / 3,
-    drawCalls: grid.drawCalls + sparkCost.drawCalls + 1,
-  };
   let race: Race | undefined;
   let difficulty = grandLevel(query.get('level'));
   raceLevel.value = difficulty;
@@ -391,32 +378,14 @@ async function start(gl: WebGL2RenderingContext) {
     perspective(eye.projection, fov * radians, width / height, 0.14, 560);
     orbit(eye.view, camera.x, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
       camera.z, yaw, race ? replayPitch * radians : camera.pitch, 0);
-    const overlays = [kart.checked && overlay, grand.checked && grandLine?.model];
-    const extras = race ? gridCost : chase ? kartCost : { triangles: 0, drawCalls: 0 };
     stream = race ? raceStream : streetStream;
     if (race) placeAt(aheadPosition, trial.track, race.karts[player].s + STREET_LOOKAHEAD);
-    const station = race ? trial.racingStation(race.karts[player].s) : -1;
-    const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
-      wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme, {
-      triangles: overlays.reduce((sum, model) => sum + (model ? model.indices.length / 3 : 0), extras.triangles),
-      drawCalls: overlays.filter(Boolean).length + extras.drawCalls,
-    }, race ? [racePosition.x, racePosition.z] : chase?.point, race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead,
-    quality() === 'low' && station >= 1375 && station <= 1575);
-    const activeKeys = new Set(view.models.map(({ key }) => key));
-    for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
-    const taken = new Set(slots.values());
-    for (const { key } of view.models) if (!slots.has(key)) {
-      let slot = 0;
-      while (taken.has(slot)) slot++;
-      slots.set(key, slot);
-      taken.add(slot);
-    }
+    const wasReady = ready;
     look.fog = fog(quality());
     const painted = renderer.record((s) => {
       scene.begin(views, look);
       const margin = race ? VIEWS.high.reach + 60 : 80;
       s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 2 * margin, 0.14, south - north + 2 * margin, [...theme.road.pavement[0], 1], 0);
-      for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
       if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
       if (grand.checked && grandRoute && grandLine) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
       if (race) {
@@ -432,22 +401,45 @@ async function start(gl: WebGL2RenderingContext) {
         drawPilotKart(s, previewKart, false);
         s.pop();
       }
+      // The ground box and backdrop are already accounted for by the streamer.
+      const { triangles, drawCalls } = scene.stats();
+      const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
+        wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme,
+      { triangles: triangles - 12, drawCalls: drawCalls - 1 }, race ? [racePosition.x, racePosition.z] : chase?.point,
+      race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
+      const activeKeys = new Set(view.models.map(({ key }) => key));
+      for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
+      const taken = new Set(slots.values());
+      for (const { key } of view.models) if (!slots.has(key)) {
+        let slot = 0;
+        while (taken.has(slot)) slot++;
+        slots.set(key, slot);
+        taken.add(slot);
+      }
+      for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
+      ready = view.ready;
+      const { visible, missing, nearStreet, aheadStreet, droppedNearBuildings } = view;
+      coverage = { visible, missing, nearStreet, aheadStreet, droppedNearBuildings };
+      if (now - lastHud > 230) {
+        const { triangles, drawCalls } = stats();
+        const [lon, lat] = groundMap([camera.x, camera.z]);
+        status.value = ready ? `${triangles.toLocaleString()} triangles · ${drawCalls} calls · ${lat.toFixed(5)}, ${lon.toFixed(5)}` :
+          view.failures ? `Retrying ${view.failures} tiles · ${view.lastFailure}` : `Street tiles ${view.models.length} / ${view.visible}…`;
+        lastHud = now;
+      }
     }, testTheme, true);
     if (painted) {
-      const token = ready ? beginGpuSample() : null;
+      const token = wasReady ? beginGpuSample() : null;
       renderer.draw(canvas.width, canvas.height, now, place);
       if (token && timer) {
         gl.endQuery(timer.TIME_ELAPSED_EXT);
         queries.push(token);
       }
-      if (ready && elapsed > 0) {
+      if (wasReady && elapsed > 0) {
         sample(frameTimes, elapsed);
         if (measuring) sample(submitTimes, performance.now() - start);
       }
     }
-    ready = view.ready;
-    const { visible, missing, nearStreet, aheadStreet, droppedNearBuildings } = view;
-    coverage = { visible, missing, nearStreet, aheadStreet, droppedNearBuildings };
     if (race) {
       const me = race.karts[player];
       raceLap.textContent = 'Lap ' + lapOf(race, me) + ' / ' + race.laps;
@@ -458,13 +450,7 @@ async function start(gl: WebGL2RenderingContext) {
       raceCount.textContent = !ready && !running ? 'Preparing grid' : race.time < 0 ? String(Math.ceil(-race.time)) :
         race.time < 0.65 ? 'GO' : me.finish !== null && race.time <= me.finish + 4 ? 'Finish · ' + me.finish.toFixed(2) + ' s' : '';
     }
-    if (now - lastHud > 230) {
-      const { triangles, drawCalls } = stats();
-      const [lon, lat] = groundMap([camera.x, camera.z]);
-      status.value = ready ? `${triangles.toLocaleString()} triangles · ${drawCalls} calls · ${lat.toFixed(5)}, ${lon.toFixed(5)}` :
-        view.failures ? `Retrying ${view.failures} tiles · ${view.lastFailure}` : `Street tiles ${view.models.length} / ${view.visible}…`;
-      lastHud = now;
-    }
+
   }
   function frame(now: number) {
     requestAnimationFrame(frame);

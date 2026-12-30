@@ -3,11 +3,11 @@ import { Mason } from '../mason';
 import { MODEL_FLOATS } from '../engine';
 import { boundsOf } from './plan';
 import type { Theme } from '../theme';
-import { drawBuildings, drawGreen, drawSkylineBuilding } from './buildings';
+import { drawBuildings, drawGreen } from './buildings';
 import { drawGrandBarriers, type BarrierPanel } from './grandBarriers';
 import { drawLanterns, drawStreets, drawStreetTrees, type Detail, type StreetSegment } from './streets';
 import { drawStreetLife } from './streetLife';
-import { toWorld, worldBounds, type Tile } from './tile';
+import { worldBounds, type Tile } from './tile';
 
 export function streetModel(tile: Tile, streets: readonly StreetSegment[], theme: Theme, detail: Detail, barriers?: readonly BarrierPanel[]) {
   const m = new Mason();
@@ -24,17 +24,6 @@ export function frontageModels(tile: Tile, streets: readonly StreetSegment[], th
   drawBuildings(blocks, fixtures, tile, streets, theme, detail, focus);
   drawGreen(fixtures, tile, theme, detail, streets);
   return { fixtures: fixtures.model(), buildings: blocks.model() };
-}
-
-export function skylineCells(tile: Tile, theme: Theme): Cell[] {
-  return tile.buildings.flatMap((building) => {
-    const ring = building.rings[0].map((p) => toWorld(tile, p));
-    const m = new Mason();
-    drawSkylineBuilding(m, building, ring, theme);
-    const model = m.model();
-    // Keep each building whole when its cell is culled or exceeds the budget.
-    return model.indices.length ? [{ bounds: boundsOf(ring), model }] : [];
-  });
 }
 
 /** Keep every visible tile in the submission when the view spans more than one batch per tile. */
@@ -57,13 +46,14 @@ export interface Cell {
 
 /** Group complete triangles by position. Bounds include the whole face, so a
  * roof or road face spanning a cell boundary cannot be clipped by that boundary. */
-export function cellsOf({ vertices, indices }: ReturnType<Mason['model']>): Cell[] {
+export function cellsOf({ vertices, indices }: ReturnType<Mason['model']>, size = 48): Cell[] {
+  const span = 3 * size;
   const cells = new Map<string, number[]>();
   const x = (i: number) => vertices[i * MODEL_FLOATS];
   const z = (i: number) => vertices[i * MODEL_FLOATS + 2];
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
-    const key = Math.floor((x(a) + x(b) + x(c)) / 144) + '/' + Math.floor((z(a) + z(b) + z(c)) / 144);
+    const key = Math.floor((x(a) + x(b) + x(c)) / span) + '/' + Math.floor((z(a) + z(b) + z(c)) / span);
     const members = cells.get(key);
     if (members) members.push(a, b, c);
     else cells.set(key, [a, b, c]);

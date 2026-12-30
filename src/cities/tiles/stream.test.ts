@@ -6,9 +6,10 @@ import { TODAY } from '../themes/today';
 import { DROUOT_NEIGHBOURS, type Address, type Point } from './grid';
 import { barrierPanels } from './grandBarriers';
 import { sparkCost } from './grandContacts';
+import { drawGrandPickups, grandRoadFeatures } from './grandPickups';
 import { drawGrid } from './grandKarts';
 import type { Closure, RoadMetre } from './grandRoad';
-import { installGrandRace, newGrandRace } from './grandRace';
+import { GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import { toward } from './plan';
 import { TileScene } from './renderer';
 import { MAX_CALLS, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Eye } from './stream';
@@ -87,15 +88,19 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
   const { track } = installGrandRace(metres);
   const area = { x: 0, y: 0, width: 1280, height: 720 };
   const scene = new TileScene({ view: area, theme: testTheme, reducedMotion: true });
-  scene.begin({ views: [{ area, projection: new Float32Array(16), view: new Float32Array(16) }] });
-  drawGrid(scene, track, newGrandRace(1).karts, new Array<number>(8).fill(0));
-  const grid = scene.stats();
-  expect(grid.drawCalls).toBe(10);
-  const extras = { drawCalls: grid.drawCalls + sparkCost.drawCalls, triangles: grid.triangles + sparkCost.triangles };
+  const views = { views: [{ area, projection: new Float32Array(16), view: new Float32Array(16) }] };
+  const race = newGrandRace(1);
+  const roadFeatures = grandRoadFeatures(track).indices.length / 3;
   for (const quality of ['high', 'low'] as const) {
     const stream = new TileStream({ get: async (address) => bodies.get(tileKey(address))! }, addresses, lapStreets, panels);
+    const peaks = { triangles: 0, drawCalls: 0 };
     for (let i = 0; i < 88; i++) {
       const s = i * 20, [x, z] = metres[s], [tx, tz] = metres[(s + 7) % metres.length];
+      scene.begin(views);
+      drawGrid(scene, track, race.karts, new Array<number>(8).fill(0));
+      drawGrandPickups(scene, track, race, s - GRAND_START);
+      const grid = scene.stats();
+      const extras = { drawCalls: grid.drawCalls, triangles: grid.triangles + sparkCost.triangles + roadFeatures };
       const kart: Point = [x, z];
       const [ax, az] = metres[(s + STREET_LOOKAHEAD) % metres.length];
       const ahead: Point = [ax, az];
@@ -112,8 +117,11 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
       expect(view.nearStreet, label).toBeTruthy();
       expect(view.aheadStreet, label).toBeTruthy();
       expect(view.droppedNearBuildings, label).toBe(0);
+      peaks.triangles = Math.max(peaks.triangles, triangles);
+      peaks.drawCalls = Math.max(peaks.drawCalls, view.models.length + extras.drawCalls + 2);
       expect(triangles, label).toBeLessThanOrEqual(VIEWS[quality].budget);
       expect(view.models.length + extras.drawCalls + 2, label).toBeLessThanOrEqual(MAX_CALLS);
     }
+    console.log(quality, peaks);
   }
 }, 120_000);

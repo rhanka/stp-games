@@ -359,24 +359,6 @@ export function drawBuildings(m: Mason, signs: Mason, tile: Tile, road: readonly
   for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, signs, focus);
 }
 
-/** Low-quality distant frontages keep the IGN outlines and flat window shader. */
-export function drawSkylineBuilding(m: Mason, building: Building, outline: readonly Point[], theme: Theme) {
-  const high = building.height ?? 12;
-  const ring = distantOutline(outline);
-  if (high < 5 || (building.height === null && Math.abs(area(ring)) < 70)) return;
-  const id = identity(building.id);
-  const style = Math.floor(chance(id, 33) * 4);
-  const paint = pick(theme.walls, chance(id, 5));
-  for (const [side, a] of ring.entries()) {
-    const b = ring[(side + 1) % ring.length], length = distance(a, b);
-    if (length < 0.014) continue;
-    facade(m, theme, { a, b, length, count: Math.max(1, Math.round(length / 2.6)), high, style, paint, id, side,
-      shop: false, street: false, lowFixture: false }, 0);
-  }
-  m.use(theme.roof.material);
-  roofTop(m, pick(theme.roof.paints, chance(id, 7)), [ring], high);
-}
-
 export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail, streets: readonly StreetSegment[]) {
   if (!detail) return;
   const roads = streets.filter(({ path }) => !path);
