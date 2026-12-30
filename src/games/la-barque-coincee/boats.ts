@@ -56,7 +56,9 @@ const skiff: readonly Station[] = [
 ];
 function rowingSkiff(look: BoatLook) {
   const b = new BoatModel('skiff', skiff, look, varnish);
-  for (const x of [-0.68,-0.40,-0.14,0.13,0.40].slice(0, look.proportions.ribs)) {
+  const { ribs } = look.proportions;
+  const positions = ribs === 2 ? [-0.36,0.24] : [-0.68,-0.40,-0.14,0.13,0.40].slice(0,ribs);
+  for (const x of positions) {
     const [, gun, water, top] = b.at(x);
     for (const s of sides) b.spar(wood,[x,0.045,s*water*0.59],[x,top-0.048,s*(gun-0.045)],0.022);
   }
