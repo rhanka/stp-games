@@ -3,7 +3,7 @@ import { bake } from '../../gl3d/bake';
 import type { Color } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { isAtRest, lightOf, putAround } from '../../tiles/around';
-import type { View } from '../../tiles/game';
+import type { Shown, View } from '../../tiles/game';
 import { vesselModel } from './boats';
 import { PLAISANCE, type BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
