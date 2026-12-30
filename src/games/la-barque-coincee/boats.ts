@@ -1,6 +1,6 @@
 import { BoatModel, cloth, dark, ivory, metal, varnish, wood, type Station } from './boat-model';
 import type { Vec3 } from '../../gl3d/types';
-import type { Vessel } from './boat-looks';
+import { PLAISANCE, type Vessel } from './boat-looks';
 
 const hero: readonly Station[] = [
   [-0.90,0.22,0.14,0.24,-0.06,0.3], [-0.73,0.29,0.22,0.22,-0.08,0.35],
@@ -35,8 +35,63 @@ function catboat() {
   return b;
 }
 
+const sides = [-1, 1];
+
+function thwart(b: BoatModel, x: number, width = 0.115) {
+  const [, gun,, top] = b.at(x);
+  b.box(wood,x,top-0.038,0,width,0.026,2*gun-0.07);
+}
+
+function paddle(b: BoatModel, side: number, blade = 0.11) {
+  const tip = -0.65, z = side * 0.20;
+  b.spar(wood,[tip,0.19,z],[0.59,0.22,z*0.34],0.028);
+  b.box(varnish,tip+0.105,0.193,z,0.24,0.022,blade);
+}
+
+const skiff: readonly Station[] = [
+  [-0.91,0.18,0.11,0.21,-0.05,0.2], [-0.70,0.254,0.19,0.19,-0.07,0.25],
+  [-0.45,0.30,0.24,0.17,-0.08,0.3], [0.05,0.31,0.25,0.16,-0.09,0.3],
+  [0.55,0.21,0.15,0.19,-0.07,0.1], [0.81,0.091,0.052,0.22,-0.04,0.05], [0.91,0.01,0.01,0.24,-0.02,0],
+];
+function rowingSkiff() {
+  const b = new BoatModel('skiff', skiff, varnish);
+  for (const x of [-0.68,-0.40,-0.14,0.13,0.40].slice(0, PLAISANCE.proportions.ribs)) {
+    const [, gun, water, top] = b.at(x);
+    for (const s of sides) b.spar(wood,[x,0.045,s*water*0.59],[x,top-0.048,s*(gun-0.045)],0.022);
+  }
+  for (const x of [-0.51,-0.02,0.45]) thwart(b,x);
+  for (const s of sides) {
+    paddle(b,s);
+    b.box(metal,-0.02,0.177,s*0.274,0.079,0.027,0.042);
+  }
+  return b;
+}
+
+const dinghy: readonly Station[] = [
+  [-0.90,0.25,0.20,0.20,-0.05,0], [-0.40,0.33,0.28,0.18,-0.09,0],
+  [0.15,0.33,0.27,0.18,-0.09,0], [0.60,0.20,0.14,0.21,-0.06,0],
+  [0.81,0.08,0.041,0.227,-0.04,0], [0.91,0.01,0.01,0.24,-0.02,0],
+];
+function sailingDinghy() {
+  const b = new BoatModel('dinghy', dinghy, dark);
+  b.foredeck(0.36,ivory,0);
+  for (const s of sides) b.spar(ivory,[-0.75,0.156,s*0.187],[0.31,0.162,s*0.231],0.085);
+  b.box(varnish,0.025,0.138,0,0.32,0.12,0.078);
+  b.spar(varnish,[-0.89,0.205,0],[-0.55,0.214,0.04],0.037);
+  b.spar(wood,[0.34,0.19,0],[0.267,0.646,0.036],0.03,true);
+  b.spar(dark,[-0.60,0.284,-0.218],[0.329,0.27,0.007],0.024);
+  b.rig(cloth, [
+    [[0.329,0.27,0.007],[-0.125,0.27,-0.17],[-0.60,0.284,-0.218]],
+    [[0.302,0.455,0.019],[0.03,0.456,-0.10],[-0.205,0.46,-0.12]],
+    [[0.267,0.646,0.036],[0.267,0.646,0.036],[0.267,0.646,0.036]],
+  ]);
+  b.rig(dark, [[[0.326,0.292,0.005],[-0.105,0.294,-0.169],[-0.546,0.309,-0.208]],
+    [[0.318,0.334,0.008],[-0.071,0.336,-0.156],[-0.451,0.35,-0.186]]]);
+  return b;
+}
+
 const models = {
-  hero: catboat,
+  hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy,
 } satisfies Partial<Record<Vessel, () => BoatModel>>;
 const cache = new Map<Vessel, BoatModel>();
 
