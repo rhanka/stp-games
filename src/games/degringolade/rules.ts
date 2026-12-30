@@ -29,6 +29,14 @@ export const FALL = GRAVITY;
 const STICK = 18;
 /** Seconds of a figure in the air. */
 const FIGURE = 0.42;
+/** Half of a kart and a little more: its wheels touch the barrier, and never go into it. In metres. */
+const BODY = 1.25;
+const KERB_ROUGH_OFFSET = BODY + 0.2;
+
+/** How far a kart overlaps either rough strip on a surveyed road. Positive means rough ground. */
+export function kerbRoughDepth(track: Track, s: number, d: number): number {
+  return Math.max(KERB_ROUGH_OFFSET - sideAt(track, s, -1) - d, d - sideAt(track, s, 1) + KERB_ROUGH_OFFSET);
+}
 
 export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceInit): Race {
   const track = trackOf(circuit);
@@ -187,7 +195,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   let push = 21 * make.push * (level.top / 39);
   // On a surveyed street, a wheel reaching the raised kerb is already on rough ground.
   const deep = track.edges
-    ? Math.abs(kart.d) - sideAt(track, at, sign(kart.d)) + (BODY + 0.2)
+    ? kerbRoughDepth(track, at, kart.d)
     : Math.abs(kart.d) - track.half[i] - VERGE;
   const rough = deep > 0;
   if (kart.boost > 0) {
@@ -355,13 +363,11 @@ function pads(race: Race, track: Track, seat: number, ahead: number): void {
   }
 }
 
-/** The barrier gives back a part of the speed across and takes some of the rest, all the more as one runs into it. */
-/** Half of a kart and a little more: its wheels touch the barrier, and never go into it. In metres. */
-const BODY = 1.25;
 function insideKerbs(track: Track, s: number, d: number) {
   const low = BODY - sideAt(track, s, -1), high = sideAt(track, s, 1) - BODY;
   return low <= high ? clamp(d, low, high) : (low + high) / 2;
 }
+/** The barrier gives back a part of the speed across and takes some of the rest, all the more as one runs into it. */
 function walls(race: Race, track: Track, seat: number): void {
   const kart = race.karts[seat];
   const surveyedKerb = track.edges;

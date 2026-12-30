@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
+import { addCircuit } from '../../games/degringolade/circuits';
 import { DT } from '../../games/degringolade/maths';
-import { isOver } from '../../games/degringolade/rules';
+import { createRace, isOver, step } from '../../games/degringolade/rules';
 import { buildTrack, edgeAt, placeAt, sideAt, type Track } from '../../games/degringolade/track';
 import { boxAcross, stepBoxes } from '../../games/degringolade/things';
 import { CHASE_BACK, CHASE_UP, GrandChase, raceVerticalFov } from './grandChase';
@@ -91,6 +92,7 @@ describe('Grands Boulevards driving', () => {
       blocked += Number(obstruction);
     } while (race.time < 240 && !isOver(race));
     expect(isOver(race)).toBe(true);
+    expect(Math.abs(race.time / 145.35 - 1)).toBeLessThanOrEqual(0.03);
     expect(race.karts.every(({ s }) => s >= 3 * track.length)).toBe(true);
     expect(lifted).toBeGreaterThan(0);
     expect(blocked / ticks).toBeLessThan(0.03);
@@ -139,6 +141,40 @@ it('uses the narrow-side kerb for both pickup placement and collection', () => {
   Object.assign(race.karts[0], { s, d: -1.2 });
   stepBoxes(race, asymmetric);
   expect(race.events).toContainEqual(expect.objectContaining({ type: 'box', kart: 0 }));
+});
+
+it('lets rivals brake for corners until they reach the rough strip', () => {
+  const edge = new Float64Array(track.length).fill(5);
+  const corner: Track = { ...track, bend: edge.map(() => 0.06), edges: { left: edge, right: edge } };
+  const race = newGrandRace(7);
+  race.time = 2;
+  race.karts.splice(1);
+  const kart = race.karts[0];
+  Object.assign(kart, { s: 80, vs: 32 });
+  const driver = grandDrivers(corner, edge.map(() => 0), 7, 'normal', 0);
+  for (const side of [-1, 1]) {
+    kart.d = side * 3.3;
+    expect(driver(race, corner, 0).brake).toBeGreaterThan(0);
+    kart.d = side * 3.65;
+    expect(driver(race, corner, 0).brake).toBe(0);
+  }
+});
+
+it('slows on either rough strip when that kerb crosses the kart’s centreline limit', () => {
+  const left = track.half.map((_, i) => i < 90 ? 1.2 : 5);
+  const right = left.map((edge) => edge === 1.2 ? 5 : 1.2);
+  addCircuit({ ...track.circuit, id: 'ville', edges: { left, right }, ramps: [],
+    path: { ...track, high: track.high.slice(), half: left.map(() => 3.1) } });
+  const speed = (s: number, d: number) => {
+    const race = createRace({ circuit: 'ville', seed: 1, level: 'normal', karts: [{ kart: 'lame', pilot: 'nox' }] });
+    race.time = 2;
+    const kart = race.karts[0];
+    Object.assign(kart, { s, d, vs: 35 });
+    step(race, [{ pull: 0, held: false, slide: false, use: false }]);
+    return kart.vs;
+  };
+  expect(speed(80, 0.1)).toBeLessThan(speed(80, 0.5) - 0.5);
+  expect(speed(100, -0.1)).toBeLessThan(speed(100, -0.5) - 0.5);
 });
 
 it('keeps the body inside the surveyed kerb after a lateral contact', () => {

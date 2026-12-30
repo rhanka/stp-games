@@ -1,9 +1,9 @@
 import { assist } from '../../games/degringolade/assist';
 import { addCircuit, trackOf } from '../../games/degringolade/circuits';
 import { clamp, createDice, roll } from '../../games/degringolade/maths';
-import { createRace, step, type RivalDriver } from '../../games/degringolade/rules';
+import { createRace, kerbRoughDepth, step, type RivalDriver } from '../../games/degringolade/rules';
 import { KARTS, LEVELS, PILOTS, TURN, type Command, type Kart, type KartId, type Level, type Race } from '../../games/degringolade/state';
-import { edgeAt, read, type Track, VERGE } from '../../games/degringolade/track';
+import { edgeAt, read, type Track } from '../../games/degringolade/track';
 import type { RoadMetre } from './grandRoad';
 import { ASPHALT } from './streets';
 
@@ -81,7 +81,8 @@ export function assistGrand(command: Command, kart: Kart, track: Track, level: G
 /** The computer plans a lane and speed, then steers and slides with ordinary race commands. */
 export function grandDrivers(track: Track, line: Float64Array, seed: number, difficulty: GrandLevel = 'normal', playerSeat = GRAND_PLAYER): RivalDriver {
   const dice = createDice(seed * 131 + 3);
-  const baseCruise = { easy: 0.91, normal: 0.99, nuit: 0.96, fou: 0.95 }[difficulty];
+  // Keep the normal Paris race close to its prior finish time with braking restored outside the rough strip.
+  const baseCruise = { easy: 0.91, normal: 0.96, nuit: 0.96, fou: 0.95 }[difficulty];
   const cruising: number[] = [];
   // Back-propagate the corner speeds with room for the game’s gradual off-throttle deceleration.
   const sweepingTurn = difficulty === 'normal' ? 1.64 : 1.53;
@@ -172,7 +173,7 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
     // A follower at the kerb still loses speed through the native rough-ground
     // rule. Keep throttle available there so a brief squeeze does not stall
     // both lanes and force the rest of the pack to brake again.
-    const nearKerb = Math.abs(d) > edgeAt(track, s, d) - 1.25 - VERGE;
+    const nearKerb = kerbRoughDepth(track, s, d) > 0;
     const brake = clamp(1 - Math.max(nearKerb ? top : 16, target) / top, 0, 1);
     const use = kart.gadget === 'canette' && !kart.boost && !drift && !nearKerb && follow > top &&
       read(limit, s + speed) > top * 1.15;
