@@ -1,9 +1,10 @@
-import { withAlpha } from '../../gl/color';
+import { hex, withAlpha } from '../../gl/color';
 import { bake } from '../../gl3d/bake';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { View } from '../../tiles/game';
 import { vesselModel } from './boats';
+import { PLAISANCE, type BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
 import { fleet } from './fleet';
 import { harbourPlace } from './harbour';
@@ -30,16 +31,16 @@ function vessel(r: Renderer3D, model: BoatModel, p: Pose, time: number) {
   r.pop();
 }
 
-export function harbourView(h: Harbour): View {
+export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
   const { width: w, height: d, tiles } = h.board;
   const gate = h.boats[0].lane + 0.5;
   const place = harbourPlace(w, d, gate);
-  const models = fleet(h).map(vesselModel);
-  const quayState = `${w}-${d}-${gate}-${tiles.replace(/[^#]/g, '-')}`;
+  const models = fleet(h).map(kind => vesselModel(kind, style));
+  const quayState = `${style.id}-${w}-${d}-${gate}-${tiles.replace(/[^#]/g, '-')}`;
   const look = (dark: boolean): SceneLook => ({
     whole: true, stage: { min: [-8,-1,-9], max: [8,2,7] },
-    background: dark ? C.night : C.sea,
-    mood: lightOf(dark, [1.85, 1.68, 1.46]),
+    background: hex(style.sea[+dark]),
+    mood: style.child ? lightOf(dark, [1.72, 1.67, 1.54], [0.51, 0.57, 0.70]) : lightOf(dark, [1.86, 1.68, 1.46]),
     lamps: dark ? [
       { at: [w/2+0.1,0.93,gate-d/2-0.73], color: [2,1.09,0.3], reach: 1.4 },
       { at: [-w/2+0.6,1.1,-d/2], color: [1.9,0.92,0.32], reach: 1.7 },
@@ -48,25 +49,33 @@ export function harbourView(h: Harbour): View {
   const day = look(false), night = look(true);
   return {
     rim, high: 0.45, pitch: 55 * Math.PI / 180,
-    ground2d: sea,
-    draw2d: (r,s,grid) => flat(r,s,grid,h,models),
+    ground2d: (r,s,rooms) => sea(r,s,rooms,style),
+    draw2d: (r,s,grid) => flat(r,s,grid,h,models,style),
     draw3d(r,s,begin) {
       const dark = r.theme.dark;
       begin(dark ? night : day);
       const time = isAtRest(r) ? 0 : s.time;
       r.material('water');
-      r.box(0,-0.13,0,70,0.2,70,dark ? C.night : C.sea,0);
-      r.box(0,-0.05,0,w,0.1,d,dark ? C.deep : C.pool,0);
+      r.box(0,-0.13,0,70,0.2,70,hex(style.sea[+dark]),0);
+      r.box(0,-0.05,0,w,0.1,d,hex(style.basin[+dark]),0);
       putAround(r, h.board, 0, place, 0, 1);
       r.still('harbour-quay', bake, m => {
         m.translate(-w/2,0,-d/2);
         m.material('stone');
+        const stone = style.stone.map(hex);
+        const coping = hex(style.coping);
         for (const side of [-1,1]) {
           const z = side < 0 ? -0.16 : d+0.16;
-          for (let i=0;i<w;i++) m.box(i+0.5,0,z,0.99,0.26,0.32,C.stone[i%2]);
+          for (let i=0;i<w;i++) {
+            m.box(i+0.5,0,z,0.98,0.26,0.32,stone[i%2],style.child ? 0.044 : 0.014);
+            m.box(i+0.5,0.019,z-side*0.146,0.96,0.047,0.039,coping,0);
+            if (i % 2 === 0) m.cylinder(i+0.5,0.157,z,0.052,0.12,style.child ? coping : C.ink);
+          }
           for (let j=0;j<d;j++) {
             if (side > 0 && j+0.5 === gate) continue;
-            m.box(side < 0 ? -0.16 : w+0.16,0,j+0.5,0.32,0.26,0.99,C.stone[j%2]);
+            const x = side < 0 ? -0.16 : w+0.16;
+            m.box(x,0,j+0.5,0.32,0.26,0.98,stone[j%2],style.child ? 0.044 : 0.014);
+            m.box(x-side*0.146,0.019,j+0.5,0.039,0.047,0.96,coping,0);
           }
         }
         for (let i=0;i<tiles.length;i++) if (tiles[i] === '#') {

@@ -1,3 +1,5 @@
+import { AGES } from '../../core/ages';
+import { resolveOptions } from '../../core/options';
 import { expect, it, vi } from 'vitest';
 import { withParts } from '../../core/parts';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
@@ -147,3 +149,11 @@ for (const vue of ['2d', '3d']) {
     expect(g.status.value).toBe(fr.solved[2]);
   });
 }
+
+
+it('defaults to the little harbour for younger ages and preserves an explicit choice', () => {
+  expect([undefined, ...AGES].map(age => resolveOptions(game.meta, {}, age).decor))
+    .toEqual(['plaisance', 'petit', 'petit', 'plaisance', 'plaisance']);
+  expect(resolveOptions(game.meta, { decor: 'petit' }, '15').decor).toBe('petit');
+  expect(resolveOptions(game.meta, { decor: 'plaisance' }, '3-6').decor).toBe('plaisance');
+});

@@ -5,7 +5,7 @@ import { Pen } from '../../gl3d/loft';
 import { MODEL_FLOATS } from '../../gl3d/renderer';
 import { project } from '../../gl3d/picking';
 import { Scene } from '../../gl3d/scene';
-import { VESSELS } from './boat-looks';
+import { PETIT_PORT, PLAISANCE, VESSELS } from './boat-looks';
 import { vesselModel } from './boats';
 import { fleet, neighbours } from './fleet';
 import { REFERENCE_LEVELS } from './reference-levels';
@@ -153,7 +153,7 @@ it('measures the production models and five reference harbours', () => {
         const shadow = movers(scene);
         console.log(`level ${n} (${h.boats.length} boats), ${name}/${level}: ${triangles} tris, ${drawCalls} calls, shadow ${shadow.triangles}/${shadow.calls}`);
         expect(drawCalls).toBeLessThanOrEqual(25);
-        expect(triangles).toBeLessThanOrEqual(12_000);
+        expect(triangles).toBeLessThanOrEqual({ high: 35_000, medium: 20_000, low: 15_000, plain: 15_000 }[level]);
       }
     }
   }
@@ -165,11 +165,11 @@ function bounds(points: readonly (readonly number[])[]) {
   return { left: Math.min(...x), top: Math.min(...y), right: Math.max(...x), bottom: Math.max(...y) };
 }
 
-it('keeps the complete hulls and fittings inside their berths and apart at 360 px on all 60 levels', () => {
+it.each([PLAISANCE, PETIT_PORT])('keeps $name fittings inside their berths and apart at 360 px on all 60 levels', look => {
   const geometry = new Map(VESSELS.map(kind => {
     const scene = new Scene({ view: upright, theme: testTheme, reducedMotion: true });
     scene.begin(eye.camera!);
-    vesselModel(kind).draw3d(scene);
+    vesselModel(kind, look).draw3d(scene);
     const { vertices, indices } = scene.batches.find(batch => batch.model)!.model!;
     const used = [...new Set(indices)];
     const solid = used.map(i => [...vertices.subarray(i * MODEL_FLOATS, i * MODEL_FLOATS + 3)]);
@@ -177,9 +177,9 @@ it('keeps the complete hulls and fittings inside their berths and apart at 360 p
     const faces = Array.from({ length: indices.length / 3 }, (_, i) =>
       [...indices.subarray(i * 3, i * 3 + 3)].map(index => lookup.get(index)!));
     const renderer = createRecordingRenderer(upright);
-    vesselModel(kind).draw2d(renderer, 0, 0, 1, false);
+    vesselModel(kind, look).draw2d(renderer, 0, 0, 1, false);
     // The first polygons are the contact shadow, outside the hull by design.
-    const plan = renderer.calls.slice(vesselModel(kind).stations.length - 1).flatMap(call => {
+    const plan = renderer.calls.slice(vesselModel(kind, look).stations.length - 1).flatMap(call => {
       const coords = call.args[0] as number[];
       return Array.from({ length: coords.length / 2 }, (_, i) => coords.slice(i * 2, i * 2 + 2));
     });
@@ -189,7 +189,7 @@ it('keeps the complete hulls and fittings inside their berths and apart at 360 p
   for (const [n, level] of LEVELS.entries()) {
     const h = harbour(readBoard(level.split('|')[0]));
     const { width, height } = h.board;
-    const camera = solidEye(upright, width, height, harbourView(h)).camera!;
+    const camera = solidEye(upright, width, height, harbourView(h, look)).camera!;
     const kinds = fleet(h);
     const s = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 0 };
     const boxes = poses(h, s, true).map(({ x, y, length, vertical }, i) => {

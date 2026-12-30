@@ -1,7 +1,7 @@
 import { hex } from '../../gl/color';
 import { BoatModel, cloth, dark, ivory, metal, varnish, window, wood, type Finish, type Station } from './boat-model';
 import type { Vec3 } from '../../gl3d/types';
-import { PLAISANCE, type Vessel } from './boat-looks';
+import { PLAISANCE, type BoatLook, type Vessel } from './boat-looks';
 
 const hero: readonly Station[] = [
   [-0.90,0.22,0.14,0.24,-0.06,0.3], [-0.73,0.29,0.22,0.22,-0.08,0.35],
@@ -9,8 +9,8 @@ const hero: readonly Station[] = [
   [0.45,0.29,0.23,0.22,-0.10,0.2], [0.80,0.11,0.06,0.27,-0.07,0], [0.92,0.01,0.01,0.30,-0.03,0],
 ];
 
-function catboat() {
-  const b = new BoatModel('hero', hero, [hex(0xd93124), 'enamel']);
+function catboat(look: BoatLook) {
+  const b = new BoatModel('hero', hero, look);
   b.deck(-0.90,0.92,0.77,s => s[3]-0.003,ivory,2);
   b.star(dark,0.56,0.249,0.09);
   for (const side of [-1,1]) {
@@ -54,9 +54,9 @@ const skiff: readonly Station[] = [
   [-0.45,0.30,0.24,0.17,-0.08,0.3], [0.05,0.31,0.25,0.16,-0.09,0.3],
   [0.55,0.21,0.15,0.19,-0.07,0.1], [0.81,0.091,0.052,0.22,-0.04,0.05], [0.91,0.01,0.01,0.24,-0.02,0],
 ];
-function rowingSkiff() {
-  const b = new BoatModel('skiff', skiff, varnish);
-  for (const x of [-0.68,-0.40,-0.14,0.13,0.40].slice(0, PLAISANCE.proportions.ribs)) {
+function rowingSkiff(look: BoatLook) {
+  const b = new BoatModel('skiff', skiff, look, varnish);
+  for (const x of [-0.68,-0.40,-0.14,0.13,0.40].slice(0, look.proportions.ribs)) {
     const [, gun, water, top] = b.at(x);
     for (const s of sides) b.spar(wood,[x,0.045,s*water*0.59],[x,top-0.048,s*(gun-0.045)],0.022);
   }
@@ -73,9 +73,9 @@ const dinghy: readonly Station[] = [
   [0.15,0.33,0.27,0.18,-0.09,0], [0.60,0.20,0.14,0.21,-0.06,0],
   [0.81,0.08,0.041,0.227,-0.04,0], [0.91,0.01,0.01,0.24,-0.02,0],
 ];
-function sailingDinghy() {
-  const b = new BoatModel('dinghy', dinghy, dark);
-  const blue: Finish = [hex(0x9bb4be), 'enamel'];
+function sailingDinghy(look: BoatLook) {
+  const b = new BoatModel('dinghy', dinghy, look, dark);
+  const blue: Finish = [hex(look.child ? 0x81bedb : 0x9bb4be), look.finish];
   b.foredeck(0.36,blue,0);
   for (const s of sides) b.spar(blue,[-0.75,0.156,s*0.187],[0.31,0.162,s*0.231],0.085);
   b.box(varnish,0.025,0.138,0,0.32,0.12,0.078);
@@ -97,11 +97,12 @@ const punt: readonly Station[] = [
   [-0.50,0.31,0.25,0.16,-0.06,1], [0,0.32,0.26,0.15,-0.06,1],
   [0.50,0.31,0.25,0.16,-0.06,1], [0.73,0.28,0.22,0.181,-0.05,1], [0.90,0.24,0.18,0.20,-0.04,1],
 ];
-function harbourPunt() {
-  const b = new BoatModel('punt', punt, wood);
+function harbourPunt(look: BoatLook) {
+  const b = new BoatModel('punt', punt, look, wood);
   for (const x of [-0.44,-0.23,0.04,0.28]) b.box(wood,x,0.047,0,0.192,0.016,0.377);
   for (const x of [-0.65,0.54]) thwart(b,x,0.146);
   paddle(b,-1,0.087);
+  if (look.child) b.ring(ivory,0.52,0.139,-0.11,0.09,0.034);
   b.box(dark,0.34,0.096,0.112,0.13,0.09,0.132);
   b.box(metal,0.34,0.146,0.112,0.10,0.012,0.105);
   b.spar(metal,[0.81,0.197,-0.052],[0.81,0.197,0.052],0.034,true);
@@ -113,8 +114,8 @@ const launch: readonly Station[] = [
   [-0.55,0.33,0.28,0.20,-0.10,0.5], [0,0.35,0.30,0.21,-0.11,0.3],
   [0.52,0.27,0.20,0.24,-0.09,0], [0.78,0.135,0.084,0.258,-0.06,0], [0.91,0.01,0.01,0.27,-0.04,0],
 ];
-function motorLaunch() {
-  const b = new BoatModel('launch', launch);
+function motorLaunch(look: BoatLook) {
+  const b = new BoatModel('launch', launch, look);
   b.foredeck(0.185,wood,5);
   b.deck(-0.90,-0.68,0.94,s => s[3]+0.005,wood);
   b.box(varnish,-0.56,0.144,0,0.164,0.09,0.48);
@@ -136,8 +137,8 @@ const canoe: readonly Station[] = [
   [-0.65,0.19,0.15,0.19,-0.07,0.5], [0,0.28,0.25,0.15,-0.08,0.6],
   [0.65,0.19,0.15,0.19,-0.07,0.5], [0.79,0.10,0.07,0.232,-0.045,0.5], [0.92,0.01,0.01,0.29,-0.02,0.5],
 ];
-function pirogue() {
-  const b = new BoatModel('canoe',canoe,varnish);
+function pirogue(look: BoatLook) {
+  const b = new BoatModel('canoe',canoe, look,varnish);
   b.foredeck(0.73,wood,0);
   b.deck(-0.92,-0.73,0.86,s => s[3]+0.006,wood,0);
   for (const x of [-0.45,0,0.45]) thwart(b,x,x === 0 ? 0.075 : 0.145);
@@ -153,8 +154,8 @@ const rib: readonly Station[] = [
   [-0.88,0.35,0.27,0.22,-0.07,0], [-0.30,0.36,0.28,0.22,-0.08,0],
   [0.35,0.35,0.26,0.23,-0.08,0], [0.75,0.26,0.18,0.25,-0.05,0], [0.90,0.067,0.055,0.26,-0.03,0],
 ];
-function inflatable() {
-  const b = new BoatModel('rib',rib,dark);
+function inflatable(look: BoatLook) {
+  const b = new BoatModel('rib',rib, look,dark);
   b.sponsons(b.paint);
   for (const side of sides) {
     for (const x of [-0.65,-0.23,0.27,0.63]) {
@@ -196,15 +197,15 @@ const barge: readonly Station[] = [
   [0,0.37,0.35,0.19,-0.11,1], [1,0.36,0.34,0.21,-0.11,1],
   [1.32,0.24,0.20,0.24,-0.09,0.8], [1.42,0.06,0.04,0.26,-0.05,0.8],
 ];
-function freightBarge() {
-  const b = new BoatModel('barge',barge,wood);
+function freightBarge(look: BoatLook) {
+  const b = new BoatModel('barge',barge, look,wood);
   b.deck(-1.4,1.42,0.91,s => s[3]+0.003,varnish);
   b.deck(-0.69,0.96,0.79,() => 0.261,b.paint,2,0.049);
   for (const x of [-0.65,0.1,0.92]) b.box(varnish,x,0.268,0,0.044,0.112,0.58);
   wheelhouse(b,-1.001,0.216,0.457,0.447,0.405,wood);
   for (const side of sides) {
     for (const x of [-1.18,1.12]) bitt(b,x,0.249,side*0.21);
-    b.spar(dark,[-0.74,0.15,side*0.37],[-0.62,0.15,side*0.37],0.083,true);
+    b.spar(look.child ? metal : dark,[-0.74,0.15,side*0.354],[-0.62,0.15,side*0.354],look.child ? 0.105 : 0.083,true);
   }
   return b;
 }
@@ -214,14 +215,15 @@ const trawler: readonly Station[] = [
   [-0.70,0.37,0.31,0.22,-0.13,0.3], [0.20,0.38,0.31,0.25,-0.13,0.2],
   [0.95,0.28,0.18,0.33,-0.11,0], [1.23,0.125,0.075,0.365,-0.072,0], [1.41,0.02,0.01,0.39,-0.05,0],
 ];
-function fishingBoat() {
-  const b = new BoatModel('trawler',trawler);
+function fishingBoat(look: BoatLook) {
+  const b = new BoatModel('trawler',trawler, look);
   b.deck(-1.39,0.86,0.87,() => 0.163,wood,3);
   b.foredeck(0.78,ivory,0);
   wheelhouse(b,0.403,0.17,0.508,0.577,0.407);
   b.ring(metal,0.568,0.528,0.128,0.071,0.027);
-  for (const side of sides) b.spar(wood,[-0.078,0.21,side*0.235],[0.03,0.64,0],0.026);
-  b.spar(metal,[-0.025,0.637,-0.129],[0.082,0.637,0.129],0.025);
+  const rigHeight = look.child ? 0.52 : 0.64;
+  for (const side of sides) b.spar(wood,[-0.078,0.21,side*0.235],[0.03,rigHeight,0],0.026);
+  b.spar(metal,[-0.025,rigHeight-0.003,-0.129],[0.082,rigHeight-0.003,0.129],0.025);
   b.spar(dark,[-1.17,0.247,-0.247],[-1.17,0.247,0.247],0.067,true);
   b.box(ivory,-0.52,0.222,-0.142,0.272,0.103,0.193);
   b.box(wood,-0.55,0.288,-0.142,0.23,0.039,0.164);
@@ -235,8 +237,8 @@ const cruiser: readonly Station[] = [
   [-0.85,0.34,0.27,0.22,-0.12,0.4], [0,0.37,0.30,0.22,-0.13,0.3],
   [0.85,0.24,0.16,0.26,-0.10,0.1], [1.14,0.135,0.077,0.28,-0.065,0.04], [1.42,0.01,0.01,0.30,-0.03,0],
 ];
-function sailingCruiser() {
-  const b = new BoatModel('cruiser_sail',cruiser,dark);
+function sailingCruiser(look: BoatLook) {
+  const b = new BoatModel('cruiser_sail',cruiser, look,dark);
   b.foredeck(-0.40,wood,5);
   b.deck(-1.41,-1.13,0.91,s => s[3]+0.002,wood);
   b.deck(-1.13,-0.40,0.66,() => 0.088,wood,2);
@@ -261,8 +263,8 @@ const river: readonly Station[] = [
   [-0.65,0.36,0.31,0.24,-0.10,0.2], [0.25,0.36,0.30,0.28,-0.10,0.1],
   [0.95,0.25,0.17,0.31,-0.08,0], [1.21,0.121,0.073,0.321,-0.057,0], [1.41,0.02,0.01,0.33,-0.04,0],
 ];
-function riverCruiser() {
-  const b = new BoatModel('river_cruiser',river,dark);
+function riverCruiser(look: BoatLook) {
+  const b = new BoatModel('river_cruiser',river, look,dark);
   b.foredeck(0.52,ivory,0);
   b.box(wood,-1.37,0.132,0,0.147,0.027,0.48);
   b.deck(-1.40,-0.51,0.76,() => 0.125,wood,3);
@@ -284,14 +286,15 @@ const models = {
   hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy, punt: harbourPunt, launch: motorLaunch,
   canoe: pirogue, rib: inflatable, barge: freightBarge, trawler: fishingBoat,
   cruiser_sail: sailingCruiser, river_cruiser: riverCruiser,
-} satisfies Record<Vessel, () => BoatModel>;
-const cache = new Map<Vessel, BoatModel>();
+} satisfies Record<Vessel, (look: BoatLook) => BoatModel>;
+const cache = new Map<string, BoatModel>();
 
-export function vesselModel(kind: Vessel): BoatModel {
-  let model = cache.get(kind);
+export function vesselModel(kind: Vessel, look: BoatLook = PLAISANCE): BoatModel {
+  const key = `${look.id}-${kind}`;
+  let model = cache.get(key);
   if (!model) {
-    model = models[kind]();
-    cache.set(kind, model);
+    model = models[kind](look);
+    cache.set(key, model);
   }
   return model;
 }

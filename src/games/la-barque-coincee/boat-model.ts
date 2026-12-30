@@ -6,7 +6,7 @@ import type { Material } from '../../gl3d/materials';
 import { loftSections, symmetric } from '../../gl3d/sections';
 import { lathe, type Mesh } from '../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
-import { PAINT, PLAISANCE, type Vessel } from './boat-looks';
+import { PAINT, type BoatLook, type Vessel } from './boat-looks';
 
 /** Longitudinal station, gunwale and waterline half-beams, sheer, keel, and bottom (0 V, 1 flat). */
 export type Station = readonly [x: number, gunwale: number, waterline: number, sheer: number, keel: number, bottom: number];
@@ -52,8 +52,9 @@ export class BoatModel {
   private readonly selection: Mesh;
   readonly paint: Finish;
 
-  constructor(readonly kind: Vessel, readonly stations: readonly Station[], rail: Finish = ivory) {
-    this.paint = [hex(PLAISANCE.hull[kind]), PLAISANCE.finish];
+  constructor(readonly kind: Vessel, readonly stations: readonly Station[], readonly look: BoatLook, rail: Finish = ivory) {
+    this.paint = [hex(look.hull[kind]), look.finish];
+    rail = kind === 'hero' ? this.paint : this.finish(rail);
     const halo = new Pen<'surface'>();
     halo.use('surface');
     outline(points => halo.face(...points.map(p => [...p])), stations, cream, 1.045, 1.19, 0.027);
@@ -62,7 +63,7 @@ export class BoatModel {
     loftSections(pen, 'surface', stations.map(([x, gun, water, top, keel, flat], i) => {
       // Solid transoms/stems cap the open interior. Round bilges and flat bottoms carry their beam lower.
       const end = i === 0 || i === stations.length - 1;
-      const rim = Math.min(PLAISANCE.proportions.gunwale, gun * 0.4);
+      const rim = Math.min(look.proportions.gunwale, gun * 0.4);
       const floor = end ? top : keel + 0.05;
       return [x, symmetric([
         [0, keel], [water * (0.48 + 0.34 * flat), keel * (0.70 + 0.28 * flat)],
@@ -75,14 +76,14 @@ export class BoatModel {
     const boards = new Pen<'surface'>();
     boards.use('surface');
     outline(points => boards.face(...points.map(p => [...p])), stations, darkWood, 1, 0.63, 0.028);
-    this.mesh(boards, varnish);
-    this.plans.push(poly => outline(poly, stations, darkWood, 1, 0.82));
+    this.mesh(boards, this.finish(varnish));
+    this.plans.push(poly => outline(poly, stations, this.finish(varnish)[0], 1, 0.82));
     const band = new Pen<'surface'>();
     band.use('surface');
     for (const side of sides) {
       const course = stations.map(([x, gun, water, top]) => {
         const lower = Math.max(0.01, top - (kind === 'hero' ? 0.075 : 0.037));
-        const rim = Math.min(kind === 'hero' ? 0.085 : PLAISANCE.proportions.gunwale, gun * 0.45);
+        const rim = Math.min(kind === 'hero' ? 0.085 : look.proportions.gunwale, gun * 0.45);
         return [point(x, lower, side * (water + (gun - water) * (lower / top) + 0.002)),
           point(x, top + 0.003, side * (gun + 0.002)), point(x, top + 0.003, side * (gun - rim))];
       });
@@ -95,6 +96,13 @@ export class BoatModel {
     this.mesh(band, rail);
   }
 
+  private finish(finish: Finish): Finish {
+    if (!this.look.child) return finish;
+    const key = (Object.keys(PAINT) as (keyof typeof PAINT)[]).find(key => PAINT[key] === finish[0]);
+    const color = key ? hex(this.look.trim[key]) : finish[0];
+    return [color, finish[1] === 'enamel' || finish[1] === 'varnish' ? 'satin' : finish[1]];
+  }
+
   at(x: number): Station {
     const i = this.stations.findIndex(([a]) => a >= x);
     if (i <= 0) return i === 0 ? this.stations[0] : this.stations.at(-1)!;
@@ -105,6 +113,7 @@ export class BoatModel {
 
   /** Sheer-following foredecks, lower floorboards, and hatch covers share their plan and their loft. */
   deck(from: number, to: number, beam: number, height: (s: Station) => number, finish: Finish, seams = 2, crown = 0.008) {
+    finish = this.finish(finish);
     const stations = [this.at(from), ...this.stations.filter(([x]) => x > from && x < to), this.at(to)];
     const pen = new Pen<'surface'>();
     loftSections(pen, 'surface', stations.map(s => {
@@ -139,9 +148,10 @@ export class BoatModel {
   }
 
   box(finish: Finish, x: number, y: number, z: number, l: number, h: number, w: number) {
+    finish = this.finish(finish);
     this.draws.push(r => {
       r.material(finish[1]);
-      r.box(x,y,z,l,h,w,finish[0],0);
+      r.box(x,y,z,l,h,w,finish[0],this.look.child && h >= 0.08 && w >= 0.13 ? 0.022 : 0);
     });
     this.plans.push(poly => {
       poly([point(x-l/2,y,z-w/2),point(x+l/2,y,z-w/2),point(x+l/2,y,z+w/2),point(x-l/2,y,z+w/2)], finish[0]);
@@ -150,6 +160,7 @@ export class BoatModel {
   }
 
   spar(finish: Finish, a: Vec3, b: Vec3, width: number, tube = false) {
+    finish = this.finish(finish);
     const [dx,dy,dz] = b.map((v,i) => v - a[i]);
     this.draws.push(r => {
       r.push();
@@ -172,6 +183,7 @@ export class BoatModel {
   }
 
   star(finish: Finish, x: number, y: number, radius: number) {
+    finish = this.finish(finish);
     const pen = new Pen<'surface'>();
     pen.use('surface');
     const centre = point(x,y,0);
@@ -188,6 +200,7 @@ export class BoatModel {
   }
 
   ring(finish: Finish, x: number, y: number, z: number, radius: number, width: number) {
+    finish = this.finish(finish);
     const pen = new Pen<'surface'>();
     pen.use('surface');
     const rows = Array.from({length:9}, (_, i) => {
@@ -225,6 +238,7 @@ export class BoatModel {
 
   /** Thin cloth has two faces. The midpoint of each row gives the sail its draft. */
   rig(finish: Finish, rows: readonly (readonly Vec3[])[]) {
+    finish = this.finish(finish);
     const pen = new Pen<'surface'>();
     pen.use('surface');
     patch(pen, rows);
@@ -248,19 +262,23 @@ export class BoatModel {
     r.push();
     r.material('satin');
     r.glow(0.52);
+    r.scale(this.look.proportions.length, 1, this.look.proportions.beam);
     r.mesh(this.selection,0,0,0,hex(0xffcf49));
     r.pop();
   }
 
   draw3d(r: Renderer3D) {
-    r.still(`vessel-plaisance-${this.kind}`, bake, m => {
+    const { length, sheer, beam } = this.look.proportions;
+    r.still(`vessel-${this.look.id}-${this.kind}`, bake, m => {
+      m.scale(length, sheer, beam);
       for (const draw of this.draws) draw(m);
     });
   }
 
   draw2d(r: Renderer, x: number, y: number, k: number, vertical: boolean, selected = false) {
+    const { length, beam } = this.look.proportions;
     const poly: Plan = (points, color) => r.poly(points.flatMap(([u,,v]) =>
-      vertical ? [x-v*k,y+u*k] : [x+u*k,y+v*k]), color);
+      vertical ? [x-v*k*beam,y+u*k*length] : [x+u*k*length,y+v*k*beam]), color);
     const shadow: Plan = (points, color) => poly(points.map(([u,h,v]) => point(u+0.027,h,v+0.037)), color);
     outline(shadow, this.stations, withAlpha(rubber, 0.38), 1.01, 1.07);
     if (selected) outline(poly, this.stations, hex(0xffcf49), 1.04, 1.19);

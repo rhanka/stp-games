@@ -3,6 +3,7 @@ import type { Color, Renderer } from '../../gl/types';
 import type { Shown } from '../../tiles/game';
 import type { Grid, Room } from '../../tiles/layout';
 import { BEYOND, ease, hash } from '../../tiles/numbers';
+import { PLAISANCE, type BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
 import type { Harbour } from './rules';
 
@@ -52,8 +53,8 @@ const glints = Array.from({ length: 130 }, (_, i) => ({
   u: hash(i), v: hash(i * 71), length: 18 + 8 * Math.sin(i),
 }));
 
-export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null) {
-  r.clear(r.theme.dark ? C.night : C.sea);
+export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null, style: BoatLook = PLAISANCE) {
+  r.clear(hex(style.sea[+r.theme.dark]));
   for (const { u, v, length } of glints) {
     const x = u * r.width, y = v * (r.height + 2 * BEYOND) - BEYOND;
     r.line(x, y, x + length, y, 2, withAlpha(C.foam, 0.22));
@@ -71,16 +72,22 @@ function boat(r: Renderer, model: BoatModel, p: Pose, x: number, y: number, k: n
   model.draw2d(r,x,y,k,p.vertical,p.selected);
 }
 
-export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[]) {
+export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[], style: BoatLook) {
   const { width:w, height:d, tiles } = h.board;
   const gate = h.boats[0].lane;
   const slab = (a:number,b:number,c:number,e:number,color:Color) =>
     r.rect(x+a*k,y+b*k,c*k,e*k,color,{radius:k*0.04});
-  slab(0,0,w,d,r.theme.dark ? C.deep : C.pool);
-  for (let i=0;i<w;i++) for (const b of [-rim,d]) slab(i,b,0.98,rim,C.stone[i%2]);
+  slab(0,0,w,d,hex(style.basin[+r.theme.dark]));
+  const stones = style.stone.map(hex), coping = hex(style.coping);
+  for (let i=0;i<w;i++) for (const b of [-rim,d]) {
+    slab(i,b,0.98,rim,stones[i%2]);
+    slab(i+0.03,b < 0 ? -0.054 : d,0.92,0.054,coping);
+    if (i % 2 === 0) r.circle(x+(i+0.5)*k,y+(b+rim/2)*k,0.056*k,style.child ? coping : C.ink);
+  }
   for (let j=0;j<d;j++) for (const a of [-rim,w]) {
     if (a === w && j === gate) continue;
-    slab(a,j,rim,0.98,C.stone[j%2]);
+    slab(a,j,rim,0.98,stones[j%2]);
+    slab(a < 0 ? -0.054 : w,j+0.03,0.054,0.92,coping);
   }
   for (let i=0;i<tiles.length;i++) {
     const a = i%w, b = Math.floor(i/w);
