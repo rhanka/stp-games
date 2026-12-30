@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { language } from '../core/i18n';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
-import { CONTACT_EMAIL, privacyPages } from '../pwa/privacy';
 import { versionLine } from '../pwa/version';
 import { AgeChoice } from './catalogue/AgeChoice';
 import type { GameCard } from './catalogue/card';
@@ -126,8 +124,6 @@ function showEducational() {
 }
 
 function Catalogue({ games, outline, version }: AppProps) {
-  // The privacy pages are linked once they can give a contact: src/pwa/privacy.ts.
-  const privacy = CONTACT_EMAIL.trim() ? privacyPages[language] : null;
   return (
     <main class="g-theme g-home">
       {/* On a phone held flat, the featured game stays on the screen inside this box, as high as the first shelf. */}
@@ -138,7 +134,6 @@ function Catalogue({ games, outline, version }: AppProps) {
         {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}
         <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
         <p>{texts.lead}</p>
-        {privacy && <p><a href={`./${privacy.file}`}>{privacy.label}</a></p>}
         <p class="version">{versionLine(version)}</p>
       </div>
     </main>

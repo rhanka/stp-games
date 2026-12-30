@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { CONTACT_EMAIL, privacyPages } from './privacy.ts';
 
-/** Publish standalone HTML, with the same contact setting that enables the catalogue link. */
+/** Publish standalone HTML, with the contact line that `CONTACT_EMAIL` gives, if any. */
 export function publishPrivacyPages(): Plugin {
   let root: string;
   return {

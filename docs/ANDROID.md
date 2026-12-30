@@ -47,9 +47,10 @@ full screen.
 ## Privacy
 
 The policy pages (`src/pwa/privacy/`, published as `privacy.html` and `confidentialite.html`) name
-the three apps and state the facts of the code. They are linked from the catalogue footer and the
-parents page once `CONTACT_EMAIL` is set in `src/pwa/privacy.ts`; until then the links stay hidden
-and the pages carry no contact. The store texts are in `docs/play-store/PRIVACY.en.md` and
+the three apps and state the facts of the code. The parental settings of an app of one game link
+them once `CONTACT_EMAIL` is set in `src/pwa/privacy.ts`; the ordinary site links them nowhere,
+with or without a contact, and the pages carry no contact until the address is set. The store
+texts are in `docs/play-store/PRIVACY.en.md` and
 `PRIVACY.fr.md`; the answers to the data safety and content rating forms, facts of the code only,
 are in `docs/play-store/FORMS.md`.
 
@@ -71,7 +72,8 @@ are in `docs/play-store/FORMS.md`.
 2. **Set `CONTACT_EMAIL`** in `src/pwa/privacy.ts`, review both policy pages, deploy the web build,
    and check that `/privacy.html` and `/confidentialite.html` answer public HTTPS 200. The signing
    workflow refuses while the address is empty (`node scripts/android-contact.mjs`), and the
-   ordinary site does not change: the links stay hidden until the address is set.
+   ordinary site does not change, with or without the address: only the parental settings of an
+   app of one game link the pages.
 3. **Create or open the Google Play Console developer account** and register the three packages;
    create the three app listings.
 4. **Enable Play App Signing** for each app and create the upload keystore. Put the keystore

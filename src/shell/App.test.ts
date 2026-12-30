@@ -86,15 +86,25 @@ it('shows the page of a game alone', async () => {
   expect(page.props).toEqual({ card, games: [card] });
 });
 
-it('does not link the privacy pages until the contact email is set', async () => {
-  const { App } = await open();
-  const { CONTACT_EMAIL, privacyPages } = await import('../pwa/privacy');
-  const { speak } = await import('../core/i18n');
-  for (const language of ['fr', 'en'] as const) {
-    speak(language);
-    const links = elements(App({ games: [] })).filter(({ props }) => Object.values(privacyPages).some(({ file }) => props.href === `./${file}`));
-    expect(links.map(({ props }) => props.href)).toEqual(CONTACT_EMAIL.trim() ? [`./${privacyPages[language].file}`] : []);
-  }
+it('links the privacy pages nowhere on the ordinary site, with or without a contact', async () => {
+  const { privacyPages } = await import('../pwa/privacy');
+  const files = Object.values(privacyPages).map(({ file }) => `./${file}`);
+  const linked = async () => {
+    const { App } = await open();
+    return elements(App({ games: [] }))
+      .map(({ props }) => props.href)
+      .filter((href): href is string => typeof href === 'string' && files.includes(href));
+  };
+  expect(await linked()).toEqual([]); // the repository keeps the contact empty
+  // A contact set, as the signing of the apps requires: the ordinary site still shows no new link.
+  vi.resetModules();
+  vi.doMock('../pwa/privacy', async (original) => {
+    const real = await original<typeof import('../pwa/privacy')>();
+    return { ...real, CONTACT_EMAIL: 'privacy@sent-tech.ca' };
+  });
+  expect(await linked()).toEqual([]);
+  vi.doUnmock('../pwa/privacy');
+  vi.resetModules();
 });
 
 it('leads the way back to the one game of an app, and to the catalogue without the mark', async () => {

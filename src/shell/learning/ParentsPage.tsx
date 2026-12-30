@@ -10,6 +10,7 @@ import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
 import { LimitsPanel } from '../limits/LimitsPanel';
 import { homeHref, switchViewClick } from '../router';
+import { solo } from '../solo';
 import { texts as startTexts } from '../startTexts';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { forgetAnswer, wasAnswered } from './openSettings';
@@ -30,8 +31,9 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
   /** The page to adjust the limits takes the place of the settings: the question is not asked again on the way back. */
   const [view, setView] = useState<'settings' | 'adjust' | 'back'>('settings');
   const texts = t().settings;
-  // The privacy policy stays reachable here, in an app of one game as on the site, once it can give a contact.
-  const privacy = CONTACT_EMAIL.trim() ? privacyPages[language] : null;
+  // The privacy policy stays reachable in the settings of an app of one game, once it can give a
+  // contact. The ordinary site links it nowhere, with or without a contact.
+  const privacy = solo.value !== null && CONTACT_EMAIL.trim() ? privacyPages[language] : null;
   if (open && view === 'adjust') return <LimitsPage games={games} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
