@@ -177,20 +177,26 @@ export function drawCredit(r: Renderer, free: Area, text: string): void {
   });
 }
 
-/** The race in a few flat shapes, for the pictures of the catalogue that have no depth: `cover` in index.ts. */
+/** The race in a few flat shapes, for the pictures of the catalogue that have no depth: `cover` in index.ts.
+ * Essorage from behind, as the race sees it: the driver on the low saddle above the white cabinet, and the
+ * glass porthole with its drum facing the camera, the drawer and the dial above them. */
 export function drawFlat(r: Renderer): void {
-  const [navy, light, pale] = [hex(0x1b2140), hex(0xffdb62), hex(0xfff4c9)];
+  const [navy, light, pale, white, chrome, drum] = [hex(0x1b2140), hex(0xffdb62), hex(0xfff4c9), hex(0xeef4f8), hex(0xc3c6c3), hex(0x151821)];
   r.clear(hex(0x5bb8ec));
   r.poly([128, 240, 208, 240, 408, 640, -72, 640], hex(0x54565a));
   for (const side of [-1, 1]) r.line(168 + side * 40, 240, 168 + side * 240, 640, 6, side < 0 ? light : CORAL);
-  for (const side of [-1, 1]) {
-    r.rect(168 + side * 92 - 26, 400, 52, 84, hex(0x14111f), { radius: 16 });
-    r.poly([168 + side * 14, 276, 168 + side * 42, 284, 168 + side * 38, 236], navy);
-  }
-  r.rect(100, 370, 136, 84, pale, { radius: 18 });
-  r.circle(168, 316, 46, pale);
-  r.rect(130, 306, 76, 18, light, { radius: 9 });
-  r.rect(72, 356, 192, 20, pale, { radius: 6 });
+  for (const side of [-1, 1]) for (const out of [0, 1]) r.rect(168 + side * (46 + out * 24) - 11, 452, 22, 64, drum, { radius: 8 });
+  r.circle(168, 306, 26, pale);
+  r.rect(140, 300, 56, 12, navy, { radius: 5 });
+  r.rect(136, 318, 64, 24, navy, { radius: 9 });
+  r.rect(96, 330, 144, 132, white, { radius: 14 });
+  r.circle(168, 398, 50, chrome);
+  r.circle(168, 398, 40, drum);
+  for (const [x, y, c] of [[152, 386, pale], [184, 390, light], [166, 412, pale]] as const) r.rect(x - 7, y - 5, 14, 10, c, { radius: 3 });
+  r.rect(122, 340, 42, 14, navy, { radius: 4 });
+  r.circle(200, 347, 8, light);
+  r.rect(130, 360, 76, 7, light, { radius: 3 });
+  for (const [x, y] of [[116, 353], [220, 353], [116, 443], [220, 443]] as const) r.rect(x - 5, y - 5, 10, 10, pale, { radius: 2 });
 }
 
 export function drawBanner(r: Renderer, free: Area, text: string): void {

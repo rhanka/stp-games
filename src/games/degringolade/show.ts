@@ -278,7 +278,7 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
 }
 
 /** The machines whose own architecture the race already draws; the others still wear the old shared body. */
-const RACE_MACHINES = new Set<KartId>(['frelon', 'bulldog']);
+const RACE_MACHINES = new Set<KartId>(['frelon', 'bulldog', 'lame']);
 
 /** The motion of a machine's own part, from what the race is doing with it. */
 function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
