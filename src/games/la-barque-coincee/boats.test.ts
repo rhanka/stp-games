@@ -154,25 +154,20 @@ it('measures the production models and five reference harbours', () => {
     expect(lo).toBeLessThan(hi);
     expect(next).not.toBe(h.start);
     const land = { ...s, from: next, to: next, time: 1.15 };
-    const moments = [pull, { ...land, time: 1.9 }, { ...land, time: 2.66 }];
-    const show = (moment: typeof s) => {
-      view.reset!(s);
-      view.update!(pull);
-      if (moment.time >= land.time) view.update!(land);
-      view.update!(moment);
-    };
+    const moments = [pull, land, { ...land, time: 1.9 }, { ...land, time: 2.66 }];
     for (const [name, theme] of [['day',testTheme],['night',darkTestTheme]] as const) {
       const plan = createRecordingRenderer(upright);
       const { grid } = flatEye(upright,h.board.width,h.board.height,view);
-      show(pull);
+      view.draw2d({ ...createRecordingRenderer(upright), theme },s,grid);
       view.draw2d({ ...plan, theme },pull,grid);
       console.log(`${style.id} level ${n} ${name}/2d: ${plan.calls.length} shapes`);
       for (const level of ['high','medium','low','plain'] as const) {
         const scene = new Scene({ view: upright, theme, reducedMotion: false, level });
+        const tierView = harbourView(h, style);
+        tierView.draw3d(scene,s,look => scene.begin(eye.camera!,look));
         let drawCalls = 0, triangles = 0;
         for (const moment of moments) {
-          show(moment);
-          view.draw3d(scene,moment,look => scene.begin(eye.camera!,look));
+          tierView.draw3d(scene,moment,look => scene.begin(eye.camera!,look));
           const stats = scene.stats();
           drawCalls = Math.max(drawCalls,stats.drawCalls);
           triangles = Math.max(triangles,stats.triangles);

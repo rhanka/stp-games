@@ -58,15 +58,34 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
   const wake = wakeTracker();
   let reducedMotion = false;
   let wasMoving = false;
+  let wasGliding = false;
   let lastPosition = h.start;
-  let lastTime = 0;
+  let lastTime = -Infinity;
   let waterTime = 0;
-  // The renderer owns the live motion preference. Clear the trail history on either transition.
-  const syncMotion = (reduced: boolean, s: Shown) => {
-    if (reduced === reducedMotion) return;
+  const follow = (s: Shown, reduced: boolean) => {
+    const positions = poses(h,s,reduced);
+    const preferenceChanged = reduced !== reducedMotion;
+    if (s.time === lastTime && !preferenceChanged) return positions;
+    const moving = s.t < 1 || !!s.pull || (s.joy >= 0 && s.joy < 1);
+    const positionChanged = s.to !== lastPosition;
+    // A settled jump can also interrupt a glide whose destination was already known.
+    const reset = s.time < lastTime || lastTime === -Infinity ||
+      ((!wasMoving || wasGliding) && !moving && s.from === s.to && s.t === 1 && positionChanged);
     reducedMotion = reduced;
-    wake.reset();
-    if (!reduced) wake.sample(poses(h,s,false),s.time);
+    if (reset || preferenceChanged) wake.reset();
+    if (reset) waterTime = 0;
+    if (!reduced) {
+      wake.expire(s.time);
+      if (reset || preferenceChanged || moving || wasMoving || positionChanged) {
+        wake.sample(positions,s.time);
+        if (!reset && !preferenceChanged) waterTime += s.time - lastTime;
+      }
+    }
+    wasMoving = moving;
+    wasGliding = s.t < 1 && s.from !== s.to;
+    lastPosition = s.to;
+    lastTime = s.time;
+    return positions;
   };
   const models = fleet(h).map(kind => vesselModel(kind, style));
   const quayState = `${style.id}-${w}-${d}-${gate}-${tiles.replace(/[^#]/g, '-')}`;
@@ -83,41 +102,16 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
   return {
     rim, high: 0.45, pitch: 55 * Math.PI / 180,
     ground2d: (r,s,rooms) => sea(r,s,rooms,style),
-    reset(s) {
-      wake.reset();
-      wasMoving = false;
-      lastPosition = s.to;
-      lastTime = s.time;
-      waterTime = 0;
-      if (!reducedMotion) wake.sample(poses(h,s,false),s.time);
-    },
-    update(s) {
-      if (reducedMotion) {
-        lastTime = s.time;
-        lastPosition = s.to;
-        wasMoving = false;
-        return;
-      }
-      const moving = s.t < 1 || !!s.pull || (s.joy >= 0 && s.joy < 1);
-      wake.expire(s.time);
-      if (moving || wasMoving || s.to !== lastPosition) {
-        wake.sample(poses(h,s,false),s.time);
-        waterTime += s.time - lastTime;
-      }
-      wasMoving = moving;
-      lastPosition = s.to;
-      lastTime = s.time;
-    },
     draw2d(r,s,grid) {
-      syncMotion(r.reducedMotion,s);
-      flat(r,s,grid,h,models,style,wake.trails,waterTime);
+      const positions = follow(s,r.reducedMotion);
+      flat(r,s,grid,h,models,style,positions,wake.trails,waterTime);
     },
     draw3d(r,s,begin) {
+      const positions = follow(s,r.reducedMotion);
       const dark = r.theme.dark;
       begin(dark ? night : day);
       const animated = !isAtRest(r);
       const detail = r.level === 'high' || r.level === 'medium';
-      syncMotion(r.reducedMotion,s);
       const time = waterTime;
       r.material('water');
       r.box(0,-0.13,0,70,0.2,70,hex(style.sea[+dark]),0);
@@ -151,7 +145,6 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
       }, quayState);
       r.push();
       r.translate(-w/2,0,-d/2);
-      const positions = poses(h,s,r.reducedMotion);
       r.push();
       r.material('satin');
       r.glow(dark ? 0.41 : 0.18);
