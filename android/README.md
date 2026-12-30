@@ -54,8 +54,13 @@ site with the browser address bar instead of full screen.
 
 ## Build
 
-No Gradle wrapper and no binary in the repository: the build uses the Gradle of the runner. The
-Android workflow (`.github/workflows/android.yml`, manual dispatch or a `try/android*` branch)
+No Gradle wrapper and no binary in the repository: the workflow downloads the pinned **Gradle
+9.6.0** — the minimum and default version AGP 9.5 asks for, per its release notes — and verifies
+its SHA-256 before use (`scripts/deploy/install-tools.sh`, tool `gradle`). The picture script uses
+the **sharp** of `android/tools/`, pinned to an exact version with its committed lock and installed
+with `npm ci --ignore-scripts`: sharp's prebuilt binaries come with its optional dependencies, so
+no install script runs. The Android workflow (`.github/workflows/android.yml`, manual dispatch or
+a `try/android*` branch)
 checks the data file, makes the resources and the store pictures, builds the three release bundles
 and checks their permissions (`scripts/android-permissions.mjs` reads the manifest of each built
 bundle — a zip whose manifests are protocol buffers — identifies each bundle by the package of its

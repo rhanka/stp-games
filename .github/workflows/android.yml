@@ -27,20 +27,22 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci
-      - name: Install sharp for the picture script
-        run: npm install --prefix "$RUNNER_TEMP/sharp" --no-save sharp
+      - name: Install the pinned sharp, with its committed lock
+        run: npm ci --prefix android/tools --ignore-scripts
+      - name: Install the pinned Gradle
+        run: bash scripts/deploy/install-tools.sh "$RUNNER_TEMP/tools" gradle
       - name: Check the data file, make the resources and the store pictures
         run: |
           set -euo pipefail
           node scripts/android-games.mjs check
           node scripts/android-games.mjs res
-          SHARP_FROM="$RUNNER_TEMP/sharp" node scripts/android-store.mjs
+          SHARP_FROM=android/tools node scripts/android-store.mjs
       - name: Build the three unsigned release bundles
         working-directory: android
         run: |
           set -euo pipefail
           export JAVA_HOME="${JAVA_HOME_21_X64}"
-          export PATH="${JAVA_HOME}/bin:${PATH}"
+          export PATH="${JAVA_HOME}/bin:${RUNNER_TEMP}/tools/gradle-9.6.0/bin:${PATH}"
           java -version
           gradle --version
           gradle --no-daemon :app:bundleRelease
