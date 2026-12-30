@@ -82,7 +82,7 @@ are in `docs/play-store/FORMS.md`.
 4. **Enable Play App Signing** for each app and create the upload keystore. Put the keystore
    (base64) and its passwords in the secrets of the protected GitHub environment `games-android`
    (`ANDROID_KEYSTORE`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and
-   set the variable `ANDROID_SIGNING` to `enabled`. Protect the environment with required
+   set `ANDROID_SIGNING` to `enabled` under the repository's Actions variables. Protect the environment with required
    reviewers and restrict it to the `main` branch: signing runs only from a manual dispatch on
    `main`, and only for a **signed** AAB does Play internal testing accept the upload.
 5. **Copy the SHA-256 fingerprint of the Play app signing key** of each package from the Play

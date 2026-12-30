@@ -73,12 +73,12 @@ jobs:
   sign:
     # Signing happens only from main, by hand (workflow_dispatch), through the protected
     # environment `games-android` — which the owner restricts to main with required reviewers —
-    # and only when the variable ANDROID_SIGNING is `enabled`. The environment holds the upload
+    # and only when the repository Actions variable ANDROID_SIGNING is `enabled`. The environment holds the upload
     # keystore secrets (ANDROID_KEYSTORE, base64; ANDROID_STORE_PASSWORD; ANDROID_KEY_ALIAS;
     # ANDROID_KEY_PASSWORD). Until then the bundles of the build job stay unsigned, and trial
     # pushes or dispatches from other branches never sign. The job also refuses while
     # CONTACT_EMAIL is empty in src/pwa/privacy.ts: the store listings need the privacy policy
-    # URL, and the pages and their links stay hidden without a contact.
+    # URL, and the in-app link is shown only when a contact is set.
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ANDROID_SIGNING == 'enabled' }}
     needs: build
     runs-on: ubuntu-24.04
