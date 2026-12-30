@@ -276,7 +276,18 @@ const KB = 1000;
  * too, and `music` one piece, which only the rounds that play it ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
  * those of its parts, count in one language.
  */
-export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+
+/** The five optional pinball recordings are charged at their full file size. */
+export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
+  let total = 0;
+  for (const [path, size] of sizes) {
+    if (size > LIMITS.recordedPiece) throw new Error(`${path}: ${size} bytes, over the limit of ${LIMITS.recordedPiece}`);
+    total += size;
+  }
+  if (total > LIMITS.recordedMusic) throw new Error(`Recorded music: ${total} bytes, over the limit of ${LIMITS.recordedMusic}`);
+  return `Recorded music: ${total} / ${LIMITS.recordedMusic} bytes (${sizes.size} files)`;
+}
 
 /**
  * The small games with a limit of their own, in bytes: the only place to declare one, with its reason. They stay kept offline with the app.

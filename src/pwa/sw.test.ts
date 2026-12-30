@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { LIMITS } from './packs';
 import { servedPath } from '../voice/hop';
 import { FakeCaches, publish, readSite, sharesOf, start, template, type FakeWindow, type Files, type Games } from './testSite';
 
@@ -67,6 +68,14 @@ describe('file list', () => {
     const worker = start(site, base);
     await worker.run('install');
     expect(worker.fetch.mock.calls.filter(([url]) => String(url).includes('music/'))).toEqual([]);
+  });
+
+  it('enforces the per-file and aggregate limits on public MP3s', async () => {
+    const one = 'music/ile-au-tresor.mp3';
+    await expect(publish({ ...build, [one]: 'a'.repeat(LIMITS.recordedPiece + 1) })).rejects.toThrow(one);
+    const five = Object.fromEntries(Array.from({ length: 5 }, (_, index) =>
+      [`music/table-${index}.mp3`, 'a'.repeat(LIMITS.recordedPiece)]));
+    await expect(publish({ ...build, ...five })).rejects.toThrow('Recorded music:');
   });
 
   it('publishes car meshes and textures without precaching them', async () => {

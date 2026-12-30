@@ -3,7 +3,8 @@ import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
 import { type Age, AGES } from '../../core/ages';
 import { AGE_ORDER } from '../../core/ageOrder';
-import { isRecorded } from '../../audio/recorded-loops';
+import { isRecorded, RECORDED_LOOPS } from '../../audio/recorded-loops';
+import { look as flipperLook } from '../../games/flipper/look';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, isHeardIn, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';
@@ -137,11 +138,14 @@ it('gives a place its own music when it has one, and the music of the game when 
 });
 
 it('hears the music of a place from the age the look says, and the music of the game below it', () => {
-  const look: GameLook = { music: 'fanfare', musicFrom: '11-14', musicAt: { 'ile-au-tresor': 'ile-au-tresor' } };
-  expect(worldOf({ look }, 'ile-au-tresor')).toBe('ile-au-tresor'); // no age chosen
-  for (const age of ['11-14', '15'] as const) expect(worldOf({ look }, 'ile-au-tresor', age)).toBe('ile-au-tresor');
-  for (const age of ['3-6', '7-10'] as const) expect(worldOf({ look }, 'ile-au-tresor', age)).toBe('fanfare');
-  expect(worldOf({ look }, 'autre', '15')).toBe('fanfare'); // a place without its own music
+  const game = { look: flipperLook };
+  for (const [table, entry] of Object.entries(RECORDED_LOOPS)) {
+    expect(worldOf(game, table)).toBe(table); // no age chosen
+    for (const age of ['11-14', '15'] as const) expect(worldOf(game, table, age)).toBe(table);
+    for (const age of ['3-6', '7-10'] as const) expect(worldOf(game, table, age)).toBe('fanfare');
+    expect(flipperLook.music).toBe(entry.fallback);
+  }
+  expect(worldOf(game, 'autre', '15')).toBe('fanfare');
   const plain: GameLook = { music: 'fanfare', musicAt: { marche: 'ruisseau' } };
   expect(worldOf({ look: plain }, 'marche', '3-6')).toBe('ruisseau'); // without musicFrom, every age hears it
 });

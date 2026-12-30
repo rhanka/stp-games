@@ -215,7 +215,7 @@ it('ends with a short fade and lets the engine play the effect of a round withou
   expect([...context.sources].length).toBe(0);
 });
 
-it('goes from a recorded loop to a score world and back, and never plays two', async () => {
+it('goes from a recorded loop to a score world and back', async () => {
   const { context, audio } = createTestAudio();
   const starts = startsOf(audio);
   const engine = createEngine(audio, scoreOf, loaderOf(fakeBuffer(audio, 0.05)));
@@ -239,6 +239,27 @@ it('goes from a recorded loop to a score world and back, and never plays two', a
   engine.close();
   context.run(1);
   expect([...context.sources].length).toBe(0);
+});
+
+it('fades the previous table and starts the next table at its own loop start', async () => {
+  const { context, audio } = createTestAudio();
+  const entries = [FIRST, 'odyssee'] as const;
+  const buffers = new Map<string, AudioBuffer>(entries.map((id) => [RECORDED_LOOPS[id].file, fakeBuffer(audio, 0.05, id)]));
+  const engine = createEngine(audio, scoreOf, async (file) => buffers.get(file)!);
+  engine.open(FIRST);
+  engine.play();
+  await vi.advanceTimersByTimeAsync(0);
+  context.run(0.5);
+  const first = [...context.sources][0] as unknown as TestSource;
+
+  engine.open('odyssee');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(first.stopsAt).toBeCloseTo(context.currentTime + 0.4, 6);
+  context.run(0.45);
+  const remaining = [...context.sources] as unknown as TestSource[];
+  expect(remaining).toHaveLength(1);
+  expect(remaining[0].buffer).toBe(buffers.get(RECORDED_LOOPS.odyssee.file));
+  expect(remaining[0].loopStart).toBeCloseTo(RECORDED_LOOPS.odyssee.loopStart / RECORDED_LOOPS.odyssee.rate, 6);
 });
 
 it('plays the fallback world when the file does not come, and tells no beat for a loop that plays', async () => {
