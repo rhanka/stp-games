@@ -1,3 +1,4 @@
+import { assist } from '../../games/degringolade/assist';
 import { addCircuit, trackOf } from '../../games/degringolade/circuits';
 import { clamp } from '../../games/degringolade/maths';
 import { createRace, step, type RivalDriver } from '../../games/degringolade/rules';
@@ -37,13 +38,18 @@ export function installGrandRace(metres: readonly RoadMetre[]) {
 
 export const newGrandRace = (seed: number) => createRace({ circuit: GRAND_ID, level: 'normal', seed, laps: 3, karts: GRAND_SEATS });
 
+export function assistGrand(command: Command, kart: Kart, track: Track): void {
+  const pull = command.pull;
+  assist(command, kart, track);
+  if (!command.slide) command.pull = Math.round(pull + (command.pull - pull) * 0.64);
+}
+
 /** The computer plans a lane and speed, then steers and slides with ordinary race commands. */
 export function grandDrivers(track: Track, line: Float64Array, seed: number): RivalDriver {
-  const top = (kart: Kart) => LEVELS.normal.top * KARTS[kart.kart].top;
   // Back-propagate the corner speeds with room for the game’s gradual off-throttle deceleration.
   const limit = track.bend.map((bend) => {
     const turn = Math.abs(bend);
-    return Math.min(41, (turn > 0.054 ? 1.10 : 1.19) / Math.max(0.001, turn));
+    return Math.min(52, (turn > 0.054 ? 1.42 : 1.53) / Math.max(0.001, turn));
   });
   for (let i = 2 * track.length - 1; i >= 0; i--) {
     const here = i % track.length, next = (i + 1) % track.length;
@@ -52,7 +58,9 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
   return (race, _, seat) => {
     const kart = race.karts[seat];
     const { s, d, vd } = kart;
-    if (race.time < 0) return { command: { ...zero, held: -race.time < 0.16 + ((seed * 17 + seat * 13) % 43) / 100 }, pace: 1 };
+    if (race.time < 0) return { ...zero, held: -race.time < 0.16 + ((seed * 17 + seat * 13) % 43) / 100 };
+    const level = LEVELS[race.level];
+    const top = level.top * KARTS[kart.kart].top;
     const speed = Math.max(8, kart.vs), look = speed * 0.17;
     const upcoming = read(track.bend, s + look);
     const lane = seat % 2 ? 1 : -1;
@@ -65,8 +73,8 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
     // Fan out on boulevards and tuck in when the narrower road requires it.
     const tight = Math.abs(upcoming) > 0.042;
     const spacing = Math.min(tight ? 1.65 : 1.95, Math.max(0, (high - low) / 2 - 0.2));
-    const outside = -clamp(upcoming * 7, -0.38, 0.38);
-    const middle = clamp(read(line, s + look) * 0.24 + outside, low + spacing, high - spacing);
+    const inside = clamp(upcoming * 22, -1.2, 1.2);
+    const middle = clamp(read(line, s + look) * 0.24 + inside, low + spacing, high - spacing);
     const keepIn = (d: number) => clamp(d, low + 0.15, high - 0.15);
     const me = race.karts[GRAND_PLAYER];
     const cameraLane = me.d - clamp(me.vd * 0.16, -1, 1);
@@ -82,7 +90,7 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
       const gap = other.s - s;
       if (other === kart || other.finish !== null || gap < -4 || gap > 30) continue;
       const predicted = other.d + clamp(other.vd * 0.22, -1.2, 1.2);
-      if (!tight && gap < 16 && Math.abs(predicted - wanted) < 2.65) {
+      if (!tight && gap < 20 && Math.abs(predicted - wanted) < 2.65) {
         const alternate = keepIn(middle - Math.sign(wanted - middle) * spacing);
         if (Math.abs(alternate - predicted) > 2.75 && (!inChase || Math.abs(alternate - cameraLane) >= 2.4) &&
             race.karts.every((k) => k === kart || Math.abs(k.s - s - 3) >= 9 || Math.abs(k.d - alternate) >= 2.65)) wanted = alternate;
@@ -90,18 +98,19 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
       const myNext = d + clamp(vd * 0.22, -1.2, 1.2);
       const across = Math.min(Math.abs(predicted - wanted), Math.abs(predicted - myNext));
       if (gap > 0 && across < 2.65) {
-        const buffer = inChase && other === me && Math.abs(wanted - cameraLane) < 2.4 ? 10 : tight ? 8.2 : 7.3;
+        const buffer = inChase && other === me && Math.abs(wanted - cameraLane) < 2.4 ? 10 : tight ? 6.5 : 5.8;
         follow = Math.min(follow, other.vs + Math.max(-4, (gap - buffer) * 0.95));
       }
     }
-    const pace = Math.min((0.87 + ((seed * 29 + seat * 17) % 31) / 200), read(limit, s + speed * 0.33) / top(kart), follow / top(kart));
+    const cruising = 0.968 + ((seed * 29 + seat * 17) % 31) / 1500;
+    const target = Math.min(top * cruising, read(limit, s + speed * 0.33), follow);
     const bend = read(track.bend, s);
     const sideways = clamp((wanted - d) * 2.35, -8, 8);
     const curve = upcoming / Math.max(0.50, 1 - upcoming * d) + (sideways - vd) * 5.6 / speed ** 2;
     const { turn } = KARTS[kart.kart];
-    const asked = (curve - LEVELS.normal.hold * bend) / (TURN.wheels * turn);
+    const asked = (curve - level.hold * bend) / (TURN.wheels * turn);
     const drift = kart.slide !== 0 ? Math.sign(kart.slide) * curve > 0.018 :
-      Math.abs(asked) > 0.76 && speed > 14 && (!tight || Math.sign(asked) === Math.sign(upcoming));
+      Math.abs(asked) > 0.57 && speed > 14 && (!tight || Math.sign(asked) === Math.sign(upcoming));
     const pull = drift ?
       (kart.slide || Math.sign(curve)) * (2 * (Math.abs(curve) / turn - TURN.slideFrom) / (TURN.slideTo - TURN.slideFrom) - 1) :
       Math.sign(asked) * (Math.sqrt(0.1225 + 2.6 * Math.abs(asked)) - 0.35) / 1.3;
@@ -109,9 +118,8 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number): Ri
     // rule. Keep throttle available there so a brief squeeze does not stall
     // both lanes and force the rest of the pack to brake again.
     const nearKerb = Math.abs(d) > edgeAt(track, s, d) - 1.25;
-    const minimumPace = (nearKerb ? 35 : 15) / top(kart);
-    return { command: { ...zero, pull: Math.round(100 * clamp(kart.slide || !drift ? pull : Math.sign(curve), -1, 1)), slide: drift },
-      pace: Math.max(minimumPace, pace) };
+    const brake = clamp(1 - Math.max(nearKerb ? top : 16, target) / top, 0, 1);
+    return { ...zero, pull: Math.round(100 * clamp(kart.slide || !drift ? pull : Math.sign(curve), -1, 1)), slide: drift, brake };
   };
 }
 

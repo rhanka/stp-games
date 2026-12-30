@@ -14,7 +14,7 @@ import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
 import { GrandContacts, contactSound, sparkCost } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
-import { advanceGrandRace, grandDrivers, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
+import { advanceGrandRace, assistGrand, grandDrivers, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import type { Closure, RoadMetre } from './grandRoad';
 import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
@@ -145,6 +145,7 @@ async function start(gl: WebGL2RenderingContext) {
   let race: Race | undefined;
   let driver = grandDrivers(trial.track, trial.line, 1);
   let wheel = createWheel();
+  let brake = 0;
   let demo = false, running = false, accumulator = 0;
   let replayPan = 0, replayFov = 59, replayPitch = 6, manualFrames = false;
   let soloPose = false;
@@ -177,6 +178,7 @@ async function start(gl: WebGL2RenderingContext) {
     contacts.reset();
     raceChase.veils.clear();
     wheel = createWheel();
+    brake = 0;
     keys.clear();
     held.clear();
     chase = undefined;
@@ -185,7 +187,7 @@ async function start(gl: WebGL2RenderingContext) {
     grand.disabled = kart.disabled = true;
     updateAudit();
     raceHud.hidden = false;
-    instructions.textContent = 'Auto-accelerate · A/D or arrows steer · Shift or Space drifts · E uses power';
+    instructions.textContent = 'A/D or arrows steer · ↓ brakes · Shift or Space drifts · E uses power';
     raceButton.textContent = 'Restart race';
     raceCamera(10);
     ready = false;
@@ -248,6 +250,11 @@ async function start(gl: WebGL2RenderingContext) {
     const key = event.key.toLowerCase();
     if (race) {
       if (key === 'escape') { leaveRace(); return; }
+      if (key === 'arrowdown') {
+        held.add(key);
+        event.preventDefault();
+        return;
+      }
       const action = raceInput.get(key);
       if (action) {
         if (!event.repeat && !recording) contacts.listen();
@@ -267,6 +274,7 @@ async function start(gl: WebGL2RenderingContext) {
     keys.delete(key);
     const action = raceInput.get(key);
     if (action && held.delete(key)) wheel.input({ type: 'action', action, phase: 'up' });
+    if (key === 'arrowdown') held.delete(key);
   });
   addEventListener('blur', () => {
     keys.clear();
@@ -337,7 +345,14 @@ async function start(gl: WebGL2RenderingContext) {
   };
   function tickRace(ticks: number) {
     for (let i = 0; race && i < ticks && !isOver(race); i++) {
-      advanceGrandRace(race, driver, demo ? null : wheel.step(race.karts[player].slide), raceContact);
+      const kart = race.karts[player];
+      const command = demo ? null : wheel.step(kart.slide);
+      if (command) {
+        brake = held.has('arrowdown') ? Math.min(1, brake + 2.5 * DT) : 0;
+        command.brake = brake;
+        assistGrand(command, kart, trial.track);
+      }
+      advanceGrandRace(race, driver, command, raceContact);
       race.karts.forEach((kart, seat) => { spins[seat] -= kart.vs * DT / 0.38; });
       raceCamera(DT);
     }

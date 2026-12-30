@@ -10,8 +10,8 @@ export type GadgetId = 'pneu' | 'matelas' | 'mousse' | 'parapluie' | 'gant' | 'c
 export type BodyId = 'pneu' | 'matelas' | 'danger';
 export type BoostId = 'one' | 'two' | 'three' | 'start' | 'pad' | 'trick' | 'draft' | 'can';
 
-/** What a thumb asks for: -100 to 100 to the right, whether it slides, uses its gadget, and whether anything is held at all. */
-export interface Command { pull: number; slide: boolean; use: boolean; held: boolean }
+/** What a thumb asks for: -100 to 100 to the right, slide, gadget, hold, and an optional brake from 0 to 1. */
+export interface Command { pull: number; slide: boolean; use: boolean; held: boolean; brake?: number }
 
 /** kg, and small shares around 1: top speed, push, curve of the wheels and of a slide, charge of a slide. No kart is the best one. */
 export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: number; turn: number; charge: number }>> = {

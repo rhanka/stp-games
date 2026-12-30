@@ -47,7 +47,7 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
 export const lapOf = (race: Race, { s }: Pick<Kart, 's'>): number => clamp(Math.floor(s / trackOf(race.circuit).length) + 1, 1, race.laps);
 export const isOver = (race: Race): boolean => race.karts.every(({ finish }) => finish !== null);
 
-export type RivalDriver = (race: Race, track: Track, seat: number) => { command: Command; pace: number };
+export type RivalDriver = (race: Race, track: Track, seat: number) => Command;
 
 /** One step of 1/60 s. `commands` has one entry for each seat; null: the computer drives. */
 export function step(race: Race, commands: readonly (Command | null)[], rival?: RivalDriver, contact?: (a: number, b: number) => void): void {
@@ -63,9 +63,8 @@ export function step(race: Race, commands: readonly (Command | null)[], rival?: 
     const kart = karts[seat];
     const human = kart.finish === null && commands[seat];
     const driver = (DEBUG_CITY_RACE) && !human && rival?.(race, track, seat);
-    const command = human || (driver && driver.command) || think(race, track, seat);
-    const pace = driver ? driver.pace :
-      commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
+    const command = human || driver || think(race, track, seat);
+    const pace = driver || commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
     if (race.time < 0) wait(kart, command);
     else drive(race, track, seat, command, pace, before < 0);
   }
@@ -180,6 +179,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
   goal *= soil.pace;
   if (loose) goal *= 0.4;
+  if (DEBUG_CITY_RACE && track.edges && command.brake) goal *= 1 - clamp(command.brake, 0, 1);
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
   speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
