@@ -198,24 +198,24 @@ const washer: Part = (r, p, body, trim) => {
   const slam = action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.13, 1.62], [0.25, 0.1], [0.42, 1.44], [0.73, 0])
     : action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55) : 0;
-  // The door, hinged on the left of the porthole.
+  // The door, hinged on the left of the porthole: it opens towards the camera.
   r.push();
-  r.translate(-0.37, 0.52, -0.90);
+  r.translate(-0.41, 0.54, 0.88);
   r.rotateY(-slam);
-  r.translate(0.37, 0, 0);
+  r.translate(0.41, 0, 0);
   r.material('steel');
-  ring(r, 0.33, 0.07, 0.06, zinc, r.level === 'low' || r.level === 'plain' ? 8 : 12);
+  ring(r, 0.405, 0.07, 0.06, zinc, r.level === 'low' || r.level === 'plain' ? 8 : 12);
   r.material('glass');
   r.push();
   r.rotateX(Math.PI / 2);
-  r.cylinder(0, 0, 0, 0.30, 0.03, hex(0x0c0f18, 0.5));
+  r.cylinder(0, 0, 0.02, 0.36, 0.03, hex(0x0c0f18, 0.5));
   r.pop();
   r.material('steel');
-  box(r, 0.30, 0, -0.05, 0.10, 0.14, 0.05, iron);
+  box(r, 0.30, 0, 0.05, 0.10, 0.14, 0.05, iron);
   r.pop();
-  // The laundry, tumbling in the drum.
+  // The laundry, tumbling in the drum, seen through the glass from behind.
   r.push();
-  r.translate(0, 0.52, -0.80);
+  r.translate(0, 0.54, 0.78);
   const phase = calm || action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * (2.1 + age * 2.0) : action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : clock * (2.3 + speed * 6);
   r.rotateZ(phase);
   r.material('cloth');
@@ -359,42 +359,54 @@ function buildBulldog(into: Renderer3D, pilot: PilotId): void {
   s.dr(into);
 }
 
-/** Essorage: a cab-forward washing machine on rollers, a glass porthole for a nose, a high saddle on the cabinet, and a drain hose for an exhaust. */
+/** Essorage: a washing machine turned around — the glass porthole and its drum on the back, facing the camera, the soap drawer and the dial above it, a bonnet nose in front, and the driver on a low saddle. */
 function buildLame(into: Renderer3D, pilot: PilotId): void {
   const look = LOOKS[pilot];
   const [body, trim, tail] = [paint(look.body, 'enamel'), paint(look.trim, 'enamel'), paint(look.tail, 'matte', 1.7)];
   const s = new Solid();
-  block(s, matte, [-0.44, 0.06, -0.60], [0.44, 0.16, 0.60]);
+  block(s, matte, [-0.44, 0.06, -0.90], [0.44, 0.16, 0.60]);
+  // The cabinet: the porthole face is at the back, the bonnet nose at the front.
   s.lo(enamelWhite, [
-    section(-0.77, [[0.50, 0.14], [0.46, 0.90]]),
-    section(0.41, [[0.56, 0.14], [0.52, 0.98]]),
+    section(-0.41, [[0.56, 0.12], [0.52, 1.00]]),
+    section(0.77, [[0.52, 0.10], [0.50, 0.98]]),
   ]);
   s.lo(body, [
-    section(-0.77, [[0.52, 0.88], [0.48, 0.98]]),
-    section(0.45, [[0.58, 0.96], [0.54, 1.08]]),
+    section(-0.45, [[0.58, 0.98], [0.54, 1.10]]),
+    section(0.73, [[0.54, 0.96], [0.50, 1.06]]),
   ]);
-  s.lo(trim, [column(0.34, 0.94, -0.55, 0.07), column(0.34, 1.02, -0.55, 0.07)]);
-  // The porthole: a dark drum with its back, and a chrome ring around the opening.
-  s.lo(tyre, [circle(0, 0.52, -0.86, 0.29, 12), circle(0, 0.52, -0.70, 0.29, 12)], false);
-  s.lo(tyre, [circle(0, 0.52, -0.74, 0.285, 12), circle(0, 0.52, -0.71, 0.285, 12)]);
+  s.lo(body, [section(-0.41, [[0.36, 0.18], [0.34, 0.50]]), section(-0.96, [[0.24, 0.22], [0.22, 0.40]])]);
+  // The porthole on the back: a dark drum with its closed end inside, and a chrome ring around the opening, 0.88 m wide.
+  s.lo(tyre, [circle(0, 0.54, 0.70, 0.37, 12), circle(0, 0.54, 0.86, 0.37, 12)], false);
+  s.lo(tyre, [circle(0, 0.54, 0.73, 0.365, 12), circle(0, 0.54, 0.70, 0.365, 12)]);
   s.lo(chrome, [
-    circle(0, 0.52, -0.88, 0.295, 12), circle(0, 0.52, -0.88, 0.37, 12),
-    circle(0, 0.52, -0.78, 0.37, 12), circle(0, 0.52, -0.78, 0.295, 12),
+    circle(0, 0.54, 0.88, 0.37, 12), circle(0, 0.54, 0.88, 0.44, 12),
+    circle(0, 0.54, 0.78, 0.44, 12), circle(0, 0.54, 0.78, 0.37, 12),
   ], false);
-  s.lo(body, [section(0.41, [[0.36, 0.18], [0.34, 0.50]]), section(0.96, [[0.24, 0.22], [0.22, 0.40]])]);
+  // The soap drawer and the dial, above the porthole, and the line of light under them.
+  block(s, trim, [-0.32, 1.06, 0.46], [-0.04, 1.18, 0.70]);
+  block(s, castIron, [-0.26, 1.10, 0.70], [-0.10, 1.14, 0.74]);
+  s.lo(trim, [column(0.26, 1.06, 0.58, 0.07), column(0.26, 1.14, 0.58, 0.07)]);
+  block(s, tail, [-0.20, 1.00, 0.74], [0.20, 1.04, 0.78]);
+  // Four lights around the porthole, and one on the nose.
+  for (const [lx, ly] of [[0.35, 0.89], [-0.35, 0.89], [0.35, 0.19], [-0.35, 0.19]] as const)
+    block(s, lamp, [lx - 0.05, ly - 0.05, 0.78], [lx + 0.05, ly + 0.05, 0.84]);
+  block(s, lamp, [-0.10, 0.28, -0.99], [0.10, 0.36, -0.95]);
+  // The drain hose, out to the right of the porthole.
   s.lo(castIron, [
-    circle(0.42, 0.42, 0.44, 0.08), circle(0.46, 0.52, 0.66, 0.08),
-    circle(0.40, 0.44, 0.88, 0.08), circle(0.28, 0.34, 1.08, 0.08),
+    circle(0.46, 0.28, 0.58, 0.08), circle(0.54, 0.36, 0.80, 0.08),
+    circle(0.50, 0.28, 1.02, 0.08), circle(0.42, 0.22, 1.16, 0.08),
   ]);
+  // The saddle on the bonnet, and the bars the driver holds.
+  s.lo(matte, [section(-0.98, [[0.14, 0.30], [0.12, 0.44]]), section(-0.52, [[0.17, 0.40], [0.15, 0.62]])]);
+  block(s, castIron, [-0.03, 0.40, -0.92], [0.03, 0.98, -0.88]);
+  block(s, castIron, [-0.22, 0.96, -1.00], [0.22, 1.02, -0.94]);
   for (const side of SIDES) {
-    block(s, alloy, [side * 0.30, 0.10, -0.78], [side * 0.54, 0.16, -0.70]);
-    block(s, alloy, [side * 0.20, 0.20, 0.72], [side * 0.56, 0.26, 0.84]);
-    block(s, trim, [side * 0.48, 0.92, -0.62], [side * 0.78, 0.97, -0.54]);
+    block(s, alloy, [side * 0.30, 0.10, -0.78], [side * 0.56, 0.16, -0.70]);
+    block(s, alloy, [side * 0.30, 0.20, 0.72], [side * 0.66, 0.26, 0.84]);
+    block(s, trim, [side * 0.52, 0.30, -0.30], [side * 0.56, 0.36, 0.60]);
   }
-  s.lo(matte, [section(0.00, [[0.16, 1.02], [0.14, 1.10]]), section(0.36, [[0.17, 1.06], [0.15, 1.28]])]);
-  block(s, tail, [-0.16, 0.30, 0.96], [0.16, 0.38, 1.00]);
   s.dr(into);
-  clampPlate(into, pilot, -0.30, 1.06, -0.30, hex(look.trim));
+  clampPlate(into, pilot, 0.30, 0.70, -0.43, hex(look.trim));
 }
 
 /** Flambée: a long low dragster, a skewer nose between two exposed rails, and a kettle barbecue for an engine, its lid hinged at the front rim. */
@@ -462,12 +474,12 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
   lame: {
     wheels: [
       { x: -0.56, z: -0.74, r: 0.16, wide: 0.14 }, { x: 0.56, z: -0.74, r: 0.16, wide: 0.14 },
-      { x: -0.54, z: 0.78, r: 0.26, wide: 0.14 }, { x: -0.34, z: 0.78, r: 0.26, wide: 0.14 },
-      { x: 0.34, z: 0.78, r: 0.26, wide: 0.14 }, { x: 0.54, z: 0.78, r: 0.26, wide: 0.14 },
+      { x: -0.64, z: 0.78, r: 0.26, wide: 0.14 }, { x: -0.46, z: 0.78, r: 0.26, wide: 0.14 },
+      { x: 0.46, z: 0.78, r: 0.26, wide: 0.14 }, { x: 0.64, z: 0.78, r: 0.26, wide: 0.14 },
     ],
-    seat: { x: 0, y: 0.60, z: 0.10, tilt: -0.38 },
+    seat: { x: 0, y: 0.16, z: -0.85, tilt: 0.30 },
     build: buildLame,
-    flames: [{ x: 0.28, y: 0.34, z: 1.06, tilt: Math.PI / 2 }],
+    flames: [{ x: 0.42, y: 0.22, z: 1.20, tilt: Math.PI / 2 }],
     chain: null,
     rattle: (p) => [
       p.calm ? 0 : p.action === 'boost' ? Math.sin(p.clock * 47) * 0.064 * Math.sin(Math.PI * smooth(p.age / 0.90)) : 0,
