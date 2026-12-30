@@ -4,7 +4,7 @@ import { INSTANCE_FLOATS, Scene, type Batch } from '../../gl3d/scene';
 import { LIT_VERTEX } from '../../gl3d/shaders';
 import type { Color } from '../../gl/types';
 import { LANDMARK_SEED } from './opera';
-import { BALCONY_SEED, FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
+import { BALCONY_SEED, FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, MODELED_BALCONY_SEED, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
 import { SHOP_PAINT, SHOP_SIGN_SEED } from './shopSigns';
 import { STREET_FIXTURE_REACH, STREET_FIXTURE_SEED } from './model';
 
@@ -22,12 +22,14 @@ vec3 zincPaint(vec3 zinc) {
   float y = vLocal.y;
   vec2 aa = max(vec2(0.002), fwidth(vec2(u, y)));
   float standingSeam = 1.0 - smoothstep(0.009, 0.009 + aa.x, abs(fract(u * 4.0) - 0.5));
-  float trim = (1.0 - smoothstep(0.7 / bay - aa.x, 0.7 / bay + aa.x, x)) * mask(y, 0.35, 1.96, aa.y);
+  float pediment = 1.99 - x * bay * 0.44;
+  float trim = (1.0 - smoothstep(0.72 / bay - aa.x, 0.72 / bay + aa.x, x)) * mask(y, 0.34, pediment, aa.y);
   float pane = (1.0 - smoothstep(0.46 / bay - aa.x, 0.46 / bay + aa.x, x)) * mask(y, 0.53, 1.77, aa.y);
   return mix(mix(zinc * (1.0 - 0.15 * standingSeam), zinc * 2.05, trim), zinc * 0.28, pane);
 }
 vec4 facadePaint(vec3 stone) {
-  float seed = -vOwn.y;
+  float seed = mod(-vOwn.y, ${MODELED_BALCONY_SEED}.0);
+  bool modeledBalconies = -vOwn.y >= ${MODELED_BALCONY_SEED}.0;
   bool shop = seed >= ${STOREFRONT_SEED}.0;
   float style = floor(mod(seed, ${STOREFRONT_SEED}.0) / ${FACADE_STYLE_STEP}.0);
   float bay = mod(seed, ${FACADE_STYLE_STEP}.0);
@@ -52,21 +54,40 @@ vec4 facadePaint(vec3 stone) {
   }
   float openings = (y < 0.0 || floors > 0.0) ? 1.0 : 0.0;
   float recess = openings * (1.0 - smoothstep(width - aa.x, width + aa.x, x)) * mask(h, lo, hi, aa.y);
-  float surround = openings * (1.0 - smoothstep(width + 0.037 - aa.x, width + 0.037 + aa.x, x))
-    * mask(h, lo - 0.13, hi + 0.12, aa.y);
+  float surround = openings * (1.0 - smoothstep(width + 0.068 - aa.x, width + 0.068 + aa.x, x))
+    * mask(h, lo - 0.19, hi + 0.16, aa.y);
   float pane = (1.0 - smoothstep(width - 0.046 - aa.x, width - 0.046 + aa.x, x))
     * mask(h, lo + 0.11, hi - 0.14, aa.y);
   float frameX = display ? abs(x - 0.145) : x;
   float frame = (1.0 - smoothstep(0.019 - aa.x, 0.019 + aa.x, frameX)) + mask(h, hi - 0.57, hi - 0.51, aa.y);
   float course = 1.0 - smoothstep(0.012, 0.012 + aa.y, abs(mod(vWorld.y + 0.29, 0.57) - 0.285));
   float band = mask(h, 0.08, 0.22, aa.y);
-  vec3 wall = stone * (1.0 - 0.045 * course + 0.13 * band + 0.17 * surround);
-  float lamp = vOwn.z * step(display ? 0.18 : 0.77, fract(sin(bayIndex * 8.14 + floorIndex * 33.3 + stone.r * 81.2) * 4238.7));
+  float cornice = max(mask(vWorld.y, ground - 0.16, ground + 0.07, aa.y), mask(vWorld.y, top - 0.39, top, aa.y));
+  float plinth = mask(vWorld.y, -0.2, 0.31, aa.y);
+  vec3 wall = stone * (1.0 - 0.062 * course + 0.12 * band + 0.22 * surround + 0.17 * cornice - 0.24 * plinth);
+  float variety = fract(sin(bayIndex * 8.14 + floorIndex * 33.3 + stone.r * 81.2) * 4238.7);
+  float lamp = vOwn.z * step(display ? 0.18 : 0.77, variety);
   vec3 dayGlass = mix(vec3(0.023, 0.034, 0.049), vec3(0.084, 0.108, 0.103), style / 5.0 + (display ? 0.35 : 0.0));
+  float curtainEdge = (fract(u) - 0.5) * (variety > 0.5 ? -1.0 : 1.0);
+  float curtain = mask(curtainEdge, 0.022 + 0.078 * variety, width, aa.x);
+  float curtainFold = 0.65 + 0.15 * cos(u * 126.0) * (1.0 - smoothstep(0.007, 0.05, aa.x));
+  if (!display && variety > 0.32 && vOwn.z < 0.1) dayGlass = mix(dayGlass, stone * curtainFold, curtain);
   vec3 glass = mix(dayGlass, vec3(0.37, 0.17, 0.068), lamp);
   vec3 inside = mix(stone * 0.43, glass * (0.73 + 0.38 * clamp((h - lo) / (hi - lo), 0.0, 1.0)), pane);
   inside = mix(inside, stone * 0.65, pane * clamp(frame, 0.0, 1.0));
-  return vec4(mix(wall, inside, recess), lamp * pane * recess * (1.0 - clamp(frame, 0.0, 1.0)));
+  vec3 face = mix(wall, inside, recess);
+  bool balconyRow = floors >= 1.0 && (floorIndex == min(1.0, floors - 1.0) ||
+    floors >= 4.0 && floorIndex == min(4.0, floors - 1.0));
+  if (balconyRow && !modeledBalconies) {
+    float foot = storey * 0.15;
+    float shadow = mask(h, foot - 0.21, foot - 0.028, aa.y);
+    float rails = max(mask(h, foot, foot + 0.12, aa.y), mask(h, foot + 0.76, foot + 0.87, aa.y));
+    float uprights = mask(h, foot + 0.1, foot + 0.78, aa.y) *
+      (1.0 - smoothstep(0.075, 0.075 + aa.x * 4.0, abs(fract(u * 4.0) - 0.5)));
+    face = mix(face * (1.0 - 0.45 * shadow), stone * 0.21, max(rails * 0.95, uprights * 0.72));
+    lamp *= 1.0 - rails;
+  }
+  return vec4(face, lamp * pane * recess * (1.0 - clamp(frame, 0.0, 1.0)));
 }
 `;
 

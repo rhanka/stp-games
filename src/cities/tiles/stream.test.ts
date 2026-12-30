@@ -66,7 +66,7 @@ describe('city streaming', () => {
 it('reserves every extra draw and triangle before batching the visible tiles', async () => {
   const addresses = Array.from({ length: 4 }, (_, i): Address => [17, 66384, 45084 - i]);
   const stream = new TileStream({ get: async (address) => fixture(address) }, addresses);
-  const extras = { drawCalls: 12, triangles: 59_980 };
+  const extras = { drawCalls: MAX_CALLS - 3, triangles: VIEWS.high.budget - 20 };
   const eye = eyeAt(origin);
   for (let i = 0; i < 12; i++) {
     stream.update(eye, 'high', TODAY, extras);
@@ -75,7 +75,7 @@ it('reserves every extra draw and triangle before batching the visible tiles', a
   }
   const { models } = stream.update(eye, 'high', TODAY, extras);
   expect(models).toHaveLength(1);
-  expect(models.reduce((sum, { model }) => sum + model.indices.length / 3, extras.triangles + 13)).toBeLessThanOrEqual(60_000);
+  expect(models.reduce((sum, { model }) => sum + model.indices.length / 3, extras.triangles + 13)).toBeLessThanOrEqual(VIEWS.high.budget);
 });
 
 it('keeps the detailed street under and ahead of the kart and the buildings within 80 m at all 88 poses', async () => {

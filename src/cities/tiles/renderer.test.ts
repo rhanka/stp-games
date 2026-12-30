@@ -13,7 +13,7 @@ const varyings = (source: string, direction: 'in' | 'out') =>
     .map(([, flat, type, name]) => `${flat ?? ''}${type} ${name}`).sort();
 
 const types = 'bool int uint float vec2 vec3 vec4 mat2 mat3 mat4'.split(' ');
-const builtins = `abs clamp distance dot exp floor fract fwidth length max min mix mod normalize pow reflect sin
+const builtins = `abs clamp cos distance dot exp floor fract fwidth length max min mix mod normalize pow reflect sin
   smoothstep sqrt step texture textureLod gl_FragCoord break continue discard else false for if return true`.split(/\s+/);
 
 /** Check name resolution for these sources, including references in conditional shader branches. */

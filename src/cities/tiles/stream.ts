@@ -17,13 +17,13 @@ export interface Eye {
 }
 
 export const VIEWS = {
-  high: { reach: 365, detail: 2, near: 115, budget: 60_000, fog: 275 },
-  medium: { reach: 335, detail: 1, near: 75, budget: 40_000, fog: 165 },
-  low: { reach: 310, detail: 1, near: 36, budget: 25_000, fog: 155 },
+  high: { reach: 365, detail: 2, near: 115, budget: 90_000, fog: 275 },
+  medium: { reach: 335, detail: 1, near: 75, budget: 55_000, fog: 165 },
+  low: { reach: 310, detail: 1, near: 36, budget: 32_000, fog: 155 },
 } as const;
 const PRELOAD = 84;
 const SIDE_WARM = 155;
-export const MAX_CALLS = 15;
+export const MAX_CALLS = 24;
 export const STREET_LOOKAHEAD = 40;
 export const BUILDING_RESERVE = 80;
 const GROUND_AND_SKY = { triangles: 13, drawCalls: 2 };

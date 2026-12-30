@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
 import { withPilot, work } from './city-tiles-browser.mjs';
 
+const { MAX_CALLS, VIEWS } = (await runnerImport('src/cities/tiles/stream.ts', { configFile: false })).module;
 const output = work + '/paris-drive-3';
 const viewport = { width: 1280, height: 720 };
 const fps = 20, seconds = 12, seed = 7;
@@ -198,7 +199,7 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
   }
   const manifest = kind + (filmLook ? '-' + filmLook : '') + (filmPart ? '-' + filmPart : '');
   await writeFile(output + '/' + manifest + '.json', JSON.stringify({ viewport, seed, fps, seconds, renderer, chromium, report }, null, 2) + '\n');
-  if (report.some(({ triangles, drawCalls, quality }) => triangles > (quality === 'low' ? 25_000 : 60_000) || drawCalls > 15)) {
+  if (report.some(({ triangles, drawCalls, quality }) => triangles > VIEWS[quality].budget || drawCalls > MAX_CALLS)) {
     throw new Error('Race view exceeds the selected budget');
   }
   if (report.some(({ holes, coverage, streetMisses, nearbyBuildingDrops }) =>

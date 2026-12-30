@@ -68,6 +68,20 @@ export function zincSlope(m: Mason, paint: Paint, ring: readonly Point[], roof: 
   m.face(dim(paint, 0.9), UP, at(shoulder[i], breakY), at(shoulder[j], breakY), at(ridge[j], height), at(ridge[i], height));
 }
 
+/** Narrow wings and courtyards can preclude a continuous inward slope.
+ * Use a zinc-clad attic on the surveyed outline, with a darker cap. */
+export function zincCrown(m: Mason, paint: Paint, a: Point, b: Point, eaves: number, height: number, dormers: boolean) {
+  const [dx, dz] = toward(a, b);
+  const out: V = [dz, 0, -dx];
+  const length = distance(a, b);
+  const breakY = height - 0.42;
+  m.base = at(a, eaves);
+  m.use('satin', 0, dormers && length >= 3.2 ? -512 - length / Math.max(1, Math.round(length / 5.5)) : 0);
+  m.face(paint, out, at(a, eaves), at(b, eaves), at(b, breakY), at(a, breakY));
+  m.use('satin');
+  m.face(dim(paint, 0.76), out, at(a, breakY), at(b, breakY), at(b, height), at(a, height));
+}
+
 /** Dormers are built into the steep slope and stay with the base roof silhouette. */
 export function dormers(m: Mason, theme: Theme, zinc: Paint, ring: readonly Point[], roof: Mansard, i: number) {
   const a = ring[i], b = ring[(i + 1) % ring.length];

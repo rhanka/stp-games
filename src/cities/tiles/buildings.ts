@@ -4,7 +4,7 @@ import type { Theme } from '../theme';
 import type { Point } from './grid';
 import { OPERA_FRONT, OPERA_ROOF, operaFront, operaRoof } from './opera';
 import { area, distance, inRing, offset, segmentDistance, toward } from './plan';
-import { chimneys, dormers, mansard, zincSlope } from './roofs';
+import { chimneys, dormers, mansard, zincCrown, zincSlope } from './roofs';
 import { SHOP_NAMES, SHOP_SIGN_SEED } from './shopSigns';
 import { at, type Detail, type StreetSegment } from './streets';
 import { polygonRoof } from './surface';
@@ -45,6 +45,7 @@ export const STOREY_BASE = 2.75;
 export const STOREY_VARIATION = 0.15;
 export const FACADE_STYLE_STEP = 16;
 export const STOREFRONT_SEED = 4 * FACADE_STYLE_STEP;
+export const MODELED_BALCONY_SEED = 2 * STOREFRONT_SEED;
 export function facadeStoreys(height: number, style: number) {
   const ground = Math.min(height, GROUND_BASE + style * GROUND_VARIATION);
   const upper = height - ground;
@@ -52,7 +53,6 @@ export function facadeStoreys(height: number, style: number) {
   return { ground, floors, storey: upper / Math.max(1, floors) };
 }
 export const BALCONY_SEED = 320;
-const AVENUE = "Avenue de l'Opéra";
 const RICHELIEU_CORNER = 'BATIMENT0000000245183722';
 
 interface Front {
@@ -67,7 +67,6 @@ interface Front {
   side: number;
   shop: boolean;
   street: boolean;
-  boulevard: boolean;
   lowFixture: boolean;
   shortBayPhase?: number;
   cutBays?: boolean;
@@ -85,6 +84,7 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
   const bay = length / count;
   const trim = mix(paint, theme.trim, 0.32);
   const { ground, floors, storey } = facadeStoreys(high, style);
+  const modeledBalconies = detail > 0 && street && length > 2.4;
   m.base = at(a, high);
   if (lowFixture) {
     m.use('matte');
@@ -104,7 +104,9 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
     // The seed gives the window proportions. Interpolate phase across the face
     // so the seed's half-float rounding cannot accumulate from bay to bay.
     const width = front.shortBayPhase === undefined ? bay : 2.6;
-    m.use('matte', theme.night ? 1 : 0, -(width + FACADE_STYLE_STEP * style + (shop ? STOREFRONT_SEED : 0)));
+    const seed = width + FACADE_STYLE_STEP * style + (shop ? STOREFRONT_SEED : 0) +
+      (modeledBalconies ? MODELED_BALCONY_SEED : 0);
+    m.use('matte', theme.night ? 1 : 0, -seed);
     const phase = (front.shortBayPhase ?? 0) / width;
     if (top > bottom) m.face(paint, out, point(0, bottom), point(length, bottom), point(length, top), point(0, top),
       [phase, front.shortBayPhase === undefined ? count : phase + length / width]);
@@ -155,6 +157,13 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
       m.use(lit ? 'enamel' : 'matte', lit ? 0.45 : 0);
       const glazing = lit ? pick(theme.lit.paints, chance(id, i, floor)) : pick(theme.glass, chance(id, side, i % 3));
       face(glazing, l, r, bottom, top, -reveal);
+      if (!theme.night && floor >= 0 && chance(id, side, floor, i, 81) < 0.46) {
+        m.use('matte');
+        const curtain = mix(paint, glazing, 0.36 + 0.35 * chance(id, floor, i, 9));
+        const mid = (l + r) / 2;
+        face(curtain, chance(id, floor, i, 11) < 0.5 ? l : mid, mid, bottom + 0.08, top - 0.07, -reveal + 0.005);
+        face(curtain, mid, chance(id, floor, i, 12) < 0.68 ? r : mid, bottom + 0.08, top - 0.07, -reveal + 0.005);
+      }
       m.use('matte');
       const frame = floor < 0 && shop ? pick(theme.shops.paints, chance(id, side)) : theme.frame;
       face(frame, Math.max(l, middle - 0.031), Math.min(r, middle + 0.031), bottom, top, -reveal + 0.012);
@@ -164,8 +173,8 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
     face(paint, last, length, bottom, top);
   };
 
-  const balconyAt = (floor: number) => street && length > 2.4 &&
-    (style !== 3 && floor === 0 || style !== 1 && floor === floors - 2 && floor > 0);
+  const balconyAt = (floor: number) =>
+    floor === Math.min(1, floors - 1) || (floors >= 4 && floor === Math.min(4, floors - 1));
   if (front.cutBays && detail === 2) {
     patterned(-0.18, ground);
     for (let floor = 0; floor < floors; floor++) {
@@ -193,7 +202,7 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
       face(paint, 0, length, ground, high);
     }
   }
-  if (!lowFixture && (detail || front.boulevard)) {
+  if (modeledBalconies) {
     for (let floor = 0; floor < floors; floor++) {
       if (balconyAt(floor)) slab(ground + (floor + 0.15) * storey, 0.61);
     }
@@ -274,8 +283,8 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   const zinc = pick(theme.roof.paints, chance(id, 7));
   const style = Math.floor(chance(id, 33) * 4);
   const roof = building.id === OPERA_FRONT ? undefined : mansard(rings, height, 2.7 + style * 0.35);
-  const parapet = !roof && height >= 9 && building.id !== OPERA_FRONT ? 0.34 : 0;
-  const eaves = roof?.eaves ?? height - parapet;
+  const crown = !roof && height >= 9 && !building.monument;
+  const eaves = roof?.eaves ?? height - (crown ? Math.min(3 + style * 0.2, height * 0.25) : 0);
   const facingRoad = ring.map((a, i) => frontage(a, ring[(i + 1) % ring.length], road));
   for (const [ringIndex, outline] of rings.entries()) {
     let perimeter = 0;
@@ -289,7 +298,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const rhythm = 2.18 + style * 0.29 + chance(id, 29) * 0.28;
       const facing = outline === ring && building.id !== OPERA_FRONT ? facingRoad[i] : undefined;
       const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, style,
-        shop: false, street: Boolean(facing), boulevard: Boolean(facing?.lap || facing?.name === AVENUE), lowFixture };
+        shop: false, street: Boolean(facing), lowFixture };
       if (outline === ring && eaves > 8 && (length < 1.6 || building.id === OPERA_FRONT && length < 3.2)) {
         // Continue the bay rhythm around surveyed curves and narrow stone piers.
         front.shortBayPhase = phase;
@@ -299,26 +308,20 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const [tx, tz] = toward(a, b);
       const seen = !focus || (focus[0] - a[0]) * tz - (focus[1] - a[1]) * tx > -12;
       const close = detail && seen && far < 72 && length > 1.2 && facing;
-      front.shop = !building.monument && eaves >= 4.6 && length > 3.1 &&
-        Boolean(facing?.lap || facing?.name === AVENUE || (close && chance(id, i, 31) < 0.57));
+      front.shop = !building.monument && eaves >= 4.6 && length > 3.1 && Boolean(facing);
       facade(m, theme, front, lowFixture ? detail : close ? spend(front, far) : 0);
       if (roof) {
-        const windows = length > 3.2 && Boolean(facing);
+        const windows = length > 3.2 && ringIndex === 0;
         const slope = ringIndex === 0 ? roof : { ...roof, ...roof.courts[ringIndex - 1] };
         zincSlope(m, zinc, outline, slope, i, height, windows);
         if (detail && windows && far < 82) dormers(m, theme, zinc, outline, roof, i);
       }
-      if (parapet) {
-        m.use('satin');
-        m.face(zinc, [tz, 0, -tx], at(a, eaves), at(b, eaves), at(b, height), at(a, height));
-      }
+      if (crown) zincCrown(m, zinc, a, b, eaves, height, ringIndex === 0);
     });
   }
   m.use(theme.roof.material);
   roofTop(m, dim(zinc, 0.93), roof ? [roof.ridge, ...roof.courts.map(({ ridge }) => ridge)] : rings, height);
-  if (roof && (detail || facingRoad.some((road) => road?.lap) || chance(id, 19) < 0.47)) {
-    chimneys(m, theme, roof.ridge, height, detail > 0);
-  }
+  if (roof || crown) chimneys(m, theme, roof?.ridge ?? ring, height, detail > 0);
   if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 

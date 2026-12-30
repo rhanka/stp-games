@@ -4,8 +4,10 @@ import { once } from 'node:events';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { runnerImport } from 'vite';
 import { withPilot, work } from './city-tiles-browser.mjs';
 
+const { MAX_CALLS, VIEWS } = (await runnerImport('src/cities/tiles/stream.ts', { configFile: false })).module;
 const [mode, filmLook, ...rest] = process.argv.slice(2);
 if (rest.length || !(mode === 'pictures' && !filmLook || mode === 'film' && ['day', 'night'].includes(filmLook))) {
   throw new Error('Use pictures, film day, or film night');
@@ -45,7 +47,7 @@ async function settled(page) {
 }
 
 function overBudget({ quality, triangles, drawCalls }) {
-  return triangles > (quality === 'low' ? 25_000 : 60_000) || drawCalls > 15;
+  return triangles > VIEWS[quality].budget || drawCalls > MAX_CALLS;
 }
 
 async function pictures(page, open) {
