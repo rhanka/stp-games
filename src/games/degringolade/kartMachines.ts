@@ -556,13 +556,21 @@ export function buildGhostMachine(r: Renderer3D, id: MachineId, pilot: PilotId):
 /** How the wheels of a machine are driven from outside: spin in radians, steer of the front wheels, bounce in metres. */
 export interface WheelDrive { spin: number; steer: number; bounce: (wheel: number) => number }
 
+/** Hold the most readable moment of each moving part when motion is reduced. */
+const CALM_AGE: Record<MachineId, Partial<Record<Action, number>>> = {
+  frelon: { boost: 0.20, jump: 0.24, landing: 0.18, hit: 0.23, podium: 0.53 },
+  bulldog: { boost: 0.32, jump: 0.22, landing: 0.10, hit: 0.19, podium: 0.36 },
+  lame: { jump: 0.21, landing: 0.14, hit: 0.13, podium: 0.95 },
+  comete: { boost: 0.12, jump: 0.24, landing: 0.25, hit: 0.19, podium: 0.73 },
+};
+
 /** What every drawing of a machine shares: its own wheels, its baked body and driver, and its motion part.
  * `body` leans the body alone, after the wheels — the race's springs; zero in the workshop.
  * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
 function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
   body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void): void {
   // Hold a clear pose for each action. The wheels still respond to steering.
-  if (m.calm) m = { ...m, age: 0.35, clock: 0 };
+  if (m.calm) m = { ...m, age: CALM_AGE[id][m.action] ?? 0, clock: 0 };
   const machine = ARCHITECTURES[id];
   const look = LOOKS[pilot];
   machine.wheels.forEach(({ x, z, r: radius, wide }, wheel) => {
