@@ -99,7 +99,7 @@ in `7-10`, and its box says "10+". The age of a story has to be the one of its s
 
 - The box shows the range in a few signs: "7-10", or "7+". The page of the game says it in words, "À partir de 7 ans", and a screen reader hears these words on the box too.
 - Above the shelves: "Tous", "3-6", "7-10", "Ados", "15+". One touch gives the games of this age the first shelf and the first places on the others; the game of the week is one
-  of them. "Tous" puts everything back. Every game keeps its shelves, and the search finds them all.
+  of them. "Tous" puts everything back. Every game keeps its shelves but one that says `notFor` this age, and the search finds them all.
 - A shelf of more than 24 games ends with "Tout voir", which opens the search on this age, with a mark to take it off.
 - The words "enfant", "petit" or "facile" are never used for a band. The words have not been tried with teenagers.
 

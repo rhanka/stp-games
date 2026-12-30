@@ -152,7 +152,7 @@ Games may use individual recorded instrument samples under CC BY or CC0. Keep th
 
 ## Recorded loops
 
-Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. With no age chosen, or at 11–14 and older, a table plays its own piece. At 7–10 and younger, a table plays the fanfare. The fanfare also covers tables without a piece and files that fail to load.
+Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. A table plays its own piece at every age. The fanfare covers tables without a piece and files that fail to load.
 
 The shell opens a piece when its round starts with music enabled. The page saves each successfully decoded MP3 by URL in the site’s games cache, which also works before the service worker claims the page. The worker’s games manifest preserves those URLs during cleanup without downloading them at install. The page checks the content integrity when reading a cached MP3, replaces previous revisions after a successful download and removes copies of the same piece from the former music cache. The credits are available offline as part of the regular install. Where cache storage is unavailable, playback can still use the network.
 

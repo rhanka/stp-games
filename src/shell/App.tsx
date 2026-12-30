@@ -3,12 +3,13 @@ import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
 import { AgeChoice } from './catalogue/AgeChoice';
+import { chosenAge } from './catalogue/age';
 import type { GameCard } from './catalogue/card';
 import { Cover } from './catalogue/Cover';
 import { cardsAsked, cardsMissed, loadCards } from './catalogue/cards';
 import type { FirstRow } from './catalogue/firstPart';
 import { Hero } from './catalogue/Hero';
-import { lastPlayed } from './catalogue/organise';
+import { lastPlayed, offered } from './catalogue/organise';
 import { preferences } from './catalogue/preferences';
 import { educationalOnly, resetSearch } from './catalogue/query';
 import { SearchView } from './catalogue/SearchView';
@@ -98,7 +99,7 @@ interface AppProps {
 /** What there is to say above the shelves, the most urgent first. */
 function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
   // With the first cards only, it could name an older game.
-  const last = outline ? undefined : lastPlayed(games, preferences.state.value.played)?.meta;
+  const last = outline ? undefined : lastPlayed(offered(games, preferences.state.value, chosenAge.value), preferences.state.value.played)?.meta;
   return (
     <div class="g-notes">
       <UpdateNotice />
@@ -135,12 +136,13 @@ function showEducational() {
 }
 
 function Catalogue({ games, outline, version }: AppProps) {
+  const here = offered(games, preferences.state.value, chosenAge.value);
   return (
     <main class="g-theme g-home">
       {/* On a phone held flat, the featured game stays on the screen inside this box, as high as the first shelf. */}
-      <div class="g-side"><Hero games={games} /></div>
+      <div class="g-side"><Hero games={here} /></div>
       <Notes games={games} outline={outline} />
-      {games.length > 0 && <Shelf games={games} outline={outline} />}
+      {games.length > 0 && <Shelf games={here} outline={outline} />}
       <div class="g-panel g-end">
         {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}
         <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>

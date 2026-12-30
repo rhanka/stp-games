@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AGES, type Age } from '../../core/ages';
 import { ageName, agesOf, agesShort, choiceOf } from './age';
 import type { GameCard } from './card';
-import { arrange, orderedAge, ROW_LIMIT, shelves } from './organise';
+import { offered, arrange, orderedAge, ROW_LIMIT, shelves } from './organise';
 import { DEFAULTS, type Preferences, SORTS } from './preferences';
 
 describe('with an age', () => {
@@ -13,7 +13,7 @@ describe('with an age', () => {
 
   it('leaves a game that says so off the first page of an age, unless it is pinned', () => {
     const games = [...cards, { meta: { ...aged('f', 'Flamant', ['7-10']).meta, look: { ages: ['7-10'], since: '0.2.1', notFor: ['3-6'] } } } satisfies GameCard];
-    const seen = (age?: Age, pinned: string[] = []) => shelves(games, { ...DEFAULTS, pinned }, undefined, age).filter((row) => row.games.some(({ meta }) => meta.id === 'f')).map(({ id }) => id);
+    const seen = (age?: Age, pinned: string[] = []) => shelves(offered(games, { pinned }, age), { ...DEFAULTS, pinned }, undefined, age).filter((row) => row.games.some(({ meta }) => meta.id === 'f')).map(({ id }) => id);
     expect(seen('3-6')).toEqual([]);
     expect(seen('3-6', ['f'])).toContain('pinned');
     expect(seen()).toEqual(['new', 'category-reflexion']);

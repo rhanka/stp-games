@@ -61,6 +61,14 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
+it('is never both for an age and not for it, and keeps pinball off the first page of the youngest', () => {
+  for (const [path, { ages = [], notFor = [] }] of Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true }))) {
+    expect(notFor.filter((age) => ages.includes(age)), path).toEqual([]);
+    expect(new Set(notFor).size, path).toBe(notFor.length);
+  }
+  expect(flipperLook.notFor).toEqual(['3-6']);
+});
+
 it('says that a box looks right only for ages of the game, each one once', () => {
   for (const [path, { ages = [], looksFor = [] }] of Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true }))) {
     expect(ages, path).toEqual(expect.arrayContaining([...looksFor]));
