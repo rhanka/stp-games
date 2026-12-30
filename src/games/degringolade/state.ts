@@ -15,10 +15,10 @@ export interface Command { pull: number; slide: boolean; use: boolean; held: boo
 
 /** kg, and small shares around 1: top speed, push, curve of the wheels and of a slide, charge of a slide, and behaviour off the road. No kart is the best one. */
 export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: number; turn: number; charge: number; rough: number }>> = {
-  lame: { mass: 170, top: 1.02, push: 0.95, turn: 1.05, charge: 1.35, rough: 0.96 },
-  frelon: { mass: 100, top: 0.975, push: 1.3, turn: 1.11, charge: 1.06, rough: 0.94 },
-  bulldog: { mass: 360, top: 1.015, push: 0.85, turn: 0.92, charge: 0.95, rough: 1.32 },
-  comete: { mass: 210, top: 1.035, push: 0.9, turn: 0.75, charge: 0.7, rough: 0.88 },
+  lame: { mass: 170, top: 1.0175, push: 0.95, turn: 1.05, charge: 1.35, rough: 0.96 },
+  frelon: { mass: 100, top: 1.0125, push: 1.3, turn: 1.11, charge: 1.06, rough: 0.94 },
+  bulldog: { mass: 360, top: 1.0375, push: 0.85, turn: 0.92, charge: 0.95, rough: 1.32 },
+  comete: { mass: 210, top: 1.05, push: 0.9, turn: 0.75, charge: 0.7, rough: 0.88 },
 };
 
 /** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, whether they form a tight pack around the player, and the seconds that a fall in the water costs. */
