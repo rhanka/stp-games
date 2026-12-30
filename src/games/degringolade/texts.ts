@@ -100,7 +100,7 @@ const fr: Texts = {
   struck: { other: 'Touché !', bison: 'Bousculé !', moka: 'Gadget volé !', remi: 'Ça dérape !', croc: 'Mordu !' },
   saved: 'Paré !',
   splash: 'Plouf !',
-  karts: { lame: 'Lame', frelon: 'Frelon', bulldog: 'Bulldog', comete: 'Comète' },
+  karts: { lame: 'Essorage', frelon: 'Bras-en-l’Air', bulldog: 'Haltère', comete: 'Flambée' },
   gadgets: { pneu: 'Pneu', matelas: 'Matelas', mousse: 'Mousse', parapluie: 'Parapluie', gant: 'Gant', canette: 'Canette', piano: 'Piano' },
   gadgetTips: { pneu: 'Roule devant toi', matelas: 'Rebond derrière toi', mousse: 'Mousse derrière toi', parapluie: 'Arrête un coup', gant: 'Frappe juste devant', canette: 'Te donne un élan', piano: 'Fonce à travers le peloton' },
   warnings: {
@@ -189,7 +189,7 @@ const en: Texts = {
   struck: { other: 'Hit!', bison: 'Knocked away!', moka: 'Gadget stolen!', remi: 'You skid!', croc: 'Bitten!' },
   saved: 'Blocked!',
   splash: 'Splash!',
-  karts: { lame: 'Blade', frelon: 'Hornet', bulldog: 'Bulldog', comete: 'Comet' },
+  karts: { lame: 'Spin Cycle', frelon: 'Hands Up', bulldog: 'Deadlift', comete: 'Flambé' },
   gadgets: { pneu: 'Tyre', matelas: 'Mattress', mousse: 'Foam', parapluie: 'Umbrella', gant: 'Glove', canette: 'Can', piano: 'Piano' },
   gadgetTips: { pneu: 'Rolls out ahead', matelas: 'Drops a springy trap behind', mousse: 'Leaves slippery foam behind', parapluie: 'Blocks one hit', gant: 'Punches just ahead', canette: 'Gives you a boost', piano: 'Charge through the pack' },
   warnings: {

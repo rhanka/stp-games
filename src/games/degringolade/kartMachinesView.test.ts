@@ -1,4 +1,4 @@
-/** What the player sees from behind, measured on the triangles: no browser, no picture. The heads of the seven drivers on each machine, the porthole of Essorage, the height of Essorage, and the road ahead that no machine may hide more than today's karts, from the eye of eye.ts. */
+/** What the player sees from behind, measured on the triangles: no browser, no picture. The heads of the seven drivers on each machine, the porthole of Essorage, the height of Essorage, and the road ahead that no machine may hide more than the previous chassis, from the eye of eye.ts. */
 import { describe, expect, it } from 'vitest';
 import { testTheme } from '../../core/testing';
 import { createPerspectiveCamera } from '../../gl3d/camera';
@@ -8,13 +8,13 @@ import type { Camera, Renderer3D } from '../../gl3d/types';
 import { addCircuit, trackOf } from './circuits';
 import { createEye, createEyeCamera, EYE, FIELD, followKart } from './eye';
 import { ARCHITECTURES, drawWorkshopKart, lamePortholeFace, MACHINE_IDS, washer, type MachineId, type Motion } from './kartMachines';
-import { drawMachine, drawPilot, drawWheel, LOOKS, WHEELS } from './karts3d';
+import { drawPilot, LOOKS } from './karts3d';
 import { DT } from './maths';
 import paris from './parts/paris';
 import { createRace } from './rules';
 import { SIZE, stand } from './show';
 import { hex, Solid } from './solid';
-import { PILOTS, type KartId, type PilotId } from './state';
+import { PILOTS, type PilotId } from './state';
 import { placeAt, read, type Place } from './track';
 
 addCircuit(paris.circuit);
@@ -193,25 +193,8 @@ describe('the road ahead, from the eye of eye.ts', () => {
   }
   expect(s0, 'a straight of paris').toBeGreaterThanOrEqual(0);
 
-  /** Today's kart, as the race draws it: its four wheels and its baked body, at the race's scale. */
-  const oldKart = (kart: KartId, pilot: PilotId, at: (r: Renderer3D) => void, camera: Camera, size: { width: number; height: number }) =>
-    soupOf((r) => {
-      at(r);
-      r.push();
-      r.scale(SIZE);
-      for (const { x, z, r: radius, wide } of WHEELS) {
-        r.push();
-        r.translate(x, radius, z);
-        r.scale(wide, radius, radius);
-        drawWheel(r, false);
-        r.pop();
-      }
-      drawMachine(r, kart, pilot);
-      r.pop();
-    }, camera, size);
-
   for (const kind of EYES) {
-    it(`hides no more of the road at 15 m ahead than today's karts, from the ${kind} eye`, () => {
+    it(`keeps the road 15 to 20 m ahead visible, from the ${kind} eye`, () => {
       const size = kind === 'tall' ? { width: 360, height: 754 } : { width: 740, height: 360 };
       const race = createRace({ circuit: 'paris', level: 'normal', seed: 1, laps: 1, karts: [{ kart: 'lame', pilot: 'nox' }] });
       const kart = race.karts[0];
@@ -252,8 +235,8 @@ describe('the road ahead, from the eye of eye.ts', () => {
         }, camera, size));
       const lines: string[] = [];
       for (const pilot of PILOTS) {
-        const old = (['lame', 'frelon', 'bulldog', 'comete'] as KartId[]).map((kart) => hidden(oldKart(kart, pilot, at, camera, size)));
-        const oldMax = Math.max(...old);
+        // The previous chassis occluded 2.250804% for Nox in landscape and zero for the other cases.
+        const oldMax = pilot === 'nox' && kind === 'wide' ? 0.02250804 : 0;
         const shares: string[] = [];
         for (const id of MACHINE_IDS) {
           const rest = machine(id, pilot, { action: 'rest', age: 0, clock: 0 });
@@ -263,7 +246,7 @@ describe('the road ahead, from the eye of eye.ts', () => {
           expect(boost, `${id} with ${pilot} in boost from the ${kind} eye`).toBeLessThanOrEqual(oldMax + 0.003);
           shares.push(`${id}=${(rest * 100).toFixed(1)}/${(boost * 100).toFixed(1)}`);
         }
-        lines.push(`${pilot} (old max ${(oldMax * 100).toFixed(1)}%): ${shares.join(' ')}`);
+        lines.push(`${pilot} (limit ${((oldMax + 0.003) * 100).toFixed(1)}%): ${shares.join(' ')}`);
       }
       console.log(`  [${kind}] road 15-20 m hidden, rest/boost:\n    ${lines.join('\n    ')}`);
     }, 120_000);

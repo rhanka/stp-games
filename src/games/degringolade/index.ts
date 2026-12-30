@@ -61,8 +61,6 @@ const meta: GameMeta = {
 const AFTER = 2.2;
 /** Seconds on the podium, and those after which a touch ends it. Where it stands, in metres after the line. */
 const PODIUM = { time: 6, least: 1.2, s: 12 };
-/** Before the start one sees who drives, from the front; then the eye goes round. */
-const GREET = { from: -3.6, to: -2.4 };
 /** The first of each is that of who has never chosen. */
 const DRIVES = Object.keys(texts.drives);
 const HELPS = Object.keys(texts.helps);
@@ -74,10 +72,6 @@ const COMING = 8;
 const START = 5;
 const SOUNDS: Partial<Record<RaceEvent['type'], SoundEffect>> = {
   slide: 'move', boost: 'hop', land: 'bump', wall: 'bump', bump: 'step', box: 'pickup', gadget: 'card', use: 'tap', back: 'warn', splash: 'splash', power: 'dive', nut: 'pop', hit: 'error', struck: 'error', parry: 'flip', spring: 'hop', foam: 'splash', trick: 'flip', pass: 'capture',
-};
-const smooth = (share: number): number => {
-  const x = Math.max(0, Math.min(1, share));
-  return x * x * (3 - 2 * x);
 };
 const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(milliseconds);
 
@@ -320,7 +314,7 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     render(r) {
-      if (flat) return drawFlat(r);
+      if (flat) return drawFlat(r, mine.kart, mine.pilot);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
         LATER.podium!.drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
@@ -352,7 +346,7 @@ function create(ctx: GameContext): GameInstance {
     render3d: flat ? undefined : (r3) => {
       if (!shape.wide) free = r3.free;
       const turn = honour >= 0 ? Math.PI + (r3.reducedMotion ? 0 : 0.42 * Math.sin(honour * 0.7 - 0.6))
-        : r3.reducedMotion || race.time > GREET.to ? 0 : Math.PI * (1 - smooth((race.time - GREET.from) / (GREET.to - GREET.from))) - 0.35 * (1 - smooth((race.time - GREET.from + 1.4) / 1.8));
+        : 0;
       camera.look(eye, track, free.width / free.height, r3.reducedMotion, turn, honour >= 0 ? 2.1 : 1);
       const { x, z, lookX, lookZ } = camera.sight;
       // The part of the world with real shadows goes with the eye, by steps: each one draws the shadows of the town again.

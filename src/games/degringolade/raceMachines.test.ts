@@ -1,21 +1,18 @@
 /** The machines in the race: the race's own drawing path keeps each machine within the collision width, in every motion.
- * One machine is added to `IN_RACE` with each commit that brings it into the race. */
+ * The geometry is measured from the race draw calls. */
 import { describe, expect, it } from 'vitest';
 import { testTheme } from '../../core/testing';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { VERTEX_FLOATS } from '../../gl3d/geometry';
 import { INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../gl3d/scene';
 import { addCircuit } from './circuits';
-import { ARCHITECTURES } from './kartMachines';
+import { ARCHITECTURES, MACHINE_IDS } from './kartMachines';
 import paris from './parts/paris';
 import { createRace } from './rules';
 import { createShow, drawKart, type Show } from './show';
 import { LEVELS, type Kart, type KartId, type PilotId } from './state';
 
 addCircuit(paris.circuit);
-
-/** The machines the race already draws with their own architecture; one more comes with each commit. */
-const IN_RACE: KartId[] = ['frelon', 'bulldog', 'lame', 'comete'];
 
 type Pose = Show['poses'][number];
 
@@ -43,7 +40,7 @@ function widest(id: KartId, pilot: PilotId, set: (kart: Kart, pose: Pose) => voi
   const kart = race.karts[0];
   const pose = show.poses[0];
   set(kart, pose);
-  drawKart(scene, kart, pose, 1.7, false, true, LEVELS.normal.top);
+  drawKart(scene, kart, pose, 1.7, false, LEVELS.normal.top);
   let [low, high] = [Infinity, -Infinity];
   for (const batch of scene.batches) {
     if (!batch.count) continue;
@@ -66,7 +63,7 @@ function widest(id: KartId, pilot: PilotId, set: (kart: Kart, pose: Pose) => voi
 }
 
 describe('the machines in the race', () => {
-  for (const id of IN_RACE) {
+  for (const id of MACHINE_IDS) {
     it(`draws ${id} with its own wheels and within the collision width, in every motion`, () => {
       const pilot: PilotId = 'nox';
       for (const [name, set] of MOTIONS) {

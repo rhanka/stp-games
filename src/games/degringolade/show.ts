@@ -5,9 +5,9 @@ import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
 import { ARCHITECTURES, drawRaceMachine, type Action, type Flame, type Motion } from './kartMachines';
-import { CHAINS, drawMachine, drawMachineAlive, drawWheel, LOOKS, PIPE, PIPES, WHEELS } from './karts3d';
+import { CHAINS, drawWheel, LOOKS } from './karts3d';
 import { clamp, createDice, type Dice, roll } from './maths';
-import { type Kart, type KartId, LEVELS, type Race, type RaceEvent, stageOf } from './state';
+import { type Kart, LEVELS, type Race, type RaceEvent, stageOf } from './state';
 import { hex, paint, Solid } from './solid';
 import { armOf, FOAM, LANES } from './things';
 import type { Part } from './world';
@@ -37,10 +37,9 @@ interface Pose {
   /** Radians turned after a hit. */
   whirl: number;
   flame: number;
-  /** Sideways swing of what floats behind the pilot, and the turn of the head. */
+  /** Sideways swing of what floats behind the pilot. */
   sway: number;
   swaying: number;
-  look: number;
   /** The motion of the machine's own part, and how long it has been on. */
   action: Action;
   age: number;
@@ -67,7 +66,7 @@ export interface Show {
 
 export const createShow = (race: Race, part: Part): Show => ({
   part,
-  poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, look: 0, action: 'rest' as Action, age: 0, landed: 0, bounce: new Float64Array(8), bouncing: new Float64Array(8) })),
+  poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, action: 'rest' as Action, age: 0, landed: 0, bounce: new Float64Array(8), bouncing: new Float64Array(8) })),
   sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0, dice: createDice(1),
 });
 
@@ -119,8 +118,6 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
     const pushed = clamp(kart.curve * speed * 0.42 + pose.nose * 0.5, -1.1, 1.1);
     pose.swaying += ((-pushed - pose.sway) * 60 - pose.swaying * 7) * dt;
     pose.sway += pose.swaying * dt;
-    // The head goes first: it looks into the bend.
-    pose.look = approach(pose.look, clamp(-pose.nose * 0.9 + kart.curve * 14, -0.75, 0.75), 9, dt);
     // The motion of the machine's own part: what the race is doing with it, and since when.
     const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
     let action: Action;
@@ -277,9 +274,6 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
   r3.pop();
 }
 
-/** The machines whose own architecture the race already draws; the others still wear the old shared body. */
-const RACE_MACHINES = new Set<KartId>(['frelon', 'bulldog', 'lame', 'comete']);
-
 /** The motion of a machine's own part, from what the race is doing with it. */
 function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
@@ -289,37 +283,8 @@ function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: num
   return { action: pose.action, age: calm ? 0.35 : pose.age, clock, stage, steer, speed, calm };
 }
 
-/** The old shared body, kept while the four machines come into the race one by one. */
-function drawOldKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, light: boolean): void {
-  WHEELS.forEach(({ x, z, r, wide }, wheel) => {
-    r3.push();
-    r3.translate(x, r + (calm ? 0 : pose.bounce[wheel]), z);
-    if (z < 0) r3.rotateY(-pose.steer);
-    r3.rotateX(-pose.spin);
-    r3.scale(wide, r, r);
-    drawWheel(r3, light);
-    r3.pop();
-  });
-  r3.push();
-  if (!calm) {
-    r3.translate(0, -0.5 * (pose.bounce[2] + pose.bounce[3]), 0);
-    r3.rotateZ(pose.lean);
-    r3.rotateX(pose.dive);
-  }
-  if (alive) {
-    drawMachineAlive(r3, kart.kart, kart.pilot, pose.look, calm ? 0 : pose.look * 0.3);
-    drawChain(r3, kart, pose, clock, calm, {});
-  } else drawMachine(r3, kart.kart, kart.pilot);
-  drawFlames(r3, kart, pose, clock, calm, PIPES.map((x) => ({ x, y: PIPE.y, z: PIPE.z, tilt: Math.PI / 2 })));
-  r3.pop();
-}
-
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
-export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, alive: boolean, top: number, light = false): void {
-  if (!RACE_MACHINES.has(kart.kart)) {
-    drawOldKart(r3, kart, pose, clock, calm, alive, light);
-    return;
-  }
+export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, top: number, light = false): void {
   const machine = ARCHITECTURES[kart.kart];
   const m = motionOf(kart, pose, clock, calm, top);
   let rearBounce = 0;
@@ -450,7 +415,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, i === seat, LEVELS[race.level].top, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!full || gap > 78 || gap < 42)));
+    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!full || gap > 78 || gap < 42)));
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);

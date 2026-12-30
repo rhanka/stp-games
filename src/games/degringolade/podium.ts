@@ -41,26 +41,25 @@ export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track,
     if (i === 3) r3.rotateY(-0.3);
     r3.scale(SIZE);
     if (i < 3 && !r3.reducedMotion) r3.translate(0, Math.max(0, Math.sin(show.clock * (5.5 - i) + i)) * (i === 0 ? 0.22 : 0.1), 0);
-    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, true, LEVELS[race.level].top);
+    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, LEVELS[race.level].top);
     r3.pop();
   });
   r3.pop();
   if (!r3.reducedMotion) drawSparks(r3, show);
 }
 
-/** For the podium: everybody at rest, heads that turn, and paper that falls. */
+/** For the podium: everybody at rest, their celebration poses and paper that falls. */
 export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: number): void {
   show.clock += dt;
   show.shadows++;
   for (let i = 0; i < show.poses.length; i++) {
     const [pose, kart] = [show.poses[i], race.karts[i]];
     pose.steer = 0.35 * Math.sin(show.clock * 1.7 + i);
-    pose.look = 0.45 * Math.sin(show.clock * 1.3 + i * 2);
     pose.sway = 0.4 * Math.sin(show.clock * 1.1 + i);
     pose.lean = pose.dive = pose.flame = 0;
     pose.bounce.fill(0);
+    pose.age = pose.action === 'podium' ? pose.age + dt : 0;
     pose.action = 'podium';
-    pose.age += dt;
     pose.landed = 0;
     kart.vs = 0;
   }
