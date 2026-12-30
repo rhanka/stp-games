@@ -242,6 +242,7 @@ function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm:
   const detailed = !light;
   const beat = calm ? 1 : 0.92 + 0.12 * Math.sin(clock * 15); // under three beats a second, for eyes that flashes hurt
   const long = (0.45 + (kart.power - 1) * 1.6) * pose.flame * beat;
+  const haloSize = 2.6 * pose.flame / Math.sqrt(flames.length);
   for (const { x, y, z, tilt } of flames) {
     r3.push();
     r3.translate(x, y, z);
@@ -249,9 +250,11 @@ function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm:
     r3.material('matte');
     r3.glow(2);
     r3.cone(0, long / 2, 0, 0.13 * pose.flame, long, color);
-    if (detailed && !foam) r3.cone(0, long * 0.36, 0, 0.09 * pose.flame, long * 0.7, WHITE);
+    if (detailed && !foam) {
+      r3.cone(0, long * 0.36, 0, 0.09 * pose.flame, long * 0.7, WHITE);
+      r3.halo(0, 0.35, 0, haloSize, [color[0], color[1], color[2], 0.55]);
+    }
     r3.pop();
-    if (detailed && !foam) r3.halo(x, y, z + 0.35, 2.6 * pose.flame, [color[0], color[1], color[2], 0.55]);
   }
 }
 
