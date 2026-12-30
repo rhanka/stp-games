@@ -15,8 +15,6 @@ def data = new JsonSlurper().parse(gamesFile)
 if (!(data?.games instanceof List) || data.games.isEmpty()) {
     throw new GradleException("No games in ${gamesFile}")
 }
-// The host of the site, for the intent filter that opens the app on its links.
-def siteHost = new URL(data.site.toString()).host
 
 def packageJsonFile = rootProject.file('../package.json')
 if (!packageJsonFile.isFile()) {
@@ -60,7 +58,7 @@ android {
                 }
                 versionCode = code.intValue()
                 versionName = pkgVersion
-                manifestPlaceholders = [startUrl: game.start, siteHost: siteHost]
+                manifestPlaceholders = [startUrl: game.start]
             }
         }
     }

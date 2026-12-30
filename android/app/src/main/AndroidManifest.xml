@@ -90,15 +90,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="${siteHost}" />
-            </intent-filter>
-
+            <!-- No web VIEW filter: the app claims no link of the site, so a link opened from
+                 another app cannot launch it, and the launcher cannot receive an unmarked address.
+                 It opens on its start address alone (DEFAULT_URL above); the origin association
+                 (asset_statements) is what removes the browser bar once the site is verified. -->
         </activity>
 
         <activity
