@@ -1,0 +1,170 @@
+# Google Play store listings — the three apps
+
+Draft texts for the three apps of `android/games.json`, in both languages. The owner pastes them
+into the Play Console; the character counts are verified below each limit. Owner's decisions
+(26 Dec): free, no payment, no ads, no account; one sentence with the address of the free site, no
+button. The declared age is 13+ for the three apps; children keep the site, and the declared age
+can be widened later.
+
+The pictures come from `scripts/android-store.mjs` (artifact `android-store-pictures` of the
+Android workflow): `icon-512.png`, `feature-1024x500.png`, `phone-1.png`, `phone-2.png` per game.
+
+---
+
+## Flipper des histoires / Storybook Pinball — `ca.senttech.games.flipper`
+
+### Français
+
+**Titre (30 max — 21) :** Flipper des histoires
+
+**Description courte (80 max — 78) :** Un flipper qui raconte des histoires, gratuit, sans pub ni compte, hors ligne.
+
+**Description longue :**
+
+Flipper des histoires est un flipper qui raconte des histoires : cinq tables, deux flippers, une
+balle puis plusieurs. Visez, attendez le bon moment, suivez l'histoire jusqu'au bout.
+
+Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouvre ce jeu sur
+games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
+
+- Cinq tables et leurs histoires, en français et en anglais.
+- Jouable hors connexion après la première ouverture.
+- Au doigt, sur téléphone ou tablette.
+- L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
+- Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
+  défaut.
+- Les données restent sur l'appareil : scores, parties en cours, réglages. Rien n'est envoyé.
+
+### English
+
+**Title (30 max — 17) :** Storybook Pinball
+
+**Short description (80 max — 75) :** A pinball that tells stories, free, no ads or account, offline once loaded.
+
+**Long description :**
+
+Storybook Pinball is a pinball that tells stories: five tables, two flippers, one ball then
+several. Aim, wait for the right moment, follow the story to its end.
+
+Free, with no ads, no in-app purchases and no account. The app opens this game on
+games.sent-tech.ca, the publisher's free games site.
+
+- Five tables and their stories, in French and in English.
+- Playable offline after the first opening.
+- By touch, on phone or tablet.
+- The app shows this game alone: no catalogue, and the back button leaves the app.
+- Parent settings (learning mode, time limits) stay reachable, off by default.
+- Data stays on the device: scores, rounds in progress, settings. Nothing is sent.
+
+---
+
+## Gomme brûlée / Burnt Rubber — `ca.senttech.games.degringolade`
+
+### Français
+
+**Titre (30 max — 12) :** Gomme brûlée
+
+**Description courte (80 max — 75) :** Quatre circuits de kart à glisser, gratuit, sans pub ni compte, hors ligne.
+
+**Description longue :**
+
+Gomme brûlée est une course de kart : quatre circuits — Paris, la plage, la jungle et le col au
+coucher du soleil. Glissez, lancez vos gadgets et esquivez les coups des autres.
+
+Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouvre ce jeu sur
+games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
+
+- Quatre circuits et plusieurs pilotes et bolides, en français et en anglais.
+- Jouable hors connexion après la première ouverture.
+- Au doigt (un ou deux pouces) ou au clavier.
+- L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
+- Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
+  défaut.
+- Les données restent sur l'appareil : meilleurs temps, parties en cours, réglages. Rien n'est
+  envoyé.
+- Crédit de la carte de Paris : IGN, BD TOPO®, licence ouverte 2.0, données modifiées, parcours
+  adapté.
+
+### English
+
+**Title (30 max — 12) :** Burnt Rubber
+
+**Short description (80 max — 72) :** Four kart tracks to drift, free, no ads or account, offline once loaded.
+
+**Long description :**
+
+Burnt Rubber is a kart race: four tracks — Paris, the beach, the jungle and the mountain pass at
+sunset. Drift, use your gadgets and dodge your rivals' tricks.
+
+Free, with no ads, no in-app purchases and no account. The app opens this game on
+games.sent-tech.ca, the publisher's free games site.
+
+- Four tracks, several drivers and karts, in French and in English.
+- Playable offline after the first opening.
+- By touch (one or two thumbs) or by keyboard.
+- The app shows this game alone: no catalogue, and the back button leaves the app.
+- Parent settings (learning mode, time limits) stay reachable, off by default.
+- Data stays on the device: best times, rounds in progress, settings. Nothing is sent.
+- Credit for the Paris map: IGN, BD TOPO®, Open Licence 2.0, data changed, route adapted.
+
+---
+
+## La barque coincée / The Stuck Boat — `ca.senttech.games.labarquecoincee`
+
+### Français
+
+**Titre (30 max — 17) :** La barque coincée
+
+**Description courte (80 max — 75) :** Un puzzle de bateaux dans le port, gratuit, sans pub ni compte, hors ligne.
+
+**Description longue :**
+
+La barque coincée est un puzzle : les bateaux se serrent dans le port. Faites une place à la
+barque à voile pour qu'elle rejoigne la mer. Prévoyez où chaque bateau pourra passer et dans quel
+ordre les déplacer.
+
+Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouvre ce jeu sur
+games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
+
+- Des niveaux qui apprennent à prévoir, en français et en anglais.
+- Jouable hors connexion après la première ouverture.
+- Au doigt, sur téléphone ou tablette.
+- L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
+- Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
+  défaut.
+- Les données restent sur l'appareil : progression, parties en cours, réglages. Rien n'est envoyé.
+
+### English
+
+**Title (30 max — 14) :** The Stuck Boat
+
+**Short description (80 max — 68) :** A harbour boat puzzle, free, no ads or account, offline once loaded.
+
+**Long description :**
+
+The Stuck Boat is a puzzle: the harbour is packed. Make room for the little sailboat to reach the
+sea. Plan where each boat can go and which one to move first.
+
+Free, with no ads, no in-app purchases and no account. The app opens this game on
+games.sent-tech.ca, the publisher's free games site.
+
+- Levels that teach planning, in French and in English.
+- Playable offline after the first opening.
+- By touch, on phone or tablet.
+- The app shows this game alone: no catalogue, and the back button leaves the app.
+- Parent settings (learning mode, time limits) stay reachable, off by default.
+- Data stays on the device: progress, rounds in progress, settings. Nothing is sent.
+
+---
+
+## Pictures checklist (per app)
+
+From the `android-store-pictures` artifact of the Android workflow, in `android/store/<id>/`:
+
+- [ ] App icon: `icon-512.png` (512 × 512 PNG).
+- [ ] Feature graphic: `feature-1024x500.png` (1024 × 500 PNG).
+- [ ] Phone screenshots: `phone-1.png`, `phone-2.png` (1080 × 1920 PNG). Add more from the same
+      script when painted `part-<id>-*.webp` pictures exist.
+- [ ] Short description, long description, title: the texts above.
+- [ ] Privacy policy: the URL of `privacy.html` / `confidentialite.html` on the site (see
+      `PRIVACY.en.md` / `PRIVACY.fr.md`), once `CONTACT_EMAIL` is set and the web build is deployed.

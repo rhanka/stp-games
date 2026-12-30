@@ -1,0 +1,84 @@
+# The three Android apps
+
+One Android project (`android/`) builds one Trusted Web Activity per game of `android/games.json`:
+**Flipper des histoires** (`ca.senttech.games.flipper`), **Gomme brûlée**
+(`ca.senttech.games.degringolade`) and **La barque coincée**
+(`ca.senttech.games.labarquecoincee`). Each app opens straight on its game of
+`https://games.sent-tech.ca`, full screen (standalone display: no browser bar once the origin is
+verified, system bars kept), with its own name in French and English, its own colours, its own icon
+and its own splash. Free, no ads, no account, no payment. `android/README.md` describes the project,
+the data file, the build, the signing and the target Android level (with its source and date).
+
+## One game alone, in the app
+
+The start address of each app carries a mark: `https://games.sent-tech.ca/?app=<id>#/jeu/<id>`.
+`src/shell/solo.ts` reads the mark once and keeps it for the visit in the session storage. With the
+mark, the router (`src/shell/router.ts`) leads every road but the settings back to this game and
+replaces the history entry instead of adding one, so the back button leaves the app; the catalogue
+links of the game page are hidden; the game page keeps a link to the parental settings; the
+time-up page offers no other game. Without the mark the site is unchanged. Offline after the first
+opening, sound and full screen come from the site itself (service worker, WebAudio, standalone
+display); the three games are light, kept offline with the app.
+
+## Store pictures
+
+`scripts/android-store.mjs` makes them from the games' own pictures, on the runner (the Android
+workflow, artifact `android-store-pictures`): store icon 512×512, adaptive icon foreground at five
+densities, feature graphic 1024×500, two phone pictures 1080×1920. A game without painted
+`part-<id>-*.webp` pictures (La barque coincée today) gets compositions of its box alone; painting
+part pictures enriches them. The texts of each store page, in both languages, are in
+`docs/play-store/STORE.md`.
+
+## `/.well-known/assetlinks.json`
+
+`node scripts/android-games.mjs assetlinks` builds it from `games.json` and the fingerprints Google
+gives (`android/fingerprints.json`); absent as long as there is none. **Our publisher does not serve
+a folder that starts with a dot**: the release archive checker refuses any segment starting with a
+dot (« hidden file refused »), so serving the file needs an exception in the publisher or another
+way onto the host — see `android/README.md` for the full answer. Without a valid asset links file,
+Android opens the site with the browser address bar instead of full screen.
+
+## Privacy
+
+The policy pages (`src/pwa/privacy/`, published as `privacy.html` and `confidentialite.html`) name
+the three apps and state the facts of the code. They are linked from the catalogue footer and the
+parents page once `CONTACT_EMAIL` is set in `src/pwa/privacy.ts`; until then the links stay hidden
+and the pages carry no contact. The store texts are in `docs/play-store/PRIVACY.en.md` and
+`PRIVACY.fr.md`; the answers to the data safety and content rating forms, facts of the code only,
+are in `docs/play-store/FORMS.md`.
+
+## Known limits
+
+- The sharp execution of `scripts/android-store.mjs` and the Gradle build run on the runner only;
+  they were not run on the machine that wrote them.
+- The rest of the shell is at 29869 of its 30000 byte budget and `quatre-cases-libres` at 39990 of
+  40000 after the single-game mode: the next change to shared shell code must watch the budgets
+  (`src/pwa/packs.ts`).
+- The adaptive icon foreground overrides the house pawn once the picture script has run; the
+  monochrome layer reuses the same picture.
+
+## What the owner does, in order
+
+1. **Confirm the package names and the titles** in `android/games.json`. A package name is
+   permanent once the app is at Google. Note: the brief calls the kart game « Dégringolade », but
+   its title in the code is **Gomme brûlée / Burnt Rubber** — confirm which name the store shows.
+2. **Set `CONTACT_EMAIL`** in `src/pwa/privacy.ts`, review both policy pages, deploy the web build,
+   and check that `/privacy.html` and `/confidentialite.html` answer public HTTPS 200.
+3. **Create or open the Google Play Console developer account** and register the three packages;
+   create the three app listings.
+4. **Enable Play App Signing** for each app and create the upload keystore. Put the keystore
+   (base64) and its passwords in the secrets of the protected GitHub environment `games-android`
+   (`ANDROID_KEYSTORE`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and
+   set the variable `ANDROID_SIGNING` to `enabled`.
+5. **Copy the SHA-256 fingerprint of the Play app signing key** of each package from the Play
+   Console into `android/fingerprints.json`, run `node scripts/android-games.mjs assetlinks`, and
+   get `/.well-known/assetlinks.json` served — which needs the publisher exception or another way
+   onto the host (platform decision) — **before** expecting the browser bar to disappear.
+6. **Run the Android workflow** (Actions → Android → Run workflow). Download
+   `android-store-pictures` and `android-signed` (or `android-unsigned` for a first internal test).
+7. **Fill the three store listings**: the texts of `docs/play-store/STORE.md`, the pictures, the
+   privacy policy URL, and the answers of `docs/play-store/FORMS.md` (data safety, content rating).
+8. **Submit to internal testing**, install the Play-signed build, and verify: it opens full screen
+   without the browser bar, straight on its game; it plays offline after the first opening; the
+   back button leaves the app; the parental settings and the privacy policy stay reachable. Then
+   promote when satisfied.
