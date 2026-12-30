@@ -112,7 +112,8 @@ describe('eight race machines', () => {
       const scene = new Scene({ view: { width: 640, height: 360 }, theme: testTheme, reducedMotion: false, level });
       const camera = createPerspectiveCamera(scene, { distance: 14 });
       const peak = { triangles: 0, drawCalls: 0 };
-      for (const calm of [false, true]) {
+      const detailedWheels = level === 'high' ? [6, 8] : level === 'medium' ? [1] : [0];
+      for (const detailed of detailedWheels) for (const calm of [false, true]) {
         scene.reducedMotion = calm;
         for (let player = 0; player < MACHINE_IDS.length; player++) {
           const grid = [...MACHINE_IDS, ...MACHINE_IDS].map((kart, i) => ({
@@ -130,8 +131,7 @@ describe('eight race machines', () => {
               scene.push();
               scene.translate(i % 2 * 3 - 1.5, 0, -Math.floor(i / 2) * 4);
               scene.halo(0, 0.06, 0.2, 3, [0, 0, 0, 0.3], true);
-              const light = level === 'low' || level === 'plain' || (i !== 0 && (level === 'medium' || i >= 6));
-              drawKart(scene, kart, pose, 1.7, calm, LEVELS.normal.top, light);
+              drawKart(scene, kart, pose, 1.7, calm, LEVELS.normal.top, i >= detailed);
               scene.pop();
             });
             const stats = scene.stats();
