@@ -183,7 +183,7 @@ export const findCities = (bundle: Bundle): string[] =>
   Object.keys(bundle).filter((name) => bundle[name].moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith('/src/cities/city.ts')));
 
 /** Debug chunks are loaded only when the address asks for them. */
-export const DEBUGGER = /^assets\/(?:ergo|kartMachines(?:Debug)?|profileSpaces)-[^/]*\.js$/;
+export const DEBUGGER = /^assets\/(?:ergo|kartMachinesDebug|profileSpaces)-[^/]*\.js$/;
 
 /** The drawings behind the painted boxes, loaded only when a box cannot be (src/shell/catalogue/pictures.ts). */
 export const SPARE = /^assets\/_virtual_spare-pictures[^/]*\.js$/;

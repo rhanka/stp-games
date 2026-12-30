@@ -109,7 +109,7 @@ async function captureWorkshop(browser, base) {
     const report = await page.evaluate(() => window.kartMachines.measure());
     if (baseline) {
       const [gameBefore, gameAfter, files] = await Promise.all([gameGzip(baseline), gameGzip('dist'), readdir('dist/assets')]);
-      const debuggerChunks = files.filter(name => /^kartMachines(?:Debug)?-.*\.js$/.test(name));
+      const debuggerChunks = files.filter(name => /^kartMachinesDebug-.*\.js$/.test(name));
       report.gzip = {
         gameBefore, gameAfter, gameGrowth: gameAfter - gameBefore,
         debugChunks: Object.fromEntries(await Promise.all(debuggerChunks.map(async name =>
