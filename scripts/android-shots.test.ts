@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { LANGUAGES, PHONE, SHOTS, pixelSize, plan, pngSize } from './android-shots.mjs';
 
-const games = [{ id: 'flipper' }, { id: 'la-barque-coincee' }];
+const games = [{ id: 'flipper' }, { id: 'degringolade' }, { id: 'la-barque-coincee' }];
 
 it('plans six pictures per game, in both languages, on a portrait phone of 1080 x 1920', () => {
   expect(pixelSize(PHONE)).toEqual({ width: 1080, height: 1920 });
@@ -14,6 +14,15 @@ it('plans six pictures per game, in both languages, on a portrait phone of 1080 
     [1, 2, 3, 4, 5, 6].map((n) => `android/store/flipper/phone-${n}-en.png`),
   );
   expect(new Set(shots.map((shot) => shot.file)).size).toBe(shots.length); // no two pictures share a file
+});
+
+it('uses different tables, circuits and harbours, including a hard board in both views and a win', () => {
+  const shots = plan(games).filter((shot) => shot.language === 'fr');
+  expect(new Set(shots.filter(({ id }) => id === 'flipper').map(({ options }) => options.table)).size).toBe(5);
+  expect(new Set(shots.filter(({ id }) => id === 'degringolade').map(({ options }) => options.circuit)).size).toBe(4);
+  const harbour = shots.filter(({ id }) => id === 'la-barque-coincee');
+  expect(harbour.filter(({ level }) => level === 49).map(({ options }) => options.vue)).toEqual(['3d', '2d']);
+  expect(harbour.filter(({ win }) => win)).toHaveLength(1);
 });
 
 it('reads the size of a PNG header and refuses what is not a PNG', () => {

@@ -3,10 +3,9 @@
 // and `bash scripts/chromium.sh`: the script serves the built site, drives each game with the
 // browser of the tests and writes android/store/<id>/phone-<n>-<lang>.png (1080 x 1920).
 //
-// The compositions of scripts/android-store.mjs stay for the feature picture only; these are real
-// captures of the running games, which no artwork can replace.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { upright, VIEW } from '../src/tiles/layout.ts';
 import { join } from 'node:path';
 import { readGames } from './android-games.mjs';
 
@@ -22,19 +21,44 @@ export const pixelSize = (device) => ({
 });
 /** The languages of the listings, and the browser locale that selects each. */
 export const LANGUAGES = [['fr', 'fr-FR'], ['en', 'en-GB']];
-/** How many pictures a game gives, in each language: the start screen, then five moments of a round. */
+const TABLES = ['ile-au-tresor', 'vingt-mille-lieues', 'tour-du-monde', 'odyssee', 'neuf-mondes'];
+
+/** Each frame comes from a new round, with its own table, scenery, view or puzzle. */
+const SCENES = {
+  flipper: [
+    ...TABLES.map((table) => ({ options: { table, vue: '3d' } })),
+    { options: { table: 'ile-au-tresor', vue: '2d' } },
+  ],
+  degringolade: [
+    { circuit: 'paris', aspect: 'paris' },
+    { circuit: 'plage' },
+    { circuit: 'jungle' },
+    { circuit: 'col' },
+    { circuit: 'paris', aspect: 'cartoon' },
+    { circuit: 'paris', aspect: 'paris1900' },
+  ].map((track) => ({ options: { ...track, tours: '1', vitesse: 'fou' } })),
+  'la-barque-coincee': [
+    { level: 0, options: { vue: '3d' } },
+    { level: 10, options: { vue: '3d' } },
+    { level: 25, options: { vue: '3d' } },
+    { level: 49, options: { vue: '3d' } },
+    { level: 49, options: { vue: '2d' } },
+    { level: 0, options: { vue: '2d' }, win: true },
+  ],
+};
+
 export const SHOTS = 6;
-/** Generic touches on the canvas, as fractions of its box: the same spread the browser tests use. */
-const TAPS = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.35, 0.65], [0.65, 0.65], [0.2, 0.8], [0.5, 0.8], [0.8, 0.8]];
 
 /** The pictures to take for the games of games.json: six per game, in both languages. */
 export function plan(games) {
-  return games.flatMap((game) => LANGUAGES.flatMap(([language]) =>
-    Array.from({ length: SHOTS }, (_, index) => ({
-      id: game.id,
-      language,
+  return games.flatMap((game) => {
+    const scenes = SCENES[game.id];
+    if (scenes?.length !== SHOTS) throw new Error(`${game.id}: expected ${SHOTS} capture scenes`);
+    return LANGUAGES.flatMap(([language, locale]) => scenes.map((scene, index) => ({
+      ...scene, id: game.id, language, locale,
       file: join(STORE, game.id, `phone-${index + 1}-${language}.png`),
-    }))));
+    })));
+  });
 }
 
 /** The size written in a PNG header (IHDR), to check a capture before it goes to the store. */
@@ -43,14 +67,97 @@ export function pngSize(bytes) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+export async function startRound(page, base, id, options) {
+  await page.goto(`${base}?app=${id}#/jeu/${id}`);
+  await page.waitForFunction(() => {
+    const button = document.querySelector('form button.g-play');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, null, { timeout: 60_000 });
+  for (const [name, value] of Object.entries(options)) {
+    const radio = page.locator(`input[name="${name}"][value="${value}"]`);
+    if (!(await radio.isChecked())) await page.locator('label').filter({ has: radio }).click();
+    if (!(await radio.isChecked())) throw new Error(`${id}: could not choose ${name}=${value}`);
+  }
+  await page.locator('form button.g-play').tap();
+  await page.locator('.stage canvas').waitFor({ state: 'visible', timeout: 60_000 });
+}
+
+async function flippers(page) {
+  // Same launch and flippers as the game's keyboard round.
+  await page.keyboard.press('Space', { delay: 400 });
+  for (const side of ['ArrowLeft', 'ArrowRight', 'ArrowLeft']) {
+    await page.keyboard.press(side, { delay: 160 });
+    await page.waitForTimeout(300);
+  }
+}
+
+async function race(page) {
+  // Wait for the countdown, then use the steering, drift and gadget keys from play.e2e.ts.
+  await page.waitForFunction(() => /(?:Tour|Lap)\s+1/i.test(document.querySelector('.status')?.textContent ?? ''), null, { timeout: 30_000 });
+  for (const key of ['ArrowLeft', 'Space', 'ArrowRight', 'KeyX']) {
+    await page.keyboard.press(key, { delay: 220 });
+    await page.waitForTimeout(240);
+  }
+}
+
+async function harbour(page, { language, win }) {
+  const { x, y, width, height } = upright.buttons.hint;
+  const board = await page.locator('.stage .board').boundingBox();
+  if (!board) throw new Error('The harbour board is missing');
+  const tap = () => page.touchscreen.tap(board.x + (x + width / 2) * board.width / VIEW.width,
+    board.y + (y + height / 2) * board.height / VIEW.height);
+  const status = page.locator('.status');
+  const won = language === 'fr' ? /Réussi|Bien joué|Parfait/ : /Done!|Well played!|Perfect!/;
+  const moved = language === 'fr' ? /Coups\s*:/ : /Moves\s*:/;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    // The first tap shows a hint. The second plays it after the solver has found it.
+    await tap();
+    await page.waitForTimeout(600);
+    const text = await status.textContent();
+    if (won.test(text ?? '') || (!win && moved.test(text ?? ''))) return;
+  }
+  throw new Error(win ? 'The harbour did not reach a win' : 'The harbour did not register a move');
+}
+
+async function capture(browser, base, shot) {
+  const context = await browser.newContext({ ...PHONE, locale: shot.locale, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    if (shot.level) {
+      // An isolated player's progress opens the requested board via the same path as a returning player.
+      await page.addInitScript((level) => localStorage.setItem('stp-games.la-barque-coincee',
+        JSON.stringify({ version: 1, stars: '1'.repeat(level) })), shot.level);
+    }
+    await startRound(page, base, shot.id, shot.options);
+    const canvas = page.locator('.stage canvas');
+    const before = await canvas.screenshot({ timeout: 30_000 });
+    if (shot.id === 'flipper') await flippers(page);
+    else if (shot.id === 'degringolade') await race(page);
+    else await harbour(page, shot);
+    if (await page.locator('.play-ended').count()) throw new Error(`${shot.file}: the round already ended`);
+    const after = await canvas.screenshot({ timeout: 30_000 });
+    if (before.equals(after)) throw new Error(`${shot.file}: gameplay did not change the canvas`);
+    const bytes = await page.screenshot();
+    const { width, height } = pngSize(bytes);
+    const expected = pixelSize(PHONE);
+    if (width !== expected.width || height !== expected.height) {
+      throw new Error(`${shot.file}: ${width}x${height}, expected ${expected.width}x${expected.height}`);
+    }
+    mkdirSync(join(root, STORE, shot.id), { recursive: true });
+    writeFileSync(join(root, shot.file), bytes);
+    console.log(`${shot.file} ${width}x${height}`);
+    return bytes;
+  } finally {
+    await context.close();
+  }
+}
+
 if (process.argv[1] === import.meta.filename) {
   const { chromium } = await import('@playwright/test');
   const { games } = readGames(readFileSync(join(root, 'android/games.json'), 'utf8'));
-  const expected = pixelSize(PHONE);
   const port = 4174;
   const base = `http://127.0.0.1:${port}/`;
-  // Serve the built site, as the browser tests do.
-  const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'inherit' });
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'inherit' });
   const stop = () => server.kill();
   process.on('exit', stop);
   try {
@@ -65,48 +172,17 @@ if (process.argv[1] === import.meta.filename) {
     if (!up) throw new Error(`the preview of the built site does not answer on ${base}`);
     const browser = await chromium.launch();
     try {
-      for (const game of games) {
-        for (const [language, locale] of LANGUAGES) {
-          const context = await browser.newContext({ ...PHONE, locale });
-          const page = await context.newPage();
-          // The start address of the app: the mark and the game, as the launcher opens it.
-          await page.goto(`${base}?app=${game.id}#/jeu/${game.id}`);
-          const play = page.locator('button.g-play');
-          await play.waitFor({ state: 'visible', timeout: 60_000 });
-          await page.waitForFunction(() => {
-            const button = document.querySelector('button.g-play');
-            return button instanceof HTMLButtonElement && !button.disabled;
-          }, null, { timeout: 60_000 });
-          await page.screenshot({ path: join(root, STORE, game.id, `phone-1-${language}.png`) });
-          // A round, with generic touches on the canvas; a picture every moment.
-          await play.tap();
-          const canvas = page.locator('.stage canvas');
-          await canvas.waitFor({ state: 'visible', timeout: 60_000 });
-          for (let shot = 2; shot <= SHOTS; shot++) {
-            const box = await canvas.boundingBox();
-            if (box) {
-              const [fx, fy] = TAPS[(shot - 2) % TAPS.length];
-              await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height * fy);
-            }
-            await page.waitForTimeout(1200);
-            await page.screenshot({ path: join(root, STORE, game.id, `phone-${shot}-${language}.png`) });
-          }
-          await context.close();
-          console.log(`${game.id} (${language}): ${SHOTS} pictures`);
-        }
+      const previous = new Map();
+      for (const shot of plan(games)) {
+        const bytes = await capture(browser, base, shot);
+        const key = `${shot.id}/${shot.language}`;
+        if (previous.get(key)?.equals(bytes)) throw new Error(`${shot.file}: same picture as the previous capture`);
+        previous.set(key, bytes);
       }
     } finally {
       await browser.close();
     }
   } finally {
     stop();
-  }
-  // Every capture must be the portrait phone size, or it does not go to the store.
-  for (const shot of plan(games)) {
-    const got = pngSize(readFileSync(join(root, shot.file)));
-    if (got.width !== expected.width || got.height !== expected.height) {
-      throw new Error(`${shot.file}: ${got.width}x${got.height}, expected ${expected.width}x${expected.height}`);
-    }
-    console.log(`${shot.file} ${got.width}x${got.height}`);
   }
 }
