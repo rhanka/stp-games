@@ -13,10 +13,11 @@ the data file, the build, the signing and the target Android level (with its sou
 
 The start address of each app carries a mark: `https://games.sent-tech.ca/?app=<id>#/jeu/<id>`.
 `src/shell/solo.ts` reads the mark once and keeps it for the visit in the session storage. With the
-mark, the router (`src/shell/router.ts`) leads every road but the settings back to this game and
-replaces the history entry instead of adding one, so the back button leaves the app; the catalogue
-links of the game page are hidden; the game page keeps a link to the parental settings; the
-time-up page offers no other game. Without the mark the site is unchanged. Offline after the first
+mark, the router (`src/shell/router.ts`) leads every road but the settings back to this game, and
+each change of view (the game, the settings) replaces the history entry instead of adding one, so
+the back button leaves the app rather than returning to the settings; the catalogue links of the
+game page are hidden; the game page keeps a link to the parental settings; the time-up page offers
+no other game and no back link to the game itself. Without the mark the site is unchanged. Offline after the first
 opening, sound and full screen come from the site itself (service worker, WebAudio, standalone
 display); the three games are light, kept offline with the app.
 

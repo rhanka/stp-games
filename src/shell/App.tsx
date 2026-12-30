@@ -29,7 +29,7 @@ import { Reload } from './loading/Progress';
 import { texts as loadingTexts } from './loading/texts';
 import { loadParents, parents } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
-import { gameHref, homeHref, parentsHref, route, searchHref } from './router';
+import { gameHref, homeHref, parentsHref, route, searchHref, switchViewClick } from './router';
 import { texts as startTexts } from './startTexts';
 import { Icon } from './theme/Icon';
 
@@ -165,7 +165,7 @@ function Parents({ games }: Pick<AppProps, 'games'>) {
   return <Awaited load={loadParents}><Back /></Awaited>;
 }
 
-const Back = () => <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>;
+const Back = () => <p><a class="back" href={homeHref()} onClick={switchViewClick}>{startTexts.back}</a></p>;
 
 export function App({ games, outline = null, version }: AppProps) {
   const current = route.value;

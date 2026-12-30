@@ -28,7 +28,7 @@ import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { followResults } from './results/store';
 import { createRoundRules } from './roundPolicy';
-import { parentsHref } from './router';
+import { parentsHref, switchViewClick } from './router';
 import { followSaved, saved } from './saved';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
@@ -362,7 +362,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           </ul>
         )}
         {/* In an app of one game, the catalogue that usually leads to the settings is gone: they stay here. */}
-        {alone !== null && <p><a href={parentsHref}>{t().parents}</a></p>}
+        {alone !== null && <p><a href={parentsHref} onClick={switchViewClick}>{t().parents}</a></p>}
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

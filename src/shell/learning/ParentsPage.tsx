@@ -9,7 +9,7 @@ import { useHold } from '../hold';
 import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
 import { LimitsPanel } from '../limits/LimitsPanel';
-import { homeHref } from '../router';
+import { homeHref, switchViewClick } from '../router';
 import { texts as startTexts } from '../startTexts';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { forgetAnswer, wasAnswered } from './openSettings';
@@ -35,7 +35,7 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
   if (open && view === 'adjust') return <LimitsPage games={games} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
-      <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>
+      <p><a class="back" href={homeHref()} onClick={switchViewClick}>{startTexts.back}</a></p>
       <h1 ref={title} tabIndex={-1}>{texts.title}</h1>
       <LanguageChoice />
       <p class="lead">{texts.intro}</p>

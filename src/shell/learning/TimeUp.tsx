@@ -79,7 +79,8 @@ export function TimeUp({ meta, games, closure, stopped, asked, onGiven, onLeave 
 
   return (
     <main class="page">
-      <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>
+      {/* In an app of one game this link would point at the game itself: the back button of the system leaves the app. */}
+      {alone === null && <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>}
       <h1 ref={title} tabIndex={-1}>{said}</h1>
       {stopped && (
         <p class="lead">

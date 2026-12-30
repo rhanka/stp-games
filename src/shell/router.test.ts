@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { catalogueHref, followHash, gameHref, homeHref, listHref, parentsHref, parseRoute, route, searchHref } from './router';
+import { catalogueHref, followHash, gameHref, homeHref, listHref, parentsHref, parseRoute, route, searchHref, switchView, switchViewClick } from './router';
 import { solo } from './solo';
 
 beforeEach(() => {
@@ -89,4 +89,77 @@ it('keeps an app of one game on its game, and lets the settings through', () => 
   go(gameHref('flipper'));
   expect(route.value).toEqual({ page: 'game', id: 'flipper' });
   expect(replaced.length).toBe(before);
+});
+
+it('switches views in an app by replacing the entry, so the back button leaves the app', () => {
+  const page = Object.assign(new EventTarget(), { scrollTo: vi.fn() });
+  const place = { hash: gameHref('flipper') };
+  const replaced: string[] = [];
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('location', place);
+  vi.stubGlobal('history', {
+    replaceState: (_state: unknown, _unused: unknown, url: string) => {
+      replaced.push(url);
+      place.hash = url;
+    },
+  });
+  solo.value = 'flipper';
+  followHash();
+  replaced.length = 0;
+  // The game leads to the settings, and the settings lead back: each switch replaces the one entry.
+  switchView(parentsHref);
+  expect(route.value).toEqual({ page: 'parents' });
+  expect(place.hash).toBe(parentsHref);
+  switchView(gameHref('flipper'));
+  expect(route.value).toEqual({ page: 'game', id: 'flipper' });
+  expect(replaced).toEqual([parentsHref, gameHref('flipper')]);
+});
+
+it('switches views on the ordinary site by the usual hash navigation', () => {
+  const place = { hash: gameHref('aligne-4') };
+  vi.stubGlobal('location', place);
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { scrollTo: vi.fn() }));
+  switchView(parentsHref);
+  expect(place.hash).toBe(parentsHref);
+});
+
+it('takes over the click of a view link only in an app, and only for a plain click', () => {
+  const page = Object.assign(new EventTarget(), { scrollTo: vi.fn() });
+  const place = { hash: gameHref('flipper') };
+  const replaced: string[] = [];
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('location', place);
+  vi.stubGlobal('history', {
+    replaceState: (_state: unknown, _unused: unknown, url: string) => {
+      replaced.push(url);
+      place.hash = url;
+    },
+  });
+  followHash();
+  const click = (href: string, more: Record<string, unknown> = {}) => {
+    const event = {
+      defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
+      currentTarget: { getAttribute: () => href },
+      preventDefault: vi.fn(),
+      ...more,
+    } as unknown as MouseEvent;
+    switchViewClick(event);
+    return event;
+  };
+  // On the ordinary site, the link does its usual navigation.
+  let event = click(parentsHref);
+  expect(event.preventDefault).not.toHaveBeenCalled();
+  expect(place.hash).toBe(gameHref('flipper'));
+  // In an app, a plain click replaces the entry; a click with a modifier key is left to the browser.
+  solo.value = 'flipper';
+  event = click(parentsHref);
+  expect(event.preventDefault).toHaveBeenCalledOnce();
+  expect(route.value).toEqual({ page: 'parents' });
+  expect(replaced).toEqual([parentsHref]);
+  event = click(gameHref('flipper'), { ctrlKey: true });
+  expect(event.preventDefault).not.toHaveBeenCalled();
+  expect(replaced).toEqual([parentsHref]);
+  // A link that leaves the page is not taken over.
+  event = click('./privacy.html');
+  expect(event.preventDefault).not.toHaveBeenCalled();
 });
