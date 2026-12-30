@@ -37,8 +37,10 @@ texts of each store page, in both languages, are in `docs/play-store/STORE.md`.
 
 ## `/.well-known/assetlinks.json`
 
-`node scripts/android-games.mjs assetlinks` builds it from `games.json` and the fingerprints Google
-gives (`android/fingerprints.json`); absent as long as there is none. The release archive checker
+The Release workflow runs `node scripts/android-games.mjs assetlinks` before building the site.
+The script uses `games.json` and the fingerprints Google gives (`android/fingerprints.json`). The
+file stays absent until there is a fingerprint, and the workflow checks the packaged copy against
+the generated file. The release archive checker
 refuses every segment starting with a dot except this exact regular file, and nginx serves it with
 an exact location from the current release only — see `android/README.md` for the full answer.
 Without a valid asset links file, Android opens the site with the browser address bar instead of
@@ -83,8 +85,8 @@ are in `docs/play-store/FORMS.md`.
    reviewers and restrict it to the `main` branch: signing runs only from a manual dispatch on
    `main`, and only for a **signed** AAB does Play internal testing accept the upload.
 5. **Copy the SHA-256 fingerprint of the Play app signing key** of each package from the Play
-   Console into `android/fingerprints.json`, run `node scripts/android-games.mjs assetlinks`, and
-   deploy the web build so `/.well-known/assetlinks.json` is served (the release pipeline carries
+   Console into `android/fingerprints.json`, then release and deploy the web build so
+   `/.well-known/assetlinks.json` is served (the release pipeline generates and carries
    this one hidden file; nginx serves it from the current release only) — **before** expecting the
    browser bar to disappear.
 6. **Run the Android workflow** (Actions → Android → Run workflow, on `main`). Before each upload
