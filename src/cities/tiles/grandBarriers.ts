@@ -1,7 +1,7 @@
 import { hex, type Mason } from '../mason';
 import type { Theme } from '../theme';
 import { contains, type Bounds, type Point } from './grid';
-import type { Closure, RoadMetre } from './grandRoad';
+import { closureSpan, type Closure, type RoadMetre } from './grandRoad';
 import { distance, offset, toward } from './plan';
 import { ASPHALT, at } from './streets';
 
@@ -9,8 +9,10 @@ export type BarrierPanel = readonly [start: Point, end: Point, post: boolean, la
 
 export function barrierPanels(metres: readonly RoadMetre[], closures: readonly Closure[]): BarrierPanel[] {
   const count = metres.length;
+  if (!count) return [];
   return closures.flatMap(([from, to, side, startKerb, endKerb]) => {
-    const span = (to - from + count) % count;
+    const span = closureSpan(from, to, count);
+    if (!span) return [];
     const spans = Math.ceil(span / 2);
     const points = Array.from({ length: spans + 1 }, (_, i) => {
       const index = (from + Math.round(span * i / spans)) % count;

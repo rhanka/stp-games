@@ -1,5 +1,5 @@
 import type { Point } from './grid';
-import { offset, toward } from './plan';
+import { distance, offset, toward } from './plan';
 
 export interface AlignmentPiece {
   readonly from: number;
@@ -15,14 +15,29 @@ export interface Alignment {
   readonly alignment: readonly AlignmentPiece[];
 }
 
+export function assertAlignment(route: Alignment): void {
+  const finitePoint = (p: Point) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  if (!(route.length > 0) || !Number.isFinite(route.length) || !Array.isArray(route.alignment) ||
+      !route.alignment.length || !route.alignment.every((piece: AlignmentPiece) => piece &&
+        Number.isFinite(piece.from) && piece.length > 0 && Number.isFinite(piece.length) &&
+        finitePoint(piece.a) && finitePoint(piece.b) && (piece.arc
+          ? finitePoint(piece.arc.centre) && piece.arc.radius > 0 && Number.isFinite(piece.arc.radius) &&
+            Number.isFinite(piece.arc.sweep) && piece.arc.sweep !== 0
+          : distance(piece.a, piece.b) > 0))) throw new RangeError('Invalid Paris alignment');
+}
+
 export function positionOn(piece: AlignmentPiece, at: number) {
   const { from, a, b, arc } = piece;
   const along = at - from;
   if (!arc) {
+    if (distance(a, b) === 0) throw new RangeError('Zero-length alignment straight');
     const way = toward(a, b);
     return { point: offset(a, way, along), way, radius: null };
   }
   const { centre, radius, sweep } = arc;
+  if (!(radius > 0) || !Number.isFinite(radius) || !Number.isFinite(sweep) || sweep === 0) {
+    throw new RangeError('Invalid alignment arc');
+  }
   const sign = Math.sign(sweep);
   const angle = Math.atan2(a[1] - centre[1], a[0] - centre[0]) + sign * along / radius;
   const unit: Point = [Math.cos(angle), Math.sin(angle)];
@@ -31,6 +46,9 @@ export function positionOn(piece: AlignmentPiece, at: number) {
 }
 
 export function loopPosition(route: Alignment, metres: number) {
+  if (!Number.isFinite(metres) || !Number.isFinite(route.length) || !(route.length > 0) || !route.alignment.length) {
+    throw new RangeError('Invalid alignment or station');
+  }
   const at = (metres % route.length + route.length) % route.length;
   const piece = route.alignment.find(({ from, length }) => at < from + length) ?? route.alignment.at(-1)!;
   return positionOn(piece, at);

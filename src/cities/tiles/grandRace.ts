@@ -26,7 +26,11 @@ export const grandKart = (value: string | null): KartId =>
 const zero = { pull: 0, slide: false, use: false, held: false };
 
 export function installGrandRace(metres: readonly RoadMetre[]) {
-  const length = metres.length;
+  const length = metres?.length ?? 0;
+  if (!Array.isArray(metres) || length < 3 || !metres.every((row: RoadMetre, i) =>
+    Array.isArray(row) && row.length === 7 && row.every(Number.isFinite) &&
+    row[2] > 0 && row[3] > 0 && Number.isInteger(row[6]) && row[6] >= 0 &&
+    (i === 0 || row[5] > metres[i - 1][5]))) throw new RangeError('Invalid surveyed Paris lap');
   const row = (i: number) => metres[(i + GRAND_START + length) % length];
   const at = (station: number) => {
     const index = metres.findIndex((metre) => metre[5] >= station);
@@ -38,6 +42,7 @@ export function installGrandRace(metres: readonly RoadMetre[]) {
   const tangents = metres.map((_, i) => {
     const a = row(i - 1), b = row(i + 1);
     const dx = b[0] - a[0], dz = b[1] - a[1], span = Math.hypot(dx, dz);
+    if (!(span > 0)) throw new RangeError('Coincident surveyed lap neighbours at metre ' + i);
     return [dx / span, dz / span];
   });
   addCircuit({
@@ -55,11 +60,13 @@ export function installGrandRace(metres: readonly RoadMetre[]) {
   return { track: trackOf(GRAND_ID), line, racingStation: (s: number) => metre(s)[5], street: (s: number) => metre(s)[6] };
 }
 
-export function newGrandRace(seed: number, level: GrandLevel = 'normal', machine: KartId = GRAND_DEFAULT_KART) {
+export function newGrandRace(seed: number, level: GrandLevel = 'normal', machine: KartId = GRAND_DEFAULT_KART, playerSeat = GRAND_PLAYER) {
   // Swap one grid slot so every choice leaves two examples of each machine on the grid.
+  const original = GRAND_SEATS[playerSeat];
+  if (!original) throw new RangeError('Invalid player seat');
   const swap = GRAND_SEATS.findIndex(({ kart }) => kart === machine);
-  const karts = GRAND_SEATS.map((seat, i) => i === GRAND_PLAYER ? { ...seat, kart: machine }
-    : i === swap ? { ...seat, kart: GRAND_DEFAULT_KART } : seat);
+  const karts = GRAND_SEATS.map((seat, i) => i === playerSeat ? { ...seat, kart: machine }
+    : i === swap ? { ...seat, kart: original.kart } : seat);
   return createRace({ circuit: GRAND_ID, level: level === 'easy' ? 'nuit' : level, seed, laps: 3, karts });
 }
 
@@ -72,10 +79,10 @@ export function assistGrand(command: Command, kart: Kart, track: Track, level: G
 }
 
 /** The computer plans a lane and speed, then steers and slides with ordinary race commands. */
-export function grandDrivers(track: Track, line: Float64Array, seed: number, difficulty: GrandLevel = 'normal'): RivalDriver {
+export function grandDrivers(track: Track, line: Float64Array, seed: number, difficulty: GrandLevel = 'normal', playerSeat = GRAND_PLAYER): RivalDriver {
   const dice = createDice(seed * 131 + 3);
   const baseCruise = { easy: 0.91, normal: 0.99, nuit: 0.96, fou: 0.95 }[difficulty];
-  const cruising = GRAND_SEATS.map(() => baseCruise + roll(dice) * 0.02);
+  const cruising: number[] = [];
   // Back-propagate the corner speeds with room for the game’s gradual off-throttle deceleration.
   const sweepingTurn = difficulty === 'normal' ? 1.64 : 1.53;
   const limit = track.bend.map((bend) => {
@@ -89,7 +96,11 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
   return (race, _, seat) => {
     const kart = race.karts[seat];
     const { s, d, vd } = kart;
-    if (race.time < 0) return { ...zero, held: -race.time < 0.16 + ((seed * 17 + seat * 13) % 43) / 100 };
+    if (race.time < 0) {
+      const phase = ((seed * 17 + seat * 13) % 43 + 43) % 43;
+      return { ...zero, held: -race.time < 0.16 + phase / 100 };
+    }
+    while (cruising.length <= seat) cruising.push(baseCruise + roll(dice) * 0.02);
     const level = LEVELS[race.level];
     const top = level.top * KARTS[kart.kart].top;
     const speed = Math.max(8, kart.vs), look = speed * 0.17;
@@ -99,8 +110,12 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
       edgeAt(track, s + speed * 0.36, side), edgeAt(track, s + speed * 0.55, side), edgeAt(track, s + speed * 0.72, side) + 0.65);
     // Start moving towards the open side before the pinch. An extra margin
     // keeps a lane change clear of the rough kerb even while the kart slides.
-    const low = -edge(-1) + 2 + clamp(-vd * 0.18, 0, 0.75);
-    const high = edge(1) - 2 - clamp(vd * 0.18, 0, 0.75);
+    const laneLow = -edge(-1) + 2 + clamp(-vd * 0.18, 0, 0.75);
+    const laneHigh = edge(1) - 2 - clamp(vd * 0.18, 0, 0.75);
+    const pinch = laneHigh - laneLow < 0.3;
+    const centre = (laneLow + laneHigh) / 2;
+    const low = pinch ? centre : laneLow, high = pinch ? centre : laneHigh;
+    const margin = pinch ? 0 : 0.15;
     // Fan out on boulevards and tuck in when the narrower road requires it.
     const tight = Math.abs(upcoming) > 0.042;
     const spacing = Math.min(tight ? 1.65 : 2.12, Math.max(0, (high - low) / 2 - 0.2));
@@ -109,10 +124,10 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
     const tightness = clamp((Math.abs(upcoming) - 0.043) / 0.02, 0, 1);
     const bendOffset = clamp(upcoming * 22, -1.2, 1.2) * (1 - 1.65 * tightness);
     const middle = clamp(read(line, s + look) * 0.24 + bendOffset, low + spacing, high - spacing);
-    const keepIn = (d: number) => clamp(d, low + 0.15, high - 0.15);
-    const me = race.karts[GRAND_PLAYER];
+    const keepIn = (d: number) => clamp(d, low + margin, high - margin);
+    const me = race.karts[playerSeat] ?? kart;
     const cameraLane = me.d - clamp(me.vd * 0.16, -1, 1);
-    const inChase = !tight && seat !== GRAND_PLAYER && me.s - s > 1.5 && me.s - s < 15;
+    const inChase = !tight && seat !== playerSeat && me.s - s > 1.5 && me.s - s < 15;
     let wanted = keepIn(middle + lane * spacing);
     if (inChase && Math.abs(wanted - cameraLane) < 2.4) {
       const left = keepIn(Math.min(wanted, cameraLane - 2.4));
@@ -140,8 +155,8 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
     // The rear of the normal pack eases off if it leaves an isolated player.
     // The leading group still races at its usual pace.
     const lead = s - me.s;
-    const tail = difficulty === 'normal' && seat !== GRAND_PLAYER && lead > 24 && me.rank >= 4 && me.finish === null &&
-      !race.karts.some((other, i) => i !== GRAND_PLAYER && other.s > me.s - 45 && other.s < s);
+    const tail = difficulty === 'normal' && seat !== playerSeat && lead > 24 && me.rank >= 4 && me.finish === null &&
+      !race.karts.some((other, i) => i !== playerSeat && other.s > me.s - 45 && other.s < s);
     const cruise = top * cruising[seat] - (tail ? clamp((lead - 24) * 0.26, 0, 11) : 0);
     const target = Math.min(cruise, read(limit, s + speed * 0.51), follow);
     const bend = read(track.bend, s);
@@ -167,8 +182,8 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
   };
 }
 
-export function advanceGrandRace(race: Race, driver: RivalDriver, human: Command | null, contact?: (a: number, b: number) => void) {
+export function advanceGrandRace(race: Race, driver: RivalDriver, human: Command | null, contact?: (a: number, b: number) => void, playerSeat = GRAND_PLAYER) {
   const commands: (Command | null)[] = [];
-  if (human) commands[GRAND_PLAYER] = human;
+  if (human) commands[playerSeat] = human;
   step(race, commands, driver, contact);
 }

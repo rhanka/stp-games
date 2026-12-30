@@ -19,7 +19,9 @@ export function drawGrandMarkings(mesh: Mason, track: Track, metres: readonly Ro
   const roadEdge = (s: number, side: number, inset: number) => side * (edgeAt(track, s, side) - inset);
   mesh.use('enamel', 0.12);
   for (const station of BENDS) {
-    const entry = metres.findIndex((row) => row[5] >= station) - start;
+    const index = metres.findIndex((row) => row[5] >= station);
+    if (index < 0) continue;
+    const entry = index - start;
     for (let s = entry - 5; s < entry + 29; s++) {
       for (const side of [-1, 1]) {
         mesh.face(Math.floor((s - entry) / 2) % 2 ? RED : WHITE, UP,
@@ -31,6 +33,7 @@ export function drawGrandMarkings(mesh: Mason, track: Track, metres: readonly Ro
     const { wayX, wayZ } = pose;
     at(entry + 16, 0, 0);
     const turn = Math.sign(wayX * pose.wayZ - wayZ * pose.wayX);
+    if (!turn) continue;
     for (const s of [entry - 26, entry - 15, entry - 6]) {
       const d = roadEdge(s, -turn, 1.1);
       const road = (u: number, v: number) => at(s + u, d + turn * v, 0.038);

@@ -36,7 +36,8 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
   return {
     circuit, level, laps, time: -COUNT, dice,
     karts: karts.map((who, i): Kart => ({
-      ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
+      ...who, s: -5 - i * GRID, d: track.edges
+        ? insideKerbs(track, -5 - i * GRID, i % 2 ? 2.6 : -2.6) : i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
       boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, wet: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
       rank: i, lapsDone: 0, finish: null, fast: 0, hits: 0, passed: 0,
     })),
@@ -73,17 +74,17 @@ export function step(race: Race, commands: readonly (Command | null)[], rival?: 
   if (race.time < 0) return;
   stepContacts(race, contact);
   stepBodies(race, track);
-  stepBoxes(race, track);
   if (lateral) {
-    for (const [seat, kart] of karts.entries()) {
-      const prior = lateral[seat];
-      if (Math.abs(kart.d - prior) <= MAX_LATERAL_STEP ||
-          race.events.some(({ type, kart }) => type === 'back' && kart === seat)) continue;
-      // Resolve the step and the kerb together after the contact impulses.
-      kart.d = clamp(clamp(kart.d, prior - MAX_LATERAL_STEP, prior + MAX_LATERAL_STEP),
-        -edgeAt(track, kart.s, -1) + 0.3, edgeAt(track, kart.s, 1) - 0.3);
+    for (let seat = 0; seat < karts.length; seat++) {
+      const kart = karts[seat], prior = lateral[seat];
+      // A recovery may relocate the kart. Other impulses still obey the step limit.
+      const across = Math.abs(kart.d - prior) > MAX_LATERAL_STEP &&
+        !race.events.some(({ type, kart }) => type === 'back' && kart === seat)
+        ? clamp(kart.d, prior - MAX_LATERAL_STEP, prior + MAX_LATERAL_STEP) : kart.d;
+      kart.d = insideKerbs(track, kart.s, across);
     }
   }
+  stepBoxes(race, track);
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
@@ -357,16 +358,27 @@ function pads(race: Race, track: Track, seat: number, ahead: number): void {
 /** The barrier gives back a part of the speed across and takes some of the rest, all the more as one runs into it. */
 /** Half of a kart and a little more: its wheels touch the barrier, and never go into it. In metres. */
 const BODY = 1.25;
+function insideKerbs(track: Track, s: number, d: number) {
+  const low = BODY - sideAt(track, s, -1), high = sideAt(track, s, 1) - BODY;
+  return low <= high ? clamp(d, low, high) : (low + high) / 2;
+}
 function walls(race: Race, track: Track, seat: number): void {
   const kart = race.karts[seat];
-  const side = sign(kart.d);
-  const edge = sideAt(track, kart.s, side) - BODY;
-  if (Math.abs(kart.d) <= edge) return;
-  kart.d = side * edge;
+  const surveyedKerb = track.edges;
+  let side = sign(kart.d);
+  if (surveyedKerb) {
+    const inside = insideKerbs(track, kart.s, kart.d);
+    if (inside === kart.d) return;
+    side = sign(kart.d - inside);
+    kart.d = inside;
+  } else {
+    const edge = sideAt(track, kart.s, side) - BODY;
+    if (Math.abs(kart.d) <= edge) return;
+    kart.d = side * edge;
+  }
   const into = kart.vd * side;
   if (into <= 0) return;
   const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
-  const surveyedKerb = track.edges;
   kart.vd = -side * Math.min(5, 1 + into * 0.35);
   kart.vs *= 1 - (surveyedKerb ? Math.min(0.28, 0.38 * (into / speed)) : Math.min(0.4, 0.75 * (into / speed)));
   // Along a surveyed kerb, keep the steering that is already turning the kart

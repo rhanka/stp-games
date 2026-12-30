@@ -41,6 +41,7 @@ export function garnierView(station: number, chase: GrandChase, pitch: number, f
 }
 
 export function raceVerticalFov(vertical: number, aspect: number) {
+  if (!(aspect > 0) || !Number.isFinite(aspect)) return vertical;
   return Math.max(vertical, 2 * Math.atan(Math.tan(MIN_HORIZONTAL_FOV / 2) / aspect));
 }
 
@@ -53,8 +54,8 @@ export class GrandChase {
   z = 0;
   yaw = 0;
 
-  follow(track: Track, karts: readonly Kart[], dt: number) {
-    const me = karts[GRAND_PLAYER];
+  follow(track: Track, karts: readonly Kart[], dt: number, playerSeat = GRAND_PLAYER) {
+    const me = karts[playerSeat];
     placeAt(this.player, track, me.s, me.d, me.y);
     placeAt(this.ahead, track, me.s + 5 + me.vs * 0.18, me.d * 0.88);
     const target = Math.atan2(this.player.x - this.ahead.x, this.player.z - this.ahead.z);
@@ -64,8 +65,9 @@ export class GrandChase {
     this.x = this.player.x + CHASE_BACK * backX;
     this.z = this.player.z + CHASE_BACK * backZ;
     let lift = 0;
-    for (const [seat, kart] of karts.entries()) {
-      if (seat === GRAND_PLAYER) continue;
+    for (let seat = 0; seat < karts.length; seat++) {
+      if (seat === playerSeat) continue;
+      const kart = karts[seat];
       placeAt(this.rival, track, kart.s, kart.d, kart.y);
       const dx = this.rival.x - this.player.x, dz = this.rival.z - this.player.z;
       const along = dx * backX + dz * backZ;

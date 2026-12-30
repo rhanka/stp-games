@@ -1,5 +1,5 @@
-import { LANES } from '../../games/degringolade/things';
-import { edgeAt, PAD, placeAt, read, wrap, type Track } from '../../games/degringolade/track';
+import { boxAcross, LANES } from '../../games/degringolade/things';
+import { edgeAt, PAD, placeAt, wrap, type Track } from '../../games/degringolade/track';
 import type { Race } from '../../games/degringolade/state';
 import { hex, Mason, type V } from '../mason';
 import { drawGrandMarkings } from './grandMarkings';
@@ -73,7 +73,7 @@ export function drawGrandPickups(scene: Scene, track: Track, race: Race, eye: nu
     if (!near(s)) return;
     for (const [lane, across] of LANES.entries()) {
       if (race.boxes[row * LANES.length + lane] > race.time) continue;
-      placeAt(position, track, s, across * read(track.half, s), 0.94);
+      placeAt(position, track, s, boxAcross(track, s, across), 0.94);
       scene.push();
       scene.translate(position.x, position.y + 0.11 * Math.sin(time * 3 + lane), position.z);
       scene.rotateY(time * 1.6 + lane);

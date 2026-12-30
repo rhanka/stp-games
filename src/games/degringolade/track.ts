@@ -140,11 +140,17 @@ export function buildTrack(circuit: Circuit): Track {
     fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
     sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
-    pads: circuit.pads.map(([at, across]) => ({ s: place(at), d: across * (half[place(at)] - PAD.half) })),
+    pads: circuit.pads.map(([at, across]) => ({
+      s: place(at), d: across * (circuit.edges
+        ? Math.max(0, (across < 0 ? circuit.edges.left : circuit.edges.right)[place(at)] - PAD.half)
+        : half[place(at)] - PAD.half),
+    })),
     boxes: circuit.boxes.map(place),
     nuts: circuit.nuts.flatMap(([at, from, to]) => Array.from({ length: NUTS_IN_ROW }, (_, i) => {
       const s = (place(at) + i * 6) % length;
-      return { s, d: (from + ((to - from) * i) / (NUTS_IN_ROW - 1)) * (half[s] - 1) };
+      const across = from + ((to - from) * i) / (NUTS_IN_ROW - 1);
+      const width = circuit.edges ? Math.max(0, (across < 0 ? circuit.edges.left : circuit.edges.right)[s] - 1) : half[s] - 1;
+      return { s, d: across * width };
     })),
     danger: circuit.danger === undefined ? Infinity : place(circuit.danger),
   };
@@ -199,7 +205,7 @@ export function edgeAt(track: Track, s: number, side: number): number {
 /** How far from the line a kart can go on this side. */
 export function sideAt(track: Track, s: number, side: number): number {
   const at = wrap(track, s);
-  const edge = edgeAt(track, at, side) + VERGE;
+  const edge = edgeAt(track, at, side) + (track.edges ? 0 : VERGE);
   for (const cut of track.cuts) {
     if (cut.side !== side || !between(at, cut.from, cut.to)) continue;
     const span = (cut.to - cut.from + track.length) % track.length;

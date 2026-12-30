@@ -5,9 +5,9 @@ import { openGrandPack } from '../../../debug/grandPack';
 import { MACHINE_IDS } from '../../games/degringolade/kartMachines';
 import { edgeAt } from '../../games/degringolade/track';
 import { barrierPanels } from './grandBarriers';
-import { loopPosition, positionOn, sectionWidths, selectRadius, type Alignment } from './grandLoop';
+import { assertAlignment, loopPosition, positionOn, sectionWidths, selectRadius, type Alignment } from './grandLoop';
 import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, grandKart, installGrandRace, newGrandRace } from './grandRace';
-import { EDGE_SLOPE, surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
+import { assertClosures, EDGE_SLOPE, resampleCentre, roadClosures, surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
 import { distance, offset, toward } from './plan';
 import { pilotAddresses } from './stream';
 import { readTile, tileKey } from './tile';
@@ -165,4 +165,42 @@ describe('Paris Grand Loop', () => {
       }
     }
   }, 25_000);
+});
+
+it('skips coincident centre samples and rejects a collapsed survey', () => {
+  const stations = resampleCentre([[0, 0], [0, 0], [2, 0], [2, 2], [0, 2]], 8);
+  expect(stations).toHaveLength(8);
+  expect(stations[0].point).toEqual([0, 0]);
+  expect(stations.every(({ point }) => point.every(Number.isFinite))).toBe(true);
+  expect(() => resampleCentre([[0, 0], [0, 0]], 8)).toThrow('too short');
+});
+
+it('keeps seam-spanning and full closures finite, and skips zero spans', () => {
+  const metres = audit.driving.metres as unknown as readonly RoadMetre[];
+  const count = metres.length;
+  const edges = metres.map((row) => row[2]);
+  const all = edges.map((edge) => edge + 1);
+  const full = roadClosures(edges, all, -1);
+  expect(full).toEqual([[0, count, -1, edges[0], edges[0]]]);
+  const seam = roadClosures(edges, edges.map((edge, i) => i < 2 || i > count - 4 ? edge + 1 : edge), -1);
+  expect(seam[0][0]).toBeGreaterThan(seam[0][1]);
+  const almostAll = roadClosures(edges, all.map((edge, i) => i === 20 ? edges[i] : edge), -1);
+  expect(almostAll[0].slice(0, 2)).toEqual([20, 20 + count]);
+  for (const closures of [full, seam, almostAll]) {
+    assertClosures(closures, count);
+    const panels = barrierPanels(metres, closures);
+    expect(panels.length).toBeGreaterThan(0);
+    expect(panels.every(([a, b]) => a.every(Number.isFinite) && b.every(Number.isFinite))).toBe(true);
+  }
+  expect(barrierPanels(metres, [[0, 0, -1, edges[0], edges[0]]])).toEqual([]);
+});
+
+it('rejects missing alignment, zero-radius arcs and coincident survey tangents', () => {
+  const route: Alignment = { id: 'bad', length: 10, alignment: [] };
+  expect(() => assertAlignment(route)).toThrow('Invalid Paris alignment');
+  expect(() => loopPosition(route, 1)).toThrow('Invalid alignment');
+  expect(() => positionOn({ from: 0, length: 1, a: [0, 0], b: [1, 0], arc: { centre: [0, 0], radius: 0, sweep: 1 } }, 0)).toThrow('Invalid alignment arc');
+  const metres = (audit.driving.metres as unknown as readonly RoadMetre[]).map((row, i, rows) =>
+    i === 1 ? [rows[3][0], rows[3][1], ...row.slice(2)] as unknown as RoadMetre : row);
+  expect(() => installGrandRace(metres)).toThrow('Coincident surveyed lap neighbours');
 });

@@ -19,6 +19,57 @@ export type RoadMetre = readonly [x: number, z: number, left: number, right: num
 export type Closure = readonly [from: number, to: number, side: -1 | 1, startKerb: number, endKerb: number];
 export const EDGE_SLOPE = 0.57;
 
+export function assertClosures(closures: readonly Closure[], length: number): void {
+  if (!Array.isArray(closures) || !closures.every((row: Closure) => Array.isArray(row) &&
+      row.length === 5 && row.every(Number.isFinite) &&
+      Number.isInteger(row[0]) && row[0] >= 0 && row[0] < length &&
+      Number.isInteger(row[1]) && row[1] >= 0 && (row[1] < length || row[1] === row[0] + length) &&
+      (row[2] === -1 || row[2] === 1) && row[3] > 0 && row[4] > 0)) {
+    throw new RangeError('Invalid Paris road closures');
+  }
+}
+
+export function closureSpan(from: number, to: number, length: number): number {
+  return to - from === length ? length : ((to - from) % length + length) % length;
+}
+
+export function roadClosures(edges: readonly number[], survey: readonly number[], side: -1 | 1): Closure[] {
+  const length = edges.length;
+  const open = (i: number) => survey[i] - edges[i] > 0.55;
+  const start = survey.findIndex((_, i) => !open(i));
+  if (!length) return [];
+  if (start < 0) return [[0, length, side, edges[0], edges[0]]];
+
+  const closures: Closure[] = [];
+  for (let step = 1, from = -1; step <= length; step++) {
+    const i = (start + step) % length;
+    if (open(i)) {
+      if (from < 0) from = step;
+    } else if (from >= 0) {
+      const a = (start + from - 1) % length;
+      closures.push([a, a === i ? a + length : i, side, survey[a], survey[i]]);
+      from = -1;
+    }
+  }
+  return closures;
+}
+
+export function resampleCentre(centre: readonly Point[], routeLength: number) {
+  const count = centre.length;
+  const gaps = centre.map((point, i) => distance(point, centre[(i + 1) % count]));
+  const total = gaps.reduce((sum, gap) => sum + gap, 0);
+  const length = Math.round(total);
+  if (!(length >= 3)) throw new Error('The surveyed centreline is too short');
+  let at = 0, past = 0;
+  return Array.from({ length }, (_, i) => {
+    const s = i * total / length;
+    while (at < count - 1 && (s > past + gaps[at] || gaps[at] === 0)) past += gaps[at++];
+    const share = gaps[at] > 0 ? (s - past) / gaps[at] : 0;
+    return { racingStation: (at + share) * routeLength / count,
+      point: offset(centre[at], difference(centre[(at + 1) % count], centre[at]), share) };
+  });
+}
+
 /** The greatest periodic profile bounded by both the survey and the taper. */
 function taper(edges: number[]) {
   const count = edges.length;
@@ -51,7 +102,9 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
     return [{ a, b, width, street: ids.get(id), bounds: expand(boundsOf([a, b]), half + 22), shapes }];
   }));
   const lap = segments.filter(({ street }) => street !== undefined);
-  const footprints = tiles.flatMap((tile) => tile.buildings.map(({ rings }) => {
+  if (!lap.length) throw new Error('No surveyed roads match the lap');
+  const footprints = tiles.flatMap((tile) => tile.buildings.flatMap(({ rings }) => {
+    if (!rings.length) return [];
     const world = rings.map((ring) => ring.map((p) => toWorld(tile, p)));
     return { rings: world, bounds: boundsOf(world[0]), nearby: expand(boundsOf(world[0]), 32) };
   }));
@@ -90,6 +143,7 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
     return best;
   }
   const count = Math.round(route.length);
+  if (!(count >= 3) || !Number.isFinite(count)) throw new Error('The surveyed route is too short');
   const poses = Array.from({ length: count }, (_, i) => loopPosition(route, i * route.length / count));
   const sections = poses.map(({ point, way }) => section(point, way));
   const shifts = Float64Array.from(poses, ({ point }, i) => {
@@ -110,20 +164,11 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
     const approach = Math.min(1, ...hairpins.map(({ from, length }) =>
       Math.max(0, from - station, station - from - length) / 30));
     const blend = approach ** 3 * (10 + approach * (-15 + 6 * approach));
-    const shift = Math.max(lo + 1.15, Math.min(hi - 1.15, centred[i] * blend));
+    const shift = hi - lo < 2.3 ? (lo + hi) / 2 : Math.max(lo + 1.15, Math.min(hi - 1.15, centred[i] * blend));
     return offset(point, normal(way), shift);
   });
-  const gaps = centre.map((point, i) => distance(point, centre[(i + 1) % count]));
-  const total = gaps.reduce((sum, gap) => sum + gap, 0);
-  const length = Math.round(total);
-  let at = 0, past = 0;
-  const stations = Array.from({ length }, (_, i) => {
-    const s = i * total / length;
-    while (s > past + gaps[at]) past += gaps[at++];
-    const share = (s - past) / gaps[at];
-    return { racingStation: (at + share) * route.length / count,
-      point: offset(centre[at], difference(centre[(at + 1) % count], centre[at]), share) };
-  });
+  const stations = resampleCentre(centre, route.length);
+  const length = stations.length;
   const points = stations.map(({ point }) => point);
   const surveyed: RoadMetre[] = points.map((p, i) => {
     const way = toward(points[(i + length - 1) % length], points[(i + 1) % length]);
@@ -147,20 +192,7 @@ export function surveyedRoad(tiles: readonly Tile[], route: GrandRoad) {
     const edges = taper(capped.slice());
     // The taper itself can create a cut across the asphalt. Follow the finished
     // edge and carry the rail onto the kerb at both ends.
-    const kerb = (i: number) => surveyed[i][column];
-    const inset = (i: number) => kerb(i) - edges[i];
-    const open = (i: number) => inset(i) > 0.55;
-    const start = surveyed.findIndex((_, i) => !open(i));
-    for (let step = 1, from = -1; step <= length; step++) {
-      const i = (start + step) % length;
-      if (open(i)) {
-        if (from < 0) from = step;
-      } else if (from >= 0) {
-        const a = (start + from - 1) % length;
-        closures.push([a, i, column === 2 ? -1 : 1, kerb(a), kerb(i)]);
-        from = -1;
-      }
-    }
+    closures.push(...roadClosures(edges, surveyed.map((row) => row[column]), column === 2 ? -1 : 1));
     return edges;
   });
   const metres: RoadMetre[] = surveyed.map(([x, z, , , line, station, street], i) =>

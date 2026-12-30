@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { DT } from '../../games/degringolade/maths';
 import { isOver } from '../../games/degringolade/rules';
-import { placeAt } from '../../games/degringolade/track';
-import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
+import { buildTrack, edgeAt, placeAt, sideAt, type Track } from '../../games/degringolade/track';
+import { boxAcross, stepBoxes } from '../../games/degringolade/things';
+import { CHASE_BACK, CHASE_UP, GrandChase, raceVerticalFov } from './grandChase';
 import { GrandContacts } from './grandContacts';
-import { advanceGrandRace, GRAND_PLAYER, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
+import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
 import type { RoadMetre } from './grandRoad';
 
 const metres = audit.driving.metres as unknown as readonly RoadMetre[];
@@ -118,4 +119,95 @@ describe('Grands Boulevards driving', () => {
     camera.follow(track, karts, 2);
     expect(camera.lift).toBeLessThan(0.01);
   });
+});
+
+it('uses the narrow-side kerb for both pickup placement and collection', () => {
+  const left = new Float64Array(track.length).fill(2), right = left.map(() => 9);
+  const asymmetric = buildTrack({
+    ...track.circuit, ramps: [], edges: { left, right },
+    path: { ...track, high: track.high.slice(), half: left.map(() => 5.5) },
+  });
+  expect(sideAt(asymmetric, 60, -1)).toBe(2);
+  expect(sideAt(asymmetric, 60, 1)).toBe(9);
+  expect(asymmetric.nuts[0].d).toBeCloseTo(-0.76);
+  const s = asymmetric.boxes[0];
+  expect(boxAcross(asymmetric, s, -0.8)).toBeCloseTo(-1.2);
+  const race = newGrandRace(1);
+  race.time = 5;
+  race.boxes.fill(Infinity);
+  race.boxes[0] = -9;
+  Object.assign(race.karts[0], { s, d: -1.2 });
+  stepBoxes(race, asymmetric);
+  expect(race.events).toContainEqual(expect.objectContaining({ type: 'box', kart: 0 }));
+});
+
+it('keeps the body inside the surveyed kerb after a lateral contact', () => {
+  const race = newGrandRace(1);
+  race.time = 5;
+  const [a, b] = race.karts;
+  const s = 1564 - GRAND_START;
+  Object.assign(a, { s, d: edgeAt(track, s, 1) - 1.25, vs: 14 });
+  Object.assign(b, { s, d: a.d - 0.2, vs: 14 });
+  const contacts = vi.fn();
+  advanceGrandRace(race, grandDrivers(track, line, 1), null, contacts);
+  expect(contacts).toHaveBeenCalledWith(0, 1);
+  expect(a.d + 1.25).toBeLessThanOrEqual(edgeAt(track, a.s, 1) + 1e-9);
+});
+
+it('uses an explicitly supplied player seat for control, camera and contact cues', () => {
+  const seat = 1;
+  const race = newGrandRace(1, 'normal', 'comete', seat);
+  expect(race.karts[seat].kart).toBe('comete');
+  const control = { pull: 0, held: true, slide: false, use: false };
+  advanceGrandRace(race, () => ({ ...control, held: false }), control, undefined, seat);
+  expect(race.karts[seat].held).toBe(DT);
+  expect(race.karts[GRAND_PLAYER].held).toBe(0);
+  const camera = new GrandChase();
+  camera.follow(track, race.karts, 1, seat);
+  const expected = placeAt({ ...camera.player }, track, race.karts[seat].s, race.karts[seat].d);
+  expect(camera.player).toEqual(expected);
+  const contacts = new GrandContacts();
+  contacts.touch(race, track, 0, seat, true, seat);
+  expect(contacts.buffer[0].player).toBe(true);
+});
+
+it('steers through the middle of a pinch and supports a solo supplied seat', () => {
+  const edge = new Float64Array(track.length).fill(2.05);
+  const pinch: Track = { ...track, bend: edge.map(() => 0), edges: { left: edge, right: edge } };
+  const race = newGrandRace(1);
+  race.time = 2;
+  race.karts.splice(1);
+  Object.assign(race.karts[0], { s: 10, d: 0, vd: 0, vs: 8 });
+  const driver = grandDrivers(pinch, edge.map(() => 0), 1, 'normal', 0);
+  expect(driver(race, pinch, 0).pull).toBe(0);
+});
+
+it('wraps start-boost timing into the same range for negative seeds', () => {
+  const race = newGrandRace(-1);
+  race.time = -0.25;
+  expect(grandDrivers(track, line, -1)(race, track, 0).held).toBe(true);
+});
+
+it('uses the normal vertical FOV for an invalid canvas aspect', () => {
+  for (const aspect of [0, Infinity, NaN]) expect(raceVerticalFov(1, aspect)).toBe(1);
+});
+
+it('survives audio creation failure and closes its context exactly once', () => {
+  const close = vi.fn(async () => {});
+  try {
+    vi.stubGlobal('AudioContext', class { constructor() { throw new Error('no audio'); } });
+    const contacts = new GrandContacts();
+    expect(() => contacts.listen()).not.toThrow();
+    vi.stubGlobal('AudioContext', class {
+      state = 'running';
+      resume = async () => {};
+      close = close;
+    });
+    contacts.listen();
+    contacts.dispose();
+    contacts.dispose();
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -18,8 +18,12 @@ export class GrandContacts {
   readonly buffer: { time: number; gain: number; player: boolean }[] = [];
 
   listen() {
-    this.audio ??= new AudioContext();
-    void this.audio.resume().catch(() => {});
+    try {
+      this.audio ??= new AudioContext();
+      void this.audio.resume().catch(() => {});
+    } catch {
+      // The effect is optional on devices with no available audio context.
+    }
   }
 
   reset() {
@@ -28,7 +32,14 @@ export class GrandContacts {
     this.buffer.length = 0;
   }
 
-  touch(race: Race, track: Track, a: number, b: number, recording: boolean) {
+  dispose() {
+    const audio = this.audio;
+    this.audio = undefined;
+    if (audio && audio.state !== 'closed') void audio.close().catch(() => {});
+    this.reset();
+  }
+
+  touch(race: Race, track: Track, a: number, b: number, recording: boolean, playerSeat = GRAND_PLAYER) {
     const { time, karts } = race;
     const key = a * karts.length + b;
     const last = this.touching.get(key) ?? -Infinity;
@@ -36,9 +47,9 @@ export class GrandContacts {
     if (time - last < 0.12) return;
     const [first, second] = [karts[a], karts[b]];
     const s = (first.s + second.s) / 2, d = (first.d + second.d) / 2;
-    const separation = Math.hypot(karts[GRAND_PLAYER].s - s, karts[GRAND_PLAYER].d - d);
+    const separation = Math.hypot(karts[playerSeat].s - s, karts[playerSeat].d - d);
     if (separation > 55) return;
-    const player = a === GRAND_PLAYER || b === GRAND_PLAYER;
+    const player = a === playerSeat || b === playerSeat;
     placeAt(this.position, track, s, d, (first.y + second.y) / 2 + 0.54);
     const { x, y, z } = this.position;
     const strength = Math.min(1, 0.24 + 0.075 * Math.hypot(first.vs - second.vs, first.vd - second.vd));
