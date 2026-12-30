@@ -19,6 +19,7 @@ export const FOAM = { long: 6, half: 3.4, life: 9 };
 export const ARM = { reach: 13, time: 0.5 };
 /** Boxes of a row, as shares of the half width. */
 export const LANES = [-0.8, -0.4, 0, 0.4, 0.8] as const;
+
 const BACK = { box: 2.2, nut: 9 };
 const OPENING = 0.9;
 
@@ -139,7 +140,7 @@ export function threatTo(race: Race, track: Track, seat: number): Threat | null 
 }
 
 /** Karts against karts, the arm, the piano that one rides. */
-export function stepContacts(race: Race): void {
+export function stepContacts(race: Race, contact?: (a: number, b: number) => void): void {
   const { karts } = race;
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i];
@@ -148,6 +149,7 @@ export function stepContacts(race: Race): void {
       const b = karts[j];
       const [along, across] = [b.s - a.s, b.d - a.d];
       if (Math.abs(along) > 2.6 || Math.abs(across) > 1.9 || Math.abs(a.y - b.y) > 1.2 || under(a, 'nox') || under(b, 'nox')) continue;
+      contact?.(i, j);
       if (under(a, 'bison') && hit(race, j, 'bison')) b.vd += (sign(across) || 1) * 7;
       if (under(b, 'bison') && hit(race, i, 'bison')) a.vd -= (sign(across) || 1) * 7;
       if (a.ride > 0 && hit(race, j, 'piano')) continue;
@@ -197,7 +199,7 @@ function punch(race: Race, seat: number): void {
   }
 }
 
-export function stepBoxes(race: Race, track: Track): void {
+export function stepBoxes(race: Race, track: Track, across?: (track: Track, s: number, lane: number) => number): void {
   const { karts, boxes, nuts, time } = race;
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
@@ -216,7 +218,7 @@ export function stepBoxes(race: Race, track: Track): void {
       const half = read(track.half, s);
       LANES.forEach((lane, i) => {
         const index = row * LANES.length + i;
-        if (boxes[index] > time || Math.abs(kart.d - lane * half) > 1.6) return;
+        if (boxes[index] > time || Math.abs(kart.d - (across?.(track, s, lane) ?? lane * half)) > 1.6) return;
         boxes[index] = time + BACK.box;
         note(race, 'box', seat, undefined, index);
         if (!kart.gadget && kart.opening === 0) kart.opening = OPENING;

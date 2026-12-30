@@ -9,7 +9,7 @@ import { clamp } from './maths';
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
 
 /** `ville` is a drawn road of the tests: testCircuit.ts. It is not in what a player downloads. */
-export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'col' | 'ville';
+export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'col' | 'ville' | 'paris-grand-loop';
 
 /** On its right, a ramp and a hole after it; on its left, the road goes on. */
 export interface Fork {
@@ -33,6 +33,10 @@ export interface Circuit {
   readonly line: number;
   /** A line that is already made, from the finish: for the tests. Else the road is exactly the one of its place in `src/cities`, for its times and traces last as long as it does. */
   readonly path?: Line;
+  /** Optional kerb distance, in metres, for each side of the centreline. */
+  readonly kerb?: (s: number, side: number) => number;
+  /** Optional lateral position for a pickup at a given inset from the kerb. */
+  readonly pickupAcross?: (s: number, across: number, inset: number) => number;
   /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
   readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];
   readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
@@ -52,8 +56,8 @@ export interface Circuit {
    * barriers. Measured with testHands.ts. At the slowest speed only what is above 0 counts; in a tight pack, nothing.
    */
   readonly rivals?: number;
-  /** Where the danger of each lap starts to roll. */
-  readonly danger: number;
+  /** Where the danger of each lap starts to roll, when the circuit has one. */
+  readonly danger?: number;
   /** Where the scenes of the lessons begin, as shares of the lap: on a straight, with the time to read before the bend. */
   readonly lessons?: Readonly<Record<string, number>>;
 }
@@ -78,6 +82,7 @@ export interface Track {
   readonly pads: readonly { readonly s: number; readonly d: number }[];
   readonly boxes: readonly number[];
   readonly nuts: readonly { readonly s: number; readonly d: number }[];
+  /** Metres from the start, or Infinity for a circuit without a danger. */
   readonly danger: number;
 }
 
@@ -125,18 +130,19 @@ export function buildTrack(circuit: Circuit): Track {
     const change = high[next(i)] - value;
     return change < -0.9 ? 0 : change; // the end of a ramp is no slope
   });
+  const pickupAcross = circuit.pickupAcross ?? ((s, across, inset) => across * (half[s] - inset));
   return {
     circuit, length, bend: soften(bend, 4), slope, high, half, x, z, wayX, wayZ,
     fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
     sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
-    pads: circuit.pads.map(([at, across]) => ({ s: place(at), d: across * (half[place(at)] - PAD.half) })),
+    pads: circuit.pads.map(([at, across]) => ({ s: place(at), d: pickupAcross(place(at), across, PAD.half) })),
     boxes: circuit.boxes.map(place),
     nuts: circuit.nuts.flatMap(([at, from, to]) => Array.from({ length: NUTS_IN_ROW }, (_, i) => {
       const s = (place(at) + i * 6) % length;
-      return { s, d: (from + ((to - from) * i) / (NUTS_IN_ROW - 1)) * (half[s] - 1) };
+      return { s, d: pickupAcross(s, from + ((to - from) * i) / (NUTS_IN_ROW - 1), 1) };
     })),
-    danger: place(circuit.danger),
+    danger: circuit.danger === undefined ? Infinity : place(circuit.danger),
   };
 }
 
@@ -184,7 +190,7 @@ export const between = (s: number, from: number, to: number): boolean => (from <
 /** How far from the line a kart can go on this side. */
 export function sideAt(track: Track, s: number, side: number): number {
   const at = wrap(track, s);
-  const edge = read(track.half, at) + VERGE;
+  const edge = track.circuit.kerb?.(at, side) ?? read(track.half, at) + VERGE;
   for (const cut of track.cuts) {
     if (cut.side !== side || !between(at, cut.from, cut.to)) continue;
     const span = (cut.to - cut.from + track.length) % track.length;

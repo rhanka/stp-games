@@ -6,7 +6,8 @@ const sources = import.meta.glob<string>(['../**/*.ts', '../**/*.tsx', '!../**/*
 const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScripts\(|\bfetch\(|XMLHttpRequest|new (Image|Audio|FontFace|EventSource|WebSocket)\b|new URL\([^)]*import\.meta\.url|\?url\b|modulepreload|\?worker\b/;
 /** Runs when the site is built, never in the page. */
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
-const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
+// The standalone city preview has its own HTML entry under debug/.
+const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path) && !path.startsWith('../cities/tiles/'));
 
 it('loads files from the listed places only, from one game that has models, and from no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);

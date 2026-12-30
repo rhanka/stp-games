@@ -78,6 +78,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   for (const { id } of games) expect(packs.get(id), id).toContain(code[shareOf(id, code.length)]);
   for (const path of core) for (const { id } of games) expect('code' in files[path] ? files[path].code : '', `${path} names ${id}`).not.toContain(`/src/games/${id}/`);
   const modulesOf = (paths: Iterable<string>) => [...paths].flatMap((path) => plan(files)[path].moduleIds ?? []);
+  expect(modulesOf(Object.keys(files)).filter((id) => /\/src\/cities\/tiles\/|\/debug\/city-data\//.test(id))).toEqual([]);
   for (const name of ['/src/shell/GameCanvas.tsx', '/src/shell/HowToPlay.tsx', '/src/shell/learning/TimeUp.tsx', '/src/shell/learning/Unlock.tsx', '/src/shell/roundPolicy.ts', '/src/gl/renderer.ts', '/src/core/session.ts']) {
     expect(modulesOf(core).filter((id) => id.endsWith(name)), name).toEqual([]);
     expect(modulesOf(rest).filter((id) => id.endsWith(name)), name).toHaveLength(1);

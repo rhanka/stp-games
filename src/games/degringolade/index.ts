@@ -5,13 +5,13 @@ import { type Words, worded } from '../../core/words';
 import { EVENING, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
-import { box } from './box';
+import { box, drawFlat } from './box';
 import { Garage } from './Garage';
 import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawThumb, drawWarning, placeButtons } from './hud';
+import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawRace, drawThumb, drawWarning, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
@@ -101,7 +101,8 @@ function create(ctx: GameContext): GameInstance {
   others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
   const race = createRace({ circuit: part.circuit.id, level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
   const seat = START;
-  const flat = ctx.prepared === FLAT;
+  const coverPicture = ctx.prepared === FLAT ? drawFlat : undefined;
+  const flat = coverPicture !== undefined;
   const lesson = ctx.prepared === undefined ? undefined : part.circuit.lessons?.[ctx.prepared];
   // A lesson teaches the thumb, with its help, whatever was chosen.
   const conduite = lesson === undefined ? ctx.options.conduite : 'pouce';
@@ -330,7 +331,7 @@ function create(ctx: GameContext): GameInstance {
       }
     },
     render(r) {
-      if (flat) return drawFlat(r, mine.kart, mine.pilot);
+      if (coverPicture) return coverPicture(r, mine.kart, mine.pilot);
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
         LATER.podium!.drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);

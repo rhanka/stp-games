@@ -264,19 +264,44 @@ export class Scene implements Renderer3D {
   }
 
   still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown, translucent = false) {
-    const { batches, camera, look, theme } = this, stills = this.#stills;
+    const { camera, look, theme } = this;
     if (!camera) throw new Error('Call begin before drawing');
-    let batch = stills.get(name);
+    let batch = this.#stills.get(name);
     if (!batch || batch.state !== state || batch.translucent !== translucent) {
       const scene = new Scene({ view: this, theme, reducedMotion: this.reducedMotion, level: this.level });
       scene.begin(camera, look);
       draw(scene);
       if (scene.batches.some(({ translucent, count }) => translucent && count > 0)) throw new Error(`still: ${name} has a translucent shape`);
-      if (batch) this.dropped.push(...batches.splice(batches.indexOf(batch), 1));
-      batch = createBatch('still', translucent, { model: bake(scene.batches), state });
-      stills.set(name, batch);
-      batches.splice(translucent ? batches.length : batches.indexOf(this.#shadows), 0, batch);
+      batch = this.#addStill(name, bake(scene.batches), state, translucent);
     }
+    this.#writeStill(batch);
+  }
+
+  /** Submit geometry that was already baked, using the model as the retained state. */
+  stillModel(name: string, model: Model) {
+    if (!this.camera) throw new Error('Call begin before drawing');
+    const known = this.#stills.get(name);
+    const batch = known && known.state === model && !known.translucent ? known : this.#addStill(name, model, model, false);
+    this.#writeStill(batch);
+  }
+
+  forgetStill(name: string) {
+    const batch = this.#stills.get(name);
+    if (!batch) return;
+    this.#stills.delete(name);
+    this.dropped.push(...this.batches.splice(this.batches.indexOf(batch), 1));
+  }
+
+  #addStill(name: string, model: Model, state: unknown, translucent: boolean) {
+    this.forgetStill(name);
+    const batch = createBatch('still', translucent, { model, state });
+    this.#stills.set(name, batch);
+    const { batches } = this;
+    batches.splice(translucent ? batches.length : batches.indexOf(this.#shadows), 0, batch);
+    return batch;
+  }
+
+  #writeStill(batch: Batch) {
     batch.fixed = this.depth === 0 && batch.count === 0;
     this.write(batch, 0, 0, 0, 1, 1, 1, 0, OPAQUE);
   }

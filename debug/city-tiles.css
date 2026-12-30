@@ -1,0 +1,24 @@
+:root { font: 14px/1.45 system-ui, sans-serif; color: #f6f3ee; background: #293341; color-scheme: dark; }
+body { margin: 0; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100dvh; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+header, footer, aside { position: fixed; background: #171d25ed; border: 1px solid #a0a8b44d; }
+header { top: 12px; left: 12px; padding: 9px 12px; border-radius: 7px; max-width: calc(100vw - 50px); }
+footer { bottom: 12px; left: 12px; padding: 4px 8px; border-radius: 5px; font-size: 12px; }
+h1 { font-size: 18px; font-weight: 690; margin: 0 0 5px; }
+h1 span { margin-left: 5px; color: #d3ccc0; font-size: 13px; font-weight: 550; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; }
+p { margin: 5px 0; color: #e0dfda; font-size: 12px; }
+output { color: #dce6f1; font-size: 12px; }
+select, button { font: inherit; }
+a { color: inherit; }
+aside { top: 117px; right: 12px; max-height: 65dvh; max-width: min(430px, calc(100vw - 50px)); padding: 8px 12px; border-radius: 7px; overflow: auto; }
+summary { font-weight: 650; cursor: pointer; }
+#race-hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+#race-hud > div { position: absolute; display: flex; gap: 18px; right: 20px; top: 18px; padding: 9px 14px;
+  border-radius: 5px; background: #171d25e8; border: 1px solid #a0a8b44d; font-weight: 650; }
+#race-count { position: absolute; top: 34%; width: 100%; text-align: center; font-size: clamp(28px, 5vw, 72px); text-shadow: 0 2px 12px #11151c; }
+#race-pickups:empty { display: none; }
+@media (max-width: 850px) { #race-hud > div { top: auto; bottom: 54px; right: 12px; } }
+ol { margin: 6px 0; padding-left: 24px; }
+li { margin: 2px 0; font-size: 12px; }

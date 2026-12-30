@@ -47,8 +47,20 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
 export const lapOf = (race: Race, { s }: Pick<Kart, 's'>): number => clamp(Math.floor(s / trackOf(race.circuit).length) + 1, 1, race.laps);
 export const isOver = (race: Race): boolean => race.karts.every(({ finish }) => finish !== null);
 
+export type RivalDriver = (race: Race, track: Track, seat: number) => Command;
+
+export interface RaceHooks {
+  rival?: RivalDriver;
+  contact?: (a: number, b: number) => void;
+  roughDepth?: (track: Track, s: number, d: number) => number;
+  speedGoal?: (goal: number, command: Command) => number;
+  wall?: typeof walls;
+  settle?: (race: Race, track: Track) => void;
+  boxAcross?: (track: Track, s: number, lane: number) => number;
+}
+
 /** One step of 1/60 s. `commands` has one entry for each seat; null: the computer drives. */
-export function step(race: Race, commands: readonly (Command | null)[]): void {
+export function step(race: Race, commands: readonly (Command | null)[], hooks?: RaceHooks): void {
   const track = trackOf(race.circuit);
   const { karts, minds } = race;
   race.events.length = 0;
@@ -59,15 +71,18 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   const person = karts.findIndex((kart, seat) => commands[seat] && kart.finish === null);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
-    const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
-    const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
+    const human = kart.finish === null && commands[seat];
+    const driver = !human && hooks?.rival?.(race, track, seat);
+    const command = human || driver || think(race, track, seat);
+    const pace = driver || commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
     if (race.time < 0) wait(kart, command);
-    else drive(race, track, seat, command, pace, before < 0);
+    else drive(race, track, seat, command, pace, before < 0, hooks);
   }
   if (race.time < 0) return;
-  stepContacts(race);
+  stepContacts(race, hooks?.contact);
   stepBodies(race, track);
-  stepBoxes(race, track);
+  hooks?.settle?.(race, track);
+  stepBoxes(race, track, hooks?.boxAcross);
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
@@ -107,7 +122,7 @@ function rank(race: Race): void {
 
 const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall', 'special', 'helped'] as const;
 
-function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean): void {
+function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean, hooks?: RaceHooks): void {
   const kart = race.karts[seat];
   const make = KARTS[kart.kart];
   const level = LEVELS[race.level];
@@ -168,7 +183,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // The push.
   let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
   let push = 21 * make.push * (level.top / 39);
-  const deep = Math.abs(kart.d) - track.half[i] - VERGE;
+  const deep = hooks?.roughDepth?.(track, at, kart.d) ?? Math.abs(kart.d) - track.half[i] - VERGE;
   const rough = deep > 0;
   if (kart.boost > 0) {
     kart.boost = Math.max(0, kart.boost - DT);
@@ -184,6 +199,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // On sand the dry half's loss is shared by `rough`; the wet half's gain is not.
   goal *= soil.pace < 1 ? 1 - (1 - soil.pace) / make.rough : soil.pace;
   if (loose) goal *= 0.4;
+  if (hooks?.speedGoal) goal = hooks.speedGoal(goal, command);
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
   speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
@@ -216,7 +232,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     note(race, 'trick', seat);
   }
   if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
-  walls(race, track, seat);
+  (hooks?.wall ?? walls)(race, track, seat);
   findWay(race, seat);
 }
 

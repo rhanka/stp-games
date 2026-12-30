@@ -6,7 +6,7 @@ import { read, type Track, wrap } from './track';
 /** Seconds that it looks ahead, share of the half road where it leaves the thumb alone, and the most that it takes of the wheel. */
 const HELP = { ahead: 0.6, free: 0.55, most: 0.85 };
 
-export function assist(command: Command, kart: Kart, track: Track): void {
+export function assist(command: Command, kart: Kart, track: Track, width?: (s: number, side: number) => number): void {
   if (kart.air || kart.stun > 0 || kart.wet > 0) return;
   const bend = read(track.bend, wrap(track, kart.s + kart.vs * 0.25));
   if (command.slide && kart.slide === 0 && Math.abs(command.pull) < 10) {
@@ -14,9 +14,9 @@ export function assist(command: Command, kart: Kart, track: Track): void {
     if (command.pull === 0 || command.pull * side > 0) command.pull = side * 40; // never to the side that a light thumb does not ask
   }
   const at = wrap(track, kart.s + kart.vs * HELP.ahead * 0.6);
-  const half = read(track.half, at) - 1;
   // Where it will be across the road if nothing changes.
   const there = kart.d + kart.vd * HELP.ahead + 0.5 * (kart.curve - read(track.bend, at)) * (kart.vs * HELP.ahead) ** 2;
+  const half = width?.(at, there) ?? read(track.half, at) - 1;
   const near = clamp((Math.abs(there) / half - HELP.free) / (1.15 - HELP.free), 0, 1);
   const share = near * HELP.most;
   if (kart.slide !== 0) {

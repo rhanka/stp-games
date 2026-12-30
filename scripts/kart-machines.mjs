@@ -431,7 +431,8 @@ async function captureWorkshop(browser, base) {
 const only = process.env.KART_ONLY;
 const useWorkshop = only !== 'choice' && only !== 'slide' && (studioOnly || scoutOnly || filmOnly);
 const server = useWorkshop
-  ? await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'native' })
+  ? await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'native',
+    cacheDir: 'tmp/.kart-machines-work/vite', server: { port: 0, strictPort: false } })
   : await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
