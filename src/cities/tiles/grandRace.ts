@@ -209,21 +209,42 @@ function kerbImpact(race: Race, track: Track, seat: number): void {
   if (into > 9) kart.slide = kart.charge = 0;
 }
 
+function settleKerbs(kart: Kart, track: Track, prior: Pick<Kart, 's' | 'd'>): void {
+  const low = prior.d - MAX_LATERAL_STEP, high = prior.d + MAX_LATERAL_STEP;
+  const across = clamp(kart.d, low, high);
+  kart.d = insideKerbs(track, kart.s, across);
+  if (kart.d >= low && kart.d <= high) return;
+
+  // A narrowing kerb can make the full forward step require too much lateral movement.
+  // Shorten the forward step until there is room for both the kart and its lateral limit.
+  const ahead = kart.s - prior.s;
+  let fits = 0, overshoots = 1;
+  for (let i = 0; i < 16; i++) {
+    const share = (fits + overshoots) / 2;
+    const d = insideKerbs(track, prior.s + ahead * share, across);
+    if (d >= low && d <= high) fits = share;
+    else overshoots = share;
+  }
+  kart.s = prior.s + ahead * fits;
+  kart.d = insideKerbs(track, kart.s, across);
+  kart.vs *= fits;
+}
+
 export function advanceGrandRace(race: Race, driver: RivalDriver, human: Command | null, contact?: (a: number, b: number) => void, playerSeat = GRAND_PLAYER) {
   const commands: (Command | null)[] = [];
   if (human) commands[playerSeat] = human;
-  const lateral = race.karts.map(({ d }) => d);
+  const before = race.karts.map(({ s, d }) => ({ s, d }));
   step(race, commands, {
     rival: driver, contact, roughDepth: kerbRoughDepth, wall: kerbImpact, boxAcross,
     speedGoal: (goal, command) => command.brake ? goal * (1 - clamp(command.brake, 0, 1)) : goal,
     settle: (race, track) => {
       for (const [seat, kart] of race.karts.entries()) {
-        const prior = lateral[seat];
-        // A recovery may relocate the kart. Other impulses still obey the step limit.
-        const across = Math.abs(kart.d - prior) > MAX_LATERAL_STEP &&
-          !race.events.some(({ type, kart }) => type === 'back' && kart === seat)
-          ? clamp(kart.d, prior - MAX_LATERAL_STEP, prior + MAX_LATERAL_STEP) : kart.d;
-        kart.d = insideKerbs(track, kart.s, across);
+        const prior = before[seat];
+        if (race.events.some(({ type, kart }) => type === 'back' && kart === seat)) {
+          kart.d = insideKerbs(track, kart.s, kart.d);
+          continue;
+        }
+        settleKerbs(kart, track, prior);
       }
     },
   });
