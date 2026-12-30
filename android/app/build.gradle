@@ -1,0 +1,99 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application'
+}
+
+// One project, three apps: android/games.json is the one data file. scripts/android-games.mjs
+// validates it and writes the resources of each game into app/generated/<id>/res; this file wires
+// them into one product flavor per game. Run `node scripts/android-games.mjs check res` first.
+def gamesFile = rootProject.file('games.json')
+if (!gamesFile.isFile()) {
+    throw new GradleException("Missing ${gamesFile}: the one data file of the apps")
+}
+def data = new JsonSlurper().parse(gamesFile)
+if (!(data?.games instanceof List) || data.games.isEmpty()) {
+    throw new GradleException("No games in ${gamesFile}")
+}
+// The host of the site, for the intent filter that opens the app on its links.
+def siteHost = new URL(data.site.toString()).host
+
+def packageJsonFile = rootProject.file('../package.json')
+if (!packageJsonFile.isFile()) {
+    throw new GradleException("Missing package.json at ${packageJsonFile}")
+}
+def packageJson = new JsonSlurper().parse(packageJsonFile)
+def pkgVersion = packageJson?.version?.toString()?.trim()
+if (!pkgVersion || !(pkgVersion ==~ /^\d+\.\d+\.\d+$/)) {
+    throw new GradleException("Invalid version in ${packageJsonFile}: '${pkgVersion}' (expected major.minor.patch)")
+}
+
+def versionParts = pkgVersion.tokenize('.')
+long major = versionParts[0].toLong()
+long minor = versionParts[1].toLong()
+long patch = versionParts[2].toLong()
+
+if (major >= 2100L) {
+    throw new GradleException("Major version ${major} must be < 2100 for versionCode formula")
+}
+if (minor >= 100L) {
+    throw new GradleException("Minor version ${minor} must be < 100 for versionCode formula")
+}
+if (patch >= 10_000L) {
+    throw new GradleException("Patch version ${patch} must be < 10000 for versionCode formula")
+}
+
+long computedVersionCode = major * 1_000_000L + minor * 10_000L + patch
+if (computedVersionCode <= 0L || computedVersionCode >= 2_100_000_000L) {
+    throw new GradleException("Computed versionCode ${computedVersionCode} must be between 1 and 2099999999")
+}
+
+android {
+    namespace = 'ca.senttech.games'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 36
+        versionCode = computedVersionCode.toInteger()
+        versionName = pkgVersion
+    }
+
+    flavorDimensions += 'game'
+    productFlavors {
+        data.games.each { game ->
+            create(game.id) {
+                dimension 'game'
+                applicationId = game.package
+                manifestPlaceholders = [startUrl: game.start, siteHost: siteHost]
+            }
+        }
+    }
+
+    // The resources that scripts/android-games.mjs generated for each game: its names in both
+    // languages and its colours. A flavor's resources override the ones of main.
+    data.games.each { game ->
+        def generated = file("generated/${game.id}/res")
+        if (!generated.isDirectory()) {
+            throw new GradleException("No generated resources for '${game.id}': run node scripts/android-games.mjs res first")
+        }
+        sourceSets.maybeCreate(game.id).res.srcDir(generated)
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = false
+            proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'))
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
