@@ -1,12 +1,12 @@
 // Turns what happens in a round into sound: its music, its pauses and its end.
 import { effect } from '@preact/signals';
-import type { WorldId } from '../../audio/door';
 import type { GameInstance } from '../../core/contract';
+import type { MusicId } from '../../core/look';
 import type { Session } from '../../core/session';
 import type { Sound } from './sound';
 
 /** Follows every round of the session, from its start to its end, each with the music of its place. Returns the end of it all. */
-export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: (game: GameInstance) => WorldId | undefined, sound: Sound): () => void {
+export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: (game: GameInstance) => MusicId | undefined, sound: Sound): () => void {
   let current: GameInstance | null = null;
   let paused = false;
 

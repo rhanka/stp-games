@@ -1,6 +1,10 @@
 // What the shell shows of a game around its own code. Each game says it in src/games/<id>/look.ts: only the build reads that file.
+import type { RecordedId } from '../audio/recorded-ids';
 import type { WorldId } from '../audio/worlds';
 import type { Age } from './ages';
+
+/** The music of a round: a score world, or a recorded loop of `src/audio/recorded.ts`. */
+export type MusicId = WorldId | RecordedId;
 
 /** Every field is optional, and so is the file. */
 export interface GameLook {
@@ -28,9 +32,12 @@ export interface GameLook {
   /** Who stands for the three levels: a pawn, a knight and a king, or without it the three pawns of the house. */
   characters?: 'men';
   /** Its music. Without it, and without `effects`, the game is silent, and shows no button for the sound. */
-  music?: WorldId;
+  music?: MusicId;
   /** It has no music and makes sounds of its own with `ctx.sound`: they are heard, and the button for the sound is there. */
   effects?: true;
   /** The places of the game that have a music of their own, by the name that a round gives to its place. */
-  musicAt?: Readonly<Record<string, WorldId>>;
+  musicAt?: Readonly<Record<string, MusicId>>;
+  /** The places' own music (`musicAt`) is heard from this band of age up, in the order of `AGES`; the younger
+   *  bands keep `music`. Without a chosen age, `musicAt` is heard. Without this field, every age hears `musicAt`. */
+  musicFrom?: Age;
 }

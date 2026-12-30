@@ -3,45 +3,22 @@ import { frequencyOf } from '@sentropic/sound/notes';
 import { RATE } from '@sentropic/sound/synthesis';
 import type { PitchedEffect } from '../core/contract';
 import { connectGuitarAmp, guitarVibrato } from './guitar-amp';
+import type { createSampleBank } from './pitched-samples';
 
 const VOICES = {
   'piano-note': {
-    directory: 'headroom',
-    rich: [42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 75, 78, 81, 84, 87],
-    light: [42, 48, 54, 60, 66, 72, 78, 84],
     wave: INSTRUMENTS.piano, pitch: 64, fallbackLevel: 0.27, level: 0.43, release: 0.24,
   },
   'guitar-note': {
-    directory: 'guitarset',
-    rich: [45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72],
-    light: [45, 49, 53, 57, 61, 65, 69, 72],
     wave: INSTRUMENTS.pluck, pitch: 55, fallbackLevel: 0.26, level: 0.41, release: 0.17,
   },
   'electric-guitar-note': {
-    directory: 'geoffs-guitar-di',
-    rich: [40, 41, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 72],
-    light: [40, 44, 49, 52, 56, 60, 64, 68, 72],
     wave: INSTRUMENTS.pluck, pitch: 55, fallbackLevel: 0.45, level: 0.6, release: 0.15,
   },
 } as const;
 const FADE = 0.035;
 const POLYPHONY = 8;
-const DOWNLOAD_BATCH = 4;
 const SUSTAIN_DECAY = 1.2;
-
-type SampleDevice = Pick<Navigator, 'hardwareConcurrency'> & {
-  deviceMemory?: number;
-  connection?: { saveData?: boolean; effectiveType?: string; type?: string };
-};
-
-function sampleTier(device?: SampleDevice) {
-  const network = device?.connection;
-  if ((device?.hardwareConcurrency ?? 0) <= 4 || (device?.deviceMemory ?? 0) <= 4
-    || network?.effectiveType !== '4g' || network.saveData !== false) return 'light';
-  const desktopPointer = globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
-  return network.type === 'wifi' || network.type === 'ethernet' || desktopPointer ? 'rich' : 'light';
-}
-type SampleTier = ReturnType<typeof sampleTier>;
 
 function pluckLoop(context: BaseAudioContext, sample: AudioBuffer, root: number) {
   const { sampleRate: rate, duration } = sample;
@@ -97,14 +74,11 @@ function createRoom(context: BaseAudioContext) {
 }
 
 export function createPitchedEffects(context: BaseAudioContext, connectEffect: (source: AudioNode) => () => void) {
-  const samplePath = (tier: SampleTier, directory: string, root: number) =>
-    `instrument-samples/${directory}/${tier}/${root}.${tier === 'rich' ? 'flac' : 'mp3'}`;
   const fallback = new Map<PitchedEffect, AudioBuffer>();
-  const samples = new Map<string, AudioBuffer>();
   const loading = new Map<PitchedEffect, Promise<void>>();
   const pluckLoops = new WeakMap<AudioBuffer, ReturnType<typeof pluckLoop>>();
   const voices = new Map<AudioBufferSourceNode, { gain: GainNode; time: number; released: boolean }>();
-  let bank: { controller: AbortController; tier: SampleTier } | undefined;
+  let bank: { controller: AbortController; samples?: ReturnType<typeof createSampleBank> } | undefined;
   let output: GainNode | undefined;
   let room: ConvolverNode | undefined;
   let electric: { input: GainNode; output: GainNode } | undefined;
@@ -134,34 +108,18 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
     return output;
   };
 
-  const download = async (path: string, signal: AbortSignal) => {
-    if (samples.has(path)) return;
-    try {
-      const response = await fetch(new URL(path, document.baseURI), { signal });
-      if (!response.ok) throw new Error(`Sample unavailable: ${response.status}`);
-      const data = await response.arrayBuffer();
-      if (signal.aborted) return;
-      const buffer = await context.decodeAudioData(data);
-      if (!signal.aborted) samples.set(path, buffer);
-    } catch {
-      // Offline, missing or undecodable: the synthesizer plays while the round goes on.
-    }
-  };
-
-  const downloadBank = async (effect: PitchedEffect, tier: SampleTier, signal: AbortSignal) => {
-    const instrument = VOICES[effect];
-    const roots: readonly number[] = instrument[tier];
-    for (let i = 0; i < roots.length && !signal.aborted; i += DOWNLOAD_BATCH) {
-      await Promise.all(roots.slice(i, i + DOWNLOAD_BATCH).map((root) => download(samplePath(tier, instrument.directory, root), signal)));
-    }
-  };
-
   const prepare = (effect: PitchedEffect) => {
     const pending = loading.get(effect);
     if (pending) return pending;
-    const { controller, tier } = (bank ??= { controller: new AbortController(), tier: sampleTier(globalThis.navigator) });
-    const { signal } = controller;
-    const request = downloadBank(effect, tier, signal).finally(() => {
+    const current = (bank ??= { controller: new AbortController() });
+    const { signal } = current.controller;
+    const request = import('./pitched-samples').then(({ createSampleBank }) => {
+      if (signal.aborted) return;
+      const samples = (current.samples ??= createSampleBank(context, signal));
+      return samples.prepare(effect);
+    }).catch(() => {
+      // The synthesized instrument is available even if the sample loader is offline.
+    }).finally(() => {
       if (!signal.aborted) loading.delete(effect);
     });
     loading.set(effect, request);
@@ -217,7 +175,6 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       bank?.controller.abort();
       bank = undefined;
       loading.clear();
-      samples.clear();
       fallback.clear();
       // A plain fade may still ring through these outputs: leave them wired until it is done, in case the page is left in the same turn.
       const retired = takeOutputs();
@@ -236,12 +193,9 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
     strike(effect: PitchedEffect, pitch: number, after: number, sustain = false): (() => void) | undefined {
       if (!Number.isFinite(pitch) || muted) return;
       const instrument = VOICES[effect];
-      const tier = bank?.tier ?? 'light';
       const note = Math.min(91, Math.max(36, Math.round(pitch)));
-      const roots: readonly number[] = instrument[tier];
-      const nearest = roots.reduce((best, root) => Math.abs(root - note) < Math.abs(best - note) ? root : best);
-      const sample = samples.get(samplePath(tier, instrument.directory, nearest));
-      let buffer = sample ?? fallback.get(effect);
+      const sample = bank?.samples?.nearest(effect, note);
+      let buffer = sample?.buffer ?? fallback.get(effect);
       if (!buffer) {
         const data = instrument.wave.make(instrument.pitch);
         buffer = context.createBuffer(1, data.length, RATE);
@@ -260,7 +214,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       const gain = context.createGain();
       const time = context.currentTime + Math.max(0, after);
       const voice = { gain, time, released: false };
-      const root = sample ? nearest : instrument.pitch;
+      const root = sample?.root ?? instrument.pitch;
       if (sustain && effect === 'guitar-note' && !pluckLoops.has(buffer)) {
         pluckLoops.set(buffer, pluckLoop(context, buffer, root));
       }
