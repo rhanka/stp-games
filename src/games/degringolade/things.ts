@@ -4,7 +4,7 @@ import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
 import { isCovered, isReady, nextOf, under } from './powers';
-import { edgeAt, groundAt, read, sideAt, type Track, wrap } from './track';
+import { groundAt, read, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
 /** kg, radius, share of the speed given back by a side, seconds of life. */
@@ -19,11 +19,6 @@ export const FOAM = { long: 6, half: 3.4, life: 9 };
 export const ARM = { reach: 13, time: 0.5 };
 /** Boxes of a row, as shares of the half width. */
 export const LANES = [-0.8, -0.4, 0, 0.4, 0.8] as const;
-/** Draw and collect a box in the same lane, with room for it to spin inside the kerb. */
-export function boxAcross(track: Track, s: number, lane: number) {
-  const width = edgeAt(track, s, lane);
-  return track.edges ? Math.sign(lane) * Math.min(Math.abs(lane) * width, Math.max(0, width - 0.8)) : lane * width;
-}
 
 const BACK = { box: 2.2, nut: 9 };
 const OPENING = 0.9;
@@ -204,7 +199,7 @@ function punch(race: Race, seat: number): void {
   }
 }
 
-export function stepBoxes(race: Race, track: Track): void {
+export function stepBoxes(race: Race, track: Track, across?: (track: Track, s: number, lane: number) => number): void {
   const { karts, boxes, nuts, time } = race;
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
@@ -220,9 +215,10 @@ export function stepBoxes(race: Race, track: Track): void {
     track.boxes.forEach((s, row) => {
       const past = wrap(track, at - s);
       if (past > step) return;
+      const half = read(track.half, s);
       LANES.forEach((lane, i) => {
         const index = row * LANES.length + i;
-        if (boxes[index] > time || Math.abs(kart.d - boxAcross(track, s, lane)) > 1.6) return;
+        if (boxes[index] > time || Math.abs(kart.d - (across?.(track, s, lane) ?? lane * half)) > 1.6) return;
         boxes[index] = time + BACK.box;
         note(race, 'box', seat, undefined, index);
         if (!kart.gadget && kart.opening === 0) kart.opening = OPENING;

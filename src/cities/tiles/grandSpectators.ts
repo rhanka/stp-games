@@ -1,12 +1,13 @@
 import type { Color } from '../../gl/types';
 import { bake } from '../../gl3d/bake';
 import { lathe } from '../../gl3d/shapes';
-import { placeAt, edgeAt, type Track } from '../../games/degringolade/track';
+import { placeAt, type Track } from '../../games/degringolade/track';
 import { chance, hex, Mason, pick, type V } from '../mason';
 import type { Theme } from '../theme';
 import { closureSpan, type Closure, type RoadMetre } from './grandRoad';
 import { barrierPanels, drawGrandBarriers } from './grandBarriers';
 import { GRAND_START } from './grandRace';
+import { edgeAt } from './grandKerbs';
 import type { Point } from './grid';
 import { Scene, type SceneInit } from '../../gl3d/scene';
 import { wholeCell } from './model';

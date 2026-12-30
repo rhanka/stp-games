@@ -1,9 +1,10 @@
 import { assist } from '../../games/degringolade/assist';
 import { addCircuit, trackOf } from '../../games/degringolade/circuits';
-import { clamp, createDice, roll } from '../../games/degringolade/maths';
-import { createRace, kerbRoughDepth, step, type RivalDriver } from '../../games/degringolade/rules';
-import { KARTS, LEVELS, PILOTS, TURN, type Command, type Kart, type KartId, type Level, type Race } from '../../games/degringolade/state';
-import { edgeAt, read, type Track } from '../../games/degringolade/track';
+import { clamp, createDice, roll, sign } from '../../games/degringolade/maths';
+import { createRace, step, type RivalDriver } from '../../games/degringolade/rules';
+import { KARTS, LEVELS, note, PILOTS, TURN, type Command, type Kart, type KartId, type Level, type Race } from '../../games/degringolade/state';
+import { read, type Track } from '../../games/degringolade/track';
+import { boxAcross, edgeAt, insideKerbs, kerbRoughDepth, surveyedKerbs } from './grandKerbs';
 import type { RoadMetre } from './grandRoad';
 import { ASPHALT } from './streets';
 
@@ -46,7 +47,7 @@ export function installGrandRace(metres: readonly RoadMetre[]) {
     return [dx / span, dz / span];
   });
   addCircuit({
-    id: GRAND_ID, knots: [], line: 0, edges: { left, right },
+    id: GRAND_ID, knots: [], line: 0, ...surveyedKerbs(left, right),
     path: { length, x, z, high: new Float64Array(length).fill(ASPHALT),
       half: left.map((l, i) => (l + right[i]) / 2),
       wayX: Float64Array.from(tangents, ([dx]) => dx), wayZ: Float64Array.from(tangents, ([, dz]) => dz) },
@@ -67,13 +68,16 @@ export function newGrandRace(seed: number, level: GrandLevel = 'normal', machine
   const swap = GRAND_SEATS.findIndex(({ kart }) => kart === machine);
   const karts = GRAND_SEATS.map((seat, i) => i === playerSeat ? { ...seat, kart: machine }
     : i === swap ? { ...seat, kart: original.kart } : seat);
-  return createRace({ circuit: GRAND_ID, level: level === 'easy' ? 'nuit' : level, seed, laps: 3, karts });
+  const race = createRace({ circuit: GRAND_ID, level: level === 'easy' ? 'nuit' : level, seed, laps: 3, karts });
+  const track = trackOf(GRAND_ID);
+  for (const kart of race.karts) kart.d = insideKerbs(track, kart.s, kart.d);
+  return race;
 }
 
 export function assistGrand(command: Command, kart: Kart, track: Track, level: GrandLevel = 'normal'): void {
   if (level === 'fou') return;
   const pull = command.pull;
-  assist(command, kart, track);
+  assist(command, kart, track, (s, side) => Math.max(0.1, edgeAt(track, s, side) - 1));
   // Keep the nudge gentle enough that turning in early still matters on surveyed streets.
   if (!command.slide && level === 'normal') command.pull = Math.round(pull + (command.pull - pull) * 0.18);
 }
@@ -183,8 +187,44 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
   };
 }
 
+const MAX_LATERAL_STEP = 0.59;
+
+function kerbImpact(race: Race, track: Track, seat: number): void {
+  const kart = race.karts[seat];
+  const inside = insideKerbs(track, kart.s, kart.d);
+  if (inside === kart.d) return;
+  const side = sign(kart.d - inside);
+  kart.d = inside;
+  const into = kart.vd * side;
+  if (into <= 0) return;
+  const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
+  kart.vd = -side * Math.min(5, 1 + into * 0.35);
+  kart.vs *= 1 - Math.min(0.28, 0.38 * (into / speed));
+  // Along a surveyed kerb, keep the steering that is already turning the kart
+  // back onto the street. Resetting it during the slide causes a second impact.
+  if (kart.curve * side > 0) kart.curve = 0;
+  if (into < 3) return;
+  if (kart.wall === 0) note(race, 'wall', seat, undefined, into);
+  kart.wall = 0.35;
+  if (into > 9) kart.slide = kart.charge = 0;
+}
+
 export function advanceGrandRace(race: Race, driver: RivalDriver, human: Command | null, contact?: (a: number, b: number) => void, playerSeat = GRAND_PLAYER) {
   const commands: (Command | null)[] = [];
   if (human) commands[playerSeat] = human;
-  step(race, commands, driver, contact);
+  const lateral = race.karts.map(({ d }) => d);
+  step(race, commands, {
+    rival: driver, contact, roughDepth: kerbRoughDepth, wall: kerbImpact, boxAcross,
+    speedGoal: (goal, command) => command.brake ? goal * (1 - clamp(command.brake, 0, 1)) : goal,
+    settle: (race, track) => {
+      for (const [seat, kart] of race.karts.entries()) {
+        const prior = lateral[seat];
+        // A recovery may relocate the kart. Other impulses still obey the step limit.
+        const across = Math.abs(kart.d - prior) > MAX_LATERAL_STEP &&
+          !race.events.some(({ type, kart }) => type === 'back' && kart === seat)
+          ? clamp(kart.d, prior - MAX_LATERAL_STEP, prior + MAX_LATERAL_STEP) : kart.d;
+        kart.d = insideKerbs(track, kart.s, across);
+      }
+    },
+  });
 }

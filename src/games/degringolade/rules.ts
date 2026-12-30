@@ -23,20 +23,11 @@ export interface RaceInit {
 
 /** Metres between two karts of the grid. */
 const GRID = 4.4;
-const MAX_LATERAL_STEP = 0.59;
 export const FALL = GRAVITY;
 /** m/s² that hold a kart on a road that goes away under it. */
 const STICK = 18;
 /** Seconds of a figure in the air. */
 const FIGURE = 0.42;
-/** Half of a kart and a little more: its wheels touch the barrier, and never go into it. In metres. */
-const BODY = 1.25;
-const KERB_ROUGH_OFFSET = BODY + 0.2;
-
-/** How far a kart overlaps either rough strip on a surveyed road. Positive means rough ground. */
-export function kerbRoughDepth(track: Track, s: number, d: number): number {
-  return Math.max(KERB_ROUGH_OFFSET - sideAt(track, s, -1) - d, d - sideAt(track, s, 1) + KERB_ROUGH_OFFSET);
-}
 
 export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceInit): Race {
   const track = trackOf(circuit);
@@ -44,8 +35,7 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
   return {
     circuit, level, laps, time: -COUNT, dice,
     karts: karts.map((who, i): Kart => ({
-      ...who, s: -5 - i * GRID, d: track.edges
-        ? insideKerbs(track, -5 - i * GRID, i % 2 ? 2.6 : -2.6) : i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
+      ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
       boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, wet: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
       rank: i, lapsDone: 0, finish: null, fast: 0, hits: 0, passed: 0,
     })),
@@ -59,11 +49,20 @@ export const isOver = (race: Race): boolean => race.karts.every(({ finish }) => 
 
 export type RivalDriver = (race: Race, track: Track, seat: number) => Command;
 
+export interface RaceHooks {
+  rival?: RivalDriver;
+  contact?: (a: number, b: number) => void;
+  roughDepth?: (track: Track, s: number, d: number) => number;
+  speedGoal?: (goal: number, command: Command) => number;
+  wall?: typeof walls;
+  settle?: (race: Race, track: Track) => void;
+  boxAcross?: (track: Track, s: number, lane: number) => number;
+}
+
 /** One step of 1/60 s. `commands` has one entry for each seat; null: the computer drives. */
-export function step(race: Race, commands: readonly (Command | null)[], rival?: RivalDriver, contact?: (a: number, b: number) => void): void {
+export function step(race: Race, commands: readonly (Command | null)[], hooks?: RaceHooks): void {
   const track = trackOf(race.circuit);
   const { karts, minds } = race;
-  const lateral = track.edges && karts.map(({ d }) => d);
   race.events.length = 0;
   const before = race.time;
   race.time += DT;
@@ -73,26 +72,17 @@ export function step(race: Race, commands: readonly (Command | null)[], rival?: 
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
     const human = kart.finish === null && commands[seat];
-    const driver = !human && rival?.(race, track, seat);
+    const driver = !human && hooks?.rival?.(race, track, seat);
     const command = human || driver || think(race, track, seat);
     const pace = driver || commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
     if (race.time < 0) wait(kart, command);
-    else drive(race, track, seat, command, pace, before < 0);
+    else drive(race, track, seat, command, pace, before < 0, hooks);
   }
   if (race.time < 0) return;
-  stepContacts(race, contact);
+  stepContacts(race, hooks?.contact);
   stepBodies(race, track);
-  if (lateral) {
-    for (let seat = 0; seat < karts.length; seat++) {
-      const kart = karts[seat], prior = lateral[seat];
-      // A recovery may relocate the kart. Other impulses still obey the step limit.
-      const across = Math.abs(kart.d - prior) > MAX_LATERAL_STEP &&
-        !race.events.some(({ type, kart }) => type === 'back' && kart === seat)
-        ? clamp(kart.d, prior - MAX_LATERAL_STEP, prior + MAX_LATERAL_STEP) : kart.d;
-      kart.d = insideKerbs(track, kart.s, across);
-    }
-  }
-  stepBoxes(race, track);
+  hooks?.settle?.(race, track);
+  stepBoxes(race, track, hooks?.boxAcross);
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
@@ -132,7 +122,7 @@ function rank(race: Race): void {
 
 const TIMERS = ['stun', 'safe', 'slip', 'shield', 'arm', 'ride', 'wall', 'special', 'helped'] as const;
 
-function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean): void {
+function drive(race: Race, track: Track, seat: number, command: Command, pace: number, starts: boolean, hooks?: RaceHooks): void {
   const kart = race.karts[seat];
   const make = KARTS[kart.kart];
   const level = LEVELS[race.level];
@@ -193,10 +183,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // The push.
   let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
   let push = 21 * make.push * (level.top / 39);
-  // On a surveyed street, a wheel reaching the raised kerb is already on rough ground.
-  const deep = track.edges
-    ? kerbRoughDepth(track, at, kart.d)
-    : Math.abs(kart.d) - track.half[i] - VERGE;
+  const deep = hooks?.roughDepth?.(track, at, kart.d) ?? Math.abs(kart.d) - track.half[i] - VERGE;
   const rough = deep > 0;
   if (kart.boost > 0) {
     kart.boost = Math.max(0, kart.boost - DT);
@@ -212,7 +199,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // On sand the dry half's loss is shared by `rough`; the wet half's gain is not.
   goal *= soil.pace < 1 ? 1 - (1 - soil.pace) / make.rough : soil.pace;
   if (loose) goal *= 0.4;
-  if (track.edges && command.brake) goal *= 1 - clamp(command.brake, 0, 1);
+  if (hooks?.speedGoal) goal = hooks.speedGoal(goal, command);
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
   speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
@@ -245,7 +232,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     note(race, 'trick', seat);
   }
   if (kart.trick !== 0) kart.turned = Math.min(1, kart.turned + DT / FIGURE);
-  walls(race, track, seat);
+  (hooks?.wall ?? walls)(race, track, seat);
   findWay(race, seat);
 }
 
@@ -363,33 +350,21 @@ function pads(race: Race, track: Track, seat: number, ahead: number): void {
   }
 }
 
-function insideKerbs(track: Track, s: number, d: number) {
-  const low = BODY - sideAt(track, s, -1), high = sideAt(track, s, 1) - BODY;
-  return low <= high ? clamp(d, low, high) : (low + high) / 2;
-}
 /** The barrier gives back a part of the speed across and takes some of the rest, all the more as one runs into it. */
+/** Half of a kart and a little more: its wheels touch the barrier, and never go into it. In metres. */
+const BODY = 1.25;
 function walls(race: Race, track: Track, seat: number): void {
   const kart = race.karts[seat];
-  const surveyedKerb = track.edges;
-  let side = sign(kart.d);
-  if (surveyedKerb) {
-    const inside = insideKerbs(track, kart.s, kart.d);
-    if (inside === kart.d) return;
-    side = sign(kart.d - inside);
-    kart.d = inside;
-  } else {
-    const edge = sideAt(track, kart.s, side) - BODY;
-    if (Math.abs(kart.d) <= edge) return;
-    kart.d = side * edge;
-  }
+  const side = sign(kart.d);
+  const edge = sideAt(track, kart.s, side) - BODY;
+  if (Math.abs(kart.d) <= edge) return;
+  kart.d = side * edge;
   const into = kart.vd * side;
   if (into <= 0) return;
   const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
   kart.vd = -side * Math.min(5, 1 + into * 0.35);
-  kart.vs *= 1 - (surveyedKerb ? Math.min(0.28, 0.38 * (into / speed)) : Math.min(0.4, 0.75 * (into / speed)));
-  // Along a surveyed kerb, keep the steering that is already turning the kart
-  // back onto the street. Resetting it during the slide causes a second impact.
-  if (!surveyedKerb || kart.curve * side > 0) kart.curve = 0;
+  kart.vs *= 1 - Math.min(0.4, 0.75 * (into / speed));
+  kart.curve = 0;
   if (into < 3) return;
   if (kart.wall === 0) note(race, 'wall', seat, undefined, into);
   kart.wall = 0.35;

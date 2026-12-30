@@ -1,6 +1,7 @@
-import { edgeAt, placeAt, type Track } from '../../games/degringolade/track';
+import { placeAt, type Track } from '../../games/degringolade/track';
 import { hex, type Mason, type V } from '../mason';
 import { widthOf, write } from '../letters';
+import { edgeAt } from './grandKerbs';
 import type { RoadMetre } from './grandRoad';
 
 const UP: V = [0, 1, 0];

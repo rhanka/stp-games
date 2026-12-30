@@ -1,9 +1,10 @@
-import { boxAcross, LANES } from '../../games/degringolade/things';
-import { edgeAt, PAD, placeAt, wrap, type Track } from '../../games/degringolade/track';
+import { LANES } from '../../games/degringolade/things';
+import { PAD, placeAt, wrap, type Track } from '../../games/degringolade/track';
 import type { Race } from '../../games/degringolade/state';
 import { hex, Mason, type V } from '../mason';
 import { drawGrandMarkings } from './grandMarkings';
 import { GRAND_START } from './grandRace';
+import { boxAcross, edgeAt } from './grandKerbs';
 import type { RoadMetre } from './grandRoad';
 import type { Scene } from '../../gl3d/scene';
 import { ASPHALT } from './streets';

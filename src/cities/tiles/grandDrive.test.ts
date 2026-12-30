@@ -3,10 +3,11 @@ import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { addCircuit } from '../../games/degringolade/circuits';
 import { DT } from '../../games/degringolade/maths';
 import { createRace, isOver, step } from '../../games/degringolade/rules';
-import { buildTrack, edgeAt, placeAt, sideAt, type Track } from '../../games/degringolade/track';
-import { boxAcross, stepBoxes } from '../../games/degringolade/things';
+import { buildTrack, placeAt, sideAt, type Track } from '../../games/degringolade/track';
+import { stepBoxes } from '../../games/degringolade/things';
 import { CHASE_BACK, CHASE_UP, GrandChase, raceVerticalFov } from './grandChase';
 import { GrandContacts } from './grandContacts';
+import { boxAcross, edgeAt, kerbRoughDepth, surveyedKerbs } from './grandKerbs';
 import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
 import type { RoadMetre } from './grandRoad';
 
@@ -126,7 +127,7 @@ describe('Grands Boulevards driving', () => {
 it('uses the narrow-side kerb for both pickup placement and collection', () => {
   const left = new Float64Array(track.length).fill(2), right = left.map(() => 9);
   const asymmetric = buildTrack({
-    ...track.circuit, ramps: [], edges: { left, right },
+    ...track.circuit, ramps: [], ...surveyedKerbs(left, right),
     path: { ...track, high: track.high.slice(), half: left.map(() => 5.5) },
   });
   expect(sideAt(asymmetric, 60, -1)).toBe(2);
@@ -139,13 +140,13 @@ it('uses the narrow-side kerb for both pickup placement and collection', () => {
   race.boxes.fill(Infinity);
   race.boxes[0] = -9;
   Object.assign(race.karts[0], { s, d: -1.2 });
-  stepBoxes(race, asymmetric);
+  stepBoxes(race, asymmetric, boxAcross);
   expect(race.events).toContainEqual(expect.objectContaining({ type: 'box', kart: 0 }));
 });
 
 it('lets rivals brake for corners until they reach the rough strip', () => {
   const edge = new Float64Array(track.length).fill(5);
-  const corner: Track = { ...track, bend: edge.map(() => 0.06), edges: { left: edge, right: edge } };
+  const corner: Track = { ...track, bend: edge.map(() => 0.06), circuit: { ...track.circuit, ...surveyedKerbs(edge, edge) } };
   const race = newGrandRace(7);
   race.time = 2;
   race.karts.splice(1);
@@ -163,14 +164,14 @@ it('lets rivals brake for corners until they reach the rough strip', () => {
 it('slows on either rough strip when that kerb crosses the kart’s centreline limit', () => {
   const left = track.half.map((_, i) => i < 90 ? 1.2 : 5);
   const right = left.map((edge) => edge === 1.2 ? 5 : 1.2);
-  addCircuit({ ...track.circuit, id: 'ville', edges: { left, right }, ramps: [],
+  addCircuit({ ...track.circuit, id: 'ville', ...surveyedKerbs(left, right), ramps: [],
     path: { ...track, high: track.high.slice(), half: left.map(() => 3.1) } });
   const speed = (s: number, d: number) => {
     const race = createRace({ circuit: 'ville', seed: 1, level: 'normal', karts: [{ kart: 'lame', pilot: 'nox' }] });
     race.time = 2;
     const kart = race.karts[0];
     Object.assign(kart, { s, d, vs: 35 });
-    step(race, [{ pull: 0, held: false, slide: false, use: false }]);
+    step(race, [{ pull: 0, held: false, slide: false, use: false }], { roughDepth: kerbRoughDepth });
     return kart.vs;
   };
   expect(speed(80, 0.1)).toBeLessThan(speed(80, 0.5) - 0.5);
@@ -209,7 +210,7 @@ it('uses an explicitly supplied player seat for control, camera and contact cues
 
 it('steers through the middle of a pinch and supports a solo supplied seat', () => {
   const edge = new Float64Array(track.length).fill(2.05);
-  const pinch: Track = { ...track, bend: edge.map(() => 0), edges: { left: edge, right: edge } };
+  const pinch: Track = { ...track, bend: edge.map(() => 0), circuit: { ...track.circuit, ...surveyedKerbs(edge, edge) } };
   const race = newGrandRace(1);
   race.time = 2;
   race.karts.splice(1);
