@@ -125,22 +125,33 @@ function turned(profile: readonly Point2[], sides: number) {
   return soup(points.flatMap((point) => point.slice(0, 3)), points.flatMap((point) => point.slice(3)), indices);
 }
 
-/** A tyre of radius 1 and width 1, along x. `light`: a quarter of the triangles, for a machine that is far away and for a slow device. */
+/** A tyre of radius 1 and width 1, along x. `light` uses a simple tyre and hub for distant karts and slow devices. */
 export function drawWheel(r3: Renderer3D, light = false): void {
-  const sides = light ? 9 : 18;
-  r3.still(light ? 'wheel-light' : 'wheel', bake, (into) => {
+  if (light) {
+    // A distant wheel shares the cylinder and box batches already used by the machines.
+    r3.push();
+    r3.rotateZ(Math.PI / 2);
+    r3.material('rubber');
+    r3.cylinder(0, 0, 0, 1, 0.94, hex(0x262a38));
+    r3.material('steel');
+    for (const side of [-1, 1]) r3.box(0, 0.48 * side, 0, 1.1, 0.04, 0.24, hex(0x8a93ab), 0);
+    r3.pop();
+    return;
+  }
+  const sides = 18;
+  r3.still('wheel', bake, (into) => {
     into.rotateZ(Math.PI / 2);
     into.material('rubber');
-    into.mesh(turned(light ? [[0.62, -0.5], [1, -0.42], [1, 0.42], [0.62, 0.5]] : [[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], sides), 0, 0, 0, hex(0x262a38));
+    into.mesh(turned([[0.62, -0.5], [0.88, -0.5], [1, -0.34], [1, 0.34], [0.88, 0.5], [0.62, 0.5]], sides), 0, 0, 0, hex(0x262a38));
     // A pale line on the side of the tyre: the wheel reads on a dark road.
-    if (!light) for (const side of [-1, 1]) into.mesh(turned([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], sides), 0, side * 0.505, 0, hex(0xc9d2ea));
+    for (const side of [-1, 1]) into.mesh(turned([[0.7, -0.012], [0.8, -0.012], [0.8, 0.012], [0.7, 0.012], [0.7, -0.012]], sides), 0, side * 0.505, 0, hex(0xc9d2ea));
     into.material('steel');
-    into.mesh(turned([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], light ? 5 : 9), 0, 0, 0, hex(0x8a93ab));
+    into.mesh(turned([[0, -0.36], [0.62, -0.42], [0.62, 0.42], [0, 0.36]], 9), 0, 0, 0, hex(0x8a93ab));
     // Five spokes: one sees that it turns.
-    for (let i = 0; i < (light ? 3 : 5); i++) {
+    for (let i = 0; i < 5; i++) {
       into.push();
-      into.rotateY((i / (light ? 3 : 5)) * Math.PI * 2);
-      into.box(0.32, 0, 0, 0.5, 0.94, light ? 0.2 : 0.13, hex(0x2a2e3b), 0);
+      into.rotateY((i / 5) * Math.PI * 2);
+      into.box(0.32, 0, 0, 0.5, 0.94, 0.13, hex(0x2a2e3b), 0);
       into.pop();
     }
   }, 0);
