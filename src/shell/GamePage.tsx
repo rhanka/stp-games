@@ -246,7 +246,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const ChoicePanel = module.startChoice?.Panel;
   const choice = ChoicePanel && meta.options?.find(option => option.id === module.startChoice?.option);
   const settingsRows = choice
-    ? (meta.options ?? []).filter(o => o !== choice && optionApplies(o, options))
+    ? (meta.options ?? []).filter(o => o !== choice && o !== plan.part && optionApplies(o, options))
     : Showcase && spec
       ? (meta.options ?? []).filter(o => o !== plan.part && o.id !== spec.option && o.id !== spec.paintOption && !spec.rows?.includes(o.id) && optionApplies(o, options))
       : plan.settings;
@@ -267,6 +267,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     },
   });
   const LevelMap = path && levels?.LevelMap;
+  const parts = plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
   const settingsPanel = hasSettings && (
     <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
       <h2>{texts.settings}</h2>
@@ -298,7 +299,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             <>
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
-              {!choice && plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}
+              {!choice && parts}
               {!choice && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
               {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} onFreed={toRound} />}
               {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
@@ -307,7 +308,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          {ChoicePanel && choice ? <ChoicePanel option={choice} {...choose(choice)} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
+          {ChoicePanel && choice ? <ChoicePanel option={choice} {...choose(choice)} tick={<Icon name="check" />} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
             <>
               {LevelMap && levelOption && won && path ? (
                 <>
@@ -349,6 +350,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {Showcase && !choice ? <span class="visually-hidden">{submit}</span> : submit}
           </button>
         </div>
+        {choice && parts && <div class="g-panel">{parts}</div>}
         {choice && settingsPanel}
       </form>
       <div class="g-panel g-about-game">

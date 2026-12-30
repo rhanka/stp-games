@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameOption } from '../../core/contract';
 import { GLRenderer } from '../../gl/renderer';
@@ -5,7 +6,6 @@ import { readTheme } from '../../gl/theme';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import { showcaseFrames } from '../../shell/showcaseFrames';
-import { Icon } from '../../shell/theme/Icon';
 import { drawWorkshopKart, MACHINES } from './kartMachines';
 import { KARTS, type KartId } from './state';
 import { texts } from './texts';
@@ -30,7 +30,7 @@ function Profile({ id }: { id: KartId }) {
   </svg>;
 }
 
-export function Garage({ option, value, onChange }: { option: GameOption; value: string; onChange(value: string): void }) {
+export function Garage({ option, value, onChange, tick }: { option: GameOption; value: string; onChange(value: string): void; tick: ComponentChildren }) {
   const id = value as KartId;
   const canvas = useRef<HTMLCanvasElement>(null);
   const turn = useRef(rearQuarter);
@@ -149,7 +149,7 @@ export function Garage({ option, value, onChange }: { option: GameOption; value:
             <input type="radio" name={option.id} value={choice.value} checked={choice.value === value} onChange={() => onChange(choice.value)} />
             <span class="g-chip">
               <Profile id={choice.value as KartId} />{choice.label}
-              <span class="g-tick" aria-hidden="true"><Icon name="check" /></span>
+              <span class="g-tick" aria-hidden="true">{tick}</span>
             </span>
           </label>
         ))}

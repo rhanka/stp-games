@@ -123,3 +123,6 @@
 }
 
 .kart-options .g-chip > svg { width: 40px; height: 30px; }
+
+/* The circuits, under the dock: room for the tick of the chosen one. */
+.g-exhibit-details .g-dock + .g-panel > * { padding-top: 14px; }

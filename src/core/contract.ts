@@ -1,5 +1,5 @@
 import type { ReadonlySignal } from '@preact/signals';
-import type { ComponentType } from 'preact';
+import type { ComponentChildren, ComponentType } from 'preact';
 import type { Renderer } from '../gl/types';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
@@ -258,7 +258,8 @@ export interface GameModule {
   createShowcase?(): ShowcaseView;
   startChoice?: {
     option: string;
-    Panel: ComponentType<{ option: GameOption; value: string; onChange(value: string): void }>;
+    /** `tick`: the mark of the chosen one. The page gives it: a game never imports the icons of the shell. */
+    Panel: ComponentType<{ option: GameOption; value: string; onChange(value: string): void; tick: ComponentChildren }>;
   };
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
