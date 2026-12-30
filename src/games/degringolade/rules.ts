@@ -10,7 +10,7 @@ import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { type CircuitId, DEBUG_CITY_RACE, edgeAt, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
+import { type CircuitId, edgeAt, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -54,7 +54,7 @@ export type RivalDriver = (race: Race, track: Track, seat: number) => Command;
 export function step(race: Race, commands: readonly (Command | null)[], rival?: RivalDriver, contact?: (a: number, b: number) => void): void {
   const track = trackOf(race.circuit);
   const { karts, minds } = race;
-  const lateral = DEBUG_CITY_RACE && track.edges && karts.map(({ d }) => d);
+  const lateral = track.edges && karts.map(({ d }) => d);
   race.events.length = 0;
   const before = race.time;
   race.time += DT;
@@ -64,15 +64,14 @@ export function step(race: Race, commands: readonly (Command | null)[], rival?: 
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
     const human = kart.finish === null && commands[seat];
-    const driver = (DEBUG_CITY_RACE) && !human && rival?.(race, track, seat);
+    const driver = !human && rival?.(race, track, seat);
     const command = human || driver || think(race, track, seat);
     const pace = driver || commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
     if (race.time < 0) wait(kart, command);
     else drive(race, track, seat, command, pace, before < 0);
   }
   if (race.time < 0) return;
-  if (DEBUG_CITY_RACE) stepContacts(race, contact);
-  else stepContacts(race);
+  stepContacts(race, contact);
   stepBodies(race, track);
   stepBoxes(race, track);
   if (lateral) {
@@ -186,7 +185,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
   let push = 21 * make.push * (level.top / 39);
   // On a surveyed street, a wheel reaching the raised kerb is already on rough ground.
-  const deep = DEBUG_CITY_RACE && track.edges
+  const deep = track.edges
     ? Math.abs(kart.d) - edgeAt(track, at, kart.d) + 0.85
     : Math.abs(kart.d) - track.half[i] - VERGE;
   const rough = deep > 0;
@@ -204,7 +203,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // On sand the dry half's loss is shared by `rough`; the wet half's gain is not.
   goal *= soil.pace < 1 ? 1 - (1 - soil.pace) / make.rough : soil.pace;
   if (loose) goal *= 0.4;
-  if (DEBUG_CITY_RACE && track.edges && command.brake) goal *= 1 - clamp(command.brake, 0, 1);
+  if (track.edges && command.brake) goal *= 1 - clamp(command.brake, 0, 1);
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
   speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd);
@@ -367,7 +366,7 @@ function walls(race: Race, track: Track, seat: number): void {
   const into = kart.vd * side;
   if (into <= 0) return;
   const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
-  const surveyedKerb = DEBUG_CITY_RACE && track.edges;
+  const surveyedKerb = track.edges;
   kart.vd = -side * Math.min(5, 1 + into * 0.35);
   kart.vs *= 1 - (surveyedKerb ? Math.min(0.28, 0.38 * (into / speed)) : Math.min(0.4, 0.75 * (into / speed)));
   // Along a surveyed kerb, keep the steering that is already turning the kart

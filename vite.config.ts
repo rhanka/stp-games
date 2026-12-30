@@ -65,9 +65,8 @@ const sceneRandom = {
 /** Games whose unit tests run, beside all the shared ones; none named for every game (e2e/units.ts). */
 const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   base: './',
-  define: { STP_CITY_DEBUG: String(command !== 'build') },
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
   plugins: [sceneRandom, kartChunkImports, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, gamesListFile(), usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
   build: {
@@ -89,4 +88,4 @@ export default defineConfig(({ command }) => ({
     sequence: { sequencer: UnitSequencer },
     exclude: [...configDefaults.exclude, ...(tested.length > 0 ? [`src/games/!(${tested.join('|')})/**`] : [])],
   },
-}));
+});

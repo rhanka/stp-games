@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { addCircuit, trackOf } from '../../games/degringolade/circuits';
@@ -79,4 +80,11 @@ it('matches published handling at both sides of the rough threshold, during reco
     jungle: [3218664, 0, 0, 3136667, 0, 0, 3218592, 1824, 106, 3229690, 25750, -70, 3211298, 22529, -240],
     col: [3218594, 0, 0, 3136667, 0, 0, 3218521, 1824, 106, 5403766, -45295, 73, 4104631, -30271, 253],
   });
+});
+
+it('keeps race rules independent of the city preview build flag', () => {
+  for (const path of ['track', 'rules', 'things']) {
+    const source = readFileSync(new URL(`../../games/degringolade/${path}.ts`, import.meta.url), 'utf8');
+    expect(source).not.toMatch(/(?:DEBUG_CITY_RACE|STP_CITY_DEBUG)/);
+  }
 });

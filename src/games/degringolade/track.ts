@@ -5,10 +5,6 @@
 import { pathOf } from '../../cities/path';
 import { clamp } from './maths';
 
-declare const STP_CITY_DEBUG: boolean;
-/** The standalone preview and headless race checks can exercise surveyed tracks. */
-export const DEBUG_CITY_RACE = typeof STP_CITY_DEBUG === 'undefined' || STP_CITY_DEBUG;
-
 /** x, height, z, and the half width of the road where it is not the usual one. */
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
 
@@ -140,7 +136,7 @@ export function buildTrack(circuit: Circuit): Track {
   });
   return {
     circuit, length, bend: soften(bend, 4), slope, high, half, x, z, wayX, wayZ,
-    ...((DEBUG_CITY_RACE) && circuit.edges && { edges: circuit.edges }),
+    ...(circuit.edges && { edges: circuit.edges }),
     fork: circuit.fork ? { ...circuit.fork, s: place(circuit.fork.at) } : null,
     sand: circuit.sand ? [place(circuit.sand[0]), place(circuit.sand[1])] : null,
     cuts: circuit.cuts.map(({ from, to, ...cut }) => ({ ...cut, from: place(from), to: place(to) })),
@@ -150,7 +146,7 @@ export function buildTrack(circuit: Circuit): Track {
       const s = (place(at) + i * 6) % length;
       return { s, d: (from + ((to - from) * i) / (NUTS_IN_ROW - 1)) * (half[s] - 1) };
     })),
-    danger: (DEBUG_CITY_RACE) && circuit.danger === undefined ? Infinity : place(circuit.danger!),
+    danger: circuit.danger === undefined ? Infinity : place(circuit.danger),
   };
 }
 
@@ -203,7 +199,7 @@ export function edgeAt(track: Track, s: number, side: number): number {
 /** How far from the line a kart can go on this side. */
 export function sideAt(track: Track, s: number, side: number): number {
   const at = wrap(track, s);
-  const edge = ((DEBUG_CITY_RACE) ? edgeAt(track, at, side) : read(track.half, at)) + VERGE;
+  const edge = edgeAt(track, at, side) + VERGE;
   for (const cut of track.cuts) {
     if (cut.side !== side || !between(at, cut.from, cut.to)) continue;
     const span = (cut.to - cut.from + track.length) % track.length;
