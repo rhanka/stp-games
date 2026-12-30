@@ -77,6 +77,8 @@ async function startRound(page, base, id, options) {
     const button = document.querySelector('form button.g-play');
     return button instanceof HTMLButtonElement && !button.disabled;
   }, null, { timeout: 60_000 });
+  // The start page is still settling when its button first answers: a tap in that moment is lost.
+  await page.waitForTimeout(1_500);
   for (const [name, value] of Object.entries(options)) {
     const radio = page.locator(`input[name="${name}"][value="${value}"]`);
     if (!(await radio.isChecked())) {
