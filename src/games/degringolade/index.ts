@@ -37,7 +37,11 @@ const meta: GameMeta = {
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
-  rules: [...texts.rules, `Paris. ${texts.credit}`],
+  rules: [
+    ...texts.rules,
+    ...(Object.keys(texts.karts) as KartId[]).map(id => `${texts.karts[id]}. ${texts.handling[id]}`),
+    `Paris. ${texts.credit}`,
+  ],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
