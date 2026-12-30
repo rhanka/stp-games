@@ -11,9 +11,9 @@ import { ACTIONS, drawWorkshopKart, MACHINE_IDS, MACHINES, type Action, type Mac
 import { drawWheel, LOOKS } from './karts3d';
 import paris from './parts/paris';
 import { createRace } from './rules';
-import { SIZE, stand } from './show';
+import { createShow, drawKart, SIZE, stand } from './show';
 import { hex } from './solid';
-import { PILOTS, type PilotId } from './state';
+import { LEVELS, PILOTS, type PilotId } from './state';
 import { buildTrack, slopeAt } from './track';
 import { createWorld } from './world';
 
@@ -214,7 +214,7 @@ function workshop(canvas: HTMLCanvasElement) {
   }
 
   function measure() {
-    const levels = ['high', 'medium', 'low'] as const;
+    const levels = ['high', 'medium', 'low', 'plain'] as const;
     const result = levels.map(level => {
       const meter = new Scene({ ...options, level });
       const camera: Camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });
@@ -222,26 +222,32 @@ function workshop(canvas: HTMLCanvasElement) {
         let peak = 0;
         for (const pilot of PILOTS) for (const action of ACTIONS) {
           meter.begin(camera, {});
-          drawWorkshopKart(meter, id, pilot, { action, age: 0.19, clock: 0.77 }, level === 'high');
+          drawWorkshopKart(meter, id, pilot, { action, age: 0.19, clock: 0.77 }, level === 'high' || level === 'medium');
           peak = Math.max(peak, meter.stats().triangles);
         }
         return peak;
       });
-      const crowd = (ids: readonly MachineId[], heavy = false) => {
+      const crowd = (ids: readonly MachineId[]) => {
+        const race = createRace({ circuit: 'paris', level: 'normal', seed: 1, karts: ids.map((kart, i) => ({
+          kart, pilot: PILOTS[i % PILOTS.length],
+        })) });
+        const show = createShow(race, paris);
         meter.begin(camera, {});
-        ids.forEach((id, i) => {
+        race.karts.forEach((kart, i) => {
           meter.push();
           meter.translate((i % 3 - 1) * 3.8, 0, -Math.floor(i / 3) * 4.1);
           meter.shadow(0, 0.005, 0, 3.6, 4.5);
-          const pilot = heavy ? 'croc' : i < 6 ? MACHINES[id].pilot : i === 6 ? 'vesper' : 'suie';
-          drawWorkshopKart(meter, id, pilot, { action: 'boost', age: 0.19, clock: 0.77 }, level === 'high' || (level === 'medium' && i === 0));
+          const pose = show.poses[i];
+          Object.assign(kart, { vs: 40, boost: 1, power: 1.3, boosted: 'two' });
+          Object.assign(pose, { action: 'boost', age: 0.19, flame: 1 });
+          drawKart(meter, kart, pose, 0.77, false, LEVELS.normal.top, level !== 'high' && i !== 0);
           meter.pop();
         });
         const karts = meter.stats();
         roadObjects(meter, 0.19, 0, track);
         return { karts, withObjects: meter.stats() };
       };
-      return { level, each, mixed: crowd([...MACHINE_IDS, ...MACHINE_IDS]), heavy: crowd(Array<MachineId>(8).fill('frelon'), true) };
+      return { level, each, mixed: crowd([...MACHINE_IDS, ...MACHINE_IDS]), heavy: crowd([...Array<MachineId>(7).fill('frelon'), 'bulldog']) };
     });
     const widths = MACHINE_IDS.map(id => {
       const camera = createPerspectiveCamera({ width: 1280, height: 720 }, { distance: 10 });

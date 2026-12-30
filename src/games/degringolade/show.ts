@@ -4,7 +4,7 @@ import { bake } from '../../gl3d/bake';
 import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
-import { ARCHITECTURES, drawRaceMachine, slideMotion, type Action, type Flame, type Motion } from './kartMachines';
+import { ARCHITECTURES, drawRaceMachine, slideMotion, type Action, type Architecture, type Flame, type Motion } from './kartMachines';
 import { CHAINS, drawWheel, LOOKS } from './karts3d';
 import { clamp, createDice, type Dice, roll } from './maths';
 import { type Kart, LEVELS, type Race, type RaceEvent, stageOf } from './state';
@@ -235,11 +235,11 @@ export function drawSparks(r3: Renderer3D, { sparks }: Show): void {
   }
 }
 
-function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, flames: readonly Flame[]): void {
+function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, flames: readonly Flame[], light: boolean): void {
   if (pose.flame < 0.05) return;
   const foam = kart.kart === 'lame';
   const color = foam ? WHITE : FLAMES[kart.boosted];
-  const detailed = r3.level === 'high' || r3.level === 'medium';
+  const detailed = !light;
   const beat = calm ? 1 : 0.92 + 0.12 * Math.sin(clock * 15); // under three beats a second, for eyes that flashes hurt
   const long = (0.45 + (kart.power - 1) * 1.6) * pose.flame * beat;
   for (const { x, y, z, tilt } of flames) {
@@ -263,8 +263,10 @@ export function stand(r3: Renderer3D, track: Track, s: number, d: number, y: num
 }
 
 /** Links that follow each other, each one a little later than the one before. `anchor` is where the machine holds them. */
-function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, anchor: { y?: number; z?: number }): void {
-  const { count, wide, tall, long, colors, y, z, drop } = CHAINS[kart.pilot];
+function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, anchor: NonNullable<Architecture['chain']>): void {
+  const chain = CHAINS[kart.pilot];
+  const { wide, tall, long, colors, y, z, drop } = chain;
+  const count = Math.min(chain.count, anchor.maxLinks ?? chain.count);
   const wind = clamp(kart.vs / 40, 0, 1.2);
   r3.push();
   r3.translate(0, anchor.y ?? y, anchor.z ?? z);
@@ -292,6 +294,7 @@ function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: num
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
 export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, top: number, light = false): void {
   const machine = ARCHITECTURES[kart.kart];
+  light ||= r3.level === 'low' || r3.level === 'plain';
   const m = motionOf(kart, pose, clock, calm, top);
   let rearBounce = 0;
   let rearWheels = 0;
@@ -303,8 +306,8 @@ export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, 
   });
   drawRaceMachine(r3, kart.kart, kart.pilot, m, { spin: pose.spin, steer: -pose.steer, bounce: (wheel) => pose.bounce[wheel] }, light,
     { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels }, (r) => {
-      if (machine.chain) drawChain(r, kart, pose, clock, calm, machine.chain);
-      drawFlames(r, kart, pose, clock, calm, machine.flames);
+      if (!light && machine.chain) drawChain(r, kart, pose, clock, calm, machine.chain);
+      drawFlames(r, kart, pose, clock, calm, machine.flames, light);
     });
 }
 
@@ -421,7 +424,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, r3.level === 'low' || r3.level === 'plain' || (i !== seat && (!full || gap > 78 || gap < 42)));
+    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, i !== seat && (!full || gap > 78 || gap < 42));
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);
