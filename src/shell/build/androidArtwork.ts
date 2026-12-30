@@ -26,15 +26,22 @@ const ICONS: Record<string, {
   distance: number; yaw: number; pitch: number; target: Vec3; draw(r: Renderer3D): void;
 }> = {
   flipper: {
-    distance: 6.4, yaw: -0.14, pitch: 0.86, target: [0.95, 0.3, 0.15],
+    distance: 7.3, yaw: -0.16, pitch: 0.93, target: [0.98, 0.18, 0],
     draw(r) {
+      r.material('varnish', 3);
+      r.box(0.98, -0.17, 0, 4.35, 0.32, 3.24, hex('4a2b1e'), 0.12);
+      r.material('wood', 2);
+      r.box(0.98, -0.045, 0, 4.16, 0.09, 3.07, hex('a07a55'), 0.06);
+      r.shadow(1.31, 0.003, -0.69, 1.46, 1.46);
       r.push();
-      r.rotateY(-0.38);
-      flipper(new Pen(r), 2.15, hex('db4732'), hex('f1bd62'), hex('f5d788'));
+      r.translate(-0.37, 0, 0.61);
+      r.rotateY(0.16);
+      r.scale(1.15);
+      flipper(new Pen(r), 2.35, hex('db4732'), hex('f1bd62'), hex('f5d788'));
       r.pop();
       r.push();
-      r.translate(1.67, 0.62, -0.35);
-      r.scale(0.48);
+      r.translate(1.31, 0.73, -0.69);
+      r.scale(0.73);
       r.material('steel');
       r.mesh(BALLS[0], 0, 0, 0, hex(BALL));
       r.pop();
