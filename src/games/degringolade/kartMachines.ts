@@ -197,7 +197,7 @@ function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Col
   }
 }
 
-export const washer: Part = (r, p, body, trim) => {
+export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, glass = true) => {
   const { action, age, clock, stage, speed, calm } = p;
   const slam = action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.13, 1.62], [0.25, 0.1], [0.42, 1.44], [0.73, 0])
@@ -209,12 +209,14 @@ export const washer: Part = (r, p, body, trim) => {
   r.translate(0.41, 0, 0);
   r.material('steel');
   ring(r, 0.405, 0.07, 0.06, zinc, r.level === 'low' || r.level === 'plain' ? 8 : 12);
-  // The smoked pane sits behind the clothes when shut and moves with the door.
-  r.material('glass');
-  r.push();
-  r.rotateX(Math.PI / 2);
-  r.cylinder(0, -0.135, 0, 0.36, 0.022, hex(0x202837));
-  r.pop();
+  // The smoked pane is set into the hinged ring, in front of the laundry.
+  if (glass) {
+    r.material('glass');
+    r.push();
+    r.rotateX(Math.PI / 2);
+    r.cylinder(0, 0, 0, 0.38, 0.022, hex(0x202837, 0.32));
+    r.pop();
+  }
   r.material('steel');
   r.push();
   r.translate(-0.15, 0.23, 0.035);
@@ -394,7 +396,7 @@ function buildLame(into: Renderer3D, pilot: PilotId, alpha = 1): void {
   // The cabinet: the porthole face is at the back, the bonnet nose at the front.
   s.lo(enamelWhite, [
     section(-0.41, [[0.56, 0.12], [0.52, 1.00]]),
-    section(0.77, [[0.52, 0.10], [0.50, 0.98]]),
+    section(0.69, [[0.52, 0.10], [0.50, 0.98]]),
   ]);
   s.lo(body, [
     section(-0.45, [[0.58, 0.98], [0.54, 1.10]]),
@@ -526,7 +528,7 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
   },
 };
 
-const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, lame: washer, comete: barbecue };
+const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, lame: (r, p, body, trim) => washer(r, p, body, trim), comete: barbecue };
 
 /** The saved ghost has the body and signature part in their rest pose, with an empty seat. */
 export function buildGhostMachine(r: Renderer3D, id: MachineId, pilot: PilotId): void {
@@ -534,7 +536,9 @@ export function buildGhostMachine(r: Renderer3D, id: MachineId, pilot: PilotId):
   const look = LOOKS[pilot];
   machine.build(r, pilot);
   r.material('enamel');
-  PARTS[id](r, { action: 'rest', age: 0, clock: 0, speed: 0, stage: 0, steer: 0, calm: true }, hex(look.body), hex(look.trim), pilot);
+  const rest: Motion = { action: 'rest', age: 0, clock: 0, speed: 0, stage: 0, steer: 0, calm: true };
+  if (id === 'lame') washer(r, rest, hex(look.body), hex(look.trim), false);
+  else PARTS[id](r, rest, hex(look.body), hex(look.trim), pilot);
   r.material('matte');
   for (const { x, z, r: radius, wide } of machine.wheels) {
     r.box(x, radius, z, wide, radius * 1.5, radius * 1.5, hex(look.tail), 0.3);

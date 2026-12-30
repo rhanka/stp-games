@@ -130,7 +130,7 @@ function portholeSoup(pilot: PilotId, camera: Camera): number[] {
     const s = new Solid();
     lamePortholeFace(s);
     s.dr(r);
-    washer(r, REST, hex(look.body), hex(look.trim), pilot);
+    washer(r, REST, hex(look.body), hex(look.trim));
   }, camera);
 }
 
