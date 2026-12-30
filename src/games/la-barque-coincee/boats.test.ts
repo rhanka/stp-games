@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import { createRecordingRenderer, darkTestTheme, testTheme } from '../../core/testing';
 import { bake } from '../../gl3d/bake';
 import { Pen } from '../../gl3d/loft';
+import { MODEL_FLOATS } from '../../gl3d/renderer';
+import { project } from '../../gl3d/picking';
 import { Scene } from '../../gl3d/scene';
 import { VESSELS } from './boat-looks';
 import { vesselModel } from './boats';
@@ -16,6 +18,7 @@ import { readBoard } from '../../tiles/rules';
 import { DAYS } from './parts/jour';
 import { LEVELS } from './path';
 import { harbour } from './rules';
+import { poses } from './view2d';
 
 /** The level with the most boats, over the path and the days. */
 function fullest(): string {
@@ -154,4 +157,94 @@ it('measures the production models and five reference harbours', () => {
       }
     }
   }
+});
+
+
+function bounds(points: readonly (readonly number[])[]) {
+  const x = points.map(p => p[0]), y = points.map(p => p[1]);
+  return { left: Math.min(...x), top: Math.min(...y), right: Math.max(...x), bottom: Math.max(...y) };
+}
+
+it('keeps the complete hulls and fittings inside their berths and apart at 360 px on all 60 levels', () => {
+  const geometry = new Map(VESSELS.map(kind => {
+    const scene = new Scene({ view: upright, theme: testTheme, reducedMotion: true });
+    scene.begin(eye.camera!);
+    vesselModel(kind).draw3d(scene);
+    const { vertices, indices } = scene.batches.find(batch => batch.model)!.model!;
+    const used = [...new Set(indices)];
+    const solid = used.map(i => [...vertices.subarray(i * MODEL_FLOATS, i * MODEL_FLOATS + 3)]);
+    const lookup = new Map(used.map((index, i) => [index, i]));
+    const faces = Array.from({ length: indices.length / 3 }, (_, i) =>
+      [...indices.subarray(i * 3, i * 3 + 3)].map(index => lookup.get(index)!));
+    const renderer = createRecordingRenderer(upright);
+    vesselModel(kind).draw2d(renderer, 0, 0, 1, false);
+    // The first polygons are the contact shadow, outside the hull by design.
+    const plan = renderer.calls.slice(vesselModel(kind).stations.length - 1).flatMap(call => {
+      const coords = call.args[0] as number[];
+      return Array.from({ length: coords.length / 2 }, (_, i) => coords.slice(i * 2, i * 2 + 2));
+    });
+    return [kind, { solid, plan, faces }] as const;
+  }));
+  const collisions = new Map<string, number>();
+  for (const [n, level] of LEVELS.entries()) {
+    const h = harbour(readBoard(level.split('|')[0]));
+    const { width, height } = h.board;
+    const camera = solidEye(upright, width, height, harbourView(h)).camera!;
+    const kinds = fleet(h);
+    const s = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 0 };
+    const boxes = poses(h, s, true).map(({ x, y, length, vertical }, i) => {
+      const kind = kinds[i], { solid, plan, faces } = geometry.get(kind)!;
+      const berth = length / 2;
+      for (const box of [bounds(plan), bounds(solid.map(([u,,v]) => [u,v]))]) {
+        const label = `level ${n+1}, ${kind}`;
+        expect(box.left, label).toBeGreaterThan(-berth);
+        expect(box.right, label).toBeLessThan(berth);
+        expect(box.top, label).toBeGreaterThan(-0.5);
+        expect(box.bottom, label).toBeLessThan(0.5);
+      }
+      const screen = ([u, v, w]: readonly number[]) => {
+        const point: [number, number, number] = [0,0,0];
+        project(camera, x - width/2 + (vertical ? -w : u), v, y - height/2 + (vertical ? u : w), point);
+        return point;
+      };
+      // One bounding interval per half-pixel row avoids filling the corners of
+      // a long vertical boat's silhouette with a single screen-space box.
+      const rows = new Map<number, { left: number; right: number }>();
+      for (const face of faces) {
+        const points = face.flatMap((j, k) => {
+          const a = solid[j], b = solid[face[(k + 1) % 3]];
+          const visible = a[1] >= 0 ? [screen(a)] : [];
+          if ((a[1] >= 0) !== (b[1] >= 0)) {
+            const t = a[1] / (a[1] - b[1]);
+            visible.push(screen([a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t]));
+          }
+          return visible;
+        });
+        if (points.length < 3) continue;
+        const { top, bottom } = bounds(points);
+        for (let row = Math.ceil(top * 2); row < bottom * 2; row++) {
+          const at = row / 2;
+          const hits = points.flatMap(([px, py], j) => {
+            const [qx, qy] = points[(j + 1) % points.length];
+            return (at >= Math.min(py, qy) && at < Math.max(py, qy)) ?
+              [px + (qx - px) * (at - py) / (qy - py)] : [];
+          });
+          if (!hits.length) continue;
+          const box = rows.get(row);
+          rows.set(row, { left: Math.min(box?.left ?? Infinity, ...hits), right: Math.max(box?.right ?? -Infinity, ...hits) });
+        }
+      }
+      return rows;
+    });
+    for (const [i, a] of boxes.entries()) for (const [j, b] of boxes.slice(0,i).entries()) {
+      for (const [row, first] of a) {
+        const second = b.get(row);
+        if (!second) continue;
+        const overlap = Math.min(first.right, second.right) - Math.max(first.left, second.left);
+        const label = `level ${n+1}, ${kinds[i]} ${h.boats[i].vertical} / ${kinds[j]} ${h.boats[j].vertical}`;
+        if (overlap > 0) collisions.set(label, Math.max(overlap, collisions.get(label) ?? 0));
+      }
+    }
+  }
+  expect(Object.fromEntries(collisions)).toEqual({});
 });
