@@ -1,4 +1,4 @@
-// Run against an existing production build. Default: real-race stills.
+// Real-race stills (the default), choices and slide captures use an existing production build.
 // KART_ONLY=choice takes the start-screen stills (KART_LOCALE=en-CA for English).
 // KART_ONLY=slide takes only the Cookout close-up. --studio, --scout and --film use the workshop.
 import { execFile } from 'node:child_process';
@@ -6,7 +6,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 
 const out = 'tmp/kart-machines';
 const work = 'tmp/.kart-machines-work';
@@ -177,7 +177,7 @@ async function captureWorkshop(browser, base) {
   page.on('console', message => {
     if (message.type() === 'error') process.stderr.write(`${message.text()}\n`);
   });
-  await page.goto(new URL('/?debug=kart-machines', base).href);
+  await page.goto(new URL('/debug/kart-machines.html', base).href);
   await page.waitForFunction(() => window.kartMachines);
   const save = async (name, data) => writeFile(`${out}/${name}`, Buffer.from(data.split(',')[1], 'base64'));
   const raceStill = (time, start, group) => page.evaluate(({ time, start, group }) => {
@@ -193,13 +193,8 @@ async function captureWorkshop(browser, base) {
   } else if (!filmOnly) {
     const report = await page.evaluate(() => window.kartMachines.measure());
     if (baseline) {
-      const [gameBefore, gameAfter, files] = await Promise.all([gameGzip(baseline), gameGzip('dist'), readdir('dist/assets')]);
-      const debuggerChunks = files.filter(name => /^kartMachinesDebug-.*\.js$/.test(name));
-      report.gzip = {
-        gameBefore, gameAfter, gameGrowth: gameAfter - gameBefore,
-        debugChunks: Object.fromEntries(await Promise.all(debuggerChunks.map(async name =>
-          [name, gzipSync(await readFile(`dist/assets/${name}`)).length]))),
-      };
+      const [gameBefore, gameAfter] = await Promise.all([gameGzip(baseline), gameGzip('dist')]);
+      report.gzip = { gameBefore, gameAfter, gameGrowth: gameAfter - gameBefore };
     }
     await writeFile(`${out}/measurements.json`, `${JSON.stringify(report, null, 2)}\n`);
 
@@ -433,17 +428,22 @@ async function captureWorkshop(browser, base) {
   }
 }
 
-const server = await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } });
+const only = process.env.KART_ONLY;
+const useWorkshop = only !== 'choice' && only !== 'slide' && (studioOnly || scoutOnly || filmOnly);
+const server = useWorkshop
+  ? await createServer({ configFile: 'debug/vite.config.mjs', configLoader: 'native' })
+  : await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
+  if ('listen' in server) await server.listen(0);
   browser = await chromium.launch({
     executablePath: process.env.KART_CHROMIUM,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
   });
   const base = `http://127.0.0.1:${server.httpServer.address().port}/`;
-  if (process.env.KART_ONLY === 'choice') await captureChoices(browser, base);
-  else if (process.env.KART_ONLY === 'slide') await captureSlide(browser, base);
-  else if (studioOnly || scoutOnly || filmOnly) await captureWorkshop(browser, base);
+  if (only === 'choice') await captureChoices(browser, base);
+  else if (only === 'slide') await captureSlide(browser, base);
+  else if (useWorkshop) await captureWorkshop(browser, base);
   else {
     if (baseline) {
       const [gameBefore, gameAfter] = await Promise.all([gameGzip(baseline), gameGzip('dist')]);
@@ -453,6 +453,9 @@ try {
     await captureSlide(browser, base);
   }
 } finally {
-  await browser?.close();
-  await new Promise(resolve => server.httpServer.close(resolve));
+  try {
+    await browser?.close();
+  } finally {
+    await server.close();
+  }
 }

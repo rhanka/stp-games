@@ -1,21 +1,23 @@
-import { createIsometricCamera, createPerspectiveCamera } from '../../gl3d/camera';
-import { VERTEX_FLOATS } from '../../gl3d/geometry';
-import { DAY, EVENING, type Mood } from '../../gl3d/moods';
-import { INSTANCE_FLOATS, MODEL_FLOATS, SceneRenderer, trianglesOf } from '../../gl3d/renderer';
-import { Scene } from '../../gl3d/scene';
-import type { Camera, Renderer3D, SceneLook } from '../../gl3d/types';
-import { readTheme } from '../../gl/theme';
-import { addCircuit } from './circuits';
-import { createEye, createEyeCamera, FIELD, followKart } from './eye';
-import { ACTIONS, drawWorkshopKart, MACHINE_IDS, MACHINES, type Action, type MachineId } from './kartMachines';
-import { drawWheel, LOOKS } from './karts3d';
-import paris from './parts/paris';
-import { createRace } from './rules';
-import { createShow, drawKart, SIZE, stand } from './show';
-import { hex } from './solid';
-import { LEVELS, PILOTS, type PilotId } from './state';
-import { buildTrack, slopeAt } from './track';
-import { createWorld } from './world';
+import '@sentropic/design-system-themes/css/sent-tech.css';
+import { followColorMode } from '../src/shell/colorMode';
+import { createIsometricCamera, createPerspectiveCamera } from '../src/gl3d/camera';
+import { VERTEX_FLOATS } from '../src/gl3d/geometry';
+import { DAY, EVENING, type Mood } from '../src/gl3d/moods';
+import { INSTANCE_FLOATS, MODEL_FLOATS, SceneRenderer, trianglesOf } from '../src/gl3d/renderer';
+import { Scene } from '../src/gl3d/scene';
+import type { Camera, Renderer3D, SceneLook } from '../src/gl3d/types';
+import { readTheme } from '../src/gl/theme';
+import { addCircuit } from '../src/games/degringolade/circuits';
+import { createEye, createEyeCamera, FIELD, followKart } from '../src/games/degringolade/eye';
+import { ACTIONS, drawWorkshopKart, MACHINE_IDS, MACHINES, type Action, type MachineId } from '../src/games/degringolade/kartMachines';
+import { drawWheel, LOOKS } from '../src/games/degringolade/karts3d';
+import paris from '../src/games/degringolade/parts/paris';
+import { createRace } from '../src/games/degringolade/rules';
+import { createShow, drawKart, SIZE, stand } from '../src/games/degringolade/show';
+import { hex } from '../src/games/degringolade/solid';
+import { LEVELS, PILOTS, type PilotId } from '../src/games/degringolade/state';
+import { buildTrack, slopeAt } from '../src/games/degringolade/track';
+import { createWorld } from '../src/games/degringolade/world';
 
 type View = 'rear' | 'three-quarter' | 'outline';
 type Light = 'day' | 'night';
@@ -270,7 +272,7 @@ declare global {
   interface Window { kartMachines?: ReturnType<typeof workshop> }
 }
 
-export function openKartMachines(place: HTMLElement) {
+function openKartMachines(place: HTMLElement) {
   const page = document.createElement('main');
   page.className = 'kart-workshop';
   page.style.cssText = 'max-width:1120px;margin:auto;padding:24px;color:var(--st-semantic-text-primary);font:16px system-ui';
@@ -331,3 +333,6 @@ export function openKartMachines(place: HTMLElement) {
   };
   refresh();
 }
+
+followColorMode();
+openKartMachines(document.body);
