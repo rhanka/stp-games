@@ -44,7 +44,7 @@ jobs:
           java -version
           gradle --version
           gradle --no-daemon :app:bundleRelease
-      - name: Print SHA-256 sums and check the merged manifest permissions
+      - name: Print SHA-256 sums and check the bundle permissions
         run: |
           set -euo pipefail
           sha256sum android/app/build/outputs/bundle/*Release/*.aab

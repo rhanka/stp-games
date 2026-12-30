@@ -56,8 +56,11 @@ valid asset links file, Android opens the site with the browser address bar inst
 No Gradle wrapper and no binary in the repository: the build uses the Gradle of the runner. The
 Android workflow (`.github/workflows/android.yml`, manual dispatch or a `try/android*` branch)
 checks the data file, makes the resources and the store pictures, builds the three release bundles
-and checks their permissions (`scripts/android-permissions.mjs` refuses any permission we did not
-choose). It uploads two artifacts, kept 7 days:
+and checks their permissions (`scripts/android-permissions.mjs` reads the manifest of each built
+bundle — a zip whose manifests are protocol buffers — identifies each bundle by the package of its
+manifest, requires exactly one bundle per package of `games.json`, and refuses any permission we
+did not choose: only the `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` that androidx.core declares for
+each package). It uploads two artifacts, kept 7 days:
 
 - `android-unsigned` — the three bundles, one per game, in `app/build/outputs/bundle/<id>Release/`.
   `versionName` comes from the root `package.json`; `versionCode` is the `code` of the package in
