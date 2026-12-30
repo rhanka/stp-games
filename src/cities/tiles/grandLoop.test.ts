@@ -89,7 +89,7 @@ describe('Paris Grand Loop', () => {
       // Empty the other lanes for a one-tick comparison on the start straight.
       race.karts.forEach((other, i) => { other.s = -200 - 6 * i; });
       kart.s = 80;
-      kart.d = nearKerb ? edgeAt(track, 80, 1) - 0.76 : 0;
+      kart.d = nearKerb ? edgeAt(track, 80, 1) - 1.25 : 0;
       kart.vs = 35;
       advanceGrandRace(race, driver, { pull: 0, held: false, slide: false, use: false });
       return kart.vs;

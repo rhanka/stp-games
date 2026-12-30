@@ -10,7 +10,7 @@ import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { type CircuitId, edgeAt, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
+import { type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -187,7 +187,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   let push = 21 * make.push * (level.top / 39);
   // On a surveyed street, a wheel reaching the raised kerb is already on rough ground.
   const deep = track.edges
-    ? Math.abs(kart.d) - edgeAt(track, at, kart.d) + 0.85
+    ? Math.abs(kart.d) - sideAt(track, at, sign(kart.d)) + (BODY + 0.2)
     : Math.abs(kart.d) - track.half[i] - VERGE;
   const rough = deep > 0;
   if (kart.boost > 0) {

@@ -3,7 +3,7 @@ import { addCircuit, trackOf } from '../../games/degringolade/circuits';
 import { clamp, createDice, roll } from '../../games/degringolade/maths';
 import { createRace, step, type RivalDriver } from '../../games/degringolade/rules';
 import { KARTS, LEVELS, PILOTS, TURN, type Command, type Kart, type KartId, type Level, type Race } from '../../games/degringolade/state';
-import { edgeAt, read, type Track } from '../../games/degringolade/track';
+import { edgeAt, read, type Track, VERGE } from '../../games/degringolade/track';
 import type { RoadMetre } from './grandRoad';
 import { ASPHALT } from './streets';
 
@@ -172,7 +172,7 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
     // A follower at the kerb still loses speed through the native rough-ground
     // rule. Keep throttle available there so a brief squeeze does not stall
     // both lanes and force the rest of the pack to brake again.
-    const nearKerb = Math.abs(d) > edgeAt(track, s, d) - 1.25;
+    const nearKerb = Math.abs(d) > edgeAt(track, s, d) - 1.25 - VERGE;
     const brake = clamp(1 - Math.max(nearKerb ? top : 16, target) / top, 0, 1);
     const use = kart.gadget === 'canette' && !kart.boost && !drift && !nearKerb && follow > top &&
       read(limit, s + speed) > top * 1.15;
