@@ -14,12 +14,16 @@ export function createMind(seed: number, skill: number): Mind {
   return { dice, skill: clamp(skill + (roll(dice) - 0.5) * 0.3, 0, 1), lane: (roll(dice) - 0.5) * 1.4, until: 0, pull: 0, slide: false, goal: 1, wait: 1, rev: roll(dice) };
 }
 
+/** Balance the individual rivals against the three steering hands. */
+const PACE_BY_KART = { frelon: -0.004, bulldog: 0.006, lame: -0.004, comete: -0.010 } as const;
+
 /**
  * The pace of a rival. Tight, all of them stay around the first person: 4 % at most by the gap, and beyond 45 metres those ahead wait a little more.
  * Else each one drives its own race, a little faster or slower `here`, so that skill counts: the less skilled make a tail, the best do not run away, and only those out of sight ahead wait.
  */
 export function paceOf({ skill }: Mind, kart: Kart, person: Kart | null, level: Level, here = 0): number {
-  const { pace, tight, skill: usual } = LEVELS[level];
+  const { pace: base, tight, skill: usual } = LEVELS[level];
+  const pace = base + (person ? PACE_BY_KART[kart.kart] : 0);
   const gap = person ? kart.s - person.s : 0;
   if (tight) return pace + 0.035 * skill - clamp(gap * 0.0005, -0.04, 0.04) - clamp((gap - 45) * 0.002, 0, 0.16);
   // On the slowest one a player touches few walls: no road is made easier there.
