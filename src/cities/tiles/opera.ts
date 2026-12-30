@@ -1,6 +1,5 @@
 /** Architectural detail fitted to the two IGN volumes of the Palais Garnier. */
 import { dim, hex, type Mason, type V } from '../mason';
-import { widthOf, write } from '../letters';
 import type { Theme } from '../theme';
 import { mercator, worldPoint, type Point } from './grid';
 import { distance, offset, toward } from './plan';
@@ -94,10 +93,10 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   masonry();
   box(pale, center, 9.13, 10.63, 57.8, 0.77, 3.4);
   box(stone, center, 19.64, 10.54, 58, 1.03, 3.22);
-  const inscription = 'ACADEMIE NATIONALE DE MUSIQUE';
   m.use('brass', theme.night ? 0.46 : 0.06, LANDMARK_SEED);
-  write(m, inscription, 0.59, 0.067, gold, forward,
-    (x, y) => point(center - widthOf(inscription, 0.59) / 2 + x, 19.37 + y, 12.18));
+  for (const x of [center - 16, center, center + 16]) {
+    box(gold, x, 19.64, 12.18, 1.6, 0.45, 0.16);
+  }
   masonry();
   face(pale, -22.12, 27.72, 20.05, 24.2, 11.25);
   for (let i = 0; i < 7; i++) {
@@ -116,24 +115,26 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
   const dome = ring.slice(2, 41);
   const stage = [ring[0], ring[1], ring[2], ring[40], ring[41], ring[42]];
   const center = dome.reduce<Point>(([x, z], p) => [x + p[0] / dome.length, z + p[1] / dome.length], [0, 0]);
-  const stone = theme.walls[0], bronze = hex(theme.night ? 0x42787c : 0x609489);
+  const stone = theme.walls[0], bronze = hex(theme.night ? 0x52878b : 0x609489);
   const eaves = height - 15.2;
   const wall = (a: Point, b: Point, ay: number, by: number) => {
-    m.use(theme.wall, theme.night ? 0 : 0.13, LANDMARK_SEED);
+    m.use(theme.wall, theme.night ? 0.17 : 0.13, LANDMARK_SEED);
     m.face(stone, [b[1] - a[1], 0, a[0] - b[0]], at(a, 23), at(b, 23), at(b, by), at(a, ay));
   };
   const stripe = (p: Point, scale: number, y: number): V =>
     [center[0] + (p[0] - center[0]) * scale, y, center[1] + (p[1] - center[1]) * scale];
-  const bands = [[1, eaves], [0.97, eaves + 4.4], [0.83, eaves + 8.6], [0.62, height - 3], [0.27, height - 0.7], [0, height]];
+  const bands = [[1, eaves], [0.97, eaves + 4.4], [0.83, eaves + 8.6], [0.62, height - 3.5], [0.27, height - 1.5], [0, height - 1.3]];
   dome.forEach((a, i) => {
     const b = dome[(i + 1) % dome.length];
     if (i + 1 < dome.length) wall(a, b, eaves, eaves);
-    m.use('satin', 0, LANDMARK_SEED);
+    m.use('satin', theme.night ? 0.10 : 0, LANDMARK_SEED);
     for (let j = 1; j < bands.length; j++) {
       const [r, y] = bands[j - 1], [inner, high] = bands[j];
-      m.face(dim(bronze, i % 2 ? 0.92 : 1), up, stripe(a, r, y), stripe(b, r, y), stripe(b, inner, high), stripe(a, inner, high));
+      m.face(dim(bronze, i % 3 ? 1 : 0.74), up, stripe(a, r, y), stripe(b, r, y), stripe(b, inner, high), stripe(a, inner, high));
     }
   });
+  m.use('brass', theme.night ? 0.55 : 0.05, LANDMARK_SEED);
+  m.turn(hex(0xbc9a56), at(center, height - 1.53), [[1.12, 0], [0.58, 0.34], [0.52, 0.94], [0, 1.53]], 8);
   const ridge: [Point, Point] = [
     [(stage[0][0] + stage[5][0]) / 2, (stage[0][1] + stage[5][1]) / 2],
     [(stage[1][0] + stage[4][0]) / 2, (stage[1][1] + stage[4][1]) / 2],

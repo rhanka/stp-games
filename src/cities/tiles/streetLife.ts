@@ -191,7 +191,6 @@ export function parkingFits({ lap, width }: Pick<StreetSegment, 'lap' | 'width'>
 
 /** Lay out local props from the same inferred kerbs as the street surface. */
 export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], obstacles: readonly Point[], focus?: Point) {
-  if (!detail) return;
   const roads = segments.filter(({ path }) => !path);
   if (focus) roads.sort((a, b) => segmentDistance(focus, a.a, a.b) - segmentDistance(focus, b.a, b.b));
   const bounds = worldBounds(tile.xyz);
@@ -210,6 +209,7 @@ export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detai
     occupied.every((q) => distance(p, q) >= 2.6 + radius);
   const start = m.triangles;
   for (const street of roads) {
+    if (!detail && !street.lap) continue;
     const { a, b, width, from, length, whole } = street;
     if (length < 11 || width < 4.5) continue;
     const way = toward(a, b), across: Point = [way[1], -way[0]];

@@ -5,6 +5,7 @@ import type { Color } from '../../gl/types';
 import { LANDMARK_SEED } from './opera';
 import { BALCONY_SEED, FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
 import { SHOP_PAINT, SHOP_SIGN_SEED } from './shopSigns';
+import { STREET_FIXTURE_REACH, STREET_FIXTURE_SEED } from './model';
 
 /** Local coordinates and a per-front bay width give the base tile windows at every distance. */
 const WINDOWS = `
@@ -101,12 +102,12 @@ export class TileRenderer extends SceneRenderer {
         .replace('void main() {\n  vec3 base = vColor.rgb;', WINDOWS + `
 flat in float vKartVeil;
 void main() {
+  float sampleRank = fract(dot(floor(gl_FragCoord.xy), vec2(0.754877666, 0.569840296)));
   // Screen-door coverage keeps back faces from layering and karts in the opaque
   // depth pass. The retained samples carry the whole model at every fade level.
-  if (vKartVeil > 0.0) {
-    float sampleRank = fract(dot(floor(gl_FragCoord.xy), vec2(0.754877666, 0.569840296)));
-    if (sampleRank < vKartVeil) discard;
-  }
+  if (sampleRank < vKartVeil) discard;
+  if (vOwn.y == ${STREET_FIXTURE_SEED}.0 &&
+    sampleRank < smoothstep(68.0, ${STREET_FIXTURE_REACH}.0, length(eye.xyz - vWorld))) discard;
   bool roof = vOwn.y < -512.0;
   bool balcony = vOwn.y == -${BALCONY_SEED}.0;
   bool shopSign = vOwn.y <= -${SHOP_SIGN_SEED}.0 && !roof;
@@ -118,7 +119,6 @@ void main() {
     float scroll = abs(length(vec2((x - 0.5) * 1.42, (y - 0.42) * 2.2)) - 0.32);
     float iron = max(stem, 1.0 - smoothstep(0.06, 0.06 + aa.x, scroll));
     iron = max(iron, max(mask(y, 0.01, 0.06, aa.y), mask(y, 0.76, 0.81, aa.y)));
-    float sampleRank = fract(dot(floor(gl_FragCoord.xy), vec2(0.754877666, 0.569840296)));
     if (sampleRank >= iron) discard;
   }
   bool front = vOwn.y < 0.0 && !roof && !balcony && !shopSign;

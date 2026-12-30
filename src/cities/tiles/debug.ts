@@ -10,7 +10,7 @@ import { placeAt, type Place } from '../../games/degringolade/track';
 import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import { barrierPanels } from './grandBarriers';
-import { CHASE_BACK, CHASE_UP, GrandChase } from './grandChase';
+import { CHASE_BACK, CHASE_UP, GrandChase, raceVerticalFov } from './grandChase';
 import { GrandContacts, contactSound } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
@@ -373,9 +373,10 @@ async function start(gl: WebGL2RenderingContext) {
     const driving = mode.value === 'Drive' || chase !== undefined || race !== undefined;
     const name = themeSelect.value as Look;
     const theme = LOOKS[name], look = looks[name];
-    const fov = race ? replayFov : chase?.fov ?? (driving ? 62 : 54);
+    const aspect = width / height;
+    const fov = race ? raceVerticalFov(replayFov * radians, aspect) : (chase?.fov ?? (driving ? 62 : 54)) * radians;
     const yaw = camera.yaw + (race ? replayPan * radians : 0);
-    perspective(eye.projection, fov * radians, width / height, 0.14, 560);
+    perspective(eye.projection, fov, aspect, 0.14, 560);
     orbit(eye.view, camera.x, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
       camera.z, yaw, race ? replayPitch * radians : camera.pitch, 0);
     stream = race ? raceStream : streetStream;
@@ -404,9 +405,9 @@ async function start(gl: WebGL2RenderingContext) {
       // The ground box and backdrop are already accounted for by the streamer.
       const { triangles, drawCalls } = scene.stats();
       const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
-        wide: Math.tan(fov * radians / 2) * width / height }, quality(), theme,
-      { triangles: triangles - 12, drawCalls: drawCalls - 1 }, race ? [racePosition.x, racePosition.z] : chase?.point,
-      race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
+        wide: Math.tan(fov / 2) * aspect }, quality(), theme,
+        { triangles: triangles - 12, drawCalls: drawCalls - 1 }, race ? [racePosition.x, racePosition.z] : chase?.point,
+        race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
       const activeKeys = new Set(view.models.map(({ key }) => key));
       for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
       const taken = new Set(slots.values());

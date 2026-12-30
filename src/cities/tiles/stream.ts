@@ -3,7 +3,7 @@ import type { Theme } from '../theme';
 import type { BarrierPanel } from './grandBarriers';
 import { contains, PILOT_BOX, PILOT_ZOOM, type Address, type Bounds, type Point } from './grid';
 import { boundsOf, distance, expand } from './plan';
-import { cellsOf, frontageModels, joinModels, streetModel, type Cell } from './model';
+import { cellsOf, frontageModels, joinModels, STREET_FIXTURE_REACH, streetModel, wholeCell, type Cell } from './model';
 import { streetsOf, type Detail } from './streets';
 import { readTile, tileKey, toWorld, worldBounds, type Tile } from './tile';
 
@@ -56,6 +56,7 @@ interface TileMesh {
   streets: Cell[];
   fixtures: Cell[];
   buildings: Cell[];
+  opera?: Cell;
 }
 
 function sameParts(prior: readonly Model[] | undefined, current: readonly Model[]) {
@@ -170,12 +171,11 @@ export class TileStream {
     const count = (parts: readonly Cell[]) => parts.reduce((sum, { model }) => sum + model.indices.length / 3, 0);
     const usable = (entry: Entry) => entry.detail && entry.detail.theme === entry.baseTheme &&
       entry.detail.level <= detail && (reserved.has(entry) || entry.distance <= near + 35) ? entry.detail : undefined;
-    const streetParts = (mesh: TileMesh, keep?: Point) => [
-      ...partsOf(mesh.streets, keep),
-      ...partsOf(mesh.fixtures),
-    ];
+    const fixturesOf = (mesh: TileMesh) => partsOf(mesh.fixtures)
+      .filter(({ bounds }) => visibility(bounds, eye).distance < STREET_FIXTURE_REACH);
     const protectedCells = new Set<Cell>();
     const nearBuildings = new Set<Cell>();
+    const landmarks = new Set<Cell>();
     const nearbyFixtures = new Set<Cell>();
     const chosen = visible.flatMap((entry) => {
       if (!entry.base) return [];
@@ -186,20 +186,22 @@ export class TileStream {
           const bounds = expand(part.bounds, 2);
           if (entry === underKart && contains(point, bounds) || keep && contains(keep, bounds)) protectedCells.add(part);
         }
-        for (const part of partsOf(detail.fixtures)) {
-          if (entry === underKart && contains(point, expand(part.bounds, Math.min(near, 26)))) nearbyFixtures.add(part);
-        }
       }
+      const fixtures = fixturesOf(quality === 'low' ? entry.base : detail || entry.base);
+      for (const part of fixtures) if (visibility(part.bounds, eye).distance < 36) nearbyFixtures.add(part);
       const buildings = partsOf(entry.base.buildings);
       for (const part of buildings) if (visibility(part.bounds, eye).distance < BUILDING_RESERVE) nearBuildings.add(part);
-      return [{ entry, parts: [...streetParts(detail || entry.base, keep), ...buildings] }];
+      const opera = entry.base.opera ? partsOf([entry.base.opera]) : [];
+      for (const part of opera) landmarks.add(part);
+      return [{ entry, opera, parts: [...partsOf((detail || entry.base).streets, keep), ...fixtures, ...buildings, ...opera] }];
     });
     let triangles = GROUND_AND_SKY.triangles + extras.triangles + chosen.reduce((sum, { parts }) => sum + count(parts), 0);
     for (const choice of chosen) {
       const { entry } = choice;
       const refined = usable(entry);
       if (!refined || quality === 'low') continue;
-      const parts = [...streetParts(refined, entry === inFront ? front : undefined), ...partsOf(refined.buildings)];
+      const parts = [...partsOf(refined.streets, entry === inFront ? front : undefined), ...fixturesOf(refined),
+        ...partsOf(refined.buildings), ...choice.opera];
       const extra = count(parts) - count(choice.parts);
       if (!parts.length || triangles + extra > budget) continue;
       choice.parts = parts;
@@ -208,7 +210,7 @@ export class TileStream {
     let droppedNearBuildings = 0;
     if (triangles > budget) {
       const keepRank = (cell: Cell) => {
-        if (nearBuildings.has(cell)) return 3;
+        if (nearBuildings.has(cell) || landmarks.has(cell)) return 3;
         const [w, n, e, s] = cell.bounds;
         const x = (w + e) / 2 - eye.x, z = (n + s) / 2 - eye.z;
         const depth = x * eye.lookX + z * eye.lookZ;
@@ -270,9 +272,10 @@ export class TileStream {
   private bake(tile: Tile, theme: Theme, detail: Detail, focus?: Point, retained?: Cell[]) {
     const start = performance.now();
     const roads = streetsOf(tile, this.lapStreets, this.barriers !== undefined);
-    const streets = retained ?? cellsOf(streetModel(tile, roads, theme, detail, this.barriers), detail ? 24 : 48);
+    const streets = retained ?? cellsOf(streetModel(tile, roads, theme, detail, this.barriers), detail ? 16 : 48);
     const models = frontageModels(tile, roads, theme, detail, focus);
-    const mesh: TileMesh = { streets, fixtures: cellsOf(models.fixtures), buildings: cellsOf(models.buildings) };
+    const mesh: TileMesh = { streets, fixtures: cellsOf(models.fixtures, 24), buildings: cellsOf(models.buildings, 24),
+      opera: detail ? undefined : wholeCell(models.opera) };
     this.bakes.push(performance.now() - start);
     if (this.bakes.length > 240) this.bakes.shift();
     return mesh;
@@ -305,7 +308,8 @@ export class TileStream {
     const active = this.entries.filter((entry) => entry.tile).length;
     const bytesOf = (model?: Model) => model ? model.vertices.byteLength + model.indices.byteLength : 0;
     const bytesOfMesh = (mesh?: TileMesh) => mesh ?
-      [...mesh.streets, ...mesh.fixtures, ...mesh.buildings].reduce((bytes, cell) => bytes + bytesOf(cell.model), 0) : 0;
+      [...mesh.streets, ...mesh.fixtures, ...mesh.buildings].reduce((bytes, cell) => bytes + bytesOf(cell.model),
+        bytesOf(mesh.opera?.model)) : 0;
     const batchBytes = [...this.batches.values()].reduce((sum, batch) => sum + bytesOf(batch.model), bytesOf(this.joined?.model));
     const meshBytes = this.entries.reduce((sum, entry) => sum + bytesOfMesh(entry.base) + bytesOfMesh(entry.detail), batchBytes);
     return { active, meshBytes };

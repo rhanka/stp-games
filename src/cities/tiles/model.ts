@@ -1,6 +1,6 @@
 import type { Bounds, Point } from './grid';
 import { Mason } from '../mason';
-import { MODEL_FLOATS } from '../engine';
+import { MODEL_FLOATS, type Material } from '../engine';
 import { boundsOf } from './plan';
 import type { Theme } from '../theme';
 import { drawBuildings, drawGreen } from './buildings';
@@ -8,6 +8,15 @@ import { drawGrandBarriers, type BarrierPanel } from './grandBarriers';
 import { drawLanterns, drawStreets, drawStreetTrees, type Detail, type StreetSegment } from './streets';
 import { drawStreetLife } from './streetLife';
 import { worldBounds, type Tile } from './tile';
+
+export const STREET_FIXTURE_SEED = 768;
+export const STREET_FIXTURE_REACH = 96;
+
+class StreetFixtures extends Mason {
+  override use(material: Material, glow = 0) {
+    super.use(material, glow, STREET_FIXTURE_SEED);
+  }
+}
 
 export function streetModel(tile: Tile, streets: readonly StreetSegment[], theme: Theme, detail: Detail, barriers?: readonly BarrierPanel[]) {
   const m = new Mason();
@@ -17,13 +26,13 @@ export function streetModel(tile: Tile, streets: readonly StreetSegment[], theme
 }
 
 export function frontageModels(tile: Tile, streets: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
-  const fixtures = new Mason(), blocks = new Mason();
+  const fixtures = new StreetFixtures(), blocks = new Mason(), opera = new Mason();
   const lamps = drawLanterns(fixtures, tile, theme, detail, streets, focus);
   const trees = drawStreetTrees(fixtures, tile, theme, detail, streets);
   drawStreetLife(fixtures, tile, theme, detail, streets, [...lamps, ...trees], focus);
-  drawBuildings(blocks, tile, streets, theme, detail, focus);
+  drawBuildings(blocks, tile, streets, theme, detail, focus, opera);
   drawGreen(fixtures, tile, theme, detail, streets);
-  return { fixtures: fixtures.model(), buildings: blocks.model() };
+  return { fixtures: fixtures.model(), buildings: blocks.model(), opera: opera.model() };
 }
 
 /** Keep every visible tile in the submission when the view spans more than one batch per tile. */
@@ -42,6 +51,15 @@ export function joinModels(models: readonly ReturnType<Mason['model']>[]) {
 export interface Cell {
   bounds: Bounds;
   model: ReturnType<Mason['model']>;
+}
+
+export function wholeCell(model: ReturnType<Mason['model']>): Cell | undefined {
+  if (!model.indices.length) return;
+  const outline: Point[] = [];
+  for (let i = 0; i < model.vertices.length; i += MODEL_FLOATS) {
+    outline.push([model.vertices[i], model.vertices[i + 2]]);
+  }
+  return { model, bounds: boundsOf(outline) };
 }
 
 /** Group complete triangles by position. Bounds include the whole face, so a

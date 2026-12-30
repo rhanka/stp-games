@@ -155,12 +155,12 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
 
 /** Cast-iron lanterns on the inferred kerb, with their feet checked against roads and walls. */
 export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], focus?: Point): Point[] {
-  if (detail === 0) return [];
   const bounds = worldBounds(tile.xyz);
   const roads = segments.filter(({ path }) => !path);
   const positions: Point[] = [];
   const footprint = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
   for (const segment of roads) {
+    if (!detail && !segment.lap) continue;
     if (segment.width < 6.5 || segment.length < 14) continue;
     const { a, b, width, from, length, whole } = segment;
     const way = toward(a, b);
@@ -186,13 +186,13 @@ export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail,
 
 /** Infer a planting row only where the recorded carriageway leaves a wide pavement. */
 export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
-  if (!detail) return [];
   const bounds = expand(worldBounds(tile.xyz), -2.7);
   const roads = segments.filter(({ path }) => !path);
   const footprint = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
   const crossings = tile.crossings.map(([p]) => toWorld(tile, p));
   const trees: Point[] = [];
   for (const segment of roads) {
+    if (!detail && !segment.lap) continue;
     const { a, b, width, from, length, whole, name } = segment;
     const boulevard = name?.startsWith('Boulevard ');
     const avenue = name?.startsWith('Avenue ') && name !== "Avenue de l'Opéra"; // Keep the historic view corridor open.

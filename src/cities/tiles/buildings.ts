@@ -322,7 +322,8 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 
-export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
+export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail,
+  focus?: Point, opera = m) {
   let allowance = detail === 2 ? 6100 : 2150;
   const buildings = focus ? [...tile.buildings].sort((a, b) => {
     const nearest = (building: Building) => Math.min(...building.rings[0].map((p) => distance(focus, toWorld(tile, p))));
@@ -341,7 +342,11 @@ export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment
     allowance -= simple;
     return 1;
   };
-  for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, focus);
+  for (const building of buildings) {
+    const landmark = building.id === OPERA_FRONT || building.id === OPERA_ROOF;
+    if (landmark && detail && opera !== m) continue;
+    drawBuilding(landmark ? opera : m, tile, building, road, theme, landmark ? 0 : detail, spend, focus);
+  }
 }
 
 export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail, streets: readonly StreetSegment[]) {

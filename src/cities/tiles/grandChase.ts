@@ -6,7 +6,12 @@ export const CHASE_BACK = 6.8;
 export const CHASE_UP = 2.5;
 export const KART_OPACITY_FLOOR = 0.28;
 const FADE_TIME = 0.2;
+const MIN_HORIZONTAL_FOV = 39 * Math.PI / 180;
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
+
+export function raceVerticalFov(vertical: number, aspect: number) {
+  return Math.max(vertical, 2 * Math.atan(Math.tan(MIN_HORIZONTAL_FOV / 2) / aspect));
+}
 
 export class GrandChase {
   readonly player = place();
