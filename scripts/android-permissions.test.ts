@@ -7,8 +7,8 @@ import { audit, bundleOf, manifestOf, zipEntries } from './android-permissions.m
 
 // ---------- Fixtures: a protocol buffer writer and a zip writer, by hand ----------
 
-const varint = (n) => {
-  const bytes = [];
+const varint = (n: number): Buffer => {
+  const bytes: number[] = [];
   do {
     let byte = n % 128;
     n = Math.floor(n / 128);
@@ -17,24 +17,31 @@ const varint = (n) => {
   } while (n > 0);
   return Buffer.from(bytes);
 };
-const key = (field, wire) => varint(field * 8 + wire);
-const str = (field, text) => {
+const key = (field: number, wire: number): Buffer => varint(field * 8 + wire);
+const str = (field: number, text: string): Buffer => {
   const data = Buffer.from(text, 'utf8');
   return Buffer.concat([key(field, 2), varint(data.length), data]);
 };
-const msg = (field, body) => Buffer.concat([key(field, 2), varint(body.length), body]);
+const msg = (field: number, body: Buffer): Buffer => Buffer.concat([key(field, 2), varint(body.length), body]);
 
 const ANDROID = 'http://schemas.android.com/apk/res/android';
 /** An XmlAttribute: namespace_uri = 1, name = 2, value = 3. */
-const attribute = (name, value, ns = '') => msg(4, Buffer.concat([...(ns ? [str(1, ns)] : []), str(2, name), str(3, value)]));
+const attribute = (name: string, value: string, ns = ''): Buffer => msg(4, Buffer.concat([...(ns ? [str(1, ns)] : []), str(2, name), str(3, value)]));
 /** An XmlElement: name = 3, attribute = 4, child = 5 (each child is an XmlNode). */
-const element = (name, attributes = [], children = []) =>
+const element = (name: string, attributes: Buffer[] = [], children: Buffer[] = []): Buffer =>
   Buffer.concat([str(3, name), ...attributes, ...children.map((child) => msg(5, child))]);
 /** An XmlNode holding an element: element = 1. */
-const node = (child) => msg(1, child);
+const node = (child: Buffer): Buffer => msg(1, child);
+
+interface ManifestFixture {
+  package: string;
+  permissions?: string[];
+  sdk23?: string[];
+  nested?: string[];
+}
 
 /** A whole manifest file: the root XmlNode of a <manifest> element. */
-const manifest = ({ package: name, permissions = [], sdk23 = [], nested = [] }) =>
+const manifest = ({ package: name, permissions = [], sdk23 = [], nested = [] }: ManifestFixture): Buffer =>
   node(element('manifest', [attribute('package', name)], [
     ...permissions.map((permission) => node(element('uses-permission', [attribute('name', permission, ANDROID)]))),
     ...sdk23.map((permission) => node(element('uses-permission-sdk-23', [attribute('name', permission, ANDROID)]))),
@@ -42,10 +49,13 @@ const manifest = ({ package: name, permissions = [], sdk23 = [], nested = [] }) 
     node(element('application', [], nested.map((permission) => node(element('uses-permission', [attribute('name', permission, ANDROID)]))))),
   ]));
 
+/** A zip entry: its name, its content, and the compression method (0 stored, 8 deflated). */
+type Entry = [name: string, data: Buffer, method?: number];
+
 /** A zip file with the given entries, stored or deflated, with real CRCs. */
-const zip = (entries) => {
-  const locals = [];
-  const centrals = [];
+const zip = (entries: Entry[]): Buffer => {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
   let offset = 0;
   for (const [name, data, method = 0] of entries) {
     const nameBytes = Buffer.from(name, 'utf8');
@@ -84,9 +94,9 @@ const zip = (entries) => {
 
 // ---------- The games of the test ----------
 
-const game = (id, name) => ({ id, package: `ca.senttech.games.${name}` });
+const game = (id: string, name: string) => ({ id, package: `ca.senttech.games.${name}` });
 const games = [game('flipper', 'flipper'), game('degringolade', 'gommebrulee'), game('la-barque-coincee', 'barque')];
-const receiver = (name) => `ca.senttech.games.${name}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`;
+const receiver = (name: string): string => `ca.senttech.games.${name}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`;
 
 // ---------- The manifest reader ----------
 
@@ -138,7 +148,7 @@ let root: string;
 beforeEach(() => (root = mkdtempSync(join(tmpdir(), 'stp-games-permissions-'))));
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-const bundle = (name, entries) => {
+const bundle = (name: string, entries: Entry[]): string => {
   const path = join(root, name);
   writeFileSync(path, zip(entries));
   return path;
