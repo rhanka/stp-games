@@ -1,4 +1,5 @@
 import { SceneRenderer } from '../../gl3d/renderer';
+import type { Quality } from '../../gl3d/quality';
 import { INSTANCE_FLOATS, Scene, type Batch } from '../../gl3d/scene';
 import { LIT_VERTEX } from '../../gl3d/shaders';
 import type { Color } from '../../gl/types';
@@ -16,7 +17,7 @@ float mask(float value, float low, float high, float aa) {
 }
 vec3 zincPaint(vec3 zinc) {
   float bay = -vOwn.y - 512.0;
-  float u = dot(vLocal.xz, normalize(vec2(-vShape.z, vShape.x))) / bay;
+  float u = dot(vLocal.xz, normalize(vec2(-vSh.z, vSh.x))) / bay;
   float x = abs(fract(u) - 0.5);
   float y = vLocal.y;
   vec2 aa = max(vec2(0.002), fwidth(vec2(u, y)));
@@ -84,7 +85,7 @@ export class TileScene extends Scene {
 }
 
 export class TileRenderer extends SceneRenderer {
-  override get quality() {
+  override get quality(): Quality {
     // The pilot has one colour pass. Keep the shared renderer's shadow-map
     // redraws out of the street budget as the camera crosses tile boundaries.
     return { ...super.quality, taps: 0 as const, reads: 0 as const, window: this.level === 'high' };
@@ -97,7 +98,7 @@ export class TileRenderer extends SceneRenderer {
   protected override link(vertex: string, fragment: string) {
     if (vertex === LIT_VERTEX) {
       vertex = vertex.replace('out vec3 vWorld;', 'out float vBayPhase;\nflat out float vKartVeil;\nout vec3 vWorld;')
-        .replace('bool model = within.w < 0.5;', 'bool model = within.w < 0.5;\n  vBayPhase = own.w;\n  vKartVeil = model ? group.w : 0.0;');
+        .replace('bool mdl = within.w < 0.5;', 'bool mdl = within.w < 0.5;\n  vBayPhase = own.w;\n  vKartVeil = mdl ? group.w : 0.0;');
       fragment = fragment
         .replace('void main() {\n  vec3 base = vColor.rgb;', WINDOWS + `
 flat in float vKartVeil;
@@ -128,11 +129,11 @@ void main() {
   base = mix(base, vec3(0.96, 0.85, 0.63), ink);
   base = mix(base, vec3(0.43, 0.68, 0.76), vKartVeil * 0.38);`)
         .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : (shopSign ? base : vColor.rgb) * vOwn.z;')
-        .replace('float veil = clamp((vDepth - fog.x) * fog.y, 0.0, 1.0);', `
+        .replace('float vel = clamp((vDp - fog.x) * fog.y, 0.0, 1.0);', `
   float landmark = vOwn.y == ${LANDMARK_SEED}.0 ? 85.0 : 0.0;
   float fogRate = fog.y / (1.0 + landmark * fog.y);
-  float veil = clamp((length(eye.xyz - vWorld) - fog.x) * fogRate, 0.0, 1.0);
-  if (landmark > 0.0) veil = pow(veil, 4.0);`);
+  float vel = clamp((length(eye.xyz - vWorld) - fog.x) * fogRate, 0.0, 1.0);
+  if (landmark > 0.0) vel = pow(vel, 4.0);`);
     }
     return super.link(vertex, fragment);
   }
