@@ -125,7 +125,7 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
         const drift = animated ? Math.sin(time*0.75+i)*0.09 : 0;
         r.halo(w*(0.57-i*0.045)+drift,0.007,d*(0.16+i*0.22),d*0.36,reflected,true);
       }
-      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,time,animated,detail);
+      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,time,animated,!r.reducedMotion,detail);
       r.pop();
       r.material('stone');
       for (const side of [-1,1]) {

@@ -91,6 +91,14 @@ it('leaves a fading wake in both views and clears it on a position reset', () =>
     }).shapes('box');
   expect(plan(view, landed).length).toBeGreaterThan(plan(another, landed).length);
   expect(solid(view, landed).length).toBeGreaterThan(solid(another, landed).length);
+  const low = (v: typeof view, state: Shown, reducedMotion = false) =>
+    createRecordingRenderer3D({ ...upright, level: 'low', reducedMotion }).record({
+      render3d: r => v.draw3d(r, state, look => r.begin(eye.camera!,look)),
+    }).shapes('box');
+  expect(low(view, landed).length).toBeGreaterThan(low(another, landed).length);
+  const bumped = { ...landed, bump: { cell: 11, time: landed.time } };
+  expect(low(another, bumped).length).toBeGreaterThan(low(another, landed).length);
+  expect(low(view, bumped, true)).toEqual(low(another, landed, true));
   const fading = { ...landed, time: 0.8 };
   expect(plan(view, fading).length).toBeGreaterThan(plan(another, fading).length);
   const gone = { ...landed, time: 1.66 };

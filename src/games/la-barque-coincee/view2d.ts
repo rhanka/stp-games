@@ -73,7 +73,7 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, mo
   const positions = poses(h,s,r.reducedMotion);
   const animated = !r.reducedMotion;
   basin(line,h,style,r.theme.dark,s.time,animated,true);
-  boatWater(line,h,models,positions,wakes,s.time,animated,true);
+  boatWater(line,h,models,positions,wakes,s.time,animated,animated,true);
   const stones = style.stone.map(hex), coping = hex(style.coping);
   for (let i=0;i<w;i++) for (const b of [-rim,d]) {
     slab(i,b,0.98,rim,stones[i%2]);

@@ -70,13 +70,13 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
 }
 
 export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatModel[], poses: readonly Pose[],
-  wakes: readonly Wake[], time: number, animated: boolean, detail: boolean) {
+  wakes: readonly Wake[], time: number, ambient: boolean, interactive: boolean, detail: boolean) {
   const { width, height } = h.board;
   const gate = h.boats[0].lane;
   poses.forEach((p, i) => {
     const { stations, look } = models[i];
     const { length, beam } = look.proportions;
-    const ring = animated ? (Math.sin(time * 1.7 + i * 2.399) + 1) / 2 : 0;
+    const ring = ambient ? (Math.sin(time * 1.7 + i * 2.399) + 1) / 2 : 0;
     const stroke: WaterLine = (a,b,c,d,w,color) => {
       const x = p.x + (p.vertical ? -b : a), z = p.y + (p.vertical ? a : b);
       const u = p.x + (p.vertical ? -d : c), v = p.y + (p.vertical ? c : d);
@@ -91,20 +91,21 @@ export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatMode
         stroke(a*length,side*(w*beam+0.041),b*length,side*(v*beam+0.041),0.036,
           withAlpha(foam,(look.child ? 0.47 : 0.34) + ring * 0.082));
       }
-      if (animated) {
+      if (ambient) {
         const hull = p.length/2;
         const swell = side*(0.39+0.075*ring);
         const color = withAlpha(foam,(1-ring)*0.25);
         stroke(-hull*0.59,swell*0.86,-hull*0.22,swell,0.019,color);
         stroke(-hull*0.22,swell,hull*0.34,swell*0.98,0.019,color);
-        if (p.ring) {
-          const wave = side*(0.38+(1-p.ring)*0.31);
-          stroke(-hull*0.62,wave*0.77,-hull*0.15,wave,0.043,withAlpha(foam,p.ring*0.75));
-          stroke(-hull*0.15,wave,hull*0.55,wave*0.89,0.043,withAlpha(foam,p.ring*0.75));
-        }
+      }
+      if (interactive && p.ring) {
+        const hull = p.length/2;
+        const wave = side*(0.38+(1-p.ring)*0.31);
+        stroke(-hull*0.62,wave*0.77,-hull*0.15,wave,0.043,withAlpha(foam,p.ring*0.75));
+        stroke(-hull*0.15,wave,hull*0.55,wave*0.89,0.043,withAlpha(foam,p.ring*0.75));
       }
     }
-    if (!animated) return;
+    if (!interactive) return;
     const at = p.vertical ? p.y : p.x;
     for (const wake of wakes) {
       if (wake.boat !== i) continue;
