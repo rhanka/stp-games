@@ -42,14 +42,15 @@ packages of `games.json` and the SHA-256 certificate fingerprints that Google Pl
 owner puts in `android/fingerprints.json` (`{ "<package>": ["AA:BB:…"] }`). As long as there is no
 fingerprint, the file is absent — and the command removes a stale one.
 
-**Our publisher does not serve a folder that starts with a dot.** The release archive checker
-(`scripts/deploy/publisher/release-check/archive.mjs`, `validateEntryPath`) refuses any path segment
-that starts with a dot (« tar: hidden file refused »), for the manifest and the archive alike, so
-this file cannot go through the signed release pipeline as it is. The nginx of `deploy/site/nginx`
-would serve it (its URI rule allows dots and `try_files` would find the file), but the file can
-never arrive that way. Serving `/.well-known/assetlinks.json` needs an explicit exception in the
-publisher, or another way to put the file on the host — an owner and platform decision. Without a
-valid asset links file, Android opens the site with the browser address bar instead of full screen.
+The release archive checker (`scripts/deploy/publisher/release-check/archive.mjs`,
+`validateEntryPath`) refuses every path segment that starts with a dot — except this exact regular
+file, `.well-known/assetlinks.json`, which it lets through for the manifest and the archive alike;
+its folder, its neighbours and the same name elsewhere or in another case stay refused. The nginx
+of `deploy/site/nginx` serves it with an exact `location = /.well-known/assetlinks.json`, from the
+current release only, so a removed fingerprint is not served out of the former release. The file
+therefore goes through the signed release pipeline like any other file of `public/`: run the
+command, then build and deploy the web site. Without a valid asset links file, Android opens the
+site with the browser address bar instead of full screen.
 
 ## Build
 

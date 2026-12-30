@@ -188,11 +188,10 @@ export function assetLinks(games, fingerprints) {
  * Writes public/.well-known/assetlinks.json from the fingerprints, or removes it when there are
  * none: the file is absent as long as there is no fingerprint. Returns the written path or null.
  *
- * Note for whoever runs this: our publisher does NOT serve a folder that starts with a dot. The
- * release archive checker (scripts/deploy/publisher/release-check/archive.mjs, validateEntryPath)
- * refuses any segment that starts with a dot ("tar: hidden file refused"), so this file cannot be
- * published through the signed release pipeline as it is; nginx itself would serve it. Serving it
- * needs an explicit exception in the publisher, or another way to put the file on the host.
+ * The release archive checker (scripts/deploy/publisher/release-check/archive.mjs, validateEntryPath)
+ * refuses every segment that starts with a dot except this exact regular file, and the nginx of
+ * deploy/site/nginx serves it from the current release only: the file goes through the signed
+ * release pipeline like any other file of public/. Run this, then build and deploy the web site.
  */
 export function writeAssetLinks(root, games, fingerprints) {
   const file = join(root, ASSET_LINKS);
@@ -233,7 +232,7 @@ if (process.argv[1] === import.meta.filename) {
       console.log('no fingerprint: no .well-known/assetlinks.json (absent as long as there is none)');
     } else {
       console.log(`wrote ${written}`);
-      console.log('note: the publisher refuses a folder that starts with a dot (release-check/archive.mjs: "hidden file refused"); serving this file needs an exception or another way.');
+      console.log('build and deploy the web site: nginx serves the file from the current release only');
     }
   } else {
     console.error('usage: node scripts/android-games.mjs check | res | assetlinks');

@@ -32,11 +32,11 @@ part pictures enriches them. The texts of each store page, in both languages, ar
 ## `/.well-known/assetlinks.json`
 
 `node scripts/android-games.mjs assetlinks` builds it from `games.json` and the fingerprints Google
-gives (`android/fingerprints.json`); absent as long as there is none. **Our publisher does not serve
-a folder that starts with a dot**: the release archive checker refuses any segment starting with a
-dot (« hidden file refused »), so serving the file needs an exception in the publisher or another
-way onto the host — see `android/README.md` for the full answer. Without a valid asset links file,
-Android opens the site with the browser address bar instead of full screen.
+gives (`android/fingerprints.json`); absent as long as there is none. The release archive checker
+refuses every segment starting with a dot except this exact regular file, and nginx serves it with
+an exact location from the current release only — see `android/README.md` for the full answer.
+Without a valid asset links file, Android opens the site with the browser address bar instead of
+full screen.
 
 ## Privacy
 
@@ -72,8 +72,9 @@ are in `docs/play-store/FORMS.md`.
    set the variable `ANDROID_SIGNING` to `enabled`.
 5. **Copy the SHA-256 fingerprint of the Play app signing key** of each package from the Play
    Console into `android/fingerprints.json`, run `node scripts/android-games.mjs assetlinks`, and
-   get `/.well-known/assetlinks.json` served — which needs the publisher exception or another way
-   onto the host (platform decision) — **before** expecting the browser bar to disappear.
+   deploy the web build so `/.well-known/assetlinks.json` is served (the release pipeline carries
+   this one hidden file; nginx serves it from the current release only) — **before** expecting the
+   browser bar to disappear.
 6. **Run the Android workflow** (Actions → Android → Run workflow). Before each upload of an app,
    raise its `code` in `android/games.json` above the last code uploaded for that package — each
    package has its own code, and an update of one app alone needs no new site version. Download
