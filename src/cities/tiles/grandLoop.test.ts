@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { openGrandPack } from '../../../debug/grandPack';
+import { Mason } from '../mason';
+import { drawGrandMarkings } from './grandMarkings';
 import { MACHINE_IDS } from '../../games/degringolade/kartMachines';
 import { edgeAt } from '../../games/degringolade/track';
 import { barrierPanels } from './grandBarriers';
@@ -203,4 +205,15 @@ it('rejects missing alignment, zero-radius arcs and coincident survey tangents',
   const metres = (audit.driving.metres as unknown as readonly RoadMetre[]).map((row, i, rows) =>
     i === 1 ? [rows[3][0], rows[3][1], ...row.slice(2)] as unknown as RoadMetre : row);
   expect(() => installGrandRace(metres)).toThrow('Coincident surveyed lap neighbours');
+});
+
+
+it('draws the gantry without painting bend markings for absent stations', () => {
+  const metres = audit.driving.metres as unknown as readonly RoadMetre[];
+  const { track } = installGrandRace(metres);
+  const mason = new Mason();
+  const face = vi.spyOn(mason, 'face');
+  drawGrandMarkings(mason, track, metres.slice(0, 40), GRAND_START);
+  expect(mason.model().indices.length).toBeGreaterThan(0);
+  expect(face.mock.calls.some(([, , a]) => a[1] > 0.07 && a[1] < 0.15)).toBe(false);
 });

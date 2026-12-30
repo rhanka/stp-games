@@ -196,7 +196,7 @@ it('keeps the same joined tiles when nearby entries swap distance and the extras
   const stream = new TileStream({ get: async (address) => parsed(address) }, addresses);
   const [, n, e] = worldBounds(origin);
   const eye = { ...eyeAt(origin), x: e - 8, z: n + 24, wide: 4 };
-  const extras = { drawCalls: MAX_CALLS, triangles: 0 };
+  const extras = { drawCalls: MAX_CALLS - 2, triangles: 0 };
   const update = (view = eye) => stream.update(view, 'low', TODAY, extras);
   for (let i = 0; i < 8; i++) {
     update();
