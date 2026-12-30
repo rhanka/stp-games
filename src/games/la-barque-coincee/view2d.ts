@@ -4,6 +4,7 @@ import type { Point2 } from '../../gl3d/shapes';
 import type { Shown } from '../../tiles/game';
 import type { Grid, Room } from '../../tiles/layout';
 import { BEYOND, ease, hash } from '../../tiles/numbers';
+import { vesselModel } from './boats';
 import type { Harbour } from './rules';
 
 export const C = {
@@ -76,16 +77,15 @@ function boat(r: Renderer, p: Pose, x: number, y: number, k: number) {
   const shell = (scale: number, color: Color) => r.poly(hull(p.length).flatMap(([a,b]) => at(a*scale,b*scale)), color);
   if (p.wake) for (const side of [-1,1]) line(-p.wake*(p.length/2-0.3),0,-p.wake*(p.length/2+0.25),side*0.44,0.04,C.foam);
   if (p.ring) r.circle(x,y,k*(0.78-p.ring*0.35),withAlpha(C.foam,p.ring),{stroke:2});
+  if (p.hero) {
+    vesselModel('hero').draw2d(r,x,y,k,p.vertical,p.selected);
+    return;
+  }
   if (p.selected) shell(1.085, C.gold);
   shell(1,C.ink);
   shell(0.94,p.paint);
-  shell(0.80,p.hero ? C.red : C.deck);
-  if (p.hero) {
-    line(-0.21,-0.35,-0.21,0.31,0.065,C.ink);
-    r.poly([...at(-0.16,-0.32),...at(0.53,0.22),...at(-0.16,0.22)],C.sail);
-    r.poly([...at(-0.23,-0.34),...at(-0.66,-0.21),...at(-0.23,-0.09)],C.gold);
-    for (const side of [-1,1]) line(0.57,0.21*side,0.77,0,0.055,C.sail);
-  } else if (p.length === 2) {
+  shell(0.80,C.deck);
+  if (p.length === 2) {
     for (const side of [-1,1]) {
       line(-0.55,side*0.2,0.47,-side*0.19,0.065,C.wood);
       line(-0.56,side*0.2,-0.38,side*0.14,0.12,C.ink);

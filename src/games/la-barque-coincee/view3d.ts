@@ -4,13 +4,12 @@ import { plate } from '../../gl3d/shapes';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { isAtRest, lightOf, putAround } from '../../tiles/around';
 import type { View } from '../../tiles/game';
+import { vesselModel } from './boats';
 import { harbourPlace } from './harbour';
 import type { Harbour } from './rules';
 import { C, flat, hull, type Pose, poses, rim, sea } from './view2d';
 
 const bodies = [plate(hull(2), 0.18, 0.035), plate(hull(3), 0.18, 0.035)];
-const sail = plate([[0,0],[0.69,0],[0,0.55]], 0.025, 0.005);
-const flag = plate([[0,0],[-0.43,0.1],[0,0.2]], 0.02, 0.003);
 
 function vessel(r: Renderer3D, p: Pose, time: number) {
   const { length, hero, paint, selected, wake, ring } = p;
@@ -36,6 +35,13 @@ function vessel(r: Renderer3D, p: Pose, time: number) {
     r.mesh(bodies[length - 2], 0, 0, 0, color);
     r.pop();
   }
+  if (hero) {
+    const model = vesselModel('hero');
+    if (selected) model.highlight(r);
+    model.draw3d(r);
+    r.pop();
+    return;
+  }
   if (selected) {
     r.push();
     r.glow(0.52);
@@ -44,24 +50,8 @@ function vessel(r: Renderer3D, p: Pose, time: number) {
   }
   layer(0.08, 1, 1, C.ink);
   layer(0.125, 0.91, 0.96, paint);
-  layer(0.142, 0.73, 0.82, hero ? C.red : C.deck);
-  if (hero) {
-    r.material('wood');
-    r.box(-0.19, 0.44, 0, 0.048, 0.53, 0.048, C.ink, 0);
-    r.material('cloth');
-    // The sail leans back so that the eye above the water sees its whole face.
-    r.push();
-    r.translate(-0.15, 0.25, 0.21);
-    r.rotateX(-0.86);
-    r.mesh(sail, 0, 0, 0, C.sail);
-    r.pop();
-    r.push();
-    r.translate(-0.2, 0.52, 0.06);
-    r.rotateX(-0.7);
-    r.mesh(flag, 0, 0, 0, C.gold);
-    r.pop();
-    r.box(0.57, 0.224, 0, 0.075, 0.023, 0.42, C.sail, 0);
-  } else if (length === 2) {
+  layer(0.142, 0.73, 0.82, C.deck);
+  if (length === 2) {
     for (const side of [-1, 1]) {
       r.push();
       r.rotateY(side * 0.36);
