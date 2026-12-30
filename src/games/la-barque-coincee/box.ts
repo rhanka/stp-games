@@ -1,22 +1,54 @@
 import type { BoxKit } from '../../core/box';
+import type { Point2 } from '../../gl3d/shapes';
+import { PLAISANCE } from './boat-looks';
+import type { Station } from './boat-model';
+import { vesselModel } from './boats';
 
-export function drawBox({ room, cut, rod, group, turned, block }: BoxKit) {
-  const red = '#da3024', ivory = '#fff3d9', gold = '#ffca34', navy = '#213f51';
-  room({ ground: '#218c9e', far: '#114c61', eye: [1.3, 2.7, 5.2] });
-  group({ at: [-0.96, 0, -0.48], turn: [0, 30, 0], scale: 0.62 }, () => {
-    cut([0,0,0], [[-0.86,0.35],[-0.68,0.08],[0.48,0.06],[0.9,0.19],[1.03,0.43],[0.48,0.36]], 0.65, navy, 0.11);
-    rod([-0.52,0.39,-0.22],[0.85,0.45,0.26],0.039,'#a47247');
+const paint = (value: number) => `#${value.toString(16).padStart(6, '0')}`;
+
+/** The box cutter makes horizontal slices from the same plan as each vessel. */
+function outline(stations: readonly Station[], edge: 1 | 2, inset = 1): Point2[] {
+  return [
+    ...stations.map((station): Point2 => [station[0] * inset, station[edge] * inset]),
+    ...[...stations].reverse().map((station): Point2 => [station[0] * inset, -station[edge] * inset]),
+  ];
+}
+
+export function drawBox({ room, cut, rod, group, block }: BoxKit) {
+  const { basin, sea, trim, hull } = PLAISANCE;
+  const cream = paint(trim.cream), timber = paint(trim.timber), brass = paint(trim.brass);
+  room({ ground: paint(basin[0]), far: paint(sea[1]), eye: [1.1, 3.6, 4.8], at: [0, 0.42, -0.23] });
+
+  const slice = (y: number, shape: readonly Point2[], depth: number, color: string, bevel: number) => {
+    group({ at: [0, y, 0], turn: [90, 0, 0] }, () => cut([0, 0, 0], shape, depth, color, bevel));
+  };
+
+  group({ at: [0.48, 0, -1.46], turn: [0, 36, 0], scale: 0.85 }, () => {
+    const skiff = vesselModel('skiff');
+    slice(0.08, outline(skiff.stations, 2), 0.16, paint(hull.skiff), 0.06);
+    slice(0.17, outline(skiff.stations, 1), 0.1, paint(hull.skiff), 0.035);
+    slice(0.224, outline(skiff.stations, 1, 0.86), 0.019, paint(trim.darkWood), 0.006);
+    for (const x of [-0.51, -0.02, 0.45]) {
+      block([x, 0.25, 0], [0.115, 0.029, 2 * skiff.at(x)[1] - 0.09], timber, 0.01);
+    }
+    for (const side of [-1, 1]) {
+      rod([-0.65, 0.28, side * 0.2], [0.59, 0.33, side * 0.075], 0.019, timber);
+      block([-0.56, 0.28, side * 0.2], [0.22, 0.03, 0.09], timber, 0.011);
+    }
   });
-  group({ at: [-0.13, 0, 0.33], turn: [0, -12, 0] }, () => {
-    cut([0,0,0], [[-1,0.42],[-0.86,0.2],[-0.59,0.1],[0.45,0.08],[0.74,0.17],[1.08,0.48],[0.54,0.39],[-0.52,0.37]], 0.77, red, 0.09);
-    cut([0,0,0], [[-0.92,0.45],[-0.58,0.37],[0.52,0.39],[1.01,0.47],[0.54,0.45],[-0.51,0.43]], 0.65, ivory, 0.014);
-    rod([0.62,0.43,0],[1.19,0.52,0],0.032,'#8b522e');
-    rod([0.28,0.39,0],[0.13,1.79,-0.05],0.034,'#dea958');
-    cut([0,0,0], [[0.24,0.52],[-0.86,0.55],[-0.66,1.19],[-0.50,1.64],[0.16,1.45]], 0.065, ivory, 0.024);
-    rod([-0.5,1.64,0],[0.16,1.45,0],0.024,'#dea958');
-    cut([0,0,0], [[0.13,1.80],[-0.47,1.75],[0.14,1.65]], 0.047, gold);
+
+  group({ at: [0.12, 0, 0.28], turn: [0, -13, 0], scale: 1.13 }, () => {
+    const { stations } = vesselModel('hero');
+    slice(0.09, outline(stations, 2), 0.18, paint(hull.hero), 0.067);
+    slice(0.195, outline(stations, 1), 0.11, paint(hull.hero), 0.038);
+    slice(0.25, outline(stations, 1, 0.88), 0.027, cream, 0.009);
+    rod([0.62, 0.25, 0], [0.98, 0.31, 0], 0.031, paint(trim.darkWood));
+    group({ at: [0, 0, 0.09], turn: [0, 14, 0] }, () => {
+      rod([0.28, 0.23, 0], [0.15, 1.27, 0], 0.029, timber);
+      cut([0, 0, 0], [[0.24,0.35],[-0.79,0.37],[-0.44,1.21],[0.17,1.02]], 0.039, paint(trim.sail), 0.012);
+      rod([-0.79, 0.37, 0], [0.24, 0.35, 0], 0.021, timber);
+      rod([-0.44, 1.21, 0], [0.17, 1.02, 0], 0.018, timber);
+      cut([0, 0, 0], [[0.15,1.28],[-0.32,1.28],[0.17,1.16]], 0.026, brass, 0.008);
+    });
   });
-  block([0.91,0,-0.91],[0.63,0.19,0.65],'#aa9b85',0.04);
-  for (const i of [0,1,2]) turned([0.91,i*0.31,-0.91], [[0,0],[0.18,0],[0.17,0.31],[0,0.31]], i === 1 ? ivory : red);
-  turned([0.91,0.93,-0.91], [[0,0],[0.13,0],[0.13,0.18],[0,0.18]], gold);
 }
