@@ -190,12 +190,12 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
 });
 
 describe('a scene with models', () => {
-  const look = { shadows: undefined as number | undefined, stage: { min: [-4, -1, -4] as const, max: [4, 3, 4] as const }, lamps: [{ at: [0, 0, 0] as [number, number, number], color: [1, 1, 1] as const, reach: 1 }] };
+  const look = { shadows: 0, stage: { min: [-4, -1, -4] as const, max: [4, 3, 4] as const }, lamps: [{ at: [0, 0, 0] as [number, number, number], color: [1, 1, 1] as const, reach: 1 }] };
   const scenery = vi.fn((r3: Renderer3D) => {
     r3.box(0, 0, 0, 1, 1, 1, testTheme.accent);
     r3.sphere(0, 1, 0, 1, testTheme.accent);
   });
-  const scene = (at = 0, state = 0, halo = at) => (r3: Renderer3D) => {
+  const scene = (at = 0, state = 0) => (r3: Renderer3D) => {
     r3.begin(camera, look);
     r3.still('scenery', bake, scenery, state);
     r3.push();
@@ -204,16 +204,16 @@ describe('a scene with models', () => {
     r3.pop();
     r3.sphere(at, 0, 0, 1, testTheme.accent);
     r3.shadow(at, 0, 0, 1, 1);
-    r3.halo(halo, 0, 0, 1, testTheme.accent);
+    r3.halo(at, 0, 0, 1, testTheme.accent);
   };
   const start = () => {
     scenery.mockClear();
-    look.shadows = undefined;
+    look.shadows = 0;
     const test = setup(true);
     /** The draw calls of a frame: how many triangles each. */
-    const frame = (at?: number, state?: number, halo?: number) => {
+    const frame = (at?: number, state?: number) => {
       test.calls.length = 0;
-      test.renderer.frame(flat, scene(at, state, halo));
+      test.renderer.frame(flat, scene(at, state));
       return test.named('drawElementsInstanced').map(({ args }) => [args[2], args[1] as number / 3, args[4]]);
     };
     return { ...test, frame };
@@ -221,29 +221,15 @@ describe('a scene with models', () => {
   const MODELS = [['UNSIGNED_INT', 44 + 196, 1], ['UNSIGNED_INT', 44, 1]];
   const OTHERS = [['UNSIGNED_SHORT', 196, 1], ['UNSIGNED_SHORT', 2, 2]];
 
-  it('moves the maps with a model and reuses the scenery on each move and undo', () => {
-    const { frame, named } = start();
+  it('draws each of them by one call, and their shadows alone, once', () => {
+    const { frame } = start();
     expect(frame()).toEqual([...MODELS, ...MODELS, ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
-    const moving = [MODELS[1], MODELS[1], ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)];
-    for (const at of [1, 2, 0]) {
-      expect(frame(at)).toEqual(moving);
-      expect(named('blitFramebuffer')).toHaveLength(2);
-      expect(frame(at)).toEqual([]);
-    }
-    expect(frame(0, 0, 1)).toEqual([OTHERS[0], ...MODELS, OTHERS[1]]);
-    expect(named('blitFramebuffer')).toHaveLength(0);
-    expect(scenery).toHaveBeenCalledOnce();
-  });
-
-  it('honours a look that chooses when to move the model shadows', () => {
-    const { frame, named } = start();
-    look.shadows = 0;
-    frame();
-    expect(frame(1)).toHaveLength(4);
-    expect(named('blitFramebuffer')).toHaveLength(0);
+    expect(frame(1)).toEqual([...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
     look.shadows = 1;
-    expect(frame(1)).toHaveLength(6);
-    expect(named('blitFramebuffer')).toHaveLength(2);
+    // The cart throws its shadow from another place; the shadows of the scenery are copied from their own maps.
+    expect(frame(1)).toEqual([MODELS[1], MODELS[1], ...OTHERS.slice(0, 1), ...MODELS, ...OTHERS.slice(1)]);
+    expect(frame(2)).toHaveLength(4);
+    expect(scenery).toHaveBeenCalledOnce();
   });
 
   it('draws the shadows of the scenery again when it is another one, and keeps them for the next moves', () => {
@@ -253,6 +239,7 @@ describe('a scene with models', () => {
     // Into the maps of the scenery, then into those that the scene reads.
     expect(named('clear').map(({ args }) => args)).toEqual([[2], [1], [3]]);
     expect(frame(0, 1).slice(0, 4)).toEqual([...MODELS, ...MODELS]);
+    look.shadows = 1;
     expect(frame(3, 1).slice(0, 3)).toEqual([MODELS[1], MODELS[1], OTHERS[0]]);
     expect(named('blitFramebuffer')).toHaveLength(2);
     expect(named('createFramebuffer')).toEqual([]);
@@ -292,7 +279,7 @@ describe('a scene with models', () => {
     expect(scenery).toHaveBeenCalledTimes(2);
     expect(named('deleteBuffer')).toHaveLength(3);
     expect(named('deleteVertexArray')).toHaveLength(1);
-    expect(frame(1, 1)).toHaveLength(6);
+    expect(frame(1, 1)).toHaveLength(4);
     expect(scenery).toHaveBeenCalledTimes(2);
   });
 

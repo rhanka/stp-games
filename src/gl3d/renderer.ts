@@ -164,7 +164,7 @@ export class SceneRenderer {
   #moulds = new Map<Mesh | Model | null, Mould>();
   /** The models that threw the shadows of the maps, and `look.shadows` at that time. */
   #cast: Batch[] = [];
-  #moment: number | undefined;
+  #moment = 0;
   /** The scenery has moved since the maps were drawn; there is a scenery, and something else that throws shadows. */
   #stale = false;
   #layered = false;
@@ -479,13 +479,10 @@ export class SceneRenderer {
     const { scene } = this;
     const { batches, camera, look, theme } = scene;
     let moved = false;
-    let modelsMoved = false;
     for (let i = 0; i < batches.length; i++) {
-      const batch = batches[i];
-      if (!this.send(batch, this.sentOf(batch)) || !isSolid(batch)) continue;
+      if (!this.send(batches[i], this.sentOf(batches[i])) || !isSolid(batches[i])) continue;
       moved = true;
-      modelsMoved ||= !!batch.model;
-      this.#stale ||= !!batch.fixed;
+      this.#stale ||= !!batches[i].fixed;
     }
     if (this.solids.length === 0 || moved) this.solids = batches.filter(isSolid);
     this.shown = { look, theme, camera: camera !== null };
@@ -493,14 +490,14 @@ export class SceneRenderer {
     if (camera) {
       this.chooseMood(look, theme, look?.follows ? headingOf(camera.views[0]) : 0);
       // Before the canvas is cleared: a phone loses time when it leaves a picture half drawn.
-      this.throwShadows(moved, modelsMoved, look, camera);
+      this.throwShadows(moved, look, camera);
       this.setLook(look, theme, width, height, place);
     }
     this.paint(width, height, place);
   }
 
-  protected throwShadows(moved: boolean, modelsMoved: boolean, look: SceneLook | undefined, camera: Camera) {
-    const change = this.#chooseCasters(moved, modelsMoved, look?.shadows);
+  protected throwShadows(moved: boolean, look: SceneLook | undefined, camera: Camera) {
+    const change = this.#chooseCasters(moved, look?.shadows ?? 0);
     if (this.maps && (look?.stage || findStage(this.#stage, this.#casters, camera))) {
       this.maps.update(look?.stage ?? this.#stage, this.lights.key, change, this.#layered, this.drawCasters);
     }
@@ -558,12 +555,11 @@ export class SceneRenderer {
   }
 
   /** What throws shadows: the models alone, as soon as there is one. Says which of their shadows are to be drawn again. */
-  #chooseCasters(moved: boolean, modelsMoved: boolean, moment: number | undefined): number {
+  #chooseCasters(moved: boolean, moment: number): number {
     const { solids } = this, cast = this.#cast;
     let count = 0;
     let fixed = 0;
-    // A look can choose when moving models update their maps. Otherwise follow their uploads.
-    let change = this.#moment !== moment || (moment === undefined && modelsMoved) ? MOVERS : NOTHING;
+    let change = this.#moment === moment ? NOTHING : MOVERS;
     for (let i = 0; i < solids.length; i++) {
       const batch = solids[i];
       if (!batch.model || batch.count === 0) continue;
