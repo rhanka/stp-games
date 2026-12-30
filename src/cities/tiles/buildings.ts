@@ -1,11 +1,11 @@
 import { triangulate } from '../../gl3d/faces';
-import { chance, dim, hex, mix, pick, type Mason, type Paint, type V } from '../mason';
-import { widthOf, write } from '../letters';
+import { chance, dim, mix, pick, type Mason, type Paint, type V } from '../mason';
 import type { Theme } from '../theme';
 import type { Point } from './grid';
 import { OPERA_FRONT, OPERA_ROOF, operaFront, operaRoof } from './opera';
 import { area, distance, inRing, offset, segmentDistance, toward } from './plan';
 import { chimneys, dormers, mansard, zincSlope } from './roofs';
+import { SHOP_NAMES, SHOP_SIGN_SEED } from './shopSigns';
 import { at, type Detail, type StreetSegment } from './streets';
 import { polygonRoof } from './surface';
 import { toWorld, type Building, type Tile } from './tile';
@@ -51,7 +51,7 @@ export function facadeStoreys(height: number, style: number) {
   const floors = Math.round(upper / (STOREY_BASE + style * STOREY_VARIATION));
   return { ground, floors, storey: upper / Math.max(1, floors) };
 }
-const SHOP_NAMES = ['CAFE NACRE', 'ORBEL', 'FLEURS', 'VELOR', 'LIBRAIRIE', 'ATELIER', 'THE NOIR', 'PAPIER', 'MORILLE', 'LUTIN', 'BOIS', 'IVOIRE'];
+export const BALCONY_SEED = 320;
 const AVENUE = "Avenue de l'Opéra";
 const RICHELIEU_CORNER = 'BATIMENT0000000245183722';
 
@@ -67,12 +67,13 @@ interface Front {
   side: number;
   shop: boolean;
   street: boolean;
+  boulevard: boolean;
   lowFixture: boolean;
   shortBayPhase?: number;
   cutBays?: boolean;
 }
 
-function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Mason) {
+function facade(m: Mason, theme: Theme, front: Front, detail: Detail) {
   const { a, b, length, count, high, paint, id, side, shop, street, lowFixture, style } = front;
   const tangent = toward(a, b);
   const [nx, nz] = [tangent[1], -tangent[0]];
@@ -116,26 +117,19 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
     face(trim, 0, length, high - 0.26, high, 0.07);
   };
 
-  const slab = (bottom: number, depth: number, balcony: boolean) => {
+  const slab = (bottom: number, depth: number) => {
     m.use('matte');
     face(trim, 0, length, bottom - 0.18, bottom, depth);
     m.face(dim(trim, 0.78), DOWN, point(0, bottom - 0.18), point(length, bottom - 0.18),
       point(length, bottom - 0.18, depth), point(0, bottom - 0.18, depth));
-    if (!balcony) return;
     m.face(trim, UP, point(0, bottom), point(length, bottom), point(length, bottom, depth), point(0, bottom, depth));
-    m.use('matte');
-    const railBottom = bottom + 0.1, railTop = bottom + 0.84;
-    face(theme.rail, 0, length, railTop - 0.05, railTop, depth);
-    face(theme.rail, 0, length, railBottom, railBottom + 0.045, depth);
-    const posts = Math.max(2, Math.ceil(length / (detail ? 0.38 : 1.35)));
-    for (let i = 0; i <= posts; i++) {
-      const x = i * length / posts;
-      face(theme.rail, Math.max(0, x - 0.018), Math.min(length, x + 0.018), railBottom, railTop, depth);
-    }
-    for (const u of [0, length]) {
-      const n: V = u ? [tangent[0], 0, tangent[1]] : [-tangent[0], 0, -tangent[1]];
-      m.face(theme.rail, n, point(u, railTop - 0.05), point(u, railTop - 0.05, depth), point(u, railTop, depth), point(u, railTop));
-    }
+    const foot = bottom + 0.06;
+    m.base = point(0, foot, depth);
+    m.use('satin', theme.night ? 0.09 : 0, -BALCONY_SEED);
+    const span = Math.max(1, Math.round(length / 0.46));
+    m.face(theme.rail, out, point(0, foot, depth), point(length, foot, depth),
+      point(length, foot + 0.82, depth), point(0, foot + 0.82, depth), [0, span]);
+    m.base = at(a, high);
   };
 
   const row = (base: number, end: number, bottom: number, top: number, half: number, floor: number) => {
@@ -170,7 +164,9 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
     face(paint, last, length, bottom, top);
   };
 
-  if (front.cutBays) {
+  const balconyAt = (floor: number) => street && length > 2.4 &&
+    (style !== 3 && floor === 0 || style !== 1 && floor === floors - 2 && floor > 0);
+  if (front.cutBays && detail === 2) {
     patterned(-0.18, ground);
     for (let floor = 0; floor < floors; floor++) {
       const h = ground + floor * storey;
@@ -186,16 +182,20 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
     else patterned(-0.18, ground);
     for (let floor = 0; floor < floors; floor++) {
       const y = ground + floor * storey, end = y + storey;
-      const balcony = street && (style !== 3 && floor === 0 || style !== 1 && floor === floors - 2 && floor > 0);
+      const balcony = balconyAt(floor);
       if (detail === 2 && (floor === 0 || balcony)) {
         row(y, end, y + storey * 0.16, y + storey * (0.78 + style * 0.025),
           Math.min(bay * (0.24 + style * 0.025), 0.83), floor);
       } else patterned(y, end);
-      if (balcony && length > 1.8) slab(y + storey * 0.15, 0.52, true);
     }
     if (!floors) {
       m.use('matte');
       face(paint, 0, length, ground, high);
+    }
+  }
+  if (!lowFixture && (detail || front.boulevard)) {
+    for (let floor = 0; floor < floors; floor++) {
+      if (balconyAt(floor)) slab(ground + (floor + 0.15) * storey, 0.61);
     }
   }
   cornice();
@@ -211,39 +211,23 @@ function facade(m: Mason, theme: Theme, front: Front, detail: Detail, signs?: Ma
     const r = unitWidth * (unit + 1) - Math.min(0.45, unitWidth * 0.11);
     const base = ground - 0.69;
     const fascia = chance(id, seed, 18) < 0.5 ? 0.43 : 0.59;
-    m.use('matte');
-    face(shopPaint, l, r, base, base + fascia, 0.084);
+    const sign = Math.floor(chance(id, seed, 47) * SHOP_NAMES.length);
+    const word = SHOP_NAMES[sign];
+    const title = Math.min(r - l, word.length * 0.29);
+    const pad = (r - l - title) / 2;
+    const phase = pad * word.length / title;
+    m.base = point(l, base + (fascia - 0.26) / 2, 0.084);
+    m.use('matte', theme.night ? 0.44 : 0, -(SHOP_SIGN_SEED + sign));
+    m.face(shopPaint, out, point(l, base, 0.084), point(r, base, 0.084),
+      point(r, base + fascia, 0.084), point(l, base + fascia, 0.084), [word.length + phase, -phase]);
+    m.base = at(a, high);
     if (chance(id, seed, 19) < 0.56) {
       m.use('cloth');
       const depth = 0.57 + chance(id, seed, 37) * 0.4;
       m.face(cloth, UP, point(l, base, 0.08), point(r, base, 0.08), point(r, base - 0.37, depth), point(l, base - 0.37, depth));
       face(dim(cloth, 0.81), l, r, base - 0.46, base - 0.37, depth);
     }
-    if (!signs) continue;
-    const word = pick(SHOP_NAMES, chance(id, seed, 47));
-    const size = Math.min(0.32, (r - l - 0.25) / widthOf(word, 1));
-    const middle = (l + r) / 2, width = widthOf(word, size);
-    signs.base = at(a, high);
-    signs.use('matte', theme.night ? 0.70 : 0.14);
-    write(signs, word, size, size * 0.105, hex(0xf6e4be), out,
-      (x, y) => point(middle + width / 2 - x, base + (fascia - size) / 2 + y, 0.092));
-
-    if (unit !== 0 || unitWidth < 5.5) continue;
-    const short = word.split(' ').at(-1)!;
-    const bladeSize = Math.min(0.19, 0.74 / widthOf(short, 1));
-    const u = l + 0.64;
-    const blade = (side: number, d: number, y: number) => point(u + side * 0.025, y, d);
-    for (const side of [-1, 1]) {
-      const normal: V = [tangent[0] * side, 0, tangent[1] * side];
-      signs.use('matte');
-      signs.face(shopPaint, normal, blade(side, 0.18, base - 0.46), blade(side, 0.18, base - 0.07),
-        blade(side, 1.07, base - 0.07), blade(side, 1.07, base - 0.46));
-      signs.use('matte', theme.night ? 0.65 : 0);
-      write(signs, short, bladeSize, bladeSize * 0.105, hex(0xf3e7ce), normal,
-        (x, y) => point(u + side * 0.033, base - 0.36 + y, 0.62 + side * (x - widthOf(short, bladeSize) / 2)));
-    }
   }
-
 }
 
 
@@ -271,7 +255,7 @@ function roofTop(m: Mason, paint: Paint, rings: readonly (readonly Point[])[], h
   polygonRoof(rings, (a, b, c, d) => m.face(paint, UP, at(a, height), at(b, height), at(c, height), at(d, height)));
 }
 
-function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, spend: (front: Front, far: number) => Detail, signs: Mason, focus?: Point) {
+function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly StreetSegment[], theme: Theme, detail: Detail, spend: (front: Front, far: number) => Detail, focus?: Point) {
   const id = identity(building.id);
   let rings = building.rings.map((ring) => ring.map((p) => toWorld(tile, p)));
   const areaOnGround = Math.abs(area(rings[0]));
@@ -305,7 +289,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const rhythm = 2.18 + style * 0.29 + chance(id, 29) * 0.28;
       const facing = outline === ring && building.id !== OPERA_FRONT ? facingRoad[i] : undefined;
       const front: Front = { a, b, length, count: Math.max(1, Math.round(length / rhythm)), high: eaves, paint, id, side: i, style,
-        shop: false, street: Boolean(facing), lowFixture };
+        shop: false, street: Boolean(facing), boulevard: Boolean(facing?.lap || facing?.name === AVENUE), lowFixture };
       if (outline === ring && eaves > 8 && (length < 1.6 || building.id === OPERA_FRONT && length < 3.2)) {
         // Continue the bay rhythm around surveyed curves and narrow stone piers.
         front.shortBayPhase = phase;
@@ -317,8 +301,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const close = detail && seen && far < 72 && length > 1.2 && facing;
       front.shop = !building.monument && eaves >= 4.6 && length > 3.1 &&
         Boolean(facing?.lap || facing?.name === AVENUE || (close && chance(id, i, 31) < 0.57));
-      facade(m, theme, front, lowFixture ? detail : close ? spend(front, far) : 0,
-        front.shop && close && far < 46 ? signs : undefined);
+      facade(m, theme, front, lowFixture ? detail : close ? spend(front, far) : 0);
       if (roof) {
         const windows = length > 3.2 && Boolean(facing);
         const slope = ringIndex === 0 ? roof : { ...roof, ...roof.courts[ringIndex - 1] };
@@ -333,20 +316,22 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   }
   m.use(theme.roof.material);
   roofTop(m, dim(zinc, 0.93), roof ? [roof.ridge, ...roof.courts.map(({ ridge }) => ridge)] : rings, height);
-  if (roof && (detail || chance(id, 19) < 0.47)) chimneys(m, theme, roof.ridge, height, detail > 0);
+  if (roof && (detail || facingRoad.some((road) => road?.lap) || chance(id, 19) < 0.47)) {
+    chimneys(m, theme, roof.ridge, height, detail > 0);
+  }
   if (building.id === OPERA_FRONT) operaFront(m, theme, height);
 }
 
-export function drawBuildings(m: Mason, signs: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
+export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail, focus?: Point) {
   let allowance = detail === 2 ? 6100 : 2150;
   const buildings = focus ? [...tile.buildings].sort((a, b) => {
     const nearest = (building: Building) => Math.min(...building.rings[0].map((p) => distance(focus, toWorld(tile, p))));
     return nearest(a) - nearest(b);
   }) : tile.buildings;
-  const spend = ({ count, length, high, style }: Front, far: number): Detail => {
+  const spend = ({ count, high, style }: Front, far: number): Detail => {
     const { floors } = facadeStoreys(high, style);
     const balconies = floors > 2 ? 2 : Number(floors > 0);
-    const simple = 4 + balconies * (16 + Math.ceil(length / 0.38) * 2);
+    const simple = 4 + balconies * 8;
     const fine = simple + 64 * count;
     if (detail === 2 && far < 72 && fine <= allowance) {
       allowance -= fine;
@@ -356,7 +341,7 @@ export function drawBuildings(m: Mason, signs: Mason, tile: Tile, road: readonly
     allowance -= simple;
     return 1;
   };
-  for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, signs, focus);
+  for (const building of buildings) drawBuilding(m, tile, building, road, theme, detail, spend, focus);
 }
 
 export function drawGreen(m: Mason, tile: Tile, theme: Theme, detail: Detail, streets: readonly StreetSegment[]) {

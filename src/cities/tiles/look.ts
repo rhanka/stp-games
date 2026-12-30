@@ -18,7 +18,7 @@ const NIGHT: Theme = {
     exposure: 1.18,
   },
   wall: 'matte',
-  walls: paints(0x666278, 0x70687f, 0x55576e, 0x766778),
+  walls: paints(0x7d7891, 0x766174, 0x60677f),
   road: { ...CYBERPUNK.road, coat: [hex(0x282936), 'ceramic'], line: hex(0xb9a8ae) },
   lit: { ...CYBERPUNK.lit, share: 0.29, paints: paints(0xffbf84, 0xb9a1dc, 0xffd3a1, 0x92c2d5) },
   signs: { ...CYBERPUNK.signs, paints: paints(0xff626b, 0xffaa97), glow: 1.45 },
@@ -26,7 +26,7 @@ const NIGHT: Theme = {
 
 const DAY: Theme = {
   ...TODAY,
-  walls: paints(0xded1bb, 0xd6c9b4, 0xe5d9c5, 0xcfc4b1, 0xdbcfbc),
+  walls: paints(0xe7dcc4, 0xc4aa87, 0xd6ba98),
   trim: hex(0xe8ddc9),
   mood: { ...TODAY.mood, key: { ...TODAY.mood.key, color: [2.27, 2.14, 1.98] }, bounce: [0.41, 0.39, 0.36] },
 };

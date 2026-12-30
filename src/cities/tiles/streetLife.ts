@@ -3,7 +3,7 @@ import { chance, dim, hex, mix, paints, pick, type Mason, type Paint, type V } f
 import type { Theme } from '../theme';
 import { contains, type Point } from './grid';
 import { distance, inRing, offset, segmentDistance, toward } from './plan';
-import { ASPHALT, PAVEMENT, at, type Detail, type StreetSegment } from './streets';
+import { ASPHALT, PAVEMENT, at, pavementWidth, type Detail, type StreetSegment } from './streets';
 import { toWorld, worldBounds, type Tile } from './tile';
 
 const up: V = [0, 1, 0];
@@ -94,15 +94,58 @@ function parkedCar(m: Mason, p: Point, way: Point, seed: number, theme: Theme) {
   }
 }
 
-type Fixture = 'bollard' | 'bench' | 'column' | 'person';
+type Fixture = 'bollard' | 'bench' | 'column' | 'person' | 'terrace' | 'kiosk';
+const SIZE: Record<Fixture, readonly [radius: number, setback: number]> = {
+  bollard: [0.32, 0.53], bench: [1.02, 1.56], person: [0.32, 1.45], column: [0.77, 1.53],
+  terrace: [1.26, 2.68], kiosk: [1.13, 2.87],
+};
 
-function fixture(m: Mason, kind: Fixture, p: Point, way: Point, seed: number, theme: Theme) {
+function fixture(m: Mason, kind: Fixture, p: Point, way: Point, seed: number, theme: Theme, detail: Detail) {
   const base = at(p, PAVEMENT);
   const iron = hex(theme.night ? 0x374052 : 0x364a41);
   const box = (paint: Paint, d: number, y: number, w: number, h: number, l: number) =>
     m.box(paint, at(offset(p, way, d), PAVEMENT + y), [w, h, l], Math.atan2(way[0], way[1]));
+  m.base = base;
   m.use('matte');
   switch (kind) {
+    case 'terrace': {
+      const wicker = hex(0xb28b5f), fabric = pick(theme.shops.stripes, chance(seed, 12));
+      const across: Point = [way[1], -way[0]];
+      m.turn(iron, base, [[0.28, 0.02], [0.045, 0.13], [0.045, 0.69]], 4);
+      m.turn(fabric, base, [[0.49, 0.69], [0.49, 0.75], [0, 0.75]], 6);
+      for (const side of [-1, 1]) {
+        const seat = offset(p, way, side * 0.83);
+        const angle = Math.atan2(way[0], way[1]);
+        m.box(wicker, at(seat, PAVEMENT + 0.43), [0.43, 0.07, 0.41], angle, 'ubf');
+        m.box(iron, at(offset(seat, way, side * 0.19), PAVEMENT + 0.65), [0.43, 0.43, 0.047], angle, 'bf');
+        m.box(fabric, at(offset(seat, way, side * 0.19), PAVEMENT + 0.73), [0.36, 0.24, 0.061], angle, 'bf');
+        for (const x of [-0.16, 0.16]) {
+          m.box(iron, at(offset(seat, across, x), PAVEMENT + 0.22), [0.032, 0.44, 0.27], angle, 'lrbf');
+        }
+      }
+      if (detail === 2 && chance(seed, 23) < 0.62) {
+        m.use('ceramic', theme.night ? 0.18 : 0);
+        box(hex(0xe8cc9d), 0.14, 0.796, 0.12, 0.09, 0.12);
+        m.use('matte');
+        const coat = pick(theme.crowd.paints, chance(seed, 32));
+        m.turn(coat, at(offset(p, way, -0.83), PAVEMENT), [[0.17, 0.45], [0.21, 0.94], [0.12, 1.02]], 4);
+        m.turn(hex(0xab785b), at(offset(p, way, -0.82), PAVEMENT), [[0.096, 0.99], [0.12, 1.12], [0, 1.26]], 5);
+      }
+      break;
+    }
+    case 'kiosk': {
+      const green = hex(theme.night ? 0x324e56 : 0x315647);
+      m.turn((band, side) => band === 1 && side % 2 === 0 ? hex(0x49676a) : green, base,
+        [[0.84, 0], [0.84, 1.02], [0.84, 2.23], [0.99, 2.27]], 8);
+      m.use('satin');
+      m.turn(green, base, [[1.08, 2.27], [1.06, 2.43], [0.62, 2.73], [0.17, 2.93], [0, 3.08]], 8);
+      const [dx, dz] = way;
+      m.use('enamel', theme.night ? 0.92 : 0.07);
+      const front = (u: number, y: number): V =>
+        at(offset(offset(p, way, 0.85), [dz, -dx], u), PAVEMENT + y);
+      m.face(hex(0xd8ae76), [dx, 0, dz], front(-0.33, 1.15), front(0.33, 1.15), front(0.33, 2.04), front(-0.33, 2.04));
+      break;
+    }
     case 'bollard':
       m.turn(iron, base, [[0.115, 0], [0.085, 0.71], [0.12, 0.82], [0, 0.88]], 5);
       break;
@@ -150,6 +193,7 @@ export function parkingFits({ lap, width }: Pick<StreetSegment, 'lap' | 'width'>
 export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[], obstacles: readonly Point[], focus?: Point) {
   if (!detail) return;
   const roads = segments.filter(({ path }) => !path);
+  if (focus) roads.sort((a, b) => segmentDistance(focus, a.a, a.b) - segmentDistance(focus, b.a, b.b));
   const bounds = worldBounds(tile.xyz);
   const footprints = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
   const crossings = tile.crossings.map(([p, vector, width]) => {
@@ -189,15 +233,16 @@ export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detai
             }
           }
         }
-        const kind = pick<Fixture>(width >= 8 && detail === 2 ?
-          ['bollard', 'bench', 'person', 'column', 'person'] : ['person', 'bollard', 'bench'], chance(seed, 19));
-        const radius = kind === 'bench' ? 1.02 : kind === 'column' ? 0.77 : 0.32;
-        const setback = kind === 'bench' ? 1.56 : kind === 'column' ? 1.53 : kind === 'person' ? 1.45 : 0.53;
+        const wide = street.lap && pavementWidth(width) >= 4.2;
+        const kind = pick<Fixture>(wide
+          ? ['person', 'terrace', 'column', 'terrace', 'person', 'kiosk', 'bench']
+          : ['person', 'bollard', 'bench'], chance(seed, 19));
+        const [radius, setback] = SIZE[kind];
         const p = offset(offset(axis, way, 2.1), across, (width / 2 + setback) * side);
         if (visible(p, radius) && clear(p, radius + (kind === 'bench' || kind === 'column' ? 0.65 : 0.23)) &&
           obstacles.every((q) => distance(p, q) >= radius + 1.2) &&
           roads.every((other) => other === street || segmentDistance(p, other.a, other.b) >= other.width / 2 + radius + 0.35)) {
-          fixture(m, kind, p, side > 0 ? way : [-way[0], -way[1]], seed, theme);
+          fixture(m, kind, p, side > 0 ? way : [-way[0], -way[1]], seed, theme, detail);
           occupied.push(p);
         }
       }

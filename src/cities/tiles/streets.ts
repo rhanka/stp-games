@@ -67,7 +67,7 @@ function ribbon(segments: readonly StreetSegment[], bounds: Bounds, outer: boole
   return out;
 }
 
-const pavementWidth = (width: number) => Math.min(5.5, 1.6 + width * 0.21);
+export const pavementWidth = (width: number) => Math.min(5.5, 1.6 + width * 0.21);
 
 const paleStone = hex(0xbab2a4);
 export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {

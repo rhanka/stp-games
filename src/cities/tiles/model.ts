@@ -21,7 +21,7 @@ export function frontageModels(tile: Tile, streets: readonly StreetSegment[], th
   const lamps = drawLanterns(fixtures, tile, theme, detail, streets, focus);
   const trees = drawStreetTrees(fixtures, tile, theme, detail, streets);
   drawStreetLife(fixtures, tile, theme, detail, streets, [...lamps, ...trees], focus);
-  drawBuildings(blocks, fixtures, tile, streets, theme, detail, focus);
+  drawBuildings(blocks, tile, streets, theme, detail, focus);
   drawGreen(fixtures, tile, theme, detail, streets);
   return { fixtures: fixtures.model(), buildings: blocks.model() };
 }

@@ -31,7 +31,7 @@ describe('street frontages', () => {
       roads: [{ id: 'boulevard', name: 'Boulevard', width: 14, level: 0, kind: 0, points: [[7, 5], [198, 5]] }],
     }, address);
     const mason = new Mason();
-    drawBuildings(mason, new Mason(), tile, streetsOf(tile, new Set(['Boulevard'])), TODAY, 0);
+    drawBuildings(mason, tile, streetsOf(tile, new Set(['Boulevard'])), TODAY, 0);
     const { vertices } = mason.model();
     const halves = new Uint16Array(vertices.buffer);
     const unpack = (h: number) => (h & 32768 ? -1 : 1) * (1 + (h & 1023) / 1024) * 2 ** ((h >> 10 & 31) - 15);

@@ -9,7 +9,9 @@ export function drawTree(m: Mason, theme: Theme, base: V, height: number, seed: 
   const sides = near ? 8 : 6;
   m.base = base;
   m.use('matte');
-  m.turn(bark, base, [[0.23, 0], [0.16, 0.35], [0.12, height * 0.46], [0.065, height * 0.8]], 6);
+  const cream = hex(theme.night ? 0x867e77 : 0xc5b9a1);
+  m.turn((band, side) => chance(seed, band, side, 17) > 0.61 ? cream : bark, base,
+    [[0.23, 0], [0.18, 0.35], [0.15, height * 0.24], [0.12, height * 0.46], [0.065, height * 0.8]], 6);
   const clusters = near ? 5 : 3;
   const rotation = chance(seed, 8) * 2 * Math.PI;
   for (let i = 0; i < clusters; i++) {
@@ -18,7 +20,7 @@ export function drawTree(m: Mason, theme: Theme, base: V, height: number, seed: 
     const dx = Math.sin(angle) * reach, dz = Math.cos(angle) * reach;
     const high = height * (0.53 + 0.18 * chance(seed, i, 4));
     m.use('matte');
-    m.bar(bark, [x, y + height * 0.38, z], [x + dx * 0.83, y + high + 0.24, z + dz * 0.83], 0.12);
+    if (near || i < 2) m.bar(bark, [x, y + height * 0.38, z], [x + dx * 0.83, y + high + 0.24, z + dz * 0.83], 0.12);
     m.use('leaf');
     const radius = 1.1 + 0.25 * chance(seed, i, 5);
     const color = dim(leaf, 0.83 + 0.26 * chance(seed, i, 6));

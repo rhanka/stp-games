@@ -3,11 +3,13 @@ import { INSTANCE_FLOATS, Scene, type Batch } from '../../gl3d/scene';
 import { LIT_VERTEX } from '../../gl3d/shaders';
 import type { Color } from '../../gl/types';
 import { LANDMARK_SEED } from './opera';
-import { FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
+import { BALCONY_SEED, FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
+import { SHOP_PAINT, SHOP_SIGN_SEED } from './shopSigns';
 
 /** Local coordinates and a per-front bay width give the base tile windows at every distance. */
 const WINDOWS = `
 in float vBayPhase;
+${SHOP_PAINT}
 float mask(float value, float low, float high, float aa) {
   return smoothstep(low - aa, low + aa, value) * (1.0 - smoothstep(high - aa, high + aa, value));
 }
@@ -106,11 +108,26 @@ void main() {
     if (sampleRank < vKartVeil) discard;
   }
   bool roof = vOwn.y < -512.0;
-  bool front = !roof && vOwn.y < 0.0;
+  bool balcony = vOwn.y == -${BALCONY_SEED}.0;
+  bool shopSign = vOwn.y <= -${SHOP_SIGN_SEED}.0 && !roof;
+  if (balcony) {
+    float y = vLocal.y;
+    float x = fract(vBayPhase);
+    vec2 aa = clamp(fwidth(vec2(vBayPhase, y)), vec2(0.006), vec2(0.15));
+    float stem = 1.0 - smoothstep(0.069, 0.069 + aa.x, min(x, 1.0 - x));
+    float scroll = abs(length(vec2((x - 0.5) * 1.42, (y - 0.42) * 2.2)) - 0.32);
+    float iron = max(stem, 1.0 - smoothstep(0.06, 0.06 + aa.x, scroll));
+    iron = max(iron, max(mask(y, 0.01, 0.06, aa.y), mask(y, 0.76, 0.81, aa.y)));
+    float sampleRank = fract(dot(floor(gl_FragCoord.xy), vec2(0.754877666, 0.569840296)));
+    if (sampleRank >= iron) discard;
+  }
+  bool front = vOwn.y < 0.0 && !roof && !balcony && !shopSign;
   vec4 pattern = front ? facadePaint(vColor.rgb) : vec4(vColor.rgb, 0.0);
   vec3 base = roof ? zincPaint(pattern.rgb) : pattern.rgb;
+  float ink = shopSign ? signInk(int(-vOwn.y) - ${SHOP_SIGN_SEED}, vBayPhase, vLocal.y) : 0.0;
+  base = mix(base, vec3(0.96, 0.85, 0.63), ink);
   base = mix(base, vec3(0.43, 0.68, 0.76), vKartVeil * 0.38);`)
-        .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : vColor.rgb * vOwn.z;')
+        .replace('rgb += vColor.rgb * vOwn.z;', 'rgb += front ? vec3(0.62, 0.28, 0.09) * pattern.a : (shopSign ? base : vColor.rgb) * vOwn.z;')
         .replace('float veil = clamp((vDepth - fog.x) * fog.y, 0.0, 1.0);', `
   float landmark = vOwn.y == ${LANDMARK_SEED}.0 ? 85.0 : 0.0;
   float fogRate = fog.y / (1.0 + landmark * fog.y);
