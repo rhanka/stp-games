@@ -3,7 +3,7 @@
  * too late, and miss. The computer never has another kart: its thumb changes with its skill, and its pace by a few hundredths.
  */
 import { clamp, createDice, DT, roll, sign } from './maths';
-import { CHARGE, type Command, type Kart, type Level, LEVELS, type Mind, type Race, TURN } from './state';
+import { CHARGE, type Command, type Kart, KARTS, type Level, LEVELS, type Mind, type Race, TURN } from './state';
 import { isReady, nextOf } from './powers';
 import { LANES } from './things';
 import { read, type Track, wrap } from './track';
@@ -14,12 +14,16 @@ export function createMind(seed: number, skill: number): Mind {
   return { dice, skill: clamp(skill + (roll(dice) - 0.5) * 0.3, 0, 1), lane: (roll(dice) - 0.5) * 1.4, until: 0, pull: 0, slide: false, goal: 1, wait: 1, rev: roll(dice) };
 }
 
+/** Balance the individual rivals against the three steering hands. */
+const PACE_BY_KART = { frelon: -0.004, bulldog: 0.006, lame: -0.004, comete: -0.010 } as const;
+
 /**
  * The pace of a rival. Tight, all of them stay around the first person: 4 % at most by the gap, and beyond 45 metres those ahead wait a little more.
  * Else each one drives its own race, a little faster or slower `here`, so that skill counts: the less skilled make a tail, the best do not run away, and only those out of sight ahead wait.
  */
 export function paceOf({ skill }: Mind, kart: Kart, person: Kart | null, level: Level, here = 0): number {
-  const { pace, tight, skill: usual } = LEVELS[level];
+  const { pace: base, tight, skill: usual } = LEVELS[level];
+  const pace = base + (person ? PACE_BY_KART[kart.kart] : 0);
   const gap = person ? kart.s - person.s : 0;
   if (tight) return pace + 0.035 * skill - clamp(gap * 0.0005, -0.04, 0.04) - clamp((gap - 45) * 0.002, 0, 0.16);
   // On the slowest one a player touches few walls: no road is made easier there.
@@ -33,6 +37,7 @@ const command: Command = { pull: 0, slide: false, use: false, held: false };
 export function think(race: Race, track: Track, seat: number): Command {
   const kart = race.karts[seat];
   const mind = race.minds[seat];
+  const make = KARTS[kart.kart];
   const { dice, skill } = mind;
   command.use = command.slide = command.held = false;
   if (race.time < 0) {
@@ -94,12 +99,12 @@ export function think(race: Race, track: Track, seat: number): Command {
   const curve = near + ((wantedWay - way) * 3.4) / speed;
   const { hold } = LEVELS[race.level];
   if (mind.slide) {
-    const depth = (Math.abs(curve) * sign(curve * kart.slide) - TURN.slideFrom) / (TURN.slideTo - TURN.slideFrom);
+    const depth = (Math.abs(curve) * sign(curve * kart.slide) / make.turn - TURN.slideFrom) / (TURN.slideTo - TURN.slideFrom);
     mind.pull = kart.slide * clamp(depth * 2 - 1, -1, 1);
     const straight = kart.slide * near < 1 / 160;
     if (kart.slide === 0 || (straight && (kart.charge > CHARGE[0] || kart.slide * near < 0)) || kart.charge > mind.goal + 0.4 || kart.d * kart.slide > half) mind.slide = false;
   } else {
-    const asked = (curve - hold * near) / TURN.wheels;
+    const asked = (curve - hold * near) / (TURN.wheels * make.turn);
     // The inverse of the curve of the wheels.
     const far = Math.abs(asked);
     const pull = clamp(sign(asked) * ((Math.sqrt(0.1225 + 2.6 * far) - 0.35) / 1.3), -1, 1);

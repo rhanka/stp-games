@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { advance, checkTutorial, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT } from '../../core/testing';
+import { advance, checkTutorial, createRecordingRenderer, createTestContext, darkTestTheme, frenchFaults, HELP_LIMIT } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { partOf, withParts } from '../../core/parts';
 import { resolveOptions } from '../../core/options';
+import { recordSolid } from '../../shell/build/solids';
 import { planStart } from '../../shell/startPlan';
 import game from './index';
 import './later';
@@ -123,6 +124,33 @@ describe('degringolade', () => {
     expect(red).toBeGreaterThan(0.7);
     expect(green).toBeGreaterThan(red);
     expect(blue).toBeGreaterThan(red);
+  });
+
+  it('uses the night sky on the real race page when requested for a capture', () => {
+    vi.stubGlobal('location', new URL('https://example.test/?debug=kart-race-night#/jeu/course'));
+    try {
+      const r3 = createRecordingRenderer3D({ level: 'plain' });
+      r3.record(start());
+      const [red, green, blue] = r3.look!.background!;
+      expect(red).toBeLessThan(0.4);
+      expect(blue).toBeGreaterThan(green);
+      expect(green).toBeGreaterThan(red);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('draws distinct flat machines and shows Essorage on the solid catalogue cover', () => {
+    const pictures = Object.keys(fr.karts).map((bolide) => {
+      const r = createRecordingRenderer();
+      const cover = module.create(createTestContext({ meta: module.meta, prepared: module.cover!.prepared, options: { bolide } }));
+      cover.render(r);
+      expect(cover.render3d).toBeUndefined();
+      return JSON.stringify(r.calls);
+    });
+    expect(new Set(pictures).size).toBe(4);
+    const solid = recordSolid(module, darkTestTheme);
+    expect(solid.shapes.some(([kind, profile]) => kind === 'l' && Array.isArray(profile) && profile[0] === 0.33)).toBe(true);
   });
 
   it('shows the credit of the map where there is a map', () => {

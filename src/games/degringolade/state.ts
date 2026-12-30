@@ -13,19 +13,19 @@ export type BoostId = 'one' | 'two' | 'three' | 'start' | 'pad' | 'trick' | 'dra
 /** What a thumb asks for: -100 to 100 to the right, slide, gadget, hold, and an optional brake from 0 to 1. */
 export interface Command { pull: number; slide: boolean; use: boolean; held: boolean; brake?: number }
 
-/** kg, and small shares around 1: top speed, push, curve of the wheels and of a slide, charge of a slide. No kart is the best one. */
-export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: number; turn: number; charge: number }>> = {
-  lame: { mass: 180, top: 1.02, push: 0.96, turn: 0.98, charge: 1 },
-  frelon: { mass: 130, top: 0.985, push: 1.16, turn: 1.06, charge: 1 },
-  bulldog: { mass: 260, top: 1.03, push: 0.86, turn: 0.95, charge: 0.95 },
-  comete: { mass: 190, top: 1, push: 1, turn: 1, charge: 1.12 },
+/** kg, and small shares around 1: top speed, push, curve of the wheels and of a slide, charge of a slide, and behaviour off the road. No kart is the best one. */
+export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: number; turn: number; charge: number; rough: number }>> = {
+  lame: { mass: 170, top: 1.0175, push: 0.95, turn: 1.05, charge: 1.35, rough: 0.96 },
+  frelon: { mass: 100, top: 1.0125, push: 1.3, turn: 1.11, charge: 1.06, rough: 0.94 },
+  bulldog: { mass: 360, top: 1.0375, push: 0.85, turn: 0.92, charge: 0.95, rough: 1.32 },
+  comete: { mass: 210, top: 1.05, push: 0.9, turn: 0.75, charge: 0.7, rough: 0.88 },
 };
 
-/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, whether they form a tight pack around the player, and the seconds that a fall in the water costs. */
+/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, whether they form a tight pack around the player, and the seconds that a fall in the water costs. Each pace is 0.2.189's multiplied by 0.9745: the four tops rose with the machines, and this gives the rivals back the share of the road they had against a player's thumb. */
 export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number; tight: boolean; wet: number }>> = {
-  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.953, tight: false, wet: 1.2 },
-  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.921, tight: false, wet: 2 },
-  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.978, tight: true, wet: 2.6 },
+  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.9286985, tight: false, wet: 1.2 },
+  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.8975145, tight: false, wet: 2 },
+  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.953061, tight: true, wet: 2.6 },
 };
 
 /** Curves in 1 / metres. A thumb asks for a curve, not for a force: a bend is taken in the same way at any speed. */
@@ -103,6 +103,8 @@ export interface Kart extends Mover {
   held: number;
   /** 0 for the first one. */
   rank: number;
+  /** Highest completed lap, after contact with the other karts. */
+  lapsDone: number;
   finish: number | null;
   /** Counted for the measures and the end: seconds in a boost, hits taken, places won. */
   fast: number;

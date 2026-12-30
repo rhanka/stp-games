@@ -9,7 +9,7 @@ const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path
 // The standalone city preview has its own HTML entry under debug/.
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path) && !path.startsWith('../cities/tiles/'));
 
-it('loads files from seventeen places only, from one game that has models, and from no renderer and no session', () => {
+it('loads files from the listed places only, from one game that has models, and from no renderer and no session', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
@@ -22,7 +22,10 @@ it('loads files from seventeen places only, from one game that has models, and f
     '../shell/catalogue/allCards.ts', // the cards beyond the first screen, right after it, or with the page when its first screen needs them
     '../shell/loading/early.ts', // the 3D part before the first 3D game, which has it in its own list: nothing depends on it
     '../shell/sound/sound.ts', // the audio engine, once a round with some sound is there: a round goes on in silence without it
-    '../audio/pitched.ts', // individual instrument samples, when effects are enabled for a round that plays them
+    '../audio/door.ts', // the recorded player, only for rounds that open recordings
+    '../audio/recorded-file.ts', // the MP3 of the selected table
+    '../audio/pitched.ts', // the sample loader for a round that plays pitched effects
+    '../audio/pitched-samples.ts', // individual instrument samples, when effects are enabled
     '../shell/voice/recorded.ts', // optional French recordings, with device speech as fallback
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
     '../games/quai-sillage/models.ts', // downloads the selected car detail on demand; an offline round uses the built-in car
@@ -72,6 +75,7 @@ it('waits for nothing before the first display, except for the debugger when the
   expect(before.match(/\bawait\b/g)).toHaveLength(1);
   expect(before).toMatch(/if \(debug === 'ergo' \|\| debug === 'ergo-data' \|\| debug === 'images'\) \{\s+try \{\s+const \[tools, \{ GLRenderer \}\] = await Promise\.all\(\[import\('\.\/ergo\/ergo'\), import\('\.\/gl\/renderer'\)\]\);/);
   expect(after.match(/\bimport\(.*?\)/g)).toEqual(["import('./core/profileSpaces')"]);
+  expect(after).toMatch(/if \(debug === 'kart-machines'\) \{[^}]*import\.meta\.glob[^}]*'\.\/games\/degringolade\/kartMachinesDebug\.ts'/);
   expect(after).toMatch(/if \(debug === 'spaces'\) \{\s+void import\('\.\/core\/profileSpaces'\)/);
   expect(after).not.toMatch(/\bawait\b/);
 });

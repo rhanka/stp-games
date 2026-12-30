@@ -9,8 +9,10 @@ import paris from '../../games/degringolade/parts/paris';
 import paris1900 from '../../games/degringolade/parts/paris1900';
 import plage from '../../games/degringolade/parts/plage';
 import { createRace, isOver, step } from '../../games/degringolade/rules';
-import { edgeAt, VERGE } from '../../games/degringolade/track';
+import { LEVELS } from '../../games/degringolade/state';
+import { VERGE } from '../../games/degringolade/track';
 
+// Captured from kart-machines-2 at be3d794f9.
 const parts = { paris, cartoon, paris1900, plage, jungle, col };
 const karts = [
   { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'vesper' },
@@ -23,11 +25,10 @@ it('matches the published race fingerprints across all six selectable tracks', (
     const race = createRace({ circuit: circuit.id, level: 'normal', seed: 27, laps: 1, karts });
     const track = trackOf(circuit.id);
     const digest = createHash('sha256');
-    const record = (data: unknown) => digest.update(JSON.stringify(data, (_, value) =>
-      typeof value === 'number' ? Math.round(value * 100_000) / 100_000 : value));
+    const record = (data: unknown) => digest.update(JSON.stringify(data));
     const shoulder = createRace({ circuit: circuit.id, level: 'normal', seed: 27, karts: [karts[0]] });
     shoulder.time = DT;
-    Object.assign(shoulder.karts[0], { s: 10, d: edgeAt(track, 10, 1) + VERGE + 0.05, vs: 32 });
+    Object.assign(shoulder.karts[0], { s: 10, d: track.half[10] + VERGE + 0.05, vs: 32 });
     step(shoulder, [{ pull: 0, slide: false, use: false, held: false }]);
     record(shoulder);
     for (let tick = 0; tick < 240 / DT && !isOver(race); tick++) {
@@ -38,16 +39,18 @@ it('matches the published race fingerprints across all six selectable tracks', (
     return [name, digest.digest('hex')];
   }));
   expect(fingerprints).toEqual({
-    paris: '2d54f82eda02e1b64cd6f0ba70cce9be819f70c7cbde4726eb02c90b6e536335',
-    cartoon: '2d54f82eda02e1b64cd6f0ba70cce9be819f70c7cbde4726eb02c90b6e536335',
-    paris1900: '7b4a623d40c4e79f6687c93104097d1fdfd683c17671b4bf84d505b0f98b3eef',
-    plage: '3832bdeabdf19ecf6ca3b8d15cff091e6dea59f818f06ad5b4ff2639cb304fcb',
-    jungle: 'f1fcd14f997d7d53de050dcaa230069b8a8d0c090dd8ce0aee96340c79471195',
-    col: 'af38361a84c52eb23e947e9f20b398ec605614b9f1007dc9c6e20273dd3ef4ec',
+    paris: 'b44fc30da7b9f5b58b8e167a34bb975c1542013813123ce7e13fbf0ac0d2eeea',
+    cartoon: 'b44fc30da7b9f5b58b8e167a34bb975c1542013813123ce7e13fbf0ac0d2eeea',
+    paris1900: 'da976083902d0debd0a8ce5f9f42479c13a82ca487946620f59ae174d31c9318',
+    plage: '99bb4c5b80123e3c789dc0144b7a6f1827c609539659080d575787394830f73f',
+    jungle: '58108ff6f5ebf734ea94386f0b9363da8b9eb92bb98b44f5f14ed2fb6341b6b3',
+    col: 'c4f51d3121af263ea81fc0c8c0747074fbfe51371ad96b90a0eb8e6a2892593d',
   });
 });
 
 it('matches published handling at both sides of the rough threshold, during recovery and on hard and night bends', () => {
+  expect(LEVELS.fou.pace).toBe(0.953061);
+  expect(LEVELS.nuit.wet).toBe(1.2);
   const fingerprints = Object.fromEntries(Object.entries(parts).map(([name, { circuit }]) => {
     addCircuit(circuit);
     const track = trackOf(circuit.id);
@@ -61,19 +64,19 @@ it('matches published handling at both sides of the rough threshold, during reco
       step(race, [{ pull, slide: false, use: false, held: false }]);
       return [kart.vs, kart.vd, kart.curve].map((n) => Math.round(n * 100_000));
     };
-    const edge = edgeAt(track, 10, 1) + VERGE;
+  const edge = track.half[10] + VERGE;
     return [name, [
-      ...probe('normal', 10, edge - 0.05), ...probe('normal', 10, edge + 0.05),
+      ...probe('normal', 10, edge - 0.04), ...probe('normal', 10, edge + 0.05),
       ...probe('normal', 10, 0, 0.56, 80), ...probe('fou', bend, 0), ...probe('nuit', bend, 0),
     ]];
   }));
-  const parisHandling = [3218940, 0, 0, 3136667, 0, 0, 3218872, 1703, 99, 3230003, 26656, -72, 3211403, 23319, -249];
+  const parisHandling = [3218664, 0, 0, 3136667, 0, 0, 3218591, 1824, 106, 3229625, 26649, -72, 3211190, 23316, -249];
   expect(fingerprints).toEqual({
     paris: parisHandling,
     cartoon: parisHandling,
-    paris1900: [3218675, -198, 1, 3136667, -188, 1, 3218609, 1505, 100, 3229940, 26611, -72, 3211313, 23279, -248],
-    plage: [3218751, 0, 0, 3136667, 0, 0, 3218682, 1702, 99, 3230019, 30810, -83, 3211365, 26952, -287],
-    jungle: [3218941, 0, 0, 3136667, 0, 0, 3218873, 1703, 99, 3230068, 25756, -70, 3211511, 22533, -240],
-    col: [3218870, 0, 0, 3136667, 0, 0, 3218802, 1703, 99, 5403879, -45301, 73, 4104694, -30274, 253],
+    paris1900: [3218399, -198, 1, 3136667, -188, 1, 3218329, 1626, 107, 3229562, 26604, -72, 3211101, 23276, -248],
+    plage: [3218476, 0, 0, 3136667, 0, 0, 3218402, 1824, 106, 3229641, 30802, -83, 3211153, 26948, -287],
+    jungle: [3218664, 0, 0, 3136667, 0, 0, 3218592, 1824, 106, 3229690, 25750, -70, 3211298, 22529, -240],
+    col: [3218594, 0, 0, 3136667, 0, 0, 3218521, 1824, 106, 5403766, -45295, 73, 4104631, -30271, 253],
   });
 });
