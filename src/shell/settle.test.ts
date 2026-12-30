@@ -336,6 +336,7 @@ it('holds a tap made before the frame that shows the start form', async () => {
   try {
     await openLate('early-tap-slow', async () => {
       vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames[id - 1] = () => {}; });
     });
     const choice = one('label', 'Bleu');
     const picked = vi.fn();
@@ -356,6 +357,7 @@ it('holds a tap made before the frame that shows the start form', async () => {
     expect(picked).toHaveBeenCalledOnce();
   } finally {
     vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
   }
   await go('#/');
 });
