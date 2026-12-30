@@ -81,16 +81,6 @@ try {
   throw error;
 }
 scrollBack();
-if (debug === 'kart-machines') {
-  // Catalogue builds with a reduced set of games can omit the kart workshop entirely.
-  const [open] = Object.values(import.meta.glob<(place: HTMLElement) => void>(
-    './games/degringolade/kartMachinesDebug.ts', { import: 'openKartMachines' },
-  ));
-  void open?.().then(openKartMachines => {
-    render(null, place);
-    openKartMachines(place);
-  }).catch(console.error);
-}
 if (debug === 'spaces') {
   void import('./core/profileSpaces').then(({ openProfileDebug }) => openProfileDebug(
     () => render(null, place), () => render(<Site />, place),
