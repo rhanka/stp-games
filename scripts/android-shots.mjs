@@ -77,8 +77,6 @@ async function startRound(page, base, id, options) {
     const button = document.querySelector('form button.g-play');
     return button instanceof HTMLButtonElement && !button.disabled;
   }, null, { timeout: 60_000 });
-  // The start page is still settling when its button first answers: a tap in that moment is lost.
-  await page.waitForTimeout(1_500);
   for (const [name, value] of Object.entries(options)) {
     const radio = page.locator(`input[name="${name}"][value="${value}"]`);
     if (!(await radio.isChecked())) {
@@ -89,14 +87,8 @@ async function startRound(page, base, id, options) {
     }
     if (!(await radio.isChecked())) throw new Error(`${id}: could not choose ${name}=${value}`);
   }
-  // A tap in the first moment of the page can be lost: tap again while the start page is still there.
-  const canvas = page.locator('.stage canvas');
-  for (let attempt = 0; attempt < 6 && !(await canvas.isVisible()); attempt++) {
-    const play = page.locator('form button.g-play');
-    if (await play.isVisible()) await play.tap({ timeout: 5_000 }).catch(() => {});
-    await canvas.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {});
-  }
-  await canvas.waitFor({ state: 'visible', timeout: 30_000 });
+  await page.locator('form button.g-play').tap({ timeout: 60_000 });
+  await page.locator('.stage canvas').waitFor({ state: 'visible', timeout: 30_000 });
 }
 
 async function featureScene(browser, base, id, language) {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
 import type { Voice } from '../voice/voice';
-import { activate, all, installPage, one, page, send, submit, tap } from './testPage';
+import { activate, all, choose, installPage, one, page, send, submit, tap } from './testPage';
 
 let shown: Session;
 vi.mock('./GameCanvas', () => ({
@@ -31,7 +31,11 @@ await (await import('./loadRest')).loadRest(); // the page has asked for it earl
 /** A game whose name begins with "speaking" has sounds and a voice. */
 const module = (id: string): GameModule => ({
   ...(id.startsWith('speaking') && { voice: { create: () => ({ dispose: () => {} }) as unknown as Voice, start: { fr: ['Un.'], en: ['One.'] } } }),
-  meta: { ...(id.startsWith('speaking') && { look: { effects: true as const } }), id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 } },
+  meta: {
+    ...(id.startsWith('speaking') && { look: { effects: true as const } }),
+    id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 },
+    ...(id === 'early-tap' && { options: [{ id: 'color', label: 'Couleur', default: 'red', choices: [{ value: 'red', label: 'Rouge' }, { value: 'blue', label: 'Bleu' }] }] }),
+  },
   create() {
     const outcome = signal<Outcome | null>(null);
     return {
@@ -296,6 +300,32 @@ async function openLate(id: string, atFirst = async () => {}) {
   for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10);
   expect(all('form')).toHaveLength(1);
 }
+
+it('keeps the first choice and Play taps on the newly loaded start form', async () => {
+  await openLate('early-tap', async () => {
+    send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
+  });
+  const play = button('Jouer');
+  const choice = one('label', 'Bleu');
+  // The fake DOM leaves the native submit and radio activation to the test.
+  const picked = vi.fn(() => choose('Bleu'));
+  choice.addEventListener('click', picked);
+  const played = vi.fn(() => submit());
+  play.addEventListener('click', played);
+
+  await act(() => {
+    const now = performance.now();
+    send(play, 'pointerup', now);
+    send(play, 'click', now);
+  });
+  expect(played).not.toHaveBeenCalled();
+  await act(() => tap(choice));
+  expect(picked).toHaveBeenCalledOnce();
+  await press('Jouer');
+  expect(played).toHaveBeenCalledOnce();
+  expect(shown.options().color).toBe('blue');
+  await go('#/');
+});
 
 it('answers on what was there while the game opens under the finger, and on nothing that comes with it', async () => {
   await openLate('slow', async () => { expect(await leaves(), 'a second tap on the box').toBe(false); });
