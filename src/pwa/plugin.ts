@@ -21,12 +21,11 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 /** Hidden files are left out: a host may skip them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
-/** Optional downloads are published without adding their weight to the first install. */
-const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !path.startsWith('music/') && !DEBUGGER.test(path) && !SPARE.test(path);
-const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
-/** The recorded loops are fetched when a round opens and kept once heard: they version the site without being installed. */
-const isMusic = (path: string) => path.startsWith('music/');
+const isMusicLoop = (path: string) => /^music\/[^/]+\.mp3$/.test(path);
 
+/** Optional downloads are published without adding their weight to the first install. */
+const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
+const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });
   const nested = await Promise.all(entries.map((entry) => {
@@ -88,14 +87,23 @@ export async function writeServiceWorker(fs: FileSystem, template: string, direc
     [path === 'index.html' ? './' : inPage(path), await integrityOf(await fs.readFile(`${directory}/${path}`))])), null, 2);
   const list = await pairsOf(paths.filter((path) => !DRAWN.test(path)));
   const boxes = await pairsOf(paths.filter((path) => DRAWN.test(path)));
-  const games = JSON.stringify(Object.fromEntries(large), null, 2);
-  // Recordings and recorded loops affect updates without appearing in the lists that the worker installs.
-  const recordings: [string, string][] = [];
+  // Without a kept marker the worker won't install these files. The manifest still lets
+  // its existing cleanup preserve the copies that the page puts in the games cache.
+  const music = published.filter(isMusicLoop);
   const musicSizes = new Map<string, number>();
-  for (const path of published.filter((path) => isRecording(path) || isMusic(path))) {
+  const musicFiles = await Promise.all(music.map(async (path) => {
     const data = await fs.readFile(`${directory}/${path}`);
-    recordings.push([path, await integrityOf(data)]);
-    if (isMusic(path) && path.endsWith('.mp3')) musicSizes.set(path, data.length);
+    return [path, await integrityOf(data), data.length] as const;
+  }));
+  for (const [path, , bytes] of musicFiles) musicSizes.set(path, bytes);
+  const games = JSON.stringify(Object.fromEntries([
+    ...large,
+    ...(musicFiles.length ? [['flipper/recorded-loops', musicFiles.map(([path, hash]) => [inPage(path), hash])]] : []),
+  ]), null, 2);
+  // Voice recordings affect updates without appearing in the worker's file lists.
+  const recordings: [string, string][] = [];
+  for (const path of published.filter(isRecording)) {
+    recordings.push([path, await integrityOf(await fs.readFile(`${directory}/${path}`))]);
   }
   const musicReport = musicSizes.size ? checkRecordedMusic(musicSizes) : undefined;
   const digest = await sha256(new TextEncoder().encode(template + list + games + boxes + JSON.stringify(recordings)));

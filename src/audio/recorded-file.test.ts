@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createTestAudio } from '@sentropic/sound/testing';
+import { FakeCaches } from '../pwa/testSite';
 import { loadRecording } from './recorded-file';
 import { stampFingerprint } from './recorded-fixture';
 import { LOOP_ROLL, RECORDED_LOOPS } from './recorded-loops';
@@ -15,25 +17,29 @@ it('keeps a decoded loop offline on the first visit and fetches other tables onl
   stampFingerprint(buffer, id, entry.loopStart);
   const decode = vi.fn().mockResolvedValue(buffer);
   const context = { decodeAudioData: decode };
-  const responses = new Map<string, Response>();
-  const cache = {
-    match: async (key: URL) => responses.get(key.href)?.clone(),
-    put: async (key: URL, response: Response) => { responses.set(key.href, response); },
-  };
-  vi.stubGlobal('document', { baseURI: 'https://family.example/arcade/' });
-  vi.stubGlobal('caches', { open: vi.fn().mockResolvedValue(cache) });
+  const base = 'https://family.example/arcade/';
+  const url = new URL(entry.file, base);
+  const storage = new FakeCaches();
+  const games = await storage.open(`stp-games ${base} games`);
+  const legacy = await storage.open(`stp-games ${base} music`);
+  await games.put(url.href, new Response('old revision'));
+  await legacy.put(`${url.href}?integrity=old`, new Response('old revision'));
+  const other = new URL(RECORDED_LOOPS.odyssee.file, base);
+  await legacy.put(`${other.href}?integrity=older`, new Response('another table'));
+  vi.stubGlobal('document', { baseURI: base });
+  vi.stubGlobal('caches', storage);
+  const bytes = Uint8Array.from(readFileSync(`public/${entry.file}`));
   const fetchFile = vi.fn()
-    .mockResolvedValueOnce(new Response('loop'))
+    .mockResolvedValueOnce(new Response(bytes))
     .mockRejectedValue(new Error('offline'));
   vi.stubGlobal('fetch', fetchFile);
   const { signal } = new AbortController();
 
   expect(fetchFile).not.toHaveBeenCalled();
-  expect(responses.size).toBe(0);
   await expect(loadRecording(context, id, signal)).resolves.toMatchObject({ buffer });
-  expect(fetchFile).toHaveBeenCalledWith(new URL(`https://family.example/arcade/${entry.file}`), { signal, integrity: entry.integrity });
-  expect([...responses.keys()]).toHaveLength(1);
-  expect([...responses.keys()][0]).toContain('integrity=sha256-');
+  expect(fetchFile).toHaveBeenCalledWith(url, { signal, integrity: entry.integrity });
+  expect(storage.paths(base, 'games')).toEqual([entry.file]);
+  expect(storage.paths(base, 'music')).toEqual([`${RECORDED_LOOPS.odyssee.file}?integrity=older`]);
   await expect(loadRecording(context, id, signal)).resolves.toMatchObject({ buffer });
   expect(fetchFile).toHaveBeenCalledTimes(1);
   expect(decode).toHaveBeenCalledTimes(2);

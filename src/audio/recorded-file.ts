@@ -44,18 +44,22 @@ export async function loadRecording(
 
   const base = new URL('./', document.baseURI);
   const url = new URL(entry.file, base);
-  // The page can keep a loop even before the worker first controls it. Use the same site scope as sw.js.
-  const cache = await globalThis.caches?.open(`stp-games ${base.href} music`).catch(() => undefined);
-  const key = new URL(url);
-  key.searchParams.set('integrity', entry.integrity);
-  const saved = await cache?.match(key).catch(() => undefined);
+  const cacheName = `stp-games ${base.href}`;
+  const storage = globalThis.caches;
+  const cache = await storage?.open(`${cacheName} games`).catch(() => undefined);
+  const saved = await cache?.match(url.href, { ignoreVary: true }).catch(() => undefined);
   signal.throwIfAborted();
   if (saved) {
     try {
-      const buffer = check(await context.decodeAudioData(await saved.arrayBuffer()));
-      if (!signal.aborted) return buffer;
+      const bytes = await saved.arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      if (entry.integrity === `sha256-${btoa(String.fromCharCode(...digest))}`) {
+        const loop = check(await context.decodeAudioData(bytes));
+        signal.throwIfAborted();
+        return loop;
+      }
     } catch {
-      await cache?.delete(key).catch(() => {});
+      // Try the server. Leave the old response in place until a verified replacement is ready.
     }
   }
 
@@ -63,8 +67,25 @@ export async function loadRecording(
   const response = await fetch(url, { signal, integrity: entry.integrity });
   if (!response.ok || response.redirected) throw new Error(`Music unavailable: ${response.status}`);
   const copy = cache && response.clone();
-  const buffer = check(await context.decodeAudioData(await response.arrayBuffer()));
+  const loop = check(await context.decodeAudioData(await response.arrayBuffer()));
   signal.throwIfAborted();
-  if (cache && copy) await cache.put(key, copy).catch(() => {});
-  return buffer;
+  if (cache && copy) {
+    try {
+      // A stable key replaces the previous revision. Remove keys left by the dedicated music cache.
+      await cache.put(url.href, copy);
+      const legacyName = `${cacheName} music`;
+      if (await storage.has(legacyName)) {
+        const legacy = await storage.open(legacyName);
+        const old = (await legacy.keys()).filter((key) => {
+          const address = new URL(key.url);
+          return address.origin === url.origin && address.pathname === url.pathname;
+        });
+        await Promise.all(old.map((key) => legacy.delete(key, { ignoreVary: true })));
+      }
+    } catch {
+      // Storage can be unavailable or full. The decoded piece can still be played.
+    }
+  }
+  signal.throwIfAborted();
+  return loop;
 }
