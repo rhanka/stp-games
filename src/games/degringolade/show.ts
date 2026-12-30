@@ -27,6 +27,7 @@ const DUST = hex(0x6b6fa8);
 
 interface Pose {
   spin: number;
+  drum: number;
   steer: number;
   lean: number;
   leaning: number;
@@ -66,7 +67,7 @@ export interface Show {
 
 export const createShow = (race: Race, part: Part): Show => ({
   part,
-  poses: race.karts.map(() => ({ spin: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, action: 'rest' as Action, age: 0, landed: 0, bounce: new Float64Array(8), bouncing: new Float64Array(8) })),
+  poses: race.karts.map(() => ({ spin: 0, drum: 0, steer: 0, lean: 0, leaning: 0, dive: 0, diving: 0, nose: 0, whirl: 0, flame: 0, sway: 0, swaying: 0, action: 'rest' as Action, age: 0, landed: 0, bounce: new Float64Array(8), bouncing: new Float64Array(8) })),
   sparks: Array.from({ length: MOST }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 0.1, color: WHITE, long: 1 })), next: 0, clock: 0, shadows: 0, dice: createDice(1),
 });
 
@@ -134,6 +135,10 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       pose.action = action;
       pose.age = 0;
     } else pose.age += dt;
+    if (kart.kart === 'lame' && !kart.air) {
+      const rate = kart.boost > 0 ? 9 * Math.PI : 2.3 + speed * 0.14;
+      pose.drum = (pose.drum + rate * dt) % (2 * Math.PI);
+    }
     const rough = Math.abs(kart.d) > read(track.half, kart.s) ? 3.4 : 0.9;
     const wheels = ARCHITECTURES[kart.kart].wheels;
     for (let wheel = 0; wheel < wheels.length; wheel++) {
@@ -233,18 +238,21 @@ export function drawSparks(r3: Renderer3D, { sparks }: Show): void {
 
 function drawFlames(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, flames: readonly Flame[]): void {
   if (pose.flame < 0.05) return;
-  const color = FLAMES[kart.boosted];
+  const foam = kart.kart === 'lame';
+  const color = foam ? WHITE : FLAMES[kart.boosted];
+  const detailed = r3.level === 'high' || r3.level === 'medium';
   const beat = calm ? 1 : 0.92 + 0.12 * Math.sin(clock * 15); // under three beats a second, for eyes that flashes hurt
   const long = (0.45 + (kart.power - 1) * 1.6) * pose.flame * beat;
   for (const { x, y, z, tilt } of flames) {
     r3.push();
     r3.translate(x, y, z);
     r3.rotateX(tilt);
+    r3.material('matte');
     r3.glow(2);
     r3.cone(0, long / 2, 0, 0.13 * pose.flame, long, color);
-    r3.cone(0, long * 0.36, 0, 0.09 * pose.flame, long * 0.7, WHITE);
+    if (detailed && !foam) r3.cone(0, long * 0.36, 0, 0.09 * pose.flame, long * 0.7, WHITE);
     r3.pop();
-    r3.halo(x, y, z + 0.35, 2.6 * pose.flame, [color[0], color[1], color[2], 0.55]);
+    if (detailed && !foam) r3.halo(x, y, z + 0.35, 2.6 * pose.flame, [color[0], color[1], color[2], 0.55]);
   }
 }
 
@@ -265,7 +273,7 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
   r3.rotateX(drop * (1.6 - wind) + (drop < 0 ? 0 : 0.25 * (1 - Math.min(1, wind))));
   for (let i = 0; i < count; i++) {
     const wave = calm ? 0 : Math.sin(clock * 15 - i * 1.1) * 0.1 * wind;
-    r3.rotateY((pose.sway * 1.5) / count + wave * 0.7);
+    r3.rotateY((calm ? 0 : pose.sway * 1.5) / count + wave * 0.7);
     r3.rotateX(wave + (drop / count) * (1.2 - wind));
     const share = 1 - (i / count) * 0.35;
     r3.box(0, 0, long / 2, wide * share, tall * share, long * 1.08, colors[i % colors.length], 0);
@@ -278,9 +286,9 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
 function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
   const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
   const speed = clamp(kart.vs / top, 0, 1.5);
-  const t = Math.max(0, Math.min(1, pose.age / 0.17));
+  const t = calm ? 1 : Math.max(0, Math.min(1, pose.age / 0.17));
   const steer = kart.slide !== 0 ? kart.slide * (0.32 + stage * 0.2) * (t * t * (3 - 2 * t)) : 0;
-  return { action: pose.action, age: calm ? 0.35 : pose.age, clock, stage, steer, speed, calm };
+  return { action: pose.action, age: pose.age, clock, stage, steer, speed, calm, drum: pose.drum };
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */

@@ -77,7 +77,7 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
   return keys[keys.length - 1][1];
 }
 
-export type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean };
+export type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean; drum?: number };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
@@ -209,18 +209,28 @@ export const washer: Part = (r, p, body, trim) => {
   r.translate(0.41, 0, 0);
   r.material('steel');
   ring(r, 0.405, 0.07, 0.06, zinc, r.level === 'low' || r.level === 'plain' ? 8 : 12);
+  // The smoked pane sits behind the clothes when shut and moves with the door.
   r.material('glass');
   r.push();
   r.rotateX(Math.PI / 2);
-  r.cylinder(0, 0, 0.02, 0.36, 0.03, hex(0x0c0f18, 0.5));
+  r.cylinder(0, -0.135, 0, 0.36, 0.022, hex(0x202837));
   r.pop();
   r.material('steel');
+  r.push();
+  r.translate(-0.15, 0.23, 0.035);
+  r.rotateZ(0.55);
+  box(r, 0, 0, 0, 0.18, 0.024, 0.014, chalk);
+  r.pop();
   box(r, 0.30, 0, 0.05, 0.10, 0.14, 0.05, iron);
   r.pop();
   // The laundry, tumbling in the drum, seen through the glass from behind.
   r.push();
-  r.translate(0, 0.54, 0.78);
-  const phase = calm || action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * (2.1 + age * 2.0) : action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : action === 'rest' ? 0.59 + 0.314 * Math.sin(clock * TAU / 0.9) : clock * (2.3 + speed * 6);
+  const spill = action === 'hit' ? 0.48 * Math.sin(slam) : 0;
+  r.translate(0, 0.54 - spill * 0.3, 0.78 + spill);
+  const phase = calm ? 0.59
+    : action === 'podium' ? (p.drum ?? 0) + Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74))
+    : action === 'rest' ? 0.59 + 0.314 * Math.sin(clock * TAU / 0.9)
+    : p.drum ?? (action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * 4.5 : clock * (2.3 + speed * 6));
   r.rotateZ(phase);
   r.material('cloth');
   for (let i = 0; i < 3; i++) {
@@ -526,6 +536,8 @@ export interface WheelDrive { spin: number; steer: number; bounce: (wheel: numbe
  * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
 function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
   body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void): void {
+  // Hold a clear pose for each action. The wheels still respond to steering.
+  if (m.calm) m = { ...m, age: 0.35, clock: 0 };
   const machine = ARCHITECTURES[id];
   const look = LOOKS[pilot];
   machine.wheels.forEach(({ x, z, r: radius, wide }, wheel) => {
@@ -572,7 +584,7 @@ export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, p
   const stage = action === 'slide 1' ? 1 : action === 'slide 2' ? 2 : action === 'slide 3' ? 3 : 0;
   const speed = pose.speed ?? (action === 'rest' || action === 'podium' ? 0 : 1);
   const steer = (pose.side ?? 1) * (0.32 + stage * 0.20) * Number(stage > 0) * smooth(age / 0.17);
-  const motion = { ...pose, speed, age: calm ? 0.35 : age, steer, stage, calm };
+  const motion = { ...pose, speed, age, steer, stage, calm };
   const machine = ARCHITECTURES[id];
   machineCore(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, (r) => {
     if (effects && machine.chain) {
