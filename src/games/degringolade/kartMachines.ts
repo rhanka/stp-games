@@ -489,7 +489,7 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
       { x: -0.64, z: 0.78, r: 0.26, wide: 0.14 }, { x: -0.46, z: 0.78, r: 0.26, wide: 0.14 },
       { x: 0.46, z: 0.78, r: 0.26, wide: 0.14 }, { x: 0.64, z: 0.78, r: 0.26, wide: 0.14 },
     ],
-    seat: { x: 0, y: 0.07, z: -0.85, tilt: 0.30 },
+    seat: { x: 0, y: 0.07, z: -0.85, tilt: 0.35 },
     build: buildLame,
     flames: [{ x: 0.42, y: 0.22, z: 1.20, tilt: Math.PI / 2 }],
     chain: null,
