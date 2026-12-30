@@ -3,6 +3,7 @@ import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
 import { type Age, AGES } from '../../core/ages';
 import { AGE_ORDER } from '../../core/ageOrder';
+import { isRecorded } from '../../audio/recorded';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, isHeardIn, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';
@@ -50,7 +51,9 @@ it('says since which version each game is there, as a version is written', () =>
 it('names a music that exists, for the game and for places that it has', () => {
   expect(written.length).toBeGreaterThan(20);
   for (const [id, { music, musicAt = {} }] of written) {
-    for (const one of [...(music ? [music] : []), ...Object.values(musicAt)]) expect(WORLDS, id).toHaveProperty(one);
+    for (const one of [...(music ? [music] : []), ...Object.values(musicAt)]) {
+      expect(Object.hasOwn(WORLDS, one) || isRecorded(one), `${id}: ${one} is not a music`).toBe(true);
+    }
     const options = Object.values(modules[id].meta.options ?? {}).flatMap(({ choices }) => choices.map(({ value }) => value));
     expect(options, id).toEqual(expect.arrayContaining(Object.keys(musicAt).map((place) => place.replace(/ calme$/, ''))));
   }
@@ -131,6 +134,16 @@ it('gives a place its own music when it has one, and the music of the game when 
   expect(worldOf({ look }, 'marche')).toBe('fanfare');
   for (const place of [undefined, 'jardin', 'constructor']) expect(worldOf({ look }, place)).toBe('ruisseau');
   expect([worldOf({}), worldOf({ look: {} }, 'marche')]).toEqual([undefined, undefined]);
+});
+
+it('hears the music of a place from the age the look says, and the music of the game below it', () => {
+  const look: GameLook = { music: 'fanfare', musicFrom: '11-14', musicAt: { 'ile-au-tresor': 'ile-au-tresor' } };
+  expect(worldOf({ look }, 'ile-au-tresor')).toBe('ile-au-tresor'); // no age chosen
+  for (const age of ['11-14', '15'] as const) expect(worldOf({ look }, 'ile-au-tresor', age)).toBe('ile-au-tresor');
+  for (const age of ['3-6', '7-10'] as const) expect(worldOf({ look }, 'ile-au-tresor', age)).toBe('fanfare');
+  expect(worldOf({ look }, 'autre', '15')).toBe('fanfare'); // a place without its own music
+  const plain: GameLook = { music: 'fanfare', musicAt: { marche: 'ruisseau' } };
+  expect(worldOf({ look: plain }, 'marche', '3-6')).toBe('ruisseau'); // without musicFrom, every age hears it
 });
 
 it('plays at the table with the pawns of the house, unless the game says otherwise', () => {

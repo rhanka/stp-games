@@ -104,6 +104,9 @@ describe('the options', () => {
     expect(open({ niveau: 'facile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
     expect(open({ niveau: 'difficile' }).status.value).toBe('Balle 1 sur 3. Tire, puis lâche !');
   });
+  it('says the table of the round as its place, for the music of the place', () => {
+    for (const { value } of READY) expect(open({ table: value }).place).toBe(value);
+  });
 });
 
 const isColor = (arg: unknown) => Array.isArray(arg) && arg.length === 4 && arg.every((part) => part >= 0 && part <= 1);

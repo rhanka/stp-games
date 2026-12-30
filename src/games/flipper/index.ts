@@ -181,6 +181,8 @@ function create(ctx: GameContext): GameInstance {
 
   return {
     status, score, hint, chapter, outcome, stars,
+    // The table of the round, for the music of the place: `musicAt` in look.ts.
+    place: table.id,
     atRest: () => !round.over && !round.loose && asked === null && hands.pull === null && waits(sim),
     tension: computed(() => (loose.value ? 1 : chapter.value && round.step / table.story.length)),
     input(event) {

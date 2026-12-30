@@ -26,7 +26,7 @@ Web Audio plays the scores and synthesizes the effects on the device. The engine
 
 The music of a game is `music` in its `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game without it is silent, and shows no button for the
 sound, unless `look.ts` says `effects: true`: the game then has only the sounds that it asks for, for instance when they are a tune by themselves. The code of the game declares nothing.
-A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
+A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game then says where its round takes place, in `place`. With `musicFrom: '11-14'`, the places' own music is heard only from that band of age up — the younger bands keep `music`, and no chosen age hears `musicAt`. Two more optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
@@ -56,7 +56,7 @@ small tune, so that a long rally is not one note repeated.
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
 | Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market, Sable et lianes in the desert, Les néons on the roofs, set on the beat of the signs | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
-| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
+| Flipper des histoires | La fanfare des lampions; from 11-14 up, the recorded piece of each table ([Recorded loops](#recorded-loops)) | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
 | Écris, et hop ! | La petite horloge | Not yet |

@@ -14,10 +14,11 @@
 import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine, type Figure } from '@sentropic/sound/engine';
 import type { Piece } from '@sentropic/sound/score';
 import type { HeldSound, Outcome, PitchedEffect, SoundEffect } from '../core/contract';
+import type { MusicId } from '../core/look';
 import { EFFECTS } from './effects';
 import { HELD } from './held';
 import { createPitchedEffects } from './pitched';
-import { createRecorded, isRecorded, type RecordedId } from './recorded';
+import { createRecorded, isRecorded } from './recorded';
 import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
@@ -27,7 +28,7 @@ type Result = Outcome['result'];
 
 export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEffect>, WorldId, HeldSound>, 'end' | 'effect' | 'connectEffect' | 'open'> {
   /** Opens the music of a round: a score world, or a recorded loop of `recorded.ts`. */
-  open(piece: WorldId | RecordedId): void;
+  open(piece: MusicId): void;
   /** Ends the music with a short phrase. Without any music, an effect takes its place. */
   end(result: Result): void;
   effect(name: SoundEffect | Ending, after?: number, note?: number, force?: number): void;
