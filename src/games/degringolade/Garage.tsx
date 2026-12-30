@@ -60,7 +60,7 @@ export function Garage({ option, value, onChange }: { option: GameOption; value:
       if (!view.width || !view.height) return false;
       renderer.setView(view);
       renderer.resize(view.width, view.height, Math.min(2, window.devicePixelRatio || 1));
-      camera = createPerspectiveCamera(view, { target: [0, 0.81, 0], distance: 6, pitch: 0.31, fov: 0.59 });
+      camera = createPerspectiveCamera(view, { target: [0, 0.81, 0], distance: Math.max(5.3, 6.4 * view.height / view.width), pitch: 0.31, fov: 0.59 });
       return true;
     }, now => {
       const reduced = motionPreference.matches;
