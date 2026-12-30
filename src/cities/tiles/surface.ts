@@ -111,10 +111,11 @@ export function surface(
   if (!curb) return;
   // Edges parallel to the sweep line are invisible to the strip boundaries.
   for (const { x, a, b } of vertical) {
+    const from = Math.max(a, north), to = Math.min(b, south);
+    if (to - from < EPSILON) continue;
     const intervals = (sample: number) => edges.filter((edge) => edge.set === 0 && edge.x < sample && edge.end > sample)
       .map((edge) => ({ z: zAt(edge, sample), delta: edge.delta })).sort((l, r) => l.z - r.z);
     const sides = [intervals(x - EPSILON), intervals(x + EPSILON)];
-    const from = Math.max(a, north), to = Math.min(b, south);
     const breaks = [from, ...sides.flat().map(({ z }) => z).filter((z) => z > from && z < to), to].sort((l, r) => l - r);
     for (let i = 1; i < breaks.length; i++) {
       if (breaks[i] - breaks[i - 1] < EPSILON) continue;

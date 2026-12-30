@@ -90,10 +90,12 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
   top(surfaceColor, 0, [w, n], [e, n], [e, s], [w, s]);
   for (const { kind, rings } of tile.cover) {
     const world = rings.map((ring) => ring.map((p) => toWorld(tile, p)));
+    const coverBounds = boundsOf(world[0]);
+    if (!intersects(coverBounds, bounds)) continue;
     const salt = kind === 'water';
     const color = salt ? hex(theme.night ? 0x29264b : 0x517686) : hex(theme.night ? 0x262d37 : 0x667b48);
     m.use(salt ? 'ceramic' : 'grass');
-    surface([[world]], clampBounds(boundsOf(world[0]), bounds), ([inside]) => inside ? 1 : 0,
+    surface([[world]], clampBounds(coverBounds, bounds), ([inside]) => inside ? 1 : 0,
       (_, a, b, c, d) => top(color, salt ? 0.022 : 0.014, a, b, c, d));
   }
 
@@ -176,7 +178,7 @@ export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail,
       if (!contains(p, bounds) || (focus && distance(focus, p) > 95)) continue;
       if (roads.some((other) => other !== segment && segmentDistance(p, other.a, other.b) < other.width / 2 + 1.2)) continue;
       if (tile.crossings.some(([c]) => distance(p, toWorld(tile, c)) < 3.4) || positions.some((q) => distance(p, q) < 13)) continue;
-      if (footprint.some((ring) => ring.some((q, i) => segmentDistance(p, q, ring[(i + 1) % ring.length]) < 0.95))) continue;
+      if (footprint.some((ring) => inRing(p, ring) || ring.some((q, i) => segmentDistance(p, q, ring[(i + 1) % ring.length]) < 0.95))) continue;
       positions.push(p);
       const base = at(p, PAVEMENT - 0.025);
       const iron = hex(theme.night ? 0x232639 : 0x333938);

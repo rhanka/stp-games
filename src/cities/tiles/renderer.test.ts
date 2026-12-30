@@ -60,6 +60,8 @@ it.each(variants)('resolves every fragment function at %s quality with %s', (lev
     expect(varyings(vertex, 'out')).toEqual(varyings(fragment, 'in'));
     checkFragment(fragment);
     if (fragment.includes('vec3 zincPaint(')) {
+      expect(fragment).toContain('precision highp int;');
+      expect(fragment).toContain('(h - lo) / max(0.001, hi - lo)');
       expect(vertex).toMatch(/\bvBayPhase = own\.w;/);
       expect(fragment).toContain('length(eye.xyz - vWorld) - fog.x');
     }

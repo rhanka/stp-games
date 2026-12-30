@@ -332,10 +332,9 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
 export function drawBuildings(m: Mason, tile: Tile, road: readonly StreetSegment[], theme: Theme, detail: Detail,
   focus?: Point, opera = m) {
   let allowance = detail === 2 ? 6100 : 2150;
-  const buildings = focus ? [...tile.buildings].sort((a, b) => {
-    const nearest = (building: Building) => Math.min(...building.rings[0].map((p) => distance(focus, toWorld(tile, p))));
-    return nearest(a) - nearest(b);
-  }) : tile.buildings;
+  const buildings = focus ? tile.buildings.map((building) => ({
+    building, distance: building.rings[0].reduce((nearest, p) => Math.min(nearest, distance(focus, toWorld(tile, p))), Infinity),
+  })).sort((a, b) => a.distance - b.distance).map(({ building }) => building) : tile.buildings;
   const spend = ({ count, high, style }: Front, far: number): Detail => {
     const { floors } = facadeStoreys(high, style);
     const balconies = floors > 2 ? 2 : Number(floors > 0);

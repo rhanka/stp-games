@@ -139,8 +139,8 @@ async function start(gl: WebGL2RenderingContext) {
   const grandLine = grandRoute && grandModel(grandRoute);
   const trial = installGrandRace(raceData.metres);
   const roadFeatures = grandRoadFeatures(trial.track, raceData.metres);
-  const spectators = Object.fromEntries(Object.entries(LOOKS).map(([name, theme]) =>
-    [name, grandSpectators(trial.track, raceData.metres, raceData.closures, theme)]));
+  let crowdLook: Look | undefined;
+  let crowd: ReturnType<typeof grandSpectators>;
   const spins = new Array<number>(8).fill(0);
   let race: Race | undefined;
   let difficulty = grandLevel(query.get('level'));
@@ -434,12 +434,15 @@ async function start(gl: WebGL2RenderingContext) {
       if (grand.checked && grandRoute && grandLine) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
       if (race) {
         s.still('grand-road-features', () => roadFeatures, () => {}, roadFeatures);
-        const crowd = spectators[name];
+        if (crowdLook !== name) {
+          crowd = grandSpectators(trial.track, raceData.metres, raceData.closures, theme, init);
+          crowdLook = name;
+        }
         if (Math.hypot(eyeX - crowd.x, eyeZ - crowd.z) < 137) {
           s.still('grid-fences', () => crowd.grid, () => {}, crowd.grid);
         }
         drawGrandSpectators(scene, crowd, [eyeX, eyeZ], [-Math.sin(yaw), -Math.cos(yaw)],
-          quality() === 'low' ? 66 : 105, theme);
+          quality() === 'low' ? 66 : 105);
         drawGrandPickups(scene, trial.track, race, race.karts[player].s);
         drawGrid(scene, trial.track, race, spins, soloPose ? player : undefined);
         contacts.draw(s, race.time);

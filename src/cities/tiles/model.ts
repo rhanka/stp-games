@@ -41,7 +41,7 @@ export function joinModels(models: readonly ReturnType<Mason['model']>[]) {
   const indices = new Uint32Array(models.reduce((sum, model) => sum + model.indices.length, 0));
   let vertex = 0, index = 0;
   for (const model of models) {
-    new Uint8Array(vertices.buffer, vertex * 4, model.vertices.byteLength).set(new Uint8Array(model.vertices.buffer));
+    new Uint8Array(vertices.buffer, vertex * 4, model.vertices.byteLength).set(new Uint8Array(model.vertices.buffer, model.vertices.byteOffset, model.vertices.byteLength));
     for (const value of model.indices) indices[index++] = value + vertex / MODEL_FLOATS;
     vertex += model.vertices.length;
   }
@@ -76,7 +76,7 @@ export function cellsOf({ vertices, indices }: ReturnType<Mason['model']>, size 
     if (members) members.push(a, b, c);
     else cells.set(key, [a, b, c]);
   }
-  const packed = new Uint8Array(vertices.buffer);
+  const packed = new Uint8Array(vertices.buffer, vertices.byteOffset, vertices.byteLength);
   return [...cells.values()].map((members) => {
     const unique = [...new Set(members)];
     const index = new Map(unique.map((id, i) => [id, i]));

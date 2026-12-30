@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
+import { Mason } from '../mason';
+import * as mesh from './model';
+import { drawGrandSpectators, grandSpectators } from './grandSpectators';
 import { testTheme } from '../../core/testing';
 import { TODAY } from '../themes/today';
 import { DROUOT_NEIGHBOURS, type Address, type Point } from './grid';
@@ -187,4 +190,90 @@ it('evicts the least recently used parsed tile from a full cache', async () => {
   await source.get(addresses[2]);
   await source.get(addresses[1]);
   expect(request).toHaveBeenCalledTimes(4);
+});
+
+
+it('keeps the same joined tiles when nearby entries swap distance and the extras exhaust the call cap', async () => {
+  const addresses: Address[] = [origin, [17, 66385, 45084], [17, 66384, 45083]];
+  const stream = new TileStream({ get: async (address) => parsed(address) }, addresses);
+  const [, n, e] = worldBounds(origin);
+  const eye = { ...eyeAt(origin), x: e - 8, z: n + 24, wide: 4 };
+  const extras = { drawCalls: MAX_CALLS, triangles: 0 };
+  const update = (view = eye) => stream.update(view, 'low', TODAY, extras);
+  for (let i = 0; i < 8; i++) {
+    update();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const { models } = update();
+  expect(models.map(({ key }) => key)).toEqual(['far-tiles']);
+  const turned = update({ ...eye, x: e + 8 });
+  expect(turned.models[0].model).toBe(models[0].model);
+  expect(models[0].model.indices.length).toBeGreaterThan(6);
+  stream.dispose();
+});
+
+it('keeps street detail across focus jumps and skips unreserved low-quality frontage', async () => {
+  const stream = new TileStream({ get: async (address) => parsed(address) }, [origin]);
+  const eye = eyeAt(origin);
+  const update = (kart?: Point) => stream.update(eye, 'low', TODAY, undefined, kart, kart);
+  update();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(update().ready).toBe(true);
+  expect(stream.bakes).toHaveLength(1);
+  const frontage = vi.spyOn(mesh, 'frontageModels');
+  try {
+    expect(update([eye.x, eye.z]).ready).toBe(true);
+    expect(update([eye.x + 28, eye.z]).ready).toBe(true);
+    expect(stream.bakes).toHaveLength(2);
+    expect(frontage).not.toHaveBeenCalled();
+    const far = stream.update({ ...eye, x: eye.x + 1000 }, 'low', TODAY, undefined, [eye.x, eye.z], [eye.x, eye.z]);
+    expect(far.ready).toBe(true);
+    expect(far.nearStreet).toBe(tileKey(origin));
+  } finally {
+    frontage.mockRestore();
+    stream.dispose();
+  }
+});
+
+it('trims a nearby building before the street ahead, including with only a base mesh', async () => {
+  const eye = eyeAt(origin);
+  const triangle = (z: number) => {
+    const m = new Mason();
+    m.face([1, 1, 1], [0, 1, 0], [eye.x, 0, z], [eye.x + 1, 0, z + 1], [eye.x + 1, 0, z]);
+    return m.model();
+  };
+  const street = triangle(eye.z - 48), building = triangle(eye.z - 24), empty = new Mason().model();
+  const roads = vi.spyOn(mesh, 'streetModel').mockReturnValue(street);
+  const frontage = vi.spyOn(mesh, 'frontageModels').mockReturnValue({ fixtures: empty, buildings: building, opera: empty });
+  const stream = new TileStream({ get: async () => parsed(origin) }, [origin]);
+  try {
+    stream.update(eye, 'low', TODAY);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const view = stream.update(eye, 'low', TODAY, { drawCalls: 0, triangles: VIEWS.low.budget - 14 });
+    expect(view.models).toHaveLength(1);
+    expect(view.models[0].model.vertices[2]).toBe(street.vertices[2]);
+  } finally {
+    stream.dispose();
+    roads.mockRestore();
+    frontage.mockRestore();
+  }
+});
+
+it('submits the same static crowd geometry on successive frames', () => {
+  const metres = audit.driving.metres as unknown as readonly RoadMetre[];
+  const { track } = installGrandRace(metres);
+  const init = { view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: true };
+  const crowd = grandSpectators(track, metres, audit.driving.closures as unknown as readonly Closure[], TODAY, init);
+  const scene = new Scene(init);
+  const instanced = vi.spyOn(scene, 'mesh');
+  const draw = () => {
+    scene.begin({ views: [] });
+    drawGrandSpectators(scene, crowd, [crowd.x, crowd.z], [1, 0], 105);
+    return scene.batches.filter(({ count }) => count > 0);
+  };
+  const first = draw();
+  expect(first.length).toBeGreaterThan(0);
+  expect(first.every(({ shape }) => shape === 'still')).toBe(true);
+  expect(draw()[0]).toBe(first[0]);
+  expect(instanced).not.toHaveBeenCalled();
 });

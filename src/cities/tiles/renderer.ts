@@ -1,9 +1,9 @@
 import { SceneRenderer } from '../../gl3d/renderer';
-import type { Quality } from '../../gl3d/quality';
+import { QUALITIES, type Quality } from '../../gl3d/quality';
 import { LIT_VERTEX } from '../../gl3d/shaders';
 import { LANDMARK_SEED } from './opera';
 import { BALCONY_SEED, FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, MODELED_BALCONY_SEED, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
-import { SHOP_PAINT, SHOP_SIGN_SEED } from './shopSigns';
+import { SHOP_NAMES, SHOP_PAINT, SHOP_SIGN_SEED } from './shopSigns';
 import { STREET_FIXTURE_REACH, STREET_FIXTURE_SEED } from './model';
 import { ASPHALT_SEED, GUTTER_SEED } from './streets';
 
@@ -105,7 +105,7 @@ vec4 facadePaint(vec3 stone) {
   float curtainFold = 0.65 + 0.15 * cos(u * 126.0) * (1.0 - smoothstep(0.007, 0.05, aa.x));
   if (!display && variety > 0.32 && vOwn.z < 0.1) dayGlass = mix(dayGlass, stone * curtainFold, curtain);
   vec3 glass = mix(dayGlass, vec3(0.37, 0.17, 0.068), lamp);
-  vec3 inside = mix(stone * 0.43, glass * (0.73 + 0.38 * clamp((h - lo) / (hi - lo), 0.0, 1.0)), pane);
+  vec3 inside = mix(stone * 0.43, glass * (0.73 + 0.38 * clamp((h - lo) / max(0.001, hi - lo), 0.0, 1.0)), pane);
   inside = mix(inside, stone * 0.65, pane * clamp(frame, 0.0, 1.0));
   vec3 face = mix(wall, inside, recess);
   bool balconyRow = floors >= 1.0 && (floorIndex == min(1.0, floors - 1.0) ||
@@ -123,11 +123,13 @@ vec4 facadePaint(vec3 stone) {
 }
 `;
 
+// The preview uses one colour pass at every quality.
+const TILE_QUALITIES = Object.fromEntries(Object.entries(QUALITIES).map(([level, quality]) =>
+  [level, { ...quality, taps: 0, reads: 0, window: level === 'high' }])) as Record<keyof typeof QUALITIES, Quality>;
+
 export class TileRenderer extends SceneRenderer {
   override get quality(): Quality {
-    // The pilot has one colour pass. Keep the shared renderer's shadow-map
-    // redraws out of the street budget as the camera crosses tile boundaries.
-    return { ...super.quality, taps: 0 as const, reads: 0 as const, window: this.level === 'high' };
+    return TILE_QUALITIES[this.level];
   }
 
   refreshQuality() {
@@ -140,6 +142,7 @@ export class TileRenderer extends SceneRenderer {
       vertex = vertex.replace('out vec3 vWorld;', 'out float vBayPhase;\nout vec3 vWorld;')
         .replace('bool mdl = within.w < 0.5;', 'bool mdl = within.w < 0.5;\n  vBayPhase = own.w;');
       fragment = fragment
+        .replace('precision highp float;', 'precision highp float;\nprecision highp int;')
         .replace('void main() {\n  vec3 base = vColor.rgb;', WINDOWS + `
 void main() {
   float sampleRank = fract(dot(floor(gl_FragCoord.xy), vec2(0.754877666, 0.569840296)));
@@ -147,7 +150,7 @@ void main() {
     sampleRank < smoothstep(68.0, ${STREET_FIXTURE_REACH}.0, length(eye.xyz - vWorld))) discard;
   bool roof = vOwn.y < -512.0;
   bool balcony = vOwn.y == -${BALCONY_SEED}.0;
-  bool shopSign = vOwn.y <= -${SHOP_SIGN_SEED}.0 && !roof;
+  bool shopSign = vOwn.y <= -${SHOP_SIGN_SEED}.0 && vOwn.y > -${SHOP_SIGN_SEED + SHOP_NAMES.length}.0;
   if (balcony) {
     float y = vLocal.y;
     float x = fract(vBayPhase);
