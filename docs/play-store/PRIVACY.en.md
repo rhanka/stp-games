@@ -1,7 +1,7 @@
 # Privacy policy — the three apps (English)
 
 Text for the Play Console privacy policy field of `ca.senttech.games.flipper`,
-`ca.senttech.games.degringolade` and `ca.senttech.games.labarquecoincee`. The same policy is
+`ca.senttech.games.gommebrulee` and `ca.senttech.games.barque`. The same policy is
 published on the site as `privacy.html` (French: `confidentialite.html`); give the Console that
 URL once the web build carrying it is deployed and `CONTACT_EMAIL` is set in `src/pwa/privacy.ts`.
 Facts of the code only; the owner confirms the person in charge.
@@ -14,8 +14,8 @@ Published by 16987231 Canada Inc., Montréal, Québec, Canada.
 Contact: [TO CONFIRM — the address set in `CONTACT_EMAIL`, `src/pwa/privacy.ts`]
 
 This policy covers the site games.sent-tech.ca and its three Android apps, each a window on one
-game: `ca.senttech.games.flipper` (Storybook Pinball), `ca.senttech.games.degringolade`
-(Burnt Rubber) and `ca.senttech.games.labarquecoincee` (The Stuck Boat). An app opens the site
+game: `ca.senttech.games.flipper` (Storybook Pinball), `ca.senttech.games.gommebrulee`
+(Burnt Rubber) and `ca.senttech.games.barque` (The Stuck Boat). An app opens the site
 through the browser of the device (a Trusted Web Activity, or a Custom Tab if no browser trusts
 the origin); it collects nothing by itself, removes the advertising identifier permission and
 disables Android backup.

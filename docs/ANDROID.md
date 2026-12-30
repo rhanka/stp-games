@@ -2,8 +2,8 @@
 
 One Android project (`android/`) builds one Trusted Web Activity per game of `android/games.json`:
 **Flipper des histoires** (`ca.senttech.games.flipper`), **Gomme brûlée**
-(`ca.senttech.games.degringolade`) and **La barque coincée**
-(`ca.senttech.games.labarquecoincee`). Each app opens straight on its game of
+(`ca.senttech.games.gommebrulee`) and **La barque coincée**
+(`ca.senttech.games.barque`). Each app opens straight on its game of
 `https://games.sent-tech.ca`, full screen (standalone display: no browser bar once the origin is
 verified, system bars kept), with its own name in French and English, its own colours, its own icon
 and its own splash. Free, no ads, no account, no payment. `android/README.md` describes the project,

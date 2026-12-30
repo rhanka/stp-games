@@ -18,8 +18,8 @@ confirms them before the first upload.**
 | id | package | fr | en | age |
 | --- | --- | --- | --- | --- |
 | `flipper` | `ca.senttech.games.flipper` | Flipper des histoires | Storybook Pinball | 13+ |
-| `degringolade` | `ca.senttech.games.degringolade` | Gomme brûlée | Burnt Rubber | 13+ |
-| `la-barque-coincee` | `ca.senttech.games.labarquecoincee` | La barque coincée | The Stuck Boat | 13+ |
+| `degringolade` | `ca.senttech.games.gommebrulee` | Gomme brûlée | Burnt Rubber | 13+ |
+| `la-barque-coincee` | `ca.senttech.games.barque` | La barque coincée | The Stuck Boat | 13+ |
 
 `scripts/android-games.mjs` is the only reader of the file:
 

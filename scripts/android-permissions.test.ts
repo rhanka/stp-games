@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { audit, permissionsOf } from './android-permissions.mjs';
 
 const game = (id, name) => ({ id, package: `ca.senttech.games.${name}` });
-const games = [game('flipper', 'flipper'), game('degringolade', 'degringolade'), game('la-barque-coincee', 'labarquecoincee')];
+const games = [game('flipper', 'flipper'), game('degringolade', 'gommebrulee'), game('la-barque-coincee', 'barque')];
 
 const manifest = (permissions) => `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ca.senttech.games.flipper">
     ${permissions.map((name) => `<uses-permission android:name="${name}" />`).join('\n    ')}

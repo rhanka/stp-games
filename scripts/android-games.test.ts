@@ -77,7 +77,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 it('writes the generated resources of each game and removes what a removed game left', () => {
   const other = {
-    ...game, id: 'degringolade', package: 'ca.senttech.games.degringolade',
+    ...game, id: 'degringolade', package: 'ca.senttech.games.gommebrulee',
     titles: { fr: 'Gomme brûlée', en: 'Burnt Rubber' },
     start: 'https://games.sent-tech.ca/?app=degringolade#/jeu/degringolade',
   };
@@ -113,7 +113,7 @@ it('reads the fingerprints Google gave, by package', () => {
 });
 
 it('builds one statement per package that has fingerprints, and none without', () => {
-  const games = [game, { ...game, id: 'degringolade', package: 'ca.senttech.games.degringolade', start: 'https://games.sent-tech.ca/?app=degringolade#/jeu/degringolade' }];
+  const games = [game, { ...game, id: 'degringolade', package: 'ca.senttech.games.gommebrulee', start: 'https://games.sent-tech.ca/?app=degringolade#/jeu/degringolade' }];
   expect(assetLinks(games, {})).toBeNull();
   const statements = assetLinks(games, { 'ca.senttech.games.flipper': [print('AB')] });
   expect(statements).toEqual([{

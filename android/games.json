@@ -11,7 +11,7 @@
     },
     {
       "id": "degringolade",
-      "package": "ca.senttech.games.degringolade",
+      "package": "ca.senttech.games.gommebrulee",
       "titles": { "fr": "Gomme brûlée", "en": "Burnt Rubber" },
       "start": "https://games.sent-tech.ca/?app=degringolade#/jeu/degringolade",
       "colours": { "background": "#5c1450", "foreground": "#f4e8cc" },
@@ -19,7 +19,7 @@
     },
     {
       "id": "la-barque-coincee",
-      "package": "ca.senttech.games.labarquecoincee",
+      "package": "ca.senttech.games.barque",
       "titles": { "fr": "La barque coincée", "en": "The Stuck Boat" },
       "start": "https://games.sent-tech.ca/?app=la-barque-coincee#/jeu/la-barque-coincee",
       "colours": { "background": "#10465b", "foreground": "#f4e8cc" },

@@ -58,7 +58,7 @@ Common to the three apps:
   treats peril mentioned in classic tales.
 - Reading: short texts in French or English.
 
-**Gomme brûlée / Burnt Rubber** (`ca.senttech.games.degringolade`):
+**Gomme brûlée / Burnt Rubber** (`ca.senttech.games.gommebrulee`):
 
 - A kart racing game. Cartoon slapstick only: karts bump, and the gadgets are cartoon objects —
   tyre, mattress, foam, umbrella, boxing glove, can, piano (`gadgets` in
@@ -68,7 +68,7 @@ Common to the three apps:
 - `[TO CONFIRM]` the questionnaire's "violence" answers for cartoon slapstick racing; expected
   mild.
 
-**La barque coincée / The Stuck Boat** (`ca.senttech.games.labarquecoincee`):
+**La barque coincée / The Stuck Boat** (`ca.senttech.games.barque`):
 
 - A harbour puzzle: boats push and block each other so the sailboat can reach the sea. No violence,
   no weapons, no failure punishment; an educational game about planning

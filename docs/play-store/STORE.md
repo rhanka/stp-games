@@ -58,7 +58,7 @@ games.sent-tech.ca, the publisher's free games site.
 
 ---
 
-## Gomme brûlée / Burnt Rubber — `ca.senttech.games.degringolade`
+## Gomme brûlée / Burnt Rubber — `ca.senttech.games.gommebrulee`
 
 ### Français
 
@@ -109,7 +109,7 @@ games.sent-tech.ca, the publisher's free games site.
 
 ---
 
-## La barque coincée / The Stuck Boat — `ca.senttech.games.labarquecoincee`
+## La barque coincée / The Stuck Boat — `ca.senttech.games.barque`
 
 ### Français
 

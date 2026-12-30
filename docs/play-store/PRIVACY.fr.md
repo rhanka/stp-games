@@ -1,8 +1,8 @@
 # Politique de confidentialité — les trois applications (français)
 
 Texte pour le champ « Règles de confidentialité » de la Play Console pour
-`ca.senttech.games.flipper`, `ca.senttech.games.degringolade` et
-`ca.senttech.games.labarquecoincee`. La même politique est publiée sur le site dans
+`ca.senttech.games.flipper`, `ca.senttech.games.gommebrulee` et
+`ca.senttech.games.barque`. La même politique est publiée sur le site dans
 `confidentialite.html` (anglais : `privacy.html`) ; donnez cette URL à la Console une fois le build
 web déployé et `CONTACT_EMAIL` renseigné dans `src/pwa/privacy.ts`. Faits du code seulement ;
 le responsable reste à confirmer par le propriétaire.
@@ -16,7 +16,7 @@ Contact : [À CONFIRMER — l'adresse mise dans `CONTACT_EMAIL`, `src/pwa/privac
 
 La présente politique couvre le site games.sent-tech.ca et ses trois applications Android, chacune
 une fenêtre sur un jeu : `ca.senttech.games.flipper` (Flipper des histoires),
-`ca.senttech.games.degringolade` (Gomme brûlée) et `ca.senttech.games.labarquecoincee`
+`ca.senttech.games.gommebrulee` (Gomme brûlée) et `ca.senttech.games.barque`
 (La barque coincée). Une application ouvre le site par le navigateur de l'appareil (Trusted Web
 Activity, ou Custom Tab si aucun navigateur ne fait confiance à l'origine) ; elle ne collecte rien
 par elle-même, retire la permission d'identifiant publicitaire et désactive la sauvegarde Android.
