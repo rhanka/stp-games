@@ -187,6 +187,15 @@
 }
 
 @media (min-width: 568px) and (max-width: 620px) and (max-height: 340px) {
+  /* Room for fonts a little taller than ours above the Play dock. */
+  .g-showcase:has(> .g-items input[name="voiture"]) .g-inspect {
+    gap: 2px 5px;
+  }
+
+  .g-showcase:has(> .g-items input[name="voiture"]) .g-inspect fieldset {
+    gap: 2px;
+  }
+
   .g-showcase:has(> .g-items input[name="voiture"]) .g-items {
     width: calc(100% - 8px);
   }
