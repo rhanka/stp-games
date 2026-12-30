@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Mason } from '../mason';
+import { cellsOf, joinModels } from './model';
 import type { Point } from './grid';
 import { area, distance, segmentDistance } from './plan';
 import { clip, gutterStrip, polygonRoof, rectangle, surface } from './surface';
@@ -38,4 +40,23 @@ it('offsets a gutter by the kerb normal and clips its ends to the asphalt', () =
   const gutter = gutterStrip(a, b, -1, asphalt);
   expect(Math.max(...gutter.map((p) => segmentDistance(p, a, b)))).toBeCloseTo(0.24, 4);
   expect(Math.abs(area(gutter))).toBeLessThan(1);
+});
+
+it('does not emit vertical curbs when a neighbouring road misses the tile', () => {
+  const ring = rectangle([2, -10], [2, -5], 1);
+  const curbs: Point[][] = [];
+  surface([[[ring]]], [0, 0, 10, 10], ([road]) => road ? 1 : 0, () => {}, (a, b) => curbs.push([a, b]));
+  expect(curbs).toEqual([]);
+});
+
+it('copies just the visible view of packed model vertices', () => {
+  const mason = new Mason();
+  mason.face([1, 1, 1], [0, 1, 0], [10, 0, 20], [11, 0, 21], [11, 0, 20]);
+  const model = mason.model();
+  const bytes = new Uint8Array(model.vertices.byteLength + 16);
+  bytes.set(new Uint8Array(model.vertices.buffer), 8);
+  const view = { vertices: new Float32Array(bytes.buffer, 8, model.vertices.length), indices: model.indices };
+  const copied = joinModels([view]);
+  expect(new Uint8Array(copied.vertices.buffer)).toEqual(new Uint8Array(model.vertices.buffer));
+  expect(cellsOf(view)[0].model.vertices[0]).toBe(10);
 });

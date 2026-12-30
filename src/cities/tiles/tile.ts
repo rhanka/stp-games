@@ -1,3 +1,4 @@
+import { area } from './plan.ts';
 import { geographic, metresAt, tileBounds, worldPoint, type Address, type Bounds, type Point } from './grid.ts';
 
 export const TILE_VERSION = 1;
@@ -69,23 +70,28 @@ export const roadWidth = (road: Road): number => road.width ?? (road.kind === 0 
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const point = (value: unknown): value is Point => Array.isArray(value) && value.length === 2 && value.every(finite);
-const line = (value: unknown, minimum: number): value is readonly Point[] => Array.isArray(value) && value.length >= minimum && value.every(point);
-const rings = (value: unknown): value is Shape => Array.isArray(value) && value.length > 0 && value.every((ring) => line(ring, 3));
+const bounded = (p: Point) => Math.abs(p[0]) <= 10_000 && Math.abs(p[1]) <= 10_000;
+const list = (value: unknown, maximum: number): value is unknown[] => Array.isArray(value) && value.length <= maximum;
+const line = (value: unknown, minimum: number): value is readonly Point[] =>
+  list(value, 2048) && value.length >= minimum && value.every((p) => point(p) && bounded(p));
+const rings = (value: unknown): value is Shape => list(value, 32) && value.length > 0 &&
+  value.every((ring, i) => line(ring, 3) && (i === 0 ? area(ring) > 0 : area(ring) < 0));
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
-const size = (value: unknown) => value === null || (finite(value) && value > 0);
+const size = (value: unknown, max: number) => value === null || (finite(value) && value > 0 && value <= max);
 
 function building(value: unknown): value is Building {
-  return record(value) && typeof value.id === 'string' && size(value.height) && rings(value.rings) && (value.monument === undefined || value.monument === true);
+  return record(value) && typeof value.id === 'string' && size(value.height, 400) && rings(value.rings) && (value.monument === undefined || value.monument === true);
 }
 function road(value: unknown): value is Road {
   return record(value) && typeof value.id === 'string' && (value.name === undefined || typeof value.name === 'string') &&
-    size(value.width) && Number.isInteger(value.level) && (value.kind === 0 || value.kind === 1 || value.kind === 2) && line(value.points, 2);
+    size(value.width, 200) && Number.isInteger(value.level) && (value.kind === 0 || value.kind === 1 || value.kind === 2) && line(value.points, 2);
 }
 function covering(value: unknown): value is Cover {
   return record(value) && typeof value.id === 'string' && (value.kind === 'green' || value.kind === 'water') && rings(value.rings);
 }
 function crossing(value: unknown): value is Crossing {
-  return Array.isArray(value) && value.length === 3 && point(value[0]) && point(value[1]) && finite(value[2]) && value[2] > 0;
+  return Array.isArray(value) && value.length === 3 && point(value[0]) && bounded(value[0]) && point(value[1]) &&
+    Math.hypot(...value[1]) > 0 && Math.hypot(...value[1]) <= 2 && finite(value[2]) && value[2] > 0 && value[2] <= 200;
 }
 
 /** One reader for plain files and a later PMTiles range source. */
@@ -96,10 +102,15 @@ export function readTile(payload: unknown, expected: Address): Tile {
     !point(payload.lonLat) || !point(payload.scale) ||
     header.lonLat.some((value, i) => Math.abs(value - (payload.lonLat as Point)[i]) > 1e-8) ||
     header.scale.some((value, i) => Math.abs(value - (payload.scale as Point)[i]) > 1e-8) ||
-    !Array.isArray(payload.buildings) || !payload.buildings.every(building) ||
-    !Array.isArray(payload.roads) || !payload.roads.every(road) ||
-    !Array.isArray(payload.crossings) || !payload.crossings.every(crossing) ||
-    !Array.isArray(payload.cover) || !payload.cover.every(covering)) throw new Error('Invalid city tile ' + tileKey(expected));
+    !list(payload.buildings, 1024) || !payload.buildings.every(building) ||
+    !list(payload.roads, 1024) || !payload.roads.every(road) ||
+    !list(payload.crossings, 1024) || !payload.crossings.every(crossing) ||
+    !list(payload.cover, 1024) || !payload.cover.every(covering)) throw new Error('Invalid city tile ' + tileKey(expected));
+
+  const vertices = [...payload.buildings, ...payload.cover].reduce((sum, { rings }) =>
+    sum + rings.reduce((count, ring) => count + ring.length, 0), 0) +
+    payload.roads.reduce((sum, { points }) => sum + points.length, 0);
+  if (vertices > 24_000) throw new Error('Too many vertices in city tile ' + tileKey(expected));
 
   return { ...header, buildings: payload.buildings, roads: payload.roads, crossings: payload.crossings, cover: payload.cover };
 }

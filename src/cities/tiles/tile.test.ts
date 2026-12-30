@@ -57,3 +57,12 @@ describe('Paris XYZ payload', () => {
     for (const count of [roads, crossings, water, green, belowGround]) expect(count).toBeGreaterThan(0);
   });
 });
+
+it('rejects features with unbounded dimensions, zero bearings and reversed rings', () => {
+  const xyz: Address = [17, 66384, 45084];
+  const tile = { ...tileHeader(xyz), buildings: [], roads: [], crossings: [], cover: [] };
+  const building = { id: 'b', height: 10, rings: [[[0, 0], [1, 0], [1, 1], [0, 1]]] };
+  expect(() => readTile({ ...tile, buildings: [{ ...building, height: 1e9 }] }, xyz)).toThrow('Invalid city tile');
+  expect(() => readTile({ ...tile, buildings: [{ ...building, rings: [[...building.rings[0]].reverse()] }] }, xyz)).toThrow('Invalid city tile');
+  expect(() => readTile({ ...tile, crossings: [[[0, 0], [0, 0], 8]] }, xyz)).toThrow('Invalid city tile');
+});
