@@ -12,7 +12,7 @@ import { PAINT, PLAISANCE, type Vessel } from './boat-looks';
 export type Station = readonly [x: number, gunwale: number, waterline: number, sheer: number, keel: number, bottom: number];
 type Draw3 = (r: Renderer3D) => void;
 type Plan = (points: readonly Vec3[], color: Color) => void;
-type Finish = readonly [color: Color, material: Material];
+export type Finish = readonly [color: Color, material: Material];
 
 const { cream, timber, darkWood, brass, sail, glass, rubber } = PAINT;
 export const wood: Finish = [timber, 'wood'];
@@ -81,8 +81,8 @@ export class BoatModel {
     band.use('surface');
     for (const side of sides) {
       const course = stations.map(([x, gun, water, top]) => {
-        const lower = Math.max(0.01, top - 0.037);
-        const rim = Math.min(PLAISANCE.proportions.gunwale, gun * 0.4);
+        const lower = Math.max(0.01, top - (kind === 'hero' ? 0.075 : 0.037));
+        const rim = Math.min(kind === 'hero' ? 0.085 : PLAISANCE.proportions.gunwale, gun * 0.45);
         return [point(x, lower, side * (water + (gun - water) * (lower / top) + 0.002)),
           point(x, top + 0.003, side * (gun + 0.002)), point(x, top + 0.003, side * (gun - rim))];
       });

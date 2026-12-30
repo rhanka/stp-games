@@ -1,4 +1,5 @@
-import { BoatModel, cloth, dark, ivory, metal, varnish, window, wood, type Station } from './boat-model';
+import { hex } from '../../gl/color';
+import { BoatModel, cloth, dark, ivory, metal, varnish, window, wood, type Finish, type Station } from './boat-model';
 import type { Vec3 } from '../../gl3d/types';
 import { PLAISANCE, type Vessel } from './boat-looks';
 
@@ -9,30 +10,29 @@ const hero: readonly Station[] = [
 ];
 
 function catboat() {
-  const b = new BoatModel('hero', hero);
-  b.foredeck(0.29);
-  b.star(ivory,0.50,0.246,0.055);
-  b.deck(-0.90,-0.63,0.9,s => s[3]+0.005,wood);
+  const b = new BoatModel('hero', hero, [hex(0xd93124), 'enamel']);
+  b.deck(-0.90,0.92,0.77,s => s[3]-0.003,ivory,2);
+  b.star(dark,0.56,0.249,0.09);
   for (const side of [-1,1]) {
     b.spar(varnish,[-0.63,0.224,side*0.20],[-0.29,0.212,side*0.28],0.032);
     b.spar(varnish,[-0.29,0.212,side*0.28],[0.29,0.231,side*0.213],0.032);
-    b.box(wood,-0.38,0.145,side*0.229,0.43,0.037,0.088);
   }
   b.spar(metal,[-0.89,0.249,0],[-0.52,0.21,0.045],0.026);
-  b.spar(varnish,[0.62,0.254,0],[0.996,0.305,0],0.047);
+  b.spar(varnish,[0.62,0.254,0],[0.95,0.305,0],0.045);
   b.box(metal,0.58,0.268,0,0.105,0.024,0.038);
-  const tack: Vec3 = [0.254,0.29,0], throat: Vec3 = [0.19,0.595,-0.038];
-  const clew: Vec3 = [-0.76,0.30,0.222], peak: Vec3 = [-0.30,0.693,0.088];
-  b.spar(wood,[0.28,0.18,0.012],[0.175,0.735,-0.055],0.042,true);
+  const tack: Vec3 = [0.254,0.28,-0.04], throat: Vec3 = [0.19,0.60,0.16];
+  const clew: Vec3 = [-0.80,0.29,0.13], peak: Vec3 = [-0.43,0.69,0.31];
+  b.spar(wood,[0.28,0.18,-0.08],[0.165,0.73,0.244],0.042,true);
   b.spar(wood,clew,tack,0.034);
   b.spar(wood,peak,throat,0.028);
   b.rig(cloth, [
-    [tack,[0.01,0.281,0.075],[-0.39,0.28,0.181],clew],
-    [[0.231,0.416,-0.016],[-0.015,0.438,0.085],[-0.33,0.467,0.178],[-0.565,0.475,0.166]],
-    [[0.211,0.526,-0.026],[0.016,0.548,0.071],[-0.254,0.577,0.156],[-0.43,0.595,0.13]],
-    [throat,[0.04,0.627,0.001],[-0.13,0.659,0.046],peak],
+    [tack,[-0.04,0.275,0.047],[-0.43,0.279,0.122],clew],
+    [[0.233,0.405,0.038],[-0.05,0.426,0.13],[-0.40,0.444,0.212],[-0.69,0.453,0.195]],
+    [[0.212,0.516,0.108],[-0.026,0.541,0.184],[-0.32,0.563,0.26],[-0.56,0.58,0.255]],
+    [throat,[0,0.625,0.214],[-0.22,0.656,0.276],peak],
   ]);
-  b.rig(metal, [[[0.175,0.739,-0.053],[0.065,0.724,-0.018],[-0.13,0.726,0.079]], [[0.181,0.687,-0.046],[0.03,0.695,0.03],[-0.13,0.726,0.079]]]);
+  b.rig(metal, [[[0.165,0.731,0.244],[-0.02,0.728,0.285],[-0.32,0.728,0.368]],
+    [[0.18,0.674,0.21],[-0.06,0.686,0.317],[-0.32,0.728,0.368]]]);
   return b;
 }
 
@@ -75,13 +75,14 @@ const dinghy: readonly Station[] = [
 ];
 function sailingDinghy() {
   const b = new BoatModel('dinghy', dinghy, dark);
-  b.foredeck(0.36,ivory,0);
-  for (const s of sides) b.spar(ivory,[-0.75,0.156,s*0.187],[0.31,0.162,s*0.231],0.085);
+  const blue: Finish = [hex(0x9bb4be), 'enamel'];
+  b.foredeck(0.36,blue,0);
+  for (const s of sides) b.spar(blue,[-0.75,0.156,s*0.187],[0.31,0.162,s*0.231],0.085);
   b.box(varnish,0.025,0.138,0,0.32,0.12,0.078);
   b.spar(varnish,[-0.89,0.205,0],[-0.55,0.214,0.04],0.037);
   b.spar(wood,[0.34,0.19,0],[0.267,0.646,0.036],0.03,true);
   b.spar(dark,[-0.60,0.284,-0.218],[0.329,0.27,0.007],0.024);
-  b.rig(cloth, [
+  b.rig([blue[0], 'cloth'], [
     [[0.329,0.27,0.007],[-0.125,0.27,-0.17],[-0.60,0.284,-0.218]],
     [[0.302,0.455,0.019],[0.03,0.456,-0.10],[-0.205,0.46,-0.12]],
     [[0.267,0.646,0.036],[0.267,0.646,0.036],[0.267,0.646,0.036]],
