@@ -1,21 +1,125 @@
-MIT License
+Carte des licences STP Games / STP Games licence map
+Copyright (c) 2026 16987231 Canada Inc. for company-owned material
 
-Copyright (c) 2026 stp-games contributors
+EN FRANÇAIS
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Cette version réunit trois licences. Le moteur, avec ses bibliothèques 3D et de
+sons, est sous licence Apache 2.0 (LICENSE-APACHE). Le tableau
+« Engine inventory » de SPLIT.md énumère les fichiers du moteur. Les
+paquets installés conservent les licences indiquées dans NOTICE.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+16987231 Canada Inc. place les effets sonores et les musiques des jeux
+sous licence Creative Commons Attribution – Pas d’Utilisation Commerciale
+4.0 International (CC BY-NC 4.0), dans LICENSE-SOUNDS. Cette licence
+couvre les sons eux-mêmes, y compris le rendu audio ainsi que les notes et
+les paramètres qui déterminent le son, où que ces éléments soient définis.
+Le code qui définit un son dans un fichier réservé par la licence des jeux
+demeure régi par cette dernière. Le code du moteur sonore réutilisable est
+sous licence Apache 2.0.
+Voir la section « Sound and music inventory » de SPLIT.md.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+La licence des jeux autorise expressément l’utilisation des sons dans le
+cadre du jeu gratuit permis, y compris sur la borne gratuite d’un café,
+accessible de la même façon aux personnes qui n’achètent rien. Cette
+permission est indépendante de la licence CC BY-NC 4.0.
+
+Les autres éléments créés par la société, y compris ceux ajoutés après cet
+inventaire, sont des « Jeux » régis par la Licence de jeu gratuit STP Games
+1.0 (LICENCE-JEUX.fr.md). Ils comprennent le code et les règles des jeux,
+les niveaux, scénarios, textes, noms, dessins, icônes, le catalogue et la
+documentation. Les éléments de tiers énumérés dans NOTICE conservent leurs
+propres licences. Les copies déjà reçues sous licence MIT, jusqu’à la version
+0.2.189 comprise, conservent les droits accordés par celle-ci. Les deux
+versions de la licence des jeux ont la même valeur. En cas de divergence,
+vous pouvez invoquer celle qui vous est la plus favorable.
+
+IN ENGLISH
+
+This release uses three licences. Each applies to the company's rights in
+the material assigned to it. SPLIT.md is the path and portion inventory, relative
+to the repository root. NOTICE identifies material licensed by others.
+
+ENGINE  |  Apache License, Version 2.0  |  LICENSE-APACHE
+
+The engine may be used, modified, redistributed and sold under the plain
+Apache License, Version 2.0. This includes use for commercial games,
+hosting and arcade products built with the engine and your own content.
+
+  src/core/          Runtime, contracts and helpers. The ageOrder.ts
+                     list of actual games belongs to the collection.
+  src/gl/, src/gl3d/ 2D and 3D library: renderers, geometry, shaders,
+                     input, boards, table, toys and card tray. One test
+                     that loads game material is set apart in SPLIT.md.
+  src/audio/         Local sound library code listed in SPLIT.md. The
+                     installed @sentropic/sound keeps its package licence.
+  src/shell/,        Reusable UI, routing, preferences, loading, caching,
+  src/pwa/           installation and update code listed in SPLIT.md.
+  src/bench/,        Measuring bench, city renderer, readability
+  src/cities/,       checker, opinion panels and speech code listed
+  src/ergo/,         in SPLIT.md.
+  src/opinions/,
+  src/voice/
+  Elsewhere          The listed shared helpers, engineering manuals,
+                     unit tests, browser-test tools and scripts.
+
+SOUND EFFECTS AND MUSIC  |  CC BY-NC 4.0  |  LICENSE-SOUNDS
+
+16987231 Canada Inc. licenses the games’ sound effects and music under
+Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
+4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
+rendered audio and the notes and parameters that define how they sound,
+wherever they are defined. Implementation code that defines a sound in a
+file reserved under the games licence stays under the games licence. The
+reusable sound engine code is under Apache 2.0.
+See “Sound and music inventory” in SPLIT.md.
+
+The games licence expressly allows use of the sounds as part of authorized
+free play, including a café’s own free station open equally to people who
+buy nothing. This permission is independent of CC BY-NC 4.0.
+
+GAMES  |  STP Games Free Play Licence 1.0
+Texte français : LICENCE-JEUX.fr.md. English text: LICENSE-GAMES.
+Both texts have equal authority. Where they differ, you may rely on the
+one that favours you.
+
+  src/games/**                  Each game's implementation, rules as
+                                expressed, levels, scenarios, text,
+                                names, pictures and fixtures, subject to the
+                                sound licensing and upstream exceptions in SPLIT.md.
+  src/boards/, src/grids/,      Family gameplay, deals, solvers, scoring,
+  src/narrative/, src/patience/, illustrations and tests, subject to the
+  src/platform/, src/shadows/,  short engine and upstream lists.
+  src/tiles/
+  src/audio/,                   Stock playback integration, registry and
+  src/shell/sound/              tests, subject to the engine and sound
+                                inventory in SPLIT.md.
+  src/cities/places/,           Supplied courses, places and their art.
+  src/cities/themes/
+  src/shell/theme/pictures/,    Supplied artwork, logos, app icons,
+  public/                       manifests and product identity.
+  Site and catalogue            src/start.ts, src/main.tsx, index.html,
+                                the stock game loaders and build wiring.
+  Docs, tests, tools            Collection descriptions, release notes,
+                                design assets, game tests and playthroughs.
+
+All remaining first-party material is covered by the games licence,
+including material added after the inventory was drawn. The engine inventory
+lists files by name. Copies and generated bundles
+carry the terms of the material they contain. Having the Apache engine
+in a build gives no additional rights in the games, artwork or game
+names. The company reserves redistribution of the games beyond the
+free-play permissions.
+
+UPSTREAM MATERIAL AND EARLIER COPIES
+
+Runtime packages, fonts and glyph outlines, instrument recordings, car
+models, deployed tooling from upstream, the Khronos tone curve, the
+Mulberry32 generator and IGN-derived Paris data retain their own terms.
+See NOTICE and the upstream exceptions in SPLIT.md, including those
+inside game files and the provenance of the synthetic voice recordings. The map and its engine-only type declaration in
+SPLIT.md may be reused under Apache 2.0.
+
+This map applies to every version that ships it. Versions up to and
+including 0.2.189 were published under MIT. Recipients of material
+released under MIT retain those rights, including redistribution and
+sale with the applicable notices.

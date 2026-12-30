@@ -1,0 +1,73 @@
+STP Games Free Play Licence 1.0
+Copyright (c) 2026 16987231 Canada Inc.
+
+1. Scope. “Games” means the material assigned to this licence in LICENSE, in
+source, builds or modified copies, insofar as 16987231 Canada Inc. (the
+Company) can license it. Each accepting user receives these worldwide,
+nonexclusive, royalty-free permissions directly for the term of the Company's
+rights, subject to clause 7. They cannot be transferred or sublicensed. By
+using the Games in a way that needs permission, you accept these terms. They
+are both obligations and conditions of every permission. This licence grants
+nothing else, expressly or by implication.
+
+16987231 Canada Inc. licenses the games’ sound effects and music under
+Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
+4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
+rendered audio and the notes and parameters that define how they sound,
+wherever they are defined. Implementation code that defines a sound in a
+file reserved under the games licence stays under the games licence. The
+reusable sound engine code is under Apache 2.0.
+See “Sound and music inventory” in SPLIT.md.
+
+2. Play. You may read, copy, run and adapt the Games to play in private, study
+or test them without commercial purpose, to contribute to the Company, or to
+host them yourself for free play. You may keep backups and submit changes to
+the Company. The Company merges a change to the Games only under a separate
+signed agreement on its rights. On a device, server or hosting account you
+administer, you may publicly display, perform and communicate a standalone
+installation with its menu. You may deliver only the files players need to
+play, install and cache it, including offline. Players may keep and use them
+for play. Allow the same uses of changes you serve.
+
+3. No payment. Neither you nor anyone acting for you may seek or receive money
+or anything else of value for supplying, hosting, accessing or playing the
+Games. This includes cost reimbursement, tips, donations, advertising revenue,
+sponsorship, commissions and proceeds from player data. Access may not require
+a purchase, entry fee, paid subscription, paid membership or paid bundle. You
+may pay your own costs and receive unrelated income. An ordinary café, shop or
+other place that does not principally offer games may run its own free
+station, provided that it is open equally to people who buy nothing.
+
+The Company expressly grants you and your players permission to copy,
+deliver, play and otherwise use its sound effects and music as part of the
+play authorized by clauses 2 and 3, subject to the notice requirements in
+clause 5. This includes a café’s own free station open equally to people
+who buy nothing. This grant is independent of CC BY-NC 4.0.
+
+4. Reserved uses. Beyond clauses 2 and 3, the Company reserves redistribution,
+publication and sale, including app stores and other platforms, paid or free,
+mirrors, downloadable packages, preloaded devices supplied to others and
+managed hosting of the Games for others. It also reserves operation of the
+Games in amusement arcades, gaming lounges and equivalent venues principally
+offering games, and on arcade portals or similar services that aggregate,
+embed or relay games. Anyone else needs the Company's separate written
+authorization for these uses, even when free. You may link to lawful sites.
+
+5. Notices. Keep this licence and applicable notices accessible with copies,
+including offline. Mark modified public installations. Use supplied names and
+marks only to identify permitted play, without implying endorsement. Apache, CC BY-NC 4.0,
+third-party and prior MIT grants, repository-host rights, lawful exceptions,
+public-domain material and independent creations remain unaffected.
+
+6. Patents. The Company licenses its necessary patent claims royalty-free for
+permitted uses. This grant ends for a user or organization that asserts in
+writing that the supplied Games infringe or contribute to patent infringement.
+
+7. Breach and law. Stop any breach immediately. For a first breach,
+permissions continue if you comply and take corrective steps within 32 days of
+written notice. Otherwise they end. A repeat breach ends them immediately.
+Cure cannot revive terminated patent rights. Québec and applicable federal
+Canadian law govern, subject to mandatory law. To the extent lawful, the Games
+come as is, without warranty or condition. To the same extent, the Company and
+contributors disclaim liability for damages arising from the Games or this
+licence.
