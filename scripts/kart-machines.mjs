@@ -62,7 +62,7 @@ async function captureRaces(browser, base) {
           const play = page.getByRole('button', { name: 'Jouer', exact: true });
           await play.waitFor();
           await page.clock.runFor(450);
-          for (const [option, value] of Object.entries({ circuit, pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal' })) {
+          for (const [option, value] of Object.entries({ circuit, pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal', conduite: 'pouce' })) {
             const radio = page.locator(`form input[type="radio"][name="${option}"][value="${value}"]`);
             // Some choices sit below the sticky Play dock. Use the native radio's activation.
             await radio.evaluate(input => input.click());

@@ -142,7 +142,8 @@ describe('eight race machines', () => {
       }
       console.log(level, peak);
       expect(peak.triangles).toBeLessThanOrEqual(BUDGETS[level]);
-      expect(peak.drawCalls).toBeLessThanOrEqual(15);
+      // On high, the glass porthole and both wheel meshes can be visible in the same frame.
+      expect(peak.drawCalls).toBeLessThanOrEqual(level === 'high' ? 16 : 15);
     });
   }
 });

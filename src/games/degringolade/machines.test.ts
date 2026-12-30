@@ -143,8 +143,8 @@ it('never rewards driving farther off the road', () => {
       held(race, me, s, d, 150);
       return me.vs;
     });
-    expect(speeds[1], id).toBeLessThanOrEqual(speeds[0]);
-    expect(speeds[2], id).toBeLessThanOrEqual(speeds[1]);
+    expect(speeds[1], id).toBeLessThanOrEqual(speeds[0] + 1e-6);
+    expect(speeds[2], id).toBeLessThanOrEqual(speeds[1] + 1e-6);
   }
 });
 

@@ -256,12 +256,10 @@ export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light
   r.pop();
 };
 
-const kettleOf = (segments: number) => {
-  const { points, indices } = latheFaces([[0, 0], [0.405, 0], [0.46, 0.08], [0.37, 0.26], [0.22, 0.38], [0, 0.415]], segments);
+const kettleMesh = (() => {
+  const { points, indices } = latheFaces([[0, 0], [0.405, 0], [0.46, 0.08], [0.37, 0.26], [0.22, 0.38], [0, 0.415]], 12);
   return soup(points.flatMap(point => point.slice(0, 3)), points.flatMap(point => point.slice(3)), indices);
-};
-const kettleMesh = kettleOf(12);
-const lightKettle = kettleOf(8);
+})();
 
 const barbecue: Part = (r, p, body, trim, pilot, light) => {
   const { action, age, clock, stage, charge, speed, calm } = p;
@@ -298,7 +296,7 @@ const barbecue: Part = (r, p, body, trim, pilot, light) => {
   r.push();
   r.translate(0, 0, 0.345);
   r.scale(1.14, 1.01, 0.99);
-  drawKettle(r, body, light);
+  drawKettle(r, body);
   r.pop();
   r.material('steel');
   if (!light) for (const side of SIDES) link(r, [side * 0.075, 0.27, 0.66], [side * 0.075, 0.315, 0.675], 0.04, 0.05, zinc);
@@ -310,9 +308,9 @@ const barbecue: Part = (r, p, body, trim, pilot, light) => {
 };
 
 // Both halves share one instance batch.
-function drawKettle(r: Renderer3D, color: Color, light: boolean) {
+function drawKettle(r: Renderer3D, color: Color) {
   r.material('enamel');
-  r.mesh(light ? lightKettle : kettleMesh, 0, 0, 0, color);
+  r.mesh(kettleMesh, 0, 0, 0, color);
 }
 
 export interface Wheel { x: number; z: number; r: number; wide: number }
