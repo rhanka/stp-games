@@ -14,15 +14,16 @@ import { barrierPanels } from './grandBarriers';
 import { drawGrandSpectators, grandSpectators } from './grandSpectators';
 import { CHASE_BACK, CHASE_UP, GrandChase, garnierView, raceVerticalFov } from './grandChase';
 import { GrandContacts, contactSound } from './grandContacts';
-import { loopPosition, type Alignment } from './grandLoop';
+import { assertAlignment, loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
 import { drawGrandPickups, grandRoadFeatures } from './grandPickups';
 import { advanceGrandRace, assistGrand, grandDrivers, grandKart, grandLevel, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
-import type { Closure, RoadMetre } from './grandRoad';
+import { assertClosures, type Closure, type RoadMetre } from './grandRoad';
 import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { offset } from './plan';
+import { canvasAspect, PreviewSession } from './previewSession';
 import { TileRenderer } from './renderer';
 import { gridLoadingMessage, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
 import { ASPHALT, at, PAVEMENT } from './streets';
@@ -84,7 +85,9 @@ const groundMap = ([x, z]: Point): Point => {
   return geographic([PILOT_ORIGIN[0] + x / mx, PILOT_ORIGIN[1] + z / mz]);
 };
 
-async function start(gl: WebGL2RenderingContext) {
+async function start(gl: WebGL2RenderingContext, session: PreviewSession) {
+  const { signal } = session;
+  const listen = { signal };
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const keys = new Set<string>();
   const camera = {
@@ -116,36 +119,41 @@ async function start(gl: WebGL2RenderingContext) {
   const looks = Object.fromEntries(Object.entries(LOOKS).map(([name, theme]) => [
     name, { mood: theme.mood, whole: true, fog: fog(quality()), shadow: [0.025, 0.027, 0.038, 0.58] } satisfies SceneLook,
   ]));
-  const init = { view: eye.area, theme: testTheme, reducedMotion: true };
+  const init = { view: eye.area, theme: testTheme, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
   const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
   const scene = new Scene(init);
   const renderer = new TileRenderer(gl, init, scene, meter);
-  qualitySelect.addEventListener('change', () => renderer.refreshQuality());
+  signal.addEventListener('abort', () => renderer.dispose(), { once: true });
+  qualitySelect.addEventListener('change', () => renderer.refreshQuality(), listen);
   const place = { left: 0, top: 0, scale: 1 };
-  const slots = new Map<string, number>();
+  const tileKeys = new Set<string>();
   const audit = JSON.parse(rawAudit) as RouteAudit;
   const overlay = kartModel(audit.flags);
   const packed = query.get('pack') === '1' ? (await import('../../../debug/grandPack')).openGrandPack() : undefined;
   const grandAudit = packed ? undefined : JSON.parse((await import('../../../debug/city-data/paris-grand-loop.json?raw')).default) as {
     recommended: string; routes: GrandRoute[]; driving: { metres: RoadMetre[]; closures: Closure[] };
   };
+  signal.throwIfAborted();
   const grandRoute = grandAudit?.routes.find(({ id }) => id === grandAudit.recommended);
+  if (grandAudit && !grandRoute) throw new Error('Missing recommended Paris alignment');
+  if (grandRoute) assertAlignment(grandRoute);
   const lapStreets = packed?.streets ?? new Set(grandRoute?.sourceRoads.map(({ street }) => street));
   const raceData = packed ?? grandAudit!.driving;
   const source = new PlainTileSource(new URL('./city-data/', location.href));
+  const trial = installGrandRace(raceData.metres);
+  assertClosures(raceData.closures, trial.track.length);
   const panels = barrierPanels(raceData.metres, raceData.closures);
   let stream = new TileStream(source, undefined, lapStreets);
   let gridMessage: string | undefined;
   const grandLine = grandRoute && grandModel(grandRoute);
-  const trial = installGrandRace(raceData.metres);
   const roadFeatures = grandRoadFeatures(trial.track, raceData.metres);
   let crowdLook: Look | undefined;
   let crowd: ReturnType<typeof grandSpectators>;
-  const spins = new Array<number>(8).fill(0);
+  let spins: number[] = [];
   let race: Race | undefined;
   let difficulty = grandLevel(query.get('level'));
   raceLevel.value = difficulty;
-  let driver = grandDrivers(trial.track, trial.line, 1);
+  let driver = grandDrivers(trial.track, trial.line, 1, undefined, player);
   let wheel = createWheel();
   let brake = 0;
   let demo = false, running = false, accumulator = 0;
@@ -155,7 +163,7 @@ async function start(gl: WebGL2RenderingContext) {
   const racePosition = raceChase.player;
   const aheadPosition: Place = { ...racePosition };
   const contacts = new GrandContacts();
-  const raceContact = (a: number, b: number) => contacts.touch(race!, trial.track, a, b, recording);
+  const raceContact = (a: number, b: number) => contacts.touch(race!, trial.track, a, b, recording, player);
   const raceInput = new Map<string, 'left' | 'right' | 'primary' | 'secondary'>([
     ['a', 'left'], ['arrowleft', 'left'], ['d', 'right'], ['arrowright', 'right'],
     ['shift', 'primary'], [' ', 'primary'], ['e', 'secondary'],
@@ -163,7 +171,7 @@ async function start(gl: WebGL2RenderingContext) {
   const held = new Set<string>();
   let chase: { point: Point; ahead: Point; yaw: number; ground: number; fov: number } | undefined;
   const raceCamera = (dt: number) => {
-    raceChase.follow(trial.track, race!.karts, dt);
+    raceChase.follow(trial.track, race!.karts, dt, player);
     camera.yaw = raceChase.yaw;
     camera.x = raceChase.x;
     camera.z = raceChase.z;
@@ -196,8 +204,8 @@ async function start(gl: WebGL2RenderingContext) {
         lapStreets, panels);
     }
     difficulty = grandLevel(raceLevel.value);
-    race = newGrandRace(seed, difficulty, machine);
-    driver = grandDrivers(trial.track, trial.line, seed, difficulty);
+    race = newGrandRace(seed, difficulty, machine, player);
+    driver = grandDrivers(trial.track, trial.line, seed, difficulty, player);
     if (difficulty === 'nuit') themeSelect.value = 'cyberpunk';
     demo = replay;
     soloPose = false;
@@ -207,7 +215,8 @@ async function start(gl: WebGL2RenderingContext) {
     replayPitch = 6;
     running = false;
     accumulator = 0;
-    spins.fill(0);
+    session.resetClock();
+    spins = new Array<number>(race.karts.length).fill(0);
     contacts.reset();
     raceChase.lift = 0;
     wheel = createWheel();
@@ -229,6 +238,13 @@ async function start(gl: WebGL2RenderingContext) {
   const leaveRace = () => {
     if (!race) return;
     race = undefined;
+    contacts.dispose();
+    if (crowdLook) {
+      for (const { key } of crowd.pieces) scene.forgetStill(key);
+      crowdLook = undefined;
+    }
+    scene.forgetStill('grid-fences');
+    scene.forgetStill('grand-road-features');
     stream.dispose();
     stream = new TileStream(source, undefined, lapStreets);
     ready = false;
@@ -243,11 +259,11 @@ async function start(gl: WebGL2RenderingContext) {
     if (race && !running && gridMessage && !ready) stream.retryNow();
     else startRace(param('seed', 1));
     raceButton.blur();
-  });
-  mode.addEventListener('change', leaveRace);
+  }, listen);
+  mode.addEventListener('change', leaveRace, listen);
   grand.disabled = !grandRoute;
   grand.checked = !!grandRoute && query.get('grand') === '1';
-  grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; });
+  grand.addEventListener('change', () => { if (!grand.checked) chase = undefined; }, listen);
   const showGrandLoopAt = (metres: number, pan = 0, pitch = 6, fov = 62) => {
     if (!grandRoute || !grandLine) return;
     leaveRace();
@@ -267,7 +283,7 @@ async function start(gl: WebGL2RenderingContext) {
   const updateAudit = () => { auditPanel.hidden = !kart.checked; };
   kart.checked = query.get('kart') === '1';
   updateAudit();
-  kart.addEventListener('change', updateAudit);
+  kart.addEventListener('change', updateAudit, listen);
   document.querySelector('#audit-total')!.textContent =
     `${Math.round(audit.outside)} m across ${audit.deviations.length} stretches, more than 1 m from an IGN carriageway. Coral marks the excursions.`;
   const deviations = document.querySelector('#deviations')!;
@@ -282,7 +298,7 @@ async function start(gl: WebGL2RenderingContext) {
       const [x, z] = kartLine[i], [tx, tz] = kartLine[run.at];
       const [lon, lat] = groundMap([x, z]);
       camera.jump(lon, lat, Math.atan2(tx - x, z - tz) / radians, 3);
-    });
+    }, listen);
     item.append(button);
     deviations.append(item);
   }
@@ -310,34 +326,35 @@ async function start(gl: WebGL2RenderingContext) {
     chase = undefined;
     keys.add(key);
     event.preventDefault();
-  });
+  }, listen);
   addEventListener('keyup', (event) => {
     const key = event.key.toLowerCase();
     keys.delete(key);
     const action = raceInput.get(key);
     if (action && held.delete(key)) wheel.input({ type: 'action', action, phase: 'up' });
     if (key === 'arrowdown') held.delete(key);
-  });
+  }, listen);
   addEventListener('blur', () => {
     keys.clear();
     held.clear();
     wheel = createWheel();
-  });
+  }, listen);
   let pointer: number | null = null;
   canvas.addEventListener('pointerdown', (event) => {
     if (race) return;
     chase = undefined;
     pointer = event.pointerId;
     canvas.setPointerCapture(pointer);
-  });
+  }, listen);
   canvas.addEventListener('pointermove', (event) => {
     if (event.pointerId !== pointer) return;
     camera.yaw += event.movementX * 0.003;
     camera.pitch = limit(camera.pitch - event.movementY * 0.003, -0.9, 0.9);
-  });
-  canvas.addEventListener('lostpointercapture', () => { pointer = null; });
+  }, listen);
+  canvas.addEventListener('lostpointercapture', () => { pointer = null; }, listen);
 
-  let last = 0, lastHud = -Infinity;
+  let lastHud = -Infinity;
+  const write = (node: Element, value: string) => { if (node.textContent !== value) node.textContent = value; };
   let ready = false;
   let coverage: Pick<ReturnType<TileStream['update']>, 'visible' | 'missing' | 'nearStreet' | 'aheadStreet' | 'droppedNearBuildings'> =
     { visible: 0, missing: 0, nearStreet: undefined, aheadStreet: undefined, droppedNearBuildings: 0 };
@@ -347,6 +364,12 @@ async function start(gl: WebGL2RenderingContext) {
   };
   const frameTimes: number[] = [], submitTimes: number[] = [], gpuTimes: number[] = [];
   const queries: WebGLQuery[] = [];
+  signal.addEventListener('abort', () => {
+    stream.dispose();
+    contacts.dispose();
+    for (const pending of queries.splice(0)) gl.deleteQuery(pending);
+    Reflect.deleteProperty(window, 'cityTiles');
+  }, { once: true });
   const measuring = query.get('measure') === '1';
   const timer = measuring ? gl.getExtension('EXT_disjoint_timer_query_webgl2') as {
     GPU_DISJOINT_EXT: number; TIME_ELAPSED_EXT: number;
@@ -394,7 +417,7 @@ async function start(gl: WebGL2RenderingContext) {
         command.brake = brake;
         assistGrand(command, kart, trial.track, difficulty);
       }
-      advanceGrandRace(race, driver, command, raceContact);
+      advanceGrandRace(race, driver, command, raceContact, player);
       race.karts.forEach((kart, seat) => { spins[seat] += kart.vs * DT / 0.38; });
       raceCamera(DT);
     }
@@ -402,6 +425,8 @@ async function start(gl: WebGL2RenderingContext) {
   function paint(now: number, elapsed: number) {
     const start = measuring ? performance.now() : 0;
     const width = canvas.clientWidth, height = canvas.clientHeight;
+    const aspect = canvasAspect(width, height);
+    if (aspect === undefined) return;
     const ratio = pixelRatioFor(QUALITIES[meter.level], width, height, devicePixelRatio) * (quality() === 'low' ? 0.75 : 1);
     const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -415,7 +440,6 @@ async function start(gl: WebGL2RenderingContext) {
     const driving = mode.value === 'Drive' || chase !== undefined || race !== undefined;
     const name = themeSelect.value as Look;
     const theme = LOOKS[name], look = looks[name];
-    const aspect = width / height;
     const view = race && raceView();
     const fov = view ? raceVerticalFov(view.fov * radians, aspect) : (chase?.fov ?? (driving ? 62 : 54)) * radians;
     const yaw = view ? view.yaw : camera.yaw;
@@ -430,16 +454,17 @@ async function start(gl: WebGL2RenderingContext) {
       scene.begin(views, look);
       const margin = race ? VIEWS.high.reach + 60 : 80;
       s.box((west + east) / 2, -0.12, (north + south) / 2, east - west + 2 * margin, 0.14, south - north + 2 * margin, [...theme.road.pavement[0], 1], 0);
-      if (kart.checked) s.still('published-kart', () => overlay, () => {}, overlay);
-      if (grand.checked && grandRoute && grandLine) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
+      if (kart.checked) scene.stillModel('published-kart', overlay);
+      if (grand.checked && grandRoute && grandLine) scene.stillModel(grandRoute.id, grandLine.model);
       if (race) {
-        s.still('grand-road-features', () => roadFeatures, () => {}, roadFeatures);
+        scene.stillModel('grand-road-features', roadFeatures);
         if (crowdLook !== name) {
+          if (crowdLook) for (const { key } of crowd.pieces) scene.forgetStill(key);
           crowd = grandSpectators(trial.track, raceData.metres, raceData.closures, theme, init);
           crowdLook = name;
         }
         if (Math.hypot(eyeX - crowd.x, eyeZ - crowd.z) < 137) {
-          s.still('grid-fences', () => crowd.grid, () => {}, crowd.grid);
+          scene.stillModel('grid-fences', crowd.grid);
         }
         drawGrandSpectators(scene, crowd, [eyeX, eyeZ], [-Math.sin(yaw), -Math.cos(yaw)],
           quality() === 'low' ? 66 : 105);
@@ -460,19 +485,18 @@ async function start(gl: WebGL2RenderingContext) {
         wide: Math.tan(fov / 2) * aspect }, quality(), theme,
         { triangles: triangles - 12, drawCalls: drawCalls - 1 }, race ? [racePosition.x, racePosition.z] : chase?.point,
         race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
-      const activeKeys = new Set(view.models.map(({ key }) => key));
-      for (const key of slots.keys()) if (!activeKeys.has(key)) slots.delete(key);
-      const taken = new Set(slots.values());
-      for (const { key } of view.models) if (!slots.has(key)) {
-        let slot = 0;
-        while (taken.has(slot)) slot++;
-        slots.set(key, slot);
-        taken.add(slot);
+      for (const key of tileKeys) {
+        if (view.models.some((tile) => tile.key === key)) continue;
+        scene.forgetStill('tile-' + key);
+        tileKeys.delete(key);
       }
-      for (const { key, model } of view.models) s.still('tile-' + slots.get(key), () => model, () => {}, model);
+      for (const { key, model } of view.models) {
+        tileKeys.add(key);
+        scene.stillModel('tile-' + key, model);
+      }
       ready = view.ready;
       gridMessage = gridLoadingMessage(view);
-      if (race && !running) raceButton.textContent = gridMessage ? 'Retry street tiles' : 'Restart race';
+      if (race && !running) write(raceButton, gridMessage ? 'Retry street tiles' : 'Restart race');
       const { visible, missing, nearStreet, aheadStreet, droppedNearBuildings } = view;
       coverage = { visible, missing, nearStreet, aheadStreet, droppedNearBuildings };
       if (now - lastHud > 230) {
@@ -482,7 +506,7 @@ async function start(gl: WebGL2RenderingContext) {
           view.failures ? `Retrying ${view.failures} tiles · ${view.lastFailure}` : `Street tiles ${view.models.length} / ${view.visible}…`;
         lastHud = now;
       }
-    }, testTheme, true);
+    }, testTheme, init.reducedMotion);
     if (painted) {
       const token = wasReady ? beginGpuSample() : null;
       renderer.draw(canvas.width, canvas.height, now, place);
@@ -497,21 +521,21 @@ async function start(gl: WebGL2RenderingContext) {
     }
     if (race) {
       const me = race.karts[player];
-      raceLap.textContent = 'Lap ' + lapOf(race, me) + ' / ' + race.laps;
-      racePlace.textContent = (me.rank + 1) + ' / ' + race.karts.length;
-      raceSpeed.textContent = Math.round(Math.hypot(me.vs, me.vd) * 3.6) + ' km/h';
-      racePickups.textContent = [me.nuts > 0 ? `${me.nuts} ${me.nuts === 1 ? 'nut' : 'nuts'}` : '',
-        me.gadget ? `${me.gadget} ×${me.count}` : ''].filter(Boolean).join(' · ');
-      raceCount.textContent = !ready && !running ? (gridMessage ?? 'Preparing grid') : race.time < 0 ? String(Math.ceil(-race.time)) :
-        race.time < 0.65 ? 'GO' : me.finish !== null && race.time <= me.finish + 4 ? 'Finish · ' + me.finish.toFixed(2) + ' s' : '';
+      write(raceLap, 'Lap ' + lapOf(race, me) + ' / ' + race.laps);
+      write(racePlace, (me.rank + 1) + ' / ' + race.karts.length);
+      write(raceSpeed, Math.round(Math.hypot(me.vs, me.vd) * 3.6) + ' km/h');
+      const nuts = me.nuts > 0 ? `${me.nuts} ${me.nuts === 1 ? 'nut' : 'nuts'}` : '';
+      const gadget = me.gadget ? `${me.gadget} ×${me.count}` : '';
+      write(racePickups, nuts && gadget ? nuts + ' · ' + gadget : nuts || gadget);
+      write(raceCount, !ready && !running ? (gridMessage ?? 'Preparing grid') : race.time < 0 ? String(Math.ceil(-race.time)) :
+        race.time < 0.65 ? 'GO' : me.finish !== null && race.time <= me.finish + 4 ? 'Finish · ' + me.finish.toFixed(2) + ' s' : '');
     }
 
   }
   function frame(now: number) {
-    requestAnimationFrame(frame);
+    session.schedule(frame);
     if (manualFrames) return;
-    const elapsed = now - last;
-    last = now;
+    const elapsed = session.elapsed(now);
     if (!race) move(Math.min(0.05, elapsed / 1000));
     else if (!recording && (running || ready)) {
       running = true;
@@ -531,7 +555,7 @@ async function start(gl: WebGL2RenderingContext) {
   const grandMetres = query.get('grandAt');
   if (grandMetres && Number.isFinite(Number(grandMetres))) showGrandLoopAt(Number(grandMetres));
   if (packed || query.get('race') === '1') startRace(param('seed', 1), recording);
-  Object.assign(window, { cityTiles: { jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
+  Object.assign(window, { cityTiles: { dispose: () => session.dispose(), jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     raceState: () => race && { time: race.time, player, station: trial.racingStation(race.karts[player].s),
       lift: raceChase.lift,
       eye: raceView(),
@@ -550,7 +574,8 @@ async function start(gl: WebGL2RenderingContext) {
       const view = raceView();
       const cos = Math.cos(view.yaw), sin = Math.sin(view.yaw);
       const pitch = view.pitch * radians;
-      const aspect = canvas.clientWidth / canvas.clientHeight;
+      const aspect = canvasAspect(canvas.clientWidth, canvas.clientHeight);
+      if (aspect === undefined) return [];
       const tall = Math.tan(raceVerticalFov(view.fov * radians, aspect) / 2);
       const rival: Place = { ...racePosition };
       return race!.karts.flatMap((kart, seat) => {
@@ -601,13 +626,24 @@ async function start(gl: WebGL2RenderingContext) {
       for (const pending of queries.splice(0)) gl.deleteQuery(pending);
     },
     renderer: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) } });
-  requestAnimationFrame(frame);
+  session.schedule(frame);
 }
 
-try {
-  if (gl) await start(gl);
-  else status.value = 'WebGL 2 is required for this pilot.';
-} catch (error) {
-  status.value = String(error);
-  console.error(error);
-}
+if (gl) {
+  const session = new PreviewSession();
+  const listen = { signal: session.signal };
+  window.addEventListener('pagehide', (event) => { if (!event.persisted) session.dispose(); }, listen);
+  canvas.addEventListener('webglcontextlost', () => {
+    session.dispose();
+    status.value = 'WebGL context lost. Reload to reopen the preview.';
+  }, listen);
+  try {
+    await start(gl, session);
+  } catch (error) {
+    if (!session.signal.aborted) {
+      session.dispose();
+      status.value = String(error);
+      console.error(error);
+    }
+  }
+} else status.value = 'WebGL 2 is required for this pilot.';

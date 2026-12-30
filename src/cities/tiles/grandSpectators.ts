@@ -4,7 +4,7 @@ import { lathe } from '../../gl3d/shapes';
 import { placeAt, edgeAt, type Track } from '../../games/degringolade/track';
 import { chance, hex, Mason, pick, type V } from '../mason';
 import type { Theme } from '../theme';
-import type { Closure, RoadMetre } from './grandRoad';
+import { closureSpan, type Closure, type RoadMetre } from './grandRoad';
 import { barrierPanels, drawGrandBarriers } from './grandBarriers';
 import { GRAND_START } from './grandRace';
 import type { Point } from './grid';
@@ -29,6 +29,7 @@ export function grandSpectators(track: Track, metres: readonly RoadMetre[], clos
   };
   const start: Closure[] = [];
   for (const [from, to] of [[16, 26], [64, 96], [101, 118]]) for (const side of [-1, 1] as const) {
+    if (to >= metres.length) continue;
     const column = side < 0 ? 2 : 3;
     start.push([from, to, side, metres[from][column], metres[to][column]]);
   }
@@ -37,7 +38,8 @@ export function grandSpectators(track: Track, metres: readonly RoadMetre[], clos
   const grid = closures.filter(([a]) => metres[a][5] >= 27 && metres[a][5] < 64);
   const groups = [...start, ...grid, ...bends].map(([from, to, side]) => {
     const people = [];
-    for (let s = from + 0.9; s < to - 0.5; s += 1.20) {
+    const end = from + closureSpan(from, to, metres.length);
+    for (let s = from + 0.9; s < end - 0.5; s += 1.20) {
       const seed = Math.trunc(s * 17 + side * 273);
       if (chance(seed) < 0.12) continue;
       people.push({ point: point(s, side, 1.28 + chance(seed, 3) * 0.55, PAVEMENT), seed,
@@ -75,7 +77,7 @@ export function grandSpectators(track: Track, metres: readonly RoadMetre[], clos
       }
     }
   }
-  const [x, z] = metres[GRAND_START + 28];
+  const [x, z] = metres[(GRAND_START + 28) % metres.length];
   const chunks = new Map<string, typeof groups>();
   for (const spectator of groups) {
     const [x, , z] = spectator.point;
@@ -90,7 +92,7 @@ export function grandSpectators(track: Track, metres: readonly RoadMetre[], clos
     scenery.begin(camera);
     for (const person of people) drawSpectator(scenery, person, theme);
     const cell = wholeCell(bake(scenery.batches))!;
-    return { ...cell, key, baked: () => cell.model };
+    return { ...cell, key };
   });
   return { grid: mesh.model(), x, z, pieces };
 
@@ -99,7 +101,6 @@ export function grandSpectators(track: Track, metres: readonly RoadMetre[], clos
 type Crowd = ReturnType<typeof grandSpectators>;
 const solid = (paint: readonly [number, number, number]): Color => [...paint, 1];
 const pants = solid(trousers);
-const empty = () => {};
 
 function drawSpectator(scene: Scene, { point: [x, y, z], seed, face }: { point: V; seed: number; face: number }, theme: Theme) {
   const paint = solid(pick(theme.crowd.paints, chance(seed, 14)));
@@ -122,10 +123,10 @@ function drawSpectator(scene: Scene, { point: [x, y, z], seed, face }: { point: 
 }
 
 export function drawGrandSpectators(scene: Scene, crowd: Crowd, eye: Point, forward: Point, reach: number) {
-  for (const { bounds: [w, n, e, s], key, model, baked } of crowd.pieces) {
+  for (const { bounds: [w, n, e, s], key, model } of crowd.pieces) {
     const dx = Math.max(w - eye[0], eye[0] - e, 0), dz = Math.max(n - eye[1], eye[1] - s, 0);
     const front = ((forward[0] > 0 ? e : w) - eye[0]) * forward[0] +
       ((forward[1] > 0 ? s : n) - eye[1]) * forward[1];
-    if (dx * dx + dz * dz <= reach * reach && front >= -5) scene.still(key, baked, empty, model);
+    if (dx * dx + dz * dz <= reach * reach && front >= -5) scene.stillModel(key, model);
   }
 }

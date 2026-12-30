@@ -129,7 +129,6 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
   }
 }, 120_000);
 
-
 it('times out stalled reads, reports a retry to the grid and recovers both slots', async () => {
   vi.useFakeTimers();
   const addresses: Address[] = [origin, [17, 66384, 45083]];
@@ -191,7 +190,6 @@ it('evicts the least recently used parsed tile from a full cache', async () => {
   await source.get(addresses[1]);
   expect(request).toHaveBeenCalledTimes(4);
 });
-
 
 it('keeps the same joined tiles when nearby entries swap distance and the extras exhaust the call cap', async () => {
   const addresses: Address[] = [origin, [17, 66385, 45084], [17, 66384, 45083]];
@@ -276,4 +274,15 @@ it('submits the same static crowd geometry on successive frames', () => {
   expect(first.every(({ shape }) => shape === 'still')).toBe(true);
   expect(draw()[0]).toBe(first[0]);
   expect(instanced).not.toHaveBeenCalled();
+});
+
+it('bakes spectators for a selected bend even when its closure crosses metre zero', () => {
+  const metres = audit.driving.metres as unknown as readonly RoadMetre[];
+  const { track } = installGrandRace(metres);
+  const init = { view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: true };
+  const start = metres.findIndex((row) => row[5] >= 1626);
+  const normal = grandSpectators(track, metres, [], TODAY, init);
+  const wrapped = grandSpectators(track, metres, [[start, 8, -1, metres[start][2], metres[8][2]]], TODAY, init);
+  const size = (crowd: typeof normal) => crowd.pieces.reduce((sum, { model }) => sum + model.indices.length, 0);
+  expect(size(wrapped)).toBeGreaterThan(size(normal));
 });

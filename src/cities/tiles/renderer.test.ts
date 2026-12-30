@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { Mason } from '../mason';
 import { testTheme } from '../../core/testing';
 import { createPerspectiveCamera } from '../../gl3d/camera';
 import { QUALITIES, type Meter } from '../../gl3d/quality';
@@ -73,4 +74,29 @@ it.each(variants)('resolves every fragment function at %s quality with %s', (lev
     renderer.draw(VIEW.width, VIEW.height, 0, { left: 0, top: 0, scale: 1 });
     expect(sources()).toEqual(assembled); // Day, night and 1900 only change uniforms.
   }
+});
+
+it('releases GPU buffers as soon as a streamed tile is forgotten', () => {
+  const { gl, calls } = fakeContext();
+  const init = { view: VIEW, theme: testTheme, reducedMotion: true };
+  const scene = new Scene(init);
+  const meter: Meter = { level: 'low', begin: () => false, add: () => false, end: () => {} };
+  const renderer = new TileRenderer(gl as WebGL2RenderingContext, init, scene, meter);
+  const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, ...VIEW } });
+  const masonry = new Mason();
+  masonry.box([1, 1, 1], [0, 0, 0], [1, 1, 1]);
+  const model = masonry.model();
+  renderer.record(() => {
+    scene.begin(camera);
+    scene.stillModel('tile-1', model);
+  }, testTheme, true);
+  renderer.draw(VIEW.width, VIEW.height, 0, { left: 0, top: 0, scale: 1 });
+  calls.length = 0;
+  renderer.record(() => {
+    scene.begin(camera);
+    scene.forgetStill('tile-1');
+  }, testTheme, true);
+  expect(calls.map(({ name }) => name)).toContain('deleteBuffer');
+  expect(scene.batches.some((batch) => batch.model === model)).toBe(false);
+  renderer.dispose();
 });
