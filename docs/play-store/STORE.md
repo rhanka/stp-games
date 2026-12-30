@@ -32,7 +32,7 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 - Se joue hors connexion une fois le premier téléchargement terminé ; chaque table ouverte une fois
   est ensuite gardée sur l’appareil.
 - Au doigt, sur téléphone ou tablette.
-- L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
+- L'application ouvre directement le jeu. Le bouton retour ramène des réglages au jeu, puis quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
   défaut.
 - Les données du jeu restent sur l'appareil : scores, parties en cours, réglages.
@@ -58,7 +58,7 @@ games.sent-tech.ca, the publisher's free games site.
 - Playable offline once the first download has finished; each table opened once is then kept on the
   device.
 - By touch, on phone or tablet.
-- The app shows this game alone: no catalogue, and the back button leaves the app.
+- The app opens straight to the game. Back returns from settings to the game, then leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
 - Game data stays on the device: scores, rounds in progress, settings.
 - Like any site, the host sees ordinary connection data (IP address, browser headers); when the
@@ -87,7 +87,7 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 - Se joue hors connexion une fois le premier téléchargement terminé ; chaque circuit ouvert une fois
   est ensuite gardé sur l’appareil.
 - Au doigt (un ou deux pouces) ou au clavier.
-- L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
+- L'application ouvre directement le jeu. Le bouton retour ramène des réglages au jeu, puis quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
   défaut.
 - Les données du jeu restent sur l'appareil : meilleurs temps, parties en cours, réglages.
@@ -115,7 +115,7 @@ games.sent-tech.ca, the publisher's free games site.
 - Playable offline once the first download has finished; each track opened once is then kept on the
   device.
 - By touch (one or two thumbs) or by keyboard.
-- The app shows this game alone: no catalogue, and the back button leaves the app.
+- The app opens straight to the game. Back returns from settings to the game, then leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
 - Game data stays on the device: best times, rounds in progress, settings.
 - Like any site, the host sees ordinary connection data (IP address, browser headers); when the
@@ -146,7 +146,7 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 - Se joue hors connexion une fois le premier téléchargement terminé ; les niveaux déjà ouverts sont
   ensuite gardés sur l’appareil.
 - Au doigt, sur téléphone ou tablette.
-- L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
+- L'application ouvre directement le jeu. Le bouton retour ramène des réglages au jeu, puis quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
   défaut.
 - Les données du jeu restent sur l'appareil : progression, parties en cours, réglages.
@@ -172,7 +172,7 @@ games.sent-tech.ca, the publisher's free games site.
 - Playable offline once the first download has finished; the levels already opened are then kept on
   the device.
 - By touch, on phone or tablet.
-- The app shows this game alone: no catalogue, and the back button leaves the app.
+- The app opens straight to the game. Back returns from settings to the game, then leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
 - Game data stays on the device: progress, rounds in progress, settings.
 - Like any site, the host sees ordinary connection data (IP address, browser headers); when the

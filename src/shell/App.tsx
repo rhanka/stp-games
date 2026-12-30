@@ -27,6 +27,7 @@ import { texts as loadingTexts } from './loading/texts';
 import { loadParents, parents } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
 import { gameHref, homeHref, parentsHref, route, searchHref, switchViewClick } from './router';
+import { solo } from './solo';
 import { texts as startTexts } from './startTexts';
 import { Icon } from './theme/Icon';
 import { UpdateNotice } from './UpdateNotice';
@@ -149,7 +150,7 @@ function Parents({ games }: Pick<AppProps, 'games'>) {
   return <Awaited load={loadParents}><Back /></Awaited>;
 }
 
-const Back = () => <p><a class="back" href={homeHref()} onClick={switchViewClick}>{startTexts.back}</a></p>;
+const Back = () => <p><a class="back" href={homeHref()} onClick={switchViewClick}>{solo.value === null ? startTexts.back : pageTexts.backToGame}</a></p>;
 
 export function App({ games, outline = null, version }: AppProps) {
   const current = route.value;
@@ -165,7 +166,7 @@ export function App({ games, outline = null, version }: AppProps) {
   return (
     <main class="page">
       <h1>{pageTexts.unknown}</h1>
-      <p><a href={homeHref()}>{pageTexts.showAll}</a></p>
+      <p><a href={homeHref()} onClick={switchViewClick}>{solo.value === null ? pageTexts.showAll : pageTexts.backToGame}</a></p>
     </main>
   );
 }

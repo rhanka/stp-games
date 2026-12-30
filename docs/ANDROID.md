@@ -15,10 +15,10 @@ The start address of each app carries a mark: `https://games.sent-tech.ca/?app=<
 `src/shell/solo.ts` reads the mark from the address at each load — the query is the only truth, and
 hash navigation and reloads keep it — and accepts only the ids of `android/games.json`, read when
 the site is built (`virtual:app-ids`, `src/shell/build/apps.ts`). With the
-mark, the router (`src/shell/router.ts`) leads every road but the settings back to this game, and
-each change of view (the game, the settings) replaces the history entry instead of adding one, so
-the back button leaves the app rather than returning to the settings; the catalogue links of the
-game page are hidden; the game page keeps a link to the parental settings; the time-up page offers
+mark, the router (`src/shell/router.ts`) leads every road but the settings back to this game.
+Opening parental settings from the game adds a history entry. System Back from settings returns
+to the game, and Back from the game leaves the app. The game page keeps a link to parental settings.
+The time-up page offers
 no other game and no back link to the game itself; a new version is offered on the idle start
 screen, with its button, since the catalogue that usually offers it never shows there. Without the
 mark the site is unchanged. Sound and full screen come from the site itself (WebAudio, standalone
@@ -99,8 +99,8 @@ are in `docs/play-store/FORMS.md`.
 7. **Fill the three store listings**: the texts of `docs/play-store/STORE.md`, the pictures, the
    privacy policy URL, and the answers of `docs/play-store/FORMS.md` (data safety, content rating).
 8. **Submit to internal testing**, install the Play-signed build, and verify: it opens full screen
-   without the browser bar, straight on its game; the back button leaves the app; the parental
-   settings and the privacy policy stay reachable. For offline: once the first download has
+   without the browser bar, straight on its game. Check that Back from parental settings returns to
+   the game, Back from the game leaves the app, and the privacy policy stays reachable. For offline: once the first download has
    finished, close the app, switch to airplane mode, and open it cold — the game plays, and each
    table, circuit or level opened once before is there too. For the manual upgrade check, start with a device controlled by a web
    worker from before single-game mode. Leave an existing site tab open, deploy the current web

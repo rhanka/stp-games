@@ -29,30 +29,28 @@ export function catalogueIsIdle(): boolean {
 /** True while the start screen of a game is on screen — no round, no help, no time-up. Set by the game page (src/shell/GamePage.tsx). */
 export const startScreen = signal(false);
 
-/**
- * Whether the start screen of an app of one game is on screen with nothing in use. The catalogue
- * never shows in a single-game visit, so this is the one place where an update can be offered
- * there; the guard is asked again when the player presses the button.
- */
+/** The explicit update can reload while the player is still on the solo start screen. */
+export function soloStartIsShowing(): boolean {
+  return solo.peek() !== null && startScreen.peek() && parseRoute(location.hash).page === 'game';
+}
+
+/** Offer the update once nothing on the solo start screen is in use. */
 export function soloStartIsIdle(): boolean {
-  if (solo.peek() === null || !startScreen.peek()) return false;
-  // The address changes before the route does: a game that is being opened counts as open.
-  if (parseRoute(location.hash).page !== 'game') return false;
-  if (isHeld()) return false;
-  if (library.busy.peek()) return false;
+  const busy = library.busy.value;
+  const held = isHeld();
+  if (!startScreen.value || !soloStartIsShowing() || busy || held) return false;
   if (document.activeElement?.matches(FIELD)) return false;
   return document.querySelector(OPEN) === null;
 }
 
-/** Follows new versions: when the page starts, when it is visible again, and at each return to the catalogue. */
+/** Checks for new versions at launch, on visibility changes and on returns to the catalogue or solo start screen. */
 export function keepUpToDate(script?: string) {
   void followUpdates({ mayReload: catalogueIsIdle, beforeReload: keepPlace, script });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) lookForUpdate();
   });
   effect(() => {
-    // Later, once the page of the game has left the screen.
-    if (route.value.page === 'catalogue') setTimeout(lookForUpdate);
+    if (solo.peek() === null ? route.value.page === 'catalogue' : startScreen.value) setTimeout(lookForUpdate);
   });
   effect(() => {
     if (!library.busy.value) setTimeout(tryUpdate); // a download has just ended

@@ -29,9 +29,7 @@ export const route = signal<Route>({ page: 'catalogue' });
 export const listHref = signal(catalogueHref);
 
 /**
- * Reads the address into the route. In an app of one game, every road but the settings leads back
- * to this game, and the road not taken replaces the current entry instead of adding one: the back
- * button leaves the app.
+ * Reads the address into the route. In an app of one game, aliases are replaced with the game's address.
  */
 function read() {
   let next = parseRoute(location.hash);
@@ -58,17 +56,25 @@ export function followHash() {
 }
 
 /**
- * Opens a view of the visit. In an app of one game, the current history entry is replaced instead
- * of a new one being added: the visit keeps a single entry, and the back button leaves the app
- * rather than returning to the settings. On the ordinary site, the address changes as usual, with
- * its own entry.
+ * Opens a view of the visit. In a solo app, settings opened from the game have their own history
+ * entry, so either Back returns to the game. A direct visit to settings replaces that entry on return.
  */
 export function switchView(href: string): void {
-  if (solo.peek() === null) {
+  const alone = solo.peek();
+  if (alone === null) {
     location.hash = href;
     return;
   }
-  history.replaceState(null, '', href);
+  const current = parseRoute(location.hash);
+  if (href === parentsHref) {
+    if (current.page === 'parents') return;
+    history.pushState({ soloBack: true }, '', href);
+  } else if (href === gameHref(alone) && current.page === 'parents' && history.state?.soloBack === true) {
+    history.back();
+    return;
+  } else {
+    history.replaceState(null, '', href);
+  }
   read();
   settle();
   window.scrollTo(0, 0);
@@ -76,7 +82,7 @@ export function switchView(href: string): void {
 
 /**
  * The click of a link that switches views: in an app of one game it goes through switchView, which
- * replaces the current entry. On the ordinary site, and for a click that means to open the link
+ * manages its history. On the ordinary site, and for a click that means to open the link
  * elsewhere (a modifier key, another mouse button), the link does its usual navigation.
  */
 export function switchViewClick(event: MouseEvent): void {

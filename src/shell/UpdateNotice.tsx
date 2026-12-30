@@ -1,4 +1,7 @@
+import { effect } from '@preact/signals';
+import { useEffect, useState } from 'preact/hooks';
 import { applyUpdate, updateReady } from '../pwa/update';
+import { soloStartIsIdle, soloStartIsShowing } from './autoUpdate';
 import { Button } from './components';
 import { texts as pageTexts } from './pageTexts';
 
@@ -15,4 +18,27 @@ export function UpdateNotice({ mayReload }: { mayReload: () => boolean }) {
       <Button onClick={() => applyUpdate(mayReload)}>{pageTexts.update}</Button>
     </div>
   );
+}
+
+export function SoloUpdateNotice() {
+  return updateReady.value ? <IdleNotice /> : null;
+}
+
+function IdleNotice() {
+  const [idle, setIdle] = useState(soloStartIsIdle);
+  useEffect(() => {
+    const refresh = () => setIdle(soloStartIsIdle());
+    const stop = effect(refresh);
+    const observer = new MutationObserver(refresh);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'role', 'class'] });
+    document.addEventListener('focusin', refresh);
+    document.addEventListener('focusout', refresh);
+    return () => {
+      stop();
+      observer.disconnect();
+      document.removeEventListener('focusin', refresh);
+      document.removeEventListener('focusout', refresh);
+    };
+  }, []);
+  return idle ? <UpdateNotice mayReload={soloStartIsShowing} /> : null;
 }

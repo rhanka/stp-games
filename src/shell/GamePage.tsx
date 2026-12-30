@@ -1,11 +1,11 @@
 import { computed, effect } from '@preact/signals';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
 import { optionApplies } from '../core/options';
 import { lacksLook, partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
-import { soloStartIsIdle, startScreen } from './autoUpdate';
+import { startScreen } from './autoUpdate';
 import { chosenAge } from './catalogue/age';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
@@ -43,7 +43,7 @@ import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
 import { texts } from './startTexts';
 import { Icon } from './theme/Icon';
-import { UpdateNotice } from './UpdateNotice';
+import { SoloUpdateNotice } from './UpdateNotice';
 
 const speaks = computed(() => hearsVoice(soundSettings.state.value));
 
@@ -184,7 +184,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   // The start screen is the one idle place of an app of one game where an update can be offered:
   // the catalogue never shows there. The guard is asked again when the player presses the button.
   const onStart = !help && !inRound && !closure;
-  useEffect(() => {
+  useLayoutEffect(() => {
     startScreen.value = onStart;
     return () => {
       startScreen.value = false;
@@ -297,7 +297,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           onHelp={() => setHelp(true)}
           notes={(
             <>
-              {alone !== null && <UpdateNotice mayReload={soloStartIsIdle} />}
+              {alone !== null && <SoloUpdateNotice />}
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {plan.part && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />}

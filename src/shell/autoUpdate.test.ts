@@ -66,7 +66,7 @@ const settle = async () => {
 };
 
 /** Loads the page in a tab. Each tab has its own modules, document, address and session storage. */
-async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
+async function openTab(site: Site, { hash = '#/', store = memory(), alone = null as string | null } = {}) {
   vi.resetModules();
   const page = Object.assign(new EventTarget(), {
     hidden: false,
@@ -85,6 +85,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
   };
   await enter();
   const { route, parseRoute } = await import('./router');
+  const { solo } = await import('./solo');
   const { query } = await import('./catalogue/query');
   const { keepUpToDate } = await import('./autoUpdate');
   const { applyUpdate, updateReady } = await import('../pwa/update');
@@ -94,11 +95,26 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
   });
   await enter(() => {
     route.value = parseRoute(hash);
+    solo.value = alone;
     keepUpToDate();
   });
   const show = () => enter(() => page.dispatchEvent(new Event('visibilitychange')));
   return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload, window: globals.window };
 }
+
+it('checks for updates when a solo app returns to its start screen', async () => {
+  const site = new Site();
+  const tab = await openTab(site, { hash: '#/jeu/flipper', alone: 'flipper' });
+  const { startScreen } = await import('./autoUpdate');
+  expect(site.update).toHaveBeenCalledOnce();
+  await tab.enter(() => { startScreen.value = true; });
+  expect(site.update).toHaveBeenCalledOnce(); // the launch check still covers the first screen
+  await tab.enter(() => { startScreen.value = false; });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(site.update).toHaveBeenCalledOnce();
+  await tab.enter(() => { startScreen.value = true; });
+  expect(site.update).toHaveBeenCalledTimes(2);
+});
 
 it('reloads once when the page starts with a waiting version', async () => {
   const site = new Site();

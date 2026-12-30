@@ -9,6 +9,7 @@ import { useHold } from '../hold';
 import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
 import { LimitsPanel } from '../limits/LimitsPanel';
+import { texts as pageTexts } from '../pageTexts';
 import { homeHref, switchViewClick } from '../router';
 import { solo } from '../solo';
 import { texts as startTexts } from '../startTexts';
@@ -33,11 +34,12 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
   const texts = t().settings;
   // The privacy policy stays reachable in the settings of an app of one game, once it can give a
   // contact. The ordinary site links it nowhere, with or without a contact.
-  const privacy = solo.value !== null && CONTACT_EMAIL.trim() ? privacyPages[language] : null;
-  if (open && view === 'adjust') return <LimitsPage games={games} onBack={() => setView('back')} />;
+  const alone = solo.value;
+  const privacy = alone !== null && CONTACT_EMAIL.trim() ? privacyPages[language] : null;
+  if (open && view === 'adjust') return <LimitsPage games={alone === null ? games : games.filter(({ meta }) => meta.id === alone)} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
-      <p><a class="back" href={homeHref()} onClick={switchViewClick}>{startTexts.back}</a></p>
+      <p><a class="back" href={homeHref()} onClick={switchViewClick}>{alone === null ? startTexts.back : pageTexts.backToGame}</a></p>
       <h1 ref={title} tabIndex={-1}>{texts.title}</h1>
       <LanguageChoice />
       <p class="lead">{texts.intro}</p>

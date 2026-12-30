@@ -6,17 +6,29 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameMeta } from '../core/contract';
 import { all, click, field, installPage, one, page, submit, type, choose } from './testPage';
 
+vi.mock('./library', async (original) => {
+  const { signal } = await import('@preact/signals');
+  const { library } = await original<typeof import('./library')>();
+  return { library: { ...library, busy: signal(false) } };
+});
+
 const meta: GameMeta = { id: 'a', title: 'Jeu a', summary: '', learning: '', rules: [], players: 1, view: { width: 1, height: 1 } };
 const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
 const press = (label: string) => act(() => { click(one('button', label)); });
 const write = (label: string, value: string) => act(() => { type(label, value); });
 
 const reload = vi.fn();
+let observeChange: () => void;
 beforeEach(async () => {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   reload.mockClear();
   installPage();
+  vi.stubGlobal('MutationObserver', class {
+    constructor(refresh: () => void) { observeChange = refresh; }
+    observe() {}
+    disconnect() {}
+  });
   Object.assign(document, { querySelector: () => null });
   Object.defineProperty(document, 'activeElement', { value: null }); // the field being written in is in autoUpdate.test.ts
   vi.stubGlobal('location', { hash: '#/', reload });
@@ -168,25 +180,35 @@ it('never reloads at the address of the settings', async () => {
   expect(reload).toHaveBeenCalledOnce();
 });
 
-it('offers the update on the idle start screen of an app, and applies it when the player asks', async () => {
-  const { UpdateNotice } = await import('./UpdateNotice');
+it('offers the solo update only when idle and applies an explicit tap while still on the start screen', async () => {
+  const { SoloUpdateNotice } = await import('./UpdateNotice');
   const { solo } = await import('./solo');
-  const { startScreen, soloStartIsIdle } = await import('./autoUpdate');
+  const { startScreen } = await import('./autoUpdate');
+  const { library } = await import('./library');
+  const busy = library.busy as import('@preact/signals').Signal<boolean>;
+  busy.value = true;
   location.hash = '#/jeu/a';
   solo.value = 'a';
   startScreen.value = true;
-  const notice = () => show(h(UpdateNotice, { mayReload: soloStartIsIdle }));
-  await notice();
-  expect(page.root.querySelector('.notice')).toBeNull(); // no version ready yet
+  await show(h(SoloUpdateNotice, {}));
   await newVersion();
-  await notice();
+  expect(page.root.querySelector('.notice')).toBeNull();
+  await act(() => { busy.value = false; });
+  expect(page.root.querySelector('.notice')).not.toBeNull();
+  const open = vi.spyOn(document, 'querySelector').mockReturnValue({} as Element);
+  await act(() => { observeChange(); });
+  expect(page.root.querySelector('.notice')).toBeNull();
+  open.mockRestore();
+  await act(() => { observeChange(); });
   const box = page.root.querySelector('.notice');
   expect(box).not.toBeNull();
   expect(reload).not.toHaveBeenCalled(); // offered, not applied by itself
   await act(() => {
+    busy.value = true; // a download begins just as the player taps the visible notice
     click(all('button', box!)[0]);
   });
   expect(reload).toHaveBeenCalledOnce();
+  busy.value = false;
   solo.value = null;
   startScreen.value = false;
 });
@@ -194,11 +216,11 @@ it('offers the update on the idle start screen of an app, and applies it when th
 it('does not apply the update from the start screen of an app once a round has started', async () => {
   const { UpdateNotice } = await import('./UpdateNotice');
   const { solo } = await import('./solo');
-  const { startScreen, soloStartIsIdle } = await import('./autoUpdate');
+  const { startScreen, soloStartIsShowing } = await import('./autoUpdate');
   location.hash = '#/jeu/a';
   solo.value = 'a';
   startScreen.value = true;
-  const notice = () => show(h(UpdateNotice, { mayReload: soloStartIsIdle }));
+  const notice = () => show(h(UpdateNotice, { mayReload: soloStartIsShowing }));
   await notice();
   await newVersion();
   await notice();

@@ -17,6 +17,8 @@ const { failed3D } = await import('../openView');
 const { RoundNotice, RoundReward } = await import('./MinutesText');
 const { REAL_ROUND } = await import('./minutes');
 const { texts } = await import('./texts');
+const { solo } = await import('../solo');
+const { t: limitTexts } = await import('../limits/texts');
 const { fr } = texts;
 
 const NOON = new Date(2026, 11, 22, 12).getTime();
@@ -53,7 +55,21 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await show(null);
+  solo.value = null;
   vi.useRealTimers();
+});
+
+it('lists only the solo game when adjusting its limits', async () => {
+  solo.value = 'b';
+  await show(h(ParentsPage, { games }));
+  await answer(solve());
+  await act(() => {
+    const on = field(limitTexts().on);
+    on.checked = true;
+    on.dispatchEvent(new Event('change'));
+  });
+  await act(() => { click(one('button', limitTexts().adjust)); });
+  expect(all('h3').map((heading) => heading.textContent)).toEqual(['Jeu b']);
 });
 
 it('takes the focus on its title when it replaces the page that waited for its script, and only then', async () => {
