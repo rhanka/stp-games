@@ -16,7 +16,7 @@ export const MACHINES = {
 } as const satisfies Record<MachineId, { fr: string; en: string; pilot: PilotId }>;
 export const MACHINE_IDS = Object.keys(MACHINES) as MachineId[];
 
-export const ACTIONS = ['rest', 'speed', 'slide 1', 'slide 2', 'slide 3', 'boost', 'jump', 'landing', 'hit', 'podium'] as const;
+export const ACTIONS = ['rest', 'speed', 'slide', 'slide 1', 'slide 2', 'slide 3', 'boost', 'jump', 'landing', 'hit', 'podium'] as const;
 export type Action = typeof ACTIONS[number];
 export interface MachinePose {
   action: Action;
@@ -77,7 +77,15 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
   return keys[keys.length - 1][1];
 }
 
-export type Motion = MachinePose & { stage: number; steer: number; speed: number; calm: boolean; drum?: number };
+/** Ease into each new tier from the previous tier’s pose. */
+export function slideMotion(action: Action, stage: number, age: number, side: number, calm: boolean) {
+  if (!action.startsWith('slide')) return { charge: 0, steer: 0 };
+  const t = calm ? 1 : smooth(age / 0.17);
+  const charge = stage ? stage - 1 + t : 0;
+  return { charge, steer: side * (stage ? 0.32 + charge * 0.20 : 0.32 * t) };
+}
+
+export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
@@ -156,14 +164,14 @@ const hands: Part = (r, p, body, trim, pilot) => {
 };
 
 const deadlift: Part = (r, p, body, trim, pilot) => {
-  const { action, age, clock, stage, steer, speed } = p;
+  const { action, age, clock, charge, steer, speed } = p;
   const heave = action === 'boost' ? stroke(age, [0, 0], [0.08, -0.045], [0.32, 0.28], [0.48, 0.17], [0.71, 0.19])
     : action === 'jump' ? 0.27 * smooth(age / 0.22)
     : action === 'landing' ? stroke(age, [0, 0.17], [0.10, -0.15], [0.24, 0.105], [0.45, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.17, -0.07], [0.31, 0.057], [0.49, 0])
     : action === 'podium' ? stroke(age, [0, 0], [0.36, 0.29], [0.70, 0], [0.98, 0.12], [1.13, -0.09], [1.32, 0])
     : action === 'rest' ? (p.calm ? 0 : 0.015 * Math.sin(clock * TAU)) : 0.037 * speed;
-  const tilt = stage ? steer * (0.055 + stage * 0.042)
+  const tilt = action.startsWith('slide') ? steer * (0.055 + charge * 0.042)
     : action === 'hit' ? stroke(age, [0, 0], [0.09, 0.20], [0.19, -0.17], [0.32, 0.07], [0.49, 0])
     : action === 'rest' && !p.calm ? 0.02 * Math.sin(clock * TAU)
     : action === 'boost' && !p.calm ? Math.sin(clock * 32) * 0.024 * Math.sin(Math.PI * smooth(age / 0.57)) : 0;
@@ -250,7 +258,7 @@ const kettleMesh = (() => {
 })();
 
 const barbecue: Part = (r, p, body, trim, pilot) => {
-  const { action, age, clock, stage, speed, calm } = p;
+  const { action, age, clock, stage, charge, speed, calm } = p;
   const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
   const chatter = calm ? 0 : 0.14 * Math.sin(clock * 42) * Math.sin(Math.PI * smooth(age / 0.82));
   const open = action === 'boost' ? stroke(age, [0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]) + chatter
@@ -258,7 +266,7 @@ const barbecue: Part = (r, p, body, trim, pilot) => {
     : action === 'jump' ? 0.47 * smooth(age / 0.22)
     : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
-    : stage ? stage * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) * smooth(age / 0.14) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
+    : action.startsWith('slide') ? charge * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
   // The embers on the grate.
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
   r.material('matte');
@@ -536,7 +544,7 @@ export function buildGhostMachine(r: Renderer3D, id: MachineId, pilot: PilotId):
   const look = LOOKS[pilot];
   machine.build(r, pilot);
   r.material('enamel');
-  const rest: Motion = { action: 'rest', age: 0, clock: 0, speed: 0, stage: 0, steer: 0, calm: true };
+  const rest: Motion = { action: 'rest', age: 0, clock: 0, speed: 0, stage: 0, charge: 0, steer: 0, calm: true };
   if (id === 'lame') washer(r, rest, hex(look.body), hex(look.trim), false);
   else PARTS[id](r, rest, hex(look.body), hex(look.trim), pilot);
   r.material('matte');
@@ -600,8 +608,8 @@ export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, p
   const calm = r.reducedMotion;
   const stage = action === 'slide 1' ? 1 : action === 'slide 2' ? 2 : action === 'slide 3' ? 3 : 0;
   const speed = pose.speed ?? (action === 'rest' || action === 'podium' ? 0 : 1);
-  const steer = (pose.side ?? 1) * (0.32 + stage * 0.20) * Number(stage > 0) * smooth(age / 0.17);
-  const motion = { ...pose, speed, age, steer, stage, calm };
+  const { charge, steer } = slideMotion(action, stage, age, pose.side ?? 1, calm);
+  const motion = { ...pose, speed, age, steer, stage, charge, calm };
   const machine = ARCHITECTURES[id];
   machineCore(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, (r) => {
     if (effects && machine.chain) {

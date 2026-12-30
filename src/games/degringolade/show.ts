@@ -4,7 +4,7 @@ import { bake } from '../../gl3d/bake';
 import { approach } from '../../gl3d/camera';
 import type { Color } from '../../gl/types';
 import type { Renderer3D } from '../../gl3d/types';
-import { ARCHITECTURES, drawRaceMachine, type Action, type Flame, type Motion } from './kartMachines';
+import { ARCHITECTURES, drawRaceMachine, slideMotion, type Action, type Flame, type Motion } from './kartMachines';
 import { CHAINS, drawWheel, LOOKS } from './karts3d';
 import { clamp, createDice, type Dice, roll } from './maths';
 import { type Kart, LEVELS, type Race, type RaceEvent, stageOf } from './state';
@@ -126,7 +126,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
     else if (kart.air) action = 'jump';
     else if (pose.action === 'jump' || pose.landed > 0) action = 'landing';
     else if (kart.boost > 0) action = 'boost';
-    else if (kart.slide !== 0) action = stage >= 3 ? 'slide 3' : stage === 2 ? 'slide 2' : 'slide 1';
+    else if (kart.slide !== 0) action = stage >= 3 ? 'slide 3' : stage === 2 ? 'slide 2' : stage === 1 ? 'slide 1' : 'slide';
     else if (kart.vs > 2) action = 'speed';
     else action = 'rest';
     if (action === 'landing' && pose.action !== 'landing') pose.landed = 0.6;
@@ -157,8 +157,7 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
     if (dust && !kart.air && chance() < (speed / 60) * (i === seat ? 0.75 : 0.4)) {
       spark(show, track, kart, pose.nose, chance() < 0.5 ? -0.8 : 0.8, 0.15, 1.1, (chance() - 0.5) * 4, 1 + chance() * 2, speed * 0.75, 0.3 + chance() * 0.25, 0.2 + chance() * 0.25, dust, 0);
     }
-    if (kart.slide !== 0 && !kart.air) {
-      const stage = kart.charge < 0.55 ? 0 : kart.charge < 1.35 ? 1 : kart.charge < 2.35 ? 2 : 3;
+    if (action.startsWith('slide')) {
       const count = stage === 0 ? (chance() < 0.4 ? 1 : 0) : i === seat ? stage + 1 : 1;
       for (let n = 0; n < count; n++) {
         const outer = chance() < 0.72 ? -kart.slide : kart.slide;
@@ -284,11 +283,10 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
 
 /** The motion of a machine's own part, from what the race is doing with it. */
 function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
-  const stage = kart.slide !== 0 ? stageOf(kart.charge) : 0;
+  const stage = pose.action.startsWith('slide') ? stageOf(kart.charge) : 0;
   const speed = clamp(kart.vs / top, 0, 1.5);
-  const t = calm ? 1 : Math.max(0, Math.min(1, pose.age / 0.17));
-  const steer = kart.slide !== 0 ? kart.slide * (0.32 + stage * 0.2) * (t * t * (3 - 2 * t)) : 0;
-  return { action: pose.action, age: pose.age, clock, stage, steer, speed, calm, drum: pose.drum };
+  const slide = slideMotion(pose.action, stage, pose.age, kart.slide, calm);
+  return { action: pose.action, age: pose.age, clock, stage, ...slide, speed, calm, drum: pose.drum };
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */

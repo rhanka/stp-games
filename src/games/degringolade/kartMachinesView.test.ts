@@ -107,7 +107,7 @@ function behindCamera(kind: 'tall' | 'wide', size: { width: number; height: numb
   });
 }
 
-const REST: Motion = { action: 'rest', age: 0, clock: 0, stage: 0, steer: 0, speed: 0, calm: false };
+const REST: Motion = { action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0, calm: false };
 const machineSoup = (id: MachineId, pilot: PilotId, camera: Camera, pose = { action: 'rest' as const, age: 0, clock: 0 }) =>
   soupOf((r) => drawWorkshopKart(r, id, pilot, pose, true, false), camera);
 

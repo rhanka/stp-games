@@ -61,7 +61,7 @@ export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: 
     pose.age = pose.action === 'podium' ? pose.age + dt : 0;
     pose.action = 'podium';
     pose.landed = 0;
-    kart.vs = 0;
+    kart.vs = kart.slide = kart.charge = 0;
   }
   if (roll(show.dice) < 0.7) {
     placeAt(place, track, s, 0, 0);
