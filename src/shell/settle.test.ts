@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
 import type { Voice } from '../voice/voice';
-import { activate, all, installPage, one, page, send, submit, tap } from './testPage';
+import { activate, all, choose, installPage, one, page, send, submit, tap } from './testPage';
 
 let shown: Session;
 vi.mock('./GameCanvas', () => ({
@@ -22,6 +22,7 @@ vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } })
 installPage();
 const { SETTLE_MS, settle } = await import('./settle');
 const { GamePage } = await import('./GamePage');
+const { Garage } = await import('../games/degringolade/Garage');
 const { App } = await import('./App');
 const { followHash } = await import('./router');
 const { settings } = await import('./sound/settings');
@@ -30,8 +31,14 @@ await (await import('./loadRest')).loadRest(); // the page has asked for it earl
 
 /** A game whose name begins with "speaking" has sounds and a voice. */
 const module = (id: string): GameModule => ({
+  ...(id === 'early-garage' && { startChoice: { option: 'bolide', Panel: Garage } }),
   ...(id.startsWith('speaking') && { voice: { create: () => ({ dispose: () => {} }) as unknown as Voice, start: { fr: ['Un.'], en: ['One.'] } } }),
-  meta: { ...(id.startsWith('speaking') && { look: { effects: true as const } }), id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 } },
+  meta: {
+    ...(id.startsWith('speaking') && { look: { effects: true as const } }),
+    id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 },
+    ...(id === 'early-garage' && { options: [{ id: 'bolide', label: 'Bolide', default: 'lame', choices: [{ value: 'lame', label: 'Essorage' }, { value: 'frelon', label: 'Bras-en-l’Air' }] }] }),
+    ...(id.startsWith('early-tap') && { options: [{ id: 'color', label: 'Couleur', default: 'red', choices: [{ value: 'red', label: 'Rouge' }, { value: 'blue', label: 'Bleu' }] }] }),
+  },
   create() {
     const outcome = signal<Outcome | null>(null);
     return {
@@ -296,6 +303,85 @@ async function openLate(id: string, atFirst = async () => {}) {
   for (let turn = 0; turn < 10 && all('form').length === 0; turn++) await wait(10);
   expect(all('form')).toHaveLength(1);
 }
+
+it('keeps the first choice and Play taps on the newly loaded start form', async () => {
+  await openLate('early-tap', async () => {
+    send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
+  });
+  await wait(20); // the frame that shows the form
+  const play = button('Jouer');
+  const choice = one('label', 'Bleu');
+  // The fake DOM leaves the native submit and radio activation to the test.
+  const picked = vi.fn(() => choose('Bleu'));
+  choice.addEventListener('click', picked);
+  const played = vi.fn(() => submit());
+  play.addEventListener('click', played);
+
+  await act(() => {
+    const now = performance.now();
+    send(play, 'pointerup', now);
+    send(play, 'click', now);
+  });
+  expect(played).not.toHaveBeenCalled();
+  await act(() => tap(choice));
+  expect(picked).toHaveBeenCalledOnce();
+  await press('Jouer');
+  expect(played).toHaveBeenCalledOnce();
+  expect(shown.options().color).toBe('blue');
+  await go('#/');
+});
+
+it('holds a tap made before the frame that shows the start form', async () => {
+  const frames: (() => void)[] = [];
+  try {
+    await openLate('early-tap-slow', async () => {
+      vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
+      vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames[id - 1] = () => {}; });
+    });
+    const choice = one('label', 'Bleu');
+    const picked = vi.fn();
+    choice.addEventListener('click', picked);
+    await wait(100); // a slow device
+    const began = performance.now();
+    send(choice, 'pointerdown', began);
+    await wait(20);
+    await act(() => frames.splice(0).forEach((run) => run()));
+    await act(() => {
+      const now = performance.now();
+      send(choice, 'pointerup', now);
+      send(choice, 'click', now);
+    });
+    expect(picked).not.toHaveBeenCalled();
+    await wait(20);
+    await act(() => tap(choice));
+    expect(picked).toHaveBeenCalledOnce();
+  } finally {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+  }
+  await go('#/');
+});
+
+it('lets a fresh tap pick a kart as soon as the garage opens', async () => {
+  await openLate('early-garage', async () => {
+    send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
+  });
+  await wait(20); // the frame that shows the form
+  const chip = one('span', 'Bras-en-l’Air');
+  const picked = vi.fn(() => choose('Bras-en-l’Air'));
+  chip.addEventListener('click', picked);
+
+  await act(() => {
+    const now = performance.now();
+    send(chip, 'pointerup', now);
+    send(chip, 'click', now);
+  });
+  expect(picked).not.toHaveBeenCalled();
+  await act(() => tap(chip));
+  expect(picked).toHaveBeenCalledOnce();
+  expect(one('h2', 'Bras-en-l’Air')).toBeDefined();
+  await go('#/');
+});
 
 it('answers on what was there while the game opens under the finger, and on nothing that comes with it', async () => {
   await openLate('slow', async () => { expect(await leaves(), 'a second tap on the box').toBe(false); });
