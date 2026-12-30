@@ -926,3 +926,6 @@ body:has(.page) {
     font-size: 1.1875rem;
   }
 }
+
+/* The parts of a game under the dock: room for the tick of the chosen one. */
+.g-dock + .g-panel.g-under-dock > * { padding-top: 14px; }
