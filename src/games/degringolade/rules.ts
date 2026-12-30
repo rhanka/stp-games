@@ -23,6 +23,7 @@ export interface RaceInit {
 
 /** Metres between two karts of the grid. */
 const GRID = 4.4;
+const MAX_LATERAL_STEP = 0.59;
 export const FALL = GRAVITY;
 /** m/s² that hold a kart on a road that goes away under it. */
 const STICK = 18;
@@ -53,6 +54,7 @@ export type RivalDriver = (race: Race, track: Track, seat: number) => Command;
 export function step(race: Race, commands: readonly (Command | null)[], rival?: RivalDriver, contact?: (a: number, b: number) => void): void {
   const track = trackOf(race.circuit);
   const { karts, minds } = race;
+  const lateral = DEBUG_CITY_RACE && track.edges && karts.map(({ d }) => d);
   race.events.length = 0;
   const before = race.time;
   race.time += DT;
@@ -73,6 +75,16 @@ export function step(race: Race, commands: readonly (Command | null)[], rival?: 
   else stepContacts(race);
   stepBodies(race, track);
   stepBoxes(race, track);
+  if (lateral) {
+    for (const [seat, kart] of karts.entries()) {
+      const prior = lateral[seat];
+      if (Math.abs(kart.d - prior) <= MAX_LATERAL_STEP ||
+          race.events.some(({ type, kart }) => type === 'back' && kart === seat)) continue;
+      // Resolve the step and the kerb together after the contact impulses.
+      kart.d = clamp(clamp(kart.d, prior - MAX_LATERAL_STEP, prior + MAX_LATERAL_STEP),
+        -edgeAt(track, kart.s, -1) + 0.3, edgeAt(track, kart.s, 1) - 0.3);
+    }
+  }
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];

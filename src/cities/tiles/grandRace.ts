@@ -21,7 +21,6 @@ export const GRAND_PLAYER = 4;
 export const GRAND_SEATS = [...PILOTS, 'nox' as const].map((pilot, i) =>
   ({ pilot, kart: (['lame', 'frelon', 'bulldog', 'comete'] as const)[i % 4] }));
 const zero = { pull: 0, slide: false, use: false, held: false };
-const MANUAL_STEP_LIMIT = 0.59;
 
 export function installGrandRace(metres: readonly RoadMetre[]) {
   const length = metres.length;
@@ -139,15 +138,5 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
 export function advanceGrandRace(race: Race, driver: RivalDriver, human: Command | null, contact?: (a: number, b: number) => void) {
   const commands: (Command | null)[] = [];
   if (human) commands[GRAND_PLAYER] = human;
-  const player = race.karts[GRAND_PLAYER];
-  const prior = player.d;
   step(race, commands, driver, contact);
-  if (human && Math.abs(player.d - prior) > MANUAL_STEP_LIMIT &&
-      !race.events.some((event) => event.type === 'back' && event.kart === GRAND_PLAYER)) {
-    // A fast manual steer can meet a taper and the wall correction in one tick.
-    // Ease the centre back across the lane while keeping it inside the kerb.
-    const track = trackOf(GRAND_ID);
-    player.d = clamp(clamp(player.d, prior - MANUAL_STEP_LIMIT, prior + MANUAL_STEP_LIMIT),
-      -edgeAt(track, player.s, -1) + 0.3, edgeAt(track, player.s, 1) - 0.3);
-  }
 }

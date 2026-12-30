@@ -20,16 +20,19 @@ describe('Grands Boulevards driving', () => {
       const kart = race.karts[GRAND_PLAYER];
       let largest = 0;
       for (let tick = 0; tick < 60 * 380 && kart.finish === null; tick++) {
-        const before = kart.d;
+        const before = race.karts.map(({ d }) => d);
         const pull = style < 2 ? 100 : style === 2 ? 62 : Math.floor(tick / (style === 3 ? 17 : 169)) % 2 ? 100 : -100;
         advanceGrandRace(race, rivals, { pull: side * pull, slide: style % 2 === 1, held: true, use: style === 4 });
-        largest = Math.max(largest, Math.abs(kart.d - before));
+        race.karts.forEach(({ d }, seat) => {
+          if (race.events.some(({ type, kart }) => type === 'back' && kart === seat)) return;
+          largest = Math.max(largest, Math.abs(d - before[seat]));
+        });
       }
       expect(kart.finish, `side ${side}, style ${style}`).not.toBeNull();
       largestSteps.push(largest);
     }
     const distances = largestSteps.map((step) => step.toFixed(3)).join(', ');
-    expect(Math.max(...largestSteps), `per style (m) ${distances}`).toBeLessThan(0.6);
+    expect(Math.max(...largestSteps), `per style (m) ${distances}`).toBeLessThanOrEqual(0.5900001);
   });
 
   it('gives a gentle contact a single cue before the shared bump threshold', () => {
