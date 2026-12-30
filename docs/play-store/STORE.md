@@ -34,7 +34,10 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 - L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
   défaut.
-- Les données restent sur l'appareil : scores, parties en cours, réglages. Rien n'est envoyé.
+- Les données du jeu restent sur l'appareil : scores, parties en cours, réglages.
+- Comme tout site, l'hébergeur voit les données de connexion habituelles (adresse IP, en-têtes du
+  navigateur) ; à l'ouverture du panneau de notation, la page lui demande si un service de comptes
+  existe — les comptes sont fermés en ligne aujourd'hui.
 
 ### English
 
@@ -56,7 +59,10 @@ games.sent-tech.ca, the publisher's free games site.
 - By touch, on phone or tablet.
 - The app shows this game alone: no catalogue, and the back button leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
-- Data stays on the device: scores, rounds in progress, settings. Nothing is sent.
+- Game data stays on the device: scores, rounds in progress, settings.
+- Like any site, the host sees ordinary connection data (IP address, browser headers); when the
+  rating panel opens, the page asks the host whether an account service exists — accounts are
+  closed online today.
 
 ---
 
@@ -83,8 +89,10 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 - L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
   défaut.
-- Les données restent sur l'appareil : meilleurs temps, parties en cours, réglages. Rien n'est
-  envoyé.
+- Les données du jeu restent sur l'appareil : meilleurs temps, parties en cours, réglages.
+- Comme tout site, l'hébergeur voit les données de connexion habituelles (adresse IP, en-têtes du
+  navigateur) ; à l'ouverture du panneau de notation, la page lui demande si un service de comptes
+  existe — les comptes sont fermés en ligne aujourd'hui.
 - Crédit de la carte de Paris : IGN, BD TOPO®, licence ouverte 2.0, données modifiées, parcours
   adapté.
 
@@ -108,7 +116,10 @@ games.sent-tech.ca, the publisher's free games site.
 - By touch (one or two thumbs) or by keyboard.
 - The app shows this game alone: no catalogue, and the back button leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
-- Data stays on the device: best times, rounds in progress, settings. Nothing is sent.
+- Game data stays on the device: best times, rounds in progress, settings.
+- Like any site, the host sees ordinary connection data (IP address, browser headers); when the
+  rating panel opens, the page asks the host whether an account service exists — accounts are
+  closed online today.
 - Credit for the Paris map: IGN, BD TOPO®, Open Licence 2.0, data changed, route adapted.
 
 ---
@@ -137,7 +148,10 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 - L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
   défaut.
-- Les données restent sur l'appareil : progression, parties en cours, réglages. Rien n'est envoyé.
+- Les données du jeu restent sur l'appareil : progression, parties en cours, réglages.
+- Comme tout site, l'hébergeur voit les données de connexion habituelles (adresse IP, en-têtes du
+  navigateur) ; à l'ouverture du panneau de notation, la page lui demande si un service de comptes
+  existe — les comptes sont fermés en ligne aujourd'hui.
 
 ### English
 
@@ -159,7 +173,10 @@ games.sent-tech.ca, the publisher's free games site.
 - By touch, on phone or tablet.
 - The app shows this game alone: no catalogue, and the back button leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
-- Data stays on the device: progress, rounds in progress, settings. Nothing is sent.
+- Game data stays on the device: progress, rounds in progress, settings.
+- Like any site, the host sees ordinary connection data (IP address, browser headers); when the
+  rating panel opens, the page asks the host whether an account service exists — accounts are
+  closed online today.
 
 ---
 

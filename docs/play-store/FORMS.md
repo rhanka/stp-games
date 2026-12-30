@@ -6,33 +6,42 @@ Markers `[TO CONFIRM]` are judgments only the owner can make.
 
 ## Data safety (all three apps)
 
-**Does the app collect or share any user data? — No.**
-
-Facts:
+The facts of the code today, with the accounts closed online. `[TO CONFIRM]` marks what only the
+owner can confirm.
 
 - The app is a Trusted Web Activity: it opens the site through the device's browser and collects
   nothing by itself. The advertising identifier permission (`com.google.android.gms.permission.AD_ID`)
   is removed in the manifest; Android backup is disabled (`allowBackup="false"`);
-  `scripts/android-permissions.mjs` refuses any other permission at build time.
+  `scripts/android-permissions.mjs` reads the manifest of each built bundle and refuses any
+  permission not chosen.
 - All game data — scores, rounds in progress, progress, ratings and their comments, sound, voice,
   language and view settings, parental settings and the parent code — stays in the browser's local
   storage, session storage and offline cache on the device (`stp-games.*` keys, `src/core/storage.ts`).
-  Nothing is transmitted: the content security policy allows connections to the site itself only
+  The site never uploads it: the content security policy allows connections to the site itself only
   (`connect-src 'self'`, `src/pwa/headers.ts`).
-- The only network requests fetch the site's own files and check for a newer version. When a
-  rating panel opens, one same-site GET to `/api/games/v1/me` checks whether an account service is
-  available; it has no body and can carry cookies already present for that address. The site sets
-  no account cookies and keeps the sign-in screens hidden while the service is unavailable
-  (`src/shell/account/client.ts`).
+- Every request goes to the host, games.sent-tech.ca, which receives the usual connection data of
+  any website: the requested address, the IP address, the browser headers. The files requested can
+  show which games and languages the browser loads. `[TO CONFIRM]` what the host and the ingress in
+  front of it log and keep, and for how long — a fact of the platform, not of the code.
+- The requests fetch the site's own files and check for a newer version. When a game's rating panel
+  opens, the page also asks the host whether an account service exists: one same-site GET to
+  `/api/games/v1/me`, with no body, which can carry cookies already present for that address. With
+  the accounts closed online, no account answer comes back, the account panel stays hidden and
+  nothing more is sent; the client would send ratings and comments only to such a service, if one
+  existed (`src/shell/ratings/GameRating.tsx`, `src/shell/account/client.ts`).
+  `[TO CONFIRM]` that no account service answers online today.
 - No analytics, no advertising SDK, no third-party scripts. Spoken instructions use only voices
   that run on the device (`localService === true`, `src/voice/voice.ts`).
 
+**Does the app collect or share any user data? — `[TO CONFIRM]` by the owner.** The app itself
+collects nothing and no game data leaves the device, but the host receives the usual connection
+data of every request, like any website. Whether that counts as collection for the console's form,
+and the exact answer to paste, is the owner's call with the console's wording.
+
 **Does the app contain ads? — No.** (no ad SDK; the ad identifier permission is removed)
 
-**Summary to paste:** « No user data is collected or shared. All game data stays in the browser
-storage of the device and is never transmitted. No ads, no analytics, no account. »
-
-`[TO CONFIRM]` the console's exact wording and any declaration about data stored on the device.
+**Summary to paste:** `[TO CONFIRM]` — written once the owner has confirmed the host's logging and
+the absence of an account service online; the facts above are what it must say.
 
 ## Content rating (questionnaire answers, per app)
 
@@ -41,8 +50,11 @@ Common to the three apps:
 - **Ads:** No. **In-app purchases:** No. **Price:** free.
 - **Users interact with each other / user-generated content shared with others:** No. Fact: the
   rating panel lets a player write a plain-text comment (500 characters at most) that is stored
-  only in the device's local storage and never transmitted or shown to anyone else
-  (`src/shell/ratings/`). There is no chat, no account, no leaderboard, no sharing.
+  only in the device's local storage; with the accounts closed online, it is never transmitted or
+  shown to anyone else (`src/shell/ratings/`). When the panel opens, the page asks the host whether
+  an account service exists (one same-site GET, no body); the client would share ratings and
+  comments only with such a service. There is no chat, no leaderboard, no sharing.
+  `[TO CONFIRM]` that no account service answers online today.
 - **Location, contacts, calendar, photos, microphone, camera:** not used. Fact: no such permission
   in the manifest; the permissions check refuses anything not chosen.
 - **Declared target age:** 13+ (owner's decision, 26 Dec). The site's own age bands are wider and
