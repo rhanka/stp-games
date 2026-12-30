@@ -93,7 +93,7 @@ function covers([w, n, e, s]: Bounds, point: Point | undefined, margin: number) 
 }
 
 export interface TileSource {
-  get(address: Address, signal?: AbortSignal): Promise<Tile>;
+  get(address: Address, signal?: AbortSignal): Promise<unknown>;
 }
 
 /** Keep a bounded cache of validated tiles even after meshes have been dropped. */
@@ -170,8 +170,8 @@ export class TileStream {
       if (!reserved.has(entry) && approachDistance > reach + PRELOAD * 2) {
         entry.tile = undefined;
         entry.base = undefined;
-      }
-      if (!reserved.has(entry) && entry.distance > near + 65) entry.detail = undefined;
+        entry.detail = undefined;
+      } else if (!reserved.has(entry) && entry.distance > near + 65) entry.detail = undefined;
     }
     const wanted = this.entries.filter((entry) => entry.warm).sort((a, b) => a.distance - b.distance);
     const visible = wanted.filter(({ visible }) => visible);
@@ -228,7 +228,7 @@ export class TileStream {
       const keep = entry === underKart ? kart : undefined;
       const next = entry === inFront ? front : undefined;
       const streets = partsOf((detail || entry.base).streets, keep, next);
-      const fixtures = fixturesOf(streetOnly ? entry.base : detail || entry.base);
+      const fixtures = fixturesOf(streetOnly || !detail || detail.streetOnly ? entry.base : detail);
       const buildings = partsOf(entry.base.buildings);
       const opera = entry.base.opera ? partsOf([entry.base.opera]) : [];
       return [{ entry, keep, next, streets, fixtures, buildings, opera, parts: [...streets, ...fixtures, ...buildings, ...opera] }];
@@ -360,8 +360,9 @@ export class TileStream {
         onAbort = () => reject(request.signal.reason);
         request.signal.addEventListener('abort', onAbort, { once: true });
       });
-      const tile = await Promise.race([aborted, this.source.get(entry.address, request.signal)]);
+      const payload = await Promise.race([aborted, this.source.get(entry.address, request.signal)]);
       request.signal.throwIfAborted();
+      const tile = readTile(payload, entry.address);
       if (!entry.bounds) {
         const [w, n, e, s] = entry.ground;
         entry.bounds = boundsOf([[w, n], [e, s], ...tile.buildings.flatMap(({ rings }) => rings[0].map((p) => toWorld(tile, p)))]);

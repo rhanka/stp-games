@@ -94,8 +94,13 @@ function crossing(value: unknown): value is Crossing {
     Math.hypot(...value[1]) > 0 && Math.hypot(...value[1]) <= 2 && finite(value[2]) && value[2] > 0 && value[2] <= 200;
 }
 
-/** One reader for plain files and a later PMTiles range source. */
+// Sources can cache the readonly result. The stream still checks its address without rescanning geometry.
+const validated = new WeakMap<object, string>();
+
+/** One reader for plain files and packed tile sources. */
 export function readTile(payload: unknown, expected: Address): Tile {
+  const key = tileKey(expected);
+  if (record(payload) && validated.get(payload) === key) return payload as unknown as Tile;
   const header = tileHeader(expected);
   if (!record(payload) || payload.v !== TILE_VERSION || !Array.isArray(payload.xyz) ||
     payload.xyz.length !== 3 || expected.some((value, i) => value !== (payload.xyz as unknown[])[i]) ||
@@ -105,12 +110,14 @@ export function readTile(payload: unknown, expected: Address): Tile {
     !list(payload.buildings, 1024) || !payload.buildings.every(building) ||
     !list(payload.roads, 1024) || !payload.roads.every(road) ||
     !list(payload.crossings, 1024) || !payload.crossings.every(crossing) ||
-    !list(payload.cover, 1024) || !payload.cover.every(covering)) throw new Error('Invalid city tile ' + tileKey(expected));
+    !list(payload.cover, 1024) || !payload.cover.every(covering)) throw new Error('Invalid city tile ' + key);
 
   const vertices = [...payload.buildings, ...payload.cover].reduce((sum, { rings }) =>
     sum + rings.reduce((count, ring) => count + ring.length, 0), 0) +
     payload.roads.reduce((sum, { points }) => sum + points.length, 0);
-  if (vertices > 24_000) throw new Error('Too many vertices in city tile ' + tileKey(expected));
+  if (vertices > 24_000) throw new Error('Too many vertices in city tile ' + key);
 
-  return { ...header, buildings: payload.buildings, roads: payload.roads, crossings: payload.crossings, cover: payload.cover };
+  const tile = { ...header, buildings: payload.buildings, roads: payload.roads, crossings: payload.crossings, cover: payload.cover };
+  validated.set(tile, key);
+  return tile;
 }

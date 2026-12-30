@@ -36,6 +36,8 @@ describe('city streaming', () => {
       .mockResolvedValueOnce(new Response(fixture(retry)));
     const source = new PlainTileSource(new URL('https://example.invalid/paris/'), request);
     const original = await source.get(origin);
+    expect(readTile(original, origin)).toBe(original);
+    expect(() => readTile(original, retry)).toThrow('Invalid city tile');
     await expect(source.get(retry)).rejects.toThrow('503');
     await expect(source.get(retry)).resolves.toEqual(parsed(retry));
     request.mockRejectedValue(new Error('offline'));
@@ -178,6 +180,24 @@ it('releases a synchronous failure and aborts live requests on disposal', async 
   await Promise.resolve();
 });
 
+it('rejects invalid tiles from a custom source before any bake and accepts a valid retry', async () => {
+  const get = vi.fn().mockResolvedValueOnce({ ...parsed(origin), v: 2 }).mockResolvedValueOnce(parsed(origin));
+  const stream = new TileStream({ get }, [origin]);
+  const update = () => stream.update(eyeAt(origin), 'low', TODAY);
+  try {
+    update();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(update()).toMatchObject({ failures: 1, lastFailure: 'Error: Invalid city tile ' + tileKey(origin), models: [] });
+    expect(stream.bakes).toHaveLength(0);
+    stream.retryNow();
+    update();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(update().ready).toBe(true);
+  } finally {
+    stream.dispose();
+  }
+});
+
 it('evicts the least recently used parsed tile from a full cache', async () => {
   const addresses: Address[] = [origin, [17, 66384, 45083], [17, 66384, 45082]];
   const request = vi.fn<typeof fetch>();
@@ -227,9 +247,46 @@ it('keeps street detail across focus jumps and skips unreserved low-quality fron
     const far = stream.update({ ...eye, x: eye.x + 1000 }, 'low', TODAY, undefined, [eye.x, eye.z], [eye.x, eye.z]);
     expect(far.ready).toBe(true);
     expect(far.nearStreet).toBe(tileKey(origin));
+    expect(stream.memory().meshBytes).toBeGreaterThan(0);
+    expect(stream.update({ ...eye, x: eye.x + 1000 }, 'low', TODAY).models).toEqual([]);
+    expect(stream.memory()).toEqual({ active: 0, meshBytes: 0 });
   } finally {
     frontage.mockRestore();
     stream.dispose();
+  }
+});
+
+it.each(['medium', 'high'] as const)('keeps base fixtures while upgrading a reserved tile to %s', async (quality) => {
+  const other: Address = [17, 66384, 45083];
+  const eye = eyeAt(origin), ahead = eyeAt(other);
+  const triangle = new Mason();
+  triangle.face([1, 1, 1], [0, 1, 0], [eye.x, 0, eye.z], [eye.x + 1, 0, eye.z + 1], [eye.x + 1, 0, eye.z]);
+  const model = triangle.model(), empty = new Mason().model();
+  const roads = vi.spyOn(mesh, 'streetModel').mockReturnValue(model);
+  const frontage = vi.spyOn(mesh, 'frontageModels').mockImplementation((_, __, detail) =>
+    ({ fixtures: detail === 0 ? model : empty, buildings: empty, opera: empty }));
+  let releaseOther!: () => void;
+  const stream = new TileStream({ get: (address) => address === origin ? Promise.resolve(parsed(origin)) :
+    new Promise((resolve) => { releaseOther = () => resolve(parsed(other)); }) }, [origin, other]);
+  const update = (level: 'low' | typeof quality) =>
+    stream.update(eye, level, TODAY, undefined, [eye.x, eye.z], [ahead.x, ahead.z]);
+  const indexCount = (view: ReturnType<typeof update>) => view.models.find(({ key }) => key === tileKey(origin))?.model.indices.length;
+  try {
+    update('low');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    update('low');
+    const low = update('low');
+    expect(low.nearStreet).toBe(tileKey(origin));
+    expect(indexCount(low)).toBe(6);
+    releaseOther();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const upgrading = update(quality);
+    expect(upgrading.ready).toBe(false);
+    expect(indexCount(upgrading)).toBe(6);
+  } finally {
+    stream.dispose();
+    roads.mockRestore();
+    frontage.mockRestore();
   }
 });
 

@@ -72,6 +72,7 @@ describe('Paris Grand Loop', () => {
     expect(worstCentre).toBeLessThan(1e-8);
     expect(worstEdge).toBeLessThanOrEqual(0.00500001);
     const tiles = await Promise.all(addresses.map((address) => source.get(address)));
+    for (const tile of tiles) expect(readTile(tile, tile.xyz)).toBe(tile);
     expect(tiles.some(({ buildings }) => buildings.some(({ monument }) => monument))).toBe(true);
     expect(tiles.some(({ xyz }) => xyz[1] > 66387)).toBe(true);
   });

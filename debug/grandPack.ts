@@ -2,7 +2,7 @@ import scenery from './city-data/paris-corridor.json';
 import { metresAt, PILOT_ORIGIN, tileBounds, type Address, type Point } from '../src/cities/tiles/grid';
 import type { Closure, RoadMetre } from '../src/cities/tiles/grandRoad';
 import type { TileSource } from '../src/cities/tiles/stream';
-import { tileHeader, tileKey, type Building, type Cover, type Crossing, type Road } from '../src/cities/tiles/tile';
+import { readTile, tileHeader, tileKey, type Building, type Cover, type Crossing, type Road } from '../src/cities/tiles/tile';
 
 function deltas(base64: string) {
   const bytes = atob(base64);
@@ -86,8 +86,8 @@ export function openGrandPack() {
   if (!edges.done) throw new Error('Paris corridor edge count differs from the centreline');
 
   const tiles = new Map(pack.tiles.map((tile) => [tileKey(tile[0]), tile]));
-  const source: TileSource = {
-    async get(address) {
+  const source = {
+    async get(address: Address) {
       const row = tiles.get(tileKey(address));
       if (!row) throw new Error('Address outside the Paris corridor');
       const [, buildingIds, roadIds, coverIds, crossings] = row;
@@ -104,8 +104,8 @@ export function openGrandPack() {
         const [id, kind, rings] = pack.cover[index];
         return { id, kind, rings: rings.map((ring) => localLine(ring, tile)) };
       });
-      return { ...tile, buildings, roads, cover, crossings: crossingsOf(crossings) };
+      return readTile({ ...tile, buildings, roads, cover, crossings: crossingsOf(crossings) }, address);
     },
-  };
+  } satisfies TileSource;
   return { metres, closures: pack.closures, streets: new Set(pack.streets), addresses: pack.tiles.map(([address]) => address), source };
 }
