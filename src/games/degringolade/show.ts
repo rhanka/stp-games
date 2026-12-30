@@ -415,8 +415,13 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, 0.34], true);
     }
     if (kart.wet <= 0 && !isWater(track, kart.s, kart.d)) {
-      if (mesh) markRoad(r3, 2.25, 3.05, NIGHT, kart.air ? 0.20 : 0.42);
-      else markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
+      if (mesh) {
+        // Keep a soft contact patch even where the kart is already in a building's shade.
+        r3.push();
+        r3.scale(2.25, 1, 3.05);
+        r3.halo(0, 0.03, 0, 1, [0, 0, 0, kart.air ? 0.35 : 0.72], true);
+        r3.pop();
+      } else markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     }
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
