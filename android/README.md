@@ -28,14 +28,11 @@ confirms them before the first upload.**
   colours, the web relation of the site) into `android/app/generated/<id>/res`, which
   `android/app/build.gradle` wires into one product flavor per game. The folder is not committed.
 
-`scripts/android-store.mjs` makes the store icon 512×512, the adaptive icon foreground at five
-densities and the feature graphic 1024×500 of each app from the game's own box and game pictures
-(the painted `box-<id>.webp` and `part-<id>-*.webp` of `src/shell/theme/pictures`, or the box the
-game draws itself) — the compositions stay for the feature picture only. The phone pictures are
-real captures of the games in play, taken by `scripts/android-shots.mjs` on the runner after the
-site build and the chromium of the tests: six per game in each language, portrait 1080×1920. Both
-run on the runner (the Android workflow); their outputs go to `android/store/<id>/` and into the
-generated resources, neither committed.
+The Android workflow runs `scripts/android-shots.mjs` after the site build and Chromium
+installation. It captures six portrait 1080×1920 pictures of each game in play, in each
+language. With `scripts/android-store.mjs` it also renders the 512×512 icon and five adaptive
+foreground densities from the actual 3D models, and one 1024×500 game scene with the localized
+title for each language. Outputs go to `android/store/<id>/` and the generated resources.
 
 ## `/.well-known/assetlinks.json`
 

@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { upright, VIEW } from '../src/tiles/layout.ts';
 import { join } from 'node:path';
 import { readGames } from './android-games.mjs';
+import { FEATURE, makeStore } from './android-store.mjs';
 
 const root = join(import.meta.dirname, '..');
 const STORE = 'android/store';
@@ -24,6 +25,7 @@ export const LANGUAGES = [['fr', 'fr-FR'], ['en', 'en-GB']];
 const TABLES = ['ile-au-tresor', 'vingt-mille-lieues', 'tour-du-monde', 'odyssee', 'neuf-mondes'];
 
 /** Each frame comes from a new round, with its own table, scenery, view or puzzle. */
+/** @type {Record<string, { options: Record<string, string>, level?: number, win?: boolean }[]>} */
 const SCENES = {
   flipper: [
     ...TABLES.map((table) => ({ options: { table, vue: '3d' } })),
@@ -49,7 +51,9 @@ const SCENES = {
 
 export const SHOTS = 6;
 
-/** The pictures to take for the games of games.json: six per game, in both languages. */
+/** The pictures to take for the games of games.json: six per game, in both languages.
+ * @param {{ id: string }[]} games
+ */
 export function plan(games) {
   return games.flatMap((game) => {
     const scenes = SCENES[game.id];
@@ -67,7 +71,7 @@ export function pngSize(bytes) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-export async function startRound(page, base, id, options) {
+async function startRound(page, base, id, options) {
   await page.goto(`${base}?app=${id}#/jeu/${id}`);
   await page.waitForFunction(() => {
     const button = document.querySelector('form button.g-play');
@@ -75,11 +79,32 @@ export async function startRound(page, base, id, options) {
   }, null, { timeout: 60_000 });
   for (const [name, value] of Object.entries(options)) {
     const radio = page.locator(`input[name="${name}"][value="${value}"]`);
-    if (!(await radio.isChecked())) await page.locator('label').filter({ has: radio }).click();
+    if (!(await radio.isChecked())) {
+      const label = page.locator('label').filter({ has: radio });
+      // A choice can sit under the sticky Play dock until the page is scrolled.
+      await label.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      await label.tap();
+    }
     if (!(await radio.isChecked())) throw new Error(`${id}: could not choose ${name}=${value}`);
   }
   await page.locator('form button.g-play').tap();
   await page.locator('.stage canvas').waitFor({ state: 'visible', timeout: 60_000 });
+}
+
+async function featureScene(browser, base, id, language) {
+  const [, locale] = LANGUAGES.find(([key]) => key === language);
+  const context = await browser.newContext({ viewport: FEATURE, locale, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    const scene = SCENES[id][0];
+    await startRound(page, base, id, scene.options);
+    await page.locator('.stage-solid canvas').waitFor({ state: 'visible', timeout: 30_000 });
+    if (id === 'degringolade') await race(page);
+    else if (id === 'flipper') await flippers(page);
+    return await page.locator('.stage canvas').screenshot({ timeout: 30_000 });
+  } finally {
+    await context.close();
+  }
 }
 
 async function flippers(page) {
@@ -170,7 +195,7 @@ if (process.argv[1] === import.meta.filename) {
       }
     }
     if (!up) throw new Error(`the preview of the built site does not answer on ${base}`);
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     try {
       const previous = new Map();
       for (const shot of plan(games)) {
@@ -179,6 +204,7 @@ if (process.argv[1] === import.meta.filename) {
         if (previous.get(key)?.equals(bytes)) throw new Error(`${shot.file}: same picture as the previous capture`);
         previous.set(key, bytes);
       }
+      await makeStore(browser, games, (id, language) => featureScene(browser, base, id, language));
     } finally {
       await browser.close();
     }

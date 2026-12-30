@@ -31,13 +31,12 @@ jobs:
         run: npm ci --prefix android/tools --ignore-scripts
       - name: Install the pinned Gradle
         run: bash scripts/deploy/install-tools.sh "$RUNNER_TEMP/tools" gradle
-      - name: Check the data file, make the resources and the store pictures
+      - name: Check the data file and make the resources
         run: |
           set -euo pipefail
           node scripts/android-games.mjs check
           node scripts/android-games.mjs res
-          SHARP_FROM=android/tools node scripts/android-store.mjs
-      - name: Build the site and take the pictures of the games in play
+      - name: Build the site and render the store artwork in Chromium
         run: |
           set -euo pipefail
           npm run build

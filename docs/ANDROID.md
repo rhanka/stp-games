@@ -28,12 +28,14 @@ table, circuit or level opened once is downloaded then and kept on the device.
 
 ## Store pictures
 
-`scripts/android-store.mjs` makes the store icon 512×512, the adaptive icon foreground at five
-densities and the feature graphic 1024×500 from the games' own pictures, on the runner (the Android
-workflow, artifact `android-store-pictures`) — the compositions stay for the feature picture only.
-The phone pictures are real captures of the games in play by `scripts/android-shots.mjs`, after the
-site build and the chromium of the tests: six per game in each language, portrait 1080×1920. The
-texts of each store page, in both languages, are in `docs/play-store/STORE.md`.
+The Android workflow renders the artwork in Chromium and publishes it in the
+`android-store-pictures` artifact. The 512×512 icon and adaptive foreground use close-ups of the
+3D flipper and ball, kart in profile, or red boat. The boat icon uses the model drawn in the game,
+so changes to that model carry through on the next run. Each 1024×500 feature uses a single
+wide play scene and its title in the site's Caprasimo typeface, with one graphic per language.
+The six 1080×1920 phone pictures in each language cover different tables, tracks or harbour
+puzzles. The harbour set includes the same hard board in 3D and 2D and a solved board.
+The store texts are in `docs/play-store/STORE.md`.
 
 ## `/.well-known/assetlinks.json`
 
@@ -58,8 +60,7 @@ are in `docs/play-store/FORMS.md`.
 
 ## Known limits
 
-- The sharp execution of `scripts/android-store.mjs`, the captures of `scripts/android-shots.mjs`
-  and the Gradle build run on the runner only; they were not run on the machine that wrote them.
+- The Android workflow runs the Chromium captures, artwork rendering and Gradle builds.
 - The rest of the shell is at 29869 of its 30000 byte budget and `quatre-cases-libres` at 39990 of
   40000 after the single-game mode: the next change to shared shell code must watch the budgets
   (`src/pwa/packs.ts`).

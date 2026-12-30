@@ -12,7 +12,7 @@ const bodies = [plate(hull(2), 0.18, 0.035), plate(hull(3), 0.18, 0.035)];
 const sail = plate([[0,0],[0.69,0],[0,0.55]], 0.025, 0.005);
 const flag = plate([[0,0],[-0.43,0.1],[0,0.2]], 0.02, 0.003);
 
-function vessel(r: Renderer3D, p: Pose, time: number) {
+export function vessel(r: Renderer3D, p: Pose, time: number) {
   const { length, hero, paint, selected, wake, ring } = p;
   r.push();
   r.translate(p.x, 0, p.y);
