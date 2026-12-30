@@ -300,8 +300,8 @@ const module: GameModule = {
     learning: TEXTS.learning,
     rules: [...TEXTS.rules],
     credits: [
-      { text: 'Musiques du flipper / Pinball music · CC BY-NC 4.0', href: 'https://creativecommons.org/licenses/by-nc/4.0/' },
-      { text: 'Versilian Studios, Karoryfer, FreePats et autres / and others · CC0 1.0', href: './music/CREDITS.md' },
+      { text: TEXTS.credits.music, href: 'https://creativecommons.org/licenses/by-nc/4.0/' },
+      { text: TEXTS.credits.instruments, href: './music/CREDITS.md' },
     ],
     players: 1,
     view: VIEW,
