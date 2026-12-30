@@ -11,7 +11,6 @@ const trianglesOf = ({ vertices, indices, size, centre }: Mesh) => Array.from({ 
     const at = indices[3 * i + j] * VERTEX_FLOATS;
     return [0, 1, 2].map((axis) => vertices[at + axis] * size[axis] + centre[axis]) as Point;
   }));
-const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: Point, b: Point): Point => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** Volume of a closed mesh whose triangles face out: positive when they do. */

@@ -1,12 +1,16 @@
 import { expect, it } from 'vitest';
-import { testTheme } from '../../core/testing';
+import { createRecordingRenderer, darkTestTheme, testTheme } from '../../core/testing';
 import { bake } from '../../gl3d/bake';
 import { Pen } from '../../gl3d/loft';
-import { Scene, trianglesOf } from '../../gl3d/scene';
+import { Scene } from '../../gl3d/scene';
+import { VESSELS } from './boat-looks';
+import { vesselModel } from './boats';
+import { fleet, neighbours } from './fleet';
+import { REFERENCE_LEVELS } from './reference-levels';
 import { harbourView } from './view3d';
 import { loftSections, symmetric } from '../../gl3d/sections';
 import { lathe } from '../../gl3d/shapes';
-import { solidEye } from '../../tiles/eye';
+import { flatEye, solidEye } from '../../tiles/eye';
 import { upright } from '../../tiles/layout';
 import { readBoard } from '../../tiles/rules';
 import { DAYS } from './parts/jour';
@@ -80,7 +84,7 @@ it('measures fourteen moving boats before the eleven are built', () => {
   console.log(`A stills: ${a.drawCalls} calls, ${a.triangles} triangles | shadow redraw per moving frame: ${am.calls} calls, ${am.triangles} triangles`);
 
   // B: the boats are plain meshes with an explicit shadow, and the scenery is one fixed still.
-  const plain = frame((r, i) => {
+  const plain = frame((r) => {
     r.shadow(0, 0.004, 0, 1.8, 0.7);
     r.mesh(hull, 0, 0, 0, [0.8, 0.2, 0.2, 1]);
     r.mesh(mast, 0, 0.2, 0, [0.9, 0.9, 0.8, 1]);
@@ -94,22 +98,60 @@ it('measures fourteen moving boats before the eleven are built', () => {
   const bm = movers(plain);
   console.log(`B plain + fixed scenery: ${b.drawCalls} calls, ${b.triangles} triangles | shadow redraw per moving frame: ${bm.calls} calls, ${bm.triangles} triangles`);
 
-  // C: today's drawing, without any model: every solid is redrawn into the maps when anything moves.
-  const today = new Scene({ view: { width: upright.width, height: upright.height }, theme: testTheme, reducedMotion: false });
-  const view = harbourView(h);
-  const shown = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 1 };
-  today.begin(eye.camera!, { whole: true, stage: { min: [-8, -1, -9], max: [8, 2, 7] } });
-  view.draw3d(today, shown, (look) => today.begin(eye.camera!, look));
-  const c = today.stats();
-  let redraw = 0, redrawCalls = 0;
-  for (const batch of today.batches) {
-    if (batch.translucent || batch.shape === 'shadow' || batch.count === 0) continue;
-    redrawCalls++;
-    redraw += (batch.count * trianglesOf(batch).count) / 3;
-  }
-  console.log(`C today: ${c.drawCalls} calls, ${c.triangles} triangles | shadow redraw per moving frame: ${redrawCalls} calls, ${redraw} triangles`);
-
-  // The decision of the conductor: stills cost less than today, so the boats keep their real shadows.
-  expect(am.triangles).toBeLessThan(redraw);
+  // At the handoff, the previous harbour redrew 12,106 triangles of cast shadows on this board.
+  expect(am.triangles).toBeLessThan(12_106);
   expect(h.boats.length).toBeGreaterThanOrEqual(10);
+});
+
+it('chooses distinct hulls for starting neighbours throughout the path and daily boards', () => {
+  for (const level of [...LEVELS, ...DAYS]) {
+    const h = harbour(readBoard(level.split('|')[0]));
+    const types = fleet(h);
+    expect(types).toHaveLength(h.boats.length);
+    expect(types[0]).toBe('hero');
+    expect(types).toEqual(fleet(h));
+    for (let i = 1; i < types.length; i++) {
+      const pool = h.boats[i].length === 2 ? VESSELS.slice(1,7) : VESSELS.slice(7);
+      expect(pool).toContain(types[i]);
+      for (let j = 0; j < i; j++) {
+        if (neighbours(h,i,j)) expect(types[i]).not.toBe(types[j]);
+      }
+    }
+  }
+});
+
+it('measures the production models and five reference harbours', () => {
+  for (const type of VESSELS) {
+    const scene = new Scene({ view: upright, theme: testTheme, reducedMotion: true });
+    scene.begin(eye.camera!);
+    scene.push();
+    vesselModel(type).draw3d(scene);
+    scene.pop();
+    const { drawCalls, triangles } = scene.stats();
+    const plan = createRecordingRenderer(upright);
+    vesselModel(type).draw2d(plan, 180, 180, 43, false);
+    console.log(`${type}: ${triangles} tris, ${drawCalls} calls, plan ${plan.calls.length} shapes`);
+    expect(drawCalls).toBe(1);
+  }
+  for (const n of REFERENCE_LEVELS) {
+    const h = harbour(readBoard(LEVELS[n-1].split('|')[0]));
+    const view = harbourView(h);
+    const eye = solidEye(upright,h.board.width,h.board.height,view);
+    const s = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 1 };
+    for (const [name, theme] of [['day',testTheme],['night',darkTestTheme]] as const) {
+      const plan = createRecordingRenderer(upright);
+      const { grid } = flatEye(upright,h.board.width,h.board.height,view);
+      view.draw2d({ ...plan, theme },s,grid);
+      console.log(`level ${n} ${name}/2d: ${plan.calls.length} shapes`);
+      for (const level of ['high','medium','low','plain'] as const) {
+        const scene = new Scene({ view: upright, theme, reducedMotion: false, level });
+        view.draw3d(scene,s,look => scene.begin(eye.camera!,look));
+        const { drawCalls, triangles } = scene.stats();
+        const shadow = movers(scene);
+        console.log(`level ${n} (${h.boats.length} boats), ${name}/${level}: ${triangles} tris, ${drawCalls} calls, shadow ${shadow.triangles}/${shadow.calls}`);
+        expect(drawCalls).toBeLessThanOrEqual(25);
+        expect(triangles).toBeLessThanOrEqual(12_000);
+      }
+    }
+  }
 });

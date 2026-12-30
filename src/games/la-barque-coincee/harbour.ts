@@ -21,7 +21,7 @@ function beacon(r: Renderer3D, x: number, z: number, high: number, light: number
 function jetty(r: Renderer3D) {
   r.push();
   r.material('wood');
-  for (let i = -5; i <= 5; i++) r.box(0, 0.04, i * 0.24, 1.2, 0.13, 0.225, i % 2 ? C.deck : C.wood, 0.014);
+  for (let i = -5; i <= 5; i++) r.box(0, 0.04, i * 0.24, 1.2, 0.13, 0.225, i % 2 ? C.deck : C.wood);
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) r.cylinder(side * 0.51, 0.08, end * 1.14, 0.095, 0.53, C.wood);
     r.box(side * 0.42, 0.54, -0.6, 0.06, 0.93, 0.06, C.ink, 0);

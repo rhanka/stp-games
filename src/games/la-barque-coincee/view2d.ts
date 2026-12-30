@@ -1,25 +1,18 @@
 import { hex, withAlpha } from '../../gl/color';
 import type { Color, Renderer } from '../../gl/types';
-import type { Point2 } from '../../gl3d/shapes';
 import type { Shown } from '../../tiles/game';
 import type { Grid, Room } from '../../tiles/layout';
 import { BEYOND, ease, hash } from '../../tiles/numbers';
-import { vesselModel } from './boats';
+import type { BoatModel } from './boat-model';
 import type { Harbour } from './rules';
 
 export const C = {
   sea: hex(0x207f98), night: hex(0x133653), pool: hex(0x49b9ca), deep: hex(0x21849b),
   ink: hex(0x102236), foam: hex(0xd6fffa), sail: hex(0xfff9dd), red: hex(0xe33925),
   gold: hex(0xffcf49), wood: hex(0x975431), deck: hex(0xefaf66), rock: hex(0x374556),
-  stone: [hex(0xb7aba0), hex(0xd5c8af)], paint: [hex(0x13695f), hex(0x374a88), hex(0x863d5a)],
+  stone: [hex(0xb7aba0), hex(0xd5c8af)],
 };
 export const rim = 0.32;
-export function hull(length: number): Point2[] {
-  const a = length / 2 - 0.06;
-  return [[-a,-0.24],[-a+0.16,-0.37],[a-0.48,-0.37],[a-0.2,-0.24],[a,0],
-    [a-0.2,0.24],[a-0.48,0.37],[-a+0.16,0.37],[-a,0.24]];
-}
-
 export function poses(h: Harbour, s: Shown, still: boolean) {
   const held = h.at(s.to, s.pull?.cell ?? s.chosen);
   const bump = s.bump && !still ? Math.max(0, 1 - (s.time - s.bump.time) / 0.28) : 0;
@@ -36,8 +29,7 @@ export function poses(h: Harbour, s: Shown, still: boolean) {
     const ring = bumped === i ? bump : 0;
     return {
       x: vertical ? lane + 0.5 : at, y: vertical ? at : lane + 0.5,
-      length, vertical, hero, wake, ring, selected: i === held && s.joy < 0,
-      paint: hero ? C.red : C.paint[i % 3],
+      length, vertical, wake, ring, selected: i === held && s.joy < 0,
     };
   });
 }
@@ -71,33 +63,15 @@ export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null) {
   } else for (const x of [34, r.width - 34]) buoy(r, x, 22, 18, true);
 }
 
-function boat(r: Renderer, p: Pose, x: number, y: number, k: number) {
+function boat(r: Renderer, model: BoatModel, p: Pose, x: number, y: number, k: number) {
   const at = (u: number, v: number) => p.vertical ? [x-v*k,y+u*k] as const : [x+u*k,y+v*k] as const;
   const line = (a: number,b: number,c: number,d: number,w: number,color: Color) => r.line(...at(a,b), ...at(c,d), k*w, color);
-  const shell = (scale: number, color: Color) => r.poly(hull(p.length).flatMap(([a,b]) => at(a*scale,b*scale)), color);
   if (p.wake) for (const side of [-1,1]) line(-p.wake*(p.length/2-0.3),0,-p.wake*(p.length/2+0.25),side*0.44,0.04,C.foam);
   if (p.ring) r.circle(x,y,k*(0.78-p.ring*0.35),withAlpha(C.foam,p.ring),{stroke:2});
-  if (p.hero) {
-    vesselModel('hero').draw2d(r,x,y,k,p.vertical,p.selected);
-    return;
-  }
-  if (p.selected) shell(1.085, C.gold);
-  shell(1,C.ink);
-  shell(0.94,p.paint);
-  shell(0.80,C.deck);
-  if (p.length === 2) {
-    for (const side of [-1,1]) {
-      line(-0.55,side*0.2,0.47,-side*0.19,0.065,C.wood);
-      line(-0.56,side*0.2,-0.38,side*0.14,0.12,C.ink);
-    }
-  } else for (const u of [-0.8,-0.12,0.56]) {
-    line(u,-0.055,u,0.055,0.42,C.wood);
-    line(u-0.13,-0.16,u+0.13,0.16,0.055,C.deck);
-    line(u+0.13,-0.16,u-0.13,0.16,0.055,C.deck);
-  }
+  model.draw2d(r,x,y,k,p.vertical,p.selected);
 }
 
-export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour) {
+export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[]) {
   const { width:w, height:d, tiles } = h.board;
   const gate = h.boats[0].lane;
   const slab = (a:number,b:number,c:number,e:number,color:Color) =>
@@ -123,5 +97,5 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour) {
     r.circle(a,b+side*0.68*k,0.105*k,C.gold);
     r.line(a-0.1*k,b+side*0.18*k,a+0.1*k,b,0.065*k,C.sail);
   }
-  for (const p of poses(h,s,r.reducedMotion)) boat(r,p,x+p.x*k,y+p.y*k,k);
+  poses(h,s,r.reducedMotion).forEach((p,i) => boat(r,models[i],p,x+p.x*k,y+p.y*k,k));
 }

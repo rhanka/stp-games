@@ -11,6 +11,7 @@ const hero: readonly Station[] = [
 function catboat() {
   const b = new BoatModel('hero', hero);
   b.foredeck(0.29);
+  b.star(ivory,0.50,0.246,0.055);
   b.deck(-0.90,-0.63,0.9,s => s[3]+0.005,wood);
   for (const side of [-1,1]) {
     b.spar(varnish,[-0.63,0.224,side*0.20],[-0.29,0.212,side*0.28],0.032);

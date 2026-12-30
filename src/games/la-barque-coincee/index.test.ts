@@ -8,7 +8,6 @@ import { fr } from '../../tiles/texts';
 import game, { rulesOf } from './index';
 import days, { DAYS } from './parts/jour';
 import { LEVELS } from './path';
-import { hull } from './view2d';
 import { harbourView } from './view3d';
 
 function round(vue: string, prepared = LEVELS[0]) {
@@ -82,7 +81,7 @@ it('deals the first daily harbour on day zero and can finish it by hints', () =>
     const hulls = (g: typeof day) => {
       const r = createRecordingRenderer(game.meta.view);
       g.render(r);
-      return r.calls.filter(c => c.method === 'poly' && c.args[0].length === 2 * hull(2).length);
+      return r.calls.filter(c => c.method === 'poly');
     };
     expect(day.chapter!.value.name).toBe(fr.day);
     expect(hulls(day).length).toBeGreaterThan(0);

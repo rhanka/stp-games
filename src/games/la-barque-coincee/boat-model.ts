@@ -72,7 +72,11 @@ export class BoatModel {
     this.mesh(pen, this.paint);
     this.plans.push(poly => outline(poly, stations, this.paint[0]));
     // Open cockpit: the floor sits down inside the sheer and the gunwale follows every station.
-    this.deck(stations[0][0], stations.at(-1)![0], 0.63, () => 0.028, varnish, 0);
+    const boards = new Pen<'surface'>();
+    boards.use('surface');
+    outline(points => boards.face(...points.map(p => [...p])), stations, darkWood, 1, 0.63, 0.028);
+    this.mesh(boards, varnish);
+    this.plans.push(poly => outline(poly, stations, darkWood, 1, 0.82));
     const band = new Pen<'surface'>();
     band.use('surface');
     for (const side of sides) {
@@ -109,15 +113,25 @@ export class BoatModel {
     }));
     this.mesh(pen, finish);
     this.plans.push(poly => outline(poly, stations, finish[0], 1, beam));
+    if (seams === 0) return;
+    const lines = new Pen<'surface'>();
+    lines.use('surface');
+    const seam = mix(finish[0], darkWood, 0.44);
     for (let i = 1; i <= seams; i++) {
-      const z = (2 * i / (seams + 1) - 1) * beam;
-      const seamColor = mix(finish[0], darkWood, 0.42);
-      for (let j = 1; j < stations.length; j++) {
-        const a = stations[j-1], b = stations[j];
-        const start = point(a[0],height(a)+0.01,a[1]*z), end = point(b[0],height(b)+0.01,b[1]*z);
-        this.plans.push(poly => stripPlan(poly, start, end, 0.012, seamColor));
+      const z = (2 * i / (seams + 1) - 1);
+      const edge = stations.map(s => {
+        const y = height(s)+crown*(1-Math.abs(z))+0.002;
+        const centre = s[1]*beam*z;
+        const width = Math.min((1-Math.abs(z))*s[1]*beam, 0.006);
+        return [point(s[0],y,centre-width),point(s[0],y,centre+width)];
+      });
+      patch(lines,[...edge].reverse());
+      for (let j = 1; j < edge.length; j++) {
+        const [a,b] = edge[j-1], [c,d] = edge[j];
+        this.plans.push(poly => poly([a,b,d,c], seam));
       }
     }
+    this.mesh(lines,[seam,finish[1]]);
   }
 
   foredeck(from: number, finish: Finish = wood, seams = 3) {
@@ -155,6 +169,22 @@ export class BoatModel {
       const end = Math.hypot(dx,dz) > 0.001 ? b : point(a[0]+width, b[1], a[2]);
       stripPlan(poly,a,end,width,finish[0]);
     });
+  }
+
+  star(finish: Finish, x: number, y: number, radius: number) {
+    const pen = new Pen<'surface'>();
+    pen.use('surface');
+    const centre = point(x,y,0);
+    const edge = Array.from({length:10}, (_, i) => {
+      const angle = -i*Math.PI/5, r = i % 2 ? radius*0.42 : radius;
+      return point(x+r*Math.cos(angle),y,r*Math.sin(angle));
+    });
+    for (let i = 0; i < edge.length; i++) {
+      const triangle = [centre,edge[i],edge[(i+1)%edge.length]];
+      pen.face(...triangle.map(p => [...p]));
+      this.plans.push(poly => poly(triangle,finish[0]));
+    }
+    this.mesh(pen,finish);
   }
 
   ring(finish: Finish, x: number, y: number, z: number, radius: number, width: number) {
