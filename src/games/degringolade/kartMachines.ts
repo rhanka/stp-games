@@ -121,7 +121,7 @@ function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: numb
 type Part = (r: Renderer3D, p: Motion, body: Color, trim: Color, pilot: PilotId, light: boolean) => void;
 
 const hands: Part = (r, p, body, trim, pilot, light) => {
-  const { action, age, clock, stage, steer, speed, calm } = p;
+  const { action, age, clock, charge, steer, speed, calm } = p;
   for (const side of SIDES) {
     const t = Math.max(0, age - (side > 0 ? 0.055 : 0));
     const fall = action === 'hit' ? stroke(t, [0, 0], [0.2, 1], [0.32, 0.90], [0.70, 0])
@@ -135,7 +135,7 @@ const hands: Part = (r, p, body, trim, pilot, light) => {
     const links = light ? 3 : 5;
     for (let i = 1; i <= links; i++) {
       const u = i / links;
-      const flop = calm ? 0 : Math.sin(clock * 32 - u * 5 + side) * (stage === 3 ? 0.029 : action === 'boost' ? 0.043 : 0);
+      const flop = calm ? 0 : Math.sin(clock * 32 - u * 5 + side) * (action === 'boost' ? 0.043 : 0.029 * smooth(charge - 2));
       const reach = side * (0.34 + 0.42 * u - fall * u * 0.55 - lift * u) +
         steer * u * (side === Math.sign(steer) ? 0.08 : 0.39) + wave * u * (side === 1 ? 0.35 : 1) + (sway + flop) * u;
       const next: Vec3 = [
@@ -152,12 +152,13 @@ const hands: Part = (r, p, body, trim, pilot, light) => {
     r.rotateZ(-side * 0.28 + fall * side);
     r.material('cloth');
     box(r, 0, 0.054, 0, 0.182, 0.13, 0.082, chalk);
-    const closed = stage === 1 || fall > 0.45;
+    const curl = Math.max(0, 1 - Math.abs(charge - 1), smooth((fall - 0.30) / 0.25));
     box(r, -side * 0.107, 0.074, 0, 0.064, 0.078, 0.076, chalk);
     for (let finger = 0; finger < (links === 3 ? 2 : 4); finger++) {
       const low = links === 3;
       const x = (finger - (low ? 0.5 : 1.5)) * (low ? 0.088 : 0.047);
-      box(r, x, closed ? 0.129 : 0.158, closed ? 0.041 : 0, low ? 0.07 : 0.035, closed ? 0.054 : 0.106 - Math.abs(x) * 0.31, 0.065, chalk);
+      box(r, x, mix(0.158, 0.129, curl), 0.041 * curl, low ? 0.07 : 0.035,
+        mix(0.106 - Math.abs(x) * 0.31, 0.054, curl), 0.065, chalk);
     }
     r.pop();
   }
