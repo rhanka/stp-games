@@ -69,7 +69,9 @@ are in `docs/play-store/FORMS.md`.
    permanent once the app is at Google. Note: the brief calls the kart game « Dégringolade », but
    its title in the code is **Gomme brûlée / Burnt Rubber** — confirm which name the store shows.
 2. **Set `CONTACT_EMAIL`** in `src/pwa/privacy.ts`, review both policy pages, deploy the web build,
-   and check that `/privacy.html` and `/confidentialite.html` answer public HTTPS 200.
+   and check that `/privacy.html` and `/confidentialite.html` answer public HTTPS 200. The signing
+   workflow refuses while the address is empty (`node scripts/android-contact.mjs`), and the
+   ordinary site does not change: the links stay hidden until the address is set.
 3. **Create or open the Google Play Console developer account** and register the three packages;
    create the three app listings.
 4. **Enable Play App Signing** for each app and create the upload keystore. Put the keystore

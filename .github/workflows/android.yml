@@ -66,13 +66,24 @@ jobs:
     # Skipped until the owner has created the protected GitHub environment `games-android` with
     # the upload keystore secrets (ANDROID_KEYSTORE, base64; ANDROID_STORE_PASSWORD;
     # ANDROID_KEY_ALIAS; ANDROID_KEY_PASSWORD) and set the variable ANDROID_SIGNING to `enabled`.
-    # Until then the bundles of the build job stay unsigned.
+    # Until then the bundles of the build job stay unsigned. The job also refuses while
+    # CONTACT_EMAIL is empty in src/pwa/privacy.ts: the store listings need the privacy policy
+    # URL, and the pages and their links stay hidden without a contact.
     if: ${{ vars.ANDROID_SIGNING == 'enabled' }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: games-android
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Refuse to sign without a privacy contact
+        run: node scripts/android-contact.mjs
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android-unsigned
