@@ -19,9 +19,12 @@ mark, the router (`src/shell/router.ts`) leads every road but the settings back 
 each change of view (the game, the settings) replaces the history entry instead of adding one, so
 the back button leaves the app rather than returning to the settings; the catalogue links of the
 game page are hidden; the game page keeps a link to the parental settings; the time-up page offers
-no other game and no back link to the game itself. Without the mark the site is unchanged. Offline after the first
-opening, sound and full screen come from the site itself (service worker, WebAudio, standalone
-display); the three games are light, kept offline with the app.
+no other game and no back link to the game itself; a new version is offered on the idle start
+screen, with its button, since the catalogue that usually offers it never shows there. Without the
+mark the site is unchanged. Sound and full screen come from the site itself (WebAudio, standalone
+display). Offline, the store texts say what is true: the three games are light and come with the
+first download of the visit — which can still be running when the first screen shows — and each
+table, circuit or level opened once is downloaded then and kept on the device.
 
 ## Store pictures
 
@@ -85,8 +88,10 @@ are in `docs/play-store/FORMS.md`.
 7. **Fill the three store listings**: the texts of `docs/play-store/STORE.md`, the pictures, the
    privacy policy URL, and the answers of `docs/play-store/FORMS.md` (data safety, content rating).
 8. **Submit to internal testing**, install the Play-signed build, and verify: it opens full screen
-   without the browser bar, straight on its game; it plays offline after the first opening; the
-   back button leaves the app; the parental settings and the privacy policy stay reachable. On a
-   device that has used the site before (so a service worker is already installed), open the app
-   once the store build is newer than the site visit: the update is offered on the game's start
-   screen, and the button applies it. Then promote when satisfied.
+   without the browser bar, straight on its game; the back button leaves the app; the parental
+   settings and the privacy policy stay reachable. For offline: once the first download has
+   finished, close the app, switch to airplane mode, and open it cold — the game plays, and each
+   table, circuit or level opened once before is there too. On a device that has used the site
+   before (so a service worker is already installed), open the app once the store build is newer
+   than the site visit: the update is offered on the game's start screen, and the button applies
+   it. Then promote when satisfied.

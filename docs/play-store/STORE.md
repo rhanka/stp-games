@@ -17,7 +17,7 @@ Android workflow): `icon-512.png`, `feature-1024x500.png`, `phone-1.png`, `phone
 
 **Titre (30 max — 21) :** Flipper des histoires
 
-**Description courte (80 max — 78) :** Un flipper qui raconte des histoires, gratuit, sans pub ni compte, hors ligne.
+**Description courte (80 max — 66) :** Un flipper qui raconte des histoires, gratuit, sans pub ni compte.
 
 **Description longue :**
 
@@ -28,7 +28,8 @@ Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouv
 games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 - Cinq tables et leurs histoires, en français et en anglais.
-- Jouable hors connexion après la première ouverture.
+- Se joue hors connexion une fois le premier téléchargement terminé ; chaque table ouverte une fois
+  est ensuite gardée sur l’appareil.
 - Au doigt, sur téléphone ou tablette.
 - L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
@@ -39,7 +40,7 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 **Title (30 max — 17) :** Storybook Pinball
 
-**Short description (80 max — 75) :** A pinball that tells stories, free, no ads or account, offline once loaded.
+**Short description (80 max — 54) :** A pinball that tells stories, free, no ads or account.
 
 **Long description :**
 
@@ -50,7 +51,8 @@ Free, with no ads, no in-app purchases and no account. The app opens this game o
 games.sent-tech.ca, the publisher's free games site.
 
 - Five tables and their stories, in French and in English.
-- Playable offline after the first opening.
+- Playable offline once the first download has finished; each table opened once is then kept on the
+  device.
 - By touch, on phone or tablet.
 - The app shows this game alone: no catalogue, and the back button leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
@@ -64,7 +66,7 @@ games.sent-tech.ca, the publisher's free games site.
 
 **Titre (30 max — 12) :** Gomme brûlée
 
-**Description courte (80 max — 75) :** Quatre circuits de kart à glisser, gratuit, sans pub ni compte, hors ligne.
+**Description courte (80 max — 63) :** Quatre circuits de kart à glisser, gratuit, sans pub ni compte.
 
 **Description longue :**
 
@@ -75,7 +77,8 @@ Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouv
 games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 - Quatre circuits et plusieurs pilotes et bolides, en français et en anglais.
-- Jouable hors connexion après la première ouverture.
+- Se joue hors connexion une fois le premier téléchargement terminé ; chaque circuit ouvert une fois
+  est ensuite gardé sur l’appareil.
 - Au doigt (un ou deux pouces) ou au clavier.
 - L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
@@ -89,7 +92,7 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 **Title (30 max — 12) :** Burnt Rubber
 
-**Short description (80 max — 72) :** Four kart tracks to drift, free, no ads or account, offline once loaded.
+**Short description (80 max — 51) :** Four kart tracks to drift, free, no ads or account.
 
 **Long description :**
 
@@ -100,7 +103,8 @@ Free, with no ads, no in-app purchases and no account. The app opens this game o
 games.sent-tech.ca, the publisher's free games site.
 
 - Four tracks, several drivers and karts, in French and in English.
-- Playable offline after the first opening.
+- Playable offline once the first download has finished; each track opened once is then kept on the
+  device.
 - By touch (one or two thumbs) or by keyboard.
 - The app shows this game alone: no catalogue, and the back button leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
@@ -115,7 +119,7 @@ games.sent-tech.ca, the publisher's free games site.
 
 **Titre (30 max — 17) :** La barque coincée
 
-**Description courte (80 max — 75) :** Un puzzle de bateaux dans le port, gratuit, sans pub ni compte, hors ligne.
+**Description courte (80 max — 63) :** Un puzzle de bateaux dans le port, gratuit, sans pub ni compte.
 
 **Description longue :**
 
@@ -127,7 +131,8 @@ Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouv
 games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 - Des niveaux qui apprennent à prévoir, en français et en anglais.
-- Jouable hors connexion après la première ouverture.
+- Se joue hors connexion une fois le premier téléchargement terminé ; les niveaux déjà ouverts sont
+  ensuite gardés sur l’appareil.
 - Au doigt, sur téléphone ou tablette.
 - L'application ne montre que ce jeu : pas de catalogue, et le bouton retour quitte l'application.
 - Les réglages des parents (mode éducatif, limites de temps) restent accessibles, désactivés par
@@ -138,7 +143,7 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 **Title (30 max — 14) :** The Stuck Boat
 
-**Short description (80 max — 68) :** A harbour boat puzzle, free, no ads or account, offline once loaded.
+**Short description (80 max — 47) :** A harbour boat puzzle, free, no ads or account.
 
 **Long description :**
 
@@ -149,7 +154,8 @@ Free, with no ads, no in-app purchases and no account. The app opens this game o
 games.sent-tech.ca, the publisher's free games site.
 
 - Levels that teach planning, in French and in English.
-- Playable offline after the first opening.
+- Playable offline once the first download has finished; the levels already opened are then kept on
+  the device.
 - By touch, on phone or tablet.
 - The app shows this game alone: no catalogue, and the back button leaves the app.
 - Parent settings (learning mode, time limits) stay reachable, off by default.
