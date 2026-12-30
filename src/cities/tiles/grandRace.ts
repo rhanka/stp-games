@@ -59,7 +59,7 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
   // Back-propagate the corner speeds with room for the game’s gradual off-throttle deceleration.
   const limit = track.bend.map((bend) => {
     const turn = Math.abs(bend);
-    return Math.min(52, (turn > 0.054 ? 1.42 : 1.53) / Math.max(0.001, turn));
+    return Math.min(52, (turn > 0.054 ? 1.27 : 1.53) / Math.max(0.001, turn));
   });
   for (let i = 2 * track.length - 1; i >= 0; i--) {
     const here = i % track.length, next = (i + 1) % track.length;
@@ -74,8 +74,8 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
     const speed = Math.max(8, kart.vs), look = speed * 0.17;
     const upcoming = read(track.bend, s + look);
     const lane = seat % 2 ? 1 : -1;
-    const edge = (side: number) =>
-      Math.min(edgeAt(track, s, side), edgeAt(track, s + look, side), edgeAt(track, s + speed * 0.36, side), edgeAt(track, s + speed * 0.55, side));
+    const edge = (side: number) => Math.min(edgeAt(track, s, side), edgeAt(track, s + look, side),
+      edgeAt(track, s + speed * 0.36, side), edgeAt(track, s + speed * 0.55, side), edgeAt(track, s + speed * 0.72, side) + 0.65);
     // Start moving towards the open side before the pinch. An extra margin
     // keeps a lane change clear of the rough kerb even while the kart slides.
     const low = -edge(-1) + 2 + clamp(-vd * 0.18, 0, 0.75);
@@ -83,8 +83,11 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
     // Fan out on boulevards and tuck in when the narrower road requires it.
     const tight = Math.abs(upcoming) > 0.042;
     const spacing = Math.min(tight ? 1.65 : 1.95, Math.max(0, (high - low) / 2 - 0.2));
-    const inside = clamp(upcoming * 22, -1.2, 1.2);
-    const middle = clamp(read(line, s + look) * 0.24 + inside, low + spacing, high - spacing);
+    // An inside line saves distance through gentle bends. Leave room to turn
+    // through the tightest arcs, where the inside radius is too small for the kart.
+    const tightness = clamp((Math.abs(upcoming) - 0.043) / 0.02, 0, 1);
+    const bendOffset = clamp(upcoming * 22, -1.2, 1.2) * (1 - 1.65 * tightness);
+    const middle = clamp(read(line, s + look) * 0.24 + bendOffset, low + spacing, high - spacing);
     const keepIn = (d: number) => clamp(d, low + 0.15, high - 0.15);
     const me = race.karts[GRAND_PLAYER];
     const cameraLane = me.d - clamp(me.vd * 0.16, -1, 1);
@@ -113,7 +116,7 @@ export function grandDrivers(track: Track, line: Float64Array, seed: number, dif
       }
     }
     const cruising = (difficulty === 'easy' ? 0.91 : 0.968) + ((seed * 29 + seat * 17) % 31) / 1500;
-    const target = Math.min(top * cruising, read(limit, s + speed * 0.33), follow);
+    const target = Math.min(top * cruising, read(limit, s + speed * 0.51), follow);
     const bend = read(track.bend, s);
     const sideways = clamp((wanted - d) * 2.35, -8, 8);
     const curve = upcoming / Math.max(0.50, 1 - upcoming * d) + (sideways - vd) * 5.6 / speed ** 2;

@@ -345,9 +345,12 @@ function walls(race: Race, track: Track, seat: number): void {
   const into = kart.vd * side;
   if (into <= 0) return;
   const speed = Math.sqrt(kart.vs * kart.vs + kart.vd * kart.vd) || 1;
+  const surveyedKerb = DEBUG_CITY_RACE && track.edges;
   kart.vd = -side * Math.min(5, 1 + into * 0.35);
-  kart.vs *= 1 - Math.min(0.4, 0.75 * (into / speed));
-  kart.curve = 0;
+  kart.vs *= 1 - (surveyedKerb ? Math.min(0.28, 0.38 * (into / speed)) : Math.min(0.4, 0.75 * (into / speed)));
+  // Along a surveyed kerb, keep the steering that is already turning the kart
+  // back onto the street. Resetting it during the slide causes a second impact.
+  if (!surveyedKerb || kart.curve * side > 0) kart.curve = 0;
   if (into < 3) return;
   if (kart.wall === 0) note(race, 'wall', seat, undefined, into);
   kart.wall = 0.35;
