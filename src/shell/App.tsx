@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { language } from '../core/i18n';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
+import { CONTACT_EMAIL, privacyPages } from '../pwa/privacy';
 import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
 import { AgeChoice } from './catalogue/AgeChoice';
@@ -27,7 +29,7 @@ import { Reload } from './loading/Progress';
 import { texts as loadingTexts } from './loading/texts';
 import { loadParents, parents } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
-import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
+import { gameHref, homeHref, parentsHref, route, searchHref } from './router';
 import { texts as startTexts } from './startTexts';
 import { Icon } from './theme/Icon';
 
@@ -135,6 +137,8 @@ function showEducational() {
 }
 
 function Catalogue({ games, outline, version }: AppProps) {
+  // The privacy pages are linked once they can give a contact: src/pwa/privacy.ts.
+  const privacy = CONTACT_EMAIL.trim() ? privacyPages[language] : null;
   return (
     <main class="g-theme g-home">
       {/* On a phone held flat, the featured game stays on the screen inside this box, as high as the first shelf. */}
@@ -145,6 +149,7 @@ function Catalogue({ games, outline, version }: AppProps) {
         {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}
         <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
         <p>{texts.lead}</p>
+        {privacy && <p><a href={`./${privacy.file}`}>{privacy.label}</a></p>}
         <p class="version">{versionLine(version)}</p>
       </div>
     </main>
@@ -160,7 +165,7 @@ function Parents({ games }: Pick<AppProps, 'games'>) {
   return <Awaited load={loadParents}><Back /></Awaited>;
 }
 
-const Back = () => <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>;
+const Back = () => <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>;
 
 export function App({ games, outline = null, version }: AppProps) {
   const current = route.value;
@@ -176,7 +181,7 @@ export function App({ games, outline = null, version }: AppProps) {
   return (
     <main class="page">
       <h1>{pageTexts.unknown}</h1>
-      <p><a href={catalogueHref}>{pageTexts.showAll}</a></p>
+      <p><a href={homeHref()}>{pageTexts.showAll}</a></p>
     </main>
   );
 }

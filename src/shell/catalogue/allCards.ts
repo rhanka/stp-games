@@ -1,6 +1,7 @@
 // Asks for the cards of all the games, in the language of the page. src/start.ts reads this file before the page.
 import { language } from '../../core/i18n';
 import { hasStoredChoices } from '../../core/storage';
+import { solo } from '../solo';
 import type { GameCard } from './card';
 
 const files = { fr: () => import('virtual:cards-fr'), en: () => import('virtual:cards-en') };
@@ -18,9 +19,10 @@ export function fetchCards(): Promise<readonly GameCard[]> {
 }
 
 /**
- * Whether the first screen needs all the cards: another page than the first one, or a player who has already chosen something on this device, such as
- * pins, an order or minutes. The language alone changes nothing, nor does a page that has loaded itself again for a new version.
+ * Whether the first screen needs all the cards: another page than the first one, a player who has already chosen something on this device, such as
+ * pins, an order or minutes, or an app of one game, whose game must be there whatever the first screen would bring. The language alone changes nothing,
+ * nor does a page that has loaded itself again for a new version.
  */
 export function needsAllCards(): boolean {
-  return !/^(#\/?)?$/.test(location.hash) || hasStoredChoices();
+  return solo.peek() !== null || !/^(#\/?)?$/.test(location.hash) || hasStoredChoices();
 }

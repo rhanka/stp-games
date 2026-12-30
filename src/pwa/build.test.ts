@@ -13,6 +13,7 @@ import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
 import { readShare } from './pack';
 import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
+import { CONTACT_EMAIL, privacyPages } from './privacy';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
 const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } }) => ({ id, parts, skins, showcase }));
@@ -52,6 +53,17 @@ it('publishes both languages for split game and part texts and one language for 
 
 it('gives each game a file of its own, within the limits, and none to the page', { timeout: 60_000 }, async () => {
   const files = await bundle();
+  for (const language of ['fr', 'en'] as const) {
+    const policy = files[privacyPages[language].file];
+    expect(policy?.type).toBe('asset');
+    const html = policy.type === 'asset' ? String(policy.source) : '';
+    expect(html).toContain(`<html lang="${language}">`);
+    expect(html).toContain('16987231 Canada Inc.');
+    expect(html).toContain('/api/games/v1/me');
+    expect(html).toContain('ca.senttech.games.flipper');
+    expect(html).not.toContain('<script');
+    expect(html.includes('href="mailto:')).toBe(Boolean(CONTACT_EMAIL.trim()));
+  }
   const packs = findPacks(plan(files), games);
   expect(packs.size).toBeGreaterThan(10);
   const owners = new Map<string, string[]>();

@@ -1,13 +1,15 @@
 import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { language } from '../../core/i18n';
 import { slot } from '../../core/storage';
+import { CONTACT_EMAIL, privacyPages } from '../../pwa/privacy';
 import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
 import { useHold } from '../hold';
 import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
 import { LimitsPanel } from '../limits/LimitsPanel';
-import { catalogueHref } from '../router';
+import { homeHref } from '../router';
 import { texts as startTexts } from '../startTexts';
 import { CHOICES, inMinutes, isCode, onDay, REAL_ROUND, type Amount, type Settings } from './minutes';
 import { forgetAnswer, wasAnswered } from './openSettings';
@@ -28,10 +30,12 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
   /** The page to adjust the limits takes the place of the settings: the question is not asked again on the way back. */
   const [view, setView] = useState<'settings' | 'adjust' | 'back'>('settings');
   const texts = t().settings;
+  // The privacy policy stays reachable here, in an app of one game as on the site, once it can give a contact.
+  const privacy = CONTACT_EMAIL.trim() ? privacyPages[language] : null;
   if (open && view === 'adjust') return <LimitsPage games={games} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
-      <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>
+      <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>
       <h1 ref={title} tabIndex={-1}>{texts.title}</h1>
       <LanguageChoice />
       <p class="lead">{texts.intro}</p>
@@ -44,6 +48,7 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
       )}
       <h2>{texts.limits}</h2>
       <ul class="rules">{texts.limitsText.map((text) => <li key={text}>{text}</li>)}</ul>
+      {privacy && <p><a href={`./${privacy.file}`}>{privacy.label}</a></p>}
     </main>
   );
 }

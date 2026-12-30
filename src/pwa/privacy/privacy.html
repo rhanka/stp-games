@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Privacy policy · Family games</title>
+</head>
+<body>
+  <main>
+    <h1>Privacy policy</h1>
+    <p><a href="./confidentialite.html" lang="fr" hreflang="fr">Français</a></p>
+    <p>Family games is published by 16987231 Canada Inc., Montréal, Québec, Canada.</p>
+    <!-- contact -->
+    <p>This policy covers the site games.sent-tech.ca and its three Android apps, each a window on one game:
+      <code>ca.senttech.games.flipper</code> (Storybook Pinball),
+      <code>ca.senttech.games.degringolade</code> (Burnt Rubber) and
+      <code>ca.senttech.games.labarquecoincee</code> (The Stuck Boat).
+      An app opens the site through the browser of the device (a Trusted Web Activity, or a Custom Tab
+      if no browser trusts the origin); it collects nothing by itself, removes the advertising
+      identifier permission and disables Android backup.</p>
+
+    <h2>What stays on this device</h2>
+    <p>The site uses your browser’s local storage for the following data:</p>
+    <ul>
+      <li>Language, the selected age band for finding games, catalogue sorting, pinned games and the last time each game was played. The age band is a catalogue preference.</li>
+      <li>Saved rounds and moves, scores, results, progress, unlocked levels and game choices.</li>
+      <li>Star ratings, any comments you enter with them and which games you have declined to rate.</li>
+      <li>Sound, voice and display preferences, counts of spoken game introductions, and local frame timings used to choose a 3D graphics quality.</li>
+      <li>Parental controls and learning-mode settings, including schedules, time limits, the local parent access code, time earned or used, and failed unlock attempts.</li>
+    </ul>
+    <p>Session storage can restore the catalogue search, filter and scroll position after an update reload, prevents repeated reloads for the same update, and keeps the mark of an app of one game
+      (<code>?app=&lt;id&gt;</code> in its start address) for the visit. The service worker uses the browser’s cache to store site files and downloaded games for offline play.</p>
+    <p>You can remove a rating on its game page. To remove all saved data and offline downloads, clear the site data for games.sent-tech.ca in your browser or in the browser that runs the installed app:
+      uninstalling an app alone does not erase this data.</p>
+
+    <h2>What goes over the network</h2>
+    <p>Your browser makes HTTPS requests to games.sent-tech.ca for pages, scripts, styles, fonts, images, game files and update checks. The host receives the requested URL and ordinary connection and request information, such as your IP address and browser headers. File requests can indicate which game or language files your browser loads.</p>
+    <p>When a game’s rating panel opens, the site also makes a same-site GET request to <code>/api/games/v1/me</code> to check if an account service is available. It has no request body and can carry cookies already present for that address. The current site sets no account cookies and keeps sign-in and account screens hidden while the account service is unavailable.</p>
+    <p>The site does not upload saved games, scores, settings, ratings or comments. It uses no analytics, advertising trackers or third-party scripts. Spoken instructions use only voices that run on your device.</p>
+  </main>
+</body>
+</html>

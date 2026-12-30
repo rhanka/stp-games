@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import UnitSequencer from './e2e/unit-sequencer.ts';
 import { securityHeaders } from './src/pwa/headers.ts';
 import { serviceWorker } from './src/pwa/plugin.ts';
+import { publishPrivacyPages } from './src/pwa/privacyBuild.ts';
 import { versionMeta } from './src/pwa/version.ts';
 import { gameCode } from './src/shell/build/code.ts';
 import { gamesListFile } from './src/shell/build/gamesList.ts';
@@ -44,7 +45,7 @@ const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 export default defineConfig({
   base: './',
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [sceneRandom, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, gamesListFile(), usedVariables(), leanSheets(), leanShaders(), serviceWorker(catalogue.cards)],
+  plugins: [sceneRandom, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, gamesListFile(), usedVariables(), leanSheets(), leanShaders(), publishPrivacyPages(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
     // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.

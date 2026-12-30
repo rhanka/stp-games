@@ -11,6 +11,7 @@ import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
 import { HowToPlay } from './HowToPlay';
 import { learning } from './learning/store';
+import { t } from './learning/texts';
 import { exhibit, hasRecordedVoice, imageControls, recordedVoice, winBar } from './loadRest';
 import { TimeUp } from './learning/TimeUp';
 import { useClock } from './learning/useClock';
@@ -27,12 +28,14 @@ import { PlayScreen } from './PlayScreen';
 import { GameRating } from './ratings/GameRating';
 import { followResults } from './results/store';
 import { createRoundRules } from './roundPolicy';
+import { parentsHref } from './router';
 import { followSaved, saved } from './saved';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
+import { solo } from './solo';
 import type { Voice } from '../voice/voice';
 import { createStartForm, followFailure } from './startForm';
 import { levelRank, planStart } from './startPlan';
@@ -52,6 +55,8 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
+  // In an app of one game, the settings that the catalogue usually leads to stay reachable from here.
+  const alone = solo.peek();
   // The numbered game opens only once its level controls are ready.
   const levels = useMemo(() => winBar.peek(), [module]);
   const form = useMemo(() => {
@@ -356,6 +361,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             ))}
           </ul>
         )}
+        {/* In an app of one game, the catalogue that usually leads to the settings is gone: they stay here. */}
+        {alone !== null && <p><a href={parentsHref}>{t().parents}</a></p>}
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

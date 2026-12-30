@@ -85,3 +85,27 @@ it('shows the page of a game alone', async () => {
   expect(page.type).toBe(GameEntry);
   expect(page.props).toEqual({ card, games: [card] });
 });
+
+it('does not link the privacy pages until the contact email is set', async () => {
+  const { App } = await open();
+  const { CONTACT_EMAIL, privacyPages } = await import('../pwa/privacy');
+  const { speak } = await import('../core/i18n');
+  for (const language of ['fr', 'en'] as const) {
+    speak(language);
+    const links = elements(App({ games: [] })).filter(({ props }) => Object.values(privacyPages).some(({ file }) => props.href === `./${file}`));
+    expect(links.map(({ props }) => props.href)).toEqual(CONTACT_EMAIL.trim() ? [`./${privacyPages[language].file}`] : []);
+  }
+});
+
+it('leads the way back to the one game of an app, and to the catalogue without the mark', async () => {
+  const { App, route } = await open();
+  const { solo } = await import('./solo');
+  const { catalogueHref, gameHref } = await import('./router');
+  const games = [{ meta: { id: 'a-game' } }] as GameCard[];
+  route.value = { page: 'game', id: 'inconnu' }; // all the cards are here: this game does not exist
+  const hrefs = () => elements(App({ games })).map(({ props }) => props.href).filter((href) => typeof href === 'string');
+  expect(hrefs()).toEqual([catalogueHref]);
+  solo.value = 'flipper';
+  expect(hrefs()).toEqual([gameHref('flipper')]);
+  solo.value = null;
+});
