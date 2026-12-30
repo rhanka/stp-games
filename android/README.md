@@ -35,6 +35,22 @@ the feature graphic 1024×500 and two phone pictures 1080×1920. It needs sharp 
 runner (the Android workflow); its outputs go to `android/store/<id>/` and into the generated
 resources, neither committed.
 
+## `/.well-known/assetlinks.json`
+
+`node scripts/android-games.mjs assetlinks` writes `public/.well-known/assetlinks.json` from the
+packages of `games.json` and the SHA-256 certificate fingerprints that Google Play gives, which the
+owner puts in `android/fingerprints.json` (`{ "<package>": ["AA:BB:…"] }`). As long as there is no
+fingerprint, the file is absent — and the command removes a stale one.
+
+**Our publisher does not serve a folder that starts with a dot.** The release archive checker
+(`scripts/deploy/publisher/release-check/archive.mjs`, `validateEntryPath`) refuses any path segment
+that starts with a dot (« tar: hidden file refused »), for the manifest and the archive alike, so
+this file cannot go through the signed release pipeline as it is. The nginx of `deploy/site/nginx`
+would serve it (its URI rule allows dots and `try_files` would find the file), but the file can
+never arrive that way. Serving `/.well-known/assetlinks.json` needs an explicit exception in the
+publisher, or another way to put the file on the host — an owner and platform decision. Without a
+valid asset links file, Android opens the site with the browser address bar instead of full screen.
+
 ## Build
 
 No Gradle wrapper and no binary in the repository: the build uses the Gradle of the runner (see the

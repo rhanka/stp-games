@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { GENERATED, missingGames, readGames, resFiles, writeRes } from './android-games.mjs';
+import { ASSET_LINKS, GENERATED, assetLinks, missingGames, readFingerprints, readGames, resFiles, writeAssetLinks, writeRes } from './android-games.mjs';
 
 const game = {
   id: 'flipper',
@@ -96,4 +96,44 @@ it('finds the ids that are not games of the site', () => {
   writeFileSync(join(root, 'src/games/flipper/index.ts'), 'export default {}');
   expect(missingGames([game], root)).toEqual([]);
   expect(missingGames([game, { ...game, id: 'inconnu' }], root)).toEqual(['inconnu']);
+});
+
+// ---------- The Digital Asset Links file ----------
+
+const print = (byte = 'ab') => Array(32).fill(byte).join(':');
+
+it('reads the fingerprints Google gave, by package', () => {
+  const fingerprints = readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': [print(), print('CD'), print()] }));
+  expect(fingerprints['ca.senttech.games.flipper']).toEqual([print('AB'), print('CD')]); // uppercased, deduplicated
+  expect(() => readFingerprints('not json')).toThrow('fingerprints.json: not valid JSON');
+  expect(() => readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': [] }))).toThrow('an array of fingerprints');
+  expect(() => readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': ['ABCD'] }))).toThrow('bad fingerprint');
+  expect(() => readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': [print().toLowerCase().replaceAll(':', '')] }))).toThrow('bad fingerprint');
+  expect(() => readFingerprints(JSON.stringify({ 'ca.senttech.other.flipper': [print()] }))).toThrow('bad package');
+});
+
+it('builds one statement per package that has fingerprints, and none without', () => {
+  const games = [game, { ...game, id: 'degringolade', package: 'ca.senttech.games.degringolade', start: 'https://games.sent-tech.ca/?app=degringolade#/jeu/degringolade' }];
+  expect(assetLinks(games, {})).toBeNull();
+  const statements = assetLinks(games, { 'ca.senttech.games.flipper': [print('AB')] });
+  expect(statements).toEqual([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: 'ca.senttech.games.flipper', sha256_cert_fingerprints: [print('AB')] },
+  }]);
+  expect(() => assetLinks(games, { 'ca.senttech.games.inconnu': [print()] })).toThrow('not packages of games.json');
+});
+
+it('writes the file when there are fingerprints, and removes it when there are none', () => {
+  const data = { site: 'https://games.sent-tech.ca', games: [game] };
+  const written = writeAssetLinks(root, data.games, { 'ca.senttech.games.flipper': [print('AB')] });
+  expect(written).toBe(ASSET_LINKS);
+  const text = readFileSync(join(root, ASSET_LINKS), 'utf8');
+  expect(JSON.parse(text)).toEqual([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: 'ca.senttech.games.flipper', sha256_cert_fingerprints: [print('AB')] },
+  }]);
+  // Absent as long as there is none: a stale file is removed.
+  expect(writeAssetLinks(root, data.games, {})).toBeNull();
+  expect(() => readFileSync(join(root, ASSET_LINKS))).toThrow();
+  expect(writeAssetLinks(root, data.games, {})).toBeNull(); // removing what is not there is not a fault
 });

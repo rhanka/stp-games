@@ -2,13 +2,20 @@
 // and writes the resources of each game into android/app/generated/<id>/res, which
 // android/app/build.gradle wires into one product flavor per game. No dependency, no network.
 //
-//   node scripts/android-games.mjs check   validates the file and that each game exists on the site
-//   node scripts/android-games.mjs res     writes the generated resources (strings, colours)
+//   node scripts/android-games.mjs check       validates the file and that each game exists on the site
+//   node scripts/android-games.mjs res         writes the generated resources (strings, colours)
+//   node scripts/android-games.mjs assetlinks writes public/.well-known/assetlinks.json from the
+//                                             fingerprints of android/fingerprints.json, or removes
+//                                             it when there is none (absent as long as there is none)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const GAMES_FILE = 'android/games.json';
 export const GENERATED = 'android/app/generated';
+/** The fingerprints Google Play gives for each package, written by the owner; absent until then. */
+export const FINGERPRINTS_FILE = 'android/fingerprints.json';
+/** Where the site must serve the Digital Asset Links statements. */
+export const ASSET_LINKS = 'public/.well-known/assetlinks.json';
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** The name after ca.senttech.games. is letters only: a package name is permanent once at Google. */
@@ -19,7 +26,7 @@ const SITE = /^https:\/\/[a-z0-9.-]+$/;
 
 const GAME_FIELDS = ['id', 'package', 'titles', 'start', 'colours', 'age'];
 
-const fail = (message) => { throw new Error(`games.json: ${message}`); };
+const fail = (message, where = 'games.json') => { throw new Error(`${where}: ${message}`); };
 
 /** Parses and validates the data file. Throws on the first fault, with a word for whoever edits it. */
 export function readGames(text) {
@@ -132,10 +139,78 @@ export function writeRes(root, data) {
   return games.map(({ id }) => join(GENERATED, id, 'res'));
 }
 
+// ---------- The Digital Asset Links file ----------
+
+/** A SHA-256 certificate fingerprint as Google Play shows it: 32 bytes, hex pairs separated by colons. */
+const FINGERPRINT = /^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$/;
+
+/** Parses and validates the fingerprints Google gave, by package name. */
+export function readFingerprints(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    fail('not valid JSON', 'fingerprints.json');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fail('top level must be an object', 'fingerprints.json');
+  const fingerprints = {};
+  for (const [name, list] of Object.entries(data)) {
+    if (!PACKAGE.test(name)) fail(`bad package ${name}`, 'fingerprints.json');
+    if (!Array.isArray(list) || list.length === 0) fail(`${name}: an array of fingerprints`, 'fingerprints.json');
+    for (const print of list) {
+      if (typeof print !== 'string' || !FINGERPRINT.test(print)) fail(`${name}: bad fingerprint ${print}`, 'fingerprints.json');
+    }
+    fingerprints[name] = [...new Set(list.map((print) => print.toUpperCase()))];
+  }
+  return fingerprints;
+}
+
+/**
+ * The assetlinks.json statements for the packages that have fingerprints, or null when there are
+ * none. A fingerprint for a package that games.json does not name is a fault, not a statement.
+ */
+export function assetLinks(games, fingerprints) {
+  const unknown = Object.keys(fingerprints).filter((name) => !games.some(({ package: name2 }) => name2 === name));
+  if (unknown.length) fail(`not packages of games.json: ${unknown.join(', ')}`, 'fingerprints.json');
+  const statements = games
+    .filter(({ package: name }) => fingerprints[name]?.length)
+    .map(({ package: name }) => ({
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: { namespace: 'android_app', package_name: name, sha256_cert_fingerprints: fingerprints[name] },
+    }));
+  return statements.length ? statements : null;
+}
+
+/**
+ * Writes public/.well-known/assetlinks.json from the fingerprints, or removes it when there are
+ * none: the file is absent as long as there is no fingerprint. Returns the written path or null.
+ *
+ * Note for whoever runs this: our publisher does NOT serve a folder that starts with a dot. The
+ * release archive checker (scripts/deploy/publisher/release-check/archive.mjs, validateEntryPath)
+ * refuses any segment that starts with a dot ("tar: hidden file refused"), so this file cannot be
+ * published through the signed release pipeline as it is; nginx itself would serve it. Serving it
+ * needs an explicit exception in the publisher, or another way to put the file on the host.
+ */
+export function writeAssetLinks(root, games, fingerprints) {
+  const file = join(root, ASSET_LINKS);
+  const statements = assetLinks(games, fingerprints);
+  if (statements === null) {
+    rmSync(file, { force: true });
+    return null;
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(statements, null, 2)}\n`);
+  return ASSET_LINKS;
+}
+
 if (process.argv[1] === import.meta.filename) {
   const root = join(import.meta.dirname, '..');
   const [command] = process.argv.slice(2);
   const read = () => readGames(readFileSync(join(root, GAMES_FILE), 'utf8'));
+  const fingerprints = () => {
+    const file = join(root, FINGERPRINTS_FILE);
+    return existsSync(file) ? readFingerprints(readFileSync(file, 'utf8')) : {};
+  };
   if (command === 'check') {
     const { games } = read();
     const missing = missingGames(games, root);
@@ -143,12 +218,22 @@ if (process.argv[1] === import.meta.filename) {
       console.error(`Not games of the site: ${missing.join(', ')}`);
       process.exit(1);
     }
+    assetLinks(games, fingerprints()); // validates the fingerprints file when there is one
     for (const game of games) console.log(`${game.id}: ${game.package}, "${game.titles.fr}" / "${game.titles.en}", ${game.age}`);
   } else if (command === 'res') {
     const data = read();
     for (const dir of writeRes(root, data)) console.log(`wrote ${dir}`);
+  } else if (command === 'assetlinks') {
+    const { games } = read();
+    const written = writeAssetLinks(root, games, fingerprints());
+    if (written === null) {
+      console.log('no fingerprint: no .well-known/assetlinks.json (absent as long as there is none)');
+    } else {
+      console.log(`wrote ${written}`);
+      console.log('note: the publisher refuses a folder that starts with a dot (release-check/archive.mjs: "hidden file refused"); serving this file needs an exception or another way.');
+    }
   } else {
-    console.error('usage: node scripts/android-games.mjs check | res');
+    console.error('usage: node scripts/android-games.mjs check | res | assetlinks');
     process.exit(1);
   }
 }
