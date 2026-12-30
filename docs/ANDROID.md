@@ -71,7 +71,8 @@ are in `docs/play-store/FORMS.md`.
 1. **Confirm the package names and the titles** in `android/games.json`. A package name is
    permanent once the app is at Google. Note: the brief calls the kart game « Dégringolade », but
    its title in the code is **Gomme brûlée / Burnt Rubber** — confirm which name the store shows.
-2. **Set `CONTACT_EMAIL`** in `src/pwa/privacy.ts`, review both policy pages, deploy the web build,
+2. **Publish the web version first, at least two weeks before any app goes public.** Set
+   `CONTACT_EMAIL` in `src/pwa/privacy.ts`, review both policy pages, deploy the solo-capable web build,
    and check that `/privacy.html` and `/confidentialite.html` answer public HTTPS 200. The signing
    workflow refuses while the address is empty (`node scripts/android-contact.mjs`), and the
    ordinary site does not change, with or without the address: only the parental settings of an
@@ -100,7 +101,10 @@ are in `docs/play-store/FORMS.md`.
    without the browser bar, straight on its game; the back button leaves the app; the parental
    settings and the privacy policy stay reachable. For offline: once the first download has
    finished, close the app, switch to airplane mode, and open it cold — the game plays, and each
-   table, circuit or level opened once before is there too. On a device that has used the site
-   before (so a service worker is already installed), open the app once the store build is newer
-   than the site visit: the update is offered on the game's start screen, and the button applies
-   it. Then promote when satisfied.
+   table, circuit or level opened once before is there too. For the manual upgrade check, start with a device controlled by a web
+   worker from before single-game mode. Leave an existing site tab open, deploy the current web
+   release and cold-launch the Play-signed app. Check that it reaches the single-game start screen.
+   If the old shell still opens, record that result and check that closing all site tabs and the
+   app, then reopening online, activates the new worker. Once the solo shell is active, also check
+   that a subsequent waiting update can be applied from its start screen. Promote only after
+   reviewing the internal results and after the web version has been live for at least two weeks.
