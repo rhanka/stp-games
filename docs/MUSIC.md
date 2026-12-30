@@ -1,6 +1,6 @@
 # Music and sounds
 
-Web Audio plays the scores and synthesizes the effects on the device. The engine, the package `@sentropic/sound` behind `src/audio/door.ts`, loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments). `src/shell/sound/` connects the engine to the rounds.
+Web Audio plays the scores and synthesizes the effects on the device. The engine, the package `@sentropic/sound` behind `src/audio/door.ts`, loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments), and a named list of games may use [recorded loops](#recorded-loops) as their music. `src/shell/sound/` connects the engine to the rounds.
 
 | File | Holds |
 | --- | --- |
@@ -10,8 +10,10 @@ Web Audio plays the scores and synthesizes the effects on the device. The engine
 | `@sentropic/sound/synthesis`, `@sentropic/sound/instruments` (inside it: `samples`, `random`), `effects.ts` | The samples of the notes and of the effects |
 | `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves, a ball of steel on wood, on a rail of metal and under water |
 | `pitched.ts` | Recorded instrument banks, pitch shifting, note release and synthesized fallback |
+| `recorded.ts`, `recorded-loops.ts` | A recorded loop as a music: the player and its chain, and the measured loop points of each piece, made by `scripts/music/loops.mjs` |
+| `public/music/*.mp3` | The recorded pieces, one file per piece, fetched when a round that plays it opens |
 | `@sentropic/sound/engine` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
-| `door.ts` | The engine with the effects and the worlds of this site, for the shell. The engine is the package `@sentropic/sound`: to change it, change the package first |
+| `door.ts` | The engine with the effects, the worlds and the recorded loops of this site, for the shell. The engine is the package `@sentropic/sound`: to change it, change the package first |
 | Inside `@sentropic/sound`: `mixer` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `@sentropic/sound/testing` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
@@ -146,6 +148,22 @@ Games may use individual recorded instrument samples under CC BY or CC0. Keep th
 - Set `GameInstance.instrument` to the pitched effect ID to load its bank when the round runs with effects enabled. The rich piano bank requires reported device memory above 4 GB, more than four logical processors, and a reported `4g` effective connection with data saving explicitly off. It also requires Wi-Fi, Ethernet, or a primary pointer that supports fine pointing and hover. Other devices use the light bank.
 - `ctx.note?.('piano-note', midiPitch)` strikes a note and returns a damper function when the note plays. Call that function on key release, or when the sustain pedal comes up. The engine synthesizes a piano note while its recording is unavailable. Both use the effects volume, compressor and ceiling.
 - `GameInstance.pause()` runs before the session releases held inputs. Use it to lift the pedal and damp any remaining notes. The bank stays decoded across pauses and rounds on the same game page. Leaving the game page cancels outstanding downloads and releases the decoded buffers.
+
+## Recorded loops
+
+Scores stay the rule for the music of the site: they cost a few kilobytes, they follow the round (tension, pulse, end figures), and the package plays them. A recorded loop is allowed only for a named list of pieces, each the music of one place of one game, named in `look.ts` like any world. Today the list is the five tables of the pinball that have an original piece played by recorded instruments; a table without a piece keeps the fanfare. The pieces are ours, under CC BY-NC 4.0; the instruments they are played by are credited with them.
+
+A recorded loop is not a score, and the package `@sentropic/sound` plays scores only, so `src/audio/recorded.ts` owns what a recording needs and `door.ts` joins it to the engine. What the package would need for this file to go upstream and the chain to be shared again:
+
+- A recorded kind of piece in `Sounds.pieces`: a file fetched and decoded when the round opens, played with `loop` and exact `loopStart`/`loopEnd`, with the failure of the file leaving the round to its fallback world.
+- The music bus for it: the same music take as a score player — the music volume, `mixer.duck` under the effects that duck, the shared compressor and ceiling, and the hush when the next music opens. Today `recorded.ts` mirrors the private mixer's numbers (compressor, headroom, ceiling, fades, dip) in its own chain to `destination`, and `door.ts` lowers it for the effects that duck, with the same share and the same dip time; the engine lessens a repeated duck by a heat it keeps private, which the door cannot see.
+- An end for a recording: today a short fade (0.4 s, as the fade of a score figure), then the effect the engine already plays when there is no music. A recorded end phrase per figure would be a package decision.
+- A pause rule for a recording: today the place in the loop is kept exactly (a score resumes at the start of the bar that was heard; a recording has no bar grid). Tension has no meaning for a recording and is ignored.
+- The loading and offline contract with `src/pwa`: fetched when the round opens, kept once heard, and a weight limit in `src/pwa/packs.ts`.
+
+The format of the files is MP3 at 112 kbit/s **without a Xing/LAME tag** (`-write_xing 0`). An encoder adds silence — measured on these pieces: 1105 samples of lead-in and padding up to the end of the last frame — and browsers trim that silence differently when a gapless tag is present, so the decoded buffer would differ between browsers and no loop point could be exact in all of them. Without the tag no decoder trims anything: every browser decodes the same frames, hence the same samples at the same places, and the encoder's silence is baked into the file, outside the loop. `scripts/music/loops.mjs` renders the masters of the compose pipeline, encodes the files, decodes them again, finds the loop points in that decoded buffer by cross-correlation with the master (never assumed from the encoder), measures the seam and the loudness, and writes `src/audio/recorded-loops.ts`. The player starts the source at `loopStart`, so the lead-in silence is never heard. Formats without any padding were measured and refused: FLAC needs 5.8 MB at least for the five pieces (20.7 MB at full rate) and the release archive refuses above 30.4 MiB with 29.93 MiB used; Vorbis and Opus are gapless by specification but Safari does not decode them. MP3 at 112 kbit/s gives about 2.5 MB for the five, and every browser of the list decodes it; 96k and 128k were compared by measure (`music-kit/measure.mjs` and the decode error against the master) and 112k keeps the quality per byte.
+
+The level of each piece is set by measure: `src/audio/recorded-levels.test.ts` plays the fanfare through the engine and each master through the chain of `recorded.ts`, both in the package's test context with the same meter, and the gain of each piece in `recorded-loops.ts` is the number that brings it to the fanfare (within 0.1 dB at the last measure). A pause keeps the place in the loop; a hidden page, a call, a cut, the mute and a change of music behave as they do for the worlds; the end is a short fade and then the effect the engine plays without music; there is no tension.
 
 ## How the music follows a round
 

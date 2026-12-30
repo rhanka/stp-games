@@ -2,11 +2,13 @@
  * The engine of sounds joined with the effects and the worlds of this site: what `src/shell/sound/` loads, apart, once a round with some sound is there.
  *
  * The engine is the package `@sentropic/sound`, an exact dependency: its files know nothing of this site. This door, `effects`, `held`, `pitched`,
- * `platform`, `guitar-amp` and `worlds/` stay here and import from the package only the six entries it gives — `engine`, `instruments`, `notes`,
- * `score`, `synthesis`, `testing`; `samples`, `mixer`, `player` and `random` are private to it. `door.test.ts` checks that no file of the site imports
- * a private entry, and that the version in `package.json` is exact. The package `connectEffect` returns the function that detaches the route, and
- * `pitched` calls it for its shared outputs when it drops them on a cut, and when the instrument is released (`releaseInstrument` here), as when its
- * engine is replaced on the same context. Make future changes in the package first.
+ * `platform`, `guitar-amp`, `recorded` (with `recorded-loops.ts`, made by `scripts/music/loops.mjs`) and `worlds/` stay here and import from the
+ * package only the six entries it gives — `engine`, `instruments`, `notes`, `score`, `synthesis`, `testing`; `samples`, `mixer`, `player` and
+ * `random` are private to it. `door.test.ts` checks that no file of the site imports a private entry, and that the version in `package.json` is
+ * exact. The package `connectEffect` returns the function that detaches the route, and `pitched` calls it for its shared outputs when it drops
+ * them on a cut, and when the instrument is released (`releaseInstrument` here), as when its engine is replaced on the same context. A recorded
+ * loop is not a score, so the package cannot play it: `recorded.ts` owns its chain and this door joins it to the engine — open, volumes, ducking
+ * under the effects that duck, pause, end and close. Make future changes in the package first.
  * `src/core/random.ts` stays the generator of the rounds: the noise of the sounds has its own copy, inside the package.
  */
 import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine, type Figure } from '@sentropic/sound/engine';
@@ -15,13 +17,17 @@ import type { HeldSound, Outcome, PitchedEffect, SoundEffect } from '../core/con
 import { EFFECTS } from './effects';
 import { HELD } from './held';
 import { createPitchedEffects } from './pitched';
+import { createRecorded, isRecorded, type RecordedId } from './recorded';
 import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
+export type { RecordedId } from './recorded';
 
 type Result = Outcome['result'];
 
-export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEffect>, WorldId, HeldSound>, 'end' | 'effect' | 'connectEffect'> {
+export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEffect>, WorldId, HeldSound>, 'end' | 'effect' | 'connectEffect' | 'open'> {
+  /** Opens the music of a round: a score world, or a recorded loop of `recorded.ts`. */
+  open(piece: WorldId | RecordedId): void;
   /** Ends the music with a short phrase. Without any music, an effect takes its place. */
   end(result: Result): void;
   effect(name: SoundEffect | Ending, after?: number, note?: number, force?: number): void;
@@ -33,17 +39,43 @@ export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEff
 
 const FIGURE_OF: Readonly<Record<Result, Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
 
-/** Each world is a file of its own, asked for when a round opens it. */
-export function createEngine(context: BaseAudioContext, worlds: (id: WorldId) => Piece | Promise<Piece> = loadWorld): Engine {
+/** What is left of the music under an effect that has something to say, by the name of the effect: the
+ *  `duck` of `effects.ts`. The engine lowers its own music by itself; a recorded loop is lowered here,
+ *  which sees every effect that goes through, with the same share and the same time. */
+const DUCKS: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(EFFECTS).flatMap(([name, effect]) => (effect.duck === undefined ? [] : [[name, effect.duck]])),
+);
+
+/** Each world is a file of its own, asked for when a round opens it. `load` fetches and decodes a recorded
+ *  file; the tests give one, as they give `worlds` for the scores. */
+export function createEngine(
+  context: BaseAudioContext,
+  worlds: (id: WorldId) => Piece | Promise<Piece> = loadWorld,
+  load?: (file: string, signal: AbortSignal) => Promise<AudioBuffer>,
+): Engine {
   const engine = createSoundEngine(context, { effects: EFFECTS, held: HELD, pieces: worlds });
   const pitched = createPitchedEffects(context, engine.connectEffect);
+  const recorded = createRecorded(context, load);
   return {
     ...engine,
     get beat() { return engine.beat; },
-    get voices() { return engine.voices + pitched.voices; },
+    get voices() { return engine.voices + pitched.voices + recorded.voices; },
+    open(piece) {
+      if (isRecorded(piece)) {
+        engine.close();
+        recorded.open(piece);
+      } else {
+        recorded.close(0.4); // the hush of a change of music, as the engine gives its own
+        engine.open(piece);
+      }
+    },
     prepareInstrument: pitched.prepare,
     releaseInstrument: pitched.unload,
     note: (name, pitch) => pitched.strike(name, pitch, 0, true),
+    play() {
+      engine.play();
+      recorded.play();
+    },
     effect(name, after, note, force) {
       switch (name) {
         case 'piano-note':
@@ -54,21 +86,35 @@ export function createEngine(context: BaseAudioContext, worlds: (id: WorldId) =>
         default:
           engine.effect(name, after, note, force);
       }
+      const duck = DUCKS[name];
+      if (duck !== undefined) {
+        // The share the engine gives its own music on a first hit: force says how hard the thing is hit.
+        // The engine lessens a repeated duck by a heat it keeps private, which this door cannot see, so a
+        // recorded loop is lowered the same way each time. An effect not made yet is left out by the engine
+        // and still lowers the loop here; in a round the file outlasts the making of the effects.
+        const hard = force === undefined || !Number.isFinite(force) ? 1 : Math.min(1, Math.max(0, force));
+        recorded.duck(context.currentTime + (after ?? 0), 1 - (1 - duck) * hard);
+      }
     },
     pause(cut) {
       pitched.stop(cut);
+      recorded.pause(cut);
       engine.pause(cut);
     },
     close() {
       pitched.stop();
+      recorded.close();
       engine.close();
     },
     end(result) {
       pitched.stop();
+      // A short fade, then the effect the engine plays when there is no music: no player inside, it takes its place.
+      recorded.end();
       engine.end(FIGURE_OF[result]);
     },
     setVolumes(music, effects) {
       pitched.setMuted(effects <= 0);
+      recorded.setVolume(music);
       engine.setVolumes(music, effects);
     },
   };

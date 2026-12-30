@@ -1,0 +1,300 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestAudio, measure } from '@sentropic/sound/testing';
+import { createEngine } from './door';
+import { createRecorded, isRecorded, type RecordedId } from './recorded';
+import { RECORDED_LOOPS } from './recorded-loops';
+import { scoreOf } from './worlds/testing';
+
+/** A source of the test context, with the times its start and stop were given. */
+type TestSource = AudioBufferSourceNode & { startsAt: number; stopsAt: number };
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+const IDS = Object.keys(RECORDED_LOOPS) as RecordedId[];
+const FIRST = IDS[0];
+const entry = RECORDED_LOOPS[FIRST];
+
+/** A decoded buffer of the length the data file says, filled with `value`, as the loader would give it. */
+function fakeBuffer(audio: AudioContext, value = 0, id: RecordedId = FIRST) {
+  const one = RECORDED_LOOPS[id];
+  const buffer = audio.createBuffer(1, one.samples, one.rate);
+  buffer.getChannelData(0).fill(value);
+  return buffer;
+}
+
+/** The loader that gives `buffer`, and the files it was asked for. */
+function loaderOf(buffer: AudioBuffer, asked: string[] = []) {
+  return Object.assign(async (file: string) => { asked.push(file); return buffer; }, { asked });
+}
+
+/** Starts a piece and lets its load finish. */
+async function opened(audio: AudioContext, load: (file: string, signal: AbortSignal) => Promise<AudioBuffer>, id: RecordedId = FIRST) {
+  const recorded = createRecorded(audio, load);
+  recorded.open(id);
+  await vi.advanceTimersByTimeAsync(0);
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  return recorded;
+}
+
+/** The calls of `start` on every source the context made, as [when, offset]. */
+function startsOf(audio: AudioContext) {
+  const starts: [number, number?][] = [];
+  const create = audio.createBufferSource.bind(audio);
+  vi.spyOn(audio, 'createBufferSource').mockImplementation(() => {
+    const source = create();
+    const start = source.start.bind(source);
+    source.start = (when?: number, offset?: number) => { starts.push([when ?? 0, offset]); return start(when); };
+    return source;
+  });
+  return starts;
+}
+
+it('names only recorded ids, and them all', () => {
+  for (const id of IDS) expect(isRecorded(id)).toBe(true);
+  expect(isRecorded('fanfare')).toBe(false);
+  expect(isRecorded('')).toBe(false);
+});
+
+it('loads the file of the data file and loops it between the measured points', async () => {
+  const { context, audio } = createTestAudio();
+  const asked: string[] = [];
+  const starts = startsOf(audio);
+  const recorded = await opened(audio, loaderOf(fakeBuffer(audio), asked));
+  expect(asked).toEqual([entry.file]);
+  expect(starts.length).toBe(1);
+  const [when, offset] = starts[0];
+  expect(when).toBeGreaterThanOrEqual(context.currentTime);
+  // The lead-in silence of the encoder is never played: the source starts at the loop start.
+  expect(offset).toBeCloseTo(entry.loopStart / entry.rate, 6);
+  const source = [...context.sources][0] as unknown as TestSource;
+  expect(source.loop).toBe(true);
+  expect(source.loopStart).toBeCloseTo(entry.loopStart / entry.rate, 6);
+  expect(source.loopEnd).toBeCloseTo(entry.loopEnd / entry.rate, 6);
+  expect(recorded.playing).toBe(true);
+  expect(recorded.voices).toBe(1);
+});
+
+it('refuses a file whose decoded length is not the measured one, and says so', async () => {
+  const { audio } = createTestAudio();
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const wrong = audio.createBuffer(1, entry.samples + 4096, entry.rate);
+  const errors: unknown[] = [];
+  const recorded = createRecorded(audio, async () => wrong);
+  recorded.open(FIRST, (error) => errors.push(error));
+  await vi.advanceTimersByTimeAsync(0);
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(errors.length).toBe(1);
+  expect(warned).toHaveBeenCalled();
+  expect(recorded.playing).toBe(false);
+  expect(recorded.voices).toBe(0);
+});
+
+it('keeps the place in the loop over a pause, and starts from the loop start after a close', async () => {
+  const { context, audio } = createTestAudio();
+  const starts = startsOf(audio);
+  const recorded = await opened(audio, loaderOf(fakeBuffer(audio)));
+  const loopStart = entry.loopStart / entry.rate;
+  const loopSeconds = (entry.loopEnd - entry.loopStart) / entry.rate;
+  const [firstAt, firstOffset] = starts[0];
+  expect(firstOffset).toBeCloseTo(loopStart, 6);
+  context.run(2);
+  const paused = context.currentTime;
+  recorded.pause();
+  expect(recorded.playing).toBe(false);
+  // The pause fades over 0.24 s and stops the source then, as the package's mixer does.
+  const stopped = [...context.sources].at(-1) as unknown as TestSource;
+  expect(stopped.stopsAt).toBeCloseTo(paused + 0.24, 6);
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(starts.length).toBe(2);
+  // The place is where the source had reached when the pause came.
+  expect(starts[1][1]).toBeCloseTo(firstOffset! + (paused - firstAt), 3);
+  // Round and round: past the end of the loop, the place wraps into it, counted from the resume.
+  context.run(loopSeconds);
+  const again = context.currentTime;
+  recorded.pause();
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  const [resumedAt, resumedOffset] = starts[1];
+  const into = (resumedOffset! - loopStart + (again - resumedAt)) % loopSeconds;
+  expect(starts[2][1]).toBeCloseTo(loopStart + into, 3);
+  // A close releases the buffer: play alone restarts nothing, and the next open starts from the loop start.
+  recorded.close();
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(starts.length).toBe(3);
+  expect(recorded.voices).toBe(0);
+  recorded.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(starts[3][1]).toBeCloseTo(loopStart, 6);
+});
+
+it('cuts at once when the page is leaving, and stops at once when the context is not running', async () => {
+  const { context, audio } = createTestAudio();
+  const recorded = await opened(audio, loaderOf(fakeBuffer(audio)));
+  recorded.pause(true);
+  const source = [...context.sources].at(-1) as unknown as TestSource;
+  expect(source.stopsAt).toBeCloseTo(context.currentTime + 0.012, 6);
+  recorded.play();
+  await vi.advanceTimersByTimeAsync(0);
+  context.state = 'suspended';
+  const now = context.currentTime;
+  recorded.pause();
+  const cut = [...context.sources].at(-1) as unknown as TestSource;
+  expect(cut.stopsAt).toBeCloseTo(now, 6);
+  expect(recorded.voices).toBe(0);
+});
+
+it('lowers the music under an effect that ducks, with the same share and time, and not under the others', async () => {
+  const { context, audio } = createTestAudio();
+  const engine = createEngine(audio, scoreOf, loaderOf(fakeBuffer(audio, 0.05)));
+  engine.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  engine.setVolumes(1, 1);
+  engine.play();
+  context.run(0.5); // the fade in and the volumes are settled
+  const heard = () => measure(context.run(0.1)[0]).level;
+  const plain = heard();
+  expect(plain).toBeGreaterThan(-60);
+  engine.effect('flip'); // no duck in effects.ts
+  expect(heard()).toBeCloseTo(plain, 1);
+  engine.effect('pickup'); // duck: 0.6
+  const under = heard();
+  expect(under).toBeLessThan(plain - 3);
+  expect(under).toBeGreaterThan(plain - 6); // the share is 0.6, about -4.4 dB
+  context.run(1); // and the music comes back
+  expect(heard()).toBeCloseTo(plain, 1);
+  engine.effect('pickup', 0, undefined, 0); // a touch: force 0 leaves the whole share
+  expect(heard()).toBeCloseTo(plain, 1);
+});
+
+it('follows the music volume, and is silent when it is at zero', async () => {
+  const { context, audio } = createTestAudio();
+  const engine = createEngine(audio, scoreOf, loaderOf(fakeBuffer(audio, 0.05)));
+  engine.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  engine.setVolumes(1, 1);
+  engine.play();
+  context.run(0.5);
+  const full = measure(context.run(0.1)[0]).level;
+  engine.setVolumes(0.5, 1);
+  context.run(0.2);
+  const half = measure(context.run(0.1)[0]).level;
+  expect(half).toBeLessThan(full - 5);
+  expect(half).toBeGreaterThan(full - 8);
+  engine.setVolumes(0, 1);
+  context.run(0.2);
+  expect(measure(context.run(0.1)[0]).peak).toBeLessThan(1e-4);
+});
+
+it('ends with a short fade and lets the engine play the effect of a round without music', async () => {
+  const { context, audio } = createTestAudio();
+  const engine = createEngine(audio, scoreOf, loaderOf(fakeBuffer(audio, 0.05)));
+  engine.open(FIRST);
+  await vi.advanceTimersByTimeAsync(3000); // the effects of the engine are made, as in a round that has begun
+  engine.play();
+  context.run(0.5);
+  const source = [...context.sources].at(-1) as unknown as TestSource; // the recorded source, alone yet
+  engine.end('won');
+  // The recorded source fades over 0.4 s, and the engine, with no player inside, plays its win effect.
+  expect(source.stopsAt).toBeCloseTo(context.currentTime + 0.4, 6);
+  expect(engine.voices).toBeGreaterThanOrEqual(1);
+  const heard = measure(context.run(0.3)[0]).level;
+  expect(heard).toBeGreaterThan(-60);
+  context.run(3);
+  expect(engine.voices).toBe(0);
+  expect([...context.sources].length).toBe(0);
+});
+
+it('goes from a recorded loop to a score world and back, and never plays two', async () => {
+  const { context, audio } = createTestAudio();
+  const starts = startsOf(audio);
+  const engine = createEngine(audio, scoreOf, loaderOf(fakeBuffer(audio, 0.05)));
+  engine.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  engine.play();
+  context.run(0.5);
+  engine.open('fanfare');
+  await vi.advanceTimersByTimeAsync(3000); // the score is made
+  context.run(0.5);
+  // The recorded source was released with the 0.4 s hush of a change of music.
+  const first = starts[0][0];
+  expect(first).toBeLessThan(context.currentTime);
+  engine.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  engine.play();
+  await vi.advanceTimersByTimeAsync(0);
+  // Back to the loop, from its start: a change of music does not keep the place.
+  const offsets = starts.map(([, offset]) => offset).filter((offset) => offset !== undefined);
+  expect(offsets.at(-1)).toBeCloseTo(entry.loopStart / entry.rate, 6);
+  engine.close();
+  context.run(1);
+  expect([...context.sources].length).toBe(0);
+});
+
+it('cancels the download of a piece that is left before it comes', async () => {
+  const { audio } = createTestAudio();
+  const signals: AbortSignal[] = [];
+  const recorded = createRecorded(audio, (_file, given) => {
+    signals.push(given);
+    return new Promise<AudioBuffer>(() => {}); // never comes
+  });
+  recorded.open(FIRST);
+  recorded.open('odyssee');
+  expect(signals.length).toBe(2);
+  expect(signals[0].aborted).toBe(true);
+  expect(signals[1].aborted).toBe(false);
+  recorded.close();
+  expect(signals[1].aborted).toBe(true);
+});
+
+// The data file against the shipped files, without a browser: an MP3 frame walk counts the samples
+// every decoder will give, since the files carry no Xing/LAME tag that a browser could trim by.
+const BITRATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const RATES = [44100, 48000, 32000];
+
+function framesOf(data: Buffer) {
+  let at = 0;
+  if (data.toString('latin1', 0, 3) === 'ID3') {
+    const size = ((data[6] & 0x7f) << 21) | ((data[7] & 0x7f) << 14) | ((data[8] & 0x7f) << 7) | (data[9] & 0x7f);
+    at = 10 + size;
+  }
+  let frames = 0, rate = 0, kbps = 0;
+  while (at + 4 <= data.length) {
+    const head = data.readUInt32BE(at);
+    expect(head >>> 21, `frame sync at ${at}`).toBe(0x7ff);
+    expect((head >>> 19) & 3, 'MPEG version').toBe(3);
+    expect((head >>> 17) & 3, 'layer').toBe(1);
+    kbps = BITRATES[(head >>> 12) & 15];
+    rate = RATES[(head >>> 10) & 3];
+    at += Math.floor((144 * kbps * 1000) / rate) + ((head >>> 9) & 1);
+    frames++;
+  }
+  expect(at, 'trailing bytes').toBe(data.length);
+  return { samples: frames * 1152, rate, kbps };
+}
+
+it('gives loop points that match the shipped files, sample for sample', () => {
+  for (const id of IDS) {
+    const one = RECORDED_LOOPS[id];
+    const data = readFileSync(join(import.meta.dirname, '../../public', one.file));
+    const counted = framesOf(data);
+    expect(counted.samples, `${id} decoded samples`).toBe(one.samples);
+    expect(counted.rate, `${id} rate`).toBe(one.rate);
+    expect(counted.kbps, `${id} bitrate`).toBe(112);
+    expect(one.loopStart).toBeGreaterThanOrEqual(0);
+    expect(one.loopEnd).toBeGreaterThan(one.loopStart);
+    expect(one.loopEnd).toBeLessThanOrEqual(one.samples);
+    expect(one.gain).toBeGreaterThan(0);
+    expect(one.gain).toBeLessThanOrEqual(1);
+    expect(one.lufs).toBeGreaterThan(-16);
+    expect(one.lufs).toBeLessThan(-13);
+  }
+});
