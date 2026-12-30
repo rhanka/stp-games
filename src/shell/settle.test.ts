@@ -37,7 +37,7 @@ const module = (id: string): GameModule => ({
     ...(id.startsWith('speaking') && { look: { effects: true as const } }),
     id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 },
     ...(id === 'early-garage' && { options: [{ id: 'bolide', label: 'Bolide', default: 'lame', choices: [{ value: 'lame', label: 'Essorage' }, { value: 'frelon', label: 'Bras-en-l’Air' }] }] }),
-    ...(id === 'early-tap' && { options: [{ id: 'color', label: 'Couleur', default: 'red', choices: [{ value: 'red', label: 'Rouge' }, { value: 'blue', label: 'Bleu' }] }] }),
+    ...(id.startsWith('early-tap') && { options: [{ id: 'color', label: 'Couleur', default: 'red', choices: [{ value: 'red', label: 'Rouge' }, { value: 'blue', label: 'Bleu' }] }] }),
   },
   create() {
     const outcome = signal<Outcome | null>(null);
@@ -334,7 +334,7 @@ it('keeps the first choice and Play taps on the newly loaded start form', async 
 it('holds a tap made before the frame that shows the start form', async () => {
   const frames: (() => void)[] = [];
   try {
-    await openLate('early-tap', async () => {
+    await openLate('early-tap-slow', async () => {
       vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
     });
     const choice = one('label', 'Bleu');
