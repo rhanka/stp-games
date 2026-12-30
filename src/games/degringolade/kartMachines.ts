@@ -120,7 +120,8 @@ const hands: Part = (r, p, body, trim, pilot) => {
       : action === 'landing' ? stroke(t, [0, -0.12], [0.15, 0.77], [0.32, -0.21], [0.50, 0]) : 0;
     const lift = action === 'jump' ? 0.20 * smooth(t / 0.18) : 0;
     const whip = action === 'boost' ? stroke(t, [0, speed], [0.17, 1], [0.4, 0.82], [0.7, speed]) : speed * 0.35;
-    const wave = action === 'podium' ? Math.sin(t * (side > 0 ? 11 : 8)) * Math.sin(Math.PI * smooth(t / 1.7)) * 0.25 : 0;
+    const wave = action === 'podium' ? Math.sin(t * (side > 0 ? 11 : 8)) * Math.sin(Math.PI * smooth(t % 1.7 / 1.7)) * 0.25 : 0;
+    const sway = action === 'rest' && !calm ? 0.08 * Math.sin(clock * TAU * 1.8 + side) : 0;
     r.material('cloth');
     let last: Vec3 = [side * 0.34, 0.85, 0.56];
     const links = r.level === 'low' || r.level === 'plain' ? 3 : 5;
@@ -128,7 +129,7 @@ const hands: Part = (r, p, body, trim, pilot) => {
       const u = i / links;
       const flop = calm ? 0 : Math.sin(clock * 32 - u * 5 + side) * (stage === 3 ? 0.029 : action === 'boost' ? 0.043 : 0);
       const reach = side * (0.34 + 0.42 * u - fall * u * 0.55 - lift * u) +
-        steer * u * (side === Math.sign(steer) ? 0.08 : 0.39) + wave * u * (side === 1 ? 0.35 : 1) + flop * u;
+        steer * u * (side === Math.sign(steer) ? 0.08 : 0.39) + wave * u * (side === 1 ? 0.35 : 1) + (sway + flop) * u;
       const next: Vec3 = [
         Math.min(0.89, Math.max(-0.89, reach)),
         0.85 + (0.83 - whip * 0.30 + lift - fall * 0.71) * u + Math.sin(u * Math.PI * 2) * 0.046 + wave * u,
@@ -161,9 +162,10 @@ const deadlift: Part = (r, p, body, trim, pilot) => {
     : action === 'landing' ? stroke(age, [0, 0.17], [0.10, -0.15], [0.24, 0.105], [0.45, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.17, -0.07], [0.31, 0.057], [0.49, 0])
     : action === 'podium' ? stroke(age, [0, 0], [0.36, 0.29], [0.70, 0], [0.98, 0.12], [1.13, -0.09], [1.32, 0])
-    : 0.037 * speed;
+    : action === 'rest' ? (p.calm ? 0 : 0.015 * Math.sin(clock * TAU)) : 0.037 * speed;
   const tilt = stage ? steer * (0.055 + stage * 0.042)
     : action === 'hit' ? stroke(age, [0, 0], [0.09, 0.20], [0.19, -0.17], [0.32, 0.07], [0.49, 0])
+    : action === 'rest' && !p.calm ? 0.02 * Math.sin(clock * TAU)
     : action === 'boost' && !p.calm ? Math.sin(clock * 32) * 0.024 * Math.sin(Math.PI * smooth(age / 0.57)) : 0;
   const y = 1.28 + heave;
   for (const side of SIDES) {
@@ -218,7 +220,7 @@ export const washer: Part = (r, p, body, trim) => {
   // The laundry, tumbling in the drum, seen through the glass from behind.
   r.push();
   r.translate(0, 0.54, 0.78);
-  const phase = calm || action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * (2.1 + age * 2.0) : action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : clock * (2.3 + speed * 6);
+  const phase = calm || action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * (2.1 + age * 2.0) : action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : action === 'rest' ? 0.59 + 0.314 * Math.sin(clock * TAU / 0.9) : clock * (2.3 + speed * 6);
   r.rotateZ(phase);
   r.material('cloth');
   for (let i = 0; i < 3; i++) {
@@ -238,27 +240,29 @@ const kettleMesh = (() => {
 const barbecue: Part = (r, p, body, trim, pilot) => {
   const { action, age, clock, stage, speed, calm } = p;
   const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
-  const open = action === 'boost' ? stroke(age, [0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0])
-    : action === 'landing' ? stroke(age, [0, 0], [0.13, 0.73], [0.29, 0.07], [0.41, 0.27], [0.56, 0])
+  const chatter = calm ? 0 : 0.14 * Math.sin(clock * 42) * Math.sin(Math.PI * smooth(age / 0.82));
+  const open = action === 'boost' ? stroke(age, [0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]) + chatter
+    : action === 'landing' ? stroke(age, [0, 0.47], [0.13, 0], [0.24, 0.28], [0.42, 0])
     : action === 'jump' ? 0.47 * smooth(age / 0.22)
     : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
-    : stage ? stage * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) * smooth(age / 0.14) : 0.055 * speed;
+    : stage ? stage * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) * smooth(age / 0.14) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
   // The embers on the grate.
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
   r.material('matte');
-  r.glow(0.86);
+  r.glow(action === 'rest' && !calm ? 0.73 + 0.13 * Math.sin(TAU * clock / 1.1) : 0.86);
   for (const x of [-0.21, 0, 0.21]) for (const z of [0.705, 0.975]) box(r, x, 0.58, z, 0.11, 0.04, 0.11, embers);
   r.glow(0);
   // The sausages; they float on a jump and drop back on a landing.
   const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
-    : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0]) : 0;
+    : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
+    : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
   r.material('steel');
   for (const z of [0.735, 0.945]) {
     r.push();
     r.translate(0, 0.61 + food, z);
     r.rotateZ(Math.PI / 2);
-    r.cylinder(0, 0, 0, 0.045, 0.33, hex(pilot === 'remi' ? 0xe7af24 : 0xb06a29));
+    r.cylinder(0, 0, 0, 0.045, 0.33, hex(pilot === 'remi' || action === 'podium' ? 0xe7af24 : 0xb06a29));
     r.pop();
   }
   // The lid, hinged at the front rim of the kettle: a quarter smaller and lower, it opens over the driver, not over the road.

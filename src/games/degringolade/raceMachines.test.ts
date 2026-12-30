@@ -15,7 +15,7 @@ import { LEVELS, type Kart, type KartId, type PilotId } from './state';
 addCircuit(paris.circuit);
 
 /** The machines the race already draws with their own architecture; one more comes with each commit. */
-const IN_RACE: KartId[] = ['frelon', 'bulldog', 'lame'];
+const IN_RACE: KartId[] = ['frelon', 'bulldog', 'lame', 'comete'];
 
 type Pose = Show['poses'][number];
 

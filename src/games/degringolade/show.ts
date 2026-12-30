@@ -138,10 +138,10 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       pose.age = 0;
     } else pose.age += dt;
     const rough = Math.abs(kart.d) > read(track.half, kart.s) ? 3.4 : 0.9;
-    const wheels = ARCHITECTURES[kart.kart].wheels.length;
-    for (let wheel = 0; wheel < wheels; wheel++) {
+    const wheels = ARCHITECTURES[kart.kart].wheels;
+    for (let wheel = 0; wheel < wheels.length; wheel++) {
       if (!kart.air) pose.bouncing[wheel] += (chance() - 0.5) * rough * Math.min(1, speed / 25) * 0.55;
-      const rest = kart.air ? -0.1 : 0;
+      const rest = kart.air && kart.kart === 'bulldog' && wheels[wheel].z > 0 ? -0.08 : 0;
       pose.bouncing[wheel] += ((rest - pose.bounce[wheel]) * 700 - pose.bouncing[wheel] * 26) * dt;
       pose.bounce[wheel] = clamp(pose.bounce[wheel] + pose.bouncing[wheel] * dt, -0.14, 0.14);
     }
@@ -278,7 +278,7 @@ function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: 
 }
 
 /** The machines whose own architecture the race already draws; the others still wear the old shared body. */
-const RACE_MACHINES = new Set<KartId>(['frelon', 'bulldog', 'lame']);
+const RACE_MACHINES = new Set<KartId>(['frelon', 'bulldog', 'lame', 'comete']);
 
 /** The motion of a machine's own part, from what the race is doing with it. */
 function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
@@ -322,8 +322,16 @@ export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, 
   }
   const machine = ARCHITECTURES[kart.kart];
   const m = motionOf(kart, pose, clock, calm, top);
+  let rearBounce = 0;
+  let rearWheels = 0;
+  machine.wheels.forEach(({ z }, i) => {
+    if (z > 0) {
+      rearBounce += pose.bounce[i];
+      rearWheels++;
+    }
+  });
   drawRaceMachine(r3, kart.kart, kart.pilot, m, { spin: pose.spin, steer: -pose.steer, bounce: (wheel) => pose.bounce[wheel] }, light,
-    { lean: pose.lean, dive: pose.dive, drop: -0.5 * (pose.bounce[2] + pose.bounce[3]) }, (r) => {
+    { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels }, (r) => {
       if (machine.chain) drawChain(r, kart, pose, clock, calm, machine.chain);
       drawFlames(r, kart, pose, clock, calm, machine.flames);
     });
