@@ -53,14 +53,36 @@ valid asset links file, Android opens the site with the browser address bar inst
 
 ## Build
 
-No Gradle wrapper and no binary in the repository: the build uses the Gradle of the runner (see the
-Android workflow). Locally, with a JDK 21 and Gradle:
+No Gradle wrapper and no binary in the repository: the build uses the Gradle of the runner. The
+Android workflow (`.github/workflows/android.yml`, manual dispatch or a `try/android*` branch)
+checks the data file, makes the resources and the store pictures, builds the three release bundles
+and checks their permissions (`scripts/android-permissions.mjs` refuses any permission we did not
+choose). It uploads two artifacts, kept 7 days:
 
-1. `node scripts/android-games.mjs check res`
-2. `cd android && gradle :app:bundleRelease` — one unsigned bundle per game, in
-   `app/build/outputs/bundle/<id>Release/`. `versionName` comes from the root `package.json` and
-   `versionCode` is `major * 1_000_000 + minor * 10_000 + patch`, the same for the three apps (each
-   has its own version space at Google).
+- `android-unsigned` — the three bundles, one per game, in `app/build/outputs/bundle/<id>Release/`.
+  `versionName` comes from the root `package.json` and `versionCode` is
+  `major * 1_000_000 + minor * 10_000 + patch`, the same for the three apps (each has its own
+  version space at Google).
+- `android-store-pictures` — the store pictures of `android/store/<id>/`.
 
-Signing is not configured yet; see `docs/ANDROID.md` for the target Android level, the store
-pictures, `/.well-known/assetlinks.json` and the list of what the owner does.
+**Signing.** Today the bundles are unsigned. When the owner has created the protected GitHub
+environment `games-android` with the upload keystore secrets (`ANDROID_KEYSTORE`, base64;
+`ANDROID_STORE_PASSWORD`; `ANDROID_KEY_ALIAS`; `ANDROID_KEY_PASSWORD`) and set the variable
+`ANDROID_SIGNING` to `enabled`, the workflow's `sign` job signs the three bundles with the upload
+key (jarsigner) and uploads `android-signed`. Until then that job is skipped and nothing is signed.
+Play App Signing then re-signs each app with Google's key at upload.
+
+Locally, with a JDK 21 and Gradle: `node scripts/android-games.mjs check res`, then
+`cd android && gradle :app:bundleRelease`.
+
+## The Android level Google asks for
+
+Read at the source on **2026-12-30**:
+- <https://support.google.com/googleplay/android-developer/answer/11926878> (Play Console Help,
+  « Target API level requirements for Google Play apps »);
+- <https://developer.android.com/google/play/requirements/target-sdk>.
+
+Since **31 August 2026**, new apps and app updates on Google Play must target **Android 16 (API
+level 36) or higher**. The three apps target API 36 (`targetSdk = 36`, `compileSdk = 36`,
+`minSdk = 26`), which satisfies the requirement today; the source and the date are also written at
+`targetSdk` in `app/build.gradle`. Check the source again before each release.

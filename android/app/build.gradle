@@ -50,10 +50,14 @@ if (computedVersionCode <= 0L || computedVersionCode >= 2_100_000_000L) {
 
 android {
     namespace = 'ca.senttech.games'
+    // Same source and date as targetSdk below: API 36 is what Google Play asks for today.
     compileSdk = 36
 
     defaultConfig {
         minSdk = 26
+        // The level Google Play asks for today: API 36 (Android 16) or higher for new apps and
+        // updates since 2026-08-31 — support.google.com/googleplay/android-developer/answer/11926878
+        // and developer.android.com/google/play/requirements/target-sdk, read on 2026-12-30.
         targetSdk = 36
         versionCode = computedVersionCode.toInteger()
         versionName = pkgVersion

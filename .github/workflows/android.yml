@@ -14,11 +14,10 @@ defaults:
     shell: bash
 
 jobs:
-  pictures:
-    # The store pictures of the three apps, made from the games' own box and game pictures by
-    # scripts/android-store.mjs. Nothing is signed and no secret is read.
+  build:
+    # The three release bundles, unsigned, and the store pictures. No secret is read.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,15 +29,76 @@ jobs:
       - run: npm ci
       - name: Install sharp for the picture script
         run: npm install --prefix "$RUNNER_TEMP/sharp" --no-save sharp
-      - name: Check the data file and make the store pictures
+      - name: Check the data file, make the resources and the store pictures
         run: |
           set -euo pipefail
           node scripts/android-games.mjs check
           node scripts/android-games.mjs res
           SHARP_FROM="$RUNNER_TEMP/sharp" node scripts/android-store.mjs
+      - name: Build the three unsigned release bundles
+        working-directory: android
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64}"
+          export PATH="${JAVA_HOME}/bin:${PATH}"
+          java -version
+          gradle --version
+          gradle --no-daemon :app:bundleRelease
+      - name: Print SHA-256 sums and check the merged manifest permissions
+        run: |
+          set -euo pipefail
+          sha256sum android/app/build/outputs/bundle/*Release/*.aab
+          node scripts/android-permissions.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: android/app/build/outputs/bundle/*Release/*.aab
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-store-pictures
           path: android/store/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    # Skipped until the owner has created the protected GitHub environment `games-android` with
+    # the upload keystore secrets (ANDROID_KEYSTORE, base64; ANDROID_STORE_PASSWORD;
+    # ANDROID_KEY_ALIAS; ANDROID_KEY_PASSWORD) and set the variable ANDROID_SIGNING to `enabled`.
+    # Until then the bundles of the build job stay unsigned.
+    if: ${{ vars.ANDROID_SIGNING == 'enabled' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: games-android
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: unsigned
+      - name: Sign the three bundles with the upload key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64}"
+          export PATH="${JAVA_HOME}/bin:${PATH}"
+          mkdir -p signed
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          for aab in unsigned/*/*.aab; do
+            name=$(basename "$aab" .aab)
+            jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -signedjar "signed/${name}-signed.aab" "$aab" "$KEY_ALIAS"
+            jarsigner -verify "signed/${name}-signed.aab"
+            sha256sum "signed/${name}-signed.aab"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-signed
+          path: signed/
           if-no-files-found: error
           retention-days: 7
