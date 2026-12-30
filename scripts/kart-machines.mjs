@@ -47,7 +47,7 @@ async function captureRaces(browser, base) {
   for (const [kart, , , pilot] of names) {
     const circuit = circuits[kart];
     for (const light of ['day', 'night']) {
-      for (const { name, ...screen } of screens) {
+      for (const { name, ...screen } of screens.filter(({ name }) => !process.env.KART_SCREEN || name === process.env.KART_SCREEN)) {
         const page = await browser.newPage({
           ...screen, locale: 'fr-CA', colorScheme: light === 'night' ? 'dark' : 'light', serviceWorkers: 'block',
         });
@@ -55,7 +55,7 @@ async function captureRaces(browser, base) {
         try {
           const address = new URL(base);
           if (light === 'night') address.searchParams.set('debug', 'kart-race-night');
-          address.hash = '#/jeu/course';
+          address.hash = '#/jeu/degringolade';
           await page.clock.install();
           await page.goto(address.href);
           const play = page.getByRole('button', { name: 'Jouer', exact: true });
