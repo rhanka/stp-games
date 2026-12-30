@@ -65,13 +65,15 @@ jobs:
           retention-days: 7
 
   sign:
-    # Skipped until the owner has created the protected GitHub environment `games-android` with
-    # the upload keystore secrets (ANDROID_KEYSTORE, base64; ANDROID_STORE_PASSWORD;
-    # ANDROID_KEY_ALIAS; ANDROID_KEY_PASSWORD) and set the variable ANDROID_SIGNING to `enabled`.
-    # Until then the bundles of the build job stay unsigned. The job also refuses while
+    # Signing happens only from main, by hand (workflow_dispatch), through the protected
+    # environment `games-android` — which the owner restricts to main with required reviewers —
+    # and only when the variable ANDROID_SIGNING is `enabled`. The environment holds the upload
+    # keystore secrets (ANDROID_KEYSTORE, base64; ANDROID_STORE_PASSWORD; ANDROID_KEY_ALIAS;
+    # ANDROID_KEY_PASSWORD). Until then the bundles of the build job stay unsigned, and trial
+    # pushes or dispatches from other branches never sign. The job also refuses while
     # CONTACT_EMAIL is empty in src/pwa/privacy.ts: the store listings need the privacy policy
     # URL, and the pages and their links stay hidden without a contact.
-    if: ${{ vars.ANDROID_SIGNING == 'enabled' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ANDROID_SIGNING == 'enabled' }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -101,10 +103,11 @@ jobs:
           export JAVA_HOME="${JAVA_HOME_21_X64}"
           export PATH="${JAVA_HOME}/bin:${PATH}"
           mkdir -p signed
+          trap 'rm -f "$RUNNER_TEMP/upload.jks"' EXIT
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
           for aab in unsigned/*/*.aab; do
             name=$(basename "$aab" .aab)
-            jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+            jarsigner -keystore "$RUNNER_TEMP/upload.jks" -storepass:env STORE_PASS -keypass:env KEY_PASS \
               -signedjar "signed/${name}-signed.aab" "$aab" "$KEY_ALIAS"
             jarsigner -verify "signed/${name}-signed.aab"
             sha256sum "signed/${name}-signed.aab"

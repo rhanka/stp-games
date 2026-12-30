@@ -77,16 +77,19 @@ are in `docs/play-store/FORMS.md`.
 4. **Enable Play App Signing** for each app and create the upload keystore. Put the keystore
    (base64) and its passwords in the secrets of the protected GitHub environment `games-android`
    (`ANDROID_KEYSTORE`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and
-   set the variable `ANDROID_SIGNING` to `enabled`.
+   set the variable `ANDROID_SIGNING` to `enabled`. Protect the environment with required
+   reviewers and restrict it to the `main` branch: signing runs only from a manual dispatch on
+   `main`, and only for a **signed** AAB does Play internal testing accept the upload.
 5. **Copy the SHA-256 fingerprint of the Play app signing key** of each package from the Play
    Console into `android/fingerprints.json`, run `node scripts/android-games.mjs assetlinks`, and
    deploy the web build so `/.well-known/assetlinks.json` is served (the release pipeline carries
    this one hidden file; nginx serves it from the current release only) — **before** expecting the
    browser bar to disappear.
-6. **Run the Android workflow** (Actions → Android → Run workflow). Before each upload of an app,
-   raise its `code` in `android/games.json` above the last code uploaded for that package — each
-   package has its own code, and an update of one app alone needs no new site version. Download
-   `android-store-pictures` and `android-signed` (or `android-unsigned` for a first internal test).
+6. **Run the Android workflow** (Actions → Android → Run workflow, on `main`). Before each upload
+   of an app, raise its `code` in `android/games.json` above the last code uploaded for that
+   package — each package has its own code, and an update of one app alone needs no new site
+   version. Download `android-store-pictures` and `android-signed` — the unsigned bundles are for
+   inspection only: Play refuses an unsigned upload.
 7. **Fill the three store listings**: the texts of `docs/play-store/STORE.md`, the pictures, the
    privacy policy URL, and the answers of `docs/play-store/FORMS.md` (data safety, content rating).
 8. **Submit to internal testing**, install the Play-signed build, and verify: it opens full screen

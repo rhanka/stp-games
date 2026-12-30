@@ -81,7 +81,11 @@ environment `games-android` with the upload keystore secrets (`ANDROID_KEYSTORE`
 `ANDROID_STORE_PASSWORD`; `ANDROID_KEY_ALIAS`; `ANDROID_KEY_PASSWORD`) and set the variable
 `ANDROID_SIGNING` to `enabled`, the workflow's `sign` job signs the three bundles with the upload
 key (jarsigner) and uploads `android-signed`. Until then that job is skipped and nothing is signed.
-The job also refuses while `CONTACT_EMAIL` is empty in `src/pwa/privacy.ts`
+Signing runs only from a **manual dispatch on `main`**, through the environment — which the owner
+protects with required reviewers and restricts to `main` — so trial pushes and dispatches from
+other branches never sign; the job passes the passwords to jarsigner through the environment
+(`:env`, not on the command line) and removes the decoded keystore on exit. The job also refuses
+while `CONTACT_EMAIL` is empty in `src/pwa/privacy.ts`
 (`node scripts/android-contact.mjs`): the store listings need the privacy policy URL, and the
 pages and their links stay hidden without a contact. Play App Signing then re-signs each app with
 Google's key at upload.
