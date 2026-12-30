@@ -44,18 +44,20 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
       failed3D.value && options.value.vue === '2d'
         ? texts.failed3D
         : null),
-    /** A different exhibit or race setup starts from the beginning. Changing the view alone never does. */
+    /** A different exhibit or race setup starts from the beginning. Device preferences can change on resume. */
     matchesRound(own: Readonly<Record<string, string>>) {
       const spec = meta.showcase;
       if (!spec) return true;
       // Freeze the displayed look before choose() updates the visit. Later rounds have their own choices.
       const previous = resolveOptions(meta, { ...defaults, ...own }, age);
       return [spec.option, spec.paintOption, ...spec.rows ?? [], ...spec.tuneOptions ?? []]
-        .every(id => !id || (kept && kept[id] === own[id] ? opening[id] : previous[id]) === options.value[id]);
+        .every(id => !id || id === 'vue' || remembered.includes(id) ||
+          (kept && kept[id] === own[id] ? opening[id] : previous[id]) === options.value[id]);
     },
-    /** The options of a kept round, with its look as the form shows it, and its own view unless the player has chosen one on this page. */
+    /** The kept setup with the displayed look and device preferences. The kept view has its own fallback. */
     ofKept(own: Readonly<Record<string, string>>): Record<string, string> {
-      return { ...options.value, ...own, ...lookOf(own), ...(own.vue && { vue: failed3D.value ? '2d' : here.vue ?? own.vue }) };
+      const preferences = Object.fromEntries(remembered.map(id => [id, options.value[id]]));
+      return { ...options.value, ...own, ...lookOf(own), ...preferences, ...(own.vue && { vue: failed3D.value ? '2d' : here.vue ?? own.vue }) };
     },
     choose(id: string, value: string) {
       batch(() => {

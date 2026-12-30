@@ -158,7 +158,8 @@ export function Showcase({ module, age, options, choose }: Props) {
 
   useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
+      if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey ||
+        e.target instanceof Element && e.target.closest('input, .g-model-credits')) return;
       const form = root.current!.closest('form')!;
       const bare = e.target === document.body;
       if (!bare && !root.current!.contains(e.target as Node)) return;

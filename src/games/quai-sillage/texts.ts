@@ -60,7 +60,7 @@ const en: typeof fr = {
     "Your car accelerates on its own. Brake before a bend to keep your grip.",
     "Brake cleanly or follow close behind another car to recharge your boost.",
     "Save your boost for overtaking on a straight.",
-    ["Touch the road and pull your thumb left or right to steer. The arrows also steer. Use Brake to slow down and Boost to speed up.",
+    ["Touch the road and pull your thumb left or right to steer. The chevrons also steer. Use Brake to slow down and Boost to speed up.",
       "Use ← → to steer, ↓ to brake and Space to boost."],
   ],
   quality: "Graphics",

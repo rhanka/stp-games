@@ -31,15 +31,20 @@ function create(ctx: GameContext): GameInstance {
   const quality = ctx.options.qualite ?? "auto";
   const controls = createDrivingControls();
   let shape: GameShape = { ...view, wide: false, over: { left: 0, right: 0 } };
+  let pixels = 1;
   let layout = controlLayout(shape);
+  const fitControls = (scale: number) => {
+    pixels = scale;
+    layout = controlLayout(shape, pixels);
+    controls.fit(pixels, Math.min(shape.width, shape.height) * pixels);
+  };
   const field = () => [0, 0, shape.width, 0, shape.width, shape.height, 0, shape.height];
   return {
     status, score, outcome, written: signal(true),
     fit(next) {
+      if (next.wide !== shape.wide) controls.cancelTouches();
       shape = next;
-      layout = controlLayout(shape);
-      const pixels = shape.pixels ?? 1;
-      controls.fit(pixels, Math.min(shape.width, shape.height) * pixels);
+      fitControls(next.pixels ?? pixels);
     },
     field,
     input(event) { controls.input(event, layout); },
@@ -82,8 +87,7 @@ function create(ctx: GameContext): GameInstance {
     },
     render(r) {
       if (flat) return coverPicture(r);
-      layout = controlLayout(shape, r.pixels);
-      controls.fit(r.pixels ?? 1, Math.min(shape.width, shape.height) * (r.pixels ?? 1));
+      if (r.pixels !== undefined && r.pixels !== pixels) fitControls(r.pixels);
       drawHud(r, race, shape, layout, controls.pressed, r.reducedMotion, eye.rush, controls.ring);
     },
     render3d: flat ? undefined : (r) => {
@@ -107,7 +111,6 @@ const game: GameModule = {
     players: 1,
     view,
     wide: { height: view.height },
-    upright: { width: view.width },
     categories: ["adresse"],
     energy: "lively",
     fingers: 2,

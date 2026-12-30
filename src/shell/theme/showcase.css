@@ -157,7 +157,7 @@
 .g-model-credits {
   box-sizing: border-box;
   width: calc(100% - 24px);
-  padding: 5px 9px;
+  padding-inline: 9px;
   border-radius: 12px;
   background: #111d30ed;
   color: #f4f7fd;
@@ -168,12 +168,14 @@
 
 .g-model-credits summary {
   cursor: pointer;
+  min-height: 44px;
+  line-height: max(44px, 2.75rem);
 }
 
 .g-model-credit-list {
   max-height: 8rem;
   overflow-y: auto;
-  margin-top: 5px;
+  padding-bottom: 5px;
 }
 
 .g-model-credits p {
@@ -185,6 +187,10 @@
 }
 
 .g-model-credits a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
   color: inherit;
   text-decoration: underline;
 }

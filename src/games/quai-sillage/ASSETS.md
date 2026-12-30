@@ -82,5 +82,6 @@ The full car directory weighs 7,702,770 bytes including the source record and li
 | Offline fallback car and rival livery | Original geometry in [car.ts](car.ts) | Original work for this game, reserved by the project owner. |
 | Circuit and dockside city | Original route in [track.ts](track.ts) and generated scenery in [city.ts](city.ts) | Original work for this game, reserved by the project owner. |
 | Motor, tyres, wind, rain and race cues | Existing synthesis in [held.ts](../../audio/held.ts) and [effects.ts](../../audio/effects.ts) | Existing project code under the [repository licence](../../../LICENSE). |
-| Interface and race picture | Original geometry in [hud.ts](hud.ts) and [box.ts](box.ts) | Original work for this game, reserved by the project owner. |
+| Race interface | Original geometry in [hud.ts](hud.ts) | Original work for this game, reserved by the project owner. |
+| Catalogue cover and flat fallback | [Catalogue render](../../shell/theme/pictures/box-quai-sillage.webp) and [tracing](box.ts) of the adapted Goblin | CC BY 4.0, derived from ollitei's Goblin. |
 | Shared typography | [Caprasimo](https://github.com/docrepair-fonts/caprasimo-fonts) and [Gabarito](https://github.com/naipefoundry/gabarito), bundled by the shell | SIL Open Font License 1.1. Local notices for [Caprasimo](../../shell/fonts/caprasimo-LICENSE.txt) and [Gabarito](../../shell/fonts/gabarito-LICENSE.txt). |

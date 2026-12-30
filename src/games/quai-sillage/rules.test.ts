@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRandom } from "../../core/random";
-import { BOOST_SPEED, createRace, FINISH, finishGap, lap, nextGap, position, START, step, type Command } from "./rules";
-import { drive, DT, type Hands } from "./drivers.test-helper";
-import { ahead, HALF_ROAD, LENGTH, offsetAt, road } from "./track";
+import { BOOST_SPEED, createRace, FINISH, finishGap, lap, nextGap, position, START, step, TOP_SPEED, type Command } from "./rules";
+import { drive, DT, simulatedHands, type Hands } from "./drivers.test-helper";
+import { ahead, clamp, curvature, HALF_ROAD, LENGTH, metresToBend, offsetAt, road } from "./track";
 
 const handsOff: Command = { steer: 0, brake: false, boost: false };
 const tick = (race: ReturnType<typeof createRace>, count: number, command = handsOff) => {
@@ -199,6 +199,27 @@ describe("the race", () => {
     expect(before).toBeGreaterThanOrEqual(2);
     expect(Math.min(...speeds)).toBeLessThan(38);
   });
+
+  it.each([TOP_SPEED, BOOST_SPEED])("holds behind a slower car in the same lane at %s m/s", (speed) => {
+    const race = createRace();
+    race.time = 5;
+    Object.assign(race.player, { s: 30, lane: 0, speed });
+    const [rival] = race.rivals;
+    race.rivals = [rival];
+    Object.assign(rival, { s: 47, speed: 35, lane: 0, home: 0, laneTarget: 0, pace: 35 / 54.6, mistake: Infinity });
+    const speeds: number[] = [];
+    let closestAligned = Infinity;
+    for (let i = 0; i < 120; i++) {
+      speeds.push(race.player.speed);
+      tick(race, 1, { ...handsOff, boost: speed === BOOST_SPEED });
+      const lateralGap = Math.abs(rival.lane - race.player.lane);
+      if (lateralGap < 2.05) closestAligned = Math.min(closestAligned, Math.abs(rival.s - race.player.s));
+      expect(race.wall).toBe(0);
+      if (speeds.length === 30) expect(speeds.shift()! - race.player.speed).toBeLessThanOrEqual(6 + 1e-8);
+    }
+    expect(closestAligned).toBeGreaterThanOrEqual(5.3 - 1e-8);
+    expect(closestAligned).toBeLessThan(5.5);
+  });
 });
 
 it("paces the rivals by level, with a seeded form of each race around its pace", () => {
@@ -313,7 +334,7 @@ it("finishes with the same time, rank and contacts for the same seed and hands",
 });
 
 it("rewards good manual braking over both help and full throttle", () => {
-  let fasterThanFullThrottle = 0;
+  let totalAdvantage = 0;
   for (const seed of seeds) {
     const manual = drive(seed, "good", "moyen");
     const assisted = drive(seed, "good-assisted", "moyen");
@@ -322,9 +343,42 @@ it("rewards good manual braking over both help and full throttle", () => {
     expect(manual.time!).toBeLessThan(assisted.time! - 2);
     const fullThrottle = drive(seed, "good-no-brake", "moyen");
     expect(fullThrottle.time).not.toBeNull();
-    if (manual.time! < fullThrottle.time!) fasterThanFullThrottle++;
+    totalAdvantage += fullThrottle.time! - manual.time!;
   }
-  expect(fasterThanFullThrottle).toBeGreaterThanOrEqual(36);
+  expect(totalAdvantage / seeds.length).toBeGreaterThanOrEqual(3);
+  expect(totalAdvantage / seeds.length).toBeLessThanOrEqual(5);
+});
+
+it("makes a wide line pay its outside arc in a bend", () => {
+  const distance = (lane: number) => {
+    const race = createRace();
+    race.time = 1;
+    race.rivals = [];
+    Object.assign(race.player, { s: 360, lane, speed: 32 });
+    const steer = -(32 ** 2) / (25 * (64 + lane));
+    tick(race, 1, { ...handsOff, steer });
+    return (race.player.s - 360) / race.player.speed / DT;
+  };
+  expect(distance(-4.2)).toBeCloseTo(1);
+  expect(distance(4.2)).toBeCloseTo(64 / 68.2, 8);
+});
+
+it("beats a solo no-brake driver aiming wide and using boost close to bends", () => {
+  const solo = (wide: boolean) => {
+    const race = createRace(createRandom(7));
+    race.rivals = [];
+    const manual = simulatedHands(7, "good");
+    for (let frame = 0; frame < 60 * 90 && race.player.finish === null; frame++) {
+      const { s, lane, speed, lateral } = race.player;
+      const turn = curvature(s + speed * 0.075);
+      const steer = clamp(-(speed ** 2) * turn / ((1 + turn * lane) * 25) + (4.2 - lane) * 0.33 - lateral * 0.11, -1, 1);
+      tick(race, 1, wide ? { ...handsOff, steer, boost: metresToBend(s) > 40 && speed > 34 } : manual(race));
+    }
+    expect(race.player.finish).not.toBeNull();
+    return race.player.finish!;
+  };
+  const manual = solo(false), outside = solo(true);
+  expect(outside).toBeGreaterThan(manual + 1);
 });
 
 for (const level of levels) {

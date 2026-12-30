@@ -35,15 +35,17 @@ export function finishGapLabel(race: Race): string {
 
 export function controlLayout({ width, height }: GameShape, pixels = 1): Record<Button, Rect> {
   const side = 10;
-  const size = 48 / pixels;
-  const boostWidth = 58 / pixels;
+  const size = readable({ pixels }, 54, 48);
+  const boostWidth = readable({ pixels }, 64, 58);
   const gap = 5 / pixels;
   const y = height - size - 12;
+  const brakeX = width - side - size - boostWidth - gap;
+  const pedalY = brakeX < side + 2 * (size + gap) ? y - size - gap : y;
   return {
     left: { x: side, y, width: size, height: size },
     right: { x: side + size + gap, y, width: size, height: size },
-    down: { x: width - side - size - boostWidth - gap, y, width: size, height: size },
-    primary: { x: width - side - boostWidth, y, width: boostWidth, height: size },
+    down: { x: brakeX, y: pedalY, width: size, height: size },
+    primary: { x: width - side - boostWidth, y: pedalY, width: boostWidth, height: size },
   };
 }
 

@@ -93,11 +93,12 @@ export function lap(race: Race): number {
   return clamp(Math.floor(race.player.s / LENGTH) + 1, 1, LAPS);
 }
 
-/** Progress along the loop. Rivals keep the shorter inside path; the player's labour is counted on the centreline, so hugging the inside gains no shortcut. */
-function advance(car: Car, dt: number, time: number, centreline = false, heading = 0): void {
+/** Running wide adds distance. Only rivals get the shorter inside path. */
+function advance(car: Car, dt: number, time: number, player = false, heading = 0, stopAt = Infinity): void {
   const previous = car.s;
   const turn = curvature(car.s);
-  car.s += car.speed * Math.cos(heading) * dt / (centreline ? 1 : 1 + turn * car.lane);
+  const lane = player ? Math.max(0, car.lane) : car.lane;
+  car.s = Math.min(stopAt, previous + car.speed * Math.cos(heading) * dt / (1 + turn * lane));
   if (car.finish === null && car.s >= FINISH) car.finish = time - dt * (car.s - FINISH) / (car.s - previous);
 }
 
@@ -188,8 +189,9 @@ function moveRival(race: Race, rival: Rival, dt: number, random: () => number) {
 }
 
 /** Two bodies that touch push each other apart over about a quarter of a second, and both pay speed for it. Room lost to a rail goes to the other car. */
-function separate(race: Race, dt: number): void {
+function separate(race: Race, dt: number, playerFloor: number): void {
   const cars: Car[] = [race.player, ...race.rivals];
+  const slow = (car: Car, speed: number) => { car.speed = Math.max(car === race.player ? playerFloor : 0, speed); };
   for (let i = 0; i < cars.length; i++) {
     for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
@@ -209,12 +211,12 @@ function separate(race: Race, dt: number): void {
       if (a.lateral * side > 0) a.lateral *= Math.max(0, 1 - 8 * dt);
       if (b.lateral * side < 0) b.lateral *= Math.max(0, 1 - 8 * dt);
       if (Math.abs(ds) < CAR_LENGTH && Math.abs(dl) < CAR_WIDTH) {
-        a.speed = Math.max(0, a.speed - 2 * dt);
-        b.speed = Math.max(0, b.speed - 2 * dt);
+        slow(a, a.speed - 2 * dt);
+        slow(b, b.speed - 2 * dt);
         const behind = ds >= 0 ? a : b;
         const ahead = ds >= 0 ? b : a;
         if (behind.speed > ahead.speed) {
-          behind.speed = Math.max(ahead.speed, behind.speed - (6 + (behind.speed - ahead.speed)) * dt);
+          slow(behind, Math.max(ahead.speed, behind.speed - (6 + (behind.speed - ahead.speed)) * dt));
         }
         const overlap = CAR_LENGTH - Math.abs(ds);
         const back = Math.min(overlap / 2, 3 * dt);
@@ -238,8 +240,7 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
     player.speed = Math.max(Math.min(speed, 13), speed - BRAKE * dt);
     for (const rival of rivals) moveRival(race, rival, dt, random);
     advance(player, dt, race.time, true);
-    separate(race, dt);
-    player.speed = Math.max(player.speed, speed - BRAKE * dt);
+    separate(race, dt, speed - BRAKE * dt);
     return;
   }
 
@@ -257,7 +258,7 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   const askedForce = -race.steer * STEERING_FORCE * Math.min(1, speed / 11) ** 2;
   // Once the tyres wash out, grip returns over the rest of the bend.
   const tractionLoss = clamp((load - GRIP - 1.5) / 9, 0, 1);
-  const recovery = tractionLoss > race.tractionLoss ? 8 : 0.54;
+  const recovery = tractionLoss > race.tractionLoss ? 8 : 0.38;
   race.tractionLoss += (tractionLoss - race.tractionLoss) * (1 - Math.exp(-recovery * dt));
   const availableGrip = GRIP - race.tractionLoss * 6;
   const force = clamp(askedForce, -availableGrip, availableGrip);
@@ -315,23 +316,29 @@ export function step(race: Race, command: Command, dt: number, random = () => 0.
   const throttle = wall ? 0 : drive * (1 - lift) - lift;
   const acceleration = (brake > 0 ? -brake : throttle) - bendScrub - steeringScrub - wallDrag;
   const limit = race.boosting ? BOOST_SPEED : Math.max(TOP_SPEED, speed - 3.1 * dt);
-  player.speed = clamp(speed + acceleration * dt, Math.min(speed, 18), limit);
+  const roadFloor = Math.max(Math.min(speed, 18), speed - BRAKE * dt);
+  const floor = roadFloor - hit;
+  player.speed = clamp(speed + acceleration * dt, roadFloor, limit) - hit;
+  let stopAt = Infinity;
   for (const rival of rivals) {
     const gap = rival.s - player.s;
-    if (gap > 0 && gap < CAR_LENGTH + 12 && Math.abs(rival.lane - player.lane) < ZONE_WIDTH) {
-      const allowed = rival.speed + Math.max(0, gap - CAR_LENGTH) * 3.0;
-      if (player.speed > allowed) player.speed = Math.max(allowed, player.speed - 12 * dt);
+    const room = Math.max(0, gap - CAR_LENGTH);
+    if (gap > 0 && Math.abs(rival.lane - player.lane) < ZONE_WIDTH) {
+      const allowed = rival.speed + Math.min(room * 3, Math.sqrt(2 * BRAKE * room));
+      player.speed = Math.max(floor, Math.min(player.speed, allowed));
     }
   }
-
-  // Scrub, braking and traffic all share one deceleration budget.
-  const floor = Math.max(Math.min(speed, 18), speed - BRAKE * dt);
-  player.speed = Math.max(player.speed, floor) - hit;
-  for (const rival of rivals) moveRival(race, rival, dt, random);
+  for (const rival of rivals) {
+    const wasAhead = rival.s >= player.s;
+    moveRival(race, rival, dt, random);
+    // If a lane closes too late to brake, the body still blocks forward travel.
+    if (wasAhead && Math.abs(rival.lane - player.lane) < CAR_WIDTH) {
+      stopAt = Math.min(stopAt, Math.max(player.s, rival.s - CAR_LENGTH));
+    }
+  }
   const previousLap = lap(race);
-  advance(player, dt, race.time, true, wall ? 0 : player.heading);
-  separate(race, dt);
-  player.speed = Math.max(player.speed, floor - hit);
+  advance(player, dt, race.time, true, wall ? 0 : player.heading, stopAt);
+  separate(race, dt, floor);
   if (lap(race) !== previousLap) race.lapStarted = race.time;
   race.shift = clamp(Math.floor(player.speed / 11), 0, 5);
 }

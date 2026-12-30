@@ -14,13 +14,14 @@ const parts = Object.keys(import.meta.glob('../../games/*/parts/*.ts')).filter((
 const has = (name: string) => names.includes(`${name}.webp`);
 const inBothLights = (name: string) => has(`${name}-light`) && has(`${name}-dark`);
 
-/** The first games have a painted box. Those that came after draw their own: `cover.box`, docs/GAME_CONTRACT.md. No painting is added. */
+/** The first games have painted boxes. The racing cover ships a render with its drawn fallback. */
 const PAINTED = 26;
 
 it('has a painted box for each of the first games, and a drawn one for the others', () => {
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);
   expect(listed.length).toBeGreaterThan(10);
-  expect(listed.filter((id) => has(`box-${id}`))).toHaveLength(PAINTED);
+  expect(has('box-quai-sillage')).toBe(true);
+  expect(listed.filter((id) => id !== 'quai-sillage' && has(`box-${id}`))).toHaveLength(PAINTED);
   expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(Object.keys(pictures).sort());
   // Nothing is published for a game that is not here.
   expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual(['box-ecris-et-hop-en.webp', 'box-solitaire-en.webp']);
