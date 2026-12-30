@@ -26,8 +26,8 @@ Copyright (c) 2022-present Preact Team
 Copyright (c) 2026 Sentropic
 
 @sentropic/sound 0.1.2 (MIT AND CC0-1.0), the original MIT notice retained
-by @sentropic/scene 0.1.1, and versions of this project received under MIT
-through 0.2.189
+by @sentropic/scene 0.1.1, and the historical top-level licence of this
+project through version 0.2.189
 Copyright (c) 2026 stp-games contributors
 
 Vite 8.4.5 core, where its runtime helpers are included in a build
@@ -91,7 +91,7 @@ Sound effects and music / Effets sonores et musiques
 Attribution: 16987231 Canada Inc. (CC BY-NC 4.0)
 https://creativecommons.org/licenses/by-nc/4.0/
 
-16987231 Canada Inc. licenses the games’ sound effects and music under
+16987231 Canada Inc. licenses its sound effects and music for the games under
 Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
 4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
 rendered audio and the notes and parameters that define how they sound,
@@ -100,11 +100,12 @@ file reserved under the games licence stays under the games licence. The
 reusable sound engine code is under Apache 2.0.
 See “Sound and music inventory” in SPLIT.md.
 
-The games licence expressly allows use of the sounds as part of authorized
-free play, including a café’s own free station open equally to people who
-buy nothing. This permission is independent of CC BY-NC 4.0.
+The games licence expressly allows use of the company’s sound effects and
+music as part of authorized free play, including a café’s own free station
+open equally to people who buy nothing. This permission is independent of
+CC BY-NC 4.0.
 
-16987231 Canada Inc. place les effets sonores et les musiques des jeux
+16987231 Canada Inc. place ses effets sonores et ses musiques pour les jeux
 sous licence Creative Commons Attribution – Pas d’Utilisation Commerciale
 4.0 International (CC BY-NC 4.0), dans LICENSE-SOUNDS. Cette licence
 couvre les sons eux-mêmes, y compris le rendu audio ainsi que les notes et
@@ -114,10 +115,11 @@ demeure régi par cette dernière. Le code du moteur sonore réutilisable est
 sous licence Apache 2.0.
 Voir la section « Sound and music inventory » de SPLIT.md.
 
-La licence des jeux autorise expressément l’utilisation des sons dans le
-cadre du jeu gratuit permis, y compris sur la borne gratuite d’un café,
-accessible de la même façon aux personnes qui n’achètent rien. Cette
-permission est indépendante de la licence CC BY-NC 4.0.
+La licence des jeux autorise expressément l’utilisation des effets sonores
+et des musiques de la société dans le cadre du jeu gratuit permis,
+y compris sur la borne gratuite d’un café, accessible de la même façon
+aux personnes qui n’achètent rien. Cette permission est indépendante de
+la licence CC BY-NC 4.0.
 
 Paris circuit data
 ------------------
@@ -167,11 +169,17 @@ src/note-highway/PROVENANCE.md.
 Car models and textures
 -----------------------
 
-The Midnight Wake / Quai Sillage imported car adaptations in
-public/race-cars/v3/ carry CC BY 4.0. The game's garage credits the authors.
+The Goblin, Selva and Vacum GT adaptations in public/race-cars/v3/ retain
+their upstream CC BY 4.0 terms. Keep public/race-cars/v3/CC-BY-4.0.txt with
+these adaptations. The game's garage credits the authors.
+
+Les adaptations de Goblin, Selva et Vacum GT dans public/race-cars/v3/
+conservent leurs conditions d’origine CC BY 4.0. Conservez
+public/race-cars/v3/CC-BY-4.0.txt avec ces adaptations. Le garage du jeu
+indique les auteurs.
+
 Original source links, model changes and recorded source hashes are in
 src/games/quai-sillage/ASSETS.md and public/race-cars/v3/vinish-source-2026-12-27.md.
-Keep public/race-cars/v3/CC-BY-4.0.txt with the adaptations.
 
 * Goblin, “Fictional supercar - V12 Goblin” by ollitei. Plate and shadow
   geometry removed, markings edited, and textures combined in a game atlas.
@@ -188,25 +196,52 @@ Keep public/race-cars/v3/CC-BY-4.0.txt with the adaptations.
   glass, grilles and lamps were adapted as detailed in the source record.
   https://vinish.dev/free-3d-models/realistic-cars
 
-source-gap: The vinish.dev source record documents CC BY 4.0 declarations in
-the five source GLBs. The available record lacks a full source page capture
-and independent verification of the publisher’s identity or geometry origin.
+Source not verified. The vinish.dev page reviewed on 29 December 2026
+and the five source GLBs declare CC BY 4.0 for the source models. The
+publisher’s identity and the origin of the geometry remain unverified.
+The five adaptations are excluded from the three STP Games licences.
+
+Mention « source non vérifiée ». La page de vinish.dev consultée le
+29 décembre 2026 et les cinq fichiers GLB sources déclarent les modèles
+d’origine sous CC BY 4.0. L’identité de l’éditeur et l’origine de la
+géométrie restent non vérifiées. Les cinq adaptations sont exclues des
+trois licences STP Games.
 
 Recorded synthetic voices
 -------------------------
 
 Écris, et hop ! uses the Julien and Léa catalogue voices generated with
 Mistral AI’s voxtral-mini-tts-3-1 speech API. The 476 French clips and their
-manifest are in public/assets/voice/ecris-et-hop/fr/v1/. As recorded in
-docs/RELEASE.md, section 3.1 of Mistral’s Commercial Terms assigns Mistral’s
-rights, if any, in the output to the customer to the extent the law permits.
-Service use is also subject to Mistral’s Usage Policy.
+manifest.json are in public/assets/voice/ecris-et-hop/fr/v1/. Section 3.1
+of Mistral’s Commercial Terms reviewed on 29 December 2026 states that,
+as between Mistral and its customer and to the extent permitted by law,
+the customer owns the output and receives any rights Mistral holds in it.
+Under section 3.2, the game labels these voices as synthetic. Service use
+is also subject to Mistral’s Usage Policy.
+
+Écris, et hop ! utilise les voix de catalogue Julien et Léa générées
+avec l’API vocale voxtral-mini-tts-3-1 de Mistral AI. Les 476 extraits
+en français et leur fichier manifest.json se trouvent dans
+public/assets/voice/ecris-et-hop/fr/v1/. L’article 3.1 des conditions
+commerciales de Mistral consultées le 29 décembre 2026 prévoit que,
+dans les rapports entre Mistral et son client et dans la mesure permise
+par la loi, le client est propriétaire du contenu généré et reçoit les
+droits que Mistral y détient. Conformément à l’article 3.2, le jeu signale
+que ces voix sont synthétiques. L’utilisation du service est aussi
+soumise à la politique d’utilisation de Mistral.
 https://legal.mistral.ai/terms/commercial-terms-of-service/
 https://legal.mistral.ai/terms/usage-policy/
 
-source-gap: The repository records the output assignment and voice model.
-A separate public licence for the catalogue voices or any independent
-third-party rights in the clips could not be established.
+Source not verified. The origin of the preset voices, any speaker consents
+and any third-party permissions to redistribute the clips as separate
+files remain unverified. The .mp3 recordings are excluded from the three
+STP Games licences. The manifest.json is covered by the games licence.
+
+Mention « source non vérifiée ». L’origine des voix de catalogue, le
+consentement des personnes enregistrées et les éventuelles autorisations
+de tiers pour redistribuer les extraits en fichiers séparés restent à
+vérifier. Les enregistrements .mp3 sont exclus des trois licences STP
+Games. Le fichier manifest.json relève de la licence des jeux.
 
 Vendored deployment tooling
 ---------------------------
@@ -235,8 +270,19 @@ under MPL and tell recipients how to obtain it. Vite's LICENSE.md also lists
 notices for code bundled into Vite. Consult those entries when shipping that
 code. Running a build tool alone does not relicense its output.
 
-Earlier MIT grants remain valid for the material received under them. Keep
-the historic contributor line and the MIT text wherever that grant applies.
+Versions up to and including 0.2.189 were published with MIT as the
+top-level licence. Recipients retain all rights validly granted under
+MIT. Third-party material remains subject to its applicable terms. The
+exclusions in LICENSE apply to the three licences stated there.
+Keep the historic contributor line and MIT text wherever that grant applies.
+
+Les versions jusqu’à la 0.2.189 incluse ont été publiées avec la licence
+MIT à la racine du dépôt. Les destinataires conservent tous les droits
+valablement accordés sous MIT. Les éléments de tiers restent soumis à
+leurs conditions applicables. Les exclusions dans LICENSE s’appliquent
+aux trois licences qui y figurent. Conservez la mention historique des
+contributeurs et le texte MIT partout où cette licence s’applique.
+
 Public-domain sources identified in docs/PINBALL.md retain their status.
 The company licences cover only rights the company may grant.
 

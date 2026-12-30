@@ -8,7 +8,7 @@ sons, est sous licence Apache 2.0 (LICENSE-APACHE). Le tableau
 « Engine inventory » de SPLIT.md énumère les fichiers du moteur. Les
 paquets installés conservent les licences indiquées dans NOTICE.
 
-16987231 Canada Inc. place les effets sonores et les musiques des jeux
+16987231 Canada Inc. place ses effets sonores et ses musiques pour les jeux
 sous licence Creative Commons Attribution – Pas d’Utilisation Commerciale
 4.0 International (CC BY-NC 4.0), dans LICENSE-SOUNDS. Cette licence
 couvre les sons eux-mêmes, y compris le rendu audio ainsi que les notes et
@@ -18,20 +18,35 @@ demeure régi par cette dernière. Le code du moteur sonore réutilisable est
 sous licence Apache 2.0.
 Voir la section « Sound and music inventory » de SPLIT.md.
 
-La licence des jeux autorise expressément l’utilisation des sons dans le
-cadre du jeu gratuit permis, y compris sur la borne gratuite d’un café,
-accessible de la même façon aux personnes qui n’achètent rien. Cette
+La licence des jeux autorise expressément l’utilisation des effets sonores
+et des musiques de la société dans le cadre du jeu gratuit permis,
+y compris sur la borne gratuite d’un café, accessible de la même façon
+aux personnes qui n’achètent rien. Cette
 permission est indépendante de la licence CC BY-NC 4.0.
+
+Source non vérifiée
+
+Les adaptations de Ternik, Orvane, Cadrin GT, Sorell et Ioneve dans
+public/race-cars/v3/ et les enregistrements .mp3 de Julien et Léa dans
+public/assets/voice/ecris-et-hop/fr/v1/ sont exclus des trois licences
+STP Games (Apache 2.0, CC BY-NC 4.0 et Licence de jeu gratuit STP Games),
+y compris pour les droits que la société y détient. NOTICE indique les
+conditions d’origine relevées et les droits qui restent à clarifier.
+Le fichier manifest.json joint aux enregistrements relève de la licence des jeux.
 
 Les autres éléments créés par la société, y compris ceux ajoutés après cet
 inventaire, sont des « Jeux » régis par la Licence de jeu gratuit STP Games
 1.0 (LICENCE-JEUX.fr.md). Ils comprennent le code et les règles des jeux,
 les niveaux, scénarios, textes, noms, dessins, icônes, le catalogue et la
 documentation. Les éléments de tiers énumérés dans NOTICE conservent leurs
-propres licences. Les copies déjà reçues sous licence MIT, jusqu’à la version
-0.2.189 comprise, conservent les droits accordés par celle-ci. Les deux
-versions de la licence des jeux ont la même valeur. En cas de divergence,
-vous pouvez invoquer celle qui vous est la plus favorable.
+conditions. Les deux versions de la licence des jeux ont la même valeur.
+En cas de divergence, vous pouvez invoquer celle qui vous est la plus favorable.
+
+Cette carte s’applique à toute version qui l’inclut. Les versions jusqu’à
+la 0.2.189 incluse ont été publiées avec la licence MIT à la racine du dépôt.
+Les destinataires conservent tous les droits valablement accordés sous MIT.
+Les éléments de tiers restent soumis à leurs conditions applicables.
+Les exclusions de cette carte s’appliquent aux trois licences qui y figurent.
 
 IN ENGLISH
 
@@ -64,7 +79,7 @@ hosting and arcade products built with the engine and your own content.
 
 SOUND EFFECTS AND MUSIC  |  CC BY-NC 4.0  |  LICENSE-SOUNDS
 
-16987231 Canada Inc. licenses the games’ sound effects and music under
+16987231 Canada Inc. licenses its sound effects and music for the games under
 Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
 4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
 rendered audio and the notes and parameters that define how they sound,
@@ -73,9 +88,10 @@ file reserved under the games licence stays under the games licence. The
 reusable sound engine code is under Apache 2.0.
 See “Sound and music inventory” in SPLIT.md.
 
-The games licence expressly allows use of the sounds as part of authorized
-free play, including a café’s own free station open equally to people who
-buy nothing. This permission is independent of CC BY-NC 4.0.
+The games licence expressly allows use of the company’s sound effects and
+music as part of authorized free play, including a café’s own free station
+open equally to people who buy nothing. This permission is independent of
+CC BY-NC 4.0.
 
 GAMES  |  STP Games Free Play Licence 1.0
 Texte français : LICENCE-JEUX.fr.md. English text: LICENSE-GAMES.
@@ -102,6 +118,16 @@ one that favours you.
   Docs, tests, tools            Collection descriptions, release notes,
                                 design assets, game tests and playthroughs.
 
+SOURCE NOT VERIFIED (source non vérifiée)
+
+The Ternik, Orvane, Cadrin GT, Sorell and Ioneve adaptations in
+public/race-cars/v3/ and the Julien and Léa .mp3 recordings in
+public/assets/voice/ecris-et-hop/fr/v1/ are excluded from all three STP Games
+licences (Apache 2.0, CC BY-NC 4.0 and the STP Games Free Play Licence),
+including any rights the company holds in them. NOTICE records the upstream
+terms and unresolved rights. The accompanying manifest.json is covered by
+the games licence.
+
 All remaining first-party material is covered by the games licence,
 including material added after the inventory was drawn. The engine inventory
 lists files by name. Copies and generated bundles
@@ -112,14 +138,16 @@ free-play permissions.
 
 UPSTREAM MATERIAL AND EARLIER COPIES
 
-Runtime packages, fonts and glyph outlines, instrument recordings, car
-models, deployed tooling from upstream, the Khronos tone curve, the
-Mulberry32 generator and IGN-derived Paris data retain their own terms.
+Applicable upstream terms remain in effect for runtime packages, fonts and
+glyph outlines, instrument recordings, car models, deployed tooling from
+upstream, the Khronos tone curve, the Mulberry32 generator and IGN-derived
+Paris data.
 See NOTICE and the upstream exceptions in SPLIT.md, including those
-inside game files and the provenance of the synthetic voice recordings. The map and its engine-only type declaration in
-SPLIT.md may be reused under Apache 2.0.
+inside game files. The map and its engine-only type declaration in SPLIT.md
+may be reused under Apache 2.0.
 
 This map applies to every version that ships it. Versions up to and
-including 0.2.189 were published under MIT. Recipients of material
-released under MIT retain those rights, including redistribution and
-sale with the applicable notices.
+including 0.2.189 were published with MIT as the top-level licence.
+Recipients retain all rights validly granted under MIT. Third-party
+material remains subject to its applicable terms. The exclusions in this
+map apply to the three licences stated here.

@@ -1,6 +1,6 @@
 # Which files may ship with the engine?
 
-This is the map for every version that ships it. The inventory was drawn from version 0.2.189, the last one published under MIT. The grants already made under MIT survive. The three new licences apply when the company distributes material with this map. List the paths of the version you hold with:
+This is the map for every version that ships it. The inventory was drawn from version 0.2.189, the last with MIT as the top-level licence. Rights validly granted under MIT remain in effect. Third-party material remains subject to its applicable terms. The three new licences apply when the company distributes material with this map. List the paths of the version you hold with:
 
 ```sh
 git ls-tree -r --name-only HEAD
@@ -14,11 +14,12 @@ those portions without counting their paths twice.
 | Whole-path assignment in the 0.2.189 base tree | Tracked paths |
 | --- | ---: |
 | Apache 2.0 engine | 389 |
-| STP Games Free Play Licence 1.0 | 2,611 |
-| CC BY 4.0 instrument and car paths | 131 |
+| STP Games Free Play Licence 1.0 | 2,612 |
+| CC BY 4.0 instruments and car assets, with accompanying records | 116 |
+| Excluded car adaptations / adaptations de voitures exclues | 15 |
 | MIT deployment tool paths | 33 |
 | SIL OFL 1.1 font paths | 11 |
-| Synthetic speech and its manifest, see NOTICE | 477 |
+| Excluded synthetic recordings / enregistrements synthétiques exclus | 476 |
 | Historical MIT licence text replaced by this map | 1 |
 | **Total** | **3,653** |
 
@@ -186,9 +187,25 @@ its tracked descendants. The rows include accompanying records and notices.
 | --- | --- |
 | `docs/design/fonts/caprasimo-fr-en.woff2` `docs/design/fonts/caprasimo-LICENSE.txt` `docs/design/fonts/gabarito-700-fr-en.woff2` `docs/design/fonts/gabarito-LICENSE.txt` `docs/design/fonts/liberation-serif-LICENSE.txt` | SIL OFL 1.1 |
 | `src/shell/fonts/caprasimo-fr-en.woff2` `src/shell/fonts/caprasimo-LICENSE.txt` `src/shell/fonts/gabarito-700-fr-en.woff2` `src/shell/fonts/gabarito-LICENSE.txt` `src/games/paires/letters.ts` `src/patience/letters.ts` | SIL OFL 1.1 |
-| `public/instrument-samples/**` `public/race-cars/v3/**` | CC BY 4.0 recordings and model adaptations, with provenance in NOTICE |
+| `public/instrument-samples/**` | CC BY 4.0 instrument recordings and accompanying records. |
+| `public/race-cars/v3/goblin-high.car` `public/race-cars/v3/goblin-high.webp` `public/race-cars/v3/goblin-light.car` `public/race-cars/v3/goblin-light.webp` `public/race-cars/v3/goblin-medium.car` `public/race-cars/v3/goblin-medium.webp` | Goblin adaptation and atlases, CC BY 4.0. |
+| `public/race-cars/v3/selva-high.car` `public/race-cars/v3/selva-low.car` `public/race-cars/v3/selva-medium.car` | Selva adaptation, CC BY 4.0. |
+| `public/race-cars/v3/vacum-gt-high.car` `public/race-cars/v3/vacum-gt-light.car` `public/race-cars/v3/vacum-gt-medium.car` | Vacum GT adaptation, CC BY 4.0. |
+| `public/race-cars/v3/ternik-high.car` `public/race-cars/v3/ternik-low.car` `public/race-cars/v3/ternik-medium.car` | Excluded / exclu |
+| `public/race-cars/v3/orvane-high.car` `public/race-cars/v3/orvane-low.car` `public/race-cars/v3/orvane-medium.car` | Excluded / exclu |
+| `public/race-cars/v3/cadrin-gt-high.car` `public/race-cars/v3/cadrin-gt-low.car` `public/race-cars/v3/cadrin-gt-medium.car` | Excluded / exclu |
+| `public/race-cars/v3/sorell-high.car` `public/race-cars/v3/sorell-low.car` `public/race-cars/v3/sorell-medium.car` | Excluded / exclu |
+| `public/race-cars/v3/ioneve-high.car` `public/race-cars/v3/ioneve-low.car` `public/race-cars/v3/ioneve-medium.car` | Excluded / exclu |
+| `public/race-cars/v3/CC-BY-4.0.txt` `public/race-cars/v3/vinish-source-2026-12-27.md` | Car licence text and source record / texte de licence et relevé des sources. |
 | `scripts/deploy/vendor/js-yaml.mjs` `scripts/deploy/vendor/LICENSE` `scripts/deploy/publisher/**` `scripts/deploy/server/**` | MIT. The publisher and server come from another repository of the same owner. Keep their existing LICENSE files. |
-| `public/assets/voice/ecris-et-hop/fr/v1/**` | Synthetic speech and its inventory. See NOTICE for Mistral’s output terms and the source-gap. |
+
+The instrument recordings and the Goblin, Selva and Vacum GT adaptations retain their upstream CC BY 4.0 terms. Vinish.dev declares CC BY 4.0 for the source models of Ternik, Orvane, Cadrin GT, Sorell and Ioneve. Source not verified. The five adaptations above are excluded from the three STP Games licences. See NOTICE.
+
+Les enregistrements d’instruments et les adaptations de Goblin, Selva et Vacum GT conservent leurs conditions d’origine CC BY 4.0. Vinish.dev déclare les modèles d’origine de Ternik, Orvane, Cadrin GT, Sorell et Ioneve sous CC BY 4.0. Mention « source non vérifiée ». Les cinq adaptations ci-dessus sont exclues des trois licences STP Games. Voir NOTICE.
+
+The Julien and Léa `.mp3` recordings under `public/assets/voice/ecris-et-hop/fr/v1/` are excluded from the three STP Games licences. Source not verified. The accompanying `manifest.json` is covered by the games licence. See NOTICE.
+
+Les enregistrements `.mp3` de Julien et Léa dans `public/assets/voice/ecris-et-hop/fr/v1/` sont exclus des trois licences STP Games. Mention « source non vérifiée ». Le fichier `manifest.json` relève de la licence des jeux. Voir NOTICE.
 
 - **Sound and scene packages.** `@sentropic/sound` 0.1.2 supplies synthesis, instruments, mixing, playback and scores. Its published terms are MIT and CC0-1.0. `@sentropic/scene` 0.1.1 supplies reusable scene and rendering modules under Apache 2.0. Local wrappers and local renderer code are named in the engine inventory.
 - **Number generator.** Mulberry32, by Tommy Ettinger, stays under CC0-1.0 in `src/core/random.ts`, the other local copies, and the installed scene and sound packages.
