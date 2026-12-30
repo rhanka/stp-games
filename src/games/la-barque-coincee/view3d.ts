@@ -81,6 +81,7 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
       const dark = r.theme.dark;
       begin(dark ? night : day);
       const animated = !isAtRest(r);
+      const detail = r.level === 'high' || r.level === 'medium';
       const time = s.time;
       r.material('water');
       r.box(0,-0.13,0,70,0.2,70,hex(style.sea[+dark]),0);
@@ -118,13 +119,13 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
       r.push();
       r.material('satin');
       r.glow(dark ? 0.41 : 0.18);
-      basin(waterLine(r,0.004),h,style,dark,time,animated,r.level === 'high' || r.level === 'medium');
+      basin(waterLine(r,0.004),h,style,dark,time,animated,detail);
       const reflected: Color = dark ? [0.60,0.79,1,0.17] : [0.64,0.92,0.89,0.16];
-      for (let i=0;i<4;i++) {
+      for (let i=0;detail && i<4;i++) {
         const drift = animated ? Math.sin(time*0.75+i)*0.09 : 0;
         r.halo(w*(0.57-i*0.045)+drift,0.007,d*(0.16+i*0.22),d*0.36,reflected,true);
       }
-      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,time,animated);
+      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,time,animated,detail);
       r.pop();
       r.material('stone');
       for (const side of [-1,1]) {

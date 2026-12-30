@@ -64,7 +64,7 @@ it('holds all water and hull geometry still under reduced motion and keeps the l
   expect(picture('high', 1).shapes('box')).not.toEqual(picture('high', 0).shapes('box'));
   for (const level of ['low', 'plain'] as const) {
     expect(picture(level, 1).shapes('box')).toEqual(picture(level, 0).shapes('box'));
-    expect(picture(level, 0).shapes('box').length).toBeLessThan(picture('high', 0).shapes('box').length);
+    expect(picture(level, 0).shapes('box')).toHaveLength(9);
   }
 });
 

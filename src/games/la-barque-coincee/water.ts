@@ -30,6 +30,10 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
     line(w-depth,0,w-depth,gate,stroke,color);
     line(w-depth,gate+1,w-depth,d,stroke,color);
   };
+  if (!detail) {
+    edge(0.026,0.027,withAlpha(foam,dark ? 0.26 : 0.38));
+    return;
+  }
   for (const [inset, width, alpha] of [[0.32,0.64,0.07],[0.19,0.38,0.09],[0.08,0.16,0.13]]) {
     edge(inset,width,withAlpha(shade,alpha * (look.child ? 0.60 : 1)));
   }
@@ -46,7 +50,7 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
   for (let i = 1; i < w; i++) line(i,0,i,d,0.021,withAlpha(shade,0.085));
   for (let j = 1; j < d; j++) line(0,j,w,j,0.021,withAlpha(shade,0.085));
 
-  const count = detail ? (look.child ? 34 : glints.length) : 20;
+  const count = look.child ? 34 : glints.length;
   for (let i = 0; i < count; i++) {
     const { u, v, phase, length } = glints[i];
     const swell = Math.sin(phase + (moving ? time * 1.14 : 0));
@@ -56,7 +60,7 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
     const color = withAlpha(dark ? silver : foam, (0.055 + 0.04 * swell) * (1 + reflection));
     const span = length * (look.child ? 0.84 : 1);
     line(x,z,x+span,z+0.020,look.child ? 0.046 : 0.028,color);
-    if (detail && !look.child) line(x+span*0.18,z+0.047,x+span*0.77,z+0.062,0.019,withAlpha(color,color[3]*0.41));
+    if (!look.child) line(x+span*0.18,z+0.047,x+span*0.77,z+0.062,0.019,withAlpha(color,color[3]*0.41));
   }
   const current = gate + 0.5;
   for (const v of [-0.28, -0.14, 0.14, 0.28]) {
@@ -66,7 +70,7 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
 }
 
 export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatModel[], poses: readonly Pose[],
-  wakes: readonly Wake[], time: number, animated: boolean) {
+  wakes: readonly Wake[], time: number, animated: boolean, detail: boolean) {
   const { width, height } = h.board;
   const gate = h.boats[0].lane;
   poses.forEach((p, i) => {
@@ -82,7 +86,7 @@ export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatMode
         Math.max(0,Math.min(far,u)),Math.max(0,Math.min(height,v)),w,color);
     };
     for (const side of [-1,1]) {
-      for (let j = 1; j < stations.length; j++) {
+      for (let j = 1; detail && j < stations.length; j++) {
         const [a, w] = stations[j-1], [b, v] = stations[j];
         stroke(a*length,side*(w*beam+0.041),b*length,side*(v*beam+0.041),0.036,
           withAlpha(foam,(look.child ? 0.47 : 0.34) + ring * 0.082));
