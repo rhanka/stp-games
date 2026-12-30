@@ -5,7 +5,7 @@ const games = [{ id: 'flipper' }, { id: 'la-barque-coincee' }];
 
 it('plans six pictures per game, in both languages, on a portrait phone of 1080 x 1920', () => {
   expect(pixelSize(PHONE)).toEqual({ width: 1080, height: 1920 });
-  const shots = plan(games);
+  const shots = plan(games) as { id: string; language: string; file: string }[];
   expect(shots).toHaveLength(games.length * LANGUAGES.length * SHOTS);
   expect(shots.filter((shot) => shot.id === 'flipper' && shot.language === 'fr').map((shot) => shot.file)).toEqual(
     [1, 2, 3, 4, 5, 6].map((n) => `android/store/flipper/phone-${n}-fr.png`),
