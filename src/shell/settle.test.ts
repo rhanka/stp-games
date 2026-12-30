@@ -308,6 +308,7 @@ it('keeps the first choice and Play taps on the newly loaded start form', async 
   await openLate('early-tap', async () => {
     send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
   });
+  await wait(20); // the frame that shows the form
   const play = button('Jouer');
   const choice = one('label', 'Bleu');
   // The fake DOM leaves the native submit and radio activation to the test.
@@ -330,10 +331,40 @@ it('keeps the first choice and Play taps on the newly loaded start form', async 
   await go('#/');
 });
 
+it('holds a tap made before the frame that shows the start form', async () => {
+  const frames: (() => void)[] = [];
+  try {
+    await openLate('early-tap', async () => {
+      vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run));
+    });
+    const choice = one('label', 'Bleu');
+    const picked = vi.fn();
+    choice.addEventListener('click', picked);
+    await wait(100); // a slow device
+    const began = performance.now();
+    send(choice, 'pointerdown', began);
+    await wait(20);
+    await act(() => frames.splice(0).forEach((run) => run()));
+    await act(() => {
+      const now = performance.now();
+      send(choice, 'pointerup', now);
+      send(choice, 'click', now);
+    });
+    expect(picked).not.toHaveBeenCalled();
+    await wait(20);
+    await act(() => tap(choice));
+    expect(picked).toHaveBeenCalledOnce();
+  } finally {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run, 0));
+  }
+  await go('#/');
+});
+
 it('lets a fresh tap pick a kart as soon as the garage opens', async () => {
   await openLate('early-garage', async () => {
     send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
   });
+  await wait(20); // the frame that shows the form
   const chip = one('span', 'Bras-en-l’Air');
   const picked = vi.fn(() => choose('Bras-en-l’Air'));
   chip.addEventListener('click', picked);
