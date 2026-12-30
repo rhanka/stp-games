@@ -17,8 +17,8 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { createTestAudio, type TestContext } from '@sentropic/sound/testing';
 import { createEngine } from './door';
-import { createRecorded, type RecordedId } from './recorded';
-import { RECORDED_LOOPS } from './recorded-loops';
+import { createRecorded } from './recorded';
+import { RECORDED_LOOPS, type RecordedId } from './recorded-loops';
 import { scoreOf } from './worlds/testing';
 
 const masters = process.env.AUDIO_MASTERS;
@@ -82,9 +82,9 @@ it.runIf(masters)('brings each recorded piece to the level of the fanfare', asyn
       // passes. The fold of the master goes in, as the test context plays one channel.
       const buffer = device.createBuffer(1, one.samples, one.rate);
       const fold = buffer.getChannelData(0);
-      for (let i = 0; i < samples.length / 2 && i < fold.length; i++) fold[i] = (samples[2 * i] + samples[2 * i + 1]) / 2;
-      const recorded = createRecorded(device, async () => buffer as unknown as AudioBuffer);
-      recorded.open(id);
+      for (let i = 0; i < samples.length / 2 && i + one.loopStart < fold.length; i++) fold[i + one.loopStart] = (samples[2 * i] + samples[2 * i + 1]) / 2;
+      const recorded = createRecorded(device);
+      recorded.open({ buffer: buffer as unknown as AudioBuffer, loopStart: one.loopStart / one.rate, loopEnd: one.loopEnd / one.rate, gain: one.gain });
       await vi.advanceTimersByTimeAsync(0);
       recorded.setVolume(1);
       recorded.play();

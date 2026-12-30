@@ -54,6 +54,21 @@ describe('file list', () => {
     expect(worker.caches.paths(base).filter((path) => path.startsWith(servedPath))).toEqual([]);
   });
 
+  it('versions the recorded loops without listing or installing them', async () => {
+    const base = 'https://family.example/stp-games/';
+    const loop = 'music/ile-au-tresor.mp3';
+    const withMusic = { ...build, [loop]: 'loop' };
+    const site = await publish(withMusic);
+    expect(site['sw.js']).not.toContain(loop);
+    expect(listOf(site)).toEqual(listOf(await publish(build)));
+    for (const files of [build, { ...withMusic, [loop]: 'other loop' }]) {
+      expect(versionOf(await publish(files))).not.toBe(versionOf(site));
+    }
+    const worker = start(site, base);
+    await worker.run('install');
+    expect(worker.fetch.mock.calls.filter(([url]) => String(url).includes('music/'))).toEqual([]);
+  });
+
   it('publishes car meshes and textures without precaching them', async () => {
     const files = { 'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture' };
     const site = await publish({ ...build, ...files });
@@ -76,6 +91,17 @@ describe('file list', () => {
     worker.fetch.mockRejectedValueOnce(new Error('offline'));
     expect(await worker.request(car)).toBe('geometry');
     await expect(worker.request(base + 'race-cars/v3/selva-low.car')).rejects.toThrow('offline');
+  });
+
+  it('preserves the cache of heard loops through version cleanup', async () => {
+    const base = 'https://family.example/stp-games/';
+    const worker = start(await publish(build), base);
+    await worker.run('install');
+    const cache = await worker.caches.open(`stp-games ${base} music`);
+    const heard = base + 'music/ile-au-tresor.mp3';
+    await cache.put(heard, new Response('loop'));
+    await worker.run('message', { data: { clean: base + 'assets/index-1.js' } });
+    await expect((await worker.caches.match(heard))?.text()).resolves.toBe('loop');
   });
 
   it('keeps the light cars a page names after downloading them before this worker', async () => {

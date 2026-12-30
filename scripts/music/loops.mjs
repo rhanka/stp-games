@@ -13,6 +13,7 @@
 // shipped file, finds the loop points in that decoded buffer by cross-correlation with the master (never
 // assumed from the encoder), and writes them as samples. No-padding formats (FLAC, WAV) were measured and
 // do not fit the release archive (docs/MUSIC.md); Vorbis and Opus are not decoded by Safari.
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,13 +36,14 @@ const GAINS = {
   'vingt-mille-lieues': 0.4512,
 };
 
-/** The tables with a piece: the id of the table (the id of its music too) and the score that renders it. */
+/** The tables with a piece: the id of the table (the id of its music too), the score that renders it, and the
+ *  world that plays when the file does not come — the music of the game in look.ts, which must agree. */
 const PIECES = [
-  ['ile-au-tresor', 'treasure-island-v2'],
-  ['neuf-mondes', 'norse-myths-v2'],
-  ['odyssee', 'odyssey-v2'],
-  ['tour-du-monde', 'eighty-days-v2'],
-  ['vingt-mille-lieues', 'twenty-thousand-leagues-v2'],
+  ['ile-au-tresor', 'treasure-island-v2', 'fanfare'],
+  ['neuf-mondes', 'norse-myths-v2', 'fanfare'],
+  ['odyssee', 'odyssey-v2', 'fanfare'],
+  ['tour-du-monde', 'eighty-days-v2', 'fanfare'],
+  ['vingt-mille-lieues', 'twenty-thousand-leagues-v2', 'fanfare'],
 ];
 
 const run = (command, args, options = {}) => {
@@ -105,7 +107,7 @@ function loudness(file) {
 const masters = render();
 mkdirSync(join(root, 'public/music'), { recursive: true });
 const rows = [];
-for (const [id, score] of PIECES) {
+for (const [id, score, fallback] of PIECES) {
   const master = decode(join(masters, `${score}.wav`));
   const file = join(root, `public/music/${id}.mp3`);
   run('ffmpeg', ['-v', 'error', '-y', '-i', join(masters, `${score}.wav`), '-map_metadata', '-1', '-c:a', 'libmp3lame', '-b:a', `${KBPS}k`, '-write_xing', '0', file]);
@@ -113,11 +115,13 @@ for (const [id, score] of PIECES) {
   const { loopStart, loopEnd, decoded: total, correlation, seam, jump, errorDb } = loopPoints(master, decoded);
   const { lufs, peak } = loudness(file);
   const gain = GAINS[id];
-  const bytes = readFileSync(file).length;
+  const data = readFileSync(file);
+  const bytes = data.length;
+  const integrity = `sha256-${createHash('sha256').update(data).digest('base64')}`;
   console.log(`${id}: ${bytes} B, ${Math.round((bytes * 8) / (total / SR) / 1000)} kbit/s, LUFS ${lufs}, TP ${peak}, loop ${loopStart}..${loopEnd} of ${total} samples, correlation ${correlation.toFixed(4)}, seam ${seam.toFixed(4)} vs jump ${jump.toFixed(4)}, decode error ${errorDb.toFixed(1)} dB, gain ${gain}`);
   if (correlation < 0.99) throw new Error(`${id}: the decoded file does not match its master`);
   if (seam > jump * 0.5) throw new Error(`${id}: the loop seam would click`);
-  rows.push(`  '${id}': { file: 'music/${id}.mp3', master: '${score}.wav', loopStart: ${loopStart}, loopEnd: ${loopEnd}, samples: ${total}, rate: ${SR}, lufs: ${lufs}, gain: ${gain} },`);
+  rows.push(`  '${id}': { file: 'music/${id}.mp3', master: '${score}.wav', loopStart: ${loopStart}, loopEnd: ${loopEnd}, samples: ${total}, rate: ${SR}, lufs: ${lufs}, gain: ${gain}, integrity: '${integrity}', fallback: '${fallback}' },`);
 }
 
 const data = `// Made by scripts/music/loops.mjs from the masters of the compose pipeline; do not edit by hand.
@@ -125,8 +129,13 @@ const data = `// Made by scripts/music/loops.mjs from the masters of the compose
 // lead-in and tail padding are baked into the frames and sit outside the loop. loopStart and loopEnd are
 // samples in that decoded buffer, measured by the script against the master, never assumed from the encoder.
 // samples is the whole decoded length, rate its sample rate, master the wav of the compose pipeline it was
-// measured against, lufs the integrated loudness of the file, and gain the calibration that brings the chain
-// of src/audio/recorded.ts to the level of the worlds (src/audio/recorded-levels.test.ts).
+// measured against, lufs the integrated loudness of the file, gain the calibration that brings the chain of
+// src/audio/recorded.ts to the level of the worlds (src/audio/recorded-levels.test.ts), and fallback the world
+// that plays when the file does not come. Integrity identifies the file in the offline cache.
+export type RecordedId = keyof typeof RECORDED_LOOPS;
+
+export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED_LOOPS, id);
+
 export const RECORDED_LOOPS = {
 ${rows.join('\n')}
 } as const;

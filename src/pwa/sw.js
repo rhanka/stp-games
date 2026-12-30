@@ -46,6 +46,7 @@ const PREFIX = `stp-games ${BASE} `;
 const CACHE = PREFIX + VERSION;
 const GAMES_CACHE = `${PREFIX}games`; // the same names as in src/pwa/pack.ts
 const CARS_CACHE = `${PREFIX}race-cars`; // Light cars are kept on demand
+const MUSIC_CACHE = `${PREFIX}music`; // Recorded loops are kept once heard
 const keptMark = (id) => `${BASE}kept/${id}`;
 const absolute = (files) => files.map(([path, integrity]) => [new URL(path, BASE).href, integrity]);
 const urls = new Map(absolute(FILES));
@@ -136,7 +137,7 @@ async function clean(script, asking) {
   // Asked last: what a newer version has already stored must stay.
   if (self.registration.installing || self.registration.waiting) return false;
   await Promise.all([
-    ...names.filter((name) => name !== CACHE && name !== GAMES_CACHE && name !== CARS_CACHE).map((name) => caches.delete(name)),
+    ...names.filter((name) => name !== CACHE && name !== GAMES_CACHE && name !== CARS_CACHE && name !== MUSIC_CACHE).map((name) => caches.delete(name)),
     ...stale.map((request) => games.delete(request, { ignoreVary: true })),
   ]);
   return true;

@@ -22,8 +22,10 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
 /** Optional downloads are published without adding their weight to the first install. */
-const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !DEBUGGER.test(path) && !SPARE.test(path);
+const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !path.startsWith('music/') && !DEBUGGER.test(path) && !SPARE.test(path);
 const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
+/** The recorded loops are fetched when a round opens and kept once heard: they version the site without being installed. */
+const isMusic = (path: string) => path.startsWith('music/');
 
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });
@@ -87,9 +89,9 @@ export async function writeServiceWorker(fs: FileSystem, template: string, direc
   const list = await pairsOf(paths.filter((path) => !DRAWN.test(path)));
   const boxes = await pairsOf(paths.filter((path) => DRAWN.test(path)));
   const games = JSON.stringify(Object.fromEntries(large), null, 2);
-  // Recordings affect updates without appearing in the lists that the worker installs.
+  // Recordings and recorded loops affect updates without appearing in the lists that the worker installs.
   const recordings: [string, string][] = [];
-  for (const path of published.filter(isRecording)) {
+  for (const path of published.filter((path) => isRecording(path) || isMusic(path))) {
     recordings.push([path, await integrityOf(await fs.readFile(`${directory}/${path}`))]);
   }
   const digest = await sha256(new TextEncoder().encode(template + list + games + boxes + JSON.stringify(recordings)));

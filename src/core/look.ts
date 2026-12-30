@@ -1,5 +1,5 @@
 // What the shell shows of a game around its own code. Each game says it in src/games/<id>/look.ts: only the build reads that file.
-import type { RecordedId } from '../audio/recorded';
+import type { RecordedId } from '../audio/recorded-loops';
 import type { WorldId } from '../audio/worlds';
 import type { Age } from './ages';
 

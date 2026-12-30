@@ -1,20 +1,10 @@
-/**
- * A recorded loop as a music of the site: one file per piece, decoded and played round and round with exact
- * loop points. The package `@sentropic/sound` plays scores only (its `pieces` give `Piece` data), and its
- * mixer is private, so this file owns what a recording needs and `door.ts` joins it to the engine: its own
- * gain for the music volume, a gentle limiter of its own, and the ducking that `door.ts` sees through every
- * effect. The numbers of the chain mirror the package's private mixer (compressor, headroom, ceiling, fades,
- * dip); docs/MUSIC.md says what the package would need for this file to go upstream and the chain to be
- * shared again. The loop points come from `recorded-loops.ts`, made by `scripts/music/loops.mjs`, which
- * measures them in the decoded buffer of the shipped file: the files are MP3 without a Xing/LAME tag, so no
- * browser trims the encoder's silence differently and the same points are exact everywhere.
- */
-import { RECORDED_LOOPS } from './recorded-loops';
-
-export type RecordedId = keyof typeof RECORDED_LOOPS;
-
-/** True for the id of a recorded piece, as opposed to a score world. */
-export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED_LOOPS, id);
+/** Playback of a decoded recording through a music volume, duck and limiter. */
+export interface RecordedLoop {
+  readonly buffer: AudioBuffer;
+  readonly loopStart: number;
+  readonly loopEnd: number;
+  readonly gain: number;
+}
 
 /** The fades of the package's player and mixer, private to it: a pause, a cut, a close, and the hush of a
  *  change of music or the end of a round. */
@@ -32,9 +22,6 @@ const LEAD = 0.02;
 const DIP = { down: 0.006, hold: 0.035, back: 0.18 } as const;
 /** The smoothing of the package's mixer when the volumes change. */
 const SMOOTH = 0.02;
-/** How far the decoded length may stand from the measured one, in samples of the file: a decoder that
- *  trimmed the encoder's silence anyway would shift the loop points, and the file is then refused. */
-const LENGTH_TOLERANCE = 3;
 /** The highest level that can leave the chain, and the knee above which the ceiling rounds the waves: the
  *  same curve as the package's private mixer. */
 const CEILING = 0.96;
@@ -51,19 +38,18 @@ function ceilingCurve(size = 1025) {
 }
 
 export interface RecordedMusic {
-  /** Prepares a piece: loads and decodes its file, and plays it once `play` is called. A file that cannot
-   *  be loaded leaves the round without this music, with a warning, and `onError` is called if given. */
-  open(id: RecordedId, onError?: (error: unknown) => void): void;
+  /** Prepares a decoded loop for the next play. Loop points are in seconds. */
+  open(loop: RecordedLoop): void;
   /** The round goes, or goes on: starts the piece, or resumes it from the place a pause kept. */
   play(): void;
   /** A short fade, or a cut when the page itself is leaving, then silence. The place in the loop is kept
    *  for the next `play`. No timer is left running. */
   pause(cut?: boolean): void;
-  /** Leaves the music with a short fade; the place is not kept. */
-  end(): void;
-  /** Leaves the music with a fade and releases the decoded buffer and the download. */
+  /** Ends playback and returns the fade duration in seconds. */
+  end(): number;
+  /** Leaves the music with a fade and releases the decoded buffer. */
   close(fade?: number): void;
-  /** The music volume, from 0 to 1, with the calibration gain of the piece. */
+  /** The music volume, from 0 to 1, independent of the calibration gain of each piece. */
   setVolume(volume: number): void;
   /** Lowers the music for a moment, as the package's mixer does under an effect that ducks. */
   duck(at: number, share: number): void;
@@ -73,24 +59,15 @@ export interface RecordedMusic {
   readonly voices: number;
 }
 
-/** Fetches and decodes a file of `public/`, as `pitched.ts` downloads its samples. */
-function download(context: BaseAudioContext, file: string, signal: AbortSignal): Promise<AudioBuffer> {
-  return fetch(new URL(file, document.baseURI), { signal }).then((response) => {
-    if (!response.ok) throw new Error(`Music unavailable: ${response.status}`);
-    return response.arrayBuffer();
-  }).then((data) => context.decodeAudioData(data));
-}
-
-export function createRecorded(
-  context: BaseAudioContext,
-  load: (file: string, signal: AbortSignal) => Promise<AudioBuffer> = (file, signal) => download(context, file, signal),
-): RecordedMusic {
+export function createRecorded(context: BaseAudioContext): RecordedMusic {
   /** The chain, made on the first piece: the music volume, the duck, and a gentle limiter of its own —
    *  the compressor, headroom and ceiling of the package's mixer, which this file cannot reach. */
+  let level = 1;
   let chain: { volume: GainNode; duck: GainNode } | undefined;
   const ensureChain = () => {
     if (chain) return chain;
     const volume = context.createGain();
+    volume.gain.value = level;
     const duck = context.createGain();
     const compressor = context.createDynamicsCompressor();
     compressor.threshold.value = -18;
@@ -110,22 +87,13 @@ export function createRecorded(
     return (chain = { volume, duck });
   };
 
-  let id: RecordedId | null = null;
-  let buffer: AudioBuffer | null = null;
-  let controller: AbortController | null = null;
+  let loop: RecordedLoop | null = null;
   let source: AudioBufferSourceNode | null = null;
   let fade: GainNode | null = null;
   let startedAt = 0;
   let startOffset = 0;
   /** Seconds into the buffer where the next `play` resumes; null: from the loop start. */
   let place: number | null = null;
-  let wanted = false;
-  let paused = false;
-  let volume = 1;
-
-  const entry = () => RECORDED_LOOPS[id!];
-  const loopStart = () => entry().loopStart / entry().rate;
-  const loopSeconds = () => (entry().loopEnd - entry().loopStart) / entry().rate;
 
   /** Stops the source after a fade, and takes it out of the graph when it has ended. */
   const release = (seconds: number) => {
@@ -135,8 +103,8 @@ export function createRecorded(
     const gain = fade;
     source = null;
     fade = null;
-    if (context.state !== 'running') {
-      // Without a running clock no source tells its end: stop at once, as the package's mixer drops them.
+    if (context.state !== 'running' || now < startedAt) {
+      // A stopped clock or an unheard source needs no fade.
       retiring.onended = null;
       retiring.stop(now);
       retiring.disconnect();
@@ -153,18 +121,18 @@ export function createRecorded(
   };
 
   const start = () => {
-    if (!buffer || !id || source) return;
+    if (!loop || source) return;
     const { volume: bus } = ensureChain();
     const at = context.currentTime + LEAD;
-    const offset = place ?? loopStart();
+    const offset = place ?? loop.loopStart;
     const node = context.createBufferSource();
     const gain = context.createGain();
-    node.buffer = buffer;
+    node.buffer = loop.buffer;
     node.loop = true;
-    node.loopStart = loopStart();
-    node.loopEnd = entry().loopEnd / entry().rate;
+    node.loopStart = loop.loopStart;
+    node.loopEnd = loop.loopEnd;
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(1, at + START);
+    gain.gain.linearRampToValueAtTime(loop.gain, at + START);
     node.connect(gain);
     gain.connect(bus);
     node.onended = () => {
@@ -182,75 +150,45 @@ export function createRecorded(
 
   /** Where the loop is now, in seconds into the buffer, for a pause that keeps the place. */
   const heard = () => {
-    if (!source || !id) return place;
-    const into = startOffset - loopStart() + (context.currentTime - startedAt);
-    const around = loopSeconds();
-    return loopStart() + ((into % around) + around) % around;
+    if (!source || !loop) return place;
+    const around = loop.loopEnd - loop.loopStart;
+    const into = startOffset - loop.loopStart + Math.max(0, context.currentTime - startedAt);
+    return loop.loopStart + (into % around);
   };
 
   return {
-    open(next, onError) {
-      controller?.abort();
-      release(SWITCH); // the last music of the round before, as the package's hush fades it
+    open(next) {
+      release(SWITCH);
       place = null;
-      buffer = null;
-      wanted = false;
-      paused = false;
-      id = next;
-      const mine = (controller = new AbortController());
-      const wantedStill = () => controller === mine && !mine.signal.aborted && id === next;
-      load(entry().file, mine.signal).then((decoded) => {
-        if (!wantedStill()) return;
-        const expected = entry().samples / entry().rate;
-        if (Math.abs(decoded.duration - expected) > LENGTH_TOLERANCE / entry().rate) {
-          throw new Error(`Music decoded at ${decoded.duration}s, expected ${expected}s: its loop points would not be exact`);
-        }
-        buffer = decoded;
-        ensureChain().volume.gain.setTargetAtTime(volume * entry().gain, context.currentTime, SMOOTH);
-        if (wanted && !paused) start();
-      }).catch((error: unknown) => {
-        if (!wantedStill()) return;
-        console.warn('The music cannot be loaded.', error);
-        onError?.(error);
-      });
+      loop = next;
     },
-    play() {
-      wanted = true;
-      paused = false;
-      if (buffer) start();
-    },
+    play: start,
     pause(cut = false) {
-      wanted = false;
-      paused = true;
       place = heard();
       release(cut ? CUT : PAUSE);
     },
     end() {
-      wanted = false;
-      paused = true;
-      place = null;
+      const fade = source && context.state === 'running' && context.currentTime >= startedAt ? SWITCH : 0;
       release(SWITCH);
+      place = null;
+      loop = null;
+      return fade;
     },
     close(seconds = CLOSE) {
-      controller?.abort();
-      controller = null;
-      wanted = false;
-      paused = true;
-      place = null;
-      buffer = null;
-      id = null;
       release(seconds);
+      place = null;
+      loop = null;
     },
     setVolume(next) {
-      volume = next;
-      if (chain && id) chain.volume.gain.setTargetAtTime(next * entry().gain, context.currentTime, SMOOTH);
+      level = next;
+      chain?.volume.gain.setTargetAtTime(next, context.currentTime, SMOOTH);
     },
     duck(at, share) {
       if (!chain) return;
       chain.duck.gain.setTargetAtTime(share, at, DIP.down);
       chain.duck.gain.setTargetAtTime(1, at + DIP.hold, DIP.back);
     },
-    get playing() { return source !== null || (wanted && buffer !== null); },
+    get playing() { return source !== null; },
     get voices() { return source === null ? 0 : 1; },
   };
 }

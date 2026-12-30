@@ -18,11 +18,13 @@ import type { MusicId } from '../core/look';
 import { EFFECTS } from './effects';
 import { HELD } from './held';
 import { createPitchedEffects } from './pitched';
-import { createRecorded, isRecorded } from './recorded';
+import { createRecorded } from './recorded';
+import { loadRecording } from './recorded-file';
+import { isRecorded, RECORDED_LOOPS } from './recorded-loops';
 import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
-export type { RecordedId } from './recorded';
+export type { RecordedId } from './recorded-loops';
 
 type Result = Outcome['result'];
 
@@ -56,24 +58,51 @@ export function createEngine(
 ): Engine {
   const engine = createSoundEngine(context, { effects: EFFECTS, held: HELD, pieces: worlds });
   const pitched = createPitchedEffects(context, engine.connectEffect);
-  const recorded = createRecorded(context, load);
+  const recorded = createRecorded(context);
+  let opening: AbortController | null = null;
+  let usesRecording = false;
+  let going = false;
+  const cancel = () => {
+    opening?.abort();
+    opening = null;
+  };
   return {
     ...engine,
     get beat() { return engine.beat; },
     get voices() { return engine.voices + pitched.voices + recorded.voices; },
     open(piece) {
-      if (isRecorded(piece)) {
-        engine.close();
-        recorded.open(piece);
-      } else {
-        recorded.close(0.4); // the hush of a change of music, as the engine gives its own
+      cancel();
+      recorded.close(0.4);
+      if (!isRecorded(piece)) {
+        usesRecording = false;
         engine.open(piece);
+        return;
       }
+      usesRecording = true;
+      engine.close();
+      const entry = RECORDED_LOOPS[piece];
+      const request = (opening = new AbortController());
+      void (async () => {
+        try {
+          const buffer = await loadRecording(context, piece, request.signal, load);
+          if (opening !== request) return;
+          recorded.open({ buffer, loopStart: entry.loopStart / entry.rate, loopEnd: entry.loopEnd / entry.rate, gain: entry.gain });
+          opening = null;
+          if (going) recorded.play();
+        } catch (error) {
+          if (request.signal.aborted) return;
+          opening = null;
+          usesRecording = false;
+          console.warn('The music cannot be loaded.', error);
+          engine.open(entry.fallback);
+        }
+      })();
     },
     prepareInstrument: pitched.prepare,
     releaseInstrument: pitched.unload,
     note: (name, pitch) => pitched.strike(name, pitch, 0, true),
     play() {
+      going = true;
       engine.play();
       recorded.play();
     },
@@ -98,20 +127,31 @@ export function createEngine(
       }
     },
     pause(cut) {
+      going = false;
       pitched.stop(cut);
       recorded.pause(cut);
       engine.pause(cut);
     },
     close() {
+      going = false;
+      cancel();
+      usesRecording = false;
       pitched.stop();
       recorded.close();
       engine.close();
     },
     end(result) {
+      going = false;
+      cancel();
       pitched.stop();
-      // A short fade, then the effect the engine plays when there is no music: no player inside, it takes its place.
-      recorded.end();
-      engine.end(FIGURE_OF[result]);
+      if (usesRecording) {
+        usesRecording = false;
+        engine.close();
+        const after = recorded.end();
+        engine.effect(result === 'won' ? 'win' : 'end', after);
+      } else {
+        engine.end(FIGURE_OF[result]);
+      }
     },
     setVolumes(music, effects) {
       pitched.setMuted(effects <= 0);

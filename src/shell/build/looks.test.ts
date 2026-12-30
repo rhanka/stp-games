@@ -3,7 +3,7 @@ import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
 import { type Age, AGES } from '../../core/ages';
 import { AGE_ORDER } from '../../core/ageOrder';
-import { isRecorded } from '../../audio/recorded';
+import { isRecorded } from '../../audio/recorded-loops';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, isHeardIn, worldOf } from '../look';
 import { lookOf, unsaid } from './looks';

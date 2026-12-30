@@ -1,17 +1,18 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createTestAudio, measure } from '@sentropic/sound/testing';
 import { createEngine } from './door';
-import { createRecorded, isRecorded, type RecordedId } from './recorded';
-import { RECORDED_LOOPS } from './recorded-loops';
-import { scoreOf } from './worlds/testing';
+import { createRecorded } from './recorded';
+import { isRecorded, RECORDED_LOOPS, type RecordedId } from './recorded-loops';
+import { scoreOf, WORLDS } from './worlds/testing';
 
 /** A source of the test context, with the times its start and stop were given. */
 type TestSource = AudioBufferSourceNode & { startsAt: number; stopsAt: number };
 
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 const IDS = Object.keys(RECORDED_LOOPS) as RecordedId[];
 const FIRST = IDS[0];
@@ -31,9 +32,13 @@ function loaderOf(buffer: AudioBuffer, asked: string[] = []) {
 }
 
 /** Starts a piece and lets its load finish. */
-async function opened(audio: AudioContext, load: (file: string, signal: AbortSignal) => Promise<AudioBuffer>, id: RecordedId = FIRST) {
-  const recorded = createRecorded(audio, load);
-  recorded.open(id);
+function loopOf(buffer: AudioBuffer) {
+  return { buffer, loopStart: entry.loopStart / entry.rate, loopEnd: entry.loopEnd / entry.rate, gain: entry.gain };
+}
+
+async function opened(audio: AudioContext) {
+  const recorded = createRecorded(audio);
+  recorded.open(loopOf(fakeBuffer(audio)));
   await vi.advanceTimersByTimeAsync(0);
   recorded.play();
   await vi.advanceTimersByTimeAsync(0);
@@ -59,12 +64,10 @@ it('names only recorded ids, and them all', () => {
   expect(isRecorded('')).toBe(false);
 });
 
-it('loads the file of the data file and loops it between the measured points', async () => {
+it('loops the decoded buffer between the measured points', async () => {
   const { context, audio } = createTestAudio();
-  const asked: string[] = [];
   const starts = startsOf(audio);
-  const recorded = await opened(audio, loaderOf(fakeBuffer(audio), asked));
-  expect(asked).toEqual([entry.file]);
+  const recorded = await opened(audio);
   expect(starts.length).toBe(1);
   const [when, offset] = starts[0];
   expect(when).toBeGreaterThanOrEqual(context.currentTime);
@@ -82,22 +85,18 @@ it('refuses a file whose decoded length is not the measured one, and says so', a
   const { audio } = createTestAudio();
   const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const wrong = audio.createBuffer(1, entry.samples + 4096, entry.rate);
-  const errors: unknown[] = [];
-  const recorded = createRecorded(audio, async () => wrong);
-  recorded.open(FIRST, (error) => errors.push(error));
+  const engine = createEngine(audio, scoreOf, async () => wrong);
+  engine.open(FIRST);
+  engine.play();
   await vi.advanceTimersByTimeAsync(0);
-  recorded.play();
-  await vi.advanceTimersByTimeAsync(0);
-  expect(errors.length).toBe(1);
-  expect(warned).toHaveBeenCalled();
-  expect(recorded.playing).toBe(false);
-  expect(recorded.voices).toBe(0);
+  expect(warned).toHaveBeenCalledWith('The music cannot be loaded.', expect.any(Error));
+  expect(engine.voices).toBe(0);
 });
 
 it('keeps the place in the loop over a pause, and starts from the loop start after a close', async () => {
   const { context, audio } = createTestAudio();
   const starts = startsOf(audio);
-  const recorded = await opened(audio, loaderOf(fakeBuffer(audio)));
+  const recorded = await opened(audio);
   const loopStart = entry.loopStart / entry.rate;
   const loopSeconds = (entry.loopEnd - entry.loopStart) / entry.rate;
   const [firstAt, firstOffset] = starts[0];
@@ -129,7 +128,7 @@ it('keeps the place in the loop over a pause, and starts from the loop start aft
   await vi.advanceTimersByTimeAsync(0);
   expect(starts.length).toBe(3);
   expect(recorded.voices).toBe(0);
-  recorded.open(FIRST);
+  recorded.open(loopOf(fakeBuffer(audio)));
   await vi.advanceTimersByTimeAsync(0);
   recorded.play();
   await vi.advanceTimersByTimeAsync(0);
@@ -138,7 +137,8 @@ it('keeps the place in the loop over a pause, and starts from the loop start aft
 
 it('cuts at once when the page is leaving, and stops at once when the context is not running', async () => {
   const { context, audio } = createTestAudio();
-  const recorded = await opened(audio, loaderOf(fakeBuffer(audio)));
+  const recorded = await opened(audio);
+  context.run(0.05);
   recorded.pause(true);
   const source = [...context.sources].at(-1) as unknown as TestSource;
   expect(source.stopsAt).toBeCloseTo(context.currentTime + 0.012, 6);
@@ -203,8 +203,10 @@ it('ends with a short fade and lets the engine play the effect of a round withou
   context.run(0.5);
   const source = [...context.sources].at(-1) as unknown as TestSource; // the recorded source, alone yet
   engine.end('won');
-  // The recorded source fades over 0.4 s, and the engine, with no player inside, plays its win effect.
+  // The engine's win effect follows the recording fade on the audio clock.
   expect(source.stopsAt).toBeCloseTo(context.currentTime + 0.4, 6);
+  const ending = [...context.sources].at(-1) as unknown as TestSource;
+  expect(ending.startsAt).toBeCloseTo(source.stopsAt, 6);
   expect(engine.voices).toBeGreaterThanOrEqual(1);
   const heard = measure(context.run(0.3)[0]).level;
   expect(heard).toBeGreaterThan(-60);
@@ -239,20 +241,67 @@ it('goes from a recorded loop to a score world and back, and never plays two', a
   expect([...context.sources].length).toBe(0);
 });
 
-it('cancels the download of a piece that is left before it comes', async () => {
+it('plays the fallback world when the file does not come, and tells no beat for a loop that plays', async () => {
+  const { context, audio } = createTestAudio();
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const run = async (seconds: number) => {
+    for (let i = 0; i < seconds / 0.05; i++) { context.run(0.05); await vi.advanceTimersByTimeAsync(50); }
+  };
+  // The file does not come: the fanfare of the data file plays instead, with its beat.
+  const offline = createEngine(audio, scoreOf, async () => { throw new Error('offline'); });
+  offline.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  offline.play();
+  await vi.advanceTimersByTimeAsync(3000);
+  await run(1);
+  expect(warned).toHaveBeenCalled();
+  expect(offline.beat).not.toBeNull();
+  // A loop that plays tells no beat: it has no bar grid, and the game keeps its own clock.
+  const { context: other, audio: device } = createTestAudio();
+  const playing = createEngine(device, scoreOf, loaderOf(fakeBuffer(device)));
+  playing.open(FIRST);
+  await vi.advanceTimersByTimeAsync(0);
+  playing.play();
+  await vi.advanceTimersByTimeAsync(0);
+  for (let i = 0; i < 20; i++) { other.run(0.05); await vi.advanceTimersByTimeAsync(50); }
+  expect(playing.beat).toBeNull();
+  expect(playing.voices).toBeGreaterThanOrEqual(1);
+});
+
+it('only asks for the current table and ignores loads rejected after a change or end', async () => {
   const { audio } = createTestAudio();
-  const signals: AbortSignal[] = [];
-  const recorded = createRecorded(audio, (_file, given) => {
-    signals.push(given);
-    return new Promise<AudioBuffer>(() => {}); // never comes
-  });
-  recorded.open(FIRST);
-  recorded.open('odyssee');
-  expect(signals.length).toBe(2);
-  expect(signals[0].aborted).toBe(true);
-  expect(signals[1].aborted).toBe(false);
-  recorded.close();
-  expect(signals[1].aborted).toBe(true);
+  const worlds = vi.fn(scoreOf);
+  const pending: { file: string; signal: AbortSignal; fail: (error: Error) => void }[] = [];
+  const engine = createEngine(audio, worlds, (file, signal) => new Promise((_resolve, fail) => {
+    pending.push({ file, signal, fail });
+  }));
+  expect(pending).toEqual([]);
+  engine.open('fanfare');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(pending).toEqual([]);
+  engine.open(FIRST);
+  engine.play();
+  engine.open('odyssee');
+  expect(pending.map(({ file }) => file)).toEqual([entry.file, RECORDED_LOOPS.odyssee.file]);
+  expect(pending[0].signal.aborted).toBe(true);
+  expect(pending[1].signal.aborted).toBe(false);
+  pending[0].fail(new Error('stale'));
+  await vi.advanceTimersByTimeAsync(0);
+  engine.end('lost');
+  expect(pending[1].signal.aborted).toBe(true);
+  pending[1].fail(new Error('ended'));
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(worlds.mock.calls).toEqual([['fanfare']]);
+  expect(engine.beat).toBeNull();
+});
+
+it('pauses before a recording starts and resumes from the first sample of the loop', async () => {
+  const { audio } = createTestAudio();
+  const starts = startsOf(audio);
+  const recorded = await opened(audio);
+  recorded.pause(true);
+  recorded.play();
+  expect(starts[1][1]).toBeCloseTo(loopOf(fakeBuffer(audio)).loopStart, 6);
 });
 
 // The data file against the shipped files, without a browser: an MP3 frame walk counts the samples
@@ -286,6 +335,7 @@ it('gives loop points that match the shipped files, sample for sample', () => {
     const one = RECORDED_LOOPS[id];
     const data = readFileSync(join(import.meta.dirname, '../../public', one.file));
     const counted = framesOf(data);
+    expect(one.integrity).toBe(`sha256-${createHash('sha256').update(data).digest('base64')}`);
     expect(counted.samples, `${id} decoded samples`).toBe(one.samples);
     expect(counted.rate, `${id} rate`).toBe(one.rate);
     expect(counted.kbps, `${id} bitrate`).toBe(112);
@@ -296,5 +346,6 @@ it('gives loop points that match the shipped files, sample for sample', () => {
     expect(one.gain).toBeLessThanOrEqual(1);
     expect(one.lufs).toBeGreaterThan(-16);
     expect(one.lufs).toBeLessThan(-13);
+    expect(Object.hasOwn(WORLDS, one.fallback), `${id} fallback`).toBe(true);
   }
 });
