@@ -1,5 +1,6 @@
 // Run against an existing production build. Default: real-race stills.
-// --studio, --scout and --film use the workshop.
+// KART_ONLY=choice takes the start-screen stills (KART_LOCALE=en-CA for English).
+// KART_ONLY=slide takes only the Flambé close-up. --studio, --scout and --film use the workshop.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -43,9 +44,36 @@ const screens = [
   { name: 'desktop', viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false },
 ];
 
+const gameURL = (base, night = false) => {
+  const address = new URL(base);
+  if (night) address.searchParams.set('debug', 'kart-race-night');
+  address.hash = '#/jeu/degringolade';
+  return address.href;
+};
+
+async function select(page, values) {
+  for (const [option, value] of Object.entries(values)) {
+    const radio = page.locator(`form input[type="radio"][name="${option}"][value="${value}"]`);
+    // Race settings are further down the page. Activate their native radios without scrolling.
+    await radio.evaluate(input => input.click());
+    if (!await radio.isChecked()) throw new Error(`Could not select ${option}=${value}`);
+  }
+}
+
+async function openRace(page, base, kart, pilot, night, elapsed = 6_200) {
+  await page.clock.install();
+  await page.goto(gameURL(base, night));
+  await page.locator('.kart-options').waitFor();
+  await select(page, { circuit: circuits[kart], pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal', conduite: 'pouce' });
+  await page.clock.runFor(450);
+  await page.getByRole('button', { name: 'Jouer', exact: true }).click();
+  await page.locator('.stage.stage-solid canvas').waitFor();
+  await page.clock.runFor(elapsed);
+  await page.locator('.play .status').filter({ hasText: 'Tour 1 sur 1' }).waitFor({ state: 'attached' });
+}
+
 async function captureRaces(browser, base) {
   for (const [kart, , , pilot] of names) {
-    const circuit = circuits[kart];
     for (const light of ['day', 'night']) {
       for (const { name, ...screen } of screens.filter(({ name }) => !process.env.KART_SCREEN || name === process.env.KART_SCREEN)) {
         const page = await browser.newPage({
@@ -54,27 +82,9 @@ async function captureRaces(browser, base) {
         let pageError;
         page.on('pageerror', error => { pageError ??= error; });
         try {
-          const address = new URL(base);
-          if (light === 'night') address.searchParams.set('debug', 'kart-race-night');
-          address.hash = '#/jeu/degringolade';
-          await page.clock.install();
-          await page.goto(address.href);
-          const play = page.getByRole('button', { name: 'Jouer', exact: true });
-          await play.waitFor();
-          await page.clock.runFor(450);
-          for (const [option, value] of Object.entries({ circuit, pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal', conduite: 'pouce' })) {
-            const radio = page.locator(`form input[type="radio"][name="${option}"][value="${value}"]`);
-            // Some choices sit below the sticky Play dock. Use the native radio's activation.
-            await radio.evaluate(input => input.click());
-            if (!await radio.isChecked()) throw new Error(`Could not select ${option}=${value}`);
-          }
-          await page.clock.runFor(450);
-          await play.click();
-          await page.locator('.stage.stage-solid canvas').waitFor();
-          await page.clock.runFor(6_200);
-          await page.locator('.play .status').filter({ hasText: 'Tour 1 sur 1' }).waitFor({ state: 'attached' });
+          await openRace(page, base, kart, pilot, light === 'night');
           if (pageError) throw pageError;
-          await page.screenshot({ path: `${out}/race-${kart}-${circuit}-${light}-${name}.png` });
+          await page.screenshot({ path: `${out}/race-${kart}-${circuits[kart]}-${light}-${name}.png` });
         } catch (error) {
           throw pageError ?? error;
         } finally {
@@ -82,6 +92,81 @@ async function captureRaces(browser, base) {
         }
       }
     }
+  }
+}
+
+async function captureChoices(browser, base) {
+  const locale = process.env.KART_LOCALE ?? 'fr-CA';
+  const lang = locale.startsWith('fr') ? 'fr' : 'en';
+  for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
+    for (const light of ['day', 'night']) {
+      const page = await browser.newPage({
+        viewport, locale, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+        colorScheme: light === 'night' ? 'dark' : 'light', reducedMotion: 'reduce', serviceWorkers: 'block',
+      });
+      let pageError;
+      page.on('pageerror', error => { pageError ??= error; });
+      try {
+        await page.clock.install();
+        await page.goto(gameURL(base));
+        const play = page.getByRole('button', { name: lang === 'fr' ? 'Jouer' : 'Play', exact: true });
+        await play.waitFor();
+        await page.locator('.kart-stage canvas').waitFor();
+        for (const [id] of names) {
+          await select(page, { bolide: id });
+          await page.clock.runFor(250);
+          const choices = await page.locator('.kart-garage').boundingBox();
+          const button = await play.boundingBox();
+          if (!choices || !button || choices.y + choices.height > button.y || button.y + button.height > viewport.height) {
+            throw new Error(`The selector and Play must fit at ${viewport.width}x${viewport.height}`);
+          }
+          if (pageError) throw pageError;
+          await page.screenshot({ path: `${out}/choice-${lang}-${id}-${viewport.width}x${viewport.height}-${light}.png` });
+        }
+      } catch (error) {
+        throw pageError ?? error;
+      } finally {
+        await page.close();
+      }
+    }
+  }
+}
+
+async function captureSlide(browser, base) {
+  const { viewport, isMobile, hasTouch } = screens[0];
+  const page = await browser.newPage({
+    viewport, isMobile, hasTouch, deviceScaleFactor: 2, locale: 'fr-CA', colorScheme: 'light', serviceWorkers: 'block',
+  });
+  let pageError;
+  page.on('pageerror', error => { pageError ??= error; });
+  try {
+    await openRace(page, base, 'comete', 'remi', false, 5_730);
+    await page.evaluate(() => document.activeElement?.blur());
+    const charging = page.locator('.play .hint').filter({ hasText: 'Lâche Espace' });
+    for (const side of ['ArrowLeft', 'ArrowRight', 'ArrowLeft']) {
+      await page.keyboard.down('Space');
+      await page.keyboard.down(side);
+      await page.clock.runFor(160);
+      await page.keyboard.up(side);
+      for (let i = 0; i < 14; i++) {
+        await page.clock.runFor(85);
+        if (await charging.count()) {
+          if (pageError) throw pageError;
+          await page.screenshot({
+            path: `${out}/race-comete-plage-slide-close.png`,
+            clip: { x: 20, y: 274, width: viewport.width - 40, height: 330 },
+          });
+          return;
+        }
+      }
+      await page.keyboard.up('Space');
+      await page.clock.runFor(170);
+    }
+    throw new Error('Flambé did not charge a slide in the beach race');
+  } catch (error) {
+    throw pageError ?? error;
+  } finally {
+    await page.close();
   }
 }
 
@@ -356,13 +441,16 @@ try {
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
   });
   const base = `http://127.0.0.1:${server.httpServer.address().port}/`;
-  if (studioOnly || scoutOnly || filmOnly) await captureWorkshop(browser, base);
+  if (process.env.KART_ONLY === 'choice') await captureChoices(browser, base);
+  else if (process.env.KART_ONLY === 'slide') await captureSlide(browser, base);
+  else if (studioOnly || scoutOnly || filmOnly) await captureWorkshop(browser, base);
   else {
     if (baseline) {
       const [gameBefore, gameAfter] = await Promise.all([gameGzip(baseline), gameGzip('dist')]);
       await writeFile(`${out}/race-gzip.json`, `${JSON.stringify({ gameBefore, gameAfter, gameGrowth: gameAfter - gameBefore }, null, 2)}\n`);
     }
     await captureRaces(browser, base);
+    await captureSlide(browser, base);
   }
 } finally {
   await browser?.close();
