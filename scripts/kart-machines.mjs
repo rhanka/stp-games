@@ -51,7 +51,8 @@ async function captureRaces(browser, base) {
         const page = await browser.newPage({
           ...screen, locale: 'fr-CA', colorScheme: light === 'night' ? 'dark' : 'light', serviceWorkers: 'block',
         });
-        page.on('pageerror', error => process.stderr.write(`${error.stack}\n`));
+        let pageError;
+        page.on('pageerror', error => { pageError ??= error; });
         try {
           const address = new URL(base);
           if (light === 'night') address.searchParams.set('debug', 'kart-race-night');
@@ -62,14 +63,20 @@ async function captureRaces(browser, base) {
           await play.waitFor();
           await page.clock.runFor(450);
           for (const [option, value] of Object.entries({ circuit, pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal' })) {
-            await page.locator(`input[type="radio"][name="${option}"][value="${value}"]`).check();
+            const radio = page.locator(`form input[type="radio"][name="${option}"][value="${value}"]`);
+            // Some choices sit below the sticky Play dock. Use the native radio's activation.
+            await radio.evaluate(input => input.click());
+            if (!await radio.isChecked()) throw new Error(`Could not select ${option}=${value}`);
           }
           await page.clock.runFor(450);
           await play.click();
           await page.locator('.stage.stage-solid canvas').waitFor();
           await page.clock.runFor(6_200);
           await page.locator('.play .status').filter({ hasText: 'Tour 1 sur 1' }).waitFor({ state: 'attached' });
+          if (pageError) throw pageError;
           await page.screenshot({ path: `${out}/race-${kart}-${circuit}-${light}-${name}.png` });
+        } catch (error) {
+          throw pageError ?? error;
         } finally {
           await page.close();
         }
