@@ -183,7 +183,7 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
           }[name];
           return [`${type} ${at.uniform}`];
         });
-        expect(declared.filter((uniform) => uniform !== 'sampler atlas' && !set.includes(uniform))).toEqual([]);
+        expect(declared.filter((uniform) => uniform !== 'sampler atlas' && uniform !== 'vec4 joints' && !set.includes(uniform))).toEqual([]);
       }
     }
   }

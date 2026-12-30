@@ -12,6 +12,7 @@ import { ALL, createFit, emptyBox, findStage, Maps, MOVERS, NOTHING, type Part }
 import {
   BACKDROP_FRAGMENT, BACKDROP_LIGHTS, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
+import { atlasShaders } from './wcr1/atlasShaders';
 import type { Area, Camera, EyeView, Lamp, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
 
 export { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, trianglesOf } from './scene';
@@ -136,6 +137,7 @@ export class SceneRenderer {
   failure: unknown;
   protected solid!: Program;
   #disc!: Program;
+  #atlases = new Map<ImageBitmap, WebGLTexture>();
   /** Null with the simple rendering. */
   #backdrop: Program | null = null;
   #mood!: Mood;
@@ -240,6 +242,7 @@ export class SceneRenderer {
     // Those of a lost context are gone with it.
     this.buffers.clear();
     this.#moulds.clear();
+    this.#atlases.clear();
     this.#cast = [];
     for (const batch of this.scene.batches) this.sentOf(batch);
   }
@@ -333,6 +336,8 @@ export class SceneRenderer {
   /** Frees the memory of the graphics card. */
   dispose() {
     const { gl } = this;
+    for (const texture of this.#atlases.values()) gl.deleteTexture(texture);
+    this.#atlases.clear();
     this.meter.end();
     this.#clock.forget();
     this.releaseSolid();
@@ -588,9 +593,27 @@ export class SceneRenderer {
     for (let i = 0; i < casters.length; i++) if (part === 'all' || (part === 'fixed') === !!casters[i].fixed) this.drawBatch(casters[i]);
   };
 
-  protected drawBatch(batch: Batch) {
+  protected drawBatch(batch: Batch, program?: Program) {
     if (batch.count === 0) return;
     const { gl } = this;
+    const image = batch.model?.atlas;
+    if (program?.at.modelAtlas && image) {
+      gl.activeTexture(gl.TEXTURE0 + MODEL_ATLAS_UNIT);
+      let texture = this.#atlases.get(image);
+      if (texture) gl.bindTexture(gl.TEXTURE_2D, texture);
+      else {
+        texture = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        this.#atlases.set(image, texture);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    if (batch.model?.joints && program?.at.joints) gl.uniform4fv(program.at.joints, batch.model.joints);
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
     gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
@@ -641,7 +664,7 @@ export class SceneRenderer {
         }
         current = kind;
       }
-      this.drawBatch(batches[i]);
+      this.drawBatch(batches[i], kind === 'shadow' ? undefined : this.solid);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.enable(gl.BLEND);
@@ -808,6 +831,7 @@ export class SceneRenderer {
   }
 
   protected link(vertex: string, fragment: string): Program {
+    [vertex, fragment] = atlasShaders(vertex, fragment);
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
     for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) at[name] = this.gl.getUniformLocation(program, name);
