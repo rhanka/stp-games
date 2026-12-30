@@ -2,16 +2,28 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import audit from '../../../debug/city-data/paris-grand-loop.json';
 import { openGrandPack } from '../../../debug/grandPack';
+import { MACHINE_IDS } from '../../games/degringolade/kartMachines';
 import { edgeAt } from '../../games/degringolade/track';
 import { barrierPanels } from './grandBarriers';
 import { loopPosition, positionOn, sectionWidths, selectRadius, type Alignment } from './grandLoop';
-import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, installGrandRace, newGrandRace } from './grandRace';
+import { advanceGrandRace, GRAND_PLAYER, GRAND_START, grandDrivers, grandKart, installGrandRace, newGrandRace } from './grandRace';
 import { EDGE_SLOPE, surveyedRoad, type GrandRoad, type RoadMetre } from './grandRoad';
 import { distance, offset, toward } from './plan';
 import { pilotAddresses } from './stream';
 import { readTile, tileKey } from './tile';
 
 describe('Paris Grand Loop', () => {
+  it('gives the player the requested machine and keeps two of each on the grid', () => {
+    installGrandRace(audit.driving.metres as unknown as readonly RoadMetre[]);
+    for (const id of MACHINE_IDS) {
+      const { karts } = newGrandRace(7, 'normal', grandKart(id));
+      expect(karts[GRAND_PLAYER].kart).toBe(id);
+      for (const machine of MACHINE_IDS) expect(karts.filter(({ kart }) => kart === machine)).toHaveLength(2);
+    }
+    expect(grandKart('constructor')).toBe('lame');
+    expect(grandKart(null)).toBe('lame');
+  });
+
   it('joins tangent to arc and wraps stations in either direction', () => {
     const turn = 5 * Math.PI;
     const route: Alignment = {

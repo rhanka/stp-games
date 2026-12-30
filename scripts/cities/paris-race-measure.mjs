@@ -1,5 +1,5 @@
 /** Measures the Paris Grand Loop debug race without a browser or WebGL, and the published Paris lap as a reference.
- * Usage: node scripts/cities/paris-race-measure.mjs <mode> <level> <fromSeed> <toSeed>
+ * Usage: node scripts/cities/paris-race-measure.mjs <mode> <level> <fromSeed> <toSeed> [--kart=<id>]
  * Modes:
  *   places     an assisted player who touches nothing (empty command through assist(), as the published game helps)
  *              against the seven rivals: final places, share of time with a rival within 60 m, finish times.
@@ -17,13 +17,15 @@ const from = Number(fromArg), to = Number(toArg);
 if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from > to || to - from >= 50) {
   throw new Error('Specify an inclusive range of at most 50 integer seeds');
 }
-if (reference !== undefined && reference !== '--baseline') throw new Error('Unknown reference');
+const machine = reference?.startsWith('--kart=') ? reference.slice(7) : undefined;
+const useBaseline = reference === '--baseline';
+if (reference !== undefined && !useBaseline && !machine) throw new Error('Unknown option');
 
 // Load the pre-Session 1 physics into the same module graph, with the same audit and sampler.
 const baseline = '99d8bb5de3becd8571be6a6bb4d63cf9c36be23a';
 const measuredFiles = ['src/cities/tiles/grandRace.ts',
   ...['rules', 'track', 'state', 'things'].map((file) => 'src/games/degringolade/' + file + '.ts')];
-const baselineSources = reference ? new Map(measuredFiles.map((file) => [
+const baselineSources = useBaseline ? new Map(measuredFiles.map((file) => [
   file, execFileSync('rtk', ['git', 'show', baseline + ':' + file], { encoding: 'utf8' }),
 ])) : null;
 const plugins = baselineSources ? [{
@@ -36,17 +38,18 @@ const plugins = baselineSources ? [{
 
 // One import, one module graph: the circuit registry must be shared with the rules.
 const {
-  advanceGrandRace, grandDrivers, GRAND_ID, GRAND_PLAYER, GRAND_SEATS, installGrandRace,
+  advanceGrandRace, grandDrivers, grandKart, GRAND_DEFAULT_KART, GRAND_ID, GRAND_PLAYER, GRAND_SEATS, installGrandRace,
   assist, assistGrand = assist, addCircuit, trackOf, PARIS_ROAD, createRace, newGrandRace, step,
 } = (await runnerImport('scripts/cities/paris-race-entry', { configFile: false, plugins })).module;
 
 if (!['easy', 'nuit', 'normal', 'fou'].includes(level)) throw new Error('level must be easy, normal, night or mad');
-if (level === 'easy' && (reference || mode === 'published')) throw new Error('Easy exists only in the current debug trial');
+if (level === 'easy' && (useBaseline || mode === 'published')) throw new Error('Easy exists only in the current debug trial');
+if (machine && (mode === 'published' || grandKart(machine) !== machine)) throw new Error('Choose a valid machine for the debug race');
 const audit = JSON.parse(await readFile('debug/city-data/paris-grand-loop.json', 'utf8'));
 const { track, line, racingStation } = installGrandRace(audit.driving.metres);
-const previewRace = reference
+const previewRace = useBaseline
   ? (seed) => createRace({ circuit: GRAND_ID, level, seed, laps: 3, karts: GRAND_SEATS })
-  : (seed) => newGrandRace(seed, level);
+  : (seed) => newGrandRace(seed, level, machine);
 const zero = () => ({ pull: 0, slide: false, use: false, held: false });
 const kmh = (kart) => Math.hypot(kart.vs, kart.vd) * 3.6;
 /** The three braking sectors of the driving reviews, in surveyed stations. */
@@ -154,9 +157,9 @@ if (mode === 'places' || mode === 'published') {
   const shares = runs.map((run) => run.nearShare).filter((share) => share !== null);
   const bestRivals = runs.map((run) => run.bestRival).filter((finish) => Number.isFinite(finish));
   const playerFinishes = runs.map((run) => run.playerFinish).filter((finish) => finish !== null);
-  console.log(JSON.stringify({ mode, level, seeds: [from, to], count: runs.length, places,
+  console.log(JSON.stringify({ mode, level, kart: mode === 'published' ? 'lame' : machine ?? GRAND_DEFAULT_KART, seeds: [from, to], count: runs.length, places,
     dnf: runs.filter((run) => run.place === null).length,
-    near60: { mean: round(shares.reduce((a, b) => a + b, 0) / shares.length, 4), min: round(Math.min(...shares), 4), below70: shares.filter((s) => s < 0.7).length },
+    near60: { mean: round(shares.reduce((a, b) => a + b, 0) / shares.length, 4), min: round(Math.min(...shares), 4), below75: shares.filter((s) => s < 0.75).length },
     bestRival: { min: round(Math.min(...bestRivals)), mean: round(bestRivals.reduce((a, b) => a + b, 0) / bestRivals.length), max: round(Math.max(...bestRivals)) },
     playerFinish: { min: round(Math.min(...playerFinishes)), mean: round(playerFinishes.reduce((a, b) => a + b, 0) / playerFinishes.length), max: round(Math.max(...playerFinishes)) },
     allFinished: runs.every((run) => run.finished === (mode === 'published' ? 7 : 8)),
@@ -181,7 +184,7 @@ if (mode === 'places' || mode === 'published') {
     const run = runs.reduce((best, r) => (r.low[group] < best.low[group] ? r : best), runs[0]);
     return { kmh: run.low[group], seed: run.low.at[group]?.seed, seat: run.low.at[group]?.seat, station: run.low.at[group]?.station && round(run.low.at[group].station, 1) };
   });
-  console.log(JSON.stringify({ mode, level, seeds: [from, to], count: runs.length,
+  console.log(JSON.stringify({ mode, level, kart: machine ?? GRAND_DEFAULT_KART, seeds: [from, to], count: runs.length,
     finished: runs.reduce((sum, run) => sum + run.finished, 0), of: runs.length * 8,
     jams: runs.reduce((sum, run) => sum + run.jams, 0), recoveries: runs.reduce((sum, run) => sum + run.recoveries, 0),
     slowestOverall: Object.fromEntries(['player', 'rivals'].map((group, i) => [group, lowWorst[i]])),

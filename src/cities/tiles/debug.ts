@@ -16,7 +16,7 @@ import { GrandContacts, contactSound } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
 import { drawGrandPickups, grandRoadFeatures } from './grandPickups';
-import { advanceGrandRace, assistGrand, grandDrivers, grandLevel, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
+import { advanceGrandRace, assistGrand, grandDrivers, grandKart, grandLevel, GRAND_PLAYER, GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import type { Closure, RoadMetre } from './grandRoad';
 import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoint, type Point } from './grid';
 import { kartLine, kartModel, type RouteAudit } from './kart';
@@ -48,7 +48,8 @@ const query = new URLSearchParams(location.search);
 const recording = query.get('record') === '1';
 const gl = canvas.getContext('webgl2', { depth: true, antialias: true, alpha: false, preserveDrawingBuffer: recording });
 
-const previewKart = { kart: 'lame', pilot: 'nox' } as const;
+const machine = grandKart(query.get('kart'));
+const previewKart = { kart: machine, pilot: 'nox' } as const;
 const player = GRAND_PLAYER;
 
 interface GrandRoute extends Alignment {
@@ -190,7 +191,7 @@ async function start(gl: WebGL2RenderingContext) {
   };
   const startRace = (seed = 1, replay = false) => {
     difficulty = grandLevel(raceLevel.value);
-    race = newGrandRace(seed, difficulty);
+    race = newGrandRace(seed, difficulty, machine);
     driver = grandDrivers(trial.track, trial.line, seed, difficulty);
     if (difficulty === 'nuit') themeSelect.value = 'cyberpunk';
     demo = replay;
@@ -380,7 +381,7 @@ async function start(gl: WebGL2RenderingContext) {
         assistGrand(command, kart, trial.track, difficulty);
       }
       advanceGrandRace(race, driver, command, raceContact);
-      race.karts.forEach((kart, seat) => { spins[seat] -= kart.vs * DT / 0.38; });
+      race.karts.forEach((kart, seat) => { spins[seat] += kart.vs * DT / 0.38; });
       raceCamera(DT);
     }
   }
@@ -428,7 +429,7 @@ async function start(gl: WebGL2RenderingContext) {
           quality() === 'low' ? 66 : 105, theme);
         drawGrandPickups(scene, trial.track, race, race.karts[player].s);
         const chaseVeils = Math.hypot(eyeX - raceChase.x, eyeZ - raceChase.z) < 1 ? raceChase.veils : undefined;
-        drawGrid(scene, trial.track, race.karts, spins, chaseVeils, soloPose ? player : undefined);
+        drawGrid(scene, trial.track, race, spins, chaseVeils, soloPose ? player : undefined);
         contacts.draw(s, race.time);
       }
       else if (chase) {

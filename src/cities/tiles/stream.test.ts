@@ -97,7 +97,7 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
     for (let i = 0; i < 88; i++) {
       const s = i * 20, [x, z] = metres[s], [tx, tz] = metres[(s + 7) % metres.length];
       scene.begin(views);
-      drawGrid(scene, track, race.karts, new Array<number>(8).fill(0));
+      drawGrid(scene, track, race, new Array<number>(8).fill(0));
       drawGrandPickups(scene, track, race, s - GRAND_START);
       const grid = scene.stats();
       const extras = { drawCalls: grid.drawCalls, triangles: grid.triangles + sparkCost.triangles + roadFeatures };
