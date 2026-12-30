@@ -69,7 +69,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   useEffect(() => followFailure(meta, saved), [meta]);
-  useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place), sound) : undefined), [session, meta]);
+  useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place, chosenAge.peek()), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
   useEffect(() => followResults(session, meta), [session, meta]);
