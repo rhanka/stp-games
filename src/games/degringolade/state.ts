@@ -21,11 +21,11 @@ export const KARTS: Readonly<Record<KartId, { mass: number; top: number; push: n
   comete: { mass: 210, top: 1.05, push: 0.9, turn: 0.75, charge: 0.7, rough: 0.88 },
 };
 
-/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, whether they form a tight pack around the player, and the seconds that a fall in the water costs. */
+/** Top speed in m/s, the share of a bend that the wheels take by themselves, how well the others drive, from 0 to 1, their pace, whether they form a tight pack around the player, and the seconds that a fall in the water costs. Each pace is 0.2.189's multiplied by 0.9745: the four tops rose with the machines, and this gives the rivals back the share of the road they had against a player's thumb. */
 export const LEVELS: Readonly<Record<Level, { top: number; hold: number; skill: number; pace: number; tight: boolean; wet: number }>> = {
-  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.953, tight: false, wet: 1.2 },
-  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.921, tight: false, wet: 2 },
-  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.978, tight: true, wet: 2.6 },
+  nuit: { top: 34, hold: 0.62, skill: 0.25, pace: 0.9286985, tight: false, wet: 1.2 },
+  normal: { top: 39, hold: 0.32, skill: 0.55, pace: 0.8975145, tight: false, wet: 2 },
+  fou: { top: 48, hold: 0.18, skill: 0.85, pace: 0.953061, tight: true, wet: 2.6 },
 };
 
 /** Curves in 1 / metres. A thumb asks for a curve, not for a force: a bend is taken in the same way at any speed. */
