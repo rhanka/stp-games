@@ -34,14 +34,16 @@ export function finishGapLabel(race: Race): string {
 }
 
 export function controlLayout({ width, height }: GameShape, pixels = 1): Record<Button, Rect> {
-  const side = 13;
-  const size = clamp(readable({ pixels }, 48, 48), 61, (width - 60) / 4);
-  const y = height - size - 22;
+  const side = 10;
+  const size = 48 / pixels;
+  const boostWidth = 58 / pixels;
+  const gap = 5 / pixels;
+  const y = height - size - 12;
   return {
     left: { x: side, y, width: size, height: size },
-    right: { x: side + size + 7, y, width: size, height: size },
-    down: { x: width - side - size * 2 - 14, y, width: size, height: size },
-    primary: { x: width - side - size - 7, y, width: size + 7, height: size },
+    right: { x: side + size + gap, y, width: size, height: size },
+    down: { x: width - side - size - boostWidth - gap, y, width: size, height: size },
+    primary: { x: width - side - boostWidth, y, width: boostWidth, height: size },
   };
 }
 
@@ -70,6 +72,7 @@ function streaks(r: Renderer, race: Race, { width, height }: GameShape, rush: nu
 export function drawHud(
   r: Renderer, state: Race, shape: GameShape, layout: Record<Button, Rect>, pressed: (button: Action) => boolean,
   reducedMotion: boolean, rush: number,
+  ring?: { x: number; y: number; pull: number; travel: number } | null,
 ) {
   const { width, height, wide, over } = shape;
   // On a flat phone the logical board is shrunk, so even the smallest text stays at 13 CSS pixels.
@@ -199,11 +202,17 @@ export function drawHud(
     r.text(texts.bend, width * 0.5, y + fit(16) * 0.36, fit(16), GOLD, { weight: "label" });
   }
   if (state.player.finish !== null) return;
+  if (ring) {
+    const { x, y, pull, travel } = ring;
+    const size = travel * 0.58;
+    r.circle(x, y, size, [0.67, 0.85, 1, 0.5], { stroke: 2 });
+    r.circle(x + pull * travel, y, size * 0.32, [0.60, 0.84, 1, 0.75]);
+  }
   for (const button of buttons) {
     const { x, y, width: w, height: h } = layout[button];
     const active = pressed(button);
     const color = button === "primary" ? BLUE : button === "down" ? GOLD : INK;
-    r.rect(x, y, w, h, active ? [0.18, 0.29, 0.43, 0.98] : DARK, { radius: 12 });
+    r.rect(x, y, w, h, active ? [0.18, 0.29, 0.43, 0.98] : [0.039, 0.069, 0.124, 0.76], { radius: 10 });
     r.rect(x + 5, y + h - 9, w - 10, 2, color, { radius: 1 });
     if (button === "left" || button === "right") {
       const sign = button === "left" ? -1 : 1;

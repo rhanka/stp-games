@@ -119,3 +119,12 @@ it('compares with the look shown on arrival even as new choices update the visit
   form.choose('ink', 'blue');
   expect(form.matchesRound(kept)).toBe(true);
 });
+
+it('reopens a remembered option with its last choice and keeps an ordinary row local', () => {
+  const game = { ...meta, id: 'remembered-display',
+    options: [...meta.options!, { ...row('assist', 'on', 'off'), remember: true as const }] };
+  const opened = newVisit()(game);
+  opened.choose('assist', 'off');
+  opened.choose('level', 'two');
+  expect(newVisit()(game).options.value).toMatchObject({ assist: 'off', level: 'one' });
+});

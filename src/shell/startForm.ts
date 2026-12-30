@@ -22,6 +22,7 @@ export function followFailure({ id, options }: GameMeta, store: Pick<SavedStore,
 
 /** The options shown before a round, with the view last chosen for this game on this device. The view is 2D once 3D has failed on this device, until the player chooses 3D again. `age`: the band chosen for the visit, whose looks come first, until the player chooses one. `kept`: the options of the kept round, whose look is the one shown. */
 export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Record<string, string>>, visit = choices, initialChoices?: Readonly<Record<string, string>> | null) {
+  const remembered = (meta.options ?? []).filter(option => option.remember).map(option => option.id);
   const key = meta.showcase ? `${meta.id}/${age ?? ''}` : meta.id;
   /** The looks and the view chosen on this page: the player sees the kept round while choosing. */
   let here: Readonly<Record<string, string>> = {};
@@ -33,7 +34,7 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
   // A showcase reopens on the kept item. Ordinary choices last for this visit only.
   const defaults = age && meta.showcase?.defaults?.[age];
   const initial = meta.showcase ? { ...defaults, ...kept } : initialChoices ?? {};
-  const opening = resolveOptions(meta, { ...initial, ...(kept ? lookOf(kept) : visit.get(key)), ...views.of(meta.id) }, age);
+  const opening = resolveOptions(meta, { ...initial, ...(kept ? lookOf(kept) : visit.get(key)), ...views.of(meta.id, remembered) }, age);
   const chosen = signal(opening);
   const options = computed(() => (failed3D.value ? resolveOptions(meta, { ...chosen.value, vue: '2d' }) : chosen.value));
   return {
@@ -62,6 +63,8 @@ export function createStartForm(meta: GameMeta, age?: Age, kept?: Readonly<Recor
           if (value === '3d') failed3D.value = false;
           views.choose(meta.id, value);
           here = { ...here, vue: value };
+        } else if (remembered.includes(id)) {
+          views.choose(meta.id, value, id);
         }
         if (id === meta.showcase?.option || id === meta.showcase?.paintOption || meta.options?.some((option) => option.id === id && isLook(option))) {
           here = { ...here, [id]: value };

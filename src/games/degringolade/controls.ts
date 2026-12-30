@@ -3,12 +3,13 @@
  * it pulls: a slide is asked for with the button of the other thumb, or by one thumb alone with two taps, the second one held.
  */
 import type { InputEvent } from '../../core/contract';
+import { followThumb, THUMB_SOFT, thumbPull, thumbTravel } from '../../core/input';
 import { clamp } from './maths';
 import type { Command } from './state';
 
 export const VIEW = { width: 336, height: 494 };
 /** Shares of a full pull where nothing happens yet, and of the way that the thumb makes in a step: a trembling hand is not a gesture. */
-export const SOFT = { dead: 0.08, follow: 0.45 };
+export const SOFT = THUMB_SOFT;
 /** Upwards, the quick push that uses what one holds, without lifting the thumb: a share of a full pull. */
 const PUSH = 0.6;
 /** Steps: how long a tap is at most, how soon the second one comes, and how long that one rests before it slides. And how far it goes, in full pulls: a thumb that steered was not a tap, and a nervous one lifts often. */
@@ -81,7 +82,7 @@ export function createWheel(): Wheel {
     buttons,
     shown,
     fit(pixels, short) {
-      travel = clamp(short * 0.15, 48, 84) / pixels;
+      travel = thumbTravel(pixels, short);
     },
     input(event) {
       if (event.type === 'action') {
@@ -119,7 +120,7 @@ export function createWheel(): Wheel {
       // The last stretch may come with the `up` alone, without a `move`. The place of a `cancel` means nothing.
       if (phase !== 'cancel') {
         [x, y] = [event.x, event.y];
-        anchor = clamp(anchor, x - travel, x + travel);
+        anchor = followThumb(anchor, x, travel);
         far = Math.max(far, Math.abs(x - anchor) / travel);
       }
       if (phase === 'move') return;
@@ -149,8 +150,7 @@ export function createWheel(): Wheel {
           pushed = 30; // one push, one use
         }
         aim += (clamp((x - anchor) / travel, -1, 1) - aim) * SOFT.follow;
-        const deep = Math.max(0, Math.abs(aim) - SOFT.dead) / (1 - SOFT.dead);
-        pull = Math.sign(aim) * deep * (0.6 + 0.4 * deep);
+        pull = thumbPull(aim);
       }
       if (swipe !== 0) {
         if (arrow === 0) pull = Math.sign(swipe) * 0.6;

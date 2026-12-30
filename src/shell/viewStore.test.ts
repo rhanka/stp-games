@@ -38,3 +38,14 @@ it('ignores a damaged entry', () => {
   }
   expect(parseViews('{"version":1,"views":{"a":"2d","b":4}}')).toEqual({ a: '2d' });
 });
+
+it('keeps opted-in options beside existing view preferences', () => {
+  const { entries, storage } = createStorage();
+  entries.set(STORAGE_KEY, '{"version":1,"views":{"display":"2d"}}');
+  createViewStore(() => storage).choose('display', 'off', 'assist');
+  const next = createViewStore(() => storage);
+  expect(next.of('display', ['assist'])).toEqual({ vue: '2d', assist: 'off' });
+  expect(next.of('display')).toEqual({ vue: '2d' });
+  expect(next.of('another-display', ['assist'])).toEqual({});
+  expect([...entries.keys()]).toEqual([STORAGE_KEY]);
+});
