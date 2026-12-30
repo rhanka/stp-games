@@ -262,7 +262,8 @@ const kettleMesh = (() => {
   return soup(points.flatMap(point => point.slice(0, 3)), points.flatMap(point => point.slice(3)), indices);
 })();
 
-const barbecue: Part = (r, p, body, trim, pilot, light) => {
+const grill = { y: 0.79, z: 1.06, depth: 1.17 };
+const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   const { action, age, clock, stage, charge, speed, calm } = p;
   const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
   const chatter = calm ? 0 : 0.14 * Math.sin(clock * 42) * Math.sin(Math.PI * smooth(age / 0.82));
@@ -272,39 +273,41 @@ const barbecue: Part = (r, p, body, trim, pilot, light) => {
     : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
     : action.startsWith('slide') ? charge * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
-  // The embers on the grate.
+  // A bed of coals just below the grate.
+  const { y, z, depth } = grill;
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
   r.material('matte');
   r.glow(action === 'rest' && !calm ? 0.73 + 0.13 * Math.sin(TAU * clock / 1.1) : 0.86);
-  for (const x of (light ? [0] : [-0.21, 0, 0.21])) for (const z of [0.705, 0.975]) box(r, x, 0.58, z, 0.11, 0.04, 0.11, embers);
+  box(r, 0, y - 0.045, z, 0.52, 0.035, 0.42, embers);
+  if (!light) for (const x of [-0.22, 0, 0.22]) box(r, x, y - 0.019, z + 0.22, 0.13, 0.045, 0.13, embers);
   r.glow(0);
   // The sausages; they float on a jump and drop back on a landing.
   const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
     : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
     : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
-  r.material('steel');
-  for (const z of [0.735, 0.945]) {
+  r.material('matte');
+  for (const x of [-0.13, 0.13]) {
     r.push();
-    r.translate(0, 0.61 + food, z);
-    r.rotateZ(Math.PI / 2);
-    r.cylinder(0, 0, 0, 0.045, 0.33, hex(pilot === 'remi' || action === 'podium' ? 0xe7af24 : 0xb06a29));
+    r.translate(x, y + 0.074 + food, z + x * 0.3);
+    r.rotateX(Math.PI / 2);
+    r.cylinder(0, 0, 0, 0.065, 0.40, hex(action === 'podium' ? 0xe7af24 : 0xba5025));
     r.pop();
   }
-  // The lid, hinged at the front rim of the kettle: a quarter smaller and lower, it opens over the driver, not over the road.
+  // Hinge the lid on the front lip so the race camera sees into the grate.
   r.push();
-  r.translate(0, 0.55 + lift, 0.495);
-  r.rotateX(-open);
+  r.translate(0, y + lift, z - 0.22);
+  r.rotateX(-Math.max(0.36, 0.49 + open * 0.88));
   r.push();
-  r.translate(0, 0, 0.345);
-  r.scale(1.14, 1.01, 0.99);
-  drawKettle(r, body);
+  r.translate(0, 0, 0.22);
+  r.scale(1.09, 0.55, depth);
+  drawKettle(r, hex(0xa42e23));
   r.pop();
   r.material('steel');
-  if (!light) for (const side of SIDES) link(r, [side * 0.075, 0.27, 0.66], [side * 0.075, 0.315, 0.675], 0.04, 0.05, zinc);
+  if (!light) for (const side of SIDES) link(r, [side * 0.075, 0.22, 0.77], [side * 0.075, 0.30, 0.78], 0.04, 0.05, zinc);
   r.material('wood');
-  box(r, 0, 0.315, 0.675, 0.24, 0.05, 0.075, trim);
+  box(r, 0, 0.30, 0.78, 0.28, 0.07, 0.085, zinc);
   r.material('steel');
-  r.cylinder(0, 0.4125, 0.255, 0.0825, 0.165, steel);
+  r.cylinder(0, 0.35, 0.29, 0.0825, 0.13, steel);
   r.pop();
 };
 
@@ -472,24 +475,28 @@ function buildComete(into: Renderer3D, pilot: PilotId, alpha = 1): void {
     block(s, alloy, [side * 0.28, 0.24, 0.36], [side * 0.76, 0.35, 0.94]);
   }
   block(s, tail, [-0.20, 0.24, 0.40], [0.20, 0.32, 0.44]);
-  // The rear wing of a dragster: a wide bar high over the tail, on two struts behind the kettle.
+  const { y, z, depth } = grill;
   for (const side of SIDES) {
-    block(s, castIron, [side * 0.36, 0.20, 1.22], [side * 0.44, 0.94, 1.36]);
-    block(s, trim, [side * 0.85, 0.86, 1.28], [side * 0.89, 1.06, 1.50]);
+    s.lo(chrome, [column(side * 0.40, 0.26, z + 0.28, 0.044, 6), column(side * 0.23, y - 0.28, z + 0.16, 0.036, 6)]);
   }
-  block(s, body, [-0.85, 0.92, 1.30], [0.85, 1.00, 1.48]);
+  block(s, castIron, [-0.35, 0.28, z - 0.10], [0.35, 0.34, z + 0.28]);
+  block(s, chrome, [-0.93, y - 0.10, z - 0.14], [-0.84, y - 0.04, z + 0.14]);
+  for (const end of [-0.14, 0.08]) block(s, chrome, [-0.87, y - 0.10, z + end], [-0.46, y - 0.04, z + end + 0.06]);
+  for (const slat of [0, 0.105, 0.21]) {
+    block(s, wood, [0.47, y - 0.20, z - 0.16 + slat], [1.02, y - 0.11, z - 0.075 + slat]);
+  }
+  block(s, chrome, [0.40, y - 0.24, z - 0.12], [0.97, y - 0.20, z + 0.12]);
+  for (const x of [-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36]) {
+    const half = Math.sqrt(0.46 ** 2 - x ** 2);
+    block(s, chrome, [x - 0.015, y + 0.012, z - half], [x + 0.015, y + 0.036, z + half]);
+  }
   s.dr(into, alpha);
-  // The kettle bowl, its grate, and the struts that hold it over the tub: a quarter smaller and lower than the lid line of the driver.
   into.push();
-  into.translate(0, 0.55, 0.84);
+  into.translate(0, y, z);
   into.rotateX(Math.PI);
-  into.scale(1.14, 1.01, 0.99);
-  into.material('enamel');
-  into.mesh(kettleMesh, 0, 0, 0, faint(hex(0x242932), alpha));
+  into.scale(1.17, 1.07, depth);
+  drawKettle(into, faint(hex(0x34333c), alpha));
   into.pop();
-  into.material('steel');
-  into.cylinder(0, 0.55, 0.84, 0.39, 0.04, faint(zinc, alpha));
-  for (const side of SIDES) link(into, [side * 0.28, 0.30, 0.42], [side * 0.32, 0.17, 0.72], 0.06, 0.07, faint(zinc, alpha));
   clampPlate(into, pilot, 0, 0.36, -0.90, hex(look.trim), alpha);
 }
 
@@ -532,9 +539,9 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
   comete: {
     wheels: [
       { x: -0.78, z: -1.18, r: 0.23, wide: 0.11 }, { x: 0.78, z: -1.18, r: 0.23, wide: 0.11 },
-      { x: -0.78, z: 0.88, r: 0.35, wide: 0.30 }, { x: 0.78, z: 0.88, r: 0.35, wide: 0.30 },
+      { x: -0.85, z: 0.88, r: 0.35, wide: 0.38 }, { x: 0.85, z: 0.88, r: 0.35, wide: 0.38 },
     ],
-    seat: { x: 0, y: 0.10, z: -0.10, tilt: 0.35 },
+    seat: { x: 0, y: 0.15, z: -0.26, tilt: 0.35 },
     build: buildComete,
     flames: [{ x: -0.15, y: 0.45, z: 1.32, tilt: Math.PI / 2 }, { x: 0.15, y: 0.45, z: 1.32, tilt: Math.PI / 2 }],
     chain: null,
