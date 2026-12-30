@@ -3,7 +3,7 @@
  * too late, and miss. The computer never has another kart: its thumb changes with its skill, and its pace by a few hundredths.
  */
 import { clamp, createDice, DT, roll, sign } from './maths';
-import { CHARGE, type Command, type Kart, type Level, LEVELS, type Mind, type Race, TURN } from './state';
+import { CHARGE, type Command, type Kart, KARTS, type Level, LEVELS, type Mind, type Race, TURN } from './state';
 import { isReady, nextOf } from './powers';
 import { LANES } from './things';
 import { read, type Track, wrap } from './track';
@@ -33,6 +33,7 @@ const command: Command = { pull: 0, slide: false, use: false, held: false };
 export function think(race: Race, track: Track, seat: number): Command {
   const kart = race.karts[seat];
   const mind = race.minds[seat];
+  const make = KARTS[kart.kart];
   const { dice, skill } = mind;
   command.use = command.slide = command.held = false;
   if (race.time < 0) {
@@ -94,12 +95,12 @@ export function think(race: Race, track: Track, seat: number): Command {
   const curve = near + ((wantedWay - way) * 3.4) / speed;
   const { hold } = LEVELS[race.level];
   if (mind.slide) {
-    const depth = (Math.abs(curve) * sign(curve * kart.slide) - TURN.slideFrom) / (TURN.slideTo - TURN.slideFrom);
+    const depth = (Math.abs(curve) * sign(curve * kart.slide) / make.turn - TURN.slideFrom) / (TURN.slideTo - TURN.slideFrom);
     mind.pull = kart.slide * clamp(depth * 2 - 1, -1, 1);
     const straight = kart.slide * near < 1 / 160;
     if (kart.slide === 0 || (straight && (kart.charge > CHARGE[0] || kart.slide * near < 0)) || kart.charge > mind.goal + 0.4 || kart.d * kart.slide > half) mind.slide = false;
   } else {
-    const asked = (curve - hold * near) / TURN.wheels;
+    const asked = (curve - hold * near) / (TURN.wheels * make.turn);
     // The inverse of the curve of the wheels.
     const far = Math.abs(asked);
     const pull = clamp(sign(asked) * ((Math.sqrt(0.1225 + 2.6 * far) - 0.35) / 1.3), -1, 1);

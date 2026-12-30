@@ -162,15 +162,20 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   // The push.
   let goal = level.top * make.top * pace * (1 + NUT * kart.nuts) * (1 - 0.8 * clamp(track.slope[i], -0.2, 0.12));
   let push = 21 * make.push * (level.top / 39);
-  const rough = Math.abs(kart.d) > track.half[i] + VERGE;
+  const deep = Math.abs(kart.d) - track.half[i] - VERGE;
+  const rough = deep > 0;
   if (kart.boost > 0) {
     kart.boost = Math.max(0, kart.boost - DT);
     kart.fast += DT;
     goal *= kart.power;
     push *= 2.6;
-  } else if (rough && !kart.air) goal *= 0.52;
+  } else if (rough && !kart.air) {
+    // Off the road: `rough` holds on the verge, 3.5 m out, then ramps back to the standard penalty, so no shortcut skips a bend.
+    goal *= 0.52 * (1 + (make.rough - 1) * clamp((7 - deep) / 3.5, 0, 1));
+  }
   if (kart.ride > 0) goal = Math.max(goal, level.top * 1.34);
-  goal *= soil.pace;
+  // On sand the dry half's loss is shared by `rough`; the wet half's gain is not.
+  goal *= soil.pace < 1 ? 1 - (1 - soil.pace) / make.rough : soil.pace;
   if (loose) goal *= 0.4;
   if (kart.slide !== 0) goal *= 0.985;
   else goal *= 1 - 0.07 * Math.min(1, Math.abs(kart.curve - level.hold * bend) / TURN.wheels);
