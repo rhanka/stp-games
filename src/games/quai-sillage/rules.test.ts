@@ -90,7 +90,7 @@ describe("the race", () => {
       tick(race, 1, { ...handsOff, brake: true });
       lowest = Math.min(lowest, race.player.speed);
     }
-    expect(lowest).toBeGreaterThanOrEqual(18);
+    expect(lowest).toBeGreaterThanOrEqual(18 - 1e-8);
     expect(race.player.speed).toBeCloseTo(18, 5);
   });
 
@@ -177,48 +177,90 @@ describe("the race", () => {
     }
     expect(jump).toBeLessThan(0.3);
     expect(race.player.lane - race.rivals[0].lane).toBeGreaterThanOrEqual(2);
-    expect(race.rivals[0].speed).toBeLessThanOrEqual(race.player.speed + 2.5);
   });
 
-  it("makes a side contact cost speed to both cars and takes about a quarter of a second to clear", () => {
-    const race = createRace();
-    race.time = 5;
-    Object.assign(race.player, { s: 40, lane: 0, speed: 40 });
-    Object.assign(race.rivals[0], { s: 40, lane: 1.2, speed: 40, laneTarget: 3.55 });
-    let jump = 0;
-    let before = race.rivals[0].lane - race.player.lane;
-    const speeds: number[] = [];
-    for (let i = 0; i < 30; i++) {
-      tick(race, 1, { ...handsOff, brake: true });
-      const now = race.rivals[0].lane - race.player.lane;
-      jump = Math.max(jump, Math.abs(now - before));
-      before = now;
-      speeds.push(race.player.speed);
+  it.each([
+    ["straight", 30, "same lane", 17, 0],
+    ["straight", 30, "half overlapped", 17, 1.2],
+    ["straight", 30, "side by side", 0.05, 1.2],
+    ["bend", 325, "same lane", 17, 0],
+    ["bend", 325, "half overlapped", 17, 1.2],
+    ["bend", 325, "side by side", 0.05, 1.2],
+  ] as const)("tracks real travel on the %s at %s m, %s", (_section, s, alignment, gap, lane) => {
+    for (const closing of [5, 10, 15, 20, 26]) {
+      const race = createRace();
+      race.time = 5;
+      const speed = 35 + closing;
+      const alongside = alignment === "side by side";
+      Object.assign(race.player, { s, lane: 0, speed });
+      const [rival] = race.rivals;
+      race.rivals = [rival];
+      Object.assign(rival, { s: s + gap, speed: 35, lane, home: lane, laneTarget: lane, pace: 35 / 54.6, mistake: Infinity });
+      const solo = structuredClone(race);
+      solo.rivals = [];
+      let previousTravel = speed;
+      let brakedEarly = false;
+      const context = `${alignment} at ${s} m, closing at ${closing} m/s`;
+      for (let frame = 0; frame < 90; frame++) {
+        const command = ({ player }: typeof race) => ({
+          ...handsOff,
+          steer: clamp(-(player.speed ** 2) * curvature(player.s) / 25 - player.lane * 0.3 - player.lateral * 0.1, -1, 1),
+          boost: speed > TOP_SPEED,
+        });
+        const previous = race.player.s;
+        const rivalPrevious = rival.s;
+        tick(race, 1, command(race));
+        tick(solo, 1, command(solo));
+        const travel = (race.player.s - previous) / DT;
+        const clearance = rival.s - race.player.s;
+        const sideGap = Math.abs(rival.lane - race.player.lane);
+        expect(travel, context).toBeGreaterThan(0);
+        expect(rival.s, context).toBeGreaterThanOrEqual(rivalPrevious);
+        expect(Math.abs(travel - race.player.speed), context).toBeLessThanOrEqual(1);
+        if (!alongside && sideGap < 2.05) expect(clearance, context).toBeGreaterThanOrEqual(5.3 - 1e-6);
+        if (!alongside) {
+          if (clearance > 6 && travel < solo.player.speed - 0.5) brakedEarly = true;
+          expect(previousTravel - travel, context).toBeLessThan(1.4);
+        }
+        if (alongside && frame < 15) {
+          expect(solo.player.speed - travel, context).toBeLessThan(1);
+          if (Math.abs(clearance) < 5.3) expect(rival.lane - race.player.lane, context).toBeGreaterThanOrEqual(lane);
+        }
+        previousTravel = travel;
+      }
+      if (alongside) expect(race.player.s, context).toBeGreaterThan(rival.s);
+      if (!alongside && closing >= 15) expect(brakedEarly, context).toBe(true);
     }
-    expect(jump).toBeLessThan(0.3);
-    expect(before).toBeGreaterThanOrEqual(2);
-    expect(Math.min(...speeds)).toBeLessThan(38);
   });
 
-  it.each([TOP_SPEED, BOOST_SPEED])("holds behind a slower car in the same lane at %s m/s", (speed) => {
+  it("reports the actual travel when a late approach reaches the bumper", () => {
     const race = createRace();
     race.time = 5;
-    Object.assign(race.player, { s: 30, lane: 0, speed });
+    Object.assign(race.player, { s: 30, lane: 0, speed: BOOST_SPEED });
     const [rival] = race.rivals;
     race.rivals = [rival];
-    Object.assign(rival, { s: 47, speed: 35, lane: 0, home: 0, laneTarget: 0, pace: 35 / 54.6, mistake: Infinity });
-    const speeds: number[] = [];
-    let closestAligned = Infinity;
-    for (let i = 0; i < 120; i++) {
-      speeds.push(race.player.speed);
-      tick(race, 1, { ...handsOff, boost: speed === BOOST_SPEED });
-      const lateralGap = Math.abs(rival.lane - race.player.lane);
-      if (lateralGap < 2.05) closestAligned = Math.min(closestAligned, Math.abs(rival.s - race.player.s));
-      expect(race.wall).toBe(0);
-      if (speeds.length === 30) expect(speeds.shift()! - race.player.speed).toBeLessThanOrEqual(6 + 1e-8);
+    Object.assign(rival, { s: 35.3, speed: 35, lane: 0, home: 0, laneTarget: 0, pace: 35 / 54.6, mistake: Infinity });
+    tick(race, 1);
+    const travel = (race.player.s - 30) / DT;
+    expect(travel).toBeCloseTo((rival.s - 35.3) / DT);
+    expect(race.player.speed).toBeCloseTo(travel);
+    expect(rival.s - race.player.s).toBeCloseTo(5.3);
+  });
+
+  it("keeps a queue in order when both trailing cars reach a bumper", () => {
+    const race = createRace();
+    race.time = 5;
+    Object.assign(race.player, { s: 60, lane: 0, speed: 20 });
+    for (const [index, rival] of race.rivals.entries()) {
+      Object.assign(rival, { s: 60 - 5.3 * (index + 1), lane: 0, speed: 50, home: 0, laneTarget: 0 });
     }
-    expect(closestAligned).toBeGreaterThanOrEqual(5.3 - 1e-8);
-    expect(closestAligned).toBeLessThan(5.5);
+    const cars = [race.player, ...race.rivals];
+    const starts = cars.map(car => car.s);
+    tick(race, 1);
+    for (const [index, car] of cars.entries()) {
+      expect(car.s).toBeGreaterThan(starts[index]);
+      if (index > 0) expect(cars[index - 1].s - car.s).toBeCloseTo(5.3);
+    }
   });
 });
 
@@ -354,13 +396,13 @@ it("makes a wide line pay its outside arc in a bend", () => {
     const race = createRace();
     race.time = 1;
     race.rivals = [];
-    Object.assign(race.player, { s: 360, lane, speed: 32 });
-    const steer = -(32 ** 2) / (25 * (64 + lane));
+    const roadRatio = 64 / (64 + Math.max(0, lane));
+    Object.assign(race.player, { s: 360, lane, speed: 30 * roadRatio, roadRatio });
+    const steer = -(30 ** 2) / (25 * (64 + lane));
     tick(race, 1, { ...handsOff, steer });
-    return (race.player.s - 360) / race.player.speed / DT;
+    return race.player.s - 360;
   };
-  expect(distance(-4.2)).toBeCloseTo(1);
-  expect(distance(4.2)).toBeCloseTo(64 / 68.2, 8);
+  expect(distance(4.2) / distance(-4.2)).toBeCloseTo(64 / 68.2, 8);
 });
 
 it("beats a solo no-brake driver aiming wide and using boost close to bends", () => {

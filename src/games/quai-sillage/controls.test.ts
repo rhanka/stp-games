@@ -80,6 +80,21 @@ it("ramps steering through a reversal and keeps a direction until both key alias
   expect(settle()).toBe(0);
 });
 
+it("clears chevron steering on rotation and preserves a held key", () => {
+  const controls = createDrivingControls();
+  const layout = controlLayout(shape);
+  const { x, y } = layout.left;
+  controls.input({ type: "pointer", phase: "down", x: x + 4, y: y + 4 }, layout);
+  for (let frame = 0; frame < 10; frame++) controls.step(DT);
+  expect(controls.step(DT).steer).toBeCloseTo(-0.72);
+  controls.cancelTouches();
+  expect(controls.step(DT).steer).toBe(0);
+  controls.input({ type: "action", phase: "down", action: "right" }, layout);
+  for (let frame = 0; frame < 10; frame++) controls.step(DT);
+  controls.cancelTouches();
+  expect(controls.step(DT).steer).toBeCloseTo(0.72);
+});
+
 it("isolates the pedals from the chevrons and lets the same thumb slide up to steer", () => {
   const controls = createDrivingControls();
   const layout = controlLayout(shape, 0.72);

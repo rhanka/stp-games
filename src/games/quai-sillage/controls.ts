@@ -45,6 +45,7 @@ export function createDrivingControls() {
     cancelTouches() {
       touches.clear();
       thumb = undefined;
+      if (!keys.has("left") && !keys.has("right")) digital = 0;
     },
     input(event: InputEvent, layout: ReturnType<typeof controlLayout>) {
       if (event.type === "action") {
