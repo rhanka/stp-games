@@ -1,7 +1,7 @@
 // Loaded by the artwork browser on the runner. This module is outside the published site.
 import '@sentropic/design-system-themes/css/sent-tech.css';
 import '../theme/games.css';
-import { drawMachine, drawWheel, WHEELS } from '../../games/degringolade/karts3d';
+import { drawWorkshopKart, MACHINES } from '../../games/degringolade/kartMachines';
 import { BALLS, flipper, hex, Pen } from '../../games/flipper/kit';
 import { BALL } from '../../games/flipper/steel3d';
 import { vesselModel } from '../../games/la-barque-coincee/boats';
@@ -47,17 +47,8 @@ const ICONS: Record<string, {
     },
   },
   degringolade: {
-    distance: 7, yaw: 1.42, pitch: 0.22, target: [0, 0.68, 0.08],
-    draw(r) {
-      drawMachine(r, 'lame', 'nox');
-      for (const { x, z, r: radius, wide } of WHEELS) {
-        r.push();
-        r.translate(x, radius, z);
-        r.scale(wide, radius, radius);
-        drawWheel(r);
-        r.pop();
-      }
-    },
+    distance: 7, yaw: 1.16, pitch: 0.31, target: [0, 0.85, 0],
+    draw: (r) => drawWorkshopKart(r, 'frelon', MACHINES.frelon.pilot, { action: 'rest', age: 0, clock: 0 }, true, false),
   },
   'la-barque-coincee': {
     distance: 4.5, yaw: -0.18, pitch: 0.48, target: [0, 0.35, 0],

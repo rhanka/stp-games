@@ -19,10 +19,13 @@ it('plans six pictures per game, in both languages, on a portrait phone of 1080 
 it('uses different tables, circuits and harbours, including a hard board in both views and a win', () => {
   const shots = plan(games).filter((shot) => shot.language === 'fr');
   expect(new Set(shots.filter(({ id }) => id === 'flipper').map(({ options }) => options.table)).size).toBe(5);
-  expect(new Set(shots.filter(({ id }) => id === 'degringolade').map(({ options }) => options.circuit)).size).toBe(4);
+  const karts = shots.filter(({ id }) => id === 'degringolade');
+  expect(new Set(karts.map(({ options }) => options.circuit)).size).toBe(4);
+  expect(new Set(karts.map(({ options }) => options.bolide))).toEqual(new Set(['frelon', 'bulldog', 'lame', 'comete']));
   const harbour = shots.filter(({ id }) => id === 'la-barque-coincee');
   expect(harbour.filter(({ level }) => level === 49).map(({ options }) => options.vue)).toEqual(['3d', '2d']);
   expect(harbour.filter(({ win }) => win)).toHaveLength(1);
+  expect(new Set(harbour.map(({ options }) => options.decor))).toEqual(new Set(['plaisance']));
 });
 
 it('reads the size of a PNG header and refuses what is not a PNG', () => {

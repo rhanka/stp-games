@@ -32,12 +32,12 @@ const SCENES = {
     { options: { table: 'ile-au-tresor', vue: '2d' } },
   ],
   degringolade: [
-    { circuit: 'paris', aspect: 'paris' },
-    { circuit: 'plage' },
-    { circuit: 'jungle' },
-    { circuit: 'col' },
-    { circuit: 'paris', aspect: 'cartoon' },
-    { circuit: 'paris', aspect: 'paris1900' },
+    { bolide: 'frelon', circuit: 'paris', aspect: 'paris' },
+    { bolide: 'bulldog', circuit: 'plage' },
+    { bolide: 'lame', circuit: 'jungle' },
+    { bolide: 'comete', circuit: 'col' },
+    { bolide: 'frelon', circuit: 'paris', aspect: 'cartoon' },
+    { bolide: 'comete', circuit: 'paris', aspect: 'paris1900' },
   ].map((track) => ({ options: { ...track, tours: '1', vitesse: 'fou' } })),
   'la-barque-coincee': [
     { level: 0, options: { vue: '3d' } },
@@ -46,7 +46,7 @@ const SCENES = {
     { level: 49, options: { vue: '3d' } },
     { level: 49, options: { vue: '2d' } },
     { level: 0, options: { vue: '2d' }, win: true },
-  ],
+  ].map(({ options, ...scene }) => ({ ...scene, options: { ...options, decor: 'plaisance' } })),
 };
 
 export const SHOTS = 6;
@@ -77,17 +77,22 @@ async function startRound(page, base, id, options) {
     const button = document.querySelector('form button.g-play');
     return button instanceof HTMLButtonElement && !button.disabled;
   }, null, { timeout: 60_000 });
+  const form = page.locator('form').filter({ has: page.locator('button.g-play') });
   for (const [name, value] of Object.entries(options)) {
-    const radio = page.locator(`input[name="${name}"][value="${value}"]`);
+    // The kart form starts in the garage, followed by the circuit pictures and the settings.
+    const group = id !== 'degringolade' ? form
+      : form.locator(name === 'bolide' ? '.kart-options' : name === 'circuit' ? '.g-parts' : '.g-settings');
+    const radioSelector = `input[name="${name}"][value="${value}"]`;
+    const radio = group.locator(radioSelector);
     if (!(await radio.isChecked())) {
-      const label = page.locator('label').filter({ has: radio });
+      const label = group.locator('label').filter({ has: page.locator(radioSelector) });
       // A choice can sit under the sticky Play dock until the page is scrolled.
       await label.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       await label.tap();
     }
     if (!(await radio.isChecked())) throw new Error(`${id}: could not choose ${name}=${value}`);
   }
-  await page.locator('form button.g-play').tap({ timeout: 60_000 });
+  await form.locator('button.g-play').tap({ timeout: 60_000 });
   await page.locator('.stage canvas').waitFor({ state: 'visible', timeout: 30_000 });
 }
 
@@ -103,7 +108,9 @@ async function featureScene(browser, base, id, language) {
       if (document.documentElement) sceneOnly();
       else document.addEventListener('DOMContentLoaded', sceneOnly, { once: true });
     });
-    await startRound(page, base, id, scene.options);
+    // Croc takes the player's Bras-en-l’Air, leaving all four machines on the starting grid.
+    const options = id === 'degringolade' ? { ...scene.options, pilote: 'croc' } : scene.options;
+    await startRound(page, base, id, options);
     // A canvas screenshot also includes DOM elements painted in front of it.
     await page.addStyleTag({ content: `
       .play-body > :not(.stage), .stage > :not(canvas), .play > :not(.play-body):not(.play-ground) {
