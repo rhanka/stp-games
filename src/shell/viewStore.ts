@@ -1,5 +1,6 @@
+import { deviceKey, localStore } from '../core/storage';
 // The view, 2D or 3D, last chosen for each game. It stays on this device: one versioned entry, no network.
-export const STORAGE_KEY = 'stp-games.view';
+export const STORAGE_KEY = deviceKey('view');
 const VERSION = 1;
 
 type Views = Readonly<Record<string, string>>;
@@ -52,4 +53,4 @@ export function createViewStore(storage: () => Storage): ViewStore {
   };
 }
 
-export const views = createViewStore(() => window.localStorage);
+export const views = createViewStore(localStore);

@@ -13,11 +13,11 @@ import { LANES } from './things';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
-// Native Float64 table bytes and interpolated barriers from 2ac8b136.
+// Native Float64 table bytes and interpolated barriers from origin/main at 477ae6387, on Node 24.18.0.
 const publishedTables = {
   ville: '437a1eba9eed9e5f963dd0f84e14da8b1e69a6c67dde5818932e44cc9d3cd169',
-  paris: '42bbeb9b6b7925d1cf334af12dbbcc50266cb3e4de035b3226d27fe9b69b26c0',
-  paris1900: '036480ef1ae4dae8c8e9bfe73b60ac595229ab4e1f1f37cdd9ef3792d9b9695a',
+  paris: '40b3733e7299ae6b997af0a6a4d9feb21427913129db722bb2bd38142e661ff2',
+  paris1900: '820b974c75ab5360107c2717e41c94d4fc3975e9e110c3f2ffbf886edb2e5edc',
   plage: 'aac55a1b808101bb768bab0f60f61f705722a24eaa8756135075ac7c85cd6ff6',
   jungle: 'ff3c7d25fb46f4e223e69a41b23b9b1e770ec87bb403a2c1837c7e968f52e665',
   col: '7628b8f71d1f19dbcc61f6d0068dea99850d465ba61555f646b763add8e48855',

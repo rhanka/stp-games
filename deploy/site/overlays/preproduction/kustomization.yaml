@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sentropic-apps-spa-preprod
+resources:
+  - ../../base
+replacements:
+  - sourceValue: games-preprod.sent-tech.ca
+    targets:
+      - select: { kind: Ingress, name: spa }
+        fieldPaths: [spec.rules.0.host, spec.tls.0.hosts.0]
+      - select: { kind: Deployment, name: spa }
+        fieldPaths:
+          - spec.template.spec.containers.[name=spa].readinessProbe.httpGet.httpHeaders.[name=Host].value
+  - sourceValue: spa-games-preprod-tls
+    targets:
+      - select: { kind: Ingress, name: spa }
+        fieldPaths: [spec.tls.0.secretName]
+  - sourceValue: |
+      server_name games-preprod.sent-tech.ca;
+    targets:
+      - select: { kind: ConfigMap, name: spa-nginx }
+        fieldPaths: ['data.[site.inc]']
+  - sourceValue: https://sentropic-apps-spa.s3.bhs.io.cloud.ovh.net/stp-games-preprod
+    targets:
+      - select: { kind: Deployment, name: spa }
+        fieldPaths:
+          - spec.template.spec.containers.[name=release-check].args.3

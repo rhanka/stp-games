@@ -107,7 +107,7 @@ const createStorage = (full = false): Storage => {
 describe('store', () => {
   it('keeps the best stars, and refuses what is damaged', () => {
     const storage = createStorage();
-    const store = createStore('a', () => storage);
+    const store = createStore('sur-la-glace', () => storage);
     store.win(2, 3);
     store.win(2, 1);
     store.save({ level: 1, state: 'b', history: ['a'], count: 1, helped: true });
@@ -117,17 +117,17 @@ describe('store', () => {
     // Never fewer moves than there are to take back.
     store.save({ level: 1, state: 'c', history: ['a', 'b'], count: 1, helped: false });
     expect(store.saved(() => true)?.count).toBe(2);
-    storage.setItem('stp-games.a', '[broken');
+    storage.setItem('stp-games.sur-la-glace', '[broken');
     expect([store.stars(), store.saved(() => true), store.day('x')]).toEqual([[], null, 0]);
-    storage.setItem('stp-games.a', '{"version":2,"stars":"3"}');
+    storage.setItem('stp-games.sur-la-glace', '{"version":2,"stars":"3"}');
     store.win(0, 1);
-    expect(storage.getItem('stp-games.a')).toBe('{"version":2,"stars":"3"}');
+    expect(storage.getItem('stp-games.sur-la-glace')).toBe('{"version":2,"stars":"3"}');
   });
   it('plays without a storage', () => {
-    const store = createStore('a', () => { throw new Error('refused'); });
+    const store = createStore('sur-la-glace', () => { throw new Error('refused'); });
     store.win(0, 3);
     expect(store.stars()).toEqual([]);
-    expect(() => createStore('a', () => createStorage(true)).win(0, 3)).not.toThrow();
+    expect(() => createStore('sur-la-glace', () => createStorage(true)).win(0, 3)).not.toThrow();
   });
 });
 

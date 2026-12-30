@@ -1,8 +1,9 @@
 // The band of games last touched above the shelves, on this device only: docs/AGES.md. A filter, never the age of somebody: nothing sends it, and no account reads it.
 // src/start.ts reads this file before the page: it imports nothing but the bands.
+import { profileKey, profileStore } from '../core/storage';
 import { AGES, type Age } from '../core/ages';
 
-export const STORAGE_KEY = 'stp-games.age';
+export const STORAGE_KEY = profileKey('age');
 const VERSION = 1;
 
 /** The bands that have a look of their own. For the others, and without a band, the site is as the house made it. */
@@ -31,7 +32,7 @@ function isNewer(text: string | null): boolean {
 
 export function keptAge(): Age | undefined {
   try {
-    return parseAge(window.localStorage.getItem(STORAGE_KEY));
+    return parseAge(profileStore().getItem(STORAGE_KEY));
   } catch {
     return undefined;
   }
@@ -40,7 +41,7 @@ export function keptAge(): Age | undefined {
 /** All the games leave nothing on the device. Without storage, the choice lasts for the visit. */
 export function keepAge(band: Age | undefined) {
   try {
-    const store = window.localStorage;
+    const store = profileStore();
     if (!band) store.removeItem(STORAGE_KEY);
     else if (!isNewer(store.getItem(STORAGE_KEY))) store.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, band }));
   } catch {

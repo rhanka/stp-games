@@ -1,11 +1,13 @@
 // Drives the shell the way a player does: by touch alone on the phone, by keyboard alone on the desktop.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { gameClock } from './pace';
 import { changedPixels, decodePng, drawnShare, type Pixels } from './pixels';
 import type { Direction, ShortHold } from './play';
 import type { FrameReport } from '../src/ergo/ergo';
 import { TWO_LINES } from '../src/shell/message';
 import { SETTLE_MS } from '../src/shell/settle';
+import type { GameMeta } from '../src/core/contract';
+import { placeWide, uprightFor } from '../src/shell/placeBoard';
 import { type Box, pauseRound, playUntilEnd, touchCanvas, touchOnly, unlessEnded } from './touch';
 
 export type Device = 'phone' | 'desktop';
@@ -357,22 +359,75 @@ export class Driver {
     };
     const step = <T>(work: Promise<T>) => within(start + this.effectLimit - Date.now(), work, failure);
 
-    // Without the message: one that leaves by itself is not an effect of the inputs. The status, compared too, says what it said.
-    const before = await step(this.look('without the message'));
-    for (let i = 0; i <= cycle; i++) {
-      if (i < cycle) {
-        if (held && i === 0) {
-          await step(this.replayIfEnded());
-          await step(unlessEnded(this.hold(held.x, held.y, () => this.page.waitForTimeout((held.frames ?? 3) * 100))));
-        } else await step(this.nextInput());
-        tried++;
-      } else {
-        await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
+    const devtools = await step(this.page.context().newCDPSession(this.page));
+    let before: Look | undefined;
+    const changed = async () => {
+      const after = await this.effectLook(devtools, before?.status);
+      if (!after) return true; // the status already changed
+      if (before) return after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE;
+      before = after;
+      return false;
+    };
+    try {
+      await step(changed());
+      for (let i = 0; i <= cycle; i++) {
+        if (i < cycle) {
+          if (held && i === 0) {
+            await step(this.replayIfEnded());
+            await step(unlessEnded(this.hold(held.x, held.y, () => this.page.waitForTimeout((held.frames ?? 3) * 100))));
+          } else await step(this.nextInput());
+          tried++;
+        } else {
+          await step(this.page.waitForTimeout(1000)); // a late answer to the last inputs
+        }
+        if (await step(changed())) return;
       }
-      const after = await step(this.look('without the message'));
-      if (after.status !== before.status || changedPixels(before.pixels, after.pixels) > VISIBLE_CHANGE) return;
+      throw new Error(failure());
+    } finally {
+      // A timed-out capture may still be in flight. Detaching cancels it without
+      // extending the check's deadline, and endLeft waits for its cleanup.
+      void devtools.detach().catch(() => {});
     }
-    throw new Error(failure());
+  }
+
+  /** A lossless screenshot of the whole board at device resolution, unless the status already answers. */
+  private async effectLook(devtools: CDPSession, previous?: string | null): Promise<Look | null> {
+    const seen = await this.page.evaluate(async (previous) => {
+      const statuses = document.querySelectorAll('.status');
+      if (statuses.length !== 1) return {};
+      const status = statuses[0].textContent;
+      if (previous !== undefined && status !== previous) return null;
+      await document.fonts.ready;
+      const box = document.querySelector('.stage .board')?.getBoundingClientRect();
+      if (!box?.width || !box.height || box.left < 0 || box.top < 0 ||
+          box.right > innerWidth || box.bottom > innerHeight || window.visualViewport?.scale !== 1) return {};
+      const x = Math.floor(box.left + scrollX + 1e-3);
+      const y = Math.floor(box.top + scrollY + 1e-3);
+      const right = Math.ceil(box.right + scrollX - 1e-3);
+      const bottom = Math.ceil(box.bottom + scrollY - 1e-3);
+      // The message or its shadow may disappear on its own.
+      const message = document.querySelector<HTMLElement>('.stage-message');
+      if (!message) return {};
+      const visibility = message.style.visibility;
+      message.style.visibility = 'hidden';
+      return { status, visibility, clip: { x, y, width: right - x, height: bottom - y, scale: 1 } };
+    }, previous);
+    if (!seen) return null;
+    // Let Playwright bring a board that is out of view into view as usual.
+    if (!seen.clip) return this.look('without the message');
+    try {
+      // The board is already on screen. Skip the element screenshot's stability
+      // and scroll checks and ask Chromium for the same clip.
+      const capture = devtools.send('Page.captureScreenshot', {
+        format: 'png', clip: seen.clip, captureBeyondViewport: false, optimizeForSpeed: true,
+      });
+      const { data } = await within(DEVTOOLS_LIMIT, capture, () => 'The page did not send a board screenshot in time');
+      return { status: seen.status, pixels: decodePng(Buffer.from(data, 'base64')) };
+    } finally {
+      await this.page.evaluate((visibility) => {
+        document.querySelector<HTMLElement>('.stage-message')?.style.setProperty('visibility', visibility);
+      }, seen.visibility);
+    }
   }
 
   /** Pauses the round, or a new one when it ends first. */
@@ -623,17 +678,34 @@ export class Driver {
 
   /**
    * The box of the game has its proportions, is whole on the screen, and takes the room that the page gives it: its width, or its height without what
-   * the message and the buttons of the view need (placeBoard.ts).
+   * the message and the buttons of the view need (placeBoard.ts). The proportions are those of the shape really given on this screen:
+   * `meta.view`, the wide stage when held flat, or the usable upright stage under the message. That shape is computed here from `meta`
+   * and the stage (held flat or not, then `placeWide` / `uprightFor` as GameCanvas decides) — `data-shape` on the stage, written by
+   * GameCanvas, must agree with it, and is not trusted alone — within the same 2 % as before, for every game.
    */
-  async expectBoardFits(where: string, view: { width: number; height: number }) {
-    const { board, stage } = await this.page.evaluate(() => {
+  async expectBoardFits(where: string, meta: GameMeta) {
+    const { board, stage, kind, controls, flat } = await this.page.evaluate(() => {
       const box = (selector: string) => {
         const { left, top, right, bottom, width, height } = document.querySelector(selector)!.getBoundingClientRect();
         return { left, top, right, bottom, width, height };
       };
-      return { board: box('.stage .board'), stage: box('.stage') };
+      const row = document.querySelector('.stage-controls')!.getBoundingClientRect();
+      return {
+        board: box('.stage .board'),
+        stage: box('.stage'),
+        kind: document.querySelector('.stage')!.getAttribute('data-shape') ?? '',
+        controls: row.width > 0 && row.height > 0 ? { width: row.width, height: row.height } : null,
+        flat: window.matchMedia('(min-aspect-ratio: 6/5)').matches,
+      };
     });
     const { width, height } = this.page.viewportSize()!;
+    const stageSize = { width: stage.width, height: stage.height };
+    const upright = meta.upright && !flat && meta.fingers !== 2 ? uprightFor(stageSize, meta, controls, true) : null;
+    const expected = meta.wide && flat ? 'wide' : upright ? 'upright' : '';
+    const view = expected === 'wide'
+      ? placeWide(stageSize, meta.wide!.height, null, true, meta.wide!.paper).shape
+      : upright?.shape ?? meta.view;
+    expect(kind, `${where}: data-shape`).toBe(expected);
     const shown = `${where}: the box of ${Math.round(board.width)} x ${Math.round(board.height)} on a stage of ${Math.round(stage.width)} x ${Math.round(stage.height)}`;
     expect(board.left >= -1 && board.top >= -1 && board.right <= width + 1 && board.bottom <= height + 1, `${shown} is whole on the screen`).toBe(true);
     expect(Math.abs((board.width / board.height) * (view.height / view.width) - 1), `${shown} has the proportions of the game`).toBeLessThan(0.02);

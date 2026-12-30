@@ -45,11 +45,11 @@ interface Small { width: number; height: number; store: Store; picture: WebGLTex
 export class ScaledRenderer extends SteppedRenderer {
   static override readonly beside = true;
   /** Pixels of the scene for one of the canvas, on each side. */
-  private share = 1;
+  #share = 1;
   private small: Small | null = null;
   private lay: Program | null = null;
   /** The device cannot draw beside the canvas. */
-  private refused = false;
+  #refused = false;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     super(gl, init, undefined, SCALED_STEPS);
@@ -59,8 +59,15 @@ export class ScaledRenderer extends SteppedRenderer {
   override pixelRatioFor(cssWidth: number, cssHeight: number, device: number): number {
     const canvas = pixelRatioFor(QUALITIES.high, cssWidth, cssHeight, device);
     const affordable = Math.max(1, Math.sqrt(MOST_PIXELS / Math.max(1, cssWidth * cssHeight)));
-    this.share = Math.min(1, Math.min(this.quality.pixelRatio, this.meter.ratio * affordable) / canvas);
+    this.#share = Math.min(1, Math.min(this.quality.pixelRatio, this.meter.ratio * affordable) / canvas);
     return canvas;
+  }
+
+  /** Use the canvas's native pixels, up to the GPU's framebuffer limit. */
+  protected nativePixels(cssWidth: number, cssHeight: number, device: number): number {
+    const limit = this.gl.getParameter(this.gl.MAX_RENDERBUFFER_SIZE) as number;
+    this.#share = 1;
+    return Math.min(device, limit / Math.max(1, cssWidth, cssHeight));
   }
 
   override setup() {
@@ -71,12 +78,12 @@ export class ScaledRenderer extends SteppedRenderer {
 
   protected override releaseSolid() {
     super.releaseSolid();
-    this.drop();
+    this.#drop();
     if (this.lay) this.gl.deleteProgram(this.lay.program);
     this.lay = null;
   }
 
-  private drop() {
+  #drop() {
     const { gl, small } = this;
     if (!small) return;
     freeStore(gl, small.store);
@@ -86,20 +93,20 @@ export class ScaledRenderer extends SteppedRenderer {
   }
 
   override draw(width: number, height: number, now: number, place: Placement) {
-    this.prepare(Math.round(width * this.share), Math.round(height * this.share));
+    this.#prepare(Math.round(width * this.#share), Math.round(height * this.#share));
     const { small } = this;
     if (!small) return super.draw(width, height, now, place);
     const share = small.width / width;
     // On whole pixels, as on the canvas.
     super.draw(small.width, small.height, now, { left: Math.round(place.left * share), top: Math.round(place.top * share), scale: place.scale * share });
-    this.layDown(width, height, small);
+    this.#layDown(width, height, small);
   }
 
   /** Has the picture ready at this size, or none on a device that refuses it: the scene then goes straight to the canvas. */
-  private prepare(width: number, height: number) {
+  #prepare(width: number, height: number) {
     if (this.small?.width === width && this.small.height === height) return;
-    this.drop();
-    if (this.refused) return;
+    this.#drop();
+    if (this.#refused) return;
     const { gl } = this;
     try {
       this.lay ??= this.link(LAY_VERTEX, LAY_FRAGMENT);
@@ -109,10 +116,10 @@ export class ScaledRenderer extends SteppedRenderer {
       this.small = { width, height, store, picture, frame };
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0);
-      checkFrame(gl, () => this.drop());
+      checkFrame(gl, () => this.#drop());
     } catch (error) {
       console.warn('The scene keeps all its pixels on this device.', error);
-      this.refused = true;
+      this.#refused = true;
     }
   }
 
@@ -122,7 +129,7 @@ export class ScaledRenderer extends SteppedRenderer {
     super.paint(width, height, place);
   }
 
-  private layDown(width: number, height: number, small: Small) {
+  #layDown(width: number, height: number, small: Small) {
     const { gl } = this;
     resolve(gl, small.store.frame, small.frame, small.width, small.height, gl.COLOR_BUFFER_BIT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

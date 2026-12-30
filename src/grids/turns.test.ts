@@ -20,7 +20,7 @@ const told = (_: Safe, values: ArrayLike<number>) => {
 const nothing = () => {};
 const base = other as unknown as TurnGame<Safe>;
 const game: TurnGame<Safe> = {
-  ...base, id: 'safe', marks: false, slidesMarks: false, tutorial: [], series: undefined, name: undefined, picture: undefined,
+  ...base, id: 'le-code-des-coquillages', marks: false, slidesMarks: false, tutorial: [], series: undefined, name: undefined, picture: undefined,
   texts: { ...base.texts, brushes: ['A', 'B', 'C', 'D'], start: 'Start.' },
   grids: { facile: ['x'], moyen: ['x'], difficile: ['x'] }, days: undefined, ways: 1,
   read: () => safe, board: () => BOARD, values: () => 4,

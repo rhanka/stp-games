@@ -265,7 +265,27 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
     pass(rhythm.touch / 2);
     send('click', { target: ended() ? panel : target });
   };
+  const screenshot = async () => {
+    pass(rhythm.picture / 2);
+    const shown = broken === 'garden' ? open({ seed: seed + 1e6, meta: module.meta, options: { vue: view } }) : game!;
+    if (view === '3d') paint3d(shown, painter, reducedMotion, room);
+    shown.render({ ...painter, reducedMotion });
+    if (broken === 'unlit' || broken === 'lit') {
+      const { cols, rows } = LEVELS.facile;
+      for (let cell = 0; cell < cols * rows; cell++) {
+        const [col, row] = [cell % cols, Math.floor(cell / cols)];
+        const point: MutableVec3 = [0, 0, 0];
+        if (view === '3d') project(gardenCamera(cols, rows, room), col - (cols - 1) / 2, LIGHT_HEIGHT, row - (rows - 1) / 2, point);
+        const { x, y } = view === '3d' ? { x: point[0], y: point[1] } : cellCentre(mazeLayout(cols, rows, room), col, row);
+        painter.circle(x, y, 13, paletteFor(testTheme)[broken === 'lit' ? 'glow' : 'path']);
+      }
+    }
+    const file = png(painter.picture);
+    pass(rhythm.picture / 2);
+    return file;
+  };
   const page = {
+    screenshot,
     evaluateHandle: async (make: (arg: unknown) => unknown, arg: unknown) => {
       const handle = make(arg);
       pass(rhythm.query);
@@ -283,25 +303,6 @@ export async function playWithout(play: PlayFullRound, { rhythm, seed, earlier =
       textContent: async () => {
         const { score = 0, message = '' } = game!.outcome.value ?? {};
         return `${message} Score : ${broken === 'panel' ? score + 1 : score}.`;
-      },
-      screenshot: async () => {
-        pass(rhythm.picture / 2);
-        const shown = broken === 'garden' ? open({ seed: seed + 1e6, meta: module.meta, options: { vue: view } }) : game!;
-        if (view === '3d') paint3d(shown, painter, reducedMotion, room);
-        shown.render({ ...painter, reducedMotion });
-        if (broken === 'unlit' || broken === 'lit') {
-          const { cols, rows } = LEVELS.facile;
-          for (let cell = 0; cell < cols * rows; cell++) {
-            const [col, row] = [cell % cols, Math.floor(cell / cols)];
-            const point: MutableVec3 = [0, 0, 0];
-            if (view === '3d') project(gardenCamera(cols, rows, room), col - (cols - 1) / 2, LIGHT_HEIGHT, row - (rows - 1) / 2, point);
-            const { x, y } = view === '3d' ? { x: point[0], y: point[1] } : cellCentre(mazeLayout(cols, rows, room), col, row);
-            painter.circle(x, y, 13, paletteFor(testTheme)[broken === 'lit' ? 'glow' : 'path']);
-          }
-        }
-        const file = png(painter.picture);
-        pass(rhythm.picture / 2);
-        return file;
       },
     }),
     getByRole: (_role: string, { name }: { name: string }) => ({

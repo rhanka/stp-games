@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** Numbers and words: two light voices that answer each other as regularly as a clock. */
 export const clock: Piece = {

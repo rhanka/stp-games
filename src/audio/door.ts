@@ -1,22 +1,20 @@
 /**
  * The engine of sounds joined with the effects and the worlds of this site: what `src/shell/sound/` loads, apart, once a round with some sound is there.
  *
- * The engine is on its way to the design system, as `@sentropic/sound`, so its files know nothing of this site.
- * - The vendored package sources are `engine`, `samples`, `mixer`, `player`, `score`, `notes`, `synthesis`, `instruments`, `testing`, `random`.
- *   Compared with @sentropic/sound 0.1.1, only `engine.ts` and `mixer.ts` differ. Their local `connectEffect` extension routes
- *   the instruments' dry and room signals through the shared effects volume, compressor and ceiling.
- *   Apply the extension to the package before refreshing the vendored sources. Make future changes in the package first.
- *   The tests `apart`, `player` and `score` go with them.
- * - They stay: this door, `effects`, `held`, `worlds/`, and the tests `engine`, `held` and `instruments`, which use them. They import from the others only
- *   what the package gives: `engine`, `synthesis`, `notes`, `score`, `instruments`, `testing`. `door.test.ts` checks both.
- * `src/core/random.ts` stays the generator of the rounds: the noise of the sounds has its own copy.
+ * The engine is the package `@sentropic/sound`, an exact dependency: its files know nothing of this site. This door, `effects`, `held`, `pitched`,
+ * `platform`, `guitar-amp` and `worlds/` stay here and import from the package only the six entries it gives — `engine`, `instruments`, `notes`,
+ * `score`, `synthesis`, `testing`; `samples`, `mixer`, `player` and `random` are private to it. `door.test.ts` checks that no file of the site imports
+ * a private entry, and that the version in `package.json` is exact. The package `connectEffect` returns the function that detaches the route, and
+ * `pitched` calls it for its shared outputs when it drops them on a cut, and when the instrument is released (`releaseInstrument` here), as when its
+ * engine is replaced on the same context. Make future changes in the package first.
+ * `src/core/random.ts` stays the generator of the rounds: the noise of the sounds has its own copy, inside the package.
  */
+import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine, type Figure } from '@sentropic/sound/engine';
+import type { Piece } from '@sentropic/sound/score';
 import type { HeldSound, Outcome, PitchedEffect, SoundEffect } from '../core/contract';
 import { EFFECTS } from './effects';
-import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine, type Figure } from './engine';
 import { HELD } from './held';
 import { createPitchedEffects } from './pitched';
-import type { Piece } from './score';
 import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
@@ -28,7 +26,7 @@ export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEff
   end(result: Result): void;
   effect(name: SoundEffect | Ending, after?: number, note?: number, force?: number): void;
   prepareInstrument?(name: PitchedEffect): void;
-  /** Forgets the game page's instrument buffers and cancels its downloads. */
+  /** Forgets the game page's instrument buffers, cancels its downloads and detaches its shared outputs. */
   releaseInstrument?(): void;
   note?(name: PitchedEffect, pitch: number): (() => void) | undefined;
 }

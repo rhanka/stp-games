@@ -9,6 +9,7 @@ import type {
   GameShape,
   InputEvent,
   Outcome,
+  Rect,
 } from '../../core/contract';
 import { locale } from '../../core/i18n';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -57,7 +58,7 @@ import {
 } from './rules';
 import { texts } from './texts';
 import { type DrawState, drawView2D } from './view2d';
-import { createSceneView3D } from './view3d';
+import { createSceneView3D, projectWorldPoint, SCULPTURE_POINTS } from './view3d';
 
 const fmt = (n: number): string => new Intl.NumberFormat(locale()).format(n);
 const uprightLayout = makeLayout();
@@ -71,6 +72,7 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
+  upright: { width: VIEW.width, height: 360 },
   categories: ['grilles'],
   educational: true,
   energy: 'calm',
@@ -133,6 +135,7 @@ function create(ctx: GameContext): GameInstance {
   const is3d = ctx.options.vue !== '2d';
   const scene3d = is3d ? createSceneView3D() : null;
   let layout = makeLayout();
+  let shapeNow: GameShape | undefined;
   scene3d?.fit(layout);
 
   const saved = ctx.prepared ? decodeSave(ctx.prepared) : null;
@@ -141,6 +144,8 @@ function create(ctx: GameContext): GameInstance {
   const roundStages = saved ? saved.roundStages : pickRoundStages(level, Math.floor(ctx.random() * 1_000_000));
   let stagePos = saved ? saved.stagePos : 0;
   let stage = STAGES[roundStages[stagePos]];
+  layout = makeLayout(undefined, stage.overhangs && !scene3d);
+  scene3d?.fit(layout);
   let mask = saved ? saved.mask : 0;
   let tool: ToolMode = saved ? saved.tool : 'place';
   let layer = saved ? saved.layer : 0;
@@ -256,6 +261,13 @@ function create(ctx: GameContext): GameInstance {
     return stage.overhangs && (!scene3d || keyboardActive);
   }
 
+  /** The layout for the shape now, with the layer row reserved only when its buttons are shown. */
+  function relayout(): void {
+    layout = makeLayout(shapeNow, layersVisible());
+    drawState.layout = layout;
+    scene3d?.fit(layout);
+  }
+
   function persist(): void {
     if (outcome.value || stagePause > 0) return;
     saves.value = encodeSave({
@@ -329,6 +341,7 @@ function create(ctx: GameContext): GameInstance {
   function advanceStage(): void {
     stagePos++;
     stage = STAGES[roundStages[stagePos]];
+    relayout();
     mask = 0;
     tool = 'place';
     layer = 0;
@@ -519,7 +532,11 @@ function create(ctx: GameContext): GameInstance {
 
   function handleAction(action: Action, phase: 'down' | 'up'): void {
     if (phase !== 'down' || outcome.value) return;
-    keyboardActive = true;
+    if (!keyboardActive) {
+      keyboardActive = true;
+      // The layer buttons come into sight: their row is reserved from then on, on an upright stage in 3D.
+      if (scene3d && stage.overhangs && shapeNow?.upright) relayout();
+    }
     // Key cancels any active touch gesture so its release plays nothing.
     downTarget = null;
     draggingOrbit = false;
@@ -596,11 +613,33 @@ function create(ctx: GameContext): GameInstance {
     saves,
     progress,
     fit(shape: GameShape) {
-      layout = makeLayout(shape);
-      drawState.layout = layout;
-      scene3d?.fit(layout);
+      shapeNow = shape;
+      relayout();
     },
-    field: () => layout.field,
+    field: () => {
+      // Upright, the real outline: the board with its frame in 2D (`layout.field`), and in 3D the sculpture with
+      // its panels as the eye frames it — not the padded stage rectangle, and not the scenery around it.
+      if (layout.upright && scene3d) {
+        const out: [number, number, number] = [0, 0, 0];
+        let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const p of SCULPTURE_POINTS) {
+          if (!projectWorldPoint(scene3d.camera, p[0], p[1], p[2], out)) return layout.field;
+          minX = Math.min(minX, out[0]); maxX = Math.max(maxX, out[0]);
+          minY = Math.min(minY, out[1]); maxY = Math.max(maxY, out[1]);
+        }
+        return [minX, minY, maxX, minY, maxX, maxY, minX, maxY];
+      }
+      return layout.field;
+    },
+    target3d(target: Rect) {
+      // The tutorial targets are written for the box of `meta.view`: in another shape, point at the same thing there.
+      const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+      if (same(target, uprightLayout.cellRects[0])) return { ...layout.cellRects[0] };
+      for (const id of ['remove', 'hint', 'undo'] as const) {
+        if (same(target, uprightLayout.buttons[id])) return { ...layout.buttons[id] };
+      }
+      return null;
+    },
     input(event: InputEvent) {
       if (event.type === 'swipe') return;
       if (event.type === 'action') {

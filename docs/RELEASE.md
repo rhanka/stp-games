@@ -17,7 +17,7 @@ A small delivery is one game, one pull request, one release. The merge into `mai
 3. Run `npm run check`, then open the pull request. The browser plays this game and the witness only. Merge it when `check` and `browser` are green: `browser` waits for the unit tests too.
 4. Merge with a merge commit, never a squash or a rebase: the release finds the run of the pull request through the second parent of the merge.
 5. At once, in Actions, run **Release** on `main`: it creates the tag. `gh workflow run release.yml --ref main`, or pushing the tag `v0.2.9` on that commit, does the same.
-6. The host verifies the release and serves it, at <https://games.sent-tech.ca>, then looks at what the second line asks to see.
+6. **Deploy** verifies the release, serves it in preproduction and waits for production approval. The reviewer checks what the second line asks to see. [Deploy the games](DEPLOY.md)
 
 Numbers are 0.2.z from 0.2.1 on, after a series that went up to 0.24.5: the newest version is the one with the latest date, never the highest number. The second number changes only for a true evolution of the site.
 The number of the version is the only line that two deliveries share. When two are open, the second one merges `main` after the first, then takes the next number and renames its file.
@@ -137,7 +137,7 @@ gives the same bytes. The build asks git, or reads `STP_VERSION="<commit> <secon
 
 ## Serve it
 
-Serve the bytes unchanged (compression in transit is fine): the service worker checks the SHA-256 of every file, and an edited
+Serve the bytes unchanged (compression in transit is fine). The service worker checks the SHA-256 of the files it installs, and an edited
 file blocks the update. Switch to a new version in one step, or copy `assets/` first and `index.html` then `sw.js` last.
 Keep the `assets/` of the version before, at least: a page left open can then still download what it has not asked for yet. Their names never clash. Without them, that page asks the player
 to load the new version ([LOADING.md](LOADING.md)). A missing file under `assets/` answers 404, never `index.html`, and without the `Cache-Control` of the table: a browser would keep the wrong answer for a year,
@@ -145,9 +145,10 @@ and the page would stay out of reach.
 
 | Cache class | Files | `Cache-Control` |
 | --- | --- | --- |
-| `immutable` | `assets/*`, whose names hold a hash | `public, max-age=31536000, immutable` |
+| `immutable` | Hashed files in `assets/` and the versioned voice bank | `public, max-age=31536000, immutable` |
 | `no-cache` | All others, including `index.html`, `sw.js` and `manifest.webmanifest` | `no-cache` |
 
+The production host follows this table for `assets/`, `index.html`, `sw.js` and `manifest.webmanifest` (measured on 27 December 2026). Its team states a five-minute cache for other files outside `assets/`.
 If the server derives its ETag from the date and size of a file, keep the dates of the archive: they change with the version.
 Serve HTTPS only, `.webmanifest` as `application/manifest+json`, and these headers on every file, `sw.js` included:
 
@@ -161,15 +162,27 @@ Permissions-Policy: camera=(), geolocation=(), microphone=()
 ```
 
 The app needs its own scripts, styles, icons, fonts, manifest and service worker, and `connect-src` for the downloads of that worker and of the games.
-Copy the `*.mp3` files from the external output directory of `scripts/generate-voices.mjs` into `voice/ecris-et-hop/fr/v1/` alongside the served `index.html`. On the production host, their URLs start with `https://games.sent-tech.ca/voice/ecris-et-hop/fr/v1/`. The generator keeps local filenames flat and records the publication directory as `servedPath` in `manifest.json`.
-Serve the MP3s with `Content-Type: audio/mpeg`, HTTP byte-range support and `Cache-Control: public, max-age=31536000, immutable`. Return 404 for missing clips. Publish this directory separately from the release archive. When regenerating a clip for an existing filename, advance `servedPath` in `src/voice/hop.ts` and publish the complete bank at the new path before deploying the build. Keep earlier versions available to older builds.
 It needs no inline code, `eval`, `data:` or `blob:` URL or other origin. Without `font-src 'self'`, the names of the games are shown in Georgia. The browser check runs under these headers.
 Do not add `require-trusted-types-for 'script'`: it blocks the registration of the worker. Add `Strict-Transport-Security` as
 your domain allows. Installed players get a changed header with the next version only, since the page comes from their cache.
 
+The release archive includes the 476 French MP3s of Écris, et hop ! and their inventory at `assets/voice/ecris-et-hop/fr/v1/`.
+Julien and Léa are synthetic voices generated with Mistral AI’s `voxtral-mini-tts-3-1` speech API. Section 3.1 of Mistral’s
+Commercial Terms assigns Mistral’s rights, if any, in the output to the customer, to the extent permitted by law. Use of the
+service is also subject to Mistral’s Usage Policy.
+[Commercial Terms of Service](https://legal.mistral.ai/terms/commercial-terms-of-service/) · [Usage Policy](https://legal.mistral.ai/terms/usage-policy/)
+
+Serve MP3s as `audio/mpeg` with HTTP byte-range support, the immutable cache header above, and a 404 for missing clips.
+The page requests a French clip when the player presses Écouter. If the clip is unavailable, it uses the device voice when available and shows the words. The inventory stays beside the MP3s for release verification. When the recordings grow beyond about 20 MB, move them to a separate data folder on the host.
+
+A file published under `v1` must keep the same bytes permanently. The tests check the bank against `scripts/voice/v1.sha256`.
+For corrections, publish the complete bank under `v2`, update `servedPath` in `src/voice/hop.ts` and the release allowlist,
+and keep older URLs available to older builds. The generator writes flat filenames and records `servedPath` in its manifest.
+Copy its output into `public/<servedPath>/` for a new bank. Use only unaccented letters, digits and `.`, `_`, `~`, `@`, `-` in filenames.
+
 ## Roll back
 
-- **Host**: verify and serve the previous version again. Browsers install it as an ordinary update. A version from before the separate loading of the
-  games deletes the large games of the device, never the results.
+- Dispatch **Deploy** with the previous version. Browsers install it as an ordinary update. A version from before the separate loading of the
+  games deletes the large games of the device, never the results. [Agreements and return](DEPLOY.md#agreements-and-return)
 - **Repository**: revert on `main` and publish a new version. Never move a tag or replace a file of a release.
 - If the service worker itself is the problem, see `RETIRED` in [`src/pwa/sw.js`](../src/pwa/sw.js). Never remove `sw.js`.

@@ -9,15 +9,16 @@
  * A device can also come back from a later game to this one. What this one does not know in the entry, such as another world, its
  * record or a mission, is written again as it was found.
  */
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { type Feats, noFeats } from './feats';
 import { HERO_IDS, type HeroId, UNLOCKS } from './heroes';
 import { advanceMissions, change, FIRST_MISSIONS, type Mission, missionOf, MISSIONS, type MissionState, renew, SHOWN } from './missions';
 import { HAT_IDS, type HatId, PATH, PRINTS, printsOf, type Reward, type RewardType, stepOf, THING_IDS, type ThingId, TRAIL_IDS, type TrailId } from './path';
 import { WORLD_IDS, type WorldId } from './worlds/ids';
 
-export const FIRST_KEY = 'stp-games.petit-saut';
-export const STORAGE_KEY = 'stp-games.petit-saut.2';
-export const SPARE_KEY = 'stp-games.petit-saut.2.spare';
+export const FIRST_KEY = profileKey('petit-saut');
+export const STORAGE_KEY = profileKey('petit-saut.2');
+export const SPARE_KEY = profileKey('petit-saut.2.spare');
 const VERSION = 2;
 /** A visit shorter than this many seconds leaves no trace: the picture of the catalogue is a short round too. */
 export const TRACE_TIME = 3;
@@ -221,8 +222,8 @@ const NONE = noFeats();
 const LISTS = { hero: 'opened', hat: 'hats', trail: 'trails', thing: 'things', world: 'worlds' } as const;
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, what is opened lasts for the visit. */
-export function createProgress(storage: () => Storage): ProgressStore {
-  const attempt = <T>(use: (storage: Storage) => T): T | null => {
+export function createProgress(storage: () => StorageEntries): ProgressStore {
+  const attempt = <T>(use: (storage: StorageEntries) => T): T | null => {
     try {
       return use(storage());
     } catch {
@@ -299,4 +300,4 @@ export function createProgress(storage: () => Storage): ProgressStore {
   };
 }
 
-export const progress = createProgress(() => window.localStorage);
+export const progress = createProgress(profileStore);

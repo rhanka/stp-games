@@ -76,9 +76,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Full history: the server selftest renders the baseline commit with git archive.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -86,6 +88,28 @@ jobs:
       - run: npm ci
       - run: npm run types
       - run: npm run build
+      - name: Install pinned kubectl
+        if: github.event_name == 'pull_request'
+        env:
+          DEPLOY_TOOLS: ${{ runner.temp }}/deploy-tools
+        run: |
+          bash scripts/deploy/install-tools.sh "$DEPLOY_TOOLS" kubectl
+          echo "$DEPLOY_TOOLS" >> "$GITHUB_PATH"
+      - name: Test the deployment and release budget
+        if: github.event_name == 'pull_request'
+        run: node --test --test-concurrency=2 scripts/deploy/server/release.selftest.mjs scripts/deploy/server/content-only.test.mjs deploy/site/tests/site.test.mjs scripts/deploy/publisher/tests/budget.test.mjs
+      - name: Check publishable file types
+        if: github.event_name == 'pull_request'
+        run: node --test scripts/deploy/publisher/tests/content-types.test.mjs
+      - name: Test the release checker, archive guards and publisher
+        if: github.event_name == 'pull_request'
+        run: node --test --test-concurrency=2 scripts/deploy/publisher/release-check/check.test.mjs scripts/deploy/publisher/release-check/archive.test.mjs scripts/deploy/publisher/tests/github-read.test.mjs scripts/deploy/publisher/tests/publish.test.mjs
+      - name: Test the pinned web image serves the rendered site
+        if: github.event_name == 'pull_request'
+        run: bash deploy/site/tests/nginx-test.sh
+      - name: Check saved-data storage coverage
+        if: github.event_name == 'pull_request'
+        run: node --test --test-name-pattern='storage writes in src' scripts/deploy/test-deploy.mjs
 
   # The unit tests, dealt by Vitest file by file. main does not require these jobs by name: the last one, `browser`, waits for them.
   units:
@@ -193,8 +217,9 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # PARALLEL in e2e/cost.ts. A run of every game can have two halves: the second one starts as the first one ends.
-      max-parallel: 40
+      # AT_ONCE in e2e/cost.ts. A run of every game can have two halves: the second one starts as the first one ends.
+      # The daily run takes few runners: it can start hours late, beside a pull request, and the limit is for both.
+      max-parallel: ${{ github.event_name == 'schedule' && 3 || 12 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:

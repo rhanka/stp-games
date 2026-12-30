@@ -1,3 +1,4 @@
+import { profileStore } from '../../core/storage';
 import { signal } from '@preact/signals';
 import type { Action, GameContext, GameInstance, GameModule, Outcome, Renderer } from '../../core/contract';
 import { createTouch } from '../../core/touch';
@@ -17,7 +18,7 @@ import { C, drawFlat, evening, facade, layoutFor, marks } from './view2d';
 import { street } from './view3d';
 
 const id = 'bonne-nuit-la-maison';
-const store = createStore(id, () => window.localStorage);
+const store = createStore(id, profileStore);
 const directions = { up: 0, right: 1, down: 2, left: 3 } as const;
 const buttons = upright.buttons;
 const lesson = facade(upright, rulesOf(readLevel(LEVELS[0]).board));

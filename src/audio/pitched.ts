@@ -1,8 +1,8 @@
+import { INSTRUMENTS } from '@sentropic/sound/instruments';
+import { frequencyOf } from '@sentropic/sound/notes';
+import { RATE } from '@sentropic/sound/synthesis';
 import type { PitchedEffect } from '../core/contract';
 import { connectGuitarAmp, guitarVibrato } from './guitar-amp';
-import { INSTRUMENTS } from './instruments';
-import { frequencyOf } from './notes';
-import { RATE } from './synthesis';
 
 const VOICES = {
   'piano-note': {
@@ -96,7 +96,7 @@ function createRoom(context: BaseAudioContext) {
   return room;
 }
 
-export function createPitchedEffects(context: BaseAudioContext, connectEffect: (source: AudioNode) => void) {
+export function createPitchedEffects(context: BaseAudioContext, connectEffect: (source: AudioNode) => () => void) {
   const samplePath = (tier: SampleTier, directory: string, root: number) =>
     `instrument-samples/${directory}/${tier}/${root}.${tier === 'rich' ? 'flac' : 'mp3'}`;
   const fallback = new Map<PitchedEffect, AudioBuffer>();
@@ -108,6 +108,10 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
   let output: GainNode | undefined;
   let room: ConvolverNode | undefined;
   let electric: { input: GainNode; output: GainNode } | undefined;
+  let detachOutput: (() => void) | undefined;
+  let detachRoom: (() => void) | undefined;
+  let detachElectric: (() => void) | undefined;
+  let fadedAt = -Infinity;
   let muted = false;
 
   const route = (effect: PitchedEffect) => {
@@ -116,7 +120,7 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
         const ampOutput = context.createGain();
         ampOutput.gain.value = 0.15;
         electric = { input: connectGuitarAmp(context, ampOutput), output: ampOutput };
-        connectEffect(ampOutput);
+        detachElectric = connectEffect(ampOutput);
       }
       return electric.input;
     }
@@ -124,8 +128,8 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       output = context.createGain();
       room = createRoom(context);
       output.connect(room);
-      connectEffect(output);
-      connectEffect(room);
+      detachOutput = connectEffect(output);
+      detachRoom = connectEffect(room);
     }
     return output;
   };
@@ -169,15 +173,31 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
     gain.gain.setTargetAtTime(0, now, timeConstant);
   };
 
+  /** Takes the shared outputs out of the variables at once, so a note asked next builds fresh ones. */
+  const takeOutputs = () => {
+    const retired = { output, room, electric, detachOutput, detachRoom, detachElectric };
+    detachOutput = detachRoom = detachElectric = undefined;
+    output = room = undefined;
+    electric = undefined;
+    return retired;
+  };
+
+  /** Retires shared outputs: detaches their routes first, then takes them out of the graph. They never fire `ended`. */
+  const retireOutputs = (retired: ReturnType<typeof takeOutputs>) => {
+    retired.detachOutput?.();
+    retired.detachRoom?.();
+    retired.detachElectric?.();
+    retired.output?.disconnect();
+    retired.room?.disconnect();
+    retired.electric?.output.disconnect();
+  };
+
+  const dropOutputs = () => retireOutputs(takeOutputs());
+
   const stop = (cut = false) => {
     cut ||= context.state !== 'running';
-    if (cut) {
-      output?.disconnect();
-      room?.disconnect();
-      output = room = undefined;
-      electric?.output.disconnect();
-      electric = undefined;
-    }
+    if (cut) dropOutputs();
+    else if (voices.size > 0) fadedAt = context.currentTime + FADE;
     for (const [source, { gain }] of voices) {
       const now = context.currentTime;
       if (!cut) fadeOut(gain, now, FADE / 4);
@@ -199,6 +219,13 @@ export function createPitchedEffects(context: BaseAudioContext, connectEffect: (
       loading.clear();
       samples.clear();
       fallback.clear();
+      // A plain fade may still ring through these outputs: leave them wired until it is done, in case the page is left in the same turn.
+      const retired = takeOutputs();
+      if ((retired.output || retired.room || retired.electric) && context.state === 'running' && context.currentTime < fadedAt) {
+        setTimeout(() => retireOutputs(retired), FADE * 1000 + 20);
+      } else {
+        retireOutputs(retired);
+      }
     },
     get voices() { return voices.size; },
     setMuted(silent: boolean) {

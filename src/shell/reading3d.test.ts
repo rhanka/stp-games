@@ -91,6 +91,8 @@ const ROOMS = {
   toys: ['a-sa-place', 'balance-du-marche', 'bond-par-bond', 'chacun-sa-part', 'dix-par-boite', 'ecris-et-hop', 'la-corde-a-sauter'],
   /** The race in its town, at night: what must be read on its road is measured in src/games/degringolade/index.test.ts. */
   race: ['degringolade'],
+  /** The wet road, steering cues and night lighting are checked in the game's scene.test.ts. */
+  docks: ['quai-sillage'],
   /** A slope at four hours of the day, its words on dark panels: src/games/poudre-d-escampette/contrast.test.ts measures both. */
   snow: ['poudre-d-escampette'],
   /** A workshop by night: src/games/grand-ressort/theme.test.ts measures floors, dangers and the toy on what is behind them. */

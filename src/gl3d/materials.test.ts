@@ -13,8 +13,9 @@ it('gives every material to the shader', () => {
     expect([table[at], table[at + 1]]).toEqual([Math.fround(gloss), sharpness]);
     expect(GRAINS[table[at + 5] - 1]).toBe(grain);
   }
-  // Straw is what is left at the end of the function.
-  GRAINS.slice(0, -1).forEach((grain, i) => expect(litFragment(QUALITIES.high)).toContain(`const int ${grain.toUpperCase()} = ${i + 1};`));
+  // Straw is what is left at the end of the function. The shader name of each grain, by its name:
+  const KINDS: Partial<Record<(typeof GRAINS)[number], string>> = { wood: 'WD', turned: 'TN', felt: 'FT', blotch: 'BL', stone: 'ST', fine: 'FN', grass: 'GR', water: 'WA' };
+  for (const [i, grain] of GRAINS.slice(0, -1).entries()) expect(litFragment(QUALITIES.high)).toContain(`const int ${KINDS[grain]} = ${i + 1};`);
 });
 
 it('makes a grain that is always the same, grey on average, and without a seam', () => {

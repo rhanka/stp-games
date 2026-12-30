@@ -9,6 +9,7 @@ import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import type { Layout } from './layout';
 import {
   type CarState,
+  isBraking,
   LEVEL_GUIDE_LENGTH,
   QUAY_HALF_D,
   QUAY_HALF_W,
@@ -288,7 +289,7 @@ function drawStaticQuay(r: Renderer3D, stage: StageDef, dark: boolean): void {
 function drawPlayerCar(r: Renderer3D, stage: StageDef, car: CarState, time: number, dark: boolean): void {
   const spec = VEHICLES[stage.vehicle];
   const meshes = meshesOf(stage.vehicle);
-  const braking = car.heldDrive === 0 && car.pulseTicks === 0 && Math.abs(car.v) > 0.05;
+  const braking = isBraking(car);
   const reversing = car.v < -0.05 || car.heldDrive < 0 || car.pulseDir < 0;
   const turning = Math.abs(car.delta) > 0.14 && Math.floor(time * 3) % 2 === 0;
 

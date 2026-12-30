@@ -84,7 +84,7 @@ ${lamp('vWorld.xz + ')}room += far * ${N.lamp} * stroke * lone;
 for (int i = 1; i < 4; i++) {
 vec3 at = vWorld + r * min(0.55 * float(i), 0.9 * vWorld.y / max(-r.y, 0.03));
 vec2 place = (at.xz - heightBox.xy) * heightBox.z;
-room *= 1.0 - ${N.roof} * smoothstep(0.1, 0.45, textureLod(heights, place, 2.0).r * heightRange + heightBox.w - at.y) * inside(place);
+room *= 1.0 - ${N.roof} * smoothstep(0.1, 0.45, textureLod(heights, place, 2.0).r * heightRange + heightBox.w - at.y) * ins(place);
 }
 room = max(room, far * ${N.open} * above * lone * (1.0 - smoothstep(0.0, ${N.slit}, rise)));
 #endif
@@ -111,7 +111,7 @@ export const mirrored = (shader: string) => shader
   .replace(/float facing ?= ?dot[^;]*;/, (line) => SPREAD + line)
   .replace(/float spot ?= ?facing[^;]*;/, (line) => line.replaceAll('vSurface.y', 'sharp'))
   .replace(/(in|out) float vFog;/, '$& flat $1 vec3 vBack;')
-  .replace(/vFog ?= ?fogAt[^;]*;/, '$& vBack = own.y > 32767.0 ? vec3(view[0].z, view[1].z, view[2].z) * (mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0) : vec3(0.0);')
+  .replace(/vFog ?= ?fgA[^;]*;/, '$& vBack = own.y > 32767.0 ? vec3(view[0].z, view[1].z, view[2].z) * (mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0) : vec3(0.0);')
   .replace(/vec3 rgb ?= ?mix[^;]*;/, (line) => line + PLAIN);
 
 export class SteelRenderer extends FluidRenderer {

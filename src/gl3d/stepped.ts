@@ -1,5 +1,5 @@
 import type { Theme } from '../gl/types';
-import { FluidMeter, type Step } from './fluidMeter';
+import { FluidMeter, type Step } from '@sentropic/scene/fluidMeter';
 import type { Level } from './quality';
 import { SceneRenderer } from './renderer';
 import type { Scene, SceneInit } from './scene';
@@ -12,7 +12,7 @@ export class SteppedRenderer extends SceneRenderer {
   declare protected linked: Level;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit, scene?: Scene, steps?: readonly Step[]) {
-    super(gl, init, scene, new FluidMeter(init.name, init.level, undefined, steps));
+    super(gl, init, scene, new FluidMeter(init.name, init.level, init.memory, steps));
   }
 
   override setImage(image: SceneInit['image']): boolean {

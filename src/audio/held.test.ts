@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createEngine as createBare } from '@sentropic/sound/engine';
+import { RATE } from '@sentropic/sound/synthesis';
+import { createTestAudio, measure } from '@sentropic/sound/testing';
 import type { HeldSound } from '../core/contract';
 import { createEngine } from './door';
 import { EFFECTS } from './effects';
-import { createEngine as createBare } from './engine';
 import { HELD } from './held';
-import { RATE } from './synthesis';
-import { createTestAudio, measure } from './testing';
 import { scoreOf } from './worlds/testing';
 
 beforeEach(() => { vi.useFakeTimers(); });

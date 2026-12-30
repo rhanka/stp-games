@@ -20,7 +20,7 @@ import { type Card, rankOf, type Suit, suitOf } from './cards';
 import { drawAgain } from './figures';
 import { SHAPE, UNITS, drawBlank, drawHidden, drawInk, drawOpen, type Part, drawRing, drawShaded, drawSign, drawTurning } from './face3d';
 import { rankLabel } from './names';
-import { type State, topOf } from './rules';
+import { coversOf, type State, topOf } from './rules';
 import { BOTTOM, BUTTON, CARD, cardY, PITCH, type Place, type Plan, SEEN, type Spot, stepsIn, TOP, VIEW, WIDE } from './table';
 import { familyBeside, type Look, RING, type Scene } from './view';
 
@@ -124,6 +124,8 @@ interface Style {
   ink(r3: Renderer3D, card: Card, part: Part, size: number, strip: number, read: readonly [rank: number, suit: Suit, label: string]): void;
   /** Around a card or a place: one that can take the cards, or the cards that are meant. */
   mark(r3: Renderer3D, target: boolean, strong: boolean): void;
+  /** Around a refused card: thinner, in the colour of an error, never lifted. */
+  refuse(r3: Renderer3D): void;
 }
 /** Other cards on another table, for the same places: a file of `parts/`. It draws the places too, and they have no stand. */
 export interface Skin extends Style, Setting {
@@ -141,6 +143,12 @@ const CLASSIC: Style = {
     r3.translate(0, 0.004, 0);
     r3.glow(strong ? 0.6 : 0.25);
     drawRing(r3, target ? SIGNAL : MEANT, strong ? 1.13 : 1.07);
+  },
+  refuse(r3) {
+    r3.material('matte');
+    drawRing(r3, MEANT, 1.08);
+    r3.translate(0, 0.004, 0);
+    drawRing(r3, woodsOf(r3.theme).alarm, 1.045, 1.3);
   },
 };
 
@@ -249,7 +257,7 @@ export function createView3D(table: Table, skin?: Skin): View3D {
         if (place.column && index > 0) tilt = leaning(tilt, ((y - cardY(place, pile, index - 1, SEEN.solid)) * LONGER) / UNITS);
         rest.tilt = tilt;
         rest.y += (LONG / 2) * Math.sin(tilt);
-        const covers = (place.under ?? []).flatMap((other) => topOf(next, other) ?? []);
+        const covers = coversOf(next, place.under);
         order.push(card);
         Object.assign(cards[card], {
           spot: { pile: i, index }, level: place.home ? raised : index, rest, faceUp: isUp, above: isTop ? (place.home ? beside : covers) : [pile[index + 1]],
@@ -409,13 +417,14 @@ export function createView3D(table: Table, skin?: Skin): View3D {
     const top = topOf(state!, pile);
     return top === undefined ? slots[pile] : { ...cards[top].pose, turn: 0 };
   };
-  const drawMarks = (r3: Renderer3D, { targets, aimed, picked, cursor, stockAimed }: Scene) => {
+  const drawMarks = (r3: Renderer3D, { targets, aimed, picked, refused, cursor, stockAimed }: Scene) => {
     for (const target of targets) drawFrame(r3, poseOf(target), true, target === aimed);
-    for (const card of new Set([...picked, ...(cursor?.cards ?? [])])) drawFrame(r3, cards[card].pose, false, true);
+    const meant = new Set([...picked, ...(cursor?.cards ?? [])]);
+    for (const card of refused) if (!meant.has(card)) { pushCard(r3, { ...cards[card].pose, turn: 0 }); style.refuse(r3); r3.pop(); }
+    for (const card of meant) drawFrame(r3, cards[card].pose, false, true);
     if (cursor && cursor.pile !== null) drawFrame(r3, poseOf(cursor.pile), false, true);
     if (stockAimed) drawFrame(r3, poseOf(look.stock!), true, true);
   };
-  const ground3d = (x: number, y: number) => [worldX(x), worldZ(y)] as const;
   const drawMat = (model: Renderer3D) => {
     const { cloth } = look;
     setting.still(model, size, slots, places, spread);
@@ -505,7 +514,7 @@ export function createView3D(table: Table, skin?: Skin): View3D {
       r3.begin(camera, cast.look);
       r3.still('mat', bake, drawMat, `${r3.theme.dark} ${spread}`);
       const scene = table.scene();
-      setting.moving?.(r3, ground3d, scene);
+      setting.moving?.(r3, (x, y) => [worldX(x), worldZ(y)] as const, scene);
       if (scene.won === null) drawMarks(r3, scene);
       const discs = r3.level === 'low' || r3.level === 'plain';
       for (const card of order) {

@@ -1,107 +1,12 @@
+// The drawing contracts come from @sentropic/scene; the scene keeps the theme of the site.
+import type { Area, Camera, SceneLook, Vec3 } from '@sentropic/scene/types';
 import type { Color, Theme } from '../gl/types';
 import type { Material } from './materials';
-import type { Backdrop, Mood } from './moods';
 import type { Level } from './quality';
 import type { Bake } from './scene';
 import type { Mesh } from './shapes';
 
-/**
- * Space, as in WebXR: metres, right-handed, x to the right, y up, z towards the viewer. Forward is -z.
- * Angles are in radians and turn counterclockwise when the axis points at the viewer.
- */
-export type Vec3 = readonly [x: number, y: number, z: number];
-/** Reused by the functions that return a point, so that a frame allocates nothing. */
-export type MutableVec3 = [x: number, y: number, z: number];
-
-/** 4 x 4 matrix in column-major order, as in WebGL and WebXR. */
-export type Mat4 = Float32Array;
-/** Numbers of a vertex: position then normal. */
-export const VERTEX_FLOATS = 6;
-
-/** Part of the view, in logical units with the origin at the top left, as for the 2D renderer. */
-export interface Area {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  /** Only in what is free for a game: nothing of the page lies over it, not even a message. */
-  readonly clear?: boolean;
-}
-
-/** What one eye sees. An XRView gives the same data: `projectionMatrix` and `transform.inverse.matrix`. */
-export interface EyeView {
-  /** Eye space to WebGL clip space. */
-  readonly projection: Mat4;
-  /** World space to eye space; the eye looks along -z. */
-  readonly view: Mat4;
-  readonly area: Area;
-}
-
-/** One view on a screen. A headset would give two, and the same scene is then drawn once for each. */
-export interface Camera {
-  readonly views: readonly EyeView[];
-}
-
-/** Smallest and largest x, y and z, in metres. */
-export interface Box3 {
-  readonly min: Vec3;
-  readonly max: Vec3;
-}
-
-/** A small lamp: it casts no shadow. `reach` is where a quarter of its light is left, in metres. */
-export interface Lamp { at: Vec3; color: Vec3; reach: number }
-
-/**
- * Look of a scene. Keep it in a constant, or rebuild it only when the theme changes. Only the numbers of `background`, of `fog` and
- * of `lamps`, and `shadows`, may be written again from one frame to the next.
- */
-export interface SceneLook {
-  /** Light and air of the place, from moods.ts. Default: `NEUTRAL`, where a level face in the light keeps the colour of the theme. */
-  mood?: Mood;
-  /** What is seen behind the scene. Default: the one of the mood, else a soft gradient made from `background`. */
-  backdrop?: Backdrop;
-  /** Part of the scene that casts and receives shadows. Default: what the camera shows of it, up to 48 metres. */
-  stage?: Box3;
-  /** One small lamp in the scene, on top of the lights of the mood. */
-  lamp?: Lamp;
-  /** Two of them at most, in place of `lamp`. Their numbers may change from one frame to the next, as those of `background`. */
-  lamps?: readonly Lamp[];
-  /**
-   * With models of `still`, the shadows are those of the moment when they were last drawn: another number here draws them again. For the
-   * end of a move, never during one.
-   */
-  shadows?: number;
-  /**
-   * What the names of `still` belong to: a table, a level. Another word here forgets every model and every mesh of before and frees their
-   * place on the graphics card, so that two rounds never share a name by chance. The same word keeps them, for a new round of the same table.
-   */
-  set?: string;
-  /** The lights turn with the eye: the room stays around the player, and it is the thing in the middle that turns. */
-  follows?: boolean;
-  /** The scene is modelled as far as the sides of the canvas. Default: around the box of the game, it melts into what is behind it. */
-  whole?: boolean;
-  /**
-   * Colour behind the scene when neither the mood nor the look has a backdrop, and always for the simple rendering of a slow device, which draws none.
-   * Default: there, the colour of the backdrop at its horizon; without a backdrop, `theme.background`.
-   */
-  background?: Color;
-  /** Direction from the scene to the light, of any length. Default: the one of the mood. */
-  light?: Vec3;
-  /** Only for the simple rendering of a device without the lights: light left on the faces turned away, from 0 to 1. Default: 0.55. */
-  ambient?: number;
-  /** Colour of the soft discs of `shadow`; its alpha is their strength. Default: the darkest colour of the theme. */
-  shadow?: Color;
-  /**
-   * The scene fades into `color` (default: what is behind it) from `near` to `far`, in metres along the axis of the camera.
-   * Default: no fog.
-   */
-  fog?: { near: number; far: number; color?: Color };
-  /**
-   * Every box keeps sharp edges, whatever its `radius` says: for a look made of cubes. One place for the whole scene, so that a new
-   * thing cannot forget it. Default: false.
-   */
-  sharp?: boolean;
-}
+export * from '@sentropic/scene/types';
 
 /**
  * Low-poly drawing in metres. Valid only during `GameInstance.render3d`.
@@ -187,7 +92,7 @@ export interface Renderer3D {
    * 100,000 triangles costs one call. What moves then needs `shadow`, which also draws where the real shadows are. The scenery is what is shown
    * outside any group: its own shadows are kept apart, and only those of the other models are drawn again.
    */
-  still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown): void;
+  still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown, translucent?: boolean): void;
   /**
    * What stays where it is without being a model outside any group: clouds, the light of the sun, a ground that has two states. A renderer that
    * keeps a still picture (fluid.ts) draws it there, once for each `state`, on another renderer; the others draw it at once, at each frame, on
@@ -204,3 +109,5 @@ export interface Renderer3D {
   /** Written in each frame that has something on its way, such as a ball in play: a renderer of steps then keeps its level until a frame without it. */
   busy?: boolean;
 }
+
+export type { Vec3 };

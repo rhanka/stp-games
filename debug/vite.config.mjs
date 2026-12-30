@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   publicDir: false,
+  define: { STP_CITY_DEBUG: 'true' },
   cacheDir: 'tmp/city-tiles/vite',
   optimizeDeps: { noDiscovery: true, include: [] },
   build: { outDir: 'tmp/city-tiles/debug-dist', rolldownOptions: { input: 'debug/city-tiles.html' } },

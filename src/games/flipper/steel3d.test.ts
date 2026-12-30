@@ -35,7 +35,7 @@ describe('the ball of steel', () => {
       expect(more).toContain('vOwn.y > 32767.0');
       // What it reads is there, with the same names, before the place where it is put.
       const before = text.slice(0, text.search(/vec3 mirror ?=/));
-      const inner = before.slice(before.lastIndexOf('gloss>0.0') < 0 ? before.lastIndexOf('gloss > 0.0') : before.lastIndexOf('gloss>0.0'));
+      const inner = before.slice(before.lastIndexOf('gls>0.0') < 0 ? before.lastIndexOf('gls > 0.0') : before.lastIndexOf('gls>0.0'));
       for (const name of ['f0', 'r', 'room']) expect(inner).toMatch(new RegExp(`vec3 ${name} ?=`));
       expect(before.slice(before.indexOf('void main()'))).toMatch(/vec3 key ?=/);
       for (const name of ['sky', 'bounce', 'keyColor']) expect(before).toMatch(new RegExp(`uniform vec3 ${name};`));
@@ -45,7 +45,7 @@ describe('the ball of steel', () => {
         expect(before).toMatch(/uniform sampler2D heights;/);
         expect(before).toMatch(/uniform vec4 heightBox;/);
         expect(before).toMatch(/uniform float heightRange;/);
-        expect(before).toMatch(/float inside\(vec2 /);
+        expect(before).toMatch(/float ins\(vec2 /);
       }
       expect(text.split(/vec3 mirror ?=/)).toHaveLength(2);
       // It comes after the window, and nothing adds to the room between it and the mirror.

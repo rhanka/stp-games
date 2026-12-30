@@ -4,7 +4,7 @@ import {
   type Body, type BodyId, type GadgetId, giveBoost, type Kart, KARTS, LEVELS, MOST_NUTS, type Mover, note, type Race,
 } from './state';
 import { isCovered, isReady, nextOf, under } from './powers';
-import { groundAt, read, sideAt, type Track, wrap } from './track';
+import { DEBUG_CITY_RACE, groundAt, read, sideAt, type Track, wrap } from './track';
 
 export const GRAVITY = 30;
 /** kg, radius, share of the speed given back by a side, seconds of life. */
@@ -148,7 +148,7 @@ export function stepContacts(race: Race, contact?: (a: number, b: number) => voi
       const b = karts[j];
       const [along, across] = [b.s - a.s, b.d - a.d];
       if (Math.abs(along) > 2.6 || Math.abs(across) > 1.9 || Math.abs(a.y - b.y) > 1.2 || under(a, 'nox') || under(b, 'nox')) continue;
-      contact?.(i, j);
+      if (DEBUG_CITY_RACE) contact?.(i, j);
       if (under(a, 'bison') && hit(race, j, 'bison')) b.vd += (sign(across) || 1) * 7;
       if (under(b, 'bison') && hit(race, i, 'bison')) a.vd -= (sign(across) || 1) * 7;
       if (a.ride > 0 && hit(race, j, 'piano')) continue;

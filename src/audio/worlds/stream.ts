@@ -1,4 +1,4 @@
-import type { Piece } from '../score';
+import type { Piece } from '@sentropic/sound/score';
 
 /** Games of skill: a plucked tune that hops from stone to stone. */
 export const stream: Piece = {

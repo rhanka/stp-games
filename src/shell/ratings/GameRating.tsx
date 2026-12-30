@@ -8,6 +8,7 @@ import { RatingEditor } from './RatingEditor';
 import { StarsShown } from './Stars';
 import { ratings, type Rating } from './store';
 import { OpinionSlot } from '../../opinions/load';
+import { slot } from '../../core/storage';
 import { texts } from './texts';
 
 function AccountSlot({ gameId, gameTitle, localRating }: { gameId: string; gameTitle: string; localRating?: Rating }) {
@@ -98,7 +99,7 @@ export function GameRating({ meta }: { meta: GameMeta }) {
         )}
         <RatingNews last={changes.last} onUndone={stay} />
       </section>
-      <AccountSlot gameId={meta.id} gameTitle={meta.title} localRating={rating} />
+      {!slot && <AccountSlot gameId={meta.id} gameTitle={meta.title} localRating={rating} />}
       <OpinionSlot gameId={meta.id} gameTitle={meta.title} localRating={rating} />
     </>
   );

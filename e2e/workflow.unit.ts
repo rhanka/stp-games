@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { ids, onceParts } from './catalogue';
-import { PARALLEL } from './cost';
+import { AT_ONCE, PARALLEL } from './cost';
 import { readUsers } from './graph';
 import { onceNames } from './selection';
 import { LIMIT, RUNNERS } from './whole';
@@ -230,7 +230,9 @@ test('a job of CI runs the parts that have something to play, and no other', () 
 });
 
 test('no more jobs play at once than the plan counts on', () => {
-  for (const [workflow, id] of [[ci, 'play'], [release, 'browser']]) expect(jobsOf(workflow).get(id), id).toContain(`      max-parallel: ${PARALLEL}\n`);
+  expect(AT_ONCE).toBeLessThanOrEqual(PARALLEL);
+  expect(jobsOf(ci).get('play')).toContain(`      max-parallel: \${{ github.event_name == 'schedule' && 3 || ${AT_ONCE} }}\n`);
+  expect(jobsOf(release).get('browser')).toContain(`      max-parallel: ${AT_ONCE}\n`);
 });
 
 test('every job that plays has its games, so its limit', () => {

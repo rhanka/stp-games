@@ -283,7 +283,7 @@ describe('models', () => {
       for (const from of used) expect(indices[index++]).toBe(at + from - low);
       for (let i = low; i <= Math.max(...used); i++, at++) {
         const [position, normal] = [0, 3].map((shift) => [...mould.vertices.subarray(i * VERTEX_FLOATS + shift, i * VERTEX_FLOATS + shift + 3)]);
-        // `shapePoint`, `shapeNormal`, `place` and `turn` of INSTANCE.
+        // `sP`, `sN`, `pla` and `trn` of INSTANCE.
         const local = position.map((value, axis) => value * (size[axis] - 2 * radius) + normal[axis] * radius);
         const flat = radius > 0 ? normal : normal.map((value, axis) => value / size[axis]);
         near([...vertices.subarray(at * MODEL_FLOATS, at * MODEL_FLOATS + 3)], rows.map((row) => row[0] * local[0] + row[1] * local[1] + row[2] * local[2] + row[3]));

@@ -1,6 +1,6 @@
-// Asks for the cards of all the games, in the language of the page. src/start.ts reads this file before the page: it imports nothing but the language.
+// Asks for the cards of all the games, in the language of the page. src/start.ts reads this file before the page.
 import { language } from '../../core/i18n';
-import { STORAGE_KEY as LANGUAGE_KEY } from '../language';
+import { hasStoredChoices } from '../../core/storage';
 import type { GameCard } from './card';
 
 const files = { fr: () => import('virtual:cards-fr'), en: () => import('virtual:cards-en') };
@@ -22,11 +22,5 @@ export function fetchCards(): Promise<readonly GameCard[]> {
  * pins, an order or minutes. The language alone changes nothing, nor does a page that has loaded itself again for a new version.
  */
 export function needsAllCards(): boolean {
-  if (!/^(#\/?)?$/.test(location.hash)) return true;
-  try {
-    const kept = [...Object.keys(localStorage), ...Object.keys(sessionStorage)];
-    return kept.some((key) => /^stp-games\b(?!\.reloaded$)/.test(key) && key !== LANGUAGE_KEY);
-  } catch {
-    return false; // without storage, nothing was chosen
-  }
+  return !/^(#\/?)?$/.test(location.hash) || hasStoredChoices();
 }

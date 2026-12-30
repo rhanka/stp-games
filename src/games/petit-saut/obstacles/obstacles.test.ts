@@ -137,7 +137,13 @@ it.each([['calme', false, 3], ['calme', true, 2], ['vif', false, 2]] as const)('
               return row.r3.box(...values);
             };
             // The view gives its own row to what draws a body: here it gets this one.
-            const mine: Solid = { ...row, r3: Object.assign(Object.create(row.r3), { box }), items: (draw) => row.items(draw && ((_, ...rest) => draw(mine, ...rest))) };
+            const r3: Solid['r3'] = new Proxy(row.r3, {
+              get(target, prop) {
+                const value = Reflect.get(target, prop);
+                return prop === 'box' ? box : typeof value === 'function' ? value.bind(target) : value;
+              },
+            });
+            const mine: Solid = { ...row, r3, items: (draw) => row.items(draw && ((_, ...rest) => draw(mine, ...rest))) };
             solid(mine);
           },
           flat: (row: Flat) => {

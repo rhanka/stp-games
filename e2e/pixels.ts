@@ -103,9 +103,13 @@ export function drawnShare(pixels: Pixels): number {
 /** Number of pixels that changed visibly between two images of the same canvas. */
 export function changedPixels(a: Pixels, b: Pixels): number {
   if (a.width !== b.width || a.height !== b.height || a.channels !== b.channels) return Infinity;
+  const first = a.data;
+  const second = b.data;
   let changed = 0;
   for (const i of inside(a)) {
-    if ([0, 1, 2].some((c) => Math.abs(a.data[i + c] - b.data[i + c]) > 16)) changed++;
+    if (Math.abs(first[i] - second[i]) > 16 ||
+        Math.abs(first[i + 1] - second[i + 1]) > 16 ||
+        Math.abs(first[i + 2] - second[i + 2]) > 16) changed++;
   }
   return changed;
 }

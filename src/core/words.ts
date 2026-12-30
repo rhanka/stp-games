@@ -20,3 +20,6 @@ export function rulesFor(rules: readonly Words[], kind: InputKind = inputKind.va
 
 /** French has a space before these signs: it must not break, or a line could start with one of them. Nor does that of an hour: « 11 h » and « 23 h 12 ». */
 export const tied = (text: string): string => text.replace(/ (?=[:;!?»])|(?<=«) |(?<=\d) (?=h(?!\p{L}))|(?<=\d h) (?=\d)/gu, '\u00a0');
+
+/** A number and its unit, which stay on the same line. */
+export const measured = (value: string, unit: string): string => `${value}\u00a0${unit}`;

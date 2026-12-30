@@ -1,12 +1,13 @@
 // The best results of the games made of parts, by part and by level. They stay on this device.
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { effect, signal, untracked } from '@preact/signals';
 import type { GameInstance, GameMeta } from '../../core/contract';
 import type { Session } from '../../core/session';
 import { planStart } from '../startPlan';
 import { decode, fields, newer, profileOf, tryStorage, withProfile } from '../storageData';
 
-export const STORAGE_KEY = 'stp-games.results';
-export const STARS_KEY = 'stp-games.result-stars';
+export const STORAGE_KEY = profileKey('results');
+export const STARS_KEY = profileKey('result-stars');
 const VERSION = 2;
 const STARS_VERSION = 1;
 
@@ -53,7 +54,7 @@ function merge(...copies: Data[]): Results {
 export const parseResults = (text: string | null): Results => merge(scoresOf(decode(text)));
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, results last for the visit. */
-export function createResults(storage: () => Storage) {
+export function createResults(storage: () => StorageEntries) {
   const read = (key: string) => tryStorage(() => storage().getItem(key));
   const initial = decode(read(STORAGE_KEY));
   const original = merge(scoresOf(initial));
@@ -110,7 +111,7 @@ export function createResults(storage: () => Storage) {
 }
 export type ResultStore = ReturnType<typeof createResults>;
 
-export const results = createResults(() => window.localStorage);
+export const results = createResults(profileStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

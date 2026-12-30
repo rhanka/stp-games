@@ -98,8 +98,9 @@ const playWith = (press: (round: FullRound, way: Dir, room: Layout, box: Box) =>
   // On a screen held flat, the box is the whole stage: docs/WIDE_SCREENS.md.
   const box = (await board.boundingBox())!;
   const room = box.width > box.height ? layoutFor(placeWide(box, VIEW.height).shape) : UPRIGHT;
-  // CSS pixels are enough, and four times fewer to read.
-  const picture = async () => decodePng(await board.screenshot({ scale: 'css' }));
+  // The board is already on screen at the box used for the arrows. Capture it
+  // without waiting for element stability while the firefly keeps flying.
+  const picture = async () => decodePng(await page.screenshot({ clip: box, scale: 'css' }));
 
   // In 3D, a first press can be kept until the device is known, and the rules beside the page would go first: the longest wait goes by here.
   const opened = await gameClock(page);

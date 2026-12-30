@@ -1,0 +1,27 @@
+charset utf-8;
+charset_types text/html text/css text/javascript text/plain;
+types {
+    text/html                   html;
+    text/javascript             js mjs;
+    text/css                    css;
+    text/plain                  txt md;
+    application/json            json map;
+    application/manifest+json   webmanifest;
+    application/wasm            wasm;
+    application/xml             xml;
+    application/octet-stream    car;
+    image/png                   png;
+    image/jpeg                  jpg jpeg;
+    image/gif                   gif;
+    image/svg+xml               svg;
+    image/webp                  webp;
+    image/x-icon                ico;
+    font/woff                   woff;
+    font/woff2                  woff2;
+    font/ttf                    ttf;
+    audio/mpeg                  mp3;
+    audio/flac                  flac;
+    audio/ogg                   ogg;
+    audio/wav                   wav;
+    video/mp4                   mp4;
+}

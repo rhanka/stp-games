@@ -115,7 +115,13 @@ export function start(site: Files, base: string, caches = new FakeCaches(), wind
   /** The answer, or null when the worker leaves the request to the browser. */
   const respond = async (url: string, { mode = 'no-cors', method = 'GET' } = {}) => {
     let answer: Promise<Response> | null = null;
-    listeners.fetch({ request: { url, mode, method }, respondWith: (promise: Promise<Response>) => (answer = promise) });
+    let work: Promise<unknown> | undefined;
+    listeners.fetch({
+      request: { url, mode, method },
+      respondWith: (promise: Promise<Response>) => (answer = promise),
+      waitUntil: (promise: Promise<unknown>) => (work = promise),
+    });
+    await work;
     return answer as Promise<Response> | null;
   };
   /** The text of the answer, or null. */

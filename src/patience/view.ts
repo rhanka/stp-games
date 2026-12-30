@@ -7,7 +7,7 @@ import { drawInset, woodsOf } from '../gl/wood';
 import type { Card } from './cards';
 import { drawAgain } from './figures';
 import { type Back, drawBack, drawFace, type FaceOptions, type Frame, RADIUS } from './face';
-import { type State, topOf } from './rules';
+import { coversOf, type State, topOf } from './rules';
 import { type ButtonId, CARD, cardY, PITCH, type Place, type Plan, stepsIn, VIEW } from './table';
 
 /** From a card to the frame that a lesson puts around it: the rank stays in sight. */
@@ -56,6 +56,8 @@ export interface Scene {
   lifted: { cards: readonly Card[]; x: number; y: number; step: number } | null;
   /** Cards about to move, and the piles where they can go. */
   picked: readonly Card[];
+  /** Cards refused at the last press: framed thin and inside their edge until the next one. Never picked, lifted or free. */
+  refused: readonly Card[];
   targets: readonly number[];
   aimed: number | null;
   stockAimed: boolean;
@@ -96,7 +98,7 @@ export function placementsOf(places: readonly Place[], state: State): Placement[
   const { piles, down } = state;
   return piles.flatMap((pile, i) => {
     const place = places[i];
-    const covers = (place.under ?? []).flatMap((other) => topOf(state, other) ?? []);
+    const covers = coversOf(state, place.under);
     const steps = stepsIn(place, pile);
     const beside = familyBeside(places, state, i);
     const first = place.column ? 0 : Math.max(0, pile.length - 3);
@@ -120,7 +122,6 @@ export function passing({ x, y, faceUp }: Placement, flight: Flight): Pick<Place
   return { x: x + (flight.x - x) * left, y: y + (flight.y - y) * left, faceUp: t < 0.5 ? flight.faceUp : faceUp };
 }
 
-const frameOf = (r: Renderer, width: number): Frame => ({ color: woodsOf(r.theme).mark, width });
 
 function drawPlaces(r: Renderer, places: readonly Place[], { stock, cloth, line, back }: Look, { state, cursor, stockAimed }: Scene): void {
   const { shades, ink, ivory, brass } = woodsOf(r.theme);
@@ -147,25 +148,28 @@ function drawPlaces(r: Renderer, places: readonly Place[], { stock, cloth, line,
 
 /** Marks the empty places that can take the cards, and the whole pile that is aimed at: a dragged card hides part of it. */
 function drawLandings(r: Renderer, places: readonly Place[], { state, targets, aimed }: Scene): void {
+  const mark = woodsOf(r.theme).mark;
   for (const target of targets) {
     const place = places[target];
     const count = state.piles[target].length;
     const y = cardY(place, state.piles[target], count - 1) + (place.column && count > 0 ? 12 : 0);
-    if (target === aimed) r.rect(place.x - 1.5, place.y - 4, PITCH, y - place.y + CARD.height + 8, withAlpha(woodsOf(r.theme).mark, 0.3), { radius: RADIUS + 1 });
+    if (target === aimed) r.rect(place.x - 1.5, place.y - 4, PITCH, y - place.y + CARD.height + 8, withAlpha(mark, 0.3), { radius: RADIUS + 1 });
     if (count > 0) continue;
-    r.rect(place.x, place.y, CARD.width, CARD.height, woodsOf(r.theme).mark, { radius: RADIUS, stroke: target === aimed ? 4 : 2.5 });
+    r.rect(place.x, place.y, CARD.width, CARD.height, mark, { radius: RADIUS, stroke: target === aimed ? 4 : 2.5 });
   }
 }
 
-/** Outlines by card. Later rules win: a target, then the cursor, then the cards about to move. */
-function framesOf(r: Renderer, { state, picked, targets, aimed, cursor }: Scene): Map<Card, Frame> {
+/** Outlines by card. Later rules win: a target, then a refused card, then the cursor, then the cards about to move. */
+function framesOf(r: Renderer, { state, picked, refused, targets, aimed, cursor }: Scene): Map<Card, Frame> {
+  const { mark, alarm, ivory } = woodsOf(r.theme);
   const frames = new Map<Card, Frame>();
   for (const target of targets) {
     const card = topOf(state, target);
-    if (card !== undefined) frames.set(card, frameOf(r, target === aimed ? 4 : 2.5));
+    if (card !== undefined) frames.set(card, { color: mark, width: target === aimed ? 4 : 2.5 });
   }
-  for (const card of cursor?.cards ?? []) frames.set(card, { color: woodsOf(r.theme).ivory.mark, width: 3 });
-  for (const card of picked) frames.set(card, frameOf(r, 3.5));
+  for (const card of refused) if (!picked.includes(card)) frames.set(card, { color: alarm, width: 1.6, inset: 2.5 });
+  for (const card of cursor?.cards ?? []) frames.set(card, { color: ivory.mark, width: 3 });
+  for (const card of picked) frames.set(card, { color: mark, width: 3.5 });
   return frames;
 }
 
@@ -212,11 +216,12 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
   const swing = shake && !r.reducedMotion ? Math.sin(shake.time * Math.PI * 4) * 3 * (1 - shake.time) : 0;
   const face = (card: Card, x: number, y: number, options: Omit<FaceOptions, 'frame'>) =>
     drawFace(r, card, x + (shake?.cards.includes(card) ? swing : 0), y, { ...options, frame: frames.get(card) ?? null });
+  const back = (x: number, y: number, frame: Frame | null) => drawBack(r, x, y, frame, look.back);
 
   for (const { card, pile, x, y, faceUp, hiddenBy, above, strip, dim, side } of placements) {
     if (pile === look.stock || away.has(card) || (hiddenBy !== undefined && !away.has(hiddenBy))) continue;
     if (!faceUp) {
-      drawBack(r, x, y, null, look.back);
+      back(x, y, frames.get(card) ?? null);
       continue;
     }
     const covered = above.some((other) => !away.has(other));
@@ -231,7 +236,7 @@ export function drawScene(r: Renderer, plan: Plan, look: Look, scene: Scene): vo
     if (!flight || lifted?.cards.includes(card)) continue;
     const { x, y, faceUp } = passing(placement, flight);
     if (faceUp) face(card, x, y, { part: 'full' });
-    else drawBack(r, x, y, null, look.back);
+    else back(x, y, null);
   }
 
   drawButtons(r, plan, scene);

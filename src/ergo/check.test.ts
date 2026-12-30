@@ -4,7 +4,7 @@ import { withAlpha } from '../gl/color';
 import type { Renderer } from '../gl/types';
 import { approximate } from './approximate';
 import { type Defect, inspect, MESSAGE_ROOM, phoneScale, type ShellTexts } from './check';
-import { placeBoard, ROOM } from '../shell/placeBoard';
+import { placeBoard, placeUpright, ROOM } from '../shell/placeBoard';
 
 /** 300 x 440 logical units: one unit is 1.12 CSS px at 360 x 640. */
 /** An orange that a small text cannot have on the paper of the page: 3.2:1. */
@@ -43,6 +43,13 @@ it('judges the canvas at the size that the shell gives it on a phone', () => {
   for (const view of [{ width: 336, height: 344 }, { width: 360, height: 540 }, { width: 360, height: 640 }]) {
     expect(phoneScale(view)).toBeCloseTo(placeBoard({ width: 336, height: 556 }, view).scale, 9);
   }
+  // Upright: the shape really given on that phone, not the proportions of `meta.view`.
+  for (const width of [300, 360]) {
+    const shape = placeUpright({ width: 336, height: 556 }, width).shape;
+    expect(phoneScale(shape, true), `width ${width}`).toBeCloseTo(shape.pixels!, 9);
+  }
+  const narrow = placeUpright({ width: 336, height: 556 }, 300).shape;
+  expect(phoneScale(narrow, true)).toBeCloseTo(336 / 300, 9);
 });
 
 describe('what can be touched on the canvas', () => {

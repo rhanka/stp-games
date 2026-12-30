@@ -1,7 +1,8 @@
+import { profileKey, profileStore, type StorageEntries } from '../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 import type { Stars } from '../shell/ratings/store';
 
-export const OPINIONS_STORAGE_KEY = 'stp-games.opinions';
+export const OPINIONS_STORAGE_KEY = profileKey('opinions');
 export const MAX_OPINION_TEXT = 500;
 const VERSION = 1;
 const ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
@@ -108,7 +109,7 @@ const isNewer = (raw: string | null): boolean => {
  * Keeps drafts and the boolean `adult` flag under the one key above (version 1).
  * When storage is unavailable, full or holds a newer version, changes last for the visit only.
  */
-export function createDraftStore(storage: () => Storage): DraftStore {
+export function createDraftStore(storage: () => StorageEntries): DraftStore {
   const read = (): string | null | undefined => {
     try {
       return storage().getItem(OPINIONS_STORAGE_KEY);
@@ -205,7 +206,7 @@ export function createDraftStore(storage: () => Storage): DraftStore {
   };
 }
 
-export const opinionsDraft = createDraftStore(() => window.localStorage);
+export const opinionsDraft = createDraftStore(profileStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

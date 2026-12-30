@@ -47,6 +47,7 @@ export interface GameMeta {
   players: 1 | 2 | '1-2' | '1-4';   // '1-4': all together, on one device
   view: { width: number; height: number }; // logical size, portrait friendly
   wide?: { height: number };        // on a screen held flat the box is the whole stage, this high; needs `fit` and `field`: see Wide screens
+  upright?: { width: number; height?: number }; // on a screen held upright the box is the usable stage, this wide, at least this high (under it, `meta.view`); needs `fit` and `field`: see Wide screens
   around?: true;                    // in 2D too, an upright screen shows the place around the box: the canvas covers it, as with a scene
   options?: GameOption[];
   categories?: readonly Category[]; // src/core/categories.ts
@@ -112,6 +113,8 @@ export interface GameShape {
   readonly width: number;
   readonly height: number;
   readonly wide: boolean;                   // the whole stage of a screen held flat; false: the box is `meta.view`
+  readonly upright?: boolean;               // the usable stage of a screen held upright, under the message; absent: the box is `meta.view`
+  readonly pixels?: number;                 // CSS pixels per unit, for such an upright box
   readonly over: { readonly left: number; readonly right: number }; // how far down the pieces of the page go in the two upper corners
 }
 
@@ -137,8 +140,8 @@ export interface GameInstance {
   pulse?: GamePulse;                        // things of the game act on a beat: the music is set on it, at this tempo, which is the one of the music
   instrument?: PitchedEffect;               // load this sampled instrument when the round starts with effects enabled
   place?: string;                           // where this round takes place, for a place that has its own music: `musicAt` in look.ts
-  fit?(shape: GameShape): void;             // for `meta.wide`: before the first picture and after each change of shape
-  field?(): readonly number[];              // for `meta.wide`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
+  fit?(shape: GameShape): void;             // for `meta.wide` and `meta.upright`: before the first picture and after each change of shape
+  field?(): readonly number[];              // for `meta.wide` and `meta.upright`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
   pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60
@@ -239,7 +242,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - It emits `round-start` and `round-end` (game id, timestamps, active play time) to a `SessionPolicy`, and tells it about the active
   time while the round runs. The policy can refuse a new round, or stop the current one. A game never sees any of this.
   The policies of the site are in `src/shell/roundPolicy.ts`; they are the [educational mode](LEARNING_MODE.md) and the [time limits](TIME_LIMITS.md).
-- A game that `saves` is resumed: the shell keeps its latest position on the device (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
+- A game that `saves` is resumed: the shell keeps its latest position in the local profile space (`src/shell/saved.ts`), and the page of the game offers "Reprendre". A round that ends leaves nothing
   to resume. `progress` stays until the player erases it. Nothing of this leaves the device.
 - Keep `stp-games.saved` readable by v0.2.173. In `stp-games.levels`, `profiles.default.games` keeps the full progress for Bridges and Jars of Sand,
   won rungs, and rounds v0.2.173 cannot resume. Changes reread both entries and write levels before saved. Reads combine each game's wins across
@@ -250,6 +253,28 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 - A game with a `panel` fills the screen with its picture. The panel runs each control through `act`, which works as an input: nothing outside the round.
 - A game whose only end is a defeat declares `meta.endless`, and `atRest` tells when its round can be stopped without cutting a gesture.
 - Nothing leaves the device: no network call at runtime except the shell and the service worker fetching the files of the site, no advert, tracker, account, chat or external font.
+
+### Local storage spaces
+
+`src/core/storage.ts` owns the browser storage accessors and entry names. Add a new persistent entry there with its scope. Names below omit the `stp-games.` prefix.
+
+| Scope and storage | Entries |
+| --- | --- |
+| Profile, local | `saved`, `levels`, `results`, `result-stars`, `learning`, `opinions`, `ratings`, `catalogue`, `age`, `voice` (which introductions were heard) |
+| Profile, local, game entries | `cube`, `echecs`, `degringolade`, `degringolade.choices`, `ecris-et-hop`, `petit-saut`, `petit-saut.2`, `petit-saut.2.spare`, `poudre-d-escampette` |
+| Profile, local, grid games | `le-code-des-coquillages`, `les-bassins`, `les-toits-en-vue`, `tableau-cache`, `un-chat-par-jardin`, `une-cabane-par-arbre` |
+| Profile, local, tile games | `bloc-qui-roule`, `bonne-nuit-la-maison`, `caisses-au-quai`, `dernier-pion`, `la-barque-coincee`, `sur-la-glace` |
+| Profile, session | `place` (catalogue search, filters and scroll in this tab) |
+| Device, local | `language`, `sound`, `image.<game>`, `view`, `3d-quality`, `account`, `voice-playback`, `slot.<id>` (slot marker), `play-count` |
+| Device, session | `reloaded`, `active-slot` (debug selection in this tab) |
+
+The original space uses the release's names and byte formats. An added space prefixes its profile entry names with `stp-games.slot.<id>.`, where the ID is random. The selection stays in the tab and is read once per document. A switch asks the old document to save as on `pagehide`, closes the round and reloads the same address with the route intact. Other tabs keep their selection, and listeners on profile entries match the names for their own slot. Removal drops the slot marker before deleting that slot's entries. Each open debug tab can clear its own session entries when it sees the marker disappear.
+
+The original `learning` entry holds the parent's code, educational mode settings and time-limit settings for the device. Adding a space starts `play-count` with the original space's counters. All tabs then share the daily counts, breaks and wait after wrong codes, including tabs at the ordinary address. Each `learning` entry keeps the profile's own play history, stock, gifts and educational progress. Erasing a profile leaves the device counts in place. The account panel is available in the original space. Added spaces have neither account access nor an opinions panel.
+
+The storage test checks source syntax, including static strings and simple `const` aliases within a file. It does not resolve computed values from function calls, mutations, alias chains through objects or imports from other files, or code constructed at runtime. Review those cases when touching storage.
+
+At `?debug=spaces`, the lazy module exposes `window.profileSpaces` with `current`, `list()`, `create()`, `switch(id)` and `remove(id)`. The empty ID denotes the original space. An added slot can be removed. The selection is ignored at ordinary addresses.
 
 ## Files of a game
 
@@ -347,7 +372,11 @@ A tablet or a computer held flat shows an upright box as a band in the middle. A
 - The shape is a matter of drawing and of touch. `rules.ts` never knows it, and neither do `update`, the seeds and the results.
 - **A wider picture never tells more of what comes.** What moves is seen as soon as on an upright phone, and no sooner: hide the rest behind
   the scenery, and test it. Say how in [WIDE_SCREENS.md](WIDE_SCREENS.md).
-- An upright screen keeps `meta.view`, with exactly the same picture.
+- An upright screen keeps `meta.view`, with exactly the same picture, unless the game declares `meta.upright`: then it takes the usable stage, and the rule of WIDE_SCREENS.md holds — on a phone of 360 x 740 and more, what is played takes the full width less 8 px on each side, or at least 60 % of the stage height; the buttons at most 20 %, a button 48 to 56 CSS px high and never under 44.
+  `meta.upright = { width, height }`: `height` is the least logical height of the box; under it the game keeps `meta.view`.
+  The buttons of the page are one row at the foot of the stage, their height taken off the box (`over.right` is 0), never a column in a corner.
+  A game with a panel, or played with two thumbs (`fingers: 2`), must not declare it: the test of the catalogue refuses it.
+  `field()` gives the real outline of what is played, not a padded rectangle. The full width is met within 2 % of the stage width, for the rounding of cells and the framing of a 3D scene. The empty bands over and under the field count only when neither the width nor the height is met, and are then 10 % of the stage height at most each.
 
 [WIDE_SCREENS.md](WIDE_SCREENS.md) gives the measures of each game, the ways to do it and the tools.
 
@@ -372,7 +401,7 @@ A game with a `view` changes between 2D and 3D inside the round, as Échecs and 
 shell calls the second one only while `view.shown` is not `2d`. Its `render` calls `clear` only when the view is flat, or under an
 `opacity` below 1. The shell draws the buttons in the room that the box leaves on the stage, under it or beside it: on a
 phone of 360 x 640 the box is as large as without them. It sends two fingers and the keys of the view to `view.turn`. When 3D
-fails, the same round goes on in 2D, in the same position.
+fails, the same round goes on in 2D, in the same position. The canvas also covers the screen for a game with `meta.upright` on a screen held upright, whose box is then the usable stage.
 The choice of 2D or 3D is kept on the device for each game, in the `localStorage` entry `stp-games.view`: `{ version: 1, views }`, where
 `views` gives `2d` or `3d` for the id of a game. The start form and a change inside the round write it. A damaged entry is ignored.
 `rules.ts` never depends on either renderer, so a board game can offer both views over the same rules.

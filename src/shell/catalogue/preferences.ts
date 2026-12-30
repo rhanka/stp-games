@@ -1,7 +1,8 @@
 // What the player chose in the catalogue. It stays on this device: one versioned entry, no score, no network.
+import { profileKey, profileStore, type StorageEntries } from '../../core/storage';
 import { signal, type ReadonlySignal } from '@preact/signals';
 
-export const STORAGE_KEY = 'stp-games.catalogue';
+export const STORAGE_KEY = profileKey('catalogue');
 const VERSION = 1;
 
 export const SORTS = ['name', 'recent', 'category', 'rating'] as const;
@@ -51,8 +52,8 @@ export interface PreferenceStore {
 }
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, choices last for the visit. */
-export function createPreferences(storage: () => Storage): PreferenceStore {
-  const attempt = <T>(use: (storage: Storage) => T): T | null => {
+export function createPreferences(storage: () => StorageEntries): PreferenceStore {
+  const attempt = <T>(use: (storage: StorageEntries) => T): T | null => {
     try {
       return use(storage());
     } catch {
@@ -88,7 +89,7 @@ export function createPreferences(storage: () => Storage): PreferenceStore {
   };
 }
 
-export const preferences = createPreferences(() => window.localStorage);
+export const preferences = createPreferences(profileStore);
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {

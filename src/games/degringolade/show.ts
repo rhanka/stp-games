@@ -285,68 +285,68 @@ const MODELS = {
     const [cloths, stick] = [[paint(0x181a24, 'cloth'), paint(0xe23a30, 'cloth', 0.3)], paint(0xd8def0, 'steel')];
     const at = (i: number, r: number, y: number): [number, number, number] => [Math.cos((i / 8) * Math.PI * 2) * r, y, Math.sin((i / 8) * Math.PI * 2) * r];
     for (let i = 0; i < 8; i++) {
-      solid.face(cloths[i % 2], [0, -1, 0], at(i, 0.4, 0.2), at(i + 1, 0.4, 0.2), [0, 0.3, 0]);
-      solid.face(cloths[i % 2], [0, -1, 0], at(i, 0.4, 0.2), at(i + 1, 0.4, 0.2), at(i + 1, 0.78, -0.1), at(i, 0.78, -0.1));
-      solid.face(cloths[i % 2], [0, 2, 0], at(i, 0.4, 0.18), at(i + 1, 0.4, 0.18), at(i + 1, 0.78, -0.11), at(i, 0.78, -0.11));
+      solid.fa(cloths[i % 2], [0, -1, 0], at(i, 0.4, 0.2), at(i + 1, 0.4, 0.2), [0, 0.3, 0]);
+      solid.fa(cloths[i % 2], [0, -1, 0], at(i, 0.4, 0.2), at(i + 1, 0.4, 0.2), at(i + 1, 0.78, -0.1), at(i, 0.78, -0.1));
+      solid.fa(cloths[i % 2], [0, 2, 0], at(i, 0.4, 0.18), at(i + 1, 0.4, 0.18), at(i + 1, 0.78, -0.11), at(i, 0.78, -0.11));
     }
-    solid.box(stick, [-0.02, -0.75, -0.02], [0.02, 0.42, 0.02]);
-    solid.box(stick, [-0.02, -0.78, -0.02], [0.02, -0.73, 0.14]);
+    solid.bx(stick, [-0.02, -0.75, -0.02], [0.02, 0.42, 0.02]);
+    solid.bx(stick, [-0.02, -0.78, -0.02], [0.02, -0.73, 0.14]);
   },
   box(solid: Solid): void {
     const [shell, edge] = [paint(0x2a1030, 'glass'), paint(0xff4f45, 'matte', 1.6)];
-    solid.loft(shell, [-0.62, 0.62].map((z) => [[-0.62, -0.62, z], [0.62, -0.62, z], [0.62, 0.62, z], [-0.62, 0.62, z]]));
+    solid.lo(shell, [-0.62, 0.62].map((z) => [[-0.62, -0.62, z], [0.62, -0.62, z], [0.62, 0.62, z], [-0.62, 0.62, z]]));
     const R = 0.68;
     const r = 0.055;
     for (const a of [-R, R]) for (const b of [-R, R]) {
-      solid.box(edge, [a - r, b - r, -R - r], [a + r, b + r, R + r]);
-      solid.box(edge, [a - r, -R, b - r], [a + r, R, b + r]);
-      solid.box(edge, [-R, a - r, b - r], [R, a + r, b + r]);
+      solid.bx(edge, [a - r, b - r, -R - r], [a + r, b + r, R + r]);
+      solid.bx(edge, [a - r, -R, b - r], [a + r, R, b + r]);
+      solid.bx(edge, [-R, a - r, b - r], [R, a + r, b + r]);
     }
   },
   nut(solid: Solid): void {
     const metal = paint(0xffd36a, 'brass', 0.35);
     const six = (r: number, z: number): [number, number, number][] => Array.from({ length: 6 }, (_, i) => [Math.cos((i / 6) * Math.PI * 2) * r, Math.sin((i / 6) * Math.PI * 2) * r, z]);
     const [a, b, c, d] = [six(0.42, -0.12), six(0.42, 0.12), six(0.21, -0.12), six(0.21, 0.12)];
-    solid.loft(metal, [a, b], false);
+    solid.lo(metal, [a, b], false);
     for (let i = 0; i < 6; i++) {
       const j = (i + 1) % 6;
-      solid.face(metal, [0, 0, 1], a[i], a[j], c[j], c[i]);
-      solid.face(metal, [0, 0, -1], b[i], b[j], d[j], d[i]);
-      solid.face(metal, c[i].map((v) => v * 3) as unknown as [number, number, number], c[i], c[j], d[j], d[i]);
+      solid.fa(metal, [0, 0, 1], a[i], a[j], c[j], c[i]);
+      solid.fa(metal, [0, 0, -1], b[i], b[j], d[j], d[i]);
+      solid.fa(metal, c[i].map((v) => v * 3) as unknown as [number, number, number], c[i], c[j], d[j], d[i]);
     }
   },
   matelas(solid: Solid): void {
-    solid.loft(paint(0xe6e9f5, 'cloth'), [-0.95, 0.95].map((z) => [[-1.45, 0.02, z], [1.45, 0.02, z], [1.5, 0.3, z], [-1.5, 0.3, z]]));
-    for (const x of [-0.9, -0.3, 0.3, 0.9]) solid.box(paint(0xff4f45, 'cloth', 0.3), [x - 0.1, 0.29, -0.96], [x + 0.1, 0.32, 0.96]);
+    solid.lo(paint(0xe6e9f5, 'cloth'), [-0.95, 0.95].map((z) => [[-1.45, 0.02, z], [1.45, 0.02, z], [1.5, 0.3, z], [-1.5, 0.3, z]]));
+    for (const x of [-0.9, -0.3, 0.3, 0.9]) solid.bx(paint(0xff4f45, 'cloth', 0.3), [x - 0.1, 0.29, -0.96], [x + 0.1, 0.32, 0.96]);
   },
   mousse(solid: Solid): void {
     const foam = paint(0xdff2ff, 'satin', 0.4);
     for (let i = 0; i < 30; i++) {
       const [x, z, r] = [(((i * 11) % 30) / 30 - 0.5) * 2 * FOAM.half, (i / 30 - 0.5) * 2 * FOAM.long, 0.28 + ((i * 13) % 7) / 14];
       const disc = (y: number, r: number): [number, number, number][] => Array.from({ length: 7 }, (_, j) => [x + Math.cos((j / 7) * Math.PI * 2) * r, y, z + Math.sin((j / 7) * Math.PI * 2) * r]);
-      solid.loft(foam, [disc(0.01, r * 1.2), disc(0.2, r * 0.8)]);
+      solid.lo(foam, [disc(0.01, r * 1.2), disc(0.2, r * 0.8)]);
     }
   },
   gant(solid: Solid): void {
     const [red, steel] = [paint(0xff4f45, 'enamel', 0.25), paint(0xb9c0d4, 'steel')];
     const at = (z: number, r: number): [number, number, number][] => Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * Math.PI * 2) * r, Math.sin((i / 8) * Math.PI * 2) * r, z]);
-    solid.loft(red, [at(-0.75, 0.22), at(-0.6, 0.46), at(-0.15, 0.5), at(0.05, 0.3)]);
-    solid.loft(steel, [at(0.05, 0.31), at(0.2, 0.31)]);
+    solid.lo(red, [at(-0.75, 0.22), at(-0.6, 0.46), at(-0.15, 0.5), at(0.05, 0.3)]);
+    solid.lo(steel, [at(0.05, 0.31), at(0.2, 0.31)]);
   },
   piano(solid: Solid): void {
     const [black, white] = [paint(0x0b0c12, 'enamel'), paint(0xf2f4ff, 'matte', 0.3)];
     const top: [number, number][] = [[-1.05, 1.1], [1.05, 1.1], [1.05, -0.5], [0.5, -1], [0.1, -1.6], [-0.6, -1.8], [-1.05, -1.4]];
     const at = (y: number): [number, number, number][] => top.map(([x, z]) => [x, y, z]);
-    solid.loft(black, [at(0.42), at(0.78)]);
-    solid.loft(black, [[[-1.05, 0.85, -1.4], [-1.05, 0.85, 1], [-1.05, 0.79, 1], [-1.05, 0.79, -1.4]], [[0.1, 1.9, -1.3], [0.35, 1.9, 0.8], [0.35, 1.84, 0.8], [0.1, 1.84, -1.3]]]);
-    solid.box(white, [-0.95, 0.6, 1.08], [0.95, 0.66, 1.4]);
-    for (let i = 0; i < 9; i++) solid.box(black, [-0.86 + i * 0.2, 0.66, 1.1], [-0.76 + i * 0.2, 0.69, 1.26]);
+    solid.lo(black, [at(0.42), at(0.78)]);
+    solid.lo(black, [[[-1.05, 0.85, -1.4], [-1.05, 0.85, 1], [-1.05, 0.79, 1], [-1.05, 0.79, -1.4]], [[0.1, 1.9, -1.3], [0.35, 1.9, 0.8], [0.35, 1.84, 0.8], [0.1, 1.84, -1.3]]]);
+    solid.bx(white, [-0.95, 0.6, 1.08], [0.95, 0.66, 1.4]);
+    for (let i = 0; i < 9; i++) solid.bx(black, [-0.86 + i * 0.2, 0.66, 1.1], [-0.76 + i * 0.2, 0.69, 1.26]);
   },
 } as const;
 const model = (r3: Renderer3D, name: keyof typeof MODELS): void => r3.still(name, bake, (into) => {
   const solid = new Solid();
   MODELS[name](solid);
-  solid.draw(into);
+  solid.dr(into);
 }, 0);
 
 export const NIGHT = [0, 0, 0.02] as const;
@@ -466,7 +466,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       if (body.kind === 'danger') r3.still('danger', bake, (into) => {
         const solid = new Solid();
         show.part.danger(solid);
-        solid.draw(into);
+        solid.dr(into);
       }, 0);
       else model(r3, body.kind);
     }
