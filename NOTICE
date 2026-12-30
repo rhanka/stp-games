@@ -8,7 +8,7 @@ https://www.apache.org/licenses/LICENSE-2.0.txt
 
 Runtime versions below were verified against package-lock.json and the installed
 package manifests for 0.2.189. The locked dependency versions are the same in
-0.2.193.
+0.2.194.
 
 These attributions accompany the components identified below. When distributing
 a subset, carry the notices that pertain to what you distribute. These notices
@@ -28,7 +28,7 @@ Copyright (c) 2026 Sentropic
 
 @sentropic/sound 0.1.2 (MIT AND CC0-1.0), the original MIT notice retained
 by @sentropic/scene 0.1.1, and the historical top-level licence of this
-project through version 0.2.193
+project through version 0.2.194
 Copyright (c) 2026 stp-games contributors
 
 Vite 8.4.5 core, where its runtime helpers are included in a build
@@ -290,13 +290,13 @@ under MPL and tell recipients how to obtain it. Vite's LICENSE.md also lists
 notices for code bundled into Vite. Consult those entries when shipping that
 code. Running a build tool alone does not relicense its output.
 
-Versions up to and including 0.2.193 were published with MIT as the
+Versions up to and including 0.2.194 were published with MIT as the
 top-level licence. Recipients retain all rights validly granted under
 MIT. Third-party material remains subject to its applicable terms. The
 exclusions in LICENSE apply to the three licences stated there.
 Keep the historic contributor line and MIT text wherever that grant applies.
 
-Les versions jusqu’à la 0.2.193 incluse ont été publiées avec la licence
+Les versions jusqu’à la 0.2.194 incluse ont été publiées avec la licence
 MIT à la racine du dépôt. Les destinataires conservent tous les droits
 valablement accordés sous MIT. Les éléments de tiers restent soumis à
 leurs conditions applicables. Les exclusions dans LICENSE s’appliquent

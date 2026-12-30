@@ -1,13 +1,13 @@
 # Which files may ship with the engine?
 
-This is the map for every version that ships it. The inventory was drawn from version 0.2.193, the last with MIT as the top-level licence. Rights validly granted under MIT remain in effect. Third-party material remains subject to its applicable terms. The three new licences apply when the company distributes material with this map. List the paths of the version you hold with:
+This is the map for every version that ships it. The inventory was drawn from version 0.2.194, the last with MIT as the top-level licence. Rights validly granted under MIT remain in effect. Third-party material remains subject to its applicable terms. The three new licences apply when the company distributes material with this map. List the paths of the version you hold with:
 
 ```sh
 git ls-tree -r --name-only HEAD
 ```
 
 The counts below use the merged tree, including the licence-map files and
-the changes through 0.2.193. Each tracked path has one whole-path assignment
+the changes through 0.2.194. Each tracked path has one whole-path assignment
 from the Engine inventory, the Whole-path assignments table, or the games
 licence for paths left over. Some files contain separately licensed portions,
 such as sound data, the tone curve or glyph outlines. These portions are
@@ -16,13 +16,13 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 401 |
-| STP Games Free Play Licence 1.0 | 2,647 |
+| STP Games Free Play Licence 1.0 | 2,648 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 116 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,706** |
+| **Total** | **3,707** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -161,7 +161,7 @@ The games licence expressly allows use of the sounds as part of authorized free 
 
 La licence des jeux autorise expressément l’utilisation des sons dans le cadre du jeu gratuit permis, y compris sur la borne gratuite d’un café, accessible de la même façon aux personnes qui n’achètent rien. Cette permission est indépendante de la licence CC BY-NC 4.0.
 
-The source locations below include changes through version 0.2.193. The games synthesize effects and music during play and also use separately credited instrument recordings. The recorded speech has its own provenance below. The table illustrates where the company’s sound data appear, including inline definitions and copies of the same data.
+The source locations below include changes through version 0.2.194. The games synthesize effects and music during play and also use separately credited instrument recordings. The recorded speech has its own provenance below. The table illustrates where the company’s sound data appear, including inline definitions and copies of the same data.
 
 | Source | Sound or music definition |
 | --- | --- |
@@ -185,7 +185,7 @@ A reference that only selects an existing sound or score, such as a `music` or `
 A directory ending in `/**` covers its tracked descendants. A pattern ending
 in `/*.mp3` matches MP3s directly in its directory. The table includes
 accompanying records and notices. The explicit games entries record the
-additions through 0.2.193 alongside the games licence texts.
+additions through 0.2.194 alongside the games licence texts.
 
 | Whole paths | Assignment | Notes |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ additions through 0.2.193 alongside the games licence texts.
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
-| `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
+| `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `docs/releases/0.2.194.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
 | `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
 | `src/games/degringolade/Garage.tsx` `src/games/degringolade/garage.css` `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
 | `src/games/la-barque-coincee/boat-looks.ts` `src/games/la-barque-coincee/boat-model.ts` `src/games/la-barque-coincee/boats.test.ts` `src/games/la-barque-coincee/boats.ts` `src/games/la-barque-coincee/fleet.ts` `src/games/la-barque-coincee/reference-levels.ts` `src/games/la-barque-coincee/wake.test.ts` `src/games/la-barque-coincee/wake.ts` `src/games/la-barque-coincee/water.ts` | STP Games Free Play Licence 1.0 | Game-specific boats, water and tests. |
@@ -227,7 +227,7 @@ Les enregistrements `.mp3` de Julien et Léa dans `public/assets/voice/ecris-et-
 - **Tone curve.** “Khronos PBR Neutral” is adapted from Khronos code under Apache 2.0. Keep the notice in NOTICE with the local adaptations and with the installed scene package.
 - **Models.** The eight imported cars and their derivative atlas and mesh files are listed in [the car provenance](src/games/quai-sillage/ASSETS.md). The procedural fallback car, circuit and dockside scenery follow the games licence, along with the game-authored pieces in `src/games/aligne-4/pieces3d.ts`, `src/games/dames/pieces3d.ts`, `src/games/echecs/pieces3d.ts` and `src/games/reversi/pieces3d.ts`, the volumes in `src/games/envahisseurs/models.ts`, and the models built by `src/games/petit-saut/art/model.ts`.
 - **Paris.** IGN-derived coordinates, building footprints and visibility tables in `src/cities/places/parisLine.ts`, `parisPoints.ts`, `parisPlots.ts` and `parisBackViews.ts`, and the outline and heights of the opera house in `garnier.ts`, retain Licence Ouverte 2.0 wherever reused. `paris.ts` and `parisBack.ts` feed the Dégringolade variants. Keep the dated source and modification credit with the circuit. The game displays it in French and English. The procedural artwork and game code have the company terms shown above.
-- **Packages and past releases.** Installed packages are outside this Git tree. NOTICE records the versions, terms and attributions of the installed runtime packages. The `LICENSE` of version 0.2.193 is the MIT text with the 2026 stp-games contributors notice. The top-level `LICENSE` supplied with this file is the map for every version that ships it.
+- **Packages and past releases.** Installed packages are outside this Git tree. NOTICE records the versions, terms and attributions of the installed runtime packages. The `LICENSE` of version 0.2.194 is the MIT text with the 2026 stp-games contributors notice. The top-level `LICENSE` supplied with this file is the map for every version that ships it.
 
 ## Import check and standalone engine
 
