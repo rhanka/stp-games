@@ -13,7 +13,7 @@ const game = {
   colours: { background: '#25475c', foreground: '#f4e8cc' },
   age: '13+',
 };
-const file = (one = game) => JSON.stringify({ site: 'https://games.sent-tech.ca', games: [one] });
+const file = (one: unknown = game) => JSON.stringify({ site: 'https://games.sent-tech.ca', games: [one] });
 
 it('reads the data file of the three apps', () => {
   const { site, games } = readGames(file());
@@ -22,7 +22,7 @@ it('reads the data file of the three apps', () => {
 });
 
 it('refuses what is not the convention', () => {
-  const bad = (mutate) => {
+  const bad = (mutate: Record<string, unknown>) => {
     const one = { ...game, ...mutate };
     return () => readGames(file(one));
   };
@@ -63,15 +63,15 @@ it('refuses two games with the same id or the same package', () => {
 it('writes the strings of both languages, the web relation and the colours of the game', () => {
   const site = 'https://games.sent-tech.ca';
   const files = resFiles({ ...game, titles: { fr: 'L’’ <histoire> & "co"', en: 'Storybook Pinball' } }, site);
-  const fr = files.find(({ path }) => path === 'values/strings.xml').content;
+  const fr = files.find(({ path }) => path === 'values/strings.xml')!.content;
   expect(fr).toContain('<string name="app_name">L’’ &lt;histoire&gt; &amp; &quot;co&quot;</string>');
   expect(fr).toContain('<string name="asset_statements" translatable="false">');
   expect(fr).toContain('\\"site\\":\\"https://games.sent-tech.ca\\"');
   expect(fr).toContain('delegate_permission/common.handle_all_urls');
-  const en = files.find(({ path }) => path === 'values-en/strings.xml').content;
+  const en = files.find(({ path }) => path === 'values-en/strings.xml')!.content;
   expect(en).toContain('<string name="app_name">Storybook Pinball</string>');
   expect(en).not.toContain('asset_statements');
-  const colors = files.find(({ path }) => path === 'values/colors.xml').content;
+  const colors = files.find(({ path }) => path === 'values/colors.xml')!.content;
   expect(colors).toContain('<color name="colorPrimary">#25475c</color>');
   expect(colors).toContain('<color name="backgroundColor">#25475c</color>');
   expect(colors).toContain('<color name="icon_background">#25475c</color>');
@@ -110,7 +110,7 @@ it('finds the ids that are not games of the site', () => {
 const print = (byte = 'ab') => Array(32).fill(byte).join(':');
 
 it('reads the fingerprints Google gave, by package', () => {
-  const fingerprints = readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': [print(), print('CD'), print()] }));
+  const fingerprints = readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': [print(), print('CD'), print()] })) as Record<string, string[]>;
   expect(fingerprints['ca.senttech.games.flipper']).toEqual([print('AB'), print('CD')]); // uppercased, deduplicated
   expect(() => readFingerprints('not json')).toThrow('fingerprints.json: not valid JSON');
   expect(() => readFingerprints(JSON.stringify({ 'ca.senttech.games.flipper': [] }))).toThrow('an array of fingerprints');

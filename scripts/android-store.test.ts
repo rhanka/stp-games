@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ it('keeps the box inside the safe circle of the adaptive icon', () => {
   // The safe circle is 66dp on the 108dp layer; the largest square inside it has a side of 66/√2 dp.
   expect(safeSide(108)).toBe(Math.floor(66 / Math.SQRT2));
   expect(safeSide(432)).toBe(Math.floor(264 / Math.SQRT2));
-  for (const [, layer] of DENSITIES) expect(safeSide(layer)).toBeLessThanOrEqual((layer * 66) / 108);
+  for (const [, layer] of DENSITIES as [string, number][]) expect(safeSide(layer)).toBeLessThanOrEqual((layer * 66) / 108);
 });
 
 let pictures: string;
@@ -45,19 +45,19 @@ it('leaves the box to the drawing of the game when nobody has painted it', () =>
 it('plans the icon, the five foregrounds and the feature — no phone compositions', () => {
   const sources = { box: '/box.webp', parts: ['/a.webp', '/b.webp', '/c.webp'] };
   const outputs = plan(game, sources);
-  const icon = outputs.find(({ file }) => file.endsWith('icon-512.png'));
+  const icon = outputs.find(({ file }) => file.endsWith('icon-512.png'))!;
   expect(icon).toMatchObject({ width: 512, height: 512, background: '#25475c' });
   expect(icon.pieces).toEqual([{ source: 'box', index: 0, x: 0, y: 0, width: 512, height: 512, crop: 'cover' }]);
   const foregrounds = outputs.filter(({ file }) => file.includes('ic_launcher_foreground.png'));
   expect(foregrounds.map(({ file }) => file)).toEqual(DENSITIES.map(([density]) => join('android/app/generated', 'flipper', 'res', `drawable-${density}`, 'ic_launcher_foreground.png')));
-  for (const [index, [density, layer]] of DENSITIES.entries()) {
+  for (const [index, [density, layer]] of (DENSITIES as [string, number][]).entries()) {
     const side = safeSide(layer);
     expect(foregrounds[index]).toMatchObject({ width: layer, height: layer, background: null });
     expect(foregrounds[index].pieces[0]).toMatchObject({ source: 'box', width: side, height: side, crop: 'contain' });
     expect(foregrounds[index].pieces[0].x).toBe(Math.round((layer - side) / 2));
     expect(density).toBeTruthy();
   }
-  const feature = outputs.find(({ file }) => file.endsWith('feature-1024x500.png'));
+  const feature = outputs.find(({ file }) => file.endsWith('feature-1024x500.png'))!;
   expect(feature).toMatchObject({ width: 1024, height: 500, background: '#25475c' });
   expect(feature.pieces.map(({ source, index }) => [source, index])).toEqual([['box', 0], ['part', 0], ['part', 1]]);
   // The phone pictures are real captures of the games in play (scripts/android-shots.mjs), not compositions.
@@ -66,7 +66,7 @@ it('plans the icon, the five foregrounds and the feature — no phone compositio
 
 it('plans a game without painted game pictures from its box alone', () => {
   const outputs = plan({ ...game, id: 'la-barque-coincee' }, { box: null, parts: [] });
-  const feature = outputs.find(({ file }) => file.endsWith('feature-1024x500.png'));
+  const feature = outputs.find(({ file }) => file.endsWith('feature-1024x500.png'))!;
   expect(feature.pieces).toEqual([{ source: 'box', index: 0, x: 40, y: 40, width: 944, height: 420, crop: 'contain' }]);
   // The foregrounds are still planned: the box the game draws itself fills them.
   expect(outputs.filter(({ file }) => file.includes('ic_launcher_foreground.png'))).toHaveLength(DENSITIES.length);
