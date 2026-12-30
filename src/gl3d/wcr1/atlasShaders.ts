@@ -4,22 +4,18 @@ const main = /void main\(\)\s*\{/;
 
 /** Adds colour textures and optional rigid joints to the scene programs. */
 export function atlasShaders(vertex: string, fragment: string): [string, string] {
+  if (vertex !== PLAIN_VERTEX && vertex !== LIT_VERTEX) return [vertex, fragment];
   const plain = vertex === PLAIN_VERTEX;
-  if (!plain && vertex !== LIT_VERTEX) return [vertex, fragment];
   vertex = vertex.replace(main, `
 out vec3 vUV;
-uniform vec4 joints[15];
-vec3 joint(vec3 p, int j, float w) {
-  vec4 v = vec4(p, w);
-  return vec3(dot(joints[j], v), dot(joints[j+1], v), dot(joints[j+2], v));
-}
+uniform mat3x4 joints[5];
 void main() {
   vUV = within.xyw;
-  int j = (int(within.z)-1)*3;
+  int j = int(within.z)-1;
   vec3 p = sP(), n = sN();
   if (vUV.z < -0.5 && j >= 0) {
-    p = joint(p, j, 1.0);
-    n = joint(n, j, 0.0);
+    p = vec4(p, 1.0)*joints[j];
+    n = vec4(n, 0.0)*joints[j];
   }
 `).replace('pla(sP())', 'pla(p)').replace('trn(sN())', 'trn(n)');
   fragment = fragment.replace(main, `
@@ -28,12 +24,9 @@ uniform sampler2D modelAtlas;
 void main() {
   vec3 texel = vUV.z < -0.5 ? texture(modelAtlas, vUV.xy).rgb : vec3(1.0);
 `);
-  if (plain) return [vertex, fragment.replace(/vColor\.rgb\s*\*\s*mix/, 'vColor.rgb*sqrt(texel)*mix')];
+  if (plain) return [vertex, fragment.replace('vColor.rgb', 'vColor.rgb*sqrt(texel)')];
   vertex = vertex.replace(/vGrain\s*=.*?;/, 'vGrain = vUV.z < -0.5 ? vec4(0.0) : materials[mat + 1];');
-  fragment = fragment.replace(/vec3 base\s*=.*?;/, `
-  vec3 base = vColor.rgb * texel;
-`).replace(/vec3 arnd\s*=.*?;/, `$&
-  if (vUV.z < -0.5) arnd *= mix(0.70, 1.06, smoothstep(-0.25, 0.75, facing));
-`).replace(/rgb\s*\+=\s*vColor\.rgb\s*\*\s*vOwn\.z;/, 'rgb += vOwn.z * (vUV.z < -0.5 ? base : vColor.rgb);');
+  fragment = fragment.replaceAll('vColor.rgb', '(vColor.rgb*texel)')
+    .replace(/vec3 arnd[^;]+;/, '$&if(vUV.z<-.5)arnd*=.74+.32*max(facing,0.);');
   return [vertex, fragment];
 }

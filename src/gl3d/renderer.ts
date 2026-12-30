@@ -599,11 +599,10 @@ export class SceneRenderer {
     const image = batch.model?.atlas;
     if (program?.at.modelAtlas && image) {
       gl.activeTexture(gl.TEXTURE0 + MODEL_ATLAS_UNIT);
-      let texture = this.#atlases.get(image);
-      if (texture) gl.bindTexture(gl.TEXTURE_2D, texture);
-      else {
-        texture = gl.createTexture()!;
-        gl.bindTexture(gl.TEXTURE_2D, texture);
+      const cached = this.#atlases.get(image);
+      const texture = cached ?? gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      if (!cached) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -613,7 +612,7 @@ export class SceneRenderer {
       }
       gl.activeTexture(gl.TEXTURE0);
     }
-    if (batch.model?.joints && program?.at.joints) gl.uniform4fv(program.at.joints, batch.model.joints);
+    if (batch.model?.joints && program?.at.joints) gl.uniformMatrix3x4fv(program.at.joints, false, batch.model.joints);
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
     gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
