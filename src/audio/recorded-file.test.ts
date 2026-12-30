@@ -30,7 +30,11 @@ it('keeps a decoded loop offline on the first visit and fetches other tables onl
   vi.stubGlobal('caches', storage);
   const bytes = Uint8Array.from(readFileSync(`public/${entry.file}`));
   const fetchFile = vi.fn()
-    .mockResolvedValueOnce(new Response(bytes))
+    .mockImplementationOnce(async () => {
+      // The worker answers from the games cache first: the old revision must be gone before the request.
+      expect(storage.paths(base, 'games')).toEqual([]);
+      return new Response(bytes);
+    })
     .mockRejectedValue(new Error('offline'));
   vi.stubGlobal('fetch', fetchFile);
   const { signal } = new AbortController();

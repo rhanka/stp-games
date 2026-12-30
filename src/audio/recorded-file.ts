@@ -59,8 +59,11 @@ export async function loadRecording(
         return loop;
       }
     } catch {
-      // Try the server. Leave the old response in place until a verified replacement is ready.
+      // Try the server.
     }
+    signal.throwIfAborted();
+    // The service worker answers from this cache first: an old or broken copy would refuse the new file for ever.
+    await cache?.delete(url.href, { ignoreVary: true }).catch(() => false);
   }
 
   signal.throwIfAborted();
