@@ -157,6 +157,28 @@ export class BoatModel {
     });
   }
 
+  /** Inflatable collar, tapering along the gunwale. */
+  sponsons(finish: Finish) {
+    for (const side of sides) {
+      const pen = new Pen<'surface'>();
+      const sections = this.stations.map(([x,gun,,top], i) => {
+        const radius = i === this.stations.length - 1 ? 0.054 : 0.088;
+        const z = side * (gun - radius + 0.034);
+        return { x, z, y: top-0.025, radius };
+      });
+      loftSections(pen, 'surface', sections.map(({x,z,y,radius}) =>
+        [x, Array.from({length:6}, (_, i) => [z + radius*Math.cos(i*Math.PI/3), y + radius*Math.sin(i*Math.PI/3)])]));
+      this.mesh(pen,finish);
+      for (let i = 1; i < sections.length; i++) {
+        const a = sections[i-1], b = sections[i];
+        this.plans.push(poly => poly([
+          point(a.x,a.y,a.z-a.radius), point(b.x,b.y,b.z-b.radius),
+          point(b.x,b.y,b.z+b.radius), point(a.x,a.y,a.z+a.radius),
+        ], finish[0]));
+      }
+    }
+  }
+
   /** Thin cloth has two faces. The midpoint of each row gives the sail its draft. */
   rig(finish: Finish, rows: readonly (readonly Vec3[])[]) {
     const pen = new Pen<'surface'>();

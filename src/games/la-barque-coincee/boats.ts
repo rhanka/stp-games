@@ -129,8 +129,49 @@ function motorLaunch() {
   return b;
 }
 
+const canoe: readonly Station[] = [
+  [-0.92,0.01,0.01,0.29,-0.02,0.5], [-0.79,0.10,0.07,0.232,-0.045,0.5],
+  [-0.65,0.19,0.15,0.19,-0.07,0.5], [0,0.28,0.25,0.15,-0.08,0.6],
+  [0.65,0.19,0.15,0.19,-0.07,0.5], [0.79,0.10,0.07,0.232,-0.045,0.5], [0.92,0.01,0.01,0.29,-0.02,0.5],
+];
+function pirogue() {
+  const b = new BoatModel('canoe',canoe,varnish);
+  b.foredeck(0.73,wood,0);
+  b.deck(-0.92,-0.73,0.86,s => s[3]+0.006,wood,0);
+  for (const x of [-0.45,0,0.45]) thwart(b,x,x === 0 ? 0.075 : 0.145);
+  for (const x of [-0.45,0.45]) for (const z of [-0.11,-0.035,0.04,0.115]) b.box(varnish,x,0.153,z,0.115,0.008,0.014);
+  for (const s of sides) {
+    b.spar(wood,[-0.54*s,0.167,s*0.15],[0.62*s,0.195,-s*0.10],0.027);
+    b.box(wood,-0.48*s,0.176,s*0.14,0.22,0.021,0.105);
+  }
+  return b;
+}
+
+const rib: readonly Station[] = [
+  [-0.88,0.35,0.27,0.22,-0.07,0], [-0.30,0.36,0.28,0.22,-0.08,0],
+  [0.35,0.35,0.26,0.23,-0.08,0], [0.75,0.26,0.18,0.25,-0.05,0], [0.90,0.067,0.055,0.26,-0.03,0],
+];
+function inflatable() {
+  const b = new BoatModel('rib',rib,dark);
+  b.sponsons(b.paint);
+  for (const side of sides) {
+    for (const x of [-0.65,-0.23,0.27,0.63]) {
+      const [,gun,,top] = b.at(x);
+      b.box(dark,x,top+0.049,side*(gun-0.054),0.026,0.025,0.108);
+    }
+    b.spar(ivory,[-0.65,0.286,side*0.296],[0.33,0.292,side*0.296],0.017);
+  }
+  b.box(ivory,-0.79,0.173,0,0.073,0.168,0.44);
+  b.box(dark,-0.876,0.258,0,0.171,0.154,0.22);
+  b.box(ivory,0.125,0.21,0,0.24,0.23,0.198);
+  b.rig(window,[[[0.19,0.325,-0.091],[0.19,0.325,0.091]],[[0.153,0.396,-0.088],[0.153,0.396,0.088]]]);
+  b.box(dark,-0.134,0.177,0,0.275,0.086,0.211);
+  return b;
+}
+
 const models = {
   hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy, punt: harbourPunt, launch: motorLaunch,
+  canoe: pirogue, rib: inflatable,
 } satisfies Partial<Record<Vessel, () => BoatModel>>;
 const cache = new Map<Vessel, BoatModel>();
 
