@@ -1,4 +1,5 @@
-import { FINGERPRINT_STRIDE, RECORDED_LOOPS, type RecordedId } from './recorded-loops';
+import type { RecordedId } from './recorded-ids';
+import { FINGERPRINT_STRIDE, RECORDED_LOOPS } from './recorded-loops';
 
 export function stampFingerprint(buffer: AudioBuffer, id: RecordedId, start: number) {
   const entry = RECORDED_LOOPS[id];

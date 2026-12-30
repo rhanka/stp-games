@@ -5,8 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createTestAudio, measure } from '@sentropic/sound/testing';
 import { createEngine } from './door';
 import { createRecorded } from './recorded';
+import * as recordedPlayer from './recorded-file';
 import { stampFingerprint } from './recorded-fixture';
-import { isRecorded, RECORDED_LOOPS, type RecordedId } from './recorded-loops';
+import { isRecorded, RECORDED_IDS, type RecordedId } from './recorded-ids';
+import { RECORDED_LOOPS } from './recorded-loops';
 import { scoreOf, WORLDS } from './worlds/testing';
 
 /** A source of the test context, with the times its start and stop were given. */
@@ -61,6 +63,7 @@ function startsOf(audio: AudioContext) {
 }
 
 it('names only recorded ids, and them all', () => {
+  expect([...RECORDED_IDS].sort()).toEqual([...IDS].sort());
   for (const id of IDS) expect(isRecorded(id)).toBe(true);
   expect(isRecorded('fanfare')).toBe(false);
   expect(isRecorded('')).toBe(false);
@@ -277,6 +280,7 @@ it('plays the fallback world when the file does not come, and tells no beat for 
   const offline = createEngine(audio, scoreOf, () => new Promise((_resolve, reject) => { fail = reject; }));
   offline.open(FIRST);
   offline.play();
+  await vi.dynamicImportSettled();
   fail(new Error('offline'));
   await vi.advanceTimersByTimeAsync(3000);
   await run(1);
@@ -308,7 +312,9 @@ it('only asks for the current table and ignores loads rejected after a change or
   expect(pending).toEqual([]);
   engine.open(FIRST);
   engine.play();
+  await vi.dynamicImportSettled();
   engine.open('odyssee');
+  await vi.dynamicImportSettled();
   expect(pending.map(({ file }) => file)).toEqual([entry.file, RECORDED_LOOPS.odyssee.file]);
   expect(pending[0].signal.aborted).toBe(true);
   expect(pending[1].signal.aborted).toBe(false);
@@ -320,6 +326,104 @@ it('only asks for the current table and ignores loads rejected after a change or
   await vi.advanceTimersByTimeAsync(3000);
   expect(worlds.mock.calls).toEqual([['fanfare']]);
   expect(engine.beat).toBeNull();
+});
+
+function pendingPlayer() {
+  let resolve!: (player: typeof recordedPlayer) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<typeof recordedPlayer>((yes, no) => { resolve = yes; reject = no; });
+  return { load: vi.fn(() => promise), resolve, reject };
+}
+
+it('keeps the latest volumes and cut while the player is loading, without replaying ducks', async () => {
+  const { audio, context } = createTestAudio();
+  const player = pendingPlayer();
+  const buffer = fakeBuffer(audio, 0.05);
+  const load = loaderOf(buffer);
+  const recorded = createRecorded(audio);
+  const duck = vi.spyOn(recorded, 'duck');
+  const engine = createEngine(audio, scoreOf, load, player.load);
+  engine.open('fanfare');
+  expect(player.load).not.toHaveBeenCalled();
+  engine.setVolumes(0.5, 1);
+  engine.open(FIRST);
+  engine.play();
+  engine.effect('pickup', 0.5);
+  engine.setVolumes(0, 0);
+  engine.pause(true);
+  expect(player.load).toHaveBeenCalledOnce();
+  expect(load.asked).toEqual([]);
+  player.resolve({
+    ...recordedPlayer,
+    openRecording(context, id, signal, load, state) {
+      state.player = recorded;
+      return recordedPlayer.openRecording(context, id, signal, load, state);
+    },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(load.asked).toEqual([entry.file]);
+  expect(recorded.voices).toBe(0);
+  engine.play();
+  expect(recorded.playing).toBe(true);
+  expect(measure(context.run(0.2)[0]).peak).toBeLessThan(1e-4);
+  engine.effect('pickup');
+  expect(duck).not.toHaveBeenCalled();
+  engine.setVolumes(1, 1);
+  engine.effect('pickup');
+  expect(duck).toHaveBeenCalledOnce();
+});
+
+it('opens only the last table selected while the player is loading', async () => {
+  const { audio, context } = createTestAudio();
+  const player = pendingPlayer();
+  const load = loaderOf(fakeBuffer(audio, 0.05, 'odyssee'));
+  const engine = createEngine(audio, scoreOf, load, player.load);
+  engine.open(FIRST);
+  engine.play();
+  engine.pause();
+  engine.open('odyssee');
+  engine.play();
+  player.resolve(recordedPlayer);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(load.asked).toEqual([RECORDED_LOOPS.odyssee.file]);
+  expect([...context.sources]).toHaveLength(1);
+  expect(engine.voices).toBe(1);
+});
+
+it.each(['end', 'close', 'score'] as const)('cancels a pending player on %s', async (action) => {
+  const { audio } = createTestAudio();
+  const player = pendingPlayer();
+  const worlds = vi.fn(scoreOf);
+  const load = vi.fn();
+  const engine = createEngine(audio, worlds, load, player.load);
+  engine.open(FIRST);
+  engine.play();
+  if (action === 'end') engine.end('won');
+  else if (action === 'close') engine.close();
+  else engine.open('horloge');
+  if (action === 'end') player.reject(new Error('stale import'));
+  else player.resolve(recordedPlayer);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(load).not.toHaveBeenCalled();
+  expect(worlds.mock.calls).toEqual(action === 'score' ? [['horloge']] : []);
+});
+
+it('plays the fanfare when the player module does not load', async () => {
+  const { audio, context } = createTestAudio();
+  const player = pendingPlayer();
+  const worlds = vi.fn(scoreOf);
+  const load = vi.fn();
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const engine = createEngine(audio, worlds, load, player.load);
+  engine.open(FIRST);
+  engine.play();
+  player.reject(new Error('missing player chunk'));
+  await vi.advanceTimersByTimeAsync(3000);
+  context.run(0.5);
+  expect(warned).toHaveBeenCalledOnce();
+  expect(load).not.toHaveBeenCalled();
+  expect(worlds.mock.calls).toEqual([['fanfare']]);
+  expect(engine.beat).not.toBeNull();
 });
 
 it('pauses before a recording starts and resumes from the first sample of the loop', async () => {

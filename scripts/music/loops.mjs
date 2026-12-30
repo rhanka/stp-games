@@ -147,18 +147,24 @@ const data = `// Made by scripts/music/loops.mjs from the masters of the compose
 export const FINGERPRINT_STRIDE = ${FINGERPRINT_STRIDE};
 export const LOOP_ROLL = ${ROLL};
 
-export type RecordedId = keyof typeof RECORDED_LOOPS;
-
-export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED_LOOPS, id);
-
 export const RECORDED_LOOPS = {
 ${rows.join('\n')}
 } as const;
 `;
+const ids = `// Made by scripts/music/loops.mjs. The door needs only the names, before it asks for the player.
+export const RECORDED_IDS = [${PIECES.map(([id]) => `'${id}'`).join(', ')}] as const;
+
+export type RecordedId = typeof RECORDED_IDS[number];
+
+export const isRecorded = (id: string): id is RecordedId => (RECORDED_IDS as readonly string[]).includes(id);
+`;
+const names = join(root, 'src/audio/recorded-ids.ts');
 const metadata = join(root, 'src/audio/recorded-loops.ts');
 if (verify) {
+  if (readFileSync(names, 'utf8') !== ids) throw new Error('Shipped recording IDs differ from the table list');
   if (readFileSync(metadata, 'utf8') !== data) throw new Error('Shipped loop metadata differs from the measurements');
 } else {
+  writeFileSync(names, ids);
   writeFileSync(metadata, data);
-  console.log('wrote src/audio/recorded-loops.ts and public/music/', PIECES.map(([id]) => `${id}.mp3`).join(', '));
+  console.log('wrote src/audio/recorded-{ids,loops}.ts and public/music/', PIECES.map(([id]) => `${id}.mp3`).join(', '));
 }

@@ -1,9 +1,10 @@
+import { isRecorded } from '../../audio/recorded-ids';
 import { expect, it } from 'vitest';
 import type { GameLook } from '../../core/look';
 import { version } from '../../../package.json';
 import { type Age, AGES } from '../../core/ages';
 import { AGE_ORDER } from '../../core/ageOrder';
-import { isRecorded, RECORDED_LOOPS } from '../../audio/recorded-loops';
+import { RECORDED_LOOPS } from '../../audio/recorded-loops';
 import { look as flipperLook } from '../../games/flipper/look';
 import { WORLDS } from '../../audio/worlds/testing';
 import { charactersOf, placeOf, isHeardIn, worldOf } from '../look';

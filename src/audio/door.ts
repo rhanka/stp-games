@@ -11,20 +11,19 @@
  * under the effects that duck, pause, end and close. Make future changes in the package first.
  * `src/core/random.ts` stays the generator of the rounds: the noise of the sounds has its own copy, inside the package.
  */
-import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine, type Figure } from '@sentropic/sound/engine';
+import { createEngine as createSoundEngine, type Ending, type Engine as SoundEngine } from '@sentropic/sound/engine';
 import type { Piece } from '@sentropic/sound/score';
 import type { HeldSound, Outcome, PitchedEffect, SoundEffect } from '../core/contract';
 import type { MusicId } from '../core/look';
 import { EFFECTS } from './effects';
 import { HELD } from './held';
 import { createPitchedEffects } from './pitched';
-import { createRecorded } from './recorded';
-import { loadRecording } from './recorded-file';
-import { isRecorded, RECORDED_LOOPS } from './recorded-loops';
+import type { RecordingState } from './recorded-file';
+import { isRecorded } from './recorded-ids';
 import { loadWorld, type WorldId } from './worlds';
 
 export type { WorldId } from './worlds';
-export type { RecordedId } from './recorded-loops';
+export type { RecordedId } from './recorded-ids';
 
 type Result = Outcome['result'];
 
@@ -40,73 +39,52 @@ export interface Engine extends Omit<SoundEngine<Exclude<SoundEffect, PitchedEff
   note?(name: PitchedEffect, pitch: number): (() => void) | undefined;
 }
 
-const FIGURE_OF: Readonly<Record<Result, Figure>> = { won: 'won', lost: 'lost', draw: 'done', finished: 'done' };
-
-/** What is left of the music under an effect that has something to say, by the name of the effect: the
- *  `duck` of `effects.ts`. The engine lowers its own music by itself; a recorded loop is lowered here,
- *  which sees every effect that goes through, with the same share and the same time. */
-const DUCKS: Readonly<Record<string, number>> = Object.fromEntries(
-  Object.entries(EFFECTS).flatMap(([name, effect]) => (effect.duck === undefined ? [] : [[name, effect.duck]])),
-);
-
 /** Each world is a file of its own, asked for when a round opens it. `load` fetches and decodes a recorded
- *  file; the tests give one, as they give `worlds` for the scores. */
+ *  file; the tests supply it, along with `worlds` for the scores and `player` for the recorded module. */
 export function createEngine(
   context: BaseAudioContext,
   worlds: (id: WorldId) => Piece | Promise<Piece> = loadWorld,
   load?: (file: string, signal: AbortSignal) => Promise<AudioBuffer>,
+  player: () => Promise<typeof import('./recorded-file')> = () => import('./recorded-file'),
 ): Engine {
   const engine = createSoundEngine(context, { effects: EFFECTS, held: HELD, pieces: worlds });
   const pitched = createPitchedEffects(context, engine.connectEffect);
-  const recorded = createRecorded(context);
-  let opening: AbortController | null = null;
-  let usesRecording = false;
-  let going = false;
+  const playback: RecordingState = { going: false, volume: 1 };
+  // Identifies the selected recording through both loading and playback.
+  let recording: AbortController | null = null;
   let effectsVolume = 1;
   const cancel = () => {
-    opening?.abort();
-    opening = null;
+    recording?.abort();
+    recording = null;
   };
   return {
     ...engine,
     get beat() { return engine.beat; },
-    get voices() { return engine.voices + pitched.voices + recorded.voices; },
+    get voices() { return engine.voices + pitched.voices + (playback.player?.voices ?? 0); },
     open(piece) {
       cancel();
-      recorded.close(0.4);
+      playback.player?.close(0.4);
       if (!isRecorded(piece)) {
-        usesRecording = false;
         engine.open(piece);
         return;
       }
-      usesRecording = true;
       engine.close();
-      const entry = RECORDED_LOOPS[piece];
-      const request = (opening = new AbortController());
-      void (async () => {
-        try {
-          const loop = await loadRecording(context, piece, request.signal, load);
-          if (opening !== request) return;
-          recorded.open(loop);
-          opening = null;
-          if (going) recorded.play();
-        } catch (error) {
-          if (opening !== request) return;
-          opening = null;
-          usesRecording = false;
-          console.warn('The music cannot be loaded.', error);
-          engine.open(entry.fallback);
-          if (going) engine.play();
-        }
-      })();
+      const { signal } = (recording = new AbortController());
+      void player().then(({ openRecording }) => openRecording(context, piece, signal, load, playback)).catch((error) => {
+        if (signal.aborted) return;
+        recording = null;
+        console.warn('The music cannot be loaded.', error);
+        engine.open('fanfare');
+        if (playback.going) engine.play();
+      });
     },
     prepareInstrument: pitched.prepare,
     releaseInstrument: pitched.unload,
     note: (name, pitch) => pitched.strike(name, pitch, 0, true),
     play() {
-      going = true;
+      playback.going = true;
       engine.play();
-      recorded.play();
+      playback.player?.play();
     },
     effect(name, after = 0, note, force) {
       const delay = Number.isFinite(after) ? Math.max(0, after) : 0;
@@ -118,48 +96,40 @@ export function createEngine(
           break;
         default:
           engine.effect(name, delay, note, force);
-      }
-      const duck = DUCKS[name];
-      if (usesRecording && effectsVolume > 0 && duck !== undefined) {
-        // The share the engine gives its own music on a first hit: force says how hard the thing is hit.
-        // The engine lessens a repeated duck by a heat it keeps private, which this door cannot see, so a
-        // recorded loop is lowered the same way each time. An effect not made yet is left out by the engine
-        // and still lowers the loop here; in a round the file outlasts the making of the effects.
-        const hard = force === undefined || !Number.isFinite(force) ? 1 : Math.min(1, Math.max(0, force));
-        recorded.duck(context.currentTime + delay, 1 - (1 - duck) * hard);
+          // The recording follows the same effect settings. The score engine handles its own ducking.
+          if (recording && effectsVolume > 0) playback.player?.duck(context.currentTime + delay, EFFECTS[name]?.duck, force);
       }
     },
     pause(cut) {
-      going = false;
+      playback.going = false;
       pitched.stop(cut);
-      recorded.pause(cut);
+      playback.player?.pause(cut);
       engine.pause(cut);
     },
     close() {
-      going = false;
+      playback.going = false;
       cancel();
-      usesRecording = false;
       pitched.stop();
-      recorded.close();
+      playback.player?.close();
       engine.close();
     },
     end(result) {
-      going = false;
-      cancel();
+      playback.going = false;
       pitched.stop();
-      if (usesRecording) {
-        usesRecording = false;
+      if (recording) {
+        cancel();
         engine.close();
-        const after = recorded.end();
+        const after = playback.player?.end() ?? 0;
         engine.effect(result === 'won' ? 'win' : 'end', after);
       } else {
-        engine.end(FIGURE_OF[result]);
+        engine.end(result === 'won' || result === 'lost' ? result : 'done');
       }
     },
     setVolumes(music, effects) {
+      playback.volume = music;
       effectsVolume = effects;
       pitched.setMuted(effects <= 0);
-      recorded.setVolume(music);
+      playback.player?.setVolume(music);
       engine.setVolumes(music, effects);
     },
   };

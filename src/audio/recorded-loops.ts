@@ -4,10 +4,6 @@
 export const FINGERPRINT_STRIDE = 16;
 export const LOOP_ROLL = 4096;
 
-export type RecordedId = keyof typeof RECORDED_LOOPS;
-
-export const isRecorded = (id: string): id is RecordedId => Object.hasOwn(RECORDED_LOOPS, id);
-
 export const RECORDED_LOOPS = {
   'ile-au-tresor': { file: 'music/ile-au-tresor.mp3', master: 'treasure-island-v2.wav', loopStart: 5201, loopEnd: 1517201, samples: 1521792, rate: 44100, lufs: -14.4, gain: 0.4316, integrity: 'sha256-tdpSVkcVbBVWAzugcHBPtzE8QeX8kIQ4EhPCS1kEIb8=', fallback: 'fanfare', fingerprint: [
       2015, -9273, -8904, -9596, -2307, 16942, 11427, 4715, -2627, 6485, -1244, -9320, 3634, 3003, 1217, -14503,

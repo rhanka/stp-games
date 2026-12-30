@@ -3,7 +3,7 @@ import { type Language, LANGUAGES } from '../core/i18n.ts';
 import { shareOf, sharesFor } from '../core/shares.ts';
 import { servedPath } from '../voice/hop.ts';
 import type { Pack } from './pack.ts';
-import { type Bundle, checkBudgets, checkRecordedMusic, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
+import { type Bundle, checkBudgets, checkRecordedMusic, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findInstrumentSamples, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRecordedPlayer, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
 export interface FileSystem {
@@ -76,17 +76,18 @@ export async function writePacks(
  * The files that only large games and parts need are listed apart: the worker keeps them only for what the player has downloaded.
  * `later` names the files that the page asks for by itself: they come with the version, even those that a large game or a part shares.
  */
-export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = [], later: readonly string[] = []): Promise<string | undefined> {
+export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = [], later: readonly string[] = [], recordedPlayer: readonly string[] = []): Promise<string | undefined> {
   const small = new Set([...later.map(inPage), ...packs.flatMap(({ large, part, files }) => (large || part ? [] : files.map(([path]) => path)))]);
   const large = packs.filter((pack) => pack.large || pack.part).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
   const published = await listFiles(fs, directory);
   const paths = published.filter((path) => isStored(path) && !isRecording(path) && !apart.has(inPage(path)));
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
-  const pairsOf = async (names: string[]) => JSON.stringify(await Promise.all(names.map(async (path) =>
-    [path === 'index.html' ? './' : inPage(path), await integrityOf(await fs.readFile(`${directory}/${path}`))])), null, 2);
-  const list = await pairsOf(paths.filter((path) => !DRAWN.test(path)));
-  const boxes = await pairsOf(paths.filter((path) => DRAWN.test(path)));
+  const pairsOf = (names: readonly string[]) => Promise.all(names.map(async (path) =>
+    [path === 'index.html' ? './' : inPage(path), await integrityOf(await fs.readFile(`${directory}/${path}`))] as const));
+  const stored = await pairsOf(paths.filter((path) => !DRAWN.test(path)));
+  const list = JSON.stringify(stored, null, 2);
+  const boxes = JSON.stringify(await pairsOf(paths.filter((path) => DRAWN.test(path))), null, 2);
   // Without a kept marker the worker won't install these files. The manifest still lets
   // its existing cleanup preserve the copies that the page puts in the games cache.
   const music = published.filter(isMusicLoop);
@@ -96,9 +97,12 @@ export async function writeServiceWorker(fs: FileSystem, template: string, direc
     return [path, await integrityOf(data), data.length] as const;
   }));
   for (const [path, , bytes] of musicFiles) musicSizes.set(path, bytes);
+  // The player comes with the app like the score worlds. Keep it with the loops in the pinball manifest too.
+  const playerPaths = new Set(recordedPlayer.map(inPage));
+  const playerFiles = stored.filter(([path]) => playerPaths.has(path));
   const games = JSON.stringify(Object.fromEntries([
     ...large,
-    ...(musicFiles.length ? [['flipper/recorded-loops', musicFiles.map(([path, hash]) => [inPage(path), hash])]] : []),
+    ...(musicFiles.length ? [['flipper/recorded-loops', [...playerFiles, ...musicFiles.map(([path, hash]) => [inPage(path), hash])]]] : []),
   ]), null, 2);
   // Voice recordings affect updates without appearing in the worker's file lists.
   const recordings: [string, string][] = [];
@@ -138,6 +142,7 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const scene = findScene(bundle as unknown as Bundle);
         const later = findLater(bundle as unknown as Bundle, files);
         const rest = findRest(bundle as unknown as Bundle);
+        const recordedPlayer = findRecordedPlayer(bundle as unknown as Bundle);
         const stories = findStories(bundle as unknown as Bundle);
         const languages = new Map([...stories, ...findWords(bundle as unknown as Bundle, files.keys())]);
         const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, stories, later, rest);
@@ -145,9 +150,9 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
         logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), languages, findPainter(bundle as unknown as Bundle), rest,
-          { showcase: findShowcase(bundle as unknown as Bundle), cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle), parents: findParents(bundle as unknown as Bundle) })}`);
+          { recordedPlayer, instrumentSamples: findInstrumentSamples(bundle as unknown as Bundle), showcase: findShowcase(bundle as unknown as Bundle), cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle), parents: findParents(bundle as unknown as Bundle) })}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
-        const musicReport = await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)]);
+        const musicReport = await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)], recordedPlayer);
         if (musicReport) logger.info(musicReport);
       },
     },

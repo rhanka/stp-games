@@ -12,6 +12,7 @@
  * number serves all five; each is still measured. The test context follows the Web Audio specification with a
  * simpler detector, so its levels are close to those of a browser, not equal: no ear, no browser here.
  */
+import type { RecordedId } from './recorded-ids';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +20,7 @@ import { expect, it, vi } from 'vitest';
 import { CEILING, createTestAudio, measure, type TestContext } from '@sentropic/sound/testing';
 import { createEngine } from './door';
 import { createRecorded } from './recorded';
-import { RECORDED_LOOPS, type RecordedId } from './recorded-loops';
+import { RECORDED_LOOPS } from './recorded-loops';
 import { LEVELS } from '../shell/sound/sound';
 import { scoreOf } from './worlds/testing';
 

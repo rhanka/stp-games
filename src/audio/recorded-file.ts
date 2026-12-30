@@ -1,7 +1,26 @@
-import type { RecordedLoop } from './recorded';
-import { FINGERPRINT_STRIDE, LOOP_ROLL, RECORDED_LOOPS, type RecordedId } from './recorded-loops';
+import { createRecorded, type RecordedLoop, type RecordedMusic } from './recorded';
+import type { RecordedId } from './recorded-ids';
+import { FINGERPRINT_STRIDE, LOOP_ROLL, RECORDED_LOOPS } from './recorded-loops';
 
 type Decode = (file: string, signal: AbortSignal) => Promise<AudioBuffer>;
+
+export interface RecordingState {
+  going: boolean;
+  volume: number;
+  player?: RecordedMusic;
+}
+
+export async function openRecording(
+  context: BaseAudioContext, id: RecordedId, signal: AbortSignal, load: Decode | undefined, state: RecordingState,
+): Promise<void> {
+  signal.throwIfAborted();
+  const loop = await loadRecording(context, id, signal, load);
+  signal.throwIfAborted();
+  const player = state.player ??= createRecorded(context);
+  player.setVolume(state.volume);
+  player.open(loop);
+  if (state.going) player.play();
+}
 
 /** Find the master start in a short decode window, independently of decoder padding and output rate. */
 function locate(buffer: AudioBuffer, entry: (typeof RECORDED_LOOPS)[RecordedId]): RecordedLoop {

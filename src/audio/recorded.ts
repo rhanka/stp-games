@@ -54,7 +54,7 @@ export interface RecordedMusic {
   /** The music volume, from 0 to 1, independent of the calibration gain of each piece. */
   setVolume(volume: number): void;
   /** Lowers the music for a moment, as the package's mixer does under an effect that ducks. */
-  duck(at: number, share: number): void;
+  duck(at: number, share?: number, force?: number): void;
   /** True while a source plays or waits to play. */
   readonly playing: boolean;
   /** Sources scheduled, playing or fading out. */
@@ -244,8 +244,12 @@ export function createRecorded(context: BaseAudioContext, destination: AudioNode
       if (running) param.setTargetAtTime(level, now, SMOOTH);
       else param.setValueAtTime(level, now);
     },
-    duck(at, share) {
+    duck(at, share = 1, force = 1) {
       if (!chain || !active || !Number.isFinite(at) || !Number.isFinite(share) || share >= 1) return;
+      // Match the score mixer's first hit. Its attenuation of repeated hits is private to the engine.
+      const hard = Number.isFinite(force) ? Math.min(1, Math.max(0, force)) : 1;
+      if (hard === 0) return;
+      if (hard < 1) share = 1 - (1 - share) * hard;
       const now = context.currentTime;
       const param = chain.duck.gain;
       while (futureDucks.length && futureDucks[0].at < now) {
