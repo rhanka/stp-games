@@ -1,6 +1,7 @@
 import type { Kart } from '../../games/degringolade/state';
 import { placeAt, type Track } from '../../games/degringolade/track';
 import { GRAND_PLAYER } from './grandRace';
+import { OPERA_VIEW_TARGET } from './opera';
 
 export const CHASE_BACK = 6.8;
 export const CHASE_UP = 2.5;
@@ -8,6 +9,34 @@ export const KART_OPACITY_FLOOR = 0.28;
 const FADE_TIME = 0.2;
 const MIN_HORIZONTAL_FOV = 39 * Math.PI / 180;
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
+const smooth = (t: number) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+
+// Capucines opens across the square. Auber opens again on the way to Halévy.
+// Turn the chase camera through those openings while the IGN blocks stay put.
+export function garnierView(station: number, chase: GrandChase, pitch: number, fov: number) {
+  const square = station < 600;
+  const amount = square ? smooth((station - 317) / 25) * smooth((489 - station) / 26)
+    : smooth((station - 748) / 29) * smooth((946 - station) / 27);
+  if (amount === 0) return { x: chase.x, z: chase.z, yaw: chase.yaw, pitch, fov };
+  const [targetX, , targetZ] = OPERA_VIEW_TARGET;
+  const { x, z } = chase.player;
+  // Hold the wider view across the mouth of Capucines as the kart crosses it.
+  const dollyX = square ? 23 + (x - 23) * 0.48 : x;
+  const aimed = Math.atan2(dollyX - targetX, z - targetZ);
+  const back = square ? 8.3 : 10;
+  const camX = dollyX + Math.sin(aimed) * back;
+  const camZ = z + Math.cos(aimed) * back;
+  const yaw = chase.yaw + Math.atan2(Math.sin(aimed - chase.yaw), Math.cos(aimed - chase.yaw)) * amount;
+  return {
+    x: chase.x + (camX - chase.x) * amount,
+    z: chase.z + (camZ - chase.z) * amount,
+    yaw, pitch: pitch * (1 - amount) - (square ? 2 : 7) * amount,
+    fov: fov + (square ? 10 : 29) * amount,
+  };
+}
 
 export function raceVerticalFov(vertical: number, aspect: number) {
   return Math.max(vertical, 2 * Math.atan(Math.tan(MIN_HORIZONTAL_FOV / 2) / aspect));

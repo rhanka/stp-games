@@ -10,7 +10,7 @@ import { placeAt, type Place } from '../../games/degringolade/track';
 import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import { barrierPanels } from './grandBarriers';
-import { CHASE_BACK, CHASE_UP, GrandChase, raceVerticalFov } from './grandChase';
+import { CHASE_BACK, CHASE_UP, GrandChase, garnierView, raceVerticalFov } from './grandChase';
 import { GrandContacts, contactSound } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
 import { drawGrid, drawPilotKart } from './grandKarts';
@@ -164,6 +164,10 @@ async function start(gl: WebGL2RenderingContext) {
     camera.x = raceChase.x;
     camera.z = raceChase.z;
     camera.pitch = 6 * radians;
+  };
+  const raceView = () => {
+    const view = garnierView(trial.racingStation(race!.karts[player].s), raceChase, replayPitch, replayFov);
+    return { ...view, yaw: view.yaw + replayPan * radians };
   };
   const startRace = (seed = 1, replay = false) => {
     difficulty = grandLevel(raceLevel.value);
@@ -374,11 +378,13 @@ async function start(gl: WebGL2RenderingContext) {
     const name = themeSelect.value as Look;
     const theme = LOOKS[name], look = looks[name];
     const aspect = width / height;
-    const fov = race ? raceVerticalFov(replayFov * radians, aspect) : (chase?.fov ?? (driving ? 62 : 54)) * radians;
-    const yaw = camera.yaw + (race ? replayPan * radians : 0);
+    const view = race && raceView();
+    const fov = view ? raceVerticalFov(view.fov * radians, aspect) : (chase?.fov ?? (driving ? 62 : 54)) * radians;
+    const yaw = view ? view.yaw : camera.yaw;
+    const eyeX = view ? view.x : camera.x, eyeZ = view ? view.z : camera.z;
     perspective(eye.projection, fov, aspect, 0.14, 560);
-    orbit(eye.view, camera.x, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
-      camera.z, yaw, race ? replayPitch * radians : camera.pitch, 0);
+    orbit(eye.view, eyeX, race ? racePosition.y + CHASE_UP : chase ? chase.ground + CHASE_UP : driving ? 1.18 : 1.7,
+      eyeZ, yaw, view ? view.pitch * radians : camera.pitch, 0);
     stream = race ? raceStream : streetStream;
     if (race) placeAt(aheadPosition, trial.track, race.karts[player].s + STREET_LOOKAHEAD);
     const wasReady = ready;
@@ -404,7 +410,7 @@ async function start(gl: WebGL2RenderingContext) {
       }
       // The ground box and backdrop are already accounted for by the streamer.
       const { triangles, drawCalls } = scene.stats();
-      const view = stream.update({ x: camera.x, z: camera.z, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
+      const view = stream.update({ x: eyeX, z: eyeZ, lookX: -Math.sin(yaw), lookZ: -Math.cos(yaw),
         wide: Math.tan(fov / 2) * aspect }, quality(), theme,
         { triangles: triangles - 12, drawCalls: drawCalls - 1 }, race ? [racePosition.x, racePosition.z] : chase?.point,
         race ? [aheadPosition.x, aheadPosition.z] : chase?.ahead);
@@ -480,7 +486,7 @@ async function start(gl: WebGL2RenderingContext) {
   Object.assign(window, { cityTiles: { jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     raceState: () => race && { time: race.time, player, station: trial.racingStation(race.karts[player].s),
       veils: [...raceChase.veils],
-      eye: { x: camera.x, z: camera.z, yaw: camera.yaw + replayPan * radians },
+      eye: raceView(),
       karts: race.karts.map(({ s, d, vs, curve, finish }) => ({ s, d, vs, curve, finish })) },
     advanceReplay: recording ? (ticks: number, draw = true) => {
       tickRace(ticks);

@@ -19,7 +19,8 @@ const fps = 12, seconds = 40, ticks = 60 / fps;
 const deadline = performance.now() + 153_000;
 const scenes = [
   ['start-grid', 34], ['boulevard-des-italiens', 228], ['scribe-bend', 565],
-  ['auber-garnier', 736], ['boulevard-haussmann', 1200], ['richelieu-drouot', 1548],
+  ['auber-garnier', 824], ['boulevard-haussmann', 1200], ['richelieu-drouot', 1548],
+  ['capucines-garnier', 419],
 ];
 const query = (look, quality) => '?race=1&record=1&seed=' + seed + '&quality=' + quality +
   (look === 'night' ? '&look=cyberpunk&level=night' : '&look=day&level=normal');

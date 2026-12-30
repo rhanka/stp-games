@@ -13,6 +13,7 @@ const cos = 0.965, sin = 0.262;
 const up: V = [0, 1, 0];
 const forward: V = [sin, 0, cos];
 const point = (x: number, y: number, z: number): V => [origin[0] + cos * x + sin * z, y, origin[1] - sin * x + cos * z];
+export const OPERA_VIEW_TARGET = point(3, 16, 12);
 
 export function operaFront(m: Mason, theme: Theme, height: number) {
   const stone = theme.night ? hex(0x827493) : hex(0xd5c4a6);
@@ -87,7 +88,14 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
     box(shadow, x, 4.38, 12.42, 3.1, 4.55, 0.37);
     face(dark, x - 1.14, x + 1.14, 2.2, 6.35, 12.62);
     m.use('brass', theme.night ? 0.55 : 0.06, LANDMARK_SEED);
-    m.turn(gold, point(x, 22.10, 10.84), [[1.75, 0], [1.25, 1.1], [1.47, 2.15], [0.62, 3.4], [0, 4.75]], 8);
+    box(dim(gold, 0.72), x, 23.02, 11.08, 4.05, 0.48, 2.04);
+    m.turn(gold, point(x, 23.20, 11.02), [[1.02, 0], [0.74, 0.85], [0.48, 1.7], [0.57, 2.25], [0.32, 2.88], [0, 3.26]], 8);
+    for (const side of [-1, 1]) {
+      const wing = (u: number, y: number, d = 11.03) => point(x + u * side, y, d);
+      m.face(gold, forward, wing(0.28, 24.15), wing(2.38, 25.72), wing(1.92, 24.57), wing(0.83, 23.63));
+      m.face(dim(gold, 0.81), forward, wing(0.28, 24.15), wing(1.92, 24.57), wing(1.29, 23.79));
+      m.turn(gold, wing(1.45, 23.17, 11.13), [[0.47, 0], [0.36, 0.45], [0.29, 0.99], [0.21, 1.33], [0, 1.55]], 6);
+    }
   }
 
   masonry();
