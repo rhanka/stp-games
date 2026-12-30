@@ -4,7 +4,6 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
 import { withPilot, work } from './city-tiles-browser.mjs';
 
-const { MAX_CALLS, VIEWS } = (await runnerImport('src/cities/tiles/stream.ts', { configFile: false })).module;
 const output = work + '/paris-drive-3';
 const viewport = { width: 1280, height: 720 };
 const fps = 20, seconds = 12, seed = 7;
@@ -29,7 +28,7 @@ const shots = [
 ];
 const pairStations = [55, 155, 255, 384, 470, 565, 650, 739, 801, 877, 970, 1050, 1170, 1290, 1385, 1455, 1525, 1565, 1600, 1700];
 const { module: grid } = await runnerImport('src/cities/tiles/grid.ts', { configFile: false });
-const { module: { pilotAddresses, VIEWS } } = await runnerImport('src/cities/tiles/stream.ts', { configFile: false });
+const { module: { MAX_CALLS, pilotAddresses, VIEWS } } = await runnerImport('src/cities/tiles/stream.ts', { configFile: false });
 const { module: { worldBounds } } = await runnerImport('src/cities/tiles/tile.ts', { configFile: false });
 const ground = [...pilotAddresses, ...grid.DROUOT_NEIGHBOURS].map(worldBounds);
 

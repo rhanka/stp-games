@@ -186,7 +186,7 @@ export function drawLanterns(m: Mason, tile: Tile, theme: Theme, detail: Detail,
 
 /** Infer a planting row only where the recorded carriageway leaves a wide pavement. */
 export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
-  const bounds = expand(worldBounds(tile.xyz), -2.7);
+  const bounds = worldBounds(tile.xyz);
   const roads = segments.filter(({ path }) => !path);
   const footprint = tile.buildings.map(({ rings }) => rings[0].map((p) => toWorld(tile, p)));
   const crossings = tile.crossings.map(([p]) => toWorld(tile, p));
@@ -194,15 +194,17 @@ export function drawStreetTrees(m: Mason, tile: Tile, theme: Theme, detail: Deta
   for (const segment of roads) {
     if (!detail && !segment.lap) continue;
     const { a, b, width, from, length, whole, name } = segment;
-    const boulevard = name?.startsWith('Boulevard ');
+    const boulevard = name?.startsWith('Boulevard ') || segment.lap;
     const avenue = name?.startsWith('Avenue ') && name !== "Avenue de l'Opéra"; // Keep the historic view corridor open.
-    if ((!avenue && !boulevard) || pavementWidth(width) < 3.8 || whole < 29) continue;
+    if ((!avenue && !boulevard) || pavementWidth(width) < 3.7 || whole < 22) continue;
     const way = toward(a, b);
     for (const side of [-1, 1]) {
-      const stagger = side < 0 ? 0 : 8;
-      for (let d = Math.ceil((Math.max(from + 2, 8) - stagger) / 17) * 17 + stagger;
-        d < Math.min(whole - 8, from + length - 2); d += 17) {
+      const stagger = side < 0 ? 0 : 6;
+      for (let d = Math.ceil((Math.max(from, 6) - stagger) / 13) * 13 + stagger;
+        d < Math.min(whole - 6, from + length); d += 13) {
         const p = offset(offset(a, way, d - from), [way[1], -way[0]], (width / 2 + 1.55) * side);
+        // Leave the central sightline across Place de l'Opéra open.
+        if (p[0] > -10 && p[0] < 34 && p[1] > -358 && p[1] < -298) continue;
         if (!contains(p, bounds) || crossings.some((q) => distance(p, q) < 5) || trees.some((q) => distance(p, q) < 7)) continue;
         if (roads.some((other) => other !== segment && segmentDistance(p, other.a, other.b) < other.width / 2 + 1.2)) continue;
         if (footprint.some((ring) => inRing(p, ring) || ring.some((q, i) => segmentDistance(p, q, ring[(i + 1) % ring.length]) < 2.85))) continue;

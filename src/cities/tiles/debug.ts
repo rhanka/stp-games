@@ -10,6 +10,7 @@ import { placeAt, type Place } from '../../games/degringolade/track';
 import { hex, Mason } from '../mason';
 import rawAudit from '../../../debug/city-data/route-audit.json?raw';
 import { barrierPanels } from './grandBarriers';
+import { drawGrandSpectators, grandSpectators } from './grandSpectators';
 import { CHASE_BACK, CHASE_UP, GrandChase, garnierView, raceVerticalFov } from './grandChase';
 import { GrandContacts, contactSound } from './grandContacts';
 import { loopPosition, type Alignment } from './grandLoop';
@@ -137,6 +138,8 @@ async function start(gl: WebGL2RenderingContext) {
   const grandLine = grandRoute && grandModel(grandRoute);
   const trial = installGrandRace(raceData.metres);
   const roadFeatures = grandRoadFeatures(trial.track, raceData.metres);
+  const spectators = Object.fromEntries(Object.entries(LOOKS).map(([name, theme]) =>
+    [name, grandSpectators(trial.track, raceData.metres, raceData.closures, theme)]));
   const spins = new Array<number>(8).fill(0);
   let race: Race | undefined;
   let difficulty = grandLevel(query.get('level'));
@@ -397,6 +400,12 @@ async function start(gl: WebGL2RenderingContext) {
       if (grand.checked && grandRoute && grandLine) s.still(grandRoute.id, () => grandLine.model, () => {}, grandLine.model);
       if (race) {
         s.still('grand-road-features', () => roadFeatures, () => {}, roadFeatures);
+        const crowd = spectators[name];
+        if (Math.hypot(eyeX - crowd.x, eyeZ - crowd.z) < 137) {
+          s.still('grid-fences', () => crowd.grid, () => {}, crowd.grid);
+        }
+        drawGrandSpectators(scene, crowd, [eyeX, eyeZ], [-Math.sin(yaw), -Math.cos(yaw)],
+          quality() === 'low' ? 66 : 105, theme);
         drawGrandPickups(scene, trial.track, race, race.karts[player].s);
         drawGrid(scene, trial.track, race.karts, spins, raceChase.veils, soloPose ? player : undefined);
         contacts.draw(s, race.time);

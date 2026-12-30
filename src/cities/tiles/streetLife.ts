@@ -94,10 +94,10 @@ function parkedCar(m: Mason, p: Point, way: Point, seed: number, theme: Theme) {
   }
 }
 
-type Fixture = 'bollard' | 'bench' | 'column' | 'person' | 'terrace' | 'kiosk';
+type Fixture = 'bollard' | 'bench' | 'column' | 'people' | 'terrace' | 'kiosk' | 'bicycle';
 const SIZE: Record<Fixture, readonly [radius: number, setback: number]> = {
-  bollard: [0.32, 0.53], bench: [1.02, 1.56], person: [0.32, 1.45], column: [0.77, 1.53],
-  terrace: [1.26, 2.68], kiosk: [1.13, 2.87],
+  bollard: [0.32, 0.53], bench: [1.02, 1.56], people: [0.93, 2.58], column: [0.77, 1.53],
+  terrace: [1.26, 3.02], kiosk: [1.13, 2.87], bicycle: [0.91, 2.29],
 };
 
 function fixture(m: Mason, kind: Fixture, p: Point, way: Point, seed: number, theme: Theme, detail: Detail) {
@@ -173,13 +173,40 @@ function fixture(m: Mason, kind: Fixture, p: Point, way: Point, seed: number, th
       }
       break;
     }
-    case 'person': {
-      const coat = pick(theme.crowd.paints, chance(seed, 3));
-      const skin = pick(paints(0xbb8668, 0x815d49, 0xd5ad96), chance(seed, 75));
-      m.turn(dim(coat, 0.5), at(offset(p, way, -0.12), PAVEMENT), [[0.086, 0], [0.091, 0.73]], 4);
-      m.turn(dim(coat, 0.5), at(offset(p, way, 0.12), PAVEMENT), [[0.086, 0], [0.091, 0.73]], 4);
-      m.turn(coat, base, [[0.20, 0.66], [0.25, 1.24], [0.16, 1.37]], 5);
-      m.turn(skin, base, [[0.11, 1.35], [0.135, 1.51], [0.095, 1.65], [0, 1.67]], 6);
+    case 'people': {
+      const across: Point = [way[1], -way[0]];
+      const group = detail === 2 || chance(seed, 13) < 0.45 ? [-0.65, 0, 0.61] : [-0.30, 0.34];
+      for (const [i, d] of group.entries()) {
+        const foot = at(offset(offset(p, way, d), across, chance(seed, i, 21) * 0.44 - 0.22), PAVEMENT);
+        const coat = pick(theme.crowd.paints, chance(seed, i, 3));
+        const skin = pick(paints(0xbb8668, 0x815d49, 0xd5ad96), chance(seed, i, 75));
+        const stature = 0.84 + 0.18 * chance(seed, i, 11);
+        const profile = (rows: [number, number][]) => rows.map(([r, h]) => [r, h * stature] as const);
+        m.turn(dim(coat, 0.50), foot, profile([[0.135, 0], [0.15, 0.73]]), 4);
+        m.turn(coat, foot, profile([[0.18, 0.65], [0.24, 1.22], [0.14, 1.37]]), 4);
+        m.turn(skin, foot, profile([[0.108, 1.34], [0.13, 1.51], [0, 1.70]]), 5);
+      }
+      break;
+    }
+    case 'bicycle': {
+      const point = (x: number, y: number): V => at(offset(p, way, x), PAVEMENT + y);
+      const frame = pick(theme.shops.stripes, chance(seed, 11));
+      const rim = hex(0x35363a);
+      for (const hub of [-0.56, 0.56]) {
+        const ring = (i: number, radius: number) => point(hub + radius * Math.cos(i * Math.PI / 4),
+          0.35 + radius * Math.sin(i * Math.PI / 4));
+        const normal: V = [way[1], 0, -way[0]];
+        for (let i = 0; i < 8; i++) for (const side of [-1, 1]) {
+          m.face(rim, [normal[0] * side, 0, normal[2] * side], ring(i, 0.34), ring(i + 1, 0.34),
+            ring(i + 1, 0.30), ring(i, 0.30));
+        }
+      }
+      for (const [a, b, c, d] of [[-0.56, 0.35, 0, 0.42], [-0.56, 0.35, -0.19, 0.85], [-0.19, 0.85, 0, 0.42],
+        [-0.19, 0.85, 0.35, 0.86], [0, 0.42, 0.35, 0.86], [0.56, 0.35, 0.32, 0.99]]) {
+        m.bar(frame, point(a, b), point(c, d), 0.034);
+      }
+      box(iron, -0.21, 0.90, 0.135, 0.04, 0.20);
+      box(iron, 0.36, 0.99, 0.39, 0.035, 0.04);
       break;
     }
   }
@@ -214,12 +241,12 @@ export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detai
     if (length < 11 || width < 4.5) continue;
     const way = toward(a, b), across: Point = [way[1], -way[0]];
     for (const side of [-1, 1]) {
-      const step = side < 0 ? 14 : 18;
+      const step = street.lap ? 9 : 16;
       for (let d = Math.ceil(Math.max(from + 3, 7) / step) * step; d < Math.min(from + length - 3, whole - 7); d += step) {
-        if (m.triangles - start >= (detail === 2 ? 2050 : 660)) return;
+        if (m.triangles - start >= (detail === 2 ? 3950 : 2250)) return;
         const axis = offset(a, way, d - from);
         const seed = Math.round(axis[0]) * 143 + Math.round(axis[1]) * 37 + side;
-        const park = theme.year !== 1900 && parkingFits(street, side) && chance(seed, 3) < 0.68;
+        const park = detail === 2 && theme.year !== 1900 && parkingFits(street, side) && chance(seed, 3) < 0.45;
         if (park) {
           const p = offset(axis, across, side * (width / 2 - PARKING + CAR_WIDTH / 2));
           const half = CAR_LENGTH / 2 + 0.13;
@@ -235,8 +262,8 @@ export function drawStreetLife(m: Mason, tile: Tile, theme: Theme, detail: Detai
         }
         const wide = street.lap && pavementWidth(width) >= 4.2;
         const kind = pick<Fixture>(wide
-          ? ['person', 'terrace', 'column', 'terrace', 'person', 'kiosk', 'bench']
-          : ['person', 'bollard', 'bench'], chance(seed, 19));
+          ? ['people', 'terrace', 'column', 'bicycle', 'people', 'kiosk', 'bench', 'terrace']
+          : ['people', 'bollard', 'bench', 'bicycle'], chance(seed, 19));
         const [radius, setback] = SIZE[kind];
         const p = offset(offset(axis, way, 2.1), across, (width / 2 + setback) * side);
         if (visible(p, radius) && clear(p, radius + (kind === 'bench' || kind === 'column' ? 0.65 : 0.23)) &&
