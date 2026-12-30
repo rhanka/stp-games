@@ -1,4 +1,4 @@
-import { BoatModel, cloth, dark, ivory, metal, varnish, wood, type Station } from './boat-model';
+import { BoatModel, cloth, dark, ivory, metal, varnish, window, wood, type Station } from './boat-model';
 import type { Vec3 } from '../../gl3d/types';
 import { PLAISANCE, type Vessel } from './boat-looks';
 
@@ -90,8 +90,47 @@ function sailingDinghy() {
   return b;
 }
 
+const punt: readonly Station[] = [
+  [-0.90,0.26,0.20,0.19,-0.05,1], [-0.67,0.29,0.23,0.174,-0.056,1],
+  [-0.50,0.31,0.25,0.16,-0.06,1], [0,0.32,0.26,0.15,-0.06,1],
+  [0.50,0.31,0.25,0.16,-0.06,1], [0.73,0.28,0.22,0.181,-0.05,1], [0.90,0.24,0.18,0.20,-0.04,1],
+];
+function harbourPunt() {
+  const b = new BoatModel('punt', punt, wood);
+  for (const x of [-0.44,-0.23,0.04,0.28]) b.box(wood,x,0.047,0,0.192,0.016,0.377);
+  for (const x of [-0.65,0.54]) thwart(b,x,0.146);
+  paddle(b,-1,0.087);
+  b.box(dark,0.34,0.096,0.112,0.13,0.09,0.132);
+  b.box(metal,0.34,0.146,0.112,0.10,0.012,0.105);
+  b.spar(metal,[0.81,0.197,-0.052],[0.81,0.197,0.052],0.034,true);
+  return b;
+}
+
+const launch: readonly Station[] = [
+  [-0.90,0.21,0.17,0.21,-0.06,0.5], [-0.72,0.29,0.23,0.206,-0.086,0.5],
+  [-0.55,0.33,0.28,0.20,-0.10,0.5], [0,0.35,0.30,0.21,-0.11,0.3],
+  [0.52,0.27,0.20,0.24,-0.09,0], [0.78,0.135,0.084,0.258,-0.06,0], [0.91,0.01,0.01,0.27,-0.04,0],
+];
+function motorLaunch() {
+  const b = new BoatModel('launch', launch);
+  b.foredeck(0.185,wood,5);
+  b.deck(-0.90,-0.68,0.94,s => s[3]+0.005,wood);
+  b.box(varnish,-0.56,0.144,0,0.164,0.09,0.48);
+  b.box(wood,-0.53,0.199,0,0.156,0.028,0.44);
+  b.box(varnish,-0.115,0.159,0,0.343,0.18,0.255);
+  b.box(wood,-0.115,0.258,0,0.332,0.025,0.242);
+  const base = [[0.18,0.231,-0.251],[0.25,0.232,-0.132],[0.25,0.232,0.132],[0.18,0.231,0.251]] as const;
+  const top = [[0.096,0.31,-0.24],[0.151,0.364,-0.125],[0.151,0.364,0.125],[0.096,0.31,0.24]] as const;
+  b.rig(window,[base,top]);
+  for (let i = 0; i < top.length; i++) b.spar(metal,base[i],top[i],0.014);
+  for (let i = 1; i < top.length; i++) b.spar(metal,top[i-1],top[i],0.014);
+  b.spar(metal,[-0.826,0.216,0],[-0.877,0.377,0.05],0.022);
+  b.rig(ivory,[[[-0.862,0.333,0.034],[-0.928,0.312,0.107]],[[-0.876,0.378,0.051],[-0.936,0.358,0.108]]]);
+  return b;
+}
+
 const models = {
-  hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy,
+  hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy, punt: harbourPunt, launch: motorLaunch,
 } satisfies Partial<Record<Vessel, () => BoatModel>>;
 const cache = new Map<Vessel, BoatModel>();
 
