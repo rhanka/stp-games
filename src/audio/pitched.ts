@@ -1,3 +1,4 @@
+// Apache-2.0 for the code. CC BY-NC 4.0 for the sound-defining data. See SPLIT.md.
 import { INSTRUMENTS } from '@sentropic/sound/instruments';
 import { frequencyOf } from '@sentropic/sound/notes';
 import { RATE } from '@sentropic/sound/synthesis';

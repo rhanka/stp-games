@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { createRecorded, type RecordedLoop, type RecordedMusic } from './recorded';
 import type { RecordedId } from './recorded-ids';
 import { FINGERPRINT_STRIDE, LOOP_ROLL, RECORDED_LOOPS } from './recorded-loops';

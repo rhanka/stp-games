@@ -1,8 +1,9 @@
 {
   "name": "stp-games",
   "version": "0.2.194",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
-  "description": "Free, ad-free, open-source family games",
+  "description": "Free, ad-free family games on an open-source engine",
   "type": "module",
   "engines": {
     "node": ">=22.12"

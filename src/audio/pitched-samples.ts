@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** The sample downloads of pitched effects. The synthesized voices are ready before this is loaded. */
 import type { PitchedEffect } from '../core/contract';
 

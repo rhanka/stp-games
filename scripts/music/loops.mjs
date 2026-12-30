@@ -1,3 +1,4 @@
+// Apache-2.0 for the code. CC BY-NC 4.0 for the per-piece loop and gain data. See SPLIT.md.
 // Makes the recorded loops of the pinball tables: public/music/<id>.mp3 and src/audio/recorded-loops.ts.
 //
 // Usage: node scripts/music/loops.mjs [opus dir]
@@ -141,7 +142,8 @@ for (const [id, score, fallback] of PIECES) {
   rows.push(`  '${id}': { file: 'music/${id}.mp3', master: '${score}.wav', loopStart: ${loopStart}, loopEnd: ${loopEnd}, samples: ${total}, rate: ${SR}, lufs: ${lufs}, gain: ${gain}, integrity: '${integrity}', fallback: '${fallback}', fingerprint: [\n      ${signature},\n    ] },`);
 }
 
-const data = `// Made by scripts/music/loops.mjs from the masters of the compose pipeline; do not edit by hand.
+const data = `// SPDX-License-Identifier: CC-BY-NC-4.0
+// Made by scripts/music/loops.mjs from the masters of the compose pipeline; do not edit by hand.
 // loopStart, loopEnd and samples describe the reference decode at rate. At runtime, match the
 // mono fingerprint (sampled every ${FINGERPRINT_STRIDE} master frames) and keep the measured loop duration.
 export const FINGERPRINT_STRIDE = ${FINGERPRINT_STRIDE};

@@ -1,6 +1,8 @@
 # Midnight Wake asset sources
 
-The imported cars are adaptations distributed under [Creative Commons Attribution 4.0 International](../../../public/race-cars/v3/CC-BY-4.0.txt).
+The Goblin, Selva and Vacum GT adaptations retain their upstream [CC BY 4.0 terms](../../../public/race-cars/v3/CC-BY-4.0.txt).
+
+Les adaptations de Goblin, Selva et Vacum GT conservent leurs conditions d’origine [CC BY 4.0](../../../public/race-cars/v3/CC-BY-4.0.txt).
 
 ## Prototype class
 
@@ -28,13 +30,17 @@ vacum-gt   f3f57a8ed45516a5f73edfd9eee9417b3280bc44e3aa737eaf42609802bf5286
 
 ## Road class
 
+Vinish.dev declares CC BY 4.0 for the source models of Ternik, Orvane, Cadrin GT, Sorell and Ioneve. Source not verified. The five adaptations are excluded from the three STP Games licences.
+
+Vinish.dev déclare les modèles d’origine de Ternik, Orvane, Cadrin GT, Sorell et Ioneve sous CC BY 4.0. Mention « source non vérifiée ». Les cinq adaptations sont exclues des trois licences STP Games.
+
 | Game car | Original work and credit | Changes |
 | --- | --- | --- |
-| Ternik | “Hot Hatchback” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Fired orange bodywork and revised lamp finishes. |
-| Orvane | “Sport Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Blue bodywork and a new painted front panel with two horizontal intake slots. |
-| Cadrin GT | “Grand Tourer” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Garnet bodywork and a wide single front intake. |
-| Sorell | “Executive Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Warm silver bodywork, a satin grille and subdued rear lamps. |
-| Ioneve | “Electric Fastback” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Teal bodywork, revised rear light bar and tinted glass roof. |
+| Ternik | “Hot Hatchback” by [vinish.dev](https://vinish.dev/free-3d-models/) | Fired orange bodywork and revised lamp finishes. |
+| Orvane | “Sport Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/) | Blue bodywork and a new painted front panel with two horizontal intake slots. |
+| Cadrin GT | “Grand Tourer” by [vinish.dev](https://vinish.dev/free-3d-models/) | Garnet bodywork and a wide single front intake. |
+| Sorell | “Executive Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/) | Warm silver bodywork, a satin grille and subdued rear lamps. |
+| Ioneve | “Electric Fastback” by [vinish.dev](https://vinish.dev/free-3d-models/) | Teal bodywork, revised rear light bar and tinted glass roof. |
 
 All five omit plate meshes, plate holders, source textures and display faces. The game assigns solid finishes to the bodywork, cabin and wheels, tints the glazing and uses the lamp units' geometry for their emitted light. Panel seams take their colour from the paint, and Light retains more of the bumper curvature. The [source record](../../../public/race-cars/v3/vinish-source-2026-12-27.md) includes the 27 December 2026 research excerpt, upstream links and hashes.
 
