@@ -28,7 +28,15 @@ const DAY: Theme = {
   ...TODAY,
   walls: paints(0xe7dcc4, 0xc4aa87, 0xd6ba98),
   trim: hex(0xe8ddc9),
-  mood: { ...TODAY.mood, key: { ...TODAY.mood.key, color: [2.27, 2.14, 1.98] }, bounce: [0.41, 0.39, 0.36] },
+  road: { ...TODAY.road, coat: [hex(0x57524d), 'matte'], pavement: [hex(0x847e74), 'matte'] },
+  mood: {
+    ...TODAY.mood,
+    key: { ...TODAY.mood.key, direction: [-0.57, 0.57, 0.58], color: [2.10, 1.93, 1.72] },
+    sky: [0.35, 0.41, 0.55],
+    bounce: [0.31, 0.34, 0.41],
+    haze: { color: [0.58, 0.66, 0.77], density: 0.0025, start: 50, most: 0.55, sun: [0.10, 0.07, 0.03] },
+    backdrop: { top: [0.25, 0.43, 0.65], middle: [0.60, 0.73, 0.84], bottom: [0.79, 0.82, 0.84], horizon: 0.53 },
+  },
 };
 const EARLY: Theme = {
   ...BELLE_EPOQUE,

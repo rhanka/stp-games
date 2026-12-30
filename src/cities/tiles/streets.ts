@@ -69,20 +69,24 @@ function ribbon(segments: readonly StreetSegment[], bounds: Bounds, outer: boole
 
 export const pavementWidth = (width: number) => Math.min(5.5, 1.6 + width * 0.21);
 
-const paleStone = hex(0xbab2a4);
+export const ASPHALT_SEED = 800;
+export const PAVING_SEED = 801;
+export const GUTTER_SEED = 802;
 export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, segments: readonly StreetSegment[]) {
   const bounds = worldBounds(tile.xyz);
   const [w, n, e, s] = bounds;
-  const surfaceColor = theme.night ? dim(theme.road.pavement[0], 0.82) : paleStone;
+  const surfaceColor = dim(theme.road.pavement[0], theme.night ? 0.82 : 0.94);
   const [asphalt, roadMaterial] = theme.road.coat;
   const [pavement, pavementMaterial] = theme.road.pavement;
-  const curbColor = hex(theme.night ? 0x777183 : 0xbdb8ae);
-  const gutter = dim(asphalt, theme.night ? 0.69 : 0.76);
+  const curbColor = hex(theme.night ? 0x777183 : 0xa0998c);
+  const gutter = theme.night ? dim(asphalt, 0.69) : hex(0x605c56);
+  const pave = () => m.use(pavementMaterial, 0, theme.id === 'today' ? PAVING_SEED : 0);
+  const coat = () => m.use(roadMaterial, 0, theme.id === 'today' ? ASPHALT_SEED : 0);
   const road = segments.filter((segment) => !segment.path);
   const path = segments.filter((segment) => segment.path);
   const top = (paint: Paint, y: number, a: Point, b: Point, c: Point, d: Point) =>
     m.face(paint, up, at(a, y), at(b, y), at(c, y), at(d, y));
-  m.use(pavementMaterial);
+  pave();
   top(surfaceColor, 0, [w, n], [e, n], [e, s], [w, s]);
   for (const { kind, rings } of tile.cover) {
     const world = rings.map((ring) => ring.map((p) => toWorld(tile, p)));
@@ -93,20 +97,21 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
       (_, a, b, c, d) => top(color, salt ? 0.022 : 0.014, a, b, c, d));
   }
 
-  m.use(pavementMaterial);
+  pave();
   for (const [strip] of ribbon(path, bounds, false)) flat(m, pavement, 0.037, clip(strip, bounds));
   const roads = ribbon(road, bounds, false);
   const pavements = ribbon(road, bounds, true);
   if (!detail) {
-    m.use(pavementMaterial);
+    pave();
     for (const [ring] of pavements) flat(m, pavement, ASPHALT - 0.002, clip(ring, bounds));
     // The same carriageway union, drawn over the overlapping pavement ribbons.
-    m.use(roadMaterial);
+    coat();
     for (const [ring] of roads) flat(m, asphalt, ASPHALT, clip(ring, bounds));
   } else {
     surface([roads, pavements], bounds, ([inner, outer]) => inner ? 1 : outer ? 2 : 0,
       (kind, a, b, c, d) => {
-        m.use(kind === 1 ? roadMaterial : pavementMaterial);
+        if (kind === 1) coat();
+        else pave();
         top(kind === 1 ? asphalt : pavement, kind === 1 ? ASPHALT : PAVEMENT, a, b, c, d);
       },
       (a, b, side, asphaltFace) => {
@@ -114,10 +119,12 @@ export function drawStreets(m: Mason, tile: Tile, theme: Theme, detail: Detail, 
         const normal: V = [-dz * side, 0, dx * side];
         m.use('matte');
         m.face(curbColor, normal, at(a, ASPHALT), at(b, ASPHALT), at(b, PAVEMENT), at(a, PAVEMENT));
-        if (detail === 1) return;
         const rim: Point = [dz * side, -dx * side];
-        flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.15), offset(a, rim, 0.15)], bounds));
-        if (asphaltFace) flat(m, gutter, ASPHALT + 0.001, gutterStrip(a, b, side, asphaltFace));
+        if (detail === 2) flat(m, curbColor, PAVEMENT + 0.002, clip([a, b, offset(b, rim, 0.15), offset(a, rim, 0.15)], bounds));
+        if (asphaltFace && (detail === 2 || !theme.night)) {
+          m.use('matte', 0, theme.id === 'today' ? GUTTER_SEED : 0);
+          flat(m, gutter, ASPHALT + 0.001, gutterStrip(a, b, side, asphaltFace));
+        }
       });
   }
 

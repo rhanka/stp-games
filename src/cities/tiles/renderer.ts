@@ -7,6 +7,23 @@ import { LANDMARK_SEED } from './opera';
 import { BALCONY_SEED, FACADE_STYLE_STEP, GROUND_BASE, GROUND_VARIATION, MODELED_BALCONY_SEED, STOREFRONT_SEED, STOREY_BASE, STOREY_VARIATION } from './buildings';
 import { SHOP_PAINT, SHOP_SIGN_SEED } from './shopSigns';
 import { STREET_FIXTURE_REACH, STREET_FIXTURE_SEED } from './model';
+import { ASPHALT_SEED, GUTTER_SEED } from './streets';
+
+// Used in both the fullscreen backdrop and the surfaces that dissolve into it.
+const CLOUDS = `
+  if (backTop.g > 0.26) {
+    vec2 cloud = vec2((q.x - 0.5) * canvasSize.x / canvasSize.y, q.y);
+    float veil = 0.0;
+    for (int i = 0; i < 5; i++) {
+      float shift = float(i);
+      vec2 at = (cloud - vec2(-0.66 + shift * 0.31, 0.18 + 0.055 * sin(shift * 4.1))) *
+        vec2(5.7 + shift * 0.48, 27.0 + 7.0 * sin(shift * 7.5));
+      float edge = 0.22 * sin(at.x * 5.0 + at.y * 3.5) + 0.11 * sin(at.x * 12.1 - at.y * 5.0);
+      veil = max(veil, 1.0 - smoothstep(0.18, 1.35, dot(at, at) + edge));
+    }
+    c = mix(c, vec3(0.90, 0.92, 0.91), veil * 0.38);
+  }
+`;
 
 /** Local coordinates and a per-front bay width give the base tile windows at every distance. */
 const WINDOWS = `
@@ -14,6 +31,23 @@ in float vBayPhase;
 ${SHOP_PAINT}
 float mask(float value, float low, float high, float aa) {
   return smoothstep(low - aa, low + aa, value) * (1.0 - smoothstep(high - aa, high + aa, value));
+}
+vec3 groundPaint(vec3 paint) {
+  vec2 p = vWorld.xz;
+  if (vOwn.y == ${ASPHALT_SEED}.0) {
+    float patches = texture(grain, p * 0.061).b - 0.5;
+    float fine = texture(grain, p * 0.69).g - 0.5;
+    return paint * (1.0 + 0.15 * patches + 0.12 * fine);
+  }
+  bool gutter = vOwn.y == ${GUTTER_SEED}.0;
+  vec2 blocks = p / (gutter ? vec2(0.20, 0.23) : vec2(0.72, 0.53));
+  vec2 aa = max(fwidth(blocks), vec2(0.003));
+  blocks.x += mod(floor(blocks.y), 2.0) * 0.5;
+  vec2 gap = 0.5 - abs(fract(blocks) - 0.5);
+  vec2 seam = 1.0 - smoothstep(vec2(0.012), vec2(0.023) + aa, gap);
+  float detail = 1.0 - smoothstep(0.08, 0.48, max(aa.x, aa.y));
+  float tone = fract(sin(dot(floor(blocks), vec2(21.7, 13.8))) * 138.81) - 0.5;
+  return paint * (1.0 + detail * (tone * 0.15 - max(seam.x, seam.y) * (gutter ? 0.45 : 0.21)));
 }
 vec3 zincPaint(vec3 zinc) {
   float bay = -vOwn.y - 512.0;
@@ -117,6 +151,7 @@ export class TileRenderer extends SceneRenderer {
   }
 
   protected override link(vertex: string, fragment: string) {
+    fragment = fragment.replace('  if (glow.w > 0.0) {', CLOUDS + '  if (glow.w > 0.0) {');
     if (vertex === LIT_VERTEX) {
       vertex = vertex.replace('out vec3 vWorld;', 'out float vBayPhase;\nflat out float vKartVeil;\nout vec3 vWorld;')
         .replace('bool mdl = within.w < 0.5;', 'bool mdl = within.w < 0.5;\n  vBayPhase = own.w;\n  vKartVeil = mdl ? group.w : 0.0;');
@@ -146,6 +181,7 @@ void main() {
   bool front = vOwn.y < 0.0 && !roof && !balcony && !shopSign;
   vec4 pattern = front ? facadePaint(vColor.rgb) : vec4(vColor.rgb, 0.0);
   vec3 base = roof ? zincPaint(pattern.rgb) : pattern.rgb;
+  if (vOwn.y >= ${ASPHALT_SEED}.0 && vOwn.y <= ${GUTTER_SEED}.0) base = groundPaint(base);
   float ink = shopSign ? signInk(int(-vOwn.y) - ${SHOP_SIGN_SEED}, vBayPhase, vLocal.y) : 0.0;
   base = mix(base, vec3(0.96, 0.85, 0.63), ink);
   base = mix(base, vec3(0.43, 0.68, 0.76), vKartVeil * 0.38);`)
