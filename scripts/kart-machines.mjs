@@ -1,6 +1,6 @@
 // Run against an existing production build. Default: real-race stills.
 // KART_ONLY=choice takes the start-screen stills (KART_LOCALE=en-CA for English).
-// KART_ONLY=slide takes only the Flambé close-up. --studio, --scout and --film use the workshop.
+// KART_ONLY=slide takes only the Cookout close-up. --studio, --scout and --film use the workshop.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -22,7 +22,7 @@ const names = [
   ['frelon', 'Bras-en-l’Air', 'Hands Up', 'croc', 'Air-filled sleeves'],
   ['bulldog', 'Haltère', 'Deadlift', 'bison', 'Barbell wing'],
   ['lame', 'Essorage', 'Spin Cycle', 'nox', 'Laundry drum'],
-  ['comete', 'Flambée', 'Flambé', 'remi', 'Kettle barbecue'],
+  ['comete', 'Flambée', 'Cookout', 'remi', 'Kettle barbecue'],
 ];
 
 async function gameGzip(root) {
@@ -162,7 +162,7 @@ async function captureSlide(browser, base) {
       await page.keyboard.up('Space');
       await page.clock.runFor(170);
     }
-    throw new Error('Flambé did not charge a slide in the beach race');
+    throw new Error('Cookout did not charge a slide in the beach race');
   } catch (error) {
     throw pageError ?? error;
   } finally {
@@ -357,7 +357,7 @@ async function captureWorkshop(browser, base) {
           ctx.fillRect(26, 25, 260, 56);
           ctx.fillStyle = '#f4eadd';
           ctx.font = '700 18px system-ui';
-          ctx.fillText(['Gomme brûlée · Paris', 'Essorage / Spin Cycle', 'Flambée / Flambé'][group], 40, 51);
+          ctx.fillText(['Gomme brûlée · Paris', 'Essorage / Spin Cycle', 'Flambée / Cookout'][group], 40, 51);
           ctx.fillStyle = '#e5bc8d';
           ctx.font = '600 12px system-ui';
           ctx.fillText(['175 KM/H', 'SPARE A', 'SPARE B'][group], 40, 69);

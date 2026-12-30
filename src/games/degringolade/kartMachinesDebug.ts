@@ -277,7 +277,7 @@ export function openKartMachines(place: HTMLElement) {
   const panel = document.createElement('div');
   panel.style.cssText = 'display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:16px';
   const heading = document.createElement('h1');
-  heading.textContent = 'Gomme brûlée · Kart workshop';
+  heading.textContent = 'Kart workshop';
   page.append(heading, panel);
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;max-height:74vh;object-fit:contain;background:#17202f';

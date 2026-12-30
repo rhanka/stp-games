@@ -200,7 +200,7 @@ export const en: Texts = {
   struck: { other: 'Hit!', bison: 'Knocked away!', moka: 'Gadget stolen!', remi: 'You skid!', croc: 'Bitten!' },
   saved: 'Blocked!',
   splash: 'Splash!',
-  karts: { lame: 'Spin Cycle', frelon: 'Hands Up', bulldog: 'Deadlift', comete: 'Flambé' },
+  karts: { lame: 'Spin Cycle', frelon: 'Hands Up', bulldog: 'Deadlift', comete: 'Cookout' },
   handling: {
     frelon: 'It pulls away quickly and takes tight turns.',
     bulldog: 'It keeps more speed on the verge and barely moves when bumped.',

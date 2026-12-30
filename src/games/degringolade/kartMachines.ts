@@ -12,7 +12,7 @@ export const MACHINES = {
   frelon: { fr: 'Bras-en-l’Air', en: 'Hands Up', pilot: 'croc' },
   bulldog: { fr: 'Haltère', en: 'Deadlift', pilot: 'bison' },
   lame: { fr: 'Essorage', en: 'Spin Cycle', pilot: 'nox' },
-  comete: { fr: 'Flambée', en: 'Flambé', pilot: 'remi' },
+  comete: { fr: 'Flambée', en: 'Cookout', pilot: 'remi' },
 } as const satisfies Record<MachineId, { fr: string; en: string; pilot: PilotId }>;
 export const MACHINE_IDS = Object.keys(MACHINES) as MachineId[];
 
@@ -295,19 +295,19 @@ const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   }
   // Hinge the lid on the front lip so the race camera sees into the grate.
   r.push();
-  r.translate(0, y + lift, z - 0.22);
+  r.translate(0, y + lift, z - 0.46);
   r.rotateX(-Math.max(0.36, 0.49 + open * 0.88));
   r.push();
-  r.translate(0, 0, 0.22);
+  r.translate(0, 0, 0.46);
   r.scale(1.09, 0.55, depth);
   drawKettle(r, hex(0xa42e23));
   r.pop();
   r.material('steel');
-  if (!light) for (const side of SIDES) link(r, [side * 0.075, 0.22, 0.77], [side * 0.075, 0.30, 0.78], 0.04, 0.05, zinc);
+  if (!light) for (const side of SIDES) link(r, [side * 0.075, 0.12, 0.78], [side * 0.075, 0.20, 0.80], 0.04, 0.05, zinc);
   r.material('wood');
-  box(r, 0, 0.30, 0.78, 0.28, 0.07, 0.085, zinc);
+  box(r, 0, 0.20, 0.80, 0.28, 0.07, 0.085, zinc);
   r.material('steel');
-  r.cylinder(0, 0.35, 0.29, 0.0825, 0.13, steel);
+  r.cylinder(0, 0.235, 0.50, 0.0825, 0.13, steel);
   r.pop();
 };
 
@@ -480,12 +480,12 @@ function buildComete(into: Renderer3D, pilot: PilotId, alpha = 1): void {
     s.lo(chrome, [column(side * 0.40, 0.26, z + 0.28, 0.044, 6), column(side * 0.23, y - 0.28, z + 0.16, 0.036, 6)]);
   }
   block(s, castIron, [-0.35, 0.28, z - 0.10], [0.35, 0.34, z + 0.28]);
-  block(s, chrome, [-0.93, y - 0.10, z - 0.14], [-0.84, y - 0.04, z + 0.14]);
-  for (const end of [-0.14, 0.08]) block(s, chrome, [-0.87, y - 0.10, z + end], [-0.46, y - 0.04, z + end + 0.06]);
+  block(s, chrome, [-0.93, y - 0.02, z - 0.14], [-0.84, y + 0.04, z + 0.14]);
+  for (const end of [-0.14, 0.08]) block(s, chrome, [-0.87, y - 0.02, z + end], [-0.44, y + 0.04, z + end + 0.06]);
   for (const slat of [0, 0.105, 0.21]) {
-    block(s, wood, [0.47, y - 0.20, z - 0.16 + slat], [1.02, y - 0.11, z - 0.075 + slat]);
+    block(s, wood, [0.47, y, z - 0.16 + slat], [1.02, y + 0.09, z - 0.075 + slat]);
   }
-  block(s, chrome, [0.40, y - 0.24, z - 0.12], [0.97, y - 0.20, z + 0.12]);
+  block(s, chrome, [0.40, y - 0.04, z - 0.12], [0.97, y, z + 0.12]);
   for (const x of [-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36]) {
     const half = Math.sqrt(0.46 ** 2 - x ** 2);
     block(s, chrome, [x - 0.015, y + 0.012, z - half], [x + 0.015, y + 0.036, z + half]);

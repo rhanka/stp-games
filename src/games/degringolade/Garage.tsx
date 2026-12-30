@@ -39,6 +39,7 @@ export function Garage({ option, value, onChange }: { option: GameOption; value:
   const [flat, setFlat] = useState(false);
   const [motionPreference] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)'));
   const pointer = useRef(-1);
+  const lastX = useRef(0);
   const label = texts.karts[id];
 
   useLayoutEffect(() => {
@@ -113,11 +114,14 @@ export function Garage({ option, value, onChange }: { option: GameOption; value:
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return;
             pointer.current = event.pointerId;
+            lastX.current = event.clientX;
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerMove={event => {
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-            turn.current += event.movementX * 0.014;
+            // Not movementX: it is 0 or in device pixels in some browsers.
+            turn.current += (event.clientX - lastX.current) * 0.014;
+            lastX.current = event.clientX;
             draw.current();
           }}
         />}
