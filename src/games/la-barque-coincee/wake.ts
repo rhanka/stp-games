@@ -21,8 +21,10 @@ export function wakeTracker() {
       trails.length = 0;
       previous = [];
     },
-    sample(poses: readonly Pose[], time: number) {
+    expire(time: number) {
       while (trails.length && time - trails[0].end >= WAKE_SECONDS) trails.shift();
+    },
+    sample(poses: readonly Pose[], time: number) {
       poses.forEach((pose, i) => {
         const at = pose.vertical ? pose.y : pose.x;
         const before = previous[i] ?? at;

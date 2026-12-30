@@ -61,10 +61,10 @@ it('holds all water and hull geometry still under reduced motion and keeps the l
     return r.calls;
   };
   expect(plan(1)).toEqual(plan(0));
-  expect(picture('high', 1).shapes('box')).not.toEqual(picture('high', 0).shapes('box'));
+  expect(picture('high', 1).shapes('box')).toEqual(picture('high', 0).shapes('box'));
   for (const level of ['low', 'plain'] as const) {
     expect(picture(level, 1).shapes('box')).toEqual(picture(level, 0).shapes('box'));
-    expect(picture(level, 0).shapes('box')).toHaveLength(9);
+    expect(picture(level, 0).stats().instances).toBeLessThan(picture('high', 0).stats().instances);
   }
 });
 
@@ -98,12 +98,18 @@ it('leaves a fading wake in both views and clears it on a position reset', () =>
   expect(low(view, landed).length).toBeGreaterThan(low(another, landed).length);
   const bumped = { ...landed, bump: { cell: 11, time: landed.time } };
   expect(low(another, bumped).length).toBeGreaterThan(low(another, landed).length);
-  expect(low(view, bumped, true)).toEqual(low(another, landed, true));
+  const reduced = harbourView(h);
+  reduced.reset!(s);
+  low(reduced, s, true);
+  reduced.update!(moving);
+  reduced.update!(landed);
+  expect(low(reduced, bumped, true)).toEqual(low(another, landed, true));
+  expect(low(reduced, landed)).toEqual(low(another, landed));
   const fading = { ...landed, time: 0.8 };
   expect(plan(view, fading).length).toBeGreaterThan(plan(another, fading).length);
   const gone = { ...landed, time: 1.66 };
   view.update!(gone);
-  expect(plan(view, gone)).toEqual(plan(another, gone));
+  expect(plan(view, gone).length).toBe(plan(another, gone).length);
   view.reset!(s);
   view.update!(moving);
   view.reset!(s);

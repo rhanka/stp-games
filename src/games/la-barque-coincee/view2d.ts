@@ -63,7 +63,7 @@ export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null, style
   } else for (const x of [34, r.width - 34]) buoy(r, x, 22, 18, true);
 }
 
-export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[], style: BoatLook, wakes: readonly Wake[]) {
+export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[], style: BoatLook, wakes: readonly Wake[], waterTime: number) {
   const { width:w, height:d, tiles } = h.board;
   const gate = h.boats[0].lane;
   const slab = (a:number,b:number,c:number,e:number,color:Color) =>
@@ -72,8 +72,8 @@ export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, mo
   const line: WaterLine = (a,b,c,d,width,color) => r.line(x+a*k,y+b*k,x+c*k,y+d*k,width*k,color);
   const positions = poses(h,s,r.reducedMotion);
   const animated = !r.reducedMotion;
-  basin(line,h,style,r.theme.dark,s.time,animated,true);
-  boatWater(line,h,models,positions,wakes,s.time,animated,animated,true);
+  basin(line,h,style,r.theme.dark,waterTime,animated,true);
+  boatWater(line,h,models,positions,wakes,s.time,animated ? waterTime : undefined,animated,true);
   const stones = style.stone.map(hex), coping = hex(style.coping);
   for (let i=0;i<w;i++) for (const b of [-rim,d]) {
     slab(i,b,0.98,rim,stones[i%2]);

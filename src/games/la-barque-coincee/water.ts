@@ -70,13 +70,13 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
 }
 
 export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatModel[], poses: readonly Pose[],
-  wakes: readonly Wake[], time: number, ambient: boolean, interactive: boolean, detail: boolean) {
+  wakes: readonly Wake[], time: number, waterTime: number | undefined, interactive: boolean, detail: boolean) {
   const { width, height } = h.board;
   const gate = h.boats[0].lane;
   poses.forEach((p, i) => {
     const { stations, look } = models[i];
     const { length, beam } = look.proportions;
-    const ring = ambient ? (Math.sin(time * 1.7 + i * 2.399) + 1) / 2 : 0;
+    const ring = waterTime === undefined ? 0 : (Math.sin(waterTime * 1.7 + i * 2.399) + 1) / 2;
     const stroke: WaterLine = (a,b,c,d,w,color) => {
       const x = p.x + (p.vertical ? -b : a), z = p.y + (p.vertical ? a : b);
       const u = p.x + (p.vertical ? -d : c), v = p.y + (p.vertical ? c : d);
@@ -91,7 +91,7 @@ export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatMode
         stroke(a*length,side*(w*beam+0.041),b*length,side*(v*beam+0.041),0.036,
           withAlpha(foam,(look.child ? 0.47 : 0.34) + ring * 0.082));
       }
-      if (ambient) {
+      if (waterTime !== undefined) {
         const hull = p.length/2;
         const swell = side*(0.39+0.075*ring);
         const color = withAlpha(foam,(1-ring)*0.25);

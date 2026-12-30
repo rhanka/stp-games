@@ -56,6 +56,18 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
   const gate = h.boats[0].lane + 0.5;
   const place = harbourPlace(w, d, gate);
   const wake = wakeTracker();
+  let reducedMotion = false;
+  let wasMoving = false;
+  let lastPosition = h.start;
+  let lastTime = 0;
+  let waterTime = 0;
+  // The renderer owns the live motion preference. Clear the trail history on either transition.
+  const syncMotion = (reduced: boolean, s: Shown) => {
+    if (reduced === reducedMotion) return;
+    reducedMotion = reduced;
+    wake.reset();
+    if (!reduced) wake.sample(poses(h,s,false),s.time);
+  };
   const models = fleet(h).map(kind => vesselModel(kind, style));
   const quayState = `${style.id}-${w}-${d}-${gate}-${tiles.replace(/[^#]/g, '-')}`;
   const look = (dark: boolean): SceneLook => ({
@@ -73,16 +85,40 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
     ground2d: (r,s,rooms) => sea(r,s,rooms,style),
     reset(s) {
       wake.reset();
-      wake.sample(poses(h,s,false),s.time);
+      wasMoving = false;
+      lastPosition = s.to;
+      lastTime = s.time;
+      waterTime = 0;
+      if (!reducedMotion) wake.sample(poses(h,s,false),s.time);
     },
-    update: s => wake.sample(poses(h,s,false),s.time),
-    draw2d: (r,s,grid) => flat(r,s,grid,h,models,style,wake.trails),
+    update(s) {
+      if (reducedMotion) {
+        lastTime = s.time;
+        lastPosition = s.to;
+        wasMoving = false;
+        return;
+      }
+      const moving = s.t < 1 || !!s.pull || (s.joy >= 0 && s.joy < 1);
+      wake.expire(s.time);
+      if (moving || wasMoving || s.to !== lastPosition) {
+        wake.sample(poses(h,s,false),s.time);
+        waterTime += s.time - lastTime;
+      }
+      wasMoving = moving;
+      lastPosition = s.to;
+      lastTime = s.time;
+    },
+    draw2d(r,s,grid) {
+      syncMotion(r.reducedMotion,s);
+      flat(r,s,grid,h,models,style,wake.trails,waterTime);
+    },
     draw3d(r,s,begin) {
       const dark = r.theme.dark;
       begin(dark ? night : day);
       const animated = !isAtRest(r);
       const detail = r.level === 'high' || r.level === 'medium';
-      const time = s.time;
+      syncMotion(r.reducedMotion,s);
+      const time = waterTime;
       r.material('water');
       r.box(0,-0.13,0,70,0.2,70,hex(style.sea[+dark]),0);
       r.box(0,-0.05,0,w,0.1,d,hex(style.basin[+dark]),0);
@@ -125,7 +161,7 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
         const drift = animated ? Math.sin(time*0.75+i)*0.09 : 0;
         r.halo(w*(0.57-i*0.045)+drift,0.007,d*(0.16+i*0.22),d*0.36,reflected,true);
       }
-      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,time,animated,!r.reducedMotion,detail);
+      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,s.time,animated ? time : undefined,!r.reducedMotion,detail);
       r.pop();
       r.material('stone');
       for (const side of [-1,1]) {
