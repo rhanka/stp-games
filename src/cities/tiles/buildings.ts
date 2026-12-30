@@ -25,14 +25,18 @@ function frontage(a: Point, b: Point, road: readonly StreetSegment[]): StreetSeg
   const out: Point = [along[1], -along[0]];
   const middle = offset(a, along, distance(a, b) / 2);
   const outside = offset(middle, out, 1);
-  let nearest: StreetSegment | undefined, setback = 14;
+  let nearest: StreetSegment | undefined, setback = Infinity;
   for (const street of road) {
     const { a, b, width, path } = street;
-    if (path) continue;
+    if (path && !street.name) continue;
     const d = segmentDistance(middle, a, b);
-    if (d > 0.1 && d - width / 2 < setback && segmentDistance(outside, a, b) < d - 0.33) {
+    const recess = d - width / 2;
+    const [dx, dz] = toward(a, b);
+    // Plazas and their pavements can set a shop well back from the carriageway.
+    const limit = Math.abs(dx * along[0] + dz * along[1]) > 0.70 ? 33 : 14;
+    if (d > 0.1 && recess < Math.min(limit, setback) && segmentDistance(outside, a, b) < d - 0.33) {
       nearest = street;
-      setback = d - width / 2;
+      setback = recess;
     }
   }
   return nearest;
@@ -283,7 +287,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
   const zinc = pick(theme.roof.paints, chance(id, 7));
   const style = Math.floor(chance(id, 33) * 4);
   const roof = building.id === OPERA_FRONT ? undefined : mansard(rings, height, 2.7 + style * 0.35);
-  const crown = !roof && height >= 9 && !building.monument;
+  const crown = !roof && !building.monument && (height >= 9 || height >= 6.8 && areaOnGround >= 42);
   const eaves = roof?.eaves ?? height - (crown ? Math.min(3 + style * 0.2, height * 0.25) : 0);
   const facingRoad = ring.map((a, i) => frontage(a, ring[(i + 1) % ring.length], road));
   for (const [ringIndex, outline] of rings.entries()) {
@@ -308,7 +312,7 @@ function drawBuilding(m: Mason, tile: Tile, building: Building, road: readonly S
       const [tx, tz] = toward(a, b);
       const seen = !focus || (focus[0] - a[0]) * tz - (focus[1] - a[1]) * tx > -12;
       const close = detail && seen && far < 72 && length > 1.2 && facing;
-      front.shop = !building.monument && eaves >= 4.6 && length > 3.1 && Boolean(facing);
+      front.shop = !building.monument && eaves >= 4.45 && length > 2.35 && Boolean(facing);
       facade(m, theme, front, lowFixture ? detail : close ? spend(front, far) : 0);
       if (roof) {
         const windows = length > 3.2 && ringIndex === 0;

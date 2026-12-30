@@ -2,6 +2,7 @@
 import { testTheme } from '../../core/testing';
 import { orbit, perspective } from '../../gl3d/matrix';
 import { QUALITIES, pixelRatioFor, type Meter } from '../../gl3d/quality';
+import { Scene } from '../../gl3d/scene';
 import type { SceneLook } from '../../gl3d/types';
 import { createWheel } from '../../games/degringolade/controls';
 import { DT } from '../../games/degringolade/maths';
@@ -22,7 +23,7 @@ import { DROUOT_NEIGHBOURS, geographic, mercator, PILOT, PILOT_ORIGIN, worldPoin
 import { kartLine, kartModel, type RouteAudit } from './kart';
 import { LOOKS, type Look } from './look';
 import { offset } from './plan';
-import { TileRenderer, TileScene } from './renderer';
+import { TileRenderer } from './renderer';
 import { pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Quality } from './stream';
 import { ASPHALT, at, PAVEMENT } from './streets';
 
@@ -117,7 +118,7 @@ async function start(gl: WebGL2RenderingContext) {
   ]));
   const init = { view: eye.area, theme: testTheme, reducedMotion: true };
   const meter: Meter = { get level() { return quality(); }, begin: () => false, add: () => false, end: () => {} };
-  const scene = new TileScene(init);
+  const scene = new Scene(init);
   const renderer = new TileRenderer(gl, init, scene, meter);
   qualitySelect.addEventListener('change', () => renderer.refreshQuality());
   const place = { left: 0, top: 0, scale: 1 };
@@ -172,7 +173,7 @@ async function start(gl: WebGL2RenderingContext) {
   const gridEnd: Place = { ...racePosition };
   const raceView = () => {
     const running = race!;
-    const height = racePosition.y + CHASE_UP;
+    const height = racePosition.y + CHASE_UP + raceChase.lift;
     const view = framedReplay
       ? { x: raceChase.x, z: raceChase.z, yaw: raceChase.yaw, pitch: replayPitch, fov: replayFov, height }
       : garnierView(trial.racingStation(running.karts[player].s), raceChase, replayPitch, replayFov);
@@ -204,7 +205,7 @@ async function start(gl: WebGL2RenderingContext) {
     accumulator = 0;
     spins.fill(0);
     contacts.reset();
-    raceChase.veils.clear();
+    raceChase.lift = 0;
     wheel = createWheel();
     brake = 0;
     keys.clear();
@@ -428,8 +429,7 @@ async function start(gl: WebGL2RenderingContext) {
         drawGrandSpectators(scene, crowd, [eyeX, eyeZ], [-Math.sin(yaw), -Math.cos(yaw)],
           quality() === 'low' ? 66 : 105, theme);
         drawGrandPickups(scene, trial.track, race, race.karts[player].s);
-        const chaseVeils = Math.hypot(eyeX - raceChase.x, eyeZ - raceChase.z) < 1 ? raceChase.veils : undefined;
-        drawGrid(scene, trial.track, race, spins, chaseVeils, soloPose ? player : undefined);
+        drawGrid(scene, trial.track, race, spins, soloPose ? player : undefined);
         contacts.draw(s, race.time);
       }
       else if (chase) {
@@ -516,9 +516,9 @@ async function start(gl: WebGL2RenderingContext) {
   if (packed || query.get('race') === '1') startRace(param('seed', 1), recording);
   Object.assign(window, { cityTiles: { jump, showGrandLoopAt, stats, ready: () => ready, coverage: () => coverage, get error() { return renderer.failure; },
     raceState: () => race && { time: race.time, player, station: trial.racingStation(race.karts[player].s),
-      veils: [...raceChase.veils],
+      lift: raceChase.lift,
       eye: raceView(),
-      karts: race.karts.map(({ s, d, vs, curve, finish }) => ({ s, d, vs, curve, finish })) },
+      karts: race.karts.map(({ kart, s, d, vs, curve, finish }) => ({ kart, s, d, vs, curve, finish })) },
     advanceReplay: recording ? (ticks: number, draw = true) => {
       tickRace(ticks);
       running = true;

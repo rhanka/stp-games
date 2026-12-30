@@ -64,10 +64,13 @@ export function drawGrandBarriers(m: Mason, theme: Theme, bounds: Bounds, panels
       m.box(iron, at(point, ASPHALT + 1.12), [0.15, 0.06, 0.15], angle);
     }
     m.use('satin');
-    for (const y of [0.34, 0.65, 0.98]) m.box(iron, at(middle, ASPHALT + y), [length + 0.028, 0.065, 0.055], angle);
+    for (const y of [0.34, 0.65, 0.98]) {
+      m.box(iron, at(middle, ASPHALT + y), [length + 0.028, 0.065, 0.055], angle, 'ubf');
+    }
     const uprights = Math.floor(length / 0.55);
     for (let i = 1; i <= uprights; i++) {
-      m.box(iron, at(offset(a, [dx, dz], i * length / (uprights + 1)), ASPHALT + 0.65), [0.036, 0.62, 0.035], angle);
+      m.box(iron, at(offset(a, [dx, dz], i * length / (uprights + 1)), ASPHALT + 0.65),
+        [0.036, 0.62, 0.035], angle, 'bf');
     }
     m.use('enamel', theme.night ? 0.75 : 0.13);
     if (post) m.box(enamel, at(a, ASPHALT + 0.96), [0.29, 0.15, 0.073], angle);

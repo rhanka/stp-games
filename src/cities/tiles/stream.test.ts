@@ -11,7 +11,7 @@ import { drawGrid } from './grandKarts';
 import type { Closure, RoadMetre } from './grandRoad';
 import { GRAND_START, installGrandRace, newGrandRace } from './grandRace';
 import { toward } from './plan';
-import { TileScene } from './renderer';
+import { Scene } from '../../gl3d/scene';
 import { MAX_CALLS, pilotAddresses, PlainTileSource, STREET_LOOKAHEAD, TileStream, VIEWS, type Eye } from './stream';
 import { tileHeader, tileKey, worldBounds } from './tile';
 
@@ -87,7 +87,7 @@ it('keeps the detailed street under and ahead of the kart and the buildings with
   const panels = barrierPanels(metres, audit.driving.closures as unknown as readonly Closure[]);
   const { track } = installGrandRace(metres);
   const area = { x: 0, y: 0, width: 1280, height: 720 };
-  const scene = new TileScene({ view: area, theme: testTheme, reducedMotion: true });
+  const scene = new Scene({ view: area, theme: testTheme, reducedMotion: true });
   const views = { views: [{ area, projection: new Float32Array(16), view: new Float32Array(16) }] };
   const race = newGrandRace(1);
   const roadFeatures = grandRoadFeatures(track, metres).indices.length / 3;

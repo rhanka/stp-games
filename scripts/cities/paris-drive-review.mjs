@@ -111,7 +111,7 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
         await settle();
         const frames = output + '/films/frames-' + look + '-' + part;
         await mkdir(frames, { recursive: true });
-        const sample = { look, part, triangles: 0, drawCalls: 0, streetMisses: 0, nearbyBuildingDrops: 0, fadedFrames: 0 };
+        const sample = { look, part, triangles: 0, drawCalls: 0, streetMisses: 0, nearbyBuildingDrops: 0, maxCameraLift: 0 };
         const start = await page.evaluate((step) => {
           window.cityTiles.manualReplay();
           const canvas = document.createElement('canvas');
@@ -156,15 +156,15 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
               await new Promise(requestAnimationFrame);
               city.advanceReplay(0);
             }
-            const { veils, station } = city.raceState();
-            return { image: window.captureGrandFrame(), coverage: city.coverage(), veils: veils.length, station, ...city.stats() };
+            const { lift, station } = city.raceState();
+            return { image: window.captureGrandFrame(), coverage: city.coverage(), lift, station, ...city.stats() };
           }, 60 / fps);
           await writeFile(frames + '/' + String(i).padStart(4, '0') + '.jpg', Buffer.from(frame.image, 'base64'));
           sample.triangles = Math.max(sample.triangles, frame.triangles);
           sample.drawCalls = Math.max(sample.drawCalls, frame.drawCalls);
           sample.streetMisses += Number(frame.coverage.missing > 0 || !frame.coverage.nearStreet || !frame.coverage.aheadStreet);
           sample.nearbyBuildingDrops += Number(frame.coverage.droppedNearBuildings > 0);
-          sample.fadedFrames += Number(frame.veils > 0);
+          sample.maxCameraLift = Math.max(sample.maxCameraLift, frame.lift);
           sample.to = frame.station;
           if (i % 80 === 0) console.log(look, part, i, '/', fps * seconds);
         }

@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-export const work = 'tmp/city-tiles';
+export const work = process.env.CITY_TILES_WORK_DIR ?? 'tmp/city-tiles';
 export const viewport = { width: 1120, height: 700 };
 const software = /swiftshader|llvmpipe|softpipe|software|lavapipe/i;
 

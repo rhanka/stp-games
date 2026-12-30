@@ -5,7 +5,8 @@ import { QUALITIES, type Meter } from '../../gl3d/quality';
 import { SHADOW_FRAGMENT } from '../../gl3d/shaders';
 import { fakeContext, VIEW } from '../../gl3d/testContext';
 import { LOOKS } from './look';
-import { TileRenderer, TileScene } from './renderer';
+import { Scene } from '../../gl3d/scene';
+import { TileRenderer } from './renderer';
 
 const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
 const varyings = (source: string, direction: 'in' | 'out') =>
@@ -48,7 +49,7 @@ it.each(variants)('resolves every fragment function at %s quality with %s', (lev
   const init = { view: VIEW, theme: testTheme, reducedMotion: true };
   const meter: Meter = { level, begin: () => false, add: () => false, end: () => {} };
   const Renderer = mode === 'shadow maps' ? ShadowTileRenderer : TileRenderer;
-  const renderer = new Renderer(gl as WebGL2RenderingContext, init, new TileScene(init), meter);
+  const renderer = new Renderer(gl as WebGL2RenderingContext, init, new Scene(init), meter);
   const sources = () => calls.filter(({ name }) => name === 'shaderSource').map(({ args }) => args[1] as string);
   const assembled = sources();
   expect(renderer.failure).toBeUndefined();
@@ -60,7 +61,6 @@ it.each(variants)('resolves every fragment function at %s quality with %s', (lev
     checkFragment(fragment);
     if (fragment.includes('vec3 zincPaint(')) {
       expect(vertex).toMatch(/\bvBayPhase = own\.w;/);
-      expect(vertex).toMatch(/\bvKartVeil = \w+ \? group\.w : 0\.0;/);
       expect(fragment).toContain('length(eye.xyz - vWorld) - fog.x');
     }
   }

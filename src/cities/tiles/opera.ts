@@ -18,10 +18,11 @@ export const OPERA_VIEW_TARGET = point(3, 16, 12);
 export function operaFront(m: Mason, theme: Theme, height: number) {
   const stone = theme.night ? hex(0x827493) : hex(0xd5c4a6);
   const pale = theme.night ? hex(0x9886ab) : hex(0xe3d3b9);
-  const gold = theme.night ? hex(0xffb96a) : hex(0xb79049);
+  const gold = theme.night ? hex(0xffc56d) : hex(0xe2ab44);
   const dark = theme.night ? hex(0x26324a) : hex(0x62574b);
   const shadow = theme.night ? hex(0x73506b) : hex(0x927d60);
-  const enameled = theme.night ? hex(0xcb8960) : hex(0x525557);
+  const enameled = theme.night ? hex(0xcb8960) : hex(0x343c43);
+  const arcadeBack = theme.night ? hex(0x7a4d49) : hex(0x272a2c);
   const masonry = () => m.use(theme.wall, theme.night ? 0 : 0.13, LANDMARK_SEED);
   const face = (paint: typeof stone, left: number, right: number, low: number, high: number, depth: number) =>
     m.face(paint, forward, point(left, low, depth), point(right, low, depth), point(right, high, depth), point(left, high, depth));
@@ -37,29 +38,42 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
   // The portico opens into a dark arcade. The backing sits against the IGN wall.
   const center = 2.8;
   const pitch = 7.05;
+  const back = 11.19, arcade = 14.25;
   box(stone, center, 12.84, 9.21, 55.8, 23.78, 3.76);
-  for (const [low, high, depth] of [[8.51, 8.74, 11.31], [23.93, 24.18, 11.27]]) {
+  for (const [low, high, depth] of [[8.51, 8.74, arcade + 0.08], [23.93, 24.18, 11.27]]) {
     face(pale, center - 25.8, center + 25.8, low, high, depth);
   }
   for (let bay = -3; bay <= 3; bay++) {
     const x = center + bay * pitch;
     const radius = 2.04, spring = 5.2;
     m.use('enamel', theme.night ? 0.63 : 0, LANDMARK_SEED);
-    face(enameled, x - radius - 0.08, x + radius + 0.08, 1.02, 7.33, 11.19);
+    face(arcadeBack, x - radius - 0.08, x + radius + 0.08, 1.02, 7.33, back);
     masonry();
+    const arch = (i: number, r: number, z: number) =>
+      point(x + Math.cos(i * Math.PI / 10) * r, spring + Math.sin(i * Math.PI / 10) * r, z);
+    const inner = radius - 0.12;
     for (let i = 0; i < 10; i++) {
-      const corner = (i: number, r: number) => point(x + Math.cos(i * Math.PI / 10) * r, spring + Math.sin(i * Math.PI / 10) * r, 11.24);
-      const a = corner(i, radius), b = corner(i + 1, radius);
+      const a = arch(i, radius, arcade), b = arch(i + 1, radius, arcade);
       m.face(stone, forward, a, b, [b[0], 8.85, b[2]], [a[0], 8.85, a[2]]);
-      m.face(pale, forward, corner(i, radius - 0.12), corner(i + 1, radius - 0.12), corner(i + 1, radius + 0.20), corner(i, radius + 0.20));
+      m.face(pale, forward, arch(i, inner, arcade), arch(i + 1, inner, arcade),
+        arch(i + 1, radius + 0.24, arcade + 0.04), arch(i, radius + 0.24, arcade + 0.04));
+      m.face(dim(shadow, 0.77), [0, -1, 0], arch(i, inner, arcade), arch(i + 1, inner, arcade),
+        arch(i + 1, inner, back), arch(i, inner, back));
     }
     for (const sign of [-1, 1]) {
-      face(stone, x + sign * (radius - 0.12), x + sign * pitch / 2, 1, 5.2, 11.24);
-      face(stone, x + sign * (radius - 0.02), x + sign * pitch / 2, 5.2, 8.85, 11.24);
-      box(pale, x + sign * (radius + 0.3), 4.8, 11.18, 0.52, 0.34, 0.55);
+      const edge = x + sign * inner;
+      face(stone, edge, x + sign * pitch / 2, 1, spring, arcade);
+      face(stone, x + sign * radius, x + sign * pitch / 2, spring, 8.85, arcade);
+      m.face(shadow, [-sign * cos, 0, sign * sin], point(edge, 1, arcade), point(edge, spring, arcade),
+        point(edge, spring, back), point(edge, 1, back));
+      box(pale, x + sign * (radius + 0.29), spring, arcade, 0.55, 0.32, 0.57);
     }
-    face(dark, x - 0.075, x + 0.075, 1.03, 7.23, 11.22);
-    face(dark, x - 1.89, x + 1.89, 4.61, 4.75, 11.22);
+    m.face(dim(pale, 0.79), up, point(x - inner, 1.34, arcade), point(x + inner, 1.34, arcade),
+      point(x + inner, 1.34, back), point(x - inner, 1.34, back));
+    face(dim(pale, 0.64), x - 0.095, x + 0.095, 1.34, 7.23, back + 0.04);
+    face(dim(pale, 0.64), x - 1.89, x + 1.89, 4.56, 4.76, back + 0.04);
+    m.use('brass', theme.night ? 0.7 : 0.11, LANDMARK_SEED);
+    m.turn(gold, point(x, 6.05, arcade - 0.85), [[0.17, 0], [0.36, 0.16], [0.36, 0.86], [0.12, 1.12]], 6);
 
     // Recessed tall windows, a gilded medallion and paired stone columns.
     m.use('enamel', theme.night ? 0.75 : 0, LANDMARK_SEED);
@@ -87,19 +101,23 @@ export function operaFront(m: Mason, theme: Theme, height: number) {
     box(pale, x, 9.35, 12.55, 7.8, 0.39, 0.91);
     box(shadow, x, 4.38, 12.42, 3.1, 4.55, 0.37);
     face(dark, x - 1.14, x + 1.14, 2.2, 6.35, 12.62);
-    m.use('brass', theme.night ? 0.55 : 0.06, LANDMARK_SEED);
-    box(dim(gold, 0.72), x, 23.02, 11.08, 4.05, 0.48, 2.04);
-    m.turn(gold, point(x, 23.20, 11.02), [[1.02, 0], [0.74, 0.85], [0.48, 1.7], [0.57, 2.25], [0.32, 2.88], [0, 3.26]], 8);
+    const plinth = Math.max(23.3, height - 0.4);
+    box(pale, x, plinth, 12.15, 6.1, 1.5, 3.65);
+    box(shadow, x, plinth + 0.86, 12.15, 6.4, 0.29, 3.85);
+    const y = plinth + 1.02, z = 12.28;
+    m.use('brass', theme.night ? 0.62 : 0.16, LANDMARK_SEED);
+    m.turn(gold, point(x, y, z), [[1.03, 0], [0.84, 0.88], [0.56, 1.78], [0.70, 2.62],
+      [0.31, 2.94], [0.42, 3.2], [0.33, 3.79], [0.04, 4.02]], 9);
     for (const side of [-1, 1]) {
-      const wing = (u: number, y: number, d = 11.03) => point(x + u * side, y, d);
-      m.face(gold, forward, wing(0.28, 24.15), wing(2.38, 25.72), wing(1.92, 24.57), wing(0.83, 23.63));
-      m.face(dim(gold, 0.81), forward, wing(0.28, 24.15), wing(1.92, 24.57), wing(1.29, 23.79));
-      m.turn(gold, wing(1.45, 23.17, 11.13), [[0.47, 0], [0.36, 0.45], [0.29, 0.99], [0.21, 1.33], [0, 1.55]], 6);
+      const wing = (u: number, dy: number, dz: number) => point(x + u * side, y + dy, z + dz);
+      m.face(gold, forward, wing(0.4, 1.52, 0.33), wing(2.94, 3.26, -0.35), wing(2.52, 2.14, 0.23), wing(1.08, 0.94, 0.35));
+      m.face(dim(gold, 0.78), up, wing(0.4, 1.52, 0.33), wing(2.94, 3.26, -0.35), wing(1.3, 1.46, -0.55));
+      m.turn(gold, wing(1.89, 0, 0.62), [[0.66, 0], [0.54, 0.44], [0.36, 1.05], [0.33, 1.56], [0.2, 1.98], [0, 2.08]], 7);
     }
   }
 
   masonry();
-  box(pale, center, 9.13, 10.63, 57.8, 0.77, 3.4);
+  box(pale, center, 9.13, (back + arcade) / 2, 57.8, 0.77, arcade - back + 0.8);
   box(stone, center, 19.64, 10.54, 58, 1.03, 3.22);
   m.use('brass', theme.night ? 0.46 : 0.06, LANDMARK_SEED);
   for (const x of [center - 16, center, center + 16]) {
@@ -123,7 +141,7 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
   const dome = ring.slice(2, 41);
   const stage = [ring[0], ring[1], ring[2], ring[40], ring[41], ring[42]];
   const center = dome.reduce<Point>(([x, z], p) => [x + p[0] / dome.length, z + p[1] / dome.length], [0, 0]);
-  const stone = theme.walls[0], bronze = hex(theme.night ? 0x52878b : 0x609489);
+  const stone = theme.walls[0], bronze = hex(theme.night ? 0x4a9a86 : 0x449d82);
   const eaves = height - 15.2;
   const wall = (a: Point, b: Point, ay: number, by: number) => {
     m.use(theme.wall, theme.night ? 0.17 : 0.13, LANDMARK_SEED);
@@ -131,7 +149,8 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
   };
   const stripe = (p: Point, scale: number, y: number): V =>
     [center[0] + (p[0] - center[0]) * scale, y, center[1] + (p[1] - center[1]) * scale];
-  const bands = [[1, eaves], [0.97, eaves + 4.4], [0.83, eaves + 8.6], [0.62, height - 3.5], [0.27, height - 1.5], [0, height - 1.3]];
+  const domeTop = height + 1.1;
+  const bands = [[1, eaves], [0.97, eaves + 4.4], [0.83, eaves + 8.6], [0.63, height - 2.9], [0.31, height + 0.4], [0, domeTop]];
   dome.forEach((a, i) => {
     const b = dome[(i + 1) % dome.length];
     if (i + 1 < dome.length) wall(a, b, eaves, eaves);
@@ -141,8 +160,19 @@ export function operaRoof(m: Mason, theme: Theme, ring: readonly Point[], height
       m.face(dim(bronze, i % 3 ? 1 : 0.74), up, stripe(a, r, y), stripe(b, r, y), stripe(b, inner, high), stripe(a, inner, high));
     }
   });
-  m.use('brass', theme.night ? 0.55 : 0.05, LANDMARK_SEED);
-  m.turn(hex(0xbc9a56), at(center, height - 1.53), [[1.12, 0], [0.58, 0.34], [0.52, 0.94], [0, 1.53]], 8);
+  m.use('brass', theme.night ? 0.57 : 0.13, LANDMARK_SEED);
+  const crown = hex(0xd3ab5e);
+  m.turn(crown, at(center, domeTop - 0.23), [[1.62, 0], [1.62, 0.46], [1.13, 0.62]], 10);
+  m.use('enamel', theme.night ? 0.64 : 0, LANDMARK_SEED);
+  m.turn(hex(theme.night ? 0xe6af6c : 0x294749), at(center, domeTop + 0.35), [[0.99, 0], [0.99, 1.51]], 10);
+  m.use('brass', theme.night ? 0.57 : 0.13, LANDMARK_SEED);
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 5;
+    m.turn(crown, [center[0] + Math.cos(angle) * 1.03, domeTop + 0.36, center[1] + Math.sin(angle) * 1.03],
+      [[0.13, 0], [0.13, 1.52]], 4);
+  }
+  m.turn(crown, at(center, domeTop + 1.82), [[1.26, 0], [1.26, 0.24], [0.92, 0.42],
+    [0.61, 0.85], [0.27, 1.2], [0.10, 1.68], [0, 2.02]], 10);
   const ridge: [Point, Point] = [
     [(stage[0][0] + stage[5][0]) / 2, (stage[0][1] + stage[5][1]) / 2],
     [(stage[1][0] + stage[4][0]) / 2, (stage[1][1] + stage[4][1]) / 2],

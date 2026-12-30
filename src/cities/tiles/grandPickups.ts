@@ -5,7 +5,7 @@ import { hex, Mason, type V } from '../mason';
 import { drawGrandMarkings } from './grandMarkings';
 import { GRAND_START } from './grandRace';
 import type { RoadMetre } from './grandRoad';
-import type { TileScene } from './renderer';
+import type { Scene } from '../../gl3d/scene';
 import { ASPHALT } from './streets';
 
 const UP = [0, 1, 0] as const;
@@ -62,7 +62,7 @@ export function grandRoadFeatures(track: Track, metres: readonly RoadMetre[]) {
   return mesh.model();
 }
 
-export function drawGrandPickups(scene: TileScene, track: Track, race: Race, eye: number, reach = 145) {
+export function drawGrandPickups(scene: Scene, track: Track, race: Race, eye: number, reach = 145) {
   const position = point();
   const near = (s: number) => {
     const ahead = wrap(track, s - eye);

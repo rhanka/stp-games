@@ -7,7 +7,7 @@ import type { Closure, RoadMetre } from './grandRoad';
 import { barrierPanels, drawGrandBarriers } from './grandBarriers';
 import { GRAND_START } from './grandRace';
 import type { Point } from './grid';
-import type { TileScene } from './renderer';
+import type { Scene } from '../../gl3d/scene';
 import { PAVEMENT } from './streets';
 
 const leg = lathe([[0.073, 0], [0.085, 0.72]], 4);
@@ -78,7 +78,7 @@ export function grandSpectators(track: Track, metres: readonly RoadMetre[], clos
 type Crowd = ReturnType<typeof grandSpectators>;
 const solid = (paint: readonly [number, number, number]): Color => [...paint, 1];
 
-export function drawGrandSpectators(scene: TileScene, crowd: Crowd, eye: Point, forward: Point, reach: number, theme: Theme) {
+export function drawGrandSpectators(scene: Scene, crowd: Crowd, eye: Point, forward: Point, reach: number, theme: Theme) {
   for (const { point: [x, y, z], seed, face } of crowd.groups) {
     const dx = x - eye[0], dz = z - eye[1];
     if (dx * dx + dz * dz > reach * reach || dx * forward[0] + dz * forward[1] < -5) continue;

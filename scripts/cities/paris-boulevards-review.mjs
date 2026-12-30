@@ -22,7 +22,7 @@ const deadline = performance.now() + 153_000;
 const scenes = [
   ['start-grid', null], ['boulevard-des-italiens', 228], ['scribe-bend', 565],
   ['auber-garnier', 856], ['boulevard-haussmann', 1200], ['richelieu-drouot', 1548],
-  ['capucines-garnier', 402],
+  ['capucines-garnier', 402], ['capucines-turn-garnier', 478],
 ];
 const query = (look, quality) => '?race=1&record=1&seed=' + seed + '&quality=' + quality +
   (look === 'night' ? '&look=cyberpunk&level=night' : '&look=day&level=normal');
@@ -65,15 +65,14 @@ async function pictures(page, open) {
         const best = scenes.map(() => ({ tick: 0, score: -Infinity }));
         city.seekReplay(0);
         for (let tick = 0; tick < 60 * 70; tick += 4) {
-          const { time, station, player, karts, veils } = city.raceState();
+          const { time, station, player, karts } = city.raceState();
           if (time > 0 && station > 1590) break;
           if (time > 0 && karts[player].s > 0) {
             for (const [index, [place, target]] of scenes.entries()) {
               if (target === null || Math.abs(station - target) > (place.endsWith('garnier') ? 4 : 20)) continue;
               const rivals = city.visibleRivals();
               const gap = Math.min(...karts.filter((_, i) => i !== player).map((kart) => Math.abs(kart.s - karts[player].s)));
-              const fade = place.endsWith('garnier') ? 0 : veils.reduce((sum, [, opacity]) => sum + 1 - opacity, 0);
-              const score = rivals.length * 100 - fade * 240 - Math.abs(station - target) * 2 - Math.min(60, gap) * 0.30;
+              const score = rivals.length * 100 - Math.abs(station - target) * 2 - Math.min(60, gap) * 0.30;
               if (score > best[index].score) best[index] = { tick, score };
             }
           }
@@ -136,21 +135,31 @@ async function pictures(page, open) {
 
 async function vistas(page) {
   await page.addStyleTag({ content: 'header, #race-hud { display:none } footer { font-size:10px }' });
-  const start = await page.evaluate(() => {
+  await page.evaluate(() => {
     const city = window.cityTiles;
     city.manualReplay();
-    city.seekReplay(0);
-    return city.raceState().time;
   });
   const strips = [];
-  for (const [place, first] of [['capucines-garnier', 8.25], ['auber-garnier', 20.55]]) {
+  for (const [place, stations] of [['capucines-garnier', [342, 365, 388, 412, 437, 461, 478, 499]],
+    ['auber-garnier', [779, 803, 830, 852, 874, 894, 914]]]) {
+    const stops = await page.evaluate((targets) => {
+      const city = window.cityTiles;
+      city.seekReplay(0);
+      const ticks = [];
+      for (let t = 0; t < 60 * 65 && ticks.length < targets.length; t += 2) {
+        const { station, player, karts } = city.raceState();
+        if (karts[player].s > 0 && station >= targets[ticks.length]) ticks.push(t);
+        city.advanceReplay(2, false);
+      }
+      if (ticks.length !== targets.length) throw new Error('Replay did not reach all Garnier stops');
+      return ticks;
+    }, stations);
     const frames = [];
-    for (let i = 0; i <= 6; i++) {
+    for (const tick of stops) {
       checkTime();
-      const time = first + i / 2;
-      await page.evaluate((ticks) => window.cityTiles.seekReplay(ticks), Math.round((time - start) * 60));
+      await page.evaluate((tick) => window.cityTiles.seekReplay(tick), tick);
       await settled(page);
-      const station = await page.evaluate(() => window.cityTiles.raceState().station);
+      const { time, station } = await page.evaluate(() => window.cityTiles.raceState());
       const data = (await page.screenshot({ type: 'jpeg', quality: 85, timeout: 5000 })).toString('base64');
       frames.push({ time, station, data });
     }
@@ -222,7 +231,8 @@ async function film(page) {
     return { time, station };
   });
   const report = { look: filmLook, quality: 'low', from: begin.station, to: begin.station,
-    triangles: 0, drawCalls: 0, streetMisses: 0, nearbyDrops: 0, contestedFrames: 0 };
+    triangles: 0, drawCalls: 0, streetMisses: 0, nearbyDrops: 0, contestedFrames: 0,
+    maxCameraLift: 0, drouotFrames: 0 };
   async function* frames() {
     for (let i = 0; i < fps * seconds; i++) {
       checkTime();
@@ -235,14 +245,16 @@ async function film(page) {
           city.advanceReplay(0);
           view = city.coverage();
         }
-        const { player, karts, station } = city.raceState();
-        return { image: window.reviewFrame(), ...city.stats(), ...view, station,
+        const { player, karts, station, lift } = city.raceState();
+        return { image: window.reviewFrame(), ...city.stats(), ...view, station, lift,
           contested: karts.some(({ s }, i) => i !== player && Math.abs(s - karts[player].s) <= 60) };
       }, i ? ticks : 0);
       report.to = frame.station;
       report.triangles = Math.max(report.triangles, frame.triangles);
       report.drawCalls = Math.max(report.drawCalls, frame.drawCalls);
       report.contestedFrames += Number(frame.contested);
+      report.maxCameraLift = Math.max(report.maxCameraLift, frame.lift);
+      report.drouotFrames += Number(frame.station >= 1538 && frame.station <= 1645);
       report.streetMisses += Number(frame.missing > 0 || !frame.nearStreet || !frame.aheadStreet);
       report.nearbyDrops += frame.droppedNearBuildings;
       yield Buffer.from(frame.image, 'base64');
@@ -263,7 +275,8 @@ async function film(page) {
       '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', output + '/film-' + filmLook + '.mp4']);
     mux.encoder.stdin.end();
     await mux.done;
-    return { ...report, viewport: video, fps, seconds, contactCues: audio.cues, playerContactCues: audio.playerCueTimes.length };
+    return { ...report, maxCameraLift: Number(report.maxCameraLift.toFixed(2)), viewport: video, fps, seconds,
+      contactCues: audio.cues, playerContactCues: audio.playerCueTimes.length };
   } finally {
     await Promise.all([rm(silent, { force: true }), rm(pcm, { force: true })]);
   }
@@ -276,7 +289,7 @@ await withPilot(async ({ page, open, renderer, chromium }) => {
     JSON.stringify({ seed, renderer, chromium, report }, null, 2) + '\n');
   const bad = mode === 'pictures' ? report.some((shot) => overBudget(shot) || shot.coverage.droppedNearBuildings ||
     shot.place === 'start-grid' && shot.visibleRivals.length !== 7) : mode === 'film' &&
-    (overBudget(report) || report.streetMisses || report.nearbyDrops || report.contestedFrames < fps * seconds * 0.7);
+    (overBudget(report) || report.streetMisses || report.nearbyDrops || !report.drouotFrames || report.contestedFrames < fps * seconds * 0.75);
   if (bad) {
     throw new Error('See the capture manifest for budget, coverage or pack proximity failures');
   }
