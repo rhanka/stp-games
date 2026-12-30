@@ -55,7 +55,7 @@ export function Garage({ option, value, onChange }: { option: GameOption; value:
     let camera: CameraRig;
     let last = 0;
     const color = window.matchMedia('(prefers-color-scheme: dark)');
-    let theme = readTheme(color.matches);
+    let theme: ReturnType<typeof readTheme>;
     const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, () => {
       const view = { width: stage.clientWidth, height: stage.clientHeight };
       if (!view.width || !view.height) return false;
@@ -81,6 +81,7 @@ export function Garage({ option, value, onChange }: { option: GameOption; value:
       return !reduced;
     }, () => setFlat(true));
     try {
+      theme = readTheme(color.matches);
       renderer = new GLRenderer(stage, { theme, view: { width: 1, height: 1 }, reducedMotion: motionPreference.matches,
         scene: ScaledRenderer, onLost: frames.onLost, onRestore: frames.onRestore });
     } catch {
