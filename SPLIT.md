@@ -18,11 +18,11 @@ documented below and do not add to the path counts.
 | Apache 2.0 | 401 |
 | STP Games Free Play Licence 1.0 | 2,649 |
 | CC BY-NC 4.0 | 7 |
-| CC BY 4.0 | 116 |
+| CC BY 4.0 | 117 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,708** |
+| **Total** | **3,709** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -203,6 +203,7 @@ additions through 0.2.194 alongside the games licence texts.
 | `src/shell/fonts/caprasimo-fr-en.woff2` `src/shell/fonts/caprasimo-LICENSE.txt` `src/shell/fonts/gabarito-700-fr-en.woff2` `src/shell/fonts/gabarito-LICENSE.txt` `src/games/paires/letters.ts` `src/patience/letters.ts` | SIL OFL 1.1 | |
 | `public/instrument-samples/**` | CC BY 4.0 | Instrument recordings and accompanying records. |
 | `public/race-cars/v3/goblin-high.car` `public/race-cars/v3/goblin-high.webp` `public/race-cars/v3/goblin-light.car` `public/race-cars/v3/goblin-light.webp` `public/race-cars/v3/goblin-medium.car` `public/race-cars/v3/goblin-medium.webp` | CC BY 4.0 | Goblin adaptation and atlases. |
+| `src/shell/theme/pictures/box-quai-sillage.webp` | CC BY 4.0 | Catalogue render of the Goblin adaptation. |
 | `public/race-cars/v3/selva-high.car` `public/race-cars/v3/selva-low.car` `public/race-cars/v3/selva-medium.car` | CC BY 4.0 | Selva adaptation. |
 | `public/race-cars/v3/vacum-gt-high.car` `public/race-cars/v3/vacum-gt-light.car` `public/race-cars/v3/vacum-gt-medium.car` | CC BY 4.0 | Vacum GT adaptation. |
 | `public/race-cars/v3/ternik-high.car` `public/race-cars/v3/ternik-low.car` `public/race-cars/v3/ternik-medium.car` | unknown | Excluded adaptation. |
@@ -212,6 +213,8 @@ additions through 0.2.194 alongside the games licence texts.
 | `public/race-cars/v3/ioneve-high.car` `public/race-cars/v3/ioneve-low.car` `public/race-cars/v3/ioneve-medium.car` | unknown | Excluded adaptation. |
 | `public/race-cars/v3/CC-BY-4.0.txt` `public/race-cars/v3/vinish-source-2026-12-27.md` | CC BY 4.0 | Car licence text and source record. |
 | `scripts/deploy/vendor/js-yaml.mjs` `scripts/deploy/vendor/LICENSE` `scripts/deploy/publisher/**` `scripts/deploy/server/**` | MIT | The publisher and server come from another repository of the same owner. Keep their existing LICENSE files. |
+
+The illustrated Goblin in `src/games/quai-sillage/box.ts` traces the catalogue render and retains the model’s CC BY 4.0 terms.
 
 The instrument recordings and the Goblin, Selva and Vacum GT adaptations retain their upstream CC BY 4.0 terms. Vinish.dev declares CC BY 4.0 for the source models of Ternik, Orvane, Cadrin GT, Sorell and Ioneve. Source not verified. The five adaptations above are excluded from the three STP Games licences. See NOTICE.
 

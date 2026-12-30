@@ -238,14 +238,17 @@ export function Showcase({ module, age, options, choose }: Props) {
           </button>
         ))}
       </div>
-      {credits && <div class="g-model-credits">
-        {credits.map(({ role, title, by, source, author, licence, changes }) => (
-          <p key={role}>
-            <strong>{role}</strong> · “{title}” {by} <a href={source} target="_blank" rel="noreferrer">{author}</a>
-            {', '}<a href={licence} target="_blank" rel="noreferrer">CC BY 4.0</a> · {changes}
-          </p>
-        ))}
-      </div>}
+      {credits && <details class="g-model-credits">
+        <summary>{texts.modelCredits}</summary>
+        <div class="g-model-credit-list">
+          {credits.map(({ role, title, by, source, author, licence, changes }) => (
+            <p key={role}>
+              <strong>{role}</strong> · “{title}” {by} <a href={source} target="_blank" rel="noreferrer">{author}</a>
+              {', '}<a href={licence} target="_blank" rel="noreferrer">CC BY 4.0</a> · {changes}
+            </p>
+          ))}
+        </div>
+      </details>}
       {row(item, 'g-items')}
       {paint && row(paint, 'g-paints')}
       <div class="g-inspect">

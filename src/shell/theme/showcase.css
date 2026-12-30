@@ -166,6 +166,16 @@
   line-height: 1.25;
 }
 
+.g-model-credits summary {
+  cursor: pointer;
+}
+
+.g-model-credit-list {
+  max-height: 8rem;
+  overflow-y: auto;
+  margin-top: 5px;
+}
+
 .g-model-credits p {
   margin: 0;
 }

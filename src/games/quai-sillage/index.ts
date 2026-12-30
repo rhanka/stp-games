@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import type { Action, GameContext, GameInstance, GameModule, GameShape, Outcome } from "../../core/contract";
-import { box, coverPicture } from "./box";
+import { coverPicture } from "./box";
 import { createGarage, garage } from "./garage";
 import { type Button, controlAt, controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
 import { BOOST_SPEED, createRace, lap, LAPS, type Niveau, position, step } from "./rules";
@@ -148,7 +148,7 @@ const game: GameModule = {
   create,
   createShowcase: createGarage,
   scene: RaceRenderer,
-  cover: { box, prepared: COVER, area: { x: 0, y: view.height - view.width, size: view.width }, play: () => {} },
+  cover: { prepared: COVER, area: { x: 0, y: view.height - view.width, size: view.width }, play: () => {} },
 };
 
 export default game;
