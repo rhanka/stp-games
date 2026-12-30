@@ -34,11 +34,14 @@ export function wakeTracker() {
           return;
         }
         previous[i] = at;
-        const last = trails.at(-1);
-        if (last?.boat === i && time - last.end < 0.12 &&
+        const lastIndex = trails.findLastIndex(trail => trail.boat === i);
+        const last = trails[lastIndex];
+        if (last && time - last.end < 0.12 &&
             Math.sign(last.to - last.from) === Math.sign(at - before)) {
           last.to = at;
           last.end = time;
+          trails.splice(lastIndex, 1);
+          trails.push(last);
         } else {
           if (trails.length === 16) trails.shift();
           trails.push({ boat: i, from: before, to: at, end: time });
