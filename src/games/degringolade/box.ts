@@ -1,38 +1,47 @@
-/** The box of the shelf: a kart in full slide, its tyres throwing sparks. Runs when the site is built. */
+/** Essorage from behind, for the catalogue's solid cover. */
 import type { BoxKit, Look } from '../../core/box';
 
-const [SHELL, NAVY] = ['#fff4c9', '#1b2140'];
-const TYRE: Look = { color: '#14111f', gloss: 0.3 };
-const TRIM: Look = { color: '#ed542c', gloss: 0.5 };
-const FIRE: Look = { color: '#ff7a2a', glow: 1 };
+const ENAMEL: Look = { color: '#eef4f8', gloss: 0.7 };
+const CHROME: Look = { color: '#c3c6c3', metal: true, gloss: 0.75 };
+const RUBBER: Look = { color: '#151821', gloss: 0.3 };
+const NAVY = '#1f2a48';
+const TAIL: Look = { color: '#37e0ff', glow: 1.15 };
 
 export function box({ room, block, ball, turned, cut, rod, group }: BoxKit): void {
-  room({ ground: '#e7b873', far: '#5bb8ec', eye: [0.2, 1.9, 5.4], at: [0, 0.68, 0] });
-  group({ at: [0.06, 0.05, 0], turn: [0, -34, -6], scale: 0.84 }, () => {
-    // Low nose, wide pods, high wing.
-    cut([0, 0.36, 0], [[-0.36, -0.2], [0.36, -0.2], [0.3, 0.16], [-0.3, 0.16]], 1.5, { color: SHELL, gloss: 0.7 }, 0.05);
-    block([0, 0.27, 1.02], [0.36, 0.22, 0.8], { color: SHELL, gloss: 0.7 }, 0.08);
-    block([0, 0.41, 0.9], [0.13, 0.05, 1], TRIM, 0.02);
-    block([0, 0.14, 1.42], [1.24, 0.07, 0.3], NAVY, 0.03);
-    for (const x of [-0.5, 0.5]) block([x, 0.32, -0.25], [0.36, 0.32, 0.8], { color: SHELL, gloss: 0.7 }, 0.08);
-    block([0, 0.98, -0.95], [1.4, 0.07, 0.36], { color: SHELL, gloss: 0.7 }, 0.03);
-    for (const x of [-0.68, 0.68]) block([x, 0.94, -0.95], [0.06, 0.32, 0.46], NAVY, 0.02);
-    for (const x of [-0.3, 0.3]) rod([x, 0.45, -0.75], [x, 0.96, -0.95], 0.035, NAVY);
-    for (const z of [0.95, -0.75]) block([0, 0.32, z], [1.5, 0.07, 0.1], NAVY);
-    for (const x of [-0.8, 0.8]) for (const [z, size, turn] of [[0.95, 0.31, -24], [-0.75, 0.38, 0]] as const) {
-      group({ at: [x, size, z], turn: [0, turn, 90] }, () => {
-        const w = size * 0.42;
-        turned([0, 0, 0], [[0, -w], [size * 0.8, -w], [size, -w * 0.6], [size, w * 0.6], [size * 0.8, w], [0, w]], TYRE);
-        turned([0, x < 0 ? w : -w, 0], [[0, -0.02], [size * 0.62, -0.02], [size * 0.62, 0.02], [0, 0.02]], TRIM);
-        turned([0, x < 0 ? w : -w, 0], [[0, -0.04], [size * 0.52, -0.04], [size * 0.52, 0.04], [0, 0.04]], NAVY);
+  room({ ground: '#e7b873', far: '#5bb8ec', eye: [0.2, 1.9, 5.4], at: [0, 0.8, 0] });
+  group({ turn: [0, -23, -5] }, () => {
+    for (const x of [-0.64, -0.46, 0.46, 0.64]) {
+      group({ at: [x, 0.26, 0.78], turn: [0, 0, 90] }, () => {
+        turned([0, 0, 0], [[0, -0.07], [0.24, -0.07], [0.26, -0.04], [0.26, 0.04], [0.24, 0.07], [0, 0.07]], RUBBER);
       });
     }
-    // The driver: a helmet with two ears and a band of light.
-    turned([0, 0.42, -0.2], [[0, 0], [0.3, 0], [0.22, 0.34], [0, 0.4]], NAVY);
-    ball([0, 1.04, -0.18], [0.64, 0.58, 0.64], { color: SHELL, gloss: 0.8 });
-    block([0, 1.04, 0.09], [0.5, 0.15, 0.14], TRIM, 0.06);
-    for (const side of [-1, 1]) cut([side * 0.19, 1.36, -0.2], [[-0.12, -0.14], [0.12, -0.14], [side * 0.06, 0.24]], 0.1, NAVY, 0.02);
+    for (const x of [-0.56, 0.56]) {
+      group({ at: [x, 0.16, -0.74], turn: [0, 0, 90] }, () => {
+        turned([0, 0, 0], [[0, -0.07], [0.16, -0.07], [0.16, 0.07], [0, 0.07]], RUBBER);
+      });
+    }
+    block([0, 0.56, 0.03], [1.12, 0.84, 1.52], ENAMEL, 0.06);
+    block([0, 1, 0.03], [1.16, 0.16, 1.57], ENAMEL, 0.04);
+    block([-0.22, 0.99, 0.83], [0.31, 0.09, 0.04], NAVY, 0.02);
+    block([0.05, 0.90, 0.83], [0.41, 0.028, 0.04], TAIL, 0.008);
+    group({ at: [0.39, 0.99, 0.84], turn: [90, 0, 0] }, () => {
+      turned([0, 0, 0], [[0, 0], [0.065, 0], [0.065, 0.035], [0, 0.04]], TAIL);
+    });
+
+    group({ at: [0, 0.53, 0.82], turn: [90, 0, 0] }, () => {
+      turned([0, 0, 0], [[0.33, 0], [0.42, 0], [0.43, 0.025], [0.41, 0.085], [0.35, 0.085], [0.33, 0.045], [0.33, 0]], CHROME);
+      turned([0, 0, 0], [[0, 0], [0.35, 0], [0.35, 0.03], [0, 0.03]], NAVY);
+    });
+    for (const [x, y, angle, color] of [[-0.14, 0.6, -20, '#f3e9ce'], [0.13, 0.52, 33, '#99dfea'], [-0.06, 0.39, 16, '#cbcfe7']] as const) {
+      group({ at: [x, y, 0.87], turn: [0, 0, angle] }, () => block([0, 0, 0], [0.16, 0.08, 0.03], color, 0.02));
+    }
+    rod([0.46, 0.35, 0.76], [0.58, 0.25, 1.00], 0.072, RUBBER);
+
+    block([0, 1.02, -0.41], [0.45, 0.3, 0.58], NAVY, 0.08);
+    ball([0, 1.38, -0.53], [0.48, 0.45, 0.48], ENAMEL);
+    block([0, 1.36, -0.28], [0.38, 0.06, 0.03], TAIL, 0.015);
+    for (const side of [-1, 1]) {
+      cut([side * 0.16, 1.61, -0.53], [[-0.08, -0.09], [0.08, -0.09], [side * 0.06, 0.16]], 0.09, NAVY, 0.015);
+    }
   });
-  // What a slide throws.
-  for (const [x, y, z, long] of [[0.5, 0.1, 1, 0.3], [0.85, 0.1, 0.75, 0.4], [1.05, 0.2, 0.4, 0.3], [0.7, 0.3, 1, 0.25]] as const) rod([x, y, z], [x + long, y + long * 0.45, z], 0.028, FIRE);
 }
