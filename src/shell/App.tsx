@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { language } from '../core/i18n';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
 import { CONTACT_EMAIL, privacyPages } from '../pwa/privacy';
-import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
 import { AgeChoice } from './catalogue/AgeChoice';
 import type { GameCard } from './catalogue/card';
@@ -32,17 +31,7 @@ import { texts as pageTexts } from './pageTexts';
 import { gameHref, homeHref, parentsHref, route, searchHref, switchViewClick } from './router';
 import { texts as startTexts } from './startTexts';
 import { Icon } from './theme/Icon';
-
-/** Shown on the catalogue only, never during a round. */
-function UpdateNotice() {
-  if (!updateReady.value) return null;
-  return (
-    <div class="notice update" role="status">
-      <p>{pageTexts.newVersion}</p>
-      <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>{pageTexts.update}</Button>
-    </div>
-  );
-}
+import { UpdateNotice } from './UpdateNotice';
 
 /** The button goes with the answer, whoever has asked, the player or the page: whoever had its focus goes on from the first shelf. */
 function toShelves() {
@@ -103,7 +92,7 @@ function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
   const last = outline ? undefined : lastPlayed(games, preferences.state.value.played)?.meta;
   return (
     <div class="g-notes">
-      <UpdateNotice />
+      <UpdateNotice mayReload={() => route.peek().page === 'catalogue'} />
       {outline && <OthersMissed />}
       <MinutesLeft />
       <QuietNow />

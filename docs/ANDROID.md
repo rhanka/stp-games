@@ -86,5 +86,7 @@ are in `docs/play-store/FORMS.md`.
    privacy policy URL, and the answers of `docs/play-store/FORMS.md` (data safety, content rating).
 8. **Submit to internal testing**, install the Play-signed build, and verify: it opens full screen
    without the browser bar, straight on its game; it plays offline after the first opening; the
-   back button leaves the app; the parental settings and the privacy policy stay reachable. Then
-   promote when satisfied.
+   back button leaves the app; the parental settings and the privacy policy stay reachable. On a
+   device that has used the site before (so a service worker is already installed), open the app
+   once the store build is newer than the site visit: the update is offered on the game's start
+   screen, and the button applies it. Then promote when satisfied.

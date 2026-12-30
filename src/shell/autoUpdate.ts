@@ -1,10 +1,11 @@
-import { effect } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { followUpdates, lookForUpdate, tryUpdate } from '../pwa/update';
 import { keepPlace } from './catalogue/place';
 import { query } from './catalogue/query';
 import { isHeld } from './hold';
 import { library } from './library';
 import { parseRoute, route } from './router';
+import { solo } from './solo';
 
 /** Time left to the player after the last gesture on the catalogue, in milliseconds. */
 const QUIET = 2000;
@@ -22,6 +23,24 @@ export function catalogueIsIdle(): boolean {
   // Loading the page again would cut the download of a game.
   if (library.busy.peek()) return false;
   if (query.peek() !== '' || document.activeElement?.matches(FIELD)) return false;
+  return document.querySelector(OPEN) === null;
+}
+
+/** True while the start screen of a game is on screen — no round, no help, no time-up. Set by the game page (src/shell/GamePage.tsx). */
+export const startScreen = signal(false);
+
+/**
+ * Whether the start screen of an app of one game is on screen with nothing in use. The catalogue
+ * never shows in a single-game visit, so this is the one place where an update can be offered
+ * there; the guard is asked again when the player presses the button.
+ */
+export function soloStartIsIdle(): boolean {
+  if (solo.peek() === null || !startScreen.peek()) return false;
+  // The address changes before the route does: a game that is being opened counts as open.
+  if (parseRoute(location.hash).page !== 'game') return false;
+  if (isHeld()) return false;
+  if (library.busy.peek()) return false;
+  if (document.activeElement?.matches(FIELD)) return false;
   return document.querySelector(OPEN) === null;
 }
 

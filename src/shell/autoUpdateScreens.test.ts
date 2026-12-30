@@ -4,7 +4,7 @@ import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameMeta } from '../core/contract';
-import { click, field, installPage, one, page, submit, type, choose } from './testPage';
+import { all, click, field, installPage, one, page, submit, type, choose } from './testPage';
 
 const meta: GameMeta = { id: 'a', title: 'Jeu a', summary: '', learning: '', rules: [], players: 1, view: { width: 1, height: 1 } };
 const show = (what: ComponentChild) => act(() => render(what, page.root as unknown as Element));
@@ -166,4 +166,49 @@ it('never reloads at the address of the settings', async () => {
   route.value = parseRoute(location.hash);
   await afterGesture();
   expect(reload).toHaveBeenCalledOnce();
+});
+
+it('offers the update on the idle start screen of an app, and applies it when the player asks', async () => {
+  const { UpdateNotice } = await import('./UpdateNotice');
+  const { solo } = await import('./solo');
+  const { startScreen, soloStartIsIdle } = await import('./autoUpdate');
+  location.hash = '#/jeu/a';
+  solo.value = 'a';
+  startScreen.value = true;
+  const notice = () => show(h(UpdateNotice, { mayReload: soloStartIsIdle }));
+  await notice();
+  expect(page.root.querySelector('.notice')).toBeNull(); // no version ready yet
+  await newVersion();
+  await notice();
+  const box = page.root.querySelector('.notice');
+  expect(box).not.toBeNull();
+  expect(reload).not.toHaveBeenCalled(); // offered, not applied by itself
+  await act(() => {
+    click(all('button', box!)[0]);
+  });
+  expect(reload).toHaveBeenCalledOnce();
+  solo.value = null;
+  startScreen.value = false;
+});
+
+it('does not apply the update from the start screen of an app once a round has started', async () => {
+  const { UpdateNotice } = await import('./UpdateNotice');
+  const { solo } = await import('./solo');
+  const { startScreen, soloStartIsIdle } = await import('./autoUpdate');
+  location.hash = '#/jeu/a';
+  solo.value = 'a';
+  startScreen.value = true;
+  const notice = () => show(h(UpdateNotice, { mayReload: soloStartIsIdle }));
+  await notice();
+  await newVersion();
+  await notice();
+  const box = page.root.querySelector('.notice');
+  expect(box).not.toBeNull();
+  // A round has started since the notice was shown: the guard, asked again, refuses the reload.
+  startScreen.value = false;
+  await act(() => {
+    click(all('button', box!)[0]);
+  });
+  expect(reload).not.toHaveBeenCalled();
+  solo.value = null;
 });
