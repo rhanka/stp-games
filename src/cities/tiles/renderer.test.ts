@@ -100,3 +100,47 @@ it('releases GPU buffers as soon as a streamed tile is forgotten', () => {
   expect(scene.batches.some((batch) => batch.model === model)).toBe(false);
   renderer.dispose();
 });
+
+it('retires a still forgotten between frames before uploading the same model again', () => {
+  const { gl, calls } = fakeContext();
+  const init = { view: VIEW, theme: testTheme, reducedMotion: true };
+  const scene = new Scene(init);
+  const meter: Meter = { level: 'low', begin: () => false, add: () => false, end: () => {} };
+  const renderer = new TileRenderer(gl as WebGL2RenderingContext, init, scene, meter);
+  const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, ...VIEW } });
+  const masonry = new Mason();
+  masonry.box([1, 1, 1], [0, 0, 0], [1, 1, 1]);
+  const model = masonry.model();
+  const record = (show: boolean) => renderer.record(() => {
+    scene.begin(camera);
+    if (show) scene.stillModel('grand-road-features', model);
+  }, testTheme, true);
+  const draw = () => renderer.draw(VIEW.width, VIEW.height, 0, { left: 0, top: 0, scale: 1 });
+  const made = () => calls.filter(({ name }) => name === 'createBuffer').map(({ made }) => made);
+  const deleted = () => calls.filter(({ name }) => name === 'deleteBuffer').map(({ args }) => args[0]);
+  try {
+    calls.length = 0;
+    record(true);
+    draw();
+    const retired = made();
+    expect(retired).toHaveLength(3);
+
+    calls.length = 0;
+    scene.forgetStill('grand-road-features');
+    record(true);
+    draw();
+    const replacement = made();
+    expect(deleted()).toEqual([retired[2], retired[0], retired[1]]);
+    expect(calls.findLastIndex(({ name }) => name === 'deleteBuffer')).toBeLessThan(calls.findIndex(({ name }) => name === 'createBuffer'));
+    expect(replacement).toHaveLength(3);
+    expect(calls.some(({ name }) => name === 'drawElementsInstanced')).toBe(true);
+
+    calls.length = 0;
+    scene.forgetStill('grand-road-features');
+    record(false);
+    expect(deleted()).toEqual([replacement[2], replacement[0], replacement[1]]);
+    expect(made()).toEqual([]);
+  } finally {
+    renderer.dispose();
+  }
+});
