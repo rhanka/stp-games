@@ -13,7 +13,7 @@ import { LANES } from './things';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
-// Native Float64 table bytes and interpolated barriers from origin/main at 477ae6387, on Node 24.18.0.
+// V8 math differs between Node 22 and 24. Both sets of exact digests come from origin/main at 265055361.
 const publishedTables = {
   ville: '437a1eba9eed9e5f963dd0f84e14da8b1e69a6c67dde5818932e44cc9d3cd169',
   paris: '40b3733e7299ae6b997af0a6a4d9feb21427913129db722bb2bd38142e661ff2',
@@ -22,6 +22,13 @@ const publishedTables = {
   jungle: 'ff3c7d25fb46f4e223e69a41b23b9b1e770ec87bb403a2c1837c7e968f52e665',
   col: '7628b8f71d1f19dbcc61f6d0068dea99850d465ba61555f646b763add8e48855',
 } as const;
+
+const node22Tables = {
+  ...publishedTables,
+  paris: '42bbeb9b6b7925d1cf334af12dbbcc50266cb3e4de035b3226d27fe9b69b26c0',
+  paris1900: '036480ef1ae4dae8c8e9bfe73b60ac595229ab4e1f1f37cdd9ef3792d9b9695a',
+};
+const expectedTables = process.versions.node.split('.')[0] === '22' ? node22Tables : publishedTables;
 
 it.each(['ville', 'paris', 'paris1900', 'plage', 'jungle', 'col'] as const)('retains the original track bytes for %s', (id) => {
   const { circuit, ...track } = trackOf(id);
@@ -34,7 +41,7 @@ it.each(['ville', 'paris', 'paris1900', 'plage', 'jungle', 'col'] as const)('ret
     const edges = track.half.map((_, i) => sideAt({ circuit, ...track }, i + 0.37, side));
     hash.update(new Uint8Array(edges.buffer));
   }
-  expect(hash.digest('hex')).toBe(publishedTables[id]);
+  expect(hash.digest('hex')).toBe(expectedTables[id]);
 });
 
 describe('circuit', () => {

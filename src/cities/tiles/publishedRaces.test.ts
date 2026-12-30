@@ -13,12 +13,27 @@ import { createRace, isOver, step } from '../../games/degringolade/rules';
 import { LEVELS } from '../../games/degringolade/state';
 import { VERGE } from '../../games/degringolade/track';
 
-// Captured from kart-machines-2 at be3d794f9.
 const parts = { paris, cartoon, paris1900, plage, jungle, col };
 const karts = [
   { kart: 'lame', pilot: 'nox' }, { kart: 'frelon', pilot: 'vesper' },
   { kart: 'comete', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
 ] as const;
+
+// V8 math differs between Node 22 and 24. Both sets of exact digests come from origin/main at 265055361.
+const publishedRaces = {
+  paris: 'b44fc30da7b9f5b58b8e167a34bb975c1542013813123ce7e13fbf0ac0d2eeea',
+  cartoon: 'b44fc30da7b9f5b58b8e167a34bb975c1542013813123ce7e13fbf0ac0d2eeea',
+  paris1900: 'da976083902d0debd0a8ce5f9f42479c13a82ca487946620f59ae174d31c9318',
+  plage: '99bb4c5b80123e3c789dc0144b7a6f1827c609539659080d575787394830f73f',
+  jungle: '58108ff6f5ebf734ea94386f0b9363da8b9eb92bb98b44f5f14ed2fb6341b6b3',
+  col: 'c4f51d3121af263ea81fc0c8c0747074fbfe51371ad96b90a0eb8e6a2892593d',
+};
+const node22Races = {
+  ...publishedRaces,
+  paris: '00852de8b6bde08a42b059602c313579a0f3e62bcdab384a8e89808b32a5bfc6',
+  cartoon: '00852de8b6bde08a42b059602c313579a0f3e62bcdab384a8e89808b32a5bfc6',
+  paris1900: 'bb1db1e7b0462208f4a81d9826d7d3453b406291c7b384cca990f80380f7a6dc',
+};
 
 it('matches the published race fingerprints across all six selectable tracks', () => {
   const fingerprints = Object.fromEntries(Object.entries(parts).map(([name, { circuit }]) => {
@@ -39,14 +54,7 @@ it('matches the published race fingerprints across all six selectable tracks', (
     expect(isOver(race), name).toBe(true);
     return [name, digest.digest('hex')];
   }));
-  expect(fingerprints).toEqual({
-    paris: 'b44fc30da7b9f5b58b8e167a34bb975c1542013813123ce7e13fbf0ac0d2eeea',
-    cartoon: 'b44fc30da7b9f5b58b8e167a34bb975c1542013813123ce7e13fbf0ac0d2eeea',
-    paris1900: 'da976083902d0debd0a8ce5f9f42479c13a82ca487946620f59ae174d31c9318',
-    plage: '99bb4c5b80123e3c789dc0144b7a6f1827c609539659080d575787394830f73f',
-    jungle: '58108ff6f5ebf734ea94386f0b9363da8b9eb92bb98b44f5f14ed2fb6341b6b3',
-    col: 'c4f51d3121af263ea81fc0c8c0747074fbfe51371ad96b90a0eb8e6a2892593d',
-  });
+  expect(fingerprints).toEqual(process.versions.node.split('.')[0] === '22' ? node22Races : publishedRaces);
 });
 
 it('matches published handling at both sides of the rough threshold, during recovery and on hard and night bends', () => {
