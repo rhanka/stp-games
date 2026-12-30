@@ -5,6 +5,8 @@ import { Pen } from '../../gl3d/loft';
 import { MODEL_FLOATS } from '../../gl3d/renderer';
 import { project } from '../../gl3d/picking';
 import { Scene } from '../../gl3d/scene';
+import type { StageCamera } from '../../gl3d/stage';
+import type { MutableVec3 } from '../../gl3d/types';
 import { PETIT_PORT, PLAISANCE, VESSELS } from './boat-looks';
 import { vesselModel } from './boats';
 import { fleet, neighbours } from './fleet';
@@ -18,14 +20,19 @@ import { readBoard } from '../../tiles/rules';
 import { DAYS } from './parts/jour';
 import { LEVELS } from './path';
 import { harbour } from './rules';
-import { poses } from './view2d';
+import { poses, type Pose } from './view2d';
 
 /** The level with the most boats, over the path and the days. */
 function fullest(): string {
   let best = LEVELS[0];
+  let most = 0;
   for (const level of [...LEVELS, ...DAYS]) {
     const board = level.split('|')[0];
-    if (new Set(board.replace(/[.#/]/g, '')).size > new Set(best.split('|')[0].replace(/[.#/]/g, '')).size) best = level;
+    const count = new Set(board.replace(/[.#/]/g, '')).size;
+    if (count > most) {
+      best = level;
+      most = count;
+    }
   }
   return best;
 }
@@ -107,6 +114,7 @@ it('measures fourteen moving boats before the eleven are built', () => {
 });
 
 it('chooses distinct hulls for starting neighbours throughout the path and daily boards', () => {
+  const short = VESSELS.slice(1,7), long = VESSELS.slice(7);
   for (const level of [...LEVELS, ...DAYS]) {
     const h = harbour(readBoard(level.split('|')[0]));
     const types = fleet(h);
@@ -114,7 +122,7 @@ it('chooses distinct hulls for starting neighbours throughout the path and daily
     expect(types[0]).toBe('hero');
     expect(types).toEqual(fleet(h));
     for (let i = 1; i < types.length; i++) {
-      const pool = h.boats[i].length === 2 ? VESSELS.slice(1,7) : VESSELS.slice(7);
+      const pool = h.boats[i].length === 2 ? short : long;
       expect(pool).toContain(types[i]);
       for (let j = 0; j < i; j++) {
         if (neighbours(h,i,j)) expect(types[i]).not.toBe(types[j]);
@@ -125,14 +133,15 @@ it('chooses distinct hulls for starting neighbours throughout the path and daily
 
 it('measures the production models and five reference harbours', () => {
   for (const type of VESSELS) {
+    const model = vesselModel(type);
     const scene = new Scene({ view: upright, theme: testTheme, reducedMotion: true });
     scene.begin(eye.camera!);
     scene.push();
-    vesselModel(type).draw3d(scene);
+    model.draw3d(scene);
     scene.pop();
     const { drawCalls, triangles } = scene.stats();
     const plan = createRecordingRenderer(upright);
-    vesselModel(type).draw2d(plan, 180, 180, 43, false);
+    model.draw2d(plan, 180, 180, 43, false);
     console.log(`${type}: ${triangles} tris, ${drawCalls} calls, plan ${plan.calls.length} shapes`);
     expect(drawCalls).toBe(1);
   }
@@ -140,6 +149,7 @@ it('measures the production models and five reference harbours', () => {
     const h = harbour(readBoard(LEVELS[n-1].split('|')[0]));
     const view = harbourView(h, style);
     const eye = solidEye(upright,h.board.width,h.board.height,view);
+    const { grid } = flatEye(upright,h.board.width,h.board.height,view);
     const s = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 1 };
     const moving = h.boats.findIndex((_, i) => {
       const { lo, hi } = h.range(h.start,i);
@@ -157,7 +167,6 @@ it('measures the production models and five reference harbours', () => {
     const moments = [pull, land, { ...land, time: 1.9 }, { ...land, time: 2.66 }];
     for (const [name, theme] of [['day',testTheme],['night',darkTestTheme]] as const) {
       const plan = createRecordingRenderer(upright);
-      const { grid } = flatEye(upright,h.board.width,h.board.height,view);
       view.draw2d({ ...createRecordingRenderer(upright), theme },s,grid);
       view.draw2d({ ...plan, theme },pull,grid);
       console.log(`${style.id} level ${n} ${name}/2d: ${plan.calls.length} shapes`);
@@ -181,16 +190,65 @@ it('measures the production models and five reference harbours', () => {
   }
 });
 
-function bounds(points: readonly (readonly number[])[]) {
-  const x = points.map(p => p[0]), y = points.map(p => p[1]);
-  return { left: Math.min(...x), top: Math.min(...y), right: Math.max(...x), bottom: Math.max(...y) };
+function bounds(points: readonly (readonly number[])[], depth = 1) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const point of points) {
+    left = Math.min(left, point[0]);
+    top = Math.min(top, point[depth]);
+    right = Math.max(right, point[0]);
+    bottom = Math.max(bottom, point[depth]);
+  }
+  return { left, top, right, bottom };
+}
+
+/** Clip each face at the waterline, then combine its intersections with each half-pixel row. */
+function silhouette(camera: StageCamera, { x, y, vertical }: Pose, width: number, height: number,
+  vertices: readonly (readonly number[])[], faces: readonly (readonly number[])[]) {
+  const screen = (u: number, v: number, w: number, point: MutableVec3) => {
+    point[0] = point[1] = point[2] = 0;
+    project(camera, x - width/2 + (vertical ? -w : u), v, y - height/2 + (vertical ? u : w), point);
+    return point;
+  };
+  const projected = vertices.map(([u, v, w]) => v >= 0 ? screen(u, v, w, [0, 0, 0]) : null);
+  const points: MutableVec3[] = [];
+  const crossings: MutableVec3[] = [[0, 0, 0], [0, 0, 0]];
+  const rows = new Map<number, { left: number; right: number }>();
+  for (const face of faces) {
+    points.length = 0;
+    let crossing = 0;
+    for (let k = 0; k < face.length; k++) {
+      const j = face[k], next = face[(k + 1) % face.length];
+      const a = projected[j], b = projected[next];
+      if (a) points.push(a);
+      if ((a === null) !== (b === null)) {
+        const [u, v, w] = vertices[j], [p, q, r] = vertices[next];
+        const t = v / (v - q);
+        points.push(screen(u + (p - u) * t, 0, w + (r - w) * t, crossings[crossing++]));
+      }
+    }
+    if (points.length < 3) continue;
+    for (let j = 0; j < points.length; j++) {
+      const [px, py] = points[j], [qx, qy] = points[(j + 1) % points.length];
+      const end = Math.max(py, qy) * 2;
+      for (let row = Math.ceil(Math.min(py, qy) * 2); row < end; row++) {
+        const hit = px + (qx - px) * (row / 2 - py) / (qy - py);
+        const span = rows.get(row);
+        if (span) {
+          span.left = Math.min(span.left, hit);
+          span.right = Math.max(span.right, hit);
+        } else rows.set(row, { left: hit, right: hit });
+      }
+    }
+  }
+  return rows;
 }
 
 it.each([PLAISANCE, PETIT_PORT])('keeps $name fittings inside their berths and apart at 360 px on all 60 levels', look => {
   const geometry = new Map(VESSELS.map(kind => {
+    const model = vesselModel(kind, look);
     const scene = new Scene({ view: upright, theme: testTheme, reducedMotion: true });
     scene.begin(eye.camera!);
-    vesselModel(kind, look).draw3d(scene);
+    model.draw3d(scene);
     const { vertices, indices } = scene.batches.find(batch => batch.model)!.model!;
     const used = [...new Set(indices)];
     const solid = used.map(i => [...vertices.subarray(i * MODEL_FLOATS, i * MODEL_FLOATS + 3)]);
@@ -198,79 +256,71 @@ it.each([PLAISANCE, PETIT_PORT])('keeps $name fittings inside their berths and a
     const faces = Array.from({ length: indices.length / 3 }, (_, i) =>
       [...indices.subarray(i * 3, i * 3 + 3)].map(index => lookup.get(index)!));
     const renderer = createRecordingRenderer(upright);
-    vesselModel(kind, look).draw2d(renderer, 0, 0, 1, false);
+    model.draw2d(renderer, 0, 0, 1, false);
     // The first polygons are the contact shadow, outside the hull by design.
-    const plan = renderer.calls.slice(vesselModel(kind, look).stations.length - 1).flatMap(call => {
+    const plan = renderer.calls.slice(model.stations.length - 1).flatMap(call => {
       const coords = call.args[0] as number[];
       return Array.from({ length: coords.length / 2 }, (_, i) => coords.slice(i * 2, i * 2 + 2));
     });
-    return [kind, { solid, plan, faces }] as const;
+    return [kind, { solid, plan: bounds(plan), faces }] as const;
   }));
+  const cameras = new Map<string, StageCamera>();
+  const fittings = new Map<string, { berth: ReturnType<typeof bounds>; rows: ReturnType<typeof silhouette> }>();
   const collisions = new Map<string, number>();
   for (const [n, level] of LEVELS.entries()) {
     const h = harbour(readBoard(level.split('|')[0]));
     const { width, height } = h.board;
-    const camera = solidEye(upright, width, height, harbourView(h, look)).camera!;
+    const view = harbourView(h, look);
+    const cameraKey = `${width},${height},${view.rim},${view.high},${view.pitch}`;
+    let camera = cameras.get(cameraKey);
+    if (!camera) {
+      camera = solidEye(upright, width, height, view).camera!;
+      cameras.set(cameraKey, camera);
+    }
     const kinds = fleet(h);
     const s = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 0 };
+    const positions = poses(h, s, true);
     for (const time of [null, 0.61, 1.77, 3.11]) {
-      const boxes = poses(h, s, true).map(({ x, y, length, vertical }, i) => {
+      const boxes = positions.map((pose, i) => {
+        const { x, y, length, vertical } = pose;
         const kind = kinds[i], { solid: vertices, plan, faces } = geometry.get(kind)!;
-        const solid = time === null ? vertices : vertices.map(([u,v,w]) => {
-          const { y, roll, pitch } = swell(look,i,time);
-          const sin = Math.sin(roll), cos = Math.cos(roll);
-          const tilted = u*Math.sin(pitch)+v*Math.cos(pitch);
-          return [u*Math.cos(pitch)-v*Math.sin(pitch),y+tilted*cos-w*sin,tilted*sin+w*cos];
-        });
+        // A repeated berth with the same camera, hull and swell has the same silhouette.
+        const key = `${cameraKey},${kind},${x},${y},${vertical},${time},${time === null ? 0 : i}`;
+        let fitting = fittings.get(key);
+        if (!fitting) {
+          let solid = vertices;
+          if (time !== null) {
+            const { y, roll, pitch } = swell(look, i, time);
+            const sin = Math.sin(roll), cos = Math.cos(roll);
+            const rise = Math.sin(pitch), run = Math.cos(pitch);
+            solid = vertices.map(([u, v, w]) => {
+              const tilted = u * rise + v * run;
+              return [u * run - v * rise, y + tilted * cos - w * sin, tilted * sin + w * cos];
+            });
+          }
+          fitting = { berth: bounds(solid, 2), rows: silhouette(camera, pose, width, height, solid, faces) };
+          fittings.set(key, fitting);
+        }
         const berth = length / 2;
-        for (const box of [bounds(plan), bounds(solid.map(([u,,v]) => [u,v]))]) {
-          const label = `level ${n+1}, ${kind}`;
+        const label = `level ${n+1}, ${kind}`;
+        for (const box of [plan, fitting.berth]) {
           expect(box.left, label).toBeGreaterThan(-berth);
           expect(box.right, label).toBeLessThan(berth);
           expect(box.top, label).toBeGreaterThan(-0.5);
           expect(box.bottom, label).toBeLessThan(0.5);
         }
-        const screen = ([u, v, w]: readonly number[]) => {
-          const point: [number, number, number] = [0,0,0];
-          project(camera, x - width/2 + (vertical ? -w : u), v, y - height/2 + (vertical ? u : w), point);
-          return point;
-        };
-        // One bounding interval per half-pixel row avoids filling the corners of
-        // a long vertical boat's silhouette with a single screen-space box.
-        const rows = new Map<number, { left: number; right: number }>();
-        for (const face of faces) {
-          const points = face.flatMap((j, k) => {
-            const a = solid[j], b = solid[face[(k + 1) % 3]];
-            const visible = a[1] >= 0 ? [screen(a)] : [];
-            if ((a[1] >= 0) !== (b[1] >= 0)) {
-              const t = a[1] / (a[1] - b[1]);
-              visible.push(screen([a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t]));
-            }
-            return visible;
-          });
-          if (points.length < 3) continue;
-          const { top, bottom } = bounds(points);
-          for (let row = Math.ceil(top * 2); row < bottom * 2; row++) {
-            const at = row / 2;
-            const hits = points.flatMap(([px, py], j) => {
-              const [qx, qy] = points[(j + 1) % points.length];
-              return (at >= Math.min(py, qy) && at < Math.max(py, qy)) ?
-                [px + (qx - px) * (at - py) / (qy - py)] : [];
-            });
-            if (!hits.length) continue;
-            const box = rows.get(row);
-            rows.set(row, { left: Math.min(box?.left ?? Infinity, ...hits), right: Math.max(box?.right ?? -Infinity, ...hits) });
-          }
-        }
-        return rows;
+        return fitting.rows;
       });
-      for (const [i, a] of boxes.entries()) for (const [j, b] of boxes.slice(0,i).entries()) {
+      for (const [i, a] of boxes.entries()) for (let j = 0; j < i; j++) {
+        const b = boxes[j];
         for (const [row, first] of a) {
           const second = b.get(row);
           if (!second) continue;
           const overlap = Math.min(first.right, second.right) - Math.max(first.left, second.left);
-          const label = `level ${n+1}, ${kinds[i]} ${h.boats[i].vertical} / ${kinds[j]} ${h.boats[j].vertical}, t=${time}`;
-          if (overlap > 0) collisions.set(label, Math.max(overlap, collisions.get(label) ?? 0));
+          if (overlap > 0) {
+            const label = `level ${n+1}, ${kinds[i]} ${h.boats[i].vertical} / ${kinds[j]} ${h.boats[j].vertical}, t=${time}`;
+            collisions.set(label, Math.max(overlap, collisions.get(label) ?? 0));
+          }
         }
       }
     }
