@@ -8,18 +8,18 @@ and its own splash.
 ## The one data file
 
 `android/games.json` holds, for each game: its `id` on the site, its `package`
-(`ca.senttech.games.<name>`, letters only), its French and English `titles`, its `start` address
-(the site, the mark `?app=<id>` that keeps the visit on this game alone, and `#/jeu/<id>`), its
-`colours` and its declared `age`.
+(`ca.senttech.games.<name>`, letters only), its `code` (the version code of its package at Google),
+its French and English `titles`, its `start` address (the site, the mark `?app=<id>` that keeps the
+visit on this game alone, and `#/jeu/<id>`), its `colours` and its declared `age`.
 
 **The package names are proposals. A package name is permanent once the app is at Google: the owner
 confirms them before the first upload.**
 
-| id | package | fr | en | age |
-| --- | --- | --- | --- | --- |
-| `flipper` | `ca.senttech.games.flipper` | Flipper des histoires | Storybook Pinball | 13+ |
-| `degringolade` | `ca.senttech.games.gommebrulee` | Gomme brûlée | Burnt Rubber | 13+ |
-| `la-barque-coincee` | `ca.senttech.games.barque` | La barque coincée | The Stuck Boat | 13+ |
+| id | package | code | fr | en | age |
+| --- | --- | --- | --- | --- | --- |
+| `flipper` | `ca.senttech.games.flipper` | 20189 | Flipper des histoires | Storybook Pinball | 13+ |
+| `degringolade` | `ca.senttech.games.gommebrulee` | 20189 | Gomme brûlée | Burnt Rubber | 13+ |
+| `la-barque-coincee` | `ca.senttech.games.barque` | 20189 | La barque coincée | The Stuck Boat | 13+ |
 
 `scripts/android-games.mjs` is the only reader of the file:
 
@@ -60,9 +60,11 @@ and checks their permissions (`scripts/android-permissions.mjs` refuses any perm
 choose). It uploads two artifacts, kept 7 days:
 
 - `android-unsigned` — the three bundles, one per game, in `app/build/outputs/bundle/<id>Release/`.
-  `versionName` comes from the root `package.json` and `versionCode` is
-  `major * 1_000_000 + minor * 10_000 + patch`, the same for the three apps (each has its own
-  version space at Google).
+  `versionName` comes from the root `package.json`; `versionCode` is the `code` of the package in
+  `games.json`. Each package has its own version space at Google, and its code alone grows: before
+  each upload of an app, raise its `code` in `games.json` above the last code uploaded for that
+  package — Google refuses a code that is not higher, and none above 2100000000. An update of one
+  app alone (an Android-only fix, for instance) needs no new version of the site.
 - `android-store-pictures` — the store pictures of `android/store/<id>/`.
 
 **Signing.** Today the bundles are unsigned. When the owner has created the protected GitHub

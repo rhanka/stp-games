@@ -4,6 +4,7 @@
     {
       "id": "flipper",
       "package": "ca.senttech.games.flipper",
+      "code": 20189,
       "titles": { "fr": "Flipper des histoires", "en": "Storybook Pinball" },
       "start": "https://games.sent-tech.ca/?app=flipper#/jeu/flipper",
       "colours": { "background": "#25475c", "foreground": "#f4e8cc" },
@@ -12,6 +13,7 @@
     {
       "id": "degringolade",
       "package": "ca.senttech.games.gommebrulee",
+      "code": 20189,
       "titles": { "fr": "Gomme brûlée", "en": "Burnt Rubber" },
       "start": "https://games.sent-tech.ca/?app=degringolade#/jeu/degringolade",
       "colours": { "background": "#5c1450", "foreground": "#f4e8cc" },
@@ -20,6 +22,7 @@
     {
       "id": "la-barque-coincee",
       "package": "ca.senttech.games.barque",
+      "code": 20189,
       "titles": { "fr": "La barque coincée", "en": "The Stuck Boat" },
       "start": "https://games.sent-tech.ca/?app=la-barque-coincee#/jeu/la-barque-coincee",
       "colours": { "background": "#10465b", "foreground": "#f4e8cc" },

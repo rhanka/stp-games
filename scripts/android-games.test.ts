@@ -7,6 +7,7 @@ import { ASSET_LINKS, GENERATED, assetLinks, missingGames, readFingerprints, rea
 const game = {
   id: 'flipper',
   package: 'ca.senttech.games.flipper',
+  code: 20189,
   titles: { fr: 'Flipper des histoires', en: 'Storybook Pinball' },
   start: 'https://games.sent-tech.ca/?app=flipper#/jeu/flipper',
   colours: { background: '#25475c', foreground: '#f4e8cc' },
@@ -40,6 +41,12 @@ it('refuses what is not the convention', () => {
   expect(bad({ colours: { background: 'red', foreground: '#f4e8cc' } })).toThrow('bad background colour');
   expect(bad({ age: '13' })).toThrow('bad age');
   expect(bad({ age: 'all' })).toThrow('bad age');
+  expect(bad({ code: 0 })).toThrow('bad code');
+  expect(bad({ code: -1 })).toThrow('bad code');
+  expect(bad({ code: 1.5 })).toThrow('bad code');
+  expect(bad({ code: '20189' })).toThrow('bad code');
+  expect(bad({ code: 2_100_000_001 })).toThrow('bad code');
+  expect(bad({ code: undefined })).toThrow('missing code');
   expect(bad({ extra: 1 })).toThrow('unknown field extra');
   expect(() => readGames('{"site": "https://games.sent-tech.ca", "games": []}')).toThrow('non-empty');
   expect(() => readGames('not json')).toThrow('not valid JSON');

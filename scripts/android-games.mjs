@@ -24,7 +24,7 @@ const COLOUR = /^#[0-9a-f]{6}$/i;
 const AGE = /^[0-9]+\+$/;
 const SITE = /^https:\/\/[a-z0-9.-]+$/;
 
-const GAME_FIELDS = ['id', 'package', 'titles', 'start', 'colours', 'age'];
+const GAME_FIELDS = ['id', 'package', 'code', 'titles', 'start', 'colours', 'age'];
 
 const fail = (message, where = 'games.json') => { throw new Error(`${where}: ${message}`); };
 
@@ -47,7 +47,7 @@ export function readGames(text) {
     if (!game || typeof game !== 'object' || Array.isArray(game)) fail(`${where}: not an object`);
     for (const key of Object.keys(game)) if (!GAME_FIELDS.includes(key)) fail(`${where}: unknown field ${key}`);
     for (const key of GAME_FIELDS) if (!(key in game)) fail(`${where}: missing ${key}`);
-    const { id, package: name, titles, start, colours, age } = game;
+    const { id, package: name, code, titles, start, colours, age } = game;
     if (typeof id !== 'string' || !ID.test(id)) fail(`${where}: bad id ${id}`);
     if (ids.has(id)) fail(`duplicate id ${id}`);
     ids.add(id);
@@ -75,7 +75,10 @@ export function readGames(text) {
       if (typeof colours[key] !== 'string' || !COLOUR.test(colours[key])) fail(`${where} (${id}): bad ${key} colour ${colours[key]}`);
     }
     if (typeof age !== 'string' || !AGE.test(age)) fail(`${where} (${id}): bad age ${age}: a number followed by +`);
-    return { id, package: name, titles: { fr: titles.fr, en: titles.en }, start, colours: { background: colours.background, foreground: colours.foreground }, age };
+    // The version code of this package at Google. It belongs to the package alone and only grows:
+    // before each upload of this app, raise it above the last code uploaded for this package.
+    if (!Number.isInteger(code) || code < 1 || code > 2_100_000_000) fail(`${where} (${id}): bad code ${code}: an integer from 1 to 2100000000`);
+    return { id, package: name, code, titles: { fr: titles.fr, en: titles.en }, start, colours: { background: colours.background, foreground: colours.foreground }, age };
   });
   return { site: data.site, games };
 }
@@ -219,7 +222,7 @@ if (process.argv[1] === import.meta.filename) {
       process.exit(1);
     }
     assetLinks(games, fingerprints()); // validates the fingerprints file when there is one
-    for (const game of games) console.log(`${game.id}: ${game.package}, "${game.titles.fr}" / "${game.titles.en}", ${game.age}`);
+    for (const game of games) console.log(`${game.id}: ${game.package}, code ${game.code}, "${game.titles.fr}" / "${game.titles.en}", ${game.age}`);
   } else if (command === 'res') {
     const data = read();
     for (const dir of writeRes(root, data)) console.log(`wrote ${dir}`);

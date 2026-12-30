@@ -28,26 +28,6 @@ if (!pkgVersion || !(pkgVersion ==~ /^\d+\.\d+\.\d+$/)) {
     throw new GradleException("Invalid version in ${packageJsonFile}: '${pkgVersion}' (expected major.minor.patch)")
 }
 
-def versionParts = pkgVersion.tokenize('.')
-long major = versionParts[0].toLong()
-long minor = versionParts[1].toLong()
-long patch = versionParts[2].toLong()
-
-if (major >= 2100L) {
-    throw new GradleException("Major version ${major} must be < 2100 for versionCode formula")
-}
-if (minor >= 100L) {
-    throw new GradleException("Minor version ${minor} must be < 100 for versionCode formula")
-}
-if (patch >= 10_000L) {
-    throw new GradleException("Patch version ${patch} must be < 10000 for versionCode formula")
-}
-
-long computedVersionCode = major * 1_000_000L + minor * 10_000L + patch
-if (computedVersionCode <= 0L || computedVersionCode >= 2_100_000_000L) {
-    throw new GradleException("Computed versionCode ${computedVersionCode} must be between 1 and 2099999999")
-}
-
 android {
     namespace = 'ca.senttech.games'
     // Same source and date as targetSdk below: API 36 is what Google Play asks for today.
@@ -59,7 +39,7 @@ android {
         // updates since 2026-08-31 — support.google.com/googleplay/android-developer/answer/11926878
         // and developer.android.com/google/play/requirements/target-sdk, read on 2026-12-30.
         targetSdk = 36
-        versionCode = computedVersionCode.toInteger()
+        // versionCode comes from each flavor below: the code of its package in games.json.
         versionName = pkgVersion
     }
 
@@ -69,6 +49,17 @@ android {
             create(game.id) {
                 dimension 'game'
                 applicationId = game.package
+                // The code of this package in games.json. Each package has its own version space at
+                // Google and its code alone grows: before each upload of this app, raise its code in
+                // games.json above the last code uploaded for this package — an update of this app
+                // alone needs no new version of the site. Google refuses a code not higher than the
+                // last uploaded one, and none above 2100000000.
+                def code = game.code
+                if (!(code instanceof Number) || code < 1 || code > 2_100_000_000L) {
+                    throw new GradleException("Bad code ${code} for '${game.id}' in games.json: an integer from 1 to 2100000000")
+                }
+                versionCode = code.intValue()
+                versionName = pkgVersion
                 manifestPlaceholders = [startUrl: game.start, siteHost: siteHost]
             }
         }

@@ -74,7 +74,9 @@ are in `docs/play-store/FORMS.md`.
    Console into `android/fingerprints.json`, run `node scripts/android-games.mjs assetlinks`, and
    get `/.well-known/assetlinks.json` served — which needs the publisher exception or another way
    onto the host (platform decision) — **before** expecting the browser bar to disappear.
-6. **Run the Android workflow** (Actions → Android → Run workflow). Download
+6. **Run the Android workflow** (Actions → Android → Run workflow). Before each upload of an app,
+   raise its `code` in `android/games.json` above the last code uploaded for that package — each
+   package has its own code, and an update of one app alone needs no new site version. Download
    `android-store-pictures` and `android-signed` (or `android-unsigned` for a first internal test).
 7. **Fill the three store listings**: the texts of `docs/play-store/STORE.md`, the pictures, the
    privacy policy URL, and the answers of `docs/play-store/FORMS.md` (data safety, content rating).
