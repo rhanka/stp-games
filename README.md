@@ -69,5 +69,6 @@ Names, art, sounds and layouts must be original, with the [instrument sample exc
 
 ### Instrument recordings
 
+- **Flipper** has five original table pieces under CC BY-NC 4.0, played with CC0 instrument recordings from Versilian Studios, Karoryfer, FreePats and other contributors. [Piece licences and instrument credits](public/music/CREDITS.md)
 - **Pluie de touches** uses Bengt Nilsson’s Headroom Piano under CC BY 4.0. [Recording credits and provenance](public/instrument-samples/headroom/PROVENANCE.md)
 - **Cordes d’ambre** uses acoustic and electric guitar recordings under CC BY 4.0. [GuitarSet credits](public/instrument-samples/guitarset/PROVENANCE.md) · [Geoff’s Guitar DI credits](public/instrument-samples/geoffs-guitar-di/PROVENANCE.md)
