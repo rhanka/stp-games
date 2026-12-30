@@ -1,7 +1,7 @@
 # Ages
 
 Every game says for which ages it is, and one touch on the first page puts the games of an age first. It is a help to find a game: no birth date is asked, nothing
-is checked, and no game is ever hidden or closed. The bands are in `src/core/ages.ts`.
+is checked, and no game is ever closed. Only a game that says `notFor` an age leaves the first page of that age; the search still finds it. The bands are in `src/core/ages.ts`.
 
 | Band | On the page | Who |
 | --- | --- | --- |
@@ -90,6 +90,8 @@ from: 13,                        // only when the game starts at another age tha
 
 `looksFor: ['11-14']` says that its box also looks right for that age: it then stands among the first ones on the shelf of that age and on those of the categories. The new games stay in the order of their arrival, and the pinned ones in the order of the player. It has to be one of its `ages`.
 
+`notFor: ['3-6']` takes the game off the first page when that age is chosen, unless the family has pinned it. The search still finds it and its address opens it: nothing is locked. Only Flipper des histoires says it, at the owner's request.
+
 `src/shell/build/looks.test.ts` refuses a game without `ages`, and names all of them at once. `from` lies inside the first band, so that whoever has this age finds the game there: a story from 10 is
 in `7-10`, and its box says "10+". The age of a story has to be the one of its scenario.
 
@@ -109,7 +111,7 @@ is already open keeps its own choice until it is loaded again.
 
 - **It is a filter, not somebody's age.** The row is named "Jeux pour…", on the page and for a screen reader; no word says "your age". An account must never read it as the age that somebody has declared.
 - **It is never sent.** `src/shell/keptAge.test.ts` names the only files that read it, and refuses it in the ratings and in the other entries; `e2e/catalogue.spec.ts` looks for each band in every address, header and body, over a visit with a round and a rating.
-- **One choice for one device.** After a teenager, a small child finds the dark look and the shelf "Ados" first: no game is hidden, and "Tous" is one touch. A choice for each player belongs with the accounts.
+- **One choice for one device.** After a teenager, a small child finds the dark look and the shelf "Ados" first, and "Tous" is one touch. A choice for each player belongs with the accounts.
 
 `src/start.ts` puts the look on the page and on the bar of the browser, and the first drawing waits for that script (`blocking="render"`, written by `src/shell/build/languages.ts`): the green room is not seen first. A browser that does not know
 this attribute can still show it for an instant. A page with a kept band also waits for the cards of all the games, as with any kept choice: its first shelf does not come in after the others.

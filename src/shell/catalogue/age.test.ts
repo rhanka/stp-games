@@ -11,7 +11,17 @@ describe('with an age', () => {
   const cards = [aged('a', 'Abeille', ['3-6', '7-10']), aged('b', 'Bambou', ['11-14', '15'], 13), aged('c', 'Cigale', ['11-14']), aged('d', 'Dune')];
   const rows = (age?: Age, part: Partial<Preferences> = {}) => shelves(cards, { ...DEFAULTS, ...part }, undefined, age).map(({ title, games }) => [title, ...games.map(({ meta }) => meta.id)]);
 
-  it('puts its games first, and never hides another one', () => {
+  it('leaves a game that says so off the first page of an age, unless it is pinned', () => {
+    const games = [...cards, { meta: { ...aged('f', 'Flamant', ['7-10']).meta, look: { ages: ['7-10'], since: '0.2.1', notFor: ['3-6'] } } } satisfies GameCard];
+    const seen = (age?: Age, pinned: string[] = []) => shelves(games, { ...DEFAULTS, pinned }, undefined, age).filter((row) => row.games.some(({ meta }) => meta.id === 'f')).map(({ id }) => id);
+    expect(seen('3-6')).toEqual([]);
+    expect(seen('3-6', ['f'])).toContain('pinned');
+    expect(seen()).toEqual(['new', 'category-reflexion']);
+    expect(seen('15')).toEqual(['new', 'category-reflexion']);
+    expect(arrange(games, 'flamant', DEFAULTS).count).toBe(1);
+  });
+
+  it('puts its games first, and hides none that does not ask for it', () => {
     expect(rows()).toEqual([['Réflexion', 'a', 'b', 'c', 'd']]);
     expect(rows('11-14', { pinned: ['a'] })).toEqual([['Ados', 'b', 'c'], ['Épinglés', 'a'], ['Réflexion', 'b', 'c', 'a', 'd']]);
     expect(rows('7-10')).toEqual([['De 7 à 10 ans', 'a'], ['Réflexion', 'a', 'b', 'c', 'd']]);

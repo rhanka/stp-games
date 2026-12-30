@@ -213,9 +213,10 @@ const ALONE = CATEGORIES.filter((category) => 'alone' in category).map(({ id }) 
 /**
  * The rows of the first page: the new games, the pinned ones, then the categories, in the order chosen by the player inside each one. A new or a pinned game
  * also keeps its place in its categories, so that nothing moves under the finger that pins it. With an age, its games have the first row and come first in
- * every other one; no game leaves its rows. `asked`: `orderedAge`.
+ * every other one; only a game that says `notFor` this age, and that is not pinned, leaves its rows. `asked`: `orderedAge`.
  */
-export function shelves(games: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age, asked: boolean | null = null): ShelfRow[] {
+export function shelves(all: readonly GameCard[], preferences: Preferences, starsOf?: (gameId: string) => number, age?: Age, asked: boolean | null = null): ShelfRow[] {
+  const games = age ? all.filter(({ meta }) => !meta.look?.notFor?.includes(age) || preferences.pinned.includes(meta.id)) : all;
   const sort = preferences.sort === 'category' ? 'name' : preferences.sort;
   const sorted = arrange(games, '', { ...preferences, pinned: [], sort }, false, starsOf).groups.flatMap((group) => group.games);
   // Those whose box looks its age before the others.
