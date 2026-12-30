@@ -16,8 +16,8 @@ import { KART_MODELS } from './ways';
 
 const grid = [
   { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
-  { kart: 'frelon', pilot: 'moka' }, { kart: 'bulldog', pilot: 'bison' },
-  { kart: 'lame', pilot: 'croc' }, { kart: 'frelon', pilot: 'vesper' },
+  { kart: 'frelon', pilot: 'croc' }, { kart: 'bulldog', pilot: 'bison' },
+  { kart: 'lame', pilot: 'moka' }, { kart: 'frelon', pilot: 'vesper' },
   { kart: 'bulldog', pilot: 'suie' }, { kart: 'comete', pilot: 'moka' },
 ] as const;
 const tracker = { onLine: true };
@@ -42,10 +42,12 @@ beforeAll(async () => {
   const loaded = new Promise<void>(resolve => {
     let count = 0;
     const stop = kartModels.watch(() => {
-      if (++count === 4) { stop(); resolve(); }
+      if (++count === 8) { stop(); resolve(); }
     });
   });
   kartModels.prepare('lame', scene);
+  kartModels.prepare('frelon', scene);
+  kartModels.prepare('bulldog', scene);
   await loaded;
 });
 
@@ -54,9 +56,9 @@ afterAll(() => vi.unstubAllGlobals());
 it('keeps the grid choice made before downloads and uses only the studio driver on each delivered kart', () => {
   expect(early.every(part => part === undefined)).toBe(true);
   const ready = kartModels.race(grid, 0, scene);
-  expect(ready.map(Boolean)).toEqual([true, true, false, false, false, false, false, false]);
-  expect(requested.filter(url => url.endsWith('-color.webp'))).toHaveLength(2);
-  expect(requested.some(url => /frelon|bulldog|bras-en|haltere|-high/.test(url))).toBe(false);
+  expect(ready.map(Boolean)).toEqual([true, true, true, true, false, false, false, false]);
+  expect(requested.filter(url => url.endsWith('-color.webp'))).toHaveLength(4);
+  expect(requested.some(url => url.endsWith('-high.car'))).toBe(false);
   tracker.onLine = false;
   try { expect(kartModels.race(grid, 0, scene)).toEqual([]); }
   finally { tracker.onLine = true; }
@@ -67,7 +69,7 @@ it.each([
 ] as const)('draws eight moving karts within the %s budget', (level, budget) => {
   scene.level = level;
   const peak = { triangles: 0, drawCalls: 0 };
-  for (const seat of [0, 1]) {
+  for (const seat of [0, 1, 2, 3]) {
     const race = start();
     const show = createShow(race, paris);
     const meshes = kartModels.race(race.karts, seat, scene);
@@ -131,6 +133,7 @@ it('keeps the simulation identical when a leaning model with steering and suspen
 
 it.each([
   ['paris', 'lame', 'nox'], ['plage', 'comete', 'remi'],
+  ['paris', 'frelon', 'croc'], ['plage', 'bulldog', 'bison'],
 ] as const)('keeps the whole %s race scene within its frame budget', (circuit, bolide, pilote) => {
   const entry = withParts(game, value => ({ paris, plage })[value]);
   const last = KART_MODELS.peek();
