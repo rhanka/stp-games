@@ -99,6 +99,20 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
     ] : [],
   });
   const day = look(false), night = look(true);
+  /** Where each hull was when the shadows were drawn, along its lane. They are drawn again only when one has moved: see `shadows` in src/gl3d/types.ts. */
+  const cast: number[] = [];
+  let shadows = 0;
+  const castShadows = (positions: readonly Pose[]) => {
+    let moved = false;
+    for (let i = 0; i < positions.length; i++) {
+      const at = positions[i].vertical ? positions[i].y : positions[i].x;
+      if (Math.abs(at - cast[i]) < 0.002) continue;
+      cast[i] = at;
+      moved = true;
+    }
+    if (moved) shadows++;
+    day.shadows = night.shadows = shadows;
+  };
   return {
     rim, high: 0.45, pitch: 55 * Math.PI / 180,
     ground2d: (r,s,rooms) => sea(r,s,rooms,style),
@@ -109,6 +123,7 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
     draw3d(r,s,begin) {
       const positions = follow(s,r.reducedMotion);
       const dark = r.theme.dark;
+      castShadows(positions);
       begin(dark ? night : day);
       const animated = !isAtRest(r);
       const detail = r.level === 'high' || r.level === 'medium';

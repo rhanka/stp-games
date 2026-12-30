@@ -187,3 +187,24 @@ it('puts the buoys in the free spaces beside a wide board', () => {
     expect(r.calls.some(c => c.method === 'circle' && c.args[0] === x && c.args[1] === y)).toBe(true);
   }
 });
+
+it('asks for new shadows when a hull moves or comes back, and only then', () => {
+  const h = harbour(readBoard(LEVELS[0].split('|')[0]));
+  const view = harbourView(h);
+  const eye = solidEye(upright, 5, 5, view);
+  const shadows = (state: Shown) => {
+    let asked: number | undefined;
+    createRecordingRenderer3D(upright).record({
+      render3d: r => view.draw3d(r, state, look => { asked = look?.shadows; r.begin(eye.camera!, look); }),
+    });
+    return asked;
+  };
+  const s: Shown = { from: h.start, to: h.start, t: 1, dir: 1, chosen: -1, lost: false, joy: -1, time: 0 };
+  const first = shadows(s);
+  expect(shadows({ ...s, time: 1 })).toBe(first);
+  const pulled = shadows({ ...s, time: 1.1, pull: { cell: 10, offset: 0.31 } });
+  expect(pulled).not.toBe(first);
+  const back = shadows({ ...s, time: 1.2 });
+  expect(back).not.toBe(pulled);
+  expect(shadows({ ...s, time: 2 })).toBe(back);
+});
