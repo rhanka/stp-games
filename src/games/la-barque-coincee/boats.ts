@@ -169,9 +169,68 @@ function inflatable() {
   return b;
 }
 
+function wheelhouse(b: BoatModel, x: number, base: number, top: number, length: number, beam: number, finish = ivory, panes = 2) {
+  const h = top-base;
+  b.box(finish,x,(top+base)/2,0,length,h,beam);
+  // Windows wrap from the helm to the sides, with a narrow painted mullion between panes.
+  for (const side of sides) {
+    for (let pane = 0; pane < panes; pane++) {
+      const at = x + (pane - (panes-1)/2)*length/panes;
+      b.box(window,at,top-h*0.34,side*(beam/2+0.003),length/panes-0.039,h*0.34,0.012);
+    }
+    b.box(window,x+length/2+0.003,top-h*0.34,side*beam*0.22,0.012,h*0.34,beam*0.38);
+  }
+  b.box(finish,x+0.021,top,0,length+0.083,0.031,beam+0.051);
+  b.box(window,x+0.015,top+0.019,0,length*0.33,0.014,beam*0.34);
+}
+
+function bitt(b: BoatModel, x: number, y: number, z: number) {
+  b.box(metal,x,y,z,0.071,0.049,0.036);
+  b.box(metal,x,y+0.022,z,0.114,0.025,0.031);
+}
+
+const barge: readonly Station[] = [
+  [-1.40,0.26,0.23,0.22,-0.10,1], [-1.05,0.36,0.34,0.20,-0.11,1],
+  [0,0.37,0.35,0.19,-0.11,1], [1,0.36,0.34,0.21,-0.11,1],
+  [1.32,0.24,0.20,0.24,-0.09,0.8], [1.42,0.06,0.04,0.26,-0.05,0.8],
+];
+function freightBarge() {
+  const b = new BoatModel('barge',barge,wood);
+  b.deck(-1.4,1.42,0.91,s => s[3]+0.003,varnish);
+  b.deck(-0.69,0.96,0.79,() => 0.261,b.paint,2,0.049);
+  for (const x of [-0.65,0.1,0.92]) b.box(varnish,x,0.268,0,0.044,0.112,0.58);
+  wheelhouse(b,-1.001,0.216,0.457,0.447,0.405,wood);
+  for (const side of sides) {
+    for (const x of [-1.18,1.12]) bitt(b,x,0.249,side*0.21);
+    b.spar(dark,[-0.74,0.15,side*0.37],[-0.62,0.15,side*0.37],0.083,true);
+  }
+  return b;
+}
+
+const trawler: readonly Station[] = [
+  [-1.40,0.31,0.25,0.24,-0.11,0.3], [-1.1,0.355,0.287,0.23,-0.12,0.3],
+  [-0.70,0.37,0.31,0.22,-0.13,0.3], [0.20,0.38,0.31,0.25,-0.13,0.2],
+  [0.95,0.28,0.18,0.33,-0.11,0], [1.23,0.125,0.075,0.365,-0.072,0], [1.41,0.02,0.01,0.39,-0.05,0],
+];
+function fishingBoat() {
+  const b = new BoatModel('trawler',trawler);
+  b.deck(-1.39,0.86,0.87,() => 0.163,wood,3);
+  b.foredeck(0.78,ivory,0);
+  wheelhouse(b,0.403,0.17,0.508,0.577,0.407);
+  b.ring(metal,0.568,0.528,0.128,0.071,0.027);
+  for (const side of sides) b.spar(wood,[-0.078,0.21,side*0.235],[0.03,0.64,0],0.026);
+  b.spar(metal,[-0.025,0.637,-0.129],[0.082,0.637,0.129],0.025);
+  b.spar(dark,[-1.17,0.247,-0.247],[-1.17,0.247,0.247],0.067,true);
+  b.box(ivory,-0.52,0.222,-0.142,0.272,0.103,0.193);
+  b.box(wood,-0.55,0.288,-0.142,0.23,0.039,0.164);
+  b.ring(dark,-0.71,0.185,0.128,0.102,0.052);
+  b.ring(varnish,-0.71,0.19,0.128,0.084,0.021);
+  return b;
+}
+
 const models = {
   hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy, punt: harbourPunt, launch: motorLaunch,
-  canoe: pirogue, rib: inflatable,
+  canoe: pirogue, rib: inflatable, barge: freightBarge, trawler: fishingBoat,
 } satisfies Partial<Record<Vessel, () => BoatModel>>;
 const cache = new Map<Vessel, BoatModel>();
 

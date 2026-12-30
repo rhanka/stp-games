@@ -100,12 +100,12 @@ export class BoatModel {
   }
 
   /** Sheer-following foredecks, lower floorboards, and hatch covers share their plan and their loft. */
-  deck(from: number, to: number, beam: number, height: (s: Station) => number, finish: Finish, seams = 2) {
+  deck(from: number, to: number, beam: number, height: (s: Station) => number, finish: Finish, seams = 2, crown = 0.008) {
     const stations = [this.at(from), ...this.stations.filter(([x]) => x > from && x < to), this.at(to)];
     const pen = new Pen<'surface'>();
     loftSections(pen, 'surface', stations.map(s => {
       const y = height(s), w = s[1] * beam;
-      return [s[0], [[-w,y-0.017], [w,y-0.017], [w,y], [0,y+0.008], [-w,y]]];
+      return [s[0], [[-w,y-0.017], [w,y-0.017], [w,y], [0,y+crown], [-w,y]]];
     }));
     this.mesh(pen, finish);
     this.plans.push(poly => outline(poly, stations, finish[0], 1, beam));
@@ -155,6 +155,20 @@ export class BoatModel {
       const end = Math.hypot(dx,dz) > 0.001 ? b : point(a[0]+width, b[1], a[2]);
       stripPlan(poly,a,end,width,finish[0]);
     });
+  }
+
+  ring(finish: Finish, x: number, y: number, z: number, radius: number, width: number) {
+    const pen = new Pen<'surface'>();
+    pen.use('surface');
+    const rows = Array.from({length:9}, (_, i) => {
+      const angle = i*Math.PI/4;
+      return [radius-width,radius].map(r => point(x+r*Math.cos(angle),y,z+r*Math.sin(angle)));
+    });
+    patch(pen,rows);
+    this.mesh(pen,finish);
+    for (let i = 1; i < rows.length; i++) {
+      this.plans.push(poly => poly([rows[i-1][0], rows[i-1][1], rows[i][1], rows[i][0]],finish[0]));
+    }
   }
 
   /** Inflatable collar, tapering along the gunwale. */
