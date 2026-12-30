@@ -13,7 +13,11 @@ import { paintScene } from './scene.mjs';
 
 /** Shows the models without baking them. */
 export class Plain extends Scene {
-  still(_name, _bake, draw) { draw(this); }
+  still(_name, _bake, draw) {
+    this.push();
+    try { draw(this); }
+    finally { this.pop(); }
+  }
 }
 
 export function png(out, wide, high) {
