@@ -1,0 +1,182 @@
+import { half } from '../../gl3d/bake';
+import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
+import type { Renderer3D, Vec3 } from '../../gl3d/types';
+import { modelTiers, type ModelPart, type Tier } from '../../gl3d/wcr1/models';
+import { ARCHITECTURES, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import type { KartId, PilotId } from './state';
+
+const directory = './kart-models/v1/';
+const names: Record<KartId, string> = { comete: 'flambee', lame: 'essorage', frelon: 'bras-en-l-air', bulldog: 'haltere' };
+const tiers = ['low', 'medium', 'high'];
+const notified = new Set<() => void>();
+const models = new Map<KartId, ReturnType<typeof modelTiers>>();
+let catalogue: Promise<readonly string[]> | undefined;
+
+function want(id: KartId, tier: Tier) {
+  if (globalThis.navigator?.onLine === false || !globalThis.location) return;
+  catalogue ??= fetch(directory + 'models.json', { signal: AbortSignal.timeout(10_000) })
+    .then(reply => {
+      if (!reply.ok) throw new Error('No kart models');
+      return reply.json() as Promise<string[]>;
+    }).catch(() => {
+      catalogue = undefined;
+      return [];
+    });
+  const name = names[id];
+  void catalogue.then(available => {
+    if (!Array.isArray(available) || !available.includes(name)) return;
+    let model = models.get(id);
+    if (!model) {
+      model = modelTiers(tier => ({
+        mesh: directory + name + '-' + tiers[tier] + '.car',
+        atlas: directory + 'atlas/' + name + '-color.webp',
+      }), () => notified.forEach(change => change()));
+      models.set(id, model);
+    }
+    model.want(tier);
+  });
+}
+
+const fast = (r: Renderer3D) => r.level === 'high' || r.level === 'medium';
+function garageTier(r: Renderer3D): Tier {
+  if (!fast(r)) return 0;
+  const device = globalThis.navigator as (Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }) | undefined;
+  const strong = !globalThis.matchMedia?.('(pointer: coarse)').matches
+    && (device?.hardwareConcurrency ?? 0) >= 8 && (device?.deviceMemory ?? 8) >= 8 && !device?.connection?.saveData;
+  return r.level === 'high' && strong ? 2 : 1;
+}
+const prebuilt = () => {};
+
+function drawPart(r: Renderer3D, model: Model, slot: string, glass = false) {
+  r.material('satin');
+  r.still(slot, () => model, prebuilt, model, glass);
+}
+
+export type KartMesh = (r: Renderer3D, m: Motion, drive: WheelDrive, x: number, y: number, drop: number, lean: number, dive: number) => boolean;
+
+/** Keep rest positions in the mesh for contact and cast shadows. Each vertex names its rigid joint in within.z. */
+function combine(parts: readonly ModelPart[]): Model {
+  const vertices = new Float32Array(parts.reduce((size, { model }) => size + model.vertices.length, 0));
+  const indices = new Uint32Array(parts.reduce((size, { model }) => size + model.indices.length, 0));
+  const packed = new Uint16Array(vertices.buffer);
+  let start = 0, first = 0;
+  parts.forEach(({ model, pivot }, slot) => {
+    vertices.set(model.vertices, start * MODEL_FLOATS);
+    for (let v = start * MODEL_FLOATS; v < start * MODEL_FLOATS + model.vertices.length; v += MODEL_FLOATS) {
+      for (let axis = 0; axis < 3; axis++) vertices[v + axis] += pivot[axis];
+      packed[v * 2 + 18] = half(slot + 1);
+    }
+    model.indices.forEach((index, i) => { indices[first + i] = index + start; });
+    start += model.vertices.length / MODEL_FLOATS;
+    first += model.indices.length;
+  });
+  return { vertices, indices, atlas: parts[0].model.atlas };
+}
+
+/** Row-major rigid transform of a rest-space vertex about its pivot, plus suspension travel. */
+function joint(out: Float32Array, slot: number, rows: readonly number[], pivot: Vec3, offset: Vec3) {
+  for (let axis = 0; axis < 3; axis++) {
+    const i = axis * 3, to = slot * 12 + axis * 4;
+    const [a, b, c] = [rows[i], rows[i + 1], rows[i + 2]];
+    out.set([a, b, c, pivot[axis] + offset[axis] - a * pivot[0] - b * pivot[1] - c * pivot[2]], to);
+  }
+}
+
+const origin: Vec3 = [0, 0, 0];
+const compiled = new WeakMap<readonly ModelPart[], Model>();
+
+function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: string): KartMesh {
+  const wheelsOf = ARCHITECTURES[id].wheels;
+  const wheels = parts.slice(2).flatMap(({ model, pivot }, slot) => {
+    if (!model.indices.length) return [];
+    const distance = (wheel: typeof wheelsOf[number]) => Math.hypot(wheel.x - pivot[0], wheel.z - pivot[2]);
+    const nearest = wheelsOf.reduce((best, wheel, i) => distance(wheel) < distance(wheelsOf[best]) ? i : best, 0);
+    return [{ pivot, slot, nearest }];
+  });
+  let opaque = compiled.get(parts);
+  if (!opaque) {
+    opaque = combine([parts[0], ...parts.slice(2)]);
+    compiled.set(parts, opaque);
+  }
+  const joints = new Float32Array(60);
+  const rig = { ...opaque, joints };
+  const glass = parts[1];
+  const key = 'imported-' + id + '-' + tier + '-' + instance;
+  return (r, m, drive, x, y, drop, lean, dive) => {
+    const c = Math.cos(lean), s = Math.sin(lean), d = Math.cos(dive), t = Math.sin(dive);
+    joint(joints, 0, [c, -s*d, s*t, s, c*d, -c*t, 0, t, d], origin, [c*x - s*d*y, drop + s*x + c*d*y, t*y]);
+    const spin = m.calm ? 0 : -drive.spin;
+    const cs = Math.cos(spin), ss = Math.sin(spin);
+    for (const { pivot, slot, nearest } of wheels) {
+      const turn = slot < 2 ? drive.steer : 0;
+      const ct = Math.cos(turn), st = Math.sin(turn);
+      joint(joints, slot + 1, [ct, st*ss, st*cs, 0, cs, -ss, -st, ct*ss, ct*cs], pivot,
+        [0, m.calm ? 0 : drive.bounce(nearest), 0]);
+    }
+    if (instance === 'garage') {
+      for (const { pivot: [x, radius, z] } of wheels) {
+        if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
+      }
+    }
+    drawPart(r, rig, key);
+    if (glass.model.indices.length) {
+      r.push();
+      r.translate(0, drop, 0);
+      r.rotateZ(lean);
+      r.rotateX(dive);
+      r.translate(x, y, 0);
+      drawPart(r, glass.model, key + '-glass', true);
+      r.pop();
+    }
+    return true;
+  };
+}
+
+function ready(id: KartId, tier: Tier, instance: string) {
+  const parts = models.get(id)?.best(tier, true);
+  return parts && mesh(id, parts, tier, instance);
+}
+
+const garageMeshes = new Map<string, KartMesh>();
+function inGarage(id: KartId, tier: Tier) {
+  const key = id + tier;
+  const cached = garageMeshes.get(key);
+  if (cached) return cached;
+  const found = ready(id, tier, 'garage');
+  if (found) garageMeshes.set(key, found);
+  return found;
+}
+
+export const kartModels = {
+  watch(change: () => void) {
+    notified.add(change);
+    return () => { notified.delete(change); };
+  },
+  prepare(id: KartId, r: Renderer3D) {
+    const tier = garageTier(r);
+    if (tier > 0) want(id, 1);
+    for (const kart of Object.keys(names) as KartId[]) want(kart, 0);
+    if (tier === 2) want(id, 2);
+  },
+  garage(r: Renderer3D, id: KartId) {
+    if (globalThis.navigator?.onLine === false) return false;
+    const tier = garageTier(r);
+    const draw = inGarage(id, tier) ?? (tier === 2 ? inGarage(id, 1) : undefined) ?? inGarage(id, 0);
+    if (!draw) return false;
+    const motion = { calm: true } as Motion;
+    const drive = { steer: 0, spin: 0, bounce: () => 0 };
+    return draw(r, motion, drive, 0, 0, 0, 0, 0);
+  },
+  race(grid: readonly { kart: KartId; pilot: PilotId }[], seat: number, r: Renderer3D): readonly (KartMesh | undefined)[] {
+    if (globalThis.navigator?.onLine === false) return [];
+    return grid.map(({ kart, pilot }, i) => {
+      if (MACHINES[kart].pilot !== pilot) return;
+      if (i === seat && fast(r)) want(kart, 1);
+      want(kart, 0);
+      const low = ready(kart, 0, 'seat-' + i);
+      const medium = i === seat ? ready(kart, 1, 'seat-' + i) : undefined;
+      if (!medium) return low;
+      return (r, ...args) => (fast(r) ? medium : low)?.(r, ...args) ?? false;
+    });
+  },
+};

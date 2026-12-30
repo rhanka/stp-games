@@ -1,3 +1,5 @@
+import type { KartMesh } from './kartModels';
+import { KART_MODELS } from './ways';
 /** What moves: the machines on their springs, sparks, flames, wind. It reads the race and never writes in it. All is kept from one frame to the next. */
 import { markRoad } from '../../cities/mark';
 import { bake } from '../../gl3d/bake';
@@ -54,6 +56,7 @@ interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: n
 export const MOST = 220;
 
 export interface Show {
+  meshes?: readonly (KartMesh | undefined)[];
   readonly poses: readonly Pose[];
   readonly sparks: Spark[];
   next: number;
@@ -295,7 +298,7 @@ function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: num
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
-export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, top: number, light = false): void {
+export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, top: number, light = false, mesh?: KartMesh): void {
   const machine = ARCHITECTURES[kart.kart];
   light ||= r3.level === 'low' || r3.level === 'plain';
   const m = motionOf(kart, pose, clock, calm, top);
@@ -311,7 +314,7 @@ export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, 
     { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels }, (r) => {
       if (!light && machine.chain) drawChain(r, kart, pose, clock, calm, machine.chain);
       drawFlames(r, kart, pose, clock, calm, machine.flames, light);
-    });
+    }, mesh);
 }
 
 const MODELS = {
@@ -392,6 +395,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   const full = r3.level === 'high';
   const { karts, bodies, foams, boxes, nuts, time } = race;
   const mine = karts[seat];
+  const meshes = show.meshes ??= KART_MODELS.peek()?.race(karts, seat, r3) ?? [];
   const { clock } = show;
   for (let i = 0; i < karts.length; i++) {
     const [kart, pose] = [karts[i], show.poses[i]];
@@ -404,12 +408,16 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     stand(r3, track, kart.s, kart.d, 0);
     const slope = Math.atan(slopeAt(track, kart.s, kart.d));
     r3.rotateX(slope);
-    if (i === seat && !kart.air) {
+    const mesh = meshes[i];
+    if (!mesh && i === seat && !kart.air) {
       // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
       if (kart.wet <= 0) r3.halo(0, 0.06, 0.2, 5.4, [red, green, blue, 0.34], true);
     }
-    if (kart.wet <= 0 && !isWater(track, kart.s, kart.d)) markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
+    if (kart.wet <= 0 && !isWater(track, kart.s, kart.d)) {
+      if (mesh) markRoad(r3, 2.25, 3.05, NIGHT, kart.air ? 0.20 : 0.42);
+      else markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
+    }
     r3.translate(0, kart.y, 0);
     r3.rotateY(-pose.nose - Math.atan2(kart.vd, Math.max(8, kart.vs)) - (calm ? 0 : pose.whirl));
     r3.scale(SIZE);
@@ -427,7 +435,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, i !== seat && (!full || gap > 78 || gap < 42));
+    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, i !== seat && (!full || gap > 78 || gap < 42), mesh);
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);
     r3.halo(0, 1, 1.45, 1.9, [tail[0], tail[1], tail[2], 0.2]);

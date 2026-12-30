@@ -1,3 +1,7 @@
+import { signal } from '@preact/signals';
+import type { kartModels } from './kartModels';
+
+export const KART_MODELS = signal<typeof kartModels>();
 /** What later.ts brings: the other ways to drive, the ghost, the podium and what is heard of the motor. Empty until it has come: a race with the thumb begins and ends without it. */
 import type { Wheel } from './controls';
 import type { followGhost } from './ghost';

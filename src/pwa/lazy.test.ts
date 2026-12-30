@@ -8,7 +8,7 @@ const LAZY = /\bimport\s*\(|import\.meta\.glob|new (Shared)?Worker\(|\bimportScr
 const isBuildOnly = (path: string) => path.startsWith('../shell/build/') || path === './plugin.ts' || path === './packs.ts';
 const page = Object.entries(sources).filter(([path]) => !isBuildOnly(path));
 
-it('loads files from the listed places only, from one game that has models, and from no renderer and no session', () => {
+it('loads files only from the listed places, including optional models', () => {
   expect(page.length).toBeGreaterThan(100);
   expect(page.filter(([, code]) => LAZY.test(code)).map(([path]) => path).sort()).toEqual([
     './library.ts', // downloads the files of a game, before it opens
@@ -27,7 +27,8 @@ it('loads files from the listed places only, from one game that has models, and 
     '../audio/pitched-samples.ts', // individual instrument samples, when effects are enabled
     '../shell/voice/recorded.ts', // optional French recordings, with device speech as fallback
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
-    '../games/quai-sillage/models.ts', // downloads the selected car detail on demand; an offline round uses the built-in car
+    '../gl3d/wcr1/models.ts', // shared optional model downloads; offline rounds have built-in geometry
+    '../games/degringolade/kartModels.ts', // lists the available optional karts after the garage opens
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
     '../opinions/load.ts', // the opinions panel, loaded only when OPINIONS_ON is true
     '../opinions/OpinionPanel.tsx', // all my opinions, when the player asks for them: the panel says so when they do not come

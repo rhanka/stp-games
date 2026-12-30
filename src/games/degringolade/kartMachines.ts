@@ -1,3 +1,4 @@
+import type { KartMesh } from './kartModels';
 import { bake } from '../../gl3d/bake';
 import { latheFaces } from '../../gl3d/faces';
 import { soup } from '../../gl3d/surfaces';
@@ -580,12 +581,20 @@ const CALM_AGE: Record<MachineId, Partial<Record<Action, number>>> = {
  * `body` leans the body alone, after the wheels — the race's springs; zero in the workshop.
  * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
 function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void): void {
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void, mesh?: KartMesh): void {
   // Hold a clear pose for each action. The wheels still respond to steering.
   if (m.calm) m = { ...m, age: CALM_AGE[id][m.action] ?? 0, clock: 0 };
   const machine = ARCHITECTURES[id];
   const look = LOOKS[pilot];
-  machine.wheels.forEach(({ x, z, r: radius, wide }, wheel) => {
+  const rattle = machine.rattle?.(m);
+  const x = rattle?.[0] ?? 0;
+  const y = rattle?.[1] ?? 0;
+  const drop = m.calm ? 0 : body.drop;
+  const lean = m.calm ? 0 : body.lean - m.steer * 0.012;
+  const dive = m.calm ? 0 : body.dive + (m.action === 'boost' ? -0.045 * Math.sin(Math.PI * smooth(m.age / 0.64))
+    : m.action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(m.age / 0.35)) : 0);
+  const imported = mesh?.(r, m, drive, x, y, drop, lean, dive);
+  if (!imported) machine.wheels.forEach(({ x, z, r: radius, wide }, wheel) => {
     r.push();
     r.translate(x, radius + (m.calm ? 0 : drive.bounce(wheel)), z);
     if (z < 0) r.rotateY(drive.steer);
@@ -595,32 +604,30 @@ function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, dr
     r.pop();
   });
   r.push();
-  if (!m.calm) {
-    r.translate(0, body.drop, 0);
-    r.rotateZ(body.lean - m.steer * 0.012);
-    r.rotateX(body.dive + (m.action === 'boost' ? -0.045 * Math.sin(Math.PI * smooth(m.age / 0.64))
-      : m.action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(m.age / 0.35)) : 0));
+  r.translate(0, drop, 0);
+  r.rotateZ(lean);
+  r.rotateX(dive);
+  r.translate(x, y, 0);
+  if (!imported) {
+    r.still(`machine-${id}-${pilot}`, bake, (into) => {
+      machine.build(into, pilot);
+      into.push();
+      into.translate(machine.seat.x, machine.seat.y, machine.seat.z);
+      into.rotateX(machine.seat.tilt);
+      drawPilot(into, pilot, 'all');
+      into.pop();
+    }, 0);
+    r.material('enamel');
+    PARTS[id](r, m, hex(look.body), hex(look.trim), pilot, light);
   }
-  const rattle = machine.rattle?.(m);
-  if (rattle) r.translate(rattle[0], rattle[1], 0);
-  r.still(`machine-${id}-${pilot}`, bake, (into) => {
-    machine.build(into, pilot);
-    into.push();
-    into.translate(machine.seat.x, machine.seat.y, machine.seat.z);
-    into.rotateX(machine.seat.tilt);
-    drawPilot(into, pilot, 'all');
-    into.pop();
-  }, 0);
-  r.material('enamel');
-  PARTS[id](r, m, hex(look.body), hex(look.trim), pilot, light);
   inside?.(r);
   r.pop();
 }
 
 /** A machine in the race: its wheels turned by the race, its body and driver baked, its motion part driven by the race's state. */
 export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void): void {
-  machineCore(r, id, pilot, m, drive, light, body, inside);
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void, mesh?: KartMesh): void {
+  machineCore(r, id, pilot, m, drive, light, body, inside, mesh);
 }
 
 export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {

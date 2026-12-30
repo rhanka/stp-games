@@ -1,3 +1,5 @@
+import { effect } from '@preact/signals';
+import { KART_MODELS } from './ways';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameOption } from '../../core/contract';
@@ -54,6 +56,8 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
     let renderer: GLRenderer;
     let camera: CameraRig;
     let last = 0;
+    let first = true;
+    let prepared = '';
     const color = window.matchMedia('(prefers-color-scheme: dark)');
     let theme: ReturnType<typeof readTheme>;
     const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, () => {
@@ -75,9 +79,15 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
         r.push();
         r.rotateY(turn.current);
         r.shadow(0, 0, 0, 2.7, 3.5);
-        drawWorkshopKart(r, kart, MACHINES[kart].pilot, { action: 'rest', age: 0, clock: 0 }, true, false);
+        const models = first ? undefined : KART_MODELS.peek();
+        if (models && prepared !== kart + r.level) {
+          prepared = kart + r.level;
+          models.prepare(kart, r);
+        }
+        if (!models?.garage(r, kart)) drawWorkshopKart(r, kart, MACHINES[kart].pilot, { action: 'rest', age: 0, clock: 0 }, true, false);
         r.pop();
       });
+      if (first) { first = false; return true; }
       return !reduced;
     }, () => setFlat(true));
     try {
@@ -89,6 +99,11 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
       return;
     }
     draw.current = frames.ask;
+    const stop = effect(() => {
+      const models = KART_MODELS.value;
+      frames.ask();
+      return models?.watch(frames.ask);
+    });
     const resize = new ResizeObserver(frames.resize);
     resize.observe(stage);
     const visible = new IntersectionObserver(([entry]) => frames.visible(entry.isIntersecting));
@@ -98,6 +113,7 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
     color.addEventListener('change', recolor);
     motionPreference.addEventListener('change', motion);
     return () => {
+      stop();
       draw.current = () => {};
       frames.visible(false);
       resize.disconnect();

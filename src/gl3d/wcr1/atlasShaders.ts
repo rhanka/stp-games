@@ -32,6 +32,8 @@ void main() {
   vertex = vertex.replace(/vGrain\s*=.*?;/, 'vGrain = vUV.z < -0.5 ? vec4(0.0) : materials[mat + 1];');
   fragment = fragment.replace(/vec3 base\s*=.*?;/, `
   vec3 base = vColor.rgb * texel;
+`).replace(/vec3 arnd\s*=.*?;/, `$&
+  if (vUV.z < -0.5) arnd *= mix(0.70, 1.06, smoothstep(-0.25, 0.75, facing));
 `).replace(/rgb\s*\+=\s*vColor\.rgb\s*\*\s*vOwn\.z;/, 'rgb += vOwn.z * (vUV.z < -0.5 ? base : vColor.rgb);');
   return [vertex, fragment];
 }
