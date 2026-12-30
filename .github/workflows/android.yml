@@ -17,7 +17,7 @@ jobs:
   build:
     # The three release bundles, unsigned, and the store pictures. No secret is read.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +37,12 @@ jobs:
           node scripts/android-games.mjs check
           node scripts/android-games.mjs res
           SHARP_FROM=android/tools node scripts/android-store.mjs
+      - name: Build the site and take the pictures of the games in play
+        run: |
+          set -euo pipefail
+          npm run build
+          bash scripts/chromium.sh
+          node scripts/android-shots.mjs
       - name: Build the three unsigned release bundles
         working-directory: android
         run: |

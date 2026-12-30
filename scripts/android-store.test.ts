@@ -42,7 +42,7 @@ it('leaves the box to the drawing of the game when nobody has painted it', () =>
   expect(sources.parts).toEqual([]);
 });
 
-it('plans the icon, the five foregrounds, the feature and two phone pictures', () => {
+it('plans the icon, the five foregrounds and the feature — no phone compositions', () => {
   const sources = { box: '/box.webp', parts: ['/a.webp', '/b.webp', '/c.webp'] };
   const outputs = plan(game, sources);
   const icon = outputs.find(({ file }) => file.endsWith('icon-512.png'));
@@ -60,21 +60,14 @@ it('plans the icon, the five foregrounds, the feature and two phone pictures', (
   const feature = outputs.find(({ file }) => file.endsWith('feature-1024x500.png'));
   expect(feature).toMatchObject({ width: 1024, height: 500, background: '#25475c' });
   expect(feature.pieces.map(({ source, index }) => [source, index])).toEqual([['box', 0], ['part', 0], ['part', 1]]);
-  const phones = outputs.filter(({ file }) => file.includes('phone-'));
-  expect(phones.map(({ file }) => file)).toEqual([join('android/store', 'flipper', 'phone-1.png'), join('android/store', 'flipper', 'phone-2.png')]);
-  for (const phone of phones) expect(phone).toMatchObject({ width: 1080, height: 1920, background: '#25475c' });
-  expect(phones[0].pieces.map(({ source, index }) => [source, index])).toEqual([['box', 0], ['part', 0]]);
-  expect(phones[1].pieces.map(({ source, index }) => [source, index])).toEqual([['box', 0], ['part', 1]]);
+  // The phone pictures are real captures of the games in play (scripts/android-shots.mjs), not compositions.
+  expect(outputs.filter(({ file }) => file.includes('phone-'))).toEqual([]);
 });
 
 it('plans a game without painted game pictures from its box alone', () => {
   const outputs = plan({ ...game, id: 'la-barque-coincee' }, { box: null, parts: [] });
   const feature = outputs.find(({ file }) => file.endsWith('feature-1024x500.png'));
   expect(feature.pieces).toEqual([{ source: 'box', index: 0, x: 40, y: 40, width: 944, height: 420, crop: 'contain' }]);
-  const phones = outputs.filter(({ file }) => file.includes('phone-'));
-  expect(phones).toHaveLength(2);
-  expect(phones[0].pieces[0]).toMatchObject({ source: 'box', crop: 'contain' });
-  expect(phones[1].pieces[0]).toMatchObject({ source: 'box', crop: 'cover', x: 0, y: 0, width: 1080, height: 1920 });
   // The foregrounds are still planned: the box the game draws itself fills them.
   expect(outputs.filter(({ file }) => file.includes('ic_launcher_foreground.png'))).toHaveLength(DENSITIES.length);
 });

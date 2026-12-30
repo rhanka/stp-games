@@ -6,8 +6,10 @@ into the Play Console; the character counts are verified below each limit. Owner
 button. The declared age is 13+ for the three apps; children keep the site, and the declared age
 can be widened later.
 
-The pictures come from `scripts/android-store.mjs` (artifact `android-store-pictures` of the
-Android workflow): `icon-512.png`, `feature-1024x500.png`, `phone-1.png`, `phone-2.png` per game.
+The pictures come from the Android workflow (artifact `android-store-pictures`): `icon-512.png`
+and `feature-1024x500.png` from `scripts/android-store.mjs` (compositions of the game's own box and
+pictures — the feature picture only), and the phone pictures from `scripts/android-shots.mjs`, real
+captures of the games in play.
 
 ---
 
@@ -186,8 +188,9 @@ From the `android-store-pictures` artifact of the Android workflow, in `android/
 
 - [ ] App icon: `icon-512.png` (512 × 512 PNG).
 - [ ] Feature graphic: `feature-1024x500.png` (1024 × 500 PNG).
-- [ ] Phone screenshots: `phone-1.png`, `phone-2.png` (1080 × 1920 PNG). Add more from the same
-      script when painted `part-<id>-*.webp` pictures exist.
+- [ ] Phone screenshots: `phone-1-fr.png` … `phone-6-fr.png` and `phone-1-en.png` … `phone-6-en.png`
+      (1080 × 1920 PNG) — real captures of the games in play from `scripts/android-shots.mjs`, six
+      per game in each language.
 - [ ] Short description, long description, title: the texts above.
 - [ ] Privacy policy: the URL of `privacy.html` / `confidentialite.html` on the site (see
       `PRIVACY.en.md` / `PRIVACY.fr.md`), once `CONTACT_EMAIL` is set and the web build is deployed.

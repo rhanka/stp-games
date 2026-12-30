@@ -7,16 +7,18 @@
 // - its box picture: the painted src/shell/theme/pictures/box-<id>.webp when it exists, otherwise
 //   the box the game draws itself, through src/shell/build/boxSheet.ts as scripts/boxes.mjs does;
 // - its game pictures: the painted src/shell/theme/pictures/part-<id>-*.webp, when they exist.
-// A game without painted game pictures gets compositions of its box alone.
+// A game without painted game pictures gets a feature graphic of its box alone.
 //
 // The outputs, none of them committed:
 // - android/store/<id>/icon-512.png         the store icon, 512 x 512, the box filling the square;
 // - android/store/<id>/feature-1024x500.png the feature graphic, the box and two game pictures on
-//   the colour of the game;
-// - android/store/<id>/phone-1.png, phone-2.png   phone pictures, 1080 x 1920;
+//   the colour of the game — the compositions stay for this picture only;
 // - android/app/generated/<id>/res/drawable-<density>/ic_launcher_foreground.png   the adaptive icon
 //   foreground at five densities, the box inside the safe square; the background stays the colour
 //   of games.json and the house pawn of main stays the default when this script has not run.
+//
+// The phone pictures are NOT made here: they are real captures of the games in play, taken by
+// scripts/android-shots.mjs on the runner after the site build.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -74,18 +76,7 @@ export function plan(game, sources) {
     feature.pieces.push(piece('box', 0, 40, 40, 944, 420, 'contain'));
   }
   outputs.push(feature);
-  // The phone pictures: the box above a game picture; without game pictures, the box alone, then a
-  // closer look at it.
-  const phone = (name, pieces) => outputs.push({ file: join(STORE, game.id, name), width: 1080, height: 1920, background: band, pieces });
-  if (sources.parts.length > 0) {
-    sources.parts.slice(0, 2).forEach((_, index) => phone(`phone-${index + 1}.png`, [
-      piece('box', 0, 60, 60, 960, 800, 'contain'),
-      piece('part', index, 60, 900, 960, 960, 'contain'),
-    ]));
-  } else {
-    phone('phone-1.png', [piece('box', 0, 60, 60, 960, 1800, 'contain')]);
-    phone('phone-2.png', [piece('box', 0, 0, 0, 1080, 1920, 'cover')]);
-  }
+  // The phone pictures are real captures of the games in play, not compositions: scripts/android-shots.mjs.
   return outputs;
 }
 

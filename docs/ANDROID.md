@@ -28,12 +28,12 @@ table, circuit or level opened once is downloaded then and kept on the device.
 
 ## Store pictures
 
-`scripts/android-store.mjs` makes them from the games' own pictures, on the runner (the Android
-workflow, artifact `android-store-pictures`): store icon 512×512, adaptive icon foreground at five
-densities, feature graphic 1024×500, two phone pictures 1080×1920. A game without painted
-`part-<id>-*.webp` pictures (La barque coincée today) gets compositions of its box alone; painting
-part pictures enriches them. The texts of each store page, in both languages, are in
-`docs/play-store/STORE.md`.
+`scripts/android-store.mjs` makes the store icon 512×512, the adaptive icon foreground at five
+densities and the feature graphic 1024×500 from the games' own pictures, on the runner (the Android
+workflow, artifact `android-store-pictures`) — the compositions stay for the feature picture only.
+The phone pictures are real captures of the games in play by `scripts/android-shots.mjs`, after the
+site build and the chromium of the tests: six per game in each language, portrait 1080×1920. The
+texts of each store page, in both languages, are in `docs/play-store/STORE.md`.
 
 ## `/.well-known/assetlinks.json`
 
@@ -55,8 +55,8 @@ are in `docs/play-store/FORMS.md`.
 
 ## Known limits
 
-- The sharp execution of `scripts/android-store.mjs` and the Gradle build run on the runner only;
-  they were not run on the machine that wrote them.
+- The sharp execution of `scripts/android-store.mjs`, the captures of `scripts/android-shots.mjs`
+  and the Gradle build run on the runner only; they were not run on the machine that wrote them.
 - The rest of the shell is at 29869 of its 30000 byte budget and `quatre-cases-libres` at 39990 of
   40000 after the single-game mode: the next change to shared shell code must watch the budgets
   (`src/pwa/packs.ts`).
