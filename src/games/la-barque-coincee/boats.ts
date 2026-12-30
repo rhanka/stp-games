@@ -228,13 +228,64 @@ function fishingBoat() {
   return b;
 }
 
+const cruiser: readonly Station[] = [
+  [-1.41,0.18,0.11,0.25,-0.06,0.4], [-1.13,0.281,0.202,0.234,-0.09,0.4],
+  [-0.85,0.34,0.27,0.22,-0.12,0.4], [0,0.37,0.30,0.22,-0.13,0.3],
+  [0.85,0.24,0.16,0.26,-0.10,0.1], [1.14,0.135,0.077,0.28,-0.065,0.04], [1.42,0.01,0.01,0.30,-0.03,0],
+];
+function sailingCruiser() {
+  const b = new BoatModel('cruiser_sail',cruiser,dark);
+  b.foredeck(-0.40,wood,5);
+  b.deck(-1.41,-1.13,0.91,s => s[3]+0.002,wood);
+  b.deck(-1.13,-0.40,0.66,() => 0.088,wood,2);
+  for (const side of sides) {
+    b.spar(wood,[-1.13,0.211,side*0.165],[-0.40,0.207,side*0.22],0.109);
+    b.spar(metal,[1.02,0.287,0.10*side],[1.18,0.325,0.065*side],0.018);
+    for (const x of [-0.145,0.31]) b.box(window,x,0.296,side*0.207,0.106,0.044,0.015);
+  }
+  b.box(ivory,0.035,0.288,0,0.865,0.101,0.404);
+  b.box(ivory,0.046,0.34,0,0.793,0.023,0.375);
+  for (const x of [-0.22,0.303]) b.box(window,x,0.357,0,0.166,0.014,0.223);
+  b.spar(metal,[-1.27,0.249,0],[-1.27,0.40,0.025],0.037);
+  b.spar(metal,[1.18,0.277,0],[1.18,0.40,0.044],0.028);
+  b.spar(wood,[-1.32,0.41,0.022],[1.27,0.409,0.054],0.034,true);
+  b.spar(b.paint,[-0.89,0.413,0.026],[0.89,0.412,0.048],0.063);
+  bitt(b,0.98,0.277,0);
+  return b;
+}
+
+const river: readonly Station[] = [
+  [-1.40,0.32,0.27,0.24,-0.09,0.2], [-1.15,0.35,0.296,0.236,-0.096,0.2],
+  [-0.65,0.36,0.31,0.24,-0.10,0.2], [0.25,0.36,0.30,0.28,-0.10,0.1],
+  [0.95,0.25,0.17,0.31,-0.08,0], [1.21,0.121,0.073,0.321,-0.057,0], [1.41,0.02,0.01,0.33,-0.04,0],
+];
+function riverCruiser() {
+  const b = new BoatModel('river_cruiser',river,dark);
+  b.foredeck(0.52,ivory,0);
+  b.box(wood,-1.39,0.132,0,0.147,0.027,0.48);
+  b.deck(-1.40,-0.51,0.76,() => 0.125,wood,3);
+  b.box(ivory,-1.188,0.197,0,0.175,0.091,0.462);
+  b.box(ivory,-0.923,0.195,0.178,0.436,0.089,0.107);
+  wheelhouse(b,0.029,0.21,0.465,1.117,0.467,ivory,3);
+  for (const side of sides) {
+    const z = side*0.244;
+    b.spar(metal,[0.60,0.302,z],[0.94,0.351,z*0.72],0.019);
+    b.spar(metal,[-1.17,0.222,z],[-1.08,0.392,z],0.019);
+    b.spar(metal,[-0.7,0.232,z],[-0.73,0.392,z],0.019);
+    b.spar(metal,[-1.08,0.392,z],[-0.73,0.392,z],0.019);
+  }
+  b.spar(metal,[-1.08,0.392,-0.244],[-1.08,0.392,0.244],0.019);
+  return b;
+}
+
 const models = {
   hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy, punt: harbourPunt, launch: motorLaunch,
   canoe: pirogue, rib: inflatable, barge: freightBarge, trawler: fishingBoat,
-} satisfies Partial<Record<Vessel, () => BoatModel>>;
+  cruiser_sail: sailingCruiser, river_cruiser: riverCruiser,
+} satisfies Record<Vessel, () => BoatModel>;
 const cache = new Map<Vessel, BoatModel>();
 
-export function vesselModel(kind: keyof typeof models): BoatModel {
+export function vesselModel(kind: Vessel): BoatModel {
   let model = cache.get(kind);
   if (!model) {
     model = models[kind]();
