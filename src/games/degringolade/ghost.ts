@@ -1,22 +1,17 @@
 /** Whom one raced last time: the best race, read from its trace and drawn as clear glass. In later.ts: a race begins without it. */
+import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
-import { ARCHITECTURES } from './kartMachines';
-import { LOOKS } from './karts3d';
+import { buildGhostMachine } from './kartMachines';
 import { type Best, type Mark, MARK, MIDDLE, ZERO } from './memory';
 import { SIZE, stand } from './show';
-import { hex } from './solid';
 import type { Kart, KartId, PilotId } from './state';
 import { read, type Track } from './track';
 
-/** The best race of before: its machine as clear glass, without its driver, as today. */
+const bakeGhost = (batches: Parameters<typeof bake>[0]) => bake(batches, 0.32);
+
+/** The best race of before: its machine as clear glass, without its driver. */
 function createGhost(kart: KartId, pilot: PilotId): (r3: Renderer3D) => void {
-  const machine = ARCHITECTURES[kart];
-  const tail = hex(LOOKS[pilot].tail, 0.35);
-  return (r3) => {
-    machine.build(r3, pilot, 0.3);
-    r3.material('matte');
-    for (const { x, z, r, wide } of machine.wheels) r3.box(x, r, z, wide, r * 1.5, r * 1.5, tail, 0.3);
-  };
+  return (r3) => r3.still(`ghost-${kart}-${pilot}`, bakeGhost, (into) => buildGhostMachine(into, kart, pilot), 0, true);
 }
 
 /** Reads it back: one table, and at each frame the place between two marks. */
@@ -56,8 +51,8 @@ function drawGhost(r3: Renderer3D, track: Track, mark: { readonly s: number; rea
 
 export function followGhost({ kart, pilot, trace }: Best, track: Track): (r3: Renderer3D, time: number, own: Kart) => void {
   const [replay, mark] = [readTrace(trace), { s: 0, d: 0, y: 0 }];
-  let ghost: ReturnType<typeof createGhost> | null = null;
+  const ghost = createGhost(kart, pilot);
   return (r3, time, own) => {
-    if (replay(mark, time)) drawGhost(r3, track, mark, own, (ghost ??= createGhost(kart, pilot)));
+    if (replay(mark, time)) drawGhost(r3, track, mark, own, ghost);
   };
 }

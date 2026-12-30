@@ -528,6 +528,19 @@ export const ARCHITECTURES: Record<MachineId, Architecture> = {
 
 const PARTS: Record<MachineId, Part> = { frelon: hands, bulldog: deadlift, lame: washer, comete: barbecue };
 
+/** The saved ghost has the body and signature part in their rest pose, with an empty seat. */
+export function buildGhostMachine(r: Renderer3D, id: MachineId, pilot: PilotId): void {
+  const machine = ARCHITECTURES[id];
+  const look = LOOKS[pilot];
+  machine.build(r, pilot);
+  r.material('enamel');
+  PARTS[id](r, { action: 'rest', age: 0, clock: 0, speed: 0, stage: 0, steer: 0, calm: true }, hex(look.body), hex(look.trim), pilot);
+  r.material('matte');
+  for (const { x, z, r: radius, wide } of machine.wheels) {
+    r.box(x, radius, z, wide, radius * 1.5, radius * 1.5, hex(look.tail), 0.3);
+  }
+}
+
 /** How the wheels of a machine are driven from outside: spin in radians, steer of the front wheels, bounce in metres. */
 export interface WheelDrive { spin: number; steer: number; bounce: (wheel: number) => number }
 
