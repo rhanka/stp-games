@@ -7,7 +7,8 @@ SHA-256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.
 https://www.apache.org/licenses/LICENSE-2.0.txt
 
 Runtime versions below were verified against package-lock.json and the installed
-package manifests for the 0.2.189 tree.
+package manifests for 0.2.189. The locked dependency versions are the same in
+0.2.193.
 
 These attributions accompany the components identified below. When distributing
 a subset, carry the notices that pertain to what you distribute. These notices
@@ -27,7 +28,7 @@ Copyright (c) 2026 Sentropic
 
 @sentropic/sound 0.1.2 (MIT AND CC0-1.0), the original MIT notice retained
 by @sentropic/scene 0.1.1, and the historical top-level licence of this
-project through version 0.2.189
+project through version 0.2.193
 Copyright (c) 2026 stp-games contributors
 
 Vite 8.4.5 core, where its runtime helpers are included in a build
@@ -121,6 +122,25 @@ y compris sur la borne gratuite d’un café, accessible de la même façon
 aux personnes qui n’achètent rien. Cette permission est indépendante de
 la licence CC BY-NC 4.0.
 
+Recorded Flipper music / Musiques enregistrées du flipper
+---------------------------------------------------------
+
+The five original Flipper MP3s under public/music/ are CC BY-NC 4.0.
+Their recordings use the following CC0 1.0 sample banks. See
+public/music/CREDITS.md for the sources, revisions and per-piece credits.
+
+* Versilian Studios: VSCO 2 CE and VCSL
+* Versilian Studios and Karoryfer: Virtuosity Drums
+* Karoryfer: Emily Guitar, Legato Vocal Tutorial and 272 Merry Orks
+* FreePats: Button Accordion HN, Spanish Classical Guitar, Electric Bass YR
+  and World Percussion
+* Ganjo, Cithara Barbarica and Body Percussion
+
+Les cinq MP3 originaux du flipper dans public/music/ sont sous CC BY-NC 4.0.
+Les banques d’échantillons ci-dessus sont sous CC0 1.0. Les sources, leurs
+révisions et les crédits par morceau figurent dans public/music/CREDITS.md.
+https://creativecommons.org/publicdomain/zero/1.0/
+
 Paris circuit data
 ------------------
 
@@ -196,7 +216,7 @@ src/games/quai-sillage/ASSETS.md and public/race-cars/v3/vinish-source-2026-12-2
   glass, grilles and lamps were adapted as detailed in the source record.
   https://vinish.dev/free-3d-models/realistic-cars
 
-Source not verified. The vinish.dev page reviewed on 29 December 2026
+Source status: unknown. The vinish.dev page reviewed on 29 December 2026
 and the five source GLBs declare CC BY 4.0 for the source models. The
 publisher’s identity and the origin of the geometry remain unverified.
 The five adaptations are excluded from the three STP Games licences.
@@ -232,7 +252,7 @@ soumise à la politique d’utilisation de Mistral.
 https://legal.mistral.ai/terms/commercial-terms-of-service/
 https://legal.mistral.ai/terms/usage-policy/
 
-Source not verified. The origin of the preset voices, any speaker consents
+Source status: unknown. The origin of the preset voices, any speaker consents
 and any third-party permissions to redistribute the clips as separate
 files remain unverified. The .mp3 recordings are excluded from the three
 STP Games licences. The manifest.json is covered by the games licence.
@@ -270,13 +290,13 @@ under MPL and tell recipients how to obtain it. Vite's LICENSE.md also lists
 notices for code bundled into Vite. Consult those entries when shipping that
 code. Running a build tool alone does not relicense its output.
 
-Versions up to and including 0.2.189 were published with MIT as the
+Versions up to and including 0.2.193 were published with MIT as the
 top-level licence. Recipients retain all rights validly granted under
 MIT. Third-party material remains subject to its applicable terms. The
 exclusions in LICENSE apply to the three licences stated there.
 Keep the historic contributor line and MIT text wherever that grant applies.
 
-Les versions jusqu’à la 0.2.189 incluse ont été publiées avec la licence
+Les versions jusqu’à la 0.2.193 incluse ont été publiées avec la licence
 MIT à la racine du dépôt. Les destinataires conservent tous les droits
 valablement accordés sous MIT. Les éléments de tiers restent soumis à
 leurs conditions applicables. Les exclusions dans LICENSE s’appliquent

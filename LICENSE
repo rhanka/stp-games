@@ -43,7 +43,7 @@ conditions. Les deux versions de la licence des jeux ont la même valeur.
 En cas de divergence, vous pouvez invoquer celle qui vous est la plus favorable.
 
 Cette carte s’applique à toute version qui l’inclut. Les versions jusqu’à
-la 0.2.189 incluse ont été publiées avec la licence MIT à la racine du dépôt.
+la 0.2.193 incluse ont été publiées avec la licence MIT à la racine du dépôt.
 Les destinataires conservent tous les droits valablement accordés sous MIT.
 Les éléments de tiers restent soumis à leurs conditions applicables.
 Les exclusions de cette carte s’appliquent aux trois licences qui y figurent.
@@ -147,7 +147,7 @@ inside game files. The map and its engine-only type declaration in SPLIT.md
 may be reused under Apache 2.0.
 
 This map applies to every version that ships it. Versions up to and
-including 0.2.189 were published with MIT as the top-level licence.
+including 0.2.193 were published with MIT as the top-level licence.
 Recipients retain all rights validly granted under MIT. Third-party
 material remains subject to its applicable terms. The exclusions in this
 map apply to the three licences stated here.

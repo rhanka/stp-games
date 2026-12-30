@@ -14,7 +14,7 @@ export function half(value: number): number {
 }
 
 /** The shapes of some batches as one model: the formulas of `INSTANCE` in shaders.ts, once and for all. */
-export function bake(batches: readonly Batch[]): Model {
+export function bake(batches: readonly Batch[], alpha = 1): Model {
   const parts = batches.filter(({ count }) => count > 0).map((batch) => {
     const { vertices, indices, first, count } = trianglesOf(batch);
     const used = indices.subarray(first, first + count);
@@ -30,6 +30,7 @@ export function bake(batches: readonly Batch[]): Model {
   const bytes = new Int8Array(out.buffer);
   const halves = new Uint16Array(out.buffer);
   const indices = new Uint32Array(sum(({ used }) => used.length));
+  const opacity = Math.round(alpha * 255);
   let index = 0;
   let base = 0;
   const local = [0, 0, 0];
@@ -66,7 +67,7 @@ export function bake(batches: readonly Batch[]): Model {
         const [nx, ny, nz] = turn.map(([a, b, c]) => a * flat[0] + b * flat[1] + c * flat[2]);
         unitBytes(nx, ny, nz, to * 4 + 12);
         unitBytes(flat[0], flat[1], flat[2], to * 4 + 16);
-        bytes[to * 4 + 23] = -1; // 255: opaque
+        bytes[to * 4 + 23] = opacity;
       }
       for (let i = 0; i < used.length; i++) indices[index++] = base + used[i] - low;
       base += size;

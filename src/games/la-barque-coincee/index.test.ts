@@ -1,3 +1,5 @@
+import { AGES } from '../../core/ages';
+import { resolveOptions } from '../../core/options';
 import { expect, it, vi } from 'vitest';
 import { withParts } from '../../core/parts';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
@@ -8,7 +10,7 @@ import { fr } from '../../tiles/texts';
 import game, { rulesOf } from './index';
 import days, { DAYS } from './parts/jour';
 import { LEVELS } from './path';
-import { hull } from './view2d';
+import { REFERENCE_LEVELS } from './reference-levels';
 import { harbourView } from './view3d';
 
 function round(vue: string, prepared = LEVELS[0]) {
@@ -82,7 +84,7 @@ it('deals the first daily harbour on day zero and can finish it by hints', () =>
     const hulls = (g: typeof day) => {
       const r = createRecordingRenderer(game.meta.view);
       g.render(r);
-      return r.calls.filter(c => c.method === 'poly' && c.args[0].length === 2 * hull(2).length);
+      return r.calls.filter(c => c.method === 'poly');
     };
     expect(day.chapter!.value.name).toBe(fr.day);
     expect(hulls(day).length).toBeGreaterThan(0);
@@ -148,3 +150,25 @@ for (const vue of ['2d', '3d']) {
     expect(g.status.value).toBe(fr.solved[2]);
   });
 }
+
+it('defaults to the little harbour for younger ages and preserves an explicit choice', () => {
+  expect([undefined, ...AGES].map(age => resolveOptions(game.meta, {}, age).decor))
+    .toEqual(['plaisance', 'petit', 'petit', 'plaisance', 'plaisance']);
+  expect(resolveOptions(game.meta, { decor: 'petit' }, '15').decor).toBe('petit');
+  expect(resolveOptions(game.meta, { decor: 'plaisance' }, '3-6').decor).toBe('plaisance');
+});
+
+
+it('can start one hinted slide for the wake captures on every reference board', () => {
+  for (const n of REFERENCE_LEVELS) for (const vue of ['2d', '3d']) {
+    const did = vi.fn();
+    const g = game.create(createTestContext({ meta: game.meta, prepared: LEVELS[n-1], options: { vue }, did }));
+    advance(g,1.2);
+    press(g,'primary');
+    press(g,'primary');
+    advance(g,1.2);
+    expect(did).toHaveBeenCalledWith('hint');
+    press(g,'primary');
+    expect(did).toHaveBeenCalledWith('move');
+  }
+});

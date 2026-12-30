@@ -1,6 +1,6 @@
 # Music and sounds
 
-Web Audio plays the scores and synthesizes the effects on the device. The engine, the package `@sentropic/sound` behind `src/audio/door.ts`, loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments). `src/shell/sound/` connects the engine to the rounds.
+Web Audio plays the scores and synthesizes the effects on the device. The engine, the package `@sentropic/sound` behind `src/audio/door.ts`, loads when a round starts with sound enabled, then it loads the score for that round. The app keeps the engine and scores for offline play. Games may also use [recorded instruments](#recorded-instruments), and a named list of games may use [recorded loops](#recorded-loops) as their music. `src/shell/sound/` connects the engine to the rounds.
 
 | File | Holds |
 | --- | --- |
@@ -10,8 +10,11 @@ Web Audio plays the scores and synthesizes the effects on the device. The engine
 | `@sentropic/sound/synthesis`, `@sentropic/sound/instruments` (inside it: `samples`, `random`), `effects.ts` | The samples of the notes and of the effects |
 | `held.ts` | The samples of the sounds that last: a motor, tyres that slide, wind, rain, waves, a ball of steel on wood, on a rail of metal and under water |
 | `pitched.ts` | Recorded instrument banks, pitch shifting, note release and synthesized fallback |
+| `recorded.ts` | Playback and mixing of a decoded loop |
+| `recorded-file.ts`, `recorded-loops.ts` | File loading, cancellation and the measured loop metadata written by `scripts/music/loops.mjs` |
+| `public/music/*.mp3` | The recorded pieces, one file per piece, fetched when a round that plays it opens |
 | `@sentropic/sound/engine` | The whole of it, for the effects and the worlds that it is given: a world, its tension, pause, end, effects |
-| `door.ts` | The engine with the effects and the worlds of this site, for the shell. The engine is the package `@sentropic/sound`: to change it, change the package first |
+| `door.ts` | The engine with the effects, the worlds and the recorded loops of this site, for the shell. The engine is the package `@sentropic/sound`: to change it, change the package first |
 | Inside `@sentropic/sound`: `mixer` | Volumes, compressor, ceiling, fades that leave nothing behind |
 | `@sentropic/sound/testing` | An audio context in plain numbers, for the tests |
 | `games/<id>/look.ts` | The world of each game |
@@ -24,7 +27,7 @@ Web Audio plays the scores and synthesizes the effects on the device. The engine
 
 The music of a game is `music` in its `look.ts` ([GAME_CONTRACT.md](GAME_CONTRACT.md)). A game without it is silent, and shows no button for the
 sound, unless `look.ts` says `effects: true`: the game then has only the sounds that it asks for, for instance when they are a tune by themselves. The code of the game declares nothing.
-A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game then says where its round takes place, in `place`. Two more optional members make the sound follow it more closely:
+A place of a game can have its own, `musicAt: { marche: 'fanfare' }`: the game then says where its round takes place, in `place`. With `musicFrom: '11-14'`, the places' own music is heard only from that band of age up — the younger bands keep `music`, and no chosen age hears `musicAt`. Two more optional members make the sound follow it more closely:
 
 - `tension`, in the `GameInstance`, is a signal from 0 to 1. The music adds instruments as it rises, and the lively worlds go a little
   faster. Examples: the step of the story in the pinball, the rows crossed in Petit Saut and, for some seconds, its giant. It can also come down again. Without it, the music varies by itself.
@@ -54,7 +57,7 @@ small tune, so that a long rally is not one note repeated.
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
 | Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market, Sable et lianes in the desert, Les néons on the roofs, set on the beat of the signs | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
-| Flipper des histoires | La fanfare des lampions | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
+| Flipper des histoires | La fanfare des lampions; from 11-14 up, the recorded piece of each table ([Recorded loops](#recorded-loops)) | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
 | Écris, et hop ! | La petite horloge | Not yet |
@@ -146,6 +149,22 @@ Games may use individual recorded instrument samples under CC BY or CC0. Keep th
 - Set `GameInstance.instrument` to the pitched effect ID to load its bank when the round runs with effects enabled. The rich piano bank requires reported device memory above 4 GB, more than four logical processors, and a reported `4g` effective connection with data saving explicitly off. It also requires Wi-Fi, Ethernet, or a primary pointer that supports fine pointing and hover. Other devices use the light bank.
 - `ctx.note?.('piano-note', midiPitch)` strikes a note and returns a damper function when the note plays. Call that function on key release, or when the sustain pedal comes up. The engine synthesizes a piano note while its recording is unavailable. Both use the effects volume, compressor and ceiling.
 - `GameInstance.pause()` runs before the session releases held inputs. Use it to lift the pedal and damp any remaining notes. The bank stays decoded across pauses and rounds on the same game page. Leaving the game page cancels outstanding downloads and releases the decoded buffers.
+
+## Recorded loops
+
+Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. With no age chosen, or at 11–14 and older, a table plays its own piece. At 7–10 and younger, a table plays the fanfare. The fanfare also covers tables without a piece and files that fail to load.
+
+The shell opens a piece when its round starts with music enabled. The page saves each successfully decoded MP3 by URL in the site’s games cache, which also works before the service worker claims the page. The worker’s games manifest preserves those URLs during cleanup without downloading them at install. The page checks the content integrity when reading a cached MP3, replaces previous revisions after a successful download and removes copies of the same piece from the former music cache. The credits are available offline as part of the regular install. Where cache storage is unavailable, playback can still use the network.
+
+`recorded.ts` accepts a decoded buffer, loop bounds in seconds and a calibration gain. It retains the position on pause, clears it on end or close, and has no beat grid or tension. The player owns one volume, ducking and limiter chain. `recorded-file.ts` handles the file address, decoding, loop alignment and offline cache, and `door.ts` cancels obsolete requests and chooses the fallback. On recorded round end, the host schedules the existing ending effect after the 0.4 s fade. The score engine shares its own effects and ending figures with the rest of the site.
+
+The player can route its output to an AudioNode and can be disposed when its owner replaces it. The local chain uses its own compressor and ceiling. At the app’s volume settings, peak-aligning the loudest decoded recording sample after the chain with the loudest effects sample from the pinball stress test yields 0.8657 against a ceiling of 0.96. The stress test combines a story step, its bell sequence and table sound with both flippers, rolling and repeated full-force impacts. It uses the package’s test context and does not model arbitrary combinations of effects. Overlapping ducks on a recording hold the deepest share through the last overlapping hit.
+
+The shipped recordings are 112 kbit/s stereo MP3 at 44,100 Hz. Each master carries 4,096 samples of musical context before and after the loop. The page matches a short mono fingerprint in the decoded buffer, then takes one master duration from that point. Decoder padding and resampling can change the decoded length as long as that span fits. FFmpeg verifies the seam on the shipped bytes. Browser decoder alignment and listening still need to be checked on devices.
+
+`music-kit/measure.mjs` measured the 96, 112 and 128 kbit/s candidates with the same band, peak and stereo meters. The 112 kbit/s files measured −14.5 to −14.4 LUFS with no clipped samples and similar band balance and stereo width to the alternatives. FLAC exceeded the available archive space. The build enforces 565,000 bytes per MP3 and 2,600,000 bytes across all recorded music. The five shipped MP3s total 2,571,555 bytes.
+
+`node scripts/music/loops.mjs --verify <master-dir>` measures the shipped files without rewriting them. `src/audio/recorded-levels.test.ts` compares the pieces to the fanfare through the package’s test context. With the existing calibration gains the five pieces measured within 0.10 dB of the fanfare in that context.
 
 ## How the music follows a round
 

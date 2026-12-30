@@ -1,32 +1,32 @@
 # Which files may ship with the engine?
 
-This is the map for every version that ships it. The inventory was drawn from version 0.2.189, the last with MIT as the top-level licence. Rights validly granted under MIT remain in effect. Third-party material remains subject to its applicable terms. The three new licences apply when the company distributes material with this map. List the paths of the version you hold with:
+This is the map for every version that ships it. The inventory was drawn from version 0.2.193, the last with MIT as the top-level licence. Rights validly granted under MIT remain in effect. Third-party material remains subject to its applicable terms. The three new licences apply when the company distributes material with this map. List the paths of the version you hold with:
 
 ```sh
 git ls-tree -r --name-only HEAD
 ```
 
-The inventory below uses the 0.2.189 Git tree. Each tracked path has one
-whole-path assignment. Some files contain separately licensed portions, such
-as sound data, the tone curve or glyph outlines. The notes below identify
-those portions without counting their paths twice.
+The counts below use the merged tree, including the licence-map files and
+the changes through 0.2.193. Each tracked path has one whole-path assignment
+from the Engine inventory, the Whole-path assignments table, or the games
+licence for paths left over. Some files contain separately licensed portions,
+such as sound data, the tone curve or glyph outlines. These portions are
+documented below and do not add to the path counts.
 
-| Whole-path assignment in the 0.2.189 base tree | Tracked paths |
+| Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 engine | 389 |
-| STP Games Free Play Licence 1.0 | 2,612 |
-| CC BY 4.0 instruments and car assets, with accompanying records | 116 |
-| Excluded car adaptations / adaptations de voitures exclues | 15 |
-| MIT deployment tool paths | 33 |
-| SIL OFL 1.1 font paths | 11 |
-| Excluded synthetic recordings / enregistrements synthétiques exclus | 476 |
-| Historical MIT licence text replaced by this map | 1 |
-| **Total** | **3,653** |
+| Apache 2.0 | 401 |
+| STP Games Free Play Licence 1.0 | 2,647 |
+| CC BY-NC 4.0 | 7 |
+| CC BY 4.0 | 116 |
+| MIT | 33 |
+| SIL OFL 1.1 | 11 |
+| unknown | 491 |
+| **Total** | **3,706** |
 
-CC BY-NC 4.0 covers the company’s sound and music data within their host
-files. The table counts those files under their whole-path assignment.
-The licence-map files and test introduced with this map are outside the
-base-tree counts.
+Counts include accompanying licence texts and records where listed. CC BY-NC
+4.0 also covers the company’s sound and music data within mixed files. Those
+files are counted under their whole-path assignment.
 
 ## Engine inventory
 
@@ -38,7 +38,7 @@ applies. No file under `src/games/` is part of the engine.
 
 | Directory | Files under Apache 2.0 |
 | --- | --- |
-| `.` | `.gitignore` `.nvmrc` |
+| `.` | `.gitignore` `.nvmrc` `LICENSE` `LICENSE-APACHE` `SPLIT.md` |
 | `docs` | `CORE_API.md` `ERGONOMICS.md` `GAME_CONTRACT.md` `LEARNING_MODE.md` `LOADING.md` `RATINGS.md` `TIME_LIMITS.md` `VISUAL_QA.md` |
 | `docs` | `VOICE.md` |
 | `docs/design/3d` | `surface.glsl` |
@@ -46,11 +46,12 @@ applies. No file under `src/games/` is part of the engine.
 | `e2e` | `asked.ts` `documents.ts` `documents.unit.ts` `ear.ts` `frameClock.ts` `pace.ts` `pace.unit.ts` `pixels.ts` |
 | `e2e` | `places.ts` `play.ts` `seed.ts` `touch.ts` |
 | `e2e/visual` | `observer.ts` `observer.unit.ts` |
-| `scripts` | `chromium.sh` `chromium.test.ts` |
+| `scripts` | `chromium.sh` `chromium.test.ts` `licence-map.test.ts` |
 | `scripts/cars` | `glb.mjs` |
 | `scripts/cities` | `route.mjs` |
+| `scripts/music` | `loops.mjs` `piano-tails.mjs` |
 | `scripts/voice` | `resolve.mjs` |
-| `src/audio` | `guitar-amp.ts` |
+| `src/audio` | `guitar-amp.ts` `pitched-samples.ts` `pitched.ts` `recorded-file.ts` `recorded.ts` |
 | `src/bench` | `bench.test.ts` `bench.ts` `engraving.ts` `flat.ts` `View.test.ts` `View.tsx` |
 | `src/cities` | `back.ts` `city.ts` `engine.ts` `house.ts` `letters.ts` `mark.ts` `mason.ts` `path.ts` |
 | `src/cities` | `place.ts` `street.ts` `theme.ts` |
@@ -68,7 +69,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/gl3d` | `geometry.test.ts` `geometry.ts` `hazards.ts` `loft.ts` `materials.test.ts` `materials.ts` `matrix.test.ts` `matrix.ts` |
 | `src/gl3d` | `moods.test.ts` `moods.ts` `offscreen.ts` `orbit.test.ts` `orbit.ts` `picking.ts` `plate.ts` `quality.test.ts` |
 | `src/gl3d` | `quality.ts` `renderer.test.ts` `renderer.ts` `scaled.test.ts` `scaled.ts` `scene.test.ts` `scene.ts` `shaders.test.ts` |
-| `src/gl3d` | `shaders.ts` `shadows.test.ts` `shadows.ts` `shapes.test.ts` `shapes.ts` `solid.ts` `stage.ts` `stepped.ts` |
+| `src/gl3d` | `sections.test.ts` `sections.ts` `shaders.ts` `shadows.test.ts` `shadows.ts` `shapes.test.ts` `shapes.ts` `solid.ts` `stage.ts` `stepped.ts` |
 | `src/gl3d` | `stuffs.ts` `surfaces.test.ts` `surfaces.ts` `testContext.ts` `testFill.ts` `testing.ts` `theme.ts` `turning.ts` |
 | `src/gl3d` | `turntable.test.ts` `turntable.ts` `types.ts` |
 | `src/gl3d/board` | `board.test.ts` `board.ts` `camera.ts` `events.ts` `keys.test.ts` `keys.ts` `playback.test.ts` `playback.ts` |
@@ -119,7 +120,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/tiles/`, `src/grids/`, `src/patience/` | The tile move rules, level makers and scoring, grid rules, hints and progress, and patience deals, solvers and illustrated faces travel with the games. The tile coordinate helpers `eye.ts`, `layout.ts`, `numbers.ts`, grid layout and border geometry `layout.ts`, `zones.ts`, and ordinary pack arithmetic `patience/cards.ts` can ship with the engine. Font material is identified below. |
 | `src/boards/**`, `src/platform/**`, `src/narrative/**`, `src/shadows/**` | The supplied turn systems, platform movement rules, narrative puzzles, scripted gestures, shadow-matching rules and family fixtures belong to the games. The platform clock and maths, narrative data format, picture layout, drawing helpers and letter-test utility are the engine exceptions in the table.  |
 | `src/gl/`, `src/gl3d/`, `src/bench/`, `src/cities/` | The renderers, shader and mesh machinery, furnished table, boards, card tray, toys, hazard drawings, bench geometry and data-driven city renderer are the 3D library, under Apache 2.0. `gl3d/cards/cards.test.ts` reads the letters of a game and stays with the games. All authored courses and city looks in `src/cities/places/**` and `src/cities/themes/**` are on the game side, subject to the IGN data rights below. |
-| `src/audio/**`, `src/shell/sound/**` | The installed `@sentropic/sound` package supplies the sound library under its published MIT and CC0-1.0 terms. The local guitar amp and vibrato implementation is in the Apache inventory. The sounds, including rendered audio and note and parameter data, are under CC BY-NC 4.0 as described below. The stock binding in `door.ts`, the world loader, the sample-backed playback in `pitched.ts` and the stock integration tests follow the games licence, with the sound material covered as described below. The shell settings and settings texts listed above can be reused. `gl3d/board/sounds.ts` maps events to identifiers and contains no score or effect recipe. |
+| `src/audio/**`, `src/shell/sound/**` | The installed `@sentropic/sound` package supplies the sound library under its published MIT and CC0-1.0 terms. The local instrument and recording playback code is in the Apache inventory. The stock binding in `door.ts`, the world loader and stock integration tests follow the games licence. The company’s sounds, including rendered audio and note and parameter data, are under CC BY-NC 4.0 as described below. The shell settings and settings texts listed above can be reused. `gl3d/board/sounds.ts` maps events to identifiers and contains no score or effect recipe. |
 | `src/core/ageOrder.ts`, `src/shell/**`, `public/**` | Curated lists, title metadata in `catalogue/existingGames.ts`, `sameTitles.ts`, game-specific colours in `theme/sides.ts`, the stock pictures and sprite, and all branded icons and both web manifests belong to the collection. The reusable shell includes routing, panels and controls, preference stores, layout, loading and ratings components listed above. A sample title used as a test identifier grants no rights in its game or brand. |
 | `src/pwa/**`, `src/start.ts`, `src/main.tsx`, `index.html`, `vite.config.ts` | Installation, the service-worker template, offline pack reader, client library and update lifecycle are engine components. The two entry scripts, branded HTML and Vite assembly start the stock collection. `pwa/packs.ts` contains per-title budgets and `pwa/plugin.ts` assembles the game's actual chunks. A publisher can populate the worker template with its own file list. Every distributed build must carry the licences and notices listed at the end of this file. |
 | `README.md`, `docs/**` | The nine engineering manuals, reference shader and two font-processing scripts in the inventory are Apache. A reader may follow a reference in a manual without changing the referenced file's licence. `docs/design/theme/games.css` is an older copy of `src/shell/theme/games.css`: the rules found in both may be used under Apache 2.0. The catalogue, family and game design briefs, release notes, music documentation, `docs/design/ds-proposal/**`, design boards, studios, photos, WebPs, SVGs and embedded demo art belong to the collection. The font exceptions follow. |
@@ -160,13 +161,14 @@ The games licence expressly allows use of the sounds as part of authorized free 
 
 La licence des jeux autorise expressément l’utilisation des sons dans le cadre du jeu gratuit permis, y compris sur la borne gratuite d’un café, accessible de la même façon aux personnes qui n’achètent rien. Cette permission est indépendante de la licence CC BY-NC 4.0.
 
-The source locations below are from version 0.2.189. The games synthesize effects and music during play and also use separately credited instrument recordings. The recorded speech has its own provenance below. The table illustrates where the company’s sound data appear, including inline definitions and copies of the same data.
+The source locations below include changes through version 0.2.193. The games synthesize effects and music during play and also use separately credited instrument recordings. The recorded speech has its own provenance below. The table illustrates where the company’s sound data appear, including inline definitions and copies of the same data.
 
 | Source | Sound or music definition |
 | --- | --- |
 | `src/audio/effects.ts`, `src/audio/held.ts`, `src/audio/platform.ts` | One-shot, sustained and platform effect recipes, including the synthesis settings and functions that generate their waveforms. |
 | `src/audio/worlds/` | Procedural scores in `buccaneer.ts`, `canyon.ts`, `clock.ts`, `dance.ts`, `fanfare.ts`, `garden.ts`, `hearth.ts`, `lighthouse.ts`, `neon.ts`, `powder.ts`, `shore.ts`, `stream.ts` and `workshop.ts`. The calmer arrangements use `calm.ts` and the three calmer-variant tempo values in `index.ts`. |
 | `src/audio/pitched.ts` and `src/audio/guitar-amp.ts` | Sound-defining fallback, mix, amp and vibrato parameters. The playback code retains its whole-path assignment. |
+| `public/music/` and `src/audio/recorded-loops.ts` | The five Flipper MP3s and the generated per-piece loop data, including the waveform fingerprints and calibration gains. The instrument recordings within the loops retain their CC0 1.0 status. See [the credits](public/music/CREDITS.md) and NOTICE. The encoder code in `scripts/music/loops.mjs` is Apache 2.0. Its per-piece loop and gain data are under CC BY-NC 4.0. |
 | `src/note-highway/scores.ts` | The company’s transcriptions, timing and arrangements for Pluie de touches and Cordes d’ambre, subject to the public-domain status of the source compositions and editions listed in [the score provenance](src/note-highway/PROVENANCE.md). |
 | `src/games/echo/tunes.ts`, `rules.ts`, `instrument.ts` in the same directory | The encoded note banks, their pitch and harmony decoding, and the tempo, spacing and timbre data for the notes as played. Game modes, answer logic and save data stay with the game. |
 | `src/games/la-corde-a-sauter/tunes.ts`, `rules.ts`, `index.ts` in the same directory | The tune phrases and forms, the pace and accented note timing that determine how they sound, and the use of the low tone for those pitches. Jump timing rules, scoring, level progression and rendering stay with the game. |
@@ -178,26 +180,38 @@ The source locations below are from version 0.2.189. The games synthesize effect
 
 A reference that only selects an existing sound or score, such as a `music` or `musicAt` entry in a game's look, leaves the selector under its existing licence. Browser speech reads game text, which remains under the games licence. The existing upstream terms and earlier MIT grants described below continue to apply.
 
-## Upstream paths and mixed-file exceptions
+## Whole-path assignments
 
-The following table assigns whole paths. A directory ending in `/**` covers
-its tracked descendants. The rows include accompanying records and notices.
+A directory ending in `/**` covers its tracked descendants. A pattern ending
+in `/*.mp3` matches MP3s directly in its directory. The table includes
+accompanying records and notices. The explicit games entries record the
+additions through 0.2.193 alongside the games licence texts.
 
-| Whole paths | Terms |
-| --- | --- |
-| `docs/design/fonts/caprasimo-fr-en.woff2` `docs/design/fonts/caprasimo-LICENSE.txt` `docs/design/fonts/gabarito-700-fr-en.woff2` `docs/design/fonts/gabarito-LICENSE.txt` `docs/design/fonts/liberation-serif-LICENSE.txt` | SIL OFL 1.1 |
-| `src/shell/fonts/caprasimo-fr-en.woff2` `src/shell/fonts/caprasimo-LICENSE.txt` `src/shell/fonts/gabarito-700-fr-en.woff2` `src/shell/fonts/gabarito-LICENSE.txt` `src/games/paires/letters.ts` `src/patience/letters.ts` | SIL OFL 1.1 |
-| `public/instrument-samples/**` | CC BY 4.0 instrument recordings and accompanying records. |
-| `public/race-cars/v3/goblin-high.car` `public/race-cars/v3/goblin-high.webp` `public/race-cars/v3/goblin-light.car` `public/race-cars/v3/goblin-light.webp` `public/race-cars/v3/goblin-medium.car` `public/race-cars/v3/goblin-medium.webp` | Goblin adaptation and atlases, CC BY 4.0. |
-| `public/race-cars/v3/selva-high.car` `public/race-cars/v3/selva-low.car` `public/race-cars/v3/selva-medium.car` | Selva adaptation, CC BY 4.0. |
-| `public/race-cars/v3/vacum-gt-high.car` `public/race-cars/v3/vacum-gt-light.car` `public/race-cars/v3/vacum-gt-medium.car` | Vacum GT adaptation, CC BY 4.0. |
-| `public/race-cars/v3/ternik-high.car` `public/race-cars/v3/ternik-low.car` `public/race-cars/v3/ternik-medium.car` | Excluded / exclu |
-| `public/race-cars/v3/orvane-high.car` `public/race-cars/v3/orvane-low.car` `public/race-cars/v3/orvane-medium.car` | Excluded / exclu |
-| `public/race-cars/v3/cadrin-gt-high.car` `public/race-cars/v3/cadrin-gt-low.car` `public/race-cars/v3/cadrin-gt-medium.car` | Excluded / exclu |
-| `public/race-cars/v3/sorell-high.car` `public/race-cars/v3/sorell-low.car` `public/race-cars/v3/sorell-medium.car` | Excluded / exclu |
-| `public/race-cars/v3/ioneve-high.car` `public/race-cars/v3/ioneve-low.car` `public/race-cars/v3/ioneve-medium.car` | Excluded / exclu |
-| `public/race-cars/v3/CC-BY-4.0.txt` `public/race-cars/v3/vinish-source-2026-12-27.md` | Car licence text and source record / texte de licence et relevé des sources. |
-| `scripts/deploy/vendor/js-yaml.mjs` `scripts/deploy/vendor/LICENSE` `scripts/deploy/publisher/**` `scripts/deploy/server/**` | MIT. The publisher and server come from another repository of the same owner. Keep their existing LICENSE files. |
+| Whole paths | Assignment | Notes |
+| --- | --- | --- |
+| `LICENSE-SOUNDS` | CC BY-NC 4.0 | Licence text. |
+| `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
+| `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
+| `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
+| `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
+| `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
+| `src/games/degringolade/Garage.tsx` `src/games/degringolade/garage.css` `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
+| `src/games/la-barque-coincee/boat-looks.ts` `src/games/la-barque-coincee/boat-model.ts` `src/games/la-barque-coincee/boats.test.ts` `src/games/la-barque-coincee/boats.ts` `src/games/la-barque-coincee/fleet.ts` `src/games/la-barque-coincee/reference-levels.ts` `src/games/la-barque-coincee/wake.test.ts` `src/games/la-barque-coincee/wake.ts` `src/games/la-barque-coincee/water.ts` | STP Games Free Play Licence 1.0 | Game-specific boats, water and tests. |
+| `src/games/grand-ressort/view3d.test.ts` `src/games/taquin/view3d.test.ts` | STP Games Free Play Licence 1.0 | Game-specific 3D tests. |
+| `public/assets/voice/ecris-et-hop/fr/v1/*.mp3` | unknown | Excluded synthetic recordings. |
+| `docs/design/fonts/caprasimo-fr-en.woff2` `docs/design/fonts/caprasimo-LICENSE.txt` `docs/design/fonts/gabarito-700-fr-en.woff2` `docs/design/fonts/gabarito-LICENSE.txt` `docs/design/fonts/liberation-serif-LICENSE.txt` | SIL OFL 1.1 | |
+| `src/shell/fonts/caprasimo-fr-en.woff2` `src/shell/fonts/caprasimo-LICENSE.txt` `src/shell/fonts/gabarito-700-fr-en.woff2` `src/shell/fonts/gabarito-LICENSE.txt` `src/games/paires/letters.ts` `src/patience/letters.ts` | SIL OFL 1.1 | |
+| `public/instrument-samples/**` | CC BY 4.0 | Instrument recordings and accompanying records. |
+| `public/race-cars/v3/goblin-high.car` `public/race-cars/v3/goblin-high.webp` `public/race-cars/v3/goblin-light.car` `public/race-cars/v3/goblin-light.webp` `public/race-cars/v3/goblin-medium.car` `public/race-cars/v3/goblin-medium.webp` | CC BY 4.0 | Goblin adaptation and atlases. |
+| `public/race-cars/v3/selva-high.car` `public/race-cars/v3/selva-low.car` `public/race-cars/v3/selva-medium.car` | CC BY 4.0 | Selva adaptation. |
+| `public/race-cars/v3/vacum-gt-high.car` `public/race-cars/v3/vacum-gt-light.car` `public/race-cars/v3/vacum-gt-medium.car` | CC BY 4.0 | Vacum GT adaptation. |
+| `public/race-cars/v3/ternik-high.car` `public/race-cars/v3/ternik-low.car` `public/race-cars/v3/ternik-medium.car` | unknown | Excluded adaptation. |
+| `public/race-cars/v3/orvane-high.car` `public/race-cars/v3/orvane-low.car` `public/race-cars/v3/orvane-medium.car` | unknown | Excluded adaptation. |
+| `public/race-cars/v3/cadrin-gt-high.car` `public/race-cars/v3/cadrin-gt-low.car` `public/race-cars/v3/cadrin-gt-medium.car` | unknown | Excluded adaptation. |
+| `public/race-cars/v3/sorell-high.car` `public/race-cars/v3/sorell-low.car` `public/race-cars/v3/sorell-medium.car` | unknown | Excluded adaptation. |
+| `public/race-cars/v3/ioneve-high.car` `public/race-cars/v3/ioneve-low.car` `public/race-cars/v3/ioneve-medium.car` | unknown | Excluded adaptation. |
+| `public/race-cars/v3/CC-BY-4.0.txt` `public/race-cars/v3/vinish-source-2026-12-27.md` | CC BY 4.0 | Car licence text and source record. |
+| `scripts/deploy/vendor/js-yaml.mjs` `scripts/deploy/vendor/LICENSE` `scripts/deploy/publisher/**` `scripts/deploy/server/**` | MIT | The publisher and server come from another repository of the same owner. Keep their existing LICENSE files. |
 
 The instrument recordings and the Goblin, Selva and Vacum GT adaptations retain their upstream CC BY 4.0 terms. Vinish.dev declares CC BY 4.0 for the source models of Ternik, Orvane, Cadrin GT, Sorell and Ioneve. Source not verified. The five adaptations above are excluded from the three STP Games licences. See NOTICE.
 
@@ -213,19 +227,27 @@ Les enregistrements `.mp3` de Julien et Léa dans `public/assets/voice/ecris-et-
 - **Tone curve.** “Khronos PBR Neutral” is adapted from Khronos code under Apache 2.0. Keep the notice in NOTICE with the local adaptations and with the installed scene package.
 - **Models.** The eight imported cars and their derivative atlas and mesh files are listed in [the car provenance](src/games/quai-sillage/ASSETS.md). The procedural fallback car, circuit and dockside scenery follow the games licence, along with the game-authored pieces in `src/games/aligne-4/pieces3d.ts`, `src/games/dames/pieces3d.ts`, `src/games/echecs/pieces3d.ts` and `src/games/reversi/pieces3d.ts`, the volumes in `src/games/envahisseurs/models.ts`, and the models built by `src/games/petit-saut/art/model.ts`.
 - **Paris.** IGN-derived coordinates, building footprints and visibility tables in `src/cities/places/parisLine.ts`, `parisPoints.ts`, `parisPlots.ts` and `parisBackViews.ts`, and the outline and heights of the opera house in `garnier.ts`, retain Licence Ouverte 2.0 wherever reused. `paris.ts` and `parisBack.ts` feed the Dégringolade variants. Keep the dated source and modification credit with the circuit. The game displays it in French and English. The procedural artwork and game code have the company terms shown above.
-- **Packages and past releases.** Installed packages are outside this Git tree. NOTICE records the versions, terms and attributions of the installed runtime packages. The `LICENSE` of version 0.2.189 is the MIT text with the 2026 stp-games contributors notice. The top-level `LICENSE` supplied with this file is the map for every version that ships it.
+- **Packages and past releases.** Installed packages are outside this Git tree. NOTICE records the versions, terms and attributions of the installed runtime packages. The `LICENSE` of version 0.2.193 is the MIT text with the 2026 stp-games contributors notice. The top-level `LICENSE` supplied with this file is the map for every version that ships it.
 
 ## Import check and standalone engine
 
-In the stock tree two engine files use the same type-only import on line 2. Both `src/core/look.ts` and `src/shell/look.ts` import `WorldId` from `../audio/worlds`. TypeScript resolves that to `src/audio/worlds/index.ts`, where the identifier type is derived from a registry that dynamically imports the compositions. The public contract in `src/core/contract.ts` imports `GameLook`. JavaScript emission erases the type import. Checking the stock contract still reaches the registry.
+In the stock tree `src/core/look.ts` defines `MusicId` using `WorldId` from `src/audio/worlds/index.ts` and `RecordedId` from `src/audio/recorded-ids.ts`. The public contract and shell look both use that type. The world registry dynamically imports the compositions. TypeScript erases the type imports when it emits JavaScript, but checking the stock contract still resolves both registries.
 
-For an engine-only source copy, include the following complete Apache-2.0 declaration at **`src/audio/worlds.d.ts`**. It types the host's own soundtrack identifiers. It produces no JavaScript and requires no score, registry, or other game file.
+For an engine-only source copy, supply these Apache-2.0 declarations for the host’s own soundtrack identifiers.
+
+**`src/audio/worlds.d.ts`**
 
 ```ts
 export type WorldId = string
 ```
 
-The declaration supplies the stock soundtrack type for consumers of the listed engine files. The engine list leaves out the screens that run a round (`App.tsx`, `GamePage.tsx`, `GameCanvas.tsx`, `PlayScreen.tsx`, `StartScene.tsx`, `HowToPlay.tsx`, `PausePanel.tsx`, `EndPanel.tsx`, `LevelMap.tsx`, `LevelWinBar.tsx`, `PartChoice.tsx`, `ViewControls.tsx` and `Showcase.tsx` in `src/shell`). The stock screens and their product-specific wiring stay under the games licence. The consumer supplies its own screens, entry point, game modules, catalogue and pictures. The installed sound package can play sounds supplied by the consumer. The stock website packages the company's actual games.
+**`src/audio/recorded-ids.d.ts`**
+
+```ts
+export type RecordedId = string
+```
+
+The declarations supply the soundtrack types for consumers of the listed engine files. The engine list leaves out the screens that run a round (`App.tsx`, `GamePage.tsx`, `GameCanvas.tsx`, `PlayScreen.tsx`, `StartScene.tsx`, `HowToPlay.tsx`, `PausePanel.tsx`, `EndPanel.tsx`, `LevelMap.tsx`, `LevelWinBar.tsx`, `PartChoice.tsx`, `ViewControls.tsx` and `Showcase.tsx` in `src/shell`). The stock screens and their product-specific wiring stay under the games licence. The consumer supplies its own screens, entry point, game modules, catalogue and pictures. The installed sound package can play sounds supplied by the consumer. The stock website packages the company's actual games.
 
 | Consumer in the stock product | Dependency that determines its assignment |
 | --- | --- |
@@ -233,6 +255,7 @@ The declaration supplies the stock soundtrack type for consumers of the listed e
 | `src/shell/games.ts`, `src/shell/catalogue/cards.ts`, `src/shell/catalogue/pictures.ts` | The `virtual:game-code`, card and picture modules come from `src/shell/build/code.ts` and the catalogue plugin. Those producers enumerate games, build shelves from covers and load localized content. The consumers and stock producers stay together. |
 | `src/shell/theme/pictures.ts`, `src/shell/theme/Icon.tsx`, `src/shell/language.ts` | The first globs the painted WebPs. The second imports the illustrated sprite as raw SVG. The third installs the stock localized manifest by URL. The generic picture state and OFL-backed CSS are in the engine list. |
 | `src/shell/sound/sound.ts`, `src/shell/sound/round.ts` | Both name `../../audio/door`. The sound controller also imports it at runtime. That door is the stock adapter for the CC BY-NC 4.0 effects and music worlds. |
+| `src/audio/recorded-file.ts` and `src/audio/pitched-samples.ts` | The Apache playback code expects the stock recording metadata and sample paths. Supply your own metadata and recordings when reusing it with other content, and include the upstream notices when distributing the stock samples. |
 | `src/boards/testing.ts`, `src/tiles/tiles.test.ts`, `src/pwa/build.test.ts` | The board fixture globs `../games/*/family.ts`. The tile test loads real `levels.ts` and `index.ts` modules by game ID. The PWA build test uses the real game catalogue. All three stay with the games. |
 | `src/gl3d/cards/cards.test.ts` | The card test reads glyph data from the game and patience directories. Excluding it also keeps game-directory paths out of the engine test kit. |
 

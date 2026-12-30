@@ -3,6 +3,7 @@ import { flatEye } from '../../tiles/eye';
 import { createTileGame, type TileGame } from '../../tiles/game';
 import { upright } from '../../tiles/layout';
 import type { Board } from '../../tiles/rules';
+import { PETIT_PORT, PLAISANCE } from './boat-looks';
 import { drawBox } from './box';
 import { controls } from './controls';
 import { LEVELS } from './path';
@@ -40,11 +41,24 @@ const game: TileGame = {
 const path = createTileGame(game);
 const module: GameModule = {
   ...path,
+  meta: {
+    ...path.meta,
+    options: [...(path.meta.options ?? []), {
+      id: 'decor', label: texts.setting, default: 'plaisance',
+      choices: [
+        { value: 'plaisance', label: texts.settings.plaisance },
+        { value: 'petit', label: texts.settings.petit, ages: PETIT_PORT.ages },
+      ],
+    }],
+  },
   create(ctx) {
-    if (ctx.options.partie === 'jour' && Array.isArray(ctx.part)) {
-      return createTileGame({ ...game, days: ctx.part }).create(ctx);
-    }
-    return path.create(ctx);
+    const daily = ctx.options.partie === 'jour' && Array.isArray(ctx.part) ? ctx.part as string[] : null;
+    const child = ctx.options.decor === 'petit';
+    if (!child && !daily) return path.create(ctx);
+    return createTileGame({
+      ...game, days: daily ?? game.days,
+      viewOf: (_, rules) => harbourView(rules as ReturnType<typeof rulesOf>, child ? PETIT_PORT : PLAISANCE),
+    }).create(ctx);
   },
 };
 export default module;

@@ -1,6 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { testTheme } from '../../core/testing';
+import { createPerspectiveCamera } from '../../gl3d/camera';
+import { Scene } from '../../gl3d/scene';
+import { trackOf } from './circuits';
+import { followGhost, readTrace } from './ghost';
+import { MACHINE_IDS } from './kartMachines';
 import { bestOf, choiceOf, CHOICES, createTrace, keepChoices, KEY, saveBest } from './memory';
-import { readTrace } from './ghost';
+import { createRace } from './rules';
+import './testCircuit';
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -21,6 +28,31 @@ it('reads a race back where it was, within a hand', () => {
   }
   expect(read(mark, 101)).toBe(false);
   expect(JSON.stringify(trace.text).length).toBeLessThan(6000);
+});
+
+it.each(MACHINE_IDS)('reuses the translucent replay model of %s across frames', (kart) => {
+  const pilot = 'nox';
+  const course = trackOf('paris');
+  const race = createRace({ circuit: 'paris', level: 'normal', seed: 1, karts: [{ kart, pilot }] });
+  const own = race.karts[0];
+  own.s = 0;
+  const trace = createTrace();
+  for (let i = 0; i < 20; i++) trace.step(i / 10, { s: 10 + i / 2, d: 0, y: 0 });
+  const ghost = followGhost({ kart, pilot, time: 120, trace: trace.text }, course);
+  const view = { width: 64, height: 64 };
+  const scene = new Scene({ view, theme: testTheme, reducedMotion: false, level: 'high' });
+  const camera = createPerspectiveCamera(view, { distance: 10 });
+  const frame = (time: number) => {
+    scene.begin(camera);
+    ghost(scene, time, own);
+    const batches = scene.batches.filter(({ count }) => count > 0);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toMatchObject({ shape: 'still', translucent: true });
+    return batches[0].model;
+  };
+  const model = frame(0.1);
+  expect(model?.indices.length).toBeGreaterThan(0);
+  expect(frame(0.2)).toBe(model);
 });
 
 it('keeps one best race for each circuit and speed', () => {
