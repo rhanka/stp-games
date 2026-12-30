@@ -25,7 +25,7 @@ const profiles: Record<KartId, string> = {
 };
 
 function Profile({ id }: { id: KartId }) {
-  return <svg width="40" height="30" viewBox="0 0 32 28" aria-hidden="true">
+  return <svg viewBox="0 0 32 28" aria-hidden="true">
     <path d={profiles[id]} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
   </svg>;
 }
@@ -145,7 +145,7 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
       <fieldset class="kart-options">
         <legend class="visually-hidden">{option.label}</legend>
         {option.choices.map(choice => (
-          <label class="g-choice" key={choice.value}>
+          <label class="g-choice g-pick" key={choice.value}>
             <input type="radio" name={option.id} value={choice.value} checked={choice.value === value} onChange={() => onChange(choice.value)} />
             <span class="g-chip">
               <Profile id={choice.value as KartId} />{choice.label}

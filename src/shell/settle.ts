@@ -6,7 +6,7 @@ export const SETTLE_MS = 400;
 interface Press {
   began: number;
   ended: number | null;
-  startControl?: Element;
+  startControl?: Element | null;
   /** Where the finger left, in CSS px. */
   x: number;
   y: number;
@@ -82,10 +82,11 @@ function pressOf(click: PointerEvent): Press | undefined {
     .sort((a, b) => distance(a) - distance(b) || b.ended! - a.ended!)[0];
 }
 
-function startControl(target: EventTarget | null): Element | undefined {
-  const element = target as Partial<Element> | null;
-  return element?.closest?.('.g-play') ?? element?.closest?.('.g-choice') ?? element?.closest?.('.g-pick') ?? undefined;
+function closest(target: EventTarget | null, selector: string): Element | null | undefined {
+  return (target as Partial<Element> | null)?.closest?.(selector);
 }
+
+const startControl = (target: EventTarget | null) => closest(target, '.g-play, .g-choice, .g-pick');
 
 /** The times are those of the events, not of their handling: a busy page can handle a press long after the finger. */
 function watch(target: Window) {
@@ -108,7 +109,7 @@ function watch(target: Window) {
     // A key and most screen readers click without a press: `detail` counts the presses.
     if (event.detail === 0) return;
     const press = pressOf(event as PointerEvent);
-    const since = (event.target as Partial<Element>).closest?.('.stays') ? pageAt : shownAt;
+    const since = closest(event.target, '.stays') ? pageAt : shownAt;
     if (!press || press.began >= since + SETTLE_MS) return;
     // An old press is not the one of this click, which then comes from a tool that makes clicks alone.
     if (press.ended !== null && event.timeStamp - press.ended > SETTLE_MS) return;

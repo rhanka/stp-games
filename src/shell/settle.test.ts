@@ -22,6 +22,7 @@ vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } })
 installPage();
 const { SETTLE_MS, settle } = await import('./settle');
 const { GamePage } = await import('./GamePage');
+const { Garage } = await import('../games/degringolade/Garage');
 const { App } = await import('./App');
 const { followHash } = await import('./router');
 const { settings } = await import('./sound/settings');
@@ -30,10 +31,12 @@ await (await import('./loadRest')).loadRest(); // the page has asked for it earl
 
 /** A game whose name begins with "speaking" has sounds and a voice. */
 const module = (id: string): GameModule => ({
+  ...(id === 'early-garage' && { startChoice: { option: 'bolide', Panel: Garage } }),
   ...(id.startsWith('speaking') && { voice: { create: () => ({ dispose: () => {} }) as unknown as Voice, start: { fr: ['Un.'], en: ['One.'] } } }),
   meta: {
     ...(id.startsWith('speaking') && { look: { effects: true as const } }),
     id, title: 'Démo', summary: 'Un résumé.', learning: 'Un savoir.', rules: ['Une règle.'], players: 1, view: { width: 1, height: 1 },
+    ...(id === 'early-garage' && { options: [{ id: 'bolide', label: 'Bolide', default: 'lame', choices: [{ value: 'lame', label: 'Essorage' }, { value: 'frelon', label: 'Bras-en-l’Air' }] }] }),
     ...(id === 'early-tap' && { options: [{ id: 'color', label: 'Couleur', default: 'red', choices: [{ value: 'red', label: 'Rouge' }, { value: 'blue', label: 'Bleu' }] }] }),
   },
   create() {
@@ -324,6 +327,26 @@ it('keeps the first choice and Play taps on the newly loaded start form', async 
   await press('Jouer');
   expect(played).toHaveBeenCalledOnce();
   expect(shown.options().color).toBe('blue');
+  await go('#/');
+});
+
+it('lets a fresh tap pick a kart as soon as the garage opens', async () => {
+  await openLate('early-garage', async () => {
+    send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
+  });
+  const chip = one('span', 'Bras-en-l’Air');
+  const picked = vi.fn(() => choose('Bras-en-l’Air'));
+  chip.addEventListener('click', picked);
+
+  await act(() => {
+    const now = performance.now();
+    send(chip, 'pointerup', now);
+    send(chip, 'click', now);
+  });
+  expect(picked).not.toHaveBeenCalled();
+  await act(() => tap(chip));
+  expect(picked).toHaveBeenCalledOnce();
+  expect(one('h2', 'Bras-en-l’Air')).toBeDefined();
   await go('#/');
 });
 
