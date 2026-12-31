@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkBatch, extractClueMarkers, KEYS_EN, KEYS_FR, loadGlossary, parseJsonl } from './check.mjs';
-import { extractAll } from './extract.mjs';
+import { extractAll, walkPairedTree } from './extract.mjs';
 
 const root = join(import.meta.dirname, '../..');
 const testOut = join(root, 'tmp/chinese/test-extract-out');
@@ -38,6 +38,7 @@ describe('extract.mjs', () => {
     expect(unexpected).toEqual([]);
     expect(result.report.audit.codeBuiltUncovered).toBe(0);
     expect(result.report.audit.unshapedArrayEntries).toBe(0);
+    expect(result.report.audit.frEnMismatches).toBe(0);
 
     for (const b of result.batches) {
       expect(b.meta.type).toBe('meta');
@@ -186,6 +187,40 @@ describe('extract.mjs', () => {
         expect(frM.spots.length, e.id as string).toBe(enM.spots.length);
       }
     }
+  });
+
+  it('records fr-en-mismatch unreachable entries for array length, missing keys, and type asymmetries', () => {
+    const entries: unknown[] = [];
+    const unreachable: Array<{ symbol: string; category: string; reason: string }> = [];
+    const glossary = loadGlossary();
+    walkPairedTree({
+      group: 'demo',
+      file: 'src/games/demo/texts.ts',
+      fr: {
+        shared: 'Bonjour',
+        onlyFr: 'Seulement FR',
+        list: ['Un', 'Deux', 'Trois'],
+        shape: 'Chaîne',
+        tutorial: [{ text: 'Étape 1', keys: 'Entrée' }],
+      },
+      en: {
+        shared: 'Hello',
+        onlyEn: 'Only EN',
+        list: ['One', 'Two'],
+        shape: ['String'],
+        tutorial: [{ text: 'Step 1' }],
+      },
+      entries,
+      unreachable,
+      glossary,
+    });
+    const bySymbol = new Map(unreachable.map((u) => [u.symbol, u]));
+    expect(bySymbol.get('onlyFr')).toMatchObject({ category: 'fr-en-mismatch' });
+    expect(bySymbol.get('onlyEn')).toMatchObject({ category: 'fr-en-mismatch' });
+    expect(bySymbol.get('list')).toMatchObject({ category: 'fr-en-mismatch' });
+    expect(bySymbol.get('shape')).toMatchObject({ category: 'fr-en-mismatch' });
+    expect(bySymbol.get('tutorial[0].keys')).toMatchObject({ category: 'fr-en-mismatch' });
+    expect(unreachable).toHaveLength(5);
   });
 
   it('writes valid JSONL batches that round-trip cleanly with check.mjs', () => {

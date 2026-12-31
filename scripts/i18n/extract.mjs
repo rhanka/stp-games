@@ -311,8 +311,20 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
   return record;
 }
 
-/** Walks parallel `fr` and `en` values from a text module and emits JSONL entries. */
-function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', entries, unreachable, glossary, isCube = false, forceKind }) {
+/** Walks parallel `fr` and `en` values from a text module and emits JSONL entries (recording any FR/EN asymmetry). */
+export function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', entries, unreachable, glossary, isCube = false, forceKind }) {
+  const typeOfVal = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+  if (typeOfVal(fr) !== typeOfVal(en)) {
+    unreachable.push({
+      group,
+      file,
+      symbol: prefix || '(root)',
+      category: 'fr-en-mismatch',
+      reason: `Type mismatch between fr (${typeOfVal(fr)}) and en (${typeOfVal(en)}).`,
+    });
+    return;
+  }
+
   if (typeof fr === 'string' && typeof en === 'string') {
     // Skip technical metadata fields like `lang: 'fr' | 'en'`, or file paths like `privacyPages.fr.file`.
     if (keyIsNonTranslatable(prefix, fr, en)) return;
@@ -437,11 +449,20 @@ function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', 
   }
 
   if (Array.isArray(fr) && Array.isArray(en)) {
+    if (fr.length !== en.length) {
+      unreachable.push({
+        group,
+        file,
+        symbol: prefix || '(root)',
+        category: 'fr-en-mismatch',
+        reason: `Array length mismatch between fr (${fr.length}) and en (${en.length}).`,
+      });
+    }
     if (isWordsPair(fr, en, prefix)) {
       entries.push(makeEntry({ group, file, key: prefix, fr, en, kind: 'pair', glossary }));
       return;
     }
-    if (isCube && isVoiceKeyInCube(prefix) && fr.every((s) => typeof s === 'string') && en.every((s) => typeof s === 'string')) {
+    if (isCube && isVoiceKeyInCube(prefix) && fr.length === en.length && fr.every((s) => typeof s === 'string') && en.every((s) => typeof s === 'string')) {
       entries.push(makeEntry({ group, file, key: prefix, fr, en, kind: 'voice', slot: 'voice', glossary }));
       return;
     }
@@ -453,7 +474,18 @@ function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', 
         fr[i] && en[i] && typeof fr[i] === 'object' && !Array.isArray(fr[i])
         && typeof fr[i].text === 'string' && typeof en[i].text === 'string'
       ) {
-        if (typeof fr[i].keys === 'string' && typeof en[i].keys === 'string') {
+        const frHasKeys = typeof fr[i].keys === 'string';
+        const enHasKeys = typeof en[i].keys === 'string';
+        if (frHasKeys !== enHasKeys) {
+          unreachable.push({
+            group,
+            file,
+            symbol: `${itemKey}.keys`,
+            category: 'fr-en-mismatch',
+            reason: `Tutorial step "keys" present on only one side (fr=${frHasKeys}, en=${enHasKeys}).`,
+          });
+        }
+        if (frHasKeys && enHasKeys) {
           entries.push(makeEntry({
             group,
             file,
@@ -485,9 +517,30 @@ function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', 
 
   if (fr && en && typeof fr === 'object' && typeof en === 'object') {
     for (const k of Object.keys(fr)) {
-      if (!(k in en)) continue;
       const childKey = prefix ? `${prefix}.${k}` : k;
+      if (!(k in en)) {
+        unreachable.push({
+          group,
+          file,
+          symbol: childKey,
+          category: 'fr-en-mismatch',
+          reason: 'Key present in fr but missing in en.',
+        });
+        continue;
+      }
       walkPairedTree({ group, file, fr: fr[k], en: en[k], frParent: fr, enParent: en, prefix: childKey, entries, unreachable, glossary, isCube, forceKind });
+    }
+    for (const k of Object.keys(en)) {
+      if (!(k in fr)) {
+        const childKey = prefix ? `${prefix}.${k}` : k;
+        unreachable.push({
+          group,
+          file,
+          symbol: childKey,
+          category: 'fr-en-mismatch',
+          reason: 'Key present in en but missing in fr.',
+        });
+      }
     }
   }
 }
@@ -500,14 +553,26 @@ function keyIsNonTranslatable(key, fr, en) {
 }
 
 /** Extracts all `{ fr, en }` leaves from an escape game `scenario.json` (matching narrative/texts.ts + complete audit). */
-function extractScenarioJson({ root, gameId, entries, glossary }) {
+function extractScenarioJson({ root, gameId, entries, unreachable, glossary }) {
   const rel = `src/games/${gameId}/scenario.json`;
   const data = JSON.parse(readFileSync(join(root, rel), 'utf8'));
   const found = [];
   const walk = (node, path) => {
     if (!node || typeof node !== 'object') return;
-    if (typeof node.fr === 'string' && typeof node.en === 'string') {
+    const hasFr = typeof node.fr === 'string';
+    const hasEn = typeof node.en === 'string';
+    if (hasFr && hasEn) {
       found.push({ key: path, fr: node.fr, en: node.en });
+      return;
+    }
+    if (hasFr !== hasEn) {
+      unreachable.push({
+        group: gameId,
+        file: rel,
+        symbol: path || '(root)',
+        category: 'fr-en-mismatch',
+        reason: `Scenario leaf has only ${hasFr ? 'fr' : 'en'} string.`,
+      });
       return;
     }
     if (Array.isArray(node)) {
@@ -1437,7 +1502,7 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
 
       if (existsSync(join(root, scenarioRel))) {
         visitedFiles.add(scenarioRel);
-        const scMeta = extractScenarioJson({ root, gameId, entries, glossary });
+        const scMeta = extractScenarioJson({ root, gameId, entries, unreachable, glossary });
         if (scMeta.title) title = scMeta.title;
         if (scMeta.summary) summary = scMeta.summary;
       }
@@ -1517,6 +1582,7 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
     (e) => !['pair', 'voice', 'lines'].includes(e.kind) || !Array.isArray(e.fr) || !Array.isArray(e.en) || e.fr.length !== e.en.length,
   ).length;
   const overLongSources = allEntries.filter((e) => e.overLongSource).length;
+  const frEnMismatches = unreachable.filter((u) => u.category === 'fr-en-mismatch').length;
 
   const report = {
     totalEntries,
@@ -1531,12 +1597,17 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
       arrayEntriesByKind,
       unshapedArrayEntries,
       overLongSources,
+      frEnMismatches,
     },
     perGroup,
     perGame,
     unreachable,
   };
 
+  if (frEnMismatches > 0) {
+    const details = unreachable.filter((u) => u.category === 'fr-en-mismatch').map((u) => `${u.file}::${u.symbol} (${u.reason})`).join('; ');
+    throw new Error(`Extraction refused: ${frEnMismatches} FR/EN mismatch(es): ${details}`);
+  }
   if (codeBuiltUncovered > 0) {
     throw new Error(`Extraction refused: ${codeBuiltUncovered} codeBuilt entries lack placeholders or branch coverage.`);
   }
