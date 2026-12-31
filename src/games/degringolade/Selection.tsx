@@ -212,6 +212,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const position = useRef(index);
   const wake = useRef<() => void>(() => {});
   const title = useRef<HTMLHeadingElement>(null);
+  const raceStage = useRef<HTMLDivElement>(null);
   const show = useRef<Show | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const busy = useRef(false);
@@ -219,7 +220,6 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const alive = useRef(true);
   const [holding, hold] = useState(false);
   const [error, setError] = useState(false);
-  const [offset, setOffset] = useState(index);
   const [said, setSaid] = useState(false);
 
   const pair = (id: KartId, rider: PilotId): Pair => ({ kart: id, pilot: rider });
@@ -274,7 +274,6 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     const next = indexOfDraft();
     settle(next);
     position.current = step === 'summary' ? 0 : next;
-    setOffset(next);
     title.current?.focus({ preventScroll: true });
   }, [step]);
   const spokenName = step === 'summary' ? `${texts.karts[kart]}. ${texts.pilots[pilot]}. ${texts.circuits[circuit]}` : current;
@@ -319,15 +318,10 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
 
   const race = step === 'race';
   const summary = step === 'summary';
-  const shown = Math.round(offset);
-  const mapStage = race && <div class="kart-map-stage">
-    {[shown - 1, shown + 1, shown].map(slot => {
-      const at = (slot + circuits.length) % circuits.length;
-      const delta = slot - offset;
-      return <div key={at} class="kart-map-slide" style={{ '--slide': delta }}>
-          <CircuitPicture id={mapId(circuits[at], draft)} moving />
-      </div>;
-    })}
+  const mapStage = race && <div ref={raceStage} class="kart-map-stage" style={{ '--offset': indexOfDraft() }}>
+    {circuits.map((id, at) => <div key={id} class="kart-map-slide" style={{ '--slide': at }}>
+      <CircuitPicture id={mapId(id, draft)} moving />
+    </div>)}
   </div>;
   const stage = <SelectionStage pairs={pairs} index={summary ? 0 : Math.min(index, pairs.length - 1)} position={position} show={show} wake={wake} />;
   const details = (
@@ -364,7 +358,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
           }}
           onPosition={at => {
             position.current = at;
-            if (race) setOffset(at);
+            if (race) raceStage.current?.style.setProperty('--offset', String(at));
             else wake.current?.();
           }} />
       </div>}

@@ -107,12 +107,14 @@
 }
 
 .kart-map-slide {
+  --slide-distance: 102%;
   position: absolute;
   inset: 0;
-  translate: calc(var(--slide) * 102%) 0;
+  transform: translateX(calc((var(--slide) - var(--offset)) * var(--slide-distance)));
+  will-change: transform;
 }
 
-.kart-map-slide:dir(rtl) { translate: calc(var(--slide) * -102%) 0; }
+.kart-map-slide:dir(rtl) { --slide-distance: -102%; }
 
 .kart-map {
   position: relative;
