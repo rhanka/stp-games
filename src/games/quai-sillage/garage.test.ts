@@ -1,5 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { garageModels, garageSlots } from "./garage";
+import { garageMeshes, garageModels, garageSlots, modelLicence } from "./garage";
+import { Scene } from "../../gl3d/scene";
+import { drawCar } from "./car";
+import { createRecordingRenderer3D } from "../../gl3d/testing";
+import { createPerspectiveCamera } from "../../gl3d/camera";
+import { carIds, cars, type Car } from "./models";
+import { texts } from "./texts";
 import game from "./index";
 import { createStartForm } from "../../shell/startForm";
 import { otherSettings } from "../../shell/gameSelection";
@@ -49,4 +55,51 @@ it("keeps the existing settings and the confirmed car for the visit", () => {
   form.choose("voiture", "orvane");
   expect(createStartForm(meta, "15", undefined, visit).options.peek().voiture).toBe("orvane");
   expect(meta.parts).toBeUndefined();
+});
+
+it("retains the two surviving meshes when the carousel crosses a midpoint", () => {
+  const view = { width: 412, height: 560 };
+  const r = new Scene({ view, theme: createRecordingRenderer3D().theme, reducedMotion: true });
+  const camera = createPerspectiveCamera(view, { target: [0, 0, 0], distance: 11 });
+  const look = {};
+  const fleet = new Map(carIds.map(id => [id, [{
+    pivot: [0, 0, 0] as const,
+    model: { vertices: new Float32Array(30), indices: Uint32Array.of(0, 1, 2) },
+  }]]));
+  const meshes = garageMeshes();
+  const draw = (at: number) => {
+    const slots = garageSlots(at);
+    r.begin(camera, look);
+    meshes.keep(r, slots, slots.map(({ car }) => car === "cadrin-gt" ? undefined : fleet.get(car)));
+    for (const { car } of slots) {
+      if (!meshes.draw(r, car)) drawCar(r, [0.28, 0.36, 0.41, 1], false, false, false);
+    }
+  };
+  const batchOf = (id: Car) => r.batches.find(batch => batch.model === fleet.get(id)![0].model);
+  draw(0.49);
+  const ternik = batchOf("ternik");
+  const orvane = batchOf("orvane");
+  const vacum = batchOf("vacum-gt");
+  draw(0.51);
+  expect(r.dropped).toEqual([vacum]);
+  expect(batchOf("vacum-gt")).toBeUndefined();
+  expect(batchOf("ternik")).toBe(ternik);
+  expect(batchOf("orvane")).toBe(orvane);
+  expect([ternik?.count, orvane?.count]).toEqual([1, 1]);
+  const placeholder = r.batches.find(batch => batch.count && (batch.model?.vertices.length ?? 0) > 30);
+  expect(placeholder).toBeDefined();
+  draw(0.49);
+  draw(0.51);
+  expect(r.batches.find(batch => batch.count && batch.model?.vertices.length! > 30)).toBe(placeholder);
+});
+
+it("publishes every model's attribution independently of the chooser", () => {
+  const credits = game.meta.credits!;
+  for (const { title, author, source } of Object.values(cars)) {
+    const credit = credits.find(({ href }) => href === source);
+    expect(credit?.text).toContain(title);
+    expect(credit?.text).toContain(author);
+    expect(credit?.text).toContain(texts.modified);
+  }
+  expect(credits.some(({ href }) => href === modelLicence)).toBe(true);
 });
