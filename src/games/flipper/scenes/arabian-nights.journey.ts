@@ -4,11 +4,12 @@
  */
 import { trackOf } from '../kit';
 import { left, smooth } from '../motion';
+import { LEVELS } from '../physics';
 import table from '../tables/arabian-nights';
 import type { Place, Point } from '../tables/types';
 import type { TableView } from './types';
 
-export type Night = Pick<TableView, 'time' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>;
+export type Night = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>;
 
 /** Seconds that the carpet needs to fly back empty to the terrace. */
 const BACK = 2.4;
@@ -75,12 +76,18 @@ export function blink(time: number, hitAge: number): number {
   return Math.max(hit, peek * wink);
 }
 
+const EGG_COUNTS = table.story[3].goals[0].count as readonly [number, number, number];
+const eggTotal = (pace: number) => (
+  pace < (LEVELS.calm.pace + LEVELS.classic.pace) / 2 ? EGG_COUNTS[0]
+    : pace > (LEVELS.classic.pace + LEVELS.quick.pace) / 2 ? EGG_COUNTS[2]
+    : EGG_COUNTS[1]
+);
+
 /** Cracks of light on the Roc's egg during step 4, from 0 to 3. */
 export function cracks(view: Night): number {
   if (view.told >= 0) return 3;
   if (view.step < 3) return 0;
-  const rem = view.left('egg');
-  return rem >= 3 ? 0 : Math.min(3, Math.max(0, 3 - rem));
+  return Math.min(3, Math.max(0, eggTotal(view.pace) - view.left('egg')));
 }
 
 /** Opening of the egg shell and appearance of the Roc chick once the story is told. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STEP } from '../../../core/testing';
 import { moodOf } from '../../../gl3d/moods';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
-import { compile, type LevelName } from '../physics';
+import { compile, LEVELS, type LevelName } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/arabian-nights';
 import { solidView } from '../testing/parts';
@@ -43,7 +43,7 @@ const open = (reducedMotion = false, level: LevelName = 'classic') => {
 };
 
 const night = (more: Partial<Night> = {}): Night => ({
-  time: 1, step: 0, since: 1e9, told: -1, age: () => 1e9, on: () => true, left: () => 0, riding: () => undefined, ...more,
+  time: 1, pace: LEVELS.classic.pace, step: 0, since: 1e9, told: -1, age: () => 1e9, on: () => true, left: () => 0, riding: () => undefined, ...more,
 });
 
 describe('the light of each step', () => {
@@ -248,7 +248,16 @@ it('brings up the egg of the Roc at the last step only, cracks it with each hit,
   expect(shown.egg).toHaveLength(1);
   expect(shown.eggCap).toHaveLength(1);
   expect(shown.chick).toBeUndefined();
-  expect([3, 2, 1, 0].map((rem) => cracks(night({ step: 3, left: () => rem })))).toEqual([0, 1, 2, 3]);
+  expect([2, 1, 0].map((rem) => cracks(night({ pace: LEVELS.calm.pace, step: 3, left: () => rem })))).toEqual([0, 1, 2]);
+  expect([3, 2, 1, 0].map((rem) => cracks(night({ pace: LEVELS.classic.pace, step: 3, left: () => rem })))).toEqual([0, 1, 2, 3]);
+  expect([4, 3, 2, 1, 0].map((rem) => cracks(night({ pace: LEVELS.quick.pace, step: 3, left: () => rem })))).toEqual([0, 1, 2, 3, 3]);
+  expect(cracks(night({ pace: LEVELS.calm.pace, step: 3, told: 0.1, left: () => 0 }))).toBe(3);
+  expect(cracks(night({ pace: LEVELS.quick.pace, step: 2, left: () => 0 }))).toBe(0);
+  for (const [level, total] of [['calm', 2], ['classic', 3], ['quick', 4]] as const) {
+    const { sim } = open(false, level);
+    expect(cracks(night({ pace: sim.world.level.pace, step: 3, left: () => total })), `${level} start`).toBe(0);
+    expect(cracks(night({ pace: sim.world.level.pace, step: 3, left: () => total - 1 })), `${level} first knock`).toBe(1);
+  }
   expect(wing(night({ step: 3, told: -1 }))).toBe(-1);
 
   round.left = [{ id: 'egg', count: 0 }];
