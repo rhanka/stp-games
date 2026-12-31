@@ -1,14 +1,38 @@
 import { half } from '../../../gl3d/bake';
 import { materialIndex } from '../../../gl3d/materials';
 import { MODEL_FLOATS } from '../../../gl3d/scene';
+import type { Renderer3D } from '../../../gl3d/types';
 import { clamp, near } from '../maths';
-import { COMBE_COURSE } from './course';
-import { coursePoint, drawSacha, placeRider, type DrawRider, type RiderPose } from './rider';
-import { SACHA, type RiderSpec } from './riders';
+import { drawLaterModel, streamed } from './panorama';
+import type { DrawRider, RiderPose } from './rider';
+import type { RiderSpec } from './riders';
 import type { Craft } from './rules';
-import { drawModel } from './render';
-import { streamed } from './panorama';
 import type { Course } from './track';
+import { coursePoint } from './tracks';
+import type { GrabKind } from './tricks';
+
+const GRAB_TWEAK: Readonly<Record<GrabKind, readonly [number, number, number]>> = {
+  nose: [.24, 0, .08], tail: [-.24, 0, -.08], edge: [.06, .24, -.3], cross: [.06, -.24, .3],
+};
+
+function placeRider(r: Renderer3D, pose: RiderPose, lift = 0) {
+  const { position: [x, y, z], heading, pitch } = pose;
+  r.push();
+  r.translate(x, y + lift, z);
+  r.rotateY(-heading);
+  r.rotateX(-pitch);
+  const spin = (pose.spinAngle ?? 0) + (pose.railAngle ?? 0) + (pose.switchStance ? Math.PI : 0);
+  const flip = pose.flipAngle ?? 0, bal = pose.railBalance ?? 0;
+  const gAmt = pose.grab ? pose.grabAmount ?? 0 : 0;
+  const [gp, gy, gr] = pose.grab && gAmt > 0 ? GRAB_TWEAK[pose.grab] : [0, 0, 0];
+  if (spin || flip || bal || gAmt > 0) {
+    r.translate(0, .78, 0);
+    if (spin || gy) r.rotateY(-(spin + gy * gAmt));
+    if (flip || gp) r.rotateX(flip + gp * gAmt);
+    if (bal || gr) r.rotateZ(gr * gAmt + bal * .28);
+    r.translate(0, -.78, 0);
+  }
+}
 
 const JOINTS = 22;
 const POSES = 9; // stand, left, right, tuck, crouch, air, grab, landing, fall
@@ -75,7 +99,12 @@ function sinkToSnow(pose: RiderPose, joints: Float32Array, course: Course) {
   return clamp(.009 - gap, -.24, .13) * (1 - Math.sin(Math.PI * pose.fall));
 }
 
-export function createSacha(craft: Craft, course: Course = COMBE_COURSE, rider: RiderSpec = SACHA) {
+export function createSacha(
+  craft: Craft,
+  course: Course,
+  rider: Pick<RiderSpec, 'id' | 'assets'>,
+  fallback: DrawRider,
+) {
   const lifetime = new AbortController();
   const asset = rider.assets[craft];
   const [nearRig, farRig] = [asset.near, asset.far].map((file) => streamed(file, lifetime.signal, read));
@@ -90,7 +119,7 @@ export function createSacha(craft: Craft, course: Course = COMBE_COURSE, rider: 
       const close = r.level === 'high' || r.level === 'medium';
       const rig = started && ((close && nearRig()) || farRig());
       if (!rig) {
-        drawSacha(r, p);
+        fallback(r, p);
         return;
       }
       const { model, matrices } = rig;
@@ -118,7 +147,7 @@ export function createSacha(craft: Craft, course: Course = COMBE_COURSE, rider: 
         for (let i = 0; i < MATRIX; i++) joints[i] += weight * matrices[pose * MATRIX + i];
       }
       placeRider(r, p, sinkToSnow(p, joints, course));
-      drawModel(r, `descent-${rider.id}-${p.craft}-${close ? 'near' : 'far'}`, model);
+      drawLaterModel(r, `descent-${rider.id}-${p.craft}-${close ? 'near' : 'far'}`, model);
       r.pop();
     },
   };

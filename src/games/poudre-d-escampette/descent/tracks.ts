@@ -2,11 +2,21 @@ import { half } from '../../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
 import { clamp } from '../maths';
-import { COMBE_COURSE } from './course';
+import type { Sculptor } from '../sculptor';
+import { drawLaterModel } from './panorama';
+import type { RiderPose } from './rider';
 import type { Ride } from './rules';
-import { coursePoint, type RiderPose } from './rider';
-import { drawModel } from './render';
 import type { Course } from './track';
+
+/** Transforms a point on the rig to course coordinates, where distance increases downhill. */
+export function coursePoint({ position: [x, y, z], heading, pitch }: RiderPose) {
+  const ch = Math.cos(heading), sh = Math.sin(heading);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return (side: number, up: number, back: number) => {
+    const depth = cp * back - sp * up;
+    return [x + ch * side - sh * depth, y + cp * up + sp * back, -z - sh * side - ch * depth] as const;
+  };
+}
 
 const LIMIT = 72;
 const SHADOWS = 12;
@@ -30,7 +40,25 @@ export function contacts(r: Readonly<Ride>): readonly [Pick<Edge, 'x' | 's'>, Pi
   return [contact(-1), contact(1)];
 }
 
-export function createTracks(course: Course = COMBE_COURSE) {
+/** Sculpted props that never appear on the opening picture: mid-slope cliffs (s >= 715 m) and the finish banner (s = 1920 m). */
+export function drawFarProps(o: Sculptor, course: Course, k: number) {
+  const s0 = k * course.strip, end = s0 + course.strip;
+  for (const { x, s, size, tone, kind } of course.featuresAt(k)) {
+    if (kind !== 'cliff') continue;
+    o.at(x, course.ground(x, s + 2.2), -(s + .2));
+    for (const [col, ox, oy, oz, w, h, d] of [
+      [0x475970, 0, .45, 0, 1.9, .92, 2.2], [0x6d7f96, -.55, .42, -.4, .65, .85, 1.5], [0x5a6c83, .55, .38, -.3, .65, .78, 1.6],
+    ]) o.paint(col, 'stone').box(size * ox, tone * oy, oz, size * w, tone * h, d);
+  }
+  if (course.length >= s0 && course.length < end) {
+    const cx = course.centre(course.length);
+    for (const side of [-1, 1]) o.at(cx + side * 10, course.ground(cx + side * 10, course.length), -course.length).paint(0x18556b).box(0, 2.15, 0, .25, 4.3, .28);
+    o.at(cx, course.ground(cx + 10, course.length) + 3.85, -course.length);
+    for (let i = 0; i < 20; i++) for (let row = 0; row < 2; row++) o.paint((i + row) % 2 ? 0x174960 : 0xf5f6e9, 'cloth').box(i - 9.5, row * .37, 0, 1, .37, .13);
+  }
+}
+
+export function createTracks(course: Course) {
   const history: (Mark | null)[] = [];
   const data = new Float32Array((LIMIT * 2 * 5 + SHADOWS * 15) * MODEL_FLOATS);
   const packed = new Uint16Array(data.buffer);
@@ -158,7 +186,7 @@ export function createTracks(course: Course = COMBE_COURSE) {
         model.indices = triangles.subarray(0, index);
         model.revision++;
       }
-      drawModel(r, 'descent-grooves', model, true);
+      drawLaterModel(r, 'descent-grooves', model, true);
     },
   };
 }

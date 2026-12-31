@@ -1,12 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { VIEW } from '../../../gl3d/testContext';
+import alpineLater from '../later';
 import createPark from './parkPart';
 import { HALF_PIPE, PARK_COURSE, PARK_JUMPS, PARK_LENGTH, PARK_RAILS, PARK_STRIP, parkCentre, parkFeaturesAt, parkGround, railZone } from './parkCourse';
 import { stepPark } from './parkRules';
 import { DT, REST, start, type Craft, type Ride } from './rules';
+import { setAlpineLater } from './run';
 import { jumpZone } from './track';
+
+beforeAll(() => setAlpineLater(alpineLater));
+afterAll(() => setAlpineLater(undefined));
 
 describe('Le Snowpark at night under floodlights (B2)', () => {
   it('has three kicker sizes, flat & kinked rails, box, quarter pipe, half pipe, night lighting, and easy/hard pairs', () => {

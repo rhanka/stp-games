@@ -83,11 +83,14 @@ it('goes through the steps in order, each completed by the real action or by the
   expect(games).toHaveLength(2);
 });
 
-it('keeps the 3D renderer of the game, or it would be shown in 2D', () => {
-  const { module } = setup();
+it('keeps the 3D renderer and deferred loader of the game', () => {
+  const { module, games } = setup();
   const scene = class {} as unknown as NonNullable<GameModule['scene']>;
-  const tutorial = createTutorial({ ...module, scene })!;
+  const later = async () => ({ ready: true });
+  const tutorial = createTutorial({ ...module, scene, later })!;
   expect(tutorial.session.scene).toBe(scene);
+  expect(games[0].ctx.later).toBe(later);
+  tutorial.stop();
 });
 
 it('freezes the game at the end', () => {

@@ -8,12 +8,18 @@ export function optionApplies({ when }: GameOption, values: Readonly<Record<stri
   return current === when.value || (when.more?.includes(current) ?? false);
 }
 
-/** Resolves any per-part metadata overrides declared in `meta.parts.meta` or supplied by the loaded part. */
+const mergedMeta = new WeakMap<GameMeta, WeakMap<Partial<GameMeta>, GameMeta>>();
+
+/** Resolves any per-part metadata overrides supplied by the loaded part, keeping a stable object reference. */
 export function metaFor(meta: GameMeta, options: Readonly<Record<string, string>> = {}): GameMeta {
   const value = meta.parts && (options[meta.parts.option] ?? meta.parts.first);
-  const patch = value !== undefined ? meta.parts?.meta?.[value] : undefined;
   const extra = value !== undefined ? meta.parts?.of?.(value) : undefined;
-  return patch || extra ? { ...meta, ...patch, ...extra } : meta;
+  if (!extra) return meta;
+  let byExtra = mergedMeta.get(meta);
+  if (!byExtra) mergedMeta.set(meta, byExtra = new WeakMap());
+  let resolved = byExtra.get(extra);
+  if (!resolved) byExtra.set(extra, resolved = { ...meta, ...extra });
+  return resolved;
 }
 
 /** Another look of the same round, made for some ages: the rules and the position are the same in each one. */

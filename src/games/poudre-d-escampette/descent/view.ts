@@ -1,15 +1,12 @@
 import { orbit, perspective } from '../../../gl3d/matrix';
 import type { EyeView, Renderer3D, SceneLook } from '../../../gl3d/types';
+import type { AlpineLater } from '../later';
 import { clamp, near } from '../maths';
 import { SKIES } from '../sky';
 import { COMBE_COURSE } from './course';
-import { createEffects } from './effects';
 import { createLand, type StripDecorator } from './land';
-import { createPanorama } from './panorama';
-import { createSacha } from './sacha';
-import type { RiderPose } from './rider';
-import { SACHA, type RiderSpec } from './riders';
-import { createTracks } from './tracks';
+import { drawSacha, type RiderPose } from './rider';
+import { PANORAMA_ASSETS, SACHA, type RiderSpec } from './riders';
 import { speedOf, type Craft, type Ride } from './rules';
 import type { Course } from './track';
 
@@ -39,27 +36,42 @@ export interface ViewExtras {
 }
 
 export function createView(craft: Craft, course: Course = COMBE_COURSE, extras?: ViewExtras, rider: RiderSpec = SACHA) {
-  const sacha = createSacha(craft, course, rider);
-  const panorama = createPanorama();
   const area = { x: 0, y: 0, width: 1, height: 1 };
   const projection = new Float32Array(16), view = new Float32Array(16);
   const eye: EyeView = { projection, view, area };
   const camera = { views: [eye] };
   const land = createLand(course, extras?.decorate);
-  const effects = createEffects(course);
-  const tracks = createTracks(course);
   const dark = extras?.night?.();
   const look = dark?.look ?? dayLook;
   const startX = course.centre(0);
+  let sacha: ReturnType<AlpineLater['createSacha']> | undefined;
+  let panorama: ReturnType<AlpineLater['createPanorama']> | undefined;
+  let effects: ReturnType<AlpineLater['createEffects']> | undefined;
+  let tracks: ReturnType<AlpineLater['createTracks']> | undefined;
+  let assetsStarted = false;
+  let disposed = false;
   let x = startX, rise = 0, yaw = 0, roll = 0, sideView = 0;
   let floor = course.ground(startX - .48, -2.63), dip = .21, fov = 60;
   return {
-    startAssets() { sacha.start(); panorama.start(); },
+    attach(later: AlpineLater) {
+      if (disposed || sacha) return;
+      land.setDecorate(later.drawFarProps);
+      sacha = later.createSacha(craft, course, rider, drawSacha);
+      panorama = later.createPanorama(PANORAMA_ASSETS);
+      effects = later.createEffects(course);
+      tracks = later.createTracks(course);
+      if (assetsStarted) { sacha.start(); panorama.start(); }
+    },
+    startAssets() {
+      assetsStarted = true;
+      sacha?.start();
+      panorama?.start();
+    },
     reset(s = 0) { land.prime(s); },
-    dispose() { panorama.dispose(); sacha.dispose(); },
+    dispose() { disposed = true; panorama?.dispose(); sacha?.dispose(); },
     step(r: Readonly<Ride>, calm: boolean) {
-      effects.step(r, calm);
-      tracks.step(r);
+      effects?.step(r, calm);
+      tracks?.step(r);
     },
     draw(r3: Renderer3D, r: Readonly<Ride>, dt: number) {
       const calm = r3.reducedMotion;
@@ -74,8 +86,7 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, extras?:
       const eyeS = r.s - back;
       x = calm ? r.x : clamp(near(x, r.x, 9, dt), r.x - 0.62, r.x + 0.62);
       const down = (course.ground(x, r.s - 4) - course.ground(x, r.s + 25)) / 29;
-      const wantedSide = calm ? 0 : tricking ? 0.85 : extras?.sideView?.(r) ?? 0;
-      sideView = near(sideView, wantedSide, 5.5, dt);
+      sideView = near(sideView, calm ? 0 : tricking ? 0.85 : extras?.sideView?.(r) ?? 0, 5.5, dt);
       const eyeX = x + (calm ? -0.37 : -0.48 - 0.35 * r.edge - sideView);
       const floorAt = course.ground(eyeX, eyeS);
       floor = clamp(near(floor, floorAt, calm ? 9 : 15, dt), floorAt, floorAt + 0.44);
@@ -85,17 +96,14 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, extras?:
       roll = calm ? 0 : near(roll, r.edge * zoom * 5.1, 5, dt);
       fov = calm ? 69 : near(fov, 60 + zoom * 20, 3.7, dt);
       const surface = calm || r.air ? 'groomed' : course.snow(r.x, r.s);
-      const shake = surface === 'crust' ? .035 : surface === 'ice' ? .016 : 0;
-      const chatter = shake * zoom * Math.sin(r.s * 5.8);
+      const chatter = (surface === 'crust' ? .035 : surface === 'ice' ? .016 : 0) * zoom * Math.sin(r.s * 5.8);
       const y = floor + (calm ? 1.20 : 1.24 - zoom * 0.42) + rise + chatter;
       area.width = width;
       area.height = height;
       perspective(projection, fov * DEG * (aspect > 1 ? 0.78 : 1), aspect, 0.17, 2200);
-      const lean = board && !r.air ? r.edge * .43 * Math.cos(r.heading) : 0;
-      const bearing = Math.atan2(r.x + lean - eyeX, back);
+      const bearing = Math.atan2(r.x + (board && !r.air ? r.edge * .43 * Math.cos(r.heading) : 0) - eyeX, back);
       const side = Math.atan(Math.tan(fov * DEG / 2) * Math.min(1, aspect));
-      const aim = clamp(yaw, bearing - side * 0.24, bearing + side * 0.29);
-      orbit(view, eyeX, y, -eyeS, -aim, dip + chatter * .16, 0);
+      orbit(view, eyeX, y, -eyeS, -clamp(yaw, bearing - side * 0.24, bearing + side * 0.29), dip + chatter * .16, 0);
       const [c, n] = [Math.cos(roll * DEG), Math.sin(roll * DEG)];
       for (let i = 0; i < 16; i += 4) {
         const [a, b] = [view[i], view[i + 1]];
@@ -107,27 +115,21 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, extras?:
       r3.begin(camera, look);
       land.draw(r3, r.s);
       if (dark) dark.draw(r3, eyeX, y, eyeS);
-      else panorama.draw(r3, eyeX, y, eyeS);
+      else panorama?.draw(r3, eyeX, y, eyeS);
 
-      const dx = .55 * Math.sin(r.heading);
-      const ds = .55 * Math.cos(r.heading);
-      const slope = Math.atan2(course.ground(r.x - dx, r.s - ds) - course.ground(r.x + dx, r.s + ds), 1.1);
+      const dx = .55 * Math.sin(r.heading), ds = .55 * Math.cos(r.heading);
       const pose: RiderPose = {
-        craft: r.craft,
-        position: [r.x, r.y + 0.010, -r.s],
-        heading: r.heading,
-        pitch: r.air ? -Math.atan2(r.vy, r.speed) : slope,
+        craft: r.craft, position: [r.x, r.y + 0.010, -r.s], heading: r.heading,
+        pitch: r.air ? -Math.atan2(r.vy, r.speed) : Math.atan2(course.ground(r.x - dx, r.s - ds) - course.ground(r.x + dx, r.s + ds), 1.1),
         edge: r.edge, crouch: r.crouch, air: r.air, landing: r.landing / 0.28, fall: r.fall / 0.85,
-        spinAngle: r.spinAngle,
-        flipAngle: r.flipAngle,
-        grab: r.grab,
-        grabAmount: r.grab ? clamp(r.grabHold * 6, 0, 1) : 0,
-        switchStance: r.switchStance,
+        spinAngle: r.spinAngle, flipAngle: r.flipAngle, grab: r.grab,
+        grabAmount: r.grab ? clamp(r.grabHold * 6, 0, 1) : 0, switchStance: r.switchStance,
       };
       extras?.pose?.(r, pose);
-      sacha.draw(r3, pose, dt, speed);
-      tracks.draw(r3, r, eyeS, pose);
-      effects.draw(r3, r, eyeS, y, eyeX);
+      if (sacha) sacha.draw(r3, pose, dt, speed);
+      else drawSacha(r3, pose);
+      tracks?.draw(r3, r, eyeS, pose);
+      effects?.draw(r3, r, eyeS, y, eyeX);
     },
   };
 }

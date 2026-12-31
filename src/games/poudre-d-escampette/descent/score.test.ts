@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { frenchFaults } from '../../../core/testing';
+import alpineLater from '../later';
 import createBosses from './bossesPart';
 import createCombe from '../parts/combe';
 import createPark from './parkPart';
@@ -13,7 +14,11 @@ import { scoreBosses } from './mogulsRules';
 import { PARK_COURSE } from './parkCourse';
 import { scorePark } from './parkRules';
 import { DT, start } from './rules';
+import { setAlpineLater } from './run';
 import { scoreCombe } from './score';
+
+beforeAll(() => setAlpineLater(alpineLater));
+afterAll(() => setAlpineLater(undefined));
 
 describe('scoring, stars and bilingual lessons (E + G)', () => {
   it('scores park by tricks, moguls by line+air+time, and combe by line+time+tricks with first star for any careful finish', () => {

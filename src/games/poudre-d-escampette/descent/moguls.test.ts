@@ -1,12 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { VIEW } from '../../../gl3d/testContext';
+import alpineLater from '../later';
 import createBosses from './bossesPart';
 import { MOGUL_FIELD, MOGULS_COURSE, MOGULS_JUMPS, MOGULS_STRIP, mogulsCentre, mogulsFeaturesAt, mogulsGround, wornLineDistance } from './mogulsCourse';
 import { stepMoguls } from './mogulsRules';
 import { DT, start, type Craft, type Ride } from './rules';
+import { setAlpineLater } from './run';
 import { jumpZone } from './track';
+
+beforeAll(() => setAlpineLater(alpineLater));
+afterAll(() => setAlpineLater(undefined));
 
 describe('Les Bosses — moguls run (B3)', () => {
   it('has asymmetric moguls, worn lines between them, two cleared jumps, and clear takeoff/landing zones', () => {

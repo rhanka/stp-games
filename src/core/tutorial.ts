@@ -1,13 +1,11 @@
 import { batch, signal, type ReadonlySignal } from '@preact/signals';
-import type { GameMeta, GameModule, TutorialScene, TutorialStep } from './contract';
-import { metaFor } from './options';
+import type { GameModule, TutorialScene, TutorialStep } from './contract';
 import { createSession, type Session } from './session';
 
 /** Milliseconds between the action that completes a step and the next step, so that its effect is seen. */
 export const STEP_PAUSE = 900;
 
 export interface Tutorial {
-  readonly meta: GameMeta;
   readonly steps: readonly TutorialStep[];
   /** The real game. It has no SessionPolicy: a tutorial is never a round. */
   readonly session: Session;
@@ -25,10 +23,8 @@ export interface Tutorial {
 
 /** Starts the tutorial of a game, in the given view if it has several, with this part and in this look, which must be loaded. Null when it has none: its rules are shown instead. */
 export function createTutorial(module: GameModule, view?: string, part?: string, skin?: string): Tutorial | null {
-  const { parts, skins } = module.meta;
+  const { tutorial: steps, parts, skins } = module.meta;
   const chosen = { ...(parts && part !== undefined && { [parts.option]: part }), ...(skins && skin !== undefined && { [skins.option]: skin }) };
-  const activeMeta = metaFor(module.meta, chosen);
-  const steps = activeMeta.tutorial;
   if (!steps?.length) return null;
 
   const index = signal(0);
@@ -44,8 +40,9 @@ export function createTutorial(module: GameModule, view?: string, part?: string,
   };
 
   const staged: GameModule = {
-    meta: activeMeta,
+    meta: module.meta,
     scene: module.scene, // without it, a game in 3D would go on in 2D, and stay there
+    later: module.later,
     create(ctx) {
       const game = ++currentGame;
       view = ctx.options.vue; // the canvas opens one view and keeps it for every step
@@ -81,7 +78,6 @@ export function createTutorial(module: GameModule, view?: string, part?: string,
   setScene();
 
   return {
-    meta: activeMeta,
     steps,
     session: {
       ...session,

@@ -1,13 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { speak } from '../../../core/i18n';
 import { createRecordingRenderer, testTheme } from '../../../core/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
 import { Scene } from '../../../gl3d/scene';
 import { setup, VIEW } from '../../../gl3d/testContext';
 import { createRecordingRenderer3D, sceneStats } from '../../../gl3d/testing';
+import { type Bundle, checkBudgets, findKept, findLaters, findPacks, findParts, type GameWeight } from '../../../pwa/packs';
+import alpineLater from '../later';
 import createCombe from '../parts/combe';
 import * as course from './course';
 import { createEffects } from './effects';
@@ -17,10 +19,14 @@ import { drawMap } from './map';
 import { createPanorama } from './panorama';
 import { DescentRenderer } from './render';
 import { DT, start, type Craft } from './rules';
+import { setAlpineLater } from './run';
 import { createTracks } from './tracks';
 import * as views from './view';
 
+beforeEach(() => setAlpineLater(alpineLater));
+
 afterEach(() => {
+  setAlpineLater(undefined);
   speak('fr');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -74,8 +80,8 @@ it('spreads a strip across calls and retains a coarser mesh at low quality', () 
 });
 
 it('projects old grooves only once', () => {
-  const ground = vi.spyOn(course, 'ground');
-  const tracks = createTracks();
+  const ground = vi.spyOn(course.COMBE_COURSE, 'ground');
+  const tracks = createTracks(course.COMBE_COURSE);
   const r = createRecordingRenderer3D();
   const ride = start('skis');
   for (let tick = 0; tick < 75; tick++) tracks.step({ ...ride, tick, s: tick });
@@ -103,6 +109,13 @@ it('crouches while steering with the thumb and never pops after a cancellation f
   input('cancel', 0);
   input('move', 1);
   expect(hand.read()).toEqual({ steer: 0, crouch: false, pop: false });
+  // One-hand rule: pressing a key ends an active finger touch without triggering a pop.
+  input('down', 0);
+  input('move', 60);
+  expect(hand.read().crouch).toBe(true);
+  hand.input({ type: 'action', phase: 'down', action: 'right' }, 1);
+  expect(hand.read()).toEqual({ steer: 1, crouch: false, pop: false });
+  hand.input({ type: 'action', phase: 'up', action: 'right' }, 1);
 });
 
 it('silences contact sounds in the air and in falls, and all loops on pause, finish and disposal', () => {
@@ -149,7 +162,7 @@ it('ignores obsolete saved Combe positions and starts with the chosen equipment'
 
 it('keeps camera and pose time fixed on repeated paints of one physics step', () => {
   const draw = vi.fn();
-  vi.spyOn(views, 'createView').mockReturnValue({ draw, startAssets() {}, reset() {}, step() {}, dispose() {} });
+  vi.spyOn(views, 'createView').mockReturnValue({ attach() {}, draw, startAssets() {}, reset() {}, step() {}, dispose() {} });
   const round = createCombe({ options: {}, random: () => 0 });
   const r = createRecordingRenderer3D();
   round.render3d!(r);
@@ -164,11 +177,11 @@ it('keeps camera and pose time fixed on repeated paints of one physics step', ()
 it('shows snow across the slope as well as the corridor, jump and arrival in 2D', () => {
   const r = createRecordingRenderer();
   const ride = { ...start('skis'), s: 545, x: course.centre(545) + 19 };
-  drawMap(r, ride, 800, 600);
+  drawMap(r, ride, 800, 600, course.COMBE_COURSE);
   expect(r.calls.filter(call => call.method === 'line').length).toBeGreaterThan(50);
   expect(r.calls.filter(call => call.method === 'poly').length).toBeGreaterThan(10);
   const finish = createRecordingRenderer();
-  drawMap(finish, { ...ride, s: course.LENGTH - 10 }, 800, 600);
+  drawMap(finish, { ...ride, s: course.LENGTH - 10 }, 800, 600, course.COMBE_COURSE);
   expect(finish.calls.some(call => call.method === 'poly' && JSON.stringify(call.args).includes('[0.97,0.98,1,1]'))).toBe(true);
 });
 
@@ -236,7 +249,7 @@ it('trims field() by bottom 64 HUD units in upright and flat viewports and locks
 
 it('scales spray by surface, triggers wind streaks above 80 km/h, and pauses spray and tracks on rails', () => {
   const countSpray = (s: number, railId: string | null = null) => {
-    const effects = createEffects();
+    const effects = createEffects(course.COMBE_COURSE);
     const x = course.centre(s);
     const ride = { ...start('skis'), s, x, y: course.ground(x, s), speed: 25, edge: 0.7, railId };
     for (let i = 0; i < 20; i++) effects.step({ ...ride, tick: i, s: s + i * 0.4 }, false);
@@ -250,7 +263,7 @@ it('scales spray by surface, triggers wind streaks above 80 km/h, and pauses spr
   expect(countSpray(500, 'rail-1')).toBe(0);
 
   const countWind = (speedKmh: number) => {
-    const effects = createEffects();
+    const effects = createEffects(course.COMBE_COURSE);
     const ride = { ...start('skis'), s: 100, x: course.centre(100), speed: speedKmh / 3.6 };
     const r = createRecordingRenderer3D();
     const halo = vi.spyOn(r, 'halo');
@@ -262,7 +275,7 @@ it('scales spray by surface, triggers wind streaks above 80 km/h, and pauses spr
   expect(countWind(90)).toBeGreaterThan(0);
 
   // Tracks pause while on a rail
-  const tracks = createTracks();
+  const tracks = createTracks(course.COMBE_COURSE);
   const base = start('skis');
   for (let i = 0; i < 10; i++) tracks.step({ ...base, tick: i, s: i * 0.5, railId: 'rail-1' });
   const r = new Scene({ view: VIEW, theme: testTheme, reducedMotion: false });
@@ -359,4 +372,166 @@ it('keeps rail, mogul, park and bosses modules out of the Combe import graph', (
       expect(code, `${file} should not contain ${token}`).not.toContain(token);
     }
   }
+});
+
+it('keeps later.ts disjoint from parts/combe.ts and keeps all 6 alpine art assets inside combe', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const walk = (entry: string) => {
+    const seen = new Set<string>();
+    const queue = [resolve(root, entry)];
+    while (queue.length) {
+      const file = queue.pop()!;
+      if (seen.has(file)) continue;
+      seen.add(file);
+      if (!file.endsWith('.ts')) continue;
+      const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      for (const [, clause, spec] of code.matchAll(/^\s*(?:import|export)\s+(?!type\b)([^\n;]*?)\s+from\s+['"](\.[^'"]+)['"]/gm)) {
+        if (/^\{\s*(?:type\s+\w+(?:\s+as\s+\w+)?\s*,?\s*)*\}$/.test(clause.trim())) continue;
+        const base = resolve(dirname(file), spec);
+        const next = [`${base}.ts`, base].find((p) => existsSync(p) && p.startsWith(root));
+        if (next && !seen.has(next)) queue.push(next);
+      }
+    }
+    return [...seen].map((p) => relative(root, p).replaceAll('\\', '/')).sort();
+  };
+  const sharedBase = new Set(['maths.ts', 'sculptor.ts', 'sky.ts', 'far3d.ts']);
+  const combeGraph = walk('parts/combe.ts');
+  const laterGraph = walk('later.ts');
+  const overlap = laterGraph.filter((f) => combeGraph.includes(f) && !sharedBase.has(f));
+  expect(overlap).toEqual([]);
+  for (const deferred of ['later.ts', 'descent/map.ts', 'descent/sacha.ts', 'descent/panorama.ts', 'descent/effects.ts', 'descent/tracks.ts', 'descent/tricks.ts', 'descent/score.ts']) {
+    expect(combeGraph, deferred).not.toContain(deferred);
+    expect(laterGraph, deferred).toContain(deferred);
+  }
+  const assets = (list: string[]) => list.filter((f) => !f.endsWith('.ts'));
+  expect(assets(combeGraph)).toHaveLength(6);
+  expect(assets(laterGraph)).toEqual([]);
+  expect(walk('index.ts')).not.toContain('later.ts');
+});
+
+it('keeps poudre-d-escampette/later.ts offline in findKept without pulling combe into the app cache', () => {
+  const art = [
+    'assets/sacha-ski-near-aaaaaaaa.car', 'assets/sacha-ski-far-aaaaaaaa.car',
+    'assets/sacha-board-near-aaaaaaaa.car', 'assets/sacha-board-far-aaaaaaaa.car',
+    'assets/alpine-ridges-aaaaaaaa.webp', 'assets/alpine-near-aaaaaaaa.webp',
+  ];
+  const bundle: Bundle = {
+    'index.html': { type: 'asset' },
+    'assets/index-aaaaaaaa.js': {
+      type: 'chunk', isEntry: true, imports: ['assets/core-aaaaaaaa.js'],
+      dynamicImports: ['assets/ski-aaaaaaaa.js', 'assets/combe-aaaaaaaa.js', 'assets/later-aaaaaaaa.js', 'assets/descente-aaaaaaaa.js'],
+    },
+    'assets/core-aaaaaaaa.js': { type: 'chunk' },
+    'assets/ski-aaaaaaaa.js': {
+      type: 'chunk', facadeModuleId: '/repo/src/games/poudre-d-escampette/index.ts',
+      moduleIds: ['/repo/src/games/poudre-d-escampette/index.ts', '/repo/src/games/poudre-d-escampette/maths.ts'],
+    },
+    'assets/descente-aaaaaaaa.js': {
+      type: 'chunk', facadeModuleId: '/repo/src/games/poudre-d-escampette/parts/descente.ts',
+      moduleIds: ['/repo/src/games/poudre-d-escampette/parts/descente.ts'],
+      imports: ['assets/ski-aaaaaaaa.js'],
+    },
+    'assets/combe-aaaaaaaa.js': {
+      type: 'chunk', facadeModuleId: '/repo/src/games/poudre-d-escampette/parts/combe.ts',
+      moduleIds: ['/repo/src/games/poudre-d-escampette/parts/combe.ts', '/repo/src/games/poudre-d-escampette/descent/run.ts'],
+      imports: ['assets/ski-aaaaaaaa.js'],
+      viteMetadata: { importedCss: new Set(), importedAssets: new Set(art) },
+    },
+    'assets/later-aaaaaaaa.js': {
+      type: 'chunk', facadeModuleId: '/repo/src/games/poudre-d-escampette/later.ts',
+      moduleIds: ['/repo/src/games/poudre-d-escampette/later.ts', '/repo/src/games/poudre-d-escampette/descent/map.ts'],
+      imports: ['assets/ski-aaaaaaaa.js'],
+    },
+    ...Object.fromEntries(art.map((a) => [a, { type: 'asset' as const }])),
+  };
+  const games: readonly GameWeight[] = [{ id: 'poudre-d-escampette', parts: { option: 'mode', first: 'descente' } }];
+  const packs = findPacks(bundle, games);
+  const laters = findLaters(bundle, ['poudre-d-escampette']);
+  const parts = findParts(bundle, games);
+  const kept = findKept(bundle, games);
+  expect(laters.get('poudre-d-escampette, later')).toEqual(['assets/later-aaaaaaaa.js']);
+  expect(parts.get('poudre-d-escampette/combe')).toContain('assets/combe-aaaaaaaa.js');
+  expect(kept).toContain('assets/later-aaaaaaaa.js');
+  expect(kept).not.toContain('assets/combe-aaaaaaaa.js');
+  for (const a of art) expect(kept).not.toContain(a);
+  const sizes = new Map<string, number>([
+    ['assets/index-aaaaaaaa.js', 5_000], ['assets/core-aaaaaaaa.js', 5_000],
+    ['assets/ski-aaaaaaaa.js', 30_000], ['assets/descente-aaaaaaaa.js', 4_000],
+    ['assets/combe-aaaaaaaa.js', 13_500], ['assets/later-aaaaaaaa.js', 7_500],
+    ...art.map((a) => [a, 75_000] as const),
+  ]);
+  const report = checkBudgets(10_000, games, packs, sizes, [], [], parts, [], new Map(), [], laters);
+  expect(report).toContain('poudre-d-escampette, later');
+  expect(report).toContain('poudre-d-escampette/combe');
+  expect(report).toContain('alpine artwork');
+});
+
+it('starts 3D immediately before later.ts arrives, then attaches deferred modules, and holds 2D/lessons until later.ts resolves', async () => {
+  setAlpineLater(undefined);
+  let resolveLater!: (m: typeof alpineLater) => void;
+  const deferred = () => new Promise<typeof alpineLater>((r) => { resolveLater = r; });
+
+  // 3D round paints frame 0 immediately with fallback rider & HUD before later.ts resolves
+  const hold = vi.fn();
+  const round3d = createCombe({ options: { vue: '3d', materiel: 'board' }, random: () => 0, hold, later: deferred });
+  const r3 = createRecordingRenderer3D({ width: 390, height: 844 });
+  round3d.render3d!(r3);
+  expect(r3.shapes().length).toBeGreaterThan(0);
+  const hud0 = createRecordingRenderer({ width: 390, height: 844 });
+  round3d.render(hud0);
+  expect(hud0.texts()).toEqual(['40', 'km/h']);
+
+  // Dispose a second round before later.ts resolves: no leak or throw when it arrives
+  const earlyDisposed = createCombe({ options: { vue: '3d', materiel: 'skis' }, random: () => 0, later: deferred });
+  earlyDisposed.dispose();
+
+  // 2D round waits cleanly while later.ts is pending
+  let resolve2d!: (m: typeof alpineLater) => void;
+  const round2d = createCombe({ options: { vue: '2d', materiel: 'skis' }, random: () => 0, later: () => new Promise((r) => { resolve2d = r; }) });
+  const pre2d = createRecordingRenderer({ width: 390, height: 844 });
+  round2d.update(DT);
+  round2d.render(pre2d);
+  expect(pre2d.calls.filter((c) => c.method === 'poly')).toHaveLength(0);
+
+  // Lesson waits while later.ts is pending, then places rider airborne at lesson:trick
+  let resolveLesson!: (m: typeof alpineLater) => void;
+  const did: string[] = [];
+  const lesson = createCombe({ options: { vue: '2d', materiel: 'board' }, prepared: 'lesson:trick', random: () => 0, did: (a) => did.push(a), later: () => new Promise((r) => { resolveLesson = r; }) });
+  lesson.input({ type: 'action', action: 'right', phase: 'down' });
+  for (let i = 0; i < 10; i++) lesson.update(DT);
+  expect(did).toEqual([]);
+
+  // Resolve later.ts for all rounds
+  resolveLater(alpineLater);
+  resolve2d(alpineLater);
+  resolveLesson(alpineLater);
+  await Promise.resolve();
+  await Promise.resolve();
+
+  // 3D round now drives audio, trick scoring, and trick HUD callout
+  round3d.input({ type: 'action', action: 'down', phase: 'down' });
+  for (let i = 0; i < 20; i++) round3d.update(DT);
+  round3d.input({ type: 'action', action: 'down', phase: 'up' });
+  round3d.update(DT);
+  round3d.input({ type: 'action', action: 'primary', phase: 'down' });
+  for (let i = 0; i < 55; i++) round3d.update(DT);
+  round3d.input({ type: 'action', action: 'primary', phase: 'up' });
+  expect(hold).toHaveBeenCalledWith('wind', expect.any(Number), expect.any(Number));
+  expect(round3d.score.value).toBeGreaterThan(0);
+  const hudTrick = createRecordingRenderer({ width: 390, height: 844 });
+  round3d.render(hudTrick);
+  expect(hudTrick.texts().some((t) => t.startsWith('+'))).toBe(true);
+  round3d.dispose();
+
+  // 2D round now draws the full map and advances
+  round2d.update(DT);
+  const post2d = createRecordingRenderer({ width: 390, height: 844 });
+  round2d.render(post2d);
+  expect(post2d.calls.filter((c) => c.method === 'poly').length).toBeGreaterThan(5);
+  round2d.dispose();
+
+  // Lesson now runs at lesson:trick and completes 'tricked'
+  for (let i = 0; i < 20; i++) lesson.update(DT);
+  expect(did).toContain('tricked');
+  lesson.dispose();
 });

@@ -20,6 +20,8 @@ import descente from './parts/descente';
 import jour from './parts/jour';
 import libre from './parts/libre';
 import park from './descent/parkPart';
+import { setAlpineLater } from './descent/run';
+import alpineLater from './later';
 import { allStars, load, nothing, read, save, STORAGE_KEY } from './progress';
 import { createRide, REST, robot, step } from './rules';
 import { planOfDay, RUNS } from './runs';
@@ -223,9 +225,10 @@ describe('ages and per-part starts (A)', () => {
       loaded.forAge!(age, loaded).meta.options!.find((o) => o.id === 'mode')!.choices.map((c) => c.value);
 
     for (const age of ['3-6', '7-10'] as const) {
+      const young = loaded.forAge!(age, loaded);
       expect(modeValues(age), age).toEqual(['descente', 'libre', 'jour']);
-      expect(loaded.forAge!(age, loaded).meta.options!.some((o) => o.id === 'materiel')).toBe(false);
-      expect(loaded.forAge!(age, loaded).meta.parts?.meta).toBeUndefined();
+      expect(young.meta.options!.some((o) => o.id === 'materiel')).toBe(false);
+      expect(metaFor(young.meta, { mode: 'descente' })).toBe(young.meta);
     }
 
     for (const age of [undefined, '11-14', '15'] as const) {
@@ -236,8 +239,6 @@ describe('ages and per-part starts (A)', () => {
       expect(new Set([enTexts.alpine.combe, enTexts.alpine.bosses, enTexts.alpine.park]).size).toBe(3);
       expect(teen.meta.options!.find((o) => o.id === 'mode')!.choices.find((c) => c.value === 'combe')!.label).toBe(frTexts.alpine.combe);
       // Disabled runs are not offered and carry no part meta.
-      expect(teen.meta.parts?.meta?.bosses).toBeUndefined();
-      expect(teen.meta.parts?.meta?.park).toBeUndefined();
       expect(metaFor(teen.meta, { mode: 'bosses' })).toBe(teen.meta);
       expect(metaFor(teen.meta, { mode: 'park' })).toBe(teen.meta);
 
@@ -265,7 +266,7 @@ describe('ages and per-part starts (A)', () => {
       expect(partMeta.rules).not.toEqual(metaFor(teen.meta, { mode: 'descente' }).rules);
       expect(partMeta.summary).not.toBe(metaFor(teen.meta, { mode: 'descente' }).summary);
       // Base module.meta keeps all alpine part metadata and look.ts out of the base pack until the part loads.
-      expect(module.meta.parts?.meta).toBeUndefined();
+      expect(module.meta.parts?.of).toBeUndefined();
       const baseIndex = readFileSync(resolve(import.meta.dirname, 'index.ts'), 'utf8');
       expect(baseIndex).not.toContain("from './look'");
       expect(baseIndex).not.toContain("from './descent/");
@@ -275,14 +276,19 @@ describe('ages and per-part starts (A)', () => {
     }
 
     // Creating the enabled Bowl part via module.create works on both crafts.
-    for (const materiel of ['skis', 'board'] as const) {
-      const ctx = createTestContext({ meta: module.meta, options: { mode: 'combe', materiel, vue: '2d' } });
-      const game = module.create({ ...ctx, part: combe });
-      advance(game, 0.2);
-      const r = createRecordingRenderer(VIEW);
-      game.render(r);
-      expect(r.calls.length, materiel).toBeGreaterThan(10);
-      game.dispose();
+    setAlpineLater(alpineLater);
+    try {
+      for (const materiel of ['skis', 'board'] as const) {
+        const ctx = createTestContext({ meta: module.meta, options: { mode: 'combe', materiel, vue: '2d' } });
+        const game = module.create({ ...ctx, part: combe });
+        advance(game, 0.2);
+        const r = createRecordingRenderer(VIEW);
+        game.render(r);
+        expect(r.calls.length, materiel).toBeGreaterThan(10);
+        game.dispose();
+      }
+    } finally {
+      setAlpineLater(undefined);
     }
 
     // Disabled teen runs are refused by create(), even when a part factory is passed.

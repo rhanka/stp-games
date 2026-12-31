@@ -1,7 +1,10 @@
 import { clamp } from '../maths';
-import { airSpeed, DT, step, TOP, type Input, type Ride, type StepHook } from './rules';
+import { airSpeed, DT, setTrickEvaluator, step, TOP, type Input, type Ride, type StepHook } from './rules';
 import type { RunScore } from './score';
 import type { Course } from './track';
+import { evaluateTrick } from './tricks';
+
+setTrickEvaluator(evaluateTrick);
 
 const mogulHook: StepHook = {
   pre(r) {

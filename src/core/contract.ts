@@ -81,8 +81,6 @@ export interface GameMeta {
     levels?: false;
     /** Additional files selected by a secondary option under one primary choice. Old primary values of these files select the same variant. */
     variants?: { option: string; parent: string; only: readonly string[] };
-    /** Per-part metadata overrides (summary, rules, tutorial, controls, screen shape, look). */
-    meta?: Readonly<Record<string, Partial<GameMeta>>>;
     /** Additional metadata supplied by a loaded part module once it arrives. */
     of?: (value: string) => Partial<GameMeta> | undefined;
   }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; `first` comes with the game
@@ -165,7 +163,7 @@ export interface GameShape {
   readonly wide: boolean;
   /** The usable stage of a screen held upright, for a game with `meta.upright`: the stage below the message band, `width` units wide. Absent: the box is `meta.view`. */
   readonly upright?: boolean;
-  /** CSS pixels per logical unit, for such an upright box: a height in units times this is its height on the screen. */
+  /** CSS pixels per logical unit, for a wide or upright box: a height in units times this is its height on the screen. */
   readonly pixels?: number;
   /** How far down the pieces of the page go in the corners of a wide box: pause, score and message at the left, help and view at the right. */
   readonly over: { readonly left: number; readonly right: number };

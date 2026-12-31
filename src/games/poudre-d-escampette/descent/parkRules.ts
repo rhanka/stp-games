@@ -1,8 +1,11 @@
 import { formatNumber } from '../../../core/i18n';
 import { clamp } from '../maths';
-import { bankTrick, clearAirTrick, DT, FLIP_TOLERANCE, step, TOP, tumble, type Input, type Ride, type StepHook } from './rules';
+import { bankTrick, clearAirTrick, DT, FLIP_TOLERANCE, setTrickEvaluator, step, TOP, tumble, type Input, type Ride, type StepHook } from './rules';
 import type { RunScore } from './score';
 import type { Course, RailKind, RailPad } from './track';
+import { evaluateTrick } from './tricks';
+
+setTrickEvaluator(evaluateTrick);
 
 function clearRail(r: Ride) {
   r.railId = null;

@@ -1,8 +1,12 @@
 import type { Color } from '../../../gl/types';
+import foothills from './assets/alpine-near.webp';
+import ridges from './assets/alpine-ridges.webp';
 import boardFar from './assets/sacha-board-far.car';
 import boardNear from './assets/sacha-board-near.car';
 import skiFar from './assets/sacha-ski-far.car';
 import skiNear from './assets/sacha-ski-near.car';
+
+export const PANORAMA_ASSETS: readonly [string, string] = [ridges, foothills];
 
 export type RiderId = 'sacha';
 

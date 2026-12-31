@@ -1,8 +1,7 @@
 import type { Renderer } from '../../../core/contract';
 import type { Color } from '../../../gl/types';
-import { COMBE_COURSE } from './course';
 import type { Ride } from './rules';
-import { contactRadius, type Course, type JumpPad, type Surface } from './track';
+import type { Course, JumpPad, Surface } from './track';
 
 const dayColors: Readonly<Record<Surface, Color>> = {
   groomed: [.89, .94, .98, 1], powder: [.97, .98, 1, 1],
@@ -20,7 +19,7 @@ export interface MapExtra {
 }
 
 /** Flat view of the same course, including obstacles, jumps and snow boundaries. */
-export function drawMap(r: Renderer, ride: Ride, width: number, height: number, course: Course = COMBE_COURSE, extra?: MapExtra) {
+export function drawMap(r: Renderer, ride: Ride, width: number, height: number, course: Course, extra?: MapExtra) {
   const colors = extra?.colors ?? dayColors;
   const across = Math.min(width / 42, 16);
   const along = height / 106;
@@ -67,7 +66,7 @@ export function drawMap(r: Renderer, ride: Ride, width: number, height: number, 
       const px = x(feature.x);
       const py = y(feature.s);
       if (feature.kind === 'tree' || feature.kind === 'rock') {
-        const radius = contactRadius(feature);
+        const radius = feature.size * (feature.kind === 'tree' ? .62 : .79);
         const rx = radius * across, ry = radius * along;
         if (feature.kind === 'tree') r.poly([px - rx, py + ry, px, py - ry * 1.45, px + rx, py + ry], grove);
         else r.rect(px - rx, py - ry, 2 * rx, 2 * ry, grove, { radius: ry });

@@ -14,19 +14,21 @@ it('shows an option without a condition, or with a condition that is met', () =>
   expect(['a', 'b', 'c', 'd'].map((mode) => optionApplies(multi, { mode }))).toEqual([true, true, true, false]);
 });
 
-it('merges per-part metadata overrides when declared and leaves others unchanged', () => {
+it('merges per-part metadata overrides when supplied by the loaded part and caches the merged meta', () => {
+  const override = { summary: 'Part B', hands: 'one' as const, fingers: undefined };
   const base = {
     summary: 'Base',
     hands: undefined,
     fingers: 2,
     parts: {
       option: 'mode', first: 'a',
-      meta: { b: { hands: 'one', fingers: undefined } },
-      of: (value: string) => (value === 'b' ? { summary: 'Part B' } : undefined),
+      of: (value: string) => (value === 'b' ? override : undefined),
     },
   } as unknown as GameMeta;
   expect(metaFor(base, { mode: 'a' })).toBe(base);
-  expect(metaFor(base, { mode: 'b' })).toMatchObject({ summary: 'Part B', hands: 'one', fingers: undefined });
+  const resolved = metaFor(base, { mode: 'b' });
+  expect(resolved).toMatchObject({ summary: 'Part B', hands: 'one', fingers: undefined });
+  expect(metaFor(base, { mode: 'b' })).toBe(resolved);
 });
 
 it('proposes the first look made for the age of the visit, unless another one was chosen', () => {

@@ -4,14 +4,13 @@ import type { SceneLook } from '../../../gl3d/types';
 import { clamp } from '../maths';
 import { Sculptor } from '../sculptor';
 import { SKIES } from '../sky';
-import { formatTrickName, type TrickLabels } from './hud';
+import { formatTrickName, type TrickAward, type TrickLabels } from './tricks';
 import type { SnowSculptor } from './land';
 import type { MapExtra } from './map';
 import { HALF_PIPE } from './parkCourse';
 import { DescentRenderer, drawModel } from './render';
 import type { Ride } from './rules';
 import type { Course, JumpPad, Surface } from './track';
-import type { TrickAward } from './tricks';
 import type { NightScene, ViewExtras } from './view';
 
 export interface ParkTrickLabels extends TrickLabels {

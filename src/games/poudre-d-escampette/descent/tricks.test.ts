@@ -1,18 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
 import { VIEW } from '../../../gl3d/testContext';
 import { placeWide } from '../../../shell/placeBoard';
+import alpineLater from '../later';
 import createCombe from '../parts/combe';
 import { createHand } from './hand';
 import { drawAlpineHud } from './hud';
 import { stepPark } from './parkRules';
 import { drawSacha } from './rider';
 import { DT, REST, start, step, type Craft, type Input, type Ride } from './rules';
-import { evaluateTrick, type GrabKind } from './tricks';
+import { setAlpineLater } from './run';
+import { drawTrickBadge, evaluateTrick, formatTrickName, type GrabKind } from './tricks';
 import type { Course, RailPad } from './track';
 import { fr as combeTexts } from '../stories/combe';
+
+beforeAll(() => setAlpineLater(alpineLater));
+afterAll(() => setAlpineLater(undefined));
 
 function flatCourse(rails: readonly RailPad[] = [], flipAllowed = true): Course {
   return {
@@ -142,15 +147,14 @@ describe('one-thumb trick gestures (D)', () => {
       ptr('up', 100 + dx, 200 + dy);
     }
 
-    // Flat-screen Bowl round (placeWide bar=true) and flat lesson (bar=false, via r.pixels) both use scale = 2.4.
+    // Flat-screen Bowl round (placeWide bar=true) and flat lesson (bar=false) both receive scale = 2.4 directly in shape.pixels before render().
     for (const bar of [true, false]) {
       const { shape, scale } = placeWide({ width: 1256, height: 816 }, 340, null, bar);
       expect(scale).toBeCloseTo(px, 9);
-      expect(shape.pixels).toBeUndefined();
+      expect(shape.pixels).toBeCloseTo(px, 9);
       const did: string[] = [];
       const round = createCombe({ options: { vue: '2d', materiel: 'board' }, prepared: 'lesson:trick', random: () => 0, did: (a) => did.push(a) });
       round.fit!(shape);
-      if (!bar) round.render(Object.assign(createRecordingRenderer(shape), { pixels: scale }));
       round.input({ type: 'pointer', phase: 'down', x: 100, y: 170 });
       round.input({ type: 'pointer', phase: 'move', x: 115, y: 170 }); // 15 u * 2.4 = 36 CSS px
       for (let i = 0; i < 15; i++) round.update(DT);
@@ -355,7 +359,7 @@ describe('spin, flip, grab, rail and landing rules (D)', () => {
         basePoints: 670, points: 1340, multiplier: 2, repeated: false,
       },
     };
-    drawAlpineHud(r2, ride, 390, 844, 1920, combeTexts.tricks);
+    drawAlpineHud(r2, ride, 390, 844, 1920, combeTexts.tricks, formatTrickName, undefined, drawTrickBadge);
     const texts = r2.calls.filter((c) => c.method === 'text');
     expect(texts.some((c) => String(c.args[0]).includes('360°'))).toBe(true);
     expect(texts.some((c) => String(c.args[0]).includes('×2'))).toBe(true);

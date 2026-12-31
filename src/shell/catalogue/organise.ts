@@ -22,11 +22,18 @@ export function energyOf({ energy, categories = [] }: Pick<CardMeta, 'energy' | 
   return categories.length === 0 || categories.includes('adresse') ? 'lively' : 'calm';
 }
 
-/** The game as it is played with these options: one of them can change its level. The same object when none does. */
+const energyMeta = new WeakMap<GameMeta, Map<Energy, GameMeta>>();
+
+/** The game as it is played with these options: one of them can change its level. Stable reference per resolved meta and energy. */
 export function playedAs(meta: GameMeta, options: Readonly<Record<string, string>>): GameMeta {
   const active = metaFor(meta, options);
   const energy = active.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
-  return energy ? { ...active, energy } : active;
+  if (!energy || energy === active.energy) return active;
+  let byEnergy = energyMeta.get(active);
+  if (!byEnergy) energyMeta.set(active, byEnergy = new Map());
+  let resolved = byEnergy.get(energy);
+  if (!resolved) byEnergy.set(energy, resolved = { ...active, energy });
+  return resolved;
 }
 
 const labels = texts.categories;

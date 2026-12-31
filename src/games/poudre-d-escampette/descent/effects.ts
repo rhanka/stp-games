@@ -1,17 +1,38 @@
+import type { GameContext } from '../../../core/contract';
 import { chance } from '../../../core/random';
 import type { Renderer3D } from '../../../gl3d/types';
-import { clamp } from '../maths';
-import { COMBE_COURSE } from './course';
-import { DT, SNOW, speedOf, type Ride } from './rules';
+import { clamp, DT } from '../maths';
+import type { Ride } from './rules';
+import type { Course, Surface } from './track';
 import { contacts } from './tracks';
-import type { Course } from './track';
+
+const SPRAY: Readonly<Record<Surface, number>> = { groomed: 0.63, powder: 1.55, ice: 0.18, crust: 0.81 };
+const SURFACE = { groomed: [.54, .83, 1.03], powder: [.47, .66, .61], ice: [.79, 1.42, 1.36], crust: [.72, 1.03, .83] } as const;
+const speedOf = (r: Readonly<Ride>) => r.air ? Math.hypot(r.speed, r.vy) : r.speed;
+
+export function silenceAlpine(hold: GameContext['hold']) {
+  for (const loop of ['wind', 'rolling', 'tyres'] as const) hold?.(loop, 0);
+}
+
+export function stepAlpineAudio(ride: Readonly<Ride>, surface: Surface, speed: number, ctx: GameContext) {
+  if (ride.finished) silenceAlpine(ctx.hold);
+  else {
+    const [edgeGain, rollPitch, edgePitch] = SURFACE[surface];
+    ctx.hold?.('wind', speed ** 1.7 * .85, .67 + speed * .68);
+    const contact = ride.air || ride.fall || ride.railId ? 0 : speed * edgeGain;
+    ctx.hold?.('rolling', .24 * contact, rollPitch);
+    ctx.hold?.('tyres', clamp(Math.abs(ride.edge) * .19 + ride.skid * .77, 0, .75) * contact, edgePitch);
+  }
+  if (ride.event === 'fall' || ride.event === 'land') ctx.sound?.('thud', 0, undefined, ride.event === 'fall' ? .90 : .62);
+  else if (ride.event === 'trick') ctx.sound?.('bell', 0, Math.min(10, ride.comboMult + 2), .75);
+}
 
 interface Flake {
   x: number; y: number; s: number; dx: number; dy: number; ds: number;
   age: number; size: number; seed: number; mist: boolean;
 }
 
-export function createEffects(course: Course = COMBE_COURSE) {
+export function createEffects(course: Course) {
   const flakes: Flake[] = [];
   let emitted = 0;
   let seed = 0;
@@ -33,7 +54,7 @@ export function createEffects(course: Course = COMBE_COURSE) {
         f.s += f.ds * DT;
         f.dy -= (f.mist ? 1.6 : 5.3) * DT;
       }
-      const spray = SNOW[course.snow(r.x, r.s)].spray;
+      const spray = SPRAY[course.snow(r.x, r.s)];
       const energy = Math.abs(Math.sin(r.edge)) * r.speed / 23;
       const burst = r.event === 'land' ? 43 : r.event === 'fall' ? 29 : 0;
       const impact = Number(!!burst);
