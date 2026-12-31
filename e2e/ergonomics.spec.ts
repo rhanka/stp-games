@@ -86,7 +86,7 @@ test('flipper table chooser keeps its controls in reach on three screens', async
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
       return { left, top, right, bottom, width, height };
     }));
-    expect(buttons).toHaveLength(10);
+    expect(buttons).toHaveLength(11);
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
@@ -101,7 +101,7 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await track.press('End');
   await track.press('ArrowLeft');
   await next.press('Enter');
-  await expect(title).toHaveText('Les Mille et Une Nuits');
+  await expect(title).toHaveText('Le Livre de la jungle');
   await expect(next).toBeDisabled();
   await expect(next).toBeFocused();
   const back = page.getByRole('button', { name: 'Retour', exact: true });
@@ -115,8 +115,8 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await expect(play).toBeFocused();
   await play.press('Enter');
   await track.press('End');
-  await expect(title).toHaveText('Les Mille et Une Nuits');
-  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 6', exact: true }).tap();
+  await expect(title).toHaveText('Le Livre de la jungle');
+  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 7', exact: true }).tap();
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
   await page.locator('[data-round-confirm="table"]').tap();
   await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
@@ -145,7 +145,7 @@ test('flipper 3D chooser draws a table, rests and recovers after context loss', 
   await expect.poll(shown).toBeGreaterThan(0.08);
   const title = page.locator('.flipper-selection-foot h2');
   const choose = async (name: string, position: number) => {
-    await page.getByRole('button', { name: `${name}, ${position} sur 6`, exact: true }).tap();
+    await page.getByRole('button', { name: `${name}, ${position} sur 7`, exact: true }).tap();
     await expect(title).toHaveText(name);
   };
   const rests = () => expect.poll(async () => {
