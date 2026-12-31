@@ -35,6 +35,7 @@ export interface Pose {
   hardBrake: boolean;
   air: boolean;
   emission: number;
+  smokeBurst?: boolean;
   spin: number;
   drum: number;
   steer: number;
@@ -209,6 +210,7 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
       for (let i = 0; i < count; i++) spark(show, track, kart, pose.nose, (chance() - 0.5) * 1.6, 0.2, 0.8, (chance() - 0.5) * force * 2, 1 + chance() * force, 4 + chance() * force, 0.25 + 0.25 * chance(), size, color, 1.6);
     };
     if (type === 'boost') {
+      if (kart.kart === 'comete') pose.smokeBurst = true;
       burst(12, FLAMES[what as Kart['boosted']], 5, 0.08);
       pose.diving += 1.1;
     } else if (type === 'slide') {
