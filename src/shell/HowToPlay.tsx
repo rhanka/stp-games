@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameInstance, GameMeta, GameModule, Rect } from '../core/contract';
+import { metaFor } from '../core/options';
 import { createTutorial, type Tutorial } from '../core/tutorial';
 import { inputKind, rulesFor } from '../core/words';
 import { Button, Message } from './components';
@@ -35,8 +36,9 @@ export function HowToPlay({ module, view, part, skin, ...actions }: HelpActions 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!tutorial || tutorial.session.state.value.phase === 'failed') return <RulesScreen meta={meta} {...actions} />;
-  return <TutorialScreen meta={meta} tutorial={tutorial} {...actions} />;
+  const activeMeta = tutorial?.meta ?? metaFor(meta, meta.parts && part !== undefined ? { [meta.parts.option]: part } : {});
+  if (!tutorial || tutorial.session.state.value.phase === 'failed') return <RulesScreen meta={activeMeta} {...actions} />;
+  return <TutorialScreen meta={activeMeta} tutorial={tutorial} {...actions} />;
 }
 
 function RulesScreen({ meta, playLabel, onPlay, onLeave }: HelpActions & { meta: GameMeta }) {

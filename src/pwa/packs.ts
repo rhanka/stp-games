@@ -302,7 +302,7 @@ export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
  * Gomme brûlée includes the bilingual gadget and sabotage cues in its base pack.
  */
 /** Artwork in the alpine part is streamed by the scene and kept in the part's offline pack. */
-const ALPINE = 'poudre-d-escampette/combe';
+const ALPINE = /^poudre-d-escampette\/(?:combe|park|bosses)$/;
 const ALPINE_ART = /^assets\/(?:sacha-(?:ski|board)-(?:near|far)-[\w-]{8}\.car|alpine-(?:ridges|near)-[\w-]{8}\.webp)$/;
 const ALPINE_ART_LIMIT = 1_500_000;
 
@@ -416,7 +416,7 @@ export function checkBudgets(
     for (const [name, files] of laters) if (name.startsWith(`${id}, `) && inOne(files) > 100) table.push(line(`  ${name}`, inOne(files), LIMITS.part));
     for (const [name, files] of parts) if (name.startsWith(`${id}/`)) {
       const own = beside(files);
-      if (name !== ALPINE) {
+      if (!ALPINE.test(name)) {
         table.push(line(`  ${name}`, inOne(own), LIMITS.part));
         continue;
       }

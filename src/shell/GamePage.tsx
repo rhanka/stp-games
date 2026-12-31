@@ -70,14 +70,14 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     progress: () => profile?.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
   }), [module, rules]);
   const options = form.options.value;
-  const heard = isHeardIn(meta);
+  const played = useMemo(() => playedAs(meta, options), [meta, options]);
+  const heard = isHeardIn(played);
   const recordings = hasRecordedVoice(meta.id);
   const selection = module.selection?.ready?.value;
   const [target, openSelection] = useState<SelectionTarget>();
   const entry = target?.[0] ?? selection?.initial?.(meta.id);
-  const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
-  useEffect(() => (heard ? followRound(session, (game) => worldOf(meta, game.place, chosenAge.peek()), sound) : undefined), [session, meta]);
+  useEffect(() => (isHeardIn(meta) || heard ? followRound(session, (game) => worldOf(playedAs(meta, session.options()), game.place, chosenAge.peek()), sound) : undefined), [session, meta, heard]);
   useEffect(() => followPage(sound), []);
   useEffect(() => profile && followFailure(meta, profile), [meta]);
   useEffect(() => profile && followSaved(session, meta.id, profile), [session, meta]);
@@ -207,18 +207,19 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   if (inRound) {
     // Those of the round: a saved one can have others than the form.
     const own = session.options();
+    const activeRound = playedAs(meta, own);
     const rank = levelRank(meta, own);
     const WinBar = state.phase === 'ended' && state.outcome.result === 'won' && levels?.isLevelLadder(meta, own) ? levels.LevelWinBar : null;
     return (
       <PlayScreen
-        meta={played}
+        meta={activeRound}
         session={session}
         state={state}
         voice={spoken.current}
         minutes={rules.minutes}
         rank={rank}
         levelWin={WinBar && rank && (
-          <WinBar key={session.round()} module={module} meta={played} session={session} minutes={rules.minutes}
+          <WinBar key={session.round()} module={module} meta={activeRound} session={session} minutes={rules.minutes}
             label={state.game.chapter?.value.count ?? rank.label} choose={form.choose} />
         )}
         endActions={actions}
@@ -283,7 +284,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
       ))}
       {ImageSetting && <ImageSetting game={meta.id} />}
-      {heard && <SoundChoice music={worldOf(meta) !== undefined} voice={module.voice !== undefined} recordings={recordings} />}
+      {heard && <SoundChoice music={worldOf(played) !== undefined} voice={module.voice !== undefined} recordings={recordings} />}
     </section>
   );
   return (
@@ -360,10 +361,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         </div>
       </form>
       <div class="g-panel g-about-game">
-        <p class="g-summary">{meta.summary}</p>
-        <GameTags meta={meta} />
+        <p class="g-summary">{played.summary}</p>
+        <GameTags meta={played} />
         <h2>{texts.rules}</h2>
-        <ul class="rules">{rulesFor(meta.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
+        <ul class="rules">{rulesFor(played.rules).map((rule) => <li key={rule}>{rule}</li>)}</ul>
         {meta.credits && (
           <ul class="rules g-credits">
             {meta.credits.map(({ text, href }) => (

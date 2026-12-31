@@ -3,7 +3,16 @@ import type { GameMeta, GameOption } from './contract';
 
 /** False when the option depends on another one that has a different value. */
 export function optionApplies({ when }: GameOption, values: Readonly<Record<string, string>>): boolean {
-  return !when || values[when.option] === when.value;
+  if (!when) return true;
+  const current = values[when.option];
+  return current === when.value || (when.more?.includes(current) ?? false);
+}
+
+/** Resolves any per-part metadata overrides declared in `meta.parts.meta`. */
+export function metaFor(meta: GameMeta, options: Readonly<Record<string, string>> = {}): GameMeta {
+  const value = meta.parts && (options[meta.parts.option] ?? meta.parts.first);
+  const patch = value !== undefined ? meta.parts?.meta?.[value] : undefined;
+  return patch ? { ...meta, ...patch } : meta;
 }
 
 /** Another look of the same round, made for some ages: the rules and the position are the same in each one. */

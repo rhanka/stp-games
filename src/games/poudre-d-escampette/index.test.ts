@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Age } from '../../core/ages';
 import type { GameInstance } from '../../core/contract';
+import { metaFor, optionApplies } from '../../core/options';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { planStart } from '../../shell/startPlan';
 import { VIEW } from './controls';
 import { createGhost, createTrace } from './ghost';
 import module from './index';
 import type { Mode } from './mode';
+import bosses from './parts/bosses';
+import combe from './parts/combe';
 import descente from './parts/descente';
 import jour from './parts/jour';
 import libre from './parts/libre';
+import park from './parts/park';
 import { allStars, load, nothing, read, save, STORAGE_KEY } from './progress';
 import { createRide, REST, robot, step } from './rules';
 import { planOfDay, RUNS } from './runs';
@@ -181,5 +187,62 @@ describe('the cost of a picture', () => {
     const r = createRecordingRenderer(VIEW);
     open({ vue: '2d', mode: 'jour' }).render(r);
     expect(r.calls.length).toBeGreaterThan(50);
+  });
+});
+
+describe('ages and per-part starts (A)', () => {
+  it('offers classic starts only for 3-6, 7-10 and no age, and adds Combe, Snowpark and Les Bosses after them for 11-14 and 15', () => {
+    const modeValues = (age: Age | undefined) =>
+      module.forAge!(age, module).meta.options!.find((o) => o.id === 'mode')!.choices.map((c) => c.value);
+
+    for (const age of [undefined, '3-6', '7-10'] as const) {
+      expect(modeValues(age), String(age)).toEqual(['descente', 'libre', 'jour']);
+      expect(module.forAge!(age, module).meta.options!.some((o) => o.id === 'materiel')).toBe(false);
+    }
+
+    for (const age of ['11-14', '15'] as const) {
+      const teen = module.forAge!(age, module);
+      expect(modeValues(age), age).toEqual(['descente', 'libre', 'jour', 'combe', 'park', 'bosses']);
+      // Classic starts keep niveau and classic meta; teen starts show materiel and per-part rules/lessons/controls/upright shape.
+      const niveau = teen.meta.options!.find((o) => o.id === 'niveau')!;
+      const materiel = teen.meta.options!.find((o) => o.id === 'materiel')!;
+      expect(optionApplies(niveau, { mode: 'descente' })).toBe(true);
+      expect(optionApplies(materiel, { mode: 'descente' })).toBe(false);
+      expect(metaFor(teen.meta, { mode: 'descente' }).fingers).toBe(2);
+      expect(metaFor(teen.meta, { mode: 'descente' }).upright).toBeUndefined();
+      expect(planStart(teen.meta, { mode: 'descente', niveau: 'facile', vue: '3d' }).level?.id).toBe('niveau');
+
+      for (const part of ['combe', 'park', 'bosses'] as const) {
+        expect(optionApplies(niveau, { mode: part }), part).toBe(false);
+        expect(optionApplies(materiel, { mode: part }), part).toBe(true);
+        const partMeta = metaFor(teen.meta, { mode: part });
+        expect(partMeta.hands, part).toBe('one');
+        expect(partMeta.fingers, part).toBeUndefined();
+        expect(partMeta.upright, part).toEqual({ width: 360 });
+        expect(partMeta.around, part).toBe(true);
+        expect(partMeta.transientRound, part).toBe(true);
+        expect(partMeta.tutorial?.length, part).toBe(4);
+        expect(partMeta.rules, part).not.toEqual(metaFor(teen.meta, { mode: 'descente' }).rules);
+        // Teen starts have no difficulty level, so results are stored by part with level ''.
+        expect(planStart(teen.meta, { mode: part, materiel: 'skis', vue: '3d' }).level).toBeNull();
+      }
+      // Each teen start has distinct rules and lessons from the others.
+      expect(metaFor(teen.meta, { mode: 'combe' }).summary).not.toBe(metaFor(teen.meta, { mode: 'park' }).summary);
+      expect(metaFor(teen.meta, { mode: 'park' }).summary).not.toBe(metaFor(teen.meta, { mode: 'bosses' }).summary);
+      expect(metaFor(teen.meta, { mode: 'combe' }).tutorial![0].text).not.toBe(metaFor(teen.meta, { mode: 'park' }).tutorial![0].text);
+      expect(metaFor(teen.meta, { mode: 'park' }).tutorial![0].text).not.toBe(metaFor(teen.meta, { mode: 'bosses' }).tutorial![0].text);
+    }
+
+    // Creating each teen part via module.create works on both crafts.
+    const teenParts = { combe, park, bosses } as const;
+    for (const [mode, factory] of Object.entries(teenParts)) {
+      const ctx = createTestContext({ meta: module.meta, options: { mode, materiel: 'board', vue: '2d' } });
+      const game = module.create({ ...ctx, part: factory });
+      advance(game, 0.2);
+      const r = createRecordingRenderer(VIEW);
+      game.render(r);
+      expect(r.calls.length, mode).toBeGreaterThan(10);
+      game.dispose();
+    }
   });
 });

@@ -2,6 +2,7 @@
 import type { Age } from '../../core/ages';
 import { CATEGORIES } from '../../core/categories';
 import type { Energy, GameMeta } from '../../core/contract';
+import { metaFor } from '../../core/options';
 import { locale } from '../../core/i18n';
 import { t } from '../learning/texts';
 import { ageName, suits } from './age';
@@ -23,8 +24,9 @@ export function energyOf({ energy, categories = [] }: Pick<CardMeta, 'energy' | 
 
 /** The game as it is played with these options: one of them can change its level. The same object when none does. */
 export function playedAs(meta: GameMeta, options: Readonly<Record<string, string>>): GameMeta {
-  const energy = meta.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
-  return energy ? { ...meta, energy } : meta;
+  const active = metaFor(meta, options);
+  const energy = active.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
+  return energy ? { ...active, energy } : active;
 }
 
 const labels = texts.categories;

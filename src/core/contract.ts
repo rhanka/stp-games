@@ -81,6 +81,8 @@ export interface GameMeta {
     levels?: false;
     /** Additional files selected by a secondary option under one primary choice. Old primary values of these files select the same variant. */
     variants?: { option: string; parent: string; only: readonly string[] };
+    /** Per-part metadata overrides (summary, rules, tutorial, controls, screen shape, look). */
+    meta?: Readonly<Record<string, Partial<GameMeta>>>;
   }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; `first` comes with the game
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
@@ -118,7 +120,7 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy; says?: string; ages?: readonly Age[] }[]; // energy: when this choice changes that of the game; says: one sentence shown under the row while it is chosen; ages: a look made for them, chosen already for a visit at that age. Never on a level
   default: string;
   remember?: true;                // remember this preference on the device between visits
-  when?: { option: string; value: string }; // shown only while another option has this value
+  when?: { option: string; value: string; more?: readonly string[] }; // shown only while another option has `value` (or one of `more`)
   rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
   beyond?: true;                   // a ladder that goes on past its last declared choice with positive integer values
   was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today

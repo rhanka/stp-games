@@ -64,7 +64,8 @@ for (const [directory, module] of Object.entries(modules)) {
           const { when } = option;
           const other = meta.options!.find((candidate) => candidate.id === when.option);
           expect(other, `${option.id}: unknown option in when`).toBeDefined();
-          expect(other!.choices.map((choice) => choice.value)).toContain(when.value);
+          const allowed = other!.choices.map((choice) => choice.value);
+          for (const v of [when.value, ...(when.more ?? [])]) expect(allowed).toContain(v);
           expect(other!.when, `${option.id}: chained when`).toBeUndefined();
         }
       }

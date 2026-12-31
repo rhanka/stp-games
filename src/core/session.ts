@@ -1,7 +1,7 @@
 import { batch, signal, type ReadonlySignal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
-import { resolveOptions } from './options';
+import { metaFor, resolveOptions } from './options';
 import { createRandom } from './random';
 
 export interface RoundStart {
@@ -378,7 +378,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       if (begins) noteActed();
       if (event.type !== 'swipe' && event.phase === 'down') acted?.(); // a swipe has begun with a finger down
       guard(() => {
-        if (module.meta.hands === 'one') inputOfOneHand(event);
+        if (metaFor(module.meta, options).hands === 'one') inputOfOneHand(event);
         else current?.input(event);
         settle();
       });

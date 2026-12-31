@@ -231,39 +231,82 @@ function createClassic(ctx: GameContext): GameInstance {
 /** A lesson has no goal, and no end. */
 const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
 
-/** Switched on in the final step once all three teen runs are ready. */
-const TEEN_MOUNTAIN = false;
+/** Single switch enabling the three teen mountain runs for ages 11-14 and 15. */
+const TEEN_MOUNTAIN = true;
+const CLASSIC_MODES = ['descente', 'libre', 'jour'] as const;
+const TEEN_MODES = ['combe', 'park', 'bosses'] as const;
+
 const { alpine } = texts;
+const alpineLesson = (
+  steps: readonly { text: string; keys?: string }[],
+  specs: readonly (readonly [string, string?])[],
+): TutorialStep[] => steps.map((step, i) => ({
+  ...step,
+  ...(specs[i]?.[0] && { start: { prepared: specs[i][0] } }),
+  ...(specs[i]?.[1] && { action: specs[i][1] }),
+}));
+
+const sharedTeenMeta: Partial<GameMeta> = {
+  fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
+  upright: { width: 360 }, around: true,
+  look: { ...look, music: undefined, effects: true },
+};
+
+const teenPartMeta: Readonly<Record<typeof TEEN_MODES[number], Partial<GameMeta>>> = {
+  combe: {
+    ...sharedTeenMeta,
+    summary: alpine.summary,
+    rules: [...alpine.rules, alpine.combeExtra],
+    tutorial: alpineLesson(alpine.combeLesson, [['lesson:steer', 'turned'], ['lesson:jump', 'jumped'], ['lesson:trick', 'tricked'], ['lesson:steer']]),
+  },
+  park: {
+    ...sharedTeenMeta,
+    summary: alpine.parkSummary,
+    rules: [...alpine.rules, alpine.parkExtra],
+    tutorial: alpineLesson(alpine.parkLesson, [['lesson:jump', 'jumped'], ['lesson:trick', 'tricked'], ['lesson:rail', 'railed'], ['lesson:jump']]),
+  },
+  bosses: {
+    ...sharedTeenMeta,
+    summary: alpine.bossesSummary,
+    rules: [...alpine.rules, alpine.bossesExtra],
+    tutorial: alpineLesson(alpine.bossesLesson, [['lesson:absorb', 'absorbed'], ['lesson:steer', 'turned'], ['lesson:trick', 'tricked'], ['lesson:absorb']]),
+  },
+};
+
 const teenChoices = [
   { value: 'combe', label: alpine.mountain },
   { value: 'park', label: alpine.park },
   { value: 'bosses', label: alpine.bosses },
 ];
-const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe', choices: teenChoices };
-const alpineMeta: Partial<GameMeta> = {
-  summary: alpine.summary, rules: alpine.rules, tutorial: undefined,
-  fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
-  upright: { width: 360 }, around: true,
-  look: { ...look, music: undefined, effects: true },
-  parts: { option: 'mode', first: 'combe', levels: false },
-  options: [alpineMode, {
-    id: 'materiel', label: alpine.gear, default: 'skis', remember: true, when: { option: 'mode', value: 'combe' },
+
+const teenOptions = [
+  { ...meta.options![0], choices: [...meta.options![0].choices, ...teenChoices] },
+  { ...meta.options![1], when: { option: 'mode', value: CLASSIC_MODES[0], more: CLASSIC_MODES.slice(1) } },
+  {
+    id: 'materiel', label: alpine.gear, default: 'skis', remember: true as const,
+    when: { option: 'mode', value: TEEN_MODES[0], more: TEEN_MODES.slice(1) },
     choices: [{ value: 'skis', label: alpine.skis }, { value: 'board', label: alpine.board }],
-  }, meta.options![2]],
+  },
+  meta.options![2],
+];
+
+const teenMeta: Partial<GameMeta> = {
+  parts: { option: 'mode', first: 'descente', meta: teenPartMeta },
+  options: teenOptions,
 };
 
 const variants = new WeakMap<GameModule, [GameModule?, GameModule?]>();
 const module: GameModule = {
   meta: {
     ...meta,
-    options: [{ ...meta.options![0], choices: [...meta.options![0].choices, ...alpineMode.choices] }, ...meta.options!.slice(1)],
+    options: teenOptions,
+    parts: { option: 'mode', first: 'descente', meta: teenPartMeta },
   },
-  forAge(_age, loaded) {
-    // The teen mountain stays switched off by TEEN_MOUNTAIN until all three runs are finished.
-    const classic = !TEEN_MOUNTAIN;
+  forAge(age, loaded) {
+    const teen = TEEN_MOUNTAIN && (age === '11-14' || age === '15');
     let pages = variants.get(loaded);
     if (!pages) variants.set(loaded, pages = []);
-    return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };
+    return pages[Number(teen)] ??= { ...loaded, meta: { ...loaded.meta, ...(teen ? teenMeta : meta) } };
   },
   create(ctx) {
     if (ctx.options.mode === 'combe' || ctx.options.mode === 'park' || ctx.options.mode === 'bosses') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
