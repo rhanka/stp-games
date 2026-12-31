@@ -11,8 +11,8 @@ export function drawSpruce(o: Sculptor, tree: Feature, close: boolean) {
   const bend = (tone - .38) * 1.9;
   o.at(x, ground(x, s) - .11, -s, tone * 6.28, size);
   o.paint(0x4c4942).ring(.19, 0, .105, height * .51, 5);
-  const tiers = close ? 8 : 6;
-  const spokes = close ? 12 : 8;
+  const tiers = close ? 8 : 5;
+  const spokes = close ? 14 : 8;
   const rings = [[.08, .005, 1], [.42, .46, .63], [.76, .63, .34], [1, .05, -0.02], [.60, -.14, -.13]];
   for (let tier = 0; tier < tiers; tier++) {
     const level = .11 + tier * .77 / tiers + .045 * (chance(seed, tier, 83) - .5);
@@ -28,10 +28,11 @@ export function drawSpruce(o: Sculptor, tree: Feature, close: boolean) {
         const [dx, dz] = [Math.cos(a), Math.sin(a)];
         const lobe = (i % 2 ? .67 : 1.13) + .47 * chance(seed + tier, i, 17);
         const width = spread * crown * lobe;
+        const twist = chance(seed + tier * 11, i, 78) - .5;
         const rim = cap === .05;
         o.paint(cap < 0 ? foliage : rim ? mix(foliage, snow, .08 + (i % 2) * .43) : snow);
         o.vertex(bend * level ** 2 + dx * width + bend * lift * .25,
-          y + uplift * lift + cap * crown * .20 - width * .17 + .40 * (lobe - 1) + dx * .12 * width,
+          y + uplift * lift + cap * crown * .20 - width * .17 + .40 * (lobe - 1) + twist * width * .42,
           dz * width, dx * spread, cap < 0 ? -.82 : rim ? .16 : .76, dz * spread);
       }
     }

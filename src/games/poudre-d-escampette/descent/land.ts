@@ -8,8 +8,14 @@ import { Sculptor } from '../sculptor';
 import { drawSpruce } from './trees';
 import { centre, ground, LENGTH, LIPS, STRIP, featuresAt, treesAt, treeHeight } from './course';
 
-const COLUMNS = [-110, -82, -63, -49, -38, -30, -26,
-  ...Array.from({ length: 65 }, (_, i) => i * .75 - 24), 26, 30, 38, 49, 63, 82, 110];
+const shoulders = [19, 22, 26, 31, 39, 50, 65, 84, 110];
+const columns = (cells: number) => [
+  ...shoulders.map(x => -x).reverse(),
+  ...Array.from({ length: cells + 1 }, (_, i) => i * 36 / cells - 18),
+  ...shoulders,
+];
+const FINE_COLUMNS = columns(48);
+const COARSE_COLUMNS = columns(20);
 const smooth = (d: number) => {
   const t = clamp(0.5 + d / 8, 0, 1);
   return t * t * (3 - 2 * t);
@@ -51,10 +57,11 @@ function build(k: number, close: boolean): Model {
   const s0 = k * STRIP;
   const end = s0 + STRIP;
   // Keep an exact row at each lip even when it falls between the regular samples.
-  const spans = close ? 42 : 12;
+  const spans = close ? 42 : 10;
+  const across = close ? FINE_COLUMNS : COARSE_COLUMNS;
   const rows = [...Array.from({ length: spans + 1 }, (_, i) => s0 + i * STRIP / spans),
     ...LIPS.filter((s) => s > s0 && s < end).flatMap((s) => [s - 0.3, s + 0.3])].sort((a, b) => a - b);
-  const width = COLUMNS.length;
+  const width = across.length;
   const fields = new Uint16Array(rows.length * width * 5);
   const trees = [...treesAt(k - 1), ...treesAt(k), ...treesAt(k + 1)];
   const shadows = trees.map(tree => {
@@ -69,7 +76,7 @@ function build(k: number, close: boolean): Model {
   rows.forEach((s, j) => {
     const c = centre(s);
     const nearby = shadows.filter(tree => s <= tree.s + 2 && s >= tree.s + tree.ds - 2);
-    COLUMNS.forEach((u, i) => {
+    across.forEach((u, i) => {
       const x = c + u;
       const nx = (ground(x - 0.4, s) - ground(x + 0.4, s)) / 0.8;
       const nz = (ground(x, s + 0.4) - ground(x, s - 0.4)) / 0.8;
@@ -153,7 +160,7 @@ export function createLand() {
   }));
   const at = (k: number) => slots[(k + slots.length) % slots.length];
   function fine(s: number, k: number) {
-    return (k + 1) * STRIP >= s - 5 && k * STRIP <= s + 24;
+    return (k + 1) * STRIP >= s - 5 && k * STRIP <= s + 18;
   }
 
   function prepare(s: number, count: number) {

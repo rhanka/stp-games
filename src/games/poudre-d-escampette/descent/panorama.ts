@@ -1,13 +1,11 @@
 import { half } from '../../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
-import { buildFar } from '../far3d';
 import ridges from './assets/ridges.webp';
 import foothills from './assets/near.webp';
 
 const DEG = Math.PI / 180;
 const NOTHING = () => {};
-const peaks = () => buildFar('morning');
 
 /** Maps the studio's 160° × 80° equirectangular camera to a curved band. */
 function band(atlas: ImageBitmap, radius: number, rise: number): Model {
@@ -66,11 +64,6 @@ export function createPanorama() {
       r.push();
       r.translate(x * 0.88, y + 14, -s);
       if (far) r.still('descent-panorama', () => far!, NOTHING);
-      else {
-        r.translate(0, -21, 0);
-        r.scale(1.14, 0.79, 1);
-        r.still('descent-peaks', peaks, NOTHING);
-      }
       r.pop();
       if (!near || !far) return;
       r.push();

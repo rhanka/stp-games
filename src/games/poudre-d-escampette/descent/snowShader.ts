@@ -6,7 +6,11 @@ const snow = `
     float nearDetail = 1.0 - smoothstep(20.0, 70.0, vDp);
     vec3 wind = texture(grain, p * vec2(0.065, 0.035)).rgb;
     vec3 drift = texture(grain, p * vec2(0.30, 0.12) + wind.rg * 0.28).rgb;
-    vec3 crystal = texture(grain, p * 2.45).rgb;
+    #if DESCENT_DETAIL
+      vec3 crystal = texture(grain, p * 2.45).rgb;
+    #else
+      vec3 crystal = vec3(.5);
+    #endif
     vec3 cover = vSnow * smoothstep(vec3(0.03), vec3(0.75), vSnow + (wind.r - 0.5) * 0.17);
     float ice = cover.y;
     float crust = cover.z;
@@ -23,19 +27,26 @@ const snow = `
     bump.x += cos(furrow) * cord * .26;
     vec3 normal = normalize(n + vec3(bump.x, 0.0, bump.y) * (1.0 - ice * 0.89));
 
-    vec2 warp = p * vec2(.68, .42) + wind.rg * .44;
-    float crackA = abs(sin(warp.x + sin(warp.y * 1.73) * .71));
-    float crackB = abs(sin(warp.y * 1.27 + sin(warp.x * 1.57) * .82));
-    float crack = (1.0 - smoothstep(.017, .077, min(crackA, crackB))) * ice * nearDetail * smoothstep(.26, .52, drift.g);
+    float crack = 0.0;
+    if (ice > 0.001 && nearDetail > 0.0) {
+      vec2 warp = p * vec2(.68, .42) + wind.rg * .44;
+      float crackA = abs(sin(warp.x + sin(warp.y * 1.73) * .71));
+      float crackB = abs(sin(warp.y * 1.27 + sin(warp.x * 1.57) * .82));
+      crack = (1.0 - smoothstep(.017, .077, min(crackA, crackB))) * ice * nearDetail * smoothstep(.26, .52, drift.g);
+    }
     vec3 white = vec3(.77, .86, .96) * (.89 + .18 * wind.b + .14 * drift.b - .11 * plate + .045 * sin(furrow) * cord);
     vec3 glacier = vec3(.41, .59, .74) * (.94 + .12 * wind.g + .07 * drift.g);
     vec3 surface = mix(white, glacier, ice) * (1.0 - crack * .28);
     float side = max(dot(normal, keyDir), 0.0);
     vec3 ambient = mix(vec3(.28, .39, .57), vec3(.57, .66, .77), side);
-    vec3 halfLight = normalize(keyDir + v);
-    float reflection = pow(1.0 - clamp(dot(normal, v), 0.0, 1.0), 4.0) * ice;
-    float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, 0.0, crystal.g - .5) * .85), halfLight), 0.0), 38.0)
-      * smoothstep(.64, .87, crystal.b) * nearDetail * (1.0 - ice);
+    float grazing = 1.0 - clamp(dot(normal, v), 0.0, 1.0);
+    float reflection = grazing * grazing * grazing * grazing * ice;
+    #if DESCENT_DETAIL
+      float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, 0.0, crystal.g - .5) * .85), normalize(keyDir + v)), 0.0), 38.0)
+        * smoothstep(.64, .87, crystal.b) * nearDetail * (1.0 - ice);
+    #else
+      float glint = 0.0;
+    #endif
     vec3 litSnow = surface * (ambient + keyColor * side * .68)
       + reflection * mix(vec3(.13, .26, .37), vec3(.40, .52, .66), smoothstep(.25, .80, wind.b))
       + glint * vec3(.75, .86, .96);
@@ -46,11 +57,13 @@ const snow = `
   }
 `;
 
-export function snowShaders(vertex: string, fragment: string): [string, string] {
+export function snowShaders(vertex: string, fragment: string, detail: boolean): [string, string] {
   if (!fragment.includes('vec3 base =')) return [vertex, fragment];
   vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout vec3 vSnow;\nout float vSpruceShadow;')
     .replace('vUV = within.xyw;', 'vUV = within.xyw; vSnow = within.xyz; vSpruceShadow = own.y;');
   fragment = fragment.replace('in vec3 vUV;', 'in vec3 vUV;\nin vec3 vSnow;\nin float vSpruceShadow;')
-    .replace('  float gls =', snow + '  float gls =');
+    .replace('  float gls =', `
+#define DESCENT_DETAIL ${Number(detail)}
+` + snow + '  float gls =');
   return [vertex, fragment];
 }
