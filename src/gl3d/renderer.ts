@@ -827,8 +827,13 @@ export class SceneRenderer {
     gl.uniform3f(at.glowColor, r, g, b);
   }
 
+  /** A renderer can specialize the generated programs for its own materials. */
+  protected extendShaders(vertex: string, fragment: string): [string, string] {
+    return [vertex, fragment];
+  }
+
   protected link(vertex: string, fragment: string): Program {
-    [vertex, fragment] = atlasShaders(vertex, fragment);
+    [vertex, fragment] = this.extendShaders(...atlasShaders(vertex, fragment));
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
     for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) at[name] = this.gl.getUniformLocation(program, name);

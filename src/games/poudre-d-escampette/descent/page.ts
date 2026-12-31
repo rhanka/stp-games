@@ -1,4 +1,4 @@
-import { FluidRenderer } from '../../../gl3d/fluid';
+import { DescentRenderer } from './render';
 import { readTheme } from '../../../gl/theme';
 import { createControls } from './controls';
 import { LENGTH, snow } from './course';
@@ -80,9 +80,11 @@ export function openDescent(language: 'fr' | 'en') {
   const controls = createControls(canvas, () => phase === 'riding');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   if (gl) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  const renderer = gl && new FluidRenderer(gl, { view: canvas, theme, reducedMotion: calm.matches, name: 'descent-debug', level: 'medium' });
+  const renderer = gl && new DescentRenderer(gl, { view: canvas, theme, reducedMotion: calm.matches, name: 'descent-debug', level: 'medium' });
   const view = renderer ? createView() : null;
   view?.reset();
+  // Give the choice screen a paint before asking for any descent artwork.
+  requestAnimationFrame(() => requestAnimationFrame(() => view?.startAssets()));
 
   function show(next: Phase) {
     phase = next;
@@ -119,6 +121,8 @@ export function openDescent(language: 'fr' | 'en') {
     if (phase !== 'paused') {
       ride = start(craft);
       view?.reset();
+  // Give the choice screen a paint before asking for any descent artwork.
+  requestAnimationFrame(() => requestAnimationFrame(() => view?.startAssets()));
       renderer?.newRound();
     }
     show('riding');
@@ -223,7 +227,7 @@ export function openDescent(language: 'fr' | 'en') {
     canvas.dataset.ride = `${ride.s.toFixed(2)},${ride.x.toFixed(2)},${ride.direction.toFixed(3)},${ride.tick},${ride.event}`;
     const [width, height] = [main.clientWidth, main.clientHeight];
     renderer!.measure(now);
-    const ratio = renderer!.pixelRatioFor(width, height, Math.min(1.5, devicePixelRatio));
+    const ratio = renderer!.pixelRatioFor(width, height, 1.5);
     const [pixelWidth, pixelHeight] = [Math.round(width * ratio), Math.round(height * ratio)];
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth;
