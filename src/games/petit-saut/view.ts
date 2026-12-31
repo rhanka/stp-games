@@ -179,6 +179,10 @@ const TIMER_BOX = { radius: 10 };
 const TIMER_EDGE = { radius: 10, stroke: 2 };
 const TIMER_IN = { radius: 6 };
 const TILTED = { rotation: Math.PI / 4 };
+/** Static star offsets around the hero (dx, dy, radius) for a goal win when motion is reduced. */
+const STILL_STARS_2D: readonly (readonly [number, number, number])[] = [
+  [-26, -12, 7], [-18, -34, 8], [0, -46, 10], [18, -34, 8], [26, -12, 7],
+];
 
 const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, LABEL) + 14;
 
@@ -357,7 +361,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         r.circle(x, feet, 17, tones.glow);
         shadow(x, feet + 6, 16, 8);
         drawSprite(r, pictures.lantern, x, feet - 4);
-      } else if (scatter(index, column) % 3 === 0) {
+      } else if (index !== world.goal && scatter(index, column) % 3 === 0) {
         const seed = scatter(index, column);
         drawSprite(r, pictures.decor[seed % pictures.decor.length], x - 8 + (seed % 5) * 4, feet - 8);
       }
@@ -513,6 +517,51 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
   };
 
+  /** A tall gold and checkered arch at the finish of a level, unmistakable from a chapter gate. */
+  const drawFinish = (y: number) => {
+    const { gold, brassEdge, line, text } = piecesOf(r.theme);
+    for (const left of [1, VIEW.width - 11]) {
+      r.rect(left - 1, y + 4, 12, 7, brassEdge);
+      r.rect(left, y - 54, 10, 58, gold);
+      r.rect(left, y - 54, 2, 58, brassEdge);
+      r.rect(left + 8, y - 54, 2, 58, brassEdge);
+      r.rect(left + 1, y - 62, 8, 8, brassEdge);
+      r.rect(left + 2.5, y - 60.5, 5, 5, tones.specks.star);
+    }
+    r.rect(1, y - 54, VIEW.width - 2, 4, gold);
+    r.rect(1, y - 34, VIEW.width - 2, 4, gold);
+    r.rect(1, y - 55, VIEW.width - 2, 1.5, brassEdge);
+    r.rect(1, y - 30, VIEW.width - 2, 1.5, brassEdge);
+    const across = COLUMNS * 2 - 1;
+    const step = (VIEW.width - 20) / across;
+    for (let band = 0; band < 2; band++) {
+      for (let i = 0; i < across; i++) {
+        r.rect(10 + i * step, y - 50 + band * 8, step + 0.3, 8, (i + band) % 2 === 0 ? line : text);
+      }
+    }
+    const mid = VIEW.width / 2;
+    r.rect(mid - 11, y - 66, 22, 14, brassEdge);
+    r.rect(mid - 9, y - 64, 18, 10, gold);
+    r.rect(mid - 6, y - 60.5, 12, 3, tones.specks.star);
+    r.rect(mid - 1.5, y - 63.5, 3, 9, tones.specks.star);
+  };
+
+  /** Fixed golden ring and arc of stars around the hero on a goal win when motion is reduced. */
+  const drawStillWin = () => {
+    const { gold, brassEdge } = piecesOf(r.theme);
+    const x = screenX(world.hog.x);
+    const feet = frontY(world.hog.row) - ROW_DEPTH / 2 - HEIGHTS.meadow * RISE;
+    r.circle(x, feet + 2, 24, gold, WIDE);
+    for (const [dx, dy, size] of STILL_STARS_2D) {
+      const sx = x + dx;
+      const sy = feet + dy;
+      r.rect(sx - size, sy - size * 0.35, size * 2, size * 0.7, brassEdge);
+      r.rect(sx - size * 0.35, sy - size, size * 0.7, size * 2, brassEdge);
+      r.rect(sx - size * 0.78, sy - size * 0.2, size * 1.56, size * 0.4, tones.specks.star);
+      r.rect(sx - size * 0.2, sy - size * 0.78, size * 0.4, size * 1.56, tones.specks.star);
+    }
+  };
+
   const drawHero = () => {
     const still = r.reducedMotion;
     stage.look(still);
@@ -525,7 +574,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     const x = screenX(place.x);
     const base = frontY(place.row) - ROW_DEPTH / 2;
     const feet = base - (place.ground + place.lift) * RISE;
-    if (moment.end >= 0) {
+    if (moment.end >= 0 && !moment.won) {
       const t = moment.end;
       if (moment.water) {
         const ring = withAlpha(tones.specks.drop, 1);
@@ -541,7 +590,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       return;
     }
     shadow(x, base - place.under * RISE, Math.max(16, 28 - place.lift * 10), 13);
-    drawSprite(r, portraits(tones, r.theme, hero(), facing, 'plain', hat()), x, feet);
+    drawSprite(r, portraits(tones, r.theme, hero(), moment.won ? 'down' : facing, 'plain', hat()), x, feet);
   };
 
   const toss: Toss = { way: 0, lift: 0, turn: 0, size: 1 };
@@ -636,31 +685,45 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         const y = frontY(index) - rise;
         const special = isMarked(row);
         const tone = tones.ground[special ? 'special' : row.kind];
-        r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
-        if (tone.pattern === 'patches') {
-          for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r.rect(column * CELL, y - ROW_DEPTH, CELL, ROW_DEPTH, tone.other);
-        }
-        if (tone.pattern === 'glass') {
-          for (let column = 0; column < COLUMNS; column++) {
-            const x = column * CELL + 6 + (scatter(index, column) % 4) * 3;
-            for (let step = 0; step < 4; step++) r.rect(x + step * 5, y - 14 - step * 5, 5, 5, tone.mark);
-            for (let step = 0; step < 2; step++) r.rect(x + 11 + step * 5, y - 12 - step * 5, 5, 5, tone.other);
+        const finish = index === world.goal;
+        if (finish) {
+          const { gold, brassEdge, line, text } = piecesOf(r.theme);
+          r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, gold);
+          for (let band = 0; band < 2; band++) {
+            for (let i = 0; i < COLUMNS * 2; i++) {
+              r.rect((i * CELL) / 2, y - ROW_DEPTH + 8 + band * 14, CELL / 2, 14, (i + band) % 2 === 0 ? line : text);
+            }
           }
-        }
-        // Front face of the bank; a nearer row that is as high hides it.
-        if (rise > 0) r.rect(0, y, VIEW.width, rise, row.kind === 'meadow' ? tones.bank : tone.front);
-        if (row.kind === 'meadow') {
-          r.rect(0, y, VIEW.width, 3, tone.front);
-          drawMeadow(row, index, y);
+          if (rise > 0) r.rect(0, y, VIEW.width, rise, brassEdge);
+          r.rect(0, y, VIEW.width, 3, gold);
         } else {
-          drawLane(row, index, y);
+          r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
+          if (tone.pattern === 'patches') {
+            for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r.rect(column * CELL, y - ROW_DEPTH, CELL, ROW_DEPTH, tone.other);
+          }
+          if (tone.pattern === 'glass') {
+            for (let column = 0; column < COLUMNS; column++) {
+              const x = column * CELL + 6 + (scatter(index, column) % 4) * 3;
+              for (let step = 0; step < 4; step++) r.rect(x + step * 5, y - 14 - step * 5, 5, 5, tone.mark);
+              for (let step = 0; step < 2; step++) r.rect(x + 11 + step * 5, y - 12 - step * 5, 5, 5, tone.other);
+            }
+          }
+          // Front face of the bank; a nearer row that is as high hides it.
+          if (rise > 0) r.rect(0, y, VIEW.width, rise, row.kind === 'meadow' ? tones.bank : tone.front);
+          if (row.kind === 'meadow') {
+            r.rect(0, y, VIEW.width, 3, tone.front);
+            drawMeadow(row, index, y);
+          } else {
+            drawLane(row, index, y);
+          }
         }
         if (wide) drawBanks(index, y + rise, flat.left / flat.zoom + CELL);
         if (record > 0 && index === record) {
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index === gate) drawGate(y - ROW_DEPTH);
+        if (finish) drawFinish(y - ROW_DEPTH);
+        else if (index === gate) drawGate(y - ROW_DEPTH);
         if (index === heroRow && !world.flight && !world.giant) drawHero();
       }
       if (world.giant) {
@@ -671,7 +734,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         // Over all the rows.
         drawFlight();
       }
-      for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
+      const top = world.goal !== null ? Math.min(far, world.goal) : far;
+      for (let index = top - (top % 10); index >= Math.max(10, near); index -= 10) {
         drawLabel(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
       }
       if (stage.veil > 0) {
@@ -691,6 +755,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           else if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
           else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
+      } else if (world.end?.cause === 'goal') {
+        drawStillWin();
       }
       const { flight } = world;
       if (flight?.landing) {
