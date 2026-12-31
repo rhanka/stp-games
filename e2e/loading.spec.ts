@@ -481,8 +481,15 @@ test.describe('without a connection', () => {
     await next.tap();
     await expect(title).toHaveText('Vingt mille lieues sous les mers');
     const missing = decodePng(await preview.screenshot());
+    const unavailable = page.getByRole('alert').filter({ hasText: 'Cette table n’est pas prête' });
+    await confirm.press('Enter');
+    await expect(unavailable).toBeVisible();
     await context.setOffline(false);
-    await expect.poll(async () => changedPixels(missing, decodePng(await preview.screenshot())) / (missing.width * missing.height)).toBeGreaterThan(0.08);
+    await expect(unavailable).toHaveCount(0);
+    await expect.poll(async () => {
+      const change = changedPixels(missing, decodePng(await preview.screenshot()));
+      return Number.isFinite(change) ? change / (missing.width * missing.height) : 0;
+    }).toBeGreaterThan(0.08);
     await expect(title).toHaveText('Vingt mille lieues sous les mers');
     await confirm.tap();
     await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');

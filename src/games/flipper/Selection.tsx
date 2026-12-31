@@ -178,7 +178,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
           {Array.from({ length: result.stars }, (_, i) => <StarIcon key={i} />)}
         </span>}
       </p>}
-      {error && <p role="alert">{words.unavailable}</p>}
+      {error && openings.part(game, selected.value).value !== 'open' && <p role="alert">{words.unavailable}</p>}
       <button class="g-play" type="button" data-round-confirm="table" aria-disabled={busy} onClick={confirm}>{busy ? words.loading : words.play}</button>
     </footer>
   </main>;
