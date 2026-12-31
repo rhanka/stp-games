@@ -48,8 +48,10 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
   const Panel = game.panel;
   const ViewControls = imageControls.value?.ViewControls;
   const told = !!voice?.paper.value;
+  const waiting = phase !== 'playing';
+  const [padWait, padNotice] = (waiting && gamepads?.panel()) || [];
   // The message waits behind the paper.
-  const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
+  const message = useMessage(game, told || waiting, meta.fingers === 2);
 
   useEffect(() => {
     const pauseWhenHidden = () => {
@@ -111,7 +113,6 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         <GameCanvas
           meta={meta}
           session={session}
-          gamepads={gamepads}
           controls={game.view && ViewControls && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
           onTouch={() => told || message.close()}
           filled={Panel !== undefined}
@@ -125,8 +126,8 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         />
         {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
-      {state.phase === 'ended' && (levelWin ?? <EndPanel actions={endActions} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
-      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
+      {state.phase === 'ended' && (levelWin ?? <EndPanel actions={[padNotice, endActions]} disabled={padWait} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} disabled={padWait} onHelp={onHelp}>{padNotice}</PausePanel>}
     </main>
   );
 }

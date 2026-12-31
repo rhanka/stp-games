@@ -151,9 +151,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }), [session, state]);
   const active = state.phase === 'playing' || state.phase === 'paused';
   const inRound = active || state.phase === 'ended';
-  const choosing = !!(selection && entry && !round);
-  const pads = useMemo(() => (inRound || choosing ? module.gamepads?.create({ session, max: module.gamepads.max }) : undefined), [module, session, inRound || choosing]);
-  useEffect(() => () => pads?.dispose(), [pads]);
+  const choosing = !!(opensChooser && entry);
+  const pads = useMemo(() => (inRound || choosing ? module.gamepads?.create(session) : undefined), [session, inRound || choosing]);
+  useEffect(() => pads?.dispose, [pads]);
   /** A round on screen without its look says so, however it began, again after the help, and asks for the look again: the next one may have it. */
   const plain = !help && active && lacksLook(state.game) ? state.game : null;
   useEffect(() => {

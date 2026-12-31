@@ -1,7 +1,7 @@
 import { effect, untracked } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { type GameMeta, type GamepadChannel, type GameShape, showsScene } from '../core/contract';
+import { type GameMeta, type GameShape, showsScene } from '../core/contract';
 import { followSession } from '../core/frames';
 import { attachInput } from '../core/input';
 import type { Session } from '../core/session';
@@ -30,8 +30,6 @@ interface GameCanvasProps {
   filled?: boolean;
   /** What is said over the scene, against the box. */
   message?: ComponentChildren;
-  /** Opt-in local controller channel, only for a game declaring `GameModule.gamepads`. */
-  gamepads?: GamepadChannel;
   /** The player has touched the board. */
   onTouch?(): void;
 }
@@ -47,7 +45,7 @@ const lastRounds = new WeakMap<Session, { round: number; level?: GLRendererInit[
  * of the box in `--box-left`, `--box-top` and `--box-width`. So has a game with `meta.around`, which draws its place beyond its box. So has a game with `meta.wide` on a screen held flat: its box is then the stage, whose shape it is told. So has a game with `meta.upright` on a screen held upright: its box is then the usable stage under the message, whose shape it is told, with the buttons of a view
  * in one row at the foot: their height is taken off the box, and `over.right` is 0.
  */
-export function GameCanvas({ meta, session, children, controls, filled = false, message, gamepads, onTouch }: GameCanvasProps) {
+export function GameCanvas({ meta, session, children, controls, filled = false, message, onTouch }: GameCanvasProps) {
   const stage = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -294,10 +292,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       send: session.input,
       view3d: { isActive: () => shown.scene && game()?.view !== undefined, send: session.turn },
     });
-    const stopInterrupt = session.onInterrupt(() => {
-      input.release();
-      gamepads?.release();
-    });
+    const stopInterrupt = session.onInterrupt(input.release);
 
     const stopTheme = effect(() => {
       lightOf();
@@ -322,7 +317,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     });
 
     // Frames run only while playing; otherwise the last one stays on screen.
-    const stopFrames = followSession(session, draw, () => shown.renderer.ready(), gamepads?.poll);
+    const stopFrames = followSession(session, draw, () => shown.renderer.ready());
     const stopFocus = effect(() => {
       if (session.state.value.phase !== 'playing') return;
       // On the next frame, once the pause panel is gone and the canvas can take the focus.
@@ -332,7 +327,6 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     return () => {
       cancelAnimationFrame(asked);
       input.dispose();
-      gamepads?.release();
       stopInterrupt();
       stopFocus();
       stopFrames();
@@ -347,7 +341,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       renderer.dispose();
       session.block(null);
     };
-  }, [meta, session, says, filled, gamepads]);
+  }, [meta, session, says, filled]);
 
   return (
     <div class="stage" ref={stage}>

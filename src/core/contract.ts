@@ -9,7 +9,7 @@ import type { Age } from './ages';
 import type { BoxKit } from './box';
 import type { Category } from './categories';
 import type { Energy } from './energy';
-import type { createGamepads } from './gamepads';
+import type { GamepadSession } from './gamepads';
 import type { GameLook } from './look';
 import type { Words } from './words';
 
@@ -35,6 +35,9 @@ export type InputEvent =
 /** Slot of a local controller: J1 to J4. */
 export type PadSlot = 0 | 1 | 2 | 3;
 
+/** Supported local multiplayer controller count (TV mode: 2, 3 or 4 pads). */
+export type PadTarget = 2 | 3 | 4;
+
 /** Standard gamepad buttons delivered to a game: bottom (0), right (1) and right trigger (7). */
 export type PadButton = 0 | 1 | 7;
 
@@ -57,8 +60,8 @@ export interface PadState {
 /** Four-slot controller snapshot in J1..J4 order; null for an unassigned slot. */
 export type PadFrame = readonly [PadState | null, PadState | null, PadState | null, PadState | null];
 
-/** Availability of the browser Gamepad API. Never exposes hardware identifiers. */
-export type GamepadAvailability = 'available' | 'unavailable' | 'denied';
+/** Availability of the browser Gamepad API. Starts as `'unknown'` until first polled. Never exposes hardware identifiers. */
+export type GamepadAvailability = 'unknown' | 'available' | 'unavailable' | 'denied';
 
 /** Session-local state of one J1..J4 slot. Never stores a hardware identifier. */
 export interface PadSlotStatus {
@@ -75,12 +78,14 @@ export interface GamepadStatus {
   readonly connected: number;
   /** Connected controllers rejected for unsupported mapping or missing inputs. */
   readonly unsupported: number;
-  /** Requested number of slots (1..max). */
-  readonly target: 1 | 2 | 3 | 4;
+  /** Requested number of slots (2..max). */
+  readonly target: PadTarget;
   /** Slot states in J1..J4 order. */
   readonly slots: readonly [PadSlotStatus, PadSlotStatus, PadSlotStatus, PadSlotStatus];
-  /** Disconnected slots whose binding is reserved for explicit rejoin. */
+  /** Disconnected slots whose binding is reserved for explicit rejoin, in ascending slot order. */
   readonly missing: readonly PadSlot[];
+  /** Slot that the next unassigned bottom-button press will claim (lowest missing slot, or lowest empty slot in chooser), or null. */
+  readonly nextClaim: PadSlot | null;
   /** True when slots 0..target-1 are all assigned and none is missing. */
   readonly joined: boolean;
   /** True when slots 0..target-1 are joined and every slot completed neutral + fresh ready press + release. */
@@ -93,7 +98,7 @@ export type PadMenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back
 /** Chooser-facing controller handle passed to `GameSelection.Panel`. */
 export interface GamepadChooser {
   readonly status: ReadonlySignal<GamepadStatus>;
-  setTarget(count: 1 | 2 | 3 | 4): void;
+  setTarget(count: PadTarget): void;
   withdraw(slot: PadSlot): void;
   resetReady(): void;
   poll(): void;
@@ -102,14 +107,18 @@ export interface GamepadChooser {
 
 /** Shell-facing controller channel mounted only for an opted-in game. */
 export interface GamepadChannel extends GamepadChooser {
+  /** Whether the active round can resume, restart or replay now. Always true for a round that does not use pads. */
+  readonly canPlay: ReadonlySignal<boolean>;
+  /** Pause/end panel state: `[disabled, notice]` (FR/EN copy bundled with the adapter, not the shell). */
+  panel(): readonly [disabled: boolean, notice: ComponentChildren];
   release(): void;
   dispose(): void;
 }
 
 /** Opt-in four-controller capability on `GameModule.gamepads`. Importing `createGamepads` keeps its code out of the shell. */
 export interface GamepadsCapability {
-  readonly max: 1 | 2 | 3 | 4;
-  readonly create: typeof createGamepads;
+  readonly max: PadTarget;
+  readonly create: (session: GamepadSession) => GamepadChannel;
 }
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */

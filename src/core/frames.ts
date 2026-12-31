@@ -6,7 +6,7 @@ import type { Session } from './session';
  * Runs the frame loop while the round is played, and draws once more the state that ended it. The game goes on without a picture while the
  * renderer is not `ready` for one.
  */
-export function followSession(session: Pick<Session, 'state' | 'tick'>, draw: () => void, ready = () => true, beforeTick?: () => void): () => void {
+export function followSession(session: Pick<Session, 'state' | 'tick'>, draw: () => void, ready = () => true): () => void {
   const playing = () => session.state.peek().phase === 'playing';
   let stopLoop = () => {};
   let phase: string | null = null;
@@ -18,8 +18,7 @@ export function followSession(session: Pick<Session, 'state' | 'tick'>, draw: ()
     stopLoop = () => {};
     if (next === 'playing') {
       stopLoop = startLoop((elapsed) => {
-        beforeTick?.();
-        if (playing()) session.tick(elapsed);
+        session.tick(elapsed);
         if (playing() && ready()) draw();
         return playing();
       });

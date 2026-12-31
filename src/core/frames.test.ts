@@ -6,7 +6,7 @@ import { createSession } from './session';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function setup({ endOn, ready, beforeTick }: { endOn: 'input' | 'update'; ready?: () => boolean; beforeTick?: () => void }) {
+function setup({ endOn, ready }: { endOn: 'input' | 'update'; ready?: () => boolean }) {
   let pending: FrameRequestCallback | null = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     pending = callback;
@@ -38,7 +38,7 @@ function setup({ endOn, ready, beforeTick }: { endOn: 'input' | 'update'; ready?
   const heard: SoundEffect[] = [];
   const session = createSession(module, { sound: (effect) => heard.push(effect) });
   const drawn: (string | undefined)[] = [];
-  const stop = followSession(session, () => drawn.push(outcome.peek()?.result), ready, beforeTick);
+  const stop = followSession(session, () => drawn.push(outcome.peek()?.result), ready);
   session.start({});
   return { session, drawn, heard, frame, stop, waiting: () => pending !== null };
 }
@@ -93,18 +93,15 @@ it('goes on without a picture while the renderer is late, and still draws the st
   expect(drawn).toEqual([undefined, undefined, 'finished']);
 });
 
-it('runs an optional pre-tick hook and skips the tick when that hook pauses the session', () => {
+it('skips drawing and stops the loop when a session onStep poll pauses before the tick', () => {
   let pauseNext = false;
   let polls = 0;
-  let sessionRef: ReturnType<typeof createSession> | null = null;
-  const { session, drawn, heard, frame, waiting } = setup({
-    endOn: 'input',
-    beforeTick: () => {
-      polls++;
-      if (pauseNext) sessionRef?.pause();
-    },
+  const { session, drawn, heard, frame, waiting } = setup({ endOn: 'input' });
+  const stopHook = session.onStep((_game, phase) => {
+    if (phase !== 'poll') return;
+    polls++;
+    if (pauseNext) session.pause();
   });
-  sessionRef = session;
   frame();
   expect(polls).toBe(1);
   expect(drawn).toHaveLength(1);
@@ -116,4 +113,5 @@ it('runs an optional pre-tick hook and skips the tick when that hook pauses the 
   expect(heard.length).toBe(heardBefore);
   expect(drawn).toHaveLength(1);
   expect(waiting()).toBe(false);
+  stopHook();
 });

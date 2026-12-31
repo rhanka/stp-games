@@ -197,7 +197,7 @@ export interface GameModule {
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
   voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
-  gamepads?: { max: 1 | 2 | 3 | 4; create: typeof createGamepads }; // opt-in local controllers: its import puts src/core/gamepads.ts with the game, never the shell
+  gamepads?: { max: 2 | 3 | 4; create(session: GamepadSession): GamepadChannel }; // opt-in local controllers: its import puts src/core/gamepads.ts with the game, never the shell
 }
 ```
 

@@ -1,6 +1,6 @@
-import { signal } from '@preact/signals';
+import { signal, type Signal } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
-import type { Action, GameModule, InputEvent, LateView, Outcome, PadFrame, PadState } from './contract';
+import type { Action, GameModule, InputEvent, LateView, Outcome } from './contract';
 import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy, type Stop } from './session';
 
 function setup({ refuse = null as string | null, fail = false } = {}) {
@@ -476,86 +476,132 @@ describe('a key while a finger is down', () => {
   });
 });
 
-describe('opt-in gamepad sampling', () => {
-  const pad = (axis = 0, edges: PadState['edges'] = [], held: PadState['held'] = { 0: false, 1: false, 7: false }, reset?: true): PadState =>
-    ({ axis, held, edges, ...(reset && { reset }) });
-
-  function gamepadSession(withHandler = true) {
-    const frames: PadFrame[] = [];
+describe('generic onStep hook', () => {
+  function hookSession(late?: Signal<LateView | null>) {
     const order: string[] = [];
     const events: RoundEvent[] = [];
+    const outcome = signal<Outcome | null>(null);
     const acted = vi.fn();
     const session = createSession({
       meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: '1-4', view: { width: 10, height: 10 } },
       create: () => ({
-        status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null),
-        input() {},
-        ...(withHandler && {
-          gamepads(frame: PadFrame) {
-            frames.push(frame);
-            order.push('gamepads');
-          },
+        status: signal(''), score: signal(null), outcome,
+        ...(late && {
+          view: { shown: signal('2d' as const), moved: signal(false), turn() {}, show() {}, late },
         }),
+        input() {},
         update() { order.push('update'); },
         render() {},
         dispose() {},
       }),
     }, { policy: { refusal: () => null, record: (e) => events.push(e) }, seed: () => 1, acted });
-    return { session, frames, order, events, acted };
+    return { session, order, events, outcome, acted };
   }
 
-  it('latches edges until the next 60 Hz step, delivers them once in order before update, and repeats only levels on catch-up', () => {
-    const { session, frames, order } = gamepadSession();
-    session.start({});
-    session.sampleGamepads([pad(40, [{ button: 0, phase: 'down' }], { 0: true, 1: false, 7: false }), null, null, null]);
-    session.tick(0.005); // 0 steps
-    expect(frames).toHaveLength(0);
+  it('calls poll before tick, step before each fixed update, counts interaction only when step returns true, and settles on outcome', () => {
+    const { session, order, events, outcome, acted } = hookSession();
+    let shouldAct = false;
+    let endOnNextStep = false;
+    const stop = session.onStep((_game, phase) => {
+      order.push(phase ?? 'step');
+      if (phase === undefined) {
+        if (endOnNextStep) outcome.value = { result: 'won', message: 'Fini' };
+        return shouldAct;
+      }
+      return false;
+    });
 
-    session.sampleGamepads([pad(40, [{ button: 0, phase: 'up' }], { 0: false, 1: false, 7: false }), null, null, null]);
-    session.tick(0.05); // 3 catch-up steps
-    expect(order).toEqual(['gamepads', 'update', 'gamepads', 'update', 'gamepads', 'update']);
-    expect(frames[0][0]).toEqual(pad(40, [{ button: 0, phase: 'down' }, { button: 0, phase: 'up' }]));
-    expect(frames[1][0]).toEqual(pad(40, []));
-    expect(frames[2][0]).toEqual(pad(40, []));
-  });
-
-  it('counts presses or deliberate movement as interaction, never neutral polls or reset frames', () => {
-    const { session, events, acted, frames } = gamepadSession();
     session.start({});
-    session.sampleGamepads([pad(0, []), null, null, null]);
+    session.tick(0.05); // 1 poll + 3 fixed steps
+    expect(order).toEqual(['poll', 'step', 'update', 'step', 'update', 'step', 'update']);
+    expect(acted).not.toHaveBeenCalled();
+
+    order.length = 0;
+    shouldAct = true;
     session.tick(1 / 60);
-    expect(acted).not.toHaveBeenCalled();
+    expect(order).toEqual(['poll', 'step', 'update']);
+    expect(acted).toHaveBeenCalledTimes(1);
 
-    session.sampleGamepads([pad(0, [], { 0: false, 1: false, 7: false }, true), null, null, null]);
-    expect(acted).not.toHaveBeenCalled();
-    expect(frames.at(-1)?.[0]).toMatchObject({ reset: true });
-
-    session.sampleGamepads([pad(25, []), null, null, null]);
-    session.tick(1);
-    session.sampleGamepads([pad(0, [{ button: 0, phase: 'down' }], { 0: true, 1: false, 7: false }), null, null, null]);
-    session.stop();
-    expect(acted).toHaveBeenCalledTimes(2);
-    expect(events[1]).toMatchObject({ actedSeconds: 2 });
+    order.length = 0;
+    shouldAct = false;
+    endOnNextStep = true;
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'step']); // settled before update
+    expect(session.state.peek().phase).toBe('ended');
+    expect(events[1]).toMatchObject({ actedSeconds: 1 });
+    stop();
   });
 
-  it('ignores gamepad samples for non-opt-in instances, paused or blocked rounds, and clears latched state on pause', () => {
-    const nonOptIn = gamepadSession(false);
-    nonOptIn.session.start({});
-    nonOptIn.session.sampleGamepads([pad(100, [{ button: 0, phase: 'down' }]), null, null, null]);
-    nonOptIn.session.tick(1 / 60);
-    expect(nonOptIn.acted).not.toHaveBeenCalled();
-
-    const { session, frames } = gamepadSession(true);
+  it('still polls while a flat view is held (LateView.held) without advancing steps', () => {
+    const late = signal<LateView | null>({ phase: 'coming', held: true });
+    const { session, order } = hookSession(late);
+    const stop = session.onStep((_game, phase) => { order.push(phase ?? 'step'); });
     session.start({});
-    session.sampleGamepads([pad(80, [{ button: 0, phase: 'down' }]), null, null, null]);
+    session.tick(1 / 60);
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'poll']);
+
+    late.value = null;
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'poll', 'poll', 'step', 'update']);
+    stop();
+  });
+
+  it('delivers reset on pause, block (even when blocked is set), stop, start and change, and skips tick if poll pauses', () => {
+    const { session, order } = hookSession();
+    let pauseOnPoll = false;
+    const stop = session.onStep((_game, phase) => {
+      order.push(phase ?? 'step');
+      if (phase === 'poll' && pauseOnPoll) session.pause();
+    });
+
+    session.start({});
     session.pause();
-    session.sampleGamepads([pad(80, [{ button: 0, phase: 'down' }]), null, null, null]);
-    session.resume();
-    session.tick(1 / 60);
-    expect(frames).toEqual([]);
+    expect(order).toEqual(['reset']);
 
-    session.block('Pause');
-    session.sampleGamepads([pad(80, [{ button: 0, phase: 'down' }]), null, null, null]);
-    expect(frames).toEqual([]);
+    // M1: block() sets blocked before pause() — reset must still reach the hook while playing.
+    order.length = 0;
+    session.resume();
+    session.block('Contexte perdu');
+    expect(session.blocked.peek()).toBe('Contexte perdu');
+    expect(session.state.peek().phase).toBe('paused');
+    expect(order).toEqual(['reset']);
+
+    order.length = 0;
+    session.block(null);
+    session.resume();
+    pauseOnPoll = true;
+    session.tick(1 / 60);
+    expect(session.state.peek().phase).toBe('paused');
+    expect(order).toEqual(['poll', 'reset']);
+
+    order.length = 0;
+    pauseOnPoll = false;
+    session.resume();
+    session.change({});
+    expect(order).toEqual(['reset']);
+
+    order.length = 0;
+    session.stop();
+    expect(order).toEqual(['reset']);
+    stop();
+  });
+
+  it('leaves games without an onStep hook behaving exactly as before', () => {
+    const { session, order, events, acted } = hookSession();
+    const interrupted = vi.fn();
+    session.onInterrupt(interrupted);
+    session.start({});
+    session.tick(1 / 60);
+    session.pause();
+    session.resume();
+    session.block('Perdu');
+    session.block(null);
+    session.resume();
+    session.stop();
+    expect(order).toEqual(['update']);
+    expect(interrupted).toHaveBeenCalledTimes(4);
+    expect(acted).not.toHaveBeenCalled();
+    expect(events.map((e) => e.type)).toEqual(['round-start', 'round-end']);
   });
 });

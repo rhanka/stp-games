@@ -1,16 +1,20 @@
 /**
- * Opt-in local controller channel for up to four standard gamepads (J1..J4).
+ * Opt-in local controller channel for 2 to 4 standard gamepads (J1..J4).
  * A game that uses controllers imports `createGamepads` and exposes it on `GameModule.gamepads`:
- * this keeps controller code out of the first page and the rest of the shell.
+ * this keeps controller logic, latching and pause/end copy out of the first page and the rest of the shell.
  * Hardware identifiers (`Gamepad.id`) are never read, stored or logged.
  */
-import { effect, signal, untracked } from '@preact/signals';
+import { computed, effect, signal, untracked } from '@preact/signals';
+import { h } from 'preact';
 import type {
-  GamepadAvailability, GamepadChannel, GamepadStatus, PadButton, PadEdge,
-  PadFrame, PadMenuAction, PadSlot, PadSlotStatus, PadState,
+  GameInstance, GamepadAvailability, GamepadChannel, GamepadsCapability, GamepadStatus, PadButton, PadEdge,
+  PadFrame, PadMenuAction, PadSlot, PadSlotStatus, PadState, PadTarget,
 } from './contract';
+import { language } from './i18n';
+import { startLoop } from './loop';
 import type { Session } from './session';
 
+export const MIN_PADS = 2;
 export const MAX_PADS = 4;
 export const DEAD_ZONE = 0.15;
 export const TRIGGER_THRESHOLD = 0.5;
@@ -21,6 +25,25 @@ const REQUIRED_BUTTONS = [0, 1, 7, 9, 12, 13, 14, 15] as const;
 const MENU_BUTTONS: readonly (readonly [number, PadMenuAction])[] = [
   [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'], [0, 'confirm'], [1, 'back'],
 ];
+const noop = () => {};
+
+const slotName = (slot: PadSlot) => `J${slot + 1}`;
+
+/** Pause and end-panel controller copy in both languages, bundled only with games that opt in. */
+const padTexts = {
+  fr: {
+    missingOne: (slot: string) => `Manette ${slot} absente. Branche-la et appuie sur le bouton du bas pour la place ${slot}.`,
+    missingMany: (list: string, next: string) => `Manettes ${list} absentes. Le prochain appui sur le bouton du bas prend la place ${next}.`,
+    needReady: (waiting: string) => `Toutes les manettes sont branchées. Relâche tout, puis appuie et relâche le bouton du bas (${waiting}).`,
+    allReady: 'Toutes les manettes sont prêtes.',
+  },
+  en: {
+    missingOne: (slot: string) => `Controller ${slot} missing. Connect it and press the bottom button for slot ${slot}.`,
+    missingMany: (list: string, next: string) => `Controllers ${list} missing. The next bottom-button press takes slot ${next}.`,
+    needReady: (waiting: string) => `All controllers are connected. Release everything, then press and release the bottom button (${waiting}).`,
+    allReady: 'All controllers are ready.',
+  },
+} as const;
 
 /** Normalises axis 0 with a 0.15 dead zone to an integer in -100..100. D-pad 14/15 override; both pressed give 0. */
 export function normalizeAxis(raw: number, left = false, right = false): number {
@@ -57,6 +80,18 @@ function readButton(pad: Gamepad, index: number): boolean {
 
 function deviceIndex(pad: Gamepad, fallback: number): number {
   return typeof pad.index === 'number' && Number.isInteger(pad.index) && pad.index >= 0 ? pad.index : fallback;
+}
+
+function clampTarget(value: number, limit: PadTarget): PadTarget {
+  return Math.max(MIN_PADS, Math.min(limit, Math.trunc(value))) as PadTarget;
+}
+
+function frameHasActivity(frame: PadFrame): boolean {
+  return frame.some((p) => p !== null && (p.axis !== 0 || p.edges.some((e) => e.phase === 'down')));
+}
+
+function mergeFrames(previous: PadFrame, next: PadFrame): PadFrame {
+  return next.map((p, i) => (p && previous[i]?.edges.length ? { ...p, edges: [...previous[i]!.edges, ...p.edges] } : p)) as unknown as PadFrame;
 }
 
 interface Token {
@@ -107,27 +142,39 @@ const RESET_STATE: PadState = Object.freeze({
   reset: true as const,
 });
 
+export type GamepadSession = Pick<Session, 'state' | 'blocked' | 'round' | 'pause' | 'onStep'>;
+
 export interface GamepadsInit {
-  session: Pick<Session, 'state' | 'blocked' | 'pause' | 'sampleGamepads'>;
-  max?: 1 | 2 | 3 | 4;
-  target?: 1 | 2 | 3 | 4;
+  session: GamepadSession;
+  max?: PadTarget;
+  target?: PadTarget;
   /** Event target for `gamepadconnected` and `gamepaddisconnected`. Defaults to `window` when present. */
   events?: Pick<Window, 'addEventListener'> | null;
   /** Reader for `navigator.getGamepads()`. Defaults to `globalThis.navigator?.getGamepads`. */
   getGamepads?: (() => ArrayLike<Gamepad | null | undefined>) | null;
 }
 
+/** Helper to declare `GameModule.gamepads` without repeating `max` in the shell. */
+export function gamepadsCapability(max: PadTarget = MAX_PADS): GamepadsCapability {
+  const limit = clampTarget(max, MAX_PADS);
+  return { max: limit, create: (session) => createGamepads({ session, max: limit }) };
+}
+
 export function createGamepads({ session, max = MAX_PADS, target: initialTarget, events, getGamepads }: GamepadsInit): GamepadChannel {
-  const limit = Math.max(1, Math.min(MAX_PADS, max)) as 1 | 2 | 3 | 4;
-  let target = Math.max(1, Math.min(limit, initialTarget ?? limit)) as 1 | 2 | 3 | 4;
-  let availability: GamepadAvailability = 'available';
+  const limit = clampTarget(max, MAX_PADS);
+  let target: PadTarget = clampTarget(initialTarget ?? limit, limit);
+  let availability: GamepadAvailability = 'unknown';
   let connected = 0;
   let unsupported = 0;
   let nextGeneration = 0;
-  let needsReady = false;
+  let liveRound = -1;
+  let latched: PadFrame | null = null;
+  let pendingAct = false;
   let releasing = false;
   let disposed = false;
+  let pauseLoop: () => void = noop;
 
+  const needsReady = signal(false);
   const live = new Map<number, LivePad>();
   const slots: readonly [SlotRecord, SlotRecord, SlotRecord, SlotRecord] = [
     createSlot(0), createSlot(1), createSlot(2), createSlot(3),
@@ -136,17 +183,20 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
 
   const snapshot = (): GamepadStatus => {
     const entries = slots.map(({ slot, state, neutral, ready }): PadSlotStatus => ({ slot, state, neutral, ready })) as unknown as GamepadStatus['slots'];
-    const missing = slots.filter((s) => s.state === 'missing').map((s) => s.slot);
+    const missing = slots.filter((s) => s.slot < target && s.state === 'missing').map((s) => s.slot);
     let joined = true;
     let allReady = true;
+    let firstEmpty: PadSlot | null = null;
     for (let i = 0; i < target; i++) {
+      if (slots[i].state === 'empty' && firstEmpty === null) firstEmpty = slots[i].slot;
       if (slots[i].state !== 'assigned') {
         joined = false;
         allReady = false;
-        break;
+      } else if (!slots[i].ready) {
+        allReady = false;
       }
-      if (!slots[i].ready) allReady = false;
     }
+    const nextClaim = missing[0] ?? firstEmpty;
     return {
       availability,
       connected,
@@ -154,6 +204,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       target,
       slots: entries,
       missing,
+      nextClaim,
       joined: joined && missing.length === 0,
       allReady: joined && missing.length === 0 && allReady,
     };
@@ -168,6 +219,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       && prev.connected === next.connected
       && prev.unsupported === next.unsupported
       && prev.target === next.target
+      && prev.nextClaim === next.nextClaim
       && prev.joined === next.joined
       && prev.allReady === next.allReady
       && prev.missing.length === next.missing.length
@@ -180,9 +232,24 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     status.value = next;
   };
 
-  const isRoundActive = () => {
+  const canPlay = computed(() => {
+    const current = session.state.value;
+    const s = status.value;
+    if (current.phase === 'paused') {
+      if (!current.game.gamepads) return true;
+      return s.joined && (!needsReady.value || s.allReady);
+    }
+    if (current.phase === 'ended') {
+      if (!current.game.gamepads) return true;
+      return s.allReady;
+    }
+    if (current.phase === 'idle') return s.allReady;
+    return true;
+  });
+
+  const isPadRound = () => {
     const current = session.state.peek();
-    return (current.phase === 'playing' || current.phase === 'paused') && current.game.gamepads !== undefined;
+    return (current.phase === 'playing' || current.phase === 'paused' || current.phase === 'ended') && current.game.gamepads !== undefined;
   };
 
   const resetAllReadiness = () => {
@@ -206,7 +273,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     s.prevMenu = {};
   };
 
-  const markLost = (index: number, generation?: number, reserveIfRound = isRoundActive()): boolean => {
+  const markLost = (index: number, generation?: number, reserveIfRound = isPadRound()): boolean => {
     let lostAssigned = false;
     for (const s of slots) {
       if (s.state !== 'assigned' || !s.token || s.token.index !== index) continue;
@@ -215,7 +282,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       clearSlot(s, reserveIfRound ? 'missing' : 'empty');
     }
     if (lostAssigned) {
-      if (reserveIfRound) needsReady = true;
+      if (reserveIfRound) needsReady.value = true;
       resetAllReadiness();
     }
     return lostAssigned;
@@ -282,7 +349,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       if (!entry || entry.generation !== s.token.generation) {
         clearSlot(s, reserveIfRound ? 'missing' : 'empty');
         disconnected = true;
-        if (reserveIfRound) needsReady = true;
+        if (reserveIfRound) needsReady.value = true;
         resetAllReadiness();
       }
     }
@@ -293,7 +360,11 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
   const isTokenAssigned = (index: number, generation: number) =>
     slots.some((s) => s.state === 'assigned' && s.token?.index === index && s.token.generation === generation);
 
-  const hasMissing = () => slots.some((s) => s.state === 'missing');
+  const hasMissing = () => slots.some((s) => s.slot < target && s.state === 'missing');
+  const isJoined = () => {
+    for (let i = 0; i < target; i++) if (slots[i].state !== 'assigned') return false;
+    return !hasMissing();
+  };
   const isAllReady = () => {
     for (let i = 0; i < target; i++) {
       if (slots[i].state !== 'assigned' || !slots[i].ready) return false;
@@ -345,10 +416,12 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     }
   };
 
-  const release = () => {
+  const deliverReset = (game?: GameInstance) => {
     if (releasing) return;
     releasing = true;
     try {
+      latched = null;
+      pendingAct = false;
       menuQueue.length = 0;
       let anyActive = false;
       const frame = SLOTS.map((i) => {
@@ -361,10 +434,38 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
         }
         return null;
       }) as unknown as PadFrame;
-      if (anyActive) session.sampleGamepads(frame);
+      if (anyActive && game?.gamepads) game.gamepads(frame);
     } finally {
       releasing = false;
     }
+  };
+
+  const release = () => {
+    const current = session.state.peek();
+    deliverReset(current.phase === 'playing' ? current.game : undefined);
+  };
+
+  const stopPauseLoop = () => {
+    pauseLoop();
+    pauseLoop = noop;
+  };
+
+  const ensurePauseLoop = () => {
+    if (pauseLoop !== noop || disposed || typeof requestAnimationFrame !== 'function') return;
+    pauseLoop = startLoop(() => {
+      const current = session.state.peek();
+      if (disposed || (current.phase !== 'paused' && current.phase !== 'ended') || !current.game.gamepads) {
+        pauseLoop = noop;
+        return false;
+      }
+      poll();
+      const after = session.state.peek();
+      if (disposed || (after.phase !== 'paused' && after.phase !== 'ended') || !after.game.gamepads) {
+        pauseLoop = noop;
+        return false;
+      }
+      return true;
+    });
   };
 
   const poll = () => {
@@ -374,7 +475,8 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     if (current.phase === 'playing') {
       if (!current.game.gamepads || session.blocked.peek() !== null) return;
       const { seen, disconnected } = syncHardware(true);
-      if (disconnected || hasMissing() || (needsReady && !isAllReady())) {
+      if (disconnected || !isJoined() || (needsReady.peek() && !isAllReady())) {
+        needsReady.value = true;
         publish();
         session.pause();
         return;
@@ -415,12 +517,14 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
         s.neutral = axis === 0 && !held[0] && !held[1] && !held[7];
         return { axis, held, edges };
       }) as unknown as PadFrame;
+      // Latch edges even while a flat view is held (LateView.held) so no press is dropped before the next 60 Hz step.
+      if (frameHasActivity(frame)) pendingAct = true;
+      latched = latched ? mergeFrames(latched, frame) : frame;
       publish();
-      session.sampleGamepads(frame);
       return;
     }
 
-    if (current.phase === 'paused') {
+    if (current.phase === 'paused' || current.phase === 'ended') {
       if (!current.game.gamepads) return;
       const { seen, sortedIndices } = syncHardware(true);
       const justJoined = new Set<PadSlot>();
@@ -431,12 +535,12 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
         const fresh = pressed0 && !entry.prevJoin;
         entry.prevJoin = pressed0;
         if (!fresh || isTokenAssigned(idx, entry.generation)) continue;
-        const missing = slots.find((s) => s.slot < target && s.state === 'missing');
-        if (!missing) continue;
-        assignSlot(missing, idx, entry.generation, pad);
-        justJoined.add(missing.slot);
+        const slot = slots.find((s) => s.slot < target && (s.state === 'missing' || s.state === 'empty'));
+        if (!slot) continue;
+        assignSlot(slot, idx, entry.generation, pad);
+        justJoined.add(slot.slot);
       }
-      if (!hasMissing()) {
+      if (isJoined()) {
         for (let i = 0; i < target; i++) {
           const s = slots[i];
           if (s.state !== 'assigned' || !s.token || justJoined.has(s.slot)) continue;
@@ -484,10 +588,28 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       return;
     }
 
-    // Ended, stopped, refused or failed: keep availability up to date without pausing or sampling.
+    // Stopped, refused or failed: keep availability up to date without pausing or sampling.
     syncHardware(false);
     publish();
   };
+
+  const stopStep = session.onStep((game, phase) => {
+    if (phase === 'poll') {
+      poll();
+      return;
+    }
+    if (phase === 'reset') {
+      deliverReset(game);
+      return;
+    }
+    if (!latched || !game.gamepads) return false;
+    const frame = latched;
+    latched = frame.map((p) => (p?.edges.length ? { ...p, edges: [] } : p)) as unknown as PadFrame;
+    const acted = pendingAct;
+    pendingAct = false;
+    game.gamepads(frame);
+    return acted;
+  });
 
   const listeners = new AbortController();
   const targetEvents = events !== undefined ? events : (typeof window !== 'undefined' ? window : null);
@@ -500,7 +622,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       const idx = deviceIndex(pad, -1);
       if (idx < 0) return;
       const prev = live.get(idx);
-      const reserve = isRoundActive();
+      const reserve = isPadRound();
       let lost = false;
       if (prev) {
         live.delete(idx);
@@ -523,7 +645,7 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       const prev = live.get(idx);
       live.delete(idx);
       connected = live.size;
-      const reserve = isRoundActive();
+      const reserve = isPadRound();
       const lost = markLost(idx, prev?.generation, reserve);
       publish();
       if (lost && reserve && session.state.peek().phase === 'playing') session.pause();
@@ -538,19 +660,53 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     untracked(() => {
       if (disposed) return;
       if (current.phase === 'playing') {
-        if (!current.game.gamepads) return;
-        const { seen, disconnected } = syncHardware(true);
-        if (disconnected || hasMissing() || (needsReady && !isAllReady())) {
-          publish();
-          session.pause();
+        if (!current.game.gamepads) {
+          stopPauseLoop();
           return;
         }
-        needsReady = false;
+        const { seen, disconnected } = syncHardware(true);
+        const isNewRound = session.round() !== liveRound;
+        if (disconnected || !isJoined() || ((isNewRound || needsReady.peek()) && !isAllReady())) {
+          for (let i = 0; i < target; i++) {
+            if (slots[i].state === 'empty') slots[i].state = 'missing';
+          }
+          needsReady.value = true;
+          publish();
+          session.pause();
+          ensurePauseLoop();
+          return;
+        }
+        stopPauseLoop();
+        liveRound = session.round();
+        needsReady.value = false;
+        latched = null;
+        pendingAct = false;
         menuQueue.length = 0;
         snapshotPlayButtons(seen);
         publish();
-      } else if (current.phase === 'idle' || current.phase === 'stopped' || current.phase === 'failed') {
-        needsReady = false;
+      } else if (current.phase === 'paused') {
+        if (!current.game.gamepads) {
+          stopPauseLoop();
+          return;
+        }
+        ensurePauseLoop();
+      } else if (current.phase === 'ended') {
+        if (!current.game.gamepads) {
+          stopPauseLoop();
+          return;
+        }
+        latched = null;
+        pendingAct = false;
+        resetAllReadiness();
+        needsReady.value = true;
+        publish();
+        ensurePauseLoop();
+      } else {
+        stopPauseLoop();
+        liveRound = -1;
+        needsReady.value = false;
+        latched = null;
+        pendingAct = false;
         menuQueue.length = 0;
         for (const s of slots) {
           if (s.state === 'missing') clearSlot(s, 'empty');
@@ -560,11 +716,34 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     });
   });
 
+  function panel(): readonly [boolean, ReturnType<typeof h> | null] {
+    const disabled = !canPlay.value;
+    const current = session.state.value;
+    if ((current.phase !== 'paused' && current.phase !== 'ended') || !current.game.gamepads) return [disabled, null];
+    const s = status.value;
+    if (current.phase === 'paused' && s.missing.length === 0 && !needsReady.value && s.joined) return [disabled, null];
+    const words = padTexts[language];
+    let text: string;
+    if (s.missing.length === 1) {
+      text = words.missingOne(slotName(s.missing[0]));
+    } else if (s.missing.length > 1) {
+      text = words.missingMany(s.missing.map(slotName).join(', '), slotName(s.missing[0]));
+    } else if (!s.allReady) {
+      const waiting = s.slots.slice(0, s.target).filter((slot) => !slot.ready).map((slot) => slotName(slot.slot)).join(', ');
+      text = words.needReady(waiting);
+    } else {
+      text = words.allReady;
+    }
+    return [disabled, h('p', { class: 'notice', role: 'status', 'aria-live': 'polite' }, text)];
+  }
+
   return {
     status,
+    canPlay,
+    panel,
     setTarget(count) {
-      if (disposed) return;
-      const next = Math.max(1, Math.min(limit, count)) as 1 | 2 | 3 | 4;
+      if (disposed || session.state.peek().phase !== 'idle') return;
+      const next = clampTarget(count, limit);
       if (next === target) return;
       target = next;
       for (const s of slots) if (s.slot >= target) clearSlot(s, 'empty');
@@ -577,7 +756,8 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
       publish();
     },
     resetReady() {
-      if (disposed) return;
+      const phase = session.state.peek().phase;
+      if (disposed || (phase !== 'idle' && phase !== 'ended')) return;
       resetAllReadiness();
       publish();
     },
@@ -589,16 +769,21 @@ export function createGamepads({ session, max = MAX_PADS, target: initialTarget,
     release,
     dispose() {
       if (disposed) return;
+      stopPauseLoop();
       release();
+      stopStep();
       disposed = true;
       stopState();
       listeners.abort();
       live.clear();
+      latched = null;
+      pendingAct = false;
       menuQueue.length = 0;
       for (const s of slots) clearSlot(s, 'empty');
       connected = 0;
       unsupported = 0;
-      needsReady = false;
+      liveRound = -1;
+      needsReady.value = false;
       publish();
     },
   };

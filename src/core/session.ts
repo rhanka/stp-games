@@ -1,5 +1,5 @@
 import { batch, signal, type ReadonlySignal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, PadFrame, Renderer, Renderer3D, ViewEvent } from './contract';
+import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -114,8 +114,6 @@ export interface Session {
   /** Gives its box to the game, and to those that follow: src/shell/GameCanvas.tsx. */
   fit(shape: GameShape): void;
   input(event: InputEvent): void;
-  /** Latches a normalised four-slot controller frame for the next 60 Hz step, or delivers a reset frame immediately. */
-  sampleGamepads(frame: PadFrame): void;
   /** Runs what a control of the panel does, as an input: nothing outside the round. */
   act(run: () => void): void;
   /** Turns the view of a game that has one. */
@@ -125,6 +123,12 @@ export interface Session {
    * while the game still receives input. Returns the removal.
    */
   onInterrupt(release: () => void): () => void;
+  /**
+   * Registers a generic hook for fixed-step input sources: called with `'poll'` before each frame tick (even while held),
+   * with `undefined` before each 60 Hz `update` (return `true` when the player acted), and with `'reset'` on pause, block,
+   * replacement or stop while playing. Returns the removal.
+   */
+  onStep(step: (game: GameInstance, phase?: 'poll' | 'reset') => boolean | void): () => void;
   /** Advances the game by a real duration in seconds. */
   tick(elapsed: number): void;
   render(renderer: Renderer): void;
@@ -163,7 +167,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let shape: GameShape | null = null; // the last one that the page gave
   /** A key has ended the touch: nothing more of this finger, nor its swipe, until it is down again. */
   let touchOver = false;
-  let pads: PadFrame | null = null;
+  let beforeStep: ((game: GameInstance, phase?: 'poll' | 'reset') => boolean | void) | null = null;
 
   const spend = (): Stop | null => {
     const seconds = unspent;
@@ -192,7 +196,6 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const disposeGame = () => {
-    pads = null;
     const game = current;
     current = null;
     try {
@@ -221,20 +224,25 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     state.value = { phase: 'ended', game: current, outcome };
   };
 
+  const runStep = (phase?: 'poll' | 'reset') => {
+    if (!beforeStep || state.peek().phase !== 'playing') return;
+    guard(() => {
+      if (beforeStep!(current!, phase)) {
+        noteActed();
+        acted?.();
+      }
+      settle();
+    });
+  };
+
   const clear = () => {
     interrupt();
-    pads = null;
+    runStep('reset');
   };
 
   const steps = createFixedStep(() => {
+    runStep();
     if (!current || state.peek().phase !== 'playing') return;
-    if (pads) {
-      const frame = pads;
-      pads = frame.map((p) => (p?.edges.length ? { ...p, edges: [] } : p)) as unknown as PadFrame;
-      current.gamepads?.(frame);
-      settle();
-      if (state.peek().phase !== 'playing') return;
-    }
     current.update(STEP);
     settle();
     if (restMessage !== null && current.atRest?.()) cut(restMessage, true);
@@ -399,25 +407,6 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
         settle();
       });
     },
-    sampleGamepads(frame) {
-      if (state.peek().phase !== 'playing' || !current?.gamepads || blocked.peek() !== null) return;
-      if (frame.some((p) => p?.reset)) {
-        pads = null;
-        guard(() => {
-          current?.gamepads?.(frame);
-          settle();
-        });
-        return;
-      }
-      if (held()) return;
-      if (frame.some((p) => p && (p.axis !== 0 || p.edges.some((e) => e.phase === 'down')))) {
-        noteActed();
-        acted?.();
-      }
-      pads = pads
-        ? frame.map((p, i) => (p && pads![i]?.edges.length ? { ...p, edges: [...pads![i]!.edges, ...p.edges] } : p)) as unknown as PadFrame
-        : frame;
-    },
     act(run) {
       if (state.peek().phase !== 'playing' || held()) return;
       noteActed();
@@ -437,7 +426,14 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
         if (interrupt === release) interrupt = () => {};
       };
     },
+    onStep(step) {
+      beforeStep = step;
+      return () => {
+        if (beforeStep === step) beforeStep = null;
+      };
+    },
     tick(elapsed) {
+      runStep('poll');
       if (state.peek().phase !== 'playing' || held()) return;
       guard(begin);
       const played = Math.min(Math.max(elapsed, 0), 1);
