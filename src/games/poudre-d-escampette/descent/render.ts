@@ -1,7 +1,15 @@
 import { SteppedRenderer } from '../../../gl3d/stepped';
 import { snowShaders } from './snowShader';
-import type { SceneInit } from '../../../gl3d/scene';
-import { type Quality, pixelRatioFor } from '../../../gl3d/quality';
+import type { Batch, Model, SceneInit } from '../../../gl3d/scene';
+import type { Renderer3D } from '../../../gl3d/types';
+import type { Quality } from '../../../gl3d/quality';
+
+const empty = () => {};
+
+/** A mesh already baked into the engine's vertex format. Its identity keeps the batch in place. */
+export function drawModel(r: Renderer3D, name: string, model: Model, translucent?: boolean) {
+  r.still(name, () => model, empty, model, translucent);
+}
 
 export class DescentRenderer extends SteppedRenderer {
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
@@ -20,19 +28,29 @@ export class DescentRenderer extends SteppedRenderer {
   }
 
   override pixelRatioFor(width: number, height: number, device: number) {
-    return pixelRatioFor(this.quality, width, height, device) * this.meter.ratio;
+    return super.pixelRatioFor(width, height, device) * this.meter.ratio;
+  }
+
+  protected override free(batch: Batch) {
+    // Each panorama layer owns its atlas. A replay replaces it on the same renderer.
+    const atlas = batch.model?.atlas;
+    if (atlas) {
+      this.gl.deleteTexture(this.modelTextures.get(atlas) ?? null);
+      this.modelTextures.delete(atlas);
+    }
+    super.free(batch);
   }
 
   protected override extendShaders(vertex: string, fragment: string): [string, string] {
-    // Each studio vertex uses two arbitrary joints. The car format keeps its adjacent-joint encoding.
-    vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)/, `
+    // Replace the adjacent-joint skinning for cars with the studio rig’s two arbitrary joints.
+    vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)\s*\{[^}]*\}/, `
   if (vUV.z == -4.0) {
     mat3x4 m = joints[int(within.z)];
     m += (joints[int(within.x)] - m) * within.y;
     p = vec4(p, 1.0) * m;
     n = vec4(n, 0.0) * m;
-  } else if (vUV.z < -0.5 && vUV.z > -3.5 && j >= 0)`);
-    fragment = fragment.replace(/float page\s*=\s*round\(vUV\.z\);/, `float page = round(vUV.z);
+  }`);
+    fragment = fragment.replace(/float page\s*=\s*round\(vUV\.z\);/, `$&
   if (page == -5.0) {
     vec4 photo = texture(modelAtlas, vUV.xy);
     if (photo.a < 0.48) discard;
@@ -41,13 +59,11 @@ export class DescentRenderer extends SteppedRenderer {
     return;
   }
   if (page == 3.0) {
-    float d = vUV.x;
-    float groove = exp(-9.0*d*d);
-    float dark = exp(-35.0*(d+.31)*(d+.31));
-    float light = exp(-39.0*(d-.54)*(d-.54));
-    float mask = (1.0 - smoothstep(.73, 1.0, abs(d))) * vUV.y;
-    float alpha = mask * (.30 * groove + .19 * dark + .49 * light);
-    res = vec4(mix(vec3(.37,.50,.67), vec3(.98,.99,1.0), light) * alpha, alpha);
+    vec3 d = vUV.xxx + vec3(0.0, .31, -.54);
+    vec3 bands = exp(-vec3(9.0, 35.0, 39.0) * d * d);
+    float mask = (1.0 - smoothstep(.73, 1.0, abs(vUV.x))) * vUV.y;
+    float alpha = mask * dot(vec3(.30, .19, .49), bands);
+    res = vec4(mix(vec3(.37,.50,.67), vec3(.98,.99,1.0), bands.z) * alpha, alpha);
     return;
   }
   if (page == 4.0) {

@@ -142,7 +142,7 @@ export class SceneRenderer {
   failure: unknown;
   protected solid!: Program;
   #disc!: Program;
-  #atlases = new Map<ImageBitmap, WebGLTexture>();
+  protected readonly modelTextures = new Map<ImageBitmap, WebGLTexture>();
   /** Null with the simple rendering. */
   #backdrop: Program | null = null;
   #mood!: Mood;
@@ -247,7 +247,7 @@ export class SceneRenderer {
     // Those of a lost context are gone with it.
     this.buffers.clear();
     this.#moulds.clear();
-    this.#atlases.clear();
+    this.modelTextures.clear();
     this.#cast = [];
     for (const batch of this.scene.batches) this.sentOf(batch);
   }
@@ -283,31 +283,32 @@ export class SceneRenderer {
   /** Sends the triangles of a mesh once. A vertex array is open: an index buffer is bound inside one only, so that the 2D one stays as it is. */
   #mouldOf(mesh: Mesh | Model | null): Mould {
     const known = this.#moulds.get(mesh);
-    const revision = mesh && 'revision' in mesh ? mesh.revision : undefined;
+    const revision = (mesh as Model | null)?.revision;
     if (known && known.revision === revision) return known;
     const { gl } = this;
     const { vertices, indices } = mesh ?? sharedGeometry();
     const mould = known ?? { vertices: gl.createBuffer(), elements: gl.createBuffer() };
-    gl.bindBuffer(gl.ARRAY_BUFFER, mould.vertices);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mould.elements);
-    if (revision === undefined) {
-      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-    } else {
-      if ((mould.vertexBytes ?? -1) < vertices.byteLength) {
-        mould.vertexBytes = vertices.buffer.byteLength;
-        gl.bufferData(gl.ARRAY_BUFFER, mould.vertexBytes, gl.DYNAMIC_DRAW);
-      }
-      if ((mould.indexBytes ?? -1) < indices.byteLength) {
-        mould.indexBytes = indices.buffer.byteLength;
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mould.indexBytes, gl.DYNAMIC_DRAW);
-      }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
-      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices);
-    }
+    mould.vertexBytes = this.#upload(gl.ARRAY_BUFFER, mould.vertices, vertices, revision, mould.vertexBytes);
+    mould.indexBytes = this.#upload(gl.ELEMENT_ARRAY_BUFFER, mould.elements, indices, revision, mould.indexBytes);
     mould.revision = revision;
-    this.#moulds.set(mesh, mould);
+    if (!known) this.#moulds.set(mesh, mould);
     return mould;
+  }
+
+  #upload(target: GLenum, buffer: WebGLBuffer, data: ArrayBufferView, revision?: number, capacity = -1) {
+    const { gl } = this;
+    gl.bindBuffer(target, buffer);
+    if (revision === undefined) {
+      gl.bufferData(target, data, gl.STATIC_DRAW);
+      return undefined;
+    }
+    // Stream only the active slice, with room for the rest of the model's backing array.
+    if (capacity < data.byteLength) {
+      capacity = data.buffer.byteLength;
+      gl.bufferData(target, capacity, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(target, 0, data);
+    return capacity;
   }
 
   /** The lights at the level of the device, else the simple rendering: when the level or a failure asks for it. Throws when the device refuses both. */
@@ -356,8 +357,8 @@ export class SceneRenderer {
   /** Frees the memory of the graphics card. */
   dispose() {
     const { gl } = this;
-    for (const texture of this.#atlases.values()) gl.deleteTexture(texture);
-    this.#atlases.clear();
+    for (const texture of this.modelTextures.values()) gl.deleteTexture(texture);
+    this.modelTextures.clear();
     this.meter.end();
     this.#clock.forget();
     this.releaseSolid();
@@ -372,11 +373,6 @@ export class SceneRenderer {
     gl.deleteVertexArray(vertexArray);
     gl.deleteBuffer(instances);
     buffers.delete(batch);
-    const atlas = batch.model?.atlas;
-    if (atlas && !this.scene.batches.some(other => other !== batch && other.model?.atlas === atlas)) {
-      gl.deleteTexture(this.#atlases.get(atlas) ?? null);
-      this.#atlases.delete(atlas);
-    }
     const own = batch.mesh ?? batch.model;
     const mould = own && moulds.get(own);
     if (!mould) return;
@@ -447,16 +443,16 @@ export class SceneRenderer {
       this.solids = [];
       this.shown = null;
     }
-    const eyesMoved = this.#eyesMoved(camera?.views ?? []);
-    let changed = this.#airChanged(look, scene.theme) || eyesMoved;
+    let changed = this.#eyesMoved(camera?.views ?? []);
+    changed = this.#airChanged(look, theme) || changed;
     for (let i = 0; i < batches.length; i++) {
       const batch = batches[i];
       const sent = this.sentOf(batch);
       if (keep(batch, sent)) sent.late = true;
       changed ||= sent.late;
-      const revision = batch.model?.revision;
-      if (batch.count && revision !== undefined && this.#moulds.get(batch.model!)?.revision !== revision) changed = true;
-      const joints = batch.model?.joints;
+      const { model } = batch;
+      if (batch.count && model?.revision !== undefined && this.#moulds.get(model)?.revision !== model.revision) changed = true;
+      const joints = model?.joints;
       if (batch.count && joints && (sent.joints?.length !== joints.length || differs(sent.joints, joints))) {
         if (sent.joints?.length === joints.length) sent.joints.set(joints);
         else sent.joints = joints.slice();
@@ -630,10 +626,11 @@ export class SceneRenderer {
   protected drawBatch(batch: Batch, program?: Program) {
     if (batch.count === 0) return;
     const { gl } = this;
-    const { atlas, joints } = batch.model ?? {};
+    const { model } = batch;
+    const { atlas, joints } = model ?? {};
     if (program?.at.modelAtlas && atlas) {
       gl.activeTexture(gl.TEXTURE0 + MODEL_ATLAS_UNIT);
-      const cached = this.#atlases.get(atlas);
+      const cached = this.modelTextures.get(atlas);
       const texture = cached ?? gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       if (!cached) {
@@ -641,15 +638,15 @@ export class SceneRenderer {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
         gl.generateMipmap(gl.TEXTURE_2D);
-        this.#atlases.set(atlas, texture);
+        this.modelTextures.set(atlas, texture);
       }
       gl.activeTexture(gl.TEXTURE0);
     }
     if (joints && program?.at.joints) gl.uniformMatrix3x4fv(program.at.joints, false, joints);
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
-    if (batch.model?.revision !== undefined) this.#mouldOf(batch.model);
-    gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
+    if (model?.revision !== undefined) this.#mouldOf(model);
+    gl.drawElementsInstanced(gl.TRIANGLES, count, model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
   }
 
   #drawView(eye: EyeView, width: number, height: number, place: Placement, batches: readonly Batch[]) {
@@ -736,7 +733,7 @@ export class SceneRenderer {
     if (!this.#backdrop) {
       const { gl, solid: { at } } = this;
       const light = look?.mood ? this.lights.key : unit(look?.light ?? DEFAULT_LIGHT);
-      gl.uniform3f(at.light, light[0], light[1], light[2]);
+      gl.uniform3f(at.light, ...light);
       gl.uniform1f(at.ambient, look?.ambient ?? DEFAULT_AMBIENT);
       const [r, g, b] = this.#colorBehind(look, theme);
       gl.uniform3f(at.behind, r, g, b);
@@ -826,10 +823,8 @@ export class SceneRenderer {
     gl.uniform4fv(at.materials, this.#surfaces);
     gl.uniform1i(at.grain, GRAIN_UNIT);
     gl.uniform3f(at.pool, pool?.full ?? FAR_AWAY, pool ? 1 / (pool.end - pool.full) : 1, pool?.rest ?? 1);
-    const [r, g, b] = haze?.color ?? NONE;
-    gl.uniform4f(at.haze, r, g, b, haze?.density ?? 0);
-    const [sunR, sunG, sunB] = haze?.sun ?? NONE;
-    gl.uniform4f(at.hazeSun, sunR, sunG, sunB, haze?.start ?? 0);
+    gl.uniform4f(at.haze, ...(haze?.color ?? NONE), haze?.density ?? 0);
+    gl.uniform4f(at.hazeSun, ...(haze?.sun ?? NONE), haze?.start ?? 0);
     gl.uniform1f(at.hazeMost, haze?.most ?? 0);
     gl.uniform1f(at.shine, shine);
   }
@@ -841,18 +836,17 @@ export class SceneRenderer {
     gl.uniform1f(at.exposure, mood.exposure);
     gl.uniform1f(at.saturation, mood.saturation);
     gl.uniform1f(at.vignette, mood.vignette);
-    gl.uniform3f(at.backTop, top[0], top[1], top[2]);
-    gl.uniform3f(at.backMiddle, middle[0], middle[1], middle[2]);
-    gl.uniform3f(at.backBottom, bottom[0], bottom[1], bottom[2]);
+    gl.uniform3f(at.backTop, ...top);
+    gl.uniform3f(at.backMiddle, ...middle);
+    gl.uniform3f(at.backBottom, ...bottom);
     gl.uniform2f(at.backShape, horizon, light ? 1 : 0);
     gl.uniform4f(at.glow, glow?.x ?? 0, glow?.y ?? 0, glow ? 1 / glow.radius : 1, glow ? 1 : 0);
-    const [r, g, b] = glow?.color ?? NONE;
-    gl.uniform3f(at.glowColor, r, g, b);
+    gl.uniform3f(at.glowColor, ...(glow?.color ?? NONE));
   }
 
   /** A renderer can specialize the generated programs for its own materials. */
-  protected extendShaders(vertex: string, fragment: string): [string, string] {
-    return [vertex, fragment];
+  protected extendShaders(...shaders: [string, string]) {
+    return shaders;
   }
 
   protected link(vertex: string, fragment: string): Program {
