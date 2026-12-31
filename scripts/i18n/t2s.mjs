@@ -198,11 +198,57 @@ for (const segment of T2S_SEGMENTS) {
   }
 }
 
+/**
+ * Dual-use Traditional characters (著/乾/覆/藉/瞭) converted at the character level unless
+ * covered by a legitimate Simplified Chinese exception word.
+ */
+export const T2S_DUAL_CHAR_RULES = [
+  {
+    trad: '著',
+    simp: '着',
+    exceptions: [
+      '著名', '著作', '显著', '原著', '名著', '论著', '译著', '编著', '合著', '遗著',
+      '专著', '巨著', '大著', '著述', '著书', '著称', '著者', '著录', '著明', '著效',
+      '著文', '著译', '卓著', '昭著', '彰著', '土著', '旧著', '新著', '代表著',
+    ],
+  },
+  {
+    trad: '乾',
+    simp: '干',
+    exceptions: [
+      '乾坤', '乾隆', '乾清', '乾卦', '乾元', '乾道', '乾纲', '乾象', '乾造', '乾宅',
+      '乾陵', '乾县', '乾安', '乾宁', '扭转乾坤', '朗朗乾坤', '袖里乾坤', '壶中乾坤',
+    ],
+  },
+  {
+    trad: '覆',
+    simp: '复',
+    exceptions: [
+      '覆盖', '覆灭', '覆没', '覆亡', '覆辙', '覆盆', '覆水', '覆巢', '覆压', '覆土',
+      '覆膜', '覆面', '覆雪', '覆冰', '覆被', '覆瓦', '覆手', '覆雨', '倾覆', '颠覆',
+      '天翻地覆', '翻天覆地', '翻云覆雨', '重蹈覆辙', '全军覆没', '覆水难收', '前车之覆',
+    ],
+  },
+  {
+    trad: '藉',
+    simp: '借',
+    exceptions: ['慰藉', '狼藉', '枕藉', '蕴藉', '杯盘狼藉', '声名狼藉'],
+  },
+  {
+    trad: '瞭',
+    simp: '了',
+    exceptions: ['瞭望', '瞭哨'],
+  },
+];
+
 /** Non-Simplified CJK / East-Asian scripts that must never leak into Simplified Chinese text. */
 const FOREIGN_CJK_RE = /[\u2F00-\u2FDF\u3040-\u30FF\u3100-\u312F\u31A0-\u31BF\uAC00-\uD7AF\uF900-\uFAFF]/gu;
 
 /**
- * Converts Traditional Chinese text to Simplified Chinese using phrase rules first, then character mapping.
+ * Converts Traditional Chinese text to Simplified Chinese using:
+ *   1. explicit phrase rules (`T2S_PHRASES`),
+ *   2. strictly Traditional-only character mapping (`T2S_CHAR_MAP`),
+ *   3. exception-guarded character-level conversion for dual-use chars (`T2S_DUAL_CHAR_RULES`).
  * Used for convert-and-compare verification: valid Simplified Chinese satisfies `toSimplified(text) === text`.
  */
 export function toSimplified(text) {
@@ -219,7 +265,31 @@ export function toSimplified(text) {
       changed = true;
     }
   }
-  return changed ? chars.join('') : out;
+  if (changed) out = chars.join('');
+
+  for (const { trad, simp, exceptions } of T2S_DUAL_CHAR_RULES) {
+    if (!out.includes(trad)) continue;
+    const protectedPos = new Uint8Array(out.length);
+    for (const exc of exceptions) {
+      let idx = 0;
+      while ((idx = out.indexOf(exc, idx)) !== -1) {
+        protectedPos.fill(1, idx, idx + exc.length);
+        idx += 1;
+      }
+    }
+    let next = '';
+    let dualChanged = false;
+    for (let i = 0; i < out.length; i++) {
+      if (out[i] === trad && !protectedPos[i]) {
+        next += simp;
+        dualChanged = true;
+      } else {
+        next += out[i];
+      }
+    }
+    if (dualChanged) out = next;
+  }
+  return out;
 }
 
 /**

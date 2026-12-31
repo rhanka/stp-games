@@ -36,7 +36,7 @@ describe('t2s convert-and-compare table', () => {
     expect(findNonSimplified(JSON.stringify(glossary))).toEqual([]);
     const samples = [
       '开始游戏，翻开两张卡片找相同的一对。',
-      '覆盖、著名、干脆、看着、拿着、重复、回复、借口、了解、伙伴。',
+      '覆盖、著名、著作、显著、乾坤、慰藉、狼藉、瞭望、干脆、看着、拿着、重复、回复、借口、了解、伙伴。',
       '乐乐和米娅在房间里把球放在桌子下面。',
       '四分之三块馅饼分给五个朋友，每人一样多。',
     ];
@@ -50,6 +50,12 @@ describe('t2s convert-and-compare table', () => {
     expect(toSimplified('開始遊戲，選擇難度：簡單、中等、困難')).toBe('开始游戏，选择难度：简单、中等、困难');
     expect(toSimplified('房間乾淨整潔，看著真舒服，請勿重覆點擊')).toBe('房间干净整洁，看着真舒服，请勿重复点击');
     expect(toSimplified('麵包、麵條、頭髮、臺灣平臺、蝸牛、烏龜')).toBe('面包、面条、头发、台湾平台、蜗牛、乌龟');
+    // Character-level dual-use conversion with exception list (Finding 9)
+    expect(toSimplified('沉著、衣著、著、乾、覆、藉、瞭')).toBe('沉着、衣着、着、干、复、借、了');
+    expect(toSimplified('顯著的覆蓋與瞭望臺')).toBe('显著的覆盖与瞭望台');
+    expect(toSimplified(toSimplified('沉著、著名、顯著、覆蓋、重覆、乾坤、餅乾'))).toBe(
+      toSimplified('沉著、著名、顯著、覆蓋、重覆、乾坤、餅乾'),
+    );
     expect(findNonSimplified('點選這裡')).toEqual([
       { kind: 'traditional', found: '點', expected: '点' },
       { kind: 'traditional', found: '選', expected: '选' },
@@ -124,6 +130,16 @@ describe('checkString & checkEntry deterministic checks', () => {
       expect.arrayContaining(['placeholder_malformed', 'placeholder_missing']),
     );
     expect(codes(checkEntry(entry, { id: entry.id, zh: '还剩{count}/{total}/{extra}张牌。' }, glossary))).toContain('placeholder_extra');
+
+    // Placeholder multiplicity check: dropping a repeated {count} must fail
+    const repeated = plain({
+      fr: 'Ces {count} colonnes se partagent {count} jardins.',
+      en: 'These {count} columns share {count} gardens.',
+      placeholders: [{ name: 'count', samples: [2, 4] }],
+    });
+    expect(checkEntry(repeated, { id: repeated.id, zh: '这{count}列共享{count}个花园。' }, glossary)).toEqual([]);
+    expect(codes(checkEntry(repeated, { id: repeated.id, zh: '这{count}列共享这些花园。' }, glossary))).toContain('placeholder_count');
+    expect(codes(checkEntry(repeated, { id: repeated.id, zh: '这{count}列{count}共享{count}个花园。' }, glossary))).toContain('placeholder_count');
   });
 
   it('checks {clue} and [spot] parity for clue entries', () => {

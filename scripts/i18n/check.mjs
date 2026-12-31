@@ -75,11 +75,18 @@ export function measuredVisualUnits(text, placeholders = [], weights = {}) {
   return visualUnits(expanded, weights);
 }
 
+/** Counts occurrences of each `{placeholder}` name in a template string (non-clue entries). */
+export function countPlaceholders(text) {
+  const counts = new Map();
+  for (const match of text.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) {
+    counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** Extracts unique `{placeholder}` names from a template string (non-clue entries). */
 export function extractPlaceholders(text) {
-  const found = new Set();
-  for (const match of text.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) found.add(match[1]);
-  return [...found].sort();
+  return [...countPlaceholders(text).keys()].sort();
 }
 
 /** Checks for malformed or unbalanced `{` / `}` braces in non-clue strings. */
@@ -323,8 +330,11 @@ export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 's
   } else {
     const malformed = findMalformedBraces(zh);
     if (malformed.length > 0) add('placeholder_malformed', `Malformed placeholder syntax: ${malformed.join('; ')}`, malformed);
-    const frPh = extractPlaceholders(sourceFr);
-    const enPh = extractPlaceholders(sourceEn);
+    const frCounts = countPlaceholders(sourceFr);
+    const enCounts = countPlaceholders(sourceEn);
+    const zhCounts = countPlaceholders(zh);
+    const frPh = [...frCounts.keys()];
+    const enPh = [...enCounts.keys()];
     const expected = new Set();
     if (!scopedElement) {
       for (const p of entry.placeholders ?? []) expected.add(p.name);
@@ -334,11 +344,29 @@ export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 's
       }
     }
     for (const name of frPh) if (enPh.includes(name)) expected.add(name);
-    const actual = new Set(extractPlaceholders(zh));
+    const actual = new Set(zhCounts.keys());
     const missing = [...expected].filter((name) => !actual.has(name));
     const extra = [...actual].filter((name) => !expected.has(name));
     if (missing.length > 0) add('placeholder_missing', `Missing placeholder(s): ${missing.map((n) => `{${n}}`).join(', ')}`, missing);
     if (extra.length > 0) add('placeholder_extra', `Unexpected placeholder(s): ${extra.map((n) => `{${n}}`).join(', ')}`, extra);
+    for (const name of expected) {
+      const actualCount = zhCounts.get(name) ?? 0;
+      if (actualCount === 0) continue;
+      const frC = frCounts.get(name) ?? 0;
+      const enC = enCounts.get(name) ?? 0;
+      if (frC > 0 && enC > 0) {
+        const minExpected = Math.min(frC, enC);
+        const maxExpected = Math.max(frC, enC);
+        if (actualCount < minExpected || actualCount > maxExpected) {
+          const range = minExpected === maxExpected ? String(minExpected) : `${minExpected}-${maxExpected}`;
+          add('placeholder_count', `Placeholder {${name}} expected ${range} time(s), got ${actualCount}`, {
+            name,
+            expected: minExpected === maxExpected ? minExpected : [minExpected, maxExpected],
+            got: actualCount,
+          });
+        }
+      }
+    }
   }
 
   // 7. Touch vs keyboard separation

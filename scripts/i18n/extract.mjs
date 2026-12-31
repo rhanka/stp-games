@@ -1210,14 +1210,42 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
 
   // --- APP METADATA (manifests, index.html, android/games.json) ---
   const appEntries = [];
+  const frMan = JSON.parse(readFileSync(join(root, 'public/manifest.webmanifest'), 'utf8'));
+  const enMan = JSON.parse(readFileSync(join(root, 'public/manifest.en.webmanifest'), 'utf8'));
   {
-    const frMan = JSON.parse(readFileSync(join(root, 'public/manifest.webmanifest'), 'utf8'));
-    const enMan = JSON.parse(readFileSync(join(root, 'public/manifest.en.webmanifest'), 'utf8'));
     appEntries.push(makeEntry({ group: 'app', file: 'public/manifest.webmanifest', key: 'name', fr: frMan.name, en: enMan.name, slot: 'title', glossary }));
     appEntries.push(makeEntry({ group: 'app', file: 'public/manifest.webmanifest', key: 'description', fr: frMan.description, en: enMan.description, slot: 'summary', glossary }));
   }
   {
     const html = readFileSync(join(root, 'index.html'), 'utf8');
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+    if (titleMatch) {
+      appEntries.push(makeEntry({
+        group: 'app',
+        file: 'index.html',
+        key: 'title',
+        fr: titleMatch[1].trim(),
+        en: enMan.name,
+        slot: 'title',
+        note: 'HTML <title>; locked to 家庭小游戏.',
+        glossary,
+      }));
+    }
+    const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]+)"/);
+    if (descMatch) {
+      const pageDesc = shellEntries.find((e) => e.id === 'src/shell/pageTexts.ts::description');
+      const enDesc = typeof pageDesc?.en === 'string' ? pageDesc.en : enMan.description;
+      appEntries.push(makeEntry({
+        group: 'app',
+        file: 'index.html',
+        key: 'description',
+        fr: descMatch[1].trim(),
+        en: enDesc,
+        slot: 'summary',
+        note: 'HTML <meta name="description">.',
+        glossary,
+      }));
+    }
     const noticeBlocks = [...html.matchAll(/<g(?:\s+systemLanguage="[^"]+")?>([\s\S]*?)<\/g>/g)].map((m) =>
       [...m[1].matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((t) => t[1]),
     );

@@ -29,7 +29,7 @@ describe('extract.mjs', () => {
     expect(result.report.gamesCount).toBe(90);
     expect(result.report.perGroup.shell).toBeGreaterThan(400);
     expect(result.report.perGroup.shared).toBeGreaterThan(350);
-    expect(result.report.perGroup.app).toBeGreaterThanOrEqual(7);
+    expect(result.report.perGroup.app).toBeGreaterThanOrEqual(9);
     expect(byId.size).toBe(result.report.totalEntries);
 
     const unexpected = result.report.unreachable.filter(
@@ -248,6 +248,8 @@ describe('extract.mjs', () => {
     const okTranslated = [
       { id: 'public/manifest.webmanifest::name', zh: '家庭小游戏' },
       { id: 'public/manifest.webmanifest::description', zh: '免费无广告的家庭小游戏，离线也能玩。' },
+      { id: 'index.html::title', zh: '家庭小游戏' },
+      { id: 'index.html::description', zh: '免费无广告的家庭小游戏。' },
       { id: 'index.html::notice.message', zh: '页面暂时打不开。' },
       { id: 'index.html::notice.retry', zh: '重试' },
       { id: 'android/games.json::flipper.title', zh: '故事弹珠台' },
@@ -255,6 +257,14 @@ describe('extract.mjs', () => {
       { id: 'android/games.json::la-barque-coincee.title', zh: '被困的小船' },
     ];
     expect(checkBatch(sourceRecords, okTranslated, glossary).ok).toBe(true);
+
+    // index.html::title is locked to 家庭小游戏
+    const wrongTitle = okTranslated.map((item) =>
+      item.id === 'index.html::title' ? { ...item, zh: '家庭游戏' } : item,
+    );
+    const wrongTitleRes = checkBatch(sourceRecords, wrongTitle, glossary);
+    expect(wrongTitleRes.ok).toBe(false);
+    expect(wrongTitleRes.errors[0].errors[0].code).toBe('glossary_mismatch');
 
     const badTranslated = okTranslated.map((item) =>
       item.id === 'index.html::notice.retry' ? { ...item, zh: '請重試' } : item,
