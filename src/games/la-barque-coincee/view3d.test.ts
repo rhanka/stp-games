@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { project } from '../../gl3d/picking';
-import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { createRecordingRenderer3D, sceneStats } from '../../gl3d/testing';
 import { flatEye, solidEye } from '../../tiles/eye';
 import type { Shown } from '../../tiles/game';
 import { upright } from '../../tiles/layout';
@@ -65,7 +65,7 @@ it('holds all water and hull geometry still under reduced motion and keeps the l
   expect(picture('high', 1).shapes('box')).toEqual(picture('high', 0).shapes('box'));
   for (const level of ['low', 'plain'] as const) {
     expect(picture(level, 1).shapes('box')).toEqual(picture(level, 0).shapes('box'));
-    expect(picture(level, 0).stats().instances).toBeLessThan(picture('high', 0).stats().instances);
+    expect(sceneStats(picture(level, 0)).instances).toBeLessThan(sceneStats(picture('high', 0)).instances);
   }
 });
 

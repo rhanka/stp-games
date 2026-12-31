@@ -37,7 +37,7 @@ function vessel(r: Renderer3D, model: BoatModel, imported: ReturnType<typeof boa
     r.rotateX(roll);
     r.rotateZ(pitch);
   }
-  if (imported) drawBoatMesh(r, `fleet-${model.look.id}-${model.kind}`, imported);
+  if (imported) drawBoatMesh(r, model.key, imported);
   else model.draw3d(r);
   r.pop();
 }

@@ -338,6 +338,8 @@ it('keeps the shipped fleets in their berths and within budget on the 14-boat st
   expect(new Set(kinds)).toEqual(new Set(VESSELS));
   const fetchAsset = vi.fn(async (path: string) => new Response(await readFile(new URL('../../../public/' + path, import.meta.url))));
   vi.stubGlobal('location', { href: 'https://example.test/' });
+  const network = { onLine: true };
+  vi.stubGlobal('navigator', network);
   vi.stubGlobal('fetch', fetchAsset);
   vi.stubGlobal('createImageBitmap', async () => ({ width: 512, height: 512 }));
   try {
@@ -349,9 +351,14 @@ it('keeps the shipped fleets in their berths and within budget on the 14-boat st
       const firstDraw = () => view.draw3d(scene, shown, look => scene.begin(eye.camera!, look));
       firstDraw();
       expect(scene.batches.some(({ model }) => model?.atlas)).toBe(false);
+      const fallback = scene.batches.filter(({ shape, fixed }) => shape === 'still' && !fixed);
       await vi.waitFor(() => expect(kinds.every(kind => boatMesh(style, kind))).toBe(true));
+      network.onLine = false;
       firstDraw();
       expect(scene.batches.some(({ model }) => model?.atlas)).toBe(true);
+      expect(scene.dropped).toEqual(expect.arrayContaining(fallback));
+      expect(fallback.length).toBeGreaterThan(0);
+      network.onLine = true;
       const atlas = boatMesh(style, 'hero')!.day.atlas;
       const positions = poses(h, shown, true);
       const outlines = kinds.map((kind, i) => {
@@ -382,7 +389,7 @@ it('keeps the shipped fleets in their berths and within budget on the 14-boat st
           const boat = h.boats[1];
           const pull = { cell: boat.cells[+h.start[1]], offset: 0.35 };
           view.draw3d(scene, { ...shown, time: 1.08, pull, chosen: 1 }, begin);
-          const { drawCalls, triangles } = scene.stats();
+          const { drawCalls, triangles } = sceneStats(scene);
           console.log(`${style.id} 14 boats ${light}/${level}: ${triangles} triangles, ${drawCalls} calls`);
           expect(triangles).toBeLessThanOrEqual(cap);
           expect(drawCalls).toBeLessThanOrEqual(25);

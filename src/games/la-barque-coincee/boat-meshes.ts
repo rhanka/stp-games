@@ -28,10 +28,17 @@ interface BoatMesh {
   day: Model;
   night: Model;
   sides: readonly [HullEdge, HullEdge];
+  bakeDay: () => Model;
+  bakeNight: () => Model;
 }
 
-const downloads = new Map<string, ReturnType<typeof modelTiers>>();
-const fitted = new WeakMap<Model, BoatMesh>();
+interface BoatDownload {
+  tiers: ReturnType<typeof modelTiers>;
+  ready?: BoatMesh;
+  retryAt: number;
+}
+
+const fleets = [new Map<Vessel, BoatDownload>(), new Map<Vessel, BoatDownload>()];
 
 /** Sample each side of the mesh's intersection with the water plane, in board coordinates. */
 function waterline({ vertices, indices }: Model): BoatMesh['sides'] {
@@ -112,34 +119,36 @@ function fit(model: Model, hero: boolean, child: boolean): BoatMesh {
       colors.set([tint, tint, tint], v * 4 + 20);
     }
   }
-  return { day, night: { ...model, vertices: nightVertices }, sides: waterline(day) };
+  const night = { ...model, vertices: nightVertices };
+  return { day, night, sides: waterline(day), bakeDay: () => day, bakeNight: () => night };
 }
 
 export function boatMesh(look: BoatLook, kind: Vessel): BoatMesh | undefined {
-  if (!globalThis.location || globalThis.navigator?.onLine === false) return;
-  const fleet = look.child ? 'petit' : 'plaisance';
-  const folder = './boat-models/v1/' + (look.child ? 'petit-port/' : 'port-de-plaisance/');
-  const mesh = folder + names[fleet][kind] + '-low.car';
-  let download = downloads.get(mesh);
+  const fleet = fleets[+look.child];
+  let download = fleet.get(kind);
+  if (download?.ready) return download.ready;
+  const model = download?.tiers.best(0, true)?.[0].model;
+  if (model?.indices.length && model.atlas && download) return download.ready = fit(model, kind === 'hero', look.child);
+  if (globalThis.location === undefined || globalThis.navigator?.onLine === false) return;
   if (!download) {
-    download = modelTiers(() => ({ mesh, atlas: folder + 'atlas.png' }));
-    downloads.set(mesh, download);
+    const folder = './boat-models/v1/' + (look.child ? 'petit-port/' : 'port-de-plaisance/');
+    const name = names[look.child ? 'petit' : 'plaisance'][kind];
+    const files = { mesh: folder + name + '-low.car', atlas: folder + 'atlas.png' };
+    download = { tiers: modelTiers(() => files), retryAt: 0 };
+    fleet.set(kind, download);
   }
-  download.want(0);
-  const model = download.best(0)?.[0].model;
-  if (!model?.indices.length || !model.atlas) return;
-  let result = fitted.get(model);
-  if (!result) {
-    result = fit(model, kind === 'hero', look.child);
-    fitted.set(model, result);
+  const now = performance.now();
+  if (!download.tiers.pending(0) && now >= download.retryAt) {
+    download.retryAt = now + 1000;
+    download.tiers.want(0);
   }
-  return result;
+  return undefined;
 }
 
 const prebuilt = () => {};
 
 export function drawBoatMesh(r: Renderer3D, key: string, mesh: BoatMesh) {
-  const model = r.theme.dark ? mesh.night : mesh.day;
+  const dark = r.theme.dark;
   r.material('satin');
-  r.still(key, () => model, prebuilt, model);
+  r.still(key, dark ? mesh.bakeNight : mesh.bakeDay, prebuilt, dark ? mesh.night : mesh.day);
 }
