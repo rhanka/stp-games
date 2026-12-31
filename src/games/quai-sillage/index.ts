@@ -3,7 +3,6 @@ import type { GameContext, GameInstance, GameModule, GameShape, Outcome } from "
 import { coverPicture } from "./box";
 import { inputKind } from "../../core/words";
 import { createDrivingControls } from "./controls";
-import { createGarage, garage } from "./garage";
 import { controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
 import { BOOST_SPEED, createRace, lap, LAPS, type Niveau, position, step } from "./rules";
 import { chase, RaceRenderer } from "./scene";
@@ -114,7 +113,8 @@ const game: GameModule = {
     categories: ["adresse"],
     energy: "lively",
     fingers: 2,
-    showcase: garage,
+    // Keep the start form’s existing choice and round matching behaviour.
+    showcase: { option: "voiture", rows: ["qualite", "niveau", "aide"] },
     options: [{
       id: "voiture", label: texts.car, default: defaultCar,
       choices: carIds.map((value) => ({
@@ -138,7 +138,7 @@ const game: GameModule = {
     }],
   },
   create,
-  createShowcase: createGarage,
+  selection: { options: ["voiture"] },
   scene: RaceRenderer,
   cover: { prepared: COVER, area: { x: 0, y: view.height - view.width, size: view.width }, play: () => {} },
 };
