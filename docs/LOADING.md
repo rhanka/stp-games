@@ -179,6 +179,7 @@ and a round does not wait for it: the music comes in once it is there, and a rou
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
 
 The [voice](VOICE.md) is a file of the games that speak, as the 3D renderer is of those in 3D: the page has only its button and its paper.
+Likewise, the opt-in four-controller adapter (`src/core/gamepads.ts`) is imported only by a game that declares `GameModule.gamepads`, so it loads with that game or its chooser and adds nothing to the first page or the rest of the shell.
 
 ## Painted pictures
 
@@ -260,9 +261,9 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | All the cards, in one language | 30 kB |
 | All the lists of files | 40 kB |
 | One share of the addresses of the code | 5 kB |
-| The rest of the shell, which every game has in its list, counted once | 30 kB |
+| The rest of the shell, which every game has in its list, counted once (`src/pwa/packs.ts` enforces 30.2 kB) | 30.2 kB |
 | The page of the settings for the parents, with what it needs beside the rest of the shell | 5 kB |
-| The 3D part, which the games in 3D share | 20 kB |
+| The 3D part, which the games in 3D share (`src/pwa/packs.ts` enforces 21 kB) | 21 kB |
 | The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |

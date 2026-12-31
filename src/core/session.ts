@@ -1,5 +1,5 @@
 import { batch, signal, type ReadonlySignal } from '@preact/signals';
-import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, Renderer, Renderer3D, ViewEvent } from './contract';
+import type { GameContext, GameInstance, GameModule, GameShape, InputEvent, Outcome, PadFrame, Renderer, Renderer3D, ViewEvent } from './contract';
 import { createFixedStep, STEP } from './loop';
 import { resolveOptions } from './options';
 import { createRandom } from './random';
@@ -114,6 +114,8 @@ export interface Session {
   /** Gives its box to the game, and to those that follow: src/shell/GameCanvas.tsx. */
   fit(shape: GameShape): void;
   input(event: InputEvent): void;
+  /** Latches a normalised four-slot controller frame for the next 60 Hz step, or delivers a reset frame immediately. */
+  sampleGamepads(frame: PadFrame): void;
   /** Runs what a control of the panel does, as an input: nothing outside the round. */
   act(run: () => void): void;
   /** Turns the view of a game that has one. */
@@ -161,6 +163,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let shape: GameShape | null = null; // the last one that the page gave
   /** A key has ended the touch: nothing more of this finger, nor its swipe, until it is down again. */
   let touchOver = false;
+  let pads: PadFrame | null = null;
 
   const spend = (): Stop | null => {
     const seconds = unspent;
@@ -189,6 +192,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const disposeGame = () => {
+    pads = null;
     const game = current;
     current = null;
     try {
@@ -217,8 +221,20 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     state.value = { phase: 'ended', game: current, outcome };
   };
 
+  const clear = () => {
+    interrupt();
+    pads = null;
+  };
+
   const steps = createFixedStep(() => {
     if (!current || state.peek().phase !== 'playing') return;
+    if (pads) {
+      const frame = pads;
+      pads = frame.map((p) => (p?.edges.length ? { ...p, edges: [] } : p)) as unknown as PadFrame;
+      current.gamepads?.(frame);
+      settle();
+      if (state.peek().phase !== 'playing') return;
+    }
     current.update(STEP);
     settle();
     if (restMessage !== null && current.atRest?.()) cut(restMessage, true);
@@ -229,7 +245,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
    * the next seconds run unseen, and an outcome among them counts, whatever it is. A game at rest has nothing to finish.
    */
   const cutRound = (message: string, atRest = false) => {
-    interrupt();
+    clear();
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
@@ -296,7 +312,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const start = (chosen: Readonly<Record<string, string>>, prepared?: string) => {
-    interrupt();
+    clear();
     closeRound(null);
     disposeGame();
     options = resolveOptions(module.meta, chosen);
@@ -331,7 +347,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   const pause = () => {
     if (state.peek().phase !== 'playing') return;
     guard(() => current?.pause?.());
-    interrupt();
+    clear();
     // The release itself can end the round.
     if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };
   };
@@ -345,7 +361,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     start,
     restart: () => start(options),
     change(changes, resume = false) {
-      interrupt();
+      clear();
       options = resolveOptions(module.meta, { ...options, ...changes });
       if (open) { // the release itself can end the round
         const paused = resume && state.peek().phase === 'paused';
@@ -382,6 +398,25 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
         else current?.input(event);
         settle();
       });
+    },
+    sampleGamepads(frame) {
+      if (state.peek().phase !== 'playing' || !current?.gamepads || blocked.peek() !== null) return;
+      if (frame.some((p) => p?.reset)) {
+        pads = null;
+        guard(() => {
+          current?.gamepads?.(frame);
+          settle();
+        });
+        return;
+      }
+      if (held()) return;
+      if (frame.some((p) => p && (p.axis !== 0 || p.edges.some((e) => e.phase === 'down')))) {
+        noteActed();
+        acted?.();
+      }
+      pads = pads
+        ? frame.map((p, i) => (p && pads![i]?.edges.length ? { ...p, edges: [...pads![i]!.edges, ...p.edges] } : p)) as unknown as PadFrame
+        : frame;
     },
     act(run) {
       if (state.peek().phase !== 'playing' || held()) return;
@@ -424,7 +459,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       guard(() => current?.render3d?.(renderer));
     },
     stop() {
-      interrupt();
+      clear();
       closeRound(null);
       disposeGame();
       state.value = { phase: 'idle' };

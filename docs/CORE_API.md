@@ -24,6 +24,7 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
 | `drawCard`, `drawBody`, `pushCard`, `pushSide`, `drawMark`, `createCast`, `createPose`, only for a game of cards | `../../gl3d/cards/card` |
 | `createMotion`, `cardAt`, `print`, `prints`, `drawTray` | `../../gl3d/cards/motion`, `pick`, `print`, `around` |
 | `createTouch`: a finger on targets, small slides forgiven | `../../core/touch` |
+| `createGamepads`, `normalizeAxis`: opt-in four-controller channel (up to four standard gamepads) | `../../core/gamepads` |
 | `createToy`, `drawToy`, `drawFlatToy`, and the parts `block`, `rod`, `wheel`, `ball`, `cone`, `eye`, `smile` | `../../gl3d/toys/toy` |
 | `createRoomOf`: lacquers, light of the room and pieces of ivory, for each theme | `../../gl3d/toys/paints` |
 | `createTableCamera`, `settingOf`, `layOn`, `drawTable`, `drawFlatPlanks`, `drawToyShadow`, `drawButton`, `drawFocus`, `drawPaper`, `drawHand` | `../../gl3d/toys/table` |
@@ -60,6 +61,16 @@ Complements [GAME_CONTRACT.md](GAME_CONTRACT.md). A game may import from `src/co
   current pointer, at its last position. A key still held after the pause counts again only once pressed again.
 - There is no `secondary` on a touch screen: draw a button of at least 44 CSS px when the game needs one.
   At 360 px wide, one logical unit is about `336 / view.width` CSS px, less when the height is the limit.
+
+### Gamepads (opt-in)
+
+- A game that supports local controllers declares `gamepads: { max, create: createGamepads }` on its `GameModule`, importing `createGamepads` from `src/core/gamepads.ts`. That import keeps the adapter in the game or chooser chunk, never in the first page or the rest of the shell. Games that do not opt in never poll `navigator.getGamepads()` and keep their existing input untouched.
+- The shell mounts the channel only while an opted-in game's chooser or round is open, passes the chooser handle (`status` signal, `setTarget`, `withdraw`, `resetReady`, `poll`, `takeMenu`) to `GameSelection.Panel`, polls before each active frame tick in `followSession`, composes pad release with keyboard/pointer release in `session.onInterrupt`, and disposes every listener on exit.
+- Only connected controllers with `mapping === 'standard'` and the required axes/buttons are accepted. Absent APIs, refused access, sparse arrays and unsupported mappings are handled without throwing or logging. Hardware identifiers (`Gamepad.id`) are never read, stored or logged.
+- Controllers claim slots `0..3` (J1–J4) via a fresh bottom-button (0) press in ascending device index order on simultaneous presses, bound by a session-local `(index, generation)` token. Extra controllers beyond `max` or `target` are ignored.
+- Axis 0 is clamped to `[-1, 1]`, zeroed within `±0.15`, rescaled to an integer `-100..100`; D-pad buttons 14/15 override with `-100/+100` (`0` when both are pressed). Buttons 0, 1 and trigger 7 (threshold `≥ 0.5`) produce held flags and ordered `down`/`up` edges. Button 9 on any assigned controller pauses the round before the next tick.
+- `Session.sampleGamepads(frame)` latches edges until the next 60 Hz step, dispatches to `GameInstance.gamepads(frame)` just before `update`, and consumes edges once even across catch-up steps (repeating only axis and held levels). Neutral polls do not count as interaction.
+- On disconnection while playing or paused, the affected slot is reserved as `missing`, all active controls receive a `reset: true` frame (clearing holds without firing release edges), and the round pauses before another tick. Reusing a device index never auto-rejoins: an unassigned standard controller must explicitly claim the reserved slot with a fresh button-0 press, followed by neutral controls and a fresh ready press/release from every assigned slot before resume.
 
 ## Loop
 

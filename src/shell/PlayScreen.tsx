@@ -1,6 +1,6 @@
 import type { ComponentChild, ComponentChildren } from 'preact';
 import { useEffect, useMemo } from 'preact/hooks';
-import type { GameInstance, GameMeta } from '../core/contract';
+import type { GameInstance, GameMeta, GamepadChannel } from '../core/contract';
 import { lacksLook, skinOf } from '../core/parts';
 import type { Session, SessionState } from '../core/session';
 import type { Voice } from '../voice/voice';
@@ -34,6 +34,8 @@ interface PlayScreenProps {
   rank: Rank | null;
   levelWin?: ComponentChild;
   endActions?: ComponentChildren;
+  /** Opt-in controller channel, when the game declares `GameModule.gamepads`. */
+  gamepads?: GamepadChannel;
   onHelp(): void;
   /** Starts a round at the level under this one. */
   onEasier(): void;
@@ -41,7 +43,7 @@ interface PlayScreenProps {
   onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, endActions, onHelp, onEasier, onView }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, endActions, gamepads, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const Panel = game.panel;
   const ViewControls = imageControls.value?.ViewControls;
@@ -109,6 +111,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         <GameCanvas
           meta={meta}
           session={session}
+          gamepads={gamepads}
           controls={game.view && ViewControls && <ViewControls view={game.view} session={session} turns={meta.fingers !== 2} onView={onView} />}
           onTouch={() => told || message.close()}
           filled={Panel !== undefined}

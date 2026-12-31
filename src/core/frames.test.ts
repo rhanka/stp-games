@@ -6,7 +6,7 @@ import { createSession } from './session';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function setup({ endOn, ready }: { endOn: 'input' | 'update'; ready?: () => boolean }) {
+function setup({ endOn, ready, beforeTick }: { endOn: 'input' | 'update'; ready?: () => boolean; beforeTick?: () => void }) {
   let pending: FrameRequestCallback | null = null;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     pending = callback;
@@ -38,7 +38,7 @@ function setup({ endOn, ready }: { endOn: 'input' | 'update'; ready?: () => bool
   const heard: SoundEffect[] = [];
   const session = createSession(module, { sound: (effect) => heard.push(effect) });
   const drawn: (string | undefined)[] = [];
-  const stop = followSession(session, () => drawn.push(outcome.peek()?.result), ready);
+  const stop = followSession(session, () => drawn.push(outcome.peek()?.result), ready, beforeTick);
   session.start({});
   return { session, drawn, heard, frame, stop, waiting: () => pending !== null };
 }
@@ -91,4 +91,29 @@ it('goes on without a picture while the renderer is late, and still draws the st
   ready = false;
   session.input({ type: 'action', action: 'primary', phase: 'down' });
   expect(drawn).toEqual([undefined, undefined, 'finished']);
+});
+
+it('runs an optional pre-tick hook and skips the tick when that hook pauses the session', () => {
+  let pauseNext = false;
+  let polls = 0;
+  let sessionRef: ReturnType<typeof createSession> | null = null;
+  const { session, drawn, heard, frame, waiting } = setup({
+    endOn: 'input',
+    beforeTick: () => {
+      polls++;
+      if (pauseNext) sessionRef?.pause();
+    },
+  });
+  sessionRef = session;
+  frame();
+  expect(polls).toBe(1);
+  expect(drawn).toHaveLength(1);
+  const heardBefore = heard.length;
+  pauseNext = true;
+  frame();
+  expect(polls).toBe(2);
+  expect(session.state.peek().phase).toBe('paused');
+  expect(heard.length).toBe(heardBefore);
+  expect(drawn).toHaveLength(1);
+  expect(waiting()).toBe(false);
 });

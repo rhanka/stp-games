@@ -151,6 +151,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   }), [session, state]);
   const active = state.phase === 'playing' || state.phase === 'paused';
   const inRound = active || state.phase === 'ended';
+  const choosing = !!(selection && entry && !round);
+  const pads = useMemo(() => (inRound || choosing ? module.gamepads?.create({ session, max: module.gamepads.max }) : undefined), [module, session, inRound || choosing]);
+  useEffect(() => () => pads?.dispose(), [pads]);
   /** A round on screen without its look says so, however it began, again after the help, and asks for the look again: the next one may have it. */
   const plain = !help && active && lacksLook(state.game) ? state.game : null;
   useEffect(() => {
@@ -222,6 +225,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             label={state.game.chapter?.value.count ?? rank.label} choose={form.choose} />
         )}
         endActions={actions}
+        gamepads={pads}
         onEasier={() => {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
           session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
@@ -253,8 +257,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const beyond = levels?.beyondLevel(module, kept, options);
   const spec = meta.showcase;
   const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
-  if (selection && entry && !round) return (
-    <selection.Panel key={entry} entry={entry} options={target?.[1] ?? options} age={age}
+  if (choosing) return (
+    <selection.Panel key={entry} entry={entry!} options={target?.[1] ?? options} age={age} gamepads={pads}
       onClose={() => { given.current = true; close(); }} onStart={startSelection} />
   );
   const settingsRows = otherSettings(meta, options, plan, selection && module.selection!.options, Showcase ? spec : undefined);

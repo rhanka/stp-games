@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GameModule, GameShape, InputEvent, Outcome } from '../core/contract';
+import type { GameModule, GamepadChannel, GameShape, InputEvent, Outcome } from '../core/contract';
 import { createSession } from '../core/session';
 import type { GLRendererInit } from '../gl/renderer';
 import { SceneRenderer } from '../gl3d/renderer';
@@ -494,5 +494,52 @@ describe('one picture', () => {
     await act(() => render(null, page.root as unknown as Element));
     calls.length = 0;
     expect(count(2)).toEqual([0, 0]);
+  });
+});
+
+describe('opt-in gamepads hook', () => {
+  it('composes keyboard/pointer and gamepad release in session.onInterrupt and runs pre-tick polling only when provided', async () => {
+    const poll = vi.fn();
+    const release = vi.fn();
+    const gamepads = { poll, release } as unknown as GamepadChannel;
+    const module: GameModule = {
+      meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: '1-4', view: { width: 190, height: 200 } },
+      create: () => ({
+        status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null),
+        input(event) { inputs.push(event); }, gamepads() {}, update() {}, render() {}, dispose() {},
+      }),
+    };
+    const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
+    inputs.length = 0;
+    session.start({});
+    await act(() => render(h(GameCanvas, { meta: module.meta, session, gamepads }), page.root as unknown as Element));
+    settle();
+
+    expect(poll).toHaveBeenCalled();
+    // Hold a pointer on the canvas, then pause: BOTH pointer release and gamepad release must run.
+    const canvas = one('canvas');
+    canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 50, clientY: 260 }));
+    inputs.length = 0;
+    session.pause();
+    expect(inputs).toMatchObject([{ type: 'pointer', phase: 'cancel' }]);
+    expect(release).toHaveBeenCalledTimes(1);
+
+    // Unmount clears gamepad state too.
+    await act(() => render(null, page.root as unknown as Element));
+    expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it('never touches navigator.getGamepads for a game that does not opt in', async () => {
+    const getGamepads = vi.fn(() => []);
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads }, configurable: true });
+    try {
+      await open('2d');
+      frame();
+      expect(getGamepads).not.toHaveBeenCalled();
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'navigator', previous);
+      else delete (globalThis as { navigator?: unknown }).navigator;
+    }
   });
 });
