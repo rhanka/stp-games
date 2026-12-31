@@ -135,7 +135,7 @@ describe('Kaa turning his head and alternating exits', () => {
   });
 
   it('never sends a correct Kaa shot the wrong way during monkeys, and keeps beacon, head and live exit aligned', () => {
-    const rideKaa = (round: ReturnType<typeof open>['round'], view: ReturnType<typeof open>['view'], stepFn: ReturnType<typeof open>['step']) => {
+    const rideKaa = (round: ReturnType<typeof open>['round'], stepFn: ReturnType<typeof open>['step']) => {
       const { sim } = round;
       const before = sim.on[sim.world.byId.kaaL.index] ? 'kaaL' : 'kaaR';
       const rail = sim.world.byId[before].rail!;
@@ -150,7 +150,7 @@ describe('Kaa turning his head and alternating exits', () => {
     // Case 1: an odd Kaa ride during step 0 (council) flips parity to kaaR before monkeys begins.
     const { round, sim, view, step } = open();
     const scene = openScene();
-    expect(rideKaa(round, view, step)).toBe('kaaL');
+    expect(rideKaa(round, step)).toBe('kaaL');
     expect(sim.on[sim.world.byId.kaaR.index]).toBe(true);
     // Complete council (three wolves) to enter step 1 (monkeys), then complete lairs.
     for (const id of ['wolf1', 'wolf2', 'wolf3'] as const) {
@@ -190,7 +190,7 @@ describe('Kaa turning his head and alternating exits', () => {
       second.step(8);
     }
     expect(second.round.step).toBe(1);
-    expect(rideKaa(second.round, second.view, second.step)).toBe('kaaL');
+    expect(rideKaa(second.round, second.step)).toBe('kaaL');
     expect(second.sim.on[second.sim.world.byId.kaaR.index]).toBe(true);
     second.sim.balls.length = 0;
     second.sim.add({ x: LAIRS[0], z: LAIRS[1], vx: 0, vz: 0 });

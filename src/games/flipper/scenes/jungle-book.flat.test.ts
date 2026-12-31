@@ -149,7 +149,7 @@ it('draws every Red Flower torch ring, lit flame and unlit smoke directly on TOR
   TORCH_PLACES.forEach(([tx, tz], i) => {
     expect(Math.hypot(rings[i].x - tx, rings[i].z - tz)).toBeLessThan(0.02);
   });
-  const flames = discs.filter(({ x, z, color }) => same(color, EMBER) && x > -3);
+  const flames = discs.filter(({ x, color }) => same(color, EMBER) && x > -3);
   expect(flames.length).toBeGreaterThanOrEqual(2);
   for (const f of flames) expect(Math.hypot(f.x - TORCH_PLACES[0][0], f.z - TORCH_PLACES[0][1])).toBeLessThan(0.02);
   const smoke = discs.filter(({ color }) => same(color, CREAM));
