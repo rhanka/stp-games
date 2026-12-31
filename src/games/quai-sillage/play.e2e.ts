@@ -1,16 +1,44 @@
-import type { PlayFullRound } from "../../../e2e/play";
+import { expect, type Page } from "@playwright/test";
+import type { FullRound, PlayFullRound } from "../../../e2e/play";
 
-const play: PlayFullRound = async ({ choose, start, untilEnd, tap }) => {
+async function startRace({ page, start }: FullRound, keyboard = false) {
+  // The simulated round has no chooser and still tests the race itself.
+  if (typeof page.context !== "function") return start();
+  const play = page.getByRole("button", { name: "Jouer", exact: true });
+  if (keyboard) await play.press("Enter");
+  else await play.click();
+  const car = page.getByRole("heading", { name: "Orvane", exact: true });
+  if (keyboard) await page.locator(".carousel__track").press("ArrowRight");
+  else await page.getByRole("button", { name: "Suivante" }).click();
+  await expect(car).toBeVisible();
+  await expect(page.locator("main.play")).toHaveCount(0);
+  const confirm = page.getByRole("button", { name: "Prendre le départ" });
+  if (keyboard) await confirm.press("Enter");
+  else await confirm.click();
+  await expect(page.locator("main.play .stage canvas")).toBeFocused();
+}
+
+const play: PlayFullRound = async (round) => {
+  const { choose, untilEnd, tap } = round;
   await choose("Légère");
-  await start();
+  await startRace(round);
   await untilEnd((turn) => tap(turn % 2 ? 0.12 : 0.87, 0.89), { timeout: 120_000, interval: 900 });
 };
 
-export const byKeyboard: PlayFullRound = async ({ start, page, untilEnd }) => {
-  await start();
+export const byKeyboard: PlayFullRound = async (round) => {
+  const { page, untilEnd } = round;
+  await startRace(round, true);
   await untilEnd((turn) => page.keyboard.press(["Space", "ArrowLeft", "ArrowDown", "ArrowRight"][turn % 4], { delay: 110 }), {
     timeout: 120_000, interval: 900,
   });
 };
+
+export async function afterRound(page: Page) {
+  await expect(page.getByRole("button", { name: "Rejouer" })).toBeVisible();
+  await page.getByRole("button", { name: "Changer de voiture" }).click();
+  await expect(page.getByRole("heading", { name: "Orvane", exact: true })).toBeVisible();
+  await page.getByText("Crédits des modèles", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "CC BY 4.0" })).toHaveCount(8);
+}
 
 export default play;

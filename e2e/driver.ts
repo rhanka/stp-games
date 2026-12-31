@@ -292,6 +292,9 @@ export class Driver {
     const start = this.page.getByRole('button', { name: /^(Jouer|Recommencer au début)$/ });
     this.actions.push(`“${(await start.innerText()).trim()}”`);
     await this.activate(start);
+    const confirm = this.page.locator('[data-round-confirm]');
+    await expect(this.canvas.or(confirm)).toBeVisible();
+    if (await confirm.isVisible()) await this.activate(confirm);
     await this.expectReady();
   }
 
