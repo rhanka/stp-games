@@ -51,11 +51,12 @@ export function createFlat(): Flat {
       const z = u / SCALE;
       const [land, run, lane] = HOURS[hour];
       r.clear(land);
-      const eye = slope.centre(rider.s + 8) * 0.5 + rider.x * 0.5;
+      const { x: riderX, s: riderS } = rider;
+      const eye = slope.centre(riderS + 8) * 0.5 + riderX * 0.5;
       const X = (x: number) => width / 2 + (x - eye) * u;
-      const Y = (s: number) => height * FOOT + (s - rider.s) * u;
-      const first = Math.floor((rider.s - (height * FOOT + BLEED) / u - 2) / ROW);
-      const last = Math.ceil((rider.s + (height * (1 - FOOT) + BLEED) / u) / ROW);
+      const Y = (s: number) => height * FOOT + (s - riderS) * u;
+      const first = Math.floor((riderS - (height * FOOT + BLEED) / u - 2) / ROW);
+      const last = Math.ceil((riderS + (height * (1 - FOOT) + BLEED) / u) / ROW);
       /** A slice of the run, between two shares of its width. */
       const slice = (s: number, long: number, a: number, b: number, color: Color) => {
         const [c, d] = [slope.centre(s), slope.centre(s + long)];
@@ -66,8 +67,9 @@ export function createFlat(): Flat {
       };
       for (let i = first; i <= last; i++) {
         const s = i * ROW;
-        const { idea } = slope.piece(Math.floor(s / PIECE));
-        const at = s - Math.floor(s / PIECE) * PIECE;
+        const piece = Math.floor(s / PIECE);
+        const { idea } = slope.piece(piece);
+        const at = s - piece * PIECE;
         const ice = slope.snow(slope.centre(s + 2), s + 2) === 'ice';
         if (idea === 'p' && at >= BRIDGE.from - 1 && at < BRIDGE.to) r.rect(0, Y(s), width, ROW * u + 1, withAlpha(GORGE, hour === 'night' ? 0.35 : 0.8));
         slice(s, ROW, -1, 1, ice ? ICE : run);
@@ -93,7 +95,7 @@ export function createFlat(): Flat {
           r.rect(X(bus) - 3.5 * u, Y(start + 22), 7 * u, 2.6 * u, GOLD, { radius: 5 });
           r.rect(X(bus) - 3 * u, Y(start + 22.6), 6 * u, 1.3 * u, WHITE, { radius: 3 });
         }
-        if (k * PIECE === slope.length || k === 0) {
+        if (start === slope.length || k === 0) {
           const s = k === 0 ? 13 : slope.length;
           const [middle, half] = [slope.centre(s), slope.plan.half];
           for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) r.rect(X(middle - half + (i * half) / 7), Y(s) + j * 6 * z, (half * u) / 7 + 0.5, 6 * z, (i + j) % 2 ? INK : WHITE);
@@ -111,8 +113,7 @@ export function createFlat(): Flat {
           }
           if (!passed) r.line(X(gate.x - gate.half), Y(gate.s), X(gate.x + gate.half), Y(gate.s), 2, withAlpha(color, 0.35));
         }
-        for (let i = 0; i < things.length; i++) {
-          const thing = things[i];
+        for (const thing of things) {
           const { kind, x, s } = thing;
           const size = thing.size * u;
           const [px, py] = [X(x), Y(s)];
@@ -141,8 +142,7 @@ export function createFlat(): Flat {
             r.circle(px, py, 3.6 * z, kind === 'torch' ? GOLD : x > slope.centre(s) ? RED : TEAL);
           }
         }
-        for (let i = 0; i < herd.length; i++) {
-          const one = herd[i];
+        for (const one of herd) {
           const [px, py] = [X(chamoisX(one, time)), Y(one.s)];
           const way = Math.cos(time * one.pace + one.turn) > 0 ? 1 : -1;
           r.rect(px - 0.7 * u, py - 0.3 * u, 1.4 * u, 0.6 * u, BROWN, { radius: 5 });
@@ -153,15 +153,18 @@ export function createFlat(): Flat {
           for (let at = TUNNEL.from + 2; at < TUNNEL.to; at += ROW) slice(start + at, ROW, -1.2, 1.2, withAlpha(ICE, at % 8 < 4 ? 0.5 : 0.32));
         }
       }
-      if (play?.ghost && !play.ghost.done) {
-        r.circle(X(play.ghost.x), Y(play.ghost.s), 0.7 * u, GHOST);
-        r.circle(X(play.ghost.x), Y(play.ghost.s), 0.35 * u, withAlpha(WHITE, 0.8));
+      const ghost = play?.ghost;
+      if (ghost && !ghost.done) {
+        const x = X(ghost.x), y = Y(ghost.s);
+        r.circle(x, y, 0.7 * u, GHOST);
+        r.circle(x, y, 0.35 * u, withAlpha(WHITE, 0.8));
       }
-      const high = Math.max(0, rider.y - slope.ground(rider.x, rider.s));
-      drawSkier(r, rider.hero, X(rider.x), Y(rider.s), u * (1 + Math.min(1, high * 0.12)), rider.heading, play ? rider.spin + rider.flip : 0, rider.fall, high * u * 0.35, rider.edge);
+      const high = Math.max(0, rider.y - slope.ground(riderX, riderS));
+      const x = X(riderX), y = Y(riderS);
+      drawSkier(r, rider.hero, x, y, u * (1 + Math.min(1, high * 0.12)), rider.heading, play ? rider.spin + rider.flip : 0, rider.fall, high * u * 0.35, rider.edge);
       if (rider.spray > 0.25 && !r.reducedMotion) for (let i = 0; i < 5; i++) {
         const t = (clock * 3 + i * 0.2) % 1;
-        r.circle(X(rider.x) - (rider.edge * t * 26 + Math.sin(i * 9) * 5) * z, Y(rider.s) - t * 26 * z, (2 + 6 * t) * z, withAlpha(WHITE, 0.7 * (1 - t)));
+        r.circle(x - (rider.edge * t * 26 + Math.sin(i * 9) * 5) * z, y - t * 26 * z, (2 + 6 * t) * z, withAlpha(WHITE, 0.7 * (1 - t)));
       }
       if (play) mode.drawFlat?.(r, play, X, Y, u, lane);
     },
@@ -186,16 +189,16 @@ export function drawSkier(r: Renderer, hero: HeroId, x: number, y: number, u: nu
   }
   const way = heading + turn;
   const [sin, cos] = [Math.sin(way), Math.cos(way)];
-  const place = (across: number, along: number, draw: (px: number, py: number) => void) => draw(x + (cos * across + sin * along) * u, y + (cos * along - sin * across) * u);
+  const place = (across: number, along: number): [number, number] =>
+    [x + (cos * across + sin * along) * u, y + (cos * along - sin * across) * u];
   if (hero === 'fondue') r.circle(x, y, 0.85 * u, gear);
   else for (const side of hero === 'nox' ? [0] : [-0.27, 0.27]) {
-    place(side, -0.9, (ax, ay) => place(side, 1, (bx, by) => r.line(ax, ay, bx, by, (hero === 'nox' ? 0.42 : 0.2) * u, gear)));
+    r.line(...place(side, -0.9), ...place(side, 1), (hero === 'nox' ? 0.42 : 0.2) * u, gear);
   }
-  place(-0.55, 0.15, (ax, ay) => place(0.55, 0.15, (bx, by) => r.line(ax, ay, bx, by, 0.28 * u, coat)));
+  r.line(...place(-0.55, 0.15), ...place(0.55, 0.15), 0.28 * u, coat);
   r.circle(x, y, 0.5 * u + 2, INK);
   r.circle(x, y, 0.5 * u, coat);
-  place(edge * 0.2, 0.08, (px, py) => {
-    r.circle(px, py, 0.36 * u, hat);
-    r.circle(px, py, 0.14 * u, WHITE);
-  });
+  const [px, py] = place(edge * 0.2, 0.08);
+  r.circle(px, py, 0.36 * u, hat);
+  r.circle(px, py, 0.14 * u, WHITE);
 }

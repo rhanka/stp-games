@@ -1,4 +1,5 @@
 import { SteppedRenderer } from '../../../gl3d/stepped';
+import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
 import type { Batch, Model, SceneInit } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
@@ -35,13 +36,17 @@ export class DescentRenderer extends SteppedRenderer {
     // Each panorama layer owns its atlas. A replay replaces it on the same renderer.
     const atlas = batch.model?.atlas;
     if (atlas) {
-      this.gl.deleteTexture(this.modelTextures.get(atlas) ?? null);
-      this.modelTextures.delete(atlas);
+      this.gl.deleteTexture(this.atlasCache.get(atlas) ?? null);
+      this.atlasCache.delete(atlas);
     }
     super.free(batch);
   }
 
-  protected override extendShaders(vertex: string, fragment: string): [string, string] {
+  protected override link(vertex: string, fragment: string) {
+    return super.link(vertex, fragment, (v, f) => this.descentShaders(...atlasShaders(v, f)));
+  }
+
+  private descentShaders(vertex: string, fragment: string): [string, string] {
     // Replace the adjacent-joint skinning for cars with the studio rig’s two arbitrary joints.
     vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)\s*\{[^}]*\}/, `
   if (vUV.z == -4.0) {

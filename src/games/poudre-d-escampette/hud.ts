@@ -17,7 +17,7 @@ const GHOST = paint(0x6cc6f0);
 const SHADES = [0x2ea35a, 0x2f7df0, 0xe8383f, 0x15161f].map(paint);
 
 /** Where all lies in the box: the station keeps its width, in the middle. `unit`: size of a sign, which is one in the upright box. */
-export interface Layout { wide: boolean; width: number; height: number; middle: number; bottom: number; top: number; unit: number }
+export interface Layout { wide: boolean; width: number; middle: number; bottom: number; top: number; unit: number }
 /** CSS pixels of what the page puts at the top left of a wide box: the pause, the capsule, the message. `placeWide` in src/shell/placeBoard.ts. */
 export const PAGE = 174;
 /** On a tablet held flat, CSS pixels for a sign of one unit; and the width of the station, in signs. */
@@ -25,7 +25,7 @@ const [LARGE, STATION] = [1.45, 646];
 /** A flat phone has few pixels, and keeps the whole size of the signs. A tablet has many: smaller signs there leave more of the mountain. */
 const unitOf = (width: number, over: number) => Math.min(1, width / STATION, over > 0 ? (LARGE * over) / PAGE : 0.72);
 export const layoutOf = ({ width, height, wide, over }: Pick<GameShape, 'width' | 'height' | 'wide' | 'over'>): Layout =>
-  ({ wide, width, height, middle: width / 2, bottom: height, top: wide ? 10 : Math.max(over.left, over.right) + 14, unit: wide ? unitOf(width, over.left) : 1 });
+  ({ wide, width, middle: width / 2, bottom: height, top: wide ? 10 : Math.max(over.left, over.right) + 14, unit: wide ? unitOf(width, over.left) : 1 });
 export const UPRIGHT = layoutOf({ ...VIEW, wide: false, over: { left: 0, right: 0 } });
 
 const GO = { width: 210, height: 54, up: 64 };

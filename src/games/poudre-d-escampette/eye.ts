@@ -9,8 +9,8 @@ import { clamp, near } from './maths';
 import { type Ride, speedOf } from './rules';
 
 const DEGREES = Math.PI / 180;
-const EYE = { back: 5.7, up: 2.55, ahead: 9 };
-const FIELD = { calm: 56 * DEGREES, fast: 70 * DEGREES };
+const BACK = 5.7, UP = 2.55, AHEAD = 9;
+const CALM_FIELD = 56 * DEGREES, FAST_FIELD = 70 * DEGREES;
 /** Angles of the whole canvas, at most from top to bottom, and at least from side to side. */
 const TALLEST = 78 * DEGREES;
 const NARROWEST = 46 * DEGREES;
@@ -21,7 +21,6 @@ export interface Eye extends Camera {
   readonly x: number; readonly y: number; readonly z: number;
   /** Heading of the look, positive to the right. */
   readonly heading: number;
-  readonly dip: number;
   /** `danger`: from 0 to 1, what follows the skier is close. `waiting`: at the station. */
   follow(ride: Ride, dt: number, danger?: number, waiting?: boolean): void;
   /** Size of the box of the game. */
@@ -42,8 +41,8 @@ export function createEye(ride: Ride): Eye {
   let around = 0;
   /** At the station, the skier stands beside or over what is to be read: from 0 to 1. */
   let station = 1;
-  let [heading, dip, lean, field, back, up, jolt, clock] = [0, Math.atan(slope.plan.steep) * 0.86, 0, FIELD.calm, EYE.back - 1.9, EYE.up - 0.75, 0, 0];
-  const box = { ...VIEW };
+  let [heading, dip, lean, field, back, up, jolt, clock] = [0, Math.atan(slope.plan.steep) * 0.86, 0, CALM_FIELD, BACK - 1.9, UP - 0.75, 0, 0];
+  let width = VIEW.width, height = VIEW.height;
   const spot = [0, 0, 0];
   const place = { x: 0, y: 0, z: 0 };
 
@@ -53,16 +52,15 @@ export function createEye(ride: Ride): Eye {
     get y() { return place.y; },
     get z() { return place.z; },
     get heading() { return heading; },
-    get dip() { return dip; },
-    fit(width, height) {
-      box.width = width;
-      box.height = height;
+    fit(wide, high) {
+      width = wide;
+      height = high;
       own.area.width = width;
       own.area.height = height + 1;
     },
     field(now) {
       const { rider, slope } = now;
-      eye.aim(box.width, box.height, true);
+      eye.aim(width, height, true);
       // Up to 34 m from the line on each side, as far as the haze: what is out of the box is cut.
       const outline: number[] = [];
       const point = [0, 0];
@@ -71,18 +69,19 @@ export function createEye(ride: Ride): Eye {
         const s = rider.s + ahead;
         const x = slope.centre(s) + side * 34;
         eye.seen(x, slope.soil(slope.centre(s), s), -s, point);
-        (side < 0 ? left : right).push(clamp(point[0], 0, box.width), clamp(point[1], 0, box.height));
+        (side < 0 ? left : right).push(clamp(point[0], 0, width), clamp(point[1], 0, height));
       }
       for (let i = left.length - 2; i >= 0; i -= 2) outline.push(left[i], left[i + 1]);
-      outline.push(...right, box.width, box.height, 0, box.height);
+      outline.push(...right, width, height, 0, height);
       return outline;
     },
     seen(px, py, pz, out) {
       const [v, p] = [own.view, own.projection];
       for (let i = 0; i < 3; i++) spot[i] = v[i] * px + v[4 + i] * py + v[8 + i] * pz + v[12 + i];
-      const w = Math.max(0.01, p[3] * spot[0] + p[7] * spot[1] + p[11] * spot[2] + p[15]);
-      out[0] = (((p[0] * spot[0] + p[4] * spot[1] + p[8] * spot[2] + p[12]) / w + 1) / 2) * box.width;
-      out[1] = ((1 - (p[1] * spot[0] + p[5] * spot[1] + p[9] * spot[2] + p[13]) / w) / 2) * box.height;
+      // The centered perspective scales x and y independently, with w from camera depth.
+      const w = Math.max(0.01, p[11] * spot[2]);
+      out[0] = ((p[0] * spot[0] / w + 1) / 2) * width;
+      out[1] = ((1 - p[5] * spot[1] / w) / 2) * height;
     },
     follow(now, dt, danger = 0, waiting = false) {
       const { rider } = now;
@@ -97,10 +96,10 @@ export function createEye(ride: Ride): Eye {
       y = near(y, Math.max(ground + (rider.y - ground) * 0.62, rider.y - 1.9), rider.air ? 9 : 16, dt);
       const down = (slope.soil(slope.centre(s - 3), s - 3) - slope.soil(slope.centre(s + 15), s + 15)) / 18;
       dip = near(dip, Math.atan(down) * 0.86, 3.2, dt);
-      back = near(back, EYE.back + clamp((speed - 16) * 0.07, -0.6, 1.1) + (rider.air ? 0.9 : 0) + (rider.fall > 0 ? 1.4 : 0) + danger * 4.5 - (waiting ? 1.9 : 0), 3.5, dt);
-      up = near(up, EYE.up - rider.tuck * 0.35 + (rider.air ? 0.5 : 0) + (rider.fall > 0 ? 1.2 : 0) + danger * 1.9 - (waiting ? 0.75 : 0), 3.5, dt);
+      back = near(back, BACK + clamp((speed - 16) * 0.07, -0.6, 1.1) + (rider.air ? 0.9 : 0) + (rider.fall > 0 ? 1.4 : 0) + danger * 4.5 - (waiting ? 1.9 : 0), 3.5, dt);
+      up = near(up, UP - rider.tuck * 0.35 + (rider.air ? 0.5 : 0) + (rider.fall > 0 ? 1.2 : 0) + danger * 1.9 - (waiting ? 0.75 : 0), 3.5, dt);
       lean = near(lean, rider.air ? 0 : rider.edge * clamp(speed / 20, 0, 1) * 5.5 * DEGREES, 5, dt);
-      field = near(field, FIELD.calm + (FIELD.fast - FIELD.calm) * clamp((speed - 13) / 16, 0, 1), 2.5, dt);
+      field = near(field, CALM_FIELD + (FAST_FIELD - CALM_FIELD) * clamp((speed - 13) / 16, 0, 1), 2.5, dt);
       // At the finish, it walks around the skier to see the face.
       if (now.finish !== null) around = near(around, 2.65, 0.9, dt);
       station = near(station, waiting ? 1 : 0, 3, dt);
@@ -112,7 +111,7 @@ export function createEye(ride: Ride): Eye {
     },
     aim(wide, high, calm) {
       // The box is only a part of the canvas: its own angle comes from that of the whole.
-      let tall = calm ? FIELD.calm : field;
+      let tall = calm ? CALM_FIELD : field;
       const across = 2 * Math.atan((Math.tan(tall / 2) * wide) / high);
       if (across < NARROWEST) tall = Math.min(TALLEST, 2 * Math.atan((Math.tan(NARROWEST / 2) * high) / wide));
       else if (wide > high * 1.2) tall *= 0.84;
@@ -120,15 +119,16 @@ export function createEye(ride: Ride): Eye {
       const [sin, cos] = [Math.sin(way), Math.cos(way)];
       const shake = calm ? 0 : jolt * jolt * 0.2;
       const far = back * (1 + 0.1 * around);
-      const flat = box.width > box.height;
+      const flat = width > height;
       place.x = x + (flat ? 1.3 * station : 0) - sin * far + shake * Math.sin(clock * 53);
       const behind = s - cos * far;
       const floor = slope.ground(place.x, behind) + 1.3;
       const roof = slope.piece(Math.floor(s / 48)).idea === 'u' ? 0.9 : 0;
-      place.y = Math.max(floor, y + Math.tan(dip) * far * 0.72 * Math.cos(around) + up * (1 - 0.15 * around) - roof + shake * Math.sin(clock * 41));
+      const slant = Math.tan(dip), turn = Math.cos(around);
+      place.y = Math.max(floor, y + slant * far * 0.72 * turn + up * (1 - 0.15 * around) - roof + shake * Math.sin(clock * 41));
       place.z = -behind;
       // What is looked at: over the snow, some metres in front of the skier.
-      const pitch = Math.atan2(place.y - (y + 0.9 - Math.tan(dip) * EYE.ahead * Math.cos(around)), far + EYE.ahead * (1 - around * 0.3)) - (high > wide ? 0.035 - 0.19 * station : 0.075 - 0.05 * station);
+      const pitch = Math.atan2(place.y - (y + 0.9 - slant * AHEAD * turn), far + AHEAD * (1 - around * 0.3)) - (high > wide ? 0.035 - 0.19 * station : 0.075 - 0.05 * station);
       orbit(own.view, place.x, place.y, place.z, -way, pitch, 0);
       const angle = calm ? 0 : lean;
       const [c, n] = [Math.cos(angle), Math.sin(angle)];
@@ -137,8 +137,8 @@ export function createEye(ride: Ride): Eye {
         own.view[i] = c * a - n * b;
         own.view[i + 1] = n * a + c * b;
       }
-      const boxTall = 2 * Math.atan((Math.tan(tall / 2) * box.height) / high);
-      perspective(own.projection, boxTall, box.width / box.height, NEAR, FAR);
+      const boxTall = 2 * Math.atan((Math.tan(tall / 2) * height) / high);
+      perspective(own.projection, boxTall, width / height, NEAR, FAR);
     },
   };
   return eye;

@@ -8,7 +8,7 @@ import { save } from '../progress';
 import type { Level, Ride } from '../rules';
 import { planOfRide } from '../runs';
 import { texts } from '../stories/classic';
-import { MODELS } from '../works3d';
+import { drawChalet, drawPine, MODELS, once } from '../works3d';
 
 /** Metres per second of the ball at the start, then what the first kilometre adds. Each one adds a little more than the one before. */
 const PACE: Readonly<Record<Level, readonly [number, number]>> = { facile: [12.5, 1.6], moyen: [15, 2.2], difficile: [16, 2.4] };
@@ -31,7 +31,14 @@ const GOALS: readonly (readonly [What, number])[] = [
 const goalAt = (i: number, from: number) => GOALS[i] ?? (['far', from < GOALS.length ? 2000 + 400 * (i - GOALS.length) : 1200 + 400 * (i - from)] as const);
 const shown = (done: number) => [0, 1, 2].map((i) => goalAt(done + i, done));
 
-const THINGS = ['snowman', 'pine', 'chair', 'chamois', 'chalet'] as const;
+const THINGS = {
+  snowman: MODELS.snowman,
+  pine: once(o => drawPine(o, 0, 0, 0, 1, 0.3)),
+  chair: MODELS.chair,
+  chamois: MODELS.chamois,
+  chalet: once(o => drawChalet(o, 0, -1, 0, 1, 0, 0.4, 0.3)),
+};
+const DEBRIS = Object.entries(THINGS);
 const nothing = () => {};
 
 const ink = paint(0x1d2748);
@@ -61,7 +68,7 @@ const mode: Mode = {
         const speed = paceOf(level, rider.s);
         ball.s = caught > 0 ? ball.s + 9 * DT : Math.max(ball.s + speed * DT, rider.s - MOST);
         ball.size = 1.7 + Math.min(3.2, rider.s / 700);
-        ball.taken = Math.min(THINGS.length, Math.floor(rider.s / 260));
+        ball.taken = Math.min(DEBRIS.length, Math.floor(rider.s / 260));
         ball.roll += (speed / ball.size) * DT;
         play.danger = clamp((34 - gap) / 26, 0, 1);
         // It comes along one side, where it is seen, and closes in at the end.
@@ -135,14 +142,14 @@ const mode: Mode = {
     r3.still('ball', bake, drawBall);
     r3.pop();
     for (let i = 0; i < ball.taken; i++) {
-      const name = THINGS[i];
+      const [name, model] = DEBRIS[i];
       r3.push();
       r3.rotateZ(i % 2 ? 0.8 : -0.7);
       r3.rotateX(i * 1.9);
       r3.translate(0, ball.size * 0.86, 0);
       if (name === 'chair') r3.translate(0, 2.4, 0);
       r3.scale(name === 'pine' ? 0.55 : name === 'chalet' ? 0.5 : 0.85);
-      r3.still(name, MODELS[name], nothing);
+      r3.still(name, model, nothing);
       r3.pop();
     }
     r3.pop();

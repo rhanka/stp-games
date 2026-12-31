@@ -105,7 +105,7 @@ export interface Sent {
 }
 
 /** Vertices and indices on the graphics card. */
-interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer; revision?: number; vertexBytes?: number; indexBytes?: number }
+interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer; revision?: number }
 
 export const isSolid = ({ shape, translucent }: Batch) => !translucent && shape !== 'shadow';
 
@@ -142,7 +142,7 @@ export class SceneRenderer {
   failure: unknown;
   protected solid!: Program;
   #disc!: Program;
-  protected readonly modelTextures = new Map<ImageBitmap, WebGLTexture>();
+  protected readonly atlasCache = new Map<ImageBitmap, WebGLTexture>();
   /** Null with the simple rendering. */
   #backdrop: Program | null = null;
   #mood!: Mood;
@@ -247,68 +247,58 @@ export class SceneRenderer {
     // Those of a lost context are gone with it.
     this.buffers.clear();
     this.#moulds.clear();
-    this.modelTextures.clear();
+    this.atlasCache.clear();
     this.#cast = [];
     for (const batch of this.scene.batches) this.sentOf(batch);
   }
 
-  /** The place of a batch on the graphics card, made when it is new. */
+  /** The place of a batch on the graphics card, refreshed in place when its mesh changes. */
   protected sentOf(batch: Batch): Sent {
-    const known = this.buffers.get(batch);
-    if (known) return known;
-    const { gl } = this;
-    const vertexArray = gl.createVertexArray();
-    gl.bindVertexArray(vertexArray);
+    let sent = this.buffers.get(batch);
     const { mesh, model } = batch;
-    const { vertices, elements } = this.#mouldOf(mesh ?? model ?? null);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
-    const attribute = (location: number, size: number, type: GLenum, stride: number, offset: number, divisor = 0) => {
-      gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, size, type, type === gl.BYTE || type === gl.UNSIGNED_BYTE, stride * 4, offset);
-      gl.vertexAttribDivisor(location, divisor);
-    };
-    if (model) MODEL_LAYOUT.forEach(([location, size, type], i) => attribute(location, size, gl[type], MODEL_FLOATS, i && 8 + 4 * i + (i > 4 ? 4 : 0)));
-    else for (const location of [0, 1]) attribute(location, 3, gl.FLOAT, VERTEX_FLOATS, location * 12);
-    const instances = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-    // A model has its colours in its vertices, and what its group says goes to another place.
-    for (let i = 0; i < 6; i++) if (!model || i !== 4) attribute(model && i === 5 ? 10 : i + 2, 4, gl.FLOAT, INSTANCE_FLOATS, i * 16, 1);
-    gl.bindVertexArray(null);
-    const sent = { vertexArray, instances, data: new Float32Array(0), late: false };
-    this.buffers.set(batch, sent);
-    return sent;
-  }
+    const revision = model?.revision;
+    if (sent && revision === undefined) return sent;
+    const shape = mesh ?? model ?? null;
+    const known = this.#moulds.get(shape);
+    const changed = !known || known.revision !== revision;
+    if (sent && !changed) return sent;
 
-  /** Sends the triangles of a mesh once. A vertex array is open: an index buffer is bound inside one only, so that the 2D one stays as it is. */
-  #mouldOf(mesh: Mesh | Model | null): Mould {
-    const known = this.#moulds.get(mesh);
-    const revision = (mesh as Model | null)?.revision;
-    if (known && known.revision === revision) return known;
     const { gl } = this;
-    const { vertices, indices } = mesh ?? sharedGeometry();
+    const vertexArray = sent?.vertexArray ?? gl.createVertexArray();
+    gl.bindVertexArray(vertexArray);
     const mould = known ?? { vertices: gl.createBuffer(), elements: gl.createBuffer() };
-    mould.vertexBytes = this.#upload(gl.ARRAY_BUFFER, mould.vertices, vertices, revision, mould.vertexBytes);
-    mould.indexBytes = this.#upload(gl.ELEMENT_ARRAY_BUFFER, mould.elements, indices, revision, mould.indexBytes);
-    mould.revision = revision;
-    if (!known) this.#moulds.set(mesh, mould);
-    return mould;
-  }
-
-  #upload(target: GLenum, buffer: WebGLBuffer, data: ArrayBufferView, revision?: number, capacity = -1) {
-    const { gl } = this;
-    gl.bindBuffer(target, buffer);
-    if (revision === undefined) {
-      gl.bufferData(target, data, gl.STATIC_DRAW);
-      return undefined;
+    const { vertices, indices } = shape ?? sharedGeometry();
+    const usage = sent ? gl.STREAM_DRAW : gl.STATIC_DRAW;
+    // A revision replaces the stores without changing the vertex array's buffer references.
+    for (const [target, buffer, data] of [
+      [gl.ARRAY_BUFFER, mould.vertices, vertices],
+      [gl.ELEMENT_ARRAY_BUFFER, mould.elements, indices],
+    ] as const) {
+      gl.bindBuffer(target, buffer);
+      if (changed) gl.bufferData(target, data, usage);
     }
-    // Stream only the active slice, with room for the rest of the model's backing array.
-    if (capacity < data.byteLength) {
-      capacity = data.buffer.byteLength;
-      gl.bufferData(target, capacity, gl.DYNAMIC_DRAW);
+    if (changed) {
+      mould.revision = revision;
+      this.#moulds.set(shape, mould);
     }
-    gl.bufferSubData(target, 0, data);
-    return capacity;
+    if (sent) this.shown = null;
+    else {
+      const attribute = (location: number, size: number, type: GLenum, stride: number, offset: number, divisor = 0) => {
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, size, type, type === gl.BYTE || type === gl.UNSIGNED_BYTE, stride * 4, offset);
+        gl.vertexAttribDivisor(location, divisor);
+      };
+      if (model) MODEL_LAYOUT.forEach(([location, size, type], i) => attribute(location, size, gl[type], MODEL_FLOATS, i && 8 + 4 * i + (i > 4 ? 4 : 0)));
+      else for (const location of [0, 1]) attribute(location, 3, gl.FLOAT, VERTEX_FLOATS, location * 12);
+      const instances = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+      // A model has its colours in its vertices, and what its group says goes to another place.
+      for (let i = 0; i < 6; i++) if (!model || i !== 4) attribute(model && i === 5 ? 10 : i + 2, 4, gl.FLOAT, INSTANCE_FLOATS, i * 16, 1);
+      sent = { vertexArray, instances, data: new Float32Array(0), late: false };
+      this.buffers.set(batch, sent);
+    }
+    gl.bindVertexArray(null);
+    return sent;
   }
 
   /** The lights at the level of the device, else the simple rendering: when the level or a failure asks for it. Throws when the device refuses both. */
@@ -357,8 +347,8 @@ export class SceneRenderer {
   /** Frees the memory of the graphics card. */
   dispose() {
     const { gl } = this;
-    for (const texture of this.modelTextures.values()) gl.deleteTexture(texture);
-    this.modelTextures.clear();
+    for (const texture of this.atlasCache.values()) gl.deleteTexture(texture);
+    this.atlasCache.clear();
     this.meter.end();
     this.#clock.forget();
     this.releaseSolid();
@@ -443,28 +433,26 @@ export class SceneRenderer {
       this.solids = [];
       this.shown = null;
     }
-    let changed = this.#eyesMoved(camera?.views ?? []);
-    changed = this.#airChanged(look, theme) || changed;
+    this.#checkEyes(camera?.views ?? []);
+    this.#checkAir(look, theme);
     for (let i = 0; i < batches.length; i++) {
       const batch = batches[i];
       const sent = this.sentOf(batch);
       if (keep(batch, sent)) sent.late = true;
-      changed ||= sent.late;
-      const { model } = batch;
-      if (batch.count && model?.revision !== undefined && this.#moulds.get(model)?.revision !== model.revision) changed = true;
-      const joints = model?.joints;
+      if (sent.late) this.shown = null;
+      const joints = batch.model?.joints;
       if (batch.count && joints && (sent.joints?.length !== joints.length || differs(sent.joints, joints))) {
         if (sent.joints?.length === joints.length) sent.joints.set(joints);
         else sent.joints = joints.slice();
-        changed = true;
+        this.shown = null;
       }
     }
     const { shown } = this;
-    return changed || !shown || shown.look !== look || shown.theme !== theme || shown.camera !== (camera !== null);
+    return !shown || shown.look !== look || shown.theme !== theme || shown.camera !== (camera !== null);
   }
 
   /** A game may write new numbers in the background and the fog of the same look: a sky that gets darker, a mist that comes. */
-  #airChanged(look: SceneLook | undefined, theme: Theme): boolean {
+  #checkAir(look: SceneLook | undefined, theme: Theme) {
     const { air } = this;
     // As new at each frame: the numbers of the same look may have changed.
     this.#skyTheme = null;
@@ -484,10 +472,9 @@ export class SceneRenderer {
     }
     // The backdrop is made from the background. As above, `shown` is kept until a frame is drawn.
     if (changed) this.#lookFor = this.shown = null;
-    return changed;
   }
 
-  #eyesMoved(views: readonly EyeView[]): boolean {
+  #checkEyes(views: readonly EyeView[]) {
     let moved = this.#eyes.length !== views.length * EYE_FLOATS;
     if (moved) this.#eyes = new Float32Array(views.length * EYE_FLOATS);
     const eyes = this.#eyes;
@@ -506,7 +493,6 @@ export class SceneRenderer {
     }
     // Kept until a frame is drawn: the caller may drop this one.
     if (moved) this.shown = null;
-    return moved;
   }
 
   /** Clears the canvas and draws the frame of the last `record`. `width` and `height` are the size of the drawing buffer. */
@@ -626,11 +612,10 @@ export class SceneRenderer {
   protected drawBatch(batch: Batch, program?: Program) {
     if (batch.count === 0) return;
     const { gl } = this;
-    const { model } = batch;
-    const { atlas, joints } = model ?? {};
+    const { atlas, joints } = batch.model ?? {};
     if (program?.at.modelAtlas && atlas) {
       gl.activeTexture(gl.TEXTURE0 + MODEL_ATLAS_UNIT);
-      const cached = this.modelTextures.get(atlas);
+      const cached = this.atlasCache.get(atlas);
       const texture = cached ?? gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, texture);
       if (!cached) {
@@ -638,15 +623,14 @@ export class SceneRenderer {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
         gl.generateMipmap(gl.TEXTURE_2D);
-        this.modelTextures.set(atlas, texture);
+        this.atlasCache.set(atlas, texture);
       }
       gl.activeTexture(gl.TEXTURE0);
     }
     if (joints && program?.at.joints) gl.uniformMatrix3x4fv(program.at.joints, false, joints);
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
-    if (model?.revision !== undefined) this.#mouldOf(model);
-    gl.drawElementsInstanced(gl.TRIANGLES, count, model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
+    gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
   }
 
   #drawView(eye: EyeView, width: number, height: number, place: Placement, batches: readonly Batch[]) {
@@ -810,7 +794,7 @@ export class SceneRenderer {
   /** The lit program is the current one. */
   #setMood() {
     const { gl, lights, solid: { at } } = this, { key, pool, sky, bounce, rim, window, haze, shine } = this.#mood;
-    const set = (name: string, [x, y, z]: Vec3) => gl.uniform3f(at[name], x, y, z);
+    const set = (name: string, value: Vec3) => gl.uniform3f(at[name], ...value);
     set('keyDir', lights.key);
     set('keyColor', key.color);
     set('sky', sky);
@@ -836,21 +820,17 @@ export class SceneRenderer {
     gl.uniform1f(at.exposure, mood.exposure);
     gl.uniform1f(at.saturation, mood.saturation);
     gl.uniform1f(at.vignette, mood.vignette);
-    gl.uniform3f(at.backTop, ...top);
-    gl.uniform3f(at.backMiddle, ...middle);
-    gl.uniform3f(at.backBottom, ...bottom);
+    for (const [where, color] of [
+      [at.backTop, top], [at.backMiddle, middle], [at.backBottom, bottom], [at.glowColor, glow?.color ?? NONE],
+    ] as const) {
+      gl.uniform3f(where, ...color);
+    }
     gl.uniform2f(at.backShape, horizon, light ? 1 : 0);
     gl.uniform4f(at.glow, glow?.x ?? 0, glow?.y ?? 0, glow ? 1 / glow.radius : 1, glow ? 1 : 0);
-    gl.uniform3f(at.glowColor, ...(glow?.color ?? NONE));
   }
 
-  /** A renderer can specialize the generated programs for its own materials. */
-  protected extendShaders(...shaders: [string, string]) {
-    return shaders;
-  }
-
-  protected link(vertex: string, fragment: string): Program {
-    [vertex, fragment] = this.extendShaders(...atlasShaders(vertex, fragment));
+  protected link(vertex: string, fragment: string, prepare = atlasShaders): Program {
+    [vertex, fragment] = prepare(vertex, fragment);
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
     for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) at[name] = this.gl.getUniformLocation(program, name);
