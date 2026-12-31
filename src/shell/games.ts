@@ -5,6 +5,7 @@ import { withParts } from '../core/parts';
 import { shareOf } from '../core/shares';
 import { insist } from '../pwa/update';
 import type { GameCard } from './catalogue/card';
+import { selectionReady } from './gameSelection';
 
 /** Where the code of this game is: its share of the list, which the browser keeps in memory. */
 const codeOf = (id: string) => insist(shares[shareOf(id, shares.length)]);
@@ -62,5 +63,6 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   // Asked for ahead, and never waited for here: the game says it when the player comes to it first.
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
-  return withParts({ ...module, later, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
+  const selection = module.selection && { ...module.selection, ready: await selectionReady(insist(code.selections[pathOf(meta.id, 'selection.ts')])) };
+  return withParts({ ...module, later, selection, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }

@@ -90,5 +90,5 @@ export function seatRider(kart: KartId, pilot: SculptedPilot, parts: readonly Mo
     }
     return { vertices, indices: model.indices };
   });
-  return { fitted, tail };
+  return { fitted, tail, head: body(...parts[4].pivot) };
 }

@@ -235,10 +235,9 @@ export function findLater(bundle: Bundle, packs: ReadonlyMap<string, readonly st
 }
 
 /**
- * What a game shows only once a round has begun, by `<game>, later`: src/games/<id>/later.ts. By `<game>, gestures later`, those of an escape game that its first places do not
- * need: laterGestures.ts. By `<game>, texts later`, what its story tells then, in
- * each language. The page asks for it with the game and waits for
- * the game alone. It is kept offline with the app from the start. The build stops when the game already has it, or when it holds another game.
+ * Optional code beside the game's opening pack: selection.ts on its start page, later.ts for the round,
+ * and laterGestures.ts and the deferred texts for an escape game's later places. The page asks for
+ * these without holding up the opening pack. It is kept offline with the app from the start. The build stops when the game already has it, or when it holds another game.
  */
 export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, string[]> {
   const core = findShell(bundle);
@@ -248,7 +247,7 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
     if (texts.length) found.set(`${id}, texts later`, texts);
     const own = reach(bundle, [startOf(bundle, `${id}/index`) ?? ''], true, core);
     if (startOf(bundle, `${id}/laterGestures`) && !startOf(bundle, `${id}/later`)) throw new Error(`The game ${id} has laterGestures.ts without later.ts: the page would never ask for it`);
-    for (const [file, name] of [['later', 'later'], ['laterGestures', 'gestures later']]) {
+    for (const [file, name] of [['later', 'later'], ['laterGestures', 'gestures later'], ['selection', 'selection']]) {
       const start = startOf(bundle, `${id}/${file}`);
       if (!start) {
         if (Object.values(bundle).some(({ moduleIds = [] }) => moduleIds.some((path) => isGame(path, `${id}/${file}`)))) throw new Error(`What ${id} shows later has no file of its own in the build`);

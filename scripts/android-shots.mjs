@@ -9,6 +9,7 @@ import { upright, VIEW } from '../src/tiles/layout.ts';
 import { join } from 'node:path';
 import { readGames } from './android-games.mjs';
 import { FEATURE, makeStore } from './android-store.mjs';
+import { startKartCarousel } from './kart-choices.mjs';
 
 const root = join(import.meta.dirname, '..');
 const STORE = 'android/store';
@@ -79,9 +80,8 @@ async function startRound(page, base, id, options) {
   }, null, { timeout: 60_000 });
   const form = page.locator('form').filter({ has: page.locator('button.g-play') });
   for (const [name, value] of Object.entries(options)) {
-    // The kart form starts in the garage, followed by the circuit pictures and the settings.
-    const group = id !== 'degringolade' ? form
-      : form.locator(name === 'bolide' ? '.kart-options' : name === 'circuit' ? '.g-parts' : '.g-settings');
+    if (id === 'degringolade' && ['bolide', 'pilote', 'circuit'].includes(name)) continue;
+    const group = form;
     const radioSelector = `input[name="${name}"][value="${value}"]`;
     const radio = group.locator(radioSelector);
     if (!(await radio.isChecked())) {
@@ -93,6 +93,7 @@ async function startRound(page, base, id, options) {
     if (!(await radio.isChecked())) throw new Error(`${id}: could not choose ${name}=${value}`);
   }
   await form.locator('button.g-play').tap({ timeout: 60_000 });
+  if (id === 'degringolade') await startKartCarousel(page, options);
   await page.locator('.stage canvas').waitFor({ state: 'visible', timeout: 30_000 });
 }
 

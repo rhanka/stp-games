@@ -86,6 +86,7 @@ function want(name: string, tier: KartTier) {
 
 const fast = (r: Renderer3D) => r.level === 'high' || r.level === 'medium';
 const prebuilt = () => {};
+const emptyGlass: Model = { vertices: new Float32Array(0), indices: new Uint16Array(0) };
 
 
 
@@ -154,6 +155,8 @@ function joint(out: Float32Array, slot: number, rows: readonly number[], pivot: 
 
 const origin: Vec3 = [0, 0, 0];
 const tailSlot = 15;
+// The preview gives the last joint to the head. The race uses it for the tail.
+const headSlot = tailSlot;
 const rows = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const offset: [number, number, number] = [0, 0, 0];
 function matrix(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) {
@@ -251,10 +254,11 @@ interface Geometry {
   opaque: Model;
   glass?: Model;
   tail?: Vec3;
+  head?: Vec3;
 }
 const compiled = new Map<string, Geometry>();
 
-function compile(id: KartId, pilot: PilotId, parts: readonly ModelPart[], rider: readonly ModelPart[]): Geometry {
+function compile(id: KartId, pilot: PilotId, parts: readonly ModelPart[], rider: readonly ModelPart[], garage: boolean): Geometry {
   const page = atlasPage[ownerOf[id]];
   const atlas = parts[0].model.atlas;
   const tint = pilot === ownerOf[id] ? undefined : LOOKS[pilot].tail;
@@ -269,13 +273,13 @@ function compile(id: KartId, pilot: PilotId, parts: readonly ModelPart[], rider:
     solid.push({ ...parts[i], joint: i - 1, page, bend });
   }
   for (const [i, model] of fitted.fitted.entries()) {
-    solid.push({ model, pivot: origin, page: atlasPage[source], joint: i === 5 ? tailSlot : 0 });
+    solid.push({ model, pivot: origin, page: atlasPage[source], joint: i === 4 && garage ? headSlot : i === 5 && !garage ? tailSlot : 0 });
   }
   const pane = parts[1];
   const glass = pane.model.indices.length
     ? combine([{ ...pane, joint: 8, page }, { ...parts[9], joint: 9, page }], atlas, tint)
     : undefined;
-  return { opaque: combine(solid, atlas, tint), glass, tail: fitted.tail };
+  return { opaque: combine(solid, atlas, tint), glass, tail: garage ? undefined : fitted.tail, head: garage ? fitted.head : undefined };
 }
 
 function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: string, garage: boolean): KartMesh {
@@ -291,12 +295,12 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
   const barState = id === 'bulldog' && parts.length > 6 ? barbellState() : undefined;
   const glass = parts[1];
   const machineJoints = id === 'frelon' ? armSlots[1] + ARM_JOINTS : id === 'lame' ? 10 : parts.length - 1;
-  const joints = new Float32Array((geometry.tail ? tailSlot + 1 : machineJoints) * 12);
+  const joints = new Float32Array((geometry.head ? headSlot + 1 : geometry.tail ? tailSlot + 1 : machineJoints) * 12);
   const rig = { ...geometry.opaque, joints };
   const glazing = geometry.glass && { ...geometry.glass, joints };
   const glassKey = key + '-glass';
   const opaqueBake = () => rig;
-  const glassBake = () => glazing!;
+  const glassBake = () => glazing ?? emptyGlass;
   return (r, m, drive, x, y, drop, lean, dive) => {
     const bar = barState && barbellPose(m, barState);
     if (bar) drop -= bar.squat;
@@ -318,6 +322,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
       const sway = m.calm ? 0 : (m.sway ?? m.steer) * 0.68 + Math.sin(m.clock * 12) * m.speed * 0.10;
       joint(joints, tailSlot, rotateY(id === 'lame' ? 1.18 + sway * 0.30 : sway), geometry.tail, origin, true);
     }
+    if (geometry.head) joint(joints, headSlot, rotateX(m.greeting ?? 0), geometry.head, origin, true);
     if (garage) {
       for (const { pivot: [x, radius, z] } of wheels) {
         if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
@@ -335,35 +340,37 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
         joint(joints, 9, matrix(a * visible, -b*c*h, b*s*visible, b*visible, a*c*h, -a*s*visible, 0, s*h, c*visible),
           water.pivot, shift(0, -wash.dry * 0.29 + (m.calm ? 0 : surge * 0.17), -surge * 0.09), true);
       }
-      r.still(glassKey, glassBake, prebuilt, glazing, true);
     }
+    if (glazing || garage) r.still(glassKey, glassBake, prebuilt, glazing ?? emptyGlass, true);
     return true;
   };
 }
 
-function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string, garage = false) {
+function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string) {
   const parts = models.get(names[id])?.tiers.best(tier, true);
   const rider = models.get(riderOf[pilot])?.tiers.best(tier, true);
   if (!parts || !rider) return undefined;
   const key = id + '-' + pilot + '-' + tier;
   let geometry = compiled.get(key);
   if (!geometry) {
-    geometry = compile(id, pilot, parts, rider);
+    geometry = compile(id, pilot, parts, rider, false);
     compiled.set(key, geometry);
   }
-  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier, garage);
+  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier, false);
 }
 
-const garageMeshes = new Map<string, KartMesh>();
-const garageMotion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
-const garageDrive: WheelDrive = { steer: 0, spin: 0, bounce: () => 0 };
-function inGarage(id: KartId, pilot: PilotId, tier: KartTier) {
-  const key = id + pilot + tier;
+const garageMeshes = new Map<string, { parts: ModelPart[]; rider: ModelPart[]; draw: KartMesh }>();
+function inGarage(id: KartId, pilot: PilotId) {
+  const parts = models.get(names[id])?.tiers.best(1);
+  const rider = models.get(riderOf[pilot])?.tiers.best(1);
+  if (!parts || !rider) return;
+  // Reuse the still keys so the renderer drops the buffers when the model state changes.
+  const key = 'imported-garage-' + id + '-' + pilot;
   const cached = garageMeshes.get(key);
-  if (cached) return cached;
-  const found = ready(id, pilot, tier, 'garage', true);
-  if (found) garageMeshes.set(key, found);
-  return found;
+  if (cached?.parts === parts && cached.rider === rider) return cached.draw;
+  const draw = mesh(id, parts, compile(id, pilot, parts, rider, true), key, true);
+  garageMeshes.set(key, { parts, rider, draw });
+  return draw;
 }
 
 export type RaceMeshes = (r: Renderer3D, i: number) => KartMesh | undefined;
@@ -385,11 +392,15 @@ export const kartModels = {
     for (const name of machines) want(name, 0);
     for (const name of riders) want(name, 0);
   },
-  garage(r: Renderer3D, id: KartId, pilot: PilotId = ownerOf[id]) {
-    this.prepare(id, r, pilot);
-    const medium = fast(r) ? inGarage(id, pilot, 1) : undefined;
-    const draw = medium ?? inGarage(id, pilot, 0) ?? inGarage(id, pilot, 1);
-    return draw?.(r, garageMotion, garageDrive, 0, 0, 0, 0, 0) ?? false;
+  preview(r: Renderer3D, id: KartId, pilot: PilotId, center: boolean) {
+    const medium = center && fast(r);
+    if (catalogueReady()) {
+      const tier = medium ? 1 : 0;
+      for (const name of [names[id], riderOf[pilot]]) {
+        if (medium || !models.get(name)?.tiers.best(1, true)) want(name, tier);
+      }
+    }
+    return inGarage(id, pilot);
   },
   race(grid: readonly { kart: KartId; pilot: PilotId }[], seat: number): RaceMeshes {
     const low: (KartMesh | undefined)[] = [];
