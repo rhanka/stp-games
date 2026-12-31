@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, it, vi } from "vitest";
-import { createGarage } from "./garage";
+import { creditsFor } from "./garage";
 import { CAR_DIRECTORY, carStem, carIds, carOf, cars, decodeCar, defaultCar, noteCarDownload, rivalOf } from "./models";
 
 const directory = new URL(`../../../public/${CAR_DIRECTORY}`, import.meta.url);
@@ -115,14 +115,12 @@ it("limits the published car directory to 17 MB", () => {
 });
 
 it.each(carIds)("credits the cover, chosen car and three rivals for %s", (car) => {
-  const view = createGarage();
-  const credits = view.describe({ voiture: car }, "11-14").credits!;
+  const credits = creditsFor(car);
   const grid = [car, ...[0, 1, 2].map((index) => rivalOf(car, index))];
   const credited = grid.includes("goblin") ? grid : [...grid, "goblin" as const];
-  expect(credits.map(({ title }) => title)).toEqual(credited.map((id) => cars[id].title));
-  expect(new Set(credits.map(({ role }) => role)).size).toBe(credited.length);
-  expect(credits.every(({ source }) => source.startsWith("http"))).toBe(true);
-  view.dispose?.();
+  expect(credits.filter(({ role }) => role).map(({ id }) => id)).toEqual(credited);
+  expect(new Set(credits.map(({ id }) => id))).toEqual(new Set(carIds));
+  expect(credits.every(({ id }) => cars[id].source.startsWith("http"))).toBe(true);
 });
 
 it("names a downloaded light car to the worker, and names it again when the worker takes over", () => {

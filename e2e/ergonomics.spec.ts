@@ -25,33 +25,32 @@ for (const { width, height } of [{ width: 640, height: 360 }, { width: 568, heig
   test(`the racing garage keeps model credits reachable without covering the choices at ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('./#/jeu/quai-sillage');
-    const credits = page.locator('details.g-model-credits');
+    await page.getByRole('button', { name: 'Jouer', exact: true }).tap();
+    const credits = page.locator('details.wake-credits');
     const summary = credits.locator('summary');
+    const confirm = page.locator('[data-round-confirm]');
     await expect(summary).toBeVisible();
     await expect(credits).toHaveJSProperty('open', false);
     expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const selected = page.locator('input[name="voiture"]:checked');
-    const car = await selected.inputValue();
+    const car = page.locator('.wake-car-name h2');
+    const name = await car.innerText();
     await summary.press('ArrowRight');
-    await expect(selected).toHaveValue(car);
+    await expect(car).toHaveText(name);
     await summary.press('Enter');
     await expect(credits).toHaveJSProperty('open', true);
-    const sizes = await page.locator('.g-exhibit').evaluate(exhibit => {
-      const list = exhibit.querySelector('.g-model-credit-list')!;
-      return {
-        scrolls: list.scrollHeight > list.clientHeight,
-        linkHeight: list.querySelector('a')!.getBoundingClientRect().height,
-        choicesBottom: exhibit.querySelector('.g-inspect fieldset:last-child')!.getBoundingClientRect().bottom,
-        dockTop: exhibit.querySelector('.g-dock')!.getBoundingClientRect().top,
-        itemsBottom: exhibit.querySelector('.g-items')!.getBoundingClientRect().bottom,
-        dockWidth: exhibit.querySelector('.g-dock')!.getBoundingClientRect().width,
-      };
+    const list = await credits.locator('.wake-credit-list').evaluate(element => {
+      const { top, left, right, bottom } = element.getBoundingClientRect();
+      return { top, left, right, bottom, whole: element.scrollHeight <= element.clientHeight || getComputedStyle(element).overflowY === 'auto',
+        linkHeight: element.querySelector('a')!.getBoundingClientRect().height };
     });
-    expect(sizes.scrolls).toBe(true);
-    expect(sizes.linkHeight).toBeGreaterThanOrEqual(44);
-    expect(sizes.choicesBottom).toBeLessThanOrEqual(sizes.dockTop);
-    expect(sizes.itemsBottom).toBeLessThanOrEqual(height);
-    expect(sizes.dockWidth).toBe(260);
+    expect(list.whole).toBe(true);
+    expect(list.linkHeight).toBeGreaterThanOrEqual(44);
+    expect(list.top).toBeGreaterThanOrEqual(0);
+    expect(list.left).toBeGreaterThanOrEqual(0);
+    expect(list.right).toBeLessThanOrEqual(width);
+    const start = (await confirm.boundingBox())!;
+    expect(list.bottom).toBeLessThanOrEqual(start.y);
+    expect(start.y + start.height).toBeLessThanOrEqual(height);
     await summary.press('Space');
     await expect(credits).toHaveJSProperty('open', false);
   });
