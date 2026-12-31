@@ -372,7 +372,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     <footer class="kart-selection-foot">
       {error && <p role="alert">{words.unavailable}</p>}
       {summary && <button type="button" class="kart-change" onClick={() => setStep('vehicle')} disabled={holding}>{words.change}</button>}
-      <button type="button" class="g-play kart-confirm" onClick={confirm} disabled={holding}>
+      <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={confirm} disabled={holding}>
         {holding && (race || summary) ? words.loading : race || summary ? words.go : words.choose}
       </button>
     </footer>
