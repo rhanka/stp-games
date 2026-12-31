@@ -3,7 +3,7 @@ import { spoken } from '../../core/i18n';
 
 export const fr = {
   title: 'Quatre cases libres',
-  summary: 'Sept colonnes, et toutes les cartes sont visibles : fais de la place, et range les quatre familles.',
+  summary: 'Sept colonnes, toutes les cartes visibles : fais de la place et range les quatre familles.',
   learning: 'Prévoir plusieurs coups et garder de la place libre.',
   rules: [
     'Range chaque famille sur sa pile, de l’as (A) au roi (R). V est le valet et D la dame.',
@@ -32,7 +32,7 @@ export const fr = {
 
 export const en: typeof fr = {
   title: 'Four Free Cells',
-  summary: 'Seven columns, and every card is showing: make some room, and sort the four suits.',
+  summary: 'Seven columns, every card showing: make room and sort the four suits.',
   learning: 'Planning several moves and keeping some room.',
   rules: [
     'Build each suit on its own pile, from the ace (A) to the king (K). J is the jack and Q the queen.',

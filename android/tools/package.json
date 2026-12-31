@@ -1,0 +1,9 @@
+{
+  "name": "stp-games-android-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The pinned tools of the Android workflow: sharp for scripts/android-store.mjs. Installed with npm ci --ignore-scripts; the prebuilt binaries come with the optional dependencies, no install script runs.",
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

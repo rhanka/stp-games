@@ -234,7 +234,7 @@ it('gives every game the rest of the shell first, and counts it once within a li
   expect(() => findPacks(eager, [{ id: 'a' }, { id: 'b' }])).toThrow('The page loads the code of the game a');
 
   const check = (size: number) => checkBudgets(1, [{ id: 'a' }], new Map([['a', ['rest', 'a']]]), new Map([['rest', size], ['a', LIMITS.light]]), [], [], new Map(), [], new Map(), [], new Map(), new Map(), [], ['rest']).replace(/ +/g, ' ').split('\n');
-  expect(check(LIMITS.rest)).toEqual(expect.arrayContaining([`rest of the shell ${LIMITS.rest / 1000}.0 / ${LIMITS.rest / 1000} kB`, 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 40.0 kB']));
+  expect(check(LIMITS.rest)).toEqual(expect.arrayContaining([`rest of the shell ${(LIMITS.rest / 1000).toFixed(1)} / ${LIMITS.rest / 1000} kB`, 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 40.0 kB']));
   expect(() => check(LIMITS.rest + 1)).toThrow('rest of the shell');
   // The page asks for it early, with the 3D part, and knows it from its list.
   const files = [['./rest.js', 'sha256-r', 2], ['./solid.js', 'sha256-s', 3], ['./a.js', 'sha256-a', 4]] as const;

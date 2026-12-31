@@ -66,7 +66,8 @@ export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: 
     pose.landed = 0;
     pose.life.throttle = pose.life.brake = pose.life.refill = 0;
     pose.life.impact = Infinity;
-    pose.life.drumRate = 0;
+    pose.life.drumRate = pose.life.weightTravel = 0;
+    pose.life.armRecovery = 1;
     kart.vs = kart.slide = kart.charge = 0;
   }
   if (roll(show.dice) < 0.7) {

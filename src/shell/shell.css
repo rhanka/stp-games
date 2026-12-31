@@ -75,6 +75,10 @@ a {
   padding-inline-start: 1.25rem;
 }
 
+.g-credits {
+  overflow-wrap: anywhere;
+}
+
 .g-credits a {
   display: inline-flex;
   align-items: center;

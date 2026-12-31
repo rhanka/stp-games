@@ -568,6 +568,7 @@ function drawLiveDeadlift(r: Renderer3D, p: Motion, body: Color, trim: Color, pi
     barA[2] = bow * a * a;
     barB[0] = b;
     barB[1] = bend * b * b;
+    barB[2] = bow * b * b;
     link(r, barA, barB, 0.085, 0.09, barMetal);
   }
   for (const side of ends) {

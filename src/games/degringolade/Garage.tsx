@@ -27,7 +27,7 @@ const profiles: Record<KartId, string> = {
 };
 
 function Profile({ id }: { id: KartId }) {
-  return <svg width="40" height="30" viewBox="0 0 32 28" aria-hidden="true">
+  return <svg viewBox="0 0 32 28" aria-hidden="true">
     <path d={profiles[id]} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
   </svg>;
 }

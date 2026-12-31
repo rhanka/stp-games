@@ -281,9 +281,9 @@ const KB = 1000;
  * `cards` are those of all the games in one language, `lists` all the lists of files, and `code` one share of the addresses of the games: they grow with the number of games, and
  * come after the first display. `rest` is what the shell adds to the page before the first game, and `scene` the 3D part, each counted once: neither in the page nor in the games that need it. So is `cities`, the builder of the cities. `sound` is the audio engine, apart
  * too, and `music` one score. `recordedPlayer` is the player and loop data that rounds with recordings ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
- * those of its parts, count in one language.
+ * those of its parts, count in one language. The extra 0.2 kB in `rest` covers the solo and garage start controls together.
  */
-export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 21 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPlayer: 8 * KB, instrumentSamples: 1.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30.2 * KB, parents: 5 * KB, scene: 21 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPlayer: 8 * KB, instrumentSamples: 1.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /** The five optional pinball recordings are charged at their full file size. */
 export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {

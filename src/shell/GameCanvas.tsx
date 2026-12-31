@@ -59,6 +59,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const box = board.current!;
     const buttons = beside.current!;
     const said = band.current!;
+    const storeScene = document.documentElement.dataset.storeScene !== undefined;
     /** The logical size of the box: that of the game, or the shape of a wide stage. */
     const view = { ...meta.view };
     const image = imageOf(meta.id);
@@ -100,7 +101,9 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
         lastRounds.set(session, { round: session.round() });
         shown.renderer.newRound();
       }
-      shown.renderer.frame(session.render, inScene() ? session.render3d : undefined);
+      const scene = inScene() ? session.render3d : undefined;
+      // Store banners use the 3D scene without the round's canvas controls and readouts.
+      shown.renderer.frame(scene && storeScene ? () => {} : session.render, scene);
     };
     const playing = () => session.state.peek().phase === 'playing';
     /** One picture, in the next browser frame, of all that has changed until then. While the round is played, it is that of its loop. */

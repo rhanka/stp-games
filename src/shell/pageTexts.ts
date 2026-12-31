@@ -15,6 +15,7 @@ export const fr = {
   ],
   unknown: 'Jeu introuvable',
   showAll: 'Voir tous les jeux',
+  backToGame: 'Retour au jeu',
 
   // Language
   notKept: 'Ce navigateur ne garde pas ce choix : la langue reste la même.',
@@ -53,6 +54,7 @@ export const en: typeof fr = {
   ],
   unknown: 'Game not found',
   showAll: 'See all the games',
+  backToGame: 'Back to the game',
 
   notKept: 'This browser does not keep this choice: the language stays the same.',
 

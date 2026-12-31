@@ -3,6 +3,7 @@ import { type Language, LANGUAGES } from '../core/i18n.ts';
 import { shareOf, sharesFor } from '../core/shares.ts';
 import { servedPath } from '../voice/hop.ts';
 import type { Pack } from './pack.ts';
+import { privacyPages } from './privacy.ts';
 import { type Bundle, checkBudgets, checkRecordedMusic, coreSize, DEBUGGER, DRAWN, findCards, findCities, findCode, findInstrumentSamples, findLanguages, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRecordedPlayer, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, packsMeta, shareText, SPARE, transferSize } from './packs.ts';
 
 /** The part of the bundler file API used here. */
@@ -21,10 +22,12 @@ const integrityOf = async (data: Uint8Array) => `sha256-${btoa(String.fromCharCo
 /** Hidden files are left out: a host may skip them, and one missing file would fail the whole install. */
 const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map') && !/(^|\/)\./.test(path);
 
+/** These files are served on request. The privacy pages should show the current policy without adding to the offline downloads. */
+const onRequest = new Set(['games-list.json', ...Object.values(privacyPages).map(({ file }) => file)]);
 const isMusicLoop = (path: string) => /^music\/[^/]+\.mp3$/.test(path);
 
 /** Optional downloads are published without adding their weight to the first install. */
-const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !path.startsWith('kart-models/') && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
+const isStored = (path: string) => isPublished(path) && !onRequest.has(path) && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !path.startsWith('kart-models/') && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
 const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });

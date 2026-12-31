@@ -66,7 +66,7 @@ const settle = async () => {
 };
 
 /** Loads the page in a tab. Each tab has its own modules, document, address and session storage. */
-async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
+async function openTab(site: Site, { hash = '#/', store = memory(), alone = null as string | null } = {}) {
   vi.resetModules();
   const page = Object.assign(new EventTarget(), {
     hidden: false,
@@ -85,6 +85,7 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
   };
   await enter();
   const { route, parseRoute } = await import('./router');
+  const { solo } = await import('./solo');
   const { query } = await import('./catalogue/query');
   const { keepUpToDate } = await import('./autoUpdate');
   const { applyUpdate, updateReady } = await import('../pwa/update');
@@ -94,11 +95,26 @@ async function openTab(site: Site, { hash = '#/', store = memory() } = {}) {
   });
   await enter(() => {
     route.value = parseRoute(hash);
+    solo.value = alone;
     keepUpToDate();
   });
   const show = () => enter(() => page.dispatchEvent(new Event('visibilitychange')));
   return { page, location, store, query, enter, go, show, applyUpdate, updateReady, reload: location.reload, window: globals.window };
 }
+
+it('checks for updates when a solo app returns to its start screen', async () => {
+  const site = new Site();
+  const tab = await openTab(site, { hash: '#/jeu/flipper', alone: 'flipper' });
+  const { startScreen } = await import('./autoUpdate');
+  expect(site.update).toHaveBeenCalledOnce();
+  await tab.enter(() => { startScreen.value = true; });
+  expect(site.update).toHaveBeenCalledOnce(); // the launch check still covers the first screen
+  await tab.enter(() => { startScreen.value = false; });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(site.update).toHaveBeenCalledOnce();
+  await tab.enter(() => { startScreen.value = true; });
+  expect(site.update).toHaveBeenCalledTimes(2);
+});
 
 it('reloads once when the page starts with a waiting version', async () => {
   const site = new Site();
@@ -376,4 +392,43 @@ it('looks for a version at the start, when visible again and at the return, at m
   site.update.mockRejectedValueOnce(new Error('offline'));
   await tab.go('#/');
   expect(site.update).toHaveBeenCalledTimes(3);
+});
+
+it('knows when the start screen of an app of one game is idle', async () => {
+  const site = new Site();
+  const tab = await openTab(site, { hash: '#/jeu/flipper' });
+  const { solo } = await import('./solo');
+  const { startScreen, soloStartIsIdle } = await import('./autoUpdate');
+  expect(soloStartIsIdle()).toBe(false); // no app of one game
+  await tab.enter(() => {
+    solo.value = 'flipper';
+  });
+  expect(soloStartIsIdle()).toBe(false); // no start screen on show
+  await tab.enter(() => {
+    startScreen.value = true;
+  });
+  expect(soloStartIsIdle()).toBe(true);
+  tab.page.open = 'dialog[open]';
+  expect(soloStartIsIdle()).toBe(false);
+  tab.page.open = null;
+  tab.page.activeElement = { matches: (selector: string) => selector.includes('input') };
+  expect(soloStartIsIdle()).toBe(false);
+});
+
+it('offers the update on the idle start screen of an app, and applies it when the player asks', async () => {
+  const site = new Site();
+  const tab = await openTab(site, { hash: '#/jeu/flipper' });
+  const { solo } = await import('./solo');
+  const { startScreen, soloStartIsIdle } = await import('./autoUpdate');
+  await tab.enter(() => {
+    solo.value = 'flipper';
+    startScreen.value = true;
+  });
+  await tab.enter(() => site.download('v2'));
+  await tab.show();
+  // The catalogue never shows in an app: no automatic reload there, the update is offered.
+  expect(tab.reload).not.toHaveBeenCalled();
+  expect(tab.updateReady.value).toBe(true);
+  await tab.enter(() => tab.applyUpdate(soloStartIsIdle));
+  expect(tab.reload).toHaveBeenCalledOnce();
 });

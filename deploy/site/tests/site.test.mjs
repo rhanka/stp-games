@@ -99,6 +99,7 @@ for (const [overlay, namespace, app, tls] of [
     assert.match(maps, /~\^\/assets\/ \$uri;/);
     assert.match(config, /root \/site\/current;\s+try_files \/files\$spa_upstream_path \/former\/files\$spa_upstream_path =404;/);
     assert.match(config, /location = \/\.release\.json \{\s+root \/site\/current\/files;\s+try_files \/\.release\.json =404;/);
+    assert.match(config, /location = \/\.well-known\/assetlinks\.json \{\s+root \/site\/current\/files;\s+try_files \/\.well-known\/assetlinks\.json =404;/);
     assert.match(config, /max_ranges 1;/);
     assert.doesNotMatch(config, /proxy_pass|proxy_force_ranges|gzip_types/);
     assert.doesNotMatch(maps, /gzip_types[^;]*audio\//);
