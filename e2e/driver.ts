@@ -267,12 +267,14 @@ export class Driver {
     const play = this.page.locator('form button[type=submit]').filter({ hasText: /Jouer|Reprendre|Recommencer au début/ });
     const confirm = this.page.locator('[data-round-confirm]');
     await expect(play.or(confirm).first()).toBeVisible();
-    await this.expectNoOverflow('game page');
-    if (this.view) {
-      // A remembered choice can open its chooser directly. The view is still on the game page.
-      if (await confirm.isVisible()) await this.activate(this.button('Retour'));
-      await this.choose(this.view);
+    const choosing = await confirm.isVisible();
+    // The view setting lives on the game page, even when the chooser opens directly.
+    if (choosing && this.view) {
+      await this.activate(this.button('Retour'));
+      await expect(play).toBeVisible();
     }
+    await this.expectNoOverflow(choosing && !this.view ? 'chooser' : 'game page');
+    if (this.view) await this.choose(this.view);
   }
 
   /** Selects a choice of the game by its label. */
