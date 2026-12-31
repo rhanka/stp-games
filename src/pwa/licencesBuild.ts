@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile, realpath } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { Plugin } from 'vite';
 import type { Language } from '../core/i18n.ts';
 import { LICENCE_TEXT_FILES, licencePages } from './licences.ts';
@@ -28,8 +28,9 @@ const escapeHtml = (value: string): string => value
   .replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;');
 
+/** The browser drops one line break after `<pre>`: the one written here, so that the text shown is exactly the given one. */
 const detailBlock = (summary: string, text: string): string =>
-  `<details><summary>${escapeHtml(summary)}</summary><pre>${escapeHtml(text.trimEnd())}</pre></details>`;
+  `<details><summary>${escapeHtml(summary)}</summary><pre>\n${escapeHtml(text)}</pre></details>`;
 
 const LICENCES_CSS = `/* Standalone offline styles for licences/fr.html and licences/en.html. */
 :root {
@@ -197,50 +198,60 @@ if (app && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(app)) {
 `;
 
 interface PackageSpec {
-  readonly dir: string;
+  readonly name: string;
+  /** The package whose code asks for this one. Without it, the project itself does. */
+  readonly from?: string;
   readonly role: Record<Language, string>;
   readonly extras?: readonly { readonly file: string; readonly heading: Record<Language, string> }[];
-  readonly splitBefore?: string;
+  /** Where the licence stands when it is only the first part of a longer file, and the heading that says so. */
+  readonly firstPart?: { readonly file: string; readonly before: string; readonly heading: Record<Language, string> };
 }
+
+const THIRD_PARTY = {
+  file: 'LICENSE.THIRD-PARTY.md',
+  heading: { fr: 'Avis de tiers du paquet (LICENSE.THIRD-PARTY.md)', en: 'Third-party notices of the package (LICENSE.THIRD-PARTY.md)' },
+};
 
 const RUNTIME_PACKAGES: readonly PackageSpec[] = [
   {
-    dir: 'preact',
+    name: 'preact',
     role: {
       fr: 'Bibliothèque d’interface web (importée par les écrans de l’application et des jeux).',
       en: 'Web UI library (imported by the app shell and game screens).',
     },
   },
   {
-    dir: '@preact/signals',
+    name: '@preact/signals',
     role: {
       fr: 'Signaux réactifs pour l’interface et l’état des parties (importé par src/).',
       en: 'Reactive signals for UI and round state (imported across src/).',
     },
   },
   {
-    dir: '@preact/signals-core',
+    name: '@preact/signals-core',
+    from: '@preact/signals',
     role: {
       fr: 'Dépendance transitive d’exécution de @preact/signals, intégrée au bundle web.',
       en: 'Transitive runtime dependency of @preact/signals, bundled in the web build.',
     },
   },
   {
-    dir: '@sentropic/design-system-themes',
+    name: '@sentropic/design-system-themes',
     role: {
       fr: 'Feuille de thème CSS sent-tech.css importée par src/start.ts (élaguée aux variables utilisées lors du build).',
       en: 'sent-tech.css theme stylesheet imported by src/start.ts (pruned to used CSS variables at build time).',
     },
   },
   {
-    dir: '@sentropic/design-system-tokens',
+    name: '@sentropic/design-system-tokens',
+    from: '@sentropic/design-system-themes',
     role: {
       fr: 'Déclaré dans package.json et dépendance de @sentropic/design-system-themes ; non importé directement par src/ (ses valeurs CSS proviennent de sent-tech.css).',
       en: 'Declared in package.json and a dependency of @sentropic/design-system-themes; not directly imported by src/ (CSS values come through sent-tech.css).',
     },
   },
   {
-    dir: '@sentropic/scene',
+    name: '@sentropic/scene',
     role: {
       fr: 'Moteur 2D/3D (importé par src/gl/ et src/gl3d/). Inclut la courbe Khronos PBR Neutral (Apache-2.0) et conserve l’avis MIT d’origine ; vite.config.ts remplace son import ./random.js par src/core/random.ts.',
       en: '2D/3D rendering library (imported by src/gl/ and src/gl3d/). Includes the Khronos PBR Neutral curve (Apache-2.0) and retains its original MIT notice; vite.config.ts redirects its ./random.js import to src/core/random.ts.',
@@ -250,31 +261,48 @@ const RUNTIME_PACKAGES: readonly PackageSpec[] = [
         file: 'LICENSE.STP-GAMES-MIT',
         heading: { fr: 'Avis MIT d’origine conservé (LICENSE.STP-GAMES-MIT)', en: 'Retained original MIT notice (LICENSE.STP-GAMES-MIT)' },
       },
+      THIRD_PARTY,
     ],
   },
   {
-    dir: '@sentropic/sound',
+    name: '@sentropic/sound',
     role: {
       fr: 'Moteur audio et synthèse sonore (importé par src/audio/). Inclut Mulberry32 sous CC0-1.0 dans dist/random.js (importé par dist/synthesis.js).',
       en: 'Audio and synthesis engine (imported by src/audio/). Includes Mulberry32 under CC0-1.0 in dist/random.js (imported by dist/synthesis.js).',
     },
+    extras: [THIRD_PARTY],
   },
   {
-    dir: 'vite',
+    name: 'vite',
     role: {
-      fr: 'Outil de build dont l’assistant d’exécution (__vitePreload) est injecté dans les bundles pour les imports dynamiques.',
-      en: 'Build tool whose runtime preload helper (__vitePreload) is emitted in bundles for dynamic imports.',
+      fr: 'Outil qui fabrique le site. Il y ajoute son propre code de chargement (__vitePreload), couvert par la licence du cœur de Vite ci-dessous. La suite de son fichier LICENSE.md n’est pas reprise ici : elle donne les licences des bibliothèques incluses dans l’outil Vite lui-même, et non celle de ce code de chargement.',
+      en: 'Tool that builds the site. It adds its own loading code (__vitePreload), covered by the Vite core licence below. The rest of its LICENSE.md file is left out here: it gives the licences of the libraries bundled in the Vite tool itself, not the licence of this loading code.',
     },
-    splitBefore: '\n# Licenses of bundled dependencies',
-  },
-  {
-    dir: 'rolldown',
-    role: {
-      fr: 'Empaqueteur utilisé par Vite 8 ; mentionné au cas où un assistant d’exécution du bundler est émis dans les paquets produits.',
-      en: 'Bundler used by Vite 8; listed in case any bundler runtime helper is emitted in production chunks.',
+    firstPart: {
+      file: 'LICENSE.md',
+      before: '\n# Licenses of bundled dependencies',
+      heading: { fr: 'Licence du cœur de Vite (première partie de LICENSE.md)', en: 'Vite core licence (first part of LICENSE.md)' },
     },
   },
 ];
+
+/**
+ * The folder of a package as Node finds it from the folder that asks for it: the nearest `node_modules`, going up from its real place.
+ * By hand, because the `exports` of these packages hide their package.json. Throws when the package is not installed.
+ */
+async function packageFolder(name: string, from: string): Promise<string> {
+  const start = await realpath(from);
+  for (let directory = start; ; directory = dirname(directory)) {
+    const folder = join(directory, 'node_modules', name);
+    try {
+      await readFile(join(folder, 'package.json'));
+      return await realpath(folder);
+    } catch (error) {
+      if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    }
+    if (dirname(directory) === directory) throw new Error(`${name}: not installed for ${start}, so its licence cannot be read`);
+  }
+}
 
 async function readMaterials(root: string): Promise<BuiltMaterials> {
   const read = (rel: string) => readFile(join(root, rel), 'utf8');
@@ -282,18 +310,18 @@ async function readMaterials(root: string): Promise<BuiltMaterials> {
     await Promise.all(LICENCE_TEXT_FILES.map(async ([out, src]) => [out, await read(src)] as const)),
   );
   const packages: PackageNotice[] = await Promise.all(RUNTIME_PACKAGES.map(async (spec) => {
-    const base = join(root, 'node_modules', spec.dir);
+    const base = await packageFolder(spec.name, spec.from ? await packageFolder(spec.from, root) : root);
     const manifest = JSON.parse(await readFile(join(base, 'package.json'), 'utf8')) as { name: string; version: string; license: string };
-    const licenseName = spec.dir === 'vite' ? 'LICENSE.md' : 'LICENSE';
+    const licenseName = spec.firstPart?.file ?? 'LICENSE';
     let mainText = await readFile(join(base, licenseName), 'utf8');
-    if (spec.splitBefore) {
-      const cut = mainText.indexOf(spec.splitBefore);
-      if (cut <= 0) throw new Error(`Expected ${spec.splitBefore.trim()} in ${spec.dir}/${licenseName}`);
+    if (spec.firstPart) {
+      const cut = mainText.indexOf(spec.firstPart.before);
+      if (cut <= 0) throw new Error(`Expected ${spec.firstPart.before.trim()} in ${spec.name}/${licenseName}`);
       mainText = mainText.slice(0, cut);
     }
     const files: { heading: Record<Language, string>; text: string }[] = [
       {
-        heading: {
+        heading: spec.firstPart?.heading ?? {
           fr: `Texte exact (${manifest.name} ${manifest.version} · ${licenseName})`,
           en: `Exact licence text (${manifest.name} ${manifest.version} · ${licenseName})`,
         },
@@ -309,7 +337,7 @@ async function readMaterials(root: string): Promise<BuiltMaterials> {
     read('src/shell/fonts/caprasimo-LICENSE.txt'),
     read('src/shell/fonts/gabarito-LICENSE.txt'),
     read('docs/design/fonts/liberation-serif-LICENSE.txt'),
-    readFile(join(root, 'node_modules/@sentropic/sound/LICENSE.CC0-1.0'), 'utf8'),
+    readFile(join(await packageFolder('@sentropic/sound', root), 'LICENSE.CC0-1.0'), 'utf8'),
     read('public/music/CREDITS.md'),
   ]);
   return { texts, packages, caprasimo, gabarito, liberation, cc0, flipperCredits };
@@ -341,7 +369,7 @@ function renderHtml(language: Language, materials: BuiltMaterials): string {
     ['LICENSE-GAMES.txt', fr ? 'STP Games Free Play Licence 1.0 (anglais)' : 'STP Games Free Play Licence 1.0 (English)'],
     ['LICENSE-APACHE.txt', fr ? 'Apache License, Version 2.0 (LICENSE-APACHE)' : 'Apache License, Version 2.0 (LICENSE-APACHE)'],
     ['LICENSE-SOUNDS.txt', fr ? 'CC BY-NC 4.0 — effets sonores et musiques (LICENSE-SOUNDS)' : 'CC BY-NC 4.0 — sound effects and music (LICENSE-SOUNDS)'],
-    ['CC-BY-4.0.txt', fr ? 'CC BY 4.0 — enregistrements d’instruments et modèles 3D (CC-BY-4.0)' : 'CC BY 4.0 — instrument recordings and 3D models (CC-BY-4.0)'],
+    ['CC-BY-4.0.txt', fr ? 'CC BY 4.0 — texte juridique général, le même pour toutes les œuvres sous cette licence (CC-BY-4.0)' : 'CC BY 4.0 — general legal code, the same for every work under this licence (CC-BY-4.0)'],
     ['NOTICE.txt', fr ? 'Avis complets et mentions de tiers (NOTICE)' : 'Complete notices and third-party attributions (NOTICE)'],
     ['SPLIT.txt', fr ? 'Inventaire des fichiers par licence (SPLIT.md)' : 'File-by-file licence inventory (SPLIT.md)'],
     ['../music/CREDITS.md', fr ? 'Crédits des musiques et banques de sons du flipper (music/CREDITS.md)' : 'Pinball music and sound-bank credits (music/CREDITS.md)'],
@@ -389,16 +417,16 @@ function renderHtml(language: Language, materials: BuiltMaterials): string {
 
     <h2 id="${ids.notices}">${escapeHtml(fr ? '2. Composants et contenus tiers embarqués dans l’application web' : '2. Third-party components and assets shipped in the web build')}</h2>
     <p>${escapeHtml(fr
-      ? 'Les textes de licence ci-dessous sont recopiés tels quels depuis les paquets installés et les fichiers du dépôt, sans réécriture. Les éléments dont la provenance ou le texte juridique complet n’est pas présent dans le dépôt sont signalés explicitement.'
-      : 'The licence texts below are copied verbatim from the installed packages and repository files, never rewritten. Items whose provenance or full legal text is not present in the repository are stated explicitly.')}</p>
+      ? 'Les textes de licence ci-dessous sont recopiés tels quels depuis les paquets installés et les fichiers du dépôt, sans réécriture. Quand une partie seulement d’un fichier est reprise, son titre le dit. Les éléments dont la provenance ou le texte juridique complet n’est pas présent dans le dépôt sont signalés explicitement.'
+      : 'The licence texts below are copied verbatim from the installed packages and repository files, never rewritten. When only part of a file is copied, its heading says so. Items whose provenance or full legal text is not present in the repository are stated explicitly.')}</p>
 
     <h2 id="${ids.packages}">${escapeHtml(fr ? '2.1 Paquets d’exécution et assistants de build' : '2.1 Runtime packages and build helpers')}</h2>
 ${packageItems}
 
     <h2 id="${ids.fonts}">${escapeHtml(fr ? '2.2 Polices et contours de glyphes (SIL OFL 1.1)' : '2.2 Fonts and glyph outlines (SIL OFL 1.1)')}</h2>
     <p>${escapeHtml(fr
-      ? 'L’application embarque des sous-ensembles WOFF2 français/anglais de Caprasimo et Gabarito (chargés par index.html et src/shell/theme/games.css), des contours de glyphes extraits de Gabarito 700 (src/games/paires/letters.ts et src/patience/letters.ts) et des contours de rangs extraits de Liberation Serif Bold, rétrécis pour les cartes (src/patience/realFaces.ts). Les noms de polices de repli dans les feuilles CSS (Inter, Georgia, Noto Serif, Trebuchet MS, Noto Sans) désignent des polices système uniquement : aucun fichier de police correspondant n’est distribué.'
-      : 'The web build ships French/English WOFF2 subsets of Caprasimo and Gabarito (loaded by index.html and src/shell/theme/games.css), extracted glyph outlines from Gabarito 700 (src/games/paires/letters.ts and src/patience/letters.ts), and narrowed rank outlines from Liberation Serif Bold (src/patience/realFaces.ts). Fallback font names in CSS (Inter, Georgia, Noto Serif, Trebuchet MS, Noto Sans) are system fallback names only; no font files for them are shipped.')}</p>
+      ? 'L’application embarque des sous-ensembles WOFF2 français/anglais de Caprasimo et Gabarito (chargés par index.html et src/shell/theme/games.css), des contours de glyphes extraits de Gabarito 700 (src/games/paires/letters.ts et src/patience/letters.ts) et des contours de rangs extraits de Liberation Serif Bold, rétrécis pour les cartes (src/patience/realFaces.ts). Les noms de polices de repli dans les feuilles CSS (par exemple Inter, Georgia, Noto Serif, Trebuchet MS ou Noto Sans) désignent des polices système uniquement : aucun fichier de police correspondant n’est distribué.'
+      : 'The web build ships French/English WOFF2 subsets of Caprasimo and Gabarito (loaded by index.html and src/shell/theme/games.css), extracted glyph outlines from Gabarito 700 (src/games/paires/letters.ts and src/patience/letters.ts), and narrowed rank outlines from Liberation Serif Bold (src/patience/realFaces.ts). Fallback font names in CSS (such as Inter, Georgia, Noto Serif, Trebuchet MS and Noto Sans) are system fallback names only; no font files for them are shipped.')}</p>
     <h3>Caprasimo (<code>caprasimo-fr-en.woff2</code>, Version 1.001)</h3>
     <p><code>Copyright 2023 The Caprasimo Project Authors (https://github.com/docrepair-fonts/caprasimo-fonts).</code></p>
     ${detailBlock(fr ? 'Texte exact SIL OFL 1.1 — Caprasimo (caprasimo-LICENSE.txt)' : 'Exact SIL OFL 1.1 text — Caprasimo (caprasimo-LICENSE.txt)', materials.caprasimo)}
@@ -421,14 +449,14 @@ ${packageItems}
     <p>${escapeHtml(fr
       ? 'Générateur pseudo-aléatoire placé dans le domaine public sous CC0 1.0, utilisé dans src/core/random.ts, dans @sentropic/sound 0.1.2 (dist/random.js) et dans des copies locales au sein de jeux. Source : https://gist.github.com/tommyettinger/46a874533244883189143505d203312c'
       : 'Pseudo-random number generator dedicated under CC0 1.0, used in src/core/random.ts, in @sentropic/sound 0.1.2 (dist/random.js), and in local copies inside games. Source: https://gist.github.com/tommyettinger/46a874533244883189143505d203312c')}</p>
-    ${detailBlock(fr ? 'Texte exact CC0 1.0 Universal (@sentropic/sound/LICENSE.CC0-1.0)' : 'Exact CC0 1.0 Universal text (@sentropic/sound/LICENSE.CC0-1.0)', materials.cc0)}
+    ${detailBlock(fr ? 'Texte exact CC0 1.0 Universal (LICENSE.CC0-1.0, identique dans @sentropic/sound et @sentropic/scene)' : 'Exact CC0 1.0 Universal text (LICENSE.CC0-1.0, identical in @sentropic/sound and @sentropic/scene)', materials.cc0)}
 
     <h2 id="${ids.audio}">${escapeHtml(fr ? '2.4 Musiques, banques de sons et enregistrements d’instruments' : '2.4 Music, sound banks and instrument recordings')}</h2>
     <h3>${escapeHtml(fr ? 'Musiques du flipper (5 MP3 dans public/music/) — CC BY-NC 4.0 et banques CC0 1.0' : 'Flipper music (5 MP3s in public/music/) — CC BY-NC 4.0 with CC0 1.0 sample banks')}</h3>
     <p>${escapeHtml(fr
       ? 'Les cinq enregistrements originaux du flipper sont sous licence CC BY-NC 4.0 (LICENSE-SOUNDS), avec permission de jeu gratuit. Ils emploient 13 banques d’échantillons sous CC0 1.0 (Versilian Studios VSCO 2 CE et VCSL, Virtuosity Drums, Karoryfer Emily Guitar, Legato Vocal Tutorial, 272 Merry Orks, Ganjo, Cithara Barbarica, Body Percussion, FreePats Button Accordion HN, Spanish Classical Guitar, Electric Bass YR, World Percussion), détaillées dans music/CREDITS.md (les dépôts amont des banques ne sont pas vendus ni recopiés dans ce dépôt ; les crédits proviennent de public/music/CREDITS.md).'
       : 'The five original Flipper MP3 recordings are under CC BY-NC 4.0 (LICENSE-SOUNDS), with free-play permission. They use 13 CC0 1.0 sample banks (Versilian Studios VSCO 2 CE and VCSL, Virtuosity Drums, Karoryfer Emily Guitar, Legato Vocal Tutorial, 272 Merry Orks, Ganjo, Cithara Barbarica, Body Percussion, FreePats Button Accordion HN, Spanish Classical Guitar, Electric Bass YR, World Percussion), detailed in music/CREDITS.md (the upstream sample repositories are not vendored in this repository; credits rely on public/music/CREDITS.md).')}</p>
-    <p><a href="../music/CREDITS.md">${escapeHtml(fr ? 'Ouvrir music/CREDITS.md (hors ligne)' : 'Open music/CREDITS.md (offline)')}</a></p>
+    <p class="file-list"><a href="../music/CREDITS.md">${escapeHtml(fr ? 'Ouvrir music/CREDITS.md (hors ligne)' : 'Open music/CREDITS.md (offline)')}</a></p>
     ${detailBlock(fr ? 'Contenu exact de public/music/CREDITS.md' : 'Exact contents of public/music/CREDITS.md', materials.flipperCredits)}
     ${detailBlock(fr ? 'Texte exact CC BY-NC 4.0 (LICENSE-SOUNDS)' : 'Exact CC BY-NC 4.0 text (LICENSE-SOUNDS)', soundsText)}
 
@@ -447,7 +475,7 @@ ${packageItems}
         ? 'œuvres de Ludwig van Beethoven, Wolfgang Amadeus Mozart, Antonín Dvořák, Johannes Brahms, Christian Petzold et Robert Schumann (éditions historiques de 1894 ou antérieures, détaillées dans src/note-highway/PROVENANCE.md ; transcriptions et arrangements de la société sous CC BY-NC 4.0).'
         : 'works by Ludwig van Beethoven, Wolfgang Amadeus Mozart, Antonín Dvořák, Johannes Brahms, Christian Petzold and Robert Schumann (historical editions from 1894 or earlier, documented in src/note-highway/PROVENANCE.md; company transcriptions and guitar arrangements under CC BY-NC 4.0).')}</li>
     </ul>
-    ${detailBlock(fr ? 'Texte exact CC BY 4.0 (CC-BY-4.0.txt)' : 'Exact CC BY 4.0 text (CC-BY-4.0.txt)', ccByText)}
+    ${detailBlock(fr ? 'Texte juridique général CC BY 4.0 (CC-BY-4.0.txt)' : 'General CC BY 4.0 legal code (CC-BY-4.0.txt)', ccByText)}
 
     <h2 id="${ids.paris}">${escapeHtml(fr ? '2.5 Données géographiques — circuit de Paris' : '2.5 Geographic data — Paris circuit')}</h2>
     <p>${escapeHtml(fr
@@ -459,6 +487,9 @@ ${packageItems}
 
     <h2 id="${ids.models}">${escapeHtml(fr ? '2.6 Modèles 3D de voitures et voix synthétiques enregistrées' : '2.6 3D car models and recorded synthetic voices')}</h2>
     <h3>${escapeHtml(fr ? 'Sillage de minuit — prototypes (public/race-cars/v3/) — CC BY 4.0' : 'Midnight Wake — prototype cars (public/race-cars/v3/) — CC BY 4.0')}</h3>
+    <p>${escapeHtml(fr
+      ? 'Le texte juridique général CC BY 4.0, placé plus haut avec les enregistrements d’instruments, vaut aussi pour ces trois modèles. Il ne nomme aucune œuvre : les auteurs et les changements sont indiqués ici.'
+      : 'The general CC BY 4.0 legal code, given above with the instrument recordings, also applies to these three models. It names no work: the authors and the changes are given here.')}</p>
     <ul>
       <li><strong>Goblin</strong> — ${escapeHtml(fr
         ? '« Fictional supercar - V12 Goblin » par ollitei (modèle modifié, aussi à l’origine de l’illustration box-quai-sillage.webp et de src/games/quai-sillage/box.ts). Source : https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786'

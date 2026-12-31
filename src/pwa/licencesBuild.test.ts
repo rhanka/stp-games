@@ -1,12 +1,53 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { afterAll, describe, expect, it } from 'vitest';
 import { LICENCE_TEXT_FILES, licencePages } from './licences';
 import { buildLicenceAssets, publishLicences } from './licencesBuild';
 import { publish, start, type Files } from './testSite';
 
 const root = resolve(import.meta.dirname, '../..');
+/** The most that all of `licences/` may weigh, in compressed bytes: each file is stored at the first visit. */
+const LICENCES_LIMIT = 128_000;
+const made: string[] = [];
+afterAll(() => {
+  for (const directory of made) rmSync(directory, { recursive: true, force: true });
+});
+
+/** The texts that a browser shows in the blocks of a page, by their heading. As a browser does, without the first line break of `<pre>`. */
+const blocksOf = (html: string) => [...html.matchAll(/<summary>(.*?)<\/summary><pre>([^]*?)<\/pre>/g)].map(([, heading, text]) => ({
+  heading,
+  text: text.replace(/^\n/, '').replaceAll('&quot;', '"').replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&'),
+}));
+const installed = (path: string) => readFileSync(join(root, 'node_modules', path), 'utf8');
+
+/** Each licence file taken from a package, in the order of the page. */
+const PACKAGE_TEXTS = [
+  'preact/LICENSE', '@preact/signals/LICENSE', '@preact/signals-core/LICENSE',
+  '@sentropic/design-system-themes/LICENSE', '@sentropic/design-system-tokens/LICENSE',
+  '@sentropic/scene/LICENSE', '@sentropic/scene/LICENSE.STP-GAMES-MIT', '@sentropic/scene/LICENSE.THIRD-PARTY.md',
+  '@sentropic/sound/LICENSE', '@sentropic/sound/LICENSE.THIRD-PARTY.md',
+];
+
+/** A project with the files that the pages need, whose packages stand where `placeOf` says. */
+function project(placeOf: (name: string) => string) {
+  const directory = mkdtempSync(join(tmpdir(), 'stp-licences-'));
+  made.push(directory);
+  const copy = (from: string, to: string) => {
+    mkdirSync(dirname(join(directory, to)), { recursive: true });
+    cpSync(join(root, from), join(directory, to), { dereference: true });
+  };
+  for (const file of [...LICENCE_TEXT_FILES.map(([, source]) => source), 'src/shell/fonts/caprasimo-LICENSE.txt', 'src/shell/fonts/gabarito-LICENSE.txt', 'docs/design/fonts/liberation-serif-LICENSE.txt', 'public/music/CREDITS.md']) copy(file, file);
+  for (const path of [...PACKAGE_TEXTS, '@sentropic/sound/LICENSE.CC0-1.0', 'vite/LICENSE.md']) {
+    const [, name, file] = /^((?:@[^/]+\/)?[^/]+)\/(.+)$/.exec(path)!;
+    copy(`node_modules/${path}`, `${placeOf(name)}/${file}`);
+    copy(`node_modules/${name}/package.json`, `${placeOf(name)}/package.json`);
+  }
+  return directory;
+}
+const flat = (name: string) => `node_modules/${name}`;
 
 describe('buildLicenceAssets', () => {
   it('emits exact verbatim .txt copies and deterministic bilingual HTML pages', async () => {
@@ -70,8 +111,6 @@ describe('buildLicenceAssets', () => {
         'Copyright (c) 2026 stp-games contributors',
         'vite</code> 8.4.5',
         'Copyright (c) 2019-present, VoidZero Inc. and Vite contributors',
-        'rolldown</code> 1.5.1',
-        'Copyright (c) 2024-present VoidZero Inc. &amp; Contributors',
         // Fonts and glyph outlines (SIL OFL 1.1)
         'Copyright 2023 The Caprasimo Project Authors',
         'Copyright 2023 The Gabarito Project Authors',
@@ -102,6 +141,86 @@ describe('buildLicenceAssets', () => {
         expect(html, `${name}: ${expected}`).toContain(expected);
       }
     }
+  });
+
+  it('shows each package text exactly as its source, and says that Vite’s is the first part of a file', async () => {
+    const assets = await buildLicenceAssets(root);
+    const vite = installed('vite/LICENSE.md');
+    const cut = vite.indexOf('\n# Licenses of bundled dependencies');
+    expect(cut).toBeGreaterThan(0);
+    for (const [page, viteHeading, omitted] of [
+      [licencePages.fr, 'Licence du cœur de Vite (première partie de LICENSE.md)', 'La suite de son fichier LICENSE.md n’est pas reprise ici'],
+      [licencePages.en, 'Vite core licence (first part of LICENSE.md)', 'The rest of its LICENSE.md file is left out here'],
+    ] as const) {
+      const html = assets.get(page.file)!;
+      const blocks = blocksOf(html);
+      const start = blocks.findIndex(({ text }) => text === installed(PACKAGE_TEXTS[0]));
+      const shown = blocks.slice(start, start + PACKAGE_TEXTS.length);
+      for (const [index, path] of PACKAGE_TEXTS.entries()) expect(shown[index].text, path).toBe(installed(path));
+      expect(blocks[start + PACKAGE_TEXTS.length]).toEqual({ heading: viteHeading, text: vite.slice(0, cut) });
+      expect(html).toContain(omitted);
+      // The other texts of the page are whole files too.
+      for (const path of ['LICENSE', 'LICENSE-APACHE', 'LICENSE-SOUNDS', 'NOTICE', 'public/music/CREDITS.md', 'public/instrument-samples/headroom/LICENSE.txt', 'src/shell/fonts/caprasimo-LICENSE.txt', 'src/shell/fonts/gabarito-LICENSE.txt', 'docs/design/fonts/liberation-serif-LICENSE.txt']) {
+        expect(blocks.filter(({ text }) => text === readFileSync(join(root, path), 'utf8')), path).not.toEqual([]);
+      }
+      expect(blocks.filter(({ text }) => text === installed('@sentropic/sound/LICENSE.CC0-1.0'))).toHaveLength(1);
+    }
+    // The page gives this text once, for both packages.
+    expect(installed('@sentropic/scene/LICENSE.CC0-1.0')).toBe(installed('@sentropic/sound/LICENSE.CC0-1.0'));
+  });
+
+  it('finds a package where its real user has it, and stops when a licence is missing', async () => {
+    const expected = [...await buildLicenceAssets(root)];
+    expect([...await buildLicenceAssets(project(flat))]).toEqual(expected);
+
+    // Each one inside the package that asks for it, with another version at the top, which the site does not use.
+    const nested = project((name) => ({
+      '@preact/signals-core': 'node_modules/@preact/signals/node_modules/@preact/signals-core',
+      '@sentropic/design-system-tokens': 'node_modules/@sentropic/design-system-themes/node_modules/@sentropic/design-system-tokens',
+    })[name] ?? flat(name));
+    for (const name of ['@preact/signals-core', '@sentropic/design-system-tokens']) {
+      mkdirSync(join(nested, flat(name)), { recursive: true });
+      cpSync(join(root, 'package.json'), join(nested, flat(name), 'package.json'));
+      cpSync(join(root, 'NOTICE'), join(nested, flat(name), 'LICENSE'));
+    }
+    expect([...await buildLicenceAssets(nested)]).toEqual(expected);
+
+    for (const path of [...PACKAGE_TEXTS, 'vite/LICENSE.md']) {
+      const broken = project(flat);
+      rmSync(join(broken, 'node_modules', path));
+      await expect(buildLicenceAssets(broken), path).rejects.toThrow('ENOENT');
+    }
+    const without = project(flat);
+    rmSync(join(without, flat('@preact/signals-core')), { recursive: true });
+    await expect(buildLicenceAssets(without)).rejects.toThrow('@preact/signals-core: not installed');
+  });
+
+  it('gives every link of the pages a target of 44 px', async () => {
+    const assets = await buildLicenceAssets(root);
+    expect(assets.get('licences/licences.css')).toMatch(/\.nav a,\n\.toc a,\n\.file-list a \{[^}]*min-height: 44px;/);
+    for (const { file } of Object.values(licencePages)) {
+      const html = assets.get(file)!;
+      const tall = [...html.matchAll(/<(p|ul) class="(?:nav|toc|file-list)">[^]*?<\/\1>/g)].map(([block]) => block).join('');
+      expect(tall.match(/<a /g)!.length, file).toBe(html.match(/<a /g)!.length);
+    }
+  });
+
+  it('presents CC BY 4.0 as one general text, and the fallback fonts as examples', async () => {
+    const assets = await buildLicenceAssets(root);
+    const [fr, en] = [assets.get(licencePages.fr.file)!, assets.get(licencePages.en.file)!];
+    expect(fr).toContain('texte juridique général, le même pour toutes les œuvres sous cette licence');
+    expect(fr).toContain('vaut aussi pour ces trois modèles');
+    expect(fr).toContain('(par exemple Inter, Georgia,');
+    expect(en).toContain('general legal code, the same for every work under this licence');
+    expect(en).toContain('also applies to these three models');
+    expect(en).toContain('(such as Inter, Georgia,');
+  });
+
+  it('keeps small what the first visit downloads for these pages', async () => {
+    const sizes = [...await buildLicenceAssets(root)].map(([, text]) => gzipSync(text).length);
+    const total = sizes.reduce((sum, size) => sum + size, 0);
+    console.log('licences/*, compressed bytes:', total);
+    expect(total).toBeLessThanOrEqual(LICENCES_LIMIT);
   });
 
   it('emits every asset via the Vite plugin and caches them offline in the service worker', async () => {

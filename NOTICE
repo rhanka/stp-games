@@ -40,10 +40,6 @@ Vite 8.4.5 core, where its runtime helpers (such as the preload helper for
 dynamic imports) are included in a build
 Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
 
-Rolldown 1.5.1 (Vite 8's bundler), where any bundler runtime helper is
-included in a build
-Copyright (c) 2024-present VoidZero Inc. & Contributors
-
 The following MIT terms accompany the relevant copyright lines above,
 including in distributions of bundled JavaScript and CSS.
 
@@ -305,7 +301,7 @@ Build tools and earlier material
 For a distributed toolchain or helper copied into an artifact, retain the
 upstream notices for what ships. The locked development tools include
 TypeScript 7.1.2 and Playwright 1.66.1 (Apache-2.0), @types/node 22.20.8,
-Vite 8.4.5 and Vitest 5.1.2 (MIT).
+Vite 8.4.5, Rolldown 1.5.1 and Vitest 5.1.2 (MIT).
 Transitives include picocolors (ISC), source-map-js (BSD-3-Clause) and
 lightningcss (MPL-2.0). If distributing covered MPL code in executable form,
 make the corresponding covered source, including modifications, available
