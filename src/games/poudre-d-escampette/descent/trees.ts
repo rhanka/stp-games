@@ -1,71 +1,45 @@
 import { chance } from '../../../core/random';
+import { mix } from '../far3d';
 import { Sculptor } from '../sculptor';
-import { ground, type Tree } from './course';
+import { ground, treeHeight, type Feature } from './course';
 
-/** A bent trunk with staggered boughs. Snow forms a cap on the upper faces of each bough. */
-export function drawSpruce(o: Sculptor, { x, s, size, tone }: Tree, close: boolean) {
-  const height = 5.4 + tone * 1.65;
+/** Irregular, overlapping boughs with rounded caps and a dark skirt under the snow. */
+export function drawSpruce(o: Sculptor, tree: Feature, close: boolean) {
+  const { x, s, size, tone } = tree;
+  const height = treeHeight(tree) / size;
   const seed = Math.round(s * 413 + x * 7);
-  const bend = (tone - .41) * 1.42;
-  const wind = (chance(seed, 1, 31) - .34) * .72;
-  const trunk = (h: number) => [bend * h * h, wind * h * h] as const;
-  o.at(x, ground(x, s) - .18, -s, tone * 6.28, size);
-  o.paint(0x46443f, 'matte');
-  let previous = 0;
-  for (let j = 0; j <= 5; j++) {
-    const h = j / 5;
-    const [cx, cz] = trunk(h);
-    const row = o.vertices;
-    for (let i = 0; i < 6; i++) {
-      const angle = i / 6 * 2 * Math.PI;
-      const r = .13 * (1 - h) + .017;
-      const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
-      o.vertex(cx + r * dx, h * height, cz + r * dz, dx, 0, dz);
-    }
-    if (j) for (let i = 0; i < 6; i++) {
-      const n = (i + 1) % 6;
-      o.triangle(previous + i, row + i, row + n);
-      o.triangle(previous + i, row + n, previous + n);
-    }
-    previous = row;
-  }
-  const tiers = close ? 8 : 5;
-  const sections = close ? [[0.04, .40, .06], [.51, 1, -.37], [.82, .56, -.86], [1.07, .02, -1]]
-    : [[.06, .41, .06], [.57, 1, -.46], [1.06, .02, -1]];
-  const facets = close ? 5 : 4;
+  const bend = (tone - .38) * 1.9;
+  o.at(x, ground(x, s) - .11, -s, tone * 6.28, size);
+  o.paint(0x4c4942).ring(.19, 0, .105, height * .51, 5);
+  const tiers = close ? 8 : 6;
+  const spokes = close ? 12 : 8;
+  const rings = [[.08, .005, 1], [.42, .46, .63], [.76, .63, .34], [1, .05, -0.02], [.60, -.14, -.13]];
   for (let tier = 0; tier < tiers; tier++) {
-    const level = .16 + tier * .82 / tiers + .023 * chance(seed, tier, 17);
-    const [cx, cz] = trunk(level);
-    const branches = close ? (tier < 5 ? 5 : 4) : 3;
-    for (let k = 0; k < branches; k++) {
-      const uneven = chance(seed + tier, k, 101);
-      const angle = 2 * Math.PI * k / branches + tier * 1.04 + uneven * .39;
-      const reach = (1 - level) ** 1.16 * (1.35 + uneven * .81);
-      const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
-      const y = level * height + .16 * (uneven - .5);
-      const width = reach * (.33 + .11 * uneven);
-      const droop = reach * (.26 + .26 * chance(seed, k + 7 * tier, 41));
-      const low = uneven > .52 ? 0x254656 : 0x193a4b;
-      const snow = uneven > .48 ? 0xe8f1f9 : 0xcadbea;
-      const root = o.vertices;
-      for (const [along, spread, drop] of sections) {
-        for (let i = 0; i < facets; i++) {
-          const a = (i + .20) * Math.PI * 2 / facets;
-          const side = Math.cos(a);
-          const up = Math.sin(a);
-          const radial = width * spread * side;
-          o.paint(up > (close ? .65 : .25) ? snow : low, 'matte');
-          o.vertex(cx + reach * along * dx - radial * dz,
-            y + drop * droop + up * spread * reach * .22, cz + reach * along * dz + radial * dx,
-            -.22 * dx - side * dz, up, -.22 * dz + side * dx);
-        }
+    const level = .11 + tier * .77 / tiers + .045 * (chance(seed, tier, 83) - .5);
+    const crown = (1 - level) ** .91 * (1.68 + tone * .56);
+    const y = height * level;
+    const uplift = height * (tier === tiers - 1 ? .25 : .15);
+    const snow = mix(0xc4d9ed, 0xf9f9f1, chance(seed, tier, 3));
+    const foliage = mix(0x16382f, 0x2c564a, tone);
+    const first = o.vertices;
+    for (const [spread, cap, lift] of rings) {
+      for (let i = 0; i < spokes; i++) {
+        const a = i / spokes * 2 * Math.PI + tier * .79;
+        const [dx, dz] = [Math.cos(a), Math.sin(a)];
+        const lobe = (i % 2 ? .67 : 1.13) + .47 * chance(seed + tier, i, 17);
+        const width = spread * crown * lobe;
+        const rim = cap === .05;
+        o.paint(cap < 0 ? foliage : rim ? mix(foliage, snow, .08 + (i % 2) * .43) : snow);
+        o.vertex(bend * level ** 2 + dx * width + bend * lift * .25,
+          y + uplift * lift + cap * crown * .20 - width * .17 + .40 * (lobe - 1) + dx * .12 * width,
+          dz * width, dx * spread, cap < 0 ? -.82 : rim ? .16 : .76, dz * spread);
       }
-      for (let row = 0; row < sections.length - 1; row++) for (let i = 0; i < facets; i++) {
-        const a = root + row * facets + i;
-        const b = root + row * facets + (i + 1) % facets;
-        o.triangle(a, b + facets, b);
-        o.triangle(a, a + facets, b + facets);
-      }
+    }
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < spokes; i++) {
+      const a = first + j * spokes + i;
+      const b = first + j * spokes + (i + 1) % spokes;
+      o.triangle(a, b, b + spokes);
+      o.triangle(a, b + spokes, a + spokes);
     }
   }
 }

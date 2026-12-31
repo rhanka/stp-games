@@ -6,7 +6,7 @@ import type { Renderer3D } from '../../../gl3d/types';
 import { mix } from '../far3d';
 import { Sculptor } from '../sculptor';
 import { drawSpruce } from './trees';
-import { centre, ground, HALF_WIDTH, LENGTH, LIPS, STRIP, treesAt } from './course';
+import { centre, ground, LENGTH, LIPS, STRIP, featuresAt, treesAt, treeHeight } from './course';
 
 const COLUMNS = [-110, -82, -63, -49, -38, -30, -26,
   ...Array.from({ length: 65 }, (_, i) => i * .75 - 24), 26, 30, 38, 49, 63, 82, 110];
@@ -23,29 +23,26 @@ function cover(across: number, s: number) {
   return [powder * (1 - ice) * (1 - crust), ice, crust];
 }
 
-const gate = (o: Sculptor, s: number, across: number, color: number) => {
-  const x = centre(s) + across;
-  o.at(x, ground(x, s), -s, 0.42 * Math.sin(s), 1);
-  o.paint(0x374d61).ring(.038, .02, .027, 1.05, 6, 0, 0.021);
-  o.paint(color).ring(.028, 1.05, .032, 1.64, 6, 0, 0.021);
-  o.paint(0xfff2e3).ring(.033, 1.64, .022, 1.73, 6, 0, 0.021);
+const pole = (o: Sculptor, x: number, s: number, size: number, color: number) => {
+  o.at(x, ground(x, s), -s, 0.42 * Math.sin(s), size);
+  o.paint(0x605647).ring(.044, 0, .031, 1.07, 5);
+  o.paint(color).ring(.036, 1.07, .029, 1.59, 5);
+  o.paint(0xfff2de).ring(.03, 1.59, .022, 1.69, 5);
 };
 
-// Rope along the outside of the marked course. Each span follows the shoulder and sags between posts.
-function fence(o: Sculptor, s: number, side: number) {
-  const offset = side * (HALF_WIDTH + .8);
-  gate(o, s, offset, 0xeea283);
+// Rope along the shoulder, sagging between bamboo posts.
+function fence(o: Sculptor, s: number, offset: number) {
   const position = (t: number) => {
     const at = s + t * 8;
     const x = centre(at) + offset;
     return [x, ground(x, at) + .93 - .23 * Math.sin(t * Math.PI), -at] as const;
   };
-  for (let i = 0; i < 4; i++) {
-    const [ax, ay, az] = position(i / 4);
-    const [bx, by, bz] = position((i + 1) / 4);
+  for (let i = 0; i < 3; i++) {
+    const [ax, ay, az] = position(i / 3);
+    const [bx, by, bz] = position((i + 1) / 3);
     const span = Math.hypot(bx - ax, bz - az);
     o.at((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, Math.atan2(bx - ax, bz - az));
-    o.paint(0x9b7463).box(0, 0, 0, .032, .031, Math.hypot(span, by - ay) + .005, Math.atan2(by - ay, span));
+    o.paint(0x9b7463).box(0, 0, 0, .041, .039, Math.hypot(span, by - ay) + .005, Math.atan2(by - ay, span));
   }
 }
 
@@ -54,16 +51,24 @@ function build(k: number, close: boolean): Model {
   const s0 = k * STRIP;
   const end = s0 + STRIP;
   // Keep an exact row at each lip even when it falls between the regular samples.
-  const spans = close ? 48 : 16;
+  const spans = close ? 42 : 12;
   const rows = [...Array.from({ length: spans + 1 }, (_, i) => s0 + i * STRIP / spans),
     ...LIPS.filter((s) => s > s0 && s < end).flatMap((s) => [s - 0.3, s + 0.3])].sort((a, b) => a - b);
   const width = COLUMNS.length;
   const fields = new Uint16Array(rows.length * width * 5);
   const trees = [...treesAt(k - 1), ...treesAt(k), ...treesAt(k + 1)];
-  const shadows = trees.map(tree => ({ ...tree, dx: -5.8 * tree.size, ds: -3.6 * tree.size }));
+  const shadows = trees.map(tree => {
+    const height = treeHeight(tree);
+    const y = ground(tree.x, tree.s);
+    let length = height / .4;
+    for (let i = 0; i < 3; i++) {
+      length = (y + height - ground(tree.x - .76 * length, tree.s - .48 * length)) / .4;
+    }
+    return { ...tree, dx: -.76 * length, ds: -.48 * length };
+  });
   rows.forEach((s, j) => {
     const c = centre(s);
-    const nearby = shadows.filter(tree => Math.abs(tree.s - s) < 12 * tree.size);
+    const nearby = shadows.filter(tree => s <= tree.s + 2 && s >= tree.s + tree.ds - 2);
     COLUMNS.forEach((u, i) => {
       const x = c + u;
       const nx = (ground(x - 0.4, s) - ground(x + 0.4, s)) / 0.8;
@@ -75,11 +80,13 @@ function build(k: number, close: boolean): Model {
       let shade = 0;
       for (const tree of nearby) {
         const [dx, ds] = [x - tree.x, s - tree.s];
-        if (Math.abs(dx) > 9 * tree.size) continue;
+        if (dx > 2 || dx < tree.dx - 2) continue;
         const t = clamp((dx * tree.dx + ds * tree.ds) / (tree.dx ** 2 + tree.ds ** 2), 0, 1);
-        const radius = (1.55 - t * .68) * tree.size;
+        const crown = clamp((1 - t) * 1.33, 0, 1) * clamp((t - .04) * 9, 0, 1);
+        const bough = .89 + .11 * Math.cos(t * 43 + tree.tone);
+        const radius = (.27 + 1.95 * crown * bough) * tree.size;
         const d = Math.hypot(dx - t * tree.dx, ds - t * tree.ds) / radius;
-        shade = Math.max(shade, .65 * (1 - t * .52) * (1 - clamp(d, 0, 1) ** 2) ** 1.5);
+        shade = Math.max(shade, .86 * (1 - t * .26) * (smooth(3.4 - d * 8 + 1.1)));
       }
       if (!rock) fields.set([half(powder), half(ice), half(crust), half(2), half(shade)], tag);
       o.paint(rock ? mix(0x7286a2, 0xadb9c9, 0.43 + 0.43 * wave)
@@ -93,18 +100,26 @@ function build(k: number, close: boolean): Model {
     });
   });
 
-  for (const tree of treesAt(k)) drawSpruce(o, tree, close && Math.abs(tree.x - centre(tree.s)) < 35);
-  for (let s = Math.ceil(s0 / 13) * 13; s < end && s < LENGTH - 12; s += 13) {
-    if (s < 9 || LIPS.some(lip => Math.abs(lip - s) < 13)) continue;
-    const side = s % 2 ? 1 : -1;
-    const across = side * (3.15 + 1.54 * (1 + Math.sin(s / 24)));
-    gate(o, s, across, side < 0 ? 0xf5a89c : 0x8ed6cf);
-  }
-  for (let s = Math.ceil(s0 / 8) * 8; s < end && s < LENGTH - 20; s += 8) {
-    if (s > 12 && s % 96 < 40 && !LIPS.some(lip => Math.abs(lip - s) < 22)) fence(o, s, s % 192 < 96 ? 1 : -1);
-  }
-  for (const lip of LIPS) if (lip >= s0 && lip < end) {
-    for (const side of [-1, 1]) gate(o, lip, side * 6.5, 0xffa73e);
+  for (const feature of featuresAt(k)) {
+    const { x, s, size, tone, kind } = feature;
+    if (kind === 'tree') {
+      drawSpruce(o, feature, close && Math.abs(x - centre(s)) < 16);
+    } else if (kind === 'rock') {
+      o.at(x, ground(x, s) - .13, -s, s, size);
+      o.paint(0x536884).ring(.62, 0, .83, .28, 7, .27);
+      o.paint(0x8192a5).ring(.83, .28, .62, .53, 7, .27);
+      o.paint(0xe1ebf4).ring(.62, .53, 0, .67, 7, .27);
+    } else {
+      const color = tone === 2 ? 0xffb947 : tone ? 0xef8d77 : 0x78c0c3;
+      pole(o, x, s, size, kind === 'fence' ? 0xe5bd84 : color);
+      if (kind === 'fence' && tone) fence(o, s, x - centre(s));
+      if (kind === 'gate') {
+        const side = Math.sign(x - centre(s));
+        o.at(x, ground(x, s), -s, .14 * side);
+        o.paint(color).box(side * .25, 1.34, 0, .51, .43, .042, 0, side * -.09);
+        o.paint(0xfff4df).box(side * .31, 1.34, 0, .075, .41, .049);
+      }
+    }
   }
   if (LENGTH >= s0 && LENGTH < end) {
     for (const side of [-1, 1]) {

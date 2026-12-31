@@ -29,7 +29,8 @@ export function ground(x: number, s: number): number {
     + 0.24 * transition(s, 1170) + 0.10 * transition(s, 1600) + 0.19 * transition(s, LENGTH);
   const across = x - centre(s);
   // Valley walls, wind rolls with a metre-scale wavelength, and shallow snow ribs.
-  y += 0.0045 * across ** 2 + 0.33 * Math.sin(s / 17 + x / 7)
+  y += 0.0045 * across ** 2 + 0.49 * Math.sin(s / 14 + x / 8)
+    + clamp((Math.abs(across) - 4) / 13, 0, 1) ** 2 * (0.95 + 0.71 * Math.sin(s / 19 + across * .22))
     + 0.072 * Math.sin(x * 1.08 + s * 0.42) * Math.sin(s * 0.69);
   for (const lip of LIPS) {
     const d = s - lip;
@@ -40,19 +41,63 @@ export function ground(x: number, s: number): number {
   return y;
 }
 
-export interface Tree { x: number; s: number; size: number; tone: number }
+export interface Feature {
+  kind: 'tree' | 'pole' | 'rock' | 'fence' | 'gate';
+  x: number;
+  s: number;
+  size: number;
+  tone: number;
+}
 
 export const STRIP = 32;
-const strips: readonly Tree[][] = Array.from({ length: Math.ceil(LENGTH / STRIP) + 8 }, (_, index) => {
+const clear = (s: number, distance: number) => LIPS.every(lip => Math.abs(s - lip) > distance);
+
+const strips = Array.from({ length: Math.ceil(LENGTH / STRIP) + 8 }, (_, index) => {
   const k = index - 4;
-  const dense = k * STRIP > 650 && k * STRIP < 1010 || k * STRIP > 1350;
-  return Array.from({ length: dense ? 18 : 11 }, (_, i) => {
-    const s = (k + chance(k, i, 19)) * STRIP;
-    const side = i % 2 ? -1 : 1;
-    const inside = dense && i < 4 && !LIPS.some((lip) => Math.abs(s - lip) < 35) && Math.abs(s - LENGTH) > 28;
-    const x = centre(s) + side * (inside ? 8 + 10 * chance(k, i, 36) : 20 + 49 * chance(k, i, 31) ** 1.65);
-    return { x, s, size: 0.54 + chance(k, i, 22) * 0.75, tone: chance(k, i, 25) };
-  });
+  const origin = k * STRIP;
+  const steep = origin >= 320 && origin < 1184;
+  const features: Feature[] = [];
+  const put = (kind: Feature['kind'], s: number, across: number, size: number, tone: number) => {
+    features.push({ kind, s, x: centre(s) + across, size, tone });
+  };
+  for (const side of [-1, 1]) {
+    const grove = origin + 5 + 18 * chance(k, side, 19);
+    for (let i = 0; i < (steep ? 7 : 4); i++) {
+      const s = clamp(grove + 19 * (chance(k, i, side * 11) - .5), origin, origin + STRIP - .01);
+      const close = i < (steep ? 2 : 1) && clear(s, 23) && s > 15 && s < LENGTH - 26;
+      const width = close ? 5.25 + 2 * chance(k, i, side * 19) : 11 + 32 * chance(k, i, side * 31) ** 1.5;
+      put('tree', s, side * width, .56 + .58 * chance(k, i, side * 27), chance(k, i, side * 25));
+    }
+  }
+  if (origin >= 0 && origin < LENGTH - 20) {
+    const side = k % 2 ? 1 : -1;
+    const s = origin + 15;
+    if (clear(s, 12)) {
+      put('pole', s, side * 3.25, 1, k % 2);
+      if (steep) put('pole', s + 13, -side * 3.55, .9, 1 - k % 2);
+      if (k % 3 === 1) put('rock', s + 7, -side * 8.1, .7 + chance(k, 2, 13) * .6, 0);
+      if (k % 5 === 2) for (const across of [-4.55, 4.55]) put('gate', s, across, 1, Number(across > 0));
+    }
+    if (k % 4 === 2 && clear(origin + 16, 25)) {
+      for (let offset = 1; offset <= 25; offset += 8) put('fence', origin + offset, side * 6.05, 1, Number(offset < 25));
+    }
+  }
+  for (const lip of LIPS) if (lip >= origin && lip < origin + STRIP) {
+    for (const side of [-1, 1]) put('gate', lip, side * 6.5, 1, 2);
+  }
+  return features;
 });
 
-export const treesAt = (strip: number): readonly Tree[] => strips[strip + 4] ?? [];
+export const featuresAt = (strip: number): readonly Feature[] => strips[strip + 4] ?? [];
+export const treesAt = (strip: number): readonly Feature[] => featuresAt(strip).filter(feature => feature.kind === 'tree');
+
+export function contactRadius(feature: Feature): number {
+  switch (feature.kind) {
+    case 'tree': return feature.size * .62;
+    case 'rock': return feature.size * .79;
+    case 'gate': return .25;
+    default: return .11;
+  }
+}
+
+export const treeHeight = (tree: Feature) => (5.15 + tree.tone * 1.9) * tree.size;

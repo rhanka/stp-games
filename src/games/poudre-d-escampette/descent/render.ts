@@ -5,7 +5,7 @@ import { type Quality, pixelRatioFor } from '../../../gl3d/quality';
 
 export class DescentRenderer extends SteppedRenderer {
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
-    super(gl, init, undefined, [
+    super(gl, { ...init, level: init.level === 'low' ? 'low' : 'medium', name: 'poudre-d-escampette/combe' }, undefined, [
       { level: 'medium', ratio: 1, cost: 1 },
       { level: 'medium', ratio: 0.84, cost: 0.72 },
       { level: 'low', ratio: 0.95, cost: 0.58 },
@@ -51,8 +51,8 @@ export class DescentRenderer extends SteppedRenderer {
     return;
   }
   if (page == 4.0) {
-    float alpha = .38 * (1.0 - smoothstep(.09, 1.0, length(vUV.xy)));
-    res = vec4(vec3(.26,.38,.55) * alpha, alpha);
+    float alpha = .48 * (1.0 - smoothstep(.28, 1.0, length(vUV.xy)));
+    res = vec4(vec3(.21,.34,.53) * alpha, alpha);
     return;
   }`);
     if (vertex.includes('out vec3 vUV;')) {

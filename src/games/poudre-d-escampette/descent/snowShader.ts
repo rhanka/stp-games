@@ -14,11 +14,11 @@ const snow = `
 
     float furrow = 6.283185 * (p.x * 8.5 + wind.g * .65 + p.y * .13);
     float cord = (1.0 - smoothstep(0.35, 3.1, fwidth(furrow))) * groom;
-    float ripple = p.x * 1.7 + p.y * 0.91 + 6.4 * wind.r;
+    float ripple = p.x * 1.23 + p.y * 2.61 + 4.8 * wind.r;
     float plate = smoothstep(0.39, 0.57, drift.b + wind.b * 0.14) * crust;
     vec2 bump = (wind.gb - 0.5) * vec2(.34, .26)
       + (drift.gr - .5) * vec2(.31, .23)
-      + cos(ripple) * vec2(.074, .041)
+      + cos(ripple) * vec2(.104, .079)
       + (crystal.rg - 0.5) * (.18 + plate * .31) * nearDetail;
     bump.x += cos(furrow) * cord * .26;
     vec3 normal = normalize(n + vec3(bump.x, 0.0, bump.y) * (1.0 - ice * 0.89));
@@ -39,7 +39,7 @@ const snow = `
     vec3 litSnow = surface * (ambient + keyColor * side * .68)
       + reflection * mix(vec3(.13, .26, .37), vec3(.40, .52, .66), smoothstep(.25, .80, wind.b))
       + glint * vec3(.75, .86, .96);
-    litSnow *= mix(vec3(1.0), vec3(.53, .67, .85), vSpruceShadow);
+    litSnow *= mix(vec3(1.0), vec3(.40, .57, .77), vSpruceShadow);
     vec3 fogged = mix(litSnow, vec3(.45, .58, .71), min(.74, 1.0 - exp(-max(vDp - 37.0, 0.0) * .006)));
     res = vec4(dev(fogged), 1.0);
     return;

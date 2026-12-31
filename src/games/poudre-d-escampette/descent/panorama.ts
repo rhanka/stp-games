@@ -11,8 +11,8 @@ const peaks = () => buildFar('morning');
 
 /** Maps the studio's 160° × 80° equirectangular camera to a curved band. */
 function band(atlas: ImageBitmap, radius: number, rise: number): Model {
-  const columns = 40;
-  const rows = 20;
+  const columns = 30;
+  const rows = 16;
   const vertices = new Float32Array((columns + 1) * (rows + 1) * MODEL_FLOATS);
   const packed = new Uint16Array(vertices.buffer);
   const bytes = new Uint8Array(vertices.buffer);
@@ -54,8 +54,11 @@ async function image(url: string) {
 export function createPanorama() {
   let far: Model | undefined;
   let near: Model | undefined;
+  let started = false;
   return {
     start() {
+      if (started) return;
+      started = true;
       void image(ridges).then(atlas => { far = band(atlas, 960, 1.25); }, () => {});
       void image(foothills).then(atlas => { near = band(atlas, 154, 1.24); }, () => {});
     },

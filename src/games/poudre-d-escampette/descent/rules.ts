@@ -1,5 +1,5 @@
 import { clamp } from '../maths';
-import { centre, ground, HALF_WIDTH, LENGTH, LIPS, snow, STRIP, treesAt } from './course';
+import { centre, ground, HALF_WIDTH, LENGTH, LIPS, snow, STRIP, featuresAt, contactRadius, treeHeight } from './course';
 
 export const DT = 1 / 60;
 const G = 9.81;
@@ -154,7 +154,7 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
         r.event = 'jump';
       }
     }
-    if (!r.fall && collision(r)) tumble(r);
+    if (!r.fall && collision(previous, r)) tumble(r);
   }
 
   if (r.s >= LENGTH) {
@@ -165,13 +165,29 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
   return r;
 }
 
-function collision(r: Readonly<Ride>): boolean {
+function collision(from: Readonly<Ride>, r: Readonly<Ride>): boolean {
   if (Math.abs(r.x - centre(r.s)) > HALF_WIDTH) return true;
   const strip = Math.floor(r.s / STRIP);
+  const dx = r.x - from.x;
+  const ds = r.s - from.s;
+  const span = dx * dx + ds * ds || 1;
   for (let k = strip - 1; k <= strip + 1; k++) {
-    for (const tree of treesAt(k)) {
-      if (Math.abs(tree.s - r.s) > 0.8 || r.y > ground(tree.x, tree.s) + tree.size * 3.8) continue;
-      if (Math.hypot(tree.x - r.x, tree.s - r.s) < 0.36 + 0.4 * tree.size) return true;
+    for (const feature of featuresAt(k)) {
+      if (Math.abs(feature.s - r.s) > 9) continue;
+      const t = clamp(((feature.x - from.x) * dx + (feature.s - from.s) * ds) / span, 0, 1);
+      const radius = contactRadius(feature) + .19;
+      if ((feature.x - from.x - dx * t) ** 2 + (feature.s - from.s - ds * t) ** 2 < radius ** 2) {
+        const height = feature.kind === 'tree' ? treeHeight(feature) : feature.kind === 'rock' ? feature.size * .46 : 1.65;
+        if (from.y + (r.y - from.y) * t < ground(feature.x, feature.s) + height) return true;
+      }
+      if (feature.kind !== 'fence' || !feature.tone || !ds || r.s < feature.s || from.s > feature.s + 8) continue;
+      const across = feature.x - centre(feature.s);
+      const before = from.x - centre(from.s) - across;
+      const after = r.x - centre(r.s) - across;
+      if (before * after > 0 || before === after) continue;
+      const cross = before / (before - after);
+      const s = from.s + ds * cross;
+      if (s >= feature.s && s <= feature.s + 8 && from.y + (r.y - from.y) * cross < ground(centre(s) + across, s) + 1.03) return true;
     }
   }
   return false;
