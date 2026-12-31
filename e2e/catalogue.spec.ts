@@ -142,7 +142,7 @@ test.describe('catalogue on a phone', () => {
     }
   });
 
-  test('puts the games of an age first in one touch, hides none, and comes back to all of them in one touch', async ({ page }) => {
+  test('puts the games of an age first in one touch, takes off only what is not for it, and comes back to all of them in one touch', async ({ page }) => {
     // By its source, not by what the page shows: a row that is lost must fail here.
     test.skip(!existsSync('src/shell/catalogue/AgeChoice.tsx'), 'this version has no ages');
     await page.goto('./');
@@ -151,12 +151,16 @@ test.describe('catalogue on a phone', () => {
     const shelf = page.getByRole('region', { name: 'De 3 à 6 ans', exact: true });
     await allBoxes(page);
     const all = await cards.count();
+    const pinball = page.locator('a.card[href$="#/jeu/flipper"]');
+    const off = await pinball.count();
+    expect(off).toBeGreaterThan(0);
     for (const box of await page.locator('.g-age .g-choice').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await age('3-6, de 3 à 6 ans').tap();
     const fit = await shelf.locator('a.card').count();
     expect(fit).toBeGreaterThan(5);
     await expect(page.getByRole('region').first()).toHaveAccessibleName('De 3 à 6 ans');
-    await expect(cards).toHaveCount(all + fit);
+    await expect(cards).toHaveCount(all + fit - off);
+    await expect(pinball).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: `De 3 à 6 ans : ${fit} jeux.` })).toHaveCount(1);
     const firstAgeBadge = shelf.locator('a.card').first().locator('.g-badge:not(.g-new)').first();
     await expect(firstAgeBadge).toHaveText(/^3(?:\+|-(?:6|10|14))$/);

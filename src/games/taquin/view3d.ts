@@ -19,6 +19,7 @@ const LOOK_DARK: SceneLook = { mood: EVENING, whole: true, background: hex(0x2b1
 const TILE_W = 0.92;
 const TILE_NAMES = Array.from({ length: 25 }, (_, i) => `tile-${i}`);
 const pt: [number, number] = [0, 0];
+let shadowTick = 0;
 
 /** Pre-warms 3D meshes for the active picture and board size outside the frame loop. */
 export function warmMeshes(pic: PicId, n: number): void {
@@ -26,10 +27,34 @@ export function warmMeshes(pic: PicId, n: number): void {
   for (let v = 1; v < n * n; v++) for (const sh of art[v]) if (!sh.rect) ensureMesh(sh, TILE_W);
 }
 
+export function createDraw3d() {
+  const day = { ...LOOK_DAY, shadows: 0 }, night = { ...LOOK_DARK, shadows: 0 };
+  const cast: number[] = [];
+  return (r3: Renderer3D, camera: StageCamera, s: ViewState) => {
+    const art = tileArt(s.pic, s.n), anim = r3.reducedMotion ? null : s.anim;
+    if (s.mode === 'image') {
+      // Compare the actual positions, including intermediate frames of a slide.
+      let moved = false;
+      for (let i = 0; i < s.board.length; i++) {
+        const v = s.board[i];
+        if (!v || !art[v].length) continue;
+        tilePos(i, s.n, v, anim, pt);
+        const x = pt[0] + 0.5 - s.n / 2, z = pt[1] + 0.5 - s.n / 2;
+        if (cast[2 * v] === x && cast[2 * v + 1] === z) continue;
+        cast[2 * v] = x;
+        cast[2 * v + 1] = z;
+        moved = true;
+      }
+      if (moved) day.shadows = night.shadows = ++shadowTick;
+    }
+    draw3d(r3, camera, s, r3.theme.dark ? night : day, art, anim);
+  };
+}
+
 // Draw calls per frame (1 view, upright & wide): tray (1) + tile bodies (1) + shadows (1) + faces (n²-1 in image mode) => nombres: 3, 3x3: 11, 4x4: 18, 5x5: 27.
-export function draw3d(r3: Renderer3D, camera: StageCamera, s: ViewState): void {
+function draw3d(r3: Renderer3D, camera: StageCamera, s: ViewState, look: SceneLook, art: ReturnType<typeof tileArt>, p: ViewState['anim']): void {
   const dark = r3.theme.dark, n = s.n, half = n / 2 + TRAY_PAD, span = half * 2, rail = TRAY_PAD;
-  r3.begin(camera, dark ? LOOK_DARK : LOOK_DAY);
+  r3.begin(camera, look);
 
   // Bake the fixed table, well and four rails into one still model (1 draw call, cached shadows).
   r3.still('tray', bake, (sc) => {
@@ -44,7 +69,6 @@ export function draw3d(r3: Renderer3D, camera: StageCamera, s: ViewState): void 
     sc.box(half - rail / 2, 0.1, 0, rail, 0.24, span - 2 * rail, dark ? RAIL_DARK : RAIL_DAY, 0.03);
   }, `${n}:${dark ? 1 : 0}`);
 
-  const art = tileArt(s.pic, n), p = s.anim && !r3.reducedMotion ? s.anim : null;
   const tileCol = dark ? WOOD_TILE_DARK : WOOD_TILE_DAY;
 
   // All tile bodies in one roundedBox batch.

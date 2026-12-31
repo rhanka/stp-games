@@ -1,6 +1,8 @@
 # Midnight Wake asset sources
 
-The imported cars are adaptations distributed under [Creative Commons Attribution 4.0 International](../../../public/race-cars/v3/CC-BY-4.0.txt).
+The Goblin, Selva and Vacum GT adaptations retain their upstream [CC BY 4.0 terms](../../../public/race-cars/v3/CC-BY-4.0.txt).
+
+Les adaptations de Goblin, Selva et Vacum GT conservent leurs conditions d’origine [CC BY 4.0](../../../public/race-cars/v3/CC-BY-4.0.txt).
 
 ## Prototype class
 
@@ -11,6 +13,8 @@ The linked Sketchfab uploads identify the original works and authors. The input 
 | Goblin | [Fictional supercar - V12 Goblin](https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786) by [ollitei](https://sketchfab.com/ollitei) | [Objaverse GLB](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-112/0a20e49ad5774d778567cb5c3f345786.glb) |
 | Selva | [Selva Hypercar concept by Max Hordin 2019](https://sketchfab.com/3d-models/selva-hypercar-concept-by-max-hordin-2019-e426a6e57b364b3fa6c29775c72cac05) by [Max Hordin](https://sketchfab.com/maxhordin) | [Objaverse GLB](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-147/e426a6e57b364b3fa6c29775c72cac05.glb) |
 | Vacum GT | [vacum gt](https://sketchfab.com/3d-models/vacum-gt-2b4231d8c4bf405893e3f7385e69e9be) by [MZdesignart](https://sketchfab.com/MZdesignart) | [Objaverse GLB](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-053/2b4231d8c4bf405893e3f7385e69e9be.glb) |
+
+The catalogue cover and its flat fallback depict the adapted Goblin in a new game-engine render and a tracing of that render, respectively. The model credit and CC BY 4.0 link are also available in the garage’s model credits.
 
 ### Changes made for the game
 
@@ -28,13 +32,17 @@ vacum-gt   f3f57a8ed45516a5f73edfd9eee9417b3280bc44e3aa737eaf42609802bf5286
 
 ## Road class
 
+Vinish.dev declares CC BY 4.0 for the source models of Ternik, Orvane, Cadrin GT, Sorell and Ioneve. Source not verified. The five adaptations are excluded from the three STP Games licences.
+
+Vinish.dev déclare les modèles d’origine de Ternik, Orvane, Cadrin GT, Sorell et Ioneve sous CC BY 4.0. Mention « source non vérifiée ». Les cinq adaptations sont exclues des trois licences STP Games.
+
 | Game car | Original work and credit | Changes |
 | --- | --- | --- |
-| Ternik | “Hot Hatchback” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Fired orange bodywork and revised lamp finishes. |
-| Orvane | “Sport Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Blue bodywork and a new painted front panel with two horizontal intake slots. |
-| Cadrin GT | “Grand Tourer” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Garnet bodywork and a wide single front intake. |
-| Sorell | “Executive Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Warm silver bodywork, a satin grille and subdued rear lamps. |
-| Ioneve | “Electric Fastback” by [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0 | Teal bodywork, revised rear light bar and tinted glass roof. |
+| Ternik | “Hot Hatchback” by [vinish.dev](https://vinish.dev/free-3d-models/) | Fired orange bodywork and revised lamp finishes. |
+| Orvane | “Sport Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/) | Blue bodywork and a new painted front panel with two horizontal intake slots. |
+| Cadrin GT | “Grand Tourer” by [vinish.dev](https://vinish.dev/free-3d-models/) | Garnet bodywork and a wide single front intake. |
+| Sorell | “Executive Sedan” by [vinish.dev](https://vinish.dev/free-3d-models/) | Warm silver bodywork, a satin grille and subdued rear lamps. |
+| Ioneve | “Electric Fastback” by [vinish.dev](https://vinish.dev/free-3d-models/) | Teal bodywork, revised rear light bar and tinted glass roof. |
 
 All five omit plate meshes, plate holders, source textures and display faces. The game assigns solid finishes to the bodywork, cabin and wheels, tints the glazing and uses the lamp units' geometry for their emitted light. Panel seams take their colour from the paint, and Light retains more of the bumper curvature. The [source record](../../../public/race-cars/v3/vinish-source-2026-12-27.md) includes the 27 December 2026 research excerpt, upstream links and hashes.
 
@@ -74,5 +82,6 @@ The full car directory weighs 7,702,770 bytes including the source record and li
 | Offline fallback car and rival livery | Original geometry in [car.ts](car.ts) | Original work for this game, reserved by the project owner. |
 | Circuit and dockside city | Original route in [track.ts](track.ts) and generated scenery in [city.ts](city.ts) | Original work for this game, reserved by the project owner. |
 | Motor, tyres, wind, rain and race cues | Existing synthesis in [held.ts](../../audio/held.ts) and [effects.ts](../../audio/effects.ts) | Existing project code under the [repository licence](../../../LICENSE). |
-| Interface and race picture | Original geometry in [hud.ts](hud.ts) and [box.ts](box.ts) | Original work for this game, reserved by the project owner. |
+| Race interface | Original geometry in [hud.ts](hud.ts) | Original work for this game, reserved by the project owner. |
+| Catalogue cover and flat fallback | [Catalogue render](../../shell/theme/pictures/box-quai-sillage.webp) and [tracing](box.ts) of the adapted Goblin | CC BY 4.0, derived from ollitei's Goblin. |
 | Shared typography | [Caprasimo](https://github.com/docrepair-fonts/caprasimo-fonts) and [Gabarito](https://github.com/naipefoundry/gabarito), bundled by the shell | SIL Open Font License 1.1. Local notices for [Caprasimo](../../shell/fonts/caprasimo-LICENSE.txt) and [Gabarito](../../shell/fonts/gabarito-LICENSE.txt). |

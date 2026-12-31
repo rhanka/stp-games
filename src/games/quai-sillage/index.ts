@@ -1,8 +1,10 @@
 import { signal } from "@preact/signals";
-import type { Action, GameContext, GameInstance, GameModule, GameShape, Outcome } from "../../core/contract";
-import { box, coverPicture } from "./box";
+import type { GameContext, GameInstance, GameModule, GameShape, Outcome } from "../../core/contract";
+import { coverPicture } from "./box";
+import { inputKind } from "../../core/words";
+import { createDrivingControls } from "./controls";
 import { createGarage, garage } from "./garage";
-import { type Button, controlAt, controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
+import { controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
 import { BOOST_SPEED, createRace, lap, LAPS, type Niveau, position, step } from "./rules";
 import { chase, RaceRenderer } from "./scene";
 import { texts } from "./texts";
@@ -18,9 +20,7 @@ function create(ctx: GameContext): GameInstance {
   const niveau: Niveau = ctx.options.niveau === "facile" || ctx.options.niveau === "difficile" ? ctx.options.niveau : "moyen";
   const race = createRace(ctx.random, niveau);
   const levelWord = niveau === "facile" ? texts.levels.easy : niveau === "difficile" ? texts.levels.hard : texts.levels.medium;
-  // Read by scripts/cars/film.mjs, which drives this race with the simulated good driver from the
-  // track state (distance to the bend, speed, lanes) instead of a wall clock. Cleared on dispose.
-  // Development only: a published page never hands its race to the console.
+  // Development tools read the live race for screenshots and films.
   const filmState = globalThis as unknown as { wakeRace?: typeof race };
   if (import.meta.env.DEV) filmState.wakeRace = race;
   const choice = carOf(ctx.options.voiture);
@@ -29,34 +29,25 @@ function create(ctx: GameContext): GameInstance {
   const eye = chase({ player, rivals, choice });
   const flat = ctx.prepared === COVER;
   const quality = ctx.options.qualite ?? "auto";
-  const keys = new Set<Action>();
-  const fingers: [Button | null, Button | null] = [null, null];
-  const touching = [false, false];
+  const controls = createDrivingControls();
   let shape: GameShape = { ...view, wide: false, over: { left: 0, right: 0 } };
+  let pixels = 1;
   let layout = controlLayout(shape);
-  const pressed = (button: Action) => keys.has(button) || fingers.includes(button as Button);
-  const braking = () => pressed("down") || pressed("secondary");
-  const steering = () => Number(pressed("right")) - Number(pressed("left"));
+  const fitControls = (scale: number) => {
+    pixels = scale;
+    layout = controlLayout(shape, pixels);
+    controls.fit(pixels, Math.min(shape.width, shape.height) * pixels);
+  };
   const field = () => [0, 0, shape.width, 0, shape.width, shape.height, 0, shape.height];
   return {
     status, score, outcome, written: signal(true),
     fit(next) {
+      if (next.wide !== shape.wide) controls.cancelTouches();
       shape = next;
-      layout = controlLayout(shape);
+      fitControls(next.pixels ?? pixels);
     },
     field,
-    input(event) {
-      if (event.type === "action") {
-        if (event.phase === "down") keys.add(event.action);
-        else keys.delete(event.action);
-      }
-      if (event.type === "pointer") {
-        const finger = event.finger ?? 0;
-        if (event.phase === "down") touching[finger] = controlAt(layout, event.x, event.y) !== null;
-        if (event.phase === "up" || event.phase === "cancel") touching[finger] = false;
-        fingers[finger] = touching[finger] ? controlAt(layout, event.x, event.y) : null;
-      }
-    },
+    input(event) { controls.input(event, layout); },
     update(dt) {
       if (flat || outcome.value) return;
       const before = race.time;
@@ -64,15 +55,16 @@ function create(ctx: GameContext): GameInstance {
       const wasFinished = race.player.finish !== null;
       const wasBoosting = race.boosting;
       const impact = race.impact;
-      const brake = braking();
-      step(race, { steer: steering(), brake, boost: pressed("primary") }, dt, ctx.random);
+      const command = controls.step(dt);
+      const assist = ctx.options.aide !== "sans" && inputKind.value === "touch";
+      step(race, { ...command, assist }, dt, ctx.random);
       eye.step(race, dt);
       if (Math.ceil(-race.time) !== Math.ceil(-before) && before < 0) ctx.sound?.(race.time >= 0 ? "high" : "low");
       if (race.boosting && !wasBoosting) ctx.sound?.("gust");
       if (race.impact > impact) ctx.sound?.("bump");
       const pace = race.player.speed / BOOST_SPEED;
       ctx.hold?.("motor", 0.29 + pace * 0.52, 0.64 + pace * 1.24 - race.shift * 0.09);
-      ctx.hold?.("tyres", Math.max(race.slide * 0.56, brake ? pace * 0.37 : 0), 0.75 + pace * 0.41);
+      ctx.hold?.("tyres", Math.max(race.slide * 0.69, race.brake * pace * 0.37), 0.75 + pace * 0.41);
       ctx.hold?.("wind", pace ** 2 * 0.69 + (race.boosting ? 0.23 : 0), 0.79 + pace * 0.94);
       ctx.hold?.("rain", 0.14);
       const lastLap = lap(race) === LAPS && previousLap !== LAPS;
@@ -95,19 +87,16 @@ function create(ctx: GameContext): GameInstance {
     },
     render(r) {
       if (flat) return coverPicture(r);
-      layout = controlLayout(shape, r.pixels);
-      drawHud(r, race, shape, layout, pressed, r.reducedMotion, eye.rush);
+      if (r.pixels !== undefined && r.pixels !== pixels) fitControls(r.pixels);
+      drawHud(r, race, shape, layout, controls.pressed, r.reducedMotion, eye.rush, controls.ring);
     },
     render3d: flat ? undefined : (r) => {
-      eye.draw(r, race, quality, braking(), steering());
+      eye.draw(r, race, quality, race.brake > 0.12, race.steer);
     },
     dispose() {
       if (filmState.wakeRace === race) delete filmState.wakeRace;
       player.dispose();
       for (const rival of rivals) rival.dispose();
-      keys.clear();
-      fingers.fill(null);
-      touching.fill(false);
     },
   };
 }
@@ -143,12 +132,15 @@ const game: GameModule = {
         { value: "moyen", label: texts.levels.medium },
         { value: "difficile", label: texts.levels.hard },
       ],
+    }, {
+      id: "aide", label: texts.assist, default: "avec", remember: true,
+      choices: [{ value: "avec", label: texts.withAssist }, { value: "sans", label: texts.withoutAssist }],
     }],
   },
   create,
   createShowcase: createGarage,
   scene: RaceRenderer,
-  cover: { box, prepared: COVER, area: { x: 0, y: view.height - view.width, size: view.width }, play: () => {} },
+  cover: { prepared: COVER, area: { x: 0, y: view.height - view.width, size: view.width }, play: () => {} },
 };
 
 export default game;

@@ -57,7 +57,7 @@ small tune, so that a long rally is not one note repeated.
 | Échecs, Dames | Jardin d’hiver | A piece set down, taken, promoted; a square where nothing can start |
 | Aligne 4 | Jardin d’hiver | A disc that lands in its cell |
 | Petit Saut | Saute-ruisseau, la danse; Poudreuse in the village, Le boogie du trésor at the harbour, Poussière rouge in the valley, La fanfare des lampions at the market, Sable et lianes in the desert, Les néons on the roofs, set on the beat of the signs | Hop, kite that takes the hero, lantern, closed way, end; giant that grows, comes down, sends toys away, is small again |
-| Flipper des histoires | La fanfare des lampions; from 11-14 up, the recorded piece of each table ([Recorded loops](#recorded-loops)) | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
+| Flipper des histoires | The recorded piece of each table, at every age ([Recorded loops](#recorded-loops)); la fanfare des lampions when it cannot be loaded | Flippers, bumpers, targets, goals, steps of the story, ball lost; in Vingt mille lieues sous les mers, the dive in the salon and the arms pushed back; in Le Tour du monde en 80 jours, the whistle of the train and the gong; in L’Odyssée, the winds that come out of their bag, and the water when the ship has put its ball down; in Les Neuf Mondes, the iron of the anvil and the water when a coil of the serpent is pushed back |
 | Reversi | Jardin d’hiver | A disc set down, with those that it turns |
 | Dix par boîte | La petite horloge | Marbles or a box put down, something taken back or a box opened, ten marbles packed, the right number, a wrong one or a touch refused |
 | Écris, et hop ! | La petite horloge | Not yet |
@@ -152,7 +152,7 @@ Games may use individual recorded instrument samples under CC BY or CC0. Keep th
 
 ## Recorded loops
 
-Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. With no age chosen, or at 11–14 and older, a table plays its own piece. At 7–10 and younger, a table plays the fanfare. The fanfare also covers tables without a piece and files that fail to load.
+Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. A table plays its own piece at every age. The fanfare covers tables without a piece and files that fail to load.
 
 The shell opens a piece when its round starts with music enabled. The page saves each successfully decoded MP3 by URL in the site’s games cache, which also works before the service worker claims the page. The worker’s games manifest preserves those URLs during cleanup without downloading them at install. The page checks the content integrity when reading a cached MP3, replaces previous revisions after a successful download and removes copies of the same piece from the former music cache. The credits are available offline as part of the regular install. Where cache storage is unavailable, playback can still use the network.
 

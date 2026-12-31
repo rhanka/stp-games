@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /**
  * Solids lofted from cross-sections along x, for hulls, keels and the like. A section is its place on the axis
  * and its outline across it; nothing here knows what the outline means, so any game can use it.

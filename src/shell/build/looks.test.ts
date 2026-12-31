@@ -61,6 +61,14 @@ it('names a music that exists, for the game and for places that it has', () => {
   }
 });
 
+it('is never both for an age and not for it, and keeps pinball off the first page of the youngest', () => {
+  for (const [path, { ages = [], notFor = [] }] of Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true }))) {
+    expect(notFor.filter((age) => ages.includes(age)), path).toEqual([]);
+    expect(new Set(notFor).size, path).toBe(notFor.length);
+  }
+  expect(flipperLook.notFor).toEqual(['3-6']);
+});
+
 it('says that a box looks right only for ages of the game, each one once', () => {
   for (const [path, { ages = [], looksFor = [] }] of Object.entries(import.meta.glob<GameLook>('../../games/*/look.ts', { import: 'look', eager: true }))) {
     expect(ages, path).toEqual(expect.arrayContaining([...looksFor]));
@@ -138,16 +146,21 @@ it('gives a place its own music when it has one, and the music of the game when 
   expect([worldOf({}), worldOf({ look: {} }, 'marche')]).toEqual([undefined, undefined]);
 });
 
-it('hears the music of a place from the age the look says, and the music of the game below it', () => {
+it('hears the piece of each pinball table at every age', () => {
   const game = { look: flipperLook };
   for (const [table, entry] of Object.entries(RECORDED_LOOPS)) {
     expect(worldOf(game, table)).toBe(table); // no age chosen
-    for (const age of ['11-14', '15'] as const) expect(worldOf(game, table, age)).toBe(table);
-    for (const age of ['3-6', '7-10'] as const) expect(worldOf(game, table, age)).toBe('fanfare');
+    for (const age of AGES) expect(worldOf(game, table, age)).toBe(table);
     expect(flipperLook.music).toBe(entry.fallback);
   }
   expect(worldOf(game, 'autre', '15')).toBe('fanfare');
+});
+
+it('hears the music of a place from the age the look says, and the music of the game below it', () => {
   const plain: GameLook = { music: 'fanfare', musicAt: { marche: 'ruisseau' } };
+  const look: GameLook = { ...plain, musicFrom: '11-14' };
+  for (const age of [undefined, '11-14', '15'] as const) expect(worldOf({ look }, 'marche', age)).toBe('ruisseau');
+  for (const age of ['3-6', '7-10'] as const) expect(worldOf({ look }, 'marche', age)).toBe('fanfare');
   expect(worldOf({ look: plain }, 'marche', '3-6')).toBe('ruisseau'); // without musicFrom, every age hears it
 });
 

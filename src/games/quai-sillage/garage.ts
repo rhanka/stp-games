@@ -7,7 +7,7 @@ import { carModels, carOf, cars, drawImported, rivalOf } from "./models";
 import { texts } from "./texts";
 import "./garage.css";
 
-export const garage: ShowcaseSpec = { option: "voiture", rows: ["qualite", "niveau"], labelRows: true, spinRadPerSec: 0.3 };
+export const garage: ShowcaseSpec = { option: "voiture", rows: ["qualite", "niveau", "aide"], labelRows: true, spinRadPerSec: 0.3 };
 
 const look: SceneLook = {
   set: "wake-garage", whole: true, shadows: 0, ambient: 0.78,
@@ -31,8 +31,9 @@ export function createGarage(): ShowcaseView {
     changed,
     describe(options) {
       const value = carOf(options.voiture);
-      const credits = [[value, texts.player],
-        ...[0, 1, 2].map((index) => [rivalOf(value, index), `${texts.rival} ${index + 1}`] as const)] as const;
+      const credits = [[value, texts.player] as const,
+        ...[0, 1, 2].map((index) => [rivalOf(value, index), `${texts.rival} ${index + 1}`] as const)];
+      if (!credits.some(([id]) => id === "goblin")) credits.push(["goblin", texts.cover]);
       return { value, credits: credits.map(([id, role]) => ({
         ...cars[id], role, by: texts.by, licence: "https://creativecommons.org/licenses/by/4.0/", changes: texts.modified,
       })) };

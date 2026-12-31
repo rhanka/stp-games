@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Measure the original Headroom rich bank. With an output directory, render shortened notes there.
 // Usage: node scripts/music/piano-tails.mjs <source directory> [output directory]
 import { execFileSync } from 'node:child_process';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { VERTEX_FLOATS } from './geometry';
 import { Pen } from './loft';

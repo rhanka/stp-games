@@ -90,7 +90,7 @@ export class FakeElement extends FakeNode {
     return all(tag, this).filter((element) => name === undefined || element.getAttribute(name) === value);
   }
   querySelector(selector: string) { return this.querySelectorAll(selector)[0] ?? null; }
-  /** Only `.name`, a class. */
+  /** Only class selectors, optionally comma-separated. */
   closest(selector: string) {
     const classes = selector.split(',').map(part => part.trim().slice(1));
     const isOne = (node: FakeNode) => node instanceof FakeElement

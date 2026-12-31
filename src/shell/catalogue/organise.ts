@@ -192,6 +192,10 @@ export function arrange(
   return { groups: groups.filter((group) => group.games.length > 0), count: found.length };
 }
 
+/** The games of the first page: without those that say they are not for this age, unless the family has pinned them. */
+export const offered = (games: readonly GameCard[], { pinned }: Pick<Preferences, 'pinned'>, age: Age | undefined): readonly GameCard[] =>
+  (age ? games.filter(({ meta }) => !meta.look?.notFor?.includes(age) || pinned.includes(meta.id)) : games);
+
 /** One row of the first page. */
 export interface ShelfRow extends Group {
   /** The label to look for when the row does not show every game, or null. */

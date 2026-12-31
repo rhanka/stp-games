@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Playback of a decoded recording through a music volume, duck and limiter. */
 export interface RecordedLoop {
   readonly buffer: AudioBuffer;

@@ -35,17 +35,18 @@ function mark() {
  * Returns what to call when the screen leaves: a frame that comes later must not guard the next one.
  * `samePage`: the page was there already, such as the one of a game that has just loaded. What has the class `stays` answers through that change: it was
  * under the finger before, and does the same thing.
- * `firstStart`: a fresh press on a Play button or choice can act as soon as that start form appears.
+ * `firstStart`: a fresh press on a Play button or choice can act from the frame that shows that start form.
  */
 export function settle(samePage = false, firstStart = false): () => void {
   if (frame !== null) cancelAnimationFrame(frame);
   isPage ||= !samePage;
   mark();
-  const start = earlyStart = firstStart ? { at: shownAt } : null;
+  const start = earlyStart = firstStart ? { at: Infinity } : null;
   // The player sees the screen with the next frame, which can be late on a slow device.
   const own = requestAnimationFrame(() => {
     frame = null;
     mark();
+    if (start) start.at = shownAt; // a press begun before this frame was meant for the former screen
     isPage = false;
   });
   frame = own;

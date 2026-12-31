@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC-BY-NC-4.0
 // Made by scripts/music/loops.mjs from the masters of the compose pipeline; do not edit by hand.
 // loopStart, loopEnd and samples describe the reference decode at rate. At runtime, match the
 // mono fingerprint (sampled every 16 master frames) and keep the measured loop duration.
