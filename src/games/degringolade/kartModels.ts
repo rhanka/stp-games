@@ -345,25 +345,28 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
   };
 }
 
-function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string, garage = false) {
+function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string, garage = false, riderTier = tier) {
   const parts = models.get(names[id])?.tiers.best(tier, true);
-  const rider = models.get(riderOf[pilot])?.tiers.best(tier, true);
+  const rider = models.get(riderOf[pilot])?.tiers.best(riderTier, true);
   if (!parts || !rider) return undefined;
-  const key = id + '-' + pilot + '-' + tier + (garage ? '-garage' : '');
+  const key = id + '-' + pilot + '-' + tier + (garage ? '-garage-' + riderTier : '');
   let geometry = compiled.get(key);
   if (!geometry) {
     geometry = compile(id, pilot, parts, rider, garage);
     compiled.set(key, geometry);
   }
-  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier, garage);
+  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier + (garage ? '-' + riderTier : ''), garage);
 }
 
 const garageMeshes = new Map<string, KartMesh>();
 function inGarage(id: KartId, pilot: PilotId, tier: KartTier) {
-  const key = id + pilot + tier;
+  const available = (name: string): KartTier => models.get(name)?.tiers.best(tier, true) ? tier : tier === 0 ? 1 : 0;
+  const kartTier = available(names[id]);
+  const riderTier = available(riderOf[pilot]);
+  const key = id + pilot + kartTier + riderTier;
   const cached = garageMeshes.get(key);
   if (cached) return cached;
-  const found = ready(id, pilot, tier, 'garage-' + id + '-' + pilot, true);
+  const found = ready(id, pilot, kartTier, 'garage-' + id + '-' + pilot, true, riderTier);
   if (found) garageMeshes.set(key, found);
   return found;
 }
@@ -395,7 +398,7 @@ export const kartModels = {
         if (medium || !models.get(name)?.tiers.best(1, true)) want(name, tier);
       }
     }
-    return (medium ? inGarage(id, pilot, 1) : undefined) ?? inGarage(id, pilot, 0) ?? inGarage(id, pilot, 1);
+    return inGarage(id, pilot, medium ? 1 : 0);
   },
   race(grid: readonly { kart: KartId; pilot: PilotId }[], seat: number): RaceMeshes {
     const low: (KartMesh | undefined)[] = [];
