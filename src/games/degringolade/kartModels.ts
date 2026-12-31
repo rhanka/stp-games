@@ -2,7 +2,7 @@ import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart } from '../../gl3d/wcr1/models';
-import { ARCHITECTURES, grillPose, grillRestock, MACHINES, washerPose, washerState, type Motion, type WheelDrive } from './kartMachines';
+import { ARCHITECTURES, armPose, armState, grillPose, grillRestock, MACHINES, washerPose, washerState, type Motion, type WheelDrive } from './kartMachines';
 import { clamp } from './maths';
 import type { KartId, PilotId } from './state';
 
@@ -118,40 +118,31 @@ function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Moti
   }
 }
 
-export function armPose(m: Motion, t: number, side: number) {
-  const { action, age, calm, clock, life, speed, steer } = m;
-  const push = calm ? Number((life?.throttle ?? 0) > 0.12) : life?.throttle ?? 0;
-  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
-  const wind = (calm ? Number(speed > 0.05) * 0.32 : speed * 0.43) + push * 0.30;
-  const impact = life?.impact ?? Infinity;
-  const travel = impact - t * 0.15;
-  const wave = calm ? (impact < 0.35 ? 0.12 * t : 0)
-    : travel > 0 && travel < 0.30 ? 0.20 * Math.sin(travel * 28) * (1 - travel / 0.30) : 0;
-  const stunned = action === 'hit' ? (calm ? 0.65 : Math.sin(Math.PI * clamp(age / 0.74, 0, 1))) : 0;
-  const fold = Math.max(brake, stunned);
-  const lift = action === 'jump' ? 0.13 * Math.min(1, age * 8) : 0;
-  const cheer = action === 'podium' ? (calm ? 0.15 : Math.sin(age * (side > 0 ? 8 : 11)) * 0.20) : 0;
-  const flutter = calm ? 0 : Math.sin(clock * (20 + push * 17) - t * 5 + side) * (0.018 + 0.045 * push + 0.064 * brake);
-  const outside = -steer * 0.43;
-  const reach = t * (0.20 * push + lift + cheer - 0.49 * t * fold + wave * 0.5);
-  const back = t * t * (wind - 0.94 * fold) + t * (wave + flutter);
-  return {
-    x: t * t * (outside + flutter + cheer - side * fold * 0.13), y: reach, z: back,
-    pitch: t * (wind - fold * 1.24) + wave + flutter,
-    cuff: 1 + t * (0.11 * push - 0.30 * fold),
-  };
-}
-
+const armSlots = [5, 10] as const;
+const armScratch = armState();
+const armRows = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const armPivot: [number, number, number] = [0, 0, 0];
+const armOffset: [number, number, number] = [0, 0, 0];
 function animateArms(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
-  for (const slot of [5, 10]) {
+  for (const slot of armSlots) {
     const root = parts[slot + 1].pivot;
     const side = Math.sign(root[0]);
     for (let segment = 0; segment < ARM_JOINTS; segment++) {
       const t = segment / (ARM_JOINTS - 1);
-      const { x, y, z, pitch, cuff } = armPose(m, t, side);
+      const { x, y, z, pitch, cuff } = armPose(m, t, side, armScratch);
       const a = Math.cos(pitch), b = Math.sin(pitch);
-      joint(joints, slot + segment, [cuff, 0, 0, 0, a, -b * cuff, 0, b, a * cuff],
-        [root[0] + side * t * 0.388, root[1] + t * ARM_LENGTH, root[2] + t * 0.038], [x, y, z], true);
+      armRows[0] = cuff;
+      armRows[4] = a;
+      armRows[5] = -b * cuff;
+      armRows[7] = b;
+      armRows[8] = a * cuff;
+      armPivot[0] = root[0] + side * t * 0.388;
+      armPivot[1] = root[1] + t * ARM_LENGTH;
+      armPivot[2] = root[2] + t * 0.038;
+      armOffset[0] = x;
+      armOffset[1] = y;
+      armOffset[2] = z;
+      joint(joints, slot + segment, armRows, armPivot, armOffset, true);
     }
   }
 }

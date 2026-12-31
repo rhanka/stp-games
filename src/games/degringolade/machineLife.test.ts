@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
-import { grillPose, grillRestock, washerPose, type Motion } from './kartMachines';
-import { armPose, barbellPose } from './kartModels';
+import { armPose, grillPose, grillRestock, washerPose, type Motion } from './kartMachines';
+import { barbellPose } from './kartModels';
 import { machineEffects } from './machineEffects';
 import plage from './parts/plage';
 import { createRace } from './rules';
@@ -125,13 +125,18 @@ describe('Bras-en-l’Air', () => {
     const rest = armPose(motion(), 1, 1);
     for (let i = 0; i < 12; i++) { mine.vs += 22 * dt; step(); }
     const full = armPose(motion(), 1, 1);
-    expect(full.y).toBeGreaterThan(rest.y + 0.12);
-    expect(full.z).toBeGreaterThan(rest.z + 0.18);
+    expect(full.y).toBeGreaterThan(rest.y + 0.30);
+    expect(full.z).toBeGreaterThan(rest.z + 0.60);
+    expect(full.cuff).toBeCloseTo(1.35, 1);
     for (let i = 0; i < 8; i++) { mine.vs -= 30 * dt; step(); }
     const folded = armPose(motion(), 1, 1);
-    expect(folded.y).toBeLessThan(-0.25);
-    expect(folded.z).toBeLessThan(-0.35);
-    expect(folded.cuff).toBeLessThan(0.8);
+    expect(folded.y).toBeLessThan(-0.50);
+    expect(folded.z).toBeLessThan(-0.9);
+    expect(folded.cuff).toBeLessThan(0.64);
+    step(30);
+    const refill = armPose(motion(), 1, 1);
+    expect(refill.cuff).toBeGreaterThan(1.22);
+    expect(refill.y).toBeGreaterThan(full.y);
     mine.vs = 0;
     step(150);
     expect(pose.life.brake).toBeLessThan(0.01);
@@ -152,6 +157,8 @@ describe('Bras-en-l’Air', () => {
     step(60);
     mine.slide = 1;
     step();
+    expect(armPose(motion(), 1, -1).x).toBeLessThan(-0.8);
+    expect(armPose(motion(), 1, 1).x).toBeLessThan(-0.8);
     const slide = { ...motion(), calm: true };
     expect(armPose(slide, 1, -1).x).toBeLessThan(-0.3);
     expect(armPose(slide, 1, 1).x).toBeLessThan(-0.3);

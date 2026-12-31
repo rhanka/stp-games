@@ -366,6 +366,8 @@ function advanceMachine(show: Show, pose: Pose, track: Track, kart: Kart, player
         pose.emission = (kart === player ? 0.034 : 0.095) * (show.light ? 2 : 1);
       }
     }
+  } else if (kart.kart === 'frelon') {
+    life.armRecovery = hardBrake ? 0 : Math.min(1, (life.armRecovery ?? 1) + dt);
   } else if (kart.kart === 'bulldog') {
     const particles = pose.particles ??= machinePool(kart === player);
     const limit = !show.calm && nearMachine(track, kart, player) ? particles.length / (show.light ? 2 : 1) : 0;

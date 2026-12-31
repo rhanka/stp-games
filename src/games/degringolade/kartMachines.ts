@@ -100,6 +100,7 @@ export interface MachineLife {
   refill: number;
   drumRate?: number;
   laundryAngle?: number;
+  armRecovery?: number;
 }
 
 export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number; life?: MachineLife };
@@ -137,6 +138,46 @@ function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: numb
 
 type Part = (r: Renderer3D, p: Motion, body: Color, trim: Color, pilot: PilotId, light: boolean) => void;
 
+export function armState() {
+  return { x: 0, y: 0, z: 0, pitch: 0, cuff: 1 };
+}
+
+export function armPose(m: Motion, t: number, side: number, out = armState()) {
+  const { action, age, calm, clock, life, speed, steer } = m;
+  const push = calm ? Number((life?.throttle ?? 0) > 0.12) : life?.throttle ?? 0;
+  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
+  const wind = (calm ? Number(speed > 0.05) * 0.32 : speed * 0.43) + push * 0.30;
+  const impact = life?.impact ?? Infinity;
+  const travel = impact - t * (calm || action !== 'landing' ? 0.15 : 0.11) - (calm || action !== 'landing' || side < 0 ? 0 : 0.075);
+  const wave = calm ? (impact < 0.35 ? 0.12 * t : 0) : travel > 0 && travel < 0.43
+    ? (action === 'landing' ? 0.53 : 0.25) * Math.sin(travel * 26) * (1 - travel / 0.43) : 0;
+  const stunned = action === 'hit' ? (calm ? 0.65 : Math.sin(Math.PI * smooth(age / 0.74))) : 0;
+  const fold = Math.max(brake, stunned);
+  const lift = action === 'jump' ? 0.13 * Math.min(1, age * 8) : 0;
+  const cheer = action === 'podium' ? (calm ? 0.15 : Math.sin(age * (side > 0 ? 8 : 11)) * 0.20) : 0;
+  const flutter = calm ? 0 : Math.sin(clock * (20 + push * 17) - t * 5 + side) * (0.018 + 0.064 * push + 0.064 * brake);
+  const outside = -steer * (calm || !life ? 0.43 : 0.93);
+  out.x = t * t * (outside + flutter + cheer - side * fold * 0.13);
+  out.y = t * (0.20 * push + lift + cheer - 0.49 * t * fold + wave * 0.5);
+  out.z = t * t * (wind - 0.94 * fold) + t * (wave + flutter);
+  out.pitch = t * (wind - fold * 1.24) + wave + flutter;
+  out.cuff = 1 + t * (0.11 * push - 0.30 * fold);
+  if (calm || !life) return out;
+
+  const recovery = life.armRecovery ?? 1;
+  const rebound = smooth((recovery - 0.06) / 0.13) * (1 - smooth((recovery - 0.27) / 0.34));
+  const inflate = Math.max(smooth(push / 0.75), rebound);
+  const forearm = smooth((t - 0.35) / 0.65);
+  const wrinkle = Math.sin(t * 17 + side + clock * 27) * fold;
+  out.x += t * (side * (0.16 * inflate + 0.09 * wrinkle) + wave * 0.8);
+  out.y += t * (0.24 * inflate + 0.25 * rebound - 0.56 * forearm * fold + wave * 0.16);
+  out.z += t * (0.65 * inflate - fold * (0.27 + 0.49 * forearm) + 0.07 * wrinkle);
+  out.pitch += t * (0.54 * inflate - 0.78 * forearm * fold + 0.19 * wrinkle);
+  out.cuff = 1 + smooth(t * 2) * (0.35 * inflate - fold * (0.61 + 0.07 * wrinkle));
+  return out;
+}
+
+const sleeveScratch = armState();
 const hands: Part = (r, p, body, trim, pilot, light) => {
   const { action, age, clock, charge, steer, speed, calm } = p;
   for (const side of SIDES) {
@@ -150,8 +191,16 @@ const hands: Part = (r, p, body, trim, pilot, light) => {
     r.material('cloth');
     let last: Vec3 = [side * 0.34, 0.85, 0.56];
     const links = light ? 3 : 5;
+    const live = p.life && !calm;
     for (let i = 1; i <= links; i++) {
       const u = i / links;
+      if (live) {
+        const { x, y, z, cuff } = armPose(p, u, side, sleeveScratch);
+        const next: Vec3 = [side * (0.34 + 0.39 * u) + x, 0.85 + 0.83 * u + y, 0.56 + 0.038 * u + z];
+        link(r, last, next, 0.18 * cuff, 0.148 * cuff, i % 2 ? trim : body);
+        last = next;
+        continue;
+      }
       const flop = calm ? 0 : Math.sin(clock * 32 - u * 5 + side) * (action === 'boost' ? 0.043 : 0.029 * smooth(charge - 2));
       const reach = side * (0.34 + 0.42 * u - fall * u * 0.55 - lift * u) +
         steer * u * (side === Math.sign(steer) ? 0.08 : 0.39) + wave * u * (side === 1 ? 0.35 : 1) + (sway + flop) * u;
@@ -165,7 +214,8 @@ const hands: Part = (r, p, body, trim, pilot, light) => {
     }
     r.push();
     r.translate(...last);
-    r.rotateX(whip * 0.93);
+    r.rotateX(live ? sleeveScratch.pitch : whip * 0.93);
+    if (live) r.scale(sleeveScratch.cuff, 1, sleeveScratch.cuff);
     r.rotateZ(-side * 0.28 + fall * side);
     r.material('cloth');
     box(r, 0, 0.054, 0, 0.182, 0.13, 0.082, chalk);
