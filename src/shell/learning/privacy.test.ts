@@ -30,7 +30,8 @@ async function settings(contact: string) {
     solo.value = alone;
     render(h(ParentsPage, { games: [] }), root);
   });
-  const linked = () => all('a').some((a) => a.getAttribute('href') === href);
+  /** Whether the page links the policy: in an app, with the mark that keeps this app in the links of the policy. */
+  const linked = (app = '') => all('a').some((a) => a.getAttribute('href') === `${href}${app && `#app-${app}`}`);
   return { show, linked };
 }
 
@@ -39,12 +40,13 @@ it('links the privacy policy in the settings of an app of one game, and nowhere 
   await show(null); // the ordinary site, contact set
   expect(linked()).toBe(false);
   await show('flipper'); // an app of one game
-  expect(linked()).toBe(true);
+  expect(linked('flipper')).toBe(true);
 });
 
 it('links nothing while the policy pages can give no contact', async () => {
   const { show, linked } = await settings('');
   await show('flipper');
+  expect(linked('flipper')).toBe(false);
   expect(linked()).toBe(false);
   await show(null);
   expect(linked()).toBe(false);

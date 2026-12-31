@@ -56,7 +56,7 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
       <h2>{texts.limits}</h2>
       <ul class="rules">{texts.limitsText.map((text) => <li key={text}>{text}</li>)}</ul>
       <p class="parents-link"><a href={licencesHref}>{licences.label}</a></p>
-      {privacy && <p class="parents-link"><a href={`./${privacy.file}`}>{privacy.label}</a></p>}
+      {privacy && <p class="parents-link"><a href={`./${privacy.file}#app-${alone}`}>{privacy.label}</a></p>}
     </main>
   );
 }

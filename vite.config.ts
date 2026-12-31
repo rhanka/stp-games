@@ -8,7 +8,7 @@ import { serviceWorker } from './src/pwa/plugin.ts';
 import { publishPrivacyPages } from './src/pwa/privacyBuild.ts';
 import { versionMeta } from './src/pwa/version.ts';
 import { gameCode } from './src/shell/build/code.ts';
-import { apps } from './src/shell/build/apps.ts';
+import { appIds, apps } from './src/shell/build/apps.ts';
 import { gamesListFile } from './src/shell/build/gamesList.ts';
 import { pageCode } from './src/shell/build/pageCode.ts';
 import { gameCatalogue, modelAssets } from './src/shell/build/plugin.ts';
@@ -72,7 +72,7 @@ export default defineConfig({
   base: './',
   assetsInclude: modelAssets,
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
-  plugins: [sceneRandom, kartChunkImports, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, apps(), gamesListFile(), usedVariables(), leanSheets(), leanShaders(), publishPrivacyPages(), publishLicences(), serviceWorker(catalogue.cards)],
+  plugins: [sceneRandom, kartChunkImports, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, apps(), gamesListFile(), usedVariables(), leanSheets(), leanShaders(), publishPrivacyPages(appIds), publishLicences(), serviceWorker(catalogue.cards)],
   build: {
     target: 'es2022',
     // The builder of the cities in a file of its own, as the 3D part: src/pwa/packs.ts counts it once. A place and its look are parts of a game.
