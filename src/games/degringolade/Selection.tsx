@@ -244,12 +244,16 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     speechSynthesis.speak(line);
   };
 
-  function leave() {
+  function release() {
     attempt.current++;
-    window.clearTimeout(timer.current);
-    show.current = null;
     busy.current = false;
     hold(false);
+  }
+
+  function leave() {
+    release();
+    window.clearTimeout(timer.current);
+    show.current = null;
     if (step === 'race' && entry === 'race') onClose();
     else if (step === 'driver') setStep('vehicle');
     else if (step === 'race') setStep(young ? 'vehicle' : 'driver');
@@ -296,8 +300,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       const ready = await prepare(chosen).catch(() => false);
       if (!alive.current || attempt.current !== ticket) return;
       if (!ready || !onStart(chosen)) {
-        busy.current = false;
-        hold(false);
+        release();
         setError(true);
       }
       return;
@@ -306,8 +309,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     const next = step === 'vehicle' ? { ...draft, bolide: value, ...(young && { pilote: riderFor(value as KartId) }) } : { ...draft, pilote: value };
     const proceed = () => {
       show.current = null;
-      busy.current = false;
-      hold(false);
+      release();
       setDraft(next);
       setStep(step === 'vehicle' && !young ? 'driver' : 'race');
     };
@@ -352,11 +354,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
             settle(i);
             setSaid(true);
             if (race) setError(false);
-            if (race && busy.current) {
-              attempt.current++;
-              busy.current = false;
-              hold(false);
-            }
+            if (race && busy.current) release();
           }}
           onPosition={at => {
             position.current = at;
