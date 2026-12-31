@@ -2,7 +2,7 @@ import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart } from '../../gl3d/wcr1/models';
-import { ARCHITECTURES, grillPose, grillRestock, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import { ARCHITECTURES, grillPose, grillRestock, MACHINES, washerPose, washerState, type Motion, type WheelDrive } from './kartMachines';
 import { clamp } from './maths';
 import type { KartId, PilotId } from './state';
 
@@ -161,31 +161,13 @@ function easing(t: number) {
   return t * t * (3 - 2 * t);
 }
 
-export function washerPose(m: Motion) {
-  const { action, age, calm, life, steer } = m;
-  const impact = life?.impact ?? Infinity;
-  const bump = Math.min(impact, action === 'landing' ? age : Infinity);
-  const door = action === 'hit' ? 1.6 * easing(age / 0.12) * (1 - easing((age - 0.28) / 0.38))
-    : action === 'podium' ? 1.27 * easing((age - 0.38) / 0.55)
-    : calm && bump < 0.57 ? 1.35
-    : 1.42 * easing(bump / 0.105) * (1 - easing((bump - 0.24) / 0.24))
-      + 0.13 * easing((bump - 0.48) / 0.035) * (1 - easing((bump - 0.515) / 0.06));
-  const rate = life?.drumRate ?? 0;
-  const cling = calm ? Number((life?.throttle ?? 0) > 0.12 || action === 'boost') : easing((rate - 2) / 13);
-  const phase = calm ? 1.85 * cling : (m.drum ?? 0) + (action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : 0);
-  const laundry = calm || action === 'podium' ? phase : life?.laundryAngle ?? phase;
-  const dry = calm ? Number(bump < 0.57) : easing((bump - 0.055) / 0.32) * (1 - easing((bump - 0.48) / 0.86));
-  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
-  return { door, phase, cling, laundry, dry, tilt: -steer * 0.38, surge: brake * 0.64 };
-}
-
-function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion: Motion) {
-  const state = washerPose(motion);
+function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion: Motion, out: ReturnType<typeof washerState>) {
+  const state = washerPose(motion, out);
   joint(joints, 5, rotateY(-state.door), parts[6].pivot, origin, true);
   joint(joints, 6, rotateZ(state.phase), parts[7].pivot, origin, true);
-  const fall = (motion.life?.brake ?? 0) * (1 - state.cling) * 0.035;
-  const out = motion.action === 'hit' ? Math.sin(state.door) * 0.19 : 0;
-  joint(joints, 7, rotateZ(state.laundry, 1 + state.cling * 0.21), parts[8].pivot, [0, -fall, out], true);
+  const fall = motion.calm ? (motion.life?.brake ?? 0) * (1 - state.cling) * 0.035 : state.surge * 0.11;
+  const spill = motion.calm && motion.action === 'hit' ? Math.sin(state.door) * 0.19 : 0;
+  joint(joints, 7, rotateZ(state.laundry, 1 - (motion.calm ? 0 : state.surge * 0.20) + state.cling * 0.21), parts[8].pivot, [0, -fall, spill], true);
   return state;
 }
 
@@ -235,6 +217,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
     return [{ pivot, slot, nearest }];
   });
   const water = id === 'lame' ? parts[9] : undefined;
+  const washState = water && washerState();
   const glass = parts[1];
   const opaqueCount = parts.length - (water ? 2 : 1);
   let geometry = compiled.get(parts);
@@ -263,7 +246,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
     if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
     if (parts.length > 6 && id === 'frelon') animateArms(joints, parts, m);
     if (bar) animateBarbell(joints, parts, bar);
-    const wash = water ? animateWasher(joints, parts, m) : undefined;
+    const wash = washState && animateWasher(joints, parts, m, washState);
     if (instance === 'garage') {
       for (const { pivot: [x, radius, z] } of wheels) {
         if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
@@ -274,10 +257,11 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
       joint(joints, opaqueCount, rotateY(-(wash?.door ?? 0)), glass.pivot, origin, true);
       if (water && wash) {
         const a = Math.cos(wash.tilt), b = Math.sin(wash.tilt);
-        const c = Math.cos(wash.surge), s = Math.sin(wash.surge);
+        const surge = m.calm ? wash.surge : wash.slosh * 0.83;
+        const c = Math.cos(surge), s = Math.sin(surge);
         const visible = Number(wash.dry < 0.98), h = visible * (1 - wash.dry * 0.9);
         joint(joints, opaqueCount + 1, [a * visible, -b*c*h, b*s*visible, b*visible, a*c*h, -a*s*visible, 0, s*h, c*visible],
-          water.pivot, [0, -wash.dry * 0.29, -wash.surge * 0.09], true);
+          water.pivot, [0, -wash.dry * 0.29 + (m.calm ? 0 : surge * 0.17), -surge * 0.09], true);
       }
       drawPart(r, glazing, key + '-glass', true);
     }

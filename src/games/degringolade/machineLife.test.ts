@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
-import { grillPose, grillRestock, type Motion } from './kartMachines';
-import { armPose, barbellPose, washerPose } from './kartModels';
+import { grillPose, grillRestock, washerPose, type Motion } from './kartMachines';
+import { armPose, barbellPose } from './kartModels';
 import { machineEffects } from './machineEffects';
 import plage from './parts/plage';
 import { createRace } from './rules';
@@ -167,7 +167,7 @@ describe('Essorage', () => {
     const { mine, pose, step, motion } = machine('lame');
     for (let i = 0; i < 100; i++) { mine.vs += 22 * dt; step(); }
     const spinning = washerPose(motion());
-    expect(pose.life.drumRate).toBeGreaterThan(15);
+    expect(pose.life.drumRate).toBeGreaterThan(40);
     expect(spinning.cling).toBeGreaterThan(0.8);
     for (let i = 0; i < 60; i++) { mine.vs -= 32 * dt; step(); }
     const braking = washerPose(motion());
@@ -185,10 +185,11 @@ describe('Essorage', () => {
     expect(washerPose(motion()).door).toBe(0);
     step(4);
     bump();
-    step(10);
-    expect(washerPose(motion()).door).toBeGreaterThan(1);
+    step(15);
+    expect(washerPose(motion()).door).toBeGreaterThan(2.4);
     expect(active(pose).some(p => p.kind === 'water')).toBe(true);
-    expect(active(pose).some(p => p.kind === 'sock')).toBe(true);
+    expect(active(pose).filter(p => p.kind === 'sock')).toHaveLength(1);
+    expect(active(pose).filter(p => p.kind === 'puddle')).toHaveLength(1);
     step(45);
     expect(washerPose(motion()).dry).toBeGreaterThan(0.9);
     step(155);
