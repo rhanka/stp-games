@@ -314,7 +314,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           onHelp={() => setHelp(true)}
           notes={(
             <>
-              {alone !== null && <SoloUpdateNotice />}
+              {alone && <SoloUpdateNotice />}
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {!choice && parts}
@@ -379,12 +379,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         {meta.credits && (
           <ul class="rules g-credits">
             {meta.credits.map(({ text, href }) => (
-              <li key={href}>{alone === null ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : `${text} · ${new URL(href, location.href).href}`}</li>
+              <li key={href}>{alone ? `${text} · ${href}` : <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>}</li>
             ))}
           </ul>
         )}
         {/* In an app of one game, the catalogue that usually leads to the settings is gone: they stay here. */}
-        {alone !== null && <p><a href={parentsHref} onClick={switchViewClick}>{t().parents}</a></p>}
+        {alone && <p><a href={parentsHref} onClick={switchViewClick}>{t().parents}</a></p>}
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

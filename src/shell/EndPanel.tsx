@@ -70,7 +70,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, o
         <RatingInvitation meta={meta} />
         <div class="end-dock">
           {/* In an app of one game, home would be the catalogue: there is none. */}
-          {solo.peek() === null && <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>}
+          {!solo.peek() && <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>}
           <button type="button" class="g-round g-main" onClick={session.stop}><Icon name="options" /><span class="visually-hidden">{texts.settings}</span></button>
           <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} onClick={lower ? onEasier : session.restart}>
             <Icon name="again" /><span>{lower ? (rank?.rungs ? texts.replayRung : texts.replayEasier)(lower.label) : texts.replay}</span>
