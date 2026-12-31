@@ -2,7 +2,7 @@
 import { profileKey, profileStore, type StorageEntries } from '../core/storage';
 import { effect, signal, untracked } from '@preact/signals';
 import type { Session } from '../core/session';
-import { hasLevelProgress, legacyProgress, mergeProgress } from './savedProgress';
+import { hasLevelProgress, legacyProgress, mergeProgress, newerProgress } from './savedProgress';
 import { decode, fields, newer, profileOf, tryStorage, withProfile } from './storageData';
 
 export const STORAGE_KEY = profileKey('saved');
@@ -95,7 +95,7 @@ export function createSaved(storage: () => StorageEntries) {
     state.value = readBoth().games;
   }
 
-  function change(id: string, next: (game: SavedGame) => SavedGame) {
+  function change(id: string, next: (game: SavedGame) => SavedGame, erase = false) {
     const { saved, levels, games } = readBoth();
     const before = games[id] ?? {};
     const old = saved.games[id] ?? {};
@@ -106,12 +106,18 @@ export function createSaved(storage: () => StorageEntries) {
     if (game === before && visible === (local ?? before)) return;
     const { round, progress, rungs } = game;
     const extended = extendedRound(id, round);
-    put(levels.games, id, { round: extended ? round : undefined, progress: hasLevelProgress(id) ? progress : undefined, rungs });
+    const previous = levels.games[id]?.progress;
+    put(levels.games, id, {
+      round: extended ? round : undefined,
+      progress: !erase && newerProgress(id, previous) ? previous : hasLevelProgress(id) ? progress : undefined,
+      rungs,
+    });
     const keptLevels = write(LEVELS_KEY, levels);
     const compatible = legacyProgress(id, progress);
     put(saved.games, id, {
       round: extended && keptLevels ? undefined : round,
-      progress: !keptLevels && progress && old.progress !== legacyProgress(id, old.progress) ? old.progress : compatible,
+      progress: !erase && (newerProgress(id, old.progress)
+        || !keptLevels && progress && old.progress !== legacyProgress(id, old.progress)) ? old.progress : compatible,
       rungs: !keptLevels && rungs?.length ? old.rungs : undefined,
     });
     const keptSaved = write(STORAGE_KEY, saved);
@@ -144,7 +150,7 @@ export function createSaved(storage: () => StorageEntries) {
     forgetRound(id: string) {
       change(id, game => game.round ? { ...game, round: undefined } : game);
     },
-    erase: (id: string) => change(id, () => ({})),
+    erase: (id: string) => change(id, () => ({}), true),
   };
 }
 export type SavedStore = ReturnType<typeof createSaved>;

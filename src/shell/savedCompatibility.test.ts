@@ -372,3 +372,26 @@ it('keeps a round that v0.2.173 cannot resume in saved while levels refuses it',
   createSaved(() => refusing(storage, key => key === LEVELS_KEY)).keepRound(sand, round);
   expect(createSaved(() => storage).of(sand).round).toEqual(round);
 });
+
+it.each(games)("preserves newer levels progress alongside classic saves in $id", game => {
+  const { storage } = createStorage();
+  const future = 'v2:opaque/é +  %';
+  storage.setItem(LEVELS_KEY, levelText({ [game.id]: { progress: future } }));
+  storage.setItem(STORAGE_KEY, savedText({ [game.id]: { progress: game.compatible } }));
+  const store = createSaved(() => storage);
+  const round = { position: 'classic', options: { vue: '2d' }, at: 1 };
+  const won = game.oldWin(game.compatible);
+  const stillFuture = () =>
+    expect(JSON.parse(storage.getItem(LEVELS_KEY)!).profiles.default.games[game.id].progress).toBe(future);
+  expect(store.of(game.id).progress).toBe(game.compatible);
+  store.keepRound(game.id, round);
+  stillFuture();
+  store.keepProgress(game.id, won);
+  stillFuture();
+  store.keepView(game.id, '3d');
+  stillFuture();
+  expect(createOldSaved(() => storage).of(game.id)).toEqual({ progress: won, round: { ...round, options: { vue: '3d' } } });
+  store.forgetRound(game.id);
+  stillFuture();
+  expect(createOldSaved(() => storage).of(game.id)).toEqual({ progress: won });
+});

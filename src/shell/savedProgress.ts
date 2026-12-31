@@ -6,6 +6,8 @@ const sand = 'bocaux-de-sable';
 
 /** Only these games changed their progress format after v0.2.173. */
 export const hasLevelProgress = (id: string) => id === bridges || id === sand;
+export const newerProgress = (id: string, progress?: string) =>
+  !!progress && hasLevelProgress(id) && isNewerProgress(progress);
 
 export function legacyProgress(id: string, progress?: string): string | undefined {
   if (!progress) return;
@@ -19,7 +21,7 @@ export function legacyProgress(id: string, progress?: string): string | undefine
 export function mergeProgress(id: string, first?: string, second?: string): string | undefined {
   if (!first || !second) return first || second;
   if (!hasLevelProgress(id)) return second;
-  if (isNewerProgress(second)) return first;
-  if (isNewerProgress(first)) return second;
+  if (newerProgress(id, second)) return first;
+  if (newerProgress(id, first)) return second;
   return (id === bridges ? mergeBridgeProgress(first, second) : mergeSandProgress(first, second)) || undefined;
 }
