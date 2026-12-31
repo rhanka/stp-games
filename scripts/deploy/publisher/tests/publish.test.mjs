@@ -223,7 +223,7 @@ async function gamesCi(t, { repository = repositories[0], signer = repositories[
     return new Response(null, { status: 404 });
   };
   const opts = optsFor(fx, cosignBin, { app, digest, sites: loadSites(join(dir, 'sites.json')), fetchFn,
-    githubApiUrl: undefined, publicBaseUrl: fx.s3Url + '/bucket/' + app + '/live', readBackTimeoutMs: 0,
+    githubApiUrl: undefined, publicBaseUrl: fx.s3Url + '/bucket/' + app + '/live',
     releaseTag: tag, expectedManifestDigest: sha(fx.state.manifestBytes) });
   opts.env.SPA_GITHUB_READ_TOKEN = token;
   opts.env.GITHUB_REPOSITORY = repository;
@@ -435,11 +435,12 @@ test('Games CI reports only dry-run 403s as unknown and still rejects every know
   const unknown = [];
   const onUnknownRead = (error, asset) => unknown.push([error.message, asset]);
   const deny = (status) => async (key) => { throw Object.assign(new Error(key), { status }); };
-  const run = (get, extra) => publishApp(optsFor(fx, cosignBin, { digest, s3: { get }, dryRun: true,
+  const run = (get, extra) => publishApp(optsFor(fx, cosignBin, { digest,
+    s3: { get, list: async () => [] }, dryRun: true, wait: async () => {},
     beforeWrite: assert.fail, readBack: assert.fail, onUnknownRead, ...extra }));
   const pointer = 'stp-games/release.txt', asset = 'stp-games/live/assets/app-aaa.js';
   const result = await run(deny(403));
-  assert.deepEqual(unknown, [[pointer, false], [asset, true]]);
+  assert.deepEqual(unknown, [[`S3 GET ${pointer}: HTTP 403`, false], [`S3 GET ${asset}: HTTP 403`, true]]);
   assert.deepEqual(result.unknownReads, [pointer, asset]);
   assert.equal(result.files.find((f) => f.path.startsWith('assets/')).action, 'unknown');
   await assert.rejects(run(deny(403), { dryRun: false }), { status: 403 });
@@ -484,8 +485,8 @@ test('Games CI keeps a failed lock through expiry, even on failed receipt storag
     const now = () => new Date('2027-01-15T12:00:00Z');
     const readBack = async () => { if (!failReceipt) throw new Error('CI read failed'); };
     if (failReceipt) fx.state.failPut = 'receipt.json';
-    await assert.rejects(publishApp({ ...opts, readBack, keepLockOnFailure: true, now }),
-      failReceipt ? /receipt.json: HTTP 500/ : /CI read failed/);
+    await assert.rejects(publishApp({ ...opts, readBack, keepLockOnFailure: true, now, wait: async () => {} }),
+      failReceipt ? /receipt.json: HTTP 500/ : /CI read-back GET \/: request failed/);
     const lock = JSON.parse(keyBody(fx, opts.app + '/publish.lock.json'));
     assert.ok(lock.token);
     assert.equal(lock.expiresAt, '2027-01-15T12:10:00.000Z');
@@ -497,7 +498,7 @@ test('Games CI keeps a failed lock through expiry, even on failed receipt storag
 
 test('Games CI cannot replace byte checks with a no-op or claim success after losing the lock', async (t) => {
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
-  const opts = optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 0 });
+  const opts = optsFor(fx, cosignBin, { digest });
   fx.state.corruptPublic = true;
   await assert.rejects(publishApp({ ...opts, readBack: async () => {} }), /read-back mismatch/);
   const receipt = () => JSON.parse(keyBody(fx, 'stp-games/releases/' + digest + '/receipt.json'));
@@ -662,24 +663,31 @@ test('way back: GitHub releases failing (403) falls back to the signed S3 copy',
   assert.equal(keyBody(fx, 'stp-games/live/index.html'), '<html>v1</html>');
 });
 
-test('read-back retries a stale non-assets answer, then succeeds (I2)', async (t) => {
+test('read-back refuses a stale non-assets answer on the first mismatch', async (t) => {
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
   fx.state.staleIndexReads = 2;
-  const r = await publishApp(optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 5000, readBackRetryMs: 10 }));
-  assert.equal(r.ok, true);
+  await assert.rejects(publishApp(optsFor(fx, cosignBin, { digest, wait: () => assert.fail('mismatch retried') })),
+    /read-back mismatch for index\.html/);
+  assert.equal(fx.state.staleIndexReads, 1);
   assert.equal(keyBody(fx, 'stp-games/live/index.html'), '<html>v1</html>');
 });
 
-test('read-back waits for an asset that the site server has not verified yet', async (t) => {
+test('read-back refuses a missing public asset on the first 404', async (t) => {
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
   fx.state.lateAssetReads = 2;
-  assert.equal((await publishApp(optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 5000, readBackRetryMs: 10 }))).ok, true);
+  await assert.rejects(publishApp(optsFor(fx, cosignBin, { digest, wait: () => assert.fail('404 retried') })),
+    /read-back GET assets\/app-aaa\.js: HTTP 404/);
+  assert.equal(fx.state.lateAssetReads, 1);
 });
 
-test('read-back mismatch is an error and repeats what the site says', async (t) => {
+test('read-back mismatch identifies the file without echoing public response bytes', async (t) => {
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
   fx.state.corruptPublic = true;
-  await assert.rejects(publishApp(optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 50, readBackRetryMs: 10 })), /read-back mismatch for assets\/app-aaa\.js; the site says: tampered/);
+  await assert.rejects(publishApp(optsFor(fx, cosignBin, { digest })), (error) => {
+    assert.match(error.message, /read-back mismatch for assets\/app-aaa\.js/);
+    assert.doesNotMatch(error.message, /tampered/);
+    return true;
+  });
 });
 
 test('CLI wiring with fake cosign executable; secrets absent from output and argv', async (t) => {

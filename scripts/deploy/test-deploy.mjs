@@ -264,19 +264,19 @@ test('both environments must restrict deployments to the main branch and product
 
 const fileEntry = (path, content) => ({ path, size: Buffer.byteLength(content), sha256: sha256(content) });
 
-test('final read-back retries a network fault five times and stops immediately on different bytes', async () => {
+test('final read-back retries a network fault twice and stops immediately on different bytes', async () => {
   const expected = { version: '0.2.183', files: [fileEntry('index.html', 'new')] };
   const delays = [];
   let reads = 0;
   await publication.verifyLive(productionUrl, expected, {
     read: async () => {
-      if (++reads <= 5) throw new TypeError('fetch failed');
+      if (++reads <= 2) throw new TypeError('fetch failed');
       return Buffer.from('new');
     },
     wait: async (ms) => { delays.push(ms); },
   });
-  assert.equal(reads, 6);
-  assert.deepEqual(delays, Array(5).fill(30_000));
+  assert.equal(reads, 3);
+  assert.deepEqual(delays, [500, 1500]);
   reads = 0;
   await assert.rejects(publication.verifyLive(productionUrl, expected, {
     read: async () => {
@@ -284,8 +284,8 @@ test('final read-back retries a network fault five times and stops immediately o
       throw new TypeError('fetch failed');
     },
     wait: async () => {},
-  }), /index\.html: fetch failed/);
-  assert.equal(reads, 6);
+  }), /public GET index\.html: network request failed/);
+  assert.equal(reads, 3);
   await assert.rejects(publication.verifyLive(productionUrl, expected, {
     read: async () => Buffer.from('old'),
     wait: () => assert.fail('Different bytes must not be retried'),
@@ -320,7 +320,8 @@ test('publication fault diagnostics report the pointer, home page and both versi
     report: (line) => log.push(line),
   });
   assert.match(log[0], /release\.txt.*bucket unavailable/);
-  assert.match(log[1], /home page.*home unavailable/);
+  assert.match(log[1], /home page.*public GET index\.html: request failed/);
+  assert.doesNotMatch(log[1], /home unavailable/);
   assert.match(log[2], /0\/2.*v0\.2\.183.*1 could not be read/);
   assert.match(log[3], /1\/2.*v0\.2\.182.*1 could not be read/);
 });
@@ -503,7 +504,7 @@ async function publisherFixture(t) {
     return new Response(null, { status: 404 });
   };
   const options = { app: site.app, sites: [site], digest, expectedManifestDigest: manifestDigest, releaseTag: tag,
-    env: {}, cosignBin, fetchFn, s3, keepLockOnFailure: true, readBackTimeoutMs: 0,
+    env: {}, cosignBin, fetchFn, s3, keepLockOnFailure: true,
     now: () => new Date('2026-12-28T00:00:00Z') };
   return { publish: (overrides) => publisher.publishApp({ ...options, ...overrides }),
     site, digest, bundle, pointer, lock, storage, writes, s3, index, fetchFn, publicReads };
@@ -534,11 +535,11 @@ test('a changed public file fails built-in read-back before the CI callback', as
     fetchFn: (url, init) => new URL(url).pathname === '/index.html' ? new Response('altered') : fetchFn(url, init),
     beforeWrite: () => assert.deepEqual(writes, []),
     readBack: () => assert.fail('CI reading must follow successful built-in reading'),
-  }), /read-back mismatch for index\.html.*HTTP 404/);
+  }), /read-back mismatch for index\.html \(public GET\)/);
   assert.equal(JSON.parse(storage.get(receiptKey)).ok, false);
   const later = () => new Date('2026-12-28T00:11:00Z');
   const receipt = await publish({ servedDigest: digest, now: later,
-    readBack: () => assert.deepEqual(publicReads, ['/.release.json', '/index.html']) });
+    readBack: () => assert.deepEqual(publicReads, ['/index.html']) });
   assert.equal(receipt.ok, true);
   assert.equal(storage.get(pointer).toString(), `${digest}\n${former}\n`);
 });

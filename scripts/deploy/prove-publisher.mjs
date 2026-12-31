@@ -56,7 +56,7 @@ function fixture(version, directory, signing) {
     version, digest, manifestDigest, commit: manifest.commit, manifest,
     options: {
       app: site.app, sites: [site], digest, releaseTag: tag, expectedManifestDigest: manifestDigest,
-      env: { GITHUB_REPOSITORY: repository }, cosignBin: signing ? queueCosign : cosignBin(), readBackTimeoutMs: 0,
+      env: { GITHUB_REPOSITORY: repository }, cosignBin: signing ? queueCosign : cosignBin(),
       fetchFn: async (url) => {
         if (responses.has(url)) return responses.get(url)();
         const where = new URL(url);
@@ -85,11 +85,17 @@ assert.equal(files.filter(({ contentType }) => contentType === 'audio/flac').len
 assert.ok(local.commit.startsWith(buildCommit(files.find(({ path }) => path === 'index.html').bytes.toString())));
 
 for (const release of [current, next, local]) {
-  const reachedWrite = new Error('Reached the first write without touching storage');
-  const guard = { ...fakeBucket, put: async () => { throw reachedWrite; } };
+  let firstWrite;
+  const guard = { ...fakeBucket, put: async (path) => {
+    firstWrite ??= path;
+    throw new Error('Reached the first write without touching storage');
+  } };
   const dry = await publishApp({ ...release.options, s3: guard, dryRun: true, now: () => now });
   assert.ok(dry.ok && dry.dryRun);
-  await assert.rejects(publishApp({ ...release.options, s3: guard, now: () => now }), (error) => error === reachedWrite);
+  assert.equal(firstWrite, undefined);
+  await assert.rejects(publishApp({ ...release.options, s3: guard, now: () => now }),
+    { message: `S3 PUT ${site.folder}/publish.lock.json: request failed` });
+  assert.equal(firstWrite, `${site.folder}/publish.lock.json`);
   assert.equal(objects.size, 0);
   console.log(`v${release.version} accepted through the first write (${dry.files.length} files)`);
 }
