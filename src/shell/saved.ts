@@ -8,6 +8,9 @@ import { decode, fields, newer, profileOf, tryStorage, withProfile } from './sto
 export const STORAGE_KEY = profileKey('saved');
 export const LEVELS_KEY = profileKey('levels');
 const VERSION = 1;
+// The published levels reader rewrites the classic game entry.
+const R2_ID = 'grand-ressort/r2';
+const levelIdOf = (id: string) => id === 'grand-ressort' ? R2_ID : id;
 /** Character limits for incoming game data. */
 const LONGEST = { position: 20_000, progress: 2_000 };
 
@@ -37,7 +40,7 @@ function readGames(root: ReturnType<typeof decode>, levels: boolean): Games {
     const { round, progress, rungs } = fields(value);
     put(games, id, {
       round: roundOf(round),
-      progress: isText(progress, hasLevelProgress(id) ? Infinity : LONGEST.progress) ? progress : undefined,
+      progress: isText(progress, hasLevelProgress(id) || levels && id === R2_ID ? Infinity : LONGEST.progress) ? progress : undefined,
       rungs: Array.isArray(rungs) ? rungs.filter(rung => isText(rung, 64)) : undefined,
     });
   }
@@ -62,6 +65,7 @@ function joined(id: string, saved: SavedGame = {}, levels: SavedGame = {}): Save
 export function createSaved(storage: () => StorageEntries) {
   const visit: Games = Object.create(null);
   const resets = new Set<string>();
+  const notices = new Set<string>();
   const read = (key: string) => {
     const text = tryStorage(() => storage().getItem(key));
     const root = decode(text);
@@ -84,7 +88,8 @@ export function createSaved(storage: () => StorageEntries) {
     changed: undefined as { id: string; game: SavedGame } | undefined,
   });
   const state = signal(readBoth());
-  const combine = (id: string, disk: ReturnType<typeof readBoth>) => joined(id, disk.saved.games[id], disk.levels.games[id]);
+  const levelGame = (id: string, games: Games) => games[levelIdOf(id)] ?? games[id];
+  const combine = (id: string, disk: ReturnType<typeof readBoth>) => joined(id, disk.saved.games[id], levelGame(id, disk.levels.games));
   function withVisit(id: string, stored: SavedGame) {
     const pending = visit[id];
     return pending && (resets.has(id) ? pending : { ...joined(id, pending, stored), round: pending.round });
@@ -107,7 +112,8 @@ export function createSaved(storage: () => StorageEntries) {
     erase ||= resets.has(id);
     const before = combine(id, disk);
     const old = saved.games[id] ?? {};
-    const priorLevels = levels.games[id];
+    const levelId = levelIdOf(id);
+    const priorLevels = levelGame(id, levels.games);
     const remembered = visit[id];
     const local = withVisit(id, before);
     const base = strict && local ? local : before;
@@ -123,8 +129,9 @@ export function createSaved(storage: () => StorageEntries) {
     const full = progress && (fullProgress
       ? fullProgress(progress, !!(extended || protectSaved || saved.text === undefined || newer(saved.root.version, VERSION)))
       : format && progress);
-    put(levels.games, id, { round: extended ? round : undefined, progress: protectLevels ? priorLevels?.progress : full, rungs });
-    const keptLevels = strict && !priorLevels && !levels.games[id] || write(LEVELS_KEY, levels);
+    if (levelId !== id) delete levels.games[id];
+    put(levels.games, levelId, { round: extended ? round : undefined, progress: protectLevels ? priorLevels?.progress : full, rungs });
+    const keptLevels = strict && !priorLevels && !levels.games[levelId] || write(LEVELS_KEY, levels);
     const classic = (text?: string) => text && format ? format.legacy(text) : text;
     let keptSaved = false;
     if (strict && keptLevels && tryStorage(() => storage().getItem(STORAGE_KEY)) !== saved.text) {
@@ -143,13 +150,14 @@ export function createSaved(storage: () => StorageEntries) {
     if (keptSaved && keptLevels && !(strict && protectLevels && full)) {
       delete visit[id];
       resets.delete(id);
+      notices.delete(id);
     } else {
       visit[id] = result;
       if (strict && erase) resets.add(id);
+      if (format?.notice && !remembered && (round !== before.round || progress !== before.progress || rungs !== before.rungs)) notices.add(id);
     }
     disk.changed = { id, game: result };
     state.value = disk;
-    if (strict && visit[id] && !remembered) format?.warn?.();
   }
 
   const of = (id: string) => {
@@ -161,6 +169,7 @@ export function createSaved(storage: () => StorageEntries) {
   const keepRound = (id: string, round?: SavedRound) => change(id, game => ({ ...game, round }));
   return {
     of, keepRound, refresh,
+    takeNotice: (id: string) => notices.delete(id) ? saveFormat(id)?.notice?.() : undefined,
     keepProgress(id: string, progress: string) {
       const format = saveFormat(id);
       if (isText(progress, format ? format.limit ?? Infinity : LONGEST.progress)) {
@@ -194,7 +203,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** Keeps what the game says of its round, from its first step on. A round that ends leaves nothing to resume; one that is stopped or left does. */
-export function followSaved(session: Pick<Session, 'state' | 'options'>, id: string, store: SavedStore, now = Date.now): () => void {
+export function followSaved(session: Pick<Session, 'state' | 'options'>, id: string, store: SavedStore, now = Date.now, notice?: (text?: string) => void): () => void {
   let previousProgress: string | undefined;
   return effect(() => {
     const state = session.state.value;
@@ -204,11 +213,17 @@ export function followSaved(session: Pick<Session, 'state' | 'options'>, id: str
     untracked(() => {
       if (progress && progress !== previousProgress && progress !== store.of(id).progress) store.keepProgress(id, progress);
       previousProgress = progress;
-      if (position === undefined) return;
       if (state.phase === 'ended') {
-        if (store.of(id).round) store.keepRound(id, undefined);
-      } else if (position !== '' && position !== store.of(id).round?.position) {
+        if (position !== undefined && store.of(id).round) store.keepRound(id, undefined);
+      } else if (position && position !== store.of(id).round?.position) {
         store.keepRound(id, { position, options: session.options(), at: now() });
+      }
+      if (notice) {
+        if (state.phase === 'playing') notice();
+        else {
+          const text = store.takeNotice(id);
+          if (text) notice(text);
+        }
       }
     });
   });

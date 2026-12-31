@@ -74,13 +74,14 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const recordings = hasRecordedVoice(meta.id);
   const selection = module.selection?.ready?.value;
   const [target, openSelection] = useState<SelectionTarget>();
+  const [saveNotice, setSaveNotice] = useState<string>();
   const entry = target?.[0] ?? selection?.initial?.(meta.id);
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   useEffect(() => (heard ? followRound(session, (game) => worldOf(meta, game.place, chosenAge.peek()), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
   useEffect(() => profile && followFailure(meta, profile), [meta]);
-  useEffect(() => profile && followSaved(session, meta.id, profile), [session, meta]);
+  useEffect(() => profile && followSaved(session, meta.id, profile, Date.now, setSaveNotice), [session, meta]);
   useEffect(() => followResults(session, meta), [session, meta]);
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
@@ -214,6 +215,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         meta={played}
         session={session}
         state={state}
+        saveNotice={saveNotice}
         voice={spoken.current}
         minutes={rules.minutes}
         rank={rank}

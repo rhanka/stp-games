@@ -6,17 +6,50 @@ import '../games/grand-ressort';
 import { createStorage } from './learning/testStorage';
 import { createSaved, LEVELS_KEY, STORAGE_KEY } from './saved';
 import { createSaved as createOldSaved, readRessortBest as readOldBest } from './testing/v0.2.173Saved';
+import { createSaved as createPublishedSaved } from './testing/v0.2.204Saved';
 
 const id = 'grand-ressort';
+const r2Id = id + '/r2';
 const v1 = (best: Record<string, readonly [number, number]>) => JSON.stringify({ version: 1, best });
 const classicBest = v1({ 'etabli/normal': [1500, 18] });
 const beaten = v1({ 'etabli/normal': [1400, 18] });
 const pilotBest = ressortR2(v1({ 'billet/normal': [500, 12] }))!;
+// Give the last course slot a record and set a flag; neither fits the classic projection.
+const laterBest = (() => {
+  const bytes = Uint8Array.from(atob(pilotBest.slice(3)), char => char.charCodeAt(0));
+  new DataView(bytes.buffer).setUint32(191 * 4, 3456 | (255 << 24), true);
+  bytes[192 * 4] = 1;
+  return 'R2.' + btoa(String.fromCharCode(...bytes));
+})();
 const plain = { position: '1 etabli normal -1 100 0 0 0 0', options: { niveau: 'etabli', allure: 'normal', vue: '2d' }, at: 1 };
 const adventure = { position: '2 1 1 1 s 1 1 normal p 0 80 300 0 0 1000 0', options: { niveau: 'billet', monde: 'atelier', vue: '2d' }, at: 2 };
 const savedText = (progress: string) => JSON.stringify({ version: 1, games: { [id]: { progress } } });
-const levelText = (progress: string) => JSON.stringify({ version: 1, profiles: { default: { games: { [id]: { progress } } } } });
-const levelGame = (storage: Storage) => JSON.parse(storage.getItem(LEVELS_KEY)!).profiles.default.games[id];
+const levelText = (progress: string, key = r2Id) => JSON.stringify({ version: 1, profiles: { default: { games: { [key]: { progress } } } } });
+const levelGame = (storage: Storage, key = LEVELS_KEY) => JSON.parse(storage.getItem(key)!).profiles.default.games[r2Id];
+const rollbackReaders = [
+  ['v0.2.173', createOldSaved],
+  ['v0.2.204', createPublishedSaved],
+] as const;
+
+it.each(rollbackReaders)('preserves a separate levels entry when %s saves a position and record', (version, createRollback) => {
+  const { storage } = createStorage();
+  const rollback = createRollback(() => storage);
+  const extra = { games: { [r2Id]: { progress: pilotBest } } };
+  const r2 = { progress: laterBest, round: adventure };
+  const profile = () => JSON.parse(storage.getItem(LEVELS_KEY)!).profiles;
+  storage.setItem(LEVELS_KEY, JSON.stringify({
+    version: 1,
+    profiles: { default: { games: { [r2Id]: r2, [id]: r2 } }, extra },
+  }));
+
+  rollback.keepRound(id, plain);
+  expect(profile().default.games[r2Id]).toEqual(r2);
+  if (version === 'v0.2.204') expect(profile().default.games[id]).toBeUndefined();
+  rollback.keepProgress(id, beaten);
+  expect(profile().default.games[r2Id]).toEqual(r2);
+  expect(profile().extra).toEqual(extra);
+  expect(createRollback(() => storage).of(id)).toMatchObject({ round: plain, progress: beaten });
+});
 
 afterEach(() => {
   speak('fr');
@@ -135,8 +168,9 @@ it.each(['throws', 'ignores'])('keeps the old saved bytes while levels %s, then 
   const latest = { ...adventure, options: { ...adventure.options, vue: '3d' } };
   expect([...entries]).toEqual(before);
   expect(writes).toEqual([LEVELS_KEY, LEVELS_KEY, LEVELS_KEY]);
-  expect(alert).toHaveBeenCalledTimes(1);
-  expect(alert).toHaveBeenCalledWith(expect.stringContaining(mode === 'throws' ? 'page est ouverte' : 'page stays open'));
+  expect(alert).not.toHaveBeenCalled();
+  expect(store.takeNotice(id)).toContain(mode === 'throws' ? 'page est ouverte' : 'page stays open');
+  expect(store.takeNotice(id)).toBeUndefined();
   expect(store.of(id)).toEqual({ round: latest, progress: mergeRessortProgress(ressortR2(classicBest)!, pilotBest) });
   expect(createOldSaved(() => storage).of(id)).toEqual({ round: plain, progress: classicBest });
   createOldSaved(() => storage).keepProgress(id, beaten);
@@ -150,58 +184,59 @@ it.each(['throws', 'ignores'])('keeps the old saved bytes while levels %s, then 
   expect(createSaved(() => storage).of(id)).toEqual({ round: latest, progress: full });
 });
 
-it('round-trips records and checkpoints through v0.2.173, two tabs, and an erase (f)', () => {
+it.each(rollbackReaders)('round-trips records and checkpoints through %s, two tabs, and an erase (f)', (_version, createRollback) => {
   const { storage, entries } = createStorage();
-  const guest = { games: { [id]: { progress: pilotBest, round: adventure } } };
+  const guest = { games: { [r2Id]: { progress: pilotBest, round: adventure } } };
   storage.setItem(LEVELS_KEY, JSON.stringify({ version: 1, profiles: { guest } }));
   const a = createSaved(() => storage);
-  a.keepProgress(id, mergeRessortProgress(pilotBest, classicBest)!);
+  a.keepProgress(id, mergeRessortProgress(laterBest, classicBest)!);
   a.keepRound(id, { ...plain, options: { ...plain.options, monde: 'atelier' } });
-  expect(createOldSaved(() => storage).of(id).round).toEqual(plain);
+  expect(createRollback(() => storage).of(id).round).toEqual(plain);
   a.keepRound(id, adventure);
 
   const beforeLaunch = [...entries];
   const b = createSaved(() => storage);
-  const old = createOldSaved(() => storage);
+  const old = createRollback(() => storage);
   b.refresh();
   expect([...entries]).toEqual(beforeLaunch);
   expect(old.of(id).round).toBeUndefined();
   expect(b.of(id).round).toEqual(adventure);
 
-  // The v0.2.173 win updates time and gears independently.
+  // The classic win updates time and gears independently.
   const best = readOldBest(old.of(id).progress);
   expect(best).toEqual({ 'etabli/normal': [1500, 18] });
   const [time, gears] = best['etabli/normal'];
   best['etabli/normal'] = [Math.min(time, 1400), Math.max(gears, 8)];
   old.keepProgress(id, v1(best));
   old.keepRound(id, plain);
-  expect(createSaved(() => storage).of(id).round).toEqual(plain);
+  expect(levelGame(storage)).toEqual({ round: adventure, progress: mergeRessortProgress(laterBest, classicBest) });
+  expect(createSaved(() => storage).of(id)).toMatchObject({ round: plain, progress: mergeRessortProgress(laterBest, beaten) });
   b.keepProgress(id, ressortR2(v1({ 'boite/vif': [4321, 90] }))!);
   a.refresh();
-  const expected = { 'etabli/normal': [1400, 18], 'boite/vif': [4321, 90] };
-  expect(readOldBest(createOldSaved(() => storage).of(id).progress)).toEqual(expected);
-  expect(a.of(id).progress).toBe(mergeRessortProgress(pilotBest, v1({ 'etabli/normal': [1400, 18], 'boite/vif': [4321, 90] })));
+  const expected = { 'etabli/normal': [1400, 18], 'boite/vif': [4321, 90] } as const;
+  expect(readOldBest(createRollback(() => storage).of(id).progress)).toEqual(expected);
+  expect(a.of(id).progress).toBe(mergeRessortProgress(laterBest, v1(expected)));
   expect(levelGame(storage).round).toBeUndefined();
   a.erase(id);
   b.refresh();
   expect(b.of(id)).toEqual({});
-  expect(createOldSaved(() => storage).of(id)).toEqual({});
+  expect(createRollback(() => storage).of(id)).toEqual({});
   expect(levelGame(storage)).toBeUndefined();
   expect(JSON.parse(storage.getItem(LEVELS_KEY)!).profiles.guest).toEqual(guest);
 
   const freshWin = { 'train/calme': [1100, 20] } satisfies Record<string, [number, number]>;
-  createOldSaved(() => storage).keepProgress(id, v1(freshWin));
+  old.keepProgress(id, v1(freshWin));
   const afterErase = [...entries];
   expect(createSaved(() => storage).of(id).progress).toBe(v1(freshWin));
   expect([...entries]).toEqual(afterErase);
   b.keepProgress(id, pilotBest);
   expect(b.of(id).progress).toBe(mergeRessortProgress(pilotBest, v1(freshWin)));
-  expect(readOldBest(createOldSaved(() => storage).of(id).progress)).toEqual(freshWin);
+  expect(readOldBest(createRollback(() => storage).of(id).progress)).toEqual(freshWin);
 });
 
-it('rechecks saved if an old tab wins between the two writes', () => {
+it.each(rollbackReaders)('rechecks saved if a %s tab wins between the two writes', (_version, createRollback) => {
   const { storage } = createStorage();
-  const old = createOldSaved(() => storage);
+  const old = createRollback(() => storage);
   old.keepProgress(id, classicBest);
   let interleave = true;
   const store = createSaved(() => ({ ...storage, setItem(key, value) {
@@ -213,7 +248,7 @@ it('rechecks saved if an old tab wins between the two writes', () => {
   } }));
   store.keepProgress(id, pilotBest);
   expect(levelGame(storage).progress).toBe(mergeRessortProgress(pilotBest, beaten));
-  expect(createOldSaved(() => storage).of(id).progress).toBe(beaten);
+  expect(createRollback(() => storage).of(id).progress).toBe(beaten);
 });
 
 it('can retry a refused erase without reviving either copy', () => {
@@ -255,11 +290,11 @@ it('keeps an additional profile space isolated through launch, write, and erase'
     expect([...entries]).toEqual(beforeLaunch);
     saved.keepProgress(id, pilotBest);
     saved.keepRound(id, adventure);
-    expect(JSON.parse(storage.getItem(slotLevels)!).profiles.default.games[id]).toEqual({ progress: pilotBest, round: adventure });
+    expect(levelGame(storage, slotLevels)).toEqual({ progress: pilotBest, round: adventure });
     expect(storage.getItem(LEVELS_KEY)).toBeNull();
     expect(storage.getItem(STORAGE_KEY)).toBe(original);
     saved.erase(id);
-    expect(JSON.parse(storage.getItem(slotLevels)!).profiles.default.games[id]).toBeUndefined();
+    expect(levelGame(storage, slotLevels)).toBeUndefined();
     expect(JSON.parse(storage.getItem(slotSaved)!).games[id]).toBeUndefined();
     expect(storage.getItem(STORAGE_KEY)).toBe(original);
   } finally {
@@ -268,10 +303,10 @@ it('keeps an additional profile space isolated through launch, write, and erase'
   }
 });
 
-it('leaves both copies untouched until the game registers its codec', async () => {
+it.each([r2Id, id])('leaves both copies untouched until the game registers its codec (%s)', async key => {
   const { storage, entries } = createStorage();
   storage.setItem(STORAGE_KEY, savedText(beaten));
-  storage.setItem(LEVELS_KEY, levelText(mergeRessortProgress(pilotBest, classicBest)!));
+  storage.setItem(LEVELS_KEY, levelText(mergeRessortProgress(pilotBest, classicBest)!, key));
   const before = [...entries];
 
   vi.resetModules();
@@ -289,6 +324,7 @@ it('leaves both copies untouched until the game registers its codec', async () =
 
     store.keepRound(id, plain);
     expect(levelGame(storage).progress).toBe(mergeRessortProgress(pilotBest, beaten));
+    expect(JSON.parse(storage.getItem(LEVELS_KEY)!).profiles.default.games[id]).toBeUndefined();
     expect(createOldSaved(() => storage).of(id)).toEqual({ round: plain, progress: beaten });
   } finally {
     vi.resetModules();

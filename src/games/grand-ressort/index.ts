@@ -313,9 +313,9 @@ registerSaveFormat(meta.id, {
       key === 'niveau' || key === 'allure' || key === 'vue')),
   }),
   full: (progress, needsCopy) => needsCopy || isRessortR2(progress) ? ressortR2(progress) : undefined,
-  warn: () => globalThis.window?.alert(language === 'fr'
+  notice: () => language === 'fr'
     ? 'La partie et les records du Grand Ressort n’ont pas pu être enregistrés. Ils restent disponibles tant que cette page est ouverte.'
-    : 'Le Grand Ressort could not save your round and records. They remain available while this page stays open.'),
+    : 'Le Grand Ressort could not save your round and records. They remain available while this page stays open.',
 });
 
 export default module;

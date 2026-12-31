@@ -16,13 +16,13 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 416 |
-| STP Games Free Play Licence 1.0 | 2,801 |
+| STP Games Free Play Licence 1.0 | 2,802 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,877** |
+| **Total** | **3,878** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -139,8 +139,8 @@ The shared progress-mark merge is in the engine table. The game formats
 in `src/core/bridgeProgress.ts`, `sandProgress.ts`, `ressortProgress.ts` and its
 tests, the save adapter `src/shell/savedProgress.ts`, and `saved.ts`,
 `saved.test.ts`, `savedCompatibility.test.ts`, `savedRessort.test.ts`,
-`testing/v0.2.173Results.ts` and
-`testing/v0.2.173Saved.ts` follow the games licence. The generic storage
+`testing/v0.2.173Results.ts`, `testing/v0.2.173Saved.ts`, and
+`testing/v0.2.204Saved.ts` follow the games licence. The generic storage
 parsing helpers in `src/shell/storageData.ts` are in the engine table.
 
 `e2e/unit-sequencer.ts` contains measured costs for actual game tests.

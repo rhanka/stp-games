@@ -11,7 +11,7 @@ export interface SaveFormat {
   readonly classicRound?: (round: SavedRound) => SavedRound;
   /** A format that needs levels to succeed before saving its classic projection. */
   readonly full?: (progress: string, needsCopy: boolean) => string | undefined;
-  readonly warn?: () => void;
+  readonly notice?: () => string;
 }
 
 const formats = signal<ReadonlyMap<string, SaveFormat>>(new Map());
