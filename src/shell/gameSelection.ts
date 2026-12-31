@@ -34,6 +34,9 @@ export function bindSelection(spec: GameModule['selection'], session: Session,
 /** Controls already offered by a visual chooser are omitted from its round settings. */
 export function otherSettings(meta: GameMeta, options: RoundOptions, plan: StartPlan, selection?: readonly string[], showcase?: ShowcaseSpec) {
   const shown = selection ?? (showcase && [showcase.option, showcase.paintOption, ...showcase.rows ?? []]);
-  return shown ? (meta.options ?? []).filter(option => option !== plan.part && !shown.includes(option.id) && optionApplies(option, options))
+  // The chooser can change the circuit after Settings, so keep its circuit variant available here.
+  const { parts } = meta;
+  const variant = parts && selection?.includes(parts.option) ? parts.variants?.option : undefined;
+  return shown ? (meta.options ?? []).filter(option => option !== plan.part && !shown.includes(option.id) && (option.id === variant || optionApplies(option, options)))
     : plan.settings;
 }

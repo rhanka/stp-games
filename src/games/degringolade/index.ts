@@ -51,7 +51,7 @@ const meta: GameMeta = {
   tutorial: createSteps(texts),
   options: [
     { id: 'circuit', remember: true, label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
-    { id: 'aspect', label: texts.options.look, choices: choicesOf(texts.looks, texts.layouts), default: 'paris' },
+    { id: 'aspect', label: texts.options.look, choices: choicesOf(texts.looks, texts.layouts), default: 'paris', when: { option: 'circuit', value: 'paris' } },
     { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels, texts.alone), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
     { id: 'pilote', remember: true, label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },

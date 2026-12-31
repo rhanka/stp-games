@@ -126,11 +126,13 @@ function CircuitPicture({ id, active = false }: { id: MapId; active?: boolean })
       <g transform={paris ? 'rotate(33 120 80) translate(-63 -3) scale(1.52 1.04)' : undefined}>
         <path d={path} fill="none" stroke="#3c3032" stroke-opacity=".24" stroke-width="10" stroke-linejoin="round" />
         <path d={path} fill="none" stroke="#fff5d9" stroke-width="7.6" stroke-linejoin="round" />
-        <path d={path} fill="none" stroke={road} stroke-width="5.1" stroke-linejoin="round" />
+        <path id={active ? 'kart-active-route' : undefined} d={path} fill="none" stroke={road} stroke-width="5.1" stroke-linejoin="round" />
         <path d={path} fill="none" stroke="#fff5d9" stroke-opacity=".82" stroke-width=".75" stroke-dasharray="3 4" />
         <g class={active ? 'kart-marker-rest' : undefined} transform={`translate(${start})`}>{marker}</g>
         {active && <g class="kart-marker-moving">
-          <animateMotion path={path} dur={paris ? '9s' : '13s'} repeatCount="indefinite" rotate="auto" />
+          <animateMotion dur={paris ? '9s' : '13s'} repeatCount="indefinite" rotate="auto">
+            <mpath href="#kart-active-route" />
+          </animateMotion>
           {marker}
         </g>}
       </g>
