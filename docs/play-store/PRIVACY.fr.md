@@ -63,7 +63,8 @@ que le service de comptes est indisponible.
 
 Le site ne transmet pas les parties sauvegardées, les scores, les réglages, les notes ni les
 commentaires. Il n'utilise aucun outil de mesure d'audience, traceur publicitaire ni script de
-tiers. Les instructions vocales utilisent uniquement les voix qui fonctionnent sur votre appareil
+tiers. Les instructions vocales utilisent les voix de votre appareil ou des voix de
+synthèse enregistrées, téléchargées depuis ce site
 (`localService`).
 
 ## Journaux du serveur

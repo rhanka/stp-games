@@ -31,8 +31,8 @@ owner can confirm.
   nothing more is sent; the client would send ratings and comments only to such a service, if one
   existed (`src/shell/ratings/GameRating.tsx`, `src/shell/account/client.ts`).
   `[TO CONFIRM]` that no account service answers online today.
-- No analytics, no advertising SDK, no third-party scripts. Spoken instructions use only voices
-  that run on the device (`localService === true`, `src/voice/voice.ts`).
+- No analytics, no advertising SDK, no third-party scripts. Spoken instructions use voices
+  that run on the device (`localService === true`, `src/voice/voice.ts`) or recordings served by the site.
 
 **Does the app collect or share any user data? — `[TO CONFIRM]` by the owner.** The app itself
 collects nothing. With accounts closed online, game data stays on the device. The host receives

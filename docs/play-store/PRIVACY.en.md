@@ -54,8 +54,8 @@ carry cookies already present for that address. The current site sets no account
 sign-in and account screens hidden while the account service is unavailable.
 
 The site does not upload saved games, scores, settings, ratings or comments. It uses no analytics,
-advertising trackers or third-party scripts. Spoken instructions use only voices that run on your
-device (`localService`).
+advertising trackers or third-party scripts. Spoken instructions use the voices of your
+device, or recorded synthetic voices downloaded from this site (`localService`).
 
 ## Server logs
 
