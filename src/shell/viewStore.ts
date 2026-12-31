@@ -1,5 +1,5 @@
 import { deviceKey, localStore } from '../core/storage';
-// The view, 2D or 3D, last chosen for each game. It stays on this device: one versioned entry, no network.
+// Page preferences stay on this device in one versioned entry.
 export const STORAGE_KEY = deviceKey('view');
 const VERSION = 1;
 
@@ -21,9 +21,12 @@ export function parseViews(text: string | null): Views {
 
 export interface ViewStore {
   /** The options that show a game as it was last chosen: none for a game never changed. */
-  of(id: string): Readonly<Record<string, string>>;
-  choose(id: string, view: string): void;
+  of(id: string, remembered?: readonly string[]): Readonly<Record<string, string>>;
+  choose(id: string, value: string, option?: string): void;
 }
+
+// Keep the original keys for view preferences. Other options are scoped to their game.
+const optionKey = (id: string, option: string) => option === 'vue' ? id : `${id}/${option}`;
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, the choice lasts for the visit. */
 export function createViewStore(storage: () => Storage): ViewStore {
@@ -38,12 +41,17 @@ export function createViewStore(storage: () => Storage): ViewStore {
     }
   };
   return {
-    of(id): Readonly<Record<string, string>> {
-      const view = all()[id];
-      return view === undefined ? {} : { vue: view };
+    of(id, remembered = []) {
+      const saved = all();
+      const options: Record<string, string> = {};
+      for (const option of ['vue', ...remembered]) {
+        const value = saved[optionKey(id, option)];
+        if (value !== undefined) options[option] = value;
+      }
+      return options;
     },
-    choose(id, view) {
-      chosen[id] = view;
+    choose(id, value, option = 'vue') {
+      chosen[optionKey(id, option)] = value;
       try {
         storage().setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, views: all() }));
       } catch {

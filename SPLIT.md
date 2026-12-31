@@ -6,8 +6,8 @@ This is the map for every version that ships it. The inventory was drawn from ve
 git ls-tree -r --name-only HEAD
 ```
 
-The counts below use the merged tree, including the licence-map files and
-the changes through 0.2.194. Each tracked path has one whole-path assignment
+The counts below include the licence-map files and the changes through
+Midnight Wake's second driving pass. Each tracked path has one whole-path assignment
 from the Engine inventory, the Whole-path assignments table, or the games
 licence for paths left over. Some files contain separately licensed portions,
 such as sound data, the tone curve or glyph outlines. These portions are
@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 401 |
-| STP Games Free Play Licence 1.0 | 2,649 |
+| Apache 2.0 | 402 |
+| STP Games Free Play Licence 1.0 | 2,653 |
 | CC BY-NC 4.0 | 7 |
-| CC BY 4.0 | 116 |
+| CC BY 4.0 | 117 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,708** |
+| **Total** | **3,714** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -91,6 +91,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/shell` | `roundTexts.test.ts` `roundTexts.ts` `router.test.ts` `router.ts` `rungs.ts` `Select.tsx` `settle.ts` `shell.css` |
 | `src/shell` | `shell.test.ts` `showcaseForm.test.ts` `showcaseFrames.test.ts` `showcaseFrames.ts` `startForm.ts` `startPlan.test.ts` `startPlan.ts` `startTexts.test.ts` |
 | `src/shell` | `startTexts.ts` `storageData.ts` `testPage.ts` `typography.test.ts` `typography.ts` `viewStore.test.ts` `viewStore.ts` |
+| `src/shell/testing` | `viewStore.v195.ts` |
 | `src/shell/account` | `account.css` `AccountOpinion.test.ts` `AccountOpinion.tsx` `client.test.ts` `client.ts` `MyDataPanel.tsx` `NotOldEnough.tsx` `storage.test.ts` |
 | `src/shell/account` | `storage.ts` `texts.test.ts` `texts.ts` |
 | `src/shell/build` | `languages.test.ts` `languages.ts` `sheets.test.ts` `sheets.ts` `softBox.ts` `theme.ts` `variables.test.ts` `variables.ts` |
@@ -203,6 +204,7 @@ additions through 0.2.194 alongside the games licence texts.
 | `src/shell/fonts/caprasimo-fr-en.woff2` `src/shell/fonts/caprasimo-LICENSE.txt` `src/shell/fonts/gabarito-700-fr-en.woff2` `src/shell/fonts/gabarito-LICENSE.txt` `src/games/paires/letters.ts` `src/patience/letters.ts` | SIL OFL 1.1 | |
 | `public/instrument-samples/**` | CC BY 4.0 | Instrument recordings and accompanying records. |
 | `public/race-cars/v3/goblin-high.car` `public/race-cars/v3/goblin-high.webp` `public/race-cars/v3/goblin-light.car` `public/race-cars/v3/goblin-light.webp` `public/race-cars/v3/goblin-medium.car` `public/race-cars/v3/goblin-medium.webp` | CC BY 4.0 | Goblin adaptation and atlases. |
+| `src/shell/theme/pictures/box-quai-sillage.webp` | CC BY 4.0 | Catalogue render of the Goblin adaptation. |
 | `public/race-cars/v3/selva-high.car` `public/race-cars/v3/selva-low.car` `public/race-cars/v3/selva-medium.car` | CC BY 4.0 | Selva adaptation. |
 | `public/race-cars/v3/vacum-gt-high.car` `public/race-cars/v3/vacum-gt-light.car` `public/race-cars/v3/vacum-gt-medium.car` | CC BY 4.0 | Vacum GT adaptation. |
 | `public/race-cars/v3/ternik-high.car` `public/race-cars/v3/ternik-low.car` `public/race-cars/v3/ternik-medium.car` | unknown | Excluded adaptation. |
@@ -212,6 +214,8 @@ additions through 0.2.194 alongside the games licence texts.
 | `public/race-cars/v3/ioneve-high.car` `public/race-cars/v3/ioneve-low.car` `public/race-cars/v3/ioneve-medium.car` | unknown | Excluded adaptation. |
 | `public/race-cars/v3/CC-BY-4.0.txt` `public/race-cars/v3/vinish-source-2026-12-27.md` | CC BY 4.0 | Car licence text and source record. |
 | `scripts/deploy/vendor/js-yaml.mjs` `scripts/deploy/vendor/LICENSE` `scripts/deploy/publisher/**` `scripts/deploy/server/**` | MIT | The publisher and server come from another repository of the same owner. Keep their existing LICENSE files. |
+
+The illustrated Goblin in `src/games/quai-sillage/box.ts` traces the catalogue render and retains the model’s CC BY 4.0 terms.
 
 The instrument recordings and the Goblin, Selva and Vacum GT adaptations retain their upstream CC BY 4.0 terms. Vinish.dev declares CC BY 4.0 for the source models of Ternik, Orvane, Cadrin GT, Sorell and Ioneve. Source not verified. The five adaptations above are excluded from the three STP Games licences. See NOTICE.
 

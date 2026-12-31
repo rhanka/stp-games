@@ -1,9 +1,12 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { signal } from '@preact/signals';
 import type { GameMeta } from '../core/contract';
 import { resolveOptions } from '../core/options';
 import { createSession } from '../core/session';
 import { createStartForm as create } from './startForm';
+import { createViewStore, views } from './viewStore';
+
+afterEach(() => vi.restoreAllMocks());
 
 function newVisit() {
   const visit = new Map<string, Readonly<Record<string, string>>>();
@@ -118,4 +121,56 @@ it('compares with the look shown on arrival even as new choices update the visit
   expect(form.matchesRound(kept)).toBe(false);
   form.choose('ink', 'blue');
   expect(form.matchesRound(kept)).toBe(true);
+});
+
+const rememberedGame: GameMeta = {
+  ...meta,
+  id: 'quai-sillage',
+  showcase: { ...meta.showcase!, rows: ['level', 'aide'] },
+  options: [...meta.options!, { ...row('aide', 'avec', 'sans'), remember: true }],
+};
+
+function devicePreferences() {
+  let entry: string | null = null;
+  const store = createViewStore(() => ({
+    getItem: (_key: string) => entry,
+    setItem: (_key: string, text: string) => { entry = text; },
+  }) as Storage);
+  vi.spyOn(views, 'of').mockImplementation(store.of);
+  vi.spyOn(views, 'choose').mockImplementation(store.choose);
+  return store;
+}
+
+it('reopens a remembered option with its last choice and keeps an ordinary row local', () => {
+  devicePreferences();
+  const game = rememberedGame;
+  const opened = newVisit()(game);
+  opened.choose('aide', 'sans');
+  opened.choose('level', 'two');
+  expect(newVisit()(game).options.value).toMatchObject({ aide: 'sans', level: 'one' });
+});
+
+it('uses the default when a remembered choice has been removed', () => {
+  devicePreferences().choose(rememberedGame.id, 'obsolete', 'aide');
+  const kept = { piece: 'one', aide: 'obsolete' };
+  const form = newVisit()(rememberedGame, undefined, kept);
+  expect(form.options.value.aide).toBe('avec');
+  expect(form.ofKept(kept).aide).toBe('avec');
+});
+
+it.each([undefined, 'avec'])('resumes a round with the assist displayed in the form (saved assist %s)', (aide) => {
+  devicePreferences().choose(rememberedGame.id, 'sans', 'aide');
+  const kept: Record<string, string> = { piece: 'one', ...(aide === undefined ? {} : { aide }) };
+  for (const atMount of [undefined, kept]) {
+    const form = newVisit()(rememberedGame, undefined, atMount);
+    expect(form.options.value.aide).toBe('sans');
+    expect(form.matchesRound(kept)).toBe(true);
+    expect(form.ofKept(kept).aide).toBe('sans');
+    form.choose('aide', 'avec');
+    expect(form.matchesRound(kept)).toBe(true);
+    expect(form.ofKept(kept).aide).toBe('avec');
+    form.choose('level', 'two');
+    expect(form.matchesRound(kept)).toBe(false);
+    form.choose('aide', 'sans');
+  }
 });

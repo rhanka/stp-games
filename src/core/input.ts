@@ -40,6 +40,23 @@ export function detectSwipe(dx: number, dy: number, seconds: number): Direction 
   return dy > 0 ? 'down' : 'up';
 }
 
+/** A floating steering anchor follows only once the thumb passes full lock. */
+export function followThumb(anchor: number, x: number, travel: number): number {
+  return Math.max(x - travel, Math.min(x + travel, anchor));
+}
+
+export function thumbTravel(pixels: number, shortSide: number): number {
+  return Math.min(84, Math.max(48, shortSide * 0.15)) / pixels;
+}
+
+/** Smooth a small tremor, then leave a soft centre for fine steering. */
+export const THUMB_SOFT = { dead: 0.08, follow: 0.45 };
+
+export function thumbPull(aim: number): number {
+  const deep = Math.max(0, Math.abs(aim) - THUMB_SOFT.dead) / (1 - THUMB_SOFT.dead);
+  return Math.sign(aim) * deep * (0.6 + 0.4 * deep);
+}
+
 /** A finger or a mouse that plays. */
 interface Pointer {
   readonly id: number;

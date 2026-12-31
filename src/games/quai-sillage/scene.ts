@@ -162,6 +162,8 @@ function carDisplay() {
 }
 
 const IN_VIEW = 111;
+const LOOK_AHEAD = 0.34;
+const angleGap = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function chase(cars?: Cars) {
   const eye: MutableVec3 = [0, 0, 0];
@@ -181,7 +183,7 @@ export function chase(cars?: Cars) {
       { at: keyAt, color: [1.02, 0.77, 0.62], reach: 6 },
     ],
   };
-  let lane = 1.75, aim = 0, rush = 0, speed = 0;
+  let lane = 1.75, aim = 0, rush = 0, speed = 0, roll = 0, dive = 0;
   /** Downloads asked for, one per frame, so their decoding and first drawing stay spread at the start. */
   const issued = new Set<string>();
   const playerDisplay = carDisplay();
@@ -189,13 +191,16 @@ export function chase(cars?: Cars) {
 
   function framing(race: Race, portrait: boolean, calm: boolean) {
     const point = road(race.player.s, (calm ? race.player.lane : lane) * 0.91);
-    const yaw = calm ? road(race.player.s).yaw : aim;
+    const roadYaw = road(race.player.s).yaw;
+    const yaw = calm ? roadYaw : aim;
     const pace = calm ? 0 : speed;
     const nitro = calm ? 0 : rush;
     const back = (portrait ? 6.15 : 6.0) + pace * 0.90 + nitro * 0.50;
-    eye[0] = point.x + Math.sin(yaw) * back;
+    const previewYaw = road(race.player.s + race.player.speed * LOOK_AHEAD).yaw;
+    const follow = calm ? yaw : yaw - 0.58 * angleGap(roadYaw, previewYaw);
+    eye[0] = point.x + Math.sin(follow) * back;
     eye[1] = (portrait ? 2.53 : 2.50) + pace * 0.32 - nitro * 0.09;
-    eye[2] = point.z + Math.cos(yaw) * back;
+    eye[2] = point.z + Math.cos(follow) * back;
     const fov = (portrait ? 1.12 : 0.97) + pace * 0.20 + nitro * 0.07;
     const pitch = (portrait ? 0.10 : 0.11) + pace * 0.026;
     return { point, yaw, fov, pitch };
@@ -207,8 +212,10 @@ export function chase(cars?: Cars) {
       playerDisplay.step(dt);
       for (const display of rivalDisplays) display.step(dt);
       lane = approach(lane, race.player.lane, 12, dt);
-      const yaw = road(race.player.s + race.player.speed * 0.19).yaw;
-      aim = approach(aim, aim + Math.atan2(Math.sin(yaw - aim), Math.cos(yaw - aim)), 12, dt);
+      const yaw = road(race.player.s + race.player.speed * LOOK_AHEAD).yaw;
+      aim = approach(aim, aim + angleGap(aim, yaw), 12, dt);
+      roll = approach(roll, race.lateralForce * 0.10, 8, dt);
+      dive = approach(dive, race.brake * 0.093, 9, dt);
       speed = approach(speed, race.player.speed / BOOST_SPEED, 4, dt);
       rush = approach(rush, Number(race.boosting), race.boosting ? 7 : 4, dt);
     },
@@ -281,10 +288,14 @@ export function chase(cars?: Cars) {
 
         r.push();
         r.translate(p.x, 0.053, p.z);
-        r.rotateY(p.yaw - Math.atan2(car.lateral * 0.88, Math.max(9, car.speed)));
+        r.rotateY(p.yaw + (other ? -Math.atan2(car.lateral * 0.88, Math.max(9, car.speed)) : player.heading));
+        if (!other && !calm) {
+          r.rotateZ(-roll);
+          r.rotateX(-dive);
+        }
         display.show(model, !other || (gap > -6 && gap < 52), (parts, slot, mix) => {
           if (parts) {
-            drawImported(r, parts, `${index}-${slot}-`, car.s, other ? 0 : steer * 0.19, braking, mix);
+            drawImported(r, parts, `${index}-${slot}-`, car.s, other ? 0 : steer * 0.28, braking, mix);
           } else drawCar(r, other ? RIVALS[index] : PLAYER, other, braking, false, mix);
           if (id && parts && braking && mix >= 0) {
             const [x, y, z] = lamps[id];
