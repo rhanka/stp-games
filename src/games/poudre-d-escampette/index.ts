@@ -4,6 +4,7 @@ import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { box } from './box';
 import { createHand, VIEW } from './controls';
+import { look } from './look';
 import { createFlat } from './flat';
 import { type Banner, drawRun, drawStation, drawThumb, layoutOf, nameOfTrick, touchedAt, UPRIGHT } from './hud';
 import { clamp, DT } from './maths';
@@ -20,8 +21,8 @@ const AFTER = 2.6;
 /** For the lessons: a wide, soft slope. `sky`: high in the air, waiting for the hand. */
 const LESSON: Plan = { seed: 5, word: '.'.repeat(80), steep: 0.24, half: 14, sway: 14 };
 
-const lesson = (index: number, prepared?: string, action?: string): TutorialStep =>
-  ({ ...texts.tutorial[index], ...(prepared && { start: { prepared, options: { niveau: 'facile' } } }), ...(action && { action }) });
+const lesson = (index: number, prepared: string, action?: string): TutorialStep =>
+  ({ ...texts.tutorial[index], start: { prepared, options: { niveau: 'facile' } }, ...(action && { action }) });
 
 const meta: GameMeta = {
   id: 'poudre-d-escampette',
@@ -49,7 +50,7 @@ const meta: GameMeta = {
   tutorial: [lesson(0, 'slope', 'turned'), lesson(1, 'slope', 'jumped'), lesson(2, 'sky', 'spun'), lesson(3, 'slope')],
 };
 
-function create(ctx: GameContext): GameInstance {
+function createClassic(ctx: GameContext): GameInstance {
   const { prepared, did, options, part } = ctx;
   const mode = part as Mode;
   const level = options.niveau as Level;
@@ -80,7 +81,7 @@ function create(ctx: GameContext): GameInstance {
   const sounds = createSounds(ctx.sound);
   const command = { ...REST };
   const banner: Banner = { text: '', more: '', age: 0, gold: false };
-  const status = signal(texts.ready[0]);
+  const status = signal(worded(texts.ready));
   const score = signal<number | null>(null);
   /** During a run, the banners and the signs say on the picture what the status says to a screen reader. */
   const written = signal(false);
@@ -108,9 +109,10 @@ function create(ctx: GameContext): GameInstance {
   /** Why this start is refused, or nothing. */
   const shut = () => (run.missing ? `${run.name}. ${texts.locked(run.missing)}` : missingHero() ? `${texts.heroes[HEROES[hero].id][0]}. ${texts.locked(missingHero())}` : '');
   const start = () => {
-    if (shut()) {
+    const reason = shut();
+    if (reason) {
       ctx.sound?.('error');
-      status.value = shut();
+      status.value = reason;
       return;
     }
     play = learning ? QUIET : mode.start(run, ride, level, saved);
@@ -133,7 +135,6 @@ function create(ctx: GameContext): GameInstance {
   };
 
   show(chosen);
-  status.value = worded(texts.ready);
   if (learning) {
     start();
     if (prepared === 'sky') {
@@ -215,7 +216,7 @@ function create(ctx: GameContext): GameInstance {
     },
     field: () => (scene ? scene.eye.field(ride) : flat.field()),
     render(r) {
-      if (!scene) flat.draw(r, ride, run.hour, play, clock);
+      if (!scene) flat.draw(r, ride, run.hour, play, clock, mode);
       if (!play) drawStation(r, layout, run, runs.length, HEROES[hero].id, missingHero());
       else {
         drawRun(r, layout, ride, play, banner);
@@ -230,8 +231,37 @@ function create(ctx: GameContext): GameInstance {
 /** A lesson has no goal, and no end. */
 const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
 
+const { alpine } = texts;
+const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe', choices: [{ value: 'combe', label: alpine.mountain }] };
+const alpineMeta: Partial<GameMeta> = {
+  summary: alpine.summary, rules: alpine.rules, tutorial: undefined,
+  fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
+  upright: { width: 360 }, around: true,
+  look: { ...look, music: undefined, effects: true },
+  parts: { option: 'mode', first: 'combe', levels: false },
+  options: [alpineMode, {
+    id: 'materiel', label: alpine.gear, default: 'skis', remember: true, when: { option: 'mode', value: 'combe' },
+    choices: [{ value: 'skis', label: alpine.skis }, { value: 'board', label: alpine.board }],
+  }, meta.options![2]],
+};
+
+const variants = new WeakMap<GameModule, [GameModule?, GameModule?]>();
 const module: GameModule = {
-  meta, create, scene: FluidRenderer,
+  meta: {
+    ...meta,
+    options: [{ ...meta.options![0], choices: [...meta.options![0].choices, ...alpineMode.choices] }, ...meta.options!.slice(1)],
+  },
+  forAge(age, loaded) {
+    const classic = age === '3-6';
+    let pages = variants.get(loaded);
+    if (!pages) variants.set(loaded, pages = []);
+    return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };
+  },
+  create(ctx) {
+    if (ctx.options.mode === 'combe') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
+    return createClassic(ctx);
+  },
+  scene: FluidRenderer,
   cover: { box, area: { x: 0, y: 40, size: 336 }, play({ press, wait }) { press('primary'); wait(3.4); } },
 };
 export default module;

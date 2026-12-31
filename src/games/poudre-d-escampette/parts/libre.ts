@@ -1,13 +1,14 @@
 import type { Renderer3D } from '../../../core/contract';
 import { bake } from '../../../gl3d/bake';
-import { drawBall } from '../hero3d';
+import { withAlpha } from '../../../gl/color';
+import { drawBall, paint } from '../hero3d';
 import { clamp, DT, near } from '../maths';
 import type { Ball, Mode, Play } from '../mode';
 import { save } from '../progress';
 import type { Level, Ride } from '../rules';
 import { planOfRide } from '../runs';
-import { texts } from '../words';
-import { MODELS } from '../works3d';
+import { texts } from '../stories/classic';
+import { drawChalet, drawPine, MODELS, once } from '../works3d';
 
 /** Metres per second of the ball at the start, then what the first kilometre adds. Each one adds a little more than the one before. */
 const PACE: Readonly<Record<Level, readonly [number, number]>> = { facile: [12.5, 1.6], moyen: [15, 2.2], difficile: [16, 2.4] };
@@ -30,8 +31,19 @@ const GOALS: readonly (readonly [What, number])[] = [
 const goalAt = (i: number, from: number) => GOALS[i] ?? (['far', from < GOALS.length ? 2000 + 400 * (i - GOALS.length) : 1200 + 400 * (i - from)] as const);
 const shown = (done: number) => [0, 1, 2].map((i) => goalAt(done + i, done));
 
-const THINGS = ['snowman', 'pine', 'chair', 'chamois', 'chalet'] as const;
+const THINGS = {
+  snowman: MODELS.snowman,
+  pine: once(o => drawPine(o, 0, 0, 0, 1, 0.3)),
+  chair: MODELS.chair,
+  chamois: MODELS.chamois,
+  chalet: once(o => drawChalet(o, 0, -1, 0, 1, 0, 0.4, 0.3)),
+};
+const DEBRIS = Object.entries(THINGS);
 const nothing = () => {};
+
+const ink = paint(0x1d2748);
+const white = paint(0xffffff);
+const debris = [ink, ...[0x2f8a6b, 0xff3b4e, 0x9b6238, 0x5b3d2f].map(paint)];
 
 const mode: Mode = {
   runs(saved, level, random) {
@@ -56,7 +68,7 @@ const mode: Mode = {
         const speed = paceOf(level, rider.s);
         ball.s = caught > 0 ? ball.s + 9 * DT : Math.max(ball.s + speed * DT, rider.s - MOST);
         ball.size = 1.7 + Math.min(3.2, rider.s / 700);
-        ball.taken = Math.min(THINGS.length, Math.floor(rider.s / 260));
+        ball.taken = Math.min(DEBRIS.length, Math.floor(rider.s / 260));
         ball.roll += (speed / ball.size) * DT;
         play.danger = clamp((34 - gap) / 26, 0, 1);
         // It comes along one side, where it is seen, and closes in at the end.
@@ -107,6 +119,18 @@ const mode: Mode = {
     };
     return play;
   },
+  drawFlat(r, { ball }, x, y, scale, snow) {
+    if (!ball) return;
+    const size = ball.size * scale;
+    const px = x(ball.x), py = y(ball.s);
+    r.circle(px + 6, py + 8, size, withAlpha(ink, 0.2));
+    r.circle(px, py, size, white);
+    r.circle(px, py, size, withAlpha(ink, 0.35), { stroke: 2 });
+    for (let i = 0; i < 6; i++) {
+      const roll = Math.sin(ball.roll + i * 1.7);
+      r.circle(px + Math.sin(i * 2.4) * size * 0.6, py + roll * size * 0.7, size * 0.16, i < ball.taken ? debris[i % 5] : snow);
+    }
+  },
   /** The ball with all that it has met. */
   draw(r3: Renderer3D, { ball }: Play) {
     if (!ball) return;
@@ -118,14 +142,14 @@ const mode: Mode = {
     r3.still('ball', bake, drawBall);
     r3.pop();
     for (let i = 0; i < ball.taken; i++) {
-      const name = THINGS[i];
+      const [name, model] = DEBRIS[i];
       r3.push();
       r3.rotateZ(i % 2 ? 0.8 : -0.7);
       r3.rotateX(i * 1.9);
       r3.translate(0, ball.size * 0.86, 0);
       if (name === 'chair') r3.translate(0, 2.4, 0);
       r3.scale(name === 'pine' ? 0.55 : name === 'chalet' ? 0.5 : 0.85);
-      r3.still(name, MODELS[name], nothing);
+      r3.still(name, model, nothing);
       r3.pop();
     }
     r3.pop();

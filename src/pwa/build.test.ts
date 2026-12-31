@@ -139,7 +139,13 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => SPARE.test(path))).toEqual([]);
 
   // The painted pictures come after the page, all of them, and belong to no game.
-  const painted = Object.keys(files).filter((path) => path.endsWith('.webp'));
+  // The two mountains of the ski descent are textures of its 3D scene: they come with that part alone, under its own budget in packs.ts.
+  const mountain = /\/alpine-(?:ridges|near)-[\w-]{8}\.webp$/;
+  const mountains = Object.keys(files).filter((path) => mountain.test(path));
+  expect(mountains).toHaveLength(2);
+  expect(mountains.filter((path) => core.has(path) || packs.get('poudre-d-escampette')!.includes(path))).toEqual([]);
+  expect(findParts(plan(files), games).get('poudre-d-escampette/combe')).toEqual(expect.arrayContaining(mountains));
+  const painted = Object.keys(files).filter((path) => path.endsWith('.webp') && !mountain.test(path));
   expect(painted.length).toBeGreaterThan(20);
   expect(painted.filter((path) => core.has(path) || owners.has(path))).toEqual([]);
   expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(painted));

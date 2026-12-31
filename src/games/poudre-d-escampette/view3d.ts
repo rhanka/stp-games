@@ -29,8 +29,9 @@ export function createScene(ride: Ride, hour: Hour): Scene {
   const land = createLand(ride.slope, hour === 'night');
   const powder = createPowder();
   const look = lookOf(hour);
-  const sky = SKIES[hour];
-  const { direction } = sky.mood.key;
+  const { mood, sun, flakes } = SKIES[hour];
+  const { direction } = mood.key;
+  const sunDistance = 2300 / Math.hypot(...direction);
   const far = () => buildFar(hour);
   const nothing = () => {};
   const white = hour === 'night' ? [0.55, 0.66, 0.95] : hour === 'evening' ? [1, 0.86, 0.82] : [0.94, 0.97, 1];
@@ -64,44 +65,46 @@ export function createScene(ride: Ride, hour: Hour): Scene {
       stepPose(pose, now);
       bornNow(pose);
       powder.step(now);
-      const { rider } = now;
+      const { x, y, s } = now.rider;
+      const burst = (height: number, count: number, speed: number) => powder.burst(x, y + height, -s, count, speed);
       for (const event of now.events) {
         if (event.type === 'land') {
-          powder.burst(rider.x, rider.y, -rider.s, Math.min(26, 6 + event.hard * 2), 1.5 + event.hard * 0.3);
+          burst(0, Math.min(26, 6 + event.hard * 2), 1.5 + event.hard * 0.3);
           eye.shake((event.hard - 3) / 12);
         } else if (event.type === 'fall') {
-          powder.burst(rider.x, rider.y + 0.4, -rider.s, 34, 4);
+          burst(0.4, 34, 4);
           eye.shake(0.8);
-        } else if (event.type === 'up') powder.burst(rider.x, rider.y + 0.5, -rider.s, 40, 4.5);
+        } else if (event.type === 'up') burst(0.5, 40, 4.5);
         else if (event.type === 'gate') {
           since = 0;
           ({ passed } = event);
-        } else if (event.type === 'burst') powder.burst(event.thing.x, rider.y + 0.5, -event.thing.s, 30, 4);
+        } else if (event.type === 'burst') powder.burst(event.thing.x, y + 0.5, -event.thing.s, 30, 4);
       }
       eye.follow(now, dt, play?.danger, play === null);
-      land.step(now.rider.s);
+      land.step(s);
     },
     draw(r3, now, play, mode) {
       const { rider, slope } = now;
       const { free } = r3;
       eye.aim(free.width, free.height, r3.reducedMotion);
-      const { stage } = look;
+      const { min, max } = look.stage;
       const s = Math.round(rider.s / STEP) * STEP;
       const x = Math.round(rider.x / STEP) * STEP;
       const y = Math.round(slope.soil(slope.centre(s), s) / 4) * 4;
-      stage.min[0] = x - 38;
-      stage.max[0] = x + 34;
-      stage.min[1] = y - 34;
-      stage.max[1] = y + 16;
-      stage.min[2] = -s - 78;
-      stage.max[2] = -s + 13;
+      min[0] = x - 38;
+      max[0] = x + 34;
+      min[1] = y - 34;
+      max[1] = y + 16;
+      min[2] = -s - 78;
+      max[2] = -s + 13;
       look.shadows = (look.shadows + 1) % 1e6;
       if (hour === 'night') light(now);
       r3.begin(eye, look);
-      const size = 1 / Math.hypot(direction[0], direction[1], direction[2]);
-      if (sky.sun.color[3] > 0) {
-        const away = 2300 * size;
-        for (const part of [1, 0.3]) r3.halo(eye.x + direction[0] * away, eye.y + direction[1] * away, eye.z + direction[2] * away, sky.sun.size * part, sky.sun.color);
+      if (sun.color[3] > 0) {
+        const x = eye.x + direction[0] * sunDistance;
+        const y = eye.y + direction[1] * sunDistance;
+        const z = eye.z + direction[2] * sunDistance;
+        for (const part of [1, 0.3]) r3.halo(x, y, z, sun.size * part, sun.color);
       }
       if (hour === 'night') for (let i = 0; i < 46; i++) {
         const [turn, high] = [(chance(i, 1, 3) - 0.5) * 2.4, 0.1 + chance(i, 2, 3) * 0.75];
@@ -126,7 +129,7 @@ export function createScene(ride: Ride, hour: Hour): Scene {
       r3.translate(eye.x, eye.y, eye.z);
       r3.still('far', far, nothing, hour);
       r3.pop();
-      powder.draw(r3, eye, sky.flakes, white);
+      powder.draw(r3, eye, flakes, white);
     },
     get triangles() {
       return land.triangles;

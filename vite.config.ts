@@ -10,7 +10,7 @@ import { gameCode } from './src/shell/build/code.ts';
 import { apps } from './src/shell/build/apps.ts';
 import { gamesListFile } from './src/shell/build/gamesList.ts';
 import { pageCode } from './src/shell/build/pageCode.ts';
-import { gameCatalogue } from './src/shell/build/plugin.ts';
+import { gameCatalogue, modelAssets } from './src/shell/build/plugin.ts';
 import { shellLanguages } from './src/shell/build/languages.ts';
 import { leanShaders } from './src/shell/build/shaders.ts';
 import { leanSheets } from './src/shell/build/sheets.ts';
@@ -69,6 +69,7 @@ const tested = (process.env.TEST_GAMES ?? '').split(',').filter(Boolean);
 
 export default defineConfig({
   base: './',
+  assetsInclude: modelAssets,
   // STP_VERSION="<commit> <seconds since the epoch>" replaces what git says.
   plugins: [sceneRandom, kartChunkImports, versionMeta(process.env.STP_VERSION, gitVersion()), shellLanguages(), stories(), gameCode(), catalogue, apps(), gamesListFile(), usedVariables(), leanSheets(), leanShaders(), publishPrivacyPages(), serviceWorker(catalogue.cards)],
   build: {
@@ -77,7 +78,7 @@ export default defineConfig({
     // The parts of the pinball need its kit, and what the kart race loads later needs the race: without a file of its own, the bundler cuts the game in two that compress less well, with the list of all they exchange.
     // Put the machines with the helpers they use at module initialization so they never import the race.
     // The 3D renderer too: a look of a game models its things without drawing them, and the bundler cut it in two for that.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'turntable', test: /\/src\/gl3d\/turntable\.ts$/ }, { name: 'solid3d', test: /(\/src\/gl3d\/(renderer|scene|shadows|shaders|wcr1\/atlasShaders)\.ts$|\/@sentropic\/scene\/dist\/(scene|geometry|materials|matrix|moods|quality)\.js$)/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'kartMachines', test: /\/src\/games\/degringolade\/(kartMachines|karts3d|solid)\.ts$/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?![Ss]election|look\.|box\.|later\.|ghost\.|podium\.|sounds\.|expert\.|twoButtons\.|parisRoad\.|kartMachines\.|kartModels\.|machineEffects\.|karts3d\.|solid\.|parts\/)[^?]*$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|flat\.|lamps\.|show\.|sounds\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }, pageCode] } } },
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'turntable', test: /\/src\/gl3d\/turntable\.ts$/ }, { name: 'solid3d', test: /(\/src\/gl3d\/(renderer|scene|shadows|shaders|wcr1\/atlasShaders)\.ts$|\/@sentropic\/scene\/dist\/(scene|geometry|materials|matrix|moods|quality)\.js$)/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'kartMachines', test: /\/src\/games\/degringolade\/(kartMachines|karts3d|solid)\.ts$/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?![Ss]election|look\.|box\.|later\.|ghost\.|podium\.|sounds\.|expert\.|twoButtons\.|parisRoad\.|kartMachines\.|kartModels\.|machineEffects\.|karts3d\.|solid\.|parts\/)[^?]*$/ }, { name: 'ski-classic', test: /\/src\/games\/poudre-d-escampette\/(?:sculptor|sky|far3d|maths)\.ts$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?!look\.|later\.|flat\.|lamps\.|show\.|sounds\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }, pageCode] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.

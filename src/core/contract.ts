@@ -85,6 +85,7 @@ export interface GameMeta {
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
   energy?: Energy;                  // src/core/energy.ts; by category when missing
+  transientRound?: true;            // no saved round or progress for this version of the game
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
   hands?: 'one';                    // one hand plays: a key ends the touch of a finger that is down, which is sent as `cancel`. Not with `fingers`
@@ -218,6 +219,7 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   between?(ahead: number): void;            // before a frame: the seconds since the last `update`, less than one step, for things that glide
   render(r: Renderer): void;                // draws only, no state change
+  sceneRenderer?: typeof SceneRenderer;    // renderer of this round, when a part supplies its own
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is now, seen in 3D or for another part; null: as it is
   chapter?: ReadonlySignal<Chapter>;        // a round told in steps: shown by the shell in the place of the name of the game
@@ -271,6 +273,8 @@ export interface GameSelection {
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
+  /** Returns the loaded module with stable presentation and choices for this age variant. */
+  forAge?(age: Age | undefined, loaded: GameModule): GameModule;
   createShowcase?(): ShowcaseView;
   /** An optional chooser loaded after the game's start page. */
   selection?: { options: readonly string[]; ready?: ReadonlySignal<GameSelection | undefined> };

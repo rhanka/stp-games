@@ -54,39 +54,39 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
+  const profile = meta.transientRound ? undefined : saved;
+  const kept = profile?.of(meta.id) ?? {};
+  const { progress = '', round } = kept;
+  const age = chosenAge.peek();
   // In an app of one game, the settings that the catalogue usually leads to stay reachable from here.
   const alone = solo.peek();
   // The numbered game opens only once its level controls are ready.
   const levels = useMemo(() => winBar.peek(), [module]);
-  const form = useMemo(() => {
-    const kept = saved.of(meta.id);
-    const age = chosenAge.peek();
-    return createStartForm(meta, age, kept.round?.options, undefined, levels?.initialLevel(module, kept, age));
-  }, [meta, levels]);
+  const form = useMemo(() => createStartForm(meta, age, round?.options, undefined, levels?.initialLevel(module, kept, age)), [meta, levels]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
   const session = useMemo(() => createSession(module, {
     policy: rules.policy, sound: sound.effect, note: sound.note, hold: sound.hold, beat: sound.beat,
-    progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
+    progress: () => profile?.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
   }), [module, rules]);
   const options = form.options.value;
+  const heard = isHeardIn(meta);
+  const recordings = hasRecordedVoice(meta.id);
   const selection = module.selection?.ready?.value;
   const [target, openSelection] = useState<SelectionTarget>();
   const entry = target?.[0] ?? selection?.initial?.(meta.id);
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
-  useEffect(() => followFailure(meta, saved), [meta]);
-  useEffect(() => (isHeardIn(meta) ? followRound(session, (game) => worldOf(meta, game.place, chosenAge.peek()), sound) : undefined), [session, meta]);
+  useEffect(() => (heard ? followRound(session, (game) => worldOf(meta, game.place, chosenAge.peek()), sound) : undefined), [session, meta]);
   useEffect(() => followPage(sound), []);
-  useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
+  useEffect(() => profile && followFailure(meta, profile), [meta]);
+  useEffect(() => profile && followSaved(session, meta.id, profile), [session, meta]);
   useEffect(() => followResults(session, meta), [session, meta]);
-  const kept = saved.of(meta.id);
-  const { round, progress = '' } = kept;
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
     const voice = (spoken.current = module.voice?.create({
       id: meta.id, start: module.voice.start, session, allowed: speaks, lower: sound.lower,
-      recording: hasRecordedVoice(meta.id) ? recordedVoice.peek()?.recordingsForHop() : undefined,
+      recording: recordings ? recordedVoice.peek()?.recordingsForHop() : undefined,
     }) ?? null);
     return () => voice?.dispose();
   }, [module, session, meta]);
@@ -100,26 +100,24 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const leftPart = left && partOf(module, left);
   const canResume = round ? isHere(leftPart) : isReady;
   const path = meta.levelPaths;
-  const levelOption = path && planStart(meta, options).level;
+  const plan = planStart(meta, options);
+  const levelOption = plan.level;
   const fresh = !!keptOptions && (!form.matchesRound(keptOptions) || !!(path && left && levelOption &&
     (left[path.mode] !== options[path.mode] || left[levelOption.id] !== options[levelOption.id])));
   /** The look that these options need. No round waits for it. */
-  const skin = skinOf(module, fresh ? options : left ?? options);
+  const atStart = fresh ? options : left ?? options;
+  const skin = skinOf(module, atStart);
   useEffect(() => void (skin !== undefined && openings.askPart(meta.id, skin)), [meta, skin]);
   useConnection((begun) => skin !== undefined && openings.askPartAgain(meta.id, skin, begun));
-  const start = () => {
-    if (isReady) session.start(options);
+  const play = (again = fresh) => {
+    if (round && !again) {
+      if (canResume) session.start(left!, round.position);
+    } else if (isReady) {
+      if (round) saved.forgetRound(meta.id);
+      session.start(options);
+    }
   };
-  const resume = () => {
-    if (!round) start();
-    else if (canResume) session.start(left!, round.position);
-  };
-  const startAgain = () => {
-    if (!isReady) return;
-    saved.forgetRound(meta.id);
-    start();
-  };
-  const play = fresh ? startAgain : resume;
+  const submit = fresh ? texts.fromStart : round ? texts.resume : texts.play;
   const opensChooser = selection && !round;
   const launch = () => opensChooser ? openSelection(['vehicle']) : play();
   const { actions, close, start: startSelection } = bindSelection(module.selection, session, form.choose, openSelection);
@@ -140,22 +138,21 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   };
 
   const [help, setHelp] = useState(false);
+  const askHelp = () => setHelp(true);
+  const hideHelp = () => setHelp(false);
   const settings = useRef<HTMLElement>(null);
   const helpButton = useRef<HTMLButtonElement>(null);
-  const helpShown = useRef(false);
-  useEffect(() => {
-    // The focus comes back to the button that opened the help. The pause panel places its own.
-    if (!help && helpShown.current) helpButton.current?.focus();
-    helpShown.current = help;
-  }, [help]);
+  // The focus comes back to the button that opened the help. The pause panel places its own.
+  useEffect(() => help ? () => helpButton.current?.focus() : undefined, [help]);
 
   const state = session.state.value;
   useEffect(() => effect(() => {
     if (state.phase === 'playing' && state.game.showLevels?.value) session.stop();
   }), [session, state]);
-  const inRound = state.phase === 'playing' || state.phase === 'paused' || state.phase === 'ended';
+  const active = state.phase === 'playing' || state.phase === 'paused';
+  const inRound = active || state.phase === 'ended';
   /** A round on screen without its look says so, however it began, again after the help, and asks for the look again: the next one may have it. */
-  const plain = !help && (state.phase === 'playing' || state.phase === 'paused') && lacksLook(state.game) ? state.game : null;
+  const plain = !help && active && lacksLook(state.game) ? state.game : null;
   useEffect(() => {
     if (!plain) {
       if (viewNews.peek() === pageTexts.noLook) viewNews.value = null; // of the round before
@@ -189,7 +186,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   // the catalogue never shows there. The guard is asked again when the player presses the button.
   useStartScreen(!help && !inRound && !closure);
   if (help) {
-    const own = inRound ? session.options() : fresh ? options : left ?? options;
+    const own = inRound ? session.options() : atStart;
     const [explained, look] = [partOf(module, own), skinOf(module, own)];
     // The tutorial has its own session, without the rules of a round: it neither uses nor earns minutes.
     return (
@@ -198,13 +195,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         view={options.vue}
         part={isHere(explained) ? explained : undefined} // one that is still on its way leaves its place to the first one
         skin={isHere(look) ? look : undefined}
-        playLabel={inRound || (round && !fresh) ? texts.resume : fresh ? texts.fromStart : texts.play}
+        playLabel={inRound ? texts.resume : submit}
         onPlay={() => {
-          setHelp(false);
-          if (inRound) session.resume();
-          else launch();
+          hideHelp();
+          (inRound ? session.resume : launch)();
         }}
-        onLeave={() => setHelp(false)}
+        onLeave={hideHelp}
       />
     );
   }
@@ -230,10 +226,10 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
           session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
         }}
-        onHelp={() => setHelp(true)}
+        onHelp={askHelp}
         onView={(view) => {
           form.choose('vue', view);
-          saved.keepView(meta.id, view);
+          profile?.keepView(meta.id, view);
         }}
       />
     );
@@ -254,19 +250,17 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     );
   }
 
-  const plan = planStart(meta, options);
   const beyond = levels?.beyondLevel(module, kept, options);
   const spec = meta.showcase;
   const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
   if (selection && entry && !round) return (
-    <selection.Panel key={entry} entry={entry} options={target?.[1] ?? options} age={chosenAge.peek()}
+    <selection.Panel key={entry} entry={entry} options={target?.[1] ?? options} age={age}
       onClose={close} onStart={startSelection} />
   );
   const settingsRows = otherSettings(meta, options, plan, selection && module.selection!.options, Showcase ? spec : undefined);
-  const submit = fresh ? texts.fromStart : round ? texts.resume : texts.play;
   const resumeIcon = <span class="g-resume"><Icon name="pause" /><Icon name="play" /></span>;
-  const hasSettings = settingsRows.length > 0 || isHeardIn(meta) || module.scene !== undefined;
-  const ImageSetting = imageControls.value?.ImageSetting;
+  const hasSettings = settingsRows.length || heard || module.scene;
+  const ImageSetting = module.scene && imageControls.value?.ImageSetting;
   const won = path && levels?.wonSet(module, kept);
   const choose = (option: GameOption | null) => ({
     value: option ? options[option.id] : '',
@@ -279,6 +273,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       }
     },
   });
+  const keptNote = module.kept?.(progress);
   const LevelMap = path && levels?.LevelMap;
   const parts = plan.part && !selection && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
   const settingsPanel = hasSettings && (
@@ -287,8 +282,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
       {settingsRows.map((option) => (
         <Chips key={option.id} option={option} note={option.id === 'vue' ? form.viewNote.value : null} {...choose(option)} />
       ))}
-      {module.scene && ImageSetting && <ImageSetting game={meta.id} />}
-      {isHeardIn(meta) && <SoundChoice music={worldOf(meta) !== undefined} voice={module.voice !== undefined} recordings={hasRecordedVoice(meta.id)} />}
+      {ImageSetting && <ImageSetting game={meta.id} />}
+      {heard && <SoundChoice music={worldOf(meta) !== undefined} voice={module.voice !== undefined} recordings={recordings} />}
     </section>
   );
   return (
@@ -306,7 +301,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           helpButton={helpButton}
           characters={!selection && plan.pawns}
           voice={module.voice !== undefined}
-          onHelp={() => setHelp(true)}
+          onHelp={askHelp}
           notes={(
             <>
               {alone && <SoloUpdateNotice />}
@@ -314,9 +309,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {parts}
               {!selection && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
-              {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} onFreed={toRound} />}
-              {!opensChooser && part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
-              {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
+              {[leftPart, opensChooser || part === leftPart ? undefined : part].map((value, index) =>
+                value !== undefined && <ChosenPart key={index} id={meta.id} value={value} onFreed={toRound} />)}
+              {keptNote && <p class="g-kept">{keptNote}</p>}
               <TimeLeft meta={played} />
             </>
           )}
@@ -353,7 +348,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </button>
           )}
           {round && (
-            <button type="button" class="g-round g-main" disabled={fresh ? !canResume : !isReady} onClick={fresh ? resume : startAgain}>
+            <button type="button" class="g-round g-main" disabled={fresh ? !canResume : !isReady} onClick={() => play(!fresh)}>
               {fresh ? resumeIcon : <Icon name="again" />}
               <span class="visually-hidden">{fresh ? texts.resume : texts.fromStart}</span>
             </button>

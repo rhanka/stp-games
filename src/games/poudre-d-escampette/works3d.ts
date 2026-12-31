@@ -30,7 +30,7 @@ export function drawPine(o: Sculptor, x: number, y: number, z: number, size: num
   }
 }
 
-function drawChalet(o: Sculptor, x: number, y: number, z: number, size: number, turn: number, tone: number, lit: number) {
+export function drawChalet(o: Sculptor, x: number, y: number, z: number, size: number, turn: number, tone: number, lit: number) {
   const wood = [0xa8663a, 0x8a4f33, 0xb5743f][Math.floor(tone * 3)];
   o.at(x, y, z, turn, size);
   o.paint(0xa9b3c4, 'stone').box(0, 0.2, 0, 4.5, 2.4, 3.7);
@@ -49,7 +49,10 @@ function drawChalet(o: Sculptor, x: number, y: number, z: number, size: number, 
   for (const [wx, wy, face] of [[-1.15, 2.4, 1], [1.15, 2.4, 1], [0, 3.6, 1], [-1.15, 2.4, -1], [1.15, 2.4, -1]] as const) {
     const wz = face * (wy > 3 ? 1.67 : 1.77);
     o.paint(WINDOW, 'matte', lit).box(wx, wy, wz, 0.75, 0.75, 0.06);
-    if (wy < 3) o.paint(shutter, 'satin').box(wx - 0.55, wy, wz, 0.3, 0.85, 0.1).box(wx + 0.55, wy, wz, 0.3, 0.85, 0.1);
+    if (wy < 3) {
+      o.paint(shutter, 'satin');
+      for (const offset of [-0.55, 0.55]) o.box(wx + offset, wy, wz, 0.3, 0.85, 0.1);
+    }
   }
   o.paint(0x5f3527, 'wood').box(0, 0.75, 1.88, 0.9, 1.4, 0.08);
 }
@@ -93,7 +96,8 @@ function drawFan(o: Sculptor, x: number, y: number, z: number, i: number) {
   o.paint([0x9a6a42, 0xf0d2b4, 0x6b6f86, 0xf08a3c][i % 4], 'fur').ball(0, 1.2, 0, 0.3);
   o.paint([YELLOW, WHITE, RED][i % 3], 'cloth').ring(0.31, 1.27, 0.12, 1.55, 7).ball(0, 1.6, 0, 0.12);
   // Arms in the air, all of them.
-  o.paint(coat, 'cloth').box(-0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, 0.5).box(0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, -0.5);
+  o.paint(coat, 'cloth');
+  for (const side of [-1, 1]) o.box(side * 0.45, 1.1, 0, 0.16, 0.6, 0.16, 0, -side * 0.5);
 }
 
 /** A tube of ice, light at both ends. */
@@ -178,7 +182,8 @@ function drawLift(o: Sculptor, slope: Slope, k: number) {
   const next = s + PIECE;
   o.at(x, y, -s);
   o.paint(0x5d6b8c, 'steel').ring(0.34, -0.5, 0.2, top - y + 0.2, 6);
-  o.paint(YELLOW, 'enamel').box(0, top - y + 0.25, 0, 3.4, 0.28, 0.4).paint(INK).box(-1.5, top - y + 0.02, 0, 0.12, 0.22, 1.2).box(1.5, top - y + 0.02, 0, 0.12, 0.22, 1.2);
+  o.paint(YELLOW, 'enamel').box(0, top - y + 0.25, 0, 3.4, 0.28, 0.4).paint(INK);
+  for (const side of [-1.5, 1.5]) o.box(side, top - y + 0.02, 0, 0.12, 0.22, 1.2);
   o.paint(SNOW, 'felt').box(0, top - y + 0.48, 0, 3.5, 0.18, 0.5);
   o.paint(0x3a4468);
   for (const side of [-1.5, 1.5]) beam(o, x + side, top, -s, liftX(slope, next) + side, cableAt(slope, next), -next, 0.075);
@@ -232,7 +237,7 @@ export function drawStanding(o: Sculptor, slope: Slope, { kind, x, s, size, tone
 
 // Used many times: made once ----------------------------------------------------------------------------------------------
 
-const once = (draw: (o: Sculptor) => void) => () => {
+export const once = (draw: (o: Sculptor) => void) => () => {
   const o = new Sculptor(600);
   draw(o);
   return o.model();
@@ -259,9 +264,12 @@ export const MODELS = {
   snowman: once((o) => {
     o.paint(0xf6faff, 'felt').ball(0, 0.5, 0, 0.62).ball(0, 1.3, 0, 0.45).ball(0, 1.9, 0, 0.33);
     o.paint(0xff8a1f, 'matte').box(0, 1.88, 0.45, 0.1, 0.1, 0.5);
-    o.paint(INK).ball(-0.12, 2, 0.28, 0.05).ball(0.12, 2, 0.28, 0.05).box(0, 2.2, 0, 0.75, 0.05, 0.75).box(0, 2.42, 0, 0.44, 0.42, 0.44);
+    o.paint(INK);
+    for (const eye of [-0.12, 0.12]) o.ball(eye, 2, 0.28, 0.05);
+    o.box(0, 2.2, 0, 0.75, 0.05, 0.75).box(0, 2.42, 0, 0.44, 0.42, 0.44);
     o.paint(RED, 'cloth').ring(0.4, 1.55, 0.36, 1.72, 8).box(0.2, 1.3, 0.4, 0.16, 0.5, 0.08);
-    o.paint(0x7a4a30, 'wood').box(-0.65, 1.5, 0, 0.75, 0.07, 0.07, 0, -0.5).box(0.65, 1.5, 0, 0.75, 0.07, 0.07, 0, 0.5);
+    o.paint(0x7a4a30, 'wood');
+    for (const side of [-1, 1]) o.box(side * 0.65, 1.5, 0, 0.75, 0.07, 0.07, 0, side * 0.5);
   }),
   chamois: once((o) => {
     // Looks to the right, x: it crosses.
@@ -275,8 +283,6 @@ export const MODELS = {
     // It has a scarf, like everybody here.
     o.paint(RED, 'cloth').box(0.6, 1.33, 0, 0.4, 0.16, 0.34, 0, -0.45);
   }),
-  chalet: once((o) => drawChalet(o, 0, -1, 0, 1, 0, 0.4, 0.3)),
-  pine: once((o) => drawPine(o, 0, 0, 0, 1, 0.3)),
   /** The best run of the player: snow and frost. */
   ghost: once((o) => {
     o.paint(0xdff4ff, 'enamel', 0.45).ball(0, 0.95, 0.05, 0.34).ball(0, 1.45, -0.12, 0.26).ring(0.3, 1.5, 0, 1.95, 7);

@@ -301,6 +301,11 @@ export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
  * The two shell and pool games sit just under 40 kB and pass it with the shared share of 170 games; they stay offline.
  * Gomme brûlée includes the bilingual gadget and sabotage cues in its base pack.
  */
+/** Artwork in the alpine part is streamed by the scene and kept in the part's offline pack. */
+const ALPINE = 'poudre-d-escampette/combe';
+const ALPINE_ART = /^assets\/(?:sacha-(?:ski|board)-(?:near|far)-[\w-]{8}\.car|alpine-(?:ridges|near)-[\w-]{8}\.webp)$/;
+const ALPINE_ART_LIMIT = 1_500_000;
+
 export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 49 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
@@ -409,7 +414,17 @@ export function checkBudgets(
     for (const path of files) if (sizeOf(path) > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
     // A story in one piece leaves an empty file.
     for (const [name, files] of laters) if (name.startsWith(`${id}, `) && inOne(files) > 100) table.push(line(`  ${name}`, inOne(files), LIMITS.part));
-    for (const [name, own] of parts) if (name.startsWith(`${id}/`)) table.push(line(`  ${name}`, inOne(beside(own)), LIMITS.part));
+    for (const [name, files] of parts) if (name.startsWith(`${id}/`)) {
+      const own = beside(files);
+      if (name !== ALPINE) {
+        table.push(line(`  ${name}`, inOne(own), LIMITS.part));
+        continue;
+      }
+      const art = own.filter(path => ALPINE_ART.test(path));
+      table.push(line(`  ${name}`, inOne(own.filter(path => !ALPINE_ART.test(path))), LIMITS.part));
+      table.push(line('  alpine artwork', sum(art), ALPINE_ART_LIMIT));
+      for (const path of art) if (sizeOf(path) > LIMITS.file) wrong.push(`${path}: over the limit of ${LIMITS.file} bytes for one file`);
+    }
   }
   table.push(line('all the games, once', sum(new Set([...scene, ...cities, ...all, ...[...parts.values(), ...laters.values()].flat()]))));
   if (wrong.length > 0) throw new Error(`Too large to download:\n${wrong.join('\n')}`);

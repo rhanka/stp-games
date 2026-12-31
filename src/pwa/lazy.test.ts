@@ -32,6 +32,7 @@ it('loads files only from the listed places, including optional models', () => {
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
     '../opinions/load.ts', // the opinions panel, loaded only when OPINIONS_ON is true
     '../opinions/OpinionPanel.tsx', // all my opinions, when the player asks for them: the panel says so when they do not come
+    '../games/poudre-d-escampette/descent/panorama.ts', // the mountains and the rider of the descent, from its own offline pack: the round goes on without them
   ].sort());
 });
 

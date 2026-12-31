@@ -23,7 +23,7 @@ export class Sculptor {
   private x = 0; private y = 0; private z = 0; private sin = 0; private cos = 1; private size = 1;
   private floats = new Float32Array(0);
   private bytes = new Uint8Array(0);
-  private shorts = new Uint16Array(0);
+  protected shorts = new Uint16Array(0);
   private indices = new Uint32Array(3 * 4096);
   vertices = 0;
   count = 0;
@@ -34,7 +34,7 @@ export class Sculptor {
 
   private grow(capacity: number) {
     const floats = new Float32Array(capacity * MODEL_FLOATS);
-    floats.set(this.floats);
+    new Uint8Array(floats.buffer).set(this.bytes);
     this.floats = floats;
     this.bytes = new Uint8Array(floats.buffer);
     this.shorts = new Uint16Array(floats.buffer);

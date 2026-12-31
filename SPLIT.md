@@ -6,8 +6,8 @@ This is the map for every version that ships it. The inventory was drawn from ve
 git ls-tree -r --name-only HEAD
 ```
 
-The counts below include the licence-map files and the changes through
-Midnight Wake's second driving pass. Each tracked path has one whole-path assignment
+The counts below include the licence-map files, the kart and Midnight Wake
+carousels, and the alpine descent of Poudre d’escampette. Each tracked path has one whole-path assignment
 from the Engine inventory, the Whole-path assignments table, or the games
 licence for paths left over. Some files contain separately licensed portions,
 such as sound data, the tone curve or glyph outlines. These portions are
@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 415 |
-| STP Games Free Play Licence 1.0 | 2,759 |
+| Apache 2.0 | 416 |
+| STP Games Free Play Licence 1.0 | 2,787 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,833** |
+| **Total** | **3,862** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -89,7 +89,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/pwa` | `client.test.ts` `headers.ts` `install.ts` `library.ts` `outdated.test.ts` `outdated.ts` `pack.ts` `sw.js` |
 | `src/pwa` | `update.ts` `version.test.ts` `version.ts` |
 | `src/shell` | `ageLook.test.ts` `ageLook.ts` `autoUpdate.test.ts` `autoUpdate.ts` `colorMode.ts` `components.tsx` `firstLoad.ts` `FlatCanvas.test.ts` |
-| `src/shell` | `FlatCanvas.ts` `hold.ts` `image.test.ts` `image.ts` `imageTexts.ts` `keptAge.ts` `library.ts` `look.ts` |
+| `src/shell` | `FlatCanvas.ts` `gameSelection.ts` `hold.ts` `image.test.ts` `image.ts` `imageTexts.ts` `keptAge.ts` `library.ts` `look.ts` |
 | `src/shell` | `message.test.ts` `message.ts` `openView.test.ts` `openView.ts` `pageTexts.ts` `placeBoard.test.ts` `placeBoard.ts` `roundPolicy.ts` |
 | `src/shell` | `roundTexts.test.ts` `roundTexts.ts` `router.test.ts` `router.ts` `rungs.ts` `Select.tsx` `settle.ts` `shell.css` |
 | `src/shell` | `shell.test.ts` `showcaseForm.test.ts` `showcaseFrames.test.ts` `showcaseFrames.ts` `startForm.ts` `startPlan.test.ts` `startPlan.ts` `startTexts.test.ts` |
@@ -197,6 +197,7 @@ additions through 0.2.194 alongside the games licence texts.
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
+| `scripts/ski-descent.mjs` `src/games/poudre-d-escampette/descent/**` `src/games/poudre-d-escampette/stories/combe.ts` `src/games/poudre-d-escampette/parts/combe.ts` `src/shell/theme/pictures/part-poudre-d-escampette-combe.webp` | STP Games Free Play Licence 1.0 | Original Sacha meshes, alpine panoramas and catalogue view, descent code and artwork export tooling. |
 | `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `docs/releases/0.2.194.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
 | `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
 | `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |

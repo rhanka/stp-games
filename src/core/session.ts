@@ -337,7 +337,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   return {
-    scene: module.scene,
+    get scene() { return current?.sceneRenderer ?? module.scene; },
     state,
     blocked,
     round: () => round,

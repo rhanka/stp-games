@@ -2,6 +2,7 @@ import './loading.css';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { stayHere } from '../../pwa/update';
 import type { GameCard } from '../catalogue/card';
+import { chosenAge } from '../catalogue/age';
 import { GameTags } from '../catalogue/GameTags';
 import { rest } from '../loadRest';
 import { useSettle } from '../settle';
@@ -19,6 +20,9 @@ import { Trying } from './Waiting';
 export function GameEntry({ card, games }: { card: GameCard; games: readonly GameCard[] }) {
   const { meta } = card;
   const opening = openings.state(meta.id).value;
+  const age = chosenAge.value;
+  const loaded = opening.phase === 'open' ? opening.module : undefined;
+  const module = loaded?.forAge?.(age, loaded) ?? loaded;
   const asked = useRef(false);
   useEffect(() => void openings.enter(card), [card]);
   // A small game that was missing comes by itself. A large one still waits for the player.
@@ -41,7 +45,7 @@ export function GameEntry({ card, games }: { card: GameCard; games: readonly Gam
   }), [meta.id]);
 
   // A game opens once the rest of the shell is there: opening.ts.
-  if (opening.phase === 'open' && rest.value) return <rest.value.GamePage module={opening.module} games={games} takeFocus={asked.current} />;
+  if (opening.phase === 'open' && rest.value) return <rest.value.GamePage key={module!.meta.parts?.first} module={module!} games={games} takeFocus={asked.current} />;
   const ask = () => {
     asked.current = true;
     connection.asked();

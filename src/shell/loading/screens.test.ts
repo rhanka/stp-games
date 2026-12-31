@@ -4,7 +4,7 @@ import { signal } from '@preact/signals';
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameContext, GameModule, Outcome } from '../../core/contract';
+import type { GameContext, GameMeta, GameModule, Outcome } from '../../core/contract';
 import { createTutorial } from '../../core/tutorial';
 import type { Session } from '../../core/session';
 import type { Pack } from '../../pwa/pack';
@@ -1052,4 +1052,95 @@ it('says after 20 s without an answer that a page takes long, with the ways out,
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('keeps a saved classic round and results apart from the descent across age changes', async () => {
+  const { chosenAge } = await import('../catalogue/age');
+  const { saved } = await import('../saved');
+  const { results } = await import('../results/store');
+  const { failed3D } = await import('../openView');
+  const { sound } = await import('../sound/sound');
+  const openSound = vi.spyOn(sound, 'open');
+  const closeSound = vi.spyOn(sound, 'close');
+  const vue = { id: 'vue', label: 'Vue', default: '3d', choices: [{ value: '3d', label: '3D' }, { value: '2d', label: '2D' }] };
+  const classic: GameMeta = {
+    ...withStories.meta, look: { since: '1', on: '2026-01-01', place: 'garden', band: '#17457f', music: 'fanfare' },
+    options: [{ id: 'conte', label: 'Piste', default: 'a', choices: [{ value: 'a', label: 'La piste' }] }, vue],
+  };
+  const descent: GameMeta = {
+    ...classic, transientRound: true, look: { ...classic.look, music: undefined, effects: true },
+    parts: { option: 'conte', first: 'b', levels: false },
+    options: [{ id: 'conte', label: 'Piste', default: 'b', choices: [{ value: 'b', label: 'La combe' }] }, vue],
+  };
+  const prepared: (string | undefined)[] = [];
+  const progress: (string | undefined)[] = [];
+  let classicPage: GameModule | undefined, alpinePage: GameModule | undefined;
+  loadGame.mockResolvedValue({
+    meta: classic,
+    forAge: (age, loaded) => age === '3-6'
+      ? (classicPage ??= { ...loaded, meta: classic })
+      : (alpinePage ??= { ...loaded, meta: descent }),
+    kept: value => value,
+    create(ctx) {
+      const alpine = ctx.options.conte === 'b';
+      prepared.push(ctx.prepared);
+      progress.push(ctx.progress);
+      const saves = signal(alpine ? 'snowboard abandoned' : 'classic position');
+      const outcome = signal<Outcome | null>(null);
+      return {
+        ...module.create(ctx), saves, outcome, stars: signal(alpine ? 2 : 0),
+        score: signal(alpine ? 9876 : 5432),
+        input: () => { outcome.value = { result: 'won', score: 9876, message: 'Fin' }; },
+      };
+    },
+  } satisfies GameModule);
+  const age = (value: '3-6' | '7-10' | '11-14') => act(() => { chosenAge.value = value; });
+  results.put('petit', 'a', '', { best: 5432, stars: 3, won: true });
+  saved.keepProgress('petit', 'Classic progress');
+  await age('3-6');
+  await open('petit');
+  await until(() => expect(canPlay()).toBe(true));
+  await act(() => { submit(); });
+  const left = saved.of('petit');
+  expect(left.round?.position).toBe('classic position');
+  expect(openSound).toHaveBeenLastCalledWith('fanfare', expect.any(Function), undefined);
+
+  await age('7-10');
+  expect(closeSound).toHaveBeenCalled();
+  await until(() => expect(canPlay()).toBe(true));
+  expect(text()).not.toMatch(/Reprendre|Classic progress|5[\s ]?432/);
+  await act(() => { submit(); });
+  expect(openSound).toHaveBeenLastCalledWith(undefined, expect.any(Function), undefined);
+  const alpineSession = shown;
+  await age('11-14');
+  expect(shown).toBe(alpineSession);
+  expect(alpineSession.state.value.phase).toBe('playing');
+  await act(() => { failed3D.value = true; });
+  expect(saved.of('petit')).toEqual(left);
+  await act(() => { failed3D.value = false; });
+  await act(() => { shown.pause(); });
+  const { texts: controls } = await import('../roundTexts');
+  await press(controls.restart);
+  expect(saved.of('petit')).toEqual(left);
+  await age('3-6'); // Leave the descent unfinished.
+  await until(() => expect(isOff('Reprendre')).toBe(false));
+  expect(text()).toContain('Classic progress');
+  expect(saved.of('petit')).toEqual(left);
+
+  await age('7-10');
+  await until(() => expect(canPlay()).toBe(true));
+  await act(() => { submit(); });
+  expect(prepared.at(-1)).toBeUndefined();
+  expect(progress.at(-1)).toBe('');
+  await act(() => { shown.input({ type: 'action', action: 'up', phase: 'down' }); });
+  expect(results.of('petit', 'b', '')).toEqual({ best: 9876, stars: 2, won: true });
+  expect(saved.of('petit')).toEqual(left);
+
+  await age('3-6');
+  await until(() => expect(isOff('Reprendre')).toBe(false));
+  expect(text()).not.toMatch(/9[\s ]?876/);
+  expect(results.of('petit', 'a', '')).toEqual({ best: 5432, stars: 3, won: true });
+  await act(() => { submit(); });
+  expect(prepared.at(-1)).toBe('classic position');
+  expect(progress.at(-1)).toBe('Classic progress');
 });

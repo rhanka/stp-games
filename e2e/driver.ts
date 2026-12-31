@@ -264,7 +264,7 @@ export class Driver {
   }
 
   private async expectPage() {
-    await expect(this.button('Jouer')).toBeVisible();
+    await expect(this.page.locator('form button[type=submit]').filter({ hasText: /Jouer|Reprendre|Recommencer au début/ })).toBeVisible();
     await this.expectNoOverflow('game page');
     if (this.view) await this.choose(this.view);
   }

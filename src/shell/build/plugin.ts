@@ -16,6 +16,9 @@ const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
 /** Its values come after, and win. */
 const GAMES = 'src/shell/theme/games.css';
 
+/** Binary textures and meshes also need to resolve when the catalogue reads the games. */
+export const modelAssets = /\/descent\/assets\/[^/]+\.car$/;
+
 /** The box of a game is drawn while the site is built, by games that are read on their own: no player downloads how. */
 const BOX = /\/src\/games\/[^/]+\/box\.ts$/;
 
@@ -50,7 +53,7 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string, language: Language): Promise<Made> {
     const sheets = [themeFile, `${root}/${GAMES}`];
-    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf' | 'unsaidLooks'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
+    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf' | 'unsaidLooks'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', assetsInclude: modelAssets, plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
     return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets], unsaid: module.unsaidLooks(), byShelf: module.byShelf };
   }

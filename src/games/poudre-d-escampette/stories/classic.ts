@@ -1,7 +1,7 @@
 /** What only the three parts say: it comes with them, not with the game. */
-import { spoken } from '../../core/i18n';
-import type { RunId } from './runs';
-import { many } from './texts';
+import { language } from '../../../core/i18n';
+import type { RunId } from '../runs';
+const many = (count: number, one: string, more: string) => `${count} ${count > 1 ? more : one}`;
 
 export const fr = {
   runs: {
@@ -86,4 +86,4 @@ export const en: ModeTexts = {
     next: 'Your goals will wait for the next ride.',
   },
 };
-export const texts = spoken({ fr, en });
+export const texts = { fr, en }[language];
