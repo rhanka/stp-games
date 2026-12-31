@@ -46,25 +46,94 @@ function mapId(circuit: Circuit, options: RoundOptions): MapId {
   return circuit === 'paris' && options.aspect === 'paris1900' ? 'paris1900' : circuit;
 }
 
-const scenery: Record<MapId, [string, string, string]> = {
-  paris: ['#815b54', '#332840', '#ffcb87'],
-  paris1900: ['#8c6e46', '#393027', '#ffe1a1'],
-  plage: ['#267b8b', '#164356', '#ffe1a1'],
-  jungle: ['#52763d', '#172f30', '#dcf19b'],
-  col: ['#7f76a4', '#39304f', '#ffdabd'],
+// Miniatures of the circuit scenery, using its road and terrain palette.
+const scenery: Record<MapId, [sky: string, horizon: string, ground: string, road: string]> = {
+  paris: ['#70b7e8', '#e8f4ef', '#e2c7a5', '#646471'],
+  paris1900: ['#e8bc75', '#fff0c1', '#d9ba8d', '#705c50'],
+  plage: ['#3eb4e4', '#c2f6f6', '#f6dda6', '#646b78'],
+  jungle: ['#519ca0', '#e5e5ad', '#5f8a3a', '#c98352'],
+  col: ['#a39fd3', '#ffcba1', '#fff2f6', '#6a6078'],
 };
 
-function CircuitPicture({ id, active }: { id: MapId; active: boolean }) {
+function Landmarks({ id }: { id: MapId }) {
+  switch (id) {
+    case 'paris':
+    case 'paris1900':
+      return <>
+        <path fill="#9dadae" d="M0 98V76h16V64h14v12h18v12h82V73h14V63h19v15h24v-9h22v12h22V69h9v40z" />
+        {/* Opéra Garnier and the Vendôme column */}
+        <path fill="#487675" d="M12 89h13l9-14h20q3-20 18-20t18 20h16l10 14h13v24H12z" />
+        <path fill="#f1d494" d="M17 91h108v39H17zM44 87l27-11 29 11z" />
+        <path stroke="#956747" stroke-width="5" d="M30 99v20m13-20v20m14-20v20m14-20v20m14-20v20m14-20v20m13-20v20" />
+        <path fill="#527362" d="M178 122h29v-6h-8V69h4v-5h-8v-8h-5v8h-8v5h4v47h-8z" />
+        <path fill="#f2dfbc" d="M0 128h240v9H0z" />
+      </>;
+    case 'plage':
+      return <>
+        <path fill="#1593b8" d="M0 74h240v62q-51-20-106-4T0 130z" />
+        <path fill="#35c9c4" stroke="#f2feee" stroke-width="3" d="M0 112q57 21 127 3t113 8v13q-44-18-106 0T0 132z" />
+        {/* The pier and the way into the tunnel */}
+        <path fill="#a87952" d="M15 129l71-37h45l-66 37z" />
+        <path stroke="#7a533d" stroke-width="4" d="M69 143v-17m25 4v-18m19 5v-15m14 6V96" />
+        <path fill="#b57a54" d="M169 131v-18q15-37 43-31l28 13v36z" />
+        <path fill="#57566a" d="M189 132v-19a15 15 0 0 1 30 0v19z" />
+        <path fill="#e5402f" d="M14 147v-19l-8 1 14-15 18 14-20-1v20z" />
+      </>;
+    case 'jungle':
+      return <>
+        <path fill="#4f8f5c" d="M0 85Q43 29 84 76q27-53 63 0 51-51 93 3v88H0z" />
+        <path fill="#35a894" d="M240 115q-108-18-128 19T0 164v40q104-14 134-51t106-27z" />
+        {/* Giant trees frame the temple and its rope bridge. */}
+        <path fill="#7a563a" d="M12 154l8-83h9l8 83zM211 144l8-85h8l7 85z" />
+        <path fill="#1f6238" d="M0 81V57q20-24 34-9 23-2 34 27-15 14-31 6-18 17-37 0zm191-8q-6-22 14-29 11-20 35-8v40q-20 12-33 0z" />
+        <path fill="#b9ad85" d="M134 116h60v-8h-8V96h-8V84h-8V73h-14v11h-8v12h-7v12h-7z" />
+        <path fill="#654030" d="M159 116V95h10v21z" />
+        <path fill="none" stroke="#a9794a" stroke-width="6" d="M46 127q29 23 64 5" />
+        <path fill="none" stroke="#594630" stroke-width="2" d="M46 117q29 23 64 5m-63 5v-15m15 23v-14m15 17v-13m16 13v-13m16 8v-15" />
+      </>;
+    case 'col':
+      return <>
+        <path fill="#827da2" d="M0 126V92l38-42 26 24 27-36 22 28 45-52 35 56 19-19 28 37v42z" />
+        <path fill="#fff2f6" d="M17 75l21-25 26 24-16-3-9 5-8-7zm55-13 19-24 22 28-15-8-8 6-7-6zm49-5 37-43 35 56-24-17-9 8-11-13zm72 13 19-19 19 28-17-10-8 4z" />
+        <path fill="#e6d6e5" d="M0 119q75-23 125 2t115-16v54H0z" />
+        {/* Timber chalets beside the snow road and its tunnel. */}
+        <path fill="#9a5f38" d="M13 120h46v21H13zM46 106h36v22H46z" />
+        <path fill="#fff8ec" d="M6 121l31-23 29 23zm35-14 23-20 24 20z" />
+        <path fill="#ffcb70" d="M21 128h7v7h-7zm23 0h7v7h-7zm22-16h8v7h-8z" />
+        <path fill="#82758d" d="M188 141v-17a21 21 0 0 1 42 0v17z" />
+        <path fill="#4a3a4a" d="M194 141v-17a15 15 0 0 1 30 0v17z" />
+      </>;
+  }
+}
+
+function CircuitPicture({ id, active = false }: { id: MapId; active?: boolean }) {
   const { line, start } = maps[id];
-  const [light, dark, ink] = scenery[id];
-  const [x, y] = start.split(' ');
-  return <div class="kart-map" style={{ '--map-light': light, '--map-dark': dark }} aria-hidden="true">
-    <svg viewBox="0 0 240 160">
-      <polygon points={line} fill={dark} fill-opacity=".52" stroke="#171d30" stroke-opacity=".65" stroke-width="11" stroke-linejoin="round" />
-      <polygon points={line} fill="none" stroke={ink} stroke-opacity=".6" stroke-width="5" stroke-linejoin="round" />
-      <polygon class={active ? 'kart-map-trace' : undefined} points={line} fill="none" stroke={ink}
-        stroke-width="3" pathLength="100" stroke-dasharray="18 82" stroke-linecap="round" />
-      <circle cx={x} cy={y} r="4.5" fill="#fff7ec" stroke={dark} stroke-width="2" />
+  const [sky, horizon, ground, road] = scenery[id];
+  const path = `M${line.replaceAll(' ', 'L')}Z`;
+  const paris = id === 'paris' || id === 'paris1900';
+  const marker = <g stroke="#342732" stroke-width="1.1">
+    <path fill="#342732" d="M-4-4h3v8h-3zm5 0h3v8H1z" />
+    <path fill="#ffb22d" d="M-5-2h8l3 2-3 2h-8z" />
+    <circle cx="-1" cy="0" r="1.8" fill="#fff5bc" />
+  </g>;
+  return <div class="kart-map" style={{ background: `linear-gradient(${sky}, ${horizon} 35%, ${ground} 64%)` }} aria-hidden="true">
+    <svg class="kart-landmarks" viewBox="0 0 240 204" preserveAspectRatio="none">
+      <ellipse class="kart-map-sun" cx="43" cy="41" rx="15" ry="10" fill="#fff0b1" />
+      <path fill="#fff9e5" fill-opacity=".76" d="M106 47q2-10 15-8 6-14 18-6 12-1 17 14zm69 7q2-7 11-6 5-9 13-4 9-1 13 10z" />
+      <Landmarks id={id} />
+    </svg>
+    <svg class="kart-route" viewBox={paris ? '24 7 192 146' : '0 0 240 160'}>
+      <g transform={paris ? 'rotate(33 120 80) translate(-63 -3) scale(1.52 1.04)' : undefined}>
+        <path d={path} fill="none" stroke="#3c3032" stroke-opacity=".24" stroke-width="10" stroke-linejoin="round" />
+        <path d={path} fill="none" stroke="#fff5d9" stroke-width="7.6" stroke-linejoin="round" />
+        <path d={path} fill="none" stroke={road} stroke-width="5.1" stroke-linejoin="round" />
+        <path d={path} fill="none" stroke="#fff5d9" stroke-opacity=".82" stroke-width=".75" stroke-dasharray="3 4" />
+        <g class={active ? 'kart-marker-rest' : undefined} transform={`translate(${start})`}>{marker}</g>
+        {active && <g class="kart-marker-moving">
+          <animateMotion path={path} dur={paris ? '9s' : '13s'} repeatCount="indefinite" rotate="auto" />
+          {marker}
+        </g>}
+      </g>
     </svg>
   </div>;
 }
@@ -194,7 +263,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     {[shown - 1, shown + 1, shown].map(slot => {
       const at = (slot + circuits.length) % circuits.length;
       const delta = slot - offset;
-      return <div key={at} class="kart-map-slide" style={{ '--slide': delta, '--edge': Math.min(1, Math.abs(delta)) }}>
+      return <div key={at} class="kart-map-slide" style={{ '--slide': delta }}>
         <CircuitPicture id={mapId(circuits[at], draft)} active={at === index} />
       </div>;
     })}
@@ -225,6 +294,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
             if (i === index) return;
             settle(i);
             setSaid(true);
+            if (race) setError(false);
             if (race && busy.current) {
               attempt.current++;
               busy.current = false;
@@ -238,13 +308,16 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
           }} />
       </div>}
     </div>
-    {summary && details}
+    {summary && <div class="kart-summary-info">
+      <CircuitPicture id={map} />
+      {details}
+    </div>}
     <footer class="kart-selection-foot">
       {error && <p role="alert">{words.unavailable}</p>}
+      {summary && <button type="button" class="kart-change" onClick={() => setStep('vehicle')} disabled={holding}>{words.change}</button>}
       <button type="button" class="g-play kart-confirm" onClick={confirm} disabled={holding}>
         {holding && (race || summary) ? words.loading : race || summary ? words.go : words.choose}
       </button>
-      {summary && <button type="button" class="kart-change" onClick={() => setStep('vehicle')} disabled={holding}>{words.change}</button>}
     </footer>
   </main>;
 }

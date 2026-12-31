@@ -4,8 +4,9 @@ import type { RefObject } from 'preact';
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
+import { DAY, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
-import type { Renderer3D } from '../../gl3d/types';
+import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { showcaseFrames } from '../../shell/showcaseFrames';
 import { drawRaceMachine, type Motion } from './kartMachines';
 import { type KartId, type PilotId } from './state';
@@ -15,8 +16,40 @@ import { KART_MODELS } from './ways';
 export type Pair = { kart: KartId; pilot: PilotId };
 export type Show = { kind: 'vehicle' | 'driver'; at: number };
 const drive = { spin: 0, steer: 0, bounce: () => 0 };
-const backdrop = hex(0x171d30);
-const steel = hex(0x35415e);
+const paddock: Mood = {
+  ...DAY,
+  key: { direction: [-0.46, 0.72, 0.52], color: [2.3, 1.94, 1.42], soft: 0.14 },
+  rim: { direction: [0.55, 0.38, -0.7], color: [0.85, 0.91, 1.05] },
+  sky: [0.60, 0.72, 0.85], bounce: [0.48, 0.38, 0.26],
+  exposure: 0.87, saturation: 1.12, vignette: 0,
+  backdrop: { top: [0.09, 0.43, 0.73], middle: [0.52, 0.82, 0.91], bottom: [0.93, 0.88, 0.67], horizon: 0.52,
+    glow: { x: 0.16, y: 0.13, radius: 0.56, color: [0.66, 0.44, 0.19] } },
+};
+const pitLook: SceneLook = { whole: true, mood: paddock, background: hex(0x9ad8ec), shadow: [0.15, 0.1, 0.08, 0.73] };
+const cream = hex(0xffefc9);
+const teal = hex(0x16869a);
+const red = hex(0xe65434);
+const asphalt = hex(0xb99f85);
+
+function pitLane(r: Renderer3D) {
+  r.material('matte');
+  r.box(0, -0.4, 0, 36, 0.18, 19, asphalt);
+  r.box(0, -0.3, -4, 32, 0.035, 0.11, cream);
+  for (let x = -9; x <= 9; x += 1.2) r.box(x, -0.29, -5.15, 0.61, 0.05, 0.23, cream);
+  for (const x of [-1.58, 1.58]) r.box(x, -0.3, 4, 0.065, 0.025, 5, cream);
+  for (const x of [-6, 0, 6]) {
+    r.box(x, 0.38, -7.4, 5.8, 0.35, 0.28, cream);
+    r.box(x, 0.67, -7.4, 5.8, 0.24, 0.3, teal);
+    for (const side of [-1, 1]) {
+      r.box(x + side * 2.5, 0.7, -8, 0.16, 2.1, 0.2, cream);
+    }
+    for (let i = 0; i < 8; i++) {
+      const stripe = i % 2 ? cream : red;
+      r.box(x + (i - 3.5) * 0.69, 1.77, -7.55, 0.69, 0.1, 2.55, stripe);
+      r.box(x + (i - 3.5) * 0.69, 1.69, -6.3, 0.69, 0.23, 0.08, stripe);
+    }
+  }
+}
 
 function celebration(r: Renderer3D, kart: KartId, age: number) {
   if (kart !== 'comete' && kart !== 'lame') return;
@@ -75,33 +108,31 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
     const theme = readTheme(true);
     let renderer: GLRenderer;
     let camera: CameraRig;
-    let span = 1, previous = 0, last = 0, turn = 0;
+    let span = 1;
+    let portrait = true;
     const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, () => {
       const view = { width: stage.clientWidth, height: stage.clientHeight };
       if (!view.width || !view.height) return false;
-      span = Math.max(4.55, view.width / view.height * 3.05);
+      portrait = view.width < view.height;
+      span = Math.max(3.2, view.width / view.height * 2.65);
       renderer.setView(view);
       renderer.resize(view.width, view.height, Math.min(2, devicePixelRatio || 1));
       camera = createPerspectiveCamera(view, {
-        target: [0, 0.8, 0], distance: 13, pitch: 0.28,
+        target: [0, 0.65, 0], distance: 13, pitch: 0.31,
         fov: 2 * Math.atan(span * view.height / view.width / 26),
       });
-      previous = position.current;
       return true;
     }, now => {
       const calm = preference.matches;
       renderer.reducedMotion = calm;
       const at = position.current;
-      const moving = Math.abs(at - previous);
-      turn = calm ? 0 : (turn + Math.min(now - (last || now), 50) * 0.00048 + Math.min(moving, 0.2) * 0.8) % (Math.PI * 2);
-      last = now;
-      previous = at;
       const center = Math.round(at);
       const fleet = items.current;
       const shown = new Set<number>();
       const direction = getComputedStyle(stage).direction === 'rtl' ? -1 : 1;
       renderer.frame(() => {}, r => {
-        r.begin(camera, { whole: true, background: backdrop });
+        r.begin(camera, pitLook);
+        pitLane(r);
         const positions = fleet.length === 1 ? [center] : [center - 1, center + 1, center];
         for (const slot of positions) {
           const i = (slot + fleet.length) % fleet.length;
@@ -118,13 +149,18 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
           const pose: Motion = { calm, action: selected && !greeting ? 'podium' : 'rest', age,
             clock: now / 1000, stage: 0, charge: 0, steer: 0, speed: 0, greeting: calm ? 0 : nod };
           r.push();
-          r.translate(delta * span * 0.59 * direction, 0, -edge * 0.55);
+          r.translate(delta * span * 0.74 * direction, 0, -edge * 0.55);
           const size = 1 - edge * 0.22;
           r.scale(size, size, size);
           r.material('matte');
-          r.cylinder(0, -0.12, 0, 1.54, 0.18, steel);
-          r.rotateY(0.84 + turn);
-          r.shadow(0, 0, 0, 2.8, 3.4);
+          r.shadow(0, -0.305, 0, 4, 4);
+          r.cylinder(0, -0.23, 0, 1.62, 0.19, teal);
+          r.cylinder(0, -0.10, 0, 1.60, 0.095, red);
+          r.cylinder(0, -0.04, 0, 1.53, 0.08, cream);
+          r.rotateY(2.72 - delta * 0.54 + (calm ? 0 : 0.065 * Math.sin(now / 850)));
+          const zoom = portrait ? 1 + (kart === 'lame' ? 0.24 : 0.14) * (1 - edge) : 1;
+          r.scale(zoom, zoom, zoom);
+          r.shadow(0, 0.012, 0, 2.05, 2.75);
           drawRaceMachine(r, kart, pilot, pose, drive, false,
             { drop: 0, lean: 0, dive: greeting && !imported ? nod * 0.4 : 0 },
             selected && !calm && !greeting ? into => celebration(into, kart, age) : undefined,
