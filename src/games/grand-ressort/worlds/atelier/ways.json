@@ -1,0 +1,15 @@
+{
+ "billet": {
+  "engine": "lot1",
+  "straight": {
+   "calme": "r60 rj24 r486 rj24 r83",
+   "normal": "r53 rj24 r410 rj24 r74",
+   "vif": "r47 rj24 r362 rj24 r58"
+  },
+  "lift": {
+   "calme": "r60 rj24 r295 n30 r24 rj22 r4 n43 rj16 r155 rj24 r103",
+   "normal": "r53 rj24 r251 n30 r14 rj22 r5 n71 rj16 r127 rj24 r93",
+   "vif": "r47 rj24 r218 n30 r18 rj22 r1 n54 rj6 r118 rj24 r75"
+  }
+ }
+}

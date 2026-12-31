@@ -180,7 +180,8 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
       r.begin(rig!, bare ? BARE : look);
       if (bare) return;
       const detail = r.level === 'plain' ? 0 : r.level === 'low' ? 1 : 3;
-      if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, half, detail);
+      const roomHalf = bounds ? Math.min(half, (bounds[1] - bounds[0]) / 2 + 1) : half;
+      if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, roomHalf, detail);
       const shown = (x: number, y: number, more = 1) => Math.abs(x - camera.x) < half + more && Math.abs(y - camera.y) < seen / 2 + more + 2;
       // Great wheels in the back, one tooth on each beat.
       const beat = steps / 30;
