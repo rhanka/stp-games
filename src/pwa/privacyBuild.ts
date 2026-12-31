@@ -41,7 +41,8 @@ export async function buildPrivacyAssets(root: string, ids: readonly string[], c
     html = perApp(html, `./${licences}`, (id) => `./${licences}?app=${id}`, ids);
     assets.set(file, html);
   }
-  assets.set(PRIVACY_STYLES, ids.map((id) => `#app-${id}:target ~ main .whole-site { display: none; }\n#app-${id}:target ~ main .in-${id} { display: inline; }\n`).join(''));
+  // Each link stands alone in its line: the room above and below makes it 44 px high for a finger, and moves nothing.
+  assets.set(PRIVACY_STYLES, 'main a { padding-block: 0.875rem; }\n' + ids.map((id) => `#app-${id}:target ~ main .whole-site { display: none; }\n#app-${id}:target ~ main .in-${id} { display: inline; }\n`).join(''));
   return assets;
 }
 

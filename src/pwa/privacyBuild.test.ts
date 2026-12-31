@@ -32,6 +32,7 @@ it('keeps an app of one game in its links, without a script, and leaves the othe
     expect(css).toContain(`#app-${id}:target ~ main .whole-site { display: none; }`);
     expect(css).toContain(`#app-${id}:target ~ main .in-${id} { display: inline; }`);
   }
+  expect(css).toContain('main a { padding-block: 0.875rem; }');
   expect(css.match(/:target/g)).toHaveLength(ids.length * 2);
 });
 
