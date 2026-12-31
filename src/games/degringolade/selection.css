@@ -240,6 +240,7 @@
   .kart-selection[data-step="race"] .kart-landmarks { height: 130%; inset-block-start: -16%; }
   .kart-selection[data-step="race"] .kart-map-sun { ry: 20px; }
   .kart-selection[data-step="race"] .kart-route { height: 93%; width: 65%; inset-inline-end: 2%; }
+  .kart-selection[data-step="race"] .kart-marker-plane { inset: 6% auto 1%; inset-inline-end: 2%; width: 65%; }
   .kart-selection[data-step="race"] .carousel .kart-selection-info {
     position: static;
     inline-size: auto;
