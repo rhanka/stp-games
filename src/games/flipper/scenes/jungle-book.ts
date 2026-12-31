@@ -30,14 +30,14 @@ const STEPS = 24;
 const MOODS = moodsOf([
   hourOf(SKIES[0], [0.55, 0.66, -0.52], [2.15, 1.72, 1.05], [0.34, 0.46, 0.36], [0.72, 0.24], [0.78, 0.56, 0.22], 0.96, 0.22),
   hourOf(SKIES[1], [0.52, 0.68, -0.52], [2.25, 1.85, 1.15], [0.36, 0.48, 0.38], [0.68, 0.22], [0.85, 0.64, 0.26], 0.95, 0.2),
-  hourOf(SKIES[2], [0.58, 0.6, -0.55], [2.15, 1.5, 0.88], [0.32, 0.38, 0.34], [0.75, 0.26], [0.95, 0.5, 0.2], 0.98, 0.24),
+  hourOf(SKIES[2], [0.58, 0.6, -0.55], [2.05, 1.48, 0.88], [0.32, 0.38, 0.34], [0.75, 0.26], [0.95, 0.5, 0.2], 0.98, 0.24),
   hourOf(SKIES[3], [0.46, 0.72, -0.52], [1.65, 1.48, 1.25], [0.28, 0.38, 0.36], [0.62, 0.24], [0.72, 0.42, 0.22], 1.02, 0.26),
   hourOf(SKIES[4], [0.52, 0.68, -0.52], [2.35, 2.02, 1.32], [0.4, 0.52, 0.44], [0.66, 0.2], [0.95, 0.76, 0.34], 0.94, 0.18),
 ], STEPS);
 
 /** Dark theme: post-rain twilight under the canopy, warm fire-pot glow, golden rim on the ball, and fireflies in the ruins. */
 const EVENING: Mood = {
-  ...hourOf(['081610', '162c1e', '344626'], [0.55, 0.66, -0.52], [0.72, 0.82, 0.78], [0.16, 0.26, 0.22], [0.72, 0.24], [0.55, 0.42, 0.18], 0.78, 0.38),
+  ...hourOf(['081610', '162c1e', '344626'], [0.55, 0.66, -0.52], [0.76, 0.9, 0.96], [0.22, 0.31, 0.32], [0.72, 0.24], [0.55, 0.42, 0.18], 0.8, 0.38),
   rim: { direction: [-0.7, 0.35, -0.5], color: [2.2, 1.08, 0.34] },
 };
 
@@ -206,17 +206,17 @@ function goalBeacon(w: Pen) {
     w.mesh(plate([[0, 0.14], [0.64, 0.74], [0.25, 0.74], [0.25, 1.26], [-0.25, 1.26], [-0.25, 0.74], [-0.64, 0.74]], 0.06, 0)));
 }
 
-/** One wolf standing on its Council Rock drop plate (0.44 wide, 0.68 high), with pointed ears and amber eyes. */
+/** One wolf standing on its Council Rock drop plate (0.44 wide, 0.72 high), with pointed ears and amber eyes. */
 function wolfModel(w: Pen, fur: Color) {
   w.use('fur', fur, 2);
-  w.box(0, 0.22, 0, 0.36, 0.42, 0.16, 0.04);
-  w.lump(0, 0.52, 0.03, 0.17, 3, 10, 0.03);
-  // Snout and two pointed ears.
-  w.box(0, 0.47, 0.17, 0.12, 0.1, 0.16, 0.02);
-  for (const s of BOTH) w.cone(s * 0.11, 0.68, 0.01, 0.055, 0.16);
+  w.box(0, 0.22, -0.01, 0.36, 0.42, 0.12, 0.03);
+  w.lump(0, 0.54, 0, 0.15, 3, 10, 0.03);
+  // Compact snout and two pointed ears tucked neatly over the drop plate.
+  w.box(0, 0.52, 0.1, 0.11, 0.09, 0.1, 0.02);
+  for (const s of BOTH) w.cone(s * 0.1, 0.7, 0, 0.05, 0.15);
   // Glowing amber eyes that stay faintly visible when the wolf bows down.
   w.use('matte', AMBER, 0, 0.9);
-  for (const s of BOTH) w.lump(s * 0.07, 0.54, 0.18, 0.038, 1, 6, 0);
+  for (const s of BOTH) w.lump(s * 0.065, 0.57, 0.12, 0.035, 1, 6, 0);
 }
 
 /** One wild jungle monkey perched on a ruined stone arch (0.7 high, no crown or costume). */
@@ -449,10 +449,10 @@ export function jungleBook(world: World): Scenery {
       const kaaTurn = lerp(-0.95, 1.05, (aim + 1) / 2);
       const kaaGlow = ride ? 0.6 : 0.25 * left(view.age(aim < 0 ? 'kaaR' : 'kaaL'), 0.6);
       stand(r, show.kaaHead, KAA_HEAD[0], KAA_HEAD[1], KAA_HEAD[2], kaaTurn, 0, 0, 1, kaaGlow);
-      // Soft amber glow along Kaa's currently chosen exit so the direction is unmistakable even before shooting.
+      // Soft amber glow lying flat along Kaa's currently chosen exit so the direction is unmistakable even before shooting.
       AMBER_HALO[3] = ride ? 0.62 : 0.34;
-      if (aim <= 0) r.halo(KAA_LEFT_CUE[0], 1.65, KAA_LEFT_CUE[2], 1.35, AMBER_HALO);
-      else r.halo(-0.2, 1.82, 1.3, 1.35, AMBER_HALO);
+      if (aim <= 0) r.halo(KAA_LEFT_CUE[0], 1.65, KAA_LEFT_CUE[2], 1.35, AMBER_HALO, true);
+      else r.halo(-0.2, 1.82, 1.3, 1.35, AMBER_HALO, true);
 
       // 2. Bold wanted-target beacon in step 2 (lairs well, then Kaa's left exit) & step 3 (ordered pot/torches), legible on 26° wide low screens.
       const cue = wantedCue(view);

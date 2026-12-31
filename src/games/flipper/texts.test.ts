@@ -75,4 +75,5 @@ it('keeps show.texts.ts out of the base language chunk and isolates each part st
   const words = await wordsOf(resolve(import.meta.dirname, '../..'));
   expect(words.get('flipper')).toEqual(['games/flipper/texts.ts']);
   expect(words.get('flipper/mille-et-une-nuits')).toEqual(['games/flipper/stories/arabian-nights.ts']);
+  expect(words.get('flipper/livre-de-la-jungle')).toEqual(['games/flipper/stories/jungle-book.ts']);
 });

@@ -26,8 +26,8 @@ const BLOCK = [-0.5, -1, 0.5, -1, 0.5, 0, -0.5, 0];
 const BEACON_HEAD = [-0.52, -0.06, 0.52, -0.06, 0, 0.54];
 const BEACON_STEM = [-0.21, -0.5, 0.21, -0.5, 0.21, -0.02, -0.21, -0.02];
 const KAA_SNOUT = [-0.34, -0.3, 0.34, -0.3, 0.24, 0.52, -0.24, 0.52];
-const KAA_MARK = [0, -0.18, 0.16, 0.04, 0, 0.26, -0.16, 0.04];
-const TIGER_BODY = [-0.58, -0.34, 0.58, -0.34, 0.52, 0.28, -0.52, 0.28];
+const KAA_MARK = [0, -0.22, 0.16, 0, 0, 0.22, -0.16, 0];
+const TIGER_BODY = [-0.58, -0.32, 0.58, -0.32, 0.52, 0.32, -0.52, 0.32];
 const BOTH = [-1, 1] as const;
 const WOLF_FURS = ['7a8088', '9a8a78', '5f6470'].map(hex);
 const RUIN_WALL: readonly Place[] = [[0.95, 6.3], [1, 5], [2, 4.1], [3.1, 4.9], [3.1, 8]];
@@ -145,10 +145,10 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
       if (view.on('tiger') && view.told < 0) {
         const emerge = tigerEmerge(view);
         const back = tigerStepBack(view);
-        const growl = 0.07 * left(view.age('tiger'), 0.3) * Math.sin(view.age('tiger') * 34);
-        const tx = TIGER[0] + TIGER_BACK[0] * (0.58 + back) + growl;
+        const growl = 0.1 * left(view.age('tiger'), 0.3) * Math.sin(view.age('tiger') * 34);
+        const tx = TIGER[0] + TIGER_BACK[0] * (0.58 + back);
         const tz = TIGER[1] + TIGER_BACK[1] * (0.58 + back);
-        const brush = move(b, tx, tz, emerge, emerge, 0.26);
+        const brush = move(b, tx, tz, emerge, emerge, 0.26 + growl);
         brush.poly(TIGER_BODY, TIGER_FUR);
         b.line(tx - 0.38, tz - 0.14, tx + 0.38, tz - 0.04, 0.1, STRIPE);
         b.line(tx - 0.34, tz + 0.06, tx + 0.34, tz + 0.14, 0.1, STRIPE);
