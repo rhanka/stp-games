@@ -2,7 +2,7 @@ import { orbit, perspective } from '../../../gl3d/matrix';
 import type { EyeView, Renderer3D, SceneLook } from '../../../gl3d/types';
 import { clamp, near } from '../maths';
 import { SKIES } from '../sky';
-import { centre, ground, STRIP, treesAt } from './course';
+import { centre, ground } from './course';
 import { createEffects } from './effects';
 import { createLand } from './land';
 import { createPanorama } from './panorama';
@@ -14,14 +14,13 @@ const DEG = Math.PI / 180;
 const morning = SKIES.morning;
 const look: SceneLook = {
   whole: true,
-  follows: true,
   mood: {
     ...morning.mood, exposure: 0.91, vignette: 0.11,
     key: { direction: [0.76, 0.40, -0.48], color: [1.38, 1.22, 1.06], soft: 0.12 },
-    sky: [0.40, 0.51, 0.69], bounce: [0.18, 0.26, 0.40],
+    sky: [0.49, 0.59, 0.76], bounce: [0.28, 0.35, 0.50],
+    rim: { direction: [-0.51, 0.31, 0.80], color: [0.26, 0.31, 0.39] },
     haze: { ...morning.mood.haze!, start: 37, density: 0.0042, most: 0.73 },
   },
-  shadow: [0.16, 0.32, 0.57, 0.46],
 };
 
 export function createView() {
@@ -80,7 +79,10 @@ export function createView() {
       area.width = width;
       area.height = height;
       perspective(eye.projection, fov * DEG * (width > height ? 0.78 : 1), width / height, 0.17, 2200);
-      orbit(eye.view, eyeX, y, -eyeS, -yaw, dip, 0);
+      const bearing = Math.atan2(r.x - eyeX, back);
+      const side = Math.atan(Math.tan(fov * DEG / 2) * Math.min(1, width / height));
+      const aim = clamp(yaw, bearing - side * 0.24, bearing + side * 0.29);
+      orbit(eye.view, eyeX, y, -eyeS, -aim, dip, 0);
       const [c, n] = [Math.cos(roll * DEG), Math.sin(roll * DEG)];
       for (let i = 0; i < 16; i += 4) {
         const [a, b] = [eye.view[i], eye.view[i + 1]];
@@ -93,18 +95,14 @@ export function createView() {
       land.draw(r3, r.s);
       panorama.draw(r3, eyeX, y, eyeS);
 
-      const strip = Math.floor(r.s / STRIP);
-      for (let k = strip - 1; k <= strip + 2; k++) for (const tree of treesAt(k)) {
-        if (tree.s < eyeS || tree.s > eyeS + 76) continue;
-        const tx = tree.x + 1.3 * tree.size;
-        const ts = tree.s + 0.65 * tree.size;
-        r3.shadow(tx, ground(tx, ts) + 0.07, -ts, tree.size * 4.8, tree.size * 2.9);
-      }
+      const dx = .55 * Math.sin(r.heading);
+      const ds = .55 * Math.cos(r.heading);
+      const slope = Math.atan2(ground(r.x - dx, r.s - ds) - ground(r.x + dx, r.s + ds), 1.1);
       sacha.draw(r3, {
         craft: r.craft,
-        position: [r.x, r.y + 0.055, -r.s],
+        position: [r.x, r.y + 0.010, -r.s],
         heading: r.heading,
-        pitch: r.air ? -Math.atan2(r.vy, r.speed) : Math.atan2(ground(r.x, r.s - 0.55) - ground(r.x, r.s + 0.55), 1.1),
+        pitch: r.air ? -Math.atan2(r.vy, r.speed) : slope,
         edge: r.edge, crouch: r.crouch, air: r.air, landing: r.landing / 0.28, fall: r.fall / 0.85,
       }, dt, speedOf(r));
       tracks.draw(r3, r, eyeS);

@@ -28,7 +28,7 @@ const snow = `
     float crackB = abs(sin(warp.y * 1.27 + sin(warp.x * 1.57) * .82));
     float crack = (1.0 - smoothstep(.017, .077, min(crackA, crackB))) * ice * nearDetail * smoothstep(.26, .52, drift.g);
     vec3 white = vec3(.77, .86, .96) * (.89 + .18 * wind.b + .14 * drift.b - .11 * plate + .045 * sin(furrow) * cord);
-    vec3 glacier = vec3(.41, .59, .74) * (.85 + .29 * drift.g);
+    vec3 glacier = vec3(.41, .59, .74) * (.94 + .12 * wind.g + .07 * drift.g);
     vec3 surface = mix(white, glacier, ice) * (1.0 - crack * .28);
     float side = max(dot(normal, keyDir), 0.0);
     vec3 ambient = mix(vec3(.28, .39, .57), vec3(.57, .66, .77), side);
@@ -37,8 +37,9 @@ const snow = `
     float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, 0.0, crystal.g - .5) * .85), halfLight), 0.0), 38.0)
       * smoothstep(.64, .87, crystal.b) * nearDetail * (1.0 - ice);
     vec3 litSnow = surface * (ambient + keyColor * side * .68)
-      + reflection * mix(vec3(.13, .26, .37), vec3(.40, .52, .66), smoothstep(.30, .76, wind.b))
+      + reflection * mix(vec3(.13, .26, .37), vec3(.40, .52, .66), smoothstep(.25, .80, wind.b))
       + glint * vec3(.75, .86, .96);
+    litSnow *= mix(vec3(1.0), vec3(.53, .67, .85), vSpruceShadow);
     vec3 fogged = mix(litSnow, vec3(.45, .58, .71), min(.74, 1.0 - exp(-max(vDp - 37.0, 0.0) * .006)));
     res = vec4(dev(fogged), 1.0);
     return;
@@ -47,9 +48,9 @@ const snow = `
 
 export function snowShaders(vertex: string, fragment: string): [string, string] {
   if (!fragment.includes('vec3 base =')) return [vertex, fragment];
-  vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout vec3 vSnow;')
-    .replace('vUV = within.xyw;', 'vUV = within.xyw; vSnow = within.xyz;');
-  fragment = fragment.replace('in vec3 vUV;', 'in vec3 vUV;\nin vec3 vSnow;')
+  vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout vec3 vSnow;\nout float vSpruceShadow;')
+    .replace('vUV = within.xyw;', 'vUV = within.xyw; vSnow = within.xyz; vSpruceShadow = own.y;');
+  fragment = fragment.replace('in vec3 vUV;', 'in vec3 vUV;\nin vec3 vSnow;\nin float vSpruceShadow;')
     .replace('  float gls =', snow + '  float gls =');
   return [vertex, fragment];
 }

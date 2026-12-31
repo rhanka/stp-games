@@ -32,14 +32,25 @@ the two natural lips.
   course spans 1,920 horizontal metres to allow a sustained run at the
   requested speeds. The natural lips replace the park and mogul modules
   in the sketch.
-- The stock 3D renderer shades the terrain strips and the trees. The
-  mountain profile, metre-scale snow relief and near-field grain provide
-  parallax at three scales. A bounded trail retains the last roughly
-  48 metres of edge marks in world space. Powder uses a small particle
-  pool. This uses the engine's existing frame budget, with no custom
-  terrain shader or scrolling track texture. The sketch's GPU times are
-  estimates.
-- `DrawRider` in `rider.ts` receives position, equipment and posture in
-  world units. It is the replacement point for the eventual rig. The
-  debug round is silent because the existing ski score is synthesized
-  and the repository has no matching recorded snow or wind cues.
+- The debug round is silent because the existing ski score is synthesized and the repository
+  has no matching recorded snow or wind cues.
+
+## Studio artwork
+
+The debug renderer uses the shared 3D scene, model atlas, particle discs and adaptive
+quality meter. Its snow material blends the four surface masks per pixel. The recent
+tracks and the rider's shadow use a small streamed mesh that follows that same terrain.
+The panoramic bands come from separate Blender renders of the day scene's distant
+massif and closer ridge.
+
+Sacha uses two weighted joints per vertex and blends nine sampled poses from the studio
+armature. The grab is a visual pose in the air and takes no additional input.
+The first screen paints with placeholders, then starts fetching the panorama and
+the selected equipment. The medium step renders at 1.5 pixels per CSS pixel in
+portrait. The lower steps reduce resolution and select the lighter rider mesh.
+
+To regenerate the binary and WebP files, make a copy of `Poudre_Studio.blend` and run
+the studio's `export_descent.py` against that copy in Blender 4.5.18 with four threads.
+Pass an output directory and then `rider`, `ridges` or `near`. Run those three commands
+in sequence, then `node scripts/ski-descent.mjs <output directory>` from the repo.
+The original scene is read-only.

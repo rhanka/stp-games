@@ -62,7 +62,7 @@ export function createEffects() {
       for (const { x, y, s, size, age, seed, mist } of flakes) {
         if (s < eyeS + .21) continue;
         const fade = 1 - age / .9;
-        if (mist) r.halo(x, y, -s, size * (.72 + age * 1.9), [0.93, 0.97, 1, 0.56 * fade], 'mist',
+        if (mist) r.halo(x, y, -s, size * (.72 + age * 1.9), [0.93, 0.97, 1, 0.72 * fade], 'mist',
           size * (.56 + age * 1.1), seed, age);
         else r.halo(x, y, -s, size * (.72 + fade * .35), [0.84, 0.92, 1, .73 * fade]);
       }
@@ -78,7 +78,7 @@ export function createEffects() {
         r.push();
         r.translate(x, y, -eyeS - depth);
         r.rotateX(-.21);
-        r.halo(0, 0, 0, .016 + depth * .003, [0.86, .94, 1, wind * .37], 'spray', .17 + wind * .42);
+        r.halo(0, 0, 0, .016 + depth * .003, [0.86, .94, 1, wind * .22], 'spray', .17 + wind * .42);
         r.pop();
       }
     },

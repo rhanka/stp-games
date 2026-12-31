@@ -2,7 +2,8 @@ import { half } from '../../../gl3d/bake';
 import { materialIndex } from '../../../gl3d/materials';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import { clamp, near } from '../maths';
-import { drawSacha, type DrawRider } from './rider';
+import { ground } from './course';
+import { drawSacha, type DrawRider, type RiderPose } from './rider';
 import type { Craft } from './rules';
 
 const files = import.meta.glob('./assets/*.bin', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
@@ -63,6 +64,35 @@ function tier(craft: Craft, lod: 'near' | 'far') {
   };
 }
 
+// Underside samples at the front and rear contact patches, in the studio rig's rest coordinates.
+const feet = {
+  skis: [[13, -.157, -.035, .051], [21, .157, -.035, .051]],
+  board: [[5, 0, 0, .143]],
+} as const;
+
+function sinkToSnow(pose: RiderPose, joints: Float32Array) {
+  if (pose.air) return 0;
+  const [x, y, z] = pose.position;
+  const [c, s] = [Math.cos(pose.heading), Math.sin(pose.heading)];
+  const [ct, st] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
+  let gap = Infinity;
+  for (const [bone, cx, cz, width] of feet[pose.craft]) {
+    const j = bone * 12;
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const px = cx + (pose.craft === 'board' ? end * .44 : side * width);
+      const pz = cz + (pose.craft === 'board' ? side * width : end * .53);
+      const y0 = pose.craft === 'board' ? .043 : .038;
+      const a = joints[j] * px + joints[j + 1] * y0 + joints[j + 2] * pz + joints[j + 3];
+      const b = joints[j + 4] * px + joints[j + 5] * y0 + joints[j + 6] * pz + joints[j + 7];
+      const d = joints[j + 8] * px + joints[j + 9] * y0 + joints[j + 10] * pz + joints[j + 11];
+      const back = ct * d - st * b;
+      const floor = ground(x + c * a - s * back, -(z + s * a + c * back));
+      gap = Math.min(gap, y + ct * b + st * d - floor);
+    }
+  }
+  return clamp(.009 - gap, -.24, .13) * (1 - Math.sin(Math.PI * pose.fall));
+}
+
 export function createSacha() {
   const equipment = {
     skis: { near: tier('skis', 'near'), far: tier('skis', 'far') },
@@ -120,7 +150,7 @@ export function createSacha() {
         for (let i = 0; i < MATRIX; i++) joints[i] += weights[p] * rig.matrices[p * MATRIX + i];
       }
       r.push();
-      r.translate(...p.position);
+      r.translate(p.position[0], p.position[1] + sinkToSnow(p, joints), p.position[2]);
       r.rotateY(-p.heading);
       r.rotateX(-p.pitch);
       r.still(`descent-sacha-${p.craft}-${close ? 'near' : 'far'}`, () => model!, NOTHING, model);

@@ -55,6 +55,10 @@ export class DescentRenderer extends SteppedRenderer {
     res = vec4(vec3(.26,.38,.55) * alpha, alpha);
     return;
   }`);
+    if (vertex.includes('out vec3 vUV;')) {
+      vertex = vertex.replace('flat out vec4 vColor;', 'out vec4 vColor;');
+      fragment = fragment.replace('flat in vec4 vColor;', 'in vec4 vColor;');
+    }
     return snowShaders(vertex, fragment);
   }
 }
