@@ -445,10 +445,3 @@ export function createLibrary() {
   };
   return library;
 }
-
-/** Reads artwork kept with a game pack. Its fallback remains available if the asset cannot come. */
-export async function readPackAsset(url: string, signal: AbortSignal) {
-  const reply = await fetch(url, { signal });
-  if (!reply.ok || !reply.body) throw new Error('Asset unavailable');
-  return reply;
-}

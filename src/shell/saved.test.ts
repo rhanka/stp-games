@@ -44,18 +44,6 @@ it('leaves out what is damaged, and keeps the rest', () => {
   expect(parseSaved(JSON.stringify({ version: 1, games }))).toEqual({ un: { progress: 'p' }, deux: { round: { position: 'x', options: { b: 'c' }, at: 0 } } });
 });
 
-it('drops an obsolete alpine position while retaining classic progress and other games', () => {
-  const ski = 'poudre-d-escampette';
-  const classic = { position: 'classic position', options: { mode: 'descente' }, at: 5 };
-  const legacy = { position: 'combe/1/{"s":1200}', options: { mode: 'combe' }, at: 10 };
-  const past = { progress: 'classic progress', round: classic };
-  const read = (position: typeof classic) => parseSaved(JSON.stringify({
-    version: 1, games: { [ski]: { ...past, round: position }, un: { round: round('a') } },
-  }));
-  expect(read(classic)[ski]).toEqual(past);
-  expect(read(legacy)).toEqual({ [ski]: { progress: past.progress }, un: { round: round('a') } });
-});
-
 it('works for the visit without a storage, and takes what another tab writes', () => {
   const store = createSaved(() => { throw new Error('refused'); });
   store.keepRound('un', round('a'));

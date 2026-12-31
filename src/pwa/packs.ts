@@ -303,7 +303,7 @@ export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
  */
 /** Artwork in the alpine part is streamed by the scene and kept in the part's offline pack. */
 const ALPINE = 'poudre-d-escampette/combe';
-const ALPINE_ART = /^assets\/(?:sacha-(?:ski|board)-(?:near|far)|alpine-(?:ridges|near))-[\w-]{8}\.bin$/;
+const ALPINE_ART = /^assets\/(?:sacha-(?:ski|board)-(?:near|far)-[\w-]{8}\.bin|alpine-(?:ridges|near)-[\w-]{8}\.webp)$/;
 const ALPINE_ART_LIMIT = 1_500_000;
 
 export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 49 * KB };

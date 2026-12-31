@@ -1,9 +1,8 @@
 import { half } from '../../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
-import { readPackAsset } from '../../../pwa/library';
-import ridges from './assets/alpine-ridges.bin';
-import foothills from './assets/alpine-near.bin';
+import ridges from './assets/alpine-ridges.webp';
+import foothills from './assets/alpine-near.webp';
 
 const DEG = Math.PI / 180;
 const NOTHING = () => {};
@@ -52,7 +51,10 @@ export function streamed<T>(url: string, lifetime: AbortSignal, decode: (reply: 
     if (!value && !lifetime.aborted && performance.now() >= retry) {
       retry = Infinity;
       const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10_000)]);
-      void readPackAsset(url, signal).then(decode).then(asset => {
+      void fetch(url, { signal }).then(reply => {
+        if (!reply.ok) throw new Error('Asset unavailable');
+        return decode(reply);
+      }).then(asset => {
         if (lifetime.aborted) discard?.(asset);
         else value = asset;
       }).catch(() => { retry = performance.now() + 2500; });
