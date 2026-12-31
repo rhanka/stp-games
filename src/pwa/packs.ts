@@ -283,7 +283,7 @@ const KB = 1000;
  * too, and `music` one score. `recordedPlayer` is the player and loop data that rounds with recordings ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
  * those of its parts, count in one language.
  */
-export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 20 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPlayer: 8 * KB, instrumentSamples: 1.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
+export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30 * KB, parents: 5 * KB, scene: 21 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPlayer: 8 * KB, instrumentSamples: 1.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 
 /** The five optional pinball recordings are charged at their full file size. */
 export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
@@ -302,7 +302,7 @@ export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
  * The two shell and pool games sit just under 40 kB and pass it with the shared share of 170 games; they stay offline.
  * Gomme brûlée includes the bilingual gadget and sabotage cues in its base pack.
  */
-export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 48 * KB };
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 49 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;

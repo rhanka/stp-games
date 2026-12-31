@@ -1,3 +1,4 @@
+import { bake } from '../../gl3d/bake';
 import type { Renderer3D } from '../../gl3d/types';
 import { latheFaces } from '../../gl3d/faces';
 import { soup } from '../../gl3d/surfaces';
@@ -202,13 +203,48 @@ const sausageMesh = (() => {
 })();
 const sockCloth = hex(0xffead1);
 const sockStripe = hex(0xe6575e);
-const dropLight = hex(0xd8faff);
-const water: [number, number, number, number] = [0.16, 0.65, 0.88, 0];
-const waterRim: [number, number, number, number] = [0.78, 0.97, 1, 0];
+const sockHeel = hex(0xdb9e7a);
+const sock = (() => {
+  // Sections along the cuff, ankle, heel, instep and rounded toe.
+  const rings = [
+    [0.28, -0.14, 0.077, 0.068], [0.25, -0.14, 0.103, 0.087],
+    [0.218, -0.14, 0.101, 0.085], [0.187, -0.14, 0.098, 0.080],
+    [0.154, -0.14, 0.095, 0.076], [0.085, -0.15, 0.095, 0.080],
+    [0.012, -0.126, 0.104, 0.088], [-0.025, -0.061, 0.098, 0.070],
+    [-0.040, 0.043, 0.095, 0.061], [-0.045, 0.146, 0.101, 0.060],
+    [-0.040, 0.201, 0.079, 0.048], [-0.036, 0.224, 0.003, 0.003],
+  ] as const;
+  const segments = rings.slice(1).map((_, i) => {
+    const positions: number[] = [], normals: number[] = [], indices: number[] = [];
+    for (let at = i; at <= i + 1; at++) {
+      const [cy, cz, width, depth] = rings[at];
+      const before = rings[Math.max(0, at - 1)], after = rings[Math.min(rings.length - 1, at + 1)];
+      const dy = after[0] - before[0], dz = after[1] - before[1];
+      const length = Math.hypot(dy, dz);
+      for (let side = 0; side < 10; side++) {
+        const angle = side * Math.PI / 5, x = Math.cos(angle), a = Math.sin(angle);
+        const ny = a * dz / length, nz = -a * dy / length;
+        positions.push(width * x, cy + depth * ny, cz + depth * nz);
+        normals.push(x, ny, nz);
+      }
+    }
+    for (let side = 0; side < 10; side++) {
+      const next = (side + 1) % 10;
+      indices.push(side, next, next + 10, side, next + 10, side + 10);
+    }
+    return soup(positions, normals, indices);
+  });
+  return (r: Renderer3D) => {
+    r.material('cloth');
+    segments.forEach((segment, i) => r.mesh(segment, 0, 0, 0,
+      i === 1 || i === 3 ? sockStripe : i === 5 || i >= 9 ? sockHeel : sockCloth));
+  };
+})();
 const road: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
-const sheetBlue: [number, number, number, number] = [0.43, 0.81, 0.96, 0];
-const sheetLight: [number, number, number, number] = [0.89, 0.99, 1, 0];
-const exhaustTint: [number, number, number, number] = [0.52, 0.58, 0.65, 0];
+const sheetBlue: [number, number, number, number] = [0.53, 0.78, 0.88, 0];
+const dropLight: [number, number, number, number] = [0.55, 0.83, 0.94, 0];
+const exhaustTint: [number, number, number, number] = [0.60, 0.64, 0.67, 0];
+const dustTint: [number, number, number, number] = [0.69, 0.62, 0.53, 0];
 
 function drawMachineAir(r: Renderer3D, pool: Particle[], limit: number) {
   for (let i = 0; i < limit; i++) {
@@ -221,16 +257,22 @@ function drawMachineAir(r: Renderer3D, pool: Particle[], limit: number) {
       r.box(p.x, p.y, p.z, 0.025, 0.044, 0.025, ember, 0);
       r.glow(0);
     } else if (p.kind === 'clank') {
-      p.color[3] = 0.95 * clamp((1 - t) * 2.1, 0, 1);
-      r.halo(p.x, p.y, p.z, 0.31 + t * 0.44, p.color, 'mist');
+      dustTint[3] = 0.82 * clamp((1 - t) * 2.1, 0, 1);
+      const size = 0.31 + t * 0.44;
+      r.halo(p.x, p.y, p.z, size, dustTint, 'mist', size * 0.82, i * 1.73, t);
     } else if (p.kind === 'smoke') {
-      const size = (0.33 + p.turn * 0.58) * (0.52 + 0.60 * Math.sqrt(t));
+      const variation = 0.86 + 0.29 * (0.5 + 0.5 * Math.sin(i * 9.41));
+      const size = (0.33 + p.turn * 0.58) * (0.52 + 0.60 * Math.sqrt(t)) * variation;
+      const warm = (1 - t) ** 3;
+      p.color[0] = 0.86 + warm * 0.10;
+      p.color[1] = 0.86 - warm * 0.09;
+      p.color[2] = 0.84 - warm * 0.26;
       p.color[3] = (0.58 + p.turn * 0.42) * clamp(t * 14 + 0.33, 0, 1) * clamp((1 - t) * 3.3, 0, 1);
-      r.halo(p.x, p.y, p.z, size, p.color, 'mist');
+      r.halo(p.x, p.y, p.z, size, p.color, 'mist', size * 0.90, i * 1.73, t);
     } else {
       const size = 0.73 + t * 0.34;
       exhaustTint[3] = p.turn * (1 - t) * clamp(0.62 + t * 3.5, 0, 1);
-      r.halo(p.x, Math.min(p.y, 1.43 - size / 2), p.z, size, exhaustTint, 'mist');
+      r.halo(p.x, Math.min(p.y, 1.43 - size / 2), p.z, size, exhaustTint, 'mist', size * 0.72, i * 1.73, t);
     }
   }
 }
@@ -244,24 +286,29 @@ function drawMachineRoad(r: Renderer3D, pool: Particle[], limit: number, track: 
       const grow = clamp((p.age - 0.09) / 0.30, 0, 1);
       const alpha = grow * clamp((p.life - p.age) / 0.45, 0, 1);
       if (alpha > 0) {
-        water[3] = 0.88 * alpha;
-        waterRim[3] = 0.92 * alpha;
+        sheetBlue[3] = alpha;
+        const dry = clamp((p.age - 0.52) / 0.68, 0, 1);
         r.push();
         r.translate(road.x, p.y, road.z);
         r.rotateY(Math.atan2(-road.wayX, -road.wayZ));
         r.rotateX(Math.atan(slopeAt(track, p.z, p.x)));
-        r.scale(0.67 + grow * 0.93, 1, 0.46 + grow * 3.54);
-        r.material('satin');
-        r.glow(0.26);
-        r.cylinder(0, 0, 0, 0.50, 0.012, waterRim);
-        r.cylinder(0, 0.013, 0, 0.455, 0.010, water);
+        r.halo(0, 0, 0, (0.67 + grow * 0.93) * (1 - 0.36 * dry), sheetBlue,
+          'puddle', (0.46 + grow * 3.54) * (1 + 0.20 * dry), 0, p.age);
         r.pop();
       }
       continue;
     }
     if (p.kind === 'water') {
       const size = (0.13 + p.turn * 0.12) * (1 - p.age / p.life);
-      r.halo(road.x, p.y, road.z, size, dropLight, 'mist');
+      const forward = p.vz - player.vs;
+      dropLight[3] = 0.77 * (1 - p.age / p.life);
+      r.push();
+      r.translate(road.x, p.y, road.z);
+      r.rotateY(Math.atan2(-road.wayX, -road.wayZ) + Math.atan2(p.vx, -forward));
+      r.rotateX(-Math.atan2(p.vy, Math.hypot(p.vx, forward)));
+      r.halo(0, 0, 0, size * 0.57, dropLight, 'spray',
+        size * (1 + 0.23 * Math.min(8, Math.hypot(p.vx, p.vy, forward))));
+      r.pop();
       continue;
     }
     r.push();
@@ -269,11 +316,11 @@ function drawMachineRoad(r: Renderer3D, pool: Particle[], limit: number, track: 
     r.rotateY(Math.atan2(-road.wayX, -road.wayZ));
     r.rotateY(p.turn * 0.8);
     if (p.kind === 'sock') {
-      r.rotateX(p.turn);
-      r.material('cloth');
-      r.box(0, 0, 0, 0.20, 0.10, 0.45, sockCloth, 0);
-      r.box(0, 0.13, -0.14, 0.20, 0.28, 0.16, sockCloth, 0);
-      r.box(0, 0.23, -0.14, 0.204, 0.050, 0.165, sockStripe, 0);
+      const flap = Math.sin(p.age * 34);
+      r.rotateX(p.turn + flap * 0.43);
+      r.rotateZ(0.27 * Math.cos(p.age * 29));
+      r.scale(1 + 0.09 * flap, 1 - 0.16 * flap, 1 + 0.09 * flap);
+      r.still('washer-sock', bake, sock);
     } else {
       r.material('enamel');
       const height = p.y - groundAt(track, p.z, p.x) - 0.13;
@@ -667,15 +714,11 @@ function drawHeat(r: Renderer3D, kart: Kart, pose: Pose, calm: boolean) {
   r.glow(0);
 }
 
-function waterSheet(r: Renderer3D, y: number, z: number, width: number, length: number, slope: number, streak: number) {
+function waterSheet(r: Renderer3D, y: number, z: number, width: number, length: number, slope: number, age: number) {
   r.push();
   r.translate(0, y, z);
   r.rotateX(slope);
-  r.scale(width, 1, length);
-  r.cylinder(0, 0, 0, 0.5, 0.016, sheetBlue);
-  r.translate(streak, 0.012, 0);
-  r.scale(0.18, 1, 1);
-  r.cylinder(0, 0, 0, 0.5, 0.012, sheetLight);
+  r.halo(0, 0, 0, width, sheetBlue, 'puddle', length, z, age);
   r.pop();
 }
 
@@ -688,14 +731,10 @@ function drawAir(r: Renderer3D, track: Track, kart: Kart, player: Kart, pose: Po
     const flow = clamp(t / 0.09, 0, 1) * clamp((0.47 - t) / 0.17, 0, 1);
     r.push();
     r.scale(0.38 + 0.62 * flow, 1, 1);
-    r.material('satin');
-    r.glow(0.40);
-    sheetBlue[3] = 0.82 * flow;
-    sheetLight[3] = 0.90 * flow;
-    const streak = 0.16 + 0.06 * Math.sin(t * 41);
-    waterSheet(r, 0.42, 1.02, 0.56, 0.47, 0.44, streak);
-    waterSheet(r, 0.23, 1.39, 0.67, 0.46, 0.45, streak);
-    waterSheet(r, 0.09, 1.78, 0.81, 0.46, 0.23, streak);
+    sheetBlue[3] = flow;
+    waterSheet(r, 0.42, 1.02, 0.56, 0.47, 0.44, t);
+    waterSheet(r, 0.23, 1.39, 0.67, 0.46, 0.45, t);
+    waterSheet(r, 0.09, 1.78, 0.81, 0.46, 0.23, t);
     r.pop();
   }
 }

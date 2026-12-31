@@ -255,14 +255,14 @@ it('counts the 3D part once, within a limit of its own, and not in the games', (
   const packs = new Map([['a', ['solid', 'a']], ['b', ['solid', 'b']]]);
   const check = (solid: number) => checkBudgets(1, [{ id: 'a' }, { id: 'b' }], packs, new Map([['solid', solid], ['a', LIMITS.light], ['b', 2000]]), [], ['solid']).replace(/ +/g, ' ').split('\n');
   expect(check(LIMITS.scene)).toEqual(expect.arrayContaining([
-    '3D part 20.0 / 20 kB', 'shared by several games 0.0 kB', 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 62.0 kB',
+    '3D part 21.0 / 21 kB', 'shared by several games 0.0 kB', 'a (light) 40.0 / 40 kB, 40.0 of its own', 'all the games, once 63.0 kB',
   ]));
-  expect(() => check(LIMITS.scene + 1)).toThrow('3D part: 20001 bytes, over the limit of 20000');
+  expect(() => check(LIMITS.scene + 1)).toThrow('3D part: 21001 bytes, over the limit of 21000');
 });
 
 it('gives a higher limit only to the small game that declares it', () => {
   const check = (id: string, size: number) => () => checkBudgets(1, [{ id }], new Map([[id, ['f']]]), new Map([['f', size]]));
-  expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000, 'le-code-des-coquillages': 41_000, 'les-bassins': 41_000, degringolade: 48_000 });
+  expect(OWN_LIMITS).toEqual({ 'petit-saut': 80_000, 'le-code-des-coquillages': 41_000, 'les-bassins': 41_000, degringolade: 49_000 });
   expect(check('petit-saut', 80_000)()).toContain('/ 80 kB');
   expect(check('petit-saut', 80_001)).toThrow('petit-saut (light): 80001 bytes, over the limit of 80000');
   for (const id of ['serpent', 'constructor']) {

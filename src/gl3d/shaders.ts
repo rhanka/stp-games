@@ -467,14 +467,25 @@ out vec2 vPl;
 flat out vec2 vHa;
 flat out vec4 vColor;
 flat out float vLight;
+flat out vec2 vMotion;
 void main() {
   vLight = own.w;
+  vMotion = own.yz;
+  bool spray = own.w > 4.5;
+  bool billboard = (own.w > 1.5 && own.w < 3.5) || spray;
   vec3 awy = own.w > 0.5 ? vec3(0.0) : vec3(drift.x, 0.0, drift.y) * min(size.x, size.z);
-  vec4 eP = view * vec4(pla(own.w > 1.5 ? vec3(0.0) : pos * size.xyz) + awy, 1.0);
-  if (own.w > 1.5) {
-    eP.xy += vec2(pos.x, -pos.z) * size.xz;
+  vec4 eP = view * vec4(pla(billboard ? vec3(0.0) : pos * size.xyz) + awy, 1.0);
+  if (billboard) {
+    vec2 local = vec2(pos.x, -pos.z) * size.xz;
+    if (spray) {
+      vec4 step = view * vec4(row0.z, row1.z, row2.z, 0.0);
+      vec2 direction = step.xy - eP.xy * step.z / min(eP.z, -0.001);
+      vec2 axis = normalize(direction + vec2(0.0, 0.0001));
+      local = vec2(axis.y, -axis.x) * local.x + axis * local.y;
+    }
+    eP.xy += local;
     // The same picture, in front of what it is around: towards the eye, wherever the projection puts it.
-    eP.xyz += size.x * normalize(vec3(0.0, 0.0, projection[3][3]) + projection[2][3] * eP.xyz);
+    if (!spray) eP.xyz += size.x * normalize(vec3(0.0, 0.0, projection[3][3]) + projection[2][3] * eP.xyz);
   }
   vPl = pos.xz * size.xz;
   vHa = size.xz * 0.5;
@@ -489,14 +500,66 @@ in vec2 vPl;
 flat in vec2 vHa;
 flat in vec4 vColor;
 flat in float vLight;
+flat in vec2 vMotion;
 out vec4 res;
 ${MELT}
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
+             mix(hash(cell + vec2(0.0, 1.0)), hash(cell + 1.0), f.x), f.y);
+}
 void main() {
+  vec2 p = vPl / vHa;
+  float fade = vColor.a * (1.0 - mlt());
+  float time = vMotion.y;
+  if (vLight > 4.5) {
+    vec2 q = vec2(p.x * (1.22 + p.y * 0.37), p.y);
+    float shell = 1.0 - smoothstep(0.67, 1.0, length(q));
+    float glint = exp(-18.0 * abs(p.x + 0.23)) * (1.0 - smoothstep(0.15, 0.86, abs(p.y + 0.22)));
+    float alpha = fade * shell * (0.35 + 0.53 * glint);
+    res = vec4(mix(vColor.rgb, vec3(1.0), glint) * alpha, alpha);
+    return;
+  }
+  if (vLight > 3.5) {
+    float angle = atan(p.y, p.x + 0.00001);
+    float edge = 0.82 + 0.060 * sin(angle * 5.0 + time * 8.0)
+      + 0.045 * sin(angle * 9.0 - time * 11.0) + 0.033 * cos(angle * 14.0 + time * 5.0);
+    float d = length(p) / edge;
+    float aa = max(0.012, fwidth(d));
+    float inside = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
+    float rim = smoothstep(0.91 - aa, 0.99, d);
+    float bands = 0.5 + 0.5 * sin(p.y * 39.0 + p.x * 3.0 + time * 14.0 + noise(p * 6.0 + vMotion.x) * 4.4);
+    float sky = pow(bands, 16.0) * smoothstep(0.46, 0.85, noise(p * vec2(4.2, 6.0) + time));
+    float alpha = fade * inside * (0.30 + rim * 0.23 + sky * 0.61);
+    vec3 paint = mix(vColor.rgb, vec3(0.88, 0.97, 1.0), clamp(rim * 0.62 + sky, 0.0, 1.0));
+    res = vec4(paint * alpha, alpha);
+    return;
+  }
+  if (vLight > 2.5) {
+    float spin = vMotion.x + time * 1.9;
+    float c = cos(spin), s = sin(spin);
+    vec2 q = mat2(c, -s, s, c) * p;
+    vec2 off = vec2(vMotion.x * 2.7, -time * 0.9);
+    float billow = noise(q * 3.4 + off);
+    float curls = noise(q * 7.3 + off * 1.8);
+    float envelope = 1.0 - smoothstep(0.12, 0.99, length(p));
+    float density = smoothstep(0.14 + time * 0.31, 0.70, billow * 0.76 + curls * 0.24);
+    float alpha = fade * envelope * density;
+    float up = 1.0 - smoothstep(-0.74, 0.79, p.y);
+    vec3 paint = vColor.rgb * (0.65 + 0.31 * up + 0.04 * curls);
+    res = vec4(paint * alpha, alpha);
+    return;
+  }
   float rad = min(vHa.x, vHa.y);
   float d = length(max(abs(vPl) - vHa + rad, vec2(0.0))) / rad;
-  float sft = vLight > 2.5 ? 1.0 - smoothstep(0.60, 1.0, d)
-    : vLight > 0.5 ? pow(max(1.0 - d, 0.0), 2.0) : 1.0 - smoothstep(0.3, 1.0, d);
-  float alp = vColor.a * sft * (1.0 - mlt());
-  float shade = vLight > 2.5 ? 1.0 - 0.56 * smoothstep(-0.38, 0.34, vPl.y / rad) : 1.0;
-  res = vec4(vColor.rgb * (alp * shade), vLight > 0.5 && vLight < 2.5 ? alp * 0.4 : alp);
+  float sft = vLight > 0.5 ? pow(max(1.0 - d, 0.0), 2.0) : 1.0 - smoothstep(0.3, 1.0, d);
+  float alp = fade * sft;
+  res = vec4(vColor.rgb * alp, vLight > 0.5 ? alp * 0.4 : alp);
 }`;
