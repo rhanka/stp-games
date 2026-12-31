@@ -3,31 +3,26 @@ import { playByFrames } from '../../../e2e/frameClock';
 import { TEST_LIMIT } from '../../../e2e/pace';
 import type { PlayFullRound } from '../../../e2e/play';
 
-/** Milliseconds of play: at the easy level, the skier goes down the first run by itself in about 80 s; the thumb of this script brakes a little. */
-const ROUND = 200_000;
+const ROUND = 150_000;
 
-/** The station first, then a tap here and there: a still thumb crouches. In 2D, the rules are the same and a browser without a graphics card keeps the pace. */
+export const shortHold = { x: .5, y: .68, before: 0 };
+
+/** One thumb holds the tuck, then lifts for the jumps. The mountain continues downhill through a fall. */
 const play: PlayFullRound = async (round) => {
   test.setTimeout(TEST_LIMIT);
-  const { choose, tap } = round;
-  await choose('2D');
-  await playByFrames(round, { timeout: ROUND, between: 54 }, async (turn) => {
-    if (turn === 0) await tap(0.5, 0.925);
-    await tap(0.5, 0.5);
+  await playByFrames(round, { timeout: ROUND, between: 18 }, async (_, advance) => {
+    await round.hold(.5, .68, () => advance(180));
   });
 };
 
 export const byKeyboard: PlayFullRound = async (round) => {
   test.setTimeout(TEST_LIMIT);
-  const { choose, page } = round;
-  await choose('2D');
-  await playByFrames(round, { timeout: ROUND, between: 30 }, async (turn, advance) => {
-    if (turn === 0) await page.keyboard.press('Space');
-    await page.keyboard.down('ArrowUp');
+  await playByFrames(round, { timeout: ROUND, between: 18 }, async (_, advance) => {
+    await round.page.keyboard.down('ArrowDown');
     try {
-      await advance(24);
+      await advance(180);
     } finally {
-      await page.keyboard.up('ArrowUp');
+      await round.page.keyboard.up('ArrowDown');
     }
   });
 };
