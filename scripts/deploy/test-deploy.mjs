@@ -571,3 +571,24 @@ test('a lock expiring during CI read-back blocks the success receipt', async (t)
   assert.ok(JSON.parse(storage.get(lock)).token);
   assert.ok(!writes.some((key) => key.endsWith('/receipt.json')));
 });
+
+test('the proofs of a release signed before the repository moved are read from the former owner', async (t) => {
+  const [former, current] = ['https://github.com/former/stp-games/.github/workflows/release.yml@refs/heads/main',
+    'https://github.com/stp-platform/stp-games/.github/workflows/release.yml@refs/heads/main'];
+  const original = process.env.GITHUB_REPOSITORY;
+  t.after(() => { if (original === undefined) delete process.env.GITHUB_REPOSITORY; else process.env.GITHUB_REPOSITORY = original; });
+  process.env.GITHUB_REPOSITORY = 'stp-platform/stp-games';
+  const asked = [];
+  const answers = new Map([['/users/former/attestations/sha256:aa', () => Response.json({ attestations: ['old'] })]]);
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const { pathname } = new URL(url);
+    asked.push(pathname);
+    return answers.get(pathname)?.() ?? new Response(null, { status: pathname.includes('sha256:cc') ? 500 : 404 });
+  });
+  assert.deepEqual(await releases.attestationsOf('aa', [former, current]), ['old']);
+  assert.equal(asked.length, 2);
+  await assert.rejects(releases.attestationsOf('bb', [former, current]), /attestations\/sha256:bb returned HTTP 404/);
+  asked.length = 0;
+  await assert.rejects(releases.attestationsOf('cc', [former, current]), /HTTP 500/);
+  assert.equal(asked.length, 1);
+});
