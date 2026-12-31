@@ -1,0 +1,26 @@
+# Le Grand Ressort R2 foundation
+
+Branch `saves-r2` starts at `origin/main` (`1748e0343`). The change adds the shared wire codec and shell storage support. Course and game files are unchanged. Classic-only saves still expose v1 to the shipping game. Once R2 is present, the shell combines the two copies on read and writes the full records to `stp-games.levels` before the classic projection to `stp-games.saved`.
+
+| Condition | Test | Result |
+| --- | --- | --- |
+| a. Keep future R3 alongside readable v1 | `savedRessort.test.ts`, “keeps opaque levels progress through classic round operations” (a). `savedCompatibility.test.ts`, “preserves newer levels progress alongside classic saves” for both other games. | PASS. Each test runs `keepRound`, `keepProgress`, `keepView` and `forgetRound`. The opaque progress string stays identical and new classic records reach the legacy store. Before the fix, both Ponts et îlots and Bocaux de sable tests failed at `keepRound`, which replaced the opaque value with the readable copy. After the fix both passed. |
+| b. Keep future JSON versions | `savedRessort.test.ts`, “keeps opaque levels progress through classic round operations” (b), “protects future progress found in saved” and “leaves a future storage envelope byte for byte”. | PASS. A higher JSON record version survives in either store while the other receives readable records. Higher outer storage versions also stay byte for byte. |
+| c. Apply the 2,000-character limit on write | `savedRessort.test.ts`, “does not let the progress write guard discard a longer text already stored” and “accepts incoming progress at 2,000 characters and refuses it at 2,001”. | PASS. The overlength v1 string remains intact through a round save and a later classic win. The new readable result can live in levels. Rejected input causes no write. |
+| d. Preserve the gear byte and time | `ressortProgress.test.ts`, “keeps all 192 entries, little-endian times, gear bytes, and the union of flags”. `savedRessort.test.ts`, “keeps the time and the full gear byte through a classic rollback write”. | PASS. Merging takes the lowest positive time and the highest gear byte independently, and combines flags with OR. A record with 255 gears keeps its time through a rollback write. The codec has no game or manifest dependency. |
+| e. Keep the old saved entry if levels refuses | `savedRessort.test.ts`, “keeps the old saved bytes while levels throws/ignores, then catches up” and “can retry a refused erase without reviving either copy”. | PASS for a quota exception and a silently ignored write. The old round and records retain their exact saved bytes, including after a storage refresh. The new position and records stay visible for the visit, and the French or English alert fires once. The next successful save writes levels first and catches up with pending state and an intervening classic win. |
+| f. Roll back and return | `savedRessort.test.ts`, “round-trips records and checkpoints through v0.2.173, two tabs, and an erase”, “rechecks saved if an old tab wins between the two writes” and “keeps an additional profile space isolated through launch, write, and erase”. | PASS. The old shell fixture reads and beats a projected record. The new store retains the faster time, higher gear count and R2-only win. A classic rollback checkpoint takes precedence while it exists. An explicit erase clears both stores for the selected profile. A post-erase classic win survives returning to R2. Opening and refreshing the stores cause no byte changes. |
+
+## Verification
+
+- Targeted Vitest run: 107 passed across 7 files. The run covered the shared codec, storage and profile spaces, shell saves, rollback, and the shipping game’s existing kept-state tests. Vitest used `--configLoader runner --cache=false` so the shared dependency tree was read-only.
+- `npm run types` passed for the app and end-to-end TypeScript configurations.
+- The rollback test uses `src/shell/testing/v0.2.173Saved.ts`. The game’s v1 reader used in the test is identical to the one at the v0.2.173 tag, verified with Git.
+
+## Estimated cost
+
+An isolated, in-memory Rolldown minify and Node gzip probe used `src/shell/saved.ts` as its entry. It bundled the save codec and storage data helpers, with signals, profile storage and i18n external. Against `origin/main`, minified size rose from 5,334 to 8,690 bytes and gzip size from 2,463 to 3,877 bytes. The estimated marginal cost is **1,414 gzip bytes**. The rest of the shell is already at its **30.2 kB** ceiling, so this estimate indicates a budget overrun if the production chunk takes a comparable increase. All limits are unchanged. The production packing and its budget verdict remain unmeasured.
+
+## Verification gaps
+
+There was no site build or browser run. The tests cover simulated storage refusal, stale tabs and an interleaved write. They do not establish atomicity for simultaneous writes from independent browser processes. The future game adapter and display cap remain outside this foundation. v0.2.173 can omit an over-cap gear record from its own display because its historical reader rejects that entry. Its full gear byte and time remain durable in R2. The compatibility test for a best displayed and beaten in v0.2.173 uses legal classic gear counts.
