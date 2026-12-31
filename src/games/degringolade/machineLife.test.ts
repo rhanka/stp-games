@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
 import { grillPose, type Motion } from './kartMachines';
+import { armPose } from './kartModels';
 import { machineEffects } from './machineEffects';
 import plage from './parts/plage';
 import { createRace } from './rules';
@@ -102,5 +103,48 @@ describe('Flambée', () => {
     step(12);
     expect(grillPose(motion())).toEqual(calm);
     expect(active(pose)).toHaveLength(0);
+  });
+});
+
+describe('Bras-en-l’Air', () => {
+  it('fills, stretches back into the wind, then folds forward and recovers after braking', () => {
+    const { mine, pose, step, motion } = machine('frelon');
+    const rest = armPose(motion(), 1, 1);
+    for (let i = 0; i < 12; i++) { mine.vs += 22 * dt; step(); }
+    const full = armPose(motion(), 1, 1);
+    expect(full.y).toBeGreaterThan(rest.y + 0.12);
+    expect(full.z).toBeGreaterThan(rest.z + 0.18);
+    for (let i = 0; i < 8; i++) { mine.vs -= 30 * dt; step(); }
+    const folded = armPose(motion(), 1, 1);
+    expect(folded.y).toBeLessThan(-0.25);
+    expect(folded.z).toBeLessThan(-0.35);
+    expect(folded.cuff).toBeLessThan(0.8);
+    mine.vs = 0;
+    step(150);
+    expect(pose.life.brake).toBeLessThan(0.01);
+    expect(armPose(motion(), 1, 1).y).toBeCloseTo(rest.y);
+  });
+
+  it('passes the impact from shoulder to hand and leans both arms outside the slide', () => {
+    const { bump, mine, motion, show, step } = machine('frelon');
+    show.calm = false;
+    const idle = armPose({ ...motion(), calm: true }, 1, 1);
+    bump();
+    step(8);
+    const pulse = motion();
+    expect(armPose(pulse, 0.25, 1).y).toBeGreaterThan(0.006);
+    expect(armPose(pulse, 1, 1).y).toBeCloseTo(idle.y);
+    step(18);
+    expect(armPose(motion(), 1, 1).y).toBeGreaterThan(0.01);
+    step(60);
+    mine.slide = 1;
+    step();
+    const slide = { ...motion(), calm: true };
+    expect(armPose(slide, 1, -1).x).toBeLessThan(-0.3);
+    expect(armPose(slide, 1, 1).x).toBeLessThan(-0.3);
+    expect(armPose({ ...slide, clock: 99 }, 1, 1)).toEqual(armPose(slide, 1, 1));
+    mine.slide = 0;
+    step(90);
+    expect(armPose({ ...motion(), calm: true }, 1, 1)).toEqual(idle);
   });
 });

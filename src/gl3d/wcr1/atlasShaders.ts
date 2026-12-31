@@ -16,8 +16,11 @@ void main() {
   int j = int(within.z)-1;
   vec3 p = sP(), n = sN();
   if (vUV.z < -0.5 && j >= 0) {
-    p = vec4(p, 1.0)*joints[j];
-    n = vec4(n, 0.0)*joints[j];
+    mat3x4 pose = joints[j];
+    float weight = fract(within.z);
+    if (weight > 0.0) pose += (joints[j + 1] - pose)*weight;
+    p = vec4(p, 1.0)*pose;
+    n = vec4(n, 0.0)*pose;
   }
 `).replace('pla(sP())', 'pla(p)').replace('trn(sN())', 'trn(n)');
   fragment = fragment.replace(main, `

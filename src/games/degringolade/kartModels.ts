@@ -3,6 +3,7 @@ import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart, type Tier } from '../../gl3d/wcr1/models';
 import { ARCHITECTURES, grillPose, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import { clamp } from './maths';
 import type { KartId, PilotId } from './state';
 
 const directory = './kart-models/v1/';
@@ -54,17 +55,22 @@ function drawPart(r: Renderer3D, model: Model, slot: string, glass = false) {
 
 export type KartMesh = (r: Renderer3D, m: Motion, drive: WheelDrive, x: number, y: number, drop: number, lean: number, dive: number) => boolean;
 
-/** Keep rest positions in the mesh for contact and cast shadows. Each vertex names its rigid joint in within.z. */
-function combine(parts: readonly ModelPart[]): Model {
+const ARM_LENGTH = 0.866;
+const ARM_JOINTS = 5;
+
+/** Keep rest positions for shadows. The integer in within.z names the joint, and the fraction blends towards the next one. */
+function combine(id: KartId, parts: readonly ModelPart[]): Model {
   const vertices = new Float32Array(parts.reduce((size, { model }) => size + model.vertices.length, 0));
   const indices = new Uint32Array(parts.reduce((size, { model }) => size + model.indices.length, 0));
   const packed = new Uint16Array(vertices.buffer);
   let start = 0, first = 0;
   parts.forEach(({ model, pivot }, slot) => {
     vertices.set(model.vertices, start * MODEL_FLOATS);
+    const sleeve = id === 'frelon' && (slot === 5 || slot === 10);
     for (let v = start * MODEL_FLOATS; v < start * MODEL_FLOATS + model.vertices.length; v += MODEL_FLOATS) {
+      const along = sleeve ? clamp(vertices[v + 1] / ARM_LENGTH, 0, 1) * (ARM_JOINTS - 1) : 0;
       for (let axis = 0; axis < 3; axis++) vertices[v + axis] += pivot[axis];
-      packed[v * 2 + 18] = half(slot + 1);
+      packed[v * 2 + 18] = half(slot + 1 + along);
     }
     model.indices.forEach((index, i) => { indices[first + i] = index + start; });
     start += model.vertices.length / MODEL_FLOATS;
@@ -105,6 +111,44 @@ function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Moti
   }
 }
 
+export function armPose(m: Motion, t: number, side: number) {
+  const { action, age, calm, clock, life, speed, steer } = m;
+  const push = calm ? Number((life?.throttle ?? 0) > 0.12) : life?.throttle ?? 0;
+  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
+  const wind = (calm ? Number(speed > 0.05) * 0.32 : speed * 0.43) + push * 0.30;
+  const impact = life?.impact ?? Infinity;
+  const travel = impact - t * 0.15;
+  const wave = calm ? (impact < 0.35 ? 0.12 * t : 0)
+    : travel > 0 && travel < 0.30 ? 0.20 * Math.sin(travel * 28) * (1 - travel / 0.30) : 0;
+  const stunned = action === 'hit' ? (calm ? 0.65 : Math.sin(Math.PI * clamp(age / 0.74, 0, 1))) : 0;
+  const fold = Math.max(brake, stunned);
+  const lift = action === 'jump' ? 0.13 * Math.min(1, age * 8) : 0;
+  const cheer = action === 'podium' ? (calm ? 0.15 : Math.sin(age * (side > 0 ? 8 : 11)) * 0.20) : 0;
+  const flutter = calm ? 0 : Math.sin(clock * (20 + push * 17) - t * 5 + side) * (0.018 + 0.045 * push + 0.064 * brake);
+  const outside = -steer * 0.43;
+  const reach = t * (0.20 * push + lift + cheer - 0.49 * t * fold + wave * 0.5);
+  const back = t * t * (wind - 0.94 * fold) + t * (wave + flutter);
+  return {
+    x: t * t * (outside + flutter + cheer - side * fold * 0.13), y: reach, z: back,
+    pitch: t * (wind - fold * 1.24) + wave + flutter,
+    cuff: 1 + t * (0.11 * push - 0.30 * fold),
+  };
+}
+
+function animateArms(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
+  for (const slot of [5, 10]) {
+    const root = parts[slot + 1].pivot;
+    const side = Math.sign(root[0]);
+    for (let segment = 0; segment < ARM_JOINTS; segment++) {
+      const t = segment / (ARM_JOINTS - 1);
+      const { x, y, z, pitch, cuff } = armPose(m, t, side);
+      const a = Math.cos(pitch), b = Math.sin(pitch);
+      joint(joints, slot + segment, [cuff, 0, 0, 0, a, -b * cuff, 0, b, a * cuff],
+        [root[0] + side * t * 0.388, root[1] + t * ARM_LENGTH, root[2] + t * 0.038], [x, y, z], true);
+    }
+  }
+}
+
 function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: string): KartMesh {
   const wheelsOf = ARCHITECTURES[id].wheels;
   const wheels = parts.slice(2, 6).flatMap(({ model, pivot }, slot) => {
@@ -115,7 +159,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
   });
   let opaque = compiled.get(parts);
   if (!opaque) {
-    opaque = combine([parts[0], ...parts.slice(2)]);
+    opaque = combine(id, [parts[0], ...parts.slice(2)]);
     compiled.set(parts, opaque);
   }
   const joints = new Float32Array((parts.length - 1) * 12);
@@ -134,6 +178,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
         [0, m.calm ? 0 : drive.bounce(nearest), 0]);
     }
     if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
+    if (parts.length > 6 && id === 'frelon') animateArms(joints, parts, m);
     if (instance === 'garage') {
       for (const { pivot: [x, radius, z] } of wheels) {
         if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
