@@ -20,7 +20,7 @@ export const CAVE: Place = [-1.35, 4.25];
 export const EGG: Place = [-2.75, 9.9];
 export const JARS = ['jar1', 'jar2', 'jar3'] as const;
 /** Three palace towers behind the arch, one for each exit of the carpet: x, y, z. */
-export const TOWERS: readonly [number, number, number][] = [[-3.15, 0, -0.6], [-0.3, 0, -0.9], [2.45, 0, -0.5]];
+export const TOWERS: readonly [number, number, number][] = [[-3.15, 0, -0.8], [-0.3, 0, -1.65], [3.05, 0, -0.95]];
 
 /** The flight loop of the carpet, from the terrace over the domes to the three towers. */
 export const CARPET = trackOf(table.parts.carpet.path as readonly Point[]);

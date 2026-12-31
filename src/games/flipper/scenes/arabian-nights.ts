@@ -442,7 +442,7 @@ export function arabianNights(world: World): Scenery {
       for (const [tx, , tz] of TOWERS) tower(w, tx, tz, 2.35);
       // Horizontal support bracket from middle tower to the start of the three wire exits (-0.3, 2.4, 0.2).
       w.use('brass', GOLD, 1);
-      w.rod([-0.3, 2.32, -0.75], [-0.3, 2.32, 0.2], 0.055, 6);
+      w.rod([-0.3, 2.32, -1.45], [-0.3, 2.32, 0.2], 0.055, 6);
       wireRail(w, byId.tower1.def.path!, GOLD, [0.46, 0.66, 0.86], { x: -5, height: 0.85 });
       wireRail(w, byId.tower2.def.path!, GOLD, []);
       wireRail(w, byId.tower3.def.path!, GOLD, [0.46, 0.66, 0.86], { x: LANE, height: 0.55 });
@@ -474,8 +474,10 @@ export function arabianNights(world: World): Scenery {
         winGlow = view.dark ? 1.65 : 0.9;
         if (r.level === 'plain') stand(r, skies[view.dark ? 0 : Math.min(4, Math.round(now))], 0, -5, 0);
         stars(r, view.dark ? 1 : 0.85, time);
+        r.push();
         show.city(r);
         show.windows(r, winGlow);
+        r.pop();
         // Warm glow around the two pierced shoulder lanterns in the evening (sized < 1, clear of launcher lane).
         if (view.dark) for (const x of LANTERNS) r.halo(x, 0.86, 14.1, 0.84, LANTERN_HALO);
       },
@@ -535,7 +537,7 @@ export function arabianNights(world: World): Scenery {
         r.scale((1.5 - tall / 2) * scale, tall * scale, (1.5 - tall / 2) * scale);
         r.glow(0.3 * left(age, 0.25));
         show.jar(r);
-        if (eyesOpen > 0.05) stand(r, show.peeker, 0, 0.9 + 0.06 * eyesOpen, 0, 0, 0, 0, 1);
+        if (i === 1) stand(r, show.peeker, 0, 0.74 + 0.22 * eyesOpen, 0, 0, 0, 0, 1);
         stand(r, show.lid, 0, 0.96 + jump + 0.12 * eyesOpen, 0, 0, -0.22 * eyesOpen);
         r.pop();
       }
@@ -589,10 +591,12 @@ export function arabianNights(world: World): Scenery {
       }
 
       // Point lamps: cave gold grows as the rock opens; warm left lamp boosts in evening at high/medium only.
+      // Keep steady flicker + flash under FluidRenderer's FAINT (0.12) threshold so the still picture is not redrawn.
       const nightBoost = view.dark && !cutOf(r.level);
+      const pulse = 0.97 + 0.03 * Math.sin(time * 7) + (r.keeps ? 0.05 : 0.3) * left(rubbed, 0.35);
       for (let i = 0; i < 3; i++) {
         caveLamp.color[i] = CAVE_GOLD[i] * (0.25 + 0.75 * spill);
-        sideLamp.color[i] = (nightBoost ? WARM_NIGHT[i] : WARM_DAY[i]) * (0.94 + 0.06 * Math.sin(time * 7)) + 0.9 * left(rubbed, 0.35);
+        sideLamp.color[i] = (nightBoost ? WARM_NIGHT[i] : WARM_DAY[i]) * pulse;
       }
     },
     icon(w, step) {
