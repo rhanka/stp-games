@@ -223,6 +223,24 @@ describe('extract.mjs', () => {
     expect(unreachable).toHaveLength(5);
   });
 
+  it('provides domain-typed placeholder samples without probe leaks, booleans, or generic Paires fallbacks', () => {
+    const hintLinked = byId.get('src/games/quatre-familles-de-mots/texts.ts::hintLinked') as { placeholders?: Array<{ name: string; samples: unknown[] }> };
+    expect(hintLinked?.placeholders?.find((p) => p.name === 'a')?.samples.every((s) => typeof s === 'string')).toBe(true);
+    expect(hintLinked?.placeholders?.find((p) => p.name === 'b')?.samples.every((s) => typeof s === 'string')).toBe(true);
+    const won = byId.get('src/games/quatre-familles-de-mots/texts.ts::won') as { placeholders?: Array<{ name: string; samples: unknown[] }> };
+    expect(won?.placeholders?.find((p) => p.name === 'lastTitle')?.samples.every((s) => typeof s === 'string')).toBe(true);
+
+    for (const e of byId.values()) {
+      const phs = (e.placeholders as Array<{ name: string; samples: unknown[] }> | undefined) ?? [];
+      for (const p of phs) {
+        expect(p.samples.some((s) => typeof s === 'boolean'), `${e.id}:${p.name}`).toBe(false);
+        expect(p.samples.includes('Paires'), `${e.id}:${p.name}`).toBe(false);
+        expect(p.samples.includes('sample'), `${e.id}:${p.name}`).toBe(false);
+      }
+      expect(JSON.stringify(e.examples ?? []), e.id as string).not.toMatch(/\b(?:Xalpha|Ybeta|Zgamma|Wdelta)\b/i);
+    }
+  });
+
   it('writes valid JSONL batches that round-trip cleanly with check.mjs', () => {
     const appPath = join(testOut, 'app.jsonl');
     const sourceRecords = parseJsonl(readFileSync(appPath, 'utf8'), 'app.jsonl');

@@ -1813,14 +1813,29 @@ export function synthesizeFromProbes(frFn, enFn, spec, { frParent, enParent } = 
     return { ok: false, reason: 'synthesized template has malformed braces' };
   }
 
-  // Build realistic invocation examples using display samples when possible, else probeA / probeB.
+  // Build realistic invocation examples using display samples (never leaking internal Xalpha/Ybeta probes).
+  const isProbeToken = (v) => typeof v === 'string' && /^(?:Xalpha|Ybeta|Zgamma|Wdelta)$/.test(v);
+  const displayValsFor = (fallbackVals, idx) => Object.fromEntries(
+    paramNames.map((n) => {
+      const probeVal = fallbackVals[n];
+      if (isProbeToken(probeVal) && spec.displaySamples?.[n]?.length) {
+        return [n, spec.displaySamples[n][Math.min(idx, spec.displaySamples[n].length - 1)]];
+      }
+      return [n, probeVal];
+    }),
+  );
   const examples = [];
+  const seenEx = new Set();
   const addExample = (vals) => {
     try {
       const rFr = normalizeResult(frFn.apply(frParent, makeFrArgs(vals)));
       const rEn = normalizeResult(enFn.apply(enParent, makeEnArgs(vals)));
       if (rFr !== null && rEn !== null && isCleanResult(rFr) && isCleanResult(rEn)) {
-        examples.push({ args: makeFrArgs(vals), fr: rFr, en: rEn });
+        const sig = JSON.stringify([rFr, rEn]);
+        if (!seenEx.has(sig)) {
+          seenEx.add(sig);
+          examples.push({ args: makeFrArgs(vals), fr: rFr, en: rEn });
+        }
       }
     } catch {
       // Ignore optional example failure.
@@ -1829,8 +1844,8 @@ export function synthesizeFromProbes(frFn, enFn, spec, { frParent, enParent } = 
   if (spec.examples) {
     examples.push(...spec.examples);
   } else {
-    addExample(baseVals);
-    addExample(altVals);
+    addExample(displayValsFor(baseVals, 0));
+    addExample(displayValsFor(altVals, 1));
   }
 
   return {

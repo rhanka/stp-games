@@ -75,10 +75,12 @@ describe('visualUnits and helpers', () => {
     expect(countHanzi('第 12 关！')).toBe(2);
   });
 
-  it('substitutes longest placeholder samples before measuring maxUnits', () => {
-    const placeholders = [{ name: 'count', samples: [1, 12] }, { name: 'game', samples: ['跳跳蛙'] }];
+  it('substitutes longest placeholder samples before measuring maxUnits (with 2-Hanzi fallback)', () => {
+    const placeholders = [{ name: 'count', samples: [1, 12] }, { name: 'game', samples: ['跳跳蛙'] }, { name: 'word', samples: [] }];
     expect(measuredVisualUnits('共{count}关', placeholders)).toBe(visualUnits('共12关'));
     expect(measuredVisualUnits('{game}：玩法', placeholders)).toBe(visualUnits('跳跳蛙：玩法'));
+    expect(measuredVisualUnits('提示：{word}', placeholders)).toBe(visualUnits('提示：词语'));
+    expect(measuredVisualUnits('提示：{unknown}', [])).toBe(visualUnits('提示：词语'));
   });
 
   it('extracts placeholders, clue markers, and voice sentences cleanly', () => {

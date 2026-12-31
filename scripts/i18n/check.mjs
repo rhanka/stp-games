@@ -48,15 +48,18 @@ export function countHanzi(text) {
   return count;
 }
 
-/** Measures visual width with `{placeholder}` tokens replaced by their longest sample value. */
+/** Fallback 2-Hanzi sample used when a placeholder has no explicit sample values. */
+const DEFAULT_PLACEHOLDER_SAMPLE = '词语';
+
+/** Measures visual width with `{placeholder}` tokens replaced by their longest sample value (or a 2-Hanzi fallback). */
 export function measuredVisualUnits(text, placeholders = [], weights = {}) {
   const sampleMap = new Map();
   for (const p of placeholders ?? []) {
     const samples = (p.samples ?? []).map((v) => String(v ?? '')).filter((s) => s.length > 0);
     const longest = samples.reduce((best, cur) => (visualUnits(cur, weights) > visualUnits(best, weights) ? cur : best), '');
-    sampleMap.set(p.name, longest || '00');
+    sampleMap.set(p.name, longest || DEFAULT_PLACEHOLDER_SAMPLE);
   }
-  const expanded = text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (full, name) => sampleMap.get(name) ?? full);
+  const expanded = text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_full, name) => sampleMap.get(name) ?? DEFAULT_PLACEHOLDER_SAMPLE);
   return visualUnits(expanded, weights);
 }
 
