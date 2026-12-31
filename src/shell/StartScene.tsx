@@ -7,6 +7,7 @@ import { Cover, Figure } from './catalogue/Cover';
 import { PinButton } from './catalogue/PinButton';
 import { charactersOf, isHeardIn, placeOf } from './look';
 import { listHref } from './router';
+import { solo } from './solo';
 import { SoundButton } from './sound/SoundControls';
 import { needsLines, type StartPlan } from './startPlan';
 import { texts } from './startTexts';
@@ -40,10 +41,11 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         style={{ '--g-picture': groundOf(`place-${place}`), '--g-shade': characters ? groundOf(`shade-${place}-${charactersOf(meta)}`) : undefined }}
       />
       <div class="g-bar">
-        <a class="g-round stays" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>
+        {/* In an app of one game there is no list to go back to: the system back leaves the app. */}
+        {!solo.peek() && <a class="g-round stays" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>}
         {isHeardIn(meta) && <SoundButton voice={voice} />}
-        <PinButton meta={meta} wide />
-        {/* Its place is kept while the game loads: the sound and the pin do not move under the finger. */}
+        {!solo.peek() && <PinButton meta={meta} wide />}
+        {/* Keep the space of the help button while the game loads. */}
         {onHelp ? (
           <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
         ) : <span class="g-round" style={{ visibility: 'hidden' }} />}

@@ -23,3 +23,11 @@ if [[ "$tool" == all || "$tool" == kubectl ]]; then
     fd31c7d7129260e608f6faf92d5984c3267ad0b5ead3bced2fe125686e286ad6
   chmod 0755 "$destination/kubectl"
 fi
+
+# The Gradle of the Android workflow: 9.6.0, the minimum and default version AGP 9.5 asks for
+# (its release notes). The digest is the one services.gradle.org publishes for the bin zip.
+if [[ "$tool" == gradle ]]; then
+  download https://services.gradle.org/distributions/gradle-9.6.0-bin.zip "$destination/gradle-9.6.0-bin.zip" \
+    bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
+  unzip -q "$destination/gradle-9.6.0-bin.zip" -d "$destination"
+fi

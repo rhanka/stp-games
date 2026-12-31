@@ -176,6 +176,7 @@ it('shows the last seven days, the most played game first, and forgets the older
   expect(days.map(({ time }) => dayOf(time))).toEqual([22, 21, 20, 19, 18, 17, 16].map((day) => `2026-12-${day}`));
   expect(days.map(({ total }) => total / 60)).toEqual([1, 1, 6, 1, 1, 1, 1]);
   expect(days[2].games).toEqual([['chess', 300], ['kart', 60]]);
+  expect(lastDays(state, NOON, 'kart')[2]).toMatchObject({ total: 60, games: [['kart', 60]] });
   expect(state.past.length).toBeLessThanOrEqual(14);
   expect(lastDays(state, at(12, 0, 24)).map(({ total }) => total / 60)).toEqual([0, 0, 1, 1, 6, 1, 1]);
   expect(lastDays(limits(), NOON).every(({ total, games }) => total === 0 && games.length === 0)).toBe(true);

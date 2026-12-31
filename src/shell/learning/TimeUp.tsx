@@ -10,7 +10,8 @@ import { useHold } from '../hold';
 import { closedTitle, closureOf, isFromLimits, type Closure } from '../limits/closure';
 import { levelOf } from '../limits/limits';
 import { t as limitTexts } from '../limits/texts';
-import { catalogueHref, gameHref } from '../router';
+import { gameHref, homeHref } from '../router';
+import { solo } from '../solo';
 import { texts as startTexts } from '../startTexts';
 import { openSettings } from './openSettings';
 import { learning } from './store';
@@ -62,13 +63,15 @@ export function TimeUp({ meta, games, closure, stopped, asked, onGiven, onLeave 
   const { title: said, lines, games: heading } = textsOf(closure, meta.title);
   const title = useRef<HTMLHeadingElement>(null);
   const [adult, setAdult] = useState(false);
-  // Chosen once: the list does not change under the finger.
+  // Chosen once: the list does not change under the finger. In an app of one game, no other game is offered.
   const calm = isFromLimits(closure.reason);
+  const alone = solo.peek();
   const suggestions = useMemo(() => {
+    if (alone !== null) return [];
     const state = learning.state.peek();
     const suits = (other: CardMeta) => (calm ? levelOf(state.limits.settings, other) === 'calm' : isEducational(other));
     return suggest(games, preferences.state.peek().played, (other) => suits(other) && closureOf(state, other, Date.now()) === null);
-  }, [games, calm]);
+  }, [games, calm, alone]);
   useEffect(() => {
     if (asked) title.current?.focus();
   }, [asked]);
@@ -76,7 +79,8 @@ export function TimeUp({ meta, games, closure, stopped, asked, onGiven, onLeave 
 
   return (
     <main class="page">
-      <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>
+      {/* In an app of one game this link would point at the game itself: the back button of the system leaves the app. */}
+      {alone === null && <p><a class="back" href={homeHref()}>{startTexts.back}</a></p>}
       <h1 ref={title} tabIndex={-1}>{said}</h1>
       {stopped && (
         <p class="lead">

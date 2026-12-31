@@ -71,10 +71,21 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
       - run: npm ci
+      - run: node scripts/android-games.mjs assetlinks
       # The only build that is published. Its own tests here; all the others in `units`, or in the run of CI that `proof` names.
       - run: npm run build
       - run: npm run test:archive
       - run: node scripts/release.mjs
+      - name: Check Digital Asset Links in the release
+        run: |
+          path=.well-known/assetlinks.json
+          if [[ -f public/$path ]]; then
+            tar -xOzf "release/stp-games-$VERSION.tar.gz" "$path" | cmp "public/$path" -
+          else
+            test ! -e "dist/$path"
+          fi
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
       - id: site
         run: node scripts/site.mjs
       - id: upload
