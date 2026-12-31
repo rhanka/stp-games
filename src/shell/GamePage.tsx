@@ -379,7 +379,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         {meta.credits && (
           <ul class="rules g-credits">
             {meta.credits.map(({ text, href }) => (
-              <li key={href}><a href={href} target="_blank" rel="noopener noreferrer">{text}</a></li>
+              <li key={href}>{alone === null ? <a href={href} target="_blank" rel="noopener noreferrer">{text}</a> : `${text} · ${new URL(href, location.href).href}`}</li>
             ))}
           </ul>
         )}

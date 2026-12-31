@@ -24,8 +24,8 @@ owner can confirm.
   any website: the requested address, the IP address, the browser headers. The files requested can
   show which games and languages the browser loads. `[TO CONFIRM]` what the host and the ingress in
   front of it log and keep, and for how long — a fact of the platform, not of the code.
-- The requests fetch the site's own files and check for a newer version. When a game's rating panel
-  opens, the page also asks the host whether an account service exists: one same-site GET to
+- The requests fetch the site's own files and check for a newer version. When the page of a game
+  opens (so at each start of an app), it also asks the host whether an account service exists: one same-site GET to
   `/api/games/v1/me`, with no body, which can carry cookies already present for that address. With
   the accounts closed online, no account answer comes back, the account panel stays hidden and
   nothing more is sent; the client would send ratings and comments only to such a service, if one

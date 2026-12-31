@@ -3,7 +3,7 @@
 Text for the Play Console privacy policy field of `ca.senttech.games.flipper`,
 `ca.senttech.games.gommebrulee` and `ca.senttech.games.barque`. The same policy is
 published on the site as `privacy.html` (French: `confidentialite.html`); give the Console that
-URL once the web build carrying it is deployed and `CONTACT_EMAIL` is set in `src/pwa/privacy.ts`.
+URL once the web build carrying it (version 0.2.197) is deployed.
 Facts of the code only; the owner confirms the person in charge.
 
 ---
@@ -11,7 +11,7 @@ Facts of the code only; the owner confirms the person in charge.
 # Privacy policy — Storybook Pinball, Burnt Rubber, The Stuck Boat
 
 Published by 16987231 Canada Inc., Montréal, Québec, Canada.
-Contact: [TO CONFIRM — the address set in `CONTACT_EMAIL`, `src/pwa/privacy.ts`]
+Contact: contact@sent-tech.ca
 
 This policy covers the site games.sent-tech.ca and its three Android apps, each a window on one
 game: `ca.senttech.games.flipper` (Storybook Pinball), `ca.senttech.games.gommebrulee`
@@ -35,8 +35,8 @@ The site uses your browser's local storage for the following data:
   access code, time earned or used, and failed unlock attempts.
 
 Session storage can restore the catalogue search, filter and scroll position after an update
-reload, prevents repeated reloads for the same update, and keeps the mark of an app of one game
-(`?app=<id>` in its start address) for the visit. The service worker uses the browser's cache to
+reload, and prevents repeated reloads for the same update. The mark of an app of one game
+(`?app=<id>`) stays in the address: the page reads it at each load. The service worker uses the browser's cache to
 store site files and downloaded games for offline play.
 
 Anyone who uses the device can read, change or delete this data in the browser.
@@ -48,14 +48,15 @@ game files and update checks. The host receives the requested URL and ordinary c
 request information, such as your IP address and browser headers. File requests can indicate which
 game or language files your browser loads.
 
-When a game's rating panel opens, the site also makes a same-site GET request to
+When the page of a game opens, and so when each app starts, the site also makes a same-site GET
+request to
 `/api/games/v1/me` to check if an account service is available. It has no request body and can
 carry cookies already present for that address. The current site sets no account cookies and keeps
 sign-in and account screens hidden while the account service is unavailable.
 
 The site does not upload saved games, scores, settings, ratings or comments. It uses no analytics,
 advertising trackers or third-party scripts. Spoken instructions use the voices of your
-device, or recorded synthetic voices downloaded from this site (`localService`).
+device, or recorded synthetic voices downloaded from this site.
 
 ## Server logs
 

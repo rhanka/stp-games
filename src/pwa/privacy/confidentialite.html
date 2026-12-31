@@ -31,13 +31,16 @@
     </ul>
     <p>Le stockage de session permet de retrouver la recherche, le filtre et la position dans le catalogue après un rechargement lié à une mise à jour, et évite de recharger la page plusieurs fois pour la même mise à jour. La marque d’une application d’un seul jeu
       (<code>?app=&lt;id&gt;</code>) reste dans l’adresse : la page la lit à chaque chargement, et la navigation par ancres comme les rechargements la conservent. Le service worker utilise le cache du navigateur pour conserver les fichiers du site et les jeux téléchargés afin de jouer hors ligne.</p>
-    <p>Vous pouvez supprimer une note sur la page du jeu. Pour retirer toutes les données sauvegardées et les téléchargements hors ligne, effacez les données du site games.sent-tech.ca dans votre navigateur ou dans celui qui fait fonctionner l’application installée :
+    <p>Vous pouvez supprimer une note sur la page du jeu. Dans « Réglages des parents », « Tout effacer » supprime le code, les réglages, les minutes et les temps de jeu. Pour retirer toutes les données sauvegardées et les téléchargements hors ligne, effacez les données du site games.sent-tech.ca dans votre navigateur ou dans celui qui fait fonctionner l’application installée :
       désinstaller une application seule n’efface pas ces données.</p>
 
     <h2>Ce qui passe par le réseau</h2>
     <p>Votre navigateur envoie des requêtes HTTPS à games.sent-tech.ca pour obtenir les pages, scripts, styles, polices, images et fichiers de jeu, et pour vérifier les mises à jour. L’hébergeur reçoit l’URL demandée et les renseignements habituels de connexion et de requête, comme votre adresse IP et les en-têtes du navigateur. Les fichiers demandés peuvent indiquer quels jeux ou quelles langues votre navigateur charge.</p>
-    <p>Lorsque le panneau de notation d’un jeu s’ouvre, le site envoie aussi une requête GET à <code>/api/games/v1/me</code>, sur le même site, pour vérifier si un service de comptes est disponible. La requête n’a pas de corps et peut inclure les témoins déjà présents pour cette adresse. Le site actuel ne crée aucun témoin de compte et garde les écrans de connexion et de compte masqués tant que le service de comptes est indisponible.</p>
+    <p>Lorsque la page d’un jeu s’ouvre, et donc au lancement de chaque application, le site envoie aussi une requête GET à <code>/api/games/v1/me</code>, sur le même site, pour vérifier si un service de comptes est disponible. La requête n’a pas de corps et peut inclure les témoins déjà présents pour cette adresse. Le site actuel ne crée aucun témoin de compte et garde les écrans de connexion et de compte masqués tant que le service de comptes est indisponible.</p>
     <p>Le site ne transmet pas les parties sauvegardées, les scores, les réglages, les notes ni les commentaires. Il n’utilise aucun outil de mesure d’audience, traceur publicitaire ni script de tiers. Les instructions vocales utilisent les voix de votre appareil ou des voix de synthèse enregistrées, téléchargées depuis ce site.</p>
+
+    <h2>Journaux du serveur</h2>
+    <p>Le serveur du site et l’entrée de l’hébergement n’enregistrent pas les visites : ni l’adresse, ni la page demandée, ni le navigateur (réglages vérifiés le 25 décembre 2026). Les messages d’erreur de l’entrée sont conservés jusqu’à 366 jours chez l’hébergeur (OVH, Québec), avec un accès réservé aux administrateurs ; l’un d’eux peut mentionner une demande qui a échoué. Ce que l’hébergeur OVH enregistre pour son propre service n’est pas connu.</p>
   </main>
 </body>
 </html>

@@ -4,7 +4,7 @@ Texte pour le champ « Règles de confidentialité » de la Play Console pour
 `ca.senttech.games.flipper`, `ca.senttech.games.gommebrulee` et
 `ca.senttech.games.barque`. La même politique est publiée sur le site dans
 `confidentialite.html` (anglais : `privacy.html`) ; donnez cette URL à la Console une fois le build
-web déployé et `CONTACT_EMAIL` renseigné dans `src/pwa/privacy.ts`. Faits du code seulement ;
+web déployé (version 0.2.197). Faits du code seulement ;
 le responsable reste à confirmer par le propriétaire.
 
 ---
@@ -12,7 +12,7 @@ le responsable reste à confirmer par le propriétaire.
 # Politique de confidentialité — Flipper des histoires, Gomme brûlée, La barque coincée
 
 Publié par 16987231 Canada Inc., Montréal, Québec, Canada.
-Contact : [À CONFIRMER — l'adresse mise dans `CONTACT_EMAIL`, `src/pwa/privacy.ts`]
+Contact : contact@sent-tech.ca
 
 La présente politique couvre le site games.sent-tech.ca et ses trois applications Android, chacune
 une fenêtre sur un jeu : `ca.senttech.games.flipper` (Flipper des histoires),
@@ -39,9 +39,9 @@ Le site utilise le stockage local du navigateur pour conserver les données suiv
   échouées.
 
 Le stockage de session permet de retrouver la recherche, le filtre et la position dans le catalogue
-après un rechargement lié à une mise à jour, évite de recharger la page plusieurs fois pour la même
-mise à jour, et garde la marque d'une application d'un seul jeu (`?app=<id>` dans son adresse de
-départ) pour la durée de la visite. Le service worker utilise le cache du navigateur pour conserver
+après un rechargement lié à une mise à jour, et évite de recharger la page plusieurs fois pour la
+même mise à jour. La marque d'une application d'un seul jeu (`?app=<id>`) reste dans l'adresse : la
+page la lit à chaque chargement. Le service worker utilise le cache du navigateur pour conserver
 les fichiers du site et les jeux téléchargés afin de jouer hors ligne.
 
 Toute personne ayant accès à l'appareil peut lire, modifier ou supprimer ces données dans le
@@ -55,7 +55,8 @@ l'URL demandée et les renseignements habituels de connexion et de requête, com
 et les en-têtes du navigateur. Les fichiers demandés peuvent indiquer quels jeux ou quelles langues
 votre navigateur charge.
 
-Lorsque le panneau de notation d'un jeu s'ouvre, le site envoie aussi une requête GET à
+Lorsque la page d'un jeu s'ouvre, et donc au lancement de chaque application, le site envoie aussi
+une requête GET à
 `/api/games/v1/me`, sur le même site, pour vérifier si un service de comptes est disponible. La
 requête n'a pas de corps et peut inclure les témoins déjà présents pour cette adresse. Le site
 actuel ne crée aucun témoin de compte et garde les écrans de connexion et de compte masqués tant
@@ -64,8 +65,7 @@ que le service de comptes est indisponible.
 Le site ne transmet pas les parties sauvegardées, les scores, les réglages, les notes ni les
 commentaires. Il n'utilise aucun outil de mesure d'audience, traceur publicitaire ni script de
 tiers. Les instructions vocales utilisent les voix de votre appareil ou des voix de
-synthèse enregistrées, téléchargées depuis ce site
-(`localService`).
+synthèse enregistrées, téléchargées depuis ce site.
 
 ## Journaux du serveur
 

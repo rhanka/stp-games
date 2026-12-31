@@ -31,13 +31,16 @@
     </ul>
     <p>Session storage can restore the catalogue search, filter and scroll position after an update reload, and prevents repeated reloads for the same update. The mark of an app of one game
       (<code>?app=&lt;id&gt;</code>) stays in the address: the page reads it at each load, and hash navigation and reloads keep it. The service worker uses the browser’s cache to store site files and downloaded games for offline play.</p>
-    <p>You can remove a rating on its game page. To remove all saved data and offline downloads, clear the site data for games.sent-tech.ca in your browser or in the browser that runs the installed app:
+    <p>You can remove a rating on its game page. In “Parent settings”, “Erase everything” removes the code, the settings, the minutes and the play times. To remove all saved data and offline downloads, clear the site data for games.sent-tech.ca in your browser or in the browser that runs the installed app:
       uninstalling an app alone does not erase this data.</p>
 
     <h2>What goes over the network</h2>
     <p>Your browser makes HTTPS requests to games.sent-tech.ca for pages, scripts, styles, fonts, images, game files and update checks. The host receives the requested URL and ordinary connection and request information, such as your IP address and browser headers. File requests can indicate which game or language files your browser loads.</p>
-    <p>When a game’s rating panel opens, the site also makes a same-site GET request to <code>/api/games/v1/me</code> to check if an account service is available. It has no request body and can carry cookies already present for that address. The current site sets no account cookies and keeps sign-in and account screens hidden while the account service is unavailable.</p>
+    <p>When the page of a game opens, and so when each app starts, the site also makes a same-site GET request to <code>/api/games/v1/me</code> to check if an account service is available. It has no request body and can carry cookies already present for that address. The current site sets no account cookies and keeps sign-in and account screens hidden while the account service is unavailable.</p>
     <p>The site does not upload saved games, scores, settings, ratings or comments. It uses no analytics, advertising trackers or third-party scripts. Spoken instructions use the voices of your device, or recorded synthetic voices downloaded from this site.</p>
+
+    <h2>Server logs</h2>
+    <p>The site’s server and the entry of the hosting do not record visits: not the address, nor the page asked for, nor the browser (settings checked on 25 December 2026). Error messages of the entry are kept for up to 366 days at the host (OVH, Quebec), with access limited to the administrators; one of them may mention a request that failed. What the host OVH records for its own service is not known.</p>
   </main>
 </body>
 </html>
