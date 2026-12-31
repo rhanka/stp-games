@@ -27,7 +27,7 @@ void main() {
 in vec3 vUV;
 uniform sampler2D modelAtlas;
 void main() {
-  vec3 texel = vUV.z < -0.5 ? texture(modelAtlas, vUV.xy).rgb : vec3(1.0);
+  vec3 texel = vUV.z < -0.5 && vUV.z > -1.5 ? texture(modelAtlas, vUV.xy).rgb : vec3(1.0);
 `);
   if (plain) return [vertex, fragment.replace('vColor.rgb', 'vColor.rgb*sqrt(texel)')];
   vertex = vertex.replace(/vGrain\s*=.*?;/, 'vGrain = vUV.z < -0.5 ? vec4(0.0) : materials[mat + 1];');

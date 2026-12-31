@@ -59,7 +59,7 @@ const ARM_LENGTH = 0.866;
 const ARM_JOINTS = 5;
 
 /** Keep rest positions for shadows. The integer in within.z names the joint, and the fraction blends towards the next one. */
-function combine(id: KartId, parts: readonly ModelPart[]): Model {
+function combine(id: KartId, parts: readonly ModelPart[], firstJoint = 0): Model {
   const vertices = new Float32Array(parts.reduce((size, { model }) => size + model.vertices.length, 0));
   const indices = new Uint32Array(parts.reduce((size, { model }) => size + model.indices.length, 0));
   const packed = new Uint16Array(vertices.buffer);
@@ -70,7 +70,8 @@ function combine(id: KartId, parts: readonly ModelPart[]): Model {
     for (let v = start * MODEL_FLOATS; v < start * MODEL_FLOATS + model.vertices.length; v += MODEL_FLOATS) {
       const along = sleeve ? clamp(vertices[v + 1] / ARM_LENGTH, 0, 1) * (ARM_JOINTS - 1) : 0;
       for (let axis = 0; axis < 3; axis++) vertices[v + axis] += pivot[axis];
-      packed[v * 2 + 18] = half(slot + 1 + along);
+      packed[v * 2 + 18] = half(firstJoint + slot + 1 + along);
+      if (!packed[v * 2 + 19]) packed[v * 2 + 19] = half(-2); // A joint without an atlas sample.
     }
     model.indices.forEach((index, i) => { indices[first + i] = index + start; });
     start += model.vertices.length / MODEL_FLOATS;
@@ -95,11 +96,19 @@ function joint(out: Float32Array, slot: number, rows: readonly number[], pivot: 
 }
 
 const origin: Vec3 = [0, 0, 0];
-const compiled = new WeakMap<readonly ModelPart[], Model>();
+const compiled = new WeakMap<readonly ModelPart[], { opaque: Model; glass?: Model }>();
 
 const rotateX = (angle: number) => {
   const c = Math.cos(angle), s = Math.sin(angle);
   return [1, 0, 0, 0, c, -s, 0, s, c];
+};
+const rotateY = (angle: number) => {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return [c, 0, s, 0, 1, 0, -s, 0, c];
+};
+const rotateZ = (angle: number, scale = 1) => {
+  const c = Math.cos(angle) * scale, s = Math.sin(angle) * scale;
+  return [c, -s, 0, s, c, 0, 0, 0, 1];
 };
 
 function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
@@ -149,6 +158,39 @@ function animateArms(joints: Float32Array, parts: readonly ModelPart[], m: Motio
   }
 }
 
+function easing(t: number) {
+  t = clamp(t, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+export function washerPose(m: Motion) {
+  const { action, age, calm, life, steer } = m;
+  const impact = life?.impact ?? Infinity;
+  const bump = Math.min(impact, action === 'landing' ? age : Infinity);
+  const door = action === 'hit' ? 1.6 * easing(age / 0.12) * (1 - easing((age - 0.28) / 0.38))
+    : action === 'podium' ? 1.27 * easing((age - 0.38) / 0.55)
+    : calm && bump < 0.57 ? 1.35
+    : 1.42 * easing(bump / 0.105) * (1 - easing((bump - 0.24) / 0.24))
+      + 0.13 * easing((bump - 0.48) / 0.035) * (1 - easing((bump - 0.515) / 0.06));
+  const rate = life?.drumRate ?? 0;
+  const cling = calm ? Number((life?.throttle ?? 0) > 0.12 || action === 'boost') : easing((rate - 2) / 13);
+  const phase = calm ? 1.85 * cling : (m.drum ?? 0) + (action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : 0);
+  const laundry = calm || action === 'podium' ? phase : life?.laundryAngle ?? phase;
+  const dry = calm ? Number(bump < 0.57) : easing((bump - 0.055) / 0.32) * (1 - easing((bump - 0.48) / 0.86));
+  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
+  return { door, phase, cling, laundry, dry, tilt: -steer * 0.38, surge: brake * 0.64 };
+}
+
+function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion: Motion) {
+  const state = washerPose(motion);
+  joint(joints, 5, rotateY(-state.door), parts[6].pivot, origin, true);
+  joint(joints, 6, rotateZ(state.phase), parts[7].pivot, origin, true);
+  const fall = (motion.life?.brake ?? 0) * (1 - state.cling) * 0.035;
+  const out = motion.action === 'hit' ? Math.sin(state.door) * 0.19 : 0;
+  joint(joints, 7, rotateZ(state.laundry, 1 + state.cling * 0.21), parts[8].pivot, [0, -fall, out], true);
+  return state;
+}
+
 function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: string): KartMesh {
   const wheelsOf = ARCHITECTURES[id].wheels;
   const wheels = parts.slice(2, 6).flatMap(({ model, pivot }, slot) => {
@@ -157,14 +199,18 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
     const nearest = wheelsOf.reduce((best, wheel, i) => distance(wheel) < distance(wheelsOf[best]) ? i : best, 0);
     return [{ pivot, slot, nearest }];
   });
-  let opaque = compiled.get(parts);
-  if (!opaque) {
-    opaque = combine(id, [parts[0], ...parts.slice(2)]);
-    compiled.set(parts, opaque);
-  }
-  const joints = new Float32Array((parts.length - 1) * 12);
-  const rig = { ...opaque, joints };
+  const water = id === 'lame' ? parts[9] : undefined;
   const glass = parts[1];
+  const opaqueCount = parts.length - (water ? 2 : 1);
+  let geometry = compiled.get(parts);
+  if (!geometry) {
+    geometry = { opaque: combine(id, [parts[0], ...parts.slice(2, water ? 9 : undefined)]) };
+    if (glass.model.indices.length) geometry.glass = combine(id, water ? [glass, water] : [glass], opaqueCount);
+    compiled.set(parts, geometry);
+  }
+  const joints = new Float32Array((opaqueCount + (water ? 2 : geometry.glass ? 1 : 0)) * 12);
+  const rig = { ...geometry.opaque, joints };
+  const glazing = geometry.glass && { ...geometry.glass, joints };
   const key = 'imported-' + id + '-' + tier + '-' + instance;
   return (r, m, drive, x, y, drop, lean, dive) => {
     const c = Math.cos(lean), s = Math.sin(lean), d = Math.cos(dive), t = Math.sin(dive);
@@ -179,20 +225,23 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
     }
     if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
     if (parts.length > 6 && id === 'frelon') animateArms(joints, parts, m);
+    const wash = water ? animateWasher(joints, parts, m) : undefined;
     if (instance === 'garage') {
       for (const { pivot: [x, radius, z] } of wheels) {
         if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
       }
     }
     drawPart(r, rig, key);
-    if (glass.model.indices.length) {
-      r.push();
-      r.translate(0, drop, 0);
-      r.rotateZ(lean);
-      r.rotateX(dive);
-      r.translate(x, y, 0);
-      drawPart(r, glass.model, key + '-glass', true);
-      r.pop();
+    if (glazing) {
+      joint(joints, opaqueCount, rotateY(-(wash?.door ?? 0)), glass.pivot, origin, true);
+      if (water && wash) {
+        const a = Math.cos(wash.tilt), b = Math.sin(wash.tilt);
+        const c = Math.cos(wash.surge), s = Math.sin(wash.surge);
+        const visible = Number(wash.dry < 0.98), h = visible * (1 - wash.dry * 0.9);
+        joint(joints, opaqueCount + 1, [a * visible, -b*c*h, b*s*visible, b*visible, a*c*h, -a*s*visible, 0, s*h, c*visible],
+          water.pivot, [0, -wash.dry * 0.29, -wash.surge * 0.09], true);
+      }
+      drawPart(r, glazing, key + '-glass', true);
     }
     return true;
   };

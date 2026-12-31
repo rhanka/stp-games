@@ -94,6 +94,8 @@ export interface MachineLife {
   impact: number;
   /** Seconds until food returns to the grill. */
   refill: number;
+  drumRate?: number;
+  laundryAngle?: number;
 }
 
 export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number; life?: MachineLife };

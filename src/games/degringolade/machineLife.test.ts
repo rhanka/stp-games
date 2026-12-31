@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
 import { grillPose, type Motion } from './kartMachines';
-import { armPose } from './kartModels';
+import { armPose, washerPose } from './kartModels';
 import { machineEffects } from './machineEffects';
 import plage from './parts/plage';
 import { createRace } from './rules';
@@ -146,5 +146,49 @@ describe('Bras-en-l’Air', () => {
     mine.slide = 0;
     step(90);
     expect(armPose({ ...motion(), calm: true }, 1, 1)).toEqual(idle);
+  });
+});
+
+describe('Essorage', () => {
+  it('winds up the drum and holds laundry out, then slows and lets it settle', () => {
+    const { mine, pose, step, motion } = machine('lame');
+    for (let i = 0; i < 100; i++) { mine.vs += 22 * dt; step(); }
+    const spinning = washerPose(motion());
+    expect(pose.life.drumRate).toBeGreaterThan(15);
+    expect(spinning.cling).toBeGreaterThan(0.8);
+    for (let i = 0; i < 60; i++) { mine.vs -= 32 * dt; step(); }
+    const braking = washerPose(motion());
+    expect(braking.surge).toBeGreaterThan(0.5);
+    expect(braking.cling).toBeLessThan(0.1);
+    mine.vs = 0;
+    step(190);
+    expect(pose.life.drumRate).toBeLessThan(0.02);
+    expect(washerPose(motion()).surge).toBeLessThan(0.01);
+    expect(washerPose(motion()).laundry).toBeCloseTo(0, 0);
+  });
+
+  it('opens on a bump, drains, closes and refills and tilts the water on a slide', () => {
+    const { mine, pose, bump, step, motion, show } = machine('lame');
+    expect(washerPose(motion()).door).toBe(0);
+    bump();
+    step(10);
+    expect(washerPose(motion()).door).toBeGreaterThan(1);
+    expect(active(pose).some(p => p.kind === 'water')).toBe(true);
+    step(45);
+    expect(washerPose(motion()).dry).toBeGreaterThan(0.9);
+    step(155);
+    expect(washerPose(motion()).dry).toBe(0);
+    expect(washerPose(motion()).door).toBe(0);
+    expect(active(pose)).toHaveLength(0);
+    mine.slide = -1;
+    step();
+    expect(washerPose(motion()).tilt).toBeGreaterThan(0.3);
+    show.calm = true;
+    bump();
+    step(10);
+    const calm = washerPose(motion());
+    step(12);
+    expect(washerPose(motion())).toEqual(calm);
+    expect(active(pose)).toHaveLength(0);
   });
 });

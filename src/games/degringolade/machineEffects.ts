@@ -8,7 +8,7 @@ import { hex } from './solid';
 import type { Kart } from './state';
 import { groundAt, isWater, placeAt, read, wrap, type Place, type Track } from './track';
 
-type Kind = 'smoke' | 'food' | 'spark';
+type Kind = 'smoke' | 'food' | 'spark' | 'water' | 'sock';
 interface Particle {
   kind: Kind;
   x: number;
@@ -84,6 +84,18 @@ export function throwFood(pool: Particle[], limit: number, track: Track, kart: K
   }
 }
 
+function spillWater(pool: Particle[], limit: number, track: Track, kart: Kart, clock: number, sock = false) {
+  const p = emit(pool, limit, sock ? 'sock' : 'water', sock ? 1.2 : 0.82);
+  if (!p) return;
+  const spread = Math.sin(clock * 67);
+  p.x = kart.d + spread * 0.28;
+  p.y = groundAt(track, kart.s, kart.d) + kart.y + 0.49;
+  p.z = kart.s - 1.19;
+  p.vx = spread * 1.7 + kart.vd * 0.35;
+  p.vy = sock ? 1.7 : -1.15 + spread * 0.45;
+  p.vz = kart.vs * (sock ? 0.60 : 0.30) - 2.4;
+}
+
 export function stepMachineEffects(pool: Particle[], limit: number, track: Track, dt: number) {
   for (let i = 0; i < pool.length; i++) {
     const p = pool[i];
@@ -94,13 +106,14 @@ export function stepMachineEffects(pool: Particle[], limit: number, track: Track
     p.y += p.vy * dt;
     p.z += p.vz * dt;
     if (p.kind === 'smoke') continue;
-    p.vy -= (p.kind === 'food' ? 17 : 9) * dt;
-    if (p.kind !== 'food') continue;
+    p.vy -= (p.kind === 'spark' ? 9 : 17) * dt;
+    if (p.kind === 'spark') continue;
     p.turn += (9 + p.vz * 0.6) * dt;
-    const ground = groundAt(track, p.z, p.x) + 0.065;
+    const ground = groundAt(track, p.z, p.x) + (p.kind === 'water' ? 0.027 : 0.065);
     if (p.y > ground) continue;
     if (isWater(track, p.z, p.x)) { p.life = 0; continue; }
     p.y = ground;
+    if (p.kind === 'water') { p.vy = p.vz = p.vx = 0; continue; }
     p.vy = p.vy < -1.2 ? -p.vy * 0.42 : 0;
     p.vz *= p.vy > 0 ? 0.62 : 1 - 3 * dt;
     p.vx *= p.vy > 0 ? 0.89 : 1 - dt;
@@ -109,12 +122,16 @@ export function stepMachineEffects(pool: Particle[], limit: number, track: Track
 
 const ember = hex(0xff8b36);
 const sausage = hex(0xbc592b);
+const sockCloth = hex(0xe2ecff);
+const water: [number, number, number, number] = [0.45, 0.72, 0.85, 0];
+const stream = hex(0x87cde2, 0.50);
+const foam = hex(0xc9f5ff, 0.75);
 const road: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
 
 export function drawMachineAir(r: Renderer3D, pool: Particle[], limit: number) {
   for (let i = 0; i < limit; i++) {
     const p = pool[i];
-    if (p.age >= p.life || p.kind === 'food') continue;
+    if (p.age >= p.life || (p.kind !== 'smoke' && p.kind !== 'spark')) continue;
     const t = p.age / p.life;
     if (p.kind === 'spark') {
       r.material('matte');
@@ -141,15 +158,30 @@ export function drawMachineAir(r: Renderer3D, pool: Particle[], limit: number) {
 export function drawMachineRoad(r: Renderer3D, pool: Particle[], limit: number, track: Track, player: Kart) {
   for (let i = 0; i < limit; i++) {
     const p = pool[i];
-    if (p.kind !== 'food' || p.age >= p.life || Math.min(wrap(track, p.z - player.s), wrap(track, player.s - p.z)) > 30) continue;
+    if (p.kind === 'smoke' || p.kind === 'spark' || p.age >= p.life || Math.min(wrap(track, p.z - player.s), wrap(track, player.s - p.z)) > 30) continue;
     placeAt(road, track, p.z, p.x);
+    if (p.kind === 'water') {
+      water[3] = 0.70 * (1 - p.age / p.life);
+      if (p.vy === 0) r.halo(road.x, p.y, road.z, 0.28 + p.age * 0.50, water, true);
+      else {
+        r.material('glass');
+        r.sphere(road.x, p.y, road.z, 0.055, water);
+      }
+      continue;
+    }
     r.push();
     r.translate(road.x, p.y, road.z);
     r.rotateY(Math.atan2(-road.wayX, -road.wayZ));
     r.rotateY(p.turn * 0.8);
     r.rotateX(p.turn);
-    r.material('enamel');
-    r.cylinder(0, 0, 0, 0.057, 0.36, sausage);
+    if (p.kind === 'sock') {
+      r.material('cloth');
+      r.box(0, 0, 0, 0.11, 0.065, 0.27, sockCloth, 0);
+      r.box(0, 0.035, -0.105, 0.11, 0.14, 0.08, sockCloth, 0);
+    } else {
+      r.material('enamel');
+      r.cylinder(0, 0, 0, 0.057, 0.36, sausage);
+    }
     r.pop();
   }
 }
@@ -182,6 +214,28 @@ function advanceMachine(show: Show, pose: Pose, track: Track, kart: Kart, player
         pose.emission = (kart === player ? 0.08 : 0.20) * (show.light ? 2 : 1) / (0.5 + life.throttle);
       }
     } else pose.emission = 0;
+  } else if (kart.kart === 'lame') {
+    const rate = life.drumRate = approach(life.drumRate ?? 0,
+      grounded ? (kart.boost > 0 ? 28 : (speed * 0.20 + life.throttle * 23) * (1 - life.brake * 0.93)) : 0, 8.5, dt);
+    pose.drum = (pose.drum + rate * dt) % (2 * Math.PI);
+    const clothes = life.laundryAngle ?? 0;
+    const wanted = rate > 3 ? pose.drum : 0.18 * Math.sin(pose.drum);
+    const angle = Math.atan2(Math.sin(wanted - clothes), Math.cos(wanted - clothes));
+    life.laundryAngle = (clothes + angle * (1 - Math.exp(-(rate > 3 ? 24 : 13) * dt))) % (2 * Math.PI);
+    const particles = pose.particles ??= machinePool(kart === player);
+    const limit = !show.calm && nearMachine(track, kart, player) ? particles.length / (show.light ? 2 : 1) : 0;
+    stepMachineEffects(particles, limit, track, dt);
+    if (life.impact === 0) {
+      pose.emission = 0;
+      if (Math.sin(show.clock * 32) > 0.40) spillWater(particles, limit, track, kart, show.clock, true);
+    }
+    if (life.impact < 0.38) {
+      pose.emission -= dt;
+      if (pose.emission <= 0) {
+        spillWater(particles, limit, track, kart, show.clock);
+        pose.emission = (kart === player ? 0.023 : 0.085) * (show.light ? 2 : 1);
+      }
+    }
   }
   pose.hardBrake = hardBrake;
   life.impact += dt;
@@ -199,7 +253,19 @@ function drawHeat(r: Renderer3D, kart: Kart, pose: Pose, calm: boolean) {
 
 function drawAir(r: Renderer3D, track: Track, kart: Kart, player: Kart, pose: Pose, light: boolean) {
   const { particles } = pose;
-  if (particles && nearMachine(track, kart, player)) drawMachineAir(r, particles, particles.length / (light ? 2 : 1));
+  if (!particles || !nearMachine(track, kart, player)) return;
+  drawMachineAir(r, particles, particles.length / (light ? 2 : 1));
+  const t = pose.life.impact;
+  if (kart.kart === 'lame' && t < 0.43) {
+    const width = 0.44 * clamp(t / 0.07, 0, 1) * clamp((0.43 - t) / 0.20, 0, 1);
+    r.push();
+    r.translate(-kart.slide * 0.12, 0.31, 1.24);
+    r.rotateX(0.47);
+    r.material('glass');
+    r.box(0, 0, 0, width, 0.027, 0.78, stream, 0);
+    r.box(width * 0.28, 0.021, 0.08, width * 0.09, 0.015, 0.54, foam, 0);
+    r.pop();
+  }
 }
 
 function drawRoad(r: Renderer3D, show: Show, track: Track, karts: readonly Kart[], player: Kart) {

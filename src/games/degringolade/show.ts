@@ -154,10 +154,6 @@ export function stepShow(show: Show, race: Race, track: Track, pulls: number, se
       pose.action = action;
       pose.age = 0;
     } else pose.age += dt;
-    if (kart.kart === 'lame' && !kart.air) {
-      const rate = kart.boost > 0 ? 9 * Math.PI : 2.3 + speed * 0.14;
-      pose.drum = (pose.drum + rate * dt) % (2 * Math.PI);
-    }
     const rough = Math.abs(kart.d) > read(track.half, kart.s) ? 3.4 : 0.9;
     const wheels = ARCHITECTURES[kart.kart].wheels;
     for (let wheel = 0; wheel < wheels.length; wheel++) {
@@ -205,7 +201,10 @@ export function tellShow(show: Show, race: Race, track: Track, events: readonly 
   for (const { type, kart: seat, amount = 0, what } of events) {
     if (seat < 0) continue;
     const [kart, pose] = [race.karts[seat], show.poses[seat]];
-    if (type === 'land' || type === 'bump' || type === 'wall' || type === 'hit') pose.life.impact = 0;
+    if (type === 'land' || type === 'bump' || type === 'wall' || type === 'hit') {
+      pose.life.impact = 0;
+      if (kart.kart === 'lame' && (type === 'bump' || type === 'wall')) pose.landed = 0.6;
+    }
     const burst = (count: number, color: Color, force: number, size: number) => {
       for (let i = 0; i < count; i++) spark(show, track, kart, pose.nose, (chance() - 0.5) * 1.6, 0.2, 0.8, (chance() - 0.5) * force * 2, 1 + chance() * force, 4 + chance() * force, 0.25 + 0.25 * chance(), size, color, 1.6);
     };
