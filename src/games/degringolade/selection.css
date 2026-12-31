@@ -103,6 +103,7 @@
 
 .kart-map-stage {
   background: var(--kart-room);
+  overflow: hidden;
 }
 
 .kart-map-slide {
@@ -124,7 +125,25 @@
 .kart-map svg { display: block; position: absolute; width: 100%; }
 .kart-landmarks { height: 82%; inset: 0; }
 .kart-route { height: 64%; bottom: 1%; }
-.kart-marker-rest { display: none; }
+.kart-marker-plane {
+  position: absolute;
+  inset: 35% 0 1%;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.kart-marker-moving {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  transform-origin: 7px 7px;
+  will-change: transform;
+}
+
+.kart-map[data-moving] .kart-marker-plane { visibility: visible; }
+.kart-map[data-moving] .kart-marker-rest { visibility: hidden; }
 
 .kart-selection[data-step="summary"] { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .kart-summary-info {
@@ -237,9 +256,4 @@
   .end:has(.kart-end-actions) .end-foot { padding-block: 1rem .45rem; gap: .35rem; }
   .kart-end-actions { gap: .15rem .5rem; }
   .kart-end-actions > button { padding-inline: .55rem; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kart-marker-moving { display: none; }
-  .kart-marker-rest { display: inline; }
 }

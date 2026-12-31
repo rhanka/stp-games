@@ -106,37 +106,96 @@ function Landmarks({ id }: { id: MapId }) {
   }
 }
 
-function CircuitPicture({ id, active = false }: { id: MapId; active?: boolean }) {
+function lapFrames(line: string) {
+  const points = line.split(' ').map(point => point.split(',').map(Number));
+  let distance = 0;
+  const frames = points.flatMap(([x, y], i) => {
+    const [nextX, nextY] = points[(i + 1) % points.length];
+    const turn = Math.atan2(nextY - y, nextX - x);
+    const start = distance;
+    distance += Math.hypot(nextX - x, nextY - y);
+    return [
+      { offset: start, transform: `translate(${x}px, ${y}px) rotate(${turn}rad)` },
+      { offset: distance, transform: `translate(${nextX}px, ${nextY}px) rotate(${turn}rad)` },
+    ];
+  });
+  for (const frame of frames) frame.offset /= distance;
+  return frames;
+}
+
+function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean }) {
   const { line, start } = maps[id];
   const [sky, horizon, ground, road] = scenery[id];
   const path = `M${line.replaceAll(' ', 'L')}Z`;
   const paris = id === 'paris' || id === 'paris1900';
+  const picture = useRef<HTMLDivElement>(null);
+  const route = useRef<SVGGElement>(null);
+  const plane = useRef<HTMLDivElement>(null);
+  const kart = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!moving) return;
+    const map = picture.current!, overlay = plane.current!, marker = kart.current!;
+    const reduced = matchMedia(motion);
+    let front = false;
+    let lap: Animation | undefined;
+    let frames: Keyframe[] | undefined;
+    const fit = () => {
+      const matrix = route.current?.getCTM();
+      if (matrix) overlay.style.transform = matrix.toString();
+    };
+    const sync = () => {
+      if (front && !reduced.matches) {
+        if (lap) return;
+        fit();
+        lap = marker.animate(frames ??= lapFrames(line), { duration: paris ? 9000 : 13000, iterations: Infinity });
+        map.setAttribute('data-moving', '');
+      } else {
+        lap?.cancel();
+        lap = undefined;
+        map.removeAttribute('data-moving');
+      }
+    };
+    const intersection = new IntersectionObserver(([entry]) => {
+      front = entry.intersectionRatio === 1;
+      sync();
+    }, { root: map.closest('.kart-map-stage'), threshold: 1 });
+    const resize = new ResizeObserver(() => { if (lap) fit(); });
+    intersection.observe(map);
+    resize.observe(map);
+    reduced.addEventListener('change', sync);
+    return () => {
+      intersection.disconnect();
+      resize.disconnect();
+      reduced.removeEventListener('change', sync);
+      front = false;
+      sync();
+    };
+  }, [id, moving]);
   const marker = <g stroke="#342732" stroke-width="1.1">
     <path fill="#342732" d="M-4-4h3v8h-3zm5 0h3v8H1z" />
     <path fill="#ffb22d" d="M-5-2h8l3 2-3 2h-8z" />
     <circle cx="-1" cy="0" r="1.8" fill="#fff5bc" />
   </g>;
-  return <div class="kart-map" style={{ background: `linear-gradient(${sky}, ${horizon} 35%, ${ground} 64%)` }} aria-hidden="true">
+  return <div ref={picture} class="kart-map" style={{ background: `linear-gradient(${sky}, ${horizon} 35%, ${ground} 64%)` }} aria-hidden="true">
     <svg class="kart-landmarks" viewBox="0 0 240 204" preserveAspectRatio="none">
       <ellipse class="kart-map-sun" cx="43" cy="41" rx="15" ry="10" fill="#fff0b1" />
       <path fill="#fff9e5" fill-opacity=".76" d="M106 47q2-10 15-8 6-14 18-6 12-1 17 14zm69 7q2-7 11-6 5-9 13-4 9-1 13 10z" />
       <Landmarks id={id} />
     </svg>
     <svg class="kart-route" viewBox={paris ? '24 7 192 146' : '0 0 240 160'}>
-      <g transform={paris ? 'rotate(33 120 80) translate(-63 -3) scale(1.52 1.04)' : undefined}>
+      <g ref={route} transform={paris ? 'rotate(33 120 80) translate(-63 -3) scale(1.52 1.04)' : undefined}>
         <path d={path} fill="none" stroke="#3c3032" stroke-opacity=".24" stroke-width="10" stroke-linejoin="round" />
         <path d={path} fill="none" stroke="#fff5d9" stroke-width="7.6" stroke-linejoin="round" />
-        <path id={active ? 'kart-active-route' : undefined} d={path} fill="none" stroke={road} stroke-width="5.1" stroke-linejoin="round" />
+        <path d={path} fill="none" stroke={road} stroke-width="5.1" stroke-linejoin="round" />
         <path d={path} fill="none" stroke="#fff5d9" stroke-opacity=".82" stroke-width=".75" stroke-dasharray="3 4" />
-        <g class={active ? 'kart-marker-rest' : undefined} transform={`translate(${start})`}>{marker}</g>
-        {active && <g class="kart-marker-moving">
-          <animateMotion dur={paris ? '9s' : '13s'} repeatCount="indefinite" rotate="auto">
-            <mpath href="#kart-active-route" />
-          </animateMotion>
-          {marker}
-        </g>}
+        <g class="kart-marker-rest" transform={`translate(${start})`}>{marker}</g>
       </g>
     </svg>
+    {moving && <div ref={plane} class="kart-marker-plane">
+      <div ref={kart} class="kart-marker-moving">
+        <svg viewBox="-7 -7 14 14">{marker}</svg>
+      </div>
+    </div>}
   </div>;
 }
 
@@ -266,7 +325,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       const at = (slot + circuits.length) % circuits.length;
       const delta = slot - offset;
       return <div key={at} class="kart-map-slide" style={{ '--slide': delta }}>
-        <CircuitPicture id={mapId(circuits[at], draft)} active={at === index} />
+          <CircuitPicture id={mapId(circuits[at], draft)} moving />
       </div>;
     })}
   </div>;
