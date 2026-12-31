@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
 import type { Voice } from '../voice/voice';
-import { activate, all, choose, installPage, one, page, send, submit, tap } from './testPage';
+import { activate, all, choose, field, installPage, one, page, send, submit, tap } from './testPage';
 
 let shown: Session;
 vi.mock('./GameCanvas', () => ({
@@ -22,7 +22,6 @@ vi.mock('./games', () => ({ loadGame: async ({ meta }: { meta: { id: string } })
 installPage();
 const { SETTLE_MS, settle } = await import('./settle');
 const { GamePage } = await import('./GamePage');
-const { Garage } = await import('../games/degringolade/Garage');
 const { App } = await import('./App');
 const { followHash } = await import('./router');
 const { settings } = await import('./sound/settings');
@@ -31,7 +30,7 @@ await (await import('./loadRest')).loadRest(); // the page has asked for it earl
 
 /** A game whose name begins with "speaking" has sounds and a voice. */
 const module = (id: string): GameModule => ({
-  ...(id === 'early-garage' && { startChoice: { option: 'bolide', Panel: Garage } }),
+  ...(id === 'early-garage' && { selection: { options: ['bolide'], ready: signal() } }),
   ...(id.startsWith('speaking') && { voice: { create: () => ({ dispose: () => {} }) as unknown as Voice, start: { fr: ['Un.'], en: ['One.'] } } }),
   meta: {
     ...(id.startsWith('speaking') && { look: { effects: true as const } }),
@@ -362,12 +361,12 @@ it('holds a tap made before the frame that shows the start form', async () => {
   await go('#/');
 });
 
-it('lets a fresh tap pick a kart as soon as the garage opens', async () => {
+it('lets a fresh tap pick a kart while the chooser is loading', async () => {
   await openLate('early-garage', async () => {
     send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
   });
   await wait(20); // the frame that shows the form
-  const chip = one('span', 'Bras-en-l’Air');
+  const chip = one('label', 'Bras-en-l’Air');
   const picked = vi.fn(() => choose('Bras-en-l’Air'));
   chip.addEventListener('click', picked);
 
@@ -379,7 +378,7 @@ it('lets a fresh tap pick a kart as soon as the garage opens', async () => {
   expect(picked).not.toHaveBeenCalled();
   await act(() => tap(chip));
   expect(picked).toHaveBeenCalledOnce();
-  expect(one('h2', 'Bras-en-l’Air')).toBeDefined();
+  expect(field('Bras-en-l’Air').checked).toBe(true);
   await go('#/');
 });
 

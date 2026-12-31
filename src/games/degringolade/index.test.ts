@@ -4,6 +4,7 @@ import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { partOf, withParts } from '../../core/parts';
 import { resolveOptions } from '../../core/options';
 import { recordSolid } from '../../shell/build/solids';
+import { otherSettings } from '../../shell/gameSelection';
 import { planStart } from '../../shell/startPlan';
 import game from './index';
 import './later';
@@ -102,12 +103,15 @@ describe('degringolade', () => {
     expect(most.triangles).toBeLessThanOrEqual(60_000);
   });
 
-  it('offers four circuits and puts the Paris looks under the Paris card', () => {
+  it('offers four circuits and keeps the Paris looks available after any race', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
     expect(values).toEqual({ circuit: 'paris plage jungle col', aspect: 'paris cartoon paris1900', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
     for (const key of ['circuits', 'looks', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
-    expect(planStart(module.meta, { circuit: 'paris' }).variant?.id).toBe('aspect');
-    expect(planStart(module.meta, { circuit: 'plage' }).variant).toBeNull();
+    for (const circuit of Object.keys(fr.circuits)) {
+      const options = { circuit };
+      const settings = otherSettings(module.meta, options, planStart(module.meta, options), module.selection!.options);
+      expect(settings.map(({ id }) => id)).toContain('aspect');
+    }
     for (const aspect of ['cartoon', 'paris1900']) {
       const saved = resolveOptions(module.meta, { circuit: aspect });
       expect(saved).toMatchObject({ circuit: 'paris', aspect });

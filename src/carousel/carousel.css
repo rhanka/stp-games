@@ -1,0 +1,103 @@
+.carousel {
+  color: var(--st-semantic-text-primary);
+  min-inline-size: 0;
+}
+
+.carousel__stage {
+  position: relative;
+  isolation: isolate;
+}
+
+.carousel__background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.carousel__track {
+  --carousel-inset: clamp(var(--st-foundation-spacing-6), 12%, var(--st-foundation-spacing-16));
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: var(--st-foundation-spacing-2);
+  padding-inline: var(--carousel-inset);
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  scrollbar-width: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+.carousel__track[data-carousel-dragging] {
+  scroll-snap-type: none;
+}
+
+.carousel__item {
+  min-inline-size: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.carousel__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-foundation-spacing-2);
+  margin-block-start: var(--st-foundation-spacing-3);
+}
+
+.carousel__controls button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  font: inherit;
+  color: var(--st-component-button-secondaryText);
+  background: var(--st-component-button-secondaryBackground);
+  border: var(--st-component-button-anatomy-shape-borderWidth) solid var(--st-component-button-secondaryBorder);
+  border-radius: var(--st-component-button-anatomy-shape-radius);
+}
+
+.carousel__controls button:disabled {
+  color: var(--st-semantic-text-muted);
+}
+
+.carousel__track:focus-visible,
+.carousel__controls button:focus-visible {
+  outline: var(--st-component-button-anatomy-focus-outline);
+  outline-offset: var(--st-component-button-anatomy-focus-offset);
+}
+
+.carousel__track:focus-visible {
+  outline-offset: calc(-1 * var(--st-component-button-anatomy-focus-offset));
+}
+
+.carousel__dots {
+  display: flex;
+  gap: var(--st-foundation-spacing-2);
+}
+
+.carousel__dot {
+  inline-size: var(--st-foundation-spacing-2);
+  block-size: var(--st-foundation-spacing-2);
+  box-sizing: border-box;
+  border: var(--st-component-button-anatomy-shape-borderWidth) solid var(--st-semantic-text-secondary);
+  border-radius: 50%;
+}
+
+.carousel__dot[aria-current] {
+  background: var(--st-semantic-text-primary);
+}
+
+.carousel__announcement {
+  position: absolute;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.carousel__controls:dir(rtl) button span {
+  display: inline-block;
+  scale: -1 1;
+}

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta, Outcome } from '../core/contract';
 import { formatNumber } from '../core/i18n';
@@ -22,6 +23,7 @@ interface EndPanelProps {
   minutes: RoundRules['minutes'];
   outcome: Outcome;
   earnedStars?: number;
+  actions?: ComponentChildren;
   /** The level of the round, if it is easy, medium or hard, or a rung. */
   rank: Rank | null;
   /** Starts a round at the level under this one. */
@@ -32,7 +34,7 @@ interface EndPanelProps {
  * Lies over the last picture of the round, which stays in sight between the result and the buttons. What the round brought comes before the
  * invitation to rate.
  */
-export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, onEasier }: EndPanelProps) {
+export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, onEasier }: EndPanelProps) {
   useSettle('end');
   // The panel takes the focus, not its first button: a key still pressed must not start a new round. At once, as in the pause.
   const panel = useRef<HTMLElement>(null);
@@ -68,6 +70,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, o
           </label>
         )}
         <RatingInvitation meta={meta} />
+        {actions}
         <div class="end-dock">
           {/* In an app of one game, home would be the catalogue: there is none. */}
           {!solo.peek() && <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>}

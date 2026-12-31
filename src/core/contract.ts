@@ -254,6 +254,21 @@ export interface GameCover {
 export const showsScene = ({ view, render3d }: Pick<GameInstance, 'view' | 'render3d'>): boolean =>
   (view ? view.shown.peek() !== '2d' : render3d !== undefined);
 
+export type RoundOptions = Readonly<Record<string, string>>;
+
+export interface GameSelection {
+  Panel: ComponentType<{
+    entry: string;
+    options: RoundOptions;
+    age?: Age;
+    onClose(): void;
+    onStart(options: RoundOptions): boolean;
+  }>;
+  initial?(id: string): string;
+  end?(options: RoundOptions, open: (entry: string, options: RoundOptions) => void, start: (options: RoundOptions) => boolean):
+    ComponentChildren;
+}
+
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
@@ -262,11 +277,8 @@ export interface GameModule {
   /** A saved round can be kept while its part is unavailable in this age band. */
   acceptsRound?(age: Age | undefined, options?: Readonly<Record<string, string>>): boolean;
   createShowcase?(): ShowcaseView;
-  startChoice?: {
-    option: string;
-    /** `tick`: the mark of the chosen one. The page gives it: a game never imports the icons of the shell. */
-    Panel: ComponentType<{ option: GameOption; options: Readonly<Record<string, string>>; value: string; onChange(value: string): void; tick: ComponentChildren }>;
-  };
+  /** An optional chooser loaded after the game's start page. */
+  selection?: { options: readonly string[]; ready?: ReadonlySignal<GameSelection | undefined> };
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;

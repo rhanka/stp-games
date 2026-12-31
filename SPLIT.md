@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 405 |
-| STP Games Free Play Licence 1.0 | 2,747 |
+| Apache 2.0 | 415 |
+| STP Games Free Play Licence 1.0 | 2,759 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,811** |
+| **Total** | **3,833** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -39,6 +39,7 @@ applies. No file under `src/games/` is part of the engine.
 | Directory | Files under Apache 2.0 |
 | --- | --- |
 | `.` | `.gitignore` `.nvmrc` `LICENSE` `LICENSE-APACHE` `SPLIT.md` |
+| `debug` | `carousel-fixture.css` `carousel.html` `carousel.spec.ts` `carousel.tsx` `playwright.carousel.config.ts` |
 | `docs` | `CORE_API.md` `ERGONOMICS.md` `GAME_CONTRACT.md` `LEARNING_MODE.md` `LOADING.md` `RATINGS.md` `TIME_LIMITS.md` `VISUAL_QA.md` |
 | `docs` | `VOICE.md` |
 | `docs/design/3d` | `surface.glsl` |
@@ -53,6 +54,7 @@ applies. No file under `src/games/` is part of the engine.
 | `scripts/voice` | `resolve.mjs` |
 | `src/audio` | `guitar-amp.ts` `pitched-samples.ts` `pitched.ts` `recorded-file.ts` `recorded.ts` |
 | `src/bench` | `bench.test.ts` `bench.ts` `engraving.ts` `flat.ts` `View.test.ts` `View.tsx` |
+| `src/carousel` | `Carousel.tsx` `README.md` `carousel.css` `core.test.ts` `core.ts` |
 | `src/cities` | `back.ts` `city.ts` `engine.ts` `house.ts` `letters.ts` `mark.ts` `mason.ts` `path.ts` |
 | `src/cities` | `place.ts` `street.ts` `theme.ts` |
 | `src/core` | `ages.ts` `box.ts` `categories.ts` `contract.ts` `cues.test.ts` `cues.ts` `energy.ts` `english.ts` |
@@ -194,10 +196,10 @@ additions through 0.2.194 alongside the games licence texts.
 | `LICENSE-SOUNDS` | CC BY-NC 4.0 | Licence text. |
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
-| `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
+| `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
 | `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `docs/releases/0.2.194.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
 | `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
-| `src/games/degringolade/Garage.tsx` `src/games/degringolade/garage.css` `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
+| `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
 | `src/games/la-barque-coincee/boat-looks.ts` `src/games/la-barque-coincee/boat-model.ts` `src/games/la-barque-coincee/boats.test.ts` `src/games/la-barque-coincee/boats.ts` `src/games/la-barque-coincee/fleet.ts` `src/games/la-barque-coincee/reference-levels.ts` `src/games/la-barque-coincee/wake.test.ts` `src/games/la-barque-coincee/wake.ts` `src/games/la-barque-coincee/water.ts` | STP Games Free Play Licence 1.0 | Game-specific boats, water and tests. |
 | `src/games/grand-ressort/view3d.test.ts` `src/games/taquin/view3d.test.ts` | STP Games Free Play Licence 1.0 | Game-specific 3D tests. |
 | `public/assets/voice/ecris-et-hop/fr/v1/*.mp3` | unknown | Excluded synthetic recordings. |

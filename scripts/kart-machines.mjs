@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { createServer, preview } from 'vite';
+import { showKartChoice, startKartCarousel } from './kart-choices.mjs';
 
 const out = 'tmp/kart-machines';
 const work = 'tmp/.kart-machines-work';
@@ -63,10 +64,10 @@ async function select(page, values) {
 async function openRace(page, base, kart, pilot, night, elapsed = 6_200) {
   await page.clock.install();
   await page.goto(gameURL(base, night));
-  await page.locator('.kart-options').waitFor();
-  await select(page, { circuit: circuits[kart], pilote: pilot, bolide: kart, tours: '1', vitesse: 'normal', conduite: 'pouce' });
+  await select(page, { tours: '1', vitesse: 'normal', conduite: 'pouce' });
   await page.clock.runFor(450);
   await page.getByRole('button', { name: 'Jouer', exact: true }).click();
+  await startKartCarousel(page, { circuit: circuits[kart], bolide: kart, pilote: pilot });
   await page.locator('.stage.stage-solid canvas').waitFor();
   await page.clock.runFor(elapsed);
   await page.locator('.play .status').filter({ hasText: 'Tour 1 sur 1' }).waitFor({ state: 'attached' });
@@ -110,13 +111,13 @@ async function captureChoices(browser, base) {
         await page.clock.install();
         await page.goto(gameURL(base));
         const play = page.getByRole('button', { name: lang === 'fr' ? 'Jouer' : 'Play', exact: true });
-        await play.waitFor();
-        await page.locator('.kart-stage canvas').waitFor();
+        await play.click();
+        await page.locator('.kart-turntable').waitFor();
         for (const [id] of names) {
-          await select(page, { bolide: id });
+          const panel = await showKartChoice(page, 'vehicle', id);
           await page.clock.runFor(250);
-          const choices = await page.locator('.kart-garage').boundingBox();
-          const button = await play.boundingBox();
+          const choices = await panel.locator('.carousel__stage').boundingBox();
+          const button = await panel.locator('.kart-confirm').boundingBox();
           if (!choices || !button || choices.y + choices.height > button.y || button.y + button.height > viewport.height) {
             throw new Error(`The selector and Play must fit at ${viewport.width}x${viewport.height}`);
           }

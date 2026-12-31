@@ -1,0 +1,262 @@
+.kart-selection {
+  --kart-paper: var(--st-semantic-text-primary);
+  --kart-dim: var(--st-semantic-text-secondary);
+  --kart-room: var(--st-semantic-surface-default);
+  --kart-button: var(--st-semantic-surface-raised);
+  --kart-accent: var(--st-semantic-text-primary);
+  block-size: 100dvh;
+  min-block-size: 460px;
+  margin: auto;
+  max-inline-size: 76rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--kart-paper);
+  background: var(--kart-room);
+  font-family: var(--st-semantic-game-font-label), sans-serif;
+}
+
+.kart-selection-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: .5rem;
+  padding: max(.65rem, env(safe-area-inset-top)) .75rem .25rem;
+}
+
+.kart-selection h1,
+.kart-selection h2,
+.kart-selection p {
+  margin: 0;
+}
+
+.kart-selection h1 {
+  text-align: center;
+  font: 700 clamp(1.3rem, 4.6vw, 2.05rem)/1.12 var(--st-semantic-game-font-label), sans-serif;
+}
+
+.kart-selection h1:focus { outline: none; box-shadow: none; }
+
+.kart-selection button:focus-visible {
+  outline: 2px solid var(--kart-accent);
+  outline-offset: 3px;
+}
+
+.kart-back,
+.kart-change,
+.kart-selection .carousel__controls button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  color: var(--kart-paper);
+  background: var(--kart-button);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 100vmax;
+  font: inherit;
+}
+
+.kart-back,
+.kart-selection .carousel__controls button { font-size: 1.35rem; }
+
+.kart-selection-stage {
+  min-inline-size: 0;
+}
+
+.kart-selection-stage > div,
+.kart-selection .carousel { block-size: 100%; }
+
+.kart-selection .carousel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+.kart-selection .carousel__stage,
+.kart-summary-stage {
+  overflow: hidden;
+  position: relative;
+  background: linear-gradient(#8ecce3, #e4f4ee 48%, #b9a38c 49%, #d8c5aa);
+}
+
+.kart-selection .carousel__track {
+  --carousel-inset: 8%;
+  block-size: 100%;
+  gap: 0;
+}
+
+.kart-selection .carousel__track:focus-visible { outline: 2px solid var(--kart-accent); }
+.kart-selection .carousel__controls { margin-block-start: 0; gap: .65rem; }
+.kart-selection .carousel__dots { gap: .6rem; }
+.kart-selection .carousel__dot[aria-current] { background: var(--kart-accent); border-color: var(--kart-accent); }
+
+.kart-turntable, .kart-map-stage {
+  display: block;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.kart-silhouette {
+  display: block;
+  inline-size: min(68%, 26rem);
+  block-size: 100%;
+  margin-inline: auto;
+}
+
+.kart-map-stage {
+  background: var(--kart-room);
+  overflow: hidden;
+}
+
+.kart-map-slide {
+  --slide-distance: 102%;
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc((var(--slide) - var(--offset)) * var(--slide-distance)));
+  will-change: transform;
+}
+
+.kart-map-slide:dir(rtl) { --slide-distance: -102%; }
+
+.kart-map {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: .9rem;
+  box-shadow: inset 0 0 0 1px #ffffff65;
+}
+
+.kart-map svg { display: block; position: absolute; width: 100%; }
+.kart-landmarks { height: 82%; inset: 0; }
+.kart-route { height: 64%; bottom: 1%; }
+.kart-marker-plane {
+  position: absolute;
+  inset: 35% 0 1%;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.kart-marker-moving {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  transform-origin: 7px 7px;
+  will-change: transform;
+}
+
+.kart-map[data-moving] .kart-marker-plane { visibility: visible; }
+.kart-map[data-moving] .kart-marker-rest { visibility: hidden; }
+
+.kart-selection[data-step="summary"] { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.kart-summary-info {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .55rem;
+  padding: .45rem .75rem;
+}
+.kart-summary-info .kart-map { width: 104px; height: 80px; flex: none; }
+.kart-summary-info .kart-selection-info { padding: 0; text-align: start; }
+
+.kart-selection-info {
+  text-align: center;
+  padding: .55rem .75rem .2rem;
+  min-inline-size: 0;
+}
+
+.kart-selection h2 {
+  color: var(--kart-paper);
+  font: 400 clamp(1.65rem, 6.5vw, 2.9rem)/1.08 var(--st-semantic-game-font-display), Georgia, serif;
+  text-wrap: balance;
+}
+
+.kart-selection p {
+  color: var(--kart-dim);
+  line-height: 1.25;
+  margin-block-start: .23rem;
+}
+
+.kart-selection-info small {
+  display: block;
+  margin-block-start: .25rem;
+  color: var(--kart-dim);
+  font-size: .65rem;
+  line-height: 1.2;
+}
+
+.kart-selection[data-step="race"] .kart-selection-info { min-block-size: 88px; }
+
+.kart-selection-foot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .35rem;
+  padding: .35rem 1rem max(.8rem, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.kart-selection .kart-confirm {
+  min-block-size: 54px;
+  justify-content: center;
+  inline-size: min(100%, 22rem);
+  font-size: clamp(1.2rem, 5vw, 1.55rem);
+  background: linear-gradient(#ffda93, #f5b75f);
+  color: #332113;
+  box-shadow: 0 3px 0 #9a633c, 0 5px 12px #33211335;
+}
+
+.kart-change { padding-inline: 1.25rem; font-weight: 700; }
+
+.kart-end-actions > button { min-block-size: 44px; }
+
+@media (min-width: 520px) and (max-height: 480px) {
+  .kart-selection {
+    min-block-size: 300px;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.56fr) minmax(0, 1fr);
+  }
+
+  .kart-selection-head { grid-column: 1 / -1; padding-block: .2rem; }
+  .kart-selection-stage { grid-area: 2 / 1 / 4 / 2; }
+  .kart-selection .carousel { position: relative; grid-template-rows: minmax(0, 1fr) auto; }
+  .kart-selection .carousel .kart-selection-info {
+    position: absolute;
+    left: 100%;
+    top: 25%;
+    width: 64%;
+    padding-inline: .45rem;
+  }
+  .kart-selection[data-step="summary"] { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .kart-summary-info { grid-area: 2 / 2; flex-wrap: wrap; }
+  .kart-summary-info .kart-selection-info { text-align: center; width: 100%; }
+  .kart-summary-info .kart-map { width: 96px; height: 58px; }
+  .kart-selection h2 { font-size: clamp(1.4rem, 4vw, 2.25rem); }
+  .kart-selection-foot { grid-area: 3 / 2; padding-inline: .35rem .65rem; }
+  .kart-selection[data-step="race"] { grid-template: auto minmax(0, 1fr) auto / 1fr 1fr minmax(144px, 26%); }
+  .kart-selection[data-step="race"] .kart-selection-stage { grid-area: 2 / 1 / 4 / -1; }
+  .kart-selection[data-step="race"] .carousel {
+    grid-template: minmax(0, 1fr) minmax(64px, auto) / 43% 31% 26%;
+  }
+  .kart-selection[data-step="race"] .carousel__stage { grid-column: 1 / -1; }
+  .kart-selection[data-step="race"] .kart-landmarks { height: 130%; inset-block-start: -16%; }
+  .kart-selection[data-step="race"] .kart-map-sun { ry: 20px; }
+  .kart-selection[data-step="race"] .kart-route { height: 93%; width: 65%; inset-inline-end: 2%; }
+  .kart-selection[data-step="race"] .kart-marker-plane { inset: 6% auto 1%; inset-inline-end: 2%; width: 65%; }
+  .kart-selection[data-step="race"] .carousel .kart-selection-info {
+    position: static;
+    inline-size: auto;
+    min-block-size: 0;
+    align-self: center;
+    padding-block: .15rem;
+  }
+  .kart-selection[data-step="race"] .carousel__controls { gap: .35rem; }
+  .kart-selection[data-step="race"] .carousel__dots { gap: .2rem; }
+  .kart-selection[data-step="race"] .kart-selection-foot { grid-column: 3; }
+  .kart-selection[data-step="race"] .kart-confirm { font-size: clamp(1rem, 3.4vw, 1.25rem); padding-inline: .35rem; }
+  .end:has(.kart-end-actions) .end-head {
+    padding-block: .55rem 1.1rem;
+    background: linear-gradient(var(--st-semantic-game-room-veil) 75%, transparent);
+  }
+  .end:has(.kart-end-actions) .end-foot { padding-block: 1rem .45rem; gap: .35rem; }
+  .kart-end-actions { gap: .15rem .5rem; }
+  .kart-end-actions > button { padding-inline: .55rem; }
+}
