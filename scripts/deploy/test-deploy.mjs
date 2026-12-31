@@ -264,6 +264,29 @@ test('both environments must restrict deployments to the main branch and product
 
 const fileEntry = (path, content) => ({ path, size: Buffer.byteLength(content), sha256: sha256(content) });
 
+test('activation waits for the status to switch before checking bytes', async () => {
+  const former = 'a'.repeat(64), digest = 'b'.repeat(64), waits = [];
+  let reads = 0;
+  await publication.waitForActivation(productionUrl, digest, former, {
+    read: async (_base, path) => {
+      assert.equal(path, '.release.json');
+      if (++reads === 1) throw new TypeError('fetch failed');
+      return Buffer.from(JSON.stringify({ digest: reads === 2 ? former : digest }));
+    },
+    wait: async (ms) => waits.push(ms),
+  });
+  assert.equal(reads, 3);
+  assert.deepEqual(waits, [500, 2000]);
+  reads = 0;
+  await assert.rejects(publication.waitForActivation(productionUrl, digest, former, {
+    read: async () => {
+      reads++;
+      throw new releases.PublicHttpError('/.release.json', 404);
+    },
+  }), /activation GET \/\.release\.json: HTTP 404/);
+  assert.equal(reads, 1);
+});
+
 test('final read-back retries a network fault twice and stops immediately on different bytes', async () => {
   const expected = { version: '0.2.183', files: [fileEntry('index.html', 'new')] };
   const delays = [];

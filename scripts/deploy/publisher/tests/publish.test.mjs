@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { CONTENT_TYPES, loadSites, parseTarGzip, publishApp, validateSites } from '../scripts/publish.mjs';
+import { CONTENT_TYPES, loadSites, parseTarGzip, publishApp, retryRequest, validateSites } from '../scripts/publish.mjs';
 import { repositories, releaseWorkflow, workflowIdentities } from '../scripts/repository.mjs';
 import { look } from '../release-check/check.mjs';
 import { policy, world } from './fake-signing.mjs';
@@ -688,6 +688,167 @@ test('read-back mismatch identifies the file without echoing public response byt
     assert.doesNotMatch(error.message, /tampered/);
     return true;
   });
+});
+
+test('publication recovers from cuts across S3, public reads and CI read-back', async (t) => {
+  const { fx, opts } = await gamesCi(t);
+  const root = '/bucket/' + opts.app;
+  const pointer = root + '/release.txt', lock = root + '/publish.lock.json';
+  const receipt = root + '/releases/' + opts.digest + '/receipt.json';
+  const live = root + '/live/assets/app-aaa.js';
+  const faults = new Set(['LIST', 'locked GET', 'pointer GET', 'live PUT', 'pointer PUT',
+    'public 503', 'public body', 'receipt PUT', 'CI GET']);
+  const events = [], delays = [];
+  const bodies = new Map();
+  let lockedReads = 0;
+  const serve = opts.fetchFn;
+  opts.fetchFn = async (url, init) => {
+    const { pathname, searchParams } = new URL(url);
+    const method = init.method ?? 'GET';
+    const held = keyBody(fx, lock.slice('/bucket/'.length));
+    const locked = Boolean(held && JSON.parse(held).token);
+    events.push(method + ' ' + pathname);
+    if (searchParams.has('list-type') && faults.delete('LIST')) return new Response(null, { status: 429 });
+    if (locked && pathname === lock && method === 'GET' && ++lockedReads === 2 && faults.delete('locked GET'))
+      throw new TypeError('fetch failed');
+    if (locked && pathname === pointer && method === 'GET' && faults.delete('pointer GET')) throw new TypeError('fetch failed');
+    if (method === 'PUT' && [live, pointer, receipt].includes(pathname)) {
+      const prior = bodies.get(pathname);
+      if (prior) assert.deepEqual(init.body, prior);
+      else bodies.set(pathname, Buffer.from(init.body));
+      const fault = pathname === live ? 'live PUT' : pathname === pointer ? 'pointer PUT' : 'receipt PUT';
+      if (faults.delete(fault)) {
+        // The server processed the exact bytes, but the client never got the answer.
+        const response = await serve(url, init);
+        await response.arrayBuffer();
+        throw new TypeError('fetch failed');
+      }
+    }
+    if (method === 'GET' && !init.headers.authorization && pathname === live) {
+      if (faults.delete('public 503')) return new Response(SECRET, { status: 503 });
+      if (faults.delete('public body')) {
+        return new Response(new ReadableStream({
+          start: (stream) => stream.error(new TypeError('terminated')),
+        }));
+      }
+    }
+    return serve(url, init);
+  };
+  opts.wait = async (ms) => delays.push(ms);
+  opts.readBack = async () => { if (faults.delete('CI GET')) throw new TypeError('fetch failed'); };
+  assert.equal((await publishApp(opts)).ok, true);
+  assert.deepEqual([...faults], []);
+  assert.deepEqual(delays, [500, 500, 500, 500, 500, 500, 1500, 500, 500]);
+  for (const path of [live, pointer, receipt]) {
+    const writes = events.flatMap((event, i) => event === 'PUT ' + path ? [i] : []);
+    assert.equal(writes.length, 2);
+    assert.ok(events.slice(writes[0] + 1, writes[1]).includes('GET ' + lock));
+  }
+});
+
+test('an ambiguous lock acquisition does not replay the ownership change', async (t) => {
+  const { fx, opts } = await gamesCi(t);
+  const lock = opts.app + '/publish.lock.json';
+  const serve = opts.fetchFn;
+  await assert.rejects(publishApp({
+    ...opts, keepLockOnFailure: true,
+    fetchFn: async (url, init) => {
+      const response = await serve(url, init);
+      if (init.method === 'PUT' && new URL(url).pathname === '/bucket/' + lock) {
+        await response.arrayBuffer();
+        throw new TypeError('fetch failed');
+      }
+      return response;
+    },
+    wait: async () => {},
+  }), { message: `S3 PUT ${lock}: network request failed` });
+  assert.deepEqual(fx.puts.map(({ key }) => key), [lock]);
+  assert.ok(JSON.parse(keyBody(fx, lock)).token);
+});
+
+test('ownership loss or expiry during a live PUT wait prevents any further live write', async (t) => {
+  for (const expired of [false, true]) {
+    const { fx, opts } = await gamesCi(t);
+    const lock = opts.app + '/publish.lock.json';
+    let time = Date.parse('2026-12-31T12:00:00Z');
+    const serve = opts.fetchFn;
+    let failedPuts = 0;
+    opts.fetchFn = (url, init) => {
+      if (init.method === 'PUT' && new URL(url).pathname.includes('/live/')) {
+        failedPuts++;
+        return new Response(null, { status: 503 });
+      }
+      return serve(url, init);
+    };
+    await assert.rejects(publishApp({
+      ...opts, keepLockOnFailure: true, now: () => new Date(time),
+      wait: async () => {
+        if (expired) time += 600_000;
+        else fx.objects.set(lock, { body: Buffer.from('{"token":"competitor"}'), headers: {} });
+      },
+    }), expired ? /lock expired.*publish\.lock\.json/ : /concurrent publication.*publish\.lock\.json/);
+    assert.equal(failedPuts, 1);
+    assert.equal(keyBody(fx, opts.app + '/release.txt'), undefined);
+    assert.ok(JSON.parse(keyBody(fx, lock)).token);
+  }
+});
+
+test('request retries are time-bounded and report only the operation, path and failure class', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    const timeout = new AbortController();
+    setTimeout(() => timeout.abort(), ms);
+    return timeout.signal;
+  });
+  const start = Date.now(), starts = [];
+  const sensitive = SECRET + ' https://bucket.invalid/live/file?X-Amz-Signature=opaque Authorization: fake';
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const done = assert.rejects(retryRequest('S3 GET', 'live/file', (signal) => {
+    starts.push(Date.now() - start);
+    return new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(new Error(sensitive)), { once: true });
+    });
+  }, { wait }), { message: 'S3 GET live/file: request timed out' });
+  await Promise.resolve();
+  for (const ms of [20_000, 500, 20_000, 1500, 20_000]) {
+    t.mock.timers.tick(ms);
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+  await done;
+  assert.deepEqual(starts, [0, 20_500, 42_000]);
+  assert.equal(Date.now() - start, 62_000);
+
+  for (const status of [400, 401, 403, 404, 408, 425]) {
+    let calls = 0;
+    await assert.rejects(retryRequest('S3 PUT', 'live/file', () => {
+      calls++;
+      throw Object.assign(new Error(sensitive), { status });
+    }), { message: `S3 PUT live/file: HTTP ${status}` });
+    assert.equal(calls, 1);
+  }
+});
+
+test('a lasting public cut reports the failed GET and leaves the switched pointer and lock in place', async (t) => {
+  const { fx, opts } = await gamesCi(t);
+  const serve = opts.fetchFn;
+  const failures = [];
+  await assert.rejects(publishApp({
+    ...opts, keepLockOnFailure: true,
+    fetchFn: (url, init) => {
+      if (!init.method && new URL(url).pathname.endsWith('/live/assets/app-aaa.js')) {
+        failures.push(url);
+        throw new TypeError('fetch failed', { cause: Object.assign(new Error(SECRET), { code: 'ECONNRESET' }) });
+      }
+      return serve(url, init);
+    },
+    wait: async () => {},
+  }), { message: 'read-back GET assets/app-aaa.js: network request failed' });
+  assert.equal(failures.length, 3);
+  assert.equal(keyBody(fx, opts.app + '/release.txt'), opts.digest + '\n');
+  assert.equal(keyBody(fx, opts.app + '/live/assets/app-aaa.js'), 'asset-v1');
+  assert.equal(keyBody(fx, opts.app + '/releases/' + opts.digest + '/receipt.json'), undefined);
+  assert.ok(JSON.parse(keyBody(fx, opts.app + '/publish.lock.json')).token);
 });
 
 test('CLI wiring with fake cosign executable; secrets absent from output and argv', async (t) => {
