@@ -12,7 +12,7 @@ import table from '../tables/jungle-book';
 import type { Place, Point } from '../tables/types';
 import {
   BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
-  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, wantedCue, wolfCheer, WOLVES,
+  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, wantedCue, WOLF_PLACES, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EARTH, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LOTUS, MONKEY_FUR, MOSS, NIGHT, STONE, STRIPE, TEAK, TIGER_FUR,
@@ -38,10 +38,9 @@ const sample2d = (path: readonly Point[]): Place[] => curve(path, 0.36).map(([x,
 const KAA_CLIMB = sample2d((table.parts.kaaL.path as readonly Point[]).slice(0, 4));
 const KAA_LEFT = sample2d((table.parts.kaaL.path as readonly Point[]).slice(3));
 const KAA_RIGHT = sample2d((table.parts.kaaR.path as readonly Point[]).slice(3));
-const WOLF_SPOTS = WOLVES.map((id) => {
-  const [a, b] = table.parts[id].p;
-  return { id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 };
-});
+const KAA_LEFT_2D: Place = [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]];
+const KAA_RIGHT_2D: Place = [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[2]];
+const POT_CUE_2D: Place = [POT[0] + 0.55, POT[1]];
 const LOTUS_SPOTS = LOTUSES.map((id) => ({ id, x: table.parts[id].at[0], z: table.parts[id].at[1] }));
 
 /** Made once when a round opens. */
@@ -97,9 +96,9 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
       }
       // Council Rock wolves: bow down when hit while their amber eyes stay lit; lift heads when told.
       const cheer = wolfCheer(view);
-      for (let i = 0; i < WOLF_SPOTS.length; i++) {
-        const { id, x, z } = WOLF_SPOTS[i];
-        const up = view.on(id);
+      for (let i = 0; i < WOLVES.length; i++) {
+        const [x, z] = WOLF_PLACES[i];
+        const up = view.on(WOLVES[i]);
         const shift = up ? -0.06 * cheer : 0.14;
         b.disc(x, z - shift, up ? 0.24 : 0.18, WOLF_FURS[i]);
         for (const s of BOTH) b.disc(x + s * 0.07, z - shift + 0.08, 0.04, AMBER);
@@ -139,11 +138,13 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
           b.disc(tx, tz, 0.28, b.withAlpha(CREAM, 0.38));
         }
       }
-      // Step 4: Shere Khan crouching behind his target line, stepping back 0.5 per hit at every pace.
+      // Step 4: flame barrier seated directly on the tiger plate, with Shere Khan crouching close behind it.
       if (view.on('tiger') && view.told < 0) {
         const emerge = tigerEmerge(view);
         const back = tigerStepBack(view);
         const growl = 0.1 * left(view.age('tiger'), 0.3) * Math.sin(view.age('tiger') * 34);
+        b.line(-0.4, 8.1, 0.9, 8.45, 0.28, BAMBOO);
+        b.line(-0.32, 8.12, 0.82, 8.43, 0.14, EMBER);
         const tx = TIGER[0] + TIGER_BACK[0] * (0.58 + back);
         const tz = TIGER[1] + TIGER_BACK[1] * (0.58 + back);
         const brush = move(b, tx, tz, emerge, emerge, 0.26 + growl);
@@ -182,16 +183,19 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.disc(ex, ez, 0.04, NIGHT);
       }
     },
-    // Bold wanted-target beacon (step 2 lairs / Kaa live exit, step 3 ordered pot / torches) and Shere Khan leaping away when told.
+    // Bold wanted-target beacon across all four steps (current wolf, lairs/Kaa live exit, pot/torches, tiger plate) and Shere Khan leaping away when told.
     roofs(b, view) {
       const cue = wantedCue(view);
       if (cue) {
-        const [gx, gz] = cue === 'lairs' ? LAIRS
-          : cue === 'kaaL' ? [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]] as const
-          : cue === 'kaaR' ? [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[2]] as const
-          : cue === 'pot' ? [POT[0] + 0.55, POT[1]] as const
-          : TORCH_PLACES[TORCHES.indexOf(cue)];
-        const big = cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR';
+        const wi = WOLVES.indexOf(cue as (typeof WOLVES)[number]);
+        const [gx, gz] = wi >= 0 ? WOLF_PLACES[wi]
+          : cue === 'lairs' ? LAIRS
+          : cue === 'kaaL' ? KAA_LEFT_2D
+          : cue === 'kaaR' ? KAA_RIGHT_2D
+          : cue === 'pot' ? POT_CUE_2D
+          : cue === 'tiger' ? TIGER
+          : TORCH_PLACES[TORCHES.indexOf(cue as (typeof TORCHES)[number])];
+        const big = wi >= 0 || cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR' || cue === 'tiger';
         const pulse = view.time > 0 ? (big ? 1 + 0.1 * Math.sin(view.time * 5.5) : 0.94 + 0.08 * Math.sin(view.time * 3.5)) : 1;
         const ring = (big ? 0.92 : 0.68) * pulse;
         b.disc(gx, gz, ring, b.withAlpha(AMBER, big ? 0.36 : 0.24));

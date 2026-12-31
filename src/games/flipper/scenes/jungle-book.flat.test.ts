@@ -10,7 +10,7 @@ import { flatView, solidView } from '../testing/parts';
 import { placed } from '../testing/space';
 import { tell } from '../testing/story';
 import type { View2D } from '../view2d';
-import { TORCH_PLACES } from './jungle-book.journey';
+import { TIGER, TORCH_PLACES, WOLF_PLACES } from './jungle-book.journey';
 import { jungleBookFlat } from './jungle-book.flat';
 import { AMBER, BAMBOO, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, TIGER_FUR } from './jungle-book.paint';
 
@@ -87,9 +87,9 @@ it('draws Kaaâ€™s ramp along WAY_IN only, twin wires from the fork and turning h
   expect(leapCalls.some(({ kind, color }) => kind === 'poly' && same(color, TIGER_FUR))).toBe(true);
 });
 
-it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€™s live exit (left or right, upright and wide)', () => {
+it('draws large wanted-target beacons inside the 2D viewport for wolves, lairs, Kaaâ€™s live exit and the tiger plate (upright and wide)', () => {
   const look = jungleBookFlat(FLAT_TOOLS);
-  const measure = (wanted: 'lairs' | 'kaaL', kaaLeftOn: boolean, wide: boolean) => {
+  const measure = (step: number, wanted: string, kaaLeftOn: boolean, wide: boolean) => {
     const discs: { x: number; y: number; r: number; color: Color }[] = [];
     const polys: { color: Color }[] = [];
     const brush: Brush = {
@@ -99,14 +99,22 @@ it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€
       mix: (from) => from,
       withAlpha: (color) => color,
     };
-    look.roofs!(brush, moment({ step: 1, wide, on: (id) => (id === 'kaaL' ? kaaLeftOn : !kaaLeftOn), left: (id) => (id === wanted ? 1 : 0) }));
+    look.roofs!(brush, moment({ step, wide, on: (id) => (id === 'kaaL' ? kaaLeftOn : !kaaLeftOn), left: (id) => (id === wanted ? 1 : 0) }));
     return { discs, polys };
   };
   for (const wide of [false, true]) {
-    const lairsCue = measure('lairs', true, wide);
-    const kaaLeftCue = measure('kaaL', true, wide);
-    const kaaRightCue = measure('kaaL', false, wide);
-    for (const [label, cue] of [['lairs', lairsCue], ['kaaL', kaaLeftCue], ['kaaR', kaaRightCue]] as const) {
+    const wolfCue = measure(0, 'wolf2', true, wide);
+    const lairsCue = measure(1, 'lairs', true, wide);
+    const kaaLeftCue = measure(1, 'kaaL', true, wide);
+    const kaaRightCue = measure(1, 'kaaL', false, wide);
+    const tigerCue = measure(3, 'tiger', true, wide);
+    for (const [label, cue, expected] of [
+      ['wolf2', wolfCue, WOLF_PLACES[1]],
+      ['lairs', lairsCue, null],
+      ['kaaL', kaaLeftCue, null],
+      ['kaaR', kaaRightCue, null],
+      ['tiger', tigerCue, TIGER],
+    ] as const) {
       const ring = cue.discs.find(({ color }) => same(color, AMBER));
       expect(ring, `${label} wide=${wide}`).toBeDefined();
       expect(ring!.x - ring!.r, label).toBeGreaterThan(0);
@@ -115,6 +123,10 @@ it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€
       expect(ring!.y + ring!.r, label).toBeLessThan(size.height);
       expect(ring!.r * 2, label).toBeGreaterThan(40);
       expect(cue.polys.filter(({ color }) => same(color, AMBER))).toHaveLength(2);
+      if (expected) {
+        expect(ring!.x).toBeCloseTo(ORIGIN.x + UNIT * expected[0], 1);
+        expect(ring!.y).toBeCloseTo(ORIGIN.y + UNIT * expected[1], 1);
+      }
     }
     expect(kaaLeftCue.discs[0].x).toBeLessThan(lairsCue.discs[0].x - 100);
     expect(kaaRightCue.discs[0].x).toBeGreaterThan(kaaLeftCue.discs[0].x + 60);

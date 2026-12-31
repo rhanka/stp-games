@@ -22,6 +22,10 @@ export const KAA_HEAD: readonly [number, number, number] = [-2.35, 1.62, 1.42];
 export const KAA_LEFT_CUE: readonly [number, number, number] = [-3.65, 2.15, 2.05];
 export const KAA_RIGHT_CUE: readonly [number, number, number] = [-0.2, 2.05, 1.35];
 export const WOLVES = ['wolf1', 'wolf2', 'wolf3'] as const;
+export const WOLF_PLACES: readonly Place[] = WOLVES.map((id) => {
+  const [a, b] = table.parts[id].p;
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+});
 export const LOTUSES = ['lotus1', 'lotus2', 'lotus3'] as const;
 export const TORCHES = ['torch1', 'torch2', 'torch3'] as const;
 export const TORCH_PLACES: readonly Place[] = [[-1.9, 10.4], [0.35, 9.2], [2, 9.6]];
@@ -58,10 +62,14 @@ export function kaaAim(view: Jungle): number {
 /** Whether a ball is currently sliding along Kaa (`1` left, `2` right, `0` neither). */
 export const kaaRiding = (view: Jungle) => (view.riding('kaaL') ? 1 : view.riding('kaaR') ? 2 : 0);
 
-/** Active ordered goal needing a visible beacon in step 2 (`lairs`, then Kaa's live exit) or step 3 (`pot`, then `torch1..3`). */
-export type WantedCue = 'lairs' | 'kaaL' | 'kaaR' | 'pot' | 'torch1' | 'torch2' | 'torch3' | null;
+/** Active goal needing a visible beacon across all four steps: current wolf, lairs/Kaa live exit, pot/torches, and the tiger plate. */
+export type WantedCue = 'wolf1' | 'wolf2' | 'wolf3' | 'lairs' | 'kaaL' | 'kaaR' | 'pot' | 'torch1' | 'torch2' | 'torch3' | 'tiger' | null;
 export function wantedCue(view: Jungle): WantedCue {
   if (view.told >= 0) return null;
+  if (view.step === 0) {
+    for (let i = 0; i < WOLVES.length; i++) if (view.left(WOLVES[i]) > 0) return WOLVES[i];
+    return null;
+  }
   if (view.step === 1) {
     if (view.left('lairs') > 0) return 'lairs';
     if (view.left('kaaL') > 0) return kaaExit(view);
@@ -70,7 +78,9 @@ export function wantedCue(view: Jungle): WantedCue {
   if (view.step === 2) {
     if (view.left('pot') > 0) return 'pot';
     for (let i = 0; i < TORCHES.length; i++) if (view.left(TORCHES[i]) > 0) return TORCHES[i];
+    return null;
   }
+  if (view.step === 3 && view.left('tiger') > 0) return 'tiger';
   return null;
 }
 
@@ -115,8 +125,8 @@ export function tigerHits(view: Jungle): number {
   return Math.max(0, tigerTotal(view.pace) - view.left('tiger'));
 }
 
-/** Distance (in table units) Shere Khan has stepped back: 0.5 per hit. */
-export const tigerStepBack = (view: Jungle) => 0.5 * tigerHits(view);
+/** Distance (in table units) Shere Khan has stepped back: bounded to 0.5 total so he never walks far from his plate at any pace. */
+export const tigerStepBack = (view: Jungle) => (0.5 * tigerHits(view)) / tigerTotal(view.pace);
 
 /** Emergence of Shere Khan from the parted leaves when step 3 completes (0 to 1 in 500 ms). */
 export const tigerEmerge = (view: Jungle) => (

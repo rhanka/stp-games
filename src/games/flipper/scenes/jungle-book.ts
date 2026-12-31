@@ -16,7 +16,7 @@ import { arch, hour, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import {
   BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
-  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, wolfCheer, WOLVES,
+  tigerEmerge, tigerHits, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LEAF_BRIGHT, leafShape, LOTUS, lotusMark, MONKEY_FUR,
@@ -457,19 +457,22 @@ export function jungleBook(world: World): Scenery {
       if (exit === 'kaaL') r.halo(KAA_LEFT_CUE[0], 1.65, KAA_LEFT_CUE[2], 1.35, AMBER_HALO, true);
       else r.halo(KAA_RIGHT_CUE[0], 1.82, KAA_RIGHT_CUE[2], 1.35, AMBER_HALO, true);
 
-      // 2. Bold wanted-target beacon in step 2 (lairs well, then Kaa's live exit) & step 3 (ordered pot/torches), legible on 26° wide low screens.
+      // 2. Bold wanted-target beacon across all four steps (current wolf, lairs/Kaa live exit, pot/torches, tiger plate), legible on 26° wide low screens.
       const cue = wantedCue(view);
       if (cue) {
         const bob = time > 0 ? 0.08 * Math.sin(time * 4.5) : 0;
-        const [bx, by, bz] = cue === 'lairs' ? [LAIRS[0], 1.75, LAIRS[1]]
+        const wi = WOLVES.indexOf(cue as (typeof WOLVES)[number]);
+        const [bx, by, bz] = wi >= 0 ? [WOLF_PLACES[wi][0], 1.12, WOLF_PLACES[wi][1]]
+          : cue === 'lairs' ? [LAIRS[0], 1.75, LAIRS[1]]
           : cue === 'kaaL' ? [KAA_LEFT_CUE[0], KAA_LEFT_CUE[1] + 0.45, KAA_LEFT_CUE[2]]
           : cue === 'kaaR' ? [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[1] + 0.45, KAA_RIGHT_CUE[2]]
           : cue === 'pot' ? [POT[0] + 0.45, 1.55, POT[1]]
+          : cue === 'tiger' ? [TIGER[0], 1.2, TIGER[1]]
           : (() => {
-            const idx = TORCHES.indexOf(cue);
+            const idx = TORCHES.indexOf(cue as (typeof TORCHES)[number]);
             return [TORCH_PLACES[idx][0], 1.15, TORCH_PLACES[idx][1]] as const;
           })();
-        const boost = cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR';
+        const boost = wi >= 0 || cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR' || cue === 'tiger';
         stand(r, show.beacon, bx, by + bob, bz, 0, 0, 0, boost ? 1.0 : 0.72);
         AMBER_HALO[3] = boost ? 0.64 : 0.46;
         r.halo(bx, by + 0.45 + bob, bz, boost ? 2.2 : 1.45, AMBER_HALO);
@@ -553,10 +556,16 @@ export function jungleBook(world: World): Scenery {
       const swat = left(view.age('bear'), 0.4);
       stand(r, show.baloo, BEAR[0] - 0.16 * arch(swat), 0.14, BEAR[1], -0.72, 0.22 * arch(swat), 0, 0.86);
 
-      // 9. Step 4: Shere Khan emerges in 500 ms, steps back 0.5 per hit (right at every pace!), and leaps over the far wall in 700 ms when told.
+      // 9. Step 4: Shere Khan emerges in 500 ms, steps back while staying close behind his fixed flame-barrier plate, and leaps over the far wall in 700 ms when told.
       const up = view.up('tiger');
       if (up > 0 || view.told >= 0) {
-        if (up > 0) stand(r, show.tigerBarrier, TIGER[0], 0.01 - 0.35 * (1 - up), TIGER[1], tigerAngle, 0, 0, 1, 0.35 * flare);
+        if (up > 0) {
+          stand(r, show.tigerBarrier, TIGER[0], 0.01 - 0.35 * (1 - up), TIGER[1], tigerAngle, 0, 0, 1, 0.35 * flare);
+          if (view.told < 0) {
+            FIRE_HALO[3] = (0.42 + 0.3 * flare) * up;
+            r.halo(TIGER[0], 0.32, TIGER[1], 1.15 + 0.35 * flare, FIRE_HALO, true);
+          }
+        }
         const emerge = tigerEmerge(view);
         const back = tigerStepBack(view);
         const leap = tigerLeap(view);
@@ -610,7 +619,7 @@ export function jungleBook(world: World): Scenery {
       const kaa = view.on('kaaL') ? 1 : 0;
       const wolvesMask = WOLVES.reduce((mask, id, i) => mask | (+view.on(id) << i), 0);
       const torchesMask = TORCHES.reduce((mask, _id, i) => mask | (+torchLit(view, i) << i), 0);
-      const hits = Math.min(4, Math.round(tigerStepBack(view) * 2));
+      const hits = Math.min(4, tigerHits(view));
       return kaa + 2 * wolvesMask + 16 * torchesMask + 128 * view.step + 512 * hits + (view.told > 0.75 ? 4096 : 0) + (view.riding('toss') ? 8192 : 0);
     },
   };

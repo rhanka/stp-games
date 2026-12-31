@@ -12,7 +12,7 @@ import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import {
   type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
-  tigerStepBack, TORCH_PLACES, torchFlare, torchLight, torchLit, wantedCue, wolfCheer,
+  tigerStepBack, TORCH_PLACES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES, wolfCheer,
 } from './jungle-book.journey';
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
@@ -205,48 +205,55 @@ describe('Kaa turning his head and alternating exits', () => {
     expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaR', left: (id) => (id === 'kaaL' ? 1 : 0), age: (id) => (id === 'kaaL' ? 0.1 : 1e9) }))).toBe('kaaR');
   });
 
-  it('lights the wanted target beacon in step 2 (lairs, then Kaa’s live exit), legible upright and on a wide low 3D screen', () => {
-    expect(wantedCue(jungle({ step: 0, left: () => 1 }))).toBeNull();
+  it('lights the wanted target beacon across all four steps (current wolf, lairs/Kaa live exit, pot/torches, tiger plate), legible upright and wide', () => {
+    expect(wantedCue(jungle({ step: 0, left: (id) => (id === 'wolf1' || id === 'wolf2' || id === 'wolf3' ? 1 : 0) }))).toBe('wolf1');
+    expect(wantedCue(jungle({ step: 0, left: (id) => (id === 'wolf2' || id === 'wolf3' ? 1 : 0) }))).toBe('wolf2');
+    expect(wantedCue(jungle({ step: 0, left: (id) => (id === 'wolf3' ? 1 : 0) }))).toBe('wolf3');
     expect(wantedCue(jungle({ step: 1, left: (id) => (id === 'lairs' || id === 'kaaL' ? 1 : 0) }))).toBe('lairs');
     expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaL', left: (id) => (id === 'kaaL' ? 1 : 0) }))).toBe('kaaL');
     expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaR', left: (id) => (id === 'kaaL' ? 1 : 0) }))).toBe('kaaR');
     expect(wantedCue(jungle({ step: 2, left: (id) => (id === 'pot' || id === 'torch1' ? 1 : 0) }))).toBe('pot');
     expect(wantedCue(jungle({ step: 2, left: (id) => (id === 'torch2' || id === 'torch3' ? 1 : 0) }))).toBe('torch2');
+    expect(wantedCue(jungle({ step: 3, left: (id) => (id === 'tiger' ? 2 : 0) }))).toBe('tiger');
+    expect(wantedCue(jungle({ step: 3, left: () => 0 }))).toBeNull();
     expect(wantedCue(jungle({ step: 1, told: 0.1, left: () => 1 }))).toBeNull();
 
     const { round, sim, view, step } = open();
-    round.step = 1;
-    round.left = [{ id: 'lairs', count: 1 }, { id: 'kaaL', count: 1 }];
     step(5);
 
     const upright = new RecordingRenderer3D({ width: 360, height: 592 });
     const wide = new RecordingRenderer3D({ width: 1280, height: 800 });
     Object.assign(wide.free, { x: 0, y: 0, width: 1280, height: 800, clear: true });
 
-    for (const [label, recorder] of [['upright', upright], ['wide', wide]] as const) {
-      for (const [remaining, kaaLeftOn, target] of [
-        [[1, 1], true, [LAIRS[0], LAIRS[1]]],
-        [[0, 1], true, [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]]],
-        [[0, 1], false, [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[2]]],
-      ] as const) {
-        round.left[0].count = remaining[0];
-        round.left[1].count = remaining[1];
-        sim.set('kaaL', kaaLeftOn);
-        sim.set('kaaR', !kaaLeftOn);
+    const cases: readonly { label: string; step: number; left: { id: string; count: number }[]; kaaLeft: boolean; target: readonly [number, number]; scale: number }[] = [
+      { label: 'wolf1', step: 0, left: [{ id: 'wolf1', count: 1 }, { id: 'wolf2', count: 1 }, { id: 'wolf3', count: 1 }], kaaLeft: true, target: WOLF_PLACES[0], scale: 1 },
+      { label: 'wolf2', step: 0, left: [{ id: 'wolf1', count: 0 }, { id: 'wolf2', count: 1 }, { id: 'wolf3', count: 1 }], kaaLeft: true, target: WOLF_PLACES[1], scale: 1 },
+      { label: 'lairs', step: 1, left: [{ id: 'lairs', count: 1 }, { id: 'kaaL', count: 1 }], kaaLeft: true, target: LAIRS, scale: 1 },
+      { label: 'kaaL', step: 1, left: [{ id: 'lairs', count: 0 }, { id: 'kaaL', count: 1 }], kaaLeft: true, target: [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]], scale: 1 },
+      { label: 'kaaR', step: 1, left: [{ id: 'lairs', count: 0 }, { id: 'kaaL', count: 1 }], kaaLeft: false, target: [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[2]], scale: 1 },
+      { label: 'tiger', step: 3, left: [{ id: 'tiger', count: 3 }], kaaLeft: true, target: TIGER, scale: 1 },
+    ];
+    for (const [screen, recorder] of [['upright', upright], ['wide', wide]] as const) {
+      for (const c of cases) {
+        round.step = c.step;
+        round.left = c.left.map((g) => ({ ...g }));
+        sim.set('kaaL', c.kaaLeft);
+        sim.set('kaaR', !c.kaaLeft);
+        sim.set('tiger', c.step === 3);
         const shown = placed(view, recorder);
-        expect(shown.beacon, `${label} ${remaining} left=${kaaLeftOn}`).toHaveLength(1);
+        expect(shown.beacon, `${screen} ${c.label}`).toHaveLength(1);
         const [bx, by, bz] = [shown.beacon[0][3], shown.beacon[0][7], shown.beacon[0][11]];
-        expect(bx).toBeCloseTo(target[0], 2);
-        expect(bz).toBeCloseTo(target[1], 2);
+        expect(bx).toBeCloseTo(c.target[0], 2);
+        expect(bz).toBeCloseTo(c.target[1], 2);
         const [leftPt, rightPt, bottomPt, topPt]: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]];
-        expect(view.at(bx - 0.84, by + 0.78, bz, leftPt)).toBe(true);
-        expect(view.at(bx + 0.84, by + 0.78, bz, rightPt)).toBe(true);
+        expect(view.at(bx - 0.84 * c.scale, by + 0.78 * c.scale, bz, leftPt)).toBe(true);
+        expect(view.at(bx + 0.84 * c.scale, by + 0.78 * c.scale, bz, rightPt)).toBe(true);
         expect(view.at(bx, by, bz, bottomPt)).toBe(true);
-        expect(view.at(bx, by + 1.38, bz, topPt)).toBe(true);
-        expect(rightPt[0] - leftPt[0], `${label} width`).toBeGreaterThan(20);
-        expect(bottomPt[1] - topPt[1], `${label} height`).toBeGreaterThan(20);
-        expect(topPt[1]).toBeGreaterThanOrEqual(0);
-        expect(bottomPt[1]).toBeLessThanOrEqual(592);
+        expect(view.at(bx, by + 1.38 * c.scale, bz, topPt)).toBe(true);
+        expect(rightPt[0] - leftPt[0], `${screen} ${c.label} width`).toBeGreaterThan(20);
+        expect(bottomPt[1] - topPt[1], `${screen} ${c.label} height`).toBeGreaterThan(20);
+        expect(topPt[1], `${screen} ${c.label} top`).toBeGreaterThanOrEqual(0);
+        expect(bottomPt[1], `${screen} ${c.label} bottom`).toBeLessThanOrEqual(592);
       }
     }
   });
@@ -295,7 +302,7 @@ it('swings the four monkeys in turn along the 4.2 s toss, closes lotus petals on
   });
 });
 
-it('brings Shere Khan out at step 4, steps him back 0.5 per hit at every pace (calm, classic, quick), and leaps him away when told', () => {
+it('brings Shere Khan out at step 4, steps him back while staying close behind his plate at every pace, and leaps him away when told', () => {
   const { round, sim, view, go, step, tellIt } = open();
   const scene = openScene();
   for (const to of [0, 1, 2]) {
@@ -312,26 +319,37 @@ it('brings Shere Khan out at step 4, steps him back 0.5 per hit at every pace (c
   expect(tigerEmerge(jungle({ step: 3, since: 0.25 }))).toBeCloseTo(0.5, 4);
   expect(tigerEmerge(jungle({ step: 3, since: 0.6 }))).toBe(1);
 
-  // Exact hit & step-back counts at all three paces: calm (2), classic (3), quick (4).
+  // Exact hit counts and bounded step-back at all three paces: calm (2), classic (3), quick (4).
   expect([2, 1, 0].map((rem) => tigerHits(jungle({ pace: LEVELS.calm.pace, step: 3, left: () => rem })))).toEqual([0, 1, 2]);
   expect([3, 2, 1, 0].map((rem) => tigerHits(jungle({ pace: LEVELS.classic.pace, step: 3, left: () => rem })))).toEqual([0, 1, 2, 3]);
   expect([4, 3, 2, 1, 0].map((rem) => tigerHits(jungle({ pace: LEVELS.quick.pace, step: 3, left: () => rem })))).toEqual([0, 1, 2, 3, 4]);
-  expect([2, 1].map((rem) => tigerStepBack(jungle({ pace: LEVELS.calm.pace, step: 3, left: () => rem })))).toEqual([0, 0.5]);
-  expect([3, 2, 1].map((rem) => tigerStepBack(jungle({ pace: LEVELS.classic.pace, step: 3, left: () => rem })))).toEqual([0, 0.5, 1.0]);
-  expect([4, 3, 2, 1].map((rem) => tigerStepBack(jungle({ pace: LEVELS.quick.pace, step: 3, left: () => rem })))).toEqual([0, 0.5, 1.0, 1.5]);
   for (const [level, total] of [['calm', 2], ['classic', 3], ['quick', 4]] as const) {
-    const { sim: levelSim } = open(false, level);
-    expect(tigerHits(jungle({ pace: levelSim.world.level.pace, step: 3, left: () => total })), `${level} start`).toBe(0);
-    expect(tigerHits(jungle({ pace: levelSim.world.level.pace, step: 3, left: () => total - 1 })), `${level} first hit`).toBe(1);
+    const { round: lr, sim: lsim, view: lview, go: lgo, step: lstep } = open(false, level);
+    lgo(3);
+    lsim.set('tiger', true);
+    lstep(40);
+    let prev = -1;
+    for (let rem = total; rem >= 1; rem--) {
+      lr.left = [{ id: 'tiger', count: rem }];
+      const back = tigerStepBack(jungle({ pace: lsim.world.level.pace, step: 3, left: () => rem }));
+      expect(back, `${level} rem=${rem}`).toBeGreaterThan(prev);
+      expect(back, `${level} rem=${rem}`).toBeLessThanOrEqual(0.4);
+      const shown = placed(lview, scene);
+      const [tx, tz] = [shown.tiger[0][3], shown.tiger[0][11]];
+      // Tiger stays close behind its fixed flame-barrier plate (< 1.0 unit from TIGER even after 3 hits on quick).
+      expect(Math.hypot(tx - TIGER[0], tz - TIGER[1]), `${level} rem=${rem}`).toBeLessThan(1.0);
+      expect(Math.hypot(shown.tigerBarrier[0][3] - TIGER[0], shown.tigerBarrier[0][11] - TIGER[1])).toBeLessThan(0.02);
+      prev = back;
+    }
   }
 
-  // Real 3D step-back distance matches 0.5 units per hit along TIGER_BACK.
+  // Real 3D step-back at classic moves cleanly along TIGER_BACK by 0.5 / 3 per hit.
   round.left = [{ id: 'tiger', count: 3 }];
   const at0 = placed(view, scene).tiger[0];
   round.left = [{ id: 'tiger', count: 2 }];
   const at1 = placed(view, scene).tiger[0];
-  expect(at1[3] - at0[3]).toBeCloseTo(0.5 * TIGER_BACK[0], 3);
-  expect(at1[11] - at0[11]).toBeCloseTo(0.5 * TIGER_BACK[1], 3);
+  expect(at1[3] - at0[3]).toBeCloseTo((0.5 / 3) * TIGER_BACK[0], 3);
+  expect(at1[11] - at0[11]).toBeCloseTo((0.5 / 3) * TIGER_BACK[1], 3);
   expect(Math.hypot(at0[3] - (TIGER[0] + TIGER_BACK[0] * 0.58), at0[11] - (TIGER[1] + TIGER_BACK[1] * 0.58))).toBeLessThan(0.02);
 
   // When told, Shere Khan leaps over the far wall in 700 ms and leaves the playfield unharmed.
