@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { settled } from './driver';
 import { playByFrames } from './frameClock';
 import { keepSmallGames } from './kept';
 import { TEST_LIMIT } from './pace';
@@ -66,6 +67,7 @@ for (const language of ['fr', 'en'] as const) {
         try { await advance(8); }
         finally { await page.keyboard.up('ArrowRight'); }
       });
+      await settled(page);
       await result.getByRole('button', { name: words.back, exact: true }).tap();
       await expect(summary.getByText(words.beach, { exact: true })).toBeVisible();
       await expect(button(words.classic)).toBeEnabled();

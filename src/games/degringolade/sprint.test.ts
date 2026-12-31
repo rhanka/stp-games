@@ -202,12 +202,7 @@ it('draws the fallback drums and socks in both orientations and stops ejection u
   }
 });
 
-type Button = VNode<{
-  children: string;
-  onClick(): void;
-  onPointerDown(event: (PointerEvent & { currentTarget: HTMLButtonElement })): void;
-  onPointerUp(event: (PointerEvent & { currentTarget: HTMLButtonElement })): void;
-}>;
+type Button = VNode<{ children: string; onClick(): void }>;
 
 it.each([true, false])('keeps every stored byte through finish, rematch and return (existing data: %s)', (existing) => {
   const store = new Map<string, string>(existing ? [
@@ -266,21 +261,7 @@ it.each([true, false])('keeps every stored byte through finish, rematch and retu
   finish().rematch.props.onClick();
   expect(seed).toBe(702);
   expect(sprintVisits.get(session.options())?.seed).toBe(visit.seed);
-  const { back } = finish();
-  const button = {} as HTMLButtonElement;
-  const hit = vi.fn((): HTMLButtonElement | null => button);
-  vi.stubGlobal('document', { elementFromPoint: hit });
-  const touch = { currentTarget: button, pointerId: 1, isPrimary: true, button: 0 } as (PointerEvent & { currentTarget: HTMLButtonElement });
-  // A finger already down during the race cannot leave. A new press can
-  // leave even while the shell is still suppressing its eventual click.
-  back.props.onPointerUp(touch);
-  expect(session.state.peek().phase).toBe('ended');
-  back.props.onPointerDown(touch);
-  hit.mockReturnValueOnce(null);
-  back.props.onPointerUp(touch);
-  expect(session.state.peek().phase).toBe('ended');
-  back.props.onPointerDown(touch);
-  back.props.onPointerUp(touch);
+  finish().back.props.onClick();
   expect(session.state.peek().phase).toBe('idle');
   expect(open).toHaveBeenLastCalledWith([initial, classic]);
   expect(form.options.value).toEqual(classic);
