@@ -17,7 +17,7 @@ const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
 const GAMES = 'src/shell/theme/games.css';
 
 /** Binary textures and meshes also need to resolve when the catalogue reads the games. */
-export const modelAssets = /\/descent\/assets\/[^/]+\.bin$/;
+export const modelAssets = /\/descent\/assets\/[^/]+\.car$/;
 
 /** The box of a game is drawn while the site is built, by games that are read on their own: no player downloads how. */
 const BOX = /\/src\/games\/[^/]+\/box\.ts$/;

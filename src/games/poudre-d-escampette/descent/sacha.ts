@@ -8,10 +8,10 @@ import type { Craft } from './rules';
 import { drawModel } from './render';
 
 import { streamed } from './panorama';
-import skiNear from './assets/sacha-ski-near.bin';
-import skiFar from './assets/sacha-ski-far.bin';
-import boardNear from './assets/sacha-board-near.bin';
-import boardFar from './assets/sacha-board-far.bin';
+import skiNear from './assets/sacha-ski-near.car';
+import skiFar from './assets/sacha-ski-far.car';
+import boardNear from './assets/sacha-board-near.car';
+import boardFar from './assets/sacha-board-far.car';
 
 const JOINTS = 22;
 const POSES = 9; // stand, left, right, tuck, crouch, air, grab, landing, fall
