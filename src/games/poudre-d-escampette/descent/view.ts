@@ -49,7 +49,7 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
   const tracks = createTracks(course);
   const look = course.night ? nightLook : dayLook;
   const startX = course.centre(0);
-  let x = startX, rise = 0, yaw = 0, roll = 0;
+  let x = startX, rise = 0, yaw = 0, roll = 0, sideView = 0;
   let floor = course.ground(startX - .48, -2.63), dip = .21, fov = 60;
   return {
     startAssets() { sacha.start(); panorama.start(); },
@@ -67,11 +67,15 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
       const zoom = clamp((speed - 11.11) / 19.45, 0, 1);
       const board = r.craft === 'board';
       const airHeight = Math.max(0, r.y - course.ground(r.x, r.s));
-      const back = (calm ? 3.12 : 2.63 + zoom * 0.58 + clamp(airHeight * 0.22, 0, 0.95)) + (board ? .34 : 0);
+      const tricking = r.air && (Math.abs(r.spinAngle) > 0.25 || Math.abs(r.flipAngle) > 0.25 || r.grab !== null);
+      const back = (calm ? 3.12 : 2.63 + zoom * 0.58 + clamp(airHeight * 0.22, 0, 1.0)) + (board ? .34 : 0);
       const eyeS = r.s - back;
       x = calm ? r.x : clamp(near(x, r.x, 9, dt), r.x - 0.62, r.x + 0.62);
       const down = (course.ground(x, r.s - 4) - course.ground(x, r.s + 25)) / 29;
-      const eyeX = x + (calm ? -0.37 : -0.48 - 0.35 * r.edge);
+      // Gently swing toward a 3/4 profile during big air tricks or rail slides so spins, flips and grabs read clearly.
+      const wantedSide = calm ? 0 : tricking ? 0.85 : r.railId ? 0.65 : 0;
+      sideView = near(sideView, wantedSide, 5.5, dt);
+      const eyeX = x + (calm ? -0.37 : -0.48 - 0.35 * r.edge - sideView);
       const floorAt = course.ground(eyeX, eyeS);
       floor = clamp(near(floor, floorAt, calm ? 9 : 15, dt), floorAt, floorAt + 0.44);
       rise = near(rise, airHeight * 0.56, 8, dt);
@@ -106,12 +110,20 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
       const dx = .55 * Math.sin(r.heading);
       const ds = .55 * Math.cos(r.heading);
       const slope = Math.atan2(course.ground(r.x - dx, r.s - ds) - course.ground(r.x + dx, r.s + ds), 1.1);
+      const railAngle = r.railId ? (r.craft === 'board' ? Math.PI * 0.5 : 1.12) : 0;
       const pose: RiderPose = {
         craft: r.craft,
         position: [r.x, r.y + 0.010, -r.s],
         heading: r.heading,
         pitch: r.air ? -Math.atan2(r.vy, r.speed) : slope,
         edge: r.edge, crouch: r.crouch, air: r.air, landing: r.landing / 0.28, fall: r.fall / 0.85,
+        spinAngle: r.spinAngle,
+        flipAngle: r.flipAngle,
+        grab: r.grab,
+        grabAmount: r.grab ? clamp(r.grabHold * 6, 0, 1) : 0,
+        railAngle,
+        railBalance: r.railId ? r.railBalance : 0,
+        switchStance: r.switchStance,
       };
       sacha.draw(r3, pose, dt, speed);
       tracks.draw(r3, r, eyeS, pose);

@@ -56,7 +56,7 @@ const feet = {
 } as const;
 
 function sinkToSnow(pose: RiderPose, joints: Float32Array, course: Course) {
-  if (pose.air) return 0;
+  if (pose.air || Math.abs(pose.railAngle ?? 0) > 0.1) return 0;
   const toCourse = coursePoint(pose);
   let gap = Infinity;
   const board = pose.craft === 'board';
@@ -81,7 +81,6 @@ export function createSacha(craft: Craft, course: Course = COMBE_COURSE, rider: 
   const [nearRig, farRig] = [asset.near, asset.far].map((file) => streamed(file, lifetime.signal, read));
   const weights = new Float32Array(POSES);
 
-  let clock = 0;
   weights[0] = 1;
   let started = false;
   return {
@@ -95,19 +94,19 @@ export function createSacha(craft: Craft, course: Course = COMBE_COURSE, rider: 
         return;
       }
       const { model, matrices } = rig;
-      clock = p.air ? clock + elapsed : 0;
       const fall = Math.sin(Math.PI * clamp(p.fall, 0, 1) ** 0.52) ** 0.58;
       const landing = clamp(p.landing, 0, 1) * (1 - fall);
       const free = (1 - fall - landing);
-      const carve = p.air ? 0 : clamp(Math.abs(p.edge) / 0.86, 0, 1) * free;
-      const grab = clamp((clock - 0.16) * 4.4, 0, 0.9);
+      const onRail = Math.abs(p.railAngle ?? 0) > 0.1;
+      const carve = p.air || onRail ? 0 : clamp(Math.abs(p.edge) / 0.86, 0, 1) * free;
+      const grab = p.air ? clamp(p.grabAmount ?? 0, 0, 1) : 0;
       const tuck = clamp((speed - 15) / 12, 0, 1);
       const ground = p.air ? 0 : free - carve;
       // The studio board stance faces across the board and loads the opposite carve pose.
       const posture = p.craft === 'board' ? -p.edge : p.edge;
       const wanted = [
-        (1 - p.crouch) * ground, posture < 0 ? carve : 0, posture > 0 ? carve : 0,
-        p.crouch * tuck * ground, p.crouch * (1 - tuck) * ground,
+        (1 - (onRail ? 0.55 : p.crouch)) * ground, posture < 0 ? carve : 0, posture > 0 ? carve : 0,
+        onRail ? 0 : p.crouch * tuck * ground, (onRail ? 0.55 : p.crouch * (1 - tuck)) * ground,
         p.air ? free * (1 - grab) : 0, p.air ? free * grab : 0, landing, fall,
       ];
       const { joints } = model;

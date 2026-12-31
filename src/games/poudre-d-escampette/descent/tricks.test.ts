@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import { createRecordingRenderer } from '../../../core/testing';
+import { createRecordingRenderer3D } from '../../../gl3d/testing';
+import { createPerspectiveCamera } from '../../../gl3d/camera';
+import { VIEW } from '../../../gl3d/testContext';
+import { createHand } from './hand';
+import { drawAlpineHud } from './hud';
+import { drawSacha } from './rider';
+import { REST, start, step, type Craft, type Input, type Ride } from './rules';
+import { evaluateTrick, type GrabKind } from './tricks';
+import type { Course, RailPad } from './track';
+import { fr as combeTexts } from '../stories/combe';
+
+function flatCourse(rails: readonly RailPad[] = [], flipAllowed = true): Course {
+  return {
+    kind: 'park',
+    length: 600,
+    halfWidth: 25,
+    strip: 32,
+    powderEdge: 22,
+    snowBands: [],
+    jumps: [
+      { id: 'test-small', kind: 'kicker-s', s: 40, xOffset: 0, halfWidth: 6, approach: 12, table: 4, landing: 20, height: 1.4, boost: 2.0, flipAllowed: false },
+      { id: 'test-big', kind: 'kicker-l', s: 120, xOffset: 0, halfWidth: 6, approach: 18, table: 8, landing: 32, height: 2.6, boost: 3.4, flipAllowed },
+    ],
+    rails,
+    centre: () => 0,
+    ground: (_x, s) => -0.34 * s,
+    grade: (_x, _s, _span, across) => (across ? 0 : -0.34),
+    snow: () => 'groomed',
+    featuresAt: () => [],
+  };
+}
+
+function airborne(craft: Craft, vy: number, flipAllowed: boolean, course = flatCourse()): Ride {
+  const base = start(craft, course);
+  return { ...base, s: 50, y: course.ground(0, 50) + 0.1, vy, speed: 18, air: true, flipAllowed };
+}
+
+describe('one-thumb trick gestures (D)', () => {
+  it('distinguishes sideways spin, vertical flip, and four directional grabs', () => {
+    const hand = createHand();
+    const ptr = (phase: 'down' | 'move' | 'up', x: number, y: number) =>
+      hand.input({ type: 'pointer', phase, x, y }, 1);
+
+    // Sideways right slide -> spin +1
+    ptr('down', 100, 200);
+    ptr('move', 140, 202);
+    expect(hand.read(true)).toMatchObject({ spin: 1, flip: 0, grab: null });
+    ptr('up', 140, 202);
+
+    // Sideways left slide -> spin -1
+    ptr('down', 100, 200);
+    ptr('move', 60, 198);
+    expect(hand.read(true)).toMatchObject({ spin: -1, flip: 0, grab: null });
+    ptr('up', 60, 198);
+
+    // Up slide -> frontflip (-1); down slide -> backflip (+1)
+    ptr('down', 100, 200);
+    ptr('move', 102, 160);
+    expect(hand.read(true)).toMatchObject({ spin: 0, flip: -1, grab: null });
+    ptr('up', 102, 160);
+
+    ptr('down', 100, 200);
+    ptr('move', 98, 240);
+    expect(hand.read(true)).toMatchObject({ spin: 0, flip: 1, grab: null });
+    ptr('up', 98, 240);
+
+    // Four grabs by short slide + hold still
+    const cases: readonly [number, number, GrabKind][] = [
+      [0, 0, 'nose'],
+      [0, -16, 'nose'],
+      [0, 16, 'tail'],
+      [-16, 0, 'edge'],
+      [16, 0, 'cross'],
+    ];
+    for (const [dx, dy, expected] of cases) {
+      ptr('down', 100, 200);
+      if (dx || dy) ptr('move', 100 + dx, 200 + dy);
+      let read = hand.read(true);
+      for (let i = 0; i < 4; i++) read = hand.read(true);
+      expect(read.grab, `dx=${dx} dy=${dy}`).toBe(expected);
+      expect(read.spin).toBe(0);
+      expect(read.flip).toBe(0);
+      ptr('up', 100 + dx, 200 + dy);
+    }
+  });
+});
+
+describe('spin, flip, grab, rail and landing rules (D)', () => {
+  it.each<Craft>(['skis', 'board'])('lands 180, 360, 540, 720 spins cleanly and falls if landing sideways on %s', (craft) => {
+    const course = flatCourse();
+    for (const [targetDeg, vy, spinTicks] of [[180, -1.2, 26], [360, 0.2, 52], [540, 1.5, 78], [720, 2.8, 102]] as const) {
+      let r = airborne(craft, vy, true, course);
+      for (let i = 0; i < 240 && r.air; i++) {
+        const input: Input = i < spinTicks ? { ...REST, spin: 1 } : REST;
+        r = step(r, input, course);
+      }
+      expect(r.falls, `${craft} ${targetDeg}`).toBe(0);
+      expect(r.event, `${craft} ${targetDeg}`).toBe('trick');
+      expect(r.lastTrick?.spinDeg, `${craft} ${targetDeg}`).toBe(targetDeg);
+      expect(r.trickScore).toBeGreaterThan(0);
+    }
+
+    // Landing 90 deg sideways mid-spin -> fall and lose combo
+    let bad: Ride = { ...airborne(craft, -9, true, course), comboMult: 3, comboKeys: ['spin-180', 'grab-nose'], spinAngle: Math.PI * 0.5, y: course.ground(0, 50) + 0.02 };
+    bad = step(bad, REST, course);
+    expect(bad.event).toBe('fall');
+    expect(bad.comboMult).toBe(1);
+    expect(bad.trickScore).toBe(0);
+  });
+
+  it('allows flips only on medium/large kickers and falls when landing mid-flip', () => {
+    const course = flatCourse();
+    // Blocked on small kicker / flat snow (flipAllowed = false)
+    let small = airborne('skis', 5.2, false, course);
+    for (let i = 0; i < 40; i++) small = step(small, { ...REST, flip: 1 }, course);
+    expect(small.flipAngle).toBe(0);
+
+    // Allowed on medium/large kicker (flipAllowed = true)
+    let big = airborne('board', 1.4, true, course);
+    for (let i = 0; i < 240 && big.air; i++) {
+      big = step(big, i < 61 ? { ...REST, flip: 1 } : REST, course);
+    }
+    expect(big.falls).toBe(0);
+    expect(big.event).toBe('trick');
+    expect(big.lastTrick?.flips).toBe(1);
+    expect(big.trickScore).toBeGreaterThan(0);
+
+    // Landing upside down mid-flip -> fall
+    let upsideDown: Ride = { ...airborne('skis', -9, true, course), flipAngle: Math.PI, y: course.ground(0, 50) + 0.02, comboMult: 4 };
+    upsideDown = step(upsideDown, REST, course);
+    expect(upsideDown.event).toBe('fall');
+    expect(upsideDown.comboMult).toBe(1);
+  });
+
+  it('scores all four grabs and rewards variety while penalising repetition', () => {
+    const course = flatCourse();
+    const grabs: GrabKind[] = ['nose', 'tail', 'edge', 'cross'];
+    let r = start('board', course);
+    const awarded: number[] = [];
+    for (const grab of grabs) {
+      r = { ...r, s: 50, x: 0, y: course.ground(0, 50) + 0.1, vy: -1.0, speed: 18, air: true, flipAllowed: true };
+      for (let i = 0; i < 180 && r.air; i++) {
+        r = step(r, i < 24 ? { ...REST, grab } : REST, course);
+      }
+      expect(r.falls).toBe(0);
+      expect(r.lastTrick?.grab).toBe(grab);
+      awarded.push(r.lastTrick!.points);
+    }
+    // Multiplier climbs across the 4 different grabs (1 -> 2 -> 3 -> 4)
+    expect(r.comboMult).toBe(4);
+    expect(awarded[3]).toBeGreaterThan(awarded[0] * 3);
+
+    // Direct repetition check on fresh multiplier: 1st > 2nd > 3rd
+    const first = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0, railKind: null, railDist: 0, railKinked: false }, {}, [], 1)!;
+    const second = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0, railKind: null, railDist: 0, railKinked: false }, first.nextCounts, [], 1)!;
+    const third = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0, railKind: null, railDist: 0, railKinked: false }, second.nextCounts, [], 1)!;
+    expect(first.award.points).toBeGreaterThan(second.award.points);
+    expect(second.award.points).toBeGreaterThan(third.award.points);
+    expect(second.award.repeated).toBe(true);
+  });
+
+  it('slides on flat, kinked rails and boxes with balance keeping and slips off if unbalanced', () => {
+    const kinkRail: RailPad = {
+      id: 'test-kink', kind: 'rail-kink', sStart: 60, sEnd: 88, xOffset: 0, halfWidth: 0.75, height: 0.75, kinkAt: 0.45, kinkDrop: 0.45, tier: 'hard',
+    };
+    const course = flatCourse([kinkRail]);
+
+    // Balanced ride across the entire kinked rail
+    let balanced: Ride = { ...start('board', course), s: 61, x: 0, y: course.ground(0, 61) + 1.1, vy: -0.5, speed: 16, air: true };
+    let entered = false;
+    let exitedWithTrick = false;
+    for (let i = 0; i < 200; i++) {
+      const steer = balanced.railId ? -Math.sign(balanced.railBalance) * Math.min(1, Math.abs(balanced.railBalance) * 2.5) : 0;
+      balanced = step(balanced, { ...REST, steer }, course);
+      if (balanced.railId) entered = true;
+      if (entered && balanced.event === 'trick') { exitedWithTrick = true; break; }
+    }
+    expect(entered).toBe(true);
+    expect(exitedWithTrick).toBe(true);
+    expect(balanced.lastTrick?.railKind).toBe('rail-kink');
+    expect(balanced.trickScore).toBeGreaterThan(400);
+
+    // Unbalanced ride (steering hard into the lean) slips off without banking and resets combo
+    let slipped: Ride = { ...start('skis', course), s: 61, x: 0, y: course.ground(0, 61) + 1.1, vy: -0.5, speed: 16, air: true, comboMult: 3, comboKeys: ['spin-360', 'grab-nose'] };
+    let fellOff = false;
+    for (let i = 0; i < 120; i++) {
+      slipped = step(slipped, { ...REST, steer: 1 }, course);
+      if (slipped.railCooldown > 0 && slipped.trickScore === 0) { fellOff = true; break; }
+    }
+    expect(fellOff).toBe(true);
+    expect(slipped.comboMult).toBe(1);
+    expect(slipped.trickScore).toBe(0);
+  });
+
+  it('draws trick poses cleanly on skis and board and places trick callouts along the bottom edge, never over the slope ahead', () => {
+    const r3 = createRecordingRenderer3D();
+    const cam = createPerspectiveCamera(VIEW, { distance: 6, area: { x: 0, y: 0, width: 336, height: 480 } });
+    r3.begin(cam);
+    for (const craft of ['skis', 'board'] as const) {
+      for (const grab of [null, 'nose', 'tail', 'edge', 'cross'] as const) {
+        drawSacha(r3, {
+          craft, position: [0, 2, -10], heading: 0, pitch: -0.1, edge: 0, crouch: 0.4,
+          air: true, landing: 0, fall: 0, spinAngle: Math.PI, flipAngle: 0.5, grab, grabAmount: grab ? 1 : 0,
+        });
+      }
+      drawSacha(r3, {
+        craft, position: [0, 1, -12], heading: 0, pitch: 0, edge: 0, crouch: 0.3,
+        air: false, landing: 0, fall: 0, railAngle: craft === 'board' ? Math.PI * 0.5 : 1.12, railBalance: 0.3,
+      });
+    }
+    expect(r3.shapes().length).toBeGreaterThan(20);
+
+    // HUD check: trick name & points stay in bottom 25% of screen (never over slope ahead)
+    const r2 = createRecordingRenderer({ width: 390, height: 844 });
+    const ride: Ride = {
+      ...start('board'),
+      trickAge: 0.3,
+      lastTrick: {
+        key: 'spin-360+grab-nose', spinDeg: 360, flips: 0, flipDir: 0, grab: 'nose', railKind: null,
+        basePoints: 670, points: 1340, multiplier: 2, repeated: false,
+      },
+    };
+    drawAlpineHud(r2, ride, 390, 844, 1920, combeTexts.tricks);
+    const texts = r2.calls.filter((c) => c.method === 'text');
+    expect(texts.some((c) => String(c.args[0]).includes('360°'))).toBe(true);
+    expect(texts.some((c) => String(c.args[0]).includes('×2'))).toBe(true);
+    for (const call of texts) {
+      const y = call.args[2] as number;
+      expect(y).toBeGreaterThan(844 * 0.85);
+    }
+  });
+});
