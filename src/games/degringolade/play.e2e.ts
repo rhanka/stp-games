@@ -21,7 +21,7 @@ function fromCarousel(round: FullRound, beach = false): FullRound {
       await button('Suivant').click();
       await page.locator('.kart-selection-info h2').getByText('La plage', { exact: true }).waitFor();
     }
-    await button('C’est parti').click();
+    await button('Classique').click();
     await page.locator('main.play .stage canvas').waitFor();
   } };
 }

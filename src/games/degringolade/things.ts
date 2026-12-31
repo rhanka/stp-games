@@ -143,9 +143,11 @@ export function stepContacts(race: Race): void {
   const { karts } = race;
   for (let i = 0; i < karts.length; i++) {
     const a = karts[i];
+    if (race.socks && a.finish !== null) continue;
     if (a.arm > 0) punch(race, i);
     for (let j = i + 1; j < karts.length; j++) {
       const b = karts[j];
+      if (race.socks && b.finish !== null) continue;
       const [along, across] = [b.s - a.s, b.d - a.d];
       if (Math.abs(along) > 2.6 || Math.abs(across) > 1.9 || Math.abs(a.y - b.y) > 1.2 || under(a, 'nox') || under(b, 'nox')) continue;
       if (under(a, 'bison') && hit(race, j, 'bison')) b.vd += (sign(across) || 1) * 7;
@@ -201,6 +203,7 @@ export function stepBoxes(race: Race, track: Track): void {
   const { karts, boxes, nuts, time } = race;
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
+    if (race.socks && kart.finish !== null) continue;
     if (kart.opening > 0 && (kart.opening -= DT) <= 0) {
       kart.opening = 0;
       kart.gadget = drawGadget(race, kart.rank);

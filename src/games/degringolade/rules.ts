@@ -10,7 +10,7 @@ import {
   BOOSTS, type Command, COUNT, giveBoost, type Kart, type KartId, KARTS, LAPS, type Level, LEVELS, LOST, note, NUT, type PilotId, type Race, REV, stageOf, TURN,
 } from './state';
 import { GRAVITY, stepBodies, stepBoxes, stepContacts, useGadget } from './things';
-import { type CircuitId, groundAt, isWater, liftAt, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
+import { type CircuitId, groundAt, isWater, liftAt, NUTS_IN_ROW, PAD, sideAt, soilAt, type Track, VERGE, wrap } from './track';
 
 export interface RaceInit {
   circuit: CircuitId;
@@ -29,11 +29,11 @@ const STICK = 18;
 /** Seconds of a figure in the air. */
 const FIGURE = 0.42;
 
-export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceInit): Race {
-  const track = trackOf(circuit);
+export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceInit, track = trackOf(circuit), sprint = false): Race {
   const dice = createDice(seed * 97 + 11);
   return {
     circuit, level, laps, time: -COUNT, dice,
+    socks: sprint ? karts.map(() => ({ rows: 0, unique: 0, pairedAt: -Infinity })) : undefined,
     karts: karts.map((who, i): Kart => ({
       ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
       boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, wet: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
@@ -44,12 +44,11 @@ export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceIni
   };
 }
 
-export const lapOf = (race: Race, { s }: Pick<Kart, 's'>): number => clamp(Math.floor(s / trackOf(race.circuit).length) + 1, 1, race.laps);
+export const lapOf = (race: Race, { s }: Pick<Kart, 's'>, track = trackOf(race.circuit)): number => clamp(Math.floor(s / track.length) + 1, 1, race.laps);
 export const isOver = (race: Race): boolean => race.karts.every(({ finish }) => finish !== null);
 
 /** One step of 1/60 s. `commands` has one entry for each seat; null: the computer drives. */
-export function step(race: Race, commands: readonly (Command | null)[]): void {
-  const track = trackOf(race.circuit);
+export function step(race: Race, commands: readonly (Command | null)[], track = trackOf(race.circuit)): void {
   const { karts, minds } = race;
   race.events.length = 0;
   const before = race.time;
@@ -59,6 +58,7 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   const person = karts.findIndex((kart, seat) => commands[seat] && kart.finish === null);
   for (let seat = 0; seat < karts.length; seat++) {
     const kart = karts[seat];
+    if (race.socks && kart.finish !== null) continue;
     const command = (kart.finish === null && commands[seat]) || think(race, track, seat);
     const pace = commands[seat] ? 1 : paceOf(minds[seat], kart, person < 0 ? null : karts[person], race.level, track.circuit.rivals);
     if (race.time < 0) wait(kart, command);
@@ -66,7 +66,7 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
   }
   if (race.time < 0) return;
   stepContacts(race);
-  stepBodies(race, track);
+  if (!race.socks) stepBodies(race, track);
   stepBoxes(race, track);
   rank(race);
   for (let seat = 0; seat < karts.length; seat++) {
@@ -79,6 +79,22 @@ export function step(race: Race, commands: readonly (Command | null)[]): void {
     if (completed >= race.laps) {
       kart.finish = race.time;
       note(race, 'finish', seat, undefined, kart.rank);
+    }
+  }
+  if (race.socks) collectSocks(race, race.socks);
+}
+
+/** Ordinary pickups can still add nuts and speed. Only a new row adds a sock. */
+export function collectSocks(race: Race, socks: NonNullable<Race['socks']>): void {
+  for (const { type, kart, amount } of race.events) {
+    if (type !== 'nut' || race.karts[kart].finish !== null) continue;
+    const sock = socks[kart];
+    const bit = 1 << Math.floor(amount! / NUTS_IN_ROW);
+    if (sock.rows & bit) continue;
+    sock.rows |= bit;
+    if (sock.unique < 6 && !(++sock.unique & 1)) {
+      sock.pairedAt = race.time;
+      giveBoost(race, kart, 'one');
     }
   }
 }
@@ -123,7 +139,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   const loose = kart.stun > 0;
   // Just put back on the road: a thumb that still pulls the same way does not turn it around again.
   const pull = loose ? 0 : clamp(command.pull / 100, -1, 1) * (kart.helped > 0 ? 0.3 : 1);
-  if (command.use && !loose) {
+  if (!race.socks && command.use && !loose) {
     if (isReady(kart)) usePower(race, seat);
     else useGadget(race, track, seat);
   }
@@ -303,7 +319,7 @@ function letGo(race: Race, seat: number): void {
   // The speed turns towards the road: the kick goes where one wants to go.
   kart.vd *= 0.72;
   kart.slide = kart.charge = 0;
-  kart.energy = Math.min(1, kart.energy + ENERGY[stage]);
+  if (!race.socks) kart.energy = Math.min(1, kart.energy + ENERGY[stage]);
   if (stage > 0) giveBoost(race, seat, (['one', 'two', 'three'] as const)[stage - 1]);
 }
 
@@ -311,6 +327,7 @@ function slipstream(race: Race, seat: number): void {
   const kart = race.karts[seat];
   let behind = false;
   for (const other of race.karts) {
+    if (race.socks && other.finish !== null) continue;
     const gap = other.s - kart.s;
     if (gap > 3 && gap < 17 && Math.abs(other.d - kart.d) < 1.9 && !other.air) behind = true;
   }
