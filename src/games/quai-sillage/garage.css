@@ -181,7 +181,8 @@
   font-weight: 750;
 }
 
-.wake-confirm:dir(rtl) svg { scale: -1 1; }
+.wake-confirm:dir(rtl) svg,
+.wake-back:dir(rtl) svg { scale: -1 1; }
 .wake-confirm[aria-disabled="true"] { opacity: .65; }
 .wake-selection .wake-confirm:focus-visible { outline-color: #0c202a; }
 .wake-credits { color: var(--wake-muted); font-size: .8rem; }

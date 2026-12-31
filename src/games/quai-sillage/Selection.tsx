@@ -1,5 +1,5 @@
 import type { ComponentProps } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Carousel } from "../../carousel/Carousel";
 import type { GameSelection } from "../../core/contract";
 import { Icon } from "../../shell/theme/Icon";
@@ -26,6 +26,19 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
 
   useLayoutEffect(() => heading.current?.focus({ preventScroll: true }), []);
 
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (credits.current?.open) {
+        credits.current.open = false;
+        credits.current.querySelector("summary")?.focus();
+      } else onClose();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [onClose]);
+
   const updateMotion = () => {
     const moving = Math.abs(position.current - settled.current) >= 0.02;
     if (moving === sliding.current) return;
@@ -33,14 +46,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     setMoving(moving);
   };
 
-  return <main class="g-theme wake-selection" aria-labelledby="wake-garage" onKeyDown={event => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    if (credits.current?.open) {
-      credits.current.open = false;
-      credits.current.querySelector("summary")?.focus();
-    } else onClose();
-  }}>
+  return <main class="g-theme wake-selection" aria-labelledby="wake-garage">
     <header class="wake-selection-head">
       <button type="button" class="wake-back" aria-label={texts.back} onClick={onClose}><Icon name="back" /></button>
       <div>

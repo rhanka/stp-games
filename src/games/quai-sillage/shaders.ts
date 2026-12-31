@@ -103,6 +103,7 @@ vec4 coat() {
   float edge = 1.0 - clamp(dot(n, v), 0.0, 1.0);
   float fresnel = edge * edge * edge * edge * edge;
   vec3 ray = reflect(-v, n);
+  float spread = length(fwidth(ray));
   bool glass = vFinish == ${materialIndex("glass")};
   bool metal = vFinish == ${materialIndex("steel")};
   bool paint = vFinish == ${materialIndex("enamel")};
@@ -116,7 +117,7 @@ vec4 coat() {
   if (rubber) {
     rgb = pigment * (0.58 + 0.48 * key) + vec3(0.018, 0.023, 0.031) * (0.25 + 0.75 * edge);
   } else if (glass || metal || paint) {
-    vec3 environment = dockReflection(ray, vWorld, 0.035 + min(0.12, length(fwidth(ray)) * 0.58));
+    vec3 environment = dockReflection(ray, vWorld, 0.035 + min(0.12, spread * 0.58));
     if (glass) {
       rgb = pigment * 0.115 + environment * (0.065 + 0.42 * fresnel);
     } else if (metal) {
