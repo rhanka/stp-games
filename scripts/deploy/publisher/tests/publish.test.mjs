@@ -869,3 +869,17 @@ test('lock handover with a changed pointer stops before writing release artifact
   assert.ok(fx.puts.length > 0);
   assert.ok(fx.puts.every(({ key }) => key === fx.state.changePointerOnLock));
 });
+
+test('a return to a version signed before the move reads its signatures from the former owner', async (t) => {
+  const [former, current] = repositories;
+  const { opts, calls, api } = await gamesCi(t, { repository: current, signer: former });
+  const served = opts.fetchFn;
+  opts.fetchFn = async (url, init) => {
+    if (url.startsWith(api + '/attestations/')) return new Response(null, { status: 404 });
+    const owner = `https://api.github.com/users/${former.split('/')[0]}`;
+    return served(url.startsWith(owner + '/attestations/') ? url.replace(owner, api) : url, init);
+  };
+  const receipt = await publishApp({ ...opts, expectedCommit: COMMIT });
+  assert.ok(receipt.ok);
+  assert.equal(calls.filter(({ url }) => url.startsWith(api + '/attestations/')).length, 2);
+});

@@ -12,6 +12,7 @@ export interface Moment {
   /** From 0 to 1 once the round is over, -1 before. */
   end: number;
   water: boolean;
+  won?: boolean;
   /** 1 when the cart comes from the left, -1 from the right. */
   push: 1 | -1;
 }
@@ -59,7 +60,11 @@ export function poseHero(pose: Pose, hero: HeroId, moment: Moment): void {
   resetPose(pose);
   const { air, landed, waited, end } = moment;
   if (end >= 0) {
-    giveUp(pose, hero, end, moment);
+    if (moment.won) {
+      const hop = end >= 1 ? 0 : Math.abs(Math.sin(Math.PI * 2 * end));
+      pose.tall = 1 + 0.16 * hop;
+      pose.wide = 1 / Math.sqrt(pose.tall);
+    } else giveUp(pose, hero, end, moment);
     return;
   }
   const { spring } = STYLES[hero];
