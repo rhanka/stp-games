@@ -189,7 +189,7 @@ flat out vec2 vAxis;
 void main() {
   vFinish = within.w < 0.5 ? int(own.x + 0.5) : min(-1, int(own.y));
   vAxis = own.y == ${reflectedCar}.0 ? normalize(vec2(row0.x, row2.x)) : vec2(1.0, 0.0);
-`).replace("gl_Position = projection * eP;", `
+`).replace(/gl_Position\s*=\s*projection\s*\*\s*eP;/, `
   if (within.w < -0.5) vGrain.y = -1.0;
   gl_Position = projection * eP;
   // The lightweight mesh can place window and paint overlays within quantisation

@@ -78,7 +78,7 @@ export function garageMeshes() {
   let visible = new Map<Car, readonly ModelPart[]>();
   const prefix = (car: Car) => "garage-" + car + "-";
   return {
-    keep(r: Renderer3D, slots: readonly ReturnType<typeof garageSlots>[number][], parts: ReturnType<ReturnType<typeof garageModels>["show"]>) {
+    keep(r: Renderer3D, slots: readonly { car: Car }[], parts: readonly (readonly ModelPart[] | undefined)[]) {
       const next = new Map<Car, readonly ModelPart[]>();
       slots.forEach(({ car }, i) => {
         const model = parts[i];
