@@ -10,7 +10,7 @@ export class DescentRenderer extends SteppedRenderer {
       { level: 'medium', ratio: 0.84, cost: 0.72 },
       { level: 'low', ratio: 0.95, cost: 0.58 },
       { level: 'low', ratio: 0.8, cost: 0.43 },
-      { level: 'low', ratio: 0.65, cost: 0.29 },
+      { level: 'low', ratio: 0.60, cost: 0.25 },
     ]);
   }
 
