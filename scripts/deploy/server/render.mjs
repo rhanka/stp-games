@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
+import { currentRepository } from '../publisher/scripts/repository.mjs';
 import { manifestFor, sha256 } from '../releases.mjs';
 import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 import { label, nameOf, podSpec, resource } from './kube.mjs';
@@ -278,7 +279,7 @@ async function prepare(output, work) {
       if (!same) {
         const changed = ['--', ...paths];
         const details = git('diff', '--stat', from, revision, ...changed);
-        lines.push('', '```text', details, '```', '', `[Review server changes](https://github.com/${process.env.GITHUB_REPOSITORY}/compare/${from}...${revision})`);
+        lines.push('', '```text', details, '```', '', `[Review server changes](https://github.com/${currentRepository()}/compare/${from}...${revision})`);
       }
     }
   }
