@@ -14,7 +14,7 @@ interface ChooserTexts {
   readonly descriptions: Readonly<Record<string, string>>;
 }
 
-const fr: ChooserTexts = {
+export const fr: ChooserTexts = {
   title: 'Choisis une table', back: 'Retour', carousel: 'carrousel', previous: 'Précédente', next: 'Suivante',
   play: 'C’est parti', loading: 'Un instant…', unavailable: 'Cette table n’est pas prête. Réessaie.', another: 'Autre table',
   position: (name, number, total) => `${name}, ${number} sur ${total}`,
@@ -27,7 +27,7 @@ const fr: ChooserTexts = {
   },
 };
 
-const en: ChooserTexts = {
+export const en: ChooserTexts = {
   title: 'Choose a table', back: 'Back', carousel: 'carousel', previous: 'Previous', next: 'Next',
   play: 'Let’s go', loading: 'One moment…', unavailable: 'This table isn’t ready. Try again.', another: 'Another table',
   position: (name, number, total) => `${name}, ${number} of ${total}`,

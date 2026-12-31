@@ -154,9 +154,18 @@ export function SelectionStage({ position, settled, wake, read, load, fallback }
       const at = position.current;
       const slots = tableSlots(at);
       files.keep(slots);
-      for (const index of slots) {
+      let added = false;
+      let more = false;
+      // Bake the centre first and spread new models over frames on a slow device.
+      for (let i = slots.length - 1; i >= 0; i--) {
+        const index = slots[i];
         const part = files.get(index);
-        if (part && !models.has(index)) models.set(index, tableModel(part));
+        if (!part || models.has(index)) continue;
+        if (added) more = true;
+        else {
+          models.set(index, tableModel(part));
+          added = true;
+        }
       }
       const current = models.get(Math.round(at));
       const settledModel = Math.abs(at - latest.current.settled) < 0.02 ? current : undefined;
@@ -204,7 +213,7 @@ export function SelectionStage({ position, settled, wake, read, load, fallback }
         latest.current.fallback();
         return false;
       }
-      return !!active && age < DURATION;
+      return more || (!!active && age < DURATION);
     }, () => latest.current.fallback());
     try {
       renderer = new GLRenderer(stage, {

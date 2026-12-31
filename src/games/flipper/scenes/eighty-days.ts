@@ -574,8 +574,10 @@ export function eightyDays(world: World): Scenery {
       for (let i = 0; i < 8; i++) w.at(i % 2 ? -4.62 : 3.82, 0.45, 13.75 + 0.43 * (i - (i % 2)), () => label(w, i), 0.5 * Math.sin(i * 2));
     },
     still(w, room = true) {
-      if (room) quay(w);
-      for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
+      if (room) {
+        quay(w);
+        for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
+      }
       for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
       // The trunk: straps over its edge, corners of brass.
       for (const s of [-1, 1]) for (const z of [7.6, 11, 17]) {
@@ -671,7 +673,7 @@ export function eightyDays(world: World): Scenery {
       if (round % 1 || (r.keeps && time - turned < SETTLES)) globe(r, round, lit);
 
       // Waves of a theatre, in three rows that go to and fro. The steamer passes between them.
-      for (let i = 0; i < 3; i++) stand(r, show.wave, 0.5 * Math.sin(time * 0.8 + i * 2.1) + i * 0.6, WAVES[i][0] + 0.05 * Math.sin(time * 1.1 + i), WAVES[i][1]);
+      if (!view.arcade) for (let i = 0; i < 3; i++) stand(r, show.wave, 0.5 * Math.sin(time * 0.8 + i * 2.1) + i * 0.6, WAVES[i][0] + 0.05 * Math.sin(time * 1.1 + i), WAVES[i][1]);
       const sails = view.riding('steamer') ? 1 : view.age('steamer') < 2.4 ? 0.6 : 0;
       along(CROSSING, steamer(view), at);
       const [bx, by, bz] = at;

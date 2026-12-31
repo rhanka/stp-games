@@ -766,7 +766,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       }
 
       // Life around: a shoal, bubbles.
-      if (r.level === 'high' || r.level === 'medium') {
+      if (!view.arcade && (r.level === 'high' || r.level === 'medium')) {
         for (let i = 0; i < 20; i++) {
           const a = time * 0.16 + i * 0.11 + (i % 5) * 0.03;
           r.push();

@@ -75,7 +75,7 @@
 
 .flipper-flat-picture {
   width: min(91%, 48vh, 460px);
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 2;
   display: grid;
   place-items: center;
   border-radius: 12px;

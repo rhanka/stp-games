@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { en, fr } from './selection/texts';
 import { previewWindow, tableIndex, tableSlots } from './selectionWindow';
 import { READY } from './tables/ready';
 
@@ -6,6 +7,12 @@ it('starts at the remembered playable table, or the first for an unknown value',
   READY.forEach(({ value }, index) => expect(tableIndex(value)).toBe(index));
   expect(tableIndex(undefined)).toBe(0);
   expect(tableIndex('pas-encore')).toBe(0);
+});
+
+it('describes every playable table in both languages', () => {
+  const playable = READY.map(({ value }) => value);
+  expect(Object.keys(fr.descriptions)).toEqual(playable);
+  expect(Object.keys(en.descriptions)).toEqual(playable);
 });
 
 it('keeps at most the centre and its immediate neighbours without wrapping', () => {
