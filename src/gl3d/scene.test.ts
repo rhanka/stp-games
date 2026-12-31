@@ -351,3 +351,15 @@ describe('models', () => {
     expect(r3.shapes('halo')).toMatchObject([{ position: [1, 2, 0], color: GLASS }]);
   });
 });
+
+it('leaves an empty baked model out of the draw list until it has triangles', () => {
+  const scene = new Scene({ view: { width: 360, height: 480 }, theme: testTheme, reducedMotion: false });
+  scene.begin(camera);
+  scene.still('scenery', bake, () => {}, 0);
+  expect(scene.stats().drawCalls).toBe(0);
+  scene.reset();
+  scene.begin(camera);
+  scene.still('scenery', bake, r => r.box(0, 0, 0, 1, 1, 1, RED), 1);
+  expect(scene.stats().drawCalls).toBe(1);
+  expect(scene.stats().triangles).toBeGreaterThan(0);
+});

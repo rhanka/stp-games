@@ -14,6 +14,8 @@ The linked Sketchfab uploads identify the original works and authors. The input 
 | Selva | [Selva Hypercar concept by Max Hordin 2019](https://sketchfab.com/3d-models/selva-hypercar-concept-by-max-hordin-2019-e426a6e57b364b3fa6c29775c72cac05) by [Max Hordin](https://sketchfab.com/maxhordin) | [Objaverse GLB](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-147/e426a6e57b364b3fa6c29775c72cac05.glb) |
 | Vacum GT | [vacum gt](https://sketchfab.com/3d-models/vacum-gt-2b4231d8c4bf405893e3f7385e69e9be) by [MZdesignart](https://sketchfab.com/MZdesignart) | [Objaverse GLB](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-053/2b4231d8c4bf405893e3f7385e69e9be.glb) |
 
+The catalogue cover and its flat fallback depict the adapted Goblin in a new game-engine render and a tracing of that render, respectively. The model credit and CC BY 4.0 link are also available in the garage’s model credits.
+
 ### Changes made for the game
 
 - Goblin. Removed the plate geometry, layered clear-coat shell and ground shadow. Painted out emblems and wheel marks in the body atlas and omitted the embossed sidewall lettering. Combined color, paint and light masks and tyre tread into one atlas, and gave the rear discs red lenses. The source maps are 1024 × 512, and Detailed keeps that density.
@@ -80,5 +82,6 @@ The full car directory weighs 7,702,770 bytes including the source record and li
 | Offline fallback car and rival livery | Original geometry in [car.ts](car.ts) | Original work for this game, reserved by the project owner. |
 | Circuit and dockside city | Original route in [track.ts](track.ts) and generated scenery in [city.ts](city.ts) | Original work for this game, reserved by the project owner. |
 | Motor, tyres, wind, rain and race cues | Existing synthesis in [held.ts](../../audio/held.ts) and [effects.ts](../../audio/effects.ts) | Existing project code under the [repository licence](../../../LICENSE). |
-| Interface and race picture | Original geometry in [hud.ts](hud.ts) and [box.ts](box.ts) | Original work for this game, reserved by the project owner. |
+| Race interface | Original geometry in [hud.ts](hud.ts) | Original work for this game, reserved by the project owner. |
+| Catalogue cover and flat fallback | [Catalogue render](../../shell/theme/pictures/box-quai-sillage.webp) and [tracing](box.ts) of the adapted Goblin | CC BY 4.0, derived from ollitei's Goblin. |
 | Shared typography | [Caprasimo](https://github.com/docrepair-fonts/caprasimo-fonts) and [Gabarito](https://github.com/naipefoundry/gabarito), bundled by the shell | SIL Open Font License 1.1. Local notices for [Caprasimo](../../shell/fonts/caprasimo-LICENSE.txt) and [Gabarito](../../shell/fonts/gabarito-LICENSE.txt). |

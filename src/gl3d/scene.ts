@@ -281,6 +281,7 @@ export class Scene implements Renderer3D {
       stills.set(name, batch);
       batches.splice(translucent ? batches.length : batches.indexOf(this.#shadows), 0, batch);
     }
+    if (!batch.model?.indices.length) return;
     batch.fixed = this.depth === 0 && batch.count === 0;
     this.write(batch, 0, 0, 0, 1, 1, 1, 0, OPAQUE);
   }

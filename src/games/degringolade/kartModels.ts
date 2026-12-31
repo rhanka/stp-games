@@ -312,7 +312,8 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
   const washState = water && washerState();
   const barState = id === 'bulldog' && parts.length > 6 ? barbellState() : undefined;
   const glass = parts[1];
-  const joints = new Float32Array((geometry.tail ? tailSlot + 1 : id === 'lame' ? 10 : parts.length - 1) * 12);
+  const machineJoints = id === 'frelon' ? armSlots[1] + ARM_JOINTS : id === 'lame' ? 10 : parts.length - 1;
+  const joints = new Float32Array((geometry.tail ? tailSlot + 1 : machineJoints) * 12);
   const rig = { ...geometry.opaque, joints };
   const glazing = geometry.glass && { ...geometry.glass, joints };
   const glassKey = key + '-glass';

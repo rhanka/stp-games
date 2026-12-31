@@ -246,3 +246,17 @@ it('moves Croc’s tail with his body and turns it into the slide in the same dr
   expect(model.joints!.slice(15 * 12)).not.toEqual(rest);
   expect(scene.batches.filter(({ count, model }) => count && model?.joints)).toHaveLength(1);
 });
+
+it('keeps both inflatable arms animated when Bras-en-l’Air has a rider without a tail', () => {
+  const race = start();
+  const show = createShow(race, paris);
+  const i = 5;
+  scene.reset();
+  scene.begin(camera);
+  const pose = show.poses[i];
+  pose.life.throttle = 0.85;
+  drawKart(scene, race.karts[i], pose, 0.3, false, LEVELS.normal.top, false, early(scene, i));
+  const joints = scene.batches.find(({ count, model }) => count && model?.joints)?.model?.joints;
+  expect(joints).toHaveLength(15 * 12);
+  expect(joints!.slice(14 * 12).some(value => value !== 0)).toBe(true);
+});
