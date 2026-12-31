@@ -1,6 +1,6 @@
 import { spoken } from '../../../core/i18n';
 import type { Words } from '../../../core/words';
-import type { TrickLabels } from '../descent/hud';
+import type { ParkTrickLabels } from '../descent/parkDecor';
 
 export const fr = {
   summary: 'Enchaîne tremplins, rails et half-pipe de nuit sous les projecteurs.',
@@ -30,7 +30,7 @@ export const fr = {
     railFlat: 'Slide rail',
     railKink: 'Rail cassé',
     box: 'Slide box',
-  } satisfies TrickLabels as TrickLabels,
+  } satisfies ParkTrickLabels as ParkTrickLabels,
 };
 
 export const en: typeof fr = {

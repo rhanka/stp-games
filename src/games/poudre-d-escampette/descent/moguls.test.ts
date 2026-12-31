@@ -4,7 +4,8 @@ import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { VIEW } from '../../../gl3d/testContext';
 import createBosses from './bossesPart';
 import { MOGUL_FIELD, MOGULS_COURSE, MOGULS_JUMPS, MOGULS_STRIP, mogulsCentre, mogulsFeaturesAt, mogulsGround, wornLineDistance } from './mogulsCourse';
-import { DT, start, step, type Craft, type Ride } from './rules';
+import { stepMoguls } from './mogulsRules';
+import { DT, start, type Craft, type Ride } from './rules';
 import { jumpZone } from './track';
 
 describe('Les Bosses — moguls run (B3)', () => {
@@ -48,10 +49,10 @@ describe('Les Bosses — moguls run (B3)', () => {
         const sample = MOGUL_FIELD.sample(r.x, r.s);
         const crouch = absorb && sample.crest > 0.2;
         const steer = (mogulsCentre(r.s + 8) + 1.8 - r.x) * 0.10 - r.direction * 0.6;
-        r = step(r, { steer, crouch, pop: false }, MOGULS_COURSE);
+        r = stepMoguls(r, { steer, crouch, pop: false }, MOGULS_COURSE);
         maxDrift = Math.max(maxDrift, Math.abs(r.x - (mogulsCentre(r.s) + 1.8)));
       }
-      return { absorbed: r.mogulsAbsorbed, bucked: r.mogulsBucked, maxDrift, distance: r.s - 200 };
+      return { absorbed: r.mogulsAbsorbed ?? 0, bucked: r.mogulsBucked ?? 0, maxDrift, distance: r.s - 200 };
     };
 
     const smooth = runSegment(true);
@@ -77,7 +78,7 @@ describe('Les Bosses — moguls run (B3)', () => {
           const crouch = !popped && r.s >= pad.s - 10 && !r.air;
           if (shouldPop) popped = true;
           const grab = r.air && r.airTime > 0.08 && r.airTime < 0.45 ? 'nose' as const : null;
-          r = step(r, { steer, crouch: crouch && !shouldPop, pop: shouldPop, grab }, MOGULS_COURSE);
+          r = stepMoguls(r, { steer, crouch: crouch && !shouldPop, pop: shouldPop, grab }, MOGULS_COURSE);
           if (r.event === 'jump' && r.s >= pad.s - 2) jumped = true;
           if (jumped && (r.event === 'land' || r.event === 'trick')) { landed = true; break; }
           expect(r.falls, `${craft} v=${speed} on ${pad.id}`).toBe(0);
@@ -95,7 +96,7 @@ describe('Les Bosses — moguls run (B3)', () => {
     while (!r.finished && r.tick < 60 * 120) {
       const steer = (mogulsCentre(r.s + 10) - r.x) * 0.10 - r.direction * 0.7;
       const sample = MOGUL_FIELD.sample(r.x, r.s);
-      r = step(r, { steer, crouch: sample.crest > 0.18, pop: false }, MOGULS_COURSE);
+      r = stepMoguls(r, { steer, crouch: sample.crest > 0.18, pop: false }, MOGULS_COURSE);
       if (r.event === 'jump' && firstJumpTime === Infinity) firstJumpTime = r.tick * DT;
     }
     const seconds = r.tick * DT;

@@ -37,7 +37,7 @@ export function createEffects(course: Course = COMBE_COURSE) {
       const energy = Math.abs(Math.sin(r.edge)) * r.speed / 23;
       const burst = r.event === 'land' ? 43 : r.event === 'fall' ? 29 : 0;
       const impact = Number(!!burst);
-      emitted += r.air || r.fall || r.railId !== null ? 0 : (3 + energy * 178) * spray * DT;
+      emitted += r.air || r.fall || r.railId ? 0 : (3 + energy * 178) * spray * DT;
       const count = Math.min(112 - flakes.length, burst + Math.floor(emitted));
       emitted %= 1;
       if (!count) return;

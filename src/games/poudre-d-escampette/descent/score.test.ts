@@ -9,15 +9,17 @@ import * as parkStory from '../stories/park';
 import * as mainTexts from '../texts';
 import { COMBE_COURSE } from './course';
 import { MOGULS_COURSE } from './mogulsCourse';
+import { scoreBosses } from './mogulsRules';
 import { PARK_COURSE } from './parkCourse';
+import { scorePark } from './parkRules';
 import { DT, start } from './rules';
-import { scoreRun } from './score';
+import { scoreCombe } from './score';
 
 describe('scoring, stars and bilingual lessons (E + G)', () => {
   it('scores park by tricks, moguls by line+air+time, and combe by line+time+tricks with first star for any careful finish', () => {
     const baseCombe = start('skis', COMBE_COURSE);
-    const carefulCombe = scoreRun('combe', { ...baseCombe, trickScore: 0, falls: 0 }, 118);
-    const fastTrickyCombe = scoreRun('combe', { ...baseCombe, trickScore: 3_500, falls: 0 }, 78);
+    const carefulCombe = scoreCombe({ ...baseCombe, trickScore: 0, falls: 0 }, 118);
+    const fastTrickyCombe = scoreCombe({ ...baseCombe, trickScore: 3_500, falls: 0 }, 78);
     expect(carefulCombe.stars).toBeGreaterThanOrEqual(1);
     expect(fastTrickyCombe.stars).toBe(3);
     expect(fastTrickyCombe.total).toBeGreaterThan(carefulCombe.total);
@@ -25,23 +27,23 @@ describe('scoring, stars and bilingual lessons (E + G)', () => {
     expect(fastTrickyCombe.breakdown.line).toBeGreaterThan(0);
     expect(fastTrickyCombe.breakdown.time).toBeGreaterThan(0);
     // Keep the coded Combe star thresholds (7,800 for 2 stars, 11,000 for 3 stars).
-    expect(scoreRun('combe', { ...baseCombe, trickScore: 0, falls: 0 }, 110).stars).toBe(2); // 3,300 + 4,500 = 7,800
-    expect(scoreRun('combe', { ...baseCombe, trickScore: 0, falls: 0 }, 111).stars).toBe(1); // 3,230 + 4,500 = 7,730
-    expect(scoreRun('combe', { ...baseCombe, trickScore: 1_100, falls: 0 }, 80).stars).toBe(3); // 5,400 + 4,500 + 1,100 = 11,000
-    expect(scoreRun('combe', { ...baseCombe, trickScore: 1_099, falls: 0 }, 80).stars).toBe(2); // 10,999
+    expect(scoreCombe({ ...baseCombe, trickScore: 0, falls: 0 }, 110).stars).toBe(2); // 3,300 + 4,500 = 7,800
+    expect(scoreCombe({ ...baseCombe, trickScore: 0, falls: 0 }, 111).stars).toBe(1); // 3,230 + 4,500 = 7,730
+    expect(scoreCombe({ ...baseCombe, trickScore: 1_100, falls: 0 }, 80).stars).toBe(3); // 5,400 + 4,500 + 1,100 = 11,000
+    expect(scoreCombe({ ...baseCombe, trickScore: 1_099, falls: 0 }, 80).stars).toBe(2); // 10,999
 
     const basePark = start('board', PARK_COURSE);
-    const carefulPark = scoreRun('park', { ...basePark, trickScore: 0, falls: 0 }, 80);
-    const midPark = scoreRun('park', { ...basePark, trickScore: 4_000, falls: 1 }, 74);
-    const proPark = scoreRun('park', { ...basePark, trickScore: 8_500, falls: 0 }, 70);
+    const carefulPark = scorePark({ ...basePark, trickScore: 0, falls: 0 });
+    const midPark = scorePark({ ...basePark, trickScore: 4_000, falls: 1 });
+    const proPark = scorePark({ ...basePark, trickScore: 8_500, falls: 0 });
     expect(carefulPark.total).toBe(0);
     expect(carefulPark.stars).toBe(1);
     expect(midPark.stars).toBe(2);
     expect(proPark.stars).toBe(3);
 
     const baseBosses = start('skis', MOGULS_COURSE);
-    const carefulBosses = scoreRun('bosses', { ...baseBosses, mogulsAbsorbed: 10, mogulsBucked: 2, mogulLineTicks: 800, mogulFieldTicks: 1000, trickScore: 0, falls: 0 }, 56);
-    const proBosses = scoreRun('bosses', { ...baseBosses, mogulsAbsorbed: 24, mogulsBucked: 0, mogulLineTicks: 1000, mogulFieldTicks: 1000, trickScore: 2_500, falls: 0 }, 45);
+    const carefulBosses = scoreBosses({ ...baseBosses, mogulsAbsorbed: 10, mogulsBucked: 2, mogulLineTicks: 800, mogulFieldTicks: 1000, trickScore: 0, falls: 0 }, 56);
+    const proBosses = scoreBosses({ ...baseBosses, mogulsAbsorbed: 24, mogulsBucked: 0, mogulLineTicks: 1000, mogulFieldTicks: 1000, trickScore: 2_500, falls: 0 }, 45);
     expect(carefulBosses.stars).toBeGreaterThanOrEqual(1);
     expect(proBosses.stars).toBe(3);
     expect(proBosses.total).toBeGreaterThan(carefulBosses.total);

@@ -2,26 +2,26 @@ import type { Renderer } from '../../../core/contract';
 import type { Color } from '../../../gl/types';
 import { COMBE_COURSE } from './course';
 import type { Ride } from './rules';
-import { contactRadius, type Course } from './track';
+import { contactRadius, type Course, type JumpPad, type Surface } from './track';
 
-const dayColors = {
+const dayColors: Readonly<Record<Surface, Color>> = {
   groomed: [.89, .94, .98, 1], powder: [.97, .98, 1, 1],
   ice: [.70, .83, .94, 1], crust: [.84, .89, .95, 1],
-} satisfies Record<string, Color>;
-const nightColors = {
-  groomed: [.15, .22, .34, 1], powder: [.10, .16, .27, 1],
-  ice: [.20, .30, .44, 1], crust: [.14, .20, .32, 1],
-} satisfies Record<string, Color>;
+};
 const grove = [.18, .34, .44, 1] as const;
 const pole = [.65, .24, .21, 1] as const;
 const cliffColor = [.34, .40, .49, 1] as const;
 const lipColor = [.92, .68, .24, 1] as const;
-const easyColor = [.20, .72, .68, 1] as const;
-const railColor = [.78, .86, .94, 1] as const;
 
-/** Flat view of the same course, including the same obstacles, jumps, rails and snow boundaries. */
-export function drawMap(r: Renderer, ride: Ride, width: number, height: number, course: Course = COMBE_COURSE) {
-  const colors = course.night ? nightColors : dayColors;
+export interface MapExtra {
+  readonly colors?: Readonly<Record<Surface, Color>>;
+  padColor?(pad: JumpPad): Color | undefined;
+  overlay?(r: Renderer, course: Course, x: (u: number) => number, y: (s: number) => number, near: number, far: number): void;
+}
+
+/** Flat view of the same course, including obstacles, jumps and snow boundaries. */
+export function drawMap(r: Renderer, ride: Ride, width: number, height: number, course: Course = COMBE_COURSE, extra?: MapExtra) {
+  const colors = extra?.colors ?? dayColors;
   const across = Math.min(width / 42, 16);
   const along = height / 106;
   const riderY = height * .72;
@@ -54,14 +54,10 @@ export function drawMap(r: Renderer, ride: Ride, width: number, height: number, 
   for (const pad of course.jumps) {
     if (pad.s < near - 12 || pad.s > far + 12) continue;
     const centreX = x(course.centre(pad.s) + pad.xOffset);
-    const col = pad.kind === 'cliff' ? cliffColor : pad.tier === 'easy' ? easyColor : lipColor;
+    const col = extra?.padColor?.(pad) ?? (pad.kind === 'cliff' ? cliffColor : lipColor);
     r.line(centreX - pad.halfWidth * across, y(pad.s), centreX + pad.halfWidth * across, y(pad.s), 3, col);
   }
-  for (const rail of course.rails) {
-    if (rail.sEnd < near || rail.sStart > far) continue;
-    const col = rail.tier === 'easy' ? easyColor : railColor;
-    r.line(x(course.centre(rail.sStart) + rail.xOffset), y(rail.sStart), x(course.centre(rail.sEnd) + rail.xOffset), y(rail.sEnd), rail.kind === 'box' ? 5 : 3, col);
-  }
+  extra?.overlay?.(r, course, x, y, near, far);
   if (course.length >= near && course.length <= far) for (let u = -10; u < 10; u += 2) {
     band(course.length - .8, course.length + .8, u, u + 2, u % 4 ? colors.powder : grove);
   }

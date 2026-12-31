@@ -40,11 +40,7 @@ const snow = `
     vec3 glacier = vec3(.41, .59, .74) * (.94 + .12 * wind.g + .07 * drift.g);
     vec3 surface = mix(white, glacier, ice) * (1.0 - crack * .28);
     float side = max(dot(normal, keyDir), 0.0);
-    float night = smoothstep(0.0, 0.14, keyColor.b - keyColor.r);
-    float flood = mix(1.0, .58 + .52 * (.5 + .5 * cos(p.y * .19635)) * (1.0 - smoothstep(9.0, 24.0, abs(p.x))), night);
-    vec3 dayAmb = mix(vec3(.28, .39, .57), vec3(.57, .66, .77), side);
-    vec3 nightAmb = mix(vec3(.11, .18, .33), vec3(.34, .44, .62), side);
-    vec3 ambient = mix(dayAmb, nightAmb, night);
+    vec3 ambient = mix(vec3(.28, .39, .57), vec3(.57, .66, .77), side);
     float grazing = 1.0 - clamp(dot(normal, v), 0.0, 1.0);
     float reflection = grazing * grazing * grazing * grazing * ice;
     #if DESCENT_DETAIL
@@ -53,12 +49,11 @@ const snow = `
     #else
       float glint = 0.0;
     #endif
-    vec3 litSnow = surface * (ambient + keyColor * side * .68) * flood
+    vec3 litSnow = surface * (ambient + keyColor * side * .68)
       + reflection * mix(vec3(.13, .26, .37), vec3(.40, .52, .66), smoothstep(.25, .80, wind.b))
-      + glint * vec3(.75, .86, .96) * flood;
+      + glint * vec3(.75, .86, .96);
     litSnow *= mix(vec3(1.0), vec3(.40, .57, .77), vSpruceShadow);
-    vec3 fogColor = mix(vec3(.45, .58, .71), vec3(.05, .09, .20), night);
-    vec3 fogged = mix(litSnow, fogColor, min(.78, 1.0 - exp(-max(snowDepth - 37.0, 0.0) * .006)));
+    vec3 fogged = mix(litSnow, vec3(.45, .58, .71), min(.74, 1.0 - exp(-max(snowDepth - 37.0, 0.0) * .006)));
     vec3 stone = base * (.55 + .38 * side);
     res = vec4(dev(mix(fogged, stone, vStone)), 1.0);
     return;

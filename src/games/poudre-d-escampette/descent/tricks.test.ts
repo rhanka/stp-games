@@ -7,6 +7,7 @@ import { placeWide } from '../../../shell/placeBoard';
 import createCombe from '../parts/combe';
 import { createHand } from './hand';
 import { drawAlpineHud } from './hud';
+import { stepPark } from './parkRules';
 import { drawSacha } from './rider';
 import { DT, REST, start, step, type Craft, type Input, type Ride } from './rules';
 import { evaluateTrick, type GrabKind } from './tricks';
@@ -285,9 +286,9 @@ describe('spin, flip, grab, rail and landing rules (D)', () => {
     expect(awarded[3]).toBeGreaterThan(awarded[0] * 3);
 
     // Direct repetition check on fresh multiplier: 1st > 2nd > 3rd
-    const first = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0, railKind: null, railDist: 0, railKinked: false }, {}, [], 1)!;
-    const second = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0, railKind: null, railDist: 0, railKinked: false }, first.nextCounts, [], 1)!;
-    const third = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0, railKind: null, railDist: 0, railKinked: false }, second.nextCounts, [], 1)!;
+    const first = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0 }, {}, [], 1)!;
+    const second = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0 }, first.nextCounts, [], 1)!;
+    const third = evaluateTrick({ spinDeg: 360, flips: 0, flipDir: 0, grab: null, grabHold: 0 }, second.nextCounts, [], 1)!;
     expect(first.award.points).toBeGreaterThan(second.award.points);
     expect(second.award.points).toBeGreaterThan(third.award.points);
     expect(second.award.repeated).toBe(true);
@@ -304,8 +305,8 @@ describe('spin, flip, grab, rail and landing rules (D)', () => {
     let entered = false;
     let exitedWithTrick = false;
     for (let i = 0; i < 200; i++) {
-      const steer = balanced.railId ? -Math.sign(balanced.railBalance) * Math.min(1, Math.abs(balanced.railBalance) * 2.5) : 0;
-      balanced = step(balanced, { ...REST, steer }, course);
+      const steer = balanced.railId ? -Math.sign(balanced.railBalance ?? 0) * Math.min(1, Math.abs(balanced.railBalance ?? 0) * 2.5) : 0;
+      balanced = stepPark(balanced, { ...REST, steer }, course);
       if (balanced.railId) entered = true;
       if (entered && balanced.event === 'trick') { exitedWithTrick = true; break; }
     }
@@ -318,8 +319,8 @@ describe('spin, flip, grab, rail and landing rules (D)', () => {
     let slipped: Ride = { ...start('skis', course), s: 61, x: 0, y: course.ground(0, 61) + 1.1, vy: -0.5, speed: 16, air: true, comboMult: 3, comboKeys: ['spin-360', 'grab-nose'] };
     let fellOff = false;
     for (let i = 0; i < 120; i++) {
-      slipped = step(slipped, { ...REST, steer: 1 }, course);
-      if (slipped.railCooldown > 0 && slipped.trickScore === 0) { fellOff = true; break; }
+      slipped = stepPark(slipped, { ...REST, steer: 1 }, course);
+      if ((slipped.railCooldown ?? 0) > 0 && slipped.trickScore === 0) { fellOff = true; break; }
     }
     expect(fellOff).toBe(true);
     expect(slipped.comboMult).toBe(1);

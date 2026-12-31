@@ -1,5 +1,6 @@
 import type { Color } from '../../../gl/types';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
+import { SACHA } from './riders';
 import type { Craft } from './rules';
 import type { GrabKind } from './tricks';
 
@@ -25,10 +26,7 @@ export interface RiderPose {
 /** A replacement model receives metres, radians and posture amounts, with its origin at the boots. */
 export type DrawRider = (renderer: Renderer3D, pose: Readonly<RiderPose>) => void;
 
-const ink = [0.13, 0.16, 0.26, 1] as const;
-const plum = [0.30, 0.16, 0.31, 1] as const;
-const berry = [0.88, 0.30, 0.39, 1] as const;
-const ivory = [0.87, 0.96, 0.94, 1] as const;
+const { pants: ink, helmet: plum, jacket: berry, gear: ivory } = SACHA.palette;
 
 function limb(r: Renderer3D, a: Vec3, b: Vec3, wide: number, deep: number, color: Color) {
   const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -51,14 +49,14 @@ export function coursePoint({ position: [x, y, z], heading, pitch }: RiderPose) 
   };
 }
 
+const GRAB_TWEAK: Readonly<Record<GrabKind, readonly [number, number, number]>> = {
+  nose: [0.24, 0, 0.08], tail: [-0.24, 0, -0.08], edge: [0.06, 0.24, -0.30], cross: [0.06, -0.24, 0.30],
+};
+
 function grabTweak(grab: GrabKind | null | undefined, amount: number): readonly [number, number, number] {
   if (!grab || amount <= 0) return [0, 0, 0];
-  switch (grab) {
-    case 'nose': return [0.24 * amount, 0, 0.08 * amount];
-    case 'tail': return [-0.24 * amount, 0, -0.08 * amount];
-    case 'edge': return [0.06 * amount, 0.24 * amount, -0.30 * amount];
-    case 'cross': return [0.06 * amount, -0.24 * amount, 0.30 * amount];
-  }
+  const [p, y, r] = GRAB_TWEAK[grab];
+  return [p * amount, y * amount, r * amount];
 }
 
 /** Enters the coordinates of the rider, shared by the studio model and its fallback. */

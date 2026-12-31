@@ -1,6 +1,15 @@
 import { chance } from '../../../core/random';
 import { clamp } from '../maths';
-import { jumpZone, railZone, type Course, type Feature, type JumpPad, type RailPad, type Surface } from './track';
+import { jumpZone, type Course, type Feature, type JumpPad, type RailPad, type Surface } from './track';
+
+export function railZone(rail: RailPad) {
+  return {
+    sMin: rail.sStart - 8,
+    sMax: rail.sEnd + 10,
+    xMin: rail.xOffset - rail.halfWidth - 2.0,
+    xMax: rail.xOffset + rail.halfWidth + 2.0,
+  };
+}
 
 export const PARK_LENGTH = 1380;
 export const PARK_HALF_WIDTH = 22;

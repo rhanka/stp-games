@@ -8,44 +8,37 @@ export interface TrickAward {
   readonly flips: number;
   readonly flipDir: -1 | 0 | 1;
   readonly grab: GrabKind | null;
-  readonly railKind: RailKind | null;
+  readonly railKind?: RailKind | null;
   readonly basePoints: number;
   readonly points: number;
   readonly multiplier: number;
   readonly repeated: boolean;
 }
 
+export interface TrickSpec {
+  readonly spinDeg: number;
+  readonly flips: number;
+  readonly flipDir: -1 | 0 | 1;
+  readonly grab: GrabKind | null;
+  readonly grabHold: number;
+  readonly extra?: { readonly key: string; readonly points: number; readonly railKind?: RailKind };
+}
+
 const SPIN_POINTS: Readonly<Record<number, number>> = { 180: 200, 360: 450, 540: 750, 720: 1150 };
 const GRAB_POINTS: Readonly<Record<GrabKind, number>> = { nose: 220, tail: 240, edge: 260, cross: 280 };
 
-export function spinBase(deg: number): number {
-  if (deg < 180) return 0;
-  return SPIN_POINTS[deg] ?? (1150 + Math.round(((deg - 720) / 180) * 400));
-}
+export const spinBase = (deg: number) =>
+  deg < 180 ? 0 : SPIN_POINTS[deg] ?? (1150 + Math.round(((deg - 720) / 180) * 400));
 
-export function grabBase(grab: GrabKind, holdSeconds: number): number {
-  const holdBonus = 1 + Math.min(0.5, Math.max(0, holdSeconds - 0.16) * 0.7);
-  return Math.round(GRAB_POINTS[grab] * holdBonus);
-}
+export const grabBase = (grab: GrabKind, hold: number) =>
+  Math.round(GRAB_POINTS[grab] * (1 + Math.min(0.5, Math.max(0, hold - 0.16) * 0.7)));
 
-export function flipBase(flips: number): number {
-  if (flips <= 0) return 0;
-  return flips === 1 ? 650 : 650 + (flips - 1) * 750;
-}
+export const flipBase = (flips: number) =>
+  flips <= 0 ? 0 : 650 + (flips - 1) * 750;
 
-export function railBase(kind: RailKind, distance: number, kinked: boolean): number {
-  if (distance < 1.2) return 0;
-  if (kind === 'box') return Math.round(180 + distance * 16);
-  if (kind === 'rail-kink') return Math.round((kinked ? 440 : 280) + distance * 28);
-  return Math.round(260 + distance * 22);
-}
-
-/**
- * Computes trick value, repetition discount, and chain multiplier update.
- * A chain of different tricks increases the multiplier up to x6; repeated tricks pay less.
- */
+/** Computes trick value, repetition discount, and chain multiplier update (up to x6). */
 export function evaluateTrick(
-  spec: { spinDeg: number; flips: number; flipDir: -1 | 0 | 1; grab: GrabKind | null; grabHold: number; railKind: RailKind | null; railDist: number; railKinked: boolean },
+  spec: TrickSpec,
   usedCounts: Readonly<Record<string, number>>,
   comboKeys: readonly string[],
   comboMult: number,
@@ -54,13 +47,10 @@ export function evaluateTrick(
   let base = 0;
   let variety = 0;
 
-  if (spec.railKind) {
-    const pts = railBase(spec.railKind, spec.railDist, spec.railKinked);
-    if (pts > 0) {
-      parts.push(spec.railKind);
-      base += pts;
-      variety++;
-    }
+  if (spec.extra && spec.extra.points > 0) {
+    parts.push(spec.extra.key);
+    base += spec.extra.points;
+    variety++;
   }
   if (spec.spinDeg >= 180) {
     parts.push(`spin-${spec.spinDeg}`);
@@ -72,26 +62,19 @@ export function evaluateTrick(
     base += flipBase(spec.flips);
     variety++;
   }
-  if (spec.grab && spec.grabHold >= 0.14) {
-    parts.push(`grab-${spec.grab}`);
-    base += grabBase(spec.grab, spec.grabHold);
+  const grab = spec.grab && spec.grabHold >= 0.14 ? spec.grab : null;
+  if (grab) {
+    parts.push(`grab-${grab}`);
+    base += grabBase(grab, spec.grabHold);
     variety++;
   }
-
-  if (base === 0 || parts.length === 0) return null;
+  if (!base) return null;
 
   const key = parts.join('+');
   const prior = usedCounts[key] ?? 0;
-  const repeated = prior > 0;
-  const discount = 1 / (1 + 0.65 * prior);
-  const discounted = Math.max(40, Math.round(base * discount));
-
-  const isNewInChain = !comboKeys.includes(key);
-  const stepUp = isNewInChain ? (comboKeys.length > 0 ? 1 : 0) + (variety > 1 ? 1 : 0) : 0;
-  const nextMult = Math.min(6, Math.max(1, comboMult + stepUp));
-  const points = Math.round(discounted * nextMult);
-  const nextKeys = isNewInChain ? [...comboKeys, key] : comboKeys;
-  const nextCounts = { ...usedCounts, [key]: prior + 1 };
+  const discounted = Math.max(40, Math.round(base / (1 + 0.65 * prior)));
+  const isNew = !comboKeys.includes(key);
+  const nextMult = Math.min(6, Math.max(1, comboMult + (isNew ? (comboKeys.length > 0 ? 1 : 0) + (variety > 1 ? 1 : 0) : 0)));
 
   return {
     award: {
@@ -99,15 +82,15 @@ export function evaluateTrick(
       spinDeg: spec.spinDeg,
       flips: spec.flips,
       flipDir: spec.flipDir,
-      grab: spec.grab && spec.grabHold >= 0.14 ? spec.grab : null,
-      railKind: spec.railKind,
+      grab,
+      ...(spec.extra?.railKind ? { railKind: spec.extra.railKind } : {}),
       basePoints: base,
-      points,
+      points: Math.round(discounted * nextMult),
       multiplier: nextMult,
-      repeated,
+      repeated: prior > 0,
     },
     nextMult,
-    nextKeys,
-    nextCounts,
+    nextKeys: isNew ? [...comboKeys, key] : comboKeys,
+    nextCounts: { ...usedCounts, [key]: prior + 1 },
   };
 }

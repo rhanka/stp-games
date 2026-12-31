@@ -1,5 +1,4 @@
 import { orbit, perspective } from '../../../gl3d/matrix';
-import type { Model } from '../../../gl3d/scene';
 import type { EyeView, Renderer3D, SceneLook } from '../../../gl3d/types';
 import { clamp, near } from '../maths';
 import { SKIES } from '../sky';
@@ -7,7 +6,6 @@ import { COMBE_COURSE } from './course';
 import { createEffects } from './effects';
 import { createLand, type StripDecorator } from './land';
 import { createPanorama } from './panorama';
-import { drawModel } from './render';
 import { createSacha } from './sacha';
 import type { RiderPose } from './rider';
 import { SACHA, type RiderSpec } from './riders';
@@ -30,21 +28,27 @@ const dayLook: SceneLook = {
 
 export interface NightScene {
   readonly look: SceneLook;
-  readonly peaks: Model;
+  draw(r3: Renderer3D, eyeX: number, y: number, eyeS: number): void;
 }
 
-export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate?: StripDecorator, rider: RiderSpec = SACHA, night?: () => NightScene) {
+export interface ViewExtras {
+  readonly decorate?: StripDecorator;
+  readonly night?: () => NightScene;
+  sideView?(r: Readonly<Ride>): number;
+  pose?(r: Readonly<Ride>, pose: RiderPose): void;
+}
+
+export function createView(craft: Craft, course: Course = COMBE_COURSE, extras?: ViewExtras, rider: RiderSpec = SACHA) {
   const sacha = createSacha(craft, course, rider);
   const panorama = createPanorama();
   const area = { x: 0, y: 0, width: 1, height: 1 };
   const projection = new Float32Array(16), view = new Float32Array(16);
   const eye: EyeView = { projection, view, area };
   const camera = { views: [eye] };
-  const land = createLand(course, decorate);
+  const land = createLand(course, extras?.decorate);
   const effects = createEffects(course);
   const tracks = createTracks(course);
-  const dark = night?.();
-  const nightPeaks = dark?.peaks ?? null;
+  const dark = extras?.night?.();
   const look = dark?.look ?? dayLook;
   const startX = course.centre(0);
   let x = startX, rise = 0, yaw = 0, roll = 0, sideView = 0;
@@ -70,8 +74,7 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
       const eyeS = r.s - back;
       x = calm ? r.x : clamp(near(x, r.x, 9, dt), r.x - 0.62, r.x + 0.62);
       const down = (course.ground(x, r.s - 4) - course.ground(x, r.s + 25)) / 29;
-      // Gently swing toward a 3/4 profile during big air tricks or rail slides so spins, flips and grabs read clearly.
-      const wantedSide = calm ? 0 : tricking ? 0.85 : r.railId ? 0.65 : 0;
+      const wantedSide = calm ? 0 : tricking ? 0.85 : extras?.sideView?.(r) ?? 0;
       sideView = near(sideView, wantedSide, 5.5, dt);
       const eyeX = x + (calm ? -0.37 : -0.48 - 0.35 * r.edge - sideView);
       const floorAt = course.ground(eyeX, eyeS);
@@ -103,19 +106,12 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
       land.prepare(r.s, r3.level === 'low' || r3.level === 'plain');
       r3.begin(camera, look);
       land.draw(r3, r.s);
-      if (nightPeaks) {
-        r3.push();
-        r3.translate(eyeX * 0.85, y - 10, -eyeS);
-        drawModel(r3, 'descent-night-peaks', nightPeaks);
-        r3.pop();
-      } else {
-        panorama.draw(r3, eyeX, y, eyeS);
-      }
+      if (dark) dark.draw(r3, eyeX, y, eyeS);
+      else panorama.draw(r3, eyeX, y, eyeS);
 
       const dx = .55 * Math.sin(r.heading);
       const ds = .55 * Math.cos(r.heading);
       const slope = Math.atan2(course.ground(r.x - dx, r.s - ds) - course.ground(r.x + dx, r.s + ds), 1.1);
-      const railAngle = r.railId ? (r.craft === 'board' ? Math.PI * 0.5 : 1.12) : 0;
       const pose: RiderPose = {
         craft: r.craft,
         position: [r.x, r.y + 0.010, -r.s],
@@ -126,10 +122,9 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
         flipAngle: r.flipAngle,
         grab: r.grab,
         grabAmount: r.grab ? clamp(r.grabHold * 6, 0, 1) : 0,
-        railAngle,
-        railBalance: r.railId ? r.railBalance : 0,
         switchStance: r.switchStance,
       };
+      extras?.pose?.(r, pose);
       sacha.draw(r3, pose, dt, speed);
       tracks.draw(r3, r, eyeS, pose);
       effects.draw(r3, r, eyeS, y, eyeX);

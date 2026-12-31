@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
 import { speak } from '../../../core/i18n';
@@ -325,5 +325,38 @@ it.each<Craft>(['skis', 'board'])('keeps the Bowl within binding draw-call and t
     expect(peakCalls).toBeGreaterThan(0);
     expect(peakTris).toBeGreaterThan(riderTris);
     round.dispose();
+  }
+});
+
+it('keeps rail, mogul, park and bosses modules out of the Combe import graph', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const seen = new Set<string>();
+  const queue = [resolve(root, 'parts/combe.ts')];
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const code = readFileSync(file, 'utf8');
+    for (const [, spec] of code.matchAll(/^\s*import\s+(?!type\b).*?from\s+['"]([^'"]+)['"]/gm)) {
+      if (!spec.startsWith('.')) continue;
+      const base = resolve(dirname(file), spec);
+      const next = [`${base}.ts`, base].find((p) => existsSync(p) && p.startsWith(root));
+      if (next && !seen.has(next)) queue.push(next);
+    }
+  }
+  const rels = [...seen].map((p) => relative(root, p).replaceAll('\\', '/')).sort();
+  for (const excluded of [
+    'descent/parkRules.ts', 'descent/parkCourse.ts', 'descent/parkDecor.ts', 'descent/parkPart.ts',
+    'descent/mogulsRules.ts', 'descent/mogulsCourse.ts', 'descent/bossesPart.ts',
+    'stories/park.ts', 'stories/bosses.ts',
+  ]) {
+    expect(rels, excluded).not.toContain(excluded);
+  }
+  // No rail/mogul stepping, per-kind scoring, or night-park drawing remains in Combe's shared modules.
+  for (const file of ['descent/rules.ts', 'descent/tricks.ts', 'descent/score.ts', 'descent/hud.ts', 'descent/map.ts', 'descent/view.ts', 'descent/snowShader.ts']) {
+    const code = readFileSync(resolve(root, file), 'utf8');
+    for (const token of ['railBase', 'railHeightAt', 'nightColors', 'mogulBonus', 'mogulDrag', "kind === 'park'", "kind === 'bosses'", 'nightAmb']) {
+      expect(code, `${file} should not contain ${token}`).not.toContain(token);
+    }
   }
 });

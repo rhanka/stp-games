@@ -174,8 +174,11 @@ export const MOGULS_COURSE: Course = {
   powderEdge: 12.5,
   snowBands: [],
   jumps: MOGULS_JUMPS,
-  rails: [],
   moguls: MOGUL_FIELD,
+  shade(x: number, s: number) {
+    if (s < MOGUL_FIELD.sStart || s > MOGUL_FIELD.sEnd || Math.abs(x - mogulsCentre(s)) >= 12) return 0;
+    return MOGUL_FIELD.sample(x, s).trough * 0.38;
+  },
   centre: mogulsCentre,
   ground: mogulsGround,
   grade: mogulsGrade,

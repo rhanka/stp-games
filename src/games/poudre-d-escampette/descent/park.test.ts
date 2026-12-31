@@ -3,9 +3,10 @@ import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { VIEW } from '../../../gl3d/testContext';
 import createPark from './parkPart';
-import { HALF_PIPE, PARK_COURSE, PARK_JUMPS, PARK_LENGTH, PARK_RAILS, PARK_STRIP, parkCentre, parkFeaturesAt, parkGround } from './parkCourse';
-import { DT, REST, start, step, type Craft, type Ride } from './rules';
-import { jumpZone, railZone } from './track';
+import { HALF_PIPE, PARK_COURSE, PARK_JUMPS, PARK_LENGTH, PARK_RAILS, PARK_STRIP, parkCentre, parkFeaturesAt, parkGround, railZone } from './parkCourse';
+import { stepPark } from './parkRules';
+import { DT, REST, start, type Craft, type Ride } from './rules';
+import { jumpZone } from './track';
 
 describe('Le Snowpark at night under floodlights (B2)', () => {
   it('has three kicker sizes, flat & kinked rails, box, quarter pipe, half pipe, night lighting, and easy/hard pairs', () => {
@@ -79,7 +80,7 @@ describe('Le Snowpark at night under floodlights (B2)', () => {
           const shouldPop = !popped && r.s >= pad.s - 0.8 && !r.air;
           const crouch = !popped && r.s >= pad.s - 10 && !r.air;
           if (shouldPop) popped = true;
-          r = step(r, { steer, crouch: crouch && !shouldPop, pop: shouldPop }, PARK_COURSE);
+          r = stepPark(r, { steer, crouch: crouch && !shouldPop, pop: shouldPop }, PARK_COURSE);
           if (r.event === 'jump' && r.s >= pad.s - 2) jumped = true;
           if (jumped && r.event === 'land') { landed = true; break; }
           expect(r.falls, `${craft} v=${speed} on ${pad.id}`).toBe(0);
@@ -100,9 +101,9 @@ describe('Le Snowpark at night under floodlights (B2)', () => {
         let banked = false;
         for (let i = 0; i < 240; i++) {
           const steer = r.railId
-            ? -Math.sign(r.railBalance) * Math.min(1, Math.abs(r.railBalance) * 2.8)
+            ? -Math.sign(r.railBalance ?? 0) * Math.min(1, Math.abs(r.railBalance ?? 0) * 2.8)
             : (parkCentre(r.s + 4) + rail.xOffset - r.x) * 0.12;
-          r = step(r, { ...REST, steer }, PARK_COURSE);
+          r = stepPark(r, { ...REST, steer }, PARK_COURSE);
           if (r.railId === rail.id) slid = true;
           if (slid && r.event === 'trick') { banked = true; break; }
           expect(r.falls, `${craft} v=${speed} on ${rail.id}`).toBe(0);
@@ -117,7 +118,7 @@ describe('Le Snowpark at night under floodlights (B2)', () => {
     let r = start(craft, PARK_COURSE);
     while (!r.finished && r.tick < 60 * 150) {
       const steer = (parkCentre(r.s + 12) - r.x) * 0.08 - r.direction * 0.7;
-      r = step(r, { steer, crouch: false, pop: false }, PARK_COURSE);
+      r = stepPark(r, { steer, crouch: false, pop: false }, PARK_COURSE);
     }
     const seconds = r.tick * DT;
     expect(r.finished).toBe(true);
@@ -130,7 +131,7 @@ describe('Le Snowpark at night under floodlights (B2)', () => {
     let jumpTime = Infinity;
     while (firstJump.tick < 60 * 12) {
       const steer = (parkCentre(firstJump.s + 8) - 5.5 - firstJump.x) * 0.12 - firstJump.direction * 0.7;
-      firstJump = step(firstJump, { steer, crouch: false, pop: false }, PARK_COURSE);
+      firstJump = stepPark(firstJump, { steer, crouch: false, pop: false }, PARK_COURSE);
       if (firstJump.event === 'jump') { jumpTime = firstJump.tick * DT; break; }
     }
     expect(jumpTime, craft).toBeLessThan(8);

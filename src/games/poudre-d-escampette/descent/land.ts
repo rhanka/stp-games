@@ -112,10 +112,7 @@ function* build(o: SnowSculptor, course: Course, k: number, fine: boolean, decor
         const d = Math.hypot(dx - t * tree.dx, ds - t * tree.ds) / radius;
         shade = Math.max(shade, .86 * (1 - t * .26) * (smooth(3.4 - d * 8 + 1.1)));
       }
-      if (course.moguls && s >= course.moguls.sStart && s <= course.moguls.sEnd && Math.abs(u) < 12) {
-        const m = course.moguls.sample(x, s);
-        shade = Math.max(shade, m.trough * 0.38);
-      }
+      if (course.shade) shade = Math.max(shade, course.shade(x, s));
       o.paint(rock ? mix(0x55667e, 0x9aa8ba, 0.43 + 0.43 * wave)
         : mix(mix(0xe3edf8, 0xf1f7fc, powder), 0xb5d1e4, ice), rock ? 'stone' : 'matte');
       const n = o.vertex(x, course.ground(x, s), -s, nx, 1, nz);

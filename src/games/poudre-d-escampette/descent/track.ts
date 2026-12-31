@@ -81,8 +81,9 @@ export interface Course {
   readonly night?: boolean;
   readonly snowBands: readonly SnowBand[];
   readonly jumps: readonly JumpPad[];
-  readonly rails: readonly RailPad[];
+  readonly rails?: readonly RailPad[];
   readonly moguls?: MogulField;
+  readonly shade?: (x: number, s: number) => number;
   readonly halfPipe?: { readonly sStart: number; readonly sEnd: number; readonly halfSpan: number; readonly wallHeight: number };
   centre(s: number): number;
   ground(x: number, s: number): number;
@@ -97,15 +98,6 @@ export function jumpZone(pad: JumpPad) {
     sMax: pad.s + pad.table + pad.landing + 8,
     xMin: pad.xOffset - pad.halfWidth - 2.2,
     xMax: pad.xOffset + pad.halfWidth + 2.2,
-  };
-}
-
-export function railZone(rail: RailPad) {
-  return {
-    sMin: rail.sStart - 8,
-    sMax: rail.sEnd + 10,
-    xMin: rail.xOffset - rail.halfWidth - 2.0,
-    xMax: rail.xOffset + rail.halfWidth + 2.0,
   };
 }
 
