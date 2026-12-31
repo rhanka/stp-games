@@ -161,6 +161,7 @@ test('flipper 3D chooser draws a table, rests and recovers after context loss', 
     if (width !== 412) await expect.poll(draws).toBeGreaterThan(before);
     await expect.poll(shown).toBeGreaterThan(0.08);
     await rests();
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
     await page.screenshot({ path: info.outputPath(`flipper-${width}x${height}.png`) });
   }
   const before = await draws();

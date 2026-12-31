@@ -124,6 +124,16 @@ describe('createCarousel', () => {
     expect(carousel.position).toBe(0);
   });
 
+  it('keeps the item when the browser snaps at a new size before the refresh', () => {
+    const { carousel, track, resize, scroll, settles } = setup({ index: 1 });
+    settles.mockClear();
+    resize(350);
+    scroll(350, true);
+    expect(carousel.index).toBe(1);
+    expect(track.scrollLeft).toBe(350);
+    expect(settles).not.toHaveBeenCalled();
+  });
+
   it('moves once per horizontal wheel gesture and leaves vertical scrolling alone', () => {
     vi.useFakeTimers();
     try {

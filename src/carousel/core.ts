@@ -77,8 +77,15 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     else if (options.loop && items.length > 1) go(item < 0 ? items.length - 1 : 0, 'instant');
   }
 
+  function measure() {
+    const [first, second] = items.map((item) => item.getBoundingClientRect().left);
+    return Math.abs(second - first) || 1;
+  }
+
   function stop() {
     if (touch?.dragging) return;
+    // The browser snaps again at the new size before anyone calls refresh: keep the item, not the old distance.
+    if (Math.abs(measure() - step) > 0.5) return refresh();
     settle(items.length ? Math.round(position()) : -1);
   }
 
@@ -179,9 +186,7 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     const { disabled } = options;
     if (disabled) items.forEach((item, i) => item.setAttribute('aria-disabled', String(disabled(i))));
     direction = view.getComputedStyle(track).direction === 'rtl' ? -1 : 1;
-    const first = items[0]?.getBoundingClientRect();
-    const second = items[1]?.getBoundingClientRect();
-    step = first && second ? Math.abs(second.left - first.left) || 1 : 1;
+    step = measure();
     const retained = selectedItem ? items.indexOf(selectedItem) : -1;
     const wanted = retained >= 0 ? retained : index >= 0 ? index : options.index ?? 0;
     const item = items.length ? Math.round(clamp(wanted)) || 0 : -1;
