@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { VIEW } from '../../../gl3d/testContext';
-import createBosses from '../parts/bosses';
+import createBosses from './bossesPart';
 import { MOGUL_FIELD, MOGULS_COURSE, MOGULS_JUMPS, MOGULS_STRIP, mogulsCentre, mogulsFeaturesAt, mogulsGround, wornLineDistance } from './mogulsCourse';
 import { DT, start, step, type Craft, type Ride } from './rules';
 import { jumpZone } from './track';

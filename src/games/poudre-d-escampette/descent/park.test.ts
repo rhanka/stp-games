@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { VIEW } from '../../../gl3d/testContext';
-import createPark from '../parts/park';
+import createPark from './parkPart';
 import { HALF_PIPE, PARK_COURSE, PARK_JUMPS, PARK_LENGTH, PARK_RAILS, PARK_STRIP, parkCentre, parkFeaturesAt, parkGround } from './parkCourse';
 import { DT, REST, start, step, type Craft, type Ride } from './rules';
 import { jumpZone, railZone } from './track';

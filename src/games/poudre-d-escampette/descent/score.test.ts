@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { frenchFaults } from '../../../core/testing';
-import createBosses from '../parts/bosses';
+import createBosses from './bossesPart';
 import createCombe from '../parts/combe';
-import createPark from '../parts/park';
+import createPark from './parkPart';
 import * as bossesStory from '../stories/bosses';
 import * as combeStory from '../stories/combe';
 import * as parkStory from '../stories/park';

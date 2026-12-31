@@ -1,7 +1,7 @@
 import type { GameContext, GameInstance } from '../../../core/contract';
-import { PARK_COURSE } from '../descent/parkCourse';
-import { decoratePark } from '../descent/parkDecor';
-import { createAlpineRun } from '../descent/run';
+import { PARK_COURSE } from './parkCourse';
+import { decoratePark } from './parkDecor';
+import { createAlpineRun } from './run';
 import { parkTexts } from '../stories/park';
 
 export default function createPark(ctx: GameContext): GameInstance {
