@@ -2,6 +2,8 @@ import { expect, it, vi } from 'vitest';
 import { formatProgress, readEndless } from '../core/bridgeProgress';
 import { createRandom, randomInt } from '../core/random';
 import { fixed } from '../core/sandProgress';
+import '../games/bocaux-de-sable';
+import '../games/ponts-et-ilots';
 import { lastMode, markWon, wonRungs } from '../games/bocaux-de-sable/progress';
 import { createStorage } from './learning/testStorage';
 import { createSaved, LEVELS_KEY, STORAGE_KEY, type SavedRound } from './saved';
@@ -273,6 +275,7 @@ it('handles storage events between the writes and delivered late without a reply
   vi.resetModules();
   try {
     const { saved: listener } = await import('./saved');
+    await Promise.all([import('../games/ponts-et-ilots'), import('../games/bocaux-de-sable')]);
     const events: Event[] = [];
     const writes: string[] = [];
     const setItem = storage.setItem;
@@ -373,9 +376,9 @@ it('keeps a round that v0.2.173 cannot resume in saved while levels refuses it',
   expect(createSaved(() => storage).of(sand).round).toEqual(round);
 });
 
-it.each(games)("preserves newer levels progress alongside classic saves in $id", game => {
+it.each(games.flatMap(game => ['v2:opaque/é +  %', '{ "version" : 2, "progress": "é +" }']
+  .map(future => ({ game, future }))))('preserves newer levels progress alongside classic saves in $game.id ($future)', ({ game, future }) => {
   const { storage } = createStorage();
-  const future = 'v2:opaque/é +  %';
   storage.setItem(LEVELS_KEY, levelText({ [game.id]: { progress: future } }));
   storage.setItem(STORAGE_KEY, savedText({ [game.id]: { progress: game.compatible } }));
   const store = createSaved(() => storage);

@@ -1,3 +1,5 @@
+import { legacySandProgress, mergeSandProgress } from '../../core/sandProgress';
+import { registerSaveFormat } from '../../shell/savedProgress';
 import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, Outcome } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
@@ -321,4 +323,10 @@ const game: GameModule = {
   },
   cover: { box, area: { x: 0, y: 90, size: 360 }, play: round => round.wait(0.1) },
 };
+registerSaveFormat(game.meta.id, {
+  merge: mergeSandProgress,
+  legacy: legacySandProgress,
+  extended: round => round.position.startsWith('v1/'),
+});
+
 export default game;

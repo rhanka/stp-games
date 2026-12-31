@@ -1,3 +1,6 @@
+import { language } from '../../core/i18n';
+import { isRessortR2, mergeRessortProgress, ressortLegacyProgress, ressortR2 } from '../../core/ressortProgress';
+import { registerSaveFormat } from '../../shell/savedProgress';
 import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome } from '../../core/contract';
 import { inputKind, type Words, worded } from '../../core/words';
@@ -293,4 +296,21 @@ const kept = (progress: string): string => {
 };
 
 const module: GameModule = { meta, create, kept, scene: ScaledRenderer, cover: { box, area: { x: 0, y: 140, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right') } };
+registerSaveFormat(meta.id, {
+  prefix: 'R2.',
+  limit: 2_000,
+  merge: mergeRessortProgress,
+  legacy: ressortLegacyProgress,
+  extended: round => round.position.startsWith('2 '),
+  classicRound: round => ({
+    ...round,
+    options: Object.fromEntries(Object.entries(round.options).filter(([key]) =>
+      key === 'niveau' || key === 'allure' || key === 'vue')),
+  }),
+  full: (progress, needsCopy) => needsCopy || isRessortR2(progress) ? ressortR2(progress) : undefined,
+  warn: () => globalThis.window?.alert(language === 'fr'
+    ? 'La partie et les records du Grand Ressort n’ont pas pu être enregistrés. Ils restent disponibles tant que cette page est ouverte.'
+    : 'Le Grand Ressort could not save your round and records. They remain available while this page stays open.'),
+});
+
 export default module;

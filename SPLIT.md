@@ -136,9 +136,10 @@ The profile storage code and tests in `src/core/storage.ts`,
 `testing/profile-spaces-0.2.181.json` follow the games licence. The storage
 registry names the stock games and the profile switcher uses that registry.
 The shared progress-mark merge is in the engine table. The game formats
-in `src/core/bridgeProgress.ts` and `sandProgress.ts`, the save adapter
-`src/shell/savedProgress.ts`, and `saved.ts`, `saved.test.ts`,
-`savedCompatibility.test.ts`, `testing/v0.2.173Results.ts` and
+in `src/core/bridgeProgress.ts`, `sandProgress.ts`, `ressortProgress.ts` and its
+tests, the save adapter `src/shell/savedProgress.ts`, and `saved.ts`,
+`saved.test.ts`, `savedCompatibility.test.ts`, `savedRessort.test.ts`,
+`testing/v0.2.173Results.ts` and
 `testing/v0.2.173Saved.ts` follow the games licence. The generic storage
 parsing helpers in `src/shell/storageData.ts` are in the engine table.
 

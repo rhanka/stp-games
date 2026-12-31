@@ -19,12 +19,6 @@ function json(raw: string) {
 
 export const isRessortR2 = (raw?: string) => raw?.startsWith(prefix) ?? false;
 
-export function newerRessortProgress(raw: string): boolean {
-  if (Number(/^R(\d+)\./.exec(raw)?.[1]) > 2) return true;
-  const version = /^\s*\{/.test(raw) ? json(raw)?.version : undefined;
-  return typeof version === 'number' && Number.isInteger(version) && version > 1;
-}
-
 function read(raw: string): DataView | undefined {
   if (isRessortR2(raw)) {
     const payload = raw.slice(prefix.length);

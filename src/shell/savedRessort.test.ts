@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { speak } from '../core/i18n';
 import { mergeRessortProgress, ressortR2 } from '../core/ressortProgress';
 import { slotMarker, slotSelection } from '../core/storage';
+import '../games/grand-ressort';
 import { readBest } from '../games/grand-ressort/kept';
 import { createStorage } from './learning/testStorage';
 import { createSaved, LEVELS_KEY, STORAGE_KEY } from './saved';
@@ -250,6 +251,7 @@ it('keeps an additional profile space isolated through launch, write, and erase'
   vi.resetModules();
   try {
     const { saved, LEVELS_KEY: slotLevels, STORAGE_KEY: slotSaved } = await import('./saved');
+    await import('../games/grand-ressort');
     expect(saved.of(id)).toEqual({});
     expect([...entries]).toEqual(beforeLaunch);
     saved.keepProgress(id, pilotBest);
@@ -263,6 +265,33 @@ it('keeps an additional profile space isolated through launch, write, and erase'
     expect(storage.getItem(STORAGE_KEY)).toBe(original);
   } finally {
     vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
+it('leaves both copies untouched until the game registers its codec', async () => {
+  const { storage, entries } = createStorage();
+  storage.setItem(STORAGE_KEY, savedText(beaten));
+  storage.setItem(LEVELS_KEY, levelText(mergeRessortProgress(pilotBest, classicBest)!));
+  const before = [...entries];
+
+  vi.resetModules();
+  try {
+    const { createSaved } = await import('./saved');
+    const store = createSaved(() => storage);
+    expect(store.of(id).progress).toBe(beaten);
+    store.keepRound(id, plain);
+    store.refresh();
+    expect([...entries]).toEqual(before);
+
+    await import('../games/grand-ressort');
+    expect(store.of(id).progress).toBe(mergeRessortProgress(pilotBest, beaten));
+    expect([...entries]).toEqual(before);
+
+    store.keepRound(id, plain);
+    expect(levelGame(storage).progress).toBe(mergeRessortProgress(pilotBest, beaten));
+    expect(createOldSaved(() => storage).of(id)).toEqual({ round: plain, progress: beaten });
+  } finally {
     vi.resetModules();
   }
 });

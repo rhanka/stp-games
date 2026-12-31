@@ -54,6 +54,7 @@ async function hearOpening() {
 }
 
 async function writers(amount: number) {
+  await import('../games/bocaux-de-sable');
   const { saved } = await import('../shell/saved');
   const { results } = await import('../shell/results/store');
   const { learning } = await import('../shell/learning/store');
@@ -127,6 +128,7 @@ test('the default writes the same entry names and exact bytes as release 0.2.181
 test('rounds written in the default space open using the 0.2.181 layout', async () => {
   const { localStorage } = tab({ ...release.local });
   const { saved } = await import('../shell/saved');
+  await import('../games/bocaux-de-sable');
   const { default: doubles } = await import('../games/doublons');
   const { createTestContext } = await import('./testing');
   const options = { vue: '2d', niveau: 'moyen' };
@@ -218,6 +220,10 @@ test('the shell keeps round and result data apart for every game ID', async () =
   const second = api.create();
   const { followSaved, saved } = await import('../shell/saved');
   const { results } = await import('../shell/results/store');
+  const openSplitGames = () => Promise.all([
+    import('../games/bocaux-de-sable'), import('../games/ponts-et-ilots'), import('../games/grand-ressort'),
+  ]);
+  await openSplitGames();
   const firstRound = round();
   const follow = games.map(id => followSaved(firstRound, id, saved, () => 1));
   firstRound.saves.value = 'first';
@@ -232,6 +238,7 @@ test('the shell keeps round and result data apart for every game ID', async () =
   const secondTab = tab(local, second);
   const { STORAGE_KEY, followSaved: followOther, saved: other } = await import('../shell/saved');
   const { results: otherResults } = await import('../shell/results/store');
+  await openSplitGames();
   const otherRound = round();
   const following = games.map(id => followOther(otherRound, id, other, () => 2));
   try {
