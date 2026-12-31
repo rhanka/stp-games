@@ -1,6 +1,6 @@
 # Descent workshop
 
-Open the site with `?debug=descent`. The prototype has its own start, pause and
+Open the development site with `?debug=descent`. The prototype has its own start, pause and
 finish, with a choice of skis or snowboard. It does not read or write game
 progress. The catalogue and the existing round use their usual entry point.
 

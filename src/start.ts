@@ -16,7 +16,7 @@ dressPage();
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
 const language = takeLanguage();
 async function open() {
-  if (new URLSearchParams(location.search).get('debug') === 'descent') {
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('debug') === 'descent') {
     const { openDescent } = await import('./games/poudre-d-escampette/descent/page');
     openDescent(language);
     return;
