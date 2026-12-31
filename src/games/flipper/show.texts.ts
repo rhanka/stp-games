@@ -1,4 +1,51 @@
-/** Sentences shown by the late file when several balls start playing together, and the name of each final. */
-import { texts as common } from './texts';
+/** Sentences shown by the late file when several balls start playing together, and the name of each final. Kept in `flipper, later` rather than the base pack. */
+import { spoken } from '../../core/i18n';
 
-export const texts: Pick<typeof common, 'loose' | 'final' | 'commonFinal'> = common;
+export interface ShowTexts {
+  readonly loose: Readonly<Record<string, string>>;
+  readonly final: Readonly<Record<string, string>>;
+  readonly commonFinal: string;
+}
+
+export const fr: ShowTexts = {
+  loose: {
+    'ile-au-tresor': 'À l’abordage, toutes les balles !',
+    'vingt-mille-lieues': 'Les balles plongent ensemble !',
+    'tour-du-monde': 'Tous les voyageurs en route !',
+    odyssee: 'Tout l’équipage aux rames !',
+    'neuf-mondes': 'Les balles courent sur le pont !',
+    'mille-et-une-nuits': 'Toutes les balles sur le tapis !',
+  },
+  final: {
+    'ile-au-tresor': 'Le partage du trésor',
+    'vingt-mille-lieues': 'Retour à l’air libre',
+    'tour-du-monde': 'Le jour gagné',
+    odyssee: 'Le festin d’Ithaque',
+    'neuf-mondes': 'La fête des neuf mondes',
+    'mille-et-une-nuits': 'La mille et deuxième nuit',
+  },
+  commonFinal: 'Le grand final',
+};
+
+export const en: ShowTexts = {
+  loose: {
+    'ile-au-tresor': 'All aboard, every ball!',
+    'vingt-mille-lieues': 'The balls dive together!',
+    'tour-du-monde': 'All the travellers set off!',
+    odyssee: 'The whole crew at the oars!',
+    'neuf-mondes': 'The balls run on the bridge!',
+    'mille-et-une-nuits': 'Every ball onto the carpet!',
+  },
+  final: {
+    'ile-au-tresor': 'Sharing the treasure',
+    'vingt-mille-lieues': 'Back to the open air',
+    'tour-du-monde': 'The day gained',
+    odyssee: 'The feast of Ithaca',
+    'neuf-mondes': 'Feast of the nine worlds',
+    'mille-et-une-nuits': 'Night one thousand and two',
+  },
+  commonFinal: 'The grand finale',
+};
+
+const both = { fr, en };
+export const texts = spoken(both);
