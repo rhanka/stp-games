@@ -190,9 +190,11 @@ function create(ctx: GameContext): GameInstance {
     if (world.time < TRACE_TIME || ctx.did) return;
     const { lanterns } = world.tally;
     const { tossed } = world.tally;
-    const prints = giants ? Math.floor(tossed / PRINTS.tossed) : printsOf(world.best, lanterns);
+    // Niveau 1 never updates balade records, row-unlocks or row footprints; lanterns gathered stay shared with their lantern footprints, as outside records.
+    const row = giants || goal !== null ? 0 : world.best;
+    const prints = giants ? Math.floor(tossed / PRINTS.tossed) : printsOf(row, lanterns);
     const { rewards, missions } = progress.add({
-      world: data.id, row: giants ? 0 : world.best, tossed: giants ? tossed : 0, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
+      world: data.id, row, tossed: giants ? tossed : 0, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
     });
     kept.lanterns = lanterns;
     kept.prints = prints;

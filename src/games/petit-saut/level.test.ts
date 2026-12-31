@@ -3,7 +3,8 @@ import type { GameInstance, SoundEffect } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT, press, STEP, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
-import { progress } from './progress';
+import { PRINTS } from './path';
+import { isOpen, progress, TRACE_TIME } from './progress';
 import {
   COLUMNS, createWorld, type Crossing, cycleOf, type Direction, END_TIME, ensureRows, entryColumns, findCrossing, FLIGHT, GIANT, GOAL_ROW,
   HOP_TIME, hopTarget, HURRY_TIME, isOver, type Lane, type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, SPRING_TIME, stepWorld, type World,
@@ -293,6 +294,86 @@ describe('Niveau 1 rules and finish guards', () => {
     advance(game, STEP);
     expect(game.outcome.value).toMatchObject({ result: 'won', score: GOAL_ROW });
     game.dispose();
+  });
+
+  it('does not write the balade record, row footprints, row unlocks or record ribbon after a Niveau 1 win', () => {
+    // Port is open from the start and unlocks Pieuvre at row 20 in balade; Niveau 1 must not trigger it.
+    progress.erase();
+    progress.introduced = true;
+    const { game, mirror } = playLevel('port', 'calme', 1, '2d');
+    advance(game, END_TIME);
+    run(mirror, END_TIME);
+    expect(game.outcome.value).toMatchObject({ result: 'won', score: GOAL_ROW });
+    expect(mirror.time).toBeGreaterThanOrEqual(TRACE_TIME);
+    game.dispose();
+
+    // Balade record and row-unlock hero stay untouched; footprints include only gathered lanterns and any finished missions, never rows.
+    expect(progress.current.best.port).toBe(0);
+    expect(isOpen(progress.current, 'pieuvre')).toBe(false);
+    expect(progress.current.lanterns).toBe(mirror.tally.lanterns);
+    expect(progress.current.prints).toBe(mirror.tally.lanterns * PRINTS.lantern + progress.current.missions.done * PRINTS.mission);
+
+    // An existing lower balade record stays unchanged after winning Niveau 1.
+    progress.add({ world: 'jardin', row: 10, lanterns: 0, prints: 0 });
+    const printsBefore = progress.current.prints;
+    const missionsBefore = progress.current.missions.done;
+    const garden = playLevel('jardin', 'calme', 1, '2d');
+    advance(garden.game, END_TIME);
+    run(garden.mirror, END_TIME);
+    garden.game.dispose();
+    expect(progress.current.best.jardin).toBe(10);
+    expect(mirror.tally.lanterns + garden.mirror.tally.lanterns).toBeGreaterThan(0);
+    expect(progress.current.prints - printsBefore).toBe(
+      garden.mirror.tally.lanterns * PRINTS.lantern + (progress.current.missions.done - missionsBefore) * PRINTS.mission,
+    );
+
+    // Starting a balade in port afterwards shows no record ribbon or label at row 24 in 2D or 3D.
+    const checkBaladeAt24 = (vue: '2d' | '3d') => {
+      const balade = module.create(createTestContext({ seed: 1, meta: module.meta, options: { jeu: 'balade', monde: 'port', rythme: 'calme', vue } }));
+      const m = createWorld(createRandom(1), 'calme', worldOf('port').course, 'balade', null);
+      const { act, wait } = acts(balade, m);
+      for (let guard = 0; m.hog.row < GOAL_ROW - 2; guard++) {
+        expect(guard).toBeLessThan(80);
+        const from = m.hog.row;
+        const before = { ...(m.rows[from] as Meadow), trail: m.hog.x };
+        const end = m.rows.findIndex((row, i) => i > from && row.kind === 'meadow');
+        const lanes = m.rows.slice(from + 1, end) as Lane[];
+        const after = m.rows[end] as Meadow;
+        if (lanes.length === 0) {
+          const free = openColumns(before).filter((column) => !after.blocks[column] && column !== after.spring);
+          walkTo(balade, m, free.find((column) => entryColumns(after).includes(column)) ?? free[0]);
+          act('up');
+          wait(PLAN_STEP);
+        } else {
+          const plan = findCrossing(before, lanes, after)!;
+          walkTo(balade, m, plan.column);
+          wait(untilStart(plan, lanes, m));
+          for (const move of plan.moves) {
+            if (move !== 'stay') act(move);
+            wait(PLAN_STEP);
+          }
+        }
+      }
+      const r3 = vue === '3d' ? createRecordingRenderer3D({ ...module.meta.view, reducedMotion: true }).record(balade) : null;
+      const r = createRecordingRenderer({ ...module.meta.view, reducedMotion: true });
+      balade.render(r);
+      balade.dispose();
+      return { texts: r.texts(), ribbon3d: r3 ? r3.shapes().filter(({ position: [, , z] }) => Math.abs(z + (GOAL_ROW + 0.5)) < 0.01).length : 0 };
+    };
+
+    for (const vue of ['2d', '3d'] as const) {
+      const clean = checkBaladeAt24(vue);
+      expect(clean.texts, vue).not.toContain(fr.record(GOAL_ROW));
+      if (vue === '3d') expect(clean.ribbon3d).toBe(0);
+    }
+
+    // Control: when a real balade record of 24 exists, the ribbon and label appear in both views.
+    progress.add({ world: 'port', row: GOAL_ROW, lanterns: 0, prints: 0 });
+    for (const vue of ['2d', '3d'] as const) {
+      const withRecord = checkBaladeAt24(vue);
+      expect(withRecord.texts, vue).toContain(fr.record(GOAL_ROW));
+      if (vue === '3d') expect(withRecord.ribbon3d).toBeGreaterThanOrEqual(20);
+    }
   });
 });
 
