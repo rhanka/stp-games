@@ -19,7 +19,8 @@ const currentWorkflow = () => loadYaml(readFileSync('.github/workflows/deploy.ym
 // job, the exact step conditions, and the whole run text of every step on
 // the content-only path. The only accepted differences are the closed list
 // below (job keys, the job env flag in the two tier jobs, the added block
-// in the two publish steps, and the account gates on steps). Any other
+// in the two publish steps, the account gates on steps and the two exact
+// repository addresses on the prepare and concurrency conditions). Any other
 // change fails here.
 const CONTENT_IF = "env.GAMES_CLUSTER_CONFIGURED != 'true'";
 const SERVER_IF = "env.GAMES_CLUSTER_CONFIGURED == 'true'";
@@ -78,13 +79,20 @@ const addedPrepareStep = {
   ].join('\n'),
 };
 
+const bothAddresses = (condition) => {
+  // Written out here: this test runs on every pull request and must not follow the list it checks.
+  const tests = ["github.repository == 'rhanka/stp-games'", "github.repository == 'stp-platform/stp-games'"];
+  return condition.replace(tests[0], `(${tests.join(' || ')}) && github.repository_id == '1507756052'`);
+};
+
 test('without a cluster account the workflow equals main 38f16ce0 apart from the closed list', () => {
   const main = mainWorkflow();
   const current = currentWorkflow();
   assert.deepEqual(Object.keys(current.jobs).sort(), Object.keys(main.jobs).sort(), 'job names differ');
   for (const [key, value] of Object.entries(main)) {
     if (key === 'jobs' || key === 'on' || key === true || key === 'true') continue;
-    assert.deepEqual(current[key], value, 'top-level key ' + key + ' differs from main');
+    const expected = key === 'concurrency' ? { ...value, group: bothAddresses(value.group) } : value;
+    assert.deepEqual(current[key], expected, 'top-level key ' + key + ' differs from main');
   }
   const mainOn = main.on ?? main[true] ?? main.true;
   const currentOn = current.on ?? current[true] ?? current.true;
@@ -108,7 +116,8 @@ test('without a cluster account the workflow equals main 38f16ce0 apart from the
     const currentJob = current.jobs[jobName];
     for (const key of Object.keys(mainJob)) {
       if (key === 'steps') continue;
-      const allowed = allowedJobDiffs[jobName]?.[key];
+      const allowed = jobName === 'prepare' && key === 'if'
+        ? bothAddresses(mainJob.if) : allowedJobDiffs[jobName]?.[key];
       assert.deepEqual(currentJob[key], allowed ?? mainJob[key],
         'job ' + jobName + ' key ' + key + ' differs from main');
     }

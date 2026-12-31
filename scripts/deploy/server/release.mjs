@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { currentRepository } from '../publisher/scripts/repository.mjs';
 import { manifestFor, publicFile, readJson, sha256 } from '../releases.mjs';
 import { connect, observe, observeLegacy, podSpec, resource, settled, strip } from './kube.mjs';
 import { guardQuota } from './quota.mjs';
@@ -87,10 +88,10 @@ function deploymentMatches(admitted, desired) {
 }
 
 async function githubRunFinished(runId) {
-  const { GH_TOKEN, GITHUB_REPOSITORY } = process.env;
-  if (!GH_TOKEN || !GITHUB_REPOSITORY || !/^\d+$/.test(runId)) return false;
+  const { GH_TOKEN } = process.env;
+  if (!GH_TOKEN || !/^\d+$/.test(runId)) return false;
   try {
-    const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${runId}`, {
+    const response = await fetch(`https://api.github.com/repos/${currentRepository()}/actions/runs/${runId}`, {
       headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github+json' },
       redirect: 'error', signal: AbortSignal.timeout(10000),
     });

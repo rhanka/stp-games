@@ -1,3 +1,4 @@
+import { currentRepository } from './publisher/scripts/repository.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +20,8 @@ if (process.env.GITHUB_ACTIONS || !queueCosign)
 
 const site = loadSites(new URL('./publisher/sites.json', import.meta.url)).find(({ app }) => app === 'stp-games');
 const api = 'https://api.github.com';
-const repo = `${api}/repos/${site.repository}`;
+const repository = currentRepository();
+const repo = `${api}/repos/${repository}`;
 const pointer = `${site.folder}/release.txt`;
 const objects = new Map();
 const fakeBucket = {
@@ -54,7 +56,7 @@ function fixture(version, directory, signing) {
     version, digest, manifestDigest, commit: manifest.commit, manifest,
     options: {
       app: site.app, sites: [site], digest, releaseTag: tag, expectedManifestDigest: manifestDigest,
-      env: {}, cosignBin: signing ? queueCosign : cosignBin(), readBackTimeoutMs: 0,
+      env: { GITHUB_REPOSITORY: repository }, cosignBin: signing ? queueCosign : cosignBin(), readBackTimeoutMs: 0,
       fetchFn: async (url) => {
         if (responses.has(url)) return responses.get(url)();
         const where = new URL(url);

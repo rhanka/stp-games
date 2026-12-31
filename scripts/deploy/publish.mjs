@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { setTimeout as waitFor } from 'node:timers/promises';
 import { buildCommit, checkPublicationSite, productionUrl, registeredSite } from './decision.mjs';
+import { currentRepository } from './publisher/scripts/repository.mjs';
 import { cosignBin, github, loadPublisher, loadPublisherSites, manifestFor, PublicHttpError, publicFile, readJson, sha256 } from './releases.mjs';
 
 const settings = ['SPA_S3_ENDPOINT', 'SPA_S3_REGION', 'SPA_S3_BUCKET', 'SPA_S3_ACCESS_KEY_ID', 'SPA_S3_SECRET_ACCESS_KEY'];
@@ -128,7 +129,7 @@ export async function environmentProtection(get = github) {
     }
     if (name === 'games-production' &&
         !environment.protection_rules?.some((rule) => rule.type === 'required_reviewers' && rule.reviewers?.length > 0)) {
-      throw new Error('Configure games-production with the owner as a required reviewer');
+      throw new Error('Configure games-production with the production approver as a required reviewer');
     }
     console.log(`GitHub reports a main-only branch policy for ${name}`);
   }
@@ -198,10 +199,11 @@ async function publish(environment, output, dryRun = false) {
   const address = dryRun ? productionUrl : process.env.SPA_SITE_URL;
   const folder = dryRun ? site.folder : process.env.SPA_SITE_FOLDER;
   const url = checkPublicationSite(environment, address, folder, site);
-  if (candidate.identity !== site.workflowIdentity) throw new Error('Checked release signer differs from the registered site');
+  if (!site.workflowIdentity.includes(candidate.identity)) throw new Error('Checked release signer differs from the registered site');
   const options = {
     app: site.app, digest: candidate.digest, sites: [site],
     releaseTag: `v${candidate.version}`, expectedManifestDigest: candidate.manifestDigest, cosignBin: cosignBin(),
+    expectedIdentity: candidate.identity, expectedCommit: candidate.commit,
     fetchFn: (input, init) => fetch(input, { redirect: 'error', signal: AbortSignal.timeout(90_000), ...init }),
   };
 
@@ -212,7 +214,7 @@ async function publish(environment, output, dryRun = false) {
     await checkProductionPointer(s3, folder, plan, Date.now(), (message) => unknownOrder.add(message));
     const receipt = await publisher.publishApp({
       ...options, dryRun: true, s3, servedDigest: previous.digest,
-      env: { SPA_GITHUB_READ_TOKEN: process.env.GH_TOKEN },
+      env: { GITHUB_REPOSITORY: currentRepository(), SPA_GITHUB_READ_TOKEN: process.env.GH_TOKEN },
       onUnknownRead: (error, asset) => {
         if (asset) unknownAssets++;
         else unknownOrder.add(`${error.message}. Release order unknown until checked with production credentials.`);

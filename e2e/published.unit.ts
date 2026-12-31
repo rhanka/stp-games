@@ -19,6 +19,14 @@ test('the newest version that its own release checked', () => {
   expect(find([], [run('v1.2.0')])).toBeNull();
 });
 
+test('a past Release run must use the current name in the API after the transfer', () => {
+  const tag = 'v1.2.0';
+  const transferred = 'stp-platform/stp-games';
+  const repo = { full_name: transferred };
+  expect(find([release(tag)], [run(tag, { repository: repo, head_repository: repo })], { name: transferred })).toBe(tag);
+  expect(find([release(tag)], [run(tag)], { name: transferred })).toBeNull();
+});
+
 test('the date decides, never the number or the order of the list: 0.2.1 came after 0.24.5', () => {
   const old = release('v0.24.5', { published_at: '2026-12-23T17:38:16Z' });
   const last = release('v0.2.1', { published_at: '2026-12-23T18:05:00Z' });
