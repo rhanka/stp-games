@@ -35,8 +35,10 @@ export async function loadShelf(id: string): Promise<void> {
   }
 }
 
-/** What draws both: the 2D view of a game, and these boxes with their own light, whose prints are such views. */
-export const loadPainter = () => insist(() => import('./solidPainter'));
+/** What draws the 2D view of a game. It never waits for the script of the boxes, nor fails with it. */
+export const loadPainter = () => insist(() => import('./painter'));
+/** What draws these boxes, with its own light. */
+export const loadSolidPainter = () => insist(() => import('./solidPainter'));
 
 /** Adds the drawings of the games whose box is painted, once, when a box could not be loaded. A failure can be tried again. */
 export function loadSparePictures(): Promise<void> {

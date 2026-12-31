@@ -14,21 +14,19 @@ let shared: GLRenderer | null | undefined;
 /** The look and the light of the colours that `shared` has. */
 let light = '';
 
-/** Every drawing has the colours of now, also after a change of the light or of the age. */
-function refreshLight(renderer: GLRenderer) {
-  if (light === lightOf()) return;
+/** The colours of now. */
+function themeNow() {
   light = lightOf();
-  renderer.theme = dressed(readTheme(dark.peek()));
+  return dressed(readTheme(dark.peek()));
 }
 
 /** Null when WebGL2 is missing: the placeholders stay. */
 function sharedRenderer(view: { width: number; height: number }): GLRenderer | null {
   if (shared === undefined) {
     try {
-      light = lightOf();
       shared = new GLRenderer(source, {
         view,
-        theme: dressed(readTheme(dark.peek())),
+        theme: themeNow(),
         reducedMotion: false, // a still picture: it may show a piece in the middle of its move
         onLost: () => {},
         onRestore: () => contextRestored.value++,
@@ -44,7 +42,7 @@ function sharedRenderer(view: { width: number; height: number }): GLRenderer | n
 function draw(picture: Picture, width: number, height: number, evening: boolean): boolean {
   const renderer = sharedRenderer(picture.view);
   if (!renderer) return false;
-  refreshLight(renderer);
+  if (light !== lightOf()) renderer.theme = themeNow(); // the light or the age has changed since the last drawing
   renderer.setView(picture.view);
   renderer.resize(width, height, 1);
   return renderer.frame((r) => drawPicture(r, picture, evening));
@@ -57,7 +55,7 @@ export function drawPrint(picture: Picture, width: number): HTMLCanvasElement | 
 }
 
 /** Draws a picture at the size of `target`, in the colours of the day or of the evening. Returns false when it could not. */
-export function paint(picture: Picture, target: HTMLCanvasElement, evening = dark.peek()): boolean {
+export function paint(picture: Picture, target: HTMLCanvasElement, evening: boolean): boolean {
   const { view, area } = picture;
   const size = Math.round(target.clientWidth * Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   if (size <= 0) return false;

@@ -1,11 +1,9 @@
-// Draws the boxes that the games have made themselves, with one WebGL context for all of them. A script apart, with the painter of the 2D views: a shelf where every box is painted never asks for it.
+// Draws the boxes that the games have made themselves, with one WebGL context for all of them. A script apart: a shelf where every box is painted never asks for it.
 import { link } from '../../gl/program';
 import { drawPrint } from './painter';
 import { contextRestored } from './queue';
 import { ASPECT, eyeMatrix, FLOATS, lightMatrix, linear, meshOf, placeOf, roomMesh, type Solid, type SolidMesh, SUN } from './solid';
 import { FRAGMENT, LIGHT_FRAGMENT, LIGHT_VERTEX, VERTEX } from './solidShaders';
-
-export { paint } from './painter';
 
 const MAP = 1024;
 /** Pixels of a print for its width. */
@@ -34,12 +32,14 @@ function start(canvas: HTMLCanvasElement) {
   // A box without a print samples what is left here: a map of depth would be refused, and the box would stay empty.
   gl.bindTexture(gl.TEXTURE_2D, null);
   const load = ({ vertices, indices }: SolidMesh) => {
-    const [array, ...buffers] = [gl.createVertexArray(), gl.createBuffer(), gl.createBuffer()];
+    const array = gl.createVertexArray();
     gl.bindVertexArray(array);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
-    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    const buffers = ([[gl.ARRAY_BUFFER, vertices], [gl.ELEMENT_ARRAY_BUFFER, indices]] as const).map(([kind, data]) => {
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(kind, buffer);
+      gl.bufferData(kind, data, gl.STATIC_DRAW);
+      return buffer;
+    });
     for (let i = 0; i < FLOATS / 3; i++) {
       gl.enableVertexAttribArray(i);
       gl.vertexAttribPointer(i, 3, gl.FLOAT, false, FLOATS * 4, i * 12);
