@@ -216,7 +216,29 @@ describe('checkString & checkEntry deterministic checks', () => {
   it('enforces locked glossary terms, character names, and never-translate tokens', () => {
     const undo = plain({ slot: 'button', fr: 'Annuler', en: 'Undo', maxUnits: 9.25 });
     expect(checkEntry(undo, { id: undo.id, zh: '撤销' }, glossary)).toEqual([]);
-    expect(codes(checkEntry(undo, { id: undo.id, zh: '复原' }, glossary))).toContain('glossary_mismatch');
+    expect(codes(checkEntry(undo, { id: undo.id, zh: '取消' }, glossary))).toContain('glossary_mismatch');
+
+    const defaire = plain({ slot: 'button', fr: 'Défaire', en: 'Undo', maxUnits: 9.25 });
+    expect(checkEntry(defaire, { id: defaire.id, zh: '撤销' }, glossary)).toEqual([]);
+
+    const cancel = plain({ slot: 'button', fr: 'Annuler', en: 'Cancel', maxUnits: 9.25 });
+    expect(checkEntry(cancel, { id: cancel.id, zh: '取消' }, glossary)).toEqual([]);
+    expect(codes(checkEntry(cancel, { id: cancel.id, zh: '撤销' }, glossary))).toContain('glossary_mismatch');
+
+    const help = plain({ slot: 'option', fr: 'Aide', en: 'Help', maxUnits: 9.25 });
+    expect(checkEntry(help, { id: help.id, zh: '帮助' }, glossary)).toEqual([]);
+    expect(codes(checkEntry(help, { id: help.id, zh: '提示' }, glossary))).toContain('glossary_mismatch');
+
+    const hint = plain({ slot: 'button', fr: 'Indice', en: 'Hint', maxUnits: 9.25 });
+    expect(checkEntry(hint, { id: hint.id, zh: '提示' }, glossary)).toEqual([]);
+    expect(codes(checkEntry(hint, { id: hint.id, zh: '帮助' }, glossary))).toContain('glossary_mismatch');
+
+    const replay = plain({ slot: 'button', fr: 'Rejouer', en: 'Play again', maxUnits: 9.25 });
+    expect(checkEntry(replay, { id: replay.id, zh: '再玩一次' }, glossary)).toEqual([]);
+    expect(codes(checkEntry(replay, { id: replay.id, zh: '重玩' }, glossary))).toContain('glossary_mismatch');
+
+    const restart = plain({ slot: 'button', fr: 'Recommencer', en: 'Start again', maxUnits: 9.25 });
+    expect(checkEntry(restart, { id: restart.id, zh: '重新开始' }, glossary)).toEqual([]);
 
     const leo = plain({ fr: 'Léo pose le livre sur la table.', en: 'Léo puts the book on the table.' });
     expect(checkEntry(leo, { id: leo.id, zh: '乐乐把书放在桌子上。' }, glossary)).toEqual([]);
@@ -229,6 +251,35 @@ describe('checkString & checkEntry deterministic checks', () => {
     });
     expect(checkEntry(view3d, { id: view3d.id, zh: '3D视角需要WebGL2。' }, glossary)).toEqual([]);
     expect(codes(checkEntry(view3d, { id: view3d.id, zh: '三维视角需要图形支持。' }, glossary))).toContain('never_translate_lost');
+  });
+
+  it('avoids false positives on empty-cell 空格 and scopes stiff terms to child-facing slots', () => {
+    const emptyCellRule = plain({
+      slot: 'rule',
+      fr: 'Avec au moins une case vide entre deux groupes.',
+      en: 'With at least one empty cell between two groups.',
+      maxUnits: 62.9,
+    });
+    expect(checkEntry(emptyCellRule, { id: emptyCellRule.id, zh: '两组之间至少留一个空格。' }, glossary)).toEqual([]);
+    expect(codes(checkEntry(emptyCellRule, { id: emptyCellRule.id, zh: '按空格键跳过。' }, glossary))).toContain('keys_on_touch');
+    expect(codes(checkEntry(emptyCellRule, { id: emptyCellRule.id, zh: '按空格开始。' }, glossary))).toContain('keys_on_touch');
+
+    const parentSetting = plain({
+      id: 'src/shell/learning/texts.ts::settings.modeIntro',
+      audience: 'parent',
+      fr: 'Les réglages actuels restent sur cet appareil.',
+      en: 'Current settings stay on this device.',
+      maxUnits: 62.9,
+    });
+    expect(checkEntry(parentSetting, { id: parentSetting.id, zh: '当前设置仅保存在本设备上，供用户查看。' }, glossary)).toEqual([]);
+
+    const privacyEntry = plain({
+      id: 'src/pwa/privacy.ts::privacyPages.title',
+      fr: 'Confidentialité',
+      en: 'Privacy policy',
+      maxUnits: 33.3,
+    });
+    expect(checkEntry(privacyEntry, { id: privacyEntry.id, zh: '当前用户隐私说明' }, glossary)).toEqual([]);
   });
 
   it('allows purely symbolic or numeric separator entries without requiring Hanzi', () => {

@@ -19,7 +19,19 @@ const HAN_RE = /\p{Script=Han}/u;
 /** Keyboard references in French and English (mirrored from src/core/testing.ts) and Chinese (Design §5). */
 export const KEYS_FR = /Entrée|Espace|[Cc]lavier|Retour arrière|(?<!\p{L})(?:Maj|X)(?!\p{L})|[Tt]ouches? (?:fléchée|Début|[A-Z](?!\p{L}))|(?<!touche les |sens des )flèches(?! opposées)|[Tt]iens (?:une|les) flèche|Flèche|une flèche ou|(?<!une )flèche (?:gauche|droite|du )|La flèche du bas/u;
 export const KEYS_EN = /\b(?:Enter|Space|Backspace|Shift|[Kk]eyboard|X|[A-Z] key|(?<!amber |tap an |tap the |another |opposite )arrows?(?! point)|Arrows)\b/;
-export const DEFAULT_KEYS_ZH = /回车|空格|键盘|退格|方向键|箭头键|Shift|[A-Z]\s*键/u;
+export const DEFAULT_KEYS_ZH = /回车|空格键|按(?:下)?空格|键盘|退格|方向键|箭头键|Shift|[A-Z]\s*键/u;
+
+const PARENT_SLOTS = new Set(['parent', 'legal', 'privacy', 'account', 'settings']);
+function isParentFacing(entry) {
+  if (!entry) return false;
+  if (entry.audience === 'parent' || entry.audience === 'adult') return true;
+  if (PARENT_SLOTS.has(entry.slot)) return true;
+  const id = String(entry.id ?? '');
+  const file = String(entry.file ?? '');
+  if (/src\/pwa\/privacy\.ts|src\/shell\/account\/|src\/opinions\/|src\/shell\/ratings\/|src\/core\/profileSpaces\.ts/.test(file || id)) return true;
+  if (/src\/shell\/learning\/texts\.ts::(?:adult|settings)\.|src\/shell\/limits\/texts\.ts::(?:page|summary)\./.test(id)) return true;
+  return false;
+}
 
 const VOICE_FORBIDDEN_SIGNS_RE = /[«»""…/+=()（）「」『』《》—–-]/;
 const VOICE_DIGITS_RE = /[0-9０-９]/;
@@ -265,12 +277,14 @@ export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 's
     add('traditional_script', `Non-Simplified characters detected: ${desc}`, scriptIssues);
   }
 
-  // 3. Child register: no formal pronoun 您, no stiff software verbs
+  // 3. Child register: no formal pronoun 您; stiff software verbs scoped to child-facing slots
   for (const pronoun of glossary?.register?.forbiddenPronouns ?? ['您']) {
     if (zh.includes(pronoun)) add('formal_pronoun', `Formal pronoun "${pronoun}" is forbidden; use "${glossary?.register?.pronoun ?? '你'}"`, pronoun);
   }
-  for (const stiff of glossary?.register?.forbiddenStiffTerms ?? []) {
-    if (zh.includes(stiff)) add('stiff_term', `Stiff software wording "${stiff}" is forbidden in child register`, stiff);
+  if (!isParentFacing(entry)) {
+    for (const stiff of glossary?.register?.forbiddenStiffTerms ?? []) {
+      if (zh.includes(stiff)) add('stiff_term', `Stiff software wording "${stiff}" is forbidden in child register`, stiff);
+    }
   }
 
   // 4. Zero commercial trademarks / brands

@@ -263,6 +263,14 @@ async function createExtractorRunner(root) {
   };
 }
 
+/** Returns true when an entry is parent/adult/account/legal-facing rather than child-facing gameplay UI. */
+function isParentFacingEntry(file, key) {
+  if (/^src\/(?:pwa\/privacy\.ts|shell\/account\/|opinions\/|shell\/ratings\/|core\/profileSpaces\.ts)/.test(file)) return true;
+  if (file === 'src/shell/learning/texts.ts' && /^(?:adult|settings)\./.test(key)) return true;
+  if (file === 'src/shell/limits/texts.ts' && /^(?:page|summary)\./.test(key)) return true;
+  return false;
+}
+
 /** Creates one normalized JSONL entry record. */
 function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholders = [], examples, codeBuilt = false, inlineCode = false, branch, allowKeys = false, note, glossary }) {
   const frText = Array.isArray(fr) ? fr.join(' ') : String(fr ?? '');
@@ -300,6 +308,7 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
     maxUnits,
   };
   if (overLongSource) record.overLongSource = true;
+  if (isParentFacingEntry(file, key)) record.audience = 'parent';
   if (mergedPlaceholders.length > 0) record.placeholders = mergedPlaceholders;
   if (examples && examples.length > 0) record.examples = examples;
   if (neverTranslate.length > 0) record.neverTranslate = neverTranslate;
@@ -1441,7 +1450,9 @@ function batchGlossarySummary(entries, glossary) {
   const relevant = [];
   for (const term of glossary.terms ?? []) {
     if (term.locked || term.fr.some((f) => blob.includes(f)) || term.en.some((e) => blob.includes(e))) {
-      relevant.push({ fr: term.fr[0], en: term.en[0], zh: term.zh, locked: term.locked });
+      const item = { fr: term.fr, en: term.en, zh: term.zh, locked: term.locked };
+      if (term.note) item.note = term.note;
+      relevant.push(item);
     }
   }
   return {

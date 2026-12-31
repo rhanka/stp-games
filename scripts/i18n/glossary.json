@@ -75,7 +75,7 @@
       "storeShort": { "maxHanzi": 38, "maxUnits": 70.3, "note": "Store short description (Play Store <= 80 chars)" }
     }
   },
-  "keysPattern": "回车|空格|键盘|退格|方向键|箭头键|Shift|[A-Z]\\s*键",
+  "keysPattern": "回车|空格键|按(?:下)?空格|键盘|退格|方向键|箭头键|Shift|[A-Z]\\s*键",
   "characterNames": [
     { "fr": "Léo", "en": "Léo", "zh": "乐乐", "locked": true },
     { "fr": "Mia", "en": "Mia", "zh": "米娅", "locked": true }
@@ -84,9 +84,12 @@
     { "fr": ["Jeux en famille"], "en": ["Family games"], "zh": "家庭小游戏", "locked": true, "note": "Site title" },
     { "fr": ["Jouer"], "en": ["Play"], "zh": "开始", "locked": true, "note": "Primary play button" },
     { "fr": ["Continuer", "Reprendre"], "en": ["Continue", "Resume"], "zh": "继续", "locked": true },
-    { "fr": ["Rejouer", "Recommencer"], "en": ["Play again", "Start again"], "zh": "重玩", "locked": true },
-    { "fr": ["Annuler", "Défaire"], "en": ["Undo"], "zh": "撤销", "locked": true },
-    { "fr": ["Indice", "Aide"], "en": ["Hint", "Hints"], "zh": "提示", "locked": true },
+    { "fr": ["Rejouer"], "en": ["Play again"], "zh": "再玩一次", "locked": true },
+    { "fr": ["Recommencer"], "en": ["Start again", "Start over", "Restart"], "zh": "重新开始", "locked": true },
+    { "fr": ["Défaire", "Annuler"], "en": ["Undo"], "zh": "撤销", "locked": true, "note": "Undo last game move (never use for Cancel)" },
+    { "fr": ["Annuler"], "en": ["Cancel"], "zh": "取消", "locked": true, "note": "Cancel a dialog or action" },
+    { "fr": ["Aide"], "en": ["Help"], "zh": "帮助", "locked": true, "note": "General help or assist option" },
+    { "fr": ["Indice", "Indices"], "en": ["Hint", "Hints"], "zh": "提示", "locked": true, "note": "In-game puzzle hint only" },
     { "fr": ["Comment jouer", "Règles"], "en": ["How to play", "Rules"], "zh": "玩法", "locked": true },
     { "fr": ["Pause"], "en": ["Pause"], "zh": "暂停", "locked": true },
     { "fr": ["Fermer"], "en": ["Close"], "zh": "关闭", "locked": true },
