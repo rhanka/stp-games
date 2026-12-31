@@ -256,11 +256,9 @@ test('Games CI uses the new address with a signature from either exact Release i
       assert.ok(receipt.ok);
       assert.ok(calls.filter(({ url }) => url.startsWith('https://api.github.com/'))
         .every(({ url }) => url.startsWith(api + '/')));
-      const { claims, workflows, ...checker } = policy;
-      const rules = workflowIdentities.map((workflow) => ({ workflow, claims }));
       const disk = join(dir, 'site');
       mkdirSync(disk);
-      await look(disk, { ...checker, ...by, rules, notBefore: '2023-01-01', patienceSeconds: 5,
+      await look(disk, { ...policy, ...by, workflows: workflowIdentities, notBefore: '2023-01-01', patienceSeconds: 5,
         bucket: fx.s3Url + '/bucket/' + opts.app });
       assert.equal(readFileSync(join(disk, 'current/files/index.html'), 'utf8'), '<html>v1</html>');
     });

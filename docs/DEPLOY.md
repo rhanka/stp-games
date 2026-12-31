@@ -96,44 +96,23 @@ at either address. Keep both signer rules on the servers so a release signed
 before the transfer can still be served and returned to within the usual
 24-hour window.
 
-Read the current `trust.json` in `spa-release-trust` in **each** namespace
-before preparing the policy. Record its complete `workflows` and `claims`.
-Use the old Release identity and copy its claim keys and values verbatim
-into the first rule. For the new rule, copy the same keys. Confirm each exact
-value against the expected GitHub certificate for the transferred repository.
-The repository ID stays the same. Check any claim that includes the repository
-name, owner name, owner ID, workflow URL or a ref with an embedded repository
-address. Keep the other settings from that namespace, including `authorities`,
-`logs`, `archive`, `notBefore`, `patienceSeconds` and `everySeconds`.
-
-Replace the top-level `workflows` and `claims` with this `rules` block.
-The two empty objects below are placeholders for the complete claim maps
-read and checked above.
+The server checker reads `trust.json` in `spa-release-trust`. Its `workflows`
+is a list, and its `claims` name the GitHub issuer, the hosted runner and the
+repository ID, which stays the same after a transfer. Read the ID again right
+after the transfer. Add the second identity and keep the first:
 
 ```json
-{
-  "rules": [
-    {
-      "workflow": "https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main",
-      "claims": {}
-    },
-    {
-      "workflow": "https://github.com/stp-platform/stp-games/.github/workflows/release.yml@refs/heads/main",
-      "claims": {}
-    }
-  ]
-}
+"workflows": [
+  "https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main",
+  "https://github.com/stp-platform/stp-games/.github/workflows/release.yml@refs/heads/main"
+]
 ```
 
-1. In preproduction, roll out the new checker with the current policy and
-   confirm it serves the current release.
-2. Update the preproduction policy and restart the checker so it reloads
-   `trust.json`. Verify an existing release signed at the old address and,
-   once available, one signed at the new address.
-3. Repeat the checker rollout and then the policy update in production.
-   Complete both rollouts before the first production deployment signed at
-   the new address. For a content return, keep a server revision that supports
-   the installed policy.
+A claim that contains a repository or owner name would accept only one address:
+read the policy first and do not add such a claim. The checker reads the file
+when it starts, so restart it after the change, then confirm that it still serves
+the current release. Change each namespace that runs the checker before the first
+release signed at the new address.
 
 ## Release and return
 

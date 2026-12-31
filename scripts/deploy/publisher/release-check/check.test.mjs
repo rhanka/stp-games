@@ -12,7 +12,7 @@ import { after, beforeEach, test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
-import { look, readSigned } from './check.mjs';
+import { look } from './check.mjs';
 
 const beside = (name) => new URL(name, import.meta.url), sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const tar = (files, kind) => gzipSync(Buffer.concat([...Object.entries(files).flatMap(([path, text]) => {
@@ -91,23 +91,6 @@ test('should accept the same archive signed again, when a release signed after i
   const former = new Map(objects), again = publish('1.2.0', LATER + 60, page(3)); point(ahead, first);
   assert.deepEqual([again, [...objects].filter(([path, data]) => !isDeepStrictEqual(data, former.get(path))).map(([path]) => path)], [ahead, [ahead.bundle]]); // only the signature is another one
   await look(folder, trust); servesOnly({ ...one, ...page(3) }); newPod(); await look(folder, trust); servesOnly(page(3));
-});
-
-test('a signer must match both the workflow and every claim of one policy rule', () => {
-  const oldWorkflow = policy.workflows[0];
-  const newWorkflow = oldWorkflow.replace('rhanka/stp-games', 'stp-platform/stp-games');
-  const first = { workflow: oldWorkflow, claims: { ...policy.claims, 12: 'https://github.com/rhanka/stp-games' } };
-  const second = { workflow: newWorkflow, claims: { ...policy.claims, 12: 'https://github.com/stp-platform/stp-games' } };
-  const rules = [first, second];
-  for (const [own, other] of [[first, second], [second, first]]) {
-    const check = (claims) => {
-      const by = world({ workflow: own.workflow, claims });
-      return readSigned(by.signs({ 'archive.tar.gz': 'a' }, NOON), { rules, authorities: by.authorities, logs: by.logs });
-    };
-    assert.equal(check(own.claims).names.get(sha256('a')), 'archive.tar.gz');
-    assert.throws(() => check(other.claims), /the certificate does not say/);
-    assert.throws(() => check({ 12: own.claims[12] }), /the certificate does not say/);
-  }
 });
 
 const next = (files = page(2), options = {}) => publish('1.1.0', LATER, files, options);

@@ -68,19 +68,11 @@ export function readSigned(bundle, trust) {
   if (!oneOf(trust.authorities, (authority) => signer.verify(new X509Certificate(base64(authority.certificate)).publicKey)))
     refuse('no accepted authority has issued the certificate');
   if (!(Date.parse(signer.validFrom) <= time && time <= Date.parse(signer.validTo))) refuse('signed outside the life of the certificate');
-  const rules = 'rules' in trust ? trust.rules : trust.workflows.map((workflow) => ({ workflow, claims: trust.claims }));
-  if ('rules' in trust && (!Array.isArray(rules) || !rules.length || 'workflows' in trust || 'claims' in trust ||
-      rules.some((rule) => typeof rule?.workflow !== 'string' || !rule.workflow || !rule.claims ||
-        typeof rule.claims !== 'object' || Array.isArray(rule.claims) || !Object.keys(rule.claims).length ||
-        Object.values(rule.claims).some((text) => typeof text !== 'string')))) refuse('invalid signature rules');
-  const matching = rules.filter(({ workflow }) => signer.subjectAltName === `URI:${workflow}`);
-  if (!matching.length) refuse(`signed by ${signer.subjectAltName}`);
-
+  if (!trust.workflows.some((workflow) => signer.subjectAltName === `URI:${workflow}`)) refuse(`signed by ${signer.subjectAltName}`);
   const extensions = extensionsOf(signer); // what GitHub claims: 1.3.6.1.4.1.57264.1.<number>, a DER text
-  const missing = ({ claims }) => Object.entries(claims).find(([number, text]) =>
-    !extensions.get(`2b0601040183bf3001${Buffer.from([number]).toString('hex')}`)?.equals(Buffer.from([12, text.length, ...Buffer.from(text)])));
-  const failures = matching.map(missing);
-  if (failures.every(Boolean)) refuse(`the certificate does not say ${failures[0][1]}`);
+  for (const [number, text] of Object.entries(trust.claims))
+    if (!extensions.get(`2b0601040183bf3001${Buffer.from([number]).toString('hex')}`)?.equals(Buffer.from([12, text.length, ...Buffer.from(text)])))
+      refuse(`the certificate does not say ${text}`);
 
   const said = Buffer.concat([Buffer.from(`DSSEv1 ${payloadType.length} ${payloadType} ${base64(payload).length} `), base64(payload)]);
   if (!verify('sha256', said, signer.publicKey, base64(sig))) refuse('the signature does not match');
