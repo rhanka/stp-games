@@ -1,0 +1,277 @@
+import type { Renderer3D } from '../../gl3d/types';
+import { approach } from '../../gl3d/camera';
+import { stand, type Pose, type Show } from './show';
+import type { Architecture } from './kartMachines';
+import { CHAINS } from './karts3d';
+import { clamp } from './maths';
+import { hex } from './solid';
+import type { Kart } from './state';
+import { groundAt, isWater, placeAt, read, wrap, type Place, type Track } from './track';
+
+type Kind = 'smoke' | 'food' | 'spark';
+interface Particle {
+  kind: Kind;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+  life: number;
+  turn: number;
+  color: [number, number, number, number];
+}
+
+export const machinePool = (player: boolean) => Array.from({ length: player ? 24 : 6 }, (): Particle => ({
+  kind: 'smoke', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, turn: 0, color: [0.22, 0.29, 0.36, 0],
+}));
+
+export function nearMachine(track: Track, kart: Kart, player: Kart) {
+  return Math.min(wrap(track, kart.s - player.s), wrap(track, player.s - kart.s)) < 28;
+}
+
+function emit(pool: Particle[], limit: number, kind: Kind, life: number): Particle | undefined {
+  for (let i = 0; i < limit; i++) {
+    const p = pool[i];
+    if (p.life > p.age && (kind !== 'food' || p.kind === 'food')) continue;
+    p.kind = kind;
+    p.age = 0;
+    p.life = life;
+    p.turn = 0;
+    return p;
+  }
+  return undefined;
+}
+
+export function grillSmoke(pool: Particle[], limit: number, kart: Kart, gain: number, clock: number) {
+  const p = emit(pool, limit, 'smoke', 0.48 + 0.16 * gain);
+  if (!p) return;
+  const shift = Math.sin(clock * 47);
+  p.x = shift * 0.38;
+  p.y = 0.90;
+  p.z = 1.44;
+  p.vx = shift * 0.34 - kart.slide * (1.1 + kart.deep * 2.4);
+  p.vy = -0.04;
+  p.vz = 2.4 + gain * 0.85;
+  p.turn = 0.39 + gain * 0.46;
+}
+
+export function grillSparks(pool: Particle[], limit: number) {
+  for (let i = 0; i < 3; i++) {
+    const p = emit(pool, limit, 'spark', 0.24 + i * 0.04);
+    if (!p) return;
+    p.x = (i - 1) * 0.23;
+    p.y = 0.87;
+    p.z = 1.32;
+    p.vx = (i - 1) * 1.7;
+    p.vy = 1.02 + i * 0.14;
+    p.vz = 1.6;
+  }
+}
+
+export function throwFood(pool: Particle[], limit: number, track: Track, kart: Kart) {
+  for (let i = 0; i < 3; i++) {
+    const p = emit(pool, limit, 'food', 1.85);
+    if (!p) return;
+    // Road coordinates let the food keep its own momentum and meet the road independently of the kart.
+    p.x = kart.d + (i - 1) * 0.23;
+    p.y = groundAt(track, kart.s, kart.d) + kart.y + 1.03;
+    p.z = kart.s - 0.67;
+    p.vx = kart.vd + (i - 1) * 1.55 + 0.75;
+    p.vy = 3.2 + i * 0.35;
+    p.vz = kart.vs + 3.5 + i * 1.4;
+  }
+}
+
+export function stepMachineEffects(pool: Particle[], limit: number, track: Track, dt: number) {
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[i];
+    if (i >= limit) { p.life = 0; continue; }
+    if (p.age >= p.life) continue;
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    if (p.kind === 'smoke') continue;
+    p.vy -= (p.kind === 'food' ? 17 : 9) * dt;
+    if (p.kind !== 'food') continue;
+    p.turn += (9 + p.vz * 0.6) * dt;
+    const ground = groundAt(track, p.z, p.x) + 0.065;
+    if (p.y > ground) continue;
+    if (isWater(track, p.z, p.x)) { p.life = 0; continue; }
+    p.y = ground;
+    p.vy = p.vy < -1.2 ? -p.vy * 0.42 : 0;
+    p.vz *= p.vy > 0 ? 0.62 : 1 - 3 * dt;
+    p.vx *= p.vy > 0 ? 0.89 : 1 - dt;
+  }
+}
+
+const ember = hex(0xff8b36);
+const sausage = hex(0xbc592b);
+const road: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
+
+export function drawMachineAir(r: Renderer3D, pool: Particle[], limit: number) {
+  for (let i = 0; i < limit; i++) {
+    const p = pool[i];
+    if (p.age >= p.life || p.kind === 'food') continue;
+    const t = p.age / p.life;
+    if (p.kind === 'spark') {
+      r.material('matte');
+      r.glow(1.5);
+      r.box(p.x, p.y, p.z, 0.025, 0.044, 0.025, ember, 0);
+      r.glow(0);
+    } else {
+      const size = 0.48 + t * 0.28;
+      const alpha = p.turn * (1 - t) * clamp(0.52 + t * 3.5, 0, 1);
+      const y = Math.min(p.y, 1.24 - size / 2);
+      p.color[3] = alpha;
+      r.halo(p.x, y, p.z, size, p.color);
+      p.color[3] = alpha * 0.48;
+      r.push();
+      r.translate(p.x, y, p.z);
+      r.scale(1, 0.64, 1.4);
+      r.material('matte');
+      r.sphere(0, 0, 0, size * 0.40, p.color);
+      r.pop();
+    }
+  }
+}
+
+export function drawMachineRoad(r: Renderer3D, pool: Particle[], limit: number, track: Track, player: Kart) {
+  for (let i = 0; i < limit; i++) {
+    const p = pool[i];
+    if (p.kind !== 'food' || p.age >= p.life || Math.min(wrap(track, p.z - player.s), wrap(track, player.s - p.z)) > 30) continue;
+    placeAt(road, track, p.z, p.x);
+    r.push();
+    r.translate(road.x, p.y, road.z);
+    r.rotateY(Math.atan2(-road.wayX, -road.wayZ));
+    r.rotateY(p.turn * 0.8);
+    r.rotateX(p.turn);
+    r.material('enamel');
+    r.cylinder(0, 0, 0, 0.057, 0.36, sausage);
+    r.pop();
+  }
+}
+
+function advanceMachine(show: Show, pose: Pose, track: Track, kart: Kart, player: Kart, dt: number) {
+  const { life } = pose;
+  const speed = Math.hypot(kart.vs, kart.vd);
+  const gain = (speed - pose.speed) / dt;
+  const grounded = !kart.air;
+  pose.speed = speed;
+  if (grounded && pose.air) life.impact = 0;
+  pose.air = kart.air;
+  const hardBrake = grounded && gain < (pose.hardBrake ? -12 : -24);
+  life.throttle = approach(life.throttle, grounded ? clamp((gain - 0.5) / 17, 0, 1) : 0, 22, dt);
+  life.brake = approach(life.brake, grounded ? clamp(-gain / 30, 0, 1) : 0, 24, dt);
+  life.refill = Math.max(0, life.refill - dt);
+  if (kart.kart === 'comete') {
+    const particles = pose.particles ??= machinePool(kart === player);
+    const limit = !show.calm && nearMachine(track, kart, player) ? particles.length / (show.light ? 2 : 1) : 0;
+    stepMachineEffects(particles, limit, track, dt);
+    if (hardBrake && !pose.hardBrake && life.refill === 0) {
+      life.refill = 2;
+      throwFood(particles, limit, track, kart);
+    }
+    if (life.impact === 0) grillSparks(particles, limit);
+    if (life.throttle > 0.075 || (kart.slide !== 0 && grounded)) {
+      pose.emission -= dt;
+      if (pose.emission <= 0) {
+        grillSmoke(particles, limit, kart, Math.max(life.throttle, 0.3 * Math.abs(kart.slide)), show.clock);
+        pose.emission = (kart === player ? 0.08 : 0.20) * (show.light ? 2 : 1) / (0.5 + life.throttle);
+      }
+    } else pose.emission = 0;
+  }
+  pose.hardBrake = hardBrake;
+  life.impact += dt;
+}
+
+const hotCoal = hex(0xf97332);
+
+function drawHeat(r: Renderer3D, kart: Kart, pose: Pose, calm: boolean) {
+  if (kart.kart !== 'comete' || pose.life.throttle <= 0.075) return;
+  r.material('matte');
+  r.glow(calm ? 0.8 : pose.life.throttle * 1.8);
+  for (let i = -1; i <= 1; i++) r.box(i * 0.13, 0.765, 1.20 + i * 0.055, 0.07, 0.025, 0.08, hotCoal, 0);
+  r.glow(0);
+}
+
+function drawAir(r: Renderer3D, track: Track, kart: Kart, player: Kart, pose: Pose, light: boolean) {
+  const { particles } = pose;
+  if (particles && nearMachine(track, kart, player)) drawMachineAir(r, particles, particles.length / (light ? 2 : 1));
+}
+
+function drawRoad(r: Renderer3D, show: Show, track: Track, karts: readonly Kart[], player: Kart) {
+  for (let i = 0; i < karts.length; i++) {
+    const { particles } = show.poses[i];
+    if (particles && nearMachine(track, karts[i], player)) drawMachineRoad(r, particles, particles.length / (show.light ? 2 : 1), track, player);
+  }
+}
+
+/** Links that follow each other, each one a little later than the one before. `anchor` is where the machine holds them. */
+function drawChain(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, anchor: NonNullable<Architecture['chain']>): void {
+  const chain = CHAINS[kart.pilot];
+  const { wide, tall, long, colors, y, z, drop } = chain;
+  const count = Math.min(chain.count, anchor.maxLinks ?? chain.count);
+  const wind = clamp(kart.vs / 40, 0, 1.2);
+  r3.push();
+  r3.translate(0, anchor.y ?? y, anchor.z ?? z);
+  r3.material('cloth');
+  r3.rotateX(drop * (1.6 - wind) + (drop < 0 ? 0 : 0.25 * (1 - Math.min(1, wind))));
+  for (let i = 0; i < count; i++) {
+    const wave = calm ? 0 : Math.sin(clock * 15 - i * 1.1) * 0.1 * wind;
+    r3.rotateY((calm ? 0 : pose.sway * 1.5) / count + wave * 0.7);
+    r3.rotateX(wave + (drop / count) * (1.2 - wind));
+    const share = 1 - (i / count) * 0.35;
+    r3.box(0, 0, long / 2, wide * share, tall * share, long * 1.08, colors[i % colors.length], 0);
+    r3.translate(0, 0, long);
+  }
+  r3.pop();
+}
+
+/** Lines of air, only when one goes faster than usual: low and short, along both edges of the road, none on the sky. */
+function wind(r3: Renderer3D, track: Track, kart: Kart, clock: number): void {
+  const force = kart.boost > 0 ? clamp(kart.boost * 3, 0, 1) : 0;
+  if (force === 0) return;
+  r3.push();
+  stand(r3, track, kart.s, kart.d * 0.8, kart.y);
+  r3.rotateX(Math.atan(read(track.slope, kart.s)));
+  r3.material('matte');
+  r3.glow(1);
+  for (let i = 0; i < 18; i++) {
+    const [side, far, long] = [i % 2 ? 1 : -1, 3.4 + ((i * 7) % 5) * 0.8, 1.6 + (i % 3) * 0.7];
+    const z = 4 - ((((i * 13.7 - clock * (70 + (i % 5) * 9)) % 40) + 40) % 40);
+    r3.box(side * far, 0.35 + ((i * 5) % 4) * 0.35, z, 0.05, 0.05, long, [1, 1, 1, 0.7 * force], 0);
+  }
+  r3.pop();
+}
+
+export function drawSparks(r3: Renderer3D, { sparks }: Show): void {
+  for (const { x, y, z, vx, vy, vz, life, full, size, color, long } of sparks) {
+    if (life <= 0) continue;
+    const share = life / full;
+    if (long === 0) {
+      r3.halo(x, y, z, size * (3 - 2 * share), [color[0], color[1], color[2], 0.22 * share]);
+      continue;
+    }
+    r3.push();
+    r3.translate(x, y, z);
+    if (long < 0) {
+      r3.rotateY(life * 7 + x);
+      r3.rotateX(life * 9 + z);
+      r3.glow(0.5);
+      r3.box(0, 0, 0, size, 0.01, size * 1.6, color, 0);
+      r3.pop();
+      continue;
+    }
+    r3.rotateY(Math.atan2(-vx, -vz));
+    r3.rotateX(Math.atan2(vy, Math.hypot(vx, vz)));
+    r3.material('matte');
+    r3.glow(1.8);
+    r3.box(0, 0, 0, size * share, size * share, (0.16 + 0.12 * long) * (0.4 + 0.6 * share), color, 0);
+    r3.pop();
+  }
+}
+
+export const machineEffects = { advanceMachine, drawHeat, drawAir, drawRoad, drawChain, drawSparks, wind };

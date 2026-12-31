@@ -5,7 +5,8 @@ import { bake } from '../../gl3d/bake';
 import type { Area, Renderer3D } from '../../gl3d/types';
 import { say, WHITE } from './hud';
 import { roll } from './maths';
-import { drawKart, drawSparks, fall, MOST, NIGHT, place, type Show, SIZE, stand } from './show';
+import { drawSparks } from './machineEffects';
+import { drawKart, fall, MOST, NIGHT, place, type Show, SIZE, stand } from './show';
 import { hex, paint, Solid } from './solid';
 import { LEVELS, type Race } from './state';
 import { placeAt, type Track } from './track';
@@ -61,6 +62,8 @@ export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: 
     pose.age = pose.action === 'podium' ? pose.age + dt : 0;
     pose.action = 'podium';
     pose.landed = 0;
+    pose.life.throttle = pose.life.brake = pose.life.refill = 0;
+    pose.life.impact = Infinity;
     kart.vs = kart.slide = kart.charge = 0;
   }
   if (roll(show.dice) < 0.7) {

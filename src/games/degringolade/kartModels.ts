@@ -2,7 +2,7 @@ import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart, type Tier } from '../../gl3d/wcr1/models';
-import { ARCHITECTURES, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import { ARCHITECTURES, grillPose, MACHINES, type Motion, type WheelDrive } from './kartMachines';
 import type { KartId, PilotId } from './state';
 
 const directory = './kart-models/v1/';
@@ -73,21 +73,41 @@ function combine(parts: readonly ModelPart[]): Model {
   return { vertices, indices, atlas: parts[0].model.atlas };
 }
 
-/** Row-major rigid transform of a rest-space vertex about its pivot, plus suspension travel. */
-function joint(out: Float32Array, slot: number, rows: readonly number[], pivot: Vec3, offset: Vec3) {
+/** Row-major transform about a rest-space pivot, optionally in the moving body's frame. */
+function joint(out: Float32Array, slot: number, rows: readonly number[], pivot: Vec3, offset: Vec3, body = false) {
   for (let axis = 0; axis < 3; axis++) {
     const i = axis * 3, to = slot * 12 + axis * 4;
-    const [a, b, c] = [rows[i], rows[i + 1], rows[i + 2]];
-    out.set([a, b, c, pivot[axis] + offset[axis] - a * pivot[0] - b * pivot[1] - c * pivot[2]], to);
+    const parent = axis * 4;
+    const a = body ? out[parent] : 1;
+    for (let col = 0; col < 3; col++) {
+      out[to + col] = body ? a * rows[col] + out[parent + 1] * rows[col + 3] + out[parent + 2] * rows[col + 6] : rows[i + col];
+    }
+    const x = pivot[0] + offset[0], y = pivot[1] + offset[1], z = pivot[2] + offset[2];
+    const target = body ? a * x + out[parent + 1] * y + out[parent + 2] * z + out[parent + 3] : pivot[axis] + offset[axis];
+    out[to + 3] = target - out[to] * pivot[0] - out[to + 1] * pivot[1] - out[to + 2] * pivot[2];
   }
 }
 
 const origin: Vec3 = [0, 0, 0];
 const compiled = new WeakMap<readonly ModelPart[], Model>();
 
+const rotateX = (angle: number) => {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return [1, 0, 0, 0, c, -s, 0, s, c];
+};
+
+function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
+  const { lid, lift, food, roll, away } = grillPose(m);
+  joint(joints, 5, rotateX(-lid), parts[6].pivot, [0, lift, 0], true);
+  for (let i = 7; i <= 9; i++) {
+    const c = away ? 0 : Math.cos(roll * 4), s = away ? 0 : Math.sin(roll * 4);
+    joint(joints, i - 1, [c, -s, 0, s, c, 0, 0, 0, away ? 0 : 1], parts[i].pivot, [roll * 0.09, food, 0], true);
+  }
+}
+
 function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: string): KartMesh {
   const wheelsOf = ARCHITECTURES[id].wheels;
-  const wheels = parts.slice(2).flatMap(({ model, pivot }, slot) => {
+  const wheels = parts.slice(2, 6).flatMap(({ model, pivot }, slot) => {
     if (!model.indices.length) return [];
     const distance = (wheel: typeof wheelsOf[number]) => Math.hypot(wheel.x - pivot[0], wheel.z - pivot[2]);
     const nearest = wheelsOf.reduce((best, wheel, i) => distance(wheel) < distance(wheelsOf[best]) ? i : best, 0);
@@ -98,7 +118,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
     opaque = combine([parts[0], ...parts.slice(2)]);
     compiled.set(parts, opaque);
   }
-  const joints = new Float32Array(60);
+  const joints = new Float32Array((parts.length - 1) * 12);
   const rig = { ...opaque, joints };
   const glass = parts[1];
   const key = 'imported-' + id + '-' + tier + '-' + instance;
@@ -113,6 +133,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
       joint(joints, slot + 1, [ct, st*ss, st*cs, 0, cs, -ss, -st, ct*ss, ct*cs], pivot,
         [0, m.calm ? 0 : drive.bounce(nearest), 0]);
     }
+    if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
     if (instance === 'garage') {
       for (const { pivot: [x, radius, z] } of wheels) {
         if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
@@ -163,7 +184,7 @@ export const kartModels = {
     const tier = garageTier(r);
     const draw = inGarage(id, tier) ?? (tier === 2 ? inGarage(id, 1) : undefined) ?? inGarage(id, 0);
     if (!draw) return false;
-    const motion = { calm: true } as Motion;
+    const motion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
     const drive = { steer: 0, spin: 0, bounce: () => 0 };
     return draw(r, motion, drive, 0, 0, 0, 0, 0);
   },

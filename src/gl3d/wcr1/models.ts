@@ -2,6 +2,7 @@ import { half } from "../bake";
 import { materialIndex, type Material } from "../materials";
 import { MODEL_FLOATS, type Model } from "../scene";
 import type { Vec3 } from "../types";
+import { MAX_MODEL_JOINTS } from "./atlasShaders";
 
 export type Tier = 0 | 1 | 2;
 export interface ModelPart { pivot: Vec3; model: Model }
@@ -11,7 +12,11 @@ const surfaces: readonly Material[] = ["satin", "matte", "rubber", "enamel", "st
 export function decodeModel(buffer: ArrayBuffer, atlas?: ImageBitmap): ModelPart[] {
   const bytes = new Uint8Array(buffer);
   const data = new DataView(buffer);
-  if (bytes.length < 8 || data.getUint32(0) !== 0x57435231) throw new Error("Invalid model header");
+  const version = bytes[3];
+  if (bytes.length < 8 || bytes[0] !== 87 || bytes[1] !== 67 || bytes[2] !== 82 || (version !== 49 && version !== 50)) throw new Error("Invalid model header");
+  // WCR1 cars always have six slots. WCR2 keeps those slots and appends machine-specific parts.
+  const slots = version === 49 ? 6 : bytes[6];
+  if (slots < 6 || slots > MAX_MODEL_JOINTS + 1) throw new Error("Invalid model slot count");
   const paletteSize = bytes[4];
   const mapped = bytes[5] === 1;
   const stride = mapped ? 14 : 10;
@@ -29,7 +34,8 @@ export function decodeModel(buffer: ArrayBuffer, atlas?: ImageBitmap): ModelPart
     });
   }
   const parts: ModelPart[] = [];
-  for (let part = 0; part < 6; part++) {
+  for (let part = 0; part < slots; part++) {
+    if (from + 20 > bytes.length) throw new Error("Invalid model part");
     const pivot: Vec3 = [data.getFloat32(from, true), data.getFloat32(from + 4, true), data.getFloat32(from + 8, true)];
     const count = data.getUint32(from + 12, true);
     const elements = data.getUint32(from + 16, true);

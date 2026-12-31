@@ -86,7 +86,17 @@ export function slideMotion(action: Action, stage: number, age: number, side: nu
   return { charge, steer: side * (stage ? 0.32 + charge * 0.20 : 0.32 * t) };
 }
 
-export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number };
+export interface MachineLife {
+  /** Smoothed acceleration and braking, as shares of a strong push or stop. */
+  throttle: number;
+  brake: number;
+  /** Time since a bump, landing or impact. */
+  impact: number;
+  /** Seconds until food returns to the grill. */
+  refill: number;
+}
+
+export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number; life?: MachineLife };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
@@ -264,8 +274,8 @@ const kettleMesh = (() => {
 })();
 
 const grill = { y: 0.79, z: 1.06, depth: 1.17 };
-const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
-  const { action, age, clock, stage, charge, speed, calm } = p;
+export function grillPose(p: Motion) {
+  const { action, age, clock, charge, speed, calm, life } = p;
   const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
   const chatter = calm ? 0 : 0.14 * Math.sin(clock * 42) * Math.sin(Math.PI * smooth(age / 0.82));
   const open = action === 'boost' ? stroke(age, [0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]) + chatter
@@ -274,22 +284,33 @@ const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
     : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
     : action.startsWith('slide') ? charge * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
+  const impact = life?.impact ?? Infinity;
+  const clap = action === 'landing' || action === 'hit' ? 0 : stroke(calm && impact < 0.36 ? 0.08 : impact, [0, 0], [0.07, 0.46], [0.18, -0.22], [0.27, 0.12], [0.36, 0]);
+  const refill = life?.refill ?? 0;
+  const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
+    : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
+    : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
+  const roll = action.startsWith('slide') ? p.steer * (calm ? 1 : 1 + 0.32 * Math.sin(clock * 18)) : 0;
+  return { lid: Math.max(-0.20, (open + clap) * 0.78 + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0)), lift, food, roll, away: refill > 0 };
+}
+
+const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
+  const { action, clock, stage, calm, life } = p;
+  const { lid, lift, food, roll, away } = grillPose(p);
   // A bed of coals just below the grate.
   const { y, z, depth } = grill;
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
   r.material('matte');
-  r.glow(action === 'rest' && !calm ? 0.73 + 0.13 * Math.sin(TAU * clock / 1.1) : 0.86);
+  r.glow((action === 'rest' && !calm ? 0.73 + 0.13 * Math.sin(TAU * clock / 1.1) : 0.86) + (life?.throttle ?? 0));
   box(r, 0, y - 0.045, z, 0.52, 0.035, 0.42, embers);
   if (!light) for (const x of [-0.22, 0, 0.22]) box(r, x, y - 0.019, z + 0.22, 0.13, 0.045, 0.13, embers);
   r.glow(0);
   // The sausages; they float on a jump and drop back on a landing.
-  const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
-    : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
-    : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
   r.material('matte');
-  for (const x of [-0.13, 0.13]) {
+  if (!away) for (const x of [-0.15, 0, 0.15]) {
     r.push();
-    r.translate(x, y + 0.074 + food, z + x * 0.3);
+    r.translate(x + roll * 0.09, y + 0.074 + food, z + x * 0.3);
+    r.rotateZ(roll * 4);
     r.rotateX(Math.PI / 2);
     r.cylinder(0, 0, 0, 0.065, 0.40, hex(action === 'podium' ? 0xe7af24 : 0xba5025));
     r.pop();
@@ -297,7 +318,7 @@ const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   // Hinge the lid on the front lip so the race camera sees into the grate.
   r.push();
   r.translate(0, y + lift, z - 0.46);
-  r.rotateX(-Math.max(0.36, 0.49 + open * 0.88));
+  r.rotateX(-(0.49 + lid));
   r.push();
   r.translate(0, 0, 0.46);
   r.scale(1.09, 0.55, depth);

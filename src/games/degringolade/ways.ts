@@ -7,10 +7,12 @@ import type { Wheel } from './controls';
 import type { followGhost } from './ghost';
 import type { drawEnd, drawPodium, stepPodium } from './podium';
 import type { createHum } from './sounds';
+import type { machineEffects } from './machineEffects';
 
 export const LATER: {
   drives?: Readonly<Record<string, () => Wheel>>;
   ghost?: typeof followGhost;
   podium?: { drawEnd: typeof drawEnd; drawPodium: typeof drawPodium; stepPodium: typeof stepPodium };
   hum?: typeof createHum;
+  machineEffects?: typeof machineEffects;
 } = {};

@@ -5,8 +5,9 @@ import { drawEnd, drawPodium, stepPodium } from './podium';
 import { createHum } from './sounds';
 import { createButtons } from './twoButtons';
 import { kartModels } from './kartModels';
+import { machineEffects } from './machineEffects';
 import { KART_MODELS, LATER } from './ways';
 
 KART_MODELS.value = kartModels;
 
-export default Object.assign(LATER, { drives: { boutons: createButtons, expert: createWheel }, ghost: followGhost, podium: { drawEnd, drawPodium, stepPodium }, hum: createHum });
+export default Object.assign(LATER, { drives: { boutons: createButtons, expert: createWheel }, ghost: followGhost, podium: { drawEnd, drawPodium, stepPodium }, hum: createHum, machineEffects });
