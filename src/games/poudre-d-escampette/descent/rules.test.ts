@@ -55,6 +55,17 @@ describe('a fixed-step descent', () => {
     expect(base).toEqual(start('skis'));
   });
 
+  it('takes its automatic lip launch from the longitudinal grade even on a carve', () => {
+    const s = LIPS[0] - .08;
+    const x = centre(s) + 10;
+    const previous = { ...start('skis'), x, s, direction: .36, heading: .42, speed: 22, y: ground(x, s) };
+    const next = step(previous, { ...REST, steer: .6 });
+    expect(next.event).toBe('jump');
+    expect(next.x).toBeGreaterThan(previous.x);
+    const horizontal = Math.hypot(next.x - x, next.s - s) / DT;
+    expect(next.vy).toBeCloseTo(horizontal * (ground(x, s) - ground(x, s - .55)) / .55 + 2.6, 10);
+  });
+
   it('charges, pops, lands, falls on contact and quickly rides again', () => {
     let r = start('board');
     const frames = (n: number, input: Input = REST) => {

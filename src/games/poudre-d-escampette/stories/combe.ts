@@ -1,7 +1,7 @@
-import { spoken } from '../../../core/i18n';
+import { language } from '../../../core/i18n';
 import type { Words } from '../../../core/words';
 
-const fr = {
+export const fr = {
   ready: ['Glisse le pouce pour tourner.', 'Tourne avec ← et →.'] as Words,
   ground: { groomed: 'Damée', powder: 'Poudreuse', ice: 'Glace', crust: 'Croûte' },
   air: 'En l’air',
@@ -10,7 +10,7 @@ const fr = {
   falls: (n: number) => n === 1 ? '1 chute' : `${n} chutes`,
 };
 
-const en: typeof fr = {
+export const en: typeof fr = {
   ready: ['Slide your thumb to turn.', 'Turn with ← and →.'] as Words,
   ground: { groomed: 'Groomed', powder: 'Powder', ice: 'Ice', crust: 'Crust' },
   air: 'Airborne',
@@ -19,4 +19,4 @@ const en: typeof fr = {
   falls: (n: number) => n === 1 ? '1 fall' : `${n} falls`,
 };
 
-export const downhill = spoken({ fr, en });
+export const downhill = { fr, en }[language];

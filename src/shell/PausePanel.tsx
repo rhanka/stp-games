@@ -31,7 +31,7 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
   // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
   useLayoutEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
   const restart = () => {
-    saved.forgetRound(meta.id);
+    if (!meta.transientRound) saved.forgetRound(meta.id);
     session.restart();
   };
   return (

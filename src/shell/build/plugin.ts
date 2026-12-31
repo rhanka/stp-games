@@ -16,8 +16,10 @@ const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
 /** Its values come after, and win. */
 const GAMES = 'src/shell/theme/games.css';
 
-/** The box of a game is drawn while the site is built, by games that are read on their own: no player downloads how. */
+/** Binary textures and meshes also need to resolve when the catalogue reads the games. */
 export const modelAssets = /\/descent\/assets\/[^/]+\.bin$/;
+
+/** The box of a game is drawn while the site is built, by games that are read on their own: no player downloads how. */
 const BOX = /\/src\/games\/[^/]+\/box\.ts$/;
 
 export interface CataloguePlugin extends Plugin {

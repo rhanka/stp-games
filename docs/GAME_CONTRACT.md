@@ -180,13 +180,15 @@ export interface GameCover {
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
-  metaForAge?(age: Age | undefined): Partial<GameMeta>; // presentation and options of a different part by age
+  forAge?(age: Age | undefined, loaded: GameModule): GameModule; // stable presentation and options for each part
   cover?: GameCover;
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
   voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
 }
 ```
+
+An alternate age presentation can declare `meta.transientRound: true` when its rounds always begin anew. The page then leaves saved rounds and progress alone. Results of a game made of parts are kept by part and level.
 
 `src/games/<id>/index.ts` default-exports a `GameModule`. Pure rules live in `rules.ts` (no DOM, no GL), tested in `rules.test.ts`.
 

@@ -15,10 +15,11 @@ const words = { loading: texts.loadingPart, notHere: texts.partNotHere, noAnswer
  * focus was in this notice, which goes away.
  */
 export function ChosenPart({ id, value, onFreed }: { id: string; value: string; onFreed(): void }) {
-  const phase = openings.part(id, value).value;
+  const state = openings.part(id, value);
+  const phase = state.value;
   const ask = () => void openings.askPart(id, value);
   useEffect(ask, [id, value]);
-  const { shown, trying, tried, ...tries } = useTrying(value, openings.part(id, value));
+  const { shown, trying, tried, ...tries } = useTrying(value, state);
   const connection = useConnection((begun) => tries.begin(() => openings.askPartAgain(id, value, begun)));
   const { box, had } = useKeptFocus();
   const isFreed = had && phase === 'open';

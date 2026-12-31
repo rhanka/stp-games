@@ -146,7 +146,7 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
       const lip = LIPS.some((s) => previous.s < s && r.s >= s && Math.abs(r.x - centre(s)) < 17);
       if (lip || r.release > 0 && !LIPS.some((s) => s > r.s && s - r.s < horizontal * 0.16)) {
         r.air = true;
-        const launchSlope = lip ? (floor - ground(r.x, previous.s - 0.55)) / 0.55 : slope;
+        const launchSlope = lip ? (floor - ground(previous.x, previous.s - 0.55)) / 0.55 : slope;
         r.vy = horizontal * launchSlope + (lip ? 2.6 + r.release * 16 : 2.45);
         r.speed = Math.min(horizontal, Math.sqrt(Math.max(0, TOP ** 2 - r.vy ** 2)));
         r.release = 0;

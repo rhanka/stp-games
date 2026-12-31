@@ -8,9 +8,8 @@ function axis(v: number, dead: number) {
 
 export function createHand() {
   const keys = new Set<Action>();
-  let thumb: { x: number; y: number; dx: number; dy: number } | undefined;
+  let thumb: { x: number; dx: number } | undefined;
   let pressed = false;
-  let cancelled = false;
   let waitForPadRelease = true;
   return {
     input(event: InputEvent, pixels: number) {
@@ -20,13 +19,12 @@ export function createHand() {
       } else if (event.type === 'pointer') {
         if (event.phase === 'down') {
           keys.clear();
-          thumb = { x: event.x, y: event.y, dx: 0, dy: 0 };
-        } else if (event.phase === 'move' && thumb) {
-          thumb.dx = (event.x - thumb.x) * pixels;
-          thumb.dy = (event.y - thumb.y) * pixels;
-        } else {
+          thumb = { x: event.x, dx: 0 };
+        } else if (event.phase === 'move') {
+          if (thumb) thumb.dx = (event.x - thumb.x) * pixels;
+        } else if (thumb) {
           thumb = undefined;
-          cancelled = event.phase === 'cancel';
+          if (event.phase === 'cancel') pressed = false;
         }
       }
     },
@@ -37,16 +35,15 @@ export function createHand() {
       const left = keys.has('left') || pad?.buttons[14]?.pressed;
       const right = keys.has('right') || pad?.buttons[15]?.pressed;
       const steer = thumb ? axis(thumb.dx / 69, 6 / 69) : (Number(!!right) - Number(!!left)) || axis(pad?.axes[0] ?? 0, .17);
-      const crouch = thumb ? thumb.dy > 20 || Math.abs(thumb.dx) < 12 : keys.has('down') || keys.has('primary') || held && !waitForPadRelease;
-      const pop = pressed && !crouch && !cancelled && !thumb;
+      const crouch = !!thumb || keys.has('down') || keys.has('primary') || held && !waitForPadRelease;
+      const pop = pressed && !crouch;
       pressed = crouch;
-      cancelled = false;
       return { steer, crouch, pop };
     },
     release() {
       thumb = undefined;
       keys.clear();
-      pressed = cancelled = false;
+      pressed = false;
       waitForPadRelease = true;
     },
   };

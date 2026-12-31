@@ -85,6 +85,7 @@ export interface GameMeta {
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
   energy?: Energy;                  // src/core/energy.ts; by category when missing
+  transientRound?: true;            // no saved round or progress for this version of the game
   endless?: boolean;                // losing is the only end; the game then says when it is at rest
   fingers?: 2;                      // a second finger plays too; one is always enough. Not for a view that two fingers turn
   hands?: 'one';                    // one hand plays: a key ends the touch of a finger that is down, which is sent as `cancel`. Not with `fingers`
@@ -272,10 +273,8 @@ export interface GameSelection {
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
-  /** Presentation and choices when an age band uses a different part of the same game. */
-  metaForAge?(age: Age | undefined, look: GameLook | undefined): Partial<GameMeta>;
-  /** A saved round can be kept while its part is unavailable in this age band. */
-  acceptsRound?(age: Age | undefined, options?: Readonly<Record<string, string>>): boolean;
+  /** Returns the loaded module with stable presentation and choices for this age variant. */
+  forAge?(age: Age | undefined, loaded: GameModule): GameModule;
   createShowcase?(): ShowcaseView;
   /** An optional chooser loaded after the game's start page. */
   selection?: { options: readonly string[]; ready?: ReadonlySignal<GameSelection | undefined> };

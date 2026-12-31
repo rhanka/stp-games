@@ -2,10 +2,11 @@
 
 Open Poudre d’escampette from the catalogue. The 3–6 band has the original game.
 Other bands, and the catalogue without an age filter, open the alpine bowl.
-The game uses the shell’s equipment, view, sound, pause and resume controls.
+The game uses the shell’s equipment, view, sound and pause controls. A descent abandoned before the finish starts again
+from the top on the next visit.
 The alpine bowl has its own score and stars under the `combe` part.
 
-Drag a thumb sideways to turn. Hold in the centre or pull down to crouch.
+Drag a thumb sideways to turn. Hold to crouch, including while steering.
 Release from a crouch to jump. The arrow keys steer, and ↓ or Space crouch. On a standard
 controller, use the left stick and the bottom face button or right trigger.
 Amber flags mark the two natural lips.
@@ -38,7 +39,8 @@ Amber flags mark the two natural lips.
 ## Studio artwork
 
 The descent renderer uses the shared 3D scene, model atlas, particle discs and adaptive
-quality meter. Its snow material blends the four surface masks per pixel. The recent
+quality meter. Six terrain models are reused and filled over several frames. Its
+snow material blends the four surface masks per pixel. The recent
 tracks and the rider's shadow use a small streamed mesh that follows that same terrain.
 The panoramic bands come from separate Blender renders of the day scene's distant
 massif and closer ridge.
@@ -46,10 +48,10 @@ massif and closer ridge.
 Sacha uses two weighted joints per vertex and blends nine sampled poses from the studio
 armature. The grab is a visual pose in the air and takes no additional input.
 The first screen paints with placeholders, then starts fetching the panorama and
-the selected equipment. The medium step renders at 1.5 pixels per CSS pixel in
+the selected equipment. Failed panorama requests can retry during the round. The medium step renders at 1.5 pixels per CSS pixel in
 portrait. The lower steps reduce resolution and select the lighter rider mesh.
 
-To regenerate the binary and WebP files, make a copy of `Poudre_Studio.blend` and run
+To regenerate the binary meshes and WebP texture payloads, make a copy of `Poudre_Studio.blend` and run
 the studio's `export_descent.py` against that copy in Blender 4.5.18 with four threads.
 Pass an output directory and then `rider`, `ridges` or `near`. Run those three commands
 in sequence, then `node scripts/ski-descent.mjs <output directory>` from the repo.

@@ -303,10 +303,10 @@ export function checkRecordedMusic(sizes: ReadonlyMap<string, number>): string {
  */
 /** Artwork in the alpine part is streamed by the scene and kept in the part's offline pack. */
 const ALPINE = 'poudre-d-escampette/combe';
-const ALPINE_ART = /^assets\/(?:sacha-(?:ski|board)-(?:near|far)-[\w-]{8}\.bin|(?:ridges|near)-[\w-]{8}\.webp)$/;
+const ALPINE_ART = /^assets\/(?:sacha-(?:ski|board)-(?:near|far)|alpine-(?:ridges|near))-[\w-]{8}\.bin$/;
 const ALPINE_ART_LIMIT = 1_500_000;
 
-export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 49 * KB, 'poudre-d-escampette': 41 * KB };
+export const OWN_LIMITS: Readonly<Record<string, number>> = { 'petit-saut': 80 * KB, 'le-code-des-coquillages': 41 * KB, 'les-bassins': 41 * KB, degringolade: 49 * KB };
 
 /** Limits in bytes for the painted pictures: all those of one light, then one file of each kind. docs/design/PICTURES.md gives their sizes. */
 export const PAINTED = { all: 280 * KB, box: 8 * KB, hero: 28 * KB, place: 18 * KB, shade: 6.5 * KB, level: 10 * KB, shelf: 2.5 * KB, star: 4.5 * KB, part: 5 * KB } as const;

@@ -24,7 +24,8 @@ const isText = (value: unknown, longest: number): value is string => typeof valu
 
 function roundOf(value: unknown): SavedRound | undefined {
   const { position, options, at } = fields(value);
-  if (!isText(position, LONGEST.position)) return undefined;
+  // This early alpine snapshot is obsolete: a descent begins at the top.
+  if (!isText(position, LONGEST.position) || position.startsWith('combe/1/')) return undefined;
   const strings = Object.entries(fields(options)).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
   return { position, options: Object.fromEntries(strings), at: typeof at === 'number' && Number.isFinite(at) ? at : 0 };
 }

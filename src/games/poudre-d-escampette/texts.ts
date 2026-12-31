@@ -3,9 +3,19 @@ import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { HeroId } from './rules';
 
-export const many = (count: number, one: string, more: string) => `${count} ${count > 1 ? more : one}`;
-
 export const fr = {
+  alpine: {
+    mountain: 'La grande combe',
+    gear: 'Équipement',
+    skis: 'Skis',
+    board: 'Snowboard',
+    summary: 'Trace ta ligne en skis ou en snowboard dans une combe alpine.',
+    rules: [
+      ['Glisse de côté pour tourner.', 'Tourne avec ← et → ou le stick gauche.'],
+      ['Maintiens pour te baisser. Relâche pour sauter.', 'Maintiens ↓, Espace ou le bouton du bas pour te baisser. Relâche pour sauter.'],
+      'Suis le couloir entre les arbres et franchis les deux bosses.',
+    ] as Words[],
+  },
   title: 'Poudre d’escampette',
   summary: 'Dévale la montagne à skis, saute, tourne, et sème la boule de neige qui te suit.',
   learning: 'Anticiper une trajectoire, doser son élan et garder son sang-froid quand tout va vite.',
@@ -33,7 +43,7 @@ export const fr = {
   go: 'C’est parti !',
   ready: ['Choisis ta piste et ton skieur', 'Flèches pour choisir, Espace pour partir'] as Words,
   going: 'Tu dévales la pente',
-  locked: (count: number) => `Encore ${many(count, 'étoile', 'étoiles')} pour l’ouvrir`,
+  locked: (count: number) => `Encore ${count} ${count > 1 ? 'étoiles' : 'étoile'} pour l’ouvrir`,
   speed: (value: number) => `${value} km/h`,
   tricks: { half: 'Demi-tour', turn: 'Tour complet', turns: (count: number) => `${count} tours`, flip: 'Salto', flips: (count: number) => `${count} saltos`, grab: 'Skis attrapés' },
   oops: ['Boule de neige !', 'Pouf !', 'Et hop, dans la poudreuse !'],
@@ -43,6 +53,18 @@ export const fr = {
 };
 export type Texts = typeof fr;
 export const en: Texts = {
+  alpine: {
+    mountain: 'The alpine bowl',
+    gear: 'Equipment',
+    skis: 'Skis',
+    board: 'Snowboard',
+    summary: 'Pick a line through an alpine bowl on skis or a snowboard.',
+    rules: [
+      ['Slide sideways to turn.', 'Turn with ← and → or the left stick.'],
+      ['Hold to crouch. Release to jump.', 'Hold ↓, Space or the bottom button to crouch. Release to jump.'],
+      'Follow the corridor between the trees and ride over both jumps.',
+    ],
+  },
   title: 'Snow and Away',
   summary: 'Race down the mountain on skis, jump, spin, and outrun the snowball behind you.',
   learning: 'Read the way ahead, manage your speed and stay cool when all goes fast.',
@@ -70,7 +92,7 @@ export const en: Texts = {
   go: 'Let’s go!',
   ready: ['Choose your run and your skier', 'Arrow keys to choose, Space to start'],
   going: 'You are racing down',
-  locked: (count) => `${many(count, 'more star', 'more stars')} to open it`,
+  locked: (count) => `${count} ${count > 1 ? 'more stars' : 'more star'} to open it`,
   speed: (value) => `${value} km/h`,
   tricks: { half: 'Half turn', turn: 'Full turn', turns: (count) => `${count} turns`, flip: 'Somersault', flips: (count) => `${count} somersaults`, grab: 'Ski grab' },
   oops: ['Snowball!', 'Poof!', 'Headfirst into the powder!'],

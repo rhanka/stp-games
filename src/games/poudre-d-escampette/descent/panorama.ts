@@ -71,7 +71,7 @@ export function createPanorama() {
   const lifetime = new AbortController();
   const far = layer(ridges, 960, 1.25, lifetime.signal);
   // The bottom arc stays behind the furthest strip, even when parallax pulls it forward.
-  const near = layer(foothills, 248, 1.24, lifetime.signal);
+  const near = layer(foothills, 330, 1.24, lifetime.signal);
   let started = false;
   const draw = (r: Renderer3D, model: Model | undefined, name: string, x: number, y: number, z: number) => {
     if (!model) return;
