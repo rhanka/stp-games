@@ -647,14 +647,15 @@ describe('Niveau 1 views, stage and texts', () => {
             // Finish arch + finish meadow use gold + high-contrast checkers across the path, with zero chapter pennants.
             const finishPennants = countRects(finish2d, finish2d.theme.vivid[2]) + countRects(finish2d, finish2d.theme.vivid[3]);
             expect(finishPennants, tag).toBe(0);
-            const finishLight = finish2d.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], line));
-            const finishDark = finish2d.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], text));
+            const rectCalls = (r: ReturnType<typeof createRecordingRenderer>, color: readonly number[]) =>
+              r.calls.filter((call): call is Extract<typeof call, { method: 'rect' }> => call.method === 'rect' && sameColor(call.args[4], color));
+            const finishLight = rectCalls(finish2d, line);
+            const finishDark = rectCalls(finish2d, text);
             expect(finishLight.length, tag).toBeGreaterThanOrEqual(34);
             expect(finishDark.length, tag).toBeGreaterThanOrEqual(34);
             expect(countRects(finish2d, gold), tag).toBeGreaterThanOrEqual(5);
             // Finish arch and carpet stay inside the visible canvas horizontally.
-            for (const { args } of [...finishLight, ...finishDark]) {
-              const [x, y, w, h] = args as [number, number, number, number];
+            for (const { args: [x, y, w, h] } of [...finishLight, ...finishDark]) {
               expect(x, tag).toBeGreaterThanOrEqual(-1);
               expect(x + w, tag).toBeLessThanOrEqual(shape.width + 1);
               expect(y + h, tag).toBeGreaterThan(0);
