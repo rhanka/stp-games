@@ -86,6 +86,7 @@ function want(name: string, tier: KartTier) {
 
 const fast = (r: Renderer3D) => r.level === 'high' || r.level === 'medium';
 const prebuilt = () => {};
+const emptyGlass: Model = { vertices: new Float32Array(0), indices: new Uint16Array(0) };
 
 
 
@@ -299,7 +300,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
   const glazing = geometry.glass && { ...geometry.glass, joints };
   const glassKey = key + '-glass';
   const opaqueBake = () => rig;
-  const glassBake = () => glazing!;
+  const glassBake = () => glazing ?? emptyGlass;
   return (r, m, drive, x, y, drop, lean, dive) => {
     const bar = barState && barbellPose(m, barState);
     if (bar) drop -= bar.squat;
@@ -339,36 +340,37 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
         joint(joints, 9, matrix(a * visible, -b*c*h, b*s*visible, b*visible, a*c*h, -a*s*visible, 0, s*h, c*visible),
           water.pivot, shift(0, -wash.dry * 0.29 + (m.calm ? 0 : surge * 0.17), -surge * 0.09), true);
       }
-      r.still(glassKey, glassBake, prebuilt, glazing, true);
     }
+    if (glazing || garage) r.still(glassKey, glassBake, prebuilt, glazing ?? emptyGlass, true);
     return true;
   };
 }
 
-function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string, garage = false, riderTier = tier) {
+function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string) {
   const parts = models.get(names[id])?.tiers.best(tier, true);
-  const rider = models.get(riderOf[pilot])?.tiers.best(riderTier, true);
+  const rider = models.get(riderOf[pilot])?.tiers.best(tier, true);
   if (!parts || !rider) return undefined;
-  const key = id + '-' + pilot + '-' + tier + (garage ? '-garage-' + riderTier : '');
+  const key = id + '-' + pilot + '-' + tier;
   let geometry = compiled.get(key);
   if (!geometry) {
-    geometry = compile(id, pilot, parts, rider, garage);
+    geometry = compile(id, pilot, parts, rider, false);
     compiled.set(key, geometry);
   }
-  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier + (garage ? '-' + riderTier : ''), garage);
+  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier, false);
 }
 
-const garageMeshes = new Map<string, KartMesh>();
-function inGarage(id: KartId, pilot: PilotId, tier: KartTier) {
-  const available = (name: string): KartTier => models.get(name)?.tiers.best(tier, true) ? tier : tier === 0 ? 1 : 0;
-  const kartTier = available(names[id]);
-  const riderTier = available(riderOf[pilot]);
-  const key = id + pilot + kartTier + riderTier;
+const garageMeshes = new Map<string, { parts: ModelPart[]; rider: ModelPart[]; draw: KartMesh }>();
+function inGarage(id: KartId, pilot: PilotId) {
+  const parts = models.get(names[id])?.tiers.best(1);
+  const rider = models.get(riderOf[pilot])?.tiers.best(1);
+  if (!parts || !rider) return;
+  // Reuse the still keys so the renderer drops the buffers when the model state changes.
+  const key = 'imported-garage-' + id + '-' + pilot;
   const cached = garageMeshes.get(key);
-  if (cached) return cached;
-  const found = ready(id, pilot, kartTier, 'garage-' + id + '-' + pilot, true, riderTier);
-  if (found) garageMeshes.set(key, found);
-  return found;
+  if (cached?.parts === parts && cached.rider === rider) return cached.draw;
+  const draw = mesh(id, parts, compile(id, pilot, parts, rider, true), key, true);
+  garageMeshes.set(key, { parts, rider, draw });
+  return draw;
 }
 
 export type RaceMeshes = (r: Renderer3D, i: number) => KartMesh | undefined;
@@ -398,7 +400,7 @@ export const kartModels = {
         if (medium || !models.get(name)?.tiers.best(1, true)) want(name, tier);
       }
     }
-    return inGarage(id, pilot, medium ? 1 : 0);
+    return inGarage(id, pilot);
   },
   race(grid: readonly { kart: KartId; pilot: PilotId }[], seat: number): RaceMeshes {
     const low: (KartMesh | undefined)[] = [];
