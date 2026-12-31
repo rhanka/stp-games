@@ -11,7 +11,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer, createServerModuleRunner } from 'vite';
 import { extractPlaceholders, KEYS_EN, KEYS_FR, loadGlossary, visualUnits } from './check.mjs';
-import { BRANCH_EXPANSIONS, isCleanResult, normalizeResult, sampleFunction } from './samples.mjs';
+import { BRANCH_EXPANSIONS, COMPOSITIONAL_BUILDERS, expandBranches, PURE_FORMATTERS, sampleFunction } from './samples.mjs';
 
 const DEFAULT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const DEFAULT_OUT = 'tmp/chinese/batches';
@@ -204,7 +204,7 @@ async function createExtractorRunner(root) {
 }
 
 /** Creates one normalized JSONL entry record. */
-function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholders = [], examples, codeBuilt = false, note, glossary }) {
+function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholders = [], examples, codeBuilt = false, inlineCode = false, branch, allowKeys = false, note, glossary }) {
   const frText = Array.isArray(fr) ? fr.join(' ') : String(fr ?? '');
   const enText = Array.isArray(en) ? en.join(' ') : String(en ?? '');
 
@@ -215,7 +215,7 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
     const enPh = extractPlaceholders(enText);
     for (const name of frPh) {
       if (enPh.includes(name) && !phMap.has(name)) {
-        phMap.set(name, { name, samples: name === 'n' ? [3, 6] : ['sample'] });
+        phMap.set(name, { name, samples: name === 'n' ? [3, 6] : ['词语'] });
       }
     }
   }
@@ -243,6 +243,9 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
   if (examples && examples.length > 0) record.examples = examples;
   if (neverTranslate.length > 0) record.neverTranslate = neverTranslate;
   if (codeBuilt) record.codeBuilt = true;
+  if (inlineCode) record.inlineCode = true;
+  if (branch) record.branch = branch;
+  if (allowKeys) record.allowKeys = true;
   if (note) record.note = note;
   return record;
 }
@@ -259,25 +262,61 @@ function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', 
 
   if (typeof fr === 'function' && typeof en === 'function') {
     const fullKey = `${file}::${prefix}`;
-    const branches = BRANCH_EXPANSIONS[fullKey];
-    if (branches) {
-      for (const [branchLabel, args] of branches) {
-        const frRaw = fr.apply(frParent, args);
-        const enRaw = en.apply(enParent, args);
-        if (!isCleanResult(frRaw) || !isCleanResult(enRaw)) continue;
-        const frVal = normalizeResult(frRaw);
-        const enVal = normalizeResult(enRaw);
-        if (frVal === null || enVal === null) continue;
-        const kind = forceKind ?? (isCube && isVoiceKeyInCube(prefix) ? 'voice' : 'plain');
+    if (PURE_FORMATTERS[fullKey]) {
+      unreachable.push({
+        group,
+        file,
+        symbol: prefix,
+        category: 'pure-formatter-in-code',
+        reason: PURE_FORMATTERS[fullKey],
+      });
+      return;
+    }
+    if (COMPOSITIONAL_BUILDERS[fullKey]) {
+      unreachable.push({
+        group,
+        file,
+        symbol: prefix,
+        category: 'compositional-code-builder',
+        reason: COMPOSITIONAL_BUILDERS[fullKey],
+      });
+      return;
+    }
+    const inferFnKind = (frVal, enVal, explicitKind) => {
+      if (explicitKind) return explicitKind;
+      if (forceKind) return forceKind;
+      if (isWordsPair(frVal, enVal, prefix)) return 'pair';
+      if (isCube && isVoiceKeyInCube(prefix)) return 'voice';
+      if (Array.isArray(frVal) && Array.isArray(enVal)) return 'lines';
+      return 'plain';
+    };
+    if (BRANCH_EXPANSIONS[fullKey]) {
+      const expanded = expandBranches(file, prefix, fr, en, { frParent, enParent });
+      if (!expanded || !expanded.ok) {
+        unreachable.push({
+          group,
+          file,
+          symbol: prefix,
+          category: 'uncovered-code-built',
+          reason: expanded?.reason ?? 'branch expansion failed',
+        });
+        return;
+      }
+      for (const b of expanded.branches) {
+        const kind = inferFnKind(b.fr, b.en, b.kind);
         entries.push(makeEntry({
           group,
           file,
-          key: `${prefix}#${branchLabel}`,
-          fr: frVal,
-          en: enVal,
+          key: `${prefix}#${b.branch}`,
+          fr: b.fr,
+          en: b.en,
           kind,
-          examples: [{ args, fr: frVal, en: enVal }],
+          slot: b.slot,
+          placeholders: b.placeholders,
+          examples: b.examples,
           codeBuilt: true,
+          branch: b.branch,
+          allowKeys: b.allowKeys,
           note: 'Expanded branch of multi-case code-built function.',
           glossary,
         }));
@@ -290,12 +329,35 @@ function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', 
         group,
         file,
         symbol: prefix,
-        category: 'function-invocation-failed',
+        category: 'uncovered-code-built',
         reason: sampled.reason,
       });
       return;
     }
-    const kind = forceKind ?? (isCube && isVoiceKeyInCube(prefix) ? 'voice' : 'plain');
+    const kind = inferFnKind(sampled.fr, sampled.en, sampled.kind);
+    if (sampled.isConstant) {
+      entries.push(makeEntry({
+        group,
+        file,
+        key: prefix,
+        fr: sampled.fr,
+        en: sampled.en,
+        kind,
+        inlineCode: true,
+        glossary,
+      }));
+      return;
+    }
+    if (!sampled.placeholders || sampled.placeholders.length === 0) {
+      unreachable.push({
+        group,
+        file,
+        symbol: prefix,
+        category: 'uncovered-code-built',
+        reason: 'Refused code-built function: produced no placeholders and no branch coverage.',
+      });
+      return;
+    }
     entries.push(makeEntry({
       group,
       file,
@@ -303,10 +365,11 @@ function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', 
       fr: sampled.fr,
       en: sampled.en,
       kind,
+      slot: sampled.slot,
       placeholders: sampled.placeholders,
       examples: sampled.examples,
       codeBuilt: true,
-      note: sampled.isTemplate ? undefined : 'Code-built function: translate using invocation examples in context',
+      allowKeys: sampled.allowKeys,
       glossary,
     }));
     return;
@@ -484,7 +547,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
     for (const thing of mod.THINGS) {
       const fr = mod.the(thing, 'fr').replace(/^(?:le |la |l’)/, '');
       const en = mod.the(thing, 'en').replace(/^the /, '');
-      entries.push(makeEntry({ group: gameId, file: rel, key: `things.${thing}`, fr, en, slot: 'option', codeBuilt: true, glossary }));
+      entries.push(makeEntry({ group: gameId, file: rel, key: `things.${thing}`, fr, en, slot: 'option', codeBuilt: true, branch: thing, glossary }));
     }
     // Places & spatial relations via placeWords
     for (const spot of mod.SPOTS) {
@@ -496,6 +559,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
         en: mod.placeWords(spot, 'en'),
         slot: 'status',
         codeBuilt: true,
+        branch: spot,
         glossary,
       }));
     }
@@ -506,7 +570,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
       const frN = parseMap(nearbyMatch[1]);
       const enN = parseMap(nearbyMatch[2]);
       for (const k of Object.keys(frN)) {
-        entries.push(makeEntry({ group: gameId, file: rel, key: `NEARBY.${k}`, fr: frN[k], en: enN[k], slot: 'option', codeBuilt: true, glossary }));
+        entries.push(makeEntry({ group: gameId, file: rel, key: `NEARBY.${k}`, fr: frN[k], en: enN[k], slot: 'option', codeBuilt: true, branch: k, glossary }));
       }
     }
     // ASIDES
@@ -528,40 +592,18 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
         }));
       });
     });
-    // Representative say() invocations for every Sentence kind (C3!)
-    const saySamples = [
-      ['is.est', { kind: 'is', how: 'est', thing: 'cle', spot: 'table:sur' }],
-      ['is.assis', { kind: 'is', how: 'assis', thing: 'chat', spot: 'chaise:sur' }],
-      ['is.cache', { kind: 'is', how: 'cache', thing: 'lapin', spot: 'lit:sous' }],
-      ['is.cachee', { kind: 'is', how: 'cachee', thing: 'cle', spot: 'boite:dans' }],
-      ['is.roule', { kind: 'is', how: 'roule', thing: 'ballon', spot: 'table:sous' }],
-      ['there', { kind: 'there', thing: 'livre', spot: 'etagere:sur' }],
-      ['both', { kind: 'both', thing: 'ballon-raye', spot: 'lit:sur', other: 'ballon-pois' }],
-      ['not', { kind: 'not', thing: 'cle', spot: 'boite:dans' }],
-      ['put.pose', { kind: 'put', thing: 'livre', spot: 'table:sur', who: 'Léo', then: false, verb: 'pose' }],
-      ['put.then', { kind: 'put', thing: 'fleur', spot: 'etagere:sur', who: 'Mia', then: true, verb: 'range' }],
-      ['take.it', { kind: 'take', thing: 'ballon', spot: 'boite:dans', who: 'Léo', named: 'it' }],
-      ['take.the', { kind: 'take', thing: 'chapeau', spot: 'lit:sur', who: 'Mia', named: 'the' }],
-      ['take.found', { kind: 'take', thing: 'cle', spot: 'chaise:sous', who: 'Léo', named: 'found' }],
-    ];
-    for (const [label, sentence] of saySamples) {
-      const frOut = mod.textOf(mod.say(sentence, 'fr'));
-      const enOut = mod.textOf(mod.say(sentence, 'en'));
-      entries.push(makeEntry({
-        group: gameId,
-        file: rel,
-        key: `say.${label}`,
-        fr: frOut,
-        en: enOut,
-        examples: [{ args: [sentence], fr: frOut, en: enOut }],
-        codeBuilt: true,
-        note: 'Code-built sentence pattern from say(); adapt Chinese classifiers and postpositions in words.ts.',
-        glossary,
-      }));
-    }
+    // say() dynamically combines classifiers, verbs, pronouns, and postpositions -> code adaptation per Design §3.
+    unreachable.push({
+      group: gameId,
+      file: rel,
+      symbol: 'say()',
+      category: 'compositional-code-builder',
+      count: '13 sentence patterns',
+      reason: 'Dynamic spatial sentence builder requiring Chinese classifiers and postpositions in code per Design §3 (nouns, places, NEARBY, ASIDES, and CLUES are extracted).',
+    });
   }
 
-  // 3. chacun-sa-part/texts.ts extra builders (C3: partOf, orderAloud, GUEST_NAMES, FOOD_NAMES)
+  // 3. chacun-sa-part/texts.ts extra builders (GUEST_NAMES extracted; partOf/orderAloud routed to code per Design §3)
   if (gameId === 'chacun-sa-part') {
     const rel = 'src/games/chacun-sa-part/texts.ts';
     const { mod } = await runner.load(rel);
@@ -575,65 +617,59 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
         en: mod.the(g, 'en'),
         slot: 'option',
         codeBuilt: true,
+        branch: g,
         glossary,
       }));
     }
-    const WHOLE = 259_200;
-    const partSamples = [
-      ['half', 'tarte', WHOLE / 2],
-      ['third', 'pain', WHOLE / 3],
-      ['threeQuarters', 'tarte', (WHOLE * 3) / 4],
-      ['oneAndHalf', 'tarte', (WHOLE * 3) / 2],
-      ['twoFifths', 'chocolat', (WHOLE * 2) / 5],
-    ];
-    for (const [label, food, length] of partSamples) {
-      const frOut = mod.partOf(food, length, 'fr');
-      const enOut = mod.partOf(food, length, 'en');
-      entries.push(makeEntry({
+    unreachable.push(
+      {
         group: gameId,
         file: rel,
-        key: `partOf.${label}`,
-        fr: frOut,
-        en: enOut,
-        examples: [{ args: [food, length], fr: frOut, en: enOut }],
-        codeBuilt: true,
-        note: 'Denominator-first Chinese fraction builder (e.g. 四分之三, 一半, 一个半).',
-        glossary,
-      }));
-    }
-    const aloudSamples = [
-      ['twoAndHalf', { food: 'tarte', goods: [WHOLE, WHOLE, WHOLE / 2], guests: ['lapin', 'renard', 'ours', 'chat', 'souris'] }],
-      ['oneForTwo', { food: 'pain', goods: [WHOLE], guests: ['lapin', 'renard'] }],
-      ['quarterForThree', { food: 'chocolat', goods: [WHOLE, WHOLE / 4], guests: ['lapin', 'renard', 'ours'] }],
-    ];
-    for (const [label, page] of aloudSamples) {
-      const frOut = mod.orderAloud(page, 'fr');
-      const enOut = mod.orderAloud(page, 'en');
-      entries.push(makeEntry({
+        symbol: 'partOf()',
+        category: 'compositional-code-builder',
+        reason: 'Denominator-first fraction phrase builder (e.g. 四分之三, 一半, 一个半); implemented in Chinese code per Design §3.',
+      },
+      {
         group: gameId,
         file: rel,
-        key: `orderAloud.${label}`,
-        fr: frOut,
-        en: enOut,
-        kind: 'voice',
-        slot: 'voice',
-        examples: [{ args: [page], fr: frOut, en: enOut }],
-        codeBuilt: true,
-        note: 'Spoken voice order builder (no digits, ending 。！？).',
-        glossary,
-      }));
-    }
+        symbol: 'orderAloud()',
+        category: 'compositional-code-builder',
+        reason: 'Spoken multi-food fraction order builder (no digits, Chinese classifiers & denominator-first fractions); implemented in code per Design §3.',
+      },
+    );
   }
 
-  // 4. voice.ts across the 5 voice games (including C3 cube/voice.ts spokenOf)
+  // 4. voice.ts across the 5 voice games
   const voiceRel = `src/games/${gameId}/voice.ts`;
   if (existsSync(join(root, voiceRel))) {
     visitedFiles.add(voiceRel);
     const src = readFileSync(join(root, voiceRel), 'utf8');
     const inlinePairs = extractInlineFrEnFromSource(src);
     for (const p of inlinePairs) {
+      if (p.key === 'NAMES' && gameId === 'avant-la-pluie') {
+        // Emit all 4 complete spoken turn-intro sentences from taskOf() (one branch per helper).
+        if (Array.isArray(p.fr) && Array.isArray(p.en)) {
+          const helperIds = ['lapin', 'ours', 'chat', 'canard'];
+          p.fr.forEach((frName, i) => {
+            const branch = helperIds[i] ?? `helper${i}`;
+            entries.push(makeEntry({
+              group: gameId,
+              file: voiceRel,
+              key: `taskOf.turn#${branch}`,
+              fr: `C’est ${frName} de jouer.`,
+              en: `It is the turn of ${p.en[i]}.`,
+              kind: 'voice',
+              slot: 'voice',
+              codeBuilt: true,
+              branch,
+              note: 'Complete spoken turn-announcement sentence for each helper in taskOf().',
+              glossary,
+            }));
+          });
+        }
+        continue;
+      }
       if (p.key === 'NAMES' || p.key === 'THEN') {
-        // String arrays of fragments combined into sentences in taskOf: emit items with note.
         if (Array.isArray(p.fr) && Array.isArray(p.en)) {
           p.fr.forEach((frItem, i) => {
             entries.push(makeEntry({
@@ -644,8 +680,8 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
               en: p.en[i],
               kind: 'plain',
               slot: 'status',
-              codeBuilt: true,
-              note: 'Voice sentence fragment composed by taskOf() in voice.ts (no digits).',
+              inlineCode: true,
+              note: 'Voice sentence fragment composed in voice.ts (no digits).',
               glossary,
             }));
           });
@@ -660,52 +696,6 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
         en: p.en,
         kind: 'voice',
         slot: 'voice',
-        glossary,
-      }));
-    }
-    // Also invoke spokenOf / taskOf builders for contextual voice examples (C3: cube/voice.ts!)
-    if (gameId === 'cube') {
-      const { mod } = await runner.load(voiceRel);
-      const { mod: cubeTexts } = await runner.load('src/games/cube/texts.ts');
-      const builders = [
-        ['spokenOf.goal', mod.goal],
-        ['spokenOf.first.find', (t) => t.first.find([t.colors[0], t.colors[2]])],
-        ['spokenOf.first.is', (t) => t.first.is([t.colors[1]])],
-        ['spokenOf.where', (t) => t.where('cross', 2)],
-        ['spokenOf.puzzle', (t) => t.puzzle(3)],
-      ];
-      void cubeTexts;
-      for (const [label, builder] of builders) {
-        const res = mod.spokenOf(builder);
-        entries.push(makeEntry({
-          group: gameId,
-          file: voiceRel,
-          key: label,
-          fr: res.fr,
-          en: res.en,
-          kind: 'voice',
-          slot: 'voice',
-          examples: [{ args: [label], fr: res.fr, en: res.en }],
-          codeBuilt: true,
-          note: 'Voice utterance built via spokenOf() in cube/voice.ts.',
-          glossary,
-        }));
-      }
-    }
-    if (gameId === 'avant-la-pluie') {
-      const { mod } = await runner.load(voiceRel);
-      const sample = mod.taskOf({ things: ['.', 'a', '.', '.'], wind: [0], swap: -1 }, 0, null);
-      entries.push(makeEntry({
-        group: gameId,
-        file: voiceRel,
-        key: 'taskOf.sampleTurn',
-        fr: sample.fr,
-        en: sample.en,
-        kind: 'voice',
-        slot: 'voice',
-        examples: [{ args: ['helper=0, wind=[0]'], fr: sample.fr, en: sample.en }],
-        codeBuilt: true,
-        note: 'Composed turn+weather voice utterance built by taskOf().',
         glossary,
       }));
     }
@@ -762,21 +752,13 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
 
     const showRel = 'src/games/flipper/show.ts';
     visitedFiles.add(showRel);
-    const showSrc = readFileSync(join(root, showRel), 'utf8');
-    const sepPair = extractInlineFrEnFromSource(showSrc).find((p) => p.key === 'SEP');
-    if (sepPair) {
-      entries.push(makeEntry({
-        group: gameId,
-        file: showRel,
-        key: 'SEP',
-        fr: sepPair.fr,
-        en: sepPair.en,
-        slot: 'format',
-        codeBuilt: true,
-        note: 'Thousands separator in floating score gain (`+1,000` in zh-CN).',
-        glossary,
-      }));
-    }
+    unreachable.push({
+      group: gameId,
+      file: showRel,
+      symbol: 'SEP',
+      category: 'pure-formatter-in-code',
+      reason: 'Thousands separator (` ` vs `,`) in floating score gain; locale formatting in code.',
+    });
   }
 
   // 7. theatre-des-ombres/walls.ts & stages.ts (C3: inline { fr, en } records + shade() functions)
@@ -817,6 +799,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
               en: out.en,
               examples: [{ args: [pose, ci], fr: out.fr, en: out.en }],
               codeBuilt: true,
+              branch: `c${ci}.v${v}`,
               glossary,
             }));
           }
@@ -837,6 +820,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
                   en: out.en,
                   examples: [{ args: [[a, b], ci], fr: out.fr, en: out.en }],
                   codeBuilt: true,
+                  branch: `c${ci}.p${a}_${b}`,
                   glossary,
                 }));
               }
@@ -901,7 +885,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
     const selTsSrc = readFileSync(join(root, selTsRel), 'utf8');
     let actIdx = 0;
     for (const m of selTsSrc.matchAll(/label:\s*french\s*\?\s*'([^']+)'\s*:\s*'([^']+)'/g)) {
-      entries.push(makeEntry({ group: gameId, file: selTsRel, key: `endActions[${actIdx++}]`, fr: m[1], en: m[2], slot: 'button', codeBuilt: true, glossary }));
+      entries.push(makeEntry({ group: gameId, file: selTsRel, key: `endActions[${actIdx++}]`, fr: m[1], en: m[2], slot: 'button', inlineCode: true, glossary }));
     }
 
     const selTsxRel = 'src/games/degringolade/Selection.tsx';
@@ -915,7 +899,7 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
       for (const k of Object.keys(frW)) {
         if (k in enW) {
           const slot = ['choose', 'go', 'change', 'back', 'lap'].includes(k) ? 'button' : 'status';
-          entries.push(makeEntry({ group: gameId, file: selTsxRel, key: `words.${k}`, fr: frW[k], en: enW[k], slot, codeBuilt: true, glossary }));
+          entries.push(makeEntry({ group: gameId, file: selTsxRel, key: `words.${k}`, fr: frW[k], en: enW[k], slot, inlineCode: true, glossary }));
         }
       }
     }
@@ -956,7 +940,7 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
     visitedFiles.add(rel);
     const src = readFileSync(join(root, rel), 'utf8');
     const m = src.match(/label=\{french \? '([^']+)' : '([^']+)'\}/);
-    if (m) shellEntries.push(makeEntry({ group: 'shell', file: rel, key: 'readingSpeed', fr: m[1], en: m[2], slot: 'option', codeBuilt: true, glossary }));
+    if (m) shellEntries.push(makeEntry({ group: 'shell', file: rel, key: 'readingSpeed', fr: m[1], en: m[2], slot: 'option', inlineCode: true, glossary }));
   }
   {
     const rel = 'src/pwa/privacy.ts';
@@ -969,7 +953,7 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
     visitedFiles.add(rel);
     const src = readFileSync(join(root, rel), 'utf8');
     const m = src.match(/language === 'en' \? '([^']+)' : '([^']+)'/);
-    if (m) shellEntries.push(makeEntry({ group: 'shell', file: rel, key: 'devVersion', fr: m[2], en: m[1], slot: 'status', codeBuilt: true, glossary }));
+    if (m) shellEntries.push(makeEntry({ group: 'shell', file: rel, key: 'devVersion', fr: m[2], en: m[1], slot: 'status', inlineCode: true, glossary }));
   }
   {
     const rel = 'src/core/profileSpaces.ts';
@@ -977,7 +961,7 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
     const src = readFileSync(join(root, rel), 'utf8');
     let idx = 0;
     for (const m of src.matchAll(/language === 'fr'\s*\?\s*'([^']+)'\s*:\s*'([^']+)'/g)) {
-      shellEntries.push(makeEntry({ group: 'shell', file: rel, key: `alert[${idx++}]`, fr: m[1], en: m[2], slot: 'message', codeBuilt: true, glossary }));
+      shellEntries.push(makeEntry({ group: 'shell', file: rel, key: `alert[${idx++}]`, fr: m[1], en: m[2], slot: 'message', inlineCode: true, glossary }));
     }
   }
   {
@@ -987,7 +971,7 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
     const wordsPair = extractInlineFrEnFromSource(src).find((p) => p.key === 'WORDS');
     if (wordsPair && Array.isArray(wordsPair.fr) && Array.isArray(wordsPair.en)) {
       wordsPair.fr.forEach((fr, i) => {
-        shellEntries.push(makeEntry({ group: 'shell', file: rel, key: `WORDS[${i}]`, fr, en: wordsPair.en[i], slot: 'option', codeBuilt: true, glossary }));
+        shellEntries.push(makeEntry({ group: 'shell', file: rel, key: `WORDS[${i}]`, fr, en: wordsPair.en[i], slot: 'option', inlineCode: true, glossary }));
       });
     }
   }
@@ -1063,7 +1047,7 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
     const enObj = Object.fromEntries([...(enSrc.match(/const english = \{([\s\S]*?)\};/)?.[1] ?? '').matchAll(/(\w+):\s*'([^']+)'/g)].map(([, k, v]) => [k, v]));
     for (const k of Object.keys(frObj)) {
       if (k in enObj) {
-        sharedEntries.push(makeEntry({ group: 'shared', file: rel, key: `labels.${k}`, fr: frObj[k], en: enObj[k], slot: 'button', codeBuilt: true, glossary }));
+        sharedEntries.push(makeEntry({ group: 'shared', file: rel, key: `labels.${k}`, fr: frObj[k], en: enObj[k], slot: 'button', inlineCode: true, glossary }));
       }
     }
     sharedEntries.push(makeEntry({
@@ -1460,14 +1444,39 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
     else perGroup[data.group] = data.entries.length;
   }
 
+  const allEntries = batches.flatMap((b) => b.entries);
+  const codeBuiltEntries = allEntries.filter((e) => e.codeBuilt);
+  const codeBuiltTemplated = codeBuiltEntries.filter((e) => (e.placeholders?.length ?? 0) > 0).length;
+  const codeBuiltBranchCovered = codeBuiltEntries.filter((e) => (e.placeholders?.length ?? 0) === 0 && Boolean(e.branch)).length;
+  const codeBuiltUncovered = codeBuiltEntries.filter((e) => (e.placeholders?.length ?? 0) === 0 && !e.branch).length;
+  const arrayEntries = allEntries.filter((e) => Array.isArray(e.fr) || Array.isArray(e.en));
+  const arrayEntriesByKind = {};
+  for (const e of arrayEntries) arrayEntriesByKind[e.kind] = (arrayEntriesByKind[e.kind] ?? 0) + 1;
+  const unshapedArrayEntries = arrayEntries.filter(
+    (e) => !['pair', 'voice', 'lines'].includes(e.kind) || !Array.isArray(e.fr) || !Array.isArray(e.en) || e.fr.length !== e.en.length,
+  ).length;
+
   const report = {
     totalEntries,
     totalBatches: batches.length,
     gamesCount: Object.keys(perGame).length,
+    audit: {
+      codeBuiltTotal: codeBuiltEntries.length,
+      codeBuiltTemplated,
+      codeBuiltBranchCovered,
+      codeBuiltUncovered,
+      arrayEntriesTotal: arrayEntries.length,
+      arrayEntriesByKind,
+      unshapedArrayEntries,
+    },
     perGroup,
     perGame,
     unreachable,
   };
+
+  if (codeBuiltUncovered > 0) {
+    throw new Error(`Extraction refused: ${codeBuiltUncovered} codeBuilt entries lack placeholders or branch coverage.`);
+  }
 
   if (write) {
     const absOut = outDir.startsWith('/') ? outDir : join(root, outDir);

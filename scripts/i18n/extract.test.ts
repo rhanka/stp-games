@@ -33,9 +33,11 @@ describe('extract.mjs', () => {
     expect(byId.size).toBe(result.report.totalEntries);
 
     const unexpected = result.report.unreachable.filter(
-      (u) => u.category === 'function-invocation-failed' || u.category === 'unscanned-file',
+      (u) => u.category === 'function-invocation-failed' || u.category === 'uncovered-code-built' || u.category === 'unscanned-file',
     );
     expect(unexpected).toEqual([]);
+    expect(result.report.audit.codeBuiltUncovered).toBe(0);
+    expect(result.report.audit.unshapedArrayEntries).toBe(0);
 
     for (const b of result.batches) {
       expect(b.meta.type).toBe('meta');
@@ -54,50 +56,90 @@ describe('extract.mjs', () => {
     }
   });
 
-  it('extracts every C3 code-built string with invocation examples', () => {
-    // 1. spoken(both) in src/shell/account/texts.ts
+  it('extracts code-built functions with placeholders or full branch coverage and routes formatters/builders to unreachable', () => {
+    // 1. spoken(both) in src/shell/account/texts.ts (with {backupsUntil} placeholder on withDate branch)
     expect(byId.get('src/shell/account/texts.ts::sectionTitle')).toMatchObject({ fr: 'Avis en ligne', en: 'Online feedback' });
-    expect(byId.get('src/shell/account/texts.ts::withdrawnBody#withDate')).toBeDefined();
-    expect(byId.get('src/shell/account/texts.ts::withdrawnBody#noDate')).toBeDefined();
+    expect(byId.get('src/shell/account/texts.ts::withdrawnBody#withDate')).toMatchObject({
+      branch: 'withDate',
+      placeholders: [{ name: 'backupsUntil', samples: ['2026-06-15', '2027-08-22'] }],
+    });
+    expect(byId.get('src/shell/account/texts.ts::withdrawnBody#noDate')).toMatchObject({ branch: 'noDate' });
 
     // 2. spoken(data.texts) in petit-saut worlds
     expect(byId.get('src/games/petit-saut/worlds/jardin.ts::jardin.texts.ahead.meadow')).toBeDefined();
     expect(byId.get('src/games/petit-saut/worlds/beffroi.ts::beffroi.texts.giant')).toBeDefined();
     expect(byId.get('src/games/petit-saut/worlds/names.ts::NAMES.jardin.name')).toMatchObject({ fr: 'Jardin doré', en: 'Golden garden' });
 
-    // 3. spoken(SEP) in flipper/show.ts
-    expect(byId.get('src/games/flipper/show.ts::SEP')).toMatchObject({ fr: ' ', en: ',', slot: 'format', codeBuilt: true });
+    // 3. Pure formatters (flipper SEP, cube time, etc.) routed to unreachable
+    expect(result.report.unreachable).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ file: 'src/games/flipper/show.ts', symbol: 'SEP', category: 'pure-formatter-in-code' }),
+        expect.objectContaining({ file: 'src/games/cube/texts.ts', symbol: 'time', category: 'pure-formatter-in-code' }),
+      ]),
+    );
 
-    // 4. spokenOf builders in cube/voice.ts
+    // 4. cube voice & branches (no frozen single-colour or single-step collapses)
     expect(byId.get('src/games/cube/voice.ts::START')).toMatchObject({ kind: 'voice' });
-    expect(byId.get('src/games/cube/voice.ts::spokenOf.first.find')).toMatchObject({ kind: 'voice', codeBuilt: true });
+    expect(byId.get('src/games/cube/texts.ts::key.piece#centre')).toMatchObject({ codeBuilt: true, branch: 'centre' });
+    expect(byId.get('src/games/cube/texts.ts::key.piece#edge')).toMatchObject({ codeBuilt: true, branch: 'edge' });
+    expect(byId.get('src/games/cube/texts.ts::key.piece#corner')).toMatchObject({ codeBuilt: true, branch: 'corner' });
+    expect(byId.get('src/games/cube/texts.ts::where#two')).toMatchObject({ kind: 'voice', codeBuilt: true, branch: 'two' });
+    expect(byId.get('src/games/cube/texts.ts::first.find#edge')).toMatchObject({ kind: 'voice', codeBuilt: true, branch: 'edge' });
 
-    // 5. say() and CLUES in a-sa-place/words.ts
+    // 5. a-sa-place CLUES, yours (line-array), and say() routed to compositional-code-builder
     const clue0 = byId.get('src/games/a-sa-place/words.ts::CLUES[0][0]');
     expect(clue0).toMatchObject({ kind: 'clue' });
     expect(extractClueMarkers(clue0!.fr as string).clues).toHaveLength(1);
-    expect(byId.get('src/games/a-sa-place/words.ts::say.is.est')).toMatchObject({
-      fr: 'La clé est sur la table.',
-      en: 'The key is on the table.',
+    expect(byId.get('src/games/a-sa-place/texts.ts::yours')).toMatchObject({
+      kind: 'lines',
       codeBuilt: true,
     });
+    expect(result.report.unreachable).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ file: 'src/games/a-sa-place/words.ts', symbol: 'say()', category: 'compositional-code-builder' }),
+      ]),
+    );
 
-    // 6. partOf / orderOf / orderAloud in chacun-sa-part/texts.ts
-    expect(byId.get('src/games/chacun-sa-part/texts.ts::order')).toMatchObject({ codeBuilt: true });
-    expect(byId.get('src/games/chacun-sa-part/texts.ts::partOf.threeQuarters')).toMatchObject({
-      fr: 'trois quarts',
-      en: 'three quarters',
+    // 6. chacun-sa-part atSlot/atGuest/won branches & missing template; order/partOf/orderAloud in unreachable
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::atSlot#topValue')).toMatchObject({
+      fr: 'Nombre du haut : {value}.',
+      branch: 'topValue',
+    });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::atSlot#bottomEmpty')).toMatchObject({
+      fr: 'Nombre du bas : vide.',
+      branch: 'bottomEmpty',
+    });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::atGuest#has')).toMatchObject({ branch: 'has' });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::atGuest#empty')).toMatchObject({ branch: 'empty' });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::won#allFirstTry')).toMatchObject({ branch: 'allFirstTry' });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::won#someFirstTry')).toMatchObject({ branch: 'someFirstTry' });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::won#noneFirstTry')).toMatchObject({ branch: 'noneFirstTry' });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::missing')).toMatchObject({
+      fr: 'Il manque {count} morceaux de cette taille.',
       codeBuilt: true,
     });
-    expect(byId.get('src/games/chacun-sa-part/texts.ts::orderAloud.twoAndHalf')).toMatchObject({
-      kind: 'voice',
-      codeBuilt: true,
-    });
+    expect(result.report.unreachable).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ file: 'src/games/chacun-sa-part/texts.ts', symbol: 'order', category: 'compositional-code-builder' }),
+        expect.objectContaining({ file: 'src/games/chacun-sa-part/texts.ts', symbol: 'partOf()', category: 'compositional-code-builder' }),
+        expect.objectContaining({ file: 'src/games/chacun-sa-part/texts.ts', symbol: 'orderAloud()', category: 'compositional-code-builder' }),
+      ]),
+    );
 
     // 7. Inline { fr, en } records and shade() in theatre-des-ombres/walls.ts & stages.ts
     expect(byId.get('src/games/theatre-des-ombres/walls.ts::boat.shape')).toMatchObject({ fr: 'un bateau', en: 'a boat' });
-    expect(byId.get('src/games/theatre-des-ombres/walls.ts::boat.shade.c0.v1')).toMatchObject({ codeBuilt: true });
+    expect(byId.get('src/games/theatre-des-ombres/walls.ts::boat.shade.c0.v1')).toMatchObject({ codeBuilt: true, branch: 'c0.v1' });
     expect(byId.get('src/games/theatre-des-ombres/stages.ts::elephant.shape')).toMatchObject({ fr: 'un éléphant', en: 'an elephant' });
+
+    // 8. flipper status.ready is a pair with {ball}/{balls} placeholders
+    expect(byId.get('src/games/flipper/texts.ts::status.ready')).toMatchObject({
+      kind: 'pair',
+      codeBuilt: true,
+      placeholders: [
+        { name: 'ball', samples: [2, 4] },
+        { name: 'balls', samples: [3, 5] },
+      ],
+    });
   });
 
   it('keeps touch side free of keyboard references on all extracted pairs and preserves clue marker parity', () => {
