@@ -312,7 +312,11 @@ export const STORIES = {
       title: 'Le Livre de la jungle', from: 'D’après Rudyard Kipling, 1894',
       steps: {
         council: { name: 'Le Rocher du Conseil', goal: 'Présentez-vous aux trois loups.', done: 'La meute vous adopte. Qui rit, là-haut ?' },
-        monkeys: { name: 'La cité des singes', goal: 'Les singes vous lancent : Kaa vous ramènera.', done: 'Il vous faut la fleur rouge des hommes.' },
+        monkeys: {
+          name: 'La cité des singes',
+          goal: ['Allez dans le puits des singes : ils vous lancent !', 'Montez sur Kaa, il change de côté : sortez à gauche !'],
+          done: 'Il vous faut la fleur rouge des hommes.',
+        },
         flower: { name: 'La fleur rouge', goal: ['Prenez une braise dans le pot.', 'Allumez la première torche.', 'Allumez la deuxième.', 'Et la troisième.'], done: 'Deux yeux brillent. C’est Shere Khan.' },
         tiger: { name: 'Shere Khan', goal: 'Il craint le feu : faites-le reculer.' },
       },
@@ -322,7 +326,11 @@ export const STORIES = {
       title: 'The Jungle Book', from: 'After Rudyard Kipling, 1894',
       steps: {
         council: { name: 'The Council Rock', goal: 'Show yourself to the three wolves.', done: 'The pack takes you in. Who laughs up there?' },
-        monkeys: { name: 'The city of the monkeys', goal: 'The monkeys toss you: Kaa will bring you back.', done: 'You need the red flower of men.' },
+        monkeys: {
+          name: 'The city of the monkeys',
+          goal: ['Go into the monkeys’ well: they toss you!', 'Climb Kaa, he switches sides each ride: exit left!'],
+          done: 'You need the red flower of men.',
+        },
         flower: { name: 'The red flower', goal: ['Take an ember from the pot.', 'Light the first torch.', 'Light the second one.', 'And the third.'], done: 'Two eyes shine. It is Shere Khan.' },
         tiger: { name: 'Shere Khan', goal: 'He fears fire: make him step back.' },
       },
