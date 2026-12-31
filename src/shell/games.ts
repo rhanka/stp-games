@@ -40,6 +40,7 @@ const parts = new Map<string, unknown>();
 /** The texts of a game or of one of its parts, before the code that reads them. The other games hold their own. */
 const loadWords = async ({ words }: Awaited<ReturnType<typeof codeOf>>, name: string) => words[name] && insist(words[name][language]);
 
+export const openedPart = (id: string, value: string): unknown => parts.get(`${id}/${value}`);
 export const hasPart = (id: string, value: string): boolean => parts.has(`${id}/${value}`);
 /** Loads one part of a game, whose files must be there. It needs the code of the game, so the texts of both. */
 export async function loadPart(id: string, value: string): Promise<void> {

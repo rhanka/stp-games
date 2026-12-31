@@ -1,0 +1,97 @@
+import { expect, it, vi } from 'vitest';
+import { testTheme } from '../../core/testing';
+import { createPerspectiveCamera } from '../../gl3d/camera';
+import { SceneRenderer } from '../../gl3d/renderer';
+import { fakeContext, VIEW } from '../../gl3d/testContext';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import { Pen } from './kit';
+import { compile } from './physics';
+import { tablePreviews } from './SelectionStage';
+import island from './parts/ile-au-tresor';
+import worlds from './parts/neuf-mondes';
+import odyssey from './parts/odyssee';
+import world from './parts/tour-du-monde';
+import leagues from './parts/vingt-mille-lieues';
+
+const camera = createPerspectiveCamera(VIEW, { target: [0, -1, 0], distance: 40, pitch: 0.6, fov: 0.47 });
+
+class MeasuredRenderer extends SceneRenderer {
+  get batches() { return this.scene.batches.length; }
+}
+
+it('keeps buffers, vertex arrays and batches level over four more return trips past all five tables', () => {
+  const { gl, calls } = fakeContext();
+  const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
+  const tables = [island, leagues, world, odyssey, worlds];
+  const draw = tablePreviews(index => tables[index]);
+  const buffers = new Set();
+  const arrays = new Set();
+  let traced = 0;
+  function counts() {
+    for (; traced < calls.length; traced++) {
+      const { name, made, args } = calls[traced];
+      if (name === 'createBuffer') buffers.add(made);
+      if (name === 'deleteBuffer') buffers.delete(args[0]);
+      if (name === 'createVertexArray') arrays.add(made);
+      if (name === 'deleteVertexArray') arrays.delete(args[0]);
+    }
+    return { buffers: buffers.size, arrays: arrays.size, batches: renderer.batches };
+  }
+  const trip = [0, 0.6, 1, 1.6, 2, 2.6, 3, 3.6, 4, 3.4, 3, 2.4, 2, 1.4, 1, 0.4, 0];
+  function drawTrip() {
+    return trip.map(at => {
+      for (let frame = 0; frame < 3; frame++) renderer.record(r => {
+        draw(r, { at, settled: Math.round(at), now: 0, camera, direction: 1, spacing: 13, yaw: -0.22 });
+      }, testTheme, true);
+      return counts();
+    });
+  }
+
+  const baseline = drawTrip();
+  expect(Math.max(...baseline.map(({ batches }) => batches))).toBeGreaterThan(30);
+  expect(Math.max(...baseline.map(({ buffers }) => buffers))).toBeGreaterThan(30);
+  expect(Math.max(...baseline.map(({ arrays }) => arrays))).toBeGreaterThan(20);
+  // Every trip is compared with the first one, count by count: a single thing left behind shows at once.
+  for (let i = 0; i < 4; i++) expect(drawTrip()).toEqual(baseline);
+  renderer.dispose();
+  expect(counts()).toMatchObject({ buffers: 0, arrays: 0 });
+}, 60_000);
+
+it('keeps the quay and slope on the round scenery, outside the cabinet preview', () => {
+  const renderer = new RecordingRenderer3D();
+  const pen = new Pen(renderer);
+  const translate = vi.spyOn(pen, 'at');
+  const scenery = world.scene(compile(world.table, 'classic'));
+  const places = () => translate.mock.calls.map(([x, , z]) => [x, z]);
+  const outside = [[-6.5, 0.2], [6.85, 0.6], [-6.6, 5.05], [7, 5]];
+  renderer.begin(camera);
+  scenery.still(pen);
+  expect(places()).toEqual(expect.arrayContaining(outside));
+  translate.mockClear();
+  renderer.begin(camera);
+  scenery.still(pen, false);
+  for (const prop of outside) expect(places()).not.toContainEqual(prop);
+});
+
+it.each([
+  [2, world, ['sledge', 'trunk']],
+  [3, odyssey, ['dolphin']],
+] as const)('draws table %i with its feet on the floor and without its outside moving props', (at, part, outside) => {
+  const renderer = new RecordingRenderer3D({ reducedMotion: true });
+  const still = vi.spyOn(renderer, 'still');
+  const draw = tablePreviews(index => index === at ? part : undefined);
+  draw(renderer, { at, settled: at, now: 0, camera, direction: 1, spacing: 13, yaw: -0.22 });
+  const names = still.mock.calls.map(([name]) => name);
+  const prefix = `chooser-${part.table.id}-`;
+  expect(names).toContain(prefix + 'ship');
+  for (const prop of outside) expect(names).not.toContain(prefix + prop);
+
+  const boxes = renderer.shapes('box');
+  const floor = boxes.find(({ size }) => size[0] === 200)!;
+  const contact = floor.position[1] + floor.size[1] / 2;
+  const feet = boxes.filter(({ size }) => Math.abs(size[0] - 0.78) < 0.0001 && Math.abs(size[1] - 0.15) < 0.0001);
+  expect(feet).toHaveLength(12);
+  for (const { position, size, scale } of feet) {
+    expect(position[1] - size[1] * scale[1] / 2).toBeCloseTo(contact, 4);
+  }
+});
