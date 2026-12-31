@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
-import { buildCommit, deploymentDirection, loadPolicy, productionUrl, releaseWorkflow, repository, requireAgreement, selectVersions, trialsFor, versionOf } from './decision.mjs';
+import { buildCommit, deploymentDirection, loadPolicy, productionUrl, requireAgreement, selectVersions, trialsFor, versionOf } from './decision.mjs';
+import { currentRepository, releaseWorkflow } from './publisher/scripts/repository.mjs';
 import { git, manifestFor, onlineRelease, publicFile, readJson, verifyRelease } from './releases.mjs';
 
 export async function prepare(output, { event, input, run, site, cachedRelease } = {}) {
@@ -141,7 +142,8 @@ if (process.argv[1] === import.meta.filename) {
       const event = process.env.GITHUB_EVENT_NAME;
       const run = event === 'workflow_run' ? readJson(process.env.GITHUB_EVENT_PATH).workflow_run : undefined;
       if (run && (run.conclusion !== 'success' || run.path.split('@')[0] !== releaseWorkflow ||
-          run.head_repository?.full_name !== repository || !/^[a-f0-9]{40}$/.test(run.head_sha) ||
+          run.repository?.full_name !== currentRepository() || run.head_repository?.full_name !== currentRepository() ||
+          !/^[a-f0-9]{40}$/.test(run.head_sha) ||
           !['push', 'workflow_dispatch'].includes(run.event))) throw new Error('Untrusted Release run');
       await prepare(output, { event, run, input: process.env.REQUESTED_VERSION });
     } else if (command === 'replay') {

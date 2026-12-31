@@ -20,7 +20,7 @@ defaults:
 jobs:
   build:
     # Never from a fork. A manual run can be started from any branch, but only main is released.
-    if: github.repository == 'rhanka/stp-games' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    if: (github.repository == 'rhanka/stp-games' || github.repository == 'stp-platform/stp-games') && (github.event_name == 'push' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -42,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          node --input-type=module -e 'import { currentRepository } from "./scripts/deploy/publisher/scripts/repository.mjs"; currentRepository()'
           fail() { echo "::error::$1"; exit 1; }
           version=$(jq -r .version package.json)
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'The version of package.json is not of the form 1.2.3'

@@ -73,8 +73,9 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
 ## GitHub environments
 
 Use `games-preprod` and `games-production`. Limit deployments to a single
-branch policy for `main`. Require the repository owner as the sole production
-reviewer and disable administrator bypass.
+branch policy for `main`. Require the GitHub user `rhanka` as the sole production reviewer and disable
+administrator bypass. Keep that reviewer after the repository moves to the
+`stp-platform` organisation.
 
 - Vars `GAMES_KUBE_SERVER`, `SPA_SITE_URL`, `SPA_SITE_FOLDER`,
   `SPA_S3_ENDPOINT`, `SPA_S3_REGION` and `SPA_S3_BUCKET`. Match the targets
@@ -86,6 +87,53 @@ reviewer and disable administrator bypass.
   bucket origin. The checker reads the pointer and signed objects over
   anonymous HTTPS. Both [site entries](../scripts/deploy/publisher/sites.json)
   use `public-read`. Receipts and publication locks stay private.
+
+## Repository transfer
+
+GitHub reads, downloads and run links use the current repository address.
+The publisher recognises signatures from the Release workflow on `main`
+at either address. Keep both signer rules on the servers so a release signed
+before the transfer can still be served and returned to within the usual
+24-hour window.
+
+Read the current `trust.json` in `spa-release-trust` in **each** namespace
+before preparing the policy. Record its complete `workflows` and `claims`.
+Use the old Release identity and copy its claim keys and values verbatim
+into the first rule. For the new rule, copy the same keys. Confirm each exact
+value against the expected GitHub certificate for the transferred repository.
+The repository ID stays the same. Check any claim that includes the repository
+name, owner name, owner ID, workflow URL or a ref with an embedded repository
+address. Keep the other settings from that namespace, including `authorities`,
+`logs`, `archive`, `notBefore`, `patienceSeconds` and `everySeconds`.
+
+Replace the top-level `workflows` and `claims` with this `rules` block.
+The two empty objects below are placeholders for the complete claim maps
+read and checked above.
+
+```json
+{
+  "rules": [
+    {
+      "workflow": "https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main",
+      "claims": {}
+    },
+    {
+      "workflow": "https://github.com/stp-platform/stp-games/.github/workflows/release.yml@refs/heads/main",
+      "claims": {}
+    }
+  ]
+}
+```
+
+1. In preproduction, roll out the new checker with the current policy and
+   confirm it serves the current release.
+2. Update the preproduction policy and restart the checker so it reloads
+   `trust.json`. Verify an existing release signed at the old address and,
+   once available, one signed at the new address.
+3. Repeat the checker rollout and then the policy update in production.
+   Complete both rollouts before the first production deployment signed at
+   the new address. For a content return, keep a server revision that supports
+   the installed policy.
 
 ## Release and return
 

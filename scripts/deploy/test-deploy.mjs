@@ -11,6 +11,60 @@ import { releaseProvenance, sha256 } from './releases.mjs';
 import * as releases from './releases.mjs';
 import * as decision from './decision.mjs';
 import * as publication from './publish.mjs';
+import { currentRepository, defaultRepository, repositories } from './publisher/scripts/repository.mjs';
+import { load } from './vendor/js-yaml.mjs';
+
+const oldAddress = 'rhanka/stp-games';
+const newAddress = 'stp-platform/stp-games';
+const refusedAddresses = ['another/stp-games', 'rhanka/another', 'stp-platform/stp-games-copy', 'STP-Platform/stp-games'];
+
+test('only the two exact GitHub addresses are allowed', () => {
+  assert.deepEqual(repositories, [oldAddress, newAddress]);
+  assert.equal(defaultRepository, oldAddress);
+  for (const name of repositories) assert.equal(currentRepository(name), name);
+  for (const name of [...refusedAddresses, '']) assert.throws(() => currentRepository(name), /Untrusted GitHub repository/);
+});
+
+test('GitHub requests use the current address and still refuse redirects', async (t) => {
+  const original = process.env.GITHUB_REPOSITORY;
+  t.after(() => {
+    if (original === undefined) delete process.env.GITHUB_REPOSITORY;
+    else process.env.GITHUB_REPOSITORY = original;
+  });
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/runs/12`);
+    assert.equal(options.redirect, 'error');
+    return Response.json({ id: 12 });
+  });
+  for (const name of repositories) {
+    process.env.GITHUB_REPOSITORY = name;
+    assert.deepEqual(await releases.github('/actions/runs/12'), { id: 12 });
+  }
+  process.env.GITHUB_REPOSITORY = refusedAddresses[0];
+  await assert.rejects(releases.github('/actions/runs/12'), /Untrusted GitHub repository/);
+  assert.equal(fetch.mock.callCount(), repositories.length);
+});
+
+test('Release and Deploy mirror the repository list in their job guards', () => {
+  const workflow = (name) => load(readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8'));
+  const release = workflow('release');
+  const deploy = workflow('deploy');
+  const guard = '(' + repositories.map((name) => `github.repository == '${name}'`).join(' || ') + ')';
+  assert.equal(release.jobs.build.if, guard + " && (github.event_name == 'push' || github.ref == 'refs/heads/main')");
+  assert.ok(deploy.jobs.prepare.if.startsWith(guard + " && github.ref == 'refs/heads/main' &&"));
+  const compress = (condition) => condition.replace(/\s+/g, ' ').trim();
+  const deployCondition = compress(deploy.jobs.prepare.if);
+  assert.equal(compress(deploy.concurrency.group),
+    "${{ ( " + deployCondition + " ) && 'games-deployment' || format('games-deployment-filtered-{0}', github.run_id) }}");
+  assert.match(deployCondition, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+  for (const definition of [release, deploy]) {
+    for (const job of Object.values(definition.jobs)) {
+      for (const step of job.steps ?? []) {
+        if (step.run) assert.ok(!step.run.includes('${{'), step.name ?? step.id);
+      }
+    }
+  }
+});
 
 test('automatic deployment compares with the online build even when versions were skipped', () => {
   assert.deepEqual(selectVersions('workflow_run', '0.2.175', '0.2.176', '0.2.173'),
@@ -135,30 +189,43 @@ test('trial policy distinguishes a missing version from an intentionally empty l
 });
 
 test('a successful rerun can publish attestations from an earlier attempt of that run', async () => {
-  const repo = 'rhanka/stp-games';
+  const repo = oldAddress;
   const path = '.github/workflows/release.yml';
   const identity = `https://github.com/${repo}/${path}@refs/heads/main`;
   const commit = 'a'.repeat(40);
   const archive = { id: '12', attempt: '1', identity };
   const manifest = { ...archive, attempt: '2' };
-  const run = { conclusion: 'success', run_attempt: 2, head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
+  const run = { conclusion: 'success', run_attempt: 2, head_sha: commit, name: 'Release', path, repository: { full_name: repo }, head_repository: { full_name: repo } };
   const getRun = async (id) => {
     assert.equal(id, '12');
     return run;
   };
-  assert.deepEqual(await releases.publishedProof([archive], [manifest], commit, getRun, '12'), archive);
-  assert.equal(await releases.publishedProof([archive], [manifest], commit, getRun, '13'), null);
-  assert.equal(await releases.publishedProof([archive], [{ ...manifest, id: '13' }], commit, getRun, '12'), null);
-  assert.equal(await releases.publishedProof([archive], [{ ...manifest, identity: 'other' }], commit, getRun, '12'), null);
-  assert.equal(await releases.publishedProof([archive], [manifest], commit, async () => ({ ...run, conclusion: 'failure' }), '12'), null);
+  assert.deepEqual(await releases.publishedProof([archive], [manifest], commit, getRun, '12', repo), archive);
+  assert.equal(await releases.publishedProof([archive], [manifest], commit, getRun, '13', repo), null);
+  assert.equal(await releases.publishedProof([archive], [{ ...manifest, id: '13' }], commit, getRun, '12', repo), null);
+  assert.equal(await releases.publishedProof([archive], [{ ...manifest, identity: 'other' }], commit, getRun, '12', repo), null);
+  assert.equal(await releases.publishedProof([archive], [manifest], commit, async () => ({ ...run, conclusion: 'failure' }), '12', repo), null);
+});
+
+test('an old signed run still proves a release when GitHub reports the new address', async () => {
+  const path = '.github/workflows/release.yml';
+  const commit = 'a'.repeat(40);
+  const proof = { id: '12', attempt: '1', identity: `https://github.com/${oldAddress}/${path}@refs/heads/main` };
+  const run = { conclusion: 'success', run_attempt: 1, head_sha: commit, name: 'Release', path,
+    repository: { full_name: newAddress }, head_repository: { full_name: newAddress } };
+  assert.deepEqual(await releases.publishedProof([proof], [proof], commit, async () => run, '12', newAddress), proof);
+  for (const field of ['repository', 'head_repository']) {
+    const oldRun = { ...run, [field]: { full_name: oldAddress } };
+    assert.equal(await releases.publishedProof([proof], [proof], commit, async () => oldRun, '12', newAddress), null);
+  }
 });
 
 test('an attested Release remains successful after a failed or unfinished rerun', async () => {
-  const repo = 'rhanka/stp-games';
+  const repo = oldAddress;
   const path = '.github/workflows/release.yml';
   const commit = 'a'.repeat(40);
   const proof = { id: '12', attempt: '1', identity: `https://github.com/${repo}/${path}@refs/heads/main` };
-  const run = { id: 12, head_sha: commit, name: 'Release', path, head_repository: { full_name: repo } };
+  const run = { id: 12, head_sha: commit, name: 'Release', path, repository: { full_name: repo }, head_repository: { full_name: repo } };
   for (const conclusion of [null, 'failure', 'cancelled']) {
     const attempts = [];
     const found = await releases.publishedProof([proof], [proof], commit, async (id, attempt) => {
@@ -166,7 +233,7 @@ test('an attested Release remains successful after a failed or unfinished rerun'
       attempts.push(attempt);
       if (!attempt) return { ...run, run_attempt: 3, conclusion };
       return { ...run, run_attempt: attempt, conclusion: attempt === 1 ? 'success' : 'failure' };
-    });
+    }, undefined, repo);
     assert.deepEqual(found, proof);
     assert.ok(attempts.includes(1));
   }
@@ -319,34 +386,50 @@ for (const [name, version, digest, direction] of [
 }
 
 test('provenance binds the file to the matching release ref, run, source commit and hosted runner', () => {
-  const repository = 'https://github.com/rhanka/stp-games';
   const path = '.github/workflows/release.yml';
   const ref = 'refs/tags/v0.2.176';
   const file = 'stp-games-0.2.176.tar.gz';
   const digest = 'a'.repeat(64);
   const commit = 'b'.repeat(40);
-  const identity = `${repository}/${path}@${ref}`;
-  const build = {
-    buildType: 'https://actions.github.io/buildtypes/workflow/v1',
-    externalParameters: { workflow: { repository, path, ref } },
-    internalParameters: { github: { runner_environment: 'github-hosted' } },
-    resolvedDependencies: [{ uri: `git+${repository}@${ref}`, digest: { gitCommit: commit } }],
-  };
-  const bundle = () => ({ dsseEnvelope: { payload: Buffer.from(JSON.stringify({
+  const origin = (address) => `https://github.com/${address}`;
+  const identity = (address) => `${origin(address)}/${path}@${ref}`;
+  const invocation = (address) => `${origin(address)}/actions/runs/12/attempts/2`;
+  const source = (address) => ({ uri: `git+${origin(address)}@${ref}`, digest: { gitCommit: commit } });
+  const statement = (address) => ({
     subject: [{ name: file, digest: { sha256: digest } }],
     predicateType: 'https://slsa.dev/provenance/v1',
-    predicate: { buildDefinition: build, runDetails: { builder: { id: identity },
-      metadata: { invocationId: `${repository}/actions/runs/12/attempts/2` } } },
-  })).toString('base64') } });
-  assert.deepEqual(releaseProvenance(bundle(), file, digest, '0.2.176', commit), { identity, id: '12', attempt: '2' });
-  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.175', commit), null);
-  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', 'c'.repeat(40)), null);
-  assert.equal(releaseProvenance(bundle(), file, 'c'.repeat(64), '0.2.176', commit), null);
-  build.externalParameters.workflow.path = '.github/workflows/other.yml';
-  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', commit), null);
-  build.externalParameters.workflow.path = path;
-  build.internalParameters.github.runner_environment = 'self-hosted';
-  assert.equal(releaseProvenance(bundle(), file, digest, '0.2.176', commit), null);
+    predicate: {
+      buildDefinition: {
+        buildType: 'https://actions.github.io/buildtypes/workflow/v1',
+        externalParameters: { workflow: { repository: origin(address), path, ref } },
+        internalParameters: { github: { runner_environment: 'github-hosted' } },
+        resolvedDependencies: [source(address)],
+      },
+      runDetails: { builder: { id: identity(address) }, metadata: { invocationId: invocation(address) } },
+    },
+  });
+  const bundle = (value) => ({ dsseEnvelope: { payload: Buffer.from(JSON.stringify(value)).toString('base64') } });
+  const verify = (value) => releaseProvenance(bundle(value), file, digest, '0.2.176', commit);
+  for (const name of repositories) {
+    const valid = statement(name);
+    assert.deepEqual(verify(valid), { identity: identity(name), id: '12', attempt: '2' });
+    assert.equal(releaseProvenance(bundle(valid), file, digest, '0.2.175', commit), null);
+    assert.equal(releaseProvenance(bundle(valid), file, digest, '0.2.176', 'c'.repeat(40)), null);
+    assert.equal(releaseProvenance(bundle(valid), file, 'c'.repeat(64), '0.2.176', commit), null);
+  }
+  for (const name of refusedAddresses) assert.equal(verify(statement(name)), null);
+  for (const change of [
+    ({ buildDefinition }) => { buildDefinition.externalParameters.workflow.repository = origin(newAddress); },
+    ({ buildDefinition }) => { buildDefinition.externalParameters.workflow.path = '.github/workflows/other.yml'; },
+    ({ buildDefinition }) => { buildDefinition.internalParameters.github.runner_environment = 'self-hosted'; },
+    ({ buildDefinition }) => { buildDefinition.resolvedDependencies = [source(newAddress)]; },
+    ({ runDetails }) => { runDetails.builder.id = identity(newAddress); },
+    ({ runDetails }) => { runDetails.metadata.invocationId = invocation(newAddress); },
+  ]) {
+    const mixed = statement(oldAddress);
+    change(mixed.predicate);
+    assert.equal(verify(mixed), null);
+  }
 });
 
 test('the publisher can return only under its own previous-release and signing-time rules', async () => {

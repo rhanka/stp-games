@@ -3,7 +3,10 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCommit, productionUrl, registeredSite, releaseWorkflow, repository, versionOf } from './decision.mjs';
+import { buildCommit, productionUrl, registeredSite, versionOf } from './decision.mjs';
+import { currentRepository, releaseProvenance, releaseWorkflow } from './publisher/scripts/repository.mjs';
+
+export { releaseProvenance };
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -13,15 +16,13 @@ export const loadPublisher = () => import('./publisher/scripts/publish.mjs');
 export const loadPublisherSites = (publisher) => publisher.loadSites(fileURLToPath(new URL('./publisher/sites.json', import.meta.url)));
 export const cosignBin = () => join(toolsDir(), 'cosign');
 
-const origin = `https://github.com/${repository}`;
-const repoApi = `https://api.github.com/repos/${repository}`;
 const hex = /^[a-f0-9]{64}$/;
 const commitHash = /^[a-f0-9]{40}$/;
 
 export async function github(path) {
   const headers = { accept: 'application/vnd.github+json' };
   if (process.env.GH_TOKEN) headers.authorization = `Bearer ${process.env.GH_TOKEN}`;
-  const answer = await fetch(repoApi + path, { headers, redirect: 'error', signal: AbortSignal.timeout(30_000) });
+  const answer = await fetch(`https://api.github.com/repos/${currentRepository()}${path}`, { headers, redirect: 'error', signal: AbortSignal.timeout(30_000) });
   if (!answer.ok) throw new Error(`GitHub ${path} returned HTTP ${answer.status}`);
   return answer.json();
 }
@@ -69,7 +70,7 @@ async function getAsset(asset, directory, source) {
     bytes = readFileSync(join(source, asset.name));
   } else {
     const url = new URL(asset.browser_download_url);
-    if (url.origin !== 'https://github.com' || !url.pathname.startsWith(`/${repository}/releases/download/`)) {
+    if (url.origin !== 'https://github.com' || !url.pathname.startsWith(`/${currentRepository()}/releases/download/`)) {
       throw new Error(`Unexpected GitHub download URL for ${asset.name}`);
     }
     const answer = await fetch(url, { signal: AbortSignal.timeout(90_000) });
@@ -81,28 +82,10 @@ async function getAsset(asset, directory, source) {
   return { path, bytes };
 }
 
-export function releaseProvenance(bundle, filename, digest, version, commit) {
-  const payload = bundle?.dsseEnvelope?.payload;
-  if (typeof payload !== 'string') return null;
-  const statement = JSON.parse(Buffer.from(payload, 'base64'));
-  const { buildDefinition: build, runDetails: run } = statement.predicate ?? {};
-  const workflow = build?.externalParameters?.workflow;
-  const ref = workflow?.ref;
-  const identity = `${origin}/${releaseWorkflow}@${ref}`;
-  const [invocation, id, attempt] = (run?.metadata?.invocationId ?? '')
-    .match(/^https:\/\/github\.com\/rhanka\/stp-games\/actions\/runs\/([1-9]\d*)\/attempts\/([1-9]\d*)$/) ?? [];
-  if (!invocation || !['refs/heads/main', `refs/tags/v${version}`].includes(ref) ||
-      workflow.path !== releaseWorkflow || workflow.repository !== origin || run.builder?.id !== identity ||
-      build.buildType !== 'https://actions.github.io/buildtypes/workflow/v1' ||
-      build.internalParameters?.github?.runner_environment !== 'github-hosted' ||
-      statement.predicateType !== 'https://slsa.dev/provenance/v1' ||
-      !build.resolvedDependencies?.some((dep) => dep.uri === `git+${origin}@${ref}` && dep.digest?.gitCommit === commit) ||
-      !statement.subject?.some((subject) => subject.name === filename && subject.digest?.sha256 === digest)) return null;
-  return { identity, id, attempt };
-}
-
-export async function publishedProof(archive, manifest, commit, getRun, expectedRun) {
-  const trusted = (run) => run.head_sha === commit && run.head_repository?.full_name === repository &&
+export async function publishedProof(archive, manifest, commit, getRun, expectedRun, repository = currentRepository()) {
+  currentRepository(repository);
+  const trusted = (run) => run.head_sha === commit && run.repository?.full_name === repository &&
+    run.head_repository?.full_name === repository &&
     run.name === 'Release' && run.path?.split('@')[0] === releaseWorkflow;
   const attempts = new Map();
   function readAttempt(id, attempt) {
@@ -136,12 +119,12 @@ async function verifyAttestations(assets, version, commit, directory, site, expe
     const verified = [];
     for (const { bundle } of attestations) {
       const provenance = releaseProvenance(bundle, name, digest, version, commit);
-      if (provenance?.identity !== site.workflowIdentity || (expectedRun && provenance.id !== expectedRun)) continue;
+      if (!provenance || !site.workflowIdentity.includes(provenance.identity) || (expectedRun && provenance.id !== expectedRun)) continue;
       const bundlePath = join(directory, `${name}.sigstore.json`);
       writeFileSync(bundlePath, JSON.stringify(bundle));
       try {
         execFileSync(cosignBin(), ['verify-blob-attestation', '--bundle', bundlePath, '--type', 'slsaprovenance1',
-          '--certificate-identity', site.workflowIdentity, '--certificate-oidc-issuer', site.oidcIssuer, path], { stdio: 'pipe' });
+          '--certificate-identity', provenance.identity, '--certificate-oidc-issuer', site.oidcIssuer, path], { stdio: 'pipe' });
       } catch (error) {
         console.error(`Attestation refused for ${name}: ${String(error.stderr || error.message).trim().split('\n').at(-1)}`);
         continue;
@@ -157,7 +140,7 @@ async function verifyAttestations(assets, version, commit, directory, site, expe
     console.log(`Signed archive and manifest verified for ${version} (Release run ${proof.id})`);
     return proof;
   }
-  throw new Error(`No matching successful Release from ${site.workflowIdentity} attests both files for ${version}`);
+  throw new Error(`No matching successful Release from ${site.workflowIdentity.join(" or ")} attests both files for ${version}`);
 }
 
 async function verifyReviewedTree(commit) {
@@ -166,7 +149,7 @@ async function verifyReviewedTree(commit) {
   const tree = git('rev-parse', `${commit}^{tree}`);
   const pulls = await github(`/commits/${commit}/pulls`);
   for (const pull of pulls) {
-    if (!pull.merged_at || pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
+    if (!pull.merged_at || pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== currentRepository() ||
         !commitHash.test(pull.head?.sha ?? '')) continue;
     const head = await github(`/commits/${pull.head.sha}`);
     if (head.commit.tree.sha === tree) {

@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { CONTENT_TYPES, loadSites, parseTarGzip, publishApp, validateSites } from '../scripts/publish.mjs';
+import { repositories, releaseWorkflow, workflowIdentities } from '../scripts/repository.mjs';
 import { look } from '../release-check/check.mjs';
 import { policy, world } from './fake-signing.mjs';
 
@@ -86,8 +87,10 @@ if (args[0] === 'version') { console.log('cosign v3.1.4'); process.exit(0); }
 if (args[0] !== 'verify-blob-attestation') process.exit(9);
 if (fs.readFileSync(args[args.indexOf('--bundle') + 1], 'utf8').includes('"${REFUSED_TIME}"')) process.exit(7);
 if (${failVerify ? 'true' : 'false'}) console.error('fake cosign: signature refused (test)');
-const need = ['--bundle', '--type', 'slsaprovenance1', '--certificate-identity', '${identity}', '--certificate-oidc-issuer', 'https://token.actions.githubusercontent.com'];
-for (const n of need) if (!args.join(' ').includes(n)) process.exit(8);
+const expected = { '--type': 'slsaprovenance1', '--certificate-identity': '${identity}', '--certificate-oidc-issuer': 'https://token.actions.githubusercontent.com' };
+for (const [flag, value] of Object.entries(expected))
+  if (!args.includes(flag) || args[args.indexOf(flag) + 1] !== value) process.exit(8);
+if (args.includes('--certificate-identity-regexp') || args.includes('--certificate-oidc-issuer-regexp')) process.exit(8);
 process.exit(${failVerify ? '1' : '0'});
 `);
   chmodSync(p, 0o755);
@@ -183,18 +186,29 @@ async function setup(t, archiveEntries, { failVerify = false, manifestMutate, id
 const keyBody = (fx, k) => fx.objects.get(k)?.body?.toString();
 
 // Exercise the tracked publisher in isolation and the public, redirected asset downloads.
-async function gamesCi(t) {
-  const { fx, cosignBin, digest, dir } = await setup(t, goodFiles());
-  for (const path of ['scripts/publish.mjs', 'release-check/check.mjs', 'release-check/archive.mjs', 'release-check/mime.types', 'sites.json'])
+async function gamesCi(t, { repository = repositories[0], signer = repositories[0] } = {}) {
+  const origin = `https://github.com/${signer}`, ref = 'refs/heads/main';
+  const identity = `${origin}/${releaseWorkflow}@${ref}`;
+  const { fx, cosignBin, digest, dir } = await setup(t, goodFiles(), { identity });
+  for (const path of ['scripts/publish.mjs', 'scripts/repository.mjs', 'release-check/check.mjs', 'release-check/archive.mjs', 'release-check/mime.types', 'sites.json'])
     cpSync(join(here, '..', path), join(dir, path));
-  const api = 'https://api.github.com/repos/rhanka/stp-games', tag = 'v' + VERSION;
+  const api = `https://api.github.com/repos/${repository}`, tag = 'v' + VERSION;
   const token = 'test-read-token', app = 'stp-games-preprod';
   const bodies = new Map([[ARCHIVE_NAME, fx.state.archive], [MANIFEST_NAME, fx.state.manifestBytes]]);
   const assets = [...bodies].map(([name, bytes]) => ({
     name, url: api + '/releases/assets/' + name, digest: 'sha256:' + sha(bytes),
   }));
   const release = { tag_name: tag, draft: false, assets };
-  const by = world();
+  const predicate = {
+    buildDefinition: {
+      buildType: 'https://actions.github.io/buildtypes/workflow/v1',
+      externalParameters: { workflow: { repository: origin, path: releaseWorkflow, ref } },
+      internalParameters: { github: { runner_environment: 'github-hosted' } },
+      resolvedDependencies: [{ uri: `git+${origin}@${ref}`, digest: { gitCommit: COMMIT } }],
+    },
+    runDetails: { builder: { id: identity }, metadata: { invocationId: `${origin}/actions/runs/12/attempts/1` } },
+  };
+  const by = world({ workflow: identity, predicate });
   const bundle = by.signs(Object.fromEntries(bodies), 1800000000);
   const calls = [];
   const fetchFn = async (url, init) => {
@@ -212,6 +226,7 @@ async function gamesCi(t) {
     githubApiUrl: undefined, publicBaseUrl: fx.s3Url + '/bucket/' + app + '/live', readBackTimeoutMs: 0,
     releaseTag: tag, expectedManifestDigest: sha(fx.state.manifestBytes) });
   opts.env.SPA_GITHUB_READ_TOKEN = token;
+  opts.env.GITHUB_REPOSITORY = repository;
   return { fx, opts, calls, dir, api, token, release, by };
 }
 
@@ -231,6 +246,33 @@ test('Games CI can publish the checked tag using just the tracked publisher file
   mkdirSync(disk);
   await look(disk, { ...policy, ...by, notBefore: '2023-01-01', patienceSeconds: 5, bucket: fx.s3Url + '/bucket/' + opts.app });
   assert.equal(readFileSync(join(disk, 'current/files/index.html'), 'utf8'), '<html>v1</html>');
+});
+
+test('Games CI uses the new address with a signature from either exact Release identity', async (t) => {
+  for (const signer of repositories) {
+    await t.test(signer, async (t) => {
+      const { fx, opts, calls, api, by, dir } = await gamesCi(t, { repository: repositories[1], signer });
+      const receipt = await publishApp({ ...opts, expectedCommit: COMMIT });
+      assert.ok(receipt.ok);
+      assert.ok(calls.filter(({ url }) => url.startsWith('https://api.github.com/'))
+        .every(({ url }) => url.startsWith(api + '/')));
+      const { claims, workflows, ...checker } = policy;
+      const rules = workflowIdentities.map((workflow) => ({ workflow, claims }));
+      const disk = join(dir, 'site');
+      mkdirSync(disk);
+      await look(disk, { ...checker, ...by, rules, notBefore: '2023-01-01', patienceSeconds: 5,
+        bucket: fx.s3Url + '/bucket/' + opts.app });
+      assert.equal(readFileSync(join(disk, 'current/files/index.html'), 'utf8'), '<html>v1</html>');
+    });
+  }
+});
+
+test('Games CI refuses a certificate identity that differs from its signed provenance', async (t) => {
+  const { fx, opts } = await gamesCi(t, { repository: repositories[1], signer: repositories[1] });
+  const cosignBin = fakeCosign(mkdtempSync(join(tmpdir(), 'cosign-old-')), { identity: workflowIdentities[0] });
+  t.after(() => rmSync(dirname(cosignBin), { recursive: true, force: true }));
+  await assert.rejects(publishApp({ ...opts, cosignBin }), /origin check refused/);
+  assert.equal(fx.puts.length, 0);
 });
 
 test('Games CI rejects malformed tags before contacting GitHub', async (t) => {
@@ -271,7 +313,7 @@ test('Games CI refuses unpublished or different tags and redacts asset response 
 test('Games CI requires the entire registered site for tagged publication', async (t) => {
   const { fx, opts } = await gamesCi(t);
   const pre = opts.sites.find((s) => s.app === opts.app);
-  for (const change of [{ workflowIdentity: pre.workflowIdentity.replace('heads/main', 'tags/v1.2.3') },
+  for (const change of [{ workflowIdentity: pre.workflowIdentity.map((identity) => identity.replace('heads/main', 'tags/v1.2.3')) },
     { folder: 'stp-games' }, { host: 'games.sent-tech.ca' }, { repository: 'other/games' },
     { oidcIssuer: 'https://other.example' }, { archivePattern: '^(.+)$' }, { archiveName: ARCHIVE_NAME },
     { maxArchiveBytes: pre.maxArchiveBytes + 1 }, { maxTotalBytes: pre.maxTotalBytes + 1 }, { maxFiles: pre.maxFiles + 1 }, { readAccess: 'authenticated' }])
@@ -308,6 +350,14 @@ test('sites.json: strict validation, duplicates refused', () => {
   assert.throws(() => validateSites({ sites: [site({ archivePattern: '^((?!x).)*$' })] }), /archivePattern|RegExp|pattern/);
   assert.throws(() => validateSites({ sites: [{ ...site(), extra: 1 }] }), /unknown field/);
   assert.throws(() => validateSites({ sites: [site(), site()] }), /duplicate/);
+  const exact = site().workflowIdentity;
+  for (const workflowIdentity of [[], [exact, exact], [exact, exact.replace('release.yml', 'ci.yml')],
+    [exact.replace('main', 'other')], [exact.replace('github.com', 'github.example')],
+    [exact.replace('rhanka', 'another')], ['^' + exact + '$']]) {
+    assert.throws(() => validateSites({ sites: [site({ workflowIdentity })] }), /workflowIdentity/);
+  }
+  assert.deepEqual(validateSites({ sites: [site({ workflowIdentity: [...workflowIdentities] })] })[0].workflowIdentity,
+    workflowIdentities);
   assert.throws(() => validateSites({ sites: [site(), { ...site(), app: 'x2', folder: 'x2', host: 'games.sent-tech.ca' }] }), /duplicate host/);
 });
 
@@ -315,7 +365,7 @@ test('Games preprod uses the same Release on main and confines all writes to its
   const sites = loadSites(join(here, '..', 'sites.json'));
   const app = 'stp-games-preprod', prod = sites.find((s) => s.app === 'stp-games');
   assert.deepEqual(sites.find((s) => s.app === app), { ...prod, app, folder: app, host: 'games-preprod.sent-tech.ca' });
-  assert.equal(prod.workflowIdentity, 'https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main');
+  assert.deepEqual(prod.workflowIdentity, workflowIdentities);
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
   const receipt = await publishApp(optsFor(fx, cosignBin, { app, sites, digest, publicBaseUrl: `${fx.s3Url}/bucket/${app}/live` }));
   assert.equal(receipt.ok, true);
