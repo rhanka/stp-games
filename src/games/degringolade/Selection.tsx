@@ -30,6 +30,8 @@ const words = fr ? {
 };
 const english = { carousel: 'carousel', item: 'slide', previous: 'Previous', next: 'Next', position: (n: number, total: number) => `${n} of ${total}` };
 const motion = '(prefers-reduced-motion: reduce)';
+// Snap positions can land a fraction of a pixel from the center.
+const frontShare = 0.99;
 type Step = 'vehicle' | 'driver' | 'race' | 'summary';
 type Circuit = typeof circuits[number];
 type MapId = keyof typeof maps;
@@ -156,9 +158,9 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
       }
     };
     const intersection = new IntersectionObserver(([entry]) => {
-      front = entry.intersectionRatio === 1;
+      front = entry.intersectionRatio >= frontShare;
       sync();
-    }, { root: map.closest('.kart-map-stage'), threshold: 1 });
+    }, { root: map.closest('.kart-map-stage'), threshold: frontShare });
     const resize = new ResizeObserver(() => { if (lap) fit(); });
     intersection.observe(map);
     resize.observe(map);
