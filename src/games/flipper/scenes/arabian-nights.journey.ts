@@ -36,6 +36,15 @@ export const unrolled = (view: Night) => (
   view.riding('carpet') || view.told >= 0 || view.step > 2 ? 1 : view.step === 2 ? 0.38 + 0.62 * smooth(view.since / 0.8) : 0.38
 );
 
+/** Index (0..2) of the tower that the carpet step currently asks for, or -1 outside that step. */
+export function wantedTower(view: Night): number {
+  if (view.told >= 0 || view.step !== 2) return -1;
+  if (view.left('tower2') > 0) return 1;
+  if (view.left('tower1') > 0) return 0;
+  if (view.left('tower3') > 0) return 2;
+  return -1;
+}
+
 /** How many of the three ordered signs (`moon`, `star`, `sun`) are lit, from 0 to 3. */
 export const signs = (view: Night) => (
   view.told >= 0 || view.step > 0 ? 3 : 3 - (view.left('moon') > 0 ? 1 : 0) - (view.left('star') > 0 ? 1 : 0) - (view.left('sun') > 0 ? 1 : 0)

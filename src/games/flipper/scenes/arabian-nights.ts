@@ -13,7 +13,7 @@ import {
 } from '../kit';
 import { arch, hour, left, smooth, squash, tilt, tremble } from '../motion';
 import { curve, LANE, type World } from '../physics';
-import { blink, CARPET, CAVE, cracks, EGG, flown, hatched, JARS, LAMP, MONKEY, opened, shiver, signs, SKIES, smoke, TOWERS, unrolled, wing } from './arabian-nights.journey';
+import { blink, CARPET, CAVE, cracks, EGG, flown, hatched, JARS, LAMP, MONKEY, opened, shiver, signs, SKIES, smoke, TOWERS, unrolled, wantedTower, wing } from './arabian-nights.journey';
 import { AMBER, CLAY, CREAM, crescent, CRIMSON, GOLD, INDIGO, NIGHT, PEARL, SANDSTONE, SILVER, SMOKE, star8, STRAW, sunEmblem, tiles, TURQUOISE, WALNUT, WINDOWS } from './arabian-nights.paint';
 import type { Scenery } from './types';
 
@@ -317,6 +317,15 @@ function monkeyProp(w: Pen) {
   w.lump(0, 0.44, 0.42, 0.14, 5, 10, 0.06);
 }
 
+/** Bold downward-pointing amber beacon hovering over the wanted tower during the carpet step (large enough on a 26° wide low screen). */
+function towerBeacon(w: Pen) {
+  w.use('matte', NIGHT, 0);
+  w.mesh(plate([[0, 0], [0.88, 0.82], [0.4, 0.82], [0.4, 1.44], [-0.4, 1.44], [-0.4, 0.82], [-0.88, 0.82]], 0.14, 0));
+  w.use('matte', AMBER, 0, 1.6);
+  w.at(0, 0, 0.09, () =>
+    w.mesh(plate([[0, 0.15], [0.68, 0.78], [0.27, 0.78], [0.27, 1.32], [-0.27, 1.32], [-0.27, 0.78], [-0.68, 0.78]], 0.06, 0)));
+}
+
 /** Giant ivory-white egg of the Roc (`r = 0.78`) nestled in woven twigs, with 0..3 glowing golden cracks. */
 function rocEgg(w: Pen, crackCount: number) {
   // Low straw twig wreath around the egg base.
@@ -396,6 +405,7 @@ export function arabianNights(world: World): Scenery {
     },
     rock: rockSlab,
     carpet: carpetMesh,
+    towerBeacon,
     jar: jarBody,
     lid: jarLid,
     peeker,
@@ -525,6 +535,19 @@ export function arabianNights(world: World): Scenery {
         r.halo(spot[0], spot[1] + 0.02, spot[2], 1.15, GOLD_HALO, true);
       }
 
+      // Wanted-tower cue during the carpet step, boosted while the carpet rides so it stays legible even on a 26° wide low screen.
+      const wanted = wantedTower(view);
+      if (wanted >= 0) {
+        const [tx, , tz] = TOWERS[wanted];
+        const bob = time > 0 ? (ball ? 0.1 * Math.sin(time * 5) : 0.05 * Math.sin(time * 2.5)) : 0;
+        const scale = ball ? (time > 0 ? 1.05 + 0.06 * Math.sin(time * 6) : 1.08) : 0.88;
+        stand(r, show.towerBeacon, tx, 3.15 + bob, tz + 0.2, 0, 0, 0, scale);
+        GOLD_HALO[3] = ball ? 0.72 : 0.42;
+        r.halo(tx, 2.25, tz + 0.35, ball ? 2.5 : 1.6, GOLD_HALO);
+        GOLD_HALO[3] = ball ? 0.55 : 0.28;
+        r.halo(tx, 3.85 + bob, tz + 0.1, ball ? 2.6 : 1.7, GOLD_HALO);
+      }
+
       // Three glazed oil jars: squash on hit, lid jumps 0.14; eyes peek & blink inside jar2.
       for (let i = 0; i < jars.length; i++) {
         const { id, x, z, scale } = jars[i];
@@ -626,7 +649,7 @@ export function arabianNights(world: World): Scenery {
     },
     settled(view) {
       const flight = view.riding('carpet') ? 2 : view.age('carpet') < 2.5 ? 1 : 0;
-      return flight + 4 * (+view.on('rock') + 2 * (+view.on('egg')) + 4 * view.step + (view.since < 2.4 ? 32 : 0) + (view.told > 0.9 ? 64 : 0));
+      return flight + 4 * (+view.on('rock') + 2 * (+view.on('egg')) + 4 * view.step + (view.since < 2.4 ? 32 : 0) + (view.told > 0.9 ? 64 : 0) + (wantedTower(view) + 1) * 128);
     },
   };
 }

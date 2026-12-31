@@ -195,7 +195,11 @@ export const STORIES = {
       steps: {
         sesame: { name: 'Les trois signes', goal: ['D’abord la lune.', 'Puis l’étoile.', 'Enfin le soleil.'], done: 'Le rocher a frémi. Dites-lui le mot !' },
         cave: { name: 'Sésame, ouvre-toi', goal: 'Frappez le rocher, entrez, puis prenez la lampe.', done: 'Frottez la lampe : un tapis se déroule.' },
-        carpet: { name: 'Le tapis volant', goal: 'Montez à la terrasse : à gauche, à droite, il obéit.', done: 'Quelle est cette grande coupole blanche ?' },
+        carpet: {
+          name: 'Le tapis volant',
+          goal: ['Terrasse : lâchez les flippers jusqu’à la tour du milieu.', 'Terrasse : tenez le flipper gauche pour la tour de gauche.'],
+          done: 'Quelle est cette grande coupole blanche ?',
+        },
         roc: { name: 'L’œuf de l’oiseau Roc', goal: 'Frappez doucement l’œuf : on répond, dedans.' },
       },
       told: 'La suite ? À la mille et deuxième nuit.',
@@ -205,7 +209,11 @@ export const STORIES = {
       steps: {
         sesame: { name: 'The three signs', goal: ['First the moon.', 'Then the star.', 'At last the sun.'], done: 'The rock has stirred. Say the word!' },
         cave: { name: 'Open, sesame', goal: 'Knock on the rock, go in, then take the lamp.', done: 'Rub the lamp: a carpet unrolls.' },
-        carpet: { name: 'The flying carpet', goal: 'Go up to the terrace: left or right, it obeys.', done: 'What is this great white dome?' },
+        carpet: {
+          name: 'The flying carpet',
+          goal: ['Terrace: hold neither flipper until the middle tower.', 'Terrace: keep holding the left flipper to the left tower.'],
+          done: 'What is this great white dome?',
+        },
         roc: { name: 'The egg of the Roc', goal: 'Knock gently on the egg: something answers.' },
       },
       told: 'The rest? On night one thousand and two.',

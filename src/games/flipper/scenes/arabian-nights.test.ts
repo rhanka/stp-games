@@ -10,7 +10,7 @@ import { lostOn, seats, UNDER } from '../testing/steel';
 import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
-import { blink, cracks, hatched, type Night, opened, shiver, signs, smoke, wing } from './arabian-nights.journey';
+import { blink, cracks, hatched, type Night, opened, shiver, signs, smoke, TOWERS, wantedTower, wing } from './arabian-nights.journey';
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
   const round = createRound(compile(table, level), 3, true);
@@ -180,6 +180,43 @@ describe('the flying carpet and its three towers', () => {
       if (ball.rail && ball.rail !== rail) landed = ball.rail.part.id;
     }
     expect(landed).toBe(expected);
+  });
+
+  it('marks the wanted tower during the carpet ride, legible on a wide low 3D screen', () => {
+    expect(wantedTower(night({ step: 1, left: () => 1 }))).toBe(-1);
+    expect(wantedTower(night({ step: 2, left: (id) => (id === 'tower2' || id === 'tower1' ? 1 : 0) }))).toBe(1);
+    expect(wantedTower(night({ step: 2, left: (id) => (id === 'tower1' ? 1 : 0) }))).toBe(0);
+    expect(wantedTower(night({ step: 2, told: 0.1, left: () => 1 }))).toBe(-1);
+
+    const { round, sim, view, step } = open(false, 'quick');
+    const rail = sim.world.byId.carpet.rail!;
+    const [[x, y, z]] = rail.pts;
+    round.step = 2;
+    round.left = [{ id: 'tower2', by: 'terrace', count: 1 }, { id: 'tower1', by: 'terrace', count: 1 }];
+    sim.balls.length = 0;
+    sim.add({ x, y, z, rail, v: 4 });
+    step(20);
+
+    const wide = new RecordingRenderer3D({ width: 1280, height: 800 });
+    Object.assign(wide.free, { x: 0, y: 0, width: 1280, height: 800, clear: true });
+    for (const [remaining, index] of [[[1, 1], 1], [[0, 1], 0]] as const) {
+      round.left[0].count = remaining[0];
+      round.left[1].count = remaining[1];
+      const shown = placed(view, wide);
+      expect(shown.towerBeacon, `tower ${index}`).toHaveLength(1);
+      const [bx, by, bz] = [shown.towerBeacon[0][3], shown.towerBeacon[0][7], shown.towerBeacon[0][11]];
+      expect(bx).toBeCloseTo(TOWERS[index][0], 2);
+      expect(bz).toBeCloseTo(TOWERS[index][2] + 0.2, 2);
+      const [leftPt, rightPt, bottomPt, topPt]: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]];
+      expect(view.at(bx - 0.88, by + 0.82, bz, leftPt)).toBe(true);
+      expect(view.at(bx + 0.88, by + 0.82, bz, rightPt)).toBe(true);
+      expect(view.at(bx, by, bz, bottomPt)).toBe(true);
+      expect(view.at(bx, by + 1.44, bz, topPt)).toBe(true);
+      expect(rightPt[0] - leftPt[0], `wide width tower ${index}`).toBeGreaterThan(20);
+      expect(bottomPt[1] - topPt[1], `wide height tower ${index}`).toBeGreaterThan(20);
+      expect(topPt[1]).toBeGreaterThanOrEqual(0);
+      expect(bottomPt[1]).toBeLessThanOrEqual(592);
+    }
   });
 });
 
