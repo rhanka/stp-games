@@ -24,7 +24,9 @@ const isPublished = (path: string) => path !== 'sw.js' && !path.endsWith('.map')
 const isMusicLoop = (path: string) => /^music\/[^/]+\.mp3$/.test(path);
 
 /** Optional downloads are published without adding their weight to the first install. */
-const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !path.startsWith('kart-models/') && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
+const optionalAssets = ['instrument-samples/', 'race-cars/', 'kart-models/', 'boat-models/'];
+const isStored = (path: string) => isPublished(path) && path !== 'games-list.json' &&
+  !optionalAssets.some(prefix => path.startsWith(prefix)) && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
 const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });

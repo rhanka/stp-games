@@ -82,8 +82,11 @@ describe('file list', () => {
     await expect(publish({ ...build, ...five })).rejects.toThrow('Recorded music:');
   });
 
-  it('publishes car meshes and textures without precaching them', async () => {
-    const files = { 'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture' };
+  it('publishes vehicle meshes and textures without precaching them', async () => {
+    const files = {
+      'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture',
+      'boat-models/v1/petit-port/barque-enfant-low.car': 'geometry', 'boat-models/v1/petit-port/atlas.png': 'texture',
+    };
     const site = await publish({ ...build, ...files });
     const base = 'https://family.example/stp-games/';
     expect(listOf(site)).toEqual(listOf(await publish(build)));

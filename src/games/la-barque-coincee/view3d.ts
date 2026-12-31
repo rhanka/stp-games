@@ -1,5 +1,6 @@
 import { hex } from '../../gl/color';
 import { bake } from '../../gl3d/bake';
+import type { Mesh } from '../../gl3d/shapes';
 import type { Color } from '../../gl/types';
 import type { Renderer3D, SceneLook } from '../../gl3d/types';
 import { isAtRest, lightOf, putAround } from '../../tiles/around';
@@ -7,6 +8,7 @@ import type { Shown, View } from '../../tiles/game';
 import { vesselModel } from './boats';
 import { PLAISANCE, type BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
+import { boatMesh, drawBoatMesh } from './boat-meshes';
 import { fleet } from './fleet';
 import { harbourPlace } from './harbour';
 import type { Harbour } from './rules';
@@ -23,7 +25,7 @@ export function swell(style: BoatLook, i: number, time: number) {
   };
 }
 
-function vessel(r: Renderer3D, model: BoatModel, p: Pose, time: number, animated: boolean, i: number) {
+function vessel(r: Renderer3D, model: BoatModel, imported: ReturnType<typeof boatMesh>, p: Pose, time: number, animated: boolean, i: number) {
   r.push();
   r.translate(p.x, 0, p.y);
   if (p.vertical) r.rotateY(-Math.PI / 2);
@@ -35,9 +37,21 @@ function vessel(r: Renderer3D, model: BoatModel, p: Pose, time: number, animated
     r.rotateX(roll);
     r.rotateZ(pitch);
   }
-  model.draw3d(r);
+  if (imported) drawBoatMesh(r, `fleet-${model.look.id}-${model.kind}`, imported);
+  else model.draw3d(r);
   r.pop();
 }
+
+const ripple: Mesh = {
+  vertices: new Float32Array([
+    -0.5, 0, -0.5, 0, 1, 0,
+    -0.5, 0, 0.5, 0, 1, 0,
+    0.5, 0, 0.5, 0, 1, 0,
+    0.5, 0, -0.5, 0, 1, 0,
+  ]),
+  indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+  size: [1, 1, 1], centre: [0, 0, 0], rounds: [], parts: [],
+};
 
 function waterLine(r: Renderer3D, y: number): WaterLine {
   return (x,z,u,v,width,color) => {
@@ -46,7 +60,8 @@ function waterLine(r: Renderer3D, y: number): WaterLine {
     r.push();
     r.translate((x+u)/2,y,(z+v)/2);
     r.rotateY(Math.atan2(z-v,u-x));
-    r.box(0,0,0,length+0.009,0.002,width,color,0);
+    r.scale(length+0.009, 1, width);
+    r.mesh(ripple,0,0,0,color);
     r.pop();
   };
 }
@@ -92,7 +107,12 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
   const look = (dark: boolean): SceneLook => ({
     whole: true, stage: { min: [-8,-1,-9], max: [8,2,7] },
     background: hex(style.sea[+dark]),
-    mood: style.child ? lightOf(dark, [1.72, 1.67, 1.54], [0.51, 0.57, 0.70]) : lightOf(dark, [1.86, 1.68, 1.46]),
+    mood: style.child && dark ? {
+      ...lightOf(true, [0,0,0]),
+      key: { direction: [0.5, 0.8, 0.32], color: [0.58, 0.73, 1.28], soft: 0.12 },
+      sky: [0.15, 0.21, 0.36], bounce: [0.08, 0.11, 0.17],
+      window: { direction: [-0.5, 0.78, -0.3], outer: 0.94, inner: 0.99, color: [0.25, 0.32, 0.55] },
+    } : style.child ? lightOf(false, [1.72, 1.67, 1.54], [0.51, 0.57, 0.70]) : lightOf(dark, [1.86, 1.68, 1.46]),
     lamps: dark ? [
       { at: [w/2+0.1,0.93,gate-d/2-0.73], color: [2,1.09,0.3], reach: 1.4 },
       { at: [-w/2+0.6,1.1,-d/2], color: [1.9,0.92,0.32], reach: 1.7 },
@@ -101,20 +121,22 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
   const day = look(false), night = look(true);
   /** Where each hull was when the shadows were drawn, along its lane. They are drawn again only when one has moved: see `shadows` in src/gl3d/types.ts. */
   const cast: number[] = [];
+  const castMesh: ReturnType<typeof boatMesh>[] = [];
   let shadows = 0;
-  const castShadows = (positions: readonly Pose[]) => {
+  const castShadows = (positions: readonly Pose[], meshes: readonly ReturnType<typeof boatMesh>[]) => {
     let moved = false;
     for (let i = 0; i < positions.length; i++) {
       const at = positions[i].vertical ? positions[i].y : positions[i].x;
-      if (Math.abs(at - cast[i]) < 0.002) continue;
+      if (Math.abs(at - cast[i]) < 0.002 && castMesh[i] === meshes[i]) continue;
       cast[i] = at;
+      castMesh[i] = meshes[i];
       moved = true;
     }
     if (moved) shadows++;
     day.shadows = night.shadows = shadows;
   };
   return {
-    rim, high: 0.45, pitch: 55 * Math.PI / 180,
+    rim, high: 0.66, pitch: 64 * Math.PI / 180,
     ground2d: (r,s,rooms) => sea(r,s,rooms,style),
     draw2d(r,s,grid) {
       const positions = follow(s,r.reducedMotion);
@@ -123,7 +145,8 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
     draw3d(r,s,begin) {
       const positions = follow(s,r.reducedMotion);
       const dark = r.theme.dark;
-      castShadows(positions);
+      const imported = models.map(({ kind }) => boatMesh(style, kind));
+      castShadows(positions, imported);
       begin(dark ? night : day);
       const animated = !isAtRest(r);
       const detail = r.level === 'high' || r.level === 'medium';
@@ -132,11 +155,12 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
       r.box(0,-0.13,0,70,0.2,70,hex(style.sea[+dark]),0);
       r.box(0,-0.05,0,w,0.1,d,hex(style.basin[+dark]),0);
       putAround(r, h.board, 0, place, 0, 1);
+      const nightQuay = style.child && dark;
       r.still('harbour-quay', bake, m => {
         m.translate(-w/2,0,-d/2);
         m.material('stone');
-        const stone = style.stone.map(hex);
-        const coping = hex(style.coping);
+        const stone = (nightQuay ? [0x89828a, 0x9f9694] : style.stone).map(hex);
+        const coping = hex(nightQuay ? 0x815c4c : style.coping);
         for (const side of [-1,1]) {
           const z = side < 0 ? -0.16 : d+0.16;
           for (let i=0;i<w;i++) {
@@ -157,21 +181,23 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
           m.cylinder(x,0.285,z,0.21,0.035,C.sail);
           m.cylinder(x,0.31,z,0.14,0.024,C.ink);
         }
-      }, quayState);
+      }, nightQuay ? quayState + '-night' : quayState);
       r.push();
       r.translate(-w/2,0,-d/2);
       r.push();
       r.material('satin');
-      r.glow(dark ? 0.41 : 0.18);
+      r.glow(dark ? style.child ? 0.24 : 0.41 : 0.18);
       basin(waterLine(r,0.004),h,style,dark,time,animated,detail);
       const reflected: Color = dark ? [0.60,0.79,1,0.17] : [0.64,0.92,0.89,0.16];
       for (let i=0;detail && i<4;i++) {
         const drift = animated ? Math.sin(time*0.75+i)*0.09 : 0;
         r.halo(w*(0.57-i*0.045)+drift,0.007,d*(0.16+i*0.22),d*0.36,reflected,true);
       }
-      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,s.time,animated ? time : undefined,!r.reducedMotion,detail);
+      boatWater(waterLine(r,0.009),h,models,positions,wake.trails,s.time,animated ? time : undefined,
+        !r.reducedMotion,detail,imported.map(mesh => mesh?.sides));
       r.pop();
       r.material('stone');
+      if (dark) r.glow(0.65);
       for (const side of [-1,1]) {
         r.push();
         r.translate(w+0.2,0.035,gate+side*0.1);
@@ -179,7 +205,8 @@ export function harbourView(h: Harbour, style: BoatLook = PLAISANCE): View {
         r.box(0,0,0,0.31,0.02,0.075,C.sail,0);
         r.pop();
       }
-      positions.forEach((p,i) => vessel(r,models[i],p,time,animated,i));
+      r.glow(0);
+      positions.forEach((p,i) => vessel(r,models[i],imported[i],p,time,animated,i));
       r.pop();
     },
   };

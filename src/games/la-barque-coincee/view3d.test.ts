@@ -87,12 +87,12 @@ it('shares one fading wake between draws and clears it on a position jump or tim
     v.draw2d(r, state, grid);
     return centreWake(r, grid.size);
   };
-  const boxes = (state: Shown, reducedMotion = false) =>
+  const ripples = (state: Shown, reducedMotion = false) =>
     createRecordingRenderer3D({ ...upright, level: 'low', reducedMotion }).record({
       render3d: r => view.draw3d(r, state, look => r.begin(eye.camera!,look)),
-    }).shapes('box');
+    }).shapes('mesh');
   const solid = (state: Shown, reducedMotion = false) =>
-    boxes(state, reducedMotion).filter(shape => Math.abs(shape.size[2] - 0.095) < 0.000001);
+    ripples(state, reducedMotion).filter(shape => Math.abs(shape.scale[2] - 0.095) < 0.000001);
 
   expect(plan(s)).toEqual([]);
   expect(solid(moving)).toHaveLength(1);
@@ -121,9 +121,9 @@ it('shares one fading wake between draws and clears it on a position jump or tim
   expect(solid(moving, true)).toEqual([]);
   expect(solid(landed, true)).toEqual([]);
   const bumped = { ...landed, bump: { cell: 11, time: landed.time } };
-  expect(boxes(bumped, true)).toEqual(boxes(landed, true));
+  expect(ripples(bumped, true)).toEqual(ripples(landed, true));
   expect(plan(landed)).toEqual([]);
-  expect(boxes(bumped).length).toBeGreaterThan(boxes(landed).length);
+  expect(ripples(bumped).length).toBeGreaterThan(ripples(landed).length);
 });
 
 it.each([30, 12])('draws the real harbour wake at %i FPS and clears it on undo and restart', fps => {

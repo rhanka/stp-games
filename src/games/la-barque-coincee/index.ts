@@ -46,7 +46,7 @@ const module: GameModule = {
     options: [...(path.meta.options ?? []), {
       id: 'decor', label: texts.setting, default: 'plaisance',
       choices: [
-        { value: 'plaisance', label: texts.settings.plaisance },
+        { value: 'plaisance', label: texts.settings.plaisance, ages: PLAISANCE.ages },
         { value: 'petit', label: texts.settings.petit, ages: PETIT_PORT.ages },
       ],
     }],

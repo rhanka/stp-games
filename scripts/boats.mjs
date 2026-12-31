@@ -73,7 +73,7 @@ function studio(look) {
   const width = cellWidth * 4, height = heading + cellHeight * VESSELS.length;
   const names = [
     'Gaff catboat', 'Rowing skiff', 'Sailing dinghy', 'Harbour punt', 'Motor launch',
-    'Double-ended canoe', 'Rigid inflatable', 'Freight barge', 'Fishing boat', 'Sailing cruiser', 'River cruiser',
+    'Rigid inflatable', 'Freight barge', 'Fishing boat', 'Sailing cruiser', 'River cruiser',
   ];
   const pixels = new Float32Array(width * height * 3);
   const label = createPainter(pixels, width, height, { left: 0, top: 0, unit: 1, theme, view: { width, height } });

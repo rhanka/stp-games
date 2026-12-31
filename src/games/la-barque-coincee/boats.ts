@@ -134,24 +134,6 @@ function motorLaunch(look: BoatLook) {
   return b;
 }
 
-const canoe: readonly Station[] = [
-  [-0.92,0.01,0.01,0.29,-0.02,0.5], [-0.79,0.10,0.07,0.232,-0.045,0.5],
-  [-0.65,0.19,0.15,0.19,-0.07,0.5], [0,0.28,0.25,0.15,-0.08,0.6],
-  [0.65,0.19,0.15,0.19,-0.07,0.5], [0.79,0.10,0.07,0.232,-0.045,0.5], [0.92,0.01,0.01,0.29,-0.02,0.5],
-];
-function pirogue(look: BoatLook) {
-  const b = new BoatModel('canoe',canoe, look,varnish);
-  b.foredeck(0.73,wood,0);
-  b.deck(-0.92,-0.73,0.86,s => s[3]+0.006,wood,0);
-  for (const x of [-0.45,0,0.45]) thwart(b,x,x === 0 ? 0.075 : 0.145);
-  for (const x of [-0.45,0.45]) for (const z of [-0.11,-0.035,0.04,0.115]) b.box(varnish,x,0.153,z,0.115,0.008,0.014);
-  for (const s of sides) {
-    b.spar(wood,[-0.54*s,0.167,s*0.15],[0.62*s,0.195,-s*0.10],0.027);
-    b.box(wood,-0.48*s,0.176,s*0.14,0.22,0.021,0.105);
-  }
-  return b;
-}
-
 const rib: readonly Station[] = [
   [-0.88,0.35,0.27,0.22,-0.07,0], [-0.30,0.36,0.28,0.22,-0.08,0],
   [0.35,0.35,0.26,0.23,-0.08,0], [0.75,0.26,0.18,0.25,-0.05,0], [0.90,0.067,0.055,0.26,-0.03,0],
@@ -286,7 +268,7 @@ function riverCruiser(look: BoatLook) {
 
 const models = {
   hero: catboat, skiff: rowingSkiff, dinghy: sailingDinghy, punt: harbourPunt, launch: motorLaunch,
-  canoe: pirogue, rib: inflatable, barge: freightBarge, trawler: fishingBoat,
+  rib: inflatable, barge: freightBarge, trawler: fishingBoat,
   cruiser_sail: sailingCruiser, river_cruiser: riverCruiser,
 } satisfies Record<Vessel, (look: BoatLook) => BoatModel>;
 const cache = new Map<string, BoatModel>();

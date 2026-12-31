@@ -3,6 +3,7 @@ import type { Color } from '../../gl/types';
 import { hash } from '../../tiles/numbers';
 import type { BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
+import type { HullEdge } from './boat-meshes';
 import type { Harbour } from './rules';
 import type { Pose } from './view2d';
 import { WAKE_SECONDS, type Wake } from './wake';
@@ -70,11 +71,13 @@ export function basin(line: WaterLine, h: Harbour, look: BoatLook, dark: boolean
 }
 
 export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatModel[], poses: readonly Pose[],
-  wakes: readonly Wake[], time: number, waterTime: number | undefined, interactive: boolean, detail: boolean) {
+  wakes: readonly Wake[], time: number, waterTime: number | undefined, interactive: boolean, detail: boolean,
+  outlines?: readonly (readonly [HullEdge, HullEdge] | undefined)[]) {
   const { width, height } = h.board;
   poses.forEach((p, i) => {
     const { stations, look } = models[i];
     const { length, beam } = look.proportions;
+    const outline = outlines?.[i];
     const ring = waterTime === undefined ? 0 : (Math.sin(waterTime * 1.7 + i * 2.399) + 1) / 2;
     const stroke: WaterLine = (a,b,c,d,w,color) => {
       const x = p.x + (p.vertical ? -b : a), z = p.y + (p.vertical ? a : b);
@@ -93,19 +96,32 @@ export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatMode
       line(x+(u-x)*start,z+(v-z)*start,x+(u-x)*end,z+(v-z)*end,w,color);
     };
     for (const side of [-1,1]) {
-      for (let j = 1; detail && j < stations.length; j++) {
+      const edge = outline?.[side > 0 ? 1 : 0];
+      const around = (extra: number, width: number, color: Color, start = 1, end = edge?.length ?? 0) => {
+        if (!edge) return;
+        for (let j = start; j < end; j++) {
+          const [a, w] = edge[j-1], [b, v] = edge[j];
+          stroke(a,w+side*extra,b,v+side*extra,width,color);
+        }
+      };
+      const foamLine = withAlpha(foam,(look.child ? 0.47 : 0.34) + ring * 0.082);
+      if (detail) around(0.036,0.036,foamLine);
+      for (let j = 1; !edge && detail && j < stations.length; j++) {
         const [a, w] = stations[j-1], [b, v] = stations[j];
-        stroke(a*length,side*(w*beam+0.041),b*length,side*(v*beam+0.041),0.036,
-          withAlpha(foam,(look.child ? 0.47 : 0.34) + ring * 0.082));
+        stroke(a*length,side*(w*beam+0.041),b*length,side*(v*beam+0.041),0.036,foamLine);
       }
-      if (waterTime !== undefined) {
+      if (edge && waterTime !== undefined) {
+        around(0.07+0.075*ring,0.019,withAlpha(foam,(1-ring)*0.25),2,edge.length-2);
+      } else if (waterTime !== undefined) {
         const hull = p.length/2;
         const swell = side*(0.39+0.075*ring);
         const color = withAlpha(foam,(1-ring)*0.25);
         stroke(-hull*0.59,swell*0.86,-hull*0.22,swell,0.019,color);
         stroke(-hull*0.22,swell,hull*0.34,swell*0.98,0.019,color);
       }
-      if (interactive && p.ring) {
+      if (edge && interactive && p.ring) {
+        around(0.06+(1-p.ring)*0.31,0.043,withAlpha(foam,p.ring*0.75),2,edge.length-1);
+      } else if (interactive && p.ring) {
         const hull = p.length/2;
         const wave = side*(0.38+(1-p.ring)*0.31);
         stroke(-hull*0.62,wave*0.77,-hull*0.15,wave,0.043,withAlpha(foam,p.ring*0.75));
@@ -119,17 +135,22 @@ export function boatWater(line: WaterLine, h: Harbour, models: readonly BoatMode
       const fade = Math.max(0, 1 - (time-wake.end)/WAKE_SECONDS) ** 2;
       if (!fade) continue;
       const dir = Math.sign(wake.to-wake.from);
-      const stern = dir*(p.length*length/2-0.03);
-      const a = wake.to - at - stern, b = wake.from - at - stern;
+      const sternIndex = dir > 0 ? 0 : -1;
+      const bowIndex = dir > 0 ? -1 : 0;
+      const offset = outline?.[1].at(sternIndex)?.[0] ?? -dir*(p.length*length/2-0.03);
+      const a = wake.to - at + offset, b = wake.from - at + offset;
       const distance = Math.min(2.6,Math.abs(a-b));
       const tail = a - dir*Math.max(0.30,distance);
       for (const side of [-1,1]) {
-        stroke(a,side*0.15,a-dir*0.27,side*0.29,0.044,withAlpha(foam,fade*0.72));
+        const edge = outline?.[side > 0 ? 1 : 0];
+        const stern = edge?.at(sternIndex)?.[1] ?? side*0.15;
+        stroke(a,stern,a-dir*0.27,side*0.29,0.044,withAlpha(foam,fade*0.72));
         stroke(a-dir*0.27,side*0.29,tail,side*(0.30+distance*0.16),0.061,withAlpha(foam,fade*0.36));
         if (time-wake.end < 0.14) {
-          const bow = wake.to - at + stern;
-          stroke(bow,side*0.05,bow-dir*0.32,side*0.25,0.038,withAlpha(foam,fade*0.78));
-          stroke(bow-dir*0.32,side*0.25,bow-dir*0.62,side*0.39,0.026,withAlpha(foam,fade*0.45));
+          const bow = edge?.at(bowIndex);
+          const front = wake.to - at + (bow?.[0] ?? -offset);
+          stroke(front,bow?.[1] ?? side*0.05,front-dir*0.32,side*0.25,0.038,withAlpha(foam,fade*0.78));
+          stroke(front-dir*0.32,side*0.25,front-dir*0.62,side*0.39,0.026,withAlpha(foam,fade*0.45));
         }
       }
       stroke(a,0,tail,0,0.095,withAlpha(foam,fade*0.29));
