@@ -225,11 +225,76 @@ function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Col
   }
 }
 
+export function washerState() {
+  return { door: 0, phase: 0, cling: 0, laundry: 0, dry: 0, tilt: 0, surge: 0, slosh: 0 };
+}
+
+export function washerPose(m: Motion, out = washerState()) {
+  const { action, age, calm, life, steer } = m;
+  const impact = life?.impact ?? Infinity;
+  const bump = Math.min(impact, action === 'landing' ? age : Infinity);
+  const open = Math.min(bump, action === 'hit' ? age : Infinity);
+  out.door = action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55)
+    : calm && action === 'hit' ? 1.6 * smooth(age / 0.12) * (1 - smooth((age - 0.28) / 0.38))
+    : calm ? (bump < 0.57 ? 1.35 : 0)
+    : 2.48 * smooth(open / 0.12) * (1 - smooth((open - 0.32) / 0.17))
+      + 0.24 * smooth((open - 0.49) / 0.04) * (1 - smooth((open - 0.53) / 0.08));
+  const rate = life?.drumRate ?? 0;
+  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
+  out.cling = calm ? Number((life?.throttle ?? 0) > 0.12 || action === 'boost')
+    : smooth((rate - 6) / 19) * (1 - smooth(brake / 0.68));
+  out.phase = calm ? 1.85 * out.cling : (m.drum ?? 0) + (action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : 0);
+  out.laundry = calm || action === 'podium' ? out.phase : (life?.laundryAngle ?? out.phase) * (1 - smooth(brake));
+  out.dry = calm ? Number(bump < 0.57) : smooth((bump - 0.055) / 0.32) * (1 - smooth((bump - 0.52) / 0.90));
+  out.slosh = calm ? 0 : brake * (0.74 + 0.26 * Math.sin(m.clock * 26));
+  out.tilt = -steer * 0.38 + out.slosh * 0.29;
+  out.surge = brake * (calm ? 0.64 : 0.95);
+  return out;
+}
+
+const laundryColors = [0xffb53e, 0xf77578, 0x75eff6, 0xffedc4, 0x79a8ff, 0xef8bc9].map(c => {
+  const [r, g, b] = hex(c);
+  return [r, g, b, 0] as [number, number, number, number];
+});
+const washCrest: [number, number, number, number] = [0.65, 0.93, 1, 0];
+const washScratch = washerState();
+
+function washerWindow(r: Renderer3D, p: Motion) {
+  if (!p.life || p.calm) return;
+  const { phase, cling, slosh, dry, door } = washerPose(p, washScratch);
+  r.push();
+  r.translate(0, 0.54, 0.835);
+  if (cling > 0.06) {
+    for (const color of laundryColors) color[3] = cling * 0.98;
+    r.push();
+    r.rotateZ(phase);
+    r.material('cloth');
+    r.glow(0.38);
+    for (let segment = 0; segment < 12; segment++) {
+      r.box(0, 0.257, 0, 0.146, 0.102, 0.018, laundryColors[segment % laundryColors.length], 0);
+      r.rotateZ(TAU / 12);
+    }
+    r.pop();
+  }
+  if (slosh > 0.05 && dry < 0.8 && door < 0.2) {
+    r.rotateZ(-0.46 * Math.sin(p.clock * 24) * slosh);
+    r.material('satin');
+    r.glow(0.82);
+    washCrest[3] = 0.94 * slosh * (1 - dry);
+    r.box(0, -0.21 + slosh * 0.23, 0.070, 0.50, 0.060, 0.013, washCrest, 0);
+    r.box(0.105, -0.21 + slosh * 0.30, 0.072, 0.23, 0.049, 0.013, washCrest, 0);
+    r.box(0.15, -0.21 + slosh * 0.46, 0.073, 0.067, 0.045, 0.013, washCrest, 0);
+    r.box(-0.12, -0.21 + slosh * 0.38, 0.073, 0.049, 0.033, 0.013, washCrest, 0);
+  }
+  r.pop();
+}
+
 export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light = false, glass = true) => {
   const { action, age, clock, stage, speed, calm } = p;
-  const slam = action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
+  const wash = p.life && !calm ? washerPose(p, washScratch) : undefined;
+  const slam = wash?.door ?? (action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.13, 1.62], [0.25, 0.1], [0.42, 1.44], [0.73, 0])
-    : action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55) : 0;
+    : action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55) : 0);
   // The door, hinged on the left of the porthole: it opens towards the camera.
   r.push();
   r.translate(-0.41, 0.54, 0.88);
@@ -257,22 +322,33 @@ export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light
   r.pop();
   // The laundry, tumbling in the drum, seen through the glass from behind.
   r.push();
-  const spill = action === 'hit' ? 0.48 * Math.sin(slam) : 0;
-  r.translate(0, 0.54 - spill * 0.3, 0.78 + spill);
-  const phase = calm ? 0.59
+  const spill = !wash && action === 'hit' ? 0.48 * Math.sin(slam) : 0;
+  r.translate(0, 0.54 - spill * 0.3 - (wash?.surge ?? 0) * 0.15, 0.78 + spill);
+  const phase = wash?.laundry ?? (calm ? 0.59
     : action === 'podium' ? (p.drum ?? 0) + Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74))
     : action === 'rest' ? 0.59 + 0.314 * Math.sin(clock * TAU / 0.9)
-    : p.drum ?? (action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * 4.5 : clock * (2.3 + speed * 6));
-  r.rotateZ(phase);
+    : p.drum ?? (action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * 4.5 : clock * (2.3 + speed * 6)));
+  if (!wash || wash.surge < 0.4) r.rotateZ(phase);
   r.material('cloth');
   for (let i = 0; i < 3; i++) {
-    r.rotateZ(TAU / 3);
+    const heap = wash && wash.surge >= 0.4;
+    if (!heap) r.rotateZ(TAU / 3);
     const out = stage ? 0.13 + stage * 0.02 : action === 'jump' ? 0.08 : 0.12;
-    box(r, 0, out, 0, 0.18, 0.09, 0.06, [chalk, trim, body][i]);
+    box(r, heap ? (i - 1) * 0.14 : 0, heap ? -0.02 : out, 0, 0.18, 0.09, 0.06, i === 0 ? chalk : i === 1 ? trim : body);
     if (!light && stage && i < stage) box(r, 0.10, 0.20 + stage * 0.015, 0.03, 0.07, 0.06, 0.06, stages[stage - 1]);
   }
   r.pop();
+  if (wash && wash.dry < 0.98) {
+    r.push();
+    r.translate(0, 0.36 - wash.dry * 0.10, 0.823);
+    r.rotateZ(wash.tilt);
+    r.material('glass');
+    box(r, 0, 0, 0, 0.49 - wash.dry * 0.29, 0.13 * (1 - wash.dry), 0.03, washWater);
+    r.pop();
+  }
 };
+
+const washWater = hex(0x55cfee, 0.65);
 
 const kettleMesh = (() => {
   const { points, indices } = latheFaces([[0, 0], [0.405, 0], [0.46, 0.08], [0.37, 0.26], [0.22, 0.38], [0, 0.415]], 12);
@@ -662,6 +738,7 @@ function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, dr
     r.material('enamel');
     PARTS[id](r, m, hex(look.body), hex(look.trim), pilot, light);
   }
+  if (id === 'lame') washerWindow(r, m);
   inside?.(r);
   r.pop();
 }

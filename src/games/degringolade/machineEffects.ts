@@ -8,9 +8,9 @@ import { CHAINS } from './karts3d';
 import { clamp } from './maths';
 import { hex } from './solid';
 import type { Kart } from './state';
-import { groundAt, isWater, placeAt, read, wrap, type Place, type Track } from './track';
+import { groundAt, isWater, placeAt, read, slopeAt, wrap, type Place, type Track } from './track';
 
-type Kind = 'smoke' | 'exhaust' | 'food' | 'spark' | 'water' | 'sock';
+type Kind = 'smoke' | 'exhaust' | 'food' | 'spark' | 'water' | 'puddle' | 'sock';
 interface Particle {
   kind: Kind;
   x: number;
@@ -88,16 +88,17 @@ function throwFood(pool: Particle[], limit: number, track: Track, kart: Kart) {
   }
 }
 
-function spillWater(pool: Particle[], limit: number, track: Track, kart: Kart, clock: number, sock = false) {
-  const p = emit(pool, limit, sock ? 'sock' : 'water', sock ? 1.2 : 0.82);
+function spillWater(pool: Particle[], limit: number, track: Track, kart: Kart, clock: number, kind: 'sock' | 'water' | 'puddle') {
+  const p = emit(pool, limit, kind, kind === 'water' ? 0.60 : 1.2);
   if (!p) return;
-  const spread = Math.sin(clock * 67);
-  p.x = kart.d + spread * 0.28;
-  p.y = groundAt(track, kart.s, kart.d) + kart.y + 0.49;
-  p.z = kart.s - 1.19;
-  p.vx = spread * 1.7 + kart.vd * 0.35;
-  p.vy = sock ? 1.7 : -1.15 + spread * 0.45;
-  p.vz = kart.vs * (sock ? 0.60 : 0.30) - 2.4;
+  const spread = Math.sin(clock * 67 + (kind === 'sock' ? 1 : 0));
+  p.x = kart.d + (kind === 'puddle' ? 0 : spread * 0.36);
+  p.z = kart.s - (kind === 'puddle' ? 2.25 : 1.12);
+  p.y = groundAt(track, p.z, p.x) + (kind === 'puddle' ? 0.05 : kart.y + 0.54);
+  p.vx = kind === 'puddle' ? 0 : kind === 'sock' ? 1.8 : spread * 3.4 + kart.vd * 0.35;
+  p.vy = kind === 'puddle' ? 0 : kind === 'sock' ? 3.25 : 0.2 + spread * 2.2;
+  p.vz = kart.vs - (kind === 'puddle' ? 0 : kind === 'sock' ? 5.6 : 4.0 + spread * 2.2);
+  p.turn = 0.7 + spread * 0.3;
 }
 
 const stacks = [-0.444, 0.444] as const;
@@ -122,6 +123,19 @@ function stepMachineEffects(pool: Particle[], limit: number, track: Track, kart:
     if (i >= limit) { p.life = 0; continue; }
     if (p.age >= p.life) continue;
     p.age += dt;
+    if (p.kind === 'puddle') {
+      if (p.age < 0.46) {
+        p.x = kart.d;
+        p.z = kart.s - 2.52;
+        p.vz = kart.vs;
+      } else {
+        p.vz *= Math.exp(-9 * dt);
+        p.z += p.vz * dt;
+      }
+      p.y = groundAt(track, p.z, p.x) + 0.045;
+      if (isWater(track, p.z, p.x)) p.life = 0;
+      continue;
+    }
     if (p.kind === 'food') p.vz = Math.min(p.vz, kart.vs - (p.bounces === 2 && p.age > 0.84 ? 4.7 : 2.7));
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -134,7 +148,12 @@ function stepMachineEffects(pool: Particle[], limit: number, track: Track, kart:
     if (p.y > ground) continue;
     if (isWater(track, p.z, p.x)) { p.life = 0; continue; }
     p.y = ground;
-    if (p.kind === 'water') { p.vy = p.vz = p.vx = 0; continue; }
+    if (p.kind === 'water') {
+      p.vy = p.bounces++ === 0 ? -p.vy * 0.28 : 0;
+      p.vz *= 0.53;
+      p.vx *= 0.6;
+      continue;
+    }
     if (p.kind === 'food') {
       if (p.bounces < 2) {
         p.vy *= p.bounces++ === 0 ? -0.49 : -0.30;
@@ -161,11 +180,45 @@ const sausageMesh = (() => {
   const { points, indices } = latheFaces(profile, 8);
   return soup(points.flatMap(point => point.slice(0, 3)), points.flatMap(point => point.slice(3)), indices);
 })();
-const sockCloth = hex(0xe2ecff);
-const water: [number, number, number, number] = [0.45, 0.72, 0.85, 0];
-const stream = hex(0x87cde2, 0.50);
-const foam = hex(0xc9f5ff, 0.75);
+const sockCloth = hex(0xffead1);
+const sockStripe = hex(0xe6575e);
+const dropLight = hex(0xd8faff);
+const dropMesh = (() => {
+  const { points, indices } = latheFaces([[0, -0.47], [0.30, -0.25], [0.21, 0.05], [0, 0.55]], 5);
+  return soup(points.flatMap(point => point.slice(0, 3)), points.flatMap(point => point.slice(3)), indices);
+})();
+const water: [number, number, number, number] = [0.16, 0.65, 0.88, 0];
+const waterRim: [number, number, number, number] = [0.77, 0.96, 1, 0];
 const road: Place = { x: 0, y: 0, z: 0, wayX: 0, wayZ: -1 };
+
+const puddleMesh = (() => {
+  const points = [0, 0, 0];
+  const rimPoints: number[] = [];
+  const fill: number[] = [];
+  const rim: number[] = [];
+  const corners = 20;
+  for (let i = 0; i < corners; i++) {
+    const angle = i * Math.PI * 2 / corners;
+    const x = Math.cos(angle) * (0.45 + 0.04 * Math.cos(angle * 5 + 0.4));
+    const z = Math.sin(angle) * 0.5;
+    points.push(x, 0, z);
+    rimPoints.push(x, 0, z, x * 0.89, 0, z * 0.95);
+    const next = (i + 1) % corners;
+    fill.push(0, next + 1, i + 1);
+    rim.push(i * 2, next * 2 + 1, next * 2, i * 2, i * 2 + 1, next * 2 + 1);
+  }
+  return {
+    fill: soup(points, points.map((_, i) => Number(i % 3 === 1)), fill),
+    rim: soup(rimPoints, rimPoints.map((_, i) => Number(i % 3 === 1)), rim),
+  };
+})();
+
+const waterSheet = soup([
+  -0.26, 0.50, 0.83, 0.25, 0.51, 0.83, -0.33, 0.38, 1.18, 0.36, 0.31, 1.22,
+  -0.38, 0.13, 1.59, 0.37, 0.15, 1.62, -0.46, 0.04, 1.99, 0.39, 0.045, 1.98,
+], Array.from({ length: 24 }, (_, i) => Number(i % 3 === 1)), [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7]);
+const sheetBlue: [number, number, number, number] = [0.43, 0.81, 0.96, 0];
+const sheetLight: [number, number, number, number] = [0.89, 0.99, 1, 0];
 
 function drawMachineAir(r: Renderer3D, pool: Particle[], limit: number) {
   for (let i = 0; i < limit; i++) {
@@ -195,10 +248,35 @@ function drawMachineRoad(r: Renderer3D, pool: Particle[], limit: number, track: 
     const p = pool[i];
     if (p.kind === 'smoke' || p.kind === 'exhaust' || p.kind === 'spark' || p.age >= p.life || Math.min(wrap(track, p.z - player.s), wrap(track, player.s - p.z)) > 30) continue;
     placeAt(road, track, p.z, p.x);
+    if (p.kind === 'puddle') {
+      const grow = clamp((p.age - 0.09) / 0.30, 0, 1);
+      const alpha = grow * clamp((p.life - p.age) / 0.45, 0, 1);
+      if (alpha > 0) {
+        water[3] = 0.63 * alpha;
+        waterRim[3] = 0.94 * alpha;
+        r.push();
+        r.translate(road.x, p.y, road.z);
+        r.rotateY(Math.atan2(-road.wayX, -road.wayZ));
+        r.rotateX(Math.atan(slopeAt(track, p.z, p.x)));
+        r.scale(0.67 + grow * 0.93, 1, 0.46 + grow * 3.54);
+        r.material('satin');
+        r.glow(0.32);
+        r.mesh(puddleMesh.fill, 0, 0, 0, water);
+        r.mesh(puddleMesh.rim, 0, 0.014, 0, waterRim);
+        r.pop();
+      }
+      continue;
+    }
     if (p.kind === 'water') {
-      water[3] = 0.70 * (1 - p.age / p.life);
-      if (p.vy === 0) r.halo(road.x, p.y, road.z, 0.28 + p.age * 0.50, water, true);
-      else r.halo(road.x, p.y, road.z, 0.18, water);
+      const size = (0.13 + p.turn * 0.12) * (1 - p.age / p.life);
+      r.push();
+      r.translate(road.x, p.y, road.z);
+      r.rotateZ(Math.atan2(p.vx, Math.max(2.3, -p.vy)));
+      r.scale(size, size * 1.2, size);
+      r.material('satin');
+      r.glow(0.46);
+      r.mesh(dropMesh, 0, 0, 0, dropLight);
+      r.pop();
       continue;
     }
     r.push();
@@ -208,8 +286,9 @@ function drawMachineRoad(r: Renderer3D, pool: Particle[], limit: number, track: 
     if (p.kind === 'sock') {
       r.rotateX(p.turn);
       r.material('cloth');
-      r.box(0, 0, 0, 0.11, 0.065, 0.27, sockCloth, 0);
-      r.box(0, 0.035, -0.105, 0.11, 0.14, 0.08, sockCloth, 0);
+      r.box(0, 0, 0, 0.20, 0.10, 0.45, sockCloth, 0.035);
+      r.box(0, 0.13, -0.14, 0.20, 0.28, 0.16, sockCloth, 0.025);
+      r.box(0, 0.23, -0.14, 0.204, 0.050, 0.165, sockStripe, 0.012);
     } else {
       r.material('enamel');
       const height = p.y - groundAt(track, p.z, p.x) - 0.13;
@@ -263,24 +342,28 @@ function advanceMachine(show: Show, pose: Pose, track: Track, kart: Kart, player
     } else pose.emission = 0;
   } else if (kart.kart === 'lame') {
     const rate = life.drumRate = approach(life.drumRate ?? 0,
-      grounded ? (kart.boost > 0 ? 28 : (speed * 0.20 + life.throttle * 23) * (1 - life.brake * 0.93)) : 0, 8.5, dt);
+      grounded ? (kart.boost > 0 ? 46 : (speed * 0.13 + life.throttle * 43) * (1 - life.brake * 0.98)) : 0, 11, dt);
     pose.drum = (pose.drum + rate * dt) % (2 * Math.PI);
     const clothes = life.laundryAngle ?? 0;
     const wanted = rate > 3 ? pose.drum : 0.18 * Math.sin(pose.drum);
     const angle = Math.atan2(Math.sin(wanted - clothes), Math.cos(wanted - clothes));
-    life.laundryAngle = (clothes + angle * (1 - Math.exp(-(rate > 3 ? 24 : 13) * dt))) % (2 * Math.PI);
+    const next = clothes + angle * (1 - Math.exp(-(rate > 3 ? 24 : 13) * dt));
+    life.laundryAngle = Math.atan2(Math.sin(next), Math.cos(next));
     const particles = pose.particles ??= machinePool(kart === player);
     const limit = !show.calm && nearMachine(track, kart, player) ? particles.length / (show.light ? 2 : 1) : 0;
     stepMachineEffects(particles, limit, track, kart, dt);
     if (life.impact === 0) {
       pose.emission = 0;
-      if (Math.sin(show.clock * 32) > 0.40) spillWater(particles, limit, track, kart, show.clock, true);
+      for (let i = 0; i < limit; i++) if (particles[i].kind === 'puddle' || particles[i].kind === 'sock') particles[i].life = 0;
+      spillWater(particles, limit, track, kart, show.clock, 'puddle');
     }
-    if (life.impact < 0.38) {
+    if (life.impact < 0.065 && life.impact + dt >= 0.065) spillWater(particles, limit, track, kart, show.clock, 'sock');
+    if (life.impact < 0.45) {
       pose.emission -= dt;
       if (pose.emission <= 0) {
-        spillWater(particles, limit, track, kart, show.clock);
-        pose.emission = (kart === player ? 0.023 : 0.085) * (show.light ? 2 : 1);
+        spillWater(particles, limit, track, kart, show.clock, 'water');
+        if (kart === player && !show.light) spillWater(particles, limit, track, kart, show.clock + 0.047, 'water');
+        pose.emission = (kart === player ? 0.034 : 0.095) * (show.light ? 2 : 1);
       }
     }
   } else if (kart.kart === 'bulldog') {
@@ -315,14 +398,18 @@ function drawAir(r: Renderer3D, track: Track, kart: Kart, player: Kart, pose: Po
   if (!particles || !nearMachine(track, kart, player)) return;
   drawMachineAir(r, particles, particles.length / (light ? 2 : 1));
   const t = pose.life.impact;
-  if (kart.kart === 'lame' && t < 0.43) {
-    const width = 0.44 * clamp(t / 0.07, 0, 1) * clamp((0.43 - t) / 0.20, 0, 1);
+  if (kart.kart === 'lame' && t < 0.47) {
+    const flow = clamp(t / 0.09, 0, 1) * clamp((0.47 - t) / 0.17, 0, 1);
     r.push();
-    r.translate(-kart.slide * 0.12, 0.31, 1.24);
-    r.rotateX(0.47);
-    r.material('glass');
-    r.box(0, 0, 0, width, 0.027, 0.78, stream, 0);
-    r.box(width * 0.28, 0.021, 0.08, width * 0.09, 0.015, 0.54, foam, 0);
+    r.scale(0.38 + 0.62 * flow, 1, 1);
+    r.material('satin');
+    r.glow(0.40);
+    sheetBlue[3] = 0.82 * flow;
+    sheetLight[3] = 0.90 * flow;
+    r.mesh(waterSheet, 0, 0, 0, sheetBlue);
+    r.translate(0.19, 0.018, 0);
+    r.scale(0.16 + 0.04 * Math.sin(t * 41), 1, 1);
+    r.mesh(waterSheet, 0, 0, 0, sheetLight);
     r.pop();
   }
 }
