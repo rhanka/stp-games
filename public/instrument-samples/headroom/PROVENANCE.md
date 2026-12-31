@@ -33,3 +33,11 @@ The table compares 0–0.25 s of each channel to the quarter second before the l
 Rich bank: 10474709 → 7550590 bytes, saved 2924119 bytes.
 
 For an asset-only archive comparison, the original rich bank compressed to 10,158,019 bytes as tar.gz. The new rich bank and the entire music directory compressed to 9,828,780 bytes together, a reduction of 329,239 bytes. Applied to the brief’s 29.93 MiB release baseline, that estimates 29.62 MiB against the 30.4 MiB release check. This comparison excludes changes to compiled code and release metadata.
+
+## Sample rate
+
+Since 0.2.202 the 16 rich roots are stored at 32 kHz instead of 44.1 kHz, the rate that the light bank always had, still as 16-bit stereo FLAC. Above 15 kHz the three roots measured (42, 60 and 87) peaked at −57.4 dBFS or lower. Length and start are unchanged. Converted back to 44.1 kHz, every root differs from its earlier file by at most −51.0 dB RMS relative to the note.
+
+Conversion: `ffmpeg -i <root>.flac -af aresample=32000:resampler=soxr:precision=28:dither_method=triangular -sample_fmt s16 -c:a flac -compression_level 12 -bitexact`.
+
+Rich bank: 7550590 → 5681378 bytes, saved 1869212 bytes. The byte counts in the table above are those of the 44.1 kHz files.
