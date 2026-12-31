@@ -1,25 +1,40 @@
-import { formatProgress, isNewerProgress, mergeBridgeProgress, readProgress } from '../core/bridgeProgress';
-import { legacySandProgress, mergeSandProgress } from '../core/sandProgress';
+import { signal } from '@preact/signals';
+import type { SavedRound } from './saved';
+import { decode, newer } from './storageData';
 
-const bridges = 'ponts-et-ilots';
-const sand = 'bocaux-de-sable';
-
-/** Only these games changed their progress format after v0.2.173. */
-export const hasLevelProgress = (id: string) => id === bridges || id === sand;
-
-export function legacyProgress(id: string, progress?: string): string | undefined {
-  if (!progress) return;
-  if (id === sand) return isNewerProgress(progress) ? undefined : legacySandProgress(progress);
-  if (id !== bridges) return progress;
-  const bits = readProgress(progress);
-  return bits ? formatProgress(bits, 0) : undefined;
+export interface SaveFormat {
+  readonly merge: (first: string, second: string) => string | undefined;
+  readonly legacy: (progress: string) => string | undefined;
+  readonly extended: (round: SavedRound) => boolean;
+  readonly prefix?: string;
+  readonly limit?: number;
+  readonly classicRound?: (round: SavedRound) => SavedRound;
+  /** A format that needs levels to succeed before saving its classic projection. */
+  readonly full?: (progress: string, needsCopy: boolean) => string | undefined;
+  readonly notice?: () => string;
 }
 
-/** Keeps the union of wins. Where both copies specify a mode, the second one is the latest. */
-export function mergeProgress(id: string, first?: string, second?: string): string | undefined {
+const formats = signal<ReadonlyMap<string, SaveFormat>>(new Map());
+
+export function registerSaveFormat(id: string, format: SaveFormat) {
+  formats.value = new Map(formats.peek()).set(id, format);
+}
+
+export const saveFormat = (id: string) => formats.value.get(id);
+
+/** These games can already have two copies on disk before their code arrives. */
+export const hasLevelProgress = (id: string) =>
+  id === 'ponts-et-ilots' || id === 'bocaux-de-sable' || id === 'grand-ressort' || !!saveFormat(id);
+
+export function newerProgress(progress?: string, format?: SaveFormat): boolean {
+  if (!progress || format?.prefix && progress.startsWith(format.prefix)) return false;
+  return /^R\d+\./.test(progress) || Number(/^v(\d+):/.exec(progress)?.[1]) > 1
+    || /^\s*\{/.test(progress) && newer(decode(progress).version, 1);
+}
+
+export function mergeProgress(format: SaveFormat | undefined, first?: string, second?: string): string | undefined {
+  if (newerProgress(first, format)) first = undefined;
+  if (newerProgress(second, format)) second = undefined;
   if (!first || !second) return first || second;
-  if (!hasLevelProgress(id)) return second;
-  if (isNewerProgress(second)) return first;
-  if (isNewerProgress(first)) return second;
-  return (id === bridges ? mergeBridgeProgress(first, second) : mergeSandProgress(first, second)) || undefined;
+  return format ? format.merge(first, second) || undefined : first;
 }

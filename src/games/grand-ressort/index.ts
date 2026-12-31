@@ -1,3 +1,6 @@
+import { language } from '../../core/i18n';
+import { isRessortR2, mergeRessortProgress, ressortLegacyProgress, ressortR2 } from '../../core/ressortProgress';
+import { registerSaveFormat } from '../../shell/savedProgress';
 import { signal } from '@preact/signals';
 import type { Chapter, GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome } from '../../core/contract';
 import { inputKind, type Words, worded } from '../../core/words';
@@ -7,7 +10,7 @@ import { box } from './box';
 import { clamp } from './chunks';
 import { drawFlat, drawThumbs, drawWound, type Window } from './flat';
 import { keptOf, piecesOf, readBest, readRound, type Round, writeBest, writeRound } from './kept';
-import { BAR } from './levels';
+import { BAR, LEVELS } from './levels';
 import { LAST, LATER, levelsNow, ROAD } from './part';
 import { createScene3D, type Scene3D } from './view3d';
 import { createSounds } from './sounds';
@@ -287,10 +290,32 @@ const kept = (progress: string): string => {
   const best = Object.entries(readBest(progress));
   const lines = ROAD.flatMap((id) => {
     const own = best.filter(([key]) => key.startsWith(`${id}/`)).map(([, one]) => one);
-    return own.length ? [texts.kept(nameOf(id), texts.time(Math.round(Math.min(...own.map(([time]) => time)) / 60)), Math.max(...own.map(([, gears]) => gears)))] : [];
+    if (!own.length) return [];
+    const level = LEVELS.find(level => level.id === id);
+    const gearLimit = level ? piecesOf(readLevel(level)) : LAST.gears;
+    const gears = Math.min(gearLimit, Math.max(...own.map(([, gears]) => gears)));
+    const time = Math.round(Math.min(...own.map(([steps]) => steps)) / 60);
+    return [texts.kept(nameOf(id), texts.time(time), gears)];
   });
   return lines.length ? texts.records(lines.join(', ')) : '';
 };
 
 const module: GameModule = { meta, create, kept, scene: ScaledRenderer, cover: { box, area: { x: 0, y: 140, size: 360 }, options: { vue: '2d' }, play: ({ press }) => press('right') } };
+registerSaveFormat(meta.id, {
+  prefix: 'R2.',
+  limit: 2_000,
+  merge: mergeRessortProgress,
+  legacy: ressortLegacyProgress,
+  extended: round => round.position.startsWith('2 '),
+  classicRound: round => ({
+    ...round,
+    options: Object.fromEntries(Object.entries(round.options).filter(([key]) =>
+      key === 'niveau' || key === 'allure' || key === 'vue')),
+  }),
+  full: (progress, needsCopy) => needsCopy || isRessortR2(progress) ? ressortR2(progress) : undefined,
+  notice: () => language === 'fr'
+    ? 'La partie et les records du Grand Ressort n’ont pas pu être enregistrés. Ils restent disponibles tant que cette page est ouverte.'
+    : 'Le Grand Ressort could not save your round and records. They remain available while this page stays open.',
+});
+
 export default module;

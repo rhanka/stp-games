@@ -5,6 +5,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { GameModule, Outcome } from '../core/contract';
 import type { Session } from '../core/session';
+import { registerSaveFormat } from './savedProgress';
 import { all, choose, click, installPage, one, page, submit } from './testPage';
 
 let shown: Session;
@@ -130,4 +131,37 @@ it('opens the pause on "Reprendre", with the rules at hand', async () => {
   expect(all('button', sheet).map((button) => button.textContent)).not.toContain('Reprendre');
   expect(one('p', 'L’image est perdue.').getAttribute('role')).toBe('alert');
   expect(page.focused).toBe(sheet);
+});
+
+it.each(['Pause', 'Gagné !'])('shows a refused save in the %s panel once play stops', async title => {
+  vi.useFakeTimers();
+  const words = 'La partie reste disponible tant que cette page est ouverte.';
+  const module = game(`save-notice-${count++}`, null);
+  registerSaveFormat(module.meta.id, {
+    merge: (_, next) => next, legacy: text => text, extended: () => false,
+    full: () => undefined, notice: () => words,
+  });
+  const position = signal('');
+  const create = module.create;
+  module.create = ctx => ({ ...create(ctx), saves: position });
+  await show(h(GamePage, { module, games: [] }));
+  await act(() => { submit(); });
+  const notices = () => all('p').filter(p => p.textContent === words);
+  await act(() => shown.pause());
+  expect(notices()).toHaveLength(0);
+  await push('Reprendre');
+  await act(() => { position.value = 'classic checkpoint'; });
+  expect(notices()).toHaveLength(0);
+
+  if (title === 'Pause') await act(() => shown.pause());
+  else await end({ result: 'won', message: 'Voilà.' });
+  const notice = one('p', words);
+  expect(one('section', title).contains(notice)).toBe(true);
+  expect(notice.getAttribute('role')).toBe('status');
+
+  if (title === 'Pause') {
+    await push('Reprendre');
+    await act(() => shown.pause());
+    expect(notices()).toHaveLength(0);
+  }
 });

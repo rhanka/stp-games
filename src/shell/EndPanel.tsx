@@ -24,6 +24,7 @@ interface EndPanelProps {
   outcome: Outcome;
   earnedStars?: number;
   actions?: ComponentChildren;
+  notice?: ComponentChildren;
   /** The level of the round, if it is easy, medium or hard, or a rung. */
   rank: Rank | null;
   /** Starts a round at the level under this one. */
@@ -34,7 +35,7 @@ interface EndPanelProps {
  * Lies over the last picture of the round, which stays in sight between the result and the buttons. What the round brought comes before the
  * invitation to rate.
  */
-export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, onEasier }: EndPanelProps) {
+export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, notice, onEasier }: EndPanelProps) {
   useSettle('end');
   // The panel takes the focus, not its first button: a key still pressed must not start a new round. At once, as in the pause.
   const panel = useRef<HTMLElement>(null);
@@ -60,6 +61,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, a
         <div class="end-notes">
           <RoundReward id="end-minutes" minutes={minutes} />
           <NextRound meta={meta} />
+          {notice}
         </div>
       </div>
       <div class="end-foot">

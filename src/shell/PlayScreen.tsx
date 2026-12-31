@@ -28,6 +28,7 @@ interface PlayScreenProps {
   meta: GameMeta;
   session: Session;
   state: RoundState;
+  saveNotice?: string;
   /** Of a game that speaks. */
   voice?: Voice | null;
   minutes: RoundRules['minutes'];
@@ -41,11 +42,12 @@ interface PlayScreenProps {
   onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, endActions, onHelp, onEasier, onView }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, saveNotice, voice, minutes, rank, levelWin, endActions, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const Panel = game.panel;
   const ViewControls = imageControls.value?.ViewControls;
   const told = !!voice?.paper.value;
+  const notice = saveNotice && <p class="notice" role="status">{saveNotice}</p>;
   // The message waits behind the paper.
   const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
 
@@ -122,8 +124,8 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         />
         {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
-      {state.phase === 'ended' && (levelWin ?? <EndPanel actions={endActions} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
-      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
+      {state.phase === 'ended' && (levelWin ?? <EndPanel actions={endActions} notice={notice} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} notice={notice} voice={!!voice} onHelp={onHelp} />}
     </main>
   );
 }

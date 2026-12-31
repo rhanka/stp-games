@@ -1,3 +1,5 @@
+import { formatProgress, mergeBridgeProgress } from '../../core/bridgeProgress';
+import { registerSaveFormat } from '../../shell/savedProgress';
 import type { GameModule, TutorialStep } from '../../core/contract';
 import { SceneRenderer } from '../../gl3d/renderer';
 import { flatEye } from '../../tiles/eye';
@@ -49,5 +51,14 @@ const game: GameModule = {
     return keys.filter(Boolean);
   },
 };
+
+registerSaveFormat(game.meta.id, {
+  merge: mergeBridgeProgress,
+  legacy(progress) {
+    const bits = readProgress(progress);
+    return bits ? formatProgress(bits, 0) : undefined;
+  },
+  extended: round => Number(round.options.niveau) > 15,
+});
 
 export default game;

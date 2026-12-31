@@ -1,6 +1,11 @@
 // Extracted with git show v0.2.173:<path>. The win wrappers supply the values
 // already in scope at the end of the old round, without running its game loop.
 import { signal } from '@preact/signals';
+import { piecesOf } from '../../games/grand-ressort/kept';
+import { LEVELS } from '../../games/grand-ressort/levels';
+import { LAST } from '../../games/grand-ressort/part';
+import { PACES } from '../../games/grand-ressort/toy';
+import { readLevel } from '../../platform';
 import { PER_CHAPTER } from '../../tiles/layout';
 
 // v0.2.173:src/shell/saved.ts
@@ -135,4 +140,24 @@ export function winSand(raw: string, chapter: string, level: number): string {
   const done = flags(progress.value);
   progress.value = done.slice(0, i) + '1' + done.slice(i + 1);
   return progress.value;
+}
+
+// v0.2.173:src/games/grand-ressort/kept.ts
+const longestRessort = 60 * 60 * 60 * 10;
+type Best = Record<string, readonly [steps: number, gears: number]>;
+export function readRessortBest(text: string | undefined): Best {
+  const best: Best = {};
+  try {
+    const data = JSON.parse(text || '{}') as { version?: unknown; best?: unknown };
+    if (data?.version !== 1 || typeof data.best !== 'object' || data.best === null) return best;
+    for (const [key, value] of Object.entries(data.best).slice(0, 60)) {
+      const [id, pace] = key.split('/');
+      const level = LEVELS.find((one) => one.id === id);
+      const gears = level ? piecesOf(readLevel(level)) : id === LAST.id ? LAST.gears : -1;
+      if (gears >= 0 && key === `${id}/${pace}` && Object.hasOwn(PACES, pace) && Array.isArray(value) && value.length === 2 && value.every((one) => Number.isInteger(one) && one >= 0 && one <= longestRessort) && value[0] > 0 && value[1] <= gears) best[key] = [value[0], value[1]];
+    }
+  } catch {
+    // Unreadable: the next level that is finished writes it again.
+  }
+  return best;
 }

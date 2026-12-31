@@ -1,3 +1,4 @@
+import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
@@ -16,13 +17,14 @@ interface PausePanelProps {
   meta: GameMeta;
   session: Session;
   minutes: RoundRules['minutes'];
+  notice?: ComponentChild;
   /** The game speaks. */
   voice?: boolean;
   onHelp(): void;
 }
 
 /** A sheet at the foot of the screen, over the round that waits in the dark. */
-export function PausePanel({ meta, session, minutes, voice = false, onHelp }: PausePanelProps) {
+export function PausePanel({ meta, session, minutes, notice, voice = false, onHelp }: PausePanelProps) {
   useSettle('pause');
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
@@ -44,6 +46,7 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
           {blocked === null
             ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
+          {notice}
           {minutes.limited.value && <MinutesLeft />}
           {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} recordings={hasRecordedVoice(meta.id)} />}
           {session.scene && ImageSetting && <ImageSetting game={meta.id} />}

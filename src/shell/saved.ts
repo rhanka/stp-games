@@ -2,13 +2,16 @@
 import { profileKey, profileStore, type StorageEntries } from '../core/storage';
 import { effect, signal, untracked } from '@preact/signals';
 import type { Session } from '../core/session';
-import { hasLevelProgress, legacyProgress, mergeProgress } from './savedProgress';
+import { hasLevelProgress, mergeProgress, newerProgress, saveFormat } from './savedProgress';
 import { decode, fields, newer, profileOf, tryStorage, withProfile } from './storageData';
 
 export const STORAGE_KEY = profileKey('saved');
 export const LEVELS_KEY = profileKey('levels');
 const VERSION = 1;
-/** Letters. A longer text is a fault of the game: it is not kept. */
+// The published levels reader rewrites the classic game entry.
+const R2_ID = 'grand-ressort/r2';
+const levelIdOf = (id: string) => id === 'grand-ressort' ? R2_ID : id;
+/** Character limits for incoming game data. */
 const LONGEST = { position: 20_000, progress: 2_000 };
 
 export interface SavedRound {
@@ -37,7 +40,7 @@ function readGames(root: ReturnType<typeof decode>, levels: boolean): Games {
     const { round, progress, rungs } = fields(value);
     put(games, id, {
       round: roundOf(round),
-      progress: isText(progress, hasLevelProgress(id) ? Infinity : LONGEST.progress) ? progress : undefined,
+      progress: isText(progress, hasLevelProgress(id) || levels && id === R2_ID ? Infinity : LONGEST.progress) ? progress : undefined,
       rungs: Array.isArray(rungs) ? rungs.filter(rung => isText(rung, 64)) : undefined,
     });
   }
@@ -52,21 +55,17 @@ function put(games: Games, id: string, { round, progress, rungs }: SavedGame) {
 }
 
 function joined(id: string, saved: SavedGame = {}, levels: SavedGame = {}): SavedGame {
-  return {
-    round: saved.round ?? levels.round,
-    progress: hasLevelProgress(id) ? mergeProgress(id, saved.progress, levels.progress) : saved.progress,
-    rungs: [...new Set([...(saved.rungs ?? []), ...(levels.rungs ?? [])])],
-  };
-}
-
-function extendedRound(id: string, round?: SavedRound) {
-  return round && (id === 'bocaux-de-sable' && round.position.startsWith('v1/')
-    || id === 'ponts-et-ilots' && Number(round.options.niveau) > 15);
+  const round = saved.round ?? levels.round;
+  const progress = hasLevelProgress(id) ? mergeProgress(saveFormat(id), saved.progress, levels.progress) : saved.progress;
+  const rungs = [...new Set([...(saved.rungs ?? []), ...(levels.rungs ?? [])])];
+  return round || progress || rungs.length ? { round, progress, rungs: rungs.length ? rungs : undefined } : {};
 }
 
 /** `storage` is a function because reading `localStorage` can throw. Without it, a round can be resumed during the visit only. */
 export function createSaved(storage: () => StorageEntries) {
-  let visit: Games = Object.create(null);
+  const visit: Games = Object.create(null);
+  const resets = new Set<string>();
+  const notices = new Set<string>();
   const read = (key: string) => {
     const text = tryStorage(() => storage().getItem(key));
     const root = decode(text);
@@ -83,51 +82,98 @@ export function createSaved(storage: () => StorageEntries) {
       return target.getItem(key) === value;
     });
   };
-  const readBoth = () => {
-    const saved = read(STORAGE_KEY), levels = read(LEVELS_KEY);
-    const games: Games = Object.create(null);
-    for (const id of Object.keys({ ...saved.games, ...levels.games })) put(games, id, joined(id, saved.games[id], levels.games[id]));
-    return { saved, levels, games };
-  };
-  const state = signal(readBoth().games);
+  const readBoth = () => ({
+    saved: read(STORAGE_KEY),
+    levels: read(LEVELS_KEY),
+    changed: undefined as { id: string; game: SavedGame } | undefined,
+  });
+  const state = signal(readBoth());
+  const levelGame = (id: string, games: Games) => games[levelIdOf(id)] ?? games[id];
+  const combine = (id: string, disk: ReturnType<typeof readBoth>) => joined(id, disk.saved.games[id], levelGame(id, disk.levels.games));
+  function withVisit(id: string, stored: SavedGame) {
+    const pending = visit[id];
+    return pending && (resets.has(id) ? pending : { ...joined(id, pending, stored), round: pending.round });
+  }
   function refresh() {
-    visit = Object.create(null);
-    state.value = readBoth().games;
+    for (const id of Object.keys(visit)) {
+      if (!saveFormat(id)?.full) delete visit[id];
+    }
+    state.value = readBoth();
   }
 
-  function change(id: string, next: (game: SavedGame) => SavedGame) {
-    const { saved, levels, games } = readBoth();
-    const before = games[id] ?? {};
+  function change(id: string, next: (game: SavedGame) => SavedGame, erase = false, retry = true) {
+    const disk = readBoth();
+    const { saved, levels } = disk;
+    const format = saveFormat(id);
+    // Only the game knows how to combine these copies. Explicit erase can still clear them.
+    if (hasLevelProgress(id) && !format && !erase) return;
+    const fullProgress = format?.full;
+    const strict = !!fullProgress;
+    erase ||= resets.has(id);
+    const before = combine(id, disk);
     const old = saved.games[id] ?? {};
-    const game = next(before);
+    const levelId = levelIdOf(id);
+    const priorLevels = levelGame(id, levels.games);
     const remembered = visit[id];
-    const local = remembered && { ...joined(id, remembered, before), round: remembered.round };
-    const visible = local ? next(local) : game;
-    if (game === before && visible === (local ?? before)) return;
+    const local = withVisit(id, before);
+    const base = strict && local ? local : before;
+    const game = next(base);
+    const visible = !strict && local ? next(local) : game;
+    if (game === base && (strict ? !remembered : visible === (local ?? before))) return;
     const { round, progress, rungs } = game;
-    const extended = extendedRound(id, round);
-    put(levels.games, id, { round: extended ? round : undefined, progress: hasLevelProgress(id) ? progress : undefined, rungs });
-    const keptLevels = write(LEVELS_KEY, levels);
-    const compatible = legacyProgress(id, progress);
-    put(saved.games, id, {
-      round: extended && keptLevels ? undefined : round,
-      progress: !keptLevels && progress && old.progress !== legacyProgress(id, old.progress) ? old.progress : compatible,
-      rungs: !keptLevels && rungs?.length ? old.rungs : undefined,
-    });
-    const keptSaved = write(STORAGE_KEY, saved);
-    // A refused change is visible locally. Future writes still start from storage.
-    if (keptSaved && keptLevels) delete visit[id];
-    else visit[id] = visible;
-    put(games, id, game);
-    state.value = Object.assign(games, visit);
+    const extended = !!round && format?.extended(round);
+    const protect = (text?: string) => !erase && !!format && (newerProgress(text, format)
+      || (text?.length ?? 0) > (format.limit ?? Infinity));
+    const protectLevels = protect(priorLevels?.progress);
+    const protectSaved = protect(old.progress);
+    const full = progress && (fullProgress
+      ? fullProgress(progress, !!(extended || protectSaved || saved.text === undefined || newer(saved.root.version, VERSION)))
+      : format && progress);
+    if (levelId !== id) delete levels.games[id];
+    put(levels.games, levelId, { round: extended ? round : undefined, progress: protectLevels ? priorLevels?.progress : full, rungs });
+    const keptLevels = strict && !priorLevels && !levels.games[levelId] || write(LEVELS_KEY, levels);
+    const classic = (text?: string) => text && format ? format.legacy(text) : text;
+    let keptSaved = false;
+    if (strict && keptLevels && tryStorage(() => storage().getItem(STORAGE_KEY)) !== saved.text) {
+      // A rollback tab may have written while this tab was writing levels.
+      if (retry) return change(id, next, erase, false);
+    } else if (!strict || keptLevels) {
+      put(saved.games, id, {
+        round: extended && keptLevels ? undefined : round && (format?.classicRound?.(round) ?? round),
+        progress: protectSaved || !keptLevels && progress && old.progress !== classic(old.progress)
+          ? old.progress : classic(full ?? progress),
+        rungs: !keptLevels && rungs?.length ? old.rungs : undefined,
+      });
+      keptSaved = write(STORAGE_KEY, saved) === true;
+    }
+    const result = { ...visible, progress: strict ? full ?? progress : visible.progress };
+    if (keptSaved && keptLevels && !(strict && protectLevels && full)) {
+      delete visit[id];
+      resets.delete(id);
+      notices.delete(id);
+    } else {
+      visit[id] = result;
+      if (strict && erase) resets.add(id);
+      if (format?.notice && !remembered && (round !== before.round || progress !== before.progress || rungs !== before.rungs)) notices.add(id);
+    }
+    disk.changed = { id, game: result };
+    state.value = disk;
   }
-  const of = (id: string) => state.value[id] ?? {};
+
+  const of = (id: string) => {
+    const disk = state.value;
+    if (disk.changed?.id === id) return disk.changed.game;
+    const stored = combine(id, disk);
+    return (saveFormat(id)?.full ? withVisit(id, stored) : visit[id]) ?? stored;
+  };
   const keepRound = (id: string, round?: SavedRound) => change(id, game => ({ ...game, round }));
   return {
     of, keepRound, refresh,
+    takeNotice: (id: string) => notices.delete(id) ? saveFormat(id)?.notice?.() : undefined,
     keepProgress(id: string, progress: string) {
-      if (isText(progress, hasLevelProgress(id) ? Infinity : LONGEST.progress)) {
-        change(id, game => ({ ...game, progress: mergeProgress(id, game.progress, progress) }));
+      const format = saveFormat(id);
+      if (isText(progress, format ? format.limit ?? Infinity : LONGEST.progress)) {
+        change(id, game => ({ ...game, progress: format ? mergeProgress(format, game.progress, progress) : progress }));
       }
     },
     keepRung(id: string, rung: string) {
@@ -144,7 +190,7 @@ export function createSaved(storage: () => StorageEntries) {
     forgetRound(id: string) {
       change(id, game => game.round ? { ...game, round: undefined } : game);
     },
-    erase: (id: string) => change(id, () => ({})),
+    erase: (id: string) => change(id, () => ({}), true),
   };
 }
 export type SavedStore = ReturnType<typeof createSaved>;
@@ -157,7 +203,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** Keeps what the game says of its round, from its first step on. A round that ends leaves nothing to resume; one that is stopped or left does. */
-export function followSaved(session: Pick<Session, 'state' | 'options'>, id: string, store: SavedStore, now = Date.now): () => void {
+export function followSaved(session: Pick<Session, 'state' | 'options'>, id: string, store: SavedStore, now = Date.now, notice?: (text?: string) => void): () => void {
   let previousProgress: string | undefined;
   return effect(() => {
     const state = session.state.value;
@@ -167,11 +213,17 @@ export function followSaved(session: Pick<Session, 'state' | 'options'>, id: str
     untracked(() => {
       if (progress && progress !== previousProgress && progress !== store.of(id).progress) store.keepProgress(id, progress);
       previousProgress = progress;
-      if (position === undefined) return;
       if (state.phase === 'ended') {
-        if (store.of(id).round) store.keepRound(id, undefined);
-      } else if (position !== '' && position !== store.of(id).round?.position) {
+        if (position !== undefined && store.of(id).round) store.keepRound(id, undefined);
+      } else if (position && position !== store.of(id).round?.position) {
         store.keepRound(id, { position, options: session.options(), at: now() });
+      }
+      if (notice) {
+        if (state.phase === 'playing') notice();
+        else {
+          const text = store.takeNotice(id);
+          if (text) notice(text);
+        }
       }
     });
   });

@@ -1,7 +1,6 @@
 /** What is kept: a round that was left, at its last lamp, and the best of each level. Read with care: what is damaged counts for nothing. */
-import { type Level, type LevelData, readLevel, type State } from '../../platform';
-import { LAST } from './part';
-import { LEVELS } from './levels';
+import { type Level, type LevelData, type State } from '../../platform';
+import { readRessortBest } from '../../core/ressortProgress';
 import { type Pace, PACES } from './toy';
 
 export interface Round {
@@ -45,20 +44,5 @@ export const keptOf = (level: Level, state: State): boolean[] => level.marks.map
 
 /** By level and pace, `etabli/normal`: the shortest time in steps, and the most gears; not always in the same round. */
 export type Best = Record<string, readonly [steps: number, gears: number]>;
-export function readBest(text: string | undefined): Best {
-  const best: Best = {};
-  try {
-    const data = JSON.parse(text || '{}') as { version?: unknown; best?: unknown };
-    if (data?.version !== 1 || typeof data.best !== 'object' || data.best === null) return best;
-    for (const [key, value] of Object.entries(data.best).slice(0, 60)) {
-      const [id, pace] = key.split('/');
-      const level = LEVELS.find((one) => one.id === id);
-      const gears = level ? piecesOf(readLevel(level)) : id === LAST.id ? LAST.gears : -1;
-      if (gears >= 0 && key === `${id}/${pace}` && Object.hasOwn(PACES, pace) && Array.isArray(value) && value.length === 2 && value.every((one) => Number.isInteger(one) && one >= 0 && one <= LONGEST) && value[0] > 0 && value[1] <= gears) best[key] = [value[0], value[1]];
-    }
-  } catch {
-    // Unreadable: the next level that is finished writes it again.
-  }
-  return best;
-}
+export const readBest = readRessortBest;
 export const writeBest = (best: Best): string => JSON.stringify({ version: 1, best });

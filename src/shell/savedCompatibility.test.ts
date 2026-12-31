@@ -2,6 +2,8 @@ import { expect, it, vi } from 'vitest';
 import { formatProgress, readEndless } from '../core/bridgeProgress';
 import { createRandom, randomInt } from '../core/random';
 import { fixed } from '../core/sandProgress';
+import '../games/bocaux-de-sable';
+import '../games/ponts-et-ilots';
 import { lastMode, markWon, wonRungs } from '../games/bocaux-de-sable/progress';
 import { createStorage } from './learning/testStorage';
 import { createSaved, LEVELS_KEY, STORAGE_KEY, type SavedRound } from './saved';
@@ -273,6 +275,7 @@ it('handles storage events between the writes and delivered late without a reply
   vi.resetModules();
   try {
     const { saved: listener } = await import('./saved');
+    await Promise.all([import('../games/ponts-et-ilots'), import('../games/bocaux-de-sable')]);
     const events: Event[] = [];
     const writes: string[] = [];
     const setItem = storage.setItem;
@@ -371,4 +374,27 @@ it('keeps a round that v0.2.173 cannot resume in saved while levels refuses it',
   const round = { position: 'v1/0/3/1/01', options: {}, at: 2 };
   createSaved(() => refusing(storage, key => key === LEVELS_KEY)).keepRound(sand, round);
   expect(createSaved(() => storage).of(sand).round).toEqual(round);
+});
+
+it.each(games.flatMap(game => ['v2:opaque/é +  %', '{ "version" : 2, "progress": "é +" }']
+  .map(future => ({ game, future }))))('preserves newer levels progress alongside classic saves in $game.id ($future)', ({ game, future }) => {
+  const { storage } = createStorage();
+  storage.setItem(LEVELS_KEY, levelText({ [game.id]: { progress: future } }));
+  storage.setItem(STORAGE_KEY, savedText({ [game.id]: { progress: game.compatible } }));
+  const store = createSaved(() => storage);
+  const round = { position: 'classic', options: { vue: '2d' }, at: 1 };
+  const won = game.oldWin(game.compatible);
+  const stillFuture = () =>
+    expect(JSON.parse(storage.getItem(LEVELS_KEY)!).profiles.default.games[game.id].progress).toBe(future);
+  expect(store.of(game.id).progress).toBe(game.compatible);
+  store.keepRound(game.id, round);
+  stillFuture();
+  store.keepProgress(game.id, won);
+  stillFuture();
+  store.keepView(game.id, '3d');
+  stillFuture();
+  expect(createOldSaved(() => storage).of(game.id)).toEqual({ progress: won, round: { ...round, options: { vue: '3d' } } });
+  store.forgetRound(game.id);
+  stillFuture();
+  expect(createOldSaved(() => storage).of(game.id)).toEqual({ progress: won });
 });
