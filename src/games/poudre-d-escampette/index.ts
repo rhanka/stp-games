@@ -237,7 +237,7 @@ const TEEN_MODES = (['combe', 'bosses', 'park'] as const).filter((mode) => TEEN_
 const { alpine } = texts;
 const [modeOption, levelOption, viewOption] = meta.options!;
 const teenOptions = TEEN_MODES.length ? [
-  { ...modeOption, choices: [...modeOption.choices, ...TEEN_MODES.map((value) => ({ value, label: alpine.mountain }))] },
+  { ...modeOption, choices: [...modeOption.choices, ...TEEN_MODES.map((value) => ({ value, label: alpine[value] }))] },
   { ...levelOption, when: { option: 'mode', value: 'descente', more: ['libre', 'jour'] } },
   {
     id: 'materiel', label: alpine.gear, default: 'skis', remember: true as const,

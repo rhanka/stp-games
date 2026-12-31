@@ -205,6 +205,26 @@ describe('a fixed-step descent (B1 + C + F)', () => {
     }
   });
 
+  it('does not fell the rider on tone-2 lip warning flags while regular slalom gates still collide', () => {
+    const pad = COMBE_JUMPS.find((p) => p.id === 'combe-jump-2')!;
+    const strip = Math.floor(pad.s / STRIP);
+    const lipFlag = featuresAt(strip).find((f) => f.kind === 'gate' && f.tone === 2 && Math.abs(f.s - pad.s) < 1)!;
+    expect(lipFlag).toBeDefined();
+    let r: Ride = { ...start('skis'), x: lipFlag.x, s: lipFlag.s - 0.3, y: ground(lipFlag.x, lipFlag.s - 0.3), speed: 18 };
+    for (let i = 0; i < 4; i++) r = step(r, REST, COMBE_COURSE);
+    expect(r.falls).toBe(0);
+
+    // Regular slalom gate (tone 0 or 1) still collides on direct impact
+    let regularGate: ReturnType<typeof featuresAt>[number] | undefined;
+    for (let k = 0; k < Math.ceil(LENGTH / STRIP) && !regularGate; k++) {
+      regularGate = featuresAt(k).find((f) => f.kind === 'gate' && f.tone !== 2);
+    }
+    expect(regularGate).toBeDefined();
+    let hit: Ride = { ...start('skis'), x: regularGate!.x, s: regularGate!.s - 0.3, y: ground(regularGate!.x, regularGate!.s - 0.3), speed: 18 };
+    hit = step(hit, REST, COMBE_COURSE);
+    expect(hit.event).toBe('fall');
+  });
+
   it.each<Craft>(['skis', 'board'])('clears and lands every Combe jump, wind lip, roller and cliff inside table + landing at three speeds on %s', (craft) => {
     for (const pad of COMBE_JUMPS.filter((p) => p.kind === 'windlip')) expect(pad.landing, pad.id).toBe(42);
     for (const speed of [15, 21, 27]) {

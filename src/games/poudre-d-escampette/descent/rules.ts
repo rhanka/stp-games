@@ -379,7 +379,7 @@ function collision(from: Readonly<Ride>, r: Readonly<Ride>, course: Course): boo
   for (let k = strip - 1; k <= strip + 1; k++) {
     for (const feature of course.featuresAt(k)) {
       const { x, s, kind, size, tone } = feature;
-      if (kind === 'cliff' || Math.abs(s - r.s) > 9) continue;
+      if (kind === 'cliff' || (kind === 'gate' && tone === 2) || Math.abs(s - r.s) > 9) continue;
       const x0 = x - from.x, s0 = s - from.s;
       const t = clamp((x0 * dx + s0 * ds) / span, 0, 1);
       const radius = contactRadius(feature) + .19;

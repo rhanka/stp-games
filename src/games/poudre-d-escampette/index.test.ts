@@ -24,6 +24,7 @@ import { allStars, load, nothing, read, save, STORAGE_KEY } from './progress';
 import { createRide, REST, robot, step } from './rules';
 import { planOfDay, RUNS } from './runs';
 import { createSlope } from './slope';
+import { en as enTexts, fr as frTexts } from './texts';
 
 const PARTS: Record<string, Mode> = { descente, libre, jour };
 const kept = new Map<string, string>();
@@ -230,6 +231,10 @@ describe('ages and per-part starts (A)', () => {
     for (const age of [undefined, '11-14', '15'] as const) {
       const teen = loaded.forAge!(age, loaded);
       expect(modeValues(age), String(age)).toEqual(['descente', 'libre', 'jour', 'combe']);
+      // Each teen mode has its own distinct label in both languages, and the offered Combe choice uses its own label.
+      expect(new Set([frTexts.alpine.combe, frTexts.alpine.bosses, frTexts.alpine.park]).size).toBe(3);
+      expect(new Set([enTexts.alpine.combe, enTexts.alpine.bosses, enTexts.alpine.park]).size).toBe(3);
+      expect(teen.meta.options!.find((o) => o.id === 'mode')!.choices.find((c) => c.value === 'combe')!.label).toBe(frTexts.alpine.combe);
       // Disabled runs are not offered and carry no part meta.
       expect(teen.meta.parts?.meta?.bosses).toBeUndefined();
       expect(teen.meta.parts?.meta?.park).toBeUndefined();

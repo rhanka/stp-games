@@ -20,7 +20,6 @@ function createPark(ctx: GameContext): GameInstance {
       formatTrick: formatParkTrick,
       hud: drawRailMeter,
       sceneRenderer: ParkRenderer,
-      liveScore: true,
       onStep(ride, _prev, speed, c) {
         if (ride.railId || ride.event === 'rail') c.did?.('railed');
         if (!ride.finished) c.hold?.('rail', ride.railId ? clamp(speed * .65, .18, .65) : 0, .9 + speed * .3);

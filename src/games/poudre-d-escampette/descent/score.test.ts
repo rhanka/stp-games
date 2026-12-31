@@ -91,6 +91,33 @@ describe('scoring, stars and bilingual lessons (E + G)', () => {
     bAbsorb.dispose();
   });
 
+  it('updates running score mid-run on the Bowl and restarts a lesson that reaches the finish', () => {
+    // Mid-run running score on the Bowl after landing a trick
+    const bowl = createCombe({ options: { vue: '2d', materiel: 'board' }, random: () => 0 });
+    bowl.input({ type: 'action', action: 'down', phase: 'down' });
+    for (let i = 0; i < 20; i++) bowl.update(DT);
+    bowl.input({ type: 'action', action: 'down', phase: 'up' });
+    bowl.update(DT); // flat-snow pop
+    bowl.input({ type: 'action', action: 'primary', phase: 'down' });
+    for (let i = 0; i < 55; i++) bowl.update(DT); // hold nose grab and land
+    bowl.input({ type: 'action', action: 'primary', phase: 'up' });
+    expect(bowl.outcome.value).toBeNull();
+    expect(bowl.score.value).toBeGreaterThan(0);
+    bowl.dispose();
+
+    // A lesson that rides to the bottom without the asked gesture restarts instead of freezing
+    const did: string[] = [];
+    const lesson = createCombe({ options: { vue: '2d', materiel: 'skis' }, prepared: 'lesson:steer', random: () => 0, did: (a) => did.push(a) });
+    for (let i = 0; i < 10_000; i++) lesson.update(DT);
+    expect(lesson.outcome.value).toBeNull();
+    expect(did).not.toContain('turned');
+    // After reaching the bottom and restarting, steering still registers (not frozen at finished)
+    lesson.input({ type: 'action', action: 'right', phase: 'down' });
+    for (let i = 0; i < 15; i++) lesson.update(DT);
+    expect(did).toContain('turned');
+    lesson.dispose();
+  });
+
   it('keeps all teen texts and short lessons under 60 chars, bilingual, out of base texts, and free of French faults', () => {
     expect('rules' in mainTexts.fr.alpine).toBe(false);
     expect('combeLesson' in mainTexts.fr.alpine).toBe(false);

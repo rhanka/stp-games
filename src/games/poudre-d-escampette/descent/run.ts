@@ -33,7 +33,6 @@ export interface RunExtension {
   readonly formatTrick?: TrickFormatter;
   readonly hud?: (r: Renderer, ride: Readonly<Ride>, width: number, y: number) => void;
   readonly sceneRenderer?: typeof DescentRenderer;
-  readonly liveScore?: boolean;
   readonly onStep?: (ride: Readonly<Ride>, prev: Readonly<Ride>, speed: number, ctx: GameContext) => string | undefined;
   readonly onSilence?: (hold: GameContext['hold']) => void;
 }
@@ -89,7 +88,8 @@ export function prepareAlpine(base: Ride, prepared: string | undefined, course: 
 export function createAlpineRun(ctx: GameContext, { course, texts, ext }: RunConfig): GameInstance {
   const craft = ctx.options.materiel === 'board' ? 'board' : 'skis';
   const learning = ctx.prepared?.startsWith('lesson:') ?? false;
-  let ride = prepareAlpine(start(craft, course), ctx.prepared, course, ext?.prepare);
+  const resetLesson = () => prepareAlpine(start(craft, course), ctx.prepared, course, ext?.prepare);
+  let ride = resetLesson();
   let frozen = ctx.prepared === 'lesson:trick';
 
   let width = 336, height = 480, pixels = 1;
@@ -161,8 +161,17 @@ export function createAlpineRun(ctx: GameContext, { course, texts, ext }: RunCon
       if (ride.event === 'fall' || ride.event === 'land') ctx.sound?.('thud', 0, undefined, ride.event === 'fall' ? .90 : .62);
       else if (ride.event === 'trick') ctx.sound?.('bell', 0, Math.min(10, ride.comboMult + 2), .75);
 
-      if (ext?.liveScore) score.value = ride.trickScore;
-      if (!ride.finished || learning) {
+      score.value = ride.trickScore;
+      if (learning && ride.finished) {
+        silence();
+        ride = resetLesson();
+        frozen = ctx.prepared === 'lesson:trick';
+        drawnTick = undefined;
+        view?.reset(ride.s);
+        status.value = worded(texts.ready);
+        return;
+      }
+      if (!ride.finished) {
         status.value = ride.fall ? texts.fall : extraStatus ?? (ride.air ? texts.air
           : !moved && ride.tick < 195 ? worded(texts.ready) : texts.ground[surface]);
       } else {
