@@ -10,6 +10,7 @@ import { inMinutes } from '../learning/minutes';
 import { learning } from '../learning/store';
 import { t as learningTexts } from '../learning/texts';
 import { Select } from '../Select';
+import { solo } from '../solo';
 import { chooseGame, Evening, minutesOf, NONE, useLimitSettings, valueOf } from './fields';
 import { CHOICES, levelLimit, levelOf, OPTIONAL, type Amount } from './limits';
 import { lastDays, playedToday } from './reports';
@@ -110,7 +111,7 @@ export function LimitsPage({ games, onBack }: { games: readonly GameCard[]; onBa
           <tr><th scope="col">{texts.day}</th><th scope="col">{texts.time}</th><th scope="col">{texts.most}</th></tr>
         </thead>
         <tbody>
-          {lastDays(limits, now).map(({ time, total, games: played }) => (
+          {lastDays(limits, now, solo.value).map(({ time, total, games: played }) => (
             <tr key={time}>
               <th scope="row">{texts.date(time)}</th>
               <td>{timeText(total)}</td>

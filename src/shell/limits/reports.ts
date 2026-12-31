@@ -13,12 +13,14 @@ const playedOn = ({ used, given }: PlayDay): Times => {
 export const playedToday = (state: LimitState, now: number): Times => playedOn(onDay(state, now).today);
 
 /** The last seven days, today first, with the most played games first within each day. */
-export function lastDays(state: LimitState, now: number) {
+export function lastDays(state: LimitState, now: number, gameId: string | null = null) {
   const { today, past } = onDay(state, now);
   return Array.from({ length: 7 }, (_, index) => {
     const time = timeOf(now, 12 * 60, -index);
     const found = [today, ...past].find(({ day }) => day === dayOf(time));
-    const games = Object.entries(found ? playedOn(found) : {}).filter(([, seconds]) => seconds > 0).sort(([, a], [, b]) => b - a);
+    const games = Object.entries(found ? playedOn(found) : {})
+      .filter(([id, seconds]) => seconds > 0 && (gameId === null || id === gameId))
+      .sort(([, a], [, b]) => b - a);
     return { time, games, total: games.reduce((sum, [, seconds]) => sum + seconds, 0) };
   });
 }

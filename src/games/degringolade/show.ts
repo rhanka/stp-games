@@ -1,4 +1,4 @@
-import type { KartMesh } from './kartModels';
+import type { KartMesh, RaceMeshes } from './kartModels';
 import { KART_MODELS, LATER } from './ways';
 /** What moves: the machines on their springs, sparks, flames, wind. It reads the race and never writes in it. All is kept from one frame to the next. */
 import { markRoad } from '../../cities/mark';
@@ -64,7 +64,7 @@ interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: n
 export const MOST = 220;
 
 export interface Show {
-  meshes?: readonly (KartMesh | undefined)[];
+  meshes?: RaceMeshes;
   readonly poses: readonly Pose[];
   readonly sparks: Spark[];
   next: number;
@@ -260,11 +260,22 @@ export function stand(r3: Renderer3D, track: Track, s: number, d: number, y: num
 }
 
 /** The motion of a machine's own part, from what the race is doing with it. */
+const raceMotion: Motion = { calm: false, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
 function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: number): Motion {
   const stage = pose.action.startsWith('slide') ? stageOf(kart.charge) : 0;
   const speed = clamp(kart.vs / top, 0, 1.5);
-  const slide = slideMotion(pose.action, stage, pose.age, kart.slide, calm);
-  return { action: pose.action, age: pose.age, clock, stage, ...slide, speed, calm, drum: pose.drum, life: pose.life };
+  const motion = raceMotion;
+  slideMotion(pose.action, stage, pose.age, kart.slide, calm, motion);
+  motion.action = pose.action;
+  motion.age = pose.age;
+  motion.clock = clock;
+  motion.stage = stage;
+  motion.speed = speed;
+  motion.calm = calm;
+  motion.drum = pose.drum;
+  motion.life = pose.life;
+  motion.sway = pose.sway;
+  return motion;
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
@@ -281,9 +292,9 @@ export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, 
     }
   });
   drawRaceMachine(r3, kart.kart, kart.pilot, m, { spin: pose.spin, steer: -pose.steer, bounce: (wheel) => pose.bounce[wheel] }, light,
-    { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels }, (r) => {
-      if (mesh) LATER.machineEffects?.drawHeat(r, kart, pose, calm);
-      if (!light && machine.chain) LATER.machineEffects?.drawChain(r, kart, pose, clock, calm, machine.chain);
+    { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels }, (r, imported) => {
+      if (imported) LATER.machineEffects?.drawHeat(r, kart, pose, calm);
+      if (!light && machine.chain && !(imported && kart.pilot === 'croc')) LATER.machineEffects?.drawChain(r, kart, pose, clock, calm, machine.chain);
       drawFlames(r, kart, pose, clock, calm, machine.flames, light);
     }, mesh);
 }
@@ -359,6 +370,8 @@ const model = (r3: Renderer3D, name: keyof typeof MODELS): void => r3.still(name
 }, 0);
 
 export const NIGHT = [0, 0, 0.02] as const;
+const AIR_CONTACT: Color = [0, 0, 0, 0.35];
+const ROAD_CONTACT: Color = [0, 0, 0, 0.72];
 
 /** Everything that moves, seen from the kart at `seat`. */
 export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, seat: number, eye: { readonly x: number; readonly z: number }): void {
@@ -369,7 +382,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
   const { karts, bodies, foams, boxes, nuts, time } = race;
   const mine = karts[seat];
   const effects = LATER.machineEffects;
-  const meshes = show.meshes ??= KART_MODELS.peek()?.race(karts, seat, r3) ?? [];
+  const meshes = show.meshes ??= KART_MODELS.peek()?.race(karts, seat);
   const { clock } = show;
   for (let i = 0; i < karts.length; i++) {
     const [kart, pose] = [karts[i], show.poses[i]];
@@ -382,7 +395,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
     stand(r3, track, kart.s, kart.d, 0);
     const slope = Math.atan(slopeAt(track, kart.s, kart.d));
     r3.rotateX(slope);
-    const mesh = meshes[i];
+    const mesh = meshes?.(r3, i);
     if (!mesh && i === seat && !kart.air) {
       // Our own: a light under it, that goes past its sides, so that the eye finds it at once in the pack.
       const [red, green, blue] = hex(LOOKS[kart.pilot].tail);
@@ -393,7 +406,7 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
         // Keep a soft contact patch even where the kart is already in a building's shade.
         r3.push();
         r3.scale(2.25, 1, 3.05);
-        r3.halo(0, 0.03, 0, 1, [0, 0, 0, kart.air ? 0.35 : 0.72], true);
+        r3.halo(0, 0.03, 0, 1, kart.air ? AIR_CONTACT : ROAD_CONTACT, true);
         r3.pop();
       } else markRoad(r3, 2.6, 3.7, NIGHT, kart.air ? 0.35 : 0.65);
     }

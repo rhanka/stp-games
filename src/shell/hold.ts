@@ -1,9 +1,10 @@
+import { signal } from '@preact/signals';
 import { useLayoutEffect } from 'preact/hooks';
 
-let holds = 0;
+const holds = signal(0);
 
 /** Whether something on screen would be lost if the page were loaded again. */
-export const isHeld = () => holds > 0;
+export const isHeld = () => holds.value > 0;
 
 /**
  * No automatic reload while the component is on screen and `active`: for a text being typed, the screens for adults, an undo.
@@ -12,7 +13,7 @@ export const isHeld = () => holds > 0;
 export function useHold(active = true) {
   useLayoutEffect(() => {
     if (!active) return;
-    holds++;
-    return () => void holds--;
+    holds.value = holds.peek() + 1;
+    return () => { holds.value = holds.peek() - 1; };
   }, [active]);
 }

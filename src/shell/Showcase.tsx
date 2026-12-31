@@ -158,7 +158,8 @@ export function Showcase({ module, age, options, choose }: Props) {
 
   useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
+      if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey ||
+        e.target instanceof Element && e.target.closest('input, .g-model-credits')) return;
       const form = root.current!.closest('form')!;
       const bare = e.target === document.body;
       if (!bare && !root.current!.contains(e.target as Node)) return;
@@ -238,14 +239,17 @@ export function Showcase({ module, age, options, choose }: Props) {
           </button>
         ))}
       </div>
-      {credits && <div class="g-model-credits">
-        {credits.map(({ role, title, by, source, author, licence, changes }) => (
-          <p key={role}>
-            <strong>{role}</strong> · “{title}” {by} <a href={source} target="_blank" rel="noreferrer">{author}</a>
-            {', '}<a href={licence} target="_blank" rel="noreferrer">CC BY 4.0</a> · {changes}
-          </p>
-        ))}
-      </div>}
+      {credits && <details class="g-model-credits">
+        <summary>{texts.modelCredits}</summary>
+        <div class="g-model-credit-list">
+          {credits.map(({ role, title, by, source, author, licence, changes }) => (
+            <p key={role}>
+              <strong>{role}</strong> · “{title}” {by} <a href={source} target="_blank" rel="noreferrer">{author}</a>
+              {', '}<a href={licence} target="_blank" rel="noreferrer">CC BY 4.0</a> · {changes}
+            </p>
+          ))}
+        </div>
+      </details>}
       {row(item, 'g-items')}
       {paint && row(paint, 'g-paints')}
       <div class="g-inspect">

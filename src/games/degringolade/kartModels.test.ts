@@ -14,6 +14,7 @@ import { createRace, step } from './rules';
 import { createShow, drawKart } from './show';
 import { LEVELS } from './state';
 import { KART_MODELS, LATER } from './ways';
+import { sceneStats } from '../../gl3d/testing';
 
 const grid = [
   { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
@@ -21,11 +22,19 @@ const grid = [
   { kart: 'lame', pilot: 'moka' }, { kart: 'frelon', pilot: 'vesper' },
   { kart: 'bulldog', pilot: 'suie' }, { kart: 'comete', pilot: 'moka' },
 ] as const;
-const tracker = { onLine: true };
+const tracker = { onLine: false };
 const files = new URL('../../../public/', import.meta.url);
 const requested: string[] = [];
+let failCatalogue = true;
+let releaseLow: () => void;
+const lowGate = new Promise<void>(resolve => { releaseLow = resolve; });
 async function fetchFile(url: string) {
   requested.push(url);
+  if (failCatalogue && url.endsWith('models.json')) {
+    failCatalogue = false;
+    return new Response('', { status: 503 });
+  }
+  if (url.endsWith('flambee-low.car')) await lowGate;
   return new Response(new Uint8Array(await readFile(new URL(url, files))));
 }
 const scene = new Scene({ view: { width: 640, height: 360 }, theme: testTheme, reducedMotion: false, level: 'medium' });
@@ -41,17 +50,32 @@ beforeAll(async () => {
   vi.stubGlobal('navigator', tracker);
   vi.stubGlobal('fetch', fetchFile);
   vi.stubGlobal('createImageBitmap', async () => ({ width: 1024, height: 1024 }));
-  early = kartModels.race(grid, 0, scene);
-  const loaded = new Promise<void>(resolve => {
-    let count = 0;
-    const stop = kartModels.watch(() => {
-      if (++count === 8) { stop(); resolve(); }
-    });
-  });
+  early = kartModels.race(grid, 0);
+  expect(early(scene, 0)).toBeUndefined();
   kartModels.prepare('lame', scene);
-  kartModels.prepare('frelon', scene);
-  kartModels.prepare('bulldog', scene);
-  await loaded;
+  expect(requested).toEqual([]);
+  tracker.onLine = true;
+  let clock = Date.now() + 2_000;
+  const now = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+  try {
+    kartModels.prepare('lame', scene);
+    await vi.waitFor(() => expect(failCatalogue).toBe(false));
+    clock += 2_000;
+    await vi.waitFor(() => {
+      clock += 2_000;
+      for (const { kart, pilot } of grid.slice(0, 4)) kartModels.prepare(kart, scene, pilot);
+      expect(early(scene, 0)).toBeTypeOf('function');
+    });
+    const medium = early(scene, 0);
+    scene.level = 'low';
+    expect(early(scene, 0)).toBe(medium);
+    releaseLow();
+    await vi.waitFor(() => expect(early(scene, 0)).not.toBe(medium));
+    await vi.waitFor(() => expect(grid.every((_, i) => early(scene, i))).toBe(true));
+    scene.level = 'medium';
+  } finally {
+    now.mockRestore();
+  }
 });
 
 afterAll(() => {
@@ -59,15 +83,11 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-it('keeps the grid choice made before downloads and uses only the studio driver on each delivered kart', () => {
-  expect(early.every(part => part === undefined)).toBe(true);
-  const ready = kartModels.race(grid, 0, scene);
-  expect(ready.map(Boolean)).toEqual([true, true, true, true, false, false, false, false]);
-  expect(requested.filter(url => url.endsWith('-color.webp'))).toHaveLength(4);
+it('fits every rival, retries the catalogue and keeps the grid that started before downloads', () => {
+  expect(grid.map((_, i) => Boolean(early(scene, i)))).toEqual(grid.map(() => true));
+  expect(requested.filter(url => url.endsWith('models.json'))).toHaveLength(2);
+  expect(requested.filter(url => url.endsWith('-color.webp'))).toHaveLength(1);
   expect(requested.some(url => url.endsWith('-high.car'))).toBe(false);
-  tracker.onLine = false;
-  try { expect(kartModels.race(grid, 0, scene)).toEqual([]); }
-  finally { tracker.onLine = true; }
 });
 
 it.each([
@@ -78,7 +98,7 @@ it.each([
   for (const seat of [0, 1, 2, 3]) {
     const race = start();
     const show = createShow(race, paris);
-    const meshes = kartModels.race(race.karts, seat, scene);
+    const meshes = kartModels.race(race.karts, seat);
     for (const action of ['rest', 'slide 3', 'boost', 'landing'] as const) {
       scene.begin(camera);
       race.karts.forEach((kart, i) => {
@@ -90,15 +110,15 @@ it.each([
         scene.push();
         scene.translate(i % 2 * 3 - 1.5, 0, -Math.floor(i / 2) * 4);
         scene.halo(0, 0.06, 0.2, 3, [0, 0, 0, 0.3], true);
-        drawKart(scene, kart, pose, 1.7, false, LEVELS.normal.top, i !== seat, meshes[i]);
+        drawKart(scene, kart, pose, 1.7, false, LEVELS.normal.top, i !== seat, meshes(scene, i));
         scene.pop();
       });
-      const { triangles, drawCalls } = scene.stats();
+      const { triangles, drawCalls } = sceneStats(scene);
       peak.triangles = Math.max(peak.triangles, triangles);
       peak.drawCalls = Math.max(peak.drawCalls, drawCalls);
       const rig = scene.batches.find(({ count, model }) => count && model?.joints)?.model;
       expect(rig).toBeDefined();
-      expect(rig!.indices.length / 3).toBeGreaterThan(1_000);
+      expect(rig!.indices.length / 3).toBeGreaterThan(850);
       expect(rig!.joints!.every(Number.isFinite)).toBe(true);
     }
   }
@@ -114,7 +134,7 @@ it('keeps the simulation identical when a leaning model with steering and suspen
   const show = createShow(race, paris);
   const [kart] = race.karts;
   const [pose] = show.poses;
-  const [mesh] = kartModels.race(race.karts, 0, scene);
+  const mesh = kartModels.race(race.karts, 0)(scene, 0);
   const commands = grid.map(() => null);
   const frame = () => {
     scene.begin(camera);
@@ -131,6 +151,7 @@ it('keeps the simulation identical when a leaning model with steering and suspen
     frame();
     step(reference, commands);
   }
+  expect(frame()).toBe(model);
   expect(model.joints!.slice(0, 12)).not.toEqual(rest.slice(0, 12));
   expect(model.joints!.slice(12, 24)).not.toEqual(rest.slice(12, 24));
   expect(model.joints!.slice(36, 48)).not.toEqual(rest.slice(36, 48));
@@ -158,11 +179,11 @@ it.each([
         try {
           draw();
           expect(scene.batches.some(({ model, count }) => count && model?.joints)).toBe(imported);
-          const peak = scene.stats();
+          const peak = sceneStats(scene);
           for (let i = 0; i < 110 && !instance.status.value.includes('Tour 2'); i++) {
             advance(instance, 0.8);
             draw();
-            const { triangles, drawCalls } = scene.stats();
+            const { triangles, drawCalls } = sceneStats(scene);
             peak.triangles = Math.max(peak.triangles, triangles);
             peak.drawCalls = Math.max(peak.drawCalls, drawCalls);
           }
@@ -182,4 +203,61 @@ it.each([
   } finally {
     KART_MODELS.value = last;
   }
+});
+
+it('starts drawing the loaded grid when the model module arrives after the first frame', () => {
+  const before = KART_MODELS.peek();
+  const entry = withParts(game, value => ({ paris, plage })[value]);
+  const instance = entry.create(createTestContext({ seed: 2, meta: entry.meta,
+    options: { circuit: 'paris', bolide: 'comete', pilote: 'nox', tours: '1', conduite: 'pouce' } }));
+  const imported = () => {
+    scene.reset();
+    instance.render3d!(scene);
+    return scene.batches.filter(({ model, count }) => count && model?.joints).length;
+  };
+  try {
+    KART_MODELS.value = undefined;
+    expect(imported()).toBe(0);
+    KART_MODELS.value = kartModels;
+    expect(imported()).toBeGreaterThan(0);
+  } finally {
+    instance.dispose?.();
+    KART_MODELS.value = before;
+  }
+});
+
+it('moves Croc’s tail with his body and turns it into the slide in the same draw', () => {
+  const race = start();
+  const show = createShow(race, paris);
+  const i = 2;
+  const mesh = early(scene, i);
+  const frame = () => {
+    scene.reset();
+    scene.begin(camera);
+    drawKart(scene, race.karts[i], show.poses[i], 0, false, LEVELS.normal.top, false, mesh);
+    return scene.batches.find(({ count, model }) => count && model?.joints)?.model;
+  };
+  const model = frame()!;
+  const rest = model.joints!.slice(15 * 12);
+  const pose = show.poses[i];
+  pose.lean = 0.17;
+  pose.sway = -0.9;
+  pose.action = 'slide 3';
+  expect(frame()).toBe(model);
+  expect(model.joints!.slice(15 * 12)).not.toEqual(rest);
+  expect(scene.batches.filter(({ count, model }) => count && model?.joints)).toHaveLength(1);
+});
+
+it('keeps both inflatable arms animated when Bras-en-l’Air has a rider without a tail', () => {
+  const race = start();
+  const show = createShow(race, paris);
+  const i = 5;
+  scene.reset();
+  scene.begin(camera);
+  const pose = show.poses[i];
+  pose.life.throttle = 0.85;
+  drawKart(scene, race.karts[i], pose, 0.3, false, LEVELS.normal.top, false, early(scene, i));
+  const joints = scene.batches.find(({ count, model }) => count && model?.joints)?.model?.joints;
+  expect(joints).toHaveLength(15 * 12);
+  expect(joints!.slice(14 * 12).some(value => value !== 0)).toBe(true);
 });

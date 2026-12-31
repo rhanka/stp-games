@@ -4,9 +4,10 @@ import { latheFaces } from '../../gl3d/faces';
 import { soup } from '../../gl3d/surfaces';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import type { Color } from '../../gl/types';
-import { CHAINS, drawPilot, drawWheel, LOOKS } from './karts3d';
+import { drawPilot, drawWheel, LOOKS } from './karts3d';
 import { hex, paint, Solid, type Paint } from './solid';
 import type { KartId, PilotId } from './state';
+import type { machineEffects } from './machineEffects';
 
 export type MachineId = KartId;
 export const MACHINES = {
@@ -68,6 +69,9 @@ const block = (s: Solid, p: Paint, a: Vec3, b: Vec3) =>
 
 /** A stroke with explicit stops, including the settling pose. */
 function stroke(time: number, ...keys: readonly (readonly [number, number])[]): number {
+  return strokeAt(time, keys);
+}
+function strokeAt(time: number, keys: readonly (readonly [number, number])[]): number {
   for (let i = 1; i < keys.length; i++) {
     const [end, value] = keys[i];
     if (time <= end) {
@@ -79,11 +83,13 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
 }
 
 /** Ease into each new tier from the previous tier’s pose. */
-export function slideMotion(action: Action, stage: number, age: number, side: number, calm: boolean) {
-  if (!action.startsWith('slide')) return { charge: 0, steer: 0 };
+export function slideMotion(action: Action, stage: number, age: number, side: number, calm: boolean, out = { charge: 0, steer: 0 }) {
+  if (!action.startsWith('slide')) { out.charge = out.steer = 0; return out; }
   const t = calm ? 1 : smooth(age / 0.17);
   const charge = stage ? stage - 1 + t : 0;
-  return { charge, steer: side * (stage ? 0.32 + charge * 0.20 : 0.32 * t) };
+  out.charge = charge;
+  out.steer = side * (stage ? 0.32 + charge * 0.20 : 0.32 * t);
+  return out;
 }
 
 export interface MachineLife {
@@ -96,16 +102,18 @@ export interface MachineLife {
   refill: number;
   drumRate?: number;
   laundryAngle?: number;
+  armRecovery?: number;
+  weightTravel?: number;
 }
 
-export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number; life?: MachineLife };
+export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; sway?: number; drum?: number; life?: MachineLife };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
 }
 
 /** A hinged or telescoping link, with its ends given in machine coordinates. */
-function link(r: Renderer3D, a: Vec3, b: Vec3, w: number, d: number, c: Color) {
+export function link(r: Renderer3D, a: Vec3, b: Vec3, w: number, d: number, c: Color) {
   const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2];
   r.push();
   r.translate(...a);
@@ -116,7 +124,7 @@ function link(r: Renderer3D, a: Vec3, b: Vec3, w: number, d: number, c: Color) {
   r.pop();
 }
 
-function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: number, trim: Color, alpha = 1) {
+export function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: number, trim: Color, alpha = 1) {
   r.push();
   r.translate(x, y, z);
   box(r, 0, 0, 0, 0.21, 0.11, 0.04, faint(iron, alpha));
@@ -132,6 +140,9 @@ function clampPlate(r: Renderer3D, pilot: PilotId, x: number, y: number, z: numb
 }
 
 type Part = (r: Renderer3D, p: Motion, body: Color, trim: Color, pilot: PilotId, light: boolean) => void;
+
+/** The extra race poses arrive with the imported kart parts. */
+export const machineDrawing: { effects?: Pick<typeof machineEffects, 'drawFallback' | 'grillClap' | 'drawRestock' | 'washerDoor' | 'washerWindow'> } = {};
 
 const hands: Part = (r, p, body, trim, pilot, light) => {
   const { action, age, clock, charge, steer, speed, calm } = p;
@@ -221,72 +232,10 @@ function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Col
   }
 }
 
-export function washerState() {
-  return { door: 0, phase: 0, cling: 0, laundry: 0, dry: 0, tilt: 0, surge: 0, slosh: 0 };
-}
-
-export function washerPose(m: Motion, out = washerState()) {
-  const { action, age, calm, life, steer } = m;
-  const impact = life?.impact ?? Infinity;
-  const bump = Math.min(impact, action === 'landing' ? age : Infinity);
-  const open = Math.min(bump, action === 'hit' ? age : Infinity);
-  out.door = action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55)
-    : calm && action === 'hit' ? 1.6 * smooth(age / 0.12) * (1 - smooth((age - 0.28) / 0.38))
-    : calm ? (bump < 0.57 ? 1.35 : 0)
-    : 2.48 * smooth(open / 0.12) * (1 - smooth((open - 0.32) / 0.17))
-      + 0.24 * smooth((open - 0.49) / 0.04) * (1 - smooth((open - 0.53) / 0.08));
-  const rate = life?.drumRate ?? 0;
-  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
-  out.cling = calm ? Number((life?.throttle ?? 0) > 0.12 || action === 'boost')
-    : smooth((rate - 6) / 19) * (1 - smooth(brake / 0.68));
-  out.phase = calm ? 1.85 * out.cling : (m.drum ?? 0) + (action === 'podium' ? Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74)) : 0);
-  out.laundry = calm || action === 'podium' ? out.phase : (life?.laundryAngle ?? out.phase) * (1 - smooth(brake));
-  out.dry = calm ? Number(bump < 0.57) : smooth((bump - 0.055) / 0.32) * (1 - smooth((bump - 0.52) / 0.90));
-  out.slosh = calm ? 0 : brake * (0.74 + 0.26 * Math.sin(m.clock * 26));
-  out.tilt = -steer * 0.38 + out.slosh * 0.29;
-  out.surge = brake * (calm ? 0.64 : 0.95);
-  return out;
-}
-
-const laundryColors = [0xffb53e, 0xf77578, 0x75eff6, 0xffedc4, 0x79a8ff, 0xef8bc9].map(c => {
-  const [r, g, b] = hex(c);
-  return [r, g, b, 0] as [number, number, number, number];
-});
-const washCrest: [number, number, number, number] = [0.65, 0.93, 1, 0];
-const washScratch = washerState();
-
-function washerWindow(r: Renderer3D, p: Motion) {
-  if (!p.life || p.calm) return;
-  const { phase, cling, slosh, dry, door } = washerPose(p, washScratch);
-  r.push();
-  r.translate(0, 0.54, 0.835);
-  if (cling > 0.06) {
-    for (const color of laundryColors) color[3] = cling * 0.98;
-    r.push();
-    r.rotateZ(phase);
-    r.material('cloth');
-    r.glow(0.38);
-    for (let segment = 0; segment < 12; segment++) {
-      r.box(0, 0.257, 0, 0.146, 0.102, 0.018, laundryColors[segment % laundryColors.length], 0);
-      r.rotateZ(TAU / 12);
-    }
-    r.pop();
-  }
-  if (slosh > 0.05 && dry < 0.8 && door < 0.2) {
-    r.rotateZ(-0.46 * Math.sin(p.clock * 24) * slosh);
-    r.material('satin');
-    r.glow(0.47);
-    washCrest[3] = 0.88 * slosh * (1 - dry);
-    r.box(0, -0.21 + slosh * 0.20, 0.028, 0.53, 0.067, 0.02, washCrest, 0);
-    r.box(0.13, -0.21 + slosh * 0.27, 0.033, 0.25, 0.049, 0.016, washCrest, 0);
-  }
-  r.pop();
-}
-
 export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light = false, glass = true) => {
   const { action, age, clock, stage, speed, calm } = p;
-  const wash = p.life && !calm ? washerPose(p, washScratch) : undefined;
-  const slam = wash?.door ?? (action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
+  const door = machineDrawing.effects?.washerDoor(p);
+  const slam = door ?? (action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
     : action === 'hit' ? stroke(age, [0, 0], [0.13, 1.62], [0.25, 0.1], [0.42, 1.44], [0.73, 0])
     : action === 'podium' ? 1.27 * smooth((age - 0.38) / 0.55) : 0);
   // The door, hinged on the left of the porthole: it opens towards the camera.
@@ -315,34 +264,24 @@ export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light
   box(r, 0.30, 0, 0.05, 0.10, 0.14, 0.05, iron);
   r.pop();
   // The laundry, tumbling in the drum, seen through the glass from behind.
+  if (door !== undefined) return;
   r.push();
-  const spill = !wash && action === 'hit' ? 0.48 * Math.sin(slam) : 0;
-  r.translate(0, 0.54 - spill * 0.3 - (wash?.surge ?? 0) * 0.15, 0.78 + spill);
-  const phase = wash?.laundry ?? (calm ? 0.59
+  const spill = action === 'hit' ? 0.48 * Math.sin(slam) : 0;
+  r.translate(0, 0.54 - spill * 0.3, 0.78 + spill);
+  const phase = calm ? 0.59
     : action === 'podium' ? (p.drum ?? 0) + Math.min(age, 0.74) * (5 - 2 * Math.min(age, 0.74))
     : action === 'rest' ? 0.59 + 0.314 * Math.sin(clock * TAU / 0.9)
-    : p.drum ?? (action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * 4.5 : clock * (2.3 + speed * 6)));
-  if (!wash || wash.surge < 0.4) r.rotateZ(phase);
+    : p.drum ?? (action === 'jump' ? 0.59 : action === 'boost' ? age * TAU * 4.5 : clock * (2.3 + speed * 6));
+  r.rotateZ(phase);
   r.material('cloth');
   for (let i = 0; i < 3; i++) {
-    const heap = wash && wash.surge >= 0.4;
-    if (!heap) r.rotateZ(TAU / 3);
+    r.rotateZ(TAU / 3);
     const out = stage ? 0.13 + stage * 0.02 : action === 'jump' ? 0.08 : 0.12;
-    box(r, heap ? (i - 1) * 0.14 : 0, heap ? -0.02 : out, 0, 0.18, 0.09, 0.06, i === 0 ? chalk : i === 1 ? trim : body);
+    box(r, 0, out, 0, 0.18, 0.09, 0.06, i === 0 ? chalk : i === 1 ? trim : body);
     if (!light && stage && i < stage) box(r, 0.10, 0.20 + stage * 0.015, 0.03, 0.07, 0.06, 0.06, stages[stage - 1]);
   }
   r.pop();
-  if (wash && wash.dry < 0.98) {
-    r.push();
-    r.translate(0, 0.36 - wash.dry * 0.10, 0.823);
-    r.rotateZ(wash.tilt);
-    r.material('glass');
-    box(r, 0, 0, 0, 0.49 - wash.dry * 0.29, 0.13 * (1 - wash.dry), 0.03, washWater);
-    r.pop();
-  }
 };
-
-const washWater = hex(0x55cfee, 0.65);
 
 const kettleMesh = (() => {
   const { points, indices } = latheFaces([[0, 0], [0.405, 0], [0.46, 0.08], [0.37, 0.26], [0.22, 0.38], [0, 0.415]], 12);
@@ -350,40 +289,42 @@ const kettleMesh = (() => {
 })();
 
 const grill = { y: 0.79, z: 1.06, depth: 1.17 };
-export function grillPose(p: Motion) {
+const lidLift = [[0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]] as const;
+const lidBoost = [[0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]] as const;
+const lidLand = [[0, 0.47], [0.13, 0], [0.24, 0.28], [0.42, 0]] as const;
+const lidHit = [[0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0]] as const;
+const lidClap = [[0, 0], [0.07, 0.46], [0.18, -0.22], [0.27, 0.12], [0.36, 0]] as const;
+const foodLand = [[0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0]] as const;
+export const grillState = () => ({ lid: 0, lift: 0, food: 0, roll: 0, away: false });
+export function grillPose(p: Motion, out = grillState()) {
   const { action, age, clock, charge, speed, calm, life } = p;
-  const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
+  const lift = action === 'hit' ? strokeAt(age, lidLift) : 0;
   const chatter = calm ? 0 : 0.14 * Math.sin(clock * 42) * Math.sin(Math.PI * smooth(age / 0.82));
-  const open = action === 'boost' ? stroke(age, [0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]) + chatter
-    : action === 'landing' ? stroke(age, [0, 0.47], [0.13, 0], [0.24, 0.28], [0.42, 0])
+  const open = action === 'boost' ? strokeAt(age, lidBoost) + chatter
+    : action === 'landing' ? strokeAt(age, lidLand)
     : action === 'jump' ? 0.47 * smooth(age / 0.22)
-    : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
+    : action === 'hit' ? strokeAt(age, lidHit)
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
     : action.startsWith('slide') ? charge * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
   const impact = life?.impact ?? Infinity;
-  const clap = action === 'landing' || action === 'hit' ? 0 : stroke(calm && impact < 0.36 ? 0.08 : impact, [0, 0], [0.07, 0.46], [0.18, -0.22], [0.27, 0.12], [0.36, 0]);
+  const clap = action === 'landing' || action === 'hit' ? 0 : strokeAt(calm && impact < 0.36 ? 0.08 : impact, lidClap);
   const refill = life?.refill ?? 0;
   const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
-    : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
+    : action === 'landing' ? strokeAt(age, foodLand)
     : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
   const roll = action.startsWith('slide') ? p.steer * (calm ? 1 : 1 + 0.32 * Math.sin(clock * 18)) : 0;
-  const brakeClap = calm || refill === 0 ? 0 : stroke(2 - refill, [0, 0], [0.11, 0.96], [0.39, 0.91],
-    [0.55, -0.31], [0.66, 0.21], [0.80, 0], [1.05, 0.44], [1.83, 0.44], [2, 0]);
-  return { lid: Math.max(-0.20, (open + clap) * 0.78 + brakeClap + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0)), lift, food, roll, away: refill > 0 };
-}
-
-/** Delay the three replacements so each falls through the open lid in turn. */
-export function grillRestock(refill: number, slot: number, calm: boolean) {
-  if (refill === 0) return 0;
-  const time = 2 - refill - 1.06 - slot * 0.24;
-  if (calm || time < 0) return -1;
-  if (time < 0.32) return 1.25 * (1 - (time / 0.32) ** 2);
-  return 0.12 * Math.sin(Math.PI * smooth((time - 0.32) / 0.14));
+  const brakeClap = machineDrawing.effects?.grillClap(refill, calm) ?? 0;
+  out.lid = Math.max(-0.20, (open + clap) * 0.78 + brakeClap + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0));
+  out.lift = lift;
+  out.food = food;
+  out.roll = roll;
+  out.away = refill > 0;
+  return out;
 }
 
 const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   const { action, clock, stage, calm, life } = p;
-  const { lid, lift, food, roll } = grillPose(p);
+  const { lid, lift, food, roll, away } = grillPose(p);
   // A bed of coals just below the grate.
   const { y, z, depth } = grill;
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
@@ -394,12 +335,10 @@ const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   r.glow(0);
   // The sausages; they float on a jump and drop back on a landing.
   r.material('matte');
-  for (let slot = 0; slot < 3; slot++) {
-    const drop = grillRestock(life?.refill ?? 0, slot, calm);
-    if (drop < 0) continue;
-    const x = (slot - 1) * 0.15;
+  if (away) machineDrawing.effects?.drawRestock(r, p, y, z, food, roll);
+  else for (const x of [-0.15, 0, 0.15]) {
     r.push();
-    r.translate(x + roll * 0.09, y + 0.074 + food + drop, z + x * 0.3);
+    r.translate(x + roll * 0.09, y + 0.074 + food, z + x * 0.3);
     r.rotateZ(roll * 4);
     r.rotateX(Math.PI / 2);
     r.cylinder(0, 0, 0, 0.065, 0.40, hex(action === 'podium' ? 0xe7af24 : 0xba5025));
@@ -691,10 +630,19 @@ const CALM_AGE: Record<MachineId, Partial<Record<Action, number>>> = {
 /** What every drawing of a machine shares: its own wheels, its baked body and driver, and its motion part.
  * `body` leans the body alone, after the wheels — the race's springs; zero in the workshop.
  * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
-function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void, mesh?: KartMesh): void {
+const calmMotion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
+
+export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh): void {
   // Hold a clear pose for each action. The wheels still respond to steering.
-  if (m.calm) m = { ...m, age: CALM_AGE[id][m.action] ?? 0, clock: 0 };
+  if (m.calm) {
+    Object.assign(calmMotion, m);
+    calmMotion.age = CALM_AGE[id][m.action] ?? 0;
+    calmMotion.clock = 0;
+    calmMotion.life = m.life;
+    calmMotion.drum = m.drum;
+    m = calmMotion;
+  }
   const machine = ARCHITECTURES[id];
   const look = LOOKS[pilot];
   const rattle = machine.rattle?.(m);
@@ -729,52 +677,20 @@ function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, dr
       into.pop();
     }, 0);
     r.material('enamel');
-    PARTS[id](r, m, hex(look.body), hex(look.trim), pilot, light);
+    const body = hex(look.body), trim = hex(look.trim);
+    if (!machineDrawing.effects?.drawFallback(id, r, m, body, trim, pilot, light)) PARTS[id](r, m, body, trim, pilot, light);
   }
-  if (id === 'lame') washerWindow(r, m);
-  inside?.(r);
+  if (id === 'lame') machineDrawing.effects?.washerWindow(r, m, !imported);
+  inside?.(r, !!imported);
   r.pop();
 }
 
-/** A machine in the race: its wheels turned by the race, its body and driver baked, its motion part driven by the race's state. */
-export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void, mesh?: KartMesh): void {
-  machineCore(r, id, pilot, m, drive, light, body, inside, mesh);
-}
-
-export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {
+export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, detail?: (r: Renderer3D, m: Motion) => void) {
   const { clock, action, age } = pose;
   const calm = r.reducedMotion;
   const stage = action === 'slide 1' ? 1 : action === 'slide 2' ? 2 : action === 'slide 3' ? 3 : 0;
   const speed = pose.speed ?? (action === 'rest' || action === 'podium' ? 0 : 1);
   const { charge, steer } = slideMotion(action, stage, age, pose.side ?? 1, calm);
   const motion = { ...pose, speed, age, steer, stage, charge, calm };
-  const machine = ARCHITECTURES[id];
-  machineCore(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, (r) => {
-    if (effects && machine.chain) {
-      const chain = CHAINS[pilot];
-      const count = Math.min(chain.count, machine.chain.maxLinks ?? chain.count);
-      const y = machine.chain.y ?? chain.y;
-      const z = machine.chain.z ?? chain.z;
-      r.material('cloth');
-      for (let i = 0; i < count; i++) {
-        const t = i / count;
-        box(r, -steer * t * 0.21, y - t * (chain.drop + 0.18) + (calm ? 0 : Math.sin(clock * 13 - i) * t * 0.055),
-          z + (i + 0.5) * chain.long, chain.wide, chain.tall, chain.long * 1.06, chain.colors[i % chain.colors.length]);
-      }
-    }
-    if (effects && action === 'boost') {
-      r.material('matte');
-      r.glow(2.2);
-      for (const { x, y, z, tilt } of machine.flames) {
-        const long = 0.32 + 0.23 * (calm ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 48 + x));
-        r.push();
-        r.translate(x, y, z);
-        r.rotateX(tilt);
-        r.cone(0, long / 2, 0, 0.071, long, hex(0x88ddff));
-        r.pop();
-      }
-      r.glow(0);
-    }
-  });
+  drawRaceMachine(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, detail && ((into) => detail(into, motion)));
 }

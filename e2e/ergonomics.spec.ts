@@ -21,6 +21,42 @@ const SECONDS_FOR_OPTIONS = 25;
 // Reduced motion draws the end state of the animations: a tile halfway behind a panel is not a defect.
 test.use({ ...phone, contextOptions: { reducedMotion: 'reduce' } });
 
+for (const { width, height } of [{ width: 640, height: 360 }, { width: 568, height: 320 }]) {
+  test(`the racing garage keeps model credits reachable without covering the choices at ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('./#/jeu/quai-sillage');
+    const credits = page.locator('details.g-model-credits');
+    const summary = credits.locator('summary');
+    await expect(summary).toBeVisible();
+    await expect(credits).toHaveJSProperty('open', false);
+    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const selected = page.locator('input[name="voiture"]:checked');
+    const car = await selected.inputValue();
+    await summary.press('ArrowRight');
+    await expect(selected).toHaveValue(car);
+    await summary.press('Enter');
+    await expect(credits).toHaveJSProperty('open', true);
+    const sizes = await page.locator('.g-exhibit').evaluate(exhibit => {
+      const list = exhibit.querySelector('.g-model-credit-list')!;
+      return {
+        scrolls: list.scrollHeight > list.clientHeight,
+        linkHeight: list.querySelector('a')!.getBoundingClientRect().height,
+        choicesBottom: exhibit.querySelector('.g-inspect fieldset:last-child')!.getBoundingClientRect().bottom,
+        dockTop: exhibit.querySelector('.g-dock')!.getBoundingClientRect().top,
+        itemsBottom: exhibit.querySelector('.g-items')!.getBoundingClientRect().bottom,
+        dockWidth: exhibit.querySelector('.g-dock')!.getBoundingClientRect().width,
+      };
+    });
+    expect(sizes.scrolls).toBe(true);
+    expect(sizes.linkHeight).toBeGreaterThanOrEqual(44);
+    expect(sizes.choicesBottom).toBeLessThanOrEqual(sizes.dockTop);
+    expect(sizes.itemsBottom).toBeLessThanOrEqual(height);
+    expect(sizes.dockWidth).toBe(260);
+    await summary.press('Space');
+    await expect(credits).toHaveJSProperty('open', false);
+  });
+}
+
 async function observe(page: Page, driver: Driver, id: string, view: View | null, observations: Observation[], notCovered: string[]) {
   /** The board during a round, to compare it with the one of the end. */
   let playing: Size | null = null;

@@ -6,6 +6,7 @@ import { createStageCamera, type Pose } from './stage';
 import { setup } from './testContext';
 import type { Color } from '../gl/types';
 import type { Lamp, Renderer3D, SceneLook } from './types';
+import { sceneStats } from './testing';
 
 const VIEW = { width: 100, height: 200 };
 const POSE: Pose = { yaw: 0, pitch: 1, lens: 0.02, scale: 8, x: 50, y: 100 };
@@ -429,5 +430,5 @@ it('draws at once what stays when no picture can be kept', () => {
   scene.allowed = true;
   scene.begin(createStageCamera(VIEW, POSE), { whole: false });
   scene.under(0, (r) => r.halo(0, 0, 0, 1, RED));
-  expect(scene.stats().instances).toBe(1);
+  expect(sceneStats(scene).instances).toBe(1);
 });

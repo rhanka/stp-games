@@ -114,13 +114,13 @@ it("limits the published car directory to 17 MB", () => {
   expect(bytes).toBeLessThanOrEqual(17_000_000);
 });
 
-it.each(carIds)("credits the chosen car and all three rivals in the race for %s", (car) => {
+it.each(carIds)("credits the cover, chosen car and three rivals for %s", (car) => {
   const view = createGarage();
   const credits = view.describe({ voiture: car }, "11-14").credits!;
   const grid = [car, ...[0, 1, 2].map((index) => rivalOf(car, index))];
-  expect(credits).toHaveLength(4);
-  expect(credits.map(({ title }) => title)).toEqual(grid.map((id) => cars[id].title));
-  expect(new Set(credits.map(({ role }) => role)).size).toBe(4);
+  const credited = grid.includes("goblin") ? grid : [...grid, "goblin" as const];
+  expect(credits.map(({ title }) => title)).toEqual(credited.map((id) => cars[id].title));
+  expect(new Set(credits.map(({ role }) => role)).size).toBe(credited.length);
   expect(credits.every(({ source }) => source.startsWith("http"))).toBe(true);
   view.dispose?.();
 });

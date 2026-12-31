@@ -1,3 +1,9 @@
+/** Written by src/shell/build/apps.ts: the ids of the apps of android/games.json, the only marks `?app=<id>` the site accepts. */
+declare module 'virtual:app-ids' {
+  const ids: string[];
+  export default ids;
+}
+
 /** Written by src/shell/build/plugin.ts. */
 declare module 'virtual:cards' {
   const cards: import('../catalogue/card').GameCard[];

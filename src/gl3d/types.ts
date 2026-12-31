@@ -79,7 +79,7 @@ export interface Renderer3D {
    * the thing that it is around; `flat`, it lies on a horizontal surface at height `y`. The alpha of `color` is its strength. All of them
    * and the discs of `shadow` take one call. Use `'mist'` for an absorbing puff. With reduced motion, draw only what stays lit.
    */
-  halo(x: number, y: number, z: number, size: number, color: Color, flat?: boolean | 'mist'): void;
+  halo(x: number, y: number, z: number, size: number, color: Color, flat?: boolean | 'mist' | 'puddle' | 'spray', length?: number, phase?: number, age?: number): void;
 
   /**
    * A model that is drawn once by `draw`, with the calls of a frame on the renderer that it receives, then shown as one thing by one call.

@@ -13,15 +13,34 @@ const shape: GameShape = { width: 1278, height: 600, wide: true, over: { left: 2
 function fakeRenderer(pixels = PIXELS) {
   const texts: { value: string; size: number; x: number; y: number }[] = [];
   const rects: { x: number; y: number; width: number; height: number }[] = [];
+  const circles: { x: number; y: number; radius: number }[] = [];
   const renderer = {
     pixels,
     reducedMotion: true,
     rect: (x: number, y: number, width: number, height: number) => { rects.push({ x, y, width, height }); },
     text: (value: string, x: number, y: number, size: number) => { texts.push({ value: String(value), size, x, y }); },
     line: () => {},
+    circle: (x: number, y: number, radius: number) => { circles.push({ x, y, radius }); },
   } as unknown as Renderer;
-  return { renderer, texts, rects };
+  return { renderer, texts, rects, circles };
 }
+
+it("keeps the desktop pedal labels inside their buttons and draws the thumb ring and offset dot", () => {
+  const pixels = 1.5;
+  const layout = controlLayout(shape, pixels);
+  const { renderer, texts, circles } = fakeRenderer(pixels);
+  drawHud(renderer, createRace(), shape, layout, () => false, true, 0, { x: 230, y: 360, travel: 54, pull: -0.5 });
+  for (const [button, word] of [[layout.down, gameTexts.brake], [layout.primary, gameTexts.nitro]] as const) {
+    const label = texts.find(({ value }) => value === word)!;
+    const halfWidth = word.length * label.size * 0.65 / 2;
+    expect(label.x - halfWidth).toBeGreaterThan(button.x + 4);
+    expect(label.x + halfWidth).toBeLessThan(button.x + button.width - 4);
+  }
+  expect(circles).toEqual([
+    { x: 230, y: 360, radius: 54 * 0.58 },
+    { x: 203, y: 360, radius: 54 * 0.58 * 0.32 },
+  ]);
+});
 
 it("keeps every button at least 48 CSS pixels on a flat phone", () => {
   const layout = controlLayout(shape, PIXELS);

@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { invert } from "../../gl3d/matrix";
 import { QUALITIES } from "../../gl3d/quality";
 import { LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from "../../gl3d/shaders";
 import { createRecordingRenderer3D } from "../../gl3d/testing";
@@ -128,4 +129,22 @@ it("changes the text at every replacement it makes, in the plain program and in 
     "vec4 texel = vGrain.y < 0.0 ? texture(modelAtlas, vLocal.xy) : vec4(1.0);",
     "rgb += (vGrain.y < 0.0 ? base : vColor.rgb) * vOwn.z + base * 3.0 * (1.0 - texel.a);",
   ]) expect(litText, marker).toContain(marker);
+});
+
+it("keeps the chase camera behind the car as its preview crosses the lap line", () => {
+  const race = createRace();
+  const camera = chase();
+  const renderer = createRecordingRenderer3D({ width: 390, height: 680 });
+  race.player.speed = 40;
+  const eyeAt = (s: number) => {
+    race.player.s = s;
+    camera.step(race, 0.05);
+    const frame = renderer.record({ render3d: (r) => camera.draw(r, race, "low", false) });
+    const eye = new Float32Array(16);
+    invert(eye, frame.camera!.views[0].view);
+    return [eye[12], eye[13], eye[14]];
+  };
+  const first = eyeAt(LENGTH - 14);
+  const second = eyeAt(LENGTH - 12);
+  expect(Math.hypot(...first.map((value, i) => value - second[i]))).toBeLessThan(3);
 });

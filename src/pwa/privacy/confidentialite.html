@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Politique de confidentialité · Jeux en famille</title>
+</head>
+<body>
+  <main>
+    <h1>Politique de confidentialité</h1>
+    <p><a href="./privacy.html" lang="en" hreflang="en">English</a></p>
+    <p>Jeux en famille est publié par 16987231 Canada Inc., à Montréal, au Québec, Canada.</p>
+    <!-- contact -->
+    <p>La présente politique couvre le site games.sent-tech.ca et ses trois applications Android, chacune une fenêtre sur un jeu :
+      <code>ca.senttech.games.flipper</code> (Flipper des histoires),
+      <code>ca.senttech.games.gommebrulee</code> (Gomme brûlée) et
+      <code>ca.senttech.games.barque</code> (La barque coincée).
+      Une application ouvre le site par le navigateur de l’appareil (Trusted Web Activity, ou Custom Tab
+      si aucun navigateur ne fait confiance à l’origine) ; elle ne collecte rien par elle-même, retire la
+      permission d’identifiant publicitaire et désactive la sauvegarde Android.</p>
+
+    <h2>Ce qui reste sur cet appareil</h2>
+    <p>Le site utilise le stockage local du navigateur pour conserver les données suivantes :</p>
+    <ul>
+      <li>La langue, la tranche d’âge choisie pour trouver des jeux, l’ordre du catalogue, les jeux épinglés et la dernière fois que chaque jeu a été joué. La tranche d’âge est une préférence de catalogue.</li>
+      <li>Les parties et les coups sauvegardés, les scores, les résultats, la progression, les niveaux débloqués et les choix de jeu.</li>
+      <li>Les notes en étoiles, les commentaires que vous y ajoutez et les jeux que vous avez choisi de ne pas noter.</li>
+      <li>Les réglages de son, de voix et d’affichage, le nombre de fois où la voix a présenté un jeu et les durées locales de rendu utilisées pour choisir la qualité graphique en 3D.</li>
+      <li>Le contrôle parental et les réglages du mode éducatif, dont les horaires, les limites de temps, le code d’accès parental local, le temps gagné ou utilisé et les tentatives de déverrouillage échouées.</li>
+    </ul>
+    <p>Le stockage de session permet de retrouver la recherche, le filtre et la position dans le catalogue après un rechargement lié à une mise à jour, et évite de recharger la page plusieurs fois pour la même mise à jour. La marque d’une application d’un seul jeu
+      (<code>?app=&lt;id&gt;</code>) reste dans l’adresse : la page la lit à chaque chargement, et la navigation par ancres comme les rechargements la conservent. Le service worker utilise le cache du navigateur pour conserver les fichiers du site et les jeux téléchargés afin de jouer hors ligne.</p>
+    <p>Vous pouvez supprimer une note sur la page du jeu. Dans « Réglages des parents », « Tout effacer » supprime le code, les réglages, les minutes et les temps de jeu. Pour retirer toutes les données sauvegardées et les téléchargements hors ligne, effacez les données du site games.sent-tech.ca dans votre navigateur ou dans celui qui fait fonctionner l’application installée :
+      désinstaller une application seule n’efface pas ces données.</p>
+
+    <h2>Ce qui passe par le réseau</h2>
+    <p>Votre navigateur envoie des requêtes HTTPS à games.sent-tech.ca pour obtenir les pages, scripts, styles, polices, images et fichiers de jeu, et pour vérifier les mises à jour. L’hébergeur reçoit l’URL demandée et les renseignements habituels de connexion et de requête, comme votre adresse IP et les en-têtes du navigateur. Les fichiers demandés peuvent indiquer quels jeux ou quelles langues votre navigateur charge.</p>
+    <p>Lorsque la page d’un jeu s’ouvre, et donc au lancement de chaque application, le site envoie aussi une requête GET à <code>/api/games/v1/me</code>, sur le même site, pour vérifier si un service de comptes est disponible. La requête n’a pas de corps et peut inclure les témoins déjà présents pour cette adresse. Le site actuel ne crée aucun témoin de compte et garde les écrans de connexion et de compte masqués tant que le service de comptes est indisponible.</p>
+    <p>Le site ne transmet pas les parties sauvegardées, les scores, les réglages, les notes ni les commentaires. Il n’utilise aucun outil de mesure d’audience, traceur publicitaire ni script de tiers. Les instructions vocales utilisent les voix de votre appareil ou des voix de synthèse enregistrées, téléchargées depuis ce site.</p>
+
+    <h2>Journaux du serveur</h2>
+    <p>Le serveur du site et l’entrée de l’hébergement n’enregistrent pas les visites : ni l’adresse, ni la page demandée, ni le navigateur (réglages vérifiés le 25 décembre 2026). Les messages d’erreur de l’entrée sont conservés jusqu’à 366 jours chez l’hébergeur (OVH, Québec), avec un accès réservé aux administrateurs ; l’un d’eux peut mentionner une demande qui a échoué. Ce que l’hébergeur OVH enregistre pour son propre service n’est pas connu.</p>
+  </main>
+</body>
+</html>

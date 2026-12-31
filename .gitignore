@@ -5,3 +5,5 @@ e2e-output/
 .h2a/
 .env*
 *.log
+/android/app/generated/
+/android/store/

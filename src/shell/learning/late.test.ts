@@ -101,3 +101,17 @@ it('stops a child, and lets an adult answer and give minutes, without that scrip
   expect(screens.learning.state.value.gift).toBeGreaterThan(0);
   expect(answers).toEqual([]);
 });
+
+it('offers no back link to the game itself on the time-up screen of an app', async () => {
+  const { solo } = await import('../solo');
+  const meta = { id: 'jeu', title: 'Jeu', summary: '', learning: '', players: 1 } as CardMeta;
+  const timeUp = () => h(screens.TimeUp, { meta, games: [], closure: { reason: 'stock', at: null, needsMinutes: false }, stopped: null, asked: false, onGiven: () => {}, onLeave: () => {} });
+  // On the ordinary site, the link leads back to the catalogue.
+  await show(timeUp());
+  expect(page.root.querySelector('.back')?.getAttribute('href')).toBe('#/');
+  // In an app of one game it would point at the game itself: there is no link, the system back leaves the app.
+  solo.value = 'jeu';
+  await show(timeUp());
+  expect(page.root.querySelector('.back')).toBeNull();
+  solo.value = null;
+});

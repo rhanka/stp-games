@@ -23,6 +23,7 @@ import { DAYS } from './parts/jour';
 import { LEVELS } from './path';
 import { harbour } from './rules';
 import { poses, type Pose } from './view2d';
+import { sceneStats } from '../../gl3d/testing';
 
 /** The level with the most boats, over the path and the days. */
 function fullest(): string {
@@ -91,7 +92,7 @@ it('measures fourteen moving boats before the eleven are built', () => {
       for (let k = 0; k < 8; k++) m.box(-0.6 + k * 0.17, 0.2, 0, 0.12, 0.04, 0.5, [0.6, 0.4, 0.2, 1], 0);
     });
   }, 1);
-  const a = stills.stats();
+  const a = sceneStats(stills);
   const am = movers(stills);
   console.log(`A stills: ${a.drawCalls} calls, ${a.triangles} triangles | shadow redraw per moving frame: ${am.calls} calls, ${am.triangles} triangles`);
 
@@ -106,7 +107,7 @@ it('measures fourteen moving boats before the eleven are built', () => {
   plain.still('scenery', bake, (m) => {
     for (let k = 0; k < 40; k++) m.box(k * 0.2 - 4, 0.1, -3, 0.19, 0.26, 0.3, [0.7, 0.7, 0.65, 1], 0.03);
   });
-  const b = plain.stats();
+  const b = sceneStats(plain);
   const bm = movers(plain);
   console.log(`B plain + fixed scenery: ${b.drawCalls} calls, ${b.triangles} triangles | shadow redraw per moving frame: ${bm.calls} calls, ${bm.triangles} triangles`);
 
@@ -141,7 +142,7 @@ it('measures the production models and five reference harbours', () => {
     scene.push();
     model.draw3d(scene);
     scene.pop();
-    const { drawCalls, triangles } = scene.stats();
+    const { drawCalls, triangles } = sceneStats(scene);
     const plan = createRecordingRenderer(upright);
     model.draw2d(plan, 180, 180, 43, false);
     console.log(`${type}: ${triangles} tris, ${drawCalls} calls, plan ${plan.calls.length} shapes`);
@@ -179,7 +180,7 @@ it('measures the production models and five reference harbours', () => {
         let drawCalls = 0, triangles = 0;
         for (const moment of moments) {
           tierView.draw3d(scene,moment,look => scene.begin(eye.camera!,look));
-          const stats = scene.stats();
+          const stats = sceneStats(scene);
           drawCalls = Math.max(drawCalls,stats.drawCalls);
           triangles = Math.max(triangles,stats.triangles);
         }

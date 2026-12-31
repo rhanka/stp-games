@@ -91,5 +91,13 @@
     "back": true,
     "who": "Sentropic",
     "date": "2026-12-29"
+  },
+  {
+    "version": "0.2.196",
+    "comparedWith": "0.2.195",
+    "files": ["src/shell/viewStore.ts"],
+    "back": true,
+    "who": "Sentropic",
+    "date": "2026-12-30"
   }
 ]

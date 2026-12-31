@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
-import { applyUpdate, updateReady } from '../pwa/update';
 import { versionLine } from '../pwa/version';
 import { AgeChoice } from './catalogue/AgeChoice';
 import { chosenAge } from './catalogue/age';
@@ -28,20 +27,11 @@ import { Reload } from './loading/Progress';
 import { texts as loadingTexts } from './loading/texts';
 import { loadParents, parents } from './loadRest';
 import { texts as pageTexts } from './pageTexts';
-import { catalogueHref, gameHref, parentsHref, route, searchHref } from './router';
+import { gameHref, homeHref, parentsHref, route, searchHref, switchViewClick } from './router';
+import { solo } from './solo';
 import { texts as startTexts } from './startTexts';
 import { Icon } from './theme/Icon';
-
-/** Shown on the catalogue only, never during a round. */
-function UpdateNotice() {
-  if (!updateReady.value) return null;
-  return (
-    <div class="notice update" role="status">
-      <p>{pageTexts.newVersion}</p>
-      <Button onClick={() => applyUpdate(() => route.peek().page === 'catalogue')}>{pageTexts.update}</Button>
-    </div>
-  );
-}
+import { UpdateNotice } from './UpdateNotice';
 
 /** The button goes with the answer, whoever has asked, the player or the page: whoever had its focus goes on from the first shelf. */
 function toShelves() {
@@ -102,7 +92,7 @@ function Notes({ games, outline }: Pick<AppProps, 'games' | 'outline'>) {
   const last = outline ? undefined : lastPlayed(offered(games, preferences.state.value, chosenAge.value), preferences.state.value.played)?.meta;
   return (
     <div class="g-notes">
-      <UpdateNotice />
+      <UpdateNotice mayReload={() => route.peek().page === 'catalogue'} />
       {outline && <OthersMissed />}
       <MinutesLeft />
       <QuietNow />
@@ -162,7 +152,7 @@ function Parents({ games }: Pick<AppProps, 'games'>) {
   return <Awaited load={loadParents}><Back /></Awaited>;
 }
 
-const Back = () => <p><a class="back" href={catalogueHref}>{startTexts.back}</a></p>;
+const Back = () => <p><a class="back" href={homeHref()} onClick={switchViewClick}>{solo.value === null ? startTexts.back : pageTexts.backToGame}</a></p>;
 
 export function App({ games, outline = null, version }: AppProps) {
   const current = route.value;
@@ -178,7 +168,7 @@ export function App({ games, outline = null, version }: AppProps) {
   return (
     <main class="page">
       <h1>{pageTexts.unknown}</h1>
-      <p><a href={catalogueHref}>{pageTexts.showAll}</a></p>
+      <p><a href={homeHref()} onClick={switchViewClick}>{solo.value === null ? pageTexts.showAll : pageTexts.backToGame}</a></p>
     </main>
   );
 }

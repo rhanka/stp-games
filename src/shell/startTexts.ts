@@ -9,6 +9,7 @@ export const fr = {
   resume: 'Reprendre',
   help: 'Comment jouer',
   settings: 'Réglages',
+  modelCredits: 'Crédits des modèles',
   // Under the picture of a part: nothing done yet, or what was done
   untold: 'À découvrir',
   best: (score: number) => `Record : ${formatNumber(score)}`,
@@ -32,6 +33,7 @@ export const en: typeof fr = {
   resume: 'Resume',
   help: 'How to play',
   settings: 'Settings',
+  modelCredits: 'Model credits',
   untold: 'To discover',
   best: (score) => `Best: ${formatNumber(score)}`,
   wonAt: (level) => `Won, level ${level}.`,

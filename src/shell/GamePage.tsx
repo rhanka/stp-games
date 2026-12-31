@@ -33,12 +33,14 @@ import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
 import { sound } from './sound/sound';
 import { SoundChoice } from './sound/SoundControls';
+import { solo } from './solo';
 import type { Voice } from '../voice/voice';
 import { createStartForm, followFailure } from './startForm';
 import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
 import { texts } from './startTexts';
 import { Icon } from './theme/Icon';
+import { SettingsLink, SoloUpdateNotice, useStartScreen } from './UpdateNotice';
 
 const speaks = computed(() => hearsVoice(soundSettings.state.value));
 
@@ -52,6 +54,8 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
+  // In an app of one game, the settings that the catalogue usually leads to stay reachable from here.
+  const alone = solo.peek();
   // The numbered game opens only once its level controls are ready.
   const levels = useMemo(() => winBar.peek(), [module]);
   const form = useMemo(() => {
@@ -175,6 +179,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   useEffect(() => {
     isOpened.current = true;
   }, []);
+  // The start screen is the one idle place of an app of one game where an update can be offered:
+  // the catalogue never shows there. The guard is asked again when the player presses the button.
+  useStartScreen(!help && !inRound && !closure);
   if (help) {
     const own = inRound ? session.options() : fresh ? options : left ?? options;
     const [explained, look] = [partOf(module, own), skinOf(module, own)];
@@ -298,6 +305,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           onHelp={() => setHelp(true)}
           notes={(
             <>
+              {alone && <SoloUpdateNotice />}
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
               {!choice && parts}
@@ -309,7 +317,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          {ChoicePanel && choice ? <ChoicePanel option={choice} {...choose(choice)} tick={<Icon name="check" />} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
+          {ChoicePanel && choice ? <ChoicePanel option={choice} options={options} {...choose(choice)} tick={<Icon name="check" />} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
             <>
               {LevelMap && levelOption && won && path ? (
                 <>
@@ -362,10 +370,12 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         {meta.credits && (
           <ul class="rules g-credits">
             {meta.credits.map(({ text, href }) => (
-              <li key={href}><a href={href} target="_blank" rel="noopener noreferrer">{text}</a></li>
+              <li key={href}>{alone ? `${text} · ${href}` : <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>}</li>
             ))}
           </ul>
         )}
+        {/* In an app of one game, the catalogue that usually leads to the settings is gone: they stay here. */}
+        {alone && <SettingsLink />}
         <h2>{texts.learning}</h2>
         <p>{meta.learning}</p>
         <GameRating meta={meta} />

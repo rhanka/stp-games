@@ -16,8 +16,8 @@ const listOf = (site: Files): [string, string][] => JSON.parse(/const FILES = (\
 const versionOf = (site: Files) => /const VERSION = '(.*?)';/.exec(site['sw.js'])![1];
 
 describe('file list', () => {
-  it('holds every published file, at any depth', async () => {
-    const site = await publish({ ...build, 'assets/index-1.js.map': 'map', '.nojekyll': '', 'sw.js': 'previous' });
+  it('holds published app files at any depth and leaves the privacy pages to the network', async () => {
+    const site = await publish({ ...build, 'assets/index-1.js.map': 'map', '.nojekyll': '', 'sw.js': 'previous', 'privacy.html': 'English', 'confidentialite.html': 'Français' });
     expect(listOf(site).map(([path]) => path).sort()).toEqual([
       './', './assets/index-1.css', './assets/index-1.js', './icons/deep/a%20b.svg', './icons/icon-192.png', './manifest.webmanifest',
     ]);
@@ -82,11 +82,8 @@ describe('file list', () => {
     await expect(publish({ ...build, ...five })).rejects.toThrow('Recorded music:');
   });
 
-  it('publishes vehicle meshes and textures without precaching them', async () => {
-    const files = {
-      'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture',
-      'boat-models/v1/petit-port/barque-enfant-low.car': 'geometry', 'boat-models/v1/petit-port/atlas.png': 'texture',
-    };
+  it('publishes car meshes and textures without precaching them', async () => {
+    const files = { 'race-cars/v1/goblin-high.car': 'geometry', 'race-cars/v1/goblin-high.webp': 'texture' };
     const site = await publish({ ...build, ...files });
     const base = 'https://family.example/stp-games/';
     expect(listOf(site)).toEqual(listOf(await publish(build)));

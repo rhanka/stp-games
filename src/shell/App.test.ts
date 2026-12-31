@@ -85,3 +85,37 @@ it('shows the page of a game alone', async () => {
   expect(page.type).toBe(GameEntry);
   expect(page.props).toEqual({ card, games: [card] });
 });
+
+it('links the privacy pages nowhere on the ordinary site, with or without a contact', async () => {
+  const { privacyPages } = await import('../pwa/privacy');
+  const files = Object.values(privacyPages).map(({ file }) => `./${file}`);
+  const linked = async () => {
+    const { App } = await open();
+    return elements(App({ games: [] }))
+      .map(({ props }) => props.href)
+      .filter((href): href is string => typeof href === 'string' && files.includes(href));
+  };
+  expect(await linked()).toEqual([]); // the repository keeps the contact empty
+  // A contact set, as the signing of the apps requires: the ordinary site still shows no new link.
+  vi.resetModules();
+  vi.doMock('../pwa/privacy', async (original) => {
+    const real = await original<typeof import('../pwa/privacy')>();
+    return { ...real, CONTACT_EMAIL: 'privacy@sent-tech.ca' };
+  });
+  expect(await linked()).toEqual([]);
+  vi.doUnmock('../pwa/privacy');
+  vi.resetModules();
+});
+
+it('leads the way back to the one game of an app, and to the catalogue without the mark', async () => {
+  const { App, route } = await open();
+  const { solo } = await import('./solo');
+  const { catalogueHref, gameHref } = await import('./router');
+  const games = [{ meta: { id: 'a-game' } }] as GameCard[];
+  route.value = { page: 'game', id: 'inconnu' }; // all the cards are here: this game does not exist
+  const hrefs = () => elements(App({ games })).map(({ props }) => props.href).filter((href) => typeof href === 'string');
+  expect(hrefs()).toEqual([catalogueHref]);
+  solo.value = 'flipper';
+  expect(hrefs()).toEqual([gameHref('flipper')]);
+  solo.value = null;
+});

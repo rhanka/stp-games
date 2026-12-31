@@ -9,6 +9,7 @@ import { drawSparks } from './machineEffects';
 import { drawKart, fall, MOST, NIGHT, place, type Show, SIZE, stand } from './show';
 import { hex, paint, Solid } from './solid';
 import { LEVELS, type Race } from './state';
+import { KART_MODELS } from './ways';
 import { placeAt, type Track } from './track';
 
 /** Of the podium: place across and height. */
@@ -33,6 +34,7 @@ export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track,
     buildSteps(solid);
     solid.dr(into);
   }, 0);
+  const meshes = show.meshes ??= KART_MODELS.peek()?.race(race.karts, seat);
   const beside = order.includes(seat) ? order : [...order, seat];
   beside.forEach((seat, i) => {
     // Who is not among the three is there too, on the road before them, on the side that is far from the eye.
@@ -42,7 +44,7 @@ export function drawPodium(r3: Renderer3D, show: Show, race: Race, track: Track,
     if (i === 3) r3.rotateY(-0.3);
     r3.scale(SIZE);
     if (i < 3 && !r3.reducedMotion) r3.translate(0, Math.max(0, Math.sin(show.clock * (5.5 - i) + i)) * (i === 0 ? 0.22 : 0.1), 0);
-    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, LEVELS[race.level].top, false, show.meshes?.[seat]);
+    drawKart(r3, race.karts[seat], show.poses[seat], show.clock, r3.reducedMotion, LEVELS[race.level].top, false, meshes?.(r3, seat));
     r3.pop();
   });
   r3.pop();
@@ -64,6 +66,8 @@ export function stepPodium(show: Show, race: Race, track: Track, s: number, dt: 
     pose.landed = 0;
     pose.life.throttle = pose.life.brake = pose.life.refill = 0;
     pose.life.impact = Infinity;
+    pose.life.drumRate = pose.life.weightTravel = 0;
+    pose.life.armRecovery = 1;
     kart.vs = kart.slide = kart.charge = 0;
   }
   if (roll(show.dice) < 0.7) {

@@ -116,6 +116,7 @@ export interface GameOption {
   label: string;
   choices: { value: string; label: string; energy?: Energy; says?: string; ages?: readonly Age[] }[]; // energy: when this choice changes that of the game; says: one sentence shown under the row while it is chosen; ages: a look made for them, chosen already for a visit at that age. Never on a level
   default: string;
+  remember?: true;                // remember this preference on the device between visits
   when?: { option: string; value: string }; // shown only while another option has this value
   rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
   beyond?: true;                   // a ladder that goes on past its last declared choice with positive integer values
@@ -259,7 +260,7 @@ export interface GameModule {
   startChoice?: {
     option: string;
     /** `tick`: the mark of the chosen one. The page gives it: a game never imports the icons of the shell. */
-    Panel: ComponentType<{ option: GameOption; value: string; onChange(value: string): void; tick: ComponentChildren }>;
+    Panel: ComponentType<{ option: GameOption; options: Readonly<Record<string, string>>; value: string; onChange(value: string): void; tick: ComponentChildren }>;
   };
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */

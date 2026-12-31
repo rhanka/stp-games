@@ -174,6 +174,9 @@ export function parseTarGzip(archive, site) {
   return [...files.values()];
 }
 
+/** The one hidden path a release may carry: the Digital Asset Links file of the Android apps, a regular file at the root. */
+const ASSET_LINKS = '.well-known/assetlinks.json';
+
 function validateEntryPath(name, isDir) {
   if (!name || name.includes('\0')) fail('tar: empty path');
   if (name.startsWith('/') || /^[A-Za-z]:/.test(name)) fail(`tar: absolute path refused (${name})`);
@@ -182,10 +185,13 @@ function validateEntryPath(name, isDir) {
   if (!clean) fail('tar: empty path');
   // Same characters as the nginx rule in spa.conf: every published file must be servable.
   if (!/^[A-Za-z0-9._~@\/-]+$/.test(clean)) fail(`tar: bad segment (${name})`);
+  // The exact regular file .well-known/assetlinks.json is the one exception to the hidden-segment
+  // check. Its folder, its neighbours, the same name in another folder or another case stay refused.
+  const assetLinks = !isDir && clean === ASSET_LINKS;
   for (const seg of clean.split('/')) {
     if (seg === '' || seg === '..') fail(`tar: path outside the folder (${name})`);
     if (seg === '.') fail(`tar: dot segment refused (${name})`);
-    if (seg.startsWith('.')) fail(`tar: hidden file refused (${name})`);
+    if (seg.startsWith('.') && !assetLinks) fail(`tar: hidden file refused (${name})`);
     if (seg.includes(':') || /[\x00-\x1f\x7f]/.test(seg)) fail(`tar: bad segment (${name})`);
   }
   if (!isDir && name.endsWith('/')) fail(`tar: file with trailing slash (${name})`);

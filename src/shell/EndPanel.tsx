@@ -8,6 +8,7 @@ import { RatingInvitation } from './ratings/RatingInvitation';
 import { resultPlace, results } from './results/store';
 import type { RoundRules } from './roundPolicy';
 import { catalogueHref } from './router';
+import { solo } from './solo';
 import { texts } from './roundTexts';
 import { useSettle } from './settle';
 import { texts as startTexts } from './startTexts';
@@ -68,7 +69,8 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, o
         )}
         <RatingInvitation meta={meta} />
         <div class="end-dock">
-          <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>
+          {/* In an app of one game, home would be the catalogue: there is none. */}
+          {!solo.peek() && <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>}
           <button type="button" class="g-round g-main" onClick={session.stop}><Icon name="options" /><span class="visually-hidden">{texts.settings}</span></button>
           <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} onClick={lower ? onEasier : session.restart}>
             <Icon name="again" /><span>{lower ? (rank?.rungs ? texts.replayRung : texts.replayEasier)(lower.label) : texts.replay}</span>

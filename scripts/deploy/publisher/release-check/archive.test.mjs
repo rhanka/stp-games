@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { parseTarGzip } from './archive.mjs';
+import { parseManifest, parseTarGzip } from './archive.mjs';
 
 const limits = { maxArchiveBytes: 10 * 1024 ** 2, maxTotalBytes: 1024, maxFiles: 3 };
 const header = (path, size, type = '0') => {
@@ -57,4 +57,31 @@ test('missing end blocks are refused', () => {
 test('truncated file data is refused', () => {
   const partial = Buffer.concat([header('index.html', 600), Buffer.from('short')]);
   assert.throws(() => parseTarGzip(gzipSync(partial), limits), /truncated file data/);
+});
+
+test('the Digital Asset Links file is the one hidden path allowed through', () => {
+  const files = parseTarGzip(bundle(file('index.html', 'hi'), file('.well-known/assetlinks.json', '[]')), limits);
+  assert.deepEqual(files.map((f) => f.path), ['index.html', '.well-known/assetlinks.json']);
+  const withPrefix = parseTarGzip(bundle(file('index.html', 'hi'), file('./.well-known/assetlinks.json', '[]')), limits);
+  assert.deepEqual(withPrefix.map((f) => f.path), ['index.html', '.well-known/assetlinks.json']);
+});
+
+test('the neighbours of the Digital Asset Links file stay refused', () => {
+  const dir = (path) => header(path, 0, '5');
+  const refused = (...entries) =>
+    assert.throws(() => parseTarGzip(bundle(file('index.html', 'hi'), ...entries), limits), /hidden file refused/);
+  refused(file('.well-known/x', 'x'));
+  refused(file('.well-known/assetlinks.json/x', 'x'));
+  refused(file('a/.well-known/assetlinks.json', 'x'));
+  refused(file('.WELL-KNOWN/assetlinks.json', 'x'));
+  refused(dir('.well-known/')); // the folder itself is not excepted
+  refused(dir('.well-known/assetlinks.json')); // nor the same name as a directory
+});
+
+test('the manifest allows the Digital Asset Links file and refuses its neighbours', () => {
+  const entry = (path) => ({ path, size: 1, sha256: 'a'.repeat(64), cache: 'no-cache' });
+  const manifest = (files) => ({ version: '1.0.0', commit: 'abc123', files });
+  assert.doesNotThrow(() => parseManifest(manifest([entry('index.html'), entry('.well-known/assetlinks.json')])));
+  assert.throws(() => parseManifest(manifest([entry('index.html'), entry('.well-known/x')])), /hidden file refused/);
+  assert.throws(() => parseManifest(manifest([entry('index.html'), entry('a/.well-known/assetlinks.json')])), /hidden file refused/);
 });
