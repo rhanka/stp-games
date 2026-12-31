@@ -391,8 +391,9 @@ export const kartModels = {
     const medium = center && fast(r);
     if (catalogueReady()) {
       const tier = medium ? 1 : 0;
-      want(names[id], tier);
-      want(riderOf[pilot], tier);
+      for (const name of [names[id], riderOf[pilot]]) {
+        if (medium || !models.get(name)?.tiers.best(1, true)) want(name, tier);
+      }
     }
     return (medium ? inGarage(id, pilot, 1) : undefined) ?? inGarage(id, pilot, 0) ?? inGarage(id, pilot, 1);
   },

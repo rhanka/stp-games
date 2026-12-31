@@ -80,6 +80,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const [settled, settle] = useState(indexOfDraft);
   const index = Math.min(settled, listing.length - 1);
   const position = useRef(index);
+  const wake = useRef<() => void>(() => {});
   const title = useRef<HTMLHeadingElement>(null);
   const show = useRef<Show | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -117,7 +118,8 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     show.current = null;
     busy.current = false;
     hold(false);
-    if (step === 'driver') setStep('vehicle');
+    if (step === 'race' && entry === 'race') onClose();
+    else if (step === 'driver') setStep('vehicle');
     else if (step === 'race') setStep(young ? 'vehicle' : 'driver');
     else if (step === 'vehicle' && entry === 'summary') setStep('summary');
     else onClose();
@@ -145,9 +147,10 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     setOffset(next);
     title.current?.focus({ preventScroll: true });
   }, [step]);
+  const spokenName = step === 'summary' ? `${texts.karts[kart]}. ${texts.pilots[pilot]}. ${texts.circuits[circuit]}` : current;
   useEffect(() => {
-    if (young && said) pronounce(step === 'summary' ? `${texts.karts[kart]}. ${texts.pilots[pilot]}. ${texts.circuits[circuit]}` : current);
-  }, [step, current, said]);
+    if (young && said) pronounce(spokenName);
+  }, [step, spokenName, said]);
 
   async function confirm() {
     if (busy.current) return;
@@ -196,7 +199,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       </div>;
     })}
   </div>;
-  const stage = <SelectionStage pairs={pairs} index={summary ? 0 : Math.min(index, pairs.length - 1)} position={position} show={show} />;
+  const stage = <SelectionStage pairs={pairs} index={summary ? 0 : Math.min(index, pairs.length - 1)} position={position} show={show} wake={wake} />;
   const details = (
     <div class="kart-selection-info">
       <h2>{summary ? `${texts.karts[kart]} · ${texts.pilots[pilot]}` : current}</h2>
@@ -211,17 +214,27 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     <header class="kart-selection-head">
       <button type="button" class="kart-back" onClick={leave} aria-label={words.back}>←</button>
       <h1 tabIndex={-1} ref={title}>{words[step]}</h1>
-      {young && <button type="button" class="kart-back" aria-label={words.listen} onClick={() => { setSaid(true); pronounce(summary ? texts.karts[kart] + '. ' + texts.pilots[pilot] + '. ' + texts.circuits[circuit] : current); }}>♪</button>}
+      {young && <button type="button" class="kart-back" aria-label={words.listen} onClick={() => { if (said) pronounce(spokenName); else setSaid(true); }}>♪</button>}
     </header>
     <div class="kart-selection-stage">
-      {summary ? <div class="kart-summary-stage" aria-hidden="true">{stage}</div> : <div inert={holding && !race}>
+      {summary ? <div class="kart-summary-stage" aria-hidden="true">{stage}</div> : <div inert={holding}>
         <Carousel label={words[step]} listKey={step} index={indexOfDraft()} loop dots labels={fr ? undefined : english}
           items={listing.map((id, i) => ({ id, label: labels[i], content: null }))}
           background={race ? mapStage : stage} details={details}
-          onSettle={i => { settle(i); setSaid(true); }}
+          onSettle={i => {
+            if (i === index) return;
+            settle(i);
+            setSaid(true);
+            if (race && busy.current) {
+              attempt.current++;
+              busy.current = false;
+              hold(false);
+            }
+          }}
           onPosition={at => {
             position.current = at;
             if (race) setOffset(at);
+            else wake.current?.();
           }} />
       </div>}
     </div>

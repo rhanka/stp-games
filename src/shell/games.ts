@@ -63,6 +63,6 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   // Asked for ahead, and never waited for here: the game says it when the player comes to it first.
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
-  const selection = module.selection && { ...module.selection, ready: selectionReady(insist(code.selections[pathOf(meta.id, 'selection.ts')])) };
+  const selection = module.selection && { ...module.selection, ready: await selectionReady(insist(code.selections[pathOf(meta.id, 'selection.ts')])) };
   return withParts({ ...module, later, selection, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }

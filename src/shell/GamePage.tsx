@@ -120,7 +120,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     start();
   };
   const play = fresh ? startAgain : resume;
-  const launch = () => selection && !round ? openSelection(['vehicle']) : play();
+  const opensChooser = selection && !round;
+  const launch = () => opensChooser ? openSelection(['vehicle']) : play();
   const { actions, close, start: startSelection } = bindSelection(module.selection, session, form.choose, openSelection);
   const [asksErase, setAsksErase] = useState(false);
 
@@ -314,7 +315,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {parts}
               {!selection && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
               {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} onFreed={toRound} />}
-              {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
+              {!opensChooser && part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
               <TimeLeft meta={played} />
             </>
@@ -357,7 +358,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               <span class="visually-hidden">{fresh ? texts.resume : texts.fromStart}</span>
             </button>
           )}
-          <button type="submit" class="g-play" disabled={fresh ? !isReady : !canResume}>
+          <button type="submit" class="g-play" disabled={!opensChooser && (fresh ? !isReady : !canResume)}>
             {Showcase && round && !fresh ? resumeIcon : <Icon name="play" />}
             {Showcase ? <span class="visually-hidden">{submit}</span> : submit}
           </button>

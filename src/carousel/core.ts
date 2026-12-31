@@ -118,7 +118,7 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     const next = pad?.buttons[14]?.pressed || axis < -0.65 ? -1 : pad?.buttons[15]?.pressed || axis > 0.65 ? 1 : 0;
     if (next && next !== padDirection && track === track.ownerDocument.activeElement) advance(direction * next);
     padDirection = next;
-    padFrame = pad ? view.requestAnimationFrame(readPad) : 0;
+    padFrame = pad && !destroyed ? view.requestAnimationFrame(readPad) : 0;
   }
 
   function connectPad() {

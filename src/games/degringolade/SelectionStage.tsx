@@ -54,17 +54,19 @@ function Silhouette({ kart }: { kart: KartId }) {
   </svg>;
 }
 
-export function SelectionStage({ pairs, index, position, show }: {
+export function SelectionStage({ pairs, index, position, show, wake }: {
   pairs: readonly Pair[];
   index: number;
   position: RefObject<number>;
   show: RefObject<Show | null>;
+  wake: RefObject<() => void>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const items = useRef(pairs);
   items.current = pairs;
   const [flat, setFlat] = useState(false);
-  const wake = useRef<() => void>(() => {});
+  const settled = useRef(index);
+  settled.current = index;
 
   useLayoutEffect(() => {
     if (flat) return;
@@ -112,7 +114,7 @@ export function SelectionStage({ pairs, index, position, show }: {
           const age = selected ? Math.max(0, (now - selected.at) / 1000) : 0;
           const greeting = selected?.kind === 'driver';
           const nod = greeting ? Math.sin(Math.min(age / 0.46, 1) * Math.PI) * 0.3 : Math.sin(now / 1100) * 0.028;
-          const imported = KART_MODELS.peek()?.preview(r, kart, pilot, slot === center);
+          const imported = KART_MODELS.peek()?.preview(r, kart, pilot, slot === center && i === settled.current && Math.abs(delta) < 0.035);
           const pose: Motion = { calm, action: selected && !greeting ? 'podium' : 'rest', age,
             clock: now / 1000, stage: 0, charge: 0, steer: 0, speed: 0, greeting: calm ? 0 : nod };
           r.push();
@@ -160,8 +162,8 @@ export function SelectionStage({ pairs, index, position, show }: {
       wake.current = () => {};
       renderer.dispose();
     };
-  }, [flat, position, show]);
+  }, [flat, position, show, wake]);
 
-  useLayoutEffect(() => wake.current(), [index, pairs]);
+  useLayoutEffect(() => wake.current?.(), [index, pairs]);
   return flat ? <Silhouette kart={pairs[index].kart} /> : <canvas ref={canvas} class="kart-turntable" />;
 }

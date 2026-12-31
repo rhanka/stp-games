@@ -6,10 +6,8 @@ import type { StartPlan } from './startPlan';
 
 export type SelectionTarget = readonly [entry: string, options?: RoundOptions];
 
-export function selectionReady(loading: Promise<GameSelection>) {
-  const ready = signal<GameSelection>();
-  void loading.then(value => { ready.value = value; }, () => {});
-  return ready;
+export async function selectionReady(loading: Promise<GameSelection>) {
+  return signal(await loading.catch((): GameSelection | undefined => undefined));
 }
 
 /** Hands a game its own choices and the live round controls. An action waiting on a download
