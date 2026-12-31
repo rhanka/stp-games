@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { expect, it, vi } from 'vitest';
 import { createRecordingRenderer, darkTestTheme, testTheme } from '../../core/testing';
 import { bake } from '../../gl3d/bake';
 import { Pen } from '../../gl3d/loft';
@@ -8,6 +9,7 @@ import { Scene } from '../../gl3d/scene';
 import type { StageCamera } from '../../gl3d/stage';
 import type { MutableVec3 } from '../../gl3d/types';
 import { PETIT_PORT, PLAISANCE, VESSELS } from './boat-looks';
+import { boatMesh } from './boat-meshes';
 import { vesselModel } from './boats';
 import { fleet, neighbours } from './fleet';
 import { REFERENCE_LEVELS } from './reference-levels';
@@ -115,7 +117,7 @@ it('measures fourteen moving boats before the eleven are built', () => {
 });
 
 it('chooses distinct hulls for starting neighbours throughout the path and daily boards', () => {
-  const short = VESSELS.slice(1,7), long = VESSELS.slice(7);
+  const short = VESSELS.slice(1,6), long = VESSELS.slice(6);
   for (const level of [...LEVELS, ...DAYS]) {
     const h = harbour(readBoard(level.split('|')[0]));
     const types = fleet(h);
@@ -327,4 +329,75 @@ it.each([PLAISANCE, PETIT_PORT])('keeps $name fittings inside their berths and a
     }
   }
   expect(Object.fromEntries(collisions)).toEqual({});
+});
+
+it('keeps the shipped fleets in their berths and within budget on the 14-boat studio board', async () => {
+  const h = harbour(readBoard('.kggbi./hkmmbi./hllebjj/.aae..d/.c.e..d/.cnn..d/.cfff..'));
+  const kinds = fleet(h);
+  expect(kinds).toHaveLength(14);
+  expect(new Set(kinds)).toEqual(new Set(VESSELS));
+  const fetchAsset = vi.fn(async (path: string) => new Response(await readFile(new URL('../../../public/' + path, import.meta.url))));
+  vi.stubGlobal('location', { href: 'https://example.test/' });
+  const network = { onLine: true };
+  vi.stubGlobal('navigator', network);
+  vi.stubGlobal('fetch', fetchAsset);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 512, height: 512 }));
+  try {
+    for (const style of [PETIT_PORT, PLAISANCE]) {
+      const view = harbourView(h, style);
+      const eye = solidEye(upright, h.board.width, h.board.height, view);
+      const shown = { from: h.start, to: h.start, t: 1, dir: 1 as const, chosen: -1, lost: false, joy: -1, time: 1 };
+      const scene = new Scene({ view: upright, theme: testTheme, reducedMotion: false, level: 'high' });
+      const firstDraw = () => view.draw3d(scene, shown, look => scene.begin(eye.camera!, look));
+      firstDraw();
+      expect(scene.batches.some(({ model }) => model?.atlas)).toBe(false);
+      const fallback = scene.batches.filter(({ shape, fixed }) => shape === 'still' && !fixed);
+      await vi.waitFor(() => expect(kinds.every(kind => boatMesh(style, kind))).toBe(true));
+      network.onLine = false;
+      firstDraw();
+      expect(scene.batches.some(({ model }) => model?.atlas)).toBe(true);
+      expect(scene.dropped).toEqual(expect.arrayContaining(fallback));
+      expect(fallback.length).toBeGreaterThan(0);
+      network.onLine = true;
+      const atlas = boatMesh(style, 'hero')!.day.atlas;
+      const positions = poses(h, shown, true);
+      const outlines = kinds.map((kind, i) => {
+        const { day, sides } = boatMesh(style, kind)!;
+        expect(day.atlas).toBe(atlas);
+        for (const side of sides) expect(side.length).toBeGreaterThan(2);
+        const vertices = Array.from({ length: day.vertices.length / MODEL_FLOATS }, (_, i) =>
+          [...day.vertices.subarray(i * MODEL_FLOATS, i * MODEL_FLOATS + 3)]);
+        const faces = Array.from({ length: day.indices.length / 3 }, (_, i) =>
+          [...day.indices.subarray(i * 3, i * 3 + 3)]);
+        const { roll, pitch } = swell(style, i, 1);
+        const berth = h.boats[i].length / 2;
+        for (const [x, y, z] of vertices) {
+          expect(Math.abs(x) + Math.abs(y * pitch)).toBeLessThan(berth);
+          expect(Math.abs(z) + Math.abs((y + x * pitch) * roll)).toBeLessThan(0.5);
+        }
+        return silhouette(eye.camera!, positions[i], h.board.width, h.board.height, vertices, faces);
+      });
+      for (const other of outlines.slice(1)) for (const [row, red] of outlines[0]) {
+        const obstacle = other.get(row);
+        if (obstacle) expect(Math.min(red.right, obstacle.right)).toBeLessThanOrEqual(Math.max(red.left, obstacle.left));
+      }
+      for (const [theme, light] of [[testTheme, 'day'], [darkTestTheme, 'night']] as const) {
+        for (const [level, cap] of [['high', 35_000], ['medium', 20_000], ['low', 15_000], ['plain', 15_000]] as const) {
+          const scene = new Scene({ view: upright, theme, reducedMotion: false, level });
+          const begin = (look: Parameters<Scene['begin']>[1]) => scene.begin(eye.camera!, look);
+          view.draw3d(scene, shown, begin);
+          const boat = h.boats[1];
+          const pull = { cell: boat.cells[+h.start[1]], offset: 0.35 };
+          view.draw3d(scene, { ...shown, time: 1.08, pull, chosen: 1 }, begin);
+          const { drawCalls, triangles } = sceneStats(scene);
+          console.log(`${style.id} 14 boats ${light}/${level}: ${triangles} triangles, ${drawCalls} calls`);
+          expect(triangles).toBeLessThanOrEqual(cap);
+          expect(drawCalls).toBeLessThanOrEqual(25);
+        }
+      }
+    }
+    expect(fetchAsset.mock.calls.filter(([path]) => path.endsWith('/atlas.png'))).toHaveLength(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

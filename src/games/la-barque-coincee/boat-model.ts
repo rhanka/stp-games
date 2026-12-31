@@ -24,6 +24,7 @@ export const cloth: Finish = [sail, 'cloth'];
 export const dark: Finish = [rubber, 'satin'];
 
 const sides = [-1, 1];
+const selectionColor = hex(0xffcf49);
 const point = (x: number, y: number, z: number): Vec3 => [x, y, z];
 const round = lathe([[0, -0.5], [0.5, -0.5], [0.5, 0.5], [0, 0.5]], 6);
 
@@ -50,9 +51,11 @@ export class BoatModel {
   private draws: Draw3[] = [];
   private plans: ((poly: Plan) => void)[] = [];
   private readonly selection: Mesh;
+  readonly key: string;
   readonly paint: Finish;
 
   constructor(readonly kind: Vessel, readonly stations: readonly Station[], readonly look: BoatLook, rail: Finish = ivory) {
+    this.key = `vessel-${look.id}-${kind}`;
     this.paint = [hex(look.hull[kind]), look.finish];
     rail = kind === 'hero' ? this.paint : this.finish(rail);
     const halo = new Pen<'surface'>();
@@ -263,16 +266,18 @@ export class BoatModel {
     r.material('satin');
     r.glow(0.52);
     r.scale(this.look.proportions.length, 1, this.look.proportions.beam);
-    r.mesh(this.selection,0,0,0,hex(0xffcf49));
+    r.mesh(this.selection,0,0,0,selectionColor);
     r.pop();
   }
 
-  draw3d(r: Renderer3D) {
+  private readonly drawHull = (m: Renderer3D) => {
     const { length, sheer, beam } = this.look.proportions;
-    r.still(`vessel-${this.look.id}-${this.kind}`, bake, m => {
-      m.scale(length, sheer, beam);
-      for (const draw of this.draws) draw(m);
-    });
+    m.scale(length, sheer, beam);
+    for (const draw of this.draws) draw(m);
+  };
+
+  draw3d(r: Renderer3D) {
+    r.still(this.key, bake, this.drawHull);
   }
 
   draw2d(r: Renderer, x: number, y: number, k: number, vertical: boolean, selected = false) {

@@ -6,7 +6,7 @@ import { BEYOND, ease, hash } from '../../tiles/numbers';
 import { PLAISANCE, type BoatLook } from './boat-looks';
 import type { BoatModel } from './boat-model';
 import type { Harbour } from './rules';
-import { basin, boatWater, type WaterLine } from './water';
+import { basin, type waterForBoats, type WaterLine } from './water';
 import type { Wake } from './wake';
 
 export const C = {
@@ -16,26 +16,36 @@ export const C = {
   stone: [hex(0xb7aba0), hex(0xd5c8af)],
 };
 export const rim = 0.32;
-export function poses(h: Harbour, s: Shown, still: boolean) {
+export interface Pose {
+  x: number;
+  y: number;
+  length: number;
+  vertical: boolean;
+  ring: number;
+  selected: boolean;
+}
+
+export function poses(h: Harbour, s: Shown, still: boolean, result: Pose[] = []) {
   const held = h.at(s.to, s.pull?.cell ?? s.chosen);
   const bump = s.bump && !still ? Math.max(0, 1 - (s.time - s.bump.time) / 0.45) : 0;
   // A fast release may have carried the entire hull past the picked square.
   let bumped = bump && s.bump ? h.at(s.to, s.bump.cell) : -1;
   if (bumped < 0 && bump && s.bump) bumped = h.at(s.from, s.bump.cell);
-  return h.boats.map(({ length, vertical, lane }, i) => {
+  for (let i = 0; i < h.boats.length; i++) {
+    const { length, vertical, lane } = h.boats[i];
     const hero = i === 0;
     const sail = hero && s.joy >= 0 ? 3.4 * ease(still ? 1 : Math.min(1, s.joy * 1.35)) : 0;
     const delta = +s.to[i] - +s.from[i];
     const pull = held === i && s.pull ? s.pull.offset : 0;
     const at = +s.to[i] + length / 2 + pull + sail - (still ? 0 : delta * (1 - s.t) ** 2);
-    const ring = bumped === i ? bump : 0;
-    return {
-      x: vertical ? lane + 0.5 : at, y: vertical ? at : lane + 0.5,
-      length, vertical, ring, selected: i === held && s.joy < 0,
-    };
-  });
+    const pose = result[i] ??= { x: 0, y: 0, length, vertical, ring: 0, selected: false };
+    pose.x = vertical ? lane + 0.5 : at;
+    pose.y = vertical ? at : lane + 0.5;
+    pose.ring = bumped === i ? bump : 0;
+    pose.selected = i === held && s.joy < 0;
+  }
+  return result;
 }
-export type Pose = ReturnType<typeof poses>[number];
 
 export function buoy(r: Renderer, x: number, y: number, size: number, won: boolean) {
   r.circle(x, y, size * 0.88, C.ink);
@@ -64,16 +74,16 @@ export function sea(r: Renderer, _s: Shown, rooms: readonly Room[] | null, style
 }
 
 export function flat(r: Renderer, s: Shown, { x,y,size:k }: Grid, h: Harbour, models: readonly BoatModel[],
-  style: BoatLook, positions: readonly Pose[], wakes: readonly Wake[], waterTime: number) {
+  style: BoatLook, boatWater: ReturnType<typeof waterForBoats>, positions: readonly Pose[], wakes: readonly Wake[], waterTime: number) {
   const { width:w, height:d, tiles } = h.board;
   const gate = h.boats[0].lane;
   const slab = (a:number,b:number,c:number,e:number,color:Color) =>
     r.rect(x+a*k,y+b*k,c*k,e*k,color,{radius:k*0.04});
   slab(0,0,w,d,hex(style.basin[+r.theme.dark]));
-  const line: WaterLine = (a,b,c,d,width,color) => r.line(x+a*k,y+b*k,x+c*k,y+d*k,width*k,color);
+  const line: WaterLine = (a,b,c,d,width,color,alpha) => r.line(x+a*k,y+b*k,x+c*k,y+d*k,width*k,withAlpha(color,alpha));
   const animated = !r.reducedMotion;
   basin(line,h,style,r.theme.dark,waterTime,animated,true);
-  boatWater(line,h,models,positions,wakes,s.time,animated ? waterTime : undefined,animated,true);
+  boatWater(line,positions,wakes,s.time,animated ? waterTime : undefined,animated,true);
   const stones = style.stone.map(hex), coping = hex(style.coping);
   for (let i=0;i<w;i++) for (const b of [-rim,d]) {
     slab(i,b,0.98,rim,stones[i%2]);

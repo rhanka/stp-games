@@ -1,7 +1,7 @@
 import { VESSELS, type Vessel } from './boat-looks';
 import type { Harbour } from './rules';
 
-const short = VESSELS.slice(1, 7), long = VESSELS.slice(7);
+const short = VESSELS.slice(1, 6), long = VESSELS.slice(6);
 
 /** Same lane, or hull cells with a shared edge at the start of the puzzle. */
 export function neighbours(h: Harbour, i: number, j: number): boolean {

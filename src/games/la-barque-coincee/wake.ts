@@ -13,40 +13,47 @@ export interface Wake {
 /** One level view owns its trails. A new position from undo or restart clears them. */
 export function wakeTracker() {
   const trails: Wake[] = [];
-  let previous: number[] = [];
+  const previous: number[] = [];
+  const spare = Array.from({ length: 16 }, (): Wake => ({ boat: 0, from: 0, to: 0, end: 0 }));
 
   return {
     trails,
     reset() {
-      trails.length = 0;
-      previous = [];
+      while (trails.length) spare.push(trails.pop()!);
+      previous.length = 0;
     },
     expire(time: number) {
-      while (trails.length && time - trails[0].end >= WAKE_SECONDS) trails.shift();
+      while (trails.length && time - trails[0].end >= WAKE_SECONDS) spare.push(trails.shift()!);
     },
     sample(poses: readonly Pose[], time: number) {
-      poses.forEach((pose, i) => {
+      for (let i = 0; i < poses.length; i++) {
+        const pose = poses[i];
         const at = pose.vertical ? pose.y : pose.x;
         const before = previous[i] ?? at;
         // Keep sub-pixel steps until there is enough distance to leave a mark.
         if (Math.abs(at - before) < 0.008) {
           previous[i] ??= at;
-          return;
+          continue;
         }
         previous[i] = at;
-        const lastIndex = trails.findLastIndex(trail => trail.boat === i);
+        let lastIndex = trails.length - 1;
+        while (lastIndex >= 0 && trails[lastIndex].boat !== i) lastIndex--;
         const last = trails[lastIndex];
         if (last && time - last.end < 0.12 &&
             Math.sign(last.to - last.from) === Math.sign(at - before)) {
           last.to = at;
           last.end = time;
-          trails.splice(lastIndex, 1);
-          trails.push(last);
+          trails.copyWithin(lastIndex, lastIndex + 1);
+          trails[trails.length - 1] = last;
         } else {
-          if (trails.length === 16) trails.shift();
-          trails.push({ boat: i, from: before, to: at, end: time });
+          const trail = (spare.pop() ?? trails.shift())!;
+          trail.boat = i;
+          trail.from = before;
+          trail.to = at;
+          trail.end = time;
+          trails.push(trail);
         }
-      });
+      }
     },
   };
 }
