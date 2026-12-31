@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centre, LENGTH, LIPS, snow, STRIP, treesAt } from './course';
+import { centre, ground, LENGTH, LIPS, snow, STRIP, treesAt } from './course';
 import { DT, REST, speedOf, start, step, type Craft, type Input, type Ride } from './rules';
 
 function drive(craft: Craft, skill: number) {
@@ -33,6 +33,7 @@ describe('a fixed-step descent', () => {
     expect(good.jumps).toHaveLength(2);
     good.jumps.forEach((s, i) => expect(s).toBeCloseTo(LIPS[i], 0));
     expect(good).toEqual(drive(craft, 2));
+    expect(step(good.r, REST)).toBe(good.r);
   });
 
   it('keeps a shallow carve while a hard turn breaks grip and slows down', () => {
@@ -65,6 +66,10 @@ describe('a fixed-step descent', () => {
     expect(r.air).toBe(true);
     for (let i = 0; i < 100 && r.air; i++) frames(1);
     expect(r.event).toBe('land');
+    const hard = step({ ...start('board'), air: true, y: ground(0, 0) + 0.02, vy: -14 }, REST);
+    expect(hard.event).toBe('fall');
+    const absorbed = step({ ...start('board'), air: true, y: ground(0, 0) + 0.02, vy: -11, crouch: 1 }, { ...REST, crouch: true });
+    expect(absorbed.event).toBe('land');
     const tree = treesAt(Math.floor(800 / STRIP))[0];
     r = { ...start('skis'), x: tree.x, s: tree.s - 0.3 };
     frames(1);
