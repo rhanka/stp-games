@@ -39,18 +39,25 @@ const acts = (game: GameInstance, mirror: World) => ({
   },
 });
 
+/** Shortest side-step route on a meadow row; avoids springs unless the destination itself is allowed to be one. */
+function meadowRoute(row: Meadow, from: number, column: number, allowSpring = false): Direction[] | undefined {
+  const ways = new Map<number, Direction[]>([[from, []]]);
+  for (const [x, way] of ways) {
+    if (x === column) return way;
+    for (const side of ['left', 'right'] as const) {
+      const to = hopTarget(row, x, side);
+      if (to === null || ways.has(to)) continue;
+      if (to === row.spring && !(allowSpring && to === column)) continue;
+      ways.set(to, [...way, side]);
+    }
+  }
+  return ways.get(column);
+}
+
 /** Steps across a meadow row to `column`, staying off springs. */
 function walkTo(game: GameInstance, mirror: World, column: number): void {
   const { act, wait } = acts(game, mirror);
-  const row = mirror.rows[mirror.hog.row] as Meadow;
-  const ways = new Map<number, Direction[]>([[mirror.hog.x, []]]);
-  for (const [x, way] of ways) {
-    for (const side of ['left', 'right'] as const) {
-      const to = hopTarget(row, x, side);
-      if (to !== null && to !== row.spring && !ways.has(to)) ways.set(to, [...way, side]);
-    }
-  }
-  const route = ways.get(column);
+  const route = meadowRoute(mirror.rows[mirror.hog.row] as Meadow, mirror.hog.x, column);
   expect(route, `no meadow route from ${mirror.hog.x} to ${column} on row ${mirror.hog.row}`).toBeDefined();
   for (const side of route!) {
     act(side);
@@ -166,10 +173,122 @@ describe('Niveau 1 scripted playthrough', () => {
       }
       expect(trapsMet).toBeGreaterThanOrEqual(2);
       expect(chaptersSeen).toBeGreaterThanOrEqual(2);
-      expect(aheadSeen).toBeGreaterThan(0);
+      expect(aheadSeen).toBeGreaterThan(SEEDS / 2);
     },
     60_000,
   );
+
+  it('reaches a level finish while taking natural springs and kites on the way, with no hand-placed rows', () => {
+    // At row 24, every real world is still introducing its 3+ traps (DEBUTS[2]=22 -> isLearning blocks springs) and 24 - FLIGHT.rows < KITES.first.
+    // On a longer goal (48) with the unmodified Jardin course, both natural springs and natural kites appear on the way to the finish.
+    const CUSTOM_GOAL = 48;
+    let springsTaken = 0;
+    let springFinishes = 0;
+    let kitesTaken = 0;
+    for (const pace of ['calme', 'vif'] as const) {
+      for (let seed = 1; seed <= 30; seed++) {
+        const world = createWorld(createRandom(seed), pace, worldOf('jardin').course, 'balade', CUSTOM_GOAL);
+        const step = (seconds: number) => run(world, seconds);
+
+        for (let guard = 0; world.hog.row < CUSTOM_GOAL; guard++) {
+          expect(guard, `jardin ${pace} seed ${seed}: stuck before goal ${CUSTOM_GOAL}`).toBeLessThan(160);
+          while (world.hog.hop || world.flight) step(STEP);
+          if (world.hog.row >= CUSTOM_GOAL) break;
+          const from = world.hog.row;
+          expect(world.rows[from].kind, `jardin ${pace} seed ${seed} row ${from}`).toBe('meadow');
+          const before = { ...(world.rows[from] as Meadow), trail: world.hog.x };
+
+          // Take a natural kite on the current meadow whenever reachable.
+          const toKite = before.gift?.kind === 'kite' ? meadowRoute(before, world.hog.x, before.gift.column) : undefined;
+          if (toKite && toKite.length > 0) {
+            for (const side of toKite.slice(0, -1)) {
+              requestHop(world, side);
+              step(PLAN_STEP);
+            }
+            const beforeFlights = world.tally.flights;
+            requestHop(world, toKite[toKite.length - 1]);
+            for (let t = 0; t < 1200 && (world.hog.hop || world.flight); t++) step(STEP);
+            expect(world.tally.flights, `jardin ${pace} seed ${seed} row ${from}`).toBeGreaterThan(beforeFlights);
+            expect(world.hog.row).toBeLessThanOrEqual(CUSTOM_GOAL);
+            continue;
+          }
+
+          // Take a natural spring on the current meadow whenever reachable.
+          const toSpring = before.spring >= 0 ? meadowRoute(before, world.hog.x, before.spring, true) : undefined;
+          if (toSpring && toSpring.length > 0) {
+            for (const side of toSpring.slice(0, -1)) {
+              requestHop(world, side);
+              step(PLAN_STEP);
+            }
+            const beforeSprings = world.tally.springs;
+            requestHop(world, toSpring[toSpring.length - 1]);
+            for (let t = 0; t < 1200 && (world.hog.hop || world.flight); t++) step(STEP);
+            expect(world.tally.springs, `jardin ${pace} seed ${seed} row ${from}`).toBeGreaterThan(beforeSprings);
+            expect(world.hog.row).toBeLessThanOrEqual(CUSTOM_GOAL);
+            if (world.hog.row === CUSTOM_GOAL) springFinishes++;
+            continue;
+          }
+
+          const end = world.rows.findIndex((row, i) => i > from && row.kind === 'meadow');
+          const lanes = world.rows.slice(from + 1, end) as Lane[];
+          const after = world.rows[end] as Meadow;
+          if (lanes.length === 0) {
+            // If the next meadow has a natural kite or spring directly reachable by hopping up, take it.
+            const target = after.gift?.kind === 'kite' && !before.blocks[after.gift.column]
+              ? after.gift.column
+              : after.spring >= 0 && !before.blocks[after.spring] ? after.spring : -1;
+            const direct = target >= 0 ? meadowRoute(before, world.hog.x, target) : undefined;
+            if (direct) {
+              for (const side of direct) {
+                requestHop(world, side);
+                step(PLAN_STEP);
+              }
+              const springsBefore = world.tally.springs;
+              requestHop(world, 'up');
+              for (let t = 0; t < 1200 && (world.hog.hop || world.flight); t++) step(STEP);
+              expect(world.hog.row).toBeLessThanOrEqual(CUSTOM_GOAL);
+              if (world.hog.row === CUSTOM_GOAL && world.tally.springs > springsBefore) springFinishes++;
+              continue;
+            }
+            const free = openColumns(before).filter((column) => !after.blocks[column] && column !== after.spring);
+            const route = meadowRoute(before, world.hog.x, free.find((column) => entryColumns(after).includes(column)) ?? free[0])!;
+            for (const side of route) {
+              requestHop(world, side);
+              step(PLAN_STEP);
+            }
+            requestHop(world, 'up');
+            for (let t = 0; t < 1200 && (world.hog.hop || world.flight); t++) step(STEP);
+          } else {
+            const plan = findCrossing(before, lanes, after)!;
+            const route = meadowRoute(before, world.hog.x, plan.column)!;
+            for (const side of route) {
+              requestHop(world, side);
+              step(PLAN_STEP);
+            }
+            step(untilStart(plan, lanes, world));
+            const springsBefore = world.tally.springs;
+            for (const move of plan.moves) {
+              if (move !== 'stay') requestHop(world, move);
+              step(PLAN_STEP);
+            }
+            for (let t = 0; t < 1200 && (world.hog.hop || world.flight); t++) step(STEP);
+            if (world.hog.row === CUSTOM_GOAL && world.tally.springs > springsBefore) springFinishes++;
+          }
+        }
+
+        springsTaken += world.tally.springs;
+        kitesTaken += world.tally.flights;
+        expect(world.hog.row).toBe(CUSTOM_GOAL);
+        expect(world.best).toBe(CUSTOM_GOAL);
+        expect(world.end?.cause).toBe('goal');
+        step(END_TIME);
+        expect(isOver(world)).toBe(true);
+      }
+    }
+    expect(springsTaken).toBeGreaterThan(30);
+    expect(springFinishes).toBeGreaterThan(0);
+    expect(kitesTaken).toBeGreaterThan(10);
+  }, 60_000);
 });
 
 describe('Niveau 1 rules and finish guards', () => {
