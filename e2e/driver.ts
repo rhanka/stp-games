@@ -292,10 +292,20 @@ export class Driver {
     const start = this.page.getByRole('button', { name: /^(Jouer|Recommencer au début)$/ });
     this.actions.push(`“${(await start.innerText()).trim()}”`);
     await this.activate(start);
-    const confirm = this.page.locator('[data-round-confirm]');
-    await expect(this.canvas.or(confirm)).toBeVisible();
-    if (await confirm.isVisible()) await this.activate(confirm);
+    await this.passChooser();
     await this.expectReady();
+  }
+
+  /** A game with its own chooser asks for one or more confirmations before the round: takes what it offers. */
+  private async passChooser() {
+    const confirm = this.page.locator('[data-round-confirm]');
+    for (let i = 0; i < 5; i++) {
+      await expect(this.canvas.or(confirm).first()).toBeVisible();
+      if (!(await confirm.isVisible())) return;
+      const step = await confirm.getAttribute('data-round-confirm');
+      await this.activate(confirm);
+      await expect(this.page.locator(`[data-round-confirm="${step}"]`)).toHaveCount(0);
+    }
   }
 
   /** Generic inputs for some seconds, starting a new round when one ends. */
