@@ -2,7 +2,8 @@ import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart } from '../../gl3d/wcr1/models';
-import { ARCHITECTURES, armPose, armState, grillPose, grillRestock, MACHINES, washerPose, washerState, type Motion, type WheelDrive } from './kartMachines';
+import { ARCHITECTURES, grillPose, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import { armPose, armState, barbellPose, barbellState, grillRestock, washerPose, washerState } from './machineEffects';
 import { clamp } from './maths';
 import type { KartId, PilotId } from './state';
 
@@ -147,11 +148,6 @@ function animateArms(joints: Float32Array, parts: readonly ModelPart[], m: Motio
   }
 }
 
-function easing(t: number) {
-  t = clamp(t, 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
 function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion: Motion, out: ReturnType<typeof washerState>) {
   const state = washerPose(motion, out);
   joint(joints, 5, rotateY(-state.door), parts[6].pivot, origin, true);
@@ -162,40 +158,42 @@ function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion
   return state;
 }
 
-export function barbellPose(m: Motion) {
-  const { action, age, calm, life, steer } = m;
-  const push = calm ? Number((life?.throttle ?? 0) > 0.12) : life?.throttle ?? 0;
-  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
-  const t = Math.min(life?.impact ?? Infinity, action === 'landing' ? age : Infinity);
-  const damp = 1 - easing(t / 0.48);
-  const rebound = calm ? (t < 0.38 ? -0.115 : 0) : -0.24 * Math.sin(Math.min(t, 0.48) * 23) * damp;
-  const lift = action === 'jump' ? 0.23 * easing(age / 0.21)
-    : action === 'podium' ? 0.24 * Math.sin(Math.PI * easing(age / 0.78))
-    : action === 'boost' ? 0.16 * easing(age / 0.27) * (1 - easing((age - 0.43) / 0.36)) : 0;
-  const clank = calm ? 0 : 0.10 * Math.sin(m.clock * 41) * brake * (1 - brake);
-  return { bend: 0.27 * push + (action === 'boost' ? 0.13 : 0),
-    slide: -steer * 0.21, inward: brake * 0.14 + clank, lift: lift + rebound,
-    squat: calm ? 0 : 0.13 * easing(t / 0.045) * damp,
-  };
-}
-
-function barJoint(joints: Float32Array, slot: number, pivot: Vec3, x: number, state: ReturnType<typeof barbellPose>) {
+const barRows = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const barOffset: [number, number, number] = [0, 0, 0];
+const barPivot: [number, number, number] = [0, 0, 0];
+function barJoint(joints: Float32Array, slot: number, pivot: Vec3, x: number, state: ReturnType<typeof barbellState>, calm: boolean) {
+  const bend = calm ? 0 : state.bend;
   const a = Math.cos(state.slide), b = Math.sin(state.slide);
-  const yaw = -Math.atan(2 * state.bend * x), c = Math.cos(yaw), s = Math.sin(yaw);
-  joint(joints, slot, [a*c, -b, a*s, b*c, a, b*s, -s, 0, c], pivot,
-    [a * x - pivot[0], b * x + state.lift, state.bend * x * x], true);
+  const roll = state.slide + Math.atan(2 * bend * x);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const yaw = -Math.atan(2 * state.bow * x), c = Math.cos(yaw), s = Math.sin(yaw);
+  const height = bend * x * x;
+  barRows[0] = cr * c;
+  barRows[1] = -sr;
+  barRows[2] = cr * s;
+  barRows[3] = sr * c;
+  barRows[4] = cr;
+  barRows[5] = sr * s;
+  barRows[6] = -s;
+  barRows[8] = c;
+  barOffset[0] = a * x - b * height - pivot[0];
+  barOffset[1] = b * x + a * height + state.lift;
+  barOffset[2] = state.bow * x * x;
+  joint(joints, slot, barRows, pivot, barOffset, true);
 }
 
-function animateBarbell(joints: Float32Array, parts: readonly ModelPart[], state: ReturnType<typeof barbellPose>) {
+function animateBarbell(joints: Float32Array, parts: readonly ModelPart[], state: ReturnType<typeof barbellState>, calm: boolean) {
   const shaft = parts[6].pivot;
+  barPivot[1] = shaft[1];
+  barPivot[2] = shaft[2];
   for (let index = 0; index < 5; index++) {
-    const x = (index / 2 - 1) * BAR_HALF;
-    barJoint(joints, 5 + index, [x, shaft[1], shaft[2]], x, state);
+    barPivot[0] = (index / 2 - 1) * BAR_HALF;
+    barJoint(joints, 5 + index, barPivot, barPivot[0], state, calm);
   }
   for (let slot = 10; slot <= 11; slot++) {
     const pivot = parts[slot + 1].pivot;
     const x = pivot[0] - Math.sign(pivot[0]) * state.inward;
-    barJoint(joints, slot, pivot, x, state);
+    barJoint(joints, slot, pivot, x, state, calm);
   }
 }
 
@@ -209,6 +207,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
   });
   const water = id === 'lame' ? parts[9] : undefined;
   const washState = water && washerState();
+  const barState = id === 'bulldog' && parts.length > 6 ? barbellState() : undefined;
   const glass = parts[1];
   const opaqueCount = parts.length - (water ? 2 : 1);
   let geometry = compiled.get(parts);
@@ -222,7 +221,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
   const glazing = geometry.glass && { ...geometry.glass, joints };
   const key = 'imported-' + id + '-' + tier + '-' + instance;
   return (r, m, drive, x, y, drop, lean, dive) => {
-    const bar = id === 'bulldog' && parts.length > 6 ? barbellPose(m) : undefined;
+    const bar = barState && barbellPose(m, barState);
     if (bar) drop -= bar.squat;
     const c = Math.cos(lean), s = Math.sin(lean), d = Math.cos(dive), t = Math.sin(dive);
     joint(joints, 0, [c, -s*d, s*t, s, c*d, -c*t, 0, t, d], origin, [c*x - s*d*y, drop + s*x + c*d*y, t*y]);
@@ -236,7 +235,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
     }
     if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
     if (parts.length > 6 && id === 'frelon') animateArms(joints, parts, m);
-    if (bar) animateBarbell(joints, parts, bar);
+    if (bar) animateBarbell(joints, parts, bar, m.calm || !m.life);
     const wash = washState && animateWasher(joints, parts, m, washState);
     if (instance === 'garage') {
       for (const { pivot: [x, radius, z] } of wheels) {

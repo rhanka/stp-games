@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
-import { armPose, grillPose, grillRestock, washerPose, type Motion } from './kartMachines';
-import { barbellPose } from './kartModels';
-import { machineEffects } from './machineEffects';
+import { grillPose, machineDrawing, type Motion } from './kartMachines';
+import { armPose, barbellPose, grillRestock, machineEffects, washerPose } from './machineEffects';
 import plage from './parts/plage';
 import { createRace } from './rules';
 import { createShow, stepShow, tellShow } from './show';
@@ -11,8 +10,9 @@ import { LATER } from './ways';
 
 addCircuit(plage.circuit);
 const effects = LATER.machineEffects;
-beforeAll(() => { LATER.machineEffects = machineEffects; });
-afterAll(() => { LATER.machineEffects = effects; });
+const drawing = machineDrawing.effects;
+beforeAll(() => { LATER.machineEffects = machineDrawing.effects = machineEffects; });
+afterAll(() => { LATER.machineEffects = effects; machineDrawing.effects = drawing; });
 const dt = 1 / 120;
 
 function machine(kart: KartId = 'comete') {
@@ -246,12 +246,15 @@ describe('Haltère', () => {
   it('flexes the bar and puffs from both stacks under acceleration, then slides the weights in under braking', () => {
     const { mine, pose, step, motion } = machine('bulldog');
     for (let i = 0; i < 100; i++) { mine.vs += 20 * dt; step(); }
-    expect(barbellPose(motion()).bend).toBeGreaterThan(0.2);
+    const loaded = barbellPose(motion());
+    expect(Math.atan(2 * loaded.bend * 1.073)).toBeGreaterThan(Math.PI / 12);
+    expect(loaded.inward).toBeLessThan(-0.25);
     const exhaust = active(pose).filter(p => p.kind === 'exhaust');
     expect(exhaust.some(p => p.x < -0.43)).toBe(true);
     expect(exhaust.some(p => p.x > 0.43)).toBe(true);
-    for (let i = 0; i < 10; i++) { mine.vs -= 31 * dt; step(); }
-    expect(barbellPose(motion()).inward).toBeGreaterThan(0.10);
+    for (let i = 0; i < 30; i++) { mine.vs -= 31 * dt; step(); }
+    expect(barbellPose(motion()).inward).toBeGreaterThan(0.17);
+    expect(active(pose).filter(p => p.kind === 'clank').length).toBeGreaterThanOrEqual(2);
     mine.vs = 0;
     step(170);
     expect(barbellPose(motion()).inward).toBeLessThan(0.01);
@@ -260,14 +263,16 @@ describe('Haltère', () => {
   });
 
   it('squats and rebounds on impact, leans in the slide, and steadies for reduced motion', () => {
-    const { mine, motion, show, step, bump } = machine('bulldog');
+    const { mine, motion, show, pose, step, bump } = machine('bulldog');
     bump();
     step(9);
     const compress = barbellPose(motion());
     expect(compress.squat).toBeGreaterThan(0.09);
     expect(compress.lift).toBeLessThan(-0.15);
-    step(15);
+    expect(active(pose).filter(p => p.kind === 'clank')).toHaveLength(2);
+    step(16);
     expect(barbellPose(motion()).lift).toBeGreaterThan(0.04);
+    expect(active(pose).filter(p => p.kind === 'clank')).toHaveLength(4);
     mine.slide = 1;
     step(80);
     expect(barbellPose(motion()).slide).toBeLessThan(-0.2);
