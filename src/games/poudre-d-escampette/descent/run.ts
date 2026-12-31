@@ -89,7 +89,11 @@ export function createAlpineRun(ctx: GameContext, config: RunConfig): GameInstan
 
   return {
     status, score, outcome, stars,
-    fit(next) { ({ width, height, pixels = 1 } = next); },
+    fit(next) {
+      ({ width, height } = next);
+      // Wide shapes carry no `pixels` field so other games stay untouched; infer it from `over.left` (174 CSS px) until render supplies `r.pixels`.
+      pixels = next.pixels ?? (next.wide && next.over.left > 0 ? 174 / next.over.left : 1);
+    },
     field: () => {
       const bottom = Math.max(0, height - 64);
       return [0, 0, width, 0, width, bottom, 0, bottom];
@@ -152,6 +156,7 @@ export function createAlpineRun(ctx: GameContext, config: RunConfig): GameInstan
       }
     },
     render(r) {
+      if (r.pixels) pixels = r.pixels;
       if (!view) drawMap(r, ride, width, height, course);
       drawAlpineHud(r, ride, width, height, course.length, texts.tricks);
     },

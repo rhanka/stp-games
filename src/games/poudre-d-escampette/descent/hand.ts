@@ -31,7 +31,6 @@ export function createHand() {
   let airSlideY = 0;
   let lastX = 0;
   let lastY = 0;
-  let lastPixels = 1;
 
   function resetAirGesture() {
     airHold = 0;
@@ -41,7 +40,6 @@ export function createHand() {
 
   return {
     input(event: InputEvent, pixels: number) {
-      lastPixels = pixels;
       if (event.type === 'action') {
         if (event.phase === 'down') keys.add(event.action);
         else keys.delete(event.action);
@@ -132,7 +130,6 @@ export function createHand() {
           else if (down && !up) flip = 1;
         }
       }
-      void lastPixels;
       return { steer, crouch, pop, spin, flip, grab };
     },
     release() {

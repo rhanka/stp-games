@@ -3,10 +3,12 @@ import { createRecordingRenderer } from '../../../core/testing';
 import { createRecordingRenderer3D } from '../../../gl3d/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
 import { VIEW } from '../../../gl3d/testContext';
+import { placeWide } from '../../../shell/placeBoard';
+import createCombe from '../parts/combe';
 import { createHand } from './hand';
 import { drawAlpineHud } from './hud';
 import { drawSacha } from './rider';
-import { REST, start, step, type Craft, type Input, type Ride } from './rules';
+import { DT, REST, start, step, type Craft, type Input, type Ride } from './rules';
 import { evaluateTrick, type GrabKind } from './tricks';
 import type { Course, RailPad } from './track';
 import { fr as combeTexts } from '../stories/combe';
@@ -90,6 +92,70 @@ describe('one-thumb trick gestures (D)', () => {
     hand.input({ type: 'action', action: 'down', phase: 'down' }, 1);
     expect(hand.read(true)).toMatchObject({ spin: 0, flip: 0, grab: 'nose' });
     hand.release();
+  });
+
+  it('measures thumb travel in CSS pixels at pixels = 2.4 (flat tablet scale)', () => {
+    const px = 2.4;
+    const hand = createHand();
+    const ptr = (phase: 'down' | 'move' | 'up', x: number, y: number) =>
+      hand.input({ type: 'pointer', phase, x, y }, px);
+
+    // Steering on snow: 6 CSS px deadzone (2.5 u) and 69 CSS px full lock (28.75 u).
+    ptr('down', 100, 200);
+    ptr('move', 102.5, 200);
+    expect(hand.read(false).steer).toBe(0);
+    ptr('move', 128.75, 200);
+    expect(hand.read(false).steer).toBeCloseTo(1, 5);
+    ptr('up', 128.75, 200);
+
+    // Air spin at 36 CSS px = 15 logical units (not 36 logical units).
+    ptr('down', 100, 200);
+    ptr('move', 115, 200);
+    expect(hand.read(true)).toMatchObject({ spin: 1, flip: 0, grab: null });
+    ptr('move', 85, 200);
+    expect(hand.read(true)).toMatchObject({ spin: -1, flip: 0, grab: null });
+    ptr('up', 85, 200);
+
+    // Air flips at +/- 15 logical units (36 CSS px).
+    ptr('down', 100, 200);
+    ptr('move', 100, 185);
+    expect(hand.read(true)).toMatchObject({ spin: 0, flip: -1, grab: null });
+    ptr('move', 100, 215);
+    expect(hand.read(true)).toMatchObject({ spin: 0, flip: 1, grab: null });
+    ptr('up', 100, 215);
+
+    // Hold-still grab under 12 CSS px (< 5 u): 4 u = 9.6 CSS px triggers nose grab after 6 ticks.
+    ptr('down', 100, 200);
+    ptr('move', 104, 200);
+    for (let i = 0; i < 5; i++) expect(hand.read(true).grab).toBeNull();
+    expect(hand.read(true)).toMatchObject({ spin: 0, flip: 0, grab: 'nose' });
+    ptr('up', 104, 200);
+
+    // Neutral dead buffer (12–35 CSS px = 5..14.5 u): triggers neither grab nor spin/flip.
+    for (const [dx, dy] of [[5, 0], [10, 0], [14.5, 0], [0, -14.5]] as const) {
+      ptr('down', 100, 200);
+      ptr('move', 100 + dx, 200 + dy);
+      for (let i = 0; i < 8; i++) {
+        expect(hand.read(true), `dx=${dx} dy=${dy}`).toMatchObject({ spin: 0, flip: 0, grab: null });
+      }
+      ptr('up', 100 + dx, 200 + dy);
+    }
+
+    // Flat-screen Bowl round (placeWide bar=true) and flat lesson (bar=false, via r.pixels) both use scale = 2.4.
+    for (const bar of [true, false]) {
+      const { shape, scale } = placeWide({ width: 1256, height: 816 }, 340, null, bar);
+      expect(scale).toBeCloseTo(px, 9);
+      expect(shape.pixels).toBeUndefined();
+      const did: string[] = [];
+      const round = createCombe({ options: { vue: '2d', materiel: 'board' }, prepared: 'lesson:trick', random: () => 0, did: (a) => did.push(a) });
+      round.fit!(shape);
+      if (!bar) round.render(Object.assign(createRecordingRenderer(shape), { pixels: scale }));
+      round.input({ type: 'pointer', phase: 'down', x: 100, y: 170 });
+      round.input({ type: 'pointer', phase: 'move', x: 115, y: 170 }); // 15 u * 2.4 = 36 CSS px
+      for (let i = 0; i < 15; i++) round.update(DT);
+      expect(did, `bar=${bar}`).toContain('tricked');
+      round.dispose();
+    }
   });
 
   it.each<Craft>(['skis', 'board'])('banks either a nose grab or a 180 spin inside a 0.75 s flat-snow pop after a 0.18 s retouch delay on %s', (craft) => {
