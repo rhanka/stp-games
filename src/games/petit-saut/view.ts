@@ -357,7 +357,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         r.circle(x, feet, 17, tones.glow);
         shadow(x, feet + 6, 16, 8);
         drawSprite(r, pictures.lantern, x, feet - 4);
-      } else if (scatter(index, column) % 3 === 0) {
+      } else if (index !== world.goal && scatter(index, column) % 3 === 0) {
         const seed = scatter(index, column);
         drawSprite(r, pictures.decor[seed % pictures.decor.length], x - 8 + (seed % 5) * 4, feet - 8);
       }
@@ -513,6 +513,35 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     }
   };
 
+  /** A tall gold and checkered arch at the finish of a level, unmistakable from a chapter gate. */
+  const drawFinish = (y: number) => {
+    const { gold, brassEdge, line, text } = piecesOf(r.theme);
+    for (const left of [1, VIEW.width - 11]) {
+      r.rect(left - 1, y + 4, 12, 7, brassEdge);
+      r.rect(left, y - 54, 10, 58, gold);
+      r.rect(left, y - 54, 2, 58, brassEdge);
+      r.rect(left + 8, y - 54, 2, 58, brassEdge);
+      r.rect(left + 1, y - 62, 8, 8, brassEdge);
+      r.rect(left + 2.5, y - 60.5, 5, 5, tones.specks.star);
+    }
+    r.rect(1, y - 54, VIEW.width - 2, 4, gold);
+    r.rect(1, y - 34, VIEW.width - 2, 4, gold);
+    r.rect(1, y - 55, VIEW.width - 2, 1.5, brassEdge);
+    r.rect(1, y - 30, VIEW.width - 2, 1.5, brassEdge);
+    const across = COLUMNS * 2 - 1;
+    const step = (VIEW.width - 20) / across;
+    for (let band = 0; band < 2; band++) {
+      for (let i = 0; i < across; i++) {
+        r.rect(10 + i * step, y - 50 + band * 8, step + 0.3, 8, (i + band) % 2 === 0 ? line : text);
+      }
+    }
+    const mid = VIEW.width / 2;
+    r.rect(mid - 11, y - 66, 22, 14, brassEdge);
+    r.rect(mid - 9, y - 64, 18, 10, gold);
+    r.rect(mid - 6, y - 60.5, 12, 3, tones.specks.star);
+    r.rect(mid - 1.5, y - 63.5, 3, 9, tones.specks.star);
+  };
+
   const drawHero = () => {
     const still = r.reducedMotion;
     stage.look(still);
@@ -636,31 +665,45 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         const y = frontY(index) - rise;
         const special = isMarked(row);
         const tone = tones.ground[special ? 'special' : row.kind];
-        r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
-        if (tone.pattern === 'patches') {
-          for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r.rect(column * CELL, y - ROW_DEPTH, CELL, ROW_DEPTH, tone.other);
-        }
-        if (tone.pattern === 'glass') {
-          for (let column = 0; column < COLUMNS; column++) {
-            const x = column * CELL + 6 + (scatter(index, column) % 4) * 3;
-            for (let step = 0; step < 4; step++) r.rect(x + step * 5, y - 14 - step * 5, 5, 5, tone.mark);
-            for (let step = 0; step < 2; step++) r.rect(x + 11 + step * 5, y - 12 - step * 5, 5, 5, tone.other);
+        const finish = index === world.goal;
+        if (finish) {
+          const { gold, brassEdge, line, text } = piecesOf(r.theme);
+          r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, gold);
+          for (let band = 0; band < 2; band++) {
+            for (let i = 0; i < COLUMNS * 2; i++) {
+              r.rect((i * CELL) / 2, y - ROW_DEPTH + 8 + band * 14, CELL / 2, 14, (i + band) % 2 === 0 ? line : text);
+            }
           }
-        }
-        // Front face of the bank; a nearer row that is as high hides it.
-        if (rise > 0) r.rect(0, y, VIEW.width, rise, row.kind === 'meadow' ? tones.bank : tone.front);
-        if (row.kind === 'meadow') {
-          r.rect(0, y, VIEW.width, 3, tone.front);
-          drawMeadow(row, index, y);
+          if (rise > 0) r.rect(0, y, VIEW.width, rise, brassEdge);
+          r.rect(0, y, VIEW.width, 3, gold);
         } else {
-          drawLane(row, index, y);
+          r.rect(0, y - ROW_DEPTH, VIEW.width, ROW_DEPTH + 0.5, tone.base);
+          if (tone.pattern === 'patches') {
+            for (let column = index % 2 === 0 ? 0 : 1; column < COLUMNS; column += 2) r.rect(column * CELL, y - ROW_DEPTH, CELL, ROW_DEPTH, tone.other);
+          }
+          if (tone.pattern === 'glass') {
+            for (let column = 0; column < COLUMNS; column++) {
+              const x = column * CELL + 6 + (scatter(index, column) % 4) * 3;
+              for (let step = 0; step < 4; step++) r.rect(x + step * 5, y - 14 - step * 5, 5, 5, tone.mark);
+              for (let step = 0; step < 2; step++) r.rect(x + 11 + step * 5, y - 12 - step * 5, 5, 5, tone.other);
+            }
+          }
+          // Front face of the bank; a nearer row that is as high hides it.
+          if (rise > 0) r.rect(0, y, VIEW.width, rise, row.kind === 'meadow' ? tones.bank : tone.front);
+          if (row.kind === 'meadow') {
+            r.rect(0, y, VIEW.width, 3, tone.front);
+            drawMeadow(row, index, y);
+          } else {
+            drawLane(row, index, y);
+          }
         }
         if (wide) drawBanks(index, y + rise, flat.left / flat.zoom + CELL);
         if (record > 0 && index === record) {
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index === gate || index === world.goal) drawGate(y - ROW_DEPTH);
+        if (finish) drawFinish(y - ROW_DEPTH);
+        else if (index === gate) drawGate(y - ROW_DEPTH);
         if (index === heroRow && !world.flight && !world.giant) drawHero();
       }
       if (world.giant) {

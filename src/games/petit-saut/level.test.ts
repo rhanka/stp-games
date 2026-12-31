@@ -2,14 +2,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { GameInstance, SoundEffect } from '../../core/contract';
 import { createRandom } from '../../core/random';
 import { advance, createRecordingRenderer, createTestContext, frenchFaults, HELP_LIMIT, press, STEP, tap } from '../../core/testing';
+import { project } from '../../gl3d/picking';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
+import type { MutableVec3 } from '../../gl3d/types';
+import { placeWide } from '../../shell/placeBoard';
+import { gateOf } from './chapters';
 import { PRINTS } from './path';
+import { piecesOf } from './pieces';
 import { isOpen, progress, TRACE_TIME } from './progress';
 import {
   COLUMNS, createWorld, type Crossing, cycleOf, type Direction, END_TIME, ensureRows, entryColumns, findCrossing, FLIGHT, GIANT, GOAL_ROW,
   HOP_TIME, hopTarget, HURRY_TIME, isOver, type Lane, type Meadow, openColumns, type Pace, PLAN_STEP, requestHop, SPRING_TIME, stepWorld, type World,
 } from './rules';
-import { createStage } from './stage';
+import { createStage, HEIGHTS } from './stage';
 import { en, fr } from './texts';
 import { module, openWorlds } from './testing';
 import { worldOf, WORLDS } from './worlds';
@@ -397,10 +402,13 @@ describe('Niveau 1 views, stage and texts', () => {
         // No milestone beyond row 24, and no record label colliding with the finish row.
         expect(r.texts()).not.toContain('30');
         expect(r.texts()).not.toContain(fr.record(GOAL_ROW));
-        // In 2D, finish arch draws pennants in theme.vivid[2] / vivid[3].
+        // In 2D, finish arch and meadow draw gold + checkered squares, never chapter-gate pennants.
         if (vue === '2d') {
-          const pennants = r.calls.filter(({ method, args }) => method === 'rect' && (args[4] === r.theme.vivid[2] || args[4] === r.theme.vivid[3]));
-          expect(pennants.length).toBeGreaterThanOrEqual(24);
+          const { gold, line, text } = piecesOf(r.theme);
+          const sameColor = (a: unknown, b: readonly number[]) => Array.isArray(a) && b.every((v, i) => Math.abs((a[i] as number) - v) < 1e-4);
+          expect(r.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], line)).length).toBeGreaterThanOrEqual(30);
+          expect(r.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], text)).length).toBeGreaterThanOrEqual(30);
+          expect(r.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], gold)).length).toBeGreaterThanOrEqual(5);
         }
 
         // Still picture equals the picture after the celebration finishes.
@@ -431,13 +439,150 @@ describe('Niveau 1 views, stage and texts', () => {
     for (const { id } of WORLDS) {
       openWorlds();
       progress.introduced = true;
-      const { game } = playLevel(id, 'vif', 2, '3d', undefined, 'pixels');
+      const { game, mirror } = playLevel(id, 'vif', 2, '3d', undefined, 'pixels');
       const r3 = createRecordingRenderer3D({ ...module.meta.view, reducedMotion: true }).record(game);
       const { triangles, drawCalls } = r3.stats();
       expect(triangles, id).toBeLessThan(33_000);
       expect(drawCalls, id).toBeLessThan(200);
-      expect(r3.shapes().filter(({ position: [, , z] }) => Math.abs(z + (GOAL_ROW + 0.44)) < 0.01).length, id).toBeGreaterThanOrEqual(30);
+      expect(r3.shapes().filter(({ position: [, , z] }) => Math.abs(z + (GOAL_ROW + 0.44)) < 0.01).length, id).toBeGreaterThanOrEqual(45);
+      // Even on the zoomed slanted full-screen camera, the checkered arch banner and finish meadow project on screen at the hero's column.
+      const at: MutableVec3 = [0, 0, 0];
+      for (const [y, z] of [[HEIGHTS.meadow, -GOAL_ROW], [2.34, -(GOAL_ROW + 0.44)]] as const) {
+        expect(project(r3.camera!, mirror.hog.x, y, z, at), `${id} (${y}, ${z})`).toBe(true);
+        expect(at[1], id).toBeGreaterThan(0);
+        expect(at[1], id).toBeLessThan(module.meta.view.height);
+      }
       game.dispose();
+    }
+  });
+
+  it('draws the finish arch and finish meadow unmistakably unlike a chapter gate, upright and flat, in 2D and 3D', () => {
+    const sameColor = (a: unknown, b: readonly number[]) => Array.isArray(a) && b.every((v, i) => Math.abs((a[i] as number) - v) < 1e-4);
+    const shapes = [
+      { label: 'upright', shape: { ...module.meta.view, wide: false, over: { left: 0, right: 0 } } },
+      { label: 'flat-tablet', shape: placeWide({ width: 1256, height: 776 }, module.meta.wide!.height).shape },
+      { label: 'flat-phone', shape: placeWide({ width: 616, height: 336 }, module.meta.wide!.height).shape },
+    ] as const;
+
+    const advanceTo = (game: GameInstance, mirror: World, targetRow: number) => {
+      const { act, wait } = acts(game, mirror);
+      for (let guard = 0; mirror.hog.row < targetRow; guard++) {
+        expect(guard).toBeLessThan(80);
+        const from = mirror.hog.row;
+        const before = { ...(mirror.rows[from] as Meadow), trail: mirror.hog.x };
+        const end = mirror.rows.findIndex((row, i) => i > from && row.kind === 'meadow');
+        const lanes = mirror.rows.slice(from + 1, end) as Lane[];
+        const after = mirror.rows[end] as Meadow;
+        if (lanes.length === 0) {
+          const free = openColumns(before).filter((column) => !after.blocks[column] && column !== after.spring);
+          walkTo(game, mirror, free.find((column) => entryColumns(after).includes(column)) ?? free[0]);
+          act('up');
+          wait(PLAN_STEP);
+        } else {
+          const plan = findCrossing(before, lanes, after)!;
+          walkTo(game, mirror, plan.column);
+          wait(untilStart(plan, lanes, mirror));
+          for (const move of plan.moves) {
+            if (move !== 'stay') act(move);
+            wait(PLAN_STEP);
+          }
+        }
+      }
+    };
+
+    for (const { label, shape } of shapes) {
+      for (const vue of ['2d', '3d'] as const) {
+        for (const aspect of vue === '3d' ? (['pixels', 'doux'] as const) : (['pixels'] as const)) {
+          const tag = `${label} ${vue} ${aspect}`;
+          const game = module.create(createTestContext({ seed: 3, meta: module.meta, options: { jeu: 'niveau-1', monde: 'jardin', rythme: 'calme', vue, aspect } }));
+          const mirror = createWorld(createRandom(3), 'calme', worldOf('jardin').course, 'balade', GOAL_ROW);
+          if (shape.wide) game.fit!(shape);
+          ensureRows(mirror, GOAL_ROW + 10);
+          const effort = mirror.outline.chapters.find(({ idea }) => idea !== 'calm')!;
+          const first = mirror.rows[effort.from];
+          const gateRow = gateOf(effort, first.kind === 'meadow' ? undefined : first.trap?.kind);
+          expect(gateRow, tag).toBeGreaterThan(0);
+          expect(gateRow, tag).toBeLessThan(GOAL_ROW - 6);
+
+          // Reach the chapter gate while the finish is still out of sight.
+          advanceTo(game, mirror, gateRow);
+          const gate2d = createRecordingRenderer({ ...shape, reducedMotion: true });
+          const gate3d = vue === '3d' ? createRecordingRenderer3D({ ...shape, reducedMotion: true }).record(game) : null;
+          game.render(gate2d);
+
+          // Continue to the finish arch and meadow (chapter gate is now behind).
+          advanceTo(game, mirror, GOAL_ROW);
+          const finish2d = createRecordingRenderer({ ...shape, reducedMotion: true });
+          const finish3d = vue === '3d' ? createRecordingRenderer3D({ ...shape, reducedMotion: true }).record(game) : null;
+          game.render(finish2d);
+
+          const { gold, line, text } = piecesOf(gate2d.theme);
+          if (vue === '2d') {
+            const countRects = (r: ReturnType<typeof createRecordingRenderer>, color: readonly number[]) =>
+              r.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], color)).length;
+            // Chapter gate uses vivid[2]/vivid[3] pennants and no checkered finish line.
+            const gatePennants = countRects(gate2d, gate2d.theme.vivid[2]) + countRects(gate2d, gate2d.theme.vivid[3]);
+            expect(gatePennants, tag).toBeGreaterThanOrEqual(20);
+            expect(countRects(gate2d, line), tag).toBe(0);
+
+            // Finish arch + finish meadow use gold + high-contrast checkers across the path, with zero chapter pennants.
+            const finishPennants = countRects(finish2d, finish2d.theme.vivid[2]) + countRects(finish2d, finish2d.theme.vivid[3]);
+            expect(finishPennants, tag).toBe(0);
+            const finishLight = finish2d.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], line));
+            const finishDark = finish2d.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], text));
+            expect(finishLight.length, tag).toBeGreaterThanOrEqual(34);
+            expect(finishDark.length, tag).toBeGreaterThanOrEqual(34);
+            expect(countRects(finish2d, gold), tag).toBeGreaterThanOrEqual(5);
+            // Finish arch and carpet stay inside the visible canvas horizontally.
+            for (const { args } of [...finishLight, ...finishDark]) {
+              const [x, y, w, h] = args as [number, number, number, number];
+              expect(x, tag).toBeGreaterThanOrEqual(-1);
+              expect(x + w, tag).toBeLessThanOrEqual(shape.width + 1);
+              expect(y + h, tag).toBeGreaterThan(0);
+              expect(y, tag).toBeLessThan(shape.height);
+            }
+          } else {
+            const gateArch = gate3d!.shapes().filter(({ position: [, , z] }) => Math.abs(z + (gateRow + 0.44)) < 0.01);
+            const finishArch = finish3d!.shapes().filter(({ position: [, , z] }) => Math.abs(z + (GOAL_ROW + 0.44)) < 0.01);
+            const maxTop = (list: typeof gateArch) => Math.max(...list.map(({ position: [, y], size: [, h] }) => y + h / 2));
+
+            // Finish arch is noticeably taller and thicker than a chapter gate, with checkered banner and zero chapter pennants.
+            expect(maxTop(gateArch), tag).toBeLessThan(1.85);
+            expect(maxTop(finishArch), tag).toBeGreaterThan(2.5);
+            expect(gateArch.filter(({ color }) => sameColor(color, gate2d.theme.vivid[2]) || sameColor(color, gate2d.theme.vivid[3])).length, tag).toBeGreaterThanOrEqual(20);
+            expect(finishArch.filter(({ color }) => sameColor(color, gate2d.theme.vivid[2]) || sameColor(color, gate2d.theme.vivid[3])).length, tag).toBe(0);
+            expect(finishArch.filter(({ color, position: [, y] }) => y > 1.8 && sameColor(color, line)).length, tag).toBe(COLUMNS * 2);
+            expect(finishArch.filter(({ color, position: [, y] }) => y > 1.8 && sameColor(color, text)).length, tag).toBe(COLUMNS * 2);
+            expect(finishArch.some(({ color, size: [w, h] }) => sameColor(color, gold) && w >= 0.2 && h >= 1.9), tag).toBe(true);
+
+            // Finish meadow itself has a gold base and 36 checkered carpet squares, unlike the chapter gate's meadow.
+            const meadowAt = (r3: NonNullable<typeof gate3d>, row: number) => r3.shapes().filter(({ position: [, y, z] }) => Math.abs(z + row) < 0.4 && y <= HEIGHTS.meadow + 0.05);
+            const gateMeadow = meadowAt(gate3d!, gateRow);
+            const finishMeadow = meadowAt(finish3d!, GOAL_ROW);
+            expect(gateMeadow.filter(({ color }) => sameColor(color, line)).length, tag).toBe(0);
+            expect(finishMeadow.some(({ color, size: [w] }) => sameColor(color, gold) && w === COLUMNS), tag).toBe(true);
+            expect(finishMeadow.filter(({ color }) => sameColor(color, line)).length, tag).toBe(COLUMNS * 2);
+            expect(finishMeadow.filter(({ color }) => sameColor(color, text)).length, tag).toBe(COLUMNS * 2);
+
+            // Both finish meadow and arch crest project inside the visible screen, upright and flat.
+            const at: MutableVec3 = [0, 0, 0];
+            for (const [y, z] of [[HEIGHTS.meadow, -GOAL_ROW], [2.62, -(GOAL_ROW + 0.44)]] as const) {
+              expect(project(finish3d!.camera!, 4, y, z, at), `${tag} (${y}, ${z})`).toBe(true);
+              expect(at[0], tag).toBeGreaterThan(0);
+              expect(at[0], tag).toBeLessThan(shape.width);
+              expect(at[1], tag).toBeGreaterThan(0);
+              expect(at[1], tag).toBeLessThan(shape.height);
+            }
+
+            // Triangle and draw-call budgets still hold in both upright and flat layouts.
+            const { triangles, drawCalls } = finish3d!.stats();
+            expect(triangles, tag).toBeLessThan(aspect === 'doux' ? 58_000 : 33_000);
+            expect(drawCalls, tag).toBeLessThan(200);
+            if (aspect === 'pixels') expect(finish3d!.batches.filter(({ shape: s, count }) => count > 0 && ['bevelBox', 'roundedBox', 'sphere', 'cone'].includes(s)), tag).toEqual([]);
+          }
+          game.dispose();
+        }
+      }
     }
   });
 
