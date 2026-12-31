@@ -116,7 +116,7 @@ export function createTracks(course: Course = COMBE_COURSE) {
 
   return {
     step(r: Readonly<Ride>) {
-      if (r.air || r.fall) {
+      if (r.air || r.fall || r.railId !== null) {
         if (history.at(-1)) history.push(null);
         return;
       }

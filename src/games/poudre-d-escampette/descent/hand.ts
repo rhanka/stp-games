@@ -27,7 +27,6 @@ export function createHand() {
   let wasAir = false;
   let heldOnGround = false;
   let airHold = 0;
-  let airGrab: GrabKind | null = null;
   let airSlideX = 0;
   let airSlideY = 0;
   let lastX = 0;
@@ -36,7 +35,6 @@ export function createHand() {
 
   function resetAirGesture() {
     airHold = 0;
-    airGrab = null;
     airSlideX = 0;
     airSlideY = 0;
   }
@@ -110,30 +108,23 @@ export function createHand() {
         const dy = airSlideY;
         const ax = Math.abs(dx);
         const ay = Math.abs(dy);
-        if (ax >= 28 && ax >= ay * 1.15) {
+        if (ax >= 36 && ax >= ay * 1.25) {
           spin = dx > 0 ? 1 : -1;
-          airGrab = null;
           airHold = 0;
-        } else if (ay >= 28 && ay > ax * 1.15) {
+        } else if (ay >= 36 && ay > ax * 1.25) {
           flip = dy < 0 ? -1 : 1;
-          airGrab = null;
           airHold = 0;
-        } else {
+        } else if (Math.hypot(dx, dy) < 12) {
           airHold++;
-          if (airHold >= 4) {
-            if (Math.hypot(dx, dy) < 10) airGrab ??= 'nose';
-            else if (ay >= ax) airGrab = dy < 0 ? 'nose' : 'tail';
-            else airGrab = dx < 0 ? 'edge' : 'cross';
-            grab = airGrab;
-          }
+          if (airHold >= 6) grab = 'nose';
+        } else {
+          // Neutral dead buffer (12–35 CSS px or diagonal): neither grab nor spin/flip fires.
+          airHold = 0;
         }
       } else {
         const grabbing = keys.has('primary') || keys.has('secondary') || (held && !waitForPadRelease);
         if (grabbing) {
-          if (down) grab = 'tail';
-          else if (left) grab = 'edge';
-          else if (right) grab = 'cross';
-          else grab = keys.has('secondary') ? 'edge' : 'nose';
+          grab = 'nose';
         } else {
           if (right && !left) spin = 1;
           else if (left && !right) spin = -1;

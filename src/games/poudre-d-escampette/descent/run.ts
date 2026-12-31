@@ -90,7 +90,10 @@ export function createAlpineRun(ctx: GameContext, config: RunConfig): GameInstan
   return {
     status, score, outcome, stars,
     fit(next) { ({ width, height, pixels = 1 } = next); },
-    field: () => [0, 0, width, 0, width, height, 0, height],
+    field: () => {
+      const bottom = Math.max(0, height - 64);
+      return [0, 0, width, 0, width, bottom, 0, bottom];
+    },
     input(event) {
       if (event.type !== 'swipe' && event.phase === 'down') moved = true;
       hand.input(event, pixels);

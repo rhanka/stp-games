@@ -342,16 +342,24 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>, course: C
       }
       r.spinAngle += r.spinVel * DT;
 
-      if (flipCmd !== 0) {
+      const maxFlip = 2 * Math.PI;
+      const flipCapped = flipCmd !== 0 && Math.abs(r.flipAngle) >= maxFlip && Math.sign(r.flipAngle) === flipCmd;
+      if (flipCmd !== 0 && !flipCapped) {
         r.flipVel = follow(r.flipVel, flipCmd * FLIP_RATE, 14);
       } else if (Math.abs(r.flipAngle) > 0.15) {
-        const nearest = Math.round(r.flipAngle / (2 * Math.PI)) * 2 * Math.PI;
+        const nearest = clamp(Math.round(r.flipAngle / maxFlip), -1, 1) * maxFlip;
         const diff = nearest - r.flipAngle;
         r.flipVel = follow(r.flipVel, Math.abs(diff) < 0.85 ? clamp(diff * 5, -3.8, 3.8) : 0, 10);
       } else {
         r.flipVel = follow(r.flipVel, 0, 12);
       }
-      r.flipAngle += r.flipVel * DT;
+      const nextFlip = r.flipAngle + r.flipVel * DT;
+      if (Math.abs(nextFlip) >= maxFlip) {
+        r.flipAngle = Math.sign(nextFlip) * maxFlip;
+        r.flipVel = 0;
+      } else {
+        r.flipAngle = nextFlip;
+      }
 
       if (grabCmd) {
         if (r.grab === grabCmd) r.grabHold += DT;

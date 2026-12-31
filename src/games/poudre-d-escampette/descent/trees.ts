@@ -12,8 +12,8 @@ export function drawSpruce(o: Sculptor, tree: Feature, close: boolean, course: C
   const bend = (tone - .38) * 1.9;
   o.at(x, course.ground(x, s) - .11, -s, tone * 6.28, size);
   o.paint(0x4c4942).ring(.19, 0, .105, height * .51, 5);
-  const tiers = close ? 8 : 5;
-  const spokes = close ? 14 : 8;
+  const tiers = close ? 8 : 4;
+  const spokes = close ? 14 : 6;
   const rings = [[.08, .005, 1], [.42, .46, .63], [.76, .63, .34], [1, .05, -0.02], [.60, -.14, -.13]];
   for (let tier = 0; tier < tiers; tier++) {
     const level = .11 + tier * .77 / tiers + .045 * (chance(seed, tier, 83) - .5);

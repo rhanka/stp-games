@@ -3,8 +3,9 @@ import type { Age } from '../../core/ages';
 import type { GameInstance } from '../../core/contract';
 import { metaFor, optionApplies } from '../../core/options';
 import { withParts } from '../../core/parts';
-import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
-import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import { Scene } from '../../gl3d/scene';
+import { createRecordingRenderer3D, sceneStats } from '../../gl3d/testing';
 import { planStart } from '../../shell/startPlan';
 import { VIEW } from './controls';
 import { createGhost, createTrace } from './ghost';
@@ -188,6 +189,26 @@ describe('the cost of a picture', () => {
     const r = createRecordingRenderer(VIEW);
     open({ vue: '2d', mode: 'jour' }).render(r);
     expect(r.calls.length).toBeGreaterThan(50);
+  });
+  it.each(['skis', 'board'] as const)('keeps the Bowl within tighter draw-call and triangle caps on %s', (materiel) => {
+    const ctx = createTestContext({ meta: module.meta, options: { mode: 'combe', materiel, vue: '3d' } });
+    const game = module.create({ ...ctx, part: combe });
+    const medScene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level: 'medium' });
+    const lowScene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level: 'low' });
+    for (let i = 0; i < 24 && !game.outcome.value; i++) {
+      advance(game, 0.5);
+      medScene.reset();
+      game.render3d!(medScene);
+      const med = sceneStats(medScene);
+      expect(med.drawCalls).toBeLessThanOrEqual(24);
+      expect(med.triangles).toBeLessThanOrEqual(65_000);
+      lowScene.reset();
+      game.render3d!(lowScene);
+      const low = sceneStats(lowScene);
+      expect(low.drawCalls).toBeLessThanOrEqual(24);
+      expect(low.triangles).toBeLessThanOrEqual(22_000);
+    }
+    game.dispose();
   });
 });
 

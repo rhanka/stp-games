@@ -38,52 +38,102 @@ function airborne(craft: Craft, vy: number, flipAllowed: boolean, course = flatC
 }
 
 describe('one-thumb trick gestures (D)', () => {
-  it('distinguishes sideways spin, vertical flip, and four directional grabs', () => {
+  it('separates hold-still nose grab (< 12 px for 6 ticks), 12-35 px dead buffer, and >= 36 px spin/flip slides', () => {
     const hand = createHand();
     const ptr = (phase: 'down' | 'move' | 'up', x: number, y: number) =>
       hand.input({ type: 'pointer', phase, x, y }, 1);
 
-    // Sideways right slide -> spin +1
+    // Sideways right slide (>= 36 px, >= 1.25x cross-axis) -> spin +1
     ptr('down', 100, 200);
-    ptr('move', 140, 202);
+    ptr('move', 136, 228); // ax=36, ay=28 (36 >= 35)
     expect(hand.read(true)).toMatchObject({ spin: 1, flip: 0, grab: null });
-    ptr('up', 140, 202);
+    ptr('up', 136, 228);
 
     // Sideways left slide -> spin -1
     ptr('down', 100, 200);
-    ptr('move', 60, 198);
+    ptr('move', 64, 198);
     expect(hand.read(true)).toMatchObject({ spin: -1, flip: 0, grab: null });
-    ptr('up', 60, 198);
+    ptr('up', 64, 198);
 
     // Up slide -> frontflip (-1); down slide -> backflip (+1)
     ptr('down', 100, 200);
-    ptr('move', 102, 160);
+    ptr('move', 102, 164);
     expect(hand.read(true)).toMatchObject({ spin: 0, flip: -1, grab: null });
-    ptr('up', 102, 160);
+    ptr('up', 102, 164);
 
     ptr('down', 100, 200);
-    ptr('move', 98, 240);
+    ptr('move', 98, 236);
     expect(hand.read(true)).toMatchObject({ spin: 0, flip: 1, grab: null });
-    ptr('up', 98, 240);
+    ptr('up', 98, 236);
 
-    // Four grabs by short slide + hold still
-    const cases: readonly [number, number, GrabKind][] = [
-      [0, 0, 'nose'],
-      [0, -16, 'nose'],
-      [0, 16, 'tail'],
-      [-16, 0, 'edge'],
-      [16, 0, 'cross'],
-    ];
-    for (const [dx, dy, expected] of cases) {
+    // Hold still (< 12 px) needs 6 ticks (0.10 s) and triggers only nose grab
+    for (const [dx, dy] of [[0, 0], [8, 8]] as const) {
       ptr('down', 100, 200);
       if (dx || dy) ptr('move', 100 + dx, 200 + dy);
-      let read = hand.read(true);
-      for (let i = 0; i < 4; i++) read = hand.read(true);
-      expect(read.grab, `dx=${dx} dy=${dy}`).toBe(expected);
-      expect(read.spin).toBe(0);
-      expect(read.flip).toBe(0);
+      for (let i = 0; i < 5; i++) expect(hand.read(true).grab, `tick ${i + 1}`).toBeNull();
+      expect(hand.read(true), `dx=${dx} dy=${dy}`).toMatchObject({ spin: 0, flip: 0, grab: 'nose' });
       ptr('up', 100 + dx, 200 + dy);
     }
+
+    // Neutral dead buffer (12-35 px) and ambiguous diagonals trigger nothing even when held
+    for (const [dx, dy] of [[12, 0], [0, -16], [0, 16], [-24, 0], [35, 0], [0, -35], [36, 36], [36, 30]] as const) {
+      ptr('down', 100, 200);
+      ptr('move', 100 + dx, 200 + dy);
+      for (let i = 0; i < 10; i++) {
+        expect(hand.read(true), `dx=${dx} dy=${dy} tick=${i}`).toMatchObject({ spin: 0, flip: 0, grab: null });
+      }
+      ptr('up', 100 + dx, 200 + dy);
+    }
+
+    // Keyboard grab triggers nose only regardless of direction keys
+    hand.input({ type: 'action', action: 'primary', phase: 'down' }, 1);
+    hand.input({ type: 'action', action: 'down', phase: 'down' }, 1);
+    expect(hand.read(true)).toMatchObject({ spin: 0, flip: 0, grab: 'nose' });
+    hand.release();
+  });
+
+  it.each<Craft>(['skis', 'board'])('banks either a nose grab or a 180 spin inside a 0.75 s flat-snow pop after a 0.18 s retouch delay on %s', (craft) => {
+    const level: Course = {
+      ...flatCourse(),
+      ground: () => 0,
+      grade: () => 0,
+      jumps: [],
+    };
+    const popFromFlat = () => {
+      let r = start(craft, level);
+      for (let i = 0; i < 20; i++) r = step(r, { steer: 0, crouch: true, pop: false }, level);
+      return step(r, { steer: 0, crouch: false, pop: true }, level);
+    };
+
+    // Hold-still nose grab via touch after 0.18 s (11 ticks) retouch delay
+    const grabHand = createHand();
+    let rGrab = popFromFlat();
+    let tick = 0;
+    while (rGrab.air && tick < 90) {
+      if (tick === 11) grabHand.input({ type: 'pointer', phase: 'down', x: 100, y: 200 }, 1);
+      rGrab = step(rGrab, grabHand.read(rGrab.air), level);
+      tick++;
+    }
+    expect(rGrab.falls).toBe(0);
+    expect(rGrab.event).toBe('trick');
+    expect(rGrab.lastTrick?.grab).toBe('nose');
+
+    // Clean 180 spin via touch swipe after 0.18 s (11 ticks) retouch delay
+    const spinHand = createHand();
+    let rSpin = popFromFlat();
+    tick = 0;
+    while (rSpin.air && tick < 90) {
+      if (tick === 11) {
+        spinHand.input({ type: 'pointer', phase: 'down', x: 100, y: 200 }, 1);
+        spinHand.input({ type: 'pointer', phase: 'move', x: 142, y: 200 }, 1);
+      }
+      if (tick === 36) spinHand.input({ type: 'pointer', phase: 'up', x: 142, y: 200 }, 1);
+      rSpin = step(rSpin, spinHand.read(rSpin.air), level);
+      tick++;
+    }
+    expect(rSpin.falls).toBe(0);
+    expect(rSpin.event).toBe('trick');
+    expect(rSpin.lastTrick?.spinDeg).toBe(180);
   });
 });
 
@@ -110,7 +160,7 @@ describe('spin, flip, grab, rail and landing rules (D)', () => {
     expect(bad.trickScore).toBe(0);
   });
 
-  it('allows flips only on medium/large kickers and falls when landing mid-flip', () => {
+  it('allows flips only on medium/large kickers, caps at a single flip, and falls when landing mid-flip', () => {
     const course = flatCourse();
     // Blocked on small kicker / flat snow (flipAllowed = false)
     let small = airborne('skis', 5.2, false, course);
@@ -126,6 +176,22 @@ describe('spin, flip, grab, rail and landing rules (D)', () => {
     expect(big.event).toBe('trick');
     expect(big.lastTrick?.flips).toBe(1);
     expect(big.trickScore).toBeGreaterThan(0);
+
+    // Holding flip continuously through huge air (~2 s) caps cleanly at 1 full somersault (both front and back)
+    for (const dir of [-1, 1] as const) {
+      let capped = airborne('skis', 3.5, true, course);
+      let ticks = 0;
+      for (let i = 0; i < 300 && capped.air; i++) {
+        capped = step(capped, { ...REST, flip: dir }, course);
+        expect(Math.abs(capped.flipAngle)).toBeLessThanOrEqual(2 * Math.PI + 1e-6);
+        ticks++;
+      }
+      expect(ticks).toBeGreaterThan(100); // > 1.6 s air time (would have over-rotated without the 1-flip cap)
+      expect(capped.falls, `dir=${dir}`).toBe(0);
+      expect(capped.event, `dir=${dir}`).toBe('trick');
+      expect(capped.lastTrick?.flips, `dir=${dir}`).toBe(1);
+      expect(capped.lastTrick?.flipDir, `dir=${dir}`).toBe(dir);
+    }
 
     // Landing upside down mid-flip -> fall
     let upsideDown: Ride = { ...airborne('skis', -9, true, course), flipAngle: Math.PI, y: course.ground(0, 50) + 0.02, comboMult: 4 };

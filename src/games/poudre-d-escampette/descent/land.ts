@@ -131,7 +131,7 @@ function* build(o: SnowSculptor, course: Course, k: number, fine: boolean, decor
   for (const feature of course.featuresAt(k)) {
     const { x, s, size, tone, kind } = feature;
     if (kind === 'tree') {
-      drawSpruce(o, feature, fine && Math.abs(x - course.centre(s)) < 16, course);
+      if (fine || Math.abs(x - course.centre(s)) < 26) drawSpruce(o, feature, fine && Math.abs(x - course.centre(s)) < 16, course);
     } else if (kind === 'rock') {
       o.at(x, course.ground(x, s) - .13, -s, s, size);
       o.paint(0x536884).ring(.62, 0, .83, .28, 7, .27);

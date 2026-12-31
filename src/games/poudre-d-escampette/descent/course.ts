@@ -25,17 +25,17 @@ const BAND_LIST: readonly SnowBand[] = SNOW_BANDS.map(([surface, start, entry, e
  */
 export const COMBE_JUMPS: readonly JumpPad[] = [
   { id: 'combe-roller-1', kind: 'roller', s: 95, xOffset: 0, halfWidth: 8.5, approach: 16, table: 0, landing: 26, height: 0.95, boost: 1.3, flipAllowed: false },
-  { id: 'combe-windlip-1', kind: 'windlip', s: 235, xOffset: 2.6, halfWidth: 6.5, approach: 18, table: 0, landing: 32, height: 1.35, boost: 1.6, flipAllowed: false },
+  { id: 'combe-windlip-1', kind: 'windlip', s: 235, xOffset: 2.6, halfWidth: 6.5, approach: 18, table: 0, landing: 42, height: 1.35, boost: 1.6, flipAllowed: false },
   { id: 'combe-jump-1', kind: 'jump', s: 390, xOffset: -1.5, halfWidth: 7.5, approach: 22, table: 2, landing: 38, height: 1.65, boost: 1.8, flipAllowed: true },
   { id: 'combe-jump-2', kind: 'jump', s: 565, xOffset: 0, halfWidth: 8.0, approach: 24, table: 2, landing: 44, height: 1.85, boost: 2.0, flipAllowed: true },
   { id: 'combe-cliff-1', kind: 'cliff', s: 715, xOffset: 4.5, halfWidth: 4.2, approach: 18, table: 0, landing: 38, height: 2.35, boost: 1.4, flipAllowed: true },
   { id: 'combe-roller-2', kind: 'roller', s: 865, xOffset: 0, halfWidth: 8.5, approach: 18, table: 0, landing: 30, height: 1.15, boost: 1.4, flipAllowed: false },
-  { id: 'combe-windlip-2', kind: 'windlip', s: 995, xOffset: -2.8, halfWidth: 6.5, approach: 18, table: 0, landing: 32, height: 1.4, boost: 1.6, flipAllowed: false },
+  { id: 'combe-windlip-2', kind: 'windlip', s: 995, xOffset: -2.8, halfWidth: 6.5, approach: 18, table: 0, landing: 42, height: 1.4, boost: 1.6, flipAllowed: false },
   { id: 'combe-cliff-2', kind: 'cliff', s: 1120, xOffset: -4.5, halfWidth: 4.2, approach: 18, table: 0, landing: 38, height: 2.25, boost: 1.4, flipAllowed: true },
   { id: 'combe-jump-3', kind: 'jump', s: 1275, xOffset: 0, halfWidth: 8.0, approach: 24, table: 2, landing: 42, height: 1.75, boost: 1.8, flipAllowed: true },
   { id: 'combe-roller-3', kind: 'roller', s: 1440, xOffset: 0, halfWidth: 8.5, approach: 18, table: 0, landing: 30, height: 1.15, boost: 1.4, flipAllowed: false },
   { id: 'combe-cliff-3', kind: 'cliff', s: 1585, xOffset: 4.5, halfWidth: 4.2, approach: 18, table: 0, landing: 36, height: 2.2, boost: 1.4, flipAllowed: true },
-  { id: 'combe-windlip-3', kind: 'windlip', s: 1735, xOffset: -2.2, halfWidth: 7.0, approach: 18, table: 0, landing: 34, height: 1.45, boost: 1.7, flipAllowed: true },
+  { id: 'combe-windlip-3', kind: 'windlip', s: 1735, xOffset: -2.2, halfWidth: 7.0, approach: 18, table: 0, landing: 42, height: 1.45, boost: 1.7, flipAllowed: true },
 ];
 
 export const LIPS = COMBE_JUMPS.map((pad) => pad.s);

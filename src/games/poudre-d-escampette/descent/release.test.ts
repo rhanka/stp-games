@@ -1,18 +1,22 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, expect, it, vi } from 'vitest';
 import { speak } from '../../../core/i18n';
 import { createRecordingRenderer, testTheme } from '../../../core/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
 import { Scene } from '../../../gl3d/scene';
 import { setup, VIEW } from '../../../gl3d/testContext';
-import { createRecordingRenderer3D } from '../../../gl3d/testing';
+import { createRecordingRenderer3D, sceneStats } from '../../../gl3d/testing';
 import createCombe from '../parts/combe';
 import * as course from './course';
+import { createEffects } from './effects';
 import { createHand } from './hand';
 import { createLand } from './land';
 import { drawMap } from './map';
 import { createPanorama } from './panorama';
 import { DescentRenderer } from './render';
-import { DT, start } from './rules';
+import { DT, start, type Craft } from './rules';
 import { createTracks } from './tracks';
 import * as views from './view';
 
@@ -201,4 +205,125 @@ it('retries a failed panorama layer and aborts and closes both decoded images on
   panorama.dispose();
   expect(close).toHaveBeenCalledTimes(2);
   expect(signals.every(signal => signal.aborted)).toBe(true);
+});
+
+it('trims field() by bottom 64 HUD units in upright and flat viewports and locks reduced-motion camera and particles', () => {
+  for (const [width, height] of [[390, 844], [844, 390]] as const) {
+    const round = createCombe({ options: { vue: '3d', materiel: 'skis' }, random: () => 0 });
+    round.fit!({ width, height, wide: width > height, upright: height > width, over: { left: 0, right: 0 } });
+    expect(round.field!()).toEqual([0, 0, width, 0, width, height - 64, 0, height - 64]);
+
+    const r2 = createRecordingRenderer({ width, height });
+    round.render(r2);
+    for (const call of r2.calls.filter((c) => c.method === 'text')) {
+      expect(call.args[2] as number).toBeGreaterThan(height * 0.85);
+    }
+
+    const r3 = createRecordingRenderer3D({ width, height, reducedMotion: true });
+    round.input({ type: 'action', action: 'right', phase: 'down' });
+    for (let i = 0; i < 60; i++) round.update(DT);
+    const first = [...r3.record(round).camera!.views[0].projection];
+    expect(r3.shapes('halo')).toHaveLength(0);
+    for (let i = 0; i < 60; i++) round.update(DT);
+    const second = [...r3.record(round).camera!.views[0].projection];
+    expect(r3.shapes('halo')).toHaveLength(0);
+    // Reduced motion locks FOV at 69 deg (constant projection matrix) and 0 deg roll (right vector y = view[4] = 0).
+    expect(second).toEqual(first);
+    expect(Math.abs(r3.camera!.views[0].view[4])).toBeLessThan(1e-6);
+    round.dispose();
+  }
+});
+
+it('scales spray by surface, triggers wind streaks above 80 km/h, and pauses spray and tracks on rails', () => {
+  const countSpray = (s: number, railId: string | null = null) => {
+    const effects = createEffects();
+    const x = course.centre(s);
+    const ride = { ...start('skis'), s, x, y: course.ground(x, s), speed: 25, edge: 0.7, railId };
+    for (let i = 0; i < 20; i++) effects.step({ ...ride, tick: i, s: s + i * 0.4 }, false);
+    const r = createRecordingRenderer3D();
+    const halo = vi.spyOn(r, 'halo');
+    r.begin(camera);
+    effects.draw(r, { ...ride, s: s + 8 }, s + 4, ride.y + 1.1, x);
+    return halo.mock.calls.filter((args) => args[5] !== 'spray').length;
+  };
+  expect(countSpray(500)).toBeGreaterThan(countSpray(1050) * 5); // powder vs ice at 90 km/h
+  expect(countSpray(500, 'rail-1')).toBe(0);
+
+  const countWind = (speedKmh: number) => {
+    const effects = createEffects();
+    const ride = { ...start('skis'), s: 100, x: course.centre(100), speed: speedKmh / 3.6 };
+    const r = createRecordingRenderer3D();
+    const halo = vi.spyOn(r, 'halo');
+    r.begin(camera);
+    effects.draw(r, ride, 96, ride.y + 1.1, ride.x);
+    return halo.mock.calls.filter((args) => args[5] === 'spray').length;
+  };
+  expect(countWind(75)).toBe(0);
+  expect(countWind(90)).toBeGreaterThan(0);
+
+  // Tracks pause while on a rail
+  const tracks = createTracks();
+  const base = start('skis');
+  for (let i = 0; i < 10; i++) tracks.step({ ...base, tick: i, s: i * 0.5, railId: 'rail-1' });
+  const r = new Scene({ view: VIEW, theme: testTheme, reducedMotion: false });
+  r.begin(camera);
+  const pose = { position: [0, 0, -5] as const, craft: 'skis' as const, crouch: 0, landing: 0, air: false, edge: 0, heading: 0, pitch: 0, fall: 0 };
+  tracks.draw(r, { ...base, tick: 10, s: 5, railId: 'rail-1' }, 2, pose);
+  const shadowOnlyTris = sceneStats(r).triangles;
+  for (let i = 11; i < 30; i++) tracks.step({ ...base, tick: i, s: i * 0.5, railId: null });
+  r.reset();
+  r.begin(camera);
+  tracks.draw(r, { ...base, tick: 30, s: 15, railId: null }, 12, { ...pose, position: [0, 0, -15] });
+  expect(sceneStats(r).triangles).toBeGreaterThan(shadowOnlyTris);
+});
+
+it.each<Craft>(['skis', 'board'])('keeps the Bowl within binding draw-call and triangle budgets at medium and low quality on %s', (craft) => {
+  const carTris = (detail: 'near' | 'far') => {
+    const file = resolve(import.meta.dirname, `assets/sacha-${craft === 'skis' ? 'ski' : 'board'}-${detail}.car`);
+    const buf = gunzipSync(readFileSync(file));
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    return dv.getUint32(12, true) / 3;
+  };
+  const nearRiderTris = carTris('near');
+  const farRiderTris = carTris('far');
+  expect(nearRiderTris).toBeLessThanOrEqual(16_000);
+  expect(farRiderTris).toBeLessThanOrEqual(7_000);
+
+  for (const [level, riderTris, maxTris] of [
+    ['medium', nearRiderTris, 65_000],
+    ['low', farRiderTris, 22_000],
+  ] as const) {
+    const round = createCombe({ options: { vue: '3d', materiel: craft }, random: () => 0 });
+    round.fit!({ width: 390, height: 844, wide: false, upright: true, over: { left: 0, right: 0 } });
+    const scene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level });
+    // Let initial strips refine to full detail for the active quality level before sampling across the descent.
+    for (let i = 0; i < 40; i++) {
+      scene.reset();
+      round.render3d!(scene);
+    }
+    let peakCalls = 0;
+    let peakTris = 0;
+    for (let sample = 0; sample < 60 && !round.outcome.value; sample++) {
+      for (let t = 0; t < 90; t++) {
+        round.update(DT);
+        if (t % 10 === 0) {
+          scene.reset();
+          round.render3d!(scene);
+        }
+      }
+      scene.reset();
+      round.render3d!(scene);
+      const { drawCalls, triangles } = sceneStats(scene);
+      // Subtract the procedural fallback rider and add the real streamed .car mesh triangles.
+      const nonStillTris = triangles - scene.batches.reduce((sum, b) => sum + (b.model && b.count ? (b.count * b.model.indices.length) / 3 : 0), 0);
+      const totalWithRider = triangles - nonStillTris + riderTris;
+      peakCalls = Math.max(peakCalls, drawCalls);
+      peakTris = Math.max(peakTris, totalWithRider);
+      expect(drawCalls, `${craft} ${level} sample ${sample}`).toBeLessThanOrEqual(24);
+      expect(totalWithRider, `${craft} ${level} sample ${sample}`).toBeLessThanOrEqual(maxTris);
+    }
+    expect(peakCalls).toBeGreaterThan(0);
+    expect(peakTris).toBeGreaterThan(riderTris);
+    round.dispose();
+  }
 });

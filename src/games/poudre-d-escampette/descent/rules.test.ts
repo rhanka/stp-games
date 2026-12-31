@@ -205,7 +205,8 @@ describe('a fixed-step descent (B1 + C + F)', () => {
     }
   });
 
-  it.each<Craft>(['skis', 'board'])('clears and lands every Combe jump, wind lip, roller and cliff at three speeds on %s', (craft) => {
+  it.each<Craft>(['skis', 'board'])('clears and lands every Combe jump, wind lip, roller and cliff inside table + landing at three speeds on %s', (craft) => {
+    for (const pad of COMBE_JUMPS.filter((p) => p.kind === 'windlip')) expect(pad.landing, pad.id).toBe(42);
     for (const speed of [15, 21, 27]) {
       for (const pad of COMBE_JUMPS) {
         const startS = Math.max(0, pad.s - pad.approach - 6);
@@ -226,8 +227,21 @@ describe('a fixed-step descent (B1 + C + F)', () => {
         }
         expect(jumped, `${craft} v=${speed} jumped ${pad.id}`).toBe(true);
         expect(landed, `${craft} v=${speed} landed ${pad.id}`).toBe(true);
+        expect(r.s, `${craft} v=${speed} landed inside ${pad.id}`).toBeLessThanOrEqual(pad.s + pad.table + pad.landing);
       }
     }
+  });
+
+  it('runs pure step() within 0.15 ms per step over 5,000 ticks', () => {
+    let r = start('skis');
+    const t0 = performance.now();
+    for (let i = 0; i < 5_000; i++) {
+      if (r.finished) r = start('skis');
+      const steer = (centre(r.s + 12) - r.x) * 0.07 - r.direction * 0.65;
+      r = step(r, { steer, crouch: i % 120 < 40, pop: i % 120 === 40 }, COMBE_COURSE);
+    }
+    const perStepMs = (performance.now() - t0) / 5_000;
+    expect(perStepMs).toBeLessThanOrEqual(0.15);
   });
 
   it('registers Sacha as a file-backed rider description', () => {
