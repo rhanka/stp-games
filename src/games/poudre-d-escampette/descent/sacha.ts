@@ -6,7 +6,12 @@ import { ground } from './course';
 import { drawSacha, type DrawRider, type RiderPose } from './rider';
 import type { Craft } from './rules';
 
-const files = import.meta.glob('./assets/*.bin', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
+import { streamed } from './panorama';
+import skiNear from './assets/sacha-ski-near.bin';
+import skiFar from './assets/sacha-ski-far.bin';
+import boardNear from './assets/sacha-board-near.bin';
+import boardFar from './assets/sacha-board-far.bin';
+
 const JOINTS = 22;
 const POSES = 9; // stand, left, right, tuck, crouch, air, grab, landing, fall
 const STRIDE = 15;
@@ -46,23 +51,8 @@ function read(buffer: ArrayBuffer) {
 }
 
 type Rig = ReturnType<typeof read>;
-function tier(craft: Craft, lod: 'near' | 'far') {
-  let rig: Rig | undefined;
-  let pending = false;
-  let retry = 0;
-  const file = files[`./assets/sacha-${craft === 'board' ? 'board' : 'ski'}-${lod}.bin`];
-  return () => {
-    if (!rig && !pending && performance.now() >= retry) {
-      pending = true;
-      void fetch(file, { signal: AbortSignal.timeout(10_000) }).then(reply => {
-        if (!reply.ok || !reply.body) throw new Error('Sacha download failed');
-        return new Response(reply.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      }).then(buffer => { rig = read(buffer); }).catch(() => { retry = performance.now() + 2500; })
-        .finally(() => { pending = false; });
-    }
-    return rig;
-  };
-}
+const tier = (file: string, lifetime: AbortSignal) => streamed(file, lifetime, async reply =>
+  read(await new Response(reply.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
 
 // Underside samples at the front and rear contact patches, in the studio rig's rest coordinates.
 const feet = {
@@ -94,9 +84,11 @@ function sinkToSnow(pose: RiderPose, joints: Float32Array) {
 }
 
 export function createSacha() {
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
   const equipment = {
-    skis: { near: tier('skis', 'near'), far: tier('skis', 'far') },
-    board: { near: tier('board', 'near'), far: tier('board', 'far') },
+    skis: { near: tier(skiNear, signal), far: tier(skiFar, signal) },
+    board: { near: tier(boardNear, signal), far: tier(boardFar, signal) },
   };
   const models = new Map<Rig, Model>();
   const weights = new Float32Array(POSES);
@@ -106,6 +98,7 @@ export function createSacha() {
   let started = false;
   return {
     start() { started = true; },
+    dispose() { lifetime.abort(); },
     reset() { clock = 0; weights.fill(0); weights[0] = 1; previousCraft = undefined; },
     draw(r: Parameters<DrawRider>[0], p: Parameters<DrawRider>[1], elapsed: number, speed: number) {
       const tiers = equipment[p.craft];

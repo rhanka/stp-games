@@ -17,6 +17,7 @@ const THEME = '@sentropic/design-system-themes/css/sent-tech.css';
 const GAMES = 'src/shell/theme/games.css';
 
 /** The box of a game is drawn while the site is built, by games that are read on their own: no player downloads how. */
+export const modelAssets = /\/descent\/assets\/[^/]+\.bin$/;
 const BOX = /\/src\/games\/[^/]+\/box\.ts$/;
 
 export interface CataloguePlugin extends Plugin {
@@ -50,7 +51,7 @@ export function gameCatalogue(): CataloguePlugin {
 
   async function make(themeFile: string, language: Language): Promise<Made> {
     const sheets = [themeFile, `${root}/${GAMES}`];
-    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf' | 'unsaidLooks'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', plugins: [noStyle] });
+    const { module, dependencies } = await runnerImport<Pick<typeof import('./catalogue.ts'), 'describeGames' | 'behindBox' | 'byShelf' | 'unsaidLooks'>>(`${root}/${SOURCES[language]}`, { root, logLevel: 'warn', assetsInclude: modelAssets, plugins: [noStyle] });
     const data = module.describeGames((await Promise.all(sheets.map((file) => readFile(file, 'utf8')))).join('\n'));
     return { data: { ...data, spare: module.behindBox(data.pictures) }, files: [...dependencies, ...sheets], unsaid: module.unsaidLooks(), byShelf: module.byShelf };
   }

@@ -16,12 +16,20 @@ function transition(s: number, start: number): number {
   return 42 * t ** 3 * (1 - t / 2) + Math.max(0, s - start - 42);
 }
 
+export const POWDER_EDGE = 18;
+export const SNOW_BANDS = [
+  ['powder', 335, .75, 850, -.55],
+  ['ice', 1010, .38, 1160, .65],
+  ['crust', 1325, -.7, 1570, .8],
+] as const;
+
 export function snow(x: number, s: number): Surface {
   const across = x - centre(s);
-  if (s > 1010 + 0.38 * across && s < 1160 + 0.65 * across) return 'ice';
-  if (s > 1325 - 0.7 * across && s < 1570 + 0.8 * across) return 'crust';
-  if ((s > 335 + 0.75 * across && s < 850 - 0.55 * across) || Math.abs(across) > 18) return 'powder';
-  return 'groomed';
+  for (let i = SNOW_BANDS.length - 1; i >= 0; i--) {
+    const [surface, start, entry, end, exit] = SNOW_BANDS[i];
+    if (s > start + entry * across && s < end + exit * across) return surface;
+  }
+  return Math.abs(across) > POWDER_EDGE ? 'powder' : 'groomed';
 }
 
 export function ground(x: number, s: number): number {

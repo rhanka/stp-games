@@ -34,7 +34,7 @@ export class Sculptor {
 
   private grow(capacity: number) {
     const floats = new Float32Array(capacity * MODEL_FLOATS);
-    floats.set(this.floats);
+    new Uint8Array(floats.buffer).set(this.bytes);
     this.floats = floats;
     this.bytes = new Uint8Array(floats.buffer);
     this.shorts = new Uint16Array(floats.buffer);
@@ -93,6 +93,17 @@ export class Sculptor {
     shorts[short + 18] = half(z);
     shorts[short + 19] = 0;
     return i;
+  }
+
+  /** Surface coverage for the descent shader, in the packed vertex attributes. */
+  snow(vertex: number, powder: number, ice: number, crust: number, shade: number, rock: boolean) {
+    const at = vertex * MODEL_FLOATS * 2;
+    this.shorts[at + 13] = half(shade);
+    this.shorts[at + 15] = rock ? halfOf(1) : 0;
+    this.shorts[at + 16] = half(powder);
+    this.shorts[at + 17] = half(ice);
+    this.shorts[at + 18] = half(crust);
+    this.shorts[at + 19] = halfOf(2);
   }
 
   /** Counterclockwise seen from outside. The colour is the one of the last point. */

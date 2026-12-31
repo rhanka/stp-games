@@ -50,11 +50,12 @@ export function createView() {
       tracks = createTracks();
       sacha.reset();
       x = yaw = roll = rise = 0;
-      floor = ground(0, -5);
+      floor = ground(-.48, -2.63);
       dip = 0.21;
       fov = 60;
-      land.prepare(0, 8);
+      land.prime(0);
     },
+    dispose() { panorama.dispose(); sacha.dispose(); },
     step(r: Readonly<Ride>, calm: boolean) {
       effects.step(r, calm);
       tracks.step(r);
@@ -96,7 +97,7 @@ export function createView() {
         eye.view[i + 1] = n * a + c * b;
       }
 
-      land.prepare(r.s, 1);
+      land.prepare(r.s, r3.level === 'low' || r3.level === 'plain');
       r3.begin(camera, look);
       land.draw(r3, r.s);
       panorama.draw(r3, eyeX, y, eyeS);

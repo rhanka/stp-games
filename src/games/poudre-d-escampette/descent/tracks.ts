@@ -11,11 +11,8 @@ const LIMIT = 72;
 const SHADOWS = 12;
 type Edge = { x: number; s: number; y: number };
 interface Mark {
-  edges: readonly [Edge, Edge];
-  xAxis: number;
-  sAxis: number;
+  rows: readonly Edge[][];
   s: number;
-  width: number;
 }
 
 export function contacts(r: Readonly<Ride>): readonly [Edge, Edge] {
@@ -42,10 +39,10 @@ export function createTracks() {
   let next = 0;
   let lastTick = -1;
 
-  function point(x: number, s: number, across: number, along: number, mode: 3 | 4, height: number) {
+  function point(x: number, s: number, across: number, along: number, mode: 3 | 4, y: number) {
     const v = vertex++ * MODEL_FLOATS;
     data[v] = x;
-    data[v + 1] = ground(x, s) + height;
+    data[v + 1] = y;
     data[v + 2] = -s;
     bytes[v * 4 + 13] = 127;
     bytes.set([114, 143, 174, 155], v * 4 + 20);
@@ -92,8 +89,9 @@ export function createTracks() {
         const at = [-padding, 0, length * .5, length, length + padding][row];
         for (let i = 0; i < 3; i++) {
           const u = i - 1;
-          point(ax + ux * at + us * u * width, as + us * at - ux * u * width,
-            u, row === 0 ? -1 : row === 4 ? 1 : 0, 4, .034);
+          const px = ax + ux * at + us * u * width;
+          const ps = as + us * at - ux * u * width;
+          point(px, ps, u, row === 0 ? -1 : row === 4 ? 1 : 0, 4, ground(px, ps) + .034);
           const n = vertex - 1;
           if (row && i) quad(n - 4, n - 3, n, n - 1);
         }
@@ -124,10 +122,16 @@ export function createTracks() {
       }
       if (r.s < next && history.at(-1)) return;
       next = r.s + 0.30;
-      history.push({
-        edges: contacts(r), xAxis: Math.cos(r.direction), sAxis: -Math.sin(r.direction), s: r.s,
-        width: 0.049 + clamp((r.skid - 0.13) * 0.26, 0, 0.105),
-      });
+      const width = 0.049 + clamp((r.skid - 0.13) * 0.26, 0, 0.105);
+      const dx = Math.cos(r.direction) * width;
+      const ds = -Math.sin(r.direction) * width;
+      const rows = contacts(r).map(edge => [-1, -.5, 0, .5, 1].map(u => {
+        const x = edge.x + u * dx;
+        const s = edge.s + u * ds;
+        const height = 0.014 + Math.max(0, 1 - Math.abs(Math.abs(u) - .54) * 2) * .016;
+        return { x, s, y: ground(x, s) + height };
+      }));
+      history.push({ rows, s: r.s });
       if (history.length > LIMIT) history.splice(0, history.length - LIMIT);
     },
     draw(r: Renderer3D, ride: Readonly<Ride>, eyeS: number, pose: RiderPose) {
@@ -142,12 +146,8 @@ export function createTracks() {
               continue;
             }
             const start = vertex;
-            const edge = mark.edges[side];
-            for (const u of [-1, -.5, 0, .5, 1]) {
-              const height = 0.014 + Math.max(0, 1 - Math.abs(Math.abs(u) - .54) * 2) * .016;
-              point(edge.x + u * mark.xAxis * mark.width, edge.s + u * mark.sAxis * mark.width,
-                u, clamp((22 - (ride.s - mark.s)) / 12, 0, 1), 3, height);
-            }
+            const fade = clamp((22 - (ride.s - mark.s)) / 12, 0, 1);
+            for (const [i, { x, s, y }] of mark.rows[side].entries()) point(x, s, i / 2 - 1, fade, 3, y);
             if (previous >= 0) for (let j = 0; j < 4; j++) quad(previous + j, previous + j + 1, start + j + 1, start + j);
             previous = start;
           }

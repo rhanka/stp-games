@@ -2,12 +2,13 @@
 // The shared tiling grain (RGB noise with mipmaps) supplies directional relief at three scales.
 const snow = `
   if (page == 2.0) {
-    vec2 p = vWorld.xz;
-    float nearDetail = 1.0 - smoothstep(20.0, 70.0, vDp);
-    vec3 wind = texture(grain, p * vec2(0.065, 0.035)).rgb;
-    vec3 drift = texture(grain, p * vec2(0.30, 0.12) + wind.rg * 0.28).rgb;
+    highp vec2 p = vWorld.xz;
+    highp float snowDepth = 1.0 / gl_FragCoord.w;
+    float nearDetail = 1.0 - smoothstep(20.0, 70.0, snowDepth);
+    vec3 wind = snowGrain(p * vec2(0.065, 0.035)).rgb;
+    vec3 drift = snowGrain(p * vec2(0.30, 0.12) + wind.rg * 0.28).rgb;
     #if DESCENT_DETAIL
-      vec3 crystal = texture(grain, p * 2.45).rgb;
+      vec3 crystal = snowGrain(p * 2.45).rgb;
     #else
       vec3 crystal = vec3(.5);
     #endif
@@ -16,25 +17,25 @@ const snow = `
     float crust = cover.z;
     float groom = clamp(1.0 - cover.x - ice - crust, 0.0, 1.0);
 
-    float furrow = 6.283185 * (p.x * 8.5 + wind.g * .65 + p.y * .13);
+    highp float furrow = 6.283185 * (p.x * 8.5 + wind.g * .65 + p.y * .13);
     float cord = (1.0 - smoothstep(0.35, 3.1, fwidth(furrow))) * groom;
-    float ripple = p.x * 1.23 + p.y * 2.61 + 4.8 * wind.r;
+    highp float ripple = p.x * 1.23 + p.y * 2.61 + 4.8 * wind.r;
     float plate = smoothstep(0.39, 0.57, drift.b + wind.b * 0.14) * crust;
     vec2 bump = (wind.gb - 0.5) * vec2(.34, .26)
       + (drift.gr - .5) * vec2(.31, .23)
-      + cos(ripple) * vec2(.104, .079)
+      + cos(snowPhase(ripple)) * vec2(.104, .079)
       + (crystal.rg - 0.5) * (.18 + plate * .31) * nearDetail;
-    bump.x += cos(furrow) * cord * .26;
+    bump.x += cos(snowPhase(furrow)) * cord * .26;
     vec3 normal = normalize(n + vec3(bump.x, 0.0, bump.y) * (1.0 - ice * 0.89));
 
     float crack = 0.0;
     if (ice > 0.001 && nearDetail > 0.0) {
-      vec2 warp = p * vec2(.68, .42) + wind.rg * .44;
-      float crackA = abs(sin(warp.x + sin(warp.y * 1.73) * .71));
-      float crackB = abs(sin(warp.y * 1.27 + sin(warp.x * 1.57) * .82));
+      highp vec2 warp = p * vec2(.68, .42) + wind.rg * .44;
+      float crackA = abs(sin(snowPhase(warp.x + sin(snowPhase(warp.y * 1.73)) * .71)));
+      float crackB = abs(sin(snowPhase(warp.y * 1.27 + sin(snowPhase(warp.x * 1.57)) * .82)));
       crack = (1.0 - smoothstep(.017, .077, min(crackA, crackB))) * ice * nearDetail * smoothstep(.26, .52, drift.g);
     }
-    vec3 white = vec3(.77, .86, .96) * (.89 + .18 * wind.b + .14 * drift.b - .11 * plate + .045 * sin(furrow) * cord);
+    vec3 white = vec3(.77, .86, .96) * (.89 + .18 * wind.b + .14 * drift.b - .11 * plate + .045 * sin(snowPhase(furrow)) * cord);
     vec3 glacier = vec3(.41, .59, .74) * (.94 + .12 * wind.g + .07 * drift.g);
     vec3 surface = mix(white, glacier, ice) * (1.0 - crack * .28);
     float side = max(dot(normal, keyDir), 0.0);
@@ -51,18 +52,24 @@ const snow = `
       + reflection * mix(vec3(.13, .26, .37), vec3(.40, .52, .66), smoothstep(.25, .80, wind.b))
       + glint * vec3(.75, .86, .96);
     litSnow *= mix(vec3(1.0), vec3(.40, .57, .77), vSpruceShadow);
-    vec3 fogged = mix(litSnow, vec3(.45, .58, .71), min(.74, 1.0 - exp(-max(vDp - 37.0, 0.0) * .006)));
-    res = vec4(dev(fogged), 1.0);
+    vec3 fogged = mix(litSnow, vec3(.45, .58, .71), min(.74, 1.0 - exp(-max(snowDepth - 37.0, 0.0) * .006)));
+    vec3 stone = base * (.55 + .38 * side);
+    res = vec4(dev(mix(fogged, stone, vStone)), 1.0);
     return;
   }
 `;
 
 export function snowShaders(vertex: string, fragment: string, detail: boolean): [string, string] {
-  if (!fragment.includes('vec3 base =')) return [vertex, fragment];
-  vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout vec3 vSnow;\nout float vSpruceShadow;')
-    .replace('vUV = within.xyw;', 'vUV = within.xyw; vSnow = within.xyz; vSpruceShadow = own.y;');
-  fragment = fragment.replace('in vec3 vUV;', 'in vec3 vUV;\nin vec3 vSnow;\nin float vSpruceShadow;')
-    .replace('  float gls =', `
+  if (!fragment.includes('vec3 base')) return [vertex, fragment];
+  vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout vec3 vSnow;\nout float vSpruceShadow;\nout float vStone;')
+    .replace(/vUV\s*=\s*within\.xyw;/, 'vUV = within.xyw; vSnow = within.xyz; vSpruceShadow = own.y; vStone = own.w;');
+  fragment = fragment.replace('in vec3 vUV;', `in vec3 vUV;
+in vec3 vSnow;
+in float vSpruceShadow;
+in float vStone;
+highp float snowPhase(highp float phase) { return mod(phase, 6.2831853); }
+vec4 snowGrain(highp vec2 uv) { return textureGrad(grain, fract(uv), dFdx(uv), dFdy(uv)); }`)
+    .replace(/float gls\s*=/, `
 #define DESCENT_DETAIL ${Number(detail)}
 ` + snow + '  float gls =');
   return [vertex, fragment];

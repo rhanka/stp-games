@@ -25,18 +25,18 @@ export class DescentRenderer extends SteppedRenderer {
 
   protected override extendShaders(vertex: string, fragment: string): [string, string] {
     // Each studio vertex uses two arbitrary joints. The car format keeps its adjacent-joint encoding.
-    vertex = vertex.replace('joints[16];', 'joints[22];').replace('if (vUV.z < -0.5 && j >= 0)', `
+    vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)/, `
   if (vUV.z == -4.0) {
     mat3x4 m = joints[int(within.z)];
     m += (joints[int(within.x)] - m) * within.y;
     p = vec4(p, 1.0) * m;
     n = vec4(n, 0.0) * m;
   } else if (vUV.z < -0.5 && vUV.z > -3.5 && j >= 0)`);
-    fragment = fragment.replace('float page = round(vUV.z);', `float page = round(vUV.z);
+    fragment = fragment.replace(/float page\s*=\s*round\(vUV\.z\);/, `float page = round(vUV.z);
   if (page == -5.0) {
     vec4 photo = texture(modelAtlas, vUV.xy);
     if (photo.a < 0.48) discard;
-    vec3 srgb = mix(photo.rgb * 12.92, 1.055 * pow(photo.rgb, vec3(1.0 / 2.4)) - 0.055, step(0.00313, photo.rgb));
+    vec3 srgb = mix(photo.rgb * 12.92, 1.055 * pow(max(photo.rgb, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.00313, photo.rgb));
     res = vec4(srgb, 1.0);
     return;
   }

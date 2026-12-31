@@ -105,7 +105,7 @@ export interface Sent {
 }
 
 /** Vertices and indices on the graphics card. */
-interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer; revision?: number }
+interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer; revision?: number; vertexBytes?: number; indexBytes?: number }
 
 export const isSolid = ({ shape, translucent }: Batch) => !translucent && shape !== 'shadow';
 
@@ -288,11 +288,23 @@ export class SceneRenderer {
     const { gl } = this;
     const { vertices, indices } = mesh ?? sharedGeometry();
     const mould = known ?? { vertices: gl.createBuffer(), elements: gl.createBuffer() };
-    const usage = revision === undefined ? gl.STATIC_DRAW : gl.DYNAMIC_DRAW;
     gl.bindBuffer(gl.ARRAY_BUFFER, mould.vertices);
-    gl.bufferData(gl.ARRAY_BUFFER, vertices, usage);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mould.elements);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, usage);
+    if (revision === undefined) {
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    } else {
+      if ((mould.vertexBytes ?? -1) < vertices.byteLength) {
+        mould.vertexBytes = vertices.buffer.byteLength;
+        gl.bufferData(gl.ARRAY_BUFFER, mould.vertexBytes, gl.DYNAMIC_DRAW);
+      }
+      if ((mould.indexBytes ?? -1) < indices.byteLength) {
+        mould.indexBytes = indices.buffer.byteLength;
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mould.indexBytes, gl.DYNAMIC_DRAW);
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, indices);
+    }
     mould.revision = revision;
     this.#moulds.set(mesh, mould);
     return mould;
@@ -360,6 +372,11 @@ export class SceneRenderer {
     gl.deleteVertexArray(vertexArray);
     gl.deleteBuffer(instances);
     buffers.delete(batch);
+    const atlas = batch.model?.atlas;
+    if (atlas && !this.scene.batches.some(other => other !== batch && other.model?.atlas === atlas)) {
+      gl.deleteTexture(this.#atlases.get(atlas) ?? null);
+      this.#atlases.delete(atlas);
+    }
     const own = batch.mesh ?? batch.model;
     const mould = own && moulds.get(own);
     if (!mould) return;

@@ -1,8 +1,9 @@
 import { half } from '../../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
-import ridges from './assets/ridges.webp';
-import foothills from './assets/near.webp';
+import { readPackAsset } from '../../../pwa/library';
+import ridges from './assets/alpine-ridges.bin';
+import foothills from './assets/alpine-near.bin';
 
 const DEG = Math.PI / 180;
 const NOTHING = () => {};
@@ -43,33 +44,49 @@ function band(atlas: ImageBitmap, radius: number, rise: number): Model {
   return { vertices, indices, atlas };
 }
 
-async function image(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error('Panorama download failed');
-  return createImageBitmap(await response.blob(), { premultiplyAlpha: 'none' });
+/** An optional resource can retry after a break, with no request left after the round. */
+export function streamed<T>(url: string, lifetime: AbortSignal, decode: (reply: Response) => Promise<T>, discard?: (asset: T) => void) {
+  let value: T | undefined;
+  let retry = 0;
+  return () => {
+    if (!value && !lifetime.aborted && performance.now() >= retry) {
+      retry = Infinity;
+      const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10_000)]);
+      void readPackAsset(url, signal).then(decode).then(asset => {
+        if (lifetime.aborted) discard?.(asset);
+        else value = asset;
+      }).catch(() => { retry = performance.now() + 2500; });
+    }
+    return value;
+  };
+}
+
+function layer(url: string, radius: number, rise: number, lifetime: AbortSignal) {
+  return streamed(url, lifetime, async reply =>
+    band(await createImageBitmap(await reply.blob(), { premultiplyAlpha: 'none' }), radius, rise),
+  model => model.atlas!.close());
 }
 
 export function createPanorama() {
-  let far: Model | undefined;
-  let near: Model | undefined;
+  const lifetime = new AbortController();
+  const far = layer(ridges, 960, 1.25, lifetime.signal);
+  // The bottom arc stays behind the furthest strip, even when parallax pulls it forward.
+  const near = layer(foothills, 248, 1.24, lifetime.signal);
   let started = false;
+  const draw = (r: Renderer3D, model: Model | undefined, name: string, x: number, y: number, z: number) => {
+    if (!model) return;
+    r.push();
+    r.translate(x, y, z);
+    r.still(name, () => model, NOTHING, model);
+    r.pop();
+  };
   return {
-    start() {
-      if (started) return;
-      started = true;
-      void image(ridges).then(atlas => { far = band(atlas, 960, 1.25); }, () => {});
-      void image(foothills).then(atlas => { near = band(atlas, 154, 1.24); }, () => {});
-    },
+    start() { started = true; far(); near(); },
     draw(r: Renderer3D, x: number, y: number, s: number) {
-      r.push();
-      r.translate(x * 0.88, y + 14, -s);
-      if (far) r.still('descent-panorama', () => far!, NOTHING);
-      r.pop();
-      if (!near || !far) return;
-      r.push();
-      r.translate(x * .15 + 6 * Math.sin(s / 105), y - 3, -s + 20 * Math.sin(s / 140));
-      r.still('descent-foothills', () => near!, NOTHING);
-      r.pop();
+      if (!started) return;
+      draw(r, far(), 'descent-panorama', x * 0.88, y + 14, -s);
+      draw(r, near(), 'descent-foothills', x * .15 + 6 * Math.sin(s / 105), y - 3, -s + 20 * Math.sin(s / 140));
     },
+    dispose() { lifetime.abort(); far()?.atlas?.close(); near()?.atlas?.close(); },
   };
 }
