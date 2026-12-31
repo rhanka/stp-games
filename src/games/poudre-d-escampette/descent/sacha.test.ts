@@ -186,6 +186,55 @@ function measureGrabDistances(
   };
 }
 
+function createBootSoleMeasurer(
+  eq: 'ski' | 'board',
+  verts: readonly { p: Vec3; j0: number; j1: number; w: number }[],
+  indices: Uint16Array,
+) {
+  const bootSoles = (bj: number) => {
+    const idx: number[] = [];
+    let minY = Infinity;
+    for (let i = 0; i < verts.length; i++) if (verts[i].j0 === bj) minY = Math.min(minY, verts[i].p[1]);
+    for (let i = 0; i < verts.length; i++) if (verts[i].j0 === bj && verts[i].p[1] <= minY + 0.015) idx.push(i);
+    return idx;
+  };
+  const leftSoles = bootSoles(8), rightSoles = bootSoles(16);
+  const leftTris: [number, number, number][] = [];
+  const rightTris: [number, number, number][] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    const i0 = indices[t], i1 = indices[t + 1], i2 = indices[t + 2], c = verts[i0].j0;
+    if (eq === 'board' ? c === 5 : c === 13) leftTris.push([i0, i1, i2]);
+    if (eq === 'board' ? c === 5 : c === 21) rightTris.push([i0, i1, i2]);
+  }
+  const skin = (joints: Float32Array, i: number): Vec3 => {
+    const v = verts[i], p0 = applyJoint(joints, v.j0, v.p);
+    if (!v.w) return p0;
+    const p1 = applyJoint(joints, v.j1, v.p);
+    return add(p0, scale(sub(p1, p0), v.w));
+  };
+  const minDist = (joints: Float32Array, soles: readonly number[], tris: readonly [number, number, number][]) => {
+    const skinnedTris = tris.map(([i0, i1, i2]) => [skin(joints, i0), skin(joints, i1), skin(joints, i2)] as const);
+    let best = Infinity;
+    for (const s of soles) {
+      const p = skin(joints, s);
+      for (const [a, b, c] of skinnedTris) best = Math.min(best, pointTriDist(p, a, b, c));
+    }
+    return best;
+  };
+  return (joints: Float32Array) => ({
+    left: minDist(joints, leftSoles, leftTris),
+    right: minDist(joints, rightSoles, rightTris),
+  });
+}
+
+function assertPurePoseMatch(blended: Float32Array, baked: Float32Array, context: string) {
+  for (let j = 0; j < JOINTS; j++) {
+    for (let k = 0; k < 12; k++) {
+      expect(Math.abs(blended[j * 12 + k] - baked[j * 12 + k]), `${context} J${j}[${k}]`).toBeLessThan(1e-3);
+    }
+  }
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -194,30 +243,44 @@ afterEach(() => {
 describe('Sacha rig limb lengths, pose transitions, and grab reach', () => {
   it.each([
     ['ski', 'near'], ['ski', 'far'], ['board', 'near'], ['board', 'far'],
-  ] as const)('keeps exact rest limb lengths and SO(3) joints across all 9 baked poses and all 36 transitions on %s (%s)', (eq, lod) => {
-    const { matrices, rig } = readRawCar(eq, lod);
+  ] as const)('keeps exact rest limb lengths, pure poses, and boot-to-craft contact across all 9 poses and 36 transitions on %s (%s)', (eq, lod) => {
+    const { matrices, verts, indices, rig } = readRawCar(eq, lod);
+    const measureBoots = createBootSoleMeasurer(eq, verts, indices);
     const joints = new Float32Array(JOINTS * 12);
     const scratch = new Float32Array(JOINTS * 4);
     const weights = new Float32Array(POSES);
 
-    // Every pure pose (raw baked matrices AND blended through preparePoses/blendPoses)
+    // Every pure pose: raw baked matrices, joint-by-joint pure reproduction (B2), and boot-to-craft contact (B1)
     for (let p = 0; p < POSES; p++) {
-      assertRigidLimbs(matrices.subarray(p * JOINTS * 12, (p + 1) * JOINTS * 12), eq === 'ski', `${eq}-${lod} raw pose ${p}`);
+      const baked = matrices.subarray(p * JOINTS * 12, (p + 1) * JOINTS * 12);
+      assertRigidLimbs(baked, eq === 'ski', `${eq}-${lod} raw pose ${p}`);
+      const rawBoots = measureBoots(baked);
+      expect(rawBoots.left, `${eq}-${lod} raw pose ${p} L_boot->craft`).toBeLessThan(0.01);
+      expect(rawBoots.right, `${eq}-${lod} raw pose ${p} R_boot->craft`).toBeLessThan(0.01);
+
       weights.fill(0);
       weights[p] = 1;
       blendPoses(rig.poses, weights, joints, scratch);
+      assertPurePoseMatch(joints, baked, `${eq}-${lod} pure pose ${p}`);
       assertRigidLimbs(joints, eq === 'ski', `${eq}-${lod} blended pose ${p}`);
+      const blendedBoots = measureBoots(joints);
+      expect(blendedBoots.left, `${eq}-${lod} blended pose ${p} L_boot->craft`).toBeLessThan(0.01);
+      expect(blendedBoots.right, `${eq}-${lod} blended pose ${p} R_boot->craft`).toBeLessThan(0.01);
     }
 
-    // Every pairwise transition across intermediate blend fractions
+    // Every pairwise transition across intermediate blend fractions (rigidity + B1 boot-to-craft contact)
     for (let a = 0; a < POSES; a++) {
       for (let b = a + 1; b < POSES; b++) {
+        const bootLimit = eq === 'board' && (a === 8 || b === 8) ? 0.03 : 0.01;
         for (const t of [0.1, 0.25, 0.5, 0.75, 0.9]) {
           weights.fill(0);
           weights[a] = 1 - t;
           weights[b] = t;
           blendPoses(rig.poses, weights, joints, scratch);
           assertRigidLimbs(joints, eq === 'ski', `${eq}-${lod} blend ${a}->${b}@${t}`);
+          const boots = measureBoots(joints);
+          expect(boots.left, `${eq}-${lod} blend ${a}->${b}@${t} L_boot->craft`).toBeLessThan(bootLimit);
+          expect(boots.right, `${eq}-${lod} blend ${a}->${b}@${t} R_boot->craft`).toBeLessThan(bootLimit);
         }
       }
     }
@@ -230,6 +293,10 @@ describe('Sacha rig limb lengths, pose transitions, and grab reach', () => {
     ] as const) {
       blendPoses(rig.poses, mix, joints, scratch);
       assertRigidLimbs(joints, eq === 'ski', `${eq}-${lod} multi ${label}`);
+      const boots = measureBoots(joints);
+      const bootLimit = eq === 'board' && mix[8] > 0 ? 0.03 : 0.01;
+      expect(boots.left, `${eq}-${lod} multi ${label} L_boot->craft`).toBeLessThan(bootLimit);
+      expect(boots.right, `${eq}-${lod} multi ${label} R_boot->craft`).toBeLessThan(bootLimit);
     }
   });
 
@@ -255,54 +322,103 @@ describe('Sacha rig limb lengths, pose transitions, and grab reach', () => {
     expect(m.rightReach, `${eq}-${lod} right arm not collapsed`).toBeGreaterThan(0.25);
   });
 
-  it.each<Craft>(['skis', 'board'])('preserves exact limb lengths through live createSacha transitions and held grabs on %s', async (craft) => {
+  it.each<Craft>(['skis', 'board'])('preserves exact limb lengths, boot contact, far LOD, and smooth held grabs on the live path for %s', async (craft) => {
     const eq = craft === 'skis' ? 'ski' : 'board';
     const nearCar = readRawCar(eq, 'near');
     const farCar = readRawCar(eq, 'far');
+    const measureNearBoots = createBootSoleMeasurer(eq, nearCar.verts, nearCar.indices);
+    const measureFarBoots = createBootSoleMeasurer(eq, farCar.verts, farCar.indices);
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url.includes('far') ? farCar.gz : nearCar.gz, { status: 200 })));
 
     const sacha = createSacha(craft, COMBE_COURSE, SACHA, drawSacha);
     sacha.start();
     const camera = createPerspectiveCamera(VIEW, { distance: 10, area: { x: 0, y: 0, width: 390, height: 844 } });
     const scene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level: 'medium' });
+    const farScene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level: 'low' });
 
     const basePose: RiderPose = {
       craft, position: [0, 0, 0], heading: 0, pitch: 0, edge: 0, crouch: 0, air: false, landing: 0, fall: 0,
     };
 
-    const drawStep = (pose: RiderPose, dt = DT, speed = 18): Model | undefined => {
-      scene.reset();
-      scene.begin(camera);
-      sacha.draw(scene, pose, dt, speed);
-      return scene.batches.find((b) => b.model?.joints)?.model;
+    const drawOn = (target: Scene, pose: RiderPose, dt = DT, speed = 18): Model | undefined => {
+      target.reset();
+      target.begin(camera);
+      sacha.draw(target, pose, dt, speed);
+      return target.batches.find((b) => b.model?.joints)?.model;
     };
+    const drawStep = (pose: RiderPose, dt = DT, speed = 18): Model | undefined => drawOn(scene, pose, dt, speed);
 
-    await vi.waitFor(() => expect(drawStep(basePose, 0)).toBeDefined());
+    await vi.waitFor(() => {
+      expect(drawOn(scene, basePose, 0)?.indices.length).toBe(nearCar.indices.length);
+      expect(drawOn(farScene, basePose, 0)?.indices.length).toBe(farCar.indices.length);
+    });
 
-    // Drive through every realistic state transition: stand -> left -> right -> tuck -> crouch -> air -> grab (all 4 kinds + switch) -> landing -> fall
+    // Draw the far rig once on the live path and verify its joints and boot-to-craft contact.
+    const farModel = drawOn(farScene, { ...basePose, crouch: 0.6 }, 0, 18);
+    expect(farModel?.indices.length).toBe(farCar.indices.length);
+    assertRigidLimbs(farModel!.joints!, craft === 'skis', `${craft} live far rig`);
+    const farBoots = measureFarBoots(farModel!.joints!);
+    expect(farBoots.left, `${craft} live far L_boot->craft`).toBeLessThan(0.01);
+    expect(farBoots.right, `${craft} live far R_boot->craft`).toBeLessThan(0.01);
+
+    // Drive through every realistic state transition: stand -> left -> right -> tuck -> crouch -> air -> grab (with live ramp) -> release -> landing -> fall
     const stages: { label: string; frames: number; speed: number; pose: Partial<RiderPose> }[] = [
       { label: 'carve-left', frames: 12, speed: 18, pose: { edge: -0.86 } },
       { label: 'carve-right', frames: 12, speed: 18, pose: { edge: 0.86 } },
       { label: 'tuck', frames: 12, speed: 28, pose: { edge: 0, crouch: 1 } },
       { label: 'crouch', frames: 12, speed: 12, pose: { crouch: 1 } },
-      { label: 'air', frames: 12, speed: 18, pose: { crouch: 0, air: true } },
-      { label: 'grab-nose', frames: 28, speed: 18, pose: { air: true, grab: 'nose', grabAmount: 1 } },
+      { label: 'air', frames: 18, speed: 18, pose: { crouch: 0, air: true } },
+      { label: 'grab-nose', frames: 18, speed: 18, pose: { air: true, grab: 'nose' } },
+      { label: 'grab-release', frames: 12, speed: 18, pose: { air: true, grab: null, grabAmount: 0 } },
       { label: 'landing', frames: 12, speed: 18, pose: { air: false, grab: null, grabAmount: 0, landing: 1 } },
-      { label: 'fall', frames: 14, speed: 10, pose: { landing: 0, fall: 0.5 } },
+      { label: 'grab-after-land', frames: 12, speed: 18, pose: { air: true, grab: 'nose', landing: 0.85 } },
+      { label: 'fall', frames: 14, speed: 10, pose: { air: false, grab: null, grabAmount: 0, landing: 0, fall: 0.5 } },
     ];
+
+    const grabSurfaceOf = (joints: Float32Array) => {
+      const m = measureGrabDistances(eq, nearCar.verts, nearCar.indices, joints);
+      return { surface: craft === 'skis' ? m.leftSurface : m.rightSurface, grip: craft === 'skis' ? m.leftGrip : m.rightGrip };
+    };
 
     for (const stage of stages) {
       let lastModel: Model | undefined;
+      const grabDists: number[] = [];
       for (let f = 0; f < stage.frames; f++) {
-        const grabAmount = stage.label === 'grab-nose' ? Math.min(1, (f + 1) / 10) : stage.pose.grabAmount ?? 0;
-        lastModel = drawStep({ ...basePose, ...stage.pose, grabAmount }, DT, stage.speed);
+        // Mirror view.ts: grabAmount = clamp(grabHold * 6, 0, 1) with grabHold = (f + 1) * DT.
+        const grabAmount = stage.pose.grab ? Math.min(1, (f + 1) * DT * 6) : stage.pose.grabAmount ?? 0;
+        const landing = stage.label === 'grab-after-land' ? Math.max(0, 0.85 - (f * DT) / 0.28) : stage.pose.landing ?? 0;
+        lastModel = drawStep({ ...basePose, ...stage.pose, grabAmount, landing }, DT, stage.speed);
         expect(lastModel?.joints, `${craft} ${stage.label}#${f}`).toBeDefined();
         assertRigidLimbs(lastModel!.joints!, craft === 'skis', `${craft} ${stage.label}#${f}`);
+        const boots = measureNearBoots(lastModel!.joints!);
+        const bootLimit = craft === 'board' && stage.label === 'fall' ? 0.03 : 0.015;
+        expect(boots.left, `${craft} ${stage.label}#${f} L_boot->craft`).toBeLessThan(bootLimit);
+        expect(boots.right, `${craft} ${stage.label}#${f} R_boot->craft`).toBeLessThan(bootLimit);
+        if (stage.label === 'grab-nose' || stage.label === 'grab-release' || stage.label === 'grab-after-land') {
+          grabDists.push(grabSurfaceOf(lastModel!.joints!).surface);
+        }
       }
       if (stage.label === 'grab-nose') {
-        const m = measureGrabDistances(eq, nearCar.verts, nearCar.indices, lastModel!.joints!);
-        const grabSurface = craft === 'skis' ? m.leftSurface : m.rightSurface;
-        expect(grabSurface, `${craft} held nose grab surface dist`).toBeLessThan(0.015);
+        // Smooth entry: frame 1 is still approaching (not teleported), and distance decreases into contact.
+        expect(grabDists[0], `${craft} grab entry frame 1 smooth`).toBeGreaterThan(0.05);
+        expect(grabDists[0], `${craft} grab entry frame 1 < air`).toBeLessThan(0.45);
+        expect(grabDists[2], `${craft} grab entry progressing`).toBeLessThan(grabDists[0]);
+        // Reaches the craft by 0.15 s (frame 9, right at the 0.14 s trick threshold) and stays locked while held.
+        expect(grabDists[8], `${craft} grab contact at 0.15s`).toBeLessThan(0.015);
+        const end = grabSurfaceOf(lastModel!.joints!);
+        expect(end.surface, `${craft} held nose grab surface dist`).toBeLessThan(0.015);
+        expect(end.grip, `${craft} held nose grab palm-grip dist`).toBeLessThan(0.03);
+      }
+      if (stage.label === 'grab-release') {
+        // Smooth exit: frame 1 after release is mid-transition, then eases monotonically back to airborne pose.
+        expect(grabDists[0], `${craft} grab exit frame 1 moves off craft`).toBeGreaterThan(0.02);
+        expect(grabDists[0], `${craft} grab exit frame 1 smooth`).toBeLessThan(grabDists[grabDists.length - 1] * 0.5);
+        expect(grabDists[2], `${craft} grab exit progressing`).toBeGreaterThan(grabDists[0]);
+        expect(grabDists[grabDists.length - 1], `${craft} grab exit returns to air`).toBeGreaterThan(0.15);
+      }
+      if (stage.label === 'grab-after-land') {
+        // Residual landing timer must not keep the hand off the craft when re-launching into a held grab.
+        expect(grabDists[8], `${craft} grab after land contact at 0.15s`).toBeLessThan(0.015);
       }
     }
 

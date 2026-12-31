@@ -80,21 +80,41 @@ function matToQuat(m: Float32Array, o: number, out: Float32Array, q: number) {
   out[q] = x * inv; out[q + 1] = y * inv; out[q + 2] = z * inv; out[q + 3] = w * inv;
 }
 
+function pivotWorld(m: Float32Array, base: number, j: number): readonly [number, number, number] {
+  const o = base + j * 12, k = j * 3, px = PIVOT[k], py = PIVOT[k + 1], pz = PIVOT[k + 2];
+  return [
+    m[o] * px + m[o + 1] * py + m[o + 2] * pz + m[o + 3],
+    m[o + 4] * px + m[o + 5] * py + m[o + 6] * pz + m[o + 7],
+    m[o + 8] * px + m[o + 9] * py + m[o + 10] * pz + m[o + 11],
+  ];
+}
+
 /** Decomposes baked pose matrices into parent-relative unit quaternions and root pivot positions for rigid FK blending. */
 export function preparePoses(matrices: Float32Array): PreparedPoses {
   const world = new Float32Array(POSES * JOINTS * 4);
   const quats = new Float32Array(POSES * JOINTS * 4);
   const roots = new Float32Array(POSES * JOINTS * 3);
   for (let p = 0; p < POSES; p++) {
+    const base = p * MATRIX;
+    const [lx, ly, lz] = pivotWorld(matrices, base, 8);
+    const [rx, ry, rz] = pivotWorld(matrices, base, 16);
     for (let j = 0; j < JOINTS; j++) {
-      const m = p * MATRIX + j * 12, q = (p * JOINTS + j) * 4, par = PARENT[j];
+      const m = base + j * 12, q = (p * JOINTS + j) * 4, par = PARENT[j];
       matToQuat(matrices, m, world, q);
       if (par < 0) {
         quats[q] = world[q]; quats[q + 1] = world[q + 1]; quats[q + 2] = world[q + 2]; quats[q + 3] = world[q + 3];
-        const k = j * 3, px = PIVOT[k], py = PIVOT[k + 1], pz = PIVOT[k + 2], r = (p * JOINTS + j) * 3;
-        roots[r] = matrices[m] * px + matrices[m + 1] * py + matrices[m + 2] * pz + matrices[m + 3];
-        roots[r + 1] = matrices[m + 4] * px + matrices[m + 5] * py + matrices[m + 6] * pz + matrices[m + 7];
-        roots[r + 2] = matrices[m + 8] * px + matrices[m + 9] * py + matrices[m + 10] * pz + matrices[m + 11];
+        const [wx, wy, wz] = pivotWorld(matrices, base, j), r = (p * JOINTS + j) * 3;
+        if (j === 5 || j === 13 || j === 21) {
+          // Store craft pivot offset in the craft's local frame relative to its boot anchor so boots stay locked during transitions.
+          const dx = wx - (j === 13 ? lx : j === 21 ? rx : (lx + rx) * .5);
+          const dy = wy - (j === 13 ? ly : j === 21 ? ry : (ly + ry) * .5);
+          const dz = wz - (j === 13 ? lz : j === 21 ? rz : (lz + rz) * .5);
+          roots[r] = matrices[m] * dx + matrices[m + 4] * dy + matrices[m + 8] * dz;
+          roots[r + 1] = matrices[m + 1] * dx + matrices[m + 5] * dy + matrices[m + 9] * dz;
+          roots[r + 2] = matrices[m + 2] * dx + matrices[m + 6] * dy + matrices[m + 10] * dz;
+        } else {
+          roots[r] = wx; roots[r + 1] = wy; roots[r + 2] = wz;
+        }
       } else {
         const pq = (p * JOINTS + par) * 4;
         const ax = -world[pq], ay = -world[pq + 1], az = -world[pq + 2], aw = world[pq + 3];
@@ -138,13 +158,15 @@ export function blendPoses(poses: PreparedPoses, weights: ArrayLike<number>, joi
     let wx = 0, wy = 0, wz = 0;
     if (par < 0) {
       qx = lx; qy = ly; qz = lz; qw = lw;
-      for (let p = 0; p < POSES; p++) {
-        const w = weights[p];
-        if (!w) continue;
-        const r = (p * JOINTS + j) * 3;
-        wx += w * roots[r]; wy += w * roots[r + 1]; wz += w * roots[r + 2];
+      if (j !== 5 && j !== 13 && j !== 21) {
+        for (let p = 0; p < POSES; p++) {
+          const w = weights[p];
+          if (!w) continue;
+          const r = (p * JOINTS + j) * 3;
+          wx += w * roots[r]; wy += w * roots[r + 1]; wz += w * roots[r + 2];
+        }
+        wx *= invSum; wy *= invSum; wz *= invSum;
       }
-      wx *= invSum; wy *= invSum; wz *= invSum;
     } else {
       const pq = par * 4, ax = world[pq], ay = world[pq + 1], az = world[pq + 2], aw = world[pq + 3];
       qx = aw * lx + ax * lw + ay * lz - az * ly;
@@ -169,6 +191,26 @@ export function blendPoses(poses: PreparedPoses, weights: ArrayLike<number>, joi
     joints[m] = r00; joints[m + 1] = r01; joints[m + 2] = r02; joints[m + 3] = wx - (r00 * px + r01 * py + r02 * pz);
     joints[m + 4] = r10; joints[m + 5] = r11; joints[m + 6] = r12; joints[m + 7] = wy - (r10 * px + r11 * py + r12 * pz);
     joints[m + 8] = r20; joints[m + 9] = r21; joints[m + 10] = r22; joints[m + 11] = wz - (r20 * px + r21 * py + r22 * pz);
+  }
+  // Anchor craft joints (5 = board, 13 = left ski, 21 = right ski) to the blended boot pivots.
+  const [lbx, lby, lbz] = pivotWorld(joints, 0, 8);
+  const [rbx, rby, rbz] = pivotWorld(joints, 0, 16);
+  for (const j of [5, 13, 21]) {
+    let ox = 0, oy = 0, oz = 0;
+    for (let p = 0; p < POSES; p++) {
+      const w = weights[p];
+      if (!w) continue;
+      const r = (p * JOINTS + j) * 3;
+      ox += w * roots[r]; oy += w * roots[r + 1]; oz += w * roots[r + 2];
+    }
+    ox *= invSum; oy *= invSum; oz *= invSum;
+    const m = j * 12, k = j * 3, px = PIVOT[k], py = PIVOT[k + 1], pz = PIVOT[k + 2];
+    const wx = (j === 13 ? lbx : j === 21 ? rbx : (lbx + rbx) * .5) + joints[m] * ox + joints[m + 1] * oy + joints[m + 2] * oz;
+    const wy = (j === 13 ? lby : j === 21 ? rby : (lby + rby) * .5) + joints[m + 4] * ox + joints[m + 5] * oy + joints[m + 6] * oz;
+    const wz = (j === 13 ? lbz : j === 21 ? rbz : (lbz + rbz) * .5) + joints[m + 8] * ox + joints[m + 9] * oy + joints[m + 10] * oz;
+    joints[m + 3] = wx - (joints[m] * px + joints[m + 1] * py + joints[m + 2] * pz);
+    joints[m + 7] = wy - (joints[m + 4] * px + joints[m + 5] * py + joints[m + 6] * pz);
+    joints[m + 11] = wz - (joints[m + 8] * px + joints[m + 9] * py + joints[m + 10] * pz);
   }
 }
 
@@ -261,11 +303,11 @@ export function createSacha(
       }
       const { model, poses } = rig;
       const fall = Math.sin(Math.PI * clamp(p.fall, 0, 1) ** 0.52) ** 0.58;
-      const landing = clamp(p.landing, 0, 1) * (1 - fall);
+      const landing = p.air ? 0 : clamp(p.landing, 0, 1) * (1 - fall);
       const free = (1 - fall - landing);
       const onRail = Math.abs(p.railAngle ?? 0) > 0.1;
       const carve = p.air || onRail ? 0 : clamp(Math.abs(p.edge) / 0.86, 0, 1) * free;
-      const grab = p.air ? clamp(p.grabAmount ?? 0, 0, 1) : 0;
+      const grab = p.air ? (p.grab ? 1 : clamp(p.grabAmount ?? 0, 0, 1)) : 0;
       const tuck = clamp((speed - 15) / 12, 0, 1);
       const ground = p.air ? 0 : free - carve;
       // The studio board stance faces across the board and loads the opposite carve pose.
@@ -276,8 +318,9 @@ export function createSacha(
         p.air ? free * (1 - grab) : 0, p.air ? free * grab : 0, landing, fall,
       ];
       const { joints } = model;
+      const rate = grab > 0 ? 25 : 15;
       for (let pose = 0; pose < POSES; pose++) {
-        weights[pose] = near(weights[pose], Math.fround(wanted[pose]), 15, elapsed);
+        weights[pose] = near(weights[pose], Math.fround(wanted[pose]), rate, elapsed);
       }
       blendPoses(poses, weights, joints, world);
       placeRider(r, p, sinkToSnow(p, joints, course));
