@@ -30,7 +30,7 @@ export interface Flat {
   fit(width: number, height: number): void;
   /** Outline of the snow where one can ski. */
   field(): readonly number[];
-  draw(r: Renderer, ride: Ride, hour: Hour, play: Play | null, clock: number, mode?: Mode): void;
+  draw(r: Renderer, ride: Ride, hour: Hour, play: Play | null, clock: number, mode: Mode): void;
 }
 
 export function createFlat(): Flat {
@@ -45,7 +45,7 @@ export function createFlat(): Flat {
       const half = Math.min(width / 2, (34 * SCALE * height) / VIEW.height);
       return [width / 2 - half, 0, width / 2 + half, 0, width / 2 + half, height, width / 2 - half, height];
     },
-    draw(r, { slope, rider, gone, door, time }, hour, play, clock) {
+    draw(r, { slope, rider, gone, door, time }, hour, play, clock, mode) {
       const u = (SCALE * height) / VIEW.height;
       /** Size of the signs, which have no metres. */
       const z = u / SCALE;
@@ -163,17 +163,7 @@ export function createFlat(): Flat {
         const t = (clock * 3 + i * 0.2) % 1;
         r.circle(X(rider.x) - (rider.edge * t * 26 + Math.sin(i * 9) * 5) * z, Y(rider.s) - t * 26 * z, (2 + 6 * t) * z, withAlpha(WHITE, 0.7 * (1 - t)));
       }
-      const ball = play?.ball;
-      if (ball) {
-        const size = ball.size * u;
-        r.circle(X(ball.x) + 6, Y(ball.s) + 8, size, withAlpha(INK, 0.2));
-        r.circle(X(ball.x), Y(ball.s), size, WHITE);
-        r.circle(X(ball.x), Y(ball.s), size, withAlpha(INK, 0.35), { stroke: 2 });
-        for (let i = 0; i < 6; i++) {
-          const roll = Math.sin(ball.roll + i * 1.7);
-          r.circle(X(ball.x) + Math.sin(i * 2.4) * size * 0.6, Y(ball.s) + roll * size * 0.7, size * 0.16, i < ball.taken ? [INK, PINE2, RED, BROWN, TRUNK][i % 5] : lane);
-        }
-      }
+      if (play) mode.drawFlat?.(r, play, X, Y, u, lane);
     },
   };
 }

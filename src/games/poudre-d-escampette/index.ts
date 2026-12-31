@@ -21,8 +21,8 @@ const AFTER = 2.6;
 /** For the lessons: a wide, soft slope. `sky`: high in the air, waiting for the hand. */
 const LESSON: Plan = { seed: 5, word: '.'.repeat(80), steep: 0.24, half: 14, sway: 14 };
 
-const lesson = (index: number, prepared?: string, action?: string): TutorialStep =>
-  ({ ...texts.tutorial[index], ...(prepared && { start: { prepared, options: { niveau: 'facile' } } }), ...(action && { action }) });
+const lesson = (index: number, prepared: string, action?: string): TutorialStep =>
+  ({ ...texts.tutorial[index], start: { prepared, options: { niveau: 'facile' } }, ...(action && { action }) });
 
 const meta: GameMeta = {
   id: 'poudre-d-escampette',
@@ -81,7 +81,7 @@ function createClassic(ctx: GameContext): GameInstance {
   const sounds = createSounds(ctx.sound);
   const command = { ...REST };
   const banner: Banner = { text: '', more: '', age: 0, gold: false };
-  const status = signal(texts.ready[0]);
+  const status = signal(worded(texts.ready));
   const score = signal<number | null>(null);
   /** During a run, the banners and the signs say on the picture what the status says to a screen reader. */
   const written = signal(false);
@@ -109,9 +109,10 @@ function createClassic(ctx: GameContext): GameInstance {
   /** Why this start is refused, or nothing. */
   const shut = () => (run.missing ? `${run.name}. ${texts.locked(run.missing)}` : missingHero() ? `${texts.heroes[HEROES[hero].id][0]}. ${texts.locked(missingHero())}` : '');
   const start = () => {
-    if (shut()) {
+    const reason = shut();
+    if (reason) {
       ctx.sound?.('error');
-      status.value = shut();
+      status.value = reason;
       return;
     }
     play = learning ? QUIET : mode.start(run, ride, level, saved);
@@ -134,7 +135,6 @@ function createClassic(ctx: GameContext): GameInstance {
   };
 
   show(chosen);
-  status.value = worded(texts.ready);
   if (learning) {
     start();
     if (prepared === 'sky') {
@@ -216,7 +216,7 @@ function createClassic(ctx: GameContext): GameInstance {
     },
     field: () => (scene ? scene.eye.field(ride) : flat.field()),
     render(r) {
-      if (!scene) flat.draw(r, ride, run.hour, play, clock);
+      if (!scene) flat.draw(r, ride, run.hour, play, clock, mode);
       if (!play) drawStation(r, layout, run, runs.length, HEROES[hero].id, missingHero());
       else {
         drawRun(r, layout, ride, play, banner);
@@ -245,7 +245,7 @@ const alpineMeta: Partial<GameMeta> = {
   }, meta.options![2]],
 };
 
-const variants = new WeakMap<GameModule, Map<boolean, GameModule>>();
+const variants = new WeakMap<GameModule, [GameModule?, GameModule?]>();
 const module: GameModule = {
   meta: {
     ...meta,
@@ -254,10 +254,8 @@ const module: GameModule = {
   forAge(age, loaded) {
     const classic = age === '3-6';
     let pages = variants.get(loaded);
-    if (!pages) variants.set(loaded, pages = new Map());
-    let page = pages.get(classic);
-    if (!page) pages.set(classic, page = { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } });
-    return page;
+    if (!pages) variants.set(loaded, pages = []);
+    return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };
   },
   create(ctx) {
     if (ctx.options.mode === 'combe') return (ctx.part as (context: GameContext) => GameInstance)(ctx);

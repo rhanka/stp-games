@@ -1,6 +1,7 @@
 import type { Renderer3D } from '../../../core/contract';
 import { bake } from '../../../gl3d/bake';
-import { drawBall } from '../hero3d';
+import { withAlpha } from '../../../gl/color';
+import { drawBall, paint } from '../hero3d';
 import { clamp, DT, near } from '../maths';
 import type { Ball, Mode, Play } from '../mode';
 import { save } from '../progress';
@@ -32,6 +33,10 @@ const shown = (done: number) => [0, 1, 2].map((i) => goalAt(done + i, done));
 
 const THINGS = ['snowman', 'pine', 'chair', 'chamois', 'chalet'] as const;
 const nothing = () => {};
+
+const ink = paint(0x1d2748);
+const white = paint(0xffffff);
+const debris = [ink, ...[0x2f8a6b, 0xff3b4e, 0x9b6238, 0x5b3d2f].map(paint)];
 
 const mode: Mode = {
   runs(saved, level, random) {
@@ -106,6 +111,18 @@ const mode: Mode = {
       },
     };
     return play;
+  },
+  drawFlat(r, { ball }, x, y, scale, snow) {
+    if (!ball) return;
+    const size = ball.size * scale;
+    const px = x(ball.x), py = y(ball.s);
+    r.circle(px + 6, py + 8, size, withAlpha(ink, 0.2));
+    r.circle(px, py, size, white);
+    r.circle(px, py, size, withAlpha(ink, 0.35), { stroke: 2 });
+    for (let i = 0; i < 6; i++) {
+      const roll = Math.sin(ball.roll + i * 1.7);
+      r.circle(px + Math.sin(i * 2.4) * size * 0.6, py + roll * size * 0.7, size * 0.16, i < ball.taken ? debris[i % 5] : snow);
+    }
   },
   /** The ball with all that it has met. */
   draw(r3: Renderer3D, { ball }: Play) {

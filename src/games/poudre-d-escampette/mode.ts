@@ -1,5 +1,6 @@
 /** What each of the three parts gives to the game: its runs, and what happens during one of them. */
-import type { Outcome, Renderer3D } from '../../core/contract';
+import type { Outcome, Renderer, Renderer3D } from '../../core/contract';
+import type { Color } from '../../gl/types';
 import type { Ghost } from './ghost';
 import type { Saved } from './progress';
 import type { Level, Ride } from './rules';
@@ -44,5 +45,6 @@ export interface Mode {
   runs(saved: Saved, level: Level, random: () => number): readonly Run[];
   start(run: Run, ride: Ride, level: Level, saved: Saved): Play;
   /** Things of this mode only. */
+  drawFlat?(r: Renderer, play: Play, x: (metres: number) => number, y: (metres: number) => number, scale: number, snow: Color): void;
   draw?(r3: Renderer3D, play: Play, clock: number): void;
 }
