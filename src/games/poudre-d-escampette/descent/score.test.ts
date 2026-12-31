@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { frenchFaults } from '../../../core/testing';
+import createBosses from '../parts/bosses';
+import createCombe from '../parts/combe';
+import createPark from '../parts/park';
+import * as bossesStory from '../stories/bosses';
+import * as combeStory from '../stories/combe';
+import * as parkStory from '../stories/park';
+import * as mainTexts from '../texts';
+import { COMBE_COURSE } from './course';
+import { MOGULS_COURSE } from './mogulsCourse';
+import { PARK_COURSE } from './parkCourse';
+import { DT, start } from './rules';
+import { scoreRun } from './score';
+
+describe('scoring, stars and bilingual lessons (E + G)', () => {
+  it('scores park by tricks, moguls by line+air+time, and combe by line+time+tricks with first star for any careful finish', () => {
+    const baseCombe = start('skis', COMBE_COURSE);
+    const carefulCombe = scoreRun('combe', { ...baseCombe, trickScore: 0, falls: 0 }, 118);
+    const fastTrickyCombe = scoreRun('combe', { ...baseCombe, trickScore: 3_500, falls: 0 }, 78);
+    expect(carefulCombe.stars).toBeGreaterThanOrEqual(1);
+    expect(fastTrickyCombe.stars).toBe(3);
+    expect(fastTrickyCombe.total).toBeGreaterThan(carefulCombe.total);
+    expect(fastTrickyCombe.breakdown.tricks).toBe(3_500);
+    expect(fastTrickyCombe.breakdown.line).toBeGreaterThan(0);
+    expect(fastTrickyCombe.breakdown.time).toBeGreaterThan(0);
+
+    const basePark = start('board', PARK_COURSE);
+    const carefulPark = scoreRun('park', { ...basePark, trickScore: 0, falls: 0 }, 80);
+    const midPark = scoreRun('park', { ...basePark, trickScore: 4_000, falls: 1 }, 74);
+    const proPark = scoreRun('park', { ...basePark, trickScore: 8_500, falls: 0 }, 70);
+    expect(carefulPark.total).toBe(0);
+    expect(carefulPark.stars).toBe(1);
+    expect(midPark.stars).toBe(2);
+    expect(proPark.stars).toBe(3);
+
+    const baseBosses = start('skis', MOGULS_COURSE);
+    const carefulBosses = scoreRun('bosses', { ...baseBosses, mogulsAbsorbed: 10, mogulsBucked: 2, mogulLineTicks: 800, mogulFieldTicks: 1000, trickScore: 0, falls: 0 }, 56);
+    const proBosses = scoreRun('bosses', { ...baseBosses, mogulsAbsorbed: 24, mogulsBucked: 0, mogulLineTicks: 1000, mogulFieldTicks: 1000, trickScore: 2_500, falls: 0 }, 45);
+    expect(carefulBosses.stars).toBeGreaterThanOrEqual(1);
+    expect(proBosses.stars).toBe(3);
+    expect(proBosses.total).toBeGreaterThan(carefulBosses.total);
+    expect(proBosses.breakdown.air).toBe(2_500);
+    expect(proBosses.breakdown.line).toBeGreaterThan(4_000);
+    expect(proBosses.breakdown.time).toBeGreaterThan(2_000);
+  });
+
+  it('completes every short lesson action for Combe, Snowpark and Les Bosses', () => {
+    // Combe: steer, jump, trick
+    const didCombe: string[] = [];
+    const cSteer = createCombe({ options: { vue: '2d', materiel: 'skis' }, prepared: 'lesson:steer', random: () => 0, did: (a) => didCombe.push(a) });
+    cSteer.input({ type: 'action', action: 'right', phase: 'down' });
+    for (let i = 0; i < 12; i++) cSteer.update(DT);
+    expect(didCombe).toContain('turned');
+    cSteer.dispose();
+
+    const cJump = createCombe({ options: { vue: '2d', materiel: 'skis' }, prepared: 'lesson:jump', random: () => 0, did: (a) => didCombe.push(a) });
+    cJump.input({ type: 'action', action: 'down', phase: 'down' });
+    for (let i = 0; i < 20; i++) cJump.update(DT);
+    cJump.input({ type: 'action', action: 'down', phase: 'up' });
+    cJump.update(DT);
+    expect(didCombe).toContain('jumped');
+    cJump.dispose();
+
+    const cTrick = createCombe({ options: { vue: '2d', materiel: 'board' }, prepared: 'lesson:trick', random: () => 0, did: (a) => didCombe.push(a) });
+    cTrick.input({ type: 'action', action: 'right', phase: 'down' });
+    for (let i = 0; i < 20; i++) cTrick.update(DT);
+    expect(didCombe).toContain('tricked');
+    cTrick.dispose();
+
+    // Park: rail lesson completes when riding onto the box
+    const didPark: string[] = [];
+    const pRail = createPark({ options: { vue: '2d', materiel: 'board' }, prepared: 'lesson:rail', random: () => 0, did: (a) => didPark.push(a) });
+    for (let i = 0; i < 120 && !didPark.includes('railed'); i++) pRail.update(DT);
+    expect(didPark).toContain('railed');
+    pRail.dispose();
+
+    // Bosses: absorb lesson completes when holding over bumps
+    const didBosses: string[] = [];
+    const bAbsorb = createBosses({ options: { vue: '2d', materiel: 'skis' }, prepared: 'lesson:absorb', random: () => 0, did: (a) => didBosses.push(a) });
+    bAbsorb.input({ type: 'action', action: 'down', phase: 'down' });
+    for (let i = 0; i < 120 && !didBosses.includes('absorbed'); i++) bAbsorb.update(DT);
+    expect(didBosses).toContain('absorbed');
+    bAbsorb.dispose();
+  });
+
+  it('keeps all teen texts and short lessons under 60 chars, bilingual, and free of French faults', () => {
+    for (const lesson of [mainTexts.fr.alpine.combeLesson, mainTexts.fr.alpine.parkLesson, mainTexts.fr.alpine.bossesLesson]) {
+      for (const step of lesson) {
+        expect([...step.text].length, step.text).toBeLessThanOrEqual(60);
+        if (step.keys) expect([...step.keys].length, step.keys).toBeLessThanOrEqual(60);
+      }
+    }
+    for (const lesson of [mainTexts.en.alpine.combeLesson, mainTexts.en.alpine.parkLesson, mainTexts.en.alpine.bossesLesson]) {
+      for (const step of lesson) {
+        expect([...step.text].length, step.text).toBeLessThanOrEqual(60);
+        if (step.keys) expect([...step.keys].length, step.keys).toBeLessThanOrEqual(60);
+      }
+    }
+    expect(frenchFaults([
+      mainTexts.fr,
+      combeStory.fr, combeStory.fr.falls(1), combeStory.fr.falls(3),
+      parkStory.fr, parkStory.fr.falls(1), parkStory.fr.falls(3),
+      bossesStory.fr, bossesStory.fr.falls(1), bossesStory.fr.falls(3),
+    ])).toEqual([]);
+  });
+});
