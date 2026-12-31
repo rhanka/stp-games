@@ -9,24 +9,35 @@ export function tableSlots(position: number) {
 }
 
 /** Drop the chooser's references when a table leaves, even if its file is still coming. */
-export function previewWindow<T>(read: (index: number) => T | undefined, load: (index: number) => Promise<T | undefined>, wake: () => void) {
+export function previewWindow<T>(read: (index: number) => T | undefined, load: (index: number) => Promise<T | undefined>,
+  wake: () => void, reload = load) {
   const visible = new Map<number, { value?: T }>();
+  function request(index: number, ask: typeof load) {
+    const entry = { value: read(index) };
+    visible.set(index, entry);
+    if (entry.value !== undefined) return;
+    void ask(index).then(value => {
+      if (visible.get(index) !== entry) return;
+      entry.value = value;
+      if (value !== undefined) wake();
+    }, () => {});
+  }
   return {
     keep(indices: readonly number[]) {
       for (const index of visible.keys()) if (!indices.includes(index)) visible.delete(index);
       // Give the table in the middle first claim on the loader.
       for (const index of [...indices].reverse()) {
-        if (visible.has(index)) continue;
-        const entry = { value: read(index) };
-        visible.set(index, entry);
-        if (entry.value === undefined) void load(index).then(value => {
-          if (visible.get(index) !== entry) return;
-          entry.value = value;
-          wake();
-        }, () => {});
+        if (!visible.has(index)) request(index, load);
       }
     },
-    get: (index: number) => visible.get(index)?.value,
+    get(index: number) {
+      const entry = visible.get(index);
+      return entry && (entry.value ??= read(index));
+    },
+    retry() {
+      for (const [index, entry] of visible) if (entry.value === undefined) request(index, reload);
+      wake();
+    },
     dispose: () => visible.clear(),
   };
 }

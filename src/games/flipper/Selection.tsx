@@ -24,6 +24,10 @@ const load = async (index: number) => {
   await openings.askPart(game, READY[index].value);
   return read(index);
 };
+const reload = async (index: number) => {
+  await openings.askPartAgain(game, READY[index].value);
+  return read(index);
+};
 
 function FlatPicture({ id }: { id: string }) {
   const [failed, fail] = useState(false);
@@ -41,9 +45,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   const position = useRef(initial.current);
   const wake = useRef<() => void>(() => {});
   const alive = useRef(true);
-  const pending = useRef(false);
-  const close = useRef(onClose);
-  close.current = onClose;
+  const pending = useRef<symbol | undefined>(undefined);
   const [index, settle] = useState(initial.current);
   const [flatCentre, setFlatCentre] = useState(initial.current);
   const [flat, setFlat] = useState(options.vue === '2d');
@@ -51,6 +53,12 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   const [error, setError] = useState(false);
   const selected = READY[index];
   const result = results.of(game, selected.value, '');
+
+  function cancel() {
+    pending.current = undefined;
+    setBusy(false);
+    setError(false);
+  }
 
   useLayoutEffect(() => {
     const element = track.current!;
@@ -62,19 +70,19 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
         else wake.current();
       },
       onSettle(next) {
+        cancel();
         settle(next);
-        setError(false);
         wake.current();
       },
     });
     control.current = carousel;
-    const resize = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
+    let lastWidth = element.getBoundingClientRect().width;
+    const resize = new ResizeObserver(() => {
+      const width = element.getBoundingClientRect().width;
       if (width === lastWidth) return;
       lastWidth = width;
       carousel.refresh();
     });
-    let lastWidth = -1;
     resize.observe(element);
     return () => {
       resize.disconnect();
@@ -83,61 +91,81 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   }, [flat]);
 
   useLayoutEffect(() => {
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      close.current();
-    };
     track.current?.focus({ preventScroll: true });
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
   }, []);
   useLayoutEffect(() => () => { alive.current = false; }, []);
 
   async function confirm() {
     const carousel = control.current;
-    if (pending.current || !carousel || Math.abs(carousel.position - index) > 0.035) return;
-    pending.current = true;
+    if (pending.current || !carousel || carousel.index !== index) return;
+    // Confirm the title the player sees, stopping any scroll that would replace it.
+    carousel.go(index, 'instant');
+    const at = carousel.position;
+    const attempt = Symbol();
+    pending.current = attempt;
     setBusy(true);
     setError(false);
     const part = read(index) ?? await load(index).catch(() => undefined);
-    if (!alive.current) return;
-    if (part && onStart({ ...options, table: selected.value })) return;
+    if (!alive.current || pending.current !== attempt) return;
+    if (carousel !== control.current || carousel.position !== at) return cancel();
+    if (part) {
+      if (onStart({ ...options, table: selected.value })) return;
+      wake.current();
+    }
     setError(true);
     setBusy(false);
-    pending.current = false;
+    pending.current = undefined;
   }
 
   const flatSlots = flat ? tableSlots(flatCentre) : [];
   const label = (at: number) => words.position(READY[at].label, at + 1, READY.length);
-  return <main class="g-theme flipper-selection" data-table={selected.value}>
+  return <main class="g-theme flipper-selection" data-table={selected.value} onKeyDown={event => {
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancel();
+      onClose();
+    } else if (event.key === 'Tab') {
+      const controls = event.currentTarget.querySelectorAll<HTMLElement>('button, [tabindex="0"]');
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.target !== (event.shiftKey ? first : last)) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }}>
     <header class="flipper-selection-head">
-      <button type="button" onClick={onClose} aria-label={words.back}>←</button>
+      <button type="button" onClick={() => { cancel(); onClose(); }} aria-label={words.back}>←</button>
       <h1>{words.title}</h1>
     </header>
     <div class="carousel flipper-carousel" role="group" aria-roledescription={words.carousel} aria-label={texts.options.table}>
       <div class="carousel__stage">
         {!flat && <div class="carousel__background" aria-hidden="true">
-          <SelectionStage position={position} settled={index} wake={wake} read={read} load={load}
+          <SelectionStage position={position} settled={index} wake={wake} read={read} load={load} reload={reload}
             fallback={() => {
               initial.current = index;
               setFlatCentre(index);
               setFlat(true);
             }} />
         </div>}
-        <div class="carousel__track" ref={track} tabIndex={0} role="group" aria-label={texts.options.table} inert={busy}>
+        <div class="carousel__track" ref={track} tabIndex={0} role="group" aria-label={texts.options.table}
+          onKeyDownCapture={event => {
+            if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) cancel();
+          }}
+          onPointerDown={cancel} onWheel={cancel}>
           {READY.map(({ value }, i) => <div key={value} class="carousel__item" role="group" aria-label={label(i)} inert={index !== i}>
             {flatSlots.includes(i) && <FlatPicture id={value} />}
           </div>)}
         </div>
       </div>
       <div class="carousel__controls">
-        <button type="button" aria-label={words.previous} disabled={busy || index === 0} onClick={() => control.current?.previous()}>←</button>
+        <button type="button" aria-label={words.previous} aria-disabled={index === 0}
+          onClick={() => { if (index > 0) { cancel(); control.current?.previous(); } }}>←</button>
         <div class="flipper-dots">
           {READY.map(({ value }, i) => <button key={value} type="button" aria-label={label(i)} aria-current={i === index ? 'true' : undefined}
-            disabled={busy} onClick={() => control.current?.go(i)}><span class="carousel__dot" aria-hidden="true" /></button>)}
+            onClick={() => { if (i !== index) cancel(); control.current?.go(i); }}><span class="carousel__dot" aria-hidden="true" /></button>)}
         </div>
-        <button type="button" aria-label={words.next} disabled={busy || index === READY.length - 1} onClick={() => control.current?.next()}>→</button>
+        <button type="button" aria-label={words.next} aria-disabled={index === READY.length - 1}
+          onClick={() => { if (index < READY.length - 1) { cancel(); control.current?.next(); } }}>→</button>
       </div>
       <div class="carousel__announcement" aria-live="polite" aria-atomic="true">{label(index)}</div>
     </div>
@@ -151,7 +179,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
         </span>}
       </p>}
       {error && <p role="alert">{words.unavailable}</p>}
-      <button class="g-play" type="button" data-round-confirm="table" disabled={busy} onClick={confirm}>{busy ? words.loading : words.play}</button>
+      <button class="g-play" type="button" data-round-confirm="table" aria-disabled={busy} onClick={confirm}>{busy ? words.loading : words.play}</button>
     </footer>
   </main>;
 }

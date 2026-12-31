@@ -44,3 +44,25 @@ it('loads the centre first, reuses remaining previews, and ignores arrivals afte
   expect(window.get(3)).toBeUndefined();
   expect(wake).toHaveBeenCalledTimes(1);
 });
+
+it('retries only visible missing files on reconnect and keeps the newest attempt', async () => {
+  let interrupted!: (value: string | undefined) => void;
+  let recovered!: (value: string) => void;
+  const read = (index: number) => index === 1 ? 'ready' : undefined;
+  const load = vi.fn(() => new Promise<string | undefined>(resolve => { interrupted = resolve; }));
+  const reload = vi.fn(() => new Promise<string>(resolve => { recovered = resolve; }));
+  const wake = vi.fn();
+  const window = previewWindow(read, load, wake, reload);
+
+  window.keep([1, 0]);
+  window.retry();
+  expect(reload.mock.calls).toEqual([[0]]);
+  recovered('connected');
+  interrupted(undefined);
+  await Promise.resolve();
+  expect(window.get(0)).toBe('connected');
+  expect(window.get(1)).toBe('ready');
+  expect(wake).toHaveBeenCalledTimes(2);
+  window.retry();
+  expect(reload).toHaveBeenCalledTimes(1);
+});

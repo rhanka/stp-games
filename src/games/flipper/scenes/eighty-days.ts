@@ -577,8 +577,8 @@ export function eightyDays(world: World): Scenery {
       if (room) {
         quay(w);
         for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
+        for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
       }
-      for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
       // The trunk: straps over its edge, corners of brass.
       for (const s of [-1, 1]) for (const z of [7.6, 11, 17]) {
         w.use('satin', STRAP, z);
@@ -611,12 +611,14 @@ export function eightyDays(world: World): Scenery {
       trestle(w);
       plankRamp(w, ramp.slice(0, hinge + 1), 1.1, WAY, IVORY, 1, 1.75);
       wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 });
-      slope(w);
-      w.at(-6.6, 0, 5.05, () => {
-        w.use('earth', 'c08a5a');
-        w.scaled(1.4, 0.1, 1.15, () => w.lump(0, 0, 0, 1, 3, 18, 0.03));
-      });
-      put(w, -6.6, 0.06, 5.05, 0.88, () => elephant(w), -0.75);
+      if (room) {
+        slope(w);
+        w.at(-6.6, 0, 5.05, () => {
+          w.use('earth', 'c08a5a');
+          w.scaled(1.4, 0.1, 1.15, () => w.lump(0, 0, 0, 1, 3, 18, 0.03));
+        });
+        put(w, -6.6, 0.06, 5.05, 0.88, () => elephant(w), -0.75);
+      }
       put(w, bell.x, 0, bell.z, 1.15, () => gongFrame(w), bell.turn);
       w.at(...CLOCK.at, () => {
         clock(w);
@@ -753,16 +755,18 @@ export function eightyDays(world: World): Scenery {
       const pushed = arch(view.age('porter') / 0.5);
       stand(r, show.trolley, porter.x + 0.12 * pushed, 0, porter.z - 0.32 - 0.12 * pushed, porter.turn, -0.4 * tilt(view.age('porter')), 0, 0.8); // clear of the lane of the launcher
 
-      // The elephant lifts its trunk.
-      const met = view.age('elephant');
-      const lift = smooth(met / 0.4) * (1 - smooth((met - 1) / 0.6));
-      stand(r, show.trunk, TRUNK[0], 1.22, TRUNK[1], -0.75, 0, 1.5 * lift + 0.05 * Math.sin(time * 0.9), 0.88);
+      if (!view.arcade) {
+        // The elephant lifts its trunk.
+        const met = view.age('elephant');
+        const lift = smooth(met / 0.4) * (1 - smooth((met - 1) / 0.6));
+        stand(r, show.trunk, TRUNK[0], 1.22, TRUNK[1], -0.75, 0, 1.5 * lift + 0.05 * Math.sin(time * 0.9), 0.88);
 
-      // The sledge goes along the slope, then comes back.
-      const slid = view.age('sledge');
-      const run = smooth(slid / 0.7) * (1 - smooth((slid - 1.2) / 1.4));
-      stand(r, show.sledge, 6.75, 0.44, 5.9 - 1.8 * run, 1.75, 0.05 * Math.sin(time * 1.4) - 0.1 * run);
-      if (run > 0) for (let i = 0; i < 5; i++) r.halo(6.6 + 0.14 * (i % 3), 0.5, 6.7 - 1.6 * run + 0.18 * i, 0.5, CLOUD);
+        // The sledge goes along the slope, then comes back.
+        const slid = view.age('sledge');
+        const run = smooth(slid / 0.7) * (1 - smooth((slid - 1.2) / 1.4));
+        stand(r, show.sledge, 6.75, 0.44, 5.9 - 1.8 * run, 1.75, 0.05 * Math.sin(time * 1.4) - 0.1 * run);
+        if (run > 0) for (let i = 0; i < 5; i++) r.halo(6.6 + 0.14 * (i % 3), 0.5, 6.7 - 1.6 * run + 0.18 * i, 0.5, CLOUD);
+      }
       // Snow falls while the planet shows its white side.
       snow(r, 1 - Math.min(1, Math.abs(round - 3) / 0.55), time);
 

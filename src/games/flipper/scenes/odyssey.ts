@@ -553,7 +553,7 @@ export function odyssey(world: World): Scenery {
         const mine = Math.max(0, blows * -s);
         stand(r, show.gale, s * 6.2, 1.5 - 3.6 * (1 - smooth(1.3 - 1.8 * Math.abs(now - 1))) + 0.12 * Math.sin(time * 1.4 + s), 0.7, s > 0 ? Math.PI : 0, s * 0.3, 0, 0.72 + 0.16 * mine, 0.15 * mine);
       }
-      for (let i = 0; i < LEAPS.length; i++) {
+      if (!view.arcade) for (let i = 0; i < LEAPS.length; i++) {
         const t = (time * 0.32 + i * 0.37) % 1;
         if (t > 0.6 || now > (i > 1 ? 0.3 : 1.6) && now < 2.6) continue; // not before the cheeks of a wind, nor among the rocks
         const k = t / 0.6;

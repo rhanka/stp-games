@@ -92,7 +92,10 @@
 }
 
 .flipper-carousel .carousel__controls button { cursor: pointer; }
-.flipper-carousel .carousel__controls button:disabled { cursor: default; }
+.flipper-carousel .carousel__controls button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--st-semantic-text-muted);
+}
 
 .flipper-dots { display: flex; }
 
