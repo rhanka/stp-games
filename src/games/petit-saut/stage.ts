@@ -85,7 +85,7 @@ export interface Stage {
 export function createStage(world: World, hero: () => HeroId, trail: () => TrailId | null = () => null): Stage {
   const effects = createEffects();
   const place: Place = { x: 0, row: 0, ground: 0, lift: 0, under: 0 };
-  const moment: Moment = { air: -1, landed: 9, waited: 0, end: -1, water: false, push: 1 };
+  const moment: Moment = { air: -1, landed: 9, waited: 0, end: -1, water: false, won: false, push: 1 };
   const seen = { ...world.tally };
   let ended = false;
   let landed = 9;
@@ -110,6 +110,7 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
     moment.waited = still ? 0 : waited;
     moment.end = -1;
     moment.water = false;
+    moment.won = false;
     moment.push = row.kind !== 'meadow' ? headingOf(row, world.time) : 1;
     if (world.giant) {
       // It walks on the bed of a river.
@@ -130,6 +131,12 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       const t = still ? 1 : 1 - (1 - end.elapsed / END_TIME) ** 2;
       moment.end = t;
       moment.water = end.cause === 'water';
+      moment.won = end.cause === 'goal';
+      if (moment.won) {
+        const p = still ? 1 : end.elapsed / END_TIME;
+        place.lift = p >= 1 ? 0 : Math.abs(Math.sin(Math.PI * 2 * p)) * 0.45 * (1 - 0.35 * p);
+        return;
+      }
       if (moment.water) {
         place.ground = place.under = SPLASH_TOP - 0.2 * t;
         return;
@@ -242,7 +249,10 @@ export function createStage(world: World, hero: () => HeroId, trail: () => Trail
       if (tally.nears !== seen.nears) effects.burst('star', hog.x, ground + 0.4, -hog.row, 6, 1.1);
       if (end && !ended) {
         ended = true;
-        if (end.cause === 'water') {
+        if (end.cause === 'goal') {
+          effects.ring(hog.x, ground + 0.02, -hog.row, 0.8);
+          effects.burst('star', hog.x, ground + 0.5, -hog.row, 14, 1.8);
+        } else if (end.cause === 'water') {
           effects.ring(hog.x, 0.03, -hog.row, 0.8);
           effects.burst('drop', hog.x, 0.1, -hog.row, 14, 1.5);
         } else {
