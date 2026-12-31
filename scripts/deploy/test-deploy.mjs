@@ -49,7 +49,7 @@ test('Release and Deploy mirror the repository list in their job guards', () => 
   const workflow = (name) => load(readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), 'utf8'));
   const release = workflow('release');
   const deploy = workflow('deploy');
-  const guard = '(' + repositories.map((name) => `github.repository == '${name}'`).join(' || ') + ')';
+  const guard = '(' + repositories.map((name) => `github.repository == '${name}'`).join(' || ') + ")" + " && github.repository_id == '1507756052'";
   assert.equal(release.jobs.build.if, guard + " && (github.event_name == 'push' || github.ref == 'refs/heads/main')");
   assert.ok(deploy.jobs.prepare.if.startsWith(guard + " && github.ref == 'refs/heads/main' &&"));
   const compress = (condition) => condition.replace(/\s+/g, ' ').trim();
@@ -402,7 +402,7 @@ test('provenance binds the file to the matching release ref, run, source commit 
       buildDefinition: {
         buildType: 'https://actions.github.io/buildtypes/workflow/v1',
         externalParameters: { workflow: { repository: origin(address), path, ref } },
-        internalParameters: { github: { runner_environment: 'github-hosted' } },
+        internalParameters: { github: { repository_id: '1507756052', runner_environment: 'github-hosted' } },
         resolvedDependencies: [source(address)],
       },
       runDetails: { builder: { id: identity(address) }, metadata: { invocationId: invocation(address) } },
@@ -422,6 +422,8 @@ test('provenance binds the file to the matching release ref, run, source commit 
     ({ buildDefinition }) => { buildDefinition.externalParameters.workflow.repository = origin(newAddress); },
     ({ buildDefinition }) => { buildDefinition.externalParameters.workflow.path = '.github/workflows/other.yml'; },
     ({ buildDefinition }) => { buildDefinition.internalParameters.github.runner_environment = 'self-hosted'; },
+    ({ buildDefinition }) => { buildDefinition.internalParameters.github.repository_id = '1507756053'; },
+    ({ buildDefinition }) => { delete buildDefinition.internalParameters.github.repository_id; },
     ({ buildDefinition }) => { buildDefinition.resolvedDependencies = [source(newAddress)]; },
     ({ runDetails }) => { runDetails.builder.id = identity(newAddress); },
     ({ runDetails }) => { runDetails.metadata.invocationId = invocation(newAddress); },

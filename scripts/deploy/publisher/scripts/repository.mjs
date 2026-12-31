@@ -15,6 +15,8 @@ export const repositories = Object.freeze(workflowIdentities.map((identity) => {
   return name;
 }));
 export const defaultRepository = repositories[0];
+/** GitHub keeps this number through a transfer. A repository made again at either address gets another one. */
+export const repositoryId = '1507756052';
 
 export function currentRepository(name = process.env.GITHUB_REPOSITORY ?? defaultRepository) {
   if (!repositories.includes(name)) throw new Error(`Untrusted GitHub repository: ${name}`);
@@ -41,6 +43,7 @@ export function releaseProvenance(bundle, filename, digest, version, commit) {
       workflow.path !== releaseWorkflow || run.builder?.id !== identity ||
       build.buildType !== 'https://actions.github.io/buildtypes/workflow/v1' ||
       build.internalParameters?.github?.runner_environment !== 'github-hosted' ||
+      build.internalParameters.github.repository_id !== repositoryId ||
       statement.predicateType !== 'https://slsa.dev/provenance/v1' ||
       !Array.isArray(build.resolvedDependencies) || !build.resolvedDependencies.some((dep) =>
         dep?.uri === `git+${origin}@${ref}` && /^[a-f0-9]{40}$/.test(dep.digest?.gitCommit ?? '') &&

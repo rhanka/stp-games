@@ -203,7 +203,7 @@ async function gamesCi(t, { repository = repositories[0], signer = repositories[
     buildDefinition: {
       buildType: 'https://actions.github.io/buildtypes/workflow/v1',
       externalParameters: { workflow: { repository: origin, path: releaseWorkflow, ref } },
-      internalParameters: { github: { runner_environment: 'github-hosted' } },
+      internalParameters: { github: { repository_id: '1507756052', runner_environment: 'github-hosted' } },
       resolvedDependencies: [{ uri: `git+${origin}@${ref}`, digest: { gitCommit: COMMIT } }],
     },
     runDetails: { builder: { id: identity }, metadata: { invocationId: `${origin}/actions/runs/12/attempts/1` } },

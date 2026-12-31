@@ -20,7 +20,7 @@ defaults:
 jobs:
   build:
     # Never from a fork. A manual run can be started from any branch, but only main is released.
-    if: (github.repository == 'rhanka/stp-games' || github.repository == 'stp-platform/stp-games') && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    if: (github.repository == 'rhanka/stp-games' || github.repository == 'stp-platform/stp-games') && github.repository_id == '1507756052' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

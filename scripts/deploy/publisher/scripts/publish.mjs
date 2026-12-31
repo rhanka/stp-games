@@ -29,7 +29,7 @@ export function validateSites(data) {
   const shared = 'workflowIdentity' in data ? identityList(data.workflowIdentity) : undefined;
   return data.sites.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) fail('sites.json: each site must be an object');
-    const s = shared ? { repository: defaultRepository, workflowIdentity: shared, ...entry } : entry;
+    const s = shared ? { repository: defaultRepository, workflowIdentity: shared, ...entry } : { ...entry };
     for (const k of Object.keys(s)) if (!SITE_FIELDS.has(k)) fail(`sites.json: unknown field ${k}`);
     for (const k of ['app', 'folder', 'host', 'repository', 'workflowIdentity', 'oidcIssuer',
       'maxArchiveBytes', 'maxTotalBytes', 'maxFiles', 'readAccess', 'writeAccess']) if (!(k in s)) fail(`sites.json: missing field ${k}`);
@@ -38,7 +38,7 @@ export function validateSites(data) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(s.folder)) fail(`sites.json: bad folder ${s.folder}`);
     if (!/^[a-z0-9.-]+$/.test(s.host) || s.host.includes('..')) fail(`sites.json: bad host ${s.host}`);
     if (!repositories.includes(s.repository)) fail(`sites.json: bad repository ${s.repository}`);
-    identityList(s.workflowIdentity);
+    s.workflowIdentity = identityList(s.workflowIdentity);
     if (typeof s.oidcIssuer !== 'string' || !s.oidcIssuer) fail('sites.json: bad oidcIssuer');
     if ('archiveName' in s && (typeof s.archiveName !== 'string' || !s.archiveName.endsWith('.tar.gz') || s.archiveName.includes('/')))
       fail('sites.json: archiveName must be a plain .tar.gz file name');

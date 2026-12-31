@@ -54,7 +54,7 @@ if (process.argv[1]?.endsWith('/approval.mjs')) {
       { bypassRequired: SELECTED === PRODUCTION && clusterConfigured });
   } else {
     checkApproval(get, PREPROD, approver, false);
-    if (PRODUCTION) checkApproval(get, PRODUCTION, approver, true,
+    if (PRODUCTION) checkApproval(get, PRODUCTION, approver, true, undefined,
       { bypassRequired: clusterConfigured });
   }
 }

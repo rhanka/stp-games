@@ -3,7 +3,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { repositories } from '../publisher/scripts/repository.mjs';
 import { loadAll as loadYaml } from '../vendor/js-yaml.mjs';
 
 // Without a cluster account for a tier, the workflow must run the steps,
@@ -81,8 +80,9 @@ const addedPrepareStep = {
 };
 
 const bothAddresses = (condition) => {
-  const tests = repositories.map((name) => `github.repository == '${name}'`);
-  return condition.replace(tests[0], `(${tests.join(' || ')})`);
+  // Written out here: this test runs on every pull request and must not follow the list it checks.
+  const tests = ["github.repository == 'rhanka/stp-games'", "github.repository == 'stp-platform/stp-games'"];
+  return condition.replace(tests[0], `(${tests.join(' || ')}) && github.repository_id == '1507756052'`);
 };
 
 test('without a cluster account the workflow equals main 38f16ce0 apart from the closed list', () => {
