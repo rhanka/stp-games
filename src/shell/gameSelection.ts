@@ -18,7 +18,7 @@ export function bindSelection(spec: GameModule['selection'], session: Session,
   const close = () => open(['']);
   const start = (options: RoundOptions) => {
     if (session.state.peek() !== state) return false;
-    for (const id of spec!.options) choose(id, options[id]);
+    if (spec!.rememberSelection?.(options) !== false) for (const id of spec!.options) choose(id, options[id]);
     close();
     session.start(options);
     return true;

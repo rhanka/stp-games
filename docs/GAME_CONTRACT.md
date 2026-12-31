@@ -181,6 +181,10 @@ export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
   forAge?(age: Age | undefined, loaded: GameModule): GameModule; // stable presentation and options for each part
+  selection?: {                             // with a chooser in selection.ts, loaded after the start page
+    options: readonly string[];             // the options that the chooser sets, left out of the settings of the round
+    rememberSelection?(options: RoundOptions): boolean; // false: the round starts with these options, and none becomes the choice of later rounds; absent: all do
+  };
   cover?: GameCover;
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
