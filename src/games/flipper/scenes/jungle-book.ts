@@ -342,7 +342,7 @@ const TORCH_LIGHT: Vec3 = [1.4, 0.65, 0.18];
 
 export function jungleBook(world: World): Scenery {
   const { byId } = world;
-  const climb = curve(byId.kaaL.def.path!.slice(0, 5), 0.3);
+  const climb = curve(byId.kaaL.def.path!.slice(0, 4), 0.3);
   const wolves = WOLVES.map((id, i) => {
     const [a, b] = byId[id].def.p!;
     return { id, i, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, turn: Math.atan2(a[1] - b[1], b[0] - a[0]) };
@@ -404,10 +404,10 @@ export function jungleBook(world: World): Scenery {
       // Left and right side target strike plates; clay fire pot and Baloo stand behind them.
       w.use('wood', BAMBOO, 2);
       for (const s of BOTH) w.at(3.975 * s - 0.4, 0.42, 12.465, () => w.box(0, 0, 0, 1.5, 0.84, 0.12, 0.04), -0.7 * s);
-      // Kaa's climbing python ramp + both left & right return wires.
+      // Kaa's climbing python ramp along the four common WAY_IN points + both left & right return wires from the fork.
       kaaRamp(w, climb);
-      wireRail(w, byId.kaaL.def.path!.slice(4), BAMBOO, [0.42, 0.66, 0.88], { x: -5, height: 0.85 });
-      wireRail(w, byId.kaaR.def.path!.slice(4), BAMBOO, [0.55, 0.74, 0.9], { x: LANE, height: 0.55 });
+      wireRail(w, byId.kaaL.def.path!.slice(3), BAMBOO, [0.42, 0.66, 0.88], { x: -5, height: 0.85 });
+      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.55, 0.74, 0.9], { x: LANE, height: 0.55 });
     },
     // Five rainforest trunks with creepers and canopy leaves kept strictly outside |x| > 5.6.
     around(w) {

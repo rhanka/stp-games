@@ -33,11 +33,11 @@ const WOLF_FURS = ['7a8088', '9a8a78', '5f6470'].map(hex);
 const RUIN_WALL: readonly Place[] = [[0.95, 6.3], [1, 5], [2, 4.1], [3.1, 4.9], [3.1, 8]];
 const ARCH_XS = [-4.4, 0.2, 4.5] as const;
 
-/** Pre-sampled 2D ribbon paths for Kaa's ramp and both return wires so `over` stays allocation-free and matches 3D wires. */
+/** Pre-sampled 2D ribbon paths for Kaa's common WAY_IN climb and both return wires so `over` stays allocation-free and matches 3D wires. */
 const sample2d = (path: readonly Point[]): Place[] => curve(path, 0.36).map(([x, , z]): Place => [x, z]);
-const KAA_CLIMB = sample2d((table.parts.kaaL.path as readonly Point[]).slice(0, 5));
-const KAA_LEFT = sample2d((table.parts.kaaL.path as readonly Point[]).slice(4));
-const KAA_RIGHT = sample2d((table.parts.kaaR.path as readonly Point[]).slice(4));
+const KAA_CLIMB = sample2d((table.parts.kaaL.path as readonly Point[]).slice(0, 4));
+const KAA_LEFT = sample2d((table.parts.kaaL.path as readonly Point[]).slice(3));
+const KAA_RIGHT = sample2d((table.parts.kaaR.path as readonly Point[]).slice(3));
 const WOLF_SPOTS = WOLVES.map((id) => {
   const [a, b] = table.parts[id].p;
   return { id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 };

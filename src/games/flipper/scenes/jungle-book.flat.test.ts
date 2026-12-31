@@ -61,13 +61,13 @@ it('puts Kaa’s head and Shere Khan in the same places in both views through a 
   expect(tigers).toBeGreaterThan(3);
 });
 
-it('draws Kaa’s ramp, twin wires and turning head in over, and leaps Shere Khan in roofs when told', () => {
+it('draws Kaa’s ramp along WAY_IN only, twin wires from the fork and turning head in over, and leaps Shere Khan in roofs when told', () => {
   const look = jungleBookFlat(FLAT_TOOLS);
   const recorded = (draw: (b: Brush, v: FlatView) => void, view: FlatView) => {
-    const calls: { kind: string; color: Color }[] = [];
+    const calls: { kind: string; color: Color; width?: number; z1?: number; z2?: number }[] = [];
     const brush: Brush = {
       disc: (_x, _z, _r, color) => void calls.push({ kind: 'disc', color }),
-      line: (_a, _b, _c, _d, _w, color) => void calls.push({ kind: 'line', color }),
+      line: (_x1, z1, _x2, z2, width, color) => void calls.push({ kind: 'line', color, width, z1, z2 }),
       poly: (_pts, color) => void calls.push({ kind: 'poly', color }),
       mix: (from) => from,
       withAlpha: (color) => color,
@@ -77,6 +77,10 @@ it('draws Kaa’s ramp, twin wires and turning head in over, and leaps Shere Kha
   };
   const overCalls = recorded(look.over!, moment({ step: 1 }));
   expect(overCalls.some(({ kind, color }) => kind === 'poly' && same(color, KAA_GOLD))).toBe(true);
+  // Kaa's painted climb (width 1.18, KAA_OLIVE) stops at WAY_IN[3] (z = 4), never bending onto the left fork (z = 2.2).
+  const climbLines = overCalls.filter(({ kind, width, color }) => kind === 'line' && width === 1.18 && same(color, KAA_OLIVE));
+  expect(climbLines.length).toBeGreaterThan(5);
+  expect(Math.min(...climbLines.map(({ z1, z2 }) => Math.min(z1!, z2!)))).toBeGreaterThanOrEqual(3.99);
   expect(recorded(look.roofs!, moment({ step: 3, told: -1 }))).toHaveLength(0);
   const leapCalls = recorded(look.roofs!, moment({ step: 3, told: 0.35 }));
   expect(leapCalls.some(({ kind, color }) => kind === 'poly' && same(color, TIGER_FUR))).toBe(true);
