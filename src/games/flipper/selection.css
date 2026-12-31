@@ -1,0 +1,177 @@
+.flipper-selection {
+  --room: #0e111a;
+  --accent: #e7b473;
+  --st-semantic-text-primary: #fff5e5;
+  --st-semantic-text-secondary: #e4d6c5;
+  --st-semantic-text-muted: #9d9ba3;
+  --st-component-button-secondaryText: #fff5e5;
+  --st-component-button-secondaryBackground: #1d222e;
+  --st-component-button-secondaryBorder: #4b4a52;
+  color: #fff5e5;
+  background: radial-gradient(ellipse at 50% 32%, color-mix(in srgb, var(--accent) 20%, var(--room)), var(--room) 72%);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 320px;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.flipper-selection[data-table="vingt-mille-lieues"] { --accent: #8fe8f2; }
+.flipper-selection[data-table="tour-du-monde"] { --accent: #f4c575; }
+.flipper-selection[data-table="odyssee"] { --accent: #f9a67e; }
+.flipper-selection[data-table="neuf-mondes"] { --accent: #afe0fa; }
+
+.flipper-selection-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+}
+
+.flipper-selection-head h1 {
+  margin: 0;
+  font-size: clamp(1.125rem, 4vw, 1.45rem);
+  font-weight: 650;
+}
+
+.flipper-selection-head button {
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid #4b4a52;
+  border-radius: 10px;
+  background: #1d222e;
+  color: inherit;
+  font: inherit;
+}
+
+.flipper-carousel {
+  --gap: clamp(18px, 10%, 104px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.flipper-carousel .carousel__stage { overflow: hidden; }
+
+.flipper-carousel .carousel__track {
+  --carousel-inset: var(--gap);
+  box-sizing: border-box;
+  height: 100%;
+  gap: 0;
+}
+
+.flipper-carousel .carousel__item {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 0;
+}
+
+.flipper-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flipper-flat-picture {
+  width: min(91%, 48vh, 460px);
+  aspect-ratio: 3 / 2;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #202536;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, #232737);
+  overflow: hidden;
+}
+
+.flipper-flat-picture img { width: 100%; display: block; }
+
+.flipper-carousel .carousel__controls {
+  gap: 2px;
+  margin: 4px 0;
+}
+
+.flipper-carousel .carousel__controls button { cursor: pointer; }
+.flipper-carousel .carousel__controls button[aria-disabled="true"] {
+  cursor: default;
+  color: var(--st-semantic-text-muted);
+}
+
+.flipper-dots { display: flex; }
+
+.flipper-dots button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+}
+
+.flipper-dots button[aria-current] .carousel__dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  scale: 1.35;
+}
+
+.flipper-selection-foot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  text-align: center;
+  padding: 4px 14px max(14px, env(safe-area-inset-bottom));
+}
+
+.flipper-selection-foot h2 {
+  margin: 0;
+  font-size: clamp(1.3rem, 5vw, 2rem);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.flipper-selection-foot p {
+  margin: 0;
+  color: #e4d6c5;
+}
+
+.flipper-result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.flipper-result .g-rank { color: var(--accent); }
+
+.flipper-selection-foot .g-play {
+  min-height: 44px;
+  width: min(100%, 275px);
+  margin-top: 7px;
+  border: 1px solid var(--accent);
+  color: #181b22;
+  background: var(--accent);
+}
+
+.flipper-selection :focus-visible {
+  outline: 2px solid #fff5e5;
+  outline-offset: 2px;
+}
+
+.flipper-selection .carousel__track:focus-visible { outline-offset: -3px; }
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .flipper-selection {
+    grid-template-columns: minmax(294px, 1.85fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .flipper-selection-head { padding-block: 4px; }
+  .flipper-carousel { grid-column: 1; }
+  .flipper-selection-foot {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    padding-inline: 8px 14px;
+  }
+
+  .flipper-selection-foot h2 { font-size: clamp(1.15rem, 3.8vw, 1.45rem); }
+}

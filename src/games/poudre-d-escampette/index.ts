@@ -251,8 +251,9 @@ const module: GameModule = {
     ...meta,
     options: [{ ...meta.options![0], choices: [...meta.options![0].choices, ...alpineMode.choices] }, ...meta.options!.slice(1)],
   },
-  forAge(age, loaded) {
-    const classic = age === '3-6';
+  forAge(_age, loaded) {
+    // The alpine descent is being built beside this game, for teenagers: no age gets it yet.
+    const classic = true as boolean;
     let pages = variants.get(loaded);
     if (!pages) variants.set(loaded, pages = []);
     return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };

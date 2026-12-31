@@ -308,7 +308,7 @@ export function norseMyths(world: World): Scenery {
         w.tube([line[4], line[5]], 0.13, 8);
       }
     },
-    still(w) {
+    still(w, room = true) {
       // The interlace on the frame.
       const strip = (at: (s: number, t: number) => Place, turns: number) => {
         const p = new Painter(w.cut);
@@ -318,7 +318,7 @@ export function norseMyths(world: World): Scenery {
       for (const s of BOTH) strip((a, t) => [s * (5.31 + 0.13 * t), 5 + 16 * a], [34, 20, 12][w.cut]);
       strip((a, t) => [Math.cos(Math.PI * a) * (5.31 + 0.13 * t), 5 - Math.sin(Math.PI * a) * (5.31 + 0.13 * t)], [34, 20, 12][w.cut]);
       plainWalls(w, world, { colors });
-      fjord(w);
+      if (room) fjord(w);
       // The foot of an old root between the giants, and the well under it.
       w.use('turned', BARK, 4);
       w.lathe(0.35, 0, 3.7, [[1, 0], [0.92, 0.2], [0.84, 0.46], [0.7, 0.52], [0, 0.5]], 20);

@@ -1,11 +1,12 @@
 // Loading: the catalogue without the games, one game at a time, no connection, a large game to download and to remove.
 import { createHash } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
-import { type PackFile, readShare, readShares, type Share } from '../src/pwa/pack';
+import { keptMark, type PackFile, readShare, readShares, type Share } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
 import { Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { keepSmallGames, takenByWorker } from './kept';
+import { changedPixels, decodePng } from './pixels';
 
 /** What the lists of files say, that the page names: read from the site, not through the page. */
 async function readLists(page: Page, language: 'fr' | 'en' = 'fr') {
@@ -45,11 +46,13 @@ test.describe('without a worker', () => {
   });
 
   test('the parts of a game are a row that slides: all is in the screen, the next one shows its edge, the chosen one comes whole, by touch and by keys', async ({ page }) => {
-    await page.goto('./#/jeu/flipper');
+    // This presentation still uses the shell's row of parts.
+    await page.addInitScript(() => localStorage.setItem('stp-games.age', JSON.stringify({ version: 1, band: '3-6' })));
+    await page.goto('./#/jeu/poudre-d-escampette');
     await expect(button(page, 'Jouer')).toBeEnabled();
     await settled(page);
     const cards = page.locator('.g-parts label');
-    const radios = page.getByRole('group', { name: 'Histoire' }).getByRole('radio');
+    const radios = page.getByRole('group', { name: 'Départ' }).getByRole('radio');
     const count = await cards.count();
     expect(count).toBeGreaterThan(2);
     await expect(radios).toHaveCount(count);
@@ -85,6 +88,54 @@ test.describe('without a worker', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(radios.nth(0)).toBeChecked();
     await expect.poll(async () => (await seen())[0]).toBe(1);
+  });
+
+  test('pinball ignores a confirmation still loading after the player moves on', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => localStorage.setItem('stp-games.view', JSON.stringify({ version: 1, views: { flipper: '2d' } })));
+    const { packs } = await readLists(page);
+    const part = packs.find(({ id }) => id === 'flipper/vingt-mille-lieues')!;
+    const firstPack = packs.find(({ id }) => id === 'flipper')!;
+    const hold = part.files.find(([path]) => !firstPack.files.some(([first]) => first === path))![0];
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    let asked = false;
+    await page.route(new URL(hold, test.info().project.use.baseURL!).href, async route => {
+      asked = true;
+      await ready;
+      await route.continue();
+    });
+    const title = page.locator('.flipper-selection-foot h2');
+    const confirm = page.locator('[data-round-confirm="table"]');
+    const mark = keptMark(test.info().project.use.baseURL!, part.id);
+    const partReady = () => page.evaluate(async url => Boolean(await caches.match(url)), mark);
+    await page.goto('./#/jeu/flipper');
+    await expect(button(page, 'Jouer')).toBeEnabled();
+    await settled(page);
+    await button(page, 'Jouer').tap();
+    const track = page.locator('.flipper-carousel .carousel__track');
+    await track.press('ArrowRight');
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    const response = page.waitForResponse(res => res.url() === new URL(hold, test.info().project.use.baseURL!).href && res.ok());
+    try {
+      await confirm.press('Enter');
+      await expect.poll(() => asked).toBe(true);
+      await expect(confirm).toBeDisabled();
+      await track.press('ArrowLeft');
+      await expect(title).toHaveText('L’Île au trésor');
+      await expect(confirm).toBeEnabled();
+    } finally {
+      release();
+    }
+    await response;
+    // The old table finishes loading without starting a round or putting an error on this title.
+    await expect.poll(partReady).toBe(true);
+    await settled(page);
+    await expect(title).toHaveText('L’Île au trésor');
+    await expect(page.locator('.stage canvas')).toHaveCount(0);
+    await expect(page.locator('.flipper-selection [role=alert]')).toHaveCount(0);
+    await confirm.tap();
+    await expect(page.locator('.stage canvas')).toBeVisible();
   });
 
   test('the 3D part comes early, and a 2D game does not wait for it', async ({ page }) => {
@@ -365,9 +416,44 @@ test.describe('without a connection', () => {
     await page.close();
   });
 
-  test('a part of a game, once chosen, stays on the device, and one never chosen says that it needs a connection', async ({ page, context }) => {
-    const part = 'Vingt mille lieues sous les mers';
-    const cardOf = (name: string) => page.locator('.g-parts label', { hasText: name });
+  test('the shared part chooser explains missing parts offline and downloads the selection on reconnect', async ({ page, context }) => {
+    await page.addInitScript(() => localStorage.setItem('stp-games.age', JSON.stringify({ version: 1, band: '3-6' })));
+    const missing = page.locator('.g-parts label', { hasText: 'La glisse libre' });
+    const first = page.locator('.g-parts label', { hasText: 'La descente' });
+    const play = button(page, 'Jouer');
+    await page.goto('./');
+    await keepSmallGames(page);
+    await page.goto('./#/jeu/poudre-d-escampette');
+    await expect(play).toBeEnabled();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(missing).toContainText('Connexion nécessaire');
+    await settled(page);
+    await missing.tap();
+    await expect(page.getByText('ce choix n’est pas encore sur cet appareil')).toBeVisible();
+    await expect(play).toBeDisabled();
+    await first.tap();
+    await expect(play).toBeEnabled();
+    await missing.tap();
+    await expect(play).toBeDisabled();
+    await context.setOffline(false);
+    await expect(play).toBeEnabled();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(missing).toContainText('À découvrir');
+    await settled(page);
+    await missing.tap();
+    await expect(play).toBeEnabled();
+    await new Driver(page, 'phone', 'poudre-d-escampette').start();
+  });
+
+  test('the pinball chooser keeps a confirmed table available offline and can retry a missing one', async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const next = page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 5', exact: true });
+    const first = page.getByRole('button', { name: 'L’Île au trésor, 1 sur 5', exact: true });
+    const preview = page.locator('.flipper-preview');
+    const confirm = page.locator('[data-round-confirm="table"]');
+    const title = page.locator('.flipper-selection-foot h2');
     await page.goto('./#/jeu/flipper');
     await expect(button(page, 'Jouer')).toBeEnabled();
     await takenByWorker(page);
@@ -375,26 +461,42 @@ test.describe('without a connection', () => {
     await keepSmallGames(page);
     await context.setOffline(true);
     await page.goto('./#/jeu/flipper');
-    await expect(cardOf(part)).toContainText('Connexion nécessaire');
-    await settled(page); // counted once the page of the game is there: a tap that comes before is not for it
-    await cardOf(part).tap();
-    await expect(page.getByText('ce choix n’est pas encore sur cet appareil')).toBeVisible();
-    await expect(button(page, 'Jouer')).toBeDisabled();
-    await page.screenshot({ path: 'e2e-output/screenshots/loading-part-offline-phone.png' });
-    await cardOf('L’Île au trésor').tap(); // the first one is always there
-    await expect(button(page, 'Jouer')).toBeEnabled();
-
-    await cardOf(part).tap();
-    await context.setOffline(false); // it comes by itself
-    await expect(button(page, 'Jouer')).toBeEnabled();
+    await settled(page);
+    await button(page, 'Jouer').tap();
+    await expect(title).toHaveText('L’Île au trésor');
+    await settled(page);
+    await next.tap();
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    await confirm.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('Cette table n’est pas prête');
+    await expect(confirm).toBeFocused();
+    await expect(page.locator('.stage canvas')).toHaveCount(0);
+    await first.tap();
+    await expect(title).toHaveText('L’Île au trésor');
+    await confirm.tap();
+    await expect(page.locator('.g-capsule')).toContainText('Le coffre du marin');
+    await new Driver(page, 'phone', 'flipper').leaveRound();
+    await page.reload();
+    await expect(title).toHaveText('L’Île au trésor');
+    await next.tap();
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    const missing = decodePng(await preview.screenshot());
+    const unavailable = page.getByRole('alert').filter({ hasText: 'Cette table n’est pas prête' });
+    await confirm.press('Enter');
+    await expect(unavailable).toBeVisible();
+    await context.setOffline(false);
+    await expect(unavailable).toHaveCount(0);
+    await expect.poll(async () => {
+      const change = changedPixels(missing, decodePng(await preview.screenshot()));
+      return Number.isFinite(change) ? change / (missing.width * missing.height) : 0;
+    }).toBeGreaterThan(0.08);
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    await confirm.tap();
+    await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
     await context.setOffline(true);
     await page.reload();
-    await expect(cardOf(part)).toBeVisible();
-    await settled(page);
-    await cardOf(part).tap();
-    await expect(cardOf(part)).toContainText('À découvrir');
-    const driver = new Driver(page, 'phone', 'flipper');
-    await driver.start();
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    await new Driver(page, 'phone', 'flipper').start();
     await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
   });
 

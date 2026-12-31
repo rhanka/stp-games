@@ -128,7 +128,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   useEffect(() => {
     if (!given.current || !formElement.current) return;
     given.current = false;
-    formElement.current.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+    toRound();
   });
 
   /** The notice of a part has gone with the focus: it goes to the round, or to the choice while the round still waits for something else. */
@@ -255,7 +255,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
   if (selection && entry && !round) return (
     <selection.Panel key={entry} entry={entry} options={target?.[1] ?? options} age={age}
-      onClose={close} onStart={startSelection} />
+      onClose={() => { given.current = true; close(); }} onStart={startSelection} />
   );
   const settingsRows = otherSettings(meta, options, plan, selection && module.selection!.options, Showcase ? spec : undefined);
   const resumeIcon = <span class="g-resume"><Icon name="pause" /><Icon name="play" /></span>;
