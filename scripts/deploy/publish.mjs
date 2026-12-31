@@ -2,7 +2,10 @@ import { join } from 'node:path';
 import { setTimeout as waitFor } from 'node:timers/promises';
 import { buildCommit, checkPublicationSite, productionUrl, registeredSite } from './decision.mjs';
 import { currentRepository } from './publisher/scripts/repository.mjs';
-import { ExhaustedRequestFailure, RequestFailure, retryRequest } from './publisher/scripts/publish.mjs';
+import {
+  ExhaustedRequestFailure, PostSwitchFailure, PublicationLockError, PublicationReadMismatch,
+  readForPublication, readInParallel, retryRequest,
+} from './publisher/scripts/publish.mjs';
 import { cosignBin, github, loadPublisher, loadPublisherSites, manifestFor, PublicHttpError, publicFile, readJson, sha256 } from './releases.mjs';
 
 const settings = ['SPA_S3_ENDPOINT', 'SPA_S3_REGION', 'SPA_S3_BUCKET', 'SPA_S3_ACCESS_KEY_ID', 'SPA_S3_SECRET_ACCESS_KEY'];
@@ -10,56 +13,47 @@ const digestPattern = /^[a-f0-9]{64}$/;
 const matches = (file, bytes) => bytes.length === file.size && sha256(bytes) === file.sha256;
 const publicPath = (path) => path === 'index.html' ? '' : path;
 
-async function readInParallel(files, read, signal, shouldContinue = () => true) {
-  let next = 0;
-  await Promise.all(Array.from({ length: 8 }, async () => {
-    while (!signal.aborted && next < files.length && shouldContinue()) await read(files[next++]);
-  }));
-}
-
-export async function verifyLive(base, manifest, { read = publicFile, wait = waitFor, signal } = {}) {
+export async function verifyLive(base, manifest, {
+  read = publicFile, wait = waitFor, signal = AbortSignal.timeout(180_000), beforeRead,
+} = {}) {
   const stop = new AbortController();
-  const active = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
-  let exhausted;
+  const active = AbortSignal.any([signal, stop.signal]);
   try {
-    await readInParallel(manifest.files, async (file) => {
-      try {
-        const bytes = await retryRequest('public GET', file.path,
-          (attemptSignal) => read(base, publicPath(file.path), attemptSignal), { wait, signal: active });
-        if (!matches(file, bytes)) throw new RequestFailure('public GET', file.path, 'different bytes');
-      } catch (error) {
-        if (!(error instanceof ExhaustedRequestFailure)) throw error;
-        // A mismatch or refusal from another in-flight read must still stop verification.
-        exhausted ??= error;
-      }
-    }, active, () => !exhausted);
-    if (exhausted) throw exhausted;
-    active.throwIfAborted();
+    await readInParallel(manifest.files, (file) => readForPublication('public GET', file.path, async (attemptSignal) => {
+      const bytes = await read(base, publicPath(file.path), attemptSignal);
+      if (!matches(file, bytes)) throw new PublicationReadMismatch('public GET', file.path, 'different bytes');
+    }, { signal: active, wait, beforeRead }), active);
     console.log(`${manifest.files.length}/${manifest.files.length} files agree with v${manifest.version} at ${base}`);
   } finally {
     stop.abort();
   }
 }
 
-// The server polls release.txt. Wait for its status to announce the release before hashing files.
-export async function waitForActivation(base, digest, former, { read = publicFile, wait = waitFor, hadReleasePointer = false } = {}) {
-  const signal = AbortSignal.timeout(180_000);
-  for (;;) {
-    try {
-      const bytes = await retryRequest('activation GET', '/.release.json',
-        (attemptSignal) => read(base, '.release.json', attemptSignal), { wait, signal });
-      let current;
-      try { current = JSON.parse(bytes)?.digest; } catch { throw new Error('activation GET /.release.json: invalid JSON'); }
-      if (current === digest) return;
-      if (!digestPattern.test(current) || (former && current !== former))
-        throw new Error('activation GET /.release.json: unexpected release digest');
-    } catch (error) {
-      if (!hadReleasePointer || error.status !== 404) throw error;
+export function readHomeBeforeWrite(base, { preprod, read = publicFile } = {}) {
+  return retryRequest('baseline GET', 'index.html', async (signal) => {
+    try { return sha256(await read(base, '', signal)); } catch (error) {
+      if (preprod && [404, 503].includes(error.status)) return null;
+      throw error;
     }
-    try { await wait(2_000, undefined, { signal }); } catch {
-      throw new Error('activation GET /.release.json: release did not switch within 180 seconds');
+  });
+}
+
+// Servers poll release.txt independently. Wait for the public home page to change to the expected bytes.
+export async function waitForActivation(base, candidate, before, {
+  read = publicFile, wait = waitFor, signal = AbortSignal.timeout(180_000), beforeRead,
+} = {}) {
+  const expected = candidate.files.find(({ path }) => path === 'index.html');
+  await readForPublication('activation GET', 'index.html', async (attemptSignal) => {
+    const hash = await read(base, '', attemptSignal).then(sha256);
+    if (hash !== expected.sha256) {
+      if (hash === before) throw new PublicationReadMismatch('activation GET', 'index.html', 'still serves the former home page');
+      throw new PublicationReadMismatch('activation GET', 'index.html', 'different bytes');
     }
-  }
+  }, {
+    signal, wait, beforeRead, retryMs: 2000,
+    shouldRetry: (error) => error instanceof ExhaustedRequestFailure ||
+      (before === null && error.status === 404) || error instanceof PublicationReadMismatch,
+  });
 }
 
 function pointerDigests(bytes) {
@@ -70,9 +64,9 @@ function pointerDigests(bytes) {
   return [current, former || null];
 }
 
-export async function onlineReport(base, known, { pointer, read = publicFile, report = console.error } = {}) {
+export async function onlineReport(base, known, { pointer, read = publicFile, report = console.error, signal = AbortSignal.timeout(120_000) } = {}) {
   try {
-    const [current, former] = pointerDigests(await pointer());
+    const [current, former] = pointerDigests(await pointer(signal));
     const identify = (digest) => {
       const release = known.find((item) => item.digest === digest);
       return release ? `v${release.version} (${digest})` : digest ?? 'none';
@@ -82,7 +76,6 @@ export async function onlineReport(base, known, { pointer, read = publicFile, re
     report(`release.txt could not be read: ${error.message}`);
   }
 
-  const signal = AbortSignal.timeout(120_000);
   const observed = new Map();
   try {
     const bytes = await retryRequest('public GET', 'index.html', (attemptSignal) => read(base, '', attemptSignal), { signal });
@@ -102,7 +95,7 @@ export async function onlineReport(base, known, { pointer, read = publicFile, re
     } catch (error) {
       if (error.status === 404) observed.set(path, null);
     }
-  }, signal);
+  }, signal).catch((error) => { if (!signal.aborted) throw error; });
   for (const { files, version } of known) {
     const matched = files.filter((file) => observed.get(file.path) && matches(file, observed.get(file.path))).length;
     const unread = files.filter(({ path }) => !observed.has(path)).length;
@@ -235,9 +228,9 @@ async function publish(environment, output, dryRun = false) {
     endpoint: process.env.SPA_S3_ENDPOINT, region: process.env.SPA_S3_REGION, bucket: process.env.SPA_S3_BUCKET,
     accessKey: process.env.SPA_S3_ACCESS_KEY_ID, secretKey: process.env.SPA_S3_SECRET_ACCESS_KEY,
   });
+  let before;
   async function verifyBeforeWrite(storage) {
-    const before = await retryRequest('baseline GET', 'index.html',
-      (signal) => publicFile(url, '', signal)).then(sha256);
+    before = await readHomeBeforeWrite(url, { preprod: environment === 'games-preprod' });
     if (environment !== 'games-production') return;
     const expectedIndex = previousManifest.files.find(({ path }) => path === 'index.html').sha256;
     if (before !== expectedIndex) {
@@ -253,18 +246,20 @@ async function publish(environment, output, dryRun = false) {
       // The checked home page can veto a publication. The pointer determines release order.
       servedDigest: environment === 'games-production' ? previous.digest : undefined,
       beforeWrite: verifyBeforeWrite,
-      waitForActivation: ({ hadReleasePointer }) => waitForActivation(url, candidate.digest,
-        environment === 'games-production' ? previous.digest : undefined, { hadReleasePointer }),
+      waitForActivation: (phase) => waitForActivation(url, targetManifest, before, phase),
       // The publisher has already hashed its public reads. Also check the root URL used by browsers.
-      readBack: (signal) => verifyLive(url, targetManifest, { signal }),
+      readBack: (_signal, phase) => verifyLive(url, targetManifest, phase),
     });
     console.log(`v${receipt.version} verified at ${url} (${receipt.digest}, ${receipt.files.length} files)`);
   } catch (error) {
     console.error(`Publication stopped: ${error.message}`);
     const path = `${folder}/release.txt`;
-    await onlineReport(url, [targetManifest, previousManifest], {
-      pointer: () => retryRequest('S3 GET', path, (signal) => s3.get(path, { signal })),
-    });
+    if (!(error instanceof PublicationLockError)) {
+      await onlineReport(url, [targetManifest, previousManifest], {
+        signal: error instanceof PostSwitchFailure ? error.signal : undefined,
+        pointer: (signal) => retryRequest('S3 GET', path, (active) => s3.get(path, { signal: active }), { signal }),
+      });
+    }
     process.exitCode = 1;
   }
 }
