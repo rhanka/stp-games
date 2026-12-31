@@ -8,7 +8,8 @@ import { Sculptor } from '../sculptor';
 import { drawSpruce } from './trees';
 import { centre, ground, HALF_WIDTH, LENGTH, LIPS, STRIP, treesAt } from './course';
 
-const COLUMNS = [-110, -82, -63, -49, -38, -30, -26, ...Array.from({ length: 65 }, (_, i) => i * 0.75 - 24), 26, 30, 38, 49, 63, 82, 110];
+const COLUMNS = [-110, -82, -63, -49, -38, -30, -26,
+  ...Array.from({ length: 65 }, (_, i) => i * .75 - 24), 26, 30, 38, 49, 63, 82, 110];
 const smooth = (d: number) => {
   const t = clamp(0.5 + d / 8, 0, 1);
   return t * t * (3 - 2 * t);
@@ -48,12 +49,13 @@ function fence(o: Sculptor, s: number, side: number) {
   }
 }
 
-function build(k: number): Model {
+function build(k: number, close: boolean): Model {
   const o = new Sculptor();
   const s0 = k * STRIP;
   const end = s0 + STRIP;
   // Keep an exact row at each lip even when it falls between the regular samples.
-  const rows = [...Array.from({ length: 49 }, (_, i) => s0 + i * STRIP / 48),
+  const spans = close ? 48 : 16;
+  const rows = [...Array.from({ length: spans + 1 }, (_, i) => s0 + i * STRIP / spans),
     ...LIPS.filter((s) => s > s0 && s < end).flatMap((s) => [s - 0.3, s + 0.3])].sort((a, b) => a - b);
   const width = COLUMNS.length;
   const fields = new Uint16Array(rows.length * width * 5);
@@ -91,7 +93,7 @@ function build(k: number): Model {
     });
   });
 
-  for (const tree of treesAt(k)) drawSpruce(o, tree);
+  for (const tree of treesAt(k)) drawSpruce(o, tree, close && Math.abs(tree.x - centre(tree.s)) < 35);
   for (let s = Math.ceil(s0 / 13) * 13; s < end && s < LENGTH - 12; s += 13) {
     if (s < 9 || LIPS.some(lip => Math.abs(lip - s) < 13)) continue;
     const side = s % 2 ? 1 : -1;
@@ -131,27 +133,43 @@ export function createLand() {
   const slots = Array.from({ length: 7 }, (_, i) => ({
     name: `descent-snow-${i}`,
     strip: Infinity,
-    model: undefined as Model | undefined,
+    coarse: undefined as Model | undefined,
+    fine: undefined as Model | undefined,
   }));
   const at = (k: number) => slots[(k + slots.length) % slots.length];
+  function fine(s: number, k: number) {
+    return (k + 1) * STRIP >= s - 5 && k * STRIP <= s + 24;
+  }
+
   function prepare(s: number, count: number) {
     const here = Math.floor(s / STRIP);
     for (let k = here - 1; k <= here + 4 && count > 0; k++) {
+      if ((k + 1) * STRIP < s - 5) continue;
       const slot = at(k);
-      if (slot.strip === k) continue;
-      slot.model = build(k);
-      slot.strip = k;
+      if (slot.strip !== k) {
+        slot.coarse = slot.fine = undefined;
+        slot.strip = k;
+      }
+      if (fine(s, k)) {
+        if (slot.fine) continue;
+        slot.fine = build(k, true);
+      } else {
+        if (slot.coarse) continue;
+        slot.coarse = build(k, false);
+      }
       count--;
     }
   }
-  prepare(0, 8);
+
   return {
     prepare,
     draw(r: Renderer3D, s: number) {
       const here = Math.floor(s / STRIP);
       for (let k = here - 1; k <= here + 4; k++) {
         const slot = at(k);
-        if (slot.strip === k) r.still(slot.name, () => slot.model!, NOTHING, k);
+        if (slot.strip !== k || (k + 1) * STRIP < s - 5) continue;
+        const model = (fine(s, k) ? slot.fine : slot.coarse) ?? slot.fine ?? slot.coarse;
+        if (model) r.still(slot.name, () => model, NOTHING, model);
       }
     },
   };

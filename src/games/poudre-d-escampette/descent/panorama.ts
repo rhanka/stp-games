@@ -11,8 +11,8 @@ const peaks = () => buildFar('morning');
 
 /** Maps the studio's 160° × 80° equirectangular camera to a curved band. */
 function band(atlas: ImageBitmap, radius: number, rise: number): Model {
-  const columns = 56;
-  const rows = 28;
+  const columns = 40;
+  const rows = 20;
   const vertices = new Float32Array((columns + 1) * (rows + 1) * MODEL_FLOATS);
   const packed = new Uint16Array(vertices.buffer);
   const bytes = new Uint8Array(vertices.buffer);
