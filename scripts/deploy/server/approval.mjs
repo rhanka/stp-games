@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { currentRepository } from '../publisher/scripts/repository.mjs';
 import { requireRelease as need } from './verify.mjs';
 
 // Check main both before and inside the protected job. Preprod may have
 // no reviewer rule. A configured rule always needs evidence on this run.
-export function checkApproval(get, name, owner, production, runId,
+export function checkApproval(get, name, approver, production, runId,
   { bypassRequired = false, warn = message => console.log(message) } = {}) {
   const path = 'environments/' + name;
   const env = get(path);
@@ -13,8 +14,8 @@ export function checkApproval(get, name, owner, production, runId,
     'Invalid environment or reviewer protection.');
   if (production) {
     need(reviewers?.length === 1 &&
-      reviewers[0].type === 'User' && reviewers[0].reviewer.login === owner,
-    'Production requires the owner as sole reviewer.');
+      reviewers[0].type === 'User' && reviewers[0].reviewer.login === approver,
+    'Production requires the designated user as sole reviewer.');
     // Main only requires a reviewer rule. Until a cluster account is
     // configured for production, administrator bypass stays a warning;
     // with a cluster account it must be disabled.
@@ -34,24 +35,26 @@ export function checkApproval(get, name, owner, production, runId,
   const reviews = get('actions/runs/' + runId + '/approvals')
     .filter(r => r.environments.some(e => e.id === env.id && e.name === name));
   need(reviews.length && reviews.every(r => r.state === 'approved' && r.user?.login &&
-    (!production || (r.user.type === 'User' && r.user.login === owner))),
+    (!production || (r.user.type === 'User' && r.user.login === approver))),
   'No matching run approval or unexpected reviewer. Approval after this refusal cannot resume ' +
   'this run; start a new Deploy after approval.');
 }
 
 if (process.argv[1]?.endsWith('/approval.mjs')) {
-  const { GITHUB_REPOSITORY, GITHUB_REPOSITORY_OWNER, GITHUB_RUN_ID, PREPROD, PRODUCTION, SELECTED } = process.env;
-  const get = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + GITHUB_REPOSITORY + '/' + path],
+  const { GITHUB_RUN_ID, PREPROD, PRODUCTION, SELECTED } = process.env;
+  const repository = currentRepository();
+  const approver = 'rhanka'; // The same GitHub user approves production under both addresses.
+  const get = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + repository + '/' + path],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
   const clusterConfigured = Boolean(process.env.GAMES_KUBE_CONFIG_DATA ||
     process.env.GAMES_CLUSTER_CONFIGURED === 'true');
   if (SELECTED) {
     need(GITHUB_RUN_ID, 'Missing run identity.');
-    checkApproval(get, SELECTED, GITHUB_REPOSITORY_OWNER, SELECTED === PRODUCTION, GITHUB_RUN_ID,
+    checkApproval(get, SELECTED, approver, SELECTED === PRODUCTION, GITHUB_RUN_ID,
       { bypassRequired: SELECTED === PRODUCTION && clusterConfigured });
   } else {
-    checkApproval(get, PREPROD, GITHUB_REPOSITORY_OWNER, false);
-    if (PRODUCTION) checkApproval(get, PRODUCTION, GITHUB_REPOSITORY_OWNER, true,
+    checkApproval(get, PREPROD, approver, false);
+    if (PRODUCTION) checkApproval(get, PRODUCTION, approver, true, undefined,
       { bypassRequired: clusterConfigured });
   }
 }
