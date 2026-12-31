@@ -1335,7 +1335,7 @@ function collectUnreachable({ root, visitedFiles, unreachable }) {
       symbol: 'frenchWords / englishWords',
       category: 'algorithmic-code-generator',
       count: '0..100 number-to-word generator',
-      reason: 'Algorithmic number speller in code (needs a dedicated chineseWords(n) implementation in code; sample invocations extracted via texts.ts::orderSaid).',
+      reason: 'Algorithmic number speller in code (needs a dedicated chineseWords(n) implementation in code).',
     },
     {
       group: 'shared',
