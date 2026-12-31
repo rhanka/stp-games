@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
 import { grillPose, type Motion } from './kartMachines';
-import { armPose, washerPose } from './kartModels';
+import { armPose, barbellPose, washerPose } from './kartModels';
 import { machineEffects } from './machineEffects';
 import plage from './parts/plage';
 import { createRace } from './rules';
@@ -26,7 +26,7 @@ function machine(kart: KartId = 'comete') {
   const step = (count = 1) => { for (let i = 0; i < count; i++) stepShow(show, race, track, 0, 0, dt); };
   const bump = () => tellShow(show, race, track, [{ type: 'bump', kart: 0, amount: 6 }]);
   const motion = (): Motion => ({ action: pose.action, clock: show.clock, age: pose.age, speed: mine.vs / 39,
-    calm: show.calm, charge: mine.charge, stage: 0, steer: mine.slide, life: pose.life });
+    calm: show.calm, charge: mine.charge, stage: 0, steer: mine.slide, life: pose.life, drum: pose.drum });
   return { race, show, mine, rival, pose, step, bump, motion };
 }
 
@@ -170,10 +170,12 @@ describe('Essorage', () => {
   it('opens on a bump, drains, closes and refills and tilts the water on a slide', () => {
     const { mine, pose, bump, step, motion, show } = machine('lame');
     expect(washerPose(motion()).door).toBe(0);
+    step(4);
     bump();
     step(10);
     expect(washerPose(motion()).door).toBeGreaterThan(1);
     expect(active(pose).some(p => p.kind === 'water')).toBe(true);
+    expect(active(pose).some(p => p.kind === 'sock')).toBe(true);
     step(45);
     expect(washerPose(motion()).dry).toBeGreaterThan(0.9);
     step(155);
@@ -190,5 +192,73 @@ describe('Essorage', () => {
     step(12);
     expect(washerPose(motion())).toEqual(calm);
     expect(active(pose)).toHaveLength(0);
+  });
+});
+
+it.each(['comete', 'frelon', 'lame', 'bulldog'] as const)('%s follows jump, landing, boost and hit before returning to rest', (kart) => {
+  const { mine, pose, motion, step } = machine(kart);
+  mine.air = true;
+  step();
+  expect(pose.action).toBe('jump');
+  mine.air = false;
+  step();
+  expect(pose.action).toBe('landing');
+  expect(pose.life.impact).toBeLessThan(0.1);
+  step(80);
+  mine.boost = 0.8;
+  step(7);
+  expect(pose.action).toBe('boost');
+  if (kart === 'comete') expect(grillPose(motion()).lid).toBeGreaterThan(0.1);
+  if (kart === 'bulldog') expect(barbellPose(motion()).bend).toBeGreaterThan(0.1);
+  mine.stun = 0.5;
+  step(18);
+  expect(pose.action).toBe('hit');
+  if (kart === 'frelon') expect(armPose(motion(), 1, 1).z).toBeLessThan(-0.3);
+  if (kart === 'lame') expect(washerPose(motion()).door).toBeGreaterThan(0.8);
+  mine.stun = mine.boost = 0;
+  step(180);
+  expect(pose.action).toBe('rest');
+  expect(active(pose)).toHaveLength(0);
+});
+
+describe('Haltère', () => {
+  it('flexes the bar and puffs from both stacks under acceleration, then slides the weights in under braking', () => {
+    const { mine, pose, step, motion } = machine('bulldog');
+    for (let i = 0; i < 100; i++) { mine.vs += 20 * dt; step(); }
+    expect(barbellPose(motion()).bend).toBeGreaterThan(0.2);
+    const exhaust = active(pose).filter(p => p.kind === 'exhaust');
+    expect(exhaust.some(p => p.x < -0.43)).toBe(true);
+    expect(exhaust.some(p => p.x > 0.43)).toBe(true);
+    for (let i = 0; i < 10; i++) { mine.vs -= 31 * dt; step(); }
+    expect(barbellPose(motion()).inward).toBeGreaterThan(0.10);
+    mine.vs = 0;
+    step(170);
+    expect(barbellPose(motion()).inward).toBeLessThan(0.01);
+    expect(barbellPose(motion()).bend).toBeLessThan(0.01);
+    expect(active(pose)).toHaveLength(0);
+  });
+
+  it('squats and rebounds on impact, leans in the slide, and steadies for reduced motion', () => {
+    const { mine, motion, show, step, bump } = machine('bulldog');
+    bump();
+    step(9);
+    const compress = barbellPose(motion());
+    expect(compress.squat).toBeGreaterThan(0.09);
+    expect(compress.lift).toBeLessThan(-0.15);
+    step(15);
+    expect(barbellPose(motion()).lift).toBeGreaterThan(0.04);
+    mine.slide = 1;
+    step(80);
+    expect(barbellPose(motion()).slide).toBeLessThan(-0.2);
+    expect(barbellPose(motion()).squat).toBe(0);
+    show.calm = true;
+    bump();
+    step(5);
+    const calm = barbellPose(motion());
+    step(18);
+    expect(barbellPose(motion())).toEqual(calm);
+    mine.slide = 0;
+    step(90);
+    expect(barbellPose(motion()).lift).toBe(0);
   });
 });

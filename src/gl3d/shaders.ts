@@ -496,5 +496,5 @@ void main() {
   float d = length(max(abs(vPl) - vHa + rad, vec2(0.0))) / rad;
   float sft = vLight > 0.5 ? max(1.0 - d, 0.0) * max(1.0 - d, 0.0) : 1.0 - smoothstep(0.3, 1.0, d);
   float alp = vColor.a * sft * (1.0 - mlt());
-  res = vec4(vColor.rgb * alp, vLight > 0.5 ? alp * 0.4 : alp);
+  res = vec4(vColor.rgb * alp, vLight > 0.5 && vLight < 2.5 ? alp * 0.4 : alp);
 }`;

@@ -7,12 +7,13 @@ import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
 import { addCircuit } from './circuits';
 import game from './index';
 import { kartModels } from './kartModels';
+import { machineEffects } from './machineEffects';
 import paris from './parts/paris';
 import plage from './parts/plage';
 import { createRace, step } from './rules';
 import { createShow, drawKart } from './show';
 import { LEVELS } from './state';
-import { KART_MODELS } from './ways';
+import { KART_MODELS, LATER } from './ways';
 
 const grid = [
   { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
@@ -31,8 +32,10 @@ const scene = new Scene({ view: { width: 640, height: 360 }, theme: testTheme, r
 const camera = createPerspectiveCamera(scene, { distance: 14 });
 const start = () => createRace({ circuit: 'paris', level: 'normal', seed: 1, karts: grid });
 let early: ReturnType<typeof kartModels.race>;
+const effects = LATER.machineEffects;
 
 beforeAll(async () => {
+  LATER.machineEffects = machineEffects;
   addCircuit(paris.circuit);
   vi.stubGlobal('location', { href: 'https://games.example/' });
   vi.stubGlobal('navigator', tracker);
@@ -51,7 +54,10 @@ beforeAll(async () => {
   await loaded;
 });
 
-afterAll(() => vi.unstubAllGlobals());
+afterAll(() => {
+  LATER.machineEffects = effects;
+  vi.unstubAllGlobals();
+});
 
 it('keeps the grid choice made before downloads and uses only the studio driver on each delivered kart', () => {
   expect(early.every(part => part === undefined)).toBe(true);

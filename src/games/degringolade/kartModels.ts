@@ -1,19 +1,19 @@
 import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
-import { modelTiers, type ModelPart, type Tier } from '../../gl3d/wcr1/models';
+import { modelTiers, type ModelPart } from '../../gl3d/wcr1/models';
 import { ARCHITECTURES, grillPose, MACHINES, type Motion, type WheelDrive } from './kartMachines';
 import { clamp } from './maths';
 import type { KartId, PilotId } from './state';
 
 const directory = './kart-models/v1/';
 const names: Record<KartId, string> = { comete: 'flambee', lame: 'essorage', frelon: 'bras-en-l-air', bulldog: 'haltere' };
-const tiers = ['low', 'medium', 'high'];
+type KartTier = 0 | 1;
 const notified = new Set<() => void>();
 const models = new Map<KartId, ReturnType<typeof modelTiers>>();
 let catalogue: Promise<readonly string[]> | undefined;
 
-function want(id: KartId, tier: Tier) {
+function want(id: KartId, tier: KartTier) {
   if (globalThis.navigator?.onLine === false || !globalThis.location) return;
   catalogue ??= fetch(directory + 'models.json', { signal: AbortSignal.timeout(10_000) })
     .then(reply => {
@@ -29,7 +29,7 @@ function want(id: KartId, tier: Tier) {
     let model = models.get(id);
     if (!model) {
       model = modelTiers(tier => ({
-        mesh: directory + name + '-' + tiers[tier] + '.car',
+        mesh: directory + name + (tier === 0 ? '-low.car' : '-medium.car'),
         atlas: directory + 'atlas/' + name + '-color.webp',
       }), () => notified.forEach(change => change()));
       models.set(id, model);
@@ -39,13 +39,6 @@ function want(id: KartId, tier: Tier) {
 }
 
 const fast = (r: Renderer3D) => r.level === 'high' || r.level === 'medium';
-function garageTier(r: Renderer3D): Tier {
-  if (!fast(r)) return 0;
-  const device = globalThis.navigator as (Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }) | undefined;
-  const strong = !globalThis.matchMedia?.('(pointer: coarse)').matches
-    && (device?.hardwareConcurrency ?? 0) >= 8 && (device?.deviceMemory ?? 8) >= 8 && !device?.connection?.saveData;
-  return r.level === 'high' && strong ? 2 : 1;
-}
 const prebuilt = () => {};
 
 function drawPart(r: Renderer3D, model: Model, slot: string, glass = false) {
@@ -57,6 +50,7 @@ export type KartMesh = (r: Renderer3D, m: Motion, drive: WheelDrive, x: number, 
 
 const ARM_LENGTH = 0.866;
 const ARM_JOINTS = 5;
+const BAR_HALF = 1.073;
 
 /** Keep rest positions for shadows. The integer in within.z names the joint, and the fraction blends towards the next one. */
 function combine(id: KartId, parts: readonly ModelPart[], firstJoint = 0): Model {
@@ -67,8 +61,10 @@ function combine(id: KartId, parts: readonly ModelPart[], firstJoint = 0): Model
   parts.forEach(({ model, pivot }, slot) => {
     vertices.set(model.vertices, start * MODEL_FLOATS);
     const sleeve = id === 'frelon' && (slot === 5 || slot === 10);
+    const shaft = id === 'bulldog' && slot === 5;
     for (let v = start * MODEL_FLOATS; v < start * MODEL_FLOATS + model.vertices.length; v += MODEL_FLOATS) {
-      const along = sleeve ? clamp(vertices[v + 1] / ARM_LENGTH, 0, 1) * (ARM_JOINTS - 1) : 0;
+      const along = sleeve ? clamp(vertices[v + 1] / ARM_LENGTH, 0, 1) * (ARM_JOINTS - 1)
+        : shaft ? clamp((vertices[v] / BAR_HALF + 1) * 2, 0, 4) : 0;
       for (let axis = 0; axis < 3; axis++) vertices[v + axis] += pivot[axis];
       packed[v * 2 + 18] = half(firstJoint + slot + 1 + along);
       if (!packed[v * 2 + 19]) packed[v * 2 + 19] = half(-2); // A joint without an atlas sample.
@@ -191,7 +187,44 @@ function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion
   return state;
 }
 
-function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: string): KartMesh {
+export function barbellPose(m: Motion) {
+  const { action, age, calm, life, steer } = m;
+  const push = calm ? Number((life?.throttle ?? 0) > 0.12) : life?.throttle ?? 0;
+  const brake = calm ? Number((life?.brake ?? 0) > 0.26) : life?.brake ?? 0;
+  const t = Math.min(life?.impact ?? Infinity, action === 'landing' ? age : Infinity);
+  const damp = 1 - easing(t / 0.48);
+  const rebound = calm ? (t < 0.38 ? -0.115 : 0) : -0.24 * Math.sin(Math.min(t, 0.48) * 23) * damp;
+  const lift = action === 'jump' ? 0.23 * easing(age / 0.21)
+    : action === 'podium' ? 0.24 * Math.sin(Math.PI * easing(age / 0.78))
+    : action === 'boost' ? 0.16 * easing(age / 0.27) * (1 - easing((age - 0.43) / 0.36)) : 0;
+  const clank = calm ? 0 : 0.10 * Math.sin(m.clock * 41) * brake * (1 - brake);
+  return { bend: 0.27 * push + (action === 'boost' ? 0.13 : 0),
+    slide: -steer * 0.21, inward: brake * 0.14 + clank, lift: lift + rebound,
+    squat: calm ? 0 : 0.13 * easing(t / 0.045) * damp,
+  };
+}
+
+function barJoint(joints: Float32Array, slot: number, pivot: Vec3, x: number, state: ReturnType<typeof barbellPose>) {
+  const a = Math.cos(state.slide), b = Math.sin(state.slide);
+  const yaw = -Math.atan(2 * state.bend * x), c = Math.cos(yaw), s = Math.sin(yaw);
+  joint(joints, slot, [a*c, -b, a*s, b*c, a, b*s, -s, 0, c], pivot,
+    [a * x - pivot[0], b * x + state.lift, state.bend * x * x], true);
+}
+
+function animateBarbell(joints: Float32Array, parts: readonly ModelPart[], state: ReturnType<typeof barbellPose>) {
+  const shaft = parts[6].pivot;
+  for (let index = 0; index < 5; index++) {
+    const x = (index / 2 - 1) * BAR_HALF;
+    barJoint(joints, 5 + index, [x, shaft[1], shaft[2]], x, state);
+  }
+  for (let slot = 10; slot <= 11; slot++) {
+    const pivot = parts[slot + 1].pivot;
+    const x = pivot[0] - Math.sign(pivot[0]) * state.inward;
+    barJoint(joints, slot, pivot, x, state);
+  }
+}
+
+function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance: string): KartMesh {
   const wheelsOf = ARCHITECTURES[id].wheels;
   const wheels = parts.slice(2, 6).flatMap(({ model, pivot }, slot) => {
     if (!model.indices.length) return [];
@@ -213,6 +246,8 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
   const glazing = geometry.glass && { ...geometry.glass, joints };
   const key = 'imported-' + id + '-' + tier + '-' + instance;
   return (r, m, drive, x, y, drop, lean, dive) => {
+    const bar = id === 'bulldog' && parts.length > 6 ? barbellPose(m) : undefined;
+    if (bar) drop -= bar.squat;
     const c = Math.cos(lean), s = Math.sin(lean), d = Math.cos(dive), t = Math.sin(dive);
     joint(joints, 0, [c, -s*d, s*t, s, c*d, -c*t, 0, t, d], origin, [c*x - s*d*y, drop + s*x + c*d*y, t*y]);
     const spin = m.calm ? 0 : -drive.spin;
@@ -225,6 +260,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
     }
     if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
     if (parts.length > 6 && id === 'frelon') animateArms(joints, parts, m);
+    if (bar) animateBarbell(joints, parts, bar);
     const wash = water ? animateWasher(joints, parts, m) : undefined;
     if (instance === 'garage') {
       for (const { pivot: [x, radius, z] } of wheels) {
@@ -247,13 +283,13 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: Tier, instance: str
   };
 }
 
-function ready(id: KartId, tier: Tier, instance: string) {
+function ready(id: KartId, tier: KartTier, instance: string) {
   const parts = models.get(id)?.best(tier, true);
   return parts && mesh(id, parts, tier, instance);
 }
 
 const garageMeshes = new Map<string, KartMesh>();
-function inGarage(id: KartId, tier: Tier) {
+function inGarage(id: KartId, tier: KartTier) {
   const key = id + tier;
   const cached = garageMeshes.get(key);
   if (cached) return cached;
@@ -268,15 +304,12 @@ export const kartModels = {
     return () => { notified.delete(change); };
   },
   prepare(id: KartId, r: Renderer3D) {
-    const tier = garageTier(r);
-    if (tier > 0) want(id, 1);
+    if (fast(r)) want(id, 1);
     for (const kart of Object.keys(names) as KartId[]) want(kart, 0);
-    if (tier === 2) want(id, 2);
   },
   garage(r: Renderer3D, id: KartId) {
     if (globalThis.navigator?.onLine === false) return false;
-    const tier = garageTier(r);
-    const draw = inGarage(id, tier) ?? (tier === 2 ? inGarage(id, 1) : undefined) ?? inGarage(id, 0);
+    const draw = (fast(r) ? inGarage(id, 1) : undefined) ?? inGarage(id, 0);
     if (!draw) return false;
     const motion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
     const drive = { steer: 0, spin: 0, bounce: () => 0 };

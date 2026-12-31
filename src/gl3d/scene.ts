@@ -256,11 +256,11 @@ export class Scene implements Renderer3D {
     this.write(this.#shadows, x, y, z, width, 1, depth, 0, this.#shadowColor);
   }
 
-  halo(x: number, y: number, z: number, size: number, color: Color, flat = false) {
+  halo(x: number, y: number, z: number, size: number, color: Color, flat: boolean | 'mist' = false) {
     const shadows = this.#shadows;
     const { count } = shadows;
     this.write(shadows, x, y, z, size, 1, size, 0, color);
-    if (shadows.count > count) shadows.data[shadows.count * INSTANCE_FLOATS - 1] = flat ? 1 : 2;
+    if (shadows.count > count) shadows.data[shadows.count * INSTANCE_FLOATS - 1] = flat === 'mist' ? 3 : flat ? 1 : 2;
   }
 
   still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown, translucent = false) {

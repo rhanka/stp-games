@@ -12,10 +12,11 @@ const surfaces: readonly Material[] = ["satin", "matte", "rubber", "enamel", "st
 export function decodeModel(buffer: ArrayBuffer, atlas?: ImageBitmap): ModelPart[] {
   const bytes = new Uint8Array(buffer);
   const data = new DataView(buffer);
-  const version = bytes[3];
-  if (bytes.length < 8 || bytes[0] !== 87 || bytes[1] !== 67 || bytes[2] !== 82 || (version !== 49 && version !== 50)) throw new Error("Invalid model header");
+  const header = bytes.length >= 8 ? data.getUint32(0) : 0;
+  const extended = header === 0x57435232;
+  if (!extended && header !== 0x57435231) throw new Error("Invalid model header");
   // WCR1 cars always have six slots. WCR2 keeps those slots and appends machine-specific parts.
-  const slots = version === 49 ? 6 : bytes[6];
+  const slots = extended ? bytes[6] : 6;
   if (slots < 6 || slots > MAX_MODEL_JOINTS + 1) throw new Error("Invalid model slot count");
   const paletteSize = bytes[4];
   const mapped = bytes[5] === 1;
