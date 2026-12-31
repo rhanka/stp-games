@@ -366,7 +366,7 @@ it('lets a fresh tap pick a kart while the chooser is loading', async () => {
     send(one('a', 'Tous les jeux'), 'pointerdown', performance.now());
   });
   await wait(20); // the frame that shows the form
-  const chip = one('span', 'Bras-en-l’Air');
+  const chip = one('label', 'Bras-en-l’Air');
   const picked = vi.fn(() => choose('Bras-en-l’Air'));
   chip.addEventListener('click', picked);
 
