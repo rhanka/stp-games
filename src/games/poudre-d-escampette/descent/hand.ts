@@ -8,7 +8,8 @@ function axis(v: number, dead: number) {
 
 export function createHand() {
   const keys = new Set<Action>();
-  let thumb: { x: number; dx: number } | undefined;
+  let anchor: number | undefined;
+  let pull = 0;
   let pressed = false;
   let waitForPadRelease = true;
   return {
@@ -17,14 +18,17 @@ export function createHand() {
         if (event.phase === 'down') keys.add(event.action);
         else keys.delete(event.action);
       } else if (event.type === 'pointer') {
-        if (event.phase === 'down') {
+        const { phase, x } = event;
+        if (phase === 'down') {
           keys.clear();
-          thumb = { x: event.x, dx: 0 };
-        } else if (event.phase === 'move') {
-          if (thumb) thumb.dx = (event.x - thumb.x) * pixels;
-        } else if (thumb) {
-          thumb = undefined;
-          if (event.phase === 'cancel') pressed = false;
+          anchor = x;
+          pull = 0;
+        } else if (anchor !== undefined) {
+          if (phase === 'move') pull = (x - anchor) * pixels;
+          else {
+            anchor = undefined;
+            if (phase === 'cancel') pressed = false;
+          }
         }
       }
     },
@@ -34,14 +38,14 @@ export function createHand() {
       if (!held) waitForPadRelease = false;
       const left = keys.has('left') || pad?.buttons[14]?.pressed;
       const right = keys.has('right') || pad?.buttons[15]?.pressed;
-      const steer = thumb ? axis(thumb.dx / 69, 6 / 69) : (Number(!!right) - Number(!!left)) || axis(pad?.axes[0] ?? 0, .17);
-      const crouch = !!thumb || keys.has('down') || keys.has('primary') || held && !waitForPadRelease;
+      const steer = anchor !== undefined ? axis(pull / 69, 6 / 69) : (Number(!!right) - Number(!!left)) || axis(pad?.axes[0] ?? 0, .17);
+      const crouch = anchor !== undefined || keys.has('down') || keys.has('primary') || held && !waitForPadRelease;
       const pop = pressed && !crouch;
       pressed = crouch;
       return { steer, crouch, pop };
     },
     release() {
-      thumb = undefined;
+      anchor = undefined;
       keys.clear();
       pressed = false;
       waitForPadRelease = true;

@@ -1,9 +1,10 @@
-import { clamp } from '../maths';
-import { centre, ground, HALF_WIDTH, LENGTH, LIPS, snow, STRIP, featuresAt, contactRadius, treeHeight } from './course';
+import { clamp, DT } from '../maths';
+import { centre, grade, ground, HALF_WIDTH, LENGTH, LIPS, snow, STRIP, featuresAt, contactRadius, treeHeight } from './course';
 
-export const DT = 1 / 60;
+export { DT };
 const G = 9.81;
 const TOP = 110 / 3.6;
+const START = 40 / 3.6;
 export type Craft = 'skis' | 'board';
 export type Event = 'none' | 'jump' | 'land' | 'fall' | 'recover' | 'finish';
 export interface Input { steer: number; crouch: boolean; pop: boolean }
@@ -48,14 +49,14 @@ export const SNOW = {
 
 export function start(craft: Craft): Ride {
   return {
-    craft, x: 0, s: 0, y: ground(0, 0), vy: 0, speed: 40 / 3.6, heading: 0, direction: 0,
+    craft, x: 0, s: 0, y: ground(0, 0), vy: 0, speed: START, heading: 0, direction: 0,
     edge: 0, skid: 0, crouch: 0, charge: 0, release: 0, air: false, fall: 0,
     landing: 0, tick: 0, falls: 0, finished: false, event: 'none',
   };
 }
 
 const follow = (v: number, to: number, rate: number) => v + (to - v) * Math.min(1, rate * DT);
-const gradeAt = (x: number, s: number) => (ground(x, s + 0.35) - ground(x, s - 0.35)) / 0.7;
+const airSpeed = (speed: number, vy: number) => Math.min(speed, Math.sqrt(Math.max(0, TOP ** 2 - vy ** 2)));
 
 function tumble(r: Ride) {
   r.fall = 0.85;
@@ -73,15 +74,16 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
   const gear = EQUIPMENT[r.craft];
   const surface = snow(r.x, r.s);
   const snowGrip = SNOW[surface];
-  const grade = gradeAt(r.x, r.s);
-  const crossGrade = (ground(r.x + 0.35, r.s) - ground(r.x - 0.35, r.s)) / 0.7;
+  const descent = grade(r.x, r.s, .35);
+  const crossGrade = grade(r.x, r.s, .35, true);
+  const { pop, crouch } = input;
   const steer = clamp(input.steer, -1, 1);
   const floor = ground(r.x, r.s);
   r.landing = Math.max(0, r.landing - DT);
-  r.crouch = follow(r.crouch, input.crouch ? 1 : 0, 9);
+  r.crouch = follow(r.crouch, Number(crouch), 9);
   r.edge = follow(r.edge, steer * gear.angle, gear.rate);
-  r.release = input.pop && r.charge > 0.4 ? 0.16 : Math.max(0, r.release - DT);
-  if (!r.air) r.charge = clamp(r.charge + (input.crouch ? DT / 0.27 : -DT / 0.24), 0, 1);
+  r.release = pop && r.charge > 0.4 ? 0.16 : Math.max(0, r.release - DT);
+  if (!r.air) r.charge = clamp(r.charge + (crouch ? DT / 0.27 : -DT / 0.24), 0, 1);
 
   if (r.fall > 0) {
     r.fall = Math.max(0, r.fall - DT);
@@ -90,7 +92,7 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
     r.y = ground(r.x, r.s);
     r.direction = r.heading = r.skid = r.edge = 0;
     if (!r.fall) {
-      r.speed = Math.max(r.speed, 40 / 3.6);
+      r.speed = Math.max(r.speed, START);
       r.event = 'recover';
     }
   } else {
@@ -102,14 +104,14 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
       const speed = Math.max(5, r.speed);
       const edge = Math.sin(r.edge);
       const sidecut = speed * Math.abs(edge) / gear.radius;
-      const grip = G * snowGrip.grip * (0.43 + 0.57 * Math.abs(edge)) / Math.sqrt(1 + grade ** 2 + crossGrade ** 2);
+      const grip = G * snowGrip.grip * (0.43 + 0.57 * Math.abs(edge)) / Math.sqrt(1 + descent ** 2 + crossGrade ** 2);
       const maxTurn = Math.min(grip / speed, sidecut + 0.38);
       r.direction += clamp(beta * 10, -maxTurn, maxTurn) * DT;
       r.skid = Math.abs(r.heading - r.direction);
     }
     const along = Math.cos(r.direction);
     const across = Math.sin(r.direction);
-    const slope = grade * along + crossGrade * across;
+    const slope = descent * along + crossGrade * across;
     const metric = Math.sqrt(1 + slope ** 2);
     const sink = snowGrip.sink * clamp(1 - (r.speed - 16) / 18, 0.35, 1);
     const aero = gear.airDrag * (1 - 0.54 * r.crouch);
@@ -118,7 +120,7 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
     r.speed = clamp(r.speed - (drag + brake) * DT, 4, TOP);
     if (r.air) {
       r.vy -= G * DT;
-      r.speed = Math.min(r.speed, Math.sqrt(Math.max(0, TOP ** 2 - r.vy ** 2)));
+      r.speed = airSpeed(r.speed, r.vy);
     }
     const horizontal = r.speed / (r.air ? 1 : metric);
     r.s += horizontal * along * DT;
@@ -144,11 +146,11 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
     } else {
       r.y = nextFloor;
       const lip = LIPS.some((s) => previous.s < s && r.s >= s && Math.abs(r.x - centre(s)) < 17);
-      if (lip || r.release > 0 && !LIPS.some((s) => s > r.s && s - r.s < horizontal * 0.16)) {
+      if (lip || r.release > 0 && !LIPS.some(s => s > r.s && s - r.s < horizontal * .16)) {
         r.air = true;
         const launchSlope = lip ? (floor - ground(previous.x, previous.s - 0.55)) / 0.55 : slope;
         r.vy = horizontal * launchSlope + (lip ? 2.6 + r.release * 16 : 2.45);
-        r.speed = Math.min(horizontal, Math.sqrt(Math.max(0, TOP ** 2 - r.vy ** 2)));
+        r.speed = airSpeed(horizontal, r.vy);
         r.release = 0;
         r.charge = 0;
         r.event = 'jump';
@@ -171,23 +173,26 @@ function collision(from: Readonly<Ride>, r: Readonly<Ride>): boolean {
   const dx = r.x - from.x;
   const ds = r.s - from.s;
   const span = dx * dx + ds * ds || 1;
+  const dy = r.y - from.y;
   for (let k = strip - 1; k <= strip + 1; k++) {
     for (const feature of featuresAt(k)) {
-      if (Math.abs(feature.s - r.s) > 9) continue;
-      const t = clamp(((feature.x - from.x) * dx + (feature.s - from.s) * ds) / span, 0, 1);
+      const { x, s, kind, size, tone } = feature;
+      if (Math.abs(s - r.s) > 9) continue;
+      const x0 = x - from.x, s0 = s - from.s;
+      const t = clamp((x0 * dx + s0 * ds) / span, 0, 1);
       const radius = contactRadius(feature) + .19;
-      if ((feature.x - from.x - dx * t) ** 2 + (feature.s - from.s - ds * t) ** 2 < radius ** 2) {
-        const height = feature.kind === 'tree' ? treeHeight(feature) : feature.kind === 'rock' ? feature.size * .46 : 1.65;
-        if (from.y + (r.y - from.y) * t < ground(feature.x, feature.s) + height) return true;
+      if ((x0 - dx * t) ** 2 + (s0 - ds * t) ** 2 < radius ** 2) {
+        const height = kind === 'tree' ? treeHeight(feature) : kind === 'rock' ? size * .46 : 1.65;
+        if (from.y + dy * t < ground(x, s) + height) return true;
       }
-      if (feature.kind !== 'fence' || !feature.tone || !ds || r.s < feature.s || from.s > feature.s + 8) continue;
-      const across = feature.x - centre(feature.s);
+      if (kind !== 'fence' || !tone || !ds || r.s < s || from.s > s + 8) continue;
+      const across = x - centre(s);
       const before = from.x - centre(from.s) - across;
       const after = r.x - centre(r.s) - across;
       if (before * after > 0 || before === after) continue;
       const cross = before / (before - after);
-      const s = from.s + ds * cross;
-      if (s >= feature.s && s <= feature.s + 8 && from.y + (r.y - from.y) * cross < ground(centre(s) + across, s) + 1.03) return true;
+      const at = from.s + ds * cross;
+      if (at >= s && at <= s + 8 && from.y + dy * cross < ground(centre(at) + across, at) + 1.03) return true;
     }
   }
   return false;

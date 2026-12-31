@@ -2,11 +2,11 @@ import { half } from '../../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
 import { clamp } from '../maths';
-import { ground } from './course';
+import { grade, ground } from './course';
 import type { Ride } from './rules';
-import type { RiderPose } from './rider';
+import { coursePoint, type RiderPose } from './rider';
+import { drawModel } from './render';
 
-const NOTHING = () => {};
 const LIMIT = 72;
 const SHADOWS = 12;
 type Edge = { x: number; s: number; y: number };
@@ -15,25 +15,26 @@ interface Mark {
   s: number;
 }
 
-export function contacts(r: Readonly<Ride>): readonly [Edge, Edge] {
+export function contacts(r: Readonly<Ride>): readonly [Pick<Edge, 'x' | 's'>, Pick<Edge, 'x' | 's'>] {
   const width = r.craft === 'board' ? 0.123 : 0.204;
   const sideX = Math.cos(r.heading) * width;
   const sideS = -Math.sin(r.heading) * width;
   const tailX = Math.sin(r.heading) * 0.36;
   const tailS = Math.cos(r.heading) * 0.36;
-  const a = { x: r.x - sideX - tailX, s: r.s - sideS - tailS, y: 0 };
-  const b = { x: r.x + sideX - tailX, s: r.s + sideS - tailS, y: 0 };
-  for (const edge of [a, b]) edge.y = ground(edge.x, edge.s);
-  return [a, b];
+  const contact = (side: number) => {
+    const x = r.x + side * sideX - tailX;
+    const s = r.s + side * sideS - tailS;
+    return { x, s };
+  };
+  return [contact(-1), contact(1)];
 }
 
 export function createTracks() {
   const history: (Mark | null)[] = [];
   const data = new Float32Array((LIMIT * 2 * 5 + SHADOWS * 15) * MODEL_FLOATS);
   const packed = new Uint16Array(data.buffer);
-  const bytes = new Uint8Array(data.buffer);
   const triangles = new Uint32Array(LIMIT * 48 + SHADOWS * 48);
-  const model: Model = { vertices: data, indices: triangles, revision: 0 };
+  const model = { vertices: data, indices: triangles, revision: 0 } satisfies Model;
   let vertex = 0;
   let index = 0;
   let next = 0;
@@ -44,37 +45,35 @@ export function createTracks() {
     data[v] = x;
     data[v + 1] = y;
     data[v + 2] = -s;
-    bytes[v * 4 + 13] = 127;
-    bytes.set([114, 143, 174, 155], v * 4 + 20);
+    // The groove and shadow shader pages supply their own colour.
     packed[v * 2 + 16] = half(across);
     packed[v * 2 + 17] = half(along);
     packed[v * 2 + 19] = half(mode);
   }
 
-  function quad(a: number, b: number, c: number, d: number) {
-    triangles[index++] = a; triangles[index++] = b; triangles[index++] = c;
-    triangles[index++] = a; triangles[index++] = c; triangles[index++] = d;
+  /** Joins two rows at the supplied column, using the next vertex of each row. */
+  function quad(a: number, b: number) {
+    triangles[index++] = a; triangles[index++] = a + 1; triangles[index++] = b + 1;
+    triangles[index++] = a; triangles[index++] = b + 1; triangles[index++] = b;
   }
 
   function shadow(pose: RiderPose) {
-    const { crouch, landing, air, edge, heading, pitch, position: [x, y, z], craft } = pose;
+    const { crouch, landing, air, edge, position: [x, , z], craft } = pose;
     const s = -z;
+    const board = craft === 'board';
     const sag = Math.max(crouch, landing * .93, air ? .65 : 0, .20 + Math.abs(edge) * .27);
     const lean = -.6 * edge * (air ? .3 : 1) + 1.15 * Math.sin(Math.PI * Math.sqrt(pose.fall));
     const height = .91 - .24 * sag;
     const chest = height + .37;
-    const [cl, sl, ch, sh, cp, sp] = [Math.cos(lean), Math.sin(lean), Math.cos(heading), Math.sin(heading), Math.cos(pitch), Math.sin(pitch)];
-    const gx = (ground(x + .5, s) - ground(x - .5, s));
-    const gs = (ground(x, s + .5) - ground(x, s - .5));
+    const cl = Math.cos(lean), sl = Math.sin(lean);
+    const toCourse = coursePoint(pose);
+    const gx = grade(x, s, .5, true);
+    const gs = grade(x, s, .5);
     const rate = Math.max(.26, .40 - gx * .76 - gs * .48);
     type Joint = readonly [number, number, number];
     const project = ([u, v, w]: Joint) => {
-      const a = u * cl - v * sl;
-      const b = v * cl + u * sl;
-      const c = cp * w - sp * b;
-      const ox = x + ch * a - sh * c;
-      const os = s - sh * a - ch * c;
-      const t = Math.max(0, (y + cp * b + sp * w - ground(ox, os)) / rate);
+      const [ox, oy, os] = toCourse(u * cl - v * sl, v * cl + u * sl, w);
+      const t = Math.max(0, (oy - ground(ox, os)) / rate);
       return [ox - t * .76, os - t * .48];
     };
     const segment = (a: Joint, b: Joint, radius: number) => {
@@ -85,15 +84,16 @@ export function createTracks() {
       const width = radius + .07;
       const ux = dx / length, us = ds / length;
       const padding = width * 1.35;
-      for (let row = 0; row < 5; row++) {
-        const at = [-padding, 0, length * .5, length, length + padding][row];
+      const rows = [-padding, 0, length * .5, length, length + padding];
+      for (let row = 0; row < rows.length; row++) {
+        const at = rows[row];
         for (let i = 0; i < 3; i++) {
           const u = i - 1;
           const px = ax + ux * at + us * u * width;
           const ps = as + us * at - ux * u * width;
           point(px, ps, u, row === 0 ? -1 : row === 4 ? 1 : 0, 4, ground(px, ps) + .034);
           const n = vertex - 1;
-          if (row && i) quad(n - 4, n - 3, n, n - 1);
+          if (row && i) quad(n - 4, n - 1);
         }
       }
     };
@@ -102,16 +102,16 @@ export function createTracks() {
     segment(hip, shoulders, .21);
     segment([0, chest + .09, shoulders[2]], [0, chest + .26, shoulders[2] - .03], .135);
     for (const side of [-1, 1]) {
-      const foot: Joint = [side * .18, .09, craft === 'board' ? side * .25 : 0];
+      const foot: Joint = [side * .18, .09, board ? side * .25 : 0];
       const knee: Joint = [side * .18, .45, foot[2] - .08 - .20 * sag];
       segment(foot, knee, .08);
       segment(knee, [side * .12, hip[1], hip[2]], .10);
       const elbow: Joint = [side * (.34 + .08 * Number(air)), chest - .13, shoulders[2] + .08];
       segment([side * .20, chest, shoulders[2]], elbow, .074);
       segment(elbow, [side * .44, chest - .25 + .18 * Number(air), shoulders[2] - .20], .055);
-      if (craft === 'skis') segment([foot[0], .025, -.78], [foot[0], .025, .73], .064);
+      if (!board) segment([foot[0], .025, -.78], [foot[0], .025, .73], .064);
     }
-    if (craft === 'board') segment([0, .035, -.72], [0, .035, .72], .13);
+    if (board) segment([0, .035, -.72], [0, .035, .72], .13);
   }
 
   return {
@@ -148,16 +148,16 @@ export function createTracks() {
             const start = vertex;
             const fade = clamp((22 - (ride.s - mark.s)) / 12, 0, 1);
             for (const [i, { x, s, y }] of mark.rows[side].entries()) point(x, s, i / 2 - 1, fade, 3, y);
-            if (previous >= 0) for (let j = 0; j < 4; j++) quad(previous + j, previous + j + 1, start + j + 1, start + j);
+            if (previous >= 0) for (let j = 0; j < 4; j++) quad(previous + j, start + j);
             previous = start;
           }
         }
         shadow(pose);
         model.vertices = data.subarray(0, vertex * MODEL_FLOATS);
         model.indices = triangles.subarray(0, index);
-        model.revision = (model.revision ?? 0) + 1;
+        model.revision++;
       }
-      r.still('descent-grooves', () => model, NOTHING, model, true);
+      drawModel(r, 'descent-grooves', model, true);
     },
   };
 }

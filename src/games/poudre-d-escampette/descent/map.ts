@@ -15,14 +15,13 @@ export function drawMap(r: Renderer, ride: Ride, width: number, height: number) 
   const across = Math.min(width / 42, 16);
   const along = height / 106;
   const riderY = height * .72;
-  const x = (u: number) => width * .5 + (u - ride.x) * across;
+  const cx = width * .5;
+  const x = (u: number) => cx + (u - ride.x) * across;
   const y = (s: number) => riderY - (s - ride.s) * along;
   const far = ride.s + riderY / along;
   const near = ride.s - (height - riderY) / along;
   const extent = width / across / 2 + HALF_WIDTH + 12;
   r.clear(colors.powder);
-  const left = (s: number) => x(centre(s) - HALF_WIDTH);
-  const right = (s: number) => x(centre(s) + HALF_WIDTH);
   const band = (lo: number, hi: number, a: number, b: number, color: Color) => {
     const quad: number[] = [];
     for (const [s, u] of [[lo, a], [lo, b], [hi, b], [hi, a]]) quad.push(x(centre(s) + u), y(s));
@@ -34,20 +33,19 @@ export function drawMap(r: Renderer, ride: Ride, width: number, height: number) 
     band(lo, hi, -POWDER_EDGE, POWDER_EDGE, colors.groomed);
     const mid = (lo + hi) * .5;
     for (const [surface, start, entry, end, exit] of SNOW_BANDS) {
-      const lower = exit > 0 ? Math.max(-extent, (mid - end) / exit) : -extent;
-      const upper = Math.min(extent, entry > 0 ? (mid - start) / entry : Infinity, exit < 0 ? (mid - end) / exit : Infinity);
-      const from = entry < 0 ? Math.max(lower, (mid - start) / entry) : lower;
-      if (upper > from) band(lo, hi, from, upper, colors[surface]);
+      const enter = (mid - start) / entry, leave = (mid - end) / exit;
+      const from = Math.max(-extent, entry < 0 ? enter : -Infinity, exit > 0 ? leave : -Infinity);
+      const to = Math.min(extent, entry > 0 ? enter : Infinity, exit < 0 ? leave : Infinity);
+      if (from < to) band(lo, hi, from, to, colors[surface]);
     }
-    r.line(left(lo), y(lo), left(hi), y(hi), 2, pole);
-    r.line(right(lo), y(lo), right(hi), y(hi), 2, pole);
+    for (const edge of [-HALF_WIDTH, HALF_WIDTH]) r.line(x(centre(lo) + edge), y(lo), x(centre(hi) + edge), y(hi), 2, pole);
   }
   for (const s of LIPS) if (s >= near && s <= far) {
     const centreX = x(centre(s));
     r.line(centreX - 17 * across, y(s), centreX + 17 * across, y(s), 3, grove);
   }
-  if (LENGTH >= near && LENGTH <= far) {
-    for (let u = -10; u < 10; u += 2) band(LENGTH - .8, LENGTH + .8, u, u + 2, u % 4 ? colors.powder : grove);
+  if (LENGTH >= near && LENGTH <= far) for (let u = -10; u < 10; u += 2) {
+    band(LENGTH - .8, LENGTH + .8, u, u + 2, u % 4 ? colors.powder : grove);
   }
   for (let strip = Math.floor(near / STRIP); strip <= Math.floor(far / STRIP); strip++) {
     for (const feature of featuresAt(strip)) {
@@ -67,7 +65,6 @@ export function drawMap(r: Renderer, ride: Ride, width: number, height: number) 
       }
     }
   }
-  const cx = width / 2;
   const py = riderY - (ride.air ? 11 : 0);
   r.poly([cx - 8, py + 7, cx + Math.sin(ride.heading) * 12, py - 13, cx + 8, py + 7], [.28, .14, .28, 1]);
 }

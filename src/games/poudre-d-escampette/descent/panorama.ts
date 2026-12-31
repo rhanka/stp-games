@@ -1,21 +1,20 @@
 import { half } from '../../../gl3d/bake';
-import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
+import { MODEL_FLOATS } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
 import ridges from './assets/alpine-ridges.webp';
 import foothills from './assets/alpine-near.webp';
+import { drawModel } from './render';
 
 const DEG = Math.PI / 180;
-const NOTHING = () => {};
+const PHOTO = half(-5);
 
 /** Maps the studio's 160° × 80° equirectangular camera to a curved band. */
-function band(atlas: ImageBitmap, radius: number, rise: number): Model {
+function band(atlas: ImageBitmap, radius: number, rise: number) {
   const columns = 30;
   const rows = 16;
   const vertices = new Float32Array((columns + 1) * (rows + 1) * MODEL_FLOATS);
   const packed = new Uint16Array(vertices.buffer);
-  const bytes = new Uint8Array(vertices.buffer);
   const indices = new Uint32Array(columns * rows * 6);
-  let next = 0;
   for (let j = 0; j <= rows; j++) {
     const latitude = (48 - 80 * j / rows) * DEG;
     const across = Math.cos(latitude) * radius;
@@ -24,19 +23,14 @@ function band(atlas: ImageBitmap, radius: number, rise: number): Model {
       const longitude = (160 * i / columns - 80) * DEG;
       const index = i + j * (columns + 1);
       const v = index * MODEL_FLOATS;
-      vertices[v] = across * Math.sin(longitude);
-      vertices[v + 1] = height;
-      vertices[v + 2] = -across * Math.cos(longitude);
-      bytes[v * 4 + 13] = 127;
-      bytes.fill(255, v * 4 + 20, v * 4 + 24);
-      packed[v * 2 + 14] = half(1); // Exclude the band from the engine's shadow pass.
+      vertices.set([across * Math.sin(longitude), height, -across * Math.cos(longitude)], v);
+      // The panorama shader reads the photo directly, using only position and UV.
       packed[v * 2 + 16] = half(i / columns);
       packed[v * 2 + 17] = half(j / rows);
-      packed[v * 2 + 19] = half(-5);
+      packed[v * 2 + 19] = PHOTO;
       if (i > 0 && j > 0) {
         const above = index - columns - 1;
-        indices.set([above - 1, index - 1, index, above - 1, index, above], next);
-        next += 6;
+        indices.set([above - 1, index - 1, index, above - 1, index, above], 6 * ((j - 1) * columns + i - 1));
       }
     }
   }
@@ -48,7 +42,7 @@ export function streamed<T>(url: string, lifetime: AbortSignal, decode: (reply: 
   let value: T | undefined;
   let retry = 0;
   return () => {
-    if (!value && !lifetime.aborted && performance.now() >= retry) {
+    if (!lifetime.aborted && performance.now() >= retry) {
       retry = Infinity;
       const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10_000)]);
       void fetch(url, { signal }).then(reply => {
@@ -64,31 +58,31 @@ export function streamed<T>(url: string, lifetime: AbortSignal, decode: (reply: 
 }
 
 function layer(url: string, radius: number, rise: number, lifetime: AbortSignal) {
-  return streamed(url, lifetime, async reply =>
-    band(await createImageBitmap(await reply.blob(), { premultiplyAlpha: 'none' }), radius, rise),
-  model => model.atlas!.close());
+  return streamed(url, lifetime, async reply => {
+    const bitmap = await createImageBitmap(await reply.blob(), { premultiplyAlpha: 'none' });
+    return band(bitmap, radius, rise);
+  }, model => model.atlas.close());
 }
 
 export function createPanorama() {
   const lifetime = new AbortController();
-  const far = layer(ridges, 960, 1.25, lifetime.signal);
-  // The bottom arc stays behind the furthest strip, even when parallax pulls it forward.
-  const near = layer(foothills, 330, 1.24, lifetime.signal);
+  // The foothills' bottom arc stays behind the furthest strip, even when parallax pulls it forward.
+  const layers = [layer(ridges, 960, 1.25, lifetime.signal), layer(foothills, 330, 1.24, lifetime.signal)];
   let started = false;
-  const draw = (r: Renderer3D, model: Model | undefined, name: string, x: number, y: number, z: number) => {
-    if (!model) return;
-    r.push();
-    r.translate(x, y, z);
-    r.still(name, () => model, NOTHING, model);
-    r.pop();
-  };
   return {
-    start() { started = true; far(); near(); },
+    start() { started = true; for (const load of layers) load(); },
     draw(r: Renderer3D, x: number, y: number, s: number) {
       if (!started) return;
-      draw(r, far(), 'descent-panorama', x * 0.88, y + 14, -s);
-      draw(r, near(), 'descent-foothills', x * .15 + 6 * Math.sin(s / 105), y - 3, -s + 20 * Math.sin(s / 140));
+      for (const [i, load] of layers.entries()) {
+        const model = load();
+        if (!model) continue;
+        r.push();
+        if (i === 0) r.translate(x * .88, y + 14, -s);
+        else r.translate(x * .15 + 6 * Math.sin(s / 105), y - 3, -s + 20 * Math.sin(s / 140));
+        drawModel(r, `descent-panorama-${i}`, model);
+        r.pop();
+      }
     },
-    dispose() { lifetime.abort(); far()?.atlas?.close(); near()?.atlas?.close(); },
+    dispose() { lifetime.abort(); for (const load of layers) load()?.atlas.close(); },
   };
 }

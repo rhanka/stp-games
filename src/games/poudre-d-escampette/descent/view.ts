@@ -9,7 +9,7 @@ import { createPanorama } from './panorama';
 import { createSacha } from './sacha';
 import type { RiderPose } from './rider';
 import { createTracks } from './tracks';
-import { speedOf, type Ride } from './rules';
+import { speedOf, type Craft, type Ride } from './rules';
 
 const DEG = Math.PI / 180;
 const morning = SKIES.morning;
@@ -24,37 +24,21 @@ const look: SceneLook = {
   },
 };
 
-export function createView() {
-  const sacha = createSacha();
+export function createView(craft: Craft) {
+  const sacha = createSacha(craft);
   const panorama = createPanorama();
   const area = { x: 0, y: 0, width: 1, height: 1 };
-  const eye: EyeView = { projection: new Float32Array(16), view: new Float32Array(16), area };
+  const projection = new Float32Array(16), view = new Float32Array(16);
+  const eye: EyeView = { projection, view, area };
   const camera = { views: [eye] };
   const land = createLand();
-  let effects = createEffects();
-  let tracks = createTracks();
-  let x = 0;
-  let rise = 0;
-  let floor = 0;
-  let dip = 0.21;
-  let yaw = 0;
-  let roll = 0;
-  let fov = 60;
+  const effects = createEffects();
+  const tracks = createTracks();
+  let x = 0, rise = 0, yaw = 0, roll = 0;
+  let floor = ground(-.48, -2.63), dip = .21, fov = 60;
   return {
-    startAssets() {
-      sacha.start();
-      panorama.start();
-    },
-    reset() {
-      effects = createEffects();
-      tracks = createTracks();
-      sacha.reset();
-      x = yaw = roll = rise = 0;
-      floor = ground(-.48, -2.63);
-      dip = 0.21;
-      fov = 60;
-      land.prime(0);
-    },
+    startAssets() { sacha.start(); panorama.start(); },
+    reset() { land.prime(0); },
     dispose() { panorama.dispose(); sacha.dispose(); },
     step(r: Readonly<Ride>, calm: boolean) {
       effects.step(r, calm);
@@ -63,7 +47,9 @@ export function createView() {
     draw(r3: Renderer3D, r: Readonly<Ride>, dt: number) {
       const calm = r3.reducedMotion;
       const { width, height } = r3;
-      const zoom = clamp((speedOf(r) - 11.11) / 19.45, 0, 1);
+      const aspect = width / height;
+      const speed = speedOf(r);
+      const zoom = clamp((speed - 11.11) / 19.45, 0, 1);
       const board = r.craft === 'board';
       const back = (calm ? 3.12 : 2.63 + zoom * 0.58) + (board ? .34 : 0);
       const eyeS = r.s - back;
@@ -84,17 +70,17 @@ export function createView() {
       const y = floor + (calm ? 1.20 : 1.24 - zoom * 0.42) + rise + chatter;
       area.width = width;
       area.height = height;
-      perspective(eye.projection, fov * DEG * (width > height ? 0.78 : 1), width / height, 0.17, 2200);
+      perspective(projection, fov * DEG * (aspect > 1 ? 0.78 : 1), aspect, 0.17, 2200);
       const lean = board && !r.air ? r.edge * .43 * Math.cos(r.heading) : 0;
       const bearing = Math.atan2(r.x + lean - eyeX, back);
-      const side = Math.atan(Math.tan(fov * DEG / 2) * Math.min(1, width / height));
+      const side = Math.atan(Math.tan(fov * DEG / 2) * Math.min(1, aspect));
       const aim = clamp(yaw, bearing - side * 0.24, bearing + side * 0.29);
-      orbit(eye.view, eyeX, y, -eyeS, -aim, dip + chatter * .16, 0);
+      orbit(view, eyeX, y, -eyeS, -aim, dip + chatter * .16, 0);
       const [c, n] = [Math.cos(roll * DEG), Math.sin(roll * DEG)];
       for (let i = 0; i < 16; i += 4) {
-        const [a, b] = [eye.view[i], eye.view[i + 1]];
-        eye.view[i] = c * a - n * b;
-        eye.view[i + 1] = n * a + c * b;
+        const [a, b] = [view[i], view[i + 1]];
+        view[i] = c * a - n * b;
+        view[i + 1] = n * a + c * b;
       }
 
       land.prepare(r.s, r3.level === 'low' || r3.level === 'plain');
@@ -112,7 +98,7 @@ export function createView() {
         pitch: r.air ? -Math.atan2(r.vy, r.speed) : slope,
         edge: r.edge, crouch: r.crouch, air: r.air, landing: r.landing / 0.28, fall: r.fall / 0.85,
       };
-      sacha.draw(r3, pose, dt, speedOf(r));
+      sacha.draw(r3, pose, dt, speed);
       tracks.draw(r3, r, eyeS, pose);
       effects.draw(r3, r, eyeS, y, eyeX);
     },

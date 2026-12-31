@@ -1,13 +1,13 @@
 import { chance } from '../../../core/random';
 import type { Renderer3D } from '../../../gl3d/types';
 import { clamp } from '../maths';
-import { ground, snow } from './course';
+import { grade, ground, snow } from './course';
 import { DT, SNOW, speedOf, type Ride } from './rules';
 import { contacts } from './tracks';
 
 interface Flake {
   x: number; y: number; s: number; dx: number; dy: number; ds: number;
-  age: number; size: number; seed: number; mist: boolean; grade: number;
+  age: number; size: number; seed: number; mist: boolean;
 }
 
 export function createEffects() {
@@ -28,20 +28,21 @@ export function createEffects() {
           continue;
         }
         f.x += f.dx * DT;
-        f.y += (f.dy + f.grade) * DT;
+        f.y += f.dy * DT;
         f.s += f.ds * DT;
         f.dy -= (f.mist ? 1.6 : 5.3) * DT;
       }
       const spray = SNOW[snow(r.x, r.s)].spray;
       const energy = Math.abs(Math.sin(r.edge)) * r.speed / 23;
       const burst = r.event === 'land' ? 43 : r.event === 'fall' ? 29 : 0;
+      const impact = Number(!!burst);
       emitted += r.air || r.fall ? 0 : (3 + energy * 178) * spray * DT;
       const count = Math.min(112 - flakes.length, burst + Math.floor(emitted));
       emitted %= 1;
       if (!count) return;
       const side = r.edge > 0 ? -1 : 1;
       const [a, b] = contacts(r);
-      const grade = ground(r.x, r.s + .5) - ground(r.x, r.s - .5);
+      const slope = grade(r.x, r.s, .5);
       for (let i = 0; i < count; i++) {
         const id = ++seed;
         const hand = burst ? (i % 2 ? side : -side) : side;
@@ -52,10 +53,10 @@ export function createEffects() {
         const ds = r.speed * (0.13 + 0.52 * chance(id, 3, 14));
         flakes.push({
           x: root.x, y: ground(root.x, s) + .12, s,
-          dx: hand * (n * (1.5 + energy * 5.8) + Number(!!burst)) + Math.sin(r.direction) * r.speed * 0.16,
-          dy: 0.36 + chance(id, 2, 14) * (0.72 + energy * 2.2 + 1.8 * Number(!!burst)),
-          ds, grade: grade * ds,
-          age: 0, size: mist ? (0.47 + n * 0.52) * (0.68 + energy + .29 * Number(!!burst)) : 0.03 + n ** 2 * 0.093,
+          dx: hand * (n * (1.5 + energy * 5.8) + impact) + Math.sin(r.direction) * r.speed * 0.16,
+          dy: 0.36 + chance(id, 2, 14) * (0.72 + energy * 2.2 + 1.8 * impact) + slope * ds,
+          ds,
+          age: 0, size: mist ? (0.47 + n * 0.52) * (0.68 + energy + .29 * impact) : 0.03 + n ** 2 * 0.093,
           seed: n * 6.28, mist,
         });
       }
@@ -72,9 +73,9 @@ export function createEffects() {
         const clear = clamp((Math.hypot(x - shadowX, y - shadowY) - reach * .28 - .15) / .28, 0, 1);
         if (!clear) continue;
         const fade = 1 - age / .9;
-        if (mist) r.halo(x, y, -s, size * (.72 + age * 1.9), [0.93, 0.97, 1, 0.93 * fade * clear], 'mist',
-          size * (.56 + age * 1.1), seed, age);
-        else r.halo(x, y, -s, size * (.72 + fade * .35), [0.84, 0.92, 1, .83 * fade * clear]);
+        r.halo(x, y, -s, mist ? reach : size * (.72 + fade * .35),
+          mist ? [0.93, 0.97, 1, 0.93 * fade * clear] : [0.84, 0.92, 1, .83 * fade * clear],
+          mist && 'mist', mist ? size * (.56 + age * 1.1) : undefined, mist ? seed : 0, mist ? age : 0);
       }
       const wind = clamp((speedOf(ride) * 3.6 - 80) / 21, 0, 1);
       if (wind <= 0) return;

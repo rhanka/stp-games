@@ -1,10 +1,12 @@
-import { clamp } from '../maths';
-import type { Model } from '../../../gl3d/renderer';
+import { half } from '../../../gl3d/bake';
+import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
+import { clamp, ease } from '../maths';
 import type { Renderer3D } from '../../../gl3d/types';
 import { mix } from '../far3d';
 import { Sculptor } from '../sculptor';
 import { drawSpruce } from './trees';
-import { centre, ground, LENGTH, LIPS, POWDER_EDGE, SNOW_BANDS, STRIP, featuresAt, treesAt, treeHeight } from './course';
+import { centre, grade, ground, LENGTH, LIPS, POWDER_EDGE, SNOW_BANDS, STRIP, featuresAt, treesAt, treeHeight } from './course';
+import { drawModel } from './render';
 
 const shoulders = [19, 22, 26, 31, 39, 50, 65, 84, 110];
 const columns = (cells: number) => [
@@ -14,10 +16,22 @@ const columns = (cells: number) => [
 ];
 const FINE_COLUMNS = columns(48);
 const LOW_COLUMNS = columns(12);
-const smooth = (d: number) => {
-  const t = clamp(0.5 + d / 8, 0, 1);
-  return t * t * (3 - 2 * t);
-};
+const smooth = (d: number) => ease(0.5 + d / 8);
+
+const [ROCK, SNOW] = [half(1), half(2)];
+
+class SnowSculptor extends Sculptor {
+  /** Surface coverage and shadow for the descent shader's terrain page. */
+  snow(vertex: number, powder: number, ice: number, crust: number, shade: number, rock: boolean) {
+    const at = vertex * MODEL_FLOATS * 2;
+    this.shorts[at + 13] = half(shade);
+    this.shorts[at + 15] = rock ? ROCK : 0;
+    this.shorts[at + 16] = half(powder);
+    this.shorts[at + 17] = half(ice);
+    this.shorts[at + 18] = half(crust);
+    this.shorts[at + 19] = SNOW;
+  }
+}
 
 // The rules still read the four surfaces at their exact boundaries. Their visual edges overlap by a few metres.
 function cover(across: number, s: number) {
@@ -27,13 +41,6 @@ function cover(across: number, s: number) {
   const powder = Math.max(bowl, smooth(Math.abs(across) - POWDER_EDGE));
   return [powder * (1 - ice) * (1 - crust), ice, crust];
 }
-
-const pole = (o: Sculptor, x: number, s: number, size: number, color: number) => {
-  o.at(x, ground(x, s), -s, 0.42 * Math.sin(s), size);
-  o.paint(0x605647).ring(.044, 0, .031, 1.07, 5);
-  o.paint(color).ring(.036, 1.07, .029, 1.59, 5);
-  o.paint(0xfff2de).ring(.03, 1.59, .022, 1.69, 5);
-};
 
 // Rope along the shoulder, sagging between bamboo posts.
 function fence(o: Sculptor, s: number, offset: number) {
@@ -51,7 +58,7 @@ function fence(o: Sculptor, s: number, offset: number) {
   }
 }
 
-function* build(o: Sculptor, k: number, fine: boolean): Generator<void, Model> {
+function* build(o: SnowSculptor, k: number, fine: boolean): Generator<void, Model> {
   o.clear();
   const s0 = k * STRIP;
   const end = s0 + STRIP;
@@ -61,7 +68,7 @@ function* build(o: Sculptor, k: number, fine: boolean): Generator<void, Model> {
   const rows = [...Array.from({ length: spans + 1 }, (_, i) => s0 + i * STRIP / spans),
     ...LIPS.filter((s) => s > s0 && s < end).flatMap((s) => [s - 0.3, s + 0.3])].sort((a, b) => a - b);
   const width = across.length;
-  const trees = [...treesAt(k - 1), ...treesAt(k), ...treesAt(k + 1)];
+  const trees = [k - 1, k, k + 1].flatMap(treesAt);
   const shadows = trees.map(tree => {
     const height = treeHeight(tree);
     const y = ground(tree.x, tree.s);
@@ -69,15 +76,16 @@ function* build(o: Sculptor, k: number, fine: boolean): Generator<void, Model> {
     for (let i = 0; i < 3; i++) {
       length = (y + height - ground(tree.x - .76 * length, tree.s - .48 * length)) / .4;
     }
-    return { ...tree, dx: -.76 * length, ds: -.48 * length };
+    const dx = -.76 * length, ds = -.48 * length;
+    return { ...tree, dx, ds, span: dx ** 2 + ds ** 2 };
   });
   for (const [j, s] of rows.entries()) {
     const c = centre(s);
     const nearby = shadows.filter(tree => s <= tree.s + 2 && s >= tree.s + tree.ds - 2);
     across.forEach((u, i) => {
       const x = c + u;
-      const nx = (ground(x - 0.4, s) - ground(x + 0.4, s)) / 0.8;
-      const nz = (ground(x, s + 0.4) - ground(x, s - 0.4)) / 0.8;
+      const nx = -grade(x, s, .4, true);
+      const nz = grade(x, s, .4);
       const wave = Math.sin(u * 2.9 + s * 0.51) * Math.sin(s * 0.33 + u * 0.43);
       const rock = Math.abs(u) > 27 && Math.abs(nx) > 0.60 && wave > -0.34;
       const [powder, ice, crust] = cover(u, s);
@@ -85,7 +93,7 @@ function* build(o: Sculptor, k: number, fine: boolean): Generator<void, Model> {
       for (const tree of nearby) {
         const [dx, ds] = [x - tree.x, s - tree.s];
         if (dx > 2 || dx < tree.dx - 2) continue;
-        const t = clamp((dx * tree.dx + ds * tree.ds) / (tree.dx ** 2 + tree.ds ** 2), 0, 1);
+        const t = clamp((dx * tree.dx + ds * tree.ds) / tree.span, 0, 1);
         const crown = clamp((1 - t) * 1.33, 0, 1) * clamp((t - .04) * 9, 0, 1);
         const bough = .89 + .11 * Math.cos(t * 43 + tree.tone);
         const radius = (.27 + 1.95 * crown * bough) * tree.size;
@@ -115,7 +123,10 @@ function* build(o: Sculptor, k: number, fine: boolean): Generator<void, Model> {
       o.paint(0xe1ebf4).ring(.62, .53, 0, .67, 7, .27);
     } else {
       const color = tone === 2 ? 0xffb947 : tone ? 0xef8d77 : 0x78c0c3;
-      pole(o, x, s, size, kind === 'fence' ? 0xe5bd84 : color);
+      o.at(x, ground(x, s), -s, .42 * Math.sin(s), size);
+      o.paint(0x605647).ring(.044, 0, .031, 1.07, 5);
+      o.paint(kind === 'fence' ? 0xe5bd84 : color).ring(.036, 1.07, .029, 1.59, 5);
+      o.paint(0xfff2de).ring(.03, 1.59, .022, 1.69, 5);
       if (kind === 'fence' && tone) fence(o, s, x - centre(s));
       if (kind === 'gate') {
         const side = Math.sign(x - centre(s));
@@ -140,21 +151,27 @@ function* build(o: Sculptor, k: number, fine: boolean): Generator<void, Model> {
   return o.model();
 }
 
-const NOTHING = () => {};
 
 export function createLand() {
-  const slots = Array.from({ length: 6 }, (_, i) => ({
-    name: `descent-snow-${i}`, strip: -Infinity, fine: false, sculptor: new Sculptor(),
+  const slots = Array.from({ length: 6 }, () => ({
+    strip: -Infinity, fine: false, sculptor: new SnowSculptor(),
     model: { vertices: new Float32Array(0), indices: new Uint32Array(0), revision: 0 },
   }));
-  const at = (k: number) => slots[(k + slots.length) % slots.length];
-  let staging = new Sculptor();
+  const indexOf = (k: number) => (k + slots.length) % slots.length;
+  const at = (k: number) => slots[indexOf(k)];
+  const inSight = (k: number, s: number) => (k + 1) * STRIP >= s - 5;
+  let staging = new SnowSculptor();
   let job: { strip: number; fine: boolean; build: Generator<void, Model> } | undefined;
+
+  const start = (strip: number, fine: boolean) => ({ strip, fine, build: build(staging, strip, fine) });
 
   function publish(strip: number, fine: boolean, built: Model) {
     const slot = at(strip);
-    Object.assign(slot.model, built, { revision: slot.model.revision + 1 });
-    [slot.sculptor, staging] = [staging, slot.sculptor];
+    const { model, sculptor } = slot;
+    Object.assign(model, built);
+    model.revision++;
+    slot.sculptor = staging;
+    staging = sculptor;
     slot.strip = strip;
     slot.fine = fine;
   }
@@ -173,36 +190,29 @@ export function createLand() {
     prepare(s: number, low: boolean) {
       const here = Math.floor(s / STRIP);
       if (job && (job.strip < here - 1 || low && job.fine)) job = undefined;
-      if (!job) {
-        for (let k = here; k <= here + 4; k++) {
-          if (at(k).strip !== k && (at(k).strip + 1) * STRIP < s - 5) {
-            job = { strip: k, fine: false, build: build(staging, k, false) };
-            break;
-          }
-        }
+      // Fill the next missing strip before refining the strips around the skier.
+      for (let k = here; !job && k <= here + 4; k++) {
+        const { strip } = at(k);
+        if (strip !== k && !inSight(strip, s)) job = start(k, false);
       }
-      if (!job) for (let k = here - 1; k <= here + 1; k++) {
-        const slot = at(k);
-        if ((k + 1) * STRIP >= s - 5 && slot.strip === k && slot.fine === low) {
-          job = { strip: k, fine: !low, build: build(staging, k, !low) };
-          break;
-        }
+      for (let k = here - 1; !job && k <= here + 1; k++) {
+        const { strip, fine } = at(k);
+        if (strip === k && fine === low && inSight(k, s)) job = start(k, !low);
       }
-      if (!job) return;
-      for (let slice = 0; slice < 9; slice++) {
+      for (let slice = 0; job && slice < 9; slice++) {
         const next = job.build.next();
         if (next.done) {
           publish(job.strip, job.fine, next.value);
           job = undefined;
-          break;
         }
       }
     },
     draw(r: Renderer3D, s: number) {
       const here = Math.floor(s / STRIP);
       for (let k = here - 1; k <= here + 4; k++) {
-        const { strip, name, model } = at(k);
-        if (strip === k && (k + 1) * STRIP >= s - 5) r.still(name, () => model, NOTHING, model);
+        const index = indexOf(k);
+        const { strip, model } = slots[index];
+        if (strip === k && inSight(k, s)) drawModel(r, `descent-snow-${index}`, model);
       }
     },
   };

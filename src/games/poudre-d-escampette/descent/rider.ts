@@ -33,16 +33,31 @@ function limb(r: Renderer3D, a: Vec3, b: Vec3, wide: number, deep: number, color
   r.pop();
 }
 
+/** Transforms a point on the rig to course coordinates, where distance increases downhill. */
+export function coursePoint({ position: [x, y, z], heading, pitch }: RiderPose) {
+  const ch = Math.cos(heading), sh = Math.sin(heading);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return (side: number, up: number, back: number) => {
+    const depth = cp * back - sp * up;
+    return [x + ch * side - sh * depth, y + cp * up + sp * back, -z - sh * side - ch * depth] as const;
+  };
+}
+
+/** Enters the coordinates of the rider, shared by the studio model and its fallback. */
+export function placeRider(r: Renderer3D, { position: [x, y, z], heading, pitch }: RiderPose, lift = 0) {
+  r.push();
+  r.translate(x, y + lift, z);
+  r.rotateY(-heading);
+  r.rotateX(-pitch);
+}
+
 /** A simple figure is visible while the studio mesh is decoded. */
 export const drawSacha: DrawRider = (r, pose) => {
   const board = pose.craft === 'board';
   const sag = Math.max(pose.crouch, Number(pose.air) * .7, pose.landing);
   const hip = .88 - sag * .23;
   const chest = hip + .38;
-  r.push();
-  r.translate(...pose.position);
-  r.rotateY(-pose.heading);
-  r.rotateX(-pose.pitch);
+  placeRider(r, pose);
   r.rotateZ(-.55 * pose.edge + 1.35 * Math.sin(Math.PI * pose.fall));
   if (board) r.box(0, .04, 0, .29, .07, 1.51, ivory, .035);
   for (const side of [-1, 1]) {

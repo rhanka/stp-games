@@ -32,9 +32,11 @@ export function snow(x: number, s: number): Surface {
   return Math.abs(across) > POWDER_EDGE ? 'powder' : 'groomed';
 }
 
+const GRADES = [[330, -.17], [850, -.14], [1170, .24], [1600, .10], [LENGTH, .19]];
+
 export function ground(x: number, s: number): number {
-  let y = -0.22 * s - 0.17 * transition(s, 330) - 0.14 * transition(s, 850)
-    + 0.24 * transition(s, 1170) + 0.10 * transition(s, 1600) + 0.19 * transition(s, LENGTH);
+  let y = -0.22 * s;
+  for (const [start, grade] of GRADES) y += grade * transition(s, start);
   const across = x - centre(s);
   // Valley walls, wind rolls with a metre-scale wavelength, and shallow snow ribs.
   y += 0.0045 * across ** 2 + 0.49 * Math.sin(s / 14 + x / 8)
@@ -47,6 +49,12 @@ export function ground(x: number, s: number): number {
     y += 2.85 * t ** (d <= 0 ? 2 : 3) * clamp(1 - (across / 20) ** 2, 0, 1);
   }
   return y;
+}
+
+/** Slope along a centred sample, in metres of rise per metre across or downhill. */
+export function grade(x: number, s: number, span: number, across = false) {
+  const dx = across ? span : 0, ds = across ? 0 : span;
+  return (ground(x + dx, s + ds) - ground(x - dx, s - ds)) / (2 * span);
 }
 
 export interface Feature {

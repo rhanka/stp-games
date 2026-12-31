@@ -1,10 +1,11 @@
 import { half } from '../../../gl3d/bake';
 import { materialIndex } from '../../../gl3d/materials';
-import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
+import { MODEL_FLOATS } from '../../../gl3d/scene';
 import { clamp, near } from '../maths';
 import { ground } from './course';
-import { drawSacha, type DrawRider, type RiderPose } from './rider';
+import { coursePoint, drawSacha, placeRider, type DrawRider, type RiderPose } from './rider';
 import type { Craft } from './rules';
+import { drawModel } from './render';
 
 import { streamed } from './panorama';
 import skiNear from './assets/sacha-ski-near.bin';
@@ -16,9 +17,10 @@ const JOINTS = 22;
 const POSES = 9; // stand, left, right, tuck, crouch, air, grab, landing, fall
 const STRIDE = 15;
 const MATRIX = JOINTS * 12;
-const NOTHING = () => {};
 
-function read(buffer: ArrayBuffer) {
+async function read(reply: Response) {
+  const stream = reply.body!.pipeThrough(new DecompressionStream('gzip'));
+  const buffer = await new Response(stream).arrayBuffer();
   const data = new DataView(buffer);
   const matrices = new Float32Array(buffer, 16, POSES * MATRIX);
   const count = data.getUint32(8, true);
@@ -47,12 +49,9 @@ function read(buffer: ArrayBuffer) {
   }
   const indices = new Uint32Array(elements);
   for (let i = 0; i < elements; i++, offset += 2) indices[i] = data.getUint16(offset, true);
-  return { matrices, vertices, indices };
+  return { matrices, model: { vertices, indices, joints: new Float32Array(MATRIX) } };
 }
 
-type Rig = ReturnType<typeof read>;
-const tier = (file: string, lifetime: AbortSignal) => streamed(file, lifetime, async reply =>
-  read(await new Response(reply.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
 
 // Underside samples at the front and rear contact patches, in the studio rig's rest coordinates.
 const feet = {
@@ -62,62 +61,44 @@ const feet = {
 
 function sinkToSnow(pose: RiderPose, joints: Float32Array) {
   if (pose.air) return 0;
-  const [x, y, z] = pose.position;
-  const [c, s] = [Math.cos(pose.heading), Math.sin(pose.heading)];
-  const [ct, st] = [Math.cos(pose.pitch), Math.sin(pose.pitch)];
+  const toCourse = coursePoint(pose);
   let gap = Infinity;
+  const board = pose.craft === 'board';
+  const sole = board ? .043 : .038;
   for (const [bone, cx, cz, width] of feet[pose.craft]) {
     const j = bone * 12;
     for (const side of [-1, 1]) for (const end of [-1, 1]) {
-      const px = cx + (pose.craft === 'board' ? end * .44 : side * width);
-      const pz = cz + (pose.craft === 'board' ? side * width : end * .53);
-      const y0 = pose.craft === 'board' ? .043 : .038;
-      const a = joints[j] * px + joints[j + 1] * y0 + joints[j + 2] * pz + joints[j + 3];
-      const b = joints[j + 4] * px + joints[j + 5] * y0 + joints[j + 6] * pz + joints[j + 7];
-      const d = joints[j + 8] * px + joints[j + 9] * y0 + joints[j + 10] * pz + joints[j + 11];
-      const back = ct * d - st * b;
-      const floor = ground(x + c * a - s * back, -(z + s * a + c * back));
-      gap = Math.min(gap, y + ct * b + st * d - floor);
+      const px = cx + (board ? end * .44 : side * width);
+      const pz = cz + (board ? side * width : end * .53);
+      const component = (i: number) => joints[i] * px + joints[i + 1] * sole + joints[i + 2] * pz + joints[i + 3];
+      const a = component(j), b = component(j + 4), d = component(j + 8);
+      const [x, y, s] = toCourse(a, b, d);
+      gap = Math.min(gap, y - ground(x, s));
     }
   }
   return clamp(.009 - gap, -.24, .13) * (1 - Math.sin(Math.PI * pose.fall));
 }
 
-export function createSacha() {
+export function createSacha(craft: Craft) {
   const lifetime = new AbortController();
-  const { signal } = lifetime;
-  const equipment = {
-    skis: { near: tier(skiNear, signal), far: tier(skiFar, signal) },
-    board: { near: tier(boardNear, signal), far: tier(boardFar, signal) },
-  };
-  const models = new Map<Rig, Model>();
+  const files = craft === 'board' ? [boardNear, boardFar] : [skiNear, skiFar];
+  const [nearRig, farRig] = files.map(file => streamed(file, lifetime.signal, read));
   const weights = new Float32Array(POSES);
-  const wanted = new Float32Array(POSES);
+
   let clock = 0;
-  let previousCraft: Craft | undefined;
+  weights[0] = 1;
   let started = false;
   return {
     start() { started = true; },
     dispose() { lifetime.abort(); },
-    reset() { clock = 0; weights.fill(0); weights[0] = 1; previousCraft = undefined; },
     draw(r: Parameters<DrawRider>[0], p: Parameters<DrawRider>[1], elapsed: number, speed: number) {
-      const tiers = equipment[p.craft];
       const close = r.level === 'high' || r.level === 'medium';
-      const rig = started ? (close ? tiers.near() ?? tiers.far() : tiers.far()) : undefined;
+      const rig = started && ((close && nearRig()) || farRig());
       if (!rig) {
         drawSacha(r, p);
         return;
       }
-      let model = models.get(rig);
-      if (!model) {
-        model = { vertices: rig.vertices, indices: rig.indices, joints: new Float32Array(MATRIX) };
-        models.set(rig, model);
-      }
-      if (previousCraft !== p.craft) {
-        weights.fill(0);
-        weights[0] = 1;
-        previousCraft = p.craft;
-      }
+      const { model, matrices } = rig;
       clock = p.air ? clock + elapsed : 0;
       const fall = Math.sin(Math.PI * clamp(p.fall, 0, 1) ** 0.52) ** 0.58;
       const landing = clamp(p.landing, 0, 1) * (1 - fall);
@@ -126,29 +107,23 @@ export function createSacha() {
       const grab = clamp((clock - 0.16) * 4.4, 0, 0.9);
       const tuck = clamp((speed - 15) / 12, 0, 1);
       const ground = p.air ? 0 : free - carve;
-      wanted[0] = (1 - p.crouch) * ground;
-      // The board's studio stance faces across the board. Its filmed carve loads the opposite edge to the ski pose.
+      // The studio board stance faces across the board and loads the opposite carve pose.
       const posture = p.craft === 'board' ? -p.edge : p.edge;
-      wanted[1] = posture < 0 ? carve : 0;
-      wanted[2] = posture > 0 ? carve : 0;
-      wanted[3] = p.crouch * tuck * ground;
-      wanted[4] = p.crouch * (1 - tuck) * ground;
-      wanted[5] = p.air ? free * (1 - grab) : 0;
-      wanted[6] = p.air ? free * grab : 0;
-      wanted[7] = landing;
-      wanted[8] = fall;
-      for (let i = 0; i < POSES; i++) weights[i] = near(weights[i], wanted[i], 15, elapsed);
-      const joints = model.joints!;
+      const wanted = [
+        (1 - p.crouch) * ground, posture < 0 ? carve : 0, posture > 0 ? carve : 0,
+        p.crouch * tuck * ground, p.crouch * (1 - tuck) * ground,
+        p.air ? free * (1 - grab) : 0, p.air ? free * grab : 0, landing, fall,
+      ];
+      const { joints } = model;
       joints.fill(0);
-      for (let p = 0; p < POSES; p++) {
-        if (!weights[p]) continue;
-        for (let i = 0; i < MATRIX; i++) joints[i] += weights[p] * rig.matrices[p * MATRIX + i];
+      for (let pose = 0; pose < POSES; pose++) {
+        weights[pose] = near(weights[pose], Math.fround(wanted[pose]), 15, elapsed);
+        const weight = weights[pose];
+        if (!weight) continue;
+        for (let i = 0; i < MATRIX; i++) joints[i] += weight * matrices[pose * MATRIX + i];
       }
-      r.push();
-      r.translate(p.position[0], p.position[1] + sinkToSnow(p, joints), p.position[2]);
-      r.rotateY(-p.heading);
-      r.rotateX(-p.pitch);
-      r.still(`descent-sacha-${p.craft}-${close ? 'near' : 'far'}`, () => model!, NOTHING, model);
+      placeRider(r, p, sinkToSnow(p, joints));
+      drawModel(r, `descent-sacha-${p.craft}-${close ? 'near' : 'far'}`, model);
       r.pop();
     },
   };
