@@ -25,8 +25,6 @@ export const WOLVES = ['wolf1', 'wolf2', 'wolf3'] as const;
 export const LOTUSES = ['lotus1', 'lotus2', 'lotus3'] as const;
 export const TORCHES = ['torch1', 'torch2', 'torch3'] as const;
 export const TORCH_PLACES: readonly Place[] = [[-1.9, 10.4], [0.35, 9.2], [2, 9.6]];
-/** Three carved bamboo torches standing on safe walls beside the floor so tall flames read clearly without blocking balls. */
-export const WALL_TORCHES: readonly Place[] = [[-4.0, 7.6], [-1.73, 6.01], [3.1, 7.35]];
 /** Midpoint of Shere Khan's target plate `[[-0.4, 8.1], [0.9, 8.45]]` and unit direction straight back between Council Rock and the ruins. */
 export const TIGER: Place = [0.25, 8.275];
 export const TIGER_BACK: Place = [0.26, -0.966];

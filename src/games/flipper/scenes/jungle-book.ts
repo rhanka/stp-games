@@ -16,7 +16,7 @@ import { arch, hour, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import {
   BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
-  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, WALL_TORCHES, wantedCue, wolfCheer, WOLVES,
+  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LEAF_BRIGHT, leafShape, LOTUS, lotusMark, MONKEY_FUR,
@@ -265,21 +265,23 @@ function firePot(w: Pen) {
   w.lump(0.05, 0.84, 0.04, 0.13, 4, 8, 0.1);
 }
 
-/** Carved bamboo torch post (1.2 high) standing safely on the walls beside each Red Flower spot. */
+/** Carved low bamboo-and-clay fire brazier seated directly on each Red Flower spot (y <= 0.105 so balls roll cleanly across it). */
 function bambooTorch(w: Pen) {
   w.use('wood', BAMBOO, 2);
-  w.lathe(0, 0, 0, [[0.09, 0], [0.08, 0.4], [0.1, 0.44], [0.08, 0.82], [0.1, 0.86], [0.14, 1.05], [0.12, 1.15], [0.07, 1.05]], 10);
+  w.lathe(0, 0, 0, [[0.62, 0], [0.64, 0.05], [0.58, 0.105], [0.46, 0.105], [0.42, 0.05], [0.36, 0.04], [0, 0.04]], 14);
   w.use('fur', TEAK, 1);
-  w.lathe(0, 0.88, 0, [[0.115, 0], [0.12, 0.08]], 10);
+  w.lathe(0, 0.055, 0, [[0.635, 0], [0.645, 0.032]], 14);
+  w.use('ceramic', CLAY, 2);
+  w.lathe(0, 0.04, 0, [[0.38, 0], [0.34, 0.045], [0, 0.055]], 10);
 }
 
-/** Three dancing cones of flame lighting a torch or brazier. */
+/** Three dancing cones of flame rising straight out of a lit Red Flower torch spot. */
 function torchFlames(w: Pen) {
   w.use('matte', EMBER, 0, 1.6);
-  w.cone(0, 0.28, 0, 0.18, 0.56);
+  w.cone(0, 0.3, 0, 0.22, 0.6);
   w.use('matte', AMBER, 0, 1.75);
-  w.cone(-0.1, 0.22, 0.05, 0.12, 0.42);
-  w.cone(0.11, 0.2, -0.04, 0.11, 0.38);
+  w.cone(-0.12, 0.23, 0.06, 0.14, 0.46);
+  w.cone(0.13, 0.21, -0.05, 0.13, 0.42);
 }
 
 /** Baloo the brown bear sitting behind the right kickback plate, pushing the ball back with his paw. */
@@ -368,7 +370,7 @@ export function jungleBook(world: World): Scenery {
     lotusBase,
     lotusPetals,
     pot: firePot,
-    wallTorch: bambooTorch,
+    torch: bambooTorch,
     flame: torchFlames,
     baloo: balooProp,
     tigerBarrier,
@@ -522,28 +524,27 @@ export function jungleBook(world: World): Scenery {
         }
       }
 
-      // 7. Three Red Flower torches: bamboo posts on safe walls + floor braziers smoking until lit, then blazing & flaring when tiger is hit.
+      // 7. Three Red Flower torches: bamboo braziers, flames and unlit smoke all seated right at each Red Flower spot.
       const flare = torchFlare(view);
       let litCount = 0;
       for (let i = 0; i < TORCHES.length; i++) {
-        const [wx, wz] = WALL_TORCHES[i];
-        stand(r, show.wallTorch, wx, 0.42, wz);
-        const lit = torchLight(view, i);
         const [tx, tz] = TORCH_PLACES[i];
+        stand(r, show.torch, tx, 0, tz);
+        const lit = torchLight(view, i);
         if (lit > 0.02) {
           litCount++;
           const dance = time > 0 ? 1 + 0.12 * Math.sin(time * 11 + i * 2.1) : 1;
           const size = lit * (1 + 0.45 * flare) * dance;
-          stand(r, show.flame, wx, 1.48, wz, time * 1.2 + i, 0, 0, size);
-          FIRE_HALO[3] = (0.48 + 0.3 * flare) * lit;
-          r.halo(tx, 0.22, tz, (0.95 + 0.4 * flare) * lit, FIRE_HALO, true);
-          r.halo(wx, 1.75, wz, (1.1 + 0.45 * flare) * lit, FIRE_HALO);
+          stand(r, show.flame, tx, 0.08, tz, time * 1.2 + i, 0, 0, size);
+          FIRE_HALO[3] = (0.5 + 0.3 * flare) * lit;
+          r.halo(tx, 0.14, tz, (1.1 + 0.45 * flare) * lit, FIRE_HALO, true);
+          r.halo(tx, 0.48, tz, (1.15 + 0.45 * flare) * lit, FIRE_HALO);
         } else if (view.step === 2 && view.told < 0) {
-          // Unlit torches gently smoke during step 3.
+          // Unlit torches gently smoke right at their spots during step 3.
           for (let k = 0; k < 2; k++) {
             const u = (time * 0.4 + k * 0.5 + i * 0.3) % 1;
             SMOKE_HALO[3] = 0.38 * Math.sin(Math.PI * u);
-            r.halo(wx + 0.1 * Math.sin(time * 3 + i), 1.5 + u * 0.9, wz, 0.25 + 0.22 * u, SMOKE_HALO);
+            r.halo(tx + 0.1 * Math.sin(time * 3 + i), 0.24 + u * 0.85, tz, 0.25 + 0.22 * u, SMOKE_HALO);
           }
         }
       }

@@ -12,7 +12,7 @@ import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import {
   type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
-  tigerStepBack, torchFlare, torchLight, torchLit, wantedCue, wolfCheer,
+  tigerStepBack, TORCH_PLACES, torchFlare, torchLight, torchLit, wantedCue, wolfCheer,
 } from './jungle-book.journey';
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
@@ -271,6 +271,28 @@ it('swings the four monkeys in turn along the 4.2 s toss, closes lotus petals on
   expect(torchLight(jungle({ step: 2, left: () => 0, age: () => 0.25 }), 0)).toBe(1);
   expect(torchFlare(jungle({ age: (id) => (id === 'tiger' ? 0.1 : 1e9) }))).toBeGreaterThan(0.7);
   expect(wolfCheer(jungle({ told: 0.7 }))).toBe(1);
+
+  // In 3D, all three bamboo torches, lit flames and smoke sit directly at TORCH_PLACES (what is aimed at is what lights up).
+  const { round, view, go, step } = open();
+  const scene = openScene();
+  go(2);
+  round.left = [{ id: 'pot', count: 0 }, { id: 'torch1', count: 0 }, { id: 'torch2', count: 1 }, { id: 'torch3', count: 1 }];
+  step(20);
+  const oneLit = placed(view, scene);
+  expect(oneLit.torch).toHaveLength(3);
+  TORCH_PLACES.forEach(([tx, tz], i) => {
+    expect(Math.hypot(oneLit.torch[i][3] - tx, oneLit.torch[i][11] - tz)).toBeLessThan(0.02);
+  });
+  expect(oneLit.flame).toHaveLength(1);
+  expect(Math.hypot(oneLit.flame[0][3] - TORCH_PLACES[0][0], oneLit.flame[0][11] - TORCH_PLACES[0][1])).toBeLessThan(0.02);
+
+  round.left = [{ id: 'pot', count: 0 }, { id: 'torch1', count: 0 }, { id: 'torch2', count: 0 }, { id: 'torch3', count: 0 }];
+  step(20);
+  const allLit = placed(view, scene);
+  expect(allLit.flame).toHaveLength(3);
+  TORCH_PLACES.forEach(([tx, tz], i) => {
+    expect(Math.hypot(allLit.flame[i][3] - tx, allLit.flame[i][11] - tz)).toBeLessThan(0.02);
+  });
 });
 
 it('brings Shere Khan out at step 4, steps him back 0.5 per hit at every pace (calm, classic, quick), and leaps him away when told', () => {

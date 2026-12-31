@@ -10,8 +10,9 @@ import { flatView, solidView } from '../testing/parts';
 import { placed } from '../testing/space';
 import { tell } from '../testing/story';
 import type { View2D } from '../view2d';
+import { TORCH_PLACES } from './jungle-book.journey';
 import { jungleBookFlat } from './jungle-book.flat';
-import { AMBER, KAA_GOLD, KAA_OLIVE, TIGER_FUR } from './jungle-book.paint';
+import { AMBER, BAMBOO, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, TIGER_FUR } from './jungle-book.paint';
 
 const size = { width: 360, height: 592 };
 const same = (a: Color, b: Color) => a.every((part, i) => Math.abs(part - b[i]) < 1e-6);
@@ -118,6 +119,31 @@ it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€
     expect(kaaLeftCue.discs[0].x).toBeLessThan(lairsCue.discs[0].x - 100);
     expect(kaaRightCue.discs[0].x).toBeGreaterThan(kaaLeftCue.discs[0].x + 60);
   }
+});
+
+it('draws every Red Flower torch ring, lit flame and unlit smoke directly on TORCH_PLACES in 2D', () => {
+  const look = jungleBookFlat(FLAT_TOOLS);
+  const discs: { x: number; z: number; color: Color; stroke?: number }[] = [];
+  const brush: Brush = {
+    disc: (x, z, _r, color, stroke) => void discs.push({ x, z, color, stroke }),
+    line() {},
+    poly() {},
+    mix: (from) => from,
+    withAlpha: (color) => color,
+  };
+  look.things!(brush, moment({ step: 2, left: (id) => (id === 'torch2' || id === 'torch3' ? 1 : 0) }));
+  const rings = discs.filter(({ color, stroke }) => stroke !== undefined && same(color, BAMBOO));
+  expect(rings).toHaveLength(3);
+  TORCH_PLACES.forEach(([tx, tz], i) => {
+    expect(Math.hypot(rings[i].x - tx, rings[i].z - tz)).toBeLessThan(0.02);
+  });
+  const flames = discs.filter(({ x, z, color }) => same(color, EMBER) && x > -3);
+  expect(flames.length).toBeGreaterThanOrEqual(2);
+  for (const f of flames) expect(Math.hypot(f.x - TORCH_PLACES[0][0], f.z - TORCH_PLACES[0][1])).toBeLessThan(0.02);
+  const smoke = discs.filter(({ color }) => same(color, CREAM));
+  expect(smoke).toHaveLength(2);
+  expect(Math.hypot(smoke[0].x - TORCH_PLACES[1][0], smoke[0].z - TORCH_PLACES[1][1])).toBeLessThan(0.02);
+  expect(Math.hypot(smoke[1].x - TORCH_PLACES[2][0], smoke[1].z - TORCH_PLACES[2][1])).toBeLessThan(0.02);
 });
 
 it('makes no colour and no shape in a frame', () => {

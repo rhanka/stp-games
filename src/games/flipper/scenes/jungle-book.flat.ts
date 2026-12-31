@@ -12,7 +12,7 @@ import table from '../tables/jungle-book';
 import type { Place, Point } from '../tables/types';
 import {
   BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
-  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, WALL_TORCHES, wantedCue, wolfCheer, WOLVES,
+  tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, wantedCue, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EARTH, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LOTUS, MONKEY_FUR, MOSS, NIGHT, STONE, STRIPE, TEAK, TIGER_FUR,
@@ -123,22 +123,20 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
       b.disc(BEAR[0] + 0.14, BEAR[1] - 0.12, 0.38, BEAR_FUR);
       b.disc(BEAR[0] - swat, BEAR[1] + swat, 0.22, BEAR_FUR);
       b.disc(BEAR[0] - 0.05, BEAR[1] + 0.05, 0.12, FACE);
-      // Three Red Flower torches: bamboo posts on safe walls + burning flames / smoke on the spots.
+      // Three Red Flower torches: bamboo braziers, flames and unlit smoke all seated right at TORCH_PLACES.
       const flare = torchFlare(view);
       for (let i = 0; i < TORCHES.length; i++) {
-        const [wx, wz] = WALL_TORCHES[i];
         const [tx, tz] = TORCH_PLACES[i];
-        b.disc(wx, wz, 0.18, BAMBOO);
+        b.disc(tx, tz, 0.62, BAMBOO, 0.11);
         const lit = torchLight(view, i);
         if (lit > 0.02) {
           const pulse = time > 0 ? 1 + 0.1 * Math.sin(time * 11 + i * 2.1) : 1;
-          const r = (0.36 + 0.18 * flare) * lit * pulse;
-          b.disc(tx, tz, r + 0.14, b.withAlpha(EMBER, 0.42 * lit));
+          const r = (0.38 + 0.18 * flare) * lit * pulse;
+          b.disc(tx, tz, r + 0.16, b.withAlpha(EMBER, 0.44 * lit));
           b.disc(tx, tz, r, EMBER);
           b.disc(tx, tz, r * 0.56, AMBER);
-          b.disc(wx, wz, r * 0.72, AMBER);
         } else if (view.step === 2 && view.told < 0) {
-          b.disc(wx, wz, 0.22, b.withAlpha(CREAM, 0.35));
+          b.disc(tx, tz, 0.28, b.withAlpha(CREAM, 0.38));
         }
       }
       // Step 4: Shere Khan crouching behind his target line, stepping back 0.5 per hit at every pace.
