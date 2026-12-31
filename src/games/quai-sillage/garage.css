@@ -8,7 +8,7 @@
   min-block-size: 510px;
   block-size: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   background: #090f17;
   color: var(--wake-ink);
   font-family: system-ui, sans-serif;
@@ -48,7 +48,7 @@
 .wake-selection .carousel {
   min-block-size: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   color: var(--wake-ink);
 }
 
@@ -100,10 +100,10 @@
 .wake-selection .carousel__controls {
   pointer-events: none;
   z-index: 1;
-  grid-row: 3;
-  grid-column: 1;
+  grid-area: 1 / 1;
+  align-self: end;
   justify-content: space-between;
-  margin: 0 auto;
+  margin: 0 auto .5rem;
   width: min(100% - 12px, 29rem);
 }
 
@@ -181,6 +181,7 @@
   font-weight: 750;
 }
 
+.wake-confirm:dir(rtl) svg { scale: -1 1; }
 .wake-confirm[aria-disabled="true"] { opacity: .65; }
 .wake-selection .wake-confirm:focus-visible { outline-color: #0c202a; }
 .wake-credits { color: var(--wake-muted); font-size: .8rem; }
@@ -200,14 +201,13 @@
   box-shadow: 0 8px 22px #0009;
 }
 .wake-credit-list p + p { margin-block-start: .7rem; }
-.wake-credit-list a { color: var(--wake-accent); text-decoration: underline; }
-
-@media (max-width: 475px) {
-  .wake-selection .carousel__controls {
-    grid-row: 1;
-    align-self: end;
-    margin-block-end: .5rem;
-  }
+.wake-credit-list a {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  color: var(--wake-accent);
+  text-decoration: underline;
 }
 
 @media (max-width: 351px) {
@@ -219,23 +219,31 @@
 }
 
 @media (min-width: 520px) and (max-height: 480px) {
-  .wake-selection { min-block-size: 290px; }
-  .wake-selection-head { padding-block: .3rem; }
+  .wake-selection {
+    min-block-size: 100dvh;
+    block-size: auto;
+    grid-template: auto minmax(min-content, 1fr) auto auto / minmax(0, 1fr) minmax(200px, 34%);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .wake-selection-head { grid-column: 1 / -1; padding-block: .25rem; }
   .wake-selection .carousel {
-    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) minmax(216px, 34%);
+    grid-area: 2 / 1 / 5 / -1;
+    grid-template: subgrid / subgrid;
   }
 
   .wake-selection .carousel__stage { grid-area: 1 / 1 / 4 / 2; }
-  .wake-car-name { grid-area: 1 / 2; align-self: end; }
-  .wake-car-name h2 { font-size: clamp(1.65rem, 4vw, 2.5rem); }
-  .wake-dots { grid-area: 2 / 2; }
-  .wake-dots { grid-template-columns: repeat(4, 44px); }
-  .wake-selection .carousel__controls {
-    grid-area: 1 / 1 / 4 / 2;
-    align-self: end;
-    margin-block-end: .5rem;
+  .wake-car-name { grid-area: 1 / 2; align-self: end; padding: .2rem .45rem 0; }
+  .wake-car-name h2 { font-size: clamp(1.4rem, 4vw, 2.2rem); }
+  .wake-car-name p { margin-block-start: .12rem; font-size: .8rem; }
+  .wake-dots {
+    grid-area: 3 / 2;
+    z-index: 1;
+    grid-template-columns: repeat(4, 44px);
   }
-  .wake-selection-foot { grid-area: 3 / 2; z-index: 1; padding-inline: .65rem; }
+  .wake-selection .carousel__controls { grid-area: 1 / 1 / 4 / 2; }
+  .wake-selection-foot { grid-area: 4 / 2; z-index: 1; padding: .2rem .55rem; }
   .wake-confirm { gap: .4rem; padding-inline: .65rem; font-size: .875rem; }
-  .wake-credit-list { inset-inline: auto 10px; width: min(340px, 85vw); }
+  .wake-credit-list { inset-inline: auto 10px; width: min(340px, 65vw); }
 }

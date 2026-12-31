@@ -7,6 +7,7 @@ import { controlLayout, drawHud, finishGapLabel, timeLabel } from "./hud";
 import { BOOST_SPEED, createRace, lap, LAPS, type Niveau, position, step } from "./rules";
 import { chase, RaceRenderer } from "./scene";
 import { texts } from "./texts";
+import { modelCredits } from "./garage";
 import { carIds, carModels, carOf, cars, defaultCar, rivalOf } from "./models";
 
 const view = { width: 360, height: 600 };
@@ -107,6 +108,7 @@ const game: GameModule = {
     summary: texts.summary,
     learning: texts.learning,
     rules: texts.rules,
+    credits: modelCredits(),
     players: 1,
     view,
     wide: { height: view.height },
