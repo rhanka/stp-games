@@ -49,3 +49,14 @@ it('links nothing while the policy pages can give no contact', async () => {
   await show(null);
   expect(linked()).toBe(false);
 });
+
+it('links the offline licences page on the ordinary site and with ?app=<id> in a solo app', async () => {
+  const { show } = await settings('');
+  const { language } = await import('../../core/i18n');
+  const { licencePages } = await import('../../pwa/licences');
+  const baseHref = `./${licencePages[language].file}`;
+  await show(null);
+  expect(all('a').some((a) => a.getAttribute('href') === baseHref)).toBe(true);
+  await show('flipper');
+  expect(all('a').some((a) => a.getAttribute('href') === `${baseHref}?app=flipper`)).toBe(true);
+});

@@ -6,9 +6,11 @@ Apache 2.0. LICENSE-APACHE is the publisher's text.
 SHA-256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.
 https://www.apache.org/licenses/LICENSE-2.0.txt
 
-Runtime versions below were verified against package-lock.json and the installed
-package manifests for 0.2.189. The locked dependency versions are the same in
-0.2.194.
+Runtime versions below were verified against package.json, package-lock.json
+and the installed package manifests for 0.2.204 (the locked runtime versions
+are unchanged since 0.2.189). Distributed web builds publish this file and
+the accompanying verbatim licences offline under licences/ (readable through
+licences/fr.html and licences/en.html).
 
 These attributions accompany the components identified below. When distributing
 a subset, carry the notices that pertain to what you distribute. These notices
@@ -23,7 +25,10 @@ Copyright (c) 2015-present Jason Miller
 @preact/signals 2.12.0 and @preact/signals-core 1.15.0
 Copyright (c) 2022-present Preact Team
 
-@sentropic/design-system-themes 0.23.0 and @sentropic/design-system-tokens 0.23.0
+@sentropic/design-system-themes 0.23.0 (its sent-tech.css stylesheet is
+pruned and bundled in the web build) and @sentropic/design-system-tokens 0.23.0
+(declared in package.json and a dependency of @sentropic/design-system-themes;
+not directly imported by src/)
 Copyright (c) 2026 Sentropic
 
 @sentropic/sound 0.1.2 (MIT AND CC0-1.0), the original MIT notice retained
@@ -31,8 +36,13 @@ by @sentropic/scene 0.1.1, and the historical top-level licence of this
 project through version 0.2.194
 Copyright (c) 2026 stp-games contributors
 
-Vite 8.4.5 core, where its runtime helpers are included in a build
+Vite 8.4.5 core, where its runtime helpers (such as the preload helper for
+dynamic imports) are included in a build
 Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
+
+Rolldown 1.5.1 (Vite 8's bundler), where any bundler runtime helper is
+included in a build
+Copyright (c) 2024-present VoidZero Inc. & Contributors
 
 The following MIT terms accompany the relevant copyright lines above,
 including in distributions of bundled JavaScript and CSS.
@@ -65,25 +75,35 @@ PROVENANCE.md and LICENSE.THIRD-PARTY.md.
 https://unpkg.com/@sentropic/scene@0.1.1/LICENSE.THIRD-PARTY.md
 
 Khronos PBR Neutral Tone Mapper
-Copyright 2024 The Khronos Group Inc.
+Copyright 2024 The Khronos Group, Inc.
 Licensed under the Apache License, Version 2.0. See LICENSE-APACHE.
 https://github.com/KhronosGroup/ToneMapping
 
 The package adapts PBR_Neutral/pbrNeutral.glsl in src/shaders.ts and
-src/moods.ts, with scene-specific exposure and saturation handling.
+src/moods.ts, with scene-specific exposure and saturation handling. The
+upstream pbrNeutral.glsl file itself is not vendored in this repository;
+attribution and provenance follow @sentropic/scene's LICENSE.THIRD-PARTY.md
+and PROVENANCE.md.
 
 The local adaptations in src/gl3d/shaders.ts,
 docs/design/3d/surface.glsl, scripts/look/scene.mjs,
 docs/design/kart/pictures/render.mjs and docs/design/pinball/pictures/render.mjs
 fold constants and add steps before and after the curve. The local
-src/gl3d/moods.ts now delegates to the package.
+src/gl3d/moods.ts now delegates to the package, and vite.config.ts rewrites
+@sentropic/scene's ./random.js import to src/core/random.ts so Mulberry32 is
+bundled once for scenes.
 
 Sound and random number generation
 ----------------------------------
 
 The installed @sentropic/sound 0.1.2 is distributed under MIT and CC0 1.0.
 The Mulberry32 generator by Tommy Ettinger (2017) is dedicated under CC0 1.0
-in the sound and scene packages, src/core/random.ts and other local copies.
+in @sentropic/sound (dist/random.js, imported by dist/synthesis.js),
+@sentropic/scene (dist/random.js, redirected to src/core/random.ts in builds),
+src/core/random.ts and local copies in src/games/ (degringolade, doublons,
+en-orbite, enclos-a-calcul, la-cloture-du-pre, la-foire-aux-noisettes,
+la-suite-en-chemin, le-message-code, les-veilleuses, quatre-familles-de-mots,
+rayon-de-lune, six-nombres, trois-qui-vont-ensemble, vu-d-en-haut).
 CC0 permits reuse without attribution. The CC0 text follows the font licence.
 https://unpkg.com/@sentropic/sound@0.1.2/LICENSE.THIRD-PARTY.md
 https://gist.github.com/tommyettinger/46a874533244883189143505d203312c
@@ -151,13 +171,16 @@ Keep the source, date and modification credit with the adapted Paris data
 and visible in games using the circuit, including its reverse route and
 themed variants. The source credit is in src/cities/places/parisLine.ts,
 scripts/cities/paris.mjs and src/games/degringolade/texts.ts. The geographic
-data remain reusable under the upstream licence.
+data remain reusable under the upstream licence. The full legal text of
+Licence Ouverte 2.0 / Open Licence 2.0 is not included in this repository.
 https://github.com/etalab/licence-ouverte/blob/master/LO.md
 
 Instrument recordings
 ---------------------
 
-The three sample banks under public/instrument-samples/ retain CC BY 4.0.
+The three sample banks under public/instrument-samples/ retain CC BY 4.0
+(full text in public/instrument-samples/headroom/LICENSE.txt and offline in
+distributed builds at licences/CC-BY-4.0.txt).
 https://creativecommons.org/licenses/by/4.0/
 
 Headroom Piano, piano recordings by Bengt Nilsson, original SFZ mapping
@@ -312,8 +335,12 @@ Font software and outlines
 Caprasimo and Gabarito are distributed as French/English WOFF2 subsets in
 src/shell/fonts/ and docs/design/fonts/ and are embedded in the design demo
 docs/design/game-theme.html. The outlines in src/games/paires/letters.ts
-and src/patience/letters.ts come from Gabarito 700. The RANKS outlines in
-src/patience/realFaces.ts come from Liberation Serif Bold, narrowed for cards.
+and src/patience/letters.ts (used by patience games and Solitaire) come from
+Gabarito 700. The RANKS outlines in src/patience/realFaces.ts (used by
+patience games and Cinq fois cinq) come from Liberation Serif Bold, narrowed
+for cards. Fallback font family names referenced in CSS (such as Inter,
+Georgia, Noto Serif, Trebuchet MS and Noto Sans) are system fallback names
+only; no font files for them are shipped.
 Their copyright notices follow. The three fonts share the OFL text below.
 Keep the notices and the licence with the font software and reusable outline
 data, including offline copies. A modified font remains under OFL. Reserved

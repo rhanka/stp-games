@@ -2,6 +2,7 @@ import './learning.css';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { language } from '../../core/i18n';
 import { slot } from '../../core/storage';
+import { licencePages } from '../../pwa/licences';
 import { CONTACT_EMAIL, privacyPages } from '../../pwa/privacy';
 import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
@@ -36,6 +37,8 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
   // contact. The ordinary site links it nowhere, with or without a contact.
   const alone = solo.value;
   const privacy = alone !== null && CONTACT_EMAIL.trim() ? privacyPages[language] : null;
+  const licences = licencePages[language];
+  const licencesHref = `./${licences.file}${alone !== null ? `?app=${alone}` : ''}`;
   if (open && view === 'adjust') return <LimitsPage games={alone === null ? games : games.filter(({ meta }) => meta.id === alone)} onBack={() => setView('back')} />;
   return (
     <main class="page parents">
@@ -52,7 +55,8 @@ export function ParentsPage({ games, waited = false }: { games: readonly GameCar
       )}
       <h2>{texts.limits}</h2>
       <ul class="rules">{texts.limitsText.map((text) => <li key={text}>{text}</li>)}</ul>
-      {privacy && <p><a href={`./${privacy.file}`}>{privacy.label}</a></p>}
+      <p class="parents-link"><a href={licencesHref}>{licences.label}</a></p>
+      {privacy && <p class="parents-link"><a href={`./${privacy.file}`}>{privacy.label}</a></p>}
     </main>
   );
 }
