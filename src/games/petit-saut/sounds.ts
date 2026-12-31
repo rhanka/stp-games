@@ -11,7 +11,10 @@ export function createSounds(play: GameContext['sound'], world: World): () => vo
     const { tally, end, giant } = world;
     if (end) {
       // The minute of a giant ends well: the end of the music says it.
-      if (!ended && end.cause !== 'time') play?.('error');
+      if (!ended) {
+        if (end.cause === 'goal') play?.('bell');
+        else if (end.cause !== 'time') play?.('error');
+      }
     } else if (tally.giants > giants) play?.('step');
     // Small again: something heavy is set down.
     else if (big && !giant) play?.('capture');

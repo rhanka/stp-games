@@ -55,6 +55,8 @@ const LOG_CATCH = 0.3;
 const LANE_MARGIN = 3;
 /** Rows generated ahead of the hedgehog. */
 export const LOOKAHEAD = 18;
+/** Finish row of Niveau 1. */
+export const GOAL_ROW = 24;
 /**
  * A kite lifts the hero over the rows. It lands on the first meadow at least `rows` further, and the last `warn` seconds show the
  * cell: then nobody steers any more, so that the landing is always the one that was announced.
@@ -242,6 +244,8 @@ export interface World {
   readonly pace: Pace;
   readonly course: Course;
   readonly mode: Mode;
+  /** Finish row of a level, or null for an endless outing. */
+  readonly goal: number | null;
   readonly rows: Row[];
   /** What the rows are about, from the first one to the last one made. */
   readonly outline: Outline;
@@ -276,8 +280,8 @@ export interface World {
   readonly tally: Tally;
   /** Rows whose lantern was gathered. */
   readonly gathered: Set<number>;
-  /** Set when the hedgehog rolls up, or when the minute of a giant is over. The traffic then stands still. */
-  end: { cause: 'cart' | 'water' | 'time'; elapsed: number } | null;
+  /** Set when the hedgehog rolls up, the minute of a giant is over, or the finish row is entered. The traffic then stands still. */
+  end: { cause: 'cart' | 'water' | 'time' | 'goal'; elapsed: number } | null;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -885,16 +889,23 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
   const ways = starts.map((trail) => walk(before, trail));
   /** Its passages rarely fit the row before at once: it is tried again rather than another one. */
   let held: TrapKind | null = null;
+  let firstTrap = debut;
+  const room = world.goal !== null ? world.goal - index : Infinity;
   for (let attempt = 0; attempt < (debut === 'shades' || debut === 'gutters' || debut === 'signs' ? 90 : debut ? 30 : 8); attempt++) {
-    const trap: TrapKind | null = debut ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
+    const trap: TrapKind | null = firstTrap ?? held ?? (spring < 0 && !gentle && world.met > 0 && random() < trapsIn(chapter) ? pick(random, traps.slice(0, world.met)) : null);
+    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, past: trap === 'mimes' ? rows.filter((row) => row.kind !== 'meadow' && row.trap?.mime).length : 0 }) : [];
+    if (lanes.length > room) {
+      if (trap === firstTrap) firstTrap = null;
+      continue;
+    }
     // Whoever is blown back by the sleeper lands on the ground.
     const alone = trap === 'shades' || trap === 'gutters' || trap === 'naps' || trap === 'mimes';
     if (alone || trap === 'cracks' || trap === 'crates') held = trap;
-    const lanes: Lane[] = trap ? makeTrap(random, trap, { pace, haste, level, gentle, past: trap === 'mimes' ? rows.filter((row) => row.kind !== 'meadow' && row.trap?.mime).length : 0 }) : [];
     // An obstacle comes with one lane less, and three burning rows alone.
     // From each thin block, one can go back, or to a thick one, or up to the ground behind: that one is then free, and nothing else comes in between.
     const closed = trap === 'cracks' ? before.blocks.flatMap((block, column) => (block && !lanes[0].trap!.cells.some((thick) => Math.abs(thick.column - column) < 2) ? [column] : [])) : [];
-    const count = trap ? (gentle || alone || closed.length > 0 ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
+    const rawCount = trap ? (gentle || alone || closed.length > 0 ? 0 : randomInt(random, 1 + Math.min(2, longest))) : spring < 0 ? Math.max(shortest, 1 + randomInt(random, longest + 1)) : 1;
+    const count = Math.min(rawCount, room - lanes.length);
     let direction: 1 | -1 = random() < 0.5 ? 1 : -1;
     let kind: Lane['kind'] = random() < paths ? 'path' : 'stream';
     for (let i = 0; i < count; i++) {
@@ -908,18 +919,21 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     }
     let trail = randomInt(random, COLUMNS);
     if (trail === spring) trail = (trail + 1) % COLUMNS;
-    const after = makeMeadow(random, {
-      trail, keep: spring, blockCount: gentle ? randomInt(random, 2) : blocksIn(random, chapter, level), gap: gapIn(random, chapter, gentle, level, true),
-    });
+    const isGoal = world.goal !== null && index + lanes.length === world.goal;
+    const after = makeMeadow(random, isGoal
+      ? { trail, keep: spring, blockCount: 0 }
+      : { trail, keep: spring, blockCount: gentle ? randomInt(random, 2) : blocksIn(random, chapter, level), gap: gapIn(random, chapter, gentle, level, true) });
     // From a thick block one can always go back: nothing stands before it, nor behind it.
     if (trap === 'cracks' && lanes[0].trap!.cells.some(({ column }) => before.blocks[column])) continue;
     // Nothing stands behind a gate or a passage: there is no way aside in it.
     const { trap: last } = lanes[lanes.length - 1];
     const clear = last && (last.kind === 'gates' || last.kind === 'cracks' || isWalled(last));
     if (clear) for (const column of [...last.cells.map((cell) => cell.column), ...closed]) (after.blocks as (Kind | 0)[])[column] = 0;
-    // Dressed before the check: a spring closes the way along its row.
-    dress(random, after, springs, lanternsIn(chapter), spring);
-    if (!clear) furnish(world, after, index + lanes.length, spring);
+    // Dressed before the check: a spring closes the way along its row. No spring where a leap would overshoot the finish.
+    if (!isGoal) {
+      dress(random, after, world.goal === null || index + lanes.length <= world.goal - 2 ? springs : 0, lanternsIn(chapter), spring);
+      if (!clear) furnish(world, after, index + lanes.length, spring);
+    }
     // Whoever flies in has to reach the trail of the row, or the next spring.
     if (spring >= 0 && spring !== after.spring && !entryColumns(after).includes(spring)) continue;
     // A passage that nobody can reach, or that leads nowhere: known at once, without a search that takes time on a phone.
@@ -929,7 +943,7 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
     // open, one waits for as long as a push takes.
     const shut = lanes.map((lane) => (lane.trap?.kind === 'stiles' ? { ...lane, trap: { ...lane.trap, cells: lane.trap.cells.map((cell) => ({ ...cell, across: true })) } } : lane));
     if (starts.every((trail) => findCrossing({ ...before, trail }, shut, after))) {
-      if (debut) world.met++;
+      if (firstTrap && trap === firstTrap) world.met++;
       return [...lanes, after];
     }
   }
@@ -945,11 +959,12 @@ function makeSection(random: () => number, world: World, chapter: Chapter, sprin
 const extraIn = (random: () => number, chapter: Chapter, level: number) =>
   chapter.idea === 'calm' || isAbout(chapter, 'narrow') ? randomInt(random, 3) : random() < 0.75 - level * 0.5 ? randomInt(random, 3) : 0;
 
-/** Puts a kite or a seed on the way, in a calm chapter only: whoever does not want it walks around it. */
+/** Puts a kite or a seed on the way, in a calm chapter only: whoever does not want it walks around it. None in the last 15 rows of a level. */
 function placeGifts(world: World, chapter: Chapter, from: number): void {
-  const { rows, rare, random } = world;
+  const { rows, rare, random, goal } = world;
   if (chapter.idea !== 'calm' || world.mode === 'geant') return;
-  for (let index = Math.max(from, Math.min(rare.kite, rare.seed)); index < rows.length; index++) {
+  const limit = goal === null ? rows.length : Math.min(rows.length, goal - FLIGHT.rows);
+  for (let index = Math.max(from, Math.min(rare.kite, rare.seed)); index < limit; index++) {
     const row = rows[index];
     if (row.kind !== 'meadow') continue;
     // Not where a spring throws the hero: one takes a kite because one wants to.
@@ -970,8 +985,13 @@ function placeGifts(world: World, chapter: Chapter, from: number): void {
 
 /** Extends the course. It depends only on the seed, the world and the pace, never on how the player moves. */
 export function ensureRows(world: World, count: number): void {
-  const { rows, random, course, outline } = world;
+  const { rows, random, course, outline, goal } = world;
   while (rows.length < count) {
+    if (goal !== null && rows.length >= goal) {
+      const last = rows[rows.length - 1] as Meadow;
+      rows.push(makeMeadow(random, { trail: last.trail, blockCount: 0 }));
+      continue;
+    }
     const chapter = nextChapter(outline, random, rows.length);
     const level = levelIn(world, rows.length);
     const extra = extraIn(random, chapter, level);
@@ -980,13 +1000,14 @@ export function ensureRows(world: World, count: number): void {
     const from = rows.length;
     rows.push(...makeSection(random, world, chapter, extra === 0 ? springs : 0));
     for (let left = extra - 1; left >= 0; left--) {
+      if (goal !== null && rows.length >= goal) break;
       const last = rows[rows.length - 1] as Meadow;
       const next = makeMeadow(random, {
         trail: pick(random, openColumns(last)), blockCount: blocksIn(random, chapter, level), ice: random() < (courseIn(course, chapter).ice ?? 0),
         gap: gapIn(random, chapter, gentle, level, false),
       });
       link(last, next);
-      dress(random, next, left === 0 ? springs : 0, lanternsIn(chapter));
+      dress(random, next, left === 0 && (goal === null || rows.length <= goal - 2) ? springs : 0, lanternsIn(chapter));
       furnish(world, next, rows.length);
       link(last, next);
       rows.push(next);
@@ -995,10 +1016,10 @@ export function ensureRows(world: World, count: number): void {
   }
 }
 
-export function createWorld(random: () => number, pace: Pace, course: Course = {}, mode: Mode = 'balade'): World {
+export function createWorld(random: () => number, pace: Pace, course: Course = {}, mode: Mode = 'balade', goal: number | null = null): World {
   const start = { trail: START_COLUMN, blockCount: 2 };
   const world: World = {
-    random, pace, course, mode,
+    random, pace, course, mode, goal,
     rows: [makeMeadow(random, start), makeMeadow(random, start)],
     outline: createOutline(Boolean(course.ice || course.belts || course.dives || course.turns), pace, mode === 'geant'),
     time: 0,
@@ -1121,12 +1142,13 @@ export function requestHop(world: World, direction: Direction): HopResult {
   return 'started';
 }
 
-/** The hop of a giant: nothing is in its way but the two sides and the start. */
+/** The hop of a giant: nothing is in its way but the two sides, the start and the finish. */
 function stride(world: World, direction: Direction): HopResult {
   const { hog } = world;
   const side = direction === 'left' ? -GIANT.side : direction === 'right' ? GIANT.side : 0;
   const toX = clamp(Math.round(hog.x) + side, 1, LAST - 1);
-  const toRow = Math.max(0, hog.row + (direction === 'up' ? GIANT.rows : direction === 'down' ? -GIANT.rows : 0));
+  const raw = Math.max(0, hog.row + (direction === 'up' ? GIANT.rows : direction === 'down' ? -GIANT.rows : 0));
+  const toRow = world.goal !== null ? Math.min(world.goal, raw) : raw;
   if (toRow === hog.row && Math.abs(toX - hog.x) < 0.5) {
     hog.bump = 0;
     return 'blocked';
@@ -1207,6 +1229,7 @@ function clear(world: World, reach: number, whole: boolean): number {
 function waysOn(world: World, index: number): number[] {
   const { rows } = world;
   const row = rows[index] as Meadow;
+  if (world.goal !== null && index >= world.goal) return landings(row);
   const end = rows.findIndex((other, i) => i > index && other.kind === 'meadow');
   const after = rows[end] as Meadow;
   const next = end === index + 1 ? waysOn(world, end) : [];
@@ -1293,10 +1316,20 @@ const nearest = (columns: readonly number[], x: number) => columns.reduce((best,
 const landings = (row: Row): number[] =>
   row.kind === 'meadow' ? Array.from({ length: COLUMNS }, (_, column) => column).filter((column) => !row.blocks[column] && column !== row.spring && column !== row.gift?.column) : [];
 
+/** Ends a level on entering its finish row. */
+function finish(world: World): boolean {
+  if (world.goal === null || world.hog.row < world.goal) return false;
+  world.hog.row = world.goal;
+  world.hog.next = null;
+  world.best = Math.max(world.best, world.goal);
+  world.end = { cause: 'goal', elapsed: 0 };
+  return true;
+}
+
 function takeOff(world: World): void {
   const { hog, tally } = world;
   const fromRow = hog.row;
-  let toRow = fromRow + FLIGHT.rows;
+  let toRow = world.goal !== null ? Math.min(world.goal, fromRow + FLIGHT.rows) : fromRow + FLIGHT.rows;
   for (;;) {
     ensureRows(world, toRow + LOOKAHEAD);
     if (landings(rowAt(world, toRow)).length > 0) break;
@@ -1310,9 +1343,9 @@ function takeOff(world: World): void {
   const phase = ((fromRow * 73) % 97) / 15;
   world.flight = {
     fromRow, toRow, elapsed: 0, time, row: fromRow, x: hog.x, aim: hog.x, landing: false,
-    lanterns: Array.from({ length: FLIGHT.lanterns }, (_, i) => ({
+    lanterns: last > first ? Array.from({ length: FLIGHT.lanterns }, (_, i) => ({
       row: first + ((last - first) * i) / (FLIGHT.lanterns - 1), x: LAST / 2 + 2.3 * Math.sin(phase + i * 0.68), taken: false,
-    })),
+    })) : [],
   };
   hog.facing = 'up';
   hog.next = null;
@@ -1343,8 +1376,9 @@ function soar(world: World, flight: Flight, dt: number): void {
   hog.x = flight.aim;
   tally.landings++;
   world.best = Math.max(world.best, hog.row);
-  gather(world, hog.x);
   ensureRows(world, hog.row + LOOKAHEAD);
+  if (finish(world)) return;
+  gather(world, hog.x);
 }
 
 /** Takes the lantern of a meadow row, when it lies between `from` and the hero. */
@@ -1382,7 +1416,8 @@ function arrive(world: World, hop: Hop): void {
   // A hop asked during a flight waits for the end of the last one. One asked before the first spring was meant for the row of
   // the spring: two rows further, it would be a leap in the dark.
   if (hop.time !== SPRING_TIME) hog.next = null;
-  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow: hog.row + 2, toX: hog.x, elapsed: 0, time: SPRING_TIME, close: false };
+  const toRow = world.goal !== null ? Math.min(world.goal, hog.row + 2) : hog.row + 2;
+  hog.hop = { fromRow: hog.row, fromX: hog.x, toRow, toX: hog.x, elapsed: 0, time: SPRING_TIME, close: false };
   tally.springs++;
 }
 
@@ -1442,6 +1477,11 @@ export function stepWorld(world: World, dt: number): void {
   world.tally.landings++;
   if (giant) {
     world.best = Math.max(world.best, hog.row);
+    ensureRows(world, hog.row + LOOKAHEAD);
+    if (finish(world)) {
+      world.giant = null;
+      return;
+    }
     if (giant.leaving) {
       world.giant = null;
       gather(world, hog.x);
@@ -1449,7 +1489,6 @@ export function stepWorld(world: World, dt: number): void {
       world.tally.tossed += clear(world, GIANT.reach, true);
       gatherAll(world);
     }
-    ensureRows(world, hog.row + LOOKAHEAD);
     const next = hog.next;
     hog.next = null;
     if (next && giant.left > 0) requestHop(world, next);
@@ -1462,7 +1501,7 @@ export function stepWorld(world: World, dt: number): void {
   if (!world.end) {
     if (hop.close) world.tally.nears++;
     world.best = Math.max(world.best, hog.row);
-    arrive(world, hop);
+    if (!finish(world)) arrive(world, hop);
   }
   ensureRows(world, hog.row + LOOKAHEAD);
   const { next, again } = hog;

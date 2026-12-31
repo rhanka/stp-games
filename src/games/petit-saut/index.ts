@@ -11,7 +11,7 @@ import { CELL, FIELD_HEIGHT, isOnChoose, layoutFor, padAt, UPRIGHT, VIEW, within
 import { createMood } from './mood';
 import { PATH, PRINTS, printsOf, stepOf, stepsDone } from './path';
 import { isWorldOpen, progress, TRACE_TIME } from './progress';
-import { createWorld, type Direction, GIANT, hurry, isCracking, isOver, isSpecial, requestHop, rowAt, stepWorld, toldRow, trapAhead } from './rules';
+import { createWorld, type Direction, GIANT, GOAL_ROW, hurry, isCracking, isOver, isSpecial, requestHop, rowAt, stepWorld, toldRow, trapAhead } from './rules';
 import { createSounds } from './sounds';
 import { createStage } from './stage';
 import { texts, nameOf } from './texts';
@@ -42,7 +42,7 @@ const meta: GameMeta = {
     {
       id: 'jeu',
       label: texts.options.game,
-      choices: [{ value: 'balade', label: texts.games.balade }, { value: 'geant', label: texts.games.geant }],
+      choices: [{ value: 'balade', label: texts.games.balade }, { value: 'niveau-1', label: texts.games['niveau-1'] }, { value: 'geant', label: texts.games.geant }],
       default: 'balade',
     },
     {
@@ -83,12 +83,13 @@ function create(ctx: GameContext): GameInstance {
   const data = closed ? jardin : wanted;
   const words = spoken(data.texts);
   const giants = ctx.options.jeu === 'geant';
-  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade');
+  const goal = ctx.options.jeu === 'niveau-1' ? GOAL_ROW : null;
+  const world = createWorld(ctx.random, ctx.options.rythme === 'vif' ? 'vif' : 'calme', data.course, giants ? 'geant' : 'balade', goal);
   // The camp changes them, before the first hop only.
   let { hero, hat, trail } = progress.current;
   const wake = () => trail;
   const former = progress.current.tossed;
-  const record = giants ? 0 : progress.current.best[data.id];
+  const record = giants || goal !== null ? 0 : progress.current.best[data.id];
   let layout = UPRIGHT;
   const stage = createStage(world, () => hero, wake);
   const listen = createSounds(ctx.sound, world);
@@ -122,6 +123,7 @@ function create(ctx: GameContext): GameInstance {
   const describe = (): string => {
     if (chooser) return chooser.status;
     if (world.end?.cause === 'time') return texts.timeUp;
+    if (world.end?.cause === 'goal') return texts.goal;
     if (world.giant) {
       if (world.mode === 'balade' && world.giant.left < GIANT.warn) return texts.smaller;
       return world.mode === 'geant' && world.tally.hops > 0 ? texts.minute(Math.ceil(world.giant.left)) : texts.giant(words.giant);
@@ -136,6 +138,7 @@ function create(ctx: GameContext): GameInstance {
       // Once the beetle is gone, its row is as good as the ground.
       return now ? texts.trapNow[now] : isFlat(ahead.trap) ? words.ahead.meadow : words.traps[ahead.trap.kind]!;
     }
+    if (goal !== null && ahead === world.rows[goal]) return texts.finishAhead;
     return words.ahead[ahead.kind !== 'meadow' && isSpecial(ahead) ? 'special' : ahead.kind];
   };
 
@@ -146,14 +149,14 @@ function create(ctx: GameContext): GameInstance {
   const tellChapter = () => {
     const { outline } = world;
     const at = chapterAt(outline, world.hog.row);
-    if (at === told || news > 0 || world.flight || world.giant) return;
+    if (at === told || news > 0 || world.flight || world.giant || world.end || (at === 0 && goal !== null)) return;
     told = at;
     const { idea, also } = outline.chapters[at];
     help.value = idea === 'calm' ? texts.ideas.calm : texts.chapter(Math.ceil(at / 2), ideaOf(idea), also && ideaOf(also));
   };
 
   const counter = createCounter();
-  const firstHint = closed ? texts.closedWorld(stepOf('world', wanted.id) + 1) : giants ? texts.giantHint : texts.hint;
+  const firstHint = closed ? texts.closedWorld(stepOf('world', wanted.id) + 1) : giants ? texts.giantHint : goal !== null ? texts.levelHint(goal) : texts.hint;
   const status = signal(describe());
   const help = signal<Words>(chooser ? texts.chooseHint : firstHint);
   const hint = computed(() => worded(help.value));
@@ -187,9 +190,11 @@ function create(ctx: GameContext): GameInstance {
     if (world.time < TRACE_TIME || ctx.did) return;
     const { lanterns } = world.tally;
     const { tossed } = world.tally;
-    const prints = giants ? Math.floor(tossed / PRINTS.tossed) : printsOf(world.best, lanterns);
+    // Niveau 1 never updates balade records, row-unlocks or row footprints; lanterns gathered stay shared with their lantern footprints, as outside records.
+    const row = giants || goal !== null ? 0 : world.best;
+    const prints = giants ? Math.floor(tossed / PRINTS.tossed) : printsOf(row, lanterns);
     const { rewards, missions } = progress.add({
-      world: data.id, row: giants ? 0 : world.best, tossed: giants ? tossed : 0, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
+      world: data.id, row, tossed: giants ? tossed : 0, lanterns: lanterns - kept.lanterns, prints: prints - kept.prints, feats: counter.feats, before: kept.feats,
     });
     kept.lanterns = lanterns;
     kept.prints = prints;
@@ -215,10 +220,12 @@ function create(ctx: GameContext): GameInstance {
       const { tossed } = world.tally;
       return { result: 'finished', score: tossed, message: texts.minuteOver({ record: former > 0 && tossed > former, opened, next: nextStep() }) };
     }
+    const won = world.end?.cause === 'goal';
     return {
-      result: 'finished',
+      result: won ? 'won' : 'finished',
       score: world.best,
       message: texts.outcome({
+        won,
         splash: world.end?.cause === 'water',
         moved: world.best > 0,
         lanterns: world.tally.lanterns,
@@ -369,7 +376,7 @@ function create(ctx: GameContext): GameInstance {
     // A calm round has a calmer version of the music of its world.
     place: world.pace === 'calme' ? `${data.id} calme` : data.id,
     pulse: data.tempo ? { tempo: data.tempo, now: () => world.time * beats } : undefined,
-    tension: computed(() => Math.min(1, Math.max(0, best.value / 80 + mood.value))),
+    tension: computed(() => Math.min(1, Math.max(0, best.value / (goal ?? 80) + mood.value))),
     fit(shape) {
       layout = layoutFor(shape);
       solid?.fit(layout);
