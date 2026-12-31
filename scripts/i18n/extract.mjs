@@ -1477,6 +1477,9 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
   if (codeBuiltUncovered > 0) {
     throw new Error(`Extraction refused: ${codeBuiltUncovered} codeBuilt entries lack placeholders or branch coverage.`);
   }
+  if (unshapedArrayEntries > 0) {
+    throw new Error(`Extraction refused: ${unshapedArrayEntries} array-shaped entries lack an explicit pair/voice/lines kind or equal FR/EN length.`);
+  }
 
   if (write) {
     const absOut = outDir.startsWith('/') ? outDir : join(root, outDir);

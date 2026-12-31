@@ -241,6 +241,57 @@ describe('checkString & checkEntry deterministic checks', () => {
     };
     expect(checkString(',', { sourceFr: sep.fr, sourceEn: sep.en, entry: sep }, glossary)).toEqual([]);
   });
+
+  it('validates line-array entries element-wise, handles per-line placeholders, and rejects unshaped arrays or empty translations', () => {
+    const linesEntry = {
+      id: 'src/games/a-sa-place/texts.ts::yours',
+      kind: 'lines',
+      slot: 'status',
+      fr: ['Dans ta chambre,', '{thing} est {spot}.'],
+      en: ['In your room,', 'the {thing} is {spot}.'],
+      placeholders: [{ name: 'thing', samples: ['钥匙', '皮球'] }, { name: 'spot', samples: ['桌子上', '床底下'] }],
+      maxUnits: 33.3,
+    };
+    expect(checkEntry(linesEntry, { id: linesEntry.id, zh: ['在你的房间里，', '{thing}在{spot}。'] }, glossary)).toEqual([]);
+    expect(codes(checkEntry(linesEntry, { id: linesEntry.id, zh: ['', '{thing}在{spot}。'] }, glossary))).toContain('empty');
+    expect(codes(checkEntry(linesEntry, { id: linesEntry.id, zh: ['在你的房间里，', '{thing}在这里。'] }, glossary))).toContain('placeholder_missing');
+    expect(codes(checkEntry(linesEntry, { id: linesEntry.id, zh: '在你的房间里，{thing}在{spot}。' }, glossary))).toContain('lines_shape');
+    expect(codes(checkEntry(linesEntry, { id: linesEntry.id, zh: ['只有一行。'] }, glossary))).toContain('lines_length_parity');
+
+    // Unshaped plain array source must NEVER pass an empty string or invert checks
+    const unshaped = {
+      id: 'legacy::array',
+      kind: 'plain',
+      slot: 'status',
+      fr: ['Ligne 1', 'Ligne 2'],
+      en: ['Line 1', 'Line 2'],
+      maxUnits: 33.3,
+    };
+    expect(codes(checkEntry(unshaped, { id: unshaped.id, zh: '' }, glossary))).toContain('invalid_source_shape');
+    expect(codes(checkEntry(unshaped, { id: unshaped.id, zh: ['第一行', '第二行'] }, glossary))).toContain('invalid_source_shape');
+
+    // Empty zh must fail even when only one source language is non-empty
+    expect(codes(checkString('', { sourceFr: 'Bonjour', sourceEn: '', entry: plain() }, glossary))).toContain('empty');
+
+    // Flipper status.ready pair with placeholders on both touch and keys sides
+    const flipperReady = {
+      id: 'src/games/flipper/texts.ts::status.ready',
+      kind: 'pair',
+      slot: 'status',
+      fr: ['Balle {ball} sur {balls}. Tire, puis lâche !', 'Balle {ball} sur {balls}. Tiens la flèche du bas.'],
+      en: ['Ball {ball} of {balls}. Pull, then let go!', 'Ball {ball} of {balls}. Hold the down arrow.'],
+      placeholders: [{ name: 'ball', samples: [2, 4] }, { name: 'balls', samples: [3, 5] }],
+      maxUnits: 33.3,
+    };
+    expect(checkEntry(flipperReady, {
+      id: flipperReady.id,
+      zh: ['第{ball}/{balls}球。下拉后松手！', '第{ball}/{balls}球。按住方向键下。'],
+    }, glossary)).toEqual([]);
+    expect(codes(checkEntry(flipperReady, {
+      id: flipperReady.id,
+      zh: ['第{ball}/{balls}球。按住方向键下。', '第{ball}/{balls}球。按住方向键下。'],
+    }, glossary))).toContain('keys_on_touch');
+  });
 });
 
 describe('checkBatch and CLI retry output', () => {

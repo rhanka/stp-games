@@ -226,7 +226,7 @@ function findHalfwidthPunct(text, { kind, allowedTokens }) {
  * Validates one translated Simplified Chinese string against its source entry and glossary.
  * `side`: 'touch' | 'keys' | 'single' | 'voice'.
  */
-export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 'single' }, glossary = loadGlossary()) {
+export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 'single', scopedElement = false }, glossary = loadGlossary()) {
   const errors = [];
   const add = (code, message, detail) => errors.push(detail === undefined ? { code, message } : { code, message, detail });
 
@@ -240,7 +240,7 @@ export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 's
     if (zh !== '') add('expected_empty', 'Source side is empty; translation must also be empty');
     return errors;
   }
-  if (zh.trim() === '' && sourceFr !== '' && sourceEn !== '') {
+  if (zh.trim() === '') {
     add('empty', 'Translation is empty');
     return errors;
   }
@@ -306,9 +306,16 @@ export function checkString(zh, { sourceFr = '', sourceEn = '', entry, side = 's
   } else {
     const malformed = findMalformedBraces(zh);
     if (malformed.length > 0) add('placeholder_malformed', `Malformed placeholder syntax: ${malformed.join('; ')}`, malformed);
-    const expected = new Set((entry.placeholders ?? []).map((p) => p.name));
     const frPh = extractPlaceholders(sourceFr);
     const enPh = extractPlaceholders(sourceEn);
+    const expected = new Set();
+    if (!scopedElement) {
+      for (const p of entry.placeholders ?? []) expected.add(p.name);
+    } else {
+      for (const p of entry.placeholders ?? []) {
+        if (frPh.includes(p.name) || enPh.includes(p.name)) expected.add(p.name);
+      }
+    }
     for (const name of frPh) if (enPh.includes(name)) expected.add(name);
     const actual = new Set(extractPlaceholders(zh));
     const missing = [...expected].filter((name) => !actual.has(name));
@@ -421,11 +428,40 @@ export function checkEntry(sourceEntry, translatedEntry, glossary = loadGlossary
     }
     const [frTouch = '', frKeys = ''] = Array.isArray(sourceEntry.fr) ? sourceEntry.fr : [sourceEntry.fr ?? '', ''];
     const [enTouch = '', enKeys = ''] = Array.isArray(sourceEntry.en) ? sourceEntry.en : [sourceEntry.en ?? '', ''];
-    for (const err of checkString(zh[0], { sourceFr: frTouch, sourceEn: enTouch, entry: sourceEntry, side: 'touch' }, glossary)) {
+    for (const err of checkString(zh[0], { sourceFr: frTouch, sourceEn: enTouch, entry: sourceEntry, side: 'touch', scopedElement: true }, glossary)) {
       errors.push({ ...err, side: 'touch' });
     }
-    for (const err of checkString(zh[1], { sourceFr: frKeys, sourceEn: enKeys, entry: sourceEntry, side: 'keys' }, glossary)) {
+    for (const err of checkString(zh[1], { sourceFr: frKeys, sourceEn: enKeys, entry: sourceEntry, side: 'keys', scopedElement: true }, glossary)) {
       errors.push({ ...err, side: 'keys' });
+    }
+    return errors;
+  }
+
+  if (kind === 'lines') {
+    if (!Array.isArray(sourceEntry.fr) || !Array.isArray(sourceEntry.en) || sourceEntry.fr.length !== sourceEntry.en.length) {
+      add('invalid_source_shape', 'Line-array entry must have equal-length fr and en arrays');
+      return errors;
+    }
+    if (!Array.isArray(zh)) {
+      add('lines_shape', `Line-array entry must translate to an array of ${sourceEntry.fr.length} line(s)`);
+      return errors;
+    }
+    if (zh.length !== sourceEntry.fr.length) {
+      add('lines_length_parity', `Expected ${sourceEntry.fr.length} line(s), got ${zh.length}`);
+    }
+    const count = Math.min(zh.length, sourceEntry.fr.length);
+    for (let i = 0; i < count; i++) {
+      const frLine = typeof sourceEntry.fr[i] === 'string' ? sourceEntry.fr[i] : '';
+      const enLine = typeof sourceEntry.en[i] === 'string' ? sourceEntry.en[i] : '';
+      for (const err of checkString(zh[i], { sourceFr: frLine, sourceEn: enLine, entry: sourceEntry, side: 'single', scopedElement: true }, glossary)) {
+        errors.push({ ...err, index: i });
+      }
+    }
+    const allZhPh = new Set(zh.flatMap((item) => (typeof item === 'string' ? extractPlaceholders(item) : [])));
+    for (const p of sourceEntry.placeholders ?? []) {
+      if (!allZhPh.has(p.name) && !errors.some((e) => e.code === 'placeholder_missing')) {
+        add('placeholder_missing', `Missing placeholder {${p.name}} across lines`, [p.name]);
+      }
     }
     return errors;
   }
@@ -450,10 +486,21 @@ export function checkEntry(sourceEntry, translatedEntry, glossary = loadGlossary
     for (let i = 0; i < count; i++) {
       const frSent = sourceEntry.fr[i] ?? '';
       const enSent = Array.isArray(sourceEntry.en) ? (sourceEntry.en[i] ?? '') : '';
-      for (const err of checkString(zh[i], { sourceFr: frSent, sourceEn: enSent, entry: sourceEntry, side: 'voice' }, glossary)) {
+      for (const err of checkString(zh[i], { sourceFr: frSent, sourceEn: enSent, entry: sourceEntry, side: 'voice', scopedElement: true }, glossary)) {
         errors.push({ ...err, index: i });
       }
     }
+    const allZhPh = new Set(zh.flatMap((item) => (typeof item === 'string' ? extractPlaceholders(item) : [])));
+    for (const p of sourceEntry.placeholders ?? []) {
+      if (!allZhPh.has(p.name) && !errors.some((e) => e.code === 'placeholder_missing')) {
+        add('placeholder_missing', `Missing placeholder {${p.name}} across voice sentences`, [p.name]);
+      }
+    }
+    return errors;
+  }
+
+  if (Array.isArray(sourceEntry.fr) || Array.isArray(sourceEntry.en)) {
+    add('invalid_source_shape', `Array-valued source for kind "${kind}" must have explicit kind "pair", "voice", or "lines"`);
     return errors;
   }
 
