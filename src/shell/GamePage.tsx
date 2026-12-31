@@ -1,7 +1,6 @@
 import { computed, effect } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { GameModule, GameOption } from '../core/contract';
-import { optionApplies } from '../core/options';
 import { lacksLook, partOf, skinOf } from '../core/parts';
 import { createSession } from '../core/session';
 import { rulesFor } from '../core/words';
@@ -9,6 +8,7 @@ import { chosenAge } from './catalogue/age';
 import type { GameCard } from './catalogue/card';
 import { GameTags } from './catalogue/GameTags';
 import { playedAs } from './catalogue/organise';
+import { bindSelection, otherSettings, type SelectionTarget } from './gameSelection';
 import { HowToPlay } from './HowToPlay';
 import { learning } from './learning/store';
 import { exhibit, hasRecordedVoice, imageControls, recordedVoice, winBar } from './loadRest';
@@ -70,6 +70,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     progress: () => saved.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
   }), [module, rules]);
   const options = form.options.value;
+  const selection = module.selection?.ready?.value;
+  const [target, openSelection] = useState<SelectionTarget>();
+  const entry = target?.[0] ?? selection?.initial?.(meta.id);
   const played = useMemo(() => playedAs(meta, options), [meta, options]);
   useEffect(() => () => session.stop(), [session]);
   useEffect(() => followFailure(meta, saved), [meta]);
@@ -117,6 +120,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     start();
   };
   const play = fresh ? startAgain : resume;
+  const launch = () => selection && !round ? openSelection(['vehicle']) : play();
+  const { actions, close, start: startSelection } = bindSelection(module.selection, session, form.choose, openSelection);
   const [asksErase, setAsksErase] = useState(false);
 
   const formElement = useRef<HTMLFormElement>(null);
@@ -196,7 +201,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         onPlay={() => {
           setHelp(false);
           if (inRound) session.resume();
-          else play();
+          else launch();
         }}
         onLeave={() => setHelp(false)}
       />
@@ -219,6 +224,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           <WinBar key={session.round()} module={module} meta={played} session={session} minutes={rules.minutes}
             label={state.game.chapter?.value.count ?? rank.label} choose={form.choose} />
         )}
+        endActions={actions}
         onEasier={() => {
           if (rank?.easier) form.choose(rank.easier.option, rank.easier.value);
           session.start({ ...own, ...(rank?.easier && { [rank.easier.option]: rank.easier.value }) });
@@ -251,13 +257,11 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const beyond = levels?.beyondLevel(module, kept, options);
   const spec = meta.showcase;
   const Showcase = spec && module.createShowcase && exhibit.value?.Showcase;
-  const ChoicePanel = module.startChoice?.Panel;
-  const choice = ChoicePanel && meta.options?.find(option => option.id === module.startChoice?.option);
-  const settingsRows = choice
-    ? (meta.options ?? []).filter(o => o !== choice && o !== plan.part && optionApplies(o, options))
-    : Showcase && spec
-      ? (meta.options ?? []).filter(o => o !== plan.part && o.id !== spec.option && o.id !== spec.paintOption && !spec.rows?.includes(o.id) && optionApplies(o, options))
-      : plan.settings;
+  if (selection && entry && !round) return (
+    <selection.Panel key={entry} entry={entry} options={target?.[1] ?? options} age={chosenAge.peek()}
+      onClose={close} onStart={startSelection} />
+  );
+  const settingsRows = otherSettings(meta, options, plan, selection && module.selection!.options, Showcase ? spec : undefined);
   const submit = fresh ? texts.fromStart : round ? texts.resume : texts.play;
   const resumeIcon = <span class="g-resume"><Icon name="pause" /><Icon name="play" /></span>;
   const hasSettings = settingsRows.length > 0 || isHeardIn(meta) || module.scene !== undefined;
@@ -275,7 +279,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     },
   });
   const LevelMap = path && levels?.LevelMap;
-  const parts = plan.part && plan.part !== choice && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
+  const parts = plan.part && !selection && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
   const settingsPanel = hasSettings && (
     <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
       <h2>{texts.settings}</h2>
@@ -287,20 +291,19 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     </section>
   );
   return (
-    <main class={choice ? 'g-theme g-start g-exhibit-details' : Showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>
+    <main class={Showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>
       <form
         ref={formElement}
         onSubmit={(event) => {
           event.preventDefault();
-          play();
+          launch();
         }}
       >
         <StartScene
           meta={meta}
           showcase={!!Showcase}
-          choice={!!choice}
           helpButton={helpButton}
-          characters={plan.pawns}
+          characters={!selection && plan.pawns}
           voice={module.voice !== undefined}
           onHelp={() => setHelp(true)}
           notes={(
@@ -308,8 +311,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
               {alone && <SoloUpdateNotice />}
               {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
               {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
-              {!choice && parts}
-              {!choice && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
+              {parts}
+              {!selection && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
               {leftPart !== undefined && <ChosenPart key="left" id={meta.id} value={leftPart} onFreed={toRound} />}
               {part !== undefined && part !== leftPart && <ChosenPart key="chosen" id={meta.id} value={part} onFreed={toRound} />}
               {module.kept?.(progress) && <p class="g-kept">{module.kept(progress)}</p>}
@@ -317,7 +320,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          {ChoicePanel && choice ? <ChoicePanel option={choice} options={options} {...choose(choice)} tick={<Icon name="check" />} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
+          {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : !selection && (
             <>
               {LevelMap && levelOption && won && path ? (
                 <>
@@ -334,7 +337,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         </StartScene>
-        {!choice && settingsPanel}
+        {settingsPanel}
         <div class="g-dock">
           {hasSettings && (
             <button
@@ -356,11 +359,9 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           )}
           <button type="submit" class="g-play" disabled={fresh ? !isReady : !canResume}>
             {Showcase && round && !fresh ? resumeIcon : <Icon name="play" />}
-            {Showcase && !choice ? <span class="visually-hidden">{submit}</span> : submit}
+            {Showcase ? <span class="visually-hidden">{submit}</span> : submit}
           </button>
         </div>
-        {choice && parts && <div class="g-panel g-under-dock">{parts}</div>}
-        {choice && settingsPanel}
       </form>
       <div class="g-panel g-about-game">
         <p class="g-summary">{meta.summary}</p>

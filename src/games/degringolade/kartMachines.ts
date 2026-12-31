@@ -106,7 +106,7 @@ export interface MachineLife {
   weightTravel?: number;
 }
 
-export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; sway?: number; drum?: number; life?: MachineLife };
+export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; sway?: number; drum?: number; greeting?: number; life?: MachineLife };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);

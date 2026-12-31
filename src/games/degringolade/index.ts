@@ -6,7 +6,6 @@ import { EVENING, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
-import { Garage } from './Garage';
 import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
@@ -51,12 +50,12 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris', variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] } },
   tutorial: createSteps(texts),
   options: [
-    { id: 'circuit', label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
+    { id: 'circuit', remember: true, label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
     { id: 'aspect', label: texts.options.look, choices: choicesOf(texts.looks, texts.layouts), default: 'paris', when: { option: 'circuit', value: 'paris' } },
     { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels, texts.alone), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
-    { id: 'pilote', label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },
-    { id: 'bolide', label: texts.options.kart, choices: choicesOf(texts.karts), default: 'lame' },
+    { id: 'pilote', remember: true, label: texts.options.pilot, choices: choicesOf(texts.pilots, texts.powers), default: 'nox' },
+    { id: 'bolide', remember: true, label: texts.options.kart, choices: choicesOf(texts.karts), default: 'lame' },
     { id: 'conduite', label: texts.options.drive, choices: choicesOf(texts.drives, texts.ways), get default() { return choiceOf('conduite', DRIVES); } },
     { id: 'aide', label: texts.options.help, choices: choicesOf(texts.helps, texts.where), get default() { return choiceOf('aide', HELPS); } },
     { id: 'boutons', label: texts.options.side, choices: choicesOf(texts.sides), default: 'droite' },
@@ -392,7 +391,7 @@ const module: GameModule = {
   meta,
   create,
   scene: ScaledRenderer,
-  startChoice: { option: 'bolide', Panel: Garage },
+  selection: { options: ['bolide', 'pilote', 'circuit'] },
   cover: {
     box,
     prepared: FLAT,

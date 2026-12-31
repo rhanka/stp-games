@@ -28,6 +28,8 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
   let direction = 1;
   let frame = 0;
   let timer = 0;
+  let wheelTimer = 0;
+  let padFrame = 0, padDirection = 0;
   let lastPosition = NaN;
   let destroyed = false;
   let touch: { id: number; x: number; y: number; from: number; dragging: boolean } | undefined;
@@ -99,6 +101,30 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     event.preventDefault();
   }
 
+  function wheel(event: WheelEvent) {
+    const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if ((!horizontal && !event.shiftKey) || event.ctrlKey || items.length < 2) return;
+    const distance = horizontal ? event.deltaX : event.deltaY;
+    if (!distance) return;
+    event.preventDefault();
+    if (!wheelTimer) advance(direction * Math.sign(distance));
+    view.clearTimeout(wheelTimer);
+    wheelTimer = view.setTimeout(() => { wheelTimer = 0; }, 140);
+  }
+
+  function readPad() {
+    const pad = Array.from(view.navigator?.getGamepads?.() ?? []).find(pad => pad?.mapping === 'standard');
+    const axis = pad?.axes[0] ?? 0;
+    const next = pad?.buttons[14]?.pressed || axis < -0.65 ? -1 : pad?.buttons[15]?.pressed || axis > 0.65 ? 1 : 0;
+    if (next && next !== padDirection && track === track.ownerDocument.activeElement) advance(direction * next);
+    padDirection = next;
+    padFrame = pad ? view.requestAnimationFrame(readPad) : 0;
+  }
+
+  function connectPad() {
+    if (!padFrame) padFrame = view.requestAnimationFrame(readPad);
+  }
+
   function startTouch(event: PointerEvent) {
     if (event.pointerType !== 'touch' || !event.isPrimary || items.length < 2) return;
     touch = { id: event.pointerId, x: event.clientX, y: event.clientY, from: target ?? index, dragging: false };
@@ -166,6 +192,11 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
   track.addEventListener('scroll', scroll, { passive: true });
   track.addEventListener('scrollend', stop);
   track.addEventListener('keydown', key);
+  track.addEventListener('wheel', wheel, { passive: false });
+  if (view.navigator?.getGamepads) {
+    view.addEventListener('gamepadconnected', connectPad);
+    connectPad();
+  }
   track.addEventListener('pointerdown', startTouch);
   track.addEventListener('pointermove', dragTouch);
   track.addEventListener('pointerup', endTouch);
@@ -185,9 +216,13 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
       clearTouch();
       view.cancelAnimationFrame(frame);
       view.clearTimeout(timer);
+      view.clearTimeout(wheelTimer);
+      view.cancelAnimationFrame(padFrame);
+      view.removeEventListener?.('gamepadconnected', connectPad);
       track.removeEventListener('scroll', scroll);
       track.removeEventListener('scrollend', stop);
       track.removeEventListener('keydown', key);
+      track.removeEventListener('wheel', wheel);
       track.removeEventListener('pointerdown', startTouch);
       track.removeEventListener('pointermove', dragTouch);
       track.removeEventListener('pointerup', endTouch);

@@ -14,7 +14,7 @@ function setup(options: CarouselOptions = {}, { rtl = false, reduced = false } =
     item,
   }));
   const view = {
-    clearTimeout,
+    clearTimeout, setTimeout,
     matchMedia: () => ({ matches: reduced }),
     getComputedStyle: () => ({ direction: rtl ? 'rtl' : 'ltr' }),
     requestAnimationFrame(callback: FrameRequestCallback) { frames.set(++frame, callback); return frame; },
@@ -122,6 +122,27 @@ describe('createCarousel', () => {
     carousel.refresh();
     expect(carousel.index).toBe(-1);
     expect(carousel.position).toBe(0);
+  });
+
+  it('moves once per horizontal wheel gesture and leaves vertical scrolling alone', () => {
+    vi.useFakeTimers();
+    try {
+      const { carousel, track } = setup({ index: 1 }, { reduced: true });
+      const wheel = (deltaX: number, deltaY: number) => track.dispatchEvent(Object.assign(
+        new Event('wheel', { cancelable: true }), { deltaX, deltaY },
+      ));
+      expect(wheel(0, 100)).toBe(true);
+      expect(carousel.index).toBe(1);
+      expect(wheel(70, 0)).toBe(false);
+      wheel(25, 0);
+      expect(carousel.index).toBe(2);
+      vi.advanceTimersByTime(150);
+      wheel(-45, 0);
+      expect(carousel.index).toBe(1);
+      carousel.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does nothing after destroy and cancels pending reports', () => {

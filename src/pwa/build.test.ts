@@ -126,6 +126,12 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(files).not.toHaveProperty(['debug/kart-machines.html']);
   expect(modulesOf(Object.keys(files)).some(id => id.endsWith('/kartMachinesDebug.ts'))).toBe(false);
   expect(packs.get('degringolade')).toContainEqual(expect.stringMatching(/^assets\/kartMachines-/));
+  const kartSelection = findLaters(plan(files), ['degringolade']).get('degringolade, selection')!;
+  expect(modulesOf(kartSelection)).toEqual(expect.arrayContaining([
+    expect.stringMatching(/src\/carousel\/Carousel\.tsx$/),
+    expect.stringMatching(/src\/games\/degringolade\/selectionMaps\.ts$/),
+  ]));
+  expect(kartSelection.filter(path => core.has(path) || packs.get('degringolade')!.includes(path))).toEqual([]);
   expect([...core, ...owners.keys(), ...findLater(plan(files), packs)].filter((path) => DEBUGGER.test(path))).toEqual([]);
 
   // So are the drawings behind the painted boxes, asked for only when a box cannot be loaded.

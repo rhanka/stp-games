@@ -15,6 +15,10 @@ export interface CarouselProps extends CarouselOptions {
   label: string;
   items: readonly CarouselItem[];
   background?: ComponentChildren;
+  details?: ComponentChildren;
+  /** Starts at index again when the host switches to a different list. */
+  listKey?: string;
+  dots?: boolean;
   labels?: {
     carousel: string;
     item: string;
@@ -33,7 +37,7 @@ const french = {
 };
 
 export function Carousel(props: CarouselProps) {
-  const { label, items, background, labels = french, loop } = props;
+  const { label, items, background, details, labels = french, loop } = props;
   const track = useRef<HTMLDivElement>(null);
   const controller = useRef<CarouselController>(null);
   const latest = useRef(props);
@@ -74,6 +78,7 @@ export function Carousel(props: CarouselProps) {
   }, []);
 
   useLayoutEffect(() => controller.current?.refresh(), [layout]);
+  useLayoutEffect(() => controller.current?.go(latest.current.index ?? 0, 'instant'), [props.listKey]);
 
   const wraps = loop && items.length > 1;
   const hasPrevious = wraps || active > 0;
@@ -100,11 +105,12 @@ export function Carousel(props: CarouselProps) {
           ))}
         </div>
       </div>
+      {details}
       <div class="carousel__controls">
         <button type="button" aria-label={labels.previous} disabled={!hasPrevious} onClick={() => controller.current?.previous()}>
           <span aria-hidden="true">←</span>
         </button>
-        {items.length <= 5 ? (
+        {props.dots || items.length <= 5 ? (
           <span class="carousel__dots" aria-hidden="true">
             {items.map((item, index) => <span class="carousel__dot" key={item.id} aria-current={index === active ? 'true' : undefined} />)}
           </span>

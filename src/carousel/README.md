@@ -1,7 +1,8 @@
 # Carousel
 
 `createCarousel(track, options)` uses horizontal scroll snap and bounds touch
-drags to one item. Give the
+drags and horizontal wheel gestures to one item. A standard gamepad
+can move the focused track with its D-pad or left stick. Give the
 track equally spaced direct children, with the first and last able to snap to
 the centre. Import `carousel.css` with the host's design tokens.
 
@@ -16,6 +17,8 @@ Preact's `Carousel` takes a `label`, `items` with stable IDs, and the core
 options. It refreshes on resize and item changes. Pass a canvas as
 `background` and draw from `onPosition`. Supply `lockedReason` for a locked
 item and disable its confirmation action in the supplied content. The host
-handles confirmation. The optional `labels` override the French defaults.
+handles confirmation. Use `details` for a caption below the stage, `listKey` to
+reset to the initial index when switching lists, and `dots` to keep dots for
+a list longer than five items. The optional `labels` override the French defaults.
 
 Apache-2.0. See the repository licence inventory.
