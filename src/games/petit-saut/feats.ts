@@ -93,7 +93,7 @@ export function createCounter(): Counter {
       if (tally.landings === landings) return false;
       landings = tally.landings;
       still = 0;
-      if (world.end) return false;
+      if (world.end && world.end.cause !== 'goal') return false;
       if (hog.row === row) straight = 0;
       else if (hog.row < row) straight = run = rivers = 0;
       // A landing without a new leap ends the chain.
