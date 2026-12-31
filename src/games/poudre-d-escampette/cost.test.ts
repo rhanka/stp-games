@@ -6,6 +6,7 @@ import { fillOf } from '../../gl3d/testFill';
 import { placeWide } from '../../shell/placeBoard';
 import { VIEW } from './controls';
 import module from './index';
+import './later';
 import combe from './parts/combe';
 import descente from './parts/descente';
 

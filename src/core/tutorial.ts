@@ -40,9 +40,7 @@ export function createTutorial(module: GameModule, view?: string, part?: string,
   };
 
   const staged: GameModule = {
-    meta: module.meta,
-    scene: module.scene, // without it, a game in 3D would go on in 2D, and stay there
-    later: module.later,
+    ...module,
     create(ctx) {
       const game = ++currentGame;
       view = ctx.options.vue; // the canvas opens one view and keeps it for every step
@@ -61,7 +59,7 @@ export function createTutorial(module: GameModule, view?: string, part?: string,
   const setScene = () => {
     currentGame++; // the game that is leaving no longer counts
     scene = steps.slice(0, index.peek() + 1).findLast((step) => step.start)?.start ?? {};
-    session.start({ ...scene.options, ...chosen, ...(view === undefined ? {} : { vue: view }) });
+    session.start({ ...scene.options, ...chosen, ...(view !== undefined && { vue: view }) });
   };
 
   const next = () => {
@@ -77,21 +75,14 @@ export function createTutorial(module: GameModule, view?: string, part?: string,
 
   setScene();
 
+  const keepView = (options: Readonly<Record<string, string>>) => ((view = options.vue), options);
   return {
     steps,
     session: {
       ...session,
       round: () => 1, // its steps are one and the same
-      change(changes) {
-        const options = session.change(changes);
-        view = options.vue; // also when the game has ended and is not created again
-        return options;
-      },
-      keep(changes) {
-        const options = session.keep(changes);
-        view = options.vue;
-        return options;
-      },
+      change: (changes) => keepView(session.change(changes)), // also when the game has ended and is not created again
+      keep: (changes) => keepView(session.keep(changes)),
       block(reason) {
         session.block(reason);
         // There is no pause panel here: the game goes on as soon as the display is back.

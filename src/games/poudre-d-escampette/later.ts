@@ -28,4 +28,5 @@ const later: AlpineLater = {
   createEffects, createPanorama, createSacha, createTracks, drawFarProps, drawMap, drawTrickBadge,
   evaluateTrick, formatTimeOutcome, formatTrickName, prepareAlpine, scoreCombe, silenceAlpine, stepAlpineAudio,
 };
+(globalThis as { __alpineLater?: AlpineLater }).__alpineLater = later;
 export default later;

@@ -44,53 +44,49 @@ const ASIDE_WHOLE = 296;
  */
 export function placeBoard(stage: Size, view: Size, row: Size | null = null, column: Size | null = null, says = true): Placed {
   const largest = Math.min(stage.width / view.width, stage.height / view.height);
-  if (!row || !column) return alone(says && stage.height > stage.width ? Math.min(largest, (stage.height - ROOM) / view.height) : largest);
-  const under = stage.height - view.height * largest - row.height;
-  const aside = stage.width - view.width * largest - column.width - GAP;
-  const fits = column.height <= stage.height;
-  if (under >= 0) return below(largest, row);
-  if (aside >= 0 && fits) return beside(largest, column);
-  const [narrow, low] = [(stage.width - column.width - GAP) / view.width, (stage.height - row.height) / view.height];
-  return fits && narrow > low ? beside(Math.min(narrow, largest), column) : below(Math.min(low, largest), row);
-
+  const center = (width: number) => (stage.width - width) / 2;
   /** The gap gives way before the message does. */
-  function bandIn(room: number) {
-    return Math.max(0, room - GAP, Math.min(room, TOAST));
-  }
-
+  const bandIn = (room: number) => Math.max(0, room - GAP, Math.min(room, TOAST));
   /** In the middle, or lower by what the message needs. */
-  function middle(scale: number) {
+  const middle = (scale: number) => {
     const room = stage.height - view.height * scale;
     const top = Math.max(room / 2, Math.min(room, MESSAGE));
     return { top, message: { top: 0, height: bandIn(top) } };
+  };
+  if (!row || !column) {
+    const scale = says && stage.height > stage.width ? Math.min(largest, (stage.height - ROOM) / view.height) : largest;
+    return { scale, left: center(view.width * scale), controls: null, ...middle(scale) };
   }
-
-  function alone(scale: number): Placed {
-    return { scale, left: (stage.width - view.width * scale) / 2, controls: null, ...middle(scale) };
-  }
-
-  function below(scale: number, row: Size): Placed {
+  const below = (scale: number): Placed => {
     const controlsTop = stage.height - row.height;
     const height = view.height * scale;
     const room = controlsTop - height;
     const kept = Math.min(room, MESSAGE);
     return {
       scale,
-      left: (stage.width - view.width * scale) / 2,
+      left: center(view.width * scale),
       top: room - kept,
-      controls: { at: 'below', left: (stage.width - row.width) / 2, top: controlsTop },
+      controls: belowRow(stage, row),
       message: { top: room - kept + height, height: bandIn(kept) },
     };
-  }
-
+  };
   /** In the middle of the stage, or moved to the left by what the buttons need. */
-  function beside(scale: number, column: Size): Placed {
+  const beside = (scale: number): Placed => {
     const width = view.width * scale;
-    const left = Math.min((stage.width - width) / 2, stage.width - column.width - GAP - width);
-    const placed: Placed = { scale, left, controls: { at: 'beside', left: left + width + GAP, top: (stage.height - column.height) / 2 }, ...middle(scale) };
-    if (placed.message.height >= TOAST || left - GAP < ASIDE_WHOLE) return placed;
-    return { ...placed, message: { top: 0, height: TOAST, width: left - GAP } };
-  }
+    const left = Math.min(center(width), stage.width - column.width - GAP - width);
+    const mid = middle(scale);
+    return {
+      scale,
+      left,
+      top: mid.top,
+      controls: { at: 'beside', left: left + width + GAP, top: (stage.height - column.height) / 2 },
+      message: mid.message.height >= TOAST || left - GAP < ASIDE_WHOLE ? mid.message : { top: 0, height: TOAST, width: left - GAP },
+    };
+  };
+  const low = (stage.height - row.height) / view.height;
+  if (low >= largest) return below(largest);
+  const narrow = (stage.width - column.width - GAP) / view.width;
+  return column.height <= stage.height && narrow > low ? beside(Math.min(narrow, largest)) : below(low);
 }
 
 /** Of the height of the view, what a wide screen may leave out above and below: the bar and the texts are there. */
@@ -113,7 +109,15 @@ export function placeForPanel(stage: Size, view: Size): Placed {
 export const LARGE = { wide: '(min-aspect-ratio: 6/5)', tall: '(min-width: 44rem) and (max-aspect-ratio: 1/1)' } as const;
 export type Large = keyof typeof LARGE;
 /** A round button of the bar, the capsule at its largest, and how much higher than the stage the bar is. */
-const [BUTTON, CAPSULE, BAR] = [48, { width: 272, height: 52 }, 60];
+const BUTTON = 48;
+const CAPSULE_W = 272;
+const CAPSULE_H = 52;
+const BAR = 60;
+
+const corner = (stage: Size, column: Size | null, top: number): PlacedControls | null =>
+  column && { at: 'corner', left: stage.width - column.width, top };
+const belowRow = (stage: Size, row: Size): PlacedControls =>
+  ({ at: 'below', left: (stage.width - row.width) / 2, top: stage.height - row.height });
 
 /**
  * For a game that both thumbs play: the box goes down to the foot of the stage, as large as it can be on the whole width of the screen, which has
@@ -129,10 +133,15 @@ export function placeForHands(stage: Size, view: Size, column: Size | null = nul
     scale,
     left,
     top: stage.height - view.height * scale,
-    controls: column && { at: 'corner', left: stage.width - column.width, top: large === 'wide' ? BUTTON + GAP : 0 },
-    message: large === 'wide' ? { top: BUTTON + CAPSULE.height + 2 * GAP, height: TOAST, width: left - GAP }
-      : large ? { top: -BAR, height: TOAST, left: BUTTON + CAPSULE.width + 2 * GAP, width: stage.width - 2 * BUTTON - CAPSULE.width - 3 * GAP }
-      : { top: 0, height: TOAST, width: aside >= ASIDE ? aside : stage.width - (column ? column.width + GAP : 0) },
+    controls: corner(stage, column, large === 'wide' ? BUTTON + GAP : 0),
+    message: {
+      top: large === 'wide' ? BUTTON + CAPSULE_H + 2 * GAP : large ? -BAR : 0,
+      height: TOAST,
+      ...(large === 'tall' && { left: BUTTON + CAPSULE_W + 2 * GAP }),
+      width: large === 'wide' ? left - GAP
+        : large ? stage.width - 2 * BUTTON - CAPSULE_W - 3 * GAP
+        : aside >= ASIDE ? aside : stage.width - (column ? column.width + GAP : 0),
+    },
   };
 }
 
@@ -157,12 +166,12 @@ const SLIM = 0.165;
 export function placeWide(stage: Size, height: number, column: Size | null = null, bar = true, paper?: number): Placed & { shape: GameShape } {
   const scale = stage.height / height;
   const top = bar ? BUTTON + GAP : 0;
-  const said = bar ? top + CAPSULE.height + GAP : 0;
+  const said = bar ? top + CAPSULE_H + GAP : 0;
   return {
     scale,
     left: 0,
     top: 0,
-    controls: column && { at: 'corner', left: stage.width - column.width, top },
+    controls: corner(stage, column, top),
     message: { top: said, height: TOAST, width: paper ? Math.max(paper, stage.width * SLIM) : Math.min(ASIDE_WHOLE, Math.max(ASIDE, stage.width * 0.24)) },
     shape: {
       width: stage.width / scale,
@@ -189,13 +198,12 @@ export function placeUpright(stage: Size, ask: UprightAsk, row: Size | null = nu
   const width = typeof ask === 'number' ? ask : ask.width;
   const scale = stage.width / width;
   const band = says ? MESSAGE : 0;
-  const rowH = row ? row.height : 0;
-  const height = Math.max(0, stage.height - band - rowH) / scale;
+  const height = Math.max(0, stage.height - band - (row?.height ?? 0)) / scale;
   return {
     scale,
     left: 0,
     top: band,
-    controls: row && { at: 'below', left: (stage.width - row.width) / 2, top: stage.height - row.height },
+    controls: row && belowRow(stage, row),
     message: { top: 0, height: TOAST },
     shape: {
       width,
@@ -214,14 +222,13 @@ export function placeUpright(stage: Size, ask: UprightAsk, row: Size | null = nu
  */
 export function uprightFor(
   stage: Size,
-  meta: { readonly upright?: UprightAsk },
+  { upright }: { readonly upright?: UprightAsk },
   row: Size | null = null,
   says = true,
 ): (Placed & { shape: GameShape }) | null {
-  if (meta.upright === undefined) return null;
-  const placed = placeUpright(stage, meta.upright, row, says);
-  const least = typeof meta.upright === 'number' ? undefined : meta.upright.height;
-  return least !== undefined && placed.shape.height < least ? null : placed;
+  if (upright === undefined) return null;
+  const placed = placeUpright(stage, upright, row, says);
+  return typeof upright !== 'number' && upright.height !== undefined && placed.shape.height < upright.height ? null : placed;
 }
 
 /** What the page asks of the placement of a game: its declaration, and the screen of the moment. */
@@ -246,13 +253,9 @@ export interface PlaceGame {
  * upright box, is in `shape`; the upright decision here — with the real row — is the only one: GameCanvas reuses it.
  */
 export function placeGame(stage: Size, ask: PlaceGame, row: Size | null, column: Size | null, says: boolean): Placed & { shape?: GameShape } {
-  const wide = ask.wide !== undefined && ask.flat
-    ? placeWide(stage, ask.lesson ? lessonHeight(ask.wide, stage.height) : ask.wide.height, column, !ask.lesson, ask.wide.paper)
-    : null;
-  const up = !wide && !ask.flat && ask.upright !== undefined && !ask.hands && !ask.filled
-    ? uprightFor(stage, { upright: ask.upright }, row, says)
-    : null;
-  return wide ?? up ?? (ask.filled ? placeForPanel(stage, ask.view)
+  if (ask.wide !== undefined && ask.flat) return placeWide(stage, ask.lesson ? lessonHeight(ask.wide, stage.height) : ask.wide.height, column, !ask.lesson, ask.wide.paper);
+  const up = !ask.flat && !ask.hands && !ask.filled ? uprightFor(stage, ask, row, says) : null;
+  return up ?? (ask.filled ? placeForPanel(stage, ask.view)
     : ask.hands ? placeForHands(stage, ask.view, column, ask.edge, ask.large)
     : placeBoard(stage, ask.view, row, column, says));
 }

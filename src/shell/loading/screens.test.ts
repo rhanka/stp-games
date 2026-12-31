@@ -1144,3 +1144,27 @@ it('keeps a saved classic round and results apart from the descent across age ch
   expect(prepared.at(-1)).toBe('classic position');
   expect(progress.at(-1)).toBe('Classic progress');
 });
+
+it('loads the win bar chunk for a ladder game with levelPaths even without wonRungs', async () => {
+  const { winBar } = await import('../loadRest');
+  const { texts: roundTexts } = await import('../roundTexts');
+  const ladder: GameModule = {
+    meta: {
+      ...module.meta,
+      levelPaths: { mode: 'mode', fixed: { nord: 2, sud: 2 } },
+      options: [
+        { id: 'mode', label: 'Mode', default: 'nord', choices: [{ value: 'nord', label: 'Nord' }, { value: 'sud', label: 'Sud' }] },
+        { id: 'niveau', label: 'Niveau', default: '1', rungs: true, choices: [{ value: '1', label: '1' }, { value: '2', label: '2' }] },
+      ],
+    },
+    create: module.create,
+  };
+  loadGame.mockResolvedValue(ladder);
+  await open('petit');
+  await until(() => expect(one('button', 'Jouer')).toBeDefined());
+  expect(winBar.peek()).not.toBeNull();
+  expect(page.root.querySelector('.g-level-map')).not.toBeNull();
+  await act(() => { submit(); });
+  await act(() => { shown.input({ type: 'action', action: 'primary', phase: 'down' }); });
+  await until(() => expect(one('button', roundTexts.nextLevel)).toBeDefined());
+});

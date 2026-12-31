@@ -44,7 +44,7 @@ function create(ctx: GameContext): GameInstance {
     fit(next) {
       if (next.wide !== shape.wide) controls.cancelTouches();
       shape = next;
-      fitControls(next.pixels ?? pixels);
+      fitControls(next.pixels ?? 1);
     },
     field,
     input(event) { controls.input(event, layout); },

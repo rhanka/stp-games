@@ -3,6 +3,8 @@ import { dirname, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { speak } from '../../../core/i18n';
+import { createSession, type RoundEvent } from '../../../core/session';
+import { createTutorial } from '../../../core/tutorial';
 import { createRecordingRenderer, testTheme } from '../../../core/testing';
 import { createPerspectiveCamera } from '../../../gl3d/camera';
 import { Scene } from '../../../gl3d/scene';
@@ -469,7 +471,8 @@ it('keeps poudre-d-escampette/later.ts offline in findKept without pulling combe
 it('starts 3D immediately before later.ts arrives, then attaches deferred modules, and holds 2D/lessons until later.ts resolves', async () => {
   setAlpineLater(undefined);
   let resolveLater!: (m: typeof alpineLater) => void;
-  const deferred = () => new Promise<typeof alpineLater>((r) => { resolveLater = r; });
+  const pending = new Promise<typeof alpineLater>((r) => { resolveLater = r; });
+  const deferred = () => pending;
 
   // 3D round paints frame 0 immediately with fallback rider & HUD before later.ts resolves
   const hold = vi.fn();
@@ -534,4 +537,67 @@ it('starts 3D immediately before later.ts arrives, then attaches deferred module
   for (let i = 0; i < 20; i++) lesson.update(DT);
   expect(did).toContain('tricked');
   lesson.dispose();
+});
+
+it('holds 3D progression until later.ts arrives so no unfair score is given, and fails the session cleanly when later.ts is refused', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  setAlpineLater(undefined);
+  let resolveLater!: (m: typeof alpineLater) => void;
+
+  // A 3D round that runs before later.ts arrives must not finish with a fallback 1-star score or drop early tricks.
+  const round3d = createCombe({
+    options: { vue: '3d', materiel: 'skis' },
+    random: () => 0,
+    later: () => new Promise((r) => { resolveLater = r; }),
+  });
+  for (let i = 0; i < 10_000 && !round3d.outcome.value; i++) round3d.update(DT);
+  expect(round3d.outcome.value).toBeNull();
+  expect(round3d.score.value).toBeNull();
+
+  // Once later.ts arrives, the round runs normally and finishes with real Combe scoring and formatted time outcome.
+  resolveLater(alpineLater);
+  await Promise.resolve();
+  await Promise.resolve();
+  for (let i = 0; i < 10_000 && !round3d.outcome.value; i++) round3d.update(DT);
+  expect(round3d.outcome.value).toMatchObject({ result: 'won', message: expect.stringMatching(/\d+,\d\s+s/) });
+  expect(round3d.outcome.value!.score).toBeGreaterThan(1000);
+  expect(round3d.stars!.value).toBeGreaterThanOrEqual(1);
+  round3d.dispose();
+
+  // When later.ts is refused, 2D and 3D rounds fail the session (no endless round, no unfair score, standard app failure state).
+  const options = [
+    { id: 'vue', label: 'Vue', default: '3d', choices: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] },
+    { id: 'materiel', label: 'Matériel', default: 'skis', choices: [{ value: 'skis', label: 'Skis' }, { value: 'board', label: 'Snowboard' }] },
+  ];
+  for (const vue of ['2d', '3d'] as const) {
+    setAlpineLater(undefined);
+    const events: RoundEvent[] = [];
+    const hold = vi.fn();
+    const mod = {
+      meta: { id: 'poudre-d-escampette', title: 'Ski', summary: '', learning: '', rules: [], players: 1 as const, view: VIEW, options, ...createCombe.meta },
+      create: createCombe,
+      later: () => Promise.reject(new Error('offline')),
+    };
+    const session = createSession(mod, { policy: { refusal: () => null, record: (e) => events.push(e) }, hold });
+    session.start({ vue, materiel: 'skis' });
+    expect(session.state.value.phase === 'playing' && Boolean(session.state.value.game.render3d), vue).toBe(vue === '3d');
+    await Promise.resolve();
+    await Promise.resolve();
+    session.tick(DT);
+    expect(session.state.value, vue).toEqual({ phase: 'failed' });
+    expect(events.at(-1), vue).toMatchObject({ type: 'round-end', outcome: null });
+  }
+
+  // A tutorial whose later.ts is refused also fails cleanly so HowToPlay falls back to the rules screen.
+  setAlpineLater(undefined);
+  const tutorial = createTutorial({
+    meta: { id: 'poudre-d-escampette', title: 'Ski', summary: '', learning: '', rules: [], players: 1, view: VIEW, options, ...createCombe.meta },
+    create: createCombe,
+    later: () => Promise.reject(new Error('offline')),
+  }, '2d')!;
+  await Promise.resolve();
+  await Promise.resolve();
+  tutorial.session.tick(DT);
+  expect(tutorial.session.state.value).toEqual({ phase: 'failed' });
+  tutorial.stop();
 });

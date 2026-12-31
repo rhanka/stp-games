@@ -125,7 +125,7 @@ export const openings = createOpenings(library, async (card) => {
   const [module] = await Promise.all([loadGame(card), loadRest()]);
   await Promise.all([
     module.meta.showcase && module.createShowcase && loadExhibit(),
-    module.wonRungs && loadWinBar(),
+    (module.wonRungs || module.meta.levelPaths) && loadWinBar(),
     module.scene && loadImageControls().catch(() => undefined), // without them the game still opens
     hasRecordedVoice(module.meta.id) && loadRecordedVoice().catch(() => undefined),
   ]);
