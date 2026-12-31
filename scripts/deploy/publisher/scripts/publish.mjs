@@ -33,8 +33,11 @@ export class RequestFailure extends Error {
   }
 }
 
+export class ExhaustedRequestFailure extends RequestFailure {}
+
 export async function retryRequest(operation, path, run, {
   wait = waitFor, signal, beforeAttempt, timeoutMs = 20_000, delays = [500, 1500],
+  retryExhausted = false,
 } = {}) {
   for (let attempt = 0; ; attempt++) {
     await beforeAttempt?.(attempt);
@@ -46,16 +49,22 @@ export async function retryRequest(operation, path, run, {
       requestSignal.throwIfAborted();
       return result;
     } catch (error) {
-      if (error instanceof RequestFailure) throw error;
-      const status = Number.isInteger(error?.status) ? error.status : undefined;
-      const timedOut = timeout.aborted || error?.name === 'TimeoutError';
-      const transient = status !== undefined ? status === 429 || (status >= 500 && status < 600) :
-        timedOut || networkCodes.has(error?.cause?.code ?? error?.code) ||
-        (error instanceof TypeError && !error.cause && ['fetch failed', 'terminated'].includes(error.message));
-      const reason = status !== undefined ? `HTTP ${status}` : timedOut ? 'request timed out' :
-        transient ? 'network request failed' : 'request failed';
-      const failure = new RequestFailure(operation, path, reason, status);
-      if (!transient || signal?.aborted || attempt >= delays.length) throw failure;
+      let failure = error;
+      if (error instanceof RequestFailure) {
+        if (!retryExhausted || !(error instanceof ExhaustedRequestFailure) ||
+            timeout.aborted || signal?.aborted || attempt >= delays.length) throw error;
+      } else {
+        const status = Number.isInteger(error?.status) ? error.status : undefined;
+        const timedOut = timeout.aborted || error?.name === 'TimeoutError';
+        const transient = status !== undefined ? status === 429 || (status >= 500 && status < 600) :
+          timedOut || networkCodes.has(error?.cause?.code ?? error?.code) ||
+          (error instanceof TypeError && !error.cause && ['fetch failed', 'terminated'].includes(error.message));
+        const reason = status !== undefined ? `HTTP ${status}` : timedOut ? 'request timed out' :
+          transient ? 'network request failed' : 'request failed';
+        failure = new RequestFailure(operation, path, reason, status);
+        if (!transient || signal?.aborted) throw failure;
+        if (attempt >= delays.length) throw new ExhaustedRequestFailure(operation, path, reason, status);
+      }
       try { await wait(delays[attempt], undefined, { signal }); } catch { throw failure; }
     }
   }
@@ -419,6 +428,7 @@ export async function publishApp(opts) {
     return record;
   };
   const now = opts.now ?? (() => new Date());
+  const lockExpiry = (lock) => typeof lock.expiresAt === 'string' ? Date.parse(lock.expiresAt) : NaN;
   try {
     const storage = opts.s3 ?? s3FromEnv(env, fetchFn);
     s3 = {
@@ -598,10 +608,15 @@ export async function publishApp(opts) {
       await opts.beforeWrite(s3);
       await readPointer();
     }
-    // Best-effort lock: refuse when a fresh lock is held; verify we own it after writing.
+    // Best-effort lock: refuse a held lock unless its lease is known to have expired.
     lockToken = randomUUID();
     const held = await readLock();
-    if (held?.token && new Date(held.expiresAt) > now()) fail(`another publication holds the lock for ${site.app} (S3 GET ${lockKey})`);
+    if (held?.token) {
+      const expiry = lockExpiry(held);
+      if (!Number.isFinite(expiry))
+        fail(`another publication holds the lock for ${site.app}: inspect expiresAt and confirm the holder in ${lockKey} before retrying`);
+      if (expiry > now()) fail(`another publication holds the lock for ${site.app} (S3 GET ${lockKey})`);
+    }
     await s3.put(lockKey, Buffer.from(JSON.stringify({ token: lockToken, expiresAt: new Date(now().getTime() + 10 * 60 * 1000).toISOString() })), { contentType: 'application/json', cacheControl: 'no-store' });
     if ((await readLock())?.token !== lockToken) fail(`could not take the publication lock for ${site.app} (S3 GET ${lockKey})`);
     // S3 gives no compare-and-swap: this lock is advisory only (see README). Re-reading the
@@ -611,34 +626,35 @@ export async function publishApp(opts) {
       const lock = await readLock();
       if (lock?.token !== lockToken)
         fail(`concurrent publication detected ${stage} for ${site.app} (S3 GET ${lockKey}): the lock is no longer ours, live/ may mix two versions; republish one digest at a time`);
-      if (!(new Date(lock.expiresAt) > now())) fail(`publication lock expired ${stage} for ${site.app} (S3 GET ${lockKey})`);
+      if (!(lockExpiry(lock) > now())) fail(`publication lock expired ${stage} for ${site.app} (S3 GET ${lockKey})`);
       needsLockCheck = false;
     };
     await assertStillLocked('before writing live files');
     await readPointer();
     const acl = site.writeAccess === 'public-read' ? site.writeAccess : undefined;
-    const beforeLiveWrite = async () => {
-      if (needsLockCheck) await assertStillLocked('after a retry, before writing live/ or release.txt');
+    const beforePublishWrite = async () => {
+      if (needsLockCheck) await assertStillLocked('after a retry, before writing release objects, live/ or release.txt');
     };
-    const putReleaseObject = async (path, bytes, contentType, beforeAttempt) => {
-      await s3.put(`${folder}/${path}`, bytes, { contentType, cacheControl: 'no-store', acl }, beforeAttempt);
+    const putReleaseObject = async (path, bytes, contentType) => {
+      await s3.put(`${folder}/${path}`, bytes, { contentType, cacheControl: 'no-store', acl }, beforePublishWrite);
     };
     const base = `releases/${digest}/`;
     await putReleaseObject(base + archiveName, archive, 'application/gzip');
     await putReleaseObject(base + receipt.manifest, manifestBytes, 'application/json');
     await putReleaseObject(base + 'bundle.json', Buffer.from(JSON.stringify(bundle)), 'application/json');
-    await s3.put(`${folder}/${base}manifest.bundle.json`, Buffer.from(JSON.stringify(manifestBundle)), { contentType: 'application/json', cacheControl: 'no-store' });
+    await s3.put(`${folder}/${base}manifest.bundle.json`, Buffer.from(JSON.stringify(manifestBundle)),
+      { contentType: 'application/json', cacheControl: 'no-store' }, beforePublishWrite);
     for (const f of [...files].sort((x, y) => classify(x.path) - classify(y.path) || x.path.localeCompare(y.path))) {
       if (skipped.has(f.path)) continue;
       await s3.put(`${folder}/live/${f.path}`, f.bytes,
-        { contentType: f.contentType, cacheControl: cacheControlFor(f.path), acl }, beforeLiveWrite);
+        { contentType: f.contentType, cacheControl: cacheControlFor(f.path), acl }, beforePublishWrite);
     }
     const [top, second = ''] = (await readPointer()).split('\n');
     const former = manifest.alone ? '' : top === digest ? second : top;
     await assertStillLocked('before switching release.txt');
     await putReleaseObject('release.txt', Buffer.from(`${digest}\n${former && `${former}\n`}`),
-      'text/plain; charset=utf-8', beforeLiveWrite);
-    await opts.waitForActivation?.();
+      'text/plain; charset=utf-8');
+    await opts.waitForActivation?.({ hadReleasePointer: /^[a-f0-9]{64}$/.test(top) });
     const publicBase = (opts.publicBaseUrl ?? `https://${site.host}`).replace(/\/+$/, '');
     const receiptPath = `${folder}/${base}receipt.json`;
     const storeReceipt = () => s3.put(receiptPath, Buffer.from(JSON.stringify(receipt)),
@@ -663,7 +679,7 @@ export async function publishApp(opts) {
     // CI's activation and browser-facing checks supplement every built-in hash.
     if (opts.readBack) {
       await retryRequest('CI read-back GET', '/', opts.readBack, {
-        wait, timeoutMs: 90_000,
+        wait, timeoutMs: 90_000, retryExhausted: true,
         beforeAttempt: (attempt) => attempt > 0 ? assertStillLocked('before retrying CI read-back') : undefined,
       });
       await assertStillLocked('after CI read-back');

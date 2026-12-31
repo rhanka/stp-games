@@ -530,8 +530,161 @@ async function publisherFixture(t) {
     env: {}, cosignBin, fetchFn, s3, keepLockOnFailure: true,
     now: () => new Date('2026-12-28T00:00:00Z') };
   return { publish: (overrides) => publisher.publishApp({ ...options, ...overrides }),
-    site, digest, bundle, pointer, lock, storage, writes, s3, index, fetchFn, publicReads };
+    site, digest, bundle, pointer, lock, storage, writes, s3, index, fetchFn, publicReads,
+    archiveName, manifestName, version };
 }
+
+test('release object replays check lock ownership and expiry after waiting', async (t) => {
+  const { publish, site, digest, pointer, lock, storage, s3, writes, archiveName, manifestName } = await publisherFixture(t);
+  const prefix = `${site.folder}/releases/${digest}/`;
+  for (const name of [archiveName, manifestName, 'bundle.json', 'manifest.bundle.json']) {
+    for (const expired of [false, true]) {
+      storage.clear();
+      writes.length = 0;
+      let time = Date.parse('2026-12-28T00:00:00Z');
+      let attempts = 0;
+      await assert.rejects(publish({
+        now: () => new Date(time),
+        s3: { ...s3, put: async (key, bytes) => {
+          if (key === prefix + name && ++attempts === 1) throw new TypeError('fetch failed');
+          await s3.put(key, bytes);
+        } },
+        wait: async (ms) => {
+          assert.equal(ms, 500);
+          if (expired) time += 600_000;
+          else storage.set(lock, Buffer.from('{"token":"competitor"}'));
+        },
+      }), expired ? /publication lock expired after a retry/ : /concurrent publication detected after a retry/);
+      assert.equal(attempts, 1, name);
+      assert.equal(storage.has(prefix + name), false, name);
+      assert.equal(storage.has(pointer), false);
+      assert.ok(writes.every((key) => key === lock || key.startsWith(prefix)));
+    }
+  }
+});
+
+test('a lock token with an unusable expiry blocks publication and identifies the record', async (t) => {
+  const { publish, lock, storage, writes } = await publisherFixture(t);
+  for (const expiresAt of [undefined, 'unreadable', null, 0, ['2020-01-01']]) {
+    const record = Buffer.from(JSON.stringify({ token: 'holder', expiresAt }));
+    storage.set(lock, record);
+    await assert.rejects(publish(), (error) => {
+      assert.match(error.message, /another publication holds the lock.*inspect expiresAt.*confirm the holder/);
+      assert.ok(error.message.includes(lock));
+      return true;
+    });
+    assert.deepEqual(writes, []);
+    assert.equal(storage.get(lock), record);
+  }
+});
+
+test('CI retries verifyLive after exhausted transient reads but stops at mismatches and refusals', async (t) => {
+  const { publish, site, digest, storage, pointer, index, version } = await publisherFixture(t);
+  const manifest = { version, files: [fileEntry('index.html', index)] };
+  const receipt = `${site.folder}/releases/${digest}/receipt.json`;
+  for (const outcome of ['recovered', 'outage', 'different bytes', 'HTTP 403']) {
+    storage.clear();
+    const outerWaits = [], fileWaits = [];
+    let callbacks = 0, reads = 0;
+    const result = publish({
+      wait: async (ms) => outerWaits.push(ms),
+      readBack: (signal) => {
+        callbacks++;
+        return publication.verifyLive(productionUrl, manifest, {
+          signal,
+          wait: async (ms) => fileWaits.push(ms),
+          read: async (_base, path) => {
+            assert.equal(path, '');
+            assert.equal(storage.get(pointer).toString(), `${digest}\n`);
+            reads++;
+            if (outcome === 'different bytes') return Buffer.from('wrong');
+            if (outcome === 'HTTP 403') throw new releases.PublicHttpError('/', 403);
+            if (outcome === 'outage' || reads <= 3) throw new TypeError('fetch failed');
+            return Buffer.from(index);
+          },
+        });
+      },
+    });
+    if (outcome === 'recovered') {
+      assert.equal((await result).ok, true);
+      assert.equal(JSON.parse(storage.get(receipt)).ok, true);
+      assert.equal(callbacks, 2);
+      assert.equal(reads, 4);
+      assert.deepEqual(outerWaits, [500]);
+      assert.deepEqual(fileWaits, [500, 1500]);
+    } else {
+      const outage = outcome === 'outage';
+      await assert.rejects(result, { message: `public GET index.html: ${outage ? 'network request failed' : outcome}` });
+      assert.equal(storage.has(receipt), false);
+      assert.equal(callbacks, outage ? 3 : 1);
+      assert.equal(reads, outage ? 9 : 1);
+      assert.deepEqual(outerWaits, outage ? [500, 1500] : []);
+      assert.deepEqual(fileWaits, outage ? [500, 1500, 500, 1500, 500, 1500] : []);
+    }
+  }
+
+  storage.clear();
+  let reads = 0;
+  await assert.rejects(publish({
+    wait: () => assert.fail('CI must not retry a mismatch alongside a transient failure'),
+    readBack: (signal) => publication.verifyLive(productionUrl, {
+      ...manifest, files: [...manifest.files, fileEntry('health.txt', 'healthy')],
+    }, {
+      signal, wait: async () => {},
+      read: async (_base, path) => {
+        if (path === '') {
+          reads++;
+          throw new TypeError('fetch failed');
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+        return Buffer.from('wrong');
+      },
+    }),
+  }), { message: 'public GET health.txt: different bytes' });
+  assert.equal(reads, 3);
+  assert.equal(storage.has(receipt), false);
+});
+
+test('activation polls a missing status after switching an existing pointer within the same deadline', async (t) => {
+  const { publish, digest, pointer, storage } = await publisherFixture(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), ms);
+    return stop.signal;
+  });
+  const former = 'b'.repeat(64);
+  for (const outcome of ['first publication', 'recovered', 'missing']) {
+    storage.clear();
+    const first = outcome === 'first publication';
+    if (!first) storage.set(pointer, Buffer.from(`${former}\n`));
+    let reads = 0;
+    const waits = [];
+    const result = publish({
+      waitForActivation: ({ hadReleasePointer }) => {
+        assert.equal(hadReleasePointer, !first);
+        assert.equal(storage.get(pointer).toString(), `${digest}\n${first ? '' : former + '\n'}`);
+        return publication.waitForActivation(productionUrl, digest, first ? undefined : former, {
+          hadReleasePointer,
+          read: async () => {
+            if (++reads === 3 && outcome === 'recovered') return Buffer.from(JSON.stringify({ digest }));
+            throw new releases.PublicHttpError('/.release.json', 404);
+          },
+          wait: async (ms, _value, { signal }) => {
+            waits.push(ms);
+            t.mock.timers.tick(ms);
+            signal.throwIfAborted();
+          },
+        });
+      },
+    });
+    if (first) await assert.rejects(result, /activation GET \/\.release\.json: HTTP 404/);
+    else if (outcome === 'missing') await assert.rejects(result, /release did not switch within 180 seconds/);
+    else assert.equal((await result).ok, true);
+    assert.equal(reads, first ? 1 : outcome === 'missing' ? 90 : 3);
+    assert.deepEqual(waits, Array(first ? 0 : outcome === 'missing' ? 90 : 2).fill(2000));
+  }
+});
 
 test('the served digest cannot authorize an expired return', async (t) => {
   const { publish, site, digest, bundle, pointer, storage, writes } = await publisherFixture(t);

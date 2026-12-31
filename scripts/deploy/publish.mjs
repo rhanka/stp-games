@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { setTimeout as waitFor } from 'node:timers/promises';
 import { buildCommit, checkPublicationSite, productionUrl, registeredSite } from './decision.mjs';
 import { currentRepository } from './publisher/scripts/repository.mjs';
-import { RequestFailure, retryRequest } from './publisher/scripts/publish.mjs';
+import { ExhaustedRequestFailure, RequestFailure, retryRequest } from './publisher/scripts/publish.mjs';
 import { cosignBin, github, loadPublisher, loadPublisherSites, manifestFor, PublicHttpError, publicFile, readJson, sha256 } from './releases.mjs';
 
 const settings = ['SPA_S3_ENDPOINT', 'SPA_S3_REGION', 'SPA_S3_BUCKET', 'SPA_S3_ACCESS_KEY_ID', 'SPA_S3_SECRET_ACCESS_KEY'];
@@ -10,22 +10,30 @@ const digestPattern = /^[a-f0-9]{64}$/;
 const matches = (file, bytes) => bytes.length === file.size && sha256(bytes) === file.sha256;
 const publicPath = (path) => path === 'index.html' ? '' : path;
 
-async function readInParallel(files, read, signal) {
+async function readInParallel(files, read, signal, shouldContinue = () => true) {
   let next = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
-    while (!signal.aborted && next < files.length) await read(files[next++]);
+    while (!signal.aborted && next < files.length && shouldContinue()) await read(files[next++]);
   }));
 }
 
 export async function verifyLive(base, manifest, { read = publicFile, wait = waitFor, signal } = {}) {
   const stop = new AbortController();
   const active = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+  let exhausted;
   try {
     await readInParallel(manifest.files, async (file) => {
-      const bytes = await retryRequest('public GET', file.path,
-        (attemptSignal) => read(base, publicPath(file.path), attemptSignal), { wait, signal: active });
-      if (!matches(file, bytes)) throw new RequestFailure('public GET', file.path, 'different bytes');
-    }, active);
+      try {
+        const bytes = await retryRequest('public GET', file.path,
+          (attemptSignal) => read(base, publicPath(file.path), attemptSignal), { wait, signal: active });
+        if (!matches(file, bytes)) throw new RequestFailure('public GET', file.path, 'different bytes');
+      } catch (error) {
+        if (!(error instanceof ExhaustedRequestFailure)) throw error;
+        // A mismatch or refusal from another in-flight read must still stop verification.
+        exhausted ??= error;
+      }
+    }, active, () => !exhausted);
+    if (exhausted) throw exhausted;
     active.throwIfAborted();
     console.log(`${manifest.files.length}/${manifest.files.length} files agree with v${manifest.version} at ${base}`);
   } finally {
@@ -34,16 +42,20 @@ export async function verifyLive(base, manifest, { read = publicFile, wait = wai
 }
 
 // The server polls release.txt. Wait for its status to announce the release before hashing files.
-export async function waitForActivation(base, digest, former, { read = publicFile, wait = waitFor } = {}) {
+export async function waitForActivation(base, digest, former, { read = publicFile, wait = waitFor, hadReleasePointer = false } = {}) {
   const signal = AbortSignal.timeout(180_000);
   for (;;) {
-    const bytes = await retryRequest('activation GET', '/.release.json',
-      (attemptSignal) => read(base, '.release.json', attemptSignal), { wait, signal });
-    let current;
-    try { current = JSON.parse(bytes)?.digest; } catch { throw new Error('activation GET /.release.json: invalid JSON'); }
-    if (current === digest) return;
-    if (!digestPattern.test(current) || (former && current !== former))
-      throw new Error('activation GET /.release.json: unexpected release digest');
+    try {
+      const bytes = await retryRequest('activation GET', '/.release.json',
+        (attemptSignal) => read(base, '.release.json', attemptSignal), { wait, signal });
+      let current;
+      try { current = JSON.parse(bytes)?.digest; } catch { throw new Error('activation GET /.release.json: invalid JSON'); }
+      if (current === digest) return;
+      if (!digestPattern.test(current) || (former && current !== former))
+        throw new Error('activation GET /.release.json: unexpected release digest');
+    } catch (error) {
+      if (!hadReleasePointer || error.status !== 404) throw error;
+    }
     try { await wait(2_000, undefined, { signal }); } catch {
       throw new Error('activation GET /.release.json: release did not switch within 180 seconds');
     }
@@ -241,8 +253,8 @@ async function publish(environment, output, dryRun = false) {
       // The checked home page can veto a publication. The pointer determines release order.
       servedDigest: environment === 'games-production' ? previous.digest : undefined,
       beforeWrite: verifyBeforeWrite,
-      waitForActivation: () => waitForActivation(url, candidate.digest,
-        environment === 'games-production' ? previous.digest : undefined),
+      waitForActivation: ({ hadReleasePointer }) => waitForActivation(url, candidate.digest,
+        environment === 'games-production' ? previous.digest : undefined, { hadReleasePointer }),
       // The publisher has already hashed its public reads. Also check the root URL used by browsers.
       readBack: (signal) => verifyLive(url, targetManifest, { signal }),
     });
