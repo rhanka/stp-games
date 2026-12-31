@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ageLook } from '../ageLook';
 import { dark } from '../colorMode';
 import { painted, useCutPicture } from '../theme/painted';
-import { isSolid, loadPainter, loadShelf, loadSolidPainter, loadSparePictures, pictures } from './pictures';
+import { isSolid, loadPainter, loadShelf, loadSparePictures, pictures } from './pictures';
 import { contextRestored, schedule } from './queue';
 
 const show = (element: Element) => element.classList.add('cover-drawn');
@@ -51,7 +51,7 @@ function Drawing({ id, print, alone = false }: { id: string; print: boolean; alo
       if (isSolid(picture)) {
         const width = Math.round(element.clientWidth * Math.min(window.devicePixelRatio || 1, 2));
         if (width === 0) return;
-        void loadSolidPainter().then(({ paintSolid }) => {
+        void loadPainter().then(({ paintSolid }) => {
           if (gone || current) return;
           cancel(); // the box can have been asked for again during the load
           cancel = schedule(() => {

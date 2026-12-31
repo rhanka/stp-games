@@ -40,29 +40,30 @@ function sharedRenderer(view: { width: number; height: number }): GLRenderer | n
   return shared;
 }
 
+/** Draws all the view of a picture on `source`, at this size in pixels. Returns false when it could not. */
+function draw(picture: Picture, width: number, height: number, evening: boolean): boolean {
+  const renderer = sharedRenderer(picture.view);
+  if (!renderer) return false;
+  refreshLight(renderer);
+  renderer.setView(picture.view);
+  renderer.resize(width, height, 1);
+  return renderer.frame((r) => drawPicture(r, picture, evening));
+}
+
 /** Draws all the view of a picture, `width` pixels wide, on a canvas that the next picture takes back. Null when it could not. */
 export function drawPrint(picture: Picture, width: number): HTMLCanvasElement | null {
   const { view } = picture;
-  const renderer = sharedRenderer(view);
-  if (!renderer) return null;
-  refreshLight(renderer);
-  renderer.setView(view);
-  renderer.resize(width, (view.height * width) / view.width, 1);
-  return renderer.frame((r) => drawPicture(r, picture, true)) ? source : null;
+  return draw(picture, width, (view.height * width) / view.width, true) ? source : null;
 }
 
 /** Draws a picture at the size of `target`, in the colours of the day or of the evening. Returns false when it could not. */
 export function paint(picture: Picture, target: HTMLCanvasElement, evening = dark.peek()): boolean {
   const { view, area } = picture;
   const size = Math.round(target.clientWidth * Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
-  const renderer = size > 0 ? sharedRenderer(view) : null;
-  if (!renderer) return false;
+  if (size <= 0) return false;
   try {
     const scale = size / area.size;
-    refreshLight(renderer);
-    renderer.setView(view);
-    renderer.resize(view.width * scale, view.height * scale, 1);
-    if (!renderer.frame((r) => drawPicture(r, picture, evening))) return false;
+    if (!draw(picture, view.width * scale, view.height * scale, evening)) return false;
     // The copy happens before the browser clears the WebGL canvas, which it does between two frames.
     target.width = target.height = size;
     target.getContext('2d')!.drawImage(source, area.x * scale, area.y * scale, size, size, 0, 0, size, size);
