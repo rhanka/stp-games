@@ -71,6 +71,8 @@ export interface Ride {
   mogulsAbsorbed: number;
   mogulsBucked: number;
   mogulCool: number;
+  mogulLineTicks: number;
+  mogulFieldTicks: number;
   // Scoring & combo
   trickScore: number;
   comboMult: number;
@@ -114,7 +116,7 @@ export function start(craft: Craft, course: Course = COMBE_COURSE): Ride {
     spinAngle: 0, spinVel: 0, flipAngle: 0, flipVel: 0,
     grab: null, grabHold: 0, bestGrab: null, bestGrabHold: 0, switchStance: false,
     railId: null, railKind: null, railDist: 0, railBalance: 0, railKinked: false, railCooldown: 0,
-    mogulsAbsorbed: 0, mogulsBucked: 0, mogulCool: 0,
+    mogulsAbsorbed: 0, mogulsBucked: 0, mogulCool: 0, mogulLineTicks: 0, mogulFieldTicks: 0,
     trickScore: 0, comboMult: 1, comboTimer: 0, comboKeys: [], usedTricks: {}, lastTrick: null, trickAge: 99,
     fall: 0, landing: 0, tick: 0, falls: 0, offLineTicks: 0, finished: false, event: 'none',
   };
@@ -289,9 +291,10 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>, course: C
     if (!r.air) {
       const speed = Math.max(5, r.speed);
       const edge = Math.sin(r.edge);
-      const sidecut = speed * Math.abs(edge) / gear.radius;
-      const grip = G * snowGrip.grip * (0.43 + 0.57 * Math.abs(edge)) / Math.sqrt(1 + descent ** 2 + crossGrade ** 2);
-      const maxTurn = Math.min(grip / speed, sidecut + 0.38);
+      const mogulBonus = course.moguls ? (r.craft === 'skis' ? 1.24 : 1.08) : 1;
+      const sidecut = speed * Math.abs(edge) / (gear.radius / mogulBonus);
+      const grip = G * snowGrip.grip * mogulBonus * (0.43 + 0.57 * Math.abs(edge)) / Math.sqrt(1 + descent ** 2 + crossGrade ** 2);
+      const maxTurn = Math.min(grip / speed, sidecut + 0.38 * mogulBonus);
       r.direction += clamp(beta * 10, -maxTurn, maxTurn) * DT;
       r.skid = Math.abs(r.heading - r.direction);
       if (Math.abs(r.x - course.centre(r.s)) > course.halfWidth * 0.72) r.offLineTicks++;
@@ -303,7 +306,10 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>, course: C
     const sink = snowGrip.sink * clamp(1 - (r.speed - 16) / 18, 0.35, 1);
     const aero = gear.airDrag * (1 - 0.54 * r.crouch);
     const drag = (aero + (r.air ? 0 : sink)) * r.speed ** 2;
-    const brake = r.air ? 0 : (G * (slope + snowGrip.roll) / metric + snowGrip.skid * r.speed * Math.sin(r.skid));
+    const mogulDrag = !r.air && course.moguls && r.s >= course.moguls.sStart && r.s <= course.moguls.sEnd
+      ? 0.0085 * r.speed ** 2
+      : 0;
+    const brake = r.air ? 0 : (G * (slope + snowGrip.roll) / metric + snowGrip.skid * r.speed * Math.sin(r.skid) + mogulDrag);
     r.speed = clamp(r.speed - (drag + brake) * DT, 4, TOP);
 
     // Post-lip coyote tolerance: releasing the thumb just after riding over a lip still adds the pop impulse.
@@ -481,6 +487,37 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>, course: C
           }
           r.speed = airSpeed(horizontal, r.vy);
           r.event = 'jump';
+        } else if (course.moguls && r.s >= course.moguls.sStart && r.s <= course.moguls.sEnd) {
+          // Mogul field: press to absorb each crest, release in the trough to extend into short turns.
+          const sample = course.moguls.sample(r.x, r.s);
+          if (sample.crest > 0.05 || sample.trough > 0.05) {
+            r.mogulFieldTicks++;
+            if (Math.abs(sample.lineOffset) < 0.95) r.mogulLineTicks++;
+          }
+          if (sample.crest > 0.34 && r.mogulCool === 0 && r.speed > 7) {
+            r.mogulCool = 0.24;
+            if (r.crouch >= 0.30 || crouch) {
+              // Absorbed cleanly: stays planted, keeps line, builds mogul rhythm.
+              r.mogulsAbsorbed++;
+            } else {
+              // Not absorbed: bucked off the mogul crest and thrown laterally off line!
+              r.mogulsBucked++;
+              const sideKick = (Math.sin(r.s * 1.7 + r.x * 0.9) >= 0 ? 1 : -1) * clamp(0.26 + (r.speed - 10) * 0.02, 0.24, 0.48);
+              r.direction = clamp(r.direction + sideKick, -0.95, 0.95);
+              r.heading = clamp(r.heading + sideKick * 0.85, -0.95, 0.95);
+              r.speed = Math.max(6, r.speed * 0.86);
+              r.air = true;
+              r.airTime = 0;
+              r.flipAllowed = false;
+              r.vy = horizontal * slope + clamp(1.35 + (r.speed - 10) * 0.14, 1.35, 2.75);
+              r.speed = airSpeed(horizontal, r.vy);
+              r.event = 'jump';
+            }
+          } else if (pop && sample.trough > 0.35 && !ahead) {
+            // Releasing in the trough extends the legs cleanly into the next turn without accidental flat-snow pop.
+            r.speed = Math.min(TOP, r.speed + 0.45);
+            r.release = 0;
+          }
         } else if (r.release > 0 && !ahead) {
           r.air = true;
           r.airTime = 0;

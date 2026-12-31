@@ -237,6 +237,7 @@ const { alpine } = texts;
 const teenChoices = [
   { value: 'combe', label: alpine.mountain },
   { value: 'park', label: alpine.park },
+  { value: 'bosses', label: alpine.bosses },
 ];
 const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe', choices: teenChoices };
 const alpineMeta: Partial<GameMeta> = {
@@ -265,7 +266,7 @@ const module: GameModule = {
     return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };
   },
   create(ctx) {
-    if (ctx.options.mode === 'combe' || ctx.options.mode === 'park') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
+    if (ctx.options.mode === 'combe' || ctx.options.mode === 'park' || ctx.options.mode === 'bosses') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
     return createClassic(ctx);
   },
   scene: FluidRenderer,

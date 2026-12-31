@@ -7,6 +7,7 @@ export const fr = {
   alpine: {
     mountain: 'La grande combe',
     park: 'Le snowpark',
+    bosses: 'Les bosses',
     gear: 'Équipement',
     skis: 'Skis',
     board: 'Snowboard',
@@ -57,6 +58,7 @@ export const en: Texts = {
   alpine: {
     mountain: 'The alpine bowl',
     park: 'The snowpark',
+    bosses: 'Moguls',
     gear: 'Equipment',
     skis: 'Skis',
     board: 'Snowboard',
