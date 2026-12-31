@@ -69,6 +69,9 @@ const block = (s: Solid, p: Paint, a: Vec3, b: Vec3) =>
 
 /** A stroke with explicit stops, including the settling pose. */
 function stroke(time: number, ...keys: readonly (readonly [number, number])[]): number {
+  return strokeAt(time, keys);
+}
+function strokeAt(time: number, keys: readonly (readonly [number, number])[]): number {
   for (let i = 1; i < keys.length; i++) {
     const [end, value] = keys[i];
     if (time <= end) {
@@ -80,11 +83,13 @@ function stroke(time: number, ...keys: readonly (readonly [number, number])[]): 
 }
 
 /** Ease into each new tier from the previous tier’s pose. */
-export function slideMotion(action: Action, stage: number, age: number, side: number, calm: boolean) {
-  if (!action.startsWith('slide')) return { charge: 0, steer: 0 };
+export function slideMotion(action: Action, stage: number, age: number, side: number, calm: boolean, out = { charge: 0, steer: 0 }) {
+  if (!action.startsWith('slide')) { out.charge = out.steer = 0; return out; }
   const t = calm ? 1 : smooth(age / 0.17);
   const charge = stage ? stage - 1 + t : 0;
-  return { charge, steer: side * (stage ? 0.32 + charge * 0.20 : 0.32 * t) };
+  out.charge = charge;
+  out.steer = side * (stage ? 0.32 + charge * 0.20 : 0.32 * t);
+  return out;
 }
 
 export interface MachineLife {
@@ -101,7 +106,7 @@ export interface MachineLife {
   weightTravel?: number;
 }
 
-export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; drum?: number; life?: MachineLife };
+export type Motion = MachinePose & { stage: number; charge: number; steer: number; speed: number; calm: boolean; sway?: number; drum?: number; life?: MachineLife };
 
 function box(r: Renderer3D, x: number, y: number, z: number, w: number, h: number, d: number, c: Color) {
   r.box(x, y, z, w, h, d, c, 0);
@@ -284,25 +289,37 @@ const kettleMesh = (() => {
 })();
 
 const grill = { y: 0.79, z: 1.06, depth: 1.17 };
-export function grillPose(p: Motion) {
+const lidLift = [[0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]] as const;
+const lidBoost = [[0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]] as const;
+const lidLand = [[0, 0.47], [0.13, 0], [0.24, 0.28], [0.42, 0]] as const;
+const lidHit = [[0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0]] as const;
+const lidClap = [[0, 0], [0.07, 0.46], [0.18, -0.22], [0.27, 0.12], [0.36, 0]] as const;
+const foodLand = [[0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0]] as const;
+export const grillState = () => ({ lid: 0, lift: 0, food: 0, roll: 0, away: false });
+export function grillPose(p: Motion, out = grillState()) {
   const { action, age, clock, charge, speed, calm, life } = p;
-  const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
+  const lift = action === 'hit' ? strokeAt(age, lidLift) : 0;
   const chatter = calm ? 0 : 0.14 * Math.sin(clock * 42) * Math.sin(Math.PI * smooth(age / 0.82));
-  const open = action === 'boost' ? stroke(age, [0, 0], [0.12, 1.22], [0.25, 0.53], [0.47, 0.62], [0.60, 0.14], [0.68, 0.27], [0.82, 0]) + chatter
-    : action === 'landing' ? stroke(age, [0, 0.47], [0.13, 0], [0.24, 0.28], [0.42, 0])
+  const open = action === 'boost' ? strokeAt(age, lidBoost) + chatter
+    : action === 'landing' ? strokeAt(age, lidLand)
     : action === 'jump' ? 0.47 * smooth(age / 0.22)
-    : action === 'hit' ? stroke(age, [0, 0], [0.19, 2.0], [0.44, -0.18], [0.60, 0.14], [0.8, 0])
+    : action === 'hit' ? strokeAt(age, lidHit)
     : action === 'podium' ? 1.41 * smooth(age / 0.47)
     : action.startsWith('slide') ? charge * (0.13 + (calm ? 0 : 0.047 * Math.sin(clock * 33))) : action === 'rest' && !calm ? 0.08 * Math.max(0, Math.sin(TAU * clock / 1.1)) ** 6 : 0.055 * speed;
   const impact = life?.impact ?? Infinity;
-  const clap = action === 'landing' || action === 'hit' ? 0 : stroke(calm && impact < 0.36 ? 0.08 : impact, [0, 0], [0.07, 0.46], [0.18, -0.22], [0.27, 0.12], [0.36, 0]);
+  const clap = action === 'landing' || action === 'hit' ? 0 : strokeAt(calm && impact < 0.36 ? 0.08 : impact, lidClap);
   const refill = life?.refill ?? 0;
   const food = action === 'jump' ? 0.35 * smooth(age / 0.24)
-    : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
+    : action === 'landing' ? strokeAt(age, foodLand)
     : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
   const roll = action.startsWith('slide') ? p.steer * (calm ? 1 : 1 + 0.32 * Math.sin(clock * 18)) : 0;
   const brakeClap = machineDrawing.effects?.grillClap(refill, calm) ?? 0;
-  return { lid: Math.max(-0.20, (open + clap) * 0.78 + brakeClap + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0)), lift, food, roll, away: refill > 0 };
+  out.lid = Math.max(-0.20, (open + clap) * 0.78 + brakeClap + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0));
+  out.lift = lift;
+  out.food = food;
+  out.roll = roll;
+  out.away = refill > 0;
+  return out;
 }
 
 const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
@@ -613,10 +630,19 @@ const CALM_AGE: Record<MachineId, Partial<Record<Action, number>>> = {
 /** What every drawing of a machine shares: its own wheels, its baked body and driver, and its motion part.
  * `body` leans the body alone, after the wheels — the race's springs; zero in the workshop.
  * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
+const calmMotion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
+
 function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void, mesh?: KartMesh): void {
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh): void {
   // Hold a clear pose for each action. The wheels still respond to steering.
-  if (m.calm) m = { ...m, age: CALM_AGE[id][m.action] ?? 0, clock: 0 };
+  if (m.calm) {
+    Object.assign(calmMotion, m);
+    calmMotion.age = CALM_AGE[id][m.action] ?? 0;
+    calmMotion.clock = 0;
+    calmMotion.life = m.life;
+    calmMotion.drum = m.drum;
+    m = calmMotion;
+  }
   const machine = ARCHITECTURES[id];
   const look = LOOKS[pilot];
   const rattle = machine.rattle?.(m);
@@ -655,13 +681,13 @@ function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, dr
     if (!machineDrawing.effects?.drawFallback(id, r, m, body, trim, pilot, light)) PARTS[id](r, m, body, trim, pilot, light);
   }
   if (id === 'lame') machineDrawing.effects?.washerWindow(r, m, !imported);
-  inside?.(r);
+  inside?.(r, !!imported);
   r.pop();
 }
 
 /** A machine in the race: its wheels turned by the race, its body and driver baked, its motion part driven by the race's state. */
 export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D) => void, mesh?: KartMesh): void {
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh): void {
   machineCore(r, id, pilot, m, drive, light, body, inside, mesh);
 }
 

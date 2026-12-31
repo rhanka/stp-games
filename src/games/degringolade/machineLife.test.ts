@@ -3,6 +3,7 @@ import { addCircuit, trackOf } from './circuits';
 import { grillPose, machineDrawing, type Motion } from './kartMachines';
 import { armPose, barbellPose, grillRestock, machineEffects, washerPose } from './machineEffects';
 import plage from './parts/plage';
+import { stepPodium } from './podium';
 import { createRace } from './rules';
 import { createShow, stepShow, tellShow } from './show';
 import type { KartId } from './state';
@@ -287,4 +288,24 @@ describe('Haltère', () => {
     step(90);
     expect(barbellPose(motion()).lift).toBe(0);
   });
+});
+
+it('keeps the sausages on Flambée under reduced motion', () => {
+  const { mine, show, pose, step, motion } = machine();
+  show.calm = true;
+  mine.vs = 24;
+  step(10);
+  mine.vs = 20;
+  step();
+  expect(pose.hardBrake).toBe(true);
+  expect(grillPose(motion()).away).toBe(false);
+  expect(active(pose).some(p => p.kind === 'food')).toBe(false);
+});
+
+it('lets the laundry fall out of its spin pose as the podium starts', () => {
+  const { race, show, pose, motion } = machine('lame');
+  pose.life.drumRate = 27;
+  expect(washerPose(motion()).cling).toBe(1);
+  stepPodium(show, race, trackOf('plage'), 0, dt);
+  expect(washerPose(motion()).cling).toBe(0);
 });

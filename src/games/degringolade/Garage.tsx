@@ -8,8 +8,8 @@ import { readTheme } from '../../gl/theme';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import { showcaseFrames } from '../../shell/showcaseFrames';
-import { drawWorkshopKart, MACHINES } from './kartMachines';
-import { KARTS, type KartId } from './state';
+import { drawWorkshopKart } from './kartMachines';
+import { KARTS, type KartId, type PilotId } from './state';
 import { texts } from './texts';
 import './garage.css';
 
@@ -32,11 +32,12 @@ function Profile({ id }: { id: KartId }) {
   </svg>;
 }
 
-export function Garage({ option, value, onChange, tick }: { option: GameOption; value: string; onChange(value: string): void; tick: ComponentChildren }) {
+export function Garage({ option, options, value, onChange, tick }: { option: GameOption; options: Readonly<Record<string, string>>; value: string; onChange(value: string): void; tick: ComponentChildren }) {
   const id = value as KartId;
   const canvas = useRef<HTMLCanvasElement>(null);
   const turn = useRef(rearQuarter);
-  const selected = useRef(id);
+  const pilot = options.pilote as PilotId;
+  const selected = useRef({ id, pilot });
   const draw = useRef(() => {});
   const [flat, setFlat] = useState(false);
   const [motionPreference] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)'));
@@ -45,10 +46,10 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
   const label = texts.karts[id];
 
   useLayoutEffect(() => {
-    selected.current = id;
+    selected.current = { id, pilot };
     turn.current = rearQuarter;
     draw.current();
-  }, [id]);
+  }, [id, pilot]);
 
   useLayoutEffect(() => {
     if (flat) return;
@@ -57,7 +58,6 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
     let camera: CameraRig;
     let last = 0;
     let first = true;
-    let prepared = '';
     const color = window.matchMedia('(prefers-color-scheme: dark)');
     let theme: ReturnType<typeof readTheme>;
     const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, () => {
@@ -74,17 +74,14 @@ export function Garage({ option, value, onChange, tick }: { option: GameOption; 
       renderer.theme = theme;
       renderer.reducedMotion = reduced;
       renderer.frame(() => {}, r => {
-        const kart = selected.current;
+        const { id: kart, pilot } = selected.current;
         r.begin(camera, { whole: true, background: theme.surface });
         r.push();
         r.rotateY(turn.current);
         r.shadow(0, 0, 0, 2.7, 3.5);
         const models = first ? undefined : KART_MODELS.peek();
-        if (models && prepared !== kart + r.level) {
-          prepared = kart + r.level;
-          models.prepare(kart, r);
-        }
-        if (!models?.garage(r, kart)) drawWorkshopKart(r, kart, MACHINES[kart].pilot, { action: 'rest', age: 0, clock: 0 }, true, false);
+        models?.prepare(kart, r, pilot);
+        if (!models?.garage(r, kart, pilot)) drawWorkshopKart(r, kart, pilot, { action: 'rest', age: 0, clock: 0 }, true, false);
         r.pop();
       });
       if (first) { first = false; return true; }

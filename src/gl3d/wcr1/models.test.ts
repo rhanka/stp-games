@@ -55,3 +55,28 @@ it('shares a pending download and reports availability only after decoding', asy
     vi.unstubAllGlobals();
   }
 });
+
+it('retries both tiers when their shared atlas failed', async () => {
+  let offline = true;
+  const fetch = vi.fn(async (url: string) => url.endsWith('.webp')
+    ? new Response('', { status: offline ? 503 : 200 })
+    : new Response(new Uint8Array(gzipSync(fixture()))));
+  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 32, height: 32 }));
+  try {
+    const tiers = modelTiers(tier => ({ mesh: `./retry-${tier}.car`, atlas: './retry.webp' }));
+    tiers.want(0);
+    tiers.want(1);
+    await vi.waitFor(() => expect(tiers.pending(0) || tiers.pending(1)).toBe(false));
+    expect(tiers.best(1)).toBeUndefined();
+    offline = false;
+    tiers.want(0);
+    tiers.want(1);
+    await vi.waitFor(() => expect(tiers.best(1, true)).toHaveLength(6));
+    expect(tiers.best(0, true)?.[0].model.atlas).toBe(tiers.best(1, true)?.[0].model.atlas);
+    expect(tiers.best(1, true)).toHaveLength(6);
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('.webp'))).toHaveLength(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

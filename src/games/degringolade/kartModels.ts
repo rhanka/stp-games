@@ -2,50 +2,92 @@ import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart } from '../../gl3d/wcr1/models';
-import { ARCHITECTURES, grillPose, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import { ARCHITECTURES, grillPose, grillState, type Motion, type WheelDrive } from './kartMachines';
 import { armPose, armState, barbellPose, barbellState, grillRestock, washerPose, washerState } from './machineEffects';
 import { clamp } from './maths';
+import { LOOKS } from './karts3d';
+import { atlasPage, ownerOf, riderOf, seatRider } from './kartSeats';
 import type { KartId, PilotId } from './state';
 
-const directory = './kart-models/v1/';
+const directory = './kart-models/v2/';
 const names: Record<KartId, string> = { comete: 'flambee', lame: 'essorage', frelon: 'bras-en-l-air', bulldog: 'haltere' };
+const machines = Object.values(names);
+const riders = Object.keys(atlasPage);
 type KartTier = 0 | 1;
+const retryDelay = 1_500;
 const notified = new Set<() => void>();
-const models = new Map<KartId, ReturnType<typeof modelTiers>>();
-let catalogue: Promise<readonly string[]> | undefined;
+const notify = () => notified.forEach(change => change());
+let retry: ReturnType<typeof setTimeout> | undefined;
+function retrySoon() {
+  if (!notified.size) return;
+  if (retry !== undefined) clearTimeout(retry);
+  retry = setTimeout(() => {
+    retry = undefined;
+    notify();
+  }, retryDelay);
+}
 
-function want(id: KartId, tier: KartTier) {
-  if (globalThis.navigator?.onLine === false || !globalThis.location) return;
-  catalogue ??= fetch(directory + 'models.json', { signal: AbortSignal.timeout(10_000) })
-    .then(reply => {
+interface Asset {
+  tiers: ReturnType<typeof modelTiers>;
+  retryAt: number[];
+}
+const models = new Map<string, Asset>();
+let available: ReadonlySet<string> | undefined;
+let cataloguePending = false;
+let catalogueRetryAt = 0;
+
+function catalogueReady() {
+  if (globalThis.navigator?.onLine === false || !globalThis.location) return false;
+  if (available) return true;
+  if (cataloguePending || Date.now() < catalogueRetryAt) return false;
+  cataloguePending = true;
+  void fetch(directory + 'models.json', { signal: AbortSignal.timeout(10_000) })
+    .then(async reply => {
       if (!reply.ok) throw new Error('No kart models');
-      return reply.json() as Promise<string[]>;
+      const names: unknown = await reply.json();
+      if (!Array.isArray(names)) throw new Error('Invalid kart catalogue');
+      available = new Set(names);
     }).catch(() => {
-      catalogue = undefined;
-      return [];
+      catalogueRetryAt = Date.now() + retryDelay;
+      retrySoon();
+    }).finally(() => {
+      cataloguePending = false;
+      if (available) notify();
     });
-  const name = names[id];
-  void catalogue.then(available => {
-    if (!Array.isArray(available) || !available.includes(name)) return;
-    let model = models.get(id);
-    if (!model) {
-      model = modelTiers(tier => ({
-        mesh: directory + name + (tier === 0 ? '-low.car' : '-medium.car'),
-        atlas: directory + 'atlas/' + name + '-color.webp',
-      }), () => notified.forEach(change => change()));
-      models.set(id, model);
-    }
-    model.want(tier);
-  });
+  return false;
+}
+
+function want(name: string, tier: KartTier) {
+  if (!available?.has(name)) return;
+  let asset = models.get(name);
+  if (!asset) {
+    const retryAt = [0, 0];
+    const tiers = modelTiers(tier => ({
+      mesh: directory + name + (tier === 0 ? '-low.car' : '-medium.car'),
+      atlas: directory + 'karts-color.webp',
+    }), () => {
+      for (const tier of [0, 1] as const) {
+        if (retryAt[tier] === -1 && !tiers.pending(tier)) {
+          retryAt[tier] = tiers.best(tier, true) ? 0 : Date.now() + retryDelay;
+          if (retryAt[tier]) retrySoon();
+        }
+      }
+      notify();
+    });
+    asset = { tiers, retryAt };
+    models.set(name, asset);
+  }
+  const { tiers, retryAt } = asset;
+  if (retryAt[tier] === -1 || Date.now() < retryAt[tier] || tiers.best(tier, true)) return;
+  retryAt[tier] = -1;
+  tiers.want(tier);
+  if (tiers.best(tier, true)) retryAt[tier] = 0; // Shared cache hit.
 }
 
 const fast = (r: Renderer3D) => r.level === 'high' || r.level === 'medium';
 const prebuilt = () => {};
 
-function drawPart(r: Renderer3D, model: Model, slot: string, glass = false) {
-  r.material('satin');
-  r.still(slot, () => model, prebuilt, model, glass);
-}
+
 
 export type KartMesh = (r: Renderer3D, m: Motion, drive: WheelDrive, x: number, y: number, drop: number, lean: number, dive: number) => boolean;
 
@@ -53,28 +95,46 @@ const ARM_LENGTH = 0.866;
 const ARM_JOINTS = 5;
 const BAR_HALF = 1.073;
 
-/** Keep rest positions for shadows. The integer in within.z names the joint, and the fraction blends towards the next one. */
-function combine(id: KartId, parts: readonly ModelPart[], firstJoint = 0): Model {
+interface GeometryPart extends ModelPart {
+  joint: number;
+  page: number;
+  bend?: (x: number, y: number) => number;
+}
+
+const unormHalf = (h: number) => h ? (1 + (h & 1023) / 1024) * 2 ** ((h >> 10) - 15) : 0;
+
+/** Rest positions also serve the shadow pass. The fraction of within.z blends adjacent joints. */
+function combine(parts: readonly GeometryPart[], atlas: ImageBitmap | undefined, tint?: number): Model {
   const vertices = new Float32Array(parts.reduce((size, { model }) => size + model.vertices.length, 0));
   const indices = new Uint32Array(parts.reduce((size, { model }) => size + model.indices.length, 0));
   const packed = new Uint16Array(vertices.buffer);
+  const colors = new Uint8Array(vertices.buffer);
   let start = 0, first = 0;
-  parts.forEach(({ model, pivot }, slot) => {
+  for (const { model, pivot, joint, page, bend } of parts) {
     vertices.set(model.vertices, start * MODEL_FLOATS);
-    const sleeve = id === 'frelon' && (slot === 5 || slot === 10);
-    const shaft = id === 'bulldog' && slot === 5;
     for (let v = start * MODEL_FLOATS; v < start * MODEL_FLOATS + model.vertices.length; v += MODEL_FLOATS) {
-      const along = sleeve ? clamp(vertices[v + 1] / ARM_LENGTH, 0, 1) * (ARM_JOINTS - 1)
-        : shaft ? clamp((vertices[v] / BAR_HALF + 1) * 2, 0, 4) : 0;
+      const along = bend?.(vertices[v], vertices[v + 1]) ?? 0;
       for (let axis = 0; axis < 3; axis++) vertices[v + axis] += pivot[axis];
-      packed[v * 2 + 18] = half(firstJoint + slot + 1 + along);
-      if (!packed[v * 2 + 19]) packed[v * 2 + 19] = half(-2); // A joint without an atlas sample.
+      const uv = v * 2 + 16;
+      packed[uv + 2] = half(joint + 1 + along);
+      if (packed[uv + 3]) {
+        packed[uv] = half((unormHalf(packed[uv]) + (page % 2)) / 2);
+        packed[uv + 1] = half((unormHalf(packed[uv + 1]) + (page >> 1)) / 2);
+        if (packed[uv + 3] === half(-3)) {
+          if (tint === undefined) packed[uv + 3] = half(-1);
+          else {
+            colors[v * 4 + 20] = tint >> 16;
+            colors[v * 4 + 21] = (tint >> 8) & 255;
+            colors[v * 4 + 22] = tint & 255;
+          }
+        }
+      } else packed[uv + 3] = half(-2);
     }
     model.indices.forEach((index, i) => { indices[first + i] = index + start; });
     start += model.vertices.length / MODEL_FLOATS;
     first += model.indices.length;
-  });
-  return { vertices, indices, atlas: parts[0].model.atlas };
+  }
+  return { vertices, indices, atlas };
 }
 
 /** Row-major transform about a rest-space pivot, optionally in the moving body's frame. */
@@ -93,29 +153,41 @@ function joint(out: Float32Array, slot: number, rows: readonly number[], pivot: 
 }
 
 const origin: Vec3 = [0, 0, 0];
-const compiled = new WeakMap<readonly ModelPart[], { opaque: Model; glass?: Model }>();
-
+const tailSlot = 15;
+const rows = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const offset: [number, number, number] = [0, 0, 0];
+function matrix(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) {
+  rows[0] = a; rows[1] = b; rows[2] = c;
+  rows[3] = d; rows[4] = e; rows[5] = f;
+  rows[6] = g; rows[7] = h; rows[8] = i;
+  return rows;
+}
+function shift(x: number, y: number, z: number) {
+  offset[0] = x; offset[1] = y; offset[2] = z;
+  return offset;
+}
 const rotateX = (angle: number) => {
   const c = Math.cos(angle), s = Math.sin(angle);
-  return [1, 0, 0, 0, c, -s, 0, s, c];
+  return matrix(1, 0, 0, 0, c, -s, 0, s, c);
 };
 const rotateY = (angle: number) => {
   const c = Math.cos(angle), s = Math.sin(angle);
-  return [c, 0, s, 0, 1, 0, -s, 0, c];
+  return matrix(c, 0, s, 0, 1, 0, -s, 0, c);
 };
 const rotateZ = (angle: number, scale = 1) => {
   const c = Math.cos(angle) * scale, s = Math.sin(angle) * scale;
-  return [c, -s, 0, s, c, 0, 0, 0, 1];
+  return matrix(c, -s, 0, s, c, 0, 0, 0, 1);
 };
+const grillScratch = grillState();
 
 function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
-  const { lid, lift, food, roll } = grillPose(m);
-  joint(joints, 5, rotateX(-lid), parts[6].pivot, [0, lift, 0], true);
+  const { lid, lift, food, roll } = grillPose(m, grillScratch);
+  joint(joints, 5, rotateX(-lid), parts[6].pivot, shift(0, lift, 0), true);
   for (let i = 7; i <= 9; i++) {
     const drop = grillRestock(m.life?.refill ?? 0, i - 7, m.calm);
     const away = drop < 0;
     const c = away ? 0 : Math.cos(roll * 4), s = away ? 0 : Math.sin(roll * 4);
-    joint(joints, i - 1, [c, -s, 0, s, c, 0, 0, 0, away ? 0 : 1], parts[i].pivot, [roll * 0.09, food + Math.max(0, drop), 0], true);
+    joint(joints, i - 1, matrix(c, -s, 0, s, c, 0, 0, 0, away ? 0 : 1), parts[i].pivot, shift(roll * 0.09, food + Math.max(0, drop), 0), true);
   }
 }
 
@@ -154,7 +226,7 @@ function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion
   joint(joints, 6, rotateZ(state.phase), parts[7].pivot, origin, true);
   const fall = motion.calm ? (motion.life?.brake ?? 0) * (1 - state.cling) * 0.035 : state.surge * 0.11;
   const spill = motion.calm && motion.action === 'hit' ? Math.sin(state.door) * 0.19 : 0;
-  joint(joints, 7, rotateZ(state.laundry, 1 - (motion.calm ? 0 : state.surge * 0.20) + state.cling * 0.21), parts[8].pivot, [0, -fall, spill], true);
+  joint(joints, 7, rotateZ(state.laundry, 1 - (motion.calm ? 0 : state.surge * 0.20) + state.cling * 0.21), parts[8].pivot, shift(0, -fall, spill), true);
   return state;
 }
 
@@ -197,7 +269,38 @@ function animateBarbell(joints: Float32Array, parts: readonly ModelPart[], state
   }
 }
 
-function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance: string): KartMesh {
+interface Geometry {
+  opaque: Model;
+  glass?: Model;
+  tail?: Vec3;
+}
+const compiled = new Map<string, Geometry>();
+
+function compile(id: KartId, pilot: PilotId, parts: readonly ModelPart[], rider: readonly ModelPart[]): Geometry {
+  const page = atlasPage[ownerOf[id]];
+  const atlas = parts[0].model.atlas;
+  const tint = pilot === ownerOf[id] ? undefined : LOOKS[pilot].tail;
+  const source = riderOf[pilot];
+  const fitted = seatRider(id, source, rider);
+  const solid: GeometryPart[] = [{ ...parts[0], joint: 0, page }];
+  for (let i = 2; i < parts.length; i++) {
+    if (id === 'lame' && i === 9) continue;
+    const bend = id === 'frelon' && (i === 6 || i === 11)
+      ? (_x: number, y: number) => clamp(y / ARM_LENGTH, 0, 1) * (ARM_JOINTS - 1)
+      : id === 'bulldog' && i === 6 ? (x: number) => clamp((x / BAR_HALF + 1) * 2, 0, 4) : undefined;
+    solid.push({ ...parts[i], joint: i - 1, page, bend });
+  }
+  for (const [i, model] of fitted.fitted.entries()) {
+    solid.push({ model, pivot: origin, page: atlasPage[source], joint: i === 5 ? tailSlot : 0 });
+  }
+  const pane = parts[1];
+  const glass = pane.model.indices.length
+    ? combine([{ ...pane, joint: 8, page }, { ...parts[9], joint: 9, page }], atlas, tint)
+    : undefined;
+  return { opaque: combine(solid, atlas, tint), glass, tail: fitted.tail };
+}
+
+function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: string, garage: boolean): KartMesh {
   const wheelsOf = ARCHITECTURES[id].wheels;
   const wheels = parts.slice(2, 6).flatMap(({ model, pivot }, slot) => {
     if (!model.indices.length) return [];
@@ -209,98 +312,121 @@ function mesh(id: KartId, parts: readonly ModelPart[], tier: KartTier, instance:
   const washState = water && washerState();
   const barState = id === 'bulldog' && parts.length > 6 ? barbellState() : undefined;
   const glass = parts[1];
-  const opaqueCount = parts.length - (water ? 2 : 1);
-  let geometry = compiled.get(parts);
-  if (!geometry) {
-    geometry = { opaque: combine(id, [parts[0], ...parts.slice(2, water ? 9 : undefined)]) };
-    if (glass.model.indices.length) geometry.glass = combine(id, water ? [glass, water] : [glass], opaqueCount);
-    compiled.set(parts, geometry);
-  }
-  const joints = new Float32Array((opaqueCount + (water ? 2 : geometry.glass ? 1 : 0)) * 12);
+  const joints = new Float32Array((geometry.tail ? tailSlot + 1 : id === 'lame' ? 10 : parts.length - 1) * 12);
   const rig = { ...geometry.opaque, joints };
   const glazing = geometry.glass && { ...geometry.glass, joints };
-  const key = 'imported-' + id + '-' + tier + '-' + instance;
+  const glassKey = key + '-glass';
+  const opaqueBake = () => rig;
+  const glassBake = () => glazing!;
   return (r, m, drive, x, y, drop, lean, dive) => {
     const bar = barState && barbellPose(m, barState);
     if (bar) drop -= bar.squat;
     const c = Math.cos(lean), s = Math.sin(lean), d = Math.cos(dive), t = Math.sin(dive);
-    joint(joints, 0, [c, -s*d, s*t, s, c*d, -c*t, 0, t, d], origin, [c*x - s*d*y, drop + s*x + c*d*y, t*y]);
+    joint(joints, 0, matrix(c, -s*d, s*t, s, c*d, -c*t, 0, t, d), origin, shift(c*x - s*d*y, drop + s*x + c*d*y, t*y));
     const spin = m.calm ? 0 : -drive.spin;
     const cs = Math.cos(spin), ss = Math.sin(spin);
     for (const { pivot, slot, nearest } of wheels) {
       const turn = slot < 2 ? drive.steer : 0;
       const ct = Math.cos(turn), st = Math.sin(turn);
-      joint(joints, slot + 1, [ct, st*ss, st*cs, 0, cs, -ss, -st, ct*ss, ct*cs], pivot,
-        [0, m.calm ? 0 : drive.bounce(nearest), 0]);
+      joint(joints, slot + 1, matrix(ct, st*ss, st*cs, 0, cs, -ss, -st, ct*ss, ct*cs), pivot,
+        shift(0, m.calm ? 0 : drive.bounce(nearest), 0));
     }
     if (parts.length > 6 && id === 'comete') animateGrill(joints, parts, m);
     if (parts.length > 6 && id === 'frelon') animateArms(joints, parts, m);
     if (bar) animateBarbell(joints, parts, bar, m.calm || !m.life);
     const wash = washState && animateWasher(joints, parts, m, washState);
-    if (instance === 'garage') {
+    if (geometry.tail) {
+      const sway = m.calm ? 0 : (m.sway ?? m.steer) * 0.68 + Math.sin(m.clock * 12) * m.speed * 0.10;
+      joint(joints, tailSlot, rotateY(id === 'lame' ? 1.18 + sway * 0.30 : sway), geometry.tail, origin, true);
+    }
+    if (garage) {
       for (const { pivot: [x, radius, z] } of wheels) {
         if (radius > 0) r.shadow(x, 0.018, z, 0.32 + radius * 0.6, 0.4 + radius * 0.9);
       }
     }
-    drawPart(r, rig, key);
+    r.material('satin');
+    r.still(key, opaqueBake, prebuilt, rig);
     if (glazing) {
-      joint(joints, opaqueCount, rotateY(-(wash?.door ?? 0)), glass.pivot, origin, true);
+      joint(joints, 8, rotateY(-(wash?.door ?? 0)), glass.pivot, origin, true);
       if (water && wash) {
         const a = Math.cos(wash.tilt), b = Math.sin(wash.tilt);
         const surge = m.calm ? wash.surge : wash.slosh * 0.83;
         const c = Math.cos(surge), s = Math.sin(surge);
         const visible = Number(wash.dry < 0.98), h = visible * (1 - wash.dry * 0.9);
-        joint(joints, opaqueCount + 1, [a * visible, -b*c*h, b*s*visible, b*visible, a*c*h, -a*s*visible, 0, s*h, c*visible],
-          water.pivot, [0, -wash.dry * 0.29 + (m.calm ? 0 : surge * 0.17), -surge * 0.09], true);
+        joint(joints, 9, matrix(a * visible, -b*c*h, b*s*visible, b*visible, a*c*h, -a*s*visible, 0, s*h, c*visible),
+          water.pivot, shift(0, -wash.dry * 0.29 + (m.calm ? 0 : surge * 0.17), -surge * 0.09), true);
       }
-      drawPart(r, glazing, key + '-glass', true);
+      r.still(glassKey, glassBake, prebuilt, glazing, true);
     }
     return true;
   };
 }
 
-function ready(id: KartId, tier: KartTier, instance: string) {
-  const parts = models.get(id)?.best(tier, true);
-  return parts && mesh(id, parts, tier, instance);
+function ready(id: KartId, pilot: PilotId, tier: KartTier, instance: string, garage = false) {
+  const parts = models.get(names[id])?.tiers.best(tier, true);
+  const rider = models.get(riderOf[pilot])?.tiers.best(tier, true);
+  if (!parts || !rider) return undefined;
+  const key = id + '-' + pilot + '-' + tier;
+  let geometry = compiled.get(key);
+  if (!geometry) {
+    geometry = compile(id, pilot, parts, rider);
+    compiled.set(key, geometry);
+  }
+  return mesh(id, parts, geometry, 'imported-' + instance + '-' + tier, garage);
 }
 
 const garageMeshes = new Map<string, KartMesh>();
-function inGarage(id: KartId, tier: KartTier) {
-  const key = id + tier;
+const garageMotion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
+const garageDrive: WheelDrive = { steer: 0, spin: 0, bounce: () => 0 };
+function inGarage(id: KartId, pilot: PilotId, tier: KartTier) {
+  const key = id + pilot + tier;
   const cached = garageMeshes.get(key);
   if (cached) return cached;
-  const found = ready(id, tier, 'garage');
+  const found = ready(id, pilot, tier, 'garage', true);
   if (found) garageMeshes.set(key, found);
   return found;
 }
 
+export type RaceMeshes = (r: Renderer3D, i: number) => KartMesh | undefined;
 export const kartModels = {
   watch(change: () => void) {
     notified.add(change);
-    return () => { notified.delete(change); };
+    globalThis.addEventListener?.('online', change);
+    return () => {
+      notified.delete(change);
+      globalThis.removeEventListener?.('online', change);
+    };
   },
-  prepare(id: KartId, r: Renderer3D) {
-    if (fast(r)) want(id, 1);
-    for (const kart of Object.keys(names) as KartId[]) want(kart, 0);
+  prepare(id: KartId, r: Renderer3D, pilot: PilotId = ownerOf[id]) {
+    if (!catalogueReady()) return;
+    if (fast(r)) {
+      want(names[id], 1);
+      want(riderOf[pilot], 1);
+    }
+    for (const name of machines) want(name, 0);
+    for (const name of riders) want(name, 0);
   },
-  garage(r: Renderer3D, id: KartId) {
-    if (globalThis.navigator?.onLine === false) return false;
-    const draw = (fast(r) ? inGarage(id, 1) : undefined) ?? inGarage(id, 0);
-    if (!draw) return false;
-    const motion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
-    const drive = { steer: 0, spin: 0, bounce: () => 0 };
-    return draw(r, motion, drive, 0, 0, 0, 0, 0);
+  garage(r: Renderer3D, id: KartId, pilot: PilotId = ownerOf[id]) {
+    const medium = fast(r) ? inGarage(id, pilot, 1) : undefined;
+    const draw = medium ?? inGarage(id, pilot, 0) ?? inGarage(id, pilot, 1);
+    return draw?.(r, garageMotion, garageDrive, 0, 0, 0, 0, 0) ?? false;
   },
-  race(grid: readonly { kart: KartId; pilot: PilotId }[], seat: number, r: Renderer3D): readonly (KartMesh | undefined)[] {
-    if (globalThis.navigator?.onLine === false) return [];
-    return grid.map(({ kart, pilot }, i) => {
-      if (MACHINES[kart].pilot !== pilot) return;
-      if (i === seat && fast(r)) want(kart, 1);
-      want(kart, 0);
-      const low = ready(kart, 0, 'seat-' + i);
-      const medium = i === seat ? ready(kart, 1, 'seat-' + i) : undefined;
-      if (!medium) return low;
-      return (r, ...args) => (fast(r) ? medium : low)?.(r, ...args) ?? false;
-    });
+  race(grid: readonly { kart: KartId; pilot: PilotId }[], seat: number): RaceMeshes {
+    const low: (KartMesh | undefined)[] = [];
+    let medium: KartMesh | undefined;
+    let checkAt = 0;
+    const mine = grid[seat];
+    const slots = grid.map((_, i) => 'seat-' + i);
+    return (r, i) => {
+      if (Date.now() >= checkAt) {
+        checkAt = Date.now() + 400;
+        this.prepare(mine.kart, r, mine.pilot);
+      }
+      const { kart, pilot } = grid[i];
+      low[i] ??= ready(kart, pilot, 0, slots[i]);
+      if (i !== seat) return low[i];
+      medium ??= ready(kart, pilot, 1, slots[i]);
+      return (fast(r) ? medium : low[i]) ?? low[i] ?? medium;
+    };
   },
 };

@@ -30,7 +30,8 @@ export function decodeModel(buffer: ArrayBuffer, atlas?: ImageBitmap): ModelPart
       color: bytes.subarray(from, from + 4),
       surface: half(materialIndex(surface)),
       glow: half(bytes[from + 5] / 64),
-      mapped: bytes[from + 6] > 0,
+      mapped: (bytes[from + 6] & 1) !== 0,
+      paint: (bytes[from + 6] & 2) !== 0,
       brake: bytes[from + 7] > 0,
     });
   }
@@ -62,7 +63,7 @@ export function decodeModel(buffer: ArrayBuffer, atlas?: ImageBitmap): ModelPart
       if (mapped && material.mapped) {
         halves[v * 2 + 16] = half(data.getUint16(from + 10, true) / 65535);
         halves[v * 2 + 17] = half(data.getUint16(from + 12, true) / 65535);
-        halves[v * 2 + 19] = half(-1);
+        halves[v * 2 + 19] = half(material.paint ? -3 : -1);
       }
     }
     const indices = new Uint32Array(elements);
@@ -150,13 +151,11 @@ function load(file: ModelFiles, key: string) {
 
 export function modelTiers(files: (tier: Tier) => ModelFiles, change = () => {}, downloaded = (_file: ModelFiles, _tier: Tier) => {}) {
   const loaded: (ModelPart[] | undefined)[] = [];
-  const tried = new Set<Tier>();
   const pending = new Set<Tier>();
   let disposed = false;
   return {
     want(tier: Tier) {
-      if (disposed || tried.has(tier)) return;
-      tried.add(tier);
+      if (disposed || loaded[tier] || pending.has(tier)) return;
       const file = files(tier);
       const key = JSON.stringify([file.mesh, file.atlas]);
       const show = (parts: ModelPart[]) => { if (!disposed) loaded[tier] = parts; };

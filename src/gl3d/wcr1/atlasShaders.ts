@@ -1,6 +1,6 @@
 import { LIT_VERTEX, PLAIN_VERTEX } from '../shaders';
 
-export const MAX_MODEL_JOINTS = 15;
+export const MAX_MODEL_JOINTS = 16;
 
 const main = /void main\(\)\s*\{/;
 const programs = new Map([[PLAIN_VERTEX, true], [LIT_VERTEX, false]]);
@@ -28,7 +28,9 @@ void main() {
 in vec3 vUV;
 uniform sampler2D modelAtlas;
 void main() {
-  vec3 texel = round(vUV.z) == -1. ? texture(modelAtlas, vUV.xy).rgb : vec3(1.0);
+  float page = round(vUV.z);
+  vec3 texel = page == -1. || page == -3. ? texture(modelAtlas, vUV.xy).rgb : vec3(1.0);
+  if (page == -3.) texel = vec3(max(texel.r, max(texel.g, texel.b)));
 `).replaceAll('vColor.rgb', plain ? 'vColor.rgb*sqrt(texel)' : '(vColor.rgb*texel)');
   if (!plain) {
     vertex = vertex.replace(/vGrain\s*=.*?;/, 'vGrain=vUV.z<-.5?vec4(0.):materials[mat+1];');

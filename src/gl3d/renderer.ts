@@ -97,6 +97,7 @@ export interface Sent {
   instances: WebGLBuffer;
   data: Float32Array;
   late: boolean;
+  joints?: Float32Array;
 }
 
 /** Vertices and indices on the graphics card. */
@@ -425,9 +426,25 @@ export class SceneRenderer {
     const eyesMoved = this.#eyesMoved(camera?.views ?? []);
     let changed = this.#airChanged(look, scene.theme) || eyesMoved;
     for (let i = 0; i < batches.length; i++) {
-      const sent = this.sentOf(batches[i]);
-      if (keep(batches[i], sent)) sent.late = true;
+      const batch = batches[i];
+      const sent = this.sentOf(batch);
+      if (keep(batch, sent)) sent.late = true;
       changed ||= sent.late;
+      const joints = batch.model?.joints;
+      if (batch.count && joints) {
+        if (!sent.joints) {
+          sent.joints = joints.slice();
+          changed = true;
+        } else {
+          for (let j = 0; j < joints.length; j++) {
+            if (sent.joints[j] !== joints[j]) {
+              sent.joints.set(joints);
+              changed = true;
+              break;
+            }
+          }
+        }
+      }
     }
     const { shown } = this;
     return changed || !shown || shown.look !== look || shown.theme !== theme || shown.camera !== (camera !== null);

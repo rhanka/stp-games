@@ -309,7 +309,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             </>
           )}
         >
-          {ChoicePanel && choice ? <ChoicePanel option={choice} {...choose(choice)} tick={<Icon name="check" />} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
+          {ChoicePanel && choice ? <ChoicePanel option={choice} options={options} {...choose(choice)} tick={<Icon name="check" />} /> : Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : (
             <>
               {LevelMap && levelOption && won && path ? (
                 <>

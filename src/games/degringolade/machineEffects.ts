@@ -356,7 +356,7 @@ function advanceMachine(show: Show, pose: Pose, track: Track, kart: Kart, player
     const particles = pose.particles ??= machinePool(kart === player);
     const limit = !show.calm && nearMachine(track, kart, player) ? particles.length / (show.light ? 2 : 1) : 0;
     stepMachineEffects(particles, limit, track, kart, dt);
-    if (hardBrake && !pose.hardBrake && life.refill === 0) {
+    if (limit > 0 && hardBrake && !pose.hardBrake && life.refill === 0) {
       life.refill = 2;
       throwFood(particles, limit, track, kart);
     }
