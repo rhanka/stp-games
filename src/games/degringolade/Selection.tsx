@@ -143,7 +143,7 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
     let frames: Keyframe[] | undefined;
     const fit = () => {
       const matrix = route.current?.getCTM();
-      if (matrix) overlay.style.transform = matrix.toString();
+      if (matrix) overlay.style.transform = `matrix(${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f})`;
     };
     const sync = () => {
       if (front && !reduced.matches) {
