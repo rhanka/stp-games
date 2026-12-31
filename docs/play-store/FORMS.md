@@ -63,10 +63,10 @@ Common to the three apps:
 
 **Flipper des histoires / Storybook Pinball** (`ca.senttech.games.flipper`):
 
-- A pinball game with five tables whose stories come from classic books: Treasure Island, Twenty
-  Thousand Leagues Under the Seas, Around the World in Eighty Days, the Odyssey, and the Nine
-  Worlds (Norse myths after Snorri Sturluson, about 1220) — `src/games/flipper/texts.ts`,
-  `src/games/flipper/tables/`.
+- A pinball game with six tables whose stories come from classic books: Treasure Island, Twenty
+  Thousand Leagues Under the Seas, Around the World in Eighty Days, the Odyssey, the Nine Worlds
+  (Norse myths after Snorri Sturluson, about 1220), and The Thousand and One Nights (after Antoine
+  Galland, 1704) — `src/games/flipper/texts.ts`, `src/games/flipper/tables/`.
 - Cartoon graphics; no blood, no realistic injury, no weapons. `[TO CONFIRM]` how the questionnaire
   treats peril mentioned in classic tales.
 - Reading: short texts in French or English.
