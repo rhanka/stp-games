@@ -39,6 +39,21 @@ export class DescentRenderer extends SteppedRenderer {
     vec3 srgb = mix(photo.rgb * 12.92, 1.055 * pow(photo.rgb, vec3(1.0 / 2.4)) - 0.055, step(0.00313, photo.rgb));
     res = vec4(srgb, 1.0);
     return;
+  }
+  if (page == 3.0) {
+    float d = vUV.x;
+    float groove = exp(-9.0*d*d);
+    float dark = exp(-35.0*(d+.31)*(d+.31));
+    float light = exp(-39.0*(d-.54)*(d-.54));
+    float mask = (1.0 - smoothstep(.73, 1.0, abs(d))) * vUV.y;
+    float alpha = mask * (.30 * groove + .19 * dark + .49 * light);
+    res = vec4(mix(vec3(.37,.50,.67), vec3(.98,.99,1.0), light) * alpha, alpha);
+    return;
+  }
+  if (page == 4.0) {
+    float alpha = .38 * (1.0 - smoothstep(.09, 1.0, length(vUV.xy)));
+    res = vec4(vec3(.26,.38,.55) * alpha, alpha);
+    return;
   }`);
     return snowShaders(vertex, fragment);
   }

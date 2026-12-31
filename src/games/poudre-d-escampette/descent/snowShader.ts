@@ -17,8 +17,8 @@ const snow = `
     float ripple = p.x * 1.7 + p.y * 0.91 + 6.4 * wind.r;
     float plate = smoothstep(0.39, 0.57, drift.b + wind.b * 0.14) * crust;
     vec2 bump = (wind.gb - 0.5) * vec2(.34, .26)
-      + (drift.gr - .5) * vec2(.47, .34)
-      + cos(ripple) * vec2(.095, .053)
+      + (drift.gr - .5) * vec2(.31, .23)
+      + cos(ripple) * vec2(.074, .041)
       + (crystal.rg - 0.5) * (.18 + plate * .31) * nearDetail;
     bump.x += cos(furrow) * cord * .26;
     vec3 normal = normalize(n + vec3(bump.x, 0.0, bump.y) * (1.0 - ice * 0.89));

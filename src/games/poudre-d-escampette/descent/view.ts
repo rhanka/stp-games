@@ -7,6 +7,7 @@ import { createEffects } from './effects';
 import { createLand } from './land';
 import { createPanorama } from './panorama';
 import { createSacha } from './sacha';
+import { createTracks } from './tracks';
 import { speedOf, type Ride } from './rules';
 
 const DEG = Math.PI / 180;
@@ -31,6 +32,7 @@ export function createView() {
   const camera = { views: [eye] };
   const land = createLand();
   let effects = createEffects();
+  let tracks = createTracks();
   let x = 0;
   let rise = 0;
   let floor = 0;
@@ -45,6 +47,7 @@ export function createView() {
     },
     reset() {
       effects = createEffects();
+      tracks = createTracks();
       sacha.reset();
       x = yaw = roll = rise = 0;
       floor = ground(0, -5);
@@ -54,6 +57,7 @@ export function createView() {
     },
     step(r: Readonly<Ride>, calm: boolean) {
       effects.step(r, calm);
+      tracks.step(r);
     },
     draw(r3: Renderer3D, r: Readonly<Ride>, dt: number) {
       const calm = r3.reducedMotion;
@@ -96,8 +100,6 @@ export function createView() {
         const ts = tree.s + 0.65 * tree.size;
         r3.shadow(tx, ground(tx, ts) + 0.07, -ts, tree.size * 4.8, tree.size * 2.9);
       }
-      const snowY = ground(r.x, r.s);
-      r3.shadow(r.x + 0.26, snowY + 0.05, -r.s + 0.12, 1.15, 1.85);
       sacha.draw(r3, {
         craft: r.craft,
         position: [r.x, r.y + 0.055, -r.s],
@@ -105,7 +107,8 @@ export function createView() {
         pitch: r.air ? -Math.atan2(r.vy, r.speed) : Math.atan2(ground(r.x, r.s - 0.55) - ground(r.x, r.s + 0.55), 1.1),
         edge: r.edge, crouch: r.crouch, air: r.air, landing: r.landing / 0.28, fall: r.fall / 0.85,
       }, dt, speedOf(r));
-      effects.draw(r3, eyeS);
+      tracks.draw(r3, r, eyeS);
+      effects.draw(r3, r, eyeS, y, eyeX);
     },
   };
 }

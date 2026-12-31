@@ -105,7 +105,7 @@ export interface Sent {
 }
 
 /** Vertices and indices on the graphics card. */
-interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer }
+interface Mould { vertices: WebGLBuffer; elements: WebGLBuffer; revision?: number }
 
 export const isSolid = ({ shape, translucent }: Batch) => !translucent && shape !== 'shadow';
 
@@ -283,14 +283,17 @@ export class SceneRenderer {
   /** Sends the triangles of a mesh once. A vertex array is open: an index buffer is bound inside one only, so that the 2D one stays as it is. */
   #mouldOf(mesh: Mesh | Model | null): Mould {
     const known = this.#moulds.get(mesh);
-    if (known) return known;
+    const revision = mesh && 'revision' in mesh ? mesh.revision : undefined;
+    if (known && known.revision === revision) return known;
     const { gl } = this;
     const { vertices, indices } = mesh ?? sharedGeometry();
-    const mould = { vertices: gl.createBuffer(), elements: gl.createBuffer() };
+    const mould = known ?? { vertices: gl.createBuffer(), elements: gl.createBuffer() };
+    const usage = revision === undefined ? gl.STATIC_DRAW : gl.DYNAMIC_DRAW;
     gl.bindBuffer(gl.ARRAY_BUFFER, mould.vertices);
-    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, usage);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mould.elements);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, usage);
+    mould.revision = revision;
     this.#moulds.set(mesh, mould);
     return mould;
   }
@@ -434,6 +437,8 @@ export class SceneRenderer {
       const sent = this.sentOf(batch);
       if (keep(batch, sent)) sent.late = true;
       changed ||= sent.late;
+      const revision = batch.model?.revision;
+      if (batch.count && revision !== undefined && this.#moulds.get(batch.model!)?.revision !== revision) changed = true;
       const joints = batch.model?.joints;
       if (batch.count && joints && (sent.joints?.length !== joints.length || differs(sent.joints, joints))) {
         if (sent.joints?.length === joints.length) sent.joints.set(joints);
@@ -626,6 +631,7 @@ export class SceneRenderer {
     if (joints && program?.at.joints) gl.uniformMatrix3x4fv(program.at.joints, false, joints);
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
+    if (batch.model?.revision !== undefined) this.#mouldOf(batch.model);
     gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
   }
 

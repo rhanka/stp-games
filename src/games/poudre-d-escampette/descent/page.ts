@@ -224,7 +224,7 @@ export function openDescent(language: 'fr' | 'en') {
       progress.setAttribute('aria-valuenow', String(percent));
     }
     // The private workshop exposes position for replay captures and performance sampling.
-    canvas.dataset.ride = `${ride.s.toFixed(2)},${ride.x.toFixed(2)},${ride.direction.toFixed(3)},${ride.tick},${ride.event}`;
+    canvas.dataset.ride = `${ride.s.toFixed(2)},${ride.x.toFixed(2)},${ride.direction.toFixed(3)},${ride.tick},${ride.event},${ride.edge.toFixed(3)}`;
     const [width, height] = [main.clientWidth, main.clientHeight];
     renderer!.measure(now);
     const ratio = renderer!.pixelRatioFor(width, height, 1.5);
