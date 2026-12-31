@@ -36,6 +36,9 @@ const EQUIPMENT = {
   skis: { angle: 1.12, rate: 10, radius: 15.5, response: 5.6, airDrag: 0.0042 },
   board: { angle: 1.04, rate: 6.2, radius: 20, response: 4.6, airDrag: 0.0048 },
 };
+/** On snow the stored speed is tangent to the ground. In flight it is horizontal. */
+export const speedOf = (r: Readonly<Ride>): number => r.air ? Math.hypot(r.speed, r.vy) : r.speed;
+
 export const SNOW = {
   groomed: { grip: 1.15, roll: 0.024, skid: 0.84, sink: 0, spray: 0.63 },
   powder: { grip: 0.79, roll: 0.040, skid: 1.12, sink: 0.0028, spray: 1.55 },
@@ -56,7 +59,7 @@ const gradeAt = (x: number, s: number) => (ground(x, s + 0.35) - ground(x, s - 0
 
 function tumble(r: Ride) {
   r.fall = 0.85;
-  r.speed *= 0.38;
+  r.speed = speedOf(r) * 0.38;
   r.falls++;
   r.air = false;
   r.y = ground(r.x, r.s);
@@ -113,17 +116,23 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
     const drag = (aero + (r.air ? 0 : sink)) * r.speed ** 2;
     const brake = r.air ? 0 : (G * (slope + snowGrip.roll) / metric + snowGrip.skid * r.speed * Math.sin(r.skid));
     r.speed = clamp(r.speed - (drag + brake) * DT, 4, TOP);
+    if (r.air) {
+      r.vy -= G * DT;
+      r.speed = Math.min(r.speed, Math.sqrt(Math.max(0, TOP ** 2 - r.vy ** 2)));
+    }
     const horizontal = r.speed / (r.air ? 1 : metric);
     r.s += horizontal * along * DT;
     r.x += horizontal * across * DT;
     const nextFloor = ground(r.x, r.s);
     if (r.air) {
-      r.vy -= G * DT;
       r.y += r.vy * DT;
       if (r.y <= nextFloor) {
         const groundRate = (nextFloor - floor) / DT;
         const impact = Math.max(0, (groundRate - r.vy) / metric);
         r.air = false;
+        // Project the incoming velocity onto the landing tangent before absorption.
+        const tangent = groundRate / Math.max(horizontal, 0.1);
+        r.speed = clamp((horizontal + r.vy * tangent) / Math.hypot(1, tangent), 4, TOP);
         r.y = nextFloor;
         r.landing = 0.28;
         if (impact > 10.4 + 2 * r.crouch || (impact > 5 && Math.abs(beta) > 0.63)) tumble(r);
@@ -137,7 +146,9 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
       const lip = LIPS.some((s) => previous.s < s && r.s >= s && Math.abs(r.x - centre(s)) < 17);
       if (lip || r.release > 0 && !LIPS.some((s) => s > r.s && s - r.s < horizontal * 0.16)) {
         r.air = true;
-        r.vy = horizontal * slope + (lip ? 2.6 + r.release * 16 : 2.45);
+        const launchSlope = lip ? (floor - ground(r.x, previous.s - 0.55)) / 0.55 : slope;
+        r.vy = horizontal * launchSlope + (lip ? 2.6 + r.release * 16 : 2.45);
+        r.speed = Math.min(horizontal, Math.sqrt(Math.max(0, TOP ** 2 - r.vy ** 2)));
         r.release = 0;
         r.charge = 0;
         r.event = 'jump';

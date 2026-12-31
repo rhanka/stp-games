@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { centre, LENGTH, LIPS, snow, STRIP, treesAt } from './course';
-import { DT, REST, start, step, type Craft, type Input, type Ride } from './rules';
+import { DT, REST, speedOf, start, step, type Craft, type Input, type Ride } from './rules';
 
 function drive(craft: Craft, skill: number) {
   let r = start(craft);
@@ -15,7 +15,7 @@ function drive(craft: Craft, skill: number) {
     r = step(r, { steer, crouch, pop: false });
     if (r.event === 'jump') jumps.push(r.s);
     surfaces.add(snow(r.x, r.s));
-    fastest = Math.max(fastest, r.speed * 3.6);
+    fastest = Math.max(fastest, speedOf(r) * 3.6);
   }
   return { r, seconds: r.tick * DT, fastest, jumps, surfaces: [...surfaces] };
 }
