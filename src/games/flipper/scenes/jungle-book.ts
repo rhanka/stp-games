@@ -10,17 +10,17 @@ import { plate } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
 import { models, plainWalls } from '../cabinet';
 import {
-  clamp, cutOf, dice, eyes, hex, hourOf, lerp, moodsOf, Painter, palm, type Pen, sideAt, skyOf, stand, times, TURN, wireRail,
+  clamp, cutOf, dice, eyes, hex, hourOf, lerp, moodsOf, Painter, palm, type Pen, sideAt, skyOf, stand, TURN, wireRail,
 } from '../kit';
 import { arch, hour, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import {
-  BEAR, COUNCIL, KAA_HEAD, KAA_LEFT_CUE, kaaAim, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
+  BEAR, KAA_HEAD, KAA_LEFT_CUE, kaaAim, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
   tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, WALL_TORCHES, wantedCue, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
-  AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EARTH, EMBER, FOAM, KAA_GOLD, KAA_OLIVE, LEAF, LEAF_BRIGHT, leafShape, LOTUS, lotusMark, MONKEY_FUR,
-  MOSS, NIGHT, pawprint, RIVER, STONE, STRIPE, TEAK, TIGER_FUR, earth,
+  AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LEAF_BRIGHT, leafShape, LOTUS, lotusMark, MONKEY_FUR,
+  MOSS, NIGHT, pawprint, STONE, STRIPE, TEAK, TIGER_FUR, earth,
 } from './jungle-book.paint';
 import type { Scenery } from './types';
 
@@ -606,7 +606,7 @@ export function jungleBook(world: World): Scenery {
     settled(view) {
       const kaa = view.on('kaaL') ? 1 : 0;
       const wolvesMask = WOLVES.reduce((mask, id, i) => mask | (+view.on(id) << i), 0);
-      const torchesMask = TORCHES.reduce((mask, id, i) => mask | (+torchLit(view, i) << i), 0);
+      const torchesMask = TORCHES.reduce((mask, _id, i) => mask | (+torchLit(view, i) << i), 0);
       const hits = Math.min(4, Math.round(tigerStepBack(view) * 2));
       return kaa + 2 * wolvesMask + 16 * torchesMask + 128 * view.step + 512 * hits + (view.told > 0.75 ? 4096 : 0) + (view.riding('toss') ? 8192 : 0);
     },
