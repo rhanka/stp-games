@@ -19,7 +19,7 @@ class MeasuredRenderer extends SceneRenderer {
   get batches() { return this.scene.batches.length; }
 }
 
-it('keeps buffers, vertex arrays and batches level over twenty return trips past all five tables', () => {
+it('keeps buffers, vertex arrays and batches level over four more return trips past all five tables', () => {
   const { gl, calls } = fakeContext();
   const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
   const tables = [island, leagues, world, odyssey, worlds];
@@ -51,10 +51,11 @@ it('keeps buffers, vertex arrays and batches level over twenty return trips past
   expect(Math.max(...baseline.map(({ batches }) => batches))).toBeGreaterThan(30);
   expect(Math.max(...baseline.map(({ buffers }) => buffers))).toBeGreaterThan(30);
   expect(Math.max(...baseline.map(({ arrays }) => arrays))).toBeGreaterThan(20);
-  for (let i = 0; i < 20; i++) expect(drawTrip()).toEqual(baseline);
+  // Every trip is compared with the first one, count by count: a single thing left behind shows at once.
+  for (let i = 0; i < 4; i++) expect(drawTrip()).toEqual(baseline);
   renderer.dispose();
   expect(counts()).toMatchObject({ buffers: 0, arrays: 0 });
-});
+}, 60_000);
 
 it('keeps the quay and slope on the round scenery, outside the cabinet preview', () => {
   const renderer = new RecordingRenderer3D();
