@@ -56,6 +56,54 @@ for (const { width, height } of [{ width: 640, height: 360 }, { width: 568, heig
   });
 }
 
+test('flipper table chooser keeps its controls in reach on three screens', async ({ page }) => {
+  test.skip(!played.ergonomics.some(({ id }) => id === 'flipper'), 'Flipper is checked in another job.');
+  await page.addInitScript(() => {
+    localStorage.setItem('stp-games.view', JSON.stringify({ version: 1, views: { flipper: '2d' } }));
+    localStorage.setItem('stp-games.results', JSON.stringify({
+      version: 2, results: { flipper: { 'vingt-mille-lieues/': { best: 12500, won: true, stars: 2 } } },
+    }));
+  });
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.goto('./#/jeu/flipper');
+  await settled(page);
+  await page.getByRole('button', { name: 'Jouer', exact: true }).tap();
+  const track = page.locator('.flipper-carousel .carousel__track');
+  const title = page.locator('.flipper-selection-foot h2');
+  await expect(title).toHaveText('L’Île au trésor');
+  await expect(page.locator('.flipper-preview')).toHaveCount(0);
+  await expect(page.locator('.flipper-flat-picture img').first()).toBeVisible();
+  await track.press('ArrowRight');
+  await expect(title).toHaveText('Vingt mille lieues sous les mers');
+  await expect(page.locator('.flipper-result')).toContainText(/12\s500/);
+  await expect(page.getByRole('img', { name: '2 étoiles sur 3' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('stp-games.view')!).views['flipper/table'] ?? null)).toBeNull();
+
+  for (const { width, height } of [{ width: 412, height: 860 }, { width: 568, height: 320 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize({ width, height });
+    const buttons = await page.locator('.flipper-selection button').evaluateAll(elements => elements.map(element => {
+      const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+      return { left, top, right, bottom, width, height };
+    }));
+    expect(buttons).toHaveLength(9);
+    for (const button of buttons) {
+      expect(button.width).toBeGreaterThanOrEqual(44);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+      expect(button.left).toBeGreaterThanOrEqual(0);
+      expect(button.top).toBeGreaterThanOrEqual(0);
+      expect(button.right).toBeLessThanOrEqual(width);
+      expect(button.bottom).toBeLessThanOrEqual(height);
+    }
+  }
+
+  await track.press('End');
+  await expect(title).toHaveText('Les Neuf Mondes');
+  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 5', exact: true }).tap();
+  await expect(title).toHaveText('Vingt mille lieues sous les mers');
+  await page.locator('[data-round-confirm="table"]').tap();
+  await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
+});
+
 async function observe(page: Page, driver: Driver, id: string, view: View | null, observations: Observation[], notCovered: string[]) {
   /** The board during a round, to compare it with the one of the end. */
   let playing: Size | null = null;

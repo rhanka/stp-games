@@ -264,9 +264,15 @@ export class Driver {
   }
 
   private async expectPage() {
-    await expect(this.page.locator('form button[type=submit]').filter({ hasText: /Jouer|Reprendre|Recommencer au début/ })).toBeVisible();
+    const play = this.page.locator('form button[type=submit]').filter({ hasText: /Jouer|Reprendre|Recommencer au début/ });
+    const confirm = this.page.locator('[data-round-confirm]');
+    await expect(play.or(confirm).first()).toBeVisible();
     await this.expectNoOverflow('game page');
-    if (this.view) await this.choose(this.view);
+    if (this.view) {
+      // A remembered choice can open its chooser directly. The view is still on the game page.
+      if (await confirm.isVisible()) await this.activate(this.button('Retour'));
+      await this.choose(this.view);
+    }
   }
 
   /** Selects a choice of the game by its label. */
@@ -289,9 +295,11 @@ export class Driver {
 
   async start() {
     // A round that was left can be started over after the options are chosen.
-    const start = this.page.getByRole('button', { name: /^(Jouer|Recommencer au début)$/ });
-    this.actions.push(`“${(await start.innerText()).trim()}”`);
-    await this.activate(start);
+    if (!(await this.page.locator('[data-round-confirm]').isVisible())) {
+      const start = this.page.getByRole('button', { name: /^(Jouer|Recommencer au début)$/ });
+      this.actions.push(`“${(await start.innerText()).trim()}”`);
+      await this.activate(start);
+    }
     await this.passChooser();
     await this.expectReady();
   }

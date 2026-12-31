@@ -45,11 +45,13 @@ test.describe('without a worker', () => {
   });
 
   test('the parts of a game are a row that slides: all is in the screen, the next one shows its edge, the chosen one comes whole, by touch and by keys', async ({ page }) => {
-    await page.goto('./#/jeu/flipper');
+    // This presentation still uses the shell's row of parts.
+    await page.addInitScript(() => localStorage.setItem('stp-games.age', JSON.stringify({ version: 1, band: '3-6' })));
+    await page.goto('./#/jeu/poudre-d-escampette');
     await expect(button(page, 'Jouer')).toBeEnabled();
     await settled(page);
     const cards = page.locator('.g-parts label');
-    const radios = page.getByRole('group', { name: 'Histoire' }).getByRole('radio');
+    const radios = page.getByRole('group', { name: 'Départ' }).getByRole('radio');
     const count = await cards.count();
     expect(count).toBeGreaterThan(2);
     await expect(radios).toHaveCount(count);
@@ -365,9 +367,10 @@ test.describe('without a connection', () => {
     await page.close();
   });
 
-  test('a part of a game, once chosen, stays on the device, and one never chosen says that it needs a connection', async ({ page, context }) => {
-    const part = 'Vingt mille lieues sous les mers';
-    const cardOf = (name: string) => page.locator('.g-parts label', { hasText: name });
+  test('the pinball chooser keeps a confirmed table available offline and can retry a missing one', async ({ page, context }) => {
+    const next = page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 5', exact: true });
+    const confirm = page.locator('[data-round-confirm="table"]');
+    const title = page.locator('.flipper-selection-foot h2');
     await page.goto('./#/jeu/flipper');
     await expect(button(page, 'Jouer')).toBeEnabled();
     await takenByWorker(page);
@@ -375,26 +378,24 @@ test.describe('without a connection', () => {
     await keepSmallGames(page);
     await context.setOffline(true);
     await page.goto('./#/jeu/flipper');
-    await expect(cardOf(part)).toContainText('Connexion nécessaire');
-    await settled(page); // counted once the page of the game is there: a tap that comes before is not for it
-    await cardOf(part).tap();
-    await expect(page.getByText('ce choix n’est pas encore sur cet appareil')).toBeVisible();
-    await expect(button(page, 'Jouer')).toBeDisabled();
+    await settled(page);
+    await button(page, 'Jouer').tap();
+    await expect(title).toHaveText('L’Île au trésor');
+    await settled(page);
+    await next.tap();
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    await confirm.tap();
+    await expect(page.getByRole('alert')).toContainText('Cette table n’est pas prête');
+    await expect(page.locator('.stage canvas')).toHaveCount(0);
     await page.screenshot({ path: 'e2e-output/screenshots/loading-part-offline-phone.png' });
-    await cardOf('L’Île au trésor').tap(); // the first one is always there
-    await expect(button(page, 'Jouer')).toBeEnabled();
 
-    await cardOf(part).tap();
-    await context.setOffline(false); // it comes by itself
-    await expect(button(page, 'Jouer')).toBeEnabled();
+    await context.setOffline(false);
+    await confirm.tap();
+    await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
     await context.setOffline(true);
     await page.reload();
-    await expect(cardOf(part)).toBeVisible();
-    await settled(page);
-    await cardOf(part).tap();
-    await expect(cardOf(part)).toContainText('À découvrir');
-    const driver = new Driver(page, 'phone', 'flipper');
-    await driver.start();
+    await expect(title).toHaveText('Vingt mille lieues sous les mers');
+    await new Driver(page, 'phone', 'flipper').start();
     await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
   });
 
