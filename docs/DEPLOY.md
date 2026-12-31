@@ -73,8 +73,9 @@ supplies namespaces, DNS, TLS, quota, trust and scoped credentials.
 ## GitHub environments
 
 Use `games-preprod` and `games-production`. Limit deployments to a single
-branch policy for `main`. Require the repository owner as the sole production
-reviewer and disable administrator bypass.
+branch policy for `main`. Require the GitHub user `rhanka` as the sole production reviewer and disable
+administrator bypass. Keep that reviewer after the repository moves to the
+`stp-platform` organisation.
 
 - Vars `GAMES_KUBE_SERVER`, `SPA_SITE_URL`, `SPA_SITE_FOLDER`,
   `SPA_S3_ENDPOINT`, `SPA_S3_REGION` and `SPA_S3_BUCKET`. Match the targets
@@ -86,6 +87,32 @@ reviewer and disable administrator bypass.
   bucket origin. The checker reads the pointer and signed objects over
   anonymous HTTPS. Both [site entries](../scripts/deploy/publisher/sites.json)
   use `public-read`. Receipts and publication locks stay private.
+
+## Repository transfer
+
+GitHub reads, downloads and run links use the current repository address.
+The publisher recognises signatures from the Release workflow on `main`
+at either address. Keep both signer rules on the servers so a release signed
+before the transfer can still be served and returned to within the usual
+24-hour window.
+
+The server checker reads `trust.json` in `spa-release-trust`. Its `workflows`
+is a list, and its `claims` name the GitHub issuer, the hosted runner and the
+repository ID, which stays the same after a transfer. Read the ID again right
+after the transfer. Add the second identity and keep the first:
+
+```json
+"workflows": [
+  "https://github.com/rhanka/stp-games/.github/workflows/release.yml@refs/heads/main",
+  "https://github.com/stp-platform/stp-games/.github/workflows/release.yml@refs/heads/main"
+]
+```
+
+A claim that contains a repository or owner name would accept only one address:
+read the policy first and do not add such a claim. The checker reads the file
+when it starts, so restart it after the change, then confirm that it still serves
+the current release. Change each namespace that runs the checker before the first
+release signed at the new address.
 
 ## Release and return
 

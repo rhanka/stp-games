@@ -19,10 +19,10 @@ documented below and do not add to the path counts.
 | STP Games Free Play Licence 1.0 | 2,805 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
-| MIT | 33 |
+| MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,880** |
+| **Total** | **3,881** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those

@@ -21,12 +21,12 @@ function certificate(name, key, by, extensions = [], from = 1.7e9, to = 1.9e9) {
 }
 const claim = (number, text) => seq(oid(`2b0601040183bf3001${Number(number).toString(16).padStart(2, '0')}`), der(4, der(12, text)));
 /** An authority and a public log, as the settings name them, and the way to sign with them. */
-export function world({ workflow = policy.workflows[0], claims = policy.claims, more = [], life = [0, 600], predicateType = 'https://slsa.dev/provenance/v1', signed, logged } = {}) {
+export function world({ workflow = policy.workflows[0], claims = policy.claims, more = [], life = [0, 600], predicateType = 'https://slsa.dev/provenance/v1', predicate, signed, logged } = {}) {
   const authority = pair(), log = pair(), from = '2023-01-01T00:00:00Z';
   const signDigests = (digests, at) => {
     const key = pair(), said = [...Object.entries(claims).map((one) => claim(...one)), ...more];
     const rawBytes = certificate('build', key.publicKey, authority.privateKey, [seq(oid('551d11'), der(4, seq(der(134, workflow)))), ...said], at + life[0], at + life[1]);
-    const payload = Buffer.from(JSON.stringify({ predicateType, subject: Object.entries(digests).map(([name, sha256]) => ({ name, digest: { sha256 } })) }));
+    const payload = Buffer.from(JSON.stringify({ predicateType, predicate, subject: Object.entries(digests).map(([name, sha256]) => ({ name, digest: { sha256 } })) }));
     const sig = sign('sha256', Buffer.concat([Buffer.from(`DSSEv1 4 json ${payload.length} `), signed ?? payload]), key.privateKey).toString('base64');
     const verifier = Buffer.from(`-----BEGIN CERTIFICATE-----\n${rawBytes}\n-----END CERTIFICATE-----\n`).toString('base64');
     const spec = { value: sha256(payload), signature: sig, verifier, ...(logged && { [logged]: certificate('other', key.publicKey, authority.privateKey) }) }; // what the log wrote down
