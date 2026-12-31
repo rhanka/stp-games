@@ -15,17 +15,13 @@ dataset.start = 'run';
 dressPage();
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
 const language = takeLanguage();
-async function open() {
-  // The mark of an app of one game, before the cards: the visit then needs them all.
-  takeSolo();
-  const told = words[language]();
-  // At the same time, never one after the other. Without them, the page still has its first cards, and asks again.
-  const cards = needsAllCards() ? fetchCards().catch(console.error) : undefined;
-  await Promise.all([told, cards]);
-  await import('./main');
-}
-
-open().catch((error: unknown) => {
+// The mark of an app of one game, before the cards: the visit then needs them all.
+takeSolo();
+const told = words[language]();
+// At the same time, never one after the other. Without them, the page still has its first cards, and asks again.
+const cards = needsAllCards() ? fetchCards().catch(console.error) : undefined;
+// The page reads its texts as soon as it runs. index.html already asks for its script: src/shell/build/languages.ts.
+Promise.all([told, cards]).then(() => import('./main')).catch((error: unknown) => {
   console.error(error);
   dataset.start = dataset.start === 'draw' ? 'broken' : 'missed'; // src/main.tsx writes 'draw' once every file has come
   dispatchEvent(new Event('startmissed'));

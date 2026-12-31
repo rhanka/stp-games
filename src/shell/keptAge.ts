@@ -2,7 +2,6 @@
 // src/start.ts reads this file before the page: it imports nothing but the bands.
 import { profileKey, profileStore } from '../core/storage';
 import { AGES, type Age } from '../core/ages';
-import type { GameModule } from '../core/contract';
 
 export const STORAGE_KEY = profileKey('age');
 const VERSION = 1;
@@ -68,9 +67,4 @@ export function dressPage() {
   // The look has its own evening: colorMode.ts says the same as soon as the page runs.
   document.documentElement.dataset.colorMode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   wear(band);
-}
-
-/** A round for another age band stays in the profile until that band is chosen. */
-export function roundForAge<T extends { options: Readonly<Record<string, string>> }>(module: GameModule, age: Age | undefined, round?: T): T | undefined {
-  return round && module.acceptsRound?.(age, round.options) !== false ? round : undefined;
 }

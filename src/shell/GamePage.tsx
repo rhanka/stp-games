@@ -28,7 +28,7 @@ import { GameRating } from './ratings/GameRating';
 import { followResults } from './results/store';
 import { createRoundRules } from './roundPolicy';
 import { followSaved, saved } from './saved';
-import { roundForAge } from './keptAge';
+import { roundForAge } from './roundForAge';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
