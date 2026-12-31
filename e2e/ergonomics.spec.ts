@@ -97,6 +97,17 @@ test('flipper table chooser keeps its controls in reach on three screens', async
     }
   }
 
+  // Where the dots do not all fit, their row slides between the arrows and keeps the current one in sight.
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const at of ['Home', 'End']) {
+    await track.press(at);
+    const dot = page.locator('.flipper-dots button').nth(at === 'Home' ? 0 : -1);
+    await expect(dot).toHaveAttribute('aria-current', 'true');
+    await expect(dot).toBeInViewport({ ratio: 0.99 });
+    for (const arrow of ['Précédente', 'Suivante']) await expect(page.getByRole('button', { name: arrow, exact: true })).toBeInViewport({ ratio: 0.99 });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   const next = page.getByRole('button', { name: 'Suivante' });
   await track.press('End');
   await track.press('ArrowLeft');
