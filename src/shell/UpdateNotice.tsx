@@ -1,9 +1,11 @@
 import { effect } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { applyUpdate, updateReady } from '../pwa/update';
-import { soloStartIsIdle, soloStartIsShowing } from './autoUpdate';
+import { soloStartIsIdle, soloStartIsShowing, startScreen } from './autoUpdate';
 import { Button } from './components';
+import { t } from './learning/texts';
 import { texts as pageTexts } from './pageTexts';
+import { parentsHref, switchViewClick } from './router';
 
 /**
  * The notice of a new version, with its button: on the catalogue, and on the start screen of an app
@@ -18,6 +20,16 @@ export function UpdateNotice({ mayReload }: { mayReload: () => boolean }) {
       <Button onClick={() => applyUpdate(mayReload)}>{pageTexts.update}</Button>
     </div>
   );
+}
+
+/** Tells the updates whether the start screen of a game shows. */
+export function useStartScreen(shows: boolean) {
+  useLayoutEffect(() => {
+    startScreen.value = shows;
+    return () => {
+      startScreen.value = false;
+    };
+  }, [shows]);
 }
 
 export function SoloUpdateNotice() {
@@ -42,3 +54,6 @@ function IdleNotice() {
   }, []);
   return idle ? <UpdateNotice mayReload={soloStartIsShowing} /> : null;
 }
+
+/** The way to the settings from an app of one game. It lives here because the first page already has all that it needs. */
+export const SettingsLink = () => <p><a href={parentsHref} onClick={switchViewClick}>{t().parents}</a></p>;

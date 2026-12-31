@@ -42,9 +42,9 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
       />
       <div class="g-bar">
         {/* In an app of one game there is no list to go back to: the system back leaves the app. */}
-        {solo.peek() === null && <a class="g-round stays" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>}
+        {!solo.peek() && <a class="g-round stays" href={listHref.value}><Icon name="back" /><span class="visually-hidden">{texts.back}</span></a>}
         {isHeardIn(meta) && <SoundButton voice={voice} />}
-        {solo.peek() === null && <PinButton meta={meta} wide />}
+        {!solo.peek() && <PinButton meta={meta} wide />}
         {/* Keep the space of the help button while the game loads. */}
         {onHelp ? (
           <button ref={helpButton} type="button" class="g-round" onClick={onHelp}><Icon name="help" /><span class="visually-hidden">{texts.help}</span></button>
