@@ -17,6 +17,7 @@ import { expireNews, viewNews } from './openView';
 import { PausePanel } from './PausePanel';
 import type { RoundRules } from './roundPolicy';
 import { texts } from './roundTexts';
+import { whenHidden } from './sound/round';
 import type { Rank } from './startPlan';
 import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
@@ -50,11 +51,6 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
   const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
 
   useEffect(() => {
-    const pauseWhenHidden = () => {
-      if (document.hidden) session.pause();
-    };
-    // The page can also be frozen or left without having been told hidden before.
-    const { pause } = session;
     const toggle = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code !== 'Escape' && event.code !== 'KeyP') return;
@@ -64,16 +60,11 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
       if (phase === 'playing') session.pause();
       else session.resume();
     };
-    document.addEventListener('visibilitychange', pauseWhenHidden);
-    document.addEventListener('freeze', pause);
-    window.addEventListener('pagehide', pause);
-    window.addEventListener('keydown', toggle);
-    return () => {
-      document.removeEventListener('visibilitychange', pauseWhenHidden);
-      document.removeEventListener('freeze', pause);
-      window.removeEventListener('pagehide', pause);
-      window.removeEventListener('keydown', toggle);
-    };
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    whenHidden(session.pause, signal);
+    window.addEventListener('keydown', toggle, { signal });
+    return () => listeners.abort();
   }, [session]);
 
   return (
