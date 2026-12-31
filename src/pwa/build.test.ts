@@ -111,7 +111,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
   // The page of the settings is apart: in no game, and kept with the app, as all that the page asks for by itself. It holds its own screens, and nothing that a game or a limit needs.
   const parents = findParents(plan(files));
   expect(parents).not.toEqual([]);
-  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['shell/LanguageChoice.tsx', 'shell/Select.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx', 'shell/limits/reports.ts']);
+  expect(modulesOf(parents).flatMap((id) => /.*\/src\/(.+\.tsx?)$/.exec(id)?.[1] ?? []).sort()).toEqual(['pwa/privacy.ts', 'shell/LanguageChoice.tsx', 'shell/Select.tsx', 'shell/learning/ParentsPage.tsx', 'shell/limits/LimitsPage.tsx', 'shell/limits/LimitsPanel.tsx', 'shell/limits/fields.tsx', 'shell/limits/reports.ts']);
   expect(parents.filter((path) => core.has(path) || rest.includes(path) || owners.has(path))).toEqual([]);
   expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(parents));
 

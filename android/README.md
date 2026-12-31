@@ -12,8 +12,8 @@ and its own splash.
 its French and English `titles`, its `start` address (the site, the mark `?app=<id>` that keeps the
 visit on this game alone, and `#/jeu/<id>`), its `colours` and its declared `age`.
 
-**The package names are proposals. A package name is permanent once the app is at Google: the owner
-confirms them before the first upload.**
+**The owner confirmed the three package names on 30 December 2026. A name is permanent once the app is at
+Google.**
 
 | id | package | code | fr | en | age |
 | --- | --- | --- | --- | --- | --- |
