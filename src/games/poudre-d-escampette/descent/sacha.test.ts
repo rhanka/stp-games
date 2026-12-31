@@ -271,6 +271,7 @@ describe('Sacha rig limb lengths, pose transitions, and grab reach', () => {
     // Every pairwise transition across intermediate blend fractions (rigidity + B1 boot-to-craft contact)
     for (let a = 0; a < POSES; a++) {
       for (let b = a + 1; b < POSES; b++) {
+        // Falling only: the boots turn apart faster than one stiff board can follow, for a few frames, by less than 3 cm.
         const bootLimit = eq === 'board' && (a === 8 || b === 8) ? 0.03 : 0.01;
         for (const t of [0.1, 0.25, 0.5, 0.75, 0.9]) {
           weights.fill(0);
