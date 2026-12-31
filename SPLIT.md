@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 401 |
+| Apache 2.0 | 406 |
 | STP Games Free Play Licence 1.0 | 2,649 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 116 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,708** |
+| **Total** | **3,713** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -53,6 +53,7 @@ applies. No file under `src/games/` is part of the engine.
 | `scripts/voice` | `resolve.mjs` |
 | `src/audio` | `guitar-amp.ts` `pitched-samples.ts` `pitched.ts` `recorded-file.ts` `recorded.ts` |
 | `src/bench` | `bench.test.ts` `bench.ts` `engraving.ts` `flat.ts` `View.test.ts` `View.tsx` |
+| `src/carousel` | `Carousel.tsx` `README.md` `carousel.css` `core.test.ts` `core.ts` |
 | `src/cities` | `back.ts` `city.ts` `engine.ts` `house.ts` `letters.ts` `mark.ts` `mason.ts` `path.ts` |
 | `src/cities` | `place.ts` `street.ts` `theme.ts` |
 | `src/core` | `ages.ts` `box.ts` `categories.ts` `contract.ts` `cues.test.ts` `cues.ts` `energy.ts` `english.ts` |
