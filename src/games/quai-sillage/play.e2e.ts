@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { settled } from "../../../e2e/driver";
 import type { FullRound, PlayFullRound } from "../../../e2e/play";
 
 async function startRace({ page, start }: FullRound, keyboard = false) {
@@ -6,15 +7,20 @@ async function startRace({ page, start }: FullRound, keyboard = false) {
   if (typeof page.context !== "function") return start();
   const play = page.getByRole("button", { name: "Jouer", exact: true });
   if (keyboard) await play.press("Enter");
-  else await play.click();
+  else {
+    await settled(page);
+    await play.tap();
+    await page.getByRole("heading", { name: "Choisis ta voiture" }).waitFor();
+    await settled(page);
+  }
   const car = page.getByRole("heading", { name: "Orvane", exact: true });
   if (keyboard) await page.locator(".carousel__track").press("ArrowRight");
-  else await page.getByRole("button", { name: "Suivante" }).click();
+  else await page.getByRole("button", { name: "Suivante" }).tap();
   await expect(car).toBeVisible();
   await expect(page.locator("main.play")).toHaveCount(0);
   const confirm = page.getByRole("button", { name: "Prendre le départ" });
   if (keyboard) await confirm.press("Enter");
-  else await confirm.click();
+  else await confirm.tap();
   await expect(page.locator("main.play .stage canvas")).toBeFocused();
 }
 
@@ -35,9 +41,11 @@ export const byKeyboard: PlayFullRound = async (round) => {
 
 export async function afterRound(page: Page) {
   await expect(page.getByRole("button", { name: "Rejouer" })).toBeVisible();
-  await page.getByRole("button", { name: "Changer de voiture" }).click();
+  await settled(page);
+  await page.getByRole("button", { name: "Changer de voiture" }).tap();
   await expect(page.getByRole("heading", { name: "Orvane", exact: true })).toBeVisible();
-  await page.getByText("Crédits des modèles", { exact: true }).click();
+  await settled(page);
+  await page.getByText("Crédits des modèles", { exact: true }).tap();
   await expect(page.getByRole("link", { name: "CC BY 4.0" })).toHaveCount(8);
 }
 
