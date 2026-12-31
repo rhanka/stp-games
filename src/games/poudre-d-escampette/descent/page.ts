@@ -80,7 +80,7 @@ export function openDescent(language: 'fr' | 'en') {
   const controls = createControls(canvas, () => phase === 'riding');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   if (gl) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-  const renderer = gl && new DescentRenderer(gl, { view: canvas, theme, reducedMotion: calm.matches, name: 'descent-debug', level: 'medium' });
+  const renderer = gl && new DescentRenderer(gl, { view: canvas, theme, reducedMotion: calm.matches, name: 'descent-studio', level: 'medium' });
   const view = renderer ? createView() : null;
   view?.reset();
   // Give the choice screen a paint before asking for any descent artwork.

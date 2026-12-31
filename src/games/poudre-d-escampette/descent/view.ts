@@ -3,7 +3,7 @@ import type { EyeView, Renderer3D, SceneLook } from '../../../gl3d/types';
 import { clamp, near } from '../maths';
 import { SKIES } from '../sky';
 import { centre, ground, STRIP, treesAt } from './course';
-import { createEffects, drawGrain } from './effects';
+import { createEffects } from './effects';
 import { createLand } from './land';
 import { createPanorama } from './panorama';
 import { createSacha } from './sacha';
@@ -16,7 +16,8 @@ const look: SceneLook = {
   follows: true,
   mood: {
     ...morning.mood, exposure: 0.91, vignette: 0.11,
-    key: { direction: [-0.82, 0.5, 0.32], color: [1.48, 1.28, 1.15], soft: 0.12 },
+    key: { direction: [0.76, 0.40, -0.48], color: [1.38, 1.22, 1.06], soft: 0.12 },
+    sky: [0.40, 0.51, 0.69], bounce: [0.18, 0.26, 0.40],
     haze: { ...morning.mood.haze!, start: 37, density: 0.0042, most: 0.73 },
   },
   shadow: [0.16, 0.32, 0.57, 0.46],
@@ -104,7 +105,6 @@ export function createView() {
         pitch: r.air ? -Math.atan2(r.vy, r.speed) : Math.atan2(ground(r.x, r.s - 0.55) - ground(r.x, r.s + 0.55), 1.1),
         edge: r.edge, crouch: r.crouch, air: r.air, landing: r.landing / 0.28, fall: r.fall / 0.85,
       }, dt, speedOf(r));
-      drawGrain(r3, x, r.s, eyeS);
       effects.draw(r3, eyeS);
     },
   };

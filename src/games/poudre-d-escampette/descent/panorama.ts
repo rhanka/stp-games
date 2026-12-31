@@ -56,7 +56,7 @@ export function createPanorama() {
   let near: Model | undefined;
   return {
     start() {
-      void image(ridges).then(atlas => { far = band(atlas, 960, 1.55); }, () => {});
+      void image(ridges).then(atlas => { far = band(atlas, 960, 1.25); }, () => {});
       void image(foothills).then(atlas => { near = band(atlas, 154, 1.24); }, () => {});
     },
     draw(r: Renderer3D, x: number, y: number, s: number) {

@@ -1,6 +1,7 @@
 import { SteppedRenderer } from '../../../gl3d/stepped';
+import { snowShaders } from './snowShader';
 import type { SceneInit } from '../../../gl3d/scene';
-import { pixelRatioFor } from '../../../gl3d/quality';
+import { type Quality, pixelRatioFor } from '../../../gl3d/quality';
 
 export class DescentRenderer extends SteppedRenderer {
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
@@ -9,8 +10,13 @@ export class DescentRenderer extends SteppedRenderer {
       { level: 'medium', ratio: 0.84, cost: 0.72 },
       { level: 'low', ratio: 0.95, cost: 0.58 },
       { level: 'low', ratio: 0.8, cost: 0.43 },
-      { level: 'plain', ratio: 0.7, cost: 0.29 },
+      { level: 'low', ratio: 0.65, cost: 0.29 },
     ]);
+  }
+
+  // The descent uses conforming contact shadows. Moving the shared shadow maps with the camera costs two terrain passes.
+  override get quality(): Quality {
+    return { ...super.quality, taps: 0, reads: 0 };
   }
 
   override pixelRatioFor(width: number, height: number, device: number) {
@@ -34,6 +40,6 @@ export class DescentRenderer extends SteppedRenderer {
     res = vec4(srgb, 1.0);
     return;
   }`);
-    return [vertex, fragment];
+    return snowShaders(vertex, fragment);
   }
 }
