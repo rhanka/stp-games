@@ -10,7 +10,7 @@ import { DescentRenderer } from './render';
 import { DT, speedOf, start, step, type Ride } from './rules';
 import { formatOutcome, scoreRun } from './score';
 import type { Course, Surface } from './track';
-import { createView } from './view';
+import { createView, type NightScene } from './view';
 
 const SURFACE = { groomed: [.54, .83, 1.03], powder: [.47, .66, .61], ice: [.79, 1.42, 1.36], crust: [.72, 1.03, .83] } as const;
 
@@ -29,11 +29,12 @@ export interface RunConfig {
   readonly course: Course;
   readonly texts: RunTexts;
   readonly decorate?: StripDecorator;
+  readonly night?: () => NightScene;
 }
 
-/** Places a rider at a known lesson or screenshot spot; ignores obsolete saved formats. */
+/** Places a rider at a known lesson spot; ignores obsolete saved formats. */
 export function prepareAlpine(base: Ride, prepared: string | undefined, course: Course): Ride {
-  if (!prepared || (!prepared.startsWith('lesson:') && !prepared.startsWith('shot:'))) return base;
+  if (!prepared || !prepared.startsWith('lesson:')) return base;
   const place = (s: number, xOff = 0, extra: Partial<Ride> = {}): Ride => {
     const x = course.centre(s) + xOff;
     return { ...base, s, x, y: course.ground(x, s), speed: 17, ...extra };
@@ -54,49 +55,11 @@ export function prepareAlpine(base: Ride, prepared: string | undefined, course: 
     return rail ? place(rail.sStart - 16, rail.xOffset, { speed: 15 }) : place(30);
   }
   if (prepared === 'lesson:absorb') return place((course.moguls?.sStart ?? 30) + 12, 0, { speed: 15 });
-
-  // Deterministic screenshot poses for tmp/ski-teens/pictures.mjs
-  if (prepared === 'shot:kicker40') {
-    const pad = course.jumps.find((p) => p.kind === 'kicker-s') ?? course.jumps[0];
-    return pad ? place(Math.max(0, pad.s - 40), pad.xOffset, { speed: 16 }) : base;
-  }
-  if (prepared === 'shot:halfspin') {
-    const pad = course.jumps.find((p) => p.kind === 'kicker-l') ?? course.jumps[0];
-    const s = pad ? pad.s + 11 : 120;
-    const x = course.centre(s) + (pad?.xOffset ?? 0);
-    return { ...base, s, x, y: course.ground(x, s) + 4.0, vy: 0.6, speed: 20, air: true, flipAllowed: true, spinAngle: Math.PI };
-  }
-  if (prepared === 'shot:grab') {
-    const pad = course.jumps.find((p) => p.kind === 'kicker-m') ?? course.jumps[0];
-    const s = pad ? pad.s + 9 : 120;
-    const x = course.centre(s) + (pad?.xOffset ?? 0);
-    return { ...base, s, x, y: course.ground(x, s) + 3.2, vy: 0.4, speed: 19, air: true, flipAllowed: true, grab: 'nose', grabHold: 0.35, bestGrab: 'nose', bestGrabHold: 0.35 };
-  }
-  if (prepared === 'shot:rail') {
-    const rail = course.rails.find((r) => r.kind === 'rail-kink' || r.kind === 'rail-flat') ?? course.rails[0];
-    if (!rail) return base;
-    const s = (rail.sStart + rail.sEnd) * 0.5;
-    const x = course.centre(s) + rail.xOffset;
-    return { ...base, s, x, y: course.ground(x, s) + rail.height, speed: 15, railId: rail.id, railKind: rail.kind, railDist: 6, railBalance: 0.18 };
-  }
-  if (prepared === 'shot:halfpipe') {
-    const hp = course.halfPipe;
-    return hp ? place(hp.sStart + 28, -4.5, { speed: 19, edge: -0.55 }) : base;
-  }
-  if (prepared === 'shot:mogul') {
-    const s = (course.moguls?.sStart ?? 30) + 120;
-    return place(s, 0.2, { speed: 15, crouch: 0.9, charge: 0.85, mogulsAbsorbed: 6 });
-  }
-  if (prepared === 'shot:landing') {
-    const pad = course.jumps[0];
-    const s = pad ? pad.s + pad.table + pad.landing * 0.4 : 110;
-    return place(s, pad?.xOffset ?? 0, { speed: 20, landing: 0.24, crouch: 0.65 });
-  }
   return base;
 }
 
 export function createAlpineRun(ctx: GameContext, config: RunConfig): GameInstance {
-  const { course, texts, decorate } = config;
+  const { course, texts, decorate, night } = config;
   const craft = ctx.options.materiel === 'board' ? 'board' : 'skis';
   const learning = ctx.prepared?.startsWith('lesson:') ?? false;
   let ride = prepareAlpine(start(craft, course), ctx.prepared, course);
@@ -105,7 +68,7 @@ export function createAlpineRun(ctx: GameContext, config: RunConfig): GameInstan
   let width = 336, height = 480, pixels = 1;
   let moved = false;
   let calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const view = ctx.options.vue === '2d' ? undefined : createView(ride.craft, course, decorate);
+  const view = ctx.options.vue === '2d' ? undefined : createView(ride.craft, course, decorate, undefined, night);
   view?.reset(ride.s);
   let drawnTick: number | undefined;
   const hand = createHand();

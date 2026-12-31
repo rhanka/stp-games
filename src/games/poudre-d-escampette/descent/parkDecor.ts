@@ -1,12 +1,59 @@
+import type { SceneLook } from '../../../gl3d/types';
 import type { SnowSculptor } from './land';
 import { clamp } from '../maths';
+import { Sculptor } from '../sculptor';
+import { SKIES } from '../sky';
 import { HALF_PIPE } from './parkCourse';
 import type { Course } from './track';
+import type { NightScene } from './view';
 
-/** Adds sculpted night-park rails, boxes, kicker lip trims, and half-pipe coping to each terrain strip. */
+const DEG = Math.PI / 180;
+const nightLook: SceneLook = {
+  whole: true,
+  mood: {
+    ...SKIES.night.mood, exposure: 0.95, vignette: 0.18,
+    key: { direction: [0.42, 0.68, -0.45], color: [1.05, 1.12, 1.26], soft: 0.16 },
+    sky: [0.06, 0.11, 0.24], bounce: [0.10, 0.16, 0.28],
+    rim: { direction: [-0.58, 0.45, 0.66], color: [0.44, 0.54, 0.74] },
+    haze: { ...SKIES.night.mood.haze!, color: [0.05, 0.09, 0.20], start: 42, density: 0.0048, most: 0.78 },
+  },
+};
+
+export function parkNight(): NightScene {
+  const o = new Sculptor(256);
+  const count = 18;
+  const r = 420;
+  for (let i = 0; i < count; i++) {
+    const a0 = (-85 + (170 * i) / count) * DEG;
+    const a1 = (-85 + (170 * (i + 1)) / count) * DEG;
+    const am = (a0 + a1) * 0.5;
+    const peakH = 85 + 72 * ((Math.sin(i * 2.3 + 0.7) * 0.5 + 0.5) ** 0.8);
+    const [x0, z0] = [Math.sin(a0) * r, -Math.cos(a0) * r];
+    const [x1, z1] = [Math.sin(a1) * r, -Math.cos(a1) * r];
+    const [xm, zm] = [Math.sin(am) * (r * 0.96), -Math.cos(am) * (r * 0.96)];
+    o.paint(i % 2 ? 0x16294a : 0x1f355c);
+    const v0 = o.vertex(x0, -60, z0, 0.2, 0.4, 0.9);
+    const v1 = o.vertex(x1, -60, z1, -0.2, 0.4, 0.9);
+    const vt = o.vertex(xm, peakH, zm, 0, 0.6, 0.8);
+    o.triangle(v0, v1, vt);
+  }
+  return { look: nightLook, peaks: o.model() };
+}
+
+/** Adds sculpted night-park floodlights, rails, boxes, kicker lip trims, and half-pipe coping to each terrain strip. */
 export function decoratePark(o: SnowSculptor, course: Course, k: number) {
   const s0 = k * course.strip;
   const end = s0 + course.strip;
+
+  for (const feature of course.featuresAt(k)) {
+    if (feature.kind !== 'light') continue;
+    const { x, s } = feature;
+    const side = Math.sign(x - course.centre(s)) || 1;
+    o.at(x, course.ground(x, s), -s);
+    o.paint(0x1f2735, 'steel').box(0, 4.1, 0, .20, 8.2, .20);
+    o.paint(0x283244, 'steel').box(-side * .85, 7.85, 0, 1.7, .14, .16);
+    o.paint(0xf3f7ff, 'matte', 1.4).box(-side * 1.35, 7.72, 0, .95, .26, .42);
+  }
 
   // Rails and boxes
   for (const rail of course.rails) {

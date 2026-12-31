@@ -234,7 +234,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
     const words = list.filter((path) => files[path].type === 'chunk' && ((files[path] as Rolldown.OutputChunk).facadeModuleId ?? '').includes(`words-`));
     // The pinball comes with its first part. Chess and Écris, et hop ! have one pair each.
     const languages = words.map(path => /words-(fr|en)/.exec((files[path] as Rolldown.OutputChunk).facadeModuleId!)![1]).sort();
-    const ownWords = translatedGames.some(([game]) => game === name) || name.startsWith('flipper/');
+    const ownWords = translatedGames.some(([game]) => game === name) || name.startsWith('flipper/') || name === 'poudre-d-escampette/combe';
     expect(languages, name).toEqual(name === 'flipper' ? ['en', 'en', 'fr', 'fr'] : ownWords ? ['en', 'fr'] : []);
   }
   const told = (list: readonly string[]) => list.map((path) => ('code' in files[path] ? files[path].code : '')).filter((code) => code.includes('Les deux flippers ensemble') || code.includes('Both flippers together'));

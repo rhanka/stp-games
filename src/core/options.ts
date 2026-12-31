@@ -8,11 +8,12 @@ export function optionApplies({ when }: GameOption, values: Readonly<Record<stri
   return current === when.value || (when.more?.includes(current) ?? false);
 }
 
-/** Resolves any per-part metadata overrides declared in `meta.parts.meta`. */
+/** Resolves any per-part metadata overrides declared in `meta.parts.meta` or supplied by the loaded part. */
 export function metaFor(meta: GameMeta, options: Readonly<Record<string, string>> = {}): GameMeta {
   const value = meta.parts && (options[meta.parts.option] ?? meta.parts.first);
   const patch = value !== undefined ? meta.parts?.meta?.[value] : undefined;
-  return patch ? { ...meta, ...patch } : meta;
+  const extra = value !== undefined ? meta.parts?.of?.(value) : undefined;
+  return patch || extra ? { ...meta, ...patch, ...extra } : meta;
 }
 
 /** Another look of the same round, made for some ages: the rules and the position are the same in each one. */

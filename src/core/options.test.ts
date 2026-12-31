@@ -19,7 +19,11 @@ it('merges per-part metadata overrides when declared and leaves others unchanged
     summary: 'Base',
     hands: undefined,
     fingers: 2,
-    parts: { option: 'mode', first: 'a', meta: { b: { summary: 'Part B', hands: 'one', fingers: undefined } } },
+    parts: {
+      option: 'mode', first: 'a',
+      meta: { b: { hands: 'one', fingers: undefined } },
+      of: (value: string) => (value === 'b' ? { summary: 'Part B' } : undefined),
+    },
   } as unknown as GameMeta;
   expect(metaFor(base, { mode: 'a' })).toBe(base);
   expect(metaFor(base, { mode: 'b' })).toMatchObject({ summary: 'Part B', hands: 'one', fingers: undefined });

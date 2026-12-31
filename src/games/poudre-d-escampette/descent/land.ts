@@ -144,14 +144,7 @@ function* build(o: SnowSculptor, course: Course, k: number, fine: boolean, decor
       o.paint(0x475970, 'stone').box(0, tone * 0.45, 0, size * 1.9, tone * 0.92, 2.2);
       o.paint(0x6d7f96, 'stone').box(-size * 0.55, tone * 0.42, -0.4, size * 0.65, tone * 0.85, 1.5);
       o.paint(0x5a6c83, 'stone').box(size * 0.55, tone * 0.38, -0.3, size * 0.65, tone * 0.78, 1.6);
-    } else if (kind === 'light') {
-      // Floodlight mast for the night snowpark.
-      const side = Math.sign(x - course.centre(s)) || 1;
-      o.at(x, course.ground(x, s), -s);
-      o.paint(0x1f2735, 'steel').box(0, 4.1, 0, .20, 8.2, .20);
-      o.paint(0x283244, 'steel').box(-side * .85, 7.85, 0, 1.7, .14, .16);
-      o.paint(0xf3f7ff, 'matte', 1.4).box(-side * 1.35, 7.72, 0, .95, .26, .42);
-    } else {
+    } else if (kind !== 'light') {
       const color = tone === 2 ? 0xffb947 : tone ? 0xef8d77 : 0x78c0c3;
       o.at(x, course.ground(x, s), -s, .42 * Math.sin(s), size);
       o.paint(0x605647).ring(.044, 0, .031, 1.07, 5);

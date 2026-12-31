@@ -238,14 +238,6 @@ const CLASSIC_MODES = ['descente', 'libre', 'jour'] as const;
 const TEEN_MODES: readonly TeenMode[] = (['combe', 'bosses', 'park'] as const).filter((mode) => TEEN_RUNS[mode]);
 
 const { alpine } = texts;
-const alpineLesson = (
-  steps: readonly { text: string; keys?: string }[],
-  specs: readonly (readonly [string, string?])[],
-): TutorialStep[] => steps.map((step, i) => ({
-  ...step,
-  ...(specs[i]?.[0] && { start: { prepared: specs[i][0] } }),
-  ...(specs[i]?.[1] && { action: specs[i][1] }),
-}));
 
 const sharedTeenMeta: Partial<GameMeta> = {
   fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
@@ -253,38 +245,11 @@ const sharedTeenMeta: Partial<GameMeta> = {
   look: { ...look, music: undefined, effects: true },
 };
 
-const allTeenPartMeta: Readonly<Record<TeenMode, Partial<GameMeta>>> = {
-  combe: {
-    ...sharedTeenMeta,
-    summary: alpine.summary,
-    rules: [...alpine.rules, alpine.combeExtra],
-    tutorial: alpineLesson(alpine.combeLesson, [['lesson:steer', 'turned'], ['lesson:jump', 'jumped'], ['lesson:trick', 'tricked'], ['lesson:steer']]),
-  },
-  bosses: {
-    ...sharedTeenMeta,
-    summary: alpine.bossesSummary,
-    rules: [...alpine.rules, alpine.bossesExtra],
-    tutorial: alpineLesson(alpine.bossesLesson, [['lesson:absorb', 'absorbed'], ['lesson:steer', 'turned'], ['lesson:trick', 'tricked'], ['lesson:absorb']]),
-  },
-  park: {
-    ...sharedTeenMeta,
-    summary: alpine.parkSummary,
-    rules: [...alpine.rules, alpine.parkExtra],
-    tutorial: alpineLesson(alpine.parkLesson, [['lesson:jump', 'jumped'], ['lesson:trick', 'tricked'], ['lesson:rail', 'railed'], ['lesson:jump']]),
-  },
-};
-
 const teenPartMeta: Readonly<Record<string, Partial<GameMeta>>> = Object.fromEntries(
-  TEEN_MODES.map((mode) => [mode, allTeenPartMeta[mode]]),
+  TEEN_MODES.map((mode) => [mode, sharedTeenMeta]),
 );
 
-const teenLabels: Readonly<Record<TeenMode, string>> = {
-  combe: alpine.mountain,
-  bosses: alpine.bosses,
-  park: alpine.park,
-};
-
-const teenChoices = TEEN_MODES.map((value) => ({ value, label: teenLabels[value] }));
+const teenChoices = TEEN_MODES.map((value) => ({ value, label: alpine.mountain }));
 
 const teenOptions = TEEN_MODES.length > 0 ? [
   { ...meta.options![0], choices: [...meta.options![0].choices, ...teenChoices] },
@@ -312,7 +277,12 @@ const module: GameModule = {
     const teen = TEEN_MODES.length > 0 && age !== '3-6' && age !== '7-10';
     let pages = variants.get(loaded);
     if (!pages) variants.set(loaded, pages = []);
-    return pages[Number(teen)] ??= { ...loaded, meta: { ...loaded.meta, ...(teen ? teenMeta : meta) } };
+    const of = loaded.meta.parts?.of;
+    const next = teen ? teenMeta : meta;
+    return pages[Number(teen)] ??= {
+      ...loaded,
+      meta: { ...loaded.meta, ...next, ...(of && next.parts && { parts: { ...next.parts, of } }) },
+    };
   },
   create(ctx) {
     const mode = ctx.options.mode;

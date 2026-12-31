@@ -83,6 +83,8 @@ export interface GameMeta {
     variants?: { option: string; parent: string; only: readonly string[] };
     /** Per-part metadata overrides (summary, rules, tutorial, controls, screen shape, look). */
     meta?: Readonly<Record<string, Partial<GameMeta>>>;
+    /** Additional metadata supplied by a loaded part module once it arrives. */
+    of?: (value: string) => Partial<GameMeta> | undefined;
   }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; `first` comes with the game
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`

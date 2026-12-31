@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Age } from '../../core/ages';
 import type { GameInstance } from '../../core/contract';
 import { metaFor, optionApplies } from '../../core/options';
+import { withParts } from '../../core/parts';
 import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { planStart } from '../../shell/startPlan';
@@ -192,17 +193,18 @@ describe('the cost of a picture', () => {
 
 describe('ages and per-part starts (A)', () => {
   it('offers classic starts only for 3-6 and 7-10, and adds Combe alone for 11-14, 15 and no age', () => {
+    const loaded = withParts(module, (value) => ({ ...PARTS, combe }[value]));
     const modeValues = (age: Age | undefined) =>
-      module.forAge!(age, module).meta.options!.find((o) => o.id === 'mode')!.choices.map((c) => c.value);
+      loaded.forAge!(age, loaded).meta.options!.find((o) => o.id === 'mode')!.choices.map((c) => c.value);
 
     for (const age of ['3-6', '7-10'] as const) {
       expect(modeValues(age), age).toEqual(['descente', 'libre', 'jour']);
-      expect(module.forAge!(age, module).meta.options!.some((o) => o.id === 'materiel')).toBe(false);
-      expect(module.forAge!(age, module).meta.parts?.meta).toBeUndefined();
+      expect(loaded.forAge!(age, loaded).meta.options!.some((o) => o.id === 'materiel')).toBe(false);
+      expect(loaded.forAge!(age, loaded).meta.parts?.meta).toBeUndefined();
     }
 
     for (const age of [undefined, '11-14', '15'] as const) {
-      const teen = module.forAge!(age, module);
+      const teen = loaded.forAge!(age, loaded);
       expect(modeValues(age), String(age)).toEqual(['descente', 'libre', 'jour', 'combe']);
       // Disabled runs are not offered and carry no part meta.
       expect(teen.meta.parts?.meta?.bosses).toBeUndefined();
@@ -210,7 +212,7 @@ describe('ages and per-part starts (A)', () => {
       expect(metaFor(teen.meta, { mode: 'bosses' })).toBe(teen.meta);
       expect(metaFor(teen.meta, { mode: 'park' })).toBe(teen.meta);
 
-      // Classic starts keep niveau and classic meta; Combe shows materiel and per-part meta.
+      // Classic starts keep niveau and classic meta; Combe shows materiel and per-part meta (loaded from the part).
       const niveau = teen.meta.options!.find((o) => o.id === 'niveau')!;
       const materiel = teen.meta.options!.find((o) => o.id === 'materiel')!;
       expect(optionApplies(niveau, { mode: 'descente' })).toBe(true);
@@ -229,6 +231,10 @@ describe('ages and per-part starts (A)', () => {
       expect(partMeta.transientRound).toBe(true);
       expect(partMeta.tutorial?.length).toBe(4);
       expect(partMeta.rules).not.toEqual(metaFor(teen.meta, { mode: 'descente' }).rules);
+      expect(partMeta.summary).not.toBe(metaFor(teen.meta, { mode: 'descente' }).summary);
+      // Base module.meta keeps alpine lesson and rule texts out of the base pack until the part loads.
+      expect(module.meta.parts?.meta?.combe?.rules).toBeUndefined();
+      expect(module.meta.parts?.meta?.combe?.tutorial).toBeUndefined();
       // Teen starts have no difficulty level, so results are stored by part with level ''.
       expect(planStart(teen.meta, { mode: 'combe', materiel: 'skis', vue: '3d' }).level).toBeNull();
     }

@@ -70,7 +70,11 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     progress: () => profile?.of(meta.id).progress ?? '', acted: () => spoken.current?.acted(),
   }), [module, rules]);
   const options = form.options.value;
-  const played = useMemo(() => playedAs(meta, options), [meta, options]);
+  /** The part that these options need. The round starts once it is there. */
+  const part = partOf(module, options);
+  const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';
+  const isReady = isHere(part);
+  const played = useMemo(() => playedAs(meta, options), [meta, options, isReady]);
   const heard = isHeardIn(played);
   const recordings = hasRecordedVoice(meta.id);
   const selection = module.selection?.ready?.value;
@@ -90,10 +94,6 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     }) ?? null);
     return () => voice?.dispose();
   }, [module, session, meta]);
-  /** The part that these options need. The round starts once it is there. */
-  const part = partOf(module, options);
-  const isHere = (value: string | undefined) => value === undefined || openings.part(meta.id, value).value === 'open';
-  const isReady = isHere(part);
   /** The saved round goes on with its own options, so with its own part, whatever the form shows: only its look can be another one. */
   const keptOptions = round && (module.restoreRound?.(round.options, round.position) ?? round.options);
   const left = keptOptions && form.ofKept(keptOptions);

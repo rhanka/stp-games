@@ -24,6 +24,11 @@ describe('scoring, stars and bilingual lessons (E + G)', () => {
     expect(fastTrickyCombe.breakdown.tricks).toBe(3_500);
     expect(fastTrickyCombe.breakdown.line).toBeGreaterThan(0);
     expect(fastTrickyCombe.breakdown.time).toBeGreaterThan(0);
+    // Keep the coded Combe star thresholds (7,800 for 2 stars, 11,000 for 3 stars).
+    expect(scoreRun('combe', { ...baseCombe, trickScore: 0, falls: 0 }, 110).stars).toBe(2); // 3,300 + 4,500 = 7,800
+    expect(scoreRun('combe', { ...baseCombe, trickScore: 0, falls: 0 }, 111).stars).toBe(1); // 3,230 + 4,500 = 7,730
+    expect(scoreRun('combe', { ...baseCombe, trickScore: 1_100, falls: 0 }, 80).stars).toBe(3); // 5,400 + 4,500 + 1,100 = 11,000
+    expect(scoreRun('combe', { ...baseCombe, trickScore: 1_099, falls: 0 }, 80).stars).toBe(2); // 10,999
 
     const basePark = start('board', PARK_COURSE);
     const carefulPark = scoreRun('park', { ...basePark, trickScore: 0, falls: 0 }, 80);
@@ -84,14 +89,16 @@ describe('scoring, stars and bilingual lessons (E + G)', () => {
     bAbsorb.dispose();
   });
 
-  it('keeps all teen texts and short lessons under 60 chars, bilingual, and free of French faults', () => {
-    for (const lesson of [mainTexts.fr.alpine.combeLesson, mainTexts.fr.alpine.parkLesson, mainTexts.fr.alpine.bossesLesson]) {
+  it('keeps all teen texts and short lessons under 60 chars, bilingual, out of base texts, and free of French faults', () => {
+    expect('rules' in mainTexts.fr.alpine).toBe(false);
+    expect('combeLesson' in mainTexts.fr.alpine).toBe(false);
+    for (const lesson of [combeStory.fr.lesson, parkStory.fr.lesson, bossesStory.fr.lesson]) {
       for (const step of lesson) {
         expect([...step.text].length, step.text).toBeLessThanOrEqual(60);
         if (step.keys) expect([...step.keys].length, step.keys).toBeLessThanOrEqual(60);
       }
     }
-    for (const lesson of [mainTexts.en.alpine.combeLesson, mainTexts.en.alpine.parkLesson, mainTexts.en.alpine.bossesLesson]) {
+    for (const lesson of [combeStory.en.lesson, parkStory.en.lesson, bossesStory.en.lesson]) {
       for (const step of lesson) {
         expect([...step.text].length, step.text).toBeLessThanOrEqual(60);
         if (step.keys) expect([...step.keys].length, step.keys).toBeLessThanOrEqual(60);

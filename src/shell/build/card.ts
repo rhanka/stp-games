@@ -9,6 +9,13 @@ export function toCard({ meta }: GameModule): GameCard {
   const { id, title, summary, learning, players, endless, weight, parts, skins, draft } = meta;
   const known = existingGames[id];
   const energy = meta.energy ?? known?.energy;
+  const cardParts = parts && {
+    option: parts.option,
+    ...(parts.first !== undefined && { first: parts.first }),
+    ...(parts.only && { only: parts.only }),
+    ...(parts.levels === false && { levels: false as const }),
+    ...(parts.variants && { variants: parts.variants }),
+  };
   return {
     meta: {
       id, title, summary, learning, players,
@@ -17,7 +24,7 @@ export function toCard({ meta }: GameModule): GameCard {
       ...(energy && { energy }),
       ...(endless && { endless }),
       ...(weight && { weight }),
-      ...(parts && { parts }),
+      ...(cardParts && { parts: cardParts }),
       ...(skins && { skins }),
       ...(meta.showcase && { showcase: meta.showcase }),
       ...(draft && { draft }),

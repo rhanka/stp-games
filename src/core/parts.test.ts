@@ -68,3 +68,10 @@ it('starts in the first look when the chosen one is not there, and in the chosen
   expect(lacksLook(module.create(context({ decor: 'salon', niveau: '3' })))).toBe(false);
   expect(create.mock.lastCall![0]).toMatchObject({ options: { decor: 'salon', niveau: '3' }, skin: 'the salon' });
 });
+
+it('exposes optional metadata carried by a loaded part', () => {
+  const partWithMeta = Object.assign(() => ({}), { meta: { summary: 'Loaded part summary' } });
+  const module = withParts({ meta, create }, (value) => (value === 'b' ? partWithMeta : 'part a'));
+  expect(module.meta.parts?.of?.('a')).toBeUndefined();
+  expect(module.meta.parts?.of?.('b')).toEqual({ summary: 'Loaded part summary' });
+});

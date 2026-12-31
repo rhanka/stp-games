@@ -1,4 +1,4 @@
-import type { GameInstance, GameModule } from './contract';
+import type { GameInstance, GameMeta, GameModule } from './contract';
 
 /** The value of the option that names the part of a round; undefined when this choice needs none. A choice that the options do not have is the first one. */
 export function partOf({ meta: { parts } }: Pick<GameModule, 'meta'>, options: Readonly<Record<string, string>>): string | undefined {
@@ -25,8 +25,14 @@ export const lacksLook = (game: GameInstance): boolean => plain.has(game);
 export function withParts(module: GameModule, get: (value: string) => unknown): GameModule {
   const { parts, skins, options = [] } = module.meta;
   if (!parts && !skins) return module;
+  const partMeta = (value: string): Partial<GameMeta> | undefined => {
+    const loaded = get(value) as { meta?: Partial<GameMeta> } | undefined;
+    return loaded?.meta;
+  };
+  const meta = parts ? { ...module.meta, parts: { ...parts, of: partMeta } } : module.meta;
   return {
     ...module,
+    meta,
     create(given) {
       const look = skinOf(module, given.options);
       const skin = look === undefined ? undefined : get(look);
