@@ -3,7 +3,23 @@ import type { GameMeta, GameOption } from './contract';
 
 /** False when the option depends on another one that has a different value. */
 export function optionApplies({ when }: GameOption, values: Readonly<Record<string, string>>): boolean {
-  return !when || values[when.option] === when.value;
+  if (!when) return true;
+  const current = values[when.option];
+  return current === when.value || (when.more?.includes(current) ?? false);
+}
+
+const mergedMeta = new WeakMap<GameMeta, WeakMap<Partial<GameMeta>, GameMeta>>();
+
+/** Resolves any per-part metadata overrides supplied by the loaded part, keeping a stable object reference. */
+export function metaFor(meta: GameMeta, options: Readonly<Record<string, string>> = {}): GameMeta {
+  const value = meta.parts && (options[meta.parts.option] ?? meta.parts.first);
+  const extra = value !== undefined ? meta.parts?.of?.(value) : undefined;
+  if (!extra) return meta;
+  let byExtra = mergedMeta.get(meta);
+  if (!byExtra) mergedMeta.set(meta, byExtra = new WeakMap());
+  let resolved = byExtra.get(extra);
+  if (!resolved) byExtra.set(extra, resolved = { ...meta, ...extra });
+  return resolved;
 }
 
 /** Another look of the same round, made for some ages: the rules and the position are the same in each one. */

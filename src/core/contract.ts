@@ -81,6 +81,8 @@ export interface GameMeta {
     levels?: false;
     /** Additional files selected by a secondary option under one primary choice. Old primary values of these files select the same variant. */
     variants?: { option: string; parent: string; only: readonly string[] };
+    /** Additional metadata supplied by a loaded part module once it arrives. */
+    of?: (value: string) => Partial<GameMeta> | undefined;
   }; // each choice of this option, or those of `only`, has a file parts/<value>.ts; `first` comes with the game
   levelPaths?: { mode: string; fixed: Readonly<Record<string, number>> }; // independent numbered paths, one per value of the mode option
   skins?: { option: string; only: readonly string[] }; // looks beside the first one: each choice of `only` has a file parts/<value>.ts too, never waited for. The option has no `when`
@@ -118,7 +120,7 @@ export interface GameOption {
   choices: { value: string; label: string; energy?: Energy; says?: string; ages?: readonly Age[] }[]; // energy: when this choice changes that of the game; says: one sentence shown under the row while it is chosen; ages: a look made for them, chosen already for a visit at that age. Never on a level
   default: string;
   remember?: true;                // remember this preference on the device between visits
-  when?: { option: string; value: string }; // shown only while another option has this value
+  when?: { option: string; value: string; more?: readonly string[] }; // shown only while another option has `value` (or one of `more`)
   rungs?: true;                    // a ladder: each choice is a level, named by its number, a little stronger than the one before
   beyond?: true;                   // a ladder that goes on past its last declared choice with positive integer values
   was?: Readonly<Record<string, string>>; // values of an earlier release, and the choice that each one is today
@@ -161,7 +163,7 @@ export interface GameShape {
   readonly wide: boolean;
   /** The usable stage of a screen held upright, for a game with `meta.upright`: the stage below the message band, `width` units wide. Absent: the box is `meta.view`. */
   readonly upright?: boolean;
-  /** CSS pixels per logical unit, for such an upright box: a height in units times this is its height on the screen. */
+  /** CSS pixels per logical unit, for a wide or upright box: a height in units times this is its height on the screen. */
   readonly pixels?: number;
   /** How far down the pieces of the page go in the corners of a wide box: pause, score and message at the left, help and view at the right. */
   readonly over: { readonly left: number; readonly right: number };

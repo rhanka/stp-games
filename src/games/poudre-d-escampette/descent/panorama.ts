@@ -1,9 +1,12 @@
 import { half } from '../../../gl3d/bake';
-import { MODEL_FLOATS } from '../../../gl3d/scene';
+import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
-import ridges from './assets/alpine-ridges.webp';
-import foothills from './assets/alpine-near.webp';
-import { drawModel } from './render';
+
+const empty = () => {};
+/** Draws a pre-baked model without pulling render.ts into the deferred chunk. */
+export function drawLaterModel(r: Renderer3D, name: string, model: Model, translucent?: boolean) {
+  r.still(name, () => model, empty, model, translucent);
+}
 
 const DEG = Math.PI / 180;
 const PHOTO = half(-5);
@@ -64,10 +67,10 @@ function layer(url: string, radius: number, rise: number, lifetime: AbortSignal)
   }, model => model.atlas.close());
 }
 
-export function createPanorama() {
+export function createPanorama(urls: readonly [string, string] = ['ridges', 'foothills']) {
   const lifetime = new AbortController();
   // The foothills' bottom arc stays behind the furthest strip, even when parallax pulls it forward.
-  const layers = [layer(ridges, 960, 1.25, lifetime.signal), layer(foothills, 330, 1.24, lifetime.signal)];
+  const layers = [layer(urls[0], 960, 1.25, lifetime.signal), layer(urls[1], 330, 1.24, lifetime.signal)];
   let started = false;
   return {
     start() { started = true; for (const load of layers) load(); },
@@ -79,7 +82,7 @@ export function createPanorama() {
         r.push();
         if (i === 0) r.translate(x * .88, y + 14, -s);
         else r.translate(x * .15 + 6 * Math.sin(s / 105), y - 3, -s + 20 * Math.sin(s / 140));
-        drawModel(r, `descent-panorama-${i}`, model);
+        drawLaterModel(r, `descent-panorama-${i}`, model);
         r.pop();
       }
     },

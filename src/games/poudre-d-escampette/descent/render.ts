@@ -46,7 +46,7 @@ export class DescentRenderer extends SteppedRenderer {
     return super.link(vertex, fragment, (v, f) => this.descentShaders(...atlasShaders(v, f)));
   }
 
-  private descentShaders(vertex: string, fragment: string): [string, string] {
+  protected descentShaders(vertex: string, fragment: string): [string, string] {
     // Replace the adjacent-joint skinning for cars with the studio rig’s two arbitrary joints.
     vertex = vertex.replace('joints[16];', 'joints[22];').replace(/if\s*\(vUV\.z\s*<\s*-0\.5\s*&&\s*j\s*>=\s*0\)\s*\{[^}]*\}/, `
   if (vUV.z == -4.0) {

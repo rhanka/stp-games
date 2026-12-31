@@ -133,13 +133,16 @@ it('gives the whole stage to a wide box, and says how far the pieces of the page
   const { scale, left, top, message, controls, shape } = placeWide(stage, 540, { width: 48, height: 76 });
   expect([left, top, shape.wide, shape.height]).toEqual([0, 0, true, 540]);
   expect(shape.width * scale).toBeCloseTo(stage.width, 9);
+  expect(shape.pixels).toBeCloseTo(scale, 9);
   expect(controls).toEqual({ at: 'corner', left: 1208, top: 56 });
   // The pause of 48 px, the capsule of 52, then the message.
   expect(message).toEqual({ top: 116, height: TOAST, width: 296 });
   expect(shape.over.left * scale).toBeCloseTo(116 + MESSAGE, 9);
   expect(shape.over.right * scale).toBeCloseTo(140, 9);
   // In a lesson the bar stays above the stage: nothing lies over it.
-  expect(placeWide(stage, 540, null, false).shape.over).toEqual({ left: 0, right: 0 });
+  const lesson = placeWide(stage, 540, null, false);
+  expect(lesson.shape.over).toEqual({ left: 0, right: 0 });
+  expect(lesson.shape.pixels).toBeCloseTo(lesson.scale, 9);
 });
 
 it('narrows the message of a wide box for a game that asks for it, and changes nothing else', () => {

@@ -73,12 +73,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
     byButton.current = false;
   }, [index]);
 
-  let text: string;
-  if (!step) text = texts.allDone;
-  else if (blocked !== null) text = blocked;
-  else if (completed) text = texts.rightStep;
-  else if (state.phase === 'ended') text = texts.over;
-  else text = step.text;
+  const text = !step ? texts.allDone : blocked ?? (completed ? texts.rightStep : state.phase === 'ended' ? texts.over : step.text);
 
   const position = texts.stepOf(index + 1, steps.length);
   return (
@@ -134,26 +129,24 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
 function Target({ target, meta, game }: { target: Rect; meta: GameMeta; game: GameInstance }) {
   const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const { style, parentElement } = frame.current!;
-    const { view, wide } = meta;
+    const { style, parentElement: parent } = frame.current!;
+    const { view, wide, upright } = meta;
     const put = (side: 'left' | 'top' | 'width' | 'height', value: number, total: number) => {
       style[side] = `${(value / total) * 100}%`;
     };
-    const wideBox = (across: number, room: number) => {
-      const height = lessonHeight(wide!, room);
-      return { width: (height * across) / room, height };
-    };
-    const uprightBox = (across: number, room: number) => ({ width: meta.upright!.width, height: (meta.upright!.width * room) / across });
     let next = 0;
     const follow = () => {
       const { x, y, width, height } = game.target3d?.(target) ?? target;
-      const box = wide && parentElement?.closest('.stage-wide') ? wideBox(parentElement.clientWidth, parentElement.clientHeight)
-        : meta.upright && parentElement?.closest('.stage-upright') ? uprightBox(parentElement.clientWidth, parentElement.clientHeight) : view;
+      const across = parent?.clientWidth ?? 0;
+      const room = parent?.clientHeight ?? 0;
+      const h = wide ? lessonHeight(wide, room) : 0;
+      const box = wide && parent?.closest('.stage-wide') ? { width: (h * across) / room, height: h }
+        : upright && parent?.closest('.stage-upright') ? { width: upright.width, height: (upright.width * room) / across } : view;
       put('left', x, box.width);
       put('top', y, box.height);
       put('width', width, box.width);
       put('height', height, box.height);
-      if (game.target3d || wide || meta.upright) next = requestAnimationFrame(follow);
+      if (game.target3d || wide || upright) next = requestAnimationFrame(follow);
     };
     follow();
     return () => cancelAnimationFrame(next);

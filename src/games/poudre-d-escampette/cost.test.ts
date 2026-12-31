@@ -6,6 +6,8 @@ import { fillOf } from '../../gl3d/testFill';
 import { placeWide } from '../../shell/placeBoard';
 import { VIEW } from './controls';
 import module from './index';
+import './later';
+import combe from './parts/combe';
 import descente from './parts/descente';
 
 const { shape, scale, left, top } = placeWide({ width: 1256, height: 776 }, module.meta.wide!.height);
@@ -24,4 +26,22 @@ it.each([
     expect(glass).toBe(0);
     expect(discs).toBeLessThan(0.6);
   }
+});
+
+it.each([
+  ['upright phone', { width: 390, height: 844 }],
+  ['flat phone', { width: 844, height: 390 }],
+] as const)('paints few pixels twice in the Bowl on %s', (_, box) => {
+  const game = module.create({ ...createTestContext({ meta: module.meta, options: { mode: 'combe', materiel: 'skis', vue: '3d' } }), part: combe });
+  game.fit!({ ...box, wide: box.width > box.height, upright: box.height > box.width, over: { left: 0, right: 0 } });
+  for (let i = 0; i < 16; i++) {
+    advance(game, 1.5);
+    const { solid, glass, discs } = fillOf(createRecordingRenderer3D({ ...box, level: 'medium' }).record(game), {
+      ...box, left: 0, top: 0, scale: 1, free: { x: 0, y: 0, width: 1, height: 1 },
+    });
+    expect(solid).toBeLessThan(1.8);
+    expect(glass).toBe(0);
+    expect(discs).toBeLessThan(0.6);
+  }
+  game.dispose();
 });

@@ -4,7 +4,6 @@ import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { box } from './box';
 import { createHand, VIEW } from './controls';
-import { look } from './look';
 import { createFlat } from './flat';
 import { type Banner, drawRun, drawStation, drawThumb, layoutOf, nameOfTrick, touchedAt, UPRIGHT } from './hud';
 import { clamp, DT } from './maths';
@@ -231,35 +230,38 @@ function createClassic(ctx: GameContext): GameInstance {
 /** A lesson has no goal, and no end. */
 const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
 
+/** Per-run release switches for the teen mountain runs (release order: combe -> bosses -> park). */
+const TEEN_RUNS = { combe: true, bosses: false, park: false } as const;
+const TEEN_MODES = (['combe', 'bosses', 'park'] as const).filter((mode) => TEEN_RUNS[mode]);
+
 const { alpine } = texts;
-const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe', choices: [{ value: 'combe', label: alpine.mountain }] };
-const alpineMeta: Partial<GameMeta> = {
-  summary: alpine.summary, rules: alpine.rules, tutorial: undefined,
-  fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
-  upright: { width: 360 }, around: true,
-  look: { ...look, music: undefined, effects: true },
-  parts: { option: 'mode', first: 'combe', levels: false },
-  options: [alpineMode, {
-    id: 'materiel', label: alpine.gear, default: 'skis', remember: true, when: { option: 'mode', value: 'combe' },
+const [modeOption, levelOption, viewOption] = meta.options!;
+const teenOptions = TEEN_MODES.length ? [
+  { ...modeOption, choices: [...modeOption.choices, ...TEEN_MODES.map((value) => ({ value, label: alpine[value] }))] },
+  { ...levelOption, when: { option: 'mode', value: 'descente', more: ['libre', 'jour'] } },
+  {
+    id: 'materiel', label: alpine.gear, default: 'skis', remember: true as const,
+    when: { option: 'mode', value: TEEN_MODES[0], ...(TEEN_MODES.length > 1 && { more: TEEN_MODES.slice(1) }) },
     choices: [{ value: 'skis', label: alpine.skis }, { value: 'board', label: alpine.board }],
-  }, meta.options![2]],
-};
+  },
+  viewOption,
+] : meta.options!;
 
 const variants = new WeakMap<GameModule, [GameModule?, GameModule?]>();
 const module: GameModule = {
-  meta: {
-    ...meta,
-    options: [{ ...meta.options![0], choices: [...meta.options![0].choices, ...alpineMode.choices] }, ...meta.options!.slice(1)],
-  },
-  forAge(_age, loaded) {
-    // The alpine descent is being built beside this game, for teenagers: no age gets it yet.
-    const classic = true as boolean;
+  meta: { ...meta, options: teenOptions },
+  forAge(age, loaded) {
+    const teen = TEEN_MODES.length > 0 && age !== '3-6' && age !== '7-10';
     let pages = variants.get(loaded);
     if (!pages) variants.set(loaded, pages = []);
-    return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };
+    return pages[Number(teen)] ??= { ...loaded, meta: { ...loaded.meta, options: teen ? teenOptions : meta.options } };
   },
   create(ctx) {
-    if (ctx.options.mode === 'combe') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
+    const { mode } = ctx.options;
+    if (Object.hasOwn(TEEN_RUNS, mode)) {
+      if (!TEEN_RUNS[mode as keyof typeof TEEN_RUNS]) throw new Error(`Run ${mode} is disabled`);
+      return (ctx.part as (context: GameContext) => GameInstance)(ctx);
+    }
     return createClassic(ctx);
   },
   scene: FluidRenderer,

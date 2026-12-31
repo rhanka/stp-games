@@ -2,6 +2,7 @@
 import type { Age } from '../../core/ages';
 import { CATEGORIES } from '../../core/categories';
 import type { Energy, GameMeta } from '../../core/contract';
+import { metaFor } from '../../core/options';
 import { locale } from '../../core/i18n';
 import { t } from '../learning/texts';
 import { ageName, suits } from './age';
@@ -21,10 +22,18 @@ export function energyOf({ energy, categories = [] }: Pick<CardMeta, 'energy' | 
   return categories.length === 0 || categories.includes('adresse') ? 'lively' : 'calm';
 }
 
-/** The game as it is played with these options: one of them can change its level. The same object when none does. */
+const energyMeta = new WeakMap<GameMeta, Map<Energy, GameMeta>>();
+
+/** The game as it is played with these options: one of them can change its level. Stable reference per resolved meta and energy. */
 export function playedAs(meta: GameMeta, options: Readonly<Record<string, string>>): GameMeta {
-  const energy = meta.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
-  return energy ? { ...meta, energy } : meta;
+  const active = metaFor(meta, options);
+  const energy = active.options?.flatMap(({ id, choices }) => choices.find(({ value }) => value === options[id])?.energy ?? [])[0];
+  if (!energy || energy === active.energy) return active;
+  let byEnergy = energyMeta.get(active);
+  if (!byEnergy) energyMeta.set(active, byEnergy = new Map());
+  let resolved = byEnergy.get(energy);
+  if (!resolved) byEnergy.set(energy, resolved = { ...active, energy });
+  return resolved;
 }
 
 const labels = texts.categories;

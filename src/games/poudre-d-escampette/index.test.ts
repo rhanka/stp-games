@@ -1,18 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Age } from '../../core/ages';
 import type { GameInstance } from '../../core/contract';
-import { advance, createRecordingRenderer, createTestContext, press, tap } from '../../core/testing';
-import { createRecordingRenderer3D } from '../../gl3d/testing';
+import { metaFor, optionApplies } from '../../core/options';
+import { withParts } from '../../core/parts';
+import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
+import { Scene } from '../../gl3d/scene';
+import { createRecordingRenderer3D, sceneStats } from '../../gl3d/testing';
+import { isHeardIn, placeOf, worldOf } from '../../shell/look';
+import { planStart } from '../../shell/startPlan';
 import { VIEW } from './controls';
 import { createGhost, createTrace } from './ghost';
 import module from './index';
 import type { Mode } from './mode';
+import bosses from './descent/bossesPart';
+import combe from './parts/combe';
 import descente from './parts/descente';
 import jour from './parts/jour';
 import libre from './parts/libre';
+import park from './descent/parkPart';
+import { setAlpineLater } from './descent/run';
+import alpineLater from './later';
 import { allStars, load, nothing, read, save, STORAGE_KEY } from './progress';
 import { createRide, REST, robot, step } from './rules';
 import { planOfDay, RUNS } from './runs';
 import { createSlope } from './slope';
+import { en as enTexts, fr as frTexts } from './texts';
 
 const PARTS: Record<string, Mode> = { descente, libre, jour };
 const kept = new Map<string, string>();
@@ -181,5 +195,106 @@ describe('the cost of a picture', () => {
     const r = createRecordingRenderer(VIEW);
     open({ vue: '2d', mode: 'jour' }).render(r);
     expect(r.calls.length).toBeGreaterThan(50);
+  });
+  it.each(['skis', 'board'] as const)('keeps the Bowl within tighter draw-call and triangle caps on %s', (materiel) => {
+    const ctx = createTestContext({ meta: module.meta, options: { mode: 'combe', materiel, vue: '3d' } });
+    const game = module.create({ ...ctx, part: combe });
+    const medScene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level: 'medium' });
+    const lowScene = new Scene({ view: { width: 390, height: 844 }, theme: testTheme, reducedMotion: false, level: 'low' });
+    for (let i = 0; i < 24 && !game.outcome.value; i++) {
+      advance(game, 0.5);
+      medScene.reset();
+      game.render3d!(medScene);
+      const med = sceneStats(medScene);
+      expect(med.drawCalls).toBeLessThanOrEqual(24);
+      expect(med.triangles).toBeLessThanOrEqual(65_000);
+      lowScene.reset();
+      game.render3d!(lowScene);
+      const low = sceneStats(lowScene);
+      expect(low.drawCalls).toBeLessThanOrEqual(24);
+      expect(low.triangles).toBeLessThanOrEqual(22_000);
+    }
+    game.dispose();
+  });
+});
+
+describe('ages and per-part starts (A)', () => {
+  it('offers classic starts only for 3-6 and 7-10, and adds Combe alone for 11-14, 15 and no age', () => {
+    const loaded = withParts(module, (value) => ({ ...PARTS, combe }[value]));
+    const modeValues = (age: Age | undefined) =>
+      loaded.forAge!(age, loaded).meta.options!.find((o) => o.id === 'mode')!.choices.map((c) => c.value);
+
+    for (const age of ['3-6', '7-10'] as const) {
+      const young = loaded.forAge!(age, loaded);
+      expect(modeValues(age), age).toEqual(['descente', 'libre', 'jour']);
+      expect(young.meta.options!.some((o) => o.id === 'materiel')).toBe(false);
+      expect(metaFor(young.meta, { mode: 'descente' })).toBe(young.meta);
+    }
+
+    for (const age of [undefined, '11-14', '15'] as const) {
+      const teen = loaded.forAge!(age, loaded);
+      expect(modeValues(age), String(age)).toEqual(['descente', 'libre', 'jour', 'combe']);
+      // Each teen mode has its own distinct label in both languages, and the offered Combe choice uses its own label.
+      expect(new Set([frTexts.alpine.combe, frTexts.alpine.bosses, frTexts.alpine.park]).size).toBe(3);
+      expect(new Set([enTexts.alpine.combe, enTexts.alpine.bosses, enTexts.alpine.park]).size).toBe(3);
+      expect(teen.meta.options!.find((o) => o.id === 'mode')!.choices.find((c) => c.value === 'combe')!.label).toBe(frTexts.alpine.combe);
+      // Disabled runs are not offered and carry no part meta.
+      expect(metaFor(teen.meta, { mode: 'bosses' })).toBe(teen.meta);
+      expect(metaFor(teen.meta, { mode: 'park' })).toBe(teen.meta);
+
+      // Classic starts keep niveau and classic meta; Combe shows materiel and per-part meta (loaded from the part).
+      const niveau = teen.meta.options!.find((o) => o.id === 'niveau')!;
+      const materiel = teen.meta.options!.find((o) => o.id === 'materiel')!;
+      expect(optionApplies(niveau, { mode: 'descente' })).toBe(true);
+      expect(optionApplies(materiel, { mode: 'descente' })).toBe(false);
+      expect(metaFor(teen.meta, { mode: 'descente' }).fingers).toBe(2);
+      expect(metaFor(teen.meta, { mode: 'descente' }).upright).toBeUndefined();
+      expect(planStart(teen.meta, { mode: 'descente', niveau: 'facile', vue: '3d' }).level?.id).toBe('niveau');
+
+      expect(optionApplies(niveau, { mode: 'combe' })).toBe(false);
+      expect(optionApplies(materiel, { mode: 'combe' })).toBe(true);
+      const partMeta = metaFor(teen.meta, { mode: 'combe' });
+      expect(partMeta.hands).toBe('one');
+      expect(partMeta.fingers).toBeUndefined();
+      expect(partMeta.upright).toEqual({ width: 360 });
+      expect(partMeta.around).toBe(true);
+      expect(partMeta.transientRound).toBe(true);
+      expect(placeOf(partMeta)).toBe('garden');
+      expect(isHeardIn(partMeta)).toBe(true);
+      expect(worldOf(partMeta)).toBeUndefined();
+      expect(partMeta.tutorial?.length).toBe(4);
+      expect(partMeta.rules).not.toEqual(metaFor(teen.meta, { mode: 'descente' }).rules);
+      expect(partMeta.summary).not.toBe(metaFor(teen.meta, { mode: 'descente' }).summary);
+      // Base module.meta keeps all alpine part metadata and look.ts out of the base pack until the part loads.
+      expect(module.meta.parts?.of).toBeUndefined();
+      const baseIndex = readFileSync(resolve(import.meta.dirname, 'index.ts'), 'utf8');
+      expect(baseIndex).not.toContain("from './look'");
+      expect(baseIndex).not.toContain("from './descent/");
+      expect(baseIndex).not.toContain("from './stories/");
+      // Teen starts have no difficulty level, so results are stored by part with level ''.
+      expect(planStart(teen.meta, { mode: 'combe', materiel: 'skis', vue: '3d' }).level).toBeNull();
+    }
+
+    // Creating the enabled Bowl part via module.create works on both crafts.
+    setAlpineLater(alpineLater);
+    try {
+      for (const materiel of ['skis', 'board'] as const) {
+        const ctx = createTestContext({ meta: module.meta, options: { mode: 'combe', materiel, vue: '2d' } });
+        const game = module.create({ ...ctx, part: combe });
+        advance(game, 0.2);
+        const r = createRecordingRenderer(VIEW);
+        game.render(r);
+        expect(r.calls.length, materiel).toBeGreaterThan(10);
+        game.dispose();
+      }
+    } finally {
+      setAlpineLater(undefined);
+    }
+
+    // Disabled teen runs are refused by create(), even when a part factory is passed.
+    for (const [mode, factory] of [['bosses', bosses], ['park', park]] as const) {
+      const ctx = createTestContext({ meta: module.meta, options: { mode, materiel: 'skis', vue: '2d' } });
+      expect(() => module.create({ ...ctx, options: { ...ctx.options, mode }, part: factory }), mode).toThrow();
+    }
   });
 });

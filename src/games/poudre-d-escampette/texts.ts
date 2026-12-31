@@ -5,16 +5,12 @@ import type { HeroId } from './rules';
 
 export const fr = {
   alpine: {
-    mountain: 'La grande combe',
+    combe: 'La grande combe',
+    bosses: 'Les bosses',
+    park: 'Le snowpark',
     gear: 'Équipement',
-    skis: 'Skis',
-    board: 'Snowboard',
-    summary: 'Trace ta ligne en skis ou en snowboard dans une combe alpine.',
-    rules: [
-      ['Glisse de côté pour tourner.', 'Tourne avec ← et → ou le stick gauche.'],
-      ['Maintiens pour te baisser. Relâche pour sauter.', 'Maintiens ↓, Espace ou le bouton du bas pour te baisser. Relâche pour sauter.'],
-      'Suis le couloir entre les arbres et franchis les deux bosses.',
-    ] as Words[],
+    skis: 'À skis',
+    board: 'En snowboard',
   },
   title: 'Poudre d’escampette',
   summary: 'Dévale la montagne à skis, saute, tourne, et sème la boule de neige qui te suit.',
@@ -54,16 +50,12 @@ export const fr = {
 export type Texts = typeof fr;
 export const en: Texts = {
   alpine: {
-    mountain: 'The alpine bowl',
+    combe: 'The alpine bowl',
+    bosses: 'The moguls',
+    park: 'The snowpark',
     gear: 'Equipment',
     skis: 'Skis',
     board: 'Snowboard',
-    summary: 'Pick a line through an alpine bowl on skis or a snowboard.',
-    rules: [
-      ['Slide sideways to turn.', 'Turn with ← and → or the left stick.'],
-      ['Hold to crouch. Release to jump.', 'Hold ↓, Space or the bottom button to crouch. Release to jump.'],
-      'Follow the corridor between the trees and ride over both jumps.',
-    ],
   },
   title: 'Snow and Away',
   summary: 'Race down the mountain on skis, jump, spin, and outrun the snowball behind you.',

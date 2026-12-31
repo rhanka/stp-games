@@ -2,10 +2,21 @@ import { half } from '../../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
 import { clamp } from '../maths';
-import { grade, ground } from './course';
+import type { Sculptor } from '../sculptor';
+import { drawLaterModel } from './panorama';
+import type { RiderPose } from './rider';
 import type { Ride } from './rules';
-import { coursePoint, type RiderPose } from './rider';
-import { drawModel } from './render';
+import type { Course } from './track';
+
+/** Transforms a point on the rig to course coordinates, where distance increases downhill. */
+export function coursePoint({ position: [x, y, z], heading, pitch }: RiderPose) {
+  const ch = Math.cos(heading), sh = Math.sin(heading);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return (side: number, up: number, back: number) => {
+    const depth = cp * back - sp * up;
+    return [x + ch * side - sh * depth, y + cp * up + sp * back, -z - sh * side - ch * depth] as const;
+  };
+}
 
 const LIMIT = 72;
 const SHADOWS = 12;
@@ -29,7 +40,25 @@ export function contacts(r: Readonly<Ride>): readonly [Pick<Edge, 'x' | 's'>, Pi
   return [contact(-1), contact(1)];
 }
 
-export function createTracks() {
+/** Sculpted props that never appear on the opening picture: mid-slope cliffs (s >= 715 m) and the finish banner (s = 1920 m). */
+export function drawFarProps(o: Sculptor, course: Course, k: number) {
+  const s0 = k * course.strip, end = s0 + course.strip;
+  for (const { x, s, size, tone, kind } of course.featuresAt(k)) {
+    if (kind !== 'cliff') continue;
+    o.at(x, course.ground(x, s + 2.2), -(s + .2));
+    for (const [col, ox, oy, oz, w, h, d] of [
+      [0x475970, 0, .45, 0, 1.9, .92, 2.2], [0x6d7f96, -.55, .42, -.4, .65, .85, 1.5], [0x5a6c83, .55, .38, -.3, .65, .78, 1.6],
+    ]) o.paint(col, 'stone').box(size * ox, tone * oy, oz, size * w, tone * h, d);
+  }
+  if (course.length >= s0 && course.length < end) {
+    const cx = course.centre(course.length);
+    for (const side of [-1, 1]) o.at(cx + side * 10, course.ground(cx + side * 10, course.length), -course.length).paint(0x18556b).box(0, 2.15, 0, .25, 4.3, .28);
+    o.at(cx, course.ground(cx + 10, course.length) + 3.85, -course.length);
+    for (let i = 0; i < 20; i++) for (let row = 0; row < 2; row++) o.paint((i + row) % 2 ? 0x174960 : 0xf5f6e9, 'cloth').box(i - 9.5, row * .37, 0, 1, .37, .13);
+  }
+}
+
+export function createTracks(course: Course) {
   const history: (Mark | null)[] = [];
   const data = new Float32Array((LIMIT * 2 * 5 + SHADOWS * 15) * MODEL_FLOATS);
   const packed = new Uint16Array(data.buffer);
@@ -45,7 +74,6 @@ export function createTracks() {
     data[v] = x;
     data[v + 1] = y;
     data[v + 2] = -s;
-    // The groove and shadow shader pages supply their own colour.
     packed[v * 2 + 16] = half(across);
     packed[v * 2 + 17] = half(along);
     packed[v * 2 + 19] = half(mode);
@@ -67,13 +95,13 @@ export function createTracks() {
     const chest = height + .37;
     const cl = Math.cos(lean), sl = Math.sin(lean);
     const toCourse = coursePoint(pose);
-    const gx = grade(x, s, .5, true);
-    const gs = grade(x, s, .5);
+    const gx = course.grade(x, s, .5, true);
+    const gs = course.grade(x, s, .5);
     const rate = Math.max(.26, .40 - gx * .76 - gs * .48);
     type Joint = readonly [number, number, number];
     const project = ([u, v, w]: Joint) => {
       const [ox, oy, os] = toCourse(u * cl - v * sl, v * cl + u * sl, w);
-      const t = Math.max(0, (oy - ground(ox, os)) / rate);
+      const t = Math.max(0, (oy - course.ground(ox, os)) / rate);
       return [ox - t * .76, os - t * .48];
     };
     const segment = (a: Joint, b: Joint, radius: number) => {
@@ -91,7 +119,7 @@ export function createTracks() {
           const u = i - 1;
           const px = ax + ux * at + us * u * width;
           const ps = as + us * at - ux * u * width;
-          point(px, ps, u, row === 0 ? -1 : row === 4 ? 1 : 0, 4, ground(px, ps) + .034);
+          point(px, ps, u, row === 0 ? -1 : row === 4 ? 1 : 0, 4, course.ground(px, ps) + .034);
           const n = vertex - 1;
           if (row && i) quad(n - 4, n - 1);
         }
@@ -116,7 +144,8 @@ export function createTracks() {
 
   return {
     step(r: Readonly<Ride>) {
-      if (r.air || r.fall) {
+      if (r.s < next - 2) { history.length = 0; next = 0; }
+      if (r.air || r.fall || r.railId) {
         if (history.at(-1)) history.push(null);
         return;
       }
@@ -129,7 +158,7 @@ export function createTracks() {
         const x = edge.x + u * dx;
         const s = edge.s + u * ds;
         const height = 0.014 + Math.max(0, 1 - Math.abs(Math.abs(u) - .54) * 2) * .016;
-        return { x, s, y: ground(x, s) + height };
+        return { x, s, y: course.ground(x, s) + height };
       }));
       history.push({ rows, s: r.s });
       if (history.length > LIMIT) history.splice(0, history.length - LIMIT);
@@ -157,7 +186,7 @@ export function createTracks() {
         model.indices = triangles.subarray(0, index);
         model.revision++;
       }
-      drawModel(r, 'descent-grooves', model, true);
+      drawLaterModel(r, 'descent-grooves', model, true);
     },
   };
 }

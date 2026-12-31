@@ -1,6 +1,7 @@
 // The texts leave the sources of the shell in a build only: here, what the sources become.
+import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { drawnAfterStart, inOneLanguage, withoutTexts } from './languages';
+import { drawnAfterStart, inOneLanguage, withoutTexts, wordsOf } from './languages';
 
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!./*'], { query: '?raw', import: 'default', eager: true });
 const holds = Object.entries(sources).filter(([, code]) => /\bspoken\(\{ fr, en \}\)/.test(code));
@@ -23,4 +24,12 @@ it('leaves no text in the page, and one language in each file', () => {
 it('has the first drawing wait for the first script, and says so when the page has changed its form', () => {
   expect(drawnAfterStart('<head><script type="module" crossorigin src="./a.js"></script></head>')).toBe('<head><script type="module" blocking="render" crossorigin src="./a.js"></script></head>');
   for (const page of ['', '<script src="./a.js"></script>', '<script type="module" src="a"></script><script type="module" src="b"></script>']) expect(() => drawnAfterStart(page), page).toThrow('one script');
+});
+
+it('splits alpine part texts into the combe part rather than the base ski pack', async () => {
+  const words = await wordsOf(resolve(import.meta.dirname, '../..'));
+  expect(words.get('poudre-d-escampette')).toEqual(['games/poudre-d-escampette/texts.ts']);
+  expect(words.get('poudre-d-escampette/combe')).toEqual(['games/poudre-d-escampette/stories/combe.ts']);
+  expect(words.has('poudre-d-escampette/bosses')).toBe(false);
+  expect(words.has('poudre-d-escampette/park')).toBe(false);
 });
