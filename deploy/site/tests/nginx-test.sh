@@ -62,6 +62,7 @@ grep -qi '^content-type: application/octet-stream' "$work/headers" || fail '.car
 
 curl -sI -H "Host: $host" "$base/" > "$work/headers"
 grep -qi '^permissions-policy:.*magnetometer=()' "$work/headers" || fail 'Permissions-Policy lacks magnetometer=()'
+grep -qiE '^permissions-policy:.*[ ,]payment=\(self\)(,|[[:space:]]*$)' "$work/headers" || fail 'Permissions-Policy lacks payment=(self)'
 grep -qi '^strict-transport-security: max-age=31536000' "$work/headers" || fail 'missing Strict-Transport-Security'
 grep -qi '^x-content-type-options: nosniff' "$work/headers" || fail 'missing X-Content-Type-Options'
 grep -qi '^cache-control: no-cache' "$work/headers" || fail 'home page is not no-cache'

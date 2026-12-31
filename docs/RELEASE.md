@@ -169,7 +169,7 @@ X-Content-Type-Options: nosniff
 Referrer-Policy: no-referrer
 Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Resource-Policy: same-origin
-Permissions-Policy: camera=(), geolocation=(), microphone=()
+Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(self)
 ```
 
 The app needs its own scripts, styles, icons, fonts, manifest and service worker, and `connect-src` for the downloads of that worker and of the games.
