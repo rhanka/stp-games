@@ -2,18 +2,20 @@ import { orbit, perspective } from '../../../gl3d/matrix';
 import type { EyeView, Renderer3D, SceneLook } from '../../../gl3d/types';
 import { clamp, near } from '../maths';
 import { SKIES } from '../sky';
-import { centre, ground, snow } from './course';
+import { COMBE_COURSE } from './course';
 import { createEffects } from './effects';
-import { createLand } from './land';
+import { createLand, type StripDecorator } from './land';
 import { createPanorama } from './panorama';
 import { createSacha } from './sacha';
 import type { RiderPose } from './rider';
+import { SACHA, type RiderSpec } from './riders';
 import { createTracks } from './tracks';
 import { speedOf, type Craft, type Ride } from './rules';
+import type { Course } from './track';
 
 const DEG = Math.PI / 180;
 const morning = SKIES.morning;
-const look: SceneLook = {
+const dayLook: SceneLook = {
   whole: true,
   mood: {
     ...morning.mood, exposure: 0.91, vignette: 0.11,
@@ -24,21 +26,34 @@ const look: SceneLook = {
   },
 };
 
-export function createView(craft: Craft) {
-  const sacha = createSacha(craft);
+const nightLook: SceneLook = {
+  whole: true,
+  mood: {
+    ...SKIES.night.mood, exposure: 0.95, vignette: 0.18,
+    key: { direction: [0.42, 0.68, -0.45], color: [1.05, 1.12, 1.26], soft: 0.16 },
+    sky: [0.06, 0.11, 0.24], bounce: [0.10, 0.16, 0.28],
+    rim: { direction: [-0.58, 0.45, 0.66], color: [0.44, 0.54, 0.74] },
+    haze: { ...SKIES.night.mood.haze!, color: [0.05, 0.09, 0.20], start: 42, density: 0.0048, most: 0.78 },
+  },
+};
+
+export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate?: StripDecorator, rider: RiderSpec = SACHA) {
+  const sacha = createSacha(craft, course, rider);
   const panorama = createPanorama();
   const area = { x: 0, y: 0, width: 1, height: 1 };
   const projection = new Float32Array(16), view = new Float32Array(16);
   const eye: EyeView = { projection, view, area };
   const camera = { views: [eye] };
-  const land = createLand();
-  const effects = createEffects();
-  const tracks = createTracks();
-  let x = 0, rise = 0, yaw = 0, roll = 0;
-  let floor = ground(-.48, -2.63), dip = .21, fov = 60;
+  const land = createLand(course, decorate);
+  const effects = createEffects(course);
+  const tracks = createTracks(course);
+  const look = course.night ? nightLook : dayLook;
+  const startX = course.centre(0);
+  let x = startX, rise = 0, yaw = 0, roll = 0;
+  let floor = course.ground(startX - .48, -2.63), dip = .21, fov = 60;
   return {
     startAssets() { sacha.start(); panorama.start(); },
-    reset() { land.prime(0); },
+    reset(s = 0) { land.prime(s); },
     dispose() { panorama.dispose(); sacha.dispose(); },
     step(r: Readonly<Ride>, calm: boolean) {
       effects.step(r, calm);
@@ -51,20 +66,20 @@ export function createView(craft: Craft) {
       const speed = speedOf(r);
       const zoom = clamp((speed - 11.11) / 19.45, 0, 1);
       const board = r.craft === 'board';
-      const back = (calm ? 3.12 : 2.63 + zoom * 0.58) + (board ? .34 : 0);
+      const airHeight = Math.max(0, r.y - course.ground(r.x, r.s));
+      const back = (calm ? 3.12 : 2.63 + zoom * 0.58 + clamp(airHeight * 0.22, 0, 0.95)) + (board ? .34 : 0);
       const eyeS = r.s - back;
-      // Limit lateral lag so a hard carve remains inside a narrow phone view.
       x = calm ? r.x : clamp(near(x, r.x, 9, dt), r.x - 0.62, r.x + 0.62);
-      const down = (ground(x, r.s - 4) - ground(x, r.s + 25)) / 29;
+      const down = (course.ground(x, r.s - 4) - course.ground(x, r.s + 25)) / 29;
       const eyeX = x + (calm ? -0.37 : -0.48 - 0.35 * r.edge);
-      const floorAt = ground(eyeX, eyeS);
+      const floorAt = course.ground(eyeX, eyeS);
       floor = clamp(near(floor, floorAt, calm ? 9 : 15, dt), floorAt, floorAt + 0.44);
-      rise = near(rise, Math.max(0, r.y - ground(r.x, r.s)) * 0.56, 8, dt);
+      rise = near(rise, airHeight * 0.56, 8, dt);
       dip = near(dip, Math.atan(down) - 0.032 + zoom * .048, 4.6, dt);
-      yaw = near(yaw, clamp((centre(r.s + 24) - r.x) * 0.016 + r.direction * 0.12, -0.32, 0.32), 5, dt);
+      yaw = near(yaw, clamp((course.centre(r.s + 24) - r.x) * 0.016 + r.direction * 0.12, -0.32, 0.32), 5, dt);
       roll = calm ? 0 : near(roll, r.edge * zoom * 5.1, 5, dt);
       fov = calm ? 69 : near(fov, 60 + zoom * 20, 3.7, dt);
-      const surface = calm || r.air ? 'groomed' : snow(r.x, r.s);
+      const surface = calm || r.air ? 'groomed' : course.snow(r.x, r.s);
       const shake = surface === 'crust' ? .035 : surface === 'ice' ? .016 : 0;
       const chatter = shake * zoom * Math.sin(r.s * 5.8);
       const y = floor + (calm ? 1.20 : 1.24 - zoom * 0.42) + rise + chatter;
@@ -86,11 +101,11 @@ export function createView(craft: Craft) {
       land.prepare(r.s, r3.level === 'low' || r3.level === 'plain');
       r3.begin(camera, look);
       land.draw(r3, r.s);
-      panorama.draw(r3, eyeX, y, eyeS);
+      if (!course.night) panorama.draw(r3, eyeX, y, eyeS);
 
       const dx = .55 * Math.sin(r.heading);
       const ds = .55 * Math.cos(r.heading);
-      const slope = Math.atan2(ground(r.x - dx, r.s - ds) - ground(r.x + dx, r.s + ds), 1.1);
+      const slope = Math.atan2(course.ground(r.x - dx, r.s - ds) - course.ground(r.x + dx, r.s + ds), 1.1);
       const pose: RiderPose = {
         craft: r.craft,
         position: [r.x, r.y + 0.010, -r.s],

@@ -1,15 +1,16 @@
 import { chance } from '../../../core/random';
 import { mix } from '../far3d';
 import { Sculptor } from '../sculptor';
-import { ground, treeHeight, type Feature } from './course';
+import { COMBE_COURSE } from './course';
+import { treeHeight, type Course, type Feature } from './track';
 
 /** Irregular, overlapping boughs with rounded caps and a dark skirt under the snow. */
-export function drawSpruce(o: Sculptor, tree: Feature, close: boolean) {
+export function drawSpruce(o: Sculptor, tree: Feature, close: boolean, course: Course = COMBE_COURSE) {
   const { x, s, size, tone } = tree;
   const height = treeHeight(tree) / size;
   const seed = Math.round(s * 413 + x * 7);
   const bend = (tone - .38) * 1.9;
-  o.at(x, ground(x, s) - .11, -s, tone * 6.28, size);
+  o.at(x, course.ground(x, s) - .11, -s, tone * 6.28, size);
   o.paint(0x4c4942).ring(.19, 0, .105, height * .51, 5);
   const tiers = close ? 8 : 5;
   const spokes = close ? 14 : 8;

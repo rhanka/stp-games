@@ -1,16 +1,17 @@
 import { chance } from '../../../core/random';
 import type { Renderer3D } from '../../../gl3d/types';
 import { clamp } from '../maths';
-import { grade, ground, snow } from './course';
+import { COMBE_COURSE } from './course';
 import { DT, SNOW, speedOf, type Ride } from './rules';
 import { contacts } from './tracks';
+import type { Course } from './track';
 
 interface Flake {
   x: number; y: number; s: number; dx: number; dy: number; ds: number;
   age: number; size: number; seed: number; mist: boolean;
 }
 
-export function createEffects() {
+export function createEffects(course: Course = COMBE_COURSE) {
   const flakes: Flake[] = [];
   let emitted = 0;
   let seed = 0;
@@ -32,7 +33,7 @@ export function createEffects() {
         f.s += f.ds * DT;
         f.dy -= (f.mist ? 1.6 : 5.3) * DT;
       }
-      const spray = SNOW[snow(r.x, r.s)].spray;
+      const spray = SNOW[course.snow(r.x, r.s)].spray;
       const energy = Math.abs(Math.sin(r.edge)) * r.speed / 23;
       const burst = r.event === 'land' ? 43 : r.event === 'fall' ? 29 : 0;
       const impact = Number(!!burst);
@@ -42,7 +43,7 @@ export function createEffects() {
       if (!count) return;
       const side = r.edge > 0 ? -1 : 1;
       const [a, b] = contacts(r);
-      const slope = grade(r.x, r.s, .5);
+      const slope = course.grade(r.x, r.s, .5);
       for (let i = 0; i < count; i++) {
         const id = ++seed;
         const hand = burst ? (i % 2 ? side : -side) : side;
@@ -52,7 +53,7 @@ export function createEffects() {
         const s = root.s - .25 - n * .58;
         const ds = r.speed * (0.13 + 0.52 * chance(id, 3, 14));
         flakes.push({
-          x: root.x, y: ground(root.x, s) + .12, s,
+          x: root.x, y: course.ground(root.x, s) + .12, s,
           dx: hand * (n * (1.5 + energy * 5.8) + impact) + Math.sin(r.direction) * r.speed * 0.16,
           dy: 0.36 + chance(id, 2, 14) * (0.72 + energy * 2.2 + 1.8 * impact) + slope * ds,
           ds,
@@ -65,7 +66,6 @@ export function createEffects() {
       if (r.reducedMotion) return;
       for (const { x, y, s, size, age, seed, mist } of flakes) {
         if (s < eyeS + .16) continue;
-        // A near cloud can cross the skis in screen space even when it is behind them in world space.
         const reach = mist ? size * (.72 + age * 1.9) : size;
         const depth = (s - eyeS) / (ride.s - eyeS);
         const shadowX = eyeX + (ride.x - eyeX) * depth;

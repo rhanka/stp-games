@@ -1,10 +1,14 @@
 import { clamp, DT } from '../maths';
-import { centre, grade, ground, HALF_WIDTH, LENGTH, LIPS, snow, STRIP, featuresAt, contactRadius, treeHeight } from './course';
+import { COMBE_COURSE } from './course';
+import { contactRadius, treeHeight, type Course, type JumpKind } from './track';
 
 export { DT };
 const G = 9.81;
 const TOP = 110 / 3.6;
 const START = 40 / 3.6;
+export const PRE_LIP = 0.18;
+export const POST_LIP = 0.16;
+
 export type Craft = 'skis' | 'board';
 export type Event = 'none' | 'jump' | 'land' | 'fall' | 'recover' | 'finish';
 export interface Input { steer: number; crouch: boolean; pop: boolean }
@@ -23,12 +27,22 @@ export interface Ride {
   skid: number;
   crouch: number;
   charge: number;
+  popCharge: number;
   release: number;
+  lipCoyote: number;
+  lipBoost: number;
+  coyoteCharge: number;
   air: boolean;
+  airTime: number;
+  lastAirTime: number;
+  flipAllowed: boolean;
+  lastJumpKind: JumpKind | null;
+  lastJumpId: string | null;
   fall: number;
   landing: number;
   tick: number;
   falls: number;
+  offLineTicks: number;
   finished: boolean;
   event: Event;
 }
@@ -47,49 +61,65 @@ export const SNOW = {
   crust: { grip: 0.68, roll: 0.034, skid: 0.98, sink: 0.0012, spray: 0.81 },
 };
 
-export function start(craft: Craft): Ride {
+export function start(craft: Craft, course: Course = COMBE_COURSE): Ride {
+  const x = course.centre(0);
   return {
-    craft, x: 0, s: 0, y: ground(0, 0), vy: 0, speed: START, heading: 0, direction: 0,
-    edge: 0, skid: 0, crouch: 0, charge: 0, release: 0, air: false, fall: 0,
-    landing: 0, tick: 0, falls: 0, finished: false, event: 'none',
+    craft, x, s: 0, y: course.ground(x, 0), vy: 0, speed: START, heading: 0, direction: 0,
+    edge: 0, skid: 0, crouch: 0, charge: 0, popCharge: 0, release: 0,
+    lipCoyote: 0, lipBoost: 0, coyoteCharge: 0,
+    air: false, airTime: 0, lastAirTime: 0, flipAllowed: false,
+    lastJumpKind: null, lastJumpId: null,
+    fall: 0, landing: 0, tick: 0, falls: 0, offLineTicks: 0, finished: false, event: 'none',
   };
 }
 
 const follow = (v: number, to: number, rate: number) => v + (to - v) * Math.min(1, rate * DT);
 const airSpeed = (speed: number, vy: number) => Math.min(speed, Math.sqrt(Math.max(0, TOP ** 2 - vy ** 2)));
 
-function tumble(r: Ride) {
+function tumble(r: Ride, course: Course) {
   r.fall = 0.85;
   r.speed = speedOf(r) * 0.38;
   r.falls++;
   r.air = false;
-  r.y = ground(r.x, r.s);
+  r.airTime = 0;
+  r.lipCoyote = 0;
+  r.flipAllowed = false;
+  r.y = course.ground(r.x, r.s);
   r.event = 'fall';
 }
 
+/** Flat-snow pop vertical velocity from crouch charge (full charge >= 0.75 s airtime on flat snow). */
+export const popVelocity = (charge: number) => 1.65 + 2.05 * clamp(charge, 0, 1);
+
 /** One fixed step, in metres and seconds. No clock, random stream, or renderer. */
-export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
+export function step(previous: Readonly<Ride>, input: Readonly<Input>, course: Course = COMBE_COURSE): Ride {
   if (previous.finished) return previous;
   const r: Ride = { ...previous, tick: previous.tick + 1, event: 'none' };
   const gear = EQUIPMENT[r.craft];
-  const surface = snow(r.x, r.s);
+  const surface = course.snow(r.x, r.s);
   const snowGrip = SNOW[surface];
-  const descent = grade(r.x, r.s, .35);
-  const crossGrade = grade(r.x, r.s, .35, true);
+  const descent = course.grade(r.x, r.s, .35);
+  const crossGrade = course.grade(r.x, r.s, .35, true);
   const { pop, crouch } = input;
   const steer = clamp(input.steer, -1, 1);
-  const floor = ground(r.x, r.s);
+  const floor = course.ground(r.x, r.s);
   r.landing = Math.max(0, r.landing - DT);
   r.crouch = follow(r.crouch, Number(crouch), 9);
   r.edge = follow(r.edge, steer * gear.angle, gear.rate);
-  r.release = pop && r.charge > 0.4 ? 0.16 : Math.max(0, r.release - DT);
-  if (!r.air) r.charge = clamp(r.charge + (crouch ? DT / 0.27 : -DT / 0.24), 0, 1);
+
+  if (pop && !r.air && r.charge > 0.22) {
+    r.release = PRE_LIP;
+    r.popCharge = r.charge;
+  } else {
+    r.release = Math.max(0, r.release - DT);
+  }
+  if (!r.air) r.charge = clamp(r.charge + (crouch ? DT / 0.26 : -DT / 0.24), 0, 1);
 
   if (r.fall > 0) {
     r.fall = Math.max(0, r.fall - DT);
     r.s += r.speed * DT;
-    r.x = follow(r.x, centre(r.s), 3.2);
-    r.y = ground(r.x, r.s);
+    r.x = follow(r.x, course.centre(r.s), 3.2);
+    r.y = course.ground(r.x, r.s);
     r.direction = r.heading = r.skid = r.edge = 0;
     if (!r.fall) {
       r.speed = Math.max(r.speed, START);
@@ -97,7 +127,7 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
     }
   } else {
     // Steering changes equipment heading. The velocity can only follow within the snow's grip.
-    const aim = steer * 0.85;
+    const aim = r.air ? r.direction + steer * 0.22 : steer * 0.85;
     r.heading = follow(r.heading, aim, r.air ? 1.6 : gear.response * (1 - 0.27 * r.crouch));
     const beta = r.heading - r.direction;
     if (!r.air) {
@@ -108,6 +138,7 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
       const maxTurn = Math.min(grip / speed, sidecut + 0.38);
       r.direction += clamp(beta * 10, -maxTurn, maxTurn) * DT;
       r.skid = Math.abs(r.heading - r.direction);
+      if (Math.abs(r.x - course.centre(r.s)) > course.halfWidth * 0.72) r.offLineTicks++;
     }
     const along = Math.cos(r.direction);
     const across = Math.sin(r.direction);
@@ -118,26 +149,46 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
     const drag = (aero + (r.air ? 0 : sink)) * r.speed ** 2;
     const brake = r.air ? 0 : (G * (slope + snowGrip.roll) / metric + snowGrip.skid * r.speed * Math.sin(r.skid));
     r.speed = clamp(r.speed - (drag + brake) * DT, 4, TOP);
+
+    // Post-lip coyote tolerance: releasing the thumb just after riding over a lip still adds the pop impulse.
+    if (r.air && r.lipCoyote > 0) {
+      r.lipCoyote = Math.max(0, r.lipCoyote - DT);
+      if (pop) {
+        const timing = 0.78 + 0.22 * (r.lipCoyote / POST_LIP);
+        const charge = Math.max(r.charge, r.coyoteCharge);
+        r.vy += (popVelocity(charge) * 0.52 + r.lipBoost * 0.42) * timing;
+        r.speed = airSpeed(r.speed, r.vy);
+        r.lipCoyote = 0;
+        r.charge = 0;
+        r.release = 0;
+      }
+    }
+
     if (r.air) {
+      r.airTime += DT;
       r.vy -= G * DT;
       r.speed = airSpeed(r.speed, r.vy);
     }
     const horizontal = r.speed / (r.air ? 1 : metric);
     r.s += horizontal * along * DT;
     r.x += horizontal * across * DT;
-    const nextFloor = ground(r.x, r.s);
+    const nextFloor = course.ground(r.x, r.s);
+
     if (r.air) {
       r.y += r.vy * DT;
       if (r.y <= nextFloor) {
         const groundRate = (nextFloor - floor) / DT;
         const impact = Math.max(0, (groundRate - r.vy) / metric);
         r.air = false;
-        // Project the incoming velocity onto the landing tangent before absorption.
+        r.lastAirTime = r.airTime;
+        r.airTime = 0;
+        r.lipCoyote = 0;
+        r.flipAllowed = false;
         const tangent = groundRate / Math.max(horizontal, 0.1);
         r.speed = clamp((horizontal + r.vy * tangent) / Math.hypot(1, tangent), 4, TOP);
         r.y = nextFloor;
         r.landing = 0.28;
-        if (impact > 10.4 + 2 * r.crouch || (impact > 5 && Math.abs(beta) > 0.63)) tumble(r);
+        if (impact > 10.6 + 2.2 * r.crouch || (impact > 5.2 && Math.abs(beta) > 0.63)) tumble(r, course);
         else {
           r.speed *= 1 - clamp((impact - 4 - 2 * r.crouch) * 0.035, 0, 0.27);
           r.event = 'land';
@@ -145,54 +196,87 @@ export function step(previous: Readonly<Ride>, input: Readonly<Input>): Ride {
       }
     } else {
       r.y = nextFloor;
-      const lip = LIPS.some((s) => previous.s < s && r.s >= s && Math.abs(r.x - centre(s)) < 17);
-      if (lip || r.release > 0 && !LIPS.some(s => s > r.s && s - r.s < horizontal * .16)) {
+      const lateralNow = r.x - course.centre(r.s);
+      const pad = course.jumps.find((p) =>
+        previous.s < p.s && r.s >= p.s && Math.abs(lateralNow - p.xOffset) <= p.halfWidth
+      );
+      const ahead = course.jumps.some((p) =>
+        p.s > r.s && p.s - r.s < horizontal * PRE_LIP && Math.abs(lateralNow - p.xOffset) <= p.halfWidth
+      );
+      if (pad) {
         r.air = true;
-        const launchSlope = lip ? (floor - ground(previous.x, previous.s - 0.55)) / 0.55 : slope;
-        r.vy = horizontal * launchSlope + (lip ? 2.6 + r.release * 16 : 2.45);
+        r.airTime = 0;
+        r.flipAllowed = pad.flipAllowed;
+        r.lastJumpKind = pad.kind;
+        r.lastJumpId = pad.id;
+        const launchSlope = (floor - course.ground(previous.x, previous.s - 0.55)) / 0.55;
+        if (r.release > 0) {
+          const timing = 0.80 + 0.20 * clamp(r.release / PRE_LIP, 0, 1);
+          const popVy = (popVelocity(r.popCharge) * 0.72 + pad.boost * 0.48) * timing;
+          r.vy = horizontal * launchSlope + popVy;
+          r.lipCoyote = 0;
+          r.charge = 0;
+          r.release = 0;
+        } else {
+          // Passive ride-off: safe moderate air, opens short post-lip coyote window for late thumb release.
+          r.vy = horizontal * launchSlope + Math.min(1.9, pad.boost * 0.68);
+          r.lipCoyote = POST_LIP;
+          r.lipBoost = pad.boost;
+          r.coyoteCharge = Math.max(r.charge, 0.45);
+        }
+        r.speed = airSpeed(horizontal, r.vy);
+        r.event = 'jump';
+      } else if (r.release > 0 && !ahead) {
+        r.air = true;
+        r.airTime = 0;
+        r.flipAllowed = false;
+        r.lastJumpKind = null;
+        r.lastJumpId = null;
+        r.vy = horizontal * slope + popVelocity(r.popCharge);
         r.speed = airSpeed(horizontal, r.vy);
         r.release = 0;
         r.charge = 0;
+        r.lipCoyote = 0;
         r.event = 'jump';
       }
     }
-    if (!r.fall && collision(previous, r)) tumble(r);
+    if (!r.fall && collision(previous, r, course)) tumble(r, course);
   }
 
-  if (r.s >= LENGTH) {
-    r.s = LENGTH;
+  if (r.s >= course.length) {
+    r.s = course.length;
     r.finished = true;
     r.event = 'finish';
   }
   return r;
 }
 
-function collision(from: Readonly<Ride>, r: Readonly<Ride>): boolean {
-  if (Math.abs(r.x - centre(r.s)) > HALF_WIDTH) return true;
-  const strip = Math.floor(r.s / STRIP);
+function collision(from: Readonly<Ride>, r: Readonly<Ride>, course: Course): boolean {
+  if (Math.abs(r.x - course.centre(r.s)) > course.halfWidth) return true;
+  const strip = Math.floor(r.s / course.strip);
   const dx = r.x - from.x;
   const ds = r.s - from.s;
   const span = dx * dx + ds * ds || 1;
   const dy = r.y - from.y;
   for (let k = strip - 1; k <= strip + 1; k++) {
-    for (const feature of featuresAt(k)) {
+    for (const feature of course.featuresAt(k)) {
       const { x, s, kind, size, tone } = feature;
-      if (Math.abs(s - r.s) > 9) continue;
+      if (kind === 'cliff' || Math.abs(s - r.s) > 9) continue;
       const x0 = x - from.x, s0 = s - from.s;
       const t = clamp((x0 * dx + s0 * ds) / span, 0, 1);
       const radius = contactRadius(feature) + .19;
       if ((x0 - dx * t) ** 2 + (s0 - ds * t) ** 2 < radius ** 2) {
-        const height = kind === 'tree' ? treeHeight(feature) : kind === 'rock' ? size * .46 : 1.65;
-        if (from.y + dy * t < ground(x, s) + height) return true;
+        const height = kind === 'tree' ? treeHeight(feature) : kind === 'rock' ? size * .46 : kind === 'light' ? 7.5 : 1.65;
+        if (from.y + dy * t < course.ground(x, s) + height) return true;
       }
       if (kind !== 'fence' || !tone || !ds || r.s < s || from.s > s + 8) continue;
-      const across = x - centre(s);
-      const before = from.x - centre(from.s) - across;
-      const after = r.x - centre(r.s) - across;
+      const across = x - course.centre(s);
+      const before = from.x - course.centre(from.s) - across;
+      const after = r.x - course.centre(r.s) - across;
       if (before * after > 0 || before === after) continue;
       const cross = before / (before - after);
       const at = from.s + ds * cross;
-      if (at >= s && at <= s + 8 && from.y + dy * cross < ground(centre(at) + across, at) + 1.03) return true;
+      if (at >= s && at <= s + 8 && from.y + dy * cross < course.ground(course.centre(at) + across, at) + 1.03) return true;
     }
   }
   return false;

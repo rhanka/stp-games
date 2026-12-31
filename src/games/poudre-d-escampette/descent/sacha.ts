@@ -2,16 +2,13 @@ import { half } from '../../../gl3d/bake';
 import { materialIndex } from '../../../gl3d/materials';
 import { MODEL_FLOATS } from '../../../gl3d/scene';
 import { clamp, near } from '../maths';
-import { ground } from './course';
+import { COMBE_COURSE } from './course';
 import { coursePoint, drawSacha, placeRider, type DrawRider, type RiderPose } from './rider';
+import { SACHA, type RiderSpec } from './riders';
 import type { Craft } from './rules';
 import { drawModel } from './render';
-
 import { streamed } from './panorama';
-import skiNear from './assets/sacha-ski-near.car';
-import skiFar from './assets/sacha-ski-far.car';
-import boardNear from './assets/sacha-board-near.car';
-import boardFar from './assets/sacha-board-far.car';
+import type { Course } from './track';
 
 const JOINTS = 22;
 const POSES = 9; // stand, left, right, tuck, crouch, air, grab, landing, fall
@@ -28,7 +25,7 @@ async function read(reply: Response) {
   let offset = 16 + matrices.byteLength;
   if (data.getUint32(0) !== 0x53414331 || data.getUint16(4, true) !== JOINTS || data.getUint16(6, true) !== POSES
     || count > 65535 || elements % 3 || offset + count * STRIDE + elements * 2 !== data.byteLength) {
-    throw new Error('Invalid Sacha model');
+    throw new Error('Invalid rider model');
   }
   const vertices = new Float32Array(count * MODEL_FLOATS);
   const bytes = new Uint8Array(vertices.buffer);
@@ -52,14 +49,13 @@ async function read(reply: Response) {
   return { matrices, model: { vertices, indices, joints: new Float32Array(MATRIX) } };
 }
 
-
 // Underside samples at the front and rear contact patches, in the studio rig's rest coordinates.
 const feet = {
   skis: [[13, -.157, -.035, .051], [21, .157, -.035, .051]],
   board: [[5, 0, 0, .143]],
 } as const;
 
-function sinkToSnow(pose: RiderPose, joints: Float32Array) {
+function sinkToSnow(pose: RiderPose, joints: Float32Array, course: Course) {
   if (pose.air) return 0;
   const toCourse = coursePoint(pose);
   let gap = Infinity;
@@ -73,16 +69,16 @@ function sinkToSnow(pose: RiderPose, joints: Float32Array) {
       const component = (i: number) => joints[i] * px + joints[i + 1] * sole + joints[i + 2] * pz + joints[i + 3];
       const a = component(j), b = component(j + 4), d = component(j + 8);
       const [x, y, s] = toCourse(a, b, d);
-      gap = Math.min(gap, y - ground(x, s));
+      gap = Math.min(gap, y - course.ground(x, s));
     }
   }
   return clamp(.009 - gap, -.24, .13) * (1 - Math.sin(Math.PI * pose.fall));
 }
 
-export function createSacha(craft: Craft) {
+export function createSacha(craft: Craft, course: Course = COMBE_COURSE, rider: RiderSpec = SACHA) {
   const lifetime = new AbortController();
-  const files = craft === 'board' ? [boardNear, boardFar] : [skiNear, skiFar];
-  const [nearRig, farRig] = files.map(file => streamed(file, lifetime.signal, read));
+  const asset = rider.assets[craft];
+  const [nearRig, farRig] = [asset.near, asset.far].map((file) => streamed(file, lifetime.signal, read));
   const weights = new Float32Array(POSES);
 
   let clock = 0;
@@ -122,8 +118,8 @@ export function createSacha(craft: Craft) {
         if (!weight) continue;
         for (let i = 0; i < MATRIX; i++) joints[i] += weight * matrices[pose * MATRIX + i];
       }
-      placeRider(r, p, sinkToSnow(p, joints));
-      drawModel(r, `descent-sacha-${p.craft}-${close ? 'near' : 'far'}`, model);
+      placeRider(r, p, sinkToSnow(p, joints, course));
+      drawModel(r, `descent-${rider.id}-${p.craft}-${close ? 'near' : 'far'}`, model);
       r.pop();
     },
   };
