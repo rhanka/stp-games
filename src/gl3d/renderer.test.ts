@@ -183,7 +183,7 @@ it('sets every uniform that its shaders declare, with the right type, whatever t
           }[name];
           return [`${type} ${at.uniform}`];
         });
-        expect(declared.filter((uniform) => uniform !== 'sampler atlas' && !set.includes(uniform))).toEqual([]);
+        expect(declared.filter((uniform) => uniform !== 'sampler atlas' && uniform !== 'mat3x4 joints' && !set.includes(uniform))).toEqual([]);
       }
     }
   }
@@ -737,4 +737,23 @@ it('is not ready for one more frame while the card has three to finish, and neve
   expect(renderer.ready()).toBe(true);
   calls.length = 0;
   renderer.dispose();
+});
+
+it('redraws a stationary scene when just the joints move', () => {
+  const { renderer, named } = setup(true);
+  const joints = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]);
+  const model = (batches: Parameters<typeof bake>[0]) => ({ ...bake(batches), joints });
+  const posed = (r: Renderer3D) => {
+    r.begin(camera);
+    r.still('jointed', model, into => into.box(0, 0, 0, 1, 1, 1, testTheme.accent));
+  };
+  renderer.frame(flat, posed);
+  const drawn = () => named('uniformMatrix3x4fv').length;
+  const first = drawn();
+  expect(first).toBeGreaterThan(0);
+  renderer.frame(flat, posed);
+  expect(drawn()).toBe(first);
+  joints[3] = 0.1;
+  renderer.frame(flat, posed);
+  expect(drawn()).toBeGreaterThan(first);
 });

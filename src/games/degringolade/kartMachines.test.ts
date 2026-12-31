@@ -11,7 +11,7 @@ import { PILOTS, type PilotId } from './state';
 function trianglesOfMachine(id: MachineId, pilot: PilotId): number[] {
   const scene = new Scene({ view: { width: 64, height: 64 }, theme: testTheme, reducedMotion: false, level: 'high' });
   scene.begin(createIsometricCamera({ width: 64, height: 64 }, { show: { width: 8, height: 8, depth: 8 } }));
-  drawWorkshopKart(scene, id, pilot, { action: 'rest', age: 0, clock: 0 }, true, false);
+  drawWorkshopKart(scene, id, pilot, { action: 'rest', age: 0, clock: 0 }, true);
   const out: number[] = [];
   for (const batch of scene.batches) {
     if (!batch.count) continue;

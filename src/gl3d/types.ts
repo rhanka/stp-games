@@ -77,9 +77,9 @@ export interface Renderer3D {
   /**
    * Light in the air, that adds to what is behind it: a disc of this width that fades to its edge. It faces the eye and comes in front of
    * the thing that it is around; `flat`, it lies on a horizontal surface at height `y`. The alpha of `color` is its strength. All of them
-   * and the discs of `shadow` take one call. For a flash, a spark, a lamp: with reduced motion, only for what stays lit.
+   * and the discs of `shadow` take one call. Use `'mist'` for an absorbing puff. With reduced motion, draw only what stays lit.
    */
-  halo(x: number, y: number, z: number, size: number, color: Color, flat?: boolean): void;
+  halo(x: number, y: number, z: number, size: number, color: Color, flat?: boolean | 'mist' | 'puddle' | 'spray', length?: number, phase?: number, age?: number): void;
 
   /**
    * A model that is drawn once by `draw`, with the calls of a frame on the renderer that it receives, then shown as one thing by one call.

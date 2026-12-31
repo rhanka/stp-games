@@ -10,6 +10,7 @@ import { Scene } from '../../src/gl3d/scene';
 import { placeBoard, placeWide } from '../../src/shell/placeBoard';
 import { createPainter } from './paint.mjs';
 import { paintScene } from './scene.mjs';
+import { sceneStats } from '../../src/gl3d/testing';
 
 /** Shows the models without baking them. */
 export class Plain extends Scene {
@@ -78,7 +79,7 @@ export async function drawAll(load, shots, folder, ratio) {
       paintScene(scene, out, wide, high, place);
     }
     game.render(createPainter(out, wide, high, { ...place, theme, view }));
-    const stats = showsScene(game) ? scene.stats() : null;
+    const stats = showsScene(game) ? sceneStats(scene) : null;
     writeFileSync(`${folder}/${shot.name}.png`, png(out, wide, high));
     console.log(`${shot.name}: ${Date.now() - start} ms${stats ? `, ${stats.drawCalls} calls and ${stats.triangles} triangles without models` : ''} | ${game.status.peek()} | ${game.outcome.peek()?.message ?? ''} ${said.join(' ')}`);
   }

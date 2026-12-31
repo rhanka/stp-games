@@ -10,7 +10,7 @@ import type { Level } from '../../gl3d/quality';
 import type { Scene } from '../../gl3d/scene';
 import { setup } from '../../gl3d/testContext';
 import { fillOf } from '../../gl3d/testFill';
-import { RecordingRenderer3D } from '../../gl3d/testing';
+import { RecordingRenderer3D, sceneStats } from '../../gl3d/testing';
 import { soon } from './cabinet';
 import { BALLS } from './kit';
 import { compile } from './physics';
@@ -74,7 +74,7 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
       const movers = scene.batches.filter((batch) => batch.count > 0 && !batch.fixed);
       expect(movers.length, about).toBeLessThanOrEqual(34);
       const kept = scene.batches.filter(({ fixed, count }) => fixed && count > 0).reduce((sum, { model }) => sum + model!.indices.length / 3, 0);
-      expect(scene.stats().triangles - kept, about).toBeLessThan(triangles);
+      expect(sceneStats(scene).triangles - kept, about).toBeLessThan(triangles);
       expect(kept, `the picture, ${about}`).toBeLessThan({ medium: 80_000, low: 50_000, plain: 20_000 }[level as string]!);
     }
   });
@@ -103,7 +103,7 @@ describe.each(NAMES)('a frame of %s on a device that keeps the scenery in a pict
         scene.reset();
         view.render(scene, null);
         const kept = scene.batches.filter(({ fixed, count }) => fixed && count > 0).reduce((sum, { model }) => sum + model!.indices.length / 3, 0);
-        most = Math.max(most, scene.stats().triangles - kept);
+        most = Math.max(most, sceneStats(scene).triangles - kept);
       }
       return most;
     });

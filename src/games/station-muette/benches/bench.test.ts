@@ -11,6 +11,7 @@ import { offersOn } from '../../../narrative/gestures/Bench';
 import { fromPosition, offers, toPosition, truths } from '../../../narrative/rules';
 import data from '../scenario.json';
 import { look } from './inventory';
+import { sceneStats } from '../../../gl3d/testing';
 
 const things = (data as unknown as Scenario).play!.benches!.etabli;
 const all = things.flatMap(({ on }) => Object.keys(on));
@@ -101,7 +102,7 @@ it('stays within the budget of a scene, closed, half open and open: 40 calls and
     const scene = new Scene({ view: VIEW, theme: darkTestTheme, reducedMotion: false });
     scene.begin(cameraOn(id, 0));
     look.draw(scene, id, look.places(() => true).map(() => share));
-    const { drawCalls, triangles } = scene.stats();
+    const { drawCalls, triangles } = sceneStats(scene);
     expect(drawCalls, `${id}, calls`).toBeLessThanOrEqual(40);
     expect(triangles, `${id}, triangles`).toBeLessThanOrEqual(60_000);
     expect(scene.depth).toBe(0);

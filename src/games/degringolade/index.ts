@@ -98,6 +98,8 @@ function create(ctx: GameContext): GameInstance {
   const place = partOf({ meta }, ctx.options);
   addCircuit(part.circuit);
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
+  // One more rival in a second machine. Keep the player's colour reserved for the player.
+  others.push(pilote === 'bison' ? { kart: 'lame', pilot: 'remi' } : { kart: 'lame', pilot: 'bison' });
   others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
   const race = createRace({ circuit: part.circuit.id, level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
   const seat = START;

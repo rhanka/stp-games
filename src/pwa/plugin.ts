@@ -27,7 +27,7 @@ const onRequest = new Set(['games-list.json', ...Object.values(privacyPages).map
 const isMusicLoop = (path: string) => /^music\/[^/]+\.mp3$/.test(path);
 
 /** Optional downloads are published without adding their weight to the first install. */
-const isStored = (path: string) => isPublished(path) && !onRequest.has(path) && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
+const isStored = (path: string) => isPublished(path) && !onRequest.has(path) && !path.startsWith('instrument-samples/') && !path.startsWith('race-cars/') && !path.startsWith('kart-models/') && !isMusicLoop(path) && !DEBUGGER.test(path) && !SPARE.test(path);
 const isRecording = (path: string) => path.startsWith(`${servedPath}/`);
 async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promise<string[]> {
   const entries = await fs.readdir(`${directory}/${prefix}`, { withFileTypes: true });

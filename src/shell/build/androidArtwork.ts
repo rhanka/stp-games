@@ -48,7 +48,7 @@ const ICONS: Record<string, {
   },
   degringolade: {
     distance: 7, yaw: 1.16, pitch: 0.31, target: [0, 0.85, 0],
-    draw: (r) => drawWorkshopKart(r, 'frelon', MACHINES.frelon.pilot, { action: 'rest', age: 0, clock: 0 }, true, false),
+    draw: (r) => drawWorkshopKart(r, 'frelon', MACHINES.frelon.pilot, { action: 'rest', age: 0, clock: 0 }, true),
   },
   'la-barque-coincee': {
     distance: 4.5, yaw: -0.18, pitch: 0.48, target: [0, 0.35, 0],

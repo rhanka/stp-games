@@ -8,10 +8,11 @@ import { QualityMeter } from '@sentropic/scene/quality';
 import { type ImageChoice, type Level, type Meter, pixelRatioFor, type Quality, QUALITIES, WorkClock } from './quality';
 import { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, Scene, type SceneInit, sharedGeometry, trianglesOf } from './scene';
 import type { Mesh } from './shapes';
-import { ALL, createFit, emptyBox, findStage, Maps, MOVERS, NOTHING, type Part } from './shadows';
+import { ALL, createFit, emptyBox, findStage, Maps, MOVERS, NOTHING, type Part, setLightPlace } from './shadows';
 import {
   BACKDROP_FRAGMENT, BACKDROP_LIGHTS, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX,
 } from './shaders';
+import { atlasShaders } from './wcr1/atlasShaders';
 import type { Area, Camera, EyeView, Lamp, Mat4, Renderer3D, SceneLook, Vec3 } from './types';
 
 export { type Batch, INSTANCE_FLOATS, type Model, MODEL_FLOATS, trianglesOf } from './scene';
@@ -41,11 +42,15 @@ export function keep({ data, count }: Batch, buffer: Sent): boolean {
     buffer.data = data.slice(0, length);
     return true;
   }
-  let same = 0;
-  while (same < length && buffer.data[same] === data[same]) same++;
-  if (same === length) return false;
+  if (!differs(buffer.data, data)) return false;
   buffer.data.set(data.subarray(0, length));
   return true;
+}
+
+/** The first array is the snapshot, which can be shorter than the source. */
+function differs(snapshot: Float32Array, data: Float32Array) {
+  for (let i = 0; i < snapshot.length; i++) if (snapshot[i] !== data[i]) return true;
+  return false;
 }
 
 export interface Program {
@@ -96,6 +101,7 @@ export interface Sent {
   instances: WebGLBuffer;
   data: Float32Array;
   late: boolean;
+  joints?: Float32Array;
 }
 
 /** Vertices and indices on the graphics card. */
@@ -136,6 +142,7 @@ export class SceneRenderer {
   failure: unknown;
   protected solid!: Program;
   #disc!: Program;
+  #atlases = new Map<ImageBitmap, WebGLTexture>();
   /** Null with the simple rendering. */
   #backdrop: Program | null = null;
   #mood!: Mood;
@@ -240,6 +247,7 @@ export class SceneRenderer {
     // Those of a lost context are gone with it.
     this.buffers.clear();
     this.#moulds.clear();
+    this.#atlases.clear();
     this.#cast = [];
     for (const batch of this.scene.batches) this.sentOf(batch);
   }
@@ -333,6 +341,8 @@ export class SceneRenderer {
   /** Frees the memory of the graphics card. */
   dispose() {
     const { gl } = this;
+    for (const texture of this.#atlases.values()) gl.deleteTexture(texture);
+    this.#atlases.clear();
     this.meter.end();
     this.#clock.forget();
     this.releaseSolid();
@@ -420,9 +430,16 @@ export class SceneRenderer {
     const eyesMoved = this.#eyesMoved(camera?.views ?? []);
     let changed = this.#airChanged(look, scene.theme) || eyesMoved;
     for (let i = 0; i < batches.length; i++) {
-      const sent = this.sentOf(batches[i]);
-      if (keep(batches[i], sent)) sent.late = true;
+      const batch = batches[i];
+      const sent = this.sentOf(batch);
+      if (keep(batch, sent)) sent.late = true;
       changed ||= sent.late;
+      const joints = batch.model?.joints;
+      if (batch.count && joints && (sent.joints?.length !== joints.length || differs(sent.joints, joints))) {
+        if (sent.joints?.length === joints.length) sent.joints.set(joints);
+        else sent.joints = joints.slice();
+        changed = true;
+      }
     }
     const { shown } = this;
     return changed || !shown || shown.look !== look || shown.theme !== theme || shown.camera !== (camera !== null);
@@ -588,9 +605,25 @@ export class SceneRenderer {
     for (let i = 0; i < casters.length; i++) if (part === 'all' || (part === 'fixed') === !!casters[i].fixed) this.drawBatch(casters[i]);
   };
 
-  protected drawBatch(batch: Batch) {
+  protected drawBatch(batch: Batch, program?: Program) {
     if (batch.count === 0) return;
     const { gl } = this;
+    const { atlas, joints } = batch.model ?? {};
+    if (program?.at.modelAtlas && atlas) {
+      gl.activeTexture(gl.TEXTURE0 + MODEL_ATLAS_UNIT);
+      const cached = this.#atlases.get(atlas);
+      const texture = cached ?? gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      if (!cached) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        this.#atlases.set(atlas, texture);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    if (joints && program?.at.joints) gl.uniformMatrix3x4fv(program.at.joints, false, joints);
     const { first, count } = trianglesOf(batch);
     gl.bindVertexArray(this.sentOf(batch).vertexArray);
     gl.drawElementsInstanced(gl.TRIANGLES, count, batch.model ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, first * 2, batch.count);
@@ -613,48 +646,43 @@ export class SceneRenderer {
     const y1 = area.y + area.height < scene.height ? bottom : Math.min(height, bottom + passage);
     gl.viewport(x0, height - y1, x1 - x0, y1 - y0);
     widen(this.#wide, eye.projection, [x0, height - y1, x1, height - y0], [left, height - bottom, right, height - top]);
-    for (const program of [this.#disc, this.solid]) {
-      this.#setEye(program, eye, this.#wide);
-      if (whole) gl.uniform4f(program.at.box, 0, 0, width, height);
-      else gl.uniform4f(program.at.box, left, height - bottom, right, height - top);
-      gl.uniform1f(program.at.melt, 1 / passage);
+    const [x, y, z, w] = eyeOf(this.#eye, eye);
+    for (const { program, at } of [this.#disc, this.solid]) {
+      gl.useProgram(program);
+      gl.uniformMatrix4fv(at.view, false, eye.view);
+      gl.uniformMatrix4fv(at.projection, false, this.#wide);
+      gl.uniform4f(at.eye, x, y, z, w);
+      gl.uniform4f(at.box, whole ? 0 : left, whole ? 0 : height - bottom, whole ? width : right, whole ? height : height - top);
+      gl.uniform1f(at.melt, 1 / passage);
     }
     gl.uniform1i(this.solid.at.modelAtlas ?? null, MODEL_ATLAS_UNIT);
 
-    let current: 'solid' | 'shadow' | 'glass' = 'solid';
+    let disc = false;
+    let blended = false;
     gl.disable(gl.BLEND);
-    for (let i = 0; i < batches.length; i++) {
-      const { shape, translucent, count } = batches[i];
+    for (const batch of batches) {
+      const { shape, translucent, count } = batch;
       if (count === 0) continue;
-      const kind = shape === 'shadow' ? 'shadow' : translucent ? 'glass' : 'solid';
-      if (kind !== current) {
+      if (translucent && !blended) {
         // Blended shapes are hidden by the opaque ones, but hide nothing themselves.
+        blended = true;
         gl.enable(gl.BLEND);
         gl.depthMask(false);
-        if (kind === 'shadow') {
-          gl.useProgram(this.#disc.program);
+      }
+      const shadow = shape === 'shadow';
+      if (shadow !== disc) {
+        disc = shadow;
+        gl.useProgram((disc ? this.#disc : this.solid).program);
+        if (disc) {
           gl.enable(gl.POLYGON_OFFSET_FILL);
           gl.polygonOffset(-1, -2); // a shadow lies exactly on its surface
-        } else {
-          gl.useProgram(this.solid.program);
-          gl.disable(gl.POLYGON_OFFSET_FILL);
-        }
-        current = kind;
+        } else gl.disable(gl.POLYGON_OFFSET_FILL);
       }
-      this.drawBatch(batches[i]);
+      this.drawBatch(batch, disc ? undefined : this.solid);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.enable(gl.BLEND);
     gl.depthMask(true);
-  }
-
-  #setEye({ program, at }: Program, eye: EyeView, projection: Mat4) {
-    const { gl } = this;
-    gl.useProgram(program);
-    gl.uniformMatrix4fv(at.view, false, eye.view);
-    gl.uniformMatrix4fv(at.projection, false, projection);
-    const [x, y, z, w] = eyeOf(this.#eye, eye);
-    gl.uniform4f(at.eye, x, y, z, w);
   }
 
   protected chooseMood(look: SceneLook | undefined, theme: Theme, heading: number) {
@@ -674,7 +702,7 @@ export class SceneRenderer {
   /** Sets every uniform that stays the same for all the eyes of a frame. A program ignores those it does not have. */
   protected setLook(look: SceneLook | undefined, theme: Theme, width: number, height: number, place: Placement) {
     this.#setFog(this.#disc, look, theme);
-    this.#setShadowPlace(this.#disc);
+    setLightPlace(this.gl, this.#disc.at, this.maps?.fit ?? NO_FIT);
     // Beside models, what moves has no other shadow than its disc.
     this.gl.uniform1f(this.#disc.at.mapped, this.maps && this.#cast.length === 0 ? 1 : 0);
     // Without the maps, the discs at least say where the light comes from.
@@ -693,7 +721,7 @@ export class SceneRenderer {
     }
     this.#setMood();
     this.#setLamp(look);
-    this.#setShadowPlace(this.solid);
+    setLightPlace(this.gl, this.solid.at, this.maps?.fit ?? NO_FIT);
     if (this.maps) this.#setMaps(this.maps);
     this.#setScreen(this.solid, width, height);
     this.#setScreen(this.#backdrop, width, height);
@@ -742,14 +770,6 @@ export class SceneRenderer {
     // Without a colour of its own, the scene melts into the backdrop: alpha 0 says so to the lit shader.
     if (this.#backdrop) gl.uniform4f(at.fogColor, color[0], color[1], color[2], fog?.color ? 1 : 0);
     else gl.uniform3f(at.fogColor, color[0], color[1], color[2]);
-  }
-
-  #setShadowPlace({ at }: Program) {
-    const { gl } = this;
-    const { axes, shadowFrom, shadowScale } = this.maps?.fit ?? NO_FIT;
-    gl.uniformMatrix3fv(at.lightAxes, false, axes);
-    gl.uniform3f(at.shadowFrom, shadowFrom[0], shadowFrom[1], shadowFrom[2]);
-    gl.uniform3f(at.shadowScale, shadowScale[0], shadowScale[1], shadowScale[2]);
   }
 
   /** The lit program is the current one. */
@@ -808,6 +828,7 @@ export class SceneRenderer {
   }
 
   protected link(vertex: string, fragment: string): Program {
+    [vertex, fragment] = atlasShaders(vertex, fragment);
     const program = link(this.gl, vertex, fragment);
     const at: Record<string, WebGLUniformLocation | null> = {};
     for (const [, name] of (vertex + fragment).matchAll(/^uniform \w+ (\w+)(?:\[\d+\])?;/gm)) at[name] = this.gl.getUniformLocation(program, name);

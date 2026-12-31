@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 402 |
-| STP Games Free Play Licence 1.0 | 2,698 |
+| Apache 2.0 | 405 |
+| STP Games Free Play Licence 1.0 | 2,723 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 33 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,759** |
+| **Total** | **3,787** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -72,6 +72,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/gl3d` | `sections.test.ts` `sections.ts` `shaders.ts` `shadows.test.ts` `shadows.ts` `shapes.test.ts` `shapes.ts` `solid.ts` `stage.ts` `stepped.ts` |
 | `src/gl3d` | `stuffs.ts` `surfaces.test.ts` `surfaces.ts` `testContext.ts` `testFill.ts` `testing.ts` `theme.ts` `turning.ts` |
 | `src/gl3d` | `turntable.test.ts` `turntable.ts` `types.ts` |
+| `src/gl3d/wcr1` | `atlasShaders.ts` `models.test.ts` `models.ts` |
 | `src/gl3d/board` | `board.test.ts` `board.ts` `camera.ts` `events.ts` `keys.test.ts` `keys.ts` `playback.test.ts` `playback.ts` |
 | `src/gl3d/board` | `seat.ts` `sounds.test.ts` `sounds.ts` `touch.ts` |
 | `src/gl3d/cards` | `around.ts` `card.ts` `motion.ts` `pick.ts` `print.ts` |

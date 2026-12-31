@@ -260,7 +260,7 @@ export interface GameModule {
   startChoice?: {
     option: string;
     /** `tick`: the mark of the chosen one. The page gives it: a game never imports the icons of the shell. */
-    Panel: ComponentType<{ option: GameOption; value: string; onChange(value: string): void; tick: ComponentChildren }>;
+    Panel: ComponentType<{ option: GameOption; options: Readonly<Record<string, string>>; value: string; onChange(value: string): void; tick: ComponentChildren }>;
   };
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */

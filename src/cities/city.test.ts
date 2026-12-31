@@ -17,6 +17,7 @@ import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
 import { TODAY } from './themes/today';
+import { sceneStats } from '../gl3d/testing';
 
 const path = pathOf(PARIS.knots);
 /** Metres between the edge of this road and the nearest wall that the city draws. */
@@ -49,7 +50,7 @@ function* drive(city: City, level: Level, step: number, on = path) {
       scene.begin(camera);
       drawCity(scene, city, sightAt(s, on), s, true);
     }
-    yield { s, ...scene.stats() };
+    yield { s, ...sceneStats(scene) };
   }
 }
 

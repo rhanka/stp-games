@@ -11,6 +11,7 @@ import paris from './parts/paris';
 import { createRace } from './rules';
 import { createShow, drawKart, type Show } from './show';
 import { CHARGE, LEVELS, PILOTS, type Kart, type KartId, type PilotId } from './state';
+import { sceneStats } from '../../gl3d/testing';
 
 addCircuit(paris.circuit);
 
@@ -61,7 +62,7 @@ function widest(id: KartId, pilot: PilotId, set: (kart: Kart, pose: Pose) => voi
       }
     }
   }
-  return { wide: high - low, triangles: scene.stats().triangles };
+  return { wide: high - low, triangles: sceneStats(scene).triangles };
 }
 
 describe('the machines in the race', () => {
@@ -134,7 +135,7 @@ describe('eight race machines', () => {
               drawKart(scene, kart, pose, 1.7, calm, LEVELS.normal.top, i >= detailed);
               scene.pop();
             });
-            const stats = scene.stats();
+            const stats = sceneStats(scene);
             peak.triangles = Math.max(peak.triangles, stats.triangles);
             peak.drawCalls = Math.max(peak.drawCalls, stats.drawCalls);
           }

@@ -109,7 +109,7 @@ function behindCamera(kind: 'tall' | 'wide', size: { width: number; height: numb
 
 const REST: Motion = { action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0, calm: false };
 const machineSoup = (id: MachineId, pilot: PilotId, camera: Camera, pose = { action: 'rest' as const, age: 0, clock: 0 }) =>
-  soupOf((r) => drawWorkshopKart(r, id, pilot, pose, true, false), camera);
+  soupOf((r) => drawWorkshopKart(r, id, pilot, pose, true), camera);
 
 /** The head of a driver alone, seated as the machine seats it. */
 function headSoup(id: MachineId, pilot: PilotId, camera: Camera): number[] {
@@ -230,7 +230,7 @@ describe('the road ahead, from the eye of eye.ts', () => {
           at(r);
           r.push();
           r.scale(SIZE);
-          drawWorkshopKart(r, id, pilot, pose, true, false);
+          drawWorkshopKart(r, id, pilot, pose, true);
           r.pop();
         }, camera, size));
       const lines: string[] = [];

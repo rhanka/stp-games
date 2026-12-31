@@ -5,7 +5,7 @@ import { createRandom } from '../../core/random';
 import { testTheme } from '../../core/testing';
 import type { Level } from '../../gl3d/quality';
 import { Scene } from '../../gl3d/scene';
-import { createRecordingRenderer3D, meshOf, type RecordedShape } from '../../gl3d/testing';
+import { createRecordingRenderer3D, meshOf, type RecordedShape, sceneStats } from '../../gl3d/testing';
 import type { Area } from '../../gl3d/types';
 import { placeWide } from '../../shell/placeBoard';
 import { openBox } from './art/model';
@@ -62,7 +62,7 @@ export function open(slant: number, data: (typeof WORLDS)[number], seed: number,
     scene.free = free;
     scene.reset();
     view.draw(scene);
-    return scene.stats().triangles;
+    return sceneStats(scene).triangles;
   };
   return { world, view, stage, draw, count };
 }
