@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addCircuit, trackOf } from './circuits';
-import { grillPose, type Motion } from './kartMachines';
+import { grillPose, grillRestock, type Motion } from './kartMachines';
 import { armPose, barbellPose, washerPose } from './kartModels';
 import { machineEffects } from './machineEffects';
 import plage from './parts/plage';
@@ -33,14 +33,21 @@ function machine(kart: KartId = 'comete') {
 const active = (pose: ReturnType<typeof machine>['pose']) => pose.particles?.filter(p => p.age < p.life) ?? [];
 
 describe('Flambée', () => {
-  it('smokes within a tenth of a second, inside its rear envelope, and clears at steady speed', () => {
-    const { mine, pose, step } = machine();
+  it('bursts at launch and boost, then leaves a thin trail at steady speed', () => {
+    const { mine, pose, step, race, show } = machine();
     for (let i = 0; i < 9; i++) { mine.vs += 17 * dt; step(); }
-    expect(active(pose).some(p => p.kind === 'smoke' && p.z > 1.4 && p.y <= 0.90)).toBe(true);
+    expect(active(pose).filter(p => p.kind === 'smoke' && p.turn === 1).length).toBeGreaterThanOrEqual(5);
+    expect(active(pose).every(p => p.z > 1.4 && p.y < 1.05)).toBe(true);
     expect(pose.life.throttle).toBeGreaterThan(0.5);
+    mine.vs = 9;
+    step();
     step(240);
-    expect(active(pose)).toHaveLength(0);
+    expect(active(pose).some(p => p.kind === 'smoke')).toBe(true);
+    expect(active(pose).every(p => p.kind === 'smoke' && p.turn < 0.01)).toBe(true);
     expect(pose.life.throttle).toBeLessThan(0.01);
+    tellShow(show, race, trackOf('plage'), [{ type: 'boost', kart: 0, what: 'one' }]);
+    step();
+    expect(active(pose).filter(p => p.kind === 'smoke' && p.turn === 1)).toHaveLength(5);
   });
 
   it('throws three sausages on a hard stop, bounces them, then restocks after two seconds', () => {
@@ -52,14 +59,20 @@ describe('Flambée', () => {
     const food = active(pose).filter(p => p.kind === 'food');
     expect(food).toHaveLength(3);
     expect(grillPose(motion()).away).toBe(true);
-    expect(food.every(p => p.vz > mine.vs && p.vy > 0)).toBe(true);
-    const speed = food[0].vz;
-    step(90);
-    expect(food[0].vz).toBeLessThan(speed);
+    expect(food.every(p => p.vz < mine.vs && p.vy > 0)).toBe(true);
+    step(24);
+    expect(food.every(p => p.bounces === 0)).toBe(true);
+    step(42);
+    expect(food.every(p => p.bounces === 1)).toBe(true);
+    step(45);
+    expect(food.every(p => p.bounces === 2)).toBe(true);
     expect(grillPose(motion()).away).toBe(true);
-    step(151);
+    step(29);
+    expect(grillRestock(pose.life.refill, 0, false)).toBeGreaterThan(0);
+    expect(grillRestock(pose.life.refill, 1, false)).toBe(-1);
+    step(101);
     expect(grillPose(motion()).away).toBe(false);
-    expect(active(pose)).toHaveLength(0);
+    expect(active(pose).some(p => p.kind === 'food')).toBe(false);
   });
 
   it('claps and sparks on a bump, slides the food outwards, then settles', () => {
@@ -87,11 +100,11 @@ describe('Flambée', () => {
     mine.slide = rival.slide = 1;
     step(180);
     expect(active(pose).length).toBeGreaterThan(0);
-    expect(pose.particles).toHaveLength(24);
+    expect(pose.particles).toHaveLength(40);
     expect(other.particles).toHaveLength(6);
     show.light = true;
     step();
-    expect(pose.particles!.slice(12).every(p => p.age >= p.life)).toBe(true);
+    expect(pose.particles!.slice(20).every(p => p.age >= p.life)).toBe(true);
     expect(other.particles!.slice(3).every(p => p.age >= p.life)).toBe(true);
     rival.s = mine.s + 70;
     step();

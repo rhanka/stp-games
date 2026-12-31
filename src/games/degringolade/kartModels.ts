@@ -2,7 +2,7 @@ import { half } from '../../gl3d/bake';
 import { MODEL_FLOATS, type Model } from '../../gl3d/scene';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import { modelTiers, type ModelPart } from '../../gl3d/wcr1/models';
-import { ARCHITECTURES, grillPose, MACHINES, type Motion, type WheelDrive } from './kartMachines';
+import { ARCHITECTURES, grillPose, grillRestock, MACHINES, type Motion, type WheelDrive } from './kartMachines';
 import { clamp } from './maths';
 import type { KartId, PilotId } from './state';
 
@@ -108,11 +108,13 @@ const rotateZ = (angle: number, scale = 1) => {
 };
 
 function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
-  const { lid, lift, food, roll, away } = grillPose(m);
+  const { lid, lift, food, roll } = grillPose(m);
   joint(joints, 5, rotateX(-lid), parts[6].pivot, [0, lift, 0], true);
   for (let i = 7; i <= 9; i++) {
+    const drop = grillRestock(m.life?.refill ?? 0, i - 7, m.calm);
+    const away = drop < 0;
     const c = away ? 0 : Math.cos(roll * 4), s = away ? 0 : Math.sin(roll * 4);
-    joint(joints, i - 1, [c, -s, 0, s, c, 0, 0, 0, away ? 0 : 1], parts[i].pivot, [roll * 0.09, food, 0], true);
+    joint(joints, i - 1, [c, -s, 0, s, c, 0, 0, 0, away ? 0 : 1], parts[i].pivot, [roll * 0.09, food + Math.max(0, drop), 0], true);
   }
 }
 

@@ -68,6 +68,10 @@ const block = (s: Solid, p: Paint, a: Vec3, b: Vec3) =>
 
 /** A stroke with explicit stops, including the settling pose. */
 function stroke(time: number, ...keys: readonly (readonly [number, number])[]): number {
+  return strokeAt(time, keys);
+}
+
+function strokeAt(time: number, keys: readonly (readonly [number, number])[]) {
   for (let i = 1; i < keys.length; i++) {
     const [end, value] = keys[i];
     if (time <= end) {
@@ -276,6 +280,8 @@ const kettleMesh = (() => {
 })();
 
 const grill = { y: 0.79, z: 1.06, depth: 1.17 };
+const brakeLid = [[0, 0], [0.11, 0.96], [0.39, 0.91], [0.55, -0.31], [0.66, 0.21], [0.80, 0],
+  [1.05, 0.44], [1.83, 0.44], [2, 0]] as const;
 export function grillPose(p: Motion) {
   const { action, age, clock, charge, speed, calm, life } = p;
   const lift = action === 'hit' ? stroke(age, [0, 0], [0.19, 0.43], [0.38, 0.25], [0.56, 0.04], [0.73, 0]) : 0;
@@ -293,12 +299,22 @@ export function grillPose(p: Motion) {
     : action === 'landing' ? stroke(age, [0, 0.26], [0.13, 0.03], [0.25, 0.16], [0.4, 0])
     : action === 'podium' ? 0.22 * Math.abs(Math.sin(Math.PI * smooth((age - 0.38) / 0.7))) : 0;
   const roll = action.startsWith('slide') ? p.steer * (calm ? 1 : 1 + 0.32 * Math.sin(clock * 18)) : 0;
-  return { lid: Math.max(-0.20, (open + clap) * 0.78 + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0)), lift, food, roll, away: refill > 0 };
+  const brakeClap = calm || refill === 0 ? 0 : strokeAt(2 - refill, brakeLid);
+  return { lid: Math.max(-0.20, (open + clap) * 0.78 + brakeClap + (life ? 0.10 * (calm ? Number(life.throttle > 0.1) : life.throttle) : 0)), lift, food, roll, away: refill > 0 };
+}
+
+/** Delay the three replacements so each falls through the open lid in turn. */
+export function grillRestock(refill: number, slot: number, calm: boolean) {
+  if (refill === 0) return 0;
+  const time = 2 - refill - 1.06 - slot * 0.24;
+  if (calm || time < 0) return -1;
+  if (time < 0.32) return 1.25 * (1 - (time / 0.32) ** 2);
+  return 0.12 * Math.sin(Math.PI * smooth((time - 0.32) / 0.14));
 }
 
 const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   const { action, clock, stage, calm, life } = p;
-  const { lid, lift, food, roll, away } = grillPose(p);
+  const { lid, lift, food, roll } = grillPose(p);
   // A bed of coals just below the grate.
   const { y, z, depth } = grill;
   const embers = stage ? stages[stage - 1] : hex(0xf8842c);
@@ -309,9 +325,12 @@ const barbecue: Part = (r, p, _body, _trim, _pilot, light) => {
   r.glow(0);
   // The sausages; they float on a jump and drop back on a landing.
   r.material('matte');
-  if (!away) for (const x of [-0.15, 0, 0.15]) {
+  for (let slot = 0; slot < 3; slot++) {
+    const drop = grillRestock(life?.refill ?? 0, slot, calm);
+    if (drop < 0) continue;
+    const x = (slot - 1) * 0.15;
     r.push();
-    r.translate(x + roll * 0.09, y + 0.074 + food, z + x * 0.3);
+    r.translate(x + roll * 0.09, y + 0.074 + food + drop, z + x * 0.3);
     r.rotateZ(roll * 4);
     r.rotateX(Math.PI / 2);
     r.cylinder(0, 0, 0, 0.065, 0.40, hex(action === 'podium' ? 0xe7af24 : 0xba5025));
