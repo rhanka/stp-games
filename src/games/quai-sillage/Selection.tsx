@@ -62,12 +62,10 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
         wake.current?.();
       }}
       background={<GarageStage index={index} position={position} wake={wake} />}
-      details={<>
-        <div class="wake-car-name">
-          <h2>{cars[car].name}</h2>
-          <p>{roadType(car)}</p>
-        </div>
-      </>}
+      details={<div class="wake-car-name">
+        <h2>{cars[car].name}</h2>
+        <p>{roadType(car)}</p>
+      </div>}
     />
     <div class="wake-dots" role="group" aria-label={texts.car}>
       {carIds.map((id, i) => <button key={id} type="button" aria-current={index === i ? "true" : undefined}

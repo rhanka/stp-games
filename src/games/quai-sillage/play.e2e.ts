@@ -46,7 +46,16 @@ export async function afterRound(page: Page) {
   await expect(page.getByRole("heading", { name: "Orvane", exact: true })).toBeVisible();
   await settled(page);
   await page.getByText("Crédits des modèles", { exact: true }).tap();
-  await expect(page.getByRole("link", { name: "CC BY 4.0" })).toHaveCount(8);
+  const licenses = page.getByRole("link", { name: "CC BY 4.0" });
+  await expect(licenses).toHaveCount(8);
+  const target = await licenses.first().boundingBox();
+  expect(target?.width).toBeGreaterThanOrEqual(44);
+  expect(target?.height).toBeGreaterThanOrEqual(44);
+  await licenses.first().press("Escape");
+  await expect(page.getByText("Crédits des modèles", { exact: true })).toBeFocused();
+  await expect(licenses.first()).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".wake-selection")).toHaveCount(0);
 }
 
 export default play;

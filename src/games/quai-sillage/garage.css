@@ -243,7 +243,7 @@
     grid-template-columns: repeat(4, 44px);
   }
   .wake-selection .carousel__controls { grid-area: 1 / 1 / 4 / 2; }
-  .wake-selection-foot { grid-area: 4 / 2; z-index: 1; padding: .2rem .55rem; }
+  .wake-selection-foot { grid-area: 4 / 2; z-index: 1; padding: .05rem .55rem; }
   .wake-confirm { gap: .4rem; padding-inline: .65rem; font-size: .875rem; }
   .wake-credit-list { inset-inline: auto 10px; width: min(340px, 65vw); }
 }
