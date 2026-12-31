@@ -66,7 +66,7 @@ function legacy(data: DataView): string | undefined {
       if (entry) best[id + '/' + pace] = [entry & timeMask, entry >>> 24];
     });
   });
-  if (Object.keys(best).length) return JSON.stringify({ version: 1, best });
+  return Object.keys(best).length ? JSON.stringify({ version: 1, best }) : undefined;
 }
 
 export function ressortLegacyProgress(raw: string): string | undefined {
@@ -75,9 +75,8 @@ export function ressortLegacyProgress(raw: string): string | undefined {
 }
 
 export function ressortR2(raw: string): string | undefined {
-  if (isRessortR2(raw)) return raw;
   const data = read(raw);
-  return data && binary(data);
+  return data && (isRessortR2(raw) ? raw : binary(data));
 }
 
 /** Inputs with an unknown version stay in their own storage entry. Merge the readable records here. */

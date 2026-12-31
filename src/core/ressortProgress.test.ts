@@ -35,6 +35,7 @@ it('salvages valid siblings beside invalid times and rejects malformed binary pa
   expect(merged.readUInt32LE(4)).toBe(0);
   expect(merged.readUInt32LE(8)).toBe(entry(700, 255));
   for (const corrupt of [blank.slice(0, -1), blank.slice(0, -1) + '=', blank.replace('A', ' '), blank.replace('A', '_')]) {
+    expect(ressortR2(corrupt)).toBeUndefined();
     expect(mergeRessortProgress(blank, corrupt)).toBe(blank);
   }
 });
