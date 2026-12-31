@@ -32,7 +32,7 @@ const open = (reducedMotion = false, level: LevelName = 'classic') => {
   };
   const go = (to: number) => {
     round.step = to;
-    round.left = table.story[to].goals.map(({ id, count }) => ({ id, count: count ?? 1 }));
+    round.left = table.story[to].goals.map(({ id }) => ({ id, count: 1 }));
     say({ type: 'step', step: to });
   };
   const tellIt = () => {
