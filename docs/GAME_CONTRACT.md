@@ -147,6 +147,7 @@ export interface GameInstance {
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   render(r: Renderer): void;                // draws only, no state change
+  sceneRenderer?: typeof SceneRenderer;      // a part can supply the renderer of its round
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is now, seen in 3D or for another part; null: as it is
   chapter?: ReadonlySignal<Chapter>;        // a round told in steps, { name, count }: shown by the shell in the place of the name of the game
@@ -179,6 +180,7 @@ export interface GameCover {
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
+  metaForAge?(age: Age | undefined): Partial<GameMeta>; // presentation and options of a different part by age
   cover?: GameCover;
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing

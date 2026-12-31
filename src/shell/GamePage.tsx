@@ -28,6 +28,7 @@ import { GameRating } from './ratings/GameRating';
 import { followResults } from './results/store';
 import { createRoundRules } from './roundPolicy';
 import { followSaved, saved } from './saved';
+import { roundForAge } from './keptAge';
 import { useSettle } from './settle';
 import { followPage, followRound } from './sound/round';
 import { hearsVoice, settings as soundSettings } from './sound/settings';
@@ -54,15 +55,15 @@ interface GamePageProps {
 /** Presentation and options of a game, then the round itself. */
 export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const { meta } = module;
+  const kept = saved.of(meta.id);
+  const { progress = '' } = kept;
+  const age = chosenAge.peek();
+  const round = roundForAge(module, age, kept.round);
   // In an app of one game, the settings that the catalogue usually leads to stay reachable from here.
   const alone = solo.peek();
   // The numbered game opens only once its level controls are ready.
   const levels = useMemo(() => winBar.peek(), [module]);
-  const form = useMemo(() => {
-    const kept = saved.of(meta.id);
-    const age = chosenAge.peek();
-    return createStartForm(meta, age, kept.round?.options, undefined, levels?.initialLevel(module, kept, age));
-  }, [meta, levels]);
+  const form = useMemo(() => createStartForm(meta, age, round?.options, undefined, levels?.initialLevel(module, kept, age)), [meta, levels]);
   const rules = useMemo(() => createRoundRules(meta, form.options), [meta, form]);
   const spoken = useRef<Voice | null>(null);
   const session = useMemo(() => createSession(module, {
@@ -77,8 +78,6 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   useEffect(() => followPage(sound), []);
   useEffect(() => followSaved(session, meta.id, saved), [session, meta]);
   useEffect(() => followResults(session, meta), [session, meta]);
-  const kept = saved.of(meta.id);
-  const { round, progress = '' } = kept;
   // Before the round: the browser needs time to give its voices.
   useEffect(() => {
     const voice = (spoken.current = module.voice?.create({
@@ -95,7 +94,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   const keptOptions = round && (module.restoreRound?.(round.options, round.position) ?? round.options);
   const left = keptOptions && form.ofKept(keptOptions);
   const leftPart = left && partOf(module, left);
-  const canResume = round ? isHere(leftPart) : isReady;
+  const canResume = isHere(round ? leftPart : part);
   const path = meta.levelPaths;
   const levelOption = path && planStart(meta, options).level;
   const fresh = !!keptOptions && (!form.matchesRound(keptOptions) || !!(path && left && levelOption &&
@@ -275,7 +274,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     },
   });
   const LevelMap = path && levels?.LevelMap;
-  const parts = plan.part && plan.part !== choice && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
+  const parts = plan.part?.choices[1] && plan.part !== choice && <PartChoice id={meta.id} option={plan.part} level={plan.level} chosen={plan.level ? options[plan.level.id] : ''} {...choose(plan.part)} />;
   const settingsPanel = hasSettings && (
     <section ref={settings} class="g-panel g-settings" tabIndex={-1} aria-label={texts.settings}>
       <h2>{texts.settings}</h2>

@@ -218,6 +218,7 @@ export interface GameInstance {
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
   between?(ahead: number): void;            // before a frame: the seconds since the last `update`, less than one step, for things that glide
   render(r: Renderer): void;                // draws only, no state change
+  sceneRenderer?: typeof SceneRenderer;    // renderer of this round, when a part supplies its own
   render3d?(r3: Renderer3D): void;          // optional 3D scene under `render`, same rules
   target3d?(target: Rect): Rect | null;     // where the `target` of a tutorial step is now, seen in 3D or for another part; null: as it is
   chapter?: ReadonlySignal<Chapter>;        // a round told in steps: shown by the shell in the place of the name of the game
@@ -256,6 +257,10 @@ export const showsScene = ({ view, render3d }: Pick<GameInstance, 'view' | 'rend
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
+  /** Presentation and choices when an age band uses a different part of the same game. */
+  metaForAge?(age: Age | undefined, look: GameLook | undefined): Partial<GameMeta>;
+  /** A saved round can be kept while its part is unavailable in this age band. */
+  acceptsRound?(age: Age | undefined, options?: Readonly<Record<string, string>>): boolean;
   createShowcase?(): ShowcaseView;
   startChoice?: {
     option: string;

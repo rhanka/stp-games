@@ -16,11 +16,6 @@ dressPage();
 const words = { fr: () => import('virtual:language-fr'), en: () => import('virtual:language-en') };
 const language = takeLanguage();
 async function open() {
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('debug') === 'descent') {
-    const { openDescent } = await import('./games/poudre-d-escampette/descent/page');
-    openDescent(language);
-    return;
-  }
   // The mark of an app of one game, before the cards: the visit then needs them all.
   takeSolo();
   const told = words[language]();

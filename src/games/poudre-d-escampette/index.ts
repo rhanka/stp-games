@@ -1,9 +1,10 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, Outcome, TutorialStep } from '../../core/contract';
+import type { GameContext, GameInstance, GameMeta, GameModule, GameOption, GameShape, Outcome, TutorialStep } from '../../core/contract';
 import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { box } from './box';
 import { createHand, VIEW } from './controls';
+import { alpine } from './alpine-texts';
 import { createFlat } from './flat';
 import { type Banner, drawRun, drawStation, drawThumb, layoutOf, nameOfTrick, touchedAt, UPRIGHT } from './hud';
 import { clamp, DT } from './maths';
@@ -49,7 +50,7 @@ const meta: GameMeta = {
   tutorial: [lesson(0, 'slope', 'turned'), lesson(1, 'slope', 'jumped'), lesson(2, 'sky', 'spun'), lesson(3, 'slope')],
 };
 
-function create(ctx: GameContext): GameInstance {
+function createClassic(ctx: GameContext): GameInstance {
   const { prepared, did, options, part } = ctx;
   const mode = part as Mode;
   const level = options.niveau as Level;
@@ -230,8 +231,33 @@ function create(ctx: GameContext): GameInstance {
 /** A lesson has no goal, and no end. */
 const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
 
+const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe',
+  choices: [{ value: 'combe', label: alpine.mountain }] };
+const equipment: GameOption = { id: 'materiel', label: alpine.gear, default: 'skis', remember: true, when: { option: 'mode', value: 'combe' },
+  choices: [{ value: 'skis', label: alpine.skis }, { value: 'board', label: alpine.board }] };
+
 const module: GameModule = {
-  meta, create, scene: FluidRenderer,
+  meta: {
+    ...meta,
+    options: [{ ...meta.options![0], choices: [...meta.options![0].choices, ...alpineMode.choices] }, ...meta.options!.slice(1)],
+  },
+  metaForAge(age, look) {
+    if (age === '3-6') return meta;
+    return {
+      summary: alpine.summary, rules: alpine.rules, tutorial: undefined,
+      fingers: undefined, hands: 'one', endless: undefined,
+      upright: { width: 360 }, around: true,
+      look: { ...look, music: undefined, effects: true },
+      parts: { option: 'mode', first: 'combe', levels: false },
+      options: [alpineMode, equipment, meta.options![2]],
+    };
+  },
+  acceptsRound(age, options) { return (age === '3-6') === (options?.mode !== 'combe'); },
+  create(ctx) {
+    if (ctx.options.mode === 'combe') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
+    return createClassic(ctx);
+  },
+  scene: FluidRenderer,
   cover: { box, area: { x: 0, y: 40, size: 336 }, play({ press, wait }) { press('primary'); wait(3.4); } },
 };
 export default module;

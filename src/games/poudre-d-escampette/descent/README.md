@@ -1,14 +1,14 @@
-# Descent workshop
+# The alpine bowl
 
-Open the development site with `?debug=descent`. The prototype has its own start, pause and
-finish, with a choice of skis or snowboard. It does not read or write game
-progress. The catalogue and the existing round use their usual entry point.
+Open Poudre d’escampette from the catalogue. The 3–6 band has the original game.
+Other bands, and the catalogue without an age filter, open the alpine bowl.
+The game uses the shell’s equipment, view, sound, pause and resume controls.
+The alpine bowl has its own score and stars under the `combe` part.
 
 Drag a thumb sideways to turn. Hold in the centre or pull down to crouch.
 Release from a crouch to jump. The arrow keys steer, and ↓ or Space crouch. On a standard
 controller, use the left stick and the bottom face button or right trigger.
-Start pauses and resumes. The route markers are optional. Amber flags mark
-the two natural lips.
+Amber flags mark the two natural lips.
 
 ## Corrections to the architecture sketch
 
@@ -32,12 +32,12 @@ the two natural lips.
   course spans 1,920 horizontal metres to allow a sustained run at the
   requested speeds. The natural lips replace the park and mogul modules
   in the sketch.
-- The debug round is silent because the existing ski score is synthesized and the repository
-  has no matching recorded snow or wind cues.
+- The common sound engine synthesizes the wind, the running and sliding edges, and the landing.
+  It follows the shared sound control.
 
 ## Studio artwork
 
-The debug renderer uses the shared 3D scene, model atlas, particle discs and adaptive
+The descent renderer uses the shared 3D scene, model atlas, particle discs and adaptive
 quality meter. Its snow material blends the four surface masks per pixel. The recent
 tracks and the rider's shadow use a small streamed mesh that follows that same terrain.
 The panoramic bands come from separate Blender renders of the day scene's distant

@@ -121,12 +121,13 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     const covers = () => shown.scene || spread || isWide() || isUpright();
     try {
       shown = openView(session, (scene, events) => {
-        if (scene && !session.scene) throw new Error(`${meta.id} has a scene but gives no 3D renderer`);
+        const renderer = scene ? session.scene : undefined;
+        if (scene && !renderer) throw new Error(`3D renderer: ${meta.id}`);
         const init: GLRendererInit = {
           view: meta.view,
           theme: dressed(readTheme(dark.peek())),
           reducedMotion: motion.matches,
-          scene: scene ? session.scene : undefined,
+          scene: renderer,
           level: lastRounds.get(session)?.level,
           image: image.choice.peek(),
           options: session.options(),
