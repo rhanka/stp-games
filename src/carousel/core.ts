@@ -193,7 +193,7 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
   track.addEventListener('scrollend', stop);
   track.addEventListener('keydown', key);
   track.addEventListener('wheel', wheel, { passive: false });
-  if (view.navigator?.getGamepads) {
+  if (typeof view.navigator?.getGamepads === 'function') {
     view.addEventListener('gamepadconnected', connectPad);
     connectPad();
   }
