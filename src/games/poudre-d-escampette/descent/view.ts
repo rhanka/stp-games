@@ -62,7 +62,8 @@ export function createView() {
       const calm = r3.reducedMotion;
       const { width, height } = r3;
       const zoom = clamp((speedOf(r) - 11.11) / 19.45, 0, 1);
-      const back = calm ? 3.12 : 2.63 + zoom * 0.58;
+      const board = r.craft === 'board';
+      const back = (calm ? 3.12 : 2.63 + zoom * 0.58) + (board ? .34 : 0);
       const eyeS = r.s - back;
       // Limit lateral lag so a hard carve remains inside a narrow phone view.
       x = calm ? r.x : clamp(near(x, r.x, 9, dt), r.x - 0.62, r.x + 0.62);
@@ -79,7 +80,8 @@ export function createView() {
       area.width = width;
       area.height = height;
       perspective(eye.projection, fov * DEG * (width > height ? 0.78 : 1), width / height, 0.17, 2200);
-      const bearing = Math.atan2(r.x - eyeX, back);
+      const lean = board && !r.air ? r.edge * .43 * Math.cos(r.heading) : 0;
+      const bearing = Math.atan2(r.x + lean - eyeX, back);
       const side = Math.atan(Math.tan(fov * DEG / 2) * Math.min(1, width / height));
       const aim = clamp(yaw, bearing - side * 0.24, bearing + side * 0.29);
       orbit(eye.view, eyeX, y, -eyeS, -aim, dip, 0);

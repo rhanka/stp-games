@@ -134,8 +134,10 @@ export function createSacha() {
       const tuck = clamp((speed - 15) / 12, 0, 1);
       const ground = p.air ? 0 : free - carve;
       wanted[0] = (1 - p.crouch) * ground;
-      wanted[1] = p.edge < 0 ? carve : 0;
-      wanted[2] = p.edge > 0 ? carve : 0;
+      // The board's studio stance faces across the board. Its filmed carve loads the opposite edge to the ski pose.
+      const posture = p.craft === 'board' ? -p.edge : p.edge;
+      wanted[1] = posture < 0 ? carve : 0;
+      wanted[2] = posture > 0 ? carve : 0;
       wanted[3] = p.crouch * tuck * ground;
       wanted[4] = p.crouch * (1 - tuck) * ground;
       wanted[5] = p.air ? free * (1 - grab) : 0;
