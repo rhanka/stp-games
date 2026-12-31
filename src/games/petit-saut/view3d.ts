@@ -1067,6 +1067,30 @@ export function createView3D(world: World, init: ViewInit): View3D {
     r3.box(MIDDLE, 2.62, z, 0.11, 0.44, 0.24, tones.specks.star);
   };
 
+  /** Static golden ring and arc of stars around the hero on a goal win when motion is reduced. */
+  const drawStillWin = (r3: Renderer3D) => {
+    const { gold, brassEdge } = piecesOf(r3.theme);
+    const x = world.hog.x;
+    const y = HEIGHTS.meadow;
+    const z = -world.hog.row;
+    const reach = 0.72;
+    const bar = 0.08;
+    for (let side = -1; side <= 1; side += 2) {
+      r3.box(x, y + 0.025, z + side * reach, reach * 2, 0.016, bar, gold);
+      r3.box(x + side * reach, y + 0.025, z, bar, 0.016, reach * 2 - bar, gold);
+    }
+    for (const [dx, dy, size] of STILL_STARS_3D) {
+      r3.push();
+      r3.translate(x + dx, y + dy, z);
+      r3.rotateX(-0.6);
+      r3.box(0, 0, 0, size * 2.2, size * 0.65, size * 0.24, brassEdge);
+      r3.box(0, 0, 0, size * 0.65, size * 2.2, size * 0.24, brassEdge);
+      r3.box(0, 0, 0.04, size * 1.8, size * 0.42, size * 0.26, tones.specks.star);
+      r3.box(0, 0, 0.04, size * 0.42, size * 1.8, size * 0.26, tones.specks.star);
+      r3.pop();
+    }
+  };
+
   /** A ribbon of two tones on the ground behind the best row, with a small flag at both ends. */
   const drawRibbon = (r3: Renderer3D) => {
     const z = -(record + 0.5);
@@ -1291,7 +1315,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
       drawHero(r3, still);
       drawFlight(r3, still);
       drawThrown(r3, still);
-      if (still) return;
+      if (still) {
+        if (world.end?.cause === 'goal') drawStillWin(r3);
+        return;
+      }
       drawAir(r3);
       brush = r3;
       stage.effects.each(drawOne);
@@ -1334,3 +1361,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
 /** Three quarters towards the camera. */
 const END_TURN: Record<Direction, number> = { up: -0.9, down: -0.9, left: Math.PI + 0.9, right: -0.9 };
+/** Static star offsets around the hero (dx, dy, size) for a goal win when motion is reduced. */
+const STILL_STARS_3D: readonly (readonly [number, number, number])[] = [
+  [-0.85, 0.75, 0.16], [-0.55, 1.25, 0.19], [0, 1.5, 0.23], [0.55, 1.25, 0.19], [0.85, 0.75, 0.16],
+];

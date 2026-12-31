@@ -179,6 +179,10 @@ const TIMER_BOX = { radius: 10 };
 const TIMER_EDGE = { radius: 10, stroke: 2 };
 const TIMER_IN = { radius: 6 };
 const TILTED = { rotation: Math.PI / 4 };
+/** Static star offsets around the hero (dx, dy, radius) for a goal win when motion is reduced. */
+const STILL_STARS_2D: readonly (readonly [number, number, number])[] = [
+  [-26, -12, 7], [-18, -34, 8], [0, -46, 10], [18, -34, 8], [26, -12, 7],
+];
 
 const labelWidth = (r: Renderer, text: string) => r.measureText(text, LABEL_SIZE, LABEL) + 14;
 
@@ -542,6 +546,22 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     r.rect(mid - 1.5, y - 63.5, 3, 9, tones.specks.star);
   };
 
+  /** Fixed golden ring and arc of stars around the hero on a goal win when motion is reduced. */
+  const drawStillWin = () => {
+    const { gold, brassEdge } = piecesOf(r.theme);
+    const x = screenX(world.hog.x);
+    const feet = frontY(world.hog.row) - ROW_DEPTH / 2 - HEIGHTS.meadow * RISE;
+    r.circle(x, feet + 2, 24, gold, WIDE);
+    for (const [dx, dy, size] of STILL_STARS_2D) {
+      const sx = x + dx;
+      const sy = feet + dy;
+      r.rect(sx - size, sy - size * 0.35, size * 2, size * 0.7, brassEdge);
+      r.rect(sx - size * 0.35, sy - size, size * 0.7, size * 2, brassEdge);
+      r.rect(sx - size * 0.78, sy - size * 0.2, size * 1.56, size * 0.4, tones.specks.star);
+      r.rect(sx - size * 0.2, sy - size * 0.78, size * 0.4, size * 1.56, tones.specks.star);
+    }
+  };
+
   const drawHero = () => {
     const still = r.reducedMotion;
     stage.look(still);
@@ -735,6 +755,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           else if (kind === 'ring') r.circle(px, py, wide * (1.6 - left * 0.8), withAlpha(tones.specks.ring, left), WIDE);
           else r.rect(px - wide / 2, py - wide / 2, wide, wide, tones.specks[kind], kind === 'star' ? TILTED : undefined);
         });
+      } else if (world.end?.cause === 'goal') {
+        drawStillWin();
       }
       const { flight } = world;
       if (flight?.landing) {

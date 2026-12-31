@@ -607,6 +607,77 @@ describe('Niveau 1 views, stage and texts', () => {
     expect(stars).toBeGreaterThan(0);
   });
 
+  it('draws a static celebration mark on a goal win when motion is reduced in 2D and 3D', () => {
+    const sameColor = (a: unknown, b: readonly number[]) => Array.isArray(a) && b.every((v, i) => Math.abs((a[i] as number) - v) < 1e-4);
+    const starColor = [1, 0xf0 / 255, 0xa0 / 255, 1] as const;
+    const shapes = [
+      { label: 'upright', shape: { ...module.meta.view, wide: false, over: { left: 0, right: 0 } } },
+      { label: 'flat', shape: placeWide({ width: 1256, height: 776 }, module.meta.wide!.height).shape },
+    ] as const;
+
+    for (const { label, shape } of shapes) {
+      for (const vue of ['2d', '3d'] as const) {
+        for (const aspect of vue === '3d' ? (['pixels', 'doux'] as const) : (['pixels'] as const)) {
+          const tag = `${label} ${vue} ${aspect}`;
+          const { game, mirror } = playLevel('jardin', 'calme', 3, vue, undefined, aspect);
+          if (shape.wide) game.fit!(shape);
+          const r = createRecordingRenderer({ ...shape, reducedMotion: true });
+          const r3 = vue === '3d' ? createRecordingRenderer3D({ ...shape, reducedMotion: true }).record(game) : null;
+          game.render(r);
+          const { gold } = piecesOf(r.theme);
+
+          if (vue === '2d') {
+            // Fixed golden ring around feet + 5 static star crosses (10 star rects beyond the arch finials/crest).
+            expect(r.calls.some(({ method, args }) => method === 'circle' && sameColor(args[3], gold)), tag).toBe(true);
+            const starRects = r.calls.filter(({ method, args }) => method === 'rect' && sameColor(args[4], starColor));
+            expect(starRects.length, tag).toBeGreaterThanOrEqual(14);
+          } else {
+            const atHero = r3!.shapes().filter(({ position: [x, , z] }) => Math.abs(x - mirror.hog.x) <= 1.1 && Math.abs(z + GOAL_ROW) <= 0.8);
+            const ringBars = atHero.filter(({ position: [, y], color }) => Math.abs(y - (HEIGHTS.meadow + 0.025)) < 0.02 && sameColor(color, gold));
+            const starBoxes = atHero.filter(({ position: [, y], color }) => y >= 0.7 && y <= 2.0 && sameColor(color, starColor));
+            expect(ringBars.length, tag).toBe(4);
+            expect(starBoxes.length, tag).toBe(10);
+            if (aspect === 'pixels') expect(r3!.batches.filter(({ shape: s, count }) => count > 0 && ['bevelBox', 'roundedBox', 'sphere', 'cone'].includes(s)), tag).toEqual([]);
+          }
+
+          // Completely static throughout the celebration (and in 3D / upright 2D, all the way to END_TIME; in wide 2D, pad hides at isOver).
+          const still2d = JSON.stringify(r.calls);
+          const still3d = r3 ? JSON.stringify(r3.shapes()) : null;
+          advance(game, END_TIME / 2);
+          const mid2d = createRecordingRenderer({ ...shape, reducedMotion: true });
+          const mid3d = vue === '3d' ? createRecordingRenderer3D({ ...shape, reducedMotion: true }).record(game) : null;
+          game.render(mid2d);
+          expect(JSON.stringify(mid2d.calls), `${tag} mid`).toBe(still2d);
+          if (vue === '3d') expect(JSON.stringify(mid3d!.shapes()), `${tag} mid`).toBe(still3d);
+          advance(game, END_TIME);
+          const after2d = createRecordingRenderer({ ...shape, reducedMotion: true });
+          const after3d = vue === '3d' ? createRecordingRenderer3D({ ...shape, reducedMotion: true }).record(game) : null;
+          game.render(after2d);
+          if (!shape.wide) expect(JSON.stringify(after2d.calls), tag).toBe(still2d);
+          if (vue === '3d') expect(JSON.stringify(after3d!.shapes()), tag).toBe(still3d);
+          game.dispose();
+        }
+      }
+    }
+
+    // Negative control: a loss before the finish draws no static golden win ring in 2D or 3D under reduced motion.
+    for (const vue of ['2d', '3d'] as const) {
+      const lost = module.create(createTestContext({ seed: 1, meta: module.meta, options: { jeu: 'niveau-1', vue } }));
+      press(lost, 'up');
+      advance(lost, 0.4);
+      press(lost, 'up');
+      advance(lost, 25);
+      expect(lost.outcome.value?.result).toBe('finished');
+      const r = createRecordingRenderer({ ...module.meta.view, reducedMotion: true });
+      const r3 = vue === '3d' ? createRecordingRenderer3D({ ...module.meta.view, reducedMotion: true }).record(lost) : null;
+      lost.render(r);
+      const { gold } = piecesOf(r.theme);
+      if (vue === '2d') expect(r.calls.some(({ method, args }) => method === 'circle' && sameColor(args[3], gold))).toBe(false);
+      else expect(r3!.shapes().filter(({ position: [, y], color }) => Math.abs(y - (HEIGHTS.meadow + 0.025)) < 0.02 && sameColor(color, gold))).toEqual([]);
+      lost.dispose();
+    }
+  });
+
   it('fits every French and English text within site limits with no French faults', () => {
     for (const texts of [fr, en]) {
       expect(texts.games['niveau-1'].length).toBeLessThanOrEqual(11);
