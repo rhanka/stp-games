@@ -76,7 +76,8 @@ export function blink(time: number, hitAge: number): number {
   return Math.max(hit, peek * wink);
 }
 
-const EGG_COUNTS = table.story[3].goals[0].count as readonly [number, number, number];
+const eggGoal = table.story[3].goals[0];
+const EGG_COUNTS = ('count' in eggGoal && Array.isArray(eggGoal.count) ? eggGoal.count : [2, 3, 4]) as readonly [number, number, number];
 const eggTotal = (pace: number) => (
   pace < (LEVELS.calm.pace + LEVELS.classic.pace) / 2 ? EGG_COUNTS[0]
     : pace > (LEVELS.classic.pace + LEVELS.quick.pace) / 2 ? EGG_COUNTS[2]
