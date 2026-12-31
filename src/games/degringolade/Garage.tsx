@@ -80,8 +80,7 @@ export function Garage({ option, options, value, onChange, tick }: { option: Gam
         r.rotateY(turn.current);
         r.shadow(0, 0, 0, 2.7, 3.5);
         const models = first ? undefined : KART_MODELS.peek();
-        models?.prepare(kart, r, pilot);
-        if (!models?.garage(r, kart, pilot)) drawWorkshopKart(r, kart, pilot, { action: 'rest', age: 0, clock: 0 }, true, false);
+        if (!models?.garage(r, kart, pilot)) drawWorkshopKart(r, kart, pilot, { action: 'rest', age: 0, clock: 0 }, true);
         r.pop();
       });
       if (first) { first = false; return true; }

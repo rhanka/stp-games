@@ -3,7 +3,7 @@ import type { GameInstance } from '../core/contract';
 import { testTheme } from '../core/testing';
 import type { Color, Theme } from '../gl/types';
 import type { Shape } from './geometry';
-import { type Batch, INSTANCE_FLOATS, type Model, Scene, type SceneStats, trianglesOf } from './scene';
+import { type Batch, INSTANCE_FLOATS, type Model, Scene, trianglesOf } from './scene';
 import { type Material, MATERIALS } from './materials';
 import type { Level } from './quality';
 import type { Mesh } from './shapes';
@@ -70,6 +70,27 @@ const recorded = (batch: Batch, group?: Rows, light = 0) => Array.from({ length:
   return made;
 });
 
+/** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */
+export interface SceneStats {
+  drawCalls: number;
+  triangles: number;
+  instances: number;
+}
+
+/** Cost of the last frame. For tests and for a look at the budget, not for the frame loop. */
+export function sceneStats(scene: Scene): SceneStats {
+  const views = scene.camera?.views.length ?? 0;
+  const total = { drawCalls: 0, triangles: 0, instances: 0 };
+  for (const batch of scene.batches) {
+    const { count } = batch;
+    if (count === 0) continue;
+    total.drawCalls += views;
+    total.triangles += (views * count * trianglesOf(batch).count) / 3;
+    total.instances += count;
+  }
+  return total;
+}
+
 /** The real scene, without the graphics card. It throws on a non-finite number or a negative size. */
 export class RecordingRenderer3D extends Scene {
   /** What each model is made of. */
@@ -122,9 +143,9 @@ export class RecordingRenderer3D extends Scene {
   }
 
   /** `still`: those of the triangles that belong to models. */
-  override stats(): SceneStats & { still: number } {
+  stats(): SceneStats & { still: number } {
     const models = this.batches.filter(({ model }) => model);
-    return { ...super.stats(), still: models.reduce((sum, { model, count }) => sum + (count * model!.indices.length) / 3, 0) };
+    return { ...sceneStats(this), still: models.reduce((sum, { model, count }) => sum + (count * model!.indices.length) / 3, 0) };
   }
 
   protected override write(batch: Batch, ...values: [

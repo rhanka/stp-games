@@ -161,6 +161,12 @@ const numbersOf = ({ axes, shadowFrom, shadowScale, heightFrom, heightSide, low,
 type Uniforms = Record<string, WebGLUniformLocation | null>;
 const names = ['lightAxes', 'shadowFrom', 'shadowScale', 'heightBox', 'heightRange'];
 
+export function setLightPlace(gl: WebGL2RenderingContext, at: Uniforms, { axes, shadowFrom, shadowScale }: ReturnType<typeof createFit>) {
+  gl.uniformMatrix3fv(at.lightAxes, false, axes);
+  gl.uniform3f(at.shadowFrom, ...shadowFrom);
+  gl.uniform3f(at.shadowScale, ...shadowScale);
+}
+
 /** The textures and the programs that fill them. The texture unit 0 belongs to the 2D renderer: it stays as it is. */
 export class Maps {
   static readonly SHADOW_UNIT = 1;
@@ -266,11 +272,10 @@ export class Maps {
   }
 
   #setFit({ program, at }: { program: WebGLProgram; at: Uniforms }) {
-    const { fit: { axes, shadowFrom, shadowScale, heightFrom, heightSide, low, range } } = this, gl = this.#gl;
+    const { fit } = this, gl = this.#gl;
+    const { heightFrom, heightSide, low, range } = fit;
     gl.useProgram(program);
-    gl.uniformMatrix3fv(at.lightAxes, false, axes);
-    gl.uniform3f(at.shadowFrom, shadowFrom[0], shadowFrom[1], shadowFrom[2]);
-    gl.uniform3f(at.shadowScale, shadowScale[0], shadowScale[1], shadowScale[2]);
+    setLightPlace(gl, at, fit);
     gl.uniform4f(at.heightBox, heightFrom[0], heightFrom[1], 1 / heightSide, low);
     gl.uniform1f(at.heightRange, range);
   }

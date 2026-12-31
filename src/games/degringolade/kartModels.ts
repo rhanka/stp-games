@@ -193,9 +193,7 @@ function animateGrill(joints: Float32Array, parts: readonly ModelPart[], m: Moti
 
 const armSlots = [5, 10] as const;
 const armScratch = armState();
-const armRows = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const armPivot: [number, number, number] = [0, 0, 0];
-const armOffset: [number, number, number] = [0, 0, 0];
 function animateArms(joints: Float32Array, parts: readonly ModelPart[], m: Motion) {
   for (const slot of armSlots) {
     const root = parts[slot + 1].pivot;
@@ -204,18 +202,10 @@ function animateArms(joints: Float32Array, parts: readonly ModelPart[], m: Motio
       const t = segment / (ARM_JOINTS - 1);
       const { x, y, z, pitch, cuff } = armPose(m, t, side, armScratch);
       const a = Math.cos(pitch), b = Math.sin(pitch);
-      armRows[0] = cuff;
-      armRows[4] = a;
-      armRows[5] = -b * cuff;
-      armRows[7] = b;
-      armRows[8] = a * cuff;
       armPivot[0] = root[0] + side * t * 0.388;
       armPivot[1] = root[1] + t * ARM_LENGTH;
       armPivot[2] = root[2] + t * 0.038;
-      armOffset[0] = x;
-      armOffset[1] = y;
-      armOffset[2] = z;
-      joint(joints, slot + segment, armRows, armPivot, armOffset, true);
+      joint(joints, slot + segment, matrix(cuff, 0, 0, 0, a, -b * cuff, 0, b, a * cuff), armPivot, shift(x, y, z), true);
     }
   }
 }
@@ -230,8 +220,6 @@ function animateWasher(joints: Float32Array, parts: readonly ModelPart[], motion
   return state;
 }
 
-const barRows = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const barOffset: [number, number, number] = [0, 0, 0];
 const barPivot: [number, number, number] = [0, 0, 0];
 function barJoint(joints: Float32Array, slot: number, pivot: Vec3, x: number, state: ReturnType<typeof barbellState>, calm: boolean) {
   const bend = calm ? 0 : state.bend;
@@ -240,18 +228,8 @@ function barJoint(joints: Float32Array, slot: number, pivot: Vec3, x: number, st
   const cr = Math.cos(roll), sr = Math.sin(roll);
   const yaw = -Math.atan(2 * state.bow * x), c = Math.cos(yaw), s = Math.sin(yaw);
   const height = bend * x * x;
-  barRows[0] = cr * c;
-  barRows[1] = -sr;
-  barRows[2] = cr * s;
-  barRows[3] = sr * c;
-  barRows[4] = cr;
-  barRows[5] = sr * s;
-  barRows[6] = -s;
-  barRows[8] = c;
-  barOffset[0] = a * x - b * height - pivot[0];
-  barOffset[1] = b * x + a * height + state.lift;
-  barOffset[2] = state.bow * x * x;
-  joint(joints, slot, barRows, pivot, barOffset, true);
+  joint(joints, slot, matrix(cr * c, -sr, cr * s, sr * c, cr, sr * s, -s, 0, c), pivot,
+    shift(a * x - b * height - pivot[0], b * x + a * height + state.lift, state.bow * x * x), true);
 }
 
 function animateBarbell(joints: Float32Array, parts: readonly ModelPart[], state: ReturnType<typeof barbellState>, calm: boolean) {
@@ -408,6 +386,7 @@ export const kartModels = {
     for (const name of riders) want(name, 0);
   },
   garage(r: Renderer3D, id: KartId, pilot: PilotId = ownerOf[id]) {
+    this.prepare(id, r, pilot);
     const medium = fast(r) ? inGarage(id, pilot, 1) : undefined;
     const draw = medium ?? inGarage(id, pilot, 0) ?? inGarage(id, pilot, 1);
     return draw?.(r, garageMotion, garageDrive, 0, 0, 0, 0, 0) ?? false;

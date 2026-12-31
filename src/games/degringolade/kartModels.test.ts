@@ -14,6 +14,7 @@ import { createRace, step } from './rules';
 import { createShow, drawKart } from './show';
 import { LEVELS } from './state';
 import { KART_MODELS, LATER } from './ways';
+import { sceneStats } from '../../gl3d/testing';
 
 const grid = [
   { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
@@ -112,7 +113,7 @@ it.each([
         drawKart(scene, kart, pose, 1.7, false, LEVELS.normal.top, i !== seat, meshes(scene, i));
         scene.pop();
       });
-      const { triangles, drawCalls } = scene.stats();
+      const { triangles, drawCalls } = sceneStats(scene);
       peak.triangles = Math.max(peak.triangles, triangles);
       peak.drawCalls = Math.max(peak.drawCalls, drawCalls);
       const rig = scene.batches.find(({ count, model }) => count && model?.joints)?.model;
@@ -178,11 +179,11 @@ it.each([
         try {
           draw();
           expect(scene.batches.some(({ model, count }) => count && model?.joints)).toBe(imported);
-          const peak = scene.stats();
+          const peak = sceneStats(scene);
           for (let i = 0; i < 110 && !instance.status.value.includes('Tour 2'); i++) {
             advance(instance, 0.8);
             draw();
-            const { triangles, drawCalls } = scene.stats();
+            const { triangles, drawCalls } = sceneStats(scene);
             peak.triangles = Math.max(peak.triangles, triangles);
             peak.drawCalls = Math.max(peak.drawCalls, drawCalls);
           }

@@ -63,13 +63,6 @@ export interface SceneInit {
   memory?: Memory;
 }
 
-/** What one frame costs, without the shadow maps. The budget is 40 draw calls and 60,000 triangles, 100,000 at most. */
-export interface SceneStats {
-  drawCalls: number;
-  triangles: number;
-  instances: number;
-}
-
 let shared: Geometry | null = null;
 /** Built on first use: 2D games never pay for it. */
 export const sharedGeometry = (): Geometry => (shared ??= buildGeometry());
@@ -161,12 +154,22 @@ export class Scene implements Renderer3D {
 
   /** Nothing that was made for another set stays. */
   #forget(set: string | undefined) {
-    const { batches, dropped } = this, meshes = this.#meshes, stills = this.#stills;
     this.#set = set;
-    for (const known of [...meshes, stills]) {
-      for (const batch of known.values()) dropped.push(...batches.splice(batches.indexOf(batch), 1));
+    for (const known of [...this.#meshes, this.#stills]) {
+      for (const batch of known.values()) this.#drop(batch);
       known.clear();
     }
+  }
+
+  #drop(batch: Batch) {
+    this.batches.splice(this.batches.indexOf(batch), 1);
+    this.dropped.push(batch);
+  }
+
+  #insert(batch: Batch) {
+    const { batches } = this;
+    if (batch.translucent) batches.push(batch);
+    else batches.splice(batches.indexOf(this.#shadows), 0, batch);
   }
 
   push() {
@@ -247,7 +250,7 @@ export class Scene implements Renderer3D {
     let batch = known.get(mesh);
     if (!batch) {
       known.set(mesh, (batch = createBatch('mesh', translucent, { mesh })));
-      this.batches.splice(translucent ? this.batches.length : this.batches.indexOf(this.#shadows), 0, batch);
+      this.#insert(batch);
     }
     this.write(batch, x + centre[0], y + centre[1], z + centre[2], size[0], size[1], size[2], 0, color);
   }
@@ -268,18 +271,18 @@ export class Scene implements Renderer3D {
   }
 
   still(name: string, bake: Bake, draw: (renderer: Renderer3D) => void, state?: unknown, translucent = false) {
-    const { batches, camera, look, theme } = this, stills = this.#stills;
+    const { camera, look, theme } = this, stills = this.#stills;
     if (!camera) throw new Error('Call begin before drawing');
     let batch = stills.get(name);
     if (!batch || batch.state !== state || batch.translucent !== translucent) {
       const scene = new Scene({ view: this, theme, reducedMotion: this.reducedMotion, level: this.level });
       scene.begin(camera, look);
       draw(scene);
-      if (scene.batches.some(({ translucent, count }) => translucent && count > 0)) throw new Error(`still: ${name} has a translucent shape`);
-      if (batch) this.dropped.push(...batches.splice(batches.indexOf(batch), 1));
+      if (scene.batches.some(({ translucent, count }) => translucent && count > 0)) throw new Error(`still: translucent shape in ${name}`);
+      if (batch) this.#drop(batch);
       batch = createBatch('still', translucent, { model: bake(scene.batches), state });
       stills.set(name, batch);
-      batches.splice(translucent ? batches.length : batches.indexOf(this.#shadows), 0, batch);
+      this.#insert(batch);
     }
     if (!batch.model?.indices.length) return;
     batch.fixed = this.depth === 0 && batch.count === 0;
@@ -288,20 +291,6 @@ export class Scene implements Renderer3D {
 
   under(_state: unknown, draw: (renderer: Renderer3D) => void) {
     draw(this);
-  }
-
-  /** Cost of the last frame. For tests and for a look at the budget, not for the frame loop. */
-  stats(): SceneStats {
-    const views = this.camera?.views.length ?? 0;
-    const total = { drawCalls: 0, triangles: 0, instances: 0 };
-    for (const batch of this.batches) {
-      const { count } = batch;
-      if (count === 0) continue;
-      total.drawCalls += views;
-      total.triangles += (views * count * trianglesOf(batch).count) / 3;
-      total.instances += count;
-    }
-    return total;
   }
 
   /** Turns the axis `a` towards the axis `b`. */

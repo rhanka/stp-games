@@ -7,7 +7,7 @@ import { VERTEX_FLOATS } from './geometry';
 import { materialIndex } from './materials';
 import { INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from './scene';
 import { lathe } from './shapes';
-import { createRecordingRenderer3D } from './testing';
+import { createRecordingRenderer3D, sceneStats } from './testing';
 import type { Renderer3D } from './types';
 
 const camera = createIsometricCamera({ width: 360, height: 480 }, { show: { width: 8, height: 1, depth: 8 } });
@@ -328,7 +328,7 @@ describe('models', () => {
       const batch = scene.batches.find(({ model }) => model)!;
       expect(batch.count).toBe(2);
       expect([0, 1].map((i) => [batch.data[i * INSTANCE_FLOATS + 3], batch.data[i * INSTANCE_FLOATS + 22]])).toEqual([[1, 1], [2, 2]]);
-      expect(scene.stats()).toEqual({ drawCalls: 1, triangles: 88, instances: 2 });
+      expect(sceneStats(scene)).toEqual({ drawCalls: 1, triangles: 88, instances: 2 });
     }
     expect(drawn).toBe(1);
   });
@@ -356,10 +356,10 @@ it('leaves an empty baked model out of the draw list until it has triangles', ()
   const scene = new Scene({ view: { width: 360, height: 480 }, theme: testTheme, reducedMotion: false });
   scene.begin(camera);
   scene.still('scenery', bake, () => {}, 0);
-  expect(scene.stats().drawCalls).toBe(0);
+  expect(sceneStats(scene).drawCalls).toBe(0);
   scene.reset();
   scene.begin(camera);
   scene.still('scenery', bake, r => r.box(0, 0, 0, 1, 1, 1, RED), 1);
-  expect(scene.stats().drawCalls).toBe(1);
-  expect(scene.stats().triangles).toBeGreaterThan(0);
+  expect(sceneStats(scene).drawCalls).toBe(1);
+  expect(sceneStats(scene).triangles).toBeGreaterThan(0);
 });

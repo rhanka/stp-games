@@ -3,12 +3,10 @@ import { LIT_VERTEX, PLAIN_VERTEX } from '../shaders';
 export const MAX_MODEL_JOINTS = 16;
 
 const main = /void main\(\)\s*\{/;
-const programs = new Map([[PLAIN_VERTEX, true], [LIT_VERTEX, false]]);
-
 /** Adds colour textures and optional rigid joints to the scene programs. */
 export function atlasShaders(vertex: string, fragment: string): [string, string] {
-  const plain = programs.get(vertex);
-  if (plain === undefined) return [vertex, fragment];
+  const plain = vertex === PLAIN_VERTEX;
+  if (!plain && vertex !== LIT_VERTEX) return [vertex, fragment];
   vertex = vertex.replace(main, `
 out vec3 vUV;
 uniform mat3x4 joints[${MAX_MODEL_JOINTS}];

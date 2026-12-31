@@ -5,12 +5,13 @@ import { VERTEX_FLOATS } from '../src/gl3d/geometry';
 import { DAY, EVENING, type Mood } from '../src/gl3d/moods';
 import { INSTANCE_FLOATS, MODEL_FLOATS, SceneRenderer, trianglesOf } from '../src/gl3d/renderer';
 import { Scene } from '../src/gl3d/scene';
+import { sceneStats } from '../src/gl3d/testing';
 import type { Camera, Renderer3D, SceneLook } from '../src/gl3d/types';
 import { readTheme } from '../src/gl/theme';
 import { addCircuit } from '../src/games/degringolade/circuits';
 import { createEye, createEyeCamera, FIELD, followKart } from '../src/games/degringolade/eye';
-import { ACTIONS, drawWorkshopKart, MACHINE_IDS, MACHINES, type Action, type MachineId } from '../src/games/degringolade/kartMachines';
-import { drawWheel, LOOKS } from '../src/games/degringolade/karts3d';
+import { ACTIONS, ARCHITECTURES, drawWorkshopKart, MACHINE_IDS, MACHINES, type Action, type MachineId, type MachinePose } from '../src/games/degringolade/kartMachines';
+import { CHAINS, drawWheel, LOOKS } from '../src/games/degringolade/karts3d';
 import paris from '../src/games/degringolade/parts/paris';
 import { createRace } from '../src/games/degringolade/rules';
 import { createShow, drawKart, SIZE, stand } from '../src/games/degringolade/show';
@@ -18,6 +19,40 @@ import { hex } from '../src/games/degringolade/solid';
 import { LEVELS, PILOTS, type PilotId } from '../src/games/degringolade/state';
 import { buildTrack, slopeAt } from '../src/games/degringolade/track';
 import { createWorld } from '../src/games/degringolade/world';
+
+/** The debug turntable adds chains and flames to the workshop pose. */
+function drawWorkshopPreview(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {
+  const { action, clock } = pose;
+  const machine = ARCHITECTURES[id];
+  drawWorkshopKart(r, id, pilot, pose, fullWheels, effects ? (r, { steer, calm }) => {
+    if (machine.chain) {
+      const chain = CHAINS[pilot];
+      const count = Math.min(chain.count, machine.chain.maxLinks ?? chain.count);
+      const y = machine.chain.y ?? chain.y;
+      const z = machine.chain.z ?? chain.z;
+      r.material('cloth');
+      for (let i = 0; i < count; i++) {
+        const t = i / count;
+        r.box(-steer * t * 0.21, y - t * (chain.drop + 0.18) + (calm ? 0 : Math.sin(clock * 13 - i) * t * 0.055),
+          z + (i + 0.5) * chain.long, chain.wide, chain.tall, chain.long * 1.06, chain.colors[i % chain.colors.length], 0);
+      }
+    }
+    if (action === 'boost') {
+      r.material('matte');
+      r.glow(2.2);
+      for (const { x, y, z, tilt } of machine.flames) {
+        const long = 0.32 + 0.23 * (calm ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 48 + x));
+        r.push();
+        r.translate(x, y, z);
+        r.rotateX(tilt);
+        r.cone(0, long / 2, 0, 0.071, long, hex(0x88ddff));
+        r.pop();
+      }
+      r.glow(0);
+    }
+  } : undefined);
+}
+
 
 type View = 'rear' | 'three-quarter' | 'outline';
 type Light = 'day' | 'night';
@@ -164,7 +199,7 @@ function workshop(canvas: HTMLCanvasElement) {
       const jump = action === 'jump' ? Math.sin(Math.PI * Math.min(time / 0.6, 1)) * 0.40 : 0;
       r.push();
       r.translate(0, jump, 0);
-      drawWorkshopKart(r, id, pilot, { action, age: time, clock: time }, true, !silhouette);
+      drawWorkshopPreview(r, id, pilot, { action, age: time, clock: time }, true, !silhouette);
       r.pop();
     });
   }
@@ -209,7 +244,7 @@ function workshop(canvas: HTMLCanvasElement) {
         const pilot = MACHINES[id].pilot;
         const tail = hex(LOOKS[pilot].tail, 0.17);
         r.halo(0, 0.30, 1.27, 1.22, tail);
-        drawWorkshopKart(r, id, pilot, pose, true);
+        drawWorkshopPreview(r, id, pilot, pose, true);
         r.pop();
       });
     });
@@ -224,8 +259,8 @@ function workshop(canvas: HTMLCanvasElement) {
         let peak = 0;
         for (const pilot of PILOTS) for (const action of ACTIONS) {
           meter.begin(camera, {});
-          drawWorkshopKart(meter, id, pilot, { action, age: 0.19, clock: 0.77 }, level === 'high' || level === 'medium');
-          peak = Math.max(peak, meter.stats().triangles);
+          drawWorkshopPreview(meter, id, pilot, { action, age: 0.19, clock: 0.77 }, level === 'high' || level === 'medium');
+          peak = Math.max(peak, sceneStats(meter).triangles);
         }
         return peak;
       });
@@ -245,9 +280,9 @@ function workshop(canvas: HTMLCanvasElement) {
           drawKart(meter, kart, pose, 0.77, false, LEVELS.normal.top, level !== 'high' && i !== 0);
           meter.pop();
         });
-        const karts = meter.stats();
+        const karts = sceneStats(meter);
         roadObjects(meter, 0.19, 0, track);
-        return { karts, withObjects: meter.stats() };
+        return { karts, withObjects: sceneStats(meter) };
       };
       return { level, each, mixed: crowd([...MACHINE_IDS, ...MACHINE_IDS]), heavy: crowd([...Array<MachineId>(7).fill('frelon'), 'bulldog']) };
     });
@@ -257,7 +292,7 @@ function workshop(canvas: HTMLCanvasElement) {
       let width = 0, widestAction: Action = 'rest';
       for (const action of ACTIONS) for (const side of [-1, 1] as const) for (let i = 0; i <= 40; i++) {
         ruler.begin(camera);
-        drawWorkshopKart(ruler, id, MACHINES[id].pilot, { action, age: i / 24, clock: i / 24, side }, true);
+        drawWorkshopPreview(ruler, id, MACHINES[id].pilot, { action, age: i / 24, clock: i / 24, side }, true);
         const sample = widthOf(ruler);
         if (sample > width) [width, widestAction] = [sample, action];
       }

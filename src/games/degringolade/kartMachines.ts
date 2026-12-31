@@ -4,7 +4,7 @@ import { latheFaces } from '../../gl3d/faces';
 import { soup } from '../../gl3d/surfaces';
 import type { Renderer3D, Vec3 } from '../../gl3d/types';
 import type { Color } from '../../gl/types';
-import { CHAINS, drawPilot, drawWheel, LOOKS } from './karts3d';
+import { drawPilot, drawWheel, LOOKS } from './karts3d';
 import { hex, paint, Solid, type Paint } from './solid';
 import type { KartId, PilotId } from './state';
 import type { machineEffects } from './machineEffects';
@@ -632,7 +632,7 @@ const CALM_AGE: Record<MachineId, Partial<Record<Action, number>>> = {
  * `inside` draws more in the body's frame, after the motion part: the workshop's chain and flames. */
 const calmMotion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
 
-function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
+export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
   body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh): void {
   // Hold a clear pose for each action. The wheels still respond to steering.
   if (m.calm) {
@@ -685,45 +685,12 @@ function machineCore(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, dr
   r.pop();
 }
 
-/** A machine in the race: its wheels turned by the race, its body and driver baked, its motion part driven by the race's state. */
-export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh): void {
-  machineCore(r, id, pilot, m, drive, light, body, inside, mesh);
-}
-
-export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, effects = true) {
+export function drawWorkshopKart(r: Renderer3D, id: MachineId, pilot: PilotId, pose: MachinePose, fullWheels: boolean, detail?: (r: Renderer3D, m: Motion) => void) {
   const { clock, action, age } = pose;
   const calm = r.reducedMotion;
   const stage = action === 'slide 1' ? 1 : action === 'slide 2' ? 2 : action === 'slide 3' ? 3 : 0;
   const speed = pose.speed ?? (action === 'rest' || action === 'podium' ? 0 : 1);
   const { charge, steer } = slideMotion(action, stage, age, pose.side ?? 1, calm);
   const motion = { ...pose, speed, age, steer, stage, charge, calm };
-  const machine = ARCHITECTURES[id];
-  machineCore(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, (r) => {
-    if (effects && machine.chain) {
-      const chain = CHAINS[pilot];
-      const count = Math.min(chain.count, machine.chain.maxLinks ?? chain.count);
-      const y = machine.chain.y ?? chain.y;
-      const z = machine.chain.z ?? chain.z;
-      r.material('cloth');
-      for (let i = 0; i < count; i++) {
-        const t = i / count;
-        box(r, -steer * t * 0.21, y - t * (chain.drop + 0.18) + (calm ? 0 : Math.sin(clock * 13 - i) * t * 0.055),
-          z + (i + 0.5) * chain.long, chain.wide, chain.tall, chain.long * 1.06, chain.colors[i % chain.colors.length]);
-      }
-    }
-    if (effects && action === 'boost') {
-      r.material('matte');
-      r.glow(2.2);
-      for (const { x, y, z, tilt } of machine.flames) {
-        const long = 0.32 + 0.23 * (calm ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 48 + x));
-        r.push();
-        r.translate(x, y, z);
-        r.rotateX(tilt);
-        r.cone(0, long / 2, 0, 0.071, long, hex(0x88ddff));
-        r.pop();
-      }
-      r.glow(0);
-    }
-  });
+  drawRaceMachine(r, id, pilot, motion, { spin: clock * speed * 60, steer: steer * 0.21, bounce: () => 0 }, !fullWheels, undefined, detail && ((into) => detail(into, motion)));
 }
