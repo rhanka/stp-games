@@ -174,9 +174,18 @@ function terraceRamp(w: Pen, points: readonly Vec3[]) {
 
 /** Sandstone cave of the forty thieves hugging the cave wall chain, with heaps of brass gold tucked along its back curve. */
 function caveHill(w: Pen) {
-  const ridge = curve([[-2.35, 0.55, 5], [-2.3, 1.05, 3.7], [-1.35, 1.75, 3], [-0.4, 1.05, 3.7], [-0.35, 0.55, 5]], 0.24);
+  const corners: readonly Vec3[] = [[-2.35, 0.55, 5], [-2.3, 1.05, 3.7], [-1.35, 1.75, 3], [-0.4, 1.05, 3.7], [-0.35, 0.55, 5]];
+  const ridge: Vec3[] = [];
+  for (let s = 0; s + 1 < corners.length; s++) {
+    const [a, b] = [corners[s], corners[s + 1]];
+    for (let k = 0; k < 4; k++) {
+      const t = k / 4;
+      ridge.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]);
+    }
+  }
+  ridge.push(corners.at(-1)!);
   const beds = ['8a6f57', 'a38364', '735c47', '8a6f57'].map(hex);
-  const profile = [[0.11, 0], [0.12, 0.45], [0.09, 0.85], [0, 1], [-0.1, 0.75], [-0.11, 0]] as const;
+  const profile = [[0.07, 0], [0.075, 0.45], [0.06, 0.85], [0, 1], [-0.08, 0.75], [-0.08, 0]] as const;
   for (let k = 0; k < 5; k++) {
     w.use('stone', beds[k % beds.length], k);
     w.sheet((u, v) => {
@@ -184,7 +193,7 @@ function caveHill(w: Pen) {
       const [nx, nz] = sideAt(ridge, i);
       const [out, up] = [lerp(profile[k][0], profile[k + 1][0], v), lerp(profile[k][1], profile[k + 1][1], v)];
       const rough = 1 + 0.08 * Math.sin(i * 1.9 + k);
-      return [ridge[i][0] - nx * out * rough, ridge[i][1] * up * rough, ridge[i][2] - nz * out * rough];
+      return [ridge[i][0] - nx * out, ridge[i][1] * up * rough, ridge[i][2] - nz * out];
     }, ridge.length - 1, 1);
   }
   // Heaps of gleaming gold tucked inside along the back wall (z < 3.6, safely behind the hole at 4.25).
@@ -462,10 +471,11 @@ export function arabianNights(world: World): Scenery {
       draw(r, view) {
         const now = hour(view);
         const time = r.keeps ? 0 : view.time;
+        winGlow = view.dark ? 1.65 : 0.9;
         if (r.level === 'plain') stand(r, skies[view.dark ? 0 : Math.min(4, Math.round(now))], 0, -5, 0);
         stars(r, view.dark ? 1 : 0.85, time);
-        stand(r, show.city, 0, 0, 0);
-        stand(r, () => show.windows(r, winGlow), 0, 0, 0);
+        show.city(r);
+        show.windows(r, winGlow);
         // Warm glow around the two pierced shoulder lanterns in the evening (sized < 1, clear of launcher lane).
         if (view.dark) for (const x of LANTERNS) r.halo(x, 0.86, 14.1, 0.84, LANTERN_HALO);
       },

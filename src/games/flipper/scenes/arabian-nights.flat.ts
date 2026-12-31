@@ -20,6 +20,11 @@ const CARPET_TRIM = [-0.62, -0.38, 0.62, -0.38, 0.62, 0.38, -0.62, 0.38];
 const CARPET_GEM = [0, -0.26, 0.26, 0, 0, 0.26, -0.26, 0];
 const CAVE_RIDGE = [[-2.35, 5], [-2.3, 3.7], [-1.35, 3], [-0.4, 3.7], [-0.35, 5]] as const;
 const BOTH = [-1, 1] as const;
+const CITY_ROWS: readonly [number, number, Color, readonly number[]][] = [
+  [-2.8, 2.2, CITY2, [-10, -6, -2, 2, 6, 10]],
+  [-1.6, 2.0, CITY1, [-8, -4.2, -0.4, 3.4, 7.4]],
+  [-0.5, 1.7, CITY0, [-6.4, -3.2, 0.2, 3.6, 6.8]],
+];
 
 /** Made once when a round opens. */
 export function arabianNightsFlat({ placing, traced }: FlatTools): Partial<FlatTable> {
@@ -50,12 +55,7 @@ export function arabianNightsFlat({ placing, traced }: FlatTools): Partial<FlatT
       }
       moonSky(move(b, 4.6, -4.4, 1));
       // Three rows of moonlit palace silhouettes and domes.
-      const rows: readonly [number, number, Color, readonly number[]][] = [
-        [-2.8, 2.2, CITY2, [-10, -6, -2, 2, 6, 10]],
-        [-1.6, 2.0, CITY1, [-8, -4.2, -0.4, 3.4, 7.4]],
-        [-0.5, 1.7, CITY0, [-6.4, -3.2, 0.2, 3.6, 6.8]],
-      ];
-      for (const [rz, tall, color, xs] of rows) {
+      for (const [rz, tall, color, xs] of CITY_ROWS) {
         for (let i = 0; i < xs.length; i++) {
           move(b, xs[i], rz + 1.2, 2.6, tall).poly(block, color);
           if (i % 2 === 0) b.disc(xs[i], rz + 1.2 - tall, 0.85, color);
@@ -127,7 +127,8 @@ export function arabianNightsFlat({ placing, traced }: FlatTools): Partial<FlatT
 
       // Sinbad's monkey on the right kickback plate, coconut in paw.
       const lunge = 0.18 * arch(left(view.age('monkey'), 0.45));
-      const [mx, mz] = [MONKEY[0] - lunge, MONKEY[1] + lunge];
+      const mx = MONKEY[0] - lunge;
+      const mz = MONKEY[1] + lunge;
       b.disc(mx + 0.18, mz - 0.18, 0.3, FUR);
       b.disc(mx, mz, 0.22, FUR);
       b.disc(mx - 0.05, mz + 0.06, 0.13, FACE);
@@ -173,8 +174,8 @@ export function arabianNightsFlat({ placing, traced }: FlatTools): Partial<FlatT
       // Sandstone rock slab closing or raised above the cave mouth [-2.35..-0.35, 5.05].
       const open = opened(view);
       const buzz = 0.03 * shiver(view);
-      const rz = 5.05 - 0.18 * open;
-      const thick = 0.28 * (1 - 0.35 * open);
+      const rz = 5.05;
+      const thick = 0.28 * (1 - 0.3 * open);
       b.line(-2.35 + buzz, rz, -0.35 + buzz, rz, thick + 0.08, NIGHT);
       b.line(-2.35 + buzz, rz, -0.35 + buzz, rz, thick, SANDSTONE);
       if (open < 0.8) b.disc(-1.35 + buzz, rz, 0.16, GOLD);
