@@ -7,10 +7,9 @@ import { type Camera, goneOf, type Level, type Mover, placeMover, type State, TI
 import { clamp } from './chunks';
 import type { Window } from './flat';
 import { drawHero, type Pose } from './hero3d';
-import { LAST, LATER, type RevealBounds, type WorldPart } from './part';
-import { HINT_INSET, insideReveal } from './rules';
+import { LAST, LATER } from './part';
 import { INK, NIGHT } from './theme';
-import { givesTo, windersOf, woundOf } from './toy';
+import { woundOf } from './toy';
 import { CAR, isFlying, isWagon, type Wagon } from './train';
 import { DEEP, drawWorkshop, gear } from './workshop';
 
@@ -105,9 +104,9 @@ function mover(r: Renderer3D, one: Mover, steps: number, i: number, inBox: boole
 const BARE: SceneLook = { background: INK.plum };
 let shadowTick = 0;
 
-export interface Scene3D { draw(r: Renderer3D, camera: Camera, view: Window, middle: number, area: Area, bare?: boolean, bounds?: RevealBounds): void }
+export interface Scene3D { draw(r: Renderer3D, camera: Camera, view: Window, middle: number, area: Area, bare?: boolean): void }
 
-export function createScene3D(level: Level, state: State, part?: WorldPart): Scene3D {
+export function createScene3D(level: Level, state: State): Scene3D {
   let rig: CameraRig | null = null;
   let made = '';
   const bulb: MutableVec3 = [0, 0, 2.2];
@@ -119,7 +118,7 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
   let [turned, at, deep] = [0, state.steps, 0];
   const pose: { -readonly [K in keyof Pose]: Pose[K] } = { run: 0, stride: 0, air: false, rise: 0, key: 0, away: -1 };
   return {
-    draw(r, camera, { height, tile }, middle, area, bare = false, bounds?: RevealBounds) {
+    draw(r, camera, { height, tile }, middle, area, bare = false) {
       const { hero, steps } = state;
       const still = r.reducedMotion;
       const shape = [area.x, area.y, area.width, area.height, tile].join();
@@ -180,8 +179,7 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
       r.begin(rig!, bare ? BARE : look);
       if (bare) return;
       const detail = r.level === 'plain' ? 0 : r.level === 'low' ? 1 : 3;
-      const roomHalf = bounds ? Math.min(half, (bounds[1] - bounds[0]) / 2 + 1) : half;
-      if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, roomHalf, detail);
+      if (later) later.room(r, level, state, camera.x, half, detail); else drawWorkshop(r, level, camera.x, half, detail);
       const shown = (x: number, y: number, more = 1) => Math.abs(x - camera.x) < half + more && Math.abs(y - camera.y) < seen / 2 + more + 2;
       // Great wheels in the back, one tooth on each beat.
       const beat = steps / 30;
@@ -194,26 +192,11 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
         r.pop();
       }
       (level.movers ?? []).forEach((one, i) => {
-        if (isWagon(one)) {
-          placeMover(one, steps, box);
-          if (shown(box[0], box[1], one.w + 2) && insideReveal(box[0] + one.w / 2, one.w / 2, bounds)) mover(r, one, steps, i, false);
-          return;
-        }
-        placeMover(one, goneOf(one, state), box);
-        const far = Math.abs(one.turn ?? 0) + Math.hypot(...(one.path?.[0] ?? [0, 0])) + one.w + one.h;
-        if (shown(one.x, one.y, far) && insideReveal(box[0] + box[2] / 2, box[2] / 2, bounds) && !later?.mover(r, level, state, one)) mover(r, one, goneOf(one, state), i, !!later);
+        if (isWagon(one)) { placeMover(one, steps, box); if (shown(box[0], box[1], one.w + 2)) mover(r, one, steps, i, false); return; }
+        const far = Math.abs(one.turn ?? 0) + Math.hypot(...(one.path?.[0] ?? [0, 0])) + one.w + one.h; if (shown(one.x, one.y, far) && !later?.mover(r, level, state, one)) mover(r, one, goneOf(one, state), i, !!later);
       });
-      if (!later) {
-        if (part?.solid) part.solid(r, level, state, camera.x, half, bounds);
-        else for (const one of windersOf(level)) {
-          if (!shown(one.x, one.y, one.w) || !insideReveal(one.x, one.w / 2, bounds)) continue;
-          const giving = givesTo(state, one) && state.own[0] > 0;
-          r.push(); r.translate(one.x, one.y, 0); r.material('brass'); r.box(0, giving ? 0.02 : 0.07, 0, one.w, 0.12, DEEP * 1.7, INK.brass, 0.04); r.glow(giving ? 0.85 : 0.3); r.box(0, giving ? 0.09 : 0.13, 0, one.w - 0.5, 0.06, DEEP * 1.2, giving ? INK.lamp : INK.belt, 0.02); r.pop();
-        }
-      }
-      const from = Math.max(0, Math.floor(bounds ? Math.max(camera.x - half, bounds[0]) : camera.x - half));
-      const to = Math.min(level.width, bounds ? Math.min(camera.x + half, bounds[1]) : camera.x + half);
-      for (let y = 0; y < level.height; y++) for (let x = from; x < to; x++) {
+      const from = Math.max(0, Math.floor(camera.x - half));
+      for (let y = 0; y < level.height; y++) for (let x = from; x < Math.min(level.width, camera.x + half); x++) {
         const tile = tileAt(level, x, y);
         const belt = tile & TILE.solid ? level.belts[y * level.width + x] ?? 0 : 0;
         if (belt) {
@@ -228,7 +211,7 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
         }
       }
       level.marks.forEach(({ name, x, y }, i) => {
-        if (!shown(x, y) || !insideReveal(x, 0.4, bounds, HINT_INSET)) return;
+        if (!shown(x, y)) return;
         const lit = state.taken[i];
         if (name === 'piece') {
           if (lit) return;
@@ -258,7 +241,7 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
           r.halo(x, y + 1.5, -0.2, 6.5, flat(INK.lamp, 0.35));
         }
       });
-      for (const thing of state.things) if (shown(thing.x, thing.y) && insideReveal(thing.x, thing.w / 2, bounds, HINT_INSET)) {
+      for (const thing of state.things) if (shown(thing.x, thing.y)) {
         r.push(); r.translate(thing.x, thing.y, 0); r.rotateY(thing.side < 0 ? Math.PI : 0);
         r.push(); r.material('enamel'); r.translate(0, 0.28, 0); r.scale(1, 0.85, 0.9); r.sphere(0, 0, 0, 0.5, INK.beetle); r.pop();
         r.push(); r.material('brass'); r.box(0, 0.5, 0, 0.1, 0.46, 0.8, INK.brass, 0.05); r.sphere(0.5, 0.3, 0, 0.2, INK.iron); r.pop();
@@ -282,20 +265,6 @@ export function createScene3D(level: Level, state: State, part?: WorldPart): Sce
         r.scale(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
         r.rotateZ(lean);
         drawHero(r, pose);
-        r.pop();
-      }
-      // Wide-screen workshop proscenium flats conceal static tiles and edges outside the portrait reveal interval.
-      if (bounds) {
-        const wingW = Math.max(8, half);
-        const wingH = seen * 2.4;
-        const wingY = camera.y;
-        r.push();
-        r.material('matte');
-        r.box(bounds[0] - wingW / 2, wingY, DEEP + 0.35, wingW, wingH, 0.2, INK.farther, 0);
-        r.box(bounds[1] + wingW / 2, wingY, DEEP + 0.35, wingW, wingH, 0.2, INK.farther, 0);
-        r.material('brass');
-        r.box(bounds[0] - 0.08, wingY, DEEP + 0.42, 0.16, wingH, 0.12, INK.brass, 0);
-        r.box(bounds[1] + 0.08, wingY, DEEP + 0.42, 0.16, wingH, 0.12, INK.brass, 0);
         r.pop();
       }
     },

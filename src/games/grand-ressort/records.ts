@@ -71,12 +71,14 @@ function decodeBase64(text: string): Uint8Array | null {
   return out;
 }
 
-/** True when a stored progress string comes from a newer R-format version (R3., R4., ...). */
-export const isNewerRecords = (raw: string | undefined): boolean => {
-  if (!raw) return false;
+const recordsVersion = (raw: string | undefined): number => {
+  if (!raw) return 0;
   const match = /^R(\d+)\./.exec(raw);
-  return match !== null && Number(match[1]) > 2;
+  return match ? Number(match[1]) : 0;
 };
+
+/** True when a stored progress string comes from a newer R-format version (R3., R4., ...). */
+export const isNewerRecords = (raw: string | undefined): boolean => recordsVersion(raw) > 2;
 
 /** True when the raw progress string uses the R2. binary record representation. */
 export const isR2Progress = (raw: string | undefined): boolean => typeof raw === 'string' && raw.startsWith(R2_PREFIX);
@@ -190,12 +192,13 @@ export function recordSlotWin(records: Records, slotIndex: number, pace: RecordP
   };
 }
 
-/** Merges two progress strings by min positive time, max gears and OR flags. Preserves unknown newer versions. */
+/** Merges two progress strings by min positive time, max gears and OR flags. Preserves unknown newer versions (highest version, latest on tie). */
 export function mergeRecords(first: string | undefined, second: string | undefined): string {
   if (!first) return second ?? '';
   if (!second) return first;
-  if (isNewerRecords(first)) return first;
-  if (isNewerRecords(second)) return second;
+  const v1 = recordsVersion(first);
+  const v2 = recordsVersion(second);
+  if (v1 > 2 || v2 > 2) return v2 >= v1 ? second : first;
   const a = readRecords(first);
   const b = readRecords(second);
   const merged = emptyRecords();

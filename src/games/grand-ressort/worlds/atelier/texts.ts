@@ -1,5 +1,5 @@
 import { spoken } from '../../../../core/i18n';
-import type { WorldTexts } from '../../part';
+import type { WorldTexts } from '../../worldPart';
 
 export const fr: WorldTexts = {
   world: '1 · L’atelier',

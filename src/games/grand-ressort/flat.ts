@@ -1,27 +1,20 @@
 /** The level in plain shapes, seen from the side. */
 import type { Color, Renderer } from '../../gl/types';
 import { type Camera, goneOf, isOn, type Level, placeMover, type State, TILE, tileAt } from '../../platform';
-import { LATER, type RevealBounds, type WorldPart } from './part';
-import { HINT_INSET, insideReveal } from './rules';
-import { INK } from './theme';
 import type { Thumbs } from './thumbs';
+import { LATER } from './part';
+import { INK } from './theme';
 import { GIFT, windersOf, woundOf } from './toy';
 import { CAR, isWagon, railsOf } from './train';
 
 /** What is seen: tiles across, and logical units of one tile. */
 export interface Window { readonly width: number; readonly height: number; readonly tile: number }
 
-export interface FlatExtra {
-  readonly part?: WorldPart;
-  readonly bounds?: RevealBounds;
-}
-
 const faint = (color: Color, alpha: number): Color => [color[0], color[1], color[2], alpha];
 const box = new Float64Array(6);
 
-export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera, { width, height, tile }: Window, extra?: FlatExtra): void {
+export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera, { width, height, tile }: Window): void {
   const { hero, steps } = state;
-  const bounds = extra?.bounds;
   const px = (x: number) => width / 2 + (x - camera.x) * tile;
   const py = (y: number) => height / 2 - (y - camera.y) * tile;
   const rect = (x: number, y: number, w: number, h: number, color: Color, radius = 0) => r.rect(px(x), py(y + h), w * tile, h * tile, color, radius ? { radius: radius * tile } : undefined);
@@ -31,22 +24,13 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
     const at = (i * 5 - ((camera.x * 0.35) % 5)) * tile;
     r.rect(at, height * (0.2 + 0.07 * (i & 3)), 3.4 * tile, height, INK.far);
   }
-  const [viewLeft, viewRight] = [Math.floor(camera.x - width / tile / 2), Math.ceil(camera.x + width / tile / 2)];
-  const left = bounds ? Math.max(viewLeft, Math.floor(bounds[0])) : viewLeft;
-  const right = bounds ? Math.min(viewRight, Math.ceil(bounds[1])) : viewRight;
+  const [left, right] = [Math.floor(camera.x - width / tile / 2), Math.ceil(camera.x + width / tile / 2)];
   const [low, high] = [Math.floor(camera.y - height / tile / 2), Math.ceil(camera.y + height / tile / 2)];
   // Rails and wagons before the floors: a train that goes into the ground passes behind it.
-  for (const mover of level.movers ?? []) for (const [ax, ay, bx, by] of railsOf(mover)) {
-    if (bx > left && ax < right && (!bounds || (bx > bounds[0] && ax < bounds[1]))) {
-      const cx0 = bounds ? Math.max(ax, bounds[0]) : ax;
-      const cx1 = bounds ? Math.min(bx, bounds[1]) : bx;
-      if (cx1 > cx0) r.line(px(cx0), py(ay - 0.06), px(cx1), py(by - 0.06), 0.14 * tile, INK.steel);
-    }
-  }
+  for (const mover of level.movers ?? []) for (const [ax, ay, bx, by] of railsOf(mover)) if (bx > left && ax < right) r.line(px(ax), py(ay - 0.06), px(bx), py(by - 0.06), 0.14 * tile, INK.steel);
   for (const mover of level.movers ?? []) if (isWagon(mover)) { // on its wheels, lit from inside; the engine has a nose and a lamp
     placeMover(mover, steps, box);
     const [x, y, w, h] = box;
-    if (!insideReveal(x + w / 2, w / 2, bounds)) continue;
     rect(x, y + h - 1.05, w, 0.85, INK.train, 0.12);
     for (let i = 0; i < (mover.wagon ? 4 : 1); i++) rect(x + 0.3 + i * 0.68, y + h - 0.8, 0.4, 0.4, INK.lamp, 0.06);
     if (!mover.wagon) r.circle(px(x + w), py(y + h - 0.65), 0.22 * tile, INK.lamp);
@@ -64,13 +48,12 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
       }
     }
     if (kind & TILE.ledge) rect(x, y + 0.72, 1.02, 0.28, INK.ledge);
-    if ((kind & TILE.danger) && insideReveal(x + 0.5, 0.4, bounds, HINT_INSET)) r.poly([px(x + 0.1), py(y), px(x + 0.5), py(y + 0.7), px(x + 0.9), py(y)], INK.danger);
-    if ((kind & TILE.spring) && insideReveal(x + 0.5, 0.5, bounds)) { rect(x + 0.1, y, 0.8, 0.8, INK.spring, 0.1); rect(x, y + 0.8, 1, 0.2, INK.white, 0.08); }
+    if (kind & TILE.danger) r.poly([px(x + 0.1), py(y), px(x + 0.5), py(y + 0.7), px(x + 0.9), py(y)], INK.danger);
+    if (kind & TILE.spring) { rect(x + 0.1, y, 0.8, 0.8, INK.spring, 0.1); rect(x, y + 0.8, 1, 0.2, INK.white, 0.08); }
   }
   for (const mover of level.movers ?? []) if (!isWagon(mover)) {
     placeMover(mover, goneOf(mover, state), box);
     const [x, y, w, h] = box;
-    if (!insideReveal(x + w / 2, w / 2, bounds)) continue;
     if (LATER.file?.flat(r, level, state, mover, box, px, py, tile)) continue;
     if (mover.throws) { // a box that opens: its coil, its lid, an arrow upwards
       for (let at = mover.y + h * 0.6; at < y; at += 0.3) r.line(px(x + 0.4), py(at), px(x + w - 0.4), py(at + 0.15), 0.1 * tile, INK.steel);
@@ -94,12 +77,10 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
   }
   LATER.file?.over(r, level, state, px, py, tile);
   for (const wind of level.winds ?? []) { // a breath: arrows that rise
-    if (!insideReveal(wind.x + wind.w / 2, wind.w / 2, bounds)) continue;
     rect(wind.x + 0.4, wind.y - 0.6, wind.w - 0.8, 0.8, INK.beetle, 0.15);
     if (isOn(wind, steps)) for (let i = 0; i < 4; i++) { const [at, up] = [wind.x + wind.w * (0.2 + 0.2 * i), wind.y + 0.6 + ((steps / 30 + i * 1.7) % (wind.h - 1))]; r.poly([px(at - 0.2), py(up), px(at), py(up + 0.35), px(at + 0.2), py(up)], INK.off); }
   }
   for (const { x, y, w, runs } of windersOf(level)) { // a key in the floor, and what is left on it
-    if (!insideReveal(x, w / 2, bounds)) continue;
     rect(x - w / 2, y - 0.05, w, 0.2, INK.belt, 0.08);
     r.circle(px(x), py(y - 1.4), 0.75 * tile, INK.brass, { stroke: 0.2 * tile });
     const [turn, left] = [(state.own[runs + 2] - state.own[runs]) / 40, state.own[runs + 2]];
@@ -107,19 +88,13 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
     rect(x - 1, y - 2.7, 2, 0.24, INK.eye, 0.1);
     if (left > 0) rect(x - 1, y - 2.7, (2 * left) / GIFT.steps, 0.24, INK.lamp, 0.1);
   }
-  extra?.part?.flat?.(r, level, state, px, py, tile, bounds);
   level.marks.forEach(({ name, x, y }, i) => {
-    if (!insideReveal(x, 0.4, bounds, HINT_INSET)) return;
     if (name === 'piece' && !state.taken[i]) { r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.26 * tile, INK.piece); r.circle(px(x), py(y + 0.5 + 0.08 * Math.sin(steps / 14 + x)), 0.1 * tile, INK.air); }
     if (name === 'lamp') { const lit = state.taken[i]; rect(x - 0.06, y, 0.12, 1.5, INK.off); r.circle(px(x), py(y + 1.7), 0.3 * tile, lit ? INK.lamp : INK.off); if (lit) r.circle(px(x), py(y + 1.7), 1.3 * tile, faint(INK.lamp, 0.3), { halo: true }); }
     if (name === 'key') { rect(x - 0.08, y, 0.16, 0.9, INK.brass); r.circle(px(x - 0.25), py(y + 1.15), 0.28 * tile, INK.brass, { stroke: 0.1 * tile }); r.circle(px(x + 0.25), py(y + 1.15), 0.28 * tile, INK.brass, { stroke: 0.1 * tile }); }
     if (name === 'exit') { rect(x - 0.7, y, 1.4, 2, INK.lamp, 0.2); rect(x - 0.5, y, 1, 1.75, INK.air, 0.15); }
   });
-  for (const thing of state.things) {
-    if (!insideReveal(thing.x, thing.w / 2, bounds, HINT_INSET)) continue;
-    rect(thing.x - thing.w / 2, thing.y, thing.w, thing.h, INK.beetle, 0.3);
-    r.circle(px(thing.x + thing.side * 0.3), py(thing.y + 0.45), 0.09 * tile, INK.white);
-  }
+  for (const thing of state.things) { rect(thing.x - thing.w / 2, thing.y, thing.w, thing.h, INK.beetle, 0.3); r.circle(px(thing.x + thing.side * 0.3), py(thing.y + 0.45), 0.09 * tile, INK.white); }
   if (state.down === 0 || steps % 8 < 4) {
     // Stretched by the speed of the jump, flat on the ground.
     const tall = hero.h * (1 + Math.max(-0.12, Math.min(0.14, hero.vy * 0.008)));
@@ -130,22 +105,6 @@ export function drawFlat(r: Renderer, level: Level, state: State, camera: Camera
     rect(hero.x - 0.34, hero.y, 0.68, tall * 0.62, INK.coat, 0.14);
     rect(hero.x - 0.38, hero.y + tall * 0.5, 0.76, tall * 0.5, INK.face, 0.2);
     r.circle(px(hero.x + hero.face * 0.18), py(hero.y + tall * 0.75), 0.08 * tile, INK.air);
-  }
-  // Wide proscenium wings: paper flats and distant workshop lights outside the portrait reveal interval.
-  if (bounds) {
-    const leftEdge = Math.max(0, px(bounds[0]));
-    const rightEdge = Math.min(width, px(bounds[1]));
-    if (leftEdge > 1) {
-      r.rect(0, 0, leftEdge, height, INK.farther);
-      r.rect(Math.max(0, leftEdge - 5), 0, 5, height, INK.brass);
-      r.rect(leftEdge * 0.32, height * 0.24, Math.min(18, leftEdge * 0.25), 24, faint(INK.window, 0.65), { radius: 3 });
-    }
-    if (width - rightEdge > 1) {
-      const rw = width - rightEdge;
-      r.rect(rightEdge, 0, rw, height, INK.farther);
-      r.rect(rightEdge, 0, 5, height, INK.brass);
-      r.rect(rightEdge + rw * 0.48, height * 0.28, Math.min(18, rw * 0.25), 24, faint(INK.window, 0.65), { radius: 3 });
-    }
   }
 }
 

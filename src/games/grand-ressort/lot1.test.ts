@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { GameShape, InputEvent, SoundEffect } from '../../core/contract';
 import { withParts } from '../../core/parts';
@@ -6,25 +9,34 @@ import { contrast } from '../../gl/color';
 import { createRecordingRenderer3D, RecordingRenderer3D } from '../../gl3d/testing';
 import { placeHero, readLevel, TILE, tileAt } from '../../platform';
 import { explore, replay, type Run } from '../../platform/robot';
-import { wordsOf } from '../../shell/build/languages';
-import module, { pilotModule } from './index';
-import { piecesOf, readAdventureRound, readRound, writeBest, writeRound } from './kept';
+import { LIMITS, OWN_LIMITS } from '../../pwa/packs';
+import { inOneLanguage, withoutTexts, wordsOf } from '../../shell/build/languages';
+import module from './index';
+import { piecesOf, readBest, readRound, writeBest, writeRound } from './kept';
 import './later';
 import { LEVELS } from './levels';
 import { look } from './look';
-import { MANIFEST, PILOT_ID, PILOT_SLOT } from './manifest';
+import { CLASSIC_SLOTS, MANIFEST, PILOT_ID, PILOT_SLOT } from './manifest';
 import { music } from './music';
-import atelierPart from './parts/atelier';
-import { isSlotGold, isSlotPunched, readRecords, writeRecordsR2 } from './records';
-import { HINT_INSET, RECEIPT_TOUCH_GUARD, REF_CAMERA_W, revealBounds } from './rules';
+import { pilotModule } from './pilot';
+import { readAdventureRound } from './position';
+import { emptyRecords, entryIndex, isSlotGold, isSlotPunched, readRecords, recordSlotWin, writeRecordsR2 } from './records';
+import {
+  cancelReceiptTouch, createReceipt, HINT_INSET, inputReceipt, isReceiptKeysArmed,
+  isReceiptTouchArmed, RECEIPT_TOUCH_GUARD, REF_CAMERA_W, revealBounds, stepReceipt,
+} from './rules';
 import { boxKey, nearby, readWay, searchAll } from './testWays';
+import { en as classicEn, fr as classicFr } from './texts';
 import { INK } from './theme';
 import { receiptLayout } from './ticket';
 import { createToy, feelOf, type Pace, stepToy, windersOf } from './toy';
 import { createBillet } from './worlds/atelier/courses';
+import atelierPart from './worlds/atelier/part';
 import { en as atelierEn, fr as atelierFr } from './worlds/atelier/texts';
 import pilotWays from './worlds/atelier/ways.json';
+import { en as pilotEn, fr as pilotFr } from './worlds/pilotTexts';
 
+const DIR = dirname(fileURLToPath(import.meta.url));
 const PACES: readonly Pace[] = ['calme', 'normal', 'vif'];
 const withAtelier = (base = pilotModule) => withParts(base, (value) => (value === 'atelier' ? atelierPart : undefined));
 
@@ -43,6 +55,25 @@ function follow(game: ReturnType<typeof pilotModule.create>, run: Run): void {
   for (const [action, down] of Object.entries(held) as [keyof typeof held, boolean][]) {
     if (down) press(action, 'up');
   }
+}
+
+/** Walks static relative import/export edges inside src/games/grand-ressort/ from an entry file. */
+function localReach(entry: string): string[] {
+  const seen = new Set<string>();
+  const visit = (rel: string) => {
+    const file = rel.endsWith('.ts') ? rel : `${rel}.ts`;
+    if (seen.has(file)) return;
+    seen.add(file);
+    const full = resolve(DIR, file);
+    const code = readFileSync(full, 'utf8');
+    const dir = dirname(full);
+    for (const match of code.matchAll(/\b(?:import|export)\s+(?:type\s+)?[\s\S]*?\s+from\s+'(\.[^']+)'/g)) {
+      const target = resolve(dir, match[1].endsWith('.ts') ? match[1] : `${match[1]}.ts`);
+      if (target.startsWith(`${DIR}/`)) visit(target.slice(DIR.length + 1));
+    }
+  };
+  visit(entry);
+  return [...seen].sort();
 }
 
 describe('shipped W1 regression fixtures', () => {
@@ -67,7 +98,6 @@ describe('shipped W1 regression fixtures', () => {
       expect(gears).toBe(expected.gears);
       expect((expected.data.movers ?? []).length).toBe(expected.movers);
       expect(windersOf(expected.data).length).toBe(expected.winders);
-      // Ordered marks by x then y (excluding start).
       for (let i = 1; i < level.marks.length; i++) {
         const [a, b] = [level.marks[i - 1], level.marks[i]];
         expect(a.x < b.x || (a.x === b.x && a.y <= b.y)).toBe(true);
@@ -95,12 +125,10 @@ describe('course 1.1 billet geometry and 3-pace winning traces', () => {
     expect(lamps.map((m) => [m.x, m.y])).toEqual([[24.5, 2], [48.5, 2], [72.5, 2]]);
     expect(keys.map((m) => [m.x, m.y])).toEqual([[19.5, 2], [50.5, 2]]);
     expect([exit.x, exit.y]).toEqual([93.5, 2]);
-    // Flush spring at (29, 1) and cleared fold at x=80..82 y=1.
     expect(tileAt(billet, 29, 1) & TILE.spring).not.toBe(0);
     for (const x of [80, 81, 82]) expect(tileAt(billet, x, 1) & TILE.solid).toBe(0);
     expect(windersOf(billetData)).toEqual([{ x: 54.5, y: 2, w: 3, runs: 1 }]);
     expect(billetData.movers).toEqual([{ x: 58, y: 1.6, w: 4, h: 0.4, every: 6, path: [[0, 4]], runs: 1 }]);
-    // Distance between lamps <= 32 tiles.
     const stops = [billet.start.x, ...lamps.map((m) => m.x), exit.x];
     for (let i = 1; i < stops.length; i++) expect(stops[i] - stops[i - 1]).toBeLessThanOrEqual(32);
   });
@@ -120,7 +148,7 @@ describe('course 1.1 billet geometry and 3-pace winning traces', () => {
     const gears = billet.marks.filter((m, i) => m.name === 'piece' && end.taken[i]).length;
     expect(end.won).toBe(true);
     expect(end.falls).toBe(0);
-    expect(gears).toBeGreaterThanOrEqual(8); // single-run gold proof
+    expect(gears).toBeGreaterThanOrEqual(8);
     expect(Math.min(...springs)).toBeLessThan(0.95);
     expect(springs.at(-1)!).toBeGreaterThan(Math.min(...springs));
     const between = lit.map((step, i) => step - (lit[i - 1] ?? 0));
@@ -200,7 +228,6 @@ describe('resume-at-every-lamp across course 1.1 and all shipped W1 courses', ()
     const lamps = [-1, ...billet.marks.flatMap(({ name }, i) => (name === 'lamp' ? [i] : []))];
     expect(lamps).toHaveLength(4);
 
-    // First play a full run to capture genuine saved strings at start and each lamp.
     const captured = new Map<number, string>();
     const live = pilot.create(createTestContext({ meta: pilot.meta, options: { niveau: PILOT_ID, allure: 'normal', vue: '2d' } }));
     captured.set(-1, live.saves!.value);
@@ -218,7 +245,6 @@ describe('resume-at-every-lamp across course 1.1 and all shipped W1 courses', ()
     }
     expect([...captured.keys()].sort((a, b) => a - b)).toEqual(lamps);
 
-    // Resume at every single captured lamp, verify stability on solid floor, then finish to receipt + won.
     for (const lamp of lamps) {
       const savedPos = captured.get(lamp)!;
       const parsed = readAdventureRound(savedPos, billet, 1, 1, MANIFEST[0].publishedMask)!;
@@ -229,12 +255,10 @@ describe('resume-at-every-lamp across course 1.1 and all shipped W1 courses', ()
       const resumed = pilot.create(createTestContext({ meta: pilot.meta, options: { niveau: PILOT_ID, allure: 'vif', vue: '2d' }, prepared: savedPos }));
       expect(resumed.saves!.value).toBe(savedPos);
       expect(resumed.written!.value).toBe(true);
-      // Stand still for 60 ticks: no falls, exact save unchanged.
       advance(resumed, 1);
       expect(resumed.saves!.value).toBe(savedPos);
       expect(resumed.outcome.value).toBeNull();
 
-      // Reopen freshly at this lamp and finish to exit Z + receipt + Finish.
       const finishRun = pilot.create(createTestContext({ meta: pilot.meta, options: { niveau: PILOT_ID, allure: 'vif', vue: '2d' }, prepared: savedPos }));
       const feel = feelOf(parsed.pace);
       const from = createToy(billet, parsed.pace, 1, parsed.wound);
@@ -248,11 +272,9 @@ describe('resume-at-every-lamp across course 1.1 and all shipped W1 courses', ()
       });
       expect(won, `resume lamp ${lamp}`).toBe(true);
       follow(finishRun, run);
-      // In receipt phase: physics frozen, R2 committed, phase='e' saved.
       expect(finishRun.outcome.value).toBeNull();
       expect(readAdventureRound(finishRun.saves!.value, billet, 1, 1, MANIFEST[0].publishedMask)?.phase).toBe('e');
       expect(isSlotPunched(readRecords(finishRun.progress!.value), PILOT_SLOT)).toBe(true);
-      // Press primary after inputs lifted to finish cleanly.
       finishRun.input({ type: 'action', action: 'primary', phase: 'down' });
       finishRun.input({ type: 'action', action: 'primary', phase: 'up' });
       expect(finishRun.outcome.value?.result).toBe('won');
@@ -284,20 +306,156 @@ describe('resume-at-every-lamp across course 1.1 and all shipped W1 courses', ()
   });
 });
 
-describe('preview-off default parity and Lot 1 preview pilot lifecycle', () => {
-  it('keeps default export strictly backward-compatible (preview off) and effects-only in look.ts', () => {
+describe('preview-off published parity, zero preview downloads, and R2/newer save safety', () => {
+  it('matches origin/main byte-for-byte in metadata, choices, default, tutorial, restoreRound, parts, texts, camera and concealment', async () => {
     expect(look.effects).toBe(true);
     expect(look.music).toBeUndefined();
     const niveau = module.meta.options!.find((o) => o.id === 'niveau')!;
     expect(niveau.default).toBe('tout');
     expect(niveau.choices.map((c) => c.value)).toEqual(['tout', 'etabli', 'horloge', 'train', 'boite']);
+    expect(niveau.choices[0].label).toBe('Tous à la suite');
     expect(module.meta.options!.some((o) => o.id === 'monde')).toBe(false);
-    expect(module.meta.parts).toEqual({ option: 'monde', first: 'atelier' });
+    expect(module.meta.parts).toBeUndefined();
+    expect(module.meta.weight).toBeUndefined();
+    expect(module.restoreRound).toBeUndefined();
     expect(module.meta.tutorial).toHaveLength(3);
-    // Classic v1 kept() formatting unchanged.
+    expect(module.meta.tutorial!.map((t) => t.action)).toEqual(['run', 'jump', 'key']);
+    expect(module.cover?.options).toEqual({ vue: '2d' });
+
+    // No atelier part exists under parts/, and published game starts cleanly with no part provider.
+    expect(existsSync(resolve(DIR, 'parts'))).toBe(false);
+    const noParts = withParts(module, () => undefined);
+    const classicLesson = noParts.create(createTestContext({ meta: module.meta, options: { niveau: 'etabli', vue: '2d' }, prepared: 'debut' }));
+    // Classic lesson runs on the classic level (etabli: 30 gears), not the 48-col practice strip.
+    expect(classicLesson.chapter!.value).toEqual({ name: 'L’établi', count: '' });
+    advance(classicLesson, 2.6);
+    expect(classicLesson.chapter!.value).toEqual({ name: 'Engrenages', count: '0/30' });
+
+    // Wide camera on published game draws no proscenium wings (INK.farther) and does not conceal wide 2D/3D views.
+    const wideShape: GameShape = { width: 960, height: 540, wide: true, over: { left: 48, right: 48 } };
+    const flatClassic = module.create(createTestContext({ meta: module.meta, options: { niveau: 'etabli', vue: '2d' } }));
+    flatClassic.fit?.(wideShape);
+    flatClassic.update(1 / 60);
+    const r2 = createRecordingRenderer(wideShape);
+    flatClassic.render(r2);
+    expect(r2.calls.some((c) => c.method === 'rect' && c.args[4] === INK.farther)).toBe(false);
+
+    const solidClassic = module.create(createTestContext({ meta: module.meta, options: { niveau: 'etabli', vue: '3d' } }));
+    solidClassic.fit?.(wideShape);
+    solidClassic.update(1 / 60);
+    const r3 = createRecordingRenderer3D({ width: wideShape.width, height: wideShape.height });
+    r3.record(solidClassic);
+    // Wide classic 3D view renders gears well beyond the 10 2/3-tile portrait window without concealment.
+    expect(r3.shapes('halo').some((s) => s.position[0] > REF_CAMERA_W + 2)).toBe(true);
+
+    // Classic kept() preserves exact v1 wording and carries no preview summary strings.
     expect(module.kept!(writeBest({ 'etabli/normal': [1500, 12], 'etabli/vif': [1200, 9] }))).toBe('Tes records : L’établi en 20 s et 12 engrenages.');
+    const r2Sample = emptyRecords();
+    recordSlotWin(r2Sample, PILOT_SLOT, 'normal', 585, 10);
+    expect(module.kept!(writeRecordsR2(r2Sample))).toBe('');
+
+    // Published texts.ts has no preview-only strings, and languages.ts:wordsOf emits no split chunks for grand-ressort.
+    for (const key of ['originalFour', 'pilot', 'finish', 'punched', 'gold', 'receiptLine', 'keptSummary']) {
+      expect(Object.hasOwn(classicFr, key), key).toBe(false);
+      expect(Object.hasOwn(classicEn, key), key).toBe(false);
+    }
+    expect(Object.keys(classicFr.lesson)).toEqual(['run', 'jump', 'key']);
+    const foundWords = await wordsOf(new URL('../../', import.meta.url).pathname);
+    expect(foundWords.get('grand-ressort')).toBeUndefined();
+    expect(foundWords.get('grand-ressort/atelier')).toBeUndefined();
   });
 
+  it('downloads zero preview code or strings in the published module graph and raises no pack size limit', () => {
+    const publishedFiles = localReach('index.ts');
+    expect(publishedFiles).toEqual([
+      'box.ts', 'chunks.ts', 'flat.ts', 'hero3d.ts', 'index.ts', 'kept.ts', 'levels.ts',
+      'part.ts', 'sounds.ts', 'texts.ts', 'theme.ts', 'thumbs.ts', 'toy.ts', 'train.ts', 'view3d.ts', 'workshop.ts',
+    ]);
+    const laterFiles = localReach('later.ts');
+    for (const forbidden of ['pilot.ts', 'pilotFlat.ts', 'pilotView3d.ts', 'position.ts', 'preview.ts', 'manifest.ts', 'records.ts', 'rules.ts', 'ticket.ts', 'practice.ts', 'worldPart.ts']) {
+      expect(publishedFiles).not.toContain(forbidden);
+      expect(laterFiles).not.toContain(forbidden);
+    }
+    expect(publishedFiles.some((f) => f.startsWith('worlds/') || f.startsWith('parts/'))).toBe(false);
+    expect(laterFiles.some((f) => f.startsWith('worlds/') || f.startsWith('parts/'))).toBe(false);
+
+    // No query-param preview activation in index.ts.
+    const indexSrc = readFileSync(resolve(DIR, 'index.ts'), 'utf8');
+    expect(indexSrc).not.toMatch(/preview|URLSearchParams|location\.search|pilotModule|restoreRound|PRACTICE_STRIP|billet|atelier/);
+
+    // No size limit raised in packs.ts.
+    expect(LIMITS.light).toBe(40_000);
+    expect(LIMITS.part).toBe(15_000);
+    expect(OWN_LIMITS['grand-ressort']).toBeUndefined();
+  });
+
+  it('never overwrites R2 or newer progress with v1 JSON when finishing a classic course (preview off or on)', () => {
+    // Prepare a quick finish from the last lamp of horloge.
+    const clock = LEVELS[1];
+    const level = readLevel(clock);
+    const pace: Pace = 'calme';
+    const feel = feelOf(pace);
+    const lamp = level.marks.reduce((last, { name, x }, i) => (name === 'lamp' && (last < 0 || x > level.marks[last].x) ? i : last), -1);
+    const taken = level.marks.map((_, i) => i === lamp);
+    const prepared = writeRound(clock.id, { pace, lamp, wound: 0.5, steps: 600, before: 0, got: 0, taken });
+    const from = createToy(level, pace, 1, 0.5);
+    placeHero(from, level.marks[lamp].x, level.marks[lamp].y);
+    Object.assign(from, { lamp, steps: 600, taken: [...taken] });
+    const { run, won } = explore(level, { feel, from, step: nearby(level, (w, s, inp) => stepToy(w, s, inp, pace, feel)), key: boxKey(level), first: true });
+    expect(won).toBe(true);
+
+    const existing = emptyRecords();
+    recordSlotWin(existing, PILOT_SLOT, 'normal', 585, 10);
+    const r2Before = writeRecordsR2(existing);
+    const r3Before = 'R3.futurepayload';
+
+    // Preview OFF (published default module): R2 and R3+ are preserved intact, never overwritten with v1 JSON.
+    for (const initial of [r2Before, r3Before]) {
+      const game = module.create({
+        ...createTestContext({ meta: module.meta, options: { niveau: clock.id, allure: pace, vue: '2d' }, prepared }),
+        progress: initial,
+      });
+      follow(game, run);
+      advance(game, 2);
+      expect(game.outcome.value?.result).toBe('won');
+      expect(game.progress!.value).toBe(initial);
+    }
+
+    // Preview OFF with empty/v1 progress still writes v1 JSON identically to origin/main.
+    const v1Game = module.create({
+      ...createTestContext({ meta: module.meta, options: { niveau: clock.id, allure: pace, vue: '2d' }, prepared }),
+      progress: '',
+    });
+    follow(v1Game, run);
+    advance(v1Game, 2);
+    expect(v1Game.outcome.value?.result).toBe('won');
+    expect(Object.keys(readBest(v1Game.progress!.value))).toEqual(['horloge/calme']);
+
+    // Preview ON (pilotModule): merges classic win into existing R2 without losing pilot 1.1, and keeps R3+ read-only.
+    const pilotR2Game = withAtelier(pilotModule).create({
+      ...createTestContext({ meta: pilotModule.meta, options: { niveau: clock.id, allure: pace, vue: '2d' }, prepared }),
+      progress: r2Before,
+    });
+    follow(pilotR2Game, run);
+    advance(pilotR2Game, 2);
+    expect(pilotR2Game.outcome.value?.result).toBe('won');
+    expect(pilotR2Game.progress!.value.startsWith('R2.')).toBe(true);
+    const merged = readRecords(pilotR2Game.progress!.value);
+    expect(merged.entries[entryIndex(PILOT_SLOT, 'normal')]).toEqual({ steps: 585, gears: 10 });
+    expect(merged.entries[entryIndex(CLASSIC_SLOTS.horloge, pace)]).toBeDefined();
+
+    const pilotR3Game = withAtelier(pilotModule).create({
+      ...createTestContext({ meta: pilotModule.meta, options: { niveau: clock.id, allure: pace, vue: '2d' }, prepared }),
+      progress: r3Before,
+    });
+    follow(pilotR3Game, run);
+    advance(pilotR3Game, 2);
+    expect(pilotR3Game.outcome.value?.result).toBe('won');
+    expect(pilotR3Game.progress!.value).toBe(r3Before);
+  });
+});
+
+describe('Lot 1 preview pilot lifecycle and receipt touch guard', () => {
   it('narrows ctx.part strictly on pilot rounds and never falls back on missing or mismatched revision', () => {
     const missing = () => pilotModule.create(createTestContext({ meta: pilotModule.meta, options: { niveau: PILOT_ID, vue: '2d' } }));
     expect(missing).toThrow(/atelier/);
@@ -307,14 +465,80 @@ describe('preview-off default parity and Lot 1 preview pilot lifecycle', () => {
     expect(() => wrongRev.create(createTestContext({ meta: pilotModule.meta, options: { niveau: PILOT_ID, vue: '2d' } }))).toThrow(/revision 1/);
   });
 
-  it('commits R2 progress atomically at Z, enforces receipt touch/key arming guards, persists punch on re-entry, and prevents double clears', () => {
+  it('starts the 12-tick touch guard when all inputs lift (hold-long-then-tap) and never fabricates allReleased on cancel', () => {
+    const button = { x: 80, y: 400, width: 200, height: 48 };
+    const cx = button.x + button.width / 2;
+    const cy = button.y + button.height / 2;
+
+    // 1. Hold a pointer across exit for 30 ticks (> 12), lift, then tap immediately and at tick 11: must NOT dismiss.
+    const rPtr = createReceipt({
+      steps: 585, gears: 10, totalGears: 16, newPunch: true, gold: true, newGold: true,
+      newBest: false, bestSteps: 585, worldClears: 1, heldKeys: 0, heldPointers: [0],
+    });
+    for (let i = 0; i < 30; i++) stepReceipt(rPtr);
+    expect(rPtr.tick).toBe(30);
+    expect(rPtr.allReleased).toBe(false);
+    expect(rPtr.releasedTicks).toBe(0);
+    expect(isReceiptTouchArmed(rPtr)).toBe(false);
+    expect(isReceiptKeysArmed(rPtr)).toBe(false);
+
+    // Pause/rotation cancel while input is still held must NOT fabricate allReleased.
+    cancelReceiptTouch(rPtr);
+    for (let i = 0; i < 20; i++) stepReceipt(rPtr);
+    expect(rPtr.allReleased).toBe(false);
+    expect(isReceiptKeysArmed(rPtr)).toBe(false);
+    expect(isReceiptTouchArmed(rPtr)).toBe(false);
+
+    // Lift pointer 0 -> allReleased flips true and 12-tick guard starts at 0.
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'up', x: 10, y: 10, finger: 0 }, button)).toBe(false);
+    expect(rPtr.allReleased).toBe(true);
+    expect(rPtr.releasedTicks).toBe(0);
+    expect(isReceiptKeysArmed(rPtr)).toBe(true);
+    expect(isReceiptTouchArmed(rPtr)).toBe(false);
+
+    // Immediate tap at 0 ticks after lift must NOT dismiss.
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'down', x: cx, y: cy, finger: 0 }, button)).toBe(false);
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'up', x: cx, y: cy, finger: 0 }, button)).toBe(false);
+    expect(rPtr.finished).toBe(false);
+
+    // 11 ticks after lift: still NOT armed, tap must NOT dismiss.
+    for (let i = 0; i < RECEIPT_TOUCH_GUARD - 1; i++) stepReceipt(rPtr);
+    expect(rPtr.releasedTicks).toBe(RECEIPT_TOUCH_GUARD - 1);
+    expect(isReceiptTouchArmed(rPtr)).toBe(false);
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'down', x: cx, y: cy, finger: 0 }, button)).toBe(false);
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'up', x: cx, y: cy, finger: 0 }, button)).toBe(false);
+    expect(rPtr.finished).toBe(false);
+
+    // 12 clean ticks after lift: armed!
+    for (let i = 0; i < RECEIPT_TOUCH_GUARD; i++) stepReceipt(rPtr);
+    expect(isReceiptTouchArmed(rPtr)).toBe(true);
+
+    // Cancel active press on rotation/pause restarts the 12-tick guard cleanly.
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'down', x: cx, y: cy, finger: 0 }, button)).toBe(false);
+    expect(rPtr.pressed).toBe(true);
+    cancelReceiptTouch(rPtr);
+    expect(rPtr.pressed).toBe(false);
+    expect(rPtr.releasedTicks).toBe(0);
+    expect(isReceiptTouchArmed(rPtr)).toBe(false);
+    for (let i = 0; i < RECEIPT_TOUCH_GUARD - 1; i++) stepReceipt(rPtr);
+    expect(isReceiptTouchArmed(rPtr)).toBe(false);
+    stepReceipt(rPtr);
+    expect(isReceiptTouchArmed(rPtr)).toBe(true);
+
+    // Clean tap after guard elapses activates Finish.
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'down', x: cx, y: cy, finger: 0 }, button)).toBe(false);
+    expect(inputReceipt(rPtr, { type: 'pointer', phase: 'up', x: cx, y: cy, finger: 0 }, button)).toBe(true);
+    expect(rPtr.finished).toBe(true);
+  });
+
+  it('commits R2 progress atomically at Z, enforces hold-long-then-tap guard in full game, persists punch on re-entry, and prevents double clears', () => {
     const pilot = withAtelier(pilotModule);
     const game = pilot.create(createTestContext({ meta: pilot.meta, options: { niveau: PILOT_ID, allure: 'normal', vue: '2d' } }));
     expect(game.score.value).toBeNull();
     expect(game.stars).toBeUndefined();
     expect(game.status.value).toBe(atelierFr.beats[0]);
 
-    // Hold right across the exit line so an input is still held when entering the receipt!
+    // Hold right across the exit line so an input stays held when entering the receipt.
     const trace = readWay(pilotWays.billet.straight.normal);
     const held = { right: false, left: false, up: false, down: false };
     for (const [input, count] of trace) {
@@ -323,7 +547,6 @@ describe('preview-off default parity and Lot 1 preview pilot lifecycle', () => {
       }
       for (let i = 0; i < count; i++) game.update(1 / 60);
     }
-    // At exit Z: committed before animation, receipt open, physics frozen.
     const committedProgress = game.progress!.value;
     const receiptSave = game.saves!.value;
     expect(committedProgress.startsWith('R2.')).toBe(true);
@@ -333,12 +556,16 @@ describe('preview-off default parity and Lot 1 preview pilot lifecycle', () => {
     expect(game.outcome.value).toBeNull();
     expect(pilot.kept!(committedProgress)).toBe('1 parcours.');
 
-    // Held key across exit prevents premature primary dismissal.
+    // Hold input for 30 ticks (> 12) while receipt is open!
+    for (let i = 0; i < 30; i++) game.update(1 / 60);
+
+    // Held key across exit prevents premature primary dismissal; pause must not fabricate lift.
+    game.pause?.();
     game.input({ type: 'action', action: 'primary', phase: 'down' });
     game.input({ type: 'action', action: 'primary', phase: 'up' });
     expect(game.outcome.value).toBeNull();
 
-    // Release right key; touch is still guarded for 12 ticks!
+    // Release right key now (at receipt tick 30): the 12-tick touch guard must start NOW, not at tick 0!
     if (held.right) game.input({ type: 'action', action: 'right', phase: 'up' });
     const r = createRecordingRenderer(pilot.meta.view);
     game.render(r);
@@ -346,20 +573,24 @@ describe('preview-off default parity and Lot 1 preview pilot lifecycle', () => {
     const bx = btn.x + btn.width / 2;
     const by = btn.y + btn.height / 2;
 
-    // Early tap before 12 ticks must not dismiss.
-    game.update(1 / 60);
+    // Immediate tap right after releasing long-held input MUST NOT dismiss!
     game.input({ type: 'pointer', phase: 'down', x: bx, y: by });
     game.input({ type: 'pointer', phase: 'up', x: bx, y: by });
     expect(game.outcome.value).toBeNull();
 
-    // Advance past touch guard (12 ticks), test slide-out cancel and second-pointer cancel.
+    // Tap after 11 ticks (< 12) MUST STILL NOT dismiss!
+    for (let i = 0; i < RECEIPT_TOUCH_GUARD - 1; i++) game.update(1 / 60);
+    game.input({ type: 'pointer', phase: 'down', x: bx, y: by });
+    game.input({ type: 'pointer', phase: 'up', x: bx, y: by });
+    expect(game.outcome.value).toBeNull();
+
+    // Advance 12 clean ticks after lift -> now armed; test slide-out cancel and second-pointer cancel.
     for (let i = 0; i < RECEIPT_TOUCH_GUARD; i++) game.update(1 / 60);
     game.input({ type: 'pointer', phase: 'down', x: bx, y: by, finger: 0 });
     game.input({ type: 'pointer', phase: 'move', x: 1, y: 1, finger: 0 });
     game.input({ type: 'pointer', phase: 'up', x: 1, y: 1, finger: 0 });
     expect(game.outcome.value).toBeNull();
 
-    // Second simultaneous pointer cancels press.
     game.input({ type: 'pointer', phase: 'down', x: bx, y: by, finger: 0 });
     game.input({ type: 'pointer', phase: 'down', x: 10, y: 10, finger: 1 });
     game.input({ type: 'pointer', phase: 'up', x: bx, y: by, finger: 0 });
@@ -411,12 +642,11 @@ describe('preview-off default parity and Lot 1 preview pilot lifecycle', () => {
   });
 });
 
-describe('practice strip tutorial, camera parity, 3D budget and bilingual extraction', () => {
-  it('passes checkTutorial on both default (3-step) and preview (4-step with give) modules, works on boite, and emits no saves or audio', () => {
-    expect(checkTutorial(withAtelier(module))).toEqual([]);
+describe('practice strip tutorial, camera parity, 3D budget and bilingual readiness', () => {
+  it('passes checkTutorial on both published classic (3-step, no part) and preview (4-step with give), works on boite, and emits no saves or audio', () => {
+    expect(checkTutorial(module)).toEqual([]);
     expect(checkTutorial(withAtelier(pilotModule))).toEqual([]);
 
-    // Works even when selected course is boite (which has no K), with zero saves, progress or audio.
     const sounds: SoundEffect[] = [];
     const did: string[] = [];
     const lessonGame = withAtelier(pilotModule).create({
@@ -429,7 +659,6 @@ describe('practice strip tutorial, camera parity, 3D budget and bilingual extrac
       }),
       progress: writeRecordsR2(readRecords('')),
     });
-    // Flick right onto the floor socket and stand on it for 24+ ticks.
     const events: InputEvent[] = [
       { type: 'pointer', phase: 'down', x: 95, y: 425 },
       { type: 'pointer', phase: 'move', x: 140, y: 425 },
@@ -443,7 +672,7 @@ describe('practice strip tutorial, camera parity, 3D budget and bilingual extrac
     expect(sounds).toEqual([]);
   });
 
-  it('conceals upcoming gears and hazards outside the 10 2/3-tile reference camera window in wide 2D and 3D', () => {
+  it('conceals upcoming gears and hazards outside the 10 2/3-tile reference camera window in wide 2D and 3D preview', () => {
     const pilot = withAtelier(pilotModule);
     const wideShape: GameShape = { width: 960, height: 540, wide: true, over: { left: 48, right: 48 } };
     const [flatGame, solidGame] = (['2d', '3d'] as const).map((vue) => {
@@ -452,15 +681,12 @@ describe('practice strip tutorial, camera parity, 3D budget and bilingual extrac
       g.update(1 / 60);
       return g;
     });
-    // At start x=2.5, camera sits at REF_CAMERA_W/2 (~5.333), so reveal right edge is REF_CAMERA_W (~10.667).
     const [, rightEdge] = revealBounds(REF_CAMERA_W / 2, 96);
     expect(rightEdge).toBeCloseTo(REF_CAMERA_W, 5);
-    // In 3D, no mark/gear halo beyond rightEdge - HINT_INSET should be emitted.
     const r3 = createRecordingRenderer3D({ width: wideShape.width, height: wideShape.height });
     r3.record(solidGame);
     const gearHalos = r3.shapes('halo').filter((s) => s.position[0] > rightEdge - HINT_INSET + 0.5);
     expect(gearHalos).toEqual([]);
-    // In 2D, proscenium wings are drawn on wide screens.
     const r2 = createRecordingRenderer(wideShape);
     flatGame.render(r2);
     expect(r2.calls.some((c) => c.method === 'rect' && c.args[4] === INK.farther)).toBe(true);
@@ -502,19 +728,23 @@ describe('practice strip tutorial, camera parity, 3D budget and bilingual extrac
       expect(layout.card.x + layout.card.width, `${w}x${h}`).toBeLessThanOrEqual(w + 0.01);
       expect(layout.card.y + layout.card.height, `${w}x${h}`).toBeLessThanOrEqual(h + 0.01);
     }
-    // Receipt ink contrast >= 4.5:1 and meaningful edges >= 3:1.
     expect(contrast(INK.eye, INK.face)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(INK.body, INK.face)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(INK.eye, INK.brass)).toBeGreaterThanOrEqual(3);
   });
 
-  it('extracts base and atelier part texts cleanly via languages.ts:wordsOf and satisfies French rules', async () => {
-    const found = await wordsOf(new URL('../../', import.meta.url).pathname);
-    expect(found.get('grand-ressort')).toEqual(['games/grand-ressort/texts.ts']);
-    expect(found.get('grand-ressort/atelier')).toEqual(['games/grand-ressort/worlds/atelier/texts.ts']);
+  it('keeps atelier and preview texts bilingual, French-clean, and extraction-ready for languages.ts', () => {
     expect(frenchFaults(atelierFr)).toEqual([]);
+    expect(frenchFaults(pilotFr)).toEqual([]);
     expect(Object.keys(atelierEn.courses)).toEqual(Object.keys(atelierFr.courses));
+    expect(Object.keys(pilotEn).sort()).toEqual(Object.keys(pilotFr).sort());
     expect(atelierEn.beats).toHaveLength(3);
     expect(atelierFr.beats).toHaveLength(3);
+    for (const line of [...pilotFr.giveLesson, ...pilotEn.giveLesson]) expect(line.length, line).toBeLessThanOrEqual(60);
+    // Verify atelier texts still satisfy languages.ts transforms when later promoted to parts/.
+    const atelierTextsSrc = readFileSync(resolve(DIR, 'worlds/atelier/texts.ts'), 'utf8');
+    expect(withoutTexts(atelierTextsSrc, 'games/grand-ressort/worlds/atelier/texts.ts')).toContain('toldOf("games/grand-ressort/worlds/atelier/texts.ts")');
+    expect(inOneLanguage(atelierTextsSrc, 'fr')).toContain('export default fr;');
+    expect(inOneLanguage(atelierTextsSrc, 'en')).toContain('export default en;');
   });
 });

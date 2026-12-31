@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readLevel } from '../../platform';
-import { readAdventureHeader, readAdventureRound, restoreRoundOptions, writeAdventureRound, writeBest } from './kept';
+import { writeBest } from './kept';
 import { CLASSIC_SLOTS, goldThreshold, MANIFEST, PILOT_SLOT, SLOT_COUNT, SLOT_GEARS, SLOT_IDS, slotIndexOf, WORLD_IDS } from './manifest';
+import { readAdventureHeader, readAdventureRound, restoreRoundOptions, writeAdventureRound } from './position';
 import { isPilotPreview, PILOT_PREVIEW } from './preview';
 import {
   emptyRecords, entryIndex, isNewerRecords, isSlotGold, isSlotPunched, isWorldRepaired, MAX_RECORD_STEPS,
@@ -24,11 +25,20 @@ describe('manifest', () => {
 });
 
 describe('preview gate', () => {
-  it('is off by default and opts in only for ?preview=ressort', () => {
+  it('is off by default, never activates from query parameters, and requires explicit dev/test wiring', () => {
     expect(PILOT_PREVIEW).toBe(false);
-    expect(isPilotPreview('')).toBe(false);
-    expect(isPilotPreview('?preview=other')).toBe(false);
-    expect(isPilotPreview('?preview=ressort')).toBe(true);
+    expect(isPilotPreview()).toBe(false);
+    expect(isPilotPreview(false)).toBe(false);
+    // Even if a URL query contains ?preview=ressort, isPilotPreview() stays false.
+    const previousLocation = globalThis.location;
+    try {
+      Object.defineProperty(globalThis, 'location', { value: { search: '?preview=ressort' }, configurable: true });
+      expect(isPilotPreview()).toBe(false);
+    } finally {
+      if (previousLocation === undefined) delete (globalThis as { location?: Location }).location;
+      else Object.defineProperty(globalThis, 'location', { value: previousLocation, configurable: true });
+    }
+    expect(isPilotPreview(true)).toBe(Boolean(import.meta.env?.DEV));
   });
 });
 
@@ -89,7 +99,7 @@ describe('R2 records codec', () => {
     });
   });
 
-  it('merges R2 and v1 records by min positive time, max gears and OR flags, and preserves newer versions read-only', () => {
+  it('merges R2 and v1 records by min positive time, max gears and OR flags, and preserves highest newer versions read-only', () => {
     const a = emptyRecords();
     recordSlotWin(a, PILOT_SLOT, 'normal', 730, 11);
     recordSlotWin(a, CLASSIC_SLOTS.etabli, 'normal', 1500, 12);
@@ -106,11 +116,15 @@ describe('R2 records codec', () => {
     expect(merged.shadows).toBe(0b0010);
     expect(merged.tricks).toBe(0b0001);
 
-    // Higher version stays untouched read-only.
+    // Higher version stays untouched read-only; between two newer versions, higher version wins (latest on tie).
     const newer = 'R3.futurepayload';
+    const evenNewer = 'R4.newerpayload';
     expect(isNewerRecords(newer)).toBe(true);
     expect(mergeRecords(r2A, newer)).toBe(newer);
     expect(mergeRecords(newer, oldV1)).toBe(newer);
+    expect(mergeRecords(newer, evenNewer)).toBe(evenNewer);
+    expect(mergeRecords(evenNewer, newer)).toBe(evenNewer);
+    expect(mergeRecords('R3.older', 'R3.latest')).toBe('R3.latest');
     expect(summaryCounts(readRecords(newer))).toEqual({ courses: 0, parts: 0, shadows: 0, tricks: 0 });
   });
 
@@ -123,18 +137,13 @@ describe('R2 records codec', () => {
       expect(summaryCounts(readRecords(bad)), bad.slice(0, 16)).toEqual({ courses: 0, parts: 0, shadows: 0, tricks: 0 });
     }
 
-    // Build a valid base64 R2 with one valid entry (slot 0 calme) and two corrupt entries (slot 0 normal: steps=0 gears=5; slot 0 vif: gears=99 > 16; slot 1 calme: steps > MAX).
+    // Build a valid base64 R2 with one valid entry (slot 0 calme) and three corrupt entries.
     const rawBytes = new Uint8Array(R2_BYTES);
-    // slot 0 calme: valid (steps=610, gears=9)
     rawBytes[0] = 610 & 0xff; rawBytes[1] = (610 >> 8) & 0xff; rawBytes[2] = 0; rawBytes[3] = 9;
-    // slot 0 normal: invalid (steps=0, gears=5)
     rawBytes[7] = 5;
-    // slot 0 vif: invalid (steps=500, gears=99 > cap 16)
     rawBytes[8] = 500 & 0xff; rawBytes[9] = (500 >> 8) & 0xff; rawBytes[11] = 99;
-    // slot 1 calme: invalid (steps = MAX_RECORD_STEPS + 1)
     const tooBig = MAX_RECORD_STEPS + 1;
     rawBytes[12] = tooBig & 0xff; rawBytes[13] = (tooBig >> 8) & 0xff; rawBytes[14] = (tooBig >> 16) & 0xff; rawBytes[15] = 5;
-    // Re-encode with base64 via Buffer (Node) to test independent canonical decoder.
     const crafted = `R2.${Buffer.from(rawBytes).toString('base64')}`;
     const salvaged = readRecords(crafted);
     expect(salvaged.entries[entryIndex(0, 'calme')]).toEqual({ steps: 610, gears: 9 });
@@ -203,18 +212,14 @@ describe('adventure v2 position codec & restoreRound', () => {
   it('restores classic v1 and adventure v2 options cleanly while preserving view override', () => {
     const v1Single = '1 horloge calme 2 94 145 0 0 0110000000000000000000000000000';
     const v1Row = '1 horloge calme 2 94 145 2000 18 0110000000000000000000000000000';
-    // Missing niveau infers single vs row from before/got; saved pace wins; view preserved.
     expect(restoreRoundOptions({ allure: 'vif', vue: '2d' }, v1Single, false)).toEqual({ niveau: 'horloge', allure: 'calme', vue: '2d' });
     expect(restoreRoundOptions({ allure: 'vif', vue: '3d' }, v1Row, false)).toEqual({ niveau: 'tout', allure: 'calme', vue: '3d' });
-    // Form set to a different course or world still pins classic save to atelier and its saved course/row.
     expect(restoreRoundOptions({ monde: 'sechoir', niveau: 'billet', allure: 'vif', vue: '2d' }, v1Single, true)).toEqual({ monde: 'atelier', niveau: 'horloge', allure: 'calme', vue: '2d' });
     expect(restoreRoundOptions({ niveau: 'tout', allure: 'vif', vue: '2d' }, v1Single, true)).toEqual({ niveau: 'tout', allure: 'calme', vue: '2d' });
 
     const v2Pilot = '2 1 1 1 s 1 1 vif p 0 80 300 0 0 1000 0';
     expect(readAdventureHeader(v2Pilot)?.pace).toBe('vif');
-    // When preview is OFF, v2 positions are not restored to pilot options.
     expect(restoreRoundOptions({ niveau: 'tout', allure: 'normal', vue: '3d' }, v2Pilot, false)).toEqual({ niveau: 'tout', allure: 'normal', vue: '3d' });
-    // When preview is ON, v2 pilot position restores niveau=billet and saved pace.
     expect(restoreRoundOptions({ niveau: 'horloge', allure: 'normal', vue: '3d' }, v2Pilot, true)).toEqual({ niveau: 'billet', allure: 'vif', vue: '3d' });
     expect(slotIndexOf(1, 1)).toBe(0);
     expect(slotIndexOf(8, 8)).toBe(63);

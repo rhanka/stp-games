@@ -6,7 +6,7 @@
 import type { Color, Renderer } from '../../../../gl/types';
 import type { Renderer3D } from '../../../../gl3d/types';
 import { goneOf, type Level, placeMover, type State } from '../../../../platform';
-import type { RevealBounds } from '../../part';
+import type { RevealBounds } from '../../worldPart';
 import { INK } from '../../theme';
 import { GIFT, givesTo, windersOf } from '../../toy';
 import { DEEP } from '../../workshop';

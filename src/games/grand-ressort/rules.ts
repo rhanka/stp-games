@@ -4,7 +4,7 @@
  */
 import type { InputEvent, Rect } from '../../core/contract';
 import type { Sight } from '../../platform';
-import type { RevealBounds } from './part';
+import type { RevealBounds } from './worldPart';
 
 /** Reference camera width from 360 x 16 / 540 = 10 2/3 tiles, and look-ahead 2.56 tiles for wide/upright parity. */
 export const REF_CAMERA_W = (360 * 16) / 540;
@@ -49,7 +49,10 @@ export interface ReceiptState {
   readonly newBest: boolean;
   readonly bestSteps: number;
   readonly worldClears: number;
+  /** Ticks elapsed since receipt creation (drives punch animation). */
   tick: number;
+  /** Ticks elapsed with no inputs held after all inputs were lifted (drives 12-tick touch guard). */
+  releasedTicks: number;
   heldKeys: number;
   readonly heldPointers: Set<number>;
   allReleased: boolean;
@@ -87,6 +90,7 @@ export function createReceipt(init: ReceiptInit): ReceiptState {
     bestSteps: init.bestSteps,
     worldClears: init.worldClears,
     tick: 0,
+    releasedTicks: 0,
     heldKeys,
     heldPointers,
     allReleased: heldKeys === 0 && heldPointers.size === 0,
@@ -97,22 +101,35 @@ export function createReceipt(init: ReceiptInit): ReceiptState {
   };
 }
 
-export const isReceiptTouchArmed = (receipt: ReceiptState): boolean => receipt.allReleased && receipt.tick >= RECEIPT_TOUCH_GUARD;
+export const isReceiptTouchArmed = (receipt: ReceiptState): boolean =>
+  receipt.allReleased && receipt.releasedTicks >= RECEIPT_TOUCH_GUARD;
 export const isReceiptKeysArmed = (receipt: ReceiptState): boolean => receipt.allReleased;
+
+function markAllReleasedIfClear(receipt: ReceiptState): void {
+  if (!receipt.allReleased && receipt.heldKeys === 0 && receipt.heldPointers.size === 0) {
+    receipt.allReleased = true;
+    receipt.releasedTicks = 0;
+  }
+}
 
 export function stepReceipt(receipt: ReceiptState): void {
   if (receipt.finished) return;
   receipt.tick++;
-  if (!receipt.allReleased && receipt.heldKeys === 0 && receipt.heldPointers.size === 0) {
-    receipt.allReleased = true;
+  if (receipt.allReleased) {
+    if (receipt.heldKeys === 0 && receipt.heldPointers.size === 0) {
+      receipt.releasedTicks++;
+    }
+  } else {
+    markAllReleasedIfClear(receipt);
   }
 }
 
+/** Cancels active receipt button presses on pause/rotation and restarts the touch guard without fabricating allReleased. */
 export function cancelReceiptTouch(receipt: ReceiptState): void {
   receipt.pressed = false;
   receipt.pressedFinger = -1;
-  receipt.heldPointers.clear();
-  if (receipt.heldKeys === 0) receipt.allReleased = true;
+  receipt.releasedTicks = 0;
+  if (receipt.allReleased) receipt.heldPointers.clear();
 }
 
 const inside = (x: number, y: number, rect: Rect): boolean =>
@@ -133,7 +150,7 @@ export function inputReceipt(receipt: ReceiptState, event: InputEvent, button: R
       return false;
     }
     receipt.heldKeys = Math.max(0, receipt.heldKeys - 1);
-    if (receipt.heldKeys === 0 && receipt.heldPointers.size === 0) receipt.allReleased = true;
+    markAllReleasedIfClear(receipt);
     return false;
   }
   const finger = event.finger ?? 0;
@@ -146,7 +163,10 @@ export function inputReceipt(receipt: ReceiptState, event: InputEvent, button: R
       receipt.pressedFinger = -1;
       return false;
     }
-    if (!isReceiptTouchArmed(receipt)) return false;
+    if (!isReceiptTouchArmed(receipt)) {
+      receipt.releasedTicks = 0;
+      return false;
+    }
     if (inside(event.x, event.y, button)) {
       receipt.pressed = true;
       receipt.pressedFinger = finger;
@@ -166,7 +186,7 @@ export function inputReceipt(receipt: ReceiptState, event: InputEvent, button: R
       receipt.pressed = false;
       receipt.pressedFinger = -1;
     }
-    if (receipt.heldKeys === 0 && receipt.heldPointers.size === 0) receipt.allReleased = true;
+    markAllReleasedIfClear(receipt);
     return false;
   }
   const wasPressed = receipt.pressed && receipt.pressedFinger === finger;
@@ -174,7 +194,7 @@ export function inputReceipt(receipt: ReceiptState, event: InputEvent, button: R
     receipt.pressed = false;
     receipt.pressedFinger = -1;
   }
-  if (receipt.heldKeys === 0 && receipt.heldPointers.size === 0) receipt.allReleased = true;
+  markAllReleasedIfClear(receipt);
   if (wasPressed && inside(event.x, event.y, button)) {
     receipt.finished = true;
     return true;
