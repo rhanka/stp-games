@@ -7,7 +7,7 @@ export const fr: Story = {
     council: { name: 'Le Rocher du Conseil', goal: 'Présente-toi aux trois loups.', done: 'La meute t’adopte. Qui rit, là-haut ?' },
     monkeys: {
       name: 'La cité des singes',
-      goal: ['Va dans le puits des singes : ils te lancent !', 'Monte sur Kaa, il change de côté : sors à gauche !'],
+      goal: ['Va dans le puits des singes : ils te lancent !', 'Monte sur Kaa : suis sa tête, il te ramène !'],
       done: 'Il te faut la fleur rouge des hommes.',
     },
     flower: { name: 'La fleur rouge', goal: ['Prends une braise dans le pot.', 'Allume la première torche.', 'Allume la deuxième.', 'Et la troisième.'], done: 'Deux yeux brillent. C’est Shere Khan.' },
@@ -22,7 +22,7 @@ export const en: Story = {
     council: { name: 'The Council Rock', goal: 'Show yourself to the three wolves.', done: 'The pack takes you in. Who laughs up there?' },
     monkeys: {
       name: 'The city of the monkeys',
-      goal: ['Go into the monkeys’ well: they toss you!', 'Climb Kaa, he switches sides each ride: exit left!'],
+      goal: ['Go into the monkeys’ well: they toss you!', 'Climb Kaa: follow his head, he brings you back!'],
       done: 'You need the red flower of men.',
     },
     flower: { name: 'The red flower', goal: ['Take an ember from the pot.', 'Light the first torch.', 'Light the second one.', 'And the third.'], done: 'Two eyes shine. It is Shere Khan.' },

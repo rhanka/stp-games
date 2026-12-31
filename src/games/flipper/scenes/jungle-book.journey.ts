@@ -18,8 +18,9 @@ export const BEAR: Place = [3.84, 11.82];
 export const LAIRS: Place = [2, 5.35];
 export const COUNCIL: Place = [-0.9, 6.4];
 export const KAA_HEAD: readonly [number, number, number] = [-2.35, 1.62, 1.42];
-/** Where the beacon marks Kaa's left exit during step 2 (inside the playfield arch, legible on 26° wide low screens). */
+/** Where the beacon marks Kaa's live exit during step 2 (inside the playfield arch, legible on 26° wide low screens). */
 export const KAA_LEFT_CUE: readonly [number, number, number] = [-3.65, 2.15, 2.05];
+export const KAA_RIGHT_CUE: readonly [number, number, number] = [-0.2, 2.05, 1.35];
 export const WOLVES = ['wolf1', 'wolf2', 'wolf3'] as const;
 export const LOTUSES = ['lotus1', 'lotus2', 'lotus3'] as const;
 export const TORCHES = ['torch1', 'torch2', 'torch3'] as const;
@@ -41,12 +42,17 @@ export const MONKEYS: readonly { readonly x: number; readonly y: number; readonl
 /** The 4.2 s aerial path of the four monkeys tossing the ball across the ruins. */
 export const TOSS = trackOf(table.parts.toss.path as readonly Point[]);
 
+/** Which exit Kaa will take now: `'kaaL'` (left) or `'kaaR'` (right), matching the active ride or live rail. */
+export const kaaExit = (view: Jungle): 'kaaL' | 'kaaR' => (
+  view.riding('kaaL') ? 'kaaL' : view.riding('kaaR') ? 'kaaR' : view.on('kaaL') ? 'kaaL' : 'kaaR'
+);
+
 /**
  * Where Kaa's head points: `-1` toward the left exit (`kaaL`), `+1` toward the right exit (`kaaR`).
  * After each ride he turns his head smoothly in 600 ms toward the next exit so the player can always read it before shooting.
  */
 export function kaaAim(view: Jungle): number {
-  const leftNow = view.on('kaaL');
+  const leftNow = kaaExit(view) === 'kaaL';
   const turn = smooth(view.age(leftNow ? 'kaaR' : 'kaaL') / 0.6);
   return leftNow ? 1 - 2 * turn : -1 + 2 * turn;
 }
@@ -54,13 +60,13 @@ export function kaaAim(view: Jungle): number {
 /** Whether a ball is currently sliding along Kaa (`1` left, `2` right, `0` neither). */
 export const kaaRiding = (view: Jungle) => (view.riding('kaaL') ? 1 : view.riding('kaaR') ? 2 : 0);
 
-/** Active ordered goal needing a visible beacon in step 2 (`lairs`, then `kaaL`) or step 3 (`pot`, then `torch1..3`). */
-export type WantedCue = 'lairs' | 'kaaL' | 'pot' | 'torch1' | 'torch2' | 'torch3' | null;
+/** Active ordered goal needing a visible beacon in step 2 (`lairs`, then Kaa's live exit) or step 3 (`pot`, then `torch1..3`). */
+export type WantedCue = 'lairs' | 'kaaL' | 'kaaR' | 'pot' | 'torch1' | 'torch2' | 'torch3' | null;
 export function wantedCue(view: Jungle): WantedCue {
   if (view.told >= 0) return null;
   if (view.step === 1) {
     if (view.left('lairs') > 0) return 'lairs';
-    if (view.left('kaaL') > 0) return 'kaaL';
+    if (view.left('kaaL') > 0) return kaaExit(view);
     return null;
   }
   if (view.step === 2) {

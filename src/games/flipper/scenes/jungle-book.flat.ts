@@ -11,7 +11,7 @@ import { curve } from '../physics';
 import table from '../tables/jungle-book';
 import type { Place, Point } from '../tables/types';
 import {
-  BEAR, KAA_HEAD, KAA_LEFT_CUE, kaaAim, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
+  BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
   tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, WALL_TORCHES, wantedCue, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
@@ -157,13 +157,14 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
     },
     // Everything higher than a ball on the floor: Kaa's climbing ramp body, BOTH return wires, and Kaa's turning head!
     over(b, view) {
+      const exit = kaaExit(view);
       const aim = kaaAim(view);
       const ride = kaaRiding(view);
       // Both wire return tracks always drawn (active side bright gold, inactive dimmed) so 2D matches 3D wires everywhere.
-      drawPath(b, KAA_LEFT, 0.72, aim <= 0 ? (ride === 1 ? AMBER : BAMBOO) : DIM_WIRE);
-      drawPath(b, KAA_LEFT, 0.42, aim <= 0 ? KAA_GOLD : NIGHT);
-      drawPath(b, KAA_RIGHT, 0.72, aim > 0 ? (ride === 2 ? AMBER : BAMBOO) : DIM_WIRE);
-      drawPath(b, KAA_RIGHT, 0.42, aim > 0 ? KAA_GOLD : NIGHT);
+      drawPath(b, KAA_LEFT, 0.72, exit === 'kaaL' ? (ride === 1 ? AMBER : BAMBOO) : DIM_WIRE);
+      drawPath(b, KAA_LEFT, 0.42, exit === 'kaaL' ? KAA_GOLD : NIGHT);
+      drawPath(b, KAA_RIGHT, 0.72, exit === 'kaaR' ? (ride === 2 ? AMBER : BAMBOO) : DIM_WIRE);
+      drawPath(b, KAA_RIGHT, 0.42, exit === 'kaaR' ? KAA_GOLD : NIGHT);
       // Kaa's climbing python back along WAY_IN and crest bridge.
       drawPath(b, KAA_CLIMB, 1.18, KAA_OLIVE);
       drawPath(b, KAA_CLIMB, 0.88, KAA_GOLD);
@@ -183,15 +184,16 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.disc(ex, ez, 0.04, NIGHT);
       }
     },
-    // Bold wanted-target beacon (step 2 lairs / Kaa left exit, step 3 ordered pot / torches) and Shere Khan leaping away when told.
+    // Bold wanted-target beacon (step 2 lairs / Kaa live exit, step 3 ordered pot / torches) and Shere Khan leaping away when told.
     roofs(b, view) {
       const cue = wantedCue(view);
       if (cue) {
         const [gx, gz] = cue === 'lairs' ? LAIRS
           : cue === 'kaaL' ? [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]] as const
+          : cue === 'kaaR' ? [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[2]] as const
           : cue === 'pot' ? [POT[0] + 0.55, POT[1]] as const
           : TORCH_PLACES[TORCHES.indexOf(cue)];
-        const big = cue === 'lairs' || cue === 'kaaL';
+        const big = cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR';
         const pulse = view.time > 0 ? (big ? 1 + 0.1 * Math.sin(view.time * 5.5) : 0.94 + 0.08 * Math.sin(view.time * 3.5)) : 1;
         const ring = (big ? 0.92 : 0.68) * pulse;
         b.disc(gx, gz, ring, b.withAlpha(AMBER, big ? 0.36 : 0.24));

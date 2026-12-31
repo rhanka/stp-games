@@ -82,9 +82,9 @@ it('draws Kaaâ€™s ramp, twin wires and turning head in over, and leaps Shere Kha
   expect(leapCalls.some(({ kind, color }) => kind === 'poly' && same(color, TIGER_FUR))).toBe(true);
 });
 
-it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€™s left exit (upright and wide)', () => {
+it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€™s live exit (left or right, upright and wide)', () => {
   const look = jungleBookFlat(FLAT_TOOLS);
-  const measure = (wanted: 'lairs' | 'kaaL', wide: boolean) => {
+  const measure = (wanted: 'lairs' | 'kaaL', kaaLeftOn: boolean, wide: boolean) => {
     const discs: { x: number; y: number; r: number; color: Color }[] = [];
     const polys: { color: Color }[] = [];
     const brush: Brush = {
@@ -94,13 +94,14 @@ it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€
       mix: (from) => from,
       withAlpha: (color) => color,
     };
-    look.roofs!(brush, moment({ step: 1, wide, left: (id) => (id === wanted ? 1 : 0) }));
+    look.roofs!(brush, moment({ step: 1, wide, on: (id) => (id === 'kaaL' ? kaaLeftOn : !kaaLeftOn), left: (id) => (id === wanted ? 1 : 0) }));
     return { discs, polys };
   };
   for (const wide of [false, true]) {
-    const lairsCue = measure('lairs', wide);
-    const kaaCue = measure('kaaL', wide);
-    for (const [label, cue] of [['lairs', lairsCue], ['kaaL', kaaCue]] as const) {
+    const lairsCue = measure('lairs', true, wide);
+    const kaaLeftCue = measure('kaaL', true, wide);
+    const kaaRightCue = measure('kaaL', false, wide);
+    for (const [label, cue] of [['lairs', lairsCue], ['kaaL', kaaLeftCue], ['kaaR', kaaRightCue]] as const) {
       const ring = cue.discs.find(({ color }) => same(color, AMBER));
       expect(ring, `${label} wide=${wide}`).toBeDefined();
       expect(ring!.x - ring!.r, label).toBeGreaterThan(0);
@@ -110,7 +111,8 @@ it('draws large wanted-target beacons inside the 2D viewport for lairs and Kaaâ€
       expect(ring!.r * 2, label).toBeGreaterThan(40);
       expect(cue.polys.filter(({ color }) => same(color, AMBER))).toHaveLength(2);
     }
-    expect(kaaCue.discs[0].x).toBeLessThan(lairsCue.discs[0].x - 100);
+    expect(kaaLeftCue.discs[0].x).toBeLessThan(lairsCue.discs[0].x - 100);
+    expect(kaaRightCue.discs[0].x).toBeGreaterThan(kaaLeftCue.discs[0].x + 60);
   }
 });
 

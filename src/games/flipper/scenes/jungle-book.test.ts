@@ -11,8 +11,8 @@ import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import {
-  type Jungle, KAA_LEFT_CUE, kaaAim, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap, tigerStepBack,
-  torchFlare, torchLight, torchLit, wantedCue, wolfCheer,
+  type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
+  tigerStepBack, torchFlare, torchLight, torchLit, wantedCue, wolfCheer,
 } from './jungle-book.journey';
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
@@ -134,15 +134,87 @@ describe('Kaa turning his head and alternating exits', () => {
     expect(backHead[2]).toBeCloseTo(startHead[2], 2);
   });
 
-  it('lights the wanted target beacon in step 2 (lairs, then Kaa’s left exit), legible upright and on a wide low 3D screen', () => {
+  it('never sends a correct Kaa shot the wrong way during monkeys, and keeps beacon, head and live exit aligned', () => {
+    const rideKaa = (round: ReturnType<typeof open>['round'], view: ReturnType<typeof open>['view'], stepFn: ReturnType<typeof open>['step']) => {
+      const { sim } = round;
+      const before = sim.on[sim.world.byId.kaaL.index] ? 'kaaL' : 'kaaR';
+      const rail = sim.world.byId[before].rail!;
+      const [[x, y, z]] = rail.pts;
+      sim.balls.length = 0;
+      sim.add({ x, y, z, rail, v: 32 });
+      for (let i = 0; i < 240 && sim.on[rail.part.index]; i++) stepFn();
+      stepFn(45);
+      return before;
+    };
+
+    // Case 1: an odd Kaa ride during step 0 (council) flips parity to kaaR before monkeys begins.
+    const { round, sim, view, step } = open();
+    const scene = openScene();
+    expect(rideKaa(round, view, step)).toBe('kaaL');
+    expect(sim.on[sim.world.byId.kaaR.index]).toBe(true);
+    // Complete council (three wolves) to enter step 1 (monkeys), then complete lairs.
+    for (const id of ['wolf1', 'wolf2', 'wolf3'] as const) {
+      const [a, b] = sim.world.byId[id].def.p!;
+      sim.balls.length = 0;
+      sim.add({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 + 0.6, vz: -20 });
+      step(8);
+    }
+    expect(round.step).toBe(1);
+    sim.balls.length = 0;
+    sim.add({ x: LAIRS[0], z: LAIRS[1], vx: 0, vz: 0 });
+    step(5);
+    expect(round.left.find(({ id }) => id === 'lairs')!.count).toBe(0);
+    expect(round.left.find(({ id }) => id === 'kaaL')!.count).toBe(1);
+
+    // Before shooting Kaa: real exit is kaaR, Kaa's head faces right (+x), and the beacon stands on the right exit too.
+    expect(sim.on[sim.world.byId.kaaR.index]).toBe(true);
+    expect(round.wants('kaaR')).toBe(true);
+    const shown = placed(view, scene);
+    expect(shown.kaaHead[0][2]).toBeGreaterThan(0.5); // sin(+1.05) > 0: facing right (+x)
+    expect(shown.beacon).toHaveLength(1);
+    expect(shown.beacon[0][3]).toBeCloseTo(KAA_RIGHT_CUE[0], 2);
+    expect(shown.beacon[0][11]).toBeCloseTo(KAA_RIGHT_CUE[2], 2);
+
+    // A correct shot up Kaa's mouth must complete the monkeys step on the live (right) exit without wasting a ride.
+    sim.balls.length = 0;
+    sim.add({ x: -2.3, z: 9.2, vz: -40 });
+    for (let i = 0; i < 240 && round.step === 1; i++) step();
+    expect(round.step).toBe(2);
+
+    // Case 2: a Kaa ride during step 1 (monkeys) BEFORE lairs also flips parity to kaaR; after lairs, one Kaa shot must still finish the step.
+    const second = open();
+    for (const id of ['wolf1', 'wolf2', 'wolf3'] as const) {
+      const [a, b] = second.sim.world.byId[id].def.p!;
+      second.sim.balls.length = 0;
+      second.sim.add({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 + 0.6, vz: -20 });
+      second.step(8);
+    }
+    expect(second.round.step).toBe(1);
+    expect(rideKaa(second.round, second.view, second.step)).toBe('kaaL');
+    expect(second.sim.on[second.sim.world.byId.kaaR.index]).toBe(true);
+    second.sim.balls.length = 0;
+    second.sim.add({ x: LAIRS[0], z: LAIRS[1], vx: 0, vz: 0 });
+    second.step(5);
+    second.sim.balls.length = 0;
+    second.sim.add({ x: -2.3, z: 9.2, vz: -40 });
+    for (let i = 0; i < 240 && second.round.step === 1; i++) second.step();
+    expect(second.round.step).toBe(2);
+
+    // Right after swap (mid-turn, age = 0.1 s): real exit, wantedCue and exit halo all immediately agree on kaaR.
+    expect(kaaExit(jungle({ on: (id) => id === 'kaaR', age: (id) => (id === 'kaaL' ? 0.1 : 1e9) }))).toBe('kaaR');
+    expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaR', left: (id) => (id === 'kaaL' ? 1 : 0), age: (id) => (id === 'kaaL' ? 0.1 : 1e9) }))).toBe('kaaR');
+  });
+
+  it('lights the wanted target beacon in step 2 (lairs, then Kaa’s live exit), legible upright and on a wide low 3D screen', () => {
     expect(wantedCue(jungle({ step: 0, left: () => 1 }))).toBeNull();
     expect(wantedCue(jungle({ step: 1, left: (id) => (id === 'lairs' || id === 'kaaL' ? 1 : 0) }))).toBe('lairs');
-    expect(wantedCue(jungle({ step: 1, left: (id) => (id === 'kaaL' ? 1 : 0) }))).toBe('kaaL');
+    expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaL', left: (id) => (id === 'kaaL' ? 1 : 0) }))).toBe('kaaL');
+    expect(wantedCue(jungle({ step: 1, on: (id) => id === 'kaaR', left: (id) => (id === 'kaaL' ? 1 : 0) }))).toBe('kaaR');
     expect(wantedCue(jungle({ step: 2, left: (id) => (id === 'pot' || id === 'torch1' ? 1 : 0) }))).toBe('pot');
     expect(wantedCue(jungle({ step: 2, left: (id) => (id === 'torch2' || id === 'torch3' ? 1 : 0) }))).toBe('torch2');
     expect(wantedCue(jungle({ step: 1, told: 0.1, left: () => 1 }))).toBeNull();
 
-    const { round, view, step } = open();
+    const { round, sim, view, step } = open();
     round.step = 1;
     round.left = [{ id: 'lairs', count: 1 }, { id: 'kaaL', count: 1 }];
     step(5);
@@ -152,14 +224,17 @@ describe('Kaa turning his head and alternating exits', () => {
     Object.assign(wide.free, { x: 0, y: 0, width: 1280, height: 800, clear: true });
 
     for (const [label, recorder] of [['upright', upright], ['wide', wide]] as const) {
-      for (const [remaining, target] of [
-        [[1, 1], [LAIRS[0], LAIRS[1]]],
-        [[0, 1], [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]]],
+      for (const [remaining, kaaLeftOn, target] of [
+        [[1, 1], true, [LAIRS[0], LAIRS[1]]],
+        [[0, 1], true, [KAA_LEFT_CUE[0], KAA_LEFT_CUE[2]]],
+        [[0, 1], false, [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[2]]],
       ] as const) {
         round.left[0].count = remaining[0];
         round.left[1].count = remaining[1];
+        sim.set('kaaL', kaaLeftOn);
+        sim.set('kaaR', !kaaLeftOn);
         const shown = placed(view, recorder);
-        expect(shown.beacon, `${label} ${remaining}`).toHaveLength(1);
+        expect(shown.beacon, `${label} ${remaining} left=${kaaLeftOn}`).toHaveLength(1);
         const [bx, by, bz] = [shown.beacon[0][3], shown.beacon[0][7], shown.beacon[0][11]];
         expect(bx).toBeCloseTo(target[0], 2);
         expect(bz).toBeCloseTo(target[1], 2);

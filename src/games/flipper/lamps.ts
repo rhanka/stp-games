@@ -76,7 +76,7 @@ export function arrowState(world: World, round: Round, out: Map<string, ArrowKin
   if (round.window <= 0) return;
   for (let i = 0; i < parts.length && out.size < 5; i++) {
     const p = parts[i];
-    if (isWay(p) && round.sim.on[p.index] && chainId(p) !== round.last && !out.has(p.id)) out.set(p.id, 'blue');
+    if (isWay(p) && round.sim.on[p.index] && chainId(p) !== round.last && !out.has(p.id) && !(p.def.swap && out.has(p.def.swap))) out.set(p.id, 'blue');
   }
 }
 

@@ -15,7 +15,7 @@ import {
 import { arch, hour, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import {
-  BEAR, KAA_HEAD, KAA_LEFT_CUE, kaaAim, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
+  BEAR, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, monkeySwing, POT, SKIES, TIGER, TIGER_BACK,
   tigerEmerge, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, WALL_TORCHES, wantedCue, wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
@@ -444,28 +444,30 @@ export function jungleBook(world: World): Scenery {
     draw(r, view) {
       const { time } = view;
       // 1. Kaa's turning head at the crest: aims left (-0.95 rad) or right (+1.05 rad), turning in 600 ms after each ride.
+      const exit = kaaExit(view);
       const aim = kaaAim(view);
       const ride = kaaRiding(view);
       const kaaTurn = lerp(-0.95, 1.05, (aim + 1) / 2);
-      const kaaGlow = ride ? 0.6 : 0.25 * left(view.age(aim < 0 ? 'kaaR' : 'kaaL'), 0.6);
+      const kaaGlow = ride ? 0.6 : 0.25 * left(view.age(exit === 'kaaL' ? 'kaaR' : 'kaaL'), 0.6);
       stand(r, show.kaaHead, KAA_HEAD[0], KAA_HEAD[1], KAA_HEAD[2], kaaTurn, 0, 0, 1, kaaGlow);
       // Soft amber glow lying flat along Kaa's currently chosen exit so the direction is unmistakable even before shooting.
       AMBER_HALO[3] = ride ? 0.62 : 0.34;
-      if (aim <= 0) r.halo(KAA_LEFT_CUE[0], 1.65, KAA_LEFT_CUE[2], 1.35, AMBER_HALO, true);
-      else r.halo(-0.2, 1.82, 1.3, 1.35, AMBER_HALO, true);
+      if (exit === 'kaaL') r.halo(KAA_LEFT_CUE[0], 1.65, KAA_LEFT_CUE[2], 1.35, AMBER_HALO, true);
+      else r.halo(KAA_RIGHT_CUE[0], 1.82, KAA_RIGHT_CUE[2], 1.35, AMBER_HALO, true);
 
-      // 2. Bold wanted-target beacon in step 2 (lairs well, then Kaa's left exit) & step 3 (ordered pot/torches), legible on 26° wide low screens.
+      // 2. Bold wanted-target beacon in step 2 (lairs well, then Kaa's live exit) & step 3 (ordered pot/torches), legible on 26° wide low screens.
       const cue = wantedCue(view);
       if (cue) {
         const bob = time > 0 ? 0.08 * Math.sin(time * 4.5) : 0;
         const [bx, by, bz] = cue === 'lairs' ? [LAIRS[0], 1.75, LAIRS[1]]
           : cue === 'kaaL' ? [KAA_LEFT_CUE[0], KAA_LEFT_CUE[1] + 0.45, KAA_LEFT_CUE[2]]
+          : cue === 'kaaR' ? [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[1] + 0.45, KAA_RIGHT_CUE[2]]
           : cue === 'pot' ? [POT[0] + 0.45, 1.55, POT[1]]
           : (() => {
             const idx = TORCHES.indexOf(cue);
             return [TORCH_PLACES[idx][0], 1.15, TORCH_PLACES[idx][1]] as const;
           })();
-        const boost = cue === 'lairs' || cue === 'kaaL';
+        const boost = cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR';
         stand(r, show.beacon, bx, by + bob, bz, 0, 0, 0, boost ? 1.0 : 0.72);
         AMBER_HALO[3] = boost ? 0.64 : 0.46;
         r.halo(bx, by + 0.45 + bob, bz, boost ? 2.2 : 1.45, AMBER_HALO);
