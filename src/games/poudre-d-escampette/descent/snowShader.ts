@@ -44,7 +44,7 @@ const snow = `
     float grazing = 1.0 - clamp(dot(normal, v), 0.0, 1.0);
     float reflection = grazing * grazing * grazing * grazing * ice;
     #if DESCENT_DETAIL
-      float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, 0.0, crystal.g - .5) * .85), normalize(keyDir + v)), 0.0), 38.0)
+      float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, 0.0, crystal.g - .5) * .85), normalize(keyDir + v)), 1e-4), 38.0)
         * smoothstep(.64, .87, crystal.b) * nearDetail * (1.0 - ice);
     #else
       float glint = 0.0;
