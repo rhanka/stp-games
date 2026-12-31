@@ -77,7 +77,8 @@ function hides({ flat, r }: Table, x: number, z: number) {
   r.reset();
   flat.render(r, null);
   const [px, pz] = [ORIGIN.x + UNIT * x, ORIGIN.y + UNIT * z];
-  let at = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - px, args[1] - pz) < 0.2 * UNIT && Math.abs(args[2] - 0.36 * UNIT) < 0.12 * UNIT);
+  // The floor ball's steel body (radius 0.36 * 0.88), never a carried ball overhead (larger by 1 + 0.06 * y).
+  let at = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - px, args[1] - pz) < 0.01 * UNIT && Math.abs(args[2] - 0.36 * 0.88 * UNIT) < 0.01 * UNIT);
   if (at < 0) throw new Error(`no ball at ${x.toFixed(1)} ${z.toFixed(1)}`);
   // Its shine is a part of it.
   for (let next = r.calls[at + 1]; next?.method === 'circle' && Math.hypot(next.args[0] - px, next.args[1] - pz) < 0.3 * UNIT && next.args[2] < 0.3 * UNIT; next = r.calls[at + 1]) at++;
@@ -96,7 +97,7 @@ const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, 
 
 /** The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here. */
 const ROOFS: Partial<Record<TableName, string[]>> = {
-  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['quay', 'train'], odyssey: ['plank'], 'norse-myths': ['bifrost'],
+  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['terrace', 'tower1'], 'norse-myths': ['bifrost'],
 };
 const roofsOf = ({ sim }: Table, under: readonly (readonly number[])[]) => [...new Set(under.map(([x, z]) => sim.world.rails.find(({ part, pts }) => pts.some(([px, py, pz]) => py > 0.74 && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2))?.part.id ?? 'other'))].sort();
 

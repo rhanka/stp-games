@@ -1,8 +1,12 @@
 import { expect, it } from 'vitest';
+import { resolve } from 'node:path';
 import { frenchFaults, sentencesOf } from '../../core/testing';
 import { worded } from '../../core/words';
+import { wordsOf } from '../../shell/build/languages';
 import { TABLE_NAMES, TABLES } from './tables';
+import { READY } from './tables/ready';
 import { STORIES } from './stories';
+import { en as showEn, fr as showFr } from './stories/show';
 import { en, fr } from './texts';
 
 const [reference] = Object.values(import.meta.glob<Record<string, any>>('../../../docs/design/pinball/texts.mjs', { eager: true }));
@@ -57,7 +61,19 @@ it.each(LANGS)('has every text in %s, short enough', (lang) => {
 // The stories of the tables to come, and the sentences with a number or a name: src/shell/helpWords.test.ts sees the rest, as for every game.
 it('speaks the French of the site in every story', () => {
   const { status, ended } = COMMON.fr;
-  const texts = [TABLE_NAMES.map((name) => STORIES[name].fr), status.ready(2, 3), status.step('Le fortin', 1, 4), status.lost(2), status.lost(1), ended('Le fortin')];
+  const texts = [TABLE_NAMES.map((name) => STORIES[name].fr), showFr, status.ready(2, 3), status.step('Le fortin', 1, 4), status.lost(2), status.lost(1), ended('Le fortin')];
   expect(sentencesOf(texts).length).toBeGreaterThan(100);
   expect(frenchFaults(texts)).toEqual([]);
+  const ready = READY.map(({ value }) => value);
+  for (const show of [showFr, showEn]) {
+    expect(Object.keys(show.loose)).toEqual(ready);
+    expect(Object.keys(show.final)).toEqual(ready);
+  }
+});
+
+it('keeps stories/show.ts out of the split language chunks and isolates each part story', async () => {
+  const words = await wordsOf(resolve(import.meta.dirname, '../..'));
+  expect(words.get('flipper')).toEqual(['games/flipper/texts.ts']);
+  expect(words.get('flipper/mille-et-une-nuits')).toEqual(['games/flipper/stories/arabian-nights.ts']);
+  expect([...words.values()].flat()).not.toContain('games/flipper/stories/show.ts');
 });

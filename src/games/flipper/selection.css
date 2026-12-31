@@ -11,6 +11,7 @@
   background: radial-gradient(ellipse at 50% 32%, color-mix(in srgb, var(--accent) 20%, var(--room)), var(--room) 72%);
   box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 320px;
   height: 100dvh;
@@ -48,6 +49,7 @@
 .flipper-carousel {
   --gap: clamp(18px, 10%, 104px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
@@ -97,9 +99,17 @@
   color: var(--st-semantic-text-muted);
 }
 
-.flipper-dots { display: flex; }
+.flipper-carousel .carousel__controls > button { flex: none; }
+
+.flipper-dots {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 
 .flipper-dots button {
+  flex: none;
   display: grid;
   place-items: center;
   background: transparent;
@@ -157,7 +167,8 @@
   outline-offset: 2px;
 }
 
-.flipper-selection .carousel__track:focus-visible { outline-offset: -3px; }
+.flipper-selection .carousel__track:focus-visible,
+.flipper-dots button:focus-visible { outline-offset: -3px; }
 
 @media (orientation: landscape) and (max-height: 480px) {
   .flipper-selection {

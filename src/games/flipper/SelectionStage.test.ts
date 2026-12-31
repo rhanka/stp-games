@@ -8,6 +8,7 @@ import { Pen } from './kit';
 import { compile } from './physics';
 import { tablePreviews } from './SelectionStage';
 import island from './parts/ile-au-tresor';
+import nights from './parts/mille-et-une-nuits';
 import worlds from './parts/neuf-mondes';
 import odyssey from './parts/odyssee';
 import world from './parts/tour-du-monde';
@@ -19,10 +20,10 @@ class MeasuredRenderer extends SceneRenderer {
   get batches() { return this.scene.batches.length; }
 }
 
-it('keeps buffers, vertex arrays and batches level over four more return trips past all five tables', () => {
+it('keeps buffers, vertex arrays and batches level over four more return trips past all six tables', () => {
   const { gl, calls } = fakeContext();
   const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
-  const tables = [island, leagues, world, odyssey, worlds];
+  const tables = [island, leagues, world, odyssey, worlds, nights];
   const draw = tablePreviews(index => tables[index]);
   const buffers = new Set();
   const arrays = new Set();
@@ -37,7 +38,7 @@ it('keeps buffers, vertex arrays and batches level over four more return trips p
     }
     return { buffers: buffers.size, arrays: arrays.size, batches: renderer.batches };
   }
-  const trip = [0, 0.6, 1, 1.6, 2, 2.6, 3, 3.6, 4, 3.4, 3, 2.4, 2, 1.4, 1, 0.4, 0];
+  const trip = [0, 0.6, 1, 1.6, 2, 2.6, 3, 3.6, 4, 4.6, 5, 4.4, 4, 3.4, 3, 2.4, 2, 1.4, 1, 0.4, 0];
   function drawTrip() {
     return trip.map(at => {
       for (let frame = 0; frame < 3; frame++) renderer.record(r => {
