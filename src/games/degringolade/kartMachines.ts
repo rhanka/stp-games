@@ -232,7 +232,9 @@ function ring(r: Renderer3D, radius: number, band: number, depth: number, c: Col
   }
 }
 
-export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light = false, glass = true) => {
+type PortholePaint = (r: Renderer3D, imported: boolean) => void;
+
+export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light = false, glass = true, mark?: PortholePaint) => {
   const { action, age, clock, stage, speed, calm } = p;
   const door = machineDrawing.effects?.washerDoor(p);
   const slam = door ?? (action === 'landing' ? stroke(age, [0, 0], [0.14, 1.2], [0.34, 1.0], [0.58, 0])
@@ -262,6 +264,7 @@ export const washer = (r: Renderer3D, p: Motion, body: Color, trim: Color, light
     r.pop();
   }
   box(r, 0.30, 0, 0.05, 0.10, 0.14, 0.05, iron);
+  mark?.(r, false);
   r.pop();
   // The laundry, tumbling in the drum, seen through the glass from behind.
   if (door !== undefined) return;
@@ -633,7 +636,7 @@ const CALM_AGE: Record<MachineId, Partial<Record<Action, number>>> = {
 const calmMotion: Motion = { calm: true, action: 'rest', age: 0, clock: 0, stage: 0, charge: 0, steer: 0, speed: 0 };
 
 export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m: Motion, drive: WheelDrive, light: boolean,
-  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh): void {
+  body = { lean: 0, dive: 0, drop: 0 }, inside?: (r: Renderer3D, imported: boolean) => void, mesh?: KartMesh, mark?: PortholePaint): void {
   // Hold a clear pose for each action. The wheels still respond to steering.
   if (m.calm) {
     Object.assign(calmMotion, m);
@@ -652,7 +655,8 @@ export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m:
   const lean = m.calm ? 0 : body.lean - m.steer * 0.012;
   const dive = m.calm ? 0 : body.dive + (m.action === 'boost' ? -0.045 * Math.sin(Math.PI * smooth(m.age / 0.64))
     : m.action === 'landing' ? 0.085 * Math.sin(Math.PI * smooth(m.age / 0.35)) : 0);
-  const imported = mesh?.(r, m, drive, x, y, drop, lean, dive);
+  const door = mesh?.(r, m, drive, x, y, drop, lean, dive);
+  const imported = door !== undefined;
   if (!imported) machine.wheels.forEach(({ x, z, r: radius, wide }, wheel) => {
     r.push();
     r.translate(x, radius + (m.calm ? 0 : drive.bounce(wheel)), z);
@@ -678,7 +682,15 @@ export function drawRaceMachine(r: Renderer3D, id: MachineId, pilot: PilotId, m:
     }, 0);
     r.material('enamel');
     const body = hex(look.body), trim = hex(look.trim);
-    if (!machineDrawing.effects?.drawFallback(id, r, m, body, trim, pilot, light)) PARTS[id](r, m, body, trim, pilot, light);
+    if (mark && id === 'lame') washer(r, m, body, trim, light, true, mark);
+    else if (!machineDrawing.effects?.drawFallback(id, r, m, body, trim, pilot, light)) PARTS[id](r, m, body, trim, pilot, light);
+  } else if (mark && typeof door === 'number') {
+    r.push();
+    r.translate(-0.409, 0.54, 0.836);
+    r.rotateY(-door);
+    r.translate(0.409, 0, 0.044);
+    mark(r, true);
+    r.pop();
   }
   if (id === 'lame') machineDrawing.effects?.washerWindow(r, m, !imported);
   inside?.(r, !!imported);

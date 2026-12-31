@@ -20,6 +20,7 @@ import { CHOICES, KEY } from './memory';
 import paris from './parts/paris';
 import cartoon from './parts/cartoon';
 import selection from './selection';
+import * as rules from './rules';
 import { collectSocks, isOver, step } from './rules';
 import { createShow, drawKart } from './show';
 import { SPRINT, sprintVisits, startSprint } from './sprint';
@@ -183,7 +184,7 @@ it('draws the fallback drums and socks in both orientations and stops ejection u
     const r3 = createRecordingRenderer3D({ ...view, level: 'plain', reducedMotion });
     r3.begin(camera);
     drawKart(r3, race.karts[1], show.poses[1], 0, reducedMotion, 34, true, undefined, sock, age);
-    return r3.shapes('box').filter(({ size }) => Math.abs(size[1] - 0.24) < 0.0001).map(({ position }) => position);
+    return r3.shapes('box').filter(({ size }) => Math.abs(size[1] - 0.22) < 0.0001).map(({ position }) => position);
   };
   expect(shapes(false, 0.02)).toHaveLength(2);
   expect(shapes(false, 0.02)).not.toEqual(shapes(false, 0.3));
@@ -201,7 +202,12 @@ it('draws the fallback drums and socks in both orientations and stops ejection u
   }
 });
 
-type Button = VNode<{ children: string; onClick(): void }>;
+type Button = VNode<{
+  children: string;
+  onClick(): void;
+  onPointerDown(event: (PointerEvent & { currentTarget: HTMLButtonElement })): void;
+  onPointerUp(event: (PointerEvent & { currentTarget: HTMLButtonElement })): void;
+}>;
 
 it.each([true, false])('keeps every stored byte through finish, rematch and return (existing data: %s)', (existing) => {
   const store = new Map<string, string>(existing ? [
@@ -260,7 +266,21 @@ it.each([true, false])('keeps every stored byte through finish, rematch and retu
   finish().rematch.props.onClick();
   expect(seed).toBe(702);
   expect(sprintVisits.get(session.options())?.seed).toBe(visit.seed);
-  finish().back.props.onClick();
+  const { back } = finish();
+  const button = {} as HTMLButtonElement;
+  const hit = vi.fn((): HTMLButtonElement | null => button);
+  vi.stubGlobal('document', { elementFromPoint: hit });
+  const touch = { currentTarget: button, pointerId: 1, isPrimary: true, button: 0 } as (PointerEvent & { currentTarget: HTMLButtonElement });
+  // A finger already down during the race cannot leave. A new press can
+  // leave even while the shell is still suppressing its eventual click.
+  back.props.onPointerUp(touch);
+  expect(session.state.peek().phase).toBe('ended');
+  back.props.onPointerDown(touch);
+  hit.mockReturnValueOnce(null);
+  back.props.onPointerUp(touch);
+  expect(session.state.peek().phase).toBe('ended');
+  back.props.onPointerDown(touch);
+  back.props.onPointerUp(touch);
   expect(session.state.peek().phase).toBe('idle');
   expect(open).toHaveBeenLastCalledWith([initial, classic]);
   expect(form.options.value).toEqual(classic);
@@ -280,8 +300,8 @@ it('has short bilingual teaching', () => {
   }
 });
 
-it('finishes 200 Paris duels per simulated hand, with increasing win rates', () => {
-  const [slow, normal, good] = (['weak', 'middle', 'good'] as const).map(hand => {
+it('finishes 200 Paris duels per simulated hand within their win-rate ranges', () => {
+  for (const [hand, least, most] of [['weak', 60, 120], ['middle', 130, 180], ['good', 170, 196]] as const) {
     const races = Array.from({ length: 200 }, (_, index) => {
       const seed = 801 + index;
       return raceOfHand(hand, 'paris', 'nuit', seed, true, sprintRace(seed));
@@ -293,10 +313,82 @@ it('finishes 200 Paris duels per simulated hand, with increasing win rates', () 
       racesWithPair: races.filter(({ pairs }) => pairs > 0).length,
     });
     expect(Math.max(...races.map(({ time, rivalTime }) => Math.max(time, rivalTime)))).toBeLessThan(90);
-    return wins;
-  });
-  expect(slow).toBeGreaterThan(0);
-  expect(normal).toBeGreaterThan(slow);
-  expect(good).toBeGreaterThan(normal);
-  expect(good).toBeLessThan(200);
+    expect(wins).toBeGreaterThanOrEqual(least);
+    expect(wins).toBeLessThanOrEqual(most);
+  }
 }, 60_000);
+
+it.each([0, 1])('recovers Sprint seat %s after a stop and a drop', (seat) => {
+  const { race, track } = sprintRace(1);
+  race.time = 3;
+  const kart = race.karts[seat];
+  let recovered = false;
+  for (let frame = 0; frame < 180 && !recovered; frame++) {
+    Object.assign(kart, { vs: 0, d: 2.6 });
+    step(race, [straight, straight], track);
+    recovered = race.events.some(event => event.type === 'back' && event.kart === seat);
+  }
+  expect(recovered).toBe(true);
+  expect(kart.d).toBe(0);
+  expect(kart.vs).toBeGreaterThan(7);
+  Object.assign(kart, { air: true, y: 2, vy: -8 });
+  let landed = false;
+  for (let frame = 0; frame < 60 && kart.air; frame++) {
+    step(race, [straight, straight], track);
+    landed ||= race.events.some(event => event.type === 'land' && event.kart === seat);
+  }
+  expect(landed).toBe(true);
+  expect(kart.y).toBe(0);
+  expect(kart.finish).toBeNull();
+});
+
+it('announces a pair in play and ends without assigning a time to a player who never crosses', () => {
+  const make = vi.spyOn(rules, 'createRace');
+  try {
+    const round = withParts(game, () => paris).create({ options: SPRINT, random: () => 0 });
+    const race = make.mock.results[0].value as ReturnType<typeof rules.createRace>;
+    const track = trackOf('paris');
+    const [bison, nox] = race.karts;
+    race.time = 5;
+    round.update(1 / 60);
+    expect(round.hint?.value).toBe(texts.sprint.hint);
+    for (const index of [0, 5]) {
+      const { s, d } = track.nuts[index];
+      Object.assign(nox, { s, d, y: 0, vs: 24, vd: 0 });
+      round.update(1 / 60);
+    }
+    expect(round.status.value).toBe(`${texts.sprint.pairs} 1/3`);
+    Object.assign(bison, { s: track.length - 0.1, vs: 24 });
+    round.update(1 / 60);
+    expect(bison.finish).not.toBeNull();
+    for (let i = 0; i < 3602 && !round.outcome.value; i++) {
+      Object.assign(nox, { s: 0, vs: 0 });
+      round.update(1 / 60);
+      if (i < 3599) expect(round.outcome.value).toBeNull();
+    }
+    expect(nox.finish).toBeNull();
+    expect(round.outcome.value).toEqual({
+      result: 'finished', message: `${texts.sprint.unfinished} · ${texts.sprint.pairs} 1/3`,
+    });
+  } finally {
+    make.mockRestore();
+  }
+});
+
+it('gives the player the ordinary timed win when Bison never crosses', () => {
+  const make = vi.spyOn(rules, 'createRace');
+  try {
+    const round = withParts(game, () => paris).create({ options: SPRINT, random: () => 0 });
+    const race = make.mock.results[0].value as ReturnType<typeof rules.createRace>;
+    const [bison, nox] = race.karts;
+    race.time = 20;
+    Object.assign(nox, { s: trackOf('paris').length - 0.1, vs: 24 });
+    for (let i = 0; i < 140 && !round.outcome.value; i++) round.update(1 / 60);
+    expect(bison.finish).toBeNull();
+    expect(round.outcome.value).toEqual({
+      result: 'won', message: `${texts.rank(1)} · ${texts.seconds(nox.finish!)} · ${texts.sprint.pairs} 0/3`,
+    });
+  } finally {
+    make.mockRestore();
+  }
+});

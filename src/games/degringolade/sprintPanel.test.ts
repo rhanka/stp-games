@@ -1,0 +1,64 @@
+import { h, render, type ComponentChildren } from 'preact';
+import { act } from 'preact/test-utils';
+import { signal } from '@preact/signals';
+import { expect, it, vi } from 'vitest';
+import type { RoundOptions } from '../../core/contract';
+import { click, installPage, one, page } from '../../shell/testPage';
+
+vi.mock('./SelectionStage', () => ({ SelectionStage: () => null }));
+vi.mock('../../carousel/Carousel', () => ({
+  Carousel: ({ details, onPosition, onSettle }: {
+    details: ComponentChildren;
+    onPosition(index: number): void;
+    onSettle(index: number): void;
+  }) => [details, h('button', { onClick: () => { onPosition(1); onSettle(1); } }, 'Next card')],
+}));
+const part = signal('waiting');
+const askPart = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('../../shell/loading/opening', () => ({
+  openings: { part: () => part, askPart: (...args: unknown[]) => askPart(...args) },
+}));
+
+installPage();
+vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+Object.assign(window, { clearTimeout });
+const { Selection } = await import('./Selection');
+const { SPRINT, sprintSeed, sprintVisits } = await import('./sprint');
+const { texts } = await import('./texts');
+
+it('starts the advertised duel from the real chooser button and keeps edited Classic choices', async () => {
+  const options = { ...SPRINT, circuit: 'paris', mode: 'classic' };
+  const onStart = vi.fn((chosen: RoundOptions) => { sprintSeed(chosen, 17); return true; });
+  const show = (entry: string, draft: RoundOptions = options) => act(() => render(
+    h(Selection, { entry, options: draft, age: undefined, onClose: () => {}, onStart }),
+    page.root as unknown as Element,
+  ));
+  const choose = () => page.root.querySelectorAll('button').find(button => button.getAttribute('data-round-confirm'))!;
+  const sprintButton = () => one('button', texts.sprint.modes.sprint);
+  const next = () => act(() => { click(one('button', 'Next card')); });
+  await show('vehicle');
+  expect(() => sprintButton()).toThrow();
+  await next();
+  await act(() => { click(choose()); });
+  expect(() => sprintButton()).toThrow();
+  await next();
+  await act(() => { click(choose()); });
+  await next();
+  expect(sprintButton().textContent).toContain(texts.sprint.duel);
+  await act(async () => { click(sprintButton()); });
+  expect(askPart).toHaveBeenCalledWith('degringolade', 'paris');
+  expect(onStart).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(page.root.textContent).toMatch(/indisponible|unavailable/));
+
+  part.value = 'open';
+  await act(async () => { click(sprintButton()); });
+  expect(onStart).toHaveBeenCalledExactlyOnceWith(SPRINT);
+  const visit = sprintVisits.get(onStart.mock.calls[0][0])!;
+  const [kart, pilot] = [Object.keys(texts.karts)[1], Object.keys(texts.pilots)[1]];
+  expect(visit).toMatchObject({ entry: 'race', classic: { bolide: kart, pilote: pilot, circuit: 'plage', mode: 'classic' } });
+
+  await act(() => render(null, page.root as unknown as Element));
+  await show(visit.entry, visit.classic);
+  expect(one('h2').textContent).toBe(texts.circuits.plage);
+  await act(() => render(null, page.root as unknown as Element));
+});

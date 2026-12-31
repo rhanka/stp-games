@@ -206,6 +206,8 @@
 }
 
 .kart-change { padding-inline: 1.25rem; font-weight: 700; }
+.kart-sprint-choice { display: grid; gap: .08rem; justify-items: center; line-height: 1.15; padding: .35rem .55rem; }
+.kart-sprint-choice span { font-size: .78rem; }
 
 .kart-end-actions > button { min-block-size: 44px; }
 .end:has(.kart-sprint-end) .end-dock .g-play { display: none; }

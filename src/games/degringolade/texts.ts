@@ -57,7 +57,7 @@ export interface Texts {
   seconds(time: number): string;
   outcome(rank: string, time: string, passed: number): string;
   sprint: {
-    mode: string; modes: Record<'classic' | 'sprint', string>; hint: string; rematch: string; back: string; pairs: string;
+    mode: string; modes: Record<'classic' | 'sprint', string>; duel: string; hint: string; rematch: string; back: string; pairs: string; unfinished: string;
   };
 }
 
@@ -65,9 +65,9 @@ const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time
 
 export const fr: Texts = {
   sprint: {
-    mode: 'Mode', modes: { classic: 'Classique', sprint: 'Paire express' },
+    mode: 'Mode', modes: { classic: 'Classique', sprint: 'Paire express' }, duel: 'Paris · 1 tour · contre Bison',
     hint: 'Vise deux rangées. La machine te propulse !', rematch: 'Revanche', back: 'Retour',
-    pairs: 'Paires :',
+    pairs: 'Paires :', unfinished: 'Bison gagne · Tour non terminé',
   },
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
@@ -167,9 +167,9 @@ export const fr: Texts = {
 
 export const en: Texts = {
   sprint: {
-    mode: 'Mode', modes: { classic: 'Classic', sprint: 'Spin Sprint' },
+    mode: 'Mode', modes: { classic: 'Classic', sprint: 'Spin Sprint' }, duel: 'Paris · 1 lap · vs Bison',
     hint: 'Hit two rows for a burst!', rematch: 'Rematch', back: 'Back',
-    pairs: 'Pairs:',
+    pairs: 'Pairs:', unfinished: 'Bison wins · Lap unfinished',
   },
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',

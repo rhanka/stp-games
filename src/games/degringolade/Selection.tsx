@@ -297,10 +297,11 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (sprint || step === 'race' || step === 'summary') {
       setError(false);
       const ticket = ++attempt.current;
-      const chosen = sprint ? { ...options, ...SPRINT } : { ...draft, circuit, mode: 'classic' };
+      const classic = { ...draft, circuit, mode: 'classic' };
+      const chosen = sprint ? { ...classic, ...SPRINT } : classic;
       const ready = await prepare(chosen).catch(() => false);
       if (!alive.current || attempt.current !== ticket) return;
-      if (!ready || !(sprint ? startSprint({ classic: options, entry }, () => onStart(chosen)) : onStart(chosen))) {
+      if (!ready || !(sprint ? startSprint({ classic, entry: step }, () => onStart(chosen)) : onStart(chosen))) {
         release();
         setError(true);
       }
@@ -374,7 +375,10 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={() => confirm()} disabled={holding}>
         {holding && (race || summary) ? words.loading : race || summary ? texts.sprint.modes.classic : words.choose}
       </button>
-      {step !== 'driver' && <button type="button" class="g-chip" onClick={() => confirm(true)} disabled={holding}>{texts.sprint.modes.sprint}</button>}
+      {(race || summary) && <button type="button" class="g-chip kart-sprint-choice" onClick={() => confirm(true)} disabled={holding}>
+        <strong>{texts.sprint.modes.sprint}</strong>
+        <span>{texts.sprint.duel}</span>
+      </button>}
     </footer>
   </main>;
 }

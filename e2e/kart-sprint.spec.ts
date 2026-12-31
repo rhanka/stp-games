@@ -15,11 +15,11 @@ const previous = {
 
 for (const language of ['fr', 'en'] as const) {
   const words = language === 'fr'
-    ? { locale: 'fr-CA', sprint: 'Paire express', classic: 'Classique', again: 'Revanche', back: 'Retour', beach: 'La plage', pairs: 'Paires' }
-    : { locale: 'en-CA', sprint: 'Spin Sprint', classic: 'Classic', again: 'Rematch', back: 'Back', beach: 'The beach', pairs: 'Pairs' };
+    ? { locale: 'fr-CA', sprint: 'Paire express Paris · 1 tour · contre Bison', classic: 'Classique', again: 'Revanche', back: 'Retour', beach: 'La plage', pairs: 'Paires' }
+    : { locale: 'en-CA', sprint: 'Spin Sprint Paris · 1 lap · vs Bison', classic: 'Classic', again: 'Rematch', back: 'Back', beach: 'The beach', pairs: 'Pairs' };
 
   test.describe(`Paris sock duel (${language})`, () => {
-    test.use({ locale: words.locale, viewport: { width: 360, height: 640 }, hasTouch: true, reducedMotion: 'reduce' });
+    test.use({ locale: words.locale, viewport: { width: 320, height: 640 }, hasTouch: true, reducedMotion: 'reduce' });
 
     test('starts in one touch, finishes offline, rematches by keyboard and returns to Classic', async ({ page, context }) => {
       test.setTimeout(TEST_LIMIT * 2);
@@ -40,6 +40,8 @@ for (const language of ['fr', 'en'] as const) {
       await expect(summary.getByText(words.beach, { exact: true })).toBeVisible();
       const box = (await target.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
 
       await playByFrames({ page, start: async () => {
         await target.tap();

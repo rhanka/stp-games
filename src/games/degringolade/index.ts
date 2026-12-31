@@ -181,13 +181,15 @@ function create(ctx: GameContext): GameInstance {
   const startHint = sprint ? texts.sprint.hint : texts.hints.start;
   const hint = signal(worded(startHint));
   const outcome = signal<Outcome | null>(null);
+  const pairs = () => `${texts.sprint.pairs} ${socks!.unique >> 1}/3`;
   followKart(eye, track, mine, [], seat, 0);
 
   function conclude(): void {
     const rank = texts.rank(mine.rank + 1);
     const time = texts.seconds(mine.finish ?? 0);
-    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished',
-      message: socks ? `${rank} · ${time} · ${texts.sprint.pairs} ${socks.unique >> 1}/3` : texts.outcome(rank, time, mine.passed) };
+    const timed = mine.finish !== null;
+    outcome.value = { result: timed && mine.rank === 0 ? 'won' : 'finished',
+      message: socks ? `${timed ? `${rank} · ${time}` : texts.sprint.unfinished} · ${pairs()}` : texts.outcome(rank, time, mine.passed) };
   }
 
   function advise(): Words {
@@ -199,6 +201,7 @@ function create(ctx: GameContext): GameInstance {
     if (mine.slide !== 0 && stageOf(mine.charge) > 0 && !learnt.boost) return hints.release;
     if (mine.gadget && !learnt.used) return hints.gadget;
     if (isReady(mine) && !learnt.power) return hints.power;
+    if (socks && socks.unique < 2) return startHint;
     if (!learnt.slide) return race.time < 4 ? hints.steer : hints.slide;
     return '';
   }
@@ -332,7 +335,10 @@ function create(ctx: GameContext): GameInstance {
         warning = [name, mine.gadget === 'parapluie' && threat !== 'mousse' ? texts.openUmbrella : counter];
       } else warning = null;
       written.value = warning !== null;
-      if (race.time >= 0) status.value = warning ? warning.join(' ') : mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
+      if (race.time >= 0) status.value = warning ? warning.join(' ') : mine.lost > LOST.said ? texts.turn : socks ? pairs() : texts.state(lap, race.laps);
+      // After Bison finishes, give the player another minute to cross for a time.
+      const rivalFinish = sprint ? race.karts[0].finish : null;
+      if (mine.finish === null && rivalFinish !== null && race.time > rivalFinish + 60) return conclude();
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         if (sprint) return conclude();
         if (lesson === undefined) {
