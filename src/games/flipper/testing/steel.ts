@@ -54,6 +54,7 @@ export const UNDER = {
   'tour-du-monde': { lining: '6b1e2c', sea: '1d6673', land: 'e3b45c', page: 'f3e6c8' },
   'vingt-mille-lieues': { lagoon: '2a9296', slope: '14697f', deep: '0a2a50' },
   'ile-au-tresor': { land: 'e6c98f', wash: '86b0a3', sea: '74aaa4' },
+  'mille-et-une-nuits': { indigo: '123a5c', turquoise: '1f7f86', lapis: '1b5073', gold: 'e0b04a', pearl: 'e9dcc3', walnut: '3a2430', straw: 'c79c56' },
 } as const;
 
 /** The screens: a phone, a tall one that leaves the table clear, a wide one. */

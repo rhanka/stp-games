@@ -33,10 +33,6 @@ export interface Common {
   storyBonus(points: number): string;
   /** `name`: step where the last ball was lost. */
   ended(name: string): string;
-  /** Shown when several balls start playing together, by table id. */
-  readonly loose: Readonly<Record<string, string>>;
-  readonly final: Readonly<Record<string, string>>;
-  readonly commonFinal: string;
 }
 export interface StepText {
   readonly name: string;
@@ -72,7 +68,7 @@ export const fr: Common = {
     table: 'Histoire',
     doigts: 'Flippers', cotes: 'Un flipper par côté', ensemble: 'Les deux flippers ensemble', vue: 'Vue',
   },
-  tables: { 'ile-au-tresor': 'L’Île au trésor', 'vingt-mille-lieues': 'Vingt mille lieues sous les mers', 'tour-du-monde': 'Le Tour du monde en 80 jours', odyssee: 'L’Odyssée', 'neuf-mondes': 'Les Neuf Mondes' },
+  tables: { 'ile-au-tresor': 'L’Île au trésor', 'vingt-mille-lieues': 'Vingt mille lieues sous les mers', 'tour-du-monde': 'Le Tour du monde en 80 jours', odyssee: 'L’Odyssée', 'neuf-mondes': 'Les Neuf Mondes', 'mille-et-une-nuits': 'Les Mille et Une Nuits' },
   tutorial: [
     { text: 'Tire vers le bas, puis lâche.', keys: 'Garde la flèche du bas appuyée, puis lâche.' },
     { text: 'Touche à gauche : le flipper gauche se lève.', keys: 'Flèche gauche : le flipper gauche se lève.' },
@@ -90,21 +86,6 @@ export const fr: Common = {
   },
   storyBonus: (points) => `Histoire terminée ! +${formatNumber(points)}`,
   ended: (name) => `La dernière balle est partie, à l’étape « ${name} ».`,
-  loose: {
-    'ile-au-tresor': 'À l’abordage, toutes les balles !',
-    'vingt-mille-lieues': 'Les balles plongent ensemble !',
-    'tour-du-monde': 'Tous les voyageurs en route !',
-    odyssee: 'Tout l’équipage aux rames !',
-    'neuf-mondes': 'Les balles courent sur le pont !',
-  },
-  final: {
-    'ile-au-tresor': 'Le partage du trésor',
-    'vingt-mille-lieues': 'Retour à l’air libre',
-    'tour-du-monde': 'Le jour gagné',
-    odyssee: 'Le festin d’Ithaque',
-    'neuf-mondes': 'La fête des neuf mondes',
-  },
-  commonFinal: 'Le grand final',
 };
 export const en: Common = {
   title: 'Storybook Pinball',
@@ -131,7 +112,7 @@ export const en: Common = {
     table: 'Story',
     doigts: 'Flippers', cotes: 'One flipper on each side', ensemble: 'Both flippers together', vue: 'View',
   },
-  tables: { 'ile-au-tresor': 'Treasure Island', 'vingt-mille-lieues': 'Twenty Thousand Leagues Under the Seas', 'tour-du-monde': 'Around the World in Eighty Days', odyssee: 'The Odyssey', 'neuf-mondes': 'The Nine Worlds' },
+  tables: { 'ile-au-tresor': 'Treasure Island', 'vingt-mille-lieues': 'Twenty Thousand Leagues Under the Seas', 'tour-du-monde': 'Around the World in Eighty Days', odyssee: 'The Odyssey', 'neuf-mondes': 'The Nine Worlds', 'mille-et-une-nuits': 'The Thousand and One Nights' },
   tutorial: [
     { text: 'Pull down, then let go.', keys: 'Hold the down arrow, then let go.' },
     { text: 'Touch the left side: the left flipper rises.', keys: 'Left arrow: the left flipper rises.' },
@@ -149,21 +130,6 @@ export const en: Common = {
   },
   storyBonus: (points) => `Story complete! +${formatNumber(points)}`,
   ended: (name) => `The last ball has gone, at the step “${name}”.`,
-  loose: {
-    'ile-au-tresor': 'All aboard, every ball!',
-    'vingt-mille-lieues': 'The balls dive together!',
-    'tour-du-monde': 'All the travellers set off!',
-    odyssee: 'The whole crew at the oars!',
-    'neuf-mondes': 'The balls run on the bridge!',
-  },
-  final: {
-    'ile-au-tresor': 'Sharing the treasure',
-    'vingt-mille-lieues': 'Back to the open air',
-    'tour-du-monde': 'The day gained',
-    odyssee: 'The feast of Ithaca',
-    'neuf-mondes': 'Feast of the nine worlds',
-  },
-  commonFinal: 'The grand finale',
 };
 
 export const texts = spoken({ fr, en });

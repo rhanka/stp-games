@@ -9,7 +9,7 @@ import { ENDED, left, TIME } from './motion';
 import { AXIS, BALL, type Ball, type Part, PIVOT } from './physics';
 import { VIEW } from './place';
 import { FILM, type Round } from './rules';
-import { texts as SHOW_TEXTS } from './show.texts';
+import { texts as SHOW_TEXTS } from './stories/show';
 
 /** Projects a place of the table into logical view coordinates. False when not yet framed or behind the eye. */
 export type PointAt = (x: number, y: number, z: number, out: [number, number]) => boolean;

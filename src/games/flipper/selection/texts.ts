@@ -24,6 +24,7 @@ export const fr: ChooserTexts = {
     'tour-du-monde': 'Fais le tour du monde en 80 jours.',
     odyssee: 'Traverse les mers avec Ulysse.',
     'neuf-mondes': 'Explore les mondes de l’arbre géant.',
+    'mille-et-une-nuits': 'Ouvre la caverne et pilote le tapis volant.',
   },
 };
 
@@ -37,6 +38,7 @@ export const en: ChooserTexts = {
     'tour-du-monde': 'Travel the world in 80 days.',
     odyssee: 'Cross the seas with Odysseus.',
     'neuf-mondes': 'Explore the worlds of the giant tree.',
+    'mille-et-une-nuits': 'Open the cave and steer the flying carpet.',
   },
 };
 

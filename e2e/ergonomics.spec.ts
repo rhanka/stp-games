@@ -86,7 +86,7 @@ test('flipper table chooser keeps its controls in reach on three screens', async
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
       return { left, top, right, bottom, width, height };
     }));
-    expect(buttons).toHaveLength(9);
+    expect(buttons).toHaveLength(10);
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
@@ -97,11 +97,36 @@ test('flipper table chooser keeps its controls in reach on three screens', async
     }
   }
 
+  // Where the dots do not all fit, their row slides between the arrows and keeps the current one in its middle: when the screen narrows, then when the table changes.
+  const current = page.locator('.flipper-dots [aria-current]');
+  const aside = () => current.evaluate(dot => {
+    const middle = (element: Element) => { const { left, width } = element.getBoundingClientRect(); return left + width / 2; };
+    return Math.abs(middle(dot) - middle(dot.parentElement!));
+  });
+  const fourth = page.locator('.flipper-dots button').nth(3);
+  await fourth.click();
+  await expect(fourth).toHaveAttribute('aria-current', 'true');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(aside).toBeLessThan(8);
+  await track.press('Home');
+  await expect(fourth).not.toHaveAttribute('aria-current');
+  for (let i = 0; i < 3; i++) await track.press('ArrowRight');
+  await expect(fourth).toHaveAttribute('aria-current', 'true');
+  await expect.poll(aside).toBeLessThan(8);
+  for (const at of ['Home', 'End']) {
+    await track.press(at);
+    const dot = page.locator('.flipper-dots button').nth(at === 'Home' ? 0 : -1);
+    await expect(dot).toHaveAttribute('aria-current', 'true');
+    await expect(dot).toBeInViewport({ ratio: 0.99 });
+    for (const arrow of ['Précédente', 'Suivante']) await expect(page.getByRole('button', { name: arrow, exact: true })).toBeInViewport({ ratio: 0.99 });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   const next = page.getByRole('button', { name: 'Suivante' });
   await track.press('End');
   await track.press('ArrowLeft');
   await next.press('Enter');
-  await expect(title).toHaveText('Les Neuf Mondes');
+  await expect(title).toHaveText('Les Mille et Une Nuits');
   await expect(next).toBeDisabled();
   await expect(next).toBeFocused();
   const back = page.getByRole('button', { name: 'Retour', exact: true });
@@ -115,8 +140,8 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await expect(play).toBeFocused();
   await play.press('Enter');
   await track.press('End');
-  await expect(title).toHaveText('Les Neuf Mondes');
-  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 5', exact: true }).tap();
+  await expect(title).toHaveText('Les Mille et Une Nuits');
+  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 6', exact: true }).tap();
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
   await page.locator('[data-round-confirm="table"]').tap();
   await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
@@ -145,7 +170,7 @@ test('flipper 3D chooser draws a table, rests and recovers after context loss', 
   await expect.poll(shown).toBeGreaterThan(0.08);
   const title = page.locator('.flipper-selection-foot h2');
   const choose = async (name: string, position: number) => {
-    await page.getByRole('button', { name: `${name}, ${position} sur 5`, exact: true }).tap();
+    await page.getByRole('button', { name: `${name}, ${position} sur 6`, exact: true }).tap();
     await expect(title).toHaveText(name);
   };
   const rests = () => expect.poll(async () => {
