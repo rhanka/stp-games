@@ -680,10 +680,12 @@ export function treasureIsland(world: World): Scenery {
     open: ['wire'],
     parts: ['helm', 'plank', 'crossing', 'wire', 'stake1', 'stake2', 'stake3', 'stake4', 'cave', 'barrel1', 'barrel2', 'barrel3', 'pit', 'chest', 'goat'],
     floor: chart,
-    still(w) {
-      sky(w);
-      sea(w);
-      beach(w);
+    still(w, room = true) {
+      if (room) {
+        sky(w);
+        sea(w);
+        beach(w);
+      }
       pier(w, 120, 178);
       pier(w, 32, 58);
       rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25]], STONE, 0.55, 0.8, 8);

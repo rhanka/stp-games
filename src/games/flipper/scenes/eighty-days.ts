@@ -573,8 +573,8 @@ export function eightyDays(world: World): Scenery {
       // Labels of the hotels and of the lines, stuck on the leather, and the straps with their buckles.
       for (let i = 0; i < 8; i++) w.at(i % 2 ? -4.62 : 3.82, 0.45, 13.75 + 0.43 * (i - (i % 2)), () => label(w, i), 0.5 * Math.sin(i * 2));
     },
-    still(w) {
-      quay(w);
+    still(w, room = true) {
+      if (room) quay(w);
       for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
       for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
       // The trunk: straps over its edge, corners of brass.
@@ -667,7 +667,7 @@ export function eightyDays(world: World): Scenery {
     draw(r, view) {
       const { time } = view;
       const [round, plain, night, home, lit] = [way(view), r.level === 'plain', nightOf(view), homeOf(view), litOf(view)];
-      if (!plain) for (let i = 0; i < 5; i++) stand(r, show.cloud, ((i * 9.7 + time * 0.12) % 44) - 22, 3.6 + ((i * 2) % 3) * 1.5, -11 - i * 0.1, 0, 0, 0, 1 + 0.25 * (i % 3), 0.6 * (1 - night));
+      if (!plain && !view.arcade) for (let i = 0; i < 5; i++) stand(r, show.cloud, ((i * 9.7 + time * 0.12) % 44) - 22, 3.6 + ((i * 2) % 3) * 1.5, -11 - i * 0.1, 0, 0, 0, 1 + 0.25 * (i % 3), 0.6 * (1 - night));
       if (round % 1 || (r.keeps && time - turned < SETTLES)) globe(r, round, lit);
 
       // Waves of a theatre, in three rows that go to and fro. The steamer passes between them.

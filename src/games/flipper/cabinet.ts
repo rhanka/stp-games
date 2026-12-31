@@ -119,9 +119,9 @@ export function createMachine(world: World, flippers: readonly Flipper[], scene:
   });
 
   return {
-    still(w: Pen) {
+    still(w: Pen, room?: boolean) {
       cabinet(w, world, scene);
-      scene.still(w);
+      scene.still(w, room);
     },
     /** `pull`: 0 to 1 while the launcher is pulled. `lead`: seconds since the last update. */
     draw(r: Renderer3D, view: TableView, pull: number, lead = 0) {

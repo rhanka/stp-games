@@ -21,6 +21,8 @@ export interface TableView {
   told: number;
   /** In a dark theme it is evening on the table: each scene lights its own lamps. Set by the view in 3D. */
   dark?: boolean;
+  /** The shared arcade room supplies the scenery beyond the cabinet in the chooser. */
+  arcade?: true;
   /** Whether the part is there; seconds since it was hit; how much of it stands, from 0 to 1; turns of a spinner. */
   on(id: string): boolean;
   age(id: string): number;
@@ -69,8 +71,8 @@ export interface Scenery {
   paddle?(w: Pen): void;
   /** What stands on both shoulders, in the place of the lanterns. */
   shoulders?(w: Pen): void;
-  /** What never moves, on the table and around it. It draws the walls and the arcs of the table, and the parts named in `parts`. */
-  still(w: Pen): void;
+  /** The fixed playfield and the scenery that surrounds it. With room false, keep just the pieces for the arcade cabinet. */
+  still(w: Pen, room?: boolean): void;
   /** The scenery outside the frame, on both sides. Not at `plain`, and at `low` only on a renderer that draws it once for all the frames. */
   around?(w: Pen): void;
   /**

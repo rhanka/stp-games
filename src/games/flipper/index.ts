@@ -290,7 +290,7 @@ function create(ctx: GameContext): GameInstance {
   };
 }
 
-const storyOption = { id: 'table', label: TEXTS.options.table, default: READY[0].value, choices: [...READY] };
+const storyOption = { id: 'table', remember: true as const, label: TEXTS.options.table, default: READY[0].value, choices: [...READY] };
 
 const module: GameModule = {
   meta: {
@@ -331,6 +331,7 @@ const module: GameModule = {
     ],
   },
   create,
+  ...(READY.length > 1 && { selection: { options: [storyOption.id] } }),
   scene: SteelRenderer,
   cover: {
     seed: 3,

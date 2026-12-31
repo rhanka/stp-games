@@ -603,8 +603,8 @@ export function twentyThousandLeagues(world: World): Scenery {
         fan(w, x, 0.42, 15.9, 0.42, CORALS[m < 0 ? 3 : 0], m * 0.3);
       }
     },
-    still(w) {
-      if (w.cut < 2) bed(w);
+    still(w, room = true) {
+      if (room && w.cut < 2) bed(w);
       // The frame of a ship: iron ribs with their rivets.
       const rib = (x: number, z: number, turn: number) => w.at(x, 0, z, () => {
         w.use('brass', COPPER, x + z);
