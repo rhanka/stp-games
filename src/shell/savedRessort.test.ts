@@ -3,10 +3,9 @@ import { speak } from '../core/i18n';
 import { mergeRessortProgress, ressortR2 } from '../core/ressortProgress';
 import { slotMarker, slotSelection } from '../core/storage';
 import '../games/grand-ressort';
-import { readBest } from '../games/grand-ressort/kept';
 import { createStorage } from './learning/testStorage';
 import { createSaved, LEVELS_KEY, STORAGE_KEY } from './saved';
-import { createSaved as createOldSaved } from './testing/v0.2.173Saved';
+import { createSaved as createOldSaved, readRessortBest as readOldBest } from './testing/v0.2.173Saved';
 
 const id = 'grand-ressort';
 const v1 = (best: Record<string, readonly [number, number]>) => JSON.stringify({ version: 1, best });
@@ -169,8 +168,8 @@ it('round-trips records and checkpoints through v0.2.173, two tabs, and an erase
   expect(old.of(id).round).toBeUndefined();
   expect(b.of(id).round).toEqual(adventure);
 
-  // readBest is unchanged from v0.2.173. Its win logic updates time and gears independently.
-  const best = readBest(old.of(id).progress);
+  // The v0.2.173 win updates time and gears independently.
+  const best = readOldBest(old.of(id).progress);
   expect(best).toEqual({ 'etabli/normal': [1500, 18] });
   const [time, gears] = best['etabli/normal'];
   best['etabli/normal'] = [Math.min(time, 1400), Math.max(gears, 8)];
@@ -180,7 +179,7 @@ it('round-trips records and checkpoints through v0.2.173, two tabs, and an erase
   b.keepProgress(id, ressortR2(v1({ 'boite/vif': [4321, 90] }))!);
   a.refresh();
   const expected = { 'etabli/normal': [1400, 18], 'boite/vif': [4321, 90] };
-  expect(readBest(createOldSaved(() => storage).of(id).progress)).toEqual(expected);
+  expect(readOldBest(createOldSaved(() => storage).of(id).progress)).toEqual(expected);
   expect(a.of(id).progress).toBe(mergeRessortProgress(pilotBest, v1({ 'etabli/normal': [1400, 18], 'boite/vif': [4321, 90] })));
   expect(levelGame(storage).round).toBeUndefined();
   a.erase(id);
@@ -197,7 +196,7 @@ it('round-trips records and checkpoints through v0.2.173, two tabs, and an erase
   expect([...entries]).toEqual(afterErase);
   b.keepProgress(id, pilotBest);
   expect(b.of(id).progress).toBe(mergeRessortProgress(pilotBest, v1(freshWin)));
-  expect(readBest(createOldSaved(() => storage).of(id).progress)).toEqual(freshWin);
+  expect(readOldBest(createOldSaved(() => storage).of(id).progress)).toEqual(freshWin);
 });
 
 it('rechecks saved if an old tab wins between the two writes', () => {

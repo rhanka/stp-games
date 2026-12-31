@@ -10,7 +10,7 @@ import { box } from './box';
 import { clamp } from './chunks';
 import { drawFlat, drawThumbs, drawWound, type Window } from './flat';
 import { keptOf, piecesOf, readBest, readRound, type Round, writeBest, writeRound } from './kept';
-import { BAR } from './levels';
+import { BAR, LEVELS } from './levels';
 import { LAST, LATER, levelsNow, ROAD } from './part';
 import { createScene3D, type Scene3D } from './view3d';
 import { createSounds } from './sounds';
@@ -290,7 +290,12 @@ const kept = (progress: string): string => {
   const best = Object.entries(readBest(progress));
   const lines = ROAD.flatMap((id) => {
     const own = best.filter(([key]) => key.startsWith(`${id}/`)).map(([, one]) => one);
-    return own.length ? [texts.kept(nameOf(id), texts.time(Math.round(Math.min(...own.map(([time]) => time)) / 60)), Math.max(...own.map(([, gears]) => gears)))] : [];
+    if (!own.length) return [];
+    const level = LEVELS.find(level => level.id === id);
+    const gearLimit = level ? piecesOf(readLevel(level)) : LAST.gears;
+    const gears = Math.min(gearLimit, Math.max(...own.map(([, gears]) => gears)));
+    const time = Math.round(Math.min(...own.map(([steps]) => steps)) / 60);
+    return [texts.kept(nameOf(id), texts.time(time), gears)];
   });
   return lines.length ? texts.records(lines.join(', ')) : '';
 };

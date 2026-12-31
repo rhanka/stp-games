@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { ressortR2 } from '../../core/ressortProgress';
 import { advance, createTestContext } from '../../core/testing';
 import { type LevelData, placeHero, readLevel } from '../../platform';
 import { explore, type Run } from '../../platform/robot';
@@ -120,6 +121,14 @@ it('says the records on the page of the game', () => {
   expect(module.kept!('')).toBe('');
   expect(module.kept!('{')).toBe('');
   expect(module.kept!(writeBest({ 'etabli/normal': [1500, 12], 'etabli/vif': [1200, 9] }))).toBe('Tes records : L’établi en 20 s et 12 engrenages.');
+});
+
+it('caps a stored gear count only in the displayed record', () => {
+  const raw = writeBest({ 'etabli/normal': [1200, 255] });
+  for (const progress of [raw, ressortR2(raw)!]) {
+    expect(readBest(progress)).toEqual({ 'etabli/normal': [1200, 255] });
+    expect(module.kept!(progress)).toBe('Tes records : L’établi en 20 s et 30 engrenages.');
+  }
 });
 
 it('keeps the best time and the most gears of each level at each pace, and forgets what cannot be read', () => {

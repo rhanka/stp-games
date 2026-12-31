@@ -52,7 +52,7 @@ function read(raw: string): DataView | undefined {
 
 const binary = (data: DataView) => prefix + btoa(String.fromCharCode(...new Uint8Array(data.buffer)));
 
-function legacy(data: DataView): string | undefined {
+function classicBest(data: DataView) {
   const best: Record<string, [number, number]> = {};
   classic.forEach((id, index) => {
     paces.forEach((pace, p) => {
@@ -60,6 +60,16 @@ function legacy(data: DataView): string | undefined {
       if (entry) best[id + '/' + pace] = [entry & timeMask, entry >>> 24];
     });
   });
+  return best;
+}
+
+export function readRessortBest(raw?: string) {
+  const data = raw && read(raw);
+  return data ? classicBest(data) : {};
+}
+
+function legacy(data: DataView): string | undefined {
+  const best = classicBest(data);
   return Object.keys(best).length ? JSON.stringify({ version: 1, best }) : undefined;
 }
 
