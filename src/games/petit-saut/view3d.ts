@@ -509,6 +509,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const seed = scatter(index * 2 + side, step + 40);
     return seed % 3 === 0 ? models.sides[seed % models.sides.length] : null;
   };
+  /** Every tenth row, up to the finish of a level. */
+  const hasSign = (index: number) => index > 0 && index % 10 === 0 && (world.goal === null || index <= world.goal);
   /** The sides are not lanes: a hop never goes there. */
   const edgeOf = (index: number, side: number) => (rowAt(world, index).kind === 'meadow' || (side < 0 && hasSign(index)) ? COLUMNS / 2 + 1 : BANK);
 
@@ -1233,6 +1235,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
           drawGate(r3, gateOf(chapters[at], first.kind === 'meadow' ? undefined : first.trap?.kind));
         }
       }
+      if (world.goal !== null && world.goal >= firstRow() && world.goal <= lastRow()) drawGate(r3, world.goal);
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);
         // What moves stops being drawn once it is all inside the land.
@@ -1291,6 +1294,3 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
 /** Three quarters towards the camera. */
 const END_TURN: Record<Direction, number> = { up: -0.9, down: -0.9, left: Math.PI + 0.9, right: -0.9 };
-
-/** Every tenth row, on both kinds of ground. */
-const hasSign = (index: number) => index > 0 && index % 10 === 0;

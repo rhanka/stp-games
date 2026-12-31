@@ -525,7 +525,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
     const x = screenX(place.x);
     const base = frontY(place.row) - ROW_DEPTH / 2;
     const feet = base - (place.ground + place.lift) * RISE;
-    if (moment.end >= 0) {
+    if (moment.end >= 0 && !moment.won) {
       const t = moment.end;
       if (moment.water) {
         const ring = withAlpha(tones.specks.drop, 1);
@@ -541,7 +541,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
       return;
     }
     shadow(x, base - place.under * RISE, Math.max(16, 28 - place.lift * 10), 13);
-    drawSprite(r, portraits(tones, r.theme, hero(), facing, 'plain', hat()), x, feet);
+    drawSprite(r, portraits(tones, r.theme, hero(), moment.won ? 'down' : facing, 'plain', hat()), x, feet);
   };
 
   const toss: Toss = { way: 0, lift: 0, turn: 0, size: 1 };
@@ -660,7 +660,7 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
           for (let i = 0; i < COLUMNS * 2; i++) r.rect((i * CELL) / 2, y - ROW_DEPTH - 2, CELL / 2, 5, i % 2 === 0 ? tones.specks.star : tones.bank);
           drawRecord(r, texts, record, y - ROW_DEPTH);
         }
-        if (index === gate) drawGate(y - ROW_DEPTH);
+        if (index === gate || index === world.goal) drawGate(y - ROW_DEPTH);
         if (index === heroRow && !world.flight && !world.giant) drawHero();
       }
       if (world.giant) {
@@ -671,7 +671,8 @@ export function createFlatView(world: World, { data, hero, hat, trail, stage, te
         // Over all the rows.
         drawFlight();
       }
-      for (let index = far - (far % 10); index >= Math.max(10, near); index -= 10) {
+      const top = world.goal !== null ? Math.min(far, world.goal) : far;
+      for (let index = top - (top % 10); index >= Math.max(10, near); index -= 10) {
         drawLabel(r, String(index), 4 + labelWidth(r, String(index)) / 2, frontY(index) - elevation(rowAt(world, index)) - 31);
       }
       if (stage.veil > 0) {
