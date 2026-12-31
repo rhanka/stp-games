@@ -231,8 +231,14 @@ function createClassic(ctx: GameContext): GameInstance {
 /** A lesson has no goal, and no end. */
 const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', news: null, step() {}, score: () => 0, end: () => null };
 
+/** Switched on in the final step once all three teen runs are ready. */
+const TEEN_MOUNTAIN = false;
 const { alpine } = texts;
-const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe', choices: [{ value: 'combe', label: alpine.mountain }] };
+const teenChoices = [
+  { value: 'combe', label: alpine.mountain },
+  { value: 'park', label: alpine.park },
+];
+const alpineMode = { id: 'mode', label: texts.options.mode, default: 'combe', choices: teenChoices };
 const alpineMeta: Partial<GameMeta> = {
   summary: alpine.summary, rules: alpine.rules, tutorial: undefined,
   fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
@@ -252,14 +258,14 @@ const module: GameModule = {
     options: [{ ...meta.options![0], choices: [...meta.options![0].choices, ...alpineMode.choices] }, ...meta.options!.slice(1)],
   },
   forAge(_age, loaded) {
-    // The alpine descent is being built beside this game, for teenagers: no age gets it yet.
-    const classic = true as boolean;
+    // The teen mountain stays switched off by TEEN_MOUNTAIN until all three runs are finished.
+    const classic = !TEEN_MOUNTAIN;
     let pages = variants.get(loaded);
     if (!pages) variants.set(loaded, pages = []);
     return pages[Number(classic)] ??= { ...loaded, meta: { ...loaded.meta, ...(classic ? meta : alpineMeta) } };
   },
   create(ctx) {
-    if (ctx.options.mode === 'combe') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
+    if (ctx.options.mode === 'combe' || ctx.options.mode === 'park') return (ctx.part as (context: GameContext) => GameInstance)(ctx);
     return createClassic(ctx);
   },
   scene: FluidRenderer,

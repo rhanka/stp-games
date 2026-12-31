@@ -6,6 +6,7 @@ import type { HeroId } from './rules';
 export const fr = {
   alpine: {
     mountain: 'La grande combe',
+    park: 'Le snowpark',
     gear: 'Équipement',
     skis: 'Skis',
     board: 'Snowboard',
@@ -55,6 +56,7 @@ export type Texts = typeof fr;
 export const en: Texts = {
   alpine: {
     mountain: 'The alpine bowl',
+    park: 'The snowpark',
     gear: 'Equipment',
     skis: 'Skis',
     board: 'Snowboard',

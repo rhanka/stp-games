@@ -1,11 +1,13 @@
 import { orbit, perspective } from '../../../gl3d/matrix';
 import type { EyeView, Renderer3D, SceneLook } from '../../../gl3d/types';
 import { clamp, near } from '../maths';
+import { Sculptor } from '../sculptor';
 import { SKIES } from '../sky';
 import { COMBE_COURSE } from './course';
 import { createEffects } from './effects';
 import { createLand, type StripDecorator } from './land';
 import { createPanorama } from './panorama';
+import { drawModel } from './render';
 import { createSacha } from './sacha';
 import type { RiderPose } from './rider';
 import { SACHA, type RiderSpec } from './riders';
@@ -37,6 +39,27 @@ const nightLook: SceneLook = {
   },
 };
 
+function buildNightPeaks() {
+  const o = new Sculptor(256);
+  const count = 18;
+  const r = 420;
+  for (let i = 0; i < count; i++) {
+    const a0 = (-85 + (170 * i) / count) * DEG;
+    const a1 = (-85 + (170 * (i + 1)) / count) * DEG;
+    const am = (a0 + a1) * 0.5;
+    const peakH = 85 + 72 * ((Math.sin(i * 2.3 + 0.7) * 0.5 + 0.5) ** 0.8);
+    const [x0, z0] = [Math.sin(a0) * r, -Math.cos(a0) * r];
+    const [x1, z1] = [Math.sin(a1) * r, -Math.cos(a1) * r];
+    const [xm, zm] = [Math.sin(am) * (r * 0.96), -Math.cos(am) * (r * 0.96)];
+    o.paint(i % 2 ? 0x16294a : 0x1f355c);
+    const v0 = o.vertex(x0, -60, z0, 0.2, 0.4, 0.9);
+    const v1 = o.vertex(x1, -60, z1, -0.2, 0.4, 0.9);
+    const vt = o.vertex(xm, peakH, zm, 0, 0.6, 0.8);
+    o.triangle(v0, v1, vt);
+  }
+  return o.model();
+}
+
 export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate?: StripDecorator, rider: RiderSpec = SACHA) {
   const sacha = createSacha(craft, course, rider);
   const panorama = createPanorama();
@@ -47,6 +70,7 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
   const land = createLand(course, decorate);
   const effects = createEffects(course);
   const tracks = createTracks(course);
+  const nightPeaks = course.night ? buildNightPeaks() : null;
   const look = course.night ? nightLook : dayLook;
   const startX = course.centre(0);
   let x = startX, rise = 0, yaw = 0, roll = 0, sideView = 0;
@@ -105,7 +129,14 @@ export function createView(craft: Craft, course: Course = COMBE_COURSE, decorate
       land.prepare(r.s, r3.level === 'low' || r3.level === 'plain');
       r3.begin(camera, look);
       land.draw(r3, r.s);
-      if (!course.night) panorama.draw(r3, eyeX, y, eyeS);
+      if (nightPeaks) {
+        r3.push();
+        r3.translate(eyeX * 0.85, y - 10, -eyeS);
+        drawModel(r3, 'descent-night-peaks', nightPeaks);
+        r3.pop();
+      } else {
+        panorama.draw(r3, eyeX, y, eyeS);
+      }
 
       const dx = .55 * Math.sin(r.heading);
       const ds = .55 * Math.cos(r.heading);
