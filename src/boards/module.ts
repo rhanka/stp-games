@@ -17,6 +17,7 @@ export const createBoardGame = <P extends Position>(game: BoardGame<P>): GameMod
     hands: 'one',
     view: VIEW,
     wide: { height: WIDE_HEIGHT },
+    ...(game.upright && { upright: game.upright }),
     ...(game.ground && { around: true }),
     categories: ['plateaux'],
     energy: 'calm',

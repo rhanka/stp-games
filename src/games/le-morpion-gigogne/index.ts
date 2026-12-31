@@ -25,6 +25,7 @@ export const board: BoardGame<Nested> = {
   id: 'le-morpion-gigogne',
   texts,
   size: SIZE,
+  upright: { width: 360, height: 504 },
   start: () => new Nested(),
   levels: {
     facile: { depth: 1, nodes: 1000, spread: 80, slip: 0.55 },

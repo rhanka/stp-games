@@ -9,7 +9,7 @@ import { DISC } from './pieces';
 import { type Strength, Thinker } from './search';
 import { texts } from './texts';
 import type { BoardGame, End, LevelName, Position, Rival, Side, SideTexts, Step } from './types';
-import { type ButtonName, type Place, type Scene, buttonAt, centreOf, drawAround, drawFlat, outlineOf, placeOf } from './view';
+import { type ButtonName, type Place, type Scene, buttonAt, centreOf, drawAround, drawFlat, layoutOf, outlineOf, placeOf } from './view';
 import { createView3D } from './view3d';
 
 /** The computer never answers at once, so that the player sees the turn change. */
@@ -675,14 +675,33 @@ export class BoardRound implements GameInstance {
   }
 
   target3d(target: Rect): Rect | null {
-    return this.in3D && target.y < this.shaped.buttons[0].y ? this.solid.seen(target) : target;
+    // A tutorial target is a square of the old box (`areaOf`): carry it to the layout now shown, then see it in 3D.
+    const { size } = this.game;
+    const old = layoutOf(size);
+    const { layout } = this.shaped;
+    const centreX = target.x + target.width / 2;
+    const centreY = target.y + target.height / 2;
+    const onBoard =
+      centreX >= old.x - old.cell / 2 &&
+      centreX <= old.x + old.cell * (size.columns - 1) + old.cell / 2 &&
+      centreY >= old.y - old.cell / 2 &&
+      centreY <= old.y + old.cell * (size.rows - 1) + old.cell / 2;
+    if (!onBoard) return target;
+    const scale = layout.cell / old.cell;
+    const mapped = {
+      x: layout.x + (target.x - old.x) * scale,
+      y: layout.y + (target.y - old.y) * scale,
+      width: target.width * scale,
+      height: target.height * scale,
+    };
+    return this.in3D ? this.solid.seen(mapped) : mapped;
   }
 
   /** The whole of a screen held flat, or the box of a phone. What was aimed at is somewhere else now. */
   fit(shape: GameShape): void {
     this.letGo();
     this.shaped = placeOf(this.game.size, shape);
-    this.solid.fit(this.shaped);
+    this.solid.fit(this.shaped, this.outcome.value !== null);
   }
 
   field(): readonly number[] {

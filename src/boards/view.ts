@@ -31,6 +31,11 @@ export interface Place {
   readonly letter: number;
   readonly plates: readonly [Area, Area];
   readonly buttons: readonly [Button, Button];
+  /** Held upright on the usable stage (`meta.upright`): sizes are CSS pixels turned into units with `pixels`. */
+  readonly upright: boolean;
+  readonly pixels: number;
+  /** The two plates are split, one over the board and one under it, instead of side by side over it. */
+  readonly split: boolean;
 }
 
 /** The cells as large as this part of the view lets them be, with the frame around them. */
@@ -50,6 +55,9 @@ const uprightPlace = (size: BoardSize): Place => ({
   letter: 12,
   plates: [{ x: 2, y: 3, width: 168, height: 42 }, { x: 190, y: 3, width: 168, height: 42 }],
   buttons: [button('undo', 4, 411, 172), button('hint', 184, 411, 172)],
+  upright: false,
+  pixels: 1,
+  split: false,
 });
 
 /** The height of the box on a screen held flat, where the board has all of it. */
@@ -86,10 +94,112 @@ function widePlace(size: BoardSize, { width, height, over }: GameShape): Place {
     letter,
     plates: [{ x: 6, y: top - 2 * plate - 9, width: column, height: plate }, { x: 6, y: top - plate - 5, width: column, height: plate }],
     buttons: [button('undo', 6, top, column, key), button('hint', 6, foot - key, column, key)],
+    upright: false,
+    pixels: 1,
+    split: false,
   };
 }
 
-export const placeOf = (size: BoardSize, shape?: GameShape): Place => (shape?.wide ? widePlace(size, shape) : uprightPlace(size));
+/**
+ * Held upright on the usable stage: the board takes the width less 4 px a side (its frame is inside the outline), centred in what the plates and the
+ * buttons leave; the plates grow to their CSS size, and split over and under the board when the height would
+ * otherwise leave a wide band empty on each side of it. On a short stage the pads, the plates,
+ * then the buttons (48 px, then 44) give way before the board does; under the least height of `meta.upright` the
+ * shell never gives this shape, and the old box is kept exactly. Sizes in CSS pixels are turned into units with
+ * `pixels`, as in `makeLayout` of `vu-d-en-haut`.
+ */
+function stagePlace(size: BoardSize, shape: GameShape): Place {
+  const { width, height } = shape;
+  const pixels = shape.pixels ?? 1;
+  const cssH = height * pixels;
+  const pad = 4 / pixels;
+  const innerW = width - 2 * pad;
+  /** The height of the board with its frame at the full width. */
+  const needH = (innerW * size.rows) / size.columns;
+  // The least region that still holds the upright rule: the full width, or 68 % of the stage (the message band
+  // and the row of the view buttons, 58 + 52 px in `placeBoard.ts`, over the box). At 768 x 1024 the old box
+  // gave the board 73 % of the height and the first upright stage 64.6 %: the region grows to hold 69 % there.
+  const targetH = Math.min(needH - 0.02 * width, (0.68 * (cssH + 110)) / pixels);
+  let btnCss = 52;
+  let plateCss = Math.min(84, Math.max(38, cssH * 0.12));
+  let topPad = 9;
+  let bottomPad = 9;
+  let gapTop = 12;
+  let gapBelow = 12;
+  let gapBtn = 8;
+  let split = false;
+  const regionH = (): number =>
+    height - topPad - bottomPad - plateCss / pixels - gapTop - gapBelow - btnCss / pixels - (split ? plateCss / pixels + gapBtn : 0);
+  if ((regionH() - needH) / 2 > (0.06 * (cssH + 110)) / pixels) split = true;
+  if (regionH() < targetH) {
+    topPad = 5;
+    bottomPad = 5;
+    gapTop = 6;
+    gapBelow = 6;
+    gapBtn = 4;
+  }
+  if (regionH() < targetH) plateCss = Math.max(34, plateCss - (targetH - regionH()) * pixels);
+  if (regionH() < targetH && btnCss > 48) btnCss = 48;
+  if (regionH() < targetH && split) split = false;
+  if (regionH() < targetH) plateCss = Math.max(30, plateCss - (targetH - regionH()) * pixels);
+  if (regionH() < targetH) {
+    topPad = 4;
+    bottomPad = 4;
+    gapTop = 4;
+    gapBelow = 4;
+    gapBtn = 3;
+  }
+  if (regionH() < targetH) btnCss = 44;
+  const plateH = plateCss / pixels;
+  const btnH = btnCss / pixels;
+  const buttonsY = height - bottomPad - btnH;
+  const belowTop = split ? buttonsY - gapBtn - plateH : buttonsY;
+  const regionY = topPad + plateH + gapTop;
+  const region = { x: pad, y: regionY, width: innerW, height: Math.max(20, regionH()) };
+  const nameCss = Math.min(22, Math.max(12, plateCss * 0.34));
+  const countCss = Math.max(12, Math.min(nameCss, plateCss * 0.3, nameCss * 0.82 + 12 * 0.18));
+  const letter = Math.max(countCss, 12) / pixels;
+  const pillHalf = Math.max(0, letter - 0.5);
+  // The board as the eye sees it in 3D: on a tall box the eye is steep (`view3d`), so its height is 0.95 of its width, else 0.77.
+  const steep = height > 1.4 * width;
+  const outlineH = Math.min(region.height, needH * (steep ? 0.95 : 0.77));
+  const outlineBottom = regionY + region.height / 2 + outlineH / 2;
+  // Lift the fitted area when the line of help would not fit under the board, without putting the board over the plate above.
+  const lift = Math.min(
+    Math.max(0, outlineBottom + 6 + 2 * pillHalf + 2 + gapBelow - belowTop),
+    Math.max(0, region.height / 2 - outlineH / 2 + gapTop - 2),
+  );
+  // The line of help, just under the board as the eye sees it in 3D, clear of the plate or the buttons under it.
+  const helpY = Math.min(belowTop - gapBelow - pillHalf - 2, outlineBottom - lift + pillHalf + 6);
+  const plateGap = 8;
+  const halfW = (innerW - plateGap) / 2;
+  const btnGap = 8;
+  const btnW = (innerW - btnGap) / 2;
+  return {
+    width,
+    height,
+    layout: layoutIn(size, region, 120),
+    seated: { ...region, y: regionY - lift },
+    helpY,
+    letter,
+    plates: split
+      ? [
+          { x: pad, y: topPad, width: innerW, height: plateH },
+          { x: pad, y: belowTop, width: innerW, height: plateH },
+        ]
+      : [
+          { x: pad, y: topPad, width: halfW, height: plateH },
+          { x: pad + halfW + plateGap, y: topPad, width: halfW, height: plateH },
+        ],
+    buttons: [button('undo', pad, buttonsY, btnW, btnH), button('hint', pad + btnW + btnGap, buttonsY, btnW, btnH)],
+    upright: true,
+    pixels,
+    split,
+  };
+}
+
+export const placeOf = (size: BoardSize, shape?: GameShape): Place =>
+  shape?.wide ? widePlace(size, shape) : shape?.upright ? stagePlace(size, shape) : uprightPlace(size);
 /** The cells of the upright 2D view, for the target of a tutorial. */
 export const layoutOf = (size: BoardSize): Layout => uprightPlace(size).layout;
 
@@ -164,6 +274,23 @@ export function drawAround(r: Renderer, place: Place, { names, plates, lit, won,
     const { x, y, width, height } = place.plates[side];
     drawPlate(r, x, y, width, height, 11);
     if (lit === side) r.rect(x, y, width, height - 2.5, won ? WINS : PLAYS, roundOf(11, 3));
+    if (place.upright) {
+      const plateCss = height * place.pixels;
+      const nameSize = Math.min(22, Math.max(12, plateCss * 0.34)) / place.pixels;
+      const iconCss = Math.min(18, plateCss * 0.3);
+      const iconAt = (startCss: number) => ({ icon: x + (startCss + iconCss) / place.pixels, text: x + (startCss + 2 * iconCss + 8) / place.pixels });
+      let at = iconAt(8);
+      if (place.split) {
+        // A plate over the whole width: its icon and its two lines are centred in it.
+        const blockCss =
+          2 * iconCss + 8 + Math.max(r.measureText(names[side], nameSize, { weight: 'bold' }), r.measureText(plates[side], place.letter)) * place.pixels;
+        at = iconAt((width * place.pixels - blockCss) / 2);
+      }
+      look.drawFlat(r, at.icon, y + height / 2, iconCss / place.pixels, side + 1);
+      r.text(names[side], at.text, y + height * 0.38, nameSize, mark, NAME);
+      r.text(plates[side], at.text, y + height * 0.74, place.letter, mark, LINE);
+      continue;
+    }
     if (place.letter > 12) {
       // The capsule of the page has the names.
       const middle = y + height / 2 - 1;
@@ -175,7 +302,7 @@ export function drawAround(r: Renderer, place: Place, { names, plates, lit, won,
     r.text(names[side], x + 43, y + 13, 14, mark, NAME);
     r.text(plates[side], x + 43, y + 28.5, 12, mark, LINE);
   }
-  const size = Math.max(14, place.letter);
+  const size = place.upright ? 14 / place.pixels : Math.max(14, place.letter);
   for (const box of place.buttons) {
     const isPressed = button.pressed === box.name;
     const look = button[box.name] ? 'ready' : 'flat';

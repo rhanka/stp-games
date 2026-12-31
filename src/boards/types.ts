@@ -76,6 +76,8 @@ export interface BoardGame<P extends Position = Position> {
   size: BoardSize;
   /** False for a place of the grid that is not on the board. */
   isCell?(cell: number): boolean;
+  /** The usable stage of a screen held upright, when this game takes it: width in logical units, least height. The shared layout is in `view.ts`. */
+  upright?: { readonly width: number; readonly height?: number };
   /** Without a rival, the usual rules. */
   start(rival?: Rival): P;
   /** Two strengths for two sides that are not alike: that of side 0, then that of side 1. */
