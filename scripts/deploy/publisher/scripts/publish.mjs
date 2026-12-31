@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { currentRepository, defaultRepository, releaseProvenance, repositories, workflowIdentities } from './repository.mjs';
 import { isReturn, mustFollow } from '../release-check/check.mjs';
 
 import { checkManifestAgainstFiles, parseManifest, parseTarGzip } from '../release-check/archive.mjs';
@@ -22,11 +23,13 @@ const fail = (msg) => { throw new Error(msg); };
 
 export function validateSites(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail('sites.json: top level must be an object');
-  for (const k of Object.keys(data)) if (k !== 'sites') fail(`sites.json: unknown field ${k}`);
+  for (const k of Object.keys(data)) if (!['sites', 'workflowIdentity'].includes(k)) fail(`sites.json: unknown field ${k}`);
   if (!Array.isArray(data.sites) || data.sites.length === 0) fail('sites.json: sites must be a nonempty array');
   const seen = { app: new Set(), folder: new Set(), host: new Set() };
-  for (const s of data.sites) {
-    if (!s || typeof s !== 'object' || Array.isArray(s)) fail('sites.json: each site must be an object');
+  const shared = 'workflowIdentity' in data ? identityList(data.workflowIdentity) : undefined;
+  return data.sites.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) fail('sites.json: each site must be an object');
+    const s = shared ? { repository: defaultRepository, workflowIdentity: shared, ...entry } : { ...entry };
     for (const k of Object.keys(s)) if (!SITE_FIELDS.has(k)) fail(`sites.json: unknown field ${k}`);
     for (const k of ['app', 'folder', 'host', 'repository', 'workflowIdentity', 'oidcIssuer',
       'maxArchiveBytes', 'maxTotalBytes', 'maxFiles', 'readAccess', 'writeAccess']) if (!(k in s)) fail(`sites.json: missing field ${k}`);
@@ -34,9 +37,9 @@ export function validateSites(data) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(s.app)) fail(`sites.json: bad app ${s.app}`);
     if (!/^[a-z0-9][a-z0-9-]*$/.test(s.folder)) fail(`sites.json: bad folder ${s.folder}`);
     if (!/^[a-z0-9.-]+$/.test(s.host) || s.host.includes('..')) fail(`sites.json: bad host ${s.host}`);
-    if (!/^[\w.-]+\/[\w.-]+$/.test(s.repository)) fail(`sites.json: bad repository ${s.repository}`);
-    for (const k of ['workflowIdentity', 'oidcIssuer'])
-      if (typeof s[k] !== 'string' || !s[k]) fail(`sites.json: bad ${k}`);
+    if (!repositories.includes(s.repository)) fail(`sites.json: bad repository ${s.repository}`);
+    s.workflowIdentity = identityList(s.workflowIdentity);
+    if (typeof s.oidcIssuer !== 'string' || !s.oidcIssuer) fail('sites.json: bad oidcIssuer');
     if ('archiveName' in s && (typeof s.archiveName !== 'string' || !s.archiveName.endsWith('.tar.gz') || s.archiveName.includes('/')))
       fail('sites.json: archiveName must be a plain .tar.gz file name');
     if ('archivePattern' in s) {
@@ -56,8 +59,16 @@ export function validateSites(data) {
       if (seen[k].has(s[k])) fail(`sites.json: duplicate ${k} ${s[k]}`);
       seen[k].add(s[k]);
     }
-  }
-  return data.sites;
+    return s;
+  });
+}
+
+function identityList(value) {
+  const identities = Array.isArray(value) ? value : [value];
+  if (!identities.length || new Set(identities).size !== identities.length ||
+      identities.some((identity) => !workflowIdentities.includes(identity)))
+    fail('sites.json: bad workflowIdentity (expected distinct exact Release identities on main)');
+  return identities;
 }
 
 export function loadSites(path) {
@@ -92,16 +103,17 @@ export const manifestNameFor = (archiveName) => archiveName.replace(/\.tar\.gz$/
 /** Predicate type and subjects when the Sigstore bundle carries a DSSE envelope; null when not readable. */
 export function bundleInfo(bundle) {
   let payload = bundle?.dsseEnvelope?.payload ?? bundle?.predicateType ?? null;
-  let type = null, subjects = null;
+  let type = null, subjects = null, workflowProvenance = false;
   if (typeof bundle?.predicateType === 'string') type = bundle.predicateType;
   if (typeof payload === 'string') {
     try {
       const statement = JSON.parse(Buffer.from(payload, 'base64').toString('utf8'));
       if (typeof statement?.predicateType === 'string') type = statement.predicateType;
       if (Array.isArray(statement?.subject)) subjects = statement.subject;
+      workflowProvenance = Boolean(statement?.predicate?.buildDefinition || statement?.predicate?.runDetails);
     } catch { /* unreadable: cosign --type still decides */ }
   }
-  return { predicateType: type, subjects };
+  return { predicateType: type, subjects, workflowProvenance };
 }
 export const bundlePredicateType = (bundle) => bundleInfo(bundle).predicateType;
 /** When the public log wrote the signature down. The site goes by it, and the same archive can be signed again. */
@@ -131,7 +143,8 @@ function runCosign(bin, args) {
   return r;
 }
 
-export function verifyOrigin({ site, archive, bytes, bundle, cosignBin, tmpDir, fileName, subjectDigest }) {
+export function verifyOrigin({ site, archive, bytes, bundle, cosignBin, tmpDir, fileName, subjectDigest,
+  expectedIdentity, expectedCommit, version }) {
   const bin = cosignBin || process.env.COSIGN_BIN || 'cosign';
   const data = bytes ?? archive;
   const info = bundleInfo(bundle);
@@ -140,6 +153,14 @@ export function verifyOrigin({ site, archive, bytes, bundle, cosignBin, tmpDir, 
   if (info.subjects?.length && subjectDigest &&
     !info.subjects.some((s) => s?.digest?.sha256 === subjectDigest))
     fail('cosign: attestation subject does not match the file');
+  let identities = identityList(site.workflowIdentity);
+  if (expectedIdentity !== undefined) identities = identities.filter((identity) => identity === expectedIdentity);
+  let provenance;
+  if (expectedCommit !== undefined || info.workflowProvenance) {
+    provenance = releaseProvenance(bundle, fileName, subjectDigest, version, expectedCommit);
+    if (!provenance || !identities.includes(provenance.identity))
+      fail('cosign: GitHub provenance differs from the allowed Release identity, run or source');
+  }
   const ver = runCosign(bin, ['version']);
   if (ver.status !== 0) fail('cosign: version command failed');
   parseCosignVersion(ver.stdout + ver.stderr);
@@ -147,16 +168,17 @@ export function verifyOrigin({ site, archive, bytes, bundle, cosignBin, tmpDir, 
   const archivePath = join(tmpDir, fileName ?? site.archiveName ?? 'archive.tar.gz');
   writeFileSync(bundlePath, JSON.stringify(bundle));
   writeFileSync(archivePath, data);
-  const r = runCosign(bin, [
-    'verify-blob-attestation', '--bundle', bundlePath, '--type', 'slsaprovenance1',
-    '--certificate-identity', site.workflowIdentity,
-    '--certificate-oidc-issuer', site.oidcIssuer, archivePath,
-  ]);
-  if (r.status !== 0) {
-    const tail = String(r.stderr ?? '').trim().split('\n').filter(Boolean).at(-1) ?? '';
-    fail(`cosign: origin check refused the archive${tail ? `: ${tail}` : ''}`);
+  let tail = '';
+  for (const identity of identities) {
+    const r = runCosign(bin, [
+      'verify-blob-attestation', '--bundle', bundlePath, '--type', 'slsaprovenance1',
+      '--certificate-identity', identity,
+      '--certificate-oidc-issuer', site.oidcIssuer, archivePath,
+    ]);
+    if (r.status === 0 && (!provenance || provenance.identity === identity)) return true;
+    tail = String(r.stderr ?? '').trim().split('\n').filter(Boolean).at(-1) ?? '';
   }
-  return true;
+  fail(`cosign: origin check refused the archive${tail ? `: ${tail}` : ''}`);
 }
 
 const amzDate = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -318,6 +340,7 @@ async function checkOrder(get, pointer, site, digest, version, time, at) {
 export async function publishApp(opts) {
   const env = opts.env ?? process.env;
   const fetchFn = opts.fetchFn ?? fetch;
+  const repository = currentRepository(env.GITHUB_REPOSITORY ?? defaultRepository);
   const sites = opts.sites;
   if (!Array.isArray(sites)) fail('sites are required');
   const site = sites.find((s) => s.app === opts.app);
@@ -344,7 +367,7 @@ export async function publishApp(opts) {
     let archive = null, manifestBytes = null, archiveName = null, origin = null;
     let archiveBundles = [], manifestBundles = [];
     let releases = null, githubError = null;
-    const endpoint = `${api}/repos/${site.repository}/releases`;
+    const endpoint = `${api}/repos/${repository}/releases`;
     if (tag !== undefined) {
       const release = await fetchJson(readGitHub, `${endpoint}/tags/${tag}`);
       if (release?.tag_name !== tag || release.draft) fail('published GitHub release tag not found');
@@ -401,7 +424,7 @@ export async function publishApp(opts) {
     // GitHub keeps every signature of a file. S3 holds the one published last, for when GitHub does not answer.
     const bundlesFor = async (subject, saved) => {
       try {
-        const data = await fetchJson(readGitHub, `${api}/repos/${site.repository}/attestations/sha256:${subject}`);
+        const data = await fetchJson(readGitHub, `${api}/repos/${repository}/attestations/sha256:${subject}`);
         return [...saved, ...(data ? data.attestations ?? [data] : []).map((e) => bundleOf(e))];
       } catch (e) { if (saved.length) return saved; throw e; }
     };
@@ -418,13 +441,18 @@ export async function publishApp(opts) {
       });
       if (!archiveBundles.length) fail('Games archive and checked manifest must be signed together');
     }
+    const version = archiveVersion(archiveName, site);
     const verifyAny = (bundles, bytes, fileName, subjectDigest, label) => {
       const usable = bundles.filter((b) => { const t = bundlePredicateType(b); return !t || t === SLSA_PREDICATE_TYPE; })
         .sort((a, b) => signedAt(b) - signedAt(a));
       if (!usable.length) fail(`attestation predicate type refused for ${label} (slsaprovenance1 required)`);
       let last = null;
       for (const b of usable) {
-        try { verifyOrigin({ site, bytes, bundle: b, cosignBin: opts.cosignBin, tmpDir, fileName, subjectDigest }); return b; }
+        try {
+          verifyOrigin({ site, bytes, bundle: b, cosignBin: opts.cosignBin, tmpDir, fileName, subjectDigest, version,
+            expectedIdentity: opts.expectedIdentity, expectedCommit: opts.expectedCommit });
+          return b;
+        }
         catch (e) { last = e; }
       }
       throw last;
@@ -432,7 +460,6 @@ export async function publishApp(opts) {
     const bundle = verifyAny(archiveBundles, archive, archiveName, digest, 'the archive');
     const manifestBundle = verifyAny(manifestBundles, manifestBytes, manifestNameFor(archiveName), manifestDigest, 'the manifest');
     const manifest = parseManifest(manifestBytes);
-    const version = archiveVersion(archiveName, site);
     if (manifest.version !== version) fail(`manifest: version ${manifest.version} does not match the archive name ${archiveName} (${version})`);
     const files = parseTarGzip(archive, site).sort((x, y) => x.path.localeCompare(y.path));
     checkManifestAgainstFiles(manifest, files);

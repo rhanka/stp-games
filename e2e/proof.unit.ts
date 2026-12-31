@@ -45,6 +45,18 @@ test('a green pull request that tested the tree of the commit is a proof, and sa
   expect(decide(wanted, { runs: () => [run], jobs: () => full, log: () => log(merge), commit: () => merged, pullsOf: () => [pull], pullsFrom: () => [pull] })).toEqual({ run, tested: merge });
 });
 
+test('past runs and pull requests prove a release at the new repository address', () => {
+  const name = 'stp-platform/stp-games';
+  const repo = { full_name: name };
+  // GitHub reports the new name for both the base and head of old PRs and runs.
+  const newRun = { ...run, repository: repo, head_repository: repo };
+  const newPull = { ...pull, base: { ...pull.base, repo }, head: { ...pull.head, repo } };
+  const world = { runs: [newRun], pulls: [newPull], twins: [newPull] };
+  expect(proof(world, { repository: name })).toBe(1);
+  expect(proof({ ...world, runs: [run] }, { repository: name })).toContain('no run of CI');
+  expect(proof({ ...world, pulls: [pull] }, { repository: name })).toContain('was not merged into main');
+});
+
 test('every part of the unit tests must be there, on the same commit', () => {
   const others = full.filter(({ name }) => !name.startsWith('units'));
   const units = (...names: string[]) => proof({ jobs: [...others, ...names.map((name, i): Job => ({ id: 20 + i, name, conclusion: 'success' }))] });

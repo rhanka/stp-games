@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import type { Run } from './proof.ts';
+import { currentRepository, releaseWorkflow } from '../scripts/deploy/publisher/scripts/repository.mjs';
 
 export interface Release {
   tag_name: string;
@@ -27,13 +28,14 @@ export interface Repository {
  * A release made by hand proves nothing, so it is passed over.
  */
 export function lastPublished(releases: readonly Release[], repository: Repository): { tag: string; commit: string } | null {
+  currentRepository(repository.name);
   const dated = releases.filter(({ published_at: date }) => date !== null && !Number.isNaN(Date.parse(date)));
   dated.sort((a, b) => Date.parse(b.published_at!) - Date.parse(a.published_at!));
   for (const { tag_name: tag, draft, prerelease } of dated) {
     if (draft || prerelease || !/^v\d+\.\d+\.\d+$/.test(tag)) continue;
     const commit = repository.commitOf(tag);
     if (!commit || !repository.isBefore(commit)) continue;
-    const checked = repository.runs(commit).some((run) => run.head_sha === commit && run.path === '.github/workflows/release.yml' && run.conclusion === 'success'
+    const checked = repository.runs(commit).some((run) => run.head_sha === commit && run.path === releaseWorkflow && run.conclusion === 'success'
       && run.repository.full_name === repository.name && run.head_repository?.full_name === repository.name
       && ((run.event === 'workflow_dispatch' && run.head_branch === 'main') || (run.event === 'push' && run.head_branch === tag)));
     if (checked) return { tag, commit };
@@ -53,7 +55,8 @@ export function everyPage<T>(get: (page: number) => T[], size = 100): T[] {
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const { COMMIT = '', GITHUB_REPOSITORY: name = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const { COMMIT = '', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const name = currentRepository();
   const command = (file: string, ...args: string[]) => execFileSync(file, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const get = (path: string) => JSON.parse(command('gh', 'api', `repos/${name}/${path}`));
   const succeeds = (...args: string[]) => {

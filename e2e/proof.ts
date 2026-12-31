@@ -9,6 +9,7 @@ import { ids, onceParts, stories } from './catalogue.ts';
 import { compare } from './changes.ts';
 import { type Change, onceNames, partsOf, playedBy, requested, trusted } from './selection.ts';
 import { testedBy } from './units.ts';
+import { currentRepository } from '../scripts/deploy/publisher/scripts/repository.mjs';
 
 /** What is read from the API of GitHub. */
 export interface Run {
@@ -166,6 +167,7 @@ export function patient<A extends unknown[], R>(ask: (...args: A) => R, wait: (m
 /** The proof, or why there is none, whatever the reason: then the release plays every game. Never throws. */
 export function decide(wanted: Wanted, github: GitHub): Proof | string {
   try {
+    currentRepository(wanted.repository);
     return provedBy(wanted, github);
   } catch (error) {
     return `no proof could be read: ${reasonOf(error)}`;
@@ -277,7 +279,8 @@ function tested(run: Run, pull: Pull, wanted: Wanted, github: GitHub): Proof | s
 const UNBUILT = 'unbuilt';
 
 if (process.argv[1] === import.meta.filename) {
-  const { COMMIT: commit = '', GAMES, SHORT, BASE, SITE, GITHUB_ACTIONS, GITHUB_REPOSITORY: repository = 'rhanka/stp-games', GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const { COMMIT: commit = '', GAMES, SHORT, BASE, SITE, GITHUB_ACTIONS, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
+  const repository = currentRepository();
   const ask = (path: string) => execFileSync('gh', ghArguments(repository, path), { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   const github = gitHub(patient(ask, (milliseconds) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds)));
   let tree = 'unknown';
@@ -306,12 +309,13 @@ if (process.argv[1] === import.meta.filename) {
     proof = reasonOf(error);
   }
   const run = typeof proof === 'string' ? null : proof.run;
+  const runUrl = run ? `https://github.com/${repository}/actions/runs/${run.id}` : '';
   const text = typeof proof === 'string' ? `This run checks everything itself, with every game: ${proof}.\n\nCommit \`${commit}\`, tree \`${tree}\`.`
     : `CI already checked this very tree: the types, the unit tests of what has changed and ${games.length} games whole, ${short.length} by the short check.\n\n${[
-      '| | |', '| --- | --- |', `| Run | [${proof.run.id}](${proof.run.html_url}), ${proof.run.event} |`, `| Commit to release | \`${commit}\` |`,
+      '| | |', '| --- | --- |', `| Run | [${proof.run.id}](${runUrl}), ${proof.run.event} |`, `| Commit to release | \`${commit}\` |`,
       `| Commit tested | \`${proof.tested}\` |`, `| Tree of both | \`${tree}\` |`, `| Build of both | ${site ? `\`${site}\`` : 'not compared'} |`,
     ].join('\n')}`;
   console.log(text);
-  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${run?.html_url ?? ''}\n`);
+  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${runUrl}\n`);
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${text}\n`);
 }

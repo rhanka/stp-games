@@ -107,28 +107,39 @@ a person with write access from editing a release by hand or from tagging anothe
 
 ## Verify a version (host)
 
-Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Some Linux packages, such as 2.46 of Ubuntu, lack this command.
+Use a recent GitHub CLI, signed in or with `GH_TOKEN`. Set `REPOSITORY`
+to the current GitHub address and `SIGNED_REPOSITORY` to the address at
+the time of signing. Use the same address for both before the transfer.
+After the transfer, use `stp-platform/stp-games` for downloads and
+`rhanka/stp-games` for a version signed before the move.
 
 ```sh
 (
   set -e
   VERSION=0.2.0
+  REPOSITORY=stp-platform/stp-games  # Before the transfer, use rhanka/stp-games.
+  SIGNED_REPOSITORY=rhanka/stp-games  # For a new signature, use stp-platform/stp-games.
+  SIGNED_REF=refs/heads/main  # For a tag-triggered release, use "refs/tags/v$VERSION".
   mkdir "stp-games-$VERSION"
   cd "stp-games-$VERSION"
-  gh release download "v$VERSION" --repo rhanka/stp-games
+  gh release download "v$VERSION" --repo "$REPOSITORY"
   sha256sum --check SHA256SUMS
-  COMMIT=$(gh api "repos/rhanka/stp-games/commits/v$VERSION" --jq .sha)
+  COMMIT=$(gh api "repos/$REPOSITORY/commits/v$VERSION" --jq .sha)
   for FILE in "stp-games-$VERSION.tar.gz" "stp-games-$VERSION.manifest.json"; do
-    gh attestation verify "$FILE" --repo rhanka/stp-games \
-      --cert-identity-regex '^https://github\.com/rhanka/stp-games/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$' \
+    HASH=$(sha256sum "$FILE" | cut -d ' ' -f 1)
+    gh api --paginate "repos/$REPOSITORY/attestations/sha256:$HASH" \
+      --jq '.attestations[].bundle' > "$FILE.sigstore.jsonl"
+    gh attestation verify "$FILE" --bundle "$FILE.sigstore.jsonl" --repo "$SIGNED_REPOSITORY" \
+      --cert-identity "https://github.com/$SIGNED_REPOSITORY/.github/workflows/release.yml@$SIGNED_REF" \
       --source-digest "$COMMIT" --deny-self-hosted-runners
   done
   echo "Verified: $PWD"
 )
 ```
 
-The snippet stops at the first failure: use the files only if it ends with `Verified:`. It needs a new directory, so delete the
-one of a failed attempt before you try again. The sums only detect a damaged download; the attestation proves the origin: this workflow, this commit.
+Use the files only if the command prints `Verified:`. It needs a new directory
+for each attempt. The sums detect damage to the download. The attestation
+checks the exact Release workflow, ref and source commit.
 
 ## Which version is on a device
 

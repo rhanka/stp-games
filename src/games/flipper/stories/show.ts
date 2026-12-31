@@ -1,5 +1,5 @@
 /** Sentences shown by the late file when several balls start playing together, and the name of each final. Kept in `flipper, later` rather than the base pack. */
-import { spoken } from '../../core/i18n';
+import { spoken } from '../../../core/i18n';
 
 export interface ShowTexts {
   readonly loose: Readonly<Record<string, string>>;
@@ -51,5 +51,4 @@ export const en: ShowTexts = {
   commonFinal: 'The grand finale',
 };
 
-const both = { fr, en };
-export const texts = spoken(both);
+export const texts = spoken({ fr, en });

@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
 
-export const repository = 'rhanka/stp-games';
-export const releaseWorkflow = '.github/workflows/release.yml';
 export const productionUrl = 'https://games.sent-tech.ca/';
 const deploymentApps = new Map([['games-production', 'stp-games'], ['games-preprod', 'stp-games-preprod']]);
 const versionPattern = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
