@@ -4,7 +4,6 @@ import { worded } from '../../core/words';
 import { FluidRenderer } from '../../gl3d/fluid';
 import { box } from './box';
 import { createHand, VIEW } from './controls';
-import { look } from './look';
 import { createFlat } from './flat';
 import { type Banner, drawRun, drawStation, drawThumb, layoutOf, nameOfTrick, touchedAt, UPRIGHT } from './hud';
 import { clamp, DT } from './maths';
@@ -233,61 +232,34 @@ const QUIET: Play = { ghost: null, ball: null, danger: 0, large: '', small: '', 
 
 /** Per-run release switches for the teen mountain runs (release order: combe -> bosses -> park). */
 const TEEN_RUNS = { combe: true, bosses: false, park: false } as const;
-type TeenMode = keyof typeof TEEN_RUNS;
-const CLASSIC_MODES = ['descente', 'libre', 'jour'] as const;
-const TEEN_MODES: readonly TeenMode[] = (['combe', 'bosses', 'park'] as const).filter((mode) => TEEN_RUNS[mode]);
+const TEEN_MODES = (['combe', 'bosses', 'park'] as const).filter((mode) => TEEN_RUNS[mode]);
 
 const { alpine } = texts;
-
-const sharedTeenMeta: Partial<GameMeta> = {
-  fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
-  upright: { width: 360 }, around: true,
-  look: { ...look, music: undefined, effects: true },
-};
-
-const teenPartMeta: Readonly<Record<string, Partial<GameMeta>>> = Object.fromEntries(
-  TEEN_MODES.map((mode) => [mode, sharedTeenMeta]),
-);
-
-const teenChoices = TEEN_MODES.map((value) => ({ value, label: alpine.mountain }));
-
-const teenOptions = TEEN_MODES.length > 0 ? [
-  { ...meta.options![0], choices: [...meta.options![0].choices, ...teenChoices] },
-  { ...meta.options![1], when: { option: 'mode', value: CLASSIC_MODES[0], more: CLASSIC_MODES.slice(1) } },
+const [modeOption, levelOption, viewOption] = meta.options!;
+const teenOptions = TEEN_MODES.length ? [
+  { ...modeOption, choices: [...modeOption.choices, ...TEEN_MODES.map((value) => ({ value, label: alpine.mountain }))] },
+  { ...levelOption, when: { option: 'mode', value: 'descente', more: ['libre', 'jour'] } },
   {
     id: 'materiel', label: alpine.gear, default: 'skis', remember: true as const,
-    when: { option: 'mode', value: TEEN_MODES[0], ...(TEEN_MODES.length > 1 ? { more: TEEN_MODES.slice(1) } : {}) },
+    when: { option: 'mode', value: TEEN_MODES[0], ...(TEEN_MODES.length > 1 && { more: TEEN_MODES.slice(1) }) },
     choices: [{ value: 'skis', label: alpine.skis }, { value: 'board', label: alpine.board }],
   },
-  meta.options![2],
+  viewOption,
 ] : meta.options!;
-
-const teenMeta: Partial<GameMeta> = TEEN_MODES.length > 0 ? {
-  parts: { option: 'mode', first: 'descente', meta: teenPartMeta },
-  options: teenOptions,
-} : {};
 
 const variants = new WeakMap<GameModule, [GameModule?, GameModule?]>();
 const module: GameModule = {
-  meta: {
-    ...meta,
-    ...teenMeta,
-  },
+  meta: { ...meta, options: teenOptions },
   forAge(age, loaded) {
     const teen = TEEN_MODES.length > 0 && age !== '3-6' && age !== '7-10';
     let pages = variants.get(loaded);
     if (!pages) variants.set(loaded, pages = []);
-    const of = loaded.meta.parts?.of;
-    const next = teen ? teenMeta : meta;
-    return pages[Number(teen)] ??= {
-      ...loaded,
-      meta: { ...loaded.meta, ...next, ...(of && next.parts && { parts: { ...next.parts, of } }) },
-    };
+    return pages[Number(teen)] ??= { ...loaded, meta: { ...loaded.meta, options: teen ? teenOptions : meta.options } };
   },
   create(ctx) {
-    const mode = ctx.options.mode;
-    if (mode === 'combe' || mode === 'bosses' || mode === 'park') {
-      if (!TEEN_RUNS[mode]) throw new Error(`Run ${mode} is disabled`);
+    const { mode } = ctx.options;
+    if (Object.hasOwn(TEEN_RUNS, mode)) {
+      if (!TEEN_RUNS[mode as keyof typeof TEEN_RUNS]) throw new Error(`Run ${mode} is disabled`);
       return (ctx.part as (context: GameContext) => GameInstance)(ctx);
     }
     return createClassic(ctx);

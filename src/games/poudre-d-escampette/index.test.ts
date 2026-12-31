@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Age } from '../../core/ages';
 import type { GameInstance } from '../../core/contract';
@@ -6,6 +8,7 @@ import { withParts } from '../../core/parts';
 import { advance, createRecordingRenderer, createTestContext, press, tap, testTheme } from '../../core/testing';
 import { Scene } from '../../gl3d/scene';
 import { createRecordingRenderer3D, sceneStats } from '../../gl3d/testing';
+import { isHeardIn, placeOf, worldOf } from '../../shell/look';
 import { planStart } from '../../shell/startPlan';
 import { VIEW } from './controls';
 import { createGhost, createTrace } from './ghost';
@@ -250,12 +253,18 @@ describe('ages and per-part starts (A)', () => {
       expect(partMeta.upright).toEqual({ width: 360 });
       expect(partMeta.around).toBe(true);
       expect(partMeta.transientRound).toBe(true);
+      expect(placeOf(partMeta)).toBe('garden');
+      expect(isHeardIn(partMeta)).toBe(true);
+      expect(worldOf(partMeta)).toBeUndefined();
       expect(partMeta.tutorial?.length).toBe(4);
       expect(partMeta.rules).not.toEqual(metaFor(teen.meta, { mode: 'descente' }).rules);
       expect(partMeta.summary).not.toBe(metaFor(teen.meta, { mode: 'descente' }).summary);
-      // Base module.meta keeps alpine lesson and rule texts out of the base pack until the part loads.
-      expect(module.meta.parts?.meta?.combe?.rules).toBeUndefined();
-      expect(module.meta.parts?.meta?.combe?.tutorial).toBeUndefined();
+      // Base module.meta keeps all alpine part metadata and look.ts out of the base pack until the part loads.
+      expect(module.meta.parts?.meta).toBeUndefined();
+      const baseIndex = readFileSync(resolve(import.meta.dirname, 'index.ts'), 'utf8');
+      expect(baseIndex).not.toContain("from './look'");
+      expect(baseIndex).not.toContain("from './descent/");
+      expect(baseIndex).not.toContain("from './stories/");
       // Teen starts have no difficulty level, so results are stored by part with level ''.
       expect(planStart(teen.meta, { mode: 'combe', materiel: 'skis', vue: '3d' }).level).toBeNull();
     }

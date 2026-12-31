@@ -1,23 +1,10 @@
-import type { GameContext, GameInstance, GameMeta, TutorialStep } from '../../../core/contract';
+import type { GameContext, GameInstance } from '../../../core/contract';
 import { clamp } from '../maths';
 import { PARK_COURSE } from './parkCourse';
 import { drawRailMeter, formatParkTrick, parkMapExtra, ParkRenderer, parkViewExtras } from './parkDecor';
 import { formatParkOutcome, preparePark, scorePark, stepPark } from './parkRules';
-import { createAlpineRun } from './run';
+import { alpinePartMeta, createAlpineRun } from './run';
 import { parkTexts } from '../stories/park';
-
-const STEPS: readonly (readonly [string, string?])[] = [
-  ['lesson:jump', 'jumped'],
-  ['lesson:trick', 'tricked'],
-  ['lesson:rail', 'railed'],
-  ['lesson:jump'],
-];
-
-const tutorial: TutorialStep[] = parkTexts.lesson.map((step, i) => ({
-  ...step,
-  ...(STEPS[i]?.[0] && { start: { prepared: STEPS[i][0] } }),
-  ...(STEPS[i]?.[1] && { action: STEPS[i][1] }),
-}));
 
 function createPark(ctx: GameContext): GameInstance {
   return createAlpineRun(ctx, {
@@ -44,10 +31,11 @@ function createPark(ctx: GameContext): GameInstance {
   });
 }
 
-createPark.meta = {
-  summary: parkTexts.summary,
-  rules: parkTexts.rules,
-  tutorial,
-} satisfies Partial<GameMeta>;
+createPark.meta = alpinePartMeta(parkTexts, [
+  ['lesson:jump', 'jumped'],
+  ['lesson:trick', 'tricked'],
+  ['lesson:rail', 'railed'],
+  ['lesson:jump'],
+]);
 
 export default createPark;

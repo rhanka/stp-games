@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import type { GameContext, GameInstance, Outcome, Renderer } from '../../../core/contract';
+import type { GameContext, GameInstance, GameMeta, Outcome, Renderer, TutorialStep } from '../../../core/contract';
 import { worded, type Words } from '../../../core/words';
 import { clamp } from '../maths';
 import { createHand } from './hand';
@@ -42,6 +42,25 @@ export interface RunConfig {
   readonly course: Course;
   readonly texts: RunTexts;
   readonly ext?: RunExtension;
+}
+
+export function alpinePartMeta(
+  story: { readonly summary: string; readonly rules: Words[]; readonly lesson: readonly { text: string; keys?: string }[] },
+  steps: readonly (readonly [string, string?])[],
+): Partial<GameMeta> {
+  const tutorial: TutorialStep[] = story.lesson.map((s, i) => ({
+    ...s,
+    ...(steps[i]?.[0] && { start: { prepared: steps[i][0] } }),
+    ...(steps[i]?.[1] && { action: steps[i][1] }),
+  }));
+  return {
+    fingers: undefined, hands: 'one', endless: undefined, transientRound: true,
+    upright: { width: 360 }, around: true,
+    look: { place: 'garden', effects: true },
+    summary: story.summary,
+    rules: story.rules,
+    tutorial,
+  };
 }
 
 /** Places a rider at a known lesson spot; ignores obsolete saved formats. */
