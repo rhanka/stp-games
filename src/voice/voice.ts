@@ -6,6 +6,7 @@ import { profileKey, profileStore } from '../core/storage';
 import { batch, computed, effect, type ReadonlySignal, signal, untracked } from '@preact/signals';
 import { language } from '../core/i18n';
 import type { Session } from '../core/session';
+import { ListenButton, VoicePaper } from '../shell/voice/VoiceControls';
 import { type Lang, type Spoken, texts, type VoiceTexts } from './texts';
 
 export type { Lang, Spoken } from './texts';
@@ -64,6 +65,9 @@ export interface Voice {
   /** The player has acted on the scene. */
   acted(): void;
   dispose(): void;
+  /** What the screen of a round shows of it. It comes with the voice: a game that does not speak has none of it in its files. */
+  readonly ListenButton: typeof ListenButton;
+  readonly VoicePaper: typeof VoicePaper;
 }
 
 /** Android writes "fr_FR". */
@@ -286,6 +290,8 @@ export function createVoice({ id, start, session, allowed, lower, recording }: V
   });
 
   return {
+    ListenButton,
+    VoicePaper,
     lang,
     texts: words,
     paper,

@@ -21,7 +21,6 @@ import { whenHidden } from './sound/round';
 import type { Rank } from './startPlan';
 import { Icon } from './theme/Icon';
 import { groundOf } from './theme/painted';
-import { ListenButton, VoicePaper } from './voice/VoiceControls';
 
 type RoundState = Extract<SessionState, { game: GameInstance }>;
 
@@ -77,7 +76,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
             <>
               <button type="button" class="g-round" onClick={session.pause}><Icon name="pause" /><span class="visually-hidden">{texts.pause}</span></button>
               <Capsule meta={meta} game={game} plain={skinOf({ meta }, session.options()) !== undefined && !lacksLook(game)} onAgain={message.again} />
-              {voice && <ListenButton voice={voice} />}
+              {voice && <voice.ListenButton voice={voice} />}
               <button
                 type="button"
                 class="g-round"
@@ -106,7 +105,7 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
           message={Panel ? undefined : (
             <>
               <ViewNews paused={phase === 'paused'} view={game.view} />
-              {voice && <VoicePaper voice={voice} />}
+              {voice && <voice.VoicePaper voice={voice} />}
               {phase !== 'ended' && !viewNews.value && !told && <Toast message={message} />}
             </>
           )}
