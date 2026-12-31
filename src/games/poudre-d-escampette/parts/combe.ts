@@ -96,11 +96,12 @@ export default function createCombe(ctx: GameContext): GameInstance {
       if (!view) drawMap(r, ride, width, height);
       const x = 12;
       const y = height - 59;
-      r.rect(x, y, 86, 41, [.07, .16, .23, .94], { radius: 9 });
+      r.rect(x, y - 4, 95, 47, [.07, .16, .23, .94], { radius: 9 });
       r.text(String(Math.round(speedOf(ride) * 3.6)), x + 8, y + 21, 24, [1, 1, 1, 1], { align: 'left', weight: 'label' });
-      r.text('km/h', x + 53, y + 26, 11, [.91, .95, .98, 1], { align: 'left' });
-      r.rect(x, height - 11, width - x * 2, 4, [.07, .16, .23, .70], { radius: 2 });
-      r.rect(x, height - 11, (width - x * 2) * ride.s / LENGTH, 4, [.61, .92, .85, 1], { radius: 2 });
+      r.text('km/h', x + 53, y + 26, 13, [.91, .95, .98, 1], { align: 'left' });
+      r.rect(x - 1, height - 12, width - x * 2 + 2, 6, [.07, .16, .23, 1], { radius: 3 });
+      r.rect(x, height - 11, width - x * 2, 4, [.85, .92, .95, 1], { radius: 2 });
+      r.rect(x, height - 11, (width - x * 2) * ride.s / LENGTH, 4, [.08, .39, .38, 1], { radius: 2 });
     },
     ...(view && {
       sceneRenderer: DescentRenderer,
