@@ -131,15 +131,42 @@ describe('extract.mjs', () => {
     expect(byId.get('src/games/theatre-des-ombres/walls.ts::boat.shade.c0.v1')).toMatchObject({ codeBuilt: true, branch: 'c0.v1' });
     expect(byId.get('src/games/theatre-des-ombres/stages.ts::elephant.shape')).toMatchObject({ fr: 'un éléphant', en: 'an elephant' });
 
-    // 8. flipper status.ready is a pair with {ball}/{balls} placeholders
+    // 8. flipper status.ready is a pair with {ball}/{balls} placeholders and status slot
     expect(byId.get('src/games/flipper/texts.ts::status.ready')).toMatchObject({
       kind: 'pair',
+      slot: 'status',
       codeBuilt: true,
       placeholders: [
         { name: 'ball', samples: [2, 4] },
         { name: 'balls', samples: [3, 5] },
       ],
     });
+  });
+
+  it('classifies UI roles first, excludes narrative play.* from buttons, and never inflates button/option caps', () => {
+    expect(byId.get('src/games/quatre-familles-de-mots/texts.ts::buttons.hint')).toMatchObject({ slot: 'button', maxUnits: 9.25 });
+    expect(byId.get('src/games/cube/texts.ts::buttons.help')).toMatchObject({ slot: 'button', maxUnits: 9.25 });
+    expect(byId.get('src/games/degringolade/texts.ts::options.help')).toMatchObject({ slot: 'option', maxUnits: 9.25 });
+    expect(byId.get('src/games/cube/texts.ts::options.follow')).toMatchObject({ slot: 'option', maxUnits: 9.25, overLongSource: true });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::levels.facile')).toMatchObject({ slot: 'option', maxUnits: 9.25, overLongSource: true });
+    expect(byId.get('src/games/chacun-sa-part/texts.ts::levels.difficile')).toMatchObject({ slot: 'option', maxUnits: 9.25, overLongSource: true });
+    expect(byId.get('src/games/bac-endormi/scenario.json::play.moves.canards.text')?.slot).not.toBe('button');
+
+    for (const e of byId.values()) {
+      if (/(?:^|\.)(?:buttons?|btn|tools)(?:\.|\[)/i.test(e.key as string)) {
+        expect(e.slot, e.id as string).toBe('button');
+      }
+      if ((e.file as string).endsWith('scenario.json')) {
+        expect(e.slot, e.id as string).not.toBe('button');
+        expect(e.slot, e.id as string).not.toBe('option');
+      }
+      if (e.slot === 'button' || e.slot === 'option') {
+        expect(e.maxUnits, e.id as string).toBeLessThanOrEqual(9.25);
+      }
+      if (e.slot === 'title') {
+        expect(e.maxUnits, e.id as string).toBeLessThanOrEqual(12.95);
+      }
+    }
   });
 
   it('keeps touch side free of keyboard references on all extracted pairs and preserves clue marker parity', () => {

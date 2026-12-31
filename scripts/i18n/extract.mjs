@@ -70,7 +70,7 @@ function detectNeverTranslate(frText, enText, glossary) {
   return [...tokens].sort();
 }
 
-/** Computes semantic slot and visual-unit budget (`maxUnits`) matching Design §6 limits. */
+/** Computes semantic slot, visual-unit budget (`maxUnits`), and over-long source flag matching Design §6 limits. */
 export function classifySlotAndBudget({ file, key, fr, en, kind, slot: forcedSlot, examples, glossary }) {
   const limits = glossary?.limits?.slots ?? {};
   const measureVal = (v) => (Array.isArray(v) ? Math.max(...v.map((s) => visualUnits(String(s ?? '')))) : visualUnits(String(v ?? '')));
@@ -78,59 +78,119 @@ export function classifySlotAndBudget({ file, key, fr, en, kind, slot: forcedSlo
   const enMax = measureVal(en);
   const exMax = (examples ?? []).reduce((m, ex) => Math.max(m, measureVal(ex.fr), measureVal(ex.en)), 0);
   const srcMax = Math.max(frMax, enMax, exMax);
+  const firstFr = (Array.isArray(fr) ? fr[0] : String(fr ?? '')).trim();
+  const baseKey = key.replace(/#[^.]+$/, '');
+  const last = baseKey.split('.').at(-1)?.replace(/\[\d+\]$/, '') ?? baseKey;
+  const hasPlaceholder = /\{[A-Za-z_][A-Za-z0-9_]*\}/.test(firstFr);
+  const looksLikeSentence = /[.!?。！？]$/.test(firstFr);
 
-  if (forcedSlot === 'storeTitle') return { slot: 'storeTitle', maxUnits: limits.storeTitle?.maxUnits ?? 25.9 };
-  if (forcedSlot === 'storeShort') return { slot: 'storeShort', maxUnits: limits.storeShort?.maxUnits ?? 70.3 };
-  if (kind === 'voice' || forcedSlot === 'voice') return { slot: 'voice', maxUnits: limits.voice?.maxUnits ?? 51.8 };
+  const capped = (slot, cap, sourceFlagThreshold) => ({
+    slot,
+    maxUnits: cap,
+    overLongSource: srcMax > sourceFlagThreshold,
+  });
+
+  if (forcedSlot === 'storeTitle') return capped('storeTitle', limits.storeTitle?.maxUnits ?? 25.9, 30);
+  if (forcedSlot === 'storeShort') return capped('storeShort', limits.storeShort?.maxUnits ?? 70.3, 80);
+  if (kind === 'voice' || forcedSlot === 'voice') return capped('voice', limits.voice?.maxUnits ?? 51.8, 64);
   if (kind === 'clue' || forcedSlot === 'clue') {
     const cleanLen = Math.max(
       visualUnits(String(fr ?? '').replace(/[{}[\]]/g, '')),
       visualUnits(String(en ?? '').replace(/[{}[\]]/g, '')),
     );
-    return { slot: 'clue', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(cleanLen * 1.15 * 10) / 10) };
+    return { slot: 'clue', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(cleanLen * 1.15 * 10) / 10), overLongSource: false };
   }
-  if (forcedSlot === 'format') return { slot: 'format', maxUnits: Math.max(4, Math.ceil(srcMax * 1.5)) };
+  if (forcedSlot === 'format') return { slot: 'format', maxUnits: Math.max(4, Math.ceil(srcMax * 1.5)), overLongSource: false };
+  if (forcedSlot === 'title') return capped('title', limits.title?.maxUnits ?? 12.95, 20);
+  if (forcedSlot === 'button') return capped('button', limits.button?.maxUnits ?? 9.25, 18);
+  if (forcedSlot === 'option') return capped('option', limits.option?.maxUnits ?? 9.25, 18);
+  if (forcedSlot === 'tutorial') return capped('tutorial', limits.tutorial?.maxUnits ?? 55.5, 60);
+  if (forcedSlot === 'status') return capped('status', limits.status?.maxUnits ?? 33.3, 36);
+  if (forcedSlot === 'message') return capped('message', limits.message?.maxUnits ?? 62.9, 66);
+  if (forcedSlot === 'summary' || forcedSlot === 'learning') {
+    return { slot: forcedSlot, maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10), overLongSource: false };
+  }
 
-  const last = key.split('.').at(-1)?.replace(/\[\d+\]$/, '') ?? key;
-  const isGameTopTitle = (file.endsWith('/texts.ts') || file.endsWith('/scenario.json')) && key === 'title';
-  if (isGameTopTitle || forcedSlot === 'title') {
-    return { slot: 'title', maxUnits: limits.title?.maxUnits ?? 12.95 };
+  // Narrative scenario.json files: classify strictly by scenario schema (never brand `play.*` or `scenes.*` as buttons/options).
+  if (file.endsWith('/scenario.json')) {
+    if (baseKey === 'title') return capped('title', limits.title?.maxUnits ?? 12.95, 20);
+    if (baseKey === 'goal') {
+      return { slot: 'summary', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10), overLongSource: false };
+    }
+    if (/\.hints\./.test(baseKey)) return capped('hint', limits.hint?.maxUnits ?? 55.5, 60);
+    if (srcMax <= 36) return { slot: 'status', maxUnits: limits.status?.maxUnits ?? 33.3, overLongSource: false };
+    if (srcMax <= 66) return { slot: 'message', maxUnits: limits.message?.maxUnits ?? 62.9, overLongSource: false };
+    return { slot: 'story', maxUnits: Math.ceil(srcMax * 1.15 * 10) / 10, overLongSource: false };
   }
-  if (/(?:^|\.)(?:tutorial|helps?|hint(?:s|Button)?|guide)(?:\[|\.|$)/i.test(key) && !/Button$/i.test(last)) {
-    const base = limits.tutorial?.maxUnits ?? 55.5;
-    return {
-      slot: key.includes('tutorial') ? 'tutorial' : 'hint',
-      maxUnits: srcMax > 60 ? Math.max(base, Math.ceil(srcMax * 1.15 * 10) / 10) : base,
-    };
+
+  if (file.endsWith('/texts.ts') && baseKey === 'title') {
+    return capped('title', limits.title?.maxUnits ?? 12.95, 20);
   }
-  if (key === 'summary' || key === 'goal' || key === 'description') {
-    return { slot: 'summary', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10) };
+  if (file === 'src/games/flipper/texts.ts' && /^tables\./.test(baseKey)) {
+    return capped('title', limits.title?.maxUnits ?? 12.95, 20);
   }
-  if (key === 'learning') {
-    return { slot: 'learning', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10) };
+  if (baseKey === 'summary' || baseKey === 'goal' || baseKey === 'description') {
+    return { slot: 'summary', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10), overLongSource: false };
   }
-  if (/^rules\b/.test(key)) {
-    return { slot: 'rule', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10) };
+  if (baseKey === 'learning') {
+    return { slot: 'learning', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10), overLongSource: false };
   }
-  const isButtonKey = /(?:^|\.)(?:buttons?|undo|serve|check|close|cancel|back|retry|pause|resume|restart|play|next|previous|finish|erase|confirm|submit|more|less|up|down|left|right|turnMore|throwIt|listen|watch|remove|change|pin|all|one|five|pack|open|give|choose|go|goOn|tryIt|again|pass|ready|home|settings|suit[s]?|ranks?)(?:\.|$)/i.test(key)
-    || /Button$/i.test(last);
-  if (isButtonKey || forcedSlot === 'button') {
-    const base = limits.button?.maxUnits ?? 9.25;
-    return { slot: 'button', maxUnits: srcMax <= 18 ? base : Math.max(base, Math.ceil(srcMax * 1.05 * 10) / 10) };
+  if (/^rules\b/.test(baseKey)) {
+    return { slot: 'rule', maxUnits: Math.max(limits.message?.maxUnits ?? 62.9, Math.ceil(srcMax * 1.15 * 10) / 10), overLongSource: false };
   }
-  const isOptionKey = /(?:^|\.)(?:options?|levels?|modes?|views?|grid|players?|paces?|looks?|sizes?|speeds?|depth|task|marks|pad|categories|sorts|filters|faces|colors|colours|fruits|brushes|tools|creatures|motifs|stones|karts|pilots|circuits|machines|worlds|age|allAges|allShort|teens|adults|option\w+)(?:\.|\[|$)/i.test(key)
-    || forcedSlot === 'option';
-  if (isOptionKey) {
-    const base = limits.option?.maxUnits ?? 9.25;
-    return { slot: 'option', maxUnits: srcMax <= 18 ? base : Math.max(base, Math.ceil(srcMax * 1.05 * 10) / 10) };
+
+  // 1. UI role FIRST: explicit button containers & button suffixes take precedence over hint/help keywords.
+  const isButtonContainer = /(?:^|\.)(?:buttons?|btn|tools)(?:\.|\[)/i.test(baseKey)
+    || (file === 'src/games/sudoku/texts.ts' && /^keys\./.test(baseKey))
+    || (file === 'src/games/echecs/stories/school.ts' && /^hints\[\d+\]$/.test(baseKey))
+    || (!/^msg/i.test(last) && /(?:Button|Btn)$/.test(last));
+  if (isButtonContainer) {
+    return capped('button', limits.button?.maxUnits ?? 9.25, 18);
   }
+
+  // Non-control containers (status messages, hint explanations, parent settings, narrative feedback) are never buttons or options.
+  const isNonControlContainer = /^(?:status|why|facts|ideas|refusals|news|reasons|bad|explain|trapNow|retry|to|timeUp|adult|settings|summary|now|closed|left|wait|page|reward|lesson|first|see|todo|turn|crash|draws|drawReasons|gifts|hintLine|hintShort|hintMsg|msg|hud|loose|final)\b/i.test(baseKey);
+
+  // 2. UI role FIRST: explicit option containers & option labels (e.g. `options.help`, `levels.facile`, `helps.oui`).
+  const isOptionContainer = !isNonControlContainer && (
+    /(?:^|\.)(?:options?|levels?|modes?|views?|paces?|speeds?|sizes?|depth|grid|players?|categories|sorts|filters|brushes|creatures|motifs|stones|karts|pilots|circuits|machines|worlds|opponent|board|side|set|camera|party|lang|symbolModes|gauges)(?:\.|\[)/i.test(baseKey)
+    || (file === 'src/games/degringolade/texts.ts' && /^helps\./.test(baseKey))
+    || /^option[A-Z]/.test(baseKey)
+    || (!baseKey.includes('.') && !baseKey.includes('[')
+      && /^(?:view|mode|level|levels|speed|pace|size|difficulty|allAges|allShort|teens|adults|firstLevel|levelLabel|viewLabel|freeLabel|freeMoves|clock|age)$/i.test(baseKey)
+      && !looksLikeSentence && !hasPlaceholder)
+  );
+  if (isOptionContainer) {
+    return capped('option', limits.option?.maxUnits ?? 9.25, 18);
+  }
+
+  // 3. Tutorial & hint prose (short bare button labels like `hint: "Indice"` or `help: "Comment jouer"` stay `button`).
+  if (/(?:^|\.)tutorial(?:\[|\.|$)/i.test(baseKey)) {
+    return capped('tutorial', limits.tutorial?.maxUnits ?? 55.5, 60);
+  }
+  if (!baseKey.includes('.') && !baseKey.includes('[') && /^(?:hint|help|idea|hintsLabel)$/i.test(baseKey) && !looksLikeSentence && !hasPlaceholder && srcMax <= 18) {
+    return capped('button', limits.button?.maxUnits ?? 9.25, 18);
+  }
+  if (/(?:^|\.)(?:helps?|hint(?:s|Msg|Line|Short)?|guide)(?:\[|\.|$)/i.test(baseKey)) {
+    return capped('hint', limits.hint?.maxUnits ?? 55.5, 60);
+  }
+
+  // 4. Bare top-level button labels (never nested prose, never full sentences).
+  const isStandaloneButton = !baseKey.includes('.') && !baseKey.includes('[')
+    && /^(?:undo|serve|check|close|cancel|back|retry|pause|resume|restart|replay|play|playAgain|next|previous|finish|erase|confirm|submit|pass|skip|listen|pin|search|home|settings|all|one|five|pack|open|give|go|quit|install|update|showAll|backToGame|endSession|ruleList|nextLevel|rules|score|again)$/i.test(baseKey)
+    && !looksLikeSentence && !hasPlaceholder && !/^(?:On|Tu|Il|Elle|Nous|Vous)\s/u.test(firstFr) && srcMax <= 26;
+  if (isStandaloneButton) {
+    return capped('button', limits.button?.maxUnits ?? 9.25, 18);
+  }
+
+  // 5. Default length-based prose budgets.
   if (srcMax <= 36) {
-    return { slot: forcedSlot ?? 'status', maxUnits: limits.status?.maxUnits ?? 33.3 };
+    return { slot: forcedSlot ?? 'status', maxUnits: limits.status?.maxUnits ?? 33.3, overLongSource: false };
   }
   if (srcMax <= 66) {
-    return { slot: forcedSlot ?? 'message', maxUnits: limits.message?.maxUnits ?? 62.9 };
+    return { slot: forcedSlot ?? 'message', maxUnits: limits.message?.maxUnits ?? 62.9, overLongSource: false };
   }
-  return { slot: forcedSlot ?? 'story', maxUnits: Math.ceil(srcMax * 1.15 * 10) / 10 };
+  return { slot: forcedSlot ?? 'story', maxUnits: Math.ceil(srcMax * 1.15 * 10) / 10, overLongSource: false };
 }
 
 /** Extracts option `id` and `value` strings from a game's `index.ts` so they join neverTranslate. */
@@ -220,7 +280,7 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
     }
   }
   const mergedPlaceholders = [...phMap.values()];
-  const { slot: finalSlot, maxUnits } = classifySlotAndBudget({ file, key, fr, en, kind, slot, examples, glossary });
+  const { slot: finalSlot, maxUnits, overLongSource } = classifySlotAndBudget({ file, key, fr, en, kind, slot, examples, glossary });
   const neverTranslate = detectNeverTranslate(fr, en, glossary);
   for (const p of mergedPlaceholders) {
     const token = `{${p.name}}`;
@@ -239,6 +299,7 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
     en,
     maxUnits,
   };
+  if (overLongSource) record.overLongSource = true;
   if (mergedPlaceholders.length > 0) record.placeholders = mergedPlaceholders;
   if (examples && examples.length > 0) record.examples = examples;
   if (neverTranslate.length > 0) record.neverTranslate = neverTranslate;
@@ -772,9 +833,9 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
         entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.shape`, fr: stage.shape.fr, en: stage.shape.en, slot: 'option', glossary }));
         entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.outline`, fr: stage.outline.fr, en: stage.outline.en, glossary }));
         stage.controls.forEach((ctrl, ci) => {
-          entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.controls[${ci}].name`, fr: ctrl.name.fr, en: ctrl.name.en, slot: 'option', glossary }));
+          entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.controls[${ci}].name`, fr: ctrl.name.fr, en: ctrl.name.en, slot: 'status', glossary }));
           ctrl.ends?.forEach((end, ei) => {
-            entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.controls[${ci}].ends[${ei}]`, fr: end.fr, en: end.en, slot: 'button', glossary }));
+            entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.controls[${ci}].ends[${ei}]`, fr: end.fr, en: end.en, slot: 'status', glossary }));
           });
           ctrl.says.forEach((say, si) => {
             entries.push(makeEntry({ group: gameId, file: rel, key: `${stageName}.controls[${ci}].says[${si}]`, fr: say.fr, en: say.en, glossary }));
@@ -1455,6 +1516,7 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
   const unshapedArrayEntries = arrayEntries.filter(
     (e) => !['pair', 'voice', 'lines'].includes(e.kind) || !Array.isArray(e.fr) || !Array.isArray(e.en) || e.fr.length !== e.en.length,
   ).length;
+  const overLongSources = allEntries.filter((e) => e.overLongSource).length;
 
   const report = {
     totalEntries,
@@ -1468,6 +1530,7 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
       arrayEntriesTotal: arrayEntries.length,
       arrayEntriesByKind,
       unshapedArrayEntries,
+      overLongSources,
     },
     perGroup,
     perGame,
