@@ -9,6 +9,7 @@ import * as hanselAndGretel from './hansel-and-gretel';
 import * as jungleBook from './jungle-book';
 import * as norseMyths from './norse-myths';
 import * as odyssey from './odyssey';
+import * as sleepingBeauty from './sleeping-beauty';
 import * as tales from './tales';
 import * as treasureIsland from './treasure-island';
 import * as twentyThousandLeagues from './twenty-thousand-leagues';
@@ -28,4 +29,5 @@ export const STORIES: Readonly<Record<TableName, Readonly<Record<Lang, Story>>>>
   alice: both(alice),
   'jungle-book': both(jungleBook),
   'hansel-and-gretel': both(hanselAndGretel),
+  'sleeping-beauty': both(sleepingBeauty),
 };
