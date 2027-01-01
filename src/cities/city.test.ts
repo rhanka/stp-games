@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
 import { createPerspectiveCamera } from '../gl3d/camera';
 import type { Level } from '../gl3d/quality';
-import { Scene } from '../gl3d/scene';
+import { INSTANCE_FLOATS, Scene } from '../gl3d/scene';
 import { AIR, type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
 import { markRoad } from './mark';
@@ -138,6 +138,10 @@ describe('a city', () => {
     scene.begin(camera);
     TODAY.air!(scene, { x: 0, z: 0 });
     expect(sceneStats(scene).triangles).toBe(AIR[level]);
+    // A halo comes nearer by its own width: none may pass before the town.
+    const { data, count } = scene.batches.find(({ shape }) => shape === 'shadow')!;
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count * INSTANCE_FLOATS; i += INSTANCE_FLOATS) expect(Math.hypot(data[i + 3], data[i + 11]) - data[i + 12]).toBeGreaterThan(590);
     if (level === 'plain') for (const { triangles, drawCalls } of drive(city, level, 24)) {
       expect(triangles).toBeLessThanOrEqual(SHARE[level]);
       expect(drawCalls).toBeLessThanOrEqual(25);

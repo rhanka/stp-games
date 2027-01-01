@@ -29,12 +29,15 @@ export const air: Theme['air'] = (r3, { x, z }) => {
   r3.translate(x, 0, z);
   if (r3.level === 'plain') r3.still('sky', sky, () => {});
   r3.pop();
-  // Long banks of mist on a flat foot, which touch each other, and a few heaps on each. Every pixel of them is dear: fewer on a small device.
-  const heaps = r3.level === 'high' || r3.level === 'medium' ? 5 : 2;
+  // Long banks of mist on a flat foot, which touch each other, and a few heaps on each. Every pixel of them is dear: fewer on a small device than at the high and medium drawings.
+  const heaps = /^[hm]/.test(r3.level) ? 5 : 2;
   for (let i = 0; i < 7; i++) for (let k = 0; k <= heaps; k++) {
-    const angle = i * 0.9 + (k ? (k / heaps - 0.6) * 0.7 + chance(i, k) * 0.2 : 0);
+    const angle = i * 0.9 + (k ? (k / heaps - 0.5) * 0.8 : 0);
     const tall = k ? 60 + chance(i, k, 3) * 60 : 70;
-    r3.halo(x + Math.sin(angle) * FAR, 155 + chance(i, 4) * 90 + tall * 0.36, z - Math.cos(angle) * FAR, k ? tall * 2.6 : 800, [1, 1, 1, 0.85], 'mist', tall, chance(i, k, 5) * 9);
+    // A halo is drawn nearer than its place, by its own width: each one stands so far that this leaves 600 metres, behind the town.
+    const wide = k ? tall * 0.0033 : 0.62;
+    const far = 600 / (1 - wide);
+    r3.halo(x + Math.sin(angle) * far, (0.19 + chance(i, 4) * 0.11 + tall * 0.00045) * far, z - Math.cos(angle) * far, wide * far, [1, 1, 1, 0.85], 'mist', tall * 0.00125 * far, chance(i, k, 5) * 9);
   }
 };
 
@@ -64,14 +67,15 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
     const r = (k: number) => chance(from, i, k);
     const side = i % 2 ? 1 : -1;
     // A trench that was filled: one tone, between the wheels and the gutter.
-    if (detail > 0 && i % 3 === 0) strip(0.86 + r(1) * 0.06, s, s + (0.4 + r(2) * 0.6) * (e - s), side * 3.1, side * (3.5 + r(3) * 0.5));
-    if (i < detail * 2) glows.push({ at: at(s + r(4) * 5, side * (1.9 + r(5)), 0.03), size: 2.5 + r(6) * 2, paint: BLACK, strength: 0.5 + r(7) * 0.3, flat: true });
+    if (detail > 0 && i % 3 === 0) strip(0.88, s, e - r(2) * 3, side * 3.1, side * (3.5 + r(2) * 0.5));
+    if (i < detail * 2) glows.push({ at: at(s + r(4) * 5, side * (1.9 + r(5)), 0.03), size: 2.5 + r(6) * 2, paint: BLACK, strength: 0.65, flat: true });
   }
-  paint = line!;
   m.use('matte');
   for (const s of CROSSINGS) if (from <= s && s < to) {
     // The line in the middle stops there.
-    m.face(coat, UP, at(s - 0.6, -0.2, 0.034), at(s - 0.6, 0.2, 0.034), at(s + CROSSING + 0.6, 0.2, 0.034), at(s + CROSSING + 0.6, -0.2, 0.034));
+    paint = coat;
+    strip(1, s - 0.6, s + CROSSING + 0.6, -0.2, 0.2, 0.034);
+    paint = line!;
     for (let d = 1 - half(s); d < half(s) - 1.4; d++) strip(0.55 + chance(s, d) * 0.13, s, s + CROSSING, d, d + 0.5, 0.042);
   }
 }
@@ -96,20 +100,20 @@ export function green({ m, detail, from, to, at, edge, way }: Site): void {
   for (const tree of TREES) {
     const s = Math.abs(tree);
     if (s < from || s >= to) continue;
+    const sides = 4 + detail;
     const side = Math.sign(tree);
     const [x, y, z] = at(s, side * (edge(s, side) + 3.4), 0);
     const [wx, , wz] = way(s);
     m.base = [x, y, z];
     m.use('wood');
-    m.turn(BARK, [x, y, z], [[0.42, 0], [0.27, 0.7], [0.2, 5]], detail > 1 ? 7 : 4);
+    m.turn(BARK, [x, y, z], [[0.42, 0], [0.27, 0.7], [0.2, 5]], sides);
     if (detail > 0) for (const u of [-1, 1]) m.bar(BARK, [x, y + 2.3, z], [x - wz * u * 1.7, y + 5, z + wx * u * 1.7], 0.2);
     m.use('leaf');
     // Masses of leaves, all uneven and darker below.
-    const sides = 4 + detail;
     for (let k = 0; k < 2 + detail * 3; k++) {
       const r = (...i: number[]) => chance(s, k, ...i);
       const turn = k * 2.4 + r(1);
-      const far = detail ? 0.8 + r(2) * 1.5 : 0.6;
+      const far = 0.7 + r(2) * 1.5;
       const middle: V = [x + Math.sin(turn) * far, y + 5.7 + (r(3) - 0.4) * 2.8, z + Math.cos(turn) * far];
       const size = detail ? 0.75 + r(4) * 0.55 : 1.9;
       const green = (up: number): Paint => mix(hex(0x2b3825), hex(0x86905a), Math.max(0, Math.min(1, 0.36 + up * 0.32 + (middle[1] - y - 5.9) * 0.2)));
