@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 import { drawButton, drawUndo, faceOf, inkOf } from '../../gl/ivory';
 import type { Color, Renderer } from '../../gl/types';
 import { drawGlyph2D } from './glyphs';
@@ -397,14 +398,13 @@ export function drawDesk2D(r: Renderer, layout: Layout, s: DrawState) {
 }
 
 function wrapMeasured(r: Renderer, text: string, maxW: number, size: number, opt: typeof optBold | typeof optCenter): string[] {
-  const words = text.split(' ');
   const lines: string[] = [];
   let cur = '';
-  for (let i = 0; i < words.length; i++) {
-    const cand = cur ? `${cur} ${words[i]}` : words[i];
+  for (const [word, join] of tokensOf(text)) {
+    const cand = cur ? `${cur}${join}${word}` : word;
     if (cur && r.measureText(cand, size, opt) > maxW) {
       lines.push(cur);
-      cur = words[i];
+      cur = word;
     } else {
       cur = cand;
     }

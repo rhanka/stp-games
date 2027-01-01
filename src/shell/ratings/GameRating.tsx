@@ -8,6 +8,7 @@ import { RatingEditor } from './RatingEditor';
 import { StarsShown } from './Stars';
 import { ratings, type Rating } from './store';
 import { OpinionSlot } from '../../opinions/load';
+import { OPINIONS_ON } from '../../opinions/on';
 import { slot } from '../../core/storage';
 import { texts } from './texts';
 
@@ -100,7 +101,7 @@ export function GameRating({ meta }: { meta: GameMeta }) {
         <RatingNews last={changes.last} onUndone={stay} />
       </section>
       {!slot && <AccountSlot gameId={meta.id} gameTitle={meta.title} localRating={rating} />}
-      <OpinionSlot gameId={meta.id} gameTitle={meta.title} localRating={rating} />
+      {OPINIONS_ON && <OpinionSlot gameId={meta.id} gameTitle={meta.title} localRating={rating} />}
     </>
   );
 }

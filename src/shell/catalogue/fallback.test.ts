@@ -2,12 +2,31 @@
 import { h, render, type ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { expect, it, vi } from 'vitest';
-import { all, installPage, page } from '../testPage';
+import { all, FakeElement, installPage, page } from '../testPage';
 
 const drawing = { from: 'the game' };
 const solid = { parts: [] };
 vi.mock('virtual:pictures-fr', () => ({ default: { nouveau: () => Promise.resolve({ default: { nouveau: solid, voisin: solid } }) } }));
 vi.mock('virtual:spare-pictures-fr', () => ({ default: { serpent: drawing } }));
+
+/** The script of the boxes made by the games does not come. The painter of the 2D views is the real one: only its graphics card is not. */
+const asksForBoxes = vi.hoisted(() => vi.fn());
+vi.mock('./solidPainter', () => {
+  asksForBoxes();
+  throw new Error('no answer');
+});
+const drawn = vi.hoisted(() => vi.fn());
+vi.mock('../../gl/renderer', () => ({
+  GLRenderer: class {
+    setView() {}
+    resize() {}
+    frame(draw: (renderer: unknown) => void) {
+      draw({ clear: drawn });
+      return true;
+    }
+  },
+}));
+vi.mock('../../gl/theme', () => ({ readTheme: () => ({}) }));
 
 installPage();
 const { groundOf, painted } = await import('../theme/painted');
@@ -61,6 +80,41 @@ it('asks for the shelf of a game that has drawn its box, and only once the box i
   await loadShelf('nouveau');
   expect(pictures.value).toBe(before);
   await show(null);
+});
+
+it('draws the 2D view of a game without the script of the boxes, even when that one does not come', async () => {
+  const near = new Set<() => void>();
+  const usual = globalThis.IntersectionObserver;
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  Object.assign(FakeElement.prototype, { getContext: () => ({ drawImage() {} }), clientWidth: 100 });
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private tell: (entries: { isIntersecting: boolean }[]) => void) {}
+    observe() { near.add(() => this.tell([{ isIntersecting: true }])); }
+    unobserve() {}
+    disconnect() {}
+  });
+  const comesNear = () => { near.forEach((report) => report()); near.clear(); };
+  const isDrawn = () => all('canvas').map((canvas) => canvas.classes.has('cover-drawn'));
+  try {
+    painted.value = {};
+    pictures.value = { plat: { view: { width: 100, height: 100 }, area: { x: 0, y: 0, size: 100 }, colors: [['ffffffff', 'ffffffff']], marks: [['c', 0]] }, boite: solid as never };
+    await show(h(Cover, { id: 'plat' }));
+    comesNear();
+    await vi.waitFor(() => expect(isDrawn()).toEqual([true]));
+    expect(drawn).toHaveBeenCalledWith([1, 1, 1, 1]);
+    expect(asksForBoxes).not.toHaveBeenCalled();
+
+    // Only a box asks for its script. Its failure leaves the box empty, and the 2D view beside it is still drawn.
+    await show([h(Cover, { id: 'boite', key: 'boite' }), h(Cover, { id: 'plat', key: 'other' })]);
+    comesNear();
+    await vi.waitFor(() => expect(asksForBoxes).toHaveBeenCalled());
+    await vi.waitFor(() => expect(isDrawn()).toEqual([false, true]));
+    await vi.waitFor(() => expect(errors).toHaveBeenCalled());
+  } finally {
+    await show(null);
+    errors.mockRestore();
+    vi.stubGlobal('IntersectionObserver', usual);
+  }
 });
 
 it('shows the drawn pawn in place of one character, and leaves the others', async () => {

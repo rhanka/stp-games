@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 /** The text on its paper: cut into lines, with what is lit, framed or underlined in it. Made again only when it changes, never in a frame. */
 import type { Rect } from '../../core/contract';
 import { tied } from '../../core/words';
@@ -34,7 +35,7 @@ export function runsOf(r: Measure, sentences: readonly string[], size: number, a
   const space = wide('a a') - wide('aa');
   let [x, y] = [0, 0];
   sentences.forEach((sentence, index) => {
-    const words = tied(sentence).split(' ');
+    const words = tokensOf(tied(sentence));
     if (index > 0) {
       if (apart) [x, y] = [0, y + 1];
       else x += space;
@@ -49,14 +50,15 @@ export function runsOf(r: Measure, sentences: readonly string[], size: number, a
       from = at;
       text = '';
     };
-    words.forEach((word, i) => {
-      const longer = text === '' ? word : `${text} ${word}`;
+    words.forEach(([word, join], i) => {
+      at += join.length;
+      const longer = text === '' ? word : `${text}${join}${word}`;
       if (start + wide(longer) + (i === words.length - 1 ? tick : 0) > width && (text !== '' || start > 0)) {
         end(false);
         [start, y, from] = [0, y + 1, at];
         text = word;
       } else text = longer;
-      at += word.length + 1;
+      at += word.length;
     });
     x = start + wide(text) + tick;
     end(true);

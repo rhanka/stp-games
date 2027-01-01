@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GameModule } from '../core/contract';
 import type { Language } from '../core/i18n';
 import type { DrawCall } from '../core/testing';
+import { visualUnits } from '../core/words';
 import { toldBy, TWO_LINES } from './message';
 import { SAME_TITLES } from './sameTitles';
 
@@ -142,7 +143,7 @@ describe.each(ids)('%s', (id) => {
     const said = [...rounds.map((options) => site[language].play(module, options, false)), site[language].play(module, {}, true)];
     expect(left(said.flatMap(({ texts }) => texts), language)).toEqual([]);
     // Two lines of a phone of 320 px.
-    expect([...new Set(said.flatMap(({ statuses }) => statuses))].filter((text) => [...text].length > TWO_LINES)).toEqual([]);
+    expect([...new Set(said.flatMap(({ statuses }) => statuses))].filter((text) => visualUnits(text, true) > TWO_LINES)).toEqual([]);
     const cut = said.flatMap(({ drawn }) => drawn).filter(({ text, from, to, view }) => /\p{L}/u.test(text) && (from < 0 || to > view)).map(({ text }) => text);
     expect([...new Set(cut)]).toEqual([]);
   });

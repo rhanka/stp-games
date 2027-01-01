@@ -1,7 +1,7 @@
 import './theme/rungWin.css';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Age } from '../core/ages';
-import type { GameMeta, GameModule } from '../core/contract';
+import type { GameMeta, GameModule, GamepadChannel } from '../core/contract';
 import { resolveOptions } from '../core/options';
 import { partOf } from '../core/parts';
 import type { Session } from '../core/session';
@@ -46,17 +46,19 @@ interface LevelWinBarProps {
   minutes: RoundRules['minutes'];
   label: string;
   choose(id: string, value: string): void;
+  gamepads?: GamepadChannel;
 }
 
 /**
  * Shown after a won level: brief celebration on top (skippable by touch), solved board kept in sight, and a docked bar at the bottom.
  * Touches are ignored for 0.4 s (`useSettle`); keyboard and screen readers act at once. No timer advances alone.
  */
-export function LevelWinBar({ module, meta, session, minutes, label, choose }: LevelWinBarProps) {
+export function LevelWinBar({ module, meta, session, minutes, label, choose, gamepads }: LevelWinBarProps) {
   useSettle('rung-won');
   const panel = useRef<HTMLElement>(null);
   const [celebrating, setCelebrating] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [padWait, padNotice] = gamepads?.panel() || [];
   const options = session.options();
   const currentKey = rungKey(meta, options);
   const wonWithCurrent = wonSet(module, saved.of(meta.id));
@@ -79,7 +81,7 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
     choose(level.id, next[level.id]);
   };
   const advance = async () => {
-    if (!next || loading) return;
+    if (!next || loading || padWait) return;
     if (part !== undefined && openings.part(meta.id, part).peek() !== 'open') {
       const ended = session.state.peek();
       setLoading(true);
@@ -132,10 +134,11 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
         </div>
         {chapterDone && <p id="rung-chapter-done" class="rung-win-note">{texts.chapterDone(chapterDone)}</p>}
         {allDone && <p id="rung-all-done" class="rung-win-note">{texts.allLevelsWon}</p>}
-        {(minutes.reward.value || closure) && (
+        {(minutes.reward.value || closure || padNotice) && (
           <div class="rung-win-notes">
             <RoundReward id="rung-minutes" minutes={minutes} />
             <NextRound meta={meta} />
+            {padNotice}
           </div>
         )}
       </div>
@@ -146,13 +149,13 @@ export function LevelWinBar({ module, meta, session, minutes, label, choose }: L
               <Icon name="next" /><span>{texts.endSession}</span>
             </button>
           ) : canAdvance ? (
-            <button type="button" class="g-play rung-next" disabled={loading} onClick={advance}>
+            <button type="button" class="g-play rung-next" disabled={loading || padWait} onClick={advance}>
               <Icon name="next" /><span>{texts.nextLevel}</span>
             </button>
           ) : null}
           {!closure && (
             <>
-              <button type="button" class={canAdvance ? 'g-chip rung-secondary' : 'g-play rung-next'} onClick={session.restart}>
+              <button type="button" class={canAdvance ? 'g-chip rung-secondary' : 'g-play rung-next'} disabled={padWait} onClick={session.restart}>
                 <Icon name="again" /><span>{texts.replay}</span>
               </button>
               <button type="button" class="g-chip rung-secondary" onClick={leave}>

@@ -1,3 +1,4 @@
+import { visualUnits } from '../../core/words';
 import { learning } from '../learning/store';
 import { closureOf } from '../limits/closure';
 import { placeOf } from '../look';
@@ -43,7 +44,7 @@ export function Hero({ games }: { games: readonly GameCard[] }) {
       {meta && (
         <>
           <p class="g-eyebrow">{texts.featured}</p>
-          <p class="g-title" style={{ '--g-letters': Math.max(meta.title.length, 10) }}>{meta.title}</p>
+          <p class="g-title" style={{ '--g-letters': Math.max(visualUnits(meta.title), 10) }}>{meta.title}</p>
           <p class="g-about">{[playersOf(meta), ...categoryLabels(meta).filter((label) => label !== FOR_TWO)].join(' · ')}</p>
           <a class="g-play" href={gameHref(meta.id)}>
             <Icon name="play" />{texts.play}<span class="visually-hidden"> : {meta.title}</span>

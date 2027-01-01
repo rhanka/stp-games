@@ -28,10 +28,7 @@ export interface Picture {
   darkMarks?: Mark[];
 }
 
-const toColor = (hex: string): Color => {
-  const channel = (at: number) => parseInt(hex.slice(at, at + 2), 16) / 255;
-  return [channel(0), channel(2), channel(4), channel(6)];
-};
+const toColor = (hex: string) => [0, 2, 4, 6].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as unknown as Color;
 
 export function drawPicture(r: Renderer, { colors, marks, darkMarks }: Picture, dark: boolean): void {
   const palette = colors.map((pair) => toColor(pair[dark ? 1 : 0]));

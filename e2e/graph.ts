@@ -116,8 +116,8 @@ const CHOOSERS = ['plan.ts', 'units.ts', 'whole.ts', 'proof.ts', 'published.ts']
 export const UNSEEN: ReadonlySet<string> = new Set(`
   e2e/play.ts e2e/simulate.ts e2e/visual/make-sheet.ts e2e/visual/sheet.ts e2e/webkit/webkit.qa.ts e2e/wide/cost.qa.ts e2e/wide/wide.qa.ts playwright.webkit.config.ts playwright.wide.config.ts
   src/audio/worlds/render.ts src/ergo/approximate.ts src/gl3d/board/events.ts src/gl3d/testContext.ts src/gl3d/testFill.ts
-  src/gl3d/testing.ts src/pwa/testSite.ts src/core/look.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts src/shell/fonts/caprasimo-LICENSE.txt
-  src/shell/fonts/gabarito-LICENSE.txt src/shell/learning/testStorage.ts src/shell/testPage.ts src/voice/check.ts src/core/teacher.ts src/narrative/check.ts src/narrative/format.ts src/narrative/testing.ts
+  src/gl3d/testing.ts src/pwa/testSite.ts src/core/look.ts src/shell/build/virtual.d.ts src/shell/catalogue/card.ts
+  src/shell/learning/testStorage.ts src/shell/testPage.ts src/voice/check.ts src/core/teacher.ts src/narrative/check.ts src/narrative/format.ts src/narrative/testing.ts
 `.trim().split(/\s+/));
 
 /** The files that go through all the games by a pattern: the catalogue of the page, the one of its build, their looks, and the list of the unit tests. In one text, as above. */

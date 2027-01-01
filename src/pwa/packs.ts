@@ -86,12 +86,12 @@ export const findLanguages = (bundle: Bundle): Map<string, string> => new Map(LA
 /** The files that one language alone needs beside the texts of the shell: the stories of the escape games, src/shell/build/stories.ts. */
 export const findStories = (bundle: Bundle): Map<string, Language> => new Map(LANGUAGES.flatMap((language) =>
   Object.keys(bundle).filter((path) => /\/scenario\.json\?language=(\w+)/.exec(bundle[path].facadeModuleId ?? '')?.[1] === language).map((path) => [path, language] as const)));
-/** The files with the texts of a game made of parts, or of one of its parts, by language: the page loads one of them before the code, and the device keeps them all. */
+/** The files with the texts of a game or part: the page loads one before the code. */
 const wordsOf = (bundle: Bundle, name: string, language: Language) => startingWith(bundle, `virtual:words-${language}/${name}`);
 const allWordsOf = (bundle: Bundle, name: string) => LANGUAGES.flatMap((language) => wordsOf(bundle, name, language));
 /** The language of each of these files. The weight of a game counts one of them, as for the stories. */
-export const findWords = (bundle: Bundle, names: Iterable<string>): Map<string, Language> => new Map([...names].flatMap((name) =>
-  LANGUAGES.flatMap((language) => wordsOf(bundle, name, language).map((path) => [path, language] as const))));
+export const findWords = (bundle: Bundle): Map<string, Language> => new Map(LANGUAGES.flatMap((language) =>
+  Object.entries(bundle).filter(([, file]) => file.facadeModuleId?.startsWith(`\0virtual:words-${language}/`)).map(([path]) => [path, language] as const)));
 
 /** The games whose code is in this file. */
 const gamesIn = (file: BundleFile | undefined) =>
@@ -254,7 +254,8 @@ export function findLaters(bundle: Bundle, ids: Iterable<string>): Map<string, s
         continue;
       }
       if (own.has(start) || core.has(start)) throw new Error(`What ${id} shows later is loaded from the start`);
-      const files = [...reach(bundle, [start], true, new Set([...core, ...own]))];
+      const words = allWordsOf(bundle, `${id}/${file}.ts`);
+      const files = [...words, ...reach(bundle, [start], true, new Set([...core, ...own]))];
       const other = files.flatMap((path) => gamesIn(bundle[path])).find((inside) => inside !== id);
       if (other) throw new Error(`The game ${id} loads the code of the game ${other} later`);
       found.set(`${id}, ${name}`, files);
@@ -279,8 +280,8 @@ const KB = 1000;
  * Limits in bytes, as transferred. A game above `light` says that it is `large`, a visible line of its code, or has its limit in OWN_LIMITS.
  * `cards` are those of all the games in one language, `lists` all the lists of files, and `code` one share of the addresses of the games: they grow with the number of games, and
  * come after the first display. `rest` is what the shell adds to the page before the first game, and `scene` the 3D part, each counted once: neither in the page nor in the games that need it. So is `cities`, the builder of the cities. `sound` is the audio engine, apart
- * too, and `music` one score. `recordedPlayer` is the player and loop data that rounds with recordings ask for. `part` is what one choice of a game adds to it, or what it loads later. The texts of a game made of parts, and
- * those of its parts, count in one language. The extra 0.2 kB in `rest` covers the solo and garage start controls together.
+ * too, and `music` one score. `recordedPlayer` is the player and loop data that rounds with recordings ask for. `part` is what one choice of a game adds to it, or what it loads later. Split game and part texts count in one language.
+ * The extra 0.2 kB in `rest` covers the solo and garage start controls together.
  */
 export const LIMITS = { core: 130 * KB, cards: 30 * KB, lists: 40 * KB, code: 5 * KB, rest: 30.2 * KB, parents: 5 * KB, scene: 21 * KB, cities: 12 * KB, sound: 14 * KB, music: 2.5 * KB, recordedPlayer: 8 * KB, instrumentSamples: 1.5 * KB, recordedPiece: 565 * KB, recordedMusic: 2600 * KB, light: 40 * KB, part: 15 * KB, large: 8000 * KB, file: 2000 * KB } as const;
 

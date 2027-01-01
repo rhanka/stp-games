@@ -1,3 +1,4 @@
+import { visualUnits } from '../core/words';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta, Outcome } from '../core/contract';
@@ -26,6 +27,7 @@ interface EndPanelProps {
   actions?: ComponentChildren;
   /** The level of the round, if it is easy, medium or hard, or a rung. */
   rank: Rank | null;
+  disabled?: boolean;
   /** Starts a round at the level under this one. */
   onEasier(): void;
 }
@@ -34,7 +36,7 @@ interface EndPanelProps {
  * Lies over the last picture of the round, which stays in sight between the result and the buttons. What the round brought comes before the
  * invitation to rate.
  */
-export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, onEasier }: EndPanelProps) {
+export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, disabled, onEasier }: EndPanelProps) {
   useSettle('end');
   // The panel takes the focus, not its first button: a key still pressed must not start a new round. At once, as in the pause.
   const panel = useRef<HTMLElement>(null);
@@ -54,7 +56,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, a
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
       <div class={stars ? 'end-head' : 'end-head end-plain'}>
         {stars && <Stars id="end-stars" count={count} />}
-        <h2 id="end-title" class="g-result" style={{ '--g-letters': title.length }}>{title}</h2>
+        <h2 id="end-title" class="g-result" style={{ '--g-letters': visualUnits(title) }}>{title}</h2>
         {won && <p id="end-level">{rank.rungs ? texts.rung(rank.label, rank.rungs) : texts.level(rank.label)}</p>}
         <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${formatNumber(score)}.`}</span>}{best !== undefined && <span class="end-score"> {startTexts.best(best)}.</span>}</p>
         <div class="end-notes">
@@ -75,7 +77,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, a
           {/* In an app of one game, home would be the catalogue: there is none. */}
           {!solo.peek() && <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>}
           <button type="button" class="g-round g-main" onClick={session.stop}><Icon name="options" /><span class="visually-hidden">{texts.settings}</span></button>
-          <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} onClick={lower ? onEasier : session.restart}>
+          <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} disabled={disabled} onClick={lower ? onEasier : session.restart}>
             <Icon name="again" /><span>{lower ? (rank?.rungs ? texts.replayRung : texts.replayEasier)(lower.label) : texts.replay}</span>
           </button>
         </div>

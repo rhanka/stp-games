@@ -2,7 +2,7 @@
 // same name, with nothing to keep about which name is where: the page only has to know how many shares there are.
 
 /** Names in one share, about: more shares would each be too small to be compressed well. */
-const IN_A_SHARE = 24;
+const IN_A_SHARE = 20;
 
 /** How many shares a list of this many names has. */
 export const sharesFor = (names: number): number => Math.max(1, Math.ceil(names / IN_A_SHARE));
