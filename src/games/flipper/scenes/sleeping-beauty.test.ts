@@ -3,7 +3,6 @@ import { createRecordingRenderer, STEP } from '../../../core/testing';
 import { moodOf } from '../../../gl3d/moods';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { compile, LEVELS, type LevelName } from '../physics';
-import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
 import table from '../tables/sleeping-beauty';
 import { flatView, PARTS, solidView } from '../testing/parts';
