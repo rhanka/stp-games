@@ -76,5 +76,5 @@ it('keeps stories/show.ts out of the split language chunks and isolates each par
   expect(words.get('flipper')).toEqual(['games/flipper/texts.ts']);
   expect(words.get('flipper/mille-et-une-nuits')).toEqual(['games/flipper/stories/arabian-nights.ts']);
   expect(words.get('flipper/livre-de-la-jungle')).toEqual(['games/flipper/stories/jungle-book.ts']);
-  expect([...words.values()].flat()).not.toContain('games/flipper/stories/show.ts');
+  expect(words.get('flipper/later.ts')).toEqual(['games/flipper/stories/show.ts']);
 });

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { shareOf, sharesFor } from './shares';
 
 it('has one share for a short list, and shares of about the same size for a long one', () => {
-  expect([0, 1, 32, 33, 200].map(sharesFor)).toEqual([1, 1, 1, 2, 7]);
+  expect([0, 1, 20, 21, 200].map(sharesFor)).toEqual([1, 1, 1, 2, 10]);
   const names = Array.from({ length: 200 }, (_, index) => `made-up-${index}`);
   const counts = Array.from({ length: 7 }, (_, share) => names.filter((name) => shareOf(name, 7) === share).length);
   expect(counts.reduce((sum, count) => sum + count)).toBe(200);

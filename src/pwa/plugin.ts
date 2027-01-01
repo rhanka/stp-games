@@ -147,8 +147,8 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const rest = findRest(bundle as unknown as Bundle);
         const recordedPlayer = findRecordedPlayer(bundle as unknown as Bundle);
         const stories = findStories(bundle as unknown as Bundle);
-        const languages = new Map([...stories, ...findWords(bundle as unknown as Bundle, files.keys())]);
-        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, stories, later, rest);
+        const languages = new Map([...stories, ...findWords(bundle as unknown as Bundle)]);
+        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, languages, later, rest);
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), ...shares, 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');

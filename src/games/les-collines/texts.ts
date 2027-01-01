@@ -1,6 +1,5 @@
 /** Every text of the game, in French and in English: the words shared by the patiences are in src/patience/texts.ts. */
 import { spoken } from '../../core/i18n';
-import type { PatienceWords } from '../../patience/game';
 
 export const fr = {
   title: 'Les collines',
@@ -60,6 +59,5 @@ export const en: typeof fr = {
   ],
 };
 
-const own = spoken({ fr, en });
 export type Texts = typeof fr;
-export const texts: Texts & PatienceWords = own;
+export const texts = spoken({ fr, en });

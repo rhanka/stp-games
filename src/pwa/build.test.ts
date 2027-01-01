@@ -29,7 +29,7 @@ const plan = (files: Record<string, Output>) => files as unknown as Bundle;
 beforeAll(() => vi.stubEnv('NODE_ENV', 'production')); // otherwise the build is one for development
 afterAll(() => vi.unstubAllEnvs());
 
-it('publishes both languages for split game and part texts and one language for stories', { timeout: 60_000 }, async () => {
+it('publishes the active language of game, part and story texts in each download list', { timeout: 60_000 }, async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'stp-packs-'));
   try {
     const files = plan(await bundle({}, outDir));
@@ -40,9 +40,9 @@ it('publishes both languages for split game and part texts and one language for 
     for (const language of ['fr', 'en'] as const) {
       const packs = shares.flatMap((share) => readShare(share, language).packs);
       const pathsOf = (id: string) => packs.find((pack) => pack.id === id)!.files.map(([path]) => decodeURI(path.slice(2)));
-      for (const id of ['ecris-et-hop', 'flipper/tour-du-monde']) {
+      for (const id of ['sudoku', 'ecris-et-hop', 'flipper/tour-du-monde']) {
         const languages = pathsOf(id).flatMap((path) => /virtual:words-(fr|en)\//.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
-        expect.soft(languages.sort(), `${id} in ${language}`).toEqual(['en', 'fr']);
+        expect.soft(languages, `${id} in ${language}`).toEqual([language]);
       }
       const languages = pathsOf('bac-endormi').flatMap((path) => /\/scenario\.json\?language=(fr|en)$/.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
       expect(languages, `bac-endormi in ${language}`).toEqual([language]);
@@ -52,6 +52,10 @@ it('publishes both languages for split game and part texts and one language for 
     expect(offline).toContainEqual([`./${player}`, expect.stringMatching(/^sha256-/)]);
     expect(offline).toContainEqual(['./music/ile-au-tresor.mp3', expect.stringMatching(/^sha256-/)]);
     const stored = JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(worker)![1]);
+    const kept = new Set(stored.map(([path]: [string]) => path));
+    for (const [path] of findWords(files)) {
+      if (files[path].facadeModuleId?.endsWith('/sudoku')) expect(kept.has(`./${path}`), path).toBe(true);
+    }
     expect(stored).toContainEqual(offline.find(([path]: [string]) => path === `./${player}`));
     expect(await readFile(join(outDir, 'index.html'), 'utf8')).not.toContain(player);
   } finally {
@@ -210,7 +214,7 @@ it('gives each game a file of its own, within the limits, and none to the page',
     return [file.fileName, transferSize(file.fileName, typeof content === 'string' ? new TextEncoder().encode(content) : content)] as const;
   }));
   const parts = findParts(plan(files), games);
-  const budgets = (weights: ReadonlyMap<string, number>) => checkBudgets(coreSize(plan(files), weights), games, packs, weights, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files), [...games.map(({ id }) => id), ...parts.keys()])]), findPainter(plan(files)), rest, { recordedPlayer, instrumentSamples, showcase, code, cards: [...findCards(plan(files)).values()] });
+  const budgets = (weights: ReadonlyMap<string, number>) => checkBudgets(coreSize(plan(files), weights), games, packs, weights, findLater(plan(files), packs), scene, parts, sound, music, findCities(plan(files)), findLaters(plan(files), packs.keys()), new Map([...findStories(plan(files)), ...findWords(plan(files))]), findPainter(plan(files)), rest, { recordedPlayer, instrumentSamples, showcase, code, cards: [...findCards(plan(files)).values()] });
   expect(budgets(sizes)).toContain('recorded music player');
   expect(() => budgets(new Map(sizes).set(player, LIMITS.recordedPlayer + 1))).toThrow('recorded music player: 8001 bytes');
   expect(rest.reduce((total, path) => total + sizes.get(path)!, 0)).toBeGreaterThan(LIMITS.rest * 0.8);
