@@ -1,9 +1,10 @@
 /** What carries a ball takes it and lets it go as a thing with a weight: on every table, the ball as it is drawn at each update, from the hole or the rail before the ride to the place after it. */
 import { describe, expect, it } from 'vitest';
 import { STEP } from '../../../core/testing';
-import { BALL, type Ball, compile, type Rail } from '../physics';
+import { BALL, type Ball, compile } from '../physics';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES } from '../tables';
+import { before, carry, play, unlock } from './carry';
 import { PARTS, solidView } from './parts';
 import { openScene, steelAt } from './space';
 
@@ -15,46 +16,17 @@ const LEAP = 3.4;
 /** The weight of a ball in the air, in units and seconds of the film. */
 const WEIGHT = 24;
 
-/** Plays a ball through a ride, from what leads to it. Calls `seen` after each update with the place where the ball is drawn. */
-function carry(name: (typeof RIDES)[number][0], id: string, seen: (place: readonly number[], ball: Ball) => void) {
+const ride = (name: (typeof RIDES)[number][0], id: string, seen: (place: readonly number[], ball: Ball) => void) => {
   const round = createRound(compile(TABLES[name], 'classic'), 5, true);
-  const { sim } = round;
-  const view = solidView(round);
-  const scene = openScene();
-  const { parts, rails, holes, level: { pace } } = sim.world;
-  const hole = holes.find(({ part: { def } }) => def.to === id);
-  const way = rails.find(({ to }) => to === id) as Rail;
-  for (const { id: door, def } of parts) if (hole && def.opens === hole.part.id) {
-    sim.set(door, false);
-    sim.set(hole.part.id, true);
-  }
-  sim.balls.length = 0;
-  for (let i = 0; i < 90; i++) view.update(STEP);
-  const i = hole ? 0 : way.s.findIndex((s) => s > way.len - 0.6);
-  const ball = sim.add(hole ? { x: hole.x, z: hole.z + 0.2, vz: -3 } : { rail: way, i, s: way.s[i], v: 8, x: way.pts[i][0], y: way.pts[i][1], z: way.pts[i][2] });
-  let after = 0;
-  let ridden = false;
-  while (ball.live && after < 30) {
-    view.before();
-    sim.step();
-    view.see();
-    view.update(STEP);
-    view.between(STEP);
-    scene.reset();
-    view.render(scene, null);
-    seen(steelAt(scene)[0], ball);
-    ridden ||= ball.rail?.part.id === id;
-    if (ridden && ball.rail?.part.id !== id) after++;
-  }
-  expect(ridden).toBe(true);
-  return { film: pace * STEP, hole };
-}
+  expect(carry({ round, view: solidView(round), scene: openScene() }, id, seen)).toBe(true);
+  return { film: round.sim.world.level.pace * STEP, hole: before(round, id).hole };
+};
 
 describe.each(RIDES)('%s, %s', (name, id) => {
   it('takes its ball and lets it go as a thing with a weight: nothing stops it, turns it or pulls it down at once, and only what is under it stops its fall', () => {
     /** `over`: how far the ball is drawn above the place that the rules give it. */
     const places: { at: readonly number[]; rail: string; over: number; sunk: boolean }[] = [];
-    const { film, hole } = carry(name, id, (at, { rail, y, r, hole }) => places.push({ at, rail: rail?.part.id ?? 'floor', over: at[1] - r - y, sunk: !!hole }));
+    const { film, hole } = ride(name, id, (at, { rail, y, r, hole }) => places.push({ at, rail: rail?.part.id ?? 'floor', over: at[1] - r - y, sunk: !!hole }));
     const speeds = places.slice(1).map(({ at }, n) => at.map((k, axis) => (k - places[n].at[axis]) / film));
     const wrong: string[] = [];
     let [flown, landed] = [0, 0];
@@ -80,6 +52,45 @@ describe.each(RIDES)('%s, %s', (name, id) => {
     expect(flown).toBeGreaterThan(8);
     expect(landed).toBeGreaterThan(0);
   });
+});
+
+/** Every ramp and every hole that takes a ball from the floor, a little beside its middle. */
+const TAKEN = worlds.flatMap(([name, { parts }]) => parts.filter(({ def }) => !def.floor && (def.mouth || def.kind === 'hole')).map(({ id }) => [name, id] as const));
+it.each(TAKEN)('rolls to the middle of what takes it from the floor, and is not put there: %s, %s', (name, id) => {
+  const round = createRound(compile(TABLES[name], 'classic'), 5, true);
+  const { sim } = round;
+  const { def, rail } = sim.world.byId[id];
+  const stage = { round, view: solidView(round), scene: openScene() };
+  let all = 0;
+  for (const side of [-1, 1]) for (const speed of [9, 26]) {
+    unlock(round, id);
+    sim.balls.length = 0;
+    for (let i = 0; i < 90; i++) stage.view.update(STEP);
+    const [x, z] = rail ? [(def.mouth![0][0] + def.mouth![1][0]) / 2, (def.mouth![0][1] + def.mouth![1][1]) / 2] : def.at!;
+    const [dx, dz] = rail ? [rail.dx, rail.dz] : [0, -1];
+    const beside = side * (rail ? 0.38 : 0.8 * def.r!);
+    const away = rail ? 0.9 : 0.6 * def.r! + (1.5 * speed) / 60; // one update before it is taken
+    const ball = sim.add({ x: x - dz * beside - away * dx, z: z + dx * beside - away * dz, vx: dx * speed, vz: dz * speed });
+    const asideOf = (at: readonly number[]) => (at[2] - z) * dx - (at[0] - x) * dz;
+    play(stage);
+    let [was] = steelAt(stage.scene);
+    let taken = 0;
+    for (let n = 0; n < 60 && ball.live && taken < 14; n++) {
+      play(stage);
+      const [at] = steelAt(stage.scene);
+      const aside = asideOf(at);
+      if (ball.s > 0 || ball.hole) {
+        taken++;
+        const gone = Math.hypot(at[0] - was[0], at[2] - was[2]);
+        // On a ramp never more aside than ahead, unless it is so slow that its way aside is that of a slow ball too. A hole takes it in some updates.
+        expect(Math.abs(aside - asideOf(was)), `update ${taken}, ${aside.toFixed(2)} beside`).toBeLessThan(rail ? Math.max(0.04, 0.72 * gone) : 0.16);
+      }
+      was = at;
+    }
+    all += taken;
+    if (!rail && taken > 9) expect(Math.abs(asideOf(was))).toBeLessThan(0.01);
+  }
+  expect(all).toBeGreaterThan(20);
 });
 
 it('takes a ball out of a hole, from rest, on every ride that ends on the floor, and from a rail on the others', () => {

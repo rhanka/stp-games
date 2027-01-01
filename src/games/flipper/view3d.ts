@@ -10,7 +10,7 @@ import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, hex, LIP, Pen, RAD, VEILS } from './kit';
+import { BALLS, BEADS, type Cut, cutOf, hex, LIP, Pen, RAD, sideAt, VEILS } from './kit';
 import { ENDED, pushed, smooth, standing, TIME } from './motion';
 import { FLAT } from './part';
 import type { Ball, Rail, World } from './physics';
@@ -127,16 +127,11 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   /** The same seconds for the flippers, which never wait for the next update. */
   let lead = 0;
   const film = world.level.pace * STEP;
-  /** The way of a ball where a rail starts, or ends, in units of 1. */
-  const heading = ({ pts }: Rail, end?: boolean) => {
-    const [a, b] = pts.slice(end ? -2 : 0);
-    const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
-    return [(b[0] - a[0]) / long, (b[2] - a[2]) / long];
-  };
-  /** The way by which the ball of each ride comes, and the one by which it leaves. */
-  const ways = new Map(world.rails.filter(({ ride }) => ride).map((rail) => [rail, [
-    heading(world.rails.find(({ to }) => to === rail.part.id) ?? rail, true), heading(byId[rail.to!]?.rail ?? rail, !rail.to),
-  ]]));
+  /** What is across the way by which the ball of each ride comes, and across the one by which it leaves. */
+  const ways = new Map(world.rails.filter(({ ride }) => ride).map((rail) => {
+    const first = world.rails.find(({ to }) => to === rail.part.id) ?? rail;
+    return [rail, [sideAt(first.pts, first.pts.length - 1), rail.to ? sideAt(byId[rail.to].rail!.pts, 0) : sideAt(rail.pts, rail.pts.length - 1)]];
+  }));
   const at = { x: 0, y: 0, z: 0, s: 0 };
   /**
    * The foot of a ball after an update, from where it was drawn before. The rules know no weight: it sinks in a hole, falls from the end of a rail with the
@@ -149,6 +144,16 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       : last && !rail ? Math.max(0, last.y - last.fall - WEIGHT * film * film) : q.y;
     at.z = q.z;
     at.s = q.s;
+    // A hole and a ramp take a ball in their middle at once. It rolls there from where it came: what it still is beside it gets less at each update.
+    if (last && hole) {
+      at.x += 0.75 * (last.x - q.x);
+      at.z += 0.75 * (last.z - q.z);
+    } else if (last && rail?.part.def.mouth && q.s > 0 && q.s < 4) {
+      const [nx, nz] = sideAt(rail.pts, q.i);
+      const beside = ((last.x - q.x) * nx + (last.z - q.z) * nz) * Math.exp(-Math.min(Math.abs(q.v) * film, q.s) - 0.02);
+      at.x += beside * nx;
+      at.z += beside * nz;
+    }
     if (!rail?.ride || rail.part.def.beats) return;
     // A ride that ends on the floor has taken its ball out of a hole.
     if (rail.out) {
@@ -159,8 +164,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     const [from, to] = ways.get(rail)!;
     const on = rail.out ? 0 : rolled(q.v, q.wait);
     const back = rolled(rail.out || q.v, rail.ride - q.wait);
-    at.x += on * from[0] - back * to[0];
-    at.z += on * from[1] - back * to[1];
+    at.x += back * to[1] - on * from[1];
+    at.z += on * from[0] - back * to[0];
   };
   /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
   const glide = (q: Ball) => {
