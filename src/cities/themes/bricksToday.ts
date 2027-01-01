@@ -110,9 +110,7 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
     }
   }
   paint = line!;
-  for (const s of CROSSINGS) if (from <= s && s < to) for (let d = 1 - half(s); d < half(s) - 1.4; d++) for (let k = 0; k < 3.3; k += 1.1) {
-    strip(0.55 + chance(s, d, k) * 0.13, s + k, s + k + 1.1, d, d + 0.5, 0.024);
-  }
+  for (const s of CROSSINGS) if (from <= s && s < to) for (let d = 1 - half(s); d < half(s) - 1.4; d++) strip(0.55 + chance(s, d) * 0.13, s, s + 3.3, d, d + 0.5, 0.024);
 }
 
 /** Where a pair of flags hangs: metres of the lap of the place. */
@@ -141,7 +139,7 @@ export function green({ m, detail, from, to, at, edge, way }: Site): void {
     m.use('wood');
     m.turn(hex(0x8d8069), [x, y, z], [[0.24, 0], [0.15, 4.4]], detail > 1 ? 6 : 3);
     m.use('leaf');
-    for (let k = 0; k < [7, 7, 10, 16][detail]; k++) {
+    for (let k = 0; k < 3 + detail * 4; k++) {
       const r = (i: number) => chance(s, k, i);
       ball(m, mix(hex(0x3f5a2c), hex(0x7d9148), r(3)), [x + (r(2) - 0.5) * 3, y + 4.1 + r(3) * 2.8, z + (r(4) - 0.5) * 3], 0.6 + r(5) * 0.5, 5);
     }
