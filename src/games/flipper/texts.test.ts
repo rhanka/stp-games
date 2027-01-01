@@ -78,5 +78,6 @@ it('puts stories/show.ts in the late language chunk and isolates each part story
   expect(words.get('flipper/livre-de-la-jungle')).toEqual(['games/flipper/stories/jungle-book.ts']);
   expect(words.get('flipper/hansel-et-gretel')).toEqual(['games/flipper/stories/hansel-and-gretel.ts']);
   expect(words.get('flipper/belle-au-bois-dormant')).toEqual(['games/flipper/stories/sleeping-beauty.ts']);
+  expect(words.get('flipper/thesee-et-le-minotaure')).toEqual(['games/flipper/stories/theseus.ts']);
   expect(words.get('flipper/later.ts')).toEqual(['games/flipper/stories/show.ts']);
 });

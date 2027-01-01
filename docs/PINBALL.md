@@ -1,6 +1,6 @@
 # Storybook pinball
 
-Ten tables, ten stories free of rights, one machine. Written on 22 December 2026. The look, the materials and the limits of motion come from
+Thirteen tables, thirteen stories free of rights, one machine. Written on 22 December 2026. The look, the materials and the limits of motion come from
 [3D_DIRECTION.md](3D_DIRECTION.md); the lots for the developers are in [PINBALL_BUILD.md](PINBALL_BUILD.md).
 
 | Treasure Island, at sunset | Twenty Thousand Leagues, under water |
@@ -13,9 +13,9 @@ The game ports it to TypeScript and does not invent it again.
 | File | What it holds |
 | --- | --- |
 | `physics.mjs` | ball, flippers, solids, rails, holes, zones; levels; lower third |
-| `trace.mjs`, `trace.json` | twelve rounds, gesture by gesture, with the fingerprint of every position: the port plays them again |
+| `trace.mjs`, `trace.json` | fifteen rounds, gesture by gesture, with the fingerprint of every position: the port plays them again |
 | `rules.mjs` | steps, goals, points, balls |
-| `tables/*.mjs` | the ten tables as data; `plans/*.svg` shows them, drawn from this data by `plan.mjs` |
+| `tables/*.mjs` | the thirteen tables as data; `plans/*.svg` shows them, drawn from this data by `plan.mjs` |
 | `texts.mjs` | every text of the game in French and in English, with a check of the lengths |
 | `coasts.mjs`, `figures.mjs` | the drawings made by hand that the game keeps as letters: the coasts of Eighty Days, the figures of the Odyssey and of the Nine Worlds |
 | `lights.mjs` | the hour of each table: light, sky, lamps, colour of the trail |
@@ -1278,6 +1278,23 @@ A stone castle asleep behind a thorny briar hedge that opens rose by rose, a 4.9
 
 **Traps.** After Jacob and Wilhelm Grimm, *Dornröschen* (1857) only: no invented princess or fairy names, no dragon, no spinning-wheel harm, no ballet or film imagery, and no kiss as a goal of the game (the adaptation opens the shutters and wakes the castle on tower arrival). Both one-way rose gates span their full segment with a large gold uphill arrow showing the allowed shot direction in both portrait and wide views.
 
+### 10.13 Thésée et le Minotaure · Theseus & the Minotaur
+
+<img src="design/pinball/plans/theseus.svg" width="270" align="right" alt="Plan of the table Theseus and the Minotaur">
+
+A bright harbour of Crete: behind the arch the maze rises in three terraces of warm stone with red columns and short walls, the Minotaur sits in its hall, and a ship waits at the quay. The floor carries the rings of a labyrinth in thin mosaic. **Built.** Shapes: `src/games/flipper/scenes/theseus.ts`.
+
+**The toy: the red thread and the walk of Theseus.** The ball of thread (`spool`) and the left lane (`west`) give the thread. In the maze three flat marks are crossed uphill in order (`s1`, `s2`, `s3`), on a diagonal that rises to the left around the stone heart; the same thread is laid behind the ball, piece by piece, while a small Theseus walks as far through the terraces. At the last mark the Minotaur closes his eyes. The way out (`t1`, `t2`, `t3`) rises to the right: the thread already lies there and is wound up at each knot, and Theseus walks back. Then three oars go down (`oar1` to `oar3`), the gangway (`ship`) is climbed, and the square sail opens in 0.7 s.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `thread` | **Le fil d’Ariane.** Vise la pelote et le couloir gauche. *Ariane confie le fil à Thésée.* | **Ariadne’s thread.** Hit the ball of thread and the left lane. *Ariadne gives Theseus the thread.* |
+| 2 `maze` | **Vers le Minotaure.** Monte par le premier trait. / Passe le deuxième trait en montant. / Vise le dernier trait vers la gauche. *Le Minotaure s’endort. Suis le fil !* | **Into the maze.** Shoot up through the first mark. / Cross the second mark on the way up. / Aim for the last mark to the left. *The Minotaur falls asleep. Follow the thread!* |
+| 3 `exit` | **La sortie.** Monte par le premier nœud. / Franchis le deuxième nœud en montant. / Monte vers la droite au dernier nœud. *Le fil mène au port.* | **The way out.** Shoot up through the first knot. / Cross the second knot on the way up. / Aim up to the right for the last knot. *The thread leads to the harbour.* |
+| 4 `sail` | **Le navire.** Abaisse les trois rames et gravis la rampe droite. *Thésée quitte la Crète avec Ariane.* | **The ship.** Lower the three oars and climb the right ramp. *Theseus leaves Crete with Ariadne.* |
+
+**Traps.** After Ovid, *Metamorphoses* VIII, in Latin: no modern translation, film, game or brand. In Ovid the Minotaur is killed; here he falls asleep, without a fight or a weapon, because children play from seven years on. The story stops at the departure: nothing is said of Naxos. Marks count uphill only and in order, so one fast shot can pass several of them, and a ball that rolls back gives nothing.
+
 ## 11. Distance from known tables
 
 Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
@@ -1297,5 +1314,6 @@ come from our own data, and the lower third is ours too, since it has no outer l
 | The Jungle Book | none found (partial search) | a ramp that turns its head |
 | Hansel & Gretel | Grimm Tales digital anthology (partial search) | two stacked door-to-hole locks, parting wafer roof leaves, white duck two-crossing finish; no oven, no harm |
 | Sleeping Beauty | Grimm Tales digital anthology (partial search) | two angled one-way rose gates hiding uphill lanes, rose-by-rose briar hedge, sleeping court spots, tower climb awakening; no dragon, no kiss, no harm |
+| Theseus & the Minotaur | none found (no new search made) | floor marks passed in order along two diagonals, a thread that the ball lays down and winds up, a maze of terraces where a figure walks as far as the ball; no fight |
 
 If a reviewer finds a table that uses one of our mechanisms for the same story, the mechanism changes before the table is built.
