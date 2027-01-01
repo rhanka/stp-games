@@ -20,7 +20,7 @@ The game ports it to TypeScript and does not invent it again.
 | `texts.mjs` | every text of the game in French and in English, with a check of the lengths |
 | `coasts.mjs`, `figures.mjs` | the drawings made by hand that the game keeps as letters: the coasts of Eighty Days, the figures of the Odyssey and of the Nine Worlds |
 | `lights.mjs` | the hour of each table: light, sky, lamps, colour of the trail |
-| `check.mjs`, `robot.mjs` | the validator and its three players |
+| `check.mjs`, `robot.mjs`, `sides.mjs` | the validator, its three players, and the counter of the balls lost by a side |
 | `pictures/*.mjs` | the two pictures: shapes, colours and lights of the two complete tables, and the shapes that all tables share (`kit.mjs`) |
 
 (r) means read on the pictures, (m) measured by the validator, (computed) computed from the numbers. Nothing ran on a phone: speed on a phone is *unverified*.
@@ -32,8 +32,9 @@ The game ports it to TypeScript and does not invent it again.
 2. **The same physics for everybody.** Ball, walls, slopes and kicks are the same in every table and at every level. A level only plays the same film slower,
    makes the flippers longer, bends a good shot towards its goal, and gives back a ball lost too early.
 3. **A ball is lost only between the flippers**, where the player could do something. There is no outer lane: down the sides, a ledge always leads the ball to a
-   flipper. The robots check it where the ball goes past the pins of the flippers: a flipper can still throw a ball that is already between them into a corner
-   below, and that ball is lost in the middle all the same.
+   flipper. What is promised: no ball leaves without having passed the opening, the gap between the tips of the two flippers where they are at that moment; not
+   behind a slingshot, not over the pin of a flipper. What is normal: once a ball has passed the opening, the tip of a rising flipper may throw it into a corner
+   under the apron, and it is lost there. `sides.mjs` counts the balls that break the promise, for the robots and for the tests: 0 in 96 rounds of each player.
 4. **One finger is enough, two are welcome.** A six-year-old tells a story at the calm level in every round tried (m); an adult who plays well finds the quick level
    hard.
 5. **The ball is the brightest thing** and is never hidden, except inside a toy that carries it, and then the toy is what the player looks at.
