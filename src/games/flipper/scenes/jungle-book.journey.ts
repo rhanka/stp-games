@@ -10,7 +10,7 @@ import table, { CATCH, GIVE, HOLD, THROW } from '../tables/jungle-book';
 import type { Place } from '../tables/types';
 import type { TableView } from './types';
 
-export type Jungle = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>;
+export type Jungle = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding' | 'balls'>;
 
 /** Where the fire pot, Baloo, the monkey well, Council Rock, Kaa's head and Shere Khan stand on the table. */
 export const POT: Place = [-4.58, 11.98];
@@ -143,6 +143,22 @@ export const tigerStepBack = (view: Jungle) => (0.5 * tigerHits(view)) / tigerTo
 export const tigerEmerge = (view: Jungle) => (
   view.told >= 0 ? 1 : view.step < 3 ? 0 : smooth(view.since / 0.5)
 );
+
+/** The most that a ball on the floor asks, from 0 to 1. */
+const asked = ({ balls }: Jungle, by: (x: number, z: number) => number) => balls.reduce((most, { x, z, rail, hole }) => (rail || hole ? most : Math.max(most, by(x, z))), 0);
+
+/**
+ * How high Shere Khan leaps, from 0 to 1, for a ball that rolls where he stands: it comes from the side or from behind, and goes under him. His plate stops those that
+ * come from the front, and he stays on his paws before them.
+ */
+export const tigerHop = (view: Jungle) => asked(view, (bx, bz) => {
+  const [x, z] = [bx - TIGER[0], bz - TIGER[1]];
+  const behind = x * TIGER_BACK[0] + z * TIGER_BACK[1];
+  return smooth(behind * 2 + 0.6) * smooth(1.9 - Math.abs(x * TIGER_BACK[1] - z * TIGER_BACK[0])) * smooth(3.1 + tigerStepBack(view) - behind);
+});
+
+/** How low the flames of torch `index` lie, from 0 to 1, under a ball that rolls over them. */
+export const pressed = (view: Jungle, index: number) => asked(view, (x, z) => smooth(2.4 - 2 * Math.hypot(x - TORCH_PLACES[index][0], z - TORCH_PLACES[index][1])));
 
 /** Progress (0 to 1 in 700 ms) of Shere Khan turning and leaping over the far wall unharmed when told. */
 export const tigerLeap = (view: Jungle) => (view.told >= 0 ? smooth(view.told / 0.7) : 0);

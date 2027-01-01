@@ -590,8 +590,11 @@ export function odyssey(world: World): Scenery {
       const went = walked(view);
       along(WALK, went, at);
       const steps = view.riding('ram') || (went > 0.05 && went < WALK.long) ? went * 5 : 0;
+      // It leaps over a ball that rolls in, and stands over it once it lies in the hole.
+      let hop = smooth(left(view.age('cave'), 0.3));
+      for (const { x, z, rail, hole } of view.balls) if (!rail && !hole) hop = Math.max(hop, smooth(2.6 - 1.6 * Math.hypot(x - 0.05, z - 4.9)));
       r.push();
-      r.translate(at[0], at[1] - 0.1 + 0.05 * Math.abs(Math.sin(steps)), at[2]);
+      r.translate(at[0], at[1] - 0.1 + 0.05 * Math.abs(Math.sin(steps)) + 0.75 * hop, at[2]);
       r.rotateY(at[3]);
       show.ram(r);
       for (const foot of FEET) stand(r, show.leg, foot[0], 1.04, foot[1], 0, 0, 0.45 * Math.sin(steps + foot[2]));

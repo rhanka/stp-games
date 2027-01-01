@@ -48,7 +48,7 @@ const open = (reducedMotion = false, level: LevelName = 'classic') => {
 };
 
 const jungle = (more: Partial<Jungle> = {}): Jungle => ({
-  time: 1, pace: LEVELS.classic.pace, step: 0, since: 1e9, told: -1, age: () => 1e9, on: () => true, left: () => 0, riding: () => undefined, ...more,
+  time: 1, pace: LEVELS.classic.pace, step: 0, since: 1e9, told: -1, age: () => 1e9, on: () => true, left: () => 0, riding: () => undefined, balls: [], ...more,
 });
 
 describe('the light of each step', () => {

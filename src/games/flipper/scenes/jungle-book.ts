@@ -15,9 +15,9 @@ import {
 import { arch, hour, left, smooth, squash, tilt } from '../motion';
 import { type Ball, curve, LANE, type World } from '../physics';
 import {
-  ACROSS, BEAR, type Hands, hands, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, POT, SHOULDER, SKIES,
-  TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES, wolfCheer,
-  WOLVES,
+  ACROSS, BEAR, type Hands, hands, KAA_HEAD, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, kaaRiding, LAIRS, lotusClose, LOTUSES, MONKEYS, POT, pressed, SHOULDER,
+  SKIES, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerHop, tigerLeap, tigerStepBack, TORCH_PLACES, TORCHES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES,
+  wolfCheer, WOLVES,
 } from './jungle-book.journey';
 import {
   AMBER, BAMBOO, BEAR_FUR, CLAY, CREAM, EMBER, KAA_GOLD, KAA_OLIVE, LEAF, LEAF_BRIGHT, leafShape, LOTUS, lotusMark, MONKEY_FUR,
@@ -598,11 +598,12 @@ export function jungleBook(world: World): Scenery {
         if (lit > 0.02) {
           litCount++;
           const dance = time > 0 ? 1 + 0.12 * Math.sin(time * 11 + i * 2.1) : 1;
-          const size = lit * (1 + 0.45 * flare) * dance;
+          const low = pressed(view, i); // a ball rolls over it
+          const size = lit * (1 + 0.45 * flare) * dance * (1 - 0.95 * low);
           stand(r, show.flame, tx, 0.08, tz, time * 1.2 + i, 0, 0, size);
-          FIRE_HALO[3] = (0.5 + 0.3 * flare) * lit;
+          FIRE_HALO[3] = (0.5 + 0.3 * flare) * lit * (1 - 0.6 * low);
           r.halo(tx, 0.14, tz, (1.1 + 0.45 * flare) * lit, FIRE_HALO, true);
-          r.halo(tx, 0.48, tz, (1.15 + 0.45 * flare) * lit, FIRE_HALO);
+          r.halo(tx, 0.48 - 0.34 * low, tz, (1.15 + 0.45 * flare) * lit, FIRE_HALO);
         } else if (view.step === 2 && view.told < 0) {
           // Unlit torches gently smoke right at their spots during step 3.
           for (let k = 0; k < 2; k++) {
@@ -617,7 +618,7 @@ export function jungleBook(world: World): Scenery {
       const swat = left(view.age('bear'), 0.4);
       stand(r, show.baloo, BEAR[0] - 0.16 * arch(swat), 0.14, BEAR[1], -0.72, 0.22 * arch(swat), 0, 0.86);
 
-      // 9. Step 4: Shere Khan emerges in 500 ms, steps back while staying close behind his fixed flame-barrier plate, and leaps over the far wall in 700 ms when told.
+      // 9. Step 4: Shere Khan emerges in 500 ms, steps back while staying close behind his fixed flame-barrier plate, leaps over a ball that rolls where he stands, and over the far wall in 700 ms when told.
       const up = view.up('tiger');
       if (up > 0 || view.told >= 0) {
         if (up > 0) {
@@ -635,11 +636,12 @@ export function jungleBook(world: World): Scenery {
         const baseZ = TIGER[1] + TIGER_BACK[1] * (0.58 + back);
         const px = lerp(baseX, 0.1, leap);
         const pz = lerp(baseZ, -2.6, leap);
-        const py = lerp(-0.55, 0.02, emerge) + 3.2 * arch(leap);
+        const hop = tigerHop(view);
+        const py = lerp(lerp(-0.55, 0.02, emerge), 0.8, hop) + 3.2 * arch(leap);
         const turn = tigerAngle + Math.PI * smooth(leap * 2.2);
         const visible = leap < 0.99;
         if (visible) {
-          stand(r, show.tiger, px, py, pz, turn, -0.35 * arch(leap), growl, 0.85 + 0.15 * emerge, 0.25 * flare);
+          stand(r, show.tiger, px, py, pz, turn, -0.35 * arch(leap) - 0.12 * hop, growl, 0.85 + 0.15 * emerge, 0.25 * flare);
         }
       }
 
