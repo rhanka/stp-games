@@ -1261,6 +1261,23 @@ Deep pine woods by night, a gingerbread house whose wafer roof opens in two leav
 
 **Traps.** After Jacob and Wilhelm Grimm (1857): no oven episode, no harm, no named witch, no candy brand or film imagery. The first chapter asks only for `crumb`, with one hit on calm and classic and two on quick.
 
+### 10.12 La Belle au bois dormant · Sleeping Beauty
+
+<img src="design/pinball/plans/sleeping-beauty.svg" width="270" align="right" alt="Plan of the table Sleeping Beauty">
+
+A stone castle asleep behind a thorny briar hedge that opens rose by rose, a 4.9-high pointed tower with a dark slit, the sleeping court (cook, flies, horses, hound, and doves) waking spot after spot, and light turning from blue sleep to gold morning. **Built.** Shapes: `src/games/flipper/scenes/sleeping-beauty.ts`.
+
+**The toy: one-way rose hedge gates and the awakening castle.** After the tower key (`key`) and spindle (`spindle`) begin the century of sleep, two angled one-way rose gates (`thornL`, `thornR`) let uphill shots slip through to the hidden rose lanes (`roseL`, `roseR`) while rebounding downhill balls on separate lines. Crossing each gap tips the rose petals back 50° for 0.22 s and opens the briar hedge behind the arch rose by rose; when the sleeping court (`court`) starts, the gates lay flat in 0.1 s and three floor medallions (`horse`, `hound`, `dove`) light up. Reaching the left lane (`west`) and the right tower ramp (`tower`) in order awakens the castle: all three arched shutters open and the doves lift their heads by 0.25 in 0.6 s.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `sleep` | **Le fuseau.** Vise la clé de la tour et le fuseau. *Tout le château s’endort pour cent ans.* | **The spindle.** Hit the tower key and the spindle. *The whole castle sleeps for a hundred years.* |
+| 2 `flowers` | **La haie en fleurs.** Monte entre les roses de chaque passage. *Les roses se referment derrière le prince.* | **A hedge in bloom.** Shoot up through both gaps in the roses. *The roses close behind the prince.* |
+| 3 `court` | **La cour endormie.** Trouve le cheval, le chien et la colombe. *Même les mouches dorment encore.* | **The sleeping court.** Find the horse, the dog and the dove. *Even the flies are still asleep.* |
+| 4 `wake` | **La tour.** Entre par le couloir de gauche. / Monte la rampe droite de la tour. *La Belle ouvre les yeux. Le château s’éveille !* | **The tower.** Take the left lane. / Climb the tower on the right ramp. *She opens her eyes. The castle wakes up!* |
+
+**Traps.** After Jacob and Wilhelm Grimm, *Dornröschen* (1857) only: no invented princess or fairy names, no dragon, no spinning-wheel harm, no ballet or film imagery, and no kiss as a goal of the game (the adaptation opens the shutters and wakes the castle on tower arrival). Both one-way rose gates span their full segment with a large gold uphill arrow showing the allowed shot direction in both portrait and wide views.
+
 ## 11. Distance from known tables
 
 Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
@@ -1279,5 +1296,6 @@ come from our own data, and the lower third is ours too, since it has no outer l
 | Alice | [Alice's Adventures in Wonderland](https://www.joblo.com/alices-adventures-in-wonderland-dutch-pinball/) (2024): four flippers, two of them on an upper floor, an arm that takes the ball. [Alice in Wonderland](https://www.kineticist.com/games/pinball/alice-in-wonderland-1948) (1948, search result) | the ball itself shrinks and grows |
 | The Jungle Book | none found (partial search) | a ramp that turns its head |
 | Hansel & Gretel | Grimm Tales digital anthology (partial search) | two stacked door-to-hole locks, parting wafer roof leaves, white duck two-crossing finish; no oven, no harm |
+| Sleeping Beauty | Grimm Tales digital anthology (partial search) | two angled one-way rose gates hiding uphill lanes, rose-by-rose briar hedge, sleeping court spots, tower climb awakening; no dragon, no kiss, no harm |
 
 If a reviewer finds a table that uses one of our mechanisms for the same story, the mechanism changes before the table is built.

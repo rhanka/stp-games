@@ -84,12 +84,15 @@ test('flipper table chooser keeps its controls in reach on three screens', async
     await page.setViewportSize({ width, height });
     const buttons = await page.locator('.flipper-selection button').evaluateAll(elements => elements.map(element => {
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
-      return { left, top, right, bottom, width, height };
+      return { left, top, right, bottom, width, height, dot: !!element.closest('.flipper-dots') };
     }));
-    expect(buttons).toHaveLength(12);
+    // Back, the two arrows and the start: always on the screen. The dots are one per table and their row slides: see below.
+    expect(buttons.filter(({ dot }) => !dot)).toHaveLength(4);
+    expect(buttons.length - 4).toBe(await page.locator('.flipper-carousel .carousel__track > *').count());
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
+      if (button.dot) continue;
       expect(button.left).toBeGreaterThanOrEqual(0);
       expect(button.top).toBeGreaterThanOrEqual(0);
       expect(button.right).toBeLessThanOrEqual(width);
@@ -123,10 +126,11 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await page.setViewportSize({ width: 1280, height: 800 });
 
   const next = page.getByRole('button', { name: 'Suivante' });
+  const last = (await page.locator('.flipper-dots button').last().getAttribute('aria-label'))!.replace(/, \d+ sur \d+$/, '');
   await track.press('End');
   await track.press('ArrowLeft');
   await next.press('Enter');
-  await expect(title).toHaveText('Hansel et Gretel');
+  await expect(title).toHaveText(last);
   await expect(next).toBeDisabled();
   await expect(next).toBeFocused();
   const back = page.getByRole('button', { name: 'Retour', exact: true });
@@ -140,8 +144,8 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await expect(play).toBeFocused();
   await play.press('Enter');
   await track.press('End');
-  await expect(title).toHaveText('Hansel et Gretel');
-  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 8', exact: true }).tap();
+  await expect(title).toHaveText(last);
+  await page.getByRole('button', { name: /^Vingt mille lieues sous les mers, 2 sur \d+$/ }).tap();
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
   await page.locator('[data-round-confirm="table"]').tap();
   await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
@@ -170,7 +174,7 @@ test('flipper 3D chooser draws a table, rests and recovers after context loss', 
   await expect.poll(shown).toBeGreaterThan(0.08);
   const title = page.locator('.flipper-selection-foot h2');
   const choose = async (name: string, position: number) => {
-    await page.getByRole('button', { name: `${name}, ${position} sur 8`, exact: true }).tap();
+    await page.getByRole('button', { name: new RegExp(`^${name}, ${position} sur \\d+$`) }).tap();
     await expect(title).toHaveText(name);
   };
   const rests = () => expect.poll(async () => {
