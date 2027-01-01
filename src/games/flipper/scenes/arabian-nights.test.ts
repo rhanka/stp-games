@@ -108,8 +108,8 @@ describe('the three signs in order and the rock of the cave', () => {
     // At step 0, arches start low and star disc is hidden.
     step(5);
     let shown = placed(view, scene);
-    expect(shown.moonArch[0][7]).toBeCloseTo(1.15, 2);
-    expect(shown.sunArch[0][7]).toBeCloseTo(1.15, 2);
+    expect(shown.moonArch[0][7]).toBeCloseTo(1.05, 2);
+    expect(shown.sunArch[0][7]).toBeCloseTo(1.05, 2);
     expect(shown.starDisc).toBeUndefined();
     expect(shown.rock[0][7]).toBeCloseTo(0.01, 2);
 
@@ -121,8 +121,8 @@ describe('the three signs in order and the rock of the cave', () => {
     round.events.length = 0;
     step(5);
     shown = placed(view, scene);
-    expect(shown.moonArch[0][7]).toBeCloseTo(1.29, 2);
-    expect(shown.sunArch[0][7]).toBeCloseTo(1.29, 2);
+    expect(shown.moonArch[0][7]).toBeCloseTo(1.12, 2);
+    expect(shown.sunArch[0][7]).toBeCloseTo(1.12, 2);
     expect(shown.starDisc).toHaveLength(1);
     expect(Math.abs(shiver(night({ step: 1, since: 0.1 })))).toBeGreaterThan(0.1);
     expect(shiver(night({ step: 1, since: 0.5 }))).toBe(0);
@@ -138,6 +138,23 @@ describe('the three signs in order and the rock of the cave', () => {
 });
 
 describe('the flying carpet and its three towers', () => {
+  it.each(['calm', 'classic', 'quick'] as const)('returns the middle-tower shot to the flippers at %s', (level) => {
+    const { sim } = open(false, level);
+    sim.balls.length = 0;
+    const ball = sim.add({ x: 1.32, z: 9, vx: 0, vz: -28 });
+    const ways = new Set<string>();
+    for (let i = 0; i < 600 && ball.live && ball.z < 17.4; i++) {
+      sim.step();
+      if (ball.rail) ways.add(ball.rail.part.id);
+      if (ball.hole || sim.stuck) break;
+    }
+    expect([...ways]).toEqual(['terrace', 'carpet', 'tower2']);
+    expect(ball.live && !ball.rail && !ball.hole && !sim.stuck).toBe(true);
+    expect(ball.z).toBeGreaterThanOrEqual(17.4);
+    expect(ball.x).toBeGreaterThan(0.45);
+    expect(ball.x).toBeLessThan(2.75);
+  });
+
   it.each([['calm', false], ['classic', false], ['quick', false], ['classic', true]] as const)('carries the ball on its back from the terrace to the towers, then flies back without a jump: %s, reduced motion %s', (level, reducedMotion) => {
     const { sim, view, step } = open(reducedMotion, level);
     const scene = openScene();

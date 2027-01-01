@@ -17,7 +17,7 @@ export const POT: Place = [-4.58, 11.98];
 export const BEAR: Place = [3.84, 11.82];
 export const LAIRS: Place = [2, 5.35];
 export const COUNCIL: Place = [-0.9, 6.4];
-export const KAA_HEAD: readonly [number, number, number] = [-2.35, 1.62, 1.42];
+export const KAA_HEAD: readonly [number, number, number] = [-2.35, 1.38, -0.28];
 /** Where the beacon marks Kaa's live exit during step 2 (inside the playfield arch, legible on 26° wide low screens). */
 export const KAA_LEFT_CUE: readonly [number, number, number] = [-3.65, 2.15, 2.05];
 export const KAA_RIGHT_CUE: readonly [number, number, number] = [-0.2, 2.05, 1.35];

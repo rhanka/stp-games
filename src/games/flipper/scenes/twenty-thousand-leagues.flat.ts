@@ -1,53 +1,41 @@
 /** Twenty Thousand Leagues Under the Seas seen from above: the chart of the depths, the ship beyond the arch, and what lives on the reef. */
 import { mix, withAlpha } from '../../../gl/color';
 import type { Color } from '../../../gl/types';
-import type { Brush, FlatTable } from '../flat';
+import type { Brush, FlatTable, FlatTools } from '../flat';
 import { hex, RAD, times } from '../kit';
-import { curve, radians, sincos } from '../physics';
+import { radians, sincos } from '../physics';
 import type { Place } from '../tables/types';
-import { depth, needle } from './twenty-thousand-leagues.dive';
+import {
+  BAND_C, BRASS, chart, CORALS, DEEP_SEA, depth, EYE_GLOW, FLIP_C, FOAM, GAUGE, GOLD,
+  hullHalf, IRON, JELLIES, MARBLE, NACRE, needle, RED_NEEDLE, SHALLOW, SKIN, SLING_C, spiral, TRAIL_C, WHIRL,
+} from './twenty-thousand-leagues.dive';
 
 const at = (degrees: number, radius: number): Place => {
   const [s, c] = sincos(radians(degrees));
   return [c * radius, -s * radius];
 };
-const WHIRL: Place = [-0.5, 9.7];
-const GAUGE: Place = [-0.4, 16.4];
 /** The ship: its middle, then its way, bow to the right. */
 const [SX, SZ, UX, UZ] = [0.2, -1.32, 0.963, 0.27];
 const onShip = (along: number, across: number): Place => [SX + along * UX - across * UZ, SZ + along * UZ + across * UX];
 
 /** Made once when a round opens. */
-export function twentyThousandLeaguesFlat(): Partial<FlatTable> {
-  const [ink, shallow, water, deep, line, gold, foam, iron, light] = ['0a2430', '2a9296', '14697f', '0a2a50', '6cc4c4', 'e2b35a', 'dff6f2', '3f6b7a', 'ffc46a'].map(hex);
-  const corals = ['ff6a5a', 'ffab45', 'ee5a9c', 'b57ae8'].map(hex);
-  const [sand, blue] = ['cdb684', '0c3a5c'].map(hex);
-  // Deeper and deeper, as on the floor in 3D.
-  const depths = times(7, (i) => ({
-    color: i < 2 ? mix(shallow, water, (i + 1) / 2) : mix(water, deep, (i - 1) / 5),
-    ring: times(40, (k): Place => {
-      const wave = (waves: number, start: number) => sincos(radians(k * 9 * waves + start))[0];
-      const d = 1 + 0.16 * (wave(2, 57) * 0.6 + wave(3, 229) * 0.5 + wave(5, 115) * 0.3);
-      const [x, z] = at(-k * 9, 1);
-      return [Math.max(-4.96, Math.min(4.96, WHIRL[0] + x * (5.2 - i * 0.6) * d)), Math.min(21.3, WHIRL[1] + 0.8 + z * (9.2 - i * 1.15) * d)];
-    }),
-  }));
-  const way = curve([[4, 0, 13.6], [2.9, 0, 13], [1.75, 0, 11.9], [1.9, 0, 10.2], [2.3, 0, 8.6], [1.5, 0, 7.4], [-0.2, 0, 7], [-1.7, 0, 7.6], [-2.8, 0, 9.1], [-3.1, 0, 10.6], [-2.3, 0, 12.2], [-0.6, 0, 12.75], [1, 0, 13.4]], 0.3);
+export function twentyThousandLeaguesFlat({ traced }: FlatTools): Partial<FlatTable> {
+  const [
+    ink, foam, iron, light, sand, far, shoulder, wall, target, door, bTop, ramp, wire, hole,
+    white, clamA, clamB, anA, anB, armA,
+  ] = [
+    '0a2430', 'dff6f2', '3f6b7a', 'ffc46a', 'cdb684', '0f6076', '1b4354', '4c7a86', 'ff8a6a', 'e6c3a4', '9fbcc5', '6f9fb0', 'a5dfe6', '041220',
+    'ffffff', 'd3a98c', 'f0cfae', 'b9e06a', '8fcf5a', 'd9695a',
+  ].map(hex);
+  const jellyColors = JELLIES.map(([, , , c]) => hex(c));
+  const base = traced(chart);
+  const swirl = traced((p) => {
+    for (let arm = 0; arm < 6; arm++) spiral(p, WHIRL, arm, withAlpha(foam, arm % 2 ? 0.9 : 0.6));
+  });
   const hull = times(15, (i) => {
     const share = -1 + i / 7;
-    return [share * 4.7, 0.62 * Math.max(0, 1 - Math.abs(share) ** 2.5) ** 0.72] as const;
+    return [share * 4.7, 0.62 * hullHalf(share)] as const;
   });
-  const spiral = (b: Brush, color: (arm: number) => Color, width: number) => {
-    for (let arm = 0; arm < 6; arm++) for (let i = 0; i < 9; i++) {
-      const place = (k: number) => at(-(arm * 60 + 34 * k ** 0.8), 0.45 + 0.17 * k);
-      const [[x1, z1], [x2, z2]] = [place(i), place(i + 1)];
-      b.line(WHIRL[0] + x1, WHIRL[1] + z1, WHIRL[0] + x2, WHIRL[1] + z2, width * (0.5 + 0.06 * i), color(arm));
-    }
-  };
-  const fish = (b: Brush, x: number, z: number, s: number) => {
-    b.poly([x - 0.5 * s, z, x, z - 0.2 * s, x + 0.5 * s, z, x, z + 0.2 * s], line);
-    b.poly([x - 0.4 * s, z, x - 0.78 * s, z - 0.22 * s, x - 0.78 * s, z + 0.22 * s], line);
-  };
   const branch = (b: Brush, x: number, z: number, size: number, color: Color) => {
     for (const degrees of [50, 90, 130]) {
       const [dx, dz] = at(degrees, size);
@@ -57,17 +45,17 @@ export function twentyThousandLeaguesFlat(): Partial<FlatTable> {
   };
 
   return {
-    far: hex('0f6076'), around: sand, floor: shallow, ink, frame: hex('12303c'), trim: hex('dba94e'), shoulder: hex('1b4354'), wall: hex('4c7a86'),
-    target: hex('ff8a6a'), drop: hex('c4513f'), door: hex('e6c3a4'), bumper: hex('3f6b7a'), bumperTop: hex('9fbcc5'), sling: hex('c4513f'), flipper: hex('f06a1f'), band: hex('fff0d8'),
-    ramp: hex('6f9fb0'), wire: hex('a5dfe6'), hole: hex('041220'), zone: hex('bfe9e4'), trail: hex('8fe8f2'),
+    far, around: sand, floor: SHALLOW, ink, frame: IRON, trim: BRASS, shoulder, wall,
+    target, drop: SLING_C, door, bumper: iron, bumperTop: bTop, sling: SLING_C, flipper: FLIP_C, band: BAND_C,
+    ramp, wire, hole, zone: FOAM, trail: TRAIL_C,
     carries: { rail: 'salon', back: 1 },
     behind(b, view) {
       // The sand rises in dunes, with corals on it. All this goes into the blue of the deep with the ship.
       for (let i = 0; i < 24; i++) b.disc(-26 + i * 2.2 + (i % 3) * 0.4, 6.95 + (i % 4) * 0.14, 2.6, sand);
       for (let i = 0; i < 12; i++) b.line(-25 + i * 4.4, 8 + (i % 5) * 2.7, -22.6 + i * 4.4, 8.2 + (i % 5) * 2.7, 0.07, mix(sand, ink, 0.16));
-      for (const [x, z, size, k] of [[-6.6, 6.2, 0.9, 0], [6.7, 5.8, 1, 2], [-6.9, 13.2, 0.7, 3], [6.6, 14.6, 0.8, 1], [-9.6, 8, 1.2, 1], [10.4, 8.6, 1.2, 3], [-12.4, 14, 1.1, 2], [13, 15, 1.1, 0]] as const) branch(b, x, z, size, corals[k]);
+      for (const [x, z, size, k] of [[-6.6, 6.2, 0.9, 0], [6.7, 5.8, 1, 2], [-6.9, 13.2, 0.7, 3], [6.6, 14.6, 0.8, 1], [-9.6, 8, 1.2, 1], [10.4, 8.6, 1.2, 3], [-12.4, 14, 1.1, 2], [13, 15, 1.1, 0]] as const) branch(b, x, z, size, CORALS[k]);
       const deep = depth(view);
-      if (deep > 0) b.poly([-40, -30, 40, -30, 40, 40, -40, 40], withAlpha(blue, 0.76 * deep));
+      if (deep > 0) b.poly([-40, -30, 40, -30, 40, 40, -40, 40], withAlpha(DEEP_SEA, 0.76 * deep));
       for (let i = 0; i < 7; i++) {
         const x = -6.6 + i * 2.2;
         b.poly([x, -3, x + 0.7, -3, x + 1.9, 4.8, x + 0.6, 4.8], withAlpha(foam, 0.07));
@@ -79,7 +67,7 @@ export function twentyThousandLeaguesFlat(): Partial<FlatTable> {
         }
       };
       b.line(...onShip(4.5, 0), ...onShip(5.4, 0), 0.12, ink);
-      b.line(...onShip(-4.6, -0.55), ...onShip(-4.6, 0.55), 0.2, gold);
+      b.line(...onShip(-4.6, -0.55), ...onShip(-4.6, 0.55), 0.2, GOLD);
       body(0.07, ink);
       body(0, iron);
       b.line(...onShip(-2.2, 0), ...onShip(2.2, 0), 0.5, mix(iron, foam, 0.25));
@@ -90,76 +78,61 @@ export function twentyThousandLeaguesFlat(): Partial<FlatTable> {
       for (const along of [-1, -0.33, 0.33, 1, 2.6, 3.2, -2.8]) b.disc(...onShip(along, 0.42), Math.abs(along) < 2 ? 0.14 : 0.08, on);
     },
     ground(b) {
-      for (const { ring, color } of depths) {
-        for (let i = 0; i < ring.length; i++) b.poly([...WHIRL, ...ring[i], ...ring[(i + 1) % ring.length]], color);
-        for (let i = 0; i < ring.length; i++) b.line(...ring[i], ...ring[(i + 1) % ring.length], 0.035, mix(color, line, 0.45));
-      }
-      spiral(b, (arm) => mix(deep, arm % 2 ? foam : gold, arm % 2 ? 0.35 : 0.55), 0.2);
-      b.disc(...WHIRL, 2.02, gold, 0.05);
-      b.disc(...WHIRL, 0.46, gold, 0.05);
-      for (const [x, , z] of way) b.disc(x, z, 0.05, gold);
-      for (const [x, z, s] of [[1.7, 12.5, 0.55], [2.2, 12.8, 0.45], [-1.9, 13.4, 0.45], [-2.4, 13.65, 0.36], [-2.6, 19.7, 0.5], [2.2, 19.4, 0.5]]) fish(b, x, z, s);
-      // The gauge of depth.
-      b.disc(...GAUGE, 1.22, gold);
-      b.disc(...GAUGE, 1.1, ink);
-      b.disc(...GAUGE, 1.02, hex('efe4c8'));
-      for (let i = 0; i <= 20; i++) {
-        const [[x1, z1], [x2, z2]] = [at(225 - 13.5 * i, i % 4 ? 0.88 : 0.78), at(225 - 13.5 * i, 0.98)];
-        b.line(GAUGE[0] + x1, GAUGE[1] + z1, GAUGE[0] + x2, GAUGE[1] + z2, i % 4 ? 0.04 : 0.08, mix(hex('3a9aa4'), deep, i / 20));
-      }
+      base(b);
       // Atlantis: two rows of columns beside its lane.
-      for (const x of [-4.86, -4.12]) for (const z of [5.6, 6.4, 7.2]) b.disc(x, z, 0.11, hex('c9cbb4'));
+      for (const x of [-4.86, -4.12]) for (const z of [5.6, 6.4, 7.2]) b.disc(x, z, 0.11, MARBLE);
     },
     things(b, view) {
       const [nx, nz] = at(needle(view) / RAD, 0.85);
-      b.line(...GAUGE, GAUGE[0] + nx, GAUGE[1] + nz, 0.12, hex('d8361f'));
-      b.disc(...GAUGE, 0.13, gold);
+      b.line(...GAUGE, GAUGE[0] + nx, GAUGE[1] + nz, 0.12, RED_NEEDLE);
+      b.disc(...GAUGE, 0.13, GOLD);
       // The three jellyfish, then the dome that sailors took for a monster.
-      for (const [id, x, z, color] of [['jelly1', 1, 2.75, 'ff4f9e'], ['jelly2', 2.45, 3.35, '6f82ff'], ['jelly3', 1.55, 4.85, '22d3e0']] as const) {
+      JELLIES.forEach(([id, x, z], n) => {
         const size = 0.56 + 0.05 * view.hit(id);
-        b.disc(x, z, size, hex(color));
+        const c = jellyColors[n];
+        b.disc(x, z, size, c);
         for (let i = 0; i < 8; i++) {
           const [dx, dz] = at(i * 45, size);
-          b.disc(x + dx * 0.92, z + dz * 0.92, 0.1, mix(hex(color), foam, 0.55));
+          b.disc(x + dx * 0.92, z + dz * 0.92, 0.1, mix(c, foam, 0.55));
         }
-        b.disc(x - 0.16, z - 0.18, 0.13, mix(hex(color), foam, 0.8));
-      }
+        b.disc(x - 0.16, z - 0.18, 0.13, mix(c, foam, 0.8));
+      });
       const [ex, ez] = [-0.25, 4.6];
       for (let i = 0; i < 6; i++) {
         const [dx, dz] = at(i * 60 + 30, 0.56);
         b.line(ex, ez, ex + dx, ez + dz, 0.05, ink);
-        b.disc(ex + dx * 0.9, ez + dz * 0.9, 0.05, gold);
+        b.disc(ex + dx * 0.9, ez + dz * 0.9, 0.05, GOLD);
       }
-      b.disc(ex, ez + 0.1, 0.3, gold);
-      b.disc(ex, ez + 0.1, 0.22, mix(hex('ffe08a'), hex('ffffff'), view.hit('plates')));
+      b.disc(ex, ez + 0.1, 0.3, GOLD);
+      b.disc(ex, ez + 0.1, 0.22, mix(EYE_GLOW, white, view.hit('plates')));
       b.disc(ex, ez + 0.1, 0.09, ink);
       // The clam: ribs behind its door, and the pearl once it is open.
       if (view.on('clam')) for (const [wide, plain] of [[0.24, ink], [0.19, null]] as const) for (let i = -2; i <= 2; i++) {
-        const [x, z, color] = [-3.23 + i * 0.29, 6.82 + i * 0.13 - 0.05 * i * i, plain ?? hex(i % 2 ? 'd3a98c' : 'f0cfae')];
+        const [x, z, color] = [-3.23 + i * 0.29, 6.82 + i * 0.13 - 0.05 * i * i, plain ?? (i % 2 ? clamA : clamB)];
         b.poly([-3.45, 5.95, -3.25, 5.95, x + wide, z, x - wide, z], color);
         b.disc(x, z, wide, color);
       }
       if (view.on('pearl')) {
-        b.disc(-3.15, 6.35, 0.3, hex('fbf6ee'));
-        b.disc(-3.24, 6.26, 0.1, hex('ffffff'));
+        b.disc(-3.15, 6.35, 0.3, NACRE);
+        b.disc(-3.24, 6.26, 0.1, white);
       }
       for (let i = 0; i < 4; i++) {
         const x = -4.72 + i * 0.24;
-        branch(b, x, 12.35 + 0.05 * i, 0.3 + 0.05 * view.hit('coral'), corals[i]);
+        branch(b, x, 12.35 + 0.05 * i, 0.3 + 0.05 * view.hit('coral'), CORALS[i]);
       }
       for (let i = 0; i < 9; i++) {
         const [dx, dz] = at(i * 40, i ? 0.24 + 0.05 * view.hit('anemone') : 0);
-        b.disc(3.72 + dx, 12 + dz, 0.1, i % 2 ? hex('b9e06a') : hex('8fcf5a'));
+        b.disc(3.72 + dx, 12 + dz, 0.1, i % 2 ? anA : anB);
       }
       // The arms of the squid curl over their plates.
       for (const [id, x, z] of [['arm1', -2.62, 8], ['arm2', -1.2, 6.55], ['arm3', 0.8, 6.55], ['arm4', 1.62, 7.75]] as const) {
         if (!view.on(id)) continue;
         for (let i = 0; i < 7; i++) {
           const [dx, dz] = at(200 - i * 50, 0.32 - i * 0.03);
-          b.disc(x + dx, z - 0.1 + dz, 0.15 - i * 0.013, i % 2 ? hex('d9695a') : hex('b5483f'));
+          b.disc(x + dx, z - 0.1 + dz, 0.15 - i * 0.013, i % 2 ? armA : SKIN);
         }
       }
-      if (view.on('swirl')) spiral(b, (arm) => withAlpha(foam, arm % 2 ? 0.9 : 0.6), 0.3);
+      if (view.on('swirl')) swirl(b);
     },
   };
 }
