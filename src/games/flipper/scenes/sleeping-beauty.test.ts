@@ -157,11 +157,36 @@ describe('one-way rose gates, briar hedge, sleeping court and castle awakening',
     expect(petalTip(belle({ age: (id) => (id === 'roseL' ? 0.11 : 1e9) }), 'L')).toBeCloseTo(1, 3);
     expect(petalTip(belle({ age: (id) => (id === 'roseL' ? 0.25 : 1e9) }), 'L')).toBe(0);
 
-    // Briar hedge opens rose by rose across step 1.
+    // Briar hedge opens smoothly rose by rose across step 1, with < 0.05 per-frame change across every transition and clamped to [0, 1].
     expect(hedgeBloom(belle({ step: 0 }), 3)).toBeLessThan(0.2);
     expect(hedgeBloom(belle({ step: 1, since: 1, left: (id) => (id === 'roseL' ? 0 : 1), age: () => 1 }), 1)).toBeGreaterThan(0.95);
     expect(hedgeBloom(belle({ step: 1, since: 1, left: (id) => (id === 'roseL' ? 0 : 1), age: () => 1 }), 4)).toBeLessThan(0.5);
     expect(hedgeBloom(belle({ step: 1, since: 1, left: () => 0, age: () => 1 }), 3)).toBeGreaterThan(0.95);
+    {
+      let prev = Array.from({ length: 7 }, (_, i) => hedgeBloom(belle({ step: 0 }), i));
+      const check = (v: Belle, tag: string) => {
+        for (let i = 0; i < 7; i++) {
+          const cur = hedgeBloom(v, i);
+          expect(cur, `${tag} rose ${i} bounds`).toBeGreaterThanOrEqual(0);
+          expect(cur, `${tag} rose ${i} bounds`).toBeLessThanOrEqual(1);
+          expect(Math.abs(cur - prev[i]), `${tag} rose ${i} jump`).toBeLessThan(0.05);
+          prev[i] = cur;
+        }
+      };
+      // Enter step 1 (flowers) for 0.6 s.
+      for (let f = 0; f <= 36; f++) check(belle({ step: 1, since: f * STEP, left: () => 1 }), `step1 f${f}`);
+      // Cross roseL and run 0.65 s.
+      for (let f = 0; f <= 40; f++) {
+        const tL = f * STEP;
+        check(belle({ step: 1, since: 0.6 + tL, left: (id) => (id === 'roseL' ? 0 : 1), reached: (id) => (id === 'roseL' ? tL : 1e9) }), `roseL f${f}`);
+      }
+      // Cross roseR -> enters step 2 (court), continue 0.72 s until all 7 roses reach 1.
+      for (let f = 0; f <= 43; f++) {
+        const tR = f * STEP;
+        check(belle({ step: 2, since: tR, left: () => 1, reached: (id) => (id === 'roseL' ? 1.25 + tR : id === 'roseR' ? tR : 1e9) }), `roseR f${f}`);
+      }
+      expect(prev.every((b) => b === 1)).toBe(true);
+    }
 
     // Court spots track horse, hound, dove independently while animals stay asleep until told.
     expect(courtCount(belle({ step: 2, left: () => 1 }))).toBe(0);
@@ -188,7 +213,7 @@ describe('one-way rose gates, briar hedge, sleeping court and castle awakening',
     expect(awake.shutter[0][0]).not.toBeCloseTo(shutterBefore, 1);
   });
 
-  it('folds both rose gates smoothly over 0.35 s in both 3D and 2D when entering court instead of popping out in one frame', () => {
+  it('lays both rose gates flat in 0.1 s in both 3D and 2D when court starts, and never lets a second ball behind thornL pass through a solid-looking gate', () => {
     const { round, sim, view } = open();
     const flat = flatView(round);
     const scene = openScene();
@@ -200,7 +225,7 @@ describe('one-way rose gates, briar hedge, sleeping court and castle awakening',
         && BRIAR.slice(0, 3).every((c, i) => c === (args[1] as readonly number[])[i])).length;
     };
     const baseBriar = gate2DCount();
-    // Put round at the end of step 1 (flowers) with only roseR left, then cross roseR in a real round.
+    // 1. Single ball crossing roseR (no ball near thornL): both gates fold smoothly over 0.1 s (6 frames).
     round.step = 1;
     round.left = [{ id: 'roseL', count: 0 }, { id: 'roseR', count: 1 }];
     for (const id of ['thornL', 'thornR', 'roseL', 'roseR']) sim.set(id, true);
@@ -217,18 +242,63 @@ describe('one-way rose gates, briar hedge, sleeping court and castle awakening',
     };
 
     tick(1);
-    expect(gate2DCount() - baseBriar).toBe(4);
-    // Cross roseR -> enters step 2 (court), thornL & thornR turn off in physics, but remain drawn while folding!
-    tick(10);
+    expect(gate2DCount() - baseBriar).toBeGreaterThan(0);
+    // Advance until court starts (step 2), one frame into the fold.
+    let guard = 0;
+    while (round.step < 2 && guard++ < 20) tick(1);
     expect(round.step).toBe(2);
     expect(sim.on[sim.world.byId.thornL.index]).toBe(false);
-    expect(gateFold({ time: 1, pace: 0.9, step: 2, since: 0.175, told: -1, age: () => 1, on: () => false, left: () => 1, riding: () => undefined })).toBeCloseTo(0.5, 4);
-    expect(placed(view, scene).gateFrame).toHaveLength(2);
-    expect(gate2DCount() - baseBriar).toBe(4);
-    // After 0.35 s, both gates finish folding away cleanly.
-    tick(25);
+    expect(gateFold(belle({ step: 2, since: 0.05, on: () => false }))).toBeCloseTo(0.5, 4);
+    // Mid-fold: thornL (far from ball 1) is still visibly folding in both 3D and 2D!
+    expect(placed(view, scene).gateFrame?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(gate2DCount() - baseBriar).toBeGreaterThan(0);
+    // After 0.1 s, both gates finish laying flat cleanly.
+    tick(8);
     expect(placed(view, scene).gateFrame).toBeUndefined();
     expect(gate2DCount() - baseBriar).toBe(0);
+
+    // 2. Real round with a second ball behind thornL rolling downhill when ball 1 crosses roseR into court:
+    // on every frame of the fold, in both 3D and 2D, ball 2 never overlaps a drawn thornL gate.
+    for (const startBehind of [0.55, 0.95]) {
+      const m1 = open();
+      const flat2 = flatView(m1.round);
+      const scene2 = openScene();
+      const rec2 = createRecordingRenderer({ width: 360, height: 592 });
+      m1.round.step = 1;
+      m1.round.left = [{ id: 'roseL', count: 0 }, { id: 'roseR', count: 1 }];
+      for (const id of ['thornL', 'thornR', 'roseL', 'roseR']) m1.sim.set(id, true);
+      m1.sim.balls.length = 0;
+      m1.sim.add({ x: ROSE_R_MID[0], z: THORN_R_MID[1] + 0.75, vx: 0, vz: -24 });
+      const ball2 = m1.sim.add({ x: THORN_L_MID[0], z: THORN_L_MID[1] - startBehind, vx: 0, vz: 14 });
+      let sawCourt = false;
+      for (let f = 0; f < 24; f++) {
+        m1.round.update();
+        m1.view.see();
+        flat2.see();
+        m1.view.update(STEP);
+        flat2.update(STEP);
+        if (m1.round.step === 2) sawCourt = true;
+        const distToThornL = Math.hypot(ball2.x - THORN_L_MID[0], ball2.z - THORN_L_MID[1]);
+        const frames3 = placed(m1.view, scene2).gateFrame ?? [];
+        const thornL3Drawn = frames3.some((m) => Math.hypot(m[3] - THORN_L_MID[0], m[11] - THORN_L_MID[1]) < 0.3);
+        rec2.reset();
+        flat2.render(rec2, null);
+        // Check if any 2D BRIAR gate polygon is centered at thornL's screen position.
+        const thornL2Drawn = rec2.calls.some(({ method, args }) => {
+          if (method !== 'poly' || (args[0] as readonly number[]).length !== 8) return false;
+          if (!BRIAR.slice(0, 3).every((c, i) => c === (args[1] as readonly number[])[i])) return false;
+          const pts = args[0] as readonly number[];
+          const cx = (pts[0] + pts[2] + pts[4] + pts[6]) / 4;
+          const cy = (pts[1] + pts[3] + pts[5] + pts[7]) / 4;
+          return Math.hypot(cx - (180 + 27 * THORN_L_MID[0]), cy - (27 * THORN_L_MID[1])) < 22;
+        });
+        if (!m1.sim.on[m1.sim.world.byId.thornL.index] && distToThornL < 0.65) {
+          expect(thornL3Drawn, `3D frame ${f} start=${startBehind}`).toBe(false);
+          expect(thornL2Drawn, `2D frame ${f} start=${startBehind}`).toBe(false);
+        }
+      }
+      expect(sawCourt).toBe(true);
+    }
   });
 
   it('lights the active goal beacon across all four steps, readable in upright and wide views', () => {

@@ -197,11 +197,11 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
         }
       }
 
-      // Two one-way rose hedge gates: open centre gap, near-edge allowed-direction notch, petals tip on crossing, smooth fold-down in 0.35 s!
-      const fold = gateFold(view);
+      // Two one-way rose hedge gates: petals tip on crossing, lay flat in 0.1 s (clearing ahead of any nearby ball).
       for (let i = 0; i < GATES.length; i++) {
         const g = GATES[i];
-        if (!view.on(g.id) && !(view.step === 2 && fold < 1)) continue;
+        const fold = gateFold(view, g.side);
+        if (!view.on(g.id) && !(view.step === 2 && fold < 0.99)) continue;
         const tip = petalTip(view, g.side);
         const alpha = 1 - fold;
         const shift = -0.26 * tip - 0.35 * fold;

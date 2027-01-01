@@ -1,8 +1,8 @@
 /**
- * Shared live story state for Sleeping Beauty across 3D and 2D: the briar hedge blooming rose by rose, the two one-way rose gates tipping
- * their petals back 50° for 0.22 s on a crossing and folding down cleanly in 0.35 s when court begins, the three sleeping-court spots waking
- * one by one while the castle animals stay asleep until told, and on told all three shutters opening and the doves lifting their heads 0.25
- * in 0.6 s. Zero per-frame allocations.
+ * Shared live story state for Sleeping Beauty across 3D and 2D: the briar hedge blooming smoothly rose by rose, the two one-way rose gates
+ * tipping their petals back 50° for 0.22 s on a crossing and laying flat in 0.1 s when court begins (clearing ahead of any nearby ball),
+ * the three sleeping-court spots waking one by one while the castle animals stay asleep until told, and on told all three shutters opening
+ * and the doves lifting their heads 0.25 in 0.6 s.
  */
 import { arch, left, smooth } from '../motion';
 import table from '../tables/sleeping-beauty';
@@ -10,7 +10,7 @@ import type { Place } from '../tables/types';
 import type { TableView } from './types';
 
 export type Belle = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>
-  & Partial<Pick<TableView, 'reached'>>;
+  & Partial<Pick<TableView, 'reached' | 'balls'>>;
 
 /** Key playfield coordinates shared by 3D and 2D. */
 export const KEY: Place = [-4.58, 11.98];
@@ -69,14 +69,39 @@ export function petalTip(view: Belle, side: 'L' | 'R'): number {
   return arch(left(Math.min(laneAge, gateAge), 0.22));
 }
 
+/** Distance from a point (x, z) to line segment (a, b). */
+function segDist(x: number, z: number, a: Place, b: Place): number {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
+}
+
 /**
- * Fold-down progress of the two one-way rose gates (0 standing upright in step 1, 0 -> 1 over 0.35 s when step 2 begins).
- * Keeps the gates visibly folding away rather than vanishing in a single frame.
+ * Fold-down progress of the two one-way rose gates (0 standing upright while active, 0 -> 1 over 0.1 s when step 2 begins).
+ * When a ball is approaching a disabled gate during the fold, it flattens ahead of the ball so no ball ever passes through a solid-looking gate.
  */
-export function gateFold(view: Belle): number {
-  if (view.on('thornL') || view.on('thornR')) return 0;
-  if (view.step === 2 && view.told < 0) return smooth(view.since / 0.35);
-  return 1;
+export function gateFold(view: Belle, side?: 'L' | 'R'): number {
+  const active = side ? view.on(side === 'L' ? 'thornL' : 'thornR') : (view.on('thornL') || view.on('thornR'));
+  if (active) return 0;
+  if (view.step !== 2 || view.told >= 0) return 1;
+  let fold = smooth(view.since / 0.1);
+  const balls = view.balls;
+  if (balls && balls.length) {
+    const a = side === 'R' ? THORN_R_A : THORN_L_A;
+    const b = side === 'R' ? THORN_R_B : THORN_L_B;
+    for (let i = 0; i < balls.length; i++) {
+      const ball = balls[i];
+      const d = side
+        ? segDist(ball.x, ball.z, a, b)
+        : Math.min(segDist(ball.x, ball.z, THORN_L_A, THORN_L_B), segDist(ball.x, ball.z, THORN_R_A, THORN_R_B));
+      if (d < 1.25) {
+        const clear = smooth((1.25 - d) / (1.25 - 0.65));
+        if (clear > fold) fold = clear;
+      }
+    }
+  }
+  return fold;
 }
 
 /** Smooth scale-down of the floor spindle when step 2 turns it off (0 full, 1 gone in 0.3 s). */
@@ -92,29 +117,31 @@ export const roseCrossed = (view: Belle, side: 'L' | 'R'): boolean => (
 );
 
 /**
- * How open each of the seven briar-hedge roses behind the arch is (0 tight bud in blue sleep, 1 full crimson-blush bloom).
- * Opens rose by rose across step 1 (outer pair on entry, left pair on `roseL`, right pair on `roseR`, crown rose when both are crossed).
+ * How open each of the seven briar-hedge roses behind the arch is (0.12 tight bud in blue sleep, 1 full crimson-blush bloom).
+ * Opens smoothly rose by rose across step 1 (outer pair on entry, left pair on `roseL`, right pair on `roseR`, crown rose smoothly
+ * across both crossings), staying continuous across every step boundary and clamped to [0.12, 1].
  */
 export function hedgeBloom(view: Belle, index: number): number {
-  if (view.told >= 0 || view.step >= 2) return 1;
+  if (view.told >= 0 || view.step >= 3) return 1;
   if (view.step === 0) return 0.12;
   const stage = HEDGE_ROSES[index][3];
   const lDone = roseCrossed(view, 'L');
   const rDone = roseCrossed(view, 'R');
-  if (stage === 0) return 0.12 + 0.88 * smooth(view.since / 0.55);
+  if (stage === 0) return view.step >= 2 ? 1 : 0.12 + 0.88 * smooth(view.since / 0.55);
   if (stage === 1 || stage === 2) {
-    if (!lDone) return 0.28 + 0.18 * smooth(view.since / 0.6);
+    if (!lDone) return 0.12;
     const t = view.reached?.('roseL') ?? view.age('roseL');
-    return 0.46 + 0.54 * smooth((t - (stage === 2 ? 0.12 : 0)) / 0.45);
+    return Math.min(1, 0.12 + 0.88 * smooth((t - (stage === 2 ? 0.12 : 0)) / 0.55));
   }
   if (stage === 3 || stage === 4) {
-    if (!rDone) return 0.28 + 0.18 * smooth(view.since / 0.6);
+    if (!rDone) return 0.12;
     const t = view.reached?.('roseR') ?? view.age('roseR');
-    return 0.46 + 0.54 * smooth((t - (stage === 4 ? 0.12 : 0)) / 0.45);
+    return Math.min(1, 0.12 + 0.88 * smooth((t - (stage === 4 ? 0.12 : 0)) / 0.55));
   }
-  // Crown rose (stage 5): swells as each gap is crossed and blooms fully when both are open.
-  const both = (lDone ? 0.45 : 0) + (rDone ? 0.45 : 0);
-  return 0.18 + both;
+  // Crown rose (stage 5): blooms smoothly by +0.44 on each crossing, clamped to 1.
+  const lPart = lDone ? 0.44 * smooth((view.reached?.('roseL') ?? view.age('roseL')) / 0.45) : 0;
+  const rPart = rDone ? 0.44 * smooth((view.reached?.('roseR') ?? view.age('roseR')) / 0.45) : 0;
+  return Math.min(1, 0.12 + lPart + rPart);
 }
 
 /** Whether a court animal spot (`horse`, `hound`, `dove`) has been found in step 2 (or later). */
@@ -140,14 +167,14 @@ export const wheelSpin = (view: Belle) => arch(left(view.age('wheel'), 0.55)) * 
 /** Active goal cue across all four chapters so the next shot reads at once in both upright and wide views. */
 export type WantedCue = 'key' | 'spindle' | 'roseL' | 'roseR' | 'horse' | 'hound' | 'dove' | 'west' | 'tower' | null;
 export const CUES = {
-  key: { at: KEY, lift: 1.48 },
+  key: { at: KEY, lift: 1.92 },
   spindle: { at: SPINDLE, lift: 1.15 },
   roseL: { at: THORN_L_MID, lift: 1.32 },
   roseR: { at: THORN_R_MID, lift: 1.32 },
   horse: { at: HORSE, lift: 1.15 },
   hound: { at: HOUND, lift: 1.15 },
   dove: { at: DOVE, lift: 1.15 },
-  west: { at: WEST_LANE, lift: 1.28 },
+  west: { at: WEST_LANE, lift: 2.25 },
   tower: { at: TOWER_MOUTH, lift: 1.35 },
 } satisfies Record<NonNullable<WantedCue>, { at: Place; lift: number }>;
 

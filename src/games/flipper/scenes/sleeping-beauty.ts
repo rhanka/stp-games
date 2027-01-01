@@ -654,7 +654,6 @@ export function sleepingBeauty(world: World): Scenery {
       const { time } = view;
       const wake = wakeReveal(view);
       const liftDove = doveHeadLift(view);
-      const fold = gateFold(view);
       const sFade = spindleFade(view);
 
       // 1. Three arched castle shutters (closed until told, then swing open 72° in 0.6 s).
@@ -707,20 +706,21 @@ export function sleepingBeauty(world: World): Scenery {
         if (scale > 0.02) stand(r, show.spindle, SPINDLE[0], 0, SPINDLE[1], 0, 0, 0, scale, view.left('spindle') > 0 ? 0.25 : 0);
       }
 
-      // 5. Two one-way rose hedge gates (`thornL`, `thornR`): petals tip back 50° (0.873 rad) for 0.22 s on crossing, fold smoothly in 0.35 s!
+      // 5. Two one-way rose hedge gates (`thornL`, `thornR`): petals tip back 50° (0.873 rad) for 0.22 s on crossing, lay flat in 0.1 s!
       for (let i = 0; i < GATE_DEFS.length; i++) {
         const g = GATE_DEFS[i];
-        if (!view.on(g.id) && !(view.step === 2 && fold < 1)) continue;
+        const gFold = gateFold(view, g.side);
+        if (!view.on(g.id) && !(view.step === 2 && gFold < 0.99)) continue;
         const tip = petalTip(view, g.side);
         const shake = tremble(view.age(g.id));
-        const scaleY = 1 - fold;
+        const scaleY = 1 - gFold;
         const scaleX = g.len / THORN_L_LEN;
-        const foldTilt = 1.45 * fold;
+        const foldTilt = 1.55 * gFold;
         r.push();
-        r.translate(g.mid[0], -0.04 * fold, g.mid[1]);
+        r.translate(g.mid[0], -0.04 * gFold, g.mid[1]);
         r.rotateY(g.angle);
         if (foldTilt) r.rotateX(-foldTilt);
-        r.scale(scaleX, Math.max(0.05, scaleY), 1);
+        r.scale(scaleX, Math.max(0.04, scaleY), 1);
         r.glow(0.32 * tip);
         show.gateFrame(r);
         r.push();
