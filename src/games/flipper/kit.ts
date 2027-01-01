@@ -57,13 +57,13 @@ export const cutOf = (level: Level): Cut => (level === 'plain' ? 2 : level === '
 const KEPT = [1, 0.6, 0.4] as const;
 export const fewer = (count: number, cut: Cut, least = 3) => (cut && count > least ? Math.max(least, Math.round(count * KEPT[cut])) : count);
 
-/** A plate without its lower side, which nobody sees, nor the triangles that a cut of 0 leaves as thin as a line. */
-export function topOf(mesh: Mesh): Mesh {
+/** A plate without its lower side, which nobody sees, nor the triangles that a cut of 0 leaves as thin as a line. With a `least` of 0.5, its upper side alone. */
+export function topOf(mesh: Mesh, least = -0.5): Mesh {
   const { vertices: v, indices } = mesh;
   const kept: number[] = [];
   for (let i = 0; i < indices.length; i += 3) {
     const corners = [indices[i], indices[i + 1], indices[i + 2]];
-    if (corners.some((at) => v[at * 6 + 5] < -0.5)) continue;
+    if (corners.some((at) => v[at * 6 + 5] < least)) continue;
     const [[a, b, c], [d, e, f]] = [1, 2].map((k) => [0, 1, 2].map((axis) => v[corners[k] * 6 + axis] - v[corners[0] * 6 + axis]));
     if (Math.hypot(b * f - c * e, c * d - a * f, a * e - b * d) > 1e-9) kept.push(...corners);
   }
@@ -142,10 +142,6 @@ export class Pen {
     else this.r.cylinder(x, y, z, radius, height, this.color);
   }
 
-  sphere(x: number, y: number, z: number, radius: number) {
-    this.r.sphere(x, y, z, radius, this.color);
-  }
-
   cone(x: number, y: number, z: number, radius: number, height: number) {
     this.r.cone(x, y, z, radius, height, this.color);
   }
@@ -170,10 +166,10 @@ export class Pen {
     this.mesh(sheet(at, this.few(columns, 2), this.few(rows, 2)));
   }
 
-  /** An outline of the floor, lying at the height `y` of its middle. */
-  slab(outline: readonly Place[], y: number, height: number, bevel: number) {
+  /** An outline of the floor, lying at the height `y` of its middle. `least`: for `topOf`. */
+  slab(outline: readonly Place[], y: number, height: number, bevel: number, least?: number) {
     const made = plate(outline.map(([x, z]) => [x, -z]), height, this.cut > 1 ? 0 : bevel);
-    this.at(0, y, 0, () => this.mesh(this.cut ? topOf(made) : made), 0, -Math.PI / 2);
+    this.at(0, y, 0, () => this.mesh(this.cut ? topOf(made, least) : made), 0, -Math.PI / 2);
   }
 
   /** A box from one place of the floor to another, its foot at `y`. */

@@ -114,7 +114,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     turns: (id) => sim.turns[byId[id].index],
     riding(rail) {
       const q = riding(sim, rail);
-      return q && Object.assign(rider, q, glide(q));
+      return q && Object.assign(rider, glide(q));
     },
     left: (goal) => leftOf(round, goal),
   };
@@ -127,23 +127,22 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   /** The same seconds for the flippers, which never wait for the next update. */
   let lead = 0;
   const film = world.level.pace * STEP;
-  /** What is across the way by which the ball of each ride comes, and across the one by which it leaves. */
-  const ways = new Map(world.rails.filter(({ ride }) => ride).map((rail) => {
-    const first = world.rails.find(({ to }) => to === rail.part.id) ?? rail;
-    return [rail, [sideAt(first.pts, first.pts.length - 1), rail.to ? sideAt(byId[rail.to].rail!.pts, 0) : sideAt(rail.pts, rail.pts.length - 1)]];
-  }));
-  const at = { x: 0, y: 0, z: 0, s: 0 };
+  /** The ball that `settle` has looked at, where it is drawn. */
+  const at = {} as Ball;
+  /** Moves it along the way of a rail, at one of its places. */
+  const roll = (pts: readonly Vec3[], i: number, far: number) => {
+    const [nx, nz] = sideAt(pts, i);
+    at.x += far * nz;
+    at.z -= far * nx;
+  };
   /**
    * The foot of a ball after an update, from where it was drawn before. The rules know no weight: it sinks in a hole, falls from the end of a rail with the
    * speed that it has, and a hole throws it into what carries it. There it rolls, when no hands hold it.
    */
-  const settle = (q: Ball, last?: (typeof from)[number]) => {
-    const { rail, hole } = q;
-    at.x = q.x;
-    at.y = hole ? -0.3 * (calm ? 1 : smooth(((hole.part.def.hold ?? 1) - q.wait) / TIME.sink))
-      : last && !rail ? Math.max(0, last.y - last.fall - WEIGHT * film * film) : q.y;
-    at.z = q.z;
-    at.s = q.s;
+  const settle = (q: Ball, last?: (typeof from)[number] | false) => {
+    const { rail, hole } = Object.assign(at, q);
+    if (hole) at.y = -0.3 * (calm ? 1 : smooth(((hole.part.def.hold ?? 1) - q.wait) / TIME.sink));
+    else if (last && !rail) at.y = Math.max(0, last.y - last.fall - WEIGHT * film * film);
     // A hole and a ramp take a ball in their middle at once. It rolls there from where it came: what it still is beside it gets less at each update.
     if (last && hole) {
       at.x += 0.75 * (last.x - q.x);
@@ -161,16 +160,15 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       at.y = q.wait < q.v / WEIGHT ? up : Math.max(q.y, up);
     }
     if (calm) return;
-    const [from, to] = ways.get(rail)!;
-    const on = rail.out ? 0 : rolled(q.v, q.wait);
-    const back = rolled(rail.out || q.v, rail.ride - q.wait);
-    at.x += back * to[1] - on * from[1];
-    at.z += on * from[0] - back * to[0];
+    const before = world.rails.find(({ to }) => to === rail.part.id)?.pts;
+    if (before) roll(before, before.length - 1, -rolled(q.v, q.wait));
+    const after = rail.to ? byId[rail.to].rail!.pts : rail.pts;
+    roll(after, rail.to ? 0 : after.length - 1, rolled(rail.out || q.v, rail.ride - q.wait));
   };
   /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
   const glide = (q: Ball) => {
     const last = from.find(({ ball }) => ball === q);
-    const near = last && Math.abs(q.x - last.x) + Math.abs(q.y - last.y) + Math.abs(q.z - last.z) <= LEAP ? last : undefined;
+    const near = last && Math.abs(q.x - last.x) + Math.abs(q.y - last.y) + Math.abs(q.z - last.z) <= LEAP && last;
     settle(q, near);
     if (near && !calm) {
       const back = 1 - ahead / STEP;
@@ -321,8 +319,8 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         const last = from[i];
         const ball = sim.balls[i] ?? null;
         if (ball) {
-          const known = ball === last.ball;
-          settle(ball, known ? last : undefined);
+          const known = ball === last.ball && last;
+          settle(ball, known);
           last.fall = known && at.y > 0 ? last.y - at.y : 0;
           Object.assign(last, at);
         }

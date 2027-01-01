@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { CLEAR, ordered } from './order3d';
 import { mirrored, ROD, STEEL } from './steel3d';
 
-// Build the expected GLSL in tests so the production shaders can keep their numbers written out.
-const N = Object.fromEntries(Object.entries(STEEL).map(([name, value]) => [name, value.toFixed(4)])) as Record<keyof typeof STEEL, string>;
+// Build the expected GLSL in tests so the production shaders can keep their numbers written out, each as short as GLSL allows with a digit on both sides.
+const glsl = (value: number) => (Number.isInteger(value) ? value.toFixed(1) : String(value));
+const N = Object.fromEntries(Object.entries(STEEL).map(([name, value]) => [name, glsl(value)])) as Record<keyof typeof STEEL, string>;
 
 // The two pieces that both drawings share: how high the line of the look goes over the horizon, and how far it falls from the lamp.
 const rise = (horizon: string) => `float rise = r.y * ${N.up} - r.z * ${N.away} - ${horizon} + ${N.curve} * r.x * r.x + ${N.wave} * sin(r.x * ${N.waves}) + ${N.ripple} * sin(r.x * ${N.ripples});
@@ -18,7 +19,7 @@ lone = 0.0;
 `;
 // By the size of a pixel there, and not by what changes from one to the next: on a side as thin as a pixel, that jumps.
 const LIT_SOFT = `pixel -= v * dot(pixel, v);
-float soft = min(${N.soft} * length(pixel) / ${ROD.toFixed(4)}, 1.0);
+float soft = min(${N.soft} * length(pixel) / ${glsl(ROD)}, 1.0);
 `;
 const lamp = (from: string) => `vec2 glass = abs(${from}r.xz / max(r.y, 0.05) * 9.0 - vec2(${N.lampX}, ${N.lampZ})) / vec2(${N.lampLong}, ${N.lampWide});
 float stroke = (1.0 - smoothstep(0.85, 1.1, max(glass.x, glass.y))) * step(0.05, r.y);

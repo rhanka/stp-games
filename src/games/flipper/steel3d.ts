@@ -48,38 +48,38 @@ export const STEEL = {
   spread: 0.5, turn: 0.02,
 } as const;
 
-// Four-decimal GLSL literals from STEEL, kept as complete fragments for the production bundle.
+// The pieces of shader below have the numbers of STEEL written out: the build makes them lean (src/shell/build/shaders.ts), and a test keeps both the same.
 /** Radius of a rod of wire, in metres. */
 export const ROD = 0.045;
 
 // It takes the place of the room and of the window that a coat reflects.
 const MIRROR = `if (vOwn.y > 32767.0) {
-f0 = vec3(0.8200);
+f0 = vec3(0.82);
 vec3 ground = floor(mod(vOwn.yyy / vec3(1024.0, 32.0, 1.0), 32.0)) / 31.0;
-vec3 far = sky * 1.1000 + key * 0.2200;
-far = mix(vec3(dot(far, vec3(0.2126, 0.7152, 0.0722))), far, 0.3000);
-float rise = r.y * 0.5000 - r.z * 0.8700 - 0.3000 + 0.1600 * r.x * r.x + 0.0220 * sin(r.x * 6.0000) + 0.0070 * sin(r.x * 17.0000);
-float above = smoothstep(-0.0300, 0.0300, rise);
+vec3 far = sky * 1.1 + key * 0.22;
+far = mix(vec3(dot(far, vec3(0.2126, 0.7152, 0.0722))), far, 0.3);
+float rise = r.y * 0.5 - r.z * 0.87 - 0.3 + 0.16 * r.x * r.x + 0.022 * sin(r.x * 6.0) + 0.007 * sin(r.x * 17.0);
+float above = smoothstep(-0.03, 0.03, rise);
 float lone = 1.0;
 if (mod(vOwn.y, 32.0) < 0.5) {
 pixel -= v * dot(pixel, v);
-float soft = min(1.2000 * length(pixel) / 0.0450, 1.0);
-above = smoothstep(-0.0300 - soft, 0.0300 + soft, rise);
+float soft = min(1.2 * length(pixel) / 0.045, 1.0);
+above = smoothstep(-0.03 - soft, 0.03 + soft, rise);
 lone = 0.0;
 }
 spot *= lone;
-room = far * mix(0.0250 + 0.1000 * max(-rise, 0.0), max(1.0 - 1.0500 * rise, 0.0), above);
-room = mix(room, ground * ground * (bounce + key * 0.5) * 0.2200, smoothstep(0.7800, 0.9800, -r.y) * lone);
-vec2 glass = abs(vWorld.xz + r.xz / max(r.y, 0.05) * 9.0 - vec2(-5.0000, -13.0000)) / vec2(5.5000, 2.2000);
+room = far * mix(0.025 + 0.1 * max(-rise, 0.0), max(1.0 - 1.05 * rise, 0.0), above);
+room = mix(room, ground * ground * (bounce + key * 0.5) * 0.22, smoothstep(0.78, 0.98, -r.y) * lone);
+vec2 glass = abs(vWorld.xz + r.xz / max(r.y, 0.05) * 9.0 - vec2(-5.0, -13.0)) / vec2(5.5, 2.2);
 float stroke = (1.0 - smoothstep(0.85, 1.1, max(glass.x, glass.y))) * step(0.05, r.y);
-room += far * 3.0000 * stroke * lone;
+room += far * 3.0 * stroke * lone;
 #if READS > 0
 for (int i = 1; i < 4; i++) {
 vec3 at = vWorld + r * min(0.55 * float(i), 0.9 * vWorld.y / max(-r.y, 0.03));
 vec2 place = (at.xz - heightBox.xy) * heightBox.z;
-room *= 1.0 - 0.5500 * smoothstep(0.1, 0.45, textureLod(heights, place, 2.0).r * heightRange + heightBox.w - at.y) * ins(place);
+room *= 1.0 - 0.55 * smoothstep(0.1, 0.45, textureLod(heights, place, 2.0).r * heightRange + heightBox.w - at.y) * ins(place);
 }
-room = max(room, far * 0.8000 * above * lone * (1.0 - smoothstep(0.0, 0.4200, rise)));
+room = max(room, far * 0.8 * above * lone * (1.0 - smoothstep(0.0, 0.42, rise)));
 #endif
 }
 `;
@@ -87,17 +87,17 @@ room = max(room, far * 0.8000 * above * lone * (1.0 - smoothstep(0.0, 0.4200, ri
 // Without lights: the same horizon and lamp, in the colour of the ball.
 const PLAIN = `if (vBack != vec3(0.0)) {
 vec3 r = reflect(-normalize(vBack), normalize(vNormal));
-float rise = r.y * 0.5000 - r.z * 0.8700 - 0.1000 + 0.1600 * r.x * r.x + 0.0220 * sin(r.x * 6.0000) + 0.0070 * sin(r.x * 17.0000);
-float above = smoothstep(-0.0300, 0.0300, rise);
+float rise = r.y * 0.5 - r.z * 0.87 - 0.1 + 0.16 * r.x * r.x + 0.022 * sin(r.x * 6.0) + 0.007 * sin(r.x * 17.0);
+float above = smoothstep(-0.03, 0.03, rise);
 float lone = 1.0;
 if (dot(vBack, vBack) > 2.0) {
-float soft = 0.6000;
-above = smoothstep(-0.0300 - soft, 0.0300 + soft, rise);
+float soft = 0.6;
+above = smoothstep(-0.03 - soft, 0.03 + soft, rise);
 lone = 0.0;
 }
-vec2 glass = abs(r.xz / max(r.y, 0.05) * 9.0 - vec2(-5.0000, -13.0000)) / vec2(5.5000, 2.2000);
+vec2 glass = abs(r.xz / max(r.y, 0.05) * 9.0 - vec2(-5.0, -13.0)) / vec2(5.5, 2.2);
 float stroke = (1.0 - smoothstep(0.85, 1.1, max(glass.x, glass.y))) * step(0.05, r.y);
-rgb = vColor.rgb * mix(0.1600 + 0.2200 * max(-rise, 0.0), 1.2500 - 0.4000 * rise, above) + stroke * lone;
+rgb = vColor.rgb * mix(0.16 + 0.22 * max(-rise, 0.0), 1.25 - 0.4 * rise, above) + stroke * lone;
 }
 `;
 
@@ -105,7 +105,7 @@ rgb = vColor.rgb * mix(0.1600 + 0.2200 * max(-rise, 0.0), 1.2500 - 0.4000 * rise
 const SPREAD = `vec3 pixel = dFdx(vWorld);
 vec3 nx = dFdx(n);
 vec3 ny = dFdy(n);
-float sharp = 1.0 / (1.0 / max(vSurface.y, 1.0) + 0.5000 * max(dot(nx, nx) + dot(ny, ny) - 0.0200, 0.0));
+float sharp = 1.0 / (1.0 / max(vSurface.y, 1.0) + 0.5 * max(dot(nx, nx) + dot(ny, ny) - 0.02, 0.0));
 `;
 
 /** A shader with the ball of steel in it: that with the lights, and the two of the simplest drawing. The others stay as they are. */
