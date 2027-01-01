@@ -54,8 +54,41 @@ it('keeps a better time and nothing else, reads any text without a fault', () =>
   expect(recall('1;3;;5000;')).toEqual({ races: 3, best: { vif: 5000 } });
   // A new field asks for a version 2, which still reads these: accounts keep them as they are.
   expect(written({ races: 12, best: { tranquille: 6543, feroce: 7001 } })).toBe('1;12;6543;;7001');
-  // One broken field: nothing of the text is believed.
-  for (const broken of ['', 'x', '1', '1;-4;;;', '1;NaN;1e9;;', '2;4;5;;', '1;3;abc;5000;', '1;3;5000;', '1;3;5000;;;', ' 1;3;;;', '1;;;;']) expect(recall(broken), broken).toEqual({ races: 0, best: {} });
+});
+
+it('keeps what is certain in a damaged text, and never takes the time of a level for another', () => {
+  const none = { races: 0, best: {} };
+  for (const [text, memory] of [
+    ['', none], ['1', none], ['1;;;;', none], ['1;-4;;;', none], ['1;NaN;1e9;;', none],
+    ['1;3;abc;5000;', { races: 3, best: { vif: 5000 } }], ['1;3;5000;-7;7001', { races: 3, best: { tranquille: 5000, feroce: 7001 } }],
+    ['1;?;5000;;7001', { races: 2, best: { tranquille: 5000, feroce: 7001 } }], ['1;3;1234567;5000;', { races: 3, best: { vif: 5000 } }],
+    // A field too few or too many: 5000 may be of any level.
+    ['1;3;5000;', { races: 3, best: {} }], ['1;3;5000', { races: 3, best: {} }], ['1;3;5000;;;', { races: 3, best: {} }], ['1;3;;5000;;', { races: 3, best: {} }],
+  ] as const) expect(recall(text), text).toEqual(memory);
+  for (const other of ['2;4;5;;', '2;4;5000;6000;7000;8', '12;3;5000;;', 'x', ' 1;3;;;', '{"v":3}']) expect(recall(other), other).toEqual({ ...none, sealed: true });
+});
+
+it('does not keep a time that the text has no room for, and hurts nothing else', () => {
+  const memory = recall('1;12;6543;5000;7001');
+  for (const seconds of [10_000, 123_456, Infinity, NaN]) {
+    const next = after(memory, 'vif', seconds);
+    expect(next).toEqual({ memory: { races: 13, best: memory.best }, record: false });
+    expect(recall(written(next.memory))).toEqual(next.memory);
+  }
+  expect(written(after(recall('1;12;6543;;7001'), 'vif', 10_000).memory)).toBe('1;13;6543;;7001');
+  expect(written(after(recall(''), 'vif', 9999.99).memory)).toBe('1;1;;999999;');
+});
+
+it('writes over no text that it cannot read: a race from the start to the finish', () => {
+  for (const later of ['2;4;5000;6000;7000;8', 'x']) {
+    const game = race(later);
+    expect(game.outcome.value, later).not.toBeNull();
+    expect(game.progress!.value).toBe(later);
+  }
+  const [, races, calm, quick, wild] = race('1;7;abc;5000;6000').progress!.value.split(';');
+  expect([races, quick, wild]).toEqual(['8', '5000', '6000']);
+  expect(Number(calm)).toBeGreaterThan(3000);
+  expect(race('1;7;1;5000;6000').progress!.value).toBe('1;8;1;5000;6000');
 });
 
 describe('the board at the finish', () => {
