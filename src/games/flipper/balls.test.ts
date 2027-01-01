@@ -191,9 +191,11 @@ function sharesPlace(balls: readonly Ball[]): boolean {
 
 function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) {
   const world = compile(TABLES[name]);
-  const activeTicks = 60 * 180;
+  const inputTicks = 60 * 180;
   let ended = 0;
   let multiball = 0;
+  let drainedBeforeGate = 0;
+  let toldBeforeGate = 0;
   let early = 0;
   let shared = 0;
   for (let seed = 1; seed <= rounds; seed++) {
@@ -201,24 +203,30 @@ function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) 
     const { sim } = round;
     const act = createRobot(sim, PLAYERS[who], seed + 1000, (id) => round.wants(id) || round.pays(id) || (round.aboard && id === round.ramp));
     let firstMultiball: number | undefined;
+    let active = 0;
+    let toldEarly = false;
     for (let tick = 1; tick <= 60 * 600 && !round.over; tick++) {
       // After three minutes of active input, serve any reserves and let physics drain them.
-      if (tick <= activeTicks) act();
+      if (tick <= inputTicks) act();
       else {
         sim.hold(0, false);
         if (waits(sim)) sim.launch(0.8);
       }
+      if (!waits(sim) && sim.balls.some(({ live }) => live)) active++;
       round.update();
-      if (round.loose) firstMultiball ??= tick;
+      if (round.loose && firstMultiball === undefined) {
+        firstMultiball = tick;
+        if (active < MULTIBALL_UPDATES) early++;
+      }
+      if (round.told && active < MULTIBALL_UPDATES) toldEarly = true;
       if (sharesPlace(sim.balls)) shared++;
     }
     if (round.over) ended++;
-    if (firstMultiball !== undefined) {
-      if (firstMultiball <= activeTicks) multiball++;
-      if (firstMultiball < MULTIBALL_UPDATES) early++;
-    }
+    if (firstMultiball !== undefined && firstMultiball <= inputTicks) multiball++;
+    else if (active < MULTIBALL_UPDATES) drainedBeforeGate++;
+    else if (toldEarly) toldBeforeGate++;
   }
-  return { ended, multiball, early, shared };
+  return { ended, multiball, early, shared, drainedBeforeGate, toldBeforeGate };
 }
 
 it('keeps no ball waiting in plain mode and on a table without a ramp', () => {
@@ -756,7 +764,7 @@ it('moves the treasure immediately when a step change or mouth swap closes its w
 
 // In these seeds, four rounds drain before unlocking or reaching multiball. Two are on Eighty Days.
 it.each([
-  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18], ['hansel-and-gretel', 14],
+  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18],
 ] as const)('reaches late multiball and drains naturally on %s without sharing a carrier or hole', (name, minimum) => {
   const rounds = 20;
   const seen = playSeries(name, 'adult', rounds);
@@ -765,6 +773,14 @@ it.each([
   expect(seen.shared).toBe(0);
   expect(seen.early).toBe(0);
 }, 40_000);
+
+it('reaches late multiball in at least five of six Hansel and Gretel rounds', () => {
+  const seen = playSeries('hansel-and-gretel', 'adult', 96);
+  // A short story often starts its 30-second final before the active-play gate opens.
+  // The robot then needs another ramp shot or story after the final, within its three minutes of input.
+  expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
+  expect(seen).toMatchObject({ ended: 96, shared: 0, early: 0 });
+}, 60_000);
 
 it('caps final replacements on a same-tick drain, drops expired chain label, and doubles the drain end bonus', () => {
   // B1: finish the story on calm on the same tick another ball drains.

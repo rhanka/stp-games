@@ -1253,12 +1253,12 @@ Deep pine woods by night, a gingerbread house whose wafer roof opens in two leav
 
 | Step | Français | English |
 | --- | --- | --- |
-| 1 `wood` | **Les miettes.** Vise le pain à gauche et le couloir droit. *Les oiseaux ont mangé les miettes.* | **The crumbs.** Hit the bread on the left and the right lane. *The birds ate the crumbs.* |
+| 1 `wood` | **Les miettes.** Vise le pain à gauche. *Les oiseaux ont mangé les miettes.* | **The crumbs.** Hit the bread on the left. *The birds ate the crumbs.* |
 | 2 `bread` | **Le toit à croquer.** Frappe la croûte du toit. / Entre dans la maison sous le toit. *Hansel est enfermé. Gretel trouve le verrou.* | **A tasty roof.** Hit the crust on the roof. / Shoot into the house under the roof. *Hansel is locked in. Gretel finds the bolt.* |
 | 3 `free` | **Le verrou.** Frappe le verrou de la cage. / Vise le creux derrière les barreaux. *Les enfants sont libres. Voilà un canard !* | **The bolt.** Hit the bolt on the cage. / Aim into the hollow behind the bars. *The children are free. Here comes a duck!* |
 | 4 `stream` | **La traversée.** Un enfant par le couloir gauche, un par la rampe droite. *Hansel et Gretel retrouvent leur père.* | **The crossing.** Take the left lane and the right ramp, one child each. *Hansel and Gretel are back with their father.* |
 
-**Traps.** After Jacob and Wilhelm Grimm (1857): no oven episode, no harm, no named witch, no candy brand or film imagery. First chapter tuned (`crumb` `[1, 1, 2]`, `east` aim `[3.6, 8.6]`) so classic child clears the floor with margin while calm and quick stay intact.
+**Traps.** After Jacob and Wilhelm Grimm (1857): no oven episode, no harm, no named witch, no candy brand or film imagery. The first chapter asks only for `crumb`, with one hit on calm and classic and two on quick.
 
 ## 11. Distance from known tables
 

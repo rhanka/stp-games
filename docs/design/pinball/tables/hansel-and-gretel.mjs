@@ -28,7 +28,7 @@ export default {
     c: { kind: 'bumper', at: [2.3, 2.2], r: 0.56, kick: 16 },
   },
   story: [
-    { id: 'wood', goals: [{ id: 'crumb', count: [1, 2, 2] }] },
+    { id: 'wood', goals: [{ id: 'crumb', count: [1, 1, 2] }] },
     { id: 'bread', goals: [{ id: 'crust', count: [1, 1, 2] }, { id: 'house' }], inOrder: true },
     { id: 'free', goals: [{ id: 'bolt', count: [1, 1, 2] }, { id: 'stall' }], inOrder: true, on: ['bolt'], off: ['house'] },
     { id: 'stream', goals: [{ id: 'west' }, { id: 'duck' }], off: ['stall'] },
