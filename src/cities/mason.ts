@@ -165,26 +165,40 @@ export class Mason {
   }
 }
 
-/** Cut a concave roof at every vertex. Between cuts sorted intersections occur
- * in pairs, even across courtyards. Skip the collapsed half at a triangle tip. */
+/** A vertical sweep through an arbitrary footprint, including courtyards.
+ * Keep a trapezoid open while both its boundary edges stay the same. That
+ * way a vertex in a distant courtyard adds no triangles to this one. */
 export function cap(m: Mason, rings: (readonly [number, number])[][], y: number, colour: Paint) {
   const up: V = [0, 1, 0];
   const xs = [...new Set(rings.flat().map(p => p[0]))].sort((a, b) => a - b);
+  type Edge = { end: number; z: (x: number) => number };
+  type Strip = { left: number; right: number; top: Edge; bottom: Edge };
+  const starts = new Map(xs.map(x => [x, [] as Edge[]]));
+  for (const ring of rings) ring.forEach(([a, b], j) => {
+    const [c, d] = ring[(j + 1) % ring.length];
+    if (a === c) return;
+    starts.get(Math.min(a, c))!.push({ end: Math.max(a, c), z: x => b + (d - b) * (x - a) / (c - a) });
+  });
+  let active: Edge[] = [];
+  const strips: Strip[] = [], open = new Map<Edge, Strip>();
   for (let i = 1; i < xs.length; i++) {
-    const x = xs[i - 1], end = xs[i];
-    const pairs: number[][] = [];
-    for (const ring of rings) ring.forEach(([a, b], j) => {
-      const [c, d] = ring[(j + 1) % ring.length];
-      if (Math.min(a, c) > x || Math.max(a, c) < end) return;
-      const z = (u: number) => b + (d - b) * (u - a) / (c - a);
-      pairs.push([z(x), z(end)]);
-    });
-    pairs.sort(([a, b], [c, d]) => a + b - c - d);
-    for (let j = 0; j < pairs.length; j += 2) {
-      const [a, b] = pairs[j], [c, d] = pairs[j + 1];
-      const p: V = [x, y, a], q: V = [end, y, d];
-      if (d - b > 1e-6) m.face(colour, up, p, [end, y, b], q);
-      if (c - a > 1e-6) m.face(colour, up, p, q, [x, y, c]);
+    const left = xs[i - 1], right = xs[i], middle = (left + right) / 2;
+    active = active.filter(edge => edge.end > left).concat(starts.get(left)!);
+    active.sort((a, b) => a.z(middle) - b.z(middle));
+    for (let j = 0; j < active.length; j += 2) {
+      const top = active[j], bottom = active[j + 1], previous = open.get(top);
+      if (previous && previous.bottom === bottom && previous.right === left) previous.right = right;
+      else {
+        const strip = { left, right, top, bottom };
+        strips.push(strip);
+        open.set(top, strip);
+      }
     }
+  }
+  for (const { left, right, top, bottom } of strips) {
+    const a = top.z(left), b = top.z(right), c = bottom.z(left), d = bottom.z(right);
+    const p: V = [left, y, a], q: V = [right, y, d];
+    if (d - b > 1e-6) m.face(colour, up, p, [right, y, b], q);
+    if (c - a > 1e-6) m.face(colour, up, p, q, [left, y, c]);
   }
 }
