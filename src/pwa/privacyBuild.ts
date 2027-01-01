@@ -34,7 +34,7 @@ export async function buildPrivacyAssets(root: string, ids: readonly string[], c
     const licences = licencePages[language].file;
     const template = await readFile(`${root}/src/pwa/privacy/${file}`, 'utf8');
     const text = email.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    const address = encodeURIComponent(email).replace('%40', '@');
+    const address = encodeURIComponent(email).replaceAll('%40', '@');
     let html = put(template, '<!-- contact -->', email ? `<p>${contact} · <a href="mailto:${address}">${text}</a></p>` : '');
     html = put(html, '<!-- apps -->', ids.map((id) => `<span id="app-${id}"></span>`).join(''));
     html = perApp(html, `./${other}`, (id) => `./${other}#app-${id}`, ids);
