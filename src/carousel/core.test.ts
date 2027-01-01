@@ -212,6 +212,10 @@ it('chooses immediately for a flat stage or reduced motion, including wrap', () 
     paint();
     expect(carousel.index).toBe(0);
     expect(positions).toHaveBeenLastCalledWith(0);
+    carousel.next();
+    paint();
+    expect(carousel.index).toBe(1);
+    expect(positions).toHaveBeenLastCalledWith(1);
   }
 });
 

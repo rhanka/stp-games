@@ -119,6 +119,8 @@ it.each([60, 30])('keeps cabinet pose and lamp levels continuous at %i fps throu
   });
   let previous: { angle: number; place: number; size: number; lamps: number[] } | undefined;
   let brightest = 0;
+  let moving = false;
+  const jump = { angle: 0, place: 0, size: 0, lamp: 0 };
   for (let frame = 0; frame <= fps * 2; frame++) {
     const now = frame * 1000 / fps;
     const at = Math.max(0, 0.15 - now * 0.0025, 0.28 - Math.abs(now - 755) * 0.0025);
@@ -126,18 +128,22 @@ it.each([60, 30])('keeps cabinet pose and lamp levels continuous at %i fps throu
     rotate.mockClear();
     translate.mockClear();
     scale.mockClear();
-    const more = draw(renderer, { at, settled: now < 60 ? 1 : 0, now, camera, direction: 1, spacing: 13, yaw: -0.22 });
+    moving = draw(renderer, { at, settled: now < 60 ? 1 : 0, now, camera, direction: 1, spacing: 13, yaw: -0.22 });
     // The neighbour is a placeholder, so each cabinet contributes one top-level transform.
     const sample = { angle: rotate.mock.calls[1][0], place: translate.mock.calls[2][0], size: scale.mock.calls[1][0], lamps };
     if (previous) {
-      expect(Math.abs(sample.angle - previous.angle)).toBeLessThan(0.025);
-      expect(Math.abs(sample.place - previous.place)).toBeLessThan(1.1);
-      expect(Math.abs(sample.size - previous.size)).toBeLessThan(0.016);
-      sample.lamps.forEach((value, i) => expect(Math.abs(value - previous!.lamps[i])).toBeLessThan(0.23));
+      jump.angle = Math.max(jump.angle, Math.abs(sample.angle - previous.angle));
+      jump.place = Math.max(jump.place, Math.abs(sample.place - previous.place));
+      jump.size = Math.max(jump.size, Math.abs(sample.size - previous.size));
+      sample.lamps.forEach((value, i) => { jump.lamp = Math.max(jump.lamp, Math.abs(value - previous!.lamps[i])); });
     }
     brightest = Math.max(brightest, ...lamps);
-    if (frame === fps * 2) expect(more).toBe(false);
     previous = sample;
   }
+  expect.soft(jump.angle, 'angle in radians').toBeLessThan(0.025);
+  expect.soft(jump.place, 'horizontal position').toBeLessThan(1.1);
+  expect.soft(jump.size, 'scale').toBeLessThan(0.016);
+  expect.soft(jump.lamp, 'lamp brightness').toBeLessThan(0.23);
   expect(brightest).toBeGreaterThan(0.8);
+  expect(moving).toBe(false);
 });
