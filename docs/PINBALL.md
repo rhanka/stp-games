@@ -385,6 +385,7 @@ stopped; median scores from 448 to 826.
 | From the Earth to the Moon | 100 %, 90 s | 100 %, 65 s | 79 %, 99 s | 92 %, 83 s | 50 %, 100 s | 88 %, 80 s | 183, 50 ms |
 | Alice | 100 %, 118 s | 100 %, 77 s | 83 %, 118 s | 88 %, 106 s | 63 %, 102 s | 83 %, 82 s | 133, 33 ms |
 | The Jungle Book | 100 %, 114 s | 100 %, 88 s | 83 %, 125 s | 100 %, 104 s | 79 %, 126 s | 96 %, 89 s | 117, 33 ms |
+| Theseus & the Minotaur, as built | 100 %, 74 s | 100 %, 60 s | 79 %, 92 s (96 rounds: 61 %) | 96 %, 86 s | 79 %, 85 s | 83 %, 70 s | 183, 83 ms |
 
 **After the walls of the ramps were shortened, 23 December 2026** (m): the shortest times to reach the goals are the same to the millisecond on Treasure Island and
 Twenty Thousand Leagues. Stories told in 100 rounds, before then after: Treasure Island, classic child 69 then 73 %, classic adult 96 then 99 %, quick adult 46 then
