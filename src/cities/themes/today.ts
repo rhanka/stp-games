@@ -45,7 +45,7 @@ export const TODAY: Theme = {
   id: 'today',
   mood: {
     key: { direction: [-0.54, 0.93, 0.58], color: [1.95, 1.72, 1.42], soft: 0.3 },
-    shadow: 0.66,
+    shadow: 0.8,
     sky: [0.5, 0.6, 0.76],
     bounce: [0.4, 0.38, 0.36],
     rim: { direction: [0.6, 0.35, -0.7], color: [0.25, 0.3, 0.4] },

@@ -15,7 +15,7 @@ export function clouds([x, , z]: V, glows: Glow[]): void {
     const u = chance(i, k, 2) - 0.5;
     const angle = (i + chance(i, 1) * 0.5) * 0.48 + u * (0.4 + chance(i, 3) * 0.6);
     const lift = chance(i, k, 5) * (1 - 2 * Math.abs(u));
-    glows.push({ at: [x + Math.sin(angle) * 1000, 200 + chance(i, 4) * 340 + lift * 60, z - Math.cos(angle) * 1000], size: 80 + chance(i, k, 6) * 180, paint: SUNLIT, strength: 0.07 + lift * 0.1 });
+    glows.push({ at: [x + Math.sin(angle) * 1000, 200 + chance(i, 4) * 340 + lift * 60, z - Math.cos(angle) * 1000], size: 80 + chance(i, k, 6) * 180, paint: SUNLIT, strength: 0.07 + lift * 0.07 });
   }
 }
 
@@ -75,12 +75,12 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
   let paint = coat;
   const strip = (tone: number, s: number, e: number, a: number, b: number, y = 0.012, c = a, d = b) => m.face(dim(paint, tone), UP, at(s, a, y), at(s, b, y), at(e, d, y), at(e, c, y));
   m.use('stone');
-  m.fine = 2.5;
+  m.fine = 4;
   for (let s = from; s < to; s += 6) {
     const e = Math.min(to, s + 6);
     if (bare(s)) continue;
-    // The grain of this stone comes back every 4 metres: no seam between two faces.
-    m.base = at(s, 0, 0).map((one) => Math.round(one / 4) * 4) as unknown as V;
+    // The grain of this stone comes back every 2.5 metres: no seam between two faces.
+    m.base = at(s, 0, 0).map((one) => Math.round(one / 2.5) * 2.5) as unknown as V;
     if (detail > 0) strip(1, s, e, -half(s), half(s), 0.006, -half(e), half(e));
     for (const side of [-1, 1]) {
       const [h, g] = [half(s) * side, half(e) * side];
