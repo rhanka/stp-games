@@ -17,16 +17,17 @@ const rigs: Rigs = { board: { near: rig('board-near'), far: rig('board-far') }, 
 it('changes no rider near by while the person is in the air, then under a cloud of snow, whatever moves are reduced', () => {
   for (const reducedMotion of [false, true]) {
     const race = createRace(track(), RIDER_IDS, 3, LEVELS.tranquille), [me] = race.riders, play = createPlay(race, 0);
-    let plain = 0, mist = 0, cores = 0;
+    let plain = 0, mist = 0, cores = 0, dressed = 0;
     const marks: Partial<Renderer3D> = {
       width: 390, height: 700, level: 'high', reducedMotion, sphere: () => void plain++,
+      still(name) { if (name.startsWith('rider-')) dressed++; },
       halo(_x, _y, _z, size, color, kind) {
         if (kind === 'mist') mist++;
         if (kind === undefined && size >= 2.8 && color[3] === 1) cores++;
       },
     };
     const r3 = new Proxy(marks, { get: (target, key) => target[key as keyof Renderer3D] ?? (() => {}) }) as unknown as Renderer3D;
-    const draw = (files?: Rigs) => { plain = mist = cores = 0; play.draw(r3, 1 / 60, 0, files, undefined); return { plain, mist, cores }; };
+    const draw = (files?: Rigs) => { plain = mist = cores = dressed = 0; play.draw(r3, 1 / 60, 0, files, undefined); return { plain, mist, cores, dressed }; };
     const ride = () => { step(race, [idle(), ...race.riders.slice(1).map(() => null)]); play.step(reducedMotion); };
     for (let i = 0; i < 60 * 60 && !(me.air && me.hang > 0.6); i++) ride();
     expect(me.air).toBe(true);
@@ -42,5 +43,8 @@ it('changes no rider near by while the person is in the air, then under a cloud 
     expect(quiet.plain).toBe(0);
     expect(quiet.mist).toBeGreaterThanOrEqual(20);
     expect(quiet.cores).toBeGreaterThanOrEqual(2);
+    expect(quiet.dressed).toBe(0);
+    for (let i = 0; i < 8; i++) { ride(); draw(rigs); }
+    expect(dressed).toBeGreaterThan(0);
   }
 });

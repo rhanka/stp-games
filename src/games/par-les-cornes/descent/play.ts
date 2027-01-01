@@ -43,13 +43,13 @@ function discsFor(riders: number): Model & { revision: number } {
 }
 
 /** `rigs`: for the eye, near by and far away. */
-interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; /** Clothes that are ready, and wait for a moment when nobody sees the change. */ next: { readonly rigs: readonly Rig[]; readonly own: Rig['poses'] } | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
+interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; /** Clothes that are ready, and wait for a moment when nobody sees the change. */ next: { readonly rigs: readonly Rig[]; readonly own: Rig['poses'] } | null; /** Time behind the dense centre of the dressing cloud. */ covered: number; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
 interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2 | 3; tint: number; seed: number }
 
 export function createPlay(race: Race, seat: number) {
   const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
   let slow = false;
-  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, next: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
+  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, next: null, covered: 0, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
   /** The riders put their clothes on, the person first, a few milliseconds in each frame. */
   function* clothe(rigs: Rigs) {
     for (const i of [seat, ...race.riders.keys()].filter((v, k, all) => all.indexOf(v) === k)) {
@@ -95,7 +95,8 @@ export function createPlay(race: Race, seat: number) {
     if (!fig.next || !(unseen || !race.riders[seat].air)) return;
     Object.assign(fig, fig.next, { next: null });
     if (unseen) return;
-    // A dense centre covers the whole figure from the first frame. The wisps soften its edges.
+    // Reveal the dressed rider as the cloud starts to disperse.
+    fig.covered = .12;
     for (const high of [.28, 1.58]) {
       flakes.push({ x: r.x, y: r.y + high, z: r.z, vx: r.vx, vy: r.vy + .8, vz: r.vz, age: 0, life: .5, size: 3.2, kind: 3, tint: 0xffffff, seed: 0 });
     }
@@ -200,16 +201,18 @@ export function createPlay(race: Race, seat: number) {
       const missing = ridge.draw(r3, me.s, me.way, low, race.time > 0 && race.riders.length > 1);
 
       race.riders.forEach((r, i) => {
+        const fig = figures[i];
+        fig.covered = max(0, fig.covered - dt);
         const gone = hypot(r.x - eye[0], r.y - eye[1], r.z - eye[2]);
         const behind = (r.x - eye[0]) * fo[0] + (r.y - eye[1]) * fo[1] + (r.z - eye[2]) * fo[2] < -2;
         change(i, i !== seat && (behind || gone > 90));
         if (i !== seat && gone > 190) { disc(i, r, null); return; }
         const ground = floor(r);
-        if (figures[i].grown) { figures[i].grown = false; marks(i, eye); sheet.revision++; }
+        if (fig.grown) { fig.grown = false; marks(i, eye); sheet.revision++; }
         disc(i, r, ground);
-        if (behind) return;
+        if (behind || fig.covered > 0) return;
         // Nobody stands between the eye and the rider one follows.
-        if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, figures[i], i, dt, crafts[i], i === seat ? Number(low) : Number(low || gone > 15));
+        if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, fig, i, dt, crafts[i], i === seat ? Number(low) : Number(low || gone > 15));
       });
       discs.revision++;
       r3.still('marks', () => sheet, () => {}, sheet, true);
