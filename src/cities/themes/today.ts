@@ -1,6 +1,6 @@
 /** An afternoon of today, in sandstone and zinc. */
 import { folk } from './bricksDay';
-import { air, clouds, green, wear } from './bricksToday';
+import { air, green, wear } from './bricksToday';
 import { band, lantern } from './bricksTown';
 import { chance, hex, mix, type Paint, paints, pick } from '../mason';
 import { type Barrier, every, type Extra } from '../street';
@@ -41,13 +41,16 @@ const kiosks = (green: Paint): Extra => (site) => {
   }, 20);
 };
 
+/** The public takes the light as round bodies. */
+const people = folk(0, 0.15, 1.05);
+
 export const TODAY: Theme = {
   id: 'today',
   mood: {
-    key: { direction: [-0.54, 0.93, 0.58], color: [1.95, 1.72, 1.42], soft: 0.3 },
+    key: { direction: [-0.72, 0.62, 0.5], color: [2.7, 2.05, 1.35], soft: 0.3 },
     shadow: 0.8,
-    sky: [0.5, 0.6, 0.76],
-    bounce: [0.4, 0.38, 0.36],
+    sky: [0.4, 0.52, 0.72],
+    bounce: [0.34, 0.33, 0.33],
     rim: { direction: [0.6, 0.35, -0.7], color: [0.25, 0.3, 0.4] },
     window: { direction: [0.35, 0.45, -0.8], outer: 0.86, inner: 0.98, color: [0.9, 1, 1.12] },
     occlusion: { radius: 1.5, strength: 0.5 },
@@ -60,8 +63,8 @@ export const TODAY: Theme = {
   },
   year: 9999,
   night: false,
-  road: { coat: [hex(0x595b5f), 'cloth'], pavement: [hex(0xb0aba1), 'felt'], line: hex(0xe9e8e2), glow: 0, wet: null, kerbs: [hex(0xc8322c), hex(0xece9e2)] },
-  walls: paints(0xd2c8b6, 0xd8cab2, 0xc4b9a7, 0xdccfb9, 0xbeb09e),
+  road: { coat: [hex(0x595b5f), 'cloth'], pavement: [hex(0x9c968c), 'felt'], line: hex(0xe9e8e2), glow: 0, wet: null, kerbs: [hex(0xc8322c), hex(0xece9e2)] },
+  walls: paints(0xd6c5a4, 0xdcc9a6, 0xc9b896, 0xe0cfae, 0xc4b18f),
   wall: 'matte',
   trim: hex(0xe2d5ba),
   glass: paints(0x455564, 0x344353, 0x272d34, 0x697077, 0x3a4652),
@@ -74,10 +77,13 @@ export const TODAY: Theme = {
   signs: { paints: paints(0xe8c877), glow: 0.15, hanging: false, words: { fr: ['CAFÉ', 'LIVRES', 'FLEURS', 'MODE', 'HÔTEL', 'PAIN'], en: ['CAFE', 'BOOKS', 'FLOWERS', 'FASHION', 'HOTEL', 'BREAD'] } },
   lamp: lantern(3, hex(0x25332f), 0.2),
   barrier: boards(hex(0xe8e6e0), hex(0x23508e), hex(0xc8322c)),
-  person: folk(0, 0.15, 1.05),
-  crowd: { density: 1, paints: paints(0x34465e, 0xa8402f, 0xd9d4c8, 0x4c6b52, 0x26282c, 0xc79a3c, 0x6d7f94, 0x8a5a6a) },
+  person: (site, at, back, seed) => {
+    site.m.round = [at[0], at[1] + 1, at[2]];
+    people(site, at, back, seed);
+    site.m.round = null;
+  },
+  crowd: { density: 1, paints: paints(0x34465e, 0x8f4438, 0xcfc8ba, 0x55654f, 0x2c2e33, 0xa98a55, 0x6d7f94, 0x7c6a5c) },
   extras: [wear, green, kiosks(hex(0x24483a))],
-  sky: (_, middle, glows) => clouds(middle, glows!),
   air,
   fog: { near: 40, far: 1900, color: [0.82, 0.87, 0.91, 1] },
   real: true,

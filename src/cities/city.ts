@@ -37,7 +37,7 @@ const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
 const LIGHTS = 1700;
 /** And, in a theme that has things that go with the eye: for them in the simplest drawing, and at the medium one for the detailed karts, whose race scene is close to its limit. */
-export const AIR: Record<string, number | undefined> = { plain: 2100, medium: 1800 };
+export const AIR: Record<string, number | undefined> = { plain: 800, medium: 1800 };
 
 interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
@@ -303,7 +303,7 @@ export class City {
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
-    theme.air?.(r3, sight, s, this.at);
+    theme.air?.(r3, sight);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     if (this.exact) return;
     // Then what the next piece will ask for.
@@ -344,7 +344,7 @@ export class City {
     const { m, theme } = site;
     return { site, tasks: [() => {
       const [x, z] = [0, 2].map((axis) => this.middles.reduce((sum, middle) => sum + middle[axis], 0) / this.count);
-      theme.sky?.(m, [x, 0, z], site.glows);
+      theme.sky?.(m, [x, 0, z]);
       if (theme.clouds) for (let i = 0; i < 12; i++) for (let k = 0; k < 16; k++) {
         const angle = (i / 12) * Math.PI * 2 + chance(i, 1) * 0.4 + (chance(i, k, 2) - 0.5) * (0.24 + chance(i, 3) * 0.3);
         const [far, high] = [1050, 190 + chance(i, 4) * 260 + (chance(i, k, 5) - 0.4) * 46];

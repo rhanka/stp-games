@@ -403,6 +403,7 @@ function create(ctx: GameContext): GameInstance {
       }
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       look.fog = r3.level === 'plain' ? part.theme.fog : undefined;
+      look.ambient = look.fog && 0.52;
       r3.begin(camera, look);
       world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0);
       if (honour >= 0) LATER.podium!.drawPodium(r3, show, race, track, PODIUM.s, order, seat);

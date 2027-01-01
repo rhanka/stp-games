@@ -29,8 +29,8 @@ export class Mason {
   private shine = 0;
   /** The grain of a face is counted from here: keep it near. */
   base: V = [0, 0, 0];
-  /** How many times finer than usual that grain is. */
-  fine = 1;
+  /** The faces that follow take the light as parts of one round thing around this place. */
+  round: V | null = null;
   /** Height of the wet road where what shines is copied upside down, or null. */
   mirror: number | null = null;
 
@@ -52,7 +52,8 @@ export class Mason {
       this.bytes = new Int8Array(wider.buffer);
       this.halves = new Uint16Array(wider.buffer);
     }
-    const { floats, bytes, halves, base } = this;
+    const { floats, bytes, halves, base, round } = this;
+    if (round) [nx, ny, nz] = unit(p[0] - round[0], p[1] - round[1], p[2] - round[2]);
     const at = this.points * MODEL_FLOATS;
     const b = at * 4;
     const h = at * 2;
@@ -60,7 +61,7 @@ export class Mason {
       floats[at + k] = p[k];
       bytes[b + 12 + k] = bytes[b + 16 + k] = (k === 0 ? nx : k === 1 ? ny : nz) * 127;
       bytes[b + 20 + k] = Math.round(paint[k] * 255);
-      halves[h + 16 + k] = half((p[k] - base[k]) * this.fine);
+      halves[h + 16 + k] = half(p[k] - base[k]);
     }
     bytes[b + 23] = -1; // 255: opaque
     halves[h + 12] = half(this.material);

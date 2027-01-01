@@ -1,23 +1,10 @@
 /** What only the Paris of today has: its sky, its worn road, its flags and its trees. All of it is made by code, as faces with one tone. */
-import { ball } from './bricksDay';
-import { soup } from '../engine';
-import { chance, dim, hex, Mason, mix, type V } from '../mason';
-import type { Glow, Site } from '../street';
+import { chance, dim, hex, Mason, mix, type Paint, type V } from '../mason';
+import type { Site } from '../street';
 import type { Theme } from '../theme';
 
 const UP: V = [0, 1, 0];
-/** The light of a cloud is added to the blue behind it: both together are white. */
-const [BLACK, SUNLIT] = [hex(0x111315), hex(0xffd6a6)];
-
-/** Clouds with a flat foot, all around the circuit: soft lights, the highest ones the strongest. */
-export function clouds([x, , z]: V, glows: Glow[]): void {
-  for (let i = 0; i < 13; i++) for (let k = 0; k < 16; k++) {
-    const u = chance(i, k, 2) - 0.5;
-    const angle = (i + chance(i, 1) * 0.5) * 0.48 + u * (0.4 + chance(i, 3) * 0.6);
-    const lift = chance(i, k, 5) * (1 - 2 * Math.abs(u));
-    glows.push({ at: [x + Math.sin(angle) * 1000, 200 + chance(i, 4) * 340 + lift * 60, z - Math.cos(angle) * 1000], size: 80 + chance(i, k, 6) * 180, paint: SUNLIT, strength: 0.07 + lift * 0.07 });
-  }
-}
+const BLACK = hex(0x111315);
 
 const [ZENITH, HAZE] = [hex(0x3f86cf), hex(0xd9e4ea)];
 let dome: ReturnType<Mason['model']> | undefined;
@@ -25,44 +12,27 @@ let dome: ReturnType<Mason['model']> | undefined;
 function sky(): NonNullable<typeof dome> {
   if (dome) return dome;
   const m = new Mason();
+  // All of it is turned up: the same light everywhere.
+  m.round = [0, -1e6, 0];
   const at = (i: number, k: number): V => {
     const up = k > 13 ? 1.4 : k / 20;
     return [Math.sin(i / 2.5) * Math.cos(up) * 1200, Math.sin(up) * 1200, Math.cos(i / 2.5) * Math.cos(up) * 1200];
   };
   for (let k = -1; k < 14; k++) for (let i = 0; i < 16; i++) m.face(mix(HAZE, ZENITH, Math.max(0, k / 13) ** 0.7), [-at(i, k)[0], 0, -at(i, k)[2]], at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1));
-  dome = m.model();
-  // All of it is turned up: the same light everywhere.
-  const bytes = new Int8Array(dome.vertices.buffer);
-  for (let i = 12; i < bytes.length; i += 40) [bytes[i], bytes[i + 1], bytes[i + 2]] = [0, 127, 0];
-  return dome;
+  return (dome = m.model());
 }
-/** Metres of road that one sheet of grains covers. */
-const SHEET = 5;
-/** Small angular grains, on a level sheet: the same mesh all along the road, once dark and once pale. */
-const points: number[] = [];
-for (let i = 0; i < 600; i++) {
-  const r = (k: number) => chance(Math.floor(i / 3), k);
-  const size = 0.014 + r(1) ** 2 * 0.036;
-  points.push((r(2) - 0.5) * 12 + Math.sin(i * 2.1 + r(3) * 6) * size, 0, r(4) * SHEET + Math.cos(i * 2.1 + r(3) * 6) * size * 2);
-}
-const grains = soup(points, points.map((_, i) => +(i % 3 === 1)), [...Array(600).keys()]);
-/** In the simplest drawing, where no surface has a grain of its own: the sky, then the grain of the road next to the eye. */
-export const air: Theme['air'] = (r3, { x, z }, s, at) => {
-  if (r3.level !== 'plain') return;
+/** The clouds and, in the simplest drawing, the sky behind them. */
+export const air: Theme['air'] = (r3, { x, z }) => {
   r3.push();
   r3.translate(x, 0, z);
-  r3.still('sky', sky, () => {});
+  if (r3.level === 'plain') r3.still('sky', sky, () => {});
   r3.pop();
-  for (let i = -1; i < 3; i++) {
-    const from = (Math.floor(s / SHEET) + i) * SHEET;
-    const [p, q] = [at(from, 0, 0.022), at(from + SHEET, 0, 0.022)];
-    if (Math.abs(q[1] - p[1]) > 0.3) continue;
-    r3.push();
-    r3.translate(...p);
-    r3.rotateY(Math.atan2(q[0] - p[0], q[2] - p[2]));
-    r3.mesh(grains, 0, 0, 0, [0.26, 0.27, 0.29, 1]);
-    r3.mesh(grains, 0.4, 0, 0.9, [0.42, 0.43, 0.45, 1]);
-    r3.pop();
+  // Wide banks of mist on one flat foot, the small ones in front.
+  for (let i = 0; i < 11; i++) for (let k = 0; k < 11; k++) {
+    const u = k ? chance(i, k) - 0.5 : 0;
+    const angle = i * 0.57 + chance(i, 1) * 0.3 + u * (0.32 + chance(i, 2) * 0.3);
+    const tall = k ? (60 + chance(i, k, 3) * 130) * (1.1 - Math.abs(u)) : 100;
+    r3.halo(x + Math.sin(angle) * 1000, 170 + chance(i, 4) * 240 + tall * 0.36, z - Math.cos(angle) * 1000, k ? tall * 2.3 : 560, [1, 1, 1, 0.85], 'mist', tall, chance(i, k, 5) * 9);
   }
 };
 
@@ -74,14 +44,10 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
   /** A strip of road, darker or paler, `y` metres over it: from `a` to `b` metres to the right, and from `c` to `d` at its end. */
   let paint = coat;
   const strip = (tone: number, s: number, e: number, a: number, b: number, y = 0.012, c = a, d = b) => m.face(dim(paint, tone), UP, at(s, a, y), at(s, b, y), at(e, d, y), at(e, c, y));
-  m.use('stone');
-  m.fine = 4;
+  m.use('cloth');
   for (let s = from; s < to; s += 6) {
     const e = Math.min(to, s + 6);
     if (bare(s)) continue;
-    // The grain of this stone comes back every 2.5 metres: no seam between two faces.
-    m.base = at(s, 0, 0).map((one) => Math.round(one / 2.5) * 2.5) as unknown as V;
-    if (detail > 0) strip(1, s, e, -half(s), half(s), 0.006, -half(e), half(e));
     for (const side of [-1, 1]) {
       const [h, g] = [half(s) * side, half(e) * side];
       strip(0.55, s, e, h, edge(s, side) * side, 0.012, g, edge(e, side) * side);
@@ -94,8 +60,6 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
       strip(0.7, s, e, side * 3.4, side * 3.44);
     }
   }
-  m.fine = 1;
-  m.use('cloth');
   if (detail > 0) for (let i = 0; i < 30; i++) {
     const r = (k: number) => chance(from, i, k);
     const s = from + r(1) * (to - from - 7);
@@ -115,6 +79,7 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
 
 /** Where a pair of flags hangs: metres of the lap of the place. */
 const FLAGS = [264, 424, 1000, 1360, 1900];
+const BARK = hex(0x8d8069);
 const COLOURS = [hex(0x23408e), hex(0xf2efe6), hex(0xc8302c)];
 /** Planes on the squares and along the rue de Rivoli: metres of the lap of the place, below 0 on the left. */
 const TREES = [-52, 76, 518, 532, 570, -652, -1036, 1078, -1324, 1392, 1592, 1604, 1616, 1628, 1640, 1652, 1664, 1676];
@@ -135,13 +100,32 @@ export function green({ m, detail, from, to, at, edge, way }: Site): void {
     if (s < from || s >= to) continue;
     const side = Math.sign(tree);
     const [x, y, z] = at(s, side * (edge(s, side) + 3.4), 0);
+    const [wx, , wz] = way(s);
     m.base = [x, y, z];
     m.use('wood');
-    m.turn(hex(0x8d8069), [x, y, z], [[0.24, 0], [0.15, 4.4]], detail > 1 ? 6 : 3);
+    m.turn(BARK, [x, y, z], [[0.3, 0], [0.2, 0.6], [0.15, 5]], detail > 1 ? 7 : 4);
+    for (const u of [-1, 1]) m.bar(BARK, [x, y + 2.9, z], [x - wz * u * 1.3, y + 4.8, z + wx * u * 1.3], 0.14);
     m.use('leaf');
-    for (let k = 0; k < 3 + detail * 4; k++) {
-      const r = (i: number) => chance(s, k, i);
-      ball(m, mix(hex(0x3f5a2c), hex(0x7d9148), r(3)), [x + (r(2) - 0.5) * 3, y + 4.1 + r(3) * 2.8, z + (r(4) - 0.5) * 3], 0.6 + r(5) * 0.5, 5);
+    // Masses of leaves, all uneven and darker below.
+    const sides = 5 + detail;
+    for (let k = 0; k < sides; k++) {
+      const r = (...i: number[]) => chance(s, k, ...i);
+      const turn = k * 2.4 + r(1);
+      const far = k ? 1.1 + r(2) * 0.6 : 0;
+      const middle: V = [x + Math.sin(turn) * far, y + 5.9 + (k ? (r(3) - 0.5) * 2 : 0.5), z + Math.cos(turn) * far];
+      const size = 1 + r(4) * 0.5;
+      const green = (up: number): Paint => mix(hex(0x2c4020), hex(0x93a552), Math.max(0, Math.min(1, 0.42 + up * 0.35 + (middle[1] - y - 5.9) * 0.15)));
+      const spot = (ring: number, turn: number): V => {
+        const [up, by] = [(ring / 4 - 0.5) * Math.PI, size * (0.9 + r(ring, turn % sides) * 0.2)];
+        return [middle[0] + Math.cos(up) * Math.sin((turn / sides) * 6.283) * by, middle[1] + Math.sin(up) * by * 0.85, middle[2] + Math.cos(up) * Math.cos((turn / sides) * 6.283) * by];
+      };
+      m.round = middle;
+      for (let ring = 0; ring < 4; ring++) for (let i = 0; i < sides; i++) {
+        const a = spot(ring, i);
+        const c = spot(ring + 1, i + 1);
+        m.face(green(ring / 2 - 1 + r(i, ring, 5) * 0.14), [(a[0] + c[0]) / 2 - middle[0], (a[1] + c[1]) / 2 - middle[1], (a[2] + c[2]) / 2 - middle[2]], a, spot(ring, i + 1), c, spot(ring + 1, i));
+      }
     }
+    m.round = null;
   }
 }

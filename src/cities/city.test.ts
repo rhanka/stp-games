@@ -136,7 +136,7 @@ describe('a city', () => {
     vi.unstubAllGlobals();
     const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'plain' });
     scene.begin(camera);
-    TODAY.air!(scene, { x: 0, z: 0 }, 300, () => [0, 0, 0]);
+    TODAY.air!(scene, { x: 0, z: 0 });
     expect(sceneStats(scene).triangles).toBeGreaterThan(500);
     expect(sceneStats(scene).triangles).toBeLessThanOrEqual(AIR.plain!);
     for (const { triangles, drawCalls } of drive(city, 'plain', 24)) {

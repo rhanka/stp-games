@@ -154,6 +154,13 @@ export function facade(site: Site, front: Front): void {
   slab(trim, 0, long, high - 0.3, high + 0.04, 0.6, detail > 0);
   if (real) face(dim(wall, 0.72), 0, long, high - 0.85, high - 0.3, 0.025);
 
+  // The ground is darker at the foot of the wall.
+  if (real && near) {
+    m.use('felt');
+    for (const [tone, o] of [[0.82, 1.6], [0.6, 0.6]]) m.face(dim(theme.road.pavement[0], tone), [0, 1, 0], at(0, 0.14 + o * 0.005, o), at(long, 0.14 + o * 0.005, o), at(long, 0.15), at(0, 0.15));
+    stone();
+  }
+
   // The ground floor: shops.
   const count = Math.max(1, Math.round(long / 8.7));
   const room = long / count;
