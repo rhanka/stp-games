@@ -192,11 +192,15 @@ it.each([60, 30])('blends the room per frame at %i fps through reversal, late lo
     dark: true, arcade: true, on: () => false, up: () => 0, age: () => Infinity, reached: () => Infinity,
     turns: () => 0, riding: () => undefined, left: () => 1 };
   const target = leagues.scene(compile(leagues.table, 'classic')).moodAt!(view);
-  expect(previous.mood).toBe(target);
+  const { backdrop: _backdrop, ...light } = target;
+  expect(previous.mood).toEqual(light);
   expect(previous.mood.haze?.density).toBeGreaterThan(0);
   renderer.reducedMotion = true;
   expect(sample(0, 1100)).toEqual(first);
   expect(sample(1, 1101)).toEqual(previous);
+  renderer.level = 'plain';
+  expect(sample(1, 1102)).toEqual(previous);
+  expect(renderer.look?.fog?.far).toBeGreaterThan(renderer.look?.fog?.near ?? Infinity);
 });
 
 it.each([

@@ -26,10 +26,11 @@ const noDraw = () => {};
 const DURATION = 1550;
 const ROOM_SETTLE = 520;
 type Room = { wall: Vec3; mood: Mood };
-const neutralRoom: Room = { wall: [0.08, 0.12, 0.19], mood: NEUTRAL };
+const neutralRoom: Room = { wall: [floor[0], floor[1], floor[2]], mood: NEUTRAL };
 const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const clear = { color: [0, 0, 0], density: 0, start: 0, most: 0, sun: [0, 0, 0] } as const;
 const unpooled = { full: 0, end: 1, rest: 1 };
+const tint = ([r, g, b]: Vec3, gain: number) => [gain * Math.sqrt(r), gain * Math.sqrt(g), gain * Math.sqrt(b), 1] as const;
 
 function mixMood(a: Mood, b: Mood, t: number): Mood {
   const n = (from: number, to: number) => lerp(from, to, t);
@@ -56,7 +57,10 @@ function mixMood(a: Mood, b: Mood, t: number): Mood {
 }
 
 function palette(mood: Mood): Room {
-  return { wall: mood.backdrop?.middle ?? mood.sky, mood };
+  const { backdrop, ...light } = mood;
+  const hue = backdrop?.middle ?? mood.sky;
+  const [r, g, b] = tint(hue, 0.28);
+  return { wall: [r, g, b], mood: light };
 }
 
 function cabinetBase(r: Renderer3D, body: ReturnType<typeof hex>, trim: ReturnType<typeof hex>) {
@@ -148,6 +152,7 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
   let target: Room | undefined;
   let settleAt = 0;
   let look: SceneLook | undefined;
+  let plainLook: SceneLook | undefined;
   let floorColor = floor;
   let roomAt = -Infinity;
   let fading = false;
@@ -191,18 +196,19 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
       if (!look || look.set !== set || room !== next) {
         room = next;
         const { wall, mood } = room;
-        const [r, g, b] = wall;
-        const background = [0.4 * Math.sqrt(r), 0.4 * Math.sqrt(g), 0.4 * Math.sqrt(b), 1] as const;
-        look = {
-          set, whole: true, background, mood,
-          backdrop: { top: mix([0, 0, 0], wall, 0.09), middle: mix([0, 0, 0], wall, 0.33), bottom: [0.055, 0.067, 0.09], horizon: 0.47 },
-          shadow: [0.025, 0.025, 0.04, 0.46],
-        };
+        // Share the screen tint between the lit and plain renderers.
+        const background = [...wall, 1] as const;
+        look = { set, whole: true, background, mood, shadow: [0.025, 0.025, 0.04, 0.46] };
+        const haze = mood.haze;
+        plainLook = haze && haze.density > 0 ? {
+          ...look,
+          fog: { near: haze.start, far: haze.start + 2 / haze.density, color: tint(haze.color, 0.8) },
+        } : look;
         floorColor = blend(floor, background, 0.28);
       }
     }
     more ||= fading;
-    r.begin(camera, look);
+    r.begin(camera, r.level === 'plain' ? plainLook : look);
     r.material('matte');
     r.box(0, floorY - 0.3, -2, 200, 0.6, 135, floorColor);
     r.box(0, -2.75, -20, 170, 0.12, 0.24, steel);
