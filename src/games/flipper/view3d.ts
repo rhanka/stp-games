@@ -149,7 +149,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let { mood } = scene;
   /** Light that the ball gives by itself, on a dark table. */
   let shine = 0;
-  const seed = steelSeed(world.table.id);
+  const seed = steelSeed(table.id, scene.floorRGB);
 
   /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
   const aboard = () => {

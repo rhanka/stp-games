@@ -54,6 +54,8 @@ export interface Colors {
 
 export interface Scenery {
   readonly mood: Mood;
+  /** Floor reflected in the steel ball. Integer channels 0–31, with blue at least 1 (zero marks wire). */
+  readonly floorRGB?: readonly [number, number, number];
   /** For a table whose light changes with the story: one of a few moods made once, never a new one in a frame. */
   moodAt?(view: TableView): Mood;
   /** For a dark table: the ball is white and gives this share of light by itself. */
