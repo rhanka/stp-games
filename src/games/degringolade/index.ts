@@ -402,6 +402,8 @@ function create(ctx: GameContext): GameInstance {
         look.stage = { min: [cx - 34, cy - 16, cz - 34], max: [cx + 34, cy + 18, cz + 34] };
       }
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
+      look.fog = r3.level === 'plain' ? part.theme.fog : undefined;
+      look.ambient = look.fog && 0.52;
       r3.begin(camera, look);
       world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0);
       if (honour >= 0) LATER.podium!.drawPodium(r3, show, race, track, PODIUM.s, order, seat);
