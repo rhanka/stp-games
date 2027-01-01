@@ -4,7 +4,7 @@
  * stepping back by 0.5 per hit before leaping over the far wall. Zero frame allocations.
  */
 import type { Color } from '../../../gl/types';
-import type { Brush, FlatTable, FlatTools } from '../flat';
+import type { Brush, FlatTable, FlatTools, FlatView } from '../flat';
 import { hex, lerp } from '../kit';
 import { arch, hour, left } from '../motion';
 import { curve } from '../physics';
@@ -69,6 +69,24 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
     b.disc(x + 0.12 * fx, z + 0.12 * fz, 0.28, MONKEY_FUR);
     b.disc(x + 0.24 * fx, z + 0.24 * fz, 0.18, FACE);
     for (const s of BOTH) b.disc(x + 0.3 * fx + s * 0.08 * fz, z + 0.3 * fz - s * 0.08 * fx, 0.04, NIGHT);
+  };
+  /** The sign over what is wanted now. On the floor the ball goes over it: the current wolf, the lairs, a torch, the tiger plate. Or it is over a wire: the live exit of Kaa, the pot. */
+  const sign = (b: Brush, view: FlatView, wire: boolean) => {
+    const cue = wantedCue(view);
+    const high = cue === 'kaaL' ? KAA_LEFT_2D : cue === 'kaaR' ? KAA_RIGHT_2D : cue === 'pot' ? POT_CUE_2D : null;
+    if (!cue || wire !== (high !== null)) return;
+    const wolf = WOLVES.indexOf(cue as (typeof WOLVES)[number]);
+    const torch = TORCHES.indexOf(cue as (typeof TORCHES)[number]);
+    const [x, z] = high ?? (wolf >= 0 ? WOLF_PLACES[wolf] : torch >= 0 ? TORCH_PLACES[torch] : cue === 'lairs' ? LAIRS : TIGER);
+    const big = torch < 0 && cue !== 'pot';
+    const pulse = view.time > 0 ? (big ? 1 + 0.1 * Math.sin(view.time * 5.5) : 0.94 + 0.08 * Math.sin(view.time * 3.5)) : 1;
+    const ring = (big ? 0.92 : 0.68) * pulse;
+    b.disc(x, z, ring, b.withAlpha(AMBER, big ? 0.36 : 0.24));
+    b.disc(x, z, ring, AMBER, big ? 0.12 : 0.09);
+    b.disc(x, z, big ? 0.64 : 0.48, NIGHT);
+    const brush = move(b, x, z, big ? 1 : 0.78);
+    brush.poly(BEACON_HEAD, AMBER);
+    brush.poly(BEACON_STEM, AMBER);
   };
   return {
     far: hex(SKIES[0][0]), around: GROUND_COLOR, floor: EARTH, ink: NIGHT, frame: TEAK, trim: BAMBOO, shoulder: hex('745232'), wall: hex('6c5337'),
@@ -161,10 +179,12 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.line(tx - 0.34, tz + 0.06, tx + 0.34, tz + 0.14, 0.1, STRIPE);
         for (const s of BOTH) b.disc(tx + s * 0.14, tz + 0.24, 0.065, AMBER);
       }
+      sign(b, view, false);
     },
-    // The four monkeys of the toss lean over the rim: under the ball, over all the rest.
+    // The four monkeys of the toss lean over the rim: under a ball on its rail, over all the rest. So is the sign over a wire.
     carriers(b, view) {
       for (let i = 0; i < MONKEYS.length; i++) monkey(b, MONKEYS[i], hands(view, i, grip));
+      sign(b, view, true);
     },
     // Everything higher than a ball on the floor: Kaa's climbing ramp body, BOTH return wires, and Kaa's turning head!
     over(b, view) {
@@ -195,28 +215,7 @@ export function jungleBookFlat({ placing, traced }: FlatTools): Partial<FlatTabl
         b.disc(ex, ez, 0.04, NIGHT);
       }
     },
-    // Bold wanted-target beacon across all four steps (current wolf, lairs/Kaa live exit, pot/torches, tiger plate) and Shere Khan leaping away when told.
     roofs(b, view) {
-      const cue = wantedCue(view);
-      if (cue) {
-        const wi = WOLVES.indexOf(cue as (typeof WOLVES)[number]);
-        const [gx, gz] = wi >= 0 ? WOLF_PLACES[wi]
-          : cue === 'lairs' ? LAIRS
-          : cue === 'kaaL' ? KAA_LEFT_2D
-          : cue === 'kaaR' ? KAA_RIGHT_2D
-          : cue === 'pot' ? POT_CUE_2D
-          : cue === 'tiger' ? TIGER
-          : TORCH_PLACES[TORCHES.indexOf(cue as (typeof TORCHES)[number])];
-        const big = wi >= 0 || cue === 'lairs' || cue === 'kaaL' || cue === 'kaaR' || cue === 'tiger';
-        const pulse = view.time > 0 ? (big ? 1 + 0.1 * Math.sin(view.time * 5.5) : 0.94 + 0.08 * Math.sin(view.time * 3.5)) : 1;
-        const ring = (big ? 0.92 : 0.68) * pulse;
-        b.disc(gx, gz, ring, b.withAlpha(AMBER, big ? 0.36 : 0.24));
-        b.disc(gx, gz, ring, AMBER, big ? 0.12 : 0.09);
-        b.disc(gx, gz, big ? 0.64 : 0.48, NIGHT);
-        const brush = move(b, gx, gz, big ? 1.0 : 0.78);
-        brush.poly(BEACON_HEAD, AMBER);
-        brush.poly(BEACON_STEM, AMBER);
-      }
       // Told: Shere Khan turns and leaps over the far wall unharmed in 700 ms.
       const leap = tigerLeap(view);
       if (leap > 0 && leap < 0.99) {

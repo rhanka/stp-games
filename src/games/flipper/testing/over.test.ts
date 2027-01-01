@@ -36,13 +36,14 @@ function rolls({ sim }: Table) {
   return [...places.values()];
 }
 
-/** Whether a triangle, all of it higher than a ball on the floor, lies over a place. */
-const overIt = (t: Triangle, x: number, z: number) => {
-  if (Math.min(t[1], t[4], t[7]) < 0.74) return false;
+/** Whether a triangle lies over or under a place. */
+const within = (t: Triangle, x: number, z: number) => {
   const side = (i: number, j: number) => (t[j] - t[i]) * (z - t[i + 2]) - (t[j + 2] - t[i + 2]) * (x - t[i]);
   const [a, b, c] = [side(0, 3), side(3, 6), side(6, 0)];
   return Math.abs(a + b + c) > 1e-9 && ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0));
 };
+/** Whether a triangle, all of it higher than a ball on the floor, lies over a place. */
+const overIt = (t: Triangle, x: number, z: number) => Math.min(t[1], t[4], t[7]) >= 0.74 && within(t, x, z);
 /** The height of a triangle over a place. */
 const heightOf = (t: Triangle, x: number, z: number) => {
   const area = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2]);
@@ -57,7 +58,10 @@ const [AROUND, MIDDLE] = [ring(0.3), ring(0.08)];
 type Call = ReturnType<typeof createRecordingRenderer>['calls'][number];
 /** Whether a flat shape covers a place of the screen. */
 const covers = ({ method, args }: Call, px: number, pz: number) => {
-  if (method === 'circle') return Math.hypot(args[0] - px, args[1] - pz) < args[2];
+  if (method === 'circle') {
+    const [d, stroke] = [Math.hypot(args[0] - px, args[1] - pz), (args[4] as unknown as { stroke?: number } | undefined)?.stroke];
+    return stroke ? Math.abs(d - args[2]) < stroke / 2 : d < args[2];
+  }
   if (method === 'line') {
     const [ax, az, bx, bz, wide] = args as unknown as number[];
     const k = Math.min(1, Math.max(0, ((px - ax) * (bx - ax) + (pz - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
@@ -73,17 +77,27 @@ const covers = ({ method, args }: Call, px: number, pz: number) => {
 };
 /** As near as this, a figure in profile and a body that turns have not the same edge. */
 const EDGE = ring(0.2);
-/** Whether the whole 2D view, as it is played, draws something over a ball at this place. */
-function hides({ flat, r }: Table, x: number, z: number) {
+const INNER = [...ring(0.12), ...ring(0.26).slice(1)];
+/**
+ * What the whole 2D view, as it is played, draws after a ball at this place: which of these spots around its middle it covers. Null when no ball is drawn there.
+ * The steel body of the ball has 0.88 of its radius, and a ball that is carried is larger by 1 + 0.06 * y: neither is taken for the other.
+ */
+function covered({ flat, r }: Table, x: number, z: number, radius: number, spots: readonly (readonly number[])[]) {
   r.reset();
   flat.render(r, null);
   const [px, pz] = [ORIGIN.x + UNIT * x, ORIGIN.y + UNIT * z];
-  // The floor ball's steel body (radius 0.36 * 0.88), never a carried ball overhead (larger by 1 + 0.06 * y).
-  let at = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - px, args[1] - pz) < 0.01 * UNIT && Math.abs(args[2] - 0.36 * 0.88 * UNIT) < 0.001 * UNIT);
-  if (at < 0) throw new Error(`no ball at ${x.toFixed(1)} ${z.toFixed(1)}`);
+  let at = r.calls.findLastIndex(({ method, args }) => method === 'circle' && Math.hypot(args[0] - px, args[1] - pz) < 0.01 * UNIT && Math.abs(args[2] - radius * 0.88 * UNIT) < 0.001 * UNIT);
+  if (at < 0) return null;
   // Its shine is a part of it.
   for (let next = r.calls[at + 1]; next?.method === 'circle' && Math.hypot(next.args[0] - px, next.args[1] - pz) < 0.3 * UNIT && next.args[2] < 0.3 * UNIT; next = r.calls[at + 1]) at++;
-  return r.calls.slice(at + 1).some((call) => EDGE.some(([dx, dz]) => covers(call, px + dx * UNIT, pz + dz * UNIT)));
+  const later = r.calls.slice(at + 1);
+  return spots.filter(([dx, dz]) => later.some((call) => covers(call, px + dx * UNIT, pz + dz * UNIT)));
+}
+/** Whether the 2D view draws something over a ball on the floor at this place. */
+function hides(table: Table, x: number, z: number) {
+  const over = covered(table, x, z, BALL, EDGE);
+  if (!over) throw new Error(`no ball at ${x.toFixed(1)} ${z.toFixed(1)}`);
+  return over.length > 0;
 }
 
 /** Where 2D shows a thing otherwise than 3D, and why nothing lies over the ball there. */
@@ -94,12 +108,9 @@ const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, 
   odyssey: (x, z, ride, share) => ride === 'ram' && share === 1 && Math.hypot(x + 3.1, z - 12.6) < 0.7,
 };
 
-/**
- * The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here.
- * On `jungle-book`, `kaaR` is open bamboo wire past the shared climb and crest bed (which match `kaaL` first); it only appeared here earlier when Kaa's head stood over the playfield at z = 1.42 before moving behind the arch to clear `toss`.
- */
+/** The ways that lie over the places of the second test; `other` is all that is no way: palms, caps, the ship. A roof that no ball can be sent under any more is seen here. */
 const ROOFS: Partial<Record<TableName, string[]>> = {
-  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL'], 'hansel-and-gretel': ['duck'],
+  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL', 'kaaR'], 'hansel-and-gretel': ['duck'],
 };
 const roofsOf = ({ sim }: Table, under: readonly (readonly number[])[]) => [...new Set(under.map(([x, z]) => sim.world.rails.find(({ part, pts }) => pts.some(([px, py, pz]) => py > 0.74 && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2))?.part.id ?? 'other'))].sort();
 
@@ -130,6 +141,35 @@ describe.each(NAMES)('%s', (name) => {
       }
     }
     expect(covered).toBeGreaterThan(5);
+    expect([...wrong]).toEqual([]);
+  });
+
+  it('draws in 2D nothing over a ball on a rail but what lies over it in 3D, at any step of the story', () => {
+    const table = open(name);
+    const { round, sim, solid, flat } = table;
+    const scene = openScene();
+    const wrong = new Set<string>();
+    const unseen = new Set<string>();
+    sim.world.table.story.forEach(({ goals, on = [], off = [] }, step) => {
+      for (const id of on) sim.set(id, true);
+      for (const id of off) sim.set(id, false);
+      round.step = step;
+      round.left = goals.map(({ id, by }) => ({ id, by, count: 1 })) as never;
+      sim.balls.length = 0;
+      for (const view of [solid, flat]) for (let i = 0; i < 90; i++) view.update(STEP);
+      for (const rail of sim.world.rails) for (let i = 0; i < rail.pts.length; i += 3) {
+        const [x, y, z] = rail.pts[i];
+        sim.balls.length = 0;
+        sim.add({ rail, i: Math.min(i, rail.pts.length - 2), s: rail.s[i], x, y, z, v: 6, wait: rail.ride * (rail.s[i] / rail.len) });
+        const over = covered(table, x, z, BALL * (1 + 0.06 * y), INNER);
+        if (!over) unseen.add(rail.part.id);
+        if (!over || over.length < INNER.length / 4) continue;
+        const near = onFloor(drawn(solid, scene), y + BALL, 20, 0.45)(x, z);
+        const bare = over.filter(([dx, dz]) => !near.some((t) => within(t, x + dx, z + dz) && heightOf(t, x + dx, z + dz) > y + 2 * BALL - 0.1));
+        if (bare.length >= INNER.length / 4) wrong.add(`${rail.part.id} at ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}, step ${step}`);
+      }
+    });
+    expect([...unseen]).toEqual(name === 'twenty-thousand-leagues' ? ['salon'] : []); // in the ship
     expect([...wrong]).toEqual([]);
   });
 
