@@ -1,6 +1,6 @@
 {
   "name": "stp-games",
-  "version": "0.2.208",
+  "version": "0.2.210",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "description": "Free, ad-free family games on an open-source engine",
@@ -37,6 +37,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
+    "postcss": "8.5.35",
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vitest": "5.1.2"

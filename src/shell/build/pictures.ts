@@ -1,5 +1,6 @@
 // Runs when the site is built: records what each game draws for its picture, so that the catalogue does not need the game.
 import type { GameModule } from '../../core/contract';
+import { isWide } from '../../core/words';
 import type { Color, Renderer, TextOptions, Theme } from '../../gl/types';
 import { type Mark, type Picture, WEIGHTS } from '../catalogue/picture';
 import { prepareCover } from '../catalogue/cover';
@@ -16,7 +17,7 @@ const BOLD = 1.07;
 
 export function estimateWidth(text: string, size: number, weight: TextOptions['weight'] = 'normal'): number {
   const plain = [...text.normalize('NFD').replace(/\p{M}/gu, '')];
-  const sum = plain.reduce((total, character) => total + (WIDTHS.find(([characters]) => characters.includes(character))?.[1] ?? OTHER), 0);
+  const sum = plain.reduce((total, character) => total + (isWide(character) ? 1000 : WIDTHS.find(([characters]) => characters.includes(character))?.[1] ?? OTHER), 0);
   return (sum / 1000) * size * (weight === 'normal' ? 1 : BOLD);
 }
 

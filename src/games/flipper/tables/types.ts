@@ -83,6 +83,8 @@ export interface GoalDef {
   readonly by?: string;
   /** Times it must be reached, 1 when missing. A list has one number for each level: calm, classic, quick. */
   readonly count?: number | readonly [number, number, number];
+  /** Extra progress from a whole spinner turn or a ball rolling back off a rail. */
+  readonly meter?: 'turn' | 'echo';
 }
 /** What a step changes for the ball. */
 export interface Feel { readonly pull: number; readonly drag: number }

@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 /** Draws what a lesson adds to the board: its sentence, its lights, its arrow and its two buttons. */
 import { tied } from '../../core/words';
 import { withAlpha } from '../../gl/color';
@@ -37,9 +38,21 @@ function linesOf(r: Renderer, sentence: string): readonly string[] {
   if (cut?.text === sentence && cut.font === r.theme.fontFamily) return cut.lines;
   const text = tied(sentence);
   const fits = (part: string) => r.measureText(part, SENTENCE) <= LESSON_PLATE.width - 16;
-  let end = text.length;
-  while (end > 0 && !fits(text.slice(0, end))) end = text.lastIndexOf(' ', end - 1);
-  const lines = end === text.length || end <= 0 ? [text] : [text.slice(0, end), text.slice(end + 1)];
+  const lines = [text];
+  if (!fits(text)) {
+    let start = text.length;
+    for (const [word, join] of tokensOf(text).reverse()) {
+      start -= word.length;
+      const end = start - join.length;
+      if (end <= 0) break;
+      const first = text.slice(0, end);
+      if (fits(first)) {
+        lines.splice(0, 1, first, text.slice(start));
+        break;
+      }
+      start = end;
+    }
+  }
   cut = { text: sentence, font: r.theme.fontFamily, lines };
   return lines;
 }

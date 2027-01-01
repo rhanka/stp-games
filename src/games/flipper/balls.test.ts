@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../core/testing';
 import { waits } from './hands';
-import { type Ball, compile, createSim } from './physics';
+import { type Ball, compile, createSim, type SimEventType } from './physics';
 import { createRound, FILM, MULTIBALL_UPDATES, POINTS, type Round, type RoundEvent } from './rules';
 import { createShow } from './show';
 import { TABLES } from './tables';
@@ -9,9 +9,17 @@ import type { PartDef, Table } from './tables/types';
 import { playTime } from './testing/playTime';
 import { createRobot, PLAYERS, type Player } from './testing/robot';
 
-const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book'] as const;
+const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book', 'hansel-and-gretel'] as const;
 const LEVELS = [['calm', 'child', 1, 2, 16], ['classic', 'adult', 2, 2, 12], ['quick', 'fan', 3, 3, 10]] as const;
 const FINAL_LEVELS = [['calm', 1, 2, 30, 3], ['classic', 2, 3, 12, 0], ['quick', 3, 3, 10, 0]] as const;
+const referenceFiles = import.meta.glob('../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
+const reference = Object.assign({}, ...Object.values(referenceFiles)) as { compile: typeof compile; createRound: typeof createRound };
+const meterModes = ['live', 'plain', 'reference'] as const;
+
+function meterRound(mode: (typeof meterModes)[number], table: Table) {
+  return mode === 'reference' ? reference.createRound(reference.compile(table, 'classic'), 1)
+    : createRound(compile(table, 'classic'), 1, mode === 'plain');
+}
 
 function finalTable() {
   return {
@@ -27,6 +35,112 @@ function finalTable() {
     story: [{ id: 'one', goals: [{ id: 'goal' }] }],
   } satisfies Table;
 }
+
+it.each(meterModes)('counts a turn or rollback only for a lit meter (%s)', (mode) => {
+  const plain = mode !== 'live';
+  const round = meterRound(mode, {
+    ...finalTable(),
+    story: [
+      { id: 'meters', inOrder: true, goals: [{ id: 'spin', meter: 'turn', count: 2 }, { id: 'release', meter: 'echo', count: 3 }] },
+      { id: 'next', goals: [{ id: 'goal' }], off: ['release'] },
+    ],
+  });
+  const { sim } = round;
+  const event = (type: SimEventType, id: string, speed = 0) => {
+    const before = round.score;
+    sim.step = () => sim.events.splice(0, sim.events.length, { type, id, x: 0, z: 0, speed, ball: null });
+    round.update();
+    return round.score - before;
+  };
+  const goals = () => round.events.filter(({ type }) => type === 'goal');
+
+  expect(event('back', 'release')).toBe(0);
+  expect(event('pass', 'spin', -9)).toBe(plain ? 1 : 0);
+  expect(goals()).toEqual([]);
+  expect(event('pass', 'spin', 9)).toBe(plain ? 11 : 3000);
+  expect(goals()).toEqual([{ type: 'goal', id: 'spin', left: 1 }]);
+  expect(event('spin', 'spin')).toBe(plain ? 11 : 2200);
+  expect(goals()).toEqual([{ type: 'goal', id: 'spin', left: 0 }]);
+  expect(event('spin', 'spin')).toBe(plain ? 1 : 200);
+  expect(round.wants('release')).toBe(true);
+
+  sim.set('release', false);
+  expect(event('back', 'release')).toBe(0);
+  sim.set('release', true);
+  expect(event('back', 'release')).toBe(plain ? 10 : 2000);
+  expect(goals()).toEqual([{ type: 'goal', id: 'release', left: 1 }]);
+  expect(event('back', 'release')).toBe(plain ? 60 : 12000);
+  expect(goals()).toEqual([{ type: 'goal', id: 'release', left: 0 }]);
+  expect(round.events.filter(({ type }) => type === 'step')).toEqual([{ type: 'step', step: 0 }]);
+  expect(round.step).toBe(1);
+  expect(round.wants('goal')).toBe(true);
+  if (mode !== 'reference') expect(round.chain).toBe(1);
+  expect(event('back', 'release')).toBe(0);
+});
+
+it.each(meterModes.flatMap((mode) => [[mode, 'release'], [mode, 'otherMouth']] as const))(
+  'spends a rollback on the first matching goal and discards excess (%s, %s)', (mode, first) => {
+    const table = finalTable();
+    const round = meterRound(mode, {
+      ...table,
+      parts: {
+        ...table.parts,
+        release: { ...table.parts.release, swap: 'otherMouth' },
+        otherMouth: { ...table.parts.release, swap: 'release', off: true },
+      },
+      story: [{ id: 'meters', goals: [{ id: first, meter: 'echo' }, { id: 'release', meter: 'echo', count: 3 }] }],
+    });
+    const { sim } = round;
+    const event = (type: SimEventType) => {
+      sim.step = () => sim.events.splice(0, sim.events.length, { type, id: 'release', x: 0, z: 0, speed: 0, ball: null });
+      round.update();
+    };
+    event('back');
+    expect(round.left.map(({ count }) => count)).toEqual([0, 3]);
+    expect(round.events.filter(({ type }) => type === 'goal')).toEqual([{ type: 'goal', id: first, left: 0 }]);
+    expect(sim.on[sim.world.byId.release.index]).toBe(true);
+    event('back');
+    expect(round.left.map(({ count }) => count)).toEqual([0, 1]);
+    event('arrive');
+    expect(round.left.map(({ count }) => count)).toEqual([0, 0]);
+    expect(round.told).toBe(true);
+  },
+);
+
+it.each(meterModes.flatMap((mode) => [[mode, -25], [mode, 25]] as const))(
+  'counts a real spinner crossing and its turns (%s, vz %s)', (mode, vz) => {
+    const round = meterRound(mode, {
+      ...finalTable(),
+      story: [{ id: 'meters', goals: [{ id: 'spin', meter: 'turn', count: 6 }] }],
+    });
+    const { sim } = round;
+    const uphill = vz < 0;
+    const ball = sim.add({ x: 0, z: uphill ? 6.25 : 5.75, vz });
+    const waitFor = (type: SimEventType) => {
+      for (let t = 0; t < 60; t++) {
+        round.update();
+        const events = sim.events.filter(({ id }) => id === 'spin').map((event) => event.type);
+        if (events.length) {
+          expect(events).toEqual([type]);
+          return;
+        }
+      }
+      throw new Error(`No spinner ${type}`);
+    };
+    const left = uphill ? 5 : 6;
+    waitFor('pass');
+    expect(round.left[0].count).toBe(left);
+    sim.balls.splice(sim.balls.indexOf(ball), 1);
+    waitFor('spin');
+    expect(round.left[0].count).toBe(left - 1);
+
+    sim.set('spin', false);
+    const before = round.score;
+    waitFor('spin');
+    expect(round.left[0].count).toBe(left - 1);
+    expect(round.score - before).toBe(mode === 'live' ? 200 : 1);
+  },
+);
 
 /** Runs up to `updates` updates, stopping on the first event when `first` is true. */
 function run(round: Round, updates: number, first = false): RoundEvent[] {
@@ -77,9 +191,11 @@ function sharesPlace(balls: readonly Ball[]): boolean {
 
 function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) {
   const world = compile(TABLES[name]);
-  const activeTicks = 60 * 180;
+  const inputTicks = 60 * 180;
   let ended = 0;
   let multiball = 0;
+  let drainedBeforeGate = 0;
+  let toldBeforeGate = 0;
   let early = 0;
   let shared = 0;
   for (let seed = 1; seed <= rounds; seed++) {
@@ -87,24 +203,30 @@ function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number) 
     const { sim } = round;
     const act = createRobot(sim, PLAYERS[who], seed + 1000, (id) => round.wants(id) || round.pays(id) || (round.aboard && id === round.ramp));
     let firstMultiball: number | undefined;
+    let active = 0;
+    let toldEarly = false;
     for (let tick = 1; tick <= 60 * 600 && !round.over; tick++) {
       // After three minutes of active input, serve any reserves and let physics drain them.
-      if (tick <= activeTicks) act();
+      if (tick <= inputTicks) act();
       else {
         sim.hold(0, false);
         if (waits(sim)) sim.launch(0.8);
       }
+      if (!waits(sim) && sim.balls.some(({ live }) => live)) active++;
       round.update();
-      if (round.loose) firstMultiball ??= tick;
+      if (round.loose && firstMultiball === undefined) {
+        firstMultiball = tick;
+        if (active < MULTIBALL_UPDATES) early++;
+      }
+      if (round.told && active < MULTIBALL_UPDATES) toldEarly = true;
       if (sharesPlace(sim.balls)) shared++;
     }
     if (round.over) ended++;
-    if (firstMultiball !== undefined) {
-      if (firstMultiball <= activeTicks) multiball++;
-      if (firstMultiball < MULTIBALL_UPDATES) early++;
-    }
+    if (firstMultiball !== undefined && firstMultiball <= inputTicks) multiball++;
+    else if (active < MULTIBALL_UPDATES) drainedBeforeGate++;
+    else if (toldEarly) toldBeforeGate++;
   }
-  return { ended, multiball, early, shared };
+  return { ended, multiball, early, shared, drainedBeforeGate, toldBeforeGate };
 }
 
 it('keeps no ball waiting in plain mode and on a table without a ramp', () => {
@@ -651,6 +773,14 @@ it.each([
   expect(seen.shared).toBe(0);
   expect(seen.early).toBe(0);
 }, 40_000);
+
+it('reaches late multiball in at least five of six Hansel and Gretel rounds', () => {
+  const seen = playSeries('hansel-and-gretel', 'adult', 96);
+  // A short story often starts its 30-second final before the active-play gate opens.
+  // The robot then needs another ramp shot or story after the final, within its three minutes of input.
+  expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
+  expect(seen).toMatchObject({ ended: 96, shared: 0, early: 0 });
+}, 60_000);
 
 it('caps final replacements on a same-tick drain, drops expired chain label, and doubles the drain end bonus', () => {
   // B1: finish the story on calm on the same tick another ball drains.

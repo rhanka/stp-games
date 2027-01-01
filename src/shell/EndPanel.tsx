@@ -1,3 +1,4 @@
+import { visualUnits } from '../core/words';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameMeta, Outcome } from '../core/contract';
@@ -55,7 +56,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, a
     <section class="end" ref={panel} tabIndex={-1} aria-labelledby={names}>
       <div class={stars ? 'end-head' : 'end-head end-plain'}>
         {stars && <Stars id="end-stars" count={count} />}
-        <h2 id="end-title" class="g-result" style={{ '--g-letters': title.length }}>{title}</h2>
+        <h2 id="end-title" class="g-result" style={{ '--g-letters': visualUnits(title) }}>{title}</h2>
         {won && <p id="end-level">{rank.rungs ? texts.rung(rank.label, rank.rungs) : texts.level(rank.label)}</p>}
         <p id="end-message">{message}{score !== undefined && <span class="end-score"> {`${texts.score} : ${formatNumber(score)}.`}</span>}{best !== undefined && <span class="end-score"> {startTexts.best(best)}.</span>}</p>
         <div class="end-notes">

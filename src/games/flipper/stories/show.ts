@@ -16,6 +16,7 @@ export const fr: ShowTexts = {
     'neuf-mondes': 'Les balles courent sur le pont !',
     'mille-et-une-nuits': 'Toutes les balles sur le tapis !',
     'livre-de-la-jungle': 'Toutes les balles dans la jungle !',
+    'hansel-et-gretel': 'Les billes filent entre les sapins !',
   },
   final: {
     'ile-au-tresor': 'Le partage du trésor',
@@ -25,6 +26,7 @@ export const fr: ShowTexts = {
     'neuf-mondes': 'La fête des neuf mondes',
     'mille-et-une-nuits': 'La mille et deuxième nuit',
     'livre-de-la-jungle': 'La loi de la jungle',
+    'hansel-et-gretel': 'La maison du père',
   },
   commonFinal: 'Le grand final',
 };
@@ -38,6 +40,7 @@ export const en: ShowTexts = {
     'neuf-mondes': 'The balls run on the bridge!',
     'mille-et-une-nuits': 'Every ball onto the carpet!',
     'livre-de-la-jungle': 'Every ball into the jungle!',
+    'hansel-et-gretel': 'Balls race through the firs!',
   },
   final: {
     'ile-au-tresor': 'Sharing the treasure',
@@ -47,6 +50,7 @@ export const en: ShowTexts = {
     'neuf-mondes': 'Feast of the nine worlds',
     'mille-et-une-nuits': 'Night one thousand and two',
     'livre-de-la-jungle': 'The law of the jungle',
+    'hansel-et-gretel': 'Back with Father',
   },
   commonFinal: 'The grand finale',
 };

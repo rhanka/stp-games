@@ -1,3 +1,4 @@
+import { visualUnits } from '../core/words';
 // Which option goes where on the start screen of a game: no DOM here.
 import type { GameMeta, GameOption } from '../core/contract';
 import { isLook, optionApplies } from '../core/options';
@@ -30,7 +31,7 @@ const isScale = ({ choices }: GameOption) => SCALES.some((scale) => scale.length
 export const isLevel = (option: GameOption) => option.rungs === true || isScale(option);
 
 /** More than three choices, or three with a long word, need several lines. */
-export const needsLines = ({ choices }: GameOption) => choices.length > 3 || (choices.length === 3 && choices.some(({ label }) => label.split(' ').some((word) => word.length > PLATE)));
+export const needsLines = ({ choices }: GameOption) => choices.length > 3 || (choices.length === 3 && choices.some(({ label }) => label.split(' ').some((word) => visualUnits(word) > PLATE)));
 
 /** The level of a round, when it is easy, medium or hard, or a rung of a ladder. */
 export interface Rank {
@@ -82,7 +83,7 @@ export function planStart({ options = [], parts }: Pick<GameMeta, 'options' | 'p
     variant,
     level,
     ranked: level !== null && isScale(level),
-    pawns: level?.choices.length === 3 && level.choices.every(({ label }) => label.length <= PLATE),
+    pawns: level?.choices.length === 3 && level.choices.every(({ label }) => visualUnits(label) <= PLATE),
     waiting,
     row,
     settings: [...view, ...others.filter((option) => option !== row)],

@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 /** What is flat in both views: the notes of the tune, and what is said. Then the flat view of the same playground. */
 import { tied } from '../../core/words';
 import { mix, withAlpha } from '../../gl/color';
@@ -21,8 +22,8 @@ const RIM = PAINTED.white.face;
 /** Cuts a sentence into lines of at most this width. */
 function cutIn(r: Pick<Renderer, 'measureText'>, text: string, size: number, width: number): string[] {
   const lines = [''];
-  for (const word of tied(text).split(' ')) {
-    const longer = lines.at(-1) === '' ? word : `${lines.at(-1)} ${word}`;
+  for (const [word, join] of tokensOf(tied(text))) {
+    const longer = lines.at(-1) === '' ? word : `${lines.at(-1)}${join}${word}`;
     if (lines.at(-1) !== '' && r.measureText(longer, size, BOLD) > width) lines.push(word);
     else lines[lines.length - 1] = longer;
   }

@@ -264,32 +264,43 @@ test('both environments must restrict deployments to the main branch and product
 
 const fileEntry = (path, content) => ({ path, size: Buffer.byteLength(content), sha256: sha256(content) });
 
-test('final read-back retries a network fault five times and stops immediately on different bytes', async () => {
+test('activation polls the known former home page and handles first preprod publication', async () => {
+  const candidate = { files: [fileEntry('index.html', 'new')] };
+  for (const status of [404, 503]) {
+    const first = async () => { throw new releases.PublicHttpError('/', status); };
+    assert.equal(await publication.readHomeBeforeWrite(productionUrl, { preprod: true, read: first }), null);
+    const waits = [];
+    let reads = 0;
+    await publication.waitForActivation(productionUrl, candidate, null, {
+      read: async (_base, path) => {
+        assert.equal(path, '');
+        if (++reads === 1) return first();
+        return Buffer.from('new');
+      },
+      wait: async (ms) => waits.push(ms),
+    });
+    assert.deepEqual(waits, [2000]);
+  }
+});
+
+test('final read-back retries HTTP 408 and 425 and waits for stale bytes to converge', async () => {
   const expected = { version: '0.2.183', files: [fileEntry('index.html', 'new')] };
   const delays = [];
-  let reads = 0;
+  const responses = [408, 425, 'old', 'new'];
   await publication.verifyLive(productionUrl, expected, {
-    read: async () => {
-      if (++reads <= 5) throw new TypeError('fetch failed');
-      return Buffer.from('new');
+    read: async (_base, path) => {
+      assert.equal(path, '');
+      const next = responses.shift();
+      if (typeof next === 'number') throw new releases.PublicHttpError('/', next);
+      return Buffer.from(next);
     },
     wait: async (ms) => { delays.push(ms); },
   });
-  assert.equal(reads, 6);
-  assert.deepEqual(delays, Array(5).fill(30_000));
-  reads = 0;
+  assert.deepEqual(delays, [1000, 1000, 1000]);
   await assert.rejects(publication.verifyLive(productionUrl, expected, {
-    read: async () => {
-      reads++;
-      throw new TypeError('fetch failed');
-    },
-    wait: async () => {},
-  }), /index\.html: fetch failed/);
-  assert.equal(reads, 6);
-  await assert.rejects(publication.verifyLive(productionUrl, expected, {
-    read: async () => Buffer.from('old'),
-    wait: () => assert.fail('Different bytes must not be retried'),
-  }), /index\.html: different bytes/);
+    read: async () => { throw new releases.PublicHttpError('/', 403); },
+    wait: () => assert.fail('HTTP 403 must stop CI verification'),
+  }), /index\.html: HTTP 403/);
 });
 
 test('publication fault diagnostics report the pointer, home page and both versions independently', async () => {
@@ -320,7 +331,8 @@ test('publication fault diagnostics report the pointer, home page and both versi
     report: (line) => log.push(line),
   });
   assert.match(log[0], /release\.txt.*bucket unavailable/);
-  assert.match(log[1], /home page.*home unavailable/);
+  assert.match(log[1], /home page.*public GET index\.html: request failed/);
+  assert.doesNotMatch(log[1], /home unavailable/);
   assert.match(log[2], /0\/2.*v0\.2\.183.*1 could not be read/);
   assert.match(log[3], /1\/2.*v0\.2\.182.*1 could not be read/);
 });
@@ -446,7 +458,7 @@ test('the publisher can return only under its own previous-release and signing-t
   assert.doesNotThrow(() => mustFollow('0.2.173', 6_000, '0.2.176', online.time));
 });
 
-async function publisherFixture(t) {
+async function publisherFixture(t, fileCount = 1) {
   const publisher = await releases.loadPublisher();
   const sites = releases.loadPublisherSites(publisher);
   const site = registeredSite(sites, 'games-production');
@@ -459,10 +471,12 @@ async function publisherFixture(t) {
   const archiveName = `stp-games-${version}.tar.gz`;
   const manifestName = `stp-games-${version}.manifest.json`;
   const index = 'candidate home page';
-  writeFileSync(join(directory, 'index.html'), index);
-  const archive = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', directory, 'index.html']);
-  const manifest = Buffer.from(JSON.stringify({ version, commit: 'a'.repeat(40),
-    files: [{ ...fileEntry('index.html', index), cache: 'no-cache' }] }));
+  const bodies = new Map([['index.html', index]]);
+  for (let i = 1; i < fileCount; i++) bodies.set(`file-${i}.txt`, `body ${i}`);
+  for (const [path, body] of bodies) writeFileSync(join(directory, path), body);
+  const archive = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', directory, ...bodies.keys()]);
+  const files = [...bodies].map(([path, body]) => ({ ...fileEntry(path, body), cache: 'no-cache' }));
+  const manifest = Buffer.from(JSON.stringify({ version, commit: 'a'.repeat(40), files }));
   const digest = sha256(archive);
   const manifestDigest = sha256(manifest);
   const subject = (name, sha256) => ({ name, digest: { sha256 } });
@@ -499,15 +513,274 @@ async function publisherFixture(t) {
     if (origin === api && responses.has(pathname)) return responses.get(pathname)();
     assert.equal(new URL(url).hostname, site.host);
     publicReads.push(pathname);
-    if (pathname === '/index.html') return new Response(index);
+    if (bodies.has(pathname.slice(1))) return new Response(bodies.get(pathname.slice(1)));
     return new Response(null, { status: 404 });
   };
   const options = { app: site.app, sites: [site], digest, expectedManifestDigest: manifestDigest, releaseTag: tag,
-    env: {}, cosignBin, fetchFn, s3, keepLockOnFailure: true, readBackTimeoutMs: 0,
+    env: {}, cosignBin, fetchFn, s3, keepLockOnFailure: true,
     now: () => new Date('2026-12-28T00:00:00Z') };
   return { publish: (overrides) => publisher.publishApp({ ...options, ...overrides }),
-    site, digest, bundle, pointer, lock, storage, writes, s3, index, fetchFn, publicReads };
+    site, digest, bundle, pointer, lock, storage, writes, s3, index, fetchFn, publicReads,
+    archiveName, manifestName, version, files, bodies };
 }
+
+test('release object replays check lock ownership and expiry after waiting', async (t) => {
+  const { publish, site, digest, pointer, lock, storage, s3, writes, archiveName, manifestName } = await publisherFixture(t);
+  const prefix = `${site.folder}/releases/${digest}/`;
+  for (const name of [archiveName, manifestName, 'bundle.json', 'manifest.bundle.json']) {
+    for (const expired of [false, true]) {
+      storage.clear();
+      writes.length = 0;
+      let time = Date.parse('2026-12-28T00:00:00Z');
+      let attempts = 0;
+      await assert.rejects(publish({
+        now: () => new Date(time),
+        s3: { ...s3, put: async (key, bytes) => {
+          if (key === prefix + name && ++attempts === 1) throw new TypeError('fetch failed');
+          await s3.put(key, bytes);
+        } },
+        wait: async (ms) => {
+          assert.equal(ms, 500);
+          if (expired) time += 600_000;
+          else storage.set(lock, Buffer.from('{"token":"competitor"}'));
+        },
+      }), expired ? /publication lock expired after a retry/ : /concurrent publication detected after a retry/);
+      assert.equal(attempts, 1, name);
+      assert.equal(storage.has(prefix + name), false, name);
+      assert.equal(storage.has(pointer), false);
+      assert.ok(writes.every((key) => key === lock || key.startsWith(prefix)));
+    }
+  }
+});
+
+test('a lock token with an unusable expiry blocks publication and identifies the record', async (t) => {
+  const { publish, lock, storage, writes } = await publisherFixture(t);
+  for (const expiresAt of [undefined, 'unreadable', null, 0, ['2020-01-01']]) {
+    const record = Buffer.from(JSON.stringify({ token: 'holder', expiresAt }));
+    storage.set(lock, record);
+    await assert.rejects(publish(), (error) => {
+      assert.match(error.message, /another publication holds the lock.*inspect expiresAt.*confirm the holder/);
+      assert.ok(error.message.includes(lock));
+      return true;
+    });
+    assert.deepEqual(writes, []);
+    assert.equal(storage.get(lock), record);
+  }
+});
+
+function fakePublicationClock(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.parse('2026-12-28T00:00:00Z') });
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    const timer = new AbortController();
+    setTimeout(() => timer.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+    return timer.signal;
+  });
+  const wait = (ms, _value, { signal } = {}) => new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const abort = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', abort, { once: true });
+  });
+  const advance = async (ms) => {
+    for (let remaining = ms; remaining > 0; remaining -= 500) {
+      await new Promise((resolve) => setImmediate(resolve));
+      t.mock.timers.tick(Math.min(remaining, 500));
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { wait, advance, now: () => new Date() };
+}
+
+test('a 60-second cut after the pointer switch recovers with and without a status endpoint', async (t) => {
+  const { publish, digest, pointer, lock, storage, files, index, version, fetchFn, s3 } = await publisherFixture(t);
+  const clock = fakePublicationClock(t);
+  for (const statusPresent of [true, false]) {
+    const former = 'b'.repeat(64);
+    storage.clear();
+    storage.set(pointer, Buffer.from(`${former}\n`));
+    const started = Date.now();
+    let statusReads = 0, homeReads = 0, fileReads = 0, ciReads = 0, droppedLockReads = 0;
+    const read = async (_base, path) => {
+      if (path === '.release.json') {
+        statusReads++;
+        if (statusPresent) return Buffer.from(JSON.stringify({ version, digest, former }));
+        throw new releases.PublicHttpError('/.release.json', 404);
+      }
+      assert.equal(path, '');
+      assert.equal(storage.get(pointer).toString(), `${digest}\n${former}\n`);
+      homeReads++;
+      if (Date.now() - started < 60_000) throw new TypeError('fetch failed');
+      return Buffer.from(Date.now() - started < 62_000 ? 'former home page' : index);
+    };
+    const result = publish({
+      ...clock,
+      s3: { ...s3, get: (key, options) => {
+        const elapsed = Date.now() - started;
+        if (key === lock && elapsed > 62_000 && elapsed < 122_000) {
+          droppedLockReads++;
+          throw new TypeError('fetch failed');
+        }
+        return s3.get(key, options);
+      } },
+      waitForActivation: (phase) => publication.waitForActivation(productionUrl, { files }, sha256('former home page'), { ...phase, read }),
+      fetchFn: (url, init) => {
+        if (new URL(url).hostname === new URL(productionUrl).hostname && new URL(url).pathname === '/index.html') {
+          fileReads++;
+          if (Date.now() - started < 122_000) return new Response(null, { status: 503 });
+        }
+        return fetchFn(url, init);
+      },
+      readBack: (_signal, phase) => publication.verifyLive(productionUrl, { files, version }, {
+        ...phase, read: async () => {
+          ciReads++;
+          if (Date.now() - started < 182_000) throw new TypeError('fetch failed');
+          return Buffer.from(index);
+        },
+      }),
+    });
+    const success = result.then((receipt) => {
+      assert.equal(Date.now() - started, 182_000);
+      return receipt.ok;
+    });
+    await clock.advance(182_000);
+    assert.equal(await success, true);
+    assert.equal(statusReads, 0);
+    assert.ok(homeReads > 2);
+    assert.equal(fileReads, 2);
+    assert.ok(droppedLockReads > 2);
+    assert.equal(ciReads, 61);
+  }
+});
+
+test('a 1,150-file read-back shares one deadline and bounds failure handling and lock cleanup', async (t) => {
+  const { publish, version, files, fetchFn, s3, lock, pointer, storage } = await publisherFixture(t, 1150);
+  const clock = fakePublicationClock(t);
+  const started = Date.now();
+  const last = files.at(-1).path;
+  const seen = new Set();
+  let inFlight = 0, parallel = 0, diagnosticAt, receiptAt, stoppedAt, hangingLockAt;
+  const hang = (signal) => new Promise((_, reject) => {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+  const result = publish({
+    ...clock,
+    keepLockOnFailure: false,
+    waitForActivation: (phase) => publication.waitForActivation(productionUrl, { files }, sha256('former'), {
+      ...phase, read: async () => Buffer.from(Date.now() - started < 180_000 ? 'former' : 'candidate home page'),
+    }),
+    fetchFn: async (url, init) => {
+      const { pathname } = new URL(url);
+      if (pathname === '/.release.json') {
+        diagnosticAt = Date.now() - started;
+        return new Response(JSON.stringify({ version, former: 'b'.repeat(64) }));
+      }
+      if (!files.some(({ path }) => pathname === '/' + path)) return fetchFn(url, init);
+      assert.ok(storage.has(pointer));
+      seen.add(pathname);
+      parallel = Math.max(parallel, ++inFlight);
+      await Promise.resolve();
+      inFlight--;
+      if (pathname === '/' + last) return new Response('former bytes');
+      return fetchFn(url, init);
+    },
+    s3: {
+      ...s3,
+      get: (key, { signal }) => {
+        if (key === lock && receiptAt !== undefined) {
+          hangingLockAt ??= Date.now() - started;
+          return hang(signal);
+        }
+        return s3.get(key);
+      },
+      put: (key, bytes, { signal }) => {
+        if (key.endsWith('/receipt.json')) {
+          receiptAt = Date.now() - started;
+          return hang(signal);
+        }
+        return s3.put(key, bytes);
+      },
+    },
+    readBack: () => assert.fail('CI must follow successful built-in read-back'),
+  });
+  const failed = assert.rejects(result, new RegExp(`read-back mismatch for ${last}.*deadline reached.*the site says:`))
+    .then(() => { stoppedAt = Date.now() - started; });
+  await clock.advance(450_000);
+  await failed;
+  assert.equal(seen.size, 1150);
+  assert.equal(parallel, 8);
+  assert.equal(diagnosticAt, 420_000);
+  assert.equal(receiptAt, 420_000);
+  assert.equal(hangingLockAt, 440_500);
+  assert.equal(stoppedAt, 450_000);
+  assert.equal(Date.parse(JSON.parse(storage.get(lock)).expiresAt) - started - stoppedAt, 150_000);
+});
+
+test('time spent uploading under the lock reduces the shared deadline and preserves its margin', async (t) => {
+  const { publish, s3, lock, pointer, fetchFn, storage } = await publisherFixture(t, 16);
+  const clock = fakePublicationClock(t);
+  const start = Date.now();
+  let switchedAt, stoppedAt;
+  const result = publish({
+    ...clock,
+    s3: {
+      ...s3,
+      put: async (key, bytes, { signal }) => {
+        if (key.includes('/live/')) await clock.wait(15_000, undefined, { signal });
+        if (key.endsWith('/receipt.json')) await clock.wait(31_000, undefined, { signal });
+        if (key === pointer) switchedAt = Date.now() - start;
+        await s3.put(key, bytes);
+      },
+    },
+    fetchFn: (url, init) => new URL(url).pathname === '/index.html' ? new Response('stale') : fetchFn(url, init),
+  });
+  const failed = assert.rejects(result, /read-back mismatch for index.html.*deadline reached/)
+    .then(() => { stoppedAt = Date.now() - start; });
+  await clock.advance(570_000);
+  await failed;
+  assert.equal(switchedAt, 240_000);
+  assert.equal(stoppedAt, 570_000);
+  assert.equal(Date.parse(JSON.parse(storage.get(lock)).expiresAt) - start - stoppedAt, 30_000);
+});
+
+test('unavailable receipt history does not stop a new publication', async (t) => {
+  const { publish, s3 } = await publisherFixture(t);
+  let attempts = 0;
+  const receipt = await publish({
+    wait: async () => {},
+    s3: { ...s3, list: async () => {
+      attempts++;
+      throw new releases.PublicHttpError('releases/', 503);
+    } },
+  });
+  assert.equal(attempts, 3);
+  assert.equal(receipt.previousDigest, null);
+  assert.equal(receipt.ok, true);
+});
+
+test('lock loss during a public retry aborts a sibling request and skips the receipt', async (t) => {
+  const { publish, lock, storage, writes, fetchFn } = await publisherFixture(t, 2);
+  let aborted = false;
+  await assert.rejects(publish({
+    fetchFn: (url, init) => {
+      const { pathname } = new URL(url);
+      if (pathname === '/index.html') return new Response('old');
+      if (pathname === '/file-1.txt') return new Promise((_, reject) => {
+        init.signal.addEventListener('abort', () => {
+          aborted = true;
+          reject(init.signal.reason);
+        }, { once: true });
+      });
+      return fetchFn(url, init);
+    },
+    wait: async () => { storage.set(lock, Buffer.from('{"token":"competitor"}')); },
+  }), /concurrent publication detected during public read-back/);
+  assert.equal(aborted, true);
+  assert.ok(!writes.some((key) => key.endsWith('/receipt.json')));
+});
 
 test('the served digest cannot authorize an expired return', async (t) => {
   const { publish, site, digest, bundle, pointer, storage, writes } = await publisherFixture(t);
@@ -530,15 +803,16 @@ test('a changed public file fails built-in read-back before the CI callback', as
   storage.set(pointer, Buffer.from(`${digest}\n${former}\n`));
   const receiptKey = `${site.folder}/releases/${digest}/receipt.json`;
   await assert.rejects(publish({
-    servedDigest: former,
+    servedDigest: former, readBackTimeoutMs: 50, readBackRetryMs: 10,
     fetchFn: (url, init) => new URL(url).pathname === '/index.html' ? new Response('altered') : fetchFn(url, init),
     beforeWrite: () => assert.deepEqual(writes, []),
     readBack: () => assert.fail('CI reading must follow successful built-in reading'),
-  }), /read-back mismatch for index\.html.*HTTP 404/);
+  }), /read-back mismatch for index\.html.*deadline reached/);
   assert.equal(JSON.parse(storage.get(receiptKey)).ok, false);
+  assert.deepEqual(publicReads.splice(0), ['/.release.json']);
   const later = () => new Date('2026-12-28T00:11:00Z');
   const receipt = await publish({ servedDigest: digest, now: later,
-    readBack: () => assert.deepEqual(publicReads, ['/.release.json', '/index.html']) });
+    readBack: () => assert.deepEqual(publicReads, ['/index.html']) });
   assert.equal(receipt.ok, true);
   assert.equal(storage.get(pointer).toString(), `${digest}\n${former}\n`);
 });

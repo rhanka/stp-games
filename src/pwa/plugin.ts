@@ -1,5 +1,5 @@
 import type { Logger, Plugin } from 'vite';
-import { type Language, LANGUAGES } from '../core/i18n.ts';
+import type { Language } from '../core/i18n.ts';
 import { shareOf, sharesFor } from '../core/shares.ts';
 import { servedPath } from '../voice/hop.ts';
 import type { Pack } from './pack.ts';
@@ -40,21 +40,33 @@ async function listFiles(fs: FileSystem, directory: string, prefix = ''): Promis
 
 const inPage = (path: string) => `./${encodeURI(path)}`;
 
+/** These languages can be switched offline. Any later language is downloaded on request. */
+const OFFLINE_LANGUAGES: ReadonlySet<string> = new Set(['fr', 'en']);
+
 /** Reads the files of each game and of each part in `directory`, writes their lists in shares, and the names of the shares in the page. `scene` names those of the 3D part, `rest` those of the rest of the shell, and `later` those that the page asks for by itself. */
 export async function writePacks(
   fs: FileSystem, directory: string, games: readonly GameWeight[], files: ReadonlyMap<string, readonly string[]>, scene: readonly string[] = [],
   languages: ReadonlyMap<string, Language> = new Map(), later: readonly string[] = [], rest: readonly string[] = [],
 ): Promise<{ packs: Pack[]; shares: string[] }> {
-  const packs = await Promise.all([...files].map(async ([id, list]): Promise<Pack> => ({
-    id,
-    ...(games.some((game) => game.id === id && game.weight === 'large') && { large: true }),
-    ...(id.includes('/') && { part: true }),
-    ...(list.some((path) => languages.has(path)) && { only: Object.fromEntries(LANGUAGES.map((language) => [language, list.filter((path) => languages.get(path) === language).map(inPage)])) }),
-    files: await Promise.all(list.map(async (path) => {
-      const data = await fs.readFile(`${directory}/${path}`);
-      return [inPage(path), await integrityOf(data), data.length] as const;
-    })),
-  })));
+  const packs = await Promise.all([...files].map(async ([id, list]): Promise<Pack> => {
+    const large = games.some((game) => game.id === id && game.weight === 'large');
+    const part = id.includes('/');
+    const only: Partial<Record<Language, string[]>> = {};
+    for (const path of list) {
+      const language = languages.get(path);
+      if (language && !((large || part) && OFFLINE_LANGUAGES.has(language))) (only[language] ??= []).push(inPage(path));
+    }
+    return {
+      id,
+      ...(large && { large: true }),
+      ...(part && { part: true }),
+      ...(Object.keys(only).length > 0 && { only }),
+      files: await Promise.all(list.map(async (path) => {
+        const data = await fs.readFile(`${directory}/${path}`);
+        return [inPage(path), await integrityOf(data), data.length] as const;
+      })),
+    };
+  }));
   packs.sort((a, b) => (a.id < b.id ? -1 : 1));
   const page = new TextDecoder().decode(await fs.readFile(`${directory}/index.html`));
   if (page.split('</head>').length !== 2) throw new Error('index.html must contain </head> exactly once');
@@ -79,12 +91,16 @@ export async function writePacks(
  * The files that only large games and parts need are listed apart: the worker keeps them only for what the player has downloaded.
  * `later` names the files that the page asks for by itself: they come with the version, even those that a large game or a part shares.
  */
-export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = [], later: readonly string[] = [], recordedPlayer: readonly string[] = []): Promise<string | undefined> {
+export async function writeServiceWorker(fs: FileSystem, template: string, directory: string, packs: readonly Pack[] = [], later: readonly string[] = [], recordedPlayer: readonly string[] = [], languages: ReadonlyMap<string, Language> = new Map()): Promise<string | undefined> {
+  const onDemand = new Set([...languages].filter(([, language]) => !OFFLINE_LANGUAGES.has(language)).map(([path]) => inPage(path)));
   const small = new Set([...later.map(inPage), ...packs.flatMap(({ large, part, files }) => (large || part ? [] : files.map(([path]) => path)))]);
-  const large = packs.filter((pack) => pack.large || pack.part).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path)).map(([path, integrity]) => [path, integrity])] as const);
+  const large = packs.filter((pack) => pack.large || pack.part).map(({ id, files }) => [id, files.filter(([path]) => !small.has(path) && !onDemand.has(path)).map(([path, integrity]) => [path, integrity])] as const);
   const apart = new Set(large.flatMap(([, files]) => files.map(([path]) => path)));
   const published = await listFiles(fs, directory);
-  const paths = published.filter((path) => isStored(path) && !isRecording(path) && !apart.has(inPage(path)));
+  const paths = published.filter((path) => {
+    const url = inPage(path);
+    return isStored(path) && !isRecording(path) && !apart.has(url) && !onDemand.has(url);
+  });
   if (!paths.includes('index.html')) throw new Error(`No index.html in ${directory}`);
   const pairsOf = (names: readonly string[]) => Promise.all(names.map(async (path) =>
     [path === 'index.html' ? './' : inPage(path), await integrityOf(await fs.readFile(`${directory}/${path}`))] as const));
@@ -147,15 +163,15 @@ export function serviceWorker(cards: () => Promise<{ meta: GameWeight }[]> = asy
         const rest = findRest(bundle as unknown as Bundle);
         const recordedPlayer = findRecordedPlayer(bundle as unknown as Bundle);
         const stories = findStories(bundle as unknown as Bundle);
-        const languages = new Map([...stories, ...findWords(bundle as unknown as Bundle, files.keys())]);
-        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, stories, later, rest);
+        const languages = new Map([...stories, ...findWords(bundle as unknown as Bundle)]);
+        const { packs, shares } = await writePacks(this.fs, dir, games, files, scene, languages, later, rest);
         const sizes = new Map(await Promise.all([...new Set([...Object.keys(bundle), ...shares, 'index.html'])].map(async (path) =>
           [path, isPublished(path) ? transferSize(path, await this.fs.readFile(`${dir}/${path}`)) : 0] as const)));
         const inLanguage = [...findLanguages(bundle as unknown as Bundle).keys()].map((language) => `page in ${language}: ${(coreSize(bundle as unknown as Bundle, sizes, language) / 1000).toFixed(1)} kB`).join(', ');
         logger.info(`Sizes as transferred; ${inLanguage}\n${checkBudgets(coreSize(bundle as unknown as Bundle, sizes), games, files, sizes, later, scene, findParts(bundle as unknown as Bundle, games), findSound(bundle as unknown as Bundle), findMusic(bundle as unknown as Bundle), findCities(bundle as unknown as Bundle), findLaters(bundle as unknown as Bundle, files.keys()), languages, findPainter(bundle as unknown as Bundle), rest,
           { recordedPlayer, instrumentSamples: findInstrumentSamples(bundle as unknown as Bundle), showcase: findShowcase(bundle as unknown as Bundle), cards: [...findCards(bundle as unknown as Bundle).values()], shares, code: findCode(bundle as unknown as Bundle), parents: findParents(bundle as unknown as Bundle) })}`);
         const template = new TextDecoder().decode(await this.fs.readFile(`${root}/src/pwa/sw.js`));
-        const musicReport = await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)], recordedPlayer);
+        const musicReport = await writeServiceWorker(this.fs, template, dir, packs, [...later, ...findKept(bundle as unknown as Bundle, games)], recordedPlayer, languages);
         if (musicReport) logger.info(musicReport);
       },
     },

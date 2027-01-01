@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../core/testing';
 import { PLAY_KEYS } from './layout';
 import { SIZES, boxPlace, geometryOf, type Unit } from './rules';
-import { MAX_STATUS, en, fr, type SymbolMode, type Texts } from './texts';
+import { en, fr, type SymbolMode, type Texts } from './texts';
 import { PANEL_TEXT, wrap } from './view';
 
 const languages = { fr, en };
@@ -65,7 +65,7 @@ describe.each(Object.entries(languages))('%s', (_, texts) => {
   it('keeps each status on one line', () => {
     const statuses = statusesOf(texts);
     expect(statuses.length).toBeGreaterThan(100);
-    expect(statuses.filter((text) => text.length > MAX_STATUS || !text.trim())).toEqual([]);
+    expect(statuses.filter((text) => text.length > 38 || !text.trim())).toEqual([]);
   });
 
   it('fits each explanation in the hint panel', () => {

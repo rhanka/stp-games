@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { tokensOf } from './canvasWords';
 import { followInput } from './input';
-import { inputKind, measured, rulesFor, tied, worded, type Words } from './words';
+import { inputKind, measured, rulesFor, tied, visualUnits, worded, type Words } from './words';
 
 afterEach(() => void (inputKind.value = 'mouse'));
 
@@ -64,4 +65,17 @@ it('ties a sign to its word, and touches nothing else', () => {
 
 it('keeps a number and its unit on the same line', () => {
   expect(measured('13,58', 's')).toBe('13,58\u00a0s');
+});
+
+it('preserves Latin spacing and keeps Chinese punctuation with its neighbour', () => {
+  for (const text of ['  Bravo ! ', 'Press Ctrl + A.', 'À 23 h 12.', '']) {
+    expect(tokensOf(tied(text)).map(([word]) => word)).toEqual(tied(text).split(' '));
+    expect(visualUnits(text)).toBe(text.length);
+  }
+  const text = '走「左边」，到 A12（右边）。';
+  const tokens = tokensOf(text);
+  expect(tokens.map(([word]) => word)).toEqual(['走', '「左', '边」，', '到', 'A12', '（右', '边）。']);
+  expect(tokens.map(([word, join]) => join + word).join('')).toBe(text);
+  expect(visualUnits('走A')).toBeCloseTo(2.85);
+  expect(visualUnits('𠮷A')).toBeCloseTo(2.85);
 });

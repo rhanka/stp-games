@@ -104,4 +104,13 @@ export const LIGHTS = {
     }),
     lamps: [{ at: [-4.3, 0.8, 12.2], color: [2.4, 0.9, 0.2], reach: 1.1 }], trail: 'ff9a3a',
   },
+  'hansel-and-gretel': { // deep pine woods at dusk, warm lantern light from the gingerbread house
+    mood: mood({
+      key: { direction: [-0.46, 0.72, -0.52], color: [2.05, 1.72, 1.32], soft: 0.13 }, sky: [0.26, 0.42, 0.46], bounce: [0.16, 0.22, 0.18],
+      rim: { direction: [0.6, 0.42, -0.68], color: [0.68, 0.86, 1.02] }, window: { direction: [-0.35, 0.68, -0.64], outer: 0.9, inner: 0.985, color: [2.2, 1.9, 1.4] },
+      exposure: 1.02, saturation: 1.12, vignette: 0.26,
+      backdrop: { top: [0.04, 0.11, 0.13], middle: [0.11, 0.25, 0.24], bottom: [0.46, 0.34, 0.2], horizon: 0.24 },
+    }),
+    lamps: [{ at: [-1.95, 0.85, 8.2], color: [2.2, 1.25, 0.42], reach: 1.4 }], trail: 'f6cd7a',
+  },
 };
