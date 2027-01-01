@@ -24,7 +24,7 @@ class MeasuredRenderer extends SceneRenderer {
   get batches() { return this.scene.batches.length; }
 }
 
-it('keeps buffers, vertex arrays and batches level over four more return trips past all nine tables', () => {
+it('keeps buffers, vertex arrays and batches level over four more return trips past every table', () => {
   const { gl, calls } = fakeContext();
   const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
   const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle, theseus];
@@ -42,7 +42,7 @@ it('keeps buffers, vertex arrays and batches level over four more return trips p
     }
     return { buffers: buffers.size, arrays: arrays.size, batches: renderer.batches };
   }
-  const trip = [0, 0.6, 1, 1.6, 2, 2.6, 3, 3.6, 4, 4.6, 5, 5.6, 6, 6.6, 7, 7.6, 8, 7.4, 7, 6.4, 6, 5.4, 5, 4.4, 4, 3.4, 3, 2.4, 2, 1.4, 1, 0.4, 0];
+  const trip = [0, 0.6, 1, 1.6, 2, 2.6, 3, 3.6, 4, 4.6, 5, 5.6, 6, 6.6, 7, 7.6, 8, 8.6, 9, 8.4, 8, 7.4, 7, 6.4, 6, 5.4, 5, 4.4, 4, 3.4, 3, 2.4, 2, 1.4, 1, 0.4, 0];
   function drawTrip() {
     return trip.map(at => {
       for (let frame = 0; frame < 3; frame++) renderer.record(r => {
