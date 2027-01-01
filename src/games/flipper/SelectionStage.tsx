@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { previewTravel, slotPose } from '../../carousel/pose';
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
 import { bake } from '../../gl3d/bake';
@@ -70,6 +71,7 @@ function tableModel(part: TablePart) {
   const methods = new Map<PropertyKey, unknown>();
   return {
     look,
+    litAt: -Infinity,
     draw(r: Renderer3D, age: number) {
       scoped ??= new Proxy(r, {
         get(target, key) {
@@ -88,15 +90,16 @@ function tableModel(part: TablePart) {
       machine.draw(scoped, view, 0);
       icon(scoped);
       scene.draw(scoped, view);
+      const pulse = smooth(Math.min(age, DURATION - age) / 180);
       for (const { x, z } of bulbs) {
         const wave = age / DURATION * 27 - (22 - z);
-        const lamp = 0.14 + 0.86 * smooth(1 - Math.abs(wave) / 4);
+        const lamp = 0.14 + 0.86 * pulse * smooth(1 - Math.abs(wave) / 4);
         r.push();
         r.material('matte');
         r.glow(lamp);
         r.cylinder(x, 0.11, z, 0.19, 0.04, scene.trail);
         r.pop();
-        if (lamp > 0.3) r.halo(x, 0.17, z, 1.12, [scene.trail[0], scene.trail[1], scene.trail[2], lamp * 0.32], true);
+        if (lamp > 0.3) r.halo(x, 0.17, z, 1.12, [scene.trail[0], scene.trail[1], scene.trail[2], (lamp - 0.3) * 0.46], true);
       }
     },
   };
@@ -117,7 +120,6 @@ interface PreviewFrame {
 export function tablePreviews(read: (index: number) => TablePart | undefined) {
   const models = new Map<number, ReturnType<typeof tableModel>>();
   let active: ReturnType<typeof tableModel> | undefined;
-  let litAt = -Infinity;
   let source: SceneLook | undefined;
   let look = placeholder;
   return (r: Renderer3D, { at, settled, now, camera, spacing, direction, yaw }: PreviewFrame) => {
@@ -139,9 +141,8 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
     const settledModel = Math.abs(at - settled) < 0.02 ? current : undefined;
     if (active !== settledModel) {
       active = settledModel;
-      litAt = now;
+      if (active && now - active.litAt >= DURATION) active.litAt = now;
     }
-    const age = r.reducedMotion ? DURATION : now - litAt;
     // The renderer drops the old window's named stills and meshes, with their GPU storage.
     const next = current?.look ?? placeholder;
     const set = slots.join();
@@ -157,17 +158,20 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
     for (const index of slots) {
       const offset = (index - at) * direction;
       const edge = Math.min(1, Math.abs(offset));
-      const size = 1 - edge * 0.17;
+      const { angle, place, size } = slotPose(offset, spacing, yaw, 0.24, 0.17);
       r.push();
-      r.translate(offset * spacing, floorY * (1 - size), -3.7 * edge);
+      r.translate(place, floorY * (1 - size), -3.7 * edge);
       r.scale(size);
-      const turn = active && index === settled && age < DURATION
-        ? 0.07 * (1 - smooth(age / DURATION)) : 0;
-      r.rotateY(yaw - 0.24 * offset - turn);
+      r.rotateY(angle);
       r.shadow(-0.35, floorY + 0.01, 0.5, 12, 22);
       r.translate(0, 0, -10.3);
       const model = models.get(index);
-      if (model) model.draw(r, model === active ? age : DURATION);
+      if (model) {
+        if (r.reducedMotion) model.litAt = -Infinity;
+        const age = Math.min(DURATION, now - model.litAt);
+        model.draw(r, age);
+        more ||= age < DURATION;
+      }
       else {
         cabinetBase(r, floor, steel);
         r.box(-0.35, -0.1, 10.8, 10.9, 0.36, 21.9, steel);
@@ -175,7 +179,7 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
       }
       r.pop();
     }
-    return more || (!!active && age < DURATION);
+    return more;
   };
 }
 
@@ -203,6 +207,7 @@ export function SelectionStage({ position, settled, wake, read, load, reload, fa
     let direction = 1;
     const files = previewWindow(read, load, () => frames.ask(), reload);
     const draw = tablePreviews(files.get);
+    const travel = previewTravel();
     const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, () => {
       const { clientWidth: width, clientHeight: height } = stage;
       if (!width || !height) return false;
@@ -220,16 +225,17 @@ export function SelectionStage({ position, settled, wake, read, load, reload, fa
       });
       return true;
     }, now => {
-      const at = position.current;
+      const { settled } = latest.current;
+      const { place: at, moving } = travel(motion.matches ? settled : position.current, now, motion.matches);
       const slots = tableSlots(at);
       files.keep(slots);
       renderer.reducedMotion = motion.matches;
       try {
         let more = false;
         renderer.frame(noDraw, r => {
-          more = draw(r, { at, settled: latest.current.settled, now, camera, spacing, direction, yaw });
+          more = draw(r, { at, settled, now, camera, spacing, direction, yaw });
         });
-        return more;
+        return more || moving;
       } catch (error) {
         console.warn('Pinball table preview could not be drawn.', error);
         latest.current.fallback();

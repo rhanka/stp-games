@@ -52,7 +52,8 @@ export function Carousel(props: CarouselProps) {
       index: latest.current.index,
       get loop() { return latest.current.loop; },
       disabled,
-      onPosition: (position) => latest.current.onPosition?.(position),
+      get instant() { return latest.current.instant; },
+      onPosition: (position, wrapped) => latest.current.onPosition?.(position, wrapped),
       onSettle: (index) => {
         const focus = element.ownerDocument.activeElement;
         if (focus !== element && element.contains(focus) && !element.children[index]?.contains(focus)) {

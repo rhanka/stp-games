@@ -65,6 +65,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     const element = track.current!;
     const carousel = createCarousel(element, {
       index: initial.current,
+      instant: flat,
       onPosition(at) {
         position.current = at;
         if (flat) setFlatCentre(Math.round(at));

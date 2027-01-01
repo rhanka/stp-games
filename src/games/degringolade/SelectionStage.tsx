@@ -1,5 +1,6 @@
 import { effect } from '@preact/signals';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { previewTravel, slotPose } from '../../carousel/pose';
 import type { RefObject } from 'preact';
 import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
@@ -87,17 +88,21 @@ function Silhouette({ kart }: { kart: KartId }) {
   </svg>;
 }
 
-export function SelectionStage({ pairs, index, position, show, wake }: {
+export function SelectionStage({ listKey, pairs, index, position, show, wake, flat, fallback }: {
+  listKey: string;
   pairs: readonly Pair[];
   index: number;
   position: RefObject<number>;
   show: RefObject<Show | null>;
   wake: RefObject<() => void>;
+  flat: boolean;
+  fallback(): void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const items = useRef(pairs);
-  items.current = pairs;
-  const [flat, setFlat] = useState(false);
+  const items = useRef({ listKey, pairs });
+  items.current = { listKey, pairs };
+  const fail = useRef(fallback);
+  fail.current = fallback;
   const settled = useRef(index);
   settled.current = index;
 
@@ -110,6 +115,8 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
     let camera: CameraRig;
     let span = 1;
     let portrait = true;
+    const travel = previewTravel();
+    let list = items.current.listKey;
     const frames = showcaseFrames(requestAnimationFrame, cancelAnimationFrame, () => {
       const view = { width: stage.clientWidth, height: stage.clientHeight };
       if (!view.width || !view.height) return false;
@@ -125,9 +132,11 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
     }, now => {
       const calm = preference.matches;
       renderer.reducedMotion = calm;
-      const at = position.current;
+      const { listKey, pairs: fleet } = items.current;
+      const positionOfChoice = fleet.length === 1 ? 0 : position.current;
+      const { place: at } = travel(positionOfChoice, now, calm || list !== listKey);
+      list = listKey;
       const center = Math.round(at);
-      const fleet = items.current;
       const shown = new Set<number>();
       const direction = getComputedStyle(stage).direction === 'rtl' ? -1 : 1;
       renderer.frame(() => {}, r => {
@@ -135,7 +144,7 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
         pitLane(r);
         const positions = fleet.length === 1 ? [center] : [center - 1, center + 1, center];
         for (const slot of positions) {
-          const i = (slot + fleet.length) % fleet.length;
+          const i = ((slot % fleet.length) + fleet.length) % fleet.length;
           if (shown.has(i)) continue;
           shown.add(i);
           const { kart, pilot } = fleet[i];
@@ -149,15 +158,16 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
           const pose: Motion = { calm, action: selected && !greeting ? 'podium' : 'rest', age,
             clock: now / 1000, stage: 0, charge: 0, steer: 0, speed: 0, greeting: calm ? 0 : nod };
           r.push();
-          r.translate(delta * span * 0.74 * direction, 0, -edge * 0.55);
-          const size = 1 - edge * 0.22;
+          const yaw = 2.72 + (calm ? 0 : 0.065 * Math.sin(now / 850));
+          const { angle, place, size } = slotPose(delta, span * 0.74 * direction, yaw, 0.54, 0.22);
+          r.translate(place, 0, -edge * 0.55);
           r.scale(size, size, size);
           r.material('matte');
           r.shadow(0, -0.305, 0, 4, 4);
           r.cylinder(0, -0.23, 0, 1.62, 0.19, teal);
           r.cylinder(0, -0.10, 0, 1.60, 0.095, red);
           r.cylinder(0, -0.04, 0, 1.53, 0.08, cream);
-          r.rotateY(2.72 - delta * 0.54 + (calm ? 0 : 0.065 * Math.sin(now / 850)));
+          r.rotateY(angle);
           const zoom = portrait ? 1 + (kart === 'lame' ? 0.24 : 0.14) * (1 - edge) : 1;
           r.scale(zoom, zoom, zoom);
           r.shadow(0, 0.012, 0, 2.05, 2.75);
@@ -169,12 +179,12 @@ export function SelectionStage({ pairs, index, position, show, wake }: {
         }
       });
       return !calm;
-    }, () => setFlat(true));
+    }, () => fail.current());
     try {
       renderer = new GLRenderer(stage, { theme, view: { width: 1, height: 1 }, reducedMotion: preference.matches,
         scene: ScaledRenderer, onLost: frames.onLost, onRestore: frames.onRestore });
     } catch {
-      setFlat(true);
+      fail.current();
       return;
     }
     wake.current = frames.ask;

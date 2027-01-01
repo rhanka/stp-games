@@ -98,3 +98,46 @@ it.each([
     expect(position[1] - size[1] * scale[1] / 2).toBeCloseTo(contact, 4);
   }
 });
+
+it.each([60, 30])('keeps cabinet pose and lamp levels continuous at %i fps through settling and reversal', fps => {
+  const draw = tablePreviews(index => index === 0 ? island : undefined);
+  const renderer = new RecordingRenderer3D();
+  const rotate = vi.spyOn(renderer, 'rotateY');
+  const translate = vi.spyOn(renderer, 'translate');
+  const scale = vi.spyOn(renderer, 'scale');
+  let lamp = 0;
+  let lamps: number[] = [];
+  const glow = renderer.glow.bind(renderer);
+  vi.spyOn(renderer, 'glow').mockImplementation(amount => {
+    lamp = amount;
+    glow(amount);
+  });
+  const cylinder = renderer.cylinder.bind(renderer);
+  vi.spyOn(renderer, 'cylinder').mockImplementation((...args) => {
+    if (args[1] === 0.11 && args[3] === 0.19) lamps.push(lamp);
+    cylinder(...args);
+  });
+  let previous: { angle: number; place: number; size: number; lamps: number[] } | undefined;
+  let brightest = 0;
+  for (let frame = 0; frame <= fps * 2; frame++) {
+    const now = frame * 1000 / fps;
+    const at = Math.max(0, 0.15 - now * 0.0025, 0.28 - Math.abs(now - 755) * 0.0025);
+    lamps = [];
+    rotate.mockClear();
+    translate.mockClear();
+    scale.mockClear();
+    const more = draw(renderer, { at, settled: now < 60 ? 1 : 0, now, camera, direction: 1, spacing: 13, yaw: -0.22 });
+    // The neighbour is a placeholder, so each cabinet contributes one top-level transform.
+    const sample = { angle: rotate.mock.calls[1][0], place: translate.mock.calls[2][0], size: scale.mock.calls[1][0], lamps };
+    if (previous) {
+      expect(Math.abs(sample.angle - previous.angle)).toBeLessThan(0.025);
+      expect(Math.abs(sample.place - previous.place)).toBeLessThan(1.1);
+      expect(Math.abs(sample.size - previous.size)).toBeLessThan(0.016);
+      sample.lamps.forEach((value, i) => expect(Math.abs(value - previous!.lamps[i])).toBeLessThan(0.23));
+    }
+    brightest = Math.max(brightest, ...lamps);
+    if (frame === fps * 2) expect(more).toBe(false);
+    previous = sample;
+  }
+  expect(brightest).toBeGreaterThan(0.8);
+});

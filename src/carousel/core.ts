@@ -2,7 +2,8 @@ export interface CarouselOptions {
   index?: number;
   loop?: boolean;
   disabled?: (index: number) => boolean;
-  onPosition?: (position: number) => void;
+  instant?: boolean;
+  onPosition?: (position: number, wrapped?: number) => void;
   onSettle?: (index: number) => void;
 }
 
@@ -31,8 +32,10 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
   let wheelTimer = 0;
   let padFrame = 0, padDirection = 0;
   let lastPosition = NaN;
+  let wrapped = 0;
+  const instant = () => reducedMotion.matches || options.instant;
   let destroyed = false;
-  let touch: { id: number; x: number; y: number; from: number; dragging: boolean } | undefined;
+  let touch: { id: number; x: number; y: number; from: number; position: number; grabbed: number; dragging: boolean } | undefined;
 
   const clamp = (value: number) => Math.max(0, Math.min(value, items.length - 1));
   const position = () => clamp(direction * track.scrollLeft / step);
@@ -41,9 +44,12 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     frame = view.requestAnimationFrame(() => {
       frame = 0;
       const next = position();
-      if (next === lastPosition) return;
+      const turns = wrapped;
+      wrapped = 0;
+      if (next === lastPosition && !turns) return;
       lastPosition = next;
-      options.onPosition?.(next);
+      if (turns) options.onPosition?.(next, turns);
+      else options.onPosition?.(next);
     });
   }
 
@@ -62,7 +68,8 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
 
   function go(item: number, how: 'smooth' | 'instant' = 'smooth') {
     if (destroyed || !Number.isInteger(item) || item < 0 || item >= items.length) return;
-    if (how === 'instant' || reducedMotion.matches || Math.abs(position() - item) * step < 1) {
+    clearTouch();
+    if (how === 'instant' || instant() || Math.abs(position() - item) * step < 1) {
       move(item, 'instant');
       settle(item);
     } else {
@@ -74,7 +81,12 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
   function advance(delta: number) {
     const item = (target ?? index) + delta;
     if (item >= 0 && item < items.length) go(item);
-    else if (options.loop && items.length > 1) go(item < 0 ? items.length - 1 : 0, 'instant');
+    else if (options.loop && items.length > 1) wrap(item);
+  }
+
+  function wrap(item: number) {
+    if (!instant()) wrapped += item < 0 ? -1 : 1;
+    go(item < 0 ? items.length - 1 : 0, 'instant');
   }
 
   function measure() {
@@ -134,7 +146,8 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
 
   function startTouch(event: PointerEvent) {
     if (event.pointerType !== 'touch' || !event.isPrimary || items.length < 2) return;
-    touch = { id: event.pointerId, x: event.clientX, y: event.clientY, from: target ?? index, dragging: false };
+    touch = { id: event.pointerId, x: event.clientX, y: event.clientY, from: target ?? index,
+      position: 0, grabbed: 0, dragging: false };
   }
 
   function dragTouch(event: PointerEvent) {
@@ -147,13 +160,17 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
         return;
       }
       if (Math.abs(distance) < Math.max(10, vertical)) return;
+      touch.position = position();
+      touch.grabbed = distance;
       touch.dragging = true;
       track.setPointerCapture(event.pointerId);
       track.setAttribute('data-carousel-dragging', '');
+      if (!instant()) move(touch.position, 'instant');
+      return;
     }
     // Native touch momentum can pass an adjacent snap point on a fast flick.
-    const progress = Math.max(-1, Math.min(1, distance / step));
-    move(clamp(touch.from + progress), 'instant');
+    const progress = Math.max(-1, Math.min(1, (distance - touch.grabbed) / step));
+    if (!instant()) move(clamp(touch.position + progress), 'instant');
   }
 
   function clearTouch() {
@@ -174,13 +191,14 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     const delta = event.type === 'pointerup' && Math.abs(distance) >= Math.min(48, step * 0.2)
       ? Math.sign(distance) : 0;
     const item = from + delta;
-    if (options.loop && item !== clamp(item)) go(item < 0 ? items.length - 1 : 0, 'instant');
+    if (options.loop && item !== clamp(item)) wrap(item);
     else go(clamp(item));
   }
 
   function refresh() {
     if (destroyed) return;
     clearTouch();
+    wrapped = 0;
     view.clearTimeout(timer);
     items = Array.from(track.children);
     const { disabled } = options;
@@ -194,6 +212,10 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     settle(item);
   }
 
+  const changeMotion = () => {
+    if (instant() && target !== undefined) go(target, 'instant');
+  };
+  reducedMotion.addEventListener?.('change', changeMotion);
   track.addEventListener('scroll', scroll, { passive: true });
   track.addEventListener('scrollend', stop);
   track.addEventListener('keydown', key);
@@ -218,6 +240,7 @@ export function createCarousel(track: HTMLElement, options: CarouselOptions = {}
     refresh,
     destroy() {
       destroyed = true;
+      reducedMotion.removeEventListener?.('change', changeMotion);
       clearTouch();
       view.cancelAnimationFrame(frame);
       view.clearTimeout(timer);

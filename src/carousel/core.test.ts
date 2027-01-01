@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCarousel } from './core';
 import type { CarouselOptions } from './core';
+import { previewTravel, slotPose } from './pose';
 
 function setup(options: CarouselOptions = {}, { rtl = false, reduced = false } = {}) {
-  const positions = vi.fn<(position: number) => void>();
+  const positions = vi.fn<(position: number, wrapped?: number) => void>();
   const settles = vi.fn<(index: number) => void>();
   const frames = new Map<number, FrameRequestCallback>();
   let frame = 0;
@@ -24,6 +25,10 @@ function setup(options: CarouselOptions = {}, { rtl = false, reduced = false } =
     children,
     scrollLeft: 0,
     onscrollend: null,
+    setAttribute: vi.fn(),
+    removeAttribute: vi.fn(),
+    setPointerCapture: vi.fn(),
+    hasPointerCapture: () => false,
     ownerDocument: { defaultView: view },
     scrollTo: vi.fn(({ left, behavior }: ScrollToOptions) => {
       if (behavior === 'instant') track.scrollLeft = left!;
@@ -168,4 +173,76 @@ describe('createCarousel', () => {
     expect(positions).not.toHaveBeenCalled();
     expect(frames.size).toBe(0);
   });
+});
+
+it.each([60, 30])('keeps the kart path continuous at %i fps across wraps and reversals', (fps) => {
+  const { carousel, positions, paint } = setup({ loop: true, index: 4 });
+  const travel = previewTravel();
+  let turns = 0;
+  let target = 4;
+  let previous = 4;
+  let frame = 0;
+  positions.mockImplementation((at, wrapped = 0) => { turns += wrapped; target = at + 5 * turns; });
+  for (; frame <= fps; frame++) {
+    if (frame === 1) carousel.next();
+    if (frame === 4) carousel.previous();
+    if (frame === 6) carousel.next();
+    paint();
+    const { place } = travel(target, frame * 1000 / fps, false);
+    for (const slot of [4, 5]) {
+      const before = slotPose(slot - previous, 2.37, 2.72, 0.54, 0.22);
+      const after = slotPose(slot - place, 2.37, 2.72, 0.54, 0.22);
+      expect(Math.abs(after.angle - before.angle)).toBeLessThan(0.146);
+      expect(Math.abs(after.place - before.place)).toBeLessThan(0.64);
+      expect(Math.abs(after.size - before.size)).toBeLessThan(0.06);
+    }
+    expect(place).toBeGreaterThan(3.9);
+    expect(place).toBeLessThan(5.12);
+    previous = place;
+  }
+  expect(target).toBe(5);
+  expect(previous).toBe(5);
+});
+
+it('chooses immediately for a flat stage or reduced motion, including wrap', () => {
+  for (const [flat, reduced] of [[true, false], [false, true]]) {
+    const { carousel, positions, paint } = setup({ loop: true, index: 4, instant: flat }, { reduced });
+    paint();
+    carousel.next();
+    paint();
+    expect(carousel.index).toBe(0);
+    expect(positions).toHaveBeenLastCalledWith(0);
+  }
+});
+
+it.each([60, 30])('grabs the visible pose and accepts a new choice during a drag at %i fps', fps => {
+  const { carousel, positions, track, scroll, paint, settles } = setup();
+  carousel.next();
+  scroll(42);
+  paint();
+  const pointer = (type: string, x: number) => track.dispatchEvent(Object.assign(new Event(type), {
+    pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: x, clientY: 0,
+  }));
+  pointer('pointerdown', 80);
+  pointer('pointermove', 68);
+  paint();
+  expect(carousel.position).toBe(0.42);
+
+  const travel = previewTravel();
+  let previous = 0.42;
+  let target = previous;
+  positions.mockImplementation(at => { target = at; });
+  for (let frame = 0; frame <= fps / 2; frame++) {
+    if (frame === 1) pointer('pointermove', 53);
+    if (frame === 2) {
+      carousel.go(0, 'instant');
+      pointer('pointermove', 35);
+    }
+    paint();
+    const { place } = travel(target, frame * 1000 / fps, false);
+    expect(Math.abs(place - previous)).toBeLessThan(0.23);
+    previous = place;
+  }
+  expect(previous).toBe(0);
+  expect(settles.mock.calls).toEqual([[0]]);
 });
