@@ -63,10 +63,18 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
       }
     }
     const bend = read(track.bend, s);
-    // A second upright board would block the view across a switchback.
-    // Follow the actual centre line through an open plaza or narrow turn.
+    // Point across the approach before a named turn. A forward chevron
+    // here would direct the driver into the rail on the unused branch.
     if (track.circuit.streets) {
-      if (Math.abs(bend) > 1 / 90 && s % 9 === 0) for (const side of [-1, 1]) {
+      if (s % 9) continue;
+      const turn = track.circuit.streets.turns.find(([t]) => wrap(track, t - s) < 24);
+      if (turn) {
+        const d = turn[1] * Math.min(1.5, halfA * 0.5);
+        if (wrap(track, turn[0] - s) >= 4) for (const side of [-1, 1]) {
+          const end = s + side * 2.3;
+          solid.fa(INK.ac, under(s), at(end, -d, 0), at(end, -d * 0.46, 0), at(s, d, 0), at(s, d * 0.46, 0));
+        }
+      } else if (Math.abs(bend) > 1 / 90) for (const side of [-1, 1]) {
         const d = side * Math.min(1.55, halfA * 0.5);
         solid.fa(INK.ac, under(s), at(s, d, 0), at(s + 0.8, d, 0), at(s + 2.5, 0, 0), at(s + 1.7, 0, 0));
       }
