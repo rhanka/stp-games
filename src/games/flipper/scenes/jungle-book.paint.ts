@@ -12,7 +12,7 @@ export const [
   LOTUS, KAA_GOLD, KAA_OLIVE, TIGER_FUR, STRIPE, CREAM, NIGHT, MONKEY_FUR, BEAR_FUR,
 ] = [
   '8a6a44', '6d5031', '3c5b2b', '4a6a34', '749c42', '48847c', 'a8cec2', '8f8f7a', 'a08a4a', '5a3a22', '8a4a34', 'ff7a1e', 'ffc64a',
-  'f09ab8', 'b08a34', '4a5a2a', 'e08a34', '2a1f1a', 'f2e6cf', '182016', '8a7a6a', '6a4a34',
+  'f09ab8', 'b08a34', '4a5a2a', 'e08a34', '2a1f1a', 'f2e6cf', '182016', '9c6540', '6a4a34',
 ].map(hex);
 
 /** One convex pointed leaf at (x, z), turned by `angle`. */
