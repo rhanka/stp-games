@@ -49,7 +49,7 @@ const EVENING: Mood = {
 
 const colors = {
   body: 'wood', wood: BARK, brass: hex('d9a74e'), shoulder: hex('5c3a28'), wall: hex('63402c'), sling: MOSS, rope: ICING,
-  flipper: GINGER, band: ICING, apron: hex('4e3022'), quiet: hex('698582'),
+  flipper: GINGER, band: ICING, apron: hex('4e3022'), quiet: hex('698582'), arrowGlow: 0.76,
 } as const;
 
 const BOTH = [-1, 1] as const;
@@ -482,7 +482,12 @@ export function hanselAndGretel(world: World): Scenery {
   return {
     mood: MOODS[0],
     floorRGB: [4, 9, 9],
-    moodAt: (view) => (view.dark ? EVENING : MOODS[Math.round(STEPS * hour(view))]),
+    moodAt(view, cut) {
+      if (view.dark) return EVENING;
+      const now = hour(view);
+      // The still picture at low quality can blend two complete pictures itself.
+      return MOODS[cut ? STEPS * Math.round(now) : Math.round(STEPS * now)];
+    },
     lamps: [houseLamp, fatherLamp],
     trail: HONEY,
     colors,
@@ -521,9 +526,8 @@ export function hanselAndGretel(world: World): Scenery {
     },
     far: {
       state(view) {
-        paneGlow = view.dark ? 2.1 : view.step >= 1 ? 1.4 : 1.05;
-        homeGlow = view.told >= 0 ? 2.2 : view.dark ? 1.85 : 0.8;
-        return Math.round(STEPS * hour(view)) + (view.dark ? 100 : 0) + (view.told >= 0 ? 200 : 0);
+        // The baked geometry only changes with the plain sky and the two sets of panes.
+        return (view.dark ? 8 : Math.round(hour(view))) + (view.step >= 1 ? 16 : 0) + (view.told >= 0 ? 32 : 0);
       },
       draw(r, view) {
         const now = hour(view);

@@ -364,7 +364,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       view.since = calm ? ENDED : since;
       view.told = calm && told >= 0 ? ENDED : told;
       view.dark = r.theme.dark;
-      const now = scene.moodAt?.(view) ?? scene.mood;
+      const now = scene.moodAt?.(view, cut) ?? scene.mood;
       shine = scene.shine?.(view) ?? 0;
       if (!look || again || lookFor !== r.theme || mood !== now) {
         lookFor = r.theme;

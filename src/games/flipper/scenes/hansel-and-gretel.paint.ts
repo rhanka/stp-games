@@ -84,8 +84,8 @@ export function forestFloor(p: Painter) {
   for (const [x, z, bx, bz, tx, tz] of roots) {
     p.line(x, z, bx, bz, 0.14, EARTH);
     p.line(bx, bz, tx, tz, 0.08, EARTH);
-    p.line(bx, bz, bx * 0.82, bz - 0.44, 0.05, PATH);
   }
+  for (const [, , bx, bz] of roots) p.line(bx, bz, bx * 0.82, bz - 0.44, 0.05, PATH);
   const boughs: readonly [number, number, number, number, number][] = [
     [-3.7, 13.5, 0.78, 0.3, -0.5], [3.1, 13.4, 0.74, 0.28, 0.45],
     [-2.8, 10.8, 0.72, 0.28, -0.35], [2.8, 10.8, 0.74, 0.28, 0.5],
@@ -94,23 +94,23 @@ export function forestFloor(p: Painter) {
     [0.55, 12.9, 0.82, 0.32, -0.65], [1.5, 15.2, 0.72, 0.29, 0.65],
     [-0.85, 17.8, 0.72, 0.28, -0.4], [0.68, 18.6, 0.74, 0.24, 0.45],
   ];
-  for (let i = 0; i < boughs.length; i++) {
-    const [x, z, length, width, angle] = boughs[i];
-    needleShape(p, x, z, length, width, angle, MOSS);
-    needleShape(p, x + 0.2, z + 0.28, length * 0.65, width * 0.8, -angle, i % 3 ? PINE : EARTH);
-    if (fine) for (let j = 0; j < 5; j++) {
-      p.circle(x + Math.sin(j * 3.5 + i) * 0.48, z + Math.cos(j * 2.3 + i) * 0.38, 0.04 + j * 0.009, j % 2 ? PINE : MOSS, 6);
-    }
-  }
-  // Small patches of moss and curved leaf pairs, concentrated around the roots.
-  for (let i = 0; i < roots.length; i++) {
-    const [, , x, z] = roots[i];
-    for (let j = 0; j < (fine ? 11 : 5); j++) {
-      const cx = x + Math.sin(j * 2.39 + i) * (0.23 + j * 0.068);
-      const cz = z + Math.cos(j * 2.39 + i) * (0.26 + j * 0.072);
-      p.circle(cx, cz, 0.09 + (j % 4) * 0.031, j % 3 ? MOSS : PINE, 7);
-      if (j % 2 === 0) needleShape(p, cx + 0.16, cz + 0.1, 0.33, 0.13, i + j * 0.6, PATH);
-    }
+  for (const [x, z, length, width, angle] of boughs) needleShape(p, x, z, length, width, angle, MOSS);
+  // Paint each colour together. Splitting the same colour into layers would raise the launcher paint.
+  for (const color of [MOSS, PINE, EARTH, PATH]) {
+    boughs.forEach(([x, z, length, width, angle], i) => {
+      if (color === (i % 3 ? PINE : EARTH)) needleShape(p, x + 0.2, z + 0.28, length * 0.65, width * 0.8, -angle, color);
+      if (fine && (color === MOSS || color === PINE)) for (let j = color === MOSS ? 0 : 1; j < 5; j += 2) {
+        p.circle(x + Math.sin(j * 3.5 + i) * 0.48, z + Math.cos(j * 2.3 + i) * 0.38, 0.04 + j * 0.009, color, 6);
+      }
+    });
+    roots.forEach(([, , x, z], i) => {
+      for (let j = 0; j < (fine ? 11 : 5); j++) {
+        const cx = x + Math.sin(j * 2.39 + i) * (0.23 + j * 0.068);
+        const cz = z + Math.cos(j * 2.39 + i) * (0.26 + j * 0.072);
+        if (color === (j % 3 ? MOSS : PINE)) p.circle(cx, cz, 0.09 + (j % 4) * 0.031, color, 7);
+        if (color === PATH && j % 2 === 0) needleShape(p, cx + 0.16, cz + 0.1, 0.33, 0.13, i + j * 0.6, color);
+      }
+    });
   }
 
   // 8. Center medallion between the slings, ringed in toasted gingerbread.
@@ -125,10 +125,8 @@ export function forestFloor(p: Painter) {
     [-1.65, 10.9], [-1.55, 10.35], [-0.95, 13.0], [-0.72, 13.6],
     [-0.55, 14.22], [0.25, 16.55], [0.48, 17.1], [0.17, 17.55],
   ];
-  for (const [cx, cz] of crumbs) {
-    p.circle(cx, cz, 0.105, WAFER, 6);
-    p.circle(cx - 0.024, cz - 0.018, 0.059, HONEY, 6);
-  }
+  for (const [cx, cz] of crumbs) p.circle(cx, cz, 0.105, WAFER, 6);
+  for (const [cx, cz] of crumbs) p.circle(cx - 0.024, cz - 0.018, 0.059, HONEY, 6);
   // Launcher wooden rungs.
   for (let z = 6.2; z < 20; z += 1.8) p.fill([[4.36, z - 0.06], [4.88, z - 0.06], [4.88, z + 0.06], [4.36, z + 0.06]], BARK);
   // Subtle golden guiding chevron at the foot of the duck ramp mouth.
