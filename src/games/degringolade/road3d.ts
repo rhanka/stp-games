@@ -63,6 +63,15 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
       }
     }
     const bend = read(track.bend, s);
+    // A second upright board would block the view across a switchback.
+    // Follow the actual centre line through an open plaza or narrow turn.
+    if (track.circuit.streets) {
+      if (Math.abs(bend) > 1 / 90 && s % 9 === 0) for (const side of [-1, 1]) {
+        const d = side * Math.min(1.55, halfA * 0.5);
+        solid.fa(INK.ac, under(s), at(s, d, 0), at(s + 0.8, d, 0), at(s + 2.5, 0, 0), at(s + 1.7, 0, 0));
+      }
+      continue;
+    }
     const kerb = Math.abs(bend) > 1 / 95 && !steep ? 0.8 : 0;
     for (const side of [-1, 1]) {
       if (kerb) strip(INK.kb[Math.floor(s / STEP) % 2], side * halfA, side * (halfA + kerb), side * halfB, side * (halfB + kerb));

@@ -1,8 +1,7 @@
-import { dim, hex, type Mason, type Paint, type V } from '../../../../cities/mason';
+import { cap, dim, hex, type Paint, type V } from '../../../../cities/mason';
 import type { Site } from '../../../../cities/street';
 import type { Building, Front, Point } from './layout';
 
-const up: V = [0, 1, 0];
 const iron = hex(0x303a41), glass = hex(0x465568), ivory = hex(0xefe9da);
 const wallKey = (p: Point, q: Point) => p + '/' + q;
 
@@ -12,29 +11,6 @@ export function neighbours(houses: Building[]) {
   for (const house of houses) for (const ring of house.rings) ring.forEach((p, i) =>
     tops.set(wallKey(ring[(i + 1) % ring.length], p), house.height));
   return tops;
-}
-
-/** Cut a concave roof at every vertex. Between cuts sorted intersections occur
- * in pairs, even across courtyards. Skip the collapsed half at a triangle tip. */
-export function cap(m: Mason, rings: Point[][], y: number, colour: Paint) {
-  const xs = [...new Set(rings.flat().map(p => p[0]))].sort((a, b) => a - b);
-  for (let i = 1; i < xs.length; i++) {
-    const x = xs[i - 1], end = xs[i];
-    const pairs: number[][] = [];
-    for (const ring of rings) ring.forEach(([a, b], j) => {
-      const [c, d] = ring[(j + 1) % ring.length];
-      if (Math.min(a, c) > x || Math.max(a, c) < end) return;
-      const z = (u: number) => b + (d - b) * (u - a) / (c - a);
-      pairs.push([z(x), z(end)]);
-    });
-    pairs.sort(([a, b], [c, d]) => a + b - c - d);
-    for (let j = 0; j < pairs.length; j += 2) {
-      const [a, b] = pairs[j], [c, d] = pairs[j + 1];
-      const p: V = [x, y, a], q: V = [end, y, d];
-      if (d - b > 1e-6) m.face(colour, up, p, [end, y, b], q);
-      if (c - a > 1e-6) m.face(colour, up, p, q, [x, y, c]);
-    }
-  }
 }
 
 /** Read the street elevation from the observer's left, independently of driving direction. */
@@ -59,7 +35,7 @@ function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number,
       const w = retail ? (hi - lo) * 0.85 : widths[i];
       if (!w) return;
       const tall = h * (retail ? 0.87 : 0.66), centre = bottom + h * (retail ? 0.445 : 0.49);
-      const panel = !retail && heads[i] === 'p' && widths[i] < 0.8;
+      const panel = !retail && heads[i] === 'a';
       const c = panel ? dim(stone, 0.85) : retail && i === door ? iron : glass;
       if (detail > 1) slab(ivory, s, centre, w + 0.22, tall + 0.2, 0.09);
       slab(c, s, centre, w, tall, detail > 1 ? 0.11 : 0.06);
@@ -105,7 +81,7 @@ export function building(site: Site, b: Building, base: number, tops: Map<string
       if (top > bottom) m.face(colour, outside, [x, base + bottom, z], [u, base + bottom, v], [u, base + top, v], [x, base + top, z]);
     };
     const eaves = b.height - b.rise;
-    band(low, eaves, wall);
+    band(low || -0.1, eaves, wall);
     band(Math.max(low, eaves), b.height, roof);
     const f = ring === b.rings[0] && b.fronts?.find(([edge]) => edge === i);
     if (f && !low) elevation(site, next, ring[i], base, f, wall);

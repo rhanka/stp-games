@@ -1,4 +1,4 @@
-import { hex } from '../../../../cities/mason';
+import { cap, hex } from '../../../../cities/mason';
 import { piecesOf, type Place } from '../../../../cities/place';
 import type { Site } from '../../../../cities/street';
 import type { Theme } from '../../../../cities/theme';
@@ -6,7 +6,7 @@ import { DAY } from '../../../../gl3d/moods';
 import { mapCredit } from '../../preview';
 import { paint } from '../../solid';
 import type { Part } from '../../world';
-import { building, cap, neighbours } from './building';
+import { building, neighbours } from './building';
 import { dial } from './dial';
 import { unpack, type Pack, type Point } from './layout';
 import { measure } from './line';
@@ -72,7 +72,12 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
     },
     far({ m }) {
       m.use('stone');
-      m.box(stone, [0, -0.12, 0], [5000, 0.2, 5000], 0, 'u');
+      // Keep the triangles under the camera small. A single kilometre-wide
+      // plane loses depth precision when clipped to the phone's near plane.
+      for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
+        m.base = [i * 128, -0.16, j * 128];
+        m.box(stone, m.base, [128, 0.2, 128], 0, 'u');
+      }
       for (const ring of water) cap(m, [ring], -0.01, hex(0x45778c));
     },
     landmarks: monuments.map((parts, i) => {

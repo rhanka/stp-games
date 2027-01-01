@@ -164,3 +164,27 @@ export class Mason {
     return { vertices: this.floats.slice(0, this.points * MODEL_FLOATS), indices: this.indices.slice(0, this.corners) };
   }
 }
+
+/** Cut a concave roof at every vertex. Between cuts sorted intersections occur
+ * in pairs, even across courtyards. Skip the collapsed half at a triangle tip. */
+export function cap(m: Mason, rings: (readonly [number, number])[][], y: number, colour: Paint) {
+  const up: V = [0, 1, 0];
+  const xs = [...new Set(rings.flat().map(p => p[0]))].sort((a, b) => a - b);
+  for (let i = 1; i < xs.length; i++) {
+    const x = xs[i - 1], end = xs[i];
+    const pairs: number[][] = [];
+    for (const ring of rings) ring.forEach(([a, b], j) => {
+      const [c, d] = ring[(j + 1) % ring.length];
+      if (Math.min(a, c) > x || Math.max(a, c) < end) return;
+      const z = (u: number) => b + (d - b) * (u - a) / (c - a);
+      pairs.push([z(x), z(end)]);
+    });
+    pairs.sort(([a, b], [c, d]) => a + b - c - d);
+    for (let j = 0; j < pairs.length; j += 2) {
+      const [a, b] = pairs[j], [c, d] = pairs[j + 1];
+      const p: V = [x, y, a], q: V = [end, y, d];
+      if (d - b > 1e-6) m.face(colour, up, p, [end, y, b], q);
+      if (c - a > 1e-6) m.face(colour, up, p, q, [x, y, c]);
+    }
+  }
+}

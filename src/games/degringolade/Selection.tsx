@@ -376,7 +376,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={() => confirm()} disabled={holding}>
         {holding && (race || summary) ? words.loading : race || summary ? texts.sprint.modes.classic : words.choose}
       </button>
-      {(race || summary) && (preview ? <button type="button" class="g-chip kart-sprint-choice" aria-label={preview.label} onClick={() => confirm(false, preview.value)} disabled={holding}>
+      {(race || summary) && (preview ? <button type="button" class="g-chip kart-sprint-choice" aria-label={preview.label} onClick={() => confirm(false, preview?.value)} disabled={holding}>
         <strong>{preview.label}</strong>
         <span>{mapCredit}</span>
       </button> : <button type="button" class="g-chip kart-sprint-choice" onClick={() => confirm(true)} disabled={holding}>
