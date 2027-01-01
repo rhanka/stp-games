@@ -12,13 +12,15 @@ export const openScene = (level: Level = 'high') => new Scene({ view: { width: 3
 /** Those that draw differently: `medium` draws as `high`. */
 export const DRAWN: readonly Level[] = ['high', 'low', 'plain'];
 
-/** The opaque triangles of one frame, with the transforms of their instances. */
+/** The opaque triangles of one frame, with the transforms of their instances. `shown`: the scene has its picture already. */
 export function drawn(
   view: View3D, scene = openScene(),
-  options?: { keep?(batch: Batch): boolean; visit?(triangle: Triangle, batch: Batch, vertex: number): void; translucent?: boolean },
+  options?: { keep?(batch: Batch): boolean; visit?(triangle: Triangle, batch: Batch, vertex: number): void; translucent?: boolean; shown?: boolean },
 ): Triangle[] {
-  scene.reset();
-  view.render(scene, null);
+  if (!options?.shown) {
+    scene.reset();
+    view.render(scene, null);
+  }
   const out: Triangle[] = [];
   for (const batch of scene.batches) {
     if (batch.count === 0 || (!options?.translucent && batch.translucent) || batch.shape === 'shadow' || options?.keep?.(batch) === false) continue;

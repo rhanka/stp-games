@@ -167,7 +167,7 @@ describe('the renderer of the game', () => {
         r3.scale(0.36);
         for (const [x, z] of balls) r3.mesh(BALLS[2], x / 0.36, 1, z / 0.36, [1, 1, 1, 1]);
       });
-      const { batches } = (renderer.scene as unknown as { scene: Scene }).scene;
+      const { batches } = (renderer as unknown as { scene: { scene: Scene } }).scene.scene;
       const { data } = batches.find(({ shape }) => shape === 'shadow')!;
       // Sent again each time that it changes.
       expect(calls.some(({ name, args }) => name === 'bufferData' && args[1] === data)).toBe(data[21] !== last);

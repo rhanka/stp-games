@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest';
+/** Nothing that is drawn comes into the ball on a rail or on what carries it, nor into the wires that hold it: on every table, as each level draws it. */
+import { describe, expect, it } from 'vitest';
 import { bake } from '../../../gl3d/bake';
+import type { Level } from '../../../gl3d/quality';
 import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, type Model, type Scene } from '../../../gl3d/scene';
 import type { Point2 } from '../../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
@@ -11,42 +13,45 @@ import { JARS } from '../scenes/arabian-nights.journey';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
 import type { Point } from '../tables/types';
 import type { View3D } from '../view3d';
-import { statesOf } from './check';
+import { carry, play } from './carry';
+import { type State, statesOf } from './check';
 import { PARTS, solidView } from './parts';
-import { apart, drawn, onFloor, openScene, type Triangle } from './space';
+import { apart, apartWay, DRAWN, drawn, onFloor, openScene, steelAt, type Triangle } from './space';
 
 const shipped = TABLE_NAMES.filter((name) => PARTS[TABLES[name].id]);
 const spacing = 0.04;
 /**
- * Tightened from 0.05 to 0.028: universal floor-exit landings sit 0.023 from the sling rope/cap
- * and Eighty Days quay sits 0.025 from the steamer.
+ * How far a thing may come into the ball, or into a wire. The landings on the floor leave 0.023 in the rope or the cap of a sling, the quay of Eighty Days
+ * 0.025 in the steamer, whose lighter deck leaves 0.029. On a ride, more where the ball comes and where it leaves; hands press on it all along.
  */
-const contact = 0.028;
+const contact = 0.03;
 const wireContact = 0.01;
-/**
- * See-through surfaces:
- * - Included in clearance checks (`translucent: true`): twenty-thousand-leagues `lock` glass cylinder
- *   (excluded only when testing `lock`'s own hugging brass side bars) and light shafts, treasure-island
- *   sunset clouds, and norse-myths northern lights curtains.
- * - Excluded: `VEILS` glow discs and `shadow`/`halo` billboards (non-solid light/shadow effects).
- */
-/** Animation phases (frame counts from start) covering settled state and multiple oscillation extremes. */
+const [handover, hands] = [0.08, 0.045];
+/** The same for a ball that comes on a ramp at the very side of its mouth, against the posts and the ropes. */
+const leans = 0.065;
+/** Frames before each look at the figures that move by themselves: at rest, then at several places of their swing. The lighter drawings have the same moves. */
 const PHASES = [90, 84, 102, 114] as const;
-type Sample = { point: Point; s: number; i: number };
 const axes = [0, 1, 2] as const;
 
-/** Wire return rails per shipped table (every table that has wire returns; norse-myths has only a solid glass bridge). */
-const WIRE_RETURNS: Partial<Record<TableName, readonly string[]>> = {
-  'treasure-island': ['wire'],
-  'twenty-thousand-leagues': ['lock'],
-  'eighty-days': ['coast'],
-  odyssey: ['shore'],
-  'arabian-nights': ['tower1', 'tower2', 'tower3'],
-  'jungle-book': ['kaaL', 'kaaR'],
-  'hansel-and-gretel': ['duck'],
+/** The rails of wire of every table that has some: how many wires, arms that lean on a wall, and feet. The Nine Worlds only have a bridge of glass. */
+const WIRE_RETURNS: Partial<Record<TableName, Readonly<Record<string, readonly [wires: number, arms: number, feet: number]>>>> = {
+  'treasure-island': { wire: [4, 3, 4] },
+  'twenty-thousand-leagues': { lock: [2, 4, 0] },
+  'eighty-days': { coast: [2, 3, 3] },
+  odyssey: { shore: [2, 3, 3] },
+  'arabian-nights': { tower1: [2, 3, 3], tower2: [2, 0, 0], tower3: [2, 3, 3] },
+  'jungle-book': { kaaL: [2, 3, 3], kaaR: [2, 3, 3] },
+  'hansel-and-gretel': { duck: [2, 3, 3] },
+};
+/**
+ * What can be seen through, and how many there are in a picture, at every level: the cloud of the sunset, the tube of the lock with two shafts of light, the
+ * nine curtains of the northern lights. They are checked as all the rest. Only the discs and the halos of light are left out.
+ */
+const GLASS: Partial<Record<TableName, readonly string[]>> = {
+  'treasure-island': ['mesh x 1'], 'twenty-thousand-leagues': ['mesh x 1', 'mesh x 2'], 'norse-myths': ['mesh x 9'],
 };
 
-/** Non-ride rails whose moving scenery depends on the ball's position along the rail. */
+/** Rails whose scenery moves with the place of the ball. */
 const BALL_DRIVEN = new Set(['quay', 'bifrost']);
 
 /** Cull whole models far from the current section of path before reading their triangles. */
@@ -151,9 +156,12 @@ function captureWireReturns(view: View3D, scene: Scene, world: World, ids: reado
     return bestId;
   };
   const { tube, cylinder, lathe } = Pen.prototype;
+  /** Inside a cylinder: on a weak device it is made of a lathe, which is not one more thing. */
+  let inside = false;
   Pen.prototype.tube = function record(this: Pen, points, radius, sides, closed) {
     if ((this.r as Scene).depth === 0 && typeof radius === 'number' && radius <= 0.07) {
-      if (points.length > 10 && !closed) {
+      // A wire is long. Its ties are short, and so are the ropes and the handles near it.
+      if (!closed && points.slice(1).reduce((sum, p, i) => sum + separation(points[i], p), 0) > 2 && points.length > 2) {
         const id = nearestRail(points, 0.85);
         if (id) {
           const entry = byId.get(id)!;
@@ -202,10 +210,12 @@ function captureWireReturns(view: View3D, scene: Scene, world: World, ids: reado
         entry.calls.push({ kind: 'cylinder', x, y, z, radius, height });
       }
     }
+    inside = true;
     cylinder.call(this, x, y, z, radius, height);
+    inside = false;
   };
   Pen.prototype.lathe = function record(this: Pen, x, y, z, profile, sides) {
-    if ((this.r as Scene).depth === 0) {
+    if ((this.r as Scene).depth === 0 && !inside) {
       const maxR = Math.max(...profile.map((p) => p[0]));
       const maxH = Math.max(...profile.map((p) => p[1]));
       if (maxR <= 0.18 && maxH > 0.2) {
@@ -229,8 +239,8 @@ function captureWireReturns(view: View3D, scene: Scene, world: World, ids: reado
 }
 
 /** Bake captured Pen calls in isolation to get their exact triangle signatures. */
-function ownTriangleKeys(calls: readonly CapturedCall[], camera: NonNullable<Scene['camera']>) {
-  const scratch = openScene();
+function ownTriangleKeys(calls: readonly CapturedCall[], camera: NonNullable<Scene['camera']>, level: Level) {
+  const scratch = openScene(level);
   const tris = drawn({
     render(r: Renderer3D) {
       r.begin(camera);
@@ -284,10 +294,10 @@ it('clears the terrace, cave and jars with the whole middle-return ball and its 
       }));
     }
   } }, scene);
-  const near = onFloor(obstacles, 0, 5, BALL + spacing);
-  for (const { point: [x, y, z] } of samples(byId.tower2.rail!)) {
-    const closest = Math.min(9, ...near(x, z).map((t) => apart(t, x, y + BALL, z)));
-    expect(closest, `ball at ${x}, ${y}, ${z}`).toBeGreaterThan(BALL + spacing / 2);
+  const near = onFloor(obstacles, 0, 5, BALL + 2 * spacing);
+  for (const { a, b } of pieces(byId.tower2.rail!, BALL)) {
+    const closest = Math.min(9, ...near(b[0], b[2]).map((t) => apartWay(t, a, b)));
+    expect(closest, `ball at ${say(b)}`).toBeGreaterThan(BALL + spacing / 2);
   }
   const line = curve(byId.tower2.def.path!, 0.24).filter(([, y]) => y > LIP);
   for (const [x, y, z] of line.slice(6).flatMap(([x, y, z], i) => {
@@ -299,273 +309,319 @@ it('clears the terrace, cave and jars with the whole middle-return ball and its 
   }
 });
 
-/** The exact line of the simulation, subdivided to sample the swept sphere. */
-function samples({ pts, s }: Rail): Sample[] {
-  return [{ point: pts[0], s: 0, i: 0 }, ...pts.slice(1).flatMap((end, i) => {
+const say = (place: readonly number[]) => place.map((n) => n.toFixed(2)).join(' ');
+
+/** The way of the middle of a ball on a rail, in short pieces: it is the line of the rules, so nothing is missed between two places. */
+function pieces({ pts, s }: Rail, radius: number, most = 0.1) {
+  return pts.slice(1).flatMap((end, i) => {
     const start = pts[i];
-    const count = Math.ceil((s[i + 1] - s[i]) / spacing);
-    return Array.from({ length: count }, (_, j): Sample => {
-      const t = (j + 1) / count;
-      return { point: [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t, start[2] + (end[2] - start[2]) * t],
-        s: s[i] + (s[i + 1] - s[i]) * t, i };
-    });
-  })];
+    const count = Math.ceil(separation(start, end) / most);
+    const at = (t: number): Point => [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t + radius, start[2] + (end[2] - start[2]) * t];
+    return Array.from({ length: count }, (_, j) => ({ a: at(j / count), b: at((j + 1) / count), s: s[i] + ((s[i + 1] - s[i]) * (j + 1)) / count, i }));
+  });
 }
 
-it.each(shipped)('%s keeps the ball, wires and feet clear on every rail', (name) => {
+/** What a light is made of, and the balls. */
+const isLight = ({ mesh }: Batch) => VEILS.some((one) => one.mesh === mesh);
+const isBall = ({ mesh }: Batch) => BALLS.some((one) => one === mesh);
+/** The tube of the lock: its own sides of brass hug it. The two shafts of light of the same table are checked against them. */
+const isTube = (name: TableName, { translucent, count }: Batch) => name === 'twenty-thousand-leagues' && translucent && count === 1;
+
+/** A table at one of its steps, as one level draws it. Each triangle keeps the name of what it belongs to. */
+function open(name: TableName, level: Level, state: State, glass: Set<string>) {
   const world = compile(TABLES[name]);
-  const hits = new Map<string, string>();
-  const wireHits = new Map<string, string>();
-  const translucentSeen = new Set<string>();
-
-  const isLightVeil = (batch: Batch) => VEILS.some((one) => one.mesh === batch.mesh);
-
-  const states = statesOf(world);
-  const wireIds = WIRE_RETURNS[name] ?? [];
-  let captured: CapturedWire[] = [];
-
-  for (let si = 0; si < states.length; si++) {
-    const state = states[si];
-    const round = createRound(world, 1, true);
-    round.step = state.step;
-    round.left = world.table.story[state.step].goals.map(({ id }) => ({ id, count: 1 }));
-    state.prepare(round.sim);
-    round.sim.balls.length = 0;
-    round.balls = 1;
-    const view = solidView(round);
-    const scene = openScene();
-    const names = new Map<Batch, string>();
-    const labels = new Map<Triangle, readonly [Batch, number]>();
-    const still = scene.still.bind(scene);
-    scene.still = (id, ...args) => {
-      const counts = new Map(scene.batches.map((batch) => [batch, batch.count]));
-      still(id, ...args);
-      for (const batch of scene.batches) if (batch.model && batch.count > (counts.get(batch) ?? 0)) names.set(batch, id);
-    };
-    const visit = (triangle: Triangle, batch: Batch, vertex: number) => labels.set(triangle, [batch, vertex]);
-    const label = (triangle: Triangle) => {
+  const round = createRound(world, 1, true);
+  const { sim } = round;
+  round.step = state.step;
+  round.left = world.table.story[state.step].goals.map(({ id }) => ({ id, count: 1 }));
+  state.prepare(sim);
+  sim.balls.length = 0;
+  round.balls = 1;
+  const view = solidView(round);
+  const scene = openScene(level);
+  const names = new Map<Batch, string>();
+  const labels = new WeakMap<Triangle, readonly [Batch, number]>();
+  const still = scene.still.bind(scene);
+  scene.still = (id, ...args) => {
+    const counts = new Map(scene.batches.map((batch) => [batch, batch.count]));
+    still(id, ...args);
+    for (const batch of scene.batches) if (batch.model && batch.count > (counts.get(batch) ?? 0)) names.set(batch, id);
+  };
+  const nameOf = (batch: Batch) => names.get(batch) ?? batch.shape;
+  const look = (keep: (batch: Batch) => boolean, shown = false) => drawn(view, scene, {
+    shown,
+    keep(batch) {
+      if (isLight(batch) || isBall(batch)) return false;
+      if (batch.translucent && batch.count > 0) glass.add(`${nameOf(batch)} x ${batch.count}`);
+      return keep(batch);
+    },
+    visit: (triangle, batch, vertex) => labels.set(triangle, [batch, vertex]), translucent: true,
+  });
+  return {
+    world, round, sim, view, scene, nameOf,
+    /** The ball of this step: one of them makes it grow. */
+    radius: Math.max(BALL, sim.size),
+    wait(frames: number) { for (let i = 0; i < frames; i++) view.update(1 / 60); },
+    still: () => look(({ fixed }) => fixed === true),
+    moving: (keep: (batch: Batch) => boolean = () => true, shown = false) => look((batch) => !batch.fixed && keep(batch), shown),
+    label(triangle: Triangle) {
       const [batch, vertex] = labels.get(triangle)!;
       const paint = batch.model && new Uint8Array(batch.model.vertices.buffer, vertex * MODEL_FLOATS * 4 + 20, 3);
-      return (names.get(batch) ?? batch.shape) + (batch.translucent ? '[glass]' : '') + (paint ? ' #' + Array.from(paint, (byte) => byte.toString(16).padStart(2, '0')).join('') : '');
-    };
+      return nameOf(batch) + (batch.translucent ? '[glass]' : '') + (paint ? ` #${Array.from(paint, (byte) => byte.toString(16).padStart(2, '0')).join('')}` : '');
+    },
+  };
+}
+type Stage = ReturnType<typeof open>;
 
-    // Capture wire returns once on the first state (still geometry is identical across states).
-    for (let i = 0; i < PHASES[0]; i++) view.update(1 / 60);
-    if (si === 0 && wireIds.length) captured = captureWireReturns(view, scene, world, wireIds);
+/** What comes the deepest into a ball or a rod on its way between two places, and its distance. `foot`: what is lower than this over its foot is under it. */
+function deepest(near: readonly Triangle[], a: readonly number[], b: readonly number[], radius: number, foot = 0) {
+  let gap = radius;
+  let what: Triangle | undefined;
+  const low = axes.map((axis) => Math.min(a[axis], b[axis]) - radius);
+  const high = axes.map((axis) => Math.max(a[axis], b[axis]) + radius);
+  low[1] += foot;
+  for (const t of near) {
+    if (axes.some((i) => Math.max(t[i], t[i + 3], t[i + 6]) < low[i] || Math.min(t[i], t[i + 3], t[i + 6]) > high[i])) continue;
+    const distance = apartWay(t, a, b);
+    if (distance < gap) [gap, what] = [distance, t];
+  }
+  return { into: radius - gap, what };
+}
+const FOOT = 0.13;
 
-    const fixed = drawn(view, scene, { keep: (batch) => batch.fixed === true && !isLightVeil(batch), visit, translucent: true });
-    for (const batch of scene.batches) if (batch.count > 0 && batch.translucent && batch.shape !== 'shadow') {
-      translucentSeen.add(`${names.get(batch) ?? batch.shape} fixed=${!!batch.fixed} veil=${isLightVeil(batch)} count=${batch.count}`);
-    }
-    const radius = Math.max(BALL, round.sim.size);
-    const stillNear = onFloor(fixed, 0, 15, radius);
-    const nearby = modelNear();
-
-    // Check captured wires and feet against non-self fixed triangles (state 0) and moving figures (every state & phase).
-    const checkWirePoints = (
-      entry: CapturedWire,
-      nearFn: (x: number, z: number) => readonly Triangle[],
-      tag: string,
-    ) => {
-      for (const [wi, { line, radius: r }] of entry.wires.entries()) {
-        for (const [x, y, z] of subdivide(line, spacing)) {
-          let gap = r;
-          let obstacle: Triangle | undefined;
-          for (const t of nearFn(x, z)) {
-            if (Math.max(t[1], t[4], t[7]) < y - r || Math.min(t[1], t[4], t[7]) > y + r) continue;
-            const d = apart(t, x, y, z);
-            if (d < gap) { gap = d; obstacle = t; }
-          }
-          if (gap < r - 0.01) {
-            const key = `${tag} ${entry.id} w${wi} ${Math.round(x * 2)} ${Math.round(z * 2)}`;
-            wireHits.set(key, `WIRE(${tag}) ${entry.id}[${wi}] at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}), dist ${gap.toFixed(3)} (r=${r}) from ${label(obstacle!)}`);
-          }
-        }
-      }
-      for (const [ai, { line, radius: r }] of entry.arms.entries()) {
-        // Horizontal arm ends at the wall (for lock it plugs into the frame at x = -5.2); check up to 0.08 from the wall mount.
-        const pts = subdivide(line, spacing);
-        const end = line[line.length - 1];
-        for (const [x, y, z] of pts) {
-          if (tag === 'fixed' && Math.hypot(x - end[0], z - end[2]) < 0.08) continue;
-          let gap = r;
-          let obstacle: Triangle | undefined;
-          for (const t of nearFn(x, z)) {
-            if (Math.max(t[1], t[4], t[7]) < y - r || Math.min(t[1], t[4], t[7]) > y + r) continue;
-            const d = apart(t, x, y, z);
-            if (d < gap) { gap = d; obstacle = t; }
-          }
-          if (gap < r - 0.01) {
-            const key = `${tag} ${entry.id} arm${ai} ${Math.round(x * 2)} ${Math.round(z * 2)}`;
-            wireHits.set(key, `ARM(${tag}) ${entry.id}[${ai}] at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}), dist ${gap.toFixed(3)} (r=${r}) from ${label(obstacle!)}`);
-          }
-        }
-      }
-      for (const [pi, post] of entry.posts.entries()) {
-        // Foot attaches at y0 (floor=0 or wall top=0.55/0.85, whose brass trim rises 0.03 above y0).
-        // On treasure-island, wire[0] stands offshore in the sea (z < 0, y0 = 0) and passes through the water/foam surface (y <= 0.65).
-        const seaPier = name === 'treasure-island' && post.z < 0 && post.y0 === 0;
-        const startY = tag === 'fixed' ? (seaPier ? 0.66 : post.y0 + 0.03 + post.radius) : post.y0;
-        if (post.y1 <= startY) continue;
-        for (const [x, y, z] of subdivide([[post.x, startY, post.z], [post.x, post.y1 - 0.06, post.z]], spacing)) {
-          let gap = post.radius;
-          let obstacle: Triangle | undefined;
-          for (const t of nearFn(x, z)) {
-            if (Math.max(t[1], t[4], t[7]) < y - post.radius || Math.min(t[1], t[4], t[7]) > y + post.radius) continue;
-            const d = apart(t, x, y, z);
-            if (d < gap) { gap = d; obstacle = t; }
-          }
-          if (gap < post.radius - wireContact) {
-            const key = `${tag} ${entry.id} post${pi} ${Math.round(y * 4)}`;
-            wireHits.set(key, `POST(${tag}) ${entry.id}[${pi}] at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}), dist ${gap.toFixed(3)} (r=${post.radius}) from ${label(obstacle!)}`);
-          }
-        }
-      }
-    };
-
-    if (si === 0 && captured.length) {
-      const camera = scene.camera!;
-      for (const entry of captured) {
-        expect(entry.wires.length, `${name} ${entry.id} wires`).toBeGreaterThanOrEqual(2);
-        const { counts, total } = ownTriangleKeys(entry.calls, camera);
-        let matched = 0;
-        const otherFixed = fixed.filter((t) => {
-          const k = triKey(t);
-          const n = counts.get(k);
-          if (n && n > 0) {
-            counts.set(k, n - 1);
-            matched++;
-            return false;
-          }
-          return true;
-        });
-        expect(matched, `${name} ${entry.id} own triangles`).toBe(total);
-        checkWirePoints(entry, onFloor(otherFixed, 0, 15, 0.2), 'fixed');
-      }
-    }
-
-    const ball = round.sim.add({ r: radius });
-    for (let phase = 0; phase < PHASES.length; phase++) {
-      if (phase > 0) for (let i = 0; i < PHASES[phase]; i++) view.update(1 / 60);
-      if (captured.length) {
-        // Check wire returns against moving figures at rest in this state & phase.
-        // For twenty-thousand-leagues `lock`, its brass side bars hug its own translucent glass cylinder by design.
-        const movingAtRest = drawn(view, scene, {
-          keep: (batch) => !batch.fixed && !BALLS.some((mesh) => batch.mesh === mesh) && !isLightVeil(batch) && !(name === 'twenty-thousand-leagues' && batch.translucent),
-          visit, translucent: true,
-        });
-        const movingRestNear = onFloor(movingAtRest, 0, 15, 0.2);
-        for (const entry of captured) checkWirePoints(entry, movingRestNear, `s${state.step}p${phase}`);
-        for (const t of movingAtRest) labels.delete(t);
-      }
-      for (const rail of world.rails) {
-        const id = rail.part.id;
-        const swap = rail.part.def.swap;
-        const reaches = world.parts.filter((part) => part.def.to === id || part.def.fork?.includes(id));
-        if (reaches.length && reaches.every((part) => !round.sim.on[part.index])) continue;
-        const wasOn = round.sim.on[rail.part.index];
-        if (!wasOn && !swap) continue;
-        const swapWasOn = swap && round.sim.on[world.byId[swap].index];
-        if (swap) {
-          round.sim.set(swap, false);
-          round.sim.set(id, true);
-        }
-        const way = samples(rail);
-        const perSample = Boolean(rail.ride) || BALL_DRIVEN.has(id);
-        if (!perSample) {
-          // Moving scenery does not depend on ball position on this rail; draw once for this phase.
-          const mid = way[way.length >> 1];
-          Object.assign(ball, { x: mid.point[0], y: mid.point[1], z: mid.point[2], s: mid.s, i: mid.i, rail, wait: 0 });
-          const moving = drawn(view, scene, {
-            keep: (batch) => !batch.fixed && !BALLS.some((mesh) => batch.mesh === mesh) && !isLightVeil(batch),
-            visit, translucent: true,
-          });
-          for (const batch of scene.batches) if (batch.count > 0 && batch.translucent && batch.shape !== 'shadow') {
-            translucentSeen.add(`${names.get(batch) ?? batch.shape} fixed=${!!batch.fixed} veil=${isLightVeil(batch)} count=${batch.count}`);
-          }
-          const movingNear = onFloor(moving, 0, 15, radius);
-          for (const sample of way) {
-            const { point: [x, y, z] } = sample;
-            let gap = radius;
-            let obstacle: Triangle | undefined;
-            const list = phase === 0 ? [...stillNear(x, z), ...movingNear(x, z)] : movingNear(x, z);
-            for (const triangle of list) {
-              if (Math.max(triangle[1], triangle[4], triangle[7]) < y + 0.13 || Math.min(triangle[1], triangle[4], triangle[7]) > y + 2 * radius) continue;
-              const distance = apart(triangle, x, y + radius, z);
-              if (distance >= gap) continue;
-              gap = distance;
-              obstacle = triangle;
-            }
-            if (gap <= radius - contact) {
-              const key = [id, Math.round(x * 2), Math.round(z * 2)].join(' ');
-              hits.set(key, `${id} p${phase} at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}), distance ${gap.toFixed(3)} from ${label(obstacle!)}`);
-            }
-          }
-          for (const triangle of moving) labels.delete(triangle);
-        } else {
-          // Ride or ball-driven scenery: evaluate moving geometry at EVERY sample position.
-          // For bifrost, only the gate moves (last 2.6 units); bridge is static across samples in this phase.
-          const bridgeBatch = id === 'bifrost' ? new Set(['bridge']) : null;
-          let staticBridgeNear: ((x: number, z: number) => readonly Triangle[]) | null = null;
-          let staticBridgeTris: Triangle[] = [];
-          if (bridgeBatch) {
-            const mid = way[0];
-            Object.assign(ball, { x: mid.point[0], y: mid.point[1], z: mid.point[2], s: mid.s, i: mid.i, rail, wait: 0 });
-            staticBridgeTris = drawn(view, scene, {
-              keep: (batch) => !batch.fixed && bridgeBatch.has(names.get(batch) ?? ''),
-              visit, translucent: true,
-            });
-            staticBridgeNear = onFloor(staticBridgeTris, 0, 15, radius);
-          }
-          for (const sample of way) {
-            const { point: [x, y, z], s, i } = sample;
-            Object.assign(ball, { x, y, z, s, i, rail, wait: rail.ride ? rail.ride * s / rail.len : 0 });
-            const moving = drawn(view, scene, {
-              keep: (batch) => !batch.fixed && !(bridgeBatch?.has(names.get(batch) ?? '')) && !BALLS.some((mesh) => batch.mesh === mesh) && !isLightVeil(batch) && nearby(batch, [x, y + radius, z], radius + spacing),
-              visit, translucent: true,
-            });
-            let gap = radius;
-            let obstacle: Triangle | undefined;
-            if (phase === 0) {
-              for (const triangle of stillNear(x, z)) {
-                if (Math.max(triangle[1], triangle[4], triangle[7]) < y + 0.13 || Math.min(triangle[1], triangle[4], triangle[7]) > y + 2 * radius) continue;
-                const distance = apart(triangle, x, y + radius, z);
-                if (distance >= gap) continue;
-                gap = distance;
-                obstacle = triangle;
-              }
-            }
-            if (staticBridgeNear) {
-              for (const triangle of staticBridgeNear(x, z)) {
-                if (Math.max(triangle[1], triangle[4], triangle[7]) < y + 0.13 || Math.min(triangle[1], triangle[4], triangle[7]) > y + 2 * radius) continue;
-                const distance = apart(triangle, x, y + radius, z);
-                if (distance >= gap) continue;
-                gap = distance;
-                obstacle = triangle;
-              }
-            }
-            for (const triangle of moving) {
-              if (Math.max(triangle[1], triangle[4], triangle[7]) < y + 0.13 || Math.min(triangle[1], triangle[4], triangle[7]) > y + 2 * radius) continue;
-              const distance = apart(triangle, x, y + radius, z);
-              if (distance >= gap) continue;
-              gap = distance;
-              obstacle = triangle;
-            }
-            if (gap <= radius - contact) {
-              const key = [id, Math.round(x * 2), Math.round(z * 2)].join(' ');
-              hits.set(key, `${id} p${phase} at (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}), distance ${gap.toFixed(3)} from ${label(obstacle!)}`);
-            }
-            for (const triangle of moving) labels.delete(triangle);
-          }
-          for (const triangle of staticBridgeTris) labels.delete(triangle);
-        }
-        if (swap) {
-          round.sim.set(swap, !!swapWasOn);
-          round.sim.set(id, wasOn);
-        }
-      }
+/** The wires of a rail, its arms and its feet, as rods with a name: each one is checked all along, so that no thin thing passes between two points. */
+function rodsOf(name: TableName, { id, wires, arms, posts }: CapturedWire, moving: boolean) {
+  const rods: { part: string; line: readonly Vec3[]; radius: number }[] = [];
+  // The sides of the lock start in the ring of its door.
+  wires.forEach(({ line, radius }, i) => rods.push({ part: `wire ${id}[${i}]`, line: id === 'lock' ? line.slice(1) : line, radius }));
+  // An arm ends in the wall that holds it, that of the lock in the frame.
+  arms.forEach(({ line: [from, to], radius }, i) => {
+    const k = moving ? 1 : Math.max(0, 1 - 0.08 / separation(from, to));
+    rods.push({ part: `arm ${id}[${i}]`, line: [from, [0, 1, 2].map((axis) => from[axis] + k * (to[axis] - from[axis])) as unknown as Vec3], radius });
+  });
+  posts.forEach(({ x, y0, y1, z, radius }, i) => {
+    // A foot stands on the floor, or on a wall whose trim of brass is 0.03 higher. The first one of Treasure Island stands in the sea, under its foam.
+    const pier = name === 'treasure-island' && z < 0 && y0 === 0;
+    const from = moving ? y0 : pier ? 0.68 : y0 + 0.03 + radius;
+    if (y1 - 0.06 > from) rods.push({ part: `post ${id}[${i}]`, line: [[x, from, z], [x, y1 - 0.06, z]], radius });
+  });
+  return rods;
+}
+/** Writes down what comes into the rods. */
+function press(rods: ReturnType<typeof rodsOf>, things: readonly Triangle[], { label }: Stage, when: string, wrong: Map<string, string>) {
+  const near = onFloor(things, 0, 15, 0.2);
+  for (const { part, line, radius } of rods) {
+    const places = subdivide(line, 0.25);
+    for (let i = 1; i < places.length; i++) {
+      const [a, b] = [places[i - 1], places[i]];
+      const { into, what } = deepest(near((a[0] + b[0]) / 2, (a[2] + b[2]) / 2), a, b, radius);
+      if (what && into > wireContact) wrong.set(`${part} ${Math.round(a[0] * 2)} ${Math.round(a[2] * 2)}`, `${part} at ${say(a)}, ${when}: ${label(what)} comes ${into.toFixed(3)} into it`);
     }
   }
-  expect([...hits.values()]).toEqual([]);
-  expect([...wireHits.values()]).toEqual([]);
-}, 60_000);
+}
+
+/** Calls `go` for each rail that a ball can take in this state, with its door or its switch open. */
+function onRails({ world, sim }: Stage, go: (rail: Rail) => void) {
+  for (const rail of world.rails) {
+    const { id, def: { swap }, index } = rail.part;
+    const from = world.parts.filter(({ def }) => def.to === id || def.fork?.includes(id));
+    if (from.length && from.every((part) => !sim.on[part.index])) continue;
+    const was = sim.on[index];
+    if (!was && !swap) continue;
+    const other = swap && sim.on[world.byId[swap].index];
+    if (swap) {
+      sim.set(swap, false);
+      sim.set(id, true);
+    }
+    go(rail);
+    if (swap) {
+      sim.set(swap, !!other);
+      sim.set(id, was);
+    }
+  }
+}
+
+/** The highest place of these triangles at a place of the floor, under a height. */
+function highest(things: readonly Triangle[], x: number, z: number, under: number) {
+  let top = -Infinity;
+  let what: Triangle | undefined;
+  for (const t of things) {
+    const area = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2]);
+    if (Math.abs(area) < 1e-9) continue;
+    const p = ((x - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (z - t[2])) / area;
+    const q = ((t[3] - t[0]) * (z - t[2]) - (x - t[0]) * (t[5] - t[2])) / area;
+    if (p < 0 || q < 0 || p + q > 1) continue;
+    const y = t[1] + p * (t[4] - t[1]) + q * (t[7] - t[1]);
+    if (y > top && y < under) [top, what] = [y, t];
+  }
+  return { top, what };
+}
+
+describe.each(shipped)('%s', (name) => {
+  const states = statesOf(compile(TABLES[name]));
+  const returns = WIRE_RETURNS[name] ?? {};
+  /** The glass that each level draws. */
+  const glass = Object.fromEntries(DRAWN.map((level) => [level, new Set<string>()]));
+
+  it.each(DRAWN)('keeps the ball clear on every rail: %s', (level) => {
+    const wrong = new Map<string, string>();
+    for (const state of states) {
+      const stage = open(name, level, state, glass[level]);
+      const { sim, radius, label, nameOf } = stage;
+      const nearby = modelNear();
+      const ball = sim.add({ r: radius });
+      const check = (things: ReturnType<typeof onFloor>, rail: Rail, when: string) => {
+        for (const { a, b } of pieces(rail, radius)) {
+          const { into, what } = deepest(things((a[0] + b[0]) / 2, (a[2] + b[2]) / 2), a, b, radius, FOOT);
+          if (what && into > contact) wrong.set(`${rail.part.id} ${Math.round(a[0] * 2)} ${Math.round(a[2] * 2)}`, `${rail.part.id} at ${say(b)}, ${state.name}, ${when}: ${label(what)} comes ${into.toFixed(3)} into it`);
+        }
+      };
+      (level === 'high' ? PHASES : PHASES.slice(0, 1)).forEach((frames, phase) => {
+        stage.wait(frames);
+        const still = phase === 0 ? onFloor(stage.still(), 0, 15, radius + 0.1) : null;
+        onRails(stage, (rail) => {
+          if (rail.ride) return;
+          const at = ({ b: [x, y, z], s, i }: ReturnType<typeof pieces>[number]) => Object.assign(ball, { x, y: y - radius, z, s, i, rail, wait: 0 });
+          if (still) check(still, rail, 'at rest');
+          const way = pieces(rail, radius, 0.08);
+          at(way[way.length >> 1]);
+          // The bridge of glass is large and does not move: its gate does, with the ball.
+          const own = (batch: Batch) => BALL_DRIVEN.has(rail.part.id) && nameOf(batch) !== 'bridge';
+          check(onFloor(stage.moving((batch) => !own(batch)), 0, 15, radius + 0.1), rail, `phase ${phase}`);
+          if (BALL_DRIVEN.has(rail.part.id)) for (const piece of way) {
+            at(piece);
+            const { into, what } = deepest(stage.moving((batch) => own(batch) && nearby(batch, piece.b, radius)), piece.b, piece.b, radius, FOOT);
+            if (what && into > contact) wrong.set(`${rail.part.id} ${Math.round(piece.s)}`, `${rail.part.id} at ${say(piece.b)}, ${state.name}, phase ${phase}: ${label(what)} comes ${into.toFixed(3)} into it`);
+          }
+        });
+      });
+    }
+    expect([...wrong.values()]).toEqual([]);
+  });
+
+  it.each(DRAWN)('keeps the ball clear as it comes on a ramp from any place of its mouth, as it is drawn: %s', (level) => {
+    const wrong = new Map<string, string>();
+    const stage = open(name, level, states.at(-1)!, glass[level]);
+    const { label, scene, sim, world } = stage;
+    const nearby = modelNear();
+    stage.wait(PHASES[0]);
+    const still = onFloor(stage.still(), 0, 15, BALL + 0.15);
+    for (const { id, def: { mouth }, rail } of world.parts) {
+      if (!mouth || !rail) continue;
+      sim.set(id, true);
+      const [[ax, az], [bx, bz]] = mouth;
+      const wide = Math.hypot(bx - ax, bz - az);
+      for (const share of [0, 0.25, 0.5, 0.75, 1]) for (const speed of [10, 24]) {
+        sim.balls.length = 0;
+        const t = (BALL + 0.02 + share * (wide - 2 * BALL - 0.04)) / wide;
+        const ball = sim.add({ x: ax + t * (bx - ax) - 0.6 * rail.dx, z: az + t * (bz - az) - 0.6 * rail.dz, vx: speed * rail.dx, vz: speed * rail.dz });
+        let from: readonly number[] | null = null;
+        for (let n = 0; n < 60 && ball.live && ball.s < 4 && (ball.rail || n < 20); n++) {
+          play(stage);
+          const [place] = steelAt(scene);
+          const close = stage.moving((batch) => nearby(batch, place as Point, ball.r + 0.1) && !!batch.model, true);
+          for (const { into, what } of [deepest(close, place, place, ball.r, FOOT), deepest(still(place[0], place[2]), from ?? place, place, ball.r, FOOT)]) {
+            if (what && into > leans) wrong.set(`${id} ${Math.round(place[0] * 4)} ${Math.round(place[2] * 4)}`, `${id} from ${share} of its mouth at ${speed}, ${ball.rail ? 'on it' : 'before it'} at ${say(place)}: ${label(what)} comes ${into.toFixed(3)} into it`);
+          }
+          from = place;
+        }
+      }
+    }
+    expect([...wrong.values()]).toEqual([]);
+  });
+
+  it.each(DRAWN)('keeps the ball clear of what carries it and of what it passes on a ride, as it is drawn: %s', (level) => {
+    const wrong = new Map<string, string>();
+    let seen = 0;
+    for (const state of level === 'high' ? states : states.slice(-1)) {
+      const stage = open(name, level, state, glass[level]);
+      const { label, nameOf, scene, world } = stage;
+      const nearby = modelNear();
+      const rides = world.rails.filter(({ ride }) => ride);
+      if (!rides.length) break;
+      stage.wait(PHASES[0]);
+      // The hull of a ship comes against the end of the wires, where it gives its ball.
+      const rods = Object.keys(returns).length ? captureWireReturns(stage.view, scene, world, Object.keys(returns)).flatMap((wire) => rodsOf(name, wire, true)).map((rod) => (rod.part.startsWith('wire') ? { ...rod, line: rod.line.slice(2) } : rod)) : [];
+      const along = rods.flatMap(({ line }) => subdivide(line, 0.5)) as readonly Point[];
+      const still = onFloor(stage.still(), 0, 15, BALL + 0.15);
+      for (const { ride, part: { id } } of rides) {
+        let last: readonly number[] | null = null;
+        let n = 0;
+        carry(stage, id, (place, { rail, hole, r, wait, y }) => {
+          if (n++ % (state === states.at(-1) ? 1 : 3)) return;
+          const on = rail?.part.id;
+          const foot = place[1] - r;
+          const from = last;
+          // A hole has its ball between its sides. On the floor, a ball meets what stands there; what has carried it must be away.
+          last = hole || (foot < 0.05 && on !== id) ? null : place;
+          if (hole || foot < 0.02) return;
+          seen++;
+          const close = stage.moving((batch) => nearby(batch, place as Point, r + 0.1) && (rail !== null || nameOf(batch) !== batch.shape), true);
+          const most = on !== id || Math.min(wait, ride! - wait) < 0.35 ? handover : id === 'toss' ? hands : contact;
+          const say2 = (what: Triangle, into: number) => wrong.set(`${id} ${Math.round(place[0] * 2)} ${Math.round(place[2] * 2)}`, `${id} after ${wait.toFixed(2)} s on ${on ?? 'the floor'} at ${say(place)}, ${state.name}: ${label(what)} comes ${into.toFixed(3)} into it`);
+          const moving = deepest(close, place, place, r, FOOT);
+          if (moving.what && moving.into > most) say2(moving.what, moving.into);
+          if (last) {
+            const fixed = deepest(still(place[0], place[2]), from ?? place, place, r, FOOT);
+            if (fixed.what && fixed.into > most) say2(fixed.what, fixed.into);
+          }
+          if (state !== states.at(-1)) return;
+          // The wires, when what carries the ball comes by.
+          if (n % 3 === 0 && along.length) press(rods, stage.moving((batch) => !isTube(name, batch) && along.some((point) => nearby(batch, point, 0.35)), true), stage, `${id} after ${wait.toFixed(2)} s`, wrong);
+          // Nothing that stands still comes up through the floor of what carries the ball, once it lies there. In the Nautilus it rolls on the floor of the ship,
+          // and it hangs under the ram.
+          if (most !== contact || id === 'salon' || id === 'ram' || n % 4 || foot > y + 0.001) return;
+          const under = still(place[0], place[2]);
+          expect(highest(close, place[0], place[2], foot + FOOT).top, `what carries the ball of ${id} after ${wait.toFixed(2)} s`).toBeGreaterThan(foot - 0.2);
+          for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
+            const [x, z] = [place[0] + 0.06 * i, place[2] + 0.06 * j];
+            const floor = highest(close, x, z, foot + FOOT).top;
+            const { top, what } = highest(under, x, z, foot + FOOT);
+            if (floor > foot - 0.2 && top > floor + 0.08) say2(what!, top - floor); // the boards of a gangplank lie on the deck
+          }
+        });
+      }
+    }
+    expect([...wrong.values()]).toEqual([]);
+    if (states.length && compile(TABLES[name]).rails.some(({ ride }) => ride)) expect(seen).toBeGreaterThan(200);
+  });
+
+  if (Object.keys(returns).length) it.each(DRAWN)('keeps the wires, their arms and their feet clear: %s', (level) => {
+    const wrong = new Map<string, string>();
+    states.forEach((state, n) => {
+      const stage = open(name, level, state, glass[level]);
+      stage.wait(PHASES[0]);
+      const captured = captureWireReturns(stage.view, stage.scene, stage.world, Object.keys(returns));
+      if (n === 0) {
+        // What stands still is the same at every step.
+        const camera = stage.scene.camera!;
+        const fixed = stage.still();
+        expect(Object.fromEntries(captured.map(({ id, wires, arms, posts }) => [id, [wires.length, arms.length, posts.length]]))).toEqual(
+          name === 'twenty-thousand-leagues' && level === 'plain' ? { lock: [2, 1, 0] } : returns); // fewer hoops there, so fewer arms
+        for (const wire of captured) {
+          const { counts, total } = ownTriangleKeys(wire.calls, camera, level);
+          let matched = 0;
+          const others = fixed.filter((t) => {
+            const key = triKey(t);
+            const left = counts.get(key) ?? 0;
+            if (left > 0) counts.set(key, left - 1);
+            matched += +(left > 0);
+            return left === 0;
+          });
+          expect(matched, `${wire.id} own triangles`).toBe(total);
+          press(rodsOf(name, wire, false), others, stage, 'at rest', wrong);
+        }
+      }
+      (level === 'high' ? PHASES : PHASES.slice(0, 1)).forEach((frames, phase) => {
+        if (phase > 0) stage.wait(frames);
+        const moving = stage.moving((batch) => !isTube(name, batch));
+        for (const wire of captured) press(rodsOf(name, wire, true), moving, stage, `${state.name}, phase ${phase}`, wrong);
+      });
+    });
+    expect([...wrong.values()]).toEqual([]);
+  });
+
+  it('has looked at all the glass of the table, at each level', () => {
+    for (const level of DRAWN) expect([...glass[level]].sort(), level).toEqual(GLASS[name] ?? []);
+  });
+});

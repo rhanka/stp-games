@@ -200,8 +200,8 @@ describe('the shadow of the ball', () => {
       const discs = dark(scene);
       if (y < 0.1) continue;
       // Away from the sun, as the shadow of all that stands.
-      const [kx, ky, kz] = scene.look!.mood.key.direction;
-      const falls = (ground: number) => [x - (kx / ky) * (y + BALL - ground), z - (kz / ky) * (y + BALL - ground)];
+      const [kx, ky, kz] = scene.look!.mood!.key.direction;
+      const falls = (ground: number) => [x - (kx / ky) * (y + BALL - ground), z - (kz / ky) * (y + BALL - ground)] as const;
       const out = (ground: number) => Math.hypot(falls(ground)[0], Math.min(0, falls(ground)[1] - 5));
       if (!discs.length) {
         // None while it is on the inner side of the wall, that stands between the floor and the frame.
