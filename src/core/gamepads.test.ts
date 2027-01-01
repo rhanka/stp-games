@@ -826,4 +826,109 @@ describe('non-opt-in games and disposal', () => {
     channel.poll();
     expect(getGamepads).not.toHaveBeenCalled();
   });
+
+  it('keeps at most one waiting animation frame across resume -> pause again, ended -> replay, and stop', () => {
+    const waiting = new Map<number, FrameRequestCallback>();
+    let rafId = 0;
+    let now = 0;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { waiting.set(++rafId, cb); return rafId; });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => { waiting.delete(id); });
+    const runWaiting = () => {
+      now += 16;
+      for (const [id, cb] of [...waiting]) {
+        if (waiting.delete(id)) cb(now);
+      }
+    };
+
+    const p0 = makePad(0);
+    const p1 = makePad(1);
+    let pads: (FakePad | null)[] = [p0, p1];
+    const getGamepads = vi.fn(() => pads as unknown as (Gamepad | null)[]);
+    const outcome = signal<Outcome | null>(null);
+    const session = createSession({
+      meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: '1-4', view: { width: 10, height: 10 } },
+      create: () => {
+        outcome.value = null;
+        return { status: signal(''), score: signal(null), outcome, input() {}, gamepads() {}, update() {}, render() {}, dispose() {} };
+      },
+    });
+    const channel = createGamepads({ session, max: 4, target: 2, getGamepads });
+    joinPads(channel, p0, p1);
+    readyPads(channel, p0, p1);
+
+    // Playing: no pause loop.
+    session.start({});
+    expect(session.state.value.phase).toBe('playing');
+    expect(waiting.size).toBe(0);
+
+    // Pause -> exactly 1 waiting frame; running it reschedules exactly 1.
+    session.pause();
+    expect(waiting.size).toBe(1);
+    runWaiting();
+    expect(waiting.size).toBe(1);
+
+    // Resume -> 0 waiting frames; pause again -> still exactly 1 waiting frame.
+    session.resume();
+    expect(session.state.value.phase).toBe('playing');
+    expect(waiting.size).toBe(0);
+    session.pause();
+    expect(waiting.size).toBe(1);
+    runWaiting();
+    expect(waiting.size).toBe(1);
+
+    // Failed resume while a pad is missing stays paused with exactly 1 waiting frame (never 2).
+    pads = [p0, null];
+    runWaiting();
+    expect(waiting.size).toBe(1);
+    session.resume();
+    expect(session.state.value.phase).toBe('paused');
+    expect(waiting.size).toBe(1);
+
+    // Rejoin & ready via waiting frames, then resume -> 0 waiting frames.
+    const rep = makePad(2);
+    pads = [p0, null, rep];
+    runWaiting();
+    setButton(rep, 0, true);
+    runWaiting();
+    setButton(rep, 0, false);
+    runWaiting();
+    setButton(p0, 0, true);
+    setButton(rep, 0, true);
+    runWaiting();
+    setButton(p0, 0, false);
+    setButton(rep, 0, false);
+    runWaiting();
+    expect(waiting.size).toBe(1);
+    session.resume();
+    expect(session.state.value.phase).toBe('playing');
+    expect(waiting.size).toBe(0);
+
+    // Ended -> 1 waiting frame; failed replay while unready keeps 1; ready + replay -> 0.
+    outcome.value = { result: 'won', message: 'Arrivée' };
+    session.tick(1 / 60);
+    expect(session.state.value.phase).toBe('ended');
+    expect(waiting.size).toBe(1);
+    session.restart();
+    expect(session.state.value.phase).toBe('paused');
+    expect(waiting.size).toBe(1);
+    runWaiting();
+    setButton(p0, 0, true);
+    setButton(rep, 0, true);
+    runWaiting();
+    setButton(p0, 0, false);
+    setButton(rep, 0, false);
+    runWaiting();
+    session.restart();
+    expect(session.state.value.phase).toBe('playing');
+    expect(waiting.size).toBe(0);
+
+    // Stop while paused cancels the waiting frame immediately.
+    session.pause();
+    expect(waiting.size).toBe(1);
+    session.stop();
+    expect(session.state.value.phase).toBe('idle');
+    expect(waiting.size).toBe(0);
+
+    channel.dispose();
+  });
 });

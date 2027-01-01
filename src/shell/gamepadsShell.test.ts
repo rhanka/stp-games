@@ -7,7 +7,7 @@ import type { GameModule, GamepadChooser, GameSelection, Outcome, PadFrame, PadT
 import { createGamepads } from '../core/gamepads';
 import { speak } from '../core/i18n';
 import { createSession } from '../core/session';
-import { all, click, installPage, one, page, submit } from './testPage';
+import { activate, all, click, installPage, one, page, submit } from './testPage';
 
 vi.mock('../gl/theme', () => ({ readTheme: () => ({}) }));
 vi.mock('../gl/renderer', () => ({
@@ -55,6 +55,8 @@ const tickFrame = () => act(() => {
 
 const { GamePage } = await import('./GamePage');
 const { PlayScreen } = await import('./PlayScreen');
+const { loadWinBar } = await import('./loadRest');
+await loadWinBar();
 
 interface FakePad {
   id: string;
@@ -406,6 +408,253 @@ describe('GamePage wiring: lifecycle, chooser handoff, PlayScreen forwarding and
     await act(() => { submit(); });
     tickFrame();
     tickFrame();
+    expect(getGamepads).not.toHaveBeenCalled();
+  });
+
+  it('gates LevelWinBar Next level and Replay while a pad is missing or unready, shows the notice, and reopens on replacement', async () => {
+    const p0 = makePad(0);
+    const p1 = makePad(1);
+    let padList: (FakePad | null)[] = [p0, p1];
+    const getGamepads = vi.fn(() => padList as unknown as (Gamepad | null)[]);
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads }, configurable: true });
+
+    let chooserPads: GamepadChooser | undefined;
+    let chooserStart: ((opts: Record<string, string>) => boolean) | undefined;
+    let outcome = signal<Outcome | null>(null);
+    const startedLevels: string[] = [];
+
+    const Panel: GameSelection['Panel'] = ({ gamepads, onStart, options }) => {
+      chooserPads = gamepads;
+      chooserStart = onStart;
+      return h('button', { type: 'button', onClick: () => onStart(options) }, 'Lancer');
+    };
+
+    const module: GameModule = {
+      meta: {
+        id: 'ladder-pads', title: 'Échelle manettes', summary: 'Résumé.', learning: 'Savoir.', rules: ['Règle.'],
+        players: '1-4', view: { width: 190, height: 200 },
+        parts: { option: 'region', only: ['doubles'] },
+        options: [
+          { id: 'region', label: 'Région', default: 'start', choices: [{ value: 'start', label: 'R1' }, { value: 'doubles', label: 'R2' }] },
+          { id: 'niveau', label: 'Niveau', default: '1', rungs: true, choices: ['1', '2', '3'].map((v) => ({ value: v, label: v })) },
+        ],
+      },
+      selection: { options: [], ready: signal<GameSelection | undefined>({ Panel, initial: () => '' }) },
+      gamepads: { max: 4, create: (session) => createGamepads({ session, max: 4, target: 2, getGamepads }) },
+      create(ctx) {
+        startedLevels.push(`${ctx.options.region}/${ctx.options.niveau}`);
+        outcome = signal<Outcome | null>(null);
+        return {
+          status: signal('En course'),
+          score: signal(null),
+          outcome,
+          input() {},
+          gamepads() {},
+          update() {},
+          render() {},
+          dispose() {},
+        };
+      },
+    };
+
+    await show(h(GamePage, { module, games: [] }));
+    await act(() => { submit(); });
+    await act(() => { joinAndReady(chooserPads!, p0, p1); });
+    await act(() => { chooserStart!({ region: 'start', niveau: '1' }); });
+    tickFrame();
+    expect(startedLevels).toEqual(['start/1']);
+
+    // Win level 1 -> LevelWinBar replaces EndPanel, buttons gated until pads ready up, notice shown.
+    await act(() => { outcome.value = { result: 'won', message: 'Bravo.' }; });
+    tickFrame();
+    const nextBtn = () => one('button', 'Niveau suivant');
+    const replayBtn = () => one('button', 'Rejouer');
+    const levelsBtn = () => one('button', 'Niveaux');
+    expect(one('section', 'Niveau 1 réussi')).toBeDefined();
+    expect(isDisabled(nextBtn())).toBe(true);
+    expect(isDisabled(replayBtn())).toBe(true);
+    expect(isDisabled(levelsBtn())).toBe(false);
+    expect(one('p', 'J1, J2').textContent).toContain('Relâche tout');
+
+    // J2 unplugs on LevelWinBar -> missing notice names J2, Next and Replay stay disabled.
+    padList = [p0, null];
+    tickFrame();
+    expect(one('p', 'J2').textContent).toContain('Manette J2 absente');
+    expect(isDisabled(nextBtn())).toBe(true);
+    expect(isDisabled(replayBtn())).toBe(true);
+    expect(isDisabled(levelsBtn())).toBe(false);
+
+    // Replacement pad joins and both ready up via RAF ticks -> Next level and Replay reopen.
+    const replacement = makePad(2);
+    padList = [p0, null, replacement];
+    tickFrame();
+    setButton(replacement, 0, true);
+    tickFrame();
+    setButton(replacement, 0, false);
+    tickFrame();
+    setButton(p0, 0, true);
+    setButton(replacement, 0, true);
+    tickFrame();
+    setButton(p0, 0, false);
+    setButton(replacement, 0, false);
+    tickFrame();
+
+    expect(one('p', 'prêtes').textContent).toContain('Toutes les manettes sont prêtes.');
+    expect(isDisabled(nextBtn())).toBe(false);
+    expect(isDisabled(replayBtn())).toBe(false);
+
+    // Activate Next level -> starts level 2 directly in playing phase.
+    await act(() => { activate(nextBtn()); });
+    expect(startedLevels).toEqual(['start/1', 'start/2']);
+    expect(all('section').some((s) => s.textContent.includes('Niveau 1 réussi'))).toBe(false);
+  });
+
+  it('keeps exactly one waiting animation frame across resume -> pause again and ended -> replay, and leaves none after leave or opening another game', async () => {
+    const p0 = makePad(0);
+    const p1 = makePad(1);
+    let padList: (FakePad | null)[] = [p0, p1];
+    const getGamepads = vi.fn(() => padList as unknown as (Gamepad | null)[]);
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads }, configurable: true });
+
+    let chooserPads: GamepadChooser | undefined;
+    let chooserStart: ((opts: Record<string, string>) => boolean) | undefined;
+    let outcome = signal<Outcome | null>(null);
+    let disposed = 0;
+
+    const Panel: GameSelection['Panel'] = ({ gamepads, onStart }) => {
+      chooserPads = gamepads;
+      chooserStart = onStart;
+      return h('button', { type: 'button', onClick: () => onStart({}) }, 'Lancer');
+    };
+
+    const padGame: GameModule = {
+      meta: { id: 'loop-pads', title: 'Boucle manettes', summary: 'Résumé.', learning: 'Savoir.', rules: ['Règle.'], players: '1-4', view: { width: 190, height: 200 } },
+      selection: { options: [], ready: signal<GameSelection | undefined>({ Panel, initial: () => '' }) },
+      gamepads: {
+        max: 4,
+        create(session) {
+          const ch = createGamepads({ session, max: 4, target: 2, getGamepads });
+          return { ...ch, dispose() { disposed++; ch.dispose(); } };
+        },
+      },
+      create: () => {
+        outcome = signal<Outcome | null>(null);
+        return {
+          status: signal('En course'),
+          score: signal(null),
+          outcome,
+          input() {},
+          gamepads() {},
+          update() {},
+          render() {},
+          dispose() {},
+        };
+      },
+    };
+
+    const otherGame: GameModule = {
+      meta: { id: 'other-game', title: 'Autre jeu', summary: 'Résumé.', learning: 'Savoir.', rules: ['Règle.'], players: 1, view: { width: 190, height: 200 } },
+      create: () => ({
+        status: signal('En jeu'),
+        score: signal(null),
+        outcome: signal<Outcome | null>(null),
+        input() {},
+        update() {},
+        render() {},
+        dispose() {},
+      }),
+    };
+
+    await show(h(GamePage, { key: 'g1', module: padGame, games: [] }));
+    tickFrame(); // flush one-shot useSettle('start') frame
+    expect(rafQueue.size).toBe(0);
+    await act(() => { submit(); });
+    await act(() => { joinAndReady(chooserPads!, p0, p1); });
+    await act(() => { chooserStart!({}); });
+    tickFrame(); // start playing
+
+    // Pause -> flush one-shot useSettle('pause') -> exactly 1 waiting frame (pad loop only).
+    await act(() => { click(one('button', 'Pause')); });
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    getGamepads.mockClear();
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    expect(getGamepads).toHaveBeenCalledTimes(1);
+
+    // Resume -> flush one-shot focus frame -> 1 (canvas only). Pause again -> still exactly 1 waiting frame!
+    await act(() => { click(one('button', 'Reprendre')); });
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    await act(() => { click(one('button', 'Pause')); });
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    getGamepads.mockClear();
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    expect(getGamepads).toHaveBeenCalledTimes(1);
+
+    // Resume, finish round (ended -> flush useSettle('end') -> 1 waiting frame), ready via RAF, Replay -> 1 waiting frame (canvas only).
+    await act(() => { click(one('button', 'Reprendre')); });
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    await act(() => { outcome.value = { result: 'won', message: 'Arrivée !' }; });
+    tickFrame(); // ticks session to ended and mounts EndPanel
+    expect(one('button', 'Rejouer')).toBeDefined();
+    tickFrame(); // flush one-shot useSettle('end') frame
+    expect(rafQueue.size).toBe(1);
+
+    setButton(p0, 0, true);
+    setButton(p1, 0, true);
+    tickFrame();
+    setButton(p0, 0, false);
+    setButton(p1, 0, false);
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    await act(() => { click(one('button', 'Rejouer')); });
+    tickFrame(); // flush one-shot focus/draw frames
+    expect(rafQueue.size).toBe(1);
+    getGamepads.mockClear();
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    expect(getGamepads).toHaveBeenCalledTimes(1); // only Session.tick poll, no leftover ended loop
+
+    // Pause with a missing pad, leave -> flush useSettle('start') -> 0 waiting frames and channel disposed.
+    padList = [p0, null];
+    tickFrame();
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    await act(() => { click(one('button', 'Quitter la partie')); });
+    expect(disposed).toBe(1);
+    tickFrame();
+    expect(rafQueue.size).toBe(0);
+
+    // Open another game -> none of the first game's animation frames or pad polling survives.
+    getGamepads.mockClear();
+    await show(h(GamePage, { key: 'g2', module: otherGame, games: [] }));
+    tickFrame();
+    expect(rafQueue.size).toBe(0);
+    await act(() => { submit(); });
+    tickFrame();
+    await act(() => { click(one('button', 'Pause')); });
+    tickFrame(); // flush one-shot useSettle('pause') frame
+    expect(rafQueue.size).toBe(0); // otherGame has no pads, nothing from padGame survived
+    expect(getGamepads).not.toHaveBeenCalled();
+
+    // Direct navigation away from a paused pad game to another game also leaves 0 surviving frames.
+    padList = [p0, p1];
+    await show(h(GamePage, { key: 'g1b', module: padGame, games: [] }));
+    await act(() => { submit(); });
+    await act(() => { joinAndReady(chooserPads!, p0, p1); });
+    await act(() => { chooserStart!({}); });
+    await act(() => { click(one('button', 'Pause')); });
+    tickFrame();
+    expect(rafQueue.size).toBe(1);
+    getGamepads.mockClear();
+    await show(h(GamePage, { key: 'g2b', module: otherGame, games: [] }));
+    expect(disposed).toBe(2);
+    tickFrame();
+    expect(rafQueue.size).toBe(0);
     expect(getGamepads).not.toHaveBeenCalled();
   });
 });

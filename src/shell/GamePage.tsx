@@ -222,7 +222,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
         rank={rank}
         levelWin={WinBar && rank && (
           <WinBar key={session.round()} module={module} meta={played} session={session} minutes={rules.minutes}
-            label={state.game.chapter?.value.count ?? rank.label} choose={form.choose} />
+            label={state.game.chapter?.value.count ?? rank.label} choose={form.choose} gamepads={pads} />
         )}
         endActions={actions}
         gamepads={pads}

@@ -32,7 +32,11 @@ export function PausePanel({ meta, session, minutes, voice = false, disabled, ch
   const first = useRef<HTMLButtonElement>(null);
   const ImageSetting = imageControls.value?.ImageSetting;
   // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
-  useLayoutEffect(() => ((!disabled && first.current) || panel.current)?.focus(), [blocked, disabled]);
+  useLayoutEffect(() => ((!disabled && first.current) || panel.current)?.focus(), [blocked]);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (disabled && (!panel.current?.contains(active) || active?.getAttribute('disabled') != null)) panel.current?.focus();
+  }, [disabled]);
   const restart = () => {
     if (!meta.transientRound) saved.forgetRound(meta.id);
     session.restart();

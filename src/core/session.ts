@@ -124,9 +124,10 @@ export interface Session {
    */
   onInterrupt(release: () => void): () => void;
   /**
-   * Registers a generic hook for fixed-step input sources: called with `'poll'` before each frame tick (even while held),
-   * with `undefined` before each 60 Hz `update` (return `true` when the player acted), and with `'reset'` on pause, block,
-   * replacement or stop while playing. Returns the removal.
+   * Registers the single owner hook for fixed-step input sources: called with `'poll'` before each frame tick (even while held),
+   * with `undefined` before each 60 Hz `update` (return `true` on this phase only when the player acted), and with `'reset'` on pause,
+   * block, replacement or stop while playing. Single-slot: a later call replaces the previous owner, and an old removal leaves the newer
+   * owner in place. Returns the removal.
    */
   onStep(step: (game: GameInstance, phase?: 'poll' | 'reset') => boolean | void): () => void;
   /** Advances the game by a real duration in seconds. */
@@ -227,7 +228,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   const runStep = (phase?: 'poll' | 'reset') => {
     if (!beforeStep || state.peek().phase !== 'playing') return;
     guard(() => {
-      if (beforeStep!(current!, phase)) {
+      if (beforeStep!(current!, phase) && !phase) {
         noteActed();
         acted?.();
       }

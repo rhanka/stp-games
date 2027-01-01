@@ -587,6 +587,51 @@ describe('generic onStep hook', () => {
     stop();
   });
 
+  it('counts interaction only on the 60 Hz step, never when poll or reset returns true', () => {
+    const { session, events, acted } = hookSession();
+    const stop = session.onStep((_game, phase) => {
+      if (phase === 'poll' || phase === 'reset') return true;
+      return false;
+    });
+
+    session.start({});
+    session.tick(1 / 60);
+    session.pause();
+    session.resume();
+    session.stop();
+
+    expect(acted).not.toHaveBeenCalled();
+    expect(events[1]).toMatchObject({ type: 'round-end', actedSeconds: 0 });
+    stop();
+  });
+
+  it('has a single owner: a second registration replaces the first, and removing the first leaves the second active', () => {
+    const { session } = hookSession();
+    const calls: string[] = [];
+    const stopFirst = session.onStep((_game, phase) => { calls.push(`first:${phase ?? 'step'}`); });
+
+    session.start({});
+    session.tick(1 / 60);
+    expect(calls).toEqual(['first:poll', 'first:step']);
+
+    calls.length = 0;
+    const stopSecond = session.onStep((_game, phase) => { calls.push(`second:${phase ?? 'step'}`); });
+    session.tick(1 / 60);
+    expect(calls).toEqual(['second:poll', 'second:step']);
+
+    // Removing the superseded first owner must not clear the current second owner.
+    calls.length = 0;
+    stopFirst();
+    session.tick(1 / 60);
+    expect(calls).toEqual(['second:poll', 'second:step']);
+
+    // Removing the second owner leaves no hook registered.
+    calls.length = 0;
+    stopSecond();
+    session.tick(1 / 60);
+    expect(calls).toEqual([]);
+  });
+
   it('leaves games without an onStep hook behaving exactly as before', () => {
     const { session, order, events, acted } = hookSession();
     const interrupted = vi.fn();
