@@ -76,8 +76,8 @@ const GATES = [
 ] as const;
 
 const sample2d = (path: readonly Point[]): Place[] => curve(path, 0.34).map(([x, , z]): Place => [x, z]);
-const TOWER_CLIMB = sample2d((table.parts.tower.path as readonly Point[]).slice(0, 6));
-const TOWER_WIRE = sample2d((table.parts.tower.path as readonly Point[]).slice(5).filter(([, y]) => y > 0.86));
+const TOWER_CLIMB = sample2d((table.parts.tower.path as readonly Point[]).slice(0, 7));
+const TOWER_WIRE = sample2d((table.parts.tower.path as readonly Point[]).slice(6).filter(([, y]) => y > 0.86));
 
 /** Made once when a round opens. */
 export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<FlatTable> {
@@ -156,7 +156,7 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
       for (let i = 0; i < 10; i++) {
         const sx = -5.6 + ((i * 29) % 37) * 0.31;
         const sz = -4.8 + (i % 3) * 0.72;
-        b.disc(sx, sz, 0.068, b.withAlpha(GOLD, 0.4 + 0.45 * Math.sin(time * 2 + i * 1.7)));
+        b.disc(sx, sz, 0.068, b.withAlpha(GOLD, 0.45 + 0.45 * Math.sin(time * 2 + i * 1.7)));
       }
       if (!view.wide) {
         for (let i = 0; i < HILLS.length; i++) b.poly(HILLS[i], i % 3 ? FLOOR_DARK : GROUND_COLOR);

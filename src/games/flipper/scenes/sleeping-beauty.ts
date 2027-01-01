@@ -552,7 +552,7 @@ const COURT_WAKE: Vec3 = [1.8, 1.12, 0.42];
 
 export function sleepingBeauty(world: World): Scenery {
   const { byId } = world;
-  const climb = curve(byId.tower.def.path!.slice(0, 6), 0.3);
+  const climb = curve(byId.tower.def.path!.slice(0, 7), 0.3);
   const urns = URN_IDS.map((id, i) => ({ id, x: URN_PLACES[i][0], z: URN_PLACES[i][1] }));
 
   // Two point lamps: central castle tower/window lamp (boosted in evening at high/medium) + waking courtyard lamp.
@@ -619,7 +619,7 @@ export function sleepingBeauty(world: World): Scenery {
       w.at(WHEEL[0], 0.08, WHEEL[1], () => w.scaled(0.9, 0.9, 0.9, () => wheelStandModel(w)), -0.72);
       // Stone turret stair climb + gleaming golden wire return rail back to the left flipper (ending at LIP = 0.88).
       towerStairRamp(w, climb);
-      wireRail(w, byId.tower.def.path!.slice(5), GOLD, [0.46, 0.72, 0.9], { x: -5, height: 0.85 });
+      wireRail(w, byId.tower.def.path!.slice(6), GOLD, [0.42, 0.7, 0.9], { x: -5, height: 0.85 });
     },
     around(w) {
       const outer: readonly [number, number, number, number, Color][] = [
