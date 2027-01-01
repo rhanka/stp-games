@@ -179,6 +179,16 @@ describe('what appears and what goes away', () => {
     run(round, 30);
     expect(round.chain).toBe(1); // swapped mouths share one canonical id
     expect(round.score).toBe(4 * POINTS.rail);
+
+    // Either side of a swapped mouth completes a goal naming its partner, and emits the goal's declared id.
+    const swappedGoal = start({ west: ramp('east'), east: ramp('west', true) }, [{ id: 'one', goals: [{ id: 'west' }] }], {}, 'classic', true);
+    swappedGoal.sim.set('west', false);
+    swappedGoal.sim.set('east', true);
+    expect([swappedGoal.wants('west'), swappedGoal.wants('east')]).toEqual([true, true]);
+    swappedGoal.sim.add({ x: 0, z: 9.3, vz: -10 });
+    const seen = run(swappedGoal, 30);
+    expect(seen).toContainEqual({ type: 'goal', id: 'west', left: 0 });
+    expect(swappedGoal.told).toBe(true);
   });
 
   it('changes the ball: its size on a spot, its weight in a step', () => {

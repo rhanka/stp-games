@@ -26,6 +26,7 @@ export function createRound(world, seed = 1) {
   const waiting = [];
   let gust = null;
 
+  const same = (goalId, part) => goalId === part.id || Boolean(part.def.swap && part.def.mouth && goalId === part.def.swap);
   const round = {
     sim, step: 0, score: 0, balls: level.balls,
     /** Goals of the step: { id, by?, count }, with what is left to do. `by`: the part that leads there. */
@@ -35,7 +36,7 @@ export function createRound(world, seed = 1) {
     told: false, over: false,
     /** For sounds and drawing, emptied at each update: `goal`, `step`, `told`, `saved`, `lost`, `served`, `over`. */
     events: [],
-    wants: (id) => open().some((g) => g.id === id || g.by === id),
+    wants: (id) => open().some((g) => g.id === id || g.by === id || (byId[id] && same(g.id, byId[id]))),
     update,
   };
 
@@ -131,11 +132,11 @@ export function createRound(world, seed = 1) {
       const group = table.groups?.find((g) => g.ids.includes(id));
       if (group && !keeps(group) && group.ids.every((q) => !sim.on[byId[q].index])) waiting.push({ ids: group.ids, wait: group.back, group });
     }
-    const goal = open().find((g) => g.id === id);
+    const goal = open().find((g) => same(g.id, part));
     if (!goal || round.told) return;
     goal.count--;
     round.score += POINTS.goal;
-    round.events.push({ type: 'goal', id, left: goal.count });
+    round.events.push({ type: 'goal', id: goal.id, left: goal.count });
     if (kind === 'door' && goal.count === 0) { // it opens only when the story asks for it
       sim.set(id, false);
       sim.set(def.opens, true);

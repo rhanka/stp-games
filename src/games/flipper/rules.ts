@@ -178,7 +178,12 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     told: false, stories: 0, over: false,
     events: [],
     wants(id) {
-      for (let i = 0; i < round.left.length; i++) if (isLit(i) && (round.left[i].id === id || round.left[i].by === id)) return true;
+      const part = byId[id];
+      const cid = part ? chainId(part) : id;
+      for (let i = 0; i < round.left.length; i++) {
+        const g = round.left[i];
+        if (isLit(i) && (g.id === id || g.by === id || (byId[g.id] && chainId(byId[g.id]) === cid))) return true;
+      }
       return false;
     },
     pays(id) {
@@ -422,8 +427,9 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     const { id, kind, def } = part;
     // A lane (or a spinner outside plain mode) counts upwards unless it says `both`.
     if ((kind === 'lane' || (!plain && kind === 'spinner')) && (id === 'inL' || id === 'inR' || (e.speed < 0 && !def.both))) return;
+    const cid = chainId(part);
     let goal: Goal | null = null;
-    for (let i = 0; i < round.left.length && !goal; i++) if (round.left[i].id === id && isLit(i)) goal = round.left[i];
+    for (let i = 0; i < round.left.length && !goal; i++) if ((round.left[i].id === id || chainId(byId[round.left[i].id]) === cid) && isLit(i)) goal = round.left[i];
     if (!plain && kind === 'target' && e.speed < 3 && !goal) return;
     if (plain) round.score += PLAIN_POINTS[kind];
     else {
@@ -454,7 +460,7 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     if (!goal) return;
     goal.count--;
     if (plain) round.score += PLAIN_POINTS.goal;
-    round.events.push({ type: 'goal', id, left: goal.count });
+    round.events.push({ type: 'goal', id: goal.id, left: goal.count });
     if (kind === 'door' && goal.count === 0) { // it opens only when the story asks for it
       sim.set(id, false);
       sim.set(def.opens!, true);

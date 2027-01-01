@@ -152,7 +152,7 @@ Games may use individual recorded instrument samples under CC BY or CC0. Keep th
 
 ## Recorded loops
 
-Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. Each of those five tables plays its own piece at every age; Les Mille et Une Nuits has no recording and plays the game’s fallback fanfare, which also covers files that fail to load.
+Scores stay the rule. The five [Flipper recordings and their instrument credits](../public/music/CREDITS.md) are the current exceptions. Each of those five tables plays its own piece at every age; Les Mille et Une Nuits and Le Livre de la jungle have no recording and play the game’s fallback fanfare, which also covers files that fail to load.
 
 The shell opens a piece when its round starts with music enabled. The page saves each successfully decoded MP3 by URL in the site’s games cache, which also works before the service worker claims the page. The worker’s games manifest preserves those URLs during cleanup without downloading them at install. The page checks the content integrity when reading a cached MP3, replaces previous revisions after a successful download and removes copies of the same piece from the former music cache. The credits are available offline as part of the regular install. Where cache storage is unavailable, playback can still use the network.
 
