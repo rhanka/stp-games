@@ -173,7 +173,7 @@ it('gives each game its own name in both languages', () => {
 });
 
 // The chooser has its own bilingual file so the opening pack needs only the round's words.
-const files = import.meta.glob<{ fr?: object; en?: object; FR?: object; EN?: object }>(['../games/*/texts.ts', '../games/*/selection/texts.ts', '../games/*/stories/*.ts', '!../games/*/stories/index.ts'], { eager: true });
+const files = import.meta.glob<{ fr?: object; en?: object; FR?: object; EN?: object }>(['../games/*/texts.ts', '../games/*/{selection,online}/texts.ts', '../games/*/stories/*.ts', '!../games/*/stories/index.ts'], { eager: true });
 
 /** The texts of a game that is a story: { fr, en } at each place, whatever the depth. */
 const stories = import.meta.glob<object>('../games/*/scenario.json', { eager: true, import: 'default' });
@@ -212,7 +212,7 @@ it('says every sentence of a voice in both languages', () => {
   }
 });
 
-const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/selection/texts.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/{selection,online}/texts.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
 
 it('writes no sentence in the code of a game: all of them are with the texts', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(150);

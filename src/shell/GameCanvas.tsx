@@ -37,6 +37,11 @@ interface GameCanvasProps {
 /** The round that each session has shown last, with the quality it had when its view was closed: the help opens in the middle of a round. */
 const lastRounds = new WeakMap<Session, { round: number; level?: GLRendererInit['level'] }>();
 
+/** Sets these sides in CSS pixels. One that is undefined goes back to the style sheet. */
+function put({ style }: HTMLElement, sides: { [side in 'left' | 'top' | 'width' | 'height']?: number }) {
+  for (const [side, value] of Object.entries(sides)) style[side as keyof typeof sides] = value === undefined ? '' : `${value}px`;
+}
+
 /**
  * Connects the canvas, the input and the frame loop to a session. The text of the `Message` describes it. The box of the game is as
  * large as the stage allows, and the buttons take the room that it leaves. A scene is drawn on the whole screen, behind the bar and the
@@ -73,7 +78,7 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
     // that decision everywhere (the stage, the shape told, the canvas) instead of deciding again without the row.
     let uprightNow = false;
     const isUpright = () => uprightNow;
-    let shape: GameShape | null = null; // as the game was last told
+    let told = ''; // the shape that the game knows
     let whole: boolean | null = null; // the canvas covers the screen
     let cut = ''; // what hides all of it but the box
     let flat = false; // a scene that waits behind a 2D view
@@ -153,8 +158,9 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
 
     /** The game and the renderer learn a new shape before the next picture. */
     const tell = (next: GameShape) => {
-      if (shape && shape.wide === next.wide && shape.upright === next.upright && shape.pixels === next.pixels && shape.width === next.width && shape.height === next.height && shape.over.left === next.over.left && shape.over.right === next.over.right) return;
-      shape = next;
+      const shape = JSON.stringify(next);
+      if (shape === told) return;
+      told = shape;
       view.width = next.width;
       view.height = next.height;
       renderer.setView(view);
@@ -189,14 +195,8 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       const { controls, message } = placed;
       container.classList.toggle('stage-under', controls?.at === 'below');
       buttons.classList.toggle('stage-column', controls !== null && controls.at !== 'below');
-      if (controls) {
-        buttons.style.left = `${controls.left}px`;
-        buttons.style.top = `${controls.top}px`;
-      }
-      said.style.top = `${message.top}px`;
-      said.style.height = `${message.height}px`;
-      said.style.left = message.left === undefined ? '' : `${message.left}px`;
-      said.style.width = message.width === undefined ? '' : `${message.width}px`;
+      if (controls) put(buttons, { left: controls.left, top: controls.top });
+      put(said, { left: message.left, top: message.top, width: message.width, height: message.height });
       const beside = paperBeside(placed);
       said.classList.toggle('stage-beside', beside !== null);
       said.style.setProperty('--g-beside', beside === null ? '' : `${beside}px`);
@@ -225,14 +225,9 @@ export function GameCanvas({ meta, session, children, controls, filled = false, 
       const { scale } = placed;
       const size = { width: view.width * scale, height: view.height * scale };
       const ratio = window.devicePixelRatio || 1;
-      for (const { style } of covers() ? [box] : [box, element]) {
-        style.width = `${size.width}px`;
-        style.height = `${size.height}px`;
-      }
-      for (const { style } of [box, element]) {
-        style.left = `${placed.left}px`;
-        style.top = `${placed.top}px`;
-      }
+      const corner = { left: placed.left, top: placed.top };
+      put(box, { ...corner, ...size });
+      put(element, covers() ? corner : { ...corner, ...size });
       if (filled) {
         const { style } = container.parentElement!;
         style.setProperty('--box-left', `${placed.left}px`);

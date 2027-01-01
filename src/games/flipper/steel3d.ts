@@ -6,7 +6,7 @@ import { ordered } from './order3d';
 export const BALL = 'c4cad4';
 /** The colour of the floor of each table, as the ball shows it at its foot: red, green and blue from 0 to 31. A new table adds its own. */
 export const FLOORS: Readonly<Record<string, readonly [number, number, number]>> = {
-  'ile-au-tresor': [28, 24, 17], 'vingt-mille-lieues': [6, 19, 20], 'tour-du-monde': [23, 9, 8], odyssee: [27, 17, 10], 'neuf-mondes': [17, 24, 27], 'mille-et-une-nuits': [8, 18, 22],
+  'ile-au-tresor': [28, 24, 17], 'vingt-mille-lieues': [6, 19, 20], 'tour-du-monde': [23, 9, 8], odyssee: [27, 17, 10], 'neuf-mondes': [17, 24, 27], 'mille-et-une-nuits': [8, 18, 22], 'livre-de-la-jungle': [17, 13, 8],
 };
 /** Steel has no grain, so that its seed is free: it says that this is a ball, and what the floor is like. */
 export const steelSeed = (table: string) => {

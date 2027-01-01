@@ -45,15 +45,20 @@ export function followRound(session: Pick<Session, 'state' | 'pause'>, worldIn: 
   };
 }
 
+/** Calls this when the page is hidden, frozen or left: it can also be frozen or left without having been told hidden before. */
+export function whenHidden(call: () => void, signal: AbortSignal) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) call();
+  }, { signal });
+  document.addEventListener('freeze', call, { signal });
+  window.addEventListener('pagehide', call, { signal });
+}
+
 /** Silence as soon as the page is hidden, frozen or left: the screen of the round pauses it. Every gesture may help the sound to start. Returns the removal. */
 export function followPage(sound: Sound): () => void {
   const listeners = new AbortController();
   const { signal } = listeners;
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) sound.hide();
-  }, { signal });
-  document.addEventListener('freeze', sound.hide, { signal });
-  window.addEventListener('pagehide', sound.hide, { signal });
+  whenHidden(sound.hide, signal);
   for (const type of ['pointerup', 'keydown']) window.addEventListener(type, sound.touch, { capture: true, signal });
   return () => listeners.abort();
 }

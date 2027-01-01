@@ -22,13 +22,13 @@ captures the scenes for the feature graphics and phone pictures.
 
 **Description longue :**
 
-Flipper des histoires est un flipper qui raconte des histoires : six tables, deux flippers, une
+Flipper des histoires est un flipper qui raconte des histoires : sept tables, deux flippers, une
 balle puis plusieurs. Visez, attendez le bon moment, suivez l'histoire jusqu'au bout.
 
 Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouvre ce jeu sur
 games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
-- Six tables et leurs histoires, en français et en anglais.
+- Sept tables et leurs histoires, en français et en anglais.
 - Se joue hors connexion une fois le premier téléchargement terminé ; chaque table ouverte une fois
   est ensuite gardée sur l’appareil.
 - Au doigt, sur téléphone ou tablette.
@@ -48,13 +48,13 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 **Long description :**
 
-Storybook Pinball is a pinball that tells stories: six tables, two flippers, one ball then
+Storybook Pinball is a pinball that tells stories: seven tables, two flippers, one ball then
 several. Aim, wait for the right moment, follow the story to its end.
 
 Free, with no ads, no in-app purchases and no account. The app opens this game on
 games.sent-tech.ca, the publisher's free games site.
 
-- Six tables and their stories, in French and in English.
+- Seven tables and their stories, in French and in English.
 - Playable offline once the first download has finished; each table opened once is then kept on the
   device.
 - By touch, on phone or tablet.

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameMeta } from '../core/contract';
 import type { Session } from '../core/session';
@@ -18,18 +19,24 @@ interface PausePanelProps {
   minutes: RoundRules['minutes'];
   /** The game speaks. */
   voice?: boolean;
+  disabled?: boolean;
+  children?: ComponentChildren;
   onHelp(): void;
 }
 
 /** A sheet at the foot of the screen, over the round that waits in the dark. */
-export function PausePanel({ meta, session, minutes, voice = false, onHelp }: PausePanelProps) {
+export function PausePanel({ meta, session, minutes, voice = false, disabled, children, onHelp }: PausePanelProps) {
   useSettle('pause');
   const blocked = session.blocked.value;
   const panel = useRef<HTMLElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const ImageSetting = imageControls.value?.ImageSetting;
   // With the panel, not after its picture: a player who already goes through the buttons with Tab would be sent back to the first one.
-  useLayoutEffect(() => (first.current ?? panel.current)?.focus(), [blocked]);
+  useLayoutEffect(() => ((!disabled && first.current) || panel.current)?.focus(), [blocked]);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (disabled && (!panel.current?.contains(active) || active?.getAttribute('disabled') != null)) panel.current?.focus();
+  }, [disabled]);
   const restart = () => {
     if (!meta.transientRound) saved.forgetRound(meta.id);
     session.restart();
@@ -42,12 +49,13 @@ export function PausePanel({ meta, session, minutes, voice = false, onHelp }: Pa
         <div class="g-panel">
           <h2 id="pause-title">{texts.pause}</h2>
           {blocked === null
-            ? <button ref={first} type="button" class="g-play" onClick={session.resume}><Icon name="play" />{texts.resume}</button>
+            ? <button ref={first} type="button" class="g-play" disabled={disabled} onClick={session.resume}><Icon name="play" />{texts.resume}</button>
             : <p class="notice" role="alert">{blocked}</p>}
+          {children}
           {minutes.limited.value && <MinutesLeft />}
           {isHeardIn(meta) && <SoundChoice hideLegend music={worldOf(meta) !== undefined} voice={voice} recordings={hasRecordedVoice(meta.id)} />}
           {session.scene && ImageSetting && <ImageSetting game={meta.id} />}
-          <button type="button" class="g-slab" onClick={restart}><Icon name="again" />{texts.restart}</button>
+          <button type="button" class="g-slab" disabled={disabled} onClick={restart}><Icon name="again" />{texts.restart}</button>
           <button type="button" class="g-slab" onClick={onHelp}><Icon name="help" />{texts.rules}</button>
           <button type="button" class="g-slab" onClick={session.stop}><Icon name="leave" />{texts.quit}</button>
           <details>

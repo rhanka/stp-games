@@ -179,6 +179,7 @@ and a round does not wait for it: the music comes in once it is there, and a rou
 visit, so it is there without a connection ([MUSIC.md](MUSIC.md)).
 
 The [voice](VOICE.md) is a file of the games that speak, as the 3D renderer is of those in 3D: the page has only its button and its paper.
+Likewise, the opt-in four-controller adapter (`src/core/gamepads.ts`) is imported only by a game that declares `GameModule.gamepads`, so it loads with that game or its chooser and adds nothing to the first page or the rest of the shell.
 
 ## Painted pictures
 

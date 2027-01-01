@@ -115,6 +115,10 @@ export type Large = keyof typeof LARGE;
 /** A round button of the bar, the capsule at its largest, and how much higher than the stage the bar is. */
 const [BUTTON, CAPSULE, BAR] = [48, { width: 272, height: 52 }, 60];
 
+/** The buttons of a view at the right edge of the stage, if there are any. */
+const inCorner = (stage: Size, column: Size | null, top: number): PlacedControls | null =>
+  column && { at: 'corner', left: stage.width - column.width, top };
+
 /**
  * For a game that both thumbs play: the box goes down to the foot of the stage, as large as it can be on the whole width of the screen, which has
  * `edge` more on each side. Nothing of the page lies under a thumb nor over the near half of the game: the button of the view is in the corner
@@ -122,19 +126,7 @@ const [BUTTON, CAPSULE, BAR] = [48, { width: 272, height: 52 }, 60];
  * On a `large` screen the box has all the height of the stage.
  */
 export function placeForHands(stage: Size, view: Size, column: Size | null = null, edge = 0, large: Large | null = null): Placed {
-  if (large) {
-    const scale = Math.min((stage.width + 2 * edge) / view.width, stage.height / view.height);
-    const left = (stage.width - view.width * scale) / 2;
-    return {
-      scale,
-      left,
-      top: stage.height - view.height * scale,
-      controls: column && { at: 'corner', left: stage.width - column.width, top: large === 'wide' ? BUTTON + GAP : 0 },
-      message: large === 'wide' ? { top: BUTTON + CAPSULE.height + 2 * GAP, height: TOAST, width: left - GAP }
-        : { top: -BAR, height: TOAST, left: BUTTON + CAPSULE.width + 2 * GAP, width: stage.width - 2 * BUTTON - CAPSULE.width - 3 * GAP },
-    };
-  }
-  const scale = Math.min((stage.width + 2 * edge) / view.width, Math.max(0, stage.height - ROOM) / view.height);
+  const scale = Math.min((stage.width + 2 * edge) / view.width, (large ? stage.height : Math.max(0, stage.height - ROOM)) / view.height);
   const left = (stage.width - view.width * scale) / 2;
   const aside = left * 0.8; // a scene is a little wider than the box
   const kept = column ? column.width + GAP : 0;
@@ -142,8 +134,10 @@ export function placeForHands(stage: Size, view: Size, column: Size | null = nul
     scale,
     left,
     top: stage.height - view.height * scale,
-    controls: column && { at: 'corner', left: stage.width - column.width, top: 0 },
-    message: { top: 0, height: TOAST, width: aside >= ASIDE ? aside : stage.width - kept },
+    controls: inCorner(stage, column, large === 'wide' ? BUTTON + GAP : 0),
+    message: large === 'wide' ? { top: BUTTON + CAPSULE.height + 2 * GAP, height: TOAST, width: left - GAP }
+      : large ? { top: -BAR, height: TOAST, left: BUTTON + CAPSULE.width + 2 * GAP, width: stage.width - 2 * BUTTON - CAPSULE.width - 3 * GAP }
+        : { top: 0, height: TOAST, width: aside >= ASIDE ? aside : stage.width - kept },
   };
 }
 
@@ -173,7 +167,7 @@ export function placeWide(stage: Size, height: number, column: Size | null = nul
     scale,
     left: 0,
     top: 0,
-    controls: column && { at: 'corner', left: stage.width - column.width, top },
+    controls: inCorner(stage, column, top),
     message: { top: said, height: TOAST, width: paper ? Math.max(paper, stage.width * SLIM) : Math.min(ASIDE_WHOLE, Math.max(ASIDE, stage.width * 0.24)) },
     shape: {
       width: stage.width / scale,
@@ -259,12 +253,12 @@ export function placeGame(stage: Size, ask: PlaceGame, row: Size | null, column:
   const wide = ask.wide !== undefined && ask.flat
     ? placeWide(stage, ask.lesson ? lessonHeight(ask.wide, stage.height) : ask.wide.height, column, !ask.lesson, ask.wide.paper)
     : null;
-  const up = !wide && !ask.flat && ask.upright !== undefined && !ask.hands && !ask.filled
-    ? uprightFor(stage, { upright: ask.upright }, row, says)
+  const up = !wide && !ask.flat && !ask.hands && !ask.filled
+    ? uprightFor(stage, ask, row, says)
     : null;
   return wide ?? up ?? (ask.filled ? placeForPanel(stage, ask.view)
     : ask.hands ? placeForHands(stage, ask.view, column, ask.edge, ask.large)
-    : row ? placeBoard(stage, ask.view, row, column, says) : placeBoard(stage, ask.view, null, null, says));
+    : placeBoard(stage, ask.view, row, column, says));
 }
 
 /** Pixels of a flat picture that covers the screen, at most: as many as for a scene. A slow tablet draws each of them, at each frame. */

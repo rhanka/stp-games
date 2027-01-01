@@ -7,3 +7,4 @@ e2e-output/
 *.log
 /android/app/generated/
 /android/store/
+/tmp/

@@ -277,10 +277,11 @@ describe.each(NAMES)('%s', (name) => {
       const [bx, by, bz] = pts[lip - 1];
       expect(Math.min(...along(all, [bx, by + 0.36, bz], [bx, by + 0.36, bz], 0.6).map((t) => apart(t, bx, by + 0.36, bz))), id).toBeLessThan(0.5);
       if (def.solid) continue; // planks to the floor
-      // From where the ride leaves it, slowly then fast.
+      // From where the ride leaves it (or from the crest of a swapped ramp), slowly then fast.
+      const fromIndex = def.mouth ? rail.s.findIndex((s) => s >= rail.crest) : 0;
       for (const speed of [6, 12]) {
         sim.balls.length = 0;
-        const ball = sim.add({ rail, v: speed, x: pts[0][0], y: pts[0][1], z: pts[0][2] });
+        const ball = sim.add({ rail, v: speed, i: fromIndex, s: rail.s[fromIndex], x: pts[fromIndex][0], y: pts[fromIndex][1], z: pts[fromIndex][2] });
         const ways: { forward: number; down: number }[] = [];
         for (let step = 0; step < 900 && ball.rail; step++) {
           const from = { ...ball };

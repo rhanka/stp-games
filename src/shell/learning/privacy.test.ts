@@ -30,7 +30,8 @@ async function settings(contact: string) {
     solo.value = alone;
     render(h(ParentsPage, { games: [] }), root);
   });
-  const linked = () => all('a').some((a) => a.getAttribute('href') === href);
+  /** Whether the page links the policy: in an app, with the mark that keeps this app in the links of the policy. */
+  const linked = (app = '') => all('a').some((a) => a.getAttribute('href') === `${href}${app && `#app-${app}`}`);
   return { show, linked };
 }
 
@@ -39,13 +40,25 @@ it('links the privacy policy in the settings of an app of one game, and nowhere 
   await show(null); // the ordinary site, contact set
   expect(linked()).toBe(false);
   await show('flipper'); // an app of one game
-  expect(linked()).toBe(true);
+  expect(linked('flipper')).toBe(true);
 });
 
 it('links nothing while the policy pages can give no contact', async () => {
   const { show, linked } = await settings('');
   await show('flipper');
+  expect(linked('flipper')).toBe(false);
   expect(linked()).toBe(false);
   await show(null);
   expect(linked()).toBe(false);
+});
+
+it('links the offline licences page on the ordinary site and with ?app=<id> in a solo app', async () => {
+  const { show } = await settings('');
+  const { language } = await import('../../core/i18n');
+  const { licencePages } = await import('../../pwa/licences');
+  const baseHref = `./${licencePages[language].file}`;
+  await show(null);
+  expect(all('a').some((a) => a.getAttribute('href') === baseHref)).toBe(true);
+  await show('flipper');
+  expect(all('a').some((a) => a.getAttribute('href') === `${baseHref}?app=flipper`)).toBe(true);
 });

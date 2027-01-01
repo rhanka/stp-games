@@ -55,6 +55,7 @@ export const UNDER = {
   'vingt-mille-lieues': { lagoon: '2a9296', slope: '14697f', deep: '0a2a50' },
   'ile-au-tresor': { land: 'e6c98f', wash: '86b0a3', sea: '74aaa4' },
   'mille-et-une-nuits': { indigo: '123a5c', turquoise: '1f7f86', lapis: '1b5073', gold: 'e0b04a', pearl: 'e9dcc3', walnut: '3a2430', straw: 'c79c56' },
+  'livre-de-la-jungle': { earth: '8a6a44', dark: '6d5031', moss: '3c5b2b', leaf: '4a6a34', river: '48847c', stone: '8f8f7a', bamboo: 'a08a4a', teak: '5a3a22' },
 } as const;
 
 /** The screens: a phone, a tall one that leaves the table clear, a wide one. */

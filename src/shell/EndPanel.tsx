@@ -26,6 +26,7 @@ interface EndPanelProps {
   actions?: ComponentChildren;
   /** The level of the round, if it is easy, medium or hard, or a rung. */
   rank: Rank | null;
+  disabled?: boolean;
   /** Starts a round at the level under this one. */
   onEasier(): void;
 }
@@ -34,7 +35,7 @@ interface EndPanelProps {
  * Lies over the last picture of the round, which stays in sight between the result and the buttons. What the round brought comes before the
  * invitation to rate.
  */
-export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, onEasier }: EndPanelProps) {
+export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, actions, disabled, onEasier }: EndPanelProps) {
   useSettle('end');
   // The panel takes the focus, not its first button: a key still pressed must not start a new round. At once, as in the pause.
   const panel = useRef<HTMLElement>(null);
@@ -75,7 +76,7 @@ export function EndPanel({ meta, outcome, session, minutes, rank, earnedStars, a
           {/* In an app of one game, home would be the catalogue: there is none. */}
           {!solo.peek() && <a class="g-round g-main" href={catalogueHref}><Icon name="home" /><span class="visually-hidden">{texts.home}</span></a>}
           <button type="button" class="g-round g-main" onClick={session.stop}><Icon name="options" /><span class="visually-hidden">{texts.settings}</span></button>
-          <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} onClick={lower ? onEasier : session.restart}>
+          <button type="button" class={lower ? 'g-play end-easier' : 'g-play'} disabled={disabled} onClick={lower ? onEasier : session.restart}>
             <Icon name="again" /><span>{lower ? (rank?.rungs ? texts.replayRung : texts.replayEasier)(lower.label) : texts.replay}</span>
           </button>
         </div>

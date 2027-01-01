@@ -32,6 +32,23 @@ defaults:
     shell: bash
 
 jobs:
+  service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          cache: npm
+      - run: npm ci
+      - run: npm exec -- tsc --noEmit -p services/games
+      - run: npm exec -- vitest run --config services/games/vitest.config.ts --configLoader runner --fsModuleCachePath tmp/vc --no-cache
+
   proof:
     # After a merge, looks for the green run of the pull request on this very tree (e2e/proof.ts), which must have checked what the merge changes. With it,
     # the jobs below are skipped and the last one says so; without it, or on any doubt, everything is played. Skipped for the other events.
@@ -306,7 +323,7 @@ jobs:
 
   # The status that the protection of main requires, under this exact name. The jobs above change with the games; this one does not.
   browser:
-    needs: [proof, units, plan, play, contact-sheet]
+    needs: [proof, units, plan, play, contact-sheet, service]
     # Always: a job that is skipped counts as a success for the protection of a branch.
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -317,7 +334,8 @@ jobs:
       - run: |
           jq --exit-status --raw-output '
             ([.units, .plan, .play, ."contact-sheet"] | map(.result)) as $here | (.proof.outputs.run // "") as $run |
-            if $run == "" then $here == ["success", "success", "success", "success"]
+            if .service.result != "success" then false
+            elif $run == "" then $here == ["success", "success", "success", "success"]
             elif .proof.result == "success" and $here == ["skipped", "skipped", "skipped", "skipped"] then "Already played, green, on the same tree: \($run)"
             else false end' <<< "$NEEDS" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
