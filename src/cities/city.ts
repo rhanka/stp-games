@@ -4,7 +4,7 @@
  */
 import { type Mesh, type Model, type Renderer3D, soup } from './engine';
 import { added, facade, type Front, plain, roof } from './house';
-import { chance, dim, Mason, pick, type V } from './mason';
+import { chance, dim, Mason, mix, pick, type V } from './mason';
 import { type Path, wrap } from './path';
 import { type Place, piecesOf } from './place';
 import { crowd, type Detail, type Glow, ground, lamps, type Site } from './street';
@@ -362,7 +362,9 @@ export class City {
         const back: V = [-sin, 0, cos];
         m.base = at(0, 0);
         m.use('matte');
-        m.face(dim(pick(theme.walls, chance(i, 4)), theme.night ? 0.5 : 0.85), back, at(-0.5, -4), at(0.5, -4), at(0.5, high), at(-0.5, high));
+        const tone = dim(pick(theme.walls, chance(i, 4)), theme.night ? 0.5 : 0.85);
+        // With a fog of its own, a theme lets them melt into it.
+        m.face(theme.fog ? mix(tone, [theme.fog.color[0], theme.fog.color[1], theme.fog.color[2]], 0.7) : tone, back, at(-0.5, -4), at(0.5, -4), at(0.5, high), at(-0.5, high));
         if (theme.night) for (let k = 0; k < 5; k++) {
           const [u, y] = [chance(i, k, 5) * 0.8 - 0.45, high - 6 - chance(i, k, 6) * 40];
           m.use('enamel', 1);
