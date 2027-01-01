@@ -750,7 +750,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.scale(...VALVE);
       stand(r, show.shell, 0, 0.1, 0, 0, -wide);
       if (glow > 0) { // nothing of it is seen in a shut shell, as in the flat view
-        r.translate(0, 0.14, 0.56);
+        r.translate(-0.117, 0.04, 0.515);
         r.glow(0.15 + 0.4 * glow);
         r.material('ceramic', 1);
         r.scale(0.26);

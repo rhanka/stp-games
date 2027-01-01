@@ -6,14 +6,14 @@ import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, type Model, type Scene } fro
 import type { Point2 } from '../../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { BALLS, LIP, Pen, sideAt, VEILS, WIRE_GAUGE } from '../kit';
-import { BALL, compile, curve, type Rail, type World } from '../physics';
+import { BALL, compile, curve, distance, GATE, type Rail, type World } from '../physics';
 import { createRound } from '../rules';
 import { caveHill, jarBody, jarLid, terraceRamp } from '../scenes/arabian-nights';
 import { JARS } from '../scenes/arabian-nights.journey';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
 import type { Point } from '../tables/types';
 import type { View3D } from '../view3d';
-import { carry, play } from './carry';
+import { carry, play, unlock } from './carry';
 import { type State, statesOf } from './check';
 import { PARTS, solidView } from './parts';
 import { apart, apartWay, DRAWN, drawn, onFloor, openScene, steelAt, type Triangle } from './space';
@@ -364,6 +364,7 @@ function open(name: TableName, level: Level, state: State, glass: Set<string>) {
     wait(frames: number) { for (let i = 0; i < frames; i++) view.update(1 / 60); },
     still: () => look(({ fixed }) => fixed === true),
     moving: (keep: (batch: Batch) => boolean = () => true, shown = false) => look((batch) => !batch.fixed && keep(batch), shown),
+    modelOf: (triangle: Triangle) => nameOf(labels.get(triangle)![0]),
     label(triangle: Triangle) {
       const [batch, vertex] = labels.get(triangle)!;
       const paint = batch.model && new Uint8Array(batch.model.vertices.buffer, vertex * MODEL_FLOATS * 4 + 20, 3);
@@ -455,6 +456,17 @@ function highest(things: readonly Triangle[], x: number, z: number, under: numbe
     if (y > top && y < under) [top, what] = [y, t];
   }
   return { top, what };
+}
+
+/** The part of a triangle that is over a height, in triangles. */
+function above(t: Triangle, y: number): Triangle[] {
+  const corners = [0, 3, 6].map((i) => t.slice(i, i + 3));
+  const kept = corners.flatMap((a, i) => {
+    const b = corners[(i + 1) % 3];
+    const k = (y - a[1]) / (b[1] - a[1]);
+    return [...(a[1] >= y ? [a] : []), ...((a[1] - y) * (b[1] - y) < 0 ? [a.map((n, axis) => n + k * (b[axis] - n))] : [])];
+  });
+  return kept.slice(2).map((_, i) => [...kept[0], ...kept[i + 1], ...kept[i + 2]]);
 }
 
 describe.each(shipped)('%s', (name) => {
@@ -584,6 +596,80 @@ describe.each(shipped)('%s', (name) => {
     }
     expect([...wrong.values()]).toEqual([]);
     if (states.length && compile(TABLES[name]).rails.some(({ ride }) => ride)) expect(seen).toBeGreaterThan(200);
+  });
+
+  const drops = compile(TABLES[name]).parts.filter(({ kind }) => kind === 'drop');
+  if (drops.length) it.each(DRAWN)('leaves nothing in the way of a ball where a target has fallen: %s', (level) => {
+    const stage = open(name, level, states[0], glass[level]);
+    const { label, sim, world } = stage;
+    const wrong: string[] = [];
+    const all = (on: boolean) => {
+      for (const { id } of drops) sim.set(id, on);
+      stage.wait(90);
+    };
+    all(true);
+    // What stands on the plate belongs to the target.
+    const plates = drops.map(({ id, def: { p } }) => {
+      const [a, b] = p!;
+      const places = Array.from({ length: 4 }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 0.5)) / 4, a[1] + ((b[1] - a[1]) * (i + 0.5)) / 4] as const);
+      const names = new Set<string>();
+      for (const t of stage.moving()) for (const [x, z] of places) if (apart(t, x, 0.35, z) < 0.15) names.add(stage.modelOf(t));
+      return { id, a, b, places, names };
+    });
+    all(false);
+    const moving = stage.moving();
+    for (const { id, a, b, places, names } of plates) {
+      expect(names.size, `${id} has a body`).toBeGreaterThan(0);
+      const near = onFloor(moving.filter((t) => names.has(stage.modelOf(t))), -5, 15, BALL + 0.1);
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      let most = { into: 0.06, text: '' };
+      for (const [x, z] of places) for (let far = -1.2; far <= 1.2; far += 0.1) {
+        const place = [x - (far * (b[1] - a[1])) / long, BALL, z + (far * (b[0] - a[0])) / long] as const;
+        if (world.solids.some((s) => s.floor === 0 && s.k !== GATE && (!s.part || sim.on[s.part.index]) && distance(s, place[0], place[2]) < BALL)) continue;
+        const { into, what } = deepest(near(place[0], place[2]), place, place, BALL, FOOT);
+        if (what && into > most.into) most = { into, text: `${id}: ${label(what)} comes ${into.toFixed(3)} into a ball at ${say(place)}` };
+      }
+      if (most.text) wrong.push(most.text);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it.each(DRAWN)('shows each hole, and nothing that comes out of the ball once it lies there: %s', (level) => {
+    const wrong: string[] = [];
+    const stage = open(name, level, states.at(-1)!, glass[level]);
+    const { label, round, scene, sim, world } = stage;
+    const nearby = modelNear();
+    for (const { x, z, r, part: { id } } of world.holes) {
+      unlock(round, id);
+      round.left = [{ id, count: 0 }];
+      stage.wait(90);
+      // One paint from its middle to beyond its edge shows no hole, unless it is the dark of a cave.
+      const floor = onFloor([...stage.still(), ...stage.moving()], -1, 0.1, 0.1);
+      const paints = new Set([0.5 * r, 0.8 * r, r + 0.15].flatMap((far) => Array.from({ length: 12 }, (_, i) => {
+        const [px, pz] = [x + far * Math.cos(i * Math.PI / 6), z + far * Math.sin(i * Math.PI / 6)];
+        const { what } = highest(floor(px, pz), px, pz, 0.1);
+        return what ? label(what).split('#')[1] : '';
+      })));
+      const [only] = paints;
+      if (paints.size === 1 && !/^([0-3].){3}$/.test(only)) wrong.push(`${id} looks like the ground around it, #${only}`);
+      sim.balls.length = 0;
+      const ball = sim.add({ x, z: z + 0.2, vz: -3 });
+      for (let n = 0; n < 30; n++) play(stage);
+      expect(ball.hole?.part.id).toBe(id);
+      const [place] = steelAt(scene);
+      const things = new Map<string, { into: number; out: boolean }>();
+      for (const t of [...stage.moving((batch) => nearby(batch, place, ball.r), true), ...stage.still()]) for (const piece of above(t, FOOT)) {
+        const into = ball.r - apart(piece, ...place);
+        if (into <= 0) continue;
+        const thing = things.get(label(t)) ?? { into: 0, out: false };
+        things.set(label(t), thing);
+        thing.into = Math.max(thing.into, into);
+        thing.out ||= [0, 3, 6].some((i) => separation([piece[i], piece[i + 1], piece[i + 2]], place) > ball.r);
+      }
+      // What is wholly inside is not seen.
+      for (const [what, { into, out }] of things) if (out && into > 0.06) wrong.push(`${id}: ${what} comes out of the ball, from ${into.toFixed(3)} under its surface`);
+    }
+    expect(wrong).toEqual([]);
   });
 
   if (Object.keys(returns).length) it.each(DRAWN)('keeps the wires, their arms and their feet clear: %s', (level) => {

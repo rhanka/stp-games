@@ -9,10 +9,10 @@ import { COUNCIL, LAIRS, TIGER, TORCH_PLACES } from './jungle-book.journey';
 
 export const [
   EARTH, EARTH_DARK, MOSS, LEAF, LEAF_BRIGHT, RIVER, FOAM, STONE, BAMBOO, TEAK, CLAY, EMBER, AMBER,
-  LOTUS, KAA_GOLD, KAA_OLIVE, TIGER_FUR, STRIPE, CREAM, NIGHT, MONKEY_FUR, BEAR_FUR,
+  LOTUS, KAA_GOLD, KAA_OLIVE, TIGER_FUR, STRIPE, CREAM, NIGHT, MONKEY_FUR, BEAR_FUR, WELL_RIM,
 ] = [
   '8a6a44', '6d5031', '3c5b2b', '4a6a34', '749c42', '48847c', 'a8cec2', '8f8f7a', 'a08a4a', '5a3a22', '8a4a34', 'ff7a1e', 'ffc64a',
-  'f09ab8', 'b08a34', '4a5a2a', 'e08a34', '2a1f1a', 'f2e6cf', '182016', '9c6540', '6a4a34',
+  'f09ab8', 'b08a34', '4a5a2a', 'e08a34', '2a1f1a', 'f2e6cf', '182016', '9c6540', '6a4a34', 'c2bda4',
 ].map(hex);
 
 /** One convex pointed leaf at (x, z), turned by `angle`. */
@@ -52,6 +52,7 @@ export function earth(p: Painter) {
 
   // 1. Beaten jungle earth base.
   p.fill([...arcOf([0, 5], 5, 180, 0, fine ? 40 : 20), [5, 21.4], [-5, 21.4]], EARTH, [0, 8]);
+  p.rise(4); // the long triangles of the ground would mix with what is painted just above them
 
   // 2. Damp earth hollows & trail shading (EARTH_DARK).
   for (const [x, z, r] of [[-1.6, 12.2, 1.35], [1.2, 12.6, 1.25], [-0.4, 15.6, 1.05], [-0.2, 4.2, 1.45]] as const) {
@@ -119,7 +120,10 @@ export function earth(p: Painter) {
   pawprint(p, TIGER[0] - 0.32, TIGER[1] + 0.56, 0.42, 1.35, TEAK);
   pawprint(p, TIGER[0] + 0.44, TIGER[1] + 0.66, 0.42, 1.55, TEAK);
 
-  // 10. Dark torch hollows & center medallion base (NIGHT).
+  // 10. The mouth of the monkeys' well in its rim of stone, dark torch hollows & center medallion base (NIGHT).
+  p.circle(...LAIRS, 0.6, WELL_RIM, 18);
+  p.rise(4);
+  p.circle(...LAIRS, 0.5, NIGHT, 18);
   for (const [tx, tz] of TORCH_PLACES) p.circle(tx, tz, 0.54, NIGHT, 14);
   p.circle(-0.4, 15.6, 0.72, MOSS, 16);
 

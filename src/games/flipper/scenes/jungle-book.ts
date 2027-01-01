@@ -519,12 +519,12 @@ export function jungleBook(world: World): Scenery {
         r.halo(bx, by + 0.45 + bob, bz, boost ? 2.2 : 1.45, AMBER_HALO);
       }
 
-      // 3. Council Rock wolves: bow and lie down when struck, eyes staying lit; lift heads when told.
+      // 3. Council Rock wolves: bow and lie flat when struck, half in the ground, eyes staying lit, so low that a ball rolls over them; lift heads when told.
       const cheer = wolfCheer(view);
       for (const { id, i, x, z, turn } of wolves) {
         const up = view.up(id);
-        const bow = -1.32 * (1 - up) + 0.32 * cheer;
-        stand(r, wolfModels[i], x, 0.02, z, turn, bow, 0, 1, 0.25 * left(view.age(id), 0.3));
+        const bow = -1.57 * (1 - up) + 0.32 * cheer;
+        stand(r, wolfModels[i], x, 0.02 - 0.05 * (1 - up), z, turn, bow, 0, 1, 0.25 * left(view.age(id), 0.3));
       }
 
       // 4. Four wild monkeys on their columns: both hands of each one reach the ball, give with its weight and throw it on.
