@@ -97,7 +97,7 @@ export const decorate = (shut: string): Decorate => (o, way, from, to, fine, few
     }
   });
   if (id === 'top') {
-    if (at(25)) { banner(o, way, 25, 9.5, 6.4, 0xff3f7f, 0xffb52e); for (let i = 0; i < (few ? 4 : 10); i++) fan(o, spot(way, 14 + i * 1.3, (i % 2 ? 1 : -1) * 99, .1, .8 + (i % 3) * .6), i, i * 7); }
+    if (at(25)) { banner(o, way, 25, 9.5, 9.6, 0xff3f7f, 0xffb52e); for (let i = 0; i < (few ? 4 : 10); i++) fan(o, spot(way, 14 + i * 1.3, (i % 2 ? 1 : -1) * 99, .1, .8 + (i % 3) * .6), i, i * 7); }
     each(Math.max(from, 20), Math.min(to, 340), 10, (s, i) => { for (const e of [-1, 1]) pole(o, spot(way, s, e * 99, 0, .2), 1.9, 0xf2efff, i % 2 ? 0xff3f7f : 0xffb52e, e); });
     for (const s of [118, 190, 262]) if (at(s)) hoop(o, spot(way, s, 0), 15, 11, 1.05, s, fine);
     if (at(MARKS.leap - 3)) {
@@ -123,8 +123,8 @@ export const decorate = (shut: string): Decorate => (o, way, from, to, fine, few
     if (at(600)) for (const [e, c] of [[-1, 0x19c6c9], [1, 0xff3f7f]] as const) for (let i = 0; i < 4; i++) pole(o, spot(way, 596 + i * 3.6, e * (11 - i * 2.3)), 2.6, 0xf2efff, c, e);
   }
   if (id === 'tube') {
-    each(Math.max(from, MARKS.fork + 40), Math.min(to, MARKS.meet - 36), 9, (s, i) => {
-      // Rings of light in the ice.
+    each(Math.max(from, MARKS.fork + 40), Math.min(to, MARKS.meet - 36), 16, (s, i) => {
+      // Rings of light in the ice, far enough from one another not to flicker.
       const [x, y, z, h] = spot(way, s, 0), r = 4.72;
       o.put(x, y + 4.7, z, 0, -h, 0).tube(Array.from({ length: 17 }, (_, k): Vec => [cos(k / 16 * TAU) * r, sin(k / 16 * TAU) * r, 0]), .05, i % 2 ? 0xff6ec4 : 0x5ff2ff, 4, 1, 2.1);
     });

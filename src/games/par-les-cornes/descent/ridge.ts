@@ -197,11 +197,10 @@ export function createRidge(track: Track, decorate: Decorate) {
     draw(r: Renderer3D, s: number, way: number, low: boolean) {
       const { show, soon } = wanted(s, way, low), all = [...show, ...soon], keys = new Set(all.map(({ key }) => key));
       for (const [key, slot] of slots) if (!keys.has(key)) { slots.delete(key); free.push(slot); }
-      // What is missing in the picture comes at once; the rest waits for its turn.
-      for (const job of show) if (!slots.has(job.key)) make(job);
+      // One at most in a frame, the nearest first: what is missing in the picture is not drawn before its turn.
       const late = all.find(({ key }) => !slots.has(key)) ?? show.find(({ key, net, few }) => slots.get(key)!.net !== net || slots.get(key)!.few !== few);
       if (late) make(late);
-      for (const { key } of show) { const { name, model } = slots.get(key)!; r.still(name, () => model, () => {}, model); }
+      for (const { key } of show) { const slot = slots.get(key); if (slot) { const { name, model } = slot; r.still(name, () => model, () => {}, model); } }
     },
   };
 }

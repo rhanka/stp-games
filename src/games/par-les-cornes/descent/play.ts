@@ -21,27 +21,35 @@ const unit = (v: V): V => { const d = hypot(...v) || 1; return [v[0] / d, v[1] /
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const color = (hex: number, a: number): [number, number, number, number] => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, a];
 
-const MARKS = 46, BAND = MARKS * 2 + 4;
-/** One sheet, one call: the tracks of all the riders in the snow (page 3 of the shader) and the soft disc under each of them (page 4). */
+const MARKS = 46, BAND = MARKS * 2;
+/** One sheet, one call: the tracks of all the riders in the snow (page 3 of the shader). It is long, and sent only when a track has grown. */
 function sheetFor(riders: number): Model & { revision: number } {
-  const vertices = new Float32Array(riders * BAND * MODEL_FLOATS), shorts = new Uint16Array(vertices.buffer), indices: number[] = [];
+  const vertices = new Float32Array(riders * BAND * MODEL_FLOATS), indices: number[] = [];
   for (let r = 0; r < riders; r++) {
-    const first = r * BAND, last = first + MARKS * 2;
+    const first = r * BAND, last = first + BAND;
     for (let i = first; i + 3 < last; i += 2) indices.push(i, i + 1, i + 3, i, i + 3, i + 2);
-    indices.push(last, last + 2, last + 1, last + 1, last + 2, last + 3);
-    for (let i = 0; i < 4; i++) { const at = (last + i) * MODEL_FLOATS * 2; shorts[at + 16] = half(i % 2 ? 1 : -1); shorts[at + 17] = half(i < 2 ? 1 : -1); shorts[at + 19] = half(4); }
+  }
+  return { vertices, indices: Uint32Array.from(indices), revision: 0 };
+}
+/** The soft disc under each rider (page 4): a few points, sent in each frame. */
+function discsFor(riders: number): Model & { revision: number } {
+  const vertices = new Float32Array(riders * 4 * MODEL_FLOATS), shorts = new Uint16Array(vertices.buffer), indices: number[] = [];
+  for (let r = 0; r < riders; r++) {
+    const first = r * 4;
+    indices.push(first, first + 2, first + 1, first + 1, first + 2, first + 3);
+    for (let i = 0; i < 4; i++) { const at = (first + i) * MODEL_FLOATS * 2; shorts[at + 16] = half(i % 2 ? 1 : -1); shorts[at + 17] = half(i < 2 ? 1 : -1); shorts[at + 19] = half(4); }
   }
   return { vertices, indices: Uint32Array.from(indices), revision: 0 };
 }
 
 /** `rigs`: for the eye, near by and far away. */
-interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; sign: number; swing: number; swingV: number; lastY: number }
+interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
 interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2; tint: number; seed: number }
 
 export function createPlay(race: Race, seat: number) {
-  const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length);
+  const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
   let waiting = race.riders.length, slow = false;
-  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], sign: 0, swing: 0, swingV: 0, lastY: 0 }));
+  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
   /** One rider in a frame puts their clothes on: the person first. */
   function dressOne(rigs: Rigs | undefined) {
     if (!waiting || !rigs) return;
@@ -85,7 +93,7 @@ export function createPlay(race: Race, seat: number) {
       }
       race.riders.forEach((r, i) => {
         const fig = figures[i], ground = r.air ? null : floor(r), tick = Math.round(race.time * 60);
-        if (ground && tick % 2 === 0 && r.fall <= 0) fig.trail.push([...ground.p, ...ground.b, r.edge, ground.n[0], ground.n[1], ground.n[2]]); else if (r.air && fig.trail.length && fig.trail.at(-1)!.length) fig.trail.push([]);
+        if (ground && tick % 2 === 0 && r.fall <= 0) { fig.trail.push([...ground.p, ...ground.b, r.edge, ground.n[0], ground.n[1], ground.n[2]]); fig.grown = true; } else if (r.air && fig.trail.length && fig.trail.at(-1)!.length) { fig.trail.push([]); fig.grown = true; }
         while (fig.trail.length > MARKS) fig.trail.shift();
         if (calm || Math.hypot(r.x - race.riders[seat].x, r.z - race.riders[seat].z) > 60) return;
         const v = speedOf(r), own = CREW[r.id].glow;
@@ -123,13 +131,13 @@ export function createPlay(race: Race, seat: number) {
       const f = unit([F.tx + (go[0] - F.tx) * follow, (F.ty + (go[1] - F.ty) * (me.air ? .42 : follow)) * .88, F.tz + (go[2] - F.tz) * follow]);
       for (let i = 0; i < 3; i++) cam.f[i] = near(cam.f[i], f[i], calm ? 4 : 6.5, dt);
       cam.f = unit(cam.f);
-      const at = me.s - way.from, steep = max(read(way.left.angle, at), read(way.right.angle, at)), tilt = calm ? 0 : steep > 2.6 ? .55 : steep > 1.05 ? .34 : .2;
+      const at = me.s - way.from, steep = max(read(way.left.angle, at), read(way.right.angle, at)), tilt = calm ? 0 : steep > 1.05 ? .3 : .2;
       const roll = me.roll * tilt, [cr, sr] = [cos(roll), sin(roll)], up: V = [-sr * F.bx + cr * (.35 * F.nx), cr * (.65 + .35 * F.ny), -sr * F.bz + cr * (.35 * F.nz)];
       for (let i = 0; i < 3; i++) cam.up[i] = near(cam.up[i], up[i], 4.5, dt);
       cam.up = unit(cam.up);
       const tube = steep > 2.6;
       cam.back = near(cam.back, calm ? 5.4 : race.time < 1.2 ? 6.6 : (tube ? 4.3 : 4.9) + zoom * .9 + (me.boost > 0 ? .8 : 0) + (big ? 2.4 * sin(PI * min(1, share * 1.2)) : me.air ? .7 : 0), 3.2, dt);
-      cam.high = near(cam.high, tube ? 1.5 : big ? 1.15 + 2.5 * ease((share - .3) / .5) : 2.15 - .35 * zoom, big ? 2.6 : 3.2, dt);
+      cam.high = near(cam.high, tube ? 1.5 : big && !calm ? 1.15 + 2.5 * ease((share - .3) / .5) : 2.15 - .35 * (calm ? 0 : zoom), big ? 2.6 : 3.2, dt);
       cam.side = near(cam.side, calm || !me.air ? 0 : big ? 2.1 * sin(PI * share) * (me.spin + me.flip < 0 ? -1 : 1) : 0, 2.2, dt);
       cam.fov = near(cam.fov, calm ? 66 : 62 + zoom * 15 + (me.boost > 0 ? 7 : 0), 3.4, dt);
       cam.shake = near(cam.shake, 0, 5, dt);
@@ -148,7 +156,7 @@ export function createPlay(race: Race, seat: number) {
         underAt(ew, es, X, Y, U); crossAt(ew, es, U.a, C); const h = liftAt(ew, es, U.a, L).h, low = .75 + h - U.d;
         if (low > 0) for (let i = 0; i < 3; i++) eye[i] += low * ([G.bx, G.by, G.bz][i] * -C.s + [G.nx, G.ny, G.nz][i] * C.c);
       }
-      const aim: V = [0, 1, 2].map((i) => cam.at![i] + cam.f[i] * (tube ? 7 : 8.5) + cam.up[i] * (big ? .6 - 1.1 * share : .75)) as V;
+      const aim: V = [0, 1, 2].map((i) => cam.at![i] + cam.f[i] * (tube ? 7 : 8.5) + cam.up[i] * (big && !calm ? .6 - 1.1 * share : .75)) as V;
       cam.eye = eye;
       area.width = width; area.height = height;
       perspective(projection, cam.fov * PI / 180 * (aspect > 1 ? .8 : 1), aspect, .14, 2400);
@@ -164,14 +172,15 @@ export function createPlay(race: Race, seat: number) {
         const gone = hypot(r.x - eye[0], r.y - eye[1], r.z - eye[2]);
         if (i !== seat && gone > 190) { disc(i, r, null); return; }
         const ground = floor(r);
-        marks(i, eye);
+        if (figures[i].grown) { figures[i].grown = false; marks(i, eye); sheet.revision++; }
         disc(i, r, ground);
         if ((r.x - eye[0]) * fo[0] + (r.y - eye[1]) * fo[1] + (r.z - eye[2]) * fo[2] < -2) return;
         // Nobody stands between the eye and the rider one follows.
         if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, figures[i], i, dt, crafts[i], i === seat ? Number(low) : Number(low || gone > 15));
       });
-      sheet.revision++;
+      discs.revision++;
       r3.still('marks', () => sheet, () => {}, sheet, true);
+      r3.still('discs', () => discs, () => {}, discs, true);
 
       for (const q of flakes) {
         const t = q.age / q.life, d = (q.x - eye[0]) * fo[0] + (q.y - eye[1]) * fo[1] + (q.z - eye[2]) * fo[2];
@@ -192,10 +201,10 @@ export function createPlay(race: Race, seat: number) {
 
   /** The soft disc under a rider, on the snow whatever its slope; nothing over a void. */
   function disc(i: number, r: Rider, ground: ReturnType<typeof floor> | null) {
-    const from = (i * BAND + MARKS * 2) * MODEL_FLOATS, k = 1 / (1 + r.over * .12), w = ground && !ground.void ? (.75 + .5 * r.over * .06) * k + .25 : 0, long = w && 1.15 * k + .2;
+    const from = i * 4 * MODEL_FLOATS, k = 1 / (1 + r.over * .12), w = ground && !ground.void ? (.75 + .5 * r.over * .06) * k + .25 : 0, long = w && 1.15 * k + .2;
     for (let c = 0; c < 4; c++) for (let j = 0; j < 3; j++) {
       // On a round wall its middle stands a little higher, so that its sides stay out of the snow.
-      sheet.vertices[from + c * MODEL_FLOATS + j] = ground ? ground.p[j] + ground.n[j] * (.03 + .5 * ground.k * w * w) + ground.b[j] * w * (c % 2 ? 1 : -1) + ground.t[j] * long * (c < 2 ? 1 : -1) : 0;
+      discs.vertices[from + c * MODEL_FLOATS + j] = ground ? ground.p[j] + ground.n[j] * (.03 + .5 * ground.k * w * w) + ground.b[j] * w * (c % 2 ? 1 : -1) + ground.t[j] * long * (c < 2 ? 1 : -1) : 0;
     }
   }
 
