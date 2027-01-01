@@ -10,7 +10,7 @@
  * Ends with the list of what is outside LIMITS, and exit code 1 when there is something.
  */
 import { readdirSync } from 'node:fs';
-import { compile, createSim, distance, LANE, LEVELS, PIVOT } from './physics.mjs';
+import { AXIS, compile, createSim, distance, LANE, LEVELS, PIVOT } from './physics.mjs';
 import { createRound, middle } from './rules.mjs';
 import { createRobot, PLAYERS, reach } from './robot.mjs';
 
@@ -141,19 +141,42 @@ export function launch(world) {
   return kept;
 }
 
+/**
+ * Counts the balls lost by the sides, called after each update: those that did not come down between the pins of the two flippers. Where a ball
+ * crosses the line of the drain says nothing: the tip of a rising flipper can throw a ball that is already between them into a corner below.
+ */
+export function sideWatch(sim) {
+  const seen = new Map();
+  return () => {
+    let lost = 0;
+    for (const b of sim.balls) {
+      const last = seen.get(b) ?? { z: b.z, between: false };
+      if (last.z < PIVOT.z && b.z >= PIVOT.z) last.between = Math.abs(b.x - AXIS) < PIVOT.x;
+      last.z = b.z;
+      seen.set(b, last);
+    }
+    for (const [b, last] of seen) if (!b.live) {
+      if (!last.between) lost++;
+      seen.delete(b);
+    }
+    return lost;
+  };
+}
+
 export function play(world, who, count, first = 1000) {
   const out = { told: 0, steps: world.table.story.map(() => 0), seconds: [], score: 0, lost: 0, saved: 0, sides: 0, stuck: {} };
   for (let k = 0; k < count; k++) {
     const round = createRound(world, first + k);
     const act = createRobot(round.sim, PLAYERS[who], { seed: k, wants: round.wants });
+    const sides = sideWatch(round.sim);
     let t = 0;
     for (; t < 60 * 600 && !round.over && !round.told; t++) {
       act();
       round.update();
+      out.sides += sides();
       for (const e of round.events) if (e.type in out) out[e.type] += e.type === 'told' ? 0 : 1;
       for (const e of round.sim.events) {
         if (e.type === 'stuck') out.stuck[`${e.x.toFixed(1)},${e.z.toFixed(1)}`] = round.step + 1;
-        if (e.type === 'lost' && Math.abs(e.x + 0.4) > 3.6) out.sides++;
       }
     }
     out.seconds.push(t / 60);
