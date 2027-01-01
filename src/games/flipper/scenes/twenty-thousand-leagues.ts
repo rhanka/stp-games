@@ -8,138 +8,63 @@ import type { Mood } from '../../../gl3d/moods';
 import { soup } from '../../../gl3d/surfaces';
 import type { Mesh } from '../../../gl3d/shapes';
 import type { Vec3 } from '../../../gl3d/types';
-import { model, plainWalls } from '../cabinet';
-import { across, arcOf, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, LIP, moodsOf, Painter, type Pen, RAD, rocks, sideAt, skyOf, times, TURN } from '../kit';
+import { model, models, plainWalls } from '../cabinet';
+import { across, between, BEADS, blend, cutOf, dice, dim, field, hex, lerp, LIP, moodsOf, Painter, type Pen, RAD, rocks, sideAt, skyOf, stand, times, TURN } from '../kit';
 import { arch, left, since, smooth, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
-import { aboard, depth, needle } from './twenty-thousand-leagues.dive';
+import {
+  aboard, BAND_C, BRASS, chart, CORALS, DEEP_SEA, depth, EYE_GLOW, FLIP_C, GAUGE,
+  hullHalf, IRON, JELLIES, MARBLE, NACRE, needle, RED_NEEDLE, SKIN, SLING_C, spiral, TRAIL_C, WHIRL,
+} from './twenty-thousand-leagues.dive';
 import type { Scenery, TableView } from './types';
 
-const { cos, sin } = Math;
+const { cos, sin, hypot, PI } = Math;
+const HALF = PI / 2;
+const dot = (w: Pen, x: number, y: number, z: number, r: number, s = 8) => w.lump(x, y, z, r, 1, s, 0);
 
 // ---------------------------------------------------------------------------------------------------------------- light
 
 const SURFACE: Vec3 = [-0.34, 0.86, -0.3];
+const seaMood = (
+  key: Vec3, soft: number, sky: Vec3, bounce: Vec3, rim: Vec3, win: Vec3, occ: number,
+  middle: Vec3, density: number, exposure: number, saturation: number, vignette: number,
+  top: Vec3, bottom: Vec3, horizon: number, gy: number, gr: number, gc: Vec3,
+): Mood => ({
+  key: { direction: SURFACE, color: key, soft }, shadow: 0.9, sky, bounce,
+  rim: { direction: [0.1, 0.35, -0.93], color: rim }, window: { direction: [-0.2, 0.75, -0.6], outer: 0.84, inner: 0.985, color: win },
+  occlusion: { radius: 0.55, strength: occ }, haze: { color: middle, density, start: 37.5, most: 1, sun: [0, 0, 0] },
+  exposure, saturation, vignette, shine: 0,
+  backdrop: { top, middle, bottom, horizon, glow: { x: 0.24, y: gy, radius: gr, color: gc } },
+});
 /** The first step: the light of a lagoon. */
-const LAGOON: Mood = {
-  key: { direction: SURFACE, color: [1.9, 2.05, 1.75], soft: 0.14 }, shadow: 0.9, sky: [0.3, 0.5, 0.56], bounce: [0.22, 0.28, 0.24],
-  rim: { direction: [0.1, 0.35, -0.93], color: [0.9, 1.1, 1.05] }, window: { direction: [-0.2, 0.75, -0.6], outer: 0.84, inner: 0.985, color: [2.2, 2.6, 2.4] },
-  occlusion: { radius: 0.55, strength: 0.85 }, haze: { color: [0.16, 0.6, 0.62], density: 0.14, start: 37.5, most: 1, sun: [0, 0, 0] },
-  exposure: 0.98, saturation: 1.14, vignette: 0.18, shine: 0,
-  backdrop: { top: [0.62, 0.98, 0.86], middle: [0.16, 0.6, 0.62], bottom: [0.1, 0.45, 0.5], horizon: 0.15, glow: { x: 0.24, y: -0.04, radius: 0.3, color: [0.7, 0.75, 0.5] } },
-};
+const LAGOON = seaMood(
+  [1.9, 2.05, 1.75], 0.14, [0.3, 0.5, 0.56], [0.22, 0.28, 0.24], [0.9, 1.1, 1.05], [2.2, 2.6, 2.4], 0.85,
+  [0.16, 0.6, 0.62], 0.14, 0.98, 1.14, 0.18, [0.62, 0.98, 0.86], [0.1, 0.45, 0.5], 0.15, -0.04, 0.3, [0.7, 0.75, 0.5],
+);
 /** After the dive: a little cold light from above, and the warm one of the ship. */
-const DEEP: Mood = {
-  key: { direction: SURFACE, color: [0.66, 0.92, 1.02], soft: 0.16 }, shadow: 0.9, sky: [0.13, 0.25, 0.42], bounce: [0.09, 0.12, 0.17],
-  rim: { direction: [0.1, 0.35, -0.93], color: [0.75, 1, 1.1] }, window: { direction: [-0.2, 0.75, -0.6], outer: 0.84, inner: 0.985, color: [1.5, 2.1, 2.1] },
-  occlusion: { radius: 0.55, strength: 0.9 }, haze: { color: [0.008, 0.095, 0.17], density: 0.13, start: 37.5, most: 1, sun: [0, 0, 0] },
-  exposure: 1.08, saturation: 1.22, vignette: 0.34, shine: 0,
-  backdrop: { top: [0.04, 0.3, 0.38], middle: [0.008, 0.095, 0.17], bottom: [0.005, 0.05, 0.1], horizon: 0.17, glow: { x: 0.24, y: -0.06, radius: 0.26, color: [0.1, 0.42, 0.42] } },
-};
+const DEEP = seaMood(
+  [0.66, 0.92, 1.02], 0.16, [0.13, 0.25, 0.42], [0.09, 0.12, 0.17], [0.75, 1, 1.1], [1.5, 2.1, 2.1], 0.9,
+  [0.008, 0.095, 0.17], 0.13, 1.08, 1.22, 0.34, [0.04, 0.3, 0.38], [0.005, 0.05, 0.1], 0.17, -0.06, 0.26, [0.1, 0.42, 0.42],
+);
 const DEPTHS = 60;
 /** From the lagoon to the deep, made once: a frame only chooses. */
 const MOODS = moodsOf([LAGOON, DEEP], DEPTHS);
 /** In the evening of a dark theme the dive begins in dark water, and the ship has its lamps on. */
 const darkOf = (view: TableView) => (view.dark ? 0.7 + 0.3 * depth(view) : depth(view));
 
-const STEEL = hex('6d93a0');
-const IRON = hex('12303c');
-const COPPER = hex('d27a45');
-const BRASS = hex('dba94e');
-const STONE = hex('6b8488');
-const SAND = hex('d6bd8a');
-const ABYSS = hex('2f6470');
-const FAR = hex('2f97a2');
-const MARBLE = hex('c9cbb4');
-const SKIN = hex('b5483f');
-const LIPS = hex('ffd9c0');
-const LIGHT = hex('ffb45a');
-const CORALS = ['ff6a5a', 'ffab45', 'ee5a9c', 'b57ae8', 'ffd05a'].map(hex);
+const [STEEL, COPPER, STONE, SAND, ABYSS, FAR, LIPS, LIGHT, SHLD, WALLC, ROPE, QUIET] = [
+  '6d93a0', 'd27a45', '6b8488', 'd6bd8a', '2f6470', '2f97a2', 'ffd9c0', 'ffb45a', '173b4c', '24505e', 'e9efe6', '2f7f8c',
+].map(hex);
 const colors = {
-  body: 'enamel', wood: IRON, brass: BRASS, shoulder: hex('173b4c'), wall: hex('24505e'), sling: hex('c4513f'), rope: hex('e9efe6'),
-  flipper: hex('f06a1f'), band: hex('fff0d8'), apron: hex('173b4c'), quiet: hex('2f7f8c'),
+  body: 'enamel', wood: IRON, brass: BRASS, shoulder: SHLD, wall: WALLC, sling: SLING_C, rope: ROPE,
+  flipper: FLIP_C, band: BAND_C, apron: SHLD, quiet: QUIET,
 } as const;
 
-const WHIRL: Place = [-0.5, 9.7];
 const CLAM: Vec3 = [-3.27, 0.02, 5.74];
 const VALVE: Vec3 = [0.88, 1, 1.19];
-const GAUGE: Place = [-0.4, 16.4];
 /** The submarine, bow to the right: the middle of the ball goes near its axis, 0.36 over the rail of the ride, so that the whole ball stays inside. */
 const SHIP = { x: 0.15, y: 2.3, z: -0.36, turn: -0.285, long: 10, wide: 0.82 } as const;
-
-// ---------------------------------------------------------------------------------------------------------------- floor
-
-/** Blue enamel: depths, the way of the ship, a net of light, a gauge. */
-function chart(p: Painter) {
-  const [shallow, water, deep, gold, line, foam] = ['2a9296', '14697f', '0a2a50', 'e2b35a', '6cc4c4', 'bfe9e4'].map(hex);
-  const round = p.cut > 1 ? 30 : 72;
-  const inside = (places: Place[]) => places.map(([x, z]): Place => [Math.max(-4.96, Math.min(4.96, x)), Math.min(21.3, z)]);
-  p.fill([...arcOf([0, 5], 5, 180, 0, 44), [5, 21.4], [-5, 21.4]], shallow, [0, 8]);
-  // Deeper and deeper towards the whirlpool.
-  for (let i = 0; i < 8; i++) {
-    const ring = inside(times(round, (k): Place => {
-      const a = (k * TURN) / round;
-      const d = 1 + 0.16 * (sin(a * 2 + 1) * 0.6 + sin(a * 3 + 4) * 0.5 + sin(a * 5 + 2) * 0.3);
-      return [WHIRL[0] + cos(a) * (5.7 - i * 0.56) * d, WHIRL[1] + 1 - i * 0.14 + sin(a) * (10 - i * 1.13) * d];
-    }));
-    const tone = i < 3 ? blend(shallow, water, (i + 1) / 3) : blend(water, deep, (i - 2) / 5);
-    p.fill(ring, tone, WHIRL);
-    p.path(ring, 0.035, blend(tone, line, 0.5), true);
-  }
-  // The net of light that waves draw on a sea floor.
-  if (p.cut < 2) {
-    const chance = dice(5);
-    const net = times(22, (j) => times(11, (i): Place => [-5 + i + chance(-0.32, 0.32), j + chance(-0.32, 0.32)]));
-    const light = blend(water, hex('4fb4c0'), 0.32);
-    for (let j = 0; j < 22; j++) for (let i = 0; i < 11; i++) {
-      const [x, z] = net[j][i];
-      for (const to of [net[j][i + 1], net[j + 1]?.[i]]) {
-        if (!to || [[x, z], to].some(([a, b]) => Math.abs(a) > 4.94 || b > 21.3 || b < 0.1 || (b < 5 && Math.hypot(a, b - 5) > 4.94)) || chance() < 0.25) continue;
-        const bow: Place = [(x + to[0]) / 2 + chance(-0.12, 0.12), (z + to[1]) / 2 + chance(-0.12, 0.12)];
-        p.path([[x, z], bow, to], chance(0.015, 0.05), light);
-      }
-    }
-  }
-  // The whirlpool sleeps in the middle of the chart until the last step.
-  for (let arm = 0; arm < 6; arm++) spiral(p, WHIRL, arm, blend(deep, arm % 2 ? foam : gold, arm % 2 ? 0.3 : 0.5));
-  p.circle(...WHIRL, 0.44, deep);
-  for (const radius of [0.46, 2.02]) p.path(arcOf(WHIRL, radius, 0, 354, 59), 0.05, gold, true);
-  // The way of the ship: gold dots and stops.
-  const way = curve([[4, 0, 13.6], [2.9, 0, 13], [1.75, 0, 11.9], [1.9, 0, 10.2], [2.3, 0, 8.6], [1.5, 0, 7.4], [-0.2, 0, 7], [-1.7, 0, 7.6], [-2.8, 0, 9.1], [-3.1, 0, 10.6], [-2.3, 0, 12.2], [-0.6, 0, 12.75], [1, 0, 13.4]], 0.24);
-  for (const [x, , z] of way) p.circle(x, z, 0.05, gold, 8);
-  for (const share of [0, 0.17, 0.36, 0.55, 0.78, 1]) {
-    const [x, , z] = way[Math.round(share * (way.length - 1))];
-    p.circle(x, z, 0.17, gold, 16);
-    p.circle(x, z, 0.1, deep, 12);
-  }
-  const fish = hex('7cc7c4');
-  for (const [x, z, s] of [[1.7, 12.5, 0.5], [2.15, 12.8, 0.42], [1.75, 13.05, 0.36], [-1.9, 13.4, 0.42], [-2.35, 13.65, 0.34], [-2.6, 19.7, 0.5], [2.2, 19.4, 0.5]]) {
-    p.fill(times(14, (i): Place => [x + cos((i * TURN) / 14) * 0.5 * s, z + sin((i * TURN) / 14) * 0.2 * s]), fish);
-    p.fill([[x - 0.42 * s, z], [x - 0.8 * s, z - 0.22 * s], [x - 0.68 * s, z], [x - 0.8 * s, z + 0.22 * s]], fish);
-  }
-  // The gauge of depth: its needle moves.
-  const [x, z] = GAUGE;
-  p.circle(x, z, 1.24, gold, 40);
-  p.circle(x, z, 1.13, hex('10303c'), 40);
-  p.circle(x, z, 1.05, hex('efe4c8'), 40);
-  for (let i = 0; i < 5; i++) p.path(arcOf(GAUGE, 0.74, 225 - 54 * i - 2, 225 - 54 * (i + 1) + 2, 8), 0.2, blend(hex('8fd8dc'), hex('0c3557'), i / 4));
-  for (let i = 0; i <= 20; i++) {
-    const [s, c] = [sin((225 - 13.5 * i) * RAD), cos((225 - 13.5 * i) * RAD)];
-    p.line(x + c * (i % 4 ? 0.95 : 0.89), z - s * (i % 4 ? 0.95 : 0.89), x + c, z - s, i % 4 ? 0.025 : 0.05, hex('10303c'));
-  }
-}
-/** One arm of the whirlpool, wide in its middle. */
-function spiral(p: Painter, [x, z]: Place, arm: number, color: Color, from = 0.42, to = 1.97) {
-  const steps = p.cut > 1 ? 13 : 26;
-  const side = (wide: number) => times(steps + 1, (i): Place => {
-    const t = i / steps;
-    const [d, a] = [lerp(from, to, t ** 0.9), (arm * TURN) / 6 + 5.4 * Math.log(1 + 1.6 * t) + wide * (0.05 + 0.16 * sin(t * Math.PI))];
-    return [x + cos(a) * d, z + sin(a) * d];
-  });
-  const [a, b] = [side(-1), side(1)];
-  for (let i = 0; i + 1 < a.length; i++) p.fill([a[i], a[i + 1], b[i + 1], b[i]], color);
-}
 
 // ---------------------------------------------------------------------------------------------------------------- what grows there
 
@@ -234,7 +159,7 @@ function bed(w: Pen, dive = 0) {
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < wide.length; i++) {
     const [x, z] = [(wide[i] + wide[i + 1]) / 2, (rows[j] + rows[j + 1]) / 2];
     if (!w.cut && Math.abs(x) < 5 && z < 21.8 && (z > 5 || Math.hypot(x, z - 5) < 5.2)) continue;
-    w.use('earth', blend(blend(SAND, w.cut > 1 && z < 2 ? FAR : ABYSS, 0.9 * smooth((Math.hypot(x, (z - 10) * 0.8) - 5) / 17)), hex('0c3a5c'), dive), 2);
+    w.use('earth', blend(blend(SAND, w.cut > 1 && z < 2 ? FAR : ABYSS, 0.9 * smooth((hypot(x, (z - 10) * 0.8) - 5) / 17)), DEEP_SEA, dive), 2);
     w.mesh(field([wide[i], wide[i + 1]], [rows[j], rows[j + 1]], BED, () => true));
   }
 }
@@ -272,7 +197,7 @@ function around(w: Pen) {
 
 // ---------------------------------------------------------------------------------------------------------------- the ship
 
-const radiusAt = (share: number) => SHIP.wide * Math.max(0, 1 - Math.abs(share) ** 2.5) ** 0.72;
+const radiusAt = (share: number) => SHIP.wide * hullHalf(share);
 /** A place of the hull: along the axis, up around it. */
 const onHull = (x: number, up: number, out = 0): Vec3 => {
   const radius = radiusAt((2 * x) / SHIP.long) + out;
@@ -291,8 +216,8 @@ function hull(w: Pen) {
       const [a, b] = [-1 + (2 * i) / count, -1 + (2 * (i + 1)) / count];
       w.use('steel', dim(STEEL, 0.5 + 0.09 * ((i * 7) % 4)), i * 1.7);
       const profile = [[radiusAt(a), (a * long) / 2], [radiusAt(b), (b * long) / 2]] as const;
-      // Leave the front of the steel skin open at both gangways.
-      if (Math.abs(a + b) < 0.79 || Math.abs(a + b) > 1.78) w.lathe(0, 0, 0, profile, 26);
+      // Leave the front of the steel skin open only inside the two gangway doors.
+      if (Math.abs(a + b) < 1.05 || Math.abs(a + b) > 1.78) w.lathe(0, 0, 0, profile, 26);
       else w.sheet((u, v) => {
         const [r, y] = profile[Math.round(v * (profile.length - 1))];
         const turn = lerp(0.18, 0.82, u) * TURN;
@@ -329,10 +254,10 @@ function hull(w: Pen) {
 function windows(w: Pen) {
   w.use('matte', LIGHT);
   w.sheet((u, v) => pane(u, v, 0.022), 22, 5);
-  for (const x of PORTS) w.at(...onHull(x, 0.62), () => w.lathe(0, 0, 0, [[0.102, 0], [0.095, 0.035], [0, 0.045]], 12), 0, Math.PI / 2 - 0.62);
-  for (const a of [-0.9, 0, 0.9]) w.lump(1.55 + sin(a) * 0.25, SHIP.wide + 0.23, cos(a) * 0.25, 0.07, 1, 8, 0);
+  for (const x of PORTS) w.at(...onHull(x, 0.62), () => w.lathe(0, 0, 0, [[0.102, 0], [0.095, 0.035], [0, 0.045]], 12), 0, HALF - 0.62);
+  for (const a of [-0.9, 0, 0.9]) dot(w, 1.55 + sin(a) * 0.25, SHIP.wide + 0.23, cos(a) * 0.25, 0.07);
   w.use('matte', 'fff0c8');
-  w.lump(...pane(0.38, 0.64, 0.05), 0.075, 1, 8, 0);
+  dot(w, ...pane(0.38, 0.64, 0.05), 0.075);
 }
 /** Dark shapes before the light: the bars, an organ, shelves. */
 function salon(w: Pen) {
@@ -351,8 +276,8 @@ const shutter = (side: number) => (w: Pen) => {
 };
 function screw(w: Pen) {
   w.use('brass', BRASS, 6);
-  w.lump(0, 0, 0, 0.12, 1, 9, 0);
-  for (let i = 0; i < 4; i++) w.at(0, 0, 0, () => w.at(0, 0.34, 0, () => w.scaled(0.7, 1.25, 0.2, () => w.lump(0, 0, 0, 0.24, 1, 9, 0)), 0.7), 0, (i * Math.PI) / 2);
+  dot(w, 0, 0, 0, 0.12, 9);
+  for (let i = 0; i < 4; i++) w.at(0, 0, 0, () => w.at(0, 0.34, 0, () => w.scaled(0.7, 1.25, 0.2, () => dot(w, 0, 0, 0, 0.24, 9)), 0.7), 0, i * HALF);
 }
 
 /** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull, and its ring stands clear of the plates. `next` is on the way outside. */
@@ -479,14 +404,14 @@ function squid(w: Pen) {
   if (w.cut < 2) for (let i = 0; i < 9; i++) w.lump(sin(i * 2.4) * 0.7, 1.6 + (i % 5) * 0.32, 0.86 - 0.06 * (i % 5), 0.1 + 0.03 * (i % 3), 1, 6, 0);
   for (const s of [-1, 1]) {
     w.use('ceramic', 'ffe9b0', 1, 0.5);
-    w.lump(s * 0.62, 0.55, 0.78, 0.36, 1, 14, 0);
+    dot(w, s * 0.62, 0.55, 0.78, 0.36, 14);
     w.use('ceramic', '10131c', 1);
-    w.at(s * 0.58, 0.53, 1.1, () => w.scaled(1.5, 0.75, 0.4, () => w.lump(0, 0, 0, 0.16, 1, 10, 0)));
+    w.at(s * 0.58, 0.53, 1.1, () => w.scaled(1.5, 0.75, 0.4, () => dot(w, 0, 0, 0, 0.16, 10)));
   }
 }
 function fishOf(w: Pen) {
   w.use('steel', 'bfe6e4', 1, 0.1);
-  w.scaled(1.7, 0.75, 0.36, () => w.lump(0, 0, 0, 0.11, 1, 6, 0)); // some pixels long, twenty of them
+  w.scaled(1.7, 0.75, 0.36, () => dot(w, 0, 0, 0, 0.11, 6)); // some pixels long, twenty of them
   w.sheet((u, v) => [0.15 + u * 0.14, (v - 0.5) * (0.05 + 0.2 * u), 0], 1, 1);
 }
 
@@ -509,13 +434,11 @@ function rays(veils: number): Mesh {
 
 // ---------------------------------------------------------------------------------------------------------------- the scene
 
-const JELLIES = [['jelly1', 'ff4f9e'], ['jelly2', '6f82ff'], ['jelly3', '22d3e0']] as const;
 const RAY: [number, number, number, number] = [0.6, 1, 0.94, 0.05];
 const GLASS: Color = [0.62, 0.95, 1, 0.34];
 const BUBBLE: Color = [0.62, 0.95, 1, 0.75];
-const FOAM: Color = [0.8, 1, 1, 0.5];
+const FOAM_H: Color = [0.8, 1, 1, 0.5];
 const WARM: [number, number, number, number] = [1, 0.62, 0.25, 0];
-const NACRE = hex('fbf6ee');
 const PINK: Color = [1, 0.85, 0.95, 0.5];
 const BEAM: [number, number, number, number] = [0.75, 1, 1, 0];
 
@@ -529,7 +452,7 @@ export function twentyThousandLeagues(world: World): Scenery {
   const [garden, flower] = ['coral', 'anemone'].map(plateOf);
   const [x0, z0] = byId.plates.def.at!;
   const hump = { x: x0, z: z0 };
-  const jellies = JELLIES.map(([id, color]) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], show: model(id, jelly(color)) }));
+  const jellies = JELLIES.map(([id, , , color]) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], show: model(id, jelly(color)) }));
   const tube = curve(byId.lock.def.path!, 0.24).filter(([, y]) => y > LIP);
   // Drawn as rocks.
   const [, clamRocks] = world.table.walls!.map(({ p }) => p);
@@ -539,68 +462,58 @@ export function twentyThousandLeagues(world: World): Scenery {
   const salonLamp = { at: [-0.4, 2.35, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
   const pearlLamp = { at: [-2.95, 0.9, 6.7] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.7 };
 
-  let sealed = false;
-  const show = {
-    windows: model('windows', (w) => {
-      windows(w);
-      if (!sealed) return;
-      w.use('steel', dim(STEEL, 0.55), 2);
-      for (const x of [-3.23, 3.23]) w.box(x, 0.23, 0.84, 2.7, 1.6, 0.09, 0.04);
-    }),
-    left: model('shutter left', shutter(0)), right: model('shutter right', shutter(1)), screw: model('screw', screw),
-    plates: model('plates', plates),
-    eye: model('eye', (w) => {
-      w.use('matte', 'ffe08a');
+  const show = models({
+    windows, left: shutter(0), right: shutter(1), screw, plates,
+    eye(w) {
+      w.use('matte', EYE_GLOW);
       w.lathe(0, 0, 0, [[0.2, 0], [0.14, 0.05], [0, 0.07]], 16);
       w.use('matte', '1a1410');
-      w.lump(0, 0.05, 0, 0.07, 1, 8, 0);
-    }),
-    lid: model('lid', (w) => {
+      dot(w, 0, 0.05, 0, 0.07);
+    },
+    lid(w) {
       w.use('steel', '9dbdc6', 1);
       w.lathe(0, 0, 0, [[0.23, 0], [0.21, 0.04], [0, 0.07]], 16);
-    }),
-    shell: model('shell', (w) => shell(w, 1)),
-    coral: model('coral', (w) => {
+    },
+    shell: (w) => shell(w, 1),
+    coral(w) {
       const chance = dice(8);
       for (let i = 0; i < 5; i++) coral(w, chance, -0.56 + i * 0.28, 0, -0.16 - 0.14 * (i % 2), chance(1.25, 1.55), CORALS[[0, 1, 2, 0, 4][i]]);
       w.use('stone', STONE, 3);
       for (let i = 0; i < 5; i++) w.at(-0.56 + i * 0.28, 0, -0.14, () => w.scaled(0.2, 0.16, 0.2, () => w.lump(0, 0, 0, 1, i, 8, 0.2)));
       w.use('brass', BRASS, 1);
       w.rod([-0.74, 0.3, 0.03], [0.74, 0.3, 0.03], 0.045);
-    }),
-    anemone: model('anemone', anemone),
-    arm: model('arm', (w) => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16)),
-    limb: model('limb', (w) => limb(w, [[0, -3, 0], [-0.5, 0.2, 0.1], [0.1, 1.9, 0.8], [1.2, 1.7, 1.9], [1.5, 0.6, 2.7], [1.05, -0.2, 3], [0.5, 0, 3.1], [0.6, 0.5, 3]], 0.42, 0.08, [0.45, 0.72, 0.8][w.cut])),
-    squid: model('squid', squid),
-    fish: model('fish', fishOf),
-    kelp: model('kelp', kelp),
-    clear: model('clear water', skyOf(['d9f5e6', '2f97a2'])), dark: model('dark water', skyOf(['3f9fae', '0b3a56'])),
+    },
+    anemone,
+    arm: (w) => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16),
+    limb: (w) => limb(w, [[0, -3, 0], [-0.5, 0.2, 0.1], [0.1, 1.9, 0.8], [1.2, 1.7, 1.9], [1.5, 0.6, 2.7], [1.05, -0.2, 3], [0.5, 0, 3.1], [0.6, 0.5, 3]], 0.42, 0.08, [0.45, 0.72, 0.8][w.cut]),
+    squid, fish: fishOf, kelp,
+    clear: skyOf(['d9f5e6', '2f97a2']), dark: skyOf(['3f9fae', '0b3a56']),
     // Without the lights of the scene, the sand itself has the blue of the deep.
-    shallow: model('clear sand', (w) => bed(w)), sunk: model('dark sand', (w) => bed(w, 0.62)),
-    needle: model('needle', (w) => {
-      w.use('enamel', 'd8361f', 1);
+    shallow: (w) => bed(w), sunk: (w) => bed(w, 0.62),
+    needle(w) {
+      w.use('enamel', RED_NEEDLE, 1);
       w.slab([[0.84, 0], [0, 0.085], [-0.3, 0], [0, -0.085]], 0.03, 0.03, 0.01);
       w.use('brass', BRASS, 1);
       w.lathe(0, 0.03, 0, [[0.14, 0], [0.12, 0.04], [0, 0.05]], 14);
-    }),
-    whirl: model('whirl', (w) => {
+    },
+    whirl(w) {
       const p = new Painter(w.cut);
       p.circle(0, 0, 2, hex('083a58'), 40);
       for (let arm = 0; arm < 6; arm++) spiral(p, [0, 0], arm, hex(arm % 2 ? '7fe3e6' : 'e9fbf8'), 0.3, 1.98);
       p.circle(0, 0, 0.44, hex('020c16'), 24);
       p.draw(w, 'satin', 0.0004, 0.12);
-    }),
-    foam: model('foam', (w) => {
+    },
+    foam(w) {
       w.use('ceramic', 'f2ffff', 1, 0.25);
       for (let arm = 0; arm < 3; arm++) w.tube(times(15, (i): Vec3 => {
         const [a, d] = [arm * (TURN / 3) + i * 0.13, 1.92 - i * 0.05];
         return [cos(a) * d, 0.02, sin(a) * d];
       }), (t) => 0.02 + 0.075 * sin(Math.PI * t), 6);
-    }),
-  };
+    },
+  });
 
   return {
-    mood: LAGOON, lamps: [salonLamp, pearlLamp], trail: hex('8fe8f2'), colors, bubbles: true,
+    mood: LAGOON, lamps: [salonLamp, pearlLamp], trail: TRAIL_C, colors, bubbles: true,
     moodAt: (view) => MOODS[Math.round(DEPTHS * darkOf(view))],
     shine: (view) => 0.2 + 0.2 * darkOf(view),
     parts: ['hatch', 'salon', 'lock', 'plates', 'clam', 'pearl', 'jelly1', 'jelly2', 'jelly3', 'arm1', 'arm2', 'arm3', 'arm4', 'swirl', 'maelstrom', 'coral', 'anemone'],
@@ -665,7 +578,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       for (let i = w.cut > 1 ? 11 : 7; i < tube.length; i += w.cut > 1 ? 10 : 6) {
         const [[x, y, z], [nx, nz]] = [tube[i], sideAt(tube, i)];
         w.tube(times(14, (k): Vec3 => [x + nx * 0.42 * cos((k * TURN) / 14), y + 0.34 + 0.42 * sin((k * TURN) / 14), z + nz * 0.42 * cos((k * TURN) / 14)]), 0.036, 4, true);
-        if (i % 12 === 1 && z > 2) w.rod([x - 0.4, y + 0.3, z], [-5.2, 0.84, z], 0.05);
+        if (i % 12 === 1 && z > 2) w.rod([x - 0.4, y + 0.3, z], [-5.2, 0.88, z], 0.05);
       }
       for (const s of [-1, 1]) w.tube(w.thin(tube.map(([x, y, z], i): Vec3 => [x + sideAt(tube, i)[0] * 0.42 * s, y + 0.34, z + sideAt(tube, i)[1] * 0.42 * s]).slice(2)), 0.03, 5);
       // Where the jellyfish stand, and the lower half of the clam.
@@ -725,12 +638,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.push();
       r.translate(SHIP.x, SHIP.y, SHIP.z);
       r.rotateY(SHIP.turn);
-      r.push();
-      r.glow(1.05 * lit);
-      // Seal the sides while the ball is in the salon. Both ramps stay open at their doors.
-      sealed = !!inside;
-      show.windows(r, sealed);
-      r.pop();
+      stand(r, show.windows, 0, 0, 0, 0, 0, 0, 1, 1.05 * lit);
       for (const s of [-1, 1]) {
         r.push();
         r.translate(s * 1.28 * open, 0, 0);
@@ -738,11 +646,7 @@ export function twentyThousandLeagues(world: World): Scenery {
         (s < 0 ? show.left : show.right)(r);
         r.pop();
       }
-      r.push();
-      r.translate(-SHIP.long / 2 - 0.3, 0, 0);
-      r.rotateX(time * (inside ? 6 : 1.4));
-      show.screw(r);
-      r.pop();
+      stand(r, show.screw, -SHIP.long / 2 - 0.3, 0, 0, 0, time * (inside ? 6 : 1.4));
       // The lantern, and its beam: it turns to the left when a shadow passes.
       const search = smooth(since(view, 1));
       r.halo(-1.35, SHIP.wide + 0.42, 0, 1.7 + 0.9 * deep, BUBBLE);
@@ -761,19 +665,13 @@ export function twentyThousandLeagues(world: World): Scenery {
       if (risen > 0) {
         r.push();
         r.translate(0.8 * away, -6.5 * (1 - risen) - 2.4 * away, -7 * away * risen);
-        r.push();
-        r.translate(-1.5 + 0.1 * sin(time * 0.4), 2.1 + 0.12 * sin(time * 0.7), -3.2);
-        r.scale(1.05);
-        show.squid(r);
-        r.pop();
+        stand(r, show.squid, -1.5 + 0.1 * sin(time * 0.4), 2.1 + 0.12 * sin(time * 0.7), -3.2, 0, 0, 0, 1.05);
         for (let i = 0; i < 4; i++) {
-          r.push();
-          r.translate([-5, -2.6, 1.6, 4.6][i], [1.9, 2.5, 2.6, 1.7][i] + 0.1 * sin(time * 0.8 + i * 1.7), [-1.6, -2.7, -3.5, -2][i]);
-          r.rotateY([0.35, -0.3, -0.5, 2.4][i] + 0.08 * sin(time * 0.6 + i));
-          r.rotateZ(0.06 * sin(time * 0.9 + i * 2));
-          r.scale([0.95, 1, 0.9, 0.85][i]);
-          show.limb(r);
-          r.pop();
+          stand(
+            r, show.limb,
+            [-5, -2.6, 1.6, 4.6][i], [1.9, 2.5, 2.6, 1.7][i] + 0.1 * sin(time * 0.8 + i * 1.7), [-1.6, -2.7, -3.5, -2][i],
+            [0.35, -0.3, -0.5, 2.4][i] + 0.08 * sin(time * 0.6 + i), 0, 0.06 * sin(time * 0.9 + i * 2), [0.95, 1, 0.9, 0.85][i],
+          );
         }
         r.pop();
       }
@@ -782,11 +680,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       if (!view.arcade && (r.level === 'high' || r.level === 'medium')) {
         for (let i = 0; i < 20; i++) {
           const a = time * 0.16 + i * 0.11 + (i % 5) * 0.03;
-          r.push();
-          r.translate(5.2 + cos(a) * (4.4 + (i % 4) * 0.35), 4.1 + 0.5 * sin(a * 2 + i) + (i % 3) * 0.28, -3.6 + sin(a) * 1.6);
-          r.rotateY(Math.PI / 2 - a);
-          show.fish(r);
-          r.pop();
+          stand(r, show.fish, 5.2 + cos(a) * (4.4 + (i % 4) * 0.35), 4.1 + 0.5 * sin(a * 2 + i) + (i % 3) * 0.28, -3.6 + sin(a) * 1.6, HALF - a);
         }
       }
       const rush = inside && knocked && view.step === 0 ? 1 : told >= 0 ? 1 - smooth((told - 1.6) / 1.5) : 0;
@@ -806,18 +700,13 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.push();
       r.translate(...EYE.at);
       r.rotateX(EYE.lean);
-      r.push();
-      r.glow(0.9 * knocked);
-      show.eye(r);
-      r.pop();
+      stand(r, show.eye, 0, 0, 0, 0, 0, 0, 1, 0.9 * knocked);
       const lift = knocked * (view.step === 0 ? smooth(view.reached('plates') / 0.4) : 1);
-      r.translate(0.36 * lift, 0.05, -0.1 * lift);
-      r.rotateY(-1.4 * lift);
-      show.lid(r);
+      stand(r, show.lid, 0.36 * lift, 0.05, -0.1 * lift, -1.4 * lift);
       r.pop();
       r.pop();
-      if (knock < 0.4) for (let i = -2; i <= 2; i++) r.halo(hump.x + i * 0.3, 0.8, hump.z, 1, FOAM);
-      if (knocked) r.halo(hump.x, 0.75, hump.z + 0.5, 1.7, FOAM);
+      if (knock < 0.4) for (let i = -2; i <= 2; i++) r.halo(hump.x + i * 0.3, 0.8, hump.z, 1, FOAM_H);
+      if (knocked) r.halo(hump.x, 0.75, hump.z + 0.5, 1.7, FOAM_H);
 
       for (let i = 0; i < jellies.length; i++) {
         const { id, x, z, show: bell } = jellies[i];
@@ -840,11 +729,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.translate(...CLAM);
       r.rotateY(0.36);
       r.scale(...VALVE);
-      r.push();
-      r.translate(0, 0.1, 0);
-      r.rotateX(-wide);
-      show.shell(r);
-      r.pop();
+      stand(r, show.shell, 0, 0.1, 0, 0, -wide);
       if (glow > 0) { // nothing of it is seen in a shut shell, as in the flat view
         r.translate(0, 0.14, 0.56);
         r.glow(0.15 + 0.4 * glow);
@@ -882,38 +767,18 @@ export function twentyThousandLeagues(world: World): Scenery {
       for (let i = 0; i < arms.length; i++) {
         const { id, x, z, turn } = arms[i];
         const up = view.up(id);
-        if (up <= 0) continue;
-        r.push();
-        r.translate(x, -1.3 * (1 - up), z);
-        r.rotateY(turn);
-        r.rotateX(-25 * RAD * (view.on(id) ? 0 : 1 - up) + 0.05 * sin(time * 1.6 + i * 2));
-        r.scale(1.18);
-        show.arm(r);
-        r.pop();
+        if (up > 0) stand(r, show.arm, x, -1.3 * (1 - up), z, turn, -25 * RAD * (view.on(id) ? 0 : 1 - up) + 0.05 * sin(time * 1.6 + i * 2), 0, 1.18);
       }
 
       // The gauge goes from the lagoon to the deep, and mad in the whirlpool.
-      r.push();
-      r.translate(GAUGE[0], 0.03, GAUGE[1]);
-      r.rotateY(needle(view));
-      show.needle(r);
-      r.pop();
+      stand(r, show.needle, GAUGE[0], 0.03, GAUGE[1], needle(view));
       if (view.on('swirl')) {
         const grown = smooth(view.since / 0.8);
         r.push();
         r.translate(WHIRL[0], 0.03, WHIRL[1]);
         r.scale(grown, 1, grown);
-        r.push();
-        r.rotateY(-time * 2.2);
-        show.whirl(r);
-        r.pop();
-        for (let i = 0; i < 2; i++) {
-          r.push();
-          r.rotateY(-time * (3 + i * 1.6));
-          r.scale(1 - 0.42 * i, 1, 1 - 0.42 * i);
-          show.foam(r);
-          r.pop();
-        }
+        stand(r, show.whirl, 0, 0, 0, -time * 2.2);
+        for (let i = 0; i < 2; i++) stand(r, show.foam, 0, 0, 0, -time * (3 + i * 1.6), 0, 0, 1 - 0.42 * i);
         r.pop();
       }
 
@@ -924,7 +789,7 @@ export function twentyThousandLeagues(world: World): Scenery {
         const normals: number[] = [];
         const indices: number[] = [];
         const sides = plain ? 6 : 10;
-        const line = tube.filter((_, i) => i % (plain ? 4 : 2) === 0 || i === tube.length - 1);
+        const line = tube.slice(3).filter((_, i, a) => i % (plain ? 4 : 2) === 0 || i === a.length - 1);
         line.forEach(([x, y, z], i) => {
           const [nx, nz] = sideAt(line, i);
           for (let k = 0; k < sides; k++) {
