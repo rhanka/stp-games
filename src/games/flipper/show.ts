@@ -239,7 +239,7 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
     solid(
       r: Renderer3D,
       veil: (typeof VEILS)[Cut],
-      spot: (x: number, y: number, z: number, size: number, color: Color, alpha: number) => void,
+      halo: (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number) => void,
       bead?: Mesh,
       drawBall?: (r: Renderer3D, x: number, y: number, z: number, radius: number, mesh?: Mesh) => void,
       glide?: (q: Ball) => { readonly x: number; readonly y: number; readonly z: number },
@@ -276,7 +276,7 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
           const roof = roofOver(at.x, at.z) - 0.3;
           for (const s of SIDES) {
             const high = at.y + 0.09 * i * (1.4 + s * 0.4);
-            if (high < roof) spot(at.x + s * (0.1 + 0.025 * i), high, at.z + 0.1 * s, 0.34 - 0.02 * i, wake, 0.9 - 0.08 * i);
+            if (high < roof) halo(r, at.x + s * (0.1 + 0.025 * i), high, at.z + 0.1 * s, 0.34 - 0.02 * i, wake, 0.9 - 0.08 * i);
           }
           continue;
         }
@@ -300,7 +300,7 @@ export function createDust(round: Round, wake: Color, bubbles?: boolean) {
         const size = 0.17 * left(age, TIME.spark);
         const high = Math.max(0.08, y);
         r.box(x, high, z, size, size, size, color, 0);
-        spot(x, high, z, 0.5, color, 0.6 * left(age, TIME.spark));
+        halo(r, x, high, z, 0.5, color, 0.6 * left(age, TIME.spark));
       }
       r.pop();
     },

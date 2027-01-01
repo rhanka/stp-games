@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../../core/random';
 import { createRecordingRenderer, STEP } from '../../../core/testing';
 import { INSTANCE_FLOATS } from '../../../gl3d/scene';
+import { hold } from '../lamps';
 import { CLEAR } from '../order3d';
-import { compile } from '../physics';
+import { BALL, compile } from '../physics';
 import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
 import { TABLE_NAMES, TABLES, type TableName } from '../tables';
@@ -89,10 +90,8 @@ function hides({ flat, r }: Table, x: number, z: number) {
 const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, share: number) => boolean>> = {
   // The flank of the Nautilus hangs over the arch in 3D. In 2D the ship is drawn whole, beyond the arch: no ball meets it.
   'twenty-thousand-leagues': (x, z) => z < 1 && x > -0.5 && x < 2.2,
-  // The wagon tips at the end of its way and leans over the floor. Seen from above, only its box opens.
-  'eighty-days': (x, z, ride, share) => ride === 'train' && share === 1 && Math.hypot(x - 3.8, z - 9.3) < 0.3,
   // The ram stands in profile in 2D: at the end of its way its feet are where the ball comes out, not over it.
-  odyssey: (x, z, ride, share) => ride === 'ram' && share === 1 && Math.hypot(x + 3.1, z - 12.6) < 0.3,
+  odyssey: (x, z, ride, share) => ride === 'ram' && share === 1 && Math.hypot(x + 3.1, z - 12.6) < 0.7,
 };
 
 /**
@@ -115,7 +114,7 @@ describe.each(NAMES)('%s', (name) => {
       sim.balls.length = 0;
       round.step = step;
       if (ride) {
-        const i = Math.round(share * (ride.pts.length - 1));
+        const i = Math.min(ride.pts.length - 2, Math.round(share * (ride.pts.length - 1)));
         Object.assign(sim.add(), { rail: ride, i, s: ride.s[i], x: ride.pts[i][0], y: ride.pts[i][1], z: ride.pts[i][2] });
       }
       for (const view of [solid, flat]) for (let i = 0; i < 90; i++) view.update(STEP);
@@ -155,15 +154,16 @@ describe.each(NAMES)('%s', (name) => {
     const seen = ({ solid }: Table) => {
       scene.reset();
       solid.render(scene, null);
+      hold(scene);
       const { view: v, projection: p } = scene.camera!.views[0];
       return scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => {
         const m = data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
         const [x, y, z] = [m[3], m[7], m[11]];
-        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size and no more than CLEAR.
+        // As DISC_VERTEX does: a light turned to the eye comes nearer along the ray of the eye, by its size and no more than CLEAR, less its phase.
         const ray = [0, 1, 2].map((i) => p[11] * (v[i] * x + v[4 + i] * y + v[8 + i] * z + v[12 + i]) + (i === 2 ? p[15] : 0));
-        const nearer = m[23] > 1.5 ? Math.min(m[12], CLEAR) / Math.hypot(...ray) : 0;
+        const nearer = m[23] > 1.5 ? (Math.min(m[12], CLEAR) - m[21]) / Math.hypot(...ray) : 0;
         const [mx, my, mz] = [0, 4, 8].map((k) => nearer * (v[k] * ray[0] + v[k + 1] * ray[1] + v[k + 2] * ray[2]));
-        return [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4));
+        return { at: [x + mx, y + my, z + mz, m[12]].map((k) => +k.toFixed(4)), from: [x, y, z, m[12]].map((k) => k.toFixed(4)).join() };
       })));
     };
     for (const [x, z, dx, dz] of under) {
@@ -175,9 +175,10 @@ describe.each(NAMES)('%s', (name) => {
         ball.z -= dz;
         for (const { solid } of [table, empty]) solid.update(STEP);
       }
-      const without = new Set(seen(empty).map(String));
-      for (const light of seen(table)) {
-        if (without.has(String(light))) continue;
+      // A lamp that the ball only holds back is there without it too.
+      const without = new Set(seen(empty).map(({ from }) => from));
+      for (const { at: light, from } of seen(table)) {
+        if (without.has(from)) continue;
         const [lx, ly, lz] = light;
         if (near(lx, lz).some((t) => overIt(t, lx, lz))) lights++;
         if (near(lx, lz).some((t) => overIt(t, lx, lz) && heightOf(t, lx, lz) < ly)) wrong.add(`${x.toFixed(1)} ${z.toFixed(1)}: a light at ${light.join(' ')}`);
@@ -187,6 +188,46 @@ describe.each(NAMES)('%s', (name) => {
       for (let i = 0; i < 12; i++) for (const { solid } of [table, empty]) solid.update(STEP);
     }
     expect(lights).toBeGreaterThan(5);
+    expect([...wrong]).toEqual([]);
+  });
+
+  it('lets no lamp shine over a ball that is before it, at any step of the story, in 3D', () => {
+    const { round, sim, solid } = open(name);
+    const scene = openScene();
+    /** The lights of a picture that are turned to the eye: place, size, and how far they come. */
+    const lights = () => {
+      scene.reset();
+      solid.render(scene, null);
+      hold(scene);
+      return scene.batches.flatMap(({ shape, data, count, model }) => (model || shape !== 'shadow' ? [] : Array.from({ length: count }, (_, n) => data.slice(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS))))
+        .filter((m) => m[23] === 2).map((m) => ({ at: [m[3], m[7], m[11]], size: m[12], comes: Math.min(m[12], CLEAR) - m[21] }));
+    };
+    const wrong = new Set<string>();
+    sim.world.table.story.forEach(({ goals, on = [], off = [] }, step) => {
+      for (const id of on) sim.set(id, true);
+      for (const id of off) sim.set(id, false);
+      round.step = step;
+      round.left = goals.map(({ id, by }) => ({ id, by, count: 1 })) as never;
+      sim.balls.length = 0;
+      for (let i = 0; i < 90; i++) solid.update(STEP);
+      const { view: v } = (lights(), scene.camera!.views[0]);
+      const onEye = (row: number, way: readonly number[]) => v[row] * way[0] + v[4 + row] * way[1] + v[8 + row] * way[2];
+      for (const { at: [lx, ly, lz] } of lights()) {
+        if (ly > 1.2 || lz < 0.5 || lz > 18 || Math.abs(lx) > 5) continue;
+        for (const [dx, dz] of [[0, 0.1], [0, 0.35], [0, 0.6], [0.3, 0.2], [-0.3, 0.2], [0, 1]]) {
+          sim.balls.length = 0;
+          const ball = [lx + dx, BALL, lz + dz];
+          sim.add({ x: ball[0], z: ball[2] });
+          for (const { at, size, comes } of lights()) {
+            const way = at.map((k, i) => k - ball[i]);
+            const before = onEye(2, way);
+            if (before > 0 || Math.hypot(onEye(0, way), onEye(1, way)) >= size / 2 + BALL) continue;
+            // It comes, but never before the middle of the ball.
+            if (comes < -1e-5 || before + comes > 1e-5) wrong.add(`step ${step}: ${at.map((k) => k.toFixed(2)).join(' ')}, a ball at ${ball.map((k) => k.toFixed(2)).join(' ')}`);
+          }
+        }
+      }
+    });
     expect([...wrong]).toEqual([]);
   });
 

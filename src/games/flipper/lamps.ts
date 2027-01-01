@@ -1,9 +1,11 @@
 /** The lamps in the floor: section 7.3 of docs/PINBALL.md. The flat view and the one in 3D use the same places. */
 import type { Color } from '../../gl/types';
+import { INSTANCE_FLOATS as FLOATS, type Scene } from '../../gl3d/scene';
 import { type Mesh, plate } from '../../gl3d/shapes';
 import type { Renderer3D } from '../../gl3d/types';
 import { arcOf, cutOf, dim, hex, type Pen, PLATE, topOf, VEILS } from './kit';
 import { breath, left, TIME } from './motion';
+import { CLEAR } from './order3d';
 import { AXIS, PIVOT, type World } from './physics';
 import { chainId, isWay, middle, type Round } from './rules';
 import type { Colors, TableView } from './scenes/types';
@@ -55,6 +57,33 @@ const faceOf = (mesh: Mesh): Mesh => {
 /** How bright each lamp of the floor is lit, and how far its light goes. */
 const LIT = 0.3;
 const HALO = 3.1;
+
+/**
+ * A lamp may stand where balls roll: its light would come before a ball that hides it. So the light of a lamp behind a ball comes to the middle of the ball at
+ * most, that of a lamp in the ball stays in its place, and only in front of the ball does it come out again. What it leaves out of `CLEAR` is its `phase`,
+ * read by order3d.ts. All that a frame has drawn is there: a ball is what has the seed of `steelSeed`.
+ */
+export function hold({ batches, camera }: Pick<Scene, 'batches' | 'camera'>) {
+  if (!camera) return;
+  const { view } = camera.views[0];
+  const { data: lights, count } = batches.find(({ shape }) => shape === 'shadow')!;
+  for (const { mesh, data, count: balls } of batches) for (let b = 0; mesh && b < balls * FLOATS; b += FLOATS) for (let i = 0; i < count * FLOATS; i += FLOATS) {
+    if (data[b + 21] < 32768 || lights[i + 23] !== 2) continue;
+    let x = 0;
+    let y = 0;
+    let nearer = 0;
+    for (let k = 0; k < 12; k += 4) {
+      const way = data[b + k + 3] - lights[i + k + 3];
+      x += view[k] * way;
+      y += view[k + 1] * way;
+      nearer += view[k + 2] * way;
+    }
+    const size = lights[i + 12];
+    // Beside the ball the light has its whole way again. `data[b]` is the radius.
+    const way = Math.max(0, nearer, -nearer - data[b]) + Math.max(0, Math.hypot(x, y) - size / 2 - data[b]);
+    lights[i + 21] = Math.max(lights[i + 21], Math.min(size, CLEAR) - way);
+  }
+}
 
 export type ArrowKind = 'goal' | 'treasure' | 'blue';
 

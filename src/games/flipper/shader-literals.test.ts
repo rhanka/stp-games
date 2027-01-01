@@ -59,7 +59,7 @@ vec3 ny = dFdy(n);
 float sharp = 1.0 / (1.0 / max(vSurface.y, 1.0) + ${N.spread} * max(dot(nx, nx) + dot(ny, ny) - ${N.turn}, 0.0));
 `;
 
-const PULL = `eP.xyz += min(size.x, ${CLEAR.toFixed(2)}) * `;
+const PULL = `eP.xyz += (min(size.x, ${CLEAR.toFixed(2)}) - own.y) * `;
 // Its height over the floor, once it is in its place. The sky and the sea have no floor at 0.
 const ABOVE = `
 vec3 source = pla(vec3(0.0));

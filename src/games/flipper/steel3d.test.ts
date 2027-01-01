@@ -1,12 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QUALITIES } from '../../gl3d/quality';
+import type { Scene } from '../../gl3d/scene';
 import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../gl3d/shaders';
+import { createStageCamera } from '../../gl3d/stage';
+import { setup, VIEW } from '../../gl3d/testContext';
 import { withoutNotes } from '../../shell/build/shaders';
 import { RecordingRenderer3D } from '../../gl3d/testing';
+import { BALLS } from './kit';
 import { compile } from './physics';
 import { createRound } from './rules';
 import { plain } from './scenes/plain';
-import { FLOORS, mirrored, steelSeed, WIRE } from './steel3d';
+import { FLOORS, mirrored, SteelRenderer, steelSeed, WIRE } from './steel3d';
 import { TABLES } from './tables';
 import { PARTS } from './testing/parts';
 import { steel } from './testing/steel';
@@ -144,5 +148,37 @@ describe('the ball of steel', () => {
     expect(lit).toMatch(/if \(mod\(vOwn\.y, 32\.0\) < 0\.5\) \{\npixel -= .*\nfloat soft = .*length\(pixel\)/);
     expect(plain).toMatch(/if \(dot\(vBack, vBack\) > 2\.0\) \{\nfloat soft = /);
     expect(mirrored(PLAIN_VERTEX)).toContain('mod(own.y, 32.0) < 0.5 ? 2.0 : 1.0');
+  });
+});
+
+describe('the renderer of the game', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('gives each light its place beside the balls, in the numbers that go to the graphics card', () => {
+    const { renderer, calls } = setup(true, undefined, undefined, VIEW, SteelRenderer);
+    const camera = createStageCamera(VIEW, { yaw: 0, pitch: 1, lens: 0.02, scale: 8, x: 50, y: 100 });
+    let last: number | undefined;
+    /** What the light says of its way to the eye, with a ball of steel at these places, or another thing. */
+    const phase = (seed: number, ...balls: [x: number, z: number][]) => {
+      calls.length = 0;
+      renderer.frame(() => {}, (r3) => {
+        r3.begin(camera, { whole: true });
+        r3.halo(0, 0.36, 0, 1, [1, 1, 1, 1]);
+        r3.material('steel', seed);
+        r3.scale(0.36);
+        for (const [x, z] of balls) r3.mesh(BALLS[2], x / 0.36, 1, z / 0.36, [1, 1, 1, 1]);
+      });
+      const { batches } = (renderer.scene as unknown as { scene: Scene }).scene;
+      const { data } = batches.find(({ shape }) => shape === 'shadow')!;
+      // Sent again each time that it changes.
+      expect(calls.some(({ name, args }) => name === 'bufferData' && args[1] === data)).toBe(data[21] !== last);
+      return (last = data[21]);
+    };
+    const ball = steelSeed('odyssee');
+    expect(phase(ball)).toBe(0);
+    expect(phase(ball, [0, 0.1])).toBeCloseTo(0.5 - 0.1 * Math.cos(1), 2);
+    expect(phase(ball, [3, 0.1])).toBe(0); // beside it
+    expect(phase(ball, [0, 1.5])).toBe(0); // far before it: half a unit changes nothing
+    expect(phase(ball, [3, 0.1], [0, 0.1])).toBeCloseTo(0.5 - 0.1 * Math.cos(1), 2);
+    expect(phase(7, [0, 0.1])).toBe(0); // not a ball
   });
 });
