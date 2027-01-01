@@ -140,10 +140,11 @@ function piercedLantern(w: Pen, x: number, z: number) {
 
 // ---------------------------------------------------------------------------------------------------------------- fixed playfield structures
 
-/** White limestone terrace stairs edged with turquoise tiles and brass rails, rising to the departure landing. */
-export function terraceRamp(w: Pen, points: readonly Vec3[]) {
-  const from = points[0];
+/** White limestone terrace stairs edged with turquoise tiles and brass rails. The carpet lies at their end, over a landing that is one step lower. */
+export function terraceRamp(w: Pen, path: readonly Vec3[]) {
+  const from = path[0];
   const widthAt = ([x, y, z]: Vec3) => lerp(1.75, 1.1, clamp(Math.hypot(x - from[0], y - from[1], z - from[2]) / 1.2));
+  const points = path.slice(0, -3);
   for (let i = 0; i + 1 < points.length; i++) {
     const [p, q] = [points[i], points[i + 1]];
     const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -153,7 +154,7 @@ export function terraceRamp(w: Pen, points: readonly Vec3[]) {
       w.box(0, -0.042, 0, widthAt(p), 0.08, Math.hypot(flat, dy) * 0.94, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
   }
   for (const side of BOTH) {
-    const edge = points.map((place, i): Vec3 => {
+    const edge = points.slice(0, -1).map((place, i): Vec3 => {
       const [nx, nz] = sideAt(points, i);
       const out = side * (widthAt(place) / 2 - 0.03);
       return [place[0] + nx * out, place[1], place[2] + nz * out];
@@ -164,12 +165,13 @@ export function terraceRamp(w: Pen, points: readonly Vec3[]) {
     w.tube(w.thin(edge).map(([x, y, z]) => [x, y + 0.32, z]), 0.032, 5);
     for (let i = 0; i < edge.length; i += 4) w.cylinder(edge[i][0], edge[i][1] + 0.16, edge[i][2], 0.03, 0.3);
   }
-  // Small tiled flat roof landing at the top of the terrace (1, 1.7, 0.3).
-  const [tx, ty, tz] = points.at(-1)!;
-  w.use('stone', CREAM, 3);
-  w.box(tx, ty - 0.045, tz - 0.06, 1.18, 0.09, 0.72, 0);
-  w.use('enamel', TURQUOISE, 4);
-  w.box(tx, ty + 0.005, tz - 0.06, 0.92, 0.02, 0.5, 0);
+  const [[ax, ay, az], [bx, by, bz]] = [points.at(-1)!, path.at(-1)!];
+  w.at((ax + bx) / 2, (ay + by) / 2 - 0.2, (az + bz) / 2, () => {
+    w.use('stone', CREAM, 3);
+    w.box(0, 0, 0.15, 1.18, 0.09, 1.25, 0);
+    w.use('enamel', TURQUOISE, 4);
+    w.box(0, 0.05, 0.15, 0.92, 0.02, 1, 0);
+  }, Math.atan2(bx - ax, bz - az), -Math.atan2(by - ay, Math.hypot(bx - ax, bz - az)));
 }
 
 /** Sandstone cave of the forty thieves hugging the cave wall chain, with heaps of brass gold tucked along its back curve. */
@@ -381,6 +383,7 @@ export function arabianNights(world: World): Scenery {
   const caveLamp = { at: [CAVE[0], 0.9, CAVE[1] + 0.45] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.5 };
   const sideLamp = { at: [-4.2, 1.0, 13.6] as Vec3, color: [...WARM_DAY] as [number, number, number], reach: 1.8 };
   const spot: [number, number, number, number] = [0, 0, 0, 0];
+  const tail: [number, number, number, number] = [0, 0, 0, 0];
 
   let crackCount = 0;
   let winGlow = 0.9;
@@ -453,14 +456,14 @@ export function arabianNights(world: World): Scenery {
       for (const [tx, , tz] of TOWERS) tower(w, tx, tz, 2.35);
       // Support bracket from the middle tower to the wire junction.
       w.use('brass', GOLD, 1);
-      w.rod([-0.3, 2.65, -1.45], [-0.3, 2.78, 0.48], 0.055, 6);
-      // One landing before the three pairs of wires fan out.
+      w.rod([-0.3, 2.5, -1.45], [-0.3, 2.55, 0.48], 0.055, 6);
+      // One landing before the three pairs of wires fan out. The carpet stops over its edge.
       w.use('enamel', TURQUOISE, 2);
-      w.sheet((u, v) => [lerp(-0.65, -0.02, u) + v * lerp(-1.12, 1.17, u),
-        lerp(2.85, lerp(2.22, 2.61, u), v), lerp(0.40, lerp(1.37, 1.36, u), v)], 8, 4);
+      w.sheet((u, v) => [lerp(-0.65, -0.02, u) + v * lerp(-1.12, 0.85, u),
+        lerp(2.63, lerp(2.22, 2.48, u), v), lerp(0.40, lerp(1.37, 1.36, u), v)], 8, 4);
       wireRail(w, byId.tower1.def.path!, GOLD, [0.4, 0.63, 0.86], { x: -5, height: 0.85 }, undefined, 7);
       wireRail(w, byId.tower2.def.path!, GOLD, [], undefined, undefined, 6);
-      wireRail(w, byId.tower3.def.path!, GOLD, [0.5, 0.67, 0.86], { x: LANE, height: 0.55 }, undefined, 6);
+      wireRail(w, byId.tower3.def.path!, GOLD, [0.5, 0.67, 0.86], { x: LANE, height: 0.55 }, undefined, 5);
       // Lane arch pillars (on the walls, clear of the lanes).
       lanePillars(w, -5, -4, 6.4, 0.85, 0.42);
       lanePillars(w, 3.2, 4.2, 6.2, 0.42, 0.55);
@@ -526,15 +529,15 @@ export function arabianNights(world: World): Scenery {
       const ball = view.riding('carpet');
       const spread = unrolled(view);
       const hover = ball ? 0 : 0.04 * Math.sin(time * 2.1) * smooth(dist / 0.8);
-      // Gentle banking angle into the aerial sweep.
-      const bank = ball ? 0.18 * Math.sin((dist / CARPET.long) * Math.PI * 2) : 0;
+      // Gentle banking angle into the aerial sweep. At the end it dips where the ball leaves it: ahead, or on its right.
+      const dips = 0.2 * arch(view.age('carpet') / 0.5);
+      const bank = ball ? 0.18 * Math.sin((dist / CARPET.long) * Math.PI * 2) : view.riding('tower3') ? -dips : 0;
       r.push();
       r.translate(spot[0], spot[1] + 0.08 + hover, spot[2]);
       r.rotateY(spot[3]);
-      const i = Math.min(ball?.i ?? 0, CARPET.points.length - 2);
-      const a = CARPET.points[i], b = CARPET.points[i + 1];
-      const pitch = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2]));
-      r.rotateZ(Math.max(-0.42, Math.min(0.42, pitch)));
+      // Its tail goes where its middle has been: first over the terrace, its fringe on the last step.
+      along(CARPET, Math.max(0, dist - 0.7), tail);
+      r.rotateZ(Math.min(0.42, (spot[1] - tail[1] + 0.04 * Math.max(0, 0.7 - dist)) / 0.7) - dips);
       r.rotateX(bank);
       r.scale(spread, 1, 1);
       show.carpet(r);

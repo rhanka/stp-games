@@ -32,9 +32,10 @@ export function flown(view: Night): number {
   return CARPET.long * (ball ? ball.s / ball.rail!.len : 1 - smooth(view.age('carpet') / BACK));
 }
 
-/** How far the carpet is unrolled on the terrace, from 0.38 (rolled at rest) to 1 (ready or flying). */
+/** How far the carpet is unrolled on the terrace, from 0.38 (rolled at rest) to 1 (ready, flying, or before a ball that climbs to it). */
 export const unrolled = (view: Night) => (
-  view.riding('carpet') || view.told >= 0 || view.step > 2 ? 1 : view.step === 2 ? 0.38 + 0.62 * smooth(view.since / 0.8) : 0.38
+  view.riding('carpet') || view.told >= 0 || view.step > 2 ? 1
+    : 0.38 + 0.62 * smooth(Math.max(flown(view), view.step === 2 ? view.since / 0.8 : 0, (view.riding('terrace')?.s ?? 0) / 6))
 );
 
 /** Index (0..2) of the tower that the carpet step currently asks for, or -1 outside that step. */
