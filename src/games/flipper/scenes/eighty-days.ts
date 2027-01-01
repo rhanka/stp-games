@@ -5,16 +5,28 @@
  */
 import type { Color } from '../../../gl/types';
 import type { Mood } from '../../../gl3d/moods';
+import { plate } from '../../../gl3d/shapes';
 import type { Renderer3D, Vec3 } from '../../../gl3d/types';
 import { model, models, plainWalls } from '../cabinet';
 import { along, arcOf, blend, cutOf, dice, dim, hex, hourOf, hull, lantern, lerp, moodsOf, Painter, palm, pane, type Pen, plankRamp, RAD, sideAt, skyOf, smoke, snow, stand, stars, times, TURN, water, waves, wireRail } from '../kit';
 import { arch, left, smooth, squash, tilt } from '../motion';
 import { curve, LANE, type World } from '../physics';
 import type { Place } from '../tables/types';
-import { car, CROSSING, day, east, SKIES, stamped, steamer, tips, TRACK, train, way } from './eighty-days.journey';
-import { BRASS, date, DAYS, GLOW, INK, INKS, IVORY, lining, MAP, onRoute, print, printAt, RED, RIM, seal, SNOW } from './eighty-days.paint';
-import { bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, PARTS, peak, pointed, roof, tree } from './eighty-days.props';
+import { car, CROSSING, day, east, LINE, SKIES, stamped, steamer, tips, train, way } from './eighty-days.journey';
+import {
+  AMBER, BARK, BLUEGREY, BRASS, CREAM, CRIMSON, DARK, date, DAYS, DEEP, FLIP, FLOOR_C, GLOW, GOLD, HIDE_C, HOLE_C, HOT_C,
+  INK, INKS, IRON, IVORY, LANDSCAPES, LEAF, LEATHER, lining, MAP, NAVY, OAK, OCHRE, onRoute, PALE, PLANK, print, printAt, RED, RIM, ROSE, RUST,
+  SAND_C, SEA_M, seal, SLATE, SNOW, STRAP, TAN,
+} from './eighty-days.paint';
+import { bulb, clockFace, cloud, crust, fir, groundOf, houses, lighthouse, PARTS, peak, roof, spin, tree } from './eighty-days.props';
 import type { Scenery, TableView } from './types';
+
+const HALF = Math.PI / 2;
+const painted = (w: Pen, draw: (p: Painter) => void, mat: 'satin' | 'matte' = 'satin', lift = 0.001, glow = 0) => {
+  const p = new Painter(w.cut);
+  draw(p);
+  p.draw(w, mat, lift, glow);
+};
 
 // ---------------------------------------------------------------------------------------------------------------- light
 
@@ -30,18 +42,12 @@ const MOODS = moodsOf([
 /** The dark theme: the night of the return at every step, and the street lamps on the edges of what shines. */
 const EVENING: Mood = { ...MOODS[4 * STEPS], exposure: 0.9, rim: { direction: [-0.3, 0.4, -0.8], color: [2.2, 1.3, 0.55] } };
 
-const LEATHER = hex('7a4a2c');
-const STRAP = hex('5b2c1a');
-const IRON = hex('2f4a45');
-const NAVY = hex('1f3b5c');
-const PLANK = hex('7c6e68');
-const DEEP = '1f7f8c';
+const [RIVER, QUIET] = ['5592a0', 'b98f7c'].map(hex);
 /** Rows of waves: height, depth. */
 const WAVES = [[0.78, -0.98], [0.91, -2.05], [1.04, -2.7]] as const;
-const RIVER = hex('5592a0');
 const colors = {
   body: 'satin', wood: LEATHER, brass: BRASS, shoulder: STRAP, wall: STRAP, sling: NAVY, rope: IVORY,
-  flipper: hex('2f6a5c'), band: hex('f6ecd9'), apron: STRAP, quiet: hex('b98f7c'),
+  flipper: FLIP, band: CREAM, apron: STRAP, quiet: QUIET,
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------- the planet
@@ -50,7 +56,7 @@ const colors = {
 let part = -1;
 /** Stands something on the planet, `a` degrees after London. */
 const place = (w: Pen, a: number, z: number, draw: () => void, size = 1) => {
-  if (part < 0 || Math.floor(a / 90 + PARTS) % PARTS === part) w.at(0, 0, 0, () => w.at(0, groundOf(z * 0.9) - 0.03, z * 0.9, () => w.scaled(size * 0.86, size * 0.86, size * 0.86, draw)), 0, 0, -a * RAD);
+  if (part < 0 || Math.floor(a / 90 + PARTS) % PARTS === part) w.at(0, 0, 0, () => put(w, 0, groundOf(z * 0.9) - 0.03, z * 0.9, size * 0.86, draw), 0, 0, -a * RAD);
 };
 
 /** Places around a point, turned to the player. */
@@ -58,7 +64,6 @@ const round = (n: number, r: number, x = 0, y = 0, z = 0): Vec3[] => times(n, (i
 /** Draws at a place, larger or smaller. */
 const put = (w: Pen, x: number, y: number, z: number, size: number, draw: () => void, turn = 0) => w.at(x, y, z, () => w.scaled(size, size, size, draw), turn);
 
-const LANDSCAPES = ['6d9a55', 'd8a23a', '1f7f8c', 'f4f8fc', '6d9a55'].map(hex);
 function ground(w: Pen) {
   const chance = dice(9);
   crust(w, part, (share, z) => {
@@ -70,12 +75,15 @@ function ground(w: Pen) {
     w.use(near === 2 ? 'satin' : 'earth', dim(river ? RIVER : blend(LANDSCAPES[from], LANDSCAPES[from + 1], t), chance(0.93, 1.05)), 1);
   });
 }
+const terraces = (w: Pen, lit = false) => {
+  for (const [a, z, count, seed, size] of w.cut ? TERRACES.slice(2) : TERRACES) place(w, a, z, () => houses(w, count, seed, lit), size);
+};
 /** The windows of the houses, the hall and the tower: they shine at night, and all of them once the story is told. */
 function lights(w: Pen) {
   w.use('matte', GLOW);
-  for (const [a, z, count, seed, size] of w.cut ? TERRACES.slice(2) : TERRACES) place(w, a, z, () => houses(w, count, seed, true), size);
+  terraces(w, true);
   place(w, ...TOWER, () => {
-    for (const turn of [0, 1, -1]) w.at(0, 2.27, 0, () => w.at(0, 0, 0.34, () => w.lathe(0, 0, 0, [[0.23, 0], [0.23, 0.02], [0, 0.02]], 20), 0, Math.PI / 2), (turn * Math.PI) / 2);
+    for (const turn of [0, 1, -1]) w.at(0, 2.27, 0, () => w.at(0, 0, 0.34, () => spin(w, 0, 0, 0, 20, 0.23, 0, 0.23, 0.02, 0, 0.02), 0, HALF), turn * HALF);
     for (let i = 0; i < 6; i++) pane(w, -2.3 + i * 0.32, 0.42, 0.36, 0.13, 0.35);
   });
   place(w, ...LIGHTHOUSE, () => lighthouse(w, true));
@@ -85,61 +93,60 @@ const TOWER = [6.5, -0.3] as const;
 const LIGHTHOUSE = [203, 1.2] as const;
 
 function london(w: Pen) {
-  const stone = hex('d9bd86');
   // The clock tower, and the long hall beside it.
   place(w, ...TOWER, () => {
-    w.use('stone', stone);
+    w.use('stone', SAND_C);
     w.box(0, 1, 0, 0.6, 2, 0.6, 0);
     w.box(0, 2.27, 0, 0.7, 0.6, 0.7, 0);
-    w.use('stone', dim(stone, 0.7));
+    w.use('stone', dim(SAND_C, 0.7));
     for (const s of [-0.18, 0.18]) w.box(s, 1, 0.3, 0.1, 1.9, 0.03, 0);
-    w.use('satin', '4a4f5c');
-    w.at(0, 2.6, 0, () => w.lathe(0, 0, 0, [[0.53, 0], [0.3, 0.31], [0.3, 0.5], [0.34, 0.5], [0, 1.15]], 4), Math.PI / 4);
-    w.use('brass', 'd8a23a');
+    w.use('satin', SLATE);
+    w.at(0, 2.6, 0, () => spin(w, 0, 0, 0, 4, 0.53, 0, 0.3, 0.31, 0.3, 0.5, 0.34, 0.5, 0, 1.15), Math.PI / 4);
+    w.use('brass', AMBER);
     for (const s of [-1, 1]) w.cone(s * 0.3, 2.7, 0.31, 0.06, 0.28);
-    w.use('stone', stone);
+    w.use('stone', SAND_C);
     w.box(-1.5, 0.36, 0, 2.3, 0.7, 0.66, 0);
-    w.use('satin', '4a4f5c');
+    w.use('satin', SLATE);
     w.at(-1.5, 0, 0, () => roof(w, 1.13, 0.34, 0.36, 0.7));
-    w.use('stone', dim(stone, 1.1));
-    if (w.cut < 2) for (let i = 0; i < 8; i++) w.lathe(-2.62 + i * 0.32, 0, 0.34, [[0.05, 0], [0.05, 0.8], [0, 1.02]], 4);
+    w.use('stone', dim(SAND_C, 1.1));
+    if (w.cut < 2) for (let i = 0; i < 8; i++) spin(w, -2.62 + i * 0.32, 0, 0.34, 4, 0.05, 0, 0.05, 0.8, 0, 1.02);
   });
   // The great dome.
   place(w, -14, -0.6, () => {
-    w.use('stone', 'f6ecd9');
+    w.use('stone', CREAM);
     w.box(0, 0.35, 0, 1.6, 0.7, 1, 0);
-    w.lathe(0, 0.7, 0, [[0.5, 0], [0.42, 0.14], [0.42, 0.6], [0.5, 0.67]], 16);
-    w.use('satin', '77879a');
-    w.lathe(0, 1.4, 0, [[0.47, 0], [0.42, 0.25], [0.27, 0.46], [0.1, 0.55], [0.1, 0.72], [0, 0.84]], 16);
+    spin(w, 0, 0.7, 0, 16, 0.5, 0, 0.42, 0.14, 0.42, 0.6, 0.5, 0.67);
+    w.use('satin', BLUEGREY);
+    spin(w, 0, 1.4, 0, 16, 0.47, 0, 0.42, 0.25, 0.27, 0.46, 0.1, 0.55, 0.1, 0.72, 0, 0.84);
   });
-  for (const [a, z, count, seed, size] of w.cut ? TERRACES.slice(2) : TERRACES) place(w, a, z, () => houses(w, count, seed), size);
-  for (const [a, z, size] of [[-20, 1.2, 1], [-7, 0.7, 0.9], [11, 1.2, 0.8], [19, 2.6, 0.7], [-36, 1.4, 1.2], [0.5, 2.7, 0.7]].slice(0, 6 - w.cut)) place(w, a, z, () => tree(w, a, '4f8a34'), size);
+  terraces(w);
+  for (const [a, z, size] of [[-20, 1.2, 1], [-7, 0.7, 0.9], [11, 1.2, 0.8], [19, 2.6, 0.7], [-36, 1.4, 1.2], [0.5, 2.7, 0.7]].slice(0, 6 - w.cut)) place(w, a, z, () => tree(w, a, LEAF), size);
 }
 function india(w: Pen) {
-  const [marble, rose] = [hex('f6ecd9'), hex('cf6f52')];
   // A palace of marble, with its towers and its gate.
   place(w, 90, -0.5, () => {
-    w.use('stone', dim(marble, 0.9));
+    w.use('stone', dim(CREAM, 0.9));
     w.box(0, 0.14, 0, 3.9, 0.28, 1.7, 0);
-    w.use('stone', marble);
+    w.use('stone', CREAM);
     w.box(0, 0.8, 0, 1.9, 1.1, 1.1, 0);
-    w.lathe(0, 1.34, 0, [[0.5, 0], [0.5, 0.25]], 18);
+    spin(w, 0, 1.34, 0, 18, 0.5, 0, 0.5, 0.25);
     bulb(w, 0, 1.58, 0, 0.58, 20);
     for (const s of [-1, 1]) {
-      w.lathe(s * 0.72, 1.34, 0.32, [[0.19, 0], [0.19, 0.3], [0.24, 0.32]], 10);
+      spin(w, s * 0.72, 1.34, 0.32, 10, 0.19, 0, 0.19, 0.3, 0.24, 0.32);
       bulb(w, s * 0.72, 1.64, 0.32, 0.23, 10);
-      w.lathe(s * 1.7, 0.28, 0.55, [[0.16, 0], [0.11, 1.7], [0.18, 1.74], [0.18, 1.8]], 10);
+      spin(w, s * 1.7, 0.28, 0.55, 10, 0.16, 0, 0.11, 1.7, 0.18, 1.74, 0.18, 1.8);
       bulb(w, s * 1.69, 2.1, 0.54, 0.15, 10);
     }
-    w.use('satin', '2f6a5c');
-    for (const x of [-0.62, 0, 0.62]) w.at(x, 0.28, 0.56, () => w.mesh(pointed()));
+    w.use('satin', FLIP);
+    const gate = plate([[-0.2, 0], [0.2, 0], [0.2, 0.42], [0.144, 0.56], [0, 0.7], [-0.144, 0.56], [-0.2, 0.42]], 0.02, 0);
+    for (const x of [-0.62, 0, 0.62]) w.at(x, 0.28, 0.56, () => w.mesh(gate));
   });
   // A temple of red stone, in steps.
   place(w, 114, 0.2, () => {
-    w.use('stone', rose);
+    w.use('stone', ROSE);
     w.box(-0.25, 0.15, 0, 1.4, 0.3, 1.3, 0);
     for (let i = 0; i < 7; i++) {
-      w.use('stone', dim(rose, i % 2 ? 0.8 : 1.05), i);
+      w.use('stone', dim(ROSE, i % 2 ? 0.8 : 1.05), i);
       const k = 1 - (i / 7) ** 1.7 * 0.8;
       w.box(-0.25, 0.42 + i * 0.27, 0, 0.98 * k, 0.26, 0.98 * k, 0);
     }
@@ -154,17 +161,17 @@ function ocean(w: Pen) {
   for (let i = 0; i < [44, 20, 12][w.cut]; i++) place(w, 137 + chance(0, 86), chance(-2.4, 2.9), () => w.tube([[-0.24, 0.03, 0], [0, 0.07, 0.03], [0.24, 0.03, 0]], (t) => 0.012 + 0.03 * Math.sin(Math.PI * t), 3), chance(0.8, 1.5));
   // A high mountain of snow over an island.
   place(w, 176, -1.1, () => {
-    w.use('earth', '5f7f86');
-    w.lathe(0, 0, 0, [[2.3, 0], [1.5, 0.55], [0.86, 1.35]], 18);
+    w.use('earth', SEA_M);
+    spin(w, 0, 0, 0, 18, 2.3, 0, 1.5, 0.55, 0.86, 1.35);
     w.use('satin', SNOW);
-    w.lathe(0, 0, 0, [[0.95, 1.2], [0.4, 2.1], [0.26, 2.2], [0, 2.17]], 18);
-    for (let i = 0; i < 9; i += w.cut ? 2 : 1) w.at(Math.sin(i * 0.5 - 2) * 2.1, 0.1, Math.cos(i * 0.5 - 2) * 1.6 + 0.4, () => tree(w, i, i % 2 ? '2f6a5c' : '4f8a34'));
+    spin(w, 0, 0, 0, 18, 0.95, 1.2, 0.4, 2.1, 0.26, 2.2, 0, 2.17);
+    for (let i = 0; i < 9; i += w.cut ? 2 : 1) w.at(Math.sin(i * 0.5 - 2) * 2.1, 0.1, Math.cos(i * 0.5 - 2) * 1.6 + 0.4, () => tree(w, i, i % 2 ? FLIP : LEAF));
   });
   place(w, ...LIGHTHOUSE, () => lighthouse(w));
 }
 function winter(w: Pen) {
-  for (const [a, z, size, seed] of [[250, -1.7, 1.75, 4], [238, -1.4, 1.35, 7], [287, -1.6, 1.6, 9], [300, -0.8, 1.1, 5]]) place(w, a, z, () => peak(w, seed, SNOW), size);
-  for (let i = 0; i < [14, 9, 4][w.cut]; i++) place(w, 230 + ((i * 31) % 75), 2.6 * ((i * 0.62) % 1), () => fir(w, i, SNOW));
+  for (const [a, z, size, seed] of [[250, -1.7, 1.75, 4], [238, -1.4, 1.35, 7], [287, -1.6, 1.6, 9], [300, -0.8, 1.1, 5]]) place(w, a, z, () => peak(w, seed), size);
+  for (let i = 0; i < [14, 9, 4][w.cut]; i++) place(w, 230 + ((i * 31) % 75), 2.6 * ((i * 0.62) % 1), () => fir(w, i));
 }
 /** It is far: on a weak device, what stands on it is as light as on the weakest one. */
 const quarter = (n: number) => (pen: Pen) => {
@@ -193,23 +200,20 @@ function luggage(w: Pen, wide: number, tall: number, deep: number, color: Color 
 }
 /** The label of a hotel or of a line: a round or a square of paper, and what was printed on it. */
 function label(w: Pen, i: number) {
-  w.use('satin', ['ffe6a8', 'd8a23a', IVORY][i % 3], i);
+  w.use('satin', [PALE, AMBER, IVORY][i % 3], i);
   if (i % 3) w.cylinder(0, 0, 0, 0.27, 0.025);
   else w.box(0, 0, 0, 0.5, 0.025, 0.52, 0);
-  const p = new Painter(w.cut);
-  seal(p, i % 3, undefined, INKS[(i + 1) % 3]);
-  w.at(0, 0.015, 0, () => p.draw(w, 'satin', 0.001));
+  w.at(0, 0.015, 0, () => painted(w, (p) => seal(p, i % 3, undefined, INKS[(i + 1) % 3])));
 }
 /** A street lamp of iron, and its height. Its light is drawn with those of the night. */
 const LAMP = 3.1;
 function post(w: Pen) {
-  const tall = LAMP;
   w.use('satin', IRON);
-  w.lathe(0, 0, 0, [[0.24, 0], [0.24, 0.12], [0.12, 0.2], [0.1, 0.5], [0.13, 0.55], [0.055, 0.65], [0.05, tall - 0.12], [0.12, tall]], 10);
-  w.at(0, tall, 0, () => {
-    w.lathe(0, 0.44, 0, [[0.28, 0], [0.1, 0.17], [0.05, 0.2], [0.05, 0.26], [0, 0.32]], 6);
-    w.use('matte', 'ffe6a8', 0, 0.35);
-    w.lathe(0, 0, 0, [[0.1, 0], [0.2, 0.44], [0, 0.44]], 6);
+  spin(w, 0, 0, 0, 10, 0.24, 0, 0.24, 0.12, 0.12, 0.2, 0.1, 0.5, 0.13, 0.55, 0.055, 0.65, 0.05, LAMP - 0.12, 0.12, LAMP);
+  w.at(0, LAMP, 0, () => {
+    spin(w, 0, 0.44, 0, 6, 0.28, 0, 0.1, 0.17, 0.05, 0.2, 0.05, 0.26, 0, 0.32);
+    w.use('matte', PALE, 0, 0.35);
+    spin(w, 0, 0, 0, 6, 0.1, 0, 0.2, 0.44, 0, 0.44);
   });
 }
 /** Street lamps along the quay: x, z. */
@@ -231,15 +235,15 @@ function quay(w: Pen) {
 function around(w: Pen) {
   for (const [x, z] of POSTS.slice(2)) w.at(x, 0, z, () => post(w));
   // Luggage, on both sides of the table: x, y, z, its turn, then its size.
-  const tones = ['2f6a5c', 'a5672f', 'a8322a', 'a5672f', NAVY, LEATHER];
+  const tones = [FLIP, OCHRE, CRIMSON, OCHRE, NAVY, LEATHER];
   [
     [-7.3, 0, 9.6, 0.25, 2, 1.1], [-7.1, 1.1, 9.5, -0.15, 1.4, 0.56], [-6.75, 0, 12.4, 0.1, 1.3, 0.7], [7.4, 0, 10.6, -0.3, 2.1, 1], [7.2, 0, 13.4, 0.35, 1.4, 0.8], [-9.9, 0, 11.6, 0.6, 2.2, 1.2],
     [10.6, 0, 9, -0.2, 2.3, 1.3], [10.4, 1.3, 9.1, 0.3, 1.5, 0.6]
   ].forEach(([x, y, z, turn, long, tall], i) => w.at(x, y, z, () => luggage(w, long, tall, 0.5 + long / 3, tones[i % 6], i + 3), turn));
   // The bollards of the quay.
   for (const x of [-9, 9.4, -14.6, 15, 21, -21]) {
-    w.use('satin', '23282c');
-    w.lathe(x, 0, -0.6, [[0.36, 0], [0.24, 0.12], [0.2, 0.5], [0.36, 0.64], [0.34, 0.74], [0, 0.84]], 14);
+    w.use('satin', DARK);
+    spin(w, x, 0, -0.6, 14, 0.36, 0, 0.24, 0.12, 0.2, 0.5, 0.36, 0.64, 0.34, 0.74, 0, 0.84);
   }
   for (const [x, z, seed, tall] of [[-8.5, 4, 3, 3], [-8.9, 6.2, 6, 2.4], [-10.6, 4.4, 9, 3.4]]) palm(w, dice(seed), x, 0, z, tall / 1.4, 0.1, seed, 1.4);
 }
@@ -248,58 +252,60 @@ function around(w: Pen) {
 
 /** Sleepers and rails, on brackets of iron that lean on the walls and on the trunk: the ball rolls under them. */
 function trestle(w: Pen) {
-  const line = TRACK.points.filter((_, i) => TRACK.at[i] > 1.1);
-  const last = line.length - 1;
+  const last = LINE.length - 1;
   const chance = dice(2);
   for (let i = 0; i < 2 * last; i += w.cut ? 2 * w.cut + 2 : 1) {
-    const [a, b] = [line[i >> 1], line[(i + 1) >> 1]];
-    const [nx, nz] = sideAt(line, i >> 1);
-    w.use('wood', dim(hex('8a6a45'), chance(0.74, 1.14)), chance(0, 30));
+    const [a, b] = [LINE[i >> 1], LINE[(i + 1) >> 1]];
+    const [nx, nz] = sideAt(LINE, i >> 1);
+    w.use('wood', dim(OAK, chance(0.74, 1.14)), chance(0, 30));
     w.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, (a[2] + b[2]) / 2, () => w.box(0, 0, 0, 0.075, 0.05, a[2] > 5 ? 0.42 : 0.74, 0), Math.atan2(nx, nz));
   }
-  const edge = (out: number, up: number) => w.thin(line.flatMap(([x, y, z], i) => up < 0 && z > 5 && x > 0
-    ? [] : [[x + sideAt(line, i)[0] * out, y + up, z + sideAt(line, i)[1] * out] as Vec3]), 14);
+  const edge = (out: number, up: number) => w.thin(LINE.flatMap(([x, y, z], i) => {
+    if (up < 0 && z > 5 && x > 0) return [];
+    const [nx, nz] = sideAt(LINE, i);
+    return [[x + nx * out, y + up, z + nz * out] as Vec3];
+  }), 14);
   w.use('steel', 'b9c0c8');
   for (const s of [-0.2, 0.2]) w.tube(edge(s, 0), 0.03, w.cut > 1 ? 3 : 4);
   w.use('satin', IRON);
   for (const s of [-0.3, 0.3]) w.tube(edge(s, -0.12), 0.045, w.cut > 1 ? 3 : 4);
   // Brackets along the wall and the elephant. The siding turns inboard before the quay.
   for (let i = 2; i < last; i += w.cut ? 6 : 4) {
-    const [x, y, z] = line[i];
+    const [x, y, z] = LINE[i];
     const near = x < -2.8 && z > 2.6;
     if (!near && z >= 4) continue;
     const far = Math.hypot(x, z - 5);
     const [out, up] = near ? [4, 0.8] : [5.3, 0.84];
     const foot: Vec3 = [(x / far) * out, up, 5 + ((z - 5) / far) * out];
-    const [nx, nz] = sideAt(line, i);
+    const [nx, nz] = sideAt(LINE, i);
     for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
     if (near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
   }
   // Buffers at the end.
-  const [x, y, z] = line[last];
+  const [x, y, z] = LINE[last];
   w.use('enamel', RED);
   w.box(x, y + 0.16, z, 0.72, 0.13, 0.12, 0.02);
 }
 /** The engine, its chimney ahead: +x is forward. */
 function engine(w: Pen) {
-  w.use('enamel', '23282c');
+  w.use('enamel', DARK);
   w.box(0.02, 0.2, 0, 1.13, 0.09, 0.5, 0.02);
-  w.use('enamel', '2f6a5c');
-  w.at(-0.12, 0.45, 0, () => w.lathe(0, 0, 0, [[0.2, 0], [0.2, 0.66], [0, 0.66]], 16), 0, 0, -Math.PI / 2);
+  w.use('enamel', FLIP);
+  w.at(-0.12, 0.45, 0, () => spin(w, 0, 0, 0, 16, 0.2, 0, 0.2, 0.66, 0, 0.66), 0, 0, -HALF);
   w.box(-0.34, 0.47, 0, 0.36, 0.5, 0.5, 0.03);
-  w.use('enamel', '23282c');
+  w.use('enamel', DARK);
   w.box(-0.36, 0.77, 0, 0.5, 0.06, 0.6, 0.02);
-  w.lathe(0.4, 0.6, 0, [[0.08, 0], [0.075, 0.24], [0.17, 0.42], [0.1, 0.46], [0.09, 0.3]], 12);
-  w.at(0.54, 0.45, 0, () => w.lathe(0, 0, 0, [[0.21, 0], [0.21, 0.04], [0, 0.06]], 16), 0, 0, -Math.PI / 2);
-  w.use('brass', 'e0b86a');
-  w.lathe(0.06, 0.63, 0, [[0.12, 0], [0.12, 0.08], [0.08, 0.17], [0, 0.2]], 12);
+  spin(w, 0.4, 0.6, 0, 12, 0.08, 0, 0.075, 0.24, 0.17, 0.42, 0.1, 0.46, 0.09, 0.3);
+  w.at(0.54, 0.45, 0, () => spin(w, 0, 0, 0, 16, 0.21, 0, 0.21, 0.04, 0, 0.06), 0, 0, -HALF);
+  w.use('brass', GOLD);
+  spin(w, 0.06, 0.63, 0, 12, 0.12, 0, 0.12, 0.08, 0.08, 0.17, 0, 0.2);
   // What pushes the snow and the cows aside.
   w.use('enamel', RED);
   for (const s of [-1, 0, 1]) w.rod([0.55, 0.2, s * 0.2], [0.8, 0.06, s * 0.08], 0.03, 4);
 }
 /** A wagon with low sides: the ball sits in it. Wider than the ball, and of another colour than the floor: it is seen all around. */
 function wagon(w: Pen) {
-  w.use('enamel', '1f7f8c');
+  w.use('enamel', DEEP);
   w.box(0, -0.16, 0, 1.1, 0.07, 0.94, 0.01);
   for (const s of [-1, 1]) {
     w.box(s * 0.53, -0.01, 0, 0.05, 0.26, 0.94, 0.01);
@@ -315,29 +321,29 @@ function wheels(w: Pen) {
     w.tube(round(w.cut ? 6 : 10, 0.13), 0.026, w.cut ? 3 : 4, true);
     for (let i = 0; i < 3; i++) w.at(0, 0, 0, () => w.box(0, 0, 0, 0.25, 0.025, 0.025, 0), 0, 0, (i * Math.PI) / 3);
   });
-  w.use('steel', '77879a');
+  w.use('steel', BLUEGREY);
   w.rod([0, 0, -0.26], [0, 0, 0.26], 0.025, 5);
 }
 /** The paddle steamer, bow at +x, its deck at 0: the ball stands behind the funnel. */
 function ship(w: Pen) {
-  hull(w, 1.4, 0.45, [[-0.62, -0.2, 0.6, 0.92, hex('a8322a')], [-0.2, 0.06, 0.93, 1, hex('23282c')], [0.06, 0.12, 1, 1, IVORY]], hex('c08a5a'));
+  hull(w, 1.4, 0.45, [[-0.62, -0.2, 0.6, 0.92, CRIMSON], [-0.2, 0.06, 0.93, 1, DARK], [0.06, 0.12, 1, 1, IVORY]], TAN);
   // Cabins, funnel, masts, the boxes of the wheels.
   w.use('enamel', IVORY);
   w.box(0.42, 0.2, 0, 0.8, 0.32, 0.5, 0.03);
   w.box(0.65, 0.44, 0, 0.3, 0.18, 0.36, 0.02);
-  w.use('satin', '7a4a2c');
+  w.use('satin', LEATHER);
   w.box(0.42, 0.38, 0, 0.89, 0.035, 0.6, 0);
-  w.use('enamel', 'c8452f');
-  w.lathe(0.3, 0.38, 0, [[0.15, 0], [0.14, 0.6]], 16);
-  w.use('enamel', '23282c');
-  w.lathe(0.3, 1, 0, [[0.14, 0], [0.16, 0.05], [0.14, 0.18], [0.1, 0.18], [0.1, 0.1]], 16);
+  w.use('enamel', RUST);
+  spin(w, 0.3, 0.38, 0, 16, 0.15, 0, 0.14, 0.6);
+  w.use('enamel', DARK);
+  spin(w, 0.3, 1, 0, 16, 0.14, 0, 0.16, 0.05, 0.14, 0.18, 0.1, 0.18, 0.1, 0.1);
   for (const s of [-1, 1]) {
     w.use('enamel', IVORY);
-    w.at(0.12, 0.02, s * 0.56, () => w.lathe(0, -0.09, 0, [[0.4, 0], [0.4, 0.18], [0, 0.18]], 20), 0, (s * Math.PI) / 2);
+    w.at(0.12, 0.02, s * 0.56, () => spin(w, 0, -0.09, 0, 20, 0.4, 0, 0.4, 0.18, 0, 0.18), 0, s * HALF);
     w.use('brass', BRASS);
     w.tube(round(12, 0.39, 0.12, 0.02, s * 0.66), 0.03, 4, true);
   }
-  w.use('wood', 'a5672f');
+  w.use('wood', OCHRE);
   w.rod([1, 0, 0], [0.95, 1.5, 0], 0.03, 5);
   w.rod([-1.28, 0, 0], [-1.3, 1.3, 0], 0.03, 5);
   w.use('sail', IVORY);
@@ -349,28 +355,27 @@ function ship(w: Pen) {
 const LAMPS = [
   (w: Pen) => {
     w.use('brass', BRASS);
-    w.lathe(0, 0.44, 0, [[0.3, 0], [0.3, 0.05], [0.2, 0.1]], 8);
-    w.lathe(0, 1, 0, [[0.4, 0], [0.42, 0.05], [0.16, 0.24], [0.1, 0.26], [0.1, 0.33], [0, 0.38]], 8);
+    spin(w, 0, 0.44, 0, 8, 0.3, 0, 0.3, 0.05, 0.2, 0.1);
+    spin(w, 0, 1, 0, 8, 0.4, 0, 0.42, 0.05, 0.16, 0.24, 0.1, 0.26, 0.1, 0.33, 0, 0.38);
+    w.use('matte', PALE, 0, 0.45);
+    spin(w, 0, 0.5, 0, 8, 0.22, 0, 0.35, 0.53);
   },
   (w: Pen) => {
-    w.use('satin', '3a1c14');
-    w.lathe(0, 0.44, 0, [[0.24, 0], [0.24, 0.08]], 12);
-    w.lathe(0, 1.2, 0, [[0.24, 0], [0.23, 0.08], [0.05, 0.1], [0.05, 0.18], [0, 0.2]], 12);
-    w.use('satin', 'c8452f');
-    for (const y of w.cut ? [0.86] : [0.7, 0.86, 1.02]) w.at(0, y, 0, () => w.tube(round(12, 0.44), 0.014, 3, true), 0, Math.PI / 2);
+    w.use('satin', BARK);
+    spin(w, 0, 0.44, 0, 12, 0.24, 0, 0.24, 0.08);
+    spin(w, 0, 1.2, 0, 12, 0.24, 0, 0.23, 0.08, 0.05, 0.1, 0.05, 0.18, 0, 0.2);
+    w.use('satin', RUST);
+    for (const y of w.cut ? [0.86] : [0.7, 0.86, 1.02]) w.at(0, y, 0, () => w.tube(round(12, 0.44), 0.014, 3, true), 0, HALF);
+    w.use('matte', 'ff9a5a', 0, 0.45);
+    spin(w, 0, 0.5, 0, 18, 0.24, 0, 0.4, 0.14, 0.46, 0.36, 0.4, 0.6, 0.24, 0.7);
   },
-  (w: Pen) => w.at(0, 0.4, 0, () => w.scaled(1.9, 1.7, 1.9, () => lantern(w, 0, 0, 0, BRASS, TINTS[2]))),
+  (w: Pen) => w.at(0, 0.4, 0, () => w.scaled(1.9, 1.7, 1.9, () => lantern(w, 0, 0, 0, BRASS, CREAM))),
 ];
-const SHADES: ((w: Pen) => void)[] = [
-  (w) => w.lathe(0, 0.5, 0, [[0.22, 0], [0.35, 0.53]], 8),
-  (w) => w.lathe(0, 0.5, 0, [[0.24, 0], [0.4, 0.14], [0.46, 0.36], [0.4, 0.6], [0.24, 0.7]], 18),
-];
-const TINTS = ['ffe6a8', 'ff9a5a', 'f6ecd9'].map(hex);
 function foot(w: Pen) {
-  w.use('enamel', '7a2430');
-  w.lathe(0, 0, 0, [[0.6, 0], [0.62, 0.06], [0.56, 0.14], [0.48, 0.34], [0.3, 0.44]], 22);
+  w.use('enamel', FLOOR_C);
+  spin(w, 0, 0, 0, 22, 0.6, 0, 0.62, 0.06, 0.56, 0.14, 0.48, 0.34, 0.3, 0.44);
   w.use('brass', BRASS);
-  w.lathe(0, 0.1, 0, [[0.6, 0], [0.62, 0.035], [0.58, 0.07]], 22);
+  spin(w, 0, 0.1, 0, 22, 0.6, 0, 0.62, 0.035, 0.58, 0.07);
 }
 function stampOf(n: number) {
   return (w: Pen) => {
@@ -378,31 +383,26 @@ function stampOf(n: number) {
     // A plate, from the floor to its top, with the picture on its face.
     w.use('enamel', INKS[n], n);
     w.box(0, 0.24, 0, 0.5, 0.5, 0.12, 0.02);
-    w.at(0, 0.46, 0, () => w.slab(oval(1), 0, 0.12, 0.02), 0, Math.PI / 2);
+    w.at(0, 0.46, 0, () => w.slab(oval(1), 0, 0.12, 0.02), 0, HALF);
     w.use('enamel', IVORY);
-    w.at(0, 0.5, 0.052, () => w.slab(oval(0.8), 0, 0.03, 0.005), 0, Math.PI / 2);
-    const p = new Painter(w.cut);
-    seal(p, n);
-    w.at(0, 0.5, 0.072, () => w.scaled(1.15, 1, 1.35, () => p.draw(w, 'satin', 0.001)), 0, Math.PI / 2);
+    w.at(0, 0.5, 0.052, () => w.slab(oval(0.8), 0, 0.03, 0.005), 0, HALF);
+    w.at(0, 0.5, 0.072, () => w.scaled(1.15, 1, 1.35, () => painted(w, (p) => seal(p, n))), 0, HALF);
   };
 }
-const HIDE = hex('8d8378');
 /** Where the trunk hangs: 1 before the elephant, which is turned by 0.75. */
-const TRUNK = [-5.86831, 5.73164] as const;
+const TRUNK = [-5.87, 5.73] as const;
 /** An elephant of carved wood, its head towards +x; the trunk moves. */
 function elephant(w: Pen) {
-  w.use('turned', HIDE);
+  w.use('turned', HIDE_C);
   w.scaled(1.26, 1, 0.9, () => w.lump(0, 1, 0, 0.6, 2, 18, 0.02));
-  for (const [x, z] of [[-0.45, -0.3], [-0.45, 0.3], [0.4, -0.3], [0.4, 0.3]]) {
-    w.lathe(x, 0, z, [[0.2, 0], [0.19, 0.2], [0.2, 0.7], [0.23, 0.9]], 12);
-  }
+  for (const x of [-0.45, 0.4]) for (const z of [-0.3, 0.3]) spin(w, x, 0, z, 12, 0.2, 0, 0.19, 0.2, 0.2, 0.7, 0.23, 0.9);
   w.at(0.86, 1.32, 0, () => w.scaled(0.93, 1.05, 0.9, () => w.lump(0, 0, 0, 0.42, 5, 16, 0.02)));
   for (const s of [-1, 1]) {
-    w.use('turned', dim(HIDE, 0.86));
+    w.use('turned', dim(HIDE_C, 0.86));
     w.at(0.6, 1.32, s * 0.5, () => w.scaled(0.75, 1, 0.2, () => w.lump(0, 0, 0, 0.42, 3, 14, 0.05)), s * 0.6);
-    w.use('ceramic', 'f6ecd9');
+    w.use('ceramic', CREAM);
     w.tube([[1.13, 1.1, s * 0.16], [1.34, 0.98, s * 0.2], [1.52, 1.06, s * 0.19]], (t) => 0.05 - 0.035 * t, 6);
-    w.use('ceramic', '180d10');
+    w.use('ceramic', HOLE_C);
     w.lump(1.13, 1.46, s * 0.27, 0.05, 1, 8, 0);
   }
   // The cloth and the seat for two travellers.
@@ -411,15 +411,15 @@ function elephant(w: Pen) {
     const a = (v - 0.5) * 3.2;
     return [(u - 0.5) * 0.95, Math.cos(a) * 0.63, Math.sin(a) * 0.58];
   }, 6, 12));
-  w.use('wood', '7a4a2c');
+  w.use('wood', LEATHER);
   w.box(0, 1.77, 0, 0.72, 0.2, 0.58, 0.03);
   for (const x of [-0.32, 0.33]) for (const z of [-0.26, 0.26]) w.cylinder(x, 2.04, z, 0.022, 0.5);
-  w.use('cloth', 'd8a23a');
-  w.at(0, 2.26, 0, () => w.lathe(0, 0, 0, [[0.56, 0], [0.4, 0.16], [0, 0.3]], 8), Math.PI / 8);
+  w.use('cloth', AMBER);
+  w.at(0, 2.26, 0, () => spin(w, 0, 0, 0, 8, 0.56, 0, 0.4, 0.16, 0, 0.3), Math.PI / 8);
 }
 /** The trunk, from the head: straight down at 0. */
 function trunk(w: Pen) {
-  w.use('turned', HIDE);
+  w.use('turned', HIDE_C);
   w.tube([[0, 0, 0], [0.16, -0.14, 0], [0.24, -0.42, 0], [0.24, -0.74, 0], [0.34, -0.92, 0], [0.5, -0.93, 0]], (t) => 0.16 - 0.09 * t, 9);
 }
 /** Snow, firs, and the way of the sledge. */
@@ -427,40 +427,38 @@ function slope(w: Pen) {
   w.use('satin', SNOW);
   w.at(7, 0, 5, () => w.scaled(1.3, 0.42, 2.1, () => w.lump(0, 0, 0, 1, 4, 20, 0.05)));
   w.at(8.5, 0, 3.6, () => w.scaled(1.3, 0.6, 1.4, () => w.lump(0, 0, 0, 1, 7, 16, 0.07)));
-  for (const [x, y, z, size] of [[8.3, 0.4, 3.4, 1.5], [9.2, 0.3, 4.5, 1.2], [7.7, 0.25, 2.7, 1]]) put(w, x, y, z, size, () => fir(w, x, SNOW));
+  for (const [x, y, z, size] of [[8.3, 0.4, 3.4, 1.5], [9.2, 0.3, 4.5, 1.2], [7.7, 0.25, 2.7, 1]]) put(w, x, y, z, size, () => fir(w, x));
 }
 function sledge(w: Pen) {
-  w.use('wood', 'a5672f');
+  w.use('wood', OCHRE);
   w.box(0, 0.22, 0, 1.15, 0.05, 0.62, 0);
-  w.use('steel', '77879a');
-  for (const s of [-1, 1]) {
-    w.tube([[-0.6, 0.05, s * 0.3], [0.5, 0.05, s * 0.3], [0.73, 0.12, s * 0.3], [0.78, 0.28, s * 0.3]], 0.03, 5);
-  }
-  w.use('wood', '7a4a2c');
+  w.use('steel', BLUEGREY);
+  for (const s of [-1, 1]) w.tube([[-0.6, 0.05, s * 0.3], [0.5, 0.05, s * 0.3], [0.73, 0.12, s * 0.3], [0.78, 0.28, s * 0.3]], 0.03, 5);
+  w.use('wood', LEATHER);
   w.rod([0.12, 0.2, 0], [0.12, 1.95, 0], 0.035, 6);
-  w.use('sail', 'f6ecd9');
+  w.use('sail', CREAM);
   w.sheet((u, v) => [0.1 - u * lerp(0.8, 0.12, v), lerp(0.6, 1.86, v), 0.2 * Math.sin(u * 2.8) * (1 - 0.5 * v)], 6, 6);
   w.use('cloth', '3f6a86');
   w.box(-0.32, 0.33, 0, 0.4, 0.18, 0.4);
 }
 /** The gong hangs from its frame. */
 function gongFrame(w: Pen) {
-  w.use('enamel', 'a8322a');
+  w.use('enamel', CRIMSON);
   for (const s of [-1, 1]) w.rod([s * 0.66, 0, 0], [s * 0.7, 1.36, 0], 0.06, 8);
   w.tube([[-0.92, 1.42, 0], [-0.6, 1.34, 0], [0.6, 1.34, 0], [0.92, 1.42, 0]], 0.065, 8);
 }
 function gong(w: Pen) {
   w.at(0, -0.76, 0, () => {
     w.use('brass', 'd98a4a');
-    w.lathe(0, -0.045, 0, [[0.5, 0], [0.52, 0.02], [0.52, 0.07], [0.46, 0.09], [0.2, 0.085], [0.17, 0.13], [0, 0.15]], 28);
-  }, 0, Math.PI / 2);
+    spin(w, 0, -0.045, 0, 28, 0.5, 0, 0.52, 0.02, 0.52, 0.07, 0.46, 0.09, 0.2, 0.085, 0.17, 0.13, 0, 0.15);
+  }, 0, HALF);
 }
 /** The trolley of the porter. */
 function trolley(w: Pen) {
-  w.use('wood', '7a4a2c');
+  w.use('wood', LEATHER);
   w.box(0, 0.24, 0, 1.36, 0.07, 0.6, 0);
   w.use('satin', IRON);
-  for (const x of [-0.46, 0.46]) w.at(x, 0.13, 0.26, () => w.lathe(0, -0.03, 0, [[0.12, 0], [0.12, 0.06], [0, 0.06]], 12), 0, Math.PI / 2);
+  for (const x of [-0.46, 0.46]) w.at(x, 0.13, 0.26, () => spin(w, 0, -0.03, 0, 12, 0.12, 0, 0.12, 0.06, 0, 0.06), 0, HALF);
   w.tube([[-0.68, 0.26, -0.24], [-0.74, 1.02, -0.24], [-0.74, 1.02, 0.24], [-0.68, 0.26, 0.24]], 0.03, 5);
   w.at(-0.3, 0.28, 0, () => luggage(w, 0.72, 0.44, 0.52, NAVY, 43));
   w.at(0.38, 0.28, 0, () => luggage(w, 0.5, 0.36, 0.5, BRASS, 45));
@@ -471,9 +469,9 @@ function clock(w: Pen) {
   w.use('satin', IRON);
   for (const s of [-1, 1]) w.rod([s * 0.56, 0, 0], [s * 0.54, 1.02, 0], 0.055, 8);
   w.box(0, 0.6, 0, 1.36, 0.94, 0.22, 0.04);
-  w.at(0, 1.66, 0, () => w.lathe(0, -0.13, 0, [[0.56, 0], [0.6, 0.05], [0.6, 0.2], [0.53, 0.26], [0.53, 0.2]], 28), 0, Math.PI / 2);
+  w.at(0, 1.66, 0, () => spin(w, 0, -0.13, 0, 28, 0.56, 0, 0.6, 0.05, 0.6, 0.2, 0.53, 0.26, 0.53, 0.2), 0, HALF);
   // Two leaves of the calendar.
-  w.use('satin', '23282c');
+  w.use('satin', DARK);
   for (const s of [-1, 1]) w.box(s * 0.31, 0.62, 0.12, 0.56, 0.78, 0.03, 0.02);
   w.use('brass', BRASS);
   for (const y of [0.2, 1.06]) w.box(0, y, 0.13, 1.3, 0.035, 0.04, 0);
@@ -504,51 +502,39 @@ export function eightyDays(world: World): Scenery {
   const { byId } = world;
   const plateOf = (id: string) => {
     const [a, b] = byId[id].def.p!;
-    return { id, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, turn: Math.atan2(a[1] - b[1], b[0] - a[0]) };
+    return [id, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(a[1] - b[1], b[0] - a[0])] as const;
   };
-  const stamps = ['stamp1', 'stamp2', 'stamp3'].map((id, n) => ({ ...plateOf(id), show: model(id, stampOf(n)) }));
+  const stamps = ['stamp1', 'stamp2', 'stamp3'].map((id, n) => [...plateOf(id), model(id, stampOf(n))] as const);
   // What changes with the story, in one model: the leaves of the calendar, and the pages where the stamps print.
   let [today, printed] = [1, 0];
   const papers = model('papers', (w) => {
-    const painted = (paint: (p: Painter) => void) => {
-      const p = new Painter(w.cut);
-      paint(p);
-      p.draw(w, 'matte', 0.0008, 0.35);
-    };
-    w.at(...CLOCK.at, () => w.at(0, 0.62, 0.15, () => painted((p) => date(p, today)), 0, Math.PI / 2), CLOCK.turn);
-    w.at(0, 0.06, 0, () => painted((p) => stamps.forEach((_, i) => (printed >> i) % 2 && print(p, i))));
+    w.at(...CLOCK.at, () => w.at(0, 0.62, 0.15, () => painted(w, (p) => date(p, today), 'matte', 0.0008, 0.35), 0, HALF), CLOCK.turn);
+    w.at(0, 0.06, 0, () => painted(w, (p) => stamps.forEach((_, i) => (printed >> i) % 2 && print(p, i)), 'matte', 0.0008, 0.35));
   });
   const [bell, porter] = ['gong', 'porter'].map(plateOf);
-  // The ends of the left target go the other way.
-  bell.turn += Math.PI;
-  const lanterns = ['lantern1', 'lantern2', 'lantern3'].map((id, n) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], show: model(id, (w) => {
+  const lanterns = ['lantern1', 'lantern2', 'lantern3'].map((id, n) => [id, ...byId[id].def.at!, model(id, (w) => {
     foot(w);
     LAMPS[n](w);
-    w.use('matte', TINTS[n], 0, 0.45);
-    SHADES[n]?.(w);
-  }) }));
-  const WAY = hex('c08a5a');
-  /** The bridge at the end of the quay stands up while the train passes, but never under a ball. */
+  })] as const);
   const ramp = curve(byId.quay.def.path!, 0.3);
   const hinge = ramp.findIndex(([, , z]) => z < 2.35);
   const quayLamp = { at: [-0.4, 2.2, 2.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 3.4 };
   const nearLamp = { at: [-0.4, 2.4, 13.6] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 4.2 };
   const at: [number, number, number, number] = [0, 0, 0, 0];
-
   const show = models({
     lights, ship, engine, wagon, wheels, trunk, sledge, gong, trolley, cloud,
-    wave: (w) => waves(w, [DEEP, '5592a0', 'f4f8fc']),
+    wave: (w) => waves(w, ['1f7f8c', '5592a0', 'f4f8fc']),
     bridge(w) {
       const [x, y, z] = ramp[hinge];
-      w.at(-x, -y, -z, () => plankRamp(w, ramp.slice(hinge), 0.96, WAY, IVORY));
+      w.at(-x, -y, -z, () => plankRamp(w, ramp.slice(hinge), 0.96, TAN, IVORY));
     },
     hand(w) {
-      w.use('brass', 'e0b86a');
+      w.use('brass', GOLD);
       w.slab([[0.075, -0.48], [0.02, RIM - 0.42], [-0.02, RIM - 0.42], [-0.075, -0.48]], 0.05, 0.03, 0);
     },
     dot(w) {
-      w.use('matte', 'ff5a3a');
-      w.lathe(0, 0, 0, [[0.075, 0], [0, 0.025]], 6);
+      w.use('matte', HOT_C);
+      spin(w, 0, 0, 0, 6, 0.075, 0, 0, 0.025);
     },
   });
   const planet = times(PARTS, (n) => model(`planet ${n}`, quarter(n)));
@@ -578,7 +564,7 @@ export function eightyDays(world: World): Scenery {
     still(w, room = true) {
       if (room) {
         quay(w);
-        for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
+        for (const [y, z] of WAVES) water(w, '1f7f8c', y, z - 0.01);
         for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
       }
       // The trunk: straps over its edge, corners of brass.
@@ -597,38 +583,38 @@ export function eightyDays(world: World): Scenery {
       // The platform: a ring of brass around the way down, and a roof of iron and glass over the wagon that waits.
       const [sx, sz] = byId.station.def.at!;
       w.use('brass', BRASS);
-      w.lathe(sx, 0, sz, [[0.68, 0], [0.68, 0.03], [0.6, 0.05], [0.54, 0.03]], 28);
-      w.use('matte', '180d10');
+      spin(w, sx, 0, sz, 28, 0.68, 0, 0.68, 0.03, 0.6, 0.05, 0.54, 0.03);
+      w.use('matte', HOLE_C);
       w.cylinder(sx, 0.012, sz, 0.55, 0.012);
       // Posts on the wall of the elephant.
       w.use('satin', IRON);
       for (const z of [3.95, 4.9]) w.rod([-3.9, 0.4, z], [-3.9, 2.14, z], 0.05, 7);
       for (let i = 0; i < 6; i++) {
-        w.use('cloth', i % 2 ? '2f6a5c' : 'f6ecd9', 1);
+        w.use('cloth', i % 2 ? FLIP : CREAM, 1);
         w.sheet((u, v) => [u - 4.3, 2.2 - 0.32 * u * u + 0.06 * Math.sin(u * 3), 3.4 + 0.32 * (i + v)], 5, 1);
       }
 
-      w.use('brass', 'e0b86a');
-      w.lathe(MAP[0], 0.04, MAP[1], [[0.2, 0], [0.16, 0.05], [0, 0.07]], 18); // low: a ball rolls over it
+      w.use('brass', GOLD);
+      spin(w, MAP[0], 0.04, MAP[1], 18, 0.2, 0, 0.16, 0.05, 0, 0.07); // low: a ball rolls over it
       trestle(w);
-      plankRamp(w, ramp.slice(0, hinge + 1), 1.1, WAY, IVORY, 1, 1.75);
-      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 }, undefined, 2);
+      plankRamp(w, ramp.slice(0, hinge + 1), 1.1, TAN, IVORY, 1, 1.75);
+      wireRail(w, byId.coast.def.path!, GOLD, [0.4, 0.593, 0.778], { x: LANE, height: 0.55 }, undefined, 2);
       if (room) {
         slope(w);
         w.at(-6.6, 0, 5.05, () => {
-          w.use('earth', 'c08a5a');
+          w.use('earth', TAN);
           w.scaled(1.4, 0.1, 1.15, () => w.lump(0, 0, 0, 1, 3, 18, 0.03));
         });
         put(w, -6.6, 0.06, 5.05, 0.88, () => elephant(w), -0.75);
       }
-      put(w, bell.x, 0, bell.z, 1.15, () => gongFrame(w), bell.turn);
+      put(w, bell[1], 0, bell[2], 1.15, () => gongFrame(w), bell[3] + Math.PI);
       w.at(...CLOCK.at, () => {
         clock(w);
         w.at(0, 1.66, 0.1, () => clockFace(w));
       }, CLOCK.turn);
-      for (const { x, z } of lanterns) {
+      for (const [, x, z] of lanterns) {
         w.use('brass', BRASS);
-        w.lathe(x, 0, z, [[0.7, 0], [0.7, 0.02], [0.62, 0.03]], 26);
+        spin(w, x, 0, z, 26, 0.7, 0, 0.7, 0.02, 0.62, 0.03);
       }
     },
     around,
@@ -638,7 +624,7 @@ export function eightyDays(world: World): Scenery {
         const round = way(view);
         if (round % 1) turned = view.time;
         printed = 0;
-        for (let i = 0; i < stamps.length; i++) if (stamped(view, stamps[i].id)) printed |= 1 << i;
+        for (let i = 0; i < stamps.length; i++) if (stamped(view, stamps[i][0])) printed |= 1 << i;
         return Math.round(STEPS * round) + (round % 1 ? 0.5 : 0) + 200 * Math.round(4 * homeOf(view)) + 1000 * printed;
       },
       draw(r, view) {
@@ -729,14 +715,14 @@ export function eightyDays(world: World): Scenery {
       r.pop();
 
       for (let i = 0; i < stamps.length; i++) {
-        const { id, x, z, turn, show: plate } = stamps[i];
+        const [id, x, z, turn, plate] = stamps[i];
         const stands = view.up(id);
         if (stands > 0) stand(r, plate, x, 0, z, turn, (1 - stands) * 1.4); // it falls towards the passport, as a stamp does
         const wet = left(view.reached(id), 0.5);
         if (wet > 0) r.halo(printAt(i)[0], 0.1, printAt(i)[1], 1.6 * wet, RING, true);
       }
       for (let i = 0; i < lanterns.length; i++) {
-        const { id, x, z, show: lamp } = lanterns[i];
+        const [id, x, z, lamp] = lanterns[i];
         const age = view.age(id);
         const size = squash(age);
         r.push();
@@ -751,11 +737,11 @@ export function eightyDays(world: World): Scenery {
 
       // The gong swings three times, in a ring of light.
       const struck = view.age('gong');
-      stand(r, show.gong, bell.x, 1.52, bell.z, bell.turn, 12 * RAD * left(struck, 1.4) * Math.cos(struck * 13.5), 0, 1.2, 0.5 * left(struck, 0.6));
-      if (struck < 0.6) r.halo(bell.x, 0.66, bell.z, 1.6 + 3 * (struck / 0.6), RING);
+      stand(r, show.gong, bell[1], 1.52, bell[2], bell[3] + Math.PI, 12 * RAD * left(struck, 1.4) * Math.cos(struck * 13.5), 0, 1.2, 0.5 * left(struck, 0.6));
+      if (struck < 0.6) r.halo(bell[1], 0.66, bell[2], 1.6 + 3 * (struck / 0.6), RING);
 
       const pushed = arch(view.age('porter') / 0.5);
-      stand(r, show.trolley, porter.x + 0.12 * pushed, 0, porter.z - 0.32 - 0.12 * pushed, porter.turn, -0.4 * tilt(view.age('porter')), 0, 0.8); // clear of the lane of the launcher
+      stand(r, show.trolley, porter[1] + 0.12 * pushed, 0, porter[2] - 0.32 - 0.12 * pushed, porter[3], -0.4 * tilt(view.age('porter')), 0, 0.8); // clear of the lane of the launcher
 
       if (!view.arcade) {
         // The elephant lifts its trunk.
@@ -781,17 +767,17 @@ export function eightyDays(world: World): Scenery {
     icon(w, step) {
       w.use('enamel', IVORY);
       w.cylinder(0, 0.03, 0, 0.42, 0.05);
-      const p = new Painter(w.cut);
-      if (step > 2) {
-        p.path(arcOf([0, 0], 0.34, 0, 342, 19), 0.05, INK, true);
-        p.line(0, 0, 0, -0.26, 0.05, INK);
-        p.line(0, 0, 0.17, 0.1, 0.05, INK);
-      } else seal(p, 2 - step, (x, z) => [x * 1.6, z * 1.6]);
-      w.at(0, 0.058, 0, () => p.draw(w, 'satin', 0.001));
+      w.at(0, 0.058, 0, () => painted(w, (p) => {
+        if (step > 2) {
+          p.path(arcOf([0, 0], 0.34, 0, 342, 19), 0.05, INK, true);
+          p.line(0, 0, 0, -0.26, 0.05, INK);
+          p.line(0, 0, 0.17, 0.1, 0.05, INK);
+        } else seal(p, 2 - step, (x, z) => [x * 1.6, z * 1.6]);
+      }));
     },
     settled(view) {
       let state = 0;
-      for (const { id } of stamps) state = 2 * state + +view.on(id);
+      for (const [id] of stamps) state = 2 * state + +view.on(id);
       for (const id of ['train', 'steamer']) state = 4 * state + (view.riding(id) ? 2 : view.age(id) < 2.4 ? 1 : 0);
       return state;
     },
