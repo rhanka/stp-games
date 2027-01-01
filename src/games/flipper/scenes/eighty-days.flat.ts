@@ -7,7 +7,7 @@ import { along, hex, RAD, sideAt, times } from '../kit';
 import { left, smooth } from '../motion';
 import table from '../tables/eighty-days';
 import type { Place } from '../tables/types';
-import { car, CROSSING, day, east, LINE, SKIES, stamped, steamer, tips, train, way } from './eighty-days.journey';
+import { car, CROSSING, day, east, LINE, SKIES, stamped, steamer, train, way } from './eighty-days.journey';
 import {
   BLUEGREY, BRASS, CREAM, date, DAYS, FLIP, FLOOR_C, GLOW, GOLD, HIDE_C, HOLE_C, HOT_C, INK, INKS, IVORY,
   LANDSCAPES, LEAF, LEATHER, lining, MAP, NAVY, OAK, OCHRE, onRoute, PLANK, print, RED, RIM, ROSE, SAND_C, SEA_M, SLATE, SNOW, STRAP, TAN, WOOD_D,
@@ -31,8 +31,8 @@ const [SLICE, PLANKS, HAND, LEAVES, SAIL, HULL] = [
   rect(-0.58, 5, 0.58, 6.25), rect(-40, 4, 40, 40), [-0.075, 0, 0.075, 0, 0.02, RIM - 0.42, -0.02, RIM - 0.42],
   rect(-0.66, -0.45, 0.66, 0.45), [0, 0.9, 0, 0, 0.65, 0.2], [-1.4, 0, -1, 0.42, 0.6, 0.42, 1.5, 0, 0.6, -0.42, -1, -0.42],
 ];
-/** The wagon, then the engine: the box, and what is dark in it. */
-const CARS = [[rect(-0.55, -0.47, 0.55, 0), rect(-0.45, -0.37, 0.45, 0)], [rect(-0.5, -0.32, 0.5, 0.32), rect(0.15, -0.14, 0.42, 0.14)]];
+/** The wagon, open ahead, then the engine: the box, and what is dark in it. */
+const CARS = [[rect(-0.55, -0.47, 0.55, 0.47), rect(-0.45, -0.37, 0.55, 0.37)], [rect(-0.5, -0.32, 0.5, 0.32), rect(0.15, -0.14, 0.42, 0.14)]];
 
 /** Made once when a round opens. */
 export function eightyDaysFlat({ shape, traced }: FlatTools): Partial<FlatTable> {
@@ -97,11 +97,8 @@ export function eightyDaysFlat({ shape, traced }: FlatTools): Partial<FlatTable>
     },
     // High enough for a ball to pass under them.
     over(b, view) {
-      // The rails and their sleepers, the wagon that leans to let the ball out, the engine.
+      // The rails and their sleepers, the wagon, the engine.
       rails(b);
-      const [[box, seat]] = CARS;
-      box[5] = box[7] = 0.47 - 0.25 * tips(view);
-      seat[5] = seat[7] = box[5] - 0.1;
       for (let i = 0; i < 2; i++) {
         car(train(view), i, at);
         shape(b, at[0], at[2], -at[3], CARS[i][0], i ? FLIP : TEAL);

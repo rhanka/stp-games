@@ -3,7 +3,7 @@
  * steamer. Both views read it here, so that one can take the place of the other in the middle of a crossing.
  */
 import { along, lerp, trackOf } from '../kit';
-import { left, smooth } from '../motion';
+import { smooth } from '../motion';
 import table from '../tables/eighty-days';
 import type { Point } from '../tables/types';
 import type { TableView } from './types';
@@ -38,23 +38,20 @@ export const day = (view: Trip) => Math.min(view.told >= 0 ? 79 : 80, 1 + Math.f
 export const CROSSING = trackOf(table.parts.steamer.path as readonly Point[]);
 /** The way of the ball, so that of the wagon under it. The rails, with the engine, go straight on where it leaves them. */
 const RIDE = trackOf(table.parts.train.path as readonly Point[]);
-export const TRACK = trackOf([...table.parts.train.path.slice(0, 7), [2.9, 0.88, 4.7], [2.6, 0.76, 6.2], [2.58, 0.76, 8.6]] as Point[]);
+export const TRACK = trackOf([...table.parts.train.path.slice(0, 7), [2.98, 0.88, 4.7], [2.79, 0.76, 6.2], [2.74, 0.76, 8.6]] as Point[]);
 export const LINE = TRACK.points.filter((_, i) => TRACK.at[i] > 1.1);
-/** Where the wagon waits, high enough for a ball to pass under it, and where the engine stops. */
-const [WAITS, STOPS] = [1.75, TRACK.at[TRACK.points.findIndex(([, , z]) => z > 7)]];
-/** How far the wagon is on its way: it comes down for the ball that is in the station, stays under it to the end, then comes back. */
+/** Where the wagon waits, high enough for a ball to pass under it, where it stands for the ball that the station throws up, and where the engine stops. */
+const [WAITS, STANDS, STOPS] = [2.6, 1.05, TRACK.at[TRACK.points.findIndex(([, , z]) => z > 6.5)]];
+/** How far the wagon is on its way: it comes down beside the station, leaves as the ball falls in it, stays under it to the end, then comes back. */
 export function train(view: Trip): number {
   const ball = view.riding('train');
   const called = view.age('station');
-  return ball ? ball.s : lerp(RIDE.long, WAITS, smooth(view.age('train') / BACK)) * (called < 3 ? 1 - smooth(called) : 1);
+  return ball ? ball.s + STANDS * (1 - smooth(ball.wait / 0.9)) : lerp(lerp(RIDE.long, WAITS, smooth(view.age('train') / BACK)), STANDS, called < 3 ? smooth(called) : 0);
 }
 /** Writes the place and the angle of the wagon, or of the engine before it. */
 export const car = (gone: number, engine: number, into: [number, number, number, number]) => (engine ? along(TRACK, Math.min(gone, STOPS) + 1.14, into) : along(RIDE, gone, into));
-/** How much the wagon leans, from 0 to 1. */
-export function tips(view: Trip): number {
-  const ball = view.riding('train');
-  return ball ? smooth(1 + (ball.s - RIDE.long) / 0.4) : left(view.age('train'), 0.5);
-}
+/** How much the wagon leans on its open end, from 0 to 1: under the ball that rolls out. */
+export const tips = (view: Trip) => smooth(view.age('train') / 0.12) * smooth(1.3 - view.age('train') / 0.5);
 export function steamer(view: Trip): number {
   const ball = view.riding('steamer');
   return CROSSING.long * (ball ? ball.s / ball.rail!.len : 1 - smooth(view.age('steamer') / BACK));
