@@ -24,7 +24,7 @@ No game is large today. Sizes shown to the player are those of the files once de
 | `src/shell/loading/` | Opens a game, says what happens, lists what is kept, asks early for the rest of the shell and the 3D part |
 | `src/pwa/sw.js` | Stores the versions, answers from the caches, updates the kept games |
 
-The build writes the list of the files of each game, with their SHA-256, in shares of about 32 games (`src/core/shares.ts`), and `index.html` names the shares. The name of a share holds the
+The build writes the list of the files of each game, with their SHA-256, in shares of about 24 games (`src/core/shares.ts`), and `index.html` names the shares. The name of a share holds the
 beginning of its own SHA-256, which the page checks: a page always knows the files of its own version. A file that several games share is described once in a share, and comes in the list of a game before the files that need it. The code of a game runs
 once all of them are there.
 
