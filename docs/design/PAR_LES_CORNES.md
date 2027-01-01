@@ -70,7 +70,7 @@ now and then at the first level and reaches the podium at the second. `balance.t
 | `descent/far.ts`, `paint.ts` | the peaks, the sea of clouds and the moon: one painted band. `node scripts/cornes-horizon.mjs` paints it again |
 | `descent/crew.ts`, `tailor.ts` | five recipes that dress two rigs, and a light rider of 1,200 triangles for the distance |
 | `descent/play.ts` | camera, poses, powder, light of a blast; the tracks and the soft discs of all riders are one sheet and one call |
-| `src/shell/theme/pictures/box-par-les-cornes.webp` | the box of the shelf: a frame of the game itself, over the first leap |
+| `box.ts` | the box of the shelf, drawn in solid things, and its flat picture |
 | `descent/render.ts` | five steps of quality; the low one has the light riders, a wider net, one thing in three beside the run, fewer flakes |
 
 At most 24 calls and 65,000 triangles at the middle quality. Reduced motion: a steady camera, no shake, no powder, no light at the sides, no beat in the horns.

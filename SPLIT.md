@@ -16,13 +16,13 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 420 |
-| STP Games Free Play Licence 1.0 | 2,896 |
+| STP Games Free Play Licence 1.0 | 2,895 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,976** |
+| **Total** | **3,975** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -198,7 +198,7 @@ additions through 0.2.194 alongside the games licence texts.
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
 | `scripts/ski-descent.mjs` `src/games/poudre-d-escampette/descent/**` `src/games/poudre-d-escampette/stories/combe.ts` `src/games/poudre-d-escampette/parts/combe.ts` `src/shell/theme/pictures/part-poudre-d-escampette-combe.webp` | STP Games Free Play Licence 1.0 | Original Sacha meshes, alpine panoramas and catalogue view, descent code and artwork export tooling. |
-| `docs/design/PAR_LES_CORNES.md` `scripts/cornes-horizon.mjs` `src/games/par-les-cornes/**` `src/shell/theme/pictures/box-par-les-cornes.webp` | STP Games Free Play Licence 1.0 | Original race: rules, run, riders, rigs, painted horizon, shaders of its snow and the tool that paints the horizon. |
+| `docs/design/PAR_LES_CORNES.md` `scripts/cornes-horizon.mjs` `src/games/par-les-cornes/**` | STP Games Free Play Licence 1.0 | Original race: rules, run, riders, rigs, painted horizon, shaders of its snow and the tool that paints the horizon. |
 | `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `docs/releases/0.2.194.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
 | `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
 | `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |

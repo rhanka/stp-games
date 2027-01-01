@@ -21,8 +21,7 @@ it('has a painted box for each of the first games, and a drawn one for the other
   const listed = cards.filter(({ meta }) => !meta.draft).map(({ meta }) => meta.id);
   expect(listed.length).toBeGreaterThan(10);
   expect(has('box-quai-sillage')).toBe(true);
-  expect(has('box-par-les-cornes')).toBe(true);
-  expect(listed.filter((id) => id !== 'quai-sillage' && id !== 'par-les-cornes' && has(`box-${id}`))).toHaveLength(PAINTED);
+  expect(listed.filter((id) => id !== 'quai-sillage' && has(`box-${id}`))).toHaveLength(PAINTED);
   expect(listed.filter((id) => !has(`box-${id}`)).sort()).toEqual(Object.keys(pictures).sort());
   // Nothing is published for a game that is not here.
   expect(names.filter((name) => name.startsWith('box-')).filter((name) => !games.includes(name.slice('box-'.length, -'.webp'.length)))).toEqual(['box-ecris-et-hop-en.webp', 'box-solitaire-en.webp']);
