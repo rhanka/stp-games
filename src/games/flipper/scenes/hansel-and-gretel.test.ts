@@ -8,7 +8,7 @@ import { createRound } from '../rules';
 import table from '../tables/hansel-and-gretel';
 import { flatView, PARTS, solidView } from '../testing/parts';
 import { lostOn, seats, UNDER } from '../testing/steel';
-import { DRAWN, loose, openScene, placed } from '../testing/space';
+import { apart, DRAWN, drawn, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import { createView3D } from '../view3d';
@@ -286,8 +286,53 @@ describe('the two stacked locks, the duck and the homecoming', () => {
   });
 });
 
+it.each([['crust', 0, ['crustL', 'crustR'], 14], ['bolt', 2, ['boltGate'], 14], ['crust', 0, ['crustL', 'crustR'], 5]] as const)('opens its one-way door to a ball that comes from behind, never to one from the front, then closes it: %s', (id, at, leaves, speed) => {
+  const { round, sim, view, go } = open();
+  if (at) go(at);
+  sim.set(id, true);
+  const scene = openScene();
+  const [[ax, az], [bx, bz]] = table.parts[id].p;
+  const long = Math.hypot(bx - ax, bz - az);
+  const [nx, nz] = [(az - bz) / long, (bx - ax) / long];
+  const closed = JSON.stringify(leaves.map((leaf) => [...placed(view, scene)[leaf][0]]));
+  for (const side of [-1, 1]) for (const share of [speed < 9 ? 0.32 : 0.22, 0.5, 0.78]) { // a slow ball falls to the left
+    sim.balls.length = 0;
+    const from = side < 0 ? -1.5 : 2;
+    const ball = sim.add({ x: ax + share * (bx - ax) + from * nx, z: az + share * (bz - az) + from * nz, vx: -side * nx * speed, vz: -side * nz * speed });
+    let passed = false;
+    for (let n = 0; n < 40; n++) {
+      view.before();
+      sim.step();
+      view.see();
+      view.update(STEP);
+      view.between(STEP);
+      const names = new Map<unknown, string>();
+      const still = scene.still.bind(scene);
+      scene.still = (name, ...rest) => {
+        const counts = new Map(scene.batches.map((batch) => [batch, batch.count]));
+        still(name, ...rest);
+        for (const batch of scene.batches) if (batch.count > (counts.get(batch) ?? 0)) names.set(batch, name);
+      };
+      const near = drawn(view, scene, { keep: (batch) => (leaves as readonly string[]).includes(names.get(batch) ?? '') });
+      scene.still = still;
+      const far = (ball.x - ax) * nx + (ball.z - az) * nz;
+      passed ||= far > 0.5;
+      const gap = Math.min(...near.map((t) => apart(t, ball.x, ball.r, ball.z)));
+      expect(near.length, 'its leaves are drawn').toBeGreaterThan(20);
+      expect(gap, `from ${side < 0 ? 'behind' : 'the front'} at ${share}, ${far.toFixed(2)} before it`).toBeGreaterThan(ball.r - (side < 0 ? 0.07 : 0.13));
+    }
+    expect(passed).toBe(side > 0 || round.sim.on[sim.world.byId[id].index]);
+    sim.set(id, true);
+    for (let n = 0; n < 60; n++) view.update(STEP);
+    sim.balls.length = 0;
+    for (let n = 0; n < 60; n++) view.update(STEP);
+    const again = leaves.map((leaf) => [...placed(view, scene)[leaf][0]].map((value) => Math.round(value * 1e3) / 1e3));
+    expect(again).toEqual(JSON.parse(closed).map((leaf: number[]) => leaf.map((value) => Math.round(value * 1e3) / 1e3)));
+  }
+});
+
 it.each(DRAWN)('draws nothing in the ways of the ball: %s', (level) => {
-  // `crust` is a one-way door (`way: [0, 1]`): balls rolling down from behind it pass through its footprint.
+  // `crust` is a one-way door: it opens to a ball that comes from behind, as the test before shows.
   const { over, places, wrong } = crossed(table, level, (x, z) => x > -3.3 && x < -0.7 && z > 8.2 && z < 9.7);
   expect(over).toBe(false);
   expect(places).toBeGreaterThan(400);
