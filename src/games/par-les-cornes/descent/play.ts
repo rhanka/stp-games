@@ -43,20 +43,20 @@ function discsFor(riders: number): Model & { revision: number } {
 }
 
 /** `rigs`: for the eye, near by and far away. */
-interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
+interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; /** Clothes that are ready, and wait for a moment when nobody sees the change. */ next: { readonly rigs: readonly Rig[]; readonly own: Rig['poses'] } | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
 interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2; tint: number; seed: number }
 
 export function createPlay(race: Race, seat: number) {
   const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
   let slow = false;
-  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
+  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, next: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
   /** The riders put their clothes on, the person first, a few milliseconds in each frame. */
   function* clothe(rigs: Rigs) {
     for (const i of [seat, ...race.riders.keys()].filter((v, k, all) => all.indexOf(v) === k)) {
       const recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = dress(far, recipe, crafts[i], false), beside = yield* thin(plain, 2700);
       yield;
       const pair = i === seat ? [dress(close, recipe, crafts[i], true), beside] : [beside, yield* thin(plain)];
-      figures[i].own = signed(plain.poses, recipe.hold); figures[i].rigs = pair;
+      figures[i].next = { own: signed(plain.poses, recipe.hold), rigs: pair };
       yield;
     }
   }
@@ -87,6 +87,17 @@ export function createPlay(race: Race, seat: number) {
   function puff(p: V, v: V, size: number, life: number, kind: 0 | 1 | 2, tint = 0xffffff) {
     if (flakes.length > (slow ? 60 : 190)) return;
     flakes.push({ x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], age: 0, life, size, kind, tint, seed: (seed += 7) % 97 });
+  }
+
+  /** A rider changes far away, behind the eye, or in a cloud of snow that hides it; nobody near by does while the person is in the air. */
+  function change(i: number, unseen: boolean) {
+    const fig = figures[i], r = race.riders[i];
+    if (!fig.next || !(unseen || !race.riders[seat].air)) return;
+    Object.assign(fig, fig.next, { next: null });
+    if (!unseen) for (let k = 0; k < 20; k++) {
+      const a = k * 2.4, high = .15 + 1.7 * k / 19, out = .15 + .3 * chance(k, i, 51);
+      flakes.push({ x: r.x + cos(a) * out, y: r.y + high, z: r.z + sin(a) * out, vx: r.vx + cos(a) * .9, vy: r.vy + .8, vz: r.vz + sin(a) * .9, age: 0, life: .5 + .3 * chance(k, i, 52), size: 1, kind: 1, tint: 0xffffff, seed: (seed += 7) % 97 });
+    }
   }
 
   return {
@@ -179,15 +190,18 @@ export function createPlay(race: Race, seat: number) {
       const low = slow = r3.level === 'low' || r3.level === 'plain';
       r3.begin(camera, look);
       if (far) { r3.push(); r3.translate(...eye); r3.still('far', () => far, () => {}, far); r3.pop(); }
-      ridge.draw(r3, me.s, me.way, low);
+      // A lesson begins anywhere: there the snow comes strip by strip, as before the start.
+      ridge.draw(r3, me.s, me.way, low, race.time > 0 && race.riders.length > 1);
 
       race.riders.forEach((r, i) => {
         const gone = hypot(r.x - eye[0], r.y - eye[1], r.z - eye[2]);
+        const behind = (r.x - eye[0]) * fo[0] + (r.y - eye[1]) * fo[1] + (r.z - eye[2]) * fo[2] < -2;
+        change(i, i !== seat && (behind || gone > 90));
         if (i !== seat && gone > 190) { disc(i, r, null); return; }
         const ground = floor(r);
         if (figures[i].grown) { figures[i].grown = false; marks(i, eye); sheet.revision++; }
         disc(i, r, ground);
-        if ((r.x - eye[0]) * fo[0] + (r.y - eye[1]) * fo[1] + (r.z - eye[2]) * fo[2] < -2) return;
+        if (behind) return;
         // Nobody stands between the eye and the rider one follows.
         if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, figures[i], i, dt, crafts[i], i === seat ? Number(low) : Number(low || gone > 15));
       });

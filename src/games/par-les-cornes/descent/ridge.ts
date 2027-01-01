@@ -192,9 +192,10 @@ export function createRidge(track: Track, decorate: Decorate) {
     const show: Job[] = [], soon: Job[] = [], here = Math.floor(s / STRIP), now = track.ways[way], edge = 2 * Math.ceil((here + 2) / 2), close = low ? NETS.middle : NETS.fine;
     // The eye is eight metres behind the rider: the strip behind it is not seen.
     for (let k = Math.max(0, Math.floor((s - BEHIND) / STRIP)); k < edge; k++) jobs(show, k, 1, now, close, low);
-    for (let k = edge; k <= here + (low ? 7 : 9); k += 2) jobs(show, k, 2, now, NETS.far, low);
-    // What comes next: the far strip that will be cut in two.
-    jobs(soon, edge, 1, now, close, low); jobs(soon, edge + 1, 1, now, close, low);
+    let far = edge;
+    for (; far <= here + (low ? 7 : 9); far += 2) jobs(show, far, 2, now, NETS.far, low);
+    // What comes next: the far strip that will be cut in two, and the one that comes out of the mist.
+    jobs(soon, edge, 1, now, close, low); jobs(soon, edge + 1, 1, now, close, low); jobs(soon, far, 2, now, NETS.far, low);
     return { show, soon };
   };
   let work: { readonly job: Job; readonly slot: Slot; readonly rows: ReturnType<typeof carve> } | null = null;
@@ -216,9 +217,11 @@ export function createRidge(track: Track, decorate: Decorate) {
   return {
     /** The snow under the rider and just ahead. The rest comes while the race is counted down. */
     prime(s: number, way = 0, low = false) { for (const job of wanted(s, way, low).show.slice(0, 2)) if (!slots.has(job.key)) make(job, Infinity); },
-    draw(r: Renderer3D, s: number, way: number, low: boolean) {
+    /** `whole`: in the race no strip of the picture may be missing. One that its turn has not reached is finished at once, whatever its time. */
+    draw(r: Renderer3D, s: number, way: number, low: boolean, whole = false) {
       const { show, soon } = wanted(s, way, low), all = [...show, ...soon], keys = new Set(all.map(({ key }) => key));
       for (const [key, slot] of slots) if (!keys.has(key)) { slots.delete(key); free.push(slot); }
+      if (whole) for (const job of show) if (!slots.has(job.key)) make(job, Infinity);
       // The nearest first: what is missing in the picture is not drawn before its turn.
       const late = all.find(({ key }) => !slots.has(key)) ?? show.find(({ key, net, few }) => slots.get(key)!.net !== net || slots.get(key)!.few !== few);
       if (late) make(late, show.includes(late) && !slots.has(late.key) ? SHARE.missing : SHARE.ahead);
