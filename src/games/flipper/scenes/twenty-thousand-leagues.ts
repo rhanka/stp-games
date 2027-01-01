@@ -290,15 +290,21 @@ function hull(w: Pen) {
     for (let i = 0; i < count; i++) {
       const [a, b] = [-1 + (2 * i) / count, -1 + (2 * (i + 1)) / count];
       w.use('steel', dim(STEEL, 0.5 + 0.09 * ((i * 7) % 4)), i * 1.7);
-      if (w.cut > 1) w.lathe(0, 0, 0, [[radiusAt(a), (a * long) / 2], [radiusAt(b), (b * long) / 2]], 26);
-      else w.lathe(0, 0, 0, [[radiusAt(a) + 0.018, (a * long) / 2], [radiusAt((a + b) / 2) + 0.018, ((a + b) * long) / 4], [radiusAt(b) + 0.018, (b * long) / 2 - 0.02], [radiusAt(b) - 0.004, (b * long) / 2]], 26);
+      const profile = [[radiusAt(a), (a * long) / 2], [radiusAt(b), (b * long) / 2]] as const;
+      // Leave the front of the steel skin open at both gangways.
+      if (Math.abs(a + b) < 0.79 || Math.abs(a + b) > 1.78) w.lathe(0, 0, 0, profile, 26);
+      else w.sheet((u, v) => {
+        const [r, y] = profile[Math.round(v * (profile.length - 1))];
+        const turn = lerp(0.18, 0.82, u) * TURN;
+        return [r * sin(turn), y, r * cos(turn)];
+      }, 24, profile.length - 1);
     }
   }, 0, 0, -Math.PI / 2);
   // Lines of rivets where two plates meet, on the side that is seen.
   w.use('brass', BRASS, 3);
-  if (!w.cut) for (let i = 2; i < count - 1; i++) for (const up of [-0.35, 0.15, 1.2]) {
+  if (!w.cut) for (let i = 2; i < count - 1; i++) {
     const x = (-1 + (2 * i) / count) * long / 2 + 0.07;
-    if (up > 1 || x < -1.9 || x > 1.3) stud(w, ...onHull(x, up, 0.02), 0.045, Math.PI / 2 - up);
+    stud(w, ...onHull(x, 1.2, 0.02), 0.045, 0.37);
   }
   w.tube([...times(25, (i) => pane(i / 24, 1, 0.04)), ...times(25, (i) => pane(1 - i / 24, 0, 0.04))], 0.05, 6, true);
   for (const x of PORTS) w.at(...onHull(x, 0.62), () => w.lathe(0, -0.02, 0, [[0.15, 0], [0.15, 0.06], [0.1, 0.06], [0.1, 0.02]], 14), 0, Math.PI / 2 - 0.62);
@@ -353,11 +359,9 @@ function screw(w: Pen) {
 function door(w: Pen, [x, y, z]: Vec3, next: Vec3) {
   w.at(x, y + 0.36, z, () => {
     w.use('steel', dim(STEEL, 0.6), 2);
-    w.lathe(0, 0, 0, [[0, -0.46], [0.5, -0.42], [0.52, 0.66]], 22);
+    w.lathe(0, 0, 0, [[0.5, 0.24], [0.52, 0.66]], 22);
     w.use('brass', BRASS, 5);
     w.lathe(0, 0, 0, [[0.52, 0.64], [0.58, 0.66], [0.58, 0.76], [0.47, 0.76], [0.47, 0.6]], 22);
-    w.use('matte', '04090c');
-    w.lathe(0, 0, 0, [[0.48, 0.6], [0, 0.601]], 22);
   }, Math.atan2(next[0] - x, next[2] - z), Math.PI / 2);
 }
 
@@ -375,7 +379,7 @@ function ramp(w: Pen, path: Vec3[]) {
     const edge = path.map((place, i): Vec3 => {
       const [nx, nz] = sideAt(path, i);
       return [Math.min(4.12, place[0] + nx * s * half), place[1], place[2] + nz * s * half];
-    }).slice(1);
+    }).slice(1, -4);
     w.use('brass', BRASS, 2);
     for (const y of [0, 0.36]) w.tube(w.thin(edge).map(([x, up, z]) => [x, up + y, z]), 0.05, 6);
     edge.forEach(([x, y, z], i) => i % 3 === 0 && w.rod([x, y, z], [x, y + 0.36, z], 0.036, 5));
@@ -535,8 +539,15 @@ export function twentyThousandLeagues(world: World): Scenery {
   const salonLamp = { at: [-0.4, 2.35, 1.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 1.7 };
   const pearlLamp = { at: [-2.95, 0.9, 6.7] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.7 };
 
+  let sealed = false;
   const show = {
-    windows: model('windows', windows), left: model('shutter left', shutter(0)), right: model('shutter right', shutter(1)), screw: model('screw', screw),
+    windows: model('windows', (w) => {
+      windows(w);
+      if (!sealed) return;
+      w.use('steel', dim(STEEL, 0.55), 2);
+      for (const x of [-3.23, 3.23]) w.box(x, 0.23, 0.84, 2.7, 1.6, 0.09, 0.04);
+    }),
+    left: model('shutter left', shutter(0)), right: model('shutter right', shutter(1)), screw: model('screw', screw),
     plates: model('plates', plates),
     eye: model('eye', (w) => {
       w.use('matte', 'ffe08a');
@@ -651,12 +662,12 @@ export function twentyThousandLeagues(world: World): Scenery {
       door(w, tube[0], tube[2]);
       // The hoops of the glass tube, and its feet on the frame.
       w.use('brass', BRASS, 4);
-      for (let i = 1; i < tube.length; i += w.cut > 1 ? 10 : 6) {
+      for (let i = w.cut > 1 ? 11 : 7; i < tube.length; i += w.cut > 1 ? 10 : 6) {
         const [[x, y, z], [nx, nz]] = [tube[i], sideAt(tube, i)];
         w.tube(times(14, (k): Vec3 => [x + nx * 0.42 * cos((k * TURN) / 14), y + 0.34 + 0.42 * sin((k * TURN) / 14), z + nz * 0.42 * cos((k * TURN) / 14)]), 0.036, 4, true);
         if (i % 12 === 1 && z > 2) w.rod([x - 0.4, y + 0.3, z], [-5.2, 0.84, z], 0.05);
       }
-      for (const s of [-1, 1]) w.tube(w.thin(tube.map(([x, y, z], i): Vec3 => [x + sideAt(tube, i)[0] * 0.42 * s, y + 0.34, z + sideAt(tube, i)[1] * 0.42 * s])), 0.03, 5);
+      for (const s of [-1, 1]) w.tube(w.thin(tube.map(([x, y, z], i): Vec3 => [x + sideAt(tube, i)[0] * 0.42 * s, y + 0.34, z + sideAt(tube, i)[1] * 0.42 * s]).slice(2)), 0.03, 5);
       // Where the jellyfish stand, and the lower half of the clam.
       for (const { x, z } of jellies) {
         w.use('brass', BRASS, 1);
@@ -716,7 +727,9 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.rotateY(SHIP.turn);
       r.push();
       r.glow(1.05 * lit);
-      show.windows(r);
+      // Seal the sides while the ball is in the salon. Both ramps stay open at their doors.
+      sealed = !!inside;
+      show.windows(r, sealed);
       r.pop();
       for (const s of [-1, 1]) {
         r.push();
@@ -755,7 +768,7 @@ export function twentyThousandLeagues(world: World): Scenery {
         r.pop();
         for (let i = 0; i < 4; i++) {
           r.push();
-          r.translate([-5, -2.6, 1.6, 4.6][i], [1.9, 2.5, 2.6, 1.7][i] + 0.1 * sin(time * 0.8 + i * 1.7), [-1.6, -2.7, -2.7, -2][i]);
+          r.translate([-5, -2.6, 1.6, 4.6][i], [1.9, 2.5, 2.6, 1.7][i] + 0.1 * sin(time * 0.8 + i * 1.7), [-1.6, -2.7, -3.5, -2][i]);
           r.rotateY([0.35, -0.3, -0.5, 2.4][i] + 0.08 * sin(time * 0.6 + i));
           r.rotateZ(0.06 * sin(time * 0.9 + i * 2));
           r.scale([0.95, 1, 0.9, 0.85][i]);
@@ -848,7 +861,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.translate(garden.x, 0, garden.z);
       r.rotateY(garden.turn + Math.PI);
       r.rotateX(-0.6 * tilt(struck));
-      r.scale(1, 1 + 0.12 * arch(struck / 0.5), 1);
+      r.scale(1, 0.67 + 0.08 * arch(struck / 0.5), 1);
       r.glow(0.35 * left(struck, 0.5));
       show.coral(r);
       r.pop();

@@ -163,7 +163,8 @@ function kaaRamp(w: Pen, points: readonly Vec3[]) {
   }
   // Small bridge bed at the crest connecting WAY_IN into both wire exits.
   w.use('satin', KAA_GOLD, 3);
-  w.box(-2.35, 1.44, 2.25, 1.25, 0.1, 0.72, 0);
+  w.sheet((u, v) => [lerp(-3, -1.9, u) + v * lerp(-0.34, 0.36, u),
+    lerp(1.23, lerp(1.48, 1.55, u), v), lerp(4.01, 2.04, v)], 6, 8);
 }
 
 /** Weathered mossy stone wall & low ruin arch framing the monkeys' well (`lairs`) along the ruined-city wall chain. */
@@ -408,8 +409,8 @@ export function jungleBook(world: World): Scenery {
       for (const s of BOTH) w.at(3.975 * s - 0.4, 0.42, 12.465, () => w.box(0, 0, 0, 1.5, 0.84, 0.12, 0.04), -0.7 * s);
       // Kaa's climbing python ramp along the four common WAY_IN points + both left & right return wires from the fork.
       kaaRamp(w, climb);
-      wireRail(w, byId.kaaL.def.path!.slice(3), BAMBOO, [0.42, 0.66, 0.88], { x: -5, height: 0.85 });
-      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.55, 0.74, 0.9], { x: LANE, height: 0.55 });
+      wireRail(w, byId.kaaL.def.path!.slice(3), BAMBOO, [0.34, 0.62, 0.87], { x: -5, height: 0.85 }, undefined, 8);
+      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.48, 0.7, 0.88], { x: LANE, height: 0.55 }, undefined, 8);
     },
     // Five rainforest trunks with creepers and canopy leaves kept strictly outside |x| > 5.6.
     around(w) {
@@ -466,7 +467,7 @@ export function jungleBook(world: World): Scenery {
           : cue === 'lairs' ? [LAIRS[0], 1.75, LAIRS[1]]
           : cue === 'kaaL' ? [KAA_LEFT_CUE[0], KAA_LEFT_CUE[1] + 0.45, KAA_LEFT_CUE[2]]
           : cue === 'kaaR' ? [KAA_RIGHT_CUE[0], KAA_RIGHT_CUE[1] + 0.45, KAA_RIGHT_CUE[2]]
-          : cue === 'pot' ? [POT[0] + 0.45, 1.55, POT[1]]
+          : cue === 'pot' ? [POT[0] + 0.45, 1.95, POT[1]]
           : cue === 'tiger' ? [TIGER[0], 1.2, TIGER[1]]
           : (() => {
             const idx = TORCHES.indexOf(cue as (typeof TORCHES)[number]);

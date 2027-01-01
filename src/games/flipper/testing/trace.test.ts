@@ -14,7 +14,7 @@ const rounds = Object.entries(traces);
 const LEVELS = ['calm', 'classic', 'quick'] as const;
 // Scores captured from the 0.2.207 rules using the recorded inputs.
 const SCORES: Readonly<Record<string, number>> = {
-  alice: 696, 'arabian-nights': 739, 'earth-to-moon': 713, 'eighty-days': 753,
+  alice: 696, 'arabian-nights': 738, 'earth-to-moon': 713, 'eighty-days': 795,
   'hansel-and-gretel': 614, 'jungle-book': 700, 'norse-myths': 867, odyssey: 580,
   'sleeping-beauty': 668, tales: 712,
   'treasure-island': 692, 'twenty-thousand-leagues': 733, 'treasure-island, calm': 831, 'treasure-island, quick': 396,

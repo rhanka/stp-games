@@ -36,7 +36,7 @@ it('puts the flying carpet, rock and Roc egg in the same places in both views th
     flat.render(r2, null);
     const back = (x: number, z: number) => [(x - ORIGIN.x) / UNIT, (z - ORIGIN.y) / UNIT] as const;
     const { carpet: [carpet3], egg: egg3 } = placed(view, r3);
-    // Crimson carpet polygon in 2D (drawn last in over, after the crimson flippers): 8 floats (4 corners).
+    // Crimson carpet polygon in 2D, above the rails and below the ball.
     const carpet2 = r2.calls.findLast(({ method, args }) => method === 'poly' && (args[0] as number[]).length === 8 && same(args[1] as Color, CRIMSON));
     expect(carpet2).toBeDefined();
     const pts = carpet2!.args[0] as number[];
@@ -56,7 +56,7 @@ it('puts the flying carpet, rock and Roc egg in the same places in both views th
   expect(eggs).toBeGreaterThan(3);
 });
 
-it('draws the carpet, celestial arches and rock in over, and sweeps the Roc wing shadow in roofs when told', () => {
+it('draws the arches and rock, then the carpet above the rails and the Roc shadow when told', () => {
   const look = arabianNightsFlat(FLAT_TOOLS);
   const recorded = (draw: (b: Brush, v: FlatView) => void, view: FlatView) => {
     const calls: { kind: string; color: Color }[] = [];
@@ -71,7 +71,7 @@ it('draws the carpet, celestial arches and rock in over, and sweeps the Roc wing
     return calls;
   };
   const overCalls = recorded(look.over!, moment({ step: 1 }));
-  expect(overCalls.some(({ kind, color }) => kind === 'poly' && same(color, CRIMSON))).toBe(true);
+  expect(recorded(look.carriers!, moment({ step: 1 })).some(({ kind, color }) => kind === 'poly' && same(color, CRIMSON))).toBe(true);
   expect(overCalls.some(({ kind, color }) => kind === 'line' && same(color, SANDSTONE))).toBe(true);
   expect(recorded(look.roofs!, moment({ step: 3, told: -1 }))).toHaveLength(0);
   const wingCalls = recorded(look.roofs!, moment({ step: 3, told: 0.35 }));
@@ -91,8 +91,9 @@ it('draws a large wanted-tower beacon inside the 2D viewport during the carpet r
       mix: (from) => from,
       withAlpha: (color) => color,
     };
-    look.roofs!(brush, moment({
-      step: 2, wide: true, left: (id) => (id === wanted ? 1 : 0), riding: (rail) => (rail === 'carpet' ? ({} as never) : undefined),
+    look.carriers!(brush, moment({
+      step: 2, wide: true, left: (id) => (id === wanted ? 1 : 0),
+      riding: (rail) => (rail === 'carpet' ? ({ s: 2, rail: { len: 8 } } as never) : undefined),
     }));
     return { discs, polys };
   };
@@ -128,6 +129,7 @@ it('makes no colour and no shape in a frame', () => {
       look.ground!(b);
       look.things!(b, view);
       look.over!(b, view);
+      look.carriers!(b, view);
       look.roofs!(b, view);
     }), `step ${step} told ${told}`).toEqual([]);
   }

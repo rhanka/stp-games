@@ -128,6 +128,8 @@ export interface FlatTable {
   things?(b: Brush, view: FlatView): void;
   /** Higher than a ball on the floor: over it, and under one that is carried. `over.test.ts` compares with the bodies. */
   over?(b: Brush, view: FlatView): void;
+  /** Carriers and their cues above the fixed rails and below the riding ball. */
+  carriers?(b: Brush, view: FlatView): void;
   /** Over the ball that comes down a ramp. */
   roofs?(b: Brush, view: FlatView): void;
 }

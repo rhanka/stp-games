@@ -520,6 +520,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
       plate(still);
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();
+      look.carriers?.(b, view);
       for (const q of sim.balls) if (q.rail) { ballRing(q, lead); ball(q.x, q.z, q.r * (1 + 0.06 * q.y)); }
       if (round.waitAt) {
         const [wx, wy, wz] = round.waitAt;

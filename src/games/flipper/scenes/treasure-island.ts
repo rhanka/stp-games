@@ -311,10 +311,12 @@ function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
   };
   w.use('steel', BALL, steelSeed('ile-au-tresor') & WIRE);
   // At every level a rod keeps the places of the hoops, and those of the bends: a long chord there would cross the ball.
-  let last = 0;
+  // The schooner's tray supports the ball until it meets the first hoop.
+  let last = 4;
   const kept = points.map((_, i) => i).filter((i) => {
+    if (i < 4) return false;
     const [[ax, az], [bx, bz]] = [sideAt(points, last), sideAt(points, i + 1 < points.length ? i + 1 : i)];
-    const keep = !w.cut || i % 4 === 1 || i === 0 || i === points.length - 1 || ax * bx + az * bz < 0.97;
+    const keep = !w.cut || i % 4 === 1 || i === 4 || i === points.length - 1 || ax * bx + az * bz < 0.97;
     if (keep) last = i;
     return keep;
   });
@@ -330,7 +332,7 @@ function wireRamp(w: Pen, path: readonly Vec3[], posts: readonly number[]) {
     w.tube(line, ROD, 8);
   }
   const hoop = [...HOOP, ...HOOP.slice(0, -1).reverse().map(([out, up]) => [-out, up] as const)];
-  for (let i = w.cut > 1 ? 5 : 1; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
+  for (let i = 5; i < points.length; i += w.cut > 1 || (i > HILL_TURN[0] && i < HILL_TURN[1]) ? 8 : 4) w.tube(hoop.map(([out, up]) => at(i, out, up)), 0.038, 6);
   for (const i of posts) {
     const [x, y, z] = at(i, 0, -0.09);
     // Beside the wall of the lane, which starts at LANE_TOP, it leans on it, so that the lane stays free.
@@ -752,12 +754,13 @@ export function treasureIsland(world: World): Scenery {
       r.pop();
       const told = view.told;
       r.scale(1, 1, 1 + 0.7 * weight);
+      r.translate(0, 0.38, 0);
       show.sails(r);
       r.pop();
       if (weight > 0) for (let i = 0; i < 3; i++) r.halo(SHIP.x + 4.3 * way + 2.1 - i * 0.5, 0.5, SHIP.z + 0.65, 1.2 + i * 0.5, FOAM);
       r.push();
       r.translate(hx, hy, hz);
-      r.rotateX(20 * RAD * (ball ? smooth(ball.wait / 0.3) : way));
+      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.48) / 0.35) : way));
       show.flap(r);
       r.pop();
 

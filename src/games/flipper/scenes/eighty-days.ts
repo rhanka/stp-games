@@ -40,8 +40,8 @@ const DEEP = '1f7f8c';
 const WAVES = [[0.78, -0.98], [0.91, -2.05], [1.04, -2.7]] as const;
 const RIVER = hex('5592a0');
 const colors = {
-  body: 'satin', wood: LEATHER, brass: BRASS, shoulder: hex('5b2c1a'), wall: hex('5b2c1a'), sling: NAVY, rope: IVORY,
-  flipper: hex('2f6a5c'), band: hex('f6ecd9'), apron: hex('5b2c1a'), quiet: hex('b98f7c'),
+  body: 'satin', wood: LEATHER, brass: BRASS, shoulder: STRAP, wall: STRAP, sling: NAVY, rope: IVORY,
+  flipper: hex('2f6a5c'), band: hex('f6ecd9'), apron: STRAP, quiet: hex('b98f7c'),
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------- the planet
@@ -255,23 +255,25 @@ function trestle(w: Pen) {
     const [a, b] = [line[i >> 1], line[(i + 1) >> 1]];
     const [nx, nz] = sideAt(line, i >> 1);
     w.use('wood', dim(hex('8a6a45'), chance(0.74, 1.14)), chance(0, 30));
-    w.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, (a[2] + b[2]) / 2, () => w.box(0, 0, 0, 0.075, 0.05, 0.74, 0), Math.atan2(nx, nz));
+    w.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, (a[2] + b[2]) / 2, () => w.box(0, 0, 0, 0.075, 0.05, a[2] > 5 ? 0.42 : 0.74, 0), Math.atan2(nx, nz));
   }
-  const edge = (out: number, up: number) => w.thin(line.map(([x, y, z], i): Vec3 => [x + sideAt(line, i)[0] * out, y + up, z + sideAt(line, i)[1] * out]), 14);
+  const edge = (out: number, up: number) => w.thin(line.flatMap(([x, y, z], i) => up < 0 && z > 5 && x > 0
+    ? [] : [[x + sideAt(line, i)[0] * out, y + up, z + sideAt(line, i)[1] * out] as Vec3]), 14);
   w.use('steel', 'b9c0c8');
   for (const s of [-0.2, 0.2]) w.tube(edge(s, 0), 0.03, w.cut > 1 ? 3 : 4);
   w.use('satin', IRON);
   for (const s of [-0.3, 0.3]) w.tube(edge(s, -0.12), 0.045, w.cut > 1 ? 3 : 4);
-  // Brackets: to the wall of the elephant first, then to the edge of the trunk, then to that of the sledge.
+  // Brackets along the wall and the elephant. The siding turns inboard before the quay.
   for (let i = 2; i < last; i += w.cut ? 6 : 4) {
     const [x, y, z] = line[i];
-    const far = Math.hypot(x, z - 5);
     const near = x < -2.8 && z > 2.6;
+    if (!near && z >= 4) continue;
+    const far = Math.hypot(x, z - 5);
     const [out, up] = near ? [4, 0.8] : [5.3, 0.84];
-    const foot: Vec3 | undefined = near || z < 4 ? [(x / far) * out, up, 5 + ((z - 5) / far) * out] : x > 2.6 && z > 6.2 && z < 7.7 ? [3.2, 0.42, z] : undefined;
+    const foot: Vec3 = [(x / far) * out, up, 5 + ((z - 5) / far) * out];
     const [nx, nz] = sideAt(line, i);
-    if (foot) for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
-    if (foot && near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
+    for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
+    if (near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
   }
   // Buffers at the end.
   const [x, y, z] = line[last];
@@ -298,13 +300,13 @@ function engine(w: Pen) {
 /** A wagon with low sides: the ball sits in it. Wider than the ball, and of another colour than the floor: it is seen all around. */
 function wagon(w: Pen) {
   w.use('enamel', '1f7f8c');
-  w.box(0, 0.12, 0, 1.1, 0.07, 0.94, 0.01);
+  w.box(0, -0.16, 0, 1.1, 0.07, 0.94, 0.01);
   for (const s of [-1, 1]) {
-    w.box(s * 0.53, 0.27, 0, 0.05, 0.26, 0.94, 0.01);
-    w.box(0, 0.27, s * 0.46, 1.1, 0.25, 0.05, 0.01);
+    w.box(s * 0.53, -0.01, 0, 0.05, 0.26, 0.94, 0.01);
+    w.box(0, -0.01, s * 0.46, 1.1, 0.25, 0.05, 0.01);
   }
   w.use('brass', BRASS);
-  for (const s of [-1, 1]) w.box(0, 0.4, s * 0.46, 1.1, 0.03, 0.07, 0);
+  for (const s of [-1, 1]) w.box(0, 0.12, s * 0.46, 1.1, 0.03, 0.07, 0);
 }
 /** Two wheels and their axle. */
 function wheels(w: Pen) {
@@ -337,7 +339,7 @@ function ship(w: Pen) {
   }
   w.use('wood', 'a5672f');
   w.rod([1, 0, 0], [0.95, 1.5, 0], 0.03, 5);
-  w.rod([-1.12, 0, 0], [-1.2, 1.3, 0], 0.03, 5);
+  w.rod([-1.28, 0, 0], [-1.3, 1.3, 0], 0.03, 5);
   w.use('sail', IVORY);
   w.sheet((u, v) => [lerp(1, 1.35, u * (1 - v)), lerp(0.36, 1.32, v) + 0.1 * u * (1 - v), 0.09 * Math.sin(u * 3) * (1 - v)], 3, 3);
 }
@@ -610,7 +612,7 @@ export function eightyDays(world: World): Scenery {
       w.lathe(MAP[0], 0.04, MAP[1], [[0.2, 0], [0.16, 0.05], [0, 0.07]], 18); // low: a ball rolls over it
       trestle(w);
       plankRamp(w, ramp.slice(0, hinge + 1), 1.1, WAY, IVORY, 1, 1.75);
-      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 });
+      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 }, undefined, 2);
       if (room) {
         slope(w);
         w.at(-6.6, 0, 5.05, () => {
@@ -676,11 +678,11 @@ export function eightyDays(world: World): Scenery {
 
       // Waves of a theatre, in three rows that go to and fro. The steamer passes between them.
       if (!view.arcade) for (let i = 0; i < 3; i++) stand(r, show.wave, 0.5 * Math.sin(time * 0.8 + i * 2.1) + i * 0.6, WAVES[i][0] + 0.05 * Math.sin(time * 1.1 + i), WAVES[i][1]);
-      const sails = view.riding('steamer') ? 1 : view.age('steamer') < 2.4 ? 0.6 : 0;
+      const sails = view.riding('steamer') ? 1 : 0;
       along(CROSSING, steamer(view), at);
       const [bx, by, bz] = at;
       r.push();
-      r.translate(bx + 0.72, by, bz);
+      r.translate(bx + 0.72, by - 0.12, bz);
       r.rotateY(0.45 * at[3] * (bx > 3 ? 1 : 0.3));
       r.rotateZ(2 * RAD * Math.sin(time * 1.7));
       show.ship(r);
@@ -696,8 +698,8 @@ export function eightyDays(world: World): Scenery {
         r.push();
         r.translate(at[0], at[1] + 0.16, at[2]);
         r.rotateY(at[3]);
-        for (const x of i ? [-0.34, 0.02, 0.4] : [-0.3, 0.3]) stand(r, show.wheels, x, 0, 0, 0, 0, -gone / 0.15);
-        stand(r, i ? show.engine : show.wagon, 0, -0.04, 0, 0, i ? 0 : -0.55 * tips(view));
+        for (const x of i ? [-0.34, 0.02, 0.4] : [-0.3, 0.3]) stand(r, show.wheels, x, i ? 0 : -0.28, 0, 0, 0, -gone / 0.15);
+        stand(r, i ? show.engine : show.wagon, 0, -0.04, 0, 0, i ? 0 : -0.30 * tips(view));
         r.pop();
       }
       smoke(r, at[0] + 0.4 * Math.cos(at[3]), at[1] + 1.15, at[2] - 0.4 * Math.sin(at[3]), time * (rides ? 2 : 1), rides || view.age('station') < 1.4 ? 6 : 3, 0.62); // more of it with the whistle
