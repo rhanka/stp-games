@@ -7,7 +7,7 @@ import type { Color, Theme } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
-import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import type { EyeView, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
 import { BALLS, BEADS, type Cut, cutOf, hex, LIP, Pen, RAD, sideAt, VEILS } from './kit';
@@ -70,8 +70,8 @@ export interface View3D {
   render(r: Renderer3D, pull: number | null): void;
   /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
   seen(target: Rect): Rect | null;
-  /** Projects a place of the table into logical view coordinates. False before the first frame or behind the eye. */
-  at(x: number, y: number, z: number, out: [number, number]): boolean;
+  /** Where the eye is. Null before the first frame. */
+  eye(): EyeView | null;
 }
 
 /** The top of these places on the view. */
@@ -345,17 +345,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       const [left, top] = [Math.min(...xs), Math.min(...ys)];
       return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
     },
-    at(x, y, z, out) {
-      if (!camera) return false;
-      const { view: v, projection: p } = camera.views[0];
-      const eye = (row: number) => v[row] * x + v[4 + row] * y + v[8 + row] * z + v[12 + row];
-      const seen = (row: number) => p[row] * eye(0) + p[4 + row] * eye(1) + p[8 + row] * eye(2) + p[12 + row] * eye(3);
-      const near = seen(3);
-      if (near <= 0) return false;
-      out[0] = (seen(0) / near + 1) * (VIEW.width / 2);
-      out[1] = (1 - seen(1) / near) * (VIEW.height / 2);
-      return true;
-    },
+    eye: () => camera && camera.views[0],
     see() {
       for (const { type, id } of sim.events) {
         const part = byId[id];

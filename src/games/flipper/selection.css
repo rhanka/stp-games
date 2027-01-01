@@ -99,27 +99,8 @@
   color: var(--st-semantic-text-muted);
 }
 
-.flipper-carousel .carousel__controls > button { flex: none; }
-
-.flipper-dots {
-  display: flex;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.flipper-dots button {
-  flex: none;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border-color: transparent;
-  padding: 0;
-}
-
-.flipper-dots button[aria-current] .carousel__dot {
-  background: var(--accent);
-  border-color: var(--accent);
+.flipper-carousel .carousel__dots { --carousel-dot-active: var(--accent); }
+.flipper-carousel .carousel__dots button[aria-current]::before {
   scale: 1.35;
 }
 
@@ -168,7 +149,7 @@
 }
 
 .flipper-selection .carousel__track:focus-visible,
-.flipper-dots button:focus-visible { outline-offset: -3px; }
+.flipper-carousel .carousel__dots button:focus-visible { outline-offset: -3px; }
 
 @media (orientation: landscape) and (max-height: 480px) {
   .flipper-selection {

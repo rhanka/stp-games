@@ -1,6 +1,6 @@
 /**
  * The format of a table: section 5 of docs/PINBALL.md. One unit is a tenth of the width of a table: x to the right, z towards the player, y up.
- * Angles in degrees, 0 to the right, 90 far. The ten tables are copies of `docs/design/pinball/tables/`, which stays the reference.
+ * Angles in degrees, 0 to the right, 90 far. The tables are copies of `docs/design/pinball/tables/`, which stays the reference.
  */
 export type Place = readonly [x: number, z: number];
 export type Point = readonly [x: number, y: number, z: number];

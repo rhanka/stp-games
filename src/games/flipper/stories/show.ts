@@ -17,6 +17,8 @@ export const fr: ShowTexts = {
     'mille-et-une-nuits': 'Toutes les balles sur le tapis !',
     'livre-de-la-jungle': 'Toutes les balles dans la jungle !',
     'hansel-et-gretel': 'Les billes filent entre les sapins !',
+    'belle-au-bois-dormant': 'Les billes passent la haie !',
+    'thesee-et-le-minotaure': 'Plusieurs billes dans le dédale !',
   },
   final: {
     'ile-au-tresor': 'Le partage du trésor',
@@ -27,6 +29,8 @@ export const fr: ShowTexts = {
     'mille-et-une-nuits': 'La mille et deuxième nuit',
     'livre-de-la-jungle': 'La loi de la jungle',
     'hansel-et-gretel': 'La maison du père',
+    'belle-au-bois-dormant': 'Le château réveillé',
+    'thesee-et-le-minotaure': 'La voile au large',
   },
   commonFinal: 'Le grand final',
 };
@@ -41,6 +45,8 @@ export const en: ShowTexts = {
     'mille-et-une-nuits': 'Every ball onto the carpet!',
     'livre-de-la-jungle': 'Every ball into the jungle!',
     'hansel-et-gretel': 'Balls race through the firs!',
+    'belle-au-bois-dormant': 'The balls pass the hedge!',
+    'thesee-et-le-minotaure': 'More balls in the maze!',
   },
   final: {
     'ile-au-tresor': 'Sharing the treasure',
@@ -51,6 +57,8 @@ export const en: ShowTexts = {
     'mille-et-une-nuits': 'Night one thousand and two',
     'livre-de-la-jungle': 'The law of the jungle',
     'hansel-et-gretel': 'Back with Father',
+    'belle-au-bois-dormant': 'The castle wakes',
+    'thesee-et-le-minotaure': 'Out to sea',
   },
   commonFinal: 'The grand finale',
 };

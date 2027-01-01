@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { ComponentChildren, ComponentType } from 'preact';
+import type { Pose } from '../carousel/pose';
 import type { Renderer } from '../gl/types';
 import type { SceneRenderer } from '../gl3d/renderer';
 import type { Renderer3D } from '../gl3d/types';
@@ -426,7 +427,8 @@ export interface ShowcaseSpec {
 export interface ShowcaseView {
   /** An asynchronously loaded preview can ask for a redraw even with motion reduced. */
   changed?: ReadonlySignal<number>;
-  draw3d(r3: Renderer3D, options: Readonly<Record<string, string>>, angle: number): void;
+  /** Pose.angle is the Y-axis rotation in radians from the model’s unrotated heading. */
+  draw3d(r3: Renderer3D, options: Readonly<Record<string, string>>, pose: Pose): void;
   draw2d(r: Renderer, options: Readonly<Record<string, string>>, angle: number): void;
   describe(options: Readonly<Record<string, string>>, age: Age): ShowcaseItem;
   /** A picture in place of the visible label. The radio keeps its accessible name. */

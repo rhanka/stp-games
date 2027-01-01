@@ -36,7 +36,7 @@ export const LEVELS: Readonly<Record<LevelName, Level>> = {
 };
 
 /**
- * The lower third, the same for the ten tables. Left side; the right side is its mirror around x = AXIS. The guide leads a ball that comes
+ * The lower third, the same for every table. Left side; the right side is its mirror around x = AXIS. The guide leads a ball that comes
  * down the side to the flipper: there is no outer lane, so a ball is lost only between the flippers, where the player could do something.
  */
 export const AXIS = -0.4;

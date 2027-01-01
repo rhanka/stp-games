@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createCarousel } from './core';
 import type { CarouselController, CarouselOptions } from './core';
@@ -7,7 +7,7 @@ import './carousel.css';
 export interface CarouselItem {
   id: string;
   label: string;
-  content: ComponentChildren;
+  content?: ComponentChildren;
   lockedReason?: string;
 }
 
@@ -19,6 +19,8 @@ export interface CarouselProps extends CarouselOptions {
   /** Starts at index again when the host switches to a different list. */
   listKey?: string;
   dots?: boolean;
+  /** Lets the host snap the announced item before confirming it. */
+  control?: RefObject<CarouselController | null>;
   labels?: {
     carousel: string;
     item: string;
@@ -39,7 +41,8 @@ const french = {
 export function Carousel(props: CarouselProps) {
   const { label, items, background, details, labels = french, loop } = props;
   const track = useRef<HTMLDivElement>(null);
-  const controller = useRef<CarouselController>(null);
+  const local = useRef<CarouselController>(null);
+  const controller = props.control ?? local;
   const latest = useRef(props);
   latest.current = props;
   const [active, setActive] = useState(-1);
@@ -52,7 +55,8 @@ export function Carousel(props: CarouselProps) {
       index: latest.current.index,
       get loop() { return latest.current.loop; },
       disabled,
-      onPosition: (position) => latest.current.onPosition?.(position),
+      get instant() { return latest.current.instant; },
+      onPosition: (position, wrapped) => latest.current.onPosition?.(position, wrapped),
       onSettle: (index) => {
         const focus = element.ownerDocument.activeElement;
         if (focus !== element && element.contains(focus) && !element.children[index]?.contains(focus)) {
@@ -74,6 +78,7 @@ export function Carousel(props: CarouselProps) {
     return () => {
       resize.disconnect();
       core.destroy();
+      controller.current = null;
     };
   }, []);
 
@@ -111,9 +116,7 @@ export function Carousel(props: CarouselProps) {
           <span aria-hidden="true">←</span>
         </button>
         {props.dots || items.length <= 5 ? (
-          <span class="carousel__dots" aria-hidden="true">
-            {items.map((item, index) => <span class="carousel__dot" key={item.id} aria-current={index === active ? 'true' : undefined} />)}
-          </span>
+          <CarouselDots items={items.map(item => item.id)} active={active} label={name} onChoose={index => controller.current?.go(index)} />
         ) : (
           <span aria-hidden="true">{active + 1} / {items.length}</span>
         )}
@@ -126,4 +129,16 @@ export function Carousel(props: CarouselProps) {
       </div>
     </div>
   );
+}
+
+export function CarouselDots({ items, active, label, onChoose }: {
+  items: readonly string[];
+  active: number;
+  label(index: number): string;
+  onChoose(index: number): void;
+}) {
+  return <div class="carousel__dots" style={{ '--dot-count': items.length }}>
+    <div>{items.map((id, index) => <button key={id} type="button" aria-label={label(index)}
+      aria-current={index === active ? 'true' : undefined} onClick={() => onChoose(index)} />)}</div>
+  </div>;
 }

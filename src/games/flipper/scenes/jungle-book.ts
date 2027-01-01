@@ -528,7 +528,7 @@ export function jungleBook(world: World): Scenery {
       }
 
       // 4. Four wild monkeys on their columns: both hands of each one reach the ball, give with its weight and throw it on.
-      for (let i = 0; i < MONKEYS.length; i++) {
+      if (!view.arcade) for (let i = 0; i < MONKEYS.length; i++) {
         const m = MONKEYS[i];
         const { turn, bent, x, y, z, wide } = hands(view, i, grip);
         const tall = 1 - 0.14 * bent;

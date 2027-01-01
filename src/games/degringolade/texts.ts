@@ -5,6 +5,11 @@ import type { GadgetId, KartId, Level, PilotId } from './state';
 import type { Threat } from './things';
 
 export interface Texts {
+  chooser: {
+    vehicle: string; driver: string; race: string; summary: string; choose: string; change: string;
+    carousel: string; item: string; previous: string; next: string; position(n: number, total: number): string;
+    back: string; listen: string; lap: string; loading: string; unavailable: string;
+  };
   title: string;
   /** Whom the map comes from: a duty of its licence. */
   credit: string;
@@ -64,6 +69,12 @@ export interface Texts {
 const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0').replace('.', comma)}`;
 
 export const fr: Texts = {
+  chooser: {
+    carousel: 'carrousel', item: 'diapositive', previous: 'Précédent', next: 'Suivant', position: (n, total) => `${n} sur ${total}`,
+    vehicle: 'Quel kart ?', driver: 'Qui conduit ?', race: 'Quelle course ?', summary: 'Prêt à partir ?',
+    choose: 'Choisir', change: 'Changer', back: 'Retour', listen: 'Écouter le nom',
+    lap: 'le tour', loading: 'Chargement…', unavailable: 'Course indisponible. Réessaie ou choisis une autre course.',
+  },
   sprint: {
     mode: 'Mode', modes: { classic: 'Classique', sprint: 'Paire express' }, duel: 'Paris · 1 tour · contre Bison',
     hint: 'Vise deux rangées. La machine te propulse !', rematch: 'Revanche', back: 'Retour',
@@ -166,6 +177,12 @@ export const fr: Texts = {
 };
 
 export const en: Texts = {
+  chooser: {
+    carousel: 'carousel', item: 'slide', previous: 'Previous', next: 'Next', position: (n, total) => `${n} of ${total}`,
+    vehicle: 'Which kart?', driver: 'Who’s driving?', race: 'Which race?', summary: 'Ready to race?',
+    choose: 'Choose', change: 'Change', back: 'Back', listen: 'Hear the name',
+    lap: 'per lap', loading: 'Loading…', unavailable: 'Race unavailable. Try again or choose another race.',
+  },
   sprint: {
     mode: 'Mode', modes: { classic: 'Classic', sprint: 'Spin Sprint' }, duel: 'Paris · 1 lap · vs Bison',
     hint: 'Hit two rows for a burst!', rematch: 'Rematch', back: 'Back',

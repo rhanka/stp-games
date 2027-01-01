@@ -57,7 +57,7 @@ for (const { width, height } of [{ width: 640, height: 360 }, { width: 568, heig
   });
 }
 
-test('flipper table chooser keeps its controls in reach on three screens', async ({ page }) => {
+test('flipper table chooser keeps its controls in reach on phones and wide screens', async ({ page }) => {
   test.skip(!played.ergonomics.some(({ id }) => id === 'flipper'), 'Flipper is checked in another job.');
   await page.addInitScript(() => {
     localStorage.setItem('stp-games.view', JSON.stringify({ version: 1, views: { flipper: '2d' } }));
@@ -70,6 +70,8 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await settled(page);
   await page.getByRole('button', { name: 'Jouer', exact: true }).tap();
   const track = page.locator('.flipper-carousel .carousel__track');
+  const dots = page.locator('.flipper-carousel .carousel__dots button');
+  const tableCount = await track.locator(':scope > *').count();
   const title = page.locator('.flipper-selection-foot h2');
   await expect(title).toHaveText('L’Île au trésor');
   await expect(page.locator('.flipper-preview')).toHaveCount(0);
@@ -80,16 +82,19 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await expect(page.getByRole('img', { name: '2 étoiles sur 3' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('stp-games.view')!).views['flipper/table'] ?? null)).toBeNull();
 
-  for (const { width, height } of [{ width: 412, height: 860 }, { width: 568, height: 320 }, { width: 1280, height: 800 }]) {
+  for (const { width, height } of [320, 360, 390, 412, 568, 1280].map(width => ({ width, height: width === 568 ? 320 : 800 }))) {
     await page.setViewportSize({ width, height });
     const buttons = await page.locator('.flipper-selection button').evaluateAll(elements => elements.map(element => {
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
-      return { left, top, right, bottom, width, height };
+      return { left, top, right, bottom, width, height, dot: !!element.closest('.carousel__dots') };
     }));
-    expect(buttons).toHaveLength(12);
+    // Back, both arrows and start must stay on screen even if the dots overflow.
+    expect(buttons.filter(({ dot }) => !dot)).toHaveLength(4);
+    expect(buttons.filter(({ dot }) => dot)).toHaveLength(tableCount);
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
+      if (button.dot) continue;
       expect(button.left).toBeGreaterThanOrEqual(0);
       expect(button.top).toBeGreaterThanOrEqual(0);
       expect(button.right).toBeLessThanOrEqual(width);
@@ -97,36 +102,34 @@ test('flipper table chooser keeps its controls in reach on three screens', async
     }
   }
 
-  // Where the dots do not all fit, their row slides between the arrows and keeps the current one in its middle: when the screen narrows, then when the table changes.
-  const current = page.locator('.flipper-dots [aria-current]');
-  const aside = () => current.evaluate(dot => {
-    const middle = (element: Element) => { const { left, width } = element.getBoundingClientRect(); return left + width / 2; };
-    return Math.abs(middle(dot) - middle(dot.parentElement!));
-  });
-  const fourth = page.locator('.flipper-dots button').nth(3);
-  await fourth.click();
-  await expect(fourth).toHaveAttribute('aria-current', 'true');
   await page.setViewportSize({ width: 320, height: 640 });
-  await expect.poll(aside).toBeLessThan(8);
-  await track.press('Home');
-  await expect(fourth).not.toHaveAttribute('aria-current');
-  for (let i = 0; i < 3; i++) await track.press('ArrowRight');
-  await expect(fourth).toHaveAttribute('aria-current', 'true');
-  await expect.poll(aside).toBeLessThan(8);
-  for (const at of ['Home', 'End']) {
-    await track.press(at);
-    const dot = page.locator('.flipper-dots button').nth(at === 'Home' ? 0 : -1);
+  const dotArea = (await page.locator('.flipper-carousel .carousel__dots').boundingBox())!;
+  const columns = Math.max(1, Math.floor(dotArea.width / 44));
+  const rowCount = Math.ceil(tableCount / columns);
+  const rowSize = Math.ceil(tableCount / rowCount);
+  const rows = await dots.evaluateAll(elements => {
+    const counts = new Map<number, number>();
+    for (const element of elements) {
+      const top = element.getBoundingClientRect().top;
+      counts.set(top, (counts.get(top) ?? 0) + 1);
+    }
+    return [...counts.values()];
+  });
+  expect(rows).toEqual(Array.from({ length: rowCount }, (_, row) => Math.min(rowSize, tableCount - row * rowSize)));
+  for (const dot of await dots.all()) {
+    await dot.tap();
     await expect(dot).toHaveAttribute('aria-current', 'true');
-    await expect(dot).toBeInViewport({ ratio: 0.99 });
-    for (const arrow of ['Précédente', 'Suivante']) await expect(page.getByRole('button', { name: arrow, exact: true })).toBeInViewport({ ratio: 0.99 });
   }
+  await track.press('Home');
+  await expect(dots.first()).toHaveAttribute('aria-current', 'true');
   await page.setViewportSize({ width: 1280, height: 800 });
 
   const next = page.getByRole('button', { name: 'Suivante' });
+  const last = (await dots.last().getAttribute('aria-label'))!.replace(/, \d+ sur \d+$/, '');
   await track.press('End');
   await track.press('ArrowLeft');
   await next.press('Enter');
-  await expect(title).toHaveText('Hansel et Gretel');
+  await expect(title).toHaveText(last);
   await expect(next).toBeDisabled();
   await expect(next).toBeFocused();
   const back = page.getByRole('button', { name: 'Retour', exact: true });
@@ -140,8 +143,8 @@ test('flipper table chooser keeps its controls in reach on three screens', async
   await expect(play).toBeFocused();
   await play.press('Enter');
   await track.press('End');
-  await expect(title).toHaveText('Hansel et Gretel');
-  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 8', exact: true }).tap();
+  await expect(title).toHaveText(last);
+  await page.getByRole('button', { name: `Vingt mille lieues sous les mers, 2 sur ${tableCount}`, exact: true }).tap();
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
   await page.locator('[data-round-confirm="table"]').tap();
   await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
@@ -169,8 +172,9 @@ test('flipper 3D chooser draws a table, rests and recovers after context loss', 
   const shown = async () => drawnShare(decodePng(await canvas.screenshot()));
   await expect.poll(shown).toBeGreaterThan(0.08);
   const title = page.locator('.flipper-selection-foot h2');
+  const tableCount = await page.locator('.flipper-carousel .carousel__track > *').count();
   const choose = async (name: string, position: number) => {
-    await page.getByRole('button', { name: `${name}, ${position} sur 8`, exact: true }).tap();
+    await page.getByRole('button', { name: `${name}, ${position} sur ${tableCount}`, exact: true }).tap();
     await expect(title).toHaveText(name);
   };
   const rests = () => expect.poll(async () => {
@@ -243,7 +247,7 @@ test('flipper confirms the visible title when the table is still sliding', async
   await expect(title).toHaveText('L’Île au trésor');
   await expect(track).toHaveAttribute('data-initial-size-ready', '');
   await track.evaluate(node => {
-    document.querySelector<HTMLButtonElement>('.flipper-dots button:nth-child(2)')!.click();
+    document.querySelector<HTMLButtonElement>('.flipper-carousel .carousel__dots button:nth-child(2)')!.click();
     node.dispatchEvent(new Event('test-initial-size'));
   });
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
@@ -257,7 +261,7 @@ test('flipper confirms the visible title when the table is still sliding', async
       document.querySelector<HTMLButtonElement>('[data-round-confirm="table"]')!.click();
       resolve(title);
     });
-    document.querySelector<HTMLButtonElement>('.flipper-dots button:last-child')!.click();
+    document.querySelector<HTMLButtonElement>('.flipper-carousel .carousel__dots button:last-child')!.click();
   }));
   expect(confirmed).toBe('L’Île au trésor');
   await expect(page.locator('.g-capsule')).toContainText('Le coffre du marin');

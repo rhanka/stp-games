@@ -42,6 +42,7 @@ const WIRE_RETURNS: Partial<Record<TableName, Readonly<Record<string, readonly [
   'arabian-nights': { tower1: [2, 3, 3], tower2: [2, 0, 0], tower3: [2, 3, 3] },
   'jungle-book': { kaaL: [2, 3, 3], kaaR: [2, 3, 3] },
   'hansel-and-gretel': { duck: [2, 3, 3] },
+  theseus: { ship: [2, 0, 3] },
 };
 /**
  * What can be seen through, and how many there are in a picture, at every level: the cloud of the sunset, the tube of the lock with two shafts of light, the

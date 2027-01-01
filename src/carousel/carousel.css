@@ -47,7 +47,8 @@
   margin-block-start: var(--st-foundation-spacing-3);
 }
 
-.carousel__controls button {
+.carousel__controls > button {
+  flex: none;
   min-inline-size: 44px;
   min-block-size: 44px;
   font: inherit;
@@ -72,11 +73,37 @@
 }
 
 .carousel__dots {
-  display: flex;
-  gap: var(--st-foundation-spacing-2);
+  flex: 0 1 calc(var(--dot-count) * 44px);
+  min-inline-size: 0;
+  container-type: inline-size;
 }
 
-.carousel__dot {
+.carousel__dots > div {
+  /* Find the row count at this width, then distribute dots evenly across those rows. */
+  --columns: max(1, round(down, 100cqi / 44px, 1));
+  --rows: round(up, var(--dot-count) / var(--columns), 1);
+  inline-size: calc(round(up, var(--dot-count) / var(--rows), 1) * 44px);
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.carousel__dots button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.carousel__dots button::before {
+  content: "";
   inline-size: var(--st-foundation-spacing-2);
   block-size: var(--st-foundation-spacing-2);
   box-sizing: border-box;
@@ -84,8 +111,9 @@
   border-radius: 50%;
 }
 
-.carousel__dot[aria-current] {
-  background: var(--st-semantic-text-primary);
+.carousel__dots button[aria-current]::before {
+  background: var(--carousel-dot-active, var(--st-semantic-text-primary));
+  border-color: var(--carousel-dot-active, var(--st-semantic-text-secondary));
 }
 
 .carousel__announcement {
@@ -97,7 +125,7 @@
   white-space: nowrap;
 }
 
-.carousel__controls:dir(rtl) button span {
+.carousel__controls:dir(rtl) > button span {
   display: inline-block;
   scale: -1 1;
 }

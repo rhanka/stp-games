@@ -375,6 +375,50 @@ export const STORIES = {
       told: 'Hansel and Gretel are back with their father.',
     },
   },
+  'sleeping-beauty': {
+    fr: {
+      title: 'La Belle au bois dormant', from: 'D’après Jacob et Wilhelm Grimm, 1857',
+      steps: {
+        sleep: { name: 'Le fuseau', goal: 'Vise la clé de la tour et le fuseau.', done: 'Tout le château s’endort pour cent ans.' },
+        flowers: { name: 'La haie en fleurs', goal: 'Monte entre les roses de chaque passage.', done: 'Les roses se referment derrière le prince.' },
+        court: { name: 'La cour endormie', goal: 'Trouve le cheval, le chien et la colombe.', done: 'Même les mouches dorment encore.' },
+        wake: { name: 'La tour', goal: ['Entre par le couloir de gauche.', 'Monte la rampe droite de la tour.'] },
+      },
+      told: 'La Belle ouvre les yeux. Le château s’éveille !',
+    },
+    en: {
+      title: 'Sleeping Beauty', from: 'After Jacob and Wilhelm Grimm, 1857',
+      steps: {
+        sleep: { name: 'The spindle', goal: 'Hit the tower key and the spindle.', done: 'The whole castle sleeps for a hundred years.' },
+        flowers: { name: 'A hedge in bloom', goal: 'Shoot up through both gaps in the roses.', done: 'The roses close behind the prince.' },
+        court: { name: 'The sleeping court', goal: 'Find the horse, the dog and the dove.', done: 'Even the flies are still asleep.' },
+        wake: { name: 'The tower', goal: ['Take the left lane.', 'Climb the tower on the right ramp.'] },
+      },
+      told: 'She opens her eyes. The castle wakes up!',
+    },
+  },
+  theseus: {
+    fr: {
+      title: 'Thésée et le Minotaure', from: 'D’après Ovide, Métamorphoses, VIII, vers l’an 8',
+      steps: {
+        thread: { name: 'Le fil d’Ariane', goal: 'Vise la pelote et le couloir gauche.', done: 'Ariane confie le fil à Thésée.' },
+        maze: { name: 'Vers le Minotaure', goal: ['Monte par le premier trait.', 'Passe le deuxième trait en montant.', 'Vise le dernier trait vers la gauche.'], done: 'Le Minotaure s’endort. Suis le fil !' },
+        exit: { name: 'La sortie', goal: ['Monte par le premier nœud.', 'Franchis le deuxième nœud en montant.', 'Monte vers la droite au dernier nœud.'], done: 'Le fil mène au port.' },
+        sail: { name: 'Le navire', goal: 'Abaisse les trois rames à gauche, gravis la rampe à droite.' },
+      },
+      told: 'Thésée quitte la Crète avec Ariane.',
+    },
+    en: {
+      title: 'Theseus & the Minotaur', from: 'After Ovid, Metamorphoses VIII, about AD 8',
+      steps: {
+        thread: { name: 'Ariadne’s thread', goal: 'Hit the ball of thread and the left lane.', done: 'Ariadne gives Theseus the thread.' },
+        maze: { name: 'Into the maze', goal: ['Shoot up through the first mark.', 'Cross the second mark on the way up.', 'Aim for the last mark to the left.'], done: 'The Minotaur falls asleep. Follow the thread!' },
+        exit: { name: 'The way out', goal: ['Shoot up through the first knot.', 'Cross the second knot on the way up.', 'Aim up to the right for the last knot.'], done: 'The thread leads to the harbour.' },
+        sail: { name: 'The ship', goal: 'Lower the oars on the left and climb the ramp on the right.' },
+      },
+      told: 'Theseus leaves Crete with Ariadne.',
+    },
+  },
 };
 
 export async function checkTexts() {
