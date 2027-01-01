@@ -1265,7 +1265,7 @@ Deep pine woods by night, a gingerbread house whose wafer roof opens in two leav
 
 <img src="design/pinball/plans/sleeping-beauty.svg" width="270" align="right" alt="Plan of the table Sleeping Beauty">
 
-A stone castle asleep behind a thorny briar hedge that opens rose by rose, a 3.9-high pointed tower with a dark slit, the sleeping court (cook, flies, horses, hound, and doves) waking spot after spot, and light turning from blue sleep to gold morning. **Built.** Shapes: `src/games/flipper/scenes/sleeping-beauty.ts`.
+A stone castle asleep behind a thorny briar hedge that opens rose by rose, a 4.9-high pointed tower with a dark slit, the sleeping court (cook, flies, horses, hound, and doves) waking spot after spot, and light turning from blue sleep to gold morning. **Built.** Shapes: `src/games/flipper/scenes/sleeping-beauty.ts`.
 
 **The toy: one-way rose hedge gates and the awakening castle.** After the tower key (`key`) and spindle (`spindle`) begin the century of sleep, two angled one-way rose gates (`thornL`, `thornR`) let uphill shots slip through to the hidden rose lanes (`roseL`, `roseR`) while rebounding downhill balls on separate lines. Crossing each gap tips the rose petals back 50° for 0.22 s and opens the briar hedge behind the arch rose by rose; when the sleeping court (`court`) starts, the gates lay flat in 0.1 s and three floor medallions (`horse`, `hound`, `dove`) light up. Reaching the left lane (`west`) and the right tower ramp (`tower`) in order awakens the castle: all three arched shutters open and the doves lift their heads by 0.25 in 0.6 s.
 
@@ -1276,7 +1276,7 @@ A stone castle asleep behind a thorny briar hedge that opens rose by rose, a 3.9
 | 3 `court` | **La cour endormie.** Trouve le cheval, le chien et la colombe. *Même les mouches dorment encore.* | **The sleeping court.** Find the horse, the dog and the dove. *Even the flies are still asleep.* |
 | 4 `wake` | **La tour.** Entre par le couloir de gauche. / Monte la rampe droite de la tour. *La Belle ouvre les yeux. Le château s’éveille !* | **The tower.** Take the left lane. / Climb the tower on the right ramp. *She opens her eyes. The castle wakes up!* |
 
-**Traps.** After Jacob and Wilhelm Grimm, *Dornröschen* (1857) only: no invented princess or fairy names, no dragon, no spinning-wheel harm, no ballet or film imagery, and no kiss as a goal of the game (the adaptation opens the shutters and wakes the castle on tower arrival). Both one-way rose gates carry clear uphill allowed-direction notches (portrait) and end-post upstrokes (wide).
+**Traps.** After Jacob and Wilhelm Grimm, *Dornröschen* (1857) only: no invented princess or fairy names, no dragon, no spinning-wheel harm, no ballet or film imagery, and no kiss as a goal of the game (the adaptation opens the shutters and wakes the castle on tower arrival). Both one-way rose gates span their full segment with a large gold uphill arrow showing the allowed shot direction in both portrait and wide views.
 
 ## 11. Distance from known tables
 

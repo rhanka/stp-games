@@ -1,8 +1,8 @@
 /**
- * Sleeping Beauty: a fairytale stone castle asleep behind a thorny briar hedge that opens rose by rose, a pointed 3.9-high central tower with
+ * Sleeping Beauty: a fairytale stone castle asleep behind a thorny briar hedge that opens rose by rose, a pointed 4.9-high central tower with
  * a dark slit, three arched windows whose shutters open in 0.6 s on awakening, the sleeping court (cook, flies, horses, hound, and doves
- * lifting their heads 0.25 on told), two one-way rose hedge gates with clear uphill direction notches whose petals tip back 50° for 0.22 s on
- * a crossing and fold away cleanly in 0.35 s, and light shifting from blue century of sleep to radiant gold morning. After Jacob and Wilhelm
+ * lifting their heads 0.25 on told), two full-segment one-way rose hedge gates with a large gold uphill arrow whose petals tip back 50° for
+ * 0.22 s on a crossing and lay flat in 0.1 s, and light shifting from blue century of sleep to radiant gold morning. After Jacob and Wilhelm
  * Grimm, Dornröschen (1857): no film, ballet, brand, dragon, or kiss.
  */
 import type { Color } from '../../../gl/types';
