@@ -1,4 +1,4 @@
-// The trial bucket, with an independent inventory of the erasure marks.
+// The trial bucket. The marks and their inventory share a failure domain.
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Store } from '../copies';
@@ -31,7 +31,7 @@ export function folderStore(folder: string): Store {
   if (isNew) keep(proof, Buffer.from('[]'));
   function inventory(): string[] {
     const names: unknown = JSON.parse(readFileSync(proof, 'utf8'));
-    if (!Array.isArray(names) || !names.every((name) => typeof name === 'string' && /^[\w-]{16}$/.test(name))) throw new Error('Invalid erasure inventory');
+    if (!Array.isArray(names) || !names.every((name) => typeof name === 'string')) throw new Error('Invalid erasure inventory');
     return names;
   }
   return {

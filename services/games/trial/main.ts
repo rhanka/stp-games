@@ -1,8 +1,9 @@
 // The loopback trial for two invented families.
 import { randomBytes } from 'node:crypto';
-import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { securityHeaders } from '../../../src/pwa/headers';
+import { BaseHeld } from '../copies';
 import { BaseRefused, start } from '../start';
 import { createPeople, type People } from './people';
 import { erasing } from './erasing';
@@ -42,9 +43,9 @@ function rest(request: Request): Response | Promise<Response> {
   return new Response(new Uint8Array(readFileSync(found)), { headers: { ...headers, 'content-type': TYPES[extname(found)] ?? 'application/octet-stream' } });
 }
 
-const service = await start({
+const service = await Promise.resolve().then(() => start({
   host, port, origin, file: join(folder, 'families.sqlite'), store: folderStore(join(folder, 'copies')),
-  wayBack: process.env.GAMES_WAY_BACK, strictRecovery: true, trial: true, rest,
+  reviewedCopy: process.env.GAMES_REVIEWED_COPY, trial: true, rest,
   script: readFileSync(join(folder, 'rooms.js'), 'utf8'),
   accountsOn: (base, changed) => {
     people = createPeople(base, changed);
@@ -53,7 +54,8 @@ const service = await start({
   },
   ...erasing, roomsOn,
   tell: (event) => console.log(event),
-}).catch((error: unknown) => {
+})).catch((error: unknown) => {
+  if (!(error instanceof BaseHeld)) rmSync(secretFile, { force: true });
   if (error instanceof BaseRefused) process.exit(1); // the journal has said it: docs/SERVICE_GAMES.md
   throw error;
 });
@@ -61,4 +63,7 @@ const secretPart = join(folder, `secret-${randomBytes(8).toString('hex')}.part`)
 writeFileSync(secretPart, `${secret}\n`, { mode: 0o600, flag: 'wx' });
 renameSync(secretPart, secretFile);
 console.log(`${origin}/trial (access code in secret.txt)`);
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void service.stop().then(() => process.exit(0)));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
+  rmSync(secretFile, { force: true });
+  void service.stop().then(() => process.exit(0));
+});

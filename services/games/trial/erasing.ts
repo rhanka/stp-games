@@ -25,7 +25,6 @@ export const erasing: Tables = {
     return base.prepare('SELECT id FROM gone').all().map(({ id }) => id as string);
   },
   eraseAgain(base, ids) {
-    if (!ids.every((id) => /^[\w-]{16}$/.test(id))) throw new Error('Not an id');
     if (ids.length === 0) return;
     base.exec(GONE);
     inOneGo(base, () => {

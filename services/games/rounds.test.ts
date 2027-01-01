@@ -292,9 +292,10 @@ describe('the agreement', () => {
   });
 
   it.each([[true, 'told'], [false, 'found by the check']])('has a name: a no and two new yes end the round under way, and open another room (%s: %s)', async (told) => {
-    const { start, run, answer, agree, ask, page, rounds, bob, noe } = createFamilies({ told });
+    const { start, run, answer, agree, ask, page, rounds, bob, lea, noe, people } = createFamilies({ told });
     const { pages, cookies, room } = await start();
     answer(bob, false);
+    people.reopen(bob, noe, lea);
     agree();
     if (!told) await run(TIMES.check);
     await run(100);
@@ -309,11 +310,12 @@ describe('the agreement', () => {
 
   it('is asked at a return and at a new request, before anything is seen of the round', async () => {
     for (const how of ['return', 'request']) {
-      const { start, run, answer, agree, ask, bob, noe } = createFamilies();
+      const { start, run, answer, agree, ask, bob, lea, noe, people } = createFamilies();
       const { pages, cookies, room } = await start();
       const { length } = pages[0].heard;
       if (how === 'return') pages[0].cut();
       answer(bob, false);
+      people.reopen(bob, noe, lea);
       agree();
       if (how === 'request') expect(ask(cookies[0], noe)).not.toBe(room);
       await run(2100);
@@ -377,7 +379,7 @@ it('says that nobody waits while the first word of the rooms has not passed: a p
   let time = 0;
   let fails = false;
   let given: Link | null = null;
-  const accounts = { who: () => ({ person: 'lea', session: 's' }), isLive: () => true, agreement: () => { if (fails) throw new Error('No answer'); return 'one'; } } as unknown as Accounts;
+  const accounts = { who: () => ({ person: 'lea', session: 's' }), isLive: () => true, pair: () => { if (fails) throw new Error('No answer'); return { allowed: true, kinds: ['child', 'child'], sameFamily: false, agreement: 'one' }; } } as unknown as Accounts;
   const rounds = createRounds({
     accounts, games: [GAME], sign: () => 'ticket', bytes: (length) => new Uint8Array(length), clock: { now: () => time, after: () => () => {} },
     rooms: { attach: (link) => { given = link; return { message() {}, ended() {} }; }, endRoom() {}, endSeat() {} },

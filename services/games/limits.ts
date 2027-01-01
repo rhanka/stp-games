@@ -7,6 +7,12 @@ export const LIMITS = {
   connections: 500, // in all, of any kind
   ofSession: 4, // rooms opened at once by one device: a page that is loaded again, and its old connection
   ofNobody: 50, // rooms opened at once without a device: each is closed at its first word, or after five seconds
+  reads: 30,
+  readMs: 250,
+  ingress: 300, // shared by the listener, which only accepts loopback
+  ingressMs: 10,
+  anonymous: 30,
+  anonymousMs: 100,
   writes: 30, // of one device at once, then one more every `writeMs`
   writeMs: 2000,
   refusals: 30, // the same for a no and for what closes, on their own: no other write uses them up
@@ -16,8 +22,8 @@ export const LIMITS = {
 };
 const MANY = 1000;
 
-/** Whether this one may write now. Each has a stock that fills again with time. */
-export function createPace(clock: Clock, most: number, everyMs: number) {
+/** Whether this one may make a request now. Each has a stock that fills again with time. */
+export function createPace(clock: Pick<Clock, 'now'>, most: number, everyMs: number) {
   const stocks = new Map<string, { left: number; at: number }>();
   const now = (stock: { left: number; at: number }) => Math.min(most, stock.left + (clock.now() - stock.at) / everyMs);
   return (key: string): boolean => {

@@ -30,9 +30,10 @@ it('holds a round with the rules as they are built', async () => {
     accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   try {
-    const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+    const ann = people.addPerson('adult', [10, 0]);
+    const bob = people.addPerson('child', [11, 1], ann);
     people.ask(ann, bob);
-    people.say(bob, people.asked(bob)[0].request, bob, true);
+    people.say(ann, people.asked(ann)[0].request, bob, true);
     const base = `127.0.0.1:${(service.server.address() as AddressInfo).port}`;
     const seats = await Promise.all([[ann, bob], [bob, ann]].map(async ([me, friend]) => {
       const headers = { cookie: people.open(me), origin };
@@ -62,9 +63,10 @@ it('closes the rounds nine seconds after a change that the store has not had, an
     file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   try {
-    const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+    const ann = people.addPerson('adult', [10, 0]);
+    const bob = people.addPerson('child', [11, 1], ann);
     people.ask(ann, bob);
-    people.say(bob, people.asked(bob)[0].request, bob, true);
+    people.say(ann, people.asked(ann)[0].request, bob, true);
     const request = { headers: { cookie: people.open(ann) } } as never;
     const mark = () => String(service.base.prepare('SELECT mark FROM living').get()!.mark);
     await vi.waitFor(() => expect(Buffer.from(store.held.get('marks/living')!).toString()).toBe(mark()));
@@ -83,7 +85,7 @@ it('closes the rounds nine seconds after a change that the store has not had, an
     store.state.silent = true;
     people.open(bob);
     await vi.advanceTimersByTimeAsync(LATE);
-    people.say(bob, people.agreement(ann, bob)!, bob, false);
+    people.say(ann, people.agreement(ann, bob)!, bob, false);
     store.state.silent = false;
     await vi.advanceTimersByTimeAsync(SILENT + AGAIN);
     expect(Buffer.from(store.held.get('marks/living')!).toString()).toBe(mark());
@@ -105,10 +107,11 @@ it('does not bring back what a no has ended when the program stops before its ba
     file: join(folder, 'games.sqlite'), accountsOn: (base, changed) => (people = createPeople(base, changed)),
   });
   const first = await begin();
-  const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+  const ann = people.addPerson('adult', [10, 0]);
+  const bob = people.addPerson('child', [11, 1], ann);
   people.ask(ann, bob);
-  people.say(bob, people.asked(bob)[0].request, bob, true);
-  const cookie = people.open(bob);
+  people.say(ann, people.asked(ann)[0].request, bob, true);
+  const cookie = people.open(ann);
   first.base.exec('PRAGMA query_only = ON');
   const body = JSON.stringify({ request: people.agreement(ann, bob), child: bob, yes: false });
   const { status } = await fetch(`http://127.0.0.1:${(first.server.address() as AddressInfo).port}/api/games/v1/connections/answer`, { method: 'POST', headers: { cookie, origin }, body });
@@ -123,7 +126,7 @@ it('does not bring back what a no has ended when the program stops before its ba
   }
 });
 
-it('opens a base of before as it is, and refuses in one line one that it cannot open', async () => {
+it('withdraws previous approvals on restart, and refuses in one line one that it cannot open', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'games-'));
   const file = join(folder, 'games.sqlite');
   const tell = vi.fn();
@@ -135,10 +138,10 @@ it('opens a base of before as it is, and refuses in one line one that it cannot 
     const store = memoryStore();
     let people!: People;
     const first = await begin((base, changed) => (people = createPeople(base, changed)), store);
-    const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+    const ann = people.addPerson('adult', [10, 0]);
+    const bob = people.addPerson('child', [11, 1], ann);
     people.ask(ann, bob);
-    people.say(bob, people.asked(bob)[0].request, bob, true);
-    const agreement = people.agreement(ann, bob);
+    people.say(ann, people.asked(ann)[0].request, bob, true);
     await first.stop();
     said();
     // Accounts that do not know these tables, as when a later version has written them.
@@ -147,7 +150,7 @@ it('opens a base of before as it is, and refuses in one line one that it cannot 
     await expect(begin(() => { throw new Error('not reached'); }, memoryStore(), () => { throw new Error('a later version has written this base'); })).rejects.toThrow(BaseRefused); // at the withdrawal
     expect(said()).toEqual(['base refused']);
     const again = await begin((base, changed) => (people = createPeople(base, changed)), store);
-    expect([again.from, people.agreement(ann, bob), said()]).toEqual(['file', agreement, [STARTED, 'play open']]); // the refusal has changed nothing
+    expect([again.from, people.agreement(ann, bob), said()]).toEqual(['old file', undefined, ['every yes withdrawn', STARTED]]);
     await again.stop();
     said();
     writeFileSync(file, 'not a base at all, and long enough to be read as one'.repeat(20));
@@ -168,13 +171,13 @@ it('never starts the real accounts on the base of the made-up people, nor on its
   const realTables = (base: DatabaseSync) => {
     if (base.prepare('PRAGMA user_version').get()!.user_version === 0) base.exec('CREATE TABLE person (id TEXT, guardian TEXT); PRAGMA user_version = 1');
   };
-  const real = (volume: string, wayBack = '') => start({ roomsOn, ...init, file: join(folder, volume), wayBack, withdrawAll: realTables, accountsOn: (base) => {
+  const real = (volume: string, reviewedCopy?: string) => start({ roomsOn, ...init, file: join(folder, volume), reviewedCopy, withdrawAll: realTables, accountsOn: (base) => {
     realTables(base);
     expect(base.prepare('SELECT count(*) AS n FROM person').get()!.n).toBe(0);
     return createPeople(new DatabaseSync(':memory:'));
   } });
-  const refused = async (volume: string, wayBack?: string) => {
-    await expect(real(volume, wayBack)).rejects.toThrow(BaseRefused);
+  const refused = async (volume: string, reviewedCopy?: string) => {
+    await expect(real(volume, reviewedCopy)).rejects.toThrow(BaseRefused);
     expect(said()).toEqual(['base refused']);
   };
   try {
@@ -192,12 +195,16 @@ it('never starts the real accounts on the base of the made-up people, nor on its
     await refused('new-2', 'a new word');
     for (const name of store.held.keys()) if (name.startsWith('copies/')) store.held.delete(name);
     expect([...store.held.keys()].sort()).toEqual(['marks/last-copy', 'marks/living', 'marks/start']);
-    await refused('new'); // it is no longer a new one
-    const first = await real('new-3', 'a new word');
-    expect([first.from, said()]).toEqual(['nothing', [STARTED, 'play open']]); // the marks of Saturday prove nothing, and stop nothing
+    // Copy validation failed before the temporary copy took the place of a volume.
+    const empty = await real('new');
+    expect([empty.from, said()]).toEqual(['nothing', [STARTED]]);
+    await empty.stop();
+    said();
+    const first = await real('new-3');
+    expect([first.from, said()]).toEqual(['nothing', [STARTED]]); // the bucket has marks but no usable copy
     await first.stop();
-    const again = await real('new-3', 'a new word');
-    expect(again.from).toBe('file');
+    const again = await real('new-3');
+    expect(again.from).toBe('old file');
     await again.stop();
   } finally {
     rmSync(folder, { recursive: true });

@@ -7,5 +7,5 @@ it('plays and restores with a folder bucket, including disk, bucket, crash and p
   const { source } = await buildRules(join(import.meta.dirname, '../../..'));
   const steps: string[] = [];
   await drill(source, (step) => steps.push(step));
-  expect(steps).toHaveLength(7);
+  expect(steps).toHaveLength(9);
 });

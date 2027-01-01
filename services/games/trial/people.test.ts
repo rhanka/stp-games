@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import { createPeople } from './people';
+import { createPeople, TRIAL_SESSION_MS } from './people';
 
-function families() {
+function families(now?: () => number) {
   const changed = vi.fn();
-  const all = createPeople(new DatabaseSync(':memory:'), changed);
+  const all = createPeople(new DatabaseSync(':memory:'), changed, now);
   const [ann, bob] = [all.addPerson('adult', [10, 0]), all.addPerson('adult', [11, 1])];
   const [lea, noe] = [all.addPerson('child', [0, 0], ann), all.addPerson('child', [1, 1], bob)];
   const requestFor = (adult: string) => all.asked(adult)[0]?.request;
@@ -13,7 +13,7 @@ function families() {
 
 describe('the two yes', () => {
   it('bear on the same request: the yes that is left from the first one does not count for the second', () => {
-    const { ask, say, agreement, requestFor, ann, bob, lea, noe } = families();
+    const { ask, say, reopen, agreement, requestFor, ann, bob, lea, noe } = families();
     ask(lea, noe);
     const first = requestFor(ann);
     say(ann, first, lea, true);
@@ -22,7 +22,13 @@ describe('the two yes', () => {
     expect(before).toBeDefined();
     say(ann, first, lea, false); // withdrawn: the yes of the other adult goes with it
     expect(agreement(lea, noe)).toBeUndefined();
-    ask(noe, lea);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      ask(noe, lea);
+      ask(lea, noe);
+    }
+    expect(requestFor(ann)).toBeUndefined();
+    expect(reopen(noe, noe, lea)).toBe(false);
+    expect(reopen(bob, noe, lea)).toBe(true);
     const second = requestFor(ann);
     expect(second).not.toBe(first);
     say(ann, second, lea, true);
@@ -50,7 +56,7 @@ describe('the two yes', () => {
     expect([asked(ann).length, asked(bob).length]).toEqual([1, 1]);
   });
 
-  it('are asked too for two children of the same adult, and an adult answers for themselves', () => {
+  it('are asked too for two children of the same adult, and a parent may play with their own child', () => {
     const { ask, say, agreement, asked, addPerson, ann, bob, lea } = families();
     const tom = addPerson('child', [3, 3], ann);
     ask(lea, tom);
@@ -61,12 +67,17 @@ describe('the two yes', () => {
     say(ann, two.request, two.child.id, true);
     expect(agreement(lea, tom)).toBeDefined();
     ask(bob, lea);
-    expect(asked(bob)[0].said).toBe(true);
+    ask(bob, ann);
+    expect(asked(bob)).toEqual([]);
     expect(agreement(bob, lea)).toBeUndefined();
-    say(ann, asked(ann).find(({ other }) => other.id === bob)!.request, lea, true);
-    expect(agreement(bob, lea)).toBeDefined();
+    ask(ann, lea);
+    const parentChild = asked(ann).find(({ child, other }) => child.id === lea && other.id === ann)!;
+    say(ann, parentChild.request, lea, true);
+    expect(agreement(ann, lea)).toBeDefined();
   });
 });
+
+const assertStatus = (response: Response, status: number) => expect(response.status).toBe(status);
 
 describe('what a player sees', () => {
   it('is their own request, then the friend; the other child sees nothing before', () => {
@@ -120,6 +131,66 @@ describe('what a player sees', () => {
     say(bob, request, other, true);
     expect(agreement(lea, other)).toBeDefined();
     for (const id of [noe, twin]) expect(agreement(lea, id)).toBeUndefined();
+  });
+
+  it('uses the provider digits to bind namesakes and requires both guardians to reopen the refusal', async () => {
+    const people = families();
+    const { ann, bob, lea, noe } = people;
+    const namesake = people.addPerson('child', [1, 1], ann);
+    const call = (cookie: string, action: string, data: object) => people.router.fetch(new Request('http://games.test/api/games/v1/connections' + action, {
+      method: 'POST', headers: { cookie }, body: JSON.stringify(data),
+    }));
+    const [first, second, child] = [ann, bob, lea].map(people.open);
+    assertStatus(await call(child, '', { nickname: [1, 1] }), 204);
+    expect(people.asked(ann)).toEqual([]);
+    const exchange = async () => {
+      assertStatus(await call(child, '/digits', { for: lea }), 404);
+      const { digits } = await (await call(first, '/digits', { for: lea })).json();
+      expect(String(digits)).toMatch(/^\d{6}$/);
+      assertStatus(await call(second, '/accept', { for: namesake, digits }), 404);
+      const { id, back } = await (await call(second, '/accept', { for: noe, digits })).json();
+      expect(id).toBe(lea);
+      expect(people.agreement(lea, noe)).toBeUndefined();
+      assertStatus(await call(second, '/accept', { for: noe, digits }), 404);
+      assertStatus(await call(first, '/confirm', { for: lea, id: noe, back }), 204);
+      assertStatus(await call(first, '/confirm', { for: lea, id: noe, back }), 404);
+      expect(people.agreement(lea, namesake)).toBeUndefined();
+      return people.agreement(lea, noe);
+    };
+    const original = await exchange();
+    expect(original).toBeDefined();
+    people.say(bob, original!, noe, false);
+    people.ask(lea, noe);
+    expect(people.asked(bob)).toEqual([]);
+    expect(await exchange()).not.toBe(original);
+  });
+
+  it('paces a pair across senders and devices', () => {
+    let time = 0;
+    const { ask, cancel, asked, lea, noe, ann } = families(() => time);
+    ask(lea, noe);
+    cancel(lea, noe);
+    ask(noe, lea);
+    cancel(noe, lea);
+    ask(lea, noe);
+    expect(asked(ann)).toEqual([]);
+    time += 2000;
+    ask(lea, noe);
+    expect(asked(ann)).toHaveLength(1);
+  });
+
+  it('expires sessions and signs out just the current device', async () => {
+    let time = 0;
+    const { lea, open, router, who, isLive } = families(() => time);
+    const [first, second] = [open(lea), open(lea)];
+    const get = (cookie: string) => router.fetch(new Request('http://games.test/api/games/v1/me', { headers: { cookie } }));
+    const session = who({ headers: { cookie: second } } as never)!.session;
+    expect((await router.fetch(new Request('http://games.test/api/games/v1/session/end', { method: 'POST', headers: { cookie: first } }))).status).toBe(204);
+    expect((await get(first)).status).toBe(401);
+    expect((await get(second)).status).toBe(200);
+    time += TRIAL_SESSION_MS;
+    expect(isLive(session)).toBe(false);
+    expect((await get(second)).status).toBe(401);
   });
 
   it('refuses a person without a nickname of the list, and a child without an adult', () => {

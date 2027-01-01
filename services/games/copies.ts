@@ -13,6 +13,7 @@ export const LATE = 9000;
 export interface Store {
   put(name: string, bytes: Uint8Array): Promise<void>;
   get(name: string): Promise<Uint8Array>;
+  /** Return the whole inventory or reject. The real store also verifies independent completeness evidence. */
   list(): Promise<string[]>;
 }
 
@@ -22,15 +23,25 @@ export const AGAIN = 5000; // a mark that has not reached the store
 export const SILENT = 10_000; // a store that does not answer
 export const ANSWER = 5000; // how long an erasure waits for its mark before it is answered
 export const EVERY = 23 * 3_600_000; // the oldest that the last copy can be while the service runs: under a day, with an hour to try again
-type From = 'file' | 'old file' | 'last copy' | 'copy' | 'nothing';
+type From = 'old file' | 'last copy' | 'copy' | 'nothing';
 const LIVING = 'marks/living';
 const TOKEN = 'marks/last-copy';
 const USED = 'used';
 /** The last start that has reached the store. Each try to write it draws another name: one that was given up, and arrives later, is the name of nothing. */
 const START = 'marks/start';
 const ERASED = 'marks/erased/';
-/** The form that the accounts give to an id. One other name would make them refuse the whole list, and anything can be in a bucket: some consoles write the name of the folder alone. */
-const ID = /^[\w-]{16}$/;
+/** Encode the opaque ID as a single object-key component. */
+export function erasureMark(id: string): string {
+  const bytes = Buffer.from(id, 'utf8');
+  if (bytes.toString('utf8') !== id) throw new Error('Invalid erasure ID text');
+  return `${ERASED}v1.${bytes.toString('base64url')}`;
+}
+
+function readErasureMark(name: string): string {
+  const id = Buffer.from(name.slice(ERASED.length + 'v1.'.length), 'base64url').toString('utf8');
+  if (erasureMark(id) !== name) throw new Error('Invalid erasure mark');
+  return id;
+}
 const NAME = /^copies\/(\d{13})\.sqlite$/;
 
 const inTime = <T>(clock: Clock, work: Promise<T>): Promise<T> => new Promise((done, failed) => {
@@ -50,6 +61,8 @@ function openFile(file: string): DatabaseSync {
   return base;
 }
 
+export class BaseHeld extends Error {}
+
 /** Held until `close`, or until the end of the program, whatever it is. */
 function hold(file: string): DatabaseSync {
   const lock = new DatabaseSync(`${file}.lock`);
@@ -57,7 +70,7 @@ function hold(file: string): DatabaseSync {
     lock.exec('BEGIN EXCLUSIVE');
   } catch {
     lock.close();
-    throw new Error('Another program holds this base');
+    throw new BaseHeld('Another program holds this base');
   }
   return lock;
 }
@@ -67,11 +80,6 @@ const isCopy = (base: DatabaseSync) => base.prepare("SELECT 1 FROM sqlite_master
 function markOf(base: DatabaseSync): string | undefined {
   base.exec('CREATE TABLE IF NOT EXISTS living (mark TEXT NOT NULL)');
   return base.prepare('SELECT mark FROM living').get()?.mark as string | undefined;
-}
-
-function wordOf(base: DatabaseSync): string | undefined {
-  base.exec('CREATE TABLE IF NOT EXISTS way_back (word TEXT NOT NULL)');
-  return base.prepare('SELECT word FROM way_back').get()?.word as string | undefined;
 }
 
 /** What a base that is gone has left would be read into the next one. */
@@ -151,31 +159,26 @@ export type Opened = Awaited<ReturnType<typeof openBase>>;
 
 /**
  * Opens the base of this file, or of the last copy that can be read when there is no file. Without a copy, a new one.
- * `wayBack`: a word of the operator. Each new word withdraws everything, once, whatever the file proves.
+ * A reviewed copy digest can authorize recovery to a fresh volume. Replay still gates access.
  */
-export async function openBase(file: string, store: Store, withdrawAll: (base: DatabaseSync) => void, clock: Clock = pageClock, wayBack = '', strictRecovery = false) {
+export async function openBase(file: string, store: Store, withdrawAll: (base: DatabaseSync) => void, clock: Clock = pageClock, reviewedCopy?: string) {
   const lock = hold(file);
   const part = `${file}.part`;
   const opened = (found: From, isTokenLeft: boolean, base = openFile(file), recoveryProved = false) => {
-    const isAsked = wayBack !== '' && wordOf(base) !== wayBack;
-    if (isAsked || (strictRecovery && found !== 'nothing')) withdrawAll(base);
-    if (isAsked) {
-      base.exec('DELETE FROM way_back'); // after the withdrawal: a stop between the two withdraws once more
-      base.prepare('INSERT INTO way_back VALUES (?)').run(wayBack);
-    }
     try { // the last step: all that had to be withdrawn is
+      if (found === 'old file') withdrawAll(base);
       markOf(base);
       base.exec('UPDATE living SET mark = mark'); // a base that is read only stops here
-      const id = found === 'file' ? idOf(base)! : randomUUID();
-      if (idOf(base) !== id) base.exec(`BEGIN; DELETE FROM beside; INSERT INTO beside VALUES ('${id}'); COMMIT`);
+      const id = randomUUID();
+      idOf(base); // create the identifying table on a new base
+      base.exec(`BEGIN; DELETE FROM beside; INSERT INTO beside VALUES ('${id}'); COMMIT`);
       noteSure(file, id);
     } catch (error) {
       base.close();
       throw error;
     }
-    const from: From = isAsked && found !== 'nothing' ? 'old file' : found;
     return {
-      base, from, isTokenLeft, recoveryProved: !strictRecovery || recoveryProved,
+      base, from: found, isTokenLeft, recoveryProved,
       close() {
         base.close();
         lock.close();
@@ -196,10 +199,10 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
     }
   };
   /** Makes the living base of the copy in `part`. If it fails, the start does: an older copy, or an empty base, would hide it. */
-  const bringBack = (isWithdrawn: boolean) => {
+  const bringBack = () => {
     const base = openFile(part);
     try {
-      if (isWithdrawn) withdrawAll(base);
+      withdrawAll(base);
       base.exec('DROP TABLE IF EXISTS i_am_a_copy');
     } finally {
       base.close();
@@ -208,6 +211,7 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
   };
 
   try {
+    if (reviewedCopy !== undefined && (!/^[a-f0-9]{64}$/.test(reviewedCopy) || existsSync(file))) throw new NoStore('Reviewed recovery needs a copy digest and a fresh volume');
     rmSync(part, { force: true }); // of a start that did not come to its end
     clear(part);
     if (!existsSync(file)) clear(file);
@@ -221,7 +225,7 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       if (isCopy(base)) { // somebody has put it there
         base.prepare('VACUUM INTO ?').run(part);
         base.close();
-        bringBack(true);
+        bringBack();
         return opened('copy', token.isLeft);
       }
       if (isProved && idOf(base) !== id) {
@@ -230,30 +234,34 @@ export async function openBase(file: string, store: Store, withdrawAll: (base: D
       }
       const mark = token.isLeft || !isProved ? null : await inTime(clock, store.get(LIVING)).then((bytes) => Buffer.from(bytes).toString(), () => null); // missing, or silent
       if (mark !== null && markOf(base) === mark) {
-        const proved = strictRecovery && token.digest !== null && await inTime(clock, store.list()).then(async (names) => {
+        const proved = token.digest !== null && await inTime(clock, store.list()).then(async (names) => {
           const last = names.filter((name) => NAME.test(name)).sort().at(-1);
           return last !== undefined && digestOf(await inTime(clock, store.get(last))) === token.digest;
         }).catch(() => false);
-        return opened(strictRecovery ? 'old file' : 'file', false, base, proved);
+        return opened('old file', false, base, proved);
       }
-      withdrawAll(base);
       return opened('old file', token.isLeft, base);
     }
     let isLast = true;
     const names = await asked(clock, store.list());
     for (const name of names.filter((one) => NAME.test(one)).sort().reverse()) {
       const bytes = await asked(clock, store.get(name));
-      const isStopped = isLast && token.digest === digestOf(bytes);
+      const digest = digestOf(bytes);
+      const reviewed = isLast && reviewedCopy === digest;
+      if (reviewedCopy !== undefined && !reviewed) throw new NoStore('The latest copy does not match the reviewed digest');
+      const isStopped = isLast && token.digest === digest;
       isLast = false;
       writeFileSync(part, bytes, { mode: 0o600 });
       if (!isWhole()) {
         rmSync(part, { force: true });
         clear(part);
+        if (reviewed) throw new NoStore('The reviewed copy is damaged');
         continue; // the one before
       }
-      bringBack(!isStopped);
-      return opened(isStopped ? 'last copy' : 'copy', token.isLeft, undefined, isStopped);
+      bringBack();
+      return opened(isStopped ? 'last copy' : 'copy', token.isLeft, undefined, isStopped || reviewed);
     }
+    if (reviewedCopy !== undefined) throw new NoStore('There is no copy to recover');
     return opened('nothing', token.isLeft, undefined, names.length === 0 && !token.isLeft);
   } catch (error) {
     lock.close();
@@ -287,10 +295,10 @@ interface CopiesInit extends Tables {
 
 /** Marks each change, and copies the base a little after. What fails stops nobody, and is tried again. */
 export function createCopies({ opened, file, store, clock, failed, withdrawAll, erasedIn, eraseAgain, strange = () => {}, late = () => {}, inTime: isBack = () => {} }: CopiesInit) {
-  const { base, from } = opened;
+  const { base } = opened;
   let { isTokenLeft } = opened;
   let mark = markOf(base);
-  let sent = from === 'file' ? mark : undefined; // the one that the store has
+  let sent: string | undefined; // the one that the store has
   let isBegun = false;
   /** Whether everybody whom the store says erased is erased here too. Until then nobody plays. */
   let isRead = false;
@@ -332,9 +340,13 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
           if (put.status === 'rejected') throw put.reason;
           start = name;
           if (listed.status === 'rejected') throw listed.reason;
-          const names = listed.value.filter((name) => name.startsWith(ERASED)).map((name) => name.slice(ERASED.length));
-          const ids = names.filter((id) => ID.test(id));
-          if (ids.length < names.length) strange();
+          let ids: string[];
+          try {
+            ids = listed.value.filter((name) => name.startsWith(ERASED)).map(readErasureMark);
+          } catch (error) {
+            strange();
+            throw error;
+          }
           eraseAgain(base, ids);
           isRead = true;
           if (!isLate) isBack();
@@ -345,7 +357,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
           const of = changes;
           next = null;
           for (const id of erasedIn(base)) {
-            await inTime(clock, store.put(`${ERASED}${id}`, new Uint8Array()));
+            await inTime(clock, store.put(erasureMark(id), new Uint8Array()));
             try {
               eraseAgain(base, [id]);
             } catch { /* the base takes nothing: the same mark is put once more later, and changes nothing */ }
@@ -378,7 +390,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
       void send(); // also when the base has not taken it: the two differ, and nothing is proved
     }
   };
-  if (from !== 'file') renew();
+  renew();
 
   let cancelDaily = () => {};
   let isStopped = false;
@@ -495,7 +507,7 @@ export function createCopies({ opened, file, store, clock, failed, withdrawAll, 
       }
     },
     isLate: () => isLate || !isRead,
-    isReady: () => isRead && (arrivedOf > 0 || from === 'file'),
+    isReady: () => opened.recoveryProved && isRead && arrivedOf > 0,
     /** An ordinary stop, once nothing is written any more: the last mark, the last copy, then the token that names this copy. */
     async stop() {
       isStopped = true;

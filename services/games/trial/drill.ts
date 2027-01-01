@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSimulator } from '../../../src/core/net/simulator';
 import type { Data } from '../../../src/core/net/wire';
 import { readTable, writeCommand } from '../../../src/games/aligne-4/online/messages';
-import { AGAIN } from '../copies';
+import { AGAIN, erasureMark, PACE } from '../copies';
 import { start } from '../start';
 import { erasing } from './erasing';
 import { FIRST_ADULT, FIRST_CHILD, SECOND_ADULT, SECOND_CHILD, addAll } from './page';
@@ -32,10 +32,10 @@ export async function drill(script: string, report: (line: string) => void) {
   const store = folderStore(bucket);
   let people!: People;
   let service: Awaited<ReturnType<typeof start>> | undefined;
-  const begin = async () => {
+  const begin = async (reviewedCopy?: string, source = store) => {
     service = await start({
-      host: '127.0.0.1', origin: ORIGIN, file, store, script, clock, roomsOn,
-      strictRecovery: true, trial: true, ...erasing, tell() {},
+      host: '127.0.0.1', origin: ORIGIN, file, store: source, reviewedCopy, script, clock, roomsOn,
+      trial: true, ...erasing, tell() {},
       accountsOn(base, changed) {
         people = createPeople(base, changed);
         addAll(people, base);
@@ -62,9 +62,37 @@ export async function drill(script: string, report: (line: string) => void) {
     run(AGAIN);
     return post;
   };
+  const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+  const latest = async (source = store) => (await source.list()).filter((name) => name.startsWith('copies/')).sort().at(-1)!;
+  let erasedIds: string[];
+  let oldCookie: string;
+  const assertRecovered = async () => {
+    assert.ok(people.has(FIRST_CHILD));
+    for (const id of erasedIds) assert.equal(people.has(id), false);
+    assert.equal((await call(oldCookie, 'v1/me')).status, 401);
+    const guardian = people.open(FIRST_ADULT);
+    assert.equal((await call(guardian, 'v1/me')).status, 200);
+    if (!people.reopen(FIRST_ADULT, FIRST_ADULT, FIRST_CHILD)) people.ask(FIRST_ADULT, FIRST_CHILD);
+    for (const { request, child } of people.asked(FIRST_ADULT)) people.say(FIRST_ADULT, request, child.id, true);
+    assert.ok(service!.rounds.open(incoming(guardian), 'aligne-4', FIRST_CHILD));
+  };
+  let quarantined = 0;
+  const quarantine = () => {
+    renameSync(volume, join(folder, `quarantine-${++quarantined}`));
+    mkdirSync(volume);
+  };
+  const recover = async () => {
+    const reviewed = digest(await store.get(await latest()));
+    quarantine();
+    await begin(reviewed);
+    await assertRecovered();
+    await stop();
+  };
   try {
     await begin();
+    erasedIds = [SECOND_CHILD, people.addPerson('child', [2, 2], SECOND_ADULT, 'ab-_cdEF01234567'), people.addPerson('child', [3, 3], SECOND_ADULT)];
     const [adult1, adult2, child1, child2] = [FIRST_ADULT, SECOND_ADULT, FIRST_CHILD, SECOND_CHILD].map(people.open);
+    oldCookie = child1;
     assert.equal((await call(child1, 'v1/connections', { nickname: [1, 1] })).status, 204);
     assert.equal((await answerPair(true, FIRST_ADULT, adult1)).status, 204);
     assert.equal((await answerPair(true, SECOND_ADULT, adult2)).status, 204);
@@ -83,6 +111,9 @@ export async function drill(script: string, report: (line: string) => void) {
     assert.ok(table);
     guests[table.round.turn === table.seat ? 0 : 1].message(writeCommand({ type: "play", round: table.number, count: 0, column: 0 }));
     assert.ok(heard.every((one) => one.some((data) => data instanceof Uint8Array && readTable(data)?.round.moves.length === 1)));
+    run(PACE);
+    await settle();
+    const oldCopy = await store.get(await latest());
     copyFileSync(file, join(folder, 'old-volume'));
     report('Played Aligne 4 and checked a referee move on both seats.');
 
@@ -94,14 +125,19 @@ export async function drill(script: string, report: (line: string) => void) {
     const erased = await refuseWithBucketDown(call(adult2, 'v1/people/erase', { id: SECOND_CHILD }));
     assert.equal(erased.status, 202);
     assert.match(await erased.text(), /Pending/);
-    assert.equal(people.has(SECOND_CHILD), false);
+    for (const id of erasedIds.slice(1)) {
+      const result = await refuseWithBucketDown(call(adult2, 'v1/people/erase', { id }));
+      assert.equal(result.status, 202);
+    }
+    for (const id of erasedIds) assert.equal(people.has(id), false);
     assert.equal((await call(child2, 'v1/me')).status, 401);
     report('A dead bucket left withdrawal and erasure pending. Both seats closed and the erased player’s session failed.');
 
     renameSync(unavailable, bucket);
     run(AGAIN);
     await settle();
-    assert.ok((await store.list()).includes(`marks/erased/${SECOND_CHILD}`));
+    const names = await store.list();
+    for (const id of erasedIds) assert.ok(names.includes(erasureMark(id)));
     await stop();
     rmSync(volume, { recursive: true });
     mkdirSync(volume);
@@ -115,7 +151,7 @@ export async function drill(script: string, report: (line: string) => void) {
     await stop();
 
     // Keep the clean-stop proof and copied database while withholding one tombstone.
-    const mark = join(bucket, 'marks/erased', SECOND_CHILD);
+    const mark = join(bucket, erasureMark(SECOND_CHILD));
     const missing = join(folder, 'missing-mark');
     renameSync(mark, missing);
     await begin();
@@ -123,7 +159,21 @@ export async function drill(script: string, report: (line: string) => void) {
     assert.equal(service!.rounds.open(incoming(child1), 'aligne-4', SECOND_CHILD), null);
     await stop();
     renameSync(missing, mark);
-    report('Removed an erasure mark from a proved bucket. The incomplete inventory kept ingress closed.');
+    await recover();
+    report('Withheld one erasure mark. The folder inventory kept ingress closed; returning the mark and restoring the reviewed far copy reopened play with fresh approval.');
+
+    const damaged = 'marks/erased/v1.damaged!';
+    const inventory = join(bucket, 'erasure-inventory.json');
+    const goodInventory = readFileSync(inventory);
+    await store.put(damaged, new Uint8Array());
+    quarantine();
+    await begin(digest(await store.get(await latest())));
+    assert.equal((await call('', 'v1/me')).status, 503);
+    await stop();
+    rmSync(join(bucket, damaged));
+    writeFileSync(inventory, goodInventory);
+    await recover();
+    report('Replayed a base64url-like ID with both punctuation characters and a longer ID. A damaged encoded mark kept ingress closed until corrected.');
 
     // Start from the earlier volume image while the newer far proof still exists.
     copyFileSync(join(folder, 'old-volume'), file);
@@ -131,7 +181,8 @@ export async function drill(script: string, report: (line: string) => void) {
     assert.equal((await call(child1, 'v1/me')).status, 503);
     assert.equal(service!.rounds.open(incoming(child1), 'aligne-4', SECOND_CHILD), null);
     await stop();
-    report('A rolled-back volume stayed closed.');
+    await recover();
+    report('A rolled-back volume stayed closed; restoring the reviewed far copy recovered play with fresh approval.');
 
     // A crash during a SQLite update rolls the transaction back. The unusable
     // previous proof still leaves the service closed after the crash.
@@ -142,14 +193,33 @@ export async function drill(script: string, report: (line: string) => void) {
     assert.equal((await call(child1, 'v1/me')).status, 503);
     assert.equal(service!.base.prepare("SELECT 1 FROM sqlite_master WHERE name = 'interrupted'").get(), undefined);
     await stop();
-    report('Killed a writer midway through a transaction. Restart stayed closed.');
+    await recover();
+    report('Killed a writer midway through a transaction. Restart stayed closed; restoring the reviewed far copy recovered play with fresh approval.');
+
+    const replica = join(folder, 'consistent-deletion');
+    cpSync(bucket, replica, { recursive: true });
+    const replicaStore = folderStore(replica);
+    const replicaCopy = await latest(replicaStore);
+    await replicaStore.put(replicaCopy, oldCopy);
+    rmSync(join(replica, erasureMark(SECOND_CHILD)));
+    const replicaInventory = join(replica, 'erasure-inventory.json');
+    const held: string[] = JSON.parse(readFileSync(replicaInventory, 'utf8'));
+    writeFileSync(replicaInventory, JSON.stringify(held.filter((name) => 'marks/erased/' + name !== erasureMark(SECOND_CHILD))));
+    quarantine();
+    await begin(digest(oldCopy), replicaStore);
+    assert.equal((await call(people.open(FIRST_ADULT), 'v1/me')).status, 200);
+    assert.equal(people.has(SECOND_CHILD), true);
+    for (const id of erasedIds.slice(1)) assert.equal(people.has(id), false);
+    assert.equal((await call(oldCookie, 'v1/me')).status, 401);
+    await stop();
+    report('In a disposable bucket clone, deleting a mark and its inventory line together let that profile return from an old copy. The folder alone cannot prove completeness.');
 
     // Exercise a genuine SQLite FULL result without filling the workstation.
     const full = join(folder, 'full');
     mkdirSync(full);
     service = await start({
       host: '127.0.0.1', origin: ORIGIN, file: join(full, 'db'), store: folderStore(join(full, 'bucket')), script, clock, roomsOn,
-      strictRecovery: true, trial: true, ...erasing, tell() {},
+      trial: true, ...erasing, tell() {},
       accountsOn(base, changed) {
         people = createPeople(base, changed);
         addAll(people, base);

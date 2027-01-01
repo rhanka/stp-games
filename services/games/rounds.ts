@@ -88,7 +88,7 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
         one.isCut = true;
         rooms.endSeat(APP, round.room, one.at + 1, one.hold.serial);
       }
-      good = now - round.empty <= TIMES.empty && accounts.agreement(...round.pair) === round.agreement && round.holds.every((hold) => !hold || accounts.isLive(hold.session));
+      good = now - round.empty <= TIMES.empty && agreementOf(...round.pair) === round.agreement && round.holds.every((hold) => !hold || accounts.isLive(hold.session));
     } catch { /* null: nobody knows */ }
     if (good === false || (good === null && round.failed)) {
       end(round);
@@ -98,6 +98,15 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     if (good) round.good = now;
     round.cancel = clock.after(good ? TIMES.check : TIMES.retry, () => void check(round));
     return good === true;
+  };
+  const agreementOf = (one: string, two: string): string | undefined => {
+    const pair = accounts.pair?.(one, two);
+    if (one === two || pair?.allowed !== true || typeof pair.agreement !== 'string' || !pair.agreement || typeof pair.sameFamily !== 'boolean') return undefined;
+    if (!Array.isArray(pair.kinds) || pair.kinds.length !== 2) return undefined;
+    const [first, second] = pair.kinds;
+    if (first === 'child' && second === 'child') return pair.agreement;
+    if (pair.sameFamily && ((first === 'adult' && second === 'child') || (first === 'child' && second === 'adult'))) return pair.agreement;
+    return undefined;
   };
   /** For each message, in both directions: a process that was held does not pass what waited. */
   const mayPass = (round: Round) => clock.now() - round.good <= TIMES.fresh || check(round);
@@ -147,10 +156,10 @@ export function createRounds({ accounts, rooms, games, sign, clock, bytes }: Rou
     open(request: IncomingMessage, game: string, friend: string): { room: string; lasts: number } | null {
       const who = accounts.who(request);
       if (!who || who.person === friend || !games.includes(game)) return null;
-      const agreement = accounts.agreement(who.person, friend);
+      const agreement = agreementOf(who.person, friend);
       if (!agreement) return null;
       const pair = [who.person, friend].sort() as [string, string];
-      let round = [...rounds.values()].find((one) => one.game === game && one.pair.join() === pair.join());
+      let round = [...rounds.values()].find((one) => one.game === game && one.pair[0] === pair[0] && one.pair[1] === pair[1]);
       if (round && !check(round)) {
         if (rounds.has(round.room)) return null; // the accounts have failed: nobody knows
         round = undefined;

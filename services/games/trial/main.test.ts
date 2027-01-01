@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +36,9 @@ it('starts the built trial on loopback and a parent prepares an invented playerâ
       const secret = readFileSync(secretFile, 'utf8').trim();
       expect(statSync(secretFile).mode & 0o077).toBe(0);
       expect(said).not.toContain(secret);
+      const duplicate = spawn(process.execPath, [...args, '--here', String(port)], { stdio: 'ignore' });
+      expect((await once(duplicate, 'exit'))[0]).toBe(1);
+      expect(readFileSync(secretFile, 'utf8').trim()).toBe(secret);
       const post = (body: Record<string, string>, cookie = '') => fetch(`${origin}/trial`, { method: 'POST', body: new URLSearchParams(body), headers: { origin, cookie }, redirect: 'manual' });
       const cookieFrom = (response: Response) => response.headers.getSetCookie()[0].split(';')[0];
       const door = cookieFrom(await post({ secret }));
@@ -47,6 +50,11 @@ it('starts the built trial on loopback and a parent prepares an invented playerâ
       expect(await me.json()).toMatchObject({ id: FIRST_CHILD, kind: 'child' });
       child.kill('SIGTERM');
       expect((await ended)[0]).toBe(0);
+      writeFileSync(secretFile, 'old trial code', { mode: 0o600 });
+      rmSync(join(folder, 'rooms.js'));
+      const broken = spawn(process.execPath, [...args, '--here', String(port)], { stdio: 'ignore' });
+      expect((await once(broken, 'exit'))[0]).toBe(1);
+      expect(existsSync(secretFile)).toBe(false);
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
       await ended;

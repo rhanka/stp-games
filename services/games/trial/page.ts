@@ -34,7 +34,8 @@ export function trialPage({ people, secret, origin }: { people: () => People; se
   // `same-origin`: with `no-referrer`, a browser sends the form with `Origin: null`, and the service refuses it.
   const page = (body: string, status = 200) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The families</title><body><h1>The families</h1>${body}`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'referrer-policy': 'same-origin' } });
   const form = (inside: string, label: string) => `<form method="post" action="/trial">${inside}<button>${label}</button></form>`;
-  const button = (values: Record<string, string>, label: string) => form(Object.entries(values).map(([name, value]) => `<input type="hidden" name="${name}" value="${value}">`).join(''), label);
+  const field = (name: string, value: string) => `<input type="hidden" name="${name}" value="${value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}">`;
+  const button = (values: Record<string, string>, label: string) => form(Object.entries(values).map(([name, value]) => field(name, value)).join(''), label);
   const goTo = (location: string, cookie?: string) => new Response(null, { status: 303, headers: { location, ...(cookie !== undefined && { 'set-cookie': cookie + ends }) } });
   const ask = (status = 200) => page(`${status === 200 ? '' : '<p>This is not the secret of the trial.</p>'}${form('<label>The secret of the trial <input type="password" name="secret" autocomplete="off" required></label> ', 'Open')}`, status);
   return async (request: Request): Promise<Response> => {
@@ -51,11 +52,32 @@ export function trialPage({ people, secret, origin }: { people: () => People; se
         if (!people().has(as[0]) || (as[2] && as[2] !== me)) return NO();
         return goTo(as[2] ? '/' : '/trial', people().open(as[0]));
       }
+      const action = said.get('exchange');
+      if (action && me) {
+        const who = said.get('for');
+        if (action === 'digits') {
+          const given = people().giveDigits(me, who);
+          return given ? page(`<p>Read these six digits to the other guardian. <strong>${given.digits}</strong></p><a href="/trial">Back</a>`) : NO();
+        }
+        if (action === 'accept' && /^\d{6}$/.test(said.get('digits') ?? '')) {
+          const held = people().acceptDigits(me, who, Number(said.get('digits')));
+          return held ? page(`<p>Read these two digits back to the first guardian. <strong>${held.back}</strong></p><a href="/trial">Back</a>`) : NO();
+        }
+        if (action === 'confirm' && /^\d{2}$/.test(said.get('back') ?? '')) {
+          return people().confirmDigits(me, who, said.get('id'), Number(said.get('back'))) ? goTo('/trial') : NO();
+        }
+        return NO();
+      }
       return me && people().say(me, said.get('request') ?? '', said.get('child') ?? '', said.get('yes') === 'yes') ? goTo('/trial') : NO();
     }
     if (!isIn) return ask();
     const asked = (me ? people().asked(me) : []).map((one) => `<p>${nicknameFrom(one.child.nickname)} with ${nicknameFrom(one.other.nickname)}${one.said ? ': yes' : ''}</p>${['yes', 'no'].map((yes) => button({ request: one.request, child: one.child.id, yes }, `Say ${yes}`)).join('')}`);
     const devices = PEOPLE.filter(([id, , guardian]) => people().has(id) && (!guardian || guardian === me));
-    return page(`<p>Open an invented adult, then prepare a play device for that adult’s player.</p>${asked.join('')}${devices.map(([id, nickname, guardian]) => button({ as: id }, `${guardian ? 'Prepare play device for' : 'Open adult'} ${nicknameFrom(nickname)}`)).join('')}`);
+    const codeInput = (name: string, size: number, label: string) => `<label>${label} <input name="${name}" inputmode="numeric" pattern="[0-9]{${size}}" maxlength="${size}" autocomplete="off" required></label>`;
+    const choices = PEOPLE.filter(([id, , guardian]) => people().has(id) && (id === me || guardian === me));
+    const digits = choices.map(([id, nickname]) => `<p>${nicknameFrom(nickname)}</p>${button({ exchange: 'digits', for: id }, 'Get six digits')}${form(field('exchange', 'accept') + field('for', id) + codeInput('digits', 6, 'Six digits from the other guardian'), 'Accept')}`).join('');
+    const confirms = (me ? people().confirmsFor(me) : []).map(({ who, id }) =>
+      form(field('exchange', 'confirm') + field('for', who) + field('id', id) + codeInput('back', 2, 'Two digits from the other guardian'), 'Confirm')).join('');
+    return page(`<p>Open an invented adult, then prepare a play device for that adult’s player.</p>${asked.join('')}${digits || confirms ? `<h2>Connect by code</h2>${digits}${confirms}` : ''}${devices.map(([id, nickname, guardian]) => button({ as: id }, `${guardian ? 'Prepare play device for' : 'Open adult'} ${nicknameFrom(nickname)}`)).join('')}`);
   };
 }

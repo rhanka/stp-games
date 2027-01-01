@@ -32,7 +32,7 @@ async function start(init: Partial<Parameters<typeof createApp>[0]> = {}) {
   const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
   const [lea, noe] = [people.addPerson('child', [0, 0], ann), people.addPerson('child', [1, 1], bob)];
   const told = vi.fn();
-  const { server, rounds, stop } = createApp({ roomsOn, accounts: people, trial: true, codes: { 'aligne-4': room }, rules: RULES, origin: ORIGIN, tell: told, ...init });
+  const { server, rounds, stop } = createApp({ roomsOn, accounts: people, isReady: () => true, trial: true, codes: { 'aligne-4': room }, rules: RULES, origin: ORIGIN, tell: told, ...init });
   changed = rounds.changed;
   stops.push(stop);
   server.listen(0, '127.0.0.1');
@@ -48,6 +48,44 @@ const until = async (is: () => boolean, ms = 8000) => {
   for (const end = Date.now() + ms; !is() && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
   expect(is()).toBe(true);
 };
+
+it.each([
+  [['adult', 'child'], false, false],
+  [['child', 'adult'], false, false],
+  [['adult', 'adult'], false, false],
+  [['adult', 'adult'], true, false],
+  [['child', 'child'], false, true],
+  [['adult', 'child'], true, true],
+] as const)('checks provider pair kinds %j and same-family %s at the HTTP door', async (kinds, sameFamily, allowed) => {
+  const pair = () => ({ allowed: true, kinds, sameFamily, agreement: 'claimed' });
+  const accounts = createPeople(new DatabaseSync(':memory:'));
+  const adult = accounts.addPerson('adult', [10, 0]);
+  const otherAdult = accounts.addPerson('adult', [11, 1]);
+  const child = accounts.addPerson('child', [0, 0], adult);
+  const other = accounts.addPerson('child', [1, 1], otherAdult);
+  const [one, two] = [
+    kinds[0] === 'adult' ? adult : child,
+    kinds[1] === 'adult' ? otherAdult : sameFamily ? child : other,
+  ];
+  const { playersOf } = await start({ accounts: { ...accounts, pair } });
+  const place = await playersOf(accounts.open(one)).open('aligne-4', two);
+  expect(place !== null).toBe(allowed);
+});
+
+it('paces reads and anonymous calls without spending refusal or erasure budgets', async () => {
+  const { people, call, ann, bob, lea, noe } = await start({ limits: { reads: 1, readMs: HOUR, anonymous: 1, anonymousMs: HOUR } });
+  const cookie = people.open(ann);
+  expect((await call('', '/api/games/v1/me')).status).toBe(401);
+  expect((await call('', '/api/games/v1/me')).status).toBe(429);
+  expect((await call(cookie, '/api/games/v1/me')).status).toBe(200);
+  expect((await call(cookie, '/api/games/play')).status).toBe(429);
+  expect((await call(people.open(bob), '/api/games/play')).status).toBe(200);
+  people.ask(lea, noe);
+  const [{ request }] = people.asked(ann);
+  const post = (route: string, body: object) => call(cookie, '/api/games/v1/' + route, { method: 'POST', body: JSON.stringify(body) });
+  expect((await post('connections/answer', { request, child: lea, yes: false })).status).toBe(204);
+  expect((await post('people/erase', { id: lea })).status).toBe(204);
+});
 
 it('goes from the request of a child to a round, then to the no of an adult, and its journal names nobody', async () => {
   const { people, playersOf, answer, told, ann, bob, lea, noe } = await start();
@@ -340,7 +378,7 @@ it('lets the accounts of cluster-mesh hear a no and what closes while the store 
   let isLate = true;
   const heard: string[] = [];
   const people = createPeople(new DatabaseSync(':memory:'));
-  const { call } = await start({ isLate: () => isLate, accounts: { ...people, router: { fetch(request) {
+  const { call } = await start({ limits: { anonymous: 100 }, isLate: () => isLate, accounts: { ...people, router: { fetch(request) {
     heard.push(new URL(request.url).pathname.slice('/api/games/'.length));
     return new Response(null, { status: 204 });
   } } } });
@@ -421,12 +459,12 @@ it.each(['the call of the accounts', 'the page of the trial'])('ends every round
   expect([people.agreement(lea, noe), people.who(request)]).toEqual([undefined, undefined]);
   for (const adult of [ann, bob]) cookies[adult] = people.open(adult);
   request.headers.cookie = people.open(lea);
-  people.ask(lea, noe);
+  expect(people.reopen(ann, lea, noe)).toBe(true);
   for (const adult of [ann, bob]) expect((await say(adult, true))[0]).toBeLessThan(400);
   expect(mayPlay()).toBe(true);
 });
 
-/** Accounts whose calls answer what the test says, with two adults who may play. */
+/** Accounts whose calls answer what the test says, with an invented parent and child who may play. */
 async function answering(answers: (name: string) => number, own: Partial<Parameters<typeof start>[0]> = {}) {
   const { clock, run } = createSimulator({ codes: {} });
   const people = createPeople(new DatabaseSync(':memory:'));
@@ -437,9 +475,10 @@ async function answering(answers: (name: string) => number, own: Partial<Paramet
     return new Response(null, { status: answers(name) });
   } } };
   const made = await start({ clock, accounts, ...own });
-  const [ann, bob] = [people.addPerson('adult', [10, 0]), people.addPerson('adult', [11, 1])];
+  const ann = people.addPerson('adult', [10, 0]);
+  const bob = people.addPerson('child', [11, 1], ann);
   people.ask(ann, bob);
-  people.say(bob, people.asked(bob)[0].request, bob, true);
+  people.say(ann, people.asked(ann)[0].request, bob, true);
   const request = { headers: { cookie: people.open(ann) } } as IncomingMessage;
   const post = async (name: string) => {
     const response = await made.call(request.headers.cookie!, `/api/games/${name}`, { method: 'POST', body: '{"code":"1234"}' });
@@ -574,7 +613,7 @@ it('is cut in the middle: both screens close, and a page that comes back to the 
 
 it('starts with made-up people for a trial alone, and the real service does not contain them', async () => {
   const people = createPeople(new DatabaseSync(':memory:'));
-  expect(() => createApp({ roomsOn, accounts: people, codes: {}, rules: '', origin: ORIGIN, tell() {} })).toThrow('only a trial');
+  expect(() => createApp({ roomsOn, accounts: people, isReady: () => true, codes: {}, rules: '', origin: ORIGIN, tell() {} })).toThrow('only a trial');
   const { output } = await build({ root: import.meta.dirname, configFile: false, publicDir: false, logLevel: 'silent', build: { ssr: 'main.ts', target: 'node24', write: false } }) as Rolldown.RolldownOutput;
   const modules = output.flatMap((file) => ('moduleIds' in file ? file.moduleIds : []));
   expect(modules.some((id) => id.endsWith('/games/main.ts'))).toBe(true);

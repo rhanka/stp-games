@@ -41,7 +41,7 @@ export function createFamilies({ told = false, late = 0 } = {}) {
   };
   /** The base that answers: a test can put another one in its place. */
   const now: { people: Accounts } = { people };
-  const accounts: Accounts = { router: people.router, who: (request) => now.people.who(request), agreement: (one, two) => orFail(() => now.people.agreement(one, two)), isLive: (session) => now.people.isLive(session) };
+  const accounts: Accounts = { router: people.router, who: (request) => now.people.who(request), pair: (one, two) => orFail(() => now.people.pair(one, two)), isLive: (session) => now.people.isLive(session) };
   const signer = createSigner();
   const tickets: string[] = [];
   const service = createService({ codes: { [GAME]: room }, rules: RULES, read: signer.read, clock, bytes });

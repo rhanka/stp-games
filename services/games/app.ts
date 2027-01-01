@@ -75,7 +75,7 @@ export interface AppInit {
   /** The store of the copies has not had the last changes for a while: no agreement is in force and nothing is written but a no and what closes, until it has them. */
   isLate?(): boolean;
   /** A complete recovery proof must be available before anyone can enter. */
-  isReady?(): boolean;
+  isReady(): boolean;
   /** Of the copies: see refusals.ts. */
   doubt?(): Promise<boolean>;
   withdraw?(): void;
@@ -90,10 +90,15 @@ export interface AppInit {
 /** A cookie that no script reads, that leaves on a safe connection alone, and that a page of another site does not send. */
 export const isKept = (cookie: string): boolean => [/;\s*secure\s*(;|$)/i, /;\s*httponly\s*(;|$)/i, /;\s*samesite=(lax|strict)\s*(;|$)/i].every((one) => one.test(cookie));
 
-export function createApp({ accounts, roomsOn, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, isReady = () => true, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit) {
+export function createApp({ accounts, roomsOn, trial = false, codes, rules, origin, tell, clock = pageClock, limits: own, isLate = () => false, isReady, doubt = async () => true, withdraw = () => {}, arrived = async () => true, isWell, rest }: AppInit) {
   if (accounts.madeUp && !trial) throw new Error('These people are made up: only a trial starts with them');
   const isOnLine = !trial || origin.startsWith('https:');
   const limits = { ...LIMITS, ...own };
+  const mayRead = createPace(clock, limits.reads, limits.readMs);
+  const mayEnter = createPace(clock, limits.ingress, limits.ingressMs);
+  const mayEnterRefusal = createPace(clock, limits.ingress, limits.ingressMs);
+  const mayEnterErasure = createPace(clock, limits.ingress, limits.ingressMs);
+  const mayEnterAnonymous = createPace(clock, limits.anonymous, limits.anonymousMs);
   const mayWrite = createPace(clock, limits.writes, limits.writeMs);
   const mayRefuse = createPace(clock, limits.refusals, limits.refusalMs);
   const mayErase = createPace(clock, limits.erasures, limits.erasureMs);
@@ -120,7 +125,7 @@ export function createApp({ accounts, roomsOn, trial = false, codes, rules, orig
     isSaid = !isSaid;
     tell(isSaid ? 'play open' : 'play closed');
   };
-  const rounds: Rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), agreement: (one, two) => (mayPlay() ? accounts.agreement(one, two) : undefined) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
+  const rounds: Rounds = createRounds({ accounts: { ...accounts, isLive: (session) => accounts.isLive(session), pair: (one, two) => (mayPlay() ? accounts.pair?.(one, two) : undefined) }, rooms, games: Object.keys(codes), sign: signer.sign, clock, bytes });
 
   const answer = async (incoming: IncomingMessage, sent: Buffer): Promise<Response> => {
     const request = requestOf(incoming, origin, sent);
@@ -130,9 +135,14 @@ export function createApp({ accounts, roomsOn, trial = false, codes, rules, orig
       return new Response('ok');
     }
     if (!isReady()) return new Response(null, { status: 503 });
+    const isApi = pathname.startsWith('/api/games/');
     const isOurs = incoming.headers.origin === origin;
     const name = `${request.method} ${pathname}`;
     const no = await isNo(request, name);
+    if (isApi) {
+      const enter = name === ERASE ? mayEnterErasure : no ? mayEnterRefusal : mayEnter;
+      if (!enter('') || (!incoming.headers.cookie && !mayEnterAnonymous(''))) return new Response(null, { status: 429 });
+    }
     const say = (status: number, words: string) => new Response(words, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
     const may = name === ERASE ? mayErase : no ? mayRefuse : mayWrite;
     /** Everything ends, and nobody is told that a no counts before that is written where it outlives the program. An erasure has to be asked again in any case. */
@@ -154,7 +164,6 @@ export function createApp({ accounts, roomsOn, trial = false, codes, rules, orig
     };
     // The store is asked last, right before the request goes on. A yes that is written while it becomes late is in force for nobody: there is no agreement until the store has it.
     if (isOurs && await hasToWait(request, name) && !mayPlay()) return say(503, LATER(name));
-    const isApi = pathname.startsWith('/api/games/');
     if (isApi && request.method !== 'GET' && !isOurs) return new Response(null, { status: 403 });
     if (!isApi && (name !== 'POST /trial' || !isOurs)) return rest ? rest(request) : new Response(null, { status: 404 });
     let who: ReturnType<Accounts['who']>;
@@ -164,6 +173,7 @@ export function createApp({ accounts, roomsOn, trial = false, codes, rules, orig
       if (isHeld) return notWritten();
       throw error;
     }
+    if (isApi && who && (request.method === 'GET' || request.method === 'HEAD') && !mayRead(who.session)) return new Response(null, { status: 429 });
     // The page of the trial has one limit for all who hold no device yet: they try its secret.
     if (request.method !== 'GET' && (who || !isApi) && !may(who?.session ?? '')) {
       if (no && mayTell('')) tell('too many noes');

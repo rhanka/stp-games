@@ -225,6 +225,7 @@ function Friends({ me, friends, game, players, onPlay }: FriendsProps) {
       >
         <fieldset>
           <legend>{texts.nickname}</legend>
+          <p>{texts.sameNickname}</p>
           <Words first={field} label={texts.animal} list={words.animals} value={name[0]} onChoice={(at) => setName([at, name[1]])} />
           <Words label={texts.trait} list={words.traits} value={name[1]} onChoice={(at) => setName([name[0], at])} />
         </fieldset>

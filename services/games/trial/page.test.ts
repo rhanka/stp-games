@@ -52,5 +52,18 @@ it('opens a device, and takes the answer of the adult of this device, for whoeve
   expect(people.agreement(FIRST_CHILD, SECOND_CHILD)).toBeDefined();
   expect((await get('/trial', ann)).text).toContain('Say no');
   expect((await get('/trial', lea)).text).not.toContain('Say no');
+  expect((await post({ request, child: SECOND_CHILD, yes: 'no' }, bob)).status).toBe(303);
+  const read = await post({ exchange: 'digits', for: FIRST_CHILD }, ann);
+  expect(read.status).toBe(200);
+  const digits = read.text.match(/<strong>([0-9]{6})<\/strong>/)?.[1];
+  expect(digits).toBeDefined();
+  const reply = await post({ exchange: 'accept', for: SECOND_CHILD, digits: digits! }, bob);
+  expect(reply.status).toBe(200);
+  const back = reply.text.match(/<strong>([0-9]{2})<\/strong>/)?.[1];
+  expect(back).toBeDefined();
+  expect((await get('/trial', ann)).text).toContain('Two digits from the other guardian');
+  expect((await post({ exchange: 'confirm', for: FIRST_CHILD, id: SECOND_CHILD, back: back! }, ann)).status).toBe(303);
+  expect(people.agreement(FIRST_CHILD, SECOND_CHILD)).toBeDefined();
+  expect(people.agreement(FIRST_CHILD, SECOND_CHILD)).not.toBe(request);
   expect(seen.join('\n')).not.toContain(SECRET); // no page, no address to go to, no header
 });
