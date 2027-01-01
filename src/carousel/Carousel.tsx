@@ -1,6 +1,5 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { CarouselDots } from './CarouselDots';
 import { createCarousel } from './core';
 import type { CarouselController, CarouselOptions } from './core';
 import './carousel.css';
@@ -8,7 +7,7 @@ import './carousel.css';
 export interface CarouselItem {
   id: string;
   label: string;
-  content: ComponentChildren;
+  content?: ComponentChildren;
   lockedReason?: string;
 }
 
@@ -126,4 +125,16 @@ export function Carousel(props: CarouselProps) {
       </div>
     </div>
   );
+}
+
+export function CarouselDots({ items, active, label, onChoose }: {
+  items: readonly string[];
+  active: number;
+  label(index: number): string;
+  onChoose(index: number): void;
+}) {
+  return <div class="carousel__dots">
+    {items.map((id, index) => <button key={id} type="button" aria-label={label(index)}
+      aria-current={index === active ? 'true' : undefined} onClick={() => onChoose(index)} />)}
+  </div>;
 }

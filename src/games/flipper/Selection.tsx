@@ -1,8 +1,7 @@
 import type { ComponentProps } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { CarouselDots } from '../../carousel/CarouselDots';
+import { CarouselDots } from '../../carousel/Carousel';
 import { createCarousel, type CarouselController } from '../../carousel/core';
-import '../../carousel/carousel.css';
 import type { GameSelection } from '../../core/contract';
 import { openedPart } from '../../shell/games';
 import { openings } from '../../shell/loading/opening';

@@ -92,7 +92,8 @@
   cursor: pointer;
 }
 
-.carousel__dot {
+.carousel__dots button::before {
+  content: "";
   inline-size: var(--st-foundation-spacing-2);
   block-size: var(--st-foundation-spacing-2);
   box-sizing: border-box;
@@ -100,7 +101,8 @@
   border-radius: 50%;
 }
 
-.carousel__dots button[aria-current] .carousel__dot {
+.carousel__dots button[aria-current]::befores button::before {
+  content: "";
   background: var(--st-semantic-text-primary);
 }
 

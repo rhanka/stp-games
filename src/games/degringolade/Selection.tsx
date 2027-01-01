@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentProps } from 'preact';
 import { Carousel } from '../../carousel/Carousel';
 import type { GameSelection, RoundOptions } from '../../core/contract';
-import { formatNumber, language, locale } from '../../core/i18n';
+import { formatNumber, locale } from '../../core/i18n';
 import { partOf } from '../../core/parts';
 import { openings } from '../../shell/loading/opening';
 import game from './index';
@@ -19,9 +19,7 @@ import './selection.css';
 const karts = Object.keys(texts.karts) as KartId[];
 const pilots = Object.keys(texts.pilots) as PilotId[];
 const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
-const fr = language === 'fr';
 const words = texts.chooser;
-const english = { carousel: 'carousel', item: 'slide', previous: 'Previous', next: 'Next', position: (n: number, total: number) => `${n} of ${total}` };
 const motion = '(prefers-reduced-motion: reduce)';
 // Snap positions can land a fraction of a pixel from the center.
 const frontShare = 0.99;
@@ -136,7 +134,7 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
     let frames: Keyframe[] | undefined;
     const fit = () => {
       const matrix = route.current?.getCTM();
-      if (matrix) overlay.style.transform = `matrix(${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f})`;
+      if (matrix) overlay.style.transform = matrix.toString();
     };
     const sync = () => {
       if (front && !reduced.matches) {
@@ -346,8 +344,8 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     </header>
     <div class="kart-selection-stage">
       {summary ? <div class="kart-summary-stage" aria-hidden="true">{stage}</div> : <div inert={holding}>
-        <Carousel label={words[step]} listKey={step} index={indexOfDraft()} loop dots instant={flat && !race} labels={fr ? undefined : english}
-          items={listing.map((id, i) => ({ id, label: labels[i], content: null }))}
+        <Carousel label={words[step]} listKey={step} index={indexOfDraft()} loop dots instant={flat && !race} labels={words}
+          items={listing.map((id, i) => ({ id, label: labels[i] }))}
           background={race ? mapStage : stage} details={details}
           onSettle={i => {
             if (i === index) return;

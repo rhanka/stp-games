@@ -83,7 +83,7 @@
 
 .kart-selection .carousel__track:focus-visible { outline: 2px solid var(--kart-accent); }
 .kart-selection .carousel__controls { margin-block-start: 0; gap: .65rem; }
-.kart-selection .carousel__dots button[aria-current] .carousel__dot { background: var(--kart-accent); border-color: var(--kart-accent); }
+.kart-selection .carousel__dots button[aria-current]::before { background: var(--kart-accent); border-color: var(--kart-accent); }
 
 .kart-turntable, .kart-map-stage {
   display: block;
