@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { QUALITIES } from '../../gl3d/quality';
 import { BACKDROP_FRAGMENT, BACKDROP_VERTEX, DISC_FRAGMENT, DISC_VERTEX, LIT_VERTEX, litFragment, PLAIN_FRAGMENT, PLAIN_VERTEX } from '../../gl3d/shaders';
 import { withoutNotes } from '../../shell/build/shaders';
+import { RecordingRenderer3D } from '../../gl3d/testing';
+import { compile } from './physics';
+import { createRound } from './rules';
+import { plain } from './scenes/plain';
 import { FLOORS, mirrored, steelSeed, WIRE } from './steel3d';
 import { TABLES } from './tables';
 import { PARTS } from './testing/parts';
+import { steel } from './testing/steel';
+import { createView3D } from './view3d';
 
 /** The names that a piece of shader declares twice in one scope. Of `#if` and `#else`, only one is compiled: a name may stand in both. */
 function twice(text: string): string[] {
@@ -69,7 +75,25 @@ describe('the ball of steel', () => {
     for (const text of [LIT_VERTEX, DISC_VERTEX, DISC_FRAGMENT, BACKDROP_VERTEX, BACKDROP_FRAGMENT]) expect(mirrored(text)).toBe(text);
   });
   it('has a floor for each table that is played', () => {
-    expect(Object.keys(PARTS).filter((table) => !FLOORS[table])).toEqual([]);
+    for (const [id, { scene, table }] of Object.entries(PARTS)) {
+      const floor = scene(compile(table, 'classic')).floorRGB ?? FLOORS[id];
+      expect(floor, id).toHaveLength(3);
+      expect(floor.every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 31), id).toBe(true);
+      expect(floor[2], id).toBeGreaterThan(0);
+    }
+  });
+  it('uses the scene floor in the ball material and CPU mirror', () => {
+    const world = compile(TABLES['treasure-island'], 'classic');
+    const { id } = world.table;
+    const scene = plain(world);
+    const floorRGB = [4, 9, 9] as const;
+    const view = createView3D(createRound(world), () => ({ ...scene, floorRGB }));
+    const renderer = new RecordingRenderer3D().record({ render3d: (r) => view.render(r, null) });
+    expect(steelSeed(id, floorRGB)).toBe(37161);
+    expect(renderer.shapes().filter(({ material, seed }) => material === 'steel' && seed > 32767 && seed % 32 !== 0).map(({ seed }) => seed))
+      .toEqual([37161, 37161, 37161]);
+    const atFoot = { eye: [0, 1, 0.1] as const };
+    expect(steel(scene.mood, id, [0, 0, 1], { ...atFoot, floorRGB })).not.toEqual(steel(scene.mood, id, [0, 0, 1], atFoot));
   });
   it('widens the light of what is thinner than some pixels, on every metal, and reads what changes between pixels outside any condition', () => {
     for (const quality of Object.values(QUALITIES)) for (const text of [litFragment(quality), withoutNotes(litFragment(quality))]) {

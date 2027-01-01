@@ -17,7 +17,7 @@ const versionOf = (site: Files) => /const VERSION = '(.*?)';/.exec(site['sw.js']
 
 describe('file list', () => {
   it('holds published app files at any depth and leaves the privacy pages to the network', async () => {
-    const site = await publish({ ...build, 'assets/index-1.js.map': 'map', '.nojekyll': '', 'sw.js': 'previous', 'privacy.html': 'English', 'confidentialite.html': 'Français' });
+    const site = await publish({ ...build, 'assets/index-1.js.map': 'map', '.nojekyll': '', 'sw.js': 'previous', 'privacy.html': 'English', 'confidentialite.html': 'Français', 'privacy.css': 'styles' });
     expect(listOf(site).map(([path]) => path).sort()).toEqual([
       './', './assets/index-1.css', './assets/index-1.js', './icons/deep/a%20b.svg', './icons/icon-192.png', './manifest.webmanifest',
     ]);

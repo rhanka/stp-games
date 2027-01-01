@@ -57,7 +57,7 @@ export default module;
 async function publish(count: number) {
   const site = mkdtempSync(join(tmpdir(), 'stp-growth-'));
   made.push(site);
-  for (const name of ['index.html', 'vite.config.ts', 'package.json', 'tsconfig.json', 'public', 'android/games.json']) cpSync(join(root, name), join(site, name), { recursive: true });
+  for (const name of ['index.html', 'vite.config.ts', 'package.json', 'tsconfig.json', 'public', 'android/games.json', 'LICENSE', 'LICENSE-APACHE', 'LICENSE-SOUNDS', 'LICENSE-GAMES', 'LICENCE-JEUX.fr.md', 'NOTICE', 'SPLIT.md', 'docs/design/fonts/liberation-serif-LICENSE.txt']) cpSync(join(root, name), join(site, name), { recursive: true });
   cpSync(join(root, 'src'), join(site, 'src'), { recursive: true, filter: (path) => !path.startsWith(join(root, 'src/games')) && !/\.test\.tsx?$/.test(path) });
   cpSync(join(root, 'e2e/unit-sequencer.ts'), join(site, 'e2e/unit-sequencer.ts')); // vite.config.ts reads it
   symlinkSync(join(root, 'node_modules'), join(site, 'node_modules'));

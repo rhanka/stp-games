@@ -37,6 +37,17 @@ export type InputEvent =
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 } // logical units
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
 
+export type PadSlot = 0 | 1 | 2 | 3;
+export type PadButton = 0 | 1 | 7;
+export type PadEdge = { readonly button: PadButton; readonly phase: 'down' | 'up' };
+export interface PadState {
+  readonly axis: number;                                 // integer -100..100, dead zone 0.15, D-pad 14/15 override
+  readonly held: Readonly<Record<PadButton, boolean>>;
+  readonly edges: readonly PadEdge[];                    // ordered press/release edges since previous 60 Hz step
+  readonly reset?: true;                                 // cancellation on pause, disconnect, replacement or exit
+}
+export type PadFrame = readonly [PadState | null, PadState | null, PadState | null, PadState | null];
+
 export interface GameMeta {
   id: string;                       // equals the directory name
   title: string;                    // in the language of the page, like every text; an original name, never a brand
@@ -143,6 +154,7 @@ export interface GameInstance {
   fit?(shape: GameShape): void;             // for `meta.wide` and `meta.upright`: before the first picture and after each change of shape
   field?(): readonly number[];              // for `meta.wide` and `meta.upright`: outline of what is played, convex, x and y in turn; not the scenery nor the buttons
   input(event: InputEvent): void;
+  gamepads?(frame: PadFrame): void;         // opt-in four-controller stream, delivered before each 60 Hz `update`
   pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -189,6 +201,7 @@ export interface GameModule {
   scene?: typeof SceneRenderer;             // with a `render3d`: the shared 3D renderer, from src/gl3d/renderer.ts, or one of docs/3D_GAMES.md for a slow device
   kept?(progress: string): string;          // what the page of the game says of the progress kept; '' for nothing
   voice?: { create: typeof createVoice; start: Spoken }; // optional: says the task aloud, { fr, en } of one or two sentences. See VOICE.md
+  gamepads?: { max: 2 | 3 | 4; create(session: GamepadSession): GamepadChannel }; // opt-in local controllers: its import puts src/core/gamepads.ts with the game, never the shell
 }
 ```
 

@@ -19,8 +19,12 @@ function loadLater(id: string): Promise<unknown> {
     const code = await codeOf(id);
     const readRest = code.rests[language][pathOf(id, 'scenario.json')] as (() => Promise<unknown>) | undefined;
     const isCut = readRest && toldOf<{ play?: { cut?: string[] } }>(`${id}/scenario`).play?.cut;
-    const gestures = code.gestures[pathOf(id, 'laterGestures.ts')];
-    const [later, more, rest] = await Promise.allSettled([insist(code.laters[pathOf(id, 'later.ts')]), gestures && insist(gestures), isCut && insist(readRest)]);
+    const gestures = code.gestures[pathOf(id, 'laterGestures.ts')] as (() => Promise<unknown>) | undefined;
+    const [later, more, rest] = await Promise.allSettled([
+      loadWithWords(code, id, 'later.ts', code.laters),
+      gestures && loadWithWords(code, id, 'laterGestures.ts', code.gestures),
+      isCut && insist(readRest),
+    ]);
     // One that cannot come does not hold back the others.
     if (more.status === 'rejected') laters.delete(id); // the next round asks again
     else if (more.value) tell(`${id}/gestures`, more.value);
@@ -37,8 +41,13 @@ function loadLater(id: string): Promise<unknown> {
 /** The parts in memory, by `<game>/<value>`. */
 const parts = new Map<string, unknown>();
 
-/** The texts of a game or of one of its parts, before the code that reads them. The other games hold their own. */
+/** The split texts of a game or one of its entries, before the code reads them. */
 const loadWords = async ({ words }: Awaited<ReturnType<typeof codeOf>>, name: string) => words[name] && insist(words[name][language]);
+
+async function loadWithWords<T>(code: Awaited<ReturnType<typeof codeOf>>, id: string, file: string, modules: Record<string, () => Promise<T>>): Promise<T> {
+  await loadWords(code, `${id}/${file}`);
+  return insist(modules[pathOf(id, file)]);
+}
 
 export const openedPart = (id: string, value: string): unknown => parts.get(`${id}/${value}`);
 export const hasPart = (id: string, value: string): boolean => parts.has(`${id}/${value}`);
@@ -64,6 +73,6 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   // Asked for ahead, and never waited for here: the game says it when the player comes to it first.
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
-  const selection = module.selection && { ...module.selection, ready: await selectionReady(insist(code.selections[pathOf(meta.id, 'selection.ts')])) };
+  const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
   return withParts({ ...module, later, selection, meta: { ...module.meta, ...meta } }, (value) => parts.get(`${meta.id}/${value}`));
 }

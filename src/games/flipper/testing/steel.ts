@@ -12,7 +12,8 @@ import type { Vec3 } from '../../../gl3d/types';
 import { hex } from '../kit';
 import { BALL as RADIUS } from '../physics';
 import type { View3D } from '../view3d';
-import { BALL, FLOORS, STEEL as S } from '../steel3d';
+import type { Scenery } from '../scenes/types';
+import { BALL, steelSeed, STEEL as S } from '../steel3d';
 
 const smoothstep = (from: number, to: number, value: number) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
@@ -56,6 +57,7 @@ export const UNDER = {
   'ile-au-tresor': { land: 'e6c98f', wash: '86b0a3', sea: '74aaa4' },
   'mille-et-une-nuits': { indigo: '123a5c', turquoise: '1f7f86', lapis: '1b5073', gold: 'e0b04a', pearl: 'e9dcc3', walnut: '3a2430', straw: 'c79c56' },
   'livre-de-la-jungle': { earth: '8a6a44', dark: '6d5031', moss: '3c5b2b', leaf: '4a6a34', river: '48847c', stone: '8f8f7a', bamboo: 'a08a4a', teak: '5a3a22' },
+  'hansel-et-gretel': { floor: '214c49', dark: '173836', moss: '2c6053', earth: '7d6040', path: '8a6748', stream: '2b6b7d', ginger: 'b05439', iron: '3e4a52', night: '162226' },
 } as const;
 
 /** The screens: a phone, a tall one that leaves the table clear, a wide one. */
@@ -76,9 +78,9 @@ export function seats(view: Pick<View3D, 'render'>) {
   });
 }
 /** Where the ball is lost on a floor: nowhere, for a table that is right. */
-export const lostOn = (mood: Mood, table: string, floors: Readonly<Record<string, string>>, from: ReturnType<typeof seats>, veil?: BallPlace['veil']) =>
+export const lostOn = (mood: Mood, table: string, floors: Readonly<Record<string, string>>, from: ReturnType<typeof seats>, veil?: BallPlace['veil'], floorRGB?: Scenery['floorRGB']) =>
   from.flatMap(({ name, ...seat }) => Object.entries(floors).flatMap(([what, floor]) => Object.entries(PLACES).flatMap(([where, { least, ...place }]) => {
-    const share = seenOn(mood, table, floor, { ...seat, ...place, veil });
+    const share = seenOn(mood, table, floor, { ...seat, ...place, veil, floorRGB });
     return share > least ? [] : [`${what}, ${where}, ${name}: ${share.toFixed(2)}`];
   })));
 
@@ -86,6 +88,7 @@ export const lostOn = (mood: Mood, table: string, floors: Readonly<Record<string
 export const EYE: Vec3 = [0, 0.7193, 0.6947];
 
 export interface BallPlace {
+  floorRGB?: Scenery['floorRGB'];
   /** Where it is on the table, from the middle. */
   at?: readonly [number, number];
   /** Share of the main light, share of the light around, and how much a roof is over it, from 0 to 1. */
@@ -117,7 +120,9 @@ export function plainSteel(normal: Vec3, back: Vec3): Color {
   const [red, green, blue] = BASE.map((value) => Math.min(1, Math.max(0, value * shine + lampOf(r, [0, 0]))));
   return [red, green, blue, 1];
 }
-export function steel(mood: Mood, table: string, normal: Vec3, { at = [0, 0], lit = 1, air = 1, roof = 0, eye = EYE, away = 0 }: BallPlace = {}): Color {
+export function steel(mood: Mood, table: string, normal: Vec3, { at = [0, 0], lit = 1, air = 1, roof = 0, eye = EYE, away = 0, floorRGB }: BallPlace = {}): Color {
+  const seed = steelSeed(table, floorRGB);
+  const floor = [(seed >> 10) & 31, (seed >> 5) & 31, seed & 31];
   const n = unit(normal);
   const v = unit(eye);
   const r = [0, 1, 2].map((i) => 2 * dot(n, v) * n[i] - v[i]) as unknown as Vec3;
@@ -138,7 +143,7 @@ export function steel(mood: Mood, table: string, normal: Vec3, { at = [0, 0], li
     const far = grey + (value - grey) * S.tint;
     const low = S.near + S.low * Math.max(-rise, 0);
     let room = far * (low + (Math.max(1 - S.top * rise, 0) - low) * above);
-    const ground = (FLOORS[table][i] / 31) ** 2 * (mood.bounce[i] + mood.key.color[i] * 0.5) * S.floor;
+    const ground = (floor[i] / 31) ** 2 * (mood.bounce[i] + mood.key.color[i] * 0.5) * S.floor;
     room += (ground - room) * smoothstep(S.foot, S.full, -r[1]);
     room = Math.max((room + far * lamp) * over, far * S.open * above * (1 - smoothstep(0, S.slit, rise)));
     return S.back * mood.key.color[i] * spot + mirror * room * (0.35 + 0.65 * air) * 1.35 + (toLinear(BASE[i]) * 0.7 + 0.12) * mood.rim.color[i] * behind;

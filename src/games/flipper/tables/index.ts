@@ -3,6 +3,7 @@ import alice from './alice';
 import arabianNights from './arabian-nights';
 import earthToMoon from './earth-to-moon';
 import eightyDays from './eighty-days';
+import hanselAndGretel from './hansel-and-gretel';
 import jungleBook from './jungle-book';
 import norseMyths from './norse-myths';
 import odyssey from './odyssey';
@@ -13,7 +14,7 @@ import type { Table } from './types';
 
 export type TableName =
   | 'treasure-island' | 'twenty-thousand-leagues' | 'eighty-days' | 'odyssey' | 'arabian-nights'
-  | 'tales' | 'norse-myths' | 'earth-to-moon' | 'alice' | 'jungle-book';
+  | 'tales' | 'norse-myths' | 'earth-to-moon' | 'alice' | 'jungle-book' | 'hansel-and-gretel';
 
 export const TABLES: Readonly<Record<TableName, Table>> = {
   'treasure-island': treasureIsland,
@@ -26,5 +27,6 @@ export const TABLES: Readonly<Record<TableName, Table>> = {
   'earth-to-moon': earthToMoon,
   alice,
   'jungle-book': jungleBook,
+  'hansel-and-gretel': hanselAndGretel,
 };
 export const TABLE_NAMES = Object.keys(TABLES) as readonly TableName[];

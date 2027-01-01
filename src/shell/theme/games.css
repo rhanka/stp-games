@@ -46,6 +46,12 @@
   --st-semantic-game-motion-easing: cubic-bezier(.34, 1.5, .64, 1);
 }
 
+:root:lang(zh-Hans) {
+  --st-font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --st-semantic-game-font-display: var(--st-font-sans);
+  --st-semantic-game-font-label: var(--st-font-sans);
+}
+
 @supports (transition-timing-function: linear(0, 1)) {
   :root {
     --st-semantic-game-motion-easing: linear(0, .36 9%, .88 21%, 1.05 30%, 1.075 37%, 1.04 47%, .995 60%, .992 70%, 1);

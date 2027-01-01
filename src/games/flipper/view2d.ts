@@ -65,6 +65,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
   const flash = parts.map(() => 0);
   /** For each part: seconds since something came to it, as in the view in 3D. */
   const ages = parts.map(() => ENDED);
+  const reached = parts.map(() => ENDED);
   const rings: { x: number; z: number; age: number }[] = [];
   const trail: { x: number; z: number }[] = [];
   /** Places of the trail that wait to be used again. */
@@ -87,6 +88,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
     pace: world.level.pace, ball: () => sim.balls[0], balls: sim.balls,
     wide: false, carrier: 0, time: 0, step: 0, since: ENDED, told: -1,
     age: (id) => (calm ? ENDED : ages[byId[id].index]),
+    reached: (id) => (calm ? ENDED : reached[byId[id].index]),
     left: (goal) => leftOf(round, goal),
     riding: (rail) => riding(sim, rail),
   };
@@ -441,6 +443,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
         else if (e.type === 'restart') { told = -1; since = 0; }
         if (e.type === 'step' && !round.told) since = 0;
         if (e.type !== 'goal') continue;
+        reached[byId[e.id].index] = 0;
         const [x, z] = centre(e.id);
         rings.push({ x, z, age: 0 });
       }
@@ -453,7 +456,10 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
     update(dt) {
       time += dt;
       since += dt;
-      for (let i = 0; i < ages.length; i++) ages[i] += dt;
+      for (let i = 0; i < ages.length; i++) {
+        ages[i] += dt;
+        reached[i] += dt;
+      }
       if (told >= 0) told += dt;
       for (let i = 0; i < flash.length; i++) if (flash[i] > 0) flash[i] = Math.max(0, flash[i] - dt / (parts[i].kind === 'lane' ? LAMP : HIT));
       for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].age += dt) > REACHED) rings.splice(i, 1);

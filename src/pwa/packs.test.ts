@@ -1,11 +1,12 @@
 import type { ResolvedConfig } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { gamesAsked } from '../../e2e/asked';
+import type { Language } from '../core/i18n';
 import { readShare, readShares } from './pack';
 import { shareOf } from '../core/shares';
 import { toCard } from '../shell/build/card';
 import { type Bundle, checkBudgets, coreSize, DRAWINGS, findCards, findCities, findCode, findCore, findKept, findLater, findLaters, findMusic, findPacks, findPainter, findParts, findRest, findScene, findSound, findStories, type GameWeight, LIMITS, OWN_LIMITS, packsMeta, PAINTED, shareText, transferSize } from './packs';
-import { serviceWorker } from './plugin';
+import { serviceWorker, writePacks, writeServiceWorker } from './plugin';
 import { memory, readSite, template } from './testSite';
 
 const chunk = (part: Partial<Bundle[string]> = {}) => ({ type: 'chunk' as const, ...part });
@@ -370,6 +371,29 @@ it('writes the lists so that they can be read again, and names them in the page'
   const content = /^<meta name="packs" content="([^"]*)">$/.exec(packsMeta(['./assets/packs-aB_-1234.json', './assets/packs-aaaaaaaa.json']))![1];
   expect(readShares(content)).toEqual([['./assets/packs-aB_-1234.json', 'sha256-aB/+1234', 0], ['./assets/packs-aaaaaaaa.json', 'sha256-aaaaaaaa', 0]]);
   expect(readShares(undefined)).toBeNull();
+});
+
+it('leaves a later language out of other downloads, the base install and kept-game updates', async () => {
+  const extra = 'zh' as Language; // Model a language added to the registry later.
+  const languages = new Map<string, Language>([
+    ['fr.js', 'fr'], ['en.js', 'en'], ['large-zh.js', extra], ['part-zh.js', extra], ['small-zh.js', extra], ['later-zh.js', extra],
+  ]);
+  const site: Record<string, string> = { 'index.html': '<head></head>', ...Object.fromEntries([...languages].map(([path]) => [path, path])) };
+  const fs = memory(site);
+  const lists = new Map([
+    ['big', ['fr.js', 'en.js', 'large-zh.js']],
+    ['big/part', ['fr.js', 'en.js', 'part-zh.js']],
+    ['small', ['small-zh.js']],
+  ]);
+  const { packs } = await writePacks(fs, 'dist', [{ id: 'big', weight: 'large' }, { id: 'small' }], lists, [], languages);
+  for (const language of ['fr', 'en'] as const) {
+    expect(readSite(site, language).packs.map(({ files }) => files.map(([path]) => path)))
+      .toEqual([['./fr.js', './en.js'], ['./fr.js', './en.js'], []]);
+  }
+  expect(readSite(site, extra).packs.map(({ files }) => files.map(([path]) => path)))
+    .toEqual([['./fr.js', './en.js', './large-zh.js'], ['./fr.js', './en.js', './part-zh.js'], ['./small-zh.js']]);
+  await writeServiceWorker(fs, template, 'dist', packs, ['later-zh.js'], [], languages);
+  expect(site['sw.js']).not.toContain('-zh.js');
 });
 
 it('gives each game the share that says where its code is, and counts apart what grows with the number of games', () => {

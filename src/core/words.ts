@@ -23,3 +23,13 @@ export const tied = (text: string): string => text.replace(/ (?=[:;!?»])|(?<=«
 
 /** A number and its unit, which stay on the same line. */
 export const measured = (value: string, unit: string): string => `${value}\u00a0${unit}`;
+
+/** Han characters and the wide punctuation and fullwidth forms used beside them. */
+export const isWide = (character: string): boolean => /[\p{Script=Han}\u3000-\u303f\uff01-\uff60]/u.test(character);
+
+/** Width relative to a Latin letter. Some limits count code points instead of code units. */
+export function visualUnits(text: string, codePoints = false): number {
+  let units = 0;
+  for (const character of text) units += isWide(character) ? 1.85 : codePoints ? 1 : character.length;
+  return units;
+}

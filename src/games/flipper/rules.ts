@@ -4,7 +4,7 @@
  */
 import { waits } from './hands';
 import { BALL, type Ball, createSim, LANE, type LevelName, type Part, type PartKind, type Sim, type SimEvent, type SimEventType, type World } from './physics';
-import type { GroupDef, Point } from './tables/types';
+import type { GoalDef, GroupDef, Point } from './tables/types';
 
 /** Points for each kind of part and bonus, multiplied by the level factor. */
 export const POINTS = {
@@ -51,7 +51,7 @@ export function middle(world: World, id: string): { x: number; z: number } {
 }
 
 /** A goal of the step, with what is left to do. `by`: the part that leads there. */
-export interface Goal { readonly id: string; readonly by?: string; count: number }
+export interface Goal extends Pick<GoalDef, 'id' | 'by' | 'meter'> { count: number }
 
 /** For sounds and drawing. */
 export type RoundEvent =
@@ -252,8 +252,11 @@ export function createRound(world: World, seed = 1, plain = false): Round {
       const e = sim.events[i];
       const part = byId[e.id];
       if (e.type === 'lost') lose();
-      else if (e.type === 'spin') round.score += (plain ? PLAIN_POINTS.spinner : POINTS.turn) * factor();
-      else if (part && COUNTS[part.kind] === e.type && (!plain || part.kind !== 'sling')) count(part, e);
+      else {
+        if (e.type === 'spin') round.score += (plain ? PLAIN_POINTS.spinner : POINTS.turn) * factor();
+        const meter = e.type === 'spin' ? 'turn' : e.type === 'back' ? 'echo' : undefined;
+        if (part && (meter || COUNTS[part.kind] === e.type && (!plain || part.kind !== 'sling'))) count(part, e, meter);
+      }
     }
     if (plain || ended()) return;
     if (apart > 0) apart -= dt;
@@ -423,14 +426,27 @@ export function createRound(world: World, seed = 1, plain = false): Round {
     pay(id, points, round.chain);
   }
 
-  function count(part: Part, e: SimEvent) {
+  function count(part: Part, { type, speed }: SimEvent, meter: GoalDef['meter']) {
     const { id, kind, def } = part;
-    // A lane (or a spinner outside plain mode) counts upwards unless it says `both`.
-    if ((kind === 'lane' || (!plain && kind === 'spinner')) && (id === 'inL' || id === 'inR' || (e.speed < 0 && !def.both))) return;
+    if (kind === 'lane' && (id === 'inL' || id === 'inR' || speed < 0 && !def.both)) return;
+    if (kind === 'spinner' && type === 'pass' && speed < 0) {
+      if (plain) round.score += PLAIN_POINTS.spinner;
+      return;
+    }
     const cid = chainId(part);
     let goal: Goal | null = null;
-    for (let i = 0; i < round.left.length && !goal; i++) if ((round.left[i].id === id || chainId(byId[round.left[i].id]) === cid) && isLit(i)) goal = round.left[i];
-    if (!plain && kind === 'target' && e.speed < 3 && !goal) return;
+    for (let i = 0; i < round.left.length && !goal; i++) {
+      const g = round.left[i];
+      if ((!meter || g.meter === meter) && (g.id === id || chainId(byId[g.id]) === cid) && isLit(i)) goal = g;
+    }
+    if (meter) {
+      if (goal && sim.on[part.index]) {
+        if (!plain) pay(id, POINTS.goal, 1);
+        progress(part, goal, meter === 'echo' ? 2 : 1);
+      }
+      return;
+    }
+    if (!plain && kind === 'target' && speed < 3 && !goal) return;
     if (plain) round.score += PLAIN_POINTS[kind];
     else {
       const isPaid = paid && part === ramp?.part;
@@ -457,8 +473,11 @@ export function createRound(world: World, seed = 1, plain = false): Round {
       const group = table.groups?.find((g) => g.ids.includes(id));
       if (group && !keeps(group) && group.ids.every((q) => !sim.on[byId[q].index])) waiting.push({ ids: group.ids, wait: group.back, group });
     }
-    if (!goal) return;
-    goal.count--;
+    if (goal) progress(part, goal, 1);
+  }
+
+  function progress({ id, kind, def }: Part, goal: Goal, units: number) {
+    goal.count = Math.max(0, goal.count - units);
     if (plain) round.score += PLAIN_POINTS.goal;
     round.events.push({ type: 'goal', id: goal.id, left: goal.count });
     if (kind === 'door' && goal.count === 0) { // it opens only when the story asks for it

@@ -9,6 +9,7 @@ import type { Age } from './ages';
 import type { BoxKit } from './box';
 import type { Category } from './categories';
 import type { Energy } from './energy';
+import type { GamepadSession } from './gamepads';
 import type { GameLook } from './look';
 import type { Words } from './words';
 
@@ -30,6 +31,95 @@ export type InputEvent =
   /** Logical units. `finger` only in a game that declares `fingers`: the number of a finger stays the same until it leaves. */
   | { type: 'pointer'; phase: 'down' | 'move' | 'up' | 'cancel'; x: number; y: number; finger?: 0 | 1 }
   | { type: 'swipe'; direction: 'up' | 'down' | 'left' | 'right' };
+
+/** Slot of a local controller: J1 to J4. */
+export type PadSlot = 0 | 1 | 2 | 3;
+
+/** Supported local multiplayer controller count (TV mode: 2, 3 or 4 pads). */
+export type PadTarget = 2 | 3 | 4;
+
+/** Standard gamepad buttons delivered to a game: bottom (0), right (1) and right trigger (7). */
+export type PadButton = 0 | 1 | 7;
+
+export interface PadEdge {
+  readonly button: PadButton;
+  readonly phase: 'down' | 'up';
+}
+
+export interface PadState {
+  /** Signed integer steering axis from -100 to 100, after the 0.15 dead zone and D-pad override. */
+  readonly axis: number;
+  /** Whether each gameplay button is currently held. */
+  readonly held: Readonly<Record<PadButton, boolean>>;
+  /** Press and release edges since the previous 60 Hz step, in order. */
+  readonly edges: readonly PadEdge[];
+  /** Signals cancellation (pause, disconnection, replacement, exit or disposal). */
+  readonly reset?: true;
+}
+
+/** Four-slot controller snapshot in J1..J4 order; null for an unassigned slot. */
+export type PadFrame = readonly [PadState | null, PadState | null, PadState | null, PadState | null];
+
+/** Availability of the browser Gamepad API. Starts as `'unknown'` until first polled. Never exposes hardware identifiers. */
+export type GamepadAvailability = 'unknown' | 'available' | 'unavailable' | 'denied';
+
+/** Session-local state of one J1..J4 slot. Never stores a hardware identifier. */
+export interface PadSlotStatus {
+  readonly slot: PadSlot;
+  readonly state: 'empty' | 'assigned' | 'missing';
+  readonly neutral: boolean;
+  readonly ready: boolean;
+}
+
+/** Read-only controller availability and slot state for a chooser or pause screen. */
+export interface GamepadStatus {
+  readonly availability: GamepadAvailability;
+  /** Connected controllers with standard mapping and required axes/buttons. */
+  readonly connected: number;
+  /** Connected controllers rejected for unsupported mapping or missing inputs. */
+  readonly unsupported: number;
+  /** Requested number of slots (2..max). */
+  readonly target: PadTarget;
+  /** Slot states in J1..J4 order. */
+  readonly slots: readonly [PadSlotStatus, PadSlotStatus, PadSlotStatus, PadSlotStatus];
+  /** Disconnected slots whose binding is reserved for explicit rejoin, in ascending slot order. */
+  readonly missing: readonly PadSlot[];
+  /** Slot that the next unassigned bottom-button press will claim (lowest missing slot, or lowest empty slot in chooser), or null. */
+  readonly nextClaim: PadSlot | null;
+  /** True when slots 0..target-1 are all assigned and none is missing. */
+  readonly joined: boolean;
+  /** True when slots 0..target-1 are joined and every slot completed neutral + fresh ready press + release. */
+  readonly allReady: boolean;
+}
+
+/** Menu action from J1 during a chooser or menu: D-pad and buttons 0/1. */
+export type PadMenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
+
+/** Chooser-facing controller handle passed to `GameSelection.Panel`. */
+export interface GamepadChooser {
+  readonly status: ReadonlySignal<GamepadStatus>;
+  setTarget(count: PadTarget): void;
+  withdraw(slot: PadSlot): void;
+  resetReady(): void;
+  poll(): void;
+  takeMenu(): readonly PadMenuAction[];
+}
+
+/** Shell-facing controller channel mounted only for an opted-in game. */
+export interface GamepadChannel extends GamepadChooser {
+  /** Whether the active round can resume, restart or replay now. Always true for a round that does not use pads. */
+  readonly canPlay: ReadonlySignal<boolean>;
+  /** Pause/end panel state: `[disabled, notice]` (FR/EN copy bundled with the adapter, not the shell). */
+  panel(): readonly [disabled: boolean, notice: ComponentChildren];
+  release(): void;
+  dispose(): void;
+}
+
+/** Opt-in four-controller capability on `GameModule.gamepads`. Importing `createGamepads` keeps its code out of the shell. */
+export interface GamepadsCapability {
+  readonly max: PadTarget;
+  readonly create: (session: GamepadSession) => GamepadChannel;
+}
 
 /** Every sound doubles something visible: nothing is told by the sound alone. */
 export type PitchedEffect = 'piano-note' | 'guitar-note' | 'electric-guitar-note';
@@ -214,6 +304,8 @@ export interface GameInstance {
   fit?(shape: GameShape): void;             // for `meta.wide` and `meta.upright`: before the first picture and after each change of shape; until then, `meta.view`
   field?(): readonly number[];              // for `meta.wide` and `meta.upright`: outline of what is played, convex, x and y in turn, in the box; not the scenery nor the buttons
   input(event: InputEvent): void;
+  /** Optional opt-in controller stream, delivered before each 60 Hz `update` on opted-in instances. */
+  gamepads?(frame: PadFrame): void;
   pause?(): void;                            // before the session releases held input
   update(dt: number): void;                 // seconds, fixed step 1/60
   atRest?(): boolean;                       // endless game: true while a round can stop without cutting a gesture
@@ -262,6 +354,7 @@ export interface GameSelection {
     entry: string;
     options: RoundOptions;
     age?: Age;
+    gamepads?: GamepadChooser;
     onClose(): void;
     onStart(options: RoundOptions): boolean;
   }>;
@@ -298,6 +391,8 @@ export interface GameModule {
   lastLevelMode?(progress: string): string | undefined;
   /** The shared voice, src/voice/voice.ts, with what it says at the start of a round. Its import puts it among the files of the game: docs/VOICE.md. */
   voice?: { readonly create: typeof createVoice; readonly start: Spoken };
+  /** Opt-in local controller channel (up to 4 standard pads). Its import puts it among the files of the game, never the shell. */
+  gamepads?: GamepadsCapability;
 }
 
 export interface ShowcaseBar {

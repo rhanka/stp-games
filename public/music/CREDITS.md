@@ -29,3 +29,8 @@ The instrument recordings are under [CC0 1.0](https://creativecommons.org/public
 | FreePats [Spanish Classical Guitar](https://github.com/freepats/spanish-classical-guitar/tree/6f4eb1b092) | Nylon-string guitar |
 | FreePats [Electric Bass YR](https://github.com/freepats/electric-bass-YR/tree/8dcb7ea911) | Electric bass |
 | FreePats [World Percussion](https://github.com/freepats/world-percussion/tree/e54eb2912a) | Darbuka and egg shaker |
+
+## Full licences and third-party notices / Licences complètes et avis de tiers
+
+- [Licences et avis de tiers (français)](../licences/fr.html) · [Licences and third-party notices (English)](../licences/en.html)
+- [CC BY-NC 4.0 (LICENSE-SOUNDS)](../licences/LICENSE-SOUNDS.txt) · [CC0 1.0 & NOTICE](../licences/NOTICE.txt)

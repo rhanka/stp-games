@@ -149,7 +149,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   let { mood } = scene;
   /** Light that the ball gives by itself, on a dark table. */
   let shine = 0;
-  const seed = steelSeed(world.table.id);
+  const seed = steelSeed(table.id, scene.floorRGB);
 
   /** 0 to 1 while a ride carries the ball, and back before the ball is free. */
   const aboard = () => {
@@ -364,7 +364,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       view.since = calm ? ENDED : since;
       view.told = calm && told >= 0 ? ENDED : told;
       view.dark = r.theme.dark;
-      const now = scene.moodAt?.(view) ?? scene.mood;
+      const now = scene.moodAt?.(view, cut) ?? scene.mood;
       shine = scene.shine?.(view) ?? 0;
       if (!look || again || lookFor !== r.theme || mood !== now) {
         lookFor = r.theme;

@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 417 |
-| STP Games Free Play Licence 1.0 | 2,822 |
+| Apache 2.0 | 420 |
+| STP Games Free Play Licence 1.0 | 2,850 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,899** |
+| **Total** | **3,930** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -57,8 +57,8 @@ applies. No file under `src/games/` is part of the engine.
 | `src/carousel` | `Carousel.tsx` `README.md` `carousel.css` `core.test.ts` `core.ts` |
 | `src/cities` | `back.ts` `city.ts` `engine.ts` `house.ts` `letters.ts` `mark.ts` `mason.ts` `path.ts` |
 | `src/cities` | `place.ts` `street.ts` `theme.ts` |
-| `src/core` | `ages.ts` `box.ts` `categories.ts` `contract.ts` `cues.test.ts` `cues.ts` `energy.ts` `english.ts` |
-| `src/core` | `frames.test.ts` `frames.ts` `i18n.ts` `input.test.ts` `input.ts` `look.ts` `loop.test.ts` `loop.ts` |
+| `src/core` | `ages.ts` `box.ts` `categories.ts` `canvasWords.ts` `contract.ts` `cues.test.ts` `cues.ts` `energy.ts` `english.ts` |
+| `src/core` | `frames.test.ts` `frames.ts` `gamepads.test.ts` `gamepads.ts` `i18n.ts` `input.test.ts` `input.ts` `look.ts` `loop.test.ts` `loop.ts` |
 | `src/core` | `options.test.ts` `options.ts` `parts.test.ts` `parts.ts` `progressMarks.ts` `random.test.ts` `random.ts` `rhythm.test.ts` |
 | `src/core` | `rhythm.ts` `session.test.ts` `session.ts` `shares.test.ts` `shares.ts` `teacher.ts` `testing.test.ts` `testing.ts` |
 | `src/core` | `touch.test.ts` `touch.ts` `tutorial.test.ts` `tutorial.ts` `words.test.ts` `words.ts` |
@@ -276,4 +276,9 @@ dependencies, game-specific adapters and assets.
 
 ## What every build must carry
 
-Each distributed build of the site, archive and application must include a folder `licences/` with `LICENSE`, `LICENSE-APACHE`, `LICENSE-SOUNDS`, `LICENSE-GAMES`, `LICENCE-JEUX.fr.md`, `NOTICE` and this file, each as a `.txt` copy that a browser can show. Include the folder before generating the offline list so the installed copy can use it. The catalogue must link to the games licence and to `NOTICE` in the language of the page.
+Each distributed build of the site, archive and application must include a folder `licences/` emitted before the service worker generates its offline file list (`src/pwa/licencesBuild.ts`, before `serviceWorker` in `vite.config.ts`), so every file in `licences/` is stored offline with the installed copy:
+
+- verbatim `.txt` copies: `licences/LICENSE.txt`, `licences/LICENSE-APACHE.txt`, `licences/LICENSE-SOUNDS.txt`, `licences/LICENSE-GAMES.txt`, `licences/LICENCE-JEUX.fr.txt`, `licences/NOTICE.txt`, `licences/SPLIT.txt` and `licences/CC-BY-4.0.txt` (the general CC BY 4.0 legal code, for the instrument recordings and the car prototypes alike, copied from `public/instrument-samples/headroom/LICENSE.txt`);
+- bilingual offline notice pages with French and English page chrome: `licences/fr.html`, `licences/en.html`, `licences/licences.css` and `licences/back.js` (embedding verbatim licence texts from the repository and installed packages, with the third-party notices of `@sentropic/scene` and `@sentropic/sound`, and only the Vite core licence from the first part of Vite's `LICENSE.md`, alongside `music/CREDITS.md` already cached offline).
+
+The catalogue (`src/shell/App.tsx`) links to the games licence and to the third-party notices in the language of the page, and Parent settings (`src/shell/learning/ParentsPage.tsx`) links to the notices page so single-game visits (`?app=<id>`) also reach it offline at zero cost to `rest of the shell` and game packs.

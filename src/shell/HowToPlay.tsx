@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameInstance, GameMeta, GameModule, Rect } from '../core/contract';
 import { createTutorial, type Tutorial } from '../core/tutorial';
-import { inputKind, rulesFor } from '../core/words';
+import { inputKind, rulesFor, visualUnits } from '../core/words';
 import { Button, Message } from './components';
 import { lessonHeight } from './placeBoard';
 import { GameCanvas } from './GameCanvas';
@@ -88,7 +88,7 @@ function TutorialScreen({ meta, tutorial, playLabel, onPlay, onLeave }: HelpActi
         <header class="play-bar">
           <button type="button" class="g-round" onClick={onLeave}><Icon name="close" /><span class="visually-hidden">{texts.close}</span></button>
           <div class="g-capsule">
-            <h1 class="g-capsule-name" style={{ '--g-letters': meta.title.length }}>{meta.title}</h1>
+            <h1 class="g-capsule-name" style={{ '--g-letters': visualUnits(meta.title) }}>{meta.title}</h1>
             {step && <p class="score">{position}</p>}
           </div>
         </header>
