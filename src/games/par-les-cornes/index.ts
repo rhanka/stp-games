@@ -163,6 +163,7 @@ const levels = ['tranquille', 'vif', 'feroce'] as const;
 const game: GameModule = {
   meta: {
     id: 'par-les-cornes',
+    draft: true,
     title: texts.title,
     summary: texts.summary,
     learning: texts.learning,
