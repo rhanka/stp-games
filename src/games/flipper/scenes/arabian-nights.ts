@@ -243,8 +243,8 @@ function carpetMesh(w: Pen) {
   // Golden inlaid border & central turquoise-gold geometric medallion (no letters).
   w.use('brass', GOLD, 2);
   for (const s of BOTH) {
-    w.tube(times(9, (i) => at(i / 8, s < 0 ? 0.08 : 0.92, 0.025)), 0.026, 4);
-    w.tube(times(7, (i) => at(s < 0 ? 0.07 : 0.93, i / 6, 0.025)), 0.026, 4);
+    w.tube(times(9, (i) => at(i / 8, s < 0 ? 0.08 : 0.92, 0.004)), 0.018, 4);
+    w.tube(times(7, (i) => at(s < 0 ? 0.07 : 0.93, i / 6, 0.004)), 0.018, 4);
     // Golden fringes along front and back edges.
     for (let k = 0; k < 7; k++) {
       const v = 0.08 + (k / 6) * 0.84;
@@ -423,6 +423,7 @@ export function arabianNights(world: World): Scenery {
     trail: hex('ffc766'),
     colors,
     open: ['tower1', 'tower2', 'tower3'],
+    portraitFar: 0.84,
     parts: Object.keys(world.table.parts).concat('lamp', 'monkey'),
     floor: tiles,
     shoulders(w) {
@@ -458,8 +459,8 @@ export function arabianNights(world: World): Scenery {
       w.sheet((u, v) => [lerp(-0.65, -0.02, u) + v * lerp(-1.12, 1.17, u),
         lerp(2.85, lerp(2.22, 2.61, u), v), lerp(0.40, lerp(1.37, 1.36, u), v)], 8, 4);
       wireRail(w, byId.tower1.def.path!, GOLD, [0.4, 0.63, 0.86], { x: -5, height: 0.85 }, undefined, 7);
-      wireRail(w, byId.tower2.def.path!, GOLD, [0.51], { x: -0.4, height: 0.8 }, undefined, 6);
-      wireRail(w, byId.tower3.def.path!, GOLD, [0.4, 0.63, 0.86], { x: LANE, height: 0.55 }, undefined, 6);
+      wireRail(w, byId.tower2.def.path!, GOLD, [], undefined, undefined, 6);
+      wireRail(w, byId.tower3.def.path!, GOLD, [0.5, 0.67, 0.86], { x: LANE, height: 0.55 }, undefined, 6);
       // Lane arch pillars (on the walls, clear of the lanes).
       lanePillars(w, -5, -4, 6.4, 0.85, 0.42);
       lanePillars(w, 3.2, 4.2, 6.2, 0.42, 0.55);
@@ -532,7 +533,8 @@ export function arabianNights(world: World): Scenery {
       r.rotateY(spot[3]);
       const i = Math.min(ball?.i ?? 0, CARPET.points.length - 2);
       const a = CARPET.points[i], b = CARPET.points[i + 1];
-      r.rotateZ(Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])));
+      const pitch = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2]));
+      r.rotateZ(Math.max(-0.42, Math.min(0.42, pitch)));
       r.rotateX(bank);
       r.scale(spread, 1, 1);
       show.carpet(r);

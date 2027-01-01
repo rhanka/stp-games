@@ -66,6 +66,8 @@ export interface Scenery {
   readonly bubbles?: boolean;
   /** The rails of open wire: the light passes, and the shadow of the ball falls under them. All the others keep it. */
   readonly open?: readonly string[];
+  /** Far-edge scale relative to the near edge on a large upright screen. */
+  readonly portraitFar?: number;
   readonly lamps: readonly Lamp[];
   readonly trail: Color;
   readonly colors: Colors;

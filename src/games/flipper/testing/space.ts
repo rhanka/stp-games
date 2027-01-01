@@ -1,6 +1,6 @@
 /** What a scene really draws, as triangles in the world. For tests only. */
 import { testTheme } from '../../../core/testing';
-import { INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../../gl3d/scene';
+import { type Batch, INSTANCE_FLOATS, MODEL_FLOATS, Scene, trianglesOf } from '../../../gl3d/scene';
 import type { Level } from '../../../gl3d/quality';
 import { BALLS, hex, VEILS } from '../kit';
 import type { View3D } from '../view3d';
@@ -12,13 +12,16 @@ export const openScene = (level: Level = 'high') => new Scene({ view: { width: 3
 /** Those that draw differently: `medium` draws as `high`. */
 export const DRAWN: readonly Level[] = ['high', 'low', 'plain'];
 
-/** The opaque triangles of one frame, models with their baked places. `only`: names of models. */
-export function drawn(view: View3D, scene = openScene()): Triangle[] {
+/** The opaque triangles of one frame, with the transforms of their instances. */
+export function drawn(
+  view: View3D, scene = openScene(),
+  options?: { keep?(batch: Batch): boolean; visit?(triangle: Triangle, batch: Batch, vertex: number): void },
+): Triangle[] {
   scene.reset();
   view.render(scene, null);
   const out: Triangle[] = [];
   for (const batch of scene.batches) {
-    if (batch.count === 0 || batch.translucent || batch.shape === 'shadow') continue;
+    if (batch.count === 0 || batch.translucent || batch.shape === 'shadow' || options?.keep?.(batch) === false) continue;
     const { vertices, indices, first, count } = trianglesOf(batch);
     const wide = batch.model ? MODEL_FLOATS : 6;
     for (let n = 0; n < batch.count; n++) {
@@ -29,7 +32,11 @@ export function drawn(view: View3D, scene = openScene()): Triangle[] {
       };
       const known = new Map<number, number[]>();
       const place = (index: number) => known.get(index) ?? (known.set(index, at(index)), known.get(index)!);
-      for (let i = first; i < first + count; i += 3) out.push([0, 1, 2].flatMap((k) => place(indices[i + k])));
+      for (let i = first; i < first + count; i += 3) {
+        const triangle = [0, 1, 2].flatMap((k) => place(indices[i + k]));
+        options?.visit?.(triangle, batch, indices[i]);
+        out.push(triangle);
+      }
     }
   }
   return out;

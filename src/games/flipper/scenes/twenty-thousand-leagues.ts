@@ -302,9 +302,9 @@ function hull(w: Pen) {
   }, 0, 0, -Math.PI / 2);
   // Lines of rivets where two plates meet, on the side that is seen.
   w.use('brass', BRASS, 3);
-  if (!w.cut) for (let i = 2; i < count - 1; i++) for (const up of [-0.35, 0.15, 1.2]) {
+  if (!w.cut) for (let i = 2; i < count - 1; i++) {
     const x = (-1 + (2 * i) / count) * long / 2 + 0.07;
-    if (up > 1 || (Math.abs(x) > 1.3 && Math.abs(x) < 2)) stud(w, ...onHull(x, up, 0.02), 0.045, Math.PI / 2 - up);
+    stud(w, ...onHull(x, 1.2, 0.02), 0.045, 0.37);
   }
   w.tube([...times(25, (i) => pane(i / 24, 1, 0.04)), ...times(25, (i) => pane(1 - i / 24, 0, 0.04))], 0.05, 6, true);
   for (const x of PORTS) w.at(...onHull(x, 0.62), () => w.lathe(0, -0.02, 0, [[0.15, 0], [0.15, 0.06], [0.1, 0.06], [0.1, 0.02]], 14), 0, Math.PI / 2 - 0.62);
@@ -379,7 +379,7 @@ function ramp(w: Pen, path: Vec3[]) {
     const edge = path.map((place, i): Vec3 => {
       const [nx, nz] = sideAt(path, i);
       return [Math.min(4.12, place[0] + nx * s * half), place[1], place[2] + nz * s * half];
-    }).slice(1);
+    }).slice(1, -4);
     w.use('brass', BRASS, 2);
     for (const y of [0, 0.36]) w.tube(w.thin(edge).map(([x, up, z]) => [x, up + y, z]), 0.05, 6);
     edge.forEach(([x, y, z], i) => i % 3 === 0 && w.rod([x, y, z], [x, y + 0.36, z], 0.036, 5));
@@ -662,7 +662,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       door(w, tube[0], tube[2]);
       // The hoops of the glass tube, and its feet on the frame.
       w.use('brass', BRASS, 4);
-      for (let i = 3; i < tube.length; i += w.cut > 1 ? 10 : 6) {
+      for (let i = w.cut > 1 ? 11 : 7; i < tube.length; i += w.cut > 1 ? 10 : 6) {
         const [[x, y, z], [nx, nz]] = [tube[i], sideAt(tube, i)];
         w.tube(times(14, (k): Vec3 => [x + nx * 0.42 * cos((k * TURN) / 14), y + 0.34 + 0.42 * sin((k * TURN) / 14), z + nz * 0.42 * cos((k * TURN) / 14)]), 0.036, 4, true);
         if (i % 12 === 1 && z > 2) w.rod([x - 0.4, y + 0.3, z], [-5.2, 0.84, z], 0.05);

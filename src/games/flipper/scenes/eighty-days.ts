@@ -255,20 +255,21 @@ function trestle(w: Pen) {
     const [a, b] = [line[i >> 1], line[(i + 1) >> 1]];
     const [nx, nz] = sideAt(line, i >> 1);
     w.use('wood', dim(hex('8a6a45'), chance(0.74, 1.14)), chance(0, 30));
-    w.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, (a[2] + b[2]) / 2, () => w.box(0, 0, 0, 0.075, 0.05, 0.74, 0), Math.atan2(nx, nz));
+    w.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, (a[2] + b[2]) / 2, () => w.box(0, 0, 0, 0.075, 0.05, a[2] > 5 ? 0.42 : 0.74, 0), Math.atan2(nx, nz));
   }
-  const edge = (out: number, up: number) => w.thin(line.map(([x, y, z], i): Vec3 => [x + sideAt(line, i)[0] * out, y + up, z + sideAt(line, i)[1] * out]), 14);
+  const edge = (out: number, up: number) => w.thin(line.flatMap(([x, y, z], i) => up < 0 && z > 5 && x > 0
+    ? [] : [[x + sideAt(line, i)[0] * out, y + up, z + sideAt(line, i)[1] * out] as Vec3]), 14);
   w.use('steel', 'b9c0c8');
   for (const s of [-0.2, 0.2]) w.tube(edge(s, 0), 0.03, w.cut > 1 ? 3 : 4);
   w.use('satin', IRON);
   for (const s of [-0.3, 0.3]) w.tube(edge(s, -0.12), 0.045, w.cut > 1 ? 3 : 4);
-  // Brackets: to the wall of the elephant first, then to the edge of the trunk, then to that of the sledge.
+  // Brackets along the wall and the elephant. The siding turns inboard before the quay.
   for (let i = 2; i < last; i += w.cut ? 6 : 4) {
     const [x, y, z] = line[i];
     const far = Math.hypot(x, z - 5);
     const near = x < -2.8 && z > 2.6;
     const [out, up] = near ? [4, 0.8] : [5.3, 0.84];
-    const foot: Vec3 | undefined = near || z < 4 ? [(x / far) * out, up, 5 + ((z - 5) / far) * out] : x > 2.6 && z > 6.2 && z < 7.7 ? [3.2, 0.42, z] : undefined;
+    const foot: Vec3 | undefined = near || z < 4 ? [(x / far) * out, up, 5 + ((z - 5) / far) * out] : undefined;
     const [nx, nz] = sideAt(line, i);
     if (foot) for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
     if (foot && near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
