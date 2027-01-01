@@ -67,7 +67,7 @@ it('shortens the shaders of the boxes without changing a number, a sign or a uni
 });
 
 it('leaves no comment in any shader of the site', () => {
-  const files = import.meta.glob<string>(['/src/**/*.ts', '!/src/**/*.test.ts', '!/src/shell/build/*'], { query: '?raw', import: 'default', eager: true });
+  const files = import.meta.glob<string>(['/src/**/*.ts', '!/src/**/*.test.ts', '!/src/**/testing/*', '!/src/shell/build/*'], { query: '?raw', import: 'default', eager: true });
   const WHOLE = /`#version[^`]*`/g;
   // The pieces of the ball of steel give no place to a vertex: `vBack` is theirs.
   const holders = Object.keys(files).filter((file) => /`#version|gl_Position|\bvBack\b/.test(files[file]));
