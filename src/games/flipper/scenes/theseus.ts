@@ -89,7 +89,7 @@ function maze(w: Pen) {
       const x = x0 + (wide * (k + 0.5)) / 4;
       w.use('matte', INK, 0);
       w.box(x, low + 0.2, z + 0.01, 0.42, 0.42, 0.03, 0);
-      if (w.cut < 2) for (const s of BOTH) pillar(w, x + s * 0.34, low, z, 0.48, 0.07);
+      if (w.cut < 2) for (const s of BOTH) pillar(w, x + s * 0.34, low, z, 0.48, 0.07); // half in the wall: Theseus passes in front
     }
   });
   for (const { tier, x, z } of STUBS) {
@@ -446,6 +446,7 @@ export function theseusTable(world: World): Scenery {
       w.use('wood', WOOD, 2);
       w.cylinder(SPOOL[0], 0.15, SPOOL[1], 0.06, 0.3);
       plankRamp(w, gangway, 1.1, hex('b67f48'), CREAM, 2, 1.72);
+      // The third leg stands before the ball of thread: nearer to the end it would go through it.
       wireRail(w, byId.ship.def.path!.slice(4), GOLD, [0.546, 0.765, 0.86], { x: -5, height: 0.85 }, undefined, 15);
     },
     around(w) {
