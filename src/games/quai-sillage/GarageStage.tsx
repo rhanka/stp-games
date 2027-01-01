@@ -1,6 +1,7 @@
 import { QUALITIES, QualityMeter } from "@sentropic/scene/quality";
 import type { RefObject } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { previewTravel, slotPose } from "../../carousel/pose";
 import { GLRenderer } from "../../gl/renderer";
 import { readTheme } from "../../gl/theme";
 import type { Color } from "../../gl/types";
@@ -107,13 +108,16 @@ const reflectionPaint: Record<Car, readonly [number, number, number]> = {
   "vacum-gt": [0.32, 0.60, 0.53],
 };
 
-export function GarageStage({ index, position, wake }: {
+export function GarageStage({ index, position, wake, flat, fallback }: {
   index: number;
   position: RefObject<number>;
   wake: RefObject<() => void>;
+  flat: boolean;
+  fallback(): void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [flat, setFlat] = useState(false);
+  const fail = useRef(fallback);
+  fail.current = fallback;
 
   useLayoutEffect(() => {
     if (flat) return;
@@ -122,6 +126,7 @@ export function GarageStage({ index, position, wake }: {
     let renderer: GLRenderer;
     let camera: CameraRig;
     let span = 1, direction = 1;
+    const travel = previewTravel();
     let lastPaint = -Infinity, lastPosition = NaN, dirty = true, angle = 0;
     let slots = garageSlots(position.current);
     let centre = Math.round(position.current);
@@ -146,8 +151,8 @@ export function GarageStage({ index, position, wake }: {
       dirty = true;
       return true;
     }, now => {
-      const at = position.current;
       const calm = preference.matches;
+      const { place: at } = travel(position.current, now, calm);
       const moved = at !== lastPosition;
       // Follow every swipe frame. Idle rotation needs at most 30 paints per second.
       if (!moved && !dirty && now - lastPaint < 32) return !calm;
@@ -170,12 +175,13 @@ export function GarageStage({ index, position, wake }: {
         for (const { car, offset } of slots) {
           const edge = Math.min(1, Math.abs(offset));
           r.push();
-          r.translate(offset * span * 0.72 * direction, 0, -edge * 1.16);
-          const scale = 1 - edge * 0.25;
-          r.scale(scale, scale, scale);
+          const yaw = 2.19 + (calm ? 0 : Math.sin(angle) * 0.52 * (1 - edge));
+          const { angle: heading, place, size } = slotPose(offset, span * 0.72 * direction, yaw, 0.3, 0.25);
+          r.translate(place, 0, -edge * 1.16);
+          r.scale(size, size, size);
           r.material("satin", wetFloor);
           r.cylinder(0, -0.021, 0, 2.44, 0.032, [0.115, 0.144, 0.167, 1]);
-          r.rotateY(2.19 - offset * 0.3 + (calm ? 0 : Math.sin(angle) * 0.52 * (1 - edge)));
+          r.rotateY(heading);
           r.material("satin", reflectedCar);
           if (edge < 1) {
             const [red, green, blue] = reflectionPaint[car];
@@ -186,15 +192,15 @@ export function GarageStage({ index, position, wake }: {
         }
       });
       return !calm;
-    }, () => setFlat(true));
+    }, () => fail.current());
     const redraw = () => { dirty = true; frames.ask(); };
     try {
       renderer = new GLRenderer(stage, { theme: readTheme(true), view: { width: 1, height: 1 },
         reducedMotion: preference.matches, scene: GarageRenderer,
-        onSimple: () => setFlat(true),
+        onSimple: () => fail.current(),
         onLost: frames.onLost, onRestore: frames.onRestore });
     } catch {
-      setFlat(true);
+      fail.current();
       return;
     }
     models = garageModels(redraw);

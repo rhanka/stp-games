@@ -37,7 +37,7 @@ export function creditsFor(car: Car) {
 export function garageSlots(position: number) {
   const centre = Math.round(position);
   return [centre - 1, centre + 1, centre].map(slot => ({
-    car: carIds[(slot + carIds.length) % carIds.length],
+    car: carIds[((slot % carIds.length) + carIds.length) % carIds.length],
     offset: slot - position,
   }));
 }
