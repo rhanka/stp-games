@@ -13,13 +13,13 @@ over. It is not the children's ski game (`poudre-d-escampette`): it shares neith
 | Low and fast | keep it down | hold Space, or ↓ |
 | Turn | slide left or right | ← → |
 | Push | let go: on a bump, at a lip, at the top of a wall | let go of Space |
-| Blast | flick up | ↑ |
+| Blast | on the snow, flick up | on the snow, ↑ |
 | Spin, flip | in the air, slide sideways, or up and down | a fresh press of ← → ↑ ↓ |
 | Grab | in the air, keep it still | Space |
 
 W A S D by their place on the keyboard do the same as the arrows. `hand.ts` guards the change from snow to air: the thumb starts again from where it is, the
 end of a move that began on the snow is swallowed, and a key already down says nothing in the air until it is pressed again. A blast asks for a fresh gesture
-each time. A gesture that begins and ends between two steps, on a slow screen, is played for a short time.
+each time; the same move begun in the air is a front flip, and a blast won on the snow goes on over a lip. A gesture that begins and ends between two steps, on a slow screen, is played for a short time.
 
 ## One law
 
@@ -38,7 +38,7 @@ gives a little speed at once. The same figure twice is worth less, another one r
 
 1,960 m, about one minute. A black slope under three hoops of ice; a leap over the mouth of a glacier; a fork; a field of bumps; bends of ice; a last leap
 over the village. At the fork the great U is straight ahead; the tunnel of ice is a door on the left. In the very first race a net closes the tunnel, so that
-everybody rides the U once. Both ways take about the same time.
+everybody rides the U once; at every level, that race has the slowest rivals and the kindest landings. Both ways take about the same time.
 
 `ribbon.ts` is the mathematics of a run (a line, its cross section, lips, bumps, voids, gusts); `corneBleue.ts` is the run. The rules and the picture read the
 same tables, so a board never floats.

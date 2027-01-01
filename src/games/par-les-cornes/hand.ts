@@ -2,6 +2,8 @@
  * One thumb, or the keys, turned into the six wishes of the race. Lengths are CSS pixels, whatever the size of the box.
  *
  * On the snow: hold to get low, slide to turn, let go to push, flick up to blast. In the air: slide to turn or to flip, hold still to hold the board.
+ * So a flick up is a blast on the snow, also when the lip comes in the middle of it, and a front flip once the board flies. A blast won on the snow goes
+ * on in the air.
  * The same thumb says both, so the change is guarded: when the board leaves the snow the thumb starts again from where it is, and the end of a move
  * that began on the snow is swallowed until the thumb slows down. A figure is always a gesture, or a key, that began in the air.
  * A gesture that begins and ends between two steps, on a slow screen, is not lost: it is played for a short time, as `quick`.

@@ -56,8 +56,7 @@ function create(ctx: GameContext): GameInstance {
   const flat = ctx.prepared === COVER, lesson = LESSONS[ctx.prepared ?? ''], memory = recall(ctx.progress);
   const others = RIDER_IDS.filter((id) => id !== hero);
   for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(ctx.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
-  // In the very first race the tunnel is closed, and at the first level the others wait more than they ever do again.
-  const first = memory.races === 0, help = lesson ? LEVELS.tranquille : first ? { ...(level === 'tranquille' ? FIRST : LEVELS[level]), shut: FIRST.shut } : LEVELS[level];
+  const help = lesson ? LEVELS.tranquille : memory.races === 0 ? FIRST : LEVELS[level];
   const race = createRace(track(), lesson ? [hero] : [hero, ...others], Math.floor(ctx.random() * 1e9), help), me = race.riders[0];
   const status = signal(texts.ready), outcome = signal<Outcome | null>(null), progress = signal(ctx.progress ?? ''), tension = signal(0);
   const hand = createHand(), own = idle(), commands = race.riders.map((_, i) => (i ? null : own)), sounds = createSounds(ctx), note = { text: '', big: false, age: 99 };

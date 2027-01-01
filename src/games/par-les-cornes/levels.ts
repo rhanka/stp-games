@@ -10,5 +10,5 @@ export const LEVELS: Readonly<Record<Level, Required<Omit<RaceOptions, 'shut'>>>
   vif: { skill: 0.38, near: 20, wait: 0.12, catches: 0 },
   feroce: { skill: 0.75, near: 90, wait: 0.06, catches: 0 },
 };
-/** The first race: everybody takes the U, and the others wait even behind. */
+/** The first race of all, whatever the level: everybody takes the U, the others are at their slowest and wait, the board of a beginner comes round by itself. */
 export const FIRST: RaceOptions = { skill: 0, near: -20, wait: 0.14, catches: CATCHES, shut: 'tube' };

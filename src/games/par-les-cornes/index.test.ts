@@ -7,10 +7,14 @@ import { contrast, mix } from '../../gl/color';
 import type { Color } from '../../gl/types';
 import { moodOf, shade } from '../../gl3d/moods';
 import { look } from './descent/light';
-import { INK } from './hud';
+import { drawHud, INK } from './hud';
 import module from './index';
+import { LEVELS } from './levels';
 import { after, recall, written } from './memory';
-import { figureName, texts } from './texts';
+import { createRace } from './race';
+import { RIDER_IDS } from './riders';
+import { track } from './testHands';
+import { en, figureName, texts } from './texts';
 
 const { meta } = module, SIZE = { width: 390, height: 700 };
 const start = (more: Partial<GameContext> = {}, options: Record<string, string> = {}) => {
@@ -47,7 +51,36 @@ it('keeps a better time and nothing else, reads any text without a fault', () =>
   expect(after(one.memory, 'vif', 70)).toEqual({ memory: { races: 2, best: { vif: 6123 } }, record: false });
   expect(after(one.memory, 'vif', 60).record).toBe(true);
   expect(recall(written(one.memory))).toEqual(one.memory);
-  for (const broken of ['x', '1;-4;;', '1;NaN;1e9', '2;4;5', '1;3;abc;5000;']) expect(recall(broken).races).toBeGreaterThanOrEqual(0);
+  expect(recall('1;3;;5000;')).toEqual({ races: 3, best: { vif: 5000 } });
+  // A new field asks for a version 2, which still reads these: accounts keep them as they are.
+  expect(written({ races: 12, best: { tranquille: 6543, feroce: 7001 } })).toBe('1;12;6543;;7001');
+  // One broken field: nothing of the text is believed.
+  for (const broken of ['', 'x', '1', '1;-4;;;', '1;NaN;1e9;;', '2;4;5;;', '1;3;abc;5000;', '1;3;5000;', '1;3;5000;;;', ' 1;3;;;', '1;;;;']) expect(recall(broken), broken).toEqual({ races: 0, best: {} });
+});
+
+describe('the board at the finish', () => {
+  const places = texts.places as readonly string[];
+  /** The rows of the board, from the top: place, name, time. */
+  const board = (finish: readonly (number | null)[], s: readonly number[]) => {
+    const race = createRace(track(), RIDER_IDS, 1, LEVELS.tranquille), home = finish.filter((t) => t !== null).sort((a, b) => a - b);
+    race.riders.forEach((r, i) => Object.assign(r, { finish: finish[i], s: s[i], rank: finish[i] === null ? 3 : home.indexOf(finish[i]!) }));
+    const r = createRecordingRenderer(SIZE);
+    drawHud(r, race, { seat: 0, note: { text: '', big: false, age: 9 }, tip: '', best: undefined, record: false, done: 2, lesson: false }, SIZE, 0, 0);
+    const rows = new Map<number, string[]>();
+    for (const { args } of r.calls.filter(({ method }) => method === 'text')) { const [text, , y] = args as unknown as [string, number, number]; rows.set(y, [...(rows.get(y) ?? []), text]); }
+    return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row).filter((row) => row.some((text) => (Object.values(texts.riders) as string[]).includes(text)));
+  };
+  it('gives a place to who has arrived only: two that are side by side on the run have none', () => {
+    const rows = board([61.2, null, 60.1, null, 64], [2000, 1700, 2000, 1700.4, 2000]);
+    expect(rows.map((row) => row.filter((text) => places.includes(text)))).toEqual([[places[0]], [places[1]], [places[2]], [], []]);
+    expect(rows.slice(0, 3).map((row) => row[1])).toEqual([texts.riders.plume, texts.riders.sacha, texts.riders.tuba]);
+    for (const row of rows.slice(3)) expect(row.at(-1)).toBe(texts.riding);
+  });
+  it('gives five different places once everybody is there', () => {
+    const rows = board([61.2, 62, 60.1, 70, 64], [2000, 2000, 2000, 2000, 2000]);
+    expect(rows.map((row) => row[0])).toEqual(places);
+    expect(rows.flat()).not.toContain(texts.riding);
+  });
 });
 
 describe('the lessons', () => {
@@ -82,6 +115,12 @@ it('closes the tunnel in the very first race only, and helps with words in the f
   expect(words('1;3;7000;;').has(texts.tips.hold[0])).toBe(false);
 });
 
+it('is gentle in the first race of all, whatever the level', () => {
+  const time = (progress: string, niveau: string) => race(progress, { niveau }).outcome.value!.message;
+  expect(time('', 'feroce')).toBe(time('', 'tranquille'));
+  expect(time('1;1;;;', 'feroce')).not.toBe(time('', 'feroce'));
+});
+
 it('lets go of the thumb in a pause, and goes on', () => {
   const game = start();
   thumb(game, 'down');
@@ -91,6 +130,7 @@ it('lets go of the thumb in a pause, and goes on', () => {
 });
 
 it('names every figure in words', () => {
+  expect([1, 2, 3, 4].map((n) => en.flips(n, true))).toEqual(['Front flip', 'Double front flip', 'Triple front flip', '4 × Front flip']);
   expect(figureName('spin-720+back-2+grab', 'tuba')).toBe('720° + Double salto arrière + Grab');
   expect(figureName('signature+front-1', 'sacha')).toBe('Le Grand Nœud + Salto avant');
 });

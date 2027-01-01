@@ -94,9 +94,12 @@ export function drawHud(r: Renderer, race: Race, { seat, note, tip, best, record
   word(r, texts.places[me.rank], middle, y0 + 25, 29);
   // On a flat screen the buttons of the page are in both corners: the numbers go under them.
   const left = top + (box.over?.left ?? 0), right = top + (box.over?.right ?? 0);
+  // The moon may be behind them: they have a dark bed.
+  const unit = readable(r, 12, 12), fast = readable(r, 25, 17);
+  r.rect(box.width - 20 - fast * 2.05, right, fast * 2.05 + 14, 48, INK.bed, { radius: 12 });
   word(r, texts.clock(me.finish ?? race.time), 14, left + 16, readable(r, 20, 15), INK.white, 'left');
-  word(r, String(Math.round(speedOf(me) * 3.6)), box.width - 14, right + 16, readable(r, 25, 17), INK.white, 'right');
-  word(r, texts.unit, box.width - 14, right + 36, readable(r, 12, 12), INK.white, 'right');
+  word(r, String(Math.round(speedOf(me) * 3.6)), box.width - 14, right + 16, fast, INK.white, 'right');
+  word(r, texts.unit, box.width - 14, right + 37, unit, INK.white, 'right');
   // The five on the run.
   const from = left + 48 + (flat ? 0 : 18), long = Math.min(box.height * .36, 210, box.height - from - 24);
   r.line(20, from, 20, from + long, 4, [1, 1, 1, .6]);
@@ -118,18 +121,19 @@ export function drawHud(r: Renderer, race: Race, { seat, note, tip, best, record
   }
 }
 
-/** The five with their times, the person's line in gold: who is still on the way has none yet. */
+/** The five, the person's line in gold. Who has arrived has a place and a time for good; the others have neither: they are still riding, in the order of the start. */
 function board(r: Renderer, race: Race, seat: number, box: { width: number; height: number }, top: number, best: number | undefined, record: boolean) {
   const flat = box.width > box.height, w = Math.min(330, box.width - 40), x = (box.width - w) / 2, row = flat ? 30 : 36, y = top + (flat ? 84 : 116), h = row * 5 + 74;
   r.rect(x, y, w, h, INK.panel, { radius: 20 });
   r.text(race.riders[seat].rank ? texts.atFinish(texts.places[race.riders[seat].rank]) : texts.first, box.width / 2, y + 25, 23, INK.white, { weight: 'title' });
-  for (const o of [...race.riders].sort((a, b) => a.rank - b.rank)) {
-    const mine = o === race.riders[seat], at = y + 46 + row * (o.rank + .5), color = mine ? INK.print : INK.white;
+  const home = race.riders.filter((o) => o.finish !== null).sort((a, b) => a.rank - b.rank);
+  for (const [i, o] of [...home, ...race.riders.filter((o) => o.finish === null)].entries()) {
+    const mine = o === race.riders[seat], at = y + 46 + row * (i + .5), color = mine ? INK.print : INK.white;
     if (mine) r.rect(x + 10, at - row / 2 + 1, w - 20, row - 2, INK.gold, { radius: 10 });
-    r.text(texts.places[o.rank], x + 22, at, 17, color, { align: 'left', weight: 'title' });
+    if (o.finish !== null) r.text(texts.places[i], x + 22, at, 17, color, { align: 'left', weight: 'title' });
     r.circle(x + 72, at, 8, INK.white); r.circle(x + 72, at, 6.5, DOTS[o.id]);
     r.text(texts.riders[o.id], x + 90, at, 17, color, { align: 'left', weight: 'label' });
-    r.text(o.finish === null ? '…' : texts.clock(o.finish), x + w - 22, at, 17, color, { align: 'right', weight: 'label' });
+    r.text(o.finish === null ? texts.riding : texts.clock(o.finish), x + w - 22, at, 17, color, { align: 'right', weight: 'label' });
   }
   if (record || best) r.text(record ? texts.record : texts.best(texts.clock(best! / 100)), box.width / 2, y + h - 15, 15, record ? INK.gold : INK.white, { weight: 'label' });
 }

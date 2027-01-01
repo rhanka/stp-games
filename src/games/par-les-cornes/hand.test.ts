@@ -60,6 +60,14 @@ describe('the thumb', () => {
     }
   });
 
+  it('makes a flip, and no blast, out of a flick that begins well after the lip', () => {
+    down();
+    slide([200, 600], [200, 600], 60, true);
+    const cmds = [...slide([200, 600], [203, 515], 8, true), ...slide([203, 515], [203, 515], 20, true)];
+    expect(count(cmds, 'turbo')).toBe(0);
+    expect(cmds.at(-1)).toMatchObject({ flip: -1, spin: 0 });
+  });
+
   it('starts a figure only from a slide made in the air', () => {
     down();
     slide([200, 600], [260, 600], 10, false);
@@ -85,6 +93,25 @@ describe('the thumb', () => {
     const cmds = slide([200, 600], [202, 601], 30, true);
     expect(cmds[3].grab).toBe(false);
     expect(cmds.at(-1)!.grab).toBe(true);
+  });
+
+  it('does not hold the board under a thumb that goes on moving, even slowly', () => {
+    down();
+    slide([200, 600], [200, 600], 20, false);
+    slide([200, 600], [200, 600], THUMB.guardMost + 1, true);
+    expect(count(slide([200, 600], [320, 600], 60, true).slice(THUMB.hold), 'grab')).toBe(0);
+    hand = createHand();
+    down();
+    expect(count(slide([200, 600], [200, 600], THUMB.hold, true), 'grab')).toBe(0);
+  });
+
+  it('plays a tap that no step has seen as a short push, once', () => {
+    down();
+    hand.input({ type: 'pointer', phase: 'up', x: 200, y: 600 });
+    const cmds = Array.from({ length: 40 }, () => hand.read(false, idle()));
+    expect(count(cmds, 'low')).toBe(THUMB.quick);
+    expect(count(cmds, 'turbo') + count(cmds, 'steer')).toBe(0);
+    expect(cmds.slice(THUMB.quick).every(({ low }) => !low)).toBe(true);
   });
 });
 
