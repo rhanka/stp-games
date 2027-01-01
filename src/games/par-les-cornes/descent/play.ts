@@ -96,8 +96,8 @@ export function createPlay(race: Race, seat: number) {
     Object.assign(fig, fig.next, { next: null });
     if (unseen) return;
     // A dense centre covers the whole figure from the first frame. The wisps soften its edges.
-    for (const high of [.62, 1.38]) {
-      flakes.push({ x: r.x, y: r.y + high, z: r.z, vx: r.vx, vy: r.vy + .8, vz: r.vz, age: 0, life: .5, size: 2.8, kind: 3, tint: 0xffffff, seed: 0 });
+    for (const high of [.28, 1.58]) {
+      flakes.push({ x: r.x, y: r.y + high, z: r.z, vx: r.vx, vy: r.vy + .8, vz: r.vz, age: 0, life: .5, size: 3.2, kind: 3, tint: 0xffffff, seed: 0 });
     }
     for (let k = 0; k < 20; k++) {
       const a = k * 2.4, high = .15 + 1.7 * k / 19, out = .15 + .3 * chance(k, i, 51);
