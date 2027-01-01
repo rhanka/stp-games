@@ -80,7 +80,8 @@ export class Carver extends Shaper {
 
 export type Decorate = (o: Carver, way: Way, from: number, to: number, fine: boolean, few: boolean) => void;
 
-function carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine, levels } }: Job, decorate: Decorate): Model {
+/** Sculpts a strip row by row: it can rest after each of them, so that a slow device never waits for a whole strip. */
+function* carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine, levels } }: Job, decorate: Decorate): Generator<undefined, Model> {
   o.clear(); o.put();
   const width = net.length, start = Math.floor(from / STRIP) * STRIP;
   const breaks = [...way.kicks.map((c) => c.s), ...way.gaps.map((g) => g.to)].filter((s) => s > from && s < to).sort((a, b) => a - b);
@@ -101,6 +102,7 @@ function carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine,
   for (let part = 0; part + 1 < ends.length; part++) {
     const [a, b] = [ends[part], ends[part + 1]], rows = Math.max(1, Math.round((b - a) / step)), first = o.vertices;
     for (let row = 0; row <= rows; row++) {
+      yield;
       const s = a + (b - a) * row / rows, after = row < rows || part + 2 === ends.length && !breaks.includes(b);
       const iced = read(way.ice, s - way.from), gap = way.gaps.find((g) => s > g.from - .01 && s < g.to - .01), run = way.gusts.find((g) => s > g.s - 1 && s < g.s + g.long + 1);
       net.forEach((c) => {
@@ -111,9 +113,14 @@ function carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine,
         let solid = steep, color = mix(mix(0x3f3a5e, 0x8a7ca6, bed * .7 + .3 * rough), 0xc79a94, clamp(rough * 1.5 - .6, 0, 1) * .5);
         let cover = out > 1.5 ? -1 : iced - (angle < .6 ? clamp((c.at - 1.25) * 1.6, 0, 1) : 0), shade = 0, deep = 0;
         if (gap) { cover = 1; deep = 1; solid = 0; }
-        // Lines of dye: on the lips of a U, across a take-off, at the edges of a fast piece.
+        // Lines of dye: on the lips of a U, across a take-off and a landing, at the edges of a fast piece.
+        const land = out ? undefined : way.gaps.find((g) => s >= g.to - .01 && s < g.to + 9 && (after || s > g.to + .02));
         const kick = way.kicks.find((kk) => s <= kk.s && s > kk.s - 7 && across > kk.a0 && across < kk.a1 && !out);
         if (!out && angle > 1.15 && angle < 2 && c.at >= 2.99) { solid = .85; color = 0xff3f7f; }
+        // And on both walls arrows that point down the run: the eye finds its way without the horizon.
+        else if (!out && way.spec.id === 'pipe' && angle > 1.15 && c.at > 1.3 && c.at < 1.95 && (((s + 9 * Math.abs(c.at - 1.62)) / 16) % 1 + 1) % 1 < .12) { solid = .5; color = 0xff6f9f; }
+        // Where a leap comes down: the same bands as where it began, and its own snow, smooth and bright.
+        else if (land && (s < land.to + 1.2 || (s > land.to + 3 && s < land.to + 4.2))) { solid = .8; color = 0x2268ff; }
         else if (kick && (s > kick.s - .7 || (s < kick.s - 3 && s > kick.s - 4))) { solid = .8; color = 0x2268ff; }
         else if (run && !out && Math.abs(across) < 7) { const arrow = ((s - run.s) * .36 - Math.abs(across) * .17) % 1; if (arrow > .0 && arrow < .42) { solid = .78; color = 0xff9a2e; } }
         // The sun goes behind what is higher on its side.
@@ -156,14 +163,18 @@ function carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine,
       o.triangle(n, m, m - 1); o.triangle(n - 1, n, m - 1);
     }
   }
+  yield;
   o.put(); decorate(o, way, from, to, fine, few);
+  yield;
   return o.model();
 }
 
 interface Job { readonly key: string; readonly way: Way; readonly from: number; readonly to: number; readonly net: Net; /** For a slow device: one thing in three beside the run. */ readonly few: boolean }
+/** Milliseconds of a frame for the strip that is being made: ahead of its time, or when it is missing in the picture. */
+const SHARE = { ahead: 3, missing: 9 } as const;
 /**
  * The strips around a rider: of 32 metres close to them, of 64 metres farther on, so that the whole mountain is about ten calls. They are made ahead,
- * one in a frame at most, before they are needed: no frame waits for the snow.
+ * before they are needed, one at a time and a few milliseconds in each frame: no frame waits for the snow.
  */
 export function createRidge(track: Track, decorate: Decorate) {
   interface Slot { key: string; net: Net; few: boolean; readonly name: string; readonly carver: Carver; readonly model: Model & { revision: number } }
@@ -186,20 +197,31 @@ export function createRidge(track: Track, decorate: Decorate) {
     jobs(soon, edge, 1, now, close, low); jobs(soon, edge + 1, 1, now, close, low);
     return { show, soon };
   };
-  const make = (job: Job) => {
-    const slot = slots.get(job.key) ?? fresh();
-    Object.assign(slot.model, carve(slot.carver, job, decorate));
-    slot.model.revision++; slot.key = job.key; slot.net = job.net; slot.few = job.few;
-    slots.set(job.key, slot);
+  let work: { readonly job: Job; readonly slot: Slot; readonly rows: ReturnType<typeof carve> } | null = null;
+  /** Goes on with a strip until it is done, or until the time is up. A strip that is made again stays in the picture as it was. */
+  const make = (job: Job, share: number) => {
+    if (work && (work.job.key !== job.key || work.job.net !== job.net || work.job.few !== job.few)) { const { slot } = work; work = null; if (!free.includes(slot) && ![...slots.values()].includes(slot)) free.push(slot); }
+    if (!work) { const slot = slots.get(job.key) ?? fresh(); work = { job, slot, rows: carve(slot.carver, job, decorate) }; }
+    const began = performance.now(), { slot, rows } = work;
+    do {
+      const { done, value } = rows.next();
+      if (!done) continue;
+      Object.assign(slot.model, value);
+      slot.model.revision++; slot.key = job.key; slot.net = job.net; slot.few = job.few;
+      slots.set(job.key, slot);
+      work = null;
+      return;
+    } while (performance.now() - began < share);
   };
   return {
-    prime(s: number, way = 0, low = false) { for (const job of wanted(s, way, low).show) if (!slots.has(job.key)) make(job); },
+    /** The snow under the rider and just ahead. The rest comes while the race is counted down. */
+    prime(s: number, way = 0, low = false) { for (const job of wanted(s, way, low).show.slice(0, 2)) if (!slots.has(job.key)) make(job, Infinity); },
     draw(r: Renderer3D, s: number, way: number, low: boolean) {
       const { show, soon } = wanted(s, way, low), all = [...show, ...soon], keys = new Set(all.map(({ key }) => key));
       for (const [key, slot] of slots) if (!keys.has(key)) { slots.delete(key); free.push(slot); }
-      // One at most in a frame, the nearest first: what is missing in the picture is not drawn before its turn.
+      // The nearest first: what is missing in the picture is not drawn before its turn.
       const late = all.find(({ key }) => !slots.has(key)) ?? show.find(({ key, net, few }) => slots.get(key)!.net !== net || slots.get(key)!.few !== few);
-      if (late) make(late);
+      if (late) make(late, show.includes(late) && !slots.has(late.key) ? SHARE.missing : SHARE.ahead);
       for (const { key } of show) { const slot = slots.get(key); if (slot) { const { name, model } = slot; r.still(name, () => model, () => {}, model); } }
     },
   };

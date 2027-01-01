@@ -22,6 +22,7 @@ export interface Recipe {
   readonly deck: Tint; readonly sole: Tint; readonly plank?: { long?: number; wide?: number; waist?: number; rise?: number; tail?: number };
   /** What the clothes are made of: cloth when nothing is said. */
   readonly fabric?: Material;
+  /** A long tail on joints 3 and 4: drape() in play.ts. */
   readonly scarf?: boolean;
   readonly sew: (t: Tailor, fine: boolean) => void;
   readonly hold: Hold;
@@ -61,7 +62,7 @@ export const CREW: Readonly<Record<RiderId, Recipe>> = {
       t.on((_, __, z) => [3, 4, clamp((z - .26) / .2)]).put().net(fine ? 16 : 8, 2, (u, v) => [-.075 - .05 * u + (v - .5) * .035, 1.462 + .03 * sin(u * 7) - .05 * u + (v - .5) * .165, .08 + .95 * u], (u) => bands(u * 9, 0xffc53d, 0xe62e62), true);
     },
     hold: [[9, 0, 0, -2.5], [17, 0, 0, 2.5], [10, -.5, 0, 0], [18, -.5, 0, 0], [6, .7, 0, .1], [14, .7, 0, -.1], [7, -1.2, 0, 0], [15, -1.2, 0, 0]],
-    turns: [2, 2, 0], loose: [[3, 2, [-.091, 1.486, .114], .35, 0]], glow: [0xffc53d, 0xff4f7d],
+    turns: [2, 2, 0], glow: [0xffc53d, 0xff4f7d],
   },
 
   tonnerre: {
@@ -257,20 +258,21 @@ export function dress({ model, poses }: Rig, recipe: Recipe, craft: 'board' | 's
  * A dressed rider for the distance: points of the same joint that share a small cube become one. The cube grows until the triangles are few enough,
  * clothes, hat and horn included. From twelve metres away the shape is the same.
  */
-export function thin({ poses, model }: Rig, most = 1200): Rig {
+export function* thin({ poses, model }: Rig, most = 1200): Generator<undefined, Rig> {
   const { vertices, indices } = model, shorts = new Uint16Array(vertices.buffer, vertices.byteOffset), count = vertices.length / MODEL_FLOATS, to = new Uint32Array(count);
   for (let cell = .016; ; cell *= 1.14) {
-    const cubes = new Map<string, number>(), kept: number[] = [];
+    yield; // the one who waits for it can rest
+    const cubes = new Map<number, number>(), kept: number[] = [];
     for (let i = 0; i < count; i++) {
-      const v = i * MODEL_FLOATS, key = `${shorts[v * 2 + 18]} ${round(vertices[v] / cell)} ${round(vertices[v + 1] / cell)} ${round(vertices[v + 2] / cell)}`, first = cubes.get(key);
+      const v = i * MODEL_FLOATS, key = ((shorts[v * 2 + 18] * 1024 + round(vertices[v] / cell) + 512) * 1024 + round(vertices[v + 1] / cell) + 512) * 1024 + round(vertices[v + 2] / cell) + 512, first = cubes.get(key);
       if (first === undefined) cubes.set(key, i);
       to[i] = first ?? i;
     }
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     for (let i = 0; i < indices.length; i += 3) {
       const [a, b, c] = [to[indices[i]], to[indices[i + 1]], to[indices[i + 2]]];
       if (a === b || b === c || a === c) continue;
-      const low = min(a, b, c), key = a === low ? `${a} ${b} ${c}` : b === low ? `${b} ${c} ${a}` : `${c} ${a} ${b}`;
+      const low = min(a, b, c), key = a === low ? (a * count + b) * count + c : b === low ? (b * count + c) * count + a : (c * count + a) * count + b;
       if (!seen.has(key)) seen.add(key), kept.push(a, b, c);
     }
     if (kept.length > most * 3) continue;
