@@ -513,7 +513,7 @@ export function hanselAndGretel(world: World): Scenery {
       // Wooden footbridge ramp up to the crest + gleaming wire return rail back to the left flipper (stopping at LIP = 0.88).
       // All three support legs sit along the outer left wall (`x <= -4.05`, within 1.2 of `x = -5`) so the floor corridor stays completely clear.
       duckBridge(w, climb);
-      wireRail(w, byId.duck.def.path!.slice(5), colors.brass, [0.44, 0.71, 0.9], { x: -5, height: 0.85 }, undefined, 4);
+      wireRail(w, byId.duck.def.path!.slice(4), colors.brass, [0.5, 0.74, 0.91], { x: -5, height: 0.85 }, undefined, 11);
     },
     // Tall night firs standing outside the cabinet on both sides (strictly |x| >= 7.2, never obstructing lanes or wide cameras).
     around(w) {

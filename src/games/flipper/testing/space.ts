@@ -15,25 +15,40 @@ export const DRAWN: readonly Level[] = ['high', 'low', 'plain'];
 /** The opaque triangles of one frame, with the transforms of their instances. */
 export function drawn(
   view: View3D, scene = openScene(),
-  options?: { keep?(batch: Batch): boolean; visit?(triangle: Triangle, batch: Batch, vertex: number): void },
+  options?: { keep?(batch: Batch): boolean; visit?(triangle: Triangle, batch: Batch, vertex: number): void; translucent?: boolean },
 ): Triangle[] {
   scene.reset();
   view.render(scene, null);
   const out: Triangle[] = [];
   for (const batch of scene.batches) {
-    if (batch.count === 0 || batch.translucent || batch.shape === 'shadow' || options?.keep?.(batch) === false) continue;
+    if (batch.count === 0 || (!options?.translucent && batch.translucent) || batch.shape === 'shadow' || options?.keep?.(batch) === false) continue;
     const { vertices, indices, first, count } = trianglesOf(batch);
     const wide = batch.model ? MODEL_FLOATS : 6;
     for (let n = 0; n < batch.count; n++) {
       const m = batch.data.subarray(n * INSTANCE_FLOATS, (n + 1) * INSTANCE_FLOATS);
-      const at = (index: number) => {
-        const p = [0, 1, 2].map((axis) => vertices[index * wide + axis] * (batch.model ? 1 : m[12 + axis]));
-        return [0, 4, 8].map((row) => m[row] * p[0] + m[row + 1] * p[1] + m[row + 2] * p[2] + m[row + 3]);
+      const isModel = !!batch.model;
+      const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3];
+      const m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7];
+      const m8 = m[8], m9 = m[9], m10 = m[10], m11 = m[11];
+      const sx = isModel ? 1 : m[12], sy = isModel ? 1 : m[13], sz = isModel ? 1 : m[14];
+      const known = new Map<number, [number, number, number]>();
+      const place = (index: number): [number, number, number] => {
+        let hit = known.get(index);
+        if (!hit) {
+          const v = index * wide;
+          const px = vertices[v] * sx, py = vertices[v + 1] * sy, pz = vertices[v + 2] * sz;
+          hit = [
+            m0 * px + m1 * py + m2 * pz + m3,
+            m4 * px + m5 * py + m6 * pz + m7,
+            m8 * px + m9 * py + m10 * pz + m11,
+          ];
+          known.set(index, hit);
+        }
+        return hit;
       };
-      const known = new Map<number, number[]>();
-      const place = (index: number) => known.get(index) ?? (known.set(index, at(index)), known.get(index)!);
       for (let i = first; i < first + count; i += 3) {
-        const triangle = [0, 1, 2].flatMap((k) => place(indices[i + k]));
+        const a = place(indices[i]), b = place(indices[i + 1]), c = place(indices[i + 2]);
+        const triangle = [a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]];
         options?.visit?.(triangle, batch, indices[i]);
         out.push(triangle);
       }

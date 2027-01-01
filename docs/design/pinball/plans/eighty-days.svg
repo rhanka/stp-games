@@ -36,7 +36,7 @@
 <circle cx="2.7" cy="3.2" r="0.37" fill="#f7d9a8"/>
 <path d="M-3.8 11.98L-4.95 12.95" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M3 11.98L4.15 12.95" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M-2.35 5.8L-2.56 5.47L-2.78 5.14L-2.99 4.81L-3.15 4.48L-3.23 4.12L-3.27 3.74L-3.26 3.35L-3.19 2.97L-3.05 2.6L-2.86 2.27L-2.6 1.93L-2.3 1.6L-1.96 1.32L-1.6 1.1L-1.24 0.97L-0.85 0.88L-0.44 0.84L-0.01 0.83L0.4 0.84L0.8 0.87L1.21 0.92L1.63 0.99L2.03 1.1L2.39 1.23L2.7 1.4L3.01 1.66L3.27 1.97L3.47 2.32L3.59 2.7L3.62 3.07L3.55 3.44L3.41 3.83L3.25 4.23L3.11 4.63L3.03 5L3.02 5.42L3.06 5.83L3.13 6.22L3.21 6.63L3.28 7.04L3.36 7.45L3.45 7.88L3.53 8.3L3.61 8.67L3.66 8.95L3.65 9.4" fill="none" stroke="#c46a9e" stroke-width="0.13" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray=".02 .28"/>
+<path d="M-2.35 5.8L-2.56 5.47L-2.78 5.14L-2.99 4.81L-3.15 4.48L-3.23 4.12L-3.27 3.74L-3.26 3.35L-3.19 2.97L-3.05 2.6L-2.86 2.27L-2.6 1.93L-2.3 1.6L-1.96 1.32L-1.6 1.1L-1.24 0.97L-0.85 0.88L-0.44 0.84L-0.01 0.83L0.4 0.84L0.8 0.87L1.21 0.92L1.63 0.99L2.03 1.1L2.39 1.23L2.7 1.4L3.01 1.66L3.27 1.97L3.47 2.32L3.59 2.7L3.62 3.07L3.55 3.44L3.41 3.83L3.25 4.23L3.11 4.63L3.03 5L3.02 5.44L3.06 5.87L3.13 6.29L3.21 6.67L3.3 7.06L3.43 7.43L3.57 7.76L3.66 8.1L3.69 8.47L3.68 8.84L3.66 9.21L3.65 9.4" fill="none" stroke="#c46a9e" stroke-width="0.13" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray=".02 .28"/>
 <path d="M0.95 8.58L1.05 8.22L1.17 7.83L1.29 7.42L1.31 7.07L1.33 6.68L1.34 6.29L1.34 5.9L2.56 5.9L2.56 6.32L2.55 6.73L2.53 7.12L2.52 7.47L2.62 7.86L2.72 8.25L2.81 8.62Z" fill="#3f86bd" opacity=".28"/>
 <path d="M0.95 8.58L1.05 8.22L1.17 7.83L1.29 7.42L1.31 7.07L1.33 6.68L1.34 6.29L1.34 5.9" fill="none" stroke="#7a5638" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M2.81 8.62L2.72 8.25L2.62 7.86L2.52 7.47L2.53 7.12L2.55 6.73L2.56 6.32L2.56 5.9" fill="none" stroke="#7a5638" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"/>
@@ -68,7 +68,7 @@
 <text x="-4.37" y="12.88" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">gong</text>
 <circle cx="-4.37" cy="12.15" r="0.23" fill="#2b2118"/><text x="-4.37" y="12.26" font-size=".34" text-anchor="middle" fill="#fff">2</text>
 <text x="3.58" y="12.88" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">porter</text>
-<text x="2.03" y="0.92" font-size="0.3" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">train</text>
+<text x="2.39" y="1.06" font-size="0.3" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">train</text>
 <text x="1.88" y="9.23" font-size="0.3" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">quay</text>
 <circle cx="1.88" cy="8.1" r="0.23" fill="#2b2118"/><text x="1.88" y="8.22" font-size=".34" text-anchor="middle" fill="#fff">3</text>
 <text x="2.6" y="-1.4" font-size="0.3" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">steamer</text>

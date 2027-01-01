@@ -11,8 +11,17 @@ import type { Place } from '../tables/types';
 const WINE = hex('6b1e2c');
 const SEA = hex('1d6673');
 /** For the two views too. */
-export const [IVORY, RED, INK, BRASS, GLOW, SNOW] = ['f3e6c8', 'b3261e', '23161a', 'dba94e', 'ffd27a', 'f4f8fc'].map(hex);
-export const INKS = ['b3261e', '27548a', '2f7a45'].map(hex);
+export const [
+  IVORY, RED, INK, BRASS, GLOW, SNOW, LEATHER, STRAP, IRON, NAVY, PLANK, FLIP, CREAM, GOLD,
+  SLATE, BLUEGREY, TAN, OCHRE, SAND_C, DARK, WOOD_D, FLOOR_C, HIDE_C, HOT_C, HOLE_C,
+  DEEP, AMBER, RUST, CRIMSON, BARK, LEAF, ROSE, OAK, SEA_M, PALE,
+] = [
+  'f3e6c8', 'b3261e', '23161a', 'dba94e', 'ffd27a', 'f4f8fc', '7a4a2c', '5b2c1a', '2f4a45', '1f3b5c', '7c6e68', '2f6a5c', 'f6ecd9', 'e0b86a',
+  '4a4f5c', '77879a', 'c08a5a', 'a5672f', 'd9bd86', '23282c', '5f4634', '7a2430', '8d8378', 'ff5a3a', '180d10',
+  '1f7f8c', 'd8a23a', 'c8452f', 'a8322a', '3a1c14', '4f8a34', 'cf6f52', '8a6a45', '5f7f86', 'ffe6a8',
+].map(hex);
+export const INKS = [RED, hex('27548a'), hex('2f7a45')];
+export const LANDSCAPES = [hex('6d9a55'), AMBER, DEEP, SNOW, hex('6d9a55')];
 
 /** Seen from above the pole: a journey to the east goes round it, as the hand of a clock that would win a day. */
 export const MAP: Place = [-0.4, 10.05];
@@ -63,7 +72,7 @@ export const printAt = (n: number) => onPages(PRINTS[n][0], PRINTS[n][1]);
 export function lining(p: Painter) {
   const fine = p.cut < 2;
   // One object for each colour: another one would begin another layer.
-  const [light, dark, pale] = [blend(WINE, hex('c8452f'), 0.24), hex('3a1c14'), blend(SEA, hex('8fd0cc'), 0.36)];
+  const [light, pale] = [blend(WINE, RUST, 0.24), blend(SEA, hex('8fd0cc'), 0.36)];
   p.fill([...arcOf([0, 5], 5, 180, 0, fine ? 44 : 22), [5, 21.4], [-5, 21.4]], WINE, [0, 8]);
   // A cloth woven with small diamonds.
   if (fine) for (let i = 0; i < 434; i++) {
@@ -85,7 +94,7 @@ export function lining(p: Painter) {
     p.line(MAP[0] + s * from, MAP[1] + c * from, MAP[0] + s * to, MAP[1] + c * to, i % 10 ? 0.035 : 0.085, i % 10 ? INK : RED);
   }
   p.circle(...MAP, WIDE + 0.02, SEA, 60);
-  ring(RIM + 0.11, 0.12, dark);
+  ring(RIM + 0.11, 0.12, BARK);
   ring(RIM + 0.03, 0.08, BRASS);
   ring(WIDE + 0.03, 0.07, BRASS);
   // Around the coasts, the water is lighter, as on old maps.
@@ -93,13 +102,13 @@ export function lining(p: Painter) {
   for (const lat of [66, 23, 0]) p.path(times(steps, (i) => onMap((i * 360) / steps, lat)), 0.02, pale, true);
   for (let lon = 0; lon < 360; lon += 30) p.line(...onMap(lon, 80), ...onMap(lon, -36), 0.02, pale);
   for (const { color, faces } of LANDS) for (const face of faces) p.fill(face, color);
-  DAYS.forEach(([a, b], i) => (fine || i % 2 === 0) && p.circle(a, b, 0.05, dark, 8));
+  DAYS.forEach(([a, b], i) => (fine || i % 2 === 0) && p.circle(a, b, 0.05, BARK, 8));
 
   // The passport, its two pages and what is written there.
   const sheet = (from: number, to: number, out: number, color: Color) => p.fill([onPages(from, -out), onPages(to, -out), onPages(to, 1 + out), onPages(from, 1 + out)], color);
-  sheet(-0.025, 1.02, 0.04, hex('23282c'));
+  sheet(-0.025, 1.02, 0.04, DARK);
   p.rise(3);
-  sheet(0, 0.5, 0, hex('ffe6a8'));
+  sheet(0, 0.5, 0, PALE);
   sheet(0.5, 1, 0, IVORY);
   p.line(...onPages(0.5, 0), ...onPages(0.5, 1), 0.05, BRASS);
   for (let i = 0; i < 5; i++) p.line(...onPages(0.07, 0.3 + i * 0.13), ...onPages(i === 4 ? 0.27 : 0.43, 0.3 + i * 0.13), 0.03, BRASS);
@@ -135,13 +144,12 @@ export function print(p: Painter, n: number) {
 const DIGITS = ['14@HMJC61', '42N', '8127?LO', '417>=CKMH', 'N2DG', '30<>CKMH', '29DMNKC>@', '03M', '=8416;=@HMKC=', 'LF;214<A?'] as const;
 /** The two leaves of the calendar, around a place. */
 export function date(p: Painter, day: number, [x, z]: Place = [0, 0]) {
-  const color = hex('f6ecd9');
   [Math.floor(day / 10), day % 10].forEach((n, side) => {
     const line = times(DIGITS[n].length, (i): Place => {
       const at = DIGITS[n].charCodeAt(i) - 48;
       return [x + (side ? 0.31 : -0.31) + (at % 4) * 0.12 - 0.18, z + (at >> 2) * 0.083 - 0.29];
     });
-    p.path(line, 0.085, color);
-    for (const place of line) p.circle(...place, 0.042, color, 8);
+    p.path(line, 0.085, CREAM);
+    for (const place of line) p.circle(...place, 0.042, CREAM, 8);
   });
 }

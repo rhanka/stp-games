@@ -347,7 +347,7 @@ function hill(w: Pen) {
   const { x, z } = HILL;
   const chance = dice(8);
   for (const [y, wide, high, lift, radius, seed, sides, amount, material, color] of [
-    [0, 1.27, 1.1, 0.2, 0.98, 22, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.58, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
+    [0, 1.27, 1.1, 0.2, 0.98, 22, 22, 0.1, 'stone', 'a3907a'], [0.75, 0.84, 1, 0.3, 0.92, 33, 18, 0.14, 'stone', '94866f'], [1.75, 0.45, 0.42, 0.35, 0.8, 44, 18, 0.16, 'leaf', '7f9c3c'],
   ] as const) {
     w.use(material, color, seed);
     w.at(x, y, z, () => w.scaled(wide, high, wide, () => w.lump(0, lift, 0, radius, seed, sides, amount)));
@@ -760,7 +760,7 @@ export function treasureIsland(world: World): Scenery {
       if (weight > 0) for (let i = 0; i < 3; i++) r.halo(SHIP.x + 4.3 * way + 2.1 - i * 0.5, 0.5, SHIP.z + 0.65, 1.2 + i * 0.5, FOAM);
       r.push();
       r.translate(hx, hy, hz);
-      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.48) / 0.35) : way));
+      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.58) / 0.35) : way));
       show.flap(r);
       r.pop();
 
