@@ -11,10 +11,10 @@ import { placed } from '../testing/space';
 import { tell } from '../testing/story';
 import type { View2D } from '../view2d';
 import {
-  COURT_MARKS, DOVE, HORSE, HOUND, KEY, SPINDLE, THORN_L_MID, THORN_R_MID, TOWER_MOUTH, WEST_LANE,
+  CASTLE_AT, COURT_MARKS, DOVE, HEDGE_ROSES, HORSE, HOUND, KEY, SPINDLE, THORN_L_MID, THORN_R_MID, TOWER_MOUTH, WEST_LANE,
 } from './sleeping-beauty.journey';
 import { sleepingBeautyFlat } from './sleeping-beauty.flat';
-import { BRIAR, GOLD, ROSE_LIGHT, STONE, STONE_LIGHT } from './sleeping-beauty.paint';
+import { BRIAR, GOLD, ROSE, SHUTTER, STONE, STONE_LIGHT } from './sleeping-beauty.paint';
 
 const size = { width: 360, height: 592 };
 const same = (a: Color, b: Color) => a.every((part, i) => Math.abs(part - b[i]) < 1e-6);
@@ -24,10 +24,11 @@ const moment = (more: Partial<FlatView> = {}): FlatView => ({
   on: () => true, age: () => 1e9, left: () => 0, riding: () => undefined, wide: false, hit: () => 0, ...more,
 });
 
-it('keeps the shutters and briar roses synchronized in both 3D and 2D across a whole story', () => {
+it('keeps the shutters, briar roses and gates synchronized in both 3D and 2D across a whole story', () => {
   let flat!: View2D;
   const [r2, r3] = [createRecordingRenderer({ ...size, reducedMotion: false }), new RecordingRenderer3D({ ...size, reducedMotion: false })];
-  let [checked, updates] = [0, 0];
+  let [checked, updates, sawBlooming, sawAwake] = [0, 0, false, false];
+  const hedgeZ2 = ORIGIN.y + UNIT * (CASTLE_AT[1] + 1.05 + 0.48 * 1.05);
   tell(table, (round) => {
     flat = flatView(round);
     const solid = solidView(round);
@@ -40,14 +41,39 @@ it('keeps the shutters and briar roses synchronized in both 3D and 2D across a w
     expect(shown3.rose).toHaveLength(7);
     expect(shown3.shutter).toHaveLength(6);
     expect(shown3.doveHead).toHaveLength(2);
-    const roseDiscs = r2.calls.filter(({ method, args }) => method === 'circle' && same(args[3] as Color, ROSE_LIGHT));
-    expect(roseDiscs.length).toBeGreaterThan(0);
+
+    // 1. Compare all 7 briar hedge rose bloom fractions directly between 3D scale and 2D radius!
+    const blooms3 = shown3.rose.map((m) => (Math.hypot(m[0], m[4], m[8]) - 0.34) / (1.48 - 0.34));
+    const roseDiscs2 = r2.calls
+      .filter(({ method, args }) => method === 'circle' && same(args[3] as Color, ROSE) && Math.abs((args[1] as number) - hedgeZ2) < 2)
+      .sort((a, b) => (a.args[0] as number) - (b.args[0] as number));
+    expect(roseDiscs2).toHaveLength(7);
+    const blooms2 = roseDiscs2.map(({ args }) => ((args[2] as number) / (UNIT * 1.05) - 0.12) / 0.24);
+    for (let i = 0; i < HEDGE_ROSES.length; i++) {
+      expect(blooms2[i], `rose ${i}`).toBeCloseTo(blooms3[i], 2);
+      if (blooms3[i] > 0.2 && blooms3[i] < 0.95) sawBlooming = true;
+    }
+
+    // 2. Compare shutter wake progress directly between 3D swing angle and 2D slide distance!
+    const swing3 = Math.acos(Math.min(1, Math.max(-1, shown3.shutter[0][0])));
+    const wake3 = swing3 / 1.31;
+    const shutterPolys2 = r2.calls.filter(({ method, args }) => method === 'poly' && same(args[1] as Color, SHUTTER));
+    expect(shutterPolys2).toHaveLength(6);
+    const leftShutterPts = shutterPolys2[0].args[0] as readonly number[];
+    const leftShutterCenterX = (leftShutterPts[0] + leftShutterPts[2] + leftShutterPts[4] + leftShutterPts[6]) / 4;
+    const closedCenterX = ORIGIN.x + UNIT * (-2.3 * 1.05 - 0.18 * 1.05);
+    const wake2 = (closedCenterX - leftShutterCenterX) / (UNIT * 0.3 * 1.05);
+    expect(wake2).toBeCloseTo(wake3, 2);
+    if (wake3 > 0.9) sawAwake = true;
+
     checked++;
   });
   expect(checked).toBeGreaterThan(15);
+  expect(sawBlooming).toBe(true);
+  expect(sawAwake).toBe(true);
 });
 
-it('draws both one-way rose gates with uphill notches, tower stairs and wire in over, and court sockets when found', () => {
+it('draws both full-segment rose gates with large gold uphill arrows, tower stairs and wire in over, and court sockets when found', () => {
   const look = sleepingBeautyFlat(FLAT_TOOLS);
   const recorded = (draw: (b: Brush, v: FlatView) => void, view: FlatView) => {
     const calls: { kind: string; color: Color; x?: number; z?: number; width?: number }[] = [];
@@ -62,8 +88,8 @@ it('draws both one-way rose gates with uphill notches, tower stairs and wire in 
     return calls;
   };
   const gateCalls = recorded(look.things!, moment({ step: 1, on: (id) => id === 'thornL' || id === 'thornR' }));
-  expect(gateCalls.filter(({ kind, color }) => kind === 'poly' && same(color, BRIAR))).toHaveLength(4);
-  expect(gateCalls.filter(({ kind, color }) => kind === 'poly' && same(color, GOLD))).toHaveLength(4);
+  expect(gateCalls.filter(({ kind, color }) => kind === 'poly' && same(color, BRIAR))).toHaveLength(2);
+  expect(gateCalls.filter(({ kind, color }) => kind === 'poly' && same(color, GOLD))).toHaveLength(2);
 
   const overCalls = recorded(look.over!, moment({ step: 3 }));
   expect(overCalls.some(({ kind, color }) => kind === 'line' && same(color, STONE))).toBe(true);

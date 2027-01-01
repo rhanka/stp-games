@@ -12,8 +12,8 @@ export const [
   FLOOR, FLOOR_DARK, SLATE, STONE, STONE_LIGHT, FLAGSTONE, BRIAR, LEAF, ROSE, ROSE_LIGHT, GOLD, CREAM,
   IRON, IRON_LIGHT, WOOD, SHUTTER, NIGHT, ROOF_SLATE, DOVE_WHITE, HORSE_COAT, HOUND_COAT, APRON_CREAM, COPPER, MOON, RUNNER,
 ] = [
-  '273e49', '1b2d36', '35515e', '8c8279', 'c9bcab', '5e6f77', '26463c', '386552', '99455b', 'db7a91', 'f3c689', 'f6ead8',
-  '374049', '7f8e9a', '5c3d2d', '7a4042', '152028', '30465a', 'f2efe8', '8a5236', 'c48f58', 'ede2cf', 'b8683a', 'e8e6dc', '5a3444',
+  '273e49', '1b2d36', '3d5b68', '8c8279', 'c9bcab', '6c7e84', '26463c', '386552', '99455b', 'db7a91', 'f3c689', 'f6ead8',
+  '374049', '7f8e9a', '5c3d2d', '7a4042', '152028', '24384c', 'f4f2ec', '8a4e30', 'a86b3e', 'f2e8d6', 'c46d3a', 'eceae0', '4f3a46',
 ].map(hex);
 
 /** One pointed briar leaf diamond for floor vine scrollwork. */
@@ -21,6 +21,15 @@ export function leafShape(p: Painter, x: number, z: number, long: number, wide: 
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
   const at = (u: number, v: number): Place => [x + u * c - v * s, z + u * s + v * c];
   p.fill([at(-long * 0.5, 0), at(0, -wide * 0.5), at(long * 0.5, 0), at(0, wide * 0.5)], color);
+}
+
+/** Dashed thin stone inlay line so courtyard sightlines read quietly rather than shouting louder than targets. */
+function inlayDash(p: Painter, ax: number, az: number, bx: number, bz: number, steps: number, width: number, color: Color) {
+  for (let i = 0; i < steps; i++) {
+    const u0 = i / steps;
+    const u1 = (i + 0.56) / steps;
+    p.line(ax + (bx - ax) * u0, az + (bz - az) * u0, ax + (bx - ax) * u1, az + (bz - az) * u1, width, color);
+  }
 }
 
 /**
@@ -34,8 +43,8 @@ export function castleFloor(p: Painter) {
   // 1. Deep slate-blue castle courtyard base (#273E49).
   p.fill([...arcOf([0, 5], 5, 180, 0, fine ? 40 : 20), [5, 21.4], [-5, 21.4]], FLOOR, [0, 8]);
 
-  // 2. Deeper twilight courtyard bays beneath the upper rose urns and the center crest.
-  for (const [x, z, r] of [[-1.55, 2.6, 1.55], [2.1, 2.6, 1.55], [-0.4, 15.6, 1.25]] as const) {
+  // 2. Deeper twilight courtyard bays beneath the upper rose urns only (keep lower ball-crossing floor bright & clear).
+  for (const [x, z, r] of [[-1.55, 2.6, 1.5], [2.1, 2.6, 1.5]] as const) {
     p.circle(x, z, r, FLOOR_DARK, 14);
   }
 
@@ -44,12 +53,16 @@ export function castleFloor(p: Painter) {
   for (let i = 0; i < bow; i++) p.fill([under(i / bow, 4.96), under((i + 1) / bow, 4.96), under((i + 1) / bow, 4.22), under(i / bow, 4.22)], SLATE);
   p.fill([[4.26, 5], [4.98, 5], [4.98, 21.4], [4.26, 21.4]], SLATE);
 
-  // 4. Warm sandstone courtyard paving flagstones filling the lower and middle playfield so it reads warm & architectural.
+  // 4. Crisp warm sandstone & pale-slate courtyard flagstones across the middle and lower court (lighter where the ball crosses!).
   const slabs: readonly [x: number, z: number, w: number, h: number, color: Color][] = [
-    [-2.8, 12.6, 1.3, 0.9, SLATE], [-1.3, 12.6, 1.3, 0.9, FLAGSTONE], [0.2, 12.6, 1.3, 0.9, SLATE], [1.7, 12.6, 1.3, 0.9, FLAGSTONE],
-    [-2.1, 13.7, 1.3, 0.9, FLAGSTONE], [-0.6, 13.7, 1.3, 0.9, SLATE], [0.9, 13.7, 1.3, 0.9, FLAGSTONE], [2.4, 13.7, 1.1, 0.9, SLATE],
-    [-2.4, 14.8, 1.2, 0.85, SLATE], [1.5, 14.8, 1.2, 0.85, SLATE],
-    [-2.0, 16.9, 1.3, 0.85, FLAGSTONE], [-0.4, 17.0, 1.4, 0.85, SLATE], [1.2, 16.9, 1.3, 0.85, FLAGSTONE],
+    // Middle ball-crossing courtyard paving (lighter flagstones so the steel ball pops clearly at every crossing).
+    [-2.4, 10.6, 1.25, 0.86, FLAGSTONE], [-0.95, 10.6, 1.3, 0.86, STONE], [0.55, 10.6, 1.3, 0.86, FLAGSTONE],
+    [-3.1, 11.6, 1.25, 0.88, SLATE], [-1.65, 11.6, 1.3, 0.88, FLAGSTONE], [-0.15, 11.6, 1.35, 0.88, STONE], [1.35, 11.6, 1.3, 0.88, FLAGSTONE],
+    // Lower courtyard flagstones with clear mortar separation.
+    [-2.8, 12.65, 1.3, 0.9, FLAGSTONE], [-1.3, 12.65, 1.3, 0.9, STONE], [0.2, 12.65, 1.3, 0.9, FLAGSTONE], [1.7, 12.65, 1.3, 0.9, SLATE],
+    [-2.1, 13.75, 1.3, 0.9, STONE], [-0.6, 13.75, 1.35, 0.9, FLAGSTONE], [0.9, 13.75, 1.3, 0.9, STONE], [2.4, 13.75, 1.1, 0.9, FLAGSTONE],
+    [-2.4, 14.85, 1.2, 0.85, FLAGSTONE], [-0.4, 14.85, 1.4, 0.72, FLAGSTONE], [1.5, 14.85, 1.2, 0.85, FLAGSTONE],
+    [-2.0, 16.9, 1.3, 0.85, FLAGSTONE], [-0.4, 17.0, 1.4, 0.85, STONE], [1.2, 16.9, 1.3, 0.85, FLAGSTONE],
     [-1.1, 18.0, 1.2, 0.78, SLATE], [0.3, 18.0, 1.2, 0.78, FLAGSTONE],
     // Courtyard lane carpet strips under west, tower climb, and east.
     [-4.5, 6.9, 0.88, 4.4, SLATE], [1.62, 7.4, 1.56, 4.0, SLATE], [3.7, 7.0, 0.88, 4.6, SLATE],
@@ -57,23 +70,25 @@ export function castleFloor(p: Painter) {
   for (const [cx, cz, w, h, color] of slabs) {
     p.fill([[cx - w / 2, cz - h / 2], [cx + w / 2, cz - h / 2], [cx + w / 2, cz + h / 2], [cx - w / 2, cz + h / 2]], color);
   }
-  // Subtle warm mortar & flagstone joint lines across the lower court.
+  // Crisp recessed mortar joint lines framing the flagstones.
   if (fine) {
-    for (const z of [12.1, 13.15, 14.25, 16.4, 17.45]) p.line(-3.4, z, 2.8, z, 0.05, FLOOR_DARK);
-    for (const [x1, z1, x2, z2] of [[-2.05, 12.1, -2.05, 14.25], [-0.55, 12.1, -0.55, 14.25], [0.95, 12.1, 0.95, 14.25], [-1.2, 16.4, -1.2, 18.4], [0.4, 16.4, 0.4, 18.4]] as const) {
-      p.line(x1, z1, x2, z2, 0.05, FLOOR_DARK);
+    for (const z of [10.15, 11.1, 12.12, 13.2, 14.3, 16.4, 17.45]) p.line(-3.4, z, 2.8, z, 0.065, FLOOR_DARK);
+    for (const [x1, z1, x2, z2] of [
+      [-1.7, 10.15, -1.7, 12.12], [-0.2, 10.15, -0.2, 12.12], [1.25, 10.15, 1.25, 12.12],
+      [-2.05, 12.12, -2.05, 14.3], [-0.55, 12.12, -0.55, 14.3], [0.95, 12.12, 0.95, 14.3],
+      [-1.2, 16.4, -1.2, 18.4], [0.4, 16.4, 0.4, 18.4],
+    ] as const) {
+      p.line(x1, z1, x2, z2, 0.065, FLOOR_DARK);
     }
   }
 
-  // 5. Subtle wine-burgundy courtyard inlaid runners leading from the crest toward the hedge, spindle & tower mouth.
-  p.line(-0.4, 14.5, -1.43, 9.9, 0.34, RUNNER);
-  p.line(-1.43, 9.9, -2.2, 8.2, 0.28, RUNNER);
-  p.line(-1.43, 9.9, -0.55, 7.2, 0.28, RUNNER);
-  p.line(-0.4, 14.5, 1.62, 9.4, 0.26, RUNNER);
-  p.line(-3.6, 12.3, -1.6, 11.4, 0.26, RUNNER);
+  // 5. Delicate thin dashed courtyard stone inlay lines (quiet architectural pattern, never a loud red V).
+  inlayDash(p, -0.55, 14.2, -1.43, 10.5, 4, 0.085, RUNNER);
+  inlayDash(p, -0.25, 14.2, 1.5, 9.9, 5, 0.085, RUNNER);
+  inlayDash(p, -3.5, 12.3, -1.8, 11.5, 3, 0.08, RUNNER);
   if (fine) {
-    p.line(-0.4, 14.5, -1.43, 9.9, 0.08, ROSE);
-    p.line(-0.4, 14.5, 1.62, 9.4, 0.07, ROSE);
+    inlayDash(p, -1.5, 9.3, -2.2, 8.2, 2, 0.075, RUNNER);
+    inlayDash(p, -1.25, 9.3, -0.55, 7.4, 3, 0.075, RUNNER);
   }
 
   // 6. Faint carved stone threshold rings at the spindle and the three sleeping-court spots (never painted as open dark holes).

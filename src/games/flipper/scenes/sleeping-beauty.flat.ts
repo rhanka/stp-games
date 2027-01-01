@@ -1,7 +1,7 @@
 /**
  * Sleeping Beauty seen from above (2D flat view): slate-blue castle courtyard with warm sandstone flagstones, pointed tower & opening shutters,
- * briar hedge blooming rose by rose, two one-way rose gates with clear uphill notches & folding animation, sleeping court spots (hoof, collar,
- * feather), rose-urn bumpers, stone tower stair climb & golden return wire. Zero per-frame allocations.
+ * briar hedge blooming smoothly rose by rose, two full-segment one-way rose gates with large gold uphill arrows & 0.1 s fold, sleeping court
+ * spots (hoof, collar, feather), rose-urn bumpers, stone tower stair climb & golden return wire. Makes no new renderer objects in a frame.
  */
 import type { Color } from '../../../gl/types';
 import type { FlatTable, FlatTools } from '../flat';
@@ -32,47 +32,33 @@ const HILLS = Array.from({ length: 25 }, (_, i) => {
   const top = -3.9 + Math.cos(i * 3.05) * 1.0 + Math.sin(i * 2.2) * 0.65;
   return [x, top, x + 1.6, 1.4, x - 1.6, 1.4];
 });
-const CASTLE_WINGS = [-3.2, -1.25, 3.2, -1.25, 3.2, 0.14, -3.2, 0.14];
-const TOWER_BODY = [-0.92, -2.15, 0.92, -2.15, 0.92, 0.14, -0.92, 0.14];
-const TOWER_SPIRE = [-1.14, -2.15, 0, -3.45, 1.14, -2.15];
-const TOWER_SLIT = [-0.1, -1.85, 0.1, -1.85, 0.1, -1.18, -0.1, -1.18];
-const TURRET_BODY = [-0.46, -1.65, 0.46, -1.65, 0.46, 0.14, -0.46, 0.14];
-const TURRET_SPIRE = [-0.62, -1.65, 0, -2.6, 0.62, -1.65];
-const SHUTTER_BOX = [-0.26, -0.28, 0.26, -0.28, 0.26, 0.28, -0.26, 0.28];
-const SHUTTER_HALF = [-0.13, -0.28, 0.13, -0.28, 0.13, 0.28, -0.13, 0.28];
-const WINDOW_XS = [-2.05, 0, 2.05] as const;
+const CASTLE_WINGS = [-3.6, -1.45, 3.6, -1.45, 3.6, 0.2, -3.6, 0.2];
+const TOWER_BODY = [-1.08, -2.45, 1.08, -2.45, 1.08, 0.2, -1.08, 0.2];
+const TOWER_SPIRE = [-1.36, -2.45, 0, -3.95, 1.36, -2.45];
+const TOWER_SLIT = [-0.13, -2.3, 0.13, -2.3, 0.13, -1.68, -0.13, -1.68];
+const TURRET_BODY = [-0.54, -1.9, 0.54, -1.9, 0.54, 0.2, -0.54, 0.2];
+const TURRET_SPIRE = [-0.74, -1.9, 0, -3.0, 0.74, -1.9];
+const DOORWAY = [-0.46, -0.78, 0.46, -0.78, 0.46, 0.2, -0.46, 0.2];
+const SHUTTER_BOX = [-0.36, -0.36, 0.36, -0.36, 0.36, 0.36, -0.36, 0.36];
+const SHUTTER_HALF = [-0.18, -0.36, 0.18, -0.36, 0.18, 0.36, -0.18, 0.36];
+const WINDOW_XS = [-2.3, 0, 2.3] as const;
+const WIDE_HORIZON = [-40, 12.15, 40, 12.15, 40, 40, -40, 40];
+const WIDE_MOUND = [5.2, 12.15, 6.8, 11.2, 14.8, 11.2, 16.8, 12.15];
 const TREE = [0, -1.65, 0.98, 0.52, 0, 0.72, -0.98, 0.52];
 const LANE_POSTS: readonly Place[] = [[-5.0, 6.4], [-4.0, 6.4], [3.2, 6.2], [4.2, 6.2]];
 const TREE_XS = [-6.0, -4.8, 4.8, 6.0] as const;
 const WIDE_TREES: readonly [number, number, number][] = [
-  [-8.6, 2.6, 1.3], [-10.1, 6.8, 1.45], [-8.8, 11.4, 1.25], [-9.8, 16.5, 1.35],
-  [8.6, 2.8, 1.3], [10.1, 7.2, 1.45], [8.8, 12.0, 1.25], [9.8, 16.8, 1.35],
+  [-8.4, 11.0, 1.35], [-10.8, 10.6, 1.55], [-13.4, 11.2, 1.4],
+  [7.0, 10.4, 1.25], [14.8, 10.4, 1.3], [11.2, 7.4, 1.45], [17.0, 10.8, 1.35],
 ];
 
-// Gate polygons (two halves with open centre gap + uphill allowed-direction notch on near edge).
-const gateHalf = (len: number, side: -1 | 1) => {
-  const half = len / 2;
-  const x0 = side < 0 ? -half : 0.16;
-  const x1 = side < 0 ? -0.16 : half;
-  return [x0, -0.09, x1, -0.09, x1, 0.09, x0, 0.09];
-};
-const gateNotch = (len: number, side: -1 | 1) => {
-  const half = len / 2;
-  const x0 = side < 0 ? -half + 0.06 : 0.2;
-  const x1 = side < 0 ? -0.2 : half - 0.06;
-  return [x0, 0.03, x1, 0.03, x1, 0.14, x0, 0.14];
-};
+// Full-segment gate bar + ONE large glowing gold uphill arrow centred on each gate.
+const gateBar = (len: number) => [-len / 2, -0.11, len / 2, -0.11, len / 2, 0.11, -len / 2, 0.11];
+const GATE_ARROW_BACK = [0, -0.42, 0.42, 0.04, 0.18, 0.04, 0.18, 0.32, -0.18, 0.32, -0.18, 0.04, -0.42, 0.04];
+const GATE_ARROW = [0, -0.34, 0.32, 0.0, 0.12, 0.0, 0.12, 0.24, -0.12, 0.24, -0.12, 0.0, -0.32, 0.0];
 const GATES = [
-  {
-    id: 'thornL', side: 'L' as const, mid: THORN_L_MID, angle: THORN_L_ANGLE, len: THORN_L_LEN,
-    barL: gateHalf(THORN_L_LEN, -1), barR: gateHalf(THORN_L_LEN, 1),
-    notchL: gateNotch(THORN_L_LEN, -1), notchR: gateNotch(THORN_L_LEN, 1),
-  },
-  {
-    id: 'thornR', side: 'R' as const, mid: THORN_R_MID, angle: THORN_R_ANGLE, len: THORN_R_LEN,
-    barL: gateHalf(THORN_R_LEN, -1), barR: gateHalf(THORN_R_LEN, 1),
-    notchL: gateNotch(THORN_R_LEN, -1), notchR: gateNotch(THORN_R_LEN, 1),
-  },
+  { id: 'thornL', side: 'L' as const, mid: THORN_L_MID, angle: THORN_L_ANGLE, len: THORN_L_LEN, bar: gateBar(THORN_L_LEN) },
+  { id: 'thornR', side: 'R' as const, mid: THORN_R_MID, angle: THORN_R_ANGLE, len: THORN_R_LEN, bar: gateBar(THORN_R_LEN) },
 ] as const;
 
 const sample2d = (path: readonly Point[]): Place[] => curve(path, 0.34).map(([x, , z]): Place => [x, z]);
@@ -93,45 +79,51 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
     wake: number, liftDove: number, view: Parameters<NonNullable<FlatTable['behind']>>[1],
   ) => {
     move(b, cx, cz, scale).poly(CASTLE_WINGS, STONE_LIGHT);
-    move(b, cx - 3.3 * scale, cz, scale).poly(TURRET_BODY, STONE);
-    move(b, cx + 3.3 * scale, cz, scale).poly(TURRET_BODY, STONE);
-    move(b, cx - 3.3 * scale, cz, scale).poly(TURRET_SPIRE, ROOF_SLATE);
-    move(b, cx + 3.3 * scale, cz, scale).poly(TURRET_SPIRE, ROOF_SLATE);
+    move(b, cx - 3.7 * scale, cz, scale).poly(TURRET_BODY, STONE);
+    move(b, cx + 3.7 * scale, cz, scale).poly(TURRET_BODY, STONE);
+    move(b, cx - 3.7 * scale, cz, scale).poly(TURRET_SPIRE, ROOF_SLATE);
+    move(b, cx + 3.7 * scale, cz, scale).poly(TURRET_SPIRE, ROOF_SLATE);
     move(b, cx, cz, scale).poly(TOWER_BODY, CREAM);
     move(b, cx, cz, scale).poly(TOWER_SPIRE, ROOF_SLATE);
-    move(b, cx, cz, scale).poly(TOWER_SLIT, wake > 0.2 ? GOLD : NIGHT);
+    move(b, cx, cz, scale).poly(DOORWAY, NIGHT);
+    move(b, cx, cz, scale).poly(TOWER_SLIT, b.mix(NIGHT, GOLD, wake));
 
-    // Three arched windows with hinged shutters opening outward on `told`.
+    // Three arched windows with hinged shutters sliding open smoothly and window colour mixing with wake.
+    const paneCol = b.mix(FLOOR_DARK, GOLD, wake);
     for (let i = 0; i < WINDOW_XS.length; i++) {
       const wx = cx + WINDOW_XS[i] * scale;
-      const wz = cz - 0.62 * scale;
-      move(b, wx, wz, scale).poly(SHUTTER_BOX, wake > 0.05 ? GOLD : FLOOR_DARK);
-      const slide = 0.22 * wake * scale;
-      move(b, wx - 0.13 * scale - slide, wz, scale).poly(SHUTTER_HALF, SHUTTER);
-      move(b, wx + 0.13 * scale + slide, wz, scale).poly(SHUTTER_HALF, SHUTTER);
+      const wz = cz - (i === 1 ? 1.22 : 0.78) * scale;
+      move(b, wx, wz, scale).poly(SHUTTER_BOX, paneCol);
+      const slide = 0.3 * wake * scale;
+      move(b, wx - 0.18 * scale - slide, wz, scale).poly(SHUTTER_HALF, SHUTTER);
+      move(b, wx + 0.18 * scale + slide, wz, scale).poly(SHUTTER_HALF, SHUTTER);
     }
 
-    // Two white doves perched on the tower cornice; heads lift 0.25 on `told`.
+    // Two large snow-white doves perched against the dark slate spire; heads lift with wake.
     for (const s of [-1, 1] as const) {
-      const dx = cx + s * 0.64 * scale;
-      const dz = cz - 2.18 * scale;
-      b.disc(dx, dz, 0.16 * scale, DOVE_WHITE);
-      b.disc(dx + s * 0.08 * scale, dz - (0.08 + liftDove * 0.8) * scale, 0.11 * scale, DOVE_WHITE);
+      const dx = cx + s * 0.76 * scale;
+      const dz = cz - 2.58 * scale;
+      b.disc(dx, dz, 0.24 * scale, DOVE_WHITE);
+      b.disc(dx + s * 0.12 * scale, dz - (0.12 + liftDove * 0.9) * scale, 0.16 * scale, DOVE_WHITE);
+      b.disc(dx + s * 0.28 * scale, dz - (0.12 + liftDove * 0.9) * scale, 0.065 * scale, GOLD);
     }
 
-    // Sleeping court miniature emblems along the courtyard terrace (horse, cook, hound).
-    b.disc(cx - 2.3 * scale, cz + 0.08 * scale, 0.22 * scale, HORSE_COAT);
-    b.disc(cx - 1.1 * scale, cz + 0.08 * scale, 0.18 * scale, APRON_CREAM);
-    b.disc(cx - 0.82 * scale, cz + 0.12 * scale, 0.13 * scale, COPPER);
-    b.disc(cx + 2.0 * scale, cz + 0.08 * scale, 0.2 * scale, HOUND_COAT);
+    // Sleeping court silhouettes along the side terraces & doorway (horse left, cook center, hound right) waking visibly on `told`.
+    b.disc(cx - 2.85 * scale, cz + 0.12 * scale, 0.32 * scale, HORSE_COAT);
+    b.disc(cx - 2.5 * scale, cz - (0.04 + 0.26 * wake) * scale, 0.18 * scale, HORSE_COAT);
+    b.disc(cx - 0.05 * scale, cz - 0.1 * scale, 0.24 * scale, DOVE_WHITE);
+    b.disc(cx - 0.05 * scale, cz - (0.38 + 0.1 * wake) * scale, 0.18 * scale, APRON_CREAM);
+    b.disc(cx + 0.34 * scale, cz + 0.04 * scale, 0.16 * scale, COPPER);
+    b.disc(cx + 2.75 * scale, cz + 0.12 * scale, 0.28 * scale, HOUND_COAT);
+    b.disc(cx + 2.48 * scale, cz - (0.04 + 0.22 * wake) * scale, 0.17 * scale, HOUND_COAT);
 
     // Briar hedge & seven opening roses across the castle base.
-    b.line(cx - 3.6 * scale, cz + 0.42 * scale, cx + 3.6 * scale, cz + 0.42 * scale, 0.36 * scale, BRIAR);
+    b.line(cx - 4.0 * scale, cz + 0.48 * scale, cx + 4.0 * scale, cz + 0.48 * scale, 0.42 * scale, BRIAR);
     for (let i = 0; i < HEDGE_ROSES.length; i++) {
       const bloom = hedgeBloom(view, i);
-      const rx = cx + HEDGE_ROSES[i][0] * 0.92 * scale;
-      const rz = cz + 0.42 * scale;
-      const r = (0.1 + 0.22 * bloom) * scale;
+      const rx = cx + HEDGE_ROSES[i][0] * 0.96 * scale;
+      const rz = cz + 0.48 * scale;
+      const r = (0.12 + 0.24 * bloom) * scale;
       b.disc(rx, rz, r * 1.15, LEAF);
       b.disc(rx, rz, r, ROSE);
       if (bloom > 0.35) b.disc(rx, rz, r * 0.52, ROSE_LIGHT);
@@ -164,18 +156,23 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
       b.poly(GROUND, GROUND_COLOR);
       for (let i = 0; i < TREE_XS.length; i++) move(b, TREE_XS[i], -2.5 - (i % 2) * 0.6, 1.05).poly(TREE, i % 2 ? FLOOR_DARK : BRIAR);
       if (view.wide) {
+        b.poly(WIDE_HORIZON, FLOOR_DARK);
+        b.poly(WIDE_MOUND, BRIAR);
         for (let i = 0; i < WIDE_TREES.length; i++) {
           const [x, z, radius] = WIDE_TREES[i];
           move(b, x, z, radius).poly(TREE, i % 2 ? FLOOR_DARK : BRIAR);
         }
-        b.disc(10.5, 2.8, 0.52, MOON);
+        b.disc(12.2, 3.6, 0.54, MOON);
       }
 
       const wake = wakeReveal(view);
       const liftDove = doveHeadLift(view);
-      // One castle only (above the arch in portrait, beside the table on the right in wide mode — no duplicates!).
-      if (view.wide) drawCastle(b, 9.4, 8.8, 0.92, wake, liftDove, view);
-      else drawCastle(b, CASTLE_AT[0], CASTLE_AT[1] + 0.95, 1, wake, liftDove, view);
+      // One castle only: grounded firmly on the full woodland horizon & grassy hill in wide mode (never floating), above the arch in portrait!
+      if (view.wide) {
+        drawCastle(b, 10.8, 11.4, 1.08, wake, liftDove, view);
+      } else {
+        drawCastle(b, CASTLE_AT[0], CASTLE_AT[1] + 1.05, 1.05, wake, liftDove, view);
+      }
     },
     ground: traced(castleFloor),
     things(b, view) {
@@ -197,7 +194,7 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
         }
       }
 
-      // Two one-way rose hedge gates: petals tip on crossing, lay flat in 0.1 s (clearing ahead of any nearby ball).
+      // Two full-segment one-way rose hedge gates with ONE large gold uphill arrow; petals tip on crossing, lay flat in 0.1 s.
       for (let i = 0; i < GATES.length; i++) {
         const g = GATES[i];
         const fold = gateFold(view, g.side);
@@ -207,14 +204,14 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
         const shift = -0.26 * tip - 0.35 * fold;
         const gate = move(b, g.mid[0], g.mid[1] + shift, 1, Math.max(0.15, alpha), -g.angle);
         const briarCol = fold ? b.withAlpha(BRIAR, alpha) : BRIAR;
+        const nightCol = fold ? b.withAlpha(NIGHT, alpha) : NIGHT;
         const goldCol = fold ? b.withAlpha(GOLD, alpha) : GOLD;
         const roseCol = fold ? b.withAlpha(ROSE_LIGHT, alpha) : ROSE_LIGHT;
-        gate.poly(g.barL, briarCol);
-        gate.poly(g.barR, briarCol);
-        gate.poly(g.notchL, goldCol);
-        gate.poly(g.notchR, goldCol);
-        b.disc(g.mid[0] - Math.cos(g.angle) * (g.len * 0.34), g.mid[1] + Math.sin(g.angle) * (g.len * 0.34) + shift, 0.14 * alpha, roseCol);
-        b.disc(g.mid[0] + Math.cos(g.angle) * (g.len * 0.34), g.mid[1] - Math.sin(g.angle) * (g.len * 0.34) + shift, 0.14 * alpha, roseCol);
+        gate.poly(g.bar, briarCol);
+        gate.poly(GATE_ARROW_BACK, nightCol);
+        gate.poly(GATE_ARROW, goldCol);
+        b.disc(g.mid[0] - Math.cos(g.angle) * (g.len * 0.38), g.mid[1] + Math.sin(g.angle) * (g.len * 0.38) + shift, 0.14 * alpha, roseCol);
+        b.disc(g.mid[0] + Math.cos(g.angle) * (g.len * 0.38), g.mid[1] - Math.sin(g.angle) * (g.len * 0.38) + shift, 0.14 * alpha, roseCol);
       }
 
       // Three sleeping-court spots (`horse`, `hound`, `dove`) active in step 2 (`court`).

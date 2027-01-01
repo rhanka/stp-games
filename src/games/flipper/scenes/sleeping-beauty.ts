@@ -59,9 +59,9 @@ const GROUND_SLEEP = hex('15232c');
 const FAR_HILL = hex('1a2c38');
 const DARK_CYPRESS = hex('142a28');
 const STONE_DARK = hex('6d676d');
-const SHUTTER_XY: readonly [number, number, number][] = [[-2.05, 1.32, -1.66], [0, 1.24, -1.46], [2.05, 1.32, -1.66]];
-const DOVE_PERCHES: readonly [number, number, number, number][] = [[-0.68, 2.52, -1.78, 0.28], [0.68, 2.52, -1.78, -0.28]];
-const FLY_OFFSETS: readonly [number, number, number][] = [[-0.24, 0.14, 0.08], [-0.08, 0.24, 0.12], [0.1, 0.18, 0.1], [0.22, 0.28, 0.06], [0.02, 0.06, 0.14]];
+const SHUTTER_XY: readonly [number, number, number][] = [[-3.0, 1.48, -1.68], [0, 2.26, -1.32], [3.0, 1.48, -1.68]];
+const DOVE_PERCHES: readonly [number, number, number, number][] = [[-1.08, 3.38, -1.34, 0.22], [1.08, 3.38, -1.34, -0.22]];
+const FLY_OFFSETS: readonly [number, number, number][] = [[-0.42, 0.16, 0.12], [-0.14, 0.34, 0.16], [0.16, 0.24, 0.14], [0.38, 0.38, 0.1], [0.02, 0.08, 0.18]];
 const GATE_DEFS = [
   { id: 'thornL', side: 'L' as const, mid: THORN_L_MID, angle: THORN_L_ANGLE, len: THORN_L_LEN },
   { id: 'thornR', side: 'R' as const, mid: THORN_R_MID, angle: THORN_R_ANGLE, len: THORN_R_LEN },
@@ -84,165 +84,179 @@ function parkTree(w: Pen, x: number, y: number, z: number, tall: number, wide: n
 }
 
 /**
- * The Sleeping Castle behind the arch (`CASTLE_AT`, `z <= -1.35`): warm stone central pointed tower reaching exact height `3.9` above the
- * playfield (`y = 0`) with its vertical black slit, flanking battlemented wings, twin side turrets, stable and kitchen archways, and window
- * frames for the three opening shutters.
+ * The Sleeping Castle behind the arch (`CASTLE_AT`, strictly outside the cabinet rim): grand warm-stone keep scaled large for upright phone
+ * clarity, central pointed dark-slate spire with bold vertical slit, three large arched windows with opening shutters, dark central doorway
+ * framing the cook, and twin forward side terraces holding the horse (left) and hound (right).
  */
 function castleKeep(w: Pen) {
   const [cx, cz] = CASTLE_AT;
   w.at(cx, -0.35, cz, () => {
-    // Broad stone terrace & castle foundation slab.
+    // Broad stone castle foundation & courtyard apron.
     w.use('stone', STONE_DARK, 1);
-    w.box(0, 0.18, 0.32, 7.6, 0.36, 2.5, 0.04);
+    w.box(0, 0.24, 0.42, 11.4, 0.48, 3.0, 0.05);
 
-    // Flanking castle wings (left: stable & kitchen wing, right: courtyard hall wing).
+    // Flanking castle wings (left and right halls with large shuttered windows).
     w.use('stone', STONE_LIGHT, 2);
-    w.box(-2.05, 1.18, 0.12, 2.48, 1.66, 1.5, 0.04);
-    w.box(2.05, 1.18, 0.12, 2.48, 1.66, 1.5, 0.04);
-    // Central castle hall lower body behind the arch.
+    w.box(-3.0, 1.56, 0.08, 3.8, 2.48, 1.9, 0.05);
+    w.box(3.0, 1.56, 0.08, 3.8, 2.48, 1.9, 0.05);
+    // Central castle keep hall behind the doorway.
     w.use('stone', CREAM, 3);
-    w.box(0, 1.08, 0.24, 1.9, 1.5, 1.62, 0.04);
+    w.box(0, 1.48, 0.28, 2.95, 2.34, 2.08, 0.05);
+
+    // Bold dark arched castle doorway at front center so the white-aproned cook stands out starkly.
+    w.use('stone', STONE, 9);
+    w.box(0, 1.12, 1.32, 1.62, 1.82, 0.18, 0.03);
+    w.use('matte', NIGHT, 0);
+    w.box(0, 1.06, 1.38, 1.24, 1.58, 0.12, 0.02);
 
     // Battlement merlons along both wings.
     w.use('stone', STONE, 4);
     for (const s of BOTH) {
-      w.box(s * 2.05, 2.05, 0.82, 2.52, 0.12, 0.18, 0.02);
-      for (let i = -2; i <= 2; i++) w.box(s * 2.05 + i * 0.5, 2.22, 0.82, 0.28, 0.24, 0.18, 0.02);
+      w.box(s * 3.0, 2.84, 0.96, 3.84, 0.16, 0.24, 0.02);
+      for (let i = -2; i <= 2; i++) w.box(s * 3.0 + i * 0.74, 3.08, 0.96, 0.42, 0.34, 0.24, 0.02);
     }
 
-    // Twin side turrets with deep slate conical roofs framing the castle.
+    // Twin side turrets with deep slate conical roofs framing the castle (cleanly unclipped in wide view).
     for (const s of BOTH) {
       w.use('stone', STONE_LIGHT, 5 + s);
-      w.cylinder(s * 3.55, 1.4, -0.1, 0.62, 2.45);
+      w.cylinder(s * 5.25, 1.68, -0.08, 0.94, 3.05);
       w.use('stone', STONE, 6);
-      w.cylinder(s * 3.55, 2.66, -0.1, 0.7, 0.16);
+      w.cylinder(s * 5.25, 3.24, -0.08, 1.06, 0.2);
       w.use('satin', ROOF_SLATE, 2 + s);
-      w.cone(s * 3.55, 3.3, -0.1, 0.82, 1.24);
+      w.cone(s * 5.25, 4.02, -0.08, 1.18, 1.48);
       w.use('brass', GOLD, 1);
-      w.lump(s * 3.55, 3.94, -0.1, 0.08, 1, 6, 0);
+      w.lump(s * 5.25, 4.78, -0.08, 0.11, 1, 6, 0);
     }
 
-    // Central pointed tower rising to exact world y = 3.90 (local y = 4.25 from y = -0.35).
+    // Central pointed tower with tall dark-slate spire (fits inside wide view with sky headroom while dominating portrait view).
     w.use('stone', CREAM, 7);
-    w.cylinder(0, 1.66, 0, 0.88, 2.72);
-    // Slender stone corbelled cornice ring & sleek pointed slate spire reaching local y = 4.25 (world y = 3.90) without hiding the slit.
+    w.cylinder(0, 1.92, 0, 1.38, 3.34);
     w.use('stone', STONE, 8);
-    w.cylinder(0, 2.98, 0, 0.94, 0.16);
+    w.cylinder(0, 3.62, 0, 1.56, 0.2);
+    // Projecting front stone corbels under the two large white doves so they sit cleanly in front of the dark spire without hiding the slit.
+    for (const s of BOTH) w.box(s * 1.08, 3.6, 1.38, 0.62, 0.22, 0.56, 0.03);
     w.use('satin', ROOF_SLATE, 4);
-    w.cone(0, 3.64, 0, 0.98, 1.22);
+    w.cone(0, 4.44, 0, 1.68, 1.54);
     w.use('brass', GOLD, 2);
-    w.lump(0, 4.25, 0, 0.095, 2, 7, 0);
+    w.lump(0, 5.22, 0, 0.13, 2, 7, 0);
 
-    // Distinct black vertical slit window on the upper central tower face, clearly visible from upright and wide cameras.
+    // Bold black vertical slit window on the upper central tower face, cleanly between the two doves.
     w.use('stone', STONE_DARK, 3);
-    w.box(0, 2.38, 0.84, 0.36, 0.88, 0.14, 0.02);
+    w.box(0, 3.28, 1.34, 0.42, 0.78, 0.18, 0.02);
     w.use('matte', NIGHT, 0);
-    w.box(0, 2.38, 0.92, 0.16, 0.72, 0.05, 0);
+    w.box(0, 3.28, 1.43, 0.22, 0.62, 0.06, 0);
 
-    // Carved stone window frames for the three arched shutter windows.
+    // Large carved stone window frames for the three arched shutter windows.
     w.use('stone', STONE_DARK, 5);
     for (const [wx, wy, wz] of SHUTTER_XY) {
       const ly = wy + 0.35;
       const lz = wz - cz;
-      w.box(wx, ly, lz, 0.72, 0.76, 0.1, 0.02);
+      w.box(wx, ly, lz, 1.18, 1.16, 0.14, 0.02);
       w.use('wood', WOOD, 2);
-      w.box(wx, ly - 0.4, lz + 0.04, 0.82, 0.08, 0.16, 0.02);
+      w.box(wx, ly - 0.6, lz + 0.05, 1.32, 0.12, 0.2, 0.02);
       w.use('stone', STONE_DARK, 5);
     }
 
-    // Two courtyard brass wall lanterns flanking the central hall (glow warmly in evening & dawn).
+    // Two warm brass wall lanterns flanking the central doorway.
     for (const s of BOTH) {
-      w.at(s * 1.18, 1.02, 1.08, () => w.scaled(0.86, 0.86, 0.86, () => lantern(w, 0, 0, 0, GOLD, CREAM)));
+      w.at(s * 1.12, 1.56, 1.46, () => w.scaled(1.15, 1.15, 1.15, () => lantern(w, 0, 0, 0, GOLD, CREAM)));
     }
   });
-  // Static sleeping-court bodies baked into the castle (horse body in left bay, two white dove bodies on tower cornice).
-  w.at(-2.45, 0, -1.36, () => w.scaled(1.06, 1.06, 1.06, () => horseBodyModel(w)), 0.32);
+
+  // Twin forward pale-limestone side terraces hugging the outer arch shoulders (clear of cabinet & ball) for the horse and hound!
+  for (const s of BOTH) {
+    w.use('stone', STONE_DARK, 4 + s);
+    w.cylinder(s * 4.85, -0.04, -0.15, 1.28, 0.62);
+    w.use('stone', STONE_LIGHT, 2 + s);
+    w.cylinder(s * 4.85, 0.27, -0.15, 1.24, 0.08);
+  }
+  // Static sleeping-court bodies baked into the castle: large chestnut horse on left terrace & two large white doves against the dark spire.
+  w.at(-4.85, 0.31, -0.15, () => w.scaled(1.85, 1.85, 1.85, () => horseBodyModel(w)), 0.34);
   for (let i = 0; i < DOVE_PERCHES.length; i++) {
     const [dx, dy, dz, yaw] = DOVE_PERCHES[i];
-    w.at(dx, dy, dz, () => w.scaled(1.18, 1.18, 1.18, () => doveBodyModel(w)), yaw);
+    w.at(dx, dy, dz, () => w.scaled(1.9, 1.9, 1.9, () => doveBodyModel(w)), yaw);
   }
 }
 
-/** Glowing golden window panes behind the three castle shutters + warm light in the tower slit on awakening. */
+/** Dark sleeping window panes until awakening, then blazing warm gold windows & tower slit on `told`. */
 function castlePanes(w: Pen, glow: number, awake: boolean) {
-  w.use('matte', awake ? GOLD : CREAM, 0, glow);
-  for (const [wx, wy, wz] of SHUTTER_XY) w.box(wx, wy, wz + 0.045, 0.56, 0.6, 0.03, 0);
+  w.use('matte', awake ? GOLD : NIGHT, 0, awake ? glow : 0);
+  for (const [wx, wy, wz] of SHUTTER_XY) w.box(wx, wy, wz + 0.055, 0.98, 0.96, 0.04, 0);
   if (awake) {
-    w.use('matte', GOLD, 0, glow * 0.9);
-    w.box(CASTLE_AT[0], 2.03, CASTLE_AT[1] + 0.94, 0.14, 0.68, 0.03, 0);
+    w.use('matte', GOLD, 0, glow * 0.95);
+    w.box(CASTLE_AT[0], 2.93, CASTLE_AT[1] + 1.46, 0.2, 0.58, 0.04, 0);
   }
 }
 
-/** One hinged castle wooden shutter leaf, pivoted at its outer frame edge (mirror on X for the right leaf). */
+/** One large hinged castle wooden shutter leaf with rails & brass hinges on both faces (rotated 180° for the right leaf, never negative-scaled). */
 function shutterLeafModel(w: Pen) {
   w.use('wood', SHUTTER, 1);
-  w.box(0.15, 0, 0, 0.29, 0.64, 0.055, 0.015);
-  w.use('wood', WOOD, 3);
-  w.box(0.15, 0.18, 0.025, 0.25, 0.05, 0.03, 0);
-  w.box(0.15, -0.18, 0.025, 0.25, 0.05, 0.03, 0);
-  w.use('brass', GOLD, 1);
-  w.box(0.05, 0.18, 0.036, 0.08, 0.03, 0.02, 0);
-  w.box(0.05, -0.18, 0.036, 0.08, 0.03, 0.02, 0);
+  w.box(0.25, 0, 0, 0.5, 1.0, 0.08, 0.02);
+  for (const z of BOTH) {
+    w.use('wood', WOOD, 3);
+    w.box(0.25, 0.28, z * 0.036, 0.42, 0.08, 0.03, 0);
+    w.box(0.25, -0.28, z * 0.036, 0.42, 0.08, 0.03, 0);
+    w.use('brass', GOLD, 1);
+    w.box(0.08, 0.28, z * 0.05, 0.14, 0.05, 0.025, 0);
+    w.box(0.08, -0.28, z * 0.05, 0.14, 0.05, 0.025, 0);
+  }
 }
 
 /**
- * Briar hedge of intertwined thorny branches wrapping across the base of the sleeping castle (`z = HEDGE_Z`),
- * plus distant rolling woodland hills & cypresses breaking the horizon organically across upright and wide views,
- * and a true circular silver-cream crescent moon disc (never foreshortened into an egg).
+ * Briar hedge of intertwined thorny branches curving along the front arch edge in front of the castle, distant rolling woodland hills &
+ * cypresses breaking the horizon organically across upright and wide views, and a plain circular silver moon cleanly inside the wide frame.
  */
 function castleGrounds(w: Pen) {
-  // Low stone terrace parapet & intertwined thorny briar hedge along the castle base (`z = -0.94`).
-  w.use('stone', STONE, 2);
-  w.box(0, -0.16, -1.04, 8.8, 0.28, 0.72, 0.03);
-  // Continuous bramble hedge bank behind the arch (`x = -4.2..4.2`).
-  for (let i = -8; i <= 8; i++) {
-    const x = i * 0.52;
-    const h = 0.42 + 0.12 * Math.cos(i * 1.3);
+  // Low stone parapet & lush curved bramble hedge bank hugging the outer arch edge (r >= 5.75 from [0, 5]).
+  for (let i = -7; i <= 7; i++) {
+    const x = i * 0.56;
+    const z = HEDGE_Z + 0.045 * x * x;
+    const h = 0.48 + 0.12 * Math.cos(i * 1.3);
     w.use('leaf', i % 2 ? BRIAR : LEAF, i + 10);
-    w.lump(x, h * 0.55 - 0.12, HEDGE_Z, 0.42, i + 5, 9, 0.16);
+    w.lump(x, h * 0.56 - 0.1, z, 0.48, i + 5, 9, 0.16);
   }
   // Intertwined dark thorny vine branches arching across the hedge.
   w.use('wood', WOOD, 4);
   const archPts = w.few(19, 9);
-  for (const offset of [-0.14, 0.12]) {
+  for (const offset of [-0.14, 0.14]) {
     w.tube(Array.from({ length: archPts }, (_, i) => {
       const u = i / (archPts - 1);
-      const x = -4.2 + u * 8.4;
-      const y = 0.34 + offset + 0.22 * Math.sin(u * Math.PI * 5 + offset * 8);
-      return [x, y, HEDGE_Z + 0.18] as Vec3;
-    }), 0.042, 5);
+      const x = -3.9 + u * 7.8;
+      const z = HEDGE_Z + 0.045 * x * x + 0.16;
+      const y = 0.36 + offset + 0.22 * Math.sin(u * Math.PI * 5 + offset * 8);
+      return [x, y, z] as Vec3;
+    }), 0.05, 5);
   }
 
-  // Framing woodland cypresses & oaks flanking the castle wings.
+  // Framing woodland cypresses flanking the outer castle turrets (strictly behind the arch).
   const nearTrees: readonly [number, number, number, number, Color][] = [
-    [-6.2, -2.5, 3.6, 1.05, BRIAR], [-5.1, -3.7, 4.1, 1.15, DARK_CYPRESS],
-    [5.1, -3.5, 4.0, 1.12, DARK_CYPRESS], [6.4, -2.6, 3.5, 1.05, BRIAR],
-    [-7.8, -4.4, 4.2, 1.25, DARK_CYPRESS], [7.9, -4.3, 4.1, 1.22, DARK_CYPRESS],
+    [-7.4, -2.8, 4.0, 1.15, BRIAR], [-6.6, -4.6, 4.4, 1.22, DARK_CYPRESS],
+    [6.6, -4.5, 4.3, 1.2, DARK_CYPRESS], [7.5, -2.9, 3.9, 1.12, BRIAR],
+    [-8.8, -5.2, 4.5, 1.3, DARK_CYPRESS], [8.9, -5.1, 4.4, 1.28, DARK_CYPRESS],
   ];
   nearTrees.forEach(([x, z, tall, wide, tone], i) => parkTree(w, x, -0.35, z, tall, wide, tone, i + 1));
 
   // Continuous overlapping distant rolling woodland hills & tree crowns along z ≈ -12 so no straight horizon line or sky sliver ever appears.
   for (let i = -14; i <= 14; i++) {
     const x = i * 3.1 + 0.6 * Math.sin(i * 1.9);
-    const tall = 2.5 + 0.75 * Math.cos(i * 1.7) + 0.45 * Math.sin(i * 2.9);
+    const dip = Math.abs(x - 7.4) < 2.8 ? 0.55 : 1;
+    const tall = (2.3 + 0.68 * Math.cos(i * 1.7) + 0.4 * Math.sin(i * 2.9)) * dip;
     w.use('leaf', i % 2 ? FAR_HILL : DARK_CYPRESS, i + 80);
     w.cone(x, tall * 0.42 - 0.55, -13.0, 3.6 + 0.5 * Math.sin(i * 2.1), tall);
   }
   for (let i = -20; i <= 20; i++) {
     const x = i * 2.15 + 0.45 * Math.sin(i * 2.3);
-    const tall = 3.95 + 1.35 * Math.cos(i * 1.47) + 0.68 * Math.sin(i * 2.7);
+    const dip = Math.abs(x - 7.4) < 2.8 ? 0.42 : 1;
+    const tall = (3.65 + 1.15 * Math.cos(i * 1.47) + 0.58 * Math.sin(i * 2.7)) * dip;
     const depth = -12.0 + 0.64 * Math.cos(i * 1.9);
-    parkTree(w, x, -0.5, depth, tall, 2.05 + 0.45 * Math.cos(i * 2.1), i % 3 ? FAR_HILL : DARK_CYPRESS, i + 40);
-    if (i % 2 === 0) parkTree(w, x + 0.8, -0.54, depth + 2.0, tall * 0.58, 1.25, DARK_CYPRESS, i + 64);
+    parkTree(w, x, -0.5, depth, tall, 2.0 + 0.42 * Math.cos(i * 2.1), i % 3 ? FAR_HILL : DARK_CYPRESS, i + 40);
+    if (i % 2 === 0) parkTree(w, x + 0.8, -0.54, depth + 2.0, tall * 0.55, 1.2, DARK_CYPRESS, i + 64);
   }
 
-  // True circular silver-cream moon disc angled cleanly toward the camera (never an oval egg!).
-  w.at(5.35, 4.65, -10.2, () => {
+  // Plain circular silver-cream moon disc, cleanly clear of the right turret and well inside the top edge in wide view.
+  w.at(7.4, 2.55, -10.2, () => {
     w.use('matte', MOON, 0, 1.15);
-    w.lathe(0, 0, 0, [[0.7, -0.02], [0.7, 0.02], [0, 0.02]], 28);
-    w.use('matte', hex('c2c9d4'), 0, 0.8);
-    w.cylinder(-0.18, 0.022, -0.12, 0.17, 0.005);
-    w.cylinder(0.16, 0.022, 0.22, 0.11, 0.005);
+    w.lathe(0, 0, 0, [[0.56, -0.02], [0.56, 0.02], [0, 0.02]], 28);
   }, 0, 1.08);
 }
 
@@ -273,73 +287,101 @@ function roseBlossomModel(w: Pen) {
 
 // ---------------------------------------------------------------------------------------------------------------- sleeping court figures (behind the arch)
 
-/** Sculpted chestnut horse in the left castle courtyard bay (body static; head lifts gracefully when `told`). */
+/** Sculpted chestnut horse on the left side terrace (body static; arched neck & head lift high when `told`). */
 function horseBodyModel(w: Pen) {
   w.use('fur', HORSE_COAT, 2);
-  w.scaled(1.35, 0.85, 0.75, () => w.lump(0, 0.56, 0, 0.34, 2, 10, 0.04));
-  for (const [lx, lz] of [[-0.24, 0.12], [-0.24, -0.12], [0.24, 0.12], [0.24, -0.12]] as const) {
-    w.cylinder(lx, 0.22, lz, 0.065, 0.44);
+  w.scaled(1.42, 0.88, 0.78, () => w.lump(0, 0.58, 0, 0.34, 2, 10, 0.04));
+  for (const [lx, lz] of [[-0.28, 0.13], [-0.28, -0.13], [0.28, 0.13], [0.28, -0.13]] as const) {
+    w.cylinder(lx, 0.24, lz, 0.068, 0.48);
+    w.use('wood', NIGHT, 1);
+    w.cylinder(lx, 0.04, lz, 0.075, 0.08);
+    w.use('fur', HORSE_COAT, 2);
   }
   w.use('fur', WOOD, 3);
-  w.at(-0.46, 0.48, 0, () => w.cone(0, 0, 0, 0.09, 0.36), 0, 0, 0.45);
+  w.at(-0.52, 0.46, 0, () => w.cone(0, 0, 0, 0.11, 0.46), 0, 0, 0.48);
 }
 
 function horseHeadModel(w: Pen) {
   w.use('fur', HORSE_COAT, 3);
-  w.at(0.14, 0.14, 0, () => w.box(0, 0, 0, 0.34, 0.18, 0.18, 0.04), 0, 0, 0.38);
-  w.lump(0.32, 0.2, 0, 0.14, 4, 8, 0.03);
+  // Long arched neck + sculpted muzzle + twin pointed ears + dark mane + pale cream blaze.
+  w.at(0.16, 0.16, 0, () => w.box(0, 0, 0, 0.42, 0.2, 0.18, 0.05), 0, 0, 0.48);
+  w.at(0.36, 0.28, 0, () => w.box(0, 0, 0, 0.3, 0.17, 0.17, 0.05), 0, 0, -0.35);
+  w.use('satin', CREAM, 1);
+  w.lump(0.49, 0.22, 0, 0.075, 2, 7, 0.01);
+  w.use('fur', HORSE_COAT, 4);
+  for (const s of BOTH) w.at(0.28, 0.42, s * 0.07, () => w.cone(0, 0, 0, 0.045, 0.14), 0, 0, -0.15);
   w.use('fur', WOOD, 2);
-  w.box(0.08, 0.24, 0, 0.24, 0.08, 0.12, 0.02);
+  w.at(0.08, 0.26, 0, () => w.box(0, 0, 0, 0.34, 0.1, 0.13, 0.02), 0, 0, 0.55);
 }
 
-/** Sculpted castle cook standing beside a copper hearth pot in the left-center courtyard archway. */
+/** Sculpted castle cook in snow-white toque & apron standing beside a gleaming copper pot at the dark castle doorway. */
 function cookModel(w: Pen) {
-  // Gleaming copper kitchen pot beside him.
+  // Gleaming copper kitchen pot right beside him.
   w.use('brass', COPPER, 2);
-  w.lathe(0.4, 0, 0.12, [[0.2, 0], [0.26, 0.16], [0.22, 0.34], [0.25, 0.38], [0.18, 0.38]], 12);
-  // Cook in white apron, tall chef hat & wooden ladle over the pot.
-  w.use('satin', APRON_CREAM, 1);
-  w.lathe(0, 0, 0, [[0.24, 0], [0.26, 0.36], [0.2, 0.62], [0, 0.66]], 12);
-  w.use('wood', WOOD, 2);
-  w.at(0.24, 0.44, 0.12, () => w.box(0, 0, 0, 0.38, 0.045, 0.045, 0.01), 0, 0, -0.35);
-  w.use('skin', hex('e5c3a8'), 2);
-  w.lump(0, 0.78, 0.02, 0.16, 3, 9, 0.02);
+  w.lathe(0.46, 0, 0.12, [[0.22, 0], [0.3, 0.18], [0.25, 0.38], [0.29, 0.43], [0.2, 0.43]], 12);
+  w.use('matte', GOLD, 0, 0.65);
+  w.cylinder(0.46, 0.39, 0.12, 0.21, 0.03);
+  // Crisp snow-white apron & tall puffy chef toque contrasting against the dark doorway behind.
   w.use('ceramic', DOVE_WHITE, 1);
-  w.cylinder(0, 0.96, 0, 0.15, 0.18);
-  w.lump(0, 1.08, 0, 0.19, 4, 9, 0.04);
+  w.lathe(0, 0, 0, [[0.26, 0], [0.28, 0.38], [0.22, 0.64], [0, 0.68]], 12);
+  w.use('wood', WOOD, 2);
+  w.at(0.26, 0.46, 0.14, () => w.box(0, 0, 0, 0.44, 0.055, 0.055, 0.015), 0, 0, -0.32);
+  w.use('skin', hex('ecc8ac'), 2);
+  w.lump(0, 0.8, 0.04, 0.18, 3, 9, 0.02);
+  eyes(w, 0.065, 0.82, 0.19, 0.03, NIGHT, NIGHT);
+  w.use('ceramic', DOVE_WHITE, 2);
+  w.cylinder(0, 1.0, 0, 0.18, 0.2);
+  w.lump(0, 1.15, 0, 0.24, 4, 9, 0.04);
 }
 
-/** Sculpted curled tawny castle hound beside the right courtyard steps, with rose-gold collar. */
+/** Sculpted tawny-brown castle hound on the right side terrace: 4 legs, cream chest, floppy dark ears, red collar, snout & wagging tail. */
 function houndModel(w: Pen) {
   w.use('fur', HOUND_COAT, 2);
-  w.scaled(1.25, 0.68, 0.95, () => w.lump(0, 0.24, 0, 0.3, 2, 10, 0.04));
-  w.use('enamel', ROSE, 1);
-  w.cylinder(-0.2, 0.3, 0.12, 0.12, 0.06);
-  w.use('brass', GOLD, 2);
-  w.lump(-0.24, 0.26, 0.22, 0.055, 1, 6, 0);
+  // Long hound torso + pale cream chest + four distinct legs & paws.
+  w.scaled(1.45, 0.72, 0.78, () => w.lump(0, 0.36, 0, 0.28, 2, 10, 0.04));
+  w.use('fur', CREAM, 1);
+  w.lump(-0.26, 0.3, 0, 0.16, 2, 8, 0.02);
   w.use('fur', HOUND_COAT, 3);
-  w.lump(-0.26, 0.36, 0.14, 0.15, 3, 9, 0.03);
+  for (const [lx, lz] of [[-0.28, 0.13], [-0.28, -0.13], [0.24, 0.13], [0.24, -0.13]] as const) {
+    w.cylinder(lx, 0.16, lz, 0.06, 0.32);
+    w.box(lx - 0.04, 0.04, lz, 0.14, 0.07, 0.09, 0.02);
+  }
+  // Slender curved dog tail at back.
+  w.at(0.44, 0.44, 0, () => w.cylinder(0, 0.14, 0, 0.042, 0.32), 0, 0, -0.62);
+  // Bright crimson collar & gleaming gold tag.
+  w.use('enamel', ROSE, 1);
+  w.at(-0.26, 0.46, 0, () => w.cylinder(0, 0, 0, 0.14, 0.075), 0, 0, 0.35);
+  w.use('brass', GOLD, 2);
+  w.lump(-0.37, 0.39, 0.1, 0.065, 1, 6, 0);
+  // Distinct dog head, elongated muzzle, black nose & two long dark-brown floppy hound ears.
+  w.use('fur', HOUND_COAT, 4);
+  w.lump(-0.34, 0.62, 0, 0.17, 3, 9, 0.03);
+  w.box(-0.54, 0.56, 0, 0.24, 0.12, 0.13, 0.03);
+  w.use('matte', NIGHT, 0);
+  w.lump(-0.66, 0.59, 0, 0.052, 1, 6, 0);
+  w.use('fur', WOOD, 3);
+  for (const s of BOTH) w.at(-0.29, 0.54, s * 0.17, () => w.box(0, 0, 0, 0.13, 0.28, 0.06, 0.02), 0, 0, 0.15);
 }
 
-/** Snow-white dove perched on the castle tower cornice; its head is a separate model so it lifts 0.25 in 0.6 s on `told`. */
+/** Snow-white dove perched against the dark slate spire; its head lifts 0.25 in 0.6 s on `told`. */
 function doveBodyModel(w: Pen) {
   w.use('ceramic', DOVE_WHITE, 1);
-  w.scaled(0.9, 0.76, 1.38, () => w.lump(0, 0.18, 0, 0.2, 2, 10, 0.03));
-  w.at(0, 0.22, -0.26, () => w.box(0, 0, 0, 0.18, 0.05, 0.24, 0.015), 0, -0.3);
+  w.scaled(0.95, 0.82, 1.44, () => w.lump(0, 0.2, 0, 0.22, 2, 10, 0.03));
+  w.at(0, 0.24, -0.28, () => w.box(0, 0, 0, 0.22, 0.06, 0.28, 0.02), 0, -0.32);
 }
 
 function doveHeadModel(w: Pen) {
   w.use('ceramic', DOVE_WHITE, 2);
-  w.lump(0, 0, 0, 0.135, 3, 9, 0.02);
+  w.lump(0, 0, 0, 0.15, 3, 9, 0.02);
   w.use('enamel', GOLD, 1);
-  w.at(0, -0.01, 0.15, () => w.cone(0, 0, 0, 0.04, 0.12), 0, Math.PI / 2);
-  eyes(w, 0.075, 0.03, 0.08, 0.028, NIGHT, NIGHT);
+  w.at(0, -0.01, 0.17, () => w.cone(0, 0, 0, 0.052, 0.16), 0, Math.PI / 2);
+  eyes(w, 0.085, 0.035, 0.09, 0.034, NIGHT, NIGHT);
 }
 
-/** Tiny golden-dark sleeping fly resting on the castle kitchen wall until awakened on `told`. */
+/** Tiny golden-glinting sleeping fly resting above the cook until awakened on `told`. */
 function flyModel(w: Pen) {
-  w.use('matte', GOLD, 0, 0.9);
-  w.lump(0, 0, 0, 0.048, 1, 6, 0);
+  w.use('matte', GOLD, 0, 1.0);
+  w.lump(0, 0, 0, 0.072, 1, 6, 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------- playfield structures & toys
@@ -384,54 +426,47 @@ function laneUprights(w: Pen) {
 }
 
 /**
- * One-way rose hedge gate base (two end posts with bold golden uphill upstroke finials for wide view, plus bright near-edge allowed-direction
- * notch for portrait view, with an open centre gap showing the passage).
+ * Full-segment one-way rose hedge gate base spanning the entire segment with sturdy end posts, bright gold uphill lip, and ONE large bold
+ * glowing gold uphill arrow standing proud at ball height so both upright phone and wide views read the allowed shot direction at once.
  */
 function roseGateFrame(w: Pen, len: number) {
   const half = len / 2;
-  const sideLen = half - 0.16;
-  const cx = 0.16 + sideLen / 2;
+  // Continuous briar hedge sill spanning the entire gate segment.
+  w.use('leaf', BRIAR, 2);
+  w.box(0, 0.15, 0, len, 0.28, 0.18, 0.03);
+  // Bright gold uphill entry lip along the near (+z) face.
+  w.use('matte', GOLD, 0, 1.05);
+  w.box(0, 0.2, 0.105, len * 0.88, 0.09, 0.03, 0);
+  // Sturdy wooden end posts with gold finial balls at both ends of the segment.
   for (const s of BOTH) {
-    // Low briar sill on either side of the central gap.
-    w.use('leaf', BRIAR, 2 + s);
-    w.box(s * cx, 0.14, 0, sideLen, 0.24, 0.14, 0.03);
-    // Golden near-edge (+z, allowed entry side) direction notch bar for portrait clarity.
-    w.use('matte', GOLD, 0, 0.95);
-    w.box(s * cx, 0.22, 0.085, sideLen * 0.78, 0.09, 0.035, 0);
-    // Outer end post with bold golden uphill upstroke arrow finial (-z direction) for 26° wide-view clarity!
     w.use('wood', WOOD, 3);
-    w.cylinder(s * (half - 0.04), 0.36, 0, 0.068, 0.7);
+    w.cylinder(s * (half - 0.05), 0.34, 0, 0.078, 0.66);
     w.use('matte', GOLD, 0, 1.15);
-    w.at(s * (half - 0.04), 0.72, -0.02, () => {
-      w.cone(0, 0.1, 0, 0.11, 0.22);
-      w.at(0, 0.02, -0.08, () => w.cone(0, 0, 0, 0.08, 0.18), 0, -Math.PI / 2);
-    });
+    w.lump(s * (half - 0.05), 0.7, 0, 0.095, 1, 7, 0);
   }
-  // Golden uphill direction chevron centred right in the open gap (+z -> -z) so the allowed shot direction reads at a glance.
-  w.use('matte', GOLD, 0, 1.1);
-  w.at(0, 0.045, 0.06, () => {
-    w.bar([-0.14, 0.08], [0, -0.1], 0, 0.035, 0.065);
-    w.bar([0, -0.1], [0.14, 0.08], 0, 0.035, 0.065);
-  });
+  // ONE LARGE glowing gold arrow pointing cleanly uphill (-z) right above the centre of the gate, backed by dark iron for instant phone clarity!
+  w.at(0, 0.5, 0.02, () => {
+    w.use('matte', NIGHT, 0);
+    w.mesh(plate([[0, 0.52], [0.46, 0.02], [0.2, 0.02], [0.2, -0.34], [-0.2, -0.34], [-0.2, 0.02], [-0.46, 0.02]], 0.1, 0));
+    w.use('matte', GOLD, 0, 1.6);
+    w.at(0, 0, 0.065, () =>
+      w.mesh(plate([[0, 0.42], [0.35, 0.07], [0.13, 0.07], [0.13, -0.25], [-0.13, -0.25], [-0.13, 0.07], [-0.35, 0.07]], 0.055, 0)));
+  }, 0, -0.96);
 }
 
-/** Rose-covered petal strip mounted along the gate top, hinged so it tips back 50° (`-0.873 rad` around X) for 0.22 s on a crossing. */
+/** Lush rose clusters flanking the central gold arrow across the full gate segment, hinged to tip back 50° (`-0.873 rad`) on crossing. */
 function roseGatePetals(w: Pen, len: number) {
   const half = len / 2;
-  for (const s of BOTH) {
-    const start = 0.22;
-    const end = half - 0.1;
-    for (const u of [0.22, 0.75]) {
-      const x = s * lerp(start, end, u);
-      w.use('leaf', LEAF, 1);
-      w.box(x, 0.06, 0, 0.26, 0.08, 0.16, 0.02);
-      w.use('satin', ROSE, 2);
-      w.lump(x, 0.16, 0, 0.145, 3, 8, 0.05);
-      w.use('satin', ROSE_LIGHT, 3);
-      w.lump(x, 0.22, 0.02, 0.095, 4, 7, 0.04);
-      w.use('matte', GOLD, 0, 0.7);
-      w.lump(x, 0.26, 0.03, 0.045, 1, 6, 0);
-    }
+  for (const u of [-0.82, -0.5, 0.5, 0.82]) {
+    const x = u * (half - 0.06);
+    w.use('leaf', LEAF, 1);
+    w.box(x, 0.06, 0, 0.26, 0.08, 0.18, 0.02);
+    w.use('satin', ROSE, 2);
+    w.lump(x, 0.16, 0, 0.15, 3, 8, 0.05);
+    w.use('satin', ROSE_LIGHT, 3);
+    w.lump(x, 0.22, 0.02, 0.1, 4, 7, 0.04);
+    w.use('matte', GOLD, 0, 0.75);
+    w.lump(x, 0.27, 0.03, 0.045, 1, 6, 0);
   }
 }
 
@@ -622,10 +657,11 @@ export function sleepingBeauty(world: World): Scenery {
       wireRail(w, byId.tower.def.path!.slice(6), GOLD, [0.42, 0.7, 0.9], { x: -5, height: 0.85 });
     },
     around(w) {
+      // Wide-view woodland trees strictly behind the cabinet arch line (z <= -1.2), never oversized cones beside the flippers.
       const outer: readonly [number, number, number, number, Color][] = [
-        [-8.2, 4.4, 3.6, 1.08, BRIAR], [8.5, 4.8, 3.5, 1.05, BRIAR],
-        [-9.0, 10.6, 3.8, 1.15, DARK_CYPRESS], [9.2, 11.0, 3.7, 1.12, DARK_CYPRESS],
-        [-9.8, 16.2, 3.4, 1.05, BRIAR], [10.0, 16.6, 3.3, 1.02, BRIAR],
+        [-9.2, -1.4, 3.8, 1.15, BRIAR], [9.4, -1.5, 3.7, 1.12, BRIAR],
+        [-11.8, -3.6, 4.4, 1.32, DARK_CYPRESS], [12.0, -3.5, 4.3, 1.3, DARK_CYPRESS],
+        [-14.6, -6.2, 4.8, 1.45, BRIAR], [14.8, -6.0, 4.7, 1.42, BRIAR],
       ];
       outer.forEach(([x, z, tall, wide, tone], i) => parkTree(w, x, -0.55, z, tall, wide, tone, i + 20));
     },
@@ -656,48 +692,46 @@ export function sleepingBeauty(world: World): Scenery {
       const liftDove = doveHeadLift(view);
       const sFade = spindleFade(view);
 
-      // 1. Three arched castle shutters (closed until told, then swing open 72° in 0.6 s).
-      const swing = 1.26 * wake;
+      // 1. Three large arched castle shutters (both leaves fully shut in sleep via positive-winding π rotation, swinging open 75° on told).
+      const swing = 1.31 * wake;
       for (let i = 0; i < SHUTTER_XY.length; i++) {
         const [wx, wy, wz] = SHUTTER_XY[i];
-        stand(r, show.shutter, wx - 0.3, wy, wz + 0.06, -swing);
-        r.push();
-        r.translate(wx + 0.3, wy, wz + 0.06);
-        r.rotateY(swing);
-        r.scale(-1, 1, 1);
-        show.shutter(r);
-        r.pop();
+        stand(r, show.shutter, wx - 0.5, wy, wz + 0.08, -swing);
+        stand(r, show.shutter, wx + 0.5, wy, wz + 0.08, Math.PI + swing);
       }
 
-      // 2. Briar hedge blooming rose by rose behind the arch (`z <= -0.90`).
+      // 2. Briar hedge blooming smoothly rose by rose along the arch edge.
       for (let i = 0; i < HEDGE_ROSES.length; i++) {
         const [rx, ry, rz] = HEDGE_ROSES[i];
         const bloom = hedgeBloom(view, i);
-        const size = lerp(0.24, 1.05, bloom);
-        stand(r, show.rose, rx, ry, rz, i * 0.7, 0.22, 0, size, bloom > 0.8 ? 0.22 : 0);
+        const size = lerp(0.34, 1.48, bloom);
+        stand(r, show.rose, rx, ry, rz, i * 0.7, 0.24, 0, size, bloom > 0.8 ? 0.24 : 0);
       }
 
-      // 3. The sleeping court behind the arch (animals stay asleep until told; warm glow marks found spots).
-      // 3a. Horse head in the left courtyard bay (body baked into castleKeep).
-      const horseGlow = courtFound(view, 'horse') ? 0.28 : 0;
-      stand(r, show.horseHead, -2.1, 0.66 + 0.16 * wake, -1.3, 0.32, 0, lerp(-0.55, 0.14, wake), 1.06, horseGlow);
-      // 3b. Cook & sleeping flies at the kitchen archway.
-      const cookGlow = wake > 0 ? 0.3 : view.step >= 2 ? 0.12 : 0;
-      stand(r, show.cook, -1.08, 0.0, -1.34, 0.18, lerp(0.18, -0.04, wake), 0, 0.98, cookGlow);
+      // 3. The sleeping court — large & unmistakable on a phone, clearly asleep until told, then waking vividly!
+      // 3a. Horse on left side terrace: bowed neck lifts high & proud on `told`.
+      const horseGlow = courtFound(view, 'horse') ? 0.34 : 0;
+      const horseNod = wake > 0.5 ? 0.08 * Math.sin(time * 4.2) : 0;
+      stand(r, show.horseHead, -4.18, 1.18 + 0.48 * wake, -0.02, 0.34, 0, lerp(-0.76, 0.3, wake) + horseNod, 1.85, horseGlow);
+      // 3b. Cook & flies in front of the dark central castle doorway: nodding sideways asleep, snaps upright stirring on `told`.
+      const cookGlow = wake > 0 ? 0.34 : view.step >= 2 ? 0.14 : 0;
+      const stir = wake > 0.2 ? 0.09 * Math.sin(time * 5.0) * wake : 0;
+      stand(r, show.cook, -0.1, 0.12, -1.04, 0.1 + stir, lerp(0.22, -0.05, wake), lerp(0.28, 0, wake), 1.72, cookGlow);
       for (let i = 0; i < FLY_OFFSETS.length; i++) {
         const [fx, fy, fz] = FLY_OFFSETS[i];
-        const hover = wake > 0.02 ? wake * (0.22 + 0.08 * Math.sin(time * 7 + i * 1.9)) : 0;
-        const drift = wake > 0.02 ? wake * 0.14 * Math.cos(time * 5.2 + i * 2.1) : 0;
-        stand(r, show.fly, -1.05 + fx + drift, 1.24 + fy + hover, -1.3 + fz);
+        const hover = wake > 0.02 ? wake * (0.42 + 0.14 * Math.sin(time * 7 + i * 1.9)) : 0;
+        const drift = wake > 0.02 ? wake * 0.24 * Math.cos(time * 5.2 + i * 2.1) : 0;
+        stand(r, show.fly, -0.05 + fx + drift, 1.78 + fy + hover, -1.0 + fz);
       }
-      // 3c. Hound by the right courtyard steps.
-      const houndGlow = courtFound(view, 'hound') ? 0.28 : 0;
-      stand(r, show.hound, 2.12, 0.0, -1.36, -0.4, lerp(0.08, -0.14, wake), 0, 1.15, houndGlow);
-      // 3d. Two white doves on the tower cornice: heads tucked in sleep, lifting exact 0.25 in 0.6 s on told (bodies baked into castleKeep)!
-      const doveGlow = courtFound(view, 'dove') ? 0.28 : 0;
+      // 3c. Tawny hound on right side terrace: lying low asleep, rises alert on its 4 legs & wags happily on `told`.
+      const houndGlow = courtFound(view, 'hound') ? 0.34 : 0;
+      const wag = wake > 0.2 ? 0.12 * Math.sin(time * 8.5) * wake : 0;
+      stand(r, show.hound, 4.78, 0.14 + 0.22 * wake, -0.12, -0.35 + wag, lerp(0.28, -0.16, wake), 0, 1.85, houndGlow);
+      // 3d. Two large snow-white doves silhouetted against the dark slate spire: tucked in sleep, lifting exact 0.25 in 0.6 s on `told`!
+      const doveGlow = courtFound(view, 'dove') ? 0.34 : 0;
       for (let i = 0; i < DOVE_PERCHES.length; i++) {
         const [dx, dy, dz, yaw] = DOVE_PERCHES[i];
-        stand(r, show.doveHead, dx + Math.sin(yaw) * 0.18, dy + 0.26 + liftDove, dz + Math.cos(yaw) * 0.18, yaw, 0, 0, 1.18, doveGlow);
+        stand(r, show.doveHead, dx + Math.sin(yaw) * 0.3, dy + 0.34 + liftDove, dz + Math.cos(yaw) * 0.3, yaw, lerp(0.55, -0.28, wake), 0, 1.9, doveGlow);
       }
 
       // 4. Floor spindle spot (`spindle`, fades smoothly when step 2 turns it off).

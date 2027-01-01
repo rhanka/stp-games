@@ -46,17 +46,17 @@ export const COURT_PLACES: Readonly<Record<CourtId, Place>> = { horse: HORSE, ho
 export const COURT_MARKS: readonly Place[] = [[-0.9, 15.65], [-0.4, 15.42], [0.1, 15.65]];
 export const COURT_INDICES = [0, 1, 2] as const;
 
-/** Behind-the-arch castle & briar-hedge diorama coordinates (strictly z <= -0.88, clear of all rails and balls). */
-export const CASTLE_AT: Place = [0, -2.55];
-export const HEDGE_Z = -0.94;
+/** Behind-the-arch castle & briar-hedge diorama coordinates (strictly outside cabinet arch, clear of all rails and balls). */
+export const CASTLE_AT: Place = [0, -2.75];
+export const HEDGE_Z = -0.82;
 export const HEDGE_ROSES: readonly [x: number, y: number, z: number, stage: number][] = [
-  [-3.35, 0.56, -0.96, 0],
-  [-2.25, 0.72, -0.92, 1],
-  [-1.15, 0.64, -0.90, 2],
-  [0.0, 0.86, -0.92, 5],
-  [1.15, 0.66, -0.90, 3],
-  [2.25, 0.74, -0.92, 4],
-  [3.35, 0.56, -0.96, 0],
+  [-3.55, 0.72, -0.32, 0],
+  [-2.4, 0.86, -0.78, 1],
+  [-1.25, 0.82, -0.96, 2],
+  [0.0, 0.56, -0.76, 5],
+  [1.25, 0.82, -0.96, 3],
+  [2.4, 0.86, -0.78, 4],
+  [3.55, 0.72, -0.32, 0],
 ];
 
 /**
