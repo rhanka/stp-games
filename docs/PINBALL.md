@@ -346,6 +346,7 @@ Copy The Jungle Book, the smallest published part (`jungle-book` / `livre-de-la-
 - [ ] **Table and copy.** Give `table.story` four ordered steps, each with an `id` and a `goals` list. Each goal names a part by `id` and can specify `by`, `count` (default 1 or a calm/classic/quick triplet) and `meter`. Use `inOrder` for sequential goals and `on`/`off` for entry changes. Export `fr`, `en` and `story = spoken({ fr, en })`. Each language has `title` (40 characters), `from` (60), `told` (60) and `steps` keyed by step id in story order. Each step has `name` (26), `goal` (60 per prompt) and `done` (60 on steps 1–3). Use `told` for the fourth step. Give ordered multi-goal steps one prompt per goal in goal order. Check the rendered status at 38 characters and each tutorial line at 60. Use “tu” in French.
 - [ ] **Part and views.** Default-export a `TablePart` with `table`, `story` (direct import for language splitting), `scene(world)` and `flat(tools)`. Supply `aim.ball` and `aim.target` for a custom tutorial shot, and put any table-specific `sounds` on the part, keyed by part id. The 3D `Scenery` supplies `mood`, `lamps`, `trail`, `colors`, `floor(p)`, `still(w, room?)`, `draw(r, view)`, `parts` (all its drawn parts, excluding lanes), `icon(w, step)` and `settled(view)` (a new number when shadows need redrawing). Supply `floorRGB` with integer channels 0–31 and blue at least 1.
 - [ ] **Test registrations.** Extend the registry count and chooser order assertions and add the custom tutorial target to `GOALS` in `index.test.ts` if needed. Add a deterministic trace against both simulations and retain the historical trace cases. Add the surfaces the ball rolls on to `UNDER[value]` in `testing/steel.ts`. In the scene's visibility test, pass that scene's `floorRGB` as the sixth argument of `lostOn` and test every step and seat.
+- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, and see-through surfaces with `testing/rail-clearance.test.ts`.
 - [ ] **Plan and checks.** Add a §10 entry and generate its SVG with `node docs/design/pinball/plan.mjs <stem>`. Check same-story designs (§11) and title clearance before art. Prove shots with the plain scene and §6 validator. Check chapter order, tutorial, both views and languages, reduced motion, previews and offline reopening. Measure the production build for the 40,000 B base and 15,000 B per-part limits and check later and selection sizes.
 
 `READY` derives from the title maps, the part loader and test `PARTS` discover the French-named file, and the validator discovers the English-named reference. Vite handles pack and language splitting from the file layout and imports.
@@ -933,7 +934,7 @@ A night of lamps: indigo, turquoise tiles and gold. The rock opens for the one w
 
 **The toy: the carpet that the player steers.** From the terrace the ball boards a carpet that flies a loop of 3.6 s above the far end. While it flies, the flippers
 do nothing else: hold the left one and the carpet banks left, hold the right one and it banks right, hold none and it flies on. Three wires wait, each with a lit
-tower: the left flipper, the jars, the right flipper. The tower chosen now is the only one that shines, and the bank (14° in 200 ms) says the same thing. A child who
+tower: the left flipper, the open court between the terrace and the cave, and the right flipper. The tower chosen now is the only one that shines, and the bank (14° in 200 ms) says the same thing. A child who
 touches nothing still arrives somewhere good.
 
 | Step | Français | English |
@@ -1260,6 +1261,23 @@ Deep pine woods by night, a gingerbread house whose wafer roof opens in two leav
 
 **Traps.** After Jacob and Wilhelm Grimm (1857): no oven episode, no harm, no named witch, no candy brand or film imagery. The first chapter asks only for `crumb`, with one hit on calm and classic and two on quick.
 
+### 10.12 La Belle au bois dormant · Sleeping Beauty
+
+<img src="design/pinball/plans/sleeping-beauty.svg" width="270" align="right" alt="Plan of the table Sleeping Beauty">
+
+A stone castle asleep behind a thorny briar hedge that opens rose by rose, a 4.9-high pointed tower with a dark slit, the sleeping court (cook, flies, horses, hound, and doves) waking spot after spot, and light turning from blue sleep to gold morning. **Built.** Shapes: `src/games/flipper/scenes/sleeping-beauty.ts`.
+
+**The toy: one-way rose hedge gates and the awakening castle.** After the tower key (`key`) and spindle (`spindle`) begin the century of sleep, two angled one-way rose gates (`thornL`, `thornR`) let uphill shots slip through to the hidden rose lanes (`roseL`, `roseR`) while rebounding downhill balls on separate lines. Crossing each gap tips the rose petals back 50° for 0.22 s and opens the briar hedge behind the arch rose by rose; when the sleeping court (`court`) starts, the gates lay flat in 0.1 s and three floor medallions (`horse`, `hound`, `dove`) light up. Reaching the left lane (`west`) and the right tower ramp (`tower`) in order awakens the castle: all three arched shutters open and the doves lift their heads by 0.25 in 0.6 s.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `sleep` | **Le fuseau.** Vise la clé de la tour et le fuseau. *Tout le château s’endort pour cent ans.* | **The spindle.** Hit the tower key and the spindle. *The whole castle sleeps for a hundred years.* |
+| 2 `flowers` | **La haie en fleurs.** Monte entre les roses de chaque passage. *Les roses se referment derrière le prince.* | **A hedge in bloom.** Shoot up through both gaps in the roses. *The roses close behind the prince.* |
+| 3 `court` | **La cour endormie.** Trouve le cheval, le chien et la colombe. *Même les mouches dorment encore.* | **The sleeping court.** Find the horse, the dog and the dove. *Even the flies are still asleep.* |
+| 4 `wake` | **La tour.** Entre par le couloir de gauche. / Monte la rampe droite de la tour. *La Belle ouvre les yeux. Le château s’éveille !* | **The tower.** Take the left lane. / Climb the tower on the right ramp. *She opens her eyes. The castle wakes up!* |
+
+**Traps.** After Jacob and Wilhelm Grimm, *Dornröschen* (1857) only: no invented princess or fairy names, no dragon, no spinning-wheel harm, no ballet or film imagery, and no kiss as a goal of the game (the adaptation opens the shutters and wakes the castle on tower arrival). Both one-way rose gates span their full segment with a large gold uphill arrow showing the allowed shot direction in both portrait and wide views.
+
 ## 11. Distance from known tables
 
 Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
@@ -1278,5 +1296,6 @@ come from our own data, and the lower third is ours too, since it has no outer l
 | Alice | [Alice's Adventures in Wonderland](https://www.joblo.com/alices-adventures-in-wonderland-dutch-pinball/) (2024): four flippers, two of them on an upper floor, an arm that takes the ball. [Alice in Wonderland](https://www.kineticist.com/games/pinball/alice-in-wonderland-1948) (1948, search result) | the ball itself shrinks and grows |
 | The Jungle Book | none found (partial search) | a ramp that turns its head |
 | Hansel & Gretel | Grimm Tales digital anthology (partial search) | two stacked door-to-hole locks, parting wafer roof leaves, white duck two-crossing finish; no oven, no harm |
+| Sleeping Beauty | Grimm Tales digital anthology (partial search) | two angled one-way rose gates hiding uphill lanes, rose-by-rose briar hedge, sleeping court spots, tower climb awakening; no dragon, no kiss, no harm |
 
 If a reviewer finds a table that uses one of our mechanisms for the same story, the mechanism changes before the table is built.

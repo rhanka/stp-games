@@ -113,4 +113,13 @@ export const LIGHTS = {
     }),
     lamps: [{ at: [-1.95, 0.85, 8.2], color: [2.2, 1.25, 0.42], reach: 1.4 }], trail: 'f6cd7a',
   },
+  'sleeping-beauty': { // blue century of sleep shifting to rose-lit dawn and golden morning
+    mood: mood({
+      key: { direction: [-0.46, 0.72, -0.52], color: [1.88, 1.88, 2.02], soft: 0.14 }, sky: [0.28, 0.4, 0.56], bounce: [0.18, 0.24, 0.28],
+      rim: { direction: [0.6, 0.42, -0.68], color: [0.82, 0.7, 0.94] }, window: { direction: [-0.32, 0.68, -0.66], outer: 0.9, inner: 0.985, color: [2.0, 2.0, 2.2] },
+      exposure: 1.02, saturation: 1.12, vignette: 0.24,
+      backdrop: { top: [0.04, 0.08, 0.16], middle: [0.14, 0.22, 0.34], bottom: [0.56, 0.36, 0.34], horizon: 0.24 },
+    }),
+    lamps: [{ at: [0, 2.1, -1.5], color: [2.2, 1.35, 0.52], reach: 1.8 }], trail: 'f3c689',
+  },
 };

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { PARIS_POINTS } from '../../cities/places/parisPoints';
 import { PARIS } from '../../cities/places/paris';
+import { CROSSING, CROSSINGS } from '../../cities/themes/bricksToday';
 import { trackOf } from './circuits';
 import './testCircuit';
 import { pathOfPlace } from './world';
 import { BEACH_GAP, zoneAt } from '../../cities/places/beach';
 import { JUNGLE_GAP, jungleZoneAt } from '../../cities/places/jungle';
-import { groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt, wrap } from './track';
+import { groundAt, HALF, isWater, liftAt, PAD, placeAt, read, roadAt, sideAt, wrap } from './track';
 import { createRace } from './rules';
-import { LANES } from './things';
+import { LEVELS } from './state';
+import { BODIES, LANES } from './things';
 
 const place = () => ({ x: 0, y: 0, z: 0, wayX: 0, wayZ: 0 });
 
@@ -92,6 +94,33 @@ describe('Paris the other way', () => {
 });
 
 describe('Paris', () => {
+  it('paints no crossing of its city near the finish line or anything that a player aims at', () => {
+    const track = trackOf('paris');
+    const { ramps, lessons = {}, line } = track.circuit;
+    // From where to where, in metres of the race. A box shines 1.6 metres around it, and both it and a nut are taken until 2 metres after them.
+    // The danger rolls for 16 seconds, over whatever is there: what counts is where it comes up, and its first three seconds. So do those of a lesson.
+    const roll = LEVELS.fou.top * 0.62 * 3;
+    const targets: Record<string, [number, number][]> = {
+      // The last kart of the grid stands 27 metres before the line.
+      grid: [[-29, 3]],
+      pads: track.pads.map(({ s }) => [s, s + PAD.long]),
+      boxes: track.boxes.map((s) => [s - 1.6, s + 2]),
+      nuts: track.nuts.map(({ s }) => [s - 0.7, s + 2]),
+      ramps: ramps.map(({ at, long }) => [at * track.length, at * track.length + long]),
+      danger: [[track.danger - BODIES.danger.radius, track.danger + roll + BODIES.danger.radius]],
+      lessons: Object.values(lessons).map((at) => [at * track.length - 2, at * track.length + 26 * 3]),
+    };
+    for (const [what, taken] of Object.entries(targets)) expect(taken.length, what).toBeGreaterThan(0);
+    // The city counts from the first knot, the race from its line.
+    for (const crossing of CROSSINGS) for (const [what, taken] of Object.entries(targets)) for (const [from, to] of taken) {
+      const start = crossing - line;
+      // What lies between them, whoever comes first.
+      const gap = Math.min(wrap(track, from - start - CROSSING), wrap(track, start - to));
+      const apart = wrap(track, from - start) > CROSSING && wrap(track, start - from) > to - from;
+      expect(apart && gap > 15, `${crossing} m, ${what} ${from} to ${to} m`).toBe(true);
+    }
+  });
+
   const track = trackOf('paris');
 
   // Times and traces are kept on the devices: this road does not change any more.

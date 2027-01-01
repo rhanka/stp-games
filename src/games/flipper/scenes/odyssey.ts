@@ -221,10 +221,10 @@ function gale(w: Pen) {
 
 /** Bow at +x, the deck at 0. The ball stands on the planks, before the sail. */
 function ship(w: Pen) {
-  hull(w, 1.65, 0.6, [[-0.66, -0.12, 0.62, 0.96, BLACK], [-0.12, 0.02, 0.96, 1, CLAY], [0.02, 0.16, 1, 1.03, BLACK]], hex('c08a55'));
+  hull(w, 1.65, 0.6, [[-0.66, -0.12, 0.62, 0.96, BLACK], [-0.12, -0.01, 0.96, 1, CLAY], [-0.01, 0.025, 1, 1.03, BLACK]], hex('c08a55'));
   w.use('enamel', BLACK, 1);
   // The stern bends over as the tail of a fish; the beak is before the bow.
-  w.tube(times(10, (i): Vec3 => [-1.42 - 0.5 * Math.sin(i * 0.36), 0.62 - 0.6 * Math.cos(i * 0.36), 0]), (t) => 0.14 - 0.07 * t, 7);
+  w.tube(times(10, (i): Vec3 => [-1.42 - 0.5 * Math.sin(i * 0.36), 0.62 - 0.6 * Math.cos(i * 0.36), -0.5 * Math.sin(i * 0.16)]), (t) => 0.14 - 0.07 * t, 7);
   w.use('enamel', BLACK, 1);
   w.tube([[1.5, 0.1, 0], [1.72, 0.5, 0], [1.66, 0.85, 0]], (t) => 0.12 - 0.05 * t, 7);
   w.use('brass', BRONZE, 1);
@@ -266,7 +266,7 @@ function ram(w: Pen) {
 /** One of its legs, from the hip down. */
 const leg = (w: Pen) => {
   w.use('ceramic', BLACK, 1);
-  w.lathe(0, -0.84, 0, [[0.075, 0], [0.07, 0.12], [0.055, 0.2], [0.09, 0.84]], 8);
+  w.lathe(0, -1.02, 0, [[0.075, 0], [0.07, 0.12], [0.055, 0.2], [0.09, 1.02]], 8);
 };
 
 // ---------------------------------------------------------------------------------------------------------------- what the ball meets
@@ -390,7 +390,8 @@ export function odyssey(world: World): Scenery {
   const gaze: [number, number] = [0, 0];
 
   const show = models({
-    roll, rim, island, flock, cliffs, home, neck, gale, ship, sail, ram, leg, boulder, siren, mouth, axe, bag, dog, head,
+    roll, rim, island, flock, cliffs, home, neck, gale, ship, sail, leg, boulder, siren, mouth, axe, bag, dog, head,
+    ram: (w) => w.at(0, 0.18, 0, () => ram(w)),
     dolphin: (w) => cutOut(w, 'dolphin'),
     oar: (w) => {
       w.use('wood', 'c08a55', 1);
@@ -494,7 +495,7 @@ export function odyssey(world: World): Scenery {
       w.use('enamel', BRONZE, 1);
       for (const s of BOTH) w.at(3.975 * s - 0.4, 0.42, 12.465, () => w.box(0, 0, 0, 1.5, 0.84, 0.12, 0.04), -0.7 * s);
       plankRamp(w, ramp, 1.05, hex('b9824e'), CREAM, 1, 1.75);
-      wireRail(w, byId.shore.def.path!, BRONZE, [0.393, 0.57, 0.75], { x: LANE, height: 0.55 });
+      wireRail(w, byId.shore.def.path!, BRONZE, [0.393, 0.57, 0.75], { x: LANE, height: 0.55 }, undefined, 2);
     },
     // Islands, on both sides of a wide screen: columns and olive trees.
     around(w) {
@@ -599,7 +600,7 @@ export function odyssey(world: World): Scenery {
       r.translate(at[0], at[1] - 0.1 + 0.05 * Math.abs(Math.sin(steps)), at[2]);
       r.rotateY(at[3]);
       show.ram(r);
-      for (const foot of FEET) stand(r, show.leg, foot[0], 0.86, foot[1], 0, 0, 0.45 * Math.sin(steps + foot[2]));
+      for (const foot of FEET) stand(r, show.leg, foot[0], 1.04, foot[1], 0, 0, 0.45 * Math.sin(steps + foot[2]));
       r.pop();
 
       for (const { id, x, z } of sirens) {
