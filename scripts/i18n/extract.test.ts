@@ -48,8 +48,8 @@ describe('extract.mjs', () => {
       expect(b.meta.register?.pronoun).toBe('你');
       for (const e of b.entries) {
         expect(JSON.stringify([e.fr, e.en, e.examples ?? []])).not.toMatch(/\b(?:undefined|NaN)\b|\[object /);
-        const frEmpty = Array.isArray(e.fr) ? e.fr.every((s) => !s) : !e.fr;
-        const enEmpty = Array.isArray(e.en) ? e.en.every((s) => !s) : !e.en;
+        const frEmpty = Array.isArray(e.fr) ? e.fr.every((s: unknown) => !s) : !e.fr;
+        const enEmpty = Array.isArray(e.en) ? e.en.every((s: unknown) => !s) : !e.en;
         expect(frEmpty, e.id).toBe(false);
         expect(enEmpty, e.id).toBe(false);
         expect(typeof e.maxUnits, e.id).toBe('number');
@@ -142,6 +142,23 @@ describe('extract.mjs', () => {
         { name: 'balls', samples: [3, 5] },
       ],
     });
+  });
+
+  it('extracts gamepad prompts and licence page copy, with samples for dynamic text', () => {
+    expect(byId.get('src/core/gamepads.ts::padTexts.missingOne')).toMatchObject({
+      codeBuilt: true,
+      placeholders: [{ name: 'slot', samples: ['J1', 'J2'] }],
+    });
+    expect(byId.get('src/core/gamepads.ts::padTexts.allReady')).toMatchObject({ en: 'All controllers are ready.' });
+    expect(byId.get('src/pwa/licences.ts::licencePages.gamesLabel')).toMatchObject({ en: 'Games licence' });
+    expect(byId.get('src/pwa/licencesBuild.ts::packages.preact.role')).toMatchObject({ en: 'Web UI library (imported by the app shell and game screens).' });
+    expect(byId.get('src/pwa/licencesBuild.ts::packages.exactHeading')).toMatchObject({ en: 'Exact licence text ({package} {version} · {file})' });
+    const page = [...byId.values()].filter((entry) => entry.file === 'src/pwa/licencesBuild.ts');
+    expect(page).toEqual(expect.arrayContaining([
+      expect.objectContaining({ en: 'Licences and third-party notices · Family games' }),
+      expect.objectContaining({ en: 'Read complete NOTICE (NOTICE.txt)' }),
+    ]));
+    expect([...byId.keys()].filter((id) => /licences\.ts::licencePages\.(?:file|\w+Anchor)$/.test(id))).toEqual([]);
   });
 
   it('classifies UI roles first, excludes narrative play.* from buttons, and never inflates button/option caps', () => {

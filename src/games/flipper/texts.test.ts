@@ -71,7 +71,7 @@ it('speaks the French of the site in every story', () => {
   }
 });
 
-it('keeps stories/show.ts out of the split language chunks and isolates each part story', async () => {
+it('puts stories/show.ts in the late language chunk and isolates each part story', async () => {
   const words = await wordsOf(resolve(import.meta.dirname, '../..'));
   expect(words.get('flipper')).toEqual(['games/flipper/texts.ts']);
   expect(words.get('flipper/mille-et-une-nuits')).toEqual(['games/flipper/stories/arabian-nights.ts']);

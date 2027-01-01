@@ -1475,6 +1475,9 @@ export const BRANCH_EXPANSIONS = {
 
 /** Exact per-file/key sample overrides for functions whose parameter names are ambiguous. */
 export const DOMAIN_SAMPLES = {
+  'src/core/gamepads.ts::padTexts.missingOne': [['J1'], ['J2']],
+  'src/core/gamepads.ts::padTexts.missingMany': [['J1, J2', 'J1'], ['J3, J4', 'J3']],
+  'src/core/gamepads.ts::padTexts.needReady': [['J1'], ['J2, J3']],
   'src/games/quatre-familles-de-mots/texts.ts::hintLinked': [['苹果', '梨子'], ['小猫', '小狗']],
   'src/games/quatre-familles-de-mots/texts.ts::won': [[3, 1, '水果名称'], [2, 3, '交通工具']],
   'src/games/quatre-familles-de-mots/texts.ts::lost': [['水果名称'], ['交通工具']],

@@ -238,6 +238,11 @@ async function createExtractorRunner(root) {
           if (id.replaceAll('\\', '/') === i18nPath) return i18nInstrumented;
           return null;
         },
+        transform(code, id) {
+          if (id === join(root, 'src/core/gamepads.ts')) return `${code}\nexport { padTexts };`;
+          if (id === join(root, 'src/pwa/licencesBuild.ts')) return `${code}\nexport { RUNTIME_PACKAGES };`;
+          return null;
+        },
       },
     ],
   });
@@ -321,7 +326,7 @@ function makeEntry({ group, file, key, fr, en, kind = 'plain', slot, placeholder
 }
 
 /** Walks parallel `fr` and `en` values from a text module and emits JSONL entries (recording any FR/EN asymmetry). */
-export function walkPairedTree({ group, file, fr, en, frParent, enParent, prefix = '', entries, unreachable, glossary, isCube = false, forceKind }) {
+export function walkPairedTree({ group, file, fr, en, frParent = undefined, enParent = undefined, prefix = '', entries, unreachable, glossary, isCube = false, forceKind = undefined }) {
   const typeOfVal = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
   if (typeOfVal(fr) !== typeOfVal(en)) {
     unreachable.push({
@@ -1041,6 +1046,49 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
   }
 }
 
+/** Extracts the licence page copy. Linked texts are reproduced verbatim by the build. */
+async function extractLicences({ root, runner, entries, glossary, visitedFiles }) {
+  const pages = 'src/pwa/licences.ts';
+  visitedFiles.add(pages);
+  const { mod: { licencePages } } = await runner.load(pages);
+  const add = (file, key, fr, en, extra = {}) => entries.push(makeEntry({ group: 'shell', file, key, fr, en, glossary, ...extra }));
+  for (const key of ['label', 'gamesLabel', 'noticesLabel']) {
+    add(pages, `licencePages.${key}`, licencePages.fr[key], licencePages.en[key]);
+  }
+
+  const file = 'src/pwa/licencesBuild.ts';
+  visitedFiles.add(file);
+  const { mod: { RUNTIME_PACKAGES } } = await runner.load(file);
+  const headings = new Set();
+  for (const pkg of RUNTIME_PACKAGES) {
+    add(file, `packages.${pkg.name}.role`, pkg.role.fr, pkg.role.en);
+    for (const extra of [...(pkg.extras ?? []), ...(pkg.firstPart ? [pkg.firstPart] : [])]) {
+      if (headings.has(extra.heading.fr)) continue;
+      headings.add(extra.heading.fr);
+      add(file, `packages.${pkg.name}.${extra.file}.heading`, extra.heading.fr, extra.heading.en);
+    }
+  }
+  const source = readFileSync(join(root, file), 'utf8');
+  const page = source.slice(source.indexOf('function renderHtml('), source.indexOf('export async function buildLicenceAssets('));
+  // Paths, anchors and the other language's name are outside these pairs of string literals.
+  const literal = String.raw`'((?:\\.|[^'\\])*)'`;
+  const pairs = [...page.matchAll(new RegExp(String.raw`\bfr\s*\?\s*${literal}\s*:\s*${literal}`, 'g'))];
+  for (const [index, [, fr, en]] of pairs.entries()) {
+    add(file, `renderHtml.text[${index}]`, unescapeJsString(fr), unescapeJsString(en), { inlineCode: true });
+  }
+  const exact = /fr: `(Texte exact [^`]+)`,\s*en: `(Exact licence text [^`]+)`/.exec(source);
+  if (!exact) throw new Error(`${file}: missing the exact licence heading`);
+  const template = (text) => text.replaceAll('${manifest.name}', '{package}').replaceAll('${manifest.version}', '{version}').replaceAll('${licenseName}', '{file}');
+  add(file, 'packages.exactHeading', template(exact[1]), template(exact[2]), {
+    codeBuilt: true,
+    placeholders: [
+      { name: 'package', samples: ['preact'] },
+      { name: 'version', samples: ['11.3.0'] },
+      { name: 'file', samples: ['LICENSE'] },
+    ],
+  });
+}
+
 /** Extracts shell, shared, and app-level texts. */
 async function extractNonGameGroups({ root, runner, groups, unreachable, glossary, visitedFiles }) {
   // --- SHELL ---
@@ -1067,6 +1115,14 @@ async function extractNonGameGroups({ root, runner, groups, unreachable, glossar
     if (fr && en) {
       walkPairedTree({ group: 'shell', file: rel, fr, en, entries: shellEntries, unreachable, glossary });
     }
+  }
+
+  await extractLicences({ root, runner, entries: shellEntries, glossary, visitedFiles });
+  {
+    const file = 'src/core/gamepads.ts';
+    visitedFiles.add(file);
+    const { mod: { padTexts: { fr, en } } } = await runner.load(file);
+    walkPairedTree({ group: 'shell', file, fr, en, prefix: 'padTexts', entries: shellEntries, unreachable, glossary });
   }
 
   // Inline ternaries / records in shell/pwa/core/ergo
@@ -1601,6 +1657,7 @@ export async function extractAll({ root = DEFAULT_ROOT, outDir = DEFAULT_OUT, wr
   }
 
   const perGame = {};
+  /** @type {Record<string, number>} */
   const perGroup = {};
   let totalEntries = 0;
   for (const [, data] of groups) {

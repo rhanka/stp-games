@@ -103,6 +103,13 @@ it('cuts lines in a canvas only with the helper that ties the signs', () => {
   for (const game of ['chacun-sa-part', 'cube', 'la-corde-a-sauter', 'mot-mystere', 'ponts-et-ilots', 'sudoku']) {
     expect(sources[`../games/${game}/${game === 'ponts-et-ilots' ? 'round' : 'view'}.ts`]).toContain('tokensOf(tied(text))');
   }
+  expect(sources['../games/a-sa-place/page.ts']).toContain('tokensOf(tied(sentence))');
+  expect(sources['../games/echecs/schoolView.ts']).toContain('const text = tied(sentence)');
+  expect(sources['../games/echecs/schoolView.ts']).toContain('tokensOf(text).reverse()');
+  expect(sources['../games/le-message-code/view2d.ts']).toContain('tokensOf(text)');
+  expect(sources['../games/echecs/schoolView.ts']).not.toContain("lastIndexOf(' ')");
+  expect(sources['../games/a-sa-place/page.ts']).not.toContain("split(' ')");
+  expect(sources['../games/le-message-code/view2d.ts']).not.toContain("split(' ')");
 });
 
 it('follows a player who goes from the finger to the keys in the middle of a round', () => {

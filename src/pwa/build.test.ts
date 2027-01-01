@@ -11,7 +11,10 @@ import { shareOf, sharesFor } from '../core/shares';
 import { firstPart } from '../shell/catalogue/firstPart';
 import cards from 'virtual:cards';
 import { texts as limitTexts } from '../shell/limits/texts';
+import { createLibrary } from './library';
 import { readShare } from './pack';
+import { writePacks } from './plugin';
+import { FakeCaches, memory, start } from './testSite';
 import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, findCode, findCore, findInstrumentSamples, findKept, findLanguages, findLater, findLaters, findMusic, findPacks, findPainter, findParents, findParts, findRecordedPlayer, findRest, findScene, findShowcase, findSound, findStories, findWords, type GameWeight, LIMITS, SPARE, transferSize } from './packs';
 import { CONTACT_EMAIL, privacyPages } from './privacy';
 
@@ -29,7 +32,7 @@ const plan = (files: Record<string, Output>) => files as unknown as Bundle;
 beforeAll(() => vi.stubEnv('NODE_ENV', 'production')); // otherwise the build is one for development
 afterAll(() => vi.unstubAllEnvs());
 
-it('publishes the active language of game, part and story texts in each download list', { timeout: 60_000 }, async () => {
+it('stores both offline languages for large games and parts and keeps every split word chunk', { timeout: 60_000 }, async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'stp-packs-'));
   try {
     const files = plan(await bundle({}, outDir));
@@ -37,26 +40,73 @@ it('publishes the active language of game, part and story texts in each download
     const shares = await Promise.all((await readdir(assets)).filter((name) => /^packs-.*\.json$/.test(name))
       .map((name) => readFile(join(assets, name), 'utf8')));
     const [player] = findRecordedPlayer(files);
+    const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
+    const packs = findPacks(files, games);
+    const words = findWords(files);
     for (const language of ['fr', 'en'] as const) {
-      const packs = shares.flatMap((share) => readShare(share, language).packs);
-      const pathsOf = (id: string) => packs.find((pack) => pack.id === id)!.files.map(([path]) => decodeURI(path.slice(2)));
-      for (const id of ['sudoku', 'ecris-et-hop', 'flipper/tour-du-monde']) {
+      const lists = shares.flatMap((share) => readShare(share, language).packs);
+      const pathsOf = (id: string) => lists.find((pack) => pack.id === id)!.files.map(([path]) => decodeURI(path.slice(2)));
+      for (const id of ['sudoku', 'ecris-et-hop']) {
         const languages = pathsOf(id).flatMap((path) => /virtual:words-(fr|en)\//.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
         expect.soft(languages, `${id} in ${language}`).toEqual([language]);
       }
       const languages = pathsOf('bac-endormi').flatMap((path) => /\/scenario\.json\?language=(fr|en)$/.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
       expect(languages, `bac-endormi in ${language}`).toEqual([language]);
     }
-    const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
-    const offline = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1])['flipper/recorded-loops'];
+    // The catalogue has no large games. Publish the real Sudoku files as a large test pack.
+    const largeSite: Record<string, string> = { 'index.html': '<head></head>' };
+    const largeFiles = new Map([['sudoku', packs.get('sudoku')!]]);
+    const largeFs = memory(largeSite);
+    const { shares: [largeShare] } = await writePacks({
+      ...largeFs,
+      readFile: (path) => path === 'dist/index.html' ? largeFs.readFile(path) : readFile(join(outDir, path.slice(5))),
+    }, 'dist', [{ id: 'sudoku', weight: 'large' }], largeFiles, [], words);
+    const base = 'https://games.example/';
+    for (const [id, available] of [['sudoku', [largeSite[largeShare]]], ['flipper/tour-du-monde', shares]] as const) {
+      for (const [before, after] of [['fr', 'en'], ['en', 'fr']] as const) {
+        const caches = new FakeCaches();
+        const storage = caches as unknown as CacheStorage;
+        const packsIn = (language: 'fr' | 'en') => available.flatMap((share) => readShare(share, language).packs);
+        const published = packsIn(before).find((pack) => pack.id === id)!;
+        expect(id.includes('/') ? published.part : published.large, id).toBe(true);
+        const library = createLibrary();
+        const online = async (url: string) => new Response(await readFile(join(outDir, decodeURI(url.slice(base.length)))));
+        await library.open(packsIn(before), { base, caches: storage, fetch: online });
+        expect(await library.ensure(id), `download ${id} in ${before}`).toBe(true);
+
+        const offline = vi.fn(async () => new Response(null, { status: 503 }));
+        const reopened = createLibrary();
+        await reopened.open(packsIn(after), { base, caches: storage, fetch: offline });
+        expect.soft(await reopened.ensure(id), `reopen ${id} offline in ${after}`).toBe(true);
+        expect.soft(offline, `network requests for ${id} in ${after}`).not.toHaveBeenCalled();
+        const active = [...words].find(([path, language]) => language === after && files[path].facadeModuleId?.endsWith(`/${id}`))![0];
+        const serving = start({ 'sw.js': worker }, base, caches, [], {});
+        expect.soft(await serving.request(base + encodeURI(active)), `${id} words in ${after}`).toBe(await readFile(join(outDir, active), 'utf8'));
+        expect.soft(serving.fetch).not.toHaveBeenCalled();
+      }
+    }
+
+    const downloads = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1]) as Record<string, [string, string][]>;
+    const offline = downloads['flipper/recorded-loops'];
     expect(offline).toContainEqual([`./${player}`, expect.stringMatching(/^sha256-/)]);
     expect(offline).toContainEqual(['./music/ile-au-tresor.mp3', expect.stringMatching(/^sha256-/)]);
     const stored = JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(worker)![1]);
-    const kept = new Set(stored.map(([path]: [string]) => path));
-    for (const [path] of findWords(files)) {
-      if (files[path].facadeModuleId?.endsWith('/sudoku')) expect(kept.has(`./${path}`), path).toBe(true);
+    const kept = new Set(stored.map(([path]: [string, string]) => path));
+    const part = new Set(downloads['flipper/tour-du-monde'].map(([path]) => path));
+    const tableWords = [...words.keys()].filter((path) => files[path].facadeModuleId?.endsWith('/flipper/tour-du-monde'));
+    expect(tableWords.map((path) => words.get(path)).sort()).toEqual(['en', 'fr']);
+    for (const path of tableWords) expect(part.has(`./${path}`), path).toBe(true);
+    const small = new Set([...findLater(files, packs), ...findKept(files, games)]);
+    const parts = [...packs].filter(([id]) => id.includes('/'));
+    for (const [id, paths] of packs) if (!id.includes('/')) for (const path of paths) small.add(path);
+    for (const path of words.keys()) {
+      const url = `./${encodeURI(path)}`;
+      const owners = parts.filter(([, list]) => list.includes(path)).map(([id]) => id);
+      const inBase = small.has(path) || owners.length === 0;
+      expect(kept.has(url), path).toBe(inBase);
+      for (const id of owners) expect(downloads[id].some(([file]) => file === url), `${id}: ${path}`).toBe(!inBase);
     }
-    expect(stored).toContainEqual(offline.find(([path]: [string]) => path === `./${player}`));
+    expect(stored).toContainEqual(offline.find(([path]) => path === `./${player}`));
     expect(await readFile(join(outDir, 'index.html'), 'utf8')).not.toContain(player);
   } finally {
     await rm(outDir, { recursive: true, force: true });
