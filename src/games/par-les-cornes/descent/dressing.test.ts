@@ -1,50 +1,66 @@
-// When the files of the riders come late, in the middle of the race.
+// Only dressed meshes may appear on the title or the mountain.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import type { Renderer3D } from '../../../gl3d/types';
 import { LEVELS } from '../levels';
-import { createRace, idle, step } from '../race';
+import { createRace, stand } from '../race';
 import { RIDER_IDS } from '../riders';
+import { createShow } from '../show';
 import { track } from '../testHands';
 import { createPlay } from './play';
 import { parseCar } from './rig';
 import type { Rigs } from './rigs';
+import { createWardrobe } from './wardrobe';
 
 const rig = (name: string) => { const bytes = gunzipSync(readFileSync(`${import.meta.dirname}/assets/rider-${name}.car`)); return parseCar(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer); };
 const rigs: Rigs = { board: { near: rig('board-near'), far: rig('board-far') }, skis: { near: rig('ski-near'), far: rig('ski-far') } };
 
-it('changes no rider near by while the person is in the air, then under a cloud of snow, whatever moves are reduced', () => {
-  for (const reducedMotion of [false, true]) {
-    const race = createRace(track(), RIDER_IDS, 3, LEVELS.tranquille), [me] = race.riders, play = createPlay(race, 0);
-    let plain = 0, mist = 0, cores = 0, dressed = 0;
-    const marks: Partial<Renderer3D> = {
-      width: 390, height: 700, level: 'high', reducedMotion, sphere: () => void plain++,
-      still(name) { if (name.startsWith('rider-')) dressed++; },
-      halo(_x, _y, _z, size, color, kind) {
-        if (kind === 'mist') mist++;
-        if (kind === undefined && size >= 2.8 && color[3] === 1) cores++;
-      },
-    };
-    const r3 = new Proxy(marks, { get: (target, key) => target[key as keyof Renderer3D] ?? (() => {}) }) as unknown as Renderer3D;
-    const draw = (files?: Rigs) => { plain = mist = cores = dressed = 0; play.draw(r3, 1 / 60, 0, files, undefined); return { plain, mist, cores, dressed }; };
-    const ride = () => { step(race, [idle(), ...race.riders.slice(1).map(() => null)]); play.step(reducedMotion); };
-    for (let i = 0; i < 60 * 60 && !(me.air && me.hang > 0.6); i++) ride();
-    expect(me.air).toBe(true);
-    // The others come near, to be seen by the eye.
-    for (const [i, r] of race.riders.entries()) if (i) Object.assign(r, { x: me.x + (i - 2.5) * 1.2, y: me.y, z: me.z, way: me.way, s: me.s });
-    const before = draw().plain;
-    expect(before).toBe(race.riders.length);
-    // The clothes are cut while the flight lasts, a little in each frame: nobody puts them on.
-    for (let i = 0; i < 400; i++) expect(draw(rigs).plain).toBe(before);
-    for (let i = 0; i < 600 && me.air; i++) ride();
-    expect(me.air).toBe(false);
-    const quiet = draw(rigs);
-    expect(quiet.plain).toBe(0);
-    expect(quiet.mist).toBeGreaterThanOrEqual(20);
-    expect(quiet.cores).toBeGreaterThanOrEqual(2);
-    expect(quiet.dressed).toBe(0);
-    for (let i = 0; i < 8; i++) { ride(); draw(rigs); }
-    expect(dressed).toBeGreaterThan(0);
+it.each([false, true])('draws only dressed riders, even with late files (reduced motion: %s)', (reducedMotion) => {
+  let available = false;
+  const clothes = createWardrobe(() => available ? rigs : undefined), show = createShow(clothes);
+  let drawn: string[] = [];
+  const spy = {
+    width: 412, height: 915, level: 'high', reducedMotion,
+    sphere() { throw new Error('An undressed rider was drawn'); },
+    box(_x: number, _y: number, _z: number, width: number) {
+      // Only the small flakes use a primitive box in the race or on the title.
+      expect(width).toBeLessThan(.03);
+    },
+    still(name: string) {
+      if (/^(rider|show)-/.test(name)) drawn.push(name);
+    },
+  };
+  const r3 = new Proxy(spy, { get: (target, key) => target[key as keyof typeof spy] ?? (() => {}) }) as unknown as Renderer3D;
+  function start(hero = RIDER_IDS[0]) {
+    const race = createRace(track(), [hero, ...RIDER_IDS.filter((id) => id !== hero)], 3, LEVELS.tranquille);
+    const play = createPlay(race, 0, clothes);
+    const draw = (stamp: number) => { drawn = []; play.draw(r3, 1 / 60, stamp, undefined); };
+    return { race, play, draw };
   }
+
+  show.draw3d(r3, { qui: 'sacha' }, 0);
+  expect(drawn).toEqual([]);
+  const first = start();
+  for (let i = 0; i < 10; i++) first.draw(i * 17);
+  expect(first.play.dressed).toBe(false);
+  expect(drawn).toEqual([]);
+
+  available = true;
+  for (let i = 0; i < 2000 && !first.play.dressed; i++) first.draw(i * 17);
+  expect(first.play.dressed).toBe(true);
+  expect(drawn).toHaveLength(5);
+
+  for (const hero of [RIDER_IDS[0], RIDER_IDS[4]]) {
+    const next = start(hero);
+    for (let i = 0; i < 2000 && !next.play.dressed; i++) next.draw(i * 17);
+    expect(next.play.dressed).toBe(true);
+    for (const [i, rider] of next.race.riders.entries()) if (i) stand(next.race, i, { s: rider.s + 30 });
+    next.draw(1000);
+    expect(drawn).toEqual(['rider-0-0', 'rider-1-1', 'rider-2-1', 'rider-3-1', 'rider-4-1']);
+    drawn = [];
+    show.draw3d(r3, { qui: hero }, 0);
+    expect(drawn).toEqual([`show-${hero}`]);
+  }
+  show.dispose?.();
 });

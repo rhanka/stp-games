@@ -1,4 +1,4 @@
-/** Fetches the four models of the riders and the painted horizon once the page shows the race. A race can begin without them: simple riders stand in. */
+/** Downloads the four source meshes and the painted horizon. */
 import type { Model } from '../../../gl3d/scene';
 import { band } from './far';
 import { parseCar, type Rig } from './rig';
@@ -24,22 +24,27 @@ function streamed<T>(url: string, lifetime: AbortSignal, decode: (reply: Respons
 const open = async (reply: Response) => parseCar(await new Response(reply.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
 export type Rigs = Readonly<Record<'board' | 'skis', { readonly near: Rig; readonly far: Rig }>>;
-export function createFiles() {
-  const lifetime = new AbortController();
-  const files = [
+let riderFiles: (() => Rig | undefined)[] | undefined;
+let rigs: Rigs | undefined;
+/** The title and successive rounds share the same downloads. */
+export function loadRigs(): Rigs | undefined {
+  if (rigs || typeof window === 'undefined') return rigs;
+  riderFiles ??= [
     new URL('./assets/rider-board-near.car', import.meta.url).href,
     new URL('./assets/rider-board-far.car', import.meta.url).href,
     new URL('./assets/rider-ski-near.car', import.meta.url).href,
     new URL('./assets/rider-ski-far.car', import.meta.url).href,
-  ].map((url) => streamed(url, lifetime.signal, open));
+  ].map((url) => streamed(url, new AbortController().signal, open));
+  const [a, b, c, d] = riderFiles.map((file) => file());
+  if (a && b && c && d) rigs = { board: { near: a, far: b }, skis: { near: c, far: d } };
+  return rigs;
+}
+
+export function createHorizon() {
+  const lifetime = new AbortController();
   const horizon = new URL('./assets/horizon.webp', import.meta.url).href;
   const far = streamed(horizon, lifetime.signal, async (reply) => band(await createImageBitmap(await reply.blob(), { premultiplyAlpha: 'none' })), (model) => model.atlas?.close());
   return {
-    /** All four, or nothing yet. */
-    rigs(): Rigs | undefined {
-      const [a, b, c, d] = files.map((file) => file());
-      return a && b && c && d ? { board: { near: a, far: b }, skis: { near: c, far: d } } : undefined;
-    },
     horizon: (): Model | undefined => far(),
     dispose() { lifetime.abort(); far()?.atlas?.close(); },
   };

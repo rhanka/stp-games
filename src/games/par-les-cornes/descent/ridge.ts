@@ -221,9 +221,8 @@ export function createRidge(track: Track, decorate: Decorate) {
   return {
     /** Start with a coarse patch under the rider. Detail and the rest of the snow come during the countdown. */
     prime(s: number, way = 0, low = false) {
-      for (const job of wanted(s, way, low).show.slice(0, 2)) {
-        if (!slots.has(job.key)) make({ ...job, net: NETS.far, few: true }, Infinity);
-      }
+      const [job] = wanted(s, way, low).show;
+      if (job && !slots.has(job.key)) make({ ...job, net: NETS.far, few: true }, Infinity);
     },
     /** `whole`: in the race no strip of the picture may be missing. One that its turn has not reached is finished at once, whatever its time. Returns how many are missing. */
     draw(r: Renderer3D, s: number, way: number, low: boolean, whole = false) {

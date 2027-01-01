@@ -261,8 +261,9 @@ export function* dress({ model, poses }: Rig, recipe: Recipe, craft: 'board' | '
  * A dressed rider for the distance: points of the same joint that share a small cube become one. The cube grows until the triangles are few enough,
  * clothes, hat and horn included. From twelve metres away the shape is the same.
  */
-export function* thin({ poses, model }: Rig, most = 1200): Generator<undefined, Rig> {
+export function* thin({ poses, model }: Rig, middle: (rig: Rig) => void): Generator<undefined, Rig> {
   const { vertices, indices } = model, shorts = new Uint16Array(vertices.buffer, vertices.byteOffset), count = vertices.length / MODEL_FLOATS, to = new Uint32Array(count);
+  let madeMiddle = false;
   for (let cell = .016; ; cell *= 1.14) {
     yield; // the one who waits for it can rest
     const cubes = new Map<number, number>(), kept: number[] = [];
@@ -280,11 +281,15 @@ export function* thin({ poses, model }: Rig, most = 1200): Generator<undefined, 
       const low = min(a, b, c), key = a === low ? (a * count + b) * count + c : b === low ? (b * count + c) * count + a : (c * count + a) * count + b;
       if (!seen.has(key)) seen.add(key), kept.push(a, b, c);
     }
-    if (kept.length > most * 3) continue;
+    const far = kept.length <= 1200 * 3;
+    if (!far && (madeMiddle || kept.length > 2700 * 3)) continue;
     // Only the points that are used, one after the other.
     const used = [...new Set(kept)], place = new Map(used.map((old, i) => [old, i])), out = new Float32Array(used.length * MODEL_FLOATS);
     used.forEach((old, i) => out.set(vertices.subarray(old * MODEL_FLOATS, (old + 1) * MODEL_FLOATS), i * MODEL_FLOATS));
-    return { poses, model: { vertices: out, indices: Uint32Array.from(kept, (old) => place.get(old)!), joints: new Float32Array(JOINTS * 12) } };
+    const rig = { poses, model: { vertices: out, indices: Uint32Array.from(kept, (old) => place.get(old)!), joints: new Float32Array(JOINTS * 12) } };
+    if (!madeMiddle) { middle(rig); madeMiddle = true; }
+    if (far) return rig;
+    yield;
   }
 }
 

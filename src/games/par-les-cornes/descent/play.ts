@@ -3,10 +3,10 @@ import { perspective } from '../../../gl3d/matrix';
 import { MODEL_FLOATS, type Model } from '../../../gl3d/renderer';
 import { half } from '../../../gl3d/bake';
 import type { EyeView, Renderer3D } from '../../../gl3d/types';
-import { CREW, dress, SIGNED, signed, thin } from './crew';
+import { CREW, SIGNED } from './crew';
 import { decorate } from './decor';
-import { blendPoses, JOINTS, POSES, type Rig } from './rig';
-import type { Rigs } from './rigs';
+import { blendPoses, JOINTS, POSES } from './rig';
+import { type Outfit, raceOutfits, wardrobe } from './wardrobe';
 import { DT, type Race, type Rider, speedOf } from '../race';
 import { RIDERS } from '../riders';
 import { chance, clamp, crossAt, ease, type Frame, frameAt, isGap, liftAt, newCross, newFrame, newLift, read, type Under, underAt } from '../ribbon';
@@ -42,30 +42,28 @@ function discsFor(riders: number): Model & { revision: number } {
   return { vertices, indices: Uint32Array.from(indices), revision: 0 };
 }
 
-/** `rigs`: for the eye, near by and far away. */
-interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; /** Clothes that are ready, and wait for a moment when nobody sees the change. */ next: { readonly rigs: readonly Rig[]; readonly own: Rig['poses'] } | null; /** Time behind the dense centre of the dressing cloud. */ covered: number; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
-interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2 | 3; tint: number; seed: number }
+interface Figure { clothes?: readonly [Outfit, Outfit]; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
+interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2; tint: number; seed: number }
 
-export function createPlay(race: Race, seat: number) {
+export function createPlay(race: Race, seat: number, clothes = wardrobe) {
   const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
   let slow = false;
-  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, next: null, covered: 0, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
-  /** The riders put their clothes on, the person first, a few milliseconds in each frame. */
-  function* clothe(rigs: Rigs) {
-    for (const i of [seat, ...race.riders.keys()].filter((v, k, all) => all.indexOf(v) === k)) {
-      const recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = yield* dress(far, recipe, crafts[i], false), beside = yield* thin(plain, 2700);
-      yield;
-      const pair = i === seat ? [yield* dress(close, recipe, crafts[i], true), beside] : [beside, yield* thin(plain)];
-      figures[i].next = { own: signed(plain.poses, recipe.hold), rigs: pair };
-      yield;
+  const figures = race.riders.map((): Figure => ({ weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
+  const wanted = raceOutfits(race.riders.map((r) => r.id), race.riders[seat].id);
+  let dressed = 0;
+  function goOnDressing() {
+    if (dressed === figures.length) return;
+    clothes.prepare(wanted);
+    // Bring one rider into the picture at a time so the first uploads are spread across frames.
+    for (const [i, r] of race.riders.entries()) {
+      if (figures[i].clothes) continue;
+      const near = clothes.copy(r.id, i === seat ? 'near' : 'middle');
+      const far = clothes.copy(r.id, i === seat ? 'middle' : 'far');
+      if (!near || !far) continue;
+      figures[i].clothes = [near, far];
+      dressed++;
+      break;
     }
-  }
-  let clothes: ReturnType<typeof clothe> | undefined, dressed = false;
-  function goOnDressing(rigs: Rigs | undefined) {
-    if (dressed || !rigs) return;
-    clothes ??= clothe(rigs);
-    const began = performance.now();
-    do dressed = !!clothes.next().done; while (!dressed && performance.now() - began < 5);
   }
   const flakes: Flake[] = [];
   let seed = 1;
@@ -89,25 +87,9 @@ export function createPlay(race: Race, seat: number) {
     flakes.push({ x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], age: 0, life, size, kind, tint, seed: (seed += 7) % 97 });
   }
 
-  /** A rider changes far away, behind the eye, or in a cloud of snow that hides it; nobody near by does while the person is in the air. */
-  function change(i: number, unseen: boolean) {
-    const fig = figures[i], r = race.riders[i];
-    if (!fig.next || !(unseen || !race.riders[seat].air)) return;
-    Object.assign(fig, fig.next, { next: null });
-    if (unseen) return;
-    // Reveal the dressed rider as the cloud starts to disperse.
-    fig.covered = .12;
-    for (const high of [.28, 1.58]) {
-      flakes.push({ x: r.x, y: r.y + high, z: r.z, vx: r.vx, vy: r.vy + .8, vz: r.vz, age: 0, life: .5, size: 3.2, kind: 3, tint: 0xffffff, seed: 0 });
-    }
-    for (let k = 0; k < 20; k++) {
-      const a = k * 2.4, high = .15 + 1.7 * k / 19, out = .15 + .3 * chance(k, i, 51);
-      flakes.push({ x: r.x + cos(a) * out, y: r.y + high, z: r.z + sin(a) * out, vx: r.vx + cos(a) * .9, vy: r.vy + .8, vz: r.vz + sin(a) * .9, age: 0, life: .5 + .3 * chance(k, i, 52), size: 1, kind: 1, tint: 0xffffff, seed: (seed += 7) % 97 });
-    }
-  }
-
   return {
     camera: cam,
+    get dressed() { return dressed === figures.length; },
     prime(low: boolean) { slow = low; ridge.prime(race.riders[seat].s, race.riders[seat].way, low); },
     /** After each step of the race. */
     step(calm: boolean) {
@@ -151,8 +133,8 @@ export function createPlay(race: Race, seat: number) {
       }
     },
     /** Returns whether the snow in sight is whole: until then something must hide it. */
-    draw(r3: Renderer3D, dt: number, when: number, rigs: Rigs | undefined, far: Model | undefined): boolean {
-      goOnDressing(rigs);
+    draw(r3: Renderer3D, dt: number, when: number, far: Model | undefined): boolean {
+      goOnDressing();
       const me = race.riders[seat], calm = r3.reducedMotion, { width, height } = r3, aspect = width / height, way = race.track.ways[me.way];
       const v = speedOf(me), zoom = clamp((v - 12) / 24, 0, 1), big = me.air && (me.kick?.big || me.airTime + me.hang > 2), share = me.air ? me.airTime / max(.2, me.airTime + me.hang) : 0;
       // The way of the run a little ahead, and the way that the rider really goes.
@@ -202,17 +184,17 @@ export function createPlay(race: Race, seat: number) {
 
       race.riders.forEach((r, i) => {
         const fig = figures[i];
-        fig.covered = max(0, fig.covered - dt);
+        if (!fig.clothes) return;
         const gone = hypot(r.x - eye[0], r.y - eye[1], r.z - eye[2]);
         const behind = (r.x - eye[0]) * fo[0] + (r.y - eye[1]) * fo[1] + (r.z - eye[2]) * fo[2] < -2;
-        change(i, i !== seat && (behind || gone > 90));
         if (i !== seat && gone > 190) { disc(i, r, null); return; }
         const ground = floor(r);
         if (fig.grown) { fig.grown = false; marks(i, eye); sheet.revision++; }
         disc(i, r, ground);
-        if (behind || fig.covered > 0) return;
+        if (behind) return;
         // Nobody stands between the eye and the rider one follows.
-        if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, fig, i, dt, crafts[i], i === seat ? Number(low) : Number(low || gone > 15));
+        const light = Number(low || i !== seat && gone > 15);
+        if (i === seat || hypot(r.x - eye[0], r.y + .9 - eye[1], r.z - eye[2]) > 3.7) rider(r3, r, fig, i, dt, crafts[i], fig.clothes[light], light);
       });
       discs.revision++;
       r3.still('marks', () => sheet, () => {}, sheet, true);
@@ -221,16 +203,17 @@ export function createPlay(race: Race, seat: number) {
       for (const q of flakes) {
         const t = q.age / q.life, d = (q.x - eye[0]) * fo[0] + (q.y - eye[1]) * fo[1] + (q.z - eye[2]) * fo[2];
         if (d < .9) continue;
-        if (q.kind === 3) r3.halo(q.x, q.y, q.z, q.size, [.97, .95, 1, 1 - ease(t)]);
-        else if (q.kind === 2) r3.halo(q.x, q.y, q.z, q.size * (1 - .55 * t), color(q.tint, .62 * (1 - t)));
+        if (q.kind === 2) r3.halo(q.x, q.y, q.z, q.size * (1 - .55 * t), color(q.tint, .62 * (1 - t)));
         else if (q.kind === 1) { const s = q.size * (.8 + 1.9 * t); r3.halo(q.x, q.y, q.z, s, [1, .95, .97, .62 * (1 - t) * clamp((d - 1.4) / 2, 0, 1)], 'mist', s, q.seed, q.age); } else r3.halo(q.x, q.y, q.z, q.size, [1, .93, .86, .85 * (1 - t)]);
       }
       // What falls from the sky goes by faster and faster.
-      if (!calm) for (let i = 0; i < (low ? 16 : 34); i++) {
+      const waiting = race.time < 0 || dressed < figures.length;
+      if (!calm || waiting) for (let i = 0; i < (calm ? 10 : low ? 16 : 34); i++) {
         const k = Math.floor(me.s / 14) + (i % 3), d = k * 14 + 14 * chance(k, i, 41) - me.s + 3;
         if (d < 1 || d > 34) continue;
         const a = TAU * chance(k, i, 42), q = 1.4 + 4.6 * chance(k, i, 43);
-        const c: V = [0, 1, 2].map((j) => eye[j] + fo[j] * (d + 1) + ri[j] * cos(a) * q + u[j] * sin(a) * q * .9) as V;
+        const fall = waiting ? 3 * ((when / 5400 + chance(k, i, 44)) % 1) : 0;
+        const c: V = [0, 1, 2].map((j) => eye[j] + fo[j] * (d + 1) + ri[j] * cos(a) * q + u[j] * (sin(a) * q * .9 - fall)) as V;
         r3.push(); r3.translate(...c); r3.rotateY(-atan2(cam.f[0], -cam.f[2])); r3.rotateX(Math.asin(cam.f[1])); r3.box(0, 0, 0, .018, .018, .05 + v * .032 * (me.boost > 0 ? 1.7 : 1), [1, .96, .95, .34 + .3 * zoom], 0); r3.pop();
       }
       return !missing;
@@ -270,21 +253,8 @@ export function createPlay(race: Race, seat: number) {
     r3.rotateY(-r.heading); r3.rotateX(r.pitch); r3.rotateZ(-r.edge * .2 * free);
   }
 
-  /** Somebody in two colours, as long as the models are on their way, or for good when they do not come. */
-  function stranger(r3: Renderer3D, r: Rider, [one, two]: readonly [number, number]) {
-    const low = .22 * r.crouch;
-    stance(r3, r, 1);
-    r3.translate(0, .86, 0); r3.rotateY(-r.spin); r3.rotateX(r.flip); r3.translate(0, -.86, 0);
-    r3.box(0, .05, 0, 1.5, .03, .28, color(two, 1));
-    for (const side of [-1, 1]) { r3.box(side * .22, .45 - low / 2, 0, .17, .8 - low, .2, color(0x2b2440, 1)); r3.box(side * .33, 1.15 - low, 0, .13, .6, .15, color(one, 1)); }
-    r3.box(0, 1.15 - low, 0, .46, .62, .28, color(one, 1), .1);
-    r3.sphere(0, 1.64 - low, 0, .19, color(two, 1));
-    r3.pop();
-  }
-
-  function rider(r3: Renderer3D, r: Rider, fig: Figure, i: number, dt: number, craft: 'board' | 'skis', light: number) {
-    const recipe = CREW[r.id], { weights } = fig, rig = fig.rigs[light], v = speedOf(r);
-    if (!rig || !fig.own) { stranger(r3, r, recipe.glow); return; }
+  function rider(r3: Renderer3D, r: Rider, fig: Figure, i: number, dt: number, craft: 'board' | 'skis', { rig, own: pose }: Outfit, light: number) {
+    const recipe = CREW[r.id], { weights } = fig, v = speedOf(r);
     const { joints } = rig.model;
     const fall = r.fall > 0 ? sin(PI * clamp(1 - r.fall / .95, .06, 1) ** .52) ** .58 : 0, land = r.air ? 0 : clamp(r.landed / .3, 0, 1) * (1 - fall), free = 1 - fall - land;
     fig.sign = near(fig.sign, Number(r.air && r.signed && r.hang > .3), 9, dt);
@@ -294,7 +264,7 @@ export function createPlay(race: Race, seat: number) {
     const own = fig.sign > .04;
     if (own) { for (let k = 0; k < POSES; k++) wanted[k] *= 1 - fig.sign; wanted[SIGNED] = fig.sign; }
     for (let k = 0; k < POSES; k++) weights[k] = near(weights[k], wanted[k], own ? 20 : 14, dt);
-    blendPoses(own ? fig.own : rig.poses, weights, joints, fig.world);
+    blendPoses(own ? pose : rig.poses, weights, joints, fig.world);
     // What hangs free follows late: it is pulled by the speed and by the change of height.
     const pull = clamp(v / 26, 0, 1.2), wind = .9 * pull + (r.air ? .35 : 0), goal = wind + .16 * sin(race.time * (7 + i) + i) * pull - clamp(r.vy * .02, -.5, .5);
     fig.swingV = fig.swingV * (1 - 5 * dt) + (goal - fig.swing) * 60 * dt; fig.swing += fig.swingV * dt;
