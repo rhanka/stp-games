@@ -33,12 +33,12 @@ async function saveShade(name, A, B, w, h) {
 }
 for (const [scheme, mood] of [['light', 'day'], ['dark', 'night']]) {
   const n = (s) => `${s}-${scheme}`;
-  if (want(n('hero-echecs'))) await save(n('hero-echecs'), await focus(await shot('./chess.mjs', 'play', { mood, up: null, marks: [], take: null, out: false, cam: { eye: [-2.6, 3.3, 9.6], target: [-0.1, 0.62, 0.4], fov: 33 } }, 720, 800), 720, 800, { from: 10.5, to: 17, radius: 9 }), 720, 800, 40);
+  if (want(n('hero-echecs'))) await save(n('hero-echecs'), await focus(await shot('./chess.mjs', 'play', { mood, up: null, marks: [], take: null, out: false, cam: { eye: [-2.6, 3.3, 9.6], target: [-0.1, 0.62, 0.4], fov: 33 } }, 720, 800), 720, 800, { from: 10.5, to: 17, radius: 9 }), 720, 800, mood === 'night' ? 30 : 40);
   if (want(n('hero-petit-saut'))) await save(n('hero-petit-saut'), await focus(await shot('./garden.mjs', 'crossing', { mood }, 720, 800), 720, 800, { from: 9, to: 16, radius: 12 }), 720, 800, 40);
   if (want(n('shelf'))) await save(n('shelf'), await shot('./shelf.mjs', 'shelf', { mood }, 720, 200), 720, 200, 70);
   for (const [place, sets] of [['table', ['men', 'pawns']], ['garden', ['pawns']]]) if (want(n('place-' + place)) || sets.some((set) => want(n(`shade-${place}-${set}`)))) {
     const view = async (set) => focus(await shot('./start.mjs', 'start', { mood, layer: 'bg', set, place, more: [160, 40] }, W, 1680), W, 1680, { from: 10.8, to: 18, radius: 12 }), empty = await view('none');
-    await save(n('place-' + place), empty, W, 1680, 40); for (const set of sets) await saveShade(n(`shade-${place}-${set}`), empty, await view(set), W, 1680);
+    await save(n('place-' + place), empty, W, 1680, mood === 'night' && place === 'garden' ? 30 : 40); for (const set of sets) await saveShade(n(`shade-${place}-${set}`), empty, await view(set), W, 1680);
   }
   for (const set of ['men', 'pawns']) for (const [i, l] of [...'pnk'].entries()) if (want(n(`level-${set}-${i + 1}`))) { const q = await shot('./start.mjs', 'start', { mood, layer: l, set }); const { top } = cutOut(q); await save(n(`level-${set}-${i + 1}`), q, W, H, 40, { left: i * 240, top, width: 240, height: 920 - top }); } // a third of the screen, down to the foot of the stands
   if (want(n('scene-echecs'))) { const o = { mood, marks: [], take: null }, A = await shot('./chess.mjs', 'play', { ...o, layer: 'bg' }), q = await shot('./chess.mjs', 'play', { ...o, layer: 'man' }); if (mood === 'night') haze(A, W, H); await save(n('scene-echecs'), A, W, H, 68); await save(n('scene-echecs-man'), q, W, H, 76, cutOut(q)); }
