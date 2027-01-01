@@ -119,3 +119,17 @@ it('leads the way back to the one game of an app, and to the catalogue without t
   expect(hrefs()).toEqual([gameHref('flipper')]);
   solo.value = null;
 });
+
+it('links the games licence and third-party notices in the language of the page', async () => {
+  const { licencePages } = await import('../pwa/licences');
+  const { speak } = await import('../core/i18n');
+  for (const lang of ['fr', 'en'] as const) {
+    speak(lang);
+    const { App } = await open();
+    const hrefs = elements(App({ games: [] })).map(({ props }) => props.href).filter((href): href is string => typeof href === 'string');
+    const page = licencePages[lang];
+    expect(hrefs).toContain(`./${page.file}#${page.gamesAnchor}`);
+    expect(hrefs).toContain(`./${page.file}#${page.noticesAnchor}`);
+  }
+  speak('fr');
+});

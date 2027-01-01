@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { language } from '../core/i18n';
 import { canInstall, install, needsManualInstall } from '../pwa/install';
+import { licencePages } from '../pwa/licences';
 import { versionLine } from '../pwa/version';
 import { AgeChoice } from './catalogue/AgeChoice';
 import { chosenAge } from './catalogue/age';
@@ -127,6 +129,7 @@ function showEducational() {
 
 function Catalogue({ games, outline, version }: AppProps) {
   const here = offered(games, preferences.state.value, chosenAge.value);
+  const licences = licencePages[language];
   return (
     <main class="g-theme g-home">
       {/* On a phone held flat, the featured game stays on the screen inside this box, as high as the first shelf. */}
@@ -136,6 +139,11 @@ function Catalogue({ games, outline, version }: AppProps) {
       <div class="g-panel g-end">
         {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}
         <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
+        <p class="parents-link">
+          <a href={`./${licences.file}#${licences.gamesAnchor}`}>{licences.gamesLabel}</a>
+          {' · '}
+          <a href={`./${licences.file}#${licences.noticesAnchor}`}>{licences.noticesLabel}</a>
+        </p>
         <p>{texts.lead}</p>
         <p class="version">{versionLine(version)}</p>
       </div>
