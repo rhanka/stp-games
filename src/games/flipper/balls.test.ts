@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../core/testing';
 import { waits } from './hands';
-import { type Ball, compile, createSim } from './physics';
+import { type Ball, compile, createSim, type SimEventType } from './physics';
 import { createRound, FILM, MULTIBALL_UPDATES, POINTS, type Round, type RoundEvent } from './rules';
 import { createShow } from './show';
 import { TABLES } from './tables';
@@ -27,6 +27,47 @@ function finalTable() {
     story: [{ id: 'one', goals: [{ id: 'goal' }] }],
   } satisfies Table;
 }
+
+it.each([false, true])('counts a turn or rollback only for a lit meter (plain: %s)', (plain) => {
+  const round = createRound(compile({
+    ...finalTable(),
+    story: [
+      { id: 'meters', inOrder: true, goals: [{ id: 'spin', meter: 'turn', count: 2 }, { id: 'release', meter: 'echo', count: 3 }] },
+      { id: 'next', goals: [{ id: 'goal' }], off: ['release'] },
+    ],
+  }, 'classic'), 1, plain);
+  const { sim } = round;
+  const event = (type: SimEventType, id: string, speed = 0) => {
+    const before = round.score;
+    sim.step = () => sim.events.splice(0, sim.events.length, { type, id, x: 0, z: 0, speed, ball: null });
+    round.update();
+    return round.score - before;
+  };
+  const goals = () => round.events.filter(({ type }) => type === 'goal');
+
+  expect(event('back', 'release')).toBe(0);
+  expect(event('pass', 'spin', -9)).toBe(plain ? 1 : 0);
+  expect(goals()).toEqual([]);
+  expect(event('pass', 'spin', 9)).toBe(plain ? 11 : 3000);
+  expect(goals()).toEqual([{ type: 'goal', id: 'spin', left: 1 }]);
+  expect(event('spin', 'spin')).toBe(plain ? 11 : 2200);
+  expect(goals()).toEqual([{ type: 'goal', id: 'spin', left: 0 }]);
+  expect(event('spin', 'spin')).toBe(plain ? 1 : 200);
+  expect(round.wants('release')).toBe(true);
+
+  sim.set('release', false);
+  expect(event('back', 'release')).toBe(0);
+  sim.set('release', true);
+  expect(event('back', 'release')).toBe(plain ? 10 : 2000);
+  expect(goals()).toEqual([{ type: 'goal', id: 'release', left: 1 }]);
+  expect(event('back', 'release')).toBe(plain ? 60 : 12000);
+  expect(goals()).toEqual([{ type: 'goal', id: 'release', left: 0 }]);
+  expect(round.events.filter(({ type }) => type === 'step')).toEqual([{ type: 'step', step: 0 }]);
+  expect(round.step).toBe(1);
+  expect(round.wants('goal')).toBe(true);
+  expect(round.chain).toBe(1);
+  expect(event('back', 'release')).toBe(0);
+});
 
 /** Runs up to `updates` updates, stopping on the first event when `first` is true. */
 function run(round: Round, updates: number, first = false): RoundEvent[] {
