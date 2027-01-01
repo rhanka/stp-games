@@ -43,20 +43,29 @@ function discsFor(riders: number): Model & { revision: number } {
 }
 
 /** `rigs`: for the eye, near by and far away. */
-interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
+interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
 interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2; tint: number; seed: number }
 
 export function createPlay(race: Race, seat: number) {
   const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
-  let waiting = race.riders.length, slow = false;
-  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
-  /** One rider in a frame puts their clothes on: the person first. */
-  function dressOne(rigs: Rigs | undefined) {
-    if (!waiting || !rigs) return;
-    const i = race.riders.length - waiting--, recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = dress(far, recipe, crafts[i], false);
-    const beside = thin(plain, 2700);
-    figures[i].rigs = i === seat ? [dress(close, recipe, crafts[i], true), beside] : [beside, thin(plain)];
-    figures[i].own = signed(plain.poses, recipe.hold);
+  let slow = false;
+  const figures = race.riders.map((): Figure => ({ rigs: [], own: null, weights: new Float32Array(POSES), world: new Float32Array(JOINTS * 4), trail: [], tail: newTail(), grown: false, sign: 0, swing: 0, swingV: 0, lastY: 0 }));
+  /** The riders put their clothes on, the person first, a few milliseconds in each frame. */
+  function* clothe(rigs: Rigs) {
+    for (const i of [seat, ...race.riders.keys()].filter((v, k, all) => all.indexOf(v) === k)) {
+      const recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = dress(far, recipe, crafts[i], false), beside = yield* thin(plain, 2700);
+      yield;
+      const pair = i === seat ? [dress(close, recipe, crafts[i], true), beside] : [beside, yield* thin(plain)];
+      figures[i].own = signed(plain.poses, recipe.hold); figures[i].rigs = pair;
+      yield;
+    }
+  }
+  let clothes: ReturnType<typeof clothe> | undefined, dressed = false;
+  function goOnDressing(rigs: Rigs | undefined) {
+    if (dressed || !rigs) return;
+    clothes ??= clothe(rigs);
+    const began = performance.now();
+    do dressed = !!clothes.next().done; while (!dressed && performance.now() - began < 5);
   }
   const flakes: Flake[] = [];
   let seed = 1;
@@ -105,7 +114,11 @@ export function createPlay(race: Race, seat: number) {
               [t[0] * keep + b[0] * out + n[0] * up, t[1] * keep + b[1] * out + n[1] * up, t[2] * keep + b[2] * out + n[2] * up], a > .45 ? .35 + .6 * a : .05 + .07 * d, .5 + .35 * d, a > .45 ? 1 : 0);
           }
         }
-        if (r.boost > 0 && tick % 2 === 0) for (const k of [0, 1]) puff([r.x - r.vx * DT * k, r.y + .25, r.z - r.vz * DT * k], [r.vx * .5 + (chance(tick, i, 8) - .5) * 2, r.vy * .5 + .8, r.vz * .5], r.flame > 0 ? 1.25 : .8, r.flame > 0 ? .5 : .32, 2, own[(tick / 2 + k) % 2]);
+        // A blast: a short wake, wide and low, one colour on each side of the tail. It goes with the rider, so that it never stands up as a column.
+        if (r.boost > 0 && tick % 2 === 0) {
+          frameAt(race.track.ways[r.way], r.s, F);
+          for (const k of [-1, 1]) { const w = k * (.25 + .3 * chance(tick, i, 8)); puff([r.x + F.bx * w - r.vx * .02, r.y + .12, r.z + F.bz * w - r.vz * .02], [r.vx * .8 + F.bx * k * 2.2, r.vy * .8, r.vz * .8 + F.bz * k * 2.2], r.flame > 0 ? .7 : .48, r.flame > 0 ? .26 : .19, 2, own[k < 0 ? 0 : 1]); }
+        }
       });
       for (const e of race.events) {
         const r = race.riders[e.seat];
@@ -121,7 +134,7 @@ export function createPlay(race: Race, seat: number) {
       }
     },
     draw(r3: Renderer3D, dt: number, when: number, rigs: Rigs | undefined, far: Model | undefined) {
-      dressOne(rigs);
+      goOnDressing(rigs);
       const me = race.riders[seat], calm = r3.reducedMotion, { width, height } = r3, aspect = width / height, way = race.track.ways[me.way];
       const v = speedOf(me), zoom = clamp((v - 12) / 24, 0, 1), big = me.air && (me.kick?.big || me.airTime + me.hang > 2), share = me.air ? me.airTime / max(.2, me.airTime + me.hang) : 0;
       // The way of the run a little ahead, and the way that the rider really goes.
@@ -261,7 +274,7 @@ export function createPlay(race: Race, seat: number) {
     const pull = clamp(v / 26, 0, 1.2), wind = .9 * pull + (r.air ? .35 : 0), goal = wind + .16 * sin(race.time * (7 + i) + i) * pull - clamp(r.vy * .02, -.5, .5);
     fig.swingV = fig.swingV * (1 - 5 * dt) + (goal - fig.swing) * 60 * dt; fig.swing += fig.swingV * dt;
     for (const [joint, parent, pivot, swing, rest] of recipe.loose ?? []) hang(joints, joint, parent, pivot, parent === 2 ? .15 * sin(race.time * 9 + i) * pull - .1 : rest + fig.swing * swing, joint === 12 || joint === 20 ? (joint === 12 ? -1 : 1) * (r.air ? .55 : .1 + .2 * pull) : 0);
-    if (recipe.scarf) hang(joints, 4, 3, [-.13, 1.44, .3], .1 * sin(race.time * 11 + i + 1.3) * pull + .1, 0);
+    if (recipe.scarf) drape(joints, fig.tail, fig.swing * .95, r.air ? r.spin : 0, race.time, dt);
 
     stance(r3, r, free);
     r3.scale(recipe.size);
@@ -277,11 +290,29 @@ export function createPlay(race: Race, seat: number) {
   }
 }
 
-/** Turns a free joint around its pivot, on top of its parent. `tip` lifts it behind, `open` lifts it to the side. */
-export function hang(m: Float32Array, joint: number, parent: number, [px, py, pz]: readonly [number, number, number], tip: number, open: number) {
-  const [ct, st, co, so] = [cos(tip), sin(tip), cos(open), sin(open)], P = parent * 12, J = joint * 12;
-  // Rz(open) then Rx(-tip): what hangs behind goes up with the wind.
-  const r = [co, -so * ct, -so * st, so, co * ct, co * st, 0, -st, ct], tr = [px, py, pz].map((c, i) => c - (r[i * 3] * px + r[i * 3 + 1] * py + r[i * 3 + 2] * pz));
+/** Where the two halves of a scarf point, in the frame of the rider: the second one follows the first. */
+interface Tail { readonly one: V; readonly two: V }
+export const newTail = (): Tail => ({ one: [0, -1, .3], two: [0, -1, .2] });
+/**
+ * A scarf is cloth: it hangs down when nothing blows, streams behind at full speed, comes late in a turn and in a spin, and ripples.
+ * `blow`: 0 to 1; `spin`: how far the body has turned away from its way.
+ */
+export function drape(m: Float32Array, { one, two }: Tail, blow: number, spin: number, time: number, dt: number) {
+  const k = clamp(blow, 0, 1), to: V = [sin(spin) * k + .16 * k * sin(time * 5.7), .22 * k * k - 1 + .9 * k + .12 * k * sin(time * 9.1), cos(spin) * k + .12];
+  for (let i = 0; i < 3; i++) { one[i] = near(one[i], to[i], 10, dt); two[i] = near(two[i], one[i], 6, dt); }
+  const late: V = [two[0] + .3 * k * sin(time * 5.7 - 1.5), two[1] - .1 + .34 * k * sin(time * 9.1 - 1.7), two[2]];
+  for (const [joint, parent, pivot, way, out] of [[3, 2, [-.091, 1.486, .114], one, 1], [4, 3, [-.13, 1.44, .3], late, .8]] as const) {
+    // Seen from what holds it: never through the back, and a little to the side of who stands across the run, where the eye can see it.
+    const P = parent * 12, [x, y, z] = [0, 1, 2].map((c) => m[P + c] * way[0] + m[P + 4 + c] * way[1] + m[P + 8 + c] * way[2]), b = max(z, out * (hypot(x, y, z) || 1));
+    hang(m, joint, parent, pivot, atan2(y, hypot(x, b)), 0, atan2(x, b));
+  }
+}
+
+/** Turns a free joint around its pivot, on top of its parent. `tip` lifts it behind, `open` lifts it to the side, `turn` takes what is behind to the side. */
+export function hang(m: Float32Array, joint: number, parent: number, [px, py, pz]: readonly [number, number, number], tip: number, open: number, turn = 0) {
+  const [ct, st, co, so, cy, sy] = [cos(tip), sin(tip), cos(open), sin(open), cos(turn), sin(turn)], P = parent * 12, J = joint * 12;
+  // Ry(turn), Rz(open) then Rx(-tip): what hangs behind goes up with the wind.
+  const r = [cy * co, -cy * so * ct - sy * st, -cy * so * st + sy * ct, so, co * ct, co * st, -sy * co, sy * so * ct - cy * st, sy * so * st + cy * ct], tr = [px, py, pz].map((c, i) => c - (r[i * 3] * px + r[i * 3 + 1] * py + r[i * 3 + 2] * pz));
   for (let i = 0; i < 3; i++) {
     const [a, b, c, d] = [m[P + i * 4], m[P + i * 4 + 1], m[P + i * 4 + 2], m[P + i * 4 + 3]];
     for (let k = 0; k < 3; k++) m[J + i * 4 + k] = a * r[k] + b * r[3 + k] + c * r[6 + k];

@@ -30,16 +30,16 @@ const snow = `
     // The light comes from the side: waves that cross the run need a tone of their own to be seen.
     vec3 white = vec3(.92, .94, 1.0) * (.94 + .08 * drift.b + .06 * broad.b + .10 * cos(snowPhase(beat)) * waves + .06 * cos(snowPhase(comb)) * teeth);
     vec3 lit = white * (shade * .74 + keyColor * vec3(.62, .58, .54) * sun + vec3(.50, .16, .15) * wrap * (1.0 - sun) * .55);
-    // Ice: dark and clear under the eye, a mirror of the evening at a low angle, cracks.
+    // Ice: a pale blue, a mirror of the evening at a low angle, cracks that are only its shade.
     float low = 1.0 - clamp(dot(normal, v), 0.0, 1.0), mirror = low * low * low;
-    vec3 inside = mix(vec3(.05, .42, .66), vec3(.24, .78, .90), drift.g * .7 + broad.b * .5) * mix(1.0, .55, vSpruceShadow);
+    vec3 inside = mix(vec3(.30, .49, .72), vec3(.60, .76, .92), drift.g * .7 + broad.b * .5) * mix(1.0, .55, vSpruceShadow);
     vec3 glass = inside * (.62 + .55 * sun) + mirror * mix(vec3(1.25, .62, .52), vec3(.42, .40, .92), clamp(reflect(-v, normal).y * 1.6, 0.0, 1.0)) * .9;
     highp vec2 warp = p * vec2(.75, .375) + broad.rg * .6;
     float crack = min(abs(snowSin(warp.x * 3.1 + snowSin(warp.y * 3.9) * .9)), abs(snowSin(warp.y * 2.9 + snowSin(warp.x * 2.2) * 1.1)));
-    glass += vec3(.50, .74, .80) * (1.0 - smoothstep(.012, .085, crack)) * close * smoothstep(.3, .6, drift.b) * .55;
+    glass *= 1.0 - vec3(.46, .34, .20) * (1.0 - smoothstep(.012, .085, crack)) * close * smoothstep(.3, .6, drift.b);
     lit = mix(lit, glass, ice);
-    // Far down in the ice only blue is left.
-    lit = mix(lit, mix(vec3(.10, .55, .80), vec3(.012, .05, .22), smoothstep(.05, .85, deep)) * (.75 + .6 * drift.g + .5 * sun), smoothstep(0.0, .25, deep));
+    // A wall of ice has the grey blue of the snow in the shade, darker and darker far down: it is no water.
+    lit = mix(lit, mix(vec3(.50, .56, .84), vec3(.07, .08, .25), smoothstep(.02, .75, deep)) * (.78 + .34 * broad.g + .22 * crystal.r + .6 * sun), smoothstep(0.0, .12, deep));
     #if DESCENT_DETAIL
       float glint = pow(max(dot(normalize(normal + vec3(crystal.r - .5, crystal.b - .5, crystal.g - .5) * 1.1), normalize(keyDir + v)), 1e-4), 46.0) * smoothstep(.6, .85, crystal.b) * close * (1.0 - vSpruceShadow);
       lit += glint * vec3(1.5, 1.15, .85);
@@ -48,7 +48,7 @@ const snow = `
     lit = mix(lit, solid, vStone * (1.0 - .35 * smoothstep(.55, .8, drift.b) * step(vStone, .9)));
     float toSun = pow(clamp(dot(-v, normalize(vec3(-.35, .1, -1.0))), 0.0, 1.0), 3.0);
     vec3 mist = mix(vec3(.42, .36, .72), vec3(1.0, .56, .44), toSun);
-    lit = mix(lit, mix(mist, vec3(.05, .16, .40), deep * .8), min(.86, 1.0 - exp(-max(away - 52.0, 0.0) * .0034)));
+    lit = mix(lit, mix(mist, vec3(.16, .15, .38), deep * .8), min(.86, 1.0 - exp(-max(away - 52.0, 0.0) * .0034)));
     res = vec4(dev(lit), 1.0);
     return;
   }

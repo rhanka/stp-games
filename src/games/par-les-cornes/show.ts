@@ -4,7 +4,7 @@ import type { ShowcaseView } from '../../core/contract';
 import { orbit, perspective } from '../../gl3d/matrix';
 import type { EyeView, SceneLook } from '../../gl3d/types';
 import { CREW, dress, SIGNED, signed } from './descent/crew';
-import { hang, spinBoard } from './descent/play';
+import { drape, hang, newTail, spinBoard } from './descent/play';
 import { blendPoses, JOINTS, POSES, type Rig } from './descent/rig';
 import { createFiles } from './descent/rigs';
 import { look as evening } from './descent/light';
@@ -18,7 +18,7 @@ const VIEW: Readonly<Record<RiderId, readonly [turn: number, color: number]>> = 
 const [UP, DOWN, LONG] = [.75, 2.55, 4.2];
 
 export function createShow(): ShowcaseView {
-  const files = createFiles(), changed = signal(0), weights = new Float32Array(POSES), world = new Float32Array(JOINTS * 4), dressed = new Map<RiderId, { rig: Rig; poses: Rig['poses'] }>();
+  const files = createFiles(), changed = signal(0), weights = new Float32Array(POSES), world = new Float32Array(JOINTS * 4), dressed = new Map<RiderId, { rig: Rig; poses: Rig['poses'] }>(), tail = newTail();
   const projection = new Float32Array(16), view = new Float32Array(16), area = { x: 0, y: 0, width: 1, height: 1 }, eye: EyeView = { projection, view, area };
   let waiting: ReturnType<typeof setInterval> | undefined, last = 0, sign = 0, swing = 0, swingV = 0, shown: RiderId | null = null, began = 0;
   const wake = () => { if (files.rigs()) { clearInterval(waiting); waiting = undefined; changed.value++; } };
@@ -60,7 +60,8 @@ export function createShow(): ShowcaseView {
       const pull = .32 + .3 * Number(air), goal = pull + .14 * sin(t * 7) - (air ? 1 - 2 * k : 0) * .5;
       swingV = swingV * (1 - 5 * dt) + (goal - swing) * 60 * dt; swing += swingV * dt;
       for (const [joint, parent, pivot, s, rest] of recipe.loose ?? []) hang(joints, joint, parent, pivot, parent === 2 ? .15 * sin(t * 8) * pull - .1 : rest + swing * s, joint === 12 || joint === 20 ? (joint === 12 ? -1 : 1) * (.16 + .5 * sign) : 0);
-      if (recipe.scarf) hang(joints, 4, 3, [-.13, 1.44, .3], .1 * sin(t * 9 + 1.3) * pull + .1, 0);
+      // The breeze of the picture blows from in front of them.
+      if (recipe.scarf) drape(joints, tail, .4 + swing * .8, PI / 2, now, dt);
       if (plank && craft === 'board') spinBoard(joints, q * plank * TAU, sign);
       r3.push(); r3.translate(0, high, 0); r3.scale(recipe.size); r3.translate(0, .86, 0);
       if (air || sign > .03) { r3.rotateX(q * flip * TAU); r3.rotateY(-q * spin * TAU); r3.rotateX(lean[0] * sign); r3.rotateY(-q * roll * TAU); }

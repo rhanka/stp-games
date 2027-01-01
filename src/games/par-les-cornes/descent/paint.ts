@@ -64,8 +64,8 @@ function sculpt() {
       return tone(snow, ease((lit(n) - .12) / .5));
     }, false, .55);
   }
-  // The moon that rises across from the evening sun.
-  const [ma, md, mr] = [.2, 470, 27];
+  // The moon that rises across from the evening sun, between two horns: not behind the numbers, when the run goes straight.
+  const [ma, md, mr] = [.66, 470, 27];
   o.put(sin(ma) * md, 142, -cos(ma) * md, 0, -ma, 0).net(90, 20, (u, v) => [cos(u * TAU) * mr * v, sin(u * TAU) * mr * v, 0], (u, v) => mix(0xfff8ea, 0xe9cfe0, clamp((around(u, 7, v * 3, 31) - .45) * 2.6 * v, 0, 1)), true, 1.9);
   return o.model();
 }

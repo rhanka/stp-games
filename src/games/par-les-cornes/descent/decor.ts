@@ -86,6 +86,11 @@ const banner = (o: Carver, way: Way, s: number, wide: number, high: number, one:
 const each = (from: number, to: number, step: number, draw: (s: number, i: number) => void) => { for (let i = Math.ceil(from / step); i * step < to; i++) draw(i * step, i); };
 const inGap = (way: Way, s: number, more = 4) => way.gaps.some((g) => s > g.from - more && s < g.to + more);
 
+/** Tall flags on both sides of the snow where a leap comes down, in the blue of the take-off: the eye sees from afar where the ground begins again. */
+const landing = (o: Carver, way: Way, from: number, to: number) => {
+  for (const g of way.gaps) for (const [i, d] of [.6, 5, 9.4].entries()) if (g.to + d >= from && g.to + d < to) for (const e of [-1, 1]) pole(o, spot(way, g.to + d, e * 99, 0, .3), 4.2 - i * .8, 0xf2efff, 0x2268ff, e);
+};
+
 export const decorate = (shut: string): Decorate => (o, way, from, to, fine, few) => {
   const { id } = way.spec, at = (s: number) => s >= from && s < to;
   // Trees, where the ground beside the run can hold them.
@@ -113,6 +118,7 @@ export const decorate = (shut: string): Decorate => (o, way, from, to, fine, few
       o.tube([0, .25, .5, .75, 1].map(wire), .07, 0x2b2440, 4, 3);
       for (const [i, u] of [.3, .46, .62, .78].entries()) { const [wx, wy, wz] = wire(u); o.put(wx, wy, wz).paint(0x2b2440).box(0, -.9, 0, .08, 1.9, .08); o.paint(INKS[i]).box(0, -2.9, 0, 2.6, 2.3, 2); o.paint(0xfff0cf, 'matte', .7).box(0, -2.6, 0, 2.66, .8, 2.06); }
     }
+    landing(o, way, from, to);
     each(Math.max(from, MARKS.leap + 78), Math.min(to, 600), 13, (s, i) => { for (const e of [-1, 1]) crystal(o, spot(way, s, e * 99, 0, 1.4 + chance(i, e, 9) * 5), 1.6 + 2.6 * chance(i, e, 10), i + e); });
     // The tunnel is closed: a striped net on poles leads to the U.
     if (shut && at(600)) for (let i = 0; i < 6; i++) {
@@ -142,6 +148,7 @@ export const decorate = (shut: string): Decorate => (o, way, from, to, fine, few
     each(Math.max(from, MARKS.meet + 14), Math.min(to, MARKS.bends[0] - 20), 11, (s, i) => { for (const e of [-1, 1]) pole(o, spot(way, s, e * 99, 0, .3), 2, 0xf2efff, INKS[i % 5], e); });
     each(Math.max(from, MARKS.bends[0]), Math.min(to, MARKS.bends[1]), 27, (s, i) => hoop(o, spot(way, s, 0), 11.5, 13, 1.25, i * 7, fine));
     each(Math.max(from, MARKS.bends[1] + 40), Math.min(to, MARKS.last - 40), 11, (s, i) => { for (const e of [-1, 1]) pole(o, spot(way, s, e * 99, 0, .3), 2, 0xf2efff, i % 2 ? 0xff3f7f : 0xffb52e, e); });
+    landing(o, way, from, to);
     if (at(MARKS.last - 3)) {
       horns(o, spot(way, MARKS.last - 3, 0, 2.3), 12, 3, 0x7a4526, 0xffdf98, fine, .3);
       for (const e of [-1, 1]) for (const d of [30, 22, 14, 6]) torch(o, spot(way, MARKS.last - d, e * 99, 0, .5), 0xff5f8f);
