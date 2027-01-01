@@ -95,7 +95,7 @@ describe('the options', () => {
   it('offers the available stories without a difficulty choice', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
     expect(labels('niveau')).toBeUndefined();
-    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours', 'L’Odyssée', 'Les Neuf Mondes', 'Les Mille et Une Nuits', 'Le Livre de la jungle', 'Hansel et Gretel', 'La Belle au bois dormant']);
+    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours', 'L’Odyssée', 'Les Neuf Mondes', 'Les Mille et Une Nuits', 'Le Livre de la jungle', 'Hansel et Gretel', 'La Belle au bois dormant', 'Thésée et le Minotaure']);
     expect(meta).toMatchObject({ fingers: 2, endless: true });
     expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
     expect(rulesFor(meta.rules, 'touch').at(-1)).toMatch(/^La partie se termine/);

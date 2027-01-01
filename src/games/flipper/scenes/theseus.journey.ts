@@ -21,7 +21,7 @@ export const OARS = (['oar1', 'oar2', 'oar3'] as const).map((id) => {
 /** The island of stone on the floor, its corners once. */
 export const HEART = table.walls[3].p.slice(0, -1) as readonly Place[];
 export const SPOOL: Place = [-4.7, 12];
-export const DOLPHIN: Place = [3.84, 11.82];
+export const DOLPHIN: Place = [3.74, 11.82];
 
 /** The thread on the floor: from the spool between the slings through the three marks, then to the foot of the heart; the way out goes past it to the gangway. */
 const START: Place = [-0.42, 15.1];

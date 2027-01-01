@@ -101,7 +101,7 @@ function maze(w: Pen) {
   w.use('matte', hex('57263a'), 0);
   w.box(hall, y + 0.74, BACK + 0.26, 3.5, 1.5, 0.05, 0);
   for (const s of BOTH) for (const x of [1.95, 1.4]) pillar(w, hall + s * x, y, BACK + 0.5, 1.6, 0.16);
-  w.use('stone', STONE_LIGHT, 2);
+  w.use('stone', RED_DARK, 2);
   w.box(hall, y + 1.72, BACK + 0.36, 4.7, 0.24, 0.66, 0.03);
   w.use('satin', SEA, 1);
   w.box(hall, y + 1.72, BACK + 0.7, 4.5, 0.1, 0.02, 0);
@@ -455,7 +455,7 @@ export function theseusTable(world: World): Scenery {
       state: (view) => (view.dark ? 8 : Math.round(hour(view))),
       draw(r, view) {
         if (r.level === 'plain') stand(r, skies[view.dark ? 2 : Math.min(4, Math.round(hour(view)))], 0, -5, 0);
-        show.coast(r);
+        stand(r, show.coast, 0, 0, 0);
         stars(r, view.dark ? 0.9 : 0, view.time);
       },
     },
@@ -555,7 +555,7 @@ export function theseusTable(world: World): Scenery {
       }
       stand(r, show.spool, SPOOL[0], 0.6, SPOOL[1], 0, spun(view), 0.4, 0.84 * wound(view), 0.3 * left(view.age('spool'), 0.3));
       const jump = leap(view);
-      stand(r, show.dolphin, DOLPHIN[0], 0.52 + 0.5 * jump, DOLPHIN[1], 2.4, 0, 0.1 + 0.5 * jump, 0.85, 0.2 * jump);
+      stand(r, show.dolphin, DOLPHIN[0], 0.52 + 0.5 * jump, DOLPHIN[1], 2.4, 0, 0.1 + 0.5 * jump, 0.72, 0.2 * jump);
 
       const cue = wanted(view);
       if (cue) {
