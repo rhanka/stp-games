@@ -12,7 +12,7 @@ export const [
   IRON, IRON_LIGHT, BARK, PINE, PINE_DARK, DUCK_WHITE, BEAK, BIRD_WING, NIGHT,
 ] = [
   '214c49', '173836', '2c6053', '6c5038', '8a6748', '2b6b7d', 'a9d6df', 'b05439', '7c3824', 'c97848', 'f6cd7a', 'ffe3a0', 'f5ead4',
-  '3e4a52', '8c9ea8', '4a2e20', '1c443c', '122d29', 'f5f2ea', 'e58b2e', '9a6b4e', '162226',
+  '3e4a52', '8c9ea8', '4a2e20', '1c443c', '122d29', 'f5f2ea', 'f07e1c', '9a6b4e', '162226',
 ].map(hex);
 
 /** One convex pine bough / needle frond for floor & medallion trim. */
@@ -54,17 +54,18 @@ export function forestFloor(p: Painter) {
   p.circle(-4.5, 4.6, 0.46, STREAM, 12);
   p.circle(-4.5, 9.2, 0.46, STREAM, 12);
 
-  // 5. Winding woodland earth path leading up from the slings toward the two stacked locks.
-  p.line(-0.4, 15.2, -1.3, 12.2, 1.15, EARTH);
-  p.line(-1.3, 12.2, -1.9, 9.4, 1.05, EARTH);
-  p.line(-1.85, 7.6, -1.0, 5.8, 0.95, EARTH);
-  p.line(-3.7, 12.3, -1.6, 11.7, 0.65, EARTH);
-  p.circle(-1.3, 12.2, 0.58, EARTH, 12);
-  p.circle(-0.4, 15.6, 0.92, EARTH, 16);
+  // 5. Winding woodland earth path with rounded bends leading from the slings toward the two stacked locks.
+  p.line(-0.4, 15.2, -1.3, 12.2, 1.08, EARTH);
+  p.line(-1.3, 12.2, -1.9, 9.4, 0.98, EARTH);
+  p.line(-1.85, 7.6, -1.0, 5.8, 0.9, EARTH);
+  p.line(-3.7, 12.3, -1.5, 11.8, 0.58, EARTH);
+  for (const [x, z, r] of [[-1.3, 12.2, 0.62], [-1.9, 9.4, 0.52], [-1.0, 5.8, 0.48], [-3.5, 12.25, 0.34], [-0.4, 15.6, 0.92]] as const) {
+    p.circle(x, z, r, EARTH, 12);
+  }
 
-  // 6. Warm gingerbread stepping threshold leading into Lock 1 (house) and wooden plank inlays on the duck path.
-  p.line(-2.65, 9.75, -1.15, 9.15, 0.42, GINGER);
-  p.line(-1.75, 6.28, -0.1, 5.95, 0.36, IRON);
+  // 6. Soft gingerbread threshold pad tucked under Lock 1 (`crust`), iron threshold under Lock 2 (`bolt`), and duck bridge inlays.
+  p.circle(-1.96, 8.98, 0.46, GINGER, 12);
+  p.circle(-0.95, 5.75, 0.42, IRON, 12);
   for (const z of [9.6, 10.2, 10.8]) p.line(1.22, z, 2.02, z, 0.14, PATH);
   // Subtle pale stream ripple chevrons (small, never wide bright discs).
   for (const [x, z] of [[1.62, 7.2], [1.62, 8.4], [3.7, 6.4], [3.7, 8.2], [-4.5, 6.8], [-4.5, 8.2]] as const) {

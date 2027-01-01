@@ -77,59 +77,63 @@ function firTree(w: Pen, x: number, y: number, z: number, tall: number, wide: nu
  */
 function gingerbreadBase(w: Pen) {
   const [hx, hz] = GABLE_AT;
-  w.at(hx, -0.25, hz, () => {
+  w.at(hx, -0.35, hz, () => {
     // Stone & biscuit foundation slab.
     w.use('stone', hex('54473e'), 2);
-    w.box(0, 0.14, 0, 4.36, 0.28, 2.36, 0.04);
-    // Warm baked-bread body walls (4.04 wide, 1.95 tall) + triangular gable end walls up to y = 3.35.
+    w.box(0, 0.14, 0, 4.34, 0.28, 2.34, 0.04);
+    // Warm baked-bread body walls (4.04 wide, 1.82 tall).
     w.use('satin', GINGER, 3);
-    w.box(0, 1.2, 0, 4.04, 1.9, 2.1, 0.05);
-    // Front & back gable pediments built as stacked stepped wafer-bread tiers forming a crisp storybook A-frame.
-    for (let i = 0; i < 6; i++) {
-      const t = i / 6;
-      const bw = 4.04 * (1 - t * 0.92);
-      w.use('satin', i % 2 ? GINGER : hex('a24c33'), i + 1);
-      w.box(0, 2.24 + i * 0.2, 0, bw, 0.22, 2.02, 0.02);
+    w.box(0, 1.15, 0, 4.04, 1.82, 2.04, 0.05);
+    // Smooth triangular gingerbread front & back gable pediments (rising cleanly to y = 3.24) + warm interior eaves walls.
+    const gable = plate([[-2.02, 0], [2.02, 0], [0, 1.24]], 0.18, 0);
+    w.use('satin', hex('a44d33'), 4);
+    w.at(0, 2.04, 0.94, () => w.mesh(gable));
+    w.at(0, 2.04, -0.94, () => w.mesh(gable));
+    // Cozy warm attic floor & dark-toasted rafters seen inside when the two wafer roof leaves swing open 70°.
+    w.use('wood', WAFER, 7);
+    w.box(0, 2.06, 0, 3.84, 0.12, 1.82, 0);
+    w.use('wood', CRUST, 5);
+    w.box(0, 3.16, 0, 0.16, 0.16, 1.94, 0.02);
+    for (const z of [-0.5, 0, 0.5]) {
+      w.at(-0.96, 2.6, z, () => w.box(0, 0, 0, 2.1, 0.1, 0.1, 0), 0, 0, 0.56);
+      w.at(0.96, 2.6, z, () => w.box(0, 0, 0, 2.1, 0.1, 0.1, 0), 0, 0, -0.56);
     }
     // Warm toasted-brown corner beams, belt course & door frame.
     w.use('wood', CRUST, 4);
     for (const s of BOTH) {
-      w.box(s * 2.02, 1.2, 1.04, 0.18, 1.94, 0.14, 0.02);
-      w.box(s * 2.02, 1.2, -1.04, 0.18, 1.94, 0.14, 0.02);
+      w.box(s * 2.02, 1.15, 1.02, 0.18, 1.86, 0.14, 0.02);
+      w.box(s * 2.02, 1.15, -1.02, 0.18, 1.86, 0.14, 0.02);
     }
-    w.box(0, 2.16, 1.05, 4.18, 0.14, 0.14, 0.02);
-    // Cream frosting icing scallops along the front cornice and gable corners.
+    w.box(0, 2.06, 1.04, 4.18, 0.14, 0.14, 0.02);
+    // Cream frosting icing scallops along the front cornice.
     w.use('ceramic', ICING, 1);
-    for (let i = -4; i <= 4; i++) w.lump(i * 0.44, 2.08, 1.1, 0.12, i + 5, 7, 0.04);
+    for (let i = -4; i <= 4; i++) w.lump(i * 0.44, 1.98, 1.09, 0.11, i + 5, 7, 0.04);
     // Cozy baked-crust wooden door in the center.
     w.use('wood', hex('5b2d1c'), 5);
-    w.box(0, 0.88, 1.06, 0.72, 1.18, 0.09, 0.03);
+    w.box(0, 0.85, 1.04, 0.72, 1.14, 0.09, 0.03);
     w.use('brass', HONEY, 2);
-    w.lump(0.22, 0.86, 1.13, 0.065, 1, 6, 0);
+    w.lump(0.22, 0.84, 1.11, 0.065, 1, 6, 0);
     // Mullion frames for the three square sugar-pane windows (two lower flanking the door, one in the gable).
     w.use('wood', CRUST, 6);
-    for (const [wx, wy, s] of [[-1.18, 1.18, 0.64], [1.18, 1.18, 0.64], [0, 2.62, 0.56]] as const) {
-      w.box(wx, wy, 1.06, s + 0.12, s + 0.12, 0.08, 0.02);
-      w.box(wx, wy, 1.11, s + 0.02, 0.055, 0.05, 0);
-      w.box(wx, wy, 1.11, 0.055, s + 0.02, 0.05, 0);
+    for (const [wx, wy, s] of [[-1.18, 1.14, 0.64], [1.18, 1.14, 0.64], [0, 2.48, 0.54]] as const) {
+      w.box(wx, wy, 1.04, s + 0.12, s + 0.12, 0.08, 0.02);
+      w.box(wx, wy, 1.09, s + 0.02, 0.055, 0.05, 0);
+      w.box(wx, wy, 1.09, 0.055, s + 0.02, 0.05, 0);
     }
-    // Warm honey-lit interior timber beam visible when the two wafer roof leaves swing open.
-    w.use('wood', WAFER, 7);
-    w.box(0, 2.05, 0, 3.6, 0.14, 1.6, 0);
   });
 }
 
-/** Three glowing square sugar-pane windows of the gingerbread house + warm interior glow when the roof opens. */
+/** Three glowing square sugar-pane windows of the gingerbread house + warm golden attic glow when the roof opens. */
 function sugarPanes(w: Pen, glow: number) {
   const [hx, hz] = GABLE_AT;
-  w.at(hx, -0.25, hz, () => {
+  w.at(hx, -0.35, hz, () => {
     w.use('matte', SUGAR, 0, glow);
-    for (const [wx, wy, s] of [[-1.18, 1.18, 0.58], [1.18, 1.18, 0.58], [0, 2.62, 0.5]] as const) {
-      w.box(wx, wy, 1.09, s, s, 0.03, 0);
+    for (const [wx, wy, s] of [[-1.18, 1.14, 0.58], [1.18, 1.14, 0.58], [0, 2.48, 0.48]] as const) {
+      w.box(wx, wy, 1.07, s, s, 0.03, 0);
     }
-    // Warm golden attic heart seen when the two roof leaves part.
-    w.use('matte', HONEY, 0, glow * 0.9);
-    w.box(0, 2.38, 0, 3.1, 0.52, 1.32, 0);
+    // Warm golden attic heart seen inside when the two wafer roof leaves swing open.
+    w.use('matte', HONEY, 0, glow * 0.85);
+    w.box(0, 2.34, 0, 2.4, 0.42, 1.44, 0);
   });
 }
 
@@ -138,72 +142,78 @@ function sugarPanes(w: Pen, glow: number) {
  * Layered toasted wafer strips edged in dark toasted brown (`CRUST`) with scalloped cream icing along the lower lip.
  */
 function roofLeafModel(w: Pen, side: -1 | 1) {
-  // Pivot is at the outer eave `(side * 2.25, 2.08)` in house space; leaf reaches up-inward to ridge `(0, 3.45)` — length ~2.64 at ~31°.
-  const slope = -side * 0.55;
+  const slope = -side * 0.54;
   w.at(0, 0, 0, () => {
-    const reach = 2.62;
+    const reach = 2.44;
     const cx = -side * (reach / 2);
     // Main wafer slab edged in toasted brown.
     w.use('wood', CRUST, 2);
-    w.box(cx, 0.04, 0, reach + 0.1, 0.14, 2.52, 0.02);
+    w.box(cx, 0.04, 0, reach + 0.1, 0.13, 2.44, 0.02);
     // Three overlapping toasted wafer layers.
     const layers = [WAFER, hex('d89b52'), WAFER] as const;
     for (let i = 0; i < 3; i++) {
-      const lx = -side * (0.44 + i * 0.84);
+      const lx = -side * (0.42 + i * 0.78);
       w.use('satin', layers[i], i + 1);
-      w.box(lx, 0.12 + i * 0.015, 0, 0.78, 0.075, 2.42, 0.02);
+      w.box(lx, 0.12 + i * 0.015, 0, 0.72, 0.075, 2.34, 0.02);
       w.use('wood', CRUST, i + 4);
-      w.box(lx + side * 0.36, 0.13 + i * 0.015, 0, 0.09, 0.085, 2.44, 0);
+      w.box(lx + side * 0.34, 0.13 + i * 0.015, 0, 0.085, 0.085, 2.36, 0);
     }
-    // Cream icing piping along the outer eave and ridge edge.
+    // Cream icing piping along the outer eave and front vergeboard.
     w.use('ceramic', ICING, 2);
-    w.box(-side * 0.06, 0.16, 1.24, 0.18, 0.1, 0.14, 0.03);
-    w.box(cx, 0.16, 1.24, reach, 0.08, 0.1, 0.02);
+    w.box(-side * 0.06, 0.15, 1.2, 0.17, 0.09, 0.13, 0.03);
+    w.box(cx, 0.15, 1.2, reach, 0.075, 0.095, 0.02);
     // Golden sugar-drop studs on the front wafer face.
     w.use('enamel', HONEY, 3);
-    for (const u of [0.55, 1.35, 2.1]) w.lump(-side * u, 0.18, 1.18, 0.09, 2, 7, 0);
+    for (const u of [0.5, 1.24, 1.96]) w.lump(-side * u, 0.17, 1.14, 0.085, 2, 7, 0);
   }, 0, 0, slope);
 }
 
-/** Father's woodcutter cottage on the left clearing bank (`FATHER_AT`), with timber eaves and a hanging storm lantern. */
+/** Father's woodcutter cottage on the left clearing bank (`FATHER_AT`), with closed timber gables and a prominent hanging storm lantern. */
 function fatherCottage(w: Pen) {
   const [fx, fz] = FATHER_AT;
-  w.at(fx, -0.25, fz, () => {
+  w.at(fx, -0.35, fz, () => {
     w.use('wood', BARK, 3);
-    w.box(0, 0.9, 0, 1.85, 1.55, 1.5, 0.04);
+    w.box(0, 0.9, 0, 1.88, 1.56, 1.52, 0.04);
+    // Closed triangular wooden gable pediments front and back.
+    const tri = plate([[-0.94, 0], [0.94, 0], [0, 0.78]], 0.14, 0);
+    w.at(0, 1.66, 0.69, () => w.mesh(tri));
+    w.at(0, 1.66, -0.69, () => w.mesh(tri));
     // Steep dark-wood shingle roof.
     w.use('wood', hex('3b2419'), 4);
     for (const s of BOTH) {
-      w.at(s * 0.56, 1.98, 0, () => w.box(0, 0, 0, 1.38, 0.15, 1.72, 0.02), 0, 0, -s * 0.62);
+      w.at(s * 0.58, 2.02, 0, () => w.box(0, 0, 0, 1.42, 0.14, 1.78, 0.02), 0, 0, -s * 0.64);
     }
     // Door, window frame and wooden doorstep where the two footprints settle on told.
     w.use('wood', CRUST, 2);
-    w.box(-0.34, 0.68, 0.76, 0.46, 0.92, 0.06, 0.02);
-    w.box(0.36, 0.98, 0.76, 0.56, 0.56, 0.07, 0.02);
+    w.box(-0.36, 0.68, 0.77, 0.46, 0.92, 0.06, 0.02);
+    w.box(0.36, 0.98, 0.77, 0.58, 0.58, 0.07, 0.02);
     w.use('stone', hex('54473e'), 1);
-    w.box(0, 0.14, 1.02, 1.65, 0.22, 0.55, 0.03);
-    // Hanging brass lamp post outside the window (Father's lamp).
+    w.box(0, 0.14, 1.04, 1.68, 0.22, 0.56, 0.03);
+    // Prominent hanging brass lamp post right in front of the cottage (Father's lamp).
     w.use('wood', BARK, 1);
-    w.cylinder(1.08, 0.85, 0.62, 0.055, 1.65);
-    w.bar([1.08, 0.62], [0.78, 0.62], 1.58, 0.07, 0.07);
-    lantern(w, 0.78, 1.04, 0.62, HONEY, SUGAR);
+    w.cylinder(1.06, 0.92, 0.82, 0.06, 1.82);
+    w.bar([1.06, 0.82], [0.68, 0.82], 1.72, 0.075, 0.075);
+    w.at(0.68, 1.02, 0.82, () => w.scaled(1.25, 1.25, 1.25, () => lantern(w, 0, 0, 0, HONEY, SUGAR)));
   }, 0.26);
 }
 
 /** Father's lit home window (brightens strongly on `told` and in evening). */
 function fatherWindow(w: Pen, glow: number) {
   const [fx, fz] = FATHER_AT;
-  w.at(fx, -0.25, fz, () => {
+  w.at(fx, -0.35, fz, () => {
     w.use('matte', SUGAR, 0, glow);
-    w.box(0.36, 0.98, 0.79, 0.46, 0.46, 0.03, 0);
+    w.box(0.36, 0.98, 0.8, 0.48, 0.48, 0.03, 0);
   }, 0.26);
 }
 
 /** Dark forest of firs by night & moonlit river bank behind the arch, with crescent moon high in the night sky. */
 function nightForest(w: Pen) {
-  // Moonlit stream basin behind the arch where the white duck swims.
+  // Moonlit stream basin running cleanly in front of the gingerbread house (`z = -0.82`) where the white duck carries each child across.
   w.use('satin', STREAM, 2);
-  w.box(0.4, -0.18, -1.05, 8.8, 0.2, 1.45, 0);
+  w.box(0.35, -0.22, -0.88, 9.0, 0.22, 1.38, 0);
+  // Subtle moonlit foam ripples along the stream edge.
+  w.use('matte', hex('8cc2cf'), 1, 0.25);
+  for (const x of [-2.4, -0.8, 0.9, 2.5]) w.box(x, -0.1, -0.78, 0.65, 0.02, 0.08, 0);
   // Layered evergreen fir silhouettes framing the gingerbread house and Father's cottage.
   const firs: readonly [number, number, number, number, Color][] = [
     [-6.6, -2.5, 3.6, 1.15, PINE], [-5.5, -3.7, 4.1, 1.25, PINE_DARK], [-2.8, -3.6, 3.9, 1.2, PINE],
@@ -212,11 +222,12 @@ function nightForest(w: Pen) {
     [-1.2, -5.4, 4.3, 1.35, PINE_DARK], [1.4, -5.2, 4.2, 1.32, PINE_DARK],
   ];
   firs.forEach(([x, z, tall, wide, tone], i) => firTree(w, x, -0.35, z, tall, wide, tone, i + 1));
-  // Distant misty woodland ridge behind the trees.
-  w.use('leaf', hex('0e2324'), 5);
-  for (const [x, z, r] of [[-9.5, -7.2, 2.8], [-3.8, -7.8, 3.1], [3.5, -7.6, 3.0], [9.4, -7.0, 2.7]] as const) {
-    w.lump(x, 1.4, z, r, Math.abs(Math.round(x)), 8, 0.2);
-  }
+  // Distant tall pine silhouettes framing the night clearing behind the fir row.
+  const backFirs: readonly [number, number, number, number][] = [
+    [-9.6, -6.8, 5.2, 1.55], [-6.8, -7.2, 5.5, 1.65], [-3.8, -7.4, 5.8, 1.7],
+    [3.6, -7.4, 5.6, 1.65], [6.6, -7.0, 5.4, 1.6], [9.5, -6.6, 5.1, 1.5],
+  ];
+  backFirs.forEach(([x, z, tall, wide], i) => firTree(w, x, -0.45, z, tall, wide, hex('0e2324'), i + 30));
   // Pale silver moon high in the night sky on the right.
   w.use('matte', ICING, 0, 1.25);
   w.lump(4.8, 4.9, -9.8, 0.68, 2, 12, 0);
@@ -350,23 +361,26 @@ function songbirdProp(w: Pen) {
   eyes(w, 0.1, 1.0, 0.26, 0.045, ICING, NIGHT);
 }
 
-/** Storybook White Duck gliding on the moonlit stream behind the arch: bright snow-white plumage, arched neck, warm orange beak. */
+/** Storybook White Duck gliding on the moonlit stream in front of the house: snow-white plumage, arched neck, bold bright-orange bill. */
 function whiteDuckModel(w: Pen) {
+  // Subtle pale water ripple collar around the floating duck.
+  w.use('matte', hex('a9d6df'), 1, 0.25);
+  w.cylinder(0, 0.04, 0, 0.66, 0.02);
   // Plump buoyant snow-white body.
   w.use('ceramic', DUCK_WHITE, 2);
-  w.scaled(1.12, 0.78, 1.48, () => w.lump(0, 0.34, 0, 0.42, 2, 14, 0.04));
+  w.scaled(1.16, 0.8, 1.52, () => w.lump(0, 0.36, 0, 0.44, 2, 14, 0.04));
   // Raised folded wings along both sides.
   w.use('satin', hex('e5dfd3'), 3);
-  for (const s of BOTH) w.scaled(0.52, 0.68, 1.25, () => w.lump(s * 0.36, 0.46, -0.04, 0.3, 3, 10, 0.03));
+  for (const s of BOTH) w.scaled(0.54, 0.7, 1.28, () => w.lump(s * 0.38, 0.48, -0.04, 0.31, 3, 10, 0.03));
   // Up-tilted tail tuft & graceful S-curved neck + head.
   w.use('ceramic', DUCK_WHITE, 1);
-  w.at(0, 0.56, -0.56, () => w.cone(0, 0, 0, 0.18, 0.34), 0, -0.78);
-  w.tube([[0, 0.46, 0.38], [0, 0.82, 0.54], [0, 1.08, 0.52]], (t) => 0.16 - 0.03 * t, 9);
-  w.lump(0, 1.14, 0.54, 0.21, 4, 12, 0.02);
-  // Broad warm orange duck bill.
+  w.at(0, 0.58, -0.58, () => w.cone(0, 0, 0, 0.19, 0.36), 0, -0.78);
+  w.tube([[0, 0.46, 0.38], [0, 0.84, 0.56], [0, 1.12, 0.54]], (t) => 0.17 - 0.03 * t, 9);
+  w.lump(0, 1.18, 0.56, 0.23, 4, 12, 0.02);
+  // Bold, unmistakable warm orange duck bill projecting clearly forward.
   w.use('enamel', BEAK, 2);
-  w.scaled(1.1, 0.48, 1.45, () => w.lump(0, 1.1, 0.78, 0.13, 1, 8, 0.02));
-  eyes(w, 0.12, 1.18, 0.64, 0.042, NIGHT, NIGHT);
+  w.scaled(1.05, 0.52, 1.75, () => w.lump(0, 1.13, 0.88, 0.16, 1, 8, 0.02));
+  eyes(w, 0.13, 1.23, 0.68, 0.048, NIGHT, NIGHT);
 }
 
 /** Bold downward-pointing amber beacon over the active goal so both locks and crossings read at once in portrait and wide views. */
@@ -514,14 +528,14 @@ export function hanselAndGretel(world: World): Scenery {
 
       // 1. Hero gingerbread house wafer roof leaves behind the arch: swing outward 70° (1.22 rad) in 0.35 s when `crust` opens!
       const swing = 1.22 * open;
-      stand(r, show.roofL, GABLE_AT[0] - 2.18, 1.9, GABLE_AT[1], 0, 0, swing);
-      stand(r, show.roofR, GABLE_AT[0] + 2.18, 1.9, GABLE_AT[1], 0, 0, -swing);
+      stand(r, show.roofL, GABLE_AT[0] - 2.12, 1.72, GABLE_AT[1], 0, 0, swing);
+      stand(r, show.roofR, GABLE_AT[0] + 2.12, 1.72, GABLE_AT[1], 0, 0, -swing);
 
-      // 2. White Duck gliding across the moonlit stream behind the arch (`z <= -1.05`, clear of all rails & floor balls).
+      // 2. White Duck gliding across the moonlit stream in front of the house (`z <= -0.82`, clear of all rails & floor balls).
       duckPose(view, duckAt);
-      const bob = time > 0 ? 0.045 * Math.sin(time * 3.1) : 0;
+      const bob = time > 0 ? 0.04 * Math.sin(time * 3.1) : 0;
       const rideGlow = view.riding('duck') ? 0.45 : view.step === 3 && view.told < 0 ? 0.2 : 0;
-      stand(r, show.duck, duckAt[0], 0.08 + bob, duckAt[1], duckAt[2], 0, 0, 0.92, rideGlow);
+      stand(r, show.duck, duckAt[0], 0.04 + bob, duckAt[1], duckAt[2], 0, 0, 0.96, rideGlow);
 
       // 3. Homecoming footprints settling beside each other under Father's lit window in 0.6 s on `told`.
       if (home > 0.02) {

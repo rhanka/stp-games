@@ -28,11 +28,11 @@ export const DUCK_MOUTH: Place = [1.62, 8.8];
 export const NUTS = ['a', 'b', 'c'] as const;
 export const NUT_PLACES: readonly Place[] = NUTS.map((id) => table.parts[id].at);
 
-/** Behind-the-arch diorama coordinates (all strictly z <= -0.95, clear of playfield rails and balls). */
-export const GABLE_AT: Place = [0, -2.05];
-export const FATHER_AT: Place = [-4.05, -1.75];
-export const DUCK_BANK: Place = [3.35, -1.05];
-export const DUCK_HOME: Place = [-2.55, -1.05];
+/** Behind-the-arch diorama coordinates (all strictly z <= -0.82, clear of playfield rails and balls). */
+export const GABLE_AT: Place = [0, -2.55];
+export const FATHER_AT: Place = [-4.15, -2.15];
+export const DUCK_BANK: Place = [3.25, -0.82];
+export const DUCK_HOME: Place = [-2.55, -0.82];
 
 /** Two crossing progress notches (one per child: west lane and duck ramp) drawn in both views. */
 export const STREAM_MARKS: readonly Place[] = [-0.72, -0.08].map((x): Place => [x, 15.6]);
@@ -90,9 +90,9 @@ export function duckPose(view: Hansel, out: [number, number, number]): [number, 
     share = view.time > 0 ? 0.04 + 0.035 * Math.sin(view.time * 1.1) : 0.04;
   }
   out[0] = lerp(DUCK_BANK[0], DUCK_HOME[0], share);
-  out[1] = DUCK_BANK[1] - 0.18 * Math.sin(Math.PI * share);
-  // Facing left (-PI/2) toward Father's bank, gently turning into the current.
-  out[2] = -Math.PI / 2 + 0.14 * Math.cos(Math.PI * share);
+  out[1] = DUCK_BANK[1] - 0.14 * Math.sin(Math.PI * share);
+  // Angled 3/4 toward the player-left so the snow-white silhouette and bright orange bill read immediately.
+  out[2] = -Math.PI / 2 + 0.56 + 0.12 * Math.cos(Math.PI * share);
   return out;
 }
 

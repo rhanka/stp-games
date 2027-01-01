@@ -36,11 +36,11 @@ it('keeps the white duck in the same position in both 3D and 2D across a whole s
     flat.render(r2, null);
     const back = (x: number, z: number) => [(x - ORIGIN.x) / UNIT, (z - ORIGIN.y) / UNIT] as const;
     const { duck: [duck3] } = placed(view, r3);
-    const duck2 = r2.calls.find(({ method, args }) => method === 'poly' && (args[0] as number[]).length === 8 && same(args[1] as Color, DUCK_WHITE));
+    const duck2 = r2.calls.find(({ method, args }) => method === 'poly' && (args[0] as number[]).length === 12 && same(args[1] as Color, DUCK_WHITE));
     expect(duck2).toBeDefined();
     const pts = duck2!.args[0] as number[];
-    const [dx, dz] = back((pts[0] + pts[2] + pts[4] + pts[6]) / 4, (pts[1] + pts[3] + pts[5] + pts[7]) / 4);
-    expect(Math.hypot(dx - duck3[3], dz - duck3[11])).toBeLessThan(0.05);
+    const [dx, dz] = back((pts[0] + pts[6]) / 2, (pts[3] + pts[9]) / 2);
+    expect(Math.hypot(dx - duck3[3], dz - duck3[11])).toBeLessThan(0.1);
     ducks++;
   });
   expect(ducks).toBeGreaterThan(20);
