@@ -18,13 +18,41 @@ const SCORES: Readonly<Record<string, number>> = {
   'treasure-island': 692, 'twenty-thousand-leagues': 733, 'treasure-island, calm': 831, 'treasure-island, quick': 396,
 };
 
-it('has twelve recorded rounds, that go through the ten tables', () => {
+const HISTORICAL = [
+  'treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'arabian-nights',
+  'tales', 'norse-myths', 'earth-to-moon', 'alice', 'jungle-book',
+] as const;
+
+it('has twelve recorded rounds, that go through the ten historical tables', () => {
   expect(rounds).toHaveLength(12);
-  expect(new Set(rounds.map(([name]) => name.split(',')[0]))).toEqual(new Set(TABLE_NAMES));
+  expect(new Set(rounds.map(([name]) => name.split(',')[0]))).toEqual(new Set(HISTORICAL));
 });
 
 it.each(rounds)('plays the recorded round of %s again, to the last bit', (name, { marks, updates, told, balls, ...round }) => {
   expect(replay(TABLES[name.split(',')[0] as TableName], round)).toEqual({ marks, updates, told, balls, score: SCORES[name] });
+});
+
+it('plays a deterministic trace of hansel-and-gretel identically in both simulations', () => {
+  const gestures = '31:0.740 160L 172l 240R 252r 360L 372l 510R 522r 640L 652l 700^ 820R 832r 960L 972l 1100R 1112r 1250L 1262l 1400> 1520R 1532r 1680L 1692l';
+  const at = new Map<number, string[]>();
+  for (const word of gestures.split(' ')) {
+    const [, t, what] = word.match(/^(\d+)(.+)$/)!;
+    at.set(Number(t), [...(at.get(Number(t)) ?? []), what]);
+  }
+  const table = TABLES['hansel-and-gretel'];
+  const [ours, theirs] = [rules.createRound(physics.compile(table, 'classic'), 5, true), reference.createRound(reference.compile(table, 'classic'), 5)];
+  let marks = [2166136261, 2166136261];
+  for (let t = 1; t <= 1800 && !ours.over && !ours.told; t++) {
+    for (const what of at.get(t) ?? []) {
+      gesture(ours.sim, what);
+      gesture(theirs.sim, what);
+    }
+    ours.update();
+    theirs.update();
+    marks = [fingerprint(marks[0], ours), fingerprint(marks[1], theirs)];
+  }
+  expect(marks[0]).toBe(marks[1]);
+  expect([ours.step, ours.score, ours.balls, ours.told, ours.over]).toEqual([theirs.step, theirs.score, theirs.balls, theirs.told, theirs.over]);
 });
 
 describe('beside the reference', () => {

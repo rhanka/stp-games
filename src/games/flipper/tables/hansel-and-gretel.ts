@@ -27,7 +27,7 @@ export default {
     stall: { kind: 'hole', at: [-0.95, 4.91], r: 0.65, out: [0.46, 1], hold: 1.25, speed: 11, spread: 2, off: true },
     a: { kind: 'bumper', at: [-1.5, 2.15], r: 0.56, kick: 16 },
     b: { kind: 'bumper', at: [0.2, 2.8], r: 0.56, kick: 16 },
-    c: { kind: 'bumper', at: [2.5, 2.15], r: 0.56, kick: 16 },
+    c: { kind: 'bumper', at: [2.25, 2.15], r: 0.56, kick: 16 },
   },
   story: [
     { id: 'wood', goals: [{ id: 'crumb', count: [1, 1, 2] }, { id: 'east' }] },

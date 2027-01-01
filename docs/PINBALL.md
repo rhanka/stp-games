@@ -1243,6 +1243,23 @@ monkeys, `flame`, `growl` low and short, frogs and drops behind.
 **Traps.** The monkeys have no king, Kaa is not a villain and nobody sings: those come from a film of 1967. The tiger is chased with fire and light, never burnt.
 Leaves around the frame must not cover the lanes.
 
+### 10.11 Hansel et Gretel · Hansel & Gretel
+
+<img src="design/pinball/plans/hansel-and-gretel.svg" width="270" align="right" alt="Plan of the table Hansel and Gretel">
+
+Deep pine woods by night, a gingerbread house whose wafer roof opens in two leaves, two locks stacked in depth, a white duck carrying each child once across the moonlit stream, and Father’s cottage lamp glowing at homecoming. **Built.** Shapes: `src/games/flipper/scenes/hansel-and-gretel.ts`.
+
+**The toy: two locks in depth and the white duck.** Hitting the roof crust (`crust`) parts the two toasted wafer leaves by 70° in 0.35 s and reveals the dark-ringed cup of the house (`house`). Next, striking the iron cage bolt (`bolt`) lifts the cage by 0.85 and opens the hollow behind the bars (`stall`). In the last chapter the white duck glides across the stream behind the arch, filling one crossing notch for the left lane (`west`) and one for the right bridge ramp (`duck`), until both children’s footprints settle side by side under Father’s lit window.
+
+| Step | Français | English |
+| --- | --- | --- |
+| 1 `wood` | **Les miettes.** Vise le pain à gauche et le couloir droit. *Les oiseaux ont mangé les miettes.* | **The crumbs.** Hit the bread on the left and the right lane. *The birds ate the crumbs.* |
+| 2 `bread` | **Le toit à croquer.** Frappe la croûte du toit. / Entre dans la maison sous le toit. *Hansel est enfermé. Gretel trouve le verrou.* | **A tasty roof.** Hit the crust on the roof. / Shoot into the house under the roof. *Hansel is locked in. Gretel finds the bolt.* |
+| 3 `free` | **Le verrou.** Frappe le verrou de la cage. / Vise le creux derrière les barreaux. *Les enfants sont libres. Voilà un canard !* | **The bolt.** Hit the bolt on the cage. / Aim into the hollow behind the bars. *The children are free. Here comes a duck!* |
+| 4 `stream` | **La traversée.** Un enfant par le couloir gauche, un par la rampe droite. *Hansel et Gretel retrouvent leur père.* | **The crossing.** Take the left lane and the right ramp, one child each. *Hansel and Gretel are back with their father.* |
+
+**Traps.** After Jacob and Wilhelm Grimm (1857): no oven episode, no harm, no named witch, no candy brand or film imagery. First chapter tuned (`crumb` `[1, 1, 2]`, `east` aim `[3.6, 8.6]`) so classic child clears the floor with margin while calm and quick stay intact.
+
 ## 11. Distance from known tables
 
 Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
@@ -1260,5 +1277,6 @@ come from our own data, and the lower third is ours too, since it has no outer l
 | From the Earth to the Moon | [Rocket III](https://pinside.com/pinball/machine/rocket-iii/ratings) (1967, two floors), [Lunar Shot](https://pinside.com/pinball/machine/lunar-shot/details), [Apollo 13](https://pinside.com/pinball/machine/apollo-13/details) (search results): the space of rockets | a gun of 1865, and a second floor with its own weight |
 | Alice | [Alice's Adventures in Wonderland](https://www.joblo.com/alices-adventures-in-wonderland-dutch-pinball/) (2024): four flippers, two of them on an upper floor, an arm that takes the ball. [Alice in Wonderland](https://www.kineticist.com/games/pinball/alice-in-wonderland-1948) (1948, search result) | the ball itself shrinks and grows |
 | The Jungle Book | none found (partial search) | a ramp that turns its head |
+| Hansel & Gretel | Grimm Tales digital anthology (partial search) | two stacked door-to-hole locks, parting wafer roof leaves, white duck two-crossing finish; no oven, no harm |
 
 If a reviewer finds a table that uses one of our mechanisms for the same story, the mechanism changes before the table is built.

@@ -32,8 +32,8 @@
 <circle cx="-1.5" cy="2.15" r="0.34" fill="#f7d9a8"/>
 <circle cx="0.2" cy="2.8" r="0.56" fill="#d4552f"/>
 <circle cx="0.2" cy="2.8" r="0.34" fill="#f7d9a8"/>
-<circle cx="2.5" cy="2.15" r="0.56" fill="#d4552f"/>
-<circle cx="2.5" cy="2.15" r="0.34" fill="#f7d9a8"/>
+<circle cx="2.25" cy="2.15" r="0.56" fill="#d4552f"/>
+<circle cx="2.25" cy="2.15" r="0.34" fill="#f7d9a8"/>
 <path d="M-3.8 11.98L-4.95 12.95" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M3 11.98L4.15 12.95" fill="none" stroke="#e29a2b" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M0.71 8.8L0.8 8.44L0.9 8.05L1.01 7.64L1.01 7.27L1.01 6.86L1.01 6.43L1.01 6L2.23 6L2.23 6.43L2.23 6.86L2.23 7.27L2.23 7.64L2.34 8.05L2.44 8.44L2.53 8.8Z" fill="#3f86bd" opacity=".28"/>
@@ -60,7 +60,7 @@
 <circle cx="-0.95" cy="4.65" r="0.23" fill="#2b2118"/><text x="-0.95" y="4.77" font-size=".34" text-anchor="middle" fill="#fff">3</text>
 <text x="-1.5" y="2.25" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">a</text>
 <text x="0.2" y="2.9" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">b</text>
-<text x="2.5" y="2.25" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">c</text>
+<text x="2.25" y="2.25" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">c</text>
 <text x="-4.37" y="12.88" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">crumb</text>
 <circle cx="-4.37" cy="12.15" r="0.23" fill="#2b2118"/><text x="-4.37" y="12.26" font-size=".34" text-anchor="middle" fill="#fff">1</text>
 <text x="3.58" y="12.88" font-size="0.28" text-anchor="middle" stroke="#f6ecd6" stroke-width=".12" paint-order="stroke">bird</text>

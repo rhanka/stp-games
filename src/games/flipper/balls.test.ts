@@ -9,7 +9,7 @@ import type { PartDef, Table } from './tables/types';
 import { playTime } from './testing/playTime';
 import { createRobot, PLAYERS, type Player } from './testing/robot';
 
-const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book'] as const;
+const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book', 'hansel-and-gretel'] as const;
 const LEVELS = [['calm', 'child', 1, 2, 16], ['classic', 'adult', 2, 2, 12], ['quick', 'fan', 3, 3, 10]] as const;
 const FINAL_LEVELS = [['calm', 1, 2, 30, 3], ['classic', 2, 3, 12, 0], ['quick', 3, 3, 10, 0]] as const;
 const referenceFiles = import.meta.glob('../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
@@ -756,7 +756,7 @@ it('moves the treasure immediately when a step change or mouth swap closes its w
 
 // In these seeds, four rounds drain before unlocking or reaching multiball. Two are on Eighty Days.
 it.each([
-  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18],
+  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18], ['hansel-and-gretel', 18],
 ] as const)('reaches late multiball and drains naturally on %s without sharing a carrier or hole', (name, minimum) => {
   const rounds = 20;
   const seen = playSeries(name, 'adult', rounds);
