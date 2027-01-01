@@ -10,9 +10,10 @@
  * Ends with the list of what is outside LIMITS, and exit code 1 when there is something.
  */
 import { readdirSync } from 'node:fs';
-import { AXIS, compile, createSim, distance, LANE, LEVELS, PIVOT } from './physics.mjs';
+import { compile, createSim, distance, LANE, LEVELS, PIVOT } from './physics.mjs';
 import { createRound, middle } from './rules.mjs';
 import { createRobot, PLAYERS, reach } from './robot.mjs';
+import { sideWatch } from './sides.mjs';
 
 export const TABLES = readdirSync(new URL('./tables', import.meta.url)).map((file) => file.replace('.mjs', ''));
 export const load = async (name) => (await import(`./tables/${name}.mjs`)).default;
@@ -139,28 +140,6 @@ export function launch(world) {
     }
   }
   return kept;
-}
-
-/**
- * Counts the balls lost by the sides, called after each update: those that did not come down between the pins of the two flippers. Where a ball
- * crosses the line of the drain says nothing: the tip of a rising flipper can throw a ball that is already between them into a corner below.
- */
-export function sideWatch(sim) {
-  const seen = new Map();
-  return () => {
-    let lost = 0;
-    for (const b of sim.balls) {
-      const last = seen.get(b) ?? { z: b.z, between: false };
-      if (last.z < PIVOT.z && b.z >= PIVOT.z) last.between = Math.abs(b.x - AXIS) < PIVOT.x;
-      last.z = b.z;
-      seen.set(b, last);
-    }
-    for (const [b, last] of seen) if (!b.live) {
-      if (!last.between) lost++;
-      seen.delete(b);
-    }
-    return lost;
-  };
 }
 
 export function play(world, who, count, first = 1000) {

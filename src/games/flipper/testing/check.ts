@@ -2,7 +2,8 @@
  * What the tests need of the validator `docs/design/pinball/check.mjs`. For tests only. The reference checks everything and takes minutes:
  * `node docs/design/pinball/check.mjs`, to run by hand when a table changes. Here `every`, `pulls`, `enough` and the count of rounds make it short.
  */
-import { AXIS, type Ball, compile, createSim, distance, GATE, LANE, PIVOT, type Sim, type World } from '../physics';
+import { sideWatch } from '../../../../docs/design/pinball/sides.mjs';
+import { compile, createSim, distance, GATE, LANE, PIVOT, type Sim, type World } from '../physics';
 import { createRound, middle } from '../rules';
 import type { StepDef, Table } from '../tables/types';
 import { createRobot, PLAYERS, reach, type Player } from './robot';
@@ -165,28 +166,6 @@ export function unreached(world: World, enough = LEAST_REACH): string[] {
     }
   }
   return wrong;
-}
-
-/**
- * Counts the balls lost by the sides, called after each update: those that did not come down between the pins of the two flippers. Where a ball
- * crosses the line of the drain says nothing: the tip of a rising flipper can throw a ball that is already between them into a corner below.
- */
-export function sideWatch(sim: Sim) {
-  const seen = new Map<Ball, { z: number; between: boolean }>();
-  return () => {
-    let lost = 0;
-    for (const b of sim.balls) {
-      const last = seen.get(b) ?? { z: b.z, between: false };
-      if (last.z < PIVOT.z && b.z >= PIVOT.z) last.between = Math.abs(b.x - AXIS) < PIVOT.x;
-      last.z = b.z;
-      seen.set(b, last);
-    }
-    for (const [b, last] of seen) if (!b.live) {
-      if (!last.between) lost++;
-      seen.delete(b);
-    }
-    return lost;
-  };
 }
 
 export interface Result { ended: boolean; told: boolean; steps: number; seconds: number; score: number; stuck: number; bySides: number }
