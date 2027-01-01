@@ -14,7 +14,7 @@ import { FLAT } from './part';
 import { compile } from './physics';
 import { ORIGIN, UNIT } from './place';
 import { createRound } from './rules';
-import { createShow } from './show';
+import { createShow, through } from './show';
 import { TABLE_NAMES, TABLES } from './tables';
 import { READY } from './tables/ready';
 import { arrowAt, arrowState, SAVER } from './lamps';
@@ -508,7 +508,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
         round.events.length = 0;
         round.events.push({ type: 'gain', id, points: 5000, chain: 2 });
         show.see();
-        for (const [label, at] of [['2d', flatAt], ['3d', view3d.at]] as const) {
+        for (const [label, at] of [['2d', flatAt], ['3d', through(view3d.eye)]] as const) {
           const r = createRecordingRenderer(meta.view);
           show.flat(r, (x, y, z, out) => {
             expect(z, `${name} ${id}`).toBeLessThanOrEqual(13.5);
@@ -678,6 +678,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
       'jungle-book': 'La loi de la jungle',
       'hansel-and-gretel': 'La maison du père',
       'sleeping-beauty': 'Le château réveillé',
+      theseus: 'La voile au large',
       alice: 'Le grand final',
     } as const;
     for (const [table, expected] of Object.entries(names)) {
