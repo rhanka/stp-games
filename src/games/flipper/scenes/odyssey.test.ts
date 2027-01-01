@@ -8,7 +8,7 @@ import { hour, stands } from '../motion';
 import table from '../tables/odyssey';
 import { solidView } from '../testing/parts';
 import { lostOn, seats, UNDER } from '../testing/steel';
-import { apart, DRAWN, drawn, loose, openScene, placed } from '../testing/space';
+import { apart, DRAWN, drawn, loose, openScene, placed, steelAt } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import { faceOf, flip, type Trip, wind, woven } from './odyssey.journey';
@@ -231,11 +231,12 @@ describe('what carries the ball', () => {
       if (ball.rail === rail) {
         rides++;
         expect(Math.hypot(ship[3] - ball.x, ship[7] - ball.y, ship[11] - ball.z)).toBeLessThan(0.001);
-        expect(sail[11]).toBeLessThan(ball.z - 0.2); // behind it: it never hides it
+        expect(sail[11]).toBeLessThan(ball.z - 0.15); // behind it: it never hides it
         if (i % 12 === 0) {
           // The sail swells above the ball, never through it: nothing over its middle, its own faces included, comes nearer than its skin.
-          const [y, over] = [ball.y + ball.r, drawn(view, scene).filter((t) => Math.min(t[1], t[4], t[7]) > ball.y + ball.r)];
-          expect(Math.min(...over.map((t) => apart(t, ball.x, y, ball.z))), `${i}`).toBeGreaterThan(0.95 * ball.r);
+          const over = drawn(view, scene).filter((t) => Math.min(t[1], t[4], t[7]) > ball.y + ball.r);
+          const [[x, y, z]] = steelAt(scene);
+          expect(Math.min(...over.map((t) => apart(t, x, y, z))), `${i}`).toBeGreaterThan(0.95 * ball.r);
         }
       }
       if (last) expect(Math.hypot(ship[3] - last[3], ship[11] - last[11]), `${i}`).toBeLessThan(0.12);

@@ -219,6 +219,7 @@ function gale(w: Pen) {
 
 // ---------------------------------------------------------------------------------------------------------------- the ship, the ram
 
+const MAST = 0.44;
 /** Bow at +x, the deck at 0. The ball stands on the planks, before the sail. */
 function ship(w: Pen) {
   hull(w, 1.65, 0.6, [[-0.66, -0.12, 0.62, 0.96, BLACK], [-0.12, -0.01, 0.96, 1, CLAY], [-0.01, 0.025, 1, 1.03, BLACK]], hex('c08a55'));
@@ -229,11 +230,12 @@ function ship(w: Pen) {
   w.tube([[1.5, 0.1, 0], [1.72, 0.5, 0], [1.66, 0.85, 0]], (t) => 0.12 - 0.05 * t, 7);
   w.use('brass', BRONZE, 1);
   w.at(1.6, -0.3, 0, () => w.cone(0, 0.2, 0, 0.13, 0.5), 0, 0, -Math.PI / 2);
+  // The mast stands before the ball, which rolls in from the plank.
   w.use('wood', '5a3420', 1);
-  w.rod([0, 0, -0.42], [0, 2.75, -0.42], 0.05, 7);
-  w.rod([-1.05, 2.55, -0.4], [1.05, 2.55, -0.4], 0.045, 6);
+  w.rod([MAST, 0, -0.42], [MAST, 2.75, -0.42], 0.05, 7);
+  w.rod([MAST - 1.05, 2.55, -0.4], [MAST + 1.05, 2.55, -0.4], 0.045, 6);
   w.use('satin', CREAM, 1);
-  for (const s of [-1, 1]) w.rod([s * 0.98, 2.5, -0.42], [s * 1.5, 0.3, 0], 0.016, 4);
+  for (const s of [-1, 1]) w.rod([MAST + s * 0.98, 2.5, -0.42], [s * 1.5, 0.3, 0], 0.016, 4);
   // An eye to find the way.
   w.at(1.16, -0.16, 0.42, () => upright(w, (p) => {
     p.circle(0, 0, 0.21, CREAM, 18);
@@ -374,7 +376,7 @@ const nightOf = (now: number) => 1 - Math.min(1, Math.abs(now - 1) / 0.8);
 /** How rough the sea is: the most in the strait. */
 const roughOf = (now: number) => 1 + 0.8 * Math.max(0, 1 - Math.abs(now - 2));
 /** The legs of the ram: where, and which ones go together. Wide enough for the ball to come in between them. */
-const FEET = [[-0.38, -0.44, 0], [-0.38, 0.44, Math.PI], [0.4, -0.44, Math.PI], [0.4, 0.44, 0]] as const;
+const FEET = [[-0.36, -0.47, 0], [-0.36, 0.47, Math.PI], [0.36, -0.47, Math.PI], [0.36, 0.47, 0]] as const;
 const BOTH = [-1, 1] as const;
 /** Where the dolphins leap: across, along, and to which side. */
 const LEAPS = [[-6.7, 9.6, 1], [6.5, 13, -1], [-5.6, 0.2, 1]] as const;
@@ -571,7 +573,7 @@ export function odyssey(world: World): Scenery {
       r.rotateZ(2.5 * RAD * rough * Math.sin(time * 1.5));
       show.ship(r);
       r.push();
-      r.translate(0, 2.55, -0.36);
+      r.translate(MAST, 2.55, -0.36);
       r.scale(1, 1, 0.5 + 0.25 * Math.sin(time * 1.1) + 0.45 * sails);
       show.sail(r);
       r.pop();

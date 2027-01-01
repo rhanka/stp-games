@@ -674,7 +674,7 @@ export function treasureIsland(world: World): Scenery {
   /** How far the ship is on her way, from 0 to 1. */
   const sailed = (view: TableView) => {
     const ball = view.riding('crossing');
-    return ball ? (ball.x + 2.6) / 4.3 : smooth(1 - view.age('crossing') / 4);
+    return ball ? ball.s / ball.rail!.len : smooth(1 - view.age('crossing') / 4);
   };
 
   return {
@@ -760,7 +760,7 @@ export function treasureIsland(world: World): Scenery {
       if (weight > 0) for (let i = 0; i < 3; i++) r.halo(SHIP.x + 4.3 * way + 2.1 - i * 0.5, 0.5, SHIP.z + 0.65, 1.2 + i * 0.5, FOAM);
       r.push();
       r.translate(hx, hy, hz);
-      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.58) / 0.35) : way));
+      r.rotateX(20 * RAD * (ball ? smooth((ball.wait - 0.9) / 0.3) : way));
       show.flap(r);
       r.pop();
 
