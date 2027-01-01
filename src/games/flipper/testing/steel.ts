@@ -58,6 +58,7 @@ export const UNDER = {
   'mille-et-une-nuits': { indigo: '123a5c', turquoise: '1f7f86', lapis: '1b5073', gold: 'e0b04a', pearl: 'e9dcc3', walnut: '3a2430', straw: 'c79c56' },
   'livre-de-la-jungle': { earth: '8a6a44', dark: '6d5031', moss: '3c5b2b', leaf: '4a6a34', river: '48847c', stone: '8f8f7a', bamboo: 'a08a4a', teak: '5a3a22' },
   'hansel-et-gretel': { floor: '214c49', dark: '173836', moss: '2c6053', earth: '7d6040', path: '8a6748', stream: '2b6b7d', ginger: 'b05439', iron: '3e4a52', night: '162226' },
+  'belle-au-bois-dormant': { floor: '273e49', dark: '1b2d36', slate: '35515e', flagstone: '5e6f77', stone: '8c8279', briar: '26463c', leaf: '386552', rose: '99455b', night: '152028' },
 } as const;
 
 /** The screens: a phone, a tall one that leaves the table clear, a wide one. */
