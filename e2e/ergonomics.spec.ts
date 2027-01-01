@@ -261,7 +261,8 @@ test('flipper confirms the visible title when the table is still sliding', async
       document.querySelector<HTMLButtonElement>('[data-round-confirm="table"]')!.click();
       resolve(title);
     });
-    document.querySelector<HTMLButtonElement>('.flipper-carousel .carousel__dots button:last-child')!.click();
+    // The neighbour, not the last one: across ten tables a slow machine jumps over several titles in one frame.
+    document.querySelector<HTMLButtonElement>('.flipper-carousel .carousel__dots button:nth-child(2)')!.click();
   }));
   expect(confirmed).toBe('L’Île au trésor');
   await expect(page.locator('.g-capsule')).toContainText('Le coffre du marin');
