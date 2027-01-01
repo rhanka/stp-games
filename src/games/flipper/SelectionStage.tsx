@@ -5,7 +5,7 @@ import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
 import { bake } from '../../gl3d/bake';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
-import { develop, NEUTRAL, type Mood } from '../../gl3d/moods';
+import { NEUTRAL, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { imageOf } from '../../shell/image';
@@ -33,9 +33,9 @@ const mixRoom = ([wall, key]: Room, [nextWall, nextKey]: Room, t: number): Room 
 
 function palette(mood: Mood): Room {
   const [r, g, b] = mood.backdrop?.middle ?? mood.sky;
-  const wall = develop(mood, [r * 0.22, g * 0.22, b * 0.22]);
+  const wall: Vec3 = [0.4 * Math.sqrt(r), 0.4 * Math.sqrt(g), 0.4 * Math.sqrt(b)];
   const key = mood.key.color;
-  return [[wall[0], wall[1], wall[2]], mix(NEUTRAL.key.color, key, 0.45)];
+  return [wall, mix(NEUTRAL.key.color, key, 0.45)];
 }
 
 function cabinetBase(r: Renderer3D, body: ReturnType<typeof hex>, trim: ReturnType<typeof hex>) {

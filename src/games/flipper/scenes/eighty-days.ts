@@ -578,11 +578,6 @@ export function eightyDays(world: World): Scenery {
         quay(w);
         for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
         for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
-      } else {
-        // Display shelf at the steamer's resting berth.
-        const [[x, y, z]] = CROSSING.points;
-        w.use('wood', colors.wood);
-        w.box(x + 0.72, (y - 1.02) / 2, z + 0.43, 2.25, y + 0.24, 1.65, 0.06);
       }
       // The trunk: straps over its edge, corners of brass.
       for (const s of [-1, 1]) for (const z of [7.6, 11, 17]) {
@@ -679,19 +674,21 @@ export function eightyDays(world: World): Scenery {
       if (!plain && !view.arcade) for (let i = 0; i < 5; i++) stand(r, show.cloud, ((i * 9.7 + time * 0.12) % 44) - 22, 3.6 + ((i * 2) % 3) * 1.5, -11 - i * 0.1, 0, 0, 0, 1 + 0.25 * (i % 3), 0.6 * (1 - night));
       if (round % 1 || (r.keeps && time - turned < SETTLES)) globe(r, round, lit);
 
-      // Waves of a theatre, in three rows that go to and fro. The steamer passes between them.
-      if (!view.arcade) for (let i = 0; i < 3; i++) stand(r, show.wave, 0.5 * Math.sin(time * 0.8 + i * 2.1) + i * 0.6, WAVES[i][0] + 0.05 * Math.sin(time * 1.1 + i), WAVES[i][1]);
-      const sails = view.riding('steamer') ? 1 : view.age('steamer') < 2.4 ? 0.6 : 0;
-      along(CROSSING, steamer(view), at);
-      const [bx, by, bz] = at;
-      r.push();
-      r.translate(bx + 0.72, by, bz);
-      r.rotateY(0.45 * at[3] * (bx > 3 ? 1 : 0.3));
-      r.rotateZ(2 * RAD * Math.sin(time * 1.7));
-      show.ship(r);
-      stand(r, show.wheels, 0.12, -0.05, 0, 0, 0, -time * (0.8 + 5 * sails), 2.55);
-      r.pop();
-      smoke(r, bx + 1, by + 1.25, bz, time * (1 + sails), sails ? 7 : 4, 0.85);
+      if (!view.arcade) {
+        // Waves of a theatre, in three rows that go to and fro. The steamer passes between them.
+        for (let i = 0; i < 3; i++) stand(r, show.wave, 0.5 * Math.sin(time * 0.8 + i * 2.1) + i * 0.6, WAVES[i][0] + 0.05 * Math.sin(time * 1.1 + i), WAVES[i][1]);
+        const sails = view.riding('steamer') ? 1 : view.age('steamer') < 2.4 ? 0.6 : 0;
+        along(CROSSING, steamer(view), at);
+        const [bx, by, bz] = at;
+        r.push();
+        r.translate(bx + 0.72, by, bz);
+        r.rotateY(0.45 * at[3] * (bx > 3 ? 1 : 0.3));
+        r.rotateZ(2 * RAD * Math.sin(time * 1.7));
+        show.ship(r);
+        stand(r, show.wheels, 0.12, -0.05, 0, 0, 0, -time * (0.8 + 5 * sails), 2.55);
+        r.pop();
+        smoke(r, bx + 1, by + 1.25, bz, time * (1 + sails), sails ? 7 : 4, 0.85);
+      }
 
       // The train: its wheels turn with the way. The wagon has its ball from the station to the floor, and leans there to let it out.
       const gone = train(view);

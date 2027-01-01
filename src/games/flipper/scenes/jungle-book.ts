@@ -487,7 +487,7 @@ export function jungleBook(world: World): Scenery {
       }
 
       // 4. Four wild monkeys perched along the ruins, swinging their long arms as the ball arcs along `toss`.
-      for (let i = 0; i < MONKEYS.length; i++) {
+      if (!view.arcade) for (let i = 0; i < MONKEYS.length; i++) {
         const m = MONKEYS[i];
         const swing = monkeySwing(view, i);
         r.push();

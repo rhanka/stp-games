@@ -77,16 +77,16 @@ it('keeps the quay and slope on the round scenery, outside the cabinet preview',
 });
 
 it.each([
-  [2, world, ['sledge', 'trunk']],
-  [3, odyssey, ['dolphin']],
-] as const)('draws table %i with its feet on the floor and without its outside moving props', (at, part, outside) => {
+  [2, world, ['sledge', 'trunk', 'ship'], 'engine'],
+  [3, odyssey, ['dolphin'], 'ship'],
+] as const)('draws table %i with its feet on the floor and without its outside moving props', (at, part, outside, fixture) => {
   const renderer = new RecordingRenderer3D({ reducedMotion: true });
   const still = vi.spyOn(renderer, 'still');
   const draw = tablePreviews(index => index === at ? part : undefined);
   draw(renderer, { at, settled: at, now: 0, camera, direction: 1, spacing: 13, yaw: -0.22 });
   const names = still.mock.calls.map(([name]) => name);
   const prefix = `chooser-${part.table.id}-`;
-  expect(names).toContain(prefix + 'ship');
+  expect(names).toContain(prefix + fixture);
   for (const prop of outside) expect(names).not.toContain(prefix + prop);
 
   const boxes = renderer.shapes('box');
@@ -177,7 +177,7 @@ it.each([60, 30])('blends the room per frame at %i fps through reversal, late lo
         expect(Math.abs(next[field][channel] - previous[field][channel]), field).toBeLessThan(limit);
       }
     }
-    if (at > 0.69 && at < 0.8) middle = next;
+    if (frame === Math.floor(fps / 6)) middle = next;
     previous = next;
   }
   expect(middle.wall).not.toEqual(first.wall);
@@ -190,6 +190,7 @@ it.each([60, 30])('blends the room per frame at %i fps through reversal, late lo
 
 it.each([
   [4, worlds, ['horse', 'hoof'], 'anvil'],
+  [6, jungle, ['monkey', 'monkeyArm'], 'kaaHead'],
   [7, hansel, ['roofL', 'roofR', 'duck'], 'nut'],
 ] as const)('omits room figures from table %i and keeps its playfield models', (at, part, outside, fixture) => {
   const renderer = new RecordingRenderer3D({ reducedMotion: true });
