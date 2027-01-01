@@ -1,6 +1,8 @@
 /** Metrics close to a common sans-serif font, for unit tests: node has no fonts. Positions are not those of the screen. */
 import type { MeasureText } from './shapes';
-import { isWide } from '../core/words';
+
+/** The same characters as `isWide` of the core: this folder imports only types from the app. */
+const isWide = (character: string): boolean => /[\p{Script=Han}\u3000-\u303f\uff01-\uff60]/u.test(character);
 
 export const approximate: MeasureText = (value, weight) => {
   const chars = [...value];

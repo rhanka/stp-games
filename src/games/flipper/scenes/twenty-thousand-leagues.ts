@@ -208,23 +208,30 @@ const pane = (u: number, v: number, out: number): Vec3 => onHull(lerp(-1.75, 1.1
 /** The small windows leave room for the two doors. */
 const PORTS = [-2.3, 1.75, 2.35];
 
-function hull(w: Pen) {
-  const { long, wide } = SHIP;
+function skin(w: Pen, front: boolean) {
+  const { long } = SHIP;
   const count = w.cut > 1 ? 10 : 18;
   w.at(0, 0, 0, () => {
     for (let i = 0; i < count; i++) {
       const [a, b] = [-1 + (2 * i) / count, -1 + (2 * (i + 1)) / count];
+      const open = Math.abs(a + b) >= 1.05 && Math.abs(a + b) <= 1.78;
+      if (front && (Math.abs(a + b) < 0.85 || Math.abs(a + b) > 1.78)) continue;
       w.use('steel', dim(STEEL, 0.5 + 0.09 * ((i * 7) % 4)), i * 1.7);
-      const profile = [[radiusAt(a), (a * long) / 2], [radiusAt(b), (b * long) / 2]] as const;
-      // Leave the front of the steel skin open only inside the two gangway doors.
-      if (Math.abs(a + b) < 1.05 || Math.abs(a + b) > 1.78) w.lathe(0, 0, 0, profile, 26);
+      const profile = [[radiusAt(a) + (front ? 0.02 : 0), ((a - (front ? 0.01 : 0)) * long) / 2], [radiusAt(b) + (front ? 0.02 : 0), ((b + (front ? 0.01 : 0)) * long) / 2]] as const;
+      if (!front && !open) w.lathe(0, 0, 0, profile, 26);
       else w.sheet((u, v) => {
-        const [r, y] = profile[Math.round(v * (profile.length - 1))];
-        const turn = lerp(0.18, 0.82, u) * TURN;
+        const [r, y] = profile[Math.round(v)];
+        const turn = lerp(front ? -0.2 : 0.18, front ? 0.2 : 0.82, u) * TURN;
         return [r * sin(turn), y, r * cos(turn)];
-      }, 24, profile.length - 1);
+      }, front ? 14 : 24, 1);
     }
   }, 0, 0, -Math.PI / 2);
+}
+
+function hull(w: Pen) {
+  const { long, wide } = SHIP;
+  const count = w.cut > 1 ? 10 : 18;
+  skin(w, false);
   // Lines of rivets where two plates meet, on the side that is seen.
   w.use('brass', BRASS, 3);
   if (!w.cut) for (let i = 2; i < count - 1; i++) {
@@ -281,8 +288,13 @@ function screw(w: Pen) {
 }
 
 /** A door of the ship: a drum of steel, wider than the ball, dark inside. It holds the ball whole where a way ends in the hull, and its ring stands clear of the plates. `next` is on the way outside. */
-function door(w: Pen, [x, y, z]: Vec3, next: Vec3) {
+function door(w: Pen, [x, y, z]: Vec3, next: Vec3, shut = false) {
   w.at(x, y + 0.36, z, () => {
+    if (shut) {
+      w.use('matte', '04090c');
+      w.lathe(0, 0, 0, [[0.48, 0.6], [0, 0.601]], 22);
+      return;
+    }
     w.use('steel', dim(STEEL, 0.6), 2);
     w.lathe(0, 0, 0, [[0.5, 0.24], [0.52, 0.66]], 22);
     w.use('brass', BRASS, 5);
@@ -453,6 +465,7 @@ export function twentyThousandLeagues(world: World): Scenery {
   const [x0, z0] = byId.plates.def.at!;
   const hump = { x: x0, z: z0 };
   const jellies = JELLIES.map(([id, , , color]) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], show: model(id, jelly(color)) }));
+  const up = curve(byId.hatch.def.path!, 0.3);
   const tube = curve(byId.lock.def.path!, 0.24).filter(([, y]) => y > LIP);
   // Drawn as rocks.
   const [, clamRocks] = world.table.walls!.map(({ p }) => p);
@@ -463,7 +476,11 @@ export function twentyThousandLeagues(world: World): Scenery {
   const pearlLamp = { at: [-2.95, 0.9, 6.7] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 0.7 };
 
   const show = models({
-    windows, left: shutter(0), right: shutter(1), screw, plates,
+    windows, seals: (w) => skin(w, true), left: shutter(0), right: shutter(1), screw, plates,
+    hatches(w) {
+      door(w, up[up.length - 1], up[up.length - 3], true);
+      door(w, tube[0], tube[2], true);
+    },
     eye(w) {
       w.use('matte', EYE_GLOW);
       w.lathe(0, 0, 0, [[0.2, 0], [0.14, 0.05], [0, 0.07]], 16);
@@ -569,7 +586,6 @@ export function twentyThousandLeagues(world: World): Scenery {
         hull(w);
         salon(w);
       }, SHIP.turn);
-      const up = curve(byId.hatch.def.path!, 0.3);
       ramp(w, up);
       door(w, up[up.length - 1], up[up.length - 3]);
       door(w, tube[0], tube[2]);
@@ -638,6 +654,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       r.push();
       r.translate(SHIP.x, SHIP.y, SHIP.z);
       r.rotateY(SHIP.turn);
+      if (inside) show.seals(r);
       stand(r, show.windows, 0, 0, 0, 0, 0, 0, 1, 1.05 * lit);
       for (const s of [-1, 1]) {
         r.push();
@@ -653,6 +670,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       BEAM[3] = 0.16 * knocked * (0.35 + 0.65 * deep);
       for (let i = 1; i < 12; i++) r.halo(-1.35 + lerp(1, -1, search) * i * 0.62, SHIP.wide + 0.42 + i * lerp(0.05, 0.1, search), 0.02 * i, 0.55 + i * 0.16, BEAM);
       r.pop();
+      if (inside) show.hatches(r);
       WARM[3] = 0.42 * knocked * lit * (0.4 + 0.6 * open);
       r.halo(-0.35, 2.45, 0.5, 4.6, WARM);
       for (let i = 0; i < 3; i++) salonLamp.color[i] = [2.4, 1.25, 0.42][i] * lit * (0.25 + 0.75 * open) * (view.dark && cutOf(r.level) ? 0 : 1);

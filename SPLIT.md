@@ -16,13 +16,13 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 420 |
-| STP Games Free Play Licence 1.0 | 2,850 |
+| STP Games Free Play Licence 1.0 | 2,854 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,930** |
+| **Total** | **3,934** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those

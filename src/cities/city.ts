@@ -4,7 +4,7 @@
  */
 import { type Mesh, type Model, type Renderer3D, soup } from './engine';
 import { added, facade, type Front, plain, roof } from './house';
-import { chance, dim, Mason, pick, type V } from './mason';
+import { chance, dim, Mason, mix, pick, type V } from './mason';
 import { type Path, wrap } from './path';
 import { type Place, piecesOf } from './place';
 import { crowd, type Detail, type Glow, ground, lamps, type Site } from './street';
@@ -36,6 +36,10 @@ const PIECES = 21;
 const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
 const LIGHTS = 1700;
+/** And, in a theme with things that go with the eye, what they cost. */
+export const AIR = { high: 84, medium: 84, low: 42, plain: 522 } as const;
+/** And, in that theme, for the detailed karts: at the medium drawing, their whole scene is close to its own limit. */
+const KARTS = { high: 0, medium: 1200, low: 0, plain: 0 } as const;
 
 interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
@@ -252,7 +256,7 @@ export class City {
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
     const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
-    let total = LIGHTS + others + seen.reduce((sum, one) => sum + cost(one), 0);
+    let total = LIGHTS + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) break;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;
@@ -301,6 +305,7 @@ export class City {
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
+    theme.air?.(r3, sight);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     if (this.exact) return;
     // Then what the next piece will ask for.
@@ -357,7 +362,9 @@ export class City {
         const back: V = [-sin, 0, cos];
         m.base = at(0, 0);
         m.use('matte');
-        m.face(dim(pick(theme.walls, chance(i, 4)), theme.night ? 0.5 : 0.85), back, at(-0.5, -4), at(0.5, -4), at(0.5, high), at(-0.5, high));
+        const tone = dim(pick(theme.walls, chance(i, 4)), theme.night ? 0.5 : 0.85);
+        // With a fog of its own, a theme lets them melt into it.
+        m.face(theme.fog ? mix(tone, [theme.fog.color[0], theme.fog.color[1], theme.fog.color[2]], 0.7) : tone, back, at(-0.5, -4), at(0.5, -4), at(0.5, high), at(-0.5, high));
         if (theme.night) for (let k = 0; k < 5; k++) {
           const [u, y] = [chance(i, k, 5) * 0.8 - 0.45, high - 6 - chance(i, k, 6) * 40];
           m.use('enamel', 1);
