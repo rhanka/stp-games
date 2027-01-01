@@ -217,7 +217,7 @@ export function createRidge(track: Track, decorate: Decorate) {
   return {
     /** The snow under the rider and just ahead. The rest comes while the race is counted down. */
     prime(s: number, way = 0, low = false) { for (const job of wanted(s, way, low).show.slice(0, 2)) if (!slots.has(job.key)) make(job, Infinity); },
-    /** `whole`: in the race no strip of the picture may be missing. One that its turn has not reached is finished at once, whatever its time. */
+    /** `whole`: in the race no strip of the picture may be missing. One that its turn has not reached is finished at once, whatever its time. Returns how many are missing. */
     draw(r: Renderer3D, s: number, way: number, low: boolean, whole = false) {
       const { show, soon } = wanted(s, way, low), all = [...show, ...soon], keys = new Set(all.map(({ key }) => key));
       for (const [key, slot] of slots) if (!keys.has(key)) { slots.delete(key); free.push(slot); }
@@ -225,7 +225,9 @@ export function createRidge(track: Track, decorate: Decorate) {
       // The nearest first: what is missing in the picture is not drawn before its turn.
       const late = all.find(({ key }) => !slots.has(key)) ?? show.find(({ key, net, few }) => slots.get(key)!.net !== net || slots.get(key)!.few !== few);
       if (late) make(late, show.includes(late) && !slots.has(late.key) ? SHARE.missing : SHARE.ahead);
-      for (const { key } of show) { const slot = slots.get(key); if (slot) { const { name, model } = slot; r.still(name, () => model, () => {}, model); } }
+      let missing = 0;
+      for (const { key } of show) { const slot = slots.get(key); if (slot) { const { name, model } = slot; r.still(name, () => model, () => {}, model); } else missing++; }
+      return missing;
     },
   };
 }

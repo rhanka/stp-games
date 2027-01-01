@@ -24,6 +24,8 @@ const BOARD = 6, LEAST = 1.6;
 const HELPED = 3;
 /** The flat picture of the catalogue, without a scene: box.ts. */
 const COVER = 'dessin';
+/** The mountain is not ready in the first pictures of a race, or when a lesson begins again: a white cloud hides it, then goes away in this time. */
+const CLOUD = { seconds: .4, color: [.91, .88, .96] } as const;
 let built: Track | undefined;
 const track = () => (built ??= buildTrack(CORNE_BLEUE));
 
@@ -62,7 +64,7 @@ function create(ctx: GameContext): GameInstance {
   const race = createRace(track(), lesson ? [hero] : [hero, ...others], Math.floor(ctx.random() * 1e9), help), me = race.riders[0];
   const status = signal(texts.ready), outcome = signal<Outcome | null>(null), progress = signal(ctx.progress ?? ''), tension = signal(0);
   const hand = createHand(), own = idle(), commands = race.riders.map((_, i) => (i ? null : own)), sounds = createSounds(ctx), note = { text: '', big: false, age: 99 };
-  let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } }, tip: Tip | '' = '', done: number | null = null, record = false, taught = false, clock = 0, drawn = 0, calm = false, skip = false, waits = !!lesson, rank = me.rank;
+  let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } }, tip: Tip | '' = '', done: number | null = null, record = false, taught = false, clock = 0, drawn = 0, cloud = 0, calm = false, skip = false, waits = !!lesson, rank = me.rank;
   let scene: ReturnType<typeof createPlay> | undefined, files: ReturnType<typeof createFiles> | undefined;
 
   const begin = () => {
@@ -141,12 +143,14 @@ function create(ctx: GameContext): GameInstance {
       if (r.pixels) hand.fit(r.pixels);
       if (race.time < 0) { note.text = String(Math.ceil(-race.time)); note.big = true; note.age = -race.time % 1 > .9 ? 1 - (-race.time % 1) : .2; }
       // On a flat screen the page tells the result where the board was.
+      if (cloud > 0) r.rect(-shape.width, -shape.height, shape.width * 3, shape.height * 3, [...CLOUD.color, Math.min(1, cloud)]);
       drawHud(r, race, { seat: 0, note, tip: tip && worded(texts.tips[tip]), best: memory.best[level], record, done: shape.wide && outcome.value ? null : done, lesson: !!lesson }, shape, shape.wide ? 0 : 6, clock);
     },
     render3d: flat ? undefined : (r3) => {
       calm = r3.reducedMotion;
       if (!scene) { scene = createPlay(race, 0); scene.prime(r3.level === 'low' || r3.level === 'plain'); files = createFiles(); }
-      scene.draw(r3, Math.min(.1, clock - drawn), clock * 1000, files!.rigs(), files!.horizon());
+      const since = clock - drawn, whole = scene.draw(r3, Math.min(.1, since), clock * 1000, files!.rigs(), files!.horizon());
+      cloud = whole ? Math.max(0, cloud - since / CLOUD.seconds) : 1;
       drawn = clock;
     },
     dispose() { files?.dispose(); },

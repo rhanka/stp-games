@@ -144,7 +144,8 @@ export function createPlay(race: Race, seat: number) {
         }
       }
     },
-    draw(r3: Renderer3D, dt: number, when: number, rigs: Rigs | undefined, far: Model | undefined) {
+    /** Returns whether the snow in sight is whole: until then something must hide it. */
+    draw(r3: Renderer3D, dt: number, when: number, rigs: Rigs | undefined, far: Model | undefined): boolean {
       goOnDressing(rigs);
       const me = race.riders[seat], calm = r3.reducedMotion, { width, height } = r3, aspect = width / height, way = race.track.ways[me.way];
       const v = speedOf(me), zoom = clamp((v - 12) / 24, 0, 1), big = me.air && (me.kick?.big || me.airTime + me.hang > 2), share = me.air ? me.airTime / max(.2, me.airTime + me.hang) : 0;
@@ -191,7 +192,7 @@ export function createPlay(race: Race, seat: number) {
       r3.begin(camera, look);
       if (far) { r3.push(); r3.translate(...eye); r3.still('far', () => far, () => {}, far); r3.pop(); }
       // A lesson begins anywhere: there the snow comes strip by strip, as before the start.
-      ridge.draw(r3, me.s, me.way, low, race.time > 0 && race.riders.length > 1);
+      const missing = ridge.draw(r3, me.s, me.way, low, race.time > 0 && race.riders.length > 1);
 
       race.riders.forEach((r, i) => {
         const gone = hypot(r.x - eye[0], r.y - eye[1], r.z - eye[2]);
@@ -223,6 +224,7 @@ export function createPlay(race: Race, seat: number) {
         const c: V = [0, 1, 2].map((j) => eye[j] + fo[j] * (d + 1) + ri[j] * cos(a) * q + u[j] * sin(a) * q * .9) as V;
         r3.push(); r3.translate(...c); r3.rotateY(-atan2(cam.f[0], -cam.f[2])); r3.rotateX(Math.asin(cam.f[1])); r3.box(0, 0, 0, .018, .018, .05 + v * .032 * (me.boost > 0 ? 1.7 : 1), [1, .96, .95, .34 + .3 * zoom], 0); r3.pop();
       }
+      return !missing;
     },
   };
 
