@@ -50,3 +50,45 @@ export function bounds(ring) {
   return [Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z)];
 }
 export const close = ([x,z,X,Z],[u,v,U,V],pad=0)=>x<=U+pad&&u<=X+pad&&z<=V+pad&&v<=Z+pad;
+
+
+/** The exact polygons drawn by street(), including the wedges at a change
+ * of bearing. Internal joints on a subdivided link are collinear. */
+export function paved(points) {
+  const links=kerbs(points);
+  const result=links.slice();
+  links.forEach((r,i)=>{
+    const next=links[(i+1)%links.length], end=points[i+1].slice(0,2);
+    for(const [a,b] of [[r[1],next[0]],[r[2],next[3]]]){
+      const wedge=[end,a,b,end], signed=area(wedge);
+      if(Math.abs(signed)>1e-6)result.push(signed<0?wedge.reverse():wedge);
+    }
+  });
+  return result;
+}
+
+// A barrier faces down the unused branch. The normal to the outgoing segment
+// can point into the approach. Check the whole rail before writing a location.
+export function gates({route,buildings,monuments}) {
+  const sites=[...paved(route.points).map(footprint=>({footprint})),...buildings,...monuments].map(b=>({
+    b,box:bounds(b.footprint),walls:rings(b).flatMap(edges),
+  }));
+  return route.closures.map(({at:i,side,heading})=>{
+    const [x,z]=route.points[i],[a,b]=route.points[i+1];
+    const normal=Math.atan2(b-z,a-x)+side*Math.PI/2;
+    const headingAngle=heading?Math.atan2(heading[1]-z,heading[0]-x):normal;
+    const near=sites.filter(o=>close(o.box,[x,z,x,z],45));
+    for(const span of [3.26,.18])for(const turn of [0,.35,-.35,.7,-.7,1.2,-1.2,1.57,-1.57,Math.PI]){
+      const angle=headingAngle+turn, dx=Math.cos(angle),dz=Math.sin(angle);
+      for(let offset=2;offset<=40;offset+=.5) {
+        const at=[x+dx*offset,z+dz*offset];
+        const p=[at[0]-dz*span,at[1]+dx*span],q=[at[0]+dz*span,at[1]-dx*span];
+        const box=bounds([p,q]);
+        // Also reserve room for angle and coordinate quantisation.
+        if(near.some(o=>close(o.box,box,.6)&&(contains(o.b,at)||o.walls.some(([a,b])=>apart(p,q,a,b)<.6))))continue;
+        return {kind:span>1?'gate':'bollard',source:'estimated',at,angle:Math.round(angle*180/Math.PI)+90};
+      }
+    }
+    throw Error('no clear closure at vertex '+i);
+  });
+}

@@ -3,9 +3,6 @@
  * one entry for each metre, made without a sine, so that every machine finds the same one.
  */
 import { pathOf } from '../../cities/path';
-import type { Renderer } from '../../gl/types';
-import type { Area } from '../../gl3d/types';
-import type { Race } from './state';
 import { clamp } from './maths';
 
 /** x, height, z, and the half width of the road where it is not the usual one. */
@@ -36,11 +33,11 @@ export interface Circuit {
   readonly line: number;
   /** A line that is already made, from the finish: for the tests. Else the road is exactly the one of its place in `src/cities`, for its times and traces last as long as it does. */
   readonly path?: Line;
-  /** Review courses have surveyed kerbs, a braking profile and in-memory timing only. */
+  /** Surveyed kerbs, braking profile, and named turns in lap order. */
   readonly streets?: {
     edge(s: number, side: number): number;
     pace: Float64Array;
-    hud(r: Renderer, free: Area, race: Race, seat: number, splits: number[]): void;
+    turns: [metres: number, direction: number, name: string][];
   };
   /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
   readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];

@@ -3,9 +3,11 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { check, load } from './check.mjs';
-import { distance, rings } from './geometry.mjs';
+import { distance, gates, rings, side } from './geometry.mjs';
 import { unpack } from '../../src/games/degringolade/parts/streets/layout.ts';
 import { verify } from './verify.mjs';
+
+export const kinds=['tree','lamp','bench','bollard','signal','column','fence','gate'];
 
 function writer() {
   let text='', x=0, z=0;
@@ -30,24 +32,39 @@ export function rotate(route) {
   const {points,start}=route;
   return [...points.slice(start,-1),...points.slice(0,start)];
 }
+export function turnsOf(route) {
+  const {points,ways,start}=route;
+  const stations=[0];
+  for(let i=1;i<points.length;i++)stations.push(stations[i-1]+distance(points[i-1],points[i]));
+  const length=stations.at(-1);
+  return ways.flatMap(({from,name},i)=>{
+    if(!name||name===ways.at(i-1).name)return [];
+    const a=points[from||points.length-1], b=points[from+1], before=points[from?from-1:points.length-2];
+    const sine=side(before,a,b)/(distance(before,a)*distance(a,b));
+    if(Math.abs(sine)<.3)return [];
+    return [[Math.round((stations[from]-stations[start]+length)%length),Math.sign(sine),name]];
+  }).sort(([a],[b])=>a-b);
+}
 export function buildingsOf(data) {
-  return [...data.buildings,...data.monuments.filter(b=>!b.parts?.length)];
+  return nearby([...data.buildings,...data.monuments.filter(b=>!b.parts?.length)],b=>b.footprint[0]);
 }
 
 // Keep neighbours together so that offsets usually cost one or two characters.
-export function objectsOf(street) {
+function nearby(group,point) {
   const result=[];
-  for(const group of [street.trees.map(o=>({...o,kind:'tree'})),street.lamps.map(o=>({...o,kind:'lamp'})),street.furniture.slice()]){
-    let at=[0,0];
-    while(group.length){
-      let best=0;
-      for(let j=1;j<group.length;j++)if(distance(at,group[j].at)<distance(at,group[best].at))best=j;
-      const [o]=group.splice(best,1);
-      result.push(o);
-      at=o.at;
-    }
+  let at=[0,0];
+  while(group.length){
+    let best=0;
+    for(let j=1;j<group.length;j++)if(distance(at,point(group[j]))<distance(at,point(group[best])))best=j;
+    const [o]=group.splice(best,1);
+    result.push(o);
+    at=point(o);
   }
   return result;
+}
+export function objectsOf(data) {
+  const {street}=data;
+  return [street.trees.map(o=>({...o,kind:'tree'})),street.lamps.map(o=>({...o,kind:'lamp'})),street.furniture.slice(),gates(data)].flatMap(group=>nearby(group,o=>o.at));
 }
 
 function project(data,precision) {
@@ -72,14 +89,12 @@ function project(data,precision) {
     b.list(rings(item),r=>b.list(r.slice(0,-1),v=>b.point(v,precision||10)));
     if(item.faces?.length)fronts[index]=item.faces.map(f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h==='panel'?'a':h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]);
   });
-  const objects=objectsOf(street);
-  const kinds=['tree','lamp','bench','bollard','signal','column','fence'];
+  const objects=objectsOf(data);
   p.list(objects,(o)=>{
     p.point(o.at,precision||5);p.value(kinds.indexOf(o.kind));p.value(Math.round(o.height||0));p.value(Math.round(o.angle||0));
   });
   const landmarks=monuments.filter(b=>b.parts?.length).map(b=>b.parts.map(o=>[o.kind,...o.at,o.width,o.depth,o.height,o.base??0,o.angle??0,parseInt(o.color,16),o.opening??0,o.rise??0]));
-  const closures=route.closures.map(c=>[at(c.at),c.side]);
-  const result=[a.text(),b.text(),p.text(),colours,fronts,landmarks,closures,(route.crossings??[]).map(at),street.water??[]];
+  const result=[a.text(),b.text(),p.text(),colours,fronts,landmarks,(route.crossings??[]).map(at),street.water??[],turnsOf(route)];
   if(precision)result.push(precision);
   return result;
 }
@@ -93,9 +108,9 @@ export function pack(data) {
     verify(data,unpack(compact));
     return compact;
   } catch (error) {
-    if(!/overlapping|wall|courtyard|ring|folded|intersection|bay|object in road|inside|boundary/.test(error.message))throw error;
-    const detailed=project(data,1000);
-    verify(data,unpack(detailed));
+    if(!(error instanceof Error))throw error;
+    const detailed=project(data,10000);
+    try {verify(data,unpack(detailed))} catch(e){throw Error('compact: '+error.message+', survey: '+e.message,{cause:e})}
     return detailed;
   }
 }

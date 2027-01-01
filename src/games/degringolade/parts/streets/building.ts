@@ -6,15 +6,17 @@ const iron = hex(0x303a41), glass = hex(0x465568), ivory = hex(0xefe9da);
 const wallKey = (p: Point, q: Point) => p + '/' + q;
 
 /** One edge for each shared wall. Only the portion above the lower roof is exposed. */
-export function neighbours(houses: Building[]) {
+export function neighbours(houses: Building[], bases: number[]) {
   const tops = new Map<string, number>();
-  for (const house of houses) for (const ring of house.rings) ring.forEach((p, i) =>
-    tops.set(wallKey(ring[(i + 1) % ring.length], p), house.height));
+  houses.forEach((house, j) => {
+    for (const ring of house.rings) ring.forEach((p, i) =>
+      tops.set(wallKey(ring[(i + 1) % ring.length], p), bases[j] + house.height));
+  });
   return tops;
 }
 
 /** Read the street elevation from the observer's left, independently of driving direction. */
-function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number, front: Front, stone: Paint) {
+function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number, front: Front, stone: Paint, roof: Paint, rise: number) {
   const [, bays, widths, levels, heads, balconies, shop, door, dormers] = front;
   const span = Math.hypot(u - x, v - z);
   const dx = (u - x) / span, dz = (v - z) / span, turn = Math.atan2(-dz, dx);
@@ -27,6 +29,17 @@ function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number,
     return weights.map(w => { const lo = p; p += w * unit; return [lo, p, (lo + p) / 2] });
   };
   const axes = divide(bays);
+  // A steep lower slope joins the flat cap at the surveyed edge. Keep
+  // its feet within the cornice and close the two triangular returns.
+  if (rise > 0) {
+    const h = levels.at(-1)!;
+    const a = at(0, h, 0.28), b = at(span, h, 0.28);
+    const c = at(span, h + rise, 0), d = at(0, h + rise, 0);
+    m.face(roof, [-dz, 0, dx], a, b, c, d);
+    m.face(roof, [-dx, 0, -dz], a, d, at(0, h, 0));
+    m.face(roof, [dx, 0, dz], b, c, at(span, h, 0));
+    m.face(roof, [0, -1, 0], a, b, at(span, h, 0), at(0, h, 0));
+  }
   for (let j = 1; j < levels.length; j++) {
     const bottom = levels[j - 1], h = levels[j] - bottom;
     const retail = j === 1 && shop.length;
@@ -34,9 +47,10 @@ function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number,
     (retail ? divide(shop) : axes).forEach(([lo, hi, s], i) => {
       const w = retail ? (hi - lo) * 0.85 : widths[i];
       if (!w) return;
-      const tall = h * (retail ? 0.87 : 0.66), centre = bottom + h * (retail ? 0.445 : 0.49);
+      const entry = j === 1 && i === door;
+      const tall = h * (retail || entry ? 0.87 : 0.66), centre = bottom + h * (retail || entry ? 0.445 : 0.49);
       const panel = !retail && heads[i] === 'a';
-      const c = panel ? dim(stone, 0.85) : retail && i === door ? iron : glass;
+      const c = panel ? dim(stone, 0.85) : entry ? iron : glass;
       if (detail > 1) slab(ivory, s, centre, w + 0.22, tall + 0.2, 0.09);
       slab(c, s, centre, w, tall, detail > 1 ? 0.11 : 0.06);
       if (detail > 1 && !panel) {
@@ -68,7 +82,7 @@ function elevation({ m, detail }: Site, [x, z]: Point, [u, v]: Point, y: number,
   });
 }
 
-export function building(site: Site, b: Building, base: number, tops: Map<string, number>) {
+export function building(site: Site, b: Building, base: number, tops: Map<string, number>, ground: number) {
   const { m } = site;
   const wall = hex(b.wall), roof = hex(b.roof);
   m.use('stone');
@@ -76,15 +90,16 @@ export function building(site: Site, b: Building, base: number, tops: Map<string
     const next = ring[(i + 1) % ring.length];
     const [u, v] = next;
     const outside: V = [v - z, 0, x - u];
-    const low = tops.get(wallKey(ring[i], next)) ?? 0;
+    const neighbour = tops.get(wallKey(ring[i], next));
+    const low = (neighbour ?? ground - 0.1) - base;
     const band = (bottom: number, top: number, colour: Paint) => {
       if (top > bottom) m.face(colour, outside, [x, base + bottom, z], [u, base + bottom, v], [u, base + top, v], [x, base + top, z]);
     };
     const eaves = b.height - b.rise;
-    band(low || -0.1, eaves, wall);
+    band(low, eaves, wall);
     band(Math.max(low, eaves), b.height, roof);
     const f = ring === b.rings[0] && b.fronts?.find(([edge]) => edge === i);
-    if (f && !low) elevation(site, next, ring[i], base, f, wall);
+    if (f && neighbour === undefined) elevation(site, next, ring[i], base, f, wall, roof, b.rise);
   });
   cap(m, b.rings, base + b.height, roof);
 }

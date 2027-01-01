@@ -6,7 +6,7 @@ const ink = hex(0x223746), cream = hex(0xfff1d4), curb = hex(0xc9c4b9), road = h
 const green = hex(0x456337), gold = hex(0xffb647), up: V = [0, 1, 0];
 
 /** Draw the mapped segment, including the outer wedge at a change of bearing. */
-export function street({ m, detail }: Site, a: Axis, b: Axis, c: Axis, crossings: boolean, closed: number[][]) {
+export function street({ m, detail, from, room }: Site, a: Axis, b: Axis, c: Axis, crossings: boolean) {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   const [vx, vz] = [dx / length, dz / length];
   const at = (s: number, d: number, h: number): V =>
@@ -22,16 +22,13 @@ export function street({ m, detail }: Site, a: Axis, b: Axis, c: Axis, crossings
     const end: V = [b[0] - d * (c[1] - b[1]) / next, b[3], b[1] + d * (c[0] - b[0]) / next];
     m.face(road, up, at(length, 0, 0), at(length, edge, 0), end);
     const outer = edge + sign * 0.42;
+    if (a[3] || b[3]) {
+      // Carry the pavement up the grade, stopping at the next street.
+      const limit = sign * Math.max(Math.abs(outer), room(from, sign));
+      m.face(curb, up, at(0, edge, -0.04), at(length, edge, -0.04), at(length, limit, -0.04), at(0, limit, -0.04));
+    }
     m.face(curb, up, at(0, edge, 0.03), at(length, edge, 0.03), at(length, outer, 0.03), at(0, outer, 0.03));
     m.face(cream, up, at(0, edge - sign * 0.46, 0.014), at(length, edge - sign * 0.46, 0.014), at(length, edge - sign * 0.3, 0.014), at(0, edge - sign * 0.3, 0.014));
-    if (closed.some(([, side]) => side === sign)) {
-      const turn = Math.atan2(-vz, vx);
-      for (let i = -2; i <= 2; i++) {
-        const s = i * 1.3;
-        m.box(ink, at(s, outer, 0.48), [0.15, 1, 0.15], turn);
-        m.box(i % 2 ? cream : gold, at(s, outer, 0.7), [1.31, 0.28, 0.16], turn);
-      }
-    }
   }
   if (crossings) for (let d = left + 0.55; d < right - 0.55; d += 1) {
     m.face(curb, up, at(-1.6, d, 0.018), at(1.6, d, 0.018), at(1.6, d + 0.45, 0.018), at(-1.6, d + 0.45, 0.018));
@@ -66,6 +63,14 @@ export function prop({ m, detail }: Site, { at: [x, z], height, kind, angle }: P
     return;
   }
   m.use('matte');
+  if (kind === 7) {
+    for (let i = -2; i <= 2; i++) {
+      const at = (h: number): V => [x + Math.cos(turn) * i * 1.3, y + h, z - Math.sin(turn) * i * 1.3];
+      m.box(ink, at(0.43), [0.15, 1, 0.15], turn);
+      m.box(i % 2 ? cream : gold, at(0.7), [1.31, 0.28, 0.16], turn);
+    }
+    return;
+  }
   if (kind === 2 || kind === 6) {
     for (const h of [0.45, 0.83]) m.box(ink, [x, y + h, z], [1.7, 0.12, h < 0.5 ? 0.49 : 0.14], turn);
     m.box(ink, [x, y + 0.39, z], [0.16, 1, 0.16]);

@@ -7,8 +7,7 @@ import { mapCredit } from '../../preview';
 import { paint } from '../../solid';
 import type { Part } from '../../world';
 import { building, neighbours } from './building';
-import { dial } from './dial';
-import { unpack, type Pack, type Point } from './layout';
+import { unpack, type Axis, type Pack, type Point } from './layout';
 import { measure } from './line';
 import { piece } from './monument';
 import { prop, street } from './street';
@@ -34,9 +33,10 @@ const daylight: Theme = {
 /** Spatial ownership is independent of visibility. A house spanning two districts
  * is still generated once. The existing city cache does frustum and budget selection. */
 export function streets(id: `paris-${string}`, data: Pack): Part {
-  const { road, houses, street: objects, monuments, closures, crossings, water } = unpack(data);
+  const { road, houses, street: objects, monuments, crossings, water, turns } = unpack(data);
   const { path, stations, pace, edge } = measure(road);
   const { x, z, high, length, half } = path;
+  const ground = Math.min(0, ...high);
   const count = piecesOf(length), size = length / count;
   const pieces = Array.from({ length: count }, (_, i) => i);
   const districts = pieces.map(() => [] as ((s: Site) => void)[]);
@@ -49,18 +49,24 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
     }
     return index;
   }
-  const tops = neighbours(houses);
-  for (const h of houses) {
-    const s = nearest(h.rings[0][h.fronts?.[0][0] ?? 0]);
-    add(s, site => building(site, h, high[s], tops));
-  }
+  const owners = houses.map(h => nearest(h.rings[0][h.fronts?.[0][0] ?? 0]));
+  const tops = neighbours(houses, owners.map(s => high[s]));
+  owners.forEach((s, i) => add(s, site => building(site, houses[i], high[s], tops, ground)));
   for (const o of objects) {
     const s = nearest(o.at);
     add(s, site => prop(site, o, high[s]));
   }
   for (let i = 0; i < road.length - 1; i++) {
-    const mid = (stations[i] + stations[i + 1]) / 2;
-    add(mid, site => street(site, road[i], road[i + 1], road[(i + 2) % (road.length - 1)], crossings.includes(i), closures.filter(([j]) => i === j)));
+    // A long mapped link must not disappear as its owning district passes
+    // behind the camera. Half a fragment plus half a district fits in 26 m.
+    const length = stations[i + 1] - stations[i], count = Math.ceil(length / 14);
+    const a = road[i], b = road[i + 1];
+    const at = (j: number) => j >= count ? road[(i + 1 + j - count) % (road.length - 1)] :
+      a.map((v, k) => k === 2 || k === 4 ? v : v + (b[k] - v) * j / count) as Axis;
+    for (let j = 0; j < count; j++) {
+      const p = at(j), q = at(j + 1), r = at(j + 2);
+      add(stations[i] + length * (j + 0.5) / count, site => street(site, p, q, r, !j && crossings.includes(i)));
+    }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);
   const near = (a: number, b: number, reach: number) => pieces.filter(j => Math.hypot(x[centre(j)] - a, z[centre(j)] - b) < reach);
@@ -75,7 +81,7 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
       // Keep the triangles under the camera small. A single kilometre-wide
       // plane loses depth precision when clipped to the phone's near plane.
       for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
-        m.base = [i * 128, -0.16, j * 128];
+        m.base = [i * 128, ground - 0.16, j * 128];
         m.box(stone, m.base, [128, 0.2, 128], 0, 'u');
       }
       for (const ring of water) cap(m, [ring], -0.01, hex(0x45778c));
@@ -99,7 +105,7 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
   return {
     place, theme: daylight, mood: daylight.mood,
     circuit: {
-      id, line: 0, knots: [], path, streets: { edge, pace, hud: dial(path) },
+      id, line: 0, knots: [], path, streets: { edge, pace, turns },
       ramps: [], cuts: [], danger: rows[0] ?? 0,
       boxes: rows.filter((_, i) => i % 2 === 0),
       pads: rows.filter((_, i) => i % 4 === 1).map(s => [s, 0]),

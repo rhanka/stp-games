@@ -9,6 +9,7 @@ import { box } from './box';
 import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
+import { dial } from './dial';
 import { createEye, createEyeCamera, followKart } from './eye';
 import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawSocks, drawThumb, drawWarning, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
@@ -128,6 +129,7 @@ function create(ctx: GameContext): GameInstance {
   // Who keeps what is offered writes nothing. A lesson is not a choice.
   if (!streets && !sprint && ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
   const mine = race.karts[seat];
+  const map = streets && dial(track, streets.turns, race, seat, splits);
   if (lesson !== undefined) {
     // On the road at once, with the others around.
     race.time = 5;
@@ -376,7 +378,7 @@ function create(ctx: GameContext): GameInstance {
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 70);
       drawRace(r, texts, corner, mine, race.karts.length);
-      streets?.hud(r, free, race, seat, splits);
+      map?.(r, free);
       if (socks) drawSocks(r, corner, socks.unique, race.time - socks.pairedAt);
       const { left } = wheel.buttons;
       if (wheel.shown.use || wheel.shown.slide || (left && mine.finish === null)) drawButtons(r, texts, wheel, mine);
