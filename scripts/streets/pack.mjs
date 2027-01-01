@@ -50,35 +50,54 @@ export function objectsOf(street) {
   return result;
 }
 
-export function pack(data) {
+function project(data,precision) {
   const {route,street,monuments}=data;
   const road=rotate(route);
   const at=i=>(i+road.length-route.start)%road.length;
   const a=writer(), b=writer(), p=writer();
   let width=0,y=0;
   a.list(road,point=>{
-    a.point(point,50);
+    a.point(point,precision||50);
     const w=Math.round(10*point[2]),h=Math.round(20*(point[3]??0));
     a.value(w-width); a.value(h-y); a.value(Math.round((point[4]??point[2]/2)*20)-w);
     width=w; y=h;
   });
   const colours=[], fronts={};
-  b.list(simplify(buildingsOf(data)),(item,index)=>{
+  const buildings=buildingsOf(data);
+  b.list(precision?buildings:simplify(buildings),(item,index)=>{
     const [wall,roof]=item.materials.map(v=>parseInt(v,16));
     let key=colours.findIndex(([a,c])=>a===wall&&c===roof);
     if(key<0)key=colours.push([wall,roof])-1;
     b.value(key);b.value(Math.round(item.height*10));b.value(Math.round((item.roofHeight??0)*10));
-    b.list(rings(item),r=>b.list(r.slice(0,-1),v=>b.point(v,10)));
-    if(item.faces?.length)fronts[index]=item.faces.map(f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]);
+    b.list(rings(item),r=>b.list(r.slice(0,-1),v=>b.point(v,precision||10)));
+    if(item.faces?.length)fronts[index]=item.faces.map(f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h==='panel'?'a':h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]);
   });
   const objects=objectsOf(street);
   const kinds=['tree','lamp','bench','bollard','signal','column','fence'];
   p.list(objects,(o)=>{
-    p.point(o.at,5);p.value(kinds.indexOf(o.kind));p.value(Math.round(o.height||0));p.value(Math.round(o.angle||0));
+    p.point(o.at,precision||5);p.value(kinds.indexOf(o.kind));p.value(Math.round(o.height||0));p.value(Math.round(o.angle||0));
   });
   const landmarks=monuments.filter(b=>b.parts?.length).map(b=>b.parts.map(o=>[o.kind,...o.at,o.width,o.depth,o.height,o.base??0,o.angle??0,parseInt(o.color,16),o.opening??0,o.rise??0]));
   const closures=route.closures.map(c=>[at(c.at),c.side]);
-  return [a.text(),b.text(),p.text(),colours,fronts,landmarks,closures,(route.crossings??[]).map(at),street.water??[]];
+  const result=[a.text(),b.text(),p.text(),colours,fronts,landmarks,closures,(route.crossings??[]).map(at),street.water??[]];
+  if(precision)result.push(precision);
+  return result;
+}
+
+// Simplifying one facade can move it across a close neighbour. Retain the
+// survey vertices in that case. Both representations must pass the same audit.
+export function pack(data) {
+  check(data);
+  const compact=project(data);
+  try {
+    verify(data,unpack(compact));
+    return compact;
+  } catch (error) {
+    if(!/overlapping|wall|courtyard|ring|folded|intersection|bay|object in road|inside|boundary/.test(error.message))throw error;
+    const detailed=project(data,1000);
+    verify(data,unpack(detailed));
+    return detailed;
+  }
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(const dir of process.argv.slice(2)){

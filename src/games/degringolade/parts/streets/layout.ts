@@ -5,7 +5,7 @@ export type Front = [edge: number, bays: number[], openings: number[], levels: n
 export type Structure = [kind: string, x: number, z: number, width: number, depth: number, height: number, base: number, angle: number, color: number, opening: number, rise: number];
 export type Pack = [
   axis: string, walls: string, props: string, colours: number[][], fronts: Record<number, Front[]>,
-  monuments: Structure[][], closures: number[][], crossings: number[], water: Point[][],
+  monuments: Structure[][], closures: number[][], crossings: number[], water: Point[][], precision?: number,
 ];
 export interface Building {
   rings: Point[][];
@@ -34,11 +34,11 @@ function reader(text: string) {
   return { point, list, value };
 }
 
-export function unpack([axis, walls, props, colours, fronts, monuments, closures, crossings, water]: Pack) {
+export function unpack([axis, walls, props, colours, fronts, monuments, closures, crossings, water, precision]: Pack) {
   const a = reader(axis), b = reader(walls), p = reader(props);
   let width = 0, high = 0;
   const road = a.list((): Axis => {
-    const [x, z] = a.point(50);
+    const [x, z] = a.point(precision || 50);
     width += a.value();
     high += a.value();
     return [x, z, width / 10, high / 20, (width + a.value()) / 20];
@@ -48,9 +48,9 @@ export function unpack([axis, walls, props, colours, fronts, monuments, closures
   const houses = b.list((): Building => {
     const [wall, roof] = colours[b.value()];
     const height = b.value() / 10, rise = b.value() / 10;
-    const rings = b.list(() => b.list(() => b.point(10)));
+    const rings = b.list(() => b.list(() => b.point(precision || 10)));
     return { rings, height, rise, wall, roof, fronts: fronts[id++] };
   });
-  const street = p.list((): Prop => ({ at: p.point(5), kind: p.value(), height: p.value(), angle: p.value() }));
+  const street = p.list((): Prop => ({ at: p.point(precision || 5), kind: p.value(), height: p.value(), angle: p.value() }));
   return { road, houses, street, monuments, closures, crossings, water };
 }

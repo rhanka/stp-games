@@ -1,3 +1,4 @@
+import { source } from './source.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -152,8 +153,25 @@ export function check({route,buildings,monuments,street,refs}) {
   return {buildings:buildings.length,monuments:monuments.length,partyWalls:shared,plain:buildings.filter(b=>b.plain).length,photos:keys.size};
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(const dir of process.argv.slice(2)){
-  const data=load(dir);
-  for(const f of ['CHECKS.md','plan.svg','plan.png'])assert(existsSync(join(dir,f)),dir+' missing '+f);
-  console.log(dir,check(data));
+async function audit(dirs) {
+  const {pack}=await import('./pack.mjs');
+  const {unpack}=await import('../../src/games/degringolade/parts/streets/layout.ts');
+  const {verify}=await import('./verify.mjs');
+  const {inspector}=await import('./mesh.mjs');
+  const {inspect,close}=await inspector();
+  try {
+    for(const dir of dirs)try {
+      const data=load(dir);
+      for(const f of ['CHECKS.md','plan.svg','plan.png'])assert(existsSync(join(dir,f)),dir+' missing '+f);
+      console.log(dir,check(data));
+      if(data.route.projection&&existsSync(join(dir,'map.json')))console.log(source(dir,data));
+      const decoded=unpack(pack(data));
+      console.log(verify(data,decoded),inspect(decoded));
+    }catch(e){
+      console.error(dir,e.stack);
+      process.exitCode=1;
+    }
+  }finally{await close()}
 }
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)audit(process.argv.slice(2));
