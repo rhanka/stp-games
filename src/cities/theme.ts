@@ -1,9 +1,10 @@
 /** A theme is data: paints, light, sizes, words, and the names of the bricks that it uses. It places nothing. */
-import type { Material, Mood } from './engine';
+import type { Material, Mood, Renderer3D } from './engine';
 import type { Mason, Paint, V } from './mason';
-import type { Barrier, Extra, Lamp, Person } from './street';
+import type { Barrier, Extra, Glow, Lamp, Person } from './street';
 
 export type Language = 'fr' | 'en';
+type Color = [red: number, green: number, blue: number, alpha: number];
 type Coat = readonly [paint: Paint, material: Material];
 
 export interface Theme {
@@ -47,5 +48,11 @@ export interface Theme {
   /** Soft clouds over the horizon: their colour, and how strong each lump is. */
   readonly clouds?: { readonly paint: Paint; readonly strength: number };
   /** What is in the sky, once for the whole city. `middle` is the one of the circuit. */
-  readonly sky?: (m: Mason, middle: V) => void;
+  readonly sky?: (m: Mason, middle: V, glows?: Glow[]) => void;
+  /** A town as one sees it today: open shops, shade under the balconies, chimneys. */
+  readonly real?: boolean;
+  /** What goes with the eye, drawn in each frame: `AIR` triangles at most. */
+  readonly air?: (r3: Renderer3D, eye: { readonly x: number; readonly z: number }, s: number, at: (s: number, d: number, y: number) => V) => void;
+  /** What the simplest drawing has in place of the haze of the mood: a colour of the screen, from one distance to another. */
+  readonly fog?: { readonly near: number; readonly far: number; readonly color: Color };
 }

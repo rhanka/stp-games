@@ -36,6 +36,8 @@ const PIECES = 21;
 const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
 const LIGHTS = 1700;
+/** And, in the simplest drawing, for what goes with the eye in a theme that has some. */
+export const AIR = 2100;
 
 interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
@@ -252,7 +254,7 @@ export class City {
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
     const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
-    let total = LIGHTS + others + seen.reduce((sum, one) => sum + cost(one), 0);
+    let total = LIGHTS + (this.theme.air && level === 'plain' ? AIR : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) break;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;
@@ -301,6 +303,7 @@ export class City {
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
+    theme.air?.(r3, sight, s, this.at);
     if (this.wet && this.options.road !== false) this.drawWetRoad(r3);
     if (this.exact) return;
     // Then what the next piece will ask for.
@@ -341,7 +344,7 @@ export class City {
     const { m, theme } = site;
     return { site, tasks: [() => {
       const [x, z] = [0, 2].map((axis) => this.middles.reduce((sum, middle) => sum + middle[axis], 0) / this.count);
-      theme.sky?.(m, [x, 0, z]);
+      theme.sky?.(m, [x, 0, z], site.glows);
       if (theme.clouds) for (let i = 0; i < 12; i++) for (let k = 0; k < 16; k++) {
         const angle = (i / 12) * Math.PI * 2 + chance(i, 1) * 0.4 + (chance(i, k, 2) - 0.5) * (0.24 + chance(i, 3) * 0.3);
         const [far, high] = [1050, 190 + chance(i, 4) * 260 + (chance(i, k, 5) - 0.4) * 46];

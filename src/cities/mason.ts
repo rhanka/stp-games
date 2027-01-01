@@ -29,6 +29,8 @@ export class Mason {
   private shine = 0;
   /** The grain of a face is counted from here: keep it near. */
   base: V = [0, 0, 0];
+  /** How many times finer than usual that grain is. */
+  fine = 1;
   /** Height of the wet road where what shines is copied upside down, or null. */
   mirror: number | null = null;
 
@@ -58,7 +60,7 @@ export class Mason {
       floats[at + k] = p[k];
       bytes[b + 12 + k] = bytes[b + 16 + k] = (k === 0 ? nx : k === 1 ? ny : nz) * 127;
       bytes[b + 20 + k] = Math.round(paint[k] * 255);
-      halves[h + 16 + k] = half(p[k] - base[k]);
+      halves[h + 16 + k] = half((p[k] - base[k]) * this.fine);
     }
     bytes[b + 23] = -1; // 255: opaque
     halves[h + 12] = half(this.material);
