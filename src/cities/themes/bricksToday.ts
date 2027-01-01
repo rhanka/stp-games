@@ -44,7 +44,7 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
   /** A strip of road, darker or paler, `y` metres over it: from `a` to `b` metres to the right, and from `c` to `d` at its end. */
   let paint = coat;
   const strip = (tone: number, s: number, e: number, a: number, b: number, y = 0.012, c = a, d = b) => m.face(dim(paint, tone), UP, at(s, a, y), at(s, b, y), at(e, d, y), at(e, c, y));
-  m.use('cloth');
+  m.use('felt');
   for (let s = from; s < to; s += 6) {
     const e = Math.min(to, s + 6);
     if (bare(s)) continue;
@@ -74,6 +74,7 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
     }
   }
   paint = line!;
+  m.use('matte');
   for (const s of CROSSINGS) if (from <= s && s < to) for (let d = 1 - half(s); d < half(s) - 1.4; d++) strip(0.55 + chance(s, d) * 0.13, s, s + 3.3, d, d + 0.5, 0.024);
 }
 

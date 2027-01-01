@@ -63,7 +63,7 @@ export const TODAY: Theme = {
   },
   year: 9999,
   night: false,
-  road: { coat: [hex(0x595b5f), 'cloth'], pavement: [hex(0x9c968c), 'felt'], line: hex(0xe9e8e2), glow: 0, wet: null, kerbs: [hex(0xc8322c), hex(0xece9e2)] },
+  road: { coat: [hex(0x595b5f), 'felt'], pavement: [hex(0x9c968c), 'felt'], line: hex(0xe9e8e2), glow: 0, wet: null, kerbs: [hex(0xc8322c), hex(0xece9e2)] },
   walls: paints(0xd6c5a4, 0xdcc9a6, 0xc9b896, 0xe0cfae, 0xc4b18f),
   wall: 'matte',
   trim: hex(0xe2d5ba),
