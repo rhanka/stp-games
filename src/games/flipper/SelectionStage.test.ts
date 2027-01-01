@@ -9,6 +9,7 @@ import { compile } from './physics';
 import { tablePreviews } from './SelectionStage';
 import belle from './parts/belle-au-bois-dormant';
 import hansel from './parts/hansel-et-gretel';
+import theseus from './parts/thesee-et-le-minotaure';
 import island from './parts/ile-au-tresor';
 import jungle from './parts/livre-de-la-jungle';
 import nights from './parts/mille-et-une-nuits';
@@ -26,7 +27,7 @@ class MeasuredRenderer extends SceneRenderer {
 it('keeps buffers, vertex arrays and batches level over four more return trips past all nine tables', () => {
   const { gl, calls } = fakeContext();
   const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
-  const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle];
+  const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle, theseus];
   const draw = tablePreviews(index => tables[index]);
   const buffers = new Set();
   const arrays = new Set();

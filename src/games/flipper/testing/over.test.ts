@@ -100,7 +100,7 @@ const OTHERWISE: Partial<Record<TableName, (x: number, z: number, ride: string, 
  * On `jungle-book`, `kaaR` is open bamboo wire past the shared climb and crest bed (which match `kaaL` first); it only appeared here earlier when Kaa's head stood over the playfield at z = 1.42 before moving behind the arch to clear `toss`.
  */
 const ROOFS: Partial<Record<TableName, string[]>> = {
-  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL'], 'hansel-and-gretel': ['duck'], 'sleeping-beauty': ['tower'],
+  'treasure-island': ['plank', 'wire'], 'twenty-thousand-leagues': ['hatch', 'lock', 'other', 'salon'], 'eighty-days': ['coast', 'quay', 'train'], odyssey: ['plank'], 'arabian-nights': ['carpet', 'terrace', 'tower1'], 'norse-myths': ['bifrost'], 'jungle-book': ['kaaL'], 'hansel-and-gretel': ['duck'], 'sleeping-beauty': ['tower'], theseus: ['ship'],
 };
 const roofsOf = ({ sim }: Table, under: readonly (readonly number[])[]) => [...new Set(under.map(([x, z]) => sim.world.rails.find(({ part, pts }) => pts.some(([px, py, pz]) => py > 0.74 && Math.hypot(px - x, pz - z) < 0.2 + (part.def.wide ?? 0.9) / 2))?.part.id ?? 'other'))].sort();
 

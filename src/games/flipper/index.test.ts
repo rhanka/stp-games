@@ -14,7 +14,7 @@ import { FLAT } from './part';
 import { compile } from './physics';
 import { ORIGIN, UNIT } from './place';
 import { createRound } from './rules';
-import { createShow } from './show';
+import { createShow, through } from './show';
 import { TABLE_NAMES, TABLES } from './tables';
 import { READY } from './tables/ready';
 import { arrowAt, arrowState, SAVER } from './lamps';
@@ -95,7 +95,7 @@ describe('the options', () => {
   it('offers the available stories without a difficulty choice', () => {
     const labels = (id: string) => meta.options!.find((option) => option.id === id)?.choices.map(({ label }) => label);
     expect(labels('niveau')).toBeUndefined();
-    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours', 'L’Odyssée', 'Les Neuf Mondes', 'Les Mille et Une Nuits', 'Le Livre de la jungle', 'Hansel et Gretel', 'La Belle au bois dormant']);
+    expect(labels('table')).toEqual(['L’Île au trésor', 'Vingt mille lieues sous les mers', 'Le Tour du monde en 80 jours', 'L’Odyssée', 'Les Neuf Mondes', 'Les Mille et Une Nuits', 'Le Livre de la jungle', 'Hansel et Gretel', 'La Belle au bois dormant', 'Thésée et le Minotaure']);
     expect(meta).toMatchObject({ fingers: 2, endless: true });
     expect(rulesFor(meta.rules, 'keys').at(-1)).toMatch(/^Au clavier, la touche V/);
     expect(rulesFor(meta.rules, 'touch').at(-1)).toMatch(/^La partie se termine/);
@@ -508,7 +508,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
         round.events.length = 0;
         round.events.push({ type: 'gain', id, points: 5000, chain: 2 });
         show.see();
-        for (const [label, at] of [['2d', flatAt], ['3d', view3d.at]] as const) {
+        for (const [label, at] of [['2d', flatAt], ['3d', through(view3d.eye)]] as const) {
           const r = createRecordingRenderer(meta.view);
           show.flat(r, (x, y, z, out) => {
             expect(z, `${name} ${id}`).toBeLessThanOrEqual(13.5);
@@ -678,6 +678,7 @@ describe('the gains, multiplier bar and blue arrows', () => {
       'jungle-book': 'La loi de la jungle',
       'hansel-and-gretel': 'La maison du père',
       'sleeping-beauty': 'Le château réveillé',
+      theseus: 'La voile au large',
       alice: 'Le grand final',
     } as const;
     for (const [table, expected] of Object.entries(names)) {
