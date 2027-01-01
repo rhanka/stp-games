@@ -184,7 +184,7 @@ function coil(w: Pen, half: number, high: number, thick: number) {
   w.use('ceramic', GREEN, 2);
   w.tube(w.thin(bow, 6), thick, 9);
   w.use('satin', GOLD, 1);
-  for (let i = 1; i < 12; i++) {
+  for (let i = 1; i < 12; i += w.cut > 1 ? 2 : 1) {
     const [x, y] = bow[i];
     w.at(x, y, 0, () => w.lathe(0, -0.03, 0, [[thick + 0.012, 0], [thick + 0.03, 0.03], [thick + 0.012, 0.06]], 9), 0, 0, Math.PI / 2 - Math.atan2(high * Math.cos((i * Math.PI) / 12), half * Math.sin((i * Math.PI) / 12)) + Math.PI / 2);
   }
