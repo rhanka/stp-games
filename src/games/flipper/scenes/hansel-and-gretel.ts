@@ -16,12 +16,12 @@ import { arch, hour, left, squash, tilt, tremble } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
 import {
-  BIRD, birdFlutter, BOLT_ANGLE, BOLT_LEN, BOLT_MID, cageLift, childCrossed, CRUMB, CRUST_ANGLE, CRUST_LEN, CRUST_MID, DUCK_MOUTH, duckPose,
-  FATHER_AT, GABLE_AT, homeSettle, HOUSE, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue, WEST_LANE,
+  BIRD, birdFlutter, BOLT_ANGLE, BOLT_LEN, BOLT_MID, cageLift, childCrossed, CRUMB, CRUST_ANGLE, CRUST_LEN, CRUST_MID, CUES, duckPose,
+  FATHER_AT, GABLE_AT, homeSettle, HOUSE, MARK_INDICES, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue,
 } from './hansel-and-gretel.journey';
 import {
-  BARK, BEAK, BIRD_WING, CRUST, DUCK_WHITE, FLOOR, forestFloor, GINGER, HONEY, ICING, IRON, IRON_LIGHT,
-  MOSS, NIGHT, PATH, PINE, PINE_DARK, STREAM, SUGAR, WAFER,
+  BARK, BEAK, BERRY, BIRD_WING, CRUST, DUCK_WHITE, FLOOR, forestFloor, GINGER, HONEY, ICING, IRON, IRON_LIGHT,
+  MINT, MOON, MOSS, NIGHT, PATH, PINE, PINE_DARK, STREAM, SUGAR, WAFER,
 } from './hansel-and-gretel.paint';
 import type { Scenery } from './types';
 
@@ -30,13 +30,13 @@ import type { Scenery } from './types';
 const STEPS = 24;
 const MOODS = moodsOf([
   // 0: Forest nightfall — moonlit firs with warm hint from the clearing.
-  hourOf(SKIES[0], [-0.46, 0.72, -0.52], [2.05, 1.82, 1.52], [0.28, 0.44, 0.48], [0.68, 0.22], [0.62, 0.72, 0.78], 1.0, 0.24),
+  hourOf(SKIES[0], [-0.46, 0.72, -0.52], [2.05, 1.82, 1.52], [0.28, 0.44, 0.48], [0.81, 0.17], [0.22, 0.32, 0.49], 1.0, 0.24),
   // 1: Gingerbread house — warm toasted cinnamon & honey glow.
-  hourOf(SKIES[1], [-0.48, 0.68, -0.55], [2.28, 1.78, 1.22], [0.34, 0.4, 0.38], [0.5, 0.2], [0.95, 0.66, 0.3], 0.98, 0.22),
+  hourOf(SKIES[1], [-0.48, 0.68, -0.55], [2.28, 1.78, 1.22], [0.34, 0.4, 0.38], [0.52, 0.22], [0.42, 0.25, 0.17], 0.98, 0.22),
   // 2: The bolt & cage — cooler midnight tension with golden rim.
   hourOf(SKIES[2], [-0.42, 0.74, -0.52], [1.85, 1.76, 1.66], [0.26, 0.38, 0.46], [0.36, 0.22], [0.76, 0.62, 0.42], 1.02, 0.26),
   // 3: Moonlit stream — crisp silvery blue-teal light on the white duck.
-  hourOf(SKIES[3], [0.46, 0.72, -0.52], [2.0, 1.98, 1.86], [0.3, 0.48, 0.56], [0.72, 0.2], [0.74, 0.88, 0.92], 1.0, 0.22),
+  hourOf(SKIES[3], [0.46, 0.72, -0.52], [2.0, 1.98, 1.86], [0.3, 0.48, 0.56], [0.8, 0.19], [0.24, 0.39, 0.55], 1.0, 0.22),
   // 4: Told — warm homecoming sunrise & Father's cottage lantern.
   hourOf(SKIES[4], [-0.52, 0.66, -0.52], [2.35, 2.02, 1.42], [0.38, 0.48, 0.44], [0.26, 0.18], [1.0, 0.78, 0.38], 0.96, 0.18),
 ], STEPS);
@@ -53,6 +53,8 @@ const colors = {
 } as const;
 
 const BOTH = [-1, 1] as const;
+const DUSK_WOOD = hex('122522');
+const FAR_PINE = hex('182a30');
 
 // ---------------------------------------------------------------------------------------------------------------- firs, gingerbread house & father's cottage
 
@@ -105,9 +107,24 @@ function gingerbreadBase(w: Pen) {
       w.box(s * 2.02, 1.15, -1.02, 0.18, 1.86, 0.14, 0.02);
     }
     w.box(0, 2.06, 1.04, 4.18, 0.14, 0.14, 0.02);
-    // Cream frosting icing scallops along the front cornice.
+    // Piped icing and sugared fruit along the facade.
     w.use('ceramic', ICING, 1);
-    for (let i = -4; i <= 4; i++) w.lump(i * 0.44, 1.98, 1.09, 0.11, i + 5, 7, 0.04);
+    const piping = w.few(33, 17);
+    w.tube(Array.from({ length: piping }, (_, i) => {
+      const u = i / (piping - 1);
+      return [3.78 * (u - 0.5), 2.03 - 0.18 * Math.abs(Math.sin(8 * Math.PI * u)), 1.17] as Vec3;
+    }), 0.056, 6);
+    for (const side of BOTH) {
+      for (let i = 0; i < 3; i++) {
+        const x = side * (1.66 + i * 0.08);
+        const y = 0.66 + i * 0.4;
+        w.use('enamel', i % 2 ? MINT : BERRY, i);
+        w.lump(x, y, 1.08, 0.16, i, 9, 0);
+        w.use('ceramic', ICING, 0);
+        w.at(x, y, 1.21, () => w.box(0, 0, 0, 0.17, 0.05, 0.045, 0.015), 0, 0, side * 0.52);
+      }
+      w.at(side * 2.23, 0.85, 1.17, () => w.scaled(0.83, 0.83, 0.83, () => lantern(w, 0, 0, 0, HONEY, SUGAR)));
+    }
     // Cozy baked-crust wooden door in the center.
     w.use('wood', hex('5b2d1c'), 5);
     w.box(0, 0.85, 1.04, 0.72, 1.14, 0.09, 0.03);
@@ -206,7 +223,7 @@ function fatherWindow(w: Pen, glow: number) {
   }, 0.26);
 }
 
-/** Dark forest of firs by night & moonlit river bank behind the arch, with crescent moon high in the night sky. */
+/** Dark forest of firs by night and the moonlit river bank behind the arch. */
 function nightForest(w: Pen) {
   // Moonlit stream basin running cleanly in front of the gingerbread house (`z = -0.82`) where the white duck carries each child across.
   w.use('satin', STREAM, 2);
@@ -222,24 +239,29 @@ function nightForest(w: Pen) {
     [-1.2, -5.4, 4.3, 1.35, PINE_DARK], [1.4, -5.2, 4.2, 1.32, PINE_DARK],
   ];
   firs.forEach(([x, z, tall, wide, tone], i) => firTree(w, x, -0.35, z, tall, wide, tone, i + 1));
-  // Distant tall pine silhouettes framing the night clearing behind the fir row.
-  const backFirs: readonly [number, number, number, number][] = [
-    [-9.6, -6.8, 5.2, 1.55], [-6.8, -7.2, 5.5, 1.65], [-3.8, -7.4, 5.8, 1.7],
-    [3.6, -7.4, 5.6, 1.65], [6.6, -7.0, 5.4, 1.6], [9.5, -6.6, 5.1, 1.5],
-  ];
-  backFirs.forEach(([x, z, tall, wide], i) => firTree(w, x, -0.45, z, tall, wide, hex('0e2324'), i + 30));
-  // Pale silver moon high in the night sky on the right.
-  w.use('matte', ICING, 0, 1.25);
-  w.lump(4.8, 4.9, -9.8, 0.68, 2, 12, 0);
+  // Crowns overlap along the far bank, leaving an irregular silhouette across the ground's back edge.
+  for (let i = -16; i <= 16; i++) {
+    const x = i * 2.48 + 0.57 * Math.sin(i * 2.4);
+    const tall = 3.85 + 1.37 * Math.cos(i * 1.53) + 0.72 * Math.sin(i * 2.8);
+    const depth = -12.15 + 0.66 * Math.cos(i * 2);
+    firTree(w, x, -0.5, depth, tall, 1.78 + 0.42 * Math.cos(i * 2.25), i % 3 ? FAR_PINE : PINE_DARK, i + 46);
+    if (i % 2 === 0) firTree(w, x + 0.85, -0.53, depth + 2, tall * 0.57, 1.15, PINE_DARK, i + 67);
+  }
+  // A circular silver disc angled towards the seats, with two soft lunar markings.
+  w.at(5.45, 4.6, -10.2, () => {
+    w.use('matte', MOON, 0, 1.15);
+    w.cylinder(0, 0, 0, 0.73, 0.035, 32);
+    w.use('matte', hex('b4c7d4'), 0, 0.85);
+    w.cylinder(-0.18, 0.023, -0.14, 0.19, 0.005, 12);
+    w.cylinder(0.18, 0.023, 0.24, 0.12, 0.005, 10);
+  }, 0, 1.08);
 }
 
 /** Woodland night ground outside the cabinet (`room = true`). */
 function forestGround(w: Pen) {
   const p = new Painter(w.cut);
-  p.fill([[-60, -14], [60, -14], [60, 40], [-60, 40]], hex('0f2524'));
-  p.rise(1);
-  for (const s of BOTH) p.fill([[s * 5.6, -2], [s * 14, -2], [s * 14, 24], [s * 5.6, 24]], hex('163330'));
-  w.at(0, -0.58, 0, () => p.draw(w, 'satin', 0.01));
+  p.fill([[-60, -13], [60, -13], [60, 40], [-60, 40]], DUSK_WOOD);
+  w.at(0, -0.58, 0, () => p.draw(w, 'matte', 0.01));
 }
 
 // ---------------------------------------------------------------------------------------------------------------- playfield structures & toys
@@ -538,7 +560,8 @@ export function hanselAndGretel(world: World): Scenery {
       // 2. White Duck gliding across the moonlit stream in front of the house (`z <= -0.82`, clear of all rails & floor balls).
       duckPose(view, duckAt);
       const bob = time > 0 ? 0.04 * Math.sin(time * 3.1) : 0;
-      const rideGlow = view.riding('duck') ? 0.45 : view.step === 3 && view.told < 0 ? 0.2 : 0;
+      const crossing = view.step === 3 && view.told < 0;
+      const rideGlow = crossing && view.left('duck') > 0 && view.riding('duck') ? 0.45 : crossing ? 0.2 : 0;
       stand(r, show.duck, duckAt[0], 0.04 + bob, duckAt[1], duckAt[2], 0, 0, 0.96, rideGlow);
 
       // 3. Homecoming footprints settling beside each other under Father's lit window in 0.6 s on `told`.
@@ -556,7 +579,8 @@ export function hanselAndGretel(world: World): Scenery {
       if (view.on('crust')) {
         const shake = tremble(view.age('crust'));
         const half = CRUST_LEN / 2;
-        const [ca, sa] = [Math.cos(CRUST_ANGLE), Math.sin(CRUST_ANGLE)];
+        const ca = Math.cos(CRUST_ANGLE);
+        const sa = Math.sin(CRUST_ANGLE);
         const glow = 0.35 * left(view.age('crust'), 0.3);
         stand(r, show.crustL, CRUST_MID[0] - ca * half, 0, CRUST_MID[1] + sa * half, CRUST_ANGLE, shake, 0, 1, glow);
         stand(r, show.crustR, CRUST_MID[0] + ca * half, 0, CRUST_MID[1] - sa * half, CRUST_ANGLE, shake, 0, 1, glow);
@@ -568,7 +592,7 @@ export function hanselAndGretel(world: World): Scenery {
         WARM_HALO[3] = 0.34;
         r.halo(STALL[0], 0.09, STALL[1], 0.92, WARM_HALO, true);
       }
-      if (view.on('bolt')) {
+      if (view.on('bolt') || (view.step >= 2 && lift < 1)) {
         const shake = tremble(view.age('bolt'));
         stand(r, show.boltGate, BOLT_MID[0], 0.85 * lift, BOLT_MID[1], BOLT_ANGLE, shake, 0, 1, 0.35 * left(view.age('bolt'), 0.3));
       }
@@ -600,7 +624,7 @@ export function hanselAndGretel(world: World): Scenery {
       stand(r, show.bird, BIRD[0] - 0.14 * flap, 0.08, BIRD[1], -0.72, 0.26 * flap, 0, 0.88);
 
       // 8. Two duck-back crossing notches inside the center medallion between the slings (fill one by one during step 4).
-      for (const i of [0, 1] as const) {
+      for (const i of MARK_INDICES) {
         if (childCrossed(view, i)) stand(r, show.mark, STREAM_MARKS[i][0], 0.01, STREAM_MARKS[i][1]);
       }
 
@@ -608,13 +632,8 @@ export function hanselAndGretel(world: World): Scenery {
       const cue = wantedCue(view);
       if (cue) {
         const cueBob = time > 0 ? 0.08 * Math.sin(time * 4.5) : 0;
-        const [bx, by, bz] = cue === 'crumb' ? [CRUMB[0] + 0.45, 1.48, CRUMB[1]]
-          : cue === 'crust' ? [CRUST_MID[0], 1.25, CRUST_MID[1]]
-          : cue === 'house' ? [HOUSE[0], 1.15, HOUSE[1]]
-          : cue === 'bolt' ? [BOLT_MID[0], 1.28, BOLT_MID[1]]
-          : cue === 'stall' ? [STALL[0], 1.18, STALL[1]]
-          : cue === 'west' ? [WEST_LANE[0], 1.28, WEST_LANE[1]]
-          : [DUCK_MOUTH[0], 1.35, DUCK_MOUTH[1]];
+        const { at: [x, bz], lift: by } = CUES[cue];
+        const bx = cue === 'crumb' ? x + 0.45 : x;
         stand(r, show.beacon, bx, by + cueBob, bz, 0, 0, 0, 0.92);
         WARM_HALO[3] = 0.46;
         r.halo(bx, by + 0.42 + cueBob, bz, 1.15, WARM_HALO);

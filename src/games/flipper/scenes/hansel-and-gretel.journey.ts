@@ -9,7 +9,8 @@ import table from '../tables/hansel-and-gretel';
 import type { Place } from '../tables/types';
 import type { TableView } from './types';
 
-export type Hansel = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>;
+export type Hansel = Pick<TableView, 'time' | 'pace' | 'step' | 'since' | 'told' | 'age' | 'on' | 'left' | 'riding'>
+  & Partial<Pick<TableView, 'reached'>>;
 
 /** Key playfield coordinates shared by 3D and 2D. */
 export const CRUMB: Place = [-4.58, 11.98];
@@ -35,6 +36,7 @@ export const DUCK_HOME: Place = [-2.55, -0.82];
 
 /** Two crossing progress notches (one per child: west lane and duck ramp) drawn in both views. */
 export const STREAM_MARKS: readonly Place[] = [-0.72, -0.08].map((x): Place => [x, 15.6]);
+export const MARK_INDICES = [0, 1] as const;
 
 /**
  * How open the wafer roof leaves are (0 closed, 1 open 70° in 0.35 s).
@@ -73,20 +75,14 @@ export const childCrossed = (view: Hansel, index: 0 | 1): boolean => (
  * and settles near Father's cottage once both children cross!
  */
 export function duckPose(view: Hansel, out: [number, number, number]): [number, number, number] {
-  const riding = view.riding('duck');
-  let share = 0;
-  if (riding) {
-    share = Math.min(1, riding.s / riding.rail!.len);
-  } else if (view.told >= 0) {
-    share = 1;
-  } else if (view.step >= 3) {
-    const count = crossedCount(view);
-    const arrive = smooth(view.since / 0.7);
-    const base = count === 0 ? 0.14 * arrive : count === 1 ? 0.54 : 1;
-    const sway = view.time > 0 ? 0.04 * Math.sin(view.time * 1.4) : 0;
-    share = Math.max(0, Math.min(1, base + sway));
-  } else {
-    share = view.time > 0 ? 0.04 + 0.035 * Math.sin(view.time * 1.1) : 0.04;
+  let share = 0.14;
+  if (view.step === 3) {
+    const west = childCrossed(view, 0) ? smooth((view.reached?.('west') ?? view.age('west')) / 0.7) : 0;
+    const complete = childCrossed(view, 1);
+    const riding = complete ? undefined : view.riding('duck');
+    const duck = complete ? 1 : riding ? Math.min(1, riding.s / riding.rail!.len) : 0;
+    // The first crossing reaches midstream. Each contribution carries through its goal event, in either order.
+    share += 0.4 * (west + duck) + 0.06 * west * duck;
   }
   out[0] = lerp(DUCK_BANK[0], DUCK_HOME[0], share);
   out[1] = DUCK_BANK[1] - 0.14 * Math.sin(Math.PI * share);
@@ -100,6 +96,15 @@ export const homeSettle = (view: Hansel) => (view.told >= 0 ? smooth(view.told /
 
 /** Active goal cue across all four steps so the player reads the exact next shot at a glance (upright and wide). */
 export type WantedCue = 'crumb' | 'crust' | 'house' | 'bolt' | 'stall' | 'west' | 'duck' | null;
+export const CUES = {
+  crumb: { at: CRUMB, lift: 1.48 },
+  crust: { at: CRUST_MID, lift: 1.25 },
+  house: { at: HOUSE, lift: 1.15 },
+  bolt: { at: BOLT_MID, lift: 1.28 },
+  stall: { at: STALL, lift: 1.18 },
+  west: { at: WEST_LANE, lift: 1.28 },
+  duck: { at: DUCK_MOUTH, lift: 1.35 },
+} satisfies Record<NonNullable<WantedCue>, { at: Place; lift: number }>;
 export function wantedCue(view: Hansel): WantedCue {
   if (view.told >= 0) return null;
   if (view.step === 0) return view.left('crumb') > 0 ? 'crumb' : null;

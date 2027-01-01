@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { STEP } from '../../../core/testing';
+import { createRecordingRenderer, STEP } from '../../../core/testing';
 import { moodOf } from '../../../gl3d/moods';
 import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { compile, LEVELS, type LevelName } from '../physics';
+import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
 import table from '../tables/hansel-and-gretel';
-import { PARTS, solidView } from '../testing/parts';
+import { flatView, PARTS, solidView } from '../testing/parts';
 import { lostOn, seats, UNDER } from '../testing/steel';
 import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
@@ -15,6 +16,7 @@ import {
   BOLT_MID, cageLift, childCrossed, crossedCount, CRUMB, CRUST_MID, DUCK_BANK, DUCK_HOME, DUCK_MOUTH, duckPose,
   type Hansel, homeSettle, HOUSE, roofOpen, STALL, wantedCue, WEST_LANE,
 } from './hansel-and-gretel.journey';
+import { IRON } from './hansel-and-gretel.paint';
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
   const round = createRound(compile(table, level), 3, true);
@@ -151,7 +153,7 @@ describe('the two stacked locks, the duck and the homecoming', () => {
     // White duck glides from right bank to Father's bank across the stream.
     const at: [number, number, number] = [0, 0, 0];
     duckPose(hansel({ time: 0, step: 0 }), at);
-    expect(at[0]).toBeGreaterThan(DUCK_BANK[0] - 0.5);
+    expect(at[0]).toBeGreaterThan(DUCK_BANK[0] - 1);
     duckPose(hansel({ time: 0, step: 3, left: (id) => (id === 'west' ? 0 : 1) }), at);
     expect(at[0]).toBeLessThan(1.0);
     expect(at[0]).toBeGreaterThan(-0.5);
@@ -178,6 +180,72 @@ describe('the two stacked locks, the duck and the homecoming', () => {
     tellIt();
     step(40);
     expect(placed(view, scene).stepPrint).toHaveLength(2);
+  });
+
+  it('draws the cage rising in both views when the last bolt hit opens the stall', () => {
+    const { round, sim, view } = open();
+    const flat = flatView(round);
+    const scene = openScene();
+    const recorder = createRecordingRenderer({ width: 360, height: 592 });
+    round.step = 2;
+    round.left = [{ id: 'bolt', count: 1 }, { id: 'stall', count: 1 }];
+    sim.set('crust', false);
+    sim.set('bolt', true);
+    sim.balls.length = 0;
+    sim.add({ x: BOLT_MID[0], z: BOLT_MID[1] + 0.55, vz: -24 });
+    const cage2D = () => {
+      recorder.reset();
+      flat.render(recorder, null);
+      const bar = recorder.calls.find(({ method, args }) => method === 'poly' && (args[0] as number[]).length === 8
+        && IRON.slice(0, 3).every((c, i) => c === (args[1] as number[])[i]));
+      const points = bar?.args[0] as number[] | undefined;
+      return points && ((points[1] + points[5]) / 2 - ORIGIN.y) / UNIT;
+    };
+    const tick = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        round.update();
+        view.see();
+        flat.see();
+        view.update(STEP);
+        flat.update(STEP);
+      }
+    };
+
+    expect(cage2D()).toBeCloseTo(BOLT_MID[1]);
+    tick(10);
+    expect(sim.on[sim.world.byId.bolt.index]).toBe(false);
+    expect(sim.on[sim.world.byId.stall.index]).toBe(true);
+    const height = placed(view, scene).boltGate[0][7];
+    expect(height).toBeGreaterThan(0);
+    expect(height).toBeLessThan(0.85);
+    expect(cage2D()).toBeCloseTo(BOLT_MID[1] - height);
+    tick(23);
+    expect(placed(view, scene).boltGate).toBeUndefined();
+    expect(cage2D()).toBeUndefined();
+  });
+
+  it('carries each child one leg, with no jump on arrival and no ride in the woods', () => {
+    const pose: [number, number, number] = [0, 0, 0];
+    const share = (more: Partial<Hansel>) => (
+      (DUCK_BANK[0] - duckPose(hansel(more), pose)[0]) / (DUCK_BANK[0] - DUCK_HOME[0])
+    );
+    const riding = (s: number) => () => ({ s, rail: { len: 10 } } as never);
+    expect(share({ step: 0, riding: riding(9) })).toBe(share({ step: 0 }));
+    for (const westFirst of [false, true]) {
+      let last = westFirst ? 0.54 : 0.14;
+      const left = (id: string) => westFirst && id === 'west' ? 0 : 1;
+      const end = westFirst ? 1 : 0.54;
+      for (let s = 0; s <= 10; s++) {
+        const next = share({ step: 3, left, riding: riding(s) });
+        expect(next + 1e-9).toBeGreaterThanOrEqual(last);
+        expect(next).toBeLessThanOrEqual(end + 1e-9);
+        last = next;
+      }
+      expect(share({ step: 3, left: (id) => id === 'duck' ? 0 : left(id) })).toBeCloseTo(last);
+    }
+    // A later west hit cannot replay the first crossing. Goal time, rather than hit time, controls it.
+    expect(share({ step: 3, left: (id) => id === 'duck' ? 0 : 1 })).toBeCloseTo(0.54);
+    expect(share({ step: 3, told: 0, age: () => 0, reached: () => 2 })).toBeCloseTo(1);
   });
 
   it('lights the active goal beacon across all four steps, readable in upright and wide views', () => {

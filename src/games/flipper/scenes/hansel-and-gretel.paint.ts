@@ -1,18 +1,18 @@
 /**
  * What is painted on the eighth table: deep fir-wood floor (`#214C49`), woodland earth path dotted with breadcrumbs, moonlit stream under the
- * duck bridge and lanes, dark-ringed lock cups for house and stall, and the homecoming lantern medallion between the slings. Shared by 3D and 2D.
+ * duck bridge and lanes, lock thresholds, and the homecoming lantern medallion between the slings. Shared by 3D and 2D.
  */
 import type { Color } from '../../../gl/types';
 import { arcOf, hex, type Painter } from '../kit';
 import type { Place } from '../tables/types';
-import { DUCK_MOUTH, HOUSE, STALL, STREAM_MARKS } from './hansel-and-gretel.journey';
+import { DUCK_MOUTH, STREAM_MARKS } from './hansel-and-gretel.journey';
 
 export const [
   FLOOR, FLOOR_DARK, MOSS, EARTH, PATH, STREAM, FOAM, GINGER, CRUST, WAFER, HONEY, SUGAR, ICING,
-  IRON, IRON_LIGHT, BARK, PINE, PINE_DARK, DUCK_WHITE, BEAK, BIRD_WING, NIGHT,
+  IRON, IRON_LIGHT, BARK, PINE, PINE_DARK, DUCK_WHITE, BEAK, BIRD_WING, NIGHT, BERRY, MINT, MOON,
 ] = [
-  '214c49', '173836', '2c6053', '6c5038', '8a6748', '2b6b7d', 'a9d6df', 'b05439', '7c3824', 'c97848', 'f6cd7a', 'ffe3a0', 'f5ead4',
-  '3e4a52', '8c9ea8', '4a2e20', '1c443c', '122d29', 'f5f2ea', 'f07e1c', '9a6b4e', '162226',
+  '214c49', '173836', '2c6053', '7d6040', '8a6748', '2b6b7d', 'a9d6df', 'b05439', '7c3824', 'c97848', 'f6cd7a', 'ffe3a0', 'f5ead4',
+  '3e4a52', '8c9ea8', '4a2e20', '1c443c', '122d29', 'f5f2ea', 'f07e1c', '9a6b4e', '162226', 'c94556', '65a18d', 'dcebf3',
 ].map(hex);
 
 /** One convex pine bough / needle frond for floor & medallion trim. */
@@ -34,7 +34,7 @@ export function forestFloor(p: Painter) {
   p.fill([...arcOf([0, 5], 5, 180, 0, fine ? 40 : 20), [5, 21.4], [-5, 21.4]], FLOOR, [0, 8]);
 
   // 2. Darker fir-shadow hollows around the upper clearing and center.
-  for (const [x, z, r] of [[-1.5, 2.6, 1.65], [1.9, 2.4, 1.55], [-2.0, 8.2, 1.3], [-0.95, 4.91, 1.2], [-0.4, 15.6, 1.2]] as const) {
+  for (const [x, z, r] of [[-1.5, 2.6, 1.65], [1.9, 2.4, 1.55], [-0.4, 15.6, 1.2]] as const) {
     p.circle(x, z, r, FLOOR_DARK, 14);
   }
 
@@ -55,11 +55,14 @@ export function forestFloor(p: Painter) {
   p.circle(-4.5, 9.2, 0.46, STREAM, 12);
 
   // 5. Winding woodland earth path with rounded bends leading from the slings toward the two stacked locks.
-  p.line(-0.4, 15.2, -1.3, 12.2, 1.08, EARTH);
-  p.line(-1.3, 12.2, -1.9, 9.4, 0.98, EARTH);
-  p.line(-1.85, 7.6, -1.0, 5.8, 0.9, EARTH);
+  p.line(-0.4, 15.2, -1.3, 12.2, 0.92, EARTH);
+  p.line(-1.3, 12.2, -1.9, 9.4, 0.82, EARTH);
+  p.line(-1.9, 9.4, -1.97, 8.15, 0.64, EARTH);
+  p.line(-1.97, 8.15, -1.55, 6.95, 0.65, EARTH);
+  p.line(-1.55, 6.95, -0.98, 5.75, 0.63, EARTH);
   p.line(-3.7, 12.3, -1.5, 11.8, 0.58, EARTH);
-  for (const [x, z, r] of [[-1.3, 12.2, 0.62], [-1.9, 9.4, 0.52], [-1.0, 5.8, 0.48], [-3.5, 12.25, 0.34], [-0.4, 15.6, 0.92]] as const) {
+  for (const [x, z, r] of [[-1.3, 12.2, 0.46], [-1.9, 9.4, 0.41], [-1.97, 8.15, 0.32], [-1.55, 6.95, 0.32], [-0.98, 5.75, 0.32],
+    [-3.5, 12.25, 0.34], [-0.4, 15.6, 0.92]] as const) {
     p.circle(x, z, r, EARTH, 12);
   }
 
@@ -73,21 +76,44 @@ export function forestFloor(p: Painter) {
     p.line(x, z - 0.24, x + 0.24, z, 0.06, FOAM);
   }
 
-  // 7. Scattered pine boughs around the clearing perimeter.
+  // 7. Root fans and leaf litter at the edges of the clearing.
+  const roots = [
+    [-3.9, 15.5, -2.6, 16.5, -1.9, 18.1], [3.6, 14.2, 2.1, 15.1, 1.3, 16.3],
+    [3.1, 17.9, 1.9, 17.45, 1.0, 17.8], [-4.1, 10.2, -3.1, 10.6, -2.7, 11.4],
+  ];
+  for (const [x, z, bx, bz, tx, tz] of roots) {
+    p.line(x, z, bx, bz, 0.14, EARTH);
+    p.line(bx, bz, tx, tz, 0.08, EARTH);
+    p.line(bx, bz, bx * 0.82, bz - 0.44, 0.05, PATH);
+  }
   const boughs: readonly [number, number, number, number, number][] = [
     [-3.7, 13.5, 0.78, 0.3, -0.5], [3.1, 13.4, 0.74, 0.28, 0.45],
     [-2.8, 10.8, 0.72, 0.28, -0.35], [2.8, 10.8, 0.74, 0.28, 0.5],
     [-3.0, 3.6, 0.78, 0.3, 0.4], [1.1, 1.3, 0.76, 0.3, -0.25], [-0.9, 1.2, 0.72, 0.28, 0.3],
+    [-2.25, 14.15, 0.7, 0.28, 0.5], [-1.95, 16.8, 0.86, 0.3, -0.5],
+    [0.55, 12.9, 0.82, 0.32, -0.65], [1.5, 15.2, 0.72, 0.29, 0.65],
+    [-0.85, 17.8, 0.72, 0.28, -0.4], [0.68, 18.6, 0.74, 0.24, 0.45],
   ];
-  for (const [x, z, l, w, a] of boughs) needleShape(p, x, z, l, w, a, PINE);
+  for (let i = 0; i < boughs.length; i++) {
+    const [x, z, length, width, angle] = boughs[i];
+    needleShape(p, x, z, length, width, angle, MOSS);
+    needleShape(p, x + 0.2, z + 0.28, length * 0.65, width * 0.8, -angle, i % 3 ? PINE : EARTH);
+    if (fine) for (let j = 0; j < 5; j++) {
+      p.circle(x + Math.sin(j * 3.5 + i) * 0.48, z + Math.cos(j * 2.3 + i) * 0.38, 0.04 + j * 0.009, j % 2 ? PINE : MOSS, 6);
+    }
+  }
+  // Small patches of moss and curved leaf pairs, concentrated around the roots.
+  for (let i = 0; i < roots.length; i++) {
+    const [, , x, z] = roots[i];
+    for (let j = 0; j < (fine ? 11 : 5); j++) {
+      const cx = x + Math.sin(j * 2.39 + i) * (0.23 + j * 0.068);
+      const cz = z + Math.cos(j * 2.39 + i) * (0.26 + j * 0.072);
+      p.circle(cx, cz, 0.09 + (j % 4) * 0.031, j % 3 ? MOSS : PINE, 7);
+      if (j % 2 === 0) needleShape(p, cx + 0.16, cz + 0.1, 0.33, 0.13, i + j * 0.6, PATH);
+    }
+  }
 
-  // 8. Dark rings around both lock cups (`house` and `stall`) + center homecoming medallion.
-  p.circle(HOUSE[0], HOUSE[1], 0.82, GINGER, 18);
-  p.circle(HOUSE[0], HOUSE[1], 0.7, NIGHT, 18);
-  p.circle(STALL[0], STALL[1], 0.82, IRON, 18);
-  p.circle(STALL[0], STALL[1], 0.7, NIGHT, 18);
-
-  // Center medallion between the slings: dark forest dial ringed in toasted gingerbread & warm gold.
+  // 8. Center medallion between the slings, ringed in toasted gingerbread.
   p.circle(-0.4, 15.6, 0.82, GINGER, 18);
   p.circle(-0.4, 15.6, 0.68, NIGHT, 18);
   // Subtle two-child notch outlines inside the center medallion (filled live during step 4).
@@ -97,8 +123,12 @@ export function forestFloor(p: Painter) {
   const crumbs: readonly [number, number][] = [
     [-3.45, 12.25], [-2.95, 12.0], [-2.45, 11.75], [-1.95, 11.45],
     [-1.65, 10.9], [-1.55, 10.35], [-0.95, 13.0], [-0.72, 13.6],
+    [-0.55, 14.22], [0.25, 16.55], [0.48, 17.1], [0.17, 17.55],
   ];
-  for (const [cx, cz] of crumbs) p.circle(cx, cz, 0.09, HONEY, 6);
+  for (const [cx, cz] of crumbs) {
+    p.circle(cx, cz, 0.105, WAFER, 6);
+    p.circle(cx - 0.024, cz - 0.018, 0.059, HONEY, 6);
+  }
   // Launcher wooden rungs.
   for (let z = 6.2; z < 20; z += 1.8) p.fill([[4.36, z - 0.06], [4.88, z - 0.06], [4.88, z + 0.06], [4.36, z + 0.06]], BARK);
   // Subtle golden guiding chevron at the foot of the duck ramp mouth.
