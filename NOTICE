@@ -171,6 +171,19 @@ data remain reusable under the upstream licence. The full legal text of
 Licence Ouverte 2.0 / Open Licence 2.0 is not included in this repository.
 https://github.com/etalab/licence-ouverte/blob/master/LO.md
 
+Étoile street circuit
+---------------------
+
+© les contributeurs d’OpenStreetMap · © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The review course uses a separate adapted map database, extracted 1 January
+2027 and available under the Open Database Licence 1.0. Its compact game
+projection is src/games/degringolade/parts/streets/etoile.json. The decoder
+is in layout.ts alongside it. Keep the map credit with rendered views.
+The full corresponding database must accompany a public release.
+
 Instrument recordings
 ---------------------
 

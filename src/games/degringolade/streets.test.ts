@@ -1,0 +1,108 @@
+import { expect, it } from 'vitest';
+import { createCity, SHARE } from '../../cities/city';
+import { cap, Mason } from '../../cities/mason';
+import { advance, createTestContext, testTheme } from '../../core/testing';
+import { createPerspectiveCamera } from '../../gl3d/camera';
+import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
+import { sceneStats } from '../../gl3d/testing';
+import game from './index';
+import part from './parts/paris-etoile';
+import { createRace, isOver, step } from './rules';
+import { buildTrack, sideAt } from './track';
+
+const { circuit } = part, track = buildTrack(circuit);
+const grid = [
+  { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
+  { kart: 'frelon', pilot: 'croc' }, { kart: 'bulldog', pilot: 'bison' },
+  { kart: 'lame', pilot: 'moka' }, { kart: 'frelon', pilot: 'vesper' },
+  { kart: 'bulldog', pilot: 'suie' }, { kart: 'comete', pilot: 'moka' },
+] as const;
+
+it('keeps the review out of ordinary choices and preserves the existing Paris ids', () => {
+  const choices = game.meta.options!.find(o => o.id === 'circuit')!.choices.map(c => c.value);
+  expect(choices).not.toContain(circuit.id);
+  expect(choices).toContain('paris');
+  expect(game.meta.parts?.variants?.only).toContain('paris1900');
+  expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
+  expect(track.length).toBe(2076);
+  expect(track.circuit.ramps).toHaveLength(0);
+  expect(track.boxes.length).toBeGreaterThan(1);
+  expect(part.place.credit).toContain('OpenStreetMap');
+});
+
+it('caps concave footprints with an open courtyard, all faces up', () => {
+  const m = new Mason();
+  cap(m, [[[0, 0], [10, 0], [10, 10], [5, 10], [5, 8], [0, 8]], [[2, 2], [2, 5], [4, 5], [4, 2]]], 7, [1, 1, 1]);
+  const { vertices, indices } = m.model();
+  let area = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = Array.from(indices.slice(i, i + 3), j => j * MODEL_FLOATS);
+    const size = (vertices[b + 2] - vertices[a + 2]) * (vertices[c] - vertices[a])
+      - (vertices[c + 2] - vertices[a + 2]) * (vertices[b] - vertices[a]);
+    expect(size).toBeGreaterThan(0);
+    area += size / 2;
+  }
+  expect(area).toBe(84);
+});
+
+for (const level of ['nuit', 'normal', 'fou'] as const) it(level + ' takes every machine through three laps without a reset', () => {
+  const race = createRace({ circuit: circuit.id, level, karts: grid, laps: 3, seed: 217 }, track);
+  let backs = 0, boxes = 0, laps = 0, excess = -Infinity;
+  while (!isOver(race) && race.time < 390) {
+    step(race, [], track);
+    for (const k of race.karts) {
+      excess = Math.max(excess, Math.abs(k.d) + 1.45 - sideAt(track, k.s, Math.sign(k.d)));
+    }
+    for (const e of race.events) {
+      if (e.type === 'back') backs++;
+      if (e.type === 'box') boxes++;
+      if (e.type === 'lap') laps++;
+    }
+  }
+  console.info(level, { backs, boxes, laps, excess, times: race.karts.map(k => k.finish?.toFixed(2)) });
+  expect(isOver(race)).toBe(true);
+  expect(backs).toBe(0);
+  expect(boxes).toBeGreaterThan(0);
+  expect(laps).toBe(24);
+  expect(excess).toBeLessThan(0.0001);
+});
+
+const view = { width: 412, height: 915 };
+for (const level of ['high', 'medium', 'low', 'plain'] as const) {
+  it('keeps the city within its share every five metres in both directions on ' + level, () => {
+    const city = createCity(part.place, part.theme, track);
+    const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
+    const camera = createPerspectiveCamera(scene, { distance: 9 });
+    let peak = 0, draws = 0;
+    for (let s = 0; s < track.length; s += 5) for (const sign of [-1, 1]) {
+      scene.reset();
+      scene.begin(camera);
+      city.draw(scene, { x: track.x[s], z: track.z[s], lookX: sign * track.wayX[s], lookZ: sign * track.wayZ[s], wide: 0.82 }, s, false);
+      const { triangles, drawCalls } = sceneStats(scene);
+      peak = Math.max(peak, triangles);
+      draws = Math.max(draws, drawCalls);
+    }
+    console.info('city', level, peak, draws);
+    expect(peak).toBeLessThanOrEqual(SHARE[level]);
+    expect(draws).toBeLessThanOrEqual(25);
+  });
+  it('plays the review through the actual race with the grid on ' + level, () => {
+    const ctx = createTestContext({ seed: 2, meta: game.meta });
+    const race = game.create({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '1' }, part });
+    const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
+    let peak = 0, calls = 0;
+    for (let i = 0; i < 180 && !race.outcome.value; i++) {
+      scene.reset();
+      race.render3d!(scene);
+      const { triangles, drawCalls } = sceneStats(scene);
+      peak = Math.max(peak, triangles);
+      calls = Math.max(calls, drawCalls);
+      advance(race, 1);
+    }
+    console.info('game', level, peak, calls, race.outcome.value);
+    expect(race.outcome.value).toBeTruthy();
+    expect(peak).toBeLessThanOrEqual(level === 'high' ? 100_000 : level === 'medium' ? 60_000 : 35_000);
+    expect(calls).toBeLessThanOrEqual(40);
+    race.dispose?.();
+  });
+}

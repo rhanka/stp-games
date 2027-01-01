@@ -16,13 +16,14 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 420 |
-| STP Games Free Play Licence 1.0 | 2,882 |
+| STP Games Free Play Licence 1.0 | 2,903 |
+| ODbL 1.0 | 1 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,962** |
+| **Total** | **3,984** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -194,6 +195,7 @@ additions through 0.2.194 alongside the games licence texts.
 | Whole paths | Assignment | Notes |
 | --- | --- | --- |
 | `LICENSE-SOUNDS` | CC BY-NC 4.0 | Licence text. |
+| `src/games/degringolade/parts/streets/etoile.json` | ODbL 1.0 | Adapted OpenStreetMap database, see NOTICE. |
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
