@@ -2,8 +2,8 @@ import { simplify } from './simplify.mjs';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { check, checkRing, load } from './check.mjs';
-import { gap, rings } from './geometry.mjs';
+import { check, load } from './check.mjs';
+import { distance, rings } from './geometry.mjs';
 import { unpack } from '../../src/games/degringolade/parts/streets/layout.ts';
 import { verify } from './verify.mjs';
 
@@ -34,6 +34,22 @@ export function buildingsOf(data) {
   return [...data.buildings,...data.monuments.filter(b=>!b.parts?.length)];
 }
 
+// Keep neighbours together so that offsets usually cost one or two characters.
+export function objectsOf(street) {
+  const result=[];
+  for(const group of [street.trees.map(o=>({...o,kind:'tree'})),street.lamps.map(o=>({...o,kind:'lamp'})),street.furniture.slice()]){
+    let at=[0,0];
+    while(group.length){
+      let best=0;
+      for(let j=1;j<group.length;j++)if(distance(at,group[j].at)<distance(at,group[best].at))best=j;
+      const [o]=group.splice(best,1);
+      result.push(o);
+      at=o.at;
+    }
+  }
+  return result;
+}
+
 export function pack(data) {
   const {route,street,monuments}=data;
   const road=rotate(route);
@@ -55,7 +71,7 @@ export function pack(data) {
     b.list(rings(item),r=>b.list(r.slice(0,-1),v=>b.point(v,10)));
     if(item.faces?.length)fronts[index]=item.faces.map(f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]);
   });
-  const objects=[...street.trees.map(o=>({...o,kind:'tree'})),...street.lamps.map(o=>({...o,kind:'lamp'})),...street.furniture];
+  const objects=objectsOf(street);
   const kinds=['tree','lamp','bench','bollard','signal','column','fence'];
   p.list(objects,(o)=>{
     p.point(o.at,5);p.value(kinds.indexOf(o.kind));p.value(Math.round(o.height||0));p.value(Math.round(o.angle||0));
@@ -70,7 +86,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(co
   console.log(dir,check(data));
   const payload=pack(data);
   const decoded=unpack(payload);
-  console.log("initial gzip",payload.map(x=>gzipSync(JSON.stringify(x)).length),gzipSync(JSON.stringify(payload)).length);
   console.log(verify(data,decoded));
   const out=JSON.stringify(payload);
   console.log('gzip',payload.map(x=>gzipSync(JSON.stringify(x)).length),gzipSync(out).length);

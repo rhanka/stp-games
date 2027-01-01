@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { check } from './check.mjs';
 import { pack } from './pack.mjs';
 import { verify } from './verify.mjs';
-import { unpack } from '../../src/games/degringolade/parts/streets/layout';
+import { type Pack, unpack } from '../../src/games/degringolade/parts/streets/layout';
 
 const rectangle = (x: number, z: number, w: number, h: number) =>
   [[x, z], [x + w, z], [x + w, z + h], [x, z + h], [x, z]];
@@ -23,12 +23,12 @@ const sample = () => ({
 it('round trips party walls and open courts in street format v1', () => {
   const data = sample();
   expect(check(data).partyWalls).toBe(1);
-  expect(verify(data, unpack(pack(data))).wall).toBeCloseTo(0);
+  expect(verify(data, unpack(pack(data) as Pack)).wall).toBeCloseTo(0);
 });
 
 it('rejects a shifted road, widened segment, shifted wall and missing house', () => {
   const data = sample();
-  const decode = () => unpack(pack(data));
+  const decode = () => unpack(pack(data) as Pack);
   for (const change of [
     (d: ReturnType<typeof decode>) => d.road[1][0]++,
     (d: ReturnType<typeof decode>) => d.road[1][2] += 0.5,

@@ -289,7 +289,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (young && said) pronounce(spokenName);
   }, [step, spokenName, said]);
 
-  async function confirm(sprint = false) {
+  async function confirm(sprint = false, review?: string) {
     if (busy.current) return;
     if (!sprint && step !== 'summary' && Math.abs(position.current - index) > 0.035) return;
     busy.current = sprint ? 'sprint' : 'classic';
@@ -298,7 +298,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (sprint || step === 'race' || step === 'summary') {
       setError(false);
       const ticket = ++attempt.current;
-      const classic = { ...draft, circuit: preview?.value ?? circuit, mode: 'classic' };
+      const classic = { ...draft, circuit: review ?? circuit, mode: 'classic' };
       const chosen = sprint ? { ...classic, ...SPRINT } : classic;
       const ready = await prepare(chosen).catch(() => false);
       if (!alive.current || attempt.current !== ticket) return;
@@ -338,7 +338,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
         : race ? <p>{[!young && map === 'paris1900' && '1900', !young && `${formatNumber(maps[map].length)} m ${words.lap}`, !young && texts.levels[draft.vitesse as Level],
           best && texts.best(texts.seconds(best.time), draft.aide !== 'non' && draft.vitesse !== 'fou')].filter(Boolean).join(' · ')}</p>
         : <p>{step === 'vehicle' ? texts.handling[karts[index]] : texts.powers[pilots[index]]}</p>}
-      {(race || summary) && preview ? <small>{mapCredit}</small> : race && !young && circuit === 'paris' && <small>{texts.credit}</small>}
+      {race && !young && circuit === 'paris' && <small>{texts.credit}</small>}
     </div>
   );
   return <main class="g-theme kart-selection" data-step={step}>
@@ -374,12 +374,15 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       {error && <p role="alert">{words.unavailable}</p>}
       {summary && <button type="button" class="kart-change" onClick={() => setStep('vehicle')} disabled={holding}>{words.change}</button>}
       <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={() => confirm()} disabled={holding}>
-        {holding && (race || summary) ? words.loading : race || summary ? (preview?.label ?? texts.sprint.modes.classic) : words.choose}
+        {holding && (race || summary) ? words.loading : race || summary ? texts.sprint.modes.classic : words.choose}
       </button>
-      {(race || summary) && <button type="button" class="g-chip kart-sprint-choice" onClick={() => confirm(true)} disabled={holding}>
+      {(race || summary) && (preview ? <button type="button" class="g-chip kart-sprint-choice" aria-label={preview.label} onClick={() => confirm(false, preview.value)} disabled={holding}>
+        <strong>{preview.label}</strong>
+        <span>{mapCredit}</span>
+      </button> : <button type="button" class="g-chip kart-sprint-choice" onClick={() => confirm(true)} disabled={holding}>
         <strong>{texts.sprint.modes.sprint}</strong>
         <span>{texts.sprint.duel}</span>
-      </button>}
+      </button>)}
     </footer>
   </main>;
 }

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { distance, edges, gap, mix, rings } from './geometry.mjs';
-import { buildingsOf, rotate } from './pack.mjs';
+import { buildingsOf, objectsOf, rotate } from './pack.mjs';
 import { check } from './check.mjs';
 
 const length=points=>edges(points).reduce((l,[a,b])=>l+distance(a,b),0);
@@ -42,8 +42,12 @@ export function verify(data,decoded) {
   });
   assert(wall<=.35,'boundary tolerance');
   const points=data.route.points.map((_,i)=>road[(i+road.length-1-data.route.start)%(road.length-1)]);
-  const props=[...data.street.trees,...data.street.lamps,...data.street.furniture];
-  const packed=props.map((o,i)=>({...o,at:street[i].at}));
+  const props=objectsOf(data.street);
+  assert.equal(street.length,props.length,'lost street object');
+  const packed=props.map((o,i)=>{
+    assert(distance(o.at,street[i].at)<.15,'displaced street object');
+    return {...o,at:street[i].at};
+  });
   check({...data,route:{...data.route,points},buildings,monuments:data.monuments.filter(b=>b.parts?.length),street:{trees:[],lamps:[],furniture:packed}});
   return {length:length(road),xy,width,wall};
 }
