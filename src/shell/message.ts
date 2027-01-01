@@ -1,5 +1,6 @@
 import { type ReadonlySignal, signal } from '@preact/signals';
 import type { GameInstance } from '../core/contract';
+import { visualUnits } from '../core/words';
 
 /** Milliseconds that a message stays, and what a long one gets. */
 export const READ = 3400;
@@ -37,14 +38,14 @@ export interface RoundMessage {
   stop(): void;
 }
 
-const lettersOf = ({ status, hint }: Told) => [...status, ...hint].length;
+const lettersOf = (text: string) => visualUnits(text, true);
 
 /**
  * What is read at once. A sentence and its help have a line each, one under the other: they say two things, and never run into one another.
  * When one of them is longer than its line, the help comes after the sentence: a message never takes a third line, over the board.
  */
 const partsOf = (told: Told): readonly Told[] =>
-  (told.status && told.hint && Math.max([...told.status].length, [...told.hint].length) > LINE ? [{ ...told, hint: '' }, { ...told, status: '' }] : [told]);
+  (told.status && told.hint && Math.max(lettersOf(told.status), lettersOf(told.hint)) > LINE ? [{ ...told, hint: '' }, { ...told, status: '' }] : [told]);
 
 /** Two sentences that differ only by their numbers say the same thing: a count that goes down is not news. */
 const kindOf = ({ status, hint }: Told) => `${status}\n${hint}`.replace(/\d+/g, '#');
@@ -69,7 +70,7 @@ export function createRoundMessage(busy = false): RoundMessage {
     const told = shown.peek();
     if (!told || held) return;
     since = Date.now();
-    timer = setTimeout(next, lettersOf(told) > LONG ? READ_LONG : READ);
+    timer = setTimeout(next, lettersOf(told.status) + lettersOf(told.hint) > LONG ? READ_LONG : READ);
   };
   const show = (told: Told | null, from = 0) => {
     part = from;

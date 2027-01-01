@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 /** What both views share, then the flat one: the six faces laid open, the words and the buttons, drawn in 2D over the scene too. */
 import { type Color, type Renderer, type Theme } from '../../gl/types';
 import { mix, withAlpha } from '../../gl/color';
@@ -170,8 +171,8 @@ const rotatedAgainst = (unit: Vec, normal: Vec, back: boolean): Vec => rotated(n
 
 type Weight = 'bold' | 'label' | 'title';
 export function wrapped(r: Pick<Renderer, 'measureText'>, text: string, size: number, width: number, weight: Weight): string[] {
-  return tied(text).split(' ').reduce<string[]>((lines, word) => {
-    const longer = `${lines[lines.length - 1]} ${word}`;
+  return tokensOf(tied(text)).reduce<string[]>((lines, [word, join]) => {
+    const longer = `${lines[lines.length - 1]}${join}${word}`;
     if (lines.length > 0 && r.measureText(longer, size, { weight }) <= width) lines[lines.length - 1] = longer;
     else lines.push(word);
     return lines;

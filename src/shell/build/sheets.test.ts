@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { withoutComments } from './sheets';
+import { compactSheet, withoutComments } from './sheets';
 
 it('takes out the comments and the indentation, and nothing between quotes', () => {
   const sheet = `/* Theme */
@@ -28,4 +28,9 @@ it('keeps the line breaks of a text between quotes, and is not misled by a quote
 it('never joins two words, nor makes two of one', () => {
   expect(withoutComments('.a { margin: 1px /* x */ 2px }')).toBe('.a { margin: 1px  2px }');
   expect(withoutComments('.a/* x */.b { margin: 1px/* x */2px }')).toBe('.a/* x */.b { margin: 1px/* x */2px }');
+});
+
+it('compacts block boundaries without changing selectors or value whitespace', () => {
+  expect(compactSheet('.a :is(.b, .c) {\n  width: calc(30% + 2px);\n  content: "a;\nb";\n}'))
+    .toBe('.a :is(.b, .c){width:calc(30% + 2px);content:"a;\nb";}');
 });

@@ -1,3 +1,4 @@
+import { visualUnits } from '../core/words';
 import type { GameInstance, GameMeta, PlayerToken } from '../core/contract';
 import { formatNumber } from '../core/i18n';
 import { texts } from './roundTexts';
@@ -18,7 +19,7 @@ export function Capsule({ meta, game, plain, onAgain }: CapsuleProps) {
   const turn = game.turn?.value;
   const chapter = game.chapter?.value;
   const words = chapter ? `${chapter.name} ${chapter.count}` : meta.title;
-  const name = <span class="g-capsule-name" style={{ '--g-letters': words.length }}>{words}</span>;
+  const name = <span class="g-capsule-name" style={{ '--g-letters': visualUnits(words) }}>{words}</span>;
   return (
     <button type="button" class={turn === undefined ? 'g-capsule' : 'g-capsule g-duel'} onClick={onAgain}>
       {turn === undefined ? (

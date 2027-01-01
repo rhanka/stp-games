@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 /**
  * 2D drawing and shared layout for Le mot mystère.
  *
@@ -199,8 +200,8 @@ export function wrapLines(
 ): string[] {
   const lines: string[] = [];
   let current = '';
-  for (const word of tied(text).split(' ')) {
-    const candidate = current ? `${current} ${word}` : word;
+  for (const [word, join] of tokensOf(tied(text))) {
+    const candidate = current ? `${current}${join}${word}` : word;
     if (current && r.measureText(candidate, size, weight ? { weight } : undefined) > maxWidth) {
       lines.push(current);
       current = word;
