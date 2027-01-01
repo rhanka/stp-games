@@ -49,6 +49,10 @@ it('gives one sound to a step, the strongest one, and none to a step where nothi
   expect(step(() => { world.tally.landings++; })).toEqual([]);
   expect(step(() => { world.end = { cause: 'water', elapsed: 0 }; })).toEqual(['error']);
   expect(step(() => {})).toEqual([]);
+  world.end = null;
+  expect(step(() => {})).toEqual([]);
+  expect(step(() => { world.end = { cause: 'goal', elapsed: 0 }; })).toEqual(['bell']);
+  expect(step(() => {})).toEqual([]);
 });
 
 it('is heard at each hop of a real round, and at a closed way', () => {

@@ -11,6 +11,7 @@ import { ownerOf } from './kartSeats';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';
 import { maps } from './selectionMaps';
+import { SPRINT, startSprint } from './sprint';
 import { LAPS, type KartId, type Level, type PilotId } from './state';
 import { texts } from './texts';
 import './selection.css';
@@ -21,11 +22,11 @@ const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
 const fr = language === 'fr';
 const words = fr ? {
   vehicle: 'Quel kart ?', driver: 'Qui conduit ?', race: 'Quelle course ?', summary: 'Prêt à partir ?',
-  choose: 'Choisir', go: 'C’est parti', change: 'Changer', back: 'Retour', listen: 'Écouter le nom',
+  choose: 'Choisir', change: 'Changer', back: 'Retour', listen: 'Écouter le nom',
   lap: 'le tour', loading: 'Chargement…', unavailable: 'Course indisponible. Réessaie ou choisis une autre course.',
 } : {
   vehicle: 'Which kart?', driver: 'Who’s driving?', race: 'Which race?', summary: 'Ready to race?',
-  choose: 'Choose', go: 'Let’s go', change: 'Change', back: 'Back', listen: 'Hear the name',
+  choose: 'Choose', change: 'Change', back: 'Back', listen: 'Hear the name',
   lap: 'per lap', loading: 'Loading…', unavailable: 'Race unavailable. Try again or choose another race.',
 };
 const english = { carousel: 'carousel', item: 'slide', previous: 'Previous', next: 'Next', position: (n: number, total: number) => `${n} of ${total}` };
@@ -217,7 +218,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const raceStage = useRef<HTMLDivElement>(null);
   const show = useRef<Show | null>(null);
   const timer = useRef<number | undefined>(undefined);
-  const busy = useRef(false);
+  const busy = useRef(false as false | 'classic' | 'sprint');
   const attempt = useRef(0);
   const alive = useRef(true);
   const [holding, hold] = useState(false);
@@ -244,12 +245,16 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     speechSynthesis.speak(line);
   };
 
-  function leave() {
+  function release() {
     attempt.current++;
-    window.clearTimeout(timer.current);
-    show.current = null;
     busy.current = false;
     hold(false);
+  }
+
+  function leave() {
+    release();
+    window.clearTimeout(timer.current);
+    show.current = null;
     if (step === 'race' && entry === 'race') onClose();
     else if (step === 'driver') setStep('vehicle');
     else if (step === 'race') setStep(young ? 'vehicle' : 'driver');
@@ -283,21 +288,21 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (young && said) pronounce(spokenName);
   }, [step, spokenName, said]);
 
-  async function confirm() {
+  async function confirm(sprint = false) {
     if (busy.current) return;
-    if (step !== 'summary' && Math.abs(position.current - index) > 0.035) return;
-    busy.current = true;
+    if (!sprint && step !== 'summary' && Math.abs(position.current - index) > 0.035) return;
+    busy.current = sprint ? 'sprint' : 'classic';
     hold(true);
     setSaid(true);
-    if (step === 'race' || step === 'summary') {
+    if (sprint || step === 'race' || step === 'summary') {
       setError(false);
       const ticket = ++attempt.current;
-      const chosen = { ...draft, circuit };
+      const classic = { ...draft, circuit, mode: 'classic' };
+      const chosen = sprint ? { ...classic, ...SPRINT } : classic;
       const ready = await prepare(chosen).catch(() => false);
       if (!alive.current || attempt.current !== ticket) return;
-      if (!ready || !onStart(chosen)) {
-        busy.current = false;
-        hold(false);
+      if (!ready || !(sprint ? startSprint({ classic, entry: step }, () => onStart(chosen)) : onStart(chosen))) {
+        release();
         setError(true);
       }
       return;
@@ -306,8 +311,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     const next = step === 'vehicle' ? { ...draft, bolide: value, ...(young && { pilote: riderFor(value as KartId) }) } : { ...draft, pilote: value };
     const proceed = () => {
       show.current = null;
-      busy.current = false;
-      hold(false);
+      release();
       setDraft(next);
       setStep(step === 'vehicle' && !young ? 'driver' : 'race');
     };
@@ -352,11 +356,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
             settle(i);
             setSaid(true);
             if (race) setError(false);
-            if (race && busy.current) {
-              attempt.current++;
-              busy.current = false;
-              hold(false);
-            }
+            if (race && busy.current === 'classic') release();
           }}
           onPosition={at => {
             position.current = at;
@@ -372,9 +372,13 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     <footer class="kart-selection-foot">
       {error && <p role="alert">{words.unavailable}</p>}
       {summary && <button type="button" class="kart-change" onClick={() => setStep('vehicle')} disabled={holding}>{words.change}</button>}
-      <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={confirm} disabled={holding}>
-        {holding && (race || summary) ? words.loading : race || summary ? words.go : words.choose}
+      <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={() => confirm()} disabled={holding}>
+        {holding && (race || summary) ? words.loading : race || summary ? texts.sprint.modes.classic : words.choose}
       </button>
+      {(race || summary) && <button type="button" class="g-chip kart-sprint-choice" onClick={() => confirm(true)} disabled={holding}>
+        <strong>{texts.sprint.modes.sprint}</strong>
+        <span>{texts.sprint.duel}</span>
+      </button>}
     </footer>
   </main>;
 }

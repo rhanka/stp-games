@@ -277,7 +277,12 @@ export interface GameModule {
   forAge?(age: Age | undefined, loaded: GameModule): GameModule;
   createShowcase?(): ShowcaseView;
   /** An optional chooser loaded after the game's start page. */
-  selection?: { options: readonly string[]; ready?: ReadonlySignal<GameSelection | undefined> };
+  selection?: {
+    options: readonly string[];
+    ready?: ReadonlySignal<GameSelection | undefined>;
+    /** False: the round starts with these options, and the choices shown and kept for later rounds stay as they were. Absent: they are remembered. */
+    rememberSelection?(options: RoundOptions): boolean;
+  };
   cover?: GameCover;
   /** The shared 3D renderer, for a game with a `render3d`: its import puts it among the files of the game. A 2D game does without. */
   scene?: typeof SceneRenderer;

@@ -509,6 +509,8 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const seed = scatter(index * 2 + side, step + 40);
     return seed % 3 === 0 ? models.sides[seed % models.sides.length] : null;
   };
+  /** Every tenth row, up to the finish of a level. */
+  const hasSign = (index: number) => index > 0 && index % 10 === 0 && (world.goal === null || index <= world.goal);
   /** The sides are not lanes: a hop never goes there. */
   const edgeOf = (index: number, side: number) => (rowAt(world, index).kind === 'meadow' || (side < 0 && hasSign(index)) ? COLUMNS / 2 + 1 : BANK);
 
@@ -641,6 +643,21 @@ export function createView3D(world: World, init: ViewInit): View3D {
     const top = HEIGHTS[row.kind];
     const z = -index;
     const width = COLUMNS + landSide * 2;
+    if (index === world.goal) {
+      const { gold, brassEdge, line, text } = piecesOf(r3.theme);
+      r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, gold, 0);
+      for (let band = 0; band < 2; band++) {
+        const bz = z - 0.17 + band * 0.34;
+        for (let i = 0; i < COLUMNS * 2; i++) {
+          lay(r3, i / 2 - 0.25, top + 0.004, bz, 0.5, 0.008, 0.34, (i + band) % 2 === 0 ? line : text);
+        }
+      }
+      for (let side = -1; side <= 1; side += 2) {
+        r3.box(MIDDLE + side * (COLUMNS / 2 + landSide / 2), top - 0.045, z, landSide, 0.09, 1, index % 2 === 0 ? tone.side : tone.otherSide, 0);
+      }
+      r3.box(MIDDLE, (top - 0.09 + BOTTOM) / 2, z, width, top - 0.09 - BOTTOM, 1, brassEdge, 0);
+      return;
+    }
     drawPattern(r3, tone, row.kind === 'meadow' ? null : row, index, top, sight);
     // The big pixels have broad bands in place of a chequered lawn.
     if (row.kind === 'meadow') r3.box(MIDDLE, top - 0.045, z, COLUMNS, 0.09, 1, cubes && index % 2 !== 0 ? bands[special ? 'special' : 'meadow'] : tone.base, 0);
@@ -747,7 +764,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
         put(r3, models.blocks[block], column, y, z);
         continue;
       }
-      if (column === meadow.spring || column === meadow.lantern || column === meadow.gift?.column || index > detailed || isPlain(index)) continue;
+      if (index === world.goal || column === meadow.spring || column === meadow.lantern || column === meadow.gift?.column || index > detailed || isPlain(index)) continue;
       const seed = scatter(index, column);
       if (seed % 3 !== 0) continue;
       const { model } = models.decor[seed % models.decor.length];
@@ -1025,6 +1042,55 @@ export function createView3D(world: World, init: ViewInit): View3D {
     }
   };
 
+  /** A tall gold and checkered arch at the finish of a level, unmistakable from a chapter gate. */
+  const drawFinish = (r3: Renderer3D, index: number) => {
+    const { gold, brassEdge, line, text } = piecesOf(r3.theme);
+    const z = -index - 0.44;
+    for (let side = -1; side <= 1; side += 2) {
+      const x = MIDDLE + side * (COLUMNS / 2 + 0.02);
+      r3.box(x, 0.35, z, 0.38, 0.2, 0.38, brassEdge);
+      r3.box(x, 1.35, z, 0.24, 2.0, 0.24, gold);
+      r3.box(x, 2.4, z, 0.34, 0.14, 0.34, brassEdge);
+      r3.box(x, 2.6, z, 0.24, 0.24, 0.24, tones.specks.star);
+    }
+    r3.box(MIDDLE, 2.34, z, COLUMNS + 0.26, 0.1, 0.18, gold);
+    r3.box(MIDDLE, 1.76, z, COLUMNS + 0.26, 0.1, 0.18, gold);
+    for (let band = 0; band < 2; band++) {
+      const y = 1.92 + band * 0.26;
+      for (let i = 0; i < COLUMNS * 2; i++) {
+        r3.box(i / 2 - 0.25, y, z, 0.5, 0.26, 0.11, (i + band) % 2 === 0 ? line : text);
+      }
+    }
+    r3.box(MIDDLE, 2.62, z, 0.88, 0.46, 0.16, brassEdge);
+    r3.box(MIDDLE, 2.62, z, 0.72, 0.32, 0.2, gold);
+    r3.box(MIDDLE, 2.62, z, 0.44, 0.11, 0.24, tones.specks.star);
+    r3.box(MIDDLE, 2.62, z, 0.11, 0.44, 0.24, tones.specks.star);
+  };
+
+  /** Static golden ring and arc of stars around the hero on a goal win when motion is reduced. */
+  const drawStillWin = (r3: Renderer3D) => {
+    const { gold, brassEdge } = piecesOf(r3.theme);
+    const x = world.hog.x;
+    const y = HEIGHTS.meadow;
+    const z = -world.hog.row;
+    const reach = 0.72;
+    const bar = 0.08;
+    for (let side = -1; side <= 1; side += 2) {
+      r3.box(x, y + 0.025, z + side * reach, reach * 2, 0.016, bar, gold);
+      r3.box(x + side * reach, y + 0.025, z, bar, 0.016, reach * 2 - bar, gold);
+    }
+    for (const [dx, dy, size] of STILL_STARS_3D) {
+      r3.push();
+      r3.translate(x + dx, y + dy, z);
+      r3.rotateX(-0.6);
+      r3.box(0, 0, 0, size * 2.2, size * 0.65, size * 0.24, brassEdge);
+      r3.box(0, 0, 0, size * 0.65, size * 2.2, size * 0.24, brassEdge);
+      r3.box(0, 0, 0.04, size * 1.8, size * 0.42, size * 0.26, tones.specks.star);
+      r3.box(0, 0, 0.04, size * 0.42, size * 1.8, size * 0.26, tones.specks.star);
+      r3.pop();
+    }
+  };
+
   /** A ribbon of two tones on the ground behind the best row, with a small flag at both ends. */
   const drawRibbon = (r3: Renderer3D) => {
     const z = -(record + 0.5);
@@ -1233,6 +1299,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
           drawGate(r3, gateOf(chapters[at], first.kind === 'meadow' ? undefined : first.trap?.kind));
         }
       }
+      if (world.goal !== null && world.goal >= firstRow() && world.goal <= lastRow()) drawFinish(r3, world.goal);
       for (let index = firstRow(), last = lastRow(); index <= last; index++) {
         const row = rowAt(world, index);
         // What moves stops being drawn once it is all inside the land.
@@ -1248,7 +1315,10 @@ export function createView3D(world: World, init: ViewInit): View3D {
       drawHero(r3, still);
       drawFlight(r3, still);
       drawThrown(r3, still);
-      if (still) return;
+      if (still) {
+        if (world.end?.cause === 'goal') drawStillWin(r3);
+        return;
+      }
       drawAir(r3);
       brush = r3;
       stage.effects.each(drawOne);
@@ -1291,6 +1361,7 @@ export function createView3D(world: World, init: ViewInit): View3D {
 
 /** Three quarters towards the camera. */
 const END_TURN: Record<Direction, number> = { up: -0.9, down: -0.9, left: Math.PI + 0.9, right: -0.9 };
-
-/** Every tenth row, on both kinds of ground. */
-const hasSign = (index: number) => index > 0 && index % 10 === 0;
+/** Static star offsets around the hero (dx, dy, size) for a goal win when motion is reduced. */
+const STILL_STARS_3D: readonly (readonly [number, number, number])[] = [
+  [-0.85, 0.75, 0.16], [-0.55, 1.25, 0.19], [0, 1.5, 0.23], [0.55, 1.25, 0.19], [0.85, 0.75, 0.16],
+];

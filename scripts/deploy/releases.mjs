@@ -19,12 +19,34 @@ export const cosignBin = () => join(toolsDir(), 'cosign');
 const hex = /^[a-f0-9]{64}$/;
 const commitHash = /^[a-f0-9]{40}$/;
 
-export async function github(path) {
+async function api(root, path) {
   const headers = { accept: 'application/vnd.github+json' };
   if (process.env.GH_TOKEN) headers.authorization = `Bearer ${process.env.GH_TOKEN}`;
-  const answer = await fetch(`https://api.github.com/repos/${currentRepository()}${path}`, { headers, redirect: 'error', signal: AbortSignal.timeout(30_000) });
-  if (!answer.ok) throw new Error(`GitHub ${path} returned HTTP ${answer.status}`);
+  const answer = await fetch(`https://api.github.com${root}${path}`, { headers, redirect: 'error', signal: AbortSignal.timeout(30_000) });
+  if (!answer.ok) throw Object.assign(new Error(`GitHub ${path} returned HTTP ${answer.status}`), { status: answer.status });
   return answer.json();
+}
+
+export const github = async (path) => api(`/repos/${currentRepository()}`, path);
+
+/** GitHub keeps an attestation with the account that owned the repository when it was signed: after a move, the older releases are proved there. */
+export async function attestationsOf(digest, identities) {
+  const path = `/attestations/sha256:${digest}`;
+  try {
+    return (await github(path)).attestations;
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    const current = currentRepository().split('/')[0];
+    const former = new Set(identities.map((identity) => new URL(identity).pathname.split('/')[1]).filter((owner) => owner !== current));
+    for (const owner of former) {
+      try {
+        return (await api(`/users/${owner}`, path)).attestations;
+      } catch (other) {
+        if (other.status !== 404) throw other;
+      }
+    }
+    throw error;
+  }
 }
 
 export class PublicHttpError extends Error {
@@ -115,7 +137,7 @@ async function verifyAttestations(assets, version, commit, directory, site, expe
   for (const { path, bytes } of assets) {
     const name = path.split('/').at(-1);
     const digest = sha256(bytes);
-    const { attestations } = await github(`/attestations/sha256:${digest}`);
+    const attestations = await attestationsOf(digest, site.workflowIdentity);
     const verified = [];
     for (const { bundle } of attestations) {
       const provenance = releaseProvenance(bundle, name, digest, version, commit);

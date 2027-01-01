@@ -67,6 +67,21 @@ export function drawRace(r: Renderer, texts: Texts, { x: left, y: top }: { reado
   say(r, texts.ordinal(rank), left + wide + 2, top + 13, 17, color, 'left');
 }
 
+export function drawSocks(r: Renderer, corner: { x: number; y: number }, unique: number, age: number): void {
+  const x = corner.x, y = corner.y + 48;
+  const pairs = unique >> 1;
+  r.rect(x, y, 50, 36, DISC, { radius: 7 });
+  for (let i = 0; i < 2; i++) {
+    const left = x + 9 + 17 * i;
+    const fill = pairs === 3 || age < 0.35 || (!i && unique % 2) ? WHITE : hex(0x777887);
+    r.rect(left + 5, y + 5, 8, 19, fill, { radius: 2 });
+    r.rect(left, y + 16, 13, 8, fill, { radius: 2 });
+  }
+  for (let i = 0; i < 3; i++) {
+    r.rect(x + 10 + i * 12, y + 28, 6, i < pairs ? 4 : 1, WHITE);
+  }
+}
+
 /** A small mark on the road under the thumb, hardly there, that takes the colour of the slide. Nothing without a thumb. */
 export function drawThumb(r: Renderer, { ring, travel }: Wheel, kart: Kart): void {
   if (!ring) return;
@@ -152,9 +167,12 @@ export function drawButtons(r: Renderer, texts: Texts, { buttons, shown }: Wheel
   edged(r, texts.slide, slide.x, slide.y, readable(r, 13), WHITE, { weight: 'label' });
 }
 
-export function drawCount(r: Renderer, texts: Texts, free: Area, time: number): void {
+export function drawCount(r: Renderer, texts: Texts, free: Area, time: number, sprint = false): void {
   const [x, y] = [free.x + free.width / 2, free.y + free.height * 0.3];
-  if (time < 0 && time > -3) {
+  if (sprint && time < 0) {
+    r.rect(x - 58, y - 12, 116, 24, DISC, { radius: 12 });
+    for (let i = 0; i < 5; i++) r.circle(x + (i - 2) * 23, y, 7, i < -time ? CORAL : INK);
+  } else if (time < 0 && time > -3) {
     const left = Math.ceil(-time);
     say(r, `${left}`, x, y, 84 * (0.8 + 0.2 * (-time - left + 1)), left === 1 ? hex(0xb8ff2e) : WHITE);
   } else if (time >= 0 && time < 0.9) say(r, texts.go, x, y, 54, hex(0xb8ff2e));

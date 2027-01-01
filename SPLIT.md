@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 416 |
-| STP Games Free Play Licence 1.0 | 2,813 |
+| Apache 2.0 | 417 |
+| STP Games Free Play Licence 1.0 | 2,822 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,889** |
+| **Total** | **3,899** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -89,7 +89,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/pwa` | `client.test.ts` `headers.ts` `install.ts` `library.ts` `outdated.test.ts` `outdated.ts` `pack.ts` `sw.js` |
 | `src/pwa` | `update.ts` `version.test.ts` `version.ts` |
 | `src/shell` | `ageLook.test.ts` `ageLook.ts` `autoUpdate.test.ts` `autoUpdate.ts` `colorMode.ts` `components.tsx` `firstLoad.ts` `FlatCanvas.test.ts` |
-| `src/shell` | `FlatCanvas.ts` `gameSelection.ts` `hold.ts` `image.test.ts` `image.ts` `imageTexts.ts` `keptAge.ts` `library.ts` `look.ts` |
+| `src/shell` | `FlatCanvas.ts` `gameSelection.test.ts` `gameSelection.ts` `hold.ts` `image.test.ts` `image.ts` `imageTexts.ts` `keptAge.ts` `library.ts` `look.ts` |
 | `src/shell` | `message.test.ts` `message.ts` `openView.test.ts` `openView.ts` `pageTexts.ts` `placeBoard.test.ts` `placeBoard.ts` `roundPolicy.ts` |
 | `src/shell` | `roundTexts.test.ts` `roundTexts.ts` `router.test.ts` `router.ts` `rungs.ts` `Select.tsx` `settle.ts` `shell.css` |
 | `src/shell` | `shell.test.ts` `showcaseForm.test.ts` `showcaseFrames.test.ts` `showcaseFrames.ts` `startForm.ts` `startPlan.test.ts` `startPlan.ts` `startTexts.test.ts` |

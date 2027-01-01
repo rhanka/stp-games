@@ -105,12 +105,14 @@ describe('degringolade', () => {
 
   it('offers four circuits and keeps the Paris looks available after any race', () => {
     const values = Object.fromEntries(module.meta.options!.map(({ id, choices }) => [id, choices.map(({ value }) => value).join(' ')]));
-    expect(values).toEqual({ circuit: 'paris plage jungle col', aspect: 'paris cartoon paris1900', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
+    expect(values).toEqual({ mode: 'classic sprint', circuit: 'paris plage jungle col', aspect: 'paris cartoon paris1900', vitesse: 'nuit normal fou', tours: '1 3', pilote: 'nox vesper bison moka suie remi croc', bolide: 'lame frelon bulldog comete', conduite: 'pouce boutons expert', aide: 'oui non', boutons: 'droite gauche' });
     for (const key of ['circuits', 'looks', 'levels', 'laps', 'pilots', 'karts', 'sides', 'drives', 'helps'] as const) expect(Object.keys(en[key])).toEqual(Object.keys(fr[key]));
     for (const circuit of Object.keys(fr.circuits)) {
       const options = { circuit };
       const settings = otherSettings(module.meta, options, planStart(module.meta, options), module.selection!.options);
-      expect(settings.map(({ id }) => id)).toContain('aspect');
+      const ids = settings.map(({ id }) => id);
+      expect(ids).toContain('aspect');
+      expect(ids).not.toContain('mode');
     }
     for (const aspect of ['cartoon', 'paris1900']) {
       const saved = resolveOptions(module.meta, { circuit: aspect });

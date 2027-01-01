@@ -97,6 +97,31 @@ test('flipper table chooser keeps its controls in reach on three screens', async
     }
   }
 
+  // Where the dots do not all fit, their row slides between the arrows and keeps the current one in its middle: when the screen narrows, then when the table changes.
+  const current = page.locator('.flipper-dots [aria-current]');
+  const aside = () => current.evaluate(dot => {
+    const middle = (element: Element) => { const { left, width } = element.getBoundingClientRect(); return left + width / 2; };
+    return Math.abs(middle(dot) - middle(dot.parentElement!));
+  });
+  const fourth = page.locator('.flipper-dots button').nth(3);
+  await fourth.click();
+  await expect(fourth).toHaveAttribute('aria-current', 'true');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(aside).toBeLessThan(8);
+  await track.press('Home');
+  await expect(fourth).not.toHaveAttribute('aria-current');
+  for (let i = 0; i < 3; i++) await track.press('ArrowRight');
+  await expect(fourth).toHaveAttribute('aria-current', 'true');
+  await expect.poll(aside).toBeLessThan(8);
+  for (const at of ['Home', 'End']) {
+    await track.press(at);
+    const dot = page.locator('.flipper-dots button').nth(at === 'Home' ? 0 : -1);
+    await expect(dot).toHaveAttribute('aria-current', 'true');
+    await expect(dot).toBeInViewport({ ratio: 0.99 });
+    for (const arrow of ['Précédente', 'Suivante']) await expect(page.getByRole('button', { name: arrow, exact: true })).toBeInViewport({ ratio: 0.99 });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   const next = page.getByRole('button', { name: 'Suivante' });
   await track.press('End');
   await track.press('ArrowLeft');

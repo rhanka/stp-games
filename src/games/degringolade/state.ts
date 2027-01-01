@@ -158,6 +158,8 @@ export interface Race {
   time: number;
   readonly dice: Dice;
   readonly karts: Kart[];
+  /** Sprint alone: a bit per row and up to six socks per seat. */
+  readonly socks?: { rows: number; unique: number; pairedAt: number }[];
   /** One for each seat: they drive the seats that get no command. */
   readonly minds: Mind[];
   bodies: Body[];

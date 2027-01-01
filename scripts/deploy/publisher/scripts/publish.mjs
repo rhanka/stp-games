@@ -422,9 +422,16 @@ export async function publishApp(opts) {
     if (opts.expectedManifestDigest !== undefined && manifestDigest !== normalizeDigest(opts.expectedManifestDigest))
       fail('manifest digest differs from the checked release');
     // GitHub keeps every signature of a file. S3 holds the one published last, for when GitHub does not answer.
+    const formerOwners = new Set(identityList(site.workflowIdentity).map((identity) => new URL(identity).pathname.split('/')[1])
+      .filter((owner) => owner !== repository.split('/')[0]));
     const bundlesFor = async (subject, saved) => {
       try {
-        const data = await fetchJson(readGitHub, `${api}/repos/${repository}/attestations/sha256:${subject}`);
+        let data = await fetchJson(readGitHub, `${api}/repos/${repository}/attestations/sha256:${subject}`);
+        // GitHub keeps a signature with the account that owned the repository then: ask the former owners of the trusted identities.
+        for (const owner of formerOwners) {
+          if (data) break;
+          data = await fetchJson(readGitHub, `${api}/users/${owner}/attestations/sha256:${subject}`);
+        }
         return [...saved, ...(data ? data.attestations ?? [data] : []).map((e) => bundleOf(e))];
       } catch (e) { if (saved.length) return saved; throw e; }
     };

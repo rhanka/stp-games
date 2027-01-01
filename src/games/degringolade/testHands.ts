@@ -9,6 +9,7 @@ import { createWheel } from './controls';
 import { clamp, sign } from './maths';
 import { isReady, nextOf } from './powers';
 import { createRace, step } from './rules';
+import { SPRINT, SPRINT_GRID, SPRINT_SEAT } from './sprint';
 import { type Command, type Level, LEVELS, TURN } from './state';
 import { LANES } from './things';
 import { type CircuitId, read, wrap } from './track';
@@ -30,6 +31,13 @@ const SEAT = 5;
 /** CSS pixels of a logical unit on a phone of 360, and where the thumb comes down. */
 const [PX, X, Y] = [360 / 336, 90, 380];
 
+export function sprintRace(seed: number) {
+  const { circuit, vitesse: level, tours } = SPRINT;
+  const track = { ...trackOf(circuit), boxes: [] };
+  const race = createRace({ circuit, level, laps: Number(tours), seed, karts: SPRINT_GRID }, track, true);
+  return { race, track };
+}
+
 export interface Told {
   /** From 1 to 7, seconds, and seconds after the first of the others: below 0 for who won. */
   readonly place: number; readonly time: number; readonly gap: number;
@@ -39,11 +47,12 @@ export interface Told {
 }
 
 /** A race of three laps on a phone held upright, driven with one thumb and the button of the slide. */
-export function raceOfHand(who: Hand, circuit: CircuitId, level: Level, seed: number, helped = level !== 'fou'): Told {
+export function raceOfHand(who: Hand, circuit: CircuitId, level: Level, seed: number, helped = level !== 'fou', duel?: ReturnType<typeof sprintRace>) {
   const hand = HANDS[who];
-  const track = trackOf(circuit);
-  const race = createRace({ circuit, level, seed, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
-  const me = race.karts[SEAT];
+  const track = duel?.track ?? trackOf(circuit);
+  const race = duel?.race ?? createRace({ circuit, level, seed, karts: FIELD.map(([kart, pilot]) => ({ kart, pilot })) });
+  const seat = duel ? SPRINT_SEAT : SEAT;
+  const me = race.karts[seat];
   let dice = seed * 7919;
   const random = () => (dice = (dice * 48271) % 2147483647) / 2147483647;
   const gauss = () => Math.sqrt(-2 * Math.log(random() + 1e-9)) * Math.cos(6.283 * random());
@@ -78,6 +87,10 @@ export function raceOfHand(who: Hand, circuit: CircuitId, level: Level, seed: nu
     const line = Math.abs(next) > 1 / 130 ? sign(next) * half * 0.45 + lane : lane * half;
     let goal = line;
     if (aims) {
+      if (duel) {
+        const nut = track.nuts.find(nut => wrap(track, nut.s - at) < 42 && Math.abs(nut.d - d) < 3);
+        if (nut) goal = nut.d;
+      }
       if (me.gadget === null && me.opening === 0 && track.boxes.some((s) => wrap(track, s - at) < 60)) {
         goal = LANES.map((one) => one * (half - 0.3)).reduce((best, one) => (Math.abs(one - line) < Math.abs(best - line) ? one : best));
       }
@@ -120,25 +133,26 @@ export function raceOfHand(who: Hand, circuit: CircuitId, level: Level, seed: nu
       const ahead = Math.min(1e9, ...gaps.filter(({ gap, beside }) => gap > 0 && beside).map(({ gap }) => gap));
       const good = me.gadget === null || (me.gadget === 'pneu' ? ahead < 45 : me.gadget === 'gant' ? ahead < 11
         : me.gadget === 'matelas' || me.gadget === 'mousse' ? gaps.some(({ gap }) => gap < 0 && gap > -30) : me.gadget !== 'canette' || (me.boost === 0 && me.slide === 0));
-      if (good && (me.gadget !== null || me.pilot === 'nox' || nextOf(race, SEAT, 40) >= 0)) [command.use, gadgetAt] = [true, race.time + 1];
+      if (good && (me.gadget !== null || me.pilot === 'nox' || nextOf(race, seat, 40) >= 0)) [command.use, gadgetAt] = [true, race.time + 1];
     }
     if (helped) assist(command, me, track);
-    commands[SEAT] = command;
-    step(race, commands);
+    commands[seat] = command;
+    step(race, commands, track);
     if (race.time < 0) continue;
     told.steps++;
     const gaps = race.karts.filter((kart) => kart !== me).map((kart) => kart.s - me.s);
     if (gaps.every((gap) => Math.abs(gap) > 60)) told.alone++;
     if (me.rank > 0 && gaps.every((gap) => gap <= 0 || gap > 60)) told.behind++;
-    for (const { kart, type } of race.events) if (kart === SEAT) {
+    for (const { kart, type } of race.events) if (kart === seat) {
       if (type === 'slide') told.slides++;
       if (type === 'stage') told.stages++;
       if (type === 'wall') told.walls++;
     }
   }
   const [place, time] = [me.rank + 1, me.finish ?? 420];
-  commands[SEAT] = null;
-  while (race.karts.every((kart) => kart === me || kart.finish === null) && race.time < 460) step(race, commands);
+  commands[seat] = null;
+  while (race.karts.every((kart) => kart === me || kart.finish === null) && race.time < 460) step(race, commands, track);
   const first = Math.min(...race.karts.filter((kart) => kart !== me).map((kart) => kart.finish ?? 460));
-  return { place, time, gap: time - first, alone: told.alone / told.steps, behind: told.behind / told.steps, slides: told.slides, stages: told.stages, walls: told.walls };
+  return { place, time, gap: time - first, alone: told.alone / told.steps, behind: told.behind / told.steps,
+    slides: told.slides, stages: told.stages, walls: told.walls, pairs: (race.socks?.[seat].unique ?? 0) >> 1, rivalTime: first };
 }

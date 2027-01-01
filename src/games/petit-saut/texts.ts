@@ -44,9 +44,13 @@ export interface Texts {
   smaller: string;
   minute: (seconds: number) => string;
   timeUp: string;
+  /** Level finish: status on crossing it, one row before, and the start hint. */
+  goal: string;
+  finishAhead: string;
+  levelHint: (goal: number) => string;
   seed: string;
   giantHint: string;
-  games: Record<'balade' | 'geant', string>;
+  games: Record<'balade' | 'niveau-1' | 'geant', string>;
   /** The number of toys is the score, which the page writes. */
   minuteOver: (init: { record: boolean; opened: readonly string[]; next: string | null }) => string;
   /** Helps of the moment, shown by the shell: 60 characters at most. */
@@ -99,7 +103,7 @@ export interface Texts {
   wearing: (name: string, open: boolean) => string;
   record: (row: number) => string;
   /** The page writes the score, which is the number of rows: the message does not. */
-  outcome: (init: { splash: boolean; moved: boolean; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
+  outcome: (init: { won?: boolean; splash: boolean; moved: boolean; lanterns: number; record: string | null; opened: readonly string[]; next: string | null }) => string;
 }
 
 /** Name of a reward in the words of a language. */
@@ -146,9 +150,12 @@ export const fr: Texts = {
   smaller: 'Attention, tu vas rapetisser.',
   minute: (seconds) => `Encore ${seconds} seconde${seconds > 1 ? 's' : ''} de géant.`,
   timeUp: 'La minute est finie.',
+  goal: 'Arrivée franchie ! Bravo !',
+  finishAhead: 'Arrivée devant : encore un saut !',
+  levelHint: (goal) => `Rejoins l’arche d’arrivée à la rangée ${goal} !`,
   seed: 'La graine te fait grandir : les jouets s’envolent !',
   giantHint: 'Une minute de géant : fais voler les jouets !',
-  games: { balade: 'Balade', geant: 'Géant' },
+  games: { balade: 'Balade', 'niveau-1': 'Niveau 1', geant: 'Géant' },
   minuteOver: ({ record, opened, next }) => [
     'Quelle minute ! Tout s’est reposé en douceur.',
     record && 'Nouveau record de géant !',
@@ -219,8 +226,8 @@ export const fr: Texts = {
   wearing: (name, open) => (open ? `${name} : c’est mis.` : `${name} : pas encore.`),
   showing: (name, open) => (open ? `${name} : prêt à sauter.` : `${name} : pas encore prêt.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, moved, lanterns, record, opened, next }) => [
-    splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',
+  outcome: ({ won, splash, moved, lanterns, record, opened, next }) => [
+    won ? 'Bravo, tu as franchi l’arrivée !' : splash ? 'Plouf ! Tout va bien.' : 'Petite pause bien méritée.',
     !moved && 'La balade commence à peine.',
     lanterns > 0 && `Lanternes : ${lanterns}.`,
     record && `Nouveau record ${record} !`,
@@ -264,9 +271,12 @@ export const en: Texts = {
   smaller: 'Careful, you are getting small.',
   minute: (seconds) => `Giant for ${seconds} more second${seconds > 1 ? 's' : ''}.`,
   timeUp: 'The minute is over.',
+  goal: 'Finish reached! Well done!',
+  finishAhead: 'Finish ahead: one more hop!',
+  levelHint: (goal) => `Reach the finish arch at row ${goal}!`,
   seed: 'The seed makes you grow: the toys fly away!',
   giantHint: 'One minute as a giant: make the toys fly!',
-  games: { balade: 'Stroll', geant: 'Giant' },
+  games: { balade: 'Stroll', 'niveau-1': 'Level 1', geant: 'Giant' },
   minuteOver: ({ record, opened, next }) => [
     'What a minute! Everything landed softly.',
     record && 'New giant record!',
@@ -333,8 +343,8 @@ export const en: Texts = {
   advance: (done, goal) => `${done} of ${goal}`,
   showing: (name, open) => (open ? `${name}: ready to hop.` : `${name}: not open yet.`),
   record: (row) => `Record ${row}`,
-  outcome: ({ splash, moved, lanterns, record, opened, next }) => [
-    splash ? 'Splash! All is well.' : 'A well earned little rest.',
+  outcome: ({ won, splash, moved, lanterns, record, opened, next }) => [
+    won ? 'Well done, you reached the finish!' : splash ? 'Splash! All is well.' : 'A well earned little rest.',
     !moved && 'The walk has only just begun.',
     lanterns > 0 && `Lanterns: ${lanterns}.`,
     record && `New record ${record}!`,

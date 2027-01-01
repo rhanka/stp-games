@@ -77,6 +77,7 @@ export function think(race: Race, track: Track, seat: number): Command {
   }
   for (const foam of race.foams) if (wrap(track, foam.s - at) < speed && Math.abs(foam.d - goal) < 4) goal = foam.d + (foam.d > 0 ? -4.6 : 4.6);
   for (const other of race.karts) {
+    if (race.socks && other.finish !== null) continue;
     const far = other.s - kart.s;
     if (other !== kart && far > 1 && far < 9 && Math.abs(other.d - goal) < 2 && other.vs < kart.vs + 1) goal = other.d + (other.d > goal ? -2.4 : 2.4);
   }

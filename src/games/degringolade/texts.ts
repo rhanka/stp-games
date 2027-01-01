@@ -56,11 +56,19 @@ export interface Texts {
   slide: string;
   seconds(time: number): string;
   outcome(rank: string, time: string, passed: number): string;
+  sprint: {
+    mode: string; modes: Record<'classic' | 'sprint', string>; duel: string; hint: string; rematch: string; back: string; pairs: string; unfinished: string;
+  };
 }
 
 const clock = (time: number, comma: string) => `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0').replace('.', comma)}`;
 
 export const fr: Texts = {
+  sprint: {
+    mode: 'Mode', modes: { classic: 'Classique', sprint: 'Paire express' }, duel: 'Paris · 1 tour · contre Bison',
+    hint: 'Vise deux rangées. La machine te propulse !', rematch: 'Revanche', back: 'Retour',
+    pairs: 'Paires :', unfinished: 'Bison gagne · Tour non terminé',
+  },
   title: 'Gomme brûlée',
   credit: 'Source : IGN, BD TOPO®, 15 septembre 2026, Licence Ouverte 2.0. Données modifiées, parcours adapté.',
   summary: 'Quatre circuits de kart : Paris, la plage, la jungle et le col au couchant. Glisse, lance tes gadgets et esquive les coups des autres.',
@@ -158,6 +166,11 @@ export const fr: Texts = {
 };
 
 export const en: Texts = {
+  sprint: {
+    mode: 'Mode', modes: { classic: 'Classic', sprint: 'Spin Sprint' }, duel: 'Paris · 1 lap · vs Bison',
+    hint: 'Hit two rows for a burst!', rematch: 'Rematch', back: 'Back',
+    pairs: 'Pairs:', unfinished: 'Bison wins · Lap unfinished',
+  },
   title: 'Burnt Rubber',
   credit: 'Source: IGN, BD TOPO®, 15 September 2026, Open Licence 2.0. Data changed, route adapted.',
   summary: 'Four kart tracks: Paris, the beach, the jungle and the mountain pass at sunset. Drift, use gadgets and dodge your rivals’ tricks.',
