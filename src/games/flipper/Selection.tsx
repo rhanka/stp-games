@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { CarouselDots } from '../../carousel/CarouselDots';
 import { createCarousel, type CarouselController } from '../../carousel/core';
 import '../../carousel/carousel.css';
 import type { GameSelection } from '../../core/contract';
@@ -19,6 +20,7 @@ import { texts } from './texts';
 import './selection.css';
 
 const game = 'flipper';
+const tableIds = READY.map(({ value }) => value);
 const read = (index: number) => openedPart(game, READY[index].value) as TablePart | undefined;
 const load = async (index: number) => {
   await openings.askPart(game, READY[index].value);
@@ -41,7 +43,6 @@ function FlatPicture({ id }: { id: string }) {
 export function Selection({ options, onClose, onStart }: ComponentProps<GameSelection['Panel']>) {
   const initial = useRef(tableIndex(options.table));
   const track = useRef<HTMLDivElement>(null);
-  const dots = useRef<HTMLDivElement>(null);
   const control = useRef<CarouselController>(null);
   const position = useRef(initial.current);
   const wake = useRef<() => void>(() => {});
@@ -95,18 +96,6 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   useLayoutEffect(() => {
     track.current?.focus({ preventScroll: true });
   }, []);
-  // On a narrow screen the row of dots slides: the dot of the table shown stays in its middle.
-  useLayoutEffect(() => {
-    const row = dots.current!;
-    const centre = () => {
-      const dot = row.children[index] as HTMLElement;
-      row.scrollLeft += dot.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - dot.offsetWidth) / 2;
-    };
-    centre();
-    const resize = new ResizeObserver(centre);
-    resize.observe(row);
-    return () => resize.disconnect();
-  }, [index]);
   useLayoutEffect(() => () => { alive.current = false; }, []);
 
   async function confirm() {
@@ -174,10 +163,8 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
       <div class="carousel__controls">
         <button type="button" aria-label={words.previous} aria-disabled={index === 0}
           onClick={() => { if (index > 0) { cancel(); control.current?.previous(); } }}>←</button>
-        <div class="flipper-dots" ref={dots}>
-          {READY.map(({ value }, i) => <button key={value} type="button" aria-label={label(i)} aria-current={i === index ? 'true' : undefined}
-            onClick={() => { if (i !== index) cancel(); control.current?.go(i); }}><span class="carousel__dot" aria-hidden="true" /></button>)}
-        </div>
+        <CarouselDots items={tableIds} active={index} label={label}
+          onChoose={i => { if (i !== index) cancel(); control.current?.go(i); }} />
         <button type="button" aria-label={words.next} aria-disabled={index === READY.length - 1}
           onClick={() => { if (index < READY.length - 1) { cancel(); control.current?.next(); } }}>→</button>
       </div>

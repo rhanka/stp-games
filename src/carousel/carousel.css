@@ -47,7 +47,8 @@
   margin-block-start: var(--st-foundation-spacing-3);
 }
 
-.carousel__controls button {
+.carousel__controls > button {
+  flex: none;
   min-inline-size: 44px;
   min-block-size: 44px;
   font: inherit;
@@ -73,7 +74,22 @@
 
 .carousel__dots {
   display: flex;
-  gap: var(--st-foundation-spacing-2);
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.carousel__dots button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
 }
 
 .carousel__dot {
@@ -84,7 +100,7 @@
   border-radius: 50%;
 }
 
-.carousel__dot[aria-current] {
+.carousel__dots button[aria-current] .carousel__dot {
   background: var(--st-semantic-text-primary);
 }
 
@@ -97,7 +113,7 @@
   white-space: nowrap;
 }
 
-.carousel__controls:dir(rtl) button span {
+.carousel__controls:dir(rtl) > button span {
   display: inline-block;
   scale: -1 1;
 }

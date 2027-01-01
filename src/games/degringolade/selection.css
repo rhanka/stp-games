@@ -43,7 +43,7 @@
 
 .kart-back,
 .kart-change,
-.kart-selection .carousel__controls button {
+.kart-selection .carousel__controls > button {
   min-inline-size: 44px;
   min-block-size: 44px;
   color: var(--kart-paper);
@@ -54,7 +54,7 @@
 }
 
 .kart-back,
-.kart-selection .carousel__controls button { font-size: 1.35rem; }
+.kart-selection .carousel__controls > button { font-size: 1.35rem; }
 
 .kart-selection-stage {
   min-inline-size: 0;
@@ -83,8 +83,7 @@
 
 .kart-selection .carousel__track:focus-visible { outline: 2px solid var(--kart-accent); }
 .kart-selection .carousel__controls { margin-block-start: 0; gap: .65rem; }
-.kart-selection .carousel__dots { gap: .6rem; }
-.kart-selection .carousel__dot[aria-current] { background: var(--kart-accent); border-color: var(--kart-accent); }
+.kart-selection .carousel__dots button[aria-current] .carousel__dot { background: var(--kart-accent); border-color: var(--kart-accent); }
 
 .kart-turntable, .kart-map-stage {
   display: block;
@@ -252,7 +251,6 @@
     padding-block: .15rem;
   }
   .kart-selection[data-step="race"] .carousel__controls { gap: .35rem; }
-  .kart-selection[data-step="race"] .carousel__dots { gap: .2rem; }
   .kart-selection[data-step="race"] .kart-selection-foot { grid-column: 3; }
   .kart-selection[data-step="race"] .kart-confirm { font-size: clamp(1rem, 3.4vw, 1.25rem); padding-inline: .35rem; }
   .end:has(.kart-end-actions) .end-head {

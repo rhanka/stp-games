@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { CarouselDots } from './CarouselDots';
 import { createCarousel } from './core';
 import type { CarouselController, CarouselOptions } from './core';
 import './carousel.css';
@@ -112,9 +113,7 @@ export function Carousel(props: CarouselProps) {
           <span aria-hidden="true">←</span>
         </button>
         {props.dots || items.length <= 5 ? (
-          <span class="carousel__dots" aria-hidden="true">
-            {items.map((item, index) => <span class="carousel__dot" key={item.id} aria-current={index === active ? 'true' : undefined} />)}
-          </span>
+          <CarouselDots items={items.map(item => item.id)} active={active} label={name} onChoose={index => controller.current?.go(index)} />
         ) : (
           <span aria-hidden="true">{active + 1} / {items.length}</span>
         )}
