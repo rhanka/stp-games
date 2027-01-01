@@ -26,7 +26,7 @@ class MeasuredRenderer extends SceneRenderer {
   get batches() { return this.scene.batches.length; }
 }
 
-it('keeps buffers, vertex arrays and batches level over four more return trips past all ten tables', () => {
+it('keeps buffers, vertex arrays and batches level over four more return trips past every table', () => {
   const { gl, calls } = fakeContext();
   const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
   const draw = tablePreviews(index => tables[index]);

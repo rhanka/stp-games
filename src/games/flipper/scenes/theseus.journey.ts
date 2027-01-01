@@ -36,13 +36,27 @@ export const TIERS = [
 ] as const;
 export const BACK = -4.3;
 /** Short walls across both corridors, by turns from the front and from the back. */
-export const STUBS = [0, 1].flatMap((tier) => [0, 1, 2, 3, 4].map((i) => ({ tier, x: TIERS[tier].x1 - 1.15 - i * (tier ? 1.06 : 1.4), front: i % 2 === tier })));
+export const STUBS = [0, 1].flatMap((tier) => [0, 1, 2, 3, 4].map((i) => {
+  const front = i % 2 === tier;
+  return { tier, x: TIERS[tier].x1 - 1.15 - i * (tier ? 1.06 : 1.4), z: TIERS[tier].z - (front ? 0.13 : 0.72), front };
+}));
+export const STUB = [0.22, 0.48, 0.26] as const;
+/** The two flights of steps, from the foot `x0` to the edge `x1` of the terrace above. */
+export const FLIGHTS = [{ x0: -5.7, x1: -5.3, y0: 0.45, y1: 1.05, z: -2.25 }, { x0: 0.5, x1: 0.1, y0: 1.05, y1: 1.65, z: -3.28 }] as const;
+export const STAIRS = 6;
+export const STAIR_WIDE = 0.55;
+/** Bowls of fire on the ends of the terraces. */
+export const TORCHES: readonly Point[] = [[-6, 0.62, -1.15], [1.75, 0.62, -1.15], [-4.25, 1.82, -2.85], [-0.05, 1.82, -2.85]];
 /** The walk of Theseus: along the first terrace to the left, up, along the second one to the right, up, and to the Minotaur. */
-const weave = (tier: number): Point[] => STUBS.filter((stub) => stub.tier === tier).map(({ x, front }) => [x, TIERS[tier].y, TIERS[tier].z + (front ? -0.64 : -0.2)]);
-export const WALK = curve([
-  [2.5, 0.45, -1.3], ...weave(0), [-5.75, 0.45, -1.5], [-5.75, 0.45, -2.25], [-5, 1.05, -2.25],
-  ...weave(1).reverse(), [0.55, 1.05, -2.3], [0.55, 1.05, -3], [-0.2, 1.65, -3], [-0.95, 1.65, -2.95],
-], 0.34);
+const weave = (tier: number): Point[] => STUBS.filter((stub) => stub.tier === tier).map(({ x, front }) => [x, TIERS[tier].y, TIERS[tier].z - (front ? 0.555 : 0.31)]);
+/** Up the steps along their edges, from one step before the first: his feet are never in the stone. */
+const climb = ({ x0, x1, y0, y1, z }: typeof FLIGHTS[number]) => [0, 1, 2, 3].map((i): Point => [x0 + (x1 - x0) * (i / 3 - 1 / STAIRS), y0 + ((y1 - y0) * i) / 3, z]);
+const [UP1, UP2] = FLIGHTS.map(climb);
+export const WALK = [
+  ...curve([[2.35, 0.45, -1.5], ...weave(0), [-5.7, 0.45, -1.6], [-5.9, 0.45, -1.95], [-5.88, 0.45, -2.2], UP1[0]], 0.34), ...UP1.slice(1, 3),
+  ...curve([UP1[3], ...weave(1).reverse(), [0.72, 1.05, -2.45], [0.78, 1.05, -3], [0.74, 1.05, -3.23], UP2[0]], 0.34), ...UP2.slice(1, 3),
+  ...curve([UP2[3], [-0.4, 1.65, -3.25], [-0.95, 1.65, -3]], 0.34),
+];
 /** Share of the walk at the end of each mark. */
 const SHARES = [0.45, 0.43, 0.12] as const;
 const REACH = 0.9;

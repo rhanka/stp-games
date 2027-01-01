@@ -494,6 +494,32 @@ describe('the gains, multiplier bar and blue arrows', () => {
     return true;
   };
 
+  it('draws the gains flat, not at all before the first frame in 3D, then where the eye sees them', () => {
+    const round = createRound(compile(TABLES['treasure-island']), 2);
+    const show = createShow(round);
+    round.events.push({ type: 'gain', id: 'barrel1', points: 100, chain: 1 });
+    show.see();
+    const at = (from?: Parameters<typeof show.draw>[1]) => {
+      const r = createRecordingRenderer(meta.view);
+      show.draw(r, from);
+      return r.calls.filter((c) => c.method === 'text').map((c) => c.args.slice(0, 3));
+    };
+    const view3d = solidView(round);
+    const flat = at();
+    expect(flat.length).toBeGreaterThan(0);
+    expect(flat[0][0]).toBe('+100');
+    expect(view3d.eye()).toBeNull();
+    expect(at(view3d.eye())).toEqual([]);
+    view3d.render(new RecordingRenderer3D(meta.view), null);
+    const eye = view3d.eye();
+    expect(eye).toBeTruthy();
+    const solid = at(eye);
+    expect(solid).toHaveLength(flat.length);
+    expect(solid).not.toEqual(flat);
+    // Asked again without an eye, it is flat again.
+    expect(at()).toEqual(flat);
+  });
+
   it('keeps gains inside [0, 360] × [0, 592] and z <= 13.5 in both views across all tables', () => {
     const carriers = new Set(['crossing', 'salon', 'steamer', 'train']);
     const seenCarriers = new Set<string>();

@@ -6,7 +6,7 @@ import { READY } from './ready';
 const reference = import.meta.glob('../../../../docs/design/pinball/tables/*.mjs', { import: 'default', eager: true });
 const byName = Object.fromEntries(Object.entries(reference).map(([path, table]) => [path.split('/').at(-1)!.replace('.mjs', ''), table]));
 
-it('has the twelve tables of the reference, and no other', () => {
+it('has the thirteen tables of the reference, and no other', () => {
   expect(Object.keys(byName)).toHaveLength(13);
   expect([...TABLE_NAMES].sort()).toEqual(Object.keys(byName).sort());
 });

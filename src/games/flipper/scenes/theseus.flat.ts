@@ -10,7 +10,7 @@ import { curve } from '../physics';
 import table from '../tables/theseus';
 import type { Place, Point } from '../tables/types';
 import {
-  asleep, atSea, COLUMNS, createTail, CUES, DOLPHIN, HEART, INWARD, laid, leap, OARS, OUTWARD, rest, sailOpen, SKIES, SPOOL, spun, STUBS,
+  asleep, atSea, COLUMNS, createTail, CUES, DOLPHIN, HEART, INWARD, laid, leap, OARS, OUTWARD, rest, sailOpen, SKIES, SPOOL, spun, STUB, STUBS,
   THREAD_IN, THREAD_OUT, TIERS, WALK, walked, wanted, wound,
 } from './theseus.journey';
 import {
@@ -27,9 +27,9 @@ const TERRACES = TIERS.map(({ x0, x1 }, i) => {
   const top = [-1.22, -2.17, -3.12][i];
   return { wall: box(x0, top, x1, 1.2), way: box(x0, top, x1, top + 0.5), edge: box(x0 - 0.06, top + 0.5, x1 + 0.06, top + 0.6) };
 });
-const WALLS = STUBS.map(({ tier, x, front }) => {
-  const z = up(TIERS[tier].y, TIERS[tier].z + (front ? -0.2 : -0.64));
-  return box(x - 0.08, z - 0.17, x + 0.08, z + 0.12);
+const WALLS = STUBS.map(({ tier, x, z: deep }) => {
+  const z = up(TIERS[tier].y, deep);
+  return box(x - STUB[0] / 2, z - STUB[2] / 2, x + STUB[0] / 2, z + STUB[2] / 2);
 });
 const QUAY = box(1.5, -0.95, 3.35, 1.2);
 const QUAY_TOP = box(1.5, -0.95, 3.35, -0.55);

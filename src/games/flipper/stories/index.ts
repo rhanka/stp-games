@@ -1,4 +1,4 @@
-/** The ten stories in both languages, for the tests: a part of the game imports one file, and says the language of the page. The name is that of the table. */
+/** The thirteen stories in both languages, for the tests: a part of the game imports one file, and says the language of the page. The name is that of the table. */
 import type { TableName } from '../tables';
 import type { Lang, Story } from '../texts';
 import * as alice from './alice';

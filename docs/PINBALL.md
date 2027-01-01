@@ -1,6 +1,7 @@
 # Storybook pinball
 
-Thirteen tables, thirteen stories free of rights, one machine. Written on 22 December 2026. The look, the materials and the limits of motion come from
+Thirteen tables designed as data, thirteen stories free of rights, one machine. Ten of them can be played; `tales`, `earth-to-moon` and `alice` have no scenery
+yet and are not offered. Written on 22 December 2026. The look, the materials and the limits of motion come from
 [3D_DIRECTION.md](3D_DIRECTION.md); the lots for the developers are in [PINBALL_BUILD.md](PINBALL_BUILD.md).
 
 | Treasure Island, at sunset | Twenty Thousand Leagues, under water |
@@ -19,7 +20,7 @@ The game ports it to TypeScript and does not invent it again.
 | `texts.mjs` | every text of the game in French and in English, with a check of the lengths |
 | `coasts.mjs`, `figures.mjs` | the drawings made by hand that the game keeps as letters: the coasts of Eighty Days, the figures of the Odyssey and of the Nine Worlds |
 | `lights.mjs` | the hour of each table: light, sky, lamps, colour of the trail |
-| `check.mjs`, `robot.mjs` | the validator and its three players |
+| `check.mjs`, `robot.mjs`, `sides.mjs` | the validator, its three players, and the counter of the balls lost by a side |
 | `pictures/*.mjs` | the two pictures: shapes, colours and lights of the two complete tables, and the shapes that all tables share (`kit.mjs`) |
 
 (r) means read on the pictures, (m) measured by the validator, (computed) computed from the numbers. Nothing ran on a phone: speed on a phone is *unverified*.
@@ -28,10 +29,12 @@ The game ports it to TypeScript and does not invent it again.
 
 1. **A story in four steps.** Each step lights its goals and an amber arrow on the floor leads to them. When a step is done, something big moves: a ship sails, a
    page turns, a gun fires. The fourth step tells the story, usually after one to four minutes, and opens the final.
-2. **The same physics for everybody.** Ball, walls, slopes and kicks are the same in the ten tables and at every level. A level only plays the same film slower,
+2. **The same physics for everybody.** Ball, walls, slopes and kicks are the same in every table and at every level. A level only plays the same film slower,
    makes the flippers longer, bends a good shot towards its goal, and gives back a ball lost too early.
 3. **A ball is lost only between the flippers**, where the player could do something. There is no outer lane: down the sides, a ledge always leads the ball to a
-   flipper.
+   flipper. What is promised: no ball leaves without having passed the opening, the gap between the tips of the two flippers where they are at that moment; not
+   behind a slingshot, not over the pin of a flipper. What is normal: once a ball has passed the opening, the tip of a rising flipper may throw it into a corner
+   under the apron, and it is lost there. `sides.mjs` counts the balls that break the promise, for the robots and for the tests: 0 in 96 rounds of each player.
 4. **One finger is enough, two are welcome.** A six-year-old tells a story at the calm level in every round tried (m); an adult who plays well finds the quick level
    hard.
 5. **The ball is the brightest thing** and is never hidden, except inside a toy that carries it, and then the toy is what the player looks at.
@@ -48,7 +51,7 @@ table is allowed and never blocks the flippers.
 
 | Option | Choices | Note |
 | --- | --- | --- |
-| `table` | the ten stories, default `ile-au-tresor`; three are there today | a row of cards over the levels, that slides under the finger: a picture, a name, the best result at each level. Two whole ones on a phone and the edge of the next; the chosen one comes to the middle |
+| `table` | the ten stories that have their scenery, default `ile-au-tresor` | a row of cards over the levels, that slides under the finger: a picture, a name, the best result at each level. Two whole ones on a phone and the edge of the next; the chosen one comes to the middle |
 | `niveau` | `facile` Easy, `moyen` Medium (default), `difficile` Hard: the levels calm, classic and quick of this page | see 4.4 |
 | `doigts` | `cotes` one flipper on each side (default), `ensemble` both together | for the smallest: any touch raises both |
 | `vue` | `3d` (default), `2d` | chosen at the start. A game with `fingers: 2` cannot also have a view that two fingers turn, and nobody turns a table in the middle of a shot |
@@ -400,7 +403,7 @@ the limits, and no ball stops. `through.test.ts` shoots at both ends of every ar
 **What it does not prove.** That a table is fun, that a real child plays like the robot, that a phone is fast enough. The numbers compare tables with each other: a
 table that a robot tells half as often as the others needs an easier step before anybody plays it.
 
-## 7. The view in 3D, shared by the ten tables
+## 7. The view in 3D, shared by every table
 
 ### 7.1 One frame, ten scenes
 
@@ -1033,7 +1036,7 @@ at the end of this section. Shapes: `src/games/flipper/scenes/norse-myths.ts`. T
 
 **The toy: the hammer.** A short-handled hammer turns on the left wall at (-3.6, 8.75). It answers to the left flipper: same finger, same instant. The rainbow bridge
 ends just above it, at 2.5 units/s: the ball arrives slowly, in front of the hammer, always at the same place. One strike and it crosses the table to the runes or to
-the serpent. It is the only shot of the ten tables that can be prepared in peace: a present for beginners and a precise tool for the others. A strike lights the head
+the serpent. It is the only shot of all the tables that can be prepared in peace: a present for beginners and a precise tool for the others. A strike lights the head
 for 120 ms.
 
 | Step | Français | English |
@@ -1292,7 +1295,7 @@ A bright harbour of Crete: behind the arch the maze rises in three terraces of w
 | 1 `thread` | **Le fil d’Ariane.** Vise la pelote et le couloir gauche. *Ariane confie le fil à Thésée.* | **Ariadne’s thread.** Hit the ball of thread and the left lane. *Ariadne gives Theseus the thread.* |
 | 2 `maze` | **Vers le Minotaure.** Monte par le premier trait. / Passe le deuxième trait en montant. / Vise le dernier trait vers la gauche. *Le Minotaure s’endort. Suis le fil !* | **Into the maze.** Shoot up through the first mark. / Cross the second mark on the way up. / Aim for the last mark to the left. *The Minotaur falls asleep. Follow the thread!* |
 | 3 `exit` | **La sortie.** Monte par le premier nœud. / Franchis le deuxième nœud en montant. / Monte vers la droite au dernier nœud. *Le fil mène au port.* | **The way out.** Shoot up through the first knot. / Cross the second knot on the way up. / Aim up to the right for the last knot. *The thread leads to the harbour.* |
-| 4 `sail` | **Le navire.** Abaisse les trois rames et gravis la rampe droite. *Thésée quitte la Crète avec Ariane.* | **The ship.** Lower the three oars and climb the right ramp. *Theseus leaves Crete with Ariadne.* |
+| 4 `sail` | **Le navire.** Abaisse les trois rames à gauche, gravis la rampe à droite. *Thésée quitte la Crète avec Ariane.* | **The ship.** Lower the oars on the left and climb the ramp on the right. *Theseus leaves Crete with Ariadne.* |
 
 **Traps.** After Ovid, *Metamorphoses* VIII, in Latin: no modern translation, film, game or brand. In Ovid the Minotaur is killed; here he falls asleep, without a fight or a weapon, because children play from seven years on. The story stops at the departure: nothing is said of Naxos. Marks count uphill only and in order, so one fast shot can pass several of them, and a ball that rolls back gives nothing.
 

@@ -1,4 +1,4 @@
-/** The ten tables, for the tests: the game carries those of `ready.ts` only. A name is the one of the file, of its story in `texts.ts` and of its reference; `id` is the value of the option. */
+/** The thirteen tables, for the tests: the game carries those of `ready.ts` only. A name is the one of the file, of its story in `texts.ts` and of its reference; `id` is the value of the option. */
 import alice from './alice';
 import arabianNights from './arabian-nights';
 import earthToMoon from './earth-to-moon';

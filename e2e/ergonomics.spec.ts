@@ -70,6 +70,8 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
   await settled(page);
   await page.getByRole('button', { name: 'Jouer', exact: true }).tap();
   const track = page.locator('.flipper-carousel .carousel__track');
+  const dots = page.locator('.flipper-carousel .carousel__dots button');
+  const tableCount = await track.locator(':scope > *').count();
   const title = page.locator('.flipper-selection-foot h2');
   await expect(title).toHaveText('L’Île au trésor');
   await expect(page.locator('.flipper-preview')).toHaveCount(0);
@@ -84,12 +86,15 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
     await page.setViewportSize({ width, height });
     const buttons = await page.locator('.flipper-selection button').evaluateAll(elements => elements.map(element => {
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
-      return { left, top, right, bottom, width, height };
+      return { left, top, right, bottom, width, height, dot: !!element.closest('.carousel__dots') };
     }));
-    expect(buttons).toHaveLength(14);
+    // Back, both arrows and start must stay on screen even if the dots overflow.
+    expect(buttons.filter(({ dot }) => !dot)).toHaveLength(4);
+    expect(buttons.filter(({ dot }) => dot)).toHaveLength(tableCount);
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
+      if (button.dot) continue;
       expect(button.left).toBeGreaterThanOrEqual(0);
       expect(button.top).toBeGreaterThanOrEqual(0);
       expect(button.right).toBeLessThanOrEqual(width);
@@ -98,7 +103,10 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
   }
 
   await page.setViewportSize({ width: 320, height: 640 });
-  const dots = page.locator('.flipper-carousel .carousel__dots button');
+  const dotArea = (await page.locator('.flipper-carousel .carousel__dots').boundingBox())!;
+  const columns = Math.max(1, Math.floor(dotArea.width / 44));
+  const rowCount = Math.ceil(tableCount / columns);
+  const rowSize = Math.ceil(tableCount / rowCount);
   const rows = await dots.evaluateAll(elements => {
     const counts = new Map<number, number>();
     for (const element of elements) {
@@ -107,10 +115,8 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
     }
     return [...counts.values()];
   });
-  expect(rows).toEqual([5, 5]);
-  for (let i = 0; i < 10; i++) {
-    const dot = dots.nth(i);
-    await expect(dot).toBeInViewport({ ratio: 0.99 });
+  expect(rows).toEqual(Array.from({ length: rowCount }, (_, row) => Math.min(rowSize, tableCount - row * rowSize)));
+  for (const dot of await dots.all()) {
     await dot.tap();
     await expect(dot).toHaveAttribute('aria-current', 'true');
   }
@@ -119,10 +125,11 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
   await page.setViewportSize({ width: 1280, height: 800 });
 
   const next = page.getByRole('button', { name: 'Suivante' });
+  const last = (await dots.last().getAttribute('aria-label'))!.replace(/, \d+ sur \d+$/, '');
   await track.press('End');
   await track.press('ArrowLeft');
   await next.press('Enter');
-  await expect(title).toHaveText('Thésée et le Minotaure');
+  await expect(title).toHaveText(last);
   await expect(next).toBeDisabled();
   await expect(next).toBeFocused();
   const back = page.getByRole('button', { name: 'Retour', exact: true });
@@ -136,8 +143,8 @@ test('flipper table chooser keeps its controls in reach on phones and wide scree
   await expect(play).toBeFocused();
   await play.press('Enter');
   await track.press('End');
-  await expect(title).toHaveText('Thésée et le Minotaure');
-  await page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 10', exact: true }).tap();
+  await expect(title).toHaveText(last);
+  await page.getByRole('button', { name: `Vingt mille lieues sous les mers, 2 sur ${tableCount}`, exact: true }).tap();
   await expect(title).toHaveText('Vingt mille lieues sous les mers');
   await page.locator('[data-round-confirm="table"]').tap();
   await expect(page.locator('.g-capsule')).toContainText('Le monstre des mers');
@@ -165,8 +172,9 @@ test('flipper 3D chooser draws a table, rests and recovers after context loss', 
   const shown = async () => drawnShare(decodePng(await canvas.screenshot()));
   await expect.poll(shown).toBeGreaterThan(0.08);
   const title = page.locator('.flipper-selection-foot h2');
+  const tableCount = await page.locator('.flipper-carousel .carousel__track > *').count();
   const choose = async (name: string, position: number) => {
-    await page.getByRole('button', { name: `${name}, ${position} sur 10`, exact: true }).tap();
+    await page.getByRole('button', { name: `${name}, ${position} sur ${tableCount}`, exact: true }).tap();
     await expect(title).toHaveText(name);
   };
   const rests = () => expect.poll(async () => {

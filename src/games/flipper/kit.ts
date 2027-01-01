@@ -1,5 +1,5 @@
 /**
- * Shapes that the scenes of the ten tables share: walls, ropes, ramps, wires, flippers. A port of docs/design/pinball/pictures/kit.mjs, in units
+ * Shapes that the scenes of the tables share: walls, ropes, ramps, wires, flippers. A port of docs/design/pinball/pictures/kit.mjs, in units
  * of the table. They take colours and materials, never a table. Everything here is drawn inside a `still`: once.
  */
 import { createRandom } from '../../core/random';
