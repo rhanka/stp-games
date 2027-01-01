@@ -148,10 +148,10 @@ export const decorate = (shut: string): Decorate => (o, way, from, to, fine, few
     }
     // The village under the leap, then the finish between the last horns.
     each(Math.max(from, MARKS.last + 10), Math.min(to, 1944), few ? 26 : 13, (s, i) => {
-      if (s < MARKS.last + 60) for (const d of [-7, 1.5, 9]) { const [x, y, z] = spot(way, s, d * (1 + .2 * chance(i, 3, 3)), -24.5); chalet(o, [x, y, z], chance(i, Math.round(d), 8) * 1.2 - .6, 1.25 + .4 * chance(i, 5, 4), i * 3 + Math.round(d)); }
+      if (s < MARKS.last + 60) for (const d of few ? [-7, 9] : [-7, 1.5, 9]) { const [x, y, z] = spot(way, s, d * (1 + .2 * chance(i, 3, 3)), -24.5); chalet(o, [x, y, z], chance(i, Math.round(d), 8) * 1.2 - .6, 1.25 + .4 * chance(i, 5, 4), i * 3 + Math.round(d)); }
       else for (const e of [-1, 1]) chalet(o, spot(way, s, e * 99, -.2, 9 + 7 * chance(i, e, 5)), e * .6 + PI / 2, 1.2, i * 5 + e);
     });
-    each(Math.max(from, 1890), Math.min(to, 1985), few ? 6.6 : 2.2, (s, i) => { for (const e of [-1, 1]) fan(o, spot(way, s, e * 99, 0, .8 + 1.5 * chance(i, e, 15)), e * PI / 2 + PI, i * 5 + e); });
+    each(Math.max(from, 1890), Math.min(to, 1985), few ? 11 : 2.2, (s, i) => { for (const e of [-1, 1]) fan(o, spot(way, s, e * 99, 0, .8 + 1.5 * chance(i, e, 15)), e * PI / 2 + PI, i * 5 + e); });
     if (at(1960)) { horns(o, spot(way, 1960, 0), 13.5, 2.1, 0xff8a2a, 0xfff0b0, fine, .5); banner(o, way, 1960, 14, 8, 0xffffff, 0x2b2440); }
   }
 };

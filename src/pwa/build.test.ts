@@ -16,7 +16,7 @@ import { type Bundle, checkBudgets, coreSize, DEBUGGER, findCards, findCities, f
 import { CONTACT_EMAIL, privacyPages } from './privacy';
 
 const modules = Object.values(import.meta.glob<GameModule>('../games/*/index.ts', { import: 'default', eager: true }));
-const games: GameWeight[] = modules.map(({ meta: { id, parts, skins, showcase } }) => ({ id, parts, skins, showcase }));
+const games: GameWeight[] = modules.map(({ meta: { id, weight, parts, skins, showcase } }) => ({ id, weight, parts, skins, showcase }));
 
 type Output = Rolldown.RolldownOutput['output'][number];
 async function bundle(output: Rolldown.OutputOptions = {}, outDir?: string): Promise<Record<string, Output>> {
@@ -145,7 +145,13 @@ it('gives each game a file of its own, within the limits, and none to the page',
   expect(mountains).toHaveLength(2);
   expect(mountains.filter((path) => core.has(path) || packs.get('poudre-d-escampette')!.includes(path))).toEqual([]);
   expect(findParts(plan(files), games).get('poudre-d-escampette/combe')).toEqual(expect.arrayContaining(mountains));
-  const painted = Object.keys(files).filter((path) => path.endsWith('.webp') && !mountain.test(path));
+  // So is the painted horizon of Par les cornes: a texture of its scene, in the files of that large game and of no other.
+  const horizon = /\/horizon-[\w-]{8}\.webp$/;
+  const horizons = Object.keys(files).filter((path) => horizon.test(path));
+  expect(horizons).toHaveLength(1);
+  expect(horizons.filter((path) => core.has(path))).toEqual([]);
+  expect(owners.get(horizons[0])).toEqual(['par-les-cornes']);
+  const painted = Object.keys(files).filter((path) => path.endsWith('.webp') && !mountain.test(path) && !horizon.test(path));
   expect(painted.length).toBeGreaterThan(20);
   expect(painted.filter((path) => core.has(path) || owners.has(path))).toEqual([]);
   expect(findLater(plan(files), packs)).toEqual(expect.arrayContaining(painted));

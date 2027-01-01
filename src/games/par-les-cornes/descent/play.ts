@@ -46,7 +46,7 @@ export function createPlay(race: Race, seat: number) {
   function dressOne(rigs: Rigs | undefined) {
     if (!waiting || !rigs) return;
     const i = race.riders.length - waiting--, recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = dress(far, recipe, crafts[i], false);
-    const beside = thin(plain, 3600);
+    const beside = thin(plain, 2700);
     figures[i].rigs = i === seat ? [dress(close, recipe, crafts[i], true), beside] : [beside, thin(plain)];
     figures[i].own = signed(plain.poses, recipe.hold);
   }
