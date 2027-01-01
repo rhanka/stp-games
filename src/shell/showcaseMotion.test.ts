@@ -35,12 +35,12 @@ it.each([60, 30])('keeps the outgoing pose across selection, drag and reversal a
   expect(previous).toEqual({ index: 2, pose: { angle: 0, place: 0, size: 1 }, moving: false });
 });
 
-it('finishes a single-model handoff in 240 ms and switches instantly on request', () => {
+it('finishes a single-model handoff in 195 ms and switches instantly on request', () => {
   const advance = showcaseMotion(0, 4);
   const rest = { angle: 0, place: 0, size: 1 };
   expect(advance(1, 0, false)).toMatchObject({ index: 0, pose: rest });
-  expect(advance(1, 110, false)).toMatchObject({ index: 1, pose: { place: 1 } });
-  expect(advance(1, 240, false)).toEqual({ index: 1, pose: rest, moving: false });
+  expect(advance(1, 115, false)).toMatchObject({ index: 1, pose: { place: 1 } });
+  expect(advance(1, 195, false)).toEqual({ index: 1, pose: rest, moving: false });
   advance(2, 260, false);
   expect(advance(3, 300, true)).toEqual({ index: 3, pose: rest, moving: false });
 });

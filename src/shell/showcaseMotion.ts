@@ -3,8 +3,9 @@ import { glide, type Pose } from '../carousel/pose';
 const rest: Pose = { angle: 0, place: 0, size: 1 };
 const still: Pose = { angle: 0, place: 0, size: 0 };
 const edge = (side: number): Pose => ({ angle: -0.18 * side, place: side, size: 0.84 });
-const LEAVE = 110;
-const ENTER = 130;
+// Leave time for frame scheduling at 30 fps within the 260 ms handoff.
+const LEAVE = 115;
+const ENTER = 80;
 
 function glidePose(from: Pose, speed: Pose, to: Pose, elapsed: number, duration: number) {
   return {
