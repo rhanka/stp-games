@@ -5,13 +5,13 @@ import { GLRenderer } from '../../gl/renderer';
 import { readTheme } from '../../gl/theme';
 import { bake } from '../../gl3d/bake';
 import { createPerspectiveCamera, type CameraRig } from '../../gl3d/camera';
-import { NEUTRAL } from '../../gl3d/moods';
+import { develop, NEUTRAL, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { imageOf } from '../../shell/image';
 import { showcaseFrames } from '../../shell/showcaseFrames';
 import { createMachine, porthole } from './cabinet';
-import { hex, Pen } from './kit';
+import { blend, hex, lerp, Pen } from './kit';
 import { ENDED, smooth } from './motion';
 import type { TablePart } from './part';
 import { compile } from './physics';
@@ -24,7 +24,19 @@ const floorY = -3.74;
 const steel = hex('475161');
 const noDraw = () => {};
 const DURATION = 1550;
-const dim = (values: Vec3, amount: number): Vec3 => [values[0] * amount, values[1] * amount, values[2] * amount];
+type Room = readonly [wall: Vec3, key: Vec3];
+const neutralRoom: Room = [[floor[0], floor[1], floor[2]], NEUTRAL.key.color];
+const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const delta = (a: Vec3, b: Vec3) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+const mixRoom = ([wall, key]: Room, [nextWall, nextKey]: Room, t: number): Room =>
+  [mix(wall, nextWall, t), mix(key, nextKey, t)];
+
+function palette(mood: Mood): Room {
+  const [r, g, b] = mood.backdrop?.middle ?? mood.sky;
+  const wall = develop(mood, [r * 0.22, g * 0.22, b * 0.22]);
+  const key = mood.key.color;
+  return [[wall[0], wall[1], wall[2]], mix(NEUTRAL.key.color, key, 0.45)];
+}
 
 function cabinetBase(r: Renderer3D, body: ReturnType<typeof hex>, trim: ReturnType<typeof hex>) {
   r.material('matte');
@@ -47,15 +59,7 @@ function tableModel(part: TablePart) {
     up: id => Number(sim.on[world.byId[id].index]),
     age: () => ENDED, reached: () => ENDED, turns: () => 0, riding: () => undefined, left: goal => leftOf(round, goal),
   };
-  const mood = scene.moodAt?.(view) ?? scene.mood;
-  const hue = mood.backdrop?.middle ?? mood.sky;
-  const look: SceneLook = {
-    whole: true,
-    mood: { ...mood, haze: undefined },
-    background: [...dim(hue, 0.24), 1],
-    backdrop: { top: dim(hue, 0.09), middle: dim(hue, 0.33), bottom: [0.055, 0.067, 0.09], horizon: 0.47 },
-    shadow: [0.025, 0.025, 0.04, 0.46],
-  };
+  const room = palette(scene.moodAt?.(view) ?? scene.mood);
   const machine = createMachine(world, sim.flippers, scene);
   const icon = porthole(scene, view);
   const lit = part.table.story.flatMap(({ goals }) => goals.map(({ id, by }) => by ?? id));
@@ -70,7 +74,7 @@ function tableModel(part: TablePart) {
   let scoped: Renderer3D | undefined;
   const methods = new Map<PropertyKey, unknown>();
   return {
-    look,
+    room,
     litAt: -Infinity,
     draw(r: Renderer3D, age: number) {
       scoped ??= new Proxy(r, {
@@ -105,8 +109,6 @@ function tableModel(part: TablePart) {
   };
 }
 
-const placeholder: SceneLook = { whole: true, mood: NEUTRAL, background: floor, shadow: [0.025, 0.025, 0.04, 0.46] };
-
 interface PreviewFrame {
   at: number;
   settled: number;
@@ -120,8 +122,11 @@ interface PreviewFrame {
 export function tablePreviews(read: (index: number) => TablePart | undefined) {
   const models = new Map<number, ReturnType<typeof tableModel>>();
   let active: ReturnType<typeof tableModel> | undefined;
-  let source: SceneLook | undefined;
-  let look = placeholder;
+  let room: Room | undefined;
+  let look: SceneLook | undefined;
+  let floorColor = floor;
+  let roomAt = -Infinity;
+  let fading = false;
   return (r: Renderer3D, { at, settled, now, camera, spacing, direction, yaw }: PreviewFrame) => {
     const slots = tableSlots(at);
     for (const index of models.keys()) if (!slots.includes(index)) models.delete(index);
@@ -143,18 +148,35 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
       active = settledModel;
       if (active && now - active.litAt >= DURATION) active.litAt = now;
     }
-    // The renderer drops the old window's named stills and meshes, with their GPU storage.
-    const next = current?.look ?? placeholder;
-    const set = slots.join();
-    if (next !== source || look.set !== set) {
-      source = next;
-      look = { ...next, set };
+    // A quality change can record the same frame twice.
+    if (now !== roomAt || r.reducedMotion) {
+      roomAt = now;
+      const left = models.get(Math.floor(at))?.room;
+      const right = models.get(Math.ceil(at))?.room;
+      const target = left && right && left !== right ? mixRoom(left, right, at % 1) : left ?? right ?? room ?? neutralRoom;
+      const distance = room ? Math.max(delta(room[0], target[0]) / 0.025, delta(room[1], target[1]) / 0.15) : 0;
+      fading = !r.reducedMotion && distance > 1;
+      const next = fading ? mixRoom(room!, target, 1 / distance) : target;
+      // The window key releases the named stills and their GPU storage.
+      const set = slots.join();
+      if (!look || look.set !== set || !room || delta(room[0], next[0]) || delta(room[1], next[1])) {
+        room = next;
+        const [wall, color] = room;
+        // An explicit screen colour gives both quality paths the same wall tint.
+        const background = [...wall, 1] as const;
+        look = {
+          set, whole: true, background, mood: { ...NEUTRAL, key: { ...NEUTRAL.key, color } },
+          shadow: [0.025, 0.025, 0.04, 0.46],
+        };
+        floorColor = blend(floor, background, 0.28);
+      }
     }
+    more ||= fading;
     r.begin(camera, look);
     r.material('matte');
-    r.box(0, floorY - 0.3, -2, 200, 0.6, 135, floor);
+    r.box(0, floorY - 0.3, -2, 200, 0.6, 135, floorColor);
     r.box(0, -2.75, -20, 170, 0.12, 0.24, steel);
-    for (let x = -48; x <= 48; x += 12) r.box(x, 3, -20, 0.13, 11.6, 0.28, floor);
+    for (let x = -48; x <= 48; x += 12) r.box(x, 3, -20, 0.13, 11.6, 0.28, floorColor);
     for (const index of slots) {
       const offset = (index - at) * direction;
       const edge = Math.min(1, Math.abs(offset));

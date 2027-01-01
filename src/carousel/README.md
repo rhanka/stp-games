@@ -19,14 +19,18 @@ options. It refreshes on resize and item changes. Pass a canvas as
 item and disable its confirmation action in the supplied content. The host
 handles confirmation. Use `details` for a caption below the stage, `listKey` to
 reset to the initial index when switching lists, and `dots` to keep dots for
-a list longer than five items. The optional `labels` override the French defaults.
+a list longer than five items. Each dot selects its item and has a 44 × 44 px
+target. Dot buttons wrap between the arrows when space runs out. The optional `labels` override the French defaults.
 
 ## Choice previews
 
 Drive the rendered position from the fractional track position, including
 during a drag. Derive each model's angle, place, and size from that position
 and its own slot. Settling changes the selection and can start secondary
-effects. Keep the model's pose and any running effect continuous.
+effects. Keep the model's pose and any running effect continuous. Blend the
+room colours and lighting from the same fractional position. Limit each
+frame's colour change if a choice or a late-loaded preview moves the target
+ahead of the picture. Use a consistent room tint across quality levels.
 
 Looping tracks still report bounded DOM positions. The optional second
 `onPosition` argument reports signed wraps since the last callback. A 3D

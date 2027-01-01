@@ -147,3 +147,57 @@ it.each([60, 30])('keeps cabinet pose and lamp levels continuous at %i fps throu
   expect(brightest).toBeGreaterThan(0.8);
   expect(moving).toBe(false);
 });
+
+it.each([60, 30])('blends the room per frame at %i fps through reversal, late loading and a direct choice', fps => {
+  let loaded = false;
+  const draw = tablePreviews(index => index === 0 ? island : index === 1 && loaded ? leagues : undefined);
+  const renderer = new RecordingRenderer3D();
+  vi.spyOn(renderer, 'still').mockImplementation(() => {});
+  const box = vi.spyOn(renderer, 'box');
+  const sample = (at: number, now: number) => {
+    renderer.reset();
+    box.mockClear();
+    draw(renderer, { at, settled: Math.round(at), now, camera, direction: 1, spacing: 13, yaw: -0.22 });
+    const { background, mood } = renderer.look!;
+    const floor = box.mock.calls.find(([, , , width]) => width === 200)![6];
+    return { wall: background!, key: mood!.key.color, floor };
+  };
+  const first = sample(0, -1);
+  let previous = first;
+  let middle = first;
+  for (let frame = 0; frame <= fps; frame++) {
+    const now = frame * 1000 / fps;
+    // Advance past halfway, reverse briefly, then jump directly to the destination.
+    const at = now < 200 ? now / 250 : now < 300 ? 0.8 - (now - 200) / 300 : 1;
+    loaded = now >= 100;
+    const next = sample(at, now);
+    expect(sample(at, now)).toEqual(next);
+    for (const [field, limit] of [['wall', 0.026], ['floor', 0.015], ['key', 0.151]] as const) {
+      for (const channel of [0, 1, 2] as const) {
+        expect(Math.abs(next[field][channel] - previous[field][channel]), field).toBeLessThan(limit);
+      }
+    }
+    if (at > 0.69 && at < 0.8) middle = next;
+    previous = next;
+  }
+  expect(middle.wall).not.toEqual(first.wall);
+  expect(middle.wall).not.toEqual(previous.wall);
+  expect(previous.floor).not.toEqual(first.floor);
+  renderer.reducedMotion = true;
+  expect(sample(0, 1100)).toEqual(first);
+  expect(sample(1, 1101)).toEqual(previous);
+});
+
+it.each([
+  [4, worlds, ['horse', 'hoof'], 'anvil'],
+  [7, hansel, ['roofL', 'roofR', 'duck'], 'nut'],
+] as const)('omits room figures from table %i and keeps its playfield models', (at, part, outside, fixture) => {
+  const renderer = new RecordingRenderer3D({ reducedMotion: true });
+  const still = vi.spyOn(renderer, 'still').mockImplementation(() => {});
+  const draw = tablePreviews(index => index === at ? part : undefined);
+  draw(renderer, { at, settled: at, now: 0, camera, direction: 1, spacing: 13, yaw: -0.22 });
+  const names = still.mock.calls.map(([name]) => name);
+  const prefix = `chooser-${part.table.id}-`;
+  expect(names).toContain(prefix + fixture);
+  for (const prop of outside) expect(names).not.toContain(prefix + prop);
+});
