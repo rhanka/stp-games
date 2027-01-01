@@ -22,7 +22,7 @@ import {
   THORN_R_MID, URN_IDS, URN_PLACES, wakeReveal, wantedCue, WHEEL, wheelSpin,
 } from './sleeping-beauty.journey';
 import {
-  APRON_CREAM, BRIAR, castleFloor, COPPER, CREAM, DOVE_WHITE, FLOOR, FLOOR_DARK, GOLD, HORSE_COAT, HOUND_COAT, IRON,
+  BRIAR, castleFloor, COPPER, CREAM, DOVE_WHITE, FLOOR, FLOOR_DARK, GOLD, HORSE_COAT, HOUND_COAT, IRON,
   IRON_LIGHT, LEAF, MOON, NIGHT, ROOF_SLATE, ROSE, ROSE_LIGHT, SHUTTER, STONE, STONE_LIGHT, WOOD,
 } from './sleeping-beauty.paint';
 import type { Scenery } from './types';
