@@ -36,6 +36,15 @@ describe('the same race for everybody', () => {
     expect(run(7)).not.toBe(run(8));
   });
 
+  it('gives five different places in the order of the times, however close the finish', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const race = createRace(track, [...RIDER_IDS], seed);
+      for (let i = 0; i < 9000 && race.riders.some((r) => r.finish === null); i++) step(race, robots);
+      const home = [...race.riders].sort((a, b) => a.finish! - b.finish!);
+      expect(home.map((r) => r.rank)).toEqual([0, 1, 2, 3, 4]);
+    }
+  });
+
   it('brings all five down in about a minute, close to one another, in many races', () => {
     const times: number[] = [], gaps: number[] = [];
     let [passes, falls] = [0, 0];
@@ -161,6 +170,19 @@ describe('figures and horns', () => {
     for (const me of results) expect(me.falls).toBe(0);
     const held = [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7].map((rate) => leap(() => ({ flip: rate / 1.7 })).me.falls);
     expect(Math.max(...held)).toBe(1);
+  });
+
+  it('brings the board round for a beginner whose thumb slides until the snow', () => {
+    const falls = (options: typeof FIRST) => Array.from({ length: 16 }, (_, i) => 0.25 + i / 20).filter((spin) => {
+      const race = createRace(track, ['sacha'], 1, options);
+      race.time = 1;
+      put(race, { s: 352, vs: 27 });
+      ride(race, 7, (me) => (me.air ? { spin } : { low: me.s < MARKS.leap - 3 }), (me) => me.airTime > 0.8 && !me.air);
+      return race.riders[0].falls > 0;
+    }).length;
+    expect(falls(LEVELS.tranquille)).toBe(0);
+    expect(falls(FIRST)).toBe(0);
+    expect(falls(LEVELS.vif)).toBeGreaterThan(0);
   });
 
   it('signs only with full horns and a board held for a while, and spends them even in a fall', () => {

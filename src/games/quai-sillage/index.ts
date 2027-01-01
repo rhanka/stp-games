@@ -112,7 +112,7 @@ const game: GameModule = {
     players: 1,
     view,
     wide: { height: view.height },
-    categories: ["adresse"],
+    categories: ["sport", "adresse"],
     energy: "lively",
     fingers: 2,
     // Keep the start form’s existing choice and round matching behaviour.

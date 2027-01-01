@@ -6,7 +6,7 @@ import { modules } from './build/modules';
 import { MESSAGE, placeBoard, placeForHands, placeForPanel, placeGame, placeUpright, uprightFor, VIEW_ROW } from './placeBoard';
 
 /** The games that take the upright stage. A new one joins this list with its `meta.upright`. */
-const TAKING: readonly string[] = ['vu-d-en-haut'];
+const TAKING: readonly string[] = ['par-les-cornes', 'vu-d-en-haut'];
 
 /** Phones held upright, with the floor of docs/WIDE_SCREENS.md. */
 const PHONES = [[360, 740], [412, 892]] as const;

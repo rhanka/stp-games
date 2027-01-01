@@ -4,6 +4,7 @@
  * On the snow: hold to get low, slide to turn, let go to push, flick up to blast. In the air: slide to turn or to flip, hold still to hold the board.
  * The same thumb says both, so the change is guarded: when the board leaves the snow the thumb starts again from where it is, and the end of a move
  * that began on the snow is swallowed until the thumb slows down. A figure is always a gesture, or a key, that began in the air.
+ * A gesture that begins and ends between two steps, on a slow screen, is not lost: it is played for a short time, as `quick`.
  */
 import type { Action, InputEvent } from '../../core/contract';
 import { followThumb } from '../../core/input';
@@ -21,6 +22,8 @@ export const THUMB = {
   still: 13, hold: 7,
   /** Steps after the lip during which a move from the snow is swallowed, at least and at most, and the pixels in a step that end it. */
   guard: 6, guardMost: 15, slow: 2.2,
+  /** Steps that a gesture too quick to be seen lasts, on the snow and in the air. */
+  quick: 14, quickAir: 24,
 } as const;
 
 const pull = (v: number, dead: number, full: number) => Math.sign(v) * clamp((Math.abs(v) - dead) / (full - dead), 0, 1);
@@ -29,7 +32,8 @@ export function createHand() {
   const held = new Set<Action>(), fresh = new Set<Action>();
   /** Where the thumb was in the last steps, x then y. */
   let past: [number, number][] = [];
-  let down = false, x = 0, y = 0, ax = 0, ay = 0, pixels = 1, still = 0, flown = 0, air = false, spent = false, blast = false, keys = false, guarded = false;
+  let down = false, x = 0, y = 0, ax = 0, ay = 0, pixels = 1, still = 0, flown = 0, air = false, spent = false, blast = false, keys = false, guarded = false, reads = 0;
+  let quick: { x: number; y: number; left: number } | null = null;
   return {
     /** Who plays with the keys reads other words. */
     get byKeys() { return keys; },
@@ -45,13 +49,16 @@ export function createHand() {
         } else { held.delete(event.action); fresh.delete(event.action); }
       } else if (event.type === 'pointer') {
         const [px, py] = [event.x * pixels, event.y * pixels];
-        if (event.phase === 'down') { keys = false; down = true; x = ax = px; y = ay = py; past = []; still = 0; spent = false; } else if (down) {
+        if (event.phase === 'down') { keys = false; down = true; x = ax = px; y = ay = py; past = []; still = 0; spent = false; reads = 0; quick = null; } else if (down) {
           x = px; y = py;
-          if (event.phase !== 'move') down = false;
+          if (event.phase !== 'move') {
+            down = false;
+            if (event.phase === 'up' && reads < 2) quick = { x: x - ax, y: y - ay, left: air ? THUMB.quickAir : THUMB.quick };
+          }
         }
       }
     },
-    release() { down = false; blast = false; held.clear(); fresh.clear(); },
+    release() { down = false; blast = false; quick = null; held.clear(); fresh.clear(); },
     /** Once a step. */
     read(inAir: boolean, out: Cmd): Cmd {
       out.steer = out.spin = out.flip = 0;
@@ -61,6 +68,7 @@ export function createHand() {
         ax = x; ay = y;
         guarded = air;
         if (air) fresh.clear();
+        quick = null;
       }
       if (air) flown++;
       if (!down) {
@@ -69,9 +77,15 @@ export function createHand() {
         if (air) { out.spin = side; out.flip = on('down') - on('up'); out.grab = !!on('primary'); } else { out.steer = side; out.low = !!(on('primary') || on('down')); }
         out.turbo = blast;
         blast = false;
+        if (quick) {
+          const across = Math.abs(quick.x) > Math.abs(quick.y), side = Math.sign(quick.x) * Number(across && Math.abs(quick.x) > THUMB.airDead), high = Math.sign(quick.y) * Number(!across && Math.abs(quick.y) > THUMB.airDead);
+          if (air) { out.spin = side; out.flip = high; out.grab = !side && !high; } else if (quick.y < -THUMB.flick && !across) { out.turbo = true; quick.left = 1; } else { out.low = true; out.steer = side; }
+          if (--quick.left <= 0) quick = null;
+        }
         return out;
       }
       blast = false;
+      reads++;
       const [lx, ly] = past.at(-1) ?? [x, y];
       past.push([x, y]);
       if (past.length > THUMB.steps) past.shift();

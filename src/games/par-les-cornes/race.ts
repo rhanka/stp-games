@@ -10,6 +10,7 @@
  * - Over a wall of the U the way back is written, not computed: 4/5 of the climb over 8.5 m/s becomes speed along the run, and the board comes down
  *   1.15 m inside the lip. A climb that only just reaches the lip still gets a hop of `RULES.hop` m/s: a first wall never ends in a scrape.
  * - A figure is finished by itself near the snow; up to 66 degrees of error in each way still land. A landing gives back a part of its shock as speed.
+ *   At the first level it is finished even under a thumb that still slides, in the last `catches` seconds.
  * - From 34 m/s on the wind is stronger than in life.
  */
 import { type Award, judge } from './tricks';
@@ -76,12 +77,13 @@ export interface Race {
   readonly shut: string;
 }
 /** `skill` of the rivals from 0 to 1; `near`: metres ahead of the person from which a rival waits; `wait`: how much at most, as a share of the speed. */
-export interface Help { readonly skill: number; readonly near: number; readonly wait: number }
+/** `catches`: in the last seconds of a flight the board finds the snow even under a thumb that still slides. Zero, except at the first level. */
+export interface Help { readonly skill: number; readonly near: number; readonly wait: number; readonly catches?: number }
 export interface RaceOptions extends Partial<Help> { readonly shut?: string }
 
 const toward = (v: number, to: number, rate: number) => v + (to - v) * Math.min(1, rate * DT);
 
-export function createRace(track: Track, ids: readonly RiderId[], seed: number, { skill = .6, near = 70, wait = .1, shut = '' }: RaceOptions = {}): Race {
+export function createRace(track: Track, ids: readonly RiderId[], seed: number, { skill = .6, near = 70, wait = .1, shut = '', catches = 0 }: RaceOptions = {}): Race {
   const first = track.ways[0];
   const riders = ids.map((id, i): Rider => {
     // The person stands in the middle, the others around and a step ahead: one sees at once whom one rides against.
@@ -94,7 +96,7 @@ export function createRace(track: Track, ids: readonly RiderId[], seed: number, 
     };
   });
   const race: Race = {
-    track, time: -3, riders, events: [], start: ids.map(() => 0), help: { skill, near, wait }, shut,
+    track, time: -3, riders, events: [], start: ids.map(() => 0), help: { skill, near, wait, catches }, shut,
     minds: createMinds(ids, seed, skill),
   };
   for (const r of riders) place(first, r);
@@ -132,16 +134,23 @@ export function step(race: Race, commands: readonly (Cmd | null)[]): void {
     race.riders.forEach((_, seat) => { race.start[seat] = .28; });
   }
   const person = commands.findIndex(Boolean);
+  const home: number[] = [];
   race.riders.forEach((r, seat) => {
     const own = commands[seat], cmd = own && r.finish === null ? own : think(race, seat);
     const was = r.s;
     const pace = own && r.finish === null ? 1 : paceOf(race, seat, person);
     glide(race, seat, cmd, pace);
     if (was < race.track.length && r.s >= race.track.length && r.finish === null) {
-      r.finish = race.time;
-      race.events.push({ id: 'finish', seat, n: r.rank });
+      // The moment of the line itself, inside the step: two riders never finish together.
+      r.finish = race.time - DT * (r.s - race.track.length) / (r.s - was);
+      home.push(seat);
     }
   });
+  for (const seat of home) {
+    const r = race.riders[seat];
+    r.rank = race.riders.filter((o, i) => o.finish !== null && (o.finish < r.finish! || (o.finish === r.finish && i < seat))).length;
+    race.events.push({ id: 'finish', seat, n: r.rank });
+  }
   contacts(race);
   rank(race);
 }
@@ -354,7 +363,7 @@ function fly(race: Race, seat: number, cmd: Cmd) {
   r.x += r.vx * DT; r.y += r.vy * DT; r.z += r.vz * DT;
 
   // Figures. A slanted thumb turns both ways at once.
-  const asked = Math.abs(cmd.spin) + Math.abs(cmd.flip) > .15;
+  const asked = Math.abs(cmd.spin) + Math.abs(cmd.flip) > .15 && r.hang > (race.help.catches ?? 0);
   r.spinV = turnTo(r.spin, r.spinV, cmd.spin, RULES.spin * rider.trick, SNAP, r.hang, asked);
   r.flipV = turnTo(r.flip, r.flipV, cmd.flip, RULES.flip * rider.trick, 2 * Math.PI, r.hang, asked);
   r.spin += r.spinV * DT; r.flip += r.flipV * DT;

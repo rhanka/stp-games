@@ -80,6 +80,7 @@ small tune, so that a long rally is not one note repeated.
 | Serpent | Saute-ruisseau | A fruit, a half turn that is refused, the snake that stops |
 | Verger | Saute-ruisseau | A fruit chosen, fruits gathered, one chain or power for each swap, a swap refused, fruits mixed |
 | Poudre d’escampette | La fanfare des lampions | A jump, a trick landed, a fall, a push out of a bend, a gate passed or missed, the ball that comes close, the finish |
+| Par les cornes | Poudreuse | The countdown, a push, a landing, a figure and its chain, a blast, a shoulder, a rider passed, a payback, the turn of the tunnel, the finish; the wind and the edge on the snow all the time |
 | Gomme brûlée | La fanfare des lampions in Paris and Paris 1900, Le boogie du trésor in Cartoon Paris, Sable et lianes on the beach and in the jungle, Poudreuse at the mountain pass | The countdown, a touch of another kart or of the edge, a lantern, a bonus or a dash, a trick or an empty hand, a lap |
 
 What each effect says. A game takes two to five of them, for what the player does or has to notice, never for each step of a long movement: an automatic

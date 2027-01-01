@@ -30,6 +30,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Échecs | 7 and up | Facile, Moyen, Difficile | Many rules, no time limit, neutral look | |
 | Écris, et hop ! | 3-10 | Image et mot, Image seule | Building words from syllables, from 5 or 6 years | Nothing: its subject ends there |
 | Flipper des histoires | 7 and up | Facile, Moyen, Difficile | Two short texts at a time, aim and timing, stories of all ages | |
+| Par les cornes | 11 and up | Tranquille, Vif, Féroce | A fast race with figures to time and a fork to choose; made for teenagers and adults, and the children’s ski is another game | |
 | Gomme brûlée | 7 and up | Rapide, Très rapide, Folle | Slides to time against rivals. The words are short, the tone is not one for small children | |
 | Grand damier | 7 and up | Facile, Moyen, Difficile | Captures to calculate, neutral look | |
 | Jardin des nombres | 7-10 | Addition jusqu’à 20 | Mental sums, short tables | 11-14: larger numbers, a look without flowers |
