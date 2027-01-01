@@ -34,13 +34,12 @@ const NETS = {
   far: { columns: columns(2, 4, [1.2, 5, 14, 34, 80]), step: 5.4, fine: false, levels: 5 },
 } as const satisfies Record<string, Net>;
 
-const F: Frame = newFrame(), C: Cross = newCross(), L: Cross = newCross();
+const F = newFrame(), A = newFrame(), B = newFrame(), C: Cross = newCross(), L: Cross = newCross();
 interface Point { x: number; y: number; z: number; a: number; out: number; up: number }
 
 /** A point of the surface. `s` at a break: just before it with `after` false, just after it with true. */
-function pointAt(way: Way, s: number, { side, at, out }: Column, after: boolean, p: Point): Point {
+function pointAt(way: Way, s: number, frame: Frame, { side, at, out }: Column, after: boolean, p: Point): Point {
   const i = s - way.from, t = side < 0 ? way.left : way.right;
-  frameAt(way, s, F);
   const flat = read(way.flat, i), r = read(t.r, i), angle = read(t.angle, i), vert = read(t.vert, i);
   const a = side * (at <= 1 ? flat * at : at <= 2 ? flat + r * angle * (at - 1) : flat + r * angle + vert * (at - 2));
   crossAt(way, s, a, C);
@@ -49,7 +48,7 @@ function pointAt(way: Way, s: number, { side, at, out }: Column, after: boolean,
   if (out) {
     const near = read(t.out, i), far = read(t.far, i), deck = ease((angle - .95) / .3) * (1 - ease((angle - 2.2) / .6)), shell = ease((angle - 2.2) / .6);
     // Inside a bend the lines meet: they stop before.
-    const reach = F.bend * side > 1e-4 ? Math.min(out, .72 / (F.bend * side)) : out, flatOf = 3.6 * deck, d = Math.max(0, reach - flatOf);
+    const reach = frame.bend * side > 1e-4 ? Math.min(out, .72 / (frame.bend * side)) : out, flatOf = 3.6 * deck, d = Math.max(0, reach - flatOf);
     const rock = Math.min(1, d / 9), rough = (ridged(s / 27, side * reach / 21 + 40, 7) * .62 + ridged(s / 9.5, side * reach / 8 + 9, 3) * .3 + noise(s / 3.1, reach / 3, 5) * .08 - .42);
     high = near * Math.min(d, 11) + far * Math.max(0, d - 11) + rock * rough * (3.2 + .34 * d) * (1 - .55 * deck);
     let px = ux + side * reach;
@@ -63,7 +62,7 @@ function pointAt(way: Way, s: number, { side, at, out }: Column, after: boolean,
   }
   const gap = way.gaps.find((g) => (after ? s >= g.from - .6 && s < g.to - .01 : s > g.from + .01 && s <= g.to + .01));
   if (gap) high -= gap.deep * (.86 + .2 * noise(s / 9, a / 7 + out / 8, 11));
-  p.x = F.x + F.bx * ux + F.nx * uy; p.y = F.y + F.by * ux + F.ny * uy + high; p.z = F.z + F.bz * ux + F.nz * uy;
+  p.x = frame.x + frame.bx * ux + frame.nx * uy; p.y = frame.y + frame.by * ux + frame.ny * uy + high; p.z = frame.z + frame.bz * ux + frame.nz * uy;
   p.a = a + side * out; p.out = out; p.up = C.c;
   return p;
 }
@@ -87,15 +86,14 @@ function* carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine
   const breaks = [...way.kicks.map((c) => c.s), ...way.gaps.map((g) => g.to)].filter((s) => s > from && s < to).sort((a, b) => a - b);
   const [p, q, e1, e2] = [point(), point(), point(), point()];
   const ends = [from, ...breaks, to];
-  const put = (s: number, c: Column, after: boolean) => {
-    pointAt(way, s, c, after, p);
+  const put = (s: number, along: number, c: Column, after: boolean) => {
+    pointAt(way, s, F, c, after, p);
     // The normal: from a step along and a step across, on this side of a break.
-    const back = after ? 0 : -.5, ahead = after ? .5 : 0;
-    pointAt(way, clamp(s + ahead, way.from, way.to), c, after, e1); pointAt(way, clamp(s + back, way.from, way.to), c, after, e2);
-    const [tx, ty, tz] = [e1.x - e2.x, e1.y - e2.y, e1.z - e2.z], d = .12;
+    pointAt(way, along, A, c, after, e1);
+    const sign = after ? 1 : -1, [tx, ty, tz] = [(e1.x - p.x) * sign, (e1.y - p.y) * sign, (e1.z - p.z) * sign], d = .12;
     const inner = c.out === 0, e = inner ? d / Math.max(1, c.at <= 1 ? 8 : 9) : .4;
     const one = inner ? (c.at >= 3 ? { ...c, at: 3 } : { ...c, at: Math.min(3, c.at + e) }) : { ...c, out: c.out + e }, two = inner ? { ...c, at: Math.max(0, c.at - e) } : { ...c, out: Math.max(0, c.out - e) };
-    pointAt(way, s, one, after, e1); pointAt(way, s, two, after, e2);
+    pointAt(way, s, F, one, after, e1); pointAt(way, s, F, two, after, e2);
     const [bx, by, bz] = [(e1.x - e2.x) * c.side, (e1.y - e2.y) * c.side, (e1.z - e2.z) * c.side];
     return [by * tz - bz * ty, bz * tx - bx * tz, bx * ty - by * tx] as const;
   };
@@ -104,9 +102,11 @@ function* carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine
     for (let row = 0; row <= rows; row++) {
       yield;
       const s = a + (b - a) * row / rows, after = row < rows || part + 2 === ends.length && !breaks.includes(b);
+      const along = clamp(s + (after ? .5 : -.5), way.from, way.to);
+      frameAt(way, s, F); frameAt(way, along, A);
       const iced = read(way.ice, s - way.from), gap = way.gaps.find((g) => s > g.from - .01 && s < g.to - .01), run = way.gusts.find((g) => s > g.s - 1 && s < g.s + g.long + 1);
       net.forEach((c) => {
-        const n = put(s, c, after), { x, y, z, a: across, out } = p, d = Math.hypot(...n) || 1, up = n[1] / d, t = c.side < 0 ? way.left : way.right;
+        const n = put(s, along, c, after), { x, y, z, a: across, out } = p, d = Math.hypot(...n) || 1, up = n[1] / d, t = c.side < 0 ? way.left : way.right;
         const angle = read(t.angle, s - way.from), lip = Math.abs(across) - out, rough = noise(s / 5.3, across / 4.1, 21);
         // Cliffs where it is steep, with their beds; the walls of a U and of a tube stay snow and ice.
         const steep = out > 2.2 ? clamp((.74 - up - .22 * rough) * 5, 0, 1) : 0, bed = .5 + .5 * Math.sin(y * 1.35 + 3 * rough);
@@ -148,9 +148,11 @@ function* carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine
     if (part + 2 === ends.length) break;
     // The face of the break: from what is before it to what is after it.
     const face = o.vertices, falls = way.gaps.some((g) => Math.abs(g.from - b) < 1);
+    const after = falls ? b + .6 : b;
+    frameAt(way, b, B); frameAt(way, after, F);
     for (let i = 0; i < width; i++) {
       const c = net[i];
-      pointAt(way, b, c, false, p); pointAt(way, falls ? b + .6 : b, c, true, q);
+      pointAt(way, b, B, c, false, p); pointAt(way, after, F, c, true, q);
       for (let j = 0; j <= levels; j++) {
         const t = (j / levels) ** (falls ? 1.8 : 1 / 1.8), y = p.y + (q.y - p.y) * t, depth = Math.abs((falls ? p.y : q.y) - y), jag = depth > .6 ? (ridged(i * .55, y / 7, 31) - .5) * Math.min(3.4, depth * .3) * (falls ? 1 : -1) : 0;
         const x = p.x + (q.x - p.x) * t + F.tx * jag, z = p.z + (q.z - p.z) * t + F.tz * jag, nx = (ridged(i * .55 + .4, y / 7, 31) - ridged(i * .55 - .4, y / 7, 31)) * 1.1, lean = falls ? 1 : -1;
@@ -171,7 +173,7 @@ function* carve(o: Carver, { way, from, to, few, net: { columns: net, step, fine
 
 interface Job { readonly key: string; readonly way: Way; readonly from: number; readonly to: number; readonly net: Net; /** For a slow device: one thing in three beside the run. */ readonly few: boolean }
 /** Milliseconds of a frame for the strip that is being made: ahead of its time, or when it is missing in the picture. */
-const SHARE = { ahead: 3, missing: 9 } as const;
+const SHARE = 3;
 /**
  * The strips around a rider: of 32 metres close to them, of 64 metres farther on, so that the whole mountain is about ten calls. They are made ahead,
  * before they are needed, one at a time and a few milliseconds in each frame: no frame waits for the snow.
@@ -217,8 +219,12 @@ export function createRidge(track: Track, decorate: Decorate) {
     } while (performance.now() - began < share);
   };
   return {
-    /** The snow under the rider and just ahead. The rest comes while the race is counted down. */
-    prime(s: number, way = 0, low = false) { for (const job of wanted(s, way, low).show.slice(0, 2)) if (!slots.has(job.key)) make(job, Infinity); },
+    /** Start with a coarse patch under the rider. Detail and the rest of the snow come during the countdown. */
+    prime(s: number, way = 0, low = false) {
+      for (const job of wanted(s, way, low).show.slice(0, 2)) {
+        if (!slots.has(job.key)) make({ ...job, net: NETS.far, few: true }, Infinity);
+      }
+    },
     /** `whole`: in the race no strip of the picture may be missing. One that its turn has not reached is finished at once, whatever its time. Returns how many are missing. */
     draw(r: Renderer3D, s: number, way: number, low: boolean, whole = false) {
       const { show, soon } = wanted(s, way, low), all = [...show, ...soon], keys = new Set(all.map(({ key }) => key));
@@ -226,7 +232,7 @@ export function createRidge(track: Track, decorate: Decorate) {
       if (whole) for (const job of show) if (!slots.has(job.key)) make(job, Infinity);
       // The nearest first: what is missing in the picture is not drawn before its turn.
       const late = all.find(({ key }) => !slots.has(key)) ?? show.find(({ key, net, few }) => slots.get(key)!.net !== net || slots.get(key)!.few !== few);
-      if (late) make(late, show.includes(late) && !slots.has(late.key) ? SHARE.missing : SHARE.ahead);
+      if (late) make(late, SHARE);
       let missing = 0;
       for (const { key } of show) { const slot = slots.get(key); if (slot) { const { name, model } = slot; r.still(name, () => model, () => {}, model); } else missing++; }
       return missing;

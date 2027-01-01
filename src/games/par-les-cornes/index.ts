@@ -115,6 +115,8 @@ function create(ctx: GameContext): GameInstance {
       if (waits) { clock += DT; hand.read(me.air, own); return; }
       clock += DT; note.age += DT;
       hand.read(me.air, own);
+      // Finish warming the first picture before the countdown lets the riders go.
+      if (scene && !lesson && race.time < 0 && race.time > -2 * DT && cloud >= 1) return;
       step(race, commands);
       scene?.step(calm);
       sounds(race, 0);
