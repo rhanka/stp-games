@@ -84,12 +84,15 @@ test('flipper table chooser keeps its controls in reach on three screens', async
     await page.setViewportSize({ width, height });
     const buttons = await page.locator('.flipper-selection button').evaluateAll(elements => elements.map(element => {
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
-      return { left, top, right, bottom, width, height };
+      return { left, top, right, bottom, width, height, dot: !!element.closest('.flipper-dots') };
     }));
-    expect(buttons).toHaveLength(12);
+    // Back, the two arrows and the start: always on the screen. The dots are one per table and their row slides: see below.
+    expect(buttons.filter(({ dot }) => !dot)).toHaveLength(4);
+    expect(buttons.length - 4).toBe(await page.locator('.flipper-carousel .carousel__track > *').count());
     for (const button of buttons) {
       expect(button.width).toBeGreaterThanOrEqual(44);
       expect(button.height).toBeGreaterThanOrEqual(44);
+      if (button.dot) continue;
       expect(button.left).toBeGreaterThanOrEqual(0);
       expect(button.top).toBeGreaterThanOrEqual(0);
       expect(button.right).toBeLessThanOrEqual(width);
