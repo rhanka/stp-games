@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PARIS_POINTS } from '../../cities/places/parisPoints';
 import { PARIS } from '../../cities/places/paris';
+import { CROSSINGS } from '../../cities/themes/bricksToday';
 import { trackOf } from './circuits';
 import './testCircuit';
 import { pathOfPlace } from './world';
@@ -92,6 +93,17 @@ describe('Paris the other way', () => {
 });
 
 describe('Paris', () => {
+  it('paints no crossing of its city near the finish line or anything that a player aims at', () => {
+    const track = trackOf('paris');
+    const taken = [0, ...track.pads.map(({ s }) => s), ...track.boxes, ...track.nuts.map(({ s }) => s),
+      ...track.circuit.ramps.flatMap(({ at, long }) => [at * track.length, at * track.length + long])];
+    // The city counts from the first knot, the race from its line.
+    for (const crossing of CROSSINGS) for (const s of taken) {
+      const gap = wrap(track, crossing - track.circuit.line - s);
+      expect(Math.min(gap, track.length - gap), `${crossing} m, ${s} m`).toBeGreaterThan(15);
+    }
+  });
+
   const track = trackOf('paris');
 
   // Times and traces are kept on the devices: this road does not change any more.

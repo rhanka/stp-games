@@ -3,7 +3,7 @@ import { testTheme } from '../core/testing';
 import { createPerspectiveCamera } from '../gl3d/camera';
 import type { Level } from '../gl3d/quality';
 import { Scene } from '../gl3d/scene';
-import { type City, createCity, drawCity, SHARE } from './city';
+import { AIR, type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
 import { markRoad } from './mark';
 import { type Path, pathOf } from './path';
@@ -126,6 +126,21 @@ describe('a city', () => {
     vi.unstubAllGlobals();
     for (const { triangles, drawCalls } of drive(city, level, 48)) {
       expect(triangles).toBeLessThanOrEqual(SHARE[level]);
+      expect(drawCalls).toBeLessThanOrEqual(25);
+    }
+  }, 60_000);
+
+  it('holds its share in the simplest drawing of Paris today, with what goes with the eye', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const city = createCity(PARIS, TODAY, path);
+    vi.unstubAllGlobals();
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'plain' });
+    scene.begin(camera);
+    TODAY.air!(scene, { x: 0, z: 0 }, 300, () => [0, 0, 0]);
+    expect(sceneStats(scene).triangles).toBeGreaterThan(500);
+    expect(sceneStats(scene).triangles).toBeLessThanOrEqual(AIR);
+    for (const { triangles, drawCalls } of drive(city, 'plain', 24)) {
+      expect(triangles).toBeLessThanOrEqual(SHARE.plain);
       expect(drawCalls).toBeLessThanOrEqual(25);
     }
   }, 60_000);
