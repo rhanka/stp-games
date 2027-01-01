@@ -11,7 +11,9 @@ import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import { createView3D } from '../view3d';
-import { asleep, atSea, createTail, CUES, INWARD, laid, type Maze, OARS, OUTWARD, rest, sailOpen, TIERS, WALK, walked, wanted } from './theseus.journey';
+import {
+  asleep, atSea, BACK, createTail, CUES, FLIGHTS, INWARD, laid, type Maze, OARS, OUTWARD, rest, sailOpen, STAIR_WIDE, STAIRS, STUB, STUBS, TIERS, TORCHES, WALK, walked, wanted,
+} from './theseus.journey';
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
   const round = createRound(compile(table, level), 3, true);
@@ -195,11 +197,42 @@ describe('the marks of the maze', () => {
     expect(tail.see(view)).toBe(0);
   });
 
-  it('walks on the terraces, never in a wall nor off the edge', () => {
-    for (const [x, y, z] of WALK) if (TIERS.some((tier) => Math.abs(tier.y - y) < 0.01)) {
-      const tier = TIERS.findLast((one) => Math.abs(one.y - y) < 0.01)!;
-      expect(z, `${x}`).toBeLessThan(tier.z);
-      expect(x).toBeGreaterThan(tier.x0 - 0.1);
+  it('walks on the ground and on the steps, with both feet clear of every wall, edge and torch', () => {
+    const FOOT = 0.156; // half of the legs of the doll, at its size
+    type Solid = readonly [x0: number, x1: number, z0: number, z1: number, top: number];
+    const [, second, third] = TIERS;
+    const quay: Solid = [1.9, 3.4, -2.6, -0.9, 0.45];
+    const treads = FLIGHTS.flatMap(({ x0, x1, y0, y1, z }) => Array.from({ length: STAIRS }, (_, i): Solid => {
+      const ends = [i, i + 1].map((k) => x0 + ((x1 - x0) * k) / STAIRS).sort((a, b) => a - b);
+      return [ends[0], ends[1], z - STAIR_WIDE / 2, z + STAIR_WIDE / 2, y0 + ((y1 - y0) * (i + 1)) / STAIRS];
+    }));
+    const ground: Solid[] = [quay, ...TIERS.map(({ x0, x1, y, z }): Solid => [x0, x1, BACK, z, y]), ...treads];
+    const gap = FLIGHTS[0].z;
+    const walls: Solid[] = [
+      ...STUBS.map(({ tier, x, z }): Solid => [x - STUB[0] / 2, x + STUB[0] / 2, z - STUB[2] / 2, z + STUB[2] / 2, TIERS[tier].y + STUB[1]]),
+      ...TIERS.map(({ x0, x1, y, z }): Solid => [x0, x1, z - 0.15, z + 0.01, y + 0.16]),
+      [TIERS[0].x0 - 0.03, TIERS[0].x0 + 0.13, BACK, TIERS[0].z, 0.61],
+      [second.x0 - 0.03, second.x0 + 0.13, BACK, gap - STAIR_WIDE / 2, 1.21], [second.x0 - 0.03, second.x0 + 0.13, gap + STAIR_WIDE / 2, second.z, 1.21],
+      // The terraces above, with their columns.
+      [second.x0, second.x1, BACK, second.z + 0.1, second.y], [third.x0, third.x1, BACK, third.z + 0.1, third.y],
+      ...TORCHES.map(([x, y, z]): Solid => [x - 0.2, x + 0.2, z - 0.2, z + 0.2, y + 0.3]),
+    ];
+    const within = ([x0, x1, z0, z1]: Solid, x: number, z: number) => x > x0 - 1e-6 && x < x1 + 1e-6 && z > z0 && z < z1;
+    for (let i = 0; i + 1 < WALK.length; i++) {
+      const [a, b] = [WALK[i], WALK[i + 1]];
+      const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      expect(long).toBeGreaterThan(0.01);
+      for (let k = 0; k < 8; k++) {
+        const [x, y, z] = a.map((value, axis) => value + ((b[axis] - value) * k) / 8);
+        const where = [x, y, z].map((value) => value.toFixed(2)).join(' ');
+        for (const side of [-1, 1]) {
+          const [fx, fz] = [x - (side * FOOT * (b[2] - a[2])) / long, z + (side * FOOT * (b[0] - a[0])) / long];
+          const floor = Math.max(...ground.filter((one) => within(one, fx, fz) && one[4] < y + 0.3).map((one) => one[4]));
+          expect(y - floor, `over the ground at ${where}`).toBeGreaterThan(-0.005);
+          expect(y - floor, `over the ground at ${where}`).toBeLessThan(0.105);
+          for (const wall of walls) if (wall[4] > y + 0.02) expect(within(wall, fx, fz), `in ${wall} at ${where}`).toBe(false);
+        }
+      }
     }
     const jumps = WALK.slice(1).map((place, i) => Math.hypot(...place.map((value, axis) => value - WALK[i][axis])));
     expect(Math.max(...jumps)).toBeLessThan(0.75);

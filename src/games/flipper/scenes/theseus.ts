@@ -16,8 +16,8 @@ import { hour, left, squash, tilt } from '../motion';
 import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
 import {
-  asleep, atSea, BACK, COLUMNS, createTail, CUES, DOLPHIN, HEART, INWARD, laid, leap, OARS, OUTWARD, rest, sailOpen, SKIES, SPOOL, spun, STUBS,
-  THREAD_IN, THREAD_OUT, TIERS, WALK, walked, wanted, wound,
+  asleep, atSea, BACK, COLUMNS, createTail, CUES, DOLPHIN, FLIGHTS, HEART, INWARD, laid, leap, OARS, OUTWARD, rest, sailOpen, SKIES, SPOOL, spun, STAIR_WIDE, STAIRS, STUB, STUBS,
+  THREAD_IN, THREAD_OUT, TIERS, TORCHES, WALK, walked, wanted, wound,
 } from './theseus.journey';
 import {
   CLAY, CREAM, CYPRESS, DEEP, FOAM, GOLD, HIDE, HIDE_LIGHT, HORN, INK, mazeFloor, MUZZLE, OLIVE, PALE, RED, RED_DARK, SAND, SEA, SHADE, SKIN, STONE, STONE_LIGHT, WOOD,
@@ -60,9 +60,12 @@ function horns(w: Pen, size: number) {
     w.mesh(plate([[0.1, 0.18], [0.65, 0.18], [0.56, 0.95], [0.42, 0.42]], 0.26, 0.02));
   });
 }
-function flight(w: Pen, x0: number, x1: number, y0: number, y1: number, z: number) {
+function flight(w: Pen, { x0, x1, y0, y1, z }: typeof FLIGHTS[number]) {
   w.use('stone', STONE_LIGHT, 3);
-  for (let i = 0; i < 4; i++) w.box(lerp(x0, x1, (i + 0.5) / 4), (y0 + lerp(y0, y1, (i + 1) / 4)) / 2, z, Math.abs(x1 - x0) / 4, lerp(0, y1 - y0, (i + 1) / 4), 0.55, 0);
+  for (let i = 0; i < STAIRS; i++) {
+    const high = ((y1 - y0) * (i + 1)) / STAIRS;
+    w.box(lerp(x0, x1, (i + 0.5) / STAIRS), y0 + high / 2, z, Math.abs(x1 - x0) / STAIRS, high, STAIR_WIDE, 0);
+  }
 }
 function maze(w: Pen) {
   TIERS.forEach(({ z, y, x0, x1 }, i) => {
@@ -75,7 +78,9 @@ function maze(w: Pen) {
     w.box(middle, y - 0.02, (z + BACK) / 2, wide - 0.1, 0.05, z - BACK - 0.1, 0);
     w.use('stone', STONE_LIGHT, i + 5);
     w.box(middle, y + 0.03, z - 0.07, wide + 0.12, 0.26, 0.16, 0.02);
-    w.box(x0 + 0.05, y + 0.03, (z + BACK) / 2, 0.16, 0.26, z - BACK, 0.02);
+    // The left edge is open where the first flight arrives.
+    const { z: gap } = FLIGHTS[0];
+    for (const [near, far] of i === 1 ? [[z, gap + STAIR_WIDE / 2], [gap - STAIR_WIDE / 2, BACK]] : [[z, BACK]]) w.box(x0 + 0.05, y + 0.03, (near + far) / 2, 0.16, 0.26, near - far, 0.02);
     w.use('satin', i === 1 ? CLAY : SEA, 1);
     w.box(middle, y - 0.2, z + 0.012, wide, 0.12, 0.03, 0);
     // Dark doors between red columns.
@@ -84,16 +89,14 @@ function maze(w: Pen) {
       const x = x0 + (wide * (k + 0.5)) / 4;
       w.use('matte', INK, 0);
       w.box(x, low + 0.2, z + 0.01, 0.42, 0.42, 0.03, 0);
-      if (w.cut < 2) for (const s of BOTH) pillar(w, x + s * 0.34, low, z + 0.06, 0.48, 0.07);
+      if (w.cut < 2) for (const s of BOTH) pillar(w, x + s * 0.34, low, z, 0.48, 0.07);
     }
   });
-  for (const { tier, x, front } of STUBS) {
-    const { y, z } = TIERS[tier];
+  for (const { tier, x, z } of STUBS) {
     w.use('stone', STONE_LIGHT, x + 9);
-    w.box(x, y + 0.24, z - (front ? 0.2 : 0.64), 0.22, 0.48, 0.42, 0.02);
+    w.box(x, TIERS[tier].y + STUB[1] / 2, z, ...STUB, 0.02);
   }
-  flight(w, -5.55, -5.25, 0.45, 1.05, -2.25);
-  flight(w, 0.3, 0.05, 1.05, 1.65, -3);
+  for (const one of FLIGHTS) flight(w, one);
   // The hall of the Minotaur: a dark wall behind him, four columns and a lintel.
   const [hall, y] = [-2.15, TIERS[2].y];
   w.use('stone', CLAY, 2);
@@ -116,8 +119,7 @@ function maze(w: Pen) {
   w.use('wood', WOOD, 1);
   for (const z of [-1.1, -2.4]) w.cylinder(3.3, 0.55, z, 0.08, 0.3);
 }
-/** Bowls of fire on the ends of the terraces: the light of the evening. */
-const TORCHES: readonly Vec3[] = [[-6, 0.62, -1.15], [1.75, 0.62, -1.15], [-4.25, 1.82, -2.85], [-0.05, 1.82, -2.85]];
+/** The light of the evening. */
 function torches(w: Pen) {
   for (const [x, y, z] of TORCHES) {
     w.use('brass', CLAY, 1);
@@ -444,7 +446,7 @@ export function theseusTable(world: World): Scenery {
       w.use('wood', WOOD, 2);
       w.cylinder(SPOOL[0], 0.15, SPOOL[1], 0.06, 0.3);
       plankRamp(w, gangway, 1.1, hex('b67f48'), CREAM, 2, 1.72);
-      wireRail(w, byId.ship.def.path!.slice(4), GOLD, [0.546, 0.765, 0.922], { x: -5, height: 0.85 }, undefined, 15);
+      wireRail(w, byId.ship.def.path!.slice(4), GOLD, [0.546, 0.765, 0.86], { x: -5, height: 0.85 }, undefined, 15);
     },
     around(w) {
       for (const [x, z, tall] of [[-11.5, 0.6, 4], [-13, -1.5, 4.6], [-15.5, 2.6, 4.4]] as const) cypress(w, x, z, tall);
