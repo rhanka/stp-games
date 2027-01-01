@@ -469,6 +469,36 @@ function above(t: Triangle, y: number): Triangle[] {
   return kept.slice(2).map((_, i) => [...kept[0], ...kept[i + 1], ...kept[i + 2]]);
 }
 
+/**
+ * Every place of the floor where a ball can roll, 0.1 apart, above the slings and the flippers: from the lane of the launcher and from the end of it, in steps of
+ * 0.05. It goes through a gate in one direction only. A mouth and a hole take it: their own checks look at it there.
+ */
+function floorOf({ solids, holes, parts }: World, on: readonly boolean[]) {
+  const there = solids.filter(({ floor, part }) => floor === 0 && (!part || on[part.index]));
+  const [gates, walls] = [there.filter(({ k }) => k === GATE), there.filter(({ k }) => k !== GATE)];
+  const open = holes.filter(({ floor, part }) => floor === 0 && on[part.index]);
+  const mouths = parts.flatMap(({ rail, def: { mouth } }) => (rail && mouth ? [mouth] : []));
+  /** Which side of a line between two places, and whether the way from one place to another goes through it. */
+  const side = (ax: number, az: number, bx: number, bz: number, x: number, z: number) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+  const through = (ax: number, az: number, bx: number, bz: number, x: number, z: number, x1: number, z1: number) => side(ax, az, bx, bz, x, z) * side(ax, az, bx, bz, x1, z1) <= 0
+    && Math.abs((x1 - (ax + bx) / 2) * (bx - ax) + (z1 - (az + bz) / 2) * (bz - az)) < 0.52 * ((bx - ax) ** 2 + (bz - az) ** 2);
+  const seen = new Set<number>();
+  const places: [number, number][] = [];
+  for (const next = [[93, 240, 93, 240], [86, 66, 86, 66]]; next.length;) {
+    const [i, j, i0, j0] = next.pop()!;
+    const [key, x, z, x0, z0] = [(i + 200) * 1000 + j, i / 20, j / 20, i0 / 20, j0 / 20];
+    if (seen.has(key) || z > 17 || open.some((hole) => Math.hypot(hole.x - x, hole.z - z) < hole.r)
+      || mouths.some(([[ax, az], [bx, bz]]) => through(ax, az, bx, bz, x0, z0, x, z))
+      || gates.some((s) => (x - x0) * s.nx + (z - z0) * s.nz < 0 && through(s.ax, s.az, s.bx, s.bz, x0, z0, x, z))) continue;
+    const gap = Math.min(...walls.map((s) => distance(s, x, z)));
+    if (gap < BALL - 0.015) continue;
+    seen.add(key);
+    if (i % 2 === 0 && j % 2 === 0 && gap > BALL - 0.001 && gates.every((s) => distance(s, x, z) > BALL)) places.push([x, z]);
+    next.push([i + 1, j, i, j], [i - 1, j, i, j], [i, j + 1, i, j], [i, j - 1, i, j]);
+  }
+  return places;
+}
+
 describe.each(shipped)('%s', (name) => {
   const states = statesOf(compile(TABLES[name]));
   const returns = WIRE_RETURNS[name] ?? {};
@@ -596,6 +626,43 @@ describe.each(shipped)('%s', (name) => {
     }
     expect([...wrong.values()]).toEqual([]);
     if (states.length && compile(TABLES[name]).rails.some(({ ride }) => ride)) expect(seen).toBeGreaterThan(200);
+  });
+
+  it.each(DRAWN)('leaves the floor to the ball at each step, wherever it can roll, or gives way to it: %s', (level) => {
+    const wrong = new Map<string, { into: number; text: string }>();
+    const floors = new Map<string, ReturnType<typeof floorOf>>();
+    for (const state of states) {
+      const stage = open(name, level, state, glass[level]);
+      stage.wait(PHASES[0]);
+      const { label, modelOf, sim, world } = stage;
+      const nearby = modelNear();
+      const key = sim.on.join();
+      const places = floors.get(key) ?? floorOf(world, sim.on);
+      floors.set(key, places);
+      expect(places.length).toBeGreaterThan(7000);
+      // A ball presses on what stands beside it, a rope or a cushion. What hangs over it leaves its top free.
+      const within = (things: readonly Triangle[], x: number, z: number) => things.flatMap((t) => {
+        const over = Math.min(t[1], t[4], t[7]) > BALL + 0.12;
+        const into = BALL - apart(t, x, BALL, z);
+        return into > (over ? 0.07 : 0.14) ? [{ t, into, over }] : [];
+      });
+      const far = (things: readonly Triangle[]) => onFloor(things.filter((t) => !modelOf(t).startsWith('flipper')), FOOT, 2 * BALL, BALL);
+      const [still, moving] = [far(stage.still()), far(stage.moving())];
+      for (const [x, z] of places) {
+        let found = within(still(x, z), x, z);
+        if (within(moving(x, z), x, z).length) {
+          sim.balls.length = 0;
+          sim.add({ x, z });
+          stage.wait(1);
+          found = found.concat(within(stage.moving((batch) => nearby(batch, [x, BALL, z], BALL)), x, z));
+        }
+        for (const { t, into, over } of found) {
+          const id = `${modelOf(t)} ${Math.round(x / 2)} ${Math.round(z / 2)}`;
+          if (into > (wrong.get(id)?.into ?? 0)) wrong.set(id, { into, text: `${state.name}: ${label(t)} ${over ? 'over' : 'beside'} a ball at ${say([x, z])} comes ${into.toFixed(3)} into it` });
+        }
+      }
+    }
+    expect([...wrong.values()].map(({ text }) => text)).toEqual([]);
   });
 
   const drops = compile(TABLES[name]).parts.filter(({ kind }) => kind === 'drop');

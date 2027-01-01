@@ -231,8 +231,11 @@ The last two are pieces of shader in `order3d.ts`, for this game alone.
 along the rail, on the ramp from any place of its mouth, on what carries it at every update, with the things that move by themselves in four of their places. The wires, their arms and their feet are checked in the same way, and so is
 the glass. So a weak device keeps all the places of a wire: fewer of them cut the bends, and the ball with them.
 
-It asks two more things of the floor, for the ball rolls there over things that were not always flat. A target that has fallen leaves nothing over 0.13 in the way of a ball: a stone goes down, a stake or a wolf lies half in the ground.
+It asks three more things of the floor, for the ball rolls there over things that were not always flat. A target that has fallen leaves nothing over 0.13 in the way of a ball: a stone goes down, a stake or a wolf lies half in the ground.
 And each hole is seen before a ball falls in it: its mouth has another colour than the ground around it, or it is the dark of a cave. What stands there is under the ball that lies in the hole, or wholly behind it.
+
+Last, the whole floor: at each step of the story, a ball is put at every place that it can reach, 0.1 apart. What stands beside it comes into it by 0.14 at most, what hangs over it by 0.07. An animal that stands where a ball can roll
+gives way before it: the tiger of the Jungle Book and the ram of the Odyssey leap over the ball, the flames of a torch lie down under it, and a one-way door opens.
 
 The colours of a floor are layers 0.0004 apart. A drawing by the processor mixes two of them when the lower one has triangles of several units: `rise` leaves room over such a ground, and under the mouth of a hole.
 
@@ -364,7 +367,7 @@ Copy The Jungle Book, the smallest published part (`jungle-book` / `livre-de-la-
 - [ ] **Table and copy.** Give `table.story` four ordered steps, each with an `id` and a `goals` list. Each goal names a part by `id` and can specify `by`, `count` (default 1 or a calm/classic/quick triplet) and `meter`. Use `inOrder` for sequential goals and `on`/`off` for entry changes. Export `fr`, `en` and `story = spoken({ fr, en })`. Each language has `title` (40 characters), `from` (60), `told` (60) and `steps` keyed by step id in story order. Each step has `name` (26), `goal` (60 per prompt) and `done` (60 on steps 1–3). Use `told` for the fourth step. Give ordered multi-goal steps one prompt per goal in goal order. Check the rendered status at 38 characters and each tutorial line at 60. Use “tu” in French.
 - [ ] **Part and views.** Default-export a `TablePart` with `table`, `story` (direct import for language splitting), `scene(world)` and `flat(tools)`. Supply `aim.ball` and `aim.target` for a custom tutorial shot, and put any table-specific `sounds` on the part, keyed by part id. The 3D `Scenery` supplies `mood`, `lamps`, `trail`, `colors`, `floor(p)`, `still(w, room?)`, `draw(r, view)`, `parts` (all its drawn parts, excluding lanes), `icon(w, step)` and `settled(view)` (a new number when shadows need redrawing). Supply `floorRGB` with integer channels 0–31 and blue at least 1.
 - [ ] **Test registrations.** Extend the registry count and chooser order assertions and add the custom tutorial target to `GOALS` in `index.test.ts` if needed. Add a deterministic trace against both simulations and retain the historical trace cases. Add the surfaces the ball rolls on to `UNDER[value]` in `testing/steel.ts`. In the scene's visibility test, pass that scene's `floorRGB` as the sixth argument of `lostOn` and test every step and seat.
-- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, see-through surfaces, fallen targets and holes with `testing/rail-clearance.test.ts`.
+- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, see-through surfaces, fallen targets, holes and every place of the floor at each step with `testing/rail-clearance.test.ts`.
 - [ ] **Plan and checks.** Add a §10 entry and generate its SVG with `node docs/design/pinball/plan.mjs <stem>`. Check same-story designs (§11) and title clearance before art. Prove shots with the plain scene and §6 validator. Check chapter order, tutorial, both views and languages, reduced motion, previews and offline reopening. Measure the production build for the 40,000 B base and 15,000 B per-part limits and check later and selection sizes.
 
 `READY` derives from the title maps, the part loader and test `PARTS` discover the French-named file, and the validator discovers the English-named reference. Vite handles pack and language splitting from the file layout and imports.
@@ -926,7 +929,7 @@ of Aeolus, the rams that go home, the two cliffs, the house of Ithaca with the a
 | Step | What carries the story |
 | --- | --- |
 | 1 | The bag is behind the target on the left: it swells at each hit, then the winds fly out of it in 24 strokes and it lies flat |
-| 2 | Two heads with round cheeks blow in turn, 4 units/s² for 5 s. The strokes lie down 0.4 s before the wind turns. The rock rolls up its hill, the ball rests 1.2 s in the cave, then goes out under a ram, that walks 2.8 s with it and comes home on its feet |
+| 2 | Two heads with round cheeks blow in turn, 4 units/s² for 5 s. The strokes lie down 0.4 s before the wind turns. The rock rolls up its hill, the ram leaps over the ball that rolls in, the ball rests 1.2 s in the cave, then goes out under the ram, that walks 2.8 s with it and comes home on its feet |
 | 3 | The ramp leads aboard a ship that crosses behind the arch in 3.4 s, its sail swollen, then comes back to the plank. Six necks with heads of puppies sway on the left, a whirl turns in the lane |
 | 4 | Twelve double axes come up two by two on the walls of their row, and ring one after the other |
 
@@ -1236,9 +1239,9 @@ choose next, so one can always read it before shooting. He is a friend here, as 
 | The city | the well of the ruins throws the ball up to the first of four monkeys. Each one reaches for it with both hands; its arms and its knees give with the weight for 0.13 s, it holds the ball for 0.09 s, throws it, and looks after it. The last one throws it back beside the well, where it rolls on. 4.2 s, five flights under one weight, up to 1.2 over the hands |
 | Kaa | see above |
 | The pot | shakes by 6°, embers jump |
-| A torch | is lit in 200 ms: three cones of flame that dance, light on the floor; the other torches still smoke |
+| A torch | is lit in 200 ms: three cones of flame that dance, light on the floor; the other torches still smoke. The flames lie down under a ball that rolls over them, and rise behind it |
 | Step 3 done | the leaves at (0.25, 8.3) move, two eyes, then the tiger steps out in 500 ms |
-| The tiger | steps back by 0.5 at each hit, growls without teeth; the torches flare up |
+| The tiger | steps back by 0.5 at each hit, growls without teeth; the torches flare up. He leaps over a ball that comes from behind him or from the side |
 | Told | he turns, jumps over the far wall in 700 ms, and the wolves on the rock lift their heads |
 
 | Thing | Place | Size, shape | Colour and material |
