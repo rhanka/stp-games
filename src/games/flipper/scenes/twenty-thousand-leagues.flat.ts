@@ -48,7 +48,7 @@ export function twentyThousandLeaguesFlat({ traced }: FlatTools): Partial<FlatTa
     far, around: sand, floor: SHALLOW, ink, frame: IRON, trim: BRASS, shoulder, wall,
     target, drop: SLING_C, door, bumper: iron, bumperTop: bTop, sling: SLING_C, flipper: FLIP_C, band: BAND_C,
     ramp, wire, hole, zone: FOAM, trail: TRAIL_C,
-    carries: { rail: 'salon', back: 1 },
+    carries: { rail: 'salon', back: 1 }, inside: 'salon',
     behind(b, view) {
       // The sand rises in dunes, with corals on it. All this goes into the blue of the deep with the ship.
       for (let i = 0; i < 24; i++) b.disc(-26 + i * 2.2 + (i % 3) * 0.4, 6.95 + (i % 4) * 0.14, 2.6, sand);
@@ -73,9 +73,14 @@ export function twentyThousandLeaguesFlat({ traced }: FlatTools): Partial<FlatTa
       b.line(...onShip(-2.2, 0), ...onShip(2.2, 0), 0.5, mix(iron, foam, 0.25));
       b.disc(...onShip(1.5, 0), 0.2, ink);
       b.disc(...onShip(-1.4, 0), 0.17, foam);
-      // The windows of the salon, on both sides, brighter while the ball is inside.
-      const on = view.carrier > 0 && view.carrier < 1 ? light : mix(light, iron, 0.45);
-      for (const along of [-1, -0.33, 0.33, 1, 2.6, 3.2, -2.8]) b.disc(...onShip(along, 0.42), Math.abs(along) < 2 ? 0.14 : 0.08, on);
+      // The windows of the salon, on both sides, brighter while the ball is inside: it shines through the one that it passes.
+      const aboard = !!view.riding('salon');
+      const on = aboard ? light : mix(light, iron, 0.45);
+      const ball = 3.5 - 7 * view.carrier;
+      for (const along of [-1, -0.33, 0.33, 1, 2.6, 3.2, -2.8]) {
+        const near = aboard ? Math.max(0, 1 - Math.abs(along - ball) / 0.6) : 0;
+        b.disc(...onShip(along, 0.42), (Math.abs(along) < 2 ? 0.14 : 0.08) + 0.08 * near, near > 0 ? b.mix(light, white, near) : on);
+      }
     },
     ground(b) {
       base(b);

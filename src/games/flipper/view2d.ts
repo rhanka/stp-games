@@ -372,8 +372,9 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
     quad(x - uz * r0, z + ux * r0, tx - uz * r1, tz + ux * r1, tx + uz * r1, tz - ux * r1, x + uz * r0, z - ux * r0, color);
   }
 
-  function ball(x: number, z: number, radius: number) {
-    b.disc(x + radius * 0.22, z + radius * 0.3, radius * 1.06, withAlpha(DARK, 0.35));
+  /** `high`: how far from it its shadow falls, for a ball that flies. */
+  function ball(x: number, z: number, radius: number, high = 0) {
+    b.disc(x + radius * 0.22 + high * 0.22, z + radius * 0.3 + high * 0.3, radius * 1.06, withAlpha(DARK, 0.35));
     b.disc(x, z, radius, DARK);
     b.disc(x, z, radius * 0.88, STEEL);
     b.disc(x - radius * 0.24, z - radius * 0.28, radius * 0.42, WHITE);
@@ -521,7 +522,7 @@ export function createView2D(round: Round, extra: Partial<FlatTable> | ((tools: 
       rails();
       if (sim.balls.some((q) => q.floor === 1 && !q.rail)) upperFloor();
       look.carriers?.(b, view);
-      for (const q of sim.balls) if (q.rail) { ballRing(q, lead); ball(q.x, q.z, q.r * (1 + 0.06 * q.y)); }
+      for (const q of sim.balls) if (q.rail && q.rail.part.id !== look.inside) { ballRing(q, lead); ball(q.x, q.z, q.r * (1 + 0.06 * q.y), q.rail.part.def.beats ? q.y : 0); }
       if (round.waitAt) {
         const [wx, wy, wz] = round.waitAt;
         const halo = still ? 1 : 0.72 + 0.28 * wave(time / 1.2);

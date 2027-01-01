@@ -116,6 +116,8 @@ export interface FlatTable {
   trail: Color;
   /** A ride whose place `carrier` follows, and the seconds that the thing needs to come back empty. */
   carries?: { readonly rail: string; readonly back: number };
+  /** A ride that goes inside something: its ball is not seen. */
+  inside?: string;
   /** Strips along a ramp, in the place of its colour, and the light of each one: 1 for all of it. */
   stripes?: { readonly colors: readonly Color[]; share(view: FlatView, strip: number): number };
   /** A flipper of the table's own, in the place of the plain one. */
