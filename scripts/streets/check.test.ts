@@ -1,0 +1,56 @@
+import { expect, it } from 'vitest';
+import { check } from './check.mjs';
+import { pack } from './pack.mjs';
+import { verify } from './verify.mjs';
+import { unpack } from '../../src/games/degringolade/parts/streets/layout';
+
+const rectangle = (x: number, z: number, w: number, h: number) =>
+  [[x, z], [x + w, z], [x + w, z + h], [x, z + h], [x, z]];
+const building = (x: number) => ({
+  id: 'w' + x, version: 1, footprint: rectangle(x, 9, 8, 12), holes: [rectangle(x + 2, 11, 4, 6).reverse()],
+  source: { footprint: 'mapped', height: 'estimated' }, height: 18, materials: ['aa9988', '334455'],
+  roof: 'flat', faces: [], plain: 'No observation',
+});
+const sample = () => ({
+  route: {
+    id: 'test', name: 'Ring', origin: [2, 48], points: rectangle(0, 0, 50, 50).map(p => [...p, 6]), start: 0,
+    ways: [{ id: 10, from: 0, to: 4, version: 1, reverse: true }], source: { points: 'mapped', width: 'estimated' },
+    closures: [], checkpoints: [1, 3],
+  },
+  buildings: [building(10), building(18)], monuments: [], refs: [], street: { trees: [], lamps: [], furniture: [] },
+});
+
+it('round trips party walls and open courts in street format v1', () => {
+  const data = sample();
+  expect(check(data).partyWalls).toBe(1);
+  expect(verify(data, unpack(pack(data))).wall).toBeCloseTo(0);
+});
+
+it('rejects a shifted road, widened segment, shifted wall and missing house', () => {
+  const data = sample();
+  const decode = () => unpack(pack(data));
+  for (const change of [
+    (d: ReturnType<typeof decode>) => d.road[1][0]++,
+    (d: ReturnType<typeof decode>) => d.road[1][2] += 0.5,
+    (d: ReturnType<typeof decode>) => d.houses[0].rings[0][0][0]++,
+    (d: ReturnType<typeof decode>) => d.houses.pop(),
+  ]) {
+    const copy = decode();
+    change(copy);
+    expect(() => verify(data, copy)).toThrow();
+  }
+});
+
+it('rejects missing evidence, overlap, inside-out walls, unclosed roofs and pavement in the road', () => {
+  for (const corrupt of [
+    (b: ReturnType<typeof building>) => b.source.height = 'observed',
+    (b: ReturnType<typeof building>) => b.footprint = rectangle(11, 9, 8, 12),
+    (b: ReturnType<typeof building>) => b.footprint.reverse(),
+    (b: ReturnType<typeof building>) => b.footprint.pop(),
+    (b: ReturnType<typeof building>) => b.footprint = rectangle(10, 1, 8, 20),
+  ]) {
+    const data = sample();
+    corrupt(data.buildings[0]);
+    expect(() => check(data)).toThrow();
+  }
+});

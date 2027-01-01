@@ -1,0 +1,78 @@
+import { simplify } from './simplify.mjs';
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { check, checkRing, load } from './check.mjs';
+import { gap, rings } from './geometry.mjs';
+import { unpack } from '../../src/games/degringolade/parts/streets/layout.ts';
+import { verify } from './verify.mjs';
+
+function writer() {
+  let text='', x=0, z=0;
+  const value=v=>{
+    let n=(v<<1)^(v>>31);
+    while(n>=32){
+      text+=String.fromCharCode(77+(n&31));
+      n>>>=5;
+    }
+    text+=String.fromCharCode(45+n);
+  };
+  const point=([u,v],scale)=>{
+    u=Math.round(u*scale); v=Math.round(v*scale);
+    value(u-x); value(v-z);
+    x=u; z=v;
+  };
+  const list=(items,f)=>{value(items.length); items.forEach(f)};
+  return {value,point,list,text:()=>text};
+}
+
+export function rotate(route) {
+  const {points,start}=route;
+  return [...points.slice(start,-1),...points.slice(0,start)];
+}
+export function buildingsOf(data) {
+  return [...data.buildings,...data.monuments.filter(b=>!b.parts?.length)];
+}
+
+export function pack(data) {
+  const {route,street,monuments}=data;
+  const road=rotate(route);
+  const at=i=>(i+road.length-route.start)%road.length;
+  const a=writer(), b=writer(), p=writer();
+  let width=0,y=0;
+  a.list(road,point=>{
+    a.point(point,50);
+    const w=Math.round(10*point[2]),h=Math.round(20*(point[3]??0));
+    a.value(w-width); a.value(h-y); a.value(Math.round((point[4]??point[2]/2)*20)-w);
+    width=w; y=h;
+  });
+  const colours=[], fronts={};
+  b.list(simplify(buildingsOf(data)),(item,index)=>{
+    const [wall,roof]=item.materials.map(v=>parseInt(v,16));
+    let key=colours.findIndex(([a,c])=>a===wall&&c===roof);
+    if(key<0)key=colours.push([wall,roof])-1;
+    b.value(key);b.value(Math.round(item.height*10));b.value(Math.round((item.roofHeight??0)*10));
+    b.list(rings(item),r=>b.list(r.slice(0,-1),v=>b.point(v,10)));
+    if(item.faces?.length)fronts[index]=item.faces.map(f=>[f.edge,f.bays,f.openings,f.levels,f.heads.map(h=>h[0]).join(''),f.balconies,f.shop,f.door,f.dormers]);
+  });
+  const objects=[...street.trees.map(o=>({...o,kind:'tree'})),...street.lamps.map(o=>({...o,kind:'lamp'})),...street.furniture];
+  const kinds=['tree','lamp','bench','bollard','signal','column','fence'];
+  p.list(objects,(o)=>{
+    p.point(o.at,5);p.value(kinds.indexOf(o.kind));p.value(Math.round(o.height||0));p.value(Math.round(o.angle||0));
+  });
+  const landmarks=monuments.filter(b=>b.parts?.length).map(b=>b.parts.map(o=>[o.kind,...o.at,o.width,o.depth,o.height,o.base??0,o.angle??0,parseInt(o.color,16),o.opening??0,o.rise??0]));
+  const closures=route.closures.map(c=>[at(c.at),c.side]);
+  return [a.text(),b.text(),p.text(),colours,fronts,landmarks,closures,(route.crossings??[]).map(at),street.water??[]];
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)for(const dir of process.argv.slice(2)){
+  const data=load(dir);
+  console.log(dir,check(data));
+  const payload=pack(data);
+  const decoded=unpack(payload);
+  console.log("initial gzip",payload.map(x=>gzipSync(JSON.stringify(x)).length),gzipSync(JSON.stringify(payload)).length);
+  console.log(verify(data,decoded));
+  const out=JSON.stringify(payload);
+  console.log('gzip',payload.map(x=>gzipSync(JSON.stringify(x)).length),gzipSync(out).length);
+  writeFileSync('src/games/degringolade/parts/streets/'+data.route.id+'.json',out+'\n');
+}
