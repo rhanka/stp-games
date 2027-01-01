@@ -196,9 +196,9 @@ describe('the two stacked locks, the duck and the homecoming', () => {
     const cage2D = () => {
       recorder.reset();
       flat.render(recorder, null);
-      const bar = recorder.calls.find(({ method, args }) => method === 'poly' && (args[0] as number[]).length === 8
-        && IRON.slice(0, 3).every((c, i) => c === (args[1] as number[])[i]));
-      const points = bar?.args[0] as number[] | undefined;
+      const bar = recorder.calls.find(({ method, args }) => method === 'poly' && (args[0] as readonly number[]).length === 8
+        && IRON.slice(0, 3).every((c, i) => c === (args[1] as readonly number[])[i]));
+      const points = bar?.args[0] as readonly number[] | undefined;
       return points && ((points[1] + points[5]) / 2 - ORIGIN.y) / UNIT;
     };
     const tick = (count: number) => {

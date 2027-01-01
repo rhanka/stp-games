@@ -9,7 +9,8 @@ import { fingerprint, gesture, replay, type Played, type Recorded } from './repl
 
 const files = import.meta.glob('../../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
 const reference = Object.assign({}, ...Object.values(files)) as typeof physics & typeof rules;
-const rounds = Object.entries(recorded as Record<string, Recorded & Played>);
+const traces = recorded as Record<string, Recorded & Played>;
+const rounds = Object.entries(traces);
 const LEVELS = ['calm', 'classic', 'quick'] as const;
 // Scores captured from the 0.2.207 rules using the recorded inputs.
 const SCORES: Readonly<Record<string, number>> = {
@@ -30,7 +31,7 @@ it.each(rounds)('plays the recorded round of %s again, to the last bit', (name, 
 it('replays the recorded Hansel and Gretel story in the reference', async () => {
   const [load] = Object.values(import.meta.glob<{ replay: (table: unknown, input: Recorded) => Played }>('../../../../docs/design/pinball/trace.mjs'));
   const { replay: replayReference } = await load();
-  const { level, seed, gestures, ...played } = recorded['hansel-and-gretel'];
+  const { level, seed, gestures, ...played } = traces['hansel-and-gretel'];
   expect(replayReference(TABLES['hansel-and-gretel'], { level, seed, gestures })).toEqual(played);
 });
 

@@ -250,10 +250,10 @@ function nightForest(w: Pen) {
   // A circular silver disc angled towards the seats, with two soft lunar markings.
   w.at(5.45, 4.6, -10.2, () => {
     w.use('matte', MOON, 0, 1.15);
-    w.cylinder(0, 0, 0, 0.73, 0.035, 32);
+    w.lathe(0, 0, 0, [[0.73, -0.02], [0.73, 0.02], [0, 0.02]], 32);
     w.use('matte', hex('b4c7d4'), 0, 0.85);
-    w.cylinder(-0.18, 0.023, -0.14, 0.19, 0.005, 12);
-    w.cylinder(0.18, 0.023, 0.24, 0.12, 0.005, 10);
+    w.cylinder(-0.18, 0.023, -0.14, 0.19, 0.005);
+    w.cylinder(0.18, 0.023, 0.24, 0.12, 0.005);
   }, 0, 1.08);
 }
 
