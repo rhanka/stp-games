@@ -2,6 +2,7 @@
  * What the tests need of the validator `docs/design/pinball/check.mjs`. For tests only. The reference checks everything and takes minutes:
  * `node docs/design/pinball/check.mjs`, to run by hand when a table changes. Here `every`, `pulls`, `enough` and the count of rounds make it short.
  */
+import { sideWatch } from '../../../../docs/design/pinball/sides.mjs';
 import { compile, createSim, distance, GATE, LANE, PIVOT, type Sim, type World } from '../physics';
 import { createRound, middle } from '../rules';
 import type { StepDef, Table } from '../tables/types';
@@ -173,12 +174,13 @@ export function play(world: World, who: Player, seed: number): Result {
   // One ball: this measures the shape of the table; the rounds of several balls have their own tests.
   const round = createRound(world, 1000 + seed, true);
   const act = createRobot(round.sim, PLAYERS[who], seed, round.wants);
+  const sides = sideWatch(round.sim);
   let bySides = 0;
   let t = 0;
   for (; t < 60 * 600 && !round.over && !round.told; t++) {
     act();
     round.update();
-    for (const e of round.sim.events) if (e.type === 'lost' && Math.abs(e.x + 0.4) > 3.6) bySides++;
+    bySides += sides();
   }
   return {
     ended: round.over || round.told, told: round.told, steps: round.step + (round.told ? 1 : 0), seconds: t / 60, score: round.score,

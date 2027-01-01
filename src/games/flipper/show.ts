@@ -2,17 +2,39 @@
 import { spoken } from '../../core/i18n';
 import type { Color, RectOptions, Renderer, TextOptions } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
-import type { Renderer3D } from '../../gl3d/types';
+import type { EyeView, Renderer3D } from '../../gl3d/types';
 import { type Cut, dim, hex, type VEILS } from './kit';
 import { arrowAt } from './lamps';
 import { ENDED, left, TIME } from './motion';
 import { AXIS, BALL, type Ball, type Part, PIVOT } from './physics';
-import { VIEW } from './place';
+import { ORIGIN, UNIT, VIEW } from './place';
 import { FILM, type Round } from './rules';
 import { texts as SHOW_TEXTS } from './stories/show';
 
 /** Projects a place of the table into logical view coordinates. False when not yet framed or behind the eye. */
 export type PointAt = (x: number, y: number, z: number, out: [number, number]) => boolean;
+const flatAt: PointAt = (x, _y, z, out) => {
+  out[0] = ORIGIN.x + UNIT * x;
+  out[1] = ORIGIN.y + UNIT * z;
+  return true;
+};
+/** The same in 3D, for the eye that `eye()` gives. */
+export const through = (eye: () => EyeView | null | undefined): PointAt => (x, y, z, out) => {
+  const now = eye();
+  if (!now) return false;
+  const { view: v, projection: p } = now;
+  const e0 = v[0] * x + v[4] * y + v[8] * z + v[12];
+  const e1 = v[1] * x + v[5] * y + v[9] * z + v[13];
+  const e2 = v[2] * x + v[6] * y + v[10] * z + v[14];
+  const e3 = v[3] * x + v[7] * y + v[11] * z + v[15];
+  const c0 = p[0] * e0 + p[4] * e1 + p[8] * e2 + p[12] * e3;
+  const c1 = p[1] * e0 + p[5] * e1 + p[9] * e2 + p[13] * e3;
+  const c3 = p[3] * e0 + p[7] * e1 + p[11] * e2 + p[15] * e3;
+  if (c3 <= 0) return false;
+  out[0] = (c0 / c3 + 1) * (VIEW.width / 2);
+  out[1] = (1 - c1 / c3) * (VIEW.height / 2);
+  return true;
+};
 
 /** The trail: speed that asks for it, places kept. */
 const FAST = 22;
@@ -58,6 +80,9 @@ export function createShow(round: Round) {
   const barBg: [number, number, number, number] = [INK[0], INK[1], INK[2], 0.72];
   const barFg: [number, number, number, number] = [CHAIN_COLOR[0], CHAIN_COLOR[1], CHAIN_COLOR[2], 1];
 
+  let eye: EyeView | null | undefined;
+  const solidAt = through(() => eye);
+
   const tableId = round.sim.world.table.id;
   return {
     loose: Object.hasOwn(SHOW_TEXTS.loose, tableId) ? SHOW_TEXTS.loose[tableId] : '',
@@ -98,6 +123,11 @@ export function createShow(round: Round) {
     },
     update(dt: number) {
       for (let i = 0; i < GAINS; i++) if (gains[i].age < LIFE) gains[i].age += dt;
+    },
+    /** `from`: the eye of the view in 3D, null before its first frame, and undefined for the flat view. */
+    draw(r: Renderer, from?: EyeView | null) {
+      eye = from;
+      this.flat(r, from === undefined ? flatAt : solidAt);
     },
     flat(r: Renderer, at: PointAt) {
       for (let i = 0; i < GAINS; i++) {

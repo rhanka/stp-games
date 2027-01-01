@@ -16,12 +16,12 @@ const LEVELS = ['calm', 'classic', 'quick'] as const;
 const SCORES: Readonly<Record<string, number>> = {
   alice: 696, 'arabian-nights': 738, 'earth-to-moon': 713, 'eighty-days': 735,
   'hansel-and-gretel': 614, 'jungle-book': 700, 'norse-myths': 867, odyssey: 580,
-  'sleeping-beauty': 668, tales: 712,
+  'sleeping-beauty': 668, tales: 712, theseus: 624,
   'treasure-island': 692, 'twenty-thousand-leagues': 733, 'treasure-island, calm': 831, 'treasure-island, quick': 396,
 };
 
-it('has fourteen recorded rounds that go through all twelve tables', () => {
-  expect(rounds).toHaveLength(14);
+it('has fifteen recorded rounds that go through all thirteen tables', () => {
+  expect(rounds).toHaveLength(15);
   expect(new Set(rounds.map(([name]) => name.split(',')[0]))).toEqual(new Set(TABLE_NAMES));
 });
 
@@ -29,7 +29,7 @@ it.each(rounds)('plays the recorded round of %s again, to the last bit', (name, 
   expect(replay(TABLES[name.split(',')[0] as TableName], round)).toEqual({ marks, updates, told, balls, score: SCORES[name] });
 });
 
-it.each(['hansel-and-gretel', 'sleeping-beauty'] as const)('replays the recorded %s story in the reference', async (name) => {
+it.each(['hansel-and-gretel', 'sleeping-beauty', 'theseus'] as const)('replays the recorded %s story in the reference', async (name) => {
   const [load] = Object.values(import.meta.glob<{ replay: (table: unknown, input: Recorded) => Played }>('../../../../docs/design/pinball/trace.mjs'));
   const { replay: replayReference } = await load();
   const { level, seed, gestures, ...played } = traces[name];

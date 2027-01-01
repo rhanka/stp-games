@@ -1,4 +1,4 @@
-/** The ten stories in both languages, for the tests: a part of the game imports one file, and says the language of the page. The name is that of the table. */
+/** The thirteen stories in both languages, for the tests: a part of the game imports one file, and says the language of the page. The name is that of the table. */
 import type { TableName } from '../tables';
 import type { Lang, Story } from '../texts';
 import * as alice from './alice';
@@ -11,6 +11,7 @@ import * as norseMyths from './norse-myths';
 import * as odyssey from './odyssey';
 import * as sleepingBeauty from './sleeping-beauty';
 import * as tales from './tales';
+import * as theseus from './theseus';
 import * as treasureIsland from './treasure-island';
 import * as twentyThousandLeagues from './twenty-thousand-leagues';
 
@@ -30,4 +31,5 @@ export const STORIES: Readonly<Record<TableName, Readonly<Record<Lang, Story>>>>
   'jungle-book': both(jungleBook),
   'hansel-and-gretel': both(hanselAndGretel),
   'sleeping-beauty': both(sleepingBeauty),
+  theseus: both(theseus),
 };

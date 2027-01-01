@@ -7,7 +7,7 @@ import type { Color, Theme } from '../../gl/types';
 import type { Mesh } from '../../gl3d/shapes';
 import { bake } from '../../gl3d/bake';
 import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage';
-import type { Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
+import type { EyeView, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
 import { BALLS, BEADS, type Cut, cutOf, hex, LIP, Pen, RAD, VEILS } from './kit';
@@ -66,8 +66,8 @@ export interface View3D {
   render(r: Renderer3D, pull: number | null): void;
   /** Where a rectangle of the flat view is seen, from the floor to the top of the frame. Null before the first frame. */
   seen(target: Rect): Rect | null;
-  /** Projects a place of the table into logical view coordinates. False before the first frame or behind the eye. */
-  at(x: number, y: number, z: number, out: [number, number]): boolean;
+  /** Where the eye is. Null before the first frame. */
+  eye(): EyeView | null;
 }
 
 /** The top of these places on the view. */
@@ -302,21 +302,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       const [left, top] = [Math.min(...xs), Math.min(...ys)];
       return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
     },
-    at(x, y, z, out) {
-      if (!camera) return false;
-      const { view: v, projection: p } = camera.views[0];
-      const e0 = v[0] * x + v[4] * y + v[8] * z + v[12];
-      const e1 = v[1] * x + v[5] * y + v[9] * z + v[13];
-      const e2 = v[2] * x + v[6] * y + v[10] * z + v[14];
-      const e3 = v[3] * x + v[7] * y + v[11] * z + v[15];
-      const c0 = p[0] * e0 + p[4] * e1 + p[8] * e2 + p[12] * e3;
-      const c1 = p[1] * e0 + p[5] * e1 + p[9] * e2 + p[13] * e3;
-      const c3 = p[3] * e0 + p[7] * e1 + p[11] * e2 + p[15] * e3;
-      if (c3 <= 0) return false;
-      out[0] = (c0 / c3 + 1) * (VIEW.width / 2);
-      out[1] = (1 - c1 / c3) * (VIEW.height / 2);
-      return true;
-    },
+    eye: () => camera && camera.views[0],
     see() {
       for (const { type, id } of sim.events) {
         const part = byId[id];

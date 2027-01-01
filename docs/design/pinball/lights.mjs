@@ -122,4 +122,13 @@ export const LIGHTS = {
     }),
     lamps: [{ at: [0, 2.1, -1.5], color: [2.2, 1.35, 0.52], reach: 1.8 }], trail: 'f3c689',
   },
+  theseus: { // a clear morning on the sea, then a dusk in the maze, a dawn on the way out and the day of the departure
+    mood: mood({
+      key: { direction: [-0.5, 0.74, -0.34], color: [2.3, 2.06, 1.66], soft: 0.14 }, sky: [0.42, 0.5, 0.56], bounce: [0.34, 0.26, 0.16],
+      rim: { direction: [0.6, 0.42, -0.68], color: [0.9, 0.78, 0.56] }, window: { direction: [-0.32, 0.68, -0.66], outer: 0.9, inner: 0.985, color: [2.4, 2.2, 1.8] },
+      exposure: 0.96, saturation: 1.12, vignette: 0.16,
+      backdrop: { top: [0.03, 0.21, 0.43], middle: [0.24, 0.5, 0.6], bottom: [0.9, 0.69, 0.38], horizon: 0.24 },
+    }),
+    lamps: [{ at: [-2.15, 2.9, -2.6], color: [0.5, 0.3, 0.12], reach: 2.2 }], trail: 'f4ce84',
+  },
 };
