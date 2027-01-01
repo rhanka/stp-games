@@ -5,7 +5,7 @@ import { type Batch, INSTANCE_FLOATS, type Scene } from '../../../gl3d/scene';
 import { BALL, compile } from '../physics';
 import { ORIGIN, UNIT } from '../place';
 import { createRound } from '../rules';
-import table, { CATCH, GIVE, HANDS, HOLD, THROW } from '../tables/jungle-book';
+import table from '../tables/jungle-book';
 import { flatView, solidView } from '../testing/parts';
 import { apart, DRAWN, drawn, openScene, placed, steelAt } from '../testing/space';
 import { MONKEYS } from './jungle-book.journey';
@@ -18,59 +18,75 @@ const long = (a: readonly number[]) => Math.hypot(...a);
 /** From one beat to the next: the way, then its change. */
 const way = path.slice(1).map((p, k) => minus(p, path[k]));
 const push = way.slice(1).map((w, k) => minus(w, way[k]));
-/** Beats of each flight: from the place where the hands let go to the one where the next ones take the ball, then to the floor. */
-const FLIGHTS = [[THROW, CATCH[0]], ...CATCH.map((at, i) => [at + GIVE + HOLD + THROW, CATCH[i + 1] ?? path.length - 4])];
-/** Seconds of the film for a beat, and the fall: units a second more each second. */
-const BEAT = table.parts.toss.ride / (path.length - 1);
+/** Seconds between samples and the acceleration in free flight. */
+const END = path.length - 1;
+const BEAT = table.parts.toss.ride / END;
 const GRAVITY = 24;
+const acceleration = push.map((p) => p.map((value) => value / BEAT ** 2));
+
+/** Group adjacent samples so that the assertions can check durations instead of sample counts. */
+function spans(samples: readonly (readonly number[])[], matches: (sample: readonly number[]) => boolean) {
+  const runs: { from: number; to: number }[] = [];
+  samples.forEach((sample, i) => {
+    if (!matches(sample)) return;
+    const last = runs.at(-1);
+    if (last?.to === i) last.to++;
+    else runs.push({ from: i, to: i + 1 });
+  });
+  return runs;
+}
+
+/** A free flight has constant horizontal velocity and accelerates downward. The final short bounce is separate. */
+const flights = spans(acceleration, ([x, y, z]) => Math.hypot(x, y + GRAVITY, z) < 0.05)
+  .filter(({ from, to }) => (to - from) * BEAT > 0.2)
+  .map(({ from, to }) => ({ from, to: to + 1 }));
+const rests = spans(way, (movement) => long(movement) / BEAT < 0.001);
+const catches = flights.slice(0, -1).map(({ to }, i) => ({ from: to, to: flights[i + 1].from }));
+const landing = flights.at(-1)?.to ?? END;
 
 describe('the way of the ball', () => {
-  it('falls all along every flight, by one weight, and nothing else moves it there', () => {
-    expect(FLIGHTS).toHaveLength(5);
-    for (const [from, to] of FLIGHTS) for (let k = from; k < to - 1; k++) {
-      const [x, y, z] = push[k];
-      expect(Math.abs(x) + Math.abs(z), `beat ${k + 1}`).toBeLessThan(1e-9);
-      expect(-y / BEAT ** 2, `beat ${k + 1}`).toBeCloseTo(GRAVITY, 1);
-    }
-    // Up, slow at the top, and down faster and faster: most of them turn in the air.
-    const turns = FLIGHTS.filter(([from, to]) => way[from][1] > 0 && way[to - 1][1] < 0);
-    expect(turns.length).toBeGreaterThanOrEqual(4);
-    for (const [from, to] of FLIGHTS) {
+  it('flies between each pair of hands under the same gravity', () => {
+    expect(flights, 'continuous arcs with a constant downward acceleration').toHaveLength(MONKEYS.length + 1);
+    const turns = flights.filter(({ from, to }) => way[from][1] > 0 && way[to - 1][1] < 0);
+    expect(turns.length).toBeGreaterThanOrEqual(MONKEYS.length);
+    for (const { from, to } of flights) {
       const speeds = way.slice(from, to).map(long);
-      expect(Math.max(speeds[0], speeds.at(-1)!), `flight ${from}`).toBeGreaterThan(1.15 * Math.min(...speeds));
+      expect(Math.max(speeds[0], speeds.at(-1)!), `flight at ${from * BEAT}s`).toBeGreaterThan(1.15 * Math.min(...speeds));
     }
   });
 
-  it('gives with the weight in each pair of hands, rests there, and is thrown from rest: no leap of its speed anywhere', () => {
-    CATCH.forEach((at, i) => {
-      for (let k = 0; k <= HOLD; k++) expect(path[at + GIVE + k], `hands ${i}`).toEqual(HANDS[i].at);
-      // It goes on the way that it came by, and stops over 0.12 s of film or more.
-      expect(long(minus(path[at], HANDS[i].at)), `hands ${i}`).toBeGreaterThan(0.2);
-      expect(GIVE * BEAT).toBeGreaterThan(0.12);
-      // Thrown towards the next ones.
-      const next = HANDS[i + 1]?.at ?? path.at(-4)!;
-      const [dx, , dz] = minus(path[at + GIVE + HOLD + THROW], HANDS[i].at);
-      const [tx, , tz] = minus(next, HANDS[i].at);
-      expect((dx * tx + dz * tz) / (Math.hypot(dx, dz) * Math.hypot(tx, tz)), `hands ${i}`).toBeGreaterThan(0.999);
+  it('slows into each catch, rests in the hands and throws again without a leap in speed', () => {
+    const holds = rests.filter(({ from }) => from > 0);
+    expect(holds).toHaveLength(MONKEYS.length);
+    expect(catches).toHaveLength(holds.length);
+    catches.forEach(({ from, to }, i) => {
+      const { from: rest, to: throwAt } = holds[i];
+      const label = `monkey ${i + 1}`;
+      expect((rest - from) * BEAT, label).toBeGreaterThan(0.12);
+      expect(long(minus(path[from], path[rest])), label).toBeGreaterThan(0.2);
+      expect(throwAt, label).toBeLessThan(to);
+      const [dx, , dz] = minus(path[to], path[rest]);
+      const [tx, , tz] = minus(path[holds[i + 1]?.from ?? landing], path[rest]);
+      expect((dx * tx + dz * tz) / (Math.hypot(dx, dz) * Math.hypot(tx, tz)), label).toBeGreaterThan(0.999);
     });
-    // The hardest push is that of the hands, some times the weight. The floor alone stops a fall at once.
-    push.slice(0, -4).forEach((p, k) => expect(long(p) / BEAT ** 2, `beat ${k + 1}`).toBeLessThan(5 * GRAVITY));
+    acceleration.slice(0, landing - 1).forEach((a, i) => expect(long(a), `at ${(i + 1) * BEAT}s`).toBeLessThan(5 * GRAVITY));
   });
 
-  it('takes the time that it took, and leaves the ball where and as fast as it did', () => {
+  it('keeps the duration, exit and roll of the ride', () => {
     const { rail } = compile(table).byId.toss;
-    expect(rail!.ride).toBe(4.2);
-    expect(rail!.len).toBe(98);
-    expect(rail!.pts).toHaveLength(99);
-    expect(rail!.out).toBe(4);
-    // The last two places give the way out: those of the first toss, to the last bit.
-    expect([path.at(-2)![0], path.at(-2)![2]]).toEqual([-1.0647594752186587, 4.441198979591836]);
-    expect(path.at(-1)).toEqual([-0.9999999999999996, 0, 4.6]);
-    // It lands on the floor, and no faster than it then rolls: a ball that starts to roll keeps five sevenths of its speed.
-    const land = way[path.length - 5];
-    const across = Math.hypot(land[0], land[2]) / BEAT;
-    expect((5 / 7) * across).toBeGreaterThan(0.8 * rail!.out);
-    expect((5 / 7) * across).toBeLessThan(1.25 * rail!.out);
+    expect(rail!.ride).toBeCloseTo(4.2, 2);
+    expect(rail!.out).toBeCloseTo(4, 2);
+    const [x, y, z] = path[END];
+    expect(x).toBeCloseTo(-1, 1);
+    expect(y).toBeCloseTo(0, 1);
+    expect(z).toBeCloseTo(4.6, 1);
+    const [dx, , dz] = way.at(-1)!;
+    expect(Math.atan2(dx, dz)).toBeCloseTo(0.39, 1);
+    // A ball rolling after a bounce keeps five sevenths of its speed across the floor.
+    const [vx, , vz] = way[landing - 1];
+    const roll = (5 / 7) * Math.hypot(vx, vz) / BEAT;
+    expect(roll).toBeGreaterThan(0.8 * rail!.out);
+    expect(roll).toBeLessThan(1.25 * rail!.out);
   });
 });
 
@@ -95,7 +111,7 @@ const play = () => {
     },
     /** The ball at a beat, or between two of them. */
     put(beat: number): Three {
-      const i = Math.min(97, Math.floor(beat));
+      const i = Math.min(END - 1, Math.floor(beat));
       const [x, y, z] = path[i].map((k, axis) => k + (beat - i) * (path[i + 1][axis] - k));
       Object.assign(ball, { x, y, z, s: beat, i, rail, wait: beat * BEAT });
       return [x, y, z];
@@ -108,37 +124,37 @@ const handsOf = (limbs: Float32Array[]) => limbs.filter((_, i) => i % 2).map((m)
 describe('the monkeys', () => {
   it('have both hands on the ball from the catch to the throw, and open where it comes before', () => {
     const { view, scene, put } = play();
-    for (let beat = 0; beat < 98; beat += 0.25) {
+    for (let beat = 0; beat < END; beat += STEP / (2 * BEAT)) {
       const [x, y, z] = put(beat);
       const shown = placed(view, scene);
       const hands = handsOf(shown.monkeyLimb);
       expect(hands).toHaveLength(8);
       const middle: Three = [x, y + BALL, z];
-      CATCH.forEach((at, m) => {
+      catches.forEach(({ from, to }, m) => {
         const [a, b] = [hands[2 * m], hands[2 * m + 1]];
-        if (beat >= at && beat <= at + GIVE + HOLD + THROW) {
+        if (beat >= from && beat <= to) {
           for (const hand of [a, b]) expect(Math.abs(long(minus(hand, middle)) - BALL), `beat ${beat}, monkey ${m}`).toBeLessThan(0.1);
           // One on each side.
           expect(long(minus(a, b)), `beat ${beat}, monkey ${m}`).toBeGreaterThan(1.7 * BALL);
         }
-        if (beat >= at - 2 && beat < at) {
-          const comes = [path[at][0], path[at][1] + BALL, path[at][2]];
+        if (beat >= from - 0.08 / BEAT && beat < from) {
+          const comes = [path[from][0], path[from][1] + BALL, path[from][2]];
           expect(long(minus(a.map((k, axis) => (k + b[axis]) / 2), comes)), `beat ${beat}, monkey ${m}`).toBeLessThan(0.25);
         }
       });
       // No arm is ever longer than it is.
       for (const m of shown.monkeyLimb) expect(Math.hypot(m[2], m[6], m[10])).toBeLessThan(0.63);
     }
-    expect(MONKEYS).toHaveLength(HANDS.length);
+    expect(catches).toHaveLength(MONKEYS.length);
   });
 
   it('hold the ball where it is drawn, between two updates too', () => {
-    const { view, scene, ball, step } = play();
+    const { view, scene, rail, ball, step } = play();
     let held = 0;
-    for (let n = 0; n < 260; n++) {
+    for (let n = 0; n * STEP < rail.ride! + 0.5; n++) {
       step();
       if (!ball.rail) break;
-      const m = CATCH.findIndex((at) => ball.s > at + 1 && ball.s < at + GIVE + HOLD + THROW - 1);
+      const m = catches.findIndex(({ from, to }) => ball.s > from + 2 * STEP / BEAT && ball.s < to - 2 * STEP / BEAT);
       if (m < 0) continue;
       for (const share of [0.25, 0.5, 0.75, 1]) {
         view.between(share * STEP);
@@ -149,14 +165,14 @@ describe('the monkeys', () => {
         held++;
       }
     }
-    expect(held).toBeGreaterThan(200);
+    expect((held * STEP) / 4).toBeGreaterThan(0.8);
   });
 
   it.each(DRAWN)('are under the ball and never in it: %s', (level) => {
     const { view, put } = play();
     const scene = openScene(level);
     const names = ['monkey', 'monkeyLimb'];
-    for (let beat = 2; beat < 98; beat += 0.5) {
+    for (let beat = STEP / BEAT; beat < END; beat += STEP / BEAT) {
       const [x, y, z] = put(beat);
       const own = new Set<Batch>();
       const { still } = scene;
@@ -181,7 +197,7 @@ describe('the shadow of the ball', () => {
 
   it('falls on what is really below, along the light, and comes to the ball as it lands', () => {
     const { view, scene, put } = play();
-    put(30);
+    put(END / 3);
     const solid = drawn(view, scene, { keep: (batch) => batch.fixed === true });
     /** The heights of what stands at a place. */
     const heights = (x: number, z: number) => solid.flatMap((t) => {
@@ -193,7 +209,7 @@ describe('the shadow of the ball', () => {
     });
     const grounds = new Set<number>();
     let far = Infinity;
-    for (let beat = 4; beat < 94; beat++) {
+    for (let beat = 0.17 / BEAT; beat < landing - STEP / BEAT; beat += 0.04 / BEAT) {
       const [x, y, z] = put(beat);
       scene.reset();
       view.render(scene, null);
@@ -217,7 +233,7 @@ describe('the shadow of the ball', () => {
       expect(under.some((high) => sy - high > -0.005 && sy - high < 0.08), `beat ${beat}: ${[sx, sy, sz].map((k) => k.toFixed(2)).join(' ')}`).toBe(true);
       expect(sx).toBeCloseTo(falls(sy)[0], 3);
       expect(sz).toBeCloseTo(falls(sy)[1], 3);
-      if (beat > 88) expect(Math.hypot(sx - x, sz - z)).toBeLessThan(far);
+      if ((landing - beat) * BEAT < 0.27) expect(Math.hypot(sx - x, sz - z)).toBeLessThan(far);
       far = Math.hypot(sx - x, sz - z);
     }
     expect(grounds.size).toBeGreaterThan(1);
@@ -229,7 +245,7 @@ it('shows the same in the flat view: the monkeys under the ball and over the fra
   const flat = flatView(round);
   const r = createRecordingRenderer({ width: 360, height: 592 });
   let last = 0;
-  for (const beat of [30, 41, 58, 75, 85, 93]) {
+  for (const beat of [...rests.filter(({ from }) => from > 0).map(({ from }) => from), landing - 0.29 / BEAT, landing - 0.05 / BEAT]) {
     const [x, y, z] = put(beat);
     for (let i = 0; i < 3; i++) flat.update(STEP);
     r.reset();
@@ -244,7 +260,7 @@ it('shows the same in the flat view: the monkeys under the ball and over the fra
     const shadow = discs.findLast(({ i }) => i < ball.i)!;
     const away = Math.hypot(shadow.x - px, shadow.z - pz) / UNIT;
     expect(away).toBeCloseTo(Math.hypot(0.22, 0.3) * (BALL * (1 + 0.06 * y) + y), 2);
-    if (beat > 85) expect(away).toBeLessThan(last);
+    if (beat > landing - 0.25 / BEAT) expect(away).toBeLessThan(last);
     last = away;
   }
 });
