@@ -231,6 +231,11 @@ The last two are pieces of shader in `order3d.ts`, for this game alone.
 along the rail, on the ramp from any place of its mouth, on what carries it at every update, with the things that move by themselves in four of their places. The wires, their arms and their feet are checked in the same way, and so is
 the glass. So a weak device keeps all the places of a wire: fewer of them cut the bends, and the ball with them.
 
+It asks two more things of the floor, for the ball rolls there over things that were not always flat. A target that has fallen leaves nothing over 0.13 in the way of a ball: a stone goes down, a stake or a wolf lies half in the ground.
+And each hole is seen before a ball falls in it: its mouth has another colour than the ground around it, or it is the dark of a cave. What stands there is under the ball that lies in the hole, or wholly behind it.
+
+The colours of a floor are layers 0.0004 apart. A drawing by the processor mixes two of them when the lower one has triangles of several units: `rise` leaves room over such a ground, and under the mouth of a hole.
+
 **The camera does not chase the ball.** It moves only while the ball is held or carried, and at the end: at most 6 % of scale and 12 px of place, 420 ms in and out,
 back 200 ms before the ball is free. Never with reduced motion.
 
@@ -359,7 +364,7 @@ Copy The Jungle Book, the smallest published part (`jungle-book` / `livre-de-la-
 - [ ] **Table and copy.** Give `table.story` four ordered steps, each with an `id` and a `goals` list. Each goal names a part by `id` and can specify `by`, `count` (default 1 or a calm/classic/quick triplet) and `meter`. Use `inOrder` for sequential goals and `on`/`off` for entry changes. Export `fr`, `en` and `story = spoken({ fr, en })`. Each language has `title` (40 characters), `from` (60), `told` (60) and `steps` keyed by step id in story order. Each step has `name` (26), `goal` (60 per prompt) and `done` (60 on steps 1–3). Use `told` for the fourth step. Give ordered multi-goal steps one prompt per goal in goal order. Check the rendered status at 38 characters and each tutorial line at 60. Use “tu” in French.
 - [ ] **Part and views.** Default-export a `TablePart` with `table`, `story` (direct import for language splitting), `scene(world)` and `flat(tools)`. Supply `aim.ball` and `aim.target` for a custom tutorial shot, and put any table-specific `sounds` on the part, keyed by part id. The 3D `Scenery` supplies `mood`, `lamps`, `trail`, `colors`, `floor(p)`, `still(w, room?)`, `draw(r, view)`, `parts` (all its drawn parts, excluding lanes), `icon(w, step)` and `settled(view)` (a new number when shadows need redrawing). Supply `floorRGB` with integer channels 0–31 and blue at least 1.
 - [ ] **Test registrations.** Extend the registry count and chooser order assertions and add the custom tutorial target to `GOALS` in `index.test.ts` if needed. Add a deterministic trace against both simulations and retain the historical trace cases. Add the surfaces the ball rolls on to `UNDER[value]` in `testing/steel.ts`. In the scene's visibility test, pass that scene's `floorRGB` as the sixth argument of `lostOn` and test every step and seat.
-- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, and see-through surfaces with `testing/rail-clearance.test.ts`.
+- [ ] **Rail clearance.** A rail, its wires, and its feet never go through a ramp or scenery. Check the whole ball, both wires, feet, moving carriers across animation phases, see-through surfaces, fallen targets and holes with `testing/rail-clearance.test.ts`.
 - [ ] **Plan and checks.** Add a §10 entry and generate its SVG with `node docs/design/pinball/plan.mjs <stem>`. Check same-story designs (§11) and title clearance before art. Prove shots with the plain scene and §6 validator. Check chapter order, tutorial, both views and languages, reduced motion, previews and offline reopening. Measure the production build for the 40,000 B base and 15,000 B per-part limits and check later and selection sizes.
 
 `READY` derives from the title maps, the part loader and test `PARTS` discover the French-named file, and the validator discovers the English-named reference. Vite handles pack and language splitting from the file layout and imports.
@@ -679,7 +684,7 @@ the right flipper. Then she sails back empty in 4 s.
 | Each lock of the chest | the lid jumps by 6° in 140 ms and one lock falls open |
 | Step 1 done | the lid opens to 55° in 500 ms, the rolled map rises by 0.8 and unrolls; the dashes of the route light up on the floor, from the chest to the gangplank, in 900 ms |
 | Step 2 done | at the end of the crossing the cave starts to glow (0 to 0.45 in 600 ms); three gulls leave the hill |
-| Each stake | three posts fall back by 82° in 120 ms, a little dust; the rope between them goes slack |
+| Each stake | three posts fall back in 120 ms and lie half in the sand, so that a ball rolls over them; a little dust |
 | Step 3 done | the wind rose of the floor turns once in 1.2 s and stops on the red cross, which lights up |
 | The pit | sand jumps (8 discs), one single coin lies at the bottom |
 | Told | the 60 coins of the cave slide out by 0.4, the goat jumps twice, the flag goes up on the ship |
@@ -696,7 +701,7 @@ the right flipper. Then she sails back empty in 4 s.
 | Gangplank | on `plank` | planks of 1.12 x 0.08 every 0.3, each with its own tone, rope rails at 0.42, legs | wood `9a6236`, rope `e6d3a4` | 5,700 |
 | Schooner, moves | (-1.55, 0.5, -1.55) | 4.7 long, 1.35 wide, two masts, sails up to 4.8 | sail `f4e6c4`, varnish, a red flag | 4,100 |
 | Spy-glass Hill | (1.9, 4.4) | rock of 1.2, 1.95 high, grass on top, 26 tufts, palms of 1.6, 1.25 and 1.4 | stone `a3907a`, leaf `7f9c3c` | 6,600 |
-| Cave | (1.72, 5.6) | mouth of 0.66 x 1.06 between nine stones, 60 coins | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
+| Cave | (1.72, 5.3), behind its hole | mouth of 0.66 x 1.06 between nine stones; 60 coins, in which the ball lies | dark `120a08`, glow `c85a08`, brass `f7c840` | 7,500 |
 | Fort, moves | on the four `stake` | three posts for each, 0.95 to 1.03 high, two ropes | turned `9a6a3c` | 800 |
 | Barrels of apples, move | the three `barrel` | 0.62 wide, 1.0 high, hoops, red apples | wood `b9793a`, brass | 10,600: half is enough |
 | Ramp of wire | on `wire` | two rods of 0.045 that carry the ball, 0.4 apart, two that keep it in, 0.86 apart and 0.44 higher, opening at the end, hoops of 0.038 under them, half as many around the palms; four posts of 0.07 with a foot, one on the floor and three on the wall of the lane, each under a hoop that every level has. At every level a rod keeps the places of its hoops and of the bends; inside a bend tighter than the ramp it has a round corner. `testing/rods.test.ts` holds the ball inside and the posts on their hoops, on all the ramps of open wire, and keeps the lane of the launcher free on the five tables | the steel of the ball | 7,800 |
@@ -1227,7 +1232,7 @@ choose next, so one can always read it before shooting. He is a friend here, as 
 
 | When | What moves |
 | --- | --- |
-| A wolf | bows, then lies down; its eyes stay lit |
+| A wolf | bows, then lies flat, half in the ground, so low that a ball rolls over it; its eyes stay lit |
 | The city | the well of the ruins throws the ball up to the first of four monkeys. Each one reaches for it with both hands; its arms and its knees give with the weight for 0.13 s, it holds the ball for 0.09 s, throws it, and looks after it. The last one throws it back beside the well, where it rolls on. 4.2 s, five flights under one weight, up to 1.2 over the hands |
 | Kaa | see above |
 | The pot | shakes by 6°, embers jump |
@@ -1240,7 +1245,7 @@ choose next, so one can always read it before shooting. He is a friend here, as 
 | --- | --- | --- | --- |
 | Frame, shoulders | | bamboo tied with rope on carved teak; a fern on each shoulder | `a08a4a`, `5a3a22` |
 | Floor | | beaten earth, leaves, footprints of the animals that lead to their goals | `8a6a44`, `4a6a34` |
-| Ruined city | behind the arch and around `lairs` | arches, a broken dome, roots over the stones, 3.5 high | stone `9a9a84`, leaf |
+| Ruined city | behind the arch and around `lairs` | arches, a broken dome, roots over the stones, 3.5 high; the mouth of the well, 0.5, in a rim of 0.1 | stone `9a9a84`, `c2bda4`, leaf |
 | Trees | outside, both sides | five trunks with creepers, large leaves in front, kept under x -5.6 and over 5.6 | leaf `2f6a3a` `7fae4a` |
 | Council Rock, wolves, move | (-0.9, 6.4) | flat rock of 1.8, three wolves of 0.7 | stone, fur `7a8088` `9a8a78` `5f6470` |
 | Kaa, moves | on `kaaL` and `kaaR` | body from 0.62 to 0.45 thick, pattern of diamonds, head of 0.9 | `b08a34`, `4a5a2a`, eyes amber |
