@@ -30,14 +30,15 @@ export const air: Theme['air'] = (r3, { x, z }) => {
   if (r3.level === 'plain') r3.still('sky', sky, () => {});
   r3.pop();
   // Long banks of mist on a flat foot, which touch each other, and a few heaps on each. Every pixel of them is dear: fewer on a small device than at the high and medium drawings.
-  const heaps = /^[hm]/.test(r3.level) ? 5 : 2;
+  // Where they are few they would float alone: there they are wider, and rise from behind the roofs of the horizon.
+  const [heaps, long, foot] = /^[hm]/.test(r3.level) ? [5, 0.0033, 0.17] : [2, 0.005, 0.08];
   for (let i = 0; i < 7; i++) for (let k = 0; k <= heaps; k++) {
     const angle = i * 0.9 + (k ? (k / heaps - 0.5) * 0.8 : 0);
     const tall = k ? 60 + chance(i, k, 3) * 60 : 70;
     // A halo is drawn nearer than its place, by its own width: each one stands so far that this leaves 600 metres, behind the town.
-    const wide = k ? tall * 0.0033 : 0.62;
+    const wide = k ? tall * long : 0.62;
     const far = 600 / (1 - wide);
-    r3.halo(x + Math.sin(angle) * far, (0.19 + chance(i, 4) * 0.11 + tall * 0.00045) * far, z - Math.cos(angle) * far, wide * far, [1, 1, 1, 0.85], 'mist', tall * 0.00125 * far, chance(i, k, 5) * 9);
+    r3.halo(x + Math.sin(angle) * far, (foot + chance(i, 4) * 0.06 + tall * 0.00045) * far, z - Math.cos(angle) * far, wide * far, [1, 1, 1, 0.85], 'mist', tall * 0.00125 * far, chance(i, k, 5) * 9);
   }
 };
 
@@ -50,6 +51,7 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
   /** A strip of road, darker or paler, `y` metres over it: from `a` to `b` metres to the right, and from `c` to `d` at its end. */
   let paint = coat;
   const strip = (tone: number, s: number, e: number, a: number, b: number, y = 0.015, c = a, d = b) => m.face(dim(paint, tone), UP, at(s, a, y), at(s, b, y), at(e, d, y), at(e, c, y));
+  const r = (i: number, k: number) => chance(from, i, k);
   m.use('felt');
   for (let s = from, i = 0; s < to; s += 6, i++) {
     const e = Math.min(to, s + 6);
@@ -64,11 +66,13 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
       strip(0.84, s, e, h - side * 1.5, h - side * 0.7, 0.015, g - side * 1.5, g - side * 0.7);
       for (const [a, b, share] of [[0.9, 1.3, 0.5], [1.3, 2.5, 1], [2.5, 2.9, 0.5]]) strip(1 - worn * share, s, e, side * a, side * b);
     }
-    const r = (k: number) => chance(from, i, k);
-    const side = i % 2 ? 1 : -1;
-    // A trench that was filled: one tone, between the wheels and the gutter.
-    if (detail > 0 && i % 3 === 0) strip(0.88, s, e - r(2) * 3, side * 3.1, side * (3.5 + r(2) * 0.5));
-    if (i < detail * 2) glows.push({ at: at(s + r(4) * 5, side * (1.9 + r(5)), 0.03), size: 2.5 + r(6) * 2, paint: BLACK, strength: 0.65, flat: true });
+    // A trench that was filled, on one side or the other: one tone, between the wheels and the gutter.
+    const side = r(i, 8) < 0.5 ? 1 : -1;
+    if (detail > 0 && r(i, 1) < 0.3) strip(0.88, s, e - r(i, 2) * 3, side * 3.1, side * 3.7);
+  }
+  for (let i = 0; i < detail * 2; i++) {
+    const s = from + ((i + r(i, 4)) / detail / 2) * (to - from);
+    if (!bare(s)) glows.push({ at: at(s, (r(i, 5) - 0.5) * 6, 0.03), size: 2 + r(i, 6) * 1.5, paint: BLACK, strength: 0.65, flat: true });
   }
   m.use('matte');
   for (const s of CROSSINGS) if (from <= s && s < to) {

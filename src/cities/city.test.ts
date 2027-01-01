@@ -157,6 +157,17 @@ describe('a city', () => {
     }
   }, 60_000);
 
+  it('measures a halo as large as it is drawn, though it is drawn nearer', () => {
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'high' });
+    const card = (far: number, size: number) => {
+      scene.begin(camera);
+      scene.halo(0, 0, -far, size, [1, 1, 1, 1], 'mist', size);
+      return haloCover(scene, { x: 0, y: 0, z: 0, lookX: 0, lookZ: -1, wide: 1, tall: 1 });
+    };
+    // Half a metre for each metre of distance: a quarter of the picture each way.
+    for (const far of [100, 600, 1500]) expect(card(far, far / 2)).toBeCloseTo(1 / 16, 3);
+  });
+
   it('makes the same models each time', () => {
     const [a, b] = [0, 1].map(() => createCity(PARIS, CYBERPUNK, path).build(3, 2).model);
     expect(a.vertices).toEqual(b.vertices);
