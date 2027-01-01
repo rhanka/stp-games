@@ -1,4 +1,3 @@
-/// <reference types="vite/client" />
 import sheet from './icons.svg?raw';
 
 let placed = false;
