@@ -64,7 +64,17 @@ export class City {
   private readonly exact = typeof requestAnimationFrame === 'undefined';
   private wet: boolean;
 
-  constructor(readonly place: Place, readonly theme: Theme, readonly path: Path, private readonly options: CityOptions = {}) {
+  // The offline street checker and browser capture also import this class.
+  readonly place: Place;
+  readonly theme: Theme;
+  readonly path: Path;
+  private readonly options: CityOptions;
+
+  constructor(place: Place, theme: Theme, path: Path, options: CityOptions = {}) {
+    this.place = place;
+    this.theme = theme;
+    this.path = path;
+    this.options = options;
     this.count = piecesOf(path.length);
     if (this.count !== place.sees.length) throw new Error(`The track of ${place.id} has ${this.count} pieces, and its data ${place.sees.length}: the circuit is not the one of the place`);
     this.wet = theme.road.wet !== null;
