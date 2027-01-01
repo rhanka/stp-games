@@ -54,7 +54,7 @@ export const TODAY: Theme = {
     rim: { direction: [0.6, 0.35, -0.7], color: [0.25, 0.3, 0.4] },
     window: { direction: [0.35, 0.45, -0.8], outer: 0.86, inner: 0.98, color: [0.9, 1, 1.12] },
     occlusion: { radius: 1.5, strength: 0.5 },
-    haze: { color: [0.64, 0.73, 0.83], density: 0.0011, start: 36, most: 0.42, sun: [0.1, 0.07, 0.03] },
+    haze: { color: [0.64, 0.73, 0.83], density: 0.0017, start: 50, most: 0.62, sun: [0.1, 0.07, 0.03] },
     exposure: 1,
     saturation: 1.04,
     vignette: 0.12,
@@ -85,6 +85,6 @@ export const TODAY: Theme = {
   crowd: { density: 1, paints: paints(0x34465e, 0x8f4438, 0xcfc8ba, 0x55654f, 0x2c2e33, 0xa98a55, 0x6d7f94, 0x7c6a5c) },
   extras: [wear, green, kiosks(hex(0x24483a))],
   air,
-  fog: { near: 40, far: 1900, color: [0.82, 0.87, 0.91, 1] },
+  fog: { near: 40, far: 1250, color: [0.82, 0.87, 0.91, 1] },
   real: true,
 };

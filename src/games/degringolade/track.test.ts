@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PARIS_POINTS } from '../../cities/places/parisPoints';
 import { PARIS } from '../../cities/places/paris';
-import { CROSSINGS } from '../../cities/themes/bricksToday';
+import { CROSSING, CROSSINGS } from '../../cities/themes/bricksToday';
 import { trackOf } from './circuits';
 import './testCircuit';
 import { pathOfPlace } from './world';
 import { BEACH_GAP, zoneAt } from '../../cities/places/beach';
 import { JUNGLE_GAP, jungleZoneAt } from '../../cities/places/jungle';
-import { groundAt, HALF, isWater, liftAt, placeAt, read, roadAt, sideAt, wrap } from './track';
+import { groundAt, HALF, isWater, liftAt, PAD, placeAt, read, roadAt, sideAt, wrap } from './track';
 import { createRace } from './rules';
 import { LANES } from './things';
 
@@ -95,12 +95,19 @@ describe('Paris the other way', () => {
 describe('Paris', () => {
   it('paints no crossing of its city near the finish line or anything that a player aims at', () => {
     const track = trackOf('paris');
-    const taken = [0, ...track.pads.map(({ s }) => s), ...track.boxes, ...track.nuts.map(({ s }) => s),
-      ...track.circuit.ramps.flatMap(({ at, long }) => [at * track.length, at * track.length + long])];
+    const { ramps, lessons = {}, line } = track.circuit;
+    const near = (s: number): [number, number] => [s - 1.5, s + 1.5];
+    // From where to where, in metres of the race: the last kart of the grid stands 27 metres before the line.
+    const taken: [number, number][] = [[-29, 3], ...track.pads.map(({ s }): [number, number] => [s, s + PAD.long]), ...track.boxes.map(near), ...track.nuts.map(({ s }) => near(s)),
+      ...ramps.map(({ at, long }): [number, number] => [at * track.length, at * track.length + long]), near(track.danger), ...Object.values(lessons).map((at) => near(at * track.length))];
+    expect(taken.length).toBeGreaterThan(30);
     // The city counts from the first knot, the race from its line.
-    for (const crossing of CROSSINGS) for (const s of taken) {
-      const gap = wrap(track, crossing - track.circuit.line - s);
-      expect(Math.min(gap, track.length - gap), `${crossing} m, ${s} m`).toBeGreaterThan(15);
+    for (const crossing of CROSSINGS) for (const [from, to] of taken) {
+      const start = crossing - line;
+      // What lies between them, whoever comes first.
+      const gap = Math.min(wrap(track, from - start - CROSSING), wrap(track, start - to));
+      const apart = wrap(track, from - start) > CROSSING && wrap(track, start - from) > to - from;
+      expect(apart && gap > 15, `${crossing} m, ${from} to ${to} m`).toBe(true);
     }
   });
 

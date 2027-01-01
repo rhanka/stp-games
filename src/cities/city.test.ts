@@ -17,7 +17,7 @@ import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
 import { TODAY } from './themes/today';
-import { sceneStats } from '../gl3d/testing';
+import { haloCover, sceneStats } from '../gl3d/testing';
 
 const path = pathOf(PARIS.knots);
 /** Metres between the edge of this road and the nearest wall that the city draws. */
@@ -130,18 +130,26 @@ describe('a city', () => {
     }
   }, 60_000);
 
-  it('holds its share in the simplest drawing of Paris today, with what goes with the eye', () => {
+  it.each(['high', 'medium', 'low', 'plain'] as const)('counts in Paris today what goes with the eye, in triangles and in pixels: %s', (level) => {
     vi.stubGlobal('requestAnimationFrame', () => 0);
     const city = createCity(PARIS, TODAY, path);
     vi.unstubAllGlobals();
-    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'plain' });
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
     scene.begin(camera);
     TODAY.air!(scene, { x: 0, z: 0 });
-    expect(sceneStats(scene).triangles).toBeGreaterThan(500);
-    expect(sceneStats(scene).triangles).toBeLessThanOrEqual(AIR.plain!);
-    for (const { triangles, drawCalls } of drive(city, 'plain', 24)) {
-      expect(triangles).toBeLessThanOrEqual(SHARE.plain);
+    expect(sceneStats(scene).triangles).toBe(AIR[level]);
+    if (level === 'plain') for (const { triangles, drawCalls } of drive(city, level, 24)) {
+      expect(triangles).toBeLessThanOrEqual(SHARE[level]);
       expect(drawCalls).toBeLessThanOrEqual(25);
+    }
+    // Clouds and stains are two triangles each, but many pixels: all of them together, as a share of the picture of a phone that stands.
+    for (let s = 0; s < path.length; s += 96) {
+      const sight = { ...sightAt(s), wide: 0.56 };
+      for (let i = 0; i < 300 && (i < 4 || !city.ready); i++) {
+        scene.begin(camera);
+        drawCity(scene, city, sight, s, true);
+      }
+      expect(haloCover(scene, { ...sight, y: path.high[s] + 2.6, tall: 1.21 }), `at ${s}`).toBeLessThan(level === 'high' || level === 'medium' ? 0.4 : 0.3);
     }
   }, 60_000);
 

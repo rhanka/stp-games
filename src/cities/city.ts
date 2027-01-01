@@ -36,8 +36,10 @@ const PIECES = 21;
 const GLOWS_TO = 190;
 /** Triangles kept for the lights in the air and the wet road. */
 const LIGHTS = 1700;
-/** And, in a theme that has things that go with the eye: for them in the simplest drawing, and at the medium one for the detailed karts, whose race scene is close to its limit. */
-export const AIR: Record<string, number | undefined> = { plain: 800, medium: 1800 };
+/** And, in a theme with things that go with the eye, what they cost. */
+export const AIR = { high: 84, medium: 84, low: 42, plain: 522 } as const;
+/** And, in that theme, for the detailed karts: at the medium drawing, their whole scene is close to its own limit. */
+const KARTS = { high: 0, medium: 1200, low: 0, plain: 0 } as const;
 
 interface Made { readonly key: number; readonly model: Model; readonly glows: readonly Glow[]; readonly slot: number; used: number }
 interface Draft { readonly key: number; readonly site: Site; readonly tasks: (() => void)[] }
@@ -254,7 +256,7 @@ export class City {
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
     const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
-    let total = LIGHTS + ((this.theme.air && AIR[level]) || 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
+    let total = LIGHTS + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) break;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;

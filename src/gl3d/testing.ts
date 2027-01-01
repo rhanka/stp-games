@@ -164,3 +164,27 @@ export class RecordingRenderer3D extends Scene {
 
 /** Pass `meta.view` to get the size of a game. */
 export const createRecordingRenderer3D = (init?: RecordingRenderer3DInit): RecordingRenderer3D => new RecordingRenderer3D(init);
+
+/**
+ * How many halos lie over a point of the picture, on average: 1 when all of them together cover as many pixels as the picture has.
+ * The eye looks straight ahead; `wide` and `tall` are the tangents of half of its view. What stands before a halo is not counted: this is the most that it can cost.
+ */
+export function haloCover(scene: Scene, { x, y, z, lookX, lookZ, wide, tall }: { x: number; y: number; z: number; lookX: number; lookZ: number; wide: number; tall: number }): number {
+  const [columns, rows] = [48, 48];
+  let covered = 0;
+  for (const { data, count } of scene.batches) for (let i = 0; i < count * INSTANCE_FLOATS; i += INSTANCE_FLOATS) {
+    const light = data[i + 23];
+    if (!light) continue;
+    const [dx, dy, dz] = [data[i + 3] - x, data[i + 7] - y, data[i + 11] - z];
+    const [long, deep] = [data[i + 12] / 2, data[i + 14] / 2];
+    const [far, side] = [dx * lookX + dz * lookZ, dz * lookX - dx * lookZ];
+    for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+      const [u, v] = [((column + 0.5) / columns * 2 - 1) * wide, ((row + 0.5) / rows * 2 - 1) * tall];
+      // On the ground: where the line of sight meets it. In the air: a card that faces the eye.
+      const reach = light === 1 ? dy / v : far;
+      if (reach <= 0.2) continue;
+      if (light === 1 ? Math.abs(lookX * reach - lookZ * u * reach - dx) < long && Math.abs(lookZ * reach + lookX * u * reach - dz) < deep : Math.abs(u * reach - side) < long && Math.abs(v * reach - dy) < deep) covered++;
+    }
+  }
+  return covered / (columns * rows);
+}

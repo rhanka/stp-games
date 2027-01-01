@@ -136,7 +136,7 @@ export function facade(site: Site, front: Front): void {
       else if (detail > 0) face(theme.rail, 0, long, y0 + 0.36, y0 + 0.66, 0.8);
       if (real) {
         stone();
-        face(dim(wall, 0.74), 0, long, y0 - 0.62, y0 - 0.12, 0.015);
+        face(dim(wall, 0.74), 0, long, y0 - 0.62, y0 - 0.12, 0.05);
       }
       if (signs.hanging && near && (k === 1 || id % 2)) {
         m.use('enamel', 1.7);
@@ -147,12 +147,12 @@ export function facade(site: Site, front: Front): void {
       slab(trim, 0, long, y0 - 0.1, y0 + 0.06, 0.1);
     } else if (real && detail) {
       stone();
-      face(trim, 0, long, y0 - 0.1, y0 + 0.08, 0.03);
+      face(trim, 0, long, y0 - 0.1, y0 + 0.08, 0.06);
     }
   }
   stone();
   slab(trim, 0, long, high - 0.3, high + 0.04, 0.6, detail > 0);
-  if (real) face(dim(wall, 0.72), 0, long, high - 0.85, high - 0.3, 0.025);
+  if (real) face(dim(wall, 0.72), 0, long, high - 0.85, high - 0.3, 0.05);
 
   // The ground is darker at the foot of the wall.
   if (real && near) {
@@ -186,19 +186,22 @@ export function facade(site: Site, front: Front): void {
     m.use('enamel', lit.shops * (0.6 + inside * 0.7));
     face(theme.night ? dim(pick(lit.paints, inside), 0.55) : real ? pick(theme.glass, inside) : hex(0x9a7a50), a0, a1, 0.55, top, cut ? -0.25 : 0);
     if (real && open) {
-      // What is in the window, under a row of lamps.
+      // What is in the window, and, near the eye, lamps on their rail.
       m.use('matte');
-      face(hex(0x947148), a0, a1, 0.55, 1.35, cut ? -0.22 : 0.01);
-      m.use('matte', 0.5);
-      for (let u = a0 + 0.7; u < a1 - 0.3; u += cut ? 1.6 : 3.2) face(hex(0xffd48d), u, u + 0.24, 2.6, 2.84, cut ? -0.2 : 0.02);
+      face(hex(0x947148), a0, a1, 0.55, 1.35, cut ? -0.18 : 0.06);
+      if (cut) {
+        face(theme.rail, a0, a1, 2.82, 2.9, -0.16);
+        m.use('matte', 0.5);
+        for (let u = a0 + 0.7; u < a1 - 0.3; u += 1.6) face(hex(0xffd48d), u, u + 0.24, 2.62, 2.82, -0.16);
+      }
     }
     if (open) {
       m.use('satin');
       if (detail > 2) for (let u = a0 + 0.3, j = 0; u < a1 - 0.7; u += 0.9, j++) face(pick(theme.crowd.paints, chance(j, i, id)), u, u + 0.45, 0.55, 0.9 + chance(id, i, j) * 1.3, -0.2);
       const parts = Math.max(2, Math.round((a1 - a0) / 2));
       const post = (a1 - a0 - 0.12) / parts;
-      for (let j = 0; j <= parts; j++) face(paint, a0 + post * j, a0 + post * j + 0.12, 0.55, top, real ? 0.05 : 0);
-      face(paint, a0, a1, top - 0.62, top - 0.54, real ? 0.05 : 0);
+      for (let j = 0; j <= parts; j++) face(paint, a0 + post * j, a0 + post * j + 0.12, 0.55, top, real ? 0.12 : 0);
+      face(paint, a0, a1, top - 0.62, top - 0.54, real ? 0.12 : 0);
     }
     if (!near) continue;
     const word = pick(signs.words[language], chance(id, i, 41));
