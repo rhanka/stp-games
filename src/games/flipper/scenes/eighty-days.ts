@@ -337,7 +337,7 @@ function ship(w: Pen) {
   }
   w.use('wood', 'a5672f');
   w.rod([1, 0, 0], [0.95, 1.5, 0], 0.03, 5);
-  w.rod([-1.12, 0, 0], [-1.2, 1.3, 0], 0.03, 5);
+  w.rod([-1.28, 0, 0], [-1.3, 1.3, 0], 0.03, 5);
   w.use('sail', IVORY);
   w.sheet((u, v) => [lerp(1, 1.35, u * (1 - v)), lerp(0.36, 1.32, v) + 0.1 * u * (1 - v), 0.09 * Math.sin(u * 3) * (1 - v)], 3, 3);
 }
@@ -534,7 +534,8 @@ export function eightyDays(world: World): Scenery {
   const at: [number, number, number, number] = [0, 0, 0, 0];
 
   const show = models({
-    lights, ship, engine, wagon, wheels, trunk, sledge, gong, trolley, cloud,
+    lights, ship, engine, wheels, trunk, sledge, gong, trolley, cloud,
+    wagon: (w) => w.at(0, -0.28, 0, () => wagon(w)),
     wave: (w) => waves(w, [DEEP, '5592a0', 'f4f8fc']),
     bridge(w) {
       const [x, y, z] = ramp[hinge];
@@ -610,7 +611,7 @@ export function eightyDays(world: World): Scenery {
       w.lathe(MAP[0], 0.04, MAP[1], [[0.2, 0], [0.16, 0.05], [0, 0.07]], 18); // low: a ball rolls over it
       trestle(w);
       plankRamp(w, ramp.slice(0, hinge + 1), 1.1, WAY, IVORY, 1, 1.75);
-      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 });
+      wireRail(w, byId.coast.def.path!, hex('e0b86a'), [0.4, 0.593, 0.778], { x: LANE, height: 0.55 }, undefined, 2);
       if (room) {
         slope(w);
         w.at(-6.6, 0, 5.05, () => {
@@ -680,7 +681,7 @@ export function eightyDays(world: World): Scenery {
       along(CROSSING, steamer(view), at);
       const [bx, by, bz] = at;
       r.push();
-      r.translate(bx + 0.72, by, bz);
+      r.translate(bx + 0.72, by - 0.12, bz);
       r.rotateY(0.45 * at[3] * (bx > 3 ? 1 : 0.3));
       r.rotateZ(2 * RAD * Math.sin(time * 1.7));
       show.ship(r);
@@ -696,8 +697,8 @@ export function eightyDays(world: World): Scenery {
         r.push();
         r.translate(at[0], at[1] + 0.16, at[2]);
         r.rotateY(at[3]);
-        for (const x of i ? [-0.34, 0.02, 0.4] : [-0.3, 0.3]) stand(r, show.wheels, x, 0, 0, 0, 0, -gone / 0.15);
-        stand(r, i ? show.engine : show.wagon, 0, -0.04, 0, 0, i ? 0 : -0.55 * tips(view));
+        for (const x of i ? [-0.34, 0.02, 0.4] : [-0.3, 0.3]) stand(r, show.wheels, x, i ? 0 : -0.28, 0, 0, 0, -gone / 0.15);
+        stand(r, i ? show.engine : show.wagon, 0, -0.04, 0, 0, i ? 0 : -0.30 * tips(view));
         r.pop();
       }
       smoke(r, at[0] + 0.4 * Math.cos(at[3]), at[1] + 1.15, at[2] - 0.4 * Math.sin(at[3]), time * (rides ? 2 : 1), rides || view.age('station') < 1.4 ? 6 : 3, 0.62); // more of it with the whistle

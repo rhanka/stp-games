@@ -38,9 +38,9 @@ export const day = (view: Trip) => Math.min(view.told >= 0 ? 79 : 80, 1 + Math.f
 export const CROSSING = trackOf(table.parts.steamer.path as readonly Point[]);
 /** The way of the ball, so that of the wagon under it. The rails, with the engine, go straight on where it leaves them. */
 const RIDE = trackOf(table.parts.train.path as readonly Point[]);
-export const TRACK = trackOf([...table.parts.train.path.slice(0, 8), [3.1, 0.95, 6.6], [3.1, 0.95, 8.6]] as Point[]);
+export const TRACK = trackOf([...table.parts.train.path.slice(0, 8), [2.74, 0.48, 6.25], [2.72, 0.48, 8.6]] as Point[]);
 /** Where the wagon waits, high enough for a ball to pass under it, and where the engine stops. */
-const [WAITS, STOPS] = [1.75, TRACK.at[TRACK.points.findIndex(([x, , z]) => x > 2.9 && z > 4.9)]];
+const [WAITS, STOPS] = [1.75, TRACK.at[TRACK.points.findIndex(([, , z]) => z > 7)]];
 /** How far the wagon is on its way: it comes down for the ball that is in the station, stays under it to the end, then comes back. */
 export function train(view: Trip): number {
   const ball = view.riding('train');

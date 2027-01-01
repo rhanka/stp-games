@@ -225,7 +225,8 @@ export function norseMyths(world: World): Scenery {
   const coils = ['coil1', 'coil2'].map(middle);
   const giants = ['giant1', 'giant2', 'giant3'].map((id) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], size: (byId[id].def.r ?? 0.62) / 0.6 }));
   const [wx, wz] = byId.well.def.at!;
-  const way = curve(byId.bifrost.def.path!, 0.3);
+  // The glass ends above the gate. The last, steep part of the way is the drop to the floor.
+  const way = curve(byId.bifrost.def.path!, 0.3).slice(0, -5);
   const near = { at: [wx, 1.1, wz + 0.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 3 };
   const fire = { at: [ANVIL[0] + 0.3, 0.9, ANVIL[1]] as Vec3, color: [...EMBERS] as [number, number, number], reach: 2.2 };
   const across: [number, number] = [0, 0];
