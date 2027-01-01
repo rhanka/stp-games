@@ -166,7 +166,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
         lookFrom(degrees, WIDE_FAR_END, [...played, SHOWN[2]]);
         const near = pose.scale / (1 - pose.lens * ((NEAR_END - MIDDLE) * Math.cos(pose.pitch) + HIGH * Math.sin(pose.pitch)));
         if (2 * SIDE * near >= WIDTH * width) break;
-      } else for (let degrees = LOW; degrees <= (clear ? STEEPEST : STEEP); degrees++) {
+      } else for (let degrees = LOW; degrees <= (clear ? 74 : STEEP); degrees++) {
         lookFrom(degrees, FAR_END, clear ? played : SHOWN);
         if (highest(pose, clear ? played : SHOWN.slice(2)) <= y + (clear ? 1 : OVER)) break; // the table takes the height too
       }
