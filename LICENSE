@@ -42,6 +42,12 @@ documentation. Les éléments de tiers énumérés dans NOTICE conservent leurs
 conditions. Les deux versions de la licence des jeux ont la même valeur.
 En cas de divergence, vous pouvez invoquer celle qui vous est la plus favorable.
 
+Chaque version web distribuée inclut le dossier hors ligne licences/ avec les
+pages en français et en anglais (licences/fr.html, licences/en.html) ainsi que
+les copies .txt exactes des licences et avis applicables, accessibles depuis
+le catalogue et les réglages des parents. Voir « What every build must carry »
+dans SPLIT.md.
+
 Cette carte s’applique à toute version qui l’inclut. Les versions jusqu’à
 la 0.2.194 incluse ont été publiées avec la licence MIT à la racine du dépôt.
 Les destinataires conservent tous les droits valablement accordés sous MIT.
@@ -145,6 +151,11 @@ Paris data.
 See NOTICE and the upstream exceptions in SPLIT.md, including those
 inside game files. The map and its engine-only type declaration in SPLIT.md
 may be reused under Apache 2.0.
+
+Each distributed web build carries an offline licences/ directory containing
+bilingual HTML notice pages (licences/fr.html and licences/en.html) and exact
+.txt copies of the applicable licences and notices, linked from the catalogue
+and parent settings. See “What every build must carry” in SPLIT.md.
 
 This map applies to every version that ships it. Versions up to and
 including 0.2.194 were published with MIT as the top-level licence.

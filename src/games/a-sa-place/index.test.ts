@@ -6,7 +6,7 @@ import { approximate } from '../../ergo/approximate';
 import { createRecordingRenderer3D } from '../../gl3d/testing';
 import { fullRound, opening, SECONDS } from './fullRound';
 import module, { tutorialOf } from './index';
-import { CLOSE, layOut, layOutPage, LOW, PAPER, SMALLEST, STRIP, TASK, UNDER_TASK } from './page';
+import { CLOSE, layOut, layOutPage, LOW, PAPER, runsOf, SMALLEST, STRIP, TASK, UNDER_TASK } from './page';
 import { CHECK, same, SPOT_RECTS, spotAt, trayRect, VIEW } from './room';
 import { check, createRound, isDone, type Level, LEVELS, missing, pageOf, place, sentencesOf, start, type State } from './rules';
 import { en, fr } from './texts';
@@ -703,6 +703,14 @@ describe('layout', () => {
     // A text of five lines keeps the whole paper.
     const long = Array.from({ length: 5 }, () => 'Le petit cadeau est à côté de la boîte.');
     expect(layOutPage(r, fr.task, long, []).task).toBeNull();
+  });
+
+  it('keeps character offsets when a line breaks without a space', () => {
+    const r = { measureText: (text: string) => [...text].length };
+    const text = '𠮷「左边」，到A。';
+    const { runs } = runsOf(r, [text], 1, true, 4, 0);
+    expect(runs.map(({ text, from }) => [text, from])).toEqual([['𠮷「左', 0], ['边」，到', 4], ['A。', 8]]);
+    for (const run of runs) expect(text.slice(run.from, run.from + run.text.length)).toBe(run.text);
   });
 
   it('underlines the letters that it is told to', () => {

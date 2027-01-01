@@ -3,7 +3,8 @@ import { signal } from '@preact/signals';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GameModule, GameShape, InputEvent, Outcome } from '../core/contract';
+import type { GameModule, GameShape, InputEvent, LateView, Outcome, PadFrame } from '../core/contract';
+import { createGamepads } from '../core/gamepads';
 import { createSession } from '../core/session';
 import type { GLRendererInit } from '../gl/renderer';
 import { SceneRenderer } from '../gl3d/renderer';
@@ -494,5 +495,143 @@ describe('one picture', () => {
     await act(() => render(null, page.root as unknown as Element));
     calls.length = 0;
     expect(count(2)).toEqual([0, 0]);
+  });
+});
+
+describe('opt-in gamepads with GameCanvas composition', () => {
+  interface FakePad {
+    id: string;
+    index: number;
+    connected: boolean;
+    mapping: GamepadMappingType;
+    axes: number[];
+    buttons: { pressed: boolean; touched: boolean; value: number }[];
+    timestamp: number;
+  }
+  const makePad = (index: number): FakePad => ({
+    id: `Pad ${index}`,
+    index,
+    connected: true,
+    mapping: 'standard',
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
+    timestamp: 100,
+  });
+  const press = (pad: FakePad, idx: number, on: boolean, value = on ? 1 : 0) => {
+    pad.buttons[idx] = { pressed: on, touched: on || value > 0, value };
+  };
+  const joinAndReady = (channel: ReturnType<typeof createGamepads>, ...pads: FakePad[]) => {
+    channel.poll();
+    for (const p of pads) press(p, 0, true);
+    channel.poll();
+    for (const p of pads) press(p, 0, false);
+    channel.poll();
+    channel.poll();
+    for (const p of pads) press(p, 0, true);
+    channel.poll();
+    for (const p of pads) press(p, 0, false);
+    channel.poll();
+  };
+
+  it('M1: delivers reset on a lost-3D-context blocked pause and composes pointer + gamepad release', async () => {
+    const [p0, p1] = [makePad(0), makePad(1)];
+    const padFrames: PadFrame[] = [];
+    const module: GameModule = {
+      meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: '1-4', view: { width: 190, height: 200 } },
+      scene: SceneRenderer,
+      create: () => ({
+        status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null),
+        input(event) { inputs.push(event); },
+        gamepads(f) { padFrames.push(f); },
+        update() {}, render() {}, render3d() {}, dispose() {},
+      }),
+    };
+    const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
+    const channel = createGamepads({ session, max: 2, target: 2, events: null, getGamepads: () => [p0, p1] as unknown as (Gamepad | null)[] });
+    joinAndReady(channel, p0, p1);
+    inputs.length = 0;
+    session.start({});
+    await act(() => render(h(GameCanvas, { meta: module.meta, session }), page.root as unknown as Element));
+    settle();
+
+    // Hold pointer + button 0 + trigger 7 and advance a real frame through GameCanvas.
+    const canvas = one('canvas');
+    canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, clientX: 50, clientY: 260 }));
+    press(p0, 0, true);
+    press(p0, 7, true, 0.9);
+    frame();
+    frame();
+    expect(padFrames.at(-1)?.[0]).toMatchObject({ held: { 0: true, 7: true } });
+
+    // Trigger real 3D context loss -> openView calls session.block(texts.lost) -> blocks THEN pauses.
+    inputs.length = padFrames.length = 0;
+    events.onLost();
+    expect(session.blocked.value).not.toBeNull();
+    expect(session.state.value.phase).toBe('paused');
+    // Both pointer cancel and gamepad reset frame must reach the game even though blocked is set.
+    expect(inputs).toMatchObject([{ type: 'pointer', phase: 'cancel' }]);
+    expect(padFrames).toHaveLength(1);
+    expect(padFrames[0][0]).toEqual({ axis: 0, held: { 0: false, 1: false, 7: false }, edges: [], reset: true });
+
+    // After restore and resume, still-held button 0 stays muted until released.
+    padFrames.length = 0;
+    events.onRestore();
+    session.resume();
+    frame();
+    frame();
+    expect(padFrames.at(-1)?.[0]).toEqual({ axis: 0, held: { 0: false, 1: false, 7: false }, edges: [] });
+    channel.dispose();
+  });
+
+  it('M2: preserves ordered button presses made while LateView.held is true through GameCanvas', async () => {
+    const [p0, p1] = [makePad(0), makePad(1)];
+    const padFrames: PadFrame[] = [];
+    const late = signal<LateView | null>({ phase: 'coming', held: true });
+    const module: GameModule = {
+      meta: { id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: '1-4', view: { width: 190, height: 200 } },
+      create: () => ({
+        status: signal(''), score: signal(null), outcome: signal<Outcome | null>(null),
+        view: { shown: signal('2d' as const), moved: signal(false), turn() {}, show() {}, late },
+        input() {}, gamepads(f) { padFrames.push(f); }, update() {}, render() {}, dispose() {},
+      }),
+    };
+    const session = createSession(module, { policy: { refusal: () => null, record() {} }, seed: () => 1 });
+    const channel = createGamepads({ session, max: 2, target: 2, events: null, getGamepads: () => [p0, p1] as unknown as (Gamepad | null)[] });
+    joinAndReady(channel, p0, p1);
+    session.start({});
+    await act(() => render(h(GameCanvas, { meta: module.meta, session }), page.root as unknown as Element));
+    settle();
+    padFrames.length = 0;
+
+    // While view is held: press and release button 0 across browser frames.
+    press(p0, 0, true);
+    frame();
+    press(p0, 0, false);
+    frame();
+    expect(padFrames).toHaveLength(0);
+
+    // Once unheld, the next step receives down then up in order.
+    late.value = null;
+    frame();
+    frame();
+    expect(padFrames[0][0]).toMatchObject({
+      held: { 0: false, 1: false, 7: false },
+      edges: [{ button: 0, phase: 'down' }, { button: 0, phase: 'up' }],
+    });
+    channel.dispose();
+  });
+
+  it('never touches navigator.getGamepads for a game that does not opt in', async () => {
+    const getGamepads = vi.fn(() => []);
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads }, configurable: true });
+    try {
+      await open('2d');
+      frame();
+      expect(getGamepads).not.toHaveBeenCalled();
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'navigator', previous);
+      else delete (globalThis as { navigator?: unknown }).navigator;
+    }
   });
 });

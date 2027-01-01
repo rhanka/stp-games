@@ -1,3 +1,4 @@
+import { visualUnits } from '../../core/words';
 import { useId } from 'preact/hooks';
 import { t } from '../learning/texts';
 import { library } from '../library';
@@ -31,7 +32,7 @@ export function GameBox({ meta, isNew = false, onToggle }: { meta: CardMeta; isN
         <Cover id={meta.id} print />
         {wait !== null && <WaitSign id={`${id}-wait`} wait={wait} />}
         <h3 id={`${id}-title`}>
-          <span class="g-box-title" style={{ '--g-letters': meta.title.length }}>{meta.title}</span>
+          <span class="g-box-title" style={{ '--g-letters': visualUnits(meta.title) }}>{meta.title}</span>
           {isForTwo(meta) && <span class="g-two" aria-hidden="true"><Pawn size="l" /><Pawn size="m" /></span>}
         </h3>
         <span class="g-badges" aria-hidden="true">

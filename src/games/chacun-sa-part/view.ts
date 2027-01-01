@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 /** What is flat in both views: the order, the knives, the buttons, the numbers, and what shows a mistake. Then the flat view of the same counter. */
 import { tied } from '../../core/words';
 import { mix, withAlpha } from '../../gl/color';
@@ -28,8 +29,8 @@ const MARGIN = 10;
 /** Cuts a sentence into lines of at most this width. */
 export function cutIn(r: Pick<Renderer, 'measureText'>, text: string, size: number, width: number, bold = false): string[] {
   const lines = [''];
-  for (const word of tied(text).split(' ')) {
-    const longer = lines.at(-1) === '' ? word : `${lines.at(-1)} ${word}`;
+  for (const [word, join] of tokensOf(tied(text))) {
+    const longer = lines.at(-1) === '' ? word : `${lines.at(-1)}${join}${word}`;
     if (lines.at(-1) !== '' && r.measureText(longer, size, bold ? BOLD : undefined) > width) lines.push(word);
     else lines[lines.length - 1] = longer;
   }

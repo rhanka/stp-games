@@ -92,3 +92,26 @@ it('goes on without a picture while the renderer is late, and still draws the st
   session.input({ type: 'action', action: 'primary', phase: 'down' });
   expect(drawn).toEqual([undefined, undefined, 'finished']);
 });
+
+it('skips drawing and stops the loop when a session onStep poll pauses before the tick', () => {
+  let pauseNext = false;
+  let polls = 0;
+  const { session, drawn, heard, frame, waiting } = setup({ endOn: 'input' });
+  const stopHook = session.onStep((_game, phase) => {
+    if (phase !== 'poll') return;
+    polls++;
+    if (pauseNext) session.pause();
+  });
+  frame();
+  expect(polls).toBe(1);
+  expect(drawn).toHaveLength(1);
+  const heardBefore = heard.length;
+  pauseNext = true;
+  frame();
+  expect(polls).toBe(2);
+  expect(session.state.peek().phase).toBe('paused');
+  expect(heard.length).toBe(heardBefore);
+  expect(drawn).toHaveLength(1);
+  expect(waiting()).toBe(false);
+  stopHook();
+});

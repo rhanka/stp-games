@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { signal, type Signal } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
 import type { Action, GameModule, InputEvent, LateView, Outcome } from './contract';
 import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy, type Stop } from './session';
@@ -473,5 +473,180 @@ describe('a key while a finger is down', () => {
     const { session, send } = listening('one', (event) => event.type === 'pointer' && event.phase === 'cancel');
     expect(send(at('down', 1), key('primary'))).toEqual([at('down', 1), at('cancel', 1)]);
     expect(session.state.peek().phase).toBe('ended');
+  });
+});
+
+describe('generic onStep hook', () => {
+  function hookSession(late?: Signal<LateView | null>) {
+    const order: string[] = [];
+    const events: RoundEvent[] = [];
+    const outcome = signal<Outcome | null>(null);
+    const acted = vi.fn();
+    const session = createSession({
+      meta: { id: 'demo', title: '', summary: '', learning: '', rules: [], players: '1-4', view: { width: 10, height: 10 } },
+      create: () => ({
+        status: signal(''), score: signal(null), outcome,
+        ...(late && {
+          view: { shown: signal('2d' as const), moved: signal(false), turn() {}, show() {}, late },
+        }),
+        input() {},
+        update() { order.push('update'); },
+        render() {},
+        dispose() {},
+      }),
+    }, { policy: { refusal: () => null, record: (e) => events.push(e) }, seed: () => 1, acted });
+    return { session, order, events, outcome, acted };
+  }
+
+  it('calls poll before tick, step before each fixed update, counts interaction only when step returns true, and settles on outcome', () => {
+    const { session, order, events, outcome, acted } = hookSession();
+    let shouldAct = false;
+    let endOnNextStep = false;
+    const stop = session.onStep((_game, phase) => {
+      order.push(phase ?? 'step');
+      if (phase === undefined) {
+        if (endOnNextStep) outcome.value = { result: 'won', message: 'Fini' };
+        return shouldAct;
+      }
+      return false;
+    });
+
+    session.start({});
+    session.tick(0.05); // 1 poll + 3 fixed steps
+    expect(order).toEqual(['poll', 'step', 'update', 'step', 'update', 'step', 'update']);
+    expect(acted).not.toHaveBeenCalled();
+
+    order.length = 0;
+    shouldAct = true;
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'step', 'update']);
+    expect(acted).toHaveBeenCalledTimes(1);
+
+    order.length = 0;
+    shouldAct = false;
+    endOnNextStep = true;
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'step']); // settled before update
+    expect(session.state.peek().phase).toBe('ended');
+    expect(events[1]).toMatchObject({ actedSeconds: 1 });
+    stop();
+  });
+
+  it('still polls while a flat view is held (LateView.held) without advancing steps', () => {
+    const late = signal<LateView | null>({ phase: 'coming', held: true });
+    const { session, order } = hookSession(late);
+    const stop = session.onStep((_game, phase) => { order.push(phase ?? 'step'); });
+    session.start({});
+    session.tick(1 / 60);
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'poll']);
+
+    late.value = null;
+    session.tick(1 / 60);
+    expect(order).toEqual(['poll', 'poll', 'poll', 'step', 'update']);
+    stop();
+  });
+
+  it('delivers reset on pause, block (even when blocked is set), stop, start and change, and skips tick if poll pauses', () => {
+    const { session, order } = hookSession();
+    let pauseOnPoll = false;
+    const stop = session.onStep((_game, phase) => {
+      order.push(phase ?? 'step');
+      if (phase === 'poll' && pauseOnPoll) session.pause();
+    });
+
+    session.start({});
+    session.pause();
+    expect(order).toEqual(['reset']);
+
+    // M1: block() sets blocked before pause() — reset must still reach the hook while playing.
+    order.length = 0;
+    session.resume();
+    session.block('Contexte perdu');
+    expect(session.blocked.peek()).toBe('Contexte perdu');
+    expect(session.state.peek().phase).toBe('paused');
+    expect(order).toEqual(['reset']);
+
+    order.length = 0;
+    session.block(null);
+    session.resume();
+    pauseOnPoll = true;
+    session.tick(1 / 60);
+    expect(session.state.peek().phase).toBe('paused');
+    expect(order).toEqual(['poll', 'reset']);
+
+    order.length = 0;
+    pauseOnPoll = false;
+    session.resume();
+    session.change({});
+    expect(order).toEqual(['reset']);
+
+    order.length = 0;
+    session.stop();
+    expect(order).toEqual(['reset']);
+    stop();
+  });
+
+  it('counts interaction only on the 60 Hz step, never when poll or reset returns true', () => {
+    const { session, events, acted } = hookSession();
+    const stop = session.onStep((_game, phase) => {
+      if (phase === 'poll' || phase === 'reset') return true;
+      return false;
+    });
+
+    session.start({});
+    session.tick(1 / 60);
+    session.pause();
+    session.resume();
+    session.stop();
+
+    expect(acted).not.toHaveBeenCalled();
+    expect(events[1]).toMatchObject({ type: 'round-end', actedSeconds: 0 });
+    stop();
+  });
+
+  it('has a single owner: a second registration replaces the first, and removing the first leaves the second active', () => {
+    const { session } = hookSession();
+    const calls: string[] = [];
+    const stopFirst = session.onStep((_game, phase) => { calls.push(`first:${phase ?? 'step'}`); });
+
+    session.start({});
+    session.tick(1 / 60);
+    expect(calls).toEqual(['first:poll', 'first:step']);
+
+    calls.length = 0;
+    const stopSecond = session.onStep((_game, phase) => { calls.push(`second:${phase ?? 'step'}`); });
+    session.tick(1 / 60);
+    expect(calls).toEqual(['second:poll', 'second:step']);
+
+    // Removing the superseded first owner must not clear the current second owner.
+    calls.length = 0;
+    stopFirst();
+    session.tick(1 / 60);
+    expect(calls).toEqual(['second:poll', 'second:step']);
+
+    // Removing the second owner leaves no hook registered.
+    calls.length = 0;
+    stopSecond();
+    session.tick(1 / 60);
+    expect(calls).toEqual([]);
+  });
+
+  it('leaves games without an onStep hook behaving exactly as before', () => {
+    const { session, order, events, acted } = hookSession();
+    const interrupted = vi.fn();
+    session.onInterrupt(interrupted);
+    session.start({});
+    session.tick(1 / 60);
+    session.pause();
+    session.resume();
+    session.block('Perdu');
+    session.block(null);
+    session.resume();
+    session.stop();
+    expect(order).toEqual(['update']);
+    expect(interrupted).toHaveBeenCalledTimes(4);
+    expect(acted).not.toHaveBeenCalled();
+    expect(events.map((e) => e.type)).toEqual(['round-start', 'round-end']);
   });
 });

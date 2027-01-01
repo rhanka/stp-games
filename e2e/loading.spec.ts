@@ -478,6 +478,7 @@ test.describe('without a connection', () => {
     await new Driver(page, 'phone', 'flipper').leaveRound();
     await page.reload();
     await expect(title).toHaveText('L’Île au trésor');
+    await settled(page);
     await next.tap();
     await expect(title).toHaveText('Vingt mille lieues sous les mers');
     const missing = decodePng(await preview.screenshot());
