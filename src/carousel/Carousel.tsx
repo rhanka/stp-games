@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createCarousel } from './core';
 import type { CarouselController, CarouselOptions } from './core';
@@ -19,6 +19,8 @@ export interface CarouselProps extends CarouselOptions {
   /** Starts at index again when the host switches to a different list. */
   listKey?: string;
   dots?: boolean;
+  /** Lets the host snap the announced item before confirming it. */
+  control?: RefObject<CarouselController | null>;
   labels?: {
     carousel: string;
     item: string;
@@ -39,7 +41,8 @@ const french = {
 export function Carousel(props: CarouselProps) {
   const { label, items, background, details, labels = french, loop } = props;
   const track = useRef<HTMLDivElement>(null);
-  const controller = useRef<CarouselController>(null);
+  const local = useRef<CarouselController>(null);
+  const controller = props.control ?? local;
   const latest = useRef(props);
   latest.current = props;
   const [active, setActive] = useState(-1);
@@ -75,6 +78,7 @@ export function Carousel(props: CarouselProps) {
     return () => {
       resize.disconnect();
       core.destroy();
+      controller.current = null;
     };
   }, []);
 
@@ -133,8 +137,8 @@ export function CarouselDots({ items, active, label, onChoose }: {
   label(index: number): string;
   onChoose(index: number): void;
 }) {
-  return <div class="carousel__dots">
-    {items.map((id, index) => <button key={id} type="button" aria-label={label(index)}
-      aria-current={index === active ? 'true' : undefined} onClick={() => onChoose(index)} />)}
+  return <div class="carousel__dots" style={{ '--dot-count': items.length }}>
+    <div>{items.map((id, index) => <button key={id} type="button" aria-label={label(index)}
+      aria-current={index === active ? 'true' : undefined} onClick={() => onChoose(index)} />)}</div>
   </div>;
 }

@@ -73,8 +73,18 @@
 }
 
 .carousel__dots {
-  display: flex;
+  flex: 0 1 calc(var(--dot-count) * 44px);
   min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.carousel__dots > div {
+  /* Find the row count at this width, then distribute dots evenly across those rows. */
+  --columns: max(1, round(down, 100cqi / 44px, 1));
+  --rows: round(up, var(--dot-count) / var(--columns), 1);
+  inline-size: calc(round(up, var(--dot-count) / var(--rows), 1) * 44px);
+  margin-inline: auto;
+  display: flex;
   flex-wrap: wrap;
   justify-content: center;
 }
@@ -101,9 +111,9 @@
   border-radius: 50%;
 }
 
-.carousel__dots button[aria-current]::befores button::before {
-  content: "";
-  background: var(--st-semantic-text-primary);
+.carousel__dots button[aria-current]::before {
+  background: var(--carousel-dot-active, var(--st-semantic-text-primary));
+  border-color: var(--carousel-dot-active, var(--st-semantic-text-secondary));
 }
 
 .carousel__announcement {

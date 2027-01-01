@@ -133,8 +133,9 @@ export function SelectionStage({ listKey, pairs, index, position, show, wake, fl
       const calm = preference.matches;
       renderer.reducedMotion = calm;
       const { listKey, pairs: fleet } = items.current;
-      const positionOfChoice = fleet.length === 1 ? 0 : position.current;
-      const { place: at } = travel(positionOfChoice, now, calm || list !== listKey);
+      const confirmed = show.current;
+      const positionOfChoice = confirmed ? settled.current : fleet.length === 1 ? 0 : position.current;
+      const { place: at, moving } = travel(positionOfChoice, now, calm || !!confirmed || list !== listKey);
       list = listKey;
       const center = Math.round(at);
       const shown = new Set<number>();
@@ -150,15 +151,15 @@ export function SelectionStage({ listKey, pairs, index, position, show, wake, fl
           const { kart, pilot } = fleet[i];
           const delta = slot - at;
           const edge = Math.min(1, Math.abs(delta));
-          const selected = show.current && slot === center ? show.current : null;
+          const selected = slot === center ? confirmed : null;
           const age = selected ? Math.max(0, (now - selected.at) / 1000) : 0;
           const greeting = selected?.kind === 'driver';
-          const nod = greeting ? Math.sin(Math.min(age / 0.46, 1) * Math.PI) * 0.3 : Math.sin(now / 1100) * 0.028;
+          const nod = greeting ? Math.sin(Math.min(age / 0.46, 1) * Math.PI) * 0.3 : 0;
           const imported = KART_MODELS.peek()?.preview(r, kart, pilot, slot === center && i === settled.current && Math.abs(delta) < 0.035);
           const pose: Motion = { calm, action: selected && !greeting ? 'podium' : 'rest', age,
-            clock: now / 1000, stage: 0, charge: 0, steer: 0, speed: 0, greeting: calm ? 0 : nod };
+            clock: age, stage: 0, charge: 0, steer: 0, speed: 0, greeting: calm ? 0 : nod };
           r.push();
-          const yaw = 2.72 + (calm ? 0 : 0.065 * Math.sin(now / 850));
+          const yaw = 2.72;
           const { angle, place, size } = slotPose(delta, span * 0.74 * direction, yaw, 0.54, 0.22);
           r.translate(place, 0, -edge * 0.55);
           r.scale(size, size, size);
@@ -178,7 +179,7 @@ export function SelectionStage({ listKey, pairs, index, position, show, wake, fl
           r.pop();
         }
       });
-      return !calm;
+      return !calm && (moving || !!confirmed);
     }, () => fail.current());
     try {
       renderer = new GLRenderer(stage, { theme, view: { width: 1, height: 1 }, reducedMotion: preference.matches,
@@ -195,9 +196,9 @@ export function SelectionStage({ listKey, pairs, index, position, show, wake, fl
     });
     const resize = new ResizeObserver(frames.resize);
     resize.observe(stage);
-    frames.visible(true);
     preference.addEventListener('change', frames.ask);
     const visible = () => frames.visible(!document.hidden);
+    visible();
     document.addEventListener('visibilitychange', visible);
     return () => {
       stop();

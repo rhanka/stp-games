@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentProps } from 'preact';
 import { Carousel } from '../../carousel/Carousel';
+import type { CarouselController } from '../../carousel/core';
 import type { GameSelection, RoundOptions } from '../../core/contract';
 import { formatNumber, locale } from '../../core/i18n';
 import { partOf } from '../../core/parts';
@@ -202,7 +203,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
   const indexOfDraft = () => Math.max(0, listing.indexOf(step === 'vehicle' ? kart : step === 'driver' ? pilot : draft.circuit));
   const [settled, settle] = useState(indexOfDraft);
   const index = Math.min(settled, listing.length - 1);
-  const position = useRef(index);
+  const control = useRef<CarouselController>(null);
   const previewPosition = useRef(index);
   const turns = useRef(0);
   const [flat, setFlat] = useState(options.vue === '2d');
@@ -273,8 +274,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     setError(false);
     const next = indexOfDraft();
     settle(next);
-    position.current = step === 'summary' ? 0 : next;
-    previewPosition.current = position.current;
+    previewPosition.current = step === 'summary' ? 0 : next;
     turns.current = 0;
     title.current?.focus({ preventScroll: true });
   }, [step]);
@@ -285,7 +285,11 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
 
   async function confirm(sprint = false) {
     if (busy.current) return;
-    if (!sprint && step !== 'summary' && Math.abs(position.current - index) > 0.035) return;
+    if (step !== 'summary') {
+      const carousel = control.current;
+      if (!carousel || carousel.index !== index) return;
+      carousel.go(index, 'instant');
+    }
     busy.current = sprint ? 'sprint' : 'classic';
     hold(true);
     setSaid(true);
@@ -313,6 +317,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (flat || matchMedia(motion).matches) proceed();
     else {
       show.current = { kind: step, at: performance.now() };
+      wake.current();
       timer.current = window.setTimeout(proceed, step === 'vehicle' ? 1050 : 470);
     }
   }
@@ -344,7 +349,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     </header>
     <div class="kart-selection-stage">
       {summary ? <div class="kart-summary-stage" aria-hidden="true">{stage}</div> : <div inert={holding}>
-        <Carousel label={words[step]} listKey={step} index={indexOfDraft()} loop dots instant={flat && !race} labels={words}
+        <Carousel control={control} label={words[step]} listKey={step} index={indexOfDraft()} loop dots instant={flat && !race} labels={words}
           items={listing.map((id, i) => ({ id, label: labels[i] }))}
           background={race ? mapStage : stage} details={details}
           onSettle={i => {
@@ -355,7 +360,6 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
             if (race && busy.current === 'classic') release();
           }}
           onPosition={(at, wrapped = 0) => {
-            position.current = at;
             if (race) raceStage.current?.style.setProperty('--offset', String(at));
             else {
               turns.current += wrapped;

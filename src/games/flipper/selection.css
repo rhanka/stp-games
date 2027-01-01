@@ -99,9 +99,8 @@
   color: var(--st-semantic-text-muted);
 }
 
+.flipper-carousel .carousel__dots { --carousel-dot-active: var(--accent); }
 .flipper-carousel .carousel__dots button[aria-current]::before {
-  background: var(--accent);
-  border-color: var(--accent);
   scale: 1.35;
 }
 

@@ -427,6 +427,7 @@ export interface ShowcaseSpec {
 export interface ShowcaseView {
   /** An asynchronously loaded preview can ask for a redraw even with motion reduced. */
   changed?: ReadonlySignal<number>;
+  /** Pose.angle is the Y-axis rotation in radians from the model’s unrotated heading. */
   draw3d(r3: Renderer3D, options: Readonly<Record<string, string>>, pose: Pose): void;
   draw2d(r: Renderer, options: Readonly<Record<string, string>>, angle: number): void;
   describe(options: Readonly<Record<string, string>>, age: Age): ShowcaseItem;
