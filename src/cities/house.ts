@@ -263,7 +263,7 @@ export function roof({ m, theme, detail }: Site, front: Front): void {
     };
     m.use('matte');
     stack(dim(trim, 0.8), low, top, -0.9, -4.4);
-    const pots = detail > 1 ? 4 : detail * 2;
+    const pots = [0, 2, 2, 4][detail];
     for (let i = 0; i < pots; i++) stack(hex(0xa5623f), top, top + 0.55, -1.1 - (i * 3.4) / pots, -1 - ((i + 0.5) * 3.4) / pots);
   }
   const bays = Math.max(1, Math.round(long / house.bay));

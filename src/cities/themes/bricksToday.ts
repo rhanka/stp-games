@@ -88,7 +88,7 @@ export function wear({ m, theme: { road: { coat: [coat], line } }, detail, from,
       if (detail === 0) continue;
       strip(0.82, s, e, h - side * 1.5, h - side * 0.7, 0.012, g - side * 1.5, g - side * 0.7);
       for (const d of [1.9, 4.8]) {
-        strip(0.95, s, e, side * (d - 0.9), side * (d + 0.9));
+        if (detail !== 2) strip(0.95, s, e, side * (d - 0.9), side * (d + 0.9));
         strip(0.9, s, e, side * (d - 0.5), side * (d + 0.5), 0.015);
       }
       strip(0.7, s, e, side * 3.4, side * 3.44);
@@ -141,7 +141,7 @@ export function green({ m, detail, from, to, at, edge, way }: Site): void {
     m.use('wood');
     m.turn(hex(0x8d8069), [x, y, z], [[0.24, 0], [0.15, 4.4]], detail > 1 ? 6 : 3);
     m.use('leaf');
-    for (let k = 0; k < (detail > 1 ? 16 : 7); k++) {
+    for (let k = 0; k < [7, 7, 10, 16][detail]; k++) {
       const r = (i: number) => chance(s, k, i);
       ball(m, mix(hex(0x3f5a2c), hex(0x7d9148), r(3)), [x + (r(2) - 0.5) * 3, y + 4.1 + r(3) * 2.8, z + (r(4) - 0.5) * 3], 0.6 + r(5) * 0.5, 5);
     }

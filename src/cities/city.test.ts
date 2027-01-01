@@ -138,7 +138,7 @@ describe('a city', () => {
     scene.begin(camera);
     TODAY.air!(scene, { x: 0, z: 0 }, 300, () => [0, 0, 0]);
     expect(sceneStats(scene).triangles).toBeGreaterThan(500);
-    expect(sceneStats(scene).triangles).toBeLessThanOrEqual(AIR);
+    expect(sceneStats(scene).triangles).toBeLessThanOrEqual(AIR.plain!);
     for (const { triangles, drawCalls } of drive(city, 'plain', 24)) {
       expect(triangles).toBeLessThanOrEqual(SHARE.plain);
       expect(drawCalls).toBeLessThanOrEqual(25);
