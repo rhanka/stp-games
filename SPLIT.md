@@ -15,14 +15,14 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 417 |
-| STP Games Free Play Licence 1.0 | 2,826 |
+| Apache 2.0 | 419 |
+| STP Games Free Play Licence 1.0 | 2,828 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,903** |
+| **Total** | **3,907** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers the company’s sound and music data within mixed files. Those
@@ -58,7 +58,7 @@ applies. No file under `src/games/` is part of the engine.
 | `src/cities` | `back.ts` `city.ts` `engine.ts` `house.ts` `letters.ts` `mark.ts` `mason.ts` `path.ts` |
 | `src/cities` | `place.ts` `street.ts` `theme.ts` |
 | `src/core` | `ages.ts` `box.ts` `categories.ts` `contract.ts` `cues.test.ts` `cues.ts` `energy.ts` `english.ts` |
-| `src/core` | `frames.test.ts` `frames.ts` `i18n.ts` `input.test.ts` `input.ts` `look.ts` `loop.test.ts` `loop.ts` |
+| `src/core` | `frames.test.ts` `frames.ts` `gamepads.test.ts` `gamepads.ts` `i18n.ts` `input.test.ts` `input.ts` `look.ts` `loop.test.ts` `loop.ts` |
 | `src/core` | `options.test.ts` `options.ts` `parts.test.ts` `parts.ts` `progressMarks.ts` `random.test.ts` `random.ts` `rhythm.test.ts` |
 | `src/core` | `rhythm.ts` `session.test.ts` `session.ts` `shares.test.ts` `shares.ts` `teacher.ts` `testing.test.ts` `testing.ts` |
 | `src/core` | `touch.test.ts` `touch.ts` `tutorial.test.ts` `tutorial.ts` `words.test.ts` `words.ts` |

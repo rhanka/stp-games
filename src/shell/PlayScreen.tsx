@@ -1,6 +1,6 @@
 import type { ComponentChild, ComponentChildren } from 'preact';
 import { useEffect, useMemo } from 'preact/hooks';
-import type { GameInstance, GameMeta } from '../core/contract';
+import type { GameInstance, GameMeta, GamepadChannel } from '../core/contract';
 import { lacksLook, skinOf } from '../core/parts';
 import type { Session, SessionState } from '../core/session';
 import type { Voice } from '../voice/voice';
@@ -35,6 +35,8 @@ interface PlayScreenProps {
   rank: Rank | null;
   levelWin?: ComponentChild;
   endActions?: ComponentChildren;
+  /** Opt-in controller channel, when the game declares `GameModule.gamepads`. */
+  gamepads?: GamepadChannel;
   onHelp(): void;
   /** Starts a round at the level under this one. */
   onEasier(): void;
@@ -42,13 +44,15 @@ interface PlayScreenProps {
   onView(view: '2d' | '3d'): void;
 }
 
-export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, endActions, onHelp, onEasier, onView }: PlayScreenProps) {
+export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWin, endActions, gamepads, onHelp, onEasier, onView }: PlayScreenProps) {
   const { game, phase } = state;
   const Panel = game.panel;
   const ViewControls = imageControls.value?.ViewControls;
   const told = !!voice?.paper.value;
+  const waiting = phase !== 'playing';
+  const [padWait, padNotice] = (waiting && gamepads?.panel()) || [];
   // The message waits behind the paper.
-  const message = useMessage(game, told || phase !== 'playing', meta.fingers === 2);
+  const message = useMessage(game, told || waiting, meta.fingers === 2);
 
   useEffect(() => {
     const toggle = (event: KeyboardEvent) => {
@@ -113,8 +117,8 @@ export function PlayScreen({ meta, session, state, voice, minutes, rank, levelWi
         />
         {Panel && phase !== 'ended' && <Panel act={session.act} />}
       </div>
-      {state.phase === 'ended' && (levelWin ?? <EndPanel actions={endActions} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
-      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} onHelp={onHelp} />}
+      {state.phase === 'ended' && (levelWin ?? <EndPanel actions={[padNotice, endActions]} disabled={padWait} meta={meta} outcome={state.outcome} earnedStars={game.stars?.value} session={session} minutes={minutes} rank={rank} onEasier={onEasier} />)}
+      {phase === 'paused' && <PausePanel meta={meta} session={session} minutes={minutes} voice={!!voice} disabled={padWait} onHelp={onHelp}>{padNotice}</PausePanel>}
     </main>
   );
 }

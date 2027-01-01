@@ -123,6 +123,13 @@ export interface Session {
    * while the game still receives input. Returns the removal.
    */
   onInterrupt(release: () => void): () => void;
+  /**
+   * Registers the single owner hook for fixed-step input sources: called with `'poll'` before each frame tick (even while held),
+   * with `undefined` before each 60 Hz `update` (return `true` on this phase only when the player acted), and with `'reset'` on pause,
+   * block, replacement or stop while playing. Single-slot: a later call replaces the previous owner, and an old removal leaves the newer
+   * owner in place. Returns the removal.
+   */
+  onStep(step: (game: GameInstance, phase?: 'poll' | 'reset') => boolean | void): () => void;
   /** Advances the game by a real duration in seconds. */
   tick(elapsed: number): void;
   render(renderer: Renderer): void;
@@ -161,6 +168,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   let shape: GameShape | null = null; // the last one that the page gave
   /** A key has ended the touch: nothing more of this finger, nor its swipe, until it is down again. */
   let touchOver = false;
+  let beforeStep: ((game: GameInstance, phase?: 'poll' | 'reset') => boolean | void) | null = null;
 
   const spend = (): Stop | null => {
     const seconds = unspent;
@@ -217,7 +225,24 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     state.value = { phase: 'ended', game: current, outcome };
   };
 
+  const runStep = (phase?: 'poll' | 'reset') => {
+    if (!beforeStep || state.peek().phase !== 'playing') return;
+    guard(() => {
+      if (beforeStep!(current!, phase) && !phase) {
+        noteActed();
+        acted?.();
+      }
+      settle();
+    });
+  };
+
+  const clear = () => {
+    interrupt();
+    runStep('reset');
+  };
+
   const steps = createFixedStep(() => {
+    runStep();
     if (!current || state.peek().phase !== 'playing') return;
     current.update(STEP);
     settle();
@@ -229,7 +254,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
    * the next seconds run unseen, and an outcome among them counts, whatever it is. A game at rest has nothing to finish.
    */
   const cutRound = (message: string, atRest = false) => {
-    interrupt();
+    clear();
     const game = current;
     if (!game || state.peek().phase !== 'playing') return;
     const score = game.score.peek();
@@ -296,7 +321,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const start = (chosen: Readonly<Record<string, string>>, prepared?: string) => {
-    interrupt();
+    clear();
     closeRound(null);
     disposeGame();
     options = resolveOptions(module.meta, chosen);
@@ -331,7 +356,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   const pause = () => {
     if (state.peek().phase !== 'playing') return;
     guard(() => current?.pause?.());
-    interrupt();
+    clear();
     // The release itself can end the round.
     if (current && state.peek().phase === 'playing') state.value = { phase: 'paused', game: current };
   };
@@ -345,7 +370,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     start,
     restart: () => start(options),
     change(changes, resume = false) {
-      interrupt();
+      clear();
       options = resolveOptions(module.meta, { ...options, ...changes });
       if (open) { // the release itself can end the round
         const paused = resume && state.peek().phase === 'paused';
@@ -402,7 +427,14 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
         if (interrupt === release) interrupt = () => {};
       };
     },
+    onStep(step) {
+      beforeStep = step;
+      return () => {
+        if (beforeStep === step) beforeStep = null;
+      };
+    },
     tick(elapsed) {
+      runStep('poll');
       if (state.peek().phase !== 'playing' || held()) return;
       guard(begin);
       const played = Math.min(Math.max(elapsed, 0), 1);
@@ -424,7 +456,7 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       guard(() => current?.render3d?.(renderer));
     },
     stop() {
-      interrupt();
+      clear();
       closeRound(null);
       disposeGame();
       state.value = { phase: 'idle' };
