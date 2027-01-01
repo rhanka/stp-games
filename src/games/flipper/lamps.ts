@@ -80,7 +80,7 @@ export function arrowState(world: World, round: Round, out: Map<string, ArrowKin
   }
 }
 
-export function createLamps(world: World, round: Round, { brass, quiet }: Colors) {
+export function createLamps(world: World, round: Round, { brass, quiet, arrowGlow = 1 }: Colors) {
   const { table, byId } = world;
   /** Every story goal way and every open floor way, once. */
   const ways = [
@@ -210,7 +210,7 @@ export function createLamps(world: World, round: Round, { brass, quiet }: Colors
             halo[3] = 0.55 * strong;
             r.halo(x, 0.07, z, sizes[i] * 2.9 * HALO, halo, true);
           }
-        } else if (!blue) shine(r, x, z, sizes[i], color, on);
+        } else if (!blue) shine(r, x, z, sizes[i] * arrowGlow, color, on);
       }
       r.pop();
     },

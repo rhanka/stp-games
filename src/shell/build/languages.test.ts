@@ -1,6 +1,7 @@
 // The texts leave the sources of the shell in a build only: here, what the sources become.
+import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { drawnAfterStart, inOneLanguage, withoutTexts } from './languages';
+import { drawnAfterStart, inOneLanguage, withoutTexts, wordsOf } from './languages';
 
 const sources = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!./*'], { query: '?raw', import: 'default', eager: true });
 const holds = Object.entries(sources).filter(([, code]) => /\bspoken\(\{ fr, en \}\)/.test(code));
@@ -18,6 +19,12 @@ it('leaves no text in the page, and one language in each file', () => {
   expect(withoutTexts(code, 'demo.ts')).toBe("import { toldOf } from '/src/core/i18n.ts';\nexport const t = (): typeof fr => toldOf(\"demo.ts\");\n");
   expect(inOneLanguage(code, 'en')).toContain('export default en;');
   expect(inOneLanguage(code, 'en')).not.toContain('spoken(');
+});
+
+it('puts the pinball show only in the late language chunk', async () => {
+  const words = await wordsOf(resolve(import.meta.dirname, '../..'));
+  const owners = [...words].filter(([, files]) => files.includes('games/flipper/stories/show.ts')).map(([id]) => id);
+  expect(owners).toEqual(['flipper/later.ts']);
 });
 
 it('has the first drawing wait for the first script, and says so when the page has changed its form', () => {

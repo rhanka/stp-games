@@ -1,3 +1,4 @@
+import { visualUnits } from '../core/words';
 import type { ComponentChildren, Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import type { GameOption } from '../core/contract';
@@ -50,7 +51,7 @@ export function StartScene({ meta, onHelp, helpButton, notes, characters = false
         ) : <span class="g-round" style={{ visibility: 'hidden' }} />}
       </div>
       <div class="g-name">
-        <h1 class="g-title" style={{ '--g-letters': Math.max(meta.title.length, 10) }}>{meta.title}</h1>
+        <h1 class="g-title" style={{ '--g-letters': Math.max(visualUnits(meta.title), 10) }}>{meta.title}</h1>
         {notes}
       </div>
       {/* Not while the game loads: as the characters, it comes with the choices. */}

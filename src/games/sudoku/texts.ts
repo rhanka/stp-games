@@ -1,15 +1,13 @@
 /**
  * Every text the player can read, in French and in English.
  *
- * A status fits on one line of the shell, MAX_STATUS characters at most. An explanation fits in the hint panel
+ * A status fits on one line of the shell. An explanation fits in the hint panel
  * and a label on its button. texts.test.ts measures all of them, in both languages.
  */
 import { spoken } from '../../core/i18n';
 import type { Words } from '../../core/words';
 import type { BoxPlace, Unit } from './rules';
 import type { Level } from './techniques';
-
-export const MAX_STATUS = 38;
 
 export type SymbolMode = 'digits' | 'shapes';
 

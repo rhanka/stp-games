@@ -5,6 +5,7 @@ import * as alice from './alice';
 import * as arabianNights from './arabian-nights';
 import * as earthToMoon from './earth-to-moon';
 import * as eightyDays from './eighty-days';
+import * as hanselAndGretel from './hansel-and-gretel';
 import * as jungleBook from './jungle-book';
 import * as norseMyths from './norse-myths';
 import * as odyssey from './odyssey';
@@ -26,4 +27,5 @@ export const STORIES: Readonly<Record<TableName, Readonly<Record<Lang, Story>>>>
   'earth-to-moon': both(earthToMoon),
   alice: both(alice),
   'jungle-book': both(jungleBook),
+  'hansel-and-gretel': both(hanselAndGretel),
 };

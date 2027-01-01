@@ -1,3 +1,4 @@
+import { tokensOf } from '../../core/canvasWords';
 import { signal } from '@preact/signals';
 import { formatProgress, isNewerProgress, readEndless, readProgress } from '../../core/bridgeProgress';
 import type { GameContext, GameInstance, Outcome } from '../../core/contract';
@@ -228,8 +229,8 @@ export function create(ctx: GameContext): GameInstance {
       const lines: string[] = [];
       let line = '';
       const text = note;
-      for (const word of tied(text).split(' ')) {
-        const more = line ? line + ' ' + word : word;
+      for (const [word, join] of tokensOf(tied(text))) {
+        const more = line ? line + join + word : word;
         if (line && r.measureText(more, size) > width - 12) {
           lines.push(line);
           line = word;

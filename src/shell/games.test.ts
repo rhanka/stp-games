@@ -5,7 +5,7 @@ import { CATEGORIES } from '../core/categories';
 import { showsScene } from '../core/contract';
 import { advance, checkTutorial, createRecordingRenderer, createTestContext, HELP_LIMIT, press } from '../core/testing';
 import { isLook, resolveOptions } from '../core/options';
-import { rulesFor } from '../core/words';
+import { rulesFor, visualUnits } from '../core/words';
 import { FluidRenderer } from '../gl3d/fluid';
 import { ScaledRenderer } from '../gl3d/scaled';
 import { SceneRenderer } from '../gl3d/renderer';
@@ -164,7 +164,7 @@ for (const [directory, module] of Object.entries(modules)) {
         for (const action of ['right', 'primary', 'down', 'left', 'up', 'secondary'] as const) {
           if (!game.outcome.value) press(game, action);
           advance(game, 1 / 3);
-          expect((game.hint?.value ?? '').length).toBeLessThanOrEqual(HELP_LIMIT);
+          expect(visualUnits(game.hint?.value ?? '')).toBeLessThanOrEqual(HELP_LIMIT);
         }
         game.render(createRecordingRenderer(meta.view));
         if (showsScene(game)) expectBudget(createRecordingRenderer3D(meta.view).record(game).stats());

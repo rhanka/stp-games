@@ -32,6 +32,7 @@ const shareWith = (ids: readonly string[], words: readonly string[]) => {
 export function gameCode(): Plugin {
   let root = '';
   let isBuild = false;
+  let words: Promise<Map<string, string[]>> | undefined;
   return {
     name: 'stp-games:code',
     configResolved(config) {
@@ -49,7 +50,8 @@ export function gameCode(): Plugin {
       if (asked[1] === undefined) return `export default [${Array.from({ length: shares }, (_, share) => `() => import('virtual:game-code-${share}')`).join(', ')}];`;
       if (!isBuild) return shareWith(['*'], []);
       const here = (name: string) => shareOf(name.split('/')[0], shares) === Number(asked[1]);
-      return shareWith(ids.filter(here), [...(await wordsOf(`${root}/src`)).keys()].filter(here));
+      words ??= wordsOf(`${root}/src`);
+      return shareWith(ids.filter(here), [...(await words).keys()].filter(here));
     },
   };
 }

@@ -33,7 +33,7 @@ export function fingerprint(hash: number, { sim }: Pick<Round, 'sim'>): number {
 }
 
 /** One mark every 10 s and one at the end: the first that differs tells in which ten seconds a wrong port leaves the way. */
-export function replay(table: Table, { level, seed, gestures }: Recorded): Played {
+export function replay(table: Table, { level, seed, gestures }: Recorded): Played & { score: number } {
   const at = new Map<number, string[]>();
   for (const word of gestures.split(' ')) {
     const [, t, what] = word.match(/^(\d+)(.+)$/)!;
@@ -51,5 +51,5 @@ export function replay(table: Table, { level, seed, gestures }: Recorded): Playe
     if (t % 600 === 0) marks.push(hex(hash));
   }
   marks.push(hex(hash));
-  return { marks, updates: t, told: round.told, balls: round.balls };
+  return { marks, updates: t, told: round.told, balls: round.balls, score: round.score };
 }

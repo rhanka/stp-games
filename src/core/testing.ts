@@ -7,7 +7,7 @@ import { resolveOptions } from './options';
 import { createRandom } from './random';
 import { createSession } from './session';
 import { createTutorial, STEP_PAUSE, type Tutorial } from './tutorial';
-import { tied } from './words';
+import { isWide, tied, visualUnits } from './words';
 import { uprightFor, VIEW_ROW } from '../shell/placeBoard';
 
 export { STEP };
@@ -193,7 +193,9 @@ export function createRecordingRenderer(init: RecordingRendererInit = {}): Recor
       calls.push({ method: 'text', args: options ? [value, x, y, size, color, valuesOf(options)] : args });
     },
     measureText(value, size, options) {
-      return [...value].length * size * ((options?.weight ?? 'normal') === 'normal' ? 0.55 : 0.6);
+      const letters = [...value];
+      const wide = letters.filter(isWide).length;
+      return size * wide + (letters.length - wide) * size * ((options?.weight ?? 'normal') === 'normal' ? 0.55 : 0.6);
     },
     texts: () => calls.flatMap((call) => (call.method === 'text' ? [call.args[0]] : [])),
     reset() {
@@ -311,8 +313,8 @@ export function checkTutorial(module: GameModule): string[] {
     const name = `step ${i + 1}`;
     for (const text of [step.text, step.keys]) {
       if (text === undefined) continue;
-      if ([...text].length > HELP_LIMIT) problems.push(`${name}: text longer than ${HELP_LIMIT} characters`);
-      if (!/^[^\s.!?…][^.!?…]*[.!?…]$/.test(text)) problems.push(`${name}: text is not one sentence`);
+      if (visualUnits(text, true) > HELP_LIMIT) problems.push(`${name}: text longer than ${HELP_LIMIT} characters`);
+      if (!/^[^\s.!?…。！？][^.!?…。！？]*[.!?…。！？]$/.test(text)) problems.push(`${name}: text is not one sentence`);
     }
     if (step.target) {
       const { x, y, width, height } = step.target;

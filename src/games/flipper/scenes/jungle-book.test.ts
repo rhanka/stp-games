@@ -5,11 +5,12 @@ import { RecordingRenderer3D } from '../../../gl3d/testing';
 import { compile, LEVELS, type LevelName } from '../physics';
 import { createRound, riding } from '../rules';
 import table from '../tables/jungle-book';
-import { solidView } from '../testing/parts';
+import { PARTS, solidView } from '../testing/parts';
 import { lostOn, seats, UNDER } from '../testing/steel';
 import { DRAWN, loose, openScene, placed } from '../testing/space';
 import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
+import { createView3D } from '../view3d';
 import {
   type Jungle, KAA_LEFT_CUE, KAA_RIGHT_CUE, kaaAim, kaaExit, LAIRS, lotusClose, monkeySwing, TIGER, TIGER_BACK, tigerEmerge, tigerHits, tigerLeap,
   tigerStepBack, TORCH_PLACES, torchFlare, torchLight, torchLit, wantedCue, WOLF_PLACES, wolfCheer,
@@ -17,7 +18,8 @@ import {
 
 const open = (reducedMotion = false, level: LevelName = 'classic') => {
   const round = createRound(compile(table, level), 3, true);
-  const view = solidView(round);
+  const scenery = PARTS[table.id].scene(round.sim.world);
+  const view = createView3D(round, () => scenery);
   round.save = 99;
   const step = (times = 1) => {
     for (let i = 0; i < times; i++) {
@@ -42,7 +44,7 @@ const open = (reducedMotion = false, level: LevelName = 'classic') => {
     round.told = true;
     say({ type: 'step', step: 3 }, { type: 'told' });
   };
-  return { round, sim: round.sim, view, step, mood, go, tellIt };
+  return { round, sim: round.sim, view, step, mood, go, tellIt, floorRGB: scenery.floorRGB };
 };
 
 const jungle = (more: Partial<Jungle> = {}): Jungle => ({
@@ -89,12 +91,12 @@ describe('the light of each step', () => {
   });
 
   it('keeps the ball of steel brighter or darker than what it rolls on, in each of them, from every seat', () => {
-    const { view, go, mood } = open();
+    const { view, go, mood, floorRGB } = open();
     for (const step of [0, 1, 2, 3]) {
       if (step > 0) go(step);
       for (let i = 0; i < 240; i++) view.update(STEP);
       const now = mood();
-      expect(lostOn(now, 'livre-de-la-jungle', UNDER['livre-de-la-jungle'], seats(view)), `${step}`).toEqual([]);
+      expect(lostOn(now, table.id, UNDER['livre-de-la-jungle'], seats(view), undefined, floorRGB), `${step}`).toEqual([]);
     }
   });
 });

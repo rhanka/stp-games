@@ -9,16 +9,30 @@ import { fingerprint, gesture, replay, type Played, type Recorded } from './repl
 
 const files = import.meta.glob('../../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
 const reference = Object.assign({}, ...Object.values(files)) as typeof physics & typeof rules;
-const rounds = Object.entries(recorded as Record<string, Recorded & Played>);
+const traces = recorded as Record<string, Recorded & Played>;
+const rounds = Object.entries(traces);
 const LEVELS = ['calm', 'classic', 'quick'] as const;
+// Scores captured from the 0.2.207 rules using the recorded inputs.
+const SCORES: Readonly<Record<string, number>> = {
+  alice: 696, 'arabian-nights': 739, 'earth-to-moon': 713, 'eighty-days': 753,
+  'hansel-and-gretel': 614, 'jungle-book': 700, 'norse-myths': 867, odyssey: 580, tales: 712,
+  'treasure-island': 692, 'twenty-thousand-leagues': 733, 'treasure-island, calm': 831, 'treasure-island, quick': 396,
+};
 
-it('has twelve recorded rounds, that go through the ten tables', () => {
-  expect(rounds).toHaveLength(12);
+it('has thirteen recorded rounds that go through all eleven tables', () => {
+  expect(rounds).toHaveLength(13);
   expect(new Set(rounds.map(([name]) => name.split(',')[0]))).toEqual(new Set(TABLE_NAMES));
 });
 
 it.each(rounds)('plays the recorded round of %s again, to the last bit', (name, { marks, updates, told, balls, ...round }) => {
-  expect(replay(TABLES[name.split(',')[0] as TableName], round)).toEqual({ marks, updates, told, balls });
+  expect(replay(TABLES[name.split(',')[0] as TableName], round)).toEqual({ marks, updates, told, balls, score: SCORES[name] });
+});
+
+it('replays the recorded Hansel and Gretel story in the reference', async () => {
+  const [load] = Object.values(import.meta.glob<{ replay: (table: unknown, input: Recorded) => Played }>('../../../../docs/design/pinball/trace.mjs'));
+  const { replay: replayReference } = await load();
+  const { level, seed, gestures, ...played } = traces['hansel-and-gretel'];
+  expect(replayReference(TABLES['hansel-and-gretel'], { level, seed, gestures })).toEqual(played);
 });
 
 describe('beside the reference', () => {

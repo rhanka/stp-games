@@ -13,7 +13,8 @@ import { hex } from '../kit';
 import { compile, LANE } from '../physics';
 import { createRound } from '../rules';
 import { TABLES } from '../tables';
-import { solidView } from './parts';
+import { createView3D } from '../view3d';
+import { PARTS } from './parts';
 import { lostOn, seats, UNDER } from './steel';
 
 const ON = Object.values(TABLES).filter((table): table is typeof table & { id: keyof typeof UNDER } => table.id in UNDER);
@@ -35,7 +36,8 @@ const warm = ([r, , b]: readonly number[]) => r / b;
 
 describe.each(ON.map((table) => [table.id, table] as const))('the evening of %s', (id, table) => {
   const round = createRound(compile(table, 'classic'), 3);
-  const view = solidView(round);
+  const scenery = PARTS[id].scene(round.sim.world);
+  const view = createView3D(round, () => scenery);
   const drawn = (theme: Theme, level: Level) => new RecordingRenderer3D({ width: 360, height: 592, theme, level }).record({ render3d: (r) => view.render(r, null) });
   const look = (theme: Theme, level: Level) => drawn(theme, level).look!;
   const at = (step: number) => {
@@ -52,7 +54,7 @@ describe.each(ON.map((table) => [table.id, table] as const))('the evening of %s'
       expect(bright(evening) / bright(day), `${step}`).toBeLessThan(step === 0 ? 0.95 : 1);
       const { fog } = look(darkTestTheme, 'plain');
       expect(look(testTheme, 'plain').fog).toBeUndefined();
-      expect(lostOn(evening, id, UNDER[id], from, { ...fog!, color: darkTestTheme.background }), `${step}`).toEqual([]);
+      expect(lostOn(evening, id, UNDER[id], from, { ...fog!, color: darkTestTheme.background }, scenery.floorRGB), `${step}`).toEqual([]);
     }
   });
 

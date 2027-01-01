@@ -24,7 +24,7 @@ declare module 'virtual:first-cards' {
 declare module 'virtual:game-code' {
   type Files<T = unknown> = Readonly<Record<string, () => Promise<T>>>;
   type ByLanguage = Readonly<Record<import('../../core/i18n').Language, Files>>;
-  /** Of each game made of parts, by `<game>` or `<game>/<value>`: its texts in one language, which its code reads as soon as it runs. Empty outside a build. */
+  /** By game, part or deferred entry: its texts in one language, read before the code runs. Empty outside a build. */
   type Words = Readonly<Record<string, Readonly<Record<import('../../core/i18n').Language, () => Promise<unknown>>>>>;
   const shares: readonly (() => Promise<{ games: Files<import('../../core/contract').GameModule>; parts: Files; stories: ByLanguage; rests: ByLanguage; laters: Files; selections: Files<import('../../core/contract').GameSelection>; gestures: Files; words: Words }>)[];
   export default shares;

@@ -81,6 +81,7 @@ export interface FlatTools {
 export const FLAT_TOOLS: FlatTools = { traced, shape, placing };
 /** What moves in the picture of a table, with the moments of the view in 3D: `told` is in seconds, and -1 before. */
 export interface FlatView extends Pick<TableView, 'time' | 'pace' | 'ball' | 'balls' | 'step' | 'since' | 'told' | 'on' | 'age' | 'left' | 'riding'> {
+  reached?: TableView['reached'];
   /** 1 when the part has just been hit, then down to 0. */
   hit(id: string): number;
   /** The room is beside the table, and not over the arch. */

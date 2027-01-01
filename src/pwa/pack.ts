@@ -11,7 +11,7 @@ export interface Pack {
   /** A part of a game, `<game>/<value>`: downloaded when the player chooses it, then kept offline. The first one is among the files of its game. */
   part?: true;
   files: PackFile[];
-  /** Those of its files that one language alone needs: the story of an escape game. */
+  /** Those of its files that one language alone needs: its words and stories. */
   only?: Partial<Record<Language, readonly string[]>>;
 }
 

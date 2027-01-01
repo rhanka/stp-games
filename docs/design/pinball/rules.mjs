@@ -26,10 +26,11 @@ export function createRound(world, seed = 1) {
   const waiting = [];
   let gust = null;
 
-  const same = (goalId, part) => goalId === part.id || Boolean(part.def.swap && part.def.mouth && goalId === part.def.swap);
+  const chainId = ({ id, def }) => def.swap && def.mouth && def.swap < id ? def.swap : id;
+  const same = (goalId, part) => goalId === part.id || chainId(byId[goalId]) === chainId(part);
   const round = {
     sim, step: 0, score: 0, balls: level.balls,
-    /** Goals of the step: { id, by?, count }, with what is left to do. `by`: the part that leads there. */
+    /** Goals of the step: { id, by?, count, meter? }, with what is left to do. `by`: the part that leads there. */
     left: [],
     /** Seconds during which a lost ball still comes back. */
     save: 0,
@@ -76,9 +77,13 @@ export function createRound(world, seed = 1) {
     blow();
     standUp();
     for (const e of sim.events) {
+      const part = byId[e.id];
       if (e.type === 'lost') lose();
-      else if (e.type === 'spin') round.score += POINTS.spinner;
-      else if (byId[e.id] && COUNTS[byId[e.id].kind] === e.type) count(byId[e.id], e);
+      else {
+        if (e.type === 'spin') round.score += POINTS.spinner;
+        const meter = e.type === 'spin' ? 'turn' : e.type === 'back' ? 'echo' : undefined;
+        if (part && (meter || COUNTS[part.kind] === e.type)) count(part, e, meter);
+      }
     }
   }
 
@@ -118,10 +123,16 @@ export function createRound(world, seed = 1) {
     round.events.push({ type: 'over' });
   }
 
-  function count(part, e) {
+  function count(part, e, meter) {
     const { id, kind, def } = part;
     if (kind === 'lane' && (/^in[LR]$/.test(id) || (e.speed < 0 && !def.both))) return; // a lane counts when the ball goes away from the player
+    const goal = round.told ? undefined : open().find((g) => (!meter || g.meter === meter) && same(g.id, part));
+    if (meter) {
+      if (goal && sim.on[part.index]) progress(part, goal, meter === 'echo' ? 2 : 1);
+      return;
+    }
     round.score += POINTS[kind];
+    if (kind === 'spinner' && e.speed < 0) return;
     if (def.size) sim.size = def.size;
     if (def.swap) {
       sim.set(id, false);
@@ -132,9 +143,11 @@ export function createRound(world, seed = 1) {
       const group = table.groups?.find((g) => g.ids.includes(id));
       if (group && !keeps(group) && group.ids.every((q) => !sim.on[byId[q].index])) waiting.push({ ids: group.ids, wait: group.back, group });
     }
-    const goal = open().find((g) => same(g.id, part));
-    if (!goal || round.told) return;
-    goal.count--;
+    if (goal) progress(part, goal, 1);
+  }
+
+  function progress({ id, kind, def }, goal, units) {
+    goal.count = Math.max(0, goal.count - units);
     round.score += POINTS.goal;
     round.events.push({ type: 'goal', id: goal.id, left: goal.count });
     if (kind === 'door' && goal.count === 0) { // it opens only when the story asks for it

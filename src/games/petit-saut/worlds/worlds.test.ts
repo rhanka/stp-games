@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { visualUnits } from '../../../core/words';
 import { CART_SIZES, type Kind, LOG_SIZES } from '../rules';
 import { WORLDS } from '.';
 import { WORLD_IDS } from './ids';
@@ -12,11 +13,11 @@ describe('worlds as data', () => {
 
   it.each(WORLDS.map((world) => [world.id, world] as const))('writes texts that fit, in both languages: %s', (_, { id, texts }) => {
     for (const { name, record, ahead, splash, twist, chapters } of [{ ...texts.fr, ...NAMES[id].fr }, { ...texts.en, ...NAMES[id].en }]) {
-      for (const status of [...Object.values(ahead), splash]) expect(status.length, status).toBeLessThanOrEqual(38);
-      for (const chapter of Object.values(chapters)) expect(chapter.length, chapter).toBeLessThanOrEqual(24);
-      expect(name.length, name).toBeLessThanOrEqual(22);
-      expect(record.length, record).toBeLessThanOrEqual(16);
-      expect(twist.length, twist).toBeLessThanOrEqual(100);
+      for (const status of [...Object.values(ahead), splash]) expect(visualUnits(status), status).toBeLessThanOrEqual(38);
+      for (const chapter of Object.values(chapters)) expect(visualUnits(chapter), chapter).toBeLessThanOrEqual(24);
+      expect(visualUnits(name), name).toBeLessThanOrEqual(22);
+      expect(visualUnits(record), record).toBeLessThanOrEqual(16);
+      expect(visualUnits(twist), twist).toBeLessThanOrEqual(100);
     }
   });
 
