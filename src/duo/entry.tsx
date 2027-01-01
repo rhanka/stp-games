@@ -13,7 +13,7 @@ export interface TogetherProps {
   onView(view: '2d' | '3d'): void;
   onLeave(): void;
   /** A round against the computer. */
-  onAlone(): void;
+  onAlone?(): void;
 }
 
 export type TogetherPage = FunctionComponent<TogetherProps>;

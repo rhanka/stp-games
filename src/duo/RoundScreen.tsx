@@ -24,7 +24,7 @@ interface RoundScreenProps {
   onRefused(): void;
   onAgain(): void;
   onLeave(): void;
-  onAlone(): void;
+  onAlone?(): void;
 }
 
 /** Milliseconds before a cut is told: most of them are over before. */
@@ -85,7 +85,7 @@ export function RoundScreen({ opened, onView, onRefused, onAgain, onLeave, onAlo
       <Sheet key="over" title={nickname} onBack={onLeave}>
         <p role="alert">{'message' in played ? played.message : texts.over}</p>
         <button type="button" class="g-play" onClick={onLeave}>{texts.toFriends}</button>
-        {!stopped && <Alone onClick={onAlone}>{texts.alone}</Alone>}
+        {!stopped && onAlone && <Alone onClick={onAlone}>{texts.alone}</Alone>}
       </Sheet>
     );
   }
@@ -93,7 +93,7 @@ export function RoundScreen({ opened, onView, onRefused, onAgain, onLeave, onAlo
     return (
       <Sheet key="waiting" title={nickname} onBack={onLeave}>
         <p role="status">{standing ? texts.waiting(nickname) : texts.opening}</p>
-        <Alone onClick={onAlone}>{texts.meanwhile}</Alone>
+        {onAlone && <Alone onClick={onAlone}>{texts.meanwhile}</Alone>}
         <button type="button" class="g-chip" onClick={onLeave}><Icon name="close" />{texts.stopWaiting}</button>
       </Sheet>
     );

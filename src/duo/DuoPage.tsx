@@ -114,7 +114,7 @@ export function DuoPage({ module, view, onView, onLeave, onAlone, game, players 
   };
   const alone = () => {
     drop();
-    onAlone();
+    onAlone?.();
   };
 
   if (stage.at === 'round') {
@@ -130,7 +130,7 @@ export function DuoPage({ module, view, onView, onLeave, onAlone, game, players 
         }}
         onAgain={() => void play(opened.friend)}
         onLeave={toList}
-        onAlone={alone}
+        onAlone={onAlone && alone}
       />
     );
   }
@@ -147,7 +147,7 @@ export function DuoPage({ module, view, onView, onLeave, onAlone, game, players 
       <Sheet key="refused" title={stage.friend.nickname} onBack={toList}>
         <p role="alert">{texts.refused(stage.friend.nickname)}</p>
         <button type="button" class="g-play" onClick={toList}>{texts.toFriends}</button>
-        <Alone onClick={alone}>{texts.alone}</Alone>
+        {onAlone && <Alone onClick={alone}>{texts.alone}</Alone>}
       </Sheet>
     );
   }
@@ -156,7 +156,7 @@ export function DuoPage({ module, view, onView, onLeave, onAlone, game, players 
       {me === undefined && <p role="status">{texts.loading}</p>}
       {me === null && <p role="status">{texts.noAccount}</p>}
       {me && <Friends me={me} friends={friends} game={id} players={players} onPlay={(friend) => void play(friend)} />}
-      <Alone onClick={alone}>{me && friends.some(({ link }) => link === 'waiting') ? texts.meanwhile : texts.alone}</Alone>
+      {onAlone && <Alone onClick={alone}>{me && friends.some(({ link }) => link === 'waiting') ? texts.meanwhile : texts.alone}</Alone>}
     </Sheet>
   );
 }
