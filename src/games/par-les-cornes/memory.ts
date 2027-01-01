@@ -1,14 +1,18 @@
-/** What the device keeps of this game, through the page: how many races were finished, and the best time at each level, in hundredths of a second. */
+/**
+ * What the device keeps of this game, through the page: `1;races;best;best;best`, how many races were finished, then the best time at each level, in
+ * hundredths of a second, empty without one. Accounts keep this text too: a new field asks for a version 2, which still reads version 1.
+ */
 import type { Level } from './levels';
 
 export interface Memory { readonly races: number; readonly best: Readonly<Partial<Record<Level, number>>> }
 const ORDER: readonly Level[] = ['tranquille', 'vif', 'feroce'];
-const whole = (text: string | undefined) => (text && /^\d{1,6}$/.test(text) ? Number(text) : 0);
+const WHOLE = /^1;\d{1,6}(;\d{0,6}){3}$/;
 
+/** A text with one broken field is broken as a whole: no time of a level is taken for that of another. */
 export function recall(text = ''): Memory {
-  const [version, races, ...times] = text.split(';');
-  if (version !== '1') return { races: 0, best: {} };
-  return { races: whole(races), best: Object.fromEntries(ORDER.flatMap((level, i) => (whole(times[i]) ? [[level, whole(times[i])]] : []))) };
+  if (!WHOLE.test(text)) return { races: 0, best: {} };
+  const [, races, ...times] = text.split(';').map(Number);
+  return { races, best: Object.fromEntries(ORDER.flatMap((level, i) => (times[i] ? [[level, times[i]]] : []))) };
 }
 export const written = ({ races, best }: Memory): string => ['1', Math.min(races, 99_999), ...ORDER.map((level) => best[level] ?? '')].join(';');
 /** After a finished race. `record`: better than a time that was already there. */
