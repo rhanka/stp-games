@@ -61,7 +61,10 @@ export async function publicFile(base, file, signal) {
   const timeout = AbortSignal.timeout(20_000);
   const answer = await fetch(url, { redirect: 'error', cache: 'no-store',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-  if (!answer.ok) throw new PublicHttpError(url.pathname, answer.status);
+  if (!answer.ok) {
+    void answer.body?.cancel().catch(() => {});
+    throw new PublicHttpError(url.pathname, answer.status);
+  }
   return Buffer.from(await answer.arrayBuffer());
 }
 

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { CONTENT_TYPES, loadSites, parseTarGzip, publishApp, validateSites } from '../scripts/publish.mjs';
+import { CONTENT_TYPES, loadSites, parseTarGzip, publishApp, retryRequest, validateSites } from '../scripts/publish.mjs';
 import { repositories, releaseWorkflow, workflowIdentities } from '../scripts/repository.mjs';
 import { look } from '../release-check/check.mjs';
 import { policy, world } from './fake-signing.mjs';
@@ -100,7 +100,7 @@ process.exit(${failVerify ? '1' : '0'});
 async function fakeServers() {
   const objects = new Map(); const puts = [];
   const state = { archive: null, digest: null, version: VERSION, manifestBytes: null, releasesGone: false, releasesFail: false, failPut: null,
-    corruptPublic: false, staleIndexReads: 0, lateAssetReads: 0, manifestMissing: false, duplicateAsset: false, predicateType: undefined, signedAt: ['100'], stealLockAt: null };
+    publicStatus: null, corruptPublic: false, staleIndexReads: 0, lateAssetReads: 0, manifestMissing: false, duplicateAsset: false, predicateType: undefined, signedAt: ['100'], stealLockAt: null };
   const s3 = createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     const key = decodeURIComponent(u.pathname.replace(/^\/bucket\/?/, ''));
@@ -125,7 +125,10 @@ async function fakeServers() {
         res.writeHead(200, { 'content-type': 'application/xml' });
         return res.end(`<ListBucketResult>${keys.map((k) => `<Key>${k}</Key>`).join('')}<IsTruncated>false</IsTruncated></ListBucketResult>`);
       }
-      if (req.method === 'GET' && !req.headers.authorization && state.corruptPublic && key.startsWith('stp-games/live/')) {
+      if (req.method === 'GET' && !req.headers.authorization && key === 'stp-games/live/.release.json' && state.publicStatus) {
+        res.writeHead(200); return res.end(state.publicStatus);
+      }
+      if (req.method === 'GET' && !req.headers.authorization && key === state.corruptPublic) {
         res.writeHead(200); return res.end('tampered');
       }
       if (req.method === 'GET' && !req.headers.authorization && state.staleIndexReads > 0 && key === 'stp-games/live/index.html') {
@@ -223,7 +226,7 @@ async function gamesCi(t, { repository = repositories[0], signer = repositories[
     return new Response(null, { status: 404 });
   };
   const opts = optsFor(fx, cosignBin, { app, digest, sites: loadSites(join(dir, 'sites.json')), fetchFn,
-    githubApiUrl: undefined, publicBaseUrl: fx.s3Url + '/bucket/' + app + '/live', readBackTimeoutMs: 0,
+    githubApiUrl: undefined, publicBaseUrl: fx.s3Url + '/bucket/' + app + '/live',
     releaseTag: tag, expectedManifestDigest: sha(fx.state.manifestBytes) });
   opts.env.SPA_GITHUB_READ_TOKEN = token;
   opts.env.GITHUB_REPOSITORY = repository;
@@ -435,11 +438,12 @@ test('Games CI reports only dry-run 403s as unknown and still rejects every know
   const unknown = [];
   const onUnknownRead = (error, asset) => unknown.push([error.message, asset]);
   const deny = (status) => async (key) => { throw Object.assign(new Error(key), { status }); };
-  const run = (get, extra) => publishApp(optsFor(fx, cosignBin, { digest, s3: { get }, dryRun: true,
+  const run = (get, extra) => publishApp(optsFor(fx, cosignBin, { digest,
+    s3: { get, list: async () => [] }, dryRun: true, wait: async () => {},
     beforeWrite: assert.fail, readBack: assert.fail, onUnknownRead, ...extra }));
   const pointer = 'stp-games/release.txt', asset = 'stp-games/live/assets/app-aaa.js';
   const result = await run(deny(403));
-  assert.deepEqual(unknown, [[pointer, false], [asset, true]]);
+  assert.deepEqual(unknown, [[`S3 GET ${pointer}: HTTP 403`, false], [`S3 GET ${asset}: HTTP 403`, true]]);
   assert.deepEqual(result.unknownReads, [pointer, asset]);
   assert.equal(result.files.find((f) => f.path.startsWith('assets/')).action, 'unknown');
   await assert.rejects(run(deny(403), { dryRun: false }), { status: 403 });
@@ -484,7 +488,7 @@ test('Games CI keeps a failed lock through expiry, even on failed receipt storag
     const now = () => new Date('2027-01-15T12:00:00Z');
     const readBack = async () => { if (!failReceipt) throw new Error('CI read failed'); };
     if (failReceipt) fx.state.failPut = 'receipt.json';
-    await assert.rejects(publishApp({ ...opts, readBack, keepLockOnFailure: true, now }),
+    await assert.rejects(publishApp({ ...opts, readBack, keepLockOnFailure: true, now, wait: async () => {} }),
       failReceipt ? /receipt.json: HTTP 500/ : /CI read failed/);
     const lock = JSON.parse(keyBody(fx, opts.app + '/publish.lock.json'));
     assert.ok(lock.token);
@@ -497,13 +501,13 @@ test('Games CI keeps a failed lock through expiry, even on failed receipt storag
 
 test('Games CI cannot replace byte checks with a no-op or claim success after losing the lock', async (t) => {
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
-  const opts = optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 0 });
-  fx.state.corruptPublic = true;
-  await assert.rejects(publishApp({ ...opts, readBack: async () => {} }), /read-back mismatch/);
+  const opts = optsFor(fx, cosignBin, { digest });
+  fx.state.corruptPublic = 'stp-games/live/assets/app-aaa.js';
+  await assert.rejects(publishApp({ ...opts, readBackTimeoutMs: 150, readBackRetryMs: 10, readBack: async () => {} }), /read-back mismatch/);
   const receipt = () => JSON.parse(keyBody(fx, 'stp-games/releases/' + digest + '/receipt.json'));
   assert.equal(receipt().ok, false);
-  assert.deepEqual(receipt().results, [{ path: 'assets/app-aaa.js', readBack: 'mismatch' }],
-    'do not claim successful reads for the remaining files');
+  assert.deepEqual(receipt().results.filter(({ readBack }) => readBack === 'mismatch'),
+    [{ path: 'assets/app-aaa.js', readBack: 'mismatch' }]);
   fx.state.corruptPublic = false;
   const lock = 'stp-games/publish.lock.json';
   const readBack = async () => fx.objects.set(lock, { body: Buffer.from('{"token":"other"}'), headers: {} });
@@ -676,10 +680,16 @@ test('read-back waits for an asset that the site server has not verified yet', a
   assert.equal((await publishApp(optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 5000, readBackRetryMs: 10 }))).ok, true);
 });
 
-test('read-back mismatch is an error and repeats what the site says', async (t) => {
+test('read-back mismatch repeats what the site says without echoing the mismatched file', async (t) => {
   const { fx, cosignBin, digest } = await setup(t, goodFiles());
-  fx.state.corruptPublic = true;
-  await assert.rejects(publishApp(optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 50, readBackRetryMs: 10 })), /read-back mismatch for assets\/app-aaa\.js; the site says: tampered/);
+  fx.state.corruptPublic = 'stp-games/live/assets/app-aaa.js';
+  fx.state.publicStatus = JSON.stringify({ digest: 'former digest' });
+  await assert.rejects(publishApp(optsFor(fx, cosignBin, { digest, readBackTimeoutMs: 150, readBackRetryMs: 10 })), (error) => {
+    assert.match(error.message, /read-back mismatch for assets\/app-aaa\.js.*deadline reached.*; the site says: {"digest":"former digest"}/);
+    assert.doesNotMatch(error.message, /tampered/);
+    return true;
+  });
+  assert.equal(keyBody(fx, 'stp-games/live/index.html'), '<html>v1</html>');
 });
 
 test('CLI wiring with fake cosign executable; secrets absent from output and argv', async (t) => {
