@@ -60,7 +60,7 @@ const FAR_HILL = hex('1a2c38');
 const DARK_CYPRESS = hex('142a28');
 const STONE_DARK = hex('6d676d');
 const SHUTTER_XY: readonly [number, number, number][] = [[-2.05, 1.32, -1.66], [0, 1.24, -1.46], [2.05, 1.32, -1.66]];
-const DOVE_PERCHES: readonly [number, number, number, number][] = [[-0.58, 2.52, -1.96, 0.32], [0.58, 2.52, -1.96, -0.32]];
+const DOVE_PERCHES: readonly [number, number, number, number][] = [[-0.68, 2.52, -1.78, 0.28], [0.68, 2.52, -1.78, -0.28]];
 const FLY_OFFSETS: readonly [number, number, number][] = [[-0.24, 0.14, 0.08], [-0.08, 0.24, 0.12], [0.1, 0.18, 0.1], [0.22, 0.28, 0.06], [0.02, 0.06, 0.14]];
 const GATE_DEFS = [
   { id: 'thornL', side: 'L' as const, mid: THORN_L_MID, angle: THORN_L_ANGLE, len: THORN_L_LEN },
@@ -124,21 +124,20 @@ function castleKeep(w: Pen) {
 
     // Central pointed tower rising to exact world y = 3.90 (local y = 4.25 from y = -0.35).
     w.use('stone', CREAM, 7);
-    w.cylinder(0, 1.62, 0, 0.92, 2.65);
-    // Stone corbelled cornice ring where the two white doves perch (world y = 2.52).
+    w.cylinder(0, 1.66, 0, 0.88, 2.72);
+    // Slender stone corbelled cornice ring & sleek pointed slate spire reaching local y = 4.25 (world y = 3.90) without hiding the slit.
     w.use('stone', STONE, 8);
-    w.cylinder(0, 2.9, 0, 1.04, 0.2);
-    // Pointed slate spire reaching local y = 4.25 (world y = 3.90).
+    w.cylinder(0, 2.98, 0, 0.94, 0.16);
     w.use('satin', ROOF_SLATE, 4);
-    w.cone(0, 3.6, 0, 1.14, 1.3);
+    w.cone(0, 3.64, 0, 0.98, 1.22);
     w.use('brass', GOLD, 2);
     w.lump(0, 4.25, 0, 0.095, 2, 7, 0);
 
-    // Distinct black vertical slit window on the upper central tower face, framed in carved stone.
+    // Distinct black vertical slit window on the upper central tower face, clearly visible from upright and wide cameras.
     w.use('stone', STONE_DARK, 3);
-    w.box(0, 2.26, 0.88, 0.34, 0.82, 0.12, 0.02);
+    w.box(0, 2.38, 0.84, 0.36, 0.88, 0.14, 0.02);
     w.use('matte', NIGHT, 0);
-    w.box(0, 2.26, 0.94, 0.15, 0.68, 0.05, 0);
+    w.box(0, 2.38, 0.92, 0.16, 0.72, 0.05, 0);
 
     // Carved stone window frames for the three arched shutter windows.
     w.use('stone', STONE_DARK, 5);
@@ -157,20 +156,20 @@ function castleKeep(w: Pen) {
     }
   });
   // Static sleeping-court bodies baked into the castle (horse body in left bay, two white dove bodies on tower cornice).
-  w.at(-2.55, 0, -1.42, () => w.scaled(0.94, 0.94, 0.94, () => horseBodyModel(w)), 0.32);
+  w.at(-2.45, 0, -1.36, () => w.scaled(1.06, 1.06, 1.06, () => horseBodyModel(w)), 0.32);
   for (let i = 0; i < DOVE_PERCHES.length; i++) {
     const [dx, dy, dz, yaw] = DOVE_PERCHES[i];
-    w.at(dx, dy, dz, () => doveBodyModel(w), yaw);
+    w.at(dx, dy, dz, () => w.scaled(1.18, 1.18, 1.18, () => doveBodyModel(w)), yaw);
   }
 }
 
-/** Glowing golden window panes behind the three castle shutters + soft light in the tower slit on awakening. */
+/** Glowing golden window panes behind the three castle shutters + warm light in the tower slit on awakening. */
 function castlePanes(w: Pen, glow: number, awake: boolean) {
   w.use('matte', awake ? GOLD : CREAM, 0, glow);
   for (const [wx, wy, wz] of SHUTTER_XY) w.box(wx, wy, wz + 0.045, 0.56, 0.6, 0.03, 0);
   if (awake) {
     w.use('matte', GOLD, 0, glow * 0.9);
-    w.box(CASTLE_AT[0], 1.91, CASTLE_AT[1] + 0.96, 0.13, 0.62, 0.03, 0);
+    w.box(CASTLE_AT[0], 2.03, CASTLE_AT[1] + 0.94, 0.14, 0.68, 0.03, 0);
   }
 }
 
@@ -222,13 +221,19 @@ function castleGrounds(w: Pen) {
   ];
   nearTrees.forEach(([x, z, tall, wide, tone], i) => parkTree(w, x, -0.35, z, tall, wide, tone, i + 1));
 
-  // Continuous overlapping distant hills & woodland tree crowns along z ≈ -12 so no straight horizon line ever cuts the sky.
-  for (let i = -16; i <= 16; i++) {
-    const x = i * 2.45 + 0.55 * Math.sin(i * 2.3);
-    const tall = 3.8 + 1.3 * Math.cos(i * 1.47) + 0.65 * Math.sin(i * 2.7);
-    const depth = -12.1 + 0.64 * Math.cos(i * 1.9);
-    parkTree(w, x, -0.5, depth, tall, 1.82 + 0.4 * Math.cos(i * 2.1), i % 3 ? FAR_HILL : DARK_CYPRESS, i + 40);
-    if (i % 2 === 0) parkTree(w, x + 0.85, -0.54, depth + 2.0, tall * 0.58, 1.18, DARK_CYPRESS, i + 64);
+  // Continuous overlapping distant rolling woodland hills & tree crowns along z ≈ -12 so no straight horizon line or sky sliver ever appears.
+  for (let i = -14; i <= 14; i++) {
+    const x = i * 3.1 + 0.6 * Math.sin(i * 1.9);
+    const tall = 2.5 + 0.75 * Math.cos(i * 1.7) + 0.45 * Math.sin(i * 2.9);
+    w.use('leaf', i % 2 ? FAR_HILL : DARK_CYPRESS, i + 80);
+    w.cone(x, tall * 0.42 - 0.55, -13.0, 3.6 + 0.5 * Math.sin(i * 2.1), tall);
+  }
+  for (let i = -20; i <= 20; i++) {
+    const x = i * 2.15 + 0.45 * Math.sin(i * 2.3);
+    const tall = 3.95 + 1.35 * Math.cos(i * 1.47) + 0.68 * Math.sin(i * 2.7);
+    const depth = -12.0 + 0.64 * Math.cos(i * 1.9);
+    parkTree(w, x, -0.5, depth, tall, 2.05 + 0.45 * Math.cos(i * 2.1), i % 3 ? FAR_HILL : DARK_CYPRESS, i + 40);
+    if (i % 2 === 0) parkTree(w, x + 0.8, -0.54, depth + 2.0, tall * 0.58, 1.25, DARK_CYPRESS, i + 64);
   }
 
   // True circular silver-cream moon disc angled cleanly toward the camera (never an oval egg!).
@@ -292,9 +297,11 @@ function cookModel(w: Pen) {
   // Gleaming copper kitchen pot beside him.
   w.use('brass', COPPER, 2);
   w.lathe(0.4, 0, 0.12, [[0.2, 0], [0.26, 0.16], [0.22, 0.34], [0.25, 0.38], [0.18, 0.38]], 12);
-  // Cook in white apron & tall storybook chef hat.
+  // Cook in white apron, tall chef hat & wooden ladle over the pot.
   w.use('satin', APRON_CREAM, 1);
   w.lathe(0, 0, 0, [[0.24, 0], [0.26, 0.36], [0.2, 0.62], [0, 0.66]], 12);
+  w.use('wood', WOOD, 2);
+  w.at(0.24, 0.44, 0.12, () => w.box(0, 0, 0, 0.38, 0.045, 0.045, 0.01), 0, 0, -0.35);
   w.use('skin', hex('e5c3a8'), 2);
   w.lump(0, 0.78, 0.02, 0.16, 3, 9, 0.02);
   w.use('ceramic', DOVE_WHITE, 1);
@@ -400,6 +407,12 @@ function roseGateFrame(w: Pen, len: number) {
       w.at(0, 0.02, -0.08, () => w.cone(0, 0, 0, 0.08, 0.18), 0, -Math.PI / 2);
     });
   }
+  // Golden uphill direction chevron centred right in the open gap (+z -> -z) so the allowed shot direction reads at a glance.
+  w.use('matte', GOLD, 0, 1.1);
+  w.at(0, 0.045, 0.06, () => {
+    w.bar([-0.14, 0.08], [0, -0.1], 0, 0.035, 0.065);
+    w.bar([0, -0.1], [0.14, 0.08], 0, 0.035, 0.065);
+  });
 }
 
 /** Rose-covered petal strip mounted along the gate top, hinged so it tips back 50° (`-0.873 rad` around X) for 0.22 s on a crossing. */
@@ -668,24 +681,24 @@ export function sleepingBeauty(world: World): Scenery {
       // 3. The sleeping court behind the arch (animals stay asleep until told; warm glow marks found spots).
       // 3a. Horse head in the left courtyard bay (body baked into castleKeep).
       const horseGlow = courtFound(view, 'horse') ? 0.28 : 0;
-      stand(r, show.horseHead, -2.24, 0.6 + 0.14 * wake, -1.36, 0.32, 0, lerp(-0.55, 0.12, wake), 0.94, horseGlow);
+      stand(r, show.horseHead, -2.1, 0.66 + 0.16 * wake, -1.3, 0.32, 0, lerp(-0.55, 0.14, wake), 1.06, horseGlow);
       // 3b. Cook & sleeping flies at the kitchen archway.
       const cookGlow = wake > 0 ? 0.3 : view.step >= 2 ? 0.12 : 0;
-      stand(r, show.cook, -1.18, 0.0, -1.42, 0.18, lerp(0.18, -0.04, wake), 0, 0.92, cookGlow);
+      stand(r, show.cook, -1.08, 0.0, -1.34, 0.18, lerp(0.18, -0.04, wake), 0, 0.98, cookGlow);
       for (let i = 0; i < FLY_OFFSETS.length; i++) {
         const [fx, fy, fz] = FLY_OFFSETS[i];
         const hover = wake > 0.02 ? wake * (0.22 + 0.08 * Math.sin(time * 7 + i * 1.9)) : 0;
         const drift = wake > 0.02 ? wake * 0.14 * Math.cos(time * 5.2 + i * 2.1) : 0;
-        stand(r, show.fly, -1.12 + fx + drift, 1.24 + fy + hover, -1.36 + fz);
+        stand(r, show.fly, -1.05 + fx + drift, 1.24 + fy + hover, -1.3 + fz);
       }
       // 3c. Hound by the right courtyard steps.
       const houndGlow = courtFound(view, 'hound') ? 0.28 : 0;
-      stand(r, show.hound, 2.15, 0.0, -1.42, -0.4, lerp(0.08, -0.14, wake), 0, 0.94, houndGlow);
+      stand(r, show.hound, 2.12, 0.0, -1.36, -0.4, lerp(0.08, -0.14, wake), 0, 1.15, houndGlow);
       // 3d. Two white doves on the tower cornice: heads tucked in sleep, lifting exact 0.25 in 0.6 s on told (bodies baked into castleKeep)!
       const doveGlow = courtFound(view, 'dove') ? 0.28 : 0;
       for (let i = 0; i < DOVE_PERCHES.length; i++) {
         const [dx, dy, dz, yaw] = DOVE_PERCHES[i];
-        stand(r, show.doveHead, dx + Math.sin(yaw) * 0.16, dy + 0.24 + liftDove, dz + Math.cos(yaw) * 0.16, yaw, 0, 0, 1, doveGlow);
+        stand(r, show.doveHead, dx + Math.sin(yaw) * 0.18, dy + 0.26 + liftDove, dz + Math.cos(yaw) * 0.18, yaw, 0, 0, 1.18, doveGlow);
       }
 
       // 4. Floor spindle spot (`spindle`, fades smoothly when step 2 turns it off).

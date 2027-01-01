@@ -36,6 +36,7 @@ const CASTLE_WINGS = [-3.2, -1.25, 3.2, -1.25, 3.2, 0.14, -3.2, 0.14];
 const TOWER_BODY = [-0.92, -2.15, 0.92, -2.15, 0.92, 0.14, -0.92, 0.14];
 const TOWER_SPIRE = [-1.14, -2.15, 0, -3.45, 1.14, -2.15];
 const TOWER_SLIT = [-0.1, -1.85, 0.1, -1.85, 0.1, -1.18, -0.1, -1.18];
+const TURRET_BODY = [-0.46, -1.65, 0.46, -1.65, 0.46, 0.14, -0.46, 0.14];
 const TURRET_SPIRE = [-0.62, -1.65, 0, -2.6, 0.62, -1.65];
 const SHUTTER_BOX = [-0.26, -0.28, 0.26, -0.28, 0.26, 0.28, -0.26, 0.28];
 const SHUTTER_HALF = [-0.13, -0.28, 0.13, -0.28, 0.13, 0.28, -0.13, 0.28];
@@ -92,6 +93,8 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
     wake: number, liftDove: number, view: Parameters<NonNullable<FlatTable['behind']>>[1],
   ) => {
     move(b, cx, cz, scale).poly(CASTLE_WINGS, STONE_LIGHT);
+    move(b, cx - 3.3 * scale, cz, scale).poly(TURRET_BODY, STONE);
+    move(b, cx + 3.3 * scale, cz, scale).poly(TURRET_BODY, STONE);
     move(b, cx - 3.3 * scale, cz, scale).poly(TURRET_SPIRE, ROOF_SLATE);
     move(b, cx + 3.3 * scale, cz, scale).poly(TURRET_SPIRE, ROOF_SLATE);
     move(b, cx, cz, scale).poly(TOWER_BODY, CREAM);
@@ -155,7 +158,9 @@ export function sleepingBeautyFlat({ placing, traced }: FlatTools): Partial<Flat
         const sz = -4.8 + (i % 3) * 0.72;
         b.disc(sx, sz, 0.068, b.withAlpha(GOLD, 0.4 + 0.45 * Math.sin(time * 2 + i * 1.7)));
       }
-      for (let i = 0; i < HILLS.length; i++) b.poly(HILLS[i], i % 3 ? FLOOR_DARK : GROUND_COLOR);
+      if (!view.wide) {
+        for (let i = 0; i < HILLS.length; i++) b.poly(HILLS[i], i % 3 ? FLOOR_DARK : GROUND_COLOR);
+      }
       b.poly(GROUND, GROUND_COLOR);
       for (let i = 0; i < TREE_XS.length; i++) move(b, TREE_XS[i], -2.5 - (i % 2) * 0.6, 1.05).poly(TREE, i % 2 ? FLOOR_DARK : BRIAR);
       if (view.wide) {

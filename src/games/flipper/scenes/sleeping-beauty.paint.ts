@@ -10,10 +10,10 @@ import { COURT_MARKS, DOVE, HORSE, HOUND, ROSE_L_MID, ROSE_R_MID, SPINDLE, TOWER
 
 export const [
   FLOOR, FLOOR_DARK, SLATE, STONE, STONE_LIGHT, FLAGSTONE, BRIAR, LEAF, ROSE, ROSE_LIGHT, GOLD, CREAM,
-  IRON, IRON_LIGHT, WOOD, SHUTTER, NIGHT, ROOF_SLATE, DOVE_WHITE, HORSE_COAT, HOUND_COAT, APRON_CREAM, COPPER, MOON,
+  IRON, IRON_LIGHT, WOOD, SHUTTER, NIGHT, ROOF_SLATE, DOVE_WHITE, HORSE_COAT, HOUND_COAT, APRON_CREAM, COPPER, MOON, RUNNER,
 ] = [
   '273e49', '1b2d36', '35515e', '8c8279', 'c9bcab', '5e6f77', '26463c', '386552', '99455b', 'db7a91', 'f3c689', 'f6ead8',
-  '374049', '7f8e9a', '5c3d2d', '7a4042', '152028', '30465a', 'f2efe8', '8a5236', 'a6764c', 'ede2cf', 'b8683a', 'e8e6dc',
+  '374049', '7f8e9a', '5c3d2d', '7a4042', '152028', '30465a', 'f2efe8', '8a5236', 'c48f58', 'ede2cf', 'b8683a', 'e8e6dc', '5a3444',
 ].map(hex);
 
 /** One pointed briar leaf diamond for floor vine scrollwork. */
@@ -65,22 +65,26 @@ export function castleFloor(p: Painter) {
     }
   }
 
-  // 5. Royal rose-burgundy courtyard runner leading from the crest toward the central hedge & tower mouth.
-  p.line(-0.4, 14.5, -1.43, 9.9, 0.56, ROSE);
-  p.line(-1.43, 9.9, -2.2, 8.2, 0.46, ROSE);
-  p.line(-1.43, 9.9, -0.55, 7.2, 0.46, ROSE);
-  p.line(-0.4, 14.5, 1.62, 9.4, 0.44, ROSE);
-  p.line(-3.6, 12.3, -1.6, 11.4, 0.42, ROSE);
+  // 5. Subtle wine-burgundy courtyard inlaid runners leading from the crest toward the hedge, spindle & tower mouth.
+  p.line(-0.4, 14.5, -1.43, 9.9, 0.34, RUNNER);
+  p.line(-1.43, 9.9, -2.2, 8.2, 0.28, RUNNER);
+  p.line(-1.43, 9.9, -0.55, 7.2, 0.28, RUNNER);
+  p.line(-0.4, 14.5, 1.62, 9.4, 0.26, RUNNER);
+  p.line(-3.6, 12.3, -1.6, 11.4, 0.26, RUNNER);
+  if (fine) {
+    p.line(-0.4, 14.5, -1.43, 9.9, 0.08, ROSE);
+    p.line(-0.4, 14.5, 1.62, 9.4, 0.07, ROSE);
+  }
 
   // 6. Faint carved stone threshold rings at the spindle and the three sleeping-court spots (never painted as open dark holes).
-  for (const [x, z, r] of [[SPINDLE[0], SPINDLE[1], 0.64], [HORSE[0], HORSE[1], 0.64], [HOUND[0], HOUND[1], 0.64], [DOVE[0], DOVE[1], 0.64]] as const) {
+  for (const [x, z, r] of [[SPINDLE[0], SPINDLE[1], 0.62], [HORSE[0], HORSE[1], 0.62], [HOUND[0], HOUND[1], 0.62], [DOVE[0], DOVE[1], 0.62]] as const) {
     p.circle(x, z, r, SLATE, 14);
-    p.circle(x, z, r - 0.12, FLOOR, 14);
+    p.circle(x, z, r - 0.09, FLOOR, 14);
   }
-  // Subtle rose-lane paving strips behind the two one-way gates.
+  // Subtle inlaid rose-lane paving arcs behind the two one-way gates (quiet until step 1 lights them).
   for (const [rx, rz] of [ROSE_L_MID, ROSE_R_MID] as const) {
-    p.circle(rx, rz, 0.34, ROSE, 10);
-    p.circle(rx, rz, 0.2, FLOOR, 10);
+    p.circle(rx, rz, 0.3, RUNNER, 10);
+    p.circle(rx, rz, 0.18, FLOOR, 10);
   }
 
   // 7. Curling briar vines, dark foliage leaves, and tiny rosebud accents framing the courtyard edges & lower floor.
@@ -114,8 +118,9 @@ export function castleFloor(p: Painter) {
   for (const [bx, bz] of buds) p.circle(bx - 0.02, bz - 0.02, 0.055, ROSE_LIGHT, 6);
 
   // 8. Ornamental castle rose-crest medallion between the slings (houses the three live court sockets).
-  p.circle(-0.4, 15.6, 0.96, ROSE, 20);
-  p.circle(-0.4, 15.6, 0.84, FLOOR_DARK, 20);
+  p.circle(-0.4, 15.6, 0.96, RUNNER, 20);
+  p.circle(-0.4, 15.6, 0.88, ROSE, 20);
+  p.circle(-0.4, 15.6, 0.8, FLOOR_DARK, 20);
   for (const [mx, mz] of COURT_MARKS) p.circle(mx, mz, 0.2, SLATE, 10);
 
   // 9. Tower stair mouth steps & subtle golden chevron leading up the right ramp.
