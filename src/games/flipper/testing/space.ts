@@ -76,6 +76,10 @@ export function placed(view: View3D, scene: Scene): Record<string, Float32Array[
   return put;
 }
 
+/** The middle of each ball of steel in the last picture, in the order of the round: the view draws it falling, thrown or rolling where the rules only know its rail. */
+export const steelAt = ({ batches }: Pick<Scene, 'batches'>) => batches.flatMap(({ mesh, data, count }) => (BALLS.some((one) => one === mesh)
+  ? Array.from({ length: count }, (_, n): [x: number, y: number, z: number] => [data[n * INSTANCE_FLOATS + 3], data[n * INSTANCE_FLOATS + 7], data[n * INSTANCE_FLOATS + 11]]) : []));
+
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
 /** What a frame really draws of the small things that come and go, outside the models. `wake`: colour of the trail. */
 export function loose({ batches }: Pick<Scene, 'batches'>, wake = hex('8fe8f2')) {
@@ -111,6 +115,41 @@ export function apart(t: Triangle, x: number, y: number, z: number): number {
   const clamp = (k: number) => Math.min(1, Math.max(0, k || 0));
   const k = clamp((dot(w, v) - dot(w, u) + uu - uv) / (uu - 2 * uv + vv));
   return Math.min(to(clamp(wu / uu), 0), to(0, clamp(wv / vv)), to(1 - k, k));
+}
+
+/** The nearest place of a triangle to the line between two places, as a distance; 0 when the line goes through it. No thin triangle passes between two samples. */
+export function apartWay(t: Triangle, a: readonly number[], b: readonly number[]): number {
+  let [nx, ny, nz] = [0, 0, 0];
+  for (let i = 0, j = 6; i < 9; j = i, i += 3) { // Newell
+    nx += (t[j + 1] - t[i + 1]) * (t[j + 2] + t[i + 2]);
+    ny += (t[j + 2] - t[i + 2]) * (t[j] + t[i]);
+    nz += (t[j] - t[i]) * (t[j + 1] + t[i + 1]);
+  }
+  const from = nx * (a[0] - t[0]) + ny * (a[1] - t[1]) + nz * (a[2] - t[2]);
+  const to = nx * (b[0] - t[0]) + ny * (b[1] - t[1]) + nz * (b[2] - t[2]);
+  if (from * to < 0) {
+    const k = from / (from - to);
+    const on = [0, 1, 2].map((i) => a[i] + k * (b[i] - a[i]));
+    if (apart(t, on[0], on[1], on[2]) < 1e-9) return 0;
+  }
+  let least = Math.min(apart(t, a[0], a[1], a[2]), apart(t, b[0], b[1], b[2]));
+  for (let i = 0, j = 6; i < 9; j = i, i += 3) least = Math.min(least, between(a, b, t, j, i));
+  return least;
+}
+/** From the line between `a` and `b` to a side of a triangle, between its numbers `j` and `i`. */
+function between(a: readonly number[], b: readonly number[], t: Triangle, j: number, i: number): number {
+  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const [vx, vy, vz] = [t[i] - t[j], t[i + 1] - t[j + 1], t[i + 2] - t[j + 2]];
+  const [wx, wy, wz] = [a[0] - t[j], a[1] - t[j + 1], a[2] - t[j + 2]];
+  const [uu, uv, vv] = [ux * ux + uy * uy + uz * uz, ux * vx + uy * vy + uz * vz, vx * vx + vy * vy + vz * vz];
+  const [uw, vw] = [ux * wx + uy * wy + uz * wz, vx * wx + vy * wy + vz * wz];
+  const clamp = (k: number) => Math.min(1, Math.max(0, k || 0));
+  const size = uu * vv - uv * uv;
+  const s = size > 1e-12 ? clamp((uv * vw - vv * uw) / size) : 0;
+  // The place of the side that is the nearest to this one, then the place of the line that is the nearest to it.
+  const k = clamp((uv * s + vw) / vv);
+  const n = clamp((uv * k - uw) / uu);
+  return Math.hypot(wx + n * ux - k * vx, wy + n * uy - k * vy, wz + n * uz - k * vz);
 }
 
 /** Triangles by square of the floor, those that have a part between two heights. */

@@ -49,6 +49,10 @@ const SHEEN = hex('dfe8ff');
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
+/** The weight of a ball in the air, in units and seconds of the film. */
+const WEIGHT = 24;
+/** How far a ball rolls on that comes at this speed on what carries it, before it comes back to its place. Backwards, how far it runs up before it goes. */
+const rolled = (speed: number, seconds: number) => speed * seconds * Math.exp(-seconds / 0.08);
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -108,24 +112,68 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     reached: (id) => (calm ? ENDED : reached[byId[id].index]),
     up: (id) => standing(sim.on[byId[id].index], calm ? ENDED : changed[byId[id].index]),
     turns: (id) => sim.turns[byId[id].index],
-    riding: (rail) => riding(sim, rail),
+    riding(rail) {
+      const q = riding(sim, rail);
+      return q && Object.assign(rider, q, glide(q));
+    },
     left: (goal) => leftOf(round, goal),
   };
+  /** The ball of a ride where it is drawn: what carries it, or the hands that hold it, are drawn with it. */
+  const rider = {} as Ball;
 
-  /** Where each ball was before the last update, and the seconds since that update. */
-  const from = Array.from({ length: BALLS_AT_MOST }, () => ({ ball: null as Ball | null, x: 0, y: 0, z: 0 }));
+  /** Where each ball was drawn before the last update, how far it came down in the one before, and the seconds since that update. */
+  const from = Array.from({ length: BALLS_AT_MOST }, () => ({ ball: null as Ball | null, x: 0, y: 0, z: 0, s: 0, fall: 0 }));
   let ahead = STEP;
   /** The same seconds for the flippers, which never wait for the next update. */
   let lead = 0;
-  const at = { x: 0, y: 0, z: 0 };
+  const film = world.level.pace * STEP;
+  /** The way of a ball where a rail starts, or ends, in units of 1. */
+  const heading = ({ pts }: Rail, end?: boolean) => {
+    const [a, b] = pts.slice(end ? -2 : 0);
+    const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    return [(b[0] - a[0]) / long, (b[2] - a[2]) / long];
+  };
+  /** The way by which the ball of each ride comes, and the one by which it leaves. */
+  const ways = new Map(world.rails.filter(({ ride }) => ride).map((rail) => [rail, [
+    heading(world.rails.find(({ to }) => to === rail.part.id) ?? rail, true), heading(byId[rail.to!]?.rail ?? rail, !rail.to),
+  ]]));
+  const at = { x: 0, y: 0, z: 0, s: 0 };
+  /**
+   * The foot of a ball after an update, from where it was drawn before. The rules know no weight: it sinks in a hole, falls from the end of a rail with the
+   * speed that it has, and a hole throws it into what carries it. There it rolls, when no hands hold it.
+   */
+  const settle = (q: Ball, last?: (typeof from)[number]) => {
+    const { rail, hole } = q;
+    at.x = q.x;
+    at.y = hole ? -0.3 * (calm ? 1 : smooth(((hole.part.def.hold ?? 1) - q.wait) / TIME.sink))
+      : last && !rail ? Math.max(0, last.y - last.fall - WEIGHT * film * film) : q.y;
+    at.z = q.z;
+    at.s = q.s;
+    if (!rail?.ride || rail.part.def.beats) return;
+    // A ride that ends on the floor has taken its ball out of a hole.
+    if (rail.out) {
+      const up = (q.v - (WEIGHT / 2) * q.wait) * q.wait - 0.3;
+      at.y = q.wait < q.v / WEIGHT ? up : Math.max(q.y, up);
+    }
+    if (calm) return;
+    const [from, to] = ways.get(rail)!;
+    const on = rail.out ? 0 : rolled(q.v, q.wait);
+    const back = rolled(rail.out || q.v, rail.ride - q.wait);
+    at.x += on * from[0] - back * to[0];
+    at.z += on * from[1] - back * to[1];
+  };
   /** The place of a ball in this frame. A ball that was carried away in one step is at once where it is. */
   const glide = (q: Ball) => {
     const last = from.find(({ ball }) => ball === q);
-    const far = !last || Math.abs(q.x - last.x) + Math.abs(q.y - last.y) + Math.abs(q.z - last.z) > LEAP;
-    const back = far || calm ? 0 : 1 - ahead / STEP;
-    at.x = q.x - back * (q.x - (last?.x ?? 0));
-    at.y = q.y - back * (q.y - (last?.y ?? 0));
-    at.z = q.z - back * (q.z - (last?.z ?? 0));
+    const near = last && Math.abs(q.x - last.x) + Math.abs(q.y - last.y) + Math.abs(q.z - last.z) <= LEAP ? last : undefined;
+    settle(q, near);
+    if (near && !calm) {
+      const back = 1 - ahead / STEP;
+      at.x -= back * (at.x - near.x);
+      at.y -= back * (at.y - near.y);
+      at.z -= back * (at.z - near.z);
+      at.s -= Math.max(0, back * (at.s - near.s)); // on a new rail it is at its start
+    }
     if (!q.rail && !q.hole) keepOut(sim.flippers, q, at, lead);
     return at;
   };
@@ -208,19 +256,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   const halo = (r: Renderer3D, x: number, y: number, z: number, size: number, color: Color, alpha: number, flat?: boolean) => {
     for (let i = 0; i < 3; i++) glint[i] = color[i];
     glint[3] = alpha;
-    r.halo(x, y, z, size, glint, flat);
-  };
-  /** The renderer of the current frame, for `spot` passed to `dust.solid`. */
-  let frame: Renderer3D;
-  /** A light turned to the eye, at its true depth: the renderer brings it nearer, so it starts that much further. */
-  const spot = (x: number, y: number, z: number, size: number, color: Color, alpha: number) => {
-    const { view: v, projection: p } = camera!.views[0];
-    const a = p[11] * (v[0] * x + v[4] * y + v[8] * z + v[12]);
-    const b = p[11] * (v[1] * x + v[5] * y + v[9] * z + v[13]);
-    const far = p[11] * (v[2] * x + v[6] * y + v[10] * z + v[14]) + p[15];
-    const back = Math.min(size, CLEAR) / Math.hypot(a, b, far);
-    halo(frame, x - back * (v[0] * a + v[1] * b + v[2] * far), y - back * (v[4] * a + v[5] * b + v[6] * far),
-      z - back * (v[8] * a + v[9] * b + v[10] * far), size, color, alpha);
+    r.halo(x, y, z, size, glint, flat, size, flat ? 0 : Math.min(size, CLEAR)); // turned to the eye, at its true depth
   };
 
   function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, mesh: Mesh = made!.ball) {
@@ -237,33 +273,34 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
   /**
    * The shadow of a ball lies on the first thing under it. A small one says where the ball touches; a larger one, along the light, only comes near the
    * floor and grows as the ball comes down. From higher up the light has gone all around the ball, and what stands between is not known here: nothing
-   * is drawn through a roof, a wall or the frame. `sunk`: from 0 to 1 while a hole takes the ball.
+   * is drawn through a roof, a wall or the frame. It goes while a hole takes the ball.
    */
-  function drawShadow(r: Renderer3D, { r: radius, rail, s }: Ball, x: number, y: number, z: number, foot: number, sunk: number) {
+  function drawShadow(r: Renderer3D, { r: radius, rail, s, y: way }: Ball, x: number, y: number, z: number, foot: number) {
     const held = rail ? kept(rail, s, foot) : 0;
+    // A ball that is thrown into what carries it is over it for a moment.
+    const lies = held && (rail!.ride ? way : foot);
     const disc = (high: number, shift: number, size: number) => {
       const [kx, ky, kz] = mood.key.direction;
       if (size > 0) r.shadow(x - (kx / ky) * shift, high, z - (kz / ky) * shift, radius * size, radius * size);
     };
     // On planks, which are narrow, and on a ride it goes sooner, but for the very end: a ball that leaves its rail keeps the shadow that it had there.
     const near = clamp(1 - foot / (held ? 0.08 + 0.17 * clamp(1 - (rail!.len - s) / 0.3) : 0.25));
-    disc(foot + 0.07, 0, 1.9 * held);
-    disc(0.05, 0, 1.9 * (rail ? clamp(1 - foot / 0.5) * (1 - held) : 1));
-    const lies = held ? foot : 0;
-    disc(lies + 0.045, y - lies, 2.7 * near * (1 - sunk));
+    disc(lies + 0.07, 0, 1.9 * held * clamp(1 - (foot - lies) / 0.5));
+    disc(0.05, 0, 1.9 * (1 - held) * clamp(1 - foot / 0.5));
+    disc(lies + 0.045, y - lies, 2.7 * near * clamp(1 + (foot - lies) / 0.3));
   }
   function drawBall(r: Renderer3D, q: Ball) {
-    const sunk = q.hole ? 0.3 * (calm ? 1 : smooth(((q.hole.part.def.hold ?? 1) - q.wait) / TIME.sink)) : 0;
+    const { rail } = q;
     const { x, y: foot, z } = glide(q);
-    const y = foot + q.r - sunk;
+    const y = foot + q.r;
     sphere(r, x, y, z, q.r);
-    drawShadow(r, q, x, y, z, foot, sunk / 0.3);
+    drawShadow(r, q, x, y, z, foot);
     if (shine) {
-      halo(r, x, q.rail ? foot + 0.08 : 0.06, z, q.r * 2.6, SHEEN, 0.7 * shine, true); // no wider than its shadow: it must not come out beside what hides the ball
+      halo(r, x, rail ? foot + 0.08 : 0.06, z, q.r * 2.6, SHEEN, 0.7 * shine, true); // no wider than its shadow: it must not come out beside what hides the ball
     }
-    if (calm || !q.rail || q.rail.ride) return;
+    if (calm || !rail || rail.ride) return;
     // Small lamps run along the rail, ahead of the ball.
-    const { pts } = q.rail;
+    const { pts } = rail;
     for (let i = 1; i < 4; i++) {
       const at = pts[Math.min(pts.length - 1, q.i + (q.v < 0 ? -3 : 3) * i)];
       if (at) halo(r, at[0], at[1] + 0.12, at[2], 0.8, AMBER, 0.55 / i, true);
@@ -277,11 +314,14 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     before() {
       for (let i = 0; i < from.length; i++) {
         const last = from[i];
-        const ball = (last.ball = sim.balls[i] ?? null);
-        if (!ball) continue;
-        last.x = ball.x;
-        last.y = ball.y;
-        last.z = ball.z;
+        const ball = sim.balls[i] ?? null;
+        if (ball) {
+          const known = ball === last.ball;
+          settle(ball, known ? last : undefined);
+          last.fall = known && at.y > 0 ? last.y - at.y : 0;
+          Object.assign(last, at);
+        }
+        last.ball = ball;
       }
     },
     between(seconds) {
@@ -305,16 +345,12 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     at(x, y, z, out) {
       if (!camera) return false;
       const { view: v, projection: p } = camera.views[0];
-      const e0 = v[0] * x + v[4] * y + v[8] * z + v[12];
-      const e1 = v[1] * x + v[5] * y + v[9] * z + v[13];
-      const e2 = v[2] * x + v[6] * y + v[10] * z + v[14];
-      const e3 = v[3] * x + v[7] * y + v[11] * z + v[15];
-      const c0 = p[0] * e0 + p[4] * e1 + p[8] * e2 + p[12] * e3;
-      const c1 = p[1] * e0 + p[5] * e1 + p[9] * e2 + p[13] * e3;
-      const c3 = p[3] * e0 + p[7] * e1 + p[11] * e2 + p[15] * e3;
-      if (c3 <= 0) return false;
-      out[0] = (c0 / c3 + 1) * (VIEW.width / 2);
-      out[1] = (1 - c1 / c3) * (VIEW.height / 2);
+      const eye = (row: number) => v[row] * x + v[4 + row] * y + v[8 + row] * z + v[12 + row];
+      const seen = (row: number) => p[row] * eye(0) + p[4 + row] * eye(1) + p[8 + row] * eye(2) + p[12 + row] * eye(3);
+      const near = seen(3);
+      if (near <= 0) return false;
+      out[0] = (seen(0) / near + 1) * (VIEW.width / 2);
+      out[1] = (1 - seen(1) / near) * (VIEW.height / 2);
       return true;
     },
     see() {
@@ -356,7 +392,6 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
     },
     render(r, pull) {
       calm = r.reducedMotion;
-      frame = r;
       lamps ??= FLAT.lamps?.(world, round, scene.colors);
       const cut = cutOf(r.level);
       const withLamps = !!lamps;
@@ -397,7 +432,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       const bead = live > 2 && !cut ? BEADS[1] : made.bead;
       for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, bead);
       dust ??= FLAT.dust?.(round, wake, bubbles);
-      dust?.solid(r, made.veil, spot, bead, sphere, glide);
+      dust?.solid(r, made.veil, halo, bead, sphere, glide);
     },
   };
 }
