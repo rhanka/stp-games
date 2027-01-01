@@ -40,8 +40,8 @@ const DEEP = '1f7f8c';
 const WAVES = [[0.78, -0.98], [0.91, -2.05], [1.04, -2.7]] as const;
 const RIVER = hex('5592a0');
 const colors = {
-  body: 'satin', wood: LEATHER, brass: BRASS, shoulder: hex('5b2c1a'), wall: hex('5b2c1a'), sling: NAVY, rope: IVORY,
-  flipper: hex('2f6a5c'), band: hex('f6ecd9'), apron: hex('5b2c1a'), quiet: hex('b98f7c'),
+  body: 'satin', wood: LEATHER, brass: BRASS, shoulder: STRAP, wall: STRAP, sling: NAVY, rope: IVORY,
+  flipper: hex('2f6a5c'), band: hex('f6ecd9'), apron: STRAP, quiet: hex('b98f7c'),
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------- the planet
@@ -266,13 +266,14 @@ function trestle(w: Pen) {
   // Brackets along the wall and the elephant. The siding turns inboard before the quay.
   for (let i = 2; i < last; i += w.cut ? 6 : 4) {
     const [x, y, z] = line[i];
-    const far = Math.hypot(x, z - 5);
     const near = x < -2.8 && z > 2.6;
+    if (!near && z >= 4) continue;
+    const far = Math.hypot(x, z - 5);
     const [out, up] = near ? [4, 0.8] : [5.3, 0.84];
-    const foot: Vec3 | undefined = near || z < 4 ? [(x / far) * out, up, 5 + ((z - 5) / far) * out] : undefined;
+    const foot: Vec3 = [(x / far) * out, up, 5 + ((z - 5) / far) * out];
     const [nx, nz] = sideAt(line, i);
-    if (foot) for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
-    if (foot && near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
+    for (const s of [-0.26, 0.26]) w.rod([x + nz * s, y - 0.12, z - nx * s], foot, 0.04, 4);
+    if (near) w.rod([foot[0], 0.42, foot[2]], foot, 0.05, 5); // over the ball
   }
   // Buffers at the end.
   const [x, y, z] = line[last];
@@ -299,13 +300,13 @@ function engine(w: Pen) {
 /** A wagon with low sides: the ball sits in it. Wider than the ball, and of another colour than the floor: it is seen all around. */
 function wagon(w: Pen) {
   w.use('enamel', '1f7f8c');
-  w.box(0, 0.12, 0, 1.1, 0.07, 0.94, 0.01);
+  w.box(0, -0.16, 0, 1.1, 0.07, 0.94, 0.01);
   for (const s of [-1, 1]) {
-    w.box(s * 0.53, 0.27, 0, 0.05, 0.26, 0.94, 0.01);
-    w.box(0, 0.27, s * 0.46, 1.1, 0.25, 0.05, 0.01);
+    w.box(s * 0.53, -0.01, 0, 0.05, 0.26, 0.94, 0.01);
+    w.box(0, -0.01, s * 0.46, 1.1, 0.25, 0.05, 0.01);
   }
   w.use('brass', BRASS);
-  for (const s of [-1, 1]) w.box(0, 0.4, s * 0.46, 1.1, 0.03, 0.07, 0);
+  for (const s of [-1, 1]) w.box(0, 0.12, s * 0.46, 1.1, 0.03, 0.07, 0);
 }
 /** Two wheels and their axle. */
 function wheels(w: Pen) {
@@ -535,8 +536,7 @@ export function eightyDays(world: World): Scenery {
   const at: [number, number, number, number] = [0, 0, 0, 0];
 
   const show = models({
-    lights, ship, engine, wheels, trunk, sledge, gong, trolley, cloud,
-    wagon: (w) => w.at(0, -0.28, 0, () => wagon(w)),
+    lights, ship, engine, wagon, wheels, trunk, sledge, gong, trolley, cloud,
     wave: (w) => waves(w, [DEEP, '5592a0', 'f4f8fc']),
     bridge(w) {
       const [x, y, z] = ramp[hinge];
@@ -678,7 +678,7 @@ export function eightyDays(world: World): Scenery {
 
       // Waves of a theatre, in three rows that go to and fro. The steamer passes between them.
       if (!view.arcade) for (let i = 0; i < 3; i++) stand(r, show.wave, 0.5 * Math.sin(time * 0.8 + i * 2.1) + i * 0.6, WAVES[i][0] + 0.05 * Math.sin(time * 1.1 + i), WAVES[i][1]);
-      const sails = view.riding('steamer') ? 1 : view.age('steamer') < 2.4 ? 0.6 : 0;
+      const sails = view.riding('steamer') ? 1 : 0;
       along(CROSSING, steamer(view), at);
       const [bx, by, bz] = at;
       r.push();
