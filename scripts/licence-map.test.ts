@@ -56,14 +56,25 @@ it('assigns every tracked path exactly once and reconciles the published counts'
   // The games licence covers first-party paths left after these assignments.
   for (const path of tracked) if (!owners.has(path)) owners.set(path, games);
 
+  const privateService = /^(?:services\/games\/|src\/(?:duo\/|core\/net\/|games\/aligne-4\/online\/)|docs\/SERVICE_GAMES\.md$)/;
   const counts: Record<string, number> = {};
-  for (const licence of owners.values()) counts[licence] = (counts[licence] ?? 0) + 1;
+  let privateCount = 0;
+  for (const [path, licence] of owners) {
+    if (privateService.test(path)) {
+      expect(licence, path).toBe(games);
+      privateCount++;
+    } else {
+      counts[licence] = (counts[licence] ?? 0) + 1;
+    }
+  }
+  const privateInventory = readFileSync(new URL('docs/SERVICE_GAMES.md', root), 'utf8');
+  expect(privateInventory).toContain(`| Games service, Duo, network code, online referee and this document | ${privateCount} |`);
   const summary = map.split('| Whole-path assignment | Tracked paths |\n')[1].split('\n\n')[0];
   const published = Object.fromEntries(Array.from(summary.matchAll(/^\| ([^|]+?) \| ([\d,]+) \|$/gm),
     ([, licence, value]) => [licence, Number(value.replaceAll(',', ''))]));
   expect(counts).toEqual(published);
   expect(owners.size).toBe(tracked.length);
-  expect(summary).toContain(`| **Total** | **${tracked.length.toLocaleString('en-US')}** |`);
+  expect(summary).toContain(`| **Total** | **${(tracked.length - privateCount).toLocaleString('en-US')}** |`);
 });
 
 it('points both npm manifests to the repository licence map', () => {
