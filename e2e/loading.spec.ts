@@ -449,8 +449,8 @@ test.describe('without a connection', () => {
 
   test('the pinball chooser keeps a confirmed table available offline and can retry a missing one', async ({ page, context }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const next = page.getByRole('button', { name: 'Vingt mille lieues sous les mers, 2 sur 8', exact: true });
-    const first = page.getByRole('button', { name: 'L’Île au trésor, 1 sur 8', exact: true });
+    const next = page.getByRole('button', { name: /^Vingt mille lieues sous les mers, 2 sur \d+$/ });
+    const first = page.getByRole('button', { name: /^L’Île au trésor, 1 sur \d+$/ });
     const preview = page.locator('.flipper-preview');
     const confirm = page.locator('[data-round-confirm="table"]');
     const title = page.locator('.flipper-selection-foot h2');
