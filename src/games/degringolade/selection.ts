@@ -3,6 +3,7 @@ import type { GameSelection } from '../../core/contract';
 import { language } from '../../core/i18n';
 import { views } from '../../shell/viewStore';
 import { prepare, Selection } from './Selection';
+import { preview } from './preview';
 import { sprintVisits, startSprint } from './sprint';
 import { texts } from './texts';
 
@@ -16,6 +17,7 @@ export default {
     return bolide && pilote && circuit ? 'summary' : '';
   },
   end(options, open, start) {
+    if (preview && options.circuit === preview.value) return h('button', { type: 'button', class: 'g-play', onClick: () => start(options) }, texts.sprint.rematch);
     if (options.mode === 'sprint') {
       const visit = sprintVisits.get(options);
       const { back, rematch } = texts.sprint;

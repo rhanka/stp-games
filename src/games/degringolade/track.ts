@@ -3,13 +3,16 @@
  * one entry for each metre, made without a sine, so that every machine finds the same one.
  */
 import { pathOf } from '../../cities/path';
+import type { Renderer } from '../../gl/types';
+import type { Area } from '../../gl3d/types';
+import type { Race } from './state';
 import { clamp } from './maths';
 
 /** x, height, z, and the half width of the road where it is not the usual one. */
 export type Knot = readonly [x: number, y: number, z: number, half?: number];
 
 /** `ville` is a drawn road of the tests: testCircuit.ts. It is not in what a player downloads. */
-export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'col' | 'ville';
+export type CircuitId = 'paris' | 'plage' | 'jungle' | 'paris1900' | 'col' | 'ville' | `paris-${string}`;
 
 /** On its right, a ramp and a hole after it; on its left, the road goes on. */
 export interface Fork {
@@ -33,6 +36,12 @@ export interface Circuit {
   readonly line: number;
   /** A line that is already made, from the finish: for the tests. Else the road is exactly the one of its place in `src/cities`, for its times and traces last as long as it does. */
   readonly path?: Line;
+  /** Review courses have surveyed kerbs, a braking profile and in-memory timing only. */
+  readonly streets?: {
+    edge(s: number, side: number): number;
+    pace: Float64Array;
+    hud(r: Renderer, free: Area, race: Race, seat: number, splits: number[]): void;
+  };
   /** Jumps, by share of the lap: metres of the slope, and its height at the end. */
   readonly ramps: readonly { readonly at: number; readonly long: number; readonly up: number }[];
   readonly fork?: Fork & { /** Share of the lap. */ readonly at: number };
@@ -184,6 +193,7 @@ export const between = (s: number, from: number, to: number): boolean => (from <
 /** How far from the line a kart can go on this side. */
 export function sideAt(track: Track, s: number, side: number): number {
   const at = wrap(track, s);
+  if (track.circuit.streets) return track.circuit.streets.edge(at, side);
   const edge = read(track.half, at) + VERGE;
   for (const cut of track.cuts) {
     if (cut.side !== side || !between(at, cut.from, cut.to)) continue;

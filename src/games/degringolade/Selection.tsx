@@ -8,6 +8,7 @@ import { openings } from '../../shell/loading/opening';
 import game from './index';
 import { hearsVoice, settings } from '../../shell/sound/settings';
 import { ownerOf } from './kartSeats';
+import { mapCredit, preview } from './preview';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';
 import { maps } from './selectionMaps';
@@ -297,7 +298,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (sprint || step === 'race' || step === 'summary') {
       setError(false);
       const ticket = ++attempt.current;
-      const classic = { ...draft, circuit, mode: 'classic' };
+      const classic = { ...draft, circuit: preview?.value ?? circuit, mode: 'classic' };
       const chosen = sprint ? { ...classic, ...SPRINT } : classic;
       const ready = await prepare(chosen).catch(() => false);
       if (!alive.current || attempt.current !== ticket) return;
@@ -337,7 +338,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
         : race ? <p>{[!young && map === 'paris1900' && '1900', !young && `${formatNumber(maps[map].length)} m ${words.lap}`, !young && texts.levels[draft.vitesse as Level],
           best && texts.best(texts.seconds(best.time), draft.aide !== 'non' && draft.vitesse !== 'fou')].filter(Boolean).join(' · ')}</p>
         : <p>{step === 'vehicle' ? texts.handling[karts[index]] : texts.powers[pilots[index]]}</p>}
-      {race && !young && circuit === 'paris' && <small>{texts.credit}</small>}
+      {(race || summary) && preview ? <small>{mapCredit}</small> : race && !young && circuit === 'paris' && <small>{texts.credit}</small>}
     </div>
   );
   return <main class="g-theme kart-selection" data-step={step}>
@@ -373,7 +374,7 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
       {error && <p role="alert">{words.unavailable}</p>}
       {summary && <button type="button" class="kart-change" onClick={() => setStep('vehicle')} disabled={holding}>{words.change}</button>}
       <button type="button" class="g-play kart-confirm" data-round-confirm={step} onClick={() => confirm()} disabled={holding}>
-        {holding && (race || summary) ? words.loading : race || summary ? texts.sprint.modes.classic : words.choose}
+        {holding && (race || summary) ? words.loading : race || summary ? (preview?.label ?? texts.sprint.modes.classic) : words.choose}
       </button>
       {(race || summary) && <button type="button" class="g-chip kart-sprint-choice" onClick={() => confirm(true)} disabled={holding}>
         <strong>{texts.sprint.modes.sprint}</strong>

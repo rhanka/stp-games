@@ -14,6 +14,7 @@ import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
+import { preview } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
@@ -52,7 +53,7 @@ const meta: GameMeta = {
   tutorial: createSteps(texts),
   options: [
     { id: 'mode', label: texts.sprint.mode, choices: choicesOf(texts.sprint.modes), default: 'classic' },
-    { id: 'circuit', remember: true, label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
+    { id: 'circuit', remember: true, label: texts.options.circuit, choices: [...choicesOf(texts.circuits), ...(preview ? [preview] : [])], default: 'paris' },
     { id: 'aspect', label: texts.options.look, choices: choicesOf(texts.looks, texts.layouts), default: 'paris', when: { option: 'circuit', value: 'paris' } },
     { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels, texts.alone), default: 'normal' },
     { id: 'tours', label: texts.options.laps, choices: choicesOf(texts.laps), default: String(LAPS) },
@@ -102,6 +103,9 @@ function create(ctx: GameContext): GameInstance {
       part?.circuit.id !== (place === 'cartoon' ? 'paris' : place) ||
       !Object.hasOwn(texts.pilots, pilote) || !Object.hasOwn(texts.karts, bolide)) throw new Error('Invalid kart setup');
   const circuit = part.circuit;
+  const streets = circuit.streets;
+  const credit = streets ? part.place.credit : texts.credit;
+  const splits: number[] = [];
   addCircuit(circuit);
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
   // One more rival in a second machine. Keep the player's colour reserved for the player.
@@ -122,7 +126,7 @@ function create(ctx: GameContext): GameInstance {
   /** For the whole race: nothing changes the help on its way. */
   const list: List = helped ? 'helped' : 'alone';
   // Who keeps what is offered writes nothing. A lesson is not a choice.
-  if (!sprint && ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
+  if (!streets && !sprint && ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
   const mine = race.karts[seat];
   if (lesson !== undefined) {
     // On the road at once, with the others around.
@@ -135,7 +139,7 @@ function create(ctx: GameContext): GameInstance {
     if (ctx.prepared === 'cube') [mine.gadget, mine.count] = ['canette', 1];
   }
   // The race of the best time, seen again beside this one.
-  const best = !sprint && lesson === undefined ? bestOf(race.circuit, race.level, race.laps, list) : null;
+  const best = !streets && !sprint && lesson === undefined ? bestOf(race.circuit, race.level, race.laps, list) : null;
   const trace = createTrace();
   let ghost: ReturnType<NonNullable<typeof LATER.ghost>> | undefined;
   let steered = 0;
@@ -311,8 +315,9 @@ function create(ctx: GameContext): GameInstance {
       if (helped) assist(command, mine, track);
       commands[seat] = command;
       step(race, commands, track);
+      if (streets && splits.length < mine.lapsDone) splits.push(race.time);
       if (steered > 0.35 && long <= 0.35) ctx.did?.('steer');
-      if (!sprint && race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
+      if (!streets && !sprint && race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
       tell();
       const racing = mine.finish === null && race.time > CREDITED;
       wheel.shown.slide = racing && (wheel.touched || lesson !== undefined);
@@ -341,7 +346,8 @@ function create(ctx: GameContext): GameInstance {
       if (mine.finish === null && rivalFinish !== null && race.time > rivalFinish + 60) return conclude();
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
         if (sprint) return conclude();
-        if (lesson === undefined) {
+        if (streets) praise = splits.map((t, i) => texts.seconds(t - (splits[i - 1] ?? 0))).join(' · ');
+        else if (lesson === undefined) {
           const record = !best || mine.finish < best.time;
           praise = record ? texts.record(helped) : texts.best(texts.seconds(best.time), helped);
           if (record) saveBest(race.circuit, race.level, { time: mine.finish, kart: mine.kart, pilot: mine.pilot, trace: trace.text }, race.laps, list);
@@ -361,7 +367,7 @@ function create(ctx: GameContext): GameInstance {
       if (honour >= 0) {
         if (outcome.value) return; // the panel of the page says it from now on
         LATER.podium!.drawEnd(r, free, texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), praise, mine.rank === 0);
-        if (part.place.credit) drawCredit(r, free, texts.credit);
+        if (part.place.credit) drawCredit(r, free, credit);
         return;
       }
       placeButtons(r, free, wheel, ctx.options.boutons === 'gauche');
@@ -370,12 +376,13 @@ function create(ctx: GameContext): GameInstance {
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 70);
       drawRace(r, texts, corner, mine, race.karts.length);
+      streets?.hud(r, free, race, seat, splits);
       if (socks) drawSocks(r, corner, socks.unique, race.time - socks.pairedAt);
       const { left } = wheel.buttons;
       if (wheel.shown.use || wheel.shown.slide || (left && mine.finish === null)) drawButtons(r, texts, wheel, mine);
       drawCount(r, texts, free, race.time, sprint);
-      if (part.place.credit && lesson !== undefined) drawCredit(r, besideButtons(free, wheel.buttons, ctx.options.boutons === 'gauche'), texts.credit);
-      else if (part.place.credit && race.time <= CREDITED) drawCredit(r, left ? { ...free, height: left.y - left.r - 8 - free.y } : free, texts.credit);
+      if (part.place.credit && lesson !== undefined) drawCredit(r, besideButtons(free, wheel.buttons, ctx.options.boutons === 'gauche'), credit);
+      else if (part.place.credit && race.time <= CREDITED) drawCredit(r, left ? { ...free, height: left.y - left.r - 8 - free.y } : free, credit);
       if (bannered > 0) drawBanner(r, free, banner);
       if (warning) drawWarning(r, free, ...warning, bannered > 0);
       else if (bannered <= 0 && mine.gadget && race.time > 0 && race.time < gadgetUntil) {
@@ -420,7 +427,7 @@ const module: GameModule = {
   meta,
   create,
   scene: ScaledRenderer,
-  selection: { options: ['bolide', 'pilote', 'circuit', 'mode'], rememberSelection: ({ mode = 'classic' }) => mode === 'classic' },
+  selection: { options: ['bolide', 'pilote', 'circuit', 'mode'], rememberSelection: ({ mode = 'classic', circuit }) => mode === 'classic' && !circuit?.startsWith('paris-') },
   cover: {
     box,
     prepared: FLAT,

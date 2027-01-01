@@ -31,11 +31,16 @@ const FIGURE = 0.42;
 
 export function createRace({ circuit, level, seed, laps = LAPS, karts }: RaceInit, track = trackOf(circuit), sprint = false): Race {
   const dice = createDice(seed * 97 + 11);
+  const grid = karts.map((_, i) => {
+    const s = -5 - i * GRID;
+    const side = i % 2 ? 1 : -1;
+    return { s, d: side * (track.circuit.streets ? Math.min(2.6, sideAt(track, s, side) - BODY - 0.2) : 2.6) };
+  });
   return {
     circuit, level, laps, time: -COUNT, dice,
     socks: sprint ? karts.map(() => ({ rows: 0, unique: 0, pairedAt: -Infinity })) : undefined,
     karts: karts.map((who, i): Kart => ({
-      ...who, s: -5 - i * GRID, d: i % 2 ? 2.6 : -2.6, vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
+      ...who, ...grid[i], vs: 0, vd: 0, y: 0, vy: 0, air: false, curve: 0, slide: 0, charge: 0, deep: 0, spent: true, boost: 0, power: 1,
       boosted: 'one', trick: 0, turned: 0, stun: 0, safe: 0, slip: 0, shield: 0, arm: 0, ride: 0, wall: 0, lost: 0, helped: 0, wet: 0, draft: 0, nuts: 0, energy: 0, special: 0, gadget: null, count: 0, opening: 0, held: 0,
       rank: i, lapsDone: 0, finish: null, fast: 0, hits: 0, passed: 0,
     })),
@@ -66,6 +71,7 @@ export function step(race: Race, commands: readonly (Command | null)[], track = 
   }
   if (race.time < 0) return;
   stepContacts(race);
+  if (track.circuit.streets) for (let seat = 0; seat < karts.length; seat++) walls(race, track, seat);
   if (!race.socks) stepBodies(race, track);
   stepBoxes(race, track);
   rank(race);
@@ -172,6 +178,10 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
     if (kart.ride > 0) wanted += 0.7 * (bend - level.hold * bend) - (kart.vd / Math.max(speed, 5)) * 0.03;
   }
   const soil = soilAt(track, at, kart.d);
+  // Parking-speed steering lock on closed streets. A tight junction needs more
+  // steering than even a fully charged slide on the wide courses.
+  const streets = track.circuit.streets;
+  if (streets && Math.abs(bend) > 0.025) wanted = bend + clamp(wanted - bend, -0.014, 0.014);
   if (!kart.air) wanted *= soil.grip;
   if (kart.slip > 0) wanted *= 0.25;
   if (kart.air) wanted = level.hold * bend + (wanted - level.hold * bend) * 0.35;
@@ -207,6 +217,7 @@ function drive(race: Race, track: Track, seat: number, command: Command, pace: n
   if (kart.air) next = speed;
   else if (speed < goal) next = Math.min(goal, speed + push * (1.05 - 0.75 * (speed / goal) ** 2) * DT);
   else next = Math.max(goal, speed - (loose ? 46 : rough ? 38 : 4 + (speed - goal) * 1.2) * DT);
+  if (streets) next = Math.min(next, streets.pace[i]);
   if (speed > 0.01) {
     kart.vs *= next / speed;
     kart.vd *= next / speed;
@@ -357,7 +368,14 @@ const BODY = 1.25;
 function walls(race: Race, track: Track, seat: number): void {
   const kart = race.karts[seat];
   const side = sign(kart.d);
-  const edge = sideAt(track, kart.s, side) - BODY;
+  let edge = sideAt(track, kart.s, side) - BODY;
+  if (track.circuit.streets) {
+    // Project the 2.6 x 1.9 m contact rectangle on the normal. Reserve
+    // another 20 cm beyond its widest extent, including a sideways slide.
+    const along = Math.abs(kart.vs), across = Math.abs(kart.vd);
+    const extent = (0.95 * along + 1.3 * across) / (Math.hypot(along, across) || 1);
+    edge = Math.max(0, edge - 0.2 - Math.max(0, extent - BODY));
+  }
   if (Math.abs(kart.d) <= edge) return;
   kart.d = side * edge;
   const into = kart.vd * side;
