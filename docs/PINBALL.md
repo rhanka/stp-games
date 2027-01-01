@@ -27,7 +27,7 @@ The game ports it to TypeScript and does not invent it again.
 ## 1. The game in short
 
 1. **A story in four steps.** Each step lights its goals and an amber arrow on the floor leads to them. When a step is done, something big moves: a ship sails, a
-   page turns, a gun fires. After the fourth step the story is told and the round is won, in one to four minutes.
+   page turns, a gun fires. The fourth step tells the story, usually after one to four minutes, and opens the final.
 2. **The same physics for everybody.** Ball, walls, slopes and kicks are the same in the ten tables and at every level. A level only plays the same film slower,
    makes the flippers longer, bends a good shot towards its goal, and gives back a ball lost too early.
 3. **A ball is lost only between the flippers**, where the player could do something. There is no outer lane: down the sides, a ledge always leads the ball to a
@@ -84,7 +84,7 @@ A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at cal
 - A new ball starts with no chain (`×1`, window closed). Different open ways or lit goals inside 4 s of film time build the chain up to `×5`; the clock runs
   only while a ball is free.
 - The last goal tells the story and opens a 30 s final of film time. Everything counts double. With multiball ready, the treasure is lit, lost balls return for 30, 12 or 10 s of film, and up to 2 balls play at calm or 3 at classic and quick. When the clock expires, the story starts again in the same round.
-- When the last ball is lost, the lights go down slowly to the ones of the story lamps, and `outcome` is `lost` with the name of the step reached. No other sign.
+- A round is never won and never ends by success. It ends only when the last ball is lost. The lights then go down slowly to the story lamps, and `outcome` is `lost` with the name of the step reached.
 
 `status` is `Balle 2 sur 3. Tire, puis lâche !` on the launcher, then `Le coffre du marin : 1 sur 3`. `hint` is the sentence of the goal. Both are in `texts.mjs`.
 
@@ -106,7 +106,7 @@ values for recorded rounds (`trace.json`), reference comparison and tutorial sce
 | story told | 20,000 | 20,000 | 40,000 | 60,000 |
 | each ball left at the end | 5,000 | 5,000 | 10,000 | 15,000 |
 
-- Return lanes (`inL`, `inR`) and lanes or spinners taken downwards pay nothing. A target hit slower than 3 units/s pays nothing unless it is a lit goal.
+- Return lanes (`inL`, `inR`) and downward one-way lane passes give no points. A downhill spinner pass pays nothing in live play and 1 point in plain mode and the reference. In every mode it gives no goal progress. A target hit slower than 3 units/s pays nothing unless it is a lit goal in live play.
 - A non-mouth carrier rail pays nothing unlit, and +1,000 × level without advancing the chain when it is a lit goal.
 - **Chain:** hitting an open floor way (`isWay`) or a lit goal opens a 4 s film-time window. A different shot within the window raises the chain (`×2` to `×5`,
   capped at `×5`); repeating the same shot pays `×1` and does not extend the window. The timer pauses while no ball is free (on a rail or in a hole). A new ball
@@ -188,7 +188,7 @@ the ball. The floor is seen at its foot alone, never as a ring, and a small lamp
 stands near it or lies over it darkens it, read from the map of the heights, and a slit of light still comes from the far side. At `low` nothing darkens it. At `plain`, without
 lights, it is a cheap steel by its normal alone: bright, horizon, dark, lamp, without the floor; the lamp does not slide there.
 This piece of shader is in `steel3d.ts`, in the pinball's own part: `SteelRenderer` adds it to the shaders when they are linked, so that the 3D part does not grow. The seed of
-its material, which steel does not use, says that a shape is a ball and what colour its floor has: a new table adds its colour to `FLOORS`.
+its material, which steel does not use, says that a shape is a ball and what colour its floor has. Each new scene supplies `floorRGB`. `FLOORS` is the fallback for the seven original published tables.
 `testing/steel.ts` computes the colour of the ball with the numbers of `STEEL`; the formulas are written twice. It has the lights, the haze and the real camera of three screens, with
 the ball near the flippers, in the middle and at the far end, on the left, in the middle and on the right. It leaves out the vignette, the grit, the sun in the haze, the pool of light, and what the map of the heights
 really holds: a roof is there one share, the worst. With it each table proves that a third of the ball in the open, a tenth under a roof, and a third at `plain`, is 1.8 times brighter or darker than
@@ -339,12 +339,20 @@ Learned by trying; the validator proves them.
 
 ### 5.5 Adding a storybook table
 
-- Use one stable `<value>` for `tables/<value>.ts`, `stories/<value>.ts`, `scenes/<value>.ts`, `scenes/<value>.flat.ts` and `parts/<value>.ts` under `src/games/flipper`. Share poses and painting through optional `.journey.ts` and `.paint.ts` scene files. The part exports its `TablePart` and imports `story` directly for language splitting. The story exports `fr`, `en` and `story = spoken({ fr, en })`. Give the scene a `floorRGB` triplet of integers from 0 to 31 with blue at least 1.
-- When the part is ready, append its title to both maps in `texts.ts`. Add the bilingual caption in `selection/texts.ts` and the multiball and final labels in `stories/show.ts`. Keep its tutorial aim in the part.
-- For tests, register the table in `tables/index.ts` and the story in `stories/index.ts`. Add the reference under `docs/design/pinball/tables/<value>.mjs` and the bilingual copy in `docs/design/pinball/texts.mjs`.
-- Check same-story designs (§11) and title clearance before art. Prove shots in the plain scene with §6 and deterministic traces. Check the tutorial, chapter order, both views and languages, reduced motion, previews and offline reopening. Measure the production build against 40,000 B for the base and 15,000 B per part, including later and selection.
+Copy The Jungle Book, the smallest published part (`jungle-book` / `livre-de-la-jungle`). Paths are under `src/games/flipper` unless rooted at the repository.
 
-`meter: 'turn'` adds one unit to a lit spinner goal for a complete turn. `meter: 'echo'` adds two units to a lit rail goal on rollback. An uphill pass or a rail arrival still adds one. A downhill spinner pass gives no goal progress.
+- [ ] **English stem.** Use it for `tables/<stem>.ts`, `stories/<stem>.ts` and `scenes/<stem>.ts`, including `.flat.ts` and any shared `.journey.ts` or `.paint.ts` scene files. Key `TABLES` in `tables/index.ts`, `STORIES` in `stories/index.ts` and the bilingual reference `STORIES` in `docs/design/pinball/texts.mjs` by stem. Match the reference data in `docs/design/pinball/tables/<stem>.mjs`.
+- [ ] **French option value.** Use it for `table.id` and `parts/<value>.ts`. Once the part is ready, append its title in both `tables` maps in `texts.ts`, its caption in both `descriptions` maps in `selection/texts.ts` and its `loose` and `final` labels in both languages in `stories/show.ts`.
+- [ ] **Table and copy.** Give `table.story` four ordered steps, each with an `id` and a `goals` list. Each goal names a part by `id` and can specify `by`, `count` (default 1 or a calm/classic/quick triplet) and `meter`. Use `inOrder` for sequential goals and `on`/`off` for entry changes. Export `fr`, `en` and `story = spoken({ fr, en })`. Each language has `title` (40 characters), `from` (60), `told` (60) and `steps` keyed by step id in story order. Each step has `name` (26), `goal` (60 per prompt) and `done` (60 on steps 1–3). Use `told` for the fourth step. Give ordered multi-goal steps one prompt per goal in goal order. Check the rendered status at 38 characters and each tutorial line at 60. Use “tu” in French.
+- [ ] **Part and views.** Default-export a `TablePart` with `table`, `story` (direct import for language splitting), `scene(world)` and `flat(tools)`. Supply `aim.ball` and `aim.target` for a custom tutorial shot, and put any table-specific `sounds` on the part, keyed by part id. The 3D `Scenery` supplies `mood`, `lamps`, `trail`, `colors`, `floor(p)`, `still(w, room?)`, `draw(r, view)`, `parts` (all its drawn parts, excluding lanes), `icon(w, step)` and `settled(view)` (a new number when shadows need redrawing). Supply `floorRGB` with integer channels 0–31 and blue at least 1.
+- [ ] **Test registrations.** Extend the registry count and chooser order assertions and add the custom tutorial target to `GOALS` in `index.test.ts` if needed. Add a deterministic trace against both simulations and retain the historical trace cases. Add the surfaces the ball rolls on to `UNDER[value]` in `testing/steel.ts`. In the scene's visibility test, pass that scene's `floorRGB` as the sixth argument of `lostOn` and test every step and seat.
+- [ ] **Plan and checks.** Add a §10 entry and generate its SVG with `node docs/design/pinball/plan.mjs <stem>`. Check same-story designs (§11) and title clearance before art. Prove shots with the plain scene and §6 validator. Check chapter order, tutorial, both views and languages, reduced motion, previews and offline reopening. Measure the production build for the 40,000 B base and 15,000 B per-part limits and check later and selection sizes.
+
+`READY` derives from the title maps, the part loader and test `PARTS` discover the French-named file, and the validator discovers the English-named reference. Vite handles pack and language splitting from the file layout and imports.
+
+An uphill spinner pass or a full rail arrival adds one unit to a matching lit goal, including a goal with a meter. `meter: 'turn'` also adds one per whole turn, including coasting and turns set in motion by a downhill pass. `meter: 'echo'` also adds two per rollback. A downhill pass itself gives zero units. A disabled part gives no meter progress. Whole spins still earn the spinner's turn payout while the rotor coasts.
+
+Each event goes to the first matching lit goal in story order, including matches by a shared rail-mouth chain id. Only the first unfinished goal is lit in an ordered step. Units beyond zero are discarded. An accepted turn or rollback pays one goal award (1,000 × level, doubled during the final, or 10 in plain mode and the reference), in addition to any normal turn payout. The extra meter event leaves the chain, treasure and trip count alone and triggers no size change, swap, drop reset or door opening.
 
 ## 6. The validator
 
