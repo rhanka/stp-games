@@ -1,5 +1,6 @@
 import { createPerspectiveCamera, type CameraRig } from './camera';
 import type { Renderer3D, SceneLook } from './types';
+import type { Pose } from '../carousel/pose';
 import type { ShowcaseSpec } from '../core/contract';
 
 const START = (32 * Math.PI) / 180;
@@ -75,12 +76,13 @@ export function stand(spec: ShowcaseSpec, radius: number, height: number) {
   const distance = radius * 5;
   const target = height * 0.35;
   let camera: CameraRig | undefined;
+  let span = 0;
   const look: SceneLook = { whole: true };
-  return (r: Renderer3D, angle: number, draw: () => void) => {
+  return (r: Renderer3D, pose: Pose, draw: () => void) => {
     const { width, height: high, theme } = r;
     const area = camera?.views[0].area;
     if (!camera || area?.width !== width || area.height !== high) {
-      const span = Math.max((radius * 2.56 * high) / width, height * 1.18 + radius * 2 * Math.sin(pitch));
+      span = Math.max((radius * 2.56 * high) / width, height * 1.18 + radius * 2 * Math.sin(pitch));
       camera = createPerspectiveCamera(
         { width, height: high },
         { pitch, target: [0, target, 0], distance, fov: 2 * Math.atan(span / (2 * distance)) },
@@ -91,7 +93,9 @@ export function stand(spec: ShowcaseSpec, radius: number, height: number) {
     r.cylinder(0, -0.131, 0, radius, 0.12, theme.accent);
     r.cylinder(0, -0.035, 0, radius * 1.01, 0.07, theme.raised);
     r.push();
-    r.rotateY(angle);
+    r.translate(pose.place * span * width / high * 0.82, 0, 0);
+    r.scale(pose.size);
+    r.rotateY(pose.angle);
     r.shadow(0, 0.008, 0, radius * 1.28, radius * 1.84);
     draw();
     r.pop();

@@ -21,4 +21,22 @@ handles confirmation. Use `details` for a caption below the stage, `listKey` to
 reset to the initial index when switching lists, and `dots` to keep dots for
 a list longer than five items. The optional `labels` override the French defaults.
 
+## Choice previews
+
+Drive the rendered position from the fractional track position, including
+during a drag. Derive each model's angle, place, and size from that position
+and its own slot. Settling changes the selection and can start secondary
+effects. Keep the model's pose and any running effect continuous.
+
+Looping tracks still report bounded DOM positions. The optional second
+`onPosition` argument reports signed wraps since the last callback. A 3D
+stage can accumulate those wraps in multiples of the list length to keep
+last-to-first and first-to-last motion local. Bridge an instant change on
+the same timeline, carrying forward the pose and velocity already on screen.
+
+When a stage draws one model at a time, keep the stage still and use a single
+exit-and-entry sequence under 260 ms. The outgoing model leaves from its
+current pose. The incoming model starts at the opposite edge and eases
+into its rest pose. Reduced motion and 2D fallbacks switch directly.
+
 Apache-2.0. See the repository licence inventory.
