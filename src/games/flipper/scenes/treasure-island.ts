@@ -367,7 +367,7 @@ function hill(w: Pen) {
   for (let i = 0; i <= 8; i++) {
     const a = (i * Math.PI) / 8;
     w.use('stone', dim(hex('b09c84'), chance(0.85, 1.15)), i * 3);
-    w.at(CAVE.x + Math.cos(a) * 0.7, 0.06 + Math.sin(a) * 1.02, CAVE.z + 0.12, () => w.scaled(0.42, 0.36, 0.36, () => w.lump(0, 0, 0, 0.58, i + 9, 10, 0.2)), i);
+    w.at(CAVE.x + Math.cos(a) * 0.7, 0.06 + Math.sin(a) * 1.02, CAVE.z + 0.1 + 0.28 * Math.min(0, Math.cos(a)), () => w.scaled(0.42, 0.36, 0.36, () => w.lump(0, 0, 0, 0.58, i + 9, 10, 0.2)), i);
   }
 }
 /** A bed of coins: the ball that falls in the hole of the cave lies in it. */
@@ -693,7 +693,7 @@ export function treasureIsland(world: World): Scenery {
       }
       pier(w, 120, 178);
       pier(w, 32, 58);
-      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.68, 8.18]], STONE, 0.55, 0.8, 8);
+      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.64, 8.1]], STONE, 0.55, 0.8, 8);
       rocks(w, [[0.62, 5.3], [3, 4.88]], STONE, 0.35, 0.45, 5);
       plainWalls(w, { ...world, table: { ...world.table, arcs: [] } }, { colors });
       plankRamp(w, flat, 1.12, PLANK, ROPE, 5, 1.5);

@@ -502,7 +502,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       w.rod([-0.74, 0.3, 0.03], [0.74, 0.3, 0.03], 0.045);
     },
     anemone,
-    arm: (w) => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16),
+    arm: (w) => w.scaled(1, 1, 0.7, () => limb(w, [[-0.3, -0.3, 0], [-0.31, 0.2, 0], [-0.24, 0.62, 0], [0.04, 0.86, 0], [0.28, 0.7, 0.02], [0.24, 0.46, 0.05], [0.08, 0.5, 0.07]], 0.19, 0.07, 0.16)), // a ball comes against it
     limb: (w) => limb(w, [[0, -3, 0], [-0.5, 0.2, 0.1], [0.1, 1.9, 0.8], [1.2, 1.7, 1.9], [1.5, 0.6, 2.7], [1.05, -0.2, 3], [0.5, 0, 3.1], [0.6, 0.5, 3]], 0.42, 0.08, [0.45, 0.72, 0.8][w.cut]),
     squid, fish: fishOf, kelp,
     clear: skyOf(['d9f5e6', '2f97a2']), dark: skyOf(['3f9fae', '0b3a56']),
@@ -526,7 +526,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       for (let arm = 0; arm < 3; arm++) w.tube(times(15, (i): Vec3 => {
         const [a, d] = [arm * (TURN / 3) + i * 0.13, 1.92 - i * 0.05];
         return [cos(a) * d, 0.02, sin(a) * d];
-      }), (t) => 0.02 + 0.075 * sin(Math.PI * t), 6);
+      }), (t) => 0.02 + 0.07 * sin(Math.PI * t), 6);
     },
   });
 

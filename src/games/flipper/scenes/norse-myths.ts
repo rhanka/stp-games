@@ -247,7 +247,7 @@ export function norseMyths(world: World): Scenery {
     bridge: (w) => rainbow(w, way, bright),
     loop: (w) => coil(w, 1, 1.35, 0.4),
     hump: (w) => {
-      coil(w, 0.42, 0.72, 0.17);
+      coil(w, 0.4, 0.72, 0.16);
       w.use('ceramic', GREEN, 3);
       w.mesh(plate(times(9, (i) => [-0.42 * Math.cos((i * Math.PI) / 8), 0.7 * Math.sin((i * Math.PI) / 8) - 0.15] as const), 0.14, 0));
     },
@@ -335,7 +335,7 @@ export function norseMyths(world: World): Scenery {
       w.lathe(0.35, 0.5, 3.7, [[0.66, 0], [0.64, 0.02], [0, 0.03]], 18);
       for (const s of BOTH) {
         w.use('turned', BARK, 5);
-        w.tube([[0.35 + s * 0.5, 0.35, 4.3], [0.35 + s * 0.56, 0.16, 4.65], [0.35 + s * 0.52, 0.02, 5]], (t) => 0.13 - 0.06 * t, 7);
+        w.tube([[0.35 + s * 0.5, 0.35, 4.2], [0.35 + s * 0.56, 0.12, 4.45], [0.35 + s * 0.52, -0.05, 4.8]], (t) => 0.13 - 0.06 * t, 7);
       }
       for (let i = 0; i < 9; i++) {
         const a = (i * TURN) / 9;
