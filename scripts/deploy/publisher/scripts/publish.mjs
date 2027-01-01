@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { get as httpsGet, Agent as HttpsAgent } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as waitFor } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { currentRepository, defaultRepository, releaseProvenance, repositories, workflowIdentities } from './repository.mjs';
@@ -20,6 +21,109 @@ export const SLSA_PREDICATE_TYPE = 'https://slsa.dev/provenance/v1';
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const rfc3986 = (v) => encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const fail = (msg) => { throw new Error(msg); };
+
+const requestTimeoutMs = 20_000;
+const networkCodes = new Set(['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN',
+  'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']);
+
+export class RequestFailure extends Error {
+  constructor(operation, path, reason, status) {
+    super(`${operation} ${path}: ${reason}`);
+    this.status = status;
+  }
+}
+
+export class ExhaustedRequestFailure extends RequestFailure {}
+export class PublicationReadMismatch extends RequestFailure {}
+export class PublicationLockError extends Error {}
+
+export class PostSwitchFailure extends Error {
+  constructor(cause, signal) {
+    super(cause.message, { cause });
+    this.signal = signal;
+  }
+}
+
+export async function retryRequest(operation, path, run, {
+  wait = waitFor, signal, beforeAttempt, timeoutMs = requestTimeoutMs, delays = [500, 1500],
+  publicRead = false,
+} = {}) {
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    await beforeAttempt?.(attempt);
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    try {
+      requestSignal.throwIfAborted();
+      const result = await run(requestSignal);
+      requestSignal.throwIfAborted();
+      return result;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error instanceof RequestFailure) throw error;
+      const status = Number.isInteger(error?.status) ? error.status : undefined;
+      const timedOut = timeout.aborted || error?.name === 'TimeoutError';
+      const transient = status !== undefined ? [408, 425, 429].includes(status) || (status >= 500 && status < 600) :
+        timedOut || networkCodes.has(error?.cause?.code ?? error?.code) ||
+        (error instanceof TypeError && ((!error.cause && ['fetch failed', 'terminated'].includes(error.message)) || publicRead)) ||
+        (publicRead && error?.name === 'AbortError');
+      const reason = status !== undefined ? `HTTP ${status}` : timedOut ? 'request timed out' :
+        transient ? 'network request failed' : 'request failed';
+      if (!transient) throw new RequestFailure(operation, path, reason, status);
+      if (attempt >= delays.length) throw new ExhaustedRequestFailure(operation, path, reason, status);
+      await wait(delays[attempt], undefined, { signal });
+    }
+  }
+}
+
+// A single deadline covers all workers and stages. Each failed read waits only for its next attempt.
+export async function readForPublication(operation, path, read, {
+  signal, wait = waitFor, retryMs = 1000, beforeRead,
+  shouldRetry = (error) => error instanceof ExhaustedRequestFailure ||
+    error instanceof PublicationReadMismatch || error.status === 404,
+}) {
+  let lastFailure;
+  const checkDeadline = () => {
+    if (!signal.aborted) return;
+    if (signal.reason?.name === 'TimeoutError') {
+      if (lastFailure)
+        throw new Error(`${lastFailure.message} (post-switch read deadline reached)`, { cause: lastFailure });
+      throw new RequestFailure(operation, path, 'post-switch read deadline reached');
+    }
+    signal.throwIfAborted();
+  };
+  for (;;) {
+    checkDeadline();
+    try {
+      await beforeRead?.(lastFailure !== undefined);
+      return await retryRequest(operation, path, read, { signal, delays: [], publicRead: true });
+    } catch (error) {
+      checkDeadline();
+      if (!shouldRetry(error)) throw error;
+      lastFailure = error;
+    }
+    try { await wait(retryMs, undefined, { signal }); } catch (error) {
+      checkDeadline();
+      throw error;
+    }
+  }
+}
+
+export async function readInParallel(files, read, signal) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(8, files.length) }, async () => {
+    while (!signal.aborted && next < files.length) await read(files[next++]);
+  }));
+  signal.throwIfAborted();
+}
+
+function checkResponse(response, expect404 = false, operation = 'public GET') {
+  if (response.ok) return response;
+  void response.body?.cancel().catch(() => {});
+  if (expect404 && response.status === 404) return null;
+  throw Object.assign(new Error(`${operation}: HTTP ${response.status}`), { status: response.status });
+}
 
 export function validateSites(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) fail('sites.json: top level must be an object');
@@ -168,7 +272,6 @@ export function verifyOrigin({ site, archive, bytes, bundle, cosignBin, tmpDir, 
   const archivePath = join(tmpDir, fileName ?? site.archiveName ?? 'archive.tar.gz');
   writeFileSync(bundlePath, JSON.stringify(bundle));
   writeFileSync(archivePath, data);
-  let tail = '';
   for (const identity of identities) {
     const r = runCosign(bin, [
       'verify-blob-attestation', '--bundle', bundlePath, '--type', 'slsaprovenance1',
@@ -176,9 +279,8 @@ export function verifyOrigin({ site, archive, bytes, bundle, cosignBin, tmpDir, 
       '--certificate-oidc-issuer', site.oidcIssuer, archivePath,
     ]);
     if (r.status === 0 && (!provenance || provenance.identity === identity)) return true;
-    tail = String(r.stderr ?? '').trim().split('\n').filter(Boolean).at(-1) ?? '';
   }
-  fail(`cosign: origin check refused the archive${tail ? `: ${tail}` : ''}`);
+  fail(`cosign: origin check refused ${fileName ?? 'the archive'} (signature refused or identity check failed)`);
 }
 
 const amzDate = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -211,28 +313,27 @@ export class S3 {
     this.accessKey = accessKey; this.secretKey = secretKey; this.fetchFn = fetchFn ?? fetch;
   }
   keyUrl(key) { return `${this.endpoint}/${rfc3986(this.bucket)}/${key.split('/').map(rfc3986).join('/')}`; }
-  async request(method, key, { body = null, query, headers = {}, expect404 = false } = {}) {
+  async request(method, key, { body = null, query, headers = {}, expect404 = false, signal } = {}) {
     const { url, headers: signed } = signRequest({ method, url: this.keyUrl(key), query, region: this.region,
       accessKey: this.accessKey, secretKey: this.secretKey, payload: body, headers });
-    const res = await this.fetchFn(url, { method, headers: signed, body: body ?? undefined });
-    if (expect404 && res.status === 404) return null;
-    if (!res.ok) fail(`S3 ${method} ${key}: HTTP ${res.status}`);
-    return res;
+    const res = await this.fetchFn(url, { method, headers: signed, body: body ?? undefined, signal, redirect: 'error' });
+    return checkResponse(res, expect404, `S3 ${method} ${key}`);
   }
-  async get(key) { const r = await this.request('GET', key, { expect404: true }); return r ? Buffer.from(await r.arrayBuffer()) : null; }
-  async head(key) { return this.request('HEAD', key, { expect404: true }); }
-  async put(key, bytes, { contentType, cacheControl, acl } = {}) {
+  async get(key, { signal } = {}) { const r = await this.request('GET', key, { expect404: true, signal }); return r ? Buffer.from(await r.arrayBuffer()) : null; }
+  async head(key, { signal } = {}) { return this.request('HEAD', key, { expect404: true, signal }); }
+  async put(key, bytes, { contentType, cacheControl, acl, signal } = {}) {
     const headers = {};
     if (contentType) headers['content-type'] = contentType;
     if (cacheControl) headers['cache-control'] = cacheControl;
     if (acl) headers['x-amz-acl'] = acl;
-    await this.request('PUT', key, { body: bytes, headers });
+    const response = await this.request('PUT', key, { body: bytes, headers, signal });
+    void response.body?.cancel().catch(() => {});
   }
-  async list(prefix) {
+  async list(prefix, { signal } = {}) {
     const keys = []; let token = null;
     for (let page = 0; page < 100; page++) {
       const query = [['list-type', '2'], ['prefix', prefix], ['max-keys', '1000'], ...(token ? [['continuation-token', token]] : [])];
-      const res = await this.request('GET', '', { query });
+      const res = await this.request('GET', '', { query, signal });
       const xml = await res.text();
       for (const m of xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g))
         keys.push(m[1].replace(/&(amp|lt|gt|quot|apos);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" })[n]));
@@ -295,19 +396,20 @@ function bundleOf(entry) {
   return b;
 }
 
-async function readPublic(fetchFn, url, host, resolveIp) {
+async function readPublic(fetchFn, url, host, resolveIp, signal) {
   if (!resolveIp) {
-    const res = await fetchFn(url, { headers: { 'user-agent': 'spa-publish' } });
-    if (!res.ok) fail(`read-back GET ${url}: HTTP ${res.status}`);
-    return Buffer.from(await res.arrayBuffer());
+    const res = await fetchFn(url, { headers: { 'user-agent': 'spa-publish' }, signal });
+    return Buffer.from(await checkResponse(res).arrayBuffer());
   }
   return new Promise((resolve, reject) => {
     const agent = new HttpsAgent({ servername: host, lookup: (_h, o, cb) => (o?.all ? cb(null, [{ address: resolveIp, family: 4 }]) : cb(null, resolveIp, 4)) });
-    const req = httpsGet(url, { agent, servername: host, headers: { host } }, (res) => {
-      if (res.statusCode !== 200) { res.resume(); reject(new Error(`read-back GET ${url}: HTTP ${res.statusCode}`)); return; }
-      const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => resolve(Buffer.concat(chunks)));
+    const req = httpsGet(url, { agent, servername: host, headers: { host }, signal }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); reject(Object.assign(new Error('HTTP request failed'), { status: res.statusCode })); return; }
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('error', reject);
+      res.on('end', () => resolve(Buffer.concat(chunks)));
     });
-    req.setTimeout(15000, () => req.destroy(new Error('read-back timeout')));
     req.on('error', reject);
   });
 }
@@ -354,13 +456,47 @@ export async function publishApp(opts) {
   }
   const digest = normalizeDigest(opts.digest);
   const folder = site.folder;
+  const lockKey = `${folder}/publish.lock.json`;
   const dryRun = opts.dryRun;
   const keepOnFailure = opts.keepLockOnFailure === true;
   const tmpDir = mkdtempSync(join(tmpdir(), 'spa-publish-'));
   let lockToken = null, s3 = null, receipt = null, completed = false;
+  let needsLockCheck = false;
+  let storage, tailSignal, leaseUntil, lockLost = false;
+  const leaseMarginMs = 30_000;
+  const tailMs = 30_000;
+  const wait = async (...args) => {
+    needsLockCheck = true;
+    await (opts.wait ?? waitFor)(...args);
+  };
+  const readLock = async (signal, afterSwitch) => {
+    const bytes = afterSwitch
+      ? await readForPublication('S3 GET', lockKey, (active) => storage.get(lockKey, { signal: active }), {
+        signal, wait, shouldRetry: (error) => error instanceof ExhaustedRequestFailure,
+      })
+      : await s3.get(lockKey, signal);
+    if (!bytes) return null;
+    let record;
+    try { record = JSON.parse(bytes.toString('utf8')); } catch { /* reported below */ }
+    if (!record || typeof record !== 'object' || Array.isArray(record))
+      throw new RequestFailure('S3 GET', lockKey, 'invalid lock record');
+    return record;
+  };
   const now = opts.now ?? (() => new Date());
+  const lockExpiry = (lock) => typeof lock.expiresAt === 'string' ? Date.parse(lock.expiresAt) : NaN;
   try {
-    s3 = opts.s3 ?? s3FromEnv(env, fetchFn);
+    storage = opts.s3 ?? s3FromEnv(env, fetchFn);
+    s3 = {
+      get: (path, signal) => retryRequest('S3 GET', path, (active) => storage.get(path, { signal: active }), { wait, signal }),
+      list: (path) => retryRequest('S3 LIST', path, (signal) => storage.list(path, { signal }), { wait }),
+      // Each attempt reuses the object path, bytes and metadata. Signing is per attempt.
+      put: (path, bytes, metadata, beforeAttempt, signal) => retryRequest('S3 PUT', path,
+        (signal) => storage.put(path, bytes, { ...metadata, signal }), {
+          wait, beforeAttempt, signal,
+          // A lock PUT changes ownership. Replaying it could overwrite a competing publisher.
+          ...(path === lockKey ? { delays: [] } : {}),
+        }),
+    };
     const api = (opts.githubApiUrl ?? 'https://api.github.com').replace(/\/+$/, '');
     const readGitHub = githubRead(fetchFn, env.SPA_GITHUB_READ_TOKEN, api);
     const pattern = archiveRegex(site);
@@ -480,7 +616,7 @@ export async function publishApp(opts) {
             if (body) { const r = JSON.parse(body.toString('utf8')); if (r.ok && r.digest !== digest && (!previousDigest || r.time > previousDigestTime)) { previousDigest = r.digest; previousDigestTime = r.time; } }
           }
         }
-      } catch { /* first publication */ }
+      } catch { /* Previous receipts are informational and may be unavailable on a first publication. */ }
     }
     const time = now().toISOString();
     // Anonymous Games preflight cannot distinguish a missing key from a
@@ -522,87 +658,157 @@ export async function publishApp(opts) {
     }
     const readPointer = async () => {
       const current = String((await s3.get(pointerKey)) ?? '');
-      if (current !== pointer) fail('release pointer changed during publication');
+      if (current !== pointer) fail(`release pointer changed during publication (S3 GET ${pointerKey})`);
       return current;
     };
     if (opts.beforeWrite) {
-      await opts.beforeWrite();
+      await opts.beforeWrite(s3);
       await readPointer();
     }
-    // Best-effort lock: refuse when a fresh lock is held; verify we own it after writing.
+    // Best-effort lock: refuse a held lock unless its lease is known to have expired.
     lockToken = randomUUID();
-    const lockKey = `${folder}/publish.lock.json`;
-    const held = await s3.get(lockKey);
-    if (held) { const l = JSON.parse(held.toString('utf8')); if (l.token && new Date(l.expiresAt) > now()) fail(`another publication holds the lock for ${site.app}`); }
-    await s3.put(lockKey, Buffer.from(JSON.stringify({ token: lockToken, expiresAt: new Date(now().getTime() + 10 * 60 * 1000).toISOString() })), { contentType: 'application/json', cacheControl: 'no-store' });
-    const confirm = await s3.get(lockKey);
-    if (!confirm || JSON.parse(confirm.toString('utf8')).token !== lockToken) fail(`could not take the publication lock for ${site.app}`);
+    const held = await readLock();
+    if (held?.token) {
+      const expiry = lockExpiry(held);
+      if (!Number.isFinite(expiry))
+        fail(`another publication holds the lock for ${site.app}: inspect expiresAt and confirm the holder in ${lockKey} before retrying`);
+      if (expiry > now()) fail(`another publication holds the lock for ${site.app} (S3 GET ${lockKey})`);
+    }
+    leaseUntil = now().getTime() + 600_000;
+    await s3.put(lockKey, Buffer.from(JSON.stringify({ token: lockToken, expiresAt: new Date(leaseUntil).toISOString() })), { contentType: 'application/json', cacheControl: 'no-store' });
+    if ((await readLock())?.token !== lockToken) fail(`could not take the publication lock for ${site.app} (S3 GET ${lockKey})`);
     // S3 gives no compare-and-swap: this lock is advisory only (see README). Re-reading the
     // token before the switch and again at the end detects a competing publication instead
     // of silently mixing two versions in live/; it cannot prevent the interleaving itself.
-    const assertStillLocked = async (stage) => {
-      const cur = await s3.get(lockKey);
-      const lock = cur && JSON.parse(cur.toString('utf8'));
-      if (lock?.token !== lockToken)
-        fail(`concurrent publication detected ${stage} for ${site.app}: the lock is no longer ours, live/ may mix two versions; republish one digest at a time`);
-      if (!(new Date(lock.expiresAt) > now())) fail(`publication lock expired ${stage} for ${site.app}`);
+    const assertStillLocked = async (stage, signal, afterSwitch) => {
+      const lock = await readLock(signal, afterSwitch);
+      if (lock?.token !== lockToken || !(lockExpiry(lock) > now())) {
+        lockLost = true;
+        throw new PublicationLockError(lock?.token !== lockToken
+          ? `concurrent publication detected ${stage} for ${site.app} (S3 GET ${lockKey}): the lock is no longer ours, live/ may mix two versions; republish one digest at a time`
+          : `publication lock expired ${stage} for ${site.app} (S3 GET ${lockKey})`);
+      }
+      leaseUntil = Math.min(leaseUntil, lockExpiry(lock));
+      needsLockCheck = false;
     };
     await assertStillLocked('before writing live files');
     await readPointer();
     const acl = site.writeAccess === 'public-read' ? site.writeAccess : undefined;
+    const beforePublishWrite = async () => {
+      if (needsLockCheck) await assertStillLocked('after a retry, before writing release objects, live/ or release.txt');
+    };
     const putReleaseObject = async (path, bytes, contentType) => {
-      await s3.put(`${folder}/${path}`, bytes, { contentType, cacheControl: 'no-store', acl });
+      await s3.put(`${folder}/${path}`, bytes, { contentType, cacheControl: 'no-store', acl }, beforePublishWrite);
     };
     const base = `releases/${digest}/`;
     await putReleaseObject(base + archiveName, archive, 'application/gzip');
     await putReleaseObject(base + receipt.manifest, manifestBytes, 'application/json');
     await putReleaseObject(base + 'bundle.json', Buffer.from(JSON.stringify(bundle)), 'application/json');
-    await s3.put(`${folder}/${base}manifest.bundle.json`, Buffer.from(JSON.stringify(manifestBundle)), { contentType: 'application/json', cacheControl: 'no-store' });
+    await s3.put(`${folder}/${base}manifest.bundle.json`, Buffer.from(JSON.stringify(manifestBundle)),
+      { contentType: 'application/json', cacheControl: 'no-store' }, beforePublishWrite);
     for (const f of [...files].sort((x, y) => classify(x.path) - classify(y.path) || x.path.localeCompare(y.path))) {
       if (skipped.has(f.path)) continue;
-      await s3.put(`${folder}/live/${f.path}`, f.bytes, { contentType: f.contentType, cacheControl: cacheControlFor(f.path), acl });
+      await s3.put(`${folder}/live/${f.path}`, f.bytes,
+        { contentType: f.contentType, cacheControl: cacheControlFor(f.path), acl }, beforePublishWrite);
     }
     const [top, second = ''] = (await readPointer()).split('\n');
     const former = manifest.alone ? '' : top === digest ? second : top;
     await assertStillLocked('before switching release.txt');
-    await putReleaseObject('release.txt', Buffer.from(`${digest}\n${former && `${former}\n`}`), 'text/plain; charset=utf-8');
+    const enoughTimeToSwitch = () => {
+      // Allow a 20-second pointer PUT and keep 180 seconds available for public reads.
+      if (leaseUntil - now() < 180_000 + requestTimeoutMs + tailMs + leaseMarginMs)
+        fail('publication lock has insufficient time left to switch release.txt and verify public files');
+    };
+    await s3.put(pointerKey, Buffer.from(`${digest}\n${former && `${former}\n`}`),
+      { contentType: 'text/plain; charset=utf-8', cacheControl: 'no-store', acl }, async () => {
+        await beforePublishWrite();
+        enoughTimeToSwitch();
+      });
+
+    const readBudget = Math.max(0, Math.min(opts.readBackTimeoutMs ?? 420_000, leaseUntil - now() - tailMs - leaseMarginMs));
+    const deadline = AbortSignal.timeout(readBudget);
+    const stop = new AbortController();
+    const signal = AbortSignal.any([deadline, stop.signal]);
+    let lockCheck, lastLockCheck;
+    const checkReadLock = (stage) => {
+      signal.throwIfAborted();
+      lockCheck ??= assertStillLocked(stage, signal, true)
+        .then(() => { lastLockCheck = now().getTime(); })
+        .catch((error) => {
+          if (!deadline.aborted) stop.abort(error);
+          throw error;
+        }).finally(() => { lockCheck = undefined; });
+      return lockCheck;
+    };
+    const phase = {
+      signal, wait,
+      beforeRead: (retrying) => {
+        if (retrying || lockCheck || now() - lastLockCheck >= 5000)
+          return checkReadLock('during public read-back');
+      },
+    };
     const publicBase = (opts.publicBaseUrl ?? `https://${site.host}`).replace(/\/+$/, '');
-    const read = (url) => readPublic(fetchFn, url, site.host, opts.resolveIp);
-    const checks = files.map(({ path, sha256: hash }) => ({ path, run: async () => {
-      if (sha256(await read(publicBase + '/' + path.split('/').map(rfc3986).join('/'))) !== hash) fail('mismatch');
-    } }));
-    receipt.results = [];
-    for (const { path, run } of checks) {
-      const deadline = Date.now() + (opts.readBackTimeoutMs ?? 180000);
-      for (;;) {
-        try { await run(); break; } catch (error) {
-          if (Date.now() >= deadline) {
-            receipt.results.push({ path, readBack: 'mismatch' });
-            await s3.put(`${folder}/${base}receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' }).catch(() => {});
-            fail(`read-back ${error.message} for ${path}; the site says: ${await read(`${publicBase}/.release.json`).catch((e) => e.message)}`);
-          }
-          await new Promise((r) => setTimeout(r, opts.readBackRetryMs ?? 1000));
+    const receiptPath = `${folder}/${base}receipt.json`;
+    const startTail = () => {
+      tailSignal ??= AbortSignal.timeout(Math.max(0, Math.min(tailMs, leaseUntil - now() - leaseMarginMs)));
+    };
+    const storeReceipt = () => s3.put(receiptPath, Buffer.from(JSON.stringify(receipt)),
+      { contentType: 'application/json', cacheControl: 'no-store' },
+      () => assertStillLocked('before writing the receipt', tailSignal), tailSignal);
+    const results = new Map();
+    try {
+      await checkReadLock('after switching release.txt');
+      await opts.waitForActivation?.(phase);
+      await readInParallel(files, async ({ path, sha256: hash }) => {
+        const url = publicBase + '/' + path.split('/').map(rfc3986).join('/');
+        try {
+          await readForPublication('read-back GET', path, async (attemptSignal) => {
+            const bytes = await readPublic(fetchFn, url, site.host, opts.resolveIp, attemptSignal);
+            if (sha256(bytes) !== hash) throw new PublicationReadMismatch('read-back mismatch for', path, 'different bytes');
+          }, { ...phase, retryMs: opts.readBackRetryMs, shouldRetry: () => true });
+          results.set(path, 'ok');
+        } catch (error) {
+          results.set(path, 'mismatch');
+          throw error;
         }
-      }
-      receipt.results.push({ path, readBack: 'ok' });
+      }, signal);
+      await checkReadLock('at the final read-back');
+      await opts.readBack?.(signal, phase);
+      await checkReadLock('after CI read-back');
+    } catch (error) {
+      startTail();
+      if (stop.signal.aborted) throw stop.signal.reason;
+      stop.abort();
+      receipt.results = files.filter(({ path }) => results.has(path)).map(({ path }) => ({ path, readBack: results.get(path) }));
+      const status = await retryRequest('read-back GET', '/.release.json',
+        (attemptSignal) => readPublic(fetchFn, `${publicBase}/.release.json`, site.host, opts.resolveIp, attemptSignal),
+        { signal: tailSignal, timeoutMs: 5000, delays: [] }).catch(() => null);
+      if (receipt.results.some(({ readBack }) => readBack === 'mismatch'))
+        await storeReceipt().catch((failure) => {
+          if (failure instanceof PublicationLockError) throw failure;
+        });
+      if (status) fail(`${error.message}; the site says: ${status.toString('utf8')}`);
+      throw error;
+    } finally {
+      stop.abort();
     }
-    await assertStillLocked('at the final read-back');
-    // CI's activation and browser-facing checks supplement every built-in hash.
-    if (opts.readBack) {
-      await opts.readBack();
-      await assertStillLocked('after CI read-back');
-    }
+    receipt.results = files.map(({ path }) => ({ path, readBack: 'ok' }));
     receipt.ok = true;
-    await s3.put(`${folder}/releases/${digest}/receipt.json`, Buffer.from(JSON.stringify(receipt)), { contentType: 'application/json', cacheControl: 'no-store' });
+    startTail();
+    await storeReceipt();
     completed = true;
     return receipt;
+  } catch (error) {
+    if (tailSignal && !lockLost) throw new PostSwitchFailure(error, tailSignal);
+    throw error;
   } finally {
-    if (s3 && lockToken && !dryRun && (completed || !keepOnFailure)) {
+    if (s3 && lockToken && !lockLost && !dryRun && (completed || !keepOnFailure)) {
       try {
-        const cur = await s3.get(`${site.folder}/publish.lock.json`);
-        if (cur && JSON.parse(cur.toString('utf8')).token === lockToken)
-          await s3.put(`${site.folder}/publish.lock.json`, Buffer.from(JSON.stringify({ token: null, expiresAt: new Date(0).toISOString() })), { contentType: 'application/json', cacheControl: 'no-store' });
-      } catch { /* lock release is best effort */ }
+        if ((await readLock(tailSignal))?.token === lockToken && (!tailSignal || leaseUntil > now()))
+          await s3.put(lockKey, Buffer.from(JSON.stringify({ token: null, expiresAt: new Date(0).toISOString() })), { contentType: 'application/json', cacheControl: 'no-store' }, undefined, tailSignal);
+      } catch (error) {
+        console.warn(error instanceof RequestFailure ? error.message : `S3 lock cleanup stopped for ${lockKey}`);
+      }
     }
     rmSync(tmpDir, { recursive: true, force: true });
   }
