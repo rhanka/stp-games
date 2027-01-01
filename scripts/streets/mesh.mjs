@@ -2,7 +2,7 @@
 // Vite resolves the same TypeScript imports as the game without writing a bundle.
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
-import {area,distance} from './geometry.mjs';
+import {area,distance,side} from './geometry.mjs';
 
 export async function inspector() {
   const vite=await createServer({configFile:false,cacheDir:'.h2a/streets',appType:'custom',
@@ -13,14 +13,60 @@ export async function inspector() {
     const {building,neighbours}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/building.ts');
     const {piece}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/monument.ts');
     const {measure}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/line.ts');
+    const {streets}=await vite.ssrLoadModule('/src/games/degringolade/parts/streets/part.ts');
+    const {createCity,SHARE}=await vite.ssrLoadModule('/src/cities/city.ts');
+
+    // Look for the road in the models actually selected by the cache.
+    // A correctly stored long way can still disappear behind the camera.
+    const surface=new WeakMap();
+    function asphalt(model){
+      if(surface.has(model))return surface.get(model);
+      const triangles=[],{vertices,indices}=model;
+      const bytes=new Uint8Array(vertices.buffer,vertices.byteOffset,vertices.byteLength);
+      const point=i=>[vertices[i*MODEL_FLOATS],vertices[i*MODEL_FLOATS+2]];
+      for(let j=0;j<indices.length;j+=3){
+        const offset=indices[j]*MODEL_FLOATS*4+20;
+        if(bytes[offset]!==119||bytes[offset+1]!==119||bytes[offset+2]!==128)continue;
+        const a=point(indices[j]),b=point(indices[j+1]),c=point(indices[j+2]);
+        if(Math.abs(side(a,b,c))>.0001)triangles.push([a,b,c]);
+      }
+      surface.set(model,triangles);
+      return triangles;
+    }
+
+    function stream(id,payload){
+      const {place,theme,circuit}=streets('paris-'+id,payload);
+      const path=circuit.path, city=createCity(place,theme,path),peaks={};
+      for(const [level,limit] of Object.entries(SHARE)){
+        let triangles=0,calls=0;
+        for(let s=0;s<path.length;s+=5)for(const sign of [-1,1]){
+          const sight={x:path.x[s],z:path.z[s],lookX:path.wayX[s]*sign,lookZ:path.wayZ[s]*sign,wide:.82};
+          const eye=[sight.x,sight.z];
+          let count=0,draws=0,grounded=false;
+          city.draw({level,still(_,get){
+            const model=get();
+            count+=model.indices.length/3;
+            draws++;
+            grounded ||= asphalt(model).some(([a,b,c])=>
+              side(a,b,eye)<=.002&&side(b,c,eye)<=.002&&side(c,a,eye)<=.002);
+          }},sight,s,false);
+          assert(grounded,'missing pavement at '+s+' m on '+level+' direction '+sign);
+          triangles=Math.max(triangles,count);
+          calls=Math.max(calls,draws);
+        }
+        assert(triangles<=limit&&calls<=25,level+' city budget '+triangles+' / '+calls);
+        peaks[level]=[triangles,calls];
+      }
+      return peaks;
+    }
 
     function inspect({houses,monuments,road}) {
-      const tops=neighbours(houses);
+      const tops=neighbours(houses,houses.map(()=>0));
       let count=0;
       for(const house of houses){
         const m=new Mason();
         // Test the shell separately so a cornice cannot hide a hole.
-        building({m,detail:0},{...house,fronts:undefined},0,tops);
+        building({m,detail:0},{...house,fronts:undefined},0,tops,0);
         const {vertices,indices}=m.model();
         const xyz=i=>vertices.subarray(indices[i]*MODEL_FLOATS,indices[i]*MODEL_FLOATS+3);
         let cursor=0,topArea=0;
@@ -73,7 +119,7 @@ export async function inspector() {
       }
       return {shellTriangles:count,metres:path.length};
     }
-    return {inspect,close:()=>vite.close()};
+    return {inspect,stream,close:()=>vite.close()};
   } catch(e) {
     await vite.close();
     throw e;

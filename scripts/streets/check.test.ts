@@ -54,3 +54,25 @@ it('rejects missing evidence, overlap, inside-out walls, unclosed roofs and pave
     expect(() => check(data)).toThrow();
   }
 });
+
+it('reserves the outside corner and puts a barrier across the unused branch', () => {
+  const original = sample();
+  const data = { ...original, route: { ...original.route, closures: [{ at: 1, side: -1, heading: [60, 0] }] } };
+  const inside = { at: [51, -1], source: 'estimated' };
+  expect(() => check({ ...data, street: { ...data.street, trees: [inside] } })).toThrow('object in road');
+  const decoded = unpack(pack(data) as Pack);
+  expect(decoded.street).toHaveLength(1);
+  expect(decoded.street[0].at[0]).toBeGreaterThan(53);
+  decoded.street[0].at = [50, 0];
+  expect(() => verify(data, decoded)).toThrow('displaced street object');
+});
+
+it('rejects a partly shared unsplit wall, an unsupported prop and misaligned openings', () => {
+  const data = sample();
+  const short = { ...building(18), footprint: rectangle(18, 9, 8, 10) };
+  expect(() => check({ ...data, buildings: [data.buildings[0], short] })).toThrow('unsplit party wall');
+  const sign = { at: [8, 8], kind: 'advert', source: 'estimated' };
+  expect(() => check({ ...data, street: { ...data.street, furniture: [sign] } })).toThrow('street object');
+  const misplaced = { ...building(10), plain: '', faces: [{ edge: 0, bays: [1], openings: [2], levels: [0, 6, 5, 18] }] };
+  expect(() => check({ ...data, buildings: [misplaced] })).toThrow('misaligned storey');
+});
