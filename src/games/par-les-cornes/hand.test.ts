@@ -60,6 +60,36 @@ describe('the thumb', () => {
     }
   });
 
+  it('makes a flip, and no blast, out of a flick that begins at any time after the lip', () => {
+    // On the snow the thumb was still, or turning, or coming down; on a slow glass it moves every other step only.
+    for (const from of [[200, 600], [140, 600], [200, 570]] as const) for (let after = 0; after <= THUMB.guardMost + 3; after++) for (const every of [1, 2]) {
+      hand = createHand();
+      down(...from);
+      slide(from, [200, 600], 10, false);
+      const wait = slide([200, 600], [200, 600], after, true), cmds: Cmd[] = [];
+      for (let i = 1; i <= 8; i++) { const t = Math.floor(i / every) * every / 8; cmds.push(...slide([200 + 3 * t, 600 - 85 * t], [200 + 3 * t, 600 - 85 * t], 1, true)); }
+      const label = `${from} ${after} ${every}`;
+      expect(count([...wait, ...cmds], 'turbo'), label).toBe(0);
+      expect(count(wait, 'flip'), label).toBe(0);
+      expect(cmds.at(-1), label).toMatchObject({ flip: -1, spin: 0 });
+    }
+  });
+
+  it('makes a flip out of a thumb put down in the air, and nothing out of one that comes back after a blast', () => {
+    down();
+    hand.read(false, idle());
+    hand.input({ type: 'pointer', phase: 'up', x: 200, y: 600 });
+    hand.read(true, idle());
+    down();
+    const cmds = slide([200, 600], [200, 520], 8, true);
+    expect(count(cmds, 'turbo')).toBe(0);
+    expect(cmds.at(-1)!.flip).toBe(-1);
+    hand = createHand();
+    down();
+    expect(count(slide([200, 600], [200, 540], 6, false), 'turbo')).toBe(1);
+    expect(count(slide([200, 540], [200, 590], 10, true), 'flip')).toBe(0);
+  });
+
   it('makes a flip, and no blast, out of a flick that begins well after the lip', () => {
     down();
     slide([200, 600], [200, 600], 60, true);

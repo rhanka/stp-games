@@ -5,7 +5,8 @@
  * So a flick up is a blast on the snow, also when the lip comes in the middle of it, and a front flip once the board flies. A blast won on the snow goes
  * on in the air.
  * The same thumb says both, so the change is guarded: when the board leaves the snow the thumb starts again from where it is, and the end of a move
- * that began on the snow is swallowed until the thumb slows down. A figure is always a gesture, or a key, that began in the air.
+ * that began on the snow is swallowed until the thumb slows down. A figure is always a gesture, or a key, that began in the air; and a flick that
+ * begins in the air, were it at once after the lip, is always a figure and never a blast.
  * A gesture that begins and ends between two steps, on a slow screen, is not lost: it is played for a short time, as `quick`.
  */
 import type { Action, InputEvent } from '../../core/contract';
@@ -35,6 +36,8 @@ export function createHand() {
   /** Where the thumb was in the last steps, x then y. */
   let past: [number, number][] = [];
   let down = false, x = 0, y = 0, ax = 0, ay = 0, pixels = 1, still = 0, flown = 0, air = false, spent = false, blast = false, keys = false, guarded = false, reads = 0;
+  /** How the thumb was climbing, or going down, when the board left the snow: pixels in the last three steps. */
+  let fromSnow = 0;
   let quick: { x: number; y: number; left: number } | null = null;
   return {
     /** Who plays with the keys reads other words. */
@@ -51,7 +54,7 @@ export function createHand() {
         } else { held.delete(event.action); fresh.delete(event.action); }
       } else if (event.type === 'pointer') {
         const [px, py] = [event.x * pixels, event.y * pixels];
-        if (event.phase === 'down') { keys = false; down = true; x = ax = px; y = ay = py; past = []; still = 0; spent = false; reads = 0; quick = null; } else if (down) {
+        if (event.phase === 'down') { keys = false; down = true; x = ax = px; y = ay = py; past = []; still = 0; spent = guarded = false; reads = 0; quick = null; } else if (down) {
           x = px; y = py;
           if (event.phase !== 'move') {
             down = false;
@@ -68,7 +71,8 @@ export function createHand() {
       if (inAir !== air) {
         air = inAir; still = 0; flown = 0;
         ax = x; ay = y;
-        guarded = air;
+        guarded = air && past.length > 0;
+        fromSnow = (past.at(-1)?.[1] ?? 0) - (past.at(-4) ?? past[0] ?? [0, 0])[1];
         if (air) fresh.clear();
         quick = null;
       }
@@ -93,8 +97,11 @@ export function createHand() {
       if (past.length > THUMB.steps) past.shift();
       const [fx, fy] = past[0], rise = fy - y;
       if (flown > THUMB.guardMost || (flown > THUMB.guard && Math.hypot(x - lx, y - ly) < THUMB.slow)) guarded = false;
+      // A move up, or down, that was not there on the snow is a new one: a figure, heard from where it began. After a climb nothing is, the thumb comes back.
+      const climb = y - ly, rising = fromSnow < -THUMB.slow, sinking = fromSnow > THUMB.slow;
+      if (guarded && !rising && Math.abs(climb) >= THUMB.slow && Math.abs(climb) > Math.abs(x - lx) && !(sinking && climb > 0)) { guarded = false; ax = lx; ay = ly; }
       if (rise < THUMB.flick / 3) spent = false;
-      if ((!air || guarded) && !spent && rise > THUMB.flick && Math.abs(x - fx) < THUMB.astray) {
+      if ((!air || (guarded && rising)) && !spent && rise > THUMB.flick && Math.abs(x - fx) < THUMB.astray) {
         out.turbo = spent = true;
         ay = y;
       }

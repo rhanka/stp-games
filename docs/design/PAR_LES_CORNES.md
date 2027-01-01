@@ -19,7 +19,7 @@ over. It is not the children's ski game (`poudre-d-escampette`): it shares neith
 
 W A S D by their place on the keyboard do the same as the arrows. `hand.ts` guards the change from snow to air: the thumb starts again from where it is, the
 end of a move that began on the snow is swallowed, and a key already down says nothing in the air until it is pressed again. A blast asks for a fresh gesture
-each time; the same move begun in the air is a front flip, and a blast won on the snow goes on over a lip. A gesture that begins and ends between two steps, on a slow screen, is played for a short time.
+each time; the same move begun in the air, even at once after the lip, is a front flip, and a blast won on the snow goes on over a lip. A gesture that begins and ends between two steps, on a slow screen, is played for a short time.
 
 ## One law
 
@@ -79,3 +79,4 @@ The race can begin before the models: simple riders in two colours stand in.
 ## What the device keeps
 
 The number of finished races and the best time at each level, through the page (`memory.ts`). The first number opens the tunnel and ends the words of help after three races.
+A damaged text keeps the fields that are certain; a text of a later version, or that is not ours, is left letter for letter and the race is not recorded.
