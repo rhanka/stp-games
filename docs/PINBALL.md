@@ -83,7 +83,7 @@ A flipper needs 71 ms from rest to its end at quick, 79 at classic and 96 at cal
   and nothing solid ever appears under a ball or less than one unit from it (`sim.clear`).
 - A new ball starts with no chain (`×1`, window closed). Different open ways or lit goals inside 4 s of film time build the chain up to `×5`; the clock runs
   only while a ball is free.
-- The last goal tells the story and opens a 30 s final of film time: at least 2 balls play (up to 2 at calm, 3 at classic and quick), spare balls that do not play pay 5,000 × level, lost balls return for 30, 12 or 10 s of film, everything counts double, the treasure is lit and the chain works. The final ends with its time or the last ball, and `outcome` is always `won`.
+- The last goal tells the story and opens a 30 s final of film time. Everything counts double. With multiball ready, the treasure is lit, lost balls return for 30, 12 or 10 s of film, and up to 2 balls play at calm or 3 at classic and quick. When the clock expires, the story starts again in the same round.
 - When the last ball is lost, the lights go down slowly to the ones of the story lamps, and `outcome` is `lost` with the name of the step reached. No other sign.
 
 `status` is `Balle 2 sur 3. Tire, puis lâche !` on the launcher, then `Le coffre du marin : 1 sur 3`. `hint` is the sentence of the goal. Both are in `texts.mjs`.
@@ -336,6 +336,15 @@ Learned by trying; the validator proves them.
 10. Under a ramp, what stops the ball is what is seen. The walls end where the largest ball of the table has room under the boards: `solid` 0.75 for a ball of 0.72,
     0.9 for the 0.88 of Alice. `skirts` in `cabinet.ts` draws boards exactly on those walls, and the flat view fills the ramp there. `testing/ramps.test.ts` checks
     every table.
+
+### 5.5 Adding a storybook table
+
+- Use one stable `<value>` for `tables/<value>.ts`, `stories/<value>.ts`, `scenes/<value>.ts`, `scenes/<value>.flat.ts` and `parts/<value>.ts` under `src/games/flipper`. Share poses and painting through optional `.journey.ts` and `.paint.ts` scene files. The part exports its `TablePart` and imports `story` directly for language splitting. The story exports `fr`, `en` and `story = spoken({ fr, en })`. Give the scene a `floorRGB` triplet of integers from 0 to 31 with blue at least 1.
+- When the part is ready, append its title to both maps in `texts.ts`. Add the bilingual caption in `selection/texts.ts` and the multiball and final labels in `stories/show.ts`. Keep its tutorial aim in the part.
+- For tests, register the table in `tables/index.ts` and the story in `stories/index.ts`. Add the reference under `docs/design/pinball/tables/<value>.mjs` and the bilingual copy in `docs/design/pinball/texts.mjs`.
+- Check same-story designs (§11) and title clearance before art. Prove shots in the plain scene with §6 and deterministic traces. Check the tutorial, chapter order, both views and languages, reduced motion, previews and offline reopening. Measure the production build against 40,000 B for the base and 15,000 B per part, including later and selection.
+
+`meter: 'turn'` adds one unit to a lit spinner goal for a complete turn. `meter: 'echo'` adds two units to a lit rail goal on rollback. An uphill pass or a rail arrival still adds one. A downhill spinner pass gives no goal progress.
 
 ## 6. The validator
 
