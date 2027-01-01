@@ -34,7 +34,7 @@ defaults:
 jobs:
   service:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     permissions:
       contents: read
     steps:

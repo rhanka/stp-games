@@ -1,4 +1,7 @@
-import { build, type Plugin, type Rolldown } from 'vite';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, type Plugin } from 'vite';
 import { expect, it, vi } from 'vitest';
 
 const privateModules = /\/(?:src\/(?:core\/net|duo|games\/[^/]+\/online)|services\/games)\//;
@@ -17,21 +20,22 @@ it('the production build ships no Duo entry, code or new Games API route', async
       if (privateModules.test(id)) this.error(`Private Games module in public build: ${id}`);
     },
   };
+  const outDir = mkdtempSync(join(tmpdir(), 'games-published-'));
   vi.stubEnv('NODE_ENV', 'production');
   try {
-    const result = await build({ configLoader: 'runner', envDir: false, logLevel: 'silent', plugins: [boundary], build: { write: false } }) as Rolldown.RolldownOutput;
-    const files = result.output.map((file) => file.fileName);
+    await build({ configLoader: 'runner', envDir: false, logLevel: 'silent', plugins: [boundary], build: { outDir, emptyOutDir: true } });
+    const files = readdirSync(outDir, { recursive: true, withFileTypes: true }).filter((file) => file.isFile())
+      .map((file) => join(file.parentPath, file.name).slice(outDir.length + 1));
     expect(files).toContain('index.html');
     expect(files.filter((file) => /(^|\/)(duo|trial|rooms)([-/.]|$)/i.test(file))).toEqual([]);
-    for (const file of result.output) {
-      if (file.type === 'chunk' || file.fileName.endsWith('.html')) {
-        const content = file.type === 'chunk' ? file.code : file.source.toString();
-        expect(/\/rooms\/ws|g-duo/.test(content), file.fileName).toBe(false);
-        const routes = content.match(/\/api\/games[\w/-]*/g) ?? [];
-        expect(routes.filter((route) => !releaseRoutes.has(route)), file.fileName).toEqual([]);
-      }
+    for (const file of files) {
+      const content = readFileSync(join(outDir, file), 'latin1');
+      expect(/\/rooms\/ws|g-duo/.test(content), file).toBe(false);
+      const routes = content.match(/\/api\/games[\w/-]*/g) ?? [];
+      expect(routes.filter((route) => !releaseRoutes.has(route)), file).toEqual([]);
     }
   } finally {
     vi.unstubAllEnvs();
+    rmSync(outDir, { recursive: true, force: true });
   }
 }, 140_000);
