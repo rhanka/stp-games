@@ -141,7 +141,7 @@ function piercedLantern(w: Pen, x: number, z: number) {
 // ---------------------------------------------------------------------------------------------------------------- fixed playfield structures
 
 /** White limestone terrace stairs edged with turquoise tiles and brass rails, rising to the departure landing. */
-function terraceRamp(w: Pen, points: readonly Vec3[]) {
+export function terraceRamp(w: Pen, points: readonly Vec3[]) {
   const from = points[0];
   const widthAt = ([x, y, z]: Vec3) => lerp(1.75, 1.1, clamp(Math.hypot(x - from[0], y - from[1], z - from[2]) / 1.2));
   for (let i = 0; i + 1 < points.length; i++) {
@@ -173,7 +173,7 @@ function terraceRamp(w: Pen, points: readonly Vec3[]) {
 }
 
 /** Sandstone cave of the forty thieves hugging the cave wall chain, with heaps of brass gold tucked along its back curve. */
-function caveHill(w: Pen) {
+export function caveHill(w: Pen) {
   const corners: readonly Vec3[] = [[-2.35, 0.55, 5], [-2.3, 1.05, 3.7], [-1.35, 1.75, 3], [-0.4, 1.05, 3.7], [-0.35, 0.55, 5]];
   const ridge: Vec3[] = [];
   for (let s = 0; s + 1 < corners.length; s++) {
@@ -211,8 +211,8 @@ function caveHill(w: Pen) {
 function lanePillars(w: Pen, x0: number, x1: number, z: number, foot0: number, foot1: number) {
   w.use('brass', GOLD, 2);
   for (const [x, foot] of [[x0, foot0], [x1, foot1]] as const) {
-    w.cylinder(x, (foot + 1.18) / 2, z, 0.045, 1.18 - foot);
-    w.lump(x, 1.2, z, 0.075, 1, 8, 0);
+    w.cylinder(x, (foot + 1.05) / 2, z, 0.045, 1.05 - foot);
+    w.lump(x, 1.06, z, 0.075, 1, 8, 0);
   }
 }
 
@@ -233,18 +233,18 @@ function carpetMesh(w: Pen) {
   const at = (u: number, v: number, lift = 0): Vec3 => {
     const x = (u - 0.5) * 1.5;
     const z = (v - 0.5) * 1.02;
+    const cradle = Math.exp(-((x * x) / 0.18 + (z * z) / 0.14));
     const wave = 0.06 * Math.sin(u * Math.PI * 2.4) * Math.sin(v * Math.PI) + 0.04 * Math.cos(v * Math.PI * 2) * (1 - Math.abs(2 * u - 1));
     // Slight cradle dip in the middle where the ball rests.
-    const dip = -0.1 * Math.exp(-((x * x) / 0.18 + (z * z) / 0.14));
-    return [x, wave + dip + lift, z];
+    return [x, wave * (1 - cradle) - 0.08 + lift, z];
   };
   w.use('cloth', CRIMSON, 3);
   w.sheet((u, v) => at(u, v), 12, 8);
   // Golden inlaid border & central turquoise-gold geometric medallion (no letters).
   w.use('brass', GOLD, 2);
   for (const s of BOTH) {
-    w.tube(times(9, (i) => at(i / 8, s < 0 ? 0.08 : 0.92, 0.025)), 0.026, 4);
-    w.tube(times(7, (i) => at(s < 0 ? 0.07 : 0.93, i / 6, 0.025)), 0.026, 4);
+    w.tube(times(9, (i) => at(i / 8, s < 0 ? 0.08 : 0.92, 0.004)), 0.018, 4);
+    w.tube(times(7, (i) => at(s < 0 ? 0.07 : 0.93, i / 6, 0.004)), 0.018, 4);
     // Golden fringes along front and back edges.
     for (let k = 0; k < 7; k++) {
       const v = 0.08 + (k / 6) * 0.84;
@@ -252,7 +252,7 @@ function carpetMesh(w: Pen) {
       w.rod(a, [a[0] + s * 0.18, a[1] - 0.03, a[2]], 0.014, 4);
     }
   }
-  w.at(0, 0.03, 0, () => {
+  w.at(0, -0.078, 0, () => {
     const p = new Painter(w.cut);
     star8(p, 0, 0, 0.28, GOLD);
     p.rise(1);
@@ -262,7 +262,7 @@ function carpetMesh(w: Pen) {
 }
 
 /** Glazed terracotta oil jar bumper (0.62 wide, 1.05 high) with turquoise glaze shoulder and brass collar. */
-function jarBody(w: Pen) {
+export function jarBody(w: Pen) {
   w.use('ceramic', CLAY, 2);
   w.lathe(0, 0, 0, [[0.34, 0], [0.52, 0.18], [0.6, 0.44], [0.56, 0.68], [0.42, 0.86], [0.46, 0.96], [0.38, 0.98], [0.36, 0.86]], 18);
   w.use('enamel', TURQUOISE, 1);
@@ -273,7 +273,7 @@ function jarBody(w: Pen) {
 }
 
 /** Terracotta & brass lid seated on an oil jar: jumps by 0.12 when hit, or tilts slightly when eyes peek out. */
-function jarLid(w: Pen) {
+export function jarLid(w: Pen) {
   w.use('ceramic', CLAY, 4);
   w.lathe(0, 0, 0, [[0.45, 0], [0.45, 0.06], [0.34, 0.14], [0.14, 0.18], [0, 0.19]], 16);
   w.use('brass', GOLD, 1);
@@ -390,8 +390,8 @@ export function arabianNights(world: World): Scenery {
     windows: (w) => windows(w, winGlow),
     moonArch: (w) => {
       w.use('brass', GOLD, 1);
-      w.bar([-0.5, 0], [0.5, 0], 0, 0.05, 0.06);
-      w.at(0, 0.42, 0, () => upright(w, (p) => crescent(p, 0, 0, 0.42, SILVER, 10), 0.004, 0.35));
+      w.bar([-0.9, 0], [0.5, 0], 0, 0.05, 0.06);
+      w.at(-0.9, 0.4, 0, () => upright(w, (p) => crescent(p, 0, 0, 0.34, SILVER, 10), 0.004, 0.35));
     },
     starDisc: (w) => {
       const p = new Painter(w.cut);
@@ -400,8 +400,8 @@ export function arabianNights(world: World): Scenery {
     },
     sunArch: (w) => {
       w.use('brass', GOLD, 1);
-      w.bar([-0.5, 0], [0.5, 0], 0, 0.05, 0.06);
-      w.at(0, 0.42, 0, () => upright(w, (p) => sunEmblem(p, 0, 0, 0.42, GOLD), 0.004, 0.35));
+      w.bar([-0.5, 0], [0.99, 0], 0, 0.05, 0.06);
+      w.at(0.99, 0.4, 0, () => upright(w, (p) => sunEmblem(p, 0, 0, 0.32, GOLD), 0.004, 0.35));
     },
     rock: rockSlab,
     carpet: carpetMesh,
@@ -423,6 +423,7 @@ export function arabianNights(world: World): Scenery {
     trail: hex('ffc766'),
     colors,
     open: ['tower1', 'tower2', 'tower3'],
+    portraitFar: 0.84,
     parts: Object.keys(world.table.parts).concat('lamp', 'monkey'),
     floor: tiles,
     shoulders(w) {
@@ -450,12 +451,16 @@ export function arabianNights(world: World): Scenery {
       terraceRamp(w, terrace);
       // Three ivory palace towers behind the arch + brass wire return rails.
       for (const [tx, , tz] of TOWERS) tower(w, tx, tz, 2.35);
-      // Horizontal support bracket from middle tower to the start of the three wire exits (-0.3, 2.4, 0.2).
+      // Support bracket from the middle tower to the wire junction.
       w.use('brass', GOLD, 1);
-      w.rod([-0.3, 2.32, -1.45], [-0.3, 2.32, 0.2], 0.055, 6);
-      wireRail(w, byId.tower1.def.path!, GOLD, [0.46, 0.66, 0.86], { x: -5, height: 0.85 });
-      wireRail(w, byId.tower2.def.path!, GOLD, []);
-      wireRail(w, byId.tower3.def.path!, GOLD, [0.46, 0.66, 0.86], { x: LANE, height: 0.55 });
+      w.rod([-0.3, 2.65, -1.45], [-0.3, 2.78, 0.48], 0.055, 6);
+      // One landing before the three pairs of wires fan out.
+      w.use('enamel', TURQUOISE, 2);
+      w.sheet((u, v) => [lerp(-0.65, -0.02, u) + v * lerp(-1.12, 1.17, u),
+        lerp(2.85, lerp(2.22, 2.61, u), v), lerp(0.40, lerp(1.37, 1.36, u), v)], 8, 4);
+      wireRail(w, byId.tower1.def.path!, GOLD, [0.4, 0.63, 0.86], { x: -5, height: 0.85 }, undefined, 7);
+      wireRail(w, byId.tower2.def.path!, GOLD, [], undefined, undefined, 6);
+      wireRail(w, byId.tower3.def.path!, GOLD, [0.5, 0.67, 0.86], { x: LANE, height: 0.55 }, undefined, 6);
       // Lane arch pillars (on the walls, clear of the lanes).
       lanePillars(w, -5, -4, 6.4, 0.85, 0.42);
       lanePillars(w, 3.2, 4.2, 6.2, 0.42, 0.55);
@@ -497,10 +502,10 @@ export function arabianNights(world: World): Scenery {
       const litSigns = signs(view);
       // Three celestial signs: moon arch, star medallion glow, sun arch. Each rises & glows when reached in order.
       const moonOn = litSigns >= 1;
-      stand(r, show.moonArch, -4.5, 1.15 + (moonOn ? 0.14 : 0), 6.4, 0, 0, 0, 1, moonOn ? 0.55 + 0.25 * left(view.age('moon'), 0.6) : 0);
+      stand(r, show.moonArch, -4.5, 1.05 + (moonOn ? 0.07 : 0), 6.4, 0, 0, 0, 1, moonOn ? 0.55 + 0.25 * left(view.age('moon'), 0.6) : 0);
       if (litSigns >= 2) stand(r, show.starDisc, -1.35, 0.025, 7.4, time * 0.35, 0, 0, 1 + 0.15 * left(view.age('star'), 0.5));
       const sunOn = litSigns >= 3;
-      stand(r, show.sunArch, 3.7, 1.15 + (sunOn ? 0.14 : 0), 6.2, 0, 0, 0, 1, sunOn ? 0.55 + 0.25 * left(view.age('sun'), 0.6) : 0);
+      stand(r, show.sunArch, 3.7, 1.05 + (sunOn ? 0.07 : 0), 6.2, 0, 0, 0, 1, sunOn ? 0.55 + 0.25 * left(view.age('sun'), 0.6) : 0);
 
       // Rock door slab: shivers with a golden rim when step 1 finishes, shakes on hit, slides up 0.95 when opened.
       const open = opened(view);
@@ -520,12 +525,16 @@ export function arabianNights(world: World): Scenery {
       along(CARPET, dist, spot);
       const ball = view.riding('carpet');
       const spread = unrolled(view);
-      const hover = ball ? 0 : 0.04 * Math.sin(time * 2.1);
+      const hover = ball ? 0 : 0.04 * Math.sin(time * 2.1) * smooth(dist / 0.8);
       // Gentle banking angle into the aerial sweep.
       const bank = ball ? 0.18 * Math.sin((dist / CARPET.long) * Math.PI * 2) : 0;
       r.push();
       r.translate(spot[0], spot[1] + 0.08 + hover, spot[2]);
       r.rotateY(spot[3]);
+      const i = Math.min(ball?.i ?? 0, CARPET.points.length - 2);
+      const a = CARPET.points[i], b = CARPET.points[i + 1];
+      const pitch = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2]));
+      r.rotateZ(Math.max(-0.42, Math.min(0.42, pitch)));
       r.rotateX(bank);
       r.scale(spread, 1, 1);
       show.carpet(r);

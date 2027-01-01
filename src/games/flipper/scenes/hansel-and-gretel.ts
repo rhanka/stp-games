@@ -282,7 +282,7 @@ function duckBridge(w: Pen, points: readonly Vec3[]) {
   }
   // Wooden landing deck at the crest [0, 1.7, 1] joining cleanly into the brass wire return.
   w.use('wood', PATH, 4);
-  w.box(0, 1.64, 1.0, 1.12, 0.09, 0.68, 0);
+  w.box(-0.13, 1.64, 1.0, 1.48, 0.09, 0.68, 0);
   for (const side of BOTH) {
     const edge = points.map((place, i): Vec3 => {
       const [nx, nz] = sideAt(points, i);
@@ -513,7 +513,7 @@ export function hanselAndGretel(world: World): Scenery {
       // Wooden footbridge ramp up to the crest + gleaming wire return rail back to the left flipper (stopping at LIP = 0.88).
       // All three support legs sit along the outer left wall (`x <= -4.05`, within 1.2 of `x = -5`) so the floor corridor stays completely clear.
       duckBridge(w, climb);
-      wireRail(w, byId.duck.def.path!.slice(5), colors.brass, [0.46, 0.72, 0.9], { x: -5, height: 0.85 });
+      wireRail(w, byId.duck.def.path!.slice(4), colors.brass, [0.5, 0.74, 0.91], { x: -5, height: 0.85 }, undefined, 11);
     },
     // Tall night firs standing outside the cabinet on both sides (strictly |x| >= 7.2, never obstructing lanes or wide cameras).
     around(w) {
@@ -636,7 +636,8 @@ export function hanselAndGretel(world: World): Scenery {
       const cue = wantedCue(view);
       if (cue) {
         const cueBob = time > 0 ? 0.08 * Math.sin(time * 4.5) : 0;
-        const { at: [x, bz], lift: by } = CUES[cue];
+        const { at: [x, bz], lift } = CUES[cue];
+        const by = lift + (cue === 'west' ? 0.95 : cue === 'crumb' ? 0.36 : 0);
         const bx = cue === 'crumb' ? x + 0.45 : x;
         stand(r, show.beacon, bx, by + cueBob, bz, 0, 0, 0, 0.92);
         WARM_HALO[3] = 0.46;

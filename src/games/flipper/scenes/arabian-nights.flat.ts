@@ -18,6 +18,7 @@ const GROUND = [-40, 0.2, 40, 0.2, 40, 40, -40, 40];
 const CARPET_RECT = [-0.75, -0.5, 0.75, -0.5, 0.75, 0.5, -0.75, 0.5];
 const CARPET_TRIM = [-0.62, -0.38, 0.62, -0.38, 0.62, 0.38, -0.62, 0.38];
 const CARPET_GEM = [0, -0.26, 0.26, 0, 0, 0.26, -0.26, 0];
+const LANDING = [-0.65, 0.4, -0.02, 0.4, 1.15, 1.36, -1.77, 1.37];
 /** Exit-gate cue positions inside the playfield arch for left, middle and right towers (visible even on wide low screens). */
 const TOWER_GATES: readonly (readonly [number, number])[] = [[-2.55, 1.15], [0.15, 0.95], [2.35, 1.15]];
 const BEACON_HEAD = [-0.52, -0.06, 0.52, -0.06, 0, 0.54];
@@ -191,16 +192,10 @@ export function arabianNightsFlat({ placing, traced }: FlatTools): Partial<FlatT
       b.line(-2.35 + buzz, rz, -0.35 + buzz, rz, thick, SANDSTONE);
       if (open < 0.8) b.disc(-1.35 + buzz, rz, 0.16, GOLD);
 
-      // Crimson & gold flying carpet on its exact 3D loop (under the carried ball, over floor balls!).
-      along(CARPET, flown(view), spot);
-      const spread = unrolled(view);
-      const brush = move(b, spot[0], spot[2], spread, 1, -spot[3]);
-      brush.poly(CARPET_RECT, CRIMSON);
-      brush.poly(CARPET_TRIM, GOLD);
-      brush.poly(CARPET_GEM, TURQUOISE);
     },
-    // Wanted-tower beacon (stays inside the top of the arch on wide low screens) and Roc wing shadow when told.
-    roofs(b, view) {
+    carriers(b, view) {
+      b.poly(LANDING, TURQUOISE);
+      // The wanted-tower beacon stays inside the arch and below the ball.
       const wanted = wantedTower(view);
       if (wanted >= 0) {
         const [gx, gz] = TOWER_GATES[wanted];
@@ -214,6 +209,14 @@ export function arabianNightsFlat({ placing, traced }: FlatTools): Partial<FlatT
         brush.poly(BEACON_HEAD, AMBER);
         brush.poly(BEACON_STEM, AMBER);
       }
+      // Crimson and gold flying carpet above the fixed rails.
+      along(CARPET, flown(view), spot);
+      const brush = move(b, spot[0], spot[2], unrolled(view), 1, -spot[3]);
+      brush.poly(CARPET_RECT, CRIMSON);
+      brush.poly(CARPET_TRIM, GOLD);
+      brush.poly(CARPET_GEM, TURQUOISE);
+    },
+    roofs(b, view) {
       const sweep = wing(view);
       if (sweep < 0) return;
       const cx = lerp(-6.5, 6.5, sweep);
