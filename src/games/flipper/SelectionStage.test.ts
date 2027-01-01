@@ -6,6 +6,7 @@ import { fakeContext, VIEW } from '../../gl3d/testContext';
 import { RecordingRenderer3D } from '../../gl3d/testing';
 import { Pen } from './kit';
 import { compile } from './physics';
+import type { TableView } from './scenes/types';
 import { tablePreviews } from './SelectionStage';
 import belle from './parts/belle-au-bois-dormant';
 import hansel from './parts/hansel-et-gretel';
@@ -18,16 +19,16 @@ import odyssey from './parts/odyssee';
 import world from './parts/tour-du-monde';
 import leagues from './parts/vingt-mille-lieues';
 
+const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle, theseus];
 const camera = createPerspectiveCamera(VIEW, { target: [0, -1, 0], distance: 40, pitch: 0.6, fov: 0.47 });
 
 class MeasuredRenderer extends SceneRenderer {
   get batches() { return this.scene.batches.length; }
 }
 
-it('keeps buffers, vertex arrays and batches level over four more return trips past all nine tables', () => {
+it('keeps buffers, vertex arrays and batches level over four more return trips past all ten tables', () => {
   const { gl, calls } = fakeContext();
   const renderer = new MeasuredRenderer(gl as unknown as WebGL2RenderingContext, { view: VIEW, theme: testTheme, reducedMotion: true });
-  const tables = [island, leagues, world, odyssey, worlds, nights, jungle, hansel, belle, theseus];
   const draw = tablePreviews(index => tables[index]);
   const buffers = new Set();
   const arrays = new Set();
@@ -42,7 +43,8 @@ it('keeps buffers, vertex arrays and batches level over four more return trips p
     }
     return { buffers: buffers.size, arrays: arrays.size, batches: renderer.batches };
   }
-  const trip = [0, 0.6, 1, 1.6, 2, 2.6, 3, 3.6, 4, 4.6, 5, 5.6, 6, 6.6, 7, 7.6, 8, 7.4, 7, 6.4, 6, 5.4, 5, 4.4, 4, 3.4, 3, 2.4, 2, 1.4, 1, 0.4, 0];
+  const outward = tables.flatMap((_, i) => i ? [i - 0.4, i] : [0]);
+  const trip = outward.concat(outward.slice(0, -1).reverse());
   function drawTrip() {
     return trip.map(at => {
       for (let frame = 0; frame < 3; frame++) renderer.record(r => {
@@ -162,7 +164,7 @@ it.each([60, 30])('blends the room per frame at %i fps through reversal, late lo
     draw(renderer, { at, settled: Math.round(at), now, camera, direction: 1, spacing: 13, yaw: -0.22 });
     const { background, mood } = renderer.look!;
     const floor = box.mock.calls.find(([, , , width]) => width === 200)![6];
-    return { wall: background!, key: mood!.key.color, floor };
+    return { wall: background!, key: mood!.key.color, floor, mood: mood! };
   };
   const first = sample(0, -1);
   let previous = first;
@@ -179,12 +181,19 @@ it.each([60, 30])('blends the room per frame at %i fps through reversal, late lo
         expect(Math.abs(next[field][channel] - previous[field][channel]), field).toBeLessThan(limit);
       }
     }
-    if (frame === Math.floor(fps / 6)) middle = next;
+    expect(Math.abs((next.mood.haze?.density ?? 0) - (previous.mood.haze?.density ?? 0))).toBeLessThan(0.025);
+    if (frame === Math.floor(fps * 0.42)) middle = next;
     previous = next;
   }
   expect(middle.wall).not.toEqual(first.wall);
   expect(middle.wall).not.toEqual(previous.wall);
   expect(previous.floor).not.toEqual(first.floor);
+  const view: TableView = { time: 0, pace: 1, ball: () => undefined, balls: [], step: 0, since: Infinity, told: -1,
+    dark: true, arcade: true, on: () => false, up: () => 0, age: () => Infinity, reached: () => Infinity,
+    turns: () => 0, riding: () => undefined, left: () => 1 };
+  const target = leagues.scene(compile(leagues.table, 'classic')).moodAt!(view);
+  expect(previous.mood).toBe(target);
+  expect(previous.mood.haze?.density).toBeGreaterThan(0);
   renderer.reducedMotion = true;
   expect(sample(0, 1100)).toEqual(first);
   expect(sample(1, 1101)).toEqual(previous);
@@ -194,6 +203,8 @@ it.each([
   [4, worlds, ['horse', 'hoof'], 'anvil'],
   [6, jungle, ['monkey', 'monkeyArm'], 'kaaHead'],
   [7, hansel, ['roofL', 'roofR', 'duck'], 'nut'],
+  [8, belle, ['grounds', 'sky 0'], 'horseHead'],
+  [9, theseus, ['coast', 'dolphin'], 'ship'],
 ] as const)('omits room figures from table %i and keeps its playfield models', (at, part, outside, fixture) => {
   const renderer = new RecordingRenderer3D({ reducedMotion: true });
   const still = vi.spyOn(renderer, 'still').mockImplementation(() => {});
@@ -203,4 +214,27 @@ it.each([
   const prefix = `chooser-${part.table.id}-`;
   expect(names).toContain(prefix + fixture);
   for (const prop of outside) expect(names).not.toContain(prefix + prop);
+});
+
+it('keeps Sleeping Beauty’s terraces and dove perches in the chooser cabinet', () => {
+  const renderer = new RecordingRenderer3D();
+  renderer.begin(camera);
+  const pen = new Pen(renderer);
+  const place = vi.spyOn(pen, 'at');
+  belle.scene(compile(belle.table, 'classic')).still(pen, false);
+  const positions = place.mock.calls.map(([x, y, z]) => [x, y, z]);
+  expect(positions).toContainEqual([-4.85, 0.31, -0.15]);
+  expect(positions).toContainEqual([-1.08, 3.38, -1.34]);
+  expect(positions).toContainEqual([1.08, 3.38, -1.34]);
+});
+
+it('fastens the shelf under the ship in the Theseus cabinet', () => {
+  const renderer = new RecordingRenderer3D();
+  renderer.begin(camera);
+  const pen = new Pen(renderer);
+  const box = vi.spyOn(pen, 'box');
+  theseus.scene(compile(theseus.table, 'classic')).still(pen, false);
+  const shelf = box.mock.calls.find(([x, y]) => x === 5.15 && y === -0.9);
+  expect(shelf).toBeDefined();
+  expect(shelf![2] + shelf![5] / 2).toBeGreaterThan(0);
 });

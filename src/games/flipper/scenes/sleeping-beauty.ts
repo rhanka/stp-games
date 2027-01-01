@@ -647,6 +647,7 @@ export function sleepingBeauty(world: World): Scenery {
 
       plainWalls(w, world, { colors });
       if (room) parkGround(w);
+      else castleKeep(w);
       laneUprights(w);
       // Left (`key`) and right (`wheel`) side strike plates + static spinning-wheel stand.
       w.use('stone', STONE_LIGHT, 2);

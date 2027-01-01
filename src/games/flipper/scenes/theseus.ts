@@ -436,7 +436,7 @@ export function theseusTable(world: World): Scenery {
       else {
         // In the room of the choice there is no sea: the ship lies on a shelf of its own.
         w.use('wood', colors.wood, 1);
-        w.box(SHIP_AT[0], -0.9, SHIP_AT[2], 3.4, 0.5, 1.6, 0.05);
+        w.box(SHIP_AT[0], -0.9, -1.3, 3.6, 0.5, 2.9, 0.05);
       }
       for (const [x, z] of [[-5, 6.4], [-4, 6.4], [3.2, 6.2], [4.2, 6.2]]) pillar(w, x, 0.34, z, 0.62, 0.1);
       w.use('stone', STONE, 2);
@@ -555,7 +555,7 @@ export function theseusTable(world: World): Scenery {
       }
       stand(r, show.spool, SPOOL[0], 0.6, SPOOL[1], 0, spun(view), 0.4, 0.84 * wound(view), 0.3 * left(view.age('spool'), 0.3));
       const jump = leap(view);
-      stand(r, show.dolphin, DOLPHIN[0], 0.52 + 0.5 * jump, DOLPHIN[1], 2.4, 0, 0.1 + 0.5 * jump, 0.72, 0.2 * jump);
+      if (!view.arcade) stand(r, show.dolphin, DOLPHIN[0], 0.52 + 0.5 * jump, DOLPHIN[1], 2.4, 0, 0.1 + 0.5 * jump, 0.72, 0.2 * jump);
 
       const cue = wanted(view);
       if (cue) {

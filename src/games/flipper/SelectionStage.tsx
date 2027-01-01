@@ -24,18 +24,39 @@ const floorY = -3.74;
 const steel = hex('475161');
 const noDraw = () => {};
 const DURATION = 1550;
-type Room = readonly [wall: Vec3, key: Vec3];
-const neutralRoom: Room = [[floor[0], floor[1], floor[2]], NEUTRAL.key.color];
+const ROOM_SETTLE = 520;
+type Room = { wall: Vec3; mood: Mood };
+const neutralRoom: Room = { wall: [0.08, 0.12, 0.19], mood: NEUTRAL };
 const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const delta = (a: Vec3, b: Vec3) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
-const mixRoom = ([wall, key]: Room, [nextWall, nextKey]: Room, t: number): Room =>
-  [mix(wall, nextWall, t), mix(key, nextKey, t)];
+const clear = { color: [0, 0, 0], density: 0, start: 0, most: 0, sun: [0, 0, 0] } as const;
+const unpooled = { full: 0, end: 1, rest: 1 };
+
+function mixMood(a: Mood, b: Mood, t: number): Mood {
+  const n = (from: number, to: number) => lerp(from, to, t);
+  const v = (from: Vec3, to: Vec3) => mix(from, to, t);
+  const light = (from: Mood['rim'], to: Mood['rim']) => ({
+    direction: v(from.direction, to.direction), color: v(from.color, to.color),
+  });
+  const ah = a.haze ?? { ...(b.haze ?? clear), density: 0 };
+  const bh = b.haze ?? { ...(a.haze ?? clear), density: 0 };
+  const ap = a.pool ?? { ...(b.pool ?? unpooled), rest: 1 };
+  const bp = b.pool ?? { ...(a.pool ?? unpooled), rest: 1 };
+  return {
+    key: { ...light(a.key, b.key), soft: n(a.key.soft, b.key.soft) },
+    rim: light(a.rim, b.rim),
+    window: { ...light(a.window, b.window), inner: n(a.window.inner, b.window.inner), outer: n(a.window.outer, b.window.outer) },
+    sky: v(a.sky, b.sky), bounce: v(a.bounce, b.bounce), shadow: n(a.shadow, b.shadow),
+    occlusion: { radius: n(a.occlusion.radius, b.occlusion.radius), strength: n(a.occlusion.strength, b.occlusion.strength) },
+    pool: { full: n(ap.full, bp.full), end: n(ap.end, bp.end), rest: n(ap.rest, bp.rest) },
+    haze: { color: v(ah.color, bh.color), density: n(ah.density, bh.density), start: n(ah.start, bh.start),
+      most: n(ah.most, bh.most), sun: v(ah.sun, bh.sun) },
+    exposure: n(a.exposure, b.exposure), saturation: n(a.saturation, b.saturation),
+    vignette: n(a.vignette, b.vignette), shine: n(a.shine, b.shine),
+  };
+}
 
 function palette(mood: Mood): Room {
-  const [r, g, b] = mood.backdrop?.middle ?? mood.sky;
-  const wall: Vec3 = [0.4 * Math.sqrt(r), 0.4 * Math.sqrt(g), 0.4 * Math.sqrt(b)];
-  const key = mood.key.color;
-  return [wall, mix(NEUTRAL.key.color, key, 0.45)];
+  return { wall: mood.backdrop?.middle ?? mood.sky, mood };
 }
 
 function cabinetBase(r: Renderer3D, body: ReturnType<typeof hex>, trim: ReturnType<typeof hex>) {
@@ -123,6 +144,9 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
   const models = new Map<number, ReturnType<typeof tableModel>>();
   let active: ReturnType<typeof tableModel> | undefined;
   let room: Room | undefined;
+  let from: Room | undefined;
+  let target: Room | undefined;
+  let settleAt = 0;
   let look: SceneLook | undefined;
   let floorColor = floor;
   let roomAt = -Infinity;
@@ -151,21 +175,27 @@ export function tablePreviews(read: (index: number) => TablePart | undefined) {
     // A quality change can record the same frame twice.
     if (now !== roomAt || r.reducedMotion) {
       roomAt = now;
-      const left = models.get(Math.floor(at))?.room;
-      const right = models.get(Math.ceil(at))?.room;
-      const target = left && right && left !== right ? mixRoom(left, right, at % 1) : left ?? right ?? room ?? neutralRoom;
-      const distance = room ? Math.max(delta(room[0], target[0]) / 0.025, delta(room[1], target[1]) / 0.15) : 0;
-      fading = !r.reducedMotion && distance > 1;
-      const next = fading ? mixRoom(room!, target, 1 / distance) : target;
+      const wanted = current?.room ?? target ?? neutralRoom;
+      if (wanted !== target) {
+        from = room;
+        target = wanted;
+        settleAt = now;
+      }
+      const t = !from || r.reducedMotion ? 1 : smooth((now - settleAt) / ROOM_SETTLE);
+      fading = t < 1;
+      const next = t === 1 ? wanted : t === 0 ? from! : {
+        wall: mix(from!.wall, wanted.wall, t), mood: mixMood(from!.mood, wanted.mood, t),
+      };
       // The window key releases the named stills and their GPU storage.
       const set = slots.join();
-      if (!look || look.set !== set || !room || delta(room[0], next[0]) || delta(room[1], next[1])) {
+      if (!look || look.set !== set || room !== next) {
         room = next;
-        const [wall, color] = room;
-        // An explicit screen colour gives both quality paths the same wall tint.
-        const background = [...wall, 1] as const;
+        const { wall, mood } = room;
+        const [r, g, b] = wall;
+        const background = [0.4 * Math.sqrt(r), 0.4 * Math.sqrt(g), 0.4 * Math.sqrt(b), 1] as const;
         look = {
-          set, whole: true, background, mood: { ...NEUTRAL, key: { ...NEUTRAL.key, color } },
+          set, whole: true, background, mood,
+          backdrop: { top: mix([0, 0, 0], wall, 0.09), middle: mix([0, 0, 0], wall, 0.33), bottom: [0.055, 0.067, 0.09], horizon: 0.47 },
           shadow: [0.025, 0.025, 0.04, 0.46],
         };
         floorColor = blend(floor, background, 0.28);
