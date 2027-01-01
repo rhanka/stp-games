@@ -304,18 +304,19 @@ function door(w: Pen, [x, y, z]: Vec3, next: Vec3, shut = false) {
 
 /** The ramp to the hatch: treads of steel with the sea between them, brass rails, small lights. The ball that passes under it is seen through. */
 function ramp(w: Pen, path: Vec3[]) {
-  const half = 0.55;
+  /** From its middle to its side: as wide as its mouth, then narrower. */
+  const half = (i: number) => 0.55 + Math.max(0, 0.17 - i * 0.06);
   for (let i = 0; i + 1 < path.length; i++) {
     const [p, q] = [path[i], path[i + 1]];
     const [dx, dy, dz] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
     const flat = Math.hypot(dx, dz);
     w.use('steel', dim(hex('86b0bb'), i % 2 ? 0.5 : 0.8), i);
-    w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => w.box(0, -0.045, 0, half * 2 + (i < 3 ? 0.34 - i * 0.12 : 0), 0.08, Math.hypot(flat, dy) * 0.5, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
+    w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => w.box(0, -0.045, 0, half(i) * 2, 0.08, Math.hypot(flat, dy) * 0.5, 0), Math.atan2(dx, dz), -Math.atan2(dy, flat));
   }
   for (const s of [-1, 1]) {
     const edge = path.map((place, i): Vec3 => {
       const [nx, nz] = sideAt(path, i);
-      return [Math.min(4.12, place[0] + nx * s * half), place[1], place[2] + nz * s * half];
+      return [Math.min(4.12, place[0] + nx * s * half(i)), place[1], place[2] + nz * s * half(i)];
     }).slice(1, -4);
     w.use('brass', BRASS, 2);
     for (const y of [0, 0.36]) w.tube(w.thin(edge).map(([x, up, z]) => [x, up + y, z]), 0.05, 6);
@@ -494,7 +495,7 @@ export function twentyThousandLeagues(world: World): Scenery {
     shell: (w) => shell(w, 1),
     coral(w) {
       const chance = dice(8);
-      for (let i = 0; i < 5; i++) coral(w, chance, -0.56 + i * 0.28, 0, -0.16 - 0.14 * (i % 2), chance(1.25, 1.55), CORALS[[0, 1, 2, 0, 4][i]]);
+      for (let i = 0; i < 5; i++) coral(w, chance, -0.46 + i * 0.23, 0, -0.2 - 0.14 * (i % 2), chance(1.25, 1.55), CORALS[[0, 1, 2, 0, 4][i]]);
       w.use('stone', STONE, 3);
       for (let i = 0; i < 5; i++) w.at(-0.56 + i * 0.28, 0, -0.14, () => w.scaled(0.2, 0.16, 0.2, () => w.lump(0, 0, 0, 1, i, 8, 0.2)));
       w.use('brass', BRASS, 1);
@@ -806,8 +807,8 @@ export function twentyThousandLeagues(world: World): Scenery {
         const points: number[] = [];
         const normals: number[] = [];
         const indices: number[] = [];
-        const sides = plain ? 6 : 10;
-        const line = tube.slice(3).filter((_, i, a) => i % (plain ? 4 : 2) === 0 || i === a.length - 1);
+        const sides = plain ? 8 : 10;
+        const line = tube.slice(3).filter((_, i, a) => i % (plain ? 3 : 2) === 0 || i === a.length - 1);
         line.forEach(([x, y, z], i) => {
           const [nx, nz] = sideAt(line, i);
           for (let k = 0; k < sides; k++) {

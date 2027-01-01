@@ -690,7 +690,7 @@ export function treasureIsland(world: World): Scenery {
       }
       pier(w, 120, 178);
       pier(w, 32, 58);
-      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.6, 8.25]], STONE, 0.55, 0.8, 8);
+      rocks(w, [[-3.72, 5.95], [-3.72, 6.8], [-3.72, 7.5], [-3.68, 8.18]], STONE, 0.55, 0.8, 8);
       rocks(w, [[0.62, 5.3], [3, 4.88]], STONE, 0.35, 0.45, 5);
       plainWalls(w, { ...world, table: { ...world.table, arcs: [] } }, { colors });
       plankRamp(w, flat, 1.12, PLANK, ROPE, 5, 1.5);
@@ -897,7 +897,7 @@ export function treasureIsland(world: World): Scenery {
       show.goat(r);
       r.pop();
       r.push();
-      r.translate(3.2, 0.42, 7.3);
+      r.translate(3.16, 0.42, 7.25);
       r.rotateY(-0.5 + 0.5 * smooth(4 * Math.sin(time * 0.35) - 2.5));
       r.scale(1.25);
       show.parrot(r);

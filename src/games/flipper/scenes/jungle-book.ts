@@ -450,7 +450,7 @@ export function jungleBook(world: World): Scenery {
       // Kaa's climbing python ramp along the four common WAY_IN points + both left & right return wires from the fork.
       kaaRamp(w, climb);
       wireRail(w, byId.kaaL.def.path!.slice(3), BAMBOO, [0.34, 0.62, 0.87], { x: -5, height: 0.85 }, undefined, 8);
-      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.48, 0.7, 0.88], { x: LANE, height: 0.55 }, undefined, 8);
+      wireRail(w, byId.kaaR.def.path!.slice(3), BAMBOO, [0.58, 0.74, 0.88], { x: LANE, height: 0.55 }, undefined, 8); // where the lane has its wall
     },
     // Five rainforest trunks with creepers and canopy leaves kept strictly outside |x| > 5.6.
     around(w) {
@@ -624,7 +624,7 @@ export function jungleBook(world: World): Scenery {
           stand(r, show.tigerBarrier, TIGER[0], 0.01 - 0.35 * (1 - up), TIGER[1], tigerAngle, 0, 0, 1, 0.35 * flare);
           if (view.told < 0) {
             FIRE_HALO[3] = (0.42 + 0.3 * flare) * up;
-            r.halo(TIGER[0], 0.32, TIGER[1], 1.15 + 0.35 * flare, FIRE_HALO, true);
+            r.halo(TIGER[0], 0.14, TIGER[1], 1.15 + 0.35 * flare, FIRE_HALO, true);
           }
         }
         const emerge = tigerEmerge(view);

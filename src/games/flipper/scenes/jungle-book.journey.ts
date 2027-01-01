@@ -34,7 +34,7 @@ export const TIGER: Place = [0.25, 8.275];
 export const TIGER_BACK: Place = [0.26, -0.966];
 
 /** The four monkeys who toss the ball, each on a column outside the rim: its place, the way it faces at rest, and the beats when it catches and lets go. */
-export const MONKEYS = ([[4.03, 1.5, 0.5, -0.9], [1.07, 1.5, -0.95, 0.1], [-1.52, 1.6, -0.86, -0.1], [-3.39, 1.75, 0.13, 0.9]] as const).map(([x, y, z, turn], i) => (
+export const MONKEYS = ([[4.03, 1.5, 0.5, -0.9], [1.07, 1.5, -0.95, 0.1], [-1.52, 1.6, -0.86, -0.1], [-3.52, 1.75, 0.16, 0.9]] as const).map(([x, y, z, turn], i) => (
   { x, y, z, turn, from: CATCH[i], to: CATCH[i] + GIVE + HOLD + THROW }));
 /** Seen from the feet of a monkey: height of its shoulders, and how far they are from its middle. */
 export const [SHOULDER, ACROSS] = [0.76, 0.27];

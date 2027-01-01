@@ -261,7 +261,7 @@ function trestle(w: Pen) {
     w.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.13, (a[2] + b[2]) / 2, () => w.box(0, 0, 0, 0.075, 0.05, a[2] > 5 ? 0.42 : 0.74, 0), Math.atan2(nx, nz));
   }
   const edge = (out: number, up: number) => w.thin(LINE.flatMap(([x, y, z], i) => {
-    if (up < -0.1 && z > 5 && x > 0) return [];
+    if (up < -0.1 && (y < 0.89 || (z > 5 && x > 0))) return []; // it would touch a ball on the floor
     const [nx, nz] = sideAt(LINE, i);
     return [[x + nx * out, y + up, z + nz * out] as Vec3];
   }), 14);
@@ -590,7 +590,7 @@ export function eightyDays(world: World): Scenery {
       for (const z of [3.95, 4.9]) w.rod([-3.9, 0.4, z], [-3.9, 2.14, z], 0.05, 7);
       for (let i = 0; i < 6; i++) {
         w.use('cloth', i % 2 ? FLIP : CREAM, 1);
-        w.sheet((u, v) => [u - 4.68, 2.2 - 0.32 * u * u + 0.06 * Math.sin(u * 3), 3.4 + 0.32 * (i + v)], 5, 1);
+        w.sheet((u, v) => [0.62 * u - 4.3, 2.2 - 0.12 * u * u + 0.06 * Math.sin(u * 1.9), 3.4 + 0.32 * (i + v)], 4, 1); // no wider: the engine passes beside it
       }
 
       w.use('brass', GOLD);

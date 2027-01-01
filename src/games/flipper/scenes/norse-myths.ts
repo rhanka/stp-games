@@ -126,13 +126,13 @@ function rainbow(w: Pen, line: readonly Vec3[], lit: number) {
   const at = (v: number) => Math.round(v * (line.length - 1));
   for (let i = 0; i < 7; i++) {
     w.use('enamel', i < lit ? RAINBOW[i] : FROSTED[i % 2], i);
-    w.sheet((u, v) => on(at(v), (i + u) / 7 - 0.5, 0.004), 1, line.length - 1);
+    w.mesh(sheet((u, v) => on(at(v), (i + u) / 7 - 0.5, 0.004), 1, line.length - 1)); // all its places on a weak device too, as the wires
   }
   for (const s of [-0.5, 0.5]) {
     w.use('brass', GOLD, 2);
     w.tube(w.thin(line.map((_, i) => on(i, s, 0.26))), 0.05, 6);
     w.use('varnish', colors.wall, 1);
-    w.tube(w.thin(line.map((_, i) => on(i, s, 0))), 0.07, 6);
+    w.tube(w.thin(line.map((_, i) => on(i, s, 0.06))), 0.07, 6); // a ball on the floor passes under it
     for (let i = 2; i < line.length; i += 5) w.rod(on(i, s, 0), on(i, s, 0.27), 0.04, 5);
   }
 }

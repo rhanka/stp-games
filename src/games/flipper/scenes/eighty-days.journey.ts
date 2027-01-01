@@ -36,12 +36,15 @@ export const east = (quarters: number) => {
 export const day = (view: Trip) => Math.min(view.told >= 0 ? 79 : 80, 1 + Math.floor((79 * east(way(view))) / 360 + 0.01));
 
 export const CROSSING = trackOf(table.parts.steamer.path as readonly Point[]);
-/** The way of the ball, so that of the wagon under it. The rails, with the engine, go straight on where it leaves them. */
+/**
+ * The way of the ball, so that of the wagon under it. The rails, with the engine, go straight on where it leaves them: they stay over a ball on the floor as
+ * far as the wall, come down with the wagon, which passes over them, and go up again before the mouth of the quay.
+ */
 const RIDE = trackOf(table.parts.train.path as readonly Point[]);
-export const TRACK = trackOf([...table.parts.train.path.slice(0, 7), [2.98, 0.88, 4.7], [2.79, 0.76, 6.2], [2.74, 0.76, 8.6]] as Point[]);
+export const TRACK = trackOf([...table.parts.train.path.slice(0, 7), [2.98, 0.9, 4.7], [2.83, 0.86, 5.6], [2.8, 0.68, 6.5], [2.76, 0.64, 7.3], [2.72, 0.93, 8.8]] as Point[]);
 export const LINE = TRACK.points.filter((_, i) => TRACK.at[i] > 1.1);
 /** Where the wagon waits, high enough for a ball to pass under it, where it stands for the ball that the station throws up, and where the engine stops. */
-const [WAITS, STANDS, STOPS] = [2.6, 1.05, TRACK.at[TRACK.points.findIndex(([, , z]) => z > 6.5)]];
+const [WAITS, STANDS, STOPS] = [2.6, 1.05, TRACK.at[TRACK.points.findIndex(([, , z]) => z > 6.7)]];
 /** How far the wagon is on its way: it comes down beside the station, leaves as the ball falls in it, stays under it to the end, then comes back. */
 export function train(view: Trip): number {
   const ball = view.riding('train');

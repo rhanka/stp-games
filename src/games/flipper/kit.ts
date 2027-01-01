@@ -487,7 +487,7 @@ export function plankRamp(w: Pen, points: readonly Vec3[], wide: number, wood: C
       return [x + nx * out, y, z + nz * out];
     });
     w.use('varnish', dim(wood, 0.6), 7);
-    w.tube(w.thin(edge).map(([x, y, z]) => [x, y + 0.02, z]), 0.06);
+    w.tube(w.thin(edge, 6).map(([x, y, z]) => [x, y + 0.02, z]), 0.06);
     const posts = edge.filter((_, i) => i % 4 === 0);
     for (const [x, y, z] of posts) w.cylinder(x, y + rail / 2, z, 0.05, rail);
     w.use('fur', rope, 2);
@@ -518,7 +518,7 @@ export function wireRail(w: Pen, path: readonly Point[], color: Color, legs: rea
     return [x + nx * side * WIRE_GAUGE, y + 0.12, z + nz * side * WIRE_GAUGE];
   }));
   w.use('brass', color, 2);
-  for (const wire of wires) w.tube(w.thin(wire.slice(skip)), 0.036);
+  for (const wire of wires) w.tube(wire.slice(skip), 0.036); // all its places on a weak device too: fewer would cut the bends, and the ball in them
   for (let i = 2; i < points.length; i += w.cut > 1 ? 10 : 5) {
     if (i < skip) continue;
     const low = under(i);
