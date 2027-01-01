@@ -181,11 +181,11 @@ export function createRidge(track: Track, decorate: Decorate) {
   const slots = new Map<string, Slot>(), free: Slot[] = [];
   let names = 0;
   const fresh = (): Slot => free.pop() ?? { key: '', net: NETS.far, few: false, name: `ridge-${names++}`, carver: new Carver(9000), model: { vertices: new Float32Array(0), indices: new Uint32Array(0), revision: 0 } };
-  const jobs = (list: Job[], k: number, size: number, now: Way, net: Net, few: boolean) => {
+  const jobs = (list: Job[], k: number, size: number, now: Way, net: Net, few: boolean, both = false) => {
     for (const way of track.ways) {
       const [from, to] = [Math.max(way.from, k * STRIP), Math.min(way.to, (k + size) * STRIP)];
       // Once in a way of a fork, the other one is behind a wall.
-      if (from < to && (way === now || way.from !== now.from || way.to !== now.to)) list.push({ key: `${way.index}:${k}:${size}`, way, from, to, net: net !== NETS.far && way.from > now.from && way.to !== track.ways.at(-1)!.to ? (few ? NETS.far : NETS.middle) : net, few });
+      if (from < to && (both || way === now || way.from !== now.from || way.to !== now.to)) list.push({ key: `${way.index}:${k}:${size}`, way, from, to, net: net !== NETS.far && way.from > now.from && way.to !== track.ways.at(-1)!.to ? (few ? NETS.far : NETS.middle) : net, few });
     }
   };
   const wanted = (s: number, way: number, low: boolean) => {
@@ -196,6 +196,8 @@ export function createRidge(track: Track, decorate: Decorate) {
     for (; far <= here + (low ? 7 : 9); far += 2) jobs(show, far, 2, now, NETS.far, low);
     // What comes next: the far strip that will be cut in two, and the one that comes out of the mist.
     jobs(soon, edge, 1, now, close, low); jobs(soon, edge + 1, 1, now, close, low); jobs(soon, far, 2, now, NETS.far, low);
+    // Past the meeting of two ways, the eye still sees the mouth of the other one.
+    if (now.to - s < 2 * STRIP) jobs(soon, Math.floor((now.to - BEHIND) / STRIP), 1, now, close, low, true);
     return { show, soon };
   };
   let work: { readonly job: Job; readonly slot: Slot; readonly rows: ReturnType<typeof carve> } | null = null;
