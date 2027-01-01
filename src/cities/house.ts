@@ -49,7 +49,7 @@ export function plain({ m, theme }: Site, front: Front): void {
 
 export function facade(site: Site, front: Front): void {
   const { m, theme, detail, glows, language } = site;
-  const { house, lit, shops, signs, trim } = theme;
+  const { house, lit, real, shops, signs, trim } = theme;
   const { id, near, along, high } = front;
   const { long, out, back, at } = frameOf(front);
   const wall = pick(theme.walls, chance(id, 5));
@@ -134,6 +134,10 @@ export function facade(site: Site, front: Front): void {
       const bars = Math.round(long / 0.3);
       if (detail > 2) for (let j = 0; j <= bars; j++) face(theme.rail, ((long - 0.04) * j) / bars, ((long - 0.04) * j) / bars + 0.04, y0 + 0.1, y0 + 1, 0.8);
       else if (detail > 0) face(theme.rail, 0, long, y0 + 0.36, y0 + 0.66, 0.8);
+      if (real) {
+        stone();
+        face(dim(wall, 0.74), 0, long, y0 - 0.62, y0 - 0.12, 0.015);
+      }
       if (signs.hanging && near && (k === 1 || id % 2)) {
         m.use('enamel', 1.7);
         face(pick(signs.paints, chance(id, 21)), 0, long, y0 - 0.21, y0 - 0.1, 0.87);
@@ -141,15 +145,21 @@ export function facade(site: Site, front: Front): void {
     } else if (cut) {
       stone();
       slab(trim, 0, long, y0 - 0.1, y0 + 0.06, 0.1);
+    } else if (real && detail) {
+      stone();
+      face(trim, 0, long, y0 - 0.1, y0 + 0.08, 0.03);
     }
   }
   stone();
   slab(trim, 0, long, high - 0.3, high + 0.04, 0.6, detail > 0);
+  if (real) face(dim(wall, 0.72), 0, long, high - 0.85, high - 0.3, 0.025);
 
   // The ground floor: shops.
   const count = Math.max(1, Math.round(long / 8.7));
   const room = long / count;
   const top = house.ground - 1.1;
+  /** The fronts of the first row are open today, near and far. */
+  const open = cut || (real && near && detail > 0);
   const lintel = house.ground - 0.35;
   face(wall, 0, long, lintel, house.ground, 0);
   for (let i = 0; i < count; i++) {
@@ -167,14 +177,21 @@ export function facade(site: Site, front: Front): void {
     slab(paint, a0, a1, top, lintel, 0.14);
     face(paint, a0, a1, -2, 0.55, 0);
     m.use('enamel', lit.shops * (0.6 + inside * 0.7));
-    face(theme.night ? dim(pick(lit.paints, inside), 0.55) : hex(0x9a7a50), a0, a1, 0.55, top, cut ? -0.25 : 0);
-    if (cut) {
+    face(theme.night ? dim(pick(lit.paints, inside), 0.55) : real ? pick(theme.glass, inside) : hex(0x9a7a50), a0, a1, 0.55, top, cut ? -0.25 : 0);
+    if (real && open) {
+      // What is in the window, under a row of lamps.
+      m.use('matte');
+      face(hex(0x947148), a0, a1, 0.55, 1.35, cut ? -0.22 : 0.01);
+      m.use('matte', 0.5);
+      for (let u = a0 + 0.7; u < a1 - 0.3; u += cut ? 1.6 : 3.2) face(hex(0xffd48d), u, u + 0.24, 2.6, 2.84, cut ? -0.2 : 0.02);
+    }
+    if (open) {
       m.use('satin');
       if (detail > 2) for (let u = a0 + 0.3, j = 0; u < a1 - 0.7; u += 0.9, j++) face(pick(theme.crowd.paints, chance(j, i, id)), u, u + 0.45, 0.55, 0.9 + chance(id, i, j) * 1.3, -0.2);
       const parts = Math.max(2, Math.round((a1 - a0) / 2));
       const post = (a1 - a0 - 0.12) / parts;
-      for (let j = 0; j <= parts; j++) face(paint, a0 + post * j, a0 + post * j + 0.12, 0.55, top, 0);
-      face(paint, a0, a1, top - 0.62, top - 0.54, 0);
+      for (let j = 0; j <= parts; j++) face(paint, a0 + post * j, a0 + post * j + 0.12, 0.55, top, real ? 0.05 : 0);
+      face(paint, a0, a1, top - 0.62, top - 0.54, real ? 0.05 : 0);
     }
     if (!near) continue;
     const word = pick(signs.words[language], chance(id, i, 41));
@@ -188,9 +205,9 @@ export function facade(site: Site, front: Front): void {
       else face(color, middle - reach, middle + reach, top + 0.25, top + 0.4, 0.2);
     }
     if (theme.night && detail > 0) glows.push({ at: at(middle, 0.16, 3), size: 8, paint: color, strength: 0.2, flat: true });
-    if (cut && chance(id, i, 61) < shops.awnings) {
+    if (open && chance(id, i, 61) < shops.awnings) {
       const stripe = pick(shops.stripes, chance(id, i, 71));
-      const parts = Math.max(3, Math.round((a1 - a0) / 0.6));
+      const parts = Math.max(3, Math.round((a1 - a0) / (cut ? 0.6 : 1.2)));
       m.use('cloth', theme.night ? 0.5 : 0);
       for (let j = 0; j < parts; j++) {
         const [u0, u1] = [a0 + ((a1 - a0) * j) / parts, a0 + ((a1 - a0) * (j + 1)) / parts];
@@ -228,7 +245,7 @@ export function facade(site: Site, front: Front): void {
 
 /** The slope of the roof over one side, with its windows. Its flat top is over every eye. */
 export function roof({ m, theme, detail }: Site, front: Front): void {
-  const { roof: { high: rise, inset, material, paints }, house, lit, trim } = theme;
+  const { roof: { high: rise, inset, material, paints }, house, lit, real, trim } = theme;
   const { long, out, back, at } = frameOf(front);
   const { id, along, high, end: deep } = front;
   const paint = pick(paints, chance(id, 7));
@@ -237,6 +254,18 @@ export function roof({ m, theme, detail }: Site, front: Front): void {
   m.face(paint, [out[0], 0.4, out[2]], at(0, high), at(long, high), at(long, high + rise, -inset), at(0, high + rise, -inset));
   const end = along > 0 ? 0 : long;
   if (deep > 0) m.face(paint, back, at(end, high), at(end, high + rise, -inset), at(end, high + rise, -inset - deep), at(end, high, -deep));
+  // The chimneys of a party wall: a thin stack across the house, and its pots.
+  if (real) for (let u = along > 0 ? 0.5 : long - 0.5, k = 0; k < (long > 15 && detail > 0 ? 2 : 1); k++, u += along * 9) {
+    const [low, top] = [high + rise * 0.5, high + rise + 1.2 + chance(id, k, 9)];
+    const stack = (color: Paint, y0: number, y1: number, o0: number, o1: number) => {
+      m.face(color, back, at(u, y0, o0), at(u, y1, o0), at(u, y1, o1), at(u, y0, o1));
+      m.face(color, out, at(u, y0, o0), at(u + along * 0.6, y0, o0), at(u + along * 0.6, y1, o0), at(u, y1, o0));
+    };
+    m.use('matte');
+    stack(dim(trim, 0.8), low, top, -0.9, -4.4);
+    const pots = detail > 1 ? 4 : detail * 2;
+    for (let i = 0; i < pots; i++) stack(hex(0xa5623f), top, top + 0.55, -1.1 - (i * 3.4) / pots, -1 - ((i + 0.5) * 3.4) / pots);
+  }
   const bays = Math.max(1, Math.round(long / house.bay));
   const wide = Math.min(house.window[0], (long / bays) * 0.6);
   const tall = rise * 0.62;
@@ -253,6 +282,10 @@ export function roof({ m, theme, detail }: Site, front: Front): void {
       const cheek = u - along * wide * 0.66;
       m.use(material);
       m.face(paint, back, at(cheek, y0, 0.02), at(cheek, y1, 0.02), at(cheek, y1, -inset));
+    }
+    if (real && detail === 1) {
+      m.use('matte');
+      quad(trim, wide * 0.66, y0, y1, 0.02);
     }
     if (light) m.use('enamel', lit.glow);
     else m.use('glass');
