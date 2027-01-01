@@ -122,12 +122,15 @@ export const roseCrossed = (view: Belle, side: 'L' | 'R'): boolean => (
  * across both crossings), staying continuous across every step boundary and clamped to [0.12, 1].
  */
 export function hedgeBloom(view: Belle, index: number): number {
-  if (view.told >= 0 || view.step >= 3) return 1;
-  if (view.step === 0) return 0.12;
+  if (view.step === 0 && view.told < 0) return 0.12;
   const stage = HEDGE_ROSES[index][3];
   const lDone = roseCrossed(view, 'L');
   const rDone = roseCrossed(view, 'R');
-  if (stage === 0) return view.step >= 2 ? 1 : 0.12 + 0.88 * smooth(view.since / 0.55);
+  if (stage === 0) {
+    const t0 = view.reached ? Math.min(view.reached('key'), view.reached('spindle')) : 1e9;
+    const t = view.step === 1 && view.told < 0 ? Math.min(view.since, t0) : t0;
+    return 0.12 + 0.88 * smooth(t / 0.55);
+  }
   if (stage === 1 || stage === 2) {
     if (!lDone) return 0.12;
     const t = view.reached?.('roseL') ?? view.age('roseL');

@@ -173,17 +173,55 @@ describe('one-way rose gates, briar hedge, sleeping court and castle awakening',
           prev[i] = cur;
         }
       };
-      // Enter step 1 (flowers) for 0.6 s.
-      for (let f = 0; f <= 36; f++) check(belle({ step: 1, since: f * STEP, left: () => 1 }), `step1 f${f}`);
-      // Cross roseL and run 0.65 s.
-      for (let f = 0; f <= 40; f++) {
-        const tL = f * STEP;
-        check(belle({ step: 1, since: 0.6 + tL, left: (id) => (id === 'roseL' ? 0 : 1), reached: (id) => (id === 'roseL' ? tL : 1e9) }), `roseL f${f}`);
+      // Fast step 0 -> 1 -> 2 -> 3 -> told transitions while roses are still mid-bloom: no step-boundary jump on any rose.
+      for (let f = 0; f <= 9; f++) {
+        const t0 = f * STEP;
+        check(belle({ step: 1, since: t0, left: () => 1, reached: (id) => (id === 'spindle' ? t0 : id === 'key' ? t0 + 1 : 1e9) }), `step1 f${f}`);
       }
-      // Cross roseR -> enters step 2 (court), continue 0.72 s until all 7 roses reach 1.
-      for (let f = 0; f <= 43; f++) {
+      // Cross roseL at 0.15 s (stage 0 is still mid-bloom) and advance 0.15 s.
+      for (let f = 0; f <= 9; f++) {
+        const tL = f * STEP;
+        const t0 = 0.15 + tL;
+        check(belle({
+          step: 1, since: t0, left: (id) => (id === 'roseL' ? 0 : 1),
+          reached: (id) => (id === 'spindle' ? t0 : id === 'roseL' ? tL : 1e9),
+        }), `roseL f${f}`);
+      }
+      expect(prev[0]).toBeLessThan(0.9);
+      // Cross roseR at 0.30 s -> enters step 2 (court) while stage 0, roseL roses and crown are still mid-bloom; advance 0.15 s.
+      for (let f = 0; f <= 9; f++) {
         const tR = f * STEP;
-        check(belle({ step: 2, since: tR, left: () => 1, reached: (id) => (id === 'roseL' ? 1.25 + tR : id === 'roseR' ? tR : 1e9) }), `roseR f${f}`);
+        const tL = 0.15 + tR;
+        const t0 = 0.3 + tR;
+        check(belle({
+          step: 2, since: tR, left: () => 1,
+          reached: (id) => (id === 'spindle' ? t0 : id === 'roseL' ? tL : id === 'roseR' ? tR : 1e9),
+        }), `step2 f${f}`);
+      }
+      expect(prev[0]).toBeLessThan(0.99);
+      expect(prev[4]).toBeLessThan(0.5);
+      // Fast court completion -> enters step 3 (wake) while roses are still mid-bloom; advance 0.15 s.
+      for (let f = 0; f <= 9; f++) {
+        const t3 = f * STEP;
+        const tR = 0.15 + t3;
+        const tL = 0.3 + t3;
+        const t0 = 0.45 + t3;
+        check(belle({
+          step: 3, since: t3, left: () => 1,
+          reached: (id) => (id === 'spindle' ? t0 : id === 'roseL' ? tL : id === 'roseR' ? tR : 1e9),
+        }), `step3 f${f}`);
+      }
+      expect(prev[4]).toBeLessThan(0.9);
+      // Reach told while roses are still mid-bloom, then settle until all 7 roses reach 1.
+      for (let f = 0; f <= 36; f++) {
+        const t4 = f * STEP;
+        const tR = 0.3 + t4;
+        const tL = 0.45 + t4;
+        const t0 = 0.6 + t4;
+        check(belle({
+          step: 3, since: 0.15 + t4, told: t4, left: () => 0,
+          reached: (id) => (id === 'spindle' ? t0 : id === 'roseL' ? tL : id === 'roseR' ? tR : 1e9),
+        }), `told f${f}`);
       }
       expect(prev.every((b) => b === 1)).toBe(true);
     }
@@ -242,16 +280,17 @@ describe('one-way rose gates, briar hedge, sleeping court and castle awakening',
     };
 
     tick(1);
-    expect(gate2DCount() - baseBriar).toBeGreaterThan(0);
+    expect(placed(view, scene).gateFrame).toHaveLength(2);
+    expect(gate2DCount() - baseBriar).toBe(2);
     // Advance until court starts (step 2), one frame into the fold.
     let guard = 0;
     while (round.step < 2 && guard++ < 20) tick(1);
     expect(round.step).toBe(2);
     expect(sim.on[sim.world.byId.thornL.index]).toBe(false);
     expect(gateFold(belle({ step: 2, since: 0.05, on: () => false }))).toBeCloseTo(0.5, 4);
-    // Mid-fold: thornL (far from ball 1) is still visibly folding in both 3D and 2D!
-    expect(placed(view, scene).gateFrame?.length ?? 0).toBeGreaterThanOrEqual(1);
-    expect(gate2DCount() - baseBriar).toBeGreaterThan(0);
+    // Mid-fold: both gates are still visibly folding in both 3D and 2D!
+    expect(placed(view, scene).gateFrame).toHaveLength(2);
+    expect(gate2DCount() - baseBriar).toBe(2);
     // After 0.1 s, both gates finish laying flat cleanly.
     tick(8);
     expect(placed(view, scene).gateFrame).toBeUndefined();
