@@ -50,7 +50,13 @@ export function createShow(): ShowcaseView {
         return;
       }
       let one = dressed.get(id);
-      if (!one) { const rig = dress(rigs[craft].near, recipe, craft, true); dressed.set(id, one = { rig, poses: signed(rig.poses, recipe.hold) }); }
+      if (!one) {
+        const work = dress(rigs[craft].near, recipe, craft, true);
+        let next = work.next();
+        while (!next.done) next = work.next();
+        const rig = next.value;
+        dressed.set(id, one = { rig, poses: signed(rig.poses, recipe.hold) });
+      }
       const { rig, poses } = one, { joints } = rig.model;
       sign += (Number(air && k > .06 && k < .9) - sign) * (1 - Math.exp(-15 * dt));
       weights.fill(0); weights[SIGNED] = sign;

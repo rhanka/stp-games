@@ -44,7 +44,7 @@ function discsFor(riders: number): Model & { revision: number } {
 
 /** `rigs`: for the eye, near by and far away. */
 interface Figure { rigs: readonly Rig[]; own: Rig['poses'] | null; /** Clothes that are ready, and wait for a moment when nobody sees the change. */ next: { readonly rigs: readonly Rig[]; readonly own: Rig['poses'] } | null; readonly weights: Float32Array<ArrayBuffer>; readonly world: Float32Array<ArrayBuffer>; readonly trail: number[][]; readonly tail: Tail; /** The track has grown since it was last drawn. */ grown: boolean; sign: number; swing: number; swingV: number; lastY: number }
-interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2; tint: number; seed: number }
+interface Flake { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; kind: 0 | 1 | 2 | 3; tint: number; seed: number }
 
 export function createPlay(race: Race, seat: number) {
   const crafts = race.riders.map((r) => RIDERS[r.id].craft), ridge = createRidge(race.track, decorate(race.shut)), sheet = sheetFor(race.riders.length), discs = discsFor(race.riders.length);
@@ -53,9 +53,9 @@ export function createPlay(race: Race, seat: number) {
   /** The riders put their clothes on, the person first, a few milliseconds in each frame. */
   function* clothe(rigs: Rigs) {
     for (const i of [seat, ...race.riders.keys()].filter((v, k, all) => all.indexOf(v) === k)) {
-      const recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = dress(far, recipe, crafts[i], false), beside = yield* thin(plain, 2700);
+      const recipe = CREW[race.riders[i].id], { near: close, far } = rigs[crafts[i]], plain = yield* dress(far, recipe, crafts[i], false), beside = yield* thin(plain, 2700);
       yield;
-      const pair = i === seat ? [dress(close, recipe, crafts[i], true), beside] : [beside, yield* thin(plain)];
+      const pair = i === seat ? [yield* dress(close, recipe, crafts[i], true), beside] : [beside, yield* thin(plain)];
       figures[i].next = { own: signed(plain.poses, recipe.hold), rigs: pair };
       yield;
     }
@@ -94,7 +94,12 @@ export function createPlay(race: Race, seat: number) {
     const fig = figures[i], r = race.riders[i];
     if (!fig.next || !(unseen || !race.riders[seat].air)) return;
     Object.assign(fig, fig.next, { next: null });
-    if (!unseen) for (let k = 0; k < 20; k++) {
+    if (unseen) return;
+    // A dense centre covers the whole figure from the first frame. The wisps soften its edges.
+    for (const high of [.62, 1.38]) {
+      flakes.push({ x: r.x, y: r.y + high, z: r.z, vx: r.vx, vy: r.vy + .8, vz: r.vz, age: 0, life: .5, size: 2.8, kind: 3, tint: 0xffffff, seed: 0 });
+    }
+    for (let k = 0; k < 20; k++) {
       const a = k * 2.4, high = .15 + 1.7 * k / 19, out = .15 + .3 * chance(k, i, 51);
       flakes.push({ x: r.x + cos(a) * out, y: r.y + high, z: r.z + sin(a) * out, vx: r.vx + cos(a) * .9, vy: r.vy + .8, vz: r.vz + sin(a) * .9, age: 0, life: .5 + .3 * chance(k, i, 52), size: 1, kind: 1, tint: 0xffffff, seed: (seed += 7) % 97 });
     }
@@ -213,7 +218,8 @@ export function createPlay(race: Race, seat: number) {
       for (const q of flakes) {
         const t = q.age / q.life, d = (q.x - eye[0]) * fo[0] + (q.y - eye[1]) * fo[1] + (q.z - eye[2]) * fo[2];
         if (d < .9) continue;
-        if (q.kind === 2) r3.halo(q.x, q.y, q.z, q.size * (1 - .55 * t), color(q.tint, .62 * (1 - t)));
+        if (q.kind === 3) r3.halo(q.x, q.y, q.z, q.size, [.97, .95, 1, 1 - ease(t)]);
+        else if (q.kind === 2) r3.halo(q.x, q.y, q.z, q.size * (1 - .55 * t), color(q.tint, .62 * (1 - t)));
         else if (q.kind === 1) { const s = q.size * (.8 + 1.9 * t); r3.halo(q.x, q.y, q.z, s, [1, .95, .97, .62 * (1 - t) * clamp((d - 1.4) / 2, 0, 1)], 'mist', s, q.seed, q.age); } else r3.halo(q.x, q.y, q.z, q.size, [1, .93, .86, .85 * (1 - t)]);
       }
       // What falls from the sky goes by faster and faster.

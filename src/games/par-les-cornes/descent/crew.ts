@@ -164,8 +164,8 @@ const axisOf = (joint: number, y: number): [number, number] => {
 const [CLOTH, SKIN, HAIR, SHELL, GLASS, RUBBER] = (['cloth', 'skin', 'matte', 'enamel', 'ceramic', 'satin'] as const).map(stuffOf);
 const halfFloat = (v: number) => { const e = (v >> 10) & 31, m = v & 1023; return (v & 0x8000 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * m / 1024); };
 
-/** The rig in the clothes of a recipe. */
-export function dress({ model, poses }: Rig, recipe: Recipe, craft: 'board' | 'skis', fine: boolean): Rig {
+/** The rig in the clothes of a recipe, prepared in batches. */
+export function* dress({ model, poses }: Rig, recipe: Recipe, craft: 'board' | 'skis', fine: boolean): Generator<undefined, Rig> {
   const source = model.vertices, vertices = source.slice(), bytes = new Uint8Array(vertices.buffer), shorts = new Uint16Array(vertices.buffer), signed = new Int8Array(vertices.buffer);
   const count = vertices.length / MODEL_FLOATS, { thick: k } = recipe, drop = new Uint8Array(count);
   const wide = (joint: number, y: number): number => {
@@ -179,6 +179,7 @@ export function dress({ model, poses }: Rig, recipe: Recipe, craft: 'board' | 's
   };
   const fabric = recipe.fabric ? stuffOf(recipe.fabric) : CLOTH;
   for (let i = 0; i < count; i++) {
+    if (i % 256 === 0) yield;
     const v = i * MODEL_FLOATS, b = v * 4, h = v * 2, [x, y, z] = [vertices[v], vertices[v + 1], vertices[v + 2]];
     const joint = Math.round(halfFloat(shorts[h + 18])), other = Math.round(halfFloat(shorts[h + 16])), share = halfFloat(shorts[h + 17]);
     const [r0, g0, b0] = [bytes[b + 20], bytes[b + 21], bytes[b + 22]], top = max(r0, g0, b0), low = min(r0, g0, b0), teal = g0 > r0 + 40, gold = r0 > 170 && b0 < 150 && g0 > 110, red = r0 > g0 * 1.9 && r0 > 90;
@@ -235,9 +236,11 @@ export function dress({ model, poses }: Rig, recipe: Recipe, craft: 'board' | 's
   }
   const kept: number[] = [];
   for (let i = 0; i < model.indices.length; i += 3) {
+    if (i % 3072 === 0) yield;
     const [a, b, c] = [model.indices[i], model.indices[i + 1], model.indices[i + 2]];
     if (!(drop[a] || drop[b] || drop[c])) kept.push(a, b, c);
   }
+  yield;
   const t = new Tailor(4096), plank = recipe.plank ?? {}, rise = plank.rise ?? 1;
   const curve = (tail: number) => (s: number) => { const u = s < 0 ? -s * tail : s; return .145 * rise * max(0, (u - .72) / .28) ** 1.7; };
   t.of('ceramic');
@@ -264,12 +267,14 @@ export function* thin({ poses, model }: Rig, most = 1200): Generator<undefined, 
     yield; // the one who waits for it can rest
     const cubes = new Map<number, number>(), kept: number[] = [];
     for (let i = 0; i < count; i++) {
+      if (i && i % 256 === 0) yield;
       const v = i * MODEL_FLOATS, key = ((shorts[v * 2 + 18] * 1024 + round(vertices[v] / cell) + 512) * 1024 + round(vertices[v + 1] / cell) + 512) * 1024 + round(vertices[v + 2] / cell) + 512, first = cubes.get(key);
       if (first === undefined) cubes.set(key, i);
       to[i] = first ?? i;
     }
     const seen = new Set<number>();
     for (let i = 0; i < indices.length; i += 3) {
+      if (i % 1536 === 0) yield;
       const [a, b, c] = [to[indices[i]], to[indices[i + 1]], to[indices[i + 2]]];
       if (a === b || b === c || a === c) continue;
       const low = min(a, b, c), key = a === low ? (a * count + b) * count + c : b === low ? (b * count + c) * count + a : (c * count + a) * count + b;
