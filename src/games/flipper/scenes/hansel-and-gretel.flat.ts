@@ -12,7 +12,7 @@ import table from '../tables/hansel-and-gretel';
 import type { Place, Point } from '../tables/types';
 import {
   BIRD, birdFlutter, BOLT_ANGLE, BOLT_LEN, BOLT_MID, cageLift, childCrossed, CRUMB, CRUST_ANGLE, CRUST_LEN, CRUST_MID, DUCK_MOUTH, duckPose,
-  EAST_LANE, FATHER_AT, GABLE_AT, homeSettle, HOUSE, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue, WEST_LANE,
+  FATHER_AT, GABLE_AT, homeSettle, HOUSE, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue, WEST_LANE,
 } from './hansel-and-gretel.journey';
 import {
   BARK, BEAK, BIRD_WING, CRUST, DUCK_WHITE, FLOOR, forestFloor, GINGER, HONEY, ICING, IRON, IRON_LIGHT, MOSS, NIGHT, PATH, PINE, PINE_DARK,
@@ -44,8 +44,8 @@ const WIDE_FIRS: readonly [number, number, number][] = [
 ];
 
 const sample2d = (path: readonly Point[]): Place[] => curve(path, 0.34).map(([x, , z]): Place => [x, z]);
-const DUCK_CLIMB = sample2d((table.parts.duck.path as readonly Point[]).slice(0, 4));
-const DUCK_WIRE = sample2d((table.parts.duck.path as readonly Point[]).slice(3).filter(([, y]) => y > 0.86));
+const DUCK_CLIMB = sample2d((table.parts.duck.path as readonly Point[]).slice(0, 6));
+const DUCK_WIRE = sample2d((table.parts.duck.path as readonly Point[]).slice(5).filter(([, y]) => y > 0.86));
 const CRUMB_CUE_2D: Place = [CRUMB[0] + 0.52, CRUMB[1]];
 
 /** Made once when a round opens. */
@@ -193,7 +193,6 @@ export function hanselAndGretelFlat({ placing, traced }: FlatTools): Partial<Fla
       const cue = wantedCue(view);
       if (!cue) return;
       const [gx, gz] = cue === 'crumb' ? CRUMB_CUE_2D
-        : cue === 'east' ? EAST_LANE
         : cue === 'crust' ? CRUST_MID
         : cue === 'house' ? HOUSE
         : cue === 'bolt' ? BOLT_MID

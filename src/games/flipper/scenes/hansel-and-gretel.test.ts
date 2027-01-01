@@ -12,7 +12,7 @@ import { tell } from '../testing/story';
 import { crossed, hidden } from '../testing/ways';
 import { createView3D } from '../view3d';
 import {
-  BOLT_MID, cageLift, childCrossed, crossedCount, CRUMB, CRUST_MID, DUCK_BANK, DUCK_HOME, DUCK_MOUTH, duckPose, EAST_LANE,
+  BOLT_MID, cageLift, childCrossed, crossedCount, CRUMB, CRUST_MID, DUCK_BANK, DUCK_HOME, DUCK_MOUTH, duckPose,
   type Hansel, homeSettle, HOUSE, roofOpen, STALL, wantedCue, WEST_LANE,
 } from './hansel-and-gretel.journey';
 
@@ -181,8 +181,7 @@ describe('the two stacked locks, the duck and the homecoming', () => {
   });
 
   it('lights the active goal beacon across all four steps, readable in upright and wide views', () => {
-    expect(wantedCue(hansel({ step: 0, left: (id) => (id === 'crumb' || id === 'east' ? 1 : 0) }))).toBe('crumb');
-    expect(wantedCue(hansel({ step: 0, left: (id) => (id === 'east' ? 1 : 0) }))).toBe('east');
+    expect(wantedCue(hansel({ step: 0, left: (id) => (id === 'crumb' ? 1 : 0) }))).toBe('crumb');
     expect(wantedCue(hansel({ step: 1, left: (id) => (id === 'crust' || id === 'house' ? 1 : 0) }))).toBe('crust');
     expect(wantedCue(hansel({ step: 1, left: (id) => (id === 'house' ? 1 : 0) }))).toBe('house');
     expect(wantedCue(hansel({ step: 2, left: (id) => (id === 'bolt' || id === 'stall' ? 1 : 0) }))).toBe('bolt');
@@ -199,7 +198,6 @@ describe('the two stacked locks, the duck and the homecoming', () => {
 
     for (const [label, stepIndex, wanted, expected] of [
       ['crumb', 0, 'crumb', [CRUMB[0] + 0.45, CRUMB[1]]],
-      ['east', 0, 'east', EAST_LANE],
       ['crust', 1, 'crust', CRUST_MID],
       ['house', 1, 'house', HOUSE],
       ['bolt', 2, 'bolt', BOLT_MID],

@@ -10,7 +10,7 @@ import { flatView, solidView } from '../testing/parts';
 import { placed } from '../testing/space';
 import { tell } from '../testing/story';
 import type { View2D } from '../view2d';
-import { BOLT_MID, CRUST_MID, DUCK_MOUTH, EAST_LANE, HOUSE, STALL, STREAM_MARKS, WEST_LANE } from './hansel-and-gretel.journey';
+import { BOLT_MID, CRUMB, CRUST_MID, DUCK_MOUTH, HOUSE, STALL, STREAM_MARKS, WEST_LANE } from './hansel-and-gretel.journey';
 import { hanselAndGretelFlat } from './hansel-and-gretel.flat';
 import { BARK, DUCK_WHITE, HONEY, IRON, PATH, WAFER } from './hansel-and-gretel.paint';
 
@@ -78,7 +78,7 @@ it('draws both stacked locks with near-edge notches, duck bridge and wire in ove
 it('draws the active goal beacon inside the 2D viewport for every chapter target', () => {
   const look = hanselAndGretelFlat(FLAT_TOOLS);
   for (const [step, wanted, expected] of [
-    [0, 'east', EAST_LANE],
+    [0, 'crumb', [CRUMB[0] + 0.52, CRUMB[1]]],
     [1, 'crust', CRUST_MID],
     [1, 'house', HOUSE],
     [2, 'bolt', BOLT_MID],

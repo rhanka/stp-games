@@ -23,7 +23,6 @@ export const BOLT_ANGLE = Math.atan2(5.94 - 5.55, 0.05 - -1.95);
 export const BOLT_LEN = Math.hypot(0.05 - -1.95, 5.55 - 5.94);
 export const STALL: Place = [-0.95, 4.91];
 export const WEST_LANE: Place = [-4.5, 6.4];
-export const EAST_LANE: Place = [3.7, 6.2];
 export const DUCK_MOUTH: Place = [1.62, 8.8];
 export const NUTS = ['a', 'b', 'c'] as const;
 export const NUT_PLACES: readonly Place[] = NUTS.map((id) => table.parts[id].at);
@@ -100,14 +99,10 @@ export function duckPose(view: Hansel, out: [number, number, number]): [number, 
 export const homeSettle = (view: Hansel) => (view.told >= 0 ? smooth(view.told / 0.6) : 0);
 
 /** Active goal cue across all four steps so the player reads the exact next shot at a glance (upright and wide). */
-export type WantedCue = 'crumb' | 'east' | 'crust' | 'house' | 'bolt' | 'stall' | 'west' | 'duck' | null;
+export type WantedCue = 'crumb' | 'crust' | 'house' | 'bolt' | 'stall' | 'west' | 'duck' | null;
 export function wantedCue(view: Hansel): WantedCue {
   if (view.told >= 0) return null;
-  if (view.step === 0) {
-    if (view.left('crumb') > 0) return 'crumb';
-    if (view.left('east') > 0) return 'east';
-    return null;
-  }
+  if (view.step === 0) return view.left('crumb') > 0 ? 'crumb' : null;
   if (view.step === 1) {
     if (view.left('crust') > 0) return 'crust';
     if (view.left('house') > 0) return 'house';

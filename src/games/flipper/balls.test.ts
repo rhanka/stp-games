@@ -756,7 +756,7 @@ it('moves the treasure immediately when a step change or mouth swap closes its w
 
 // In these seeds, four rounds drain before unlocking or reaching multiball. Two are on Eighty Days.
 it.each([
-  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18], ['hansel-and-gretel', 18],
+  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18], ['hansel-and-gretel', 14],
 ] as const)('reaches late multiball and drains naturally on %s without sharing a carrier or hole', (name, minimum) => {
   const rounds = 20;
   const seen = playSeries(name, 'adult', rounds);

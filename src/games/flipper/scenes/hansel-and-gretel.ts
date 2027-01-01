@@ -17,7 +17,7 @@ import { curve, type World } from '../physics';
 import type { Place } from '../tables/types';
 import {
   BIRD, birdFlutter, BOLT_ANGLE, BOLT_LEN, BOLT_MID, cageLift, childCrossed, CRUMB, CRUST_ANGLE, CRUST_LEN, CRUST_MID, DUCK_MOUTH, duckPose,
-  EAST_LANE, FATHER_AT, GABLE_AT, homeSettle, HOUSE, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue, WEST_LANE,
+  FATHER_AT, GABLE_AT, homeSettle, HOUSE, NUT_PLACES, NUTS, roofOpen, SKIES, STALL, STREAM_MARKS, wantedCue, WEST_LANE,
 } from './hansel-and-gretel.journey';
 import {
   BARK, BEAK, BIRD_WING, CRUST, DUCK_WHITE, FLOOR, forestFloor, GINGER, HONEY, ICING, IRON, IRON_LIGHT,
@@ -244,7 +244,7 @@ function forestGround(w: Pen) {
 
 // ---------------------------------------------------------------------------------------------------------------- playfield structures & toys
 
-/** Wooden footbridge ramp along the climbing part of `duck` (`path.slice(0, 4)`), leading into the open wire return rail. */
+/** Wooden footbridge ramp along the climbing part of `duck` (`path.slice(0, 6)`), leading into the open wire return rail. */
 function duckBridge(w: Pen, points: readonly Vec3[]) {
   const from = points[0];
   const widthAt = ([x, y, z]: Vec3) => lerp(1.72, 1.1, clamp(Math.hypot(x - from[0], y - from[1], z - from[2]) / 1.2));
@@ -255,9 +255,12 @@ function duckBridge(w: Pen, points: readonly Vec3[]) {
     const wide = widthAt(p);
     w.use('wood', i % 2 ? PATH : hex('795a3d'), i + 1);
     w.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, () => {
-      w.box(0, -0.044, 0, wide, 0.08, Math.hypot(flat, dy) * 0.94, 0);
+      w.box(0, -0.044, 0, wide, 0.08, Math.hypot(flat, dy) * 1.04, 0);
     }, Math.atan2(dx, dz), -Math.atan2(dy, flat));
   }
+  // Wooden landing deck at the crest [0, 1.7, 1] joining cleanly into the brass wire return.
+  w.use('wood', PATH, 4);
+  w.box(0, 1.64, 1.0, 1.12, 0.09, 0.68, 0);
   for (const side of BOTH) {
     const edge = points.map((place, i): Vec3 => {
       const [nx, nz] = sideAt(points, i);
@@ -420,7 +423,7 @@ const FATHER_LIGHT: Vec3 = [1.85, 1.05, 0.32];
 
 export function hanselAndGretel(world: World): Scenery {
   const { byId } = world;
-  const climb = curve(byId.duck.def.path!.slice(0, 4), 0.3);
+  const climb = curve(byId.duck.def.path!.slice(0, 6), 0.3);
   const nuts = NUTS.map((id, i) => ({ id, x: NUT_PLACES[i][0], z: NUT_PLACES[i][1] }));
   const duckAt: [number, number, number] = [0, 0, 0];
 
@@ -481,8 +484,9 @@ export function hanselAndGretel(world: World): Scenery {
       w.use('satin', WAFER, 2);
       for (const s of BOTH) w.at(3.975 * s - 0.4, 0.42, 12.465, () => w.box(0, 0, 0, 1.5, 0.84, 0.12, 0.04), -0.7 * s);
       // Wooden footbridge ramp up to the crest + gleaming wire return rail back to the left flipper (stopping at LIP = 0.88).
+      // All three support legs sit along the outer left wall (`x <= -4.05`, within 1.2 of `x = -5`) so the floor corridor stays completely clear.
       duckBridge(w, climb);
-      wireRail(w, byId.duck.def.path!.slice(3), colors.brass, [0.44, 0.72, 0.9], { x: -5, height: 0.85 });
+      wireRail(w, byId.duck.def.path!.slice(5), colors.brass, [0.46, 0.72, 0.9], { x: -5, height: 0.85 });
     },
     // Tall night firs standing outside the cabinet on both sides (strictly |x| >= 7.2, never obstructing lanes or wide cameras).
     around(w) {
@@ -546,8 +550,8 @@ export function hanselAndGretel(world: World): Scenery {
       // 4. Lock 1 on the playfield: `crust` wafer-roof gate (two leaves open 70° and fold away when solid disappears) + dark-ringed `house` cup.
       if (view.on('house')) {
         stand(r, show.houseCup, HOUSE[0], 0, HOUSE[1]);
-        WARM_HALO[3] = 0.42;
-        r.halo(HOUSE[0], 0.09, HOUSE[1], 1.15, WARM_HALO, true);
+        WARM_HALO[3] = 0.36;
+        r.halo(HOUSE[0], 0.09, HOUSE[1], 0.92, WARM_HALO, true);
       }
       if (view.on('crust')) {
         const shake = tremble(view.age('crust'));
@@ -561,8 +565,8 @@ export function hanselAndGretel(world: World): Scenery {
       // 5. Lock 2 on the playfield: `bolt` iron cage gate (lifts 0.85 and folds away when solid disappears) + dark-ringed `stall` cup.
       if (view.on('stall')) {
         stand(r, show.stallCup, STALL[0], 0, STALL[1]);
-        WARM_HALO[3] = 0.38;
-        r.halo(STALL[0], 0.09, STALL[1], 1.15, WARM_HALO, true);
+        WARM_HALO[3] = 0.34;
+        r.halo(STALL[0], 0.09, STALL[1], 0.92, WARM_HALO, true);
       }
       if (view.on('bolt')) {
         const shake = tremble(view.age('bolt'));
@@ -605,7 +609,6 @@ export function hanselAndGretel(world: World): Scenery {
       if (cue) {
         const cueBob = time > 0 ? 0.08 * Math.sin(time * 4.5) : 0;
         const [bx, by, bz] = cue === 'crumb' ? [CRUMB[0] + 0.45, 1.48, CRUMB[1]]
-          : cue === 'east' ? [EAST_LANE[0], 1.28, EAST_LANE[1]]
           : cue === 'crust' ? [CRUST_MID[0], 1.25, CRUST_MID[1]]
           : cue === 'house' ? [HOUSE[0], 1.15, HOUSE[1]]
           : cue === 'bolt' ? [BOLT_MID[0], 1.28, BOLT_MID[1]]
@@ -613,8 +616,8 @@ export function hanselAndGretel(world: World): Scenery {
           : cue === 'west' ? [WEST_LANE[0], 1.28, WEST_LANE[1]]
           : [DUCK_MOUTH[0], 1.35, DUCK_MOUTH[1]];
         stand(r, show.beacon, bx, by + cueBob, bz, 0, 0, 0, 0.92);
-        WARM_HALO[3] = 0.56;
-        r.halo(bx, by + 0.42 + cueBob, bz, 1.8, WARM_HALO);
+        WARM_HALO[3] = 0.46;
+        r.halo(bx, by + 0.42 + cueBob, bz, 1.15, WARM_HALO);
       }
 
       // Point lamps: gingerbread lamp boosts in evening at high/medium only; Father's cottage lamp glows brighter on told.

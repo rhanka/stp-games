@@ -341,7 +341,7 @@ export const STORIES = {
     fr: {
       title: 'Hansel et Gretel', from: 'D’après Jacob et Wilhelm Grimm, 1857',
       steps: {
-        wood: { name: 'Les miettes', goal: 'Vise le pain à gauche et le couloir droit.', done: 'Les oiseaux ont mangé les miettes.' },
+        wood: { name: 'Les miettes', goal: 'Vise le pain à gauche pour semer les miettes.', done: 'Les oiseaux ont mangé les miettes.' },
         bread: {
           name: 'Le toit à croquer',
           goal: ['Frappe la croûte du toit.', 'Entre dans la maison sous le toit.'],
@@ -359,7 +359,7 @@ export const STORIES = {
     en: {
       title: 'Hansel & Gretel', from: 'After Jacob and Wilhelm Grimm, 1857',
       steps: {
-        wood: { name: 'The crumbs', goal: 'Hit the bread on the left and the right lane.', done: 'The birds ate the crumbs.' },
+        wood: { name: 'The crumbs', goal: 'Hit the bread on the left to drop the crumbs.', done: 'The birds ate the crumbs.' },
         bread: {
           name: 'A tasty roof',
           goal: ['Hit the crust on the roof.', 'Shoot into the house under the roof.'],

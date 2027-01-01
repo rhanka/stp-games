@@ -10,7 +10,7 @@ export default {
   arcs: [{ c: [0, 5], r: 4, a: [140, 180] }],
   parts: {
     west: { kind: 'lane', p: [[-5, 6.4], [-4, 6.4]], both: false, aim: [-4.2, 9.6] },
-    east: { kind: 'lane', p: [[3.2, 6.2], [4.2, 6.2]], both: false, aim: [3.6, 8.6] },
+    east: { kind: 'lane', p: [[3.2, 6.2], [4.2, 6.2]], both: false, aim: [3.4, 9.3] },
     duck: {
       kind: 'rail', mouth: [[0.77, 8.8], [2.47, 8.8]], wide: 1.1, solid: 0.75, max: 9, out: 5,
       path: [
@@ -25,10 +25,10 @@ export default {
     stall: { kind: 'hole', at: [-0.95, 4.91], r: 0.65, out: [0.46, 1], hold: 1.25, speed: 11, spread: 2, off: true },
     a: { kind: 'bumper', at: [-1.5, 2.15], r: 0.56, kick: 16 },
     b: { kind: 'bumper', at: [0.2, 2.8], r: 0.56, kick: 16 },
-    c: { kind: 'bumper', at: [2.25, 2.15], r: 0.56, kick: 16 },
+    c: { kind: 'bumper', at: [2.3, 2.2], r: 0.56, kick: 16 },
   },
   story: [
-    { id: 'wood', goals: [{ id: 'crumb', count: [1, 1, 2] }, { id: 'east' }] },
+    { id: 'wood', goals: [{ id: 'crumb', count: [1, 2, 2] }] },
     { id: 'bread', goals: [{ id: 'crust', count: [1, 1, 2] }, { id: 'house' }], inOrder: true },
     { id: 'free', goals: [{ id: 'bolt', count: [1, 1, 2] }, { id: 'stall' }], inOrder: true, on: ['bolt'], off: ['house'] },
     { id: 'stream', goals: [{ id: 'west' }, { id: 'duck' }], off: ['stall'] },
