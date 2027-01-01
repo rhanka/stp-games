@@ -578,6 +578,11 @@ export function eightyDays(world: World): Scenery {
         quay(w);
         for (const [y, z] of WAVES) water(w, DEEP, y, z - 0.01);
         for (const [x, z] of POSTS.slice(0, 2)) w.at(x, 0, z, () => post(w));
+      } else {
+        // Display shelf at the steamer's resting berth.
+        const [[x, y, z]] = CROSSING.points;
+        w.use('wood', colors.wood);
+        w.box(x + 0.72, (y - 1.02) / 2, z + 0.43, 2.25, y + 0.24, 1.65, 0.06);
       }
       // The trunk: straps over its edge, corners of brass.
       for (const s of [-1, 1]) for (const z of [7.6, 11, 17]) {

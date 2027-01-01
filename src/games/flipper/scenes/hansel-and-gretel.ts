@@ -552,26 +552,27 @@ export function hanselAndGretel(world: World): Scenery {
     },
     draw(r, view) {
       const { time } = view;
-      const open = roofOpen(view);
       const lift = cageLift(view);
-      const home = homeSettle(view);
 
-      // 1. Hero gingerbread house wafer roof leaves behind the arch: swing outward 70° (1.22 rad) in 0.35 s when `crust` opens!
-      const swing = 1.22 * open;
-      stand(r, show.roofL, GABLE_AT[0] - 2.12, 1.72, GABLE_AT[1], 0, 0, swing);
-      stand(r, show.roofR, GABLE_AT[0] + 2.12, 1.72, GABLE_AT[1], 0, 0, -swing);
+      if (!view.arcade) {
+        // 1. Hero gingerbread house wafer roof leaves behind the arch: swing outward 70° (1.22 rad) in 0.35 s when `crust` opens!
+        const swing = 1.22 * roofOpen(view);
+        stand(r, show.roofL, GABLE_AT[0] - 2.12, 1.72, GABLE_AT[1], 0, 0, swing);
+        stand(r, show.roofR, GABLE_AT[0] + 2.12, 1.72, GABLE_AT[1], 0, 0, -swing);
 
-      // 2. White Duck gliding across the moonlit stream in front of the house (`z <= -0.82`, clear of all rails & floor balls).
-      duckPose(view, duckAt);
-      const bob = time > 0 ? 0.04 * Math.sin(time * 3.1) : 0;
-      const crossing = view.step === 3 && view.told < 0;
-      const rideGlow = crossing && view.left('duck') > 0 && view.riding('duck') ? 0.45 : crossing ? 0.2 : 0;
-      stand(r, show.duck, duckAt[0], 0.04 + bob, duckAt[1], duckAt[2], 0, 0, 0.96, rideGlow);
+        // 2. White Duck gliding across the moonlit stream in front of the house (`z <= -0.82`, clear of all rails & floor balls).
+        duckPose(view, duckAt);
+        const bob = time > 0 ? 0.04 * Math.sin(time * 3.1) : 0;
+        const crossing = view.step === 3 && view.told < 0;
+        const rideGlow = crossing && view.left('duck') > 0 && view.riding('duck') ? 0.45 : crossing ? 0.2 : 0;
+        stand(r, show.duck, duckAt[0], 0.04 + bob, duckAt[1], duckAt[2], 0, 0, 0.96, rideGlow);
 
-      // 3. Homecoming footprints settling beside each other under Father's lit window in 0.6 s on `told`.
-      if (home > 0.02) {
-        stand(r, show.stepPrint, FATHER_AT[0] - 0.14, 0.04, FATHER_AT[1] + 0.95, 0.26);
-        stand(r, show.stepPrint, FATHER_AT[0] + 0.18, lerp(0.55, 0.04, home), FATHER_AT[1] + 0.95, 0.26, 0, 0, 0.5 + 0.5 * home);
+        // 3. Homecoming footprints settling beside each other under Father's lit window in 0.6 s on `told`.
+        const home = homeSettle(view);
+        if (home > 0.02) {
+          stand(r, show.stepPrint, FATHER_AT[0] - 0.14, 0.04, FATHER_AT[1] + 0.95, 0.26);
+          stand(r, show.stepPrint, FATHER_AT[0] + 0.18, lerp(0.55, 0.04, home), FATHER_AT[1] + 0.95, 0.26, 0, 0, 0.5 + 0.5 * home);
+        }
       }
 
       // 4. Lock 1 on the playfield: `crust` wafer-roof gate (two leaves open 70° and fold away when solid disappears) + dark-ringed `house` cup.

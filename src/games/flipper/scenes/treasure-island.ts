@@ -685,6 +685,10 @@ export function treasureIsland(world: World): Scenery {
         sky(w);
         sea(w);
         beach(w);
+      } else {
+        // Display shelf beneath the ship where the sea would be.
+        w.use('varnish', colors.wood);
+        w.box(SHIP.x, -0.14, -1.13, 4.7, 0.78, 2.8, 0.07);
       }
       pier(w, 120, 178);
       pier(w, 32, 58);
@@ -851,7 +855,7 @@ export function treasureIsland(world: World): Scenery {
       r.mesh(veil.mesh, 0, 0, 0, GATE);
       r.pop();
       const flight = since(view, 1);
-      if (flight > 0 && flight < 3) for (let i = 0; i < 3; i++) {
+      if (!view.arcade && flight > 0 && flight < 3) for (let i = 0; i < 3; i++) {
         r.push();
         r.translate(HILL.x + (i - 1) * 0.5 + flight * (1.6 - i * 0.9), 2.6 + flight * 1.5, HILL.z - flight * (2 + i * 0.4));
         r.rotateY(-0.5 + i * 0.4);

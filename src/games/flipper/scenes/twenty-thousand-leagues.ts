@@ -644,6 +644,11 @@ export function twentyThousandLeagues(world: World): Scenery {
       w.at(SHIP.x, SHIP.y, SHIP.z, () => {
         hull(w);
         salon(w);
+        if (!room) {
+          // Two stands connect the hull to the cabinet behind the ramp.
+          w.use('steel', STEEL);
+          for (const x of [-1.45, 1.45]) w.box(x, -1.54, 0.42, 0.42, 1.65, 1.25, 0.05);
+        }
       }, SHIP.turn);
       const up = curve(byId.hatch.def.path!, 0.3);
       ramp(w, up);
@@ -745,7 +750,7 @@ export function twentyThousandLeagues(world: World): Scenery {
       // Far away at first: 1 in the second step, then it comes.
       const away = view.step === 1 && told < 0 ? 1 : 1 - near;
       const risen = view.step === 1 && told < 0 ? smooth(view.since / 3) : near;
-      if (risen > 0) {
+      if (!view.arcade && risen > 0) {
         r.push();
         r.translate(0.8 * away, -6.5 * (1 - risen) - 2.4 * away, -7 * away * risen);
         r.push();
@@ -777,7 +782,7 @@ export function twentyThousandLeagues(world: World): Scenery {
         }
       }
       const rush = inside && knocked && view.step === 0 ? 1 : told >= 0 ? 1 - smooth((told - 1.6) / 1.5) : 0;
-      for (let i = 0; i < 16 + 30 * rush; i++) {
+      if (!view.arcade) for (let i = 0; i < 16 + 30 * rush; i++) {
         const [x, z] = i < 16 ? [((i * 37) % 13) - 6.5, -1.8 + ((i * 17) % 40) / 10 - 1.2] : [((i * 29) % 97) / 9 - 5.4, ((i * 13) % 60) / 10 - 1];
         const up = (((i * 0.618) % 1) + time * (i < 16 ? 0.07 + (i % 4) * 0.02 : 0.5)) % 1;
         r.halo(x + 0.12 * sin(time * 2 + i), 0.4 + 5.6 * up, z, 0.14 + 0.05 * (i % 3), BUBBLE);

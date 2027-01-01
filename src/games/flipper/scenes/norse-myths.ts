@@ -400,25 +400,28 @@ export function norseMyths(world: World): Scenery {
     draw(r, view) {
       const { time } = view;
       const now = hour(view);
-      // Sleipnir goes round behind the hills, faster than the wind; close to the table when the ball has followed him.
-      const [at, seen] = gallops(time, across);
-      const call = left(view.age('horse'), 1.6);
-      r.push();
-      r.translate(at * 7.5, 0.6 - 1.6 * (1 - seen) + 0.14 * Math.abs(Math.sin(time * 9)) + 0.5 * arch(call), -3.7);
-      r.rotateX(-0.35);
-      r.rotateZ(0.06 * Math.sin(time * 9));
-      r.scale(0.85 + 0.2 * arch(call));
-      show.horse(r);
-      for (let i = 0; i < 8; i++) stand(r, show.hoof, (i % 4 > 1 ? 0.35 : -0.95) + 0.3 * (i % 2), 1, i > 3 ? -0.07 : 0.07, 0, 0, stride(time, i));
-      r.pop();
+      if (!view.arcade) {
+        // Sleipnir goes round behind the hills, faster than the wind; close to the table when the ball has followed him.
+        const [at, seen] = gallops(time, across);
+        const call = left(view.age('horse'), 1.6);
+        r.push();
+        r.translate(at * 7.5, 0.6 - 1.6 * (1 - seen) + 0.14 * Math.abs(Math.sin(time * 9)) + 0.5 * arch(call), -3.7);
+        r.rotateX(-0.35);
+        r.rotateZ(0.06 * Math.sin(time * 9));
+        r.scale(0.85 + 0.2 * arch(call));
+        show.horse(r);
+        for (let i = 0; i < 8; i++) stand(r, show.hoof, (i % 4 > 1 ? 0.35 : -0.95) + 0.3 * (i % 2), 1, i > 3 ? -0.07 : 0.07, 0, 0, stride(time, i));
+        r.pop();
 
-      // The serpent: around the table at its step, its head far away.
-      const deep = stands(now, 2);
-      if (deep > 0) {
-        for (let i = 0; i < COILS.length; i++) stand(r, show.loop, COILS[i][0], -0.75 - 1.7 * (1 - deep * heaves(time, i)), COILS[i][1], Math.PI / 2 - 0.12, 0, 0, 0.95);
-        const looks = 0.12 * Math.sin(time * 0.8);
-        stand(r, show.serpent, 4.3, -0.5 - 2.6 * (1 - deep), -1.7, Math.PI + looks, 0.3, 0.05 * Math.sin(time * 1.3), 1.25);
+        // The serpent: around the table at its step, its head far away.
+        const deep = stands(now, 2);
+        if (deep > 0) {
+          for (let i = 0; i < COILS.length; i++) stand(r, show.loop, COILS[i][0], -0.75 - 1.7 * (1 - deep * heaves(time, i)), COILS[i][1], Math.PI / 2 - 0.12, 0, 0, 0.95);
+          const looks = 0.12 * Math.sin(time * 0.8);
+          stand(r, show.serpent, 4.3, -0.5 - 2.6 * (1 - deep), -1.7, Math.PI + looks, 0.3, 0.05 * Math.sin(time * 1.3), 1.25);
+        }
       }
+
       for (const { id, x, z, turn } of coils) {
         const up = view.up(id);
         if (up <= 0) continue;
@@ -427,20 +430,22 @@ export function norseMyths(world: World): Scenery {
         stand(r, show.hump, x, -0.95 * (1 - up) - 0.25 * arch(hit / 0.5), z, turn, -2.5 * tilt(hit), 0, 1, 0.4 * left(hit, 0.3));
       }
 
-      // The wolf of the winter runs beside the ball: a shadow, two eyes.
       const cold = stands(now, 3);
-      if (cold > 0) {
-        const howl = howls(view);
-        stand(r, show.wolf, -6.75 + 0.1 * Math.sin(time * 1.1), -0.6 - 2.6 * (1 - cold), 6.2, 0.3, -0.25, 0.35 * smooth(howl * 2), 1.15);
-        AMBER[3] = cold * (0.55 + 0.3 * howl);
-        if (howl < 0.2) for (const s of BOTH) r.halo(-5.5 + 0.06 * s, 0.98, 5.9, 0.35, AMBER);
+      if (!view.arcade) {
+        // The wolf of the winter runs beside the ball: a shadow, two eyes.
+        if (cold > 0) {
+          const howl = howls(view);
+          stand(r, show.wolf, -6.75 + 0.1 * Math.sin(time * 1.1), -0.6 - 2.6 * (1 - cold), 6.2, 0.3, -0.25, 0.35 * smooth(howl * 2), 1.15);
+          AMBER[3] = cold * (0.55 + 0.3 * howl);
+          if (howl < 0.2) for (const s of BOTH) r.halo(-5.5 + 0.06 * s, 0.98, 5.9, 0.35, AMBER);
+        }
+        snow(r, cold * (view.told < 0 ? 1 : 0.35), time);
       }
-      snow(r, cold * (view.told < 0 ? 1 : 0.35), time);
 
       count = lit(now);
       if (count) stand(r, () => show.worlds(r, count), 0, 0.022, 0);
       const strike = flash(view);
-      if (strike > 0) stand(r, show.bolt, -5.2, 1.6, -2.6, 0, -0.4, 0, 1.3 + 0.4 * strike, strike);
+      if (!view.arcade && strike > 0) stand(r, show.bolt, -5.2, 1.6, -2.6, 0, -0.4, 0, 1.3 + 0.4 * strike, strike);
       struck = 0;
       runes.forEach(({ id, x, z, turn }, i) => {
         const up = view.up(id);
