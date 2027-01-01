@@ -109,15 +109,24 @@ const FROSTED = ['a9c3cf', '93b1c0'];
 /** Seven strips of glass from one end of the way to the other, between two rails of gold. */
 function rainbow(w: Pen, line: readonly Vec3[], lit: number) {
   const wide = ([x, y, z]: Vec3) => lerp(1.75, 1.1, clamp(Math.hypot(x - line[0][0], y, z - line[0][2]) / 1.2));
+  // Lower the glass slightly on steep descents so it stays tangent under the vertical-radius ball all the way into the gate.
+  const slope = (a: Vec3, b: Vec3) => {
+    const flat = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    return flat > 1e-4 ? 0.37 * (Math.hypot(flat, b[1] - a[1]) / flat - 1) : 0;
+  };
+  const dip = (i: number) => Math.max(
+    i > 0 ? slope(line[i - 1], line[i]) : 0,
+    i + 1 < line.length ? slope(line[i], line[i + 1]) : 0,
+  );
   const on = (i: number, k: number, up: number): Vec3 => {
     const [nx, nz] = sideAt(line, i);
     const out = k * wide(line[i]);
-    return [line[i][0] + nx * out, line[i][1] + up, line[i][2] + nz * out];
+    return [line[i][0] + nx * out, Math.max(0.02, line[i][1] - dip(i)) + up, line[i][2] + nz * out];
   };
   const at = (v: number) => Math.round(v * (line.length - 1));
   for (let i = 0; i < 7; i++) {
     w.use('enamel', i < lit ? RAINBOW[i] : FROSTED[i % 2], i);
-    w.sheet((u, v) => on(at(v), (i + u) / 7 - 0.5, 0.015), 1, line.length - 1);
+    w.sheet((u, v) => on(at(v), (i + u) / 7 - 0.5, 0.004), 1, line.length - 1);
   }
   for (const s of [-0.5, 0.5]) {
     w.use('brass', GOLD, 2);
@@ -225,8 +234,7 @@ export function norseMyths(world: World): Scenery {
   const coils = ['coil1', 'coil2'].map(middle);
   const giants = ['giant1', 'giant2', 'giant3'].map((id) => ({ id, x: byId[id].def.at![0], z: byId[id].def.at![1], size: (byId[id].def.r ?? 0.62) / 0.6 }));
   const [wx, wz] = byId.well.def.at!;
-  // The glass ends above the gate. The last, steep part of the way is the drop to the floor.
-  const way = curve(byId.bifrost.def.path!, 0.3).slice(0, -5);
+  const way = curve(byId.bifrost.def.path!, 0.3);
   const near = { at: [wx, 1.1, wz + 0.4] as Vec3, color: [0, 0, 0] as [number, number, number], reach: 3 };
   const fire = { at: [ANVIL[0] + 0.3, 0.9, ANVIL[1]] as Vec3, color: [...EMBERS] as [number, number, number], reach: 2.2 };
   const across: [number, number] = [0, 0];
