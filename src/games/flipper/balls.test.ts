@@ -12,6 +12,14 @@ import { createRobot, PLAYERS, type Player } from './testing/robot';
 const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book'] as const;
 const LEVELS = [['calm', 'child', 1, 2, 16], ['classic', 'adult', 2, 2, 12], ['quick', 'fan', 3, 3, 10]] as const;
 const FINAL_LEVELS = [['calm', 1, 2, 30, 3], ['classic', 2, 3, 12, 0], ['quick', 3, 3, 10, 0]] as const;
+const referenceFiles = import.meta.glob('../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
+const reference = Object.assign({}, ...Object.values(referenceFiles)) as { compile: typeof compile; createRound: typeof createRound };
+const meterModes = ['live', 'plain', 'reference'] as const;
+
+function meterRound(mode: (typeof meterModes)[number], table: Table) {
+  return mode === 'reference' ? reference.createRound(reference.compile(table, 'classic'), 1)
+    : createRound(compile(table, 'classic'), 1, mode === 'plain');
+}
 
 function finalTable() {
   return {
@@ -28,14 +36,15 @@ function finalTable() {
   } satisfies Table;
 }
 
-it.each([false, true])('counts a turn or rollback only for a lit meter (plain: %s)', (plain) => {
-  const round = createRound(compile({
+it.each(meterModes)('counts a turn or rollback only for a lit meter (%s)', (mode) => {
+  const plain = mode !== 'live';
+  const round = meterRound(mode, {
     ...finalTable(),
     story: [
       { id: 'meters', inOrder: true, goals: [{ id: 'spin', meter: 'turn', count: 2 }, { id: 'release', meter: 'echo', count: 3 }] },
       { id: 'next', goals: [{ id: 'goal' }], off: ['release'] },
     ],
-  }, 'classic'), 1, plain);
+  });
   const { sim } = round;
   const event = (type: SimEventType, id: string, speed = 0) => {
     const before = round.score;
@@ -65,9 +74,73 @@ it.each([false, true])('counts a turn or rollback only for a lit meter (plain: %
   expect(round.events.filter(({ type }) => type === 'step')).toEqual([{ type: 'step', step: 0 }]);
   expect(round.step).toBe(1);
   expect(round.wants('goal')).toBe(true);
-  expect(round.chain).toBe(1);
+  if (mode !== 'reference') expect(round.chain).toBe(1);
   expect(event('back', 'release')).toBe(0);
 });
+
+it.each(meterModes.flatMap((mode) => [[mode, 'release'], [mode, 'otherMouth']] as const))(
+  'spends a rollback on the first matching goal and discards excess (%s, %s)', (mode, first) => {
+    const table = finalTable();
+    const round = meterRound(mode, {
+      ...table,
+      parts: {
+        ...table.parts,
+        release: { ...table.parts.release, swap: 'otherMouth' },
+        otherMouth: { ...table.parts.release, swap: 'release', off: true },
+      },
+      story: [{ id: 'meters', goals: [{ id: first, meter: 'echo' }, { id: 'release', meter: 'echo', count: 3 }] }],
+    });
+    const { sim } = round;
+    const event = (type: SimEventType) => {
+      sim.step = () => sim.events.splice(0, sim.events.length, { type, id: 'release', x: 0, z: 0, speed: 0, ball: null });
+      round.update();
+    };
+    event('back');
+    expect(round.left.map(({ count }) => count)).toEqual([0, 3]);
+    expect(round.events.filter(({ type }) => type === 'goal')).toEqual([{ type: 'goal', id: first, left: 0 }]);
+    expect(sim.on[sim.world.byId.release.index]).toBe(true);
+    event('back');
+    expect(round.left.map(({ count }) => count)).toEqual([0, 1]);
+    event('arrive');
+    expect(round.left.map(({ count }) => count)).toEqual([0, 0]);
+    expect(round.told).toBe(true);
+  },
+);
+
+it.each(meterModes.flatMap((mode) => [[mode, -25], [mode, 25]] as const))(
+  'counts a real spinner crossing and its turns (%s, vz %s)', (mode, vz) => {
+    const round = meterRound(mode, {
+      ...finalTable(),
+      story: [{ id: 'meters', goals: [{ id: 'spin', meter: 'turn', count: 6 }] }],
+    });
+    const { sim } = round;
+    const uphill = vz < 0;
+    const ball = sim.add({ x: 0, z: uphill ? 6.25 : 5.75, vz });
+    const waitFor = (type: SimEventType) => {
+      for (let t = 0; t < 60; t++) {
+        round.update();
+        const events = sim.events.filter(({ id }) => id === 'spin').map((event) => event.type);
+        if (events.length) {
+          expect(events).toEqual([type]);
+          return;
+        }
+      }
+      throw new Error(`No spinner ${type}`);
+    };
+    const left = uphill ? 5 : 6;
+    waitFor('pass');
+    expect(round.left[0].count).toBe(left);
+    sim.balls.splice(sim.balls.indexOf(ball), 1);
+    waitFor('spin');
+    expect(round.left[0].count).toBe(left - 1);
+
+    sim.set('spin', false);
+    const before = round.score;
+    waitFor('spin');
+    expect(round.left[0].count).toBe(left - 1);
+    expect(round.score - before).toBe(mode === 'live' ? 200 : 1);
+  },
+);
 
 /** Runs up to `updates` updates, stopping on the first event when `first` is true. */
 function run(round: Round, updates: number, first = false): RoundEvent[] {
