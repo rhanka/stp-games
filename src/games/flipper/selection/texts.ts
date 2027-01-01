@@ -26,6 +26,7 @@ export const fr: ChooserTexts = {
     'neuf-mondes': 'Explore les mondes de l’arbre géant.',
     'mille-et-une-nuits': 'Ouvre la caverne et pilote le tapis volant.',
     'livre-de-la-jungle': 'Grimpe sur Kaa et allume la fleur rouge.',
+    'hansel-et-gretel': 'Ouvre le verrou et traverse sur le canard.',
   },
 };
 
@@ -41,6 +42,7 @@ export const en: ChooserTexts = {
     'neuf-mondes': 'Explore the worlds of the giant tree.',
     'mille-et-une-nuits': 'Open the cave and steer the flying carpet.',
     'livre-de-la-jungle': 'Climb Kaa and light the red flower.',
+    'hansel-et-gretel': 'Free Hansel and cross on the duck.',
   },
 };
 
