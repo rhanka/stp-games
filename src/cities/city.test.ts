@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { testTheme } from '../core/testing';
 import { createPerspectiveCamera } from '../gl3d/camera';
 import type { Level } from '../gl3d/quality';
-import { Scene } from '../gl3d/scene';
-import { type City, createCity, drawCity, SHARE } from './city';
+import { INSTANCE_FLOATS, Scene } from '../gl3d/scene';
+import { AIR, type City, createCity, drawCity, SHARE } from './city';
 import { canWrite } from './letters';
 import { markRoad } from './mark';
 import { type Path, pathOf } from './path';
@@ -17,7 +17,7 @@ import { BELLE_EPOQUE } from './themes/belleEpoque';
 import { CARTOON } from './themes/cartoon';
 import { CYBERPUNK } from './themes/cyberpunk';
 import { TODAY } from './themes/today';
-import { sceneStats } from '../gl3d/testing';
+import { haloCover, sceneStats } from '../gl3d/testing';
 
 const path = pathOf(PARIS.knots);
 /** Metres between the edge of this road and the nearest wall that the city draws. */
@@ -129,6 +129,44 @@ describe('a city', () => {
       expect(drawCalls).toBeLessThanOrEqual(25);
     }
   }, 60_000);
+
+  it.each(['high', 'medium', 'low', 'plain'] as const)('counts in Paris today what goes with the eye, in triangles and in pixels: %s', (level) => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const city = createCity(PARIS, TODAY, path);
+    vi.unstubAllGlobals();
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level });
+    scene.begin(camera);
+    TODAY.air!(scene, { x: 0, z: 0 });
+    expect(sceneStats(scene).triangles).toBe(AIR[level]);
+    // A halo comes nearer by its own width: none may pass before the town.
+    const { data, count } = scene.batches.find(({ shape }) => shape === 'shadow')!;
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count * INSTANCE_FLOATS; i += INSTANCE_FLOATS) expect(Math.hypot(data[i + 3], data[i + 11]) - data[i + 12]).toBeGreaterThan(590);
+    if (level === 'plain') for (const { triangles, drawCalls } of drive(city, level, 24)) {
+      expect(triangles).toBeLessThanOrEqual(SHARE[level]);
+      expect(drawCalls).toBeLessThanOrEqual(25);
+    }
+    // Clouds and stains are two triangles each, but many pixels: all of them together, as a share of the picture of a phone that stands.
+    for (let s = 0; s < path.length; s += 96) {
+      const sight = { ...sightAt(s), wide: 0.56 };
+      for (let i = 0; i < 300 && (i < 4 || !city.ready); i++) {
+        scene.begin(camera);
+        drawCity(scene, city, sight, s, true);
+      }
+      expect(haloCover(scene, { ...sight, y: path.high[s] + 2.6, tall: 1.21 }), `at ${s}`).toBeLessThan(level === 'high' || level === 'medium' ? 0.4 : 0.3);
+    }
+  }, 60_000);
+
+  it('measures a halo as large as it is drawn, though it is drawn nearer', () => {
+    const scene = new Scene({ view: { width: 1280, height: 720 }, theme: testTheme, reducedMotion: false, level: 'high' });
+    const card = (far: number, size: number) => {
+      scene.begin(camera);
+      scene.halo(0, 0, -far, size, [1, 1, 1, 1], 'mist', size);
+      return haloCover(scene, { x: 0, y: 0, z: 0, lookX: 0, lookZ: -1, wide: 1, tall: 1 });
+    };
+    // Half a metre for each metre of distance: a quarter of the picture each way.
+    for (const far of [100, 600, 1500]) expect(card(far, far / 2)).toBeCloseTo(1 / 16, 3);
+  });
 
   it('makes the same models each time', () => {
     const [a, b] = [0, 1].map(() => createCity(PARIS, CYBERPUNK, path).build(3, 2).model);
