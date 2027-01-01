@@ -90,7 +90,8 @@ const emptyGlass: Model = { vertices: new Float32Array(0), indices: new Uint16Ar
 
 
 
-export type KartMesh = (r: Renderer3D, m: Motion, drive: WheelDrive, x: number, y: number, drop: number, lean: number, dive: number) => boolean;
+// A washer mesh also reports its door angle so the Sprint paint follows the hinge.
+export type KartMesh = (r: Renderer3D, m: Motion, drive: WheelDrive, x: number, y: number, drop: number, lean: number, dive: number) => true | number;
 
 const ARM_LENGTH = 0.866;
 const ARM_JOINTS = 5;
@@ -342,7 +343,7 @@ function mesh(id: KartId, parts: readonly ModelPart[], geometry: Geometry, key: 
       }
     }
     if (glazing || garage) r.still(glassKey, glassBake, prebuilt, glazing ?? emptyGlass, true);
-    return true;
+    return wash?.door ?? true;
   };
 }
 

@@ -11,10 +11,11 @@ import { machineEffects } from './machineEffects';
 import paris from './parts/paris';
 import plage from './parts/plage';
 import { createRace, step } from './rules';
-import { createShow, drawKart } from './show';
+import { createShow, drawKart, drawShow } from './show';
 import { LEVELS } from './state';
 import { KART_MODELS, LATER } from './ways';
 import { sceneStats } from '../../gl3d/testing';
+import { sprintRace } from './testHands';
 
 const grid = [
   { kart: 'comete', pilot: 'remi' }, { kart: 'lame', pilot: 'nox' },
@@ -88,6 +89,27 @@ it('fits every rival, retries the catalogue and keeps the grid that started befo
   expect(requested.filter(url => url.endsWith('models.json'))).toHaveLength(2);
   expect(requested.filter(url => url.endsWith('-color.webp'))).toHaveLength(1);
   expect(requested.some(url => url.endsWith('-high.car'))).toBe(false);
+});
+
+it.each(['low', 'medium'] as const)('renders both Sprint seats using the same %s meshes as Classic', async (level) => {
+  const { race, track } = sprintRace(7);
+  scene.level = level;
+  kartModels.prepare('lame', scene, 'nox');
+  const show = createShow(race, paris);
+  const saved = KART_MODELS.peek();
+  KART_MODELS.value = kartModels;
+  const draw = (running = race) => {
+    scene.begin(camera);
+    drawShow(scene, show, running, track, 1, { x: -100, z: -100 });
+    return scene.batches.filter(({ count, model }) => count && model?.joints).map(({ model }) => model);
+  };
+  try {
+    await vi.waitFor(() => expect(draw()).toHaveLength(4)); // Body and glazing on both seats.
+    const sprint = draw();
+    expect(draw({ ...race, socks: undefined })).toEqual(sprint);
+  } finally {
+    KART_MODELS.value = saved;
+  }
 });
 
 it.each([

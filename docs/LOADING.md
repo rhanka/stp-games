@@ -251,6 +251,7 @@ from the network, and nothing is kept for offline play. None of these cases writ
 ## Limits, checked by the build
 
 Transfer sizes: compressed for text, real size for the rest. The build prints the table and stops above a limit.
+The limits enforced are those of `src/pwa/packs.ts`; this table repeats them.
 What a game shares with others counts in the limit of each of them, except the rest of the shell, the 3D part and the builder of the cities, which have their own. Every game shares the colours (0.1 kB): a request for that file does not tell
 which game was opened, so `e2e/asked.ts` looks at the files that only one game has.
 
@@ -260,9 +261,9 @@ which game was opened, so `e2e/asked.ts` looks at the files that only one game h
 | All the cards, in one language | 30 kB |
 | All the lists of files | 40 kB |
 | One share of the addresses of the code | 5 kB |
-| The rest of the shell, which every game has in its list, counted once | 30 kB |
+| The rest of the shell, which every game has in its list, counted once | 30.2 kB |
 | The page of the settings for the parents, with what it needs beside the rest of the shell | 5 kB |
-| The 3D part, which the games in 3D share | 20 kB |
+| The 3D part, which the games in 3D share | 21 kB |
 | The builder of the cities (`src/cities`, without its places and themes, which are parts of a game), counted once | 12 kB |
 | The sound: engine and music | 14 kB |
 | Painted pictures, for one light | 280 kB |

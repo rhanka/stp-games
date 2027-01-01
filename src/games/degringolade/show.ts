@@ -279,7 +279,7 @@ function motionOf(kart: Kart, pose: Pose, clock: number, calm: boolean, top: num
 }
 
 /** A machine with who drives it, in its own space: on its springs, its wheels turned. */
-export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, top: number, light = false, mesh?: KartMesh): void {
+export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, calm: boolean, top: number, light = false, mesh?: KartMesh, sock?: NonNullable<Race['socks']>[number], age = Infinity): void {
   const machine = ARCHITECTURES[kart.kart];
   light ||= r3.level === 'low' || r3.level === 'plain';
   const m = motionOf(kart, pose, clock, calm, top);
@@ -291,12 +291,35 @@ export function drawKart(r3: Renderer3D, kart: Kart, pose: Pose, clock: number, 
       rearWheels++;
     }
   });
+  const kick = !calm && age < 0.12 ? 0.06 * (1 - age / 0.12) : 0;
   drawRaceMachine(r3, kart.kart, kart.pilot, m, { spin: pose.spin, steer: -pose.steer, bounce: (wheel) => pose.bounce[wheel] }, light,
-    { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels }, (r, imported) => {
+    { lean: pose.lean, dive: pose.dive, drop: -rearBounce / rearWheels - kick }, (r, imported) => {
       if (imported) LATER.machineEffects?.drawHeat(r, kart, pose, calm);
       if (!light && machine.chain && !(imported && kart.pilot === 'croc')) LATER.machineEffects?.drawChain(r, kart, pose, clock, calm, machine.chain);
       drawFlames(r, kart, pose, clock, calm, machine.flames, light);
-    }, mesh);
+    }, mesh, sock && ((r, imported) => paintSocks(r, imported, kart.pilot === 'bison', sock.unique, age, calm)));
+}
+
+function paintSocks(r: Renderer3D, imported: boolean, bison: boolean, unique: number, age: number, calm: boolean): void {
+  // The coloured insert meets the inner edge of the door rim on both models.
+  const face = imported ? 0.021 : 0.013;
+  r.material('matte');
+  r.push();
+  r.rotateX(Math.PI / 2);
+  r.cylinder(0, face - 0.017, 0, 0.38, 0.034, hex(bison ? 0xff9d1e : 0x159eaa));
+  r.pop();
+  if (bison) for (const x of [-0.16, 0, 0.16]) r.box(x, 0, face, 0.055, 0.55, 0.004, hex(0x573013));
+  const bursting = age < 0.35;
+  const out = bursting && !calm ? age / 0.35 : 0;
+  for (let i = 0; i < (unique >= 6 || bursting ? 2 : unique % 2); i++) {
+    const side = 2 * i - 1;
+    r.push();
+    r.translate(side * (0.13 + out * 0.5), out * 0.75, face + 0.004 + out * 0.6);
+    r.rotateZ(side * out * 6.28);
+    r.box(0.04, 0, 0, 0.11, 0.22, 0.006, WHITE);
+    r.box(0, -0.075, 0, 0.19, 0.07, 0.006, WHITE);
+    r.pop();
+  }
 }
 
 const MODELS = {
@@ -427,7 +450,8 @@ export function drawShow(r3: Renderer3D, show: Show, race: Race, track: Track, s
       r3.pop();
       r3.translate(0, 0.8, 0);
     }
-    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, i !== seat && (!full || gap > 78 || gap < 42), mesh);
+    const sock = race.socks?.[i];
+    drawKart(r3, kart, pose, clock, calm, LEVELS[race.level].top, i !== seat && (!full || gap > 78 || gap < 42), mesh, sock, time - (sock?.pairedAt ?? -Infinity));
     if (!calm) effects?.drawAir(r3, track, kart, mine, pose, show.light);
     const tail = hex(LOOKS[kart.pilot].tail);
     if (kart.special > 0) r3.halo(0, 0.8, 0, 5 + (calm ? 0 : 0.5 * Math.sin(clock * 12)), [tail[0], tail[1], tail[2], 0.6]);

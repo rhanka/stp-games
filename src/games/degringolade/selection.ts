@@ -3,6 +3,7 @@ import type { GameSelection } from '../../core/contract';
 import { language } from '../../core/i18n';
 import { views } from '../../shell/viewStore';
 import { prepare, Selection } from './Selection';
+import { sprintVisits, startSprint } from './sprint';
 import { texts } from './texts';
 
 const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
@@ -15,6 +16,13 @@ export default {
     return bolide && pilote && circuit ? 'summary' : '';
   },
   end(options, open, start) {
+    if (options.mode === 'sprint') {
+      const visit = sprintVisits.get(options);
+      const { back, rematch } = texts.sprint;
+      return h('div', { class: 'end-actions kart-end-actions kart-sprint-end' },
+        h('button', { type: 'button', class: 'g-play', onClick: () => visit ? startSprint(visit, () => start(options)) : start(options) }, rematch),
+        h('button', { type: 'button', class: 'g-chip', onClick: () => open(visit?.entry ?? 'vehicle', visit?.classic ?? options) }, back));
+    }
     const next = circuits[(circuits.indexOf(options.circuit as typeof circuits[number]) + 1) % circuits.length];
     const actions = [
       { label: french ? 'Course suivante' : 'Next race', async run() {

@@ -10,11 +10,12 @@ import { addCircuit, trackOf } from './circuits';
 import { assist } from './assist';
 import { createWheel, VIEW } from './controls';
 import { createEye, createEyeCamera, followKart } from './eye';
-import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawThumb, drawWarning, placeButtons } from './hud';
+import { besideButtons, drawBanner, drawButtons, drawCount, drawCredit, drawFlat, drawRace, drawSocks, drawThumb, drawWarning, placeButtons } from './hud';
 import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import { isReady } from './powers';
+import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
 import { type KartId, LAPS, type Level, LOST, type PilotId, type RaceEvent, stageOf } from './state';
 import { texts } from './texts';
@@ -50,6 +51,7 @@ const meta: GameMeta = {
   parts: { option: 'circuit', first: 'paris', variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] } },
   tutorial: createSteps(texts),
   options: [
+    { id: 'mode', label: texts.sprint.mode, choices: choicesOf(texts.sprint.modes), default: 'classic' },
     { id: 'circuit', remember: true, label: texts.options.circuit, choices: choicesOf(texts.circuits), default: 'paris' },
     { id: 'aspect', label: texts.options.look, choices: choicesOf(texts.looks, texts.layouts), default: 'paris', when: { option: 'circuit', value: 'paris' } },
     { id: 'vitesse', label: texts.options.level, choices: choicesOf(texts.levels, texts.alone), default: 'normal' },
@@ -92,28 +94,36 @@ const CAPTURE_NIGHT: Mood = {
 };
 
 function create(ctx: GameContext): GameInstance {
-  const { vitesse, tours, pilote, bolide } = ctx.options;
+  const sprint = ctx.options.mode === 'sprint' && ctx.prepared === undefined;
+  const { vitesse, tours, pilote, bolide, conduite: asked, aide } = sprint ? SPRINT : ctx.options;
   const part = ctx.part as Part;
   const place = partOf({ meta }, ctx.options);
-  addCircuit(part.circuit);
+  if (sprint && (place !== 'paris' || part?.rolls) ||
+      part?.circuit.id !== (place === 'cartoon' ? 'paris' : place) ||
+      !Object.hasOwn(texts.pilots, pilote) || !Object.hasOwn(texts.karts, bolide)) throw new Error('Invalid kart setup');
+  const circuit = part.circuit;
+  addCircuit(circuit);
   const others = GRID.filter(({ pilot }) => pilot !== pilote);
   // One more rival in a second machine. Keep the player's colour reserved for the player.
   others.push(pilote === 'bison' ? { kart: 'lame', pilot: 'remi' } : { kart: 'lame', pilot: 'bison' });
   others.splice(START, 0, { kart: bolide as KartId, pilot: pilote as PilotId });
-  const race = createRace({ circuit: part.circuit.id, level: vitesse as Level, laps: Number(tours) || LAPS, seed: Math.floor(ctx.random() * 1e6), karts: others });
-  const seat = START;
+  const seed = Math.floor(ctx.random() * 1e6);
+  const road = trackOf(circuit.id);
+  const track = sprint ? { ...road, boxes: [] } : road;
+  const race = createRace({ circuit: circuit.id, level: vitesse as Level, laps: Number(tours) || LAPS,
+    seed: sprint ? sprintSeed(ctx.options, seed) : seed, karts: sprint ? SPRINT_GRID : others }, track, sprint);
+  const seat = sprint ? SPRINT_SEAT : START;
+  const socks = race.socks?.[seat];
   const flat = ctx.prepared === FLAT;
   const lesson = ctx.prepared === undefined ? undefined : part.circuit.lessons?.[ctx.prepared];
   // A lesson teaches the thumb, with its help, whatever was chosen.
-  const conduite = lesson === undefined ? ctx.options.conduite : 'pouce';
-  const helped = lesson !== undefined || (ctx.options.aide !== 'non' && vitesse !== 'fou');
+  const conduite = lesson === undefined ? asked : 'pouce';
+  const helped = lesson !== undefined || (aide !== 'non' && vitesse !== 'fou');
   /** For the whole race: nothing changes the help on its way. */
   const list: List = helped ? 'helped' : 'alone';
-  const { conduite: asked, aide } = ctx.options;
   // Who keeps what is offered writes nothing. A lesson is not a choice.
-  if (ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
+  if (!sprint && ctx.prepared === undefined && (asked !== choiceOf('conduite', DRIVES) || aide !== choiceOf('aide', HELPS))) keepChoices({ conduite: asked, aide });
   const mine = race.karts[seat];
-  const track = trackOf(race.circuit);
   if (lesson !== undefined) {
     // On the road at once, with the others around.
     race.time = 5;
@@ -125,7 +135,7 @@ function create(ctx: GameContext): GameInstance {
     if (ctx.prepared === 'cube') [mine.gadget, mine.count] = ['canette', 1];
   }
   // The race of the best time, seen again beside this one.
-  const best = lesson === undefined ? bestOf(race.circuit, race.level, race.laps, list) : null;
+  const best = !sprint && lesson === undefined ? bestOf(race.circuit, race.level, race.laps, list) : null;
   const trace = createTrace();
   let ghost: ReturnType<NonNullable<typeof LATER.ghost>> | undefined;
   let steered = 0;
@@ -168,23 +178,30 @@ function create(ctx: GameContext): GameInstance {
   const tension = signal(0);
   const status = signal(texts.ready);
   const written = signal(false);
-  const hint = signal(worded(texts.hints.start));
+  const startHint = sprint ? texts.sprint.hint : texts.hints.start;
+  const hint = signal(worded(startHint));
   const outcome = signal<Outcome | null>(null);
+  const pairs = () => `${texts.sprint.pairs} ${socks!.unique >> 1}/3`;
   followKart(eye, track, mine, [], seat, 0);
 
   function conclude(): void {
-    outcome.value = { result: mine.rank === 0 ? 'won' : 'finished', message: texts.outcome(texts.rank(mine.rank + 1), texts.seconds(mine.finish ?? 0), mine.passed) };
+    const rank = texts.rank(mine.rank + 1);
+    const time = texts.seconds(mine.finish ?? 0);
+    const timed = mine.finish !== null;
+    outcome.value = { result: timed && mine.rank === 0 ? 'won' : 'finished',
+      message: socks ? `${timed ? `${rank} · ${time}` : texts.sprint.unfinished} · ${pairs()}` : texts.outcome(rank, time, mine.passed) };
   }
 
   function advise(): Words {
     const { hints } = texts;
-    if (race.time < 0) return hints.start;
+    if (race.time < 0) return startHint;
     if (mine.finish !== null) return '';
     if (track.fork && mine.s < track.length && wrap(track, track.fork.s - mine.s) < 190) return hints.fork;
     if (mine.air && mine.vy > 2 && !learnt.trick) return hints.trick;
     if (mine.slide !== 0 && stageOf(mine.charge) > 0 && !learnt.boost) return hints.release;
     if (mine.gadget && !learnt.used) return hints.gadget;
     if (isReady(mine) && !learnt.power) return hints.power;
+    if (socks && socks.unique < 2) return startHint;
     if (!learnt.slide) return race.time < 4 ? hints.steer : hints.slide;
     return '';
   }
@@ -195,10 +212,15 @@ function create(ctx: GameContext): GameInstance {
   }
 
   function tell(): void {
+    const paired = socks?.pairedAt === race.time;
+    if (paired) {
+      ctx.sound?.('pickup');
+      ctx.sound?.('hop');
+    }
     for (const event of race.events) {
       if (event.kart === seat) {
         const sound = SOUNDS[event.type];
-        if (sound) ctx.sound?.(sound);
+        if (sound && !(paired && sound === 'hop')) ctx.sound?.(sound);
         if (event.type === 'slide') {
           learnt.slide = true;
           ctx.did?.('slide');
@@ -256,7 +278,7 @@ function create(ctx: GameContext): GameInstance {
       return [0, top, width, top, width, height, 0, height];
     },
     input(event: InputEvent) {
-      if (outcome.value) return;
+      if (outcome.value || (sprint && mine.finish !== null)) return;
       if (event.type === 'pointer' && event.phase !== 'move') down[event.finger ?? 0] = event.phase === 'down';
       wheel.input(event);
       if (honour > PODIUM.least && 'phase' in event && event.phase === 'down') conclude();
@@ -288,13 +310,13 @@ function create(ctx: GameContext): GameInstance {
       steered = Math.abs(command.pull) > 45 ? steered + dt : 0;
       if (helped) assist(command, mine, track);
       commands[seat] = command;
-      step(race, commands);
+      step(race, commands, track);
       if (steered > 0.35 && long <= 0.35) ctx.did?.('steer');
-      if (race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
+      if (!sprint && race.time >= 0 && mine.finish === null) trace.step(race.time, mine);
       tell();
       const racing = mine.finish === null && race.time > CREDITED;
       wheel.shown.slide = racing && (wheel.touched || lesson !== undefined);
-      wheel.shown.use = racing && (mine.gadget !== null || mine.opening > 0 || isReady(mine));
+      wheel.shown.use = !sprint && racing && (mine.gadget !== null || mine.opening > 0 || isReady(mine));
       tellShow(show, race, track, race.events);
       stepShow(show, race, track, command.pull, seat, dt);
       followKart(eye, track, mine, race.events, seat, dt);
@@ -302,7 +324,7 @@ function create(ctx: GameContext): GameInstance {
       hum?.(race.time < 0 && down[0], eye.rush, dt);
       bannered -= dt;
       hint.value = worded(advise());
-      const lap = lapOf(race, mine);
+      const lap = lapOf(race, mine, track);
       tension.value = race.time < 0 ? 0 : mine.s > (race.laps - (race.laps === 1 ? 0.4 : 1)) * track.length ? 1 : 0.15 + 0.3 * (lap - 1) + (mine.rank === 0 ? 0.1 : 0);
       if (mine.lost > LOST.said) {
         say(texts.turn, 0.2);
@@ -313,8 +335,12 @@ function create(ctx: GameContext): GameInstance {
         warning = [name, mine.gadget === 'parapluie' && threat !== 'mousse' ? texts.openUmbrella : counter];
       } else warning = null;
       written.value = warning !== null;
-      if (race.time >= 0) status.value = warning ? warning.join(' ') : mine.lost > LOST.said ? texts.turn : texts.state(lap, race.laps);
+      if (race.time >= 0) status.value = warning ? warning.join(' ') : mine.lost > LOST.said ? texts.turn : socks ? pairs() : texts.state(lap, race.laps);
+      // After Bison finishes, give the player another minute to cross for a time.
+      const rivalFinish = sprint ? race.karts[0].finish : null;
+      if (mine.finish === null && rivalFinish !== null && race.time > rivalFinish + 60) return conclude();
       if (mine.finish !== null && race.time > mine.finish + AFTER) {
+        if (sprint) return conclude();
         if (lesson === undefined) {
           const record = !best || mine.finish < best.time;
           praise = record ? texts.record(helped) : texts.best(texts.seconds(best.time), helped);
@@ -344,9 +370,10 @@ function create(ctx: GameContext): GameInstance {
       corner.x = free.x + 14;
       corner.y = free.y + (shape.wide ? shape.over.left + 4 : 70);
       drawRace(r, texts, corner, mine, race.karts.length);
+      if (socks) drawSocks(r, corner, socks.unique, race.time - socks.pairedAt);
       const { left } = wheel.buttons;
       if (wheel.shown.use || wheel.shown.slide || (left && mine.finish === null)) drawButtons(r, texts, wheel, mine);
-      drawCount(r, texts, free, race.time);
+      drawCount(r, texts, free, race.time, sprint);
       if (part.place.credit && lesson !== undefined) drawCredit(r, besideButtons(free, wheel.buttons, ctx.options.boutons === 'gauche'), texts.credit);
       else if (part.place.credit && race.time <= CREDITED) drawCredit(r, left ? { ...free, height: left.y - left.r - 8 - free.y } : free, texts.credit);
       if (bannered > 0) drawBanner(r, free, banner);
@@ -391,7 +418,7 @@ const module: GameModule = {
   meta,
   create,
   scene: ScaledRenderer,
-  selection: { options: ['bolide', 'pilote', 'circuit'] },
+  selection: { options: ['bolide', 'pilote', 'circuit', 'mode'], rememberSelection: ({ mode = 'classic' }) => mode === 'classic' },
   cover: {
     box,
     prepared: FLAT,
