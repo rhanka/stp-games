@@ -1,17 +1,15 @@
 import { language } from '../../../core/i18n';
 import { EVENING, type Mood } from '../../../gl3d/moods';
 import type { Sites } from '../parts/streets/part';
+import * as labels from '../selection/texts';
 
 /** Local driving and capture controls. Only the review server calls this. */
 export function localReview(search = globalThis.location?.search) {
   const params = new URLSearchParams(search);
   const key = params.get('paris') ?? '';
   const facade = params.get('facade');
-  const french = language === 'fr';
-  const names: Record<string, string> = {
-    opera: french ? 'Opéra' : 'Opera', iles: french ? 'Les Îles' : 'The Islands',
-    montmartre: 'Montmartre', invalides: 'Invalides',
-  };
+  const words = labels[language];
+  const names: Record<string, string> = words.names;
   const choice = Object.hasOwn(names, key) ? { value: 'paris-' + key, label: names[key] } : undefined;
   const typical = choice && facade === 'B';
   const night: Mood | undefined = params.get('debug') === 'kart-race-night' ? {
@@ -28,7 +26,7 @@ export function localReview(search = globalThis.location?.search) {
       return detail(key, base);
     },
     etoile: key === 'etoile' && (facade === 'A' || facade === 'B') ? facade === 'B' : undefined,
-    credit: typical ? ' · B · ' + (french ? 'Fenêtres types, non relevées' : 'Typical windows, not surveyed') : '',
+    credit: typical ? ' · B · ' + words.typical : '',
     parts: choice ? [choice.value, choice.value + '-0', choice.value + '-1',
       ...(key === 'montmartre' ? [choice.value + '-2'] : []), choice.value + '-sites'] : [],
   };

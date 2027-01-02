@@ -39,7 +39,7 @@ const streetPacks = ['paris-etoile', 'paris-etoile-0', 'paris-etoile-1', 'paris-
  * Also recognise a renamed or inlined map by a sample from each actual data file. */
 async function checkPublishedStreets(outDir: string, files: Bundle) {
   const modules = Object.values(files).flatMap(file => file.moduleIds ?? []).map(id => id.replaceAll('\\', '/'));
-  expect(modules.filter(id => /\/degringolade\/(review\/|parts\/streets\/(seine\.ts|data\/(?!etoile)))/.test(id))).toEqual([]);
+  expect(modules.filter(id => /\/degringolade\/(review\/|selection\/texts\.ts|parts\/streets\/(seine\.ts|data\/(?!etoile)))/.test(id))).toEqual([]);
   const data = new URL('../games/degringolade/parts/streets/data/', import.meta.url);
   const samples = new Map<string, string>();
   for (const name of await readdir(data)) {
@@ -56,8 +56,9 @@ async function checkPublishedStreets(outDir: string, files: Bundle) {
     const path = join(entry.parentPath, entry.name);
     expect(path.slice(outDir.length)).not.toMatch(privateContent);
     if (!entry.isFile()) continue;
-    const bytes = await readFile(path, 'latin1');
+    const bytes = await readFile(path, 'utf8');
     expect(bytes.match(privateContent)?.[0], path).toBeUndefined();
+    expect(bytes.match(/Opéra\b|Les Îles|The Islands|Fenêtres types, non relevées|Typical windows, not surveyed/)?.[0], path).toBeUndefined();
     for (const [name, sample] of samples) if (bytes.includes(sample)) found.add(name);
   }
   expect([...found].sort()).toEqual(['etoile0.json', 'etoile1.json', 'etoileSites.json']);
