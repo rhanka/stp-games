@@ -10,6 +10,7 @@ assert.ok(mode === 'on' || mode === 'off', 'Expected billing mode on or off');
 const billing = ['flipper_all_tables', 'getDigitalGoodsService', 'https://play.google.com/billing'];
 const purchaseCopy = [
   'stp-games.flipper.play-entitlement.v1',
+  '.flipper-purchase',
   'This table is locked in the app.',
   'Cette table est verrouillée dans l’application.',
   'Unlock eight more tables for',

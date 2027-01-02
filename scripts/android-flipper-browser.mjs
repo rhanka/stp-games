@@ -128,7 +128,7 @@ try {
     const answer = Number(match[1]) * Number(match[2]) + (match[3] === 'ajoutez' ? 1 : -1) * Number(match[4]);
     await lockedPage.locator('.unlock input').fill(String(answer));
     await lockedPage.locator('.unlock button[type=submit]').tap();
-    await expect(question).toHaveCount(0);
+    await expect(lockedPage.getByRole('heading', { name: 'En ce moment' })).toBeVisible();
     await expect(lockedPage.getByLabel('Code à 4 chiffres, à la place du calcul')).toHaveCount(0);
     const stillLocked = await choose(lockedPage, mark, locked);
     await expect(stillLocked.getByText('Cette table est verrouillée dans l’application.')).toBeVisible();
@@ -177,6 +177,7 @@ try {
         await expect(buy).toBeDisabled();
         assert.equal(await page.evaluate(() => window.googlePlayFixture.requests), 2);
         await dialog.getByRole('button', { name: 'Fermer' }).tap();
+        await expect(page.locator('dialog.flipper-purchase')).toHaveCount(0);
         await chooser.getByRole('button', { name: label }).tap();
         await dialog.locator('input[type=password]').fill('2468');
         await dialog.locator('button[type=submit]').tap();
