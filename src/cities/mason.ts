@@ -27,6 +27,7 @@ export class Mason {
   private material = 0;
   private seed = 0;
   private shine = 0;
+  private atlas?: ImageBitmap;
   /** The grain of a face is counted from here: keep it near. */
   base: V = [0, 0, 0];
   /** The faces that follow take the light as parts of one round thing around this place. */
@@ -160,8 +161,21 @@ export class Mason {
     }
   }
 
+  /** Map the last quad, from its lower left corner, into the model atlas.
+   * Keep joint zero for static architecture. Page -4 cuts out foliage. */
+  tile(atlas: ImageBitmap, x: number, y: number, width: number, height: number, cutout = false) {
+    this.atlas = atlas;
+    for (let i = 0; i < 4; i++) {
+      const k = (this.points - 4 + i) * MODEL_FLOATS * 2 + 16;
+      this.halves[k] = half((x + (i === 1 || i === 2 ? width : 0)) / atlas.width);
+      this.halves[k + 1] = half((y + (i < 2 ? height : 0)) / atlas.height);
+      this.halves[k + 2] = 0;
+      this.halves[k + 3] = half(cutout ? -4 : -1);
+    }
+  }
+
   model(): Model {
-    return { vertices: this.floats.slice(0, this.points * MODEL_FLOATS), indices: this.indices.slice(0, this.corners) };
+    return { vertices: this.floats.slice(0, this.points * MODEL_FLOATS), indices: this.indices.slice(0, this.corners), atlas: this.atlas };
   }
 }
 
