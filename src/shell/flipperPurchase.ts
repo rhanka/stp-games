@@ -1,7 +1,12 @@
 import { signal } from '@preact/signals';
 import type { RoundOptions } from '../core/contract';
+import { deviceKey, localStore } from '../core/storage';
 
-export const ENTITLEMENT_KEY = 'stp-games.flipper.play-entitlement.v1';
+export const ENTITLEMENT_KEY = deviceKey('flipper.play-entitlement.v1');
+
+export function playEntitlementStorage(): Storage | undefined {
+  try { return localStore(); } catch { return undefined; }
+}
 
 export function readPlayEntitlement(cache: Storage | undefined): boolean {
   try { return cache?.getItem(ENTITLEMENT_KEY) === 'true'; } catch { return false; }
@@ -19,7 +24,7 @@ export function takeFlipperPurchase(search: string): void {
   if (import.meta.env.VITE_FLIPPER_PLAY_BILLING !== '1' || typeof window === 'undefined') return;
   purchaseEnabled = isFlipperTwa(true, search, document.referrer, matchMedia('(display-mode: standalone)').matches);
   if (!purchaseEnabled) return;
-  try { ownsTables.value = readPlayEntitlement(localStorage); } catch { ownsTables.value = false; }
+  ownsTables.value = readPlayEntitlement(playEntitlementStorage());
   const connect = () => {
     void import('../games/flipper/purchase/play').catch(() => window.addEventListener('online', connect, { once: true }));
   };

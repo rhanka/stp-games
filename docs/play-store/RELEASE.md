@@ -50,7 +50,6 @@ the key. The only stored value is the literal string `true`, meaning Play return
 and acknowledged unlock at the last successful check. Absence means there is no offline grant.
 It stores no SKU, purchase token, order, price, Play account or date. A successful online
 negative check removes the key. Clearing the origin’s site data clears it with the game data.
-The Flipper Play build is the only consumer. The new source file
-`src/games/flipper/memory.ts` reads and writes this record and is covered by the release
-approval rule for an existing game. The release agreement must name that file and cover the
-exact pair of release versions.
+The Flipper Play build is the only consumer. The record is registered at device scope in
+`src/core/storage.ts` and written by `src/games/flipper/memory.ts`. The release agreement
+must name the saved-data files that changed and cover the exact pair of release versions.

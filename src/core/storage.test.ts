@@ -75,6 +75,7 @@ const deviceStores = new Map<string, readonly string[]>([
   ...[
     'src/gl3d/quality.ts', 'src/shell/account/storage.ts', imageStore, 'src/shell/language.ts',
     'src/shell/learning/store.ts', 'src/shell/sound/settings.ts', 'src/shell/viewStore.ts', 'src/voice/preferences.ts',
+    'src/shell/flipperPurchase.ts',
   ].map(path => [path, ['localStore']] as const),
 ]);
 const browserNames = new Set(['localStorage', 'sessionStorage', 'indexedDB', 'cookieStore', 'openDatabase', 'cookie']);
@@ -217,7 +218,11 @@ test('storage entries have one owner and production code uses the approved stora
     const owners = ownersOf(claims);
     expect([...owners.keys()].sort()).toEqual(all.sort());
     expect(duplicateOwners(owners)).toEqual([]);
-    for (const key of [...profile, ...device]) expect(games, key).not.toContain(key.split('.')[0]);
+    // The shipped Flipper entitlement keeps its original game-prefixed key at device scope.
+    const flipperEntitlement = 'flipper.play-entitlement.v1';
+    expect(device).toContain(flipperEntitlement);
+    expect(owners.get(flipperEntitlement)).toEqual(['src/shell/flipperPurchase.ts']);
+    for (const key of [...profile, ...device.filter(key => key !== flipperEntitlement)]) expect(games, key).not.toContain(key.split('.')[0]);
     for (const key of gameEntries) expect(games, key).toContain(key.split('.')[0]);
   } finally {
     api.close();

@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { mayOpenPurchase, ownsTables, purchaseEnabled, readPlayEntitlement } from '../../../shell/flipperPurchase';
+import { mayOpenPurchase, ownsTables, playEntitlementStorage, purchaseEnabled, readPlayEntitlement } from '../../../shell/flipperPurchase';
 import { learning } from '../../../shell/learning/store';
 import { keepPlayEntitlement } from '../memory';
 
@@ -40,16 +40,13 @@ export function createEntitlement(ask: () => Promise<Goods | undefined>, cache: 
   return { owned, refresh };
 }
 
-function getCache() {
-  try { return localStorage; } catch { return undefined; }
-}
-
 export function ask() {
   const play = window as Window & { getDigitalGoodsService?(method: string): Promise<Goods> };
   return play.getDigitalGoodsService?.(METHOD) ?? Promise.resolve(undefined);
 }
 
-const entitlement = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' && purchaseEnabled ? createEntitlement(ask, getCache(), () => navigator.onLine, ownsTables) : undefined;
+const entitlement = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' && purchaseEnabled
+  ? createEntitlement(ask, playEntitlementStorage(), () => navigator.onLine, ownsTables) : undefined;
 
 export const restoreTables = () => entitlement?.refresh() ?? Promise.resolve(false);
 

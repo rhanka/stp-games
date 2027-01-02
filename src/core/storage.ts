@@ -5,7 +5,8 @@ type GameEntry = 'cube' | 'echecs' | 'degringolade' | 'degringolade.choices' | '
   | 'petit-saut' | 'petit-saut.2' | 'petit-saut.2.spare' | 'poudre-d-escampette';
 type ProfileEntry = GridEntry | TileEntry | GameEntry
   | 'saved' | 'levels' | 'results' | 'result-stars' | 'learning' | 'opinions' | 'ratings' | 'catalogue' | 'age' | 'voice' | 'place';
-type DeviceEntry = 'language' | 'sound' | `image.${string}` | 'view' | '3d-quality' | 'reloaded' | 'account' | 'voice-playback' | 'play-count';
+type DeviceEntry = 'language' | 'sound' | `image.${string}` | 'view' | '3d-quality' | 'reloaded' | 'account' | 'voice-playback' | 'play-count'
+  | 'flipper.play-entitlement.v1';
 
 export const slotPattern = /^[0-9a-f]{32}$/;
 export const slotPrefix = 'stp-games.slot.';
@@ -137,7 +138,8 @@ export function hasStoredChoices(): boolean {
   try {
     return [...Object.keys(localStore()), ...Object.keys(tabStore())].some(key =>
       key.startsWith(slotPrefix) ? !!slot && key.startsWith(namespace) :
-        /^stp-games\b(?!\.reloaded$)/.test(key) && key !== deviceKey('language') && key !== slotSelection);
+        /^stp-games\b(?!\.reloaded$)/.test(key) && key !== deviceKey('language') &&
+        key !== deviceKey('flipper.play-entitlement.v1') && key !== slotSelection);
   } catch {
     return false;
   }

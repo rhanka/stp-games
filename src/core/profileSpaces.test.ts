@@ -732,3 +732,41 @@ test('a device counter survives a slot removal during its write', async () => {
   profileStore().setItem(key, 'device time');
   expect(localStorage.getItem(key)).toBe('device time');
 });
+
+test('R2 save synchronisation and child-space erasure leave the Flipper purchase alone', async () => {
+  const child = '12'.repeat(16);
+  const marker = `stp-games.slot.${child}`;
+  const { localStorage, window } = tab({ [marker]: '1', 'stp-games.flipper.play-entitlement.v1': 'true' }, child);
+  const { ENTITLEMENT_KEY } = await import('../shell/flipperPurchase');
+  const { LEVELS_KEY, saved } = await import('../shell/saved');
+  const { learning, STORAGE_KEY } = await import('../shell/learning/store');
+  const { profileSpaces } = await import('./profileSpaces');
+  const set = vi.spyOn(localStorage, 'setItem');
+  const remove = vi.spyOn(localStorage, 'removeItem');
+
+  // Feed the current save synchroniser a levels entry as written by the R2 codec.
+  const records = new Uint8Array(192 * 4 + 3);
+  new DataView(records.buffer).setUint32(4, 500 | (12 << 24), true);
+  const progress = 'R2.' + btoa(String.fromCharCode(...records));
+  const r2 = 'grand-ressort/r2';
+  const bridges = 'ponts-et-ilots';
+  const games = { [r2]: { progress }, [bridges]: { rungs: ['bay/16'] } };
+  const levels = JSON.stringify({ version: 1, profiles: { default: { games } } });
+  localStorage.setItem(LEVELS_KEY, levels);
+  window.dispatchEvent(Object.assign(new Event('storage'), { key: LEVELS_KEY, newValue: levels }));
+  expect(saved.of(bridges).rungs).toEqual(['bay/16']);
+  saved.keepRung(bridges, 'bay/17');
+  expect(JSON.parse(localStorage.getItem(LEVELS_KEY)!).profiles.default.games[r2].progress).toBe(progress);
+  expect(localStorage.getItem(ENTITLEMENT_KEY)).toBe('true');
+
+  learning.give(5);
+  expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+  learning.erase();
+  expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  profileSpaces(() => {}, () => {}).remove(child);
+  expect(localStorage.getItem(marker)).toBeNull();
+  expect(localStorage.getItem(LEVELS_KEY)).toBeNull();
+  expect(localStorage.getItem(ENTITLEMENT_KEY)).toBe('true');
+  expect(set.mock.calls.map(([key]) => key)).not.toContain(ENTITLEMENT_KEY);
+  expect(remove.mock.calls.map(([key]) => key)).not.toContain(ENTITLEMENT_KEY);
+});
