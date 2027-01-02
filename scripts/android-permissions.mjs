@@ -186,12 +186,11 @@ export function bundleOf(path) {
 
 /**
  * Audits the built bundles against the packages of games.json. Each package must have exactly one
- * bundle, identified by the package of its manifest, and the only permission accepted for a
- * package is its own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, the one androidx.core declares for
- * it. A bundle whose manifest reads as no permission at all fails too: the audit must see inside.
+ * bundle, identified by the package of its manifest. Require the Play Billing permission only
+ * in the enabled Flipper flavor. A manifest with no permissions still fails the audit.
  * Returns the faults found.
  */
-export function audit(bundles, games) {
+export function audit(bundles, games, flipperBilling = false) {
   const faults = [];
   const seen = new Map();
   for (const bundle of bundles) {
@@ -201,6 +200,11 @@ export function audit(bundles, games) {
     if (seen.has(bundle.package)) faults.push(`${bundle.path}: a second bundle for ${bundle.package} (first: ${seen.get(bundle.package)})`);
     else seen.set(bundle.package, bundle.path);
     const allowed = new Set([`${bundle.package}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`]);
+    if (flipperBilling && bundle.package === 'ca.senttech.games.flipper') {
+      const billing = 'com.android.vending.BILLING';
+      allowed.add(billing);
+      if (!names.includes(billing)) faults.push(`${bundle.path}: missing permission: ${billing}`);
+    }
     for (const name of names) {
       if (!allowed.has(name)) faults.push(`${bundle.path}: permission not chosen: ${name}`);
     }
@@ -229,7 +233,7 @@ if (process.argv[1] === import.meta.filename) {
       faults.push(`${path}: ${error.message}`);
     }
   }
-  faults.push(...audit(bundles, games));
+  faults.push(...audit(bundles, games, process.env.VITE_FLIPPER_PLAY_BILLING === '1'));
   for (const fault of faults) console.error(fault);
   process.exit(faults.length ? 1 : 0);
 }

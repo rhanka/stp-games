@@ -12,6 +12,7 @@ if (!gamesFile.isFile()) {
     throw new GradleException("Missing ${gamesFile}: the one data file of the apps")
 }
 def data = new JsonSlurper().parse(gamesFile)
+def flipperBilling = providers.environmentVariable('VITE_FLIPPER_PLAY_BILLING').orElse('0').get() == '1'
 if (!(data?.games instanceof List) || data.games.isEmpty()) {
     throw new GradleException("No games in ${gamesFile}")
 }
@@ -58,7 +59,9 @@ android {
                 }
                 versionCode = code.intValue()
                 versionName = pkgVersion
-                manifestPlaceholders = [startUrl: game.start]
+                def startUrl = flipperBilling && game.id == 'flipper'
+                    ? game.start.replace('#', '&billing=play#') : game.start
+                manifestPlaceholders = [startUrl: startUrl]
             }
         }
     }
@@ -71,6 +74,10 @@ android {
             throw new GradleException("No generated resources for '${game.id}': run node scripts/android-games.mjs res first")
         }
         sourceSets.maybeCreate(game.id).res.srcDir(generated)
+    }
+    if (flipperBilling) {
+        sourceSets.flipper.manifest.srcFile('src/playBilling/AndroidManifest.xml')
+        sourceSets.flipper.java.srcDir('src/playBilling/java')
     }
 
     buildTypes {
@@ -89,4 +96,8 @@ android {
 
 dependencies {
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    if (flipperBilling) {
+        flipperImplementation 'com.google.androidbrowserhelper:billing:1.2.0'
+        flipperImplementation 'com.android.billingclient:billing:8.3.0'
+    }
 }

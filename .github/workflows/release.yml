@@ -75,6 +75,8 @@ jobs:
       - run: node scripts/android-games.mjs assetlinks
       # The only build that is published. Its own tests here; all the others in `units`, or in the run of CI that `proof` names.
       - run: npm run build
+        env:
+          VITE_FLIPPER_PLAY_BILLING: ${{ vars.VITE_FLIPPER_PLAY_BILLING }}
       - run: npm run test:archive
       - run: node scripts/release.mjs
       - name: Check Digital Asset Links in the release

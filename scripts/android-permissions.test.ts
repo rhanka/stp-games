@@ -188,6 +188,16 @@ it('accepts one bundle per package, each with only its own receiver permission',
   expect(audit(good, games)).toEqual([]);
 });
 
+it('requires the billing permission only when the Flipper build enables it', () => {
+  const billing = 'com.android.vending.BILLING';
+  const enabled = good.map((bundle, i) => i === 0 ? { ...bundle, permissions: [...bundle.permissions, billing] } : bundle);
+  expect(audit(enabled, games, true)).toEqual([]);
+  expect(audit(enabled, games)).toEqual([expect.stringContaining(`permission not chosen: ${billing}`)]);
+  expect(audit(good, games, true)).toEqual([expect.stringContaining(`missing permission: ${billing}`)]);
+  const wrongFlavor = [enabled[0], { ...enabled[1], permissions: [...enabled[1].permissions, billing] }, enabled[2]];
+  expect(audit(wrongFlavor, games, true)).toEqual([expect.stringContaining(`permission not chosen: ${billing}`)]);
+});
+
 it('refuses a permission that was not chosen', () => {
   const bundles = good.map((bundle) => ({ ...bundle }));
   bundles[0].permissions.push('com.google.android.gms.permission.AD_ID');
