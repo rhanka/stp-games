@@ -18,6 +18,8 @@ export interface Landmark {
   readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly from: readonly number[];
   /** Narrow sight lines to a distant skyline may occupy only part of a piece. */
   readonly spans?: readonly (readonly number[])[];
+  /** Tall façades can fill the screen even from across a river. */
+  readonly detailedTo?: number;
 }
 export type Monument = (site: Site, foot: V) => void;
 

@@ -7,7 +7,7 @@ import { mapCredit, typical } from '../../preview';
 import { paint } from '../../solid';
 import type { Part } from '../../world';
 import { building, elevation, neighbours, type Treatment } from './building';
-import { unpack, type Axis, type Pack, type Point } from './layout';
+import { unpack, type Axis, type Building, type Pack, type Point, type Structure } from './layout';
 import { camera, measure } from './line';
 import { piece, returnsBetween } from './monument';
 import { kerbEnds, prop, street } from './street';
@@ -39,9 +39,23 @@ const daylight: Theme = {
   lamp: empty, barrier: empty, person: empty, crowd: { density: 0, paints: [] },
 };
 
+export interface Sites {
+  objects: number[][];
+  prepare?(): Promise<void>;
+  sites: {
+    at: Point;
+    reach?: number;
+    detailedTo?: number;
+    spans?: number[][];
+    draw(site: Site, y: number, parts: Structure[], rings: Point[][], fronts: Pack[10][number]): void;
+  }[];
+  banks?(add: (p: Point, draw: (site: Site) => void) => void, road: Axis[]): void;
+  river?(water: Point[][], houses: Building[]): { far(site: Site): void; surface: NonNullable<Theme['air']> };
+}
+
 /** Spatial ownership is independent of visibility. A house spanning two districts
  * is still generated once. The existing city cache does frustum and budget selection. */
-export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typical ? 'B' : 'A'): Part {
+export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typical ? 'B' : 'A', sites?: Sites): Part {
   const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges, returns } = unpack(data);
   const { path, stations, pace, edge } = measure(road);
   const { x, z, high, length, half, wayX, wayZ } = path;
@@ -61,6 +75,8 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const owners = houses.map(h => nearest(h.rings[0][h.fronts?.[0][0] ?? 0]));
   const tops = neighbours(houses, owners.map(s => high[s]));
   owners.forEach((s, i) => add(s, site => building(site, houses[i], high[s], tops, ground, mode)));
+  for (const [x, z, kind, angle] of sites?.objects ?? []) objects.push({ at: [x, z], kind, angle, height: 0 });
+  sites?.banks?.((p, draw) => add(nearest(p), draw), road);
   for (const o of objects) {
     const s = nearest(o.at);
     add(s, site => prop(site, o, high[s]));
@@ -68,50 +84,75 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   for (let i = 0; i < road.length - 1; i++) {
     // A long mapped link must not disappear as its owning district passes
     // behind the camera. Half a fragment plus half a district fits in 26 m.
-    const length = stations[i + 1] - stations[i], count = Math.ceil(length / 14);
+    const metres = stations[i + 1] - stations[i], step = stations.at(-1)! / count;
+    // End a strip exactly at its district boundary. When the low detail
+    // renderer has room for one district it must still own the asphalt
+    // beneath the driver, whichever way the camera points.
+    const cuts = [0];
+    for (let j = Math.floor(stations[i] / step) + 1; j * step < stations[i + 1] - .001; j++) {
+      const t = j * step - stations[i];
+      if (t > .001) cuts.push(t);
+    }
+    cuts.push(metres);
+    const offsets = [0];
+    for (let k = 1; k < cuts.length; k++) {
+      const part = cuts[k] - cuts[k - 1], n = Math.ceil(part / 14);
+      for (let j = 1; j <= n; j++) offsets.push(cuts[k - 1] + part * j / n);
+    }
     const a = road[i], b = road[i + 1];
-    const at = (j: number) => j >= count ? road[(i + 1 + j - count) % (road.length - 1)] :
-      a.map((v, k) => k === 2 || k === 4 ? v : v + (b[k] - v) * j / count) as Axis;
-    for (let j = 0; j < count; j++) {
+    const at = (j: number) => j >= offsets.length - 1 ? road[(i + 2 + j - offsets.length) % (road.length - 1)] :
+      a.map((v, k) => k === 2 || k === 4 ? v : v + (b[k] - v) * offsets[j] / metres) as Axis;
+    for (let j = 0; j < offsets.length - 1; j++) {
       const p = at(j), q = at(j + 1), r = at(j + 2);
-      const station = stations[i] + length * (j + .5) / count;
+      const station = stations[i] + (offsets[j] + offsets[j + 1]) / 2;
       const kerbs = kerbEnds(road, i, p, q);
-      add(station, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i), kerbs));
+      add(station * size / step, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs));
     }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);
   const near = (a: number, b: number, reach: number) => pieces.filter(j => Math.hypot(x[centre(j)] - a, z[centre(j)] - b) < reach);
-  const place: Place = {
-    id, credit: mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - monuments.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], 460)),
-    build(site) {
-      return districts[Math.round(site.from / size)].map(make => () => make(site));
-    },
-    far({ m }) {
-      m.use('felt');
-      // Keep the triangles under the camera small. A single kilometre-wide
-      // plane loses depth precision when clipped to the phone's near plane.
-      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
-        m.base = [i * 208, ground - 0.16, j * 208];
-        m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
-      }
-      m.use('water');
-      for (const ring of water) cap(m, [ring], -.01, hex(0x427685));
-    },
-    landmarks: monuments.map((parts, i) => {
-      const [, x, z] = parts[0];
-      return { name: String(i), x, z, y: high[nearest([x, z])], from: near(x, z, 560) };
-    }),
-    monuments: Object.fromEntries(monuments.map((parts, i) => [i, (site: Site) => {
-      for (const p of parts) piece(site, p, place.landmarks[i].y);
-      if (returns[i]?.length) returnsBetween(site, returns[i], elevations[i], parts, place.landmarks[i].y);
-      for (const [a, b, colour, front] of elevations[i]) {
-        const y = place.landmarks[i].y, h = front[3].at(-1)!;
+  const marks = sites?.sites ?? monuments.map((parts): Sites['sites'][number] => ({
+    at: [parts[0][1], parts[0][2]],
+    draw(site, y, parts, rings, fronts) {
+      for (const p of parts) piece(site, p, y);
+      if (rings.length) returnsBetween(site, rings, fronts, parts, y);
+      for (const [a, b, colour, front] of fronts) {
+        const h = front[3].at(-1)!;
         const at = ([x, z]: Point, dy: number) => [x, y + dy, z] as const;
         site.m.face(hex(colour), [a[1] - b[1], 0, b[0] - a[0]], at(a, 0), at(b, 0), at(b, h), at(a, h));
         elevation(site, a, b, y, front, hex(colour), stone, 0);
       }
-    }])),
+    },
+  }));
+  const river = sites?.river?.(water, houses);
+  const horizon = marks.some(mark => mark.spans?.length);
+  const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
+  const place: Place = {
+    id, credit: mapCredit, knots: [], plots: [], reserve: 2600, most: Math.max(1, Math.min(16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], 460)),
+    build(site) {
+      return districts[Math.round(site.from / size)].map(make => () => make(site));
+    },
+    far(site) {
+      const { m } = site;
+      m.use('felt');
+      // Keep the triangles under the camera small. A single kilometre-wide
+      // plane loses depth precision when clipped to the phone's near plane.
+      for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+        if (river && Math.abs(i) <= 3 && Math.abs(j) <= 3) continue;
+        m.base = [i * 208, ground - 0.16, j * 208];
+        m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
+      }
+      if (river) return river.far(site);
+      m.use('water');
+      for (const ring of water) cap(m, [ring], -.01, hex(0x427685));
+    },
+    landmarks: marks.map(({ at: [x, z], reach = 560, spans, detailedTo }, i) => ({
+      name: String(i), x, z, y: high[nearest([x, z])], spans, detailedTo,
+      from: spans ? pieces.filter(j => spans.some(([a, b]) => b >= j * size && a <= (j + 1) * size)) : near(x, z, reach),
+    })),
+    monuments: Object.fromEntries(marks.map(({ draw }, i) => [i, (site: Site) =>
+      draw(site, place.landmarks[i].y, monuments[i] ?? [], returns[i] ?? [], elevations[i] ?? [])])),
   };
   // Reserve the whole approach to a corner. No launchers or boxes in a pinch.
   const rows: number[] = [];
@@ -130,7 +171,10 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   }
   const dark = paint(0x223754), bright = paint(0xffbb35), white = paint(0xf6f1dc);
   return {
-    place, theme: { ...daylight, id: 'streets' + mode }, mood: daylight.mood,
+    place, theme: { ...daylight, mood, id: 'streets' + mode, air(r, eye) {
+      daylight.air!(r, eye);
+      river?.surface(r, eye);
+    } }, mood,
     circuit: {
       id, line: 0, knots: [], path, streets: { edge, pace, turns, camera },
       ramps: [], cuts: [], danger: rows[0] ?? 0,

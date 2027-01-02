@@ -262,12 +262,13 @@ export class City {
       if (this.exact && !this.sizes.has(key)) this.make(this.draftOf(key));
       return this.sizes.get(key) ?? 0;
     };
-    seen.sort((a, b) => b.away - a.away);
+    seen.sort((a, b) => (b.piece === piece ? -1 : b.away) - (a.piece === piece ? -1 : a.away));
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
-    const others = landmarks.reduce((sum, { from, x, z }, i) => {
+    if (this.exact && !this.sizes.has(this.farKey())) this.make({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() });
+    const others = landmarks.reduce((sum, { from, x, z, detailedTo = 150 }, i) => {
       if (!from.includes(piece)) return sum;
-      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
+      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < detailedTo ? 2 : 1;
       const key = this.monumentKey(i, detail, this.wet);
       if (this.exact && !this.sizes.has(key)) this.make(this.monument(i, detail, this.wet));
       return sum + sizeOf(key);
@@ -315,9 +316,10 @@ export class City {
       const ready = this.exact ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
       show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
     }
-    place.landmarks.forEach(({ from, x, z, spans }, i) => {
-      if (!from.includes(piece) || (spans && !spans.some(([a, b]) => s >= a && s <= b))) return;
-      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
+    const station = wrap(path.length, s);
+    place.landmarks.forEach(({ from, x, z, spans, detailedTo = 150 }, i) => {
+      if (!from.includes(piece) || (spans && !spans.some(([a, b]) => station >= a && station <= b))) return;
+      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < detailedTo ? 2 : 1;
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
