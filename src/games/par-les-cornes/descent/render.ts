@@ -6,20 +6,34 @@ import type { Batch, SceneInit } from '../../../gl3d/scene';
 import { MOST_PIXELS, type Quality } from '../../../gl3d/quality';
 import { RunMeter } from './runQuality';
 import { RIDER_PAGE } from './rig';
+import { gpuReadout } from './gpu';
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
   declare protected readonly meter: RunMeter;
   readonly #opaque: Batch[] = [];
   readonly #blended: Batch[] = [];
+  readonly #readout?: ReturnType<typeof gpuReadout>;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     const own = { ...init, level: init.level === 'low' ? 'low' : 'medium' } as const;
     // Three full-size pictures can already be queued before the first timing sample.
     // Use the backend only as a starting hint for the race, never for the chooser.
     const info = init.name && gl.getExtension('WEBGL_debug_renderer_info');
-    const software = !!info && /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+    const software = /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(name);
     super(gl, own, undefined, undefined, new RunMeter(own, software));
+    if (init.name && new URLSearchParams(globalThis.location?.search).get('debug') === 'gpu') this.#readout = gpuReadout(gl, name);
+  }
+
+  override finish() {
+    super.finish();
+    this.#readout?.frame(this.lastDrawn, this.failure === undefined ? this.level : 'plain');
+  }
+
+  override dispose() {
+    this.#readout?.dispose();
+    super.dispose();
   }
 
   // Each rider has a soft disc that lies on the snow. Shadow maps that move with the eye would draw the whole mountain twice more.
