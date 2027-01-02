@@ -74,12 +74,21 @@ const shade = `
     vColor.rgb = mix(lit, vec3(.71,.65,.87), min(.8,max(-eP.z - 52.,0.) * .0026));
   }`;
 
-const grain = `
+// The horizon, tracks and discs have already returned. Remaining models use
+// vertex colours. Keep a cool fill and a warm edge without the general material shader.
+const light = `
   if (page == 6.0) {
     vec3 g = texture(grain, vec2(vCrust * .31, vUV.y * .125)).rgb;
     res = vec4(vColor.rgb * (1.0 + dot(g - .5, vec3(.15,.17,.08))), 1.0);
     return;
-  }`;
+  }
+  vec3 n = vNormal;
+  n *= inversesqrt(max(dot(n, n), 1e-6));
+  vec3 fill = vec3(.60,.62,.74) + .11 * n.y;
+  vec3 rgb = sqrt(max(vColor.rgb, vec3(0.0))) * (fill + .5 * keyColor * max(dot(n, keyDir), 0.0));
+  rgb += vec3(.11,.08,.12) * max(dot(n, rimDir), 0.0);
+  res = vec4(rgb * vColor.a, vColor.a);
+}`;
 
 export function snowShaders(vertex: string, fragment: string, detail: boolean): [string, string] {
   if (!fragment.includes('vec3 base')) return [vertex, fragment];
@@ -87,7 +96,7 @@ export function snowShaders(vertex: string, fragment: string, detail: boolean): 
     vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout float vCrust;\nuniform vec3 keyDir;')
       .replace(/gl_Position\s*=/, 'vCrust = within.z;' + shade + '\n  gl_Position =');
     fragment = fragment.replace('in vec3 vUV;', 'in vec3 vUV;\nin float vCrust;')
-      .replace(/float page\s*=\s*round\(vUV\.z\);/, '$&' + grain);
+      .replace(/vec3 texel\s*=[\s\S]*$/, light);
     return [vertex, fragment];
   }
   vertex = vertex.replace('out vec3 vUV;', 'out vec3 vUV;\nout float vCrust;\nout float vSpruceShadow;\nout float vStone;')

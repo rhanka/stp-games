@@ -129,7 +129,9 @@ mat3x4 q16(mat3x4 m) { return mat3x4(q16(m[0]),q16(m[1]),q16(m[2])); }
         } else {
           code = code.replace('round(vUV.z)', 'round(q16(vUV).z)').replaceAll('vUV.xy', 'q16(vUV.xy)')
             .replaceAll('vColor.rgb', 'q16(vColor.rgb)').replace('normalize(vNormal)', 'q16(normalize(q16(vNormal)))')
-            .replace('dev(rgb)', 'q16(dev(q16(rgb)))');
+            .replace('dev(rgb)', 'q16(dev(q16(rgb)))')
+            .replace('vec3 n = vNormal;', 'vec3 n = q16(vNormal);')
+            .replace('vec4(rgb * vColor.a,', 'vec4(q16(rgb) * vColor.a,');
           require(code.includes('q16(vColor.rgb)') && code.includes('q16(vNormal)') && code.includes('q16(vUV).z'), 'Missing half varyings');
         }
         stages++;
