@@ -54,6 +54,7 @@ Sur la gauche de l’avenue Pierre-Iᵉʳ-de-Serbie, les données cartographique
 
 | Vue, auteur et date | Licence de la photo | Détail observé |
 | --- | --- | --- |
+| [T5](<https://commons.wikimedia.org/wiki/File:H%C3%B4tel_du_5_rue_de_Tilsitt_from_the_Arc_de_Triomphe,_Paris_2_August_2015.jpg>) · Norio from saitama, japan · 2015-08-02 | CC BY-SA 4.0 | Au 5 rue de Tilsitt, quatorze lucarnes à fronton et formes alternées en arrière. Nombre et emplacement au second rang estimés |
 | [T7](<https://commons.wikimedia.org/wiki/File:H%C3%B4tel_de_Gunsburg_from_the_Arc_de_Triomphe,_Paris_2_July_2012.jpg>) · FASTILY · 2012-07-02 | CC BY-SA 4.0 | Hôtel de Gunsburg, deux suites de sept baies et deux balcons |
 | [P4r](<https://commons.wikimedia.org/wiki/File:Lovely_old_building,_Place_Charles-de-Gaulle,_Paris_25_September_2016.jpg>) · James Petts from London, England · 2016-09-25 | CC BY-SA 2.0 | 4 rue de Presbourg, fers verticaux et pilastres d’angle |
 | [S642](<https://panoramax.openstreetmap.fr/#focus=pic&pic=2b1a1e63-34ae-423a-9c7c-de8e7bb5ded2&seq=9fa4c120-d507-4faf-873b-35b7d0a4cd8c>) · AlbaireN · 2025-07-17 | CC BY-SA 4.0 | Vers Wagram, lampes à globes devant les jardins |
