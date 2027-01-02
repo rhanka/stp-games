@@ -1,4 +1,4 @@
-import { paving } from '../../detail/paving';
+import { paving } from './paving';
 import { sliced } from './slice';
 import { createRandom } from '../../../../core/random';
 import type { Mason } from '../../../../cities/mason';

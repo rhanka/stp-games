@@ -1,4 +1,4 @@
-import { createRandom } from '../../../core/random';
+import { createRandom } from '../../../../core/random';
 
 // Only the detailed streets use this part of the sheet. All the zinc
 // panels in the basic drawing sample the first 128 rows.

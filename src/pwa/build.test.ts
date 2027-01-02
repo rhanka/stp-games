@@ -130,6 +130,13 @@ it('excludes private Paris circuits and stores both offline languages with every
     }
 
     const downloads = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1]) as Record<string, [string, string][]>;
+    // The two drawings now share one immutable atlas. Only Étoile may
+    // fetch its painter, even when the first race uses the plain grid.
+    const sheet = Object.keys(files).filter(name =>
+      files[name].moduleIds?.some(id => id.replaceAll('\\','/').endsWith('/degringolade/parts/streets/paving.ts')));
+    expect(sheet).toHaveLength(1);
+    expect(packs.get(original[0])).toContain(sheet[0]);
+    for (const [id, paths] of packs) if (!streetPacks.includes(id)) expect(paths).not.toContain(sheet[0]);
     const drawings = Object.keys(files).filter(name =>
       files[name].moduleIds?.some(id => /\/degringolade\/detail\/(?!public\.|survey\.)/.test(id.replaceAll('\\','/'))));
     expect(drawings.length).toBeGreaterThanOrEqual(extras.length);

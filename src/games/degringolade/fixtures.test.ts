@@ -9,14 +9,14 @@ function row(points: Point[], kind: number) {
   return (x: number, z: number) => {
     const seen: string[] = [];
     let at: number, triangles = 0;
-    const renderer = {
+    const renderer: Partial<Renderer3D> = {
       level: 'low', push() {}, rotateY() {}, pop() {},
       translate(x: number) { at = x; },
       still(name, bake) {
         seen.push(at + '/' + name);
         triangles += bake([]).indices.length / 3;
       },
-    } satisfies Partial<Renderer3D>;
+    };
     const eye: Sight = { x, z, lookX: 0, lookZ: 1, wide: 1 };
     draw(renderer as Renderer3D, eye);
     expect(triangles).toBeLessThanOrEqual(730);
