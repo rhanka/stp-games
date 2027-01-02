@@ -5,6 +5,7 @@ import { building } from '../parts/streets/building';
 import type { Building, Front, Point } from '../parts/streets/layout';
 import type { Sites } from '../parts/streets/part';
 import { texture } from '../parts/streets/surfaces';
+import { court } from './court';
 
 type Drawing = [...Front, flags: number, stacks: number];
 export interface Elevations { version: number; id: string; rows: (Drawing[] | null)[] }
@@ -280,8 +281,10 @@ export function decorate(data: Elevations, sites: Sites): Sites {
         building(site, { ...b, ordinary: true, fronts: undefined }, y, tops, ground, 'B');
         return;
       }
-      building(site, { ...b, fronts: undefined }, y, tops, ground);
-      if (faces) for (const f of faces) facade(site, b, y, f);
+      const entry = faces?.find(f => f[9] & 32768);
+      const shell = entry ? court(site, b, y, entry[0], entry[1], entry[3]) : b;
+      building(site, { ...shell, fronts: undefined }, y, tops, ground);
+      if (faces) for (const f of faces) if (f !== entry) facade(site, b, y, f);
     },
   };
 }
