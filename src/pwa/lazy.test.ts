@@ -29,8 +29,7 @@ it('loads files only from the listed places, including optional models', () => {
     '../audio/worlds/index.ts', // the music of the round: it goes on in silence without it
     '../gl3d/wcr1/models.ts', // shared optional model downloads; offline rounds have built-in geometry
     '../games/degringolade/kartModels.ts', // lists the available optional karts after the garage opens
-    '../games/degringolade/ways.ts', // seat transforms in the game pack, requested only by later.ts
-    '../games/degringolade/preview.ts', // the checked Étoile course awaits its drawing before the grid
+    '../games/degringolade/preview.ts', // local review only, excluded from the production bundle
     '../games/degringolade/detail/load.ts', // private review server only, excluded from the production bundle
     '../shell/theme/pictures.ts', // the addresses of the painted pictures, all decoration: a missing one leaves a quiet ground
     '../opinions/load.ts', // the opinions panel, loaded only when OPINIONS_ON is true
@@ -40,10 +39,11 @@ it('loads files only from the listed places, including optional models', () => {
   ].sort());
 });
 
-it('finishes street and seat imports before the corresponding loaders resolve', () => {
+it('loads optional street drawing through the checked part reader and keeps seat transforms static', () => {
   const kart = '../games/degringolade/';
-  expect(sources[kart+'parts/streets/course.ts']).toContain('await Promise.all([streetDrawing(id), prepareSheet()])');
-  expect(sources[kart+'later.ts']).toContain('await loadKarts()');
+  expect(sources[kart+'parts/streets/course.ts']).toContain('await star(base, read)');
+  expect(sources[kart+'later.ts']).toContain("import { kartModels } from './kartModels'");
+  expect(sources[kart+'ways.ts']).not.toMatch(LAZY);
   expect(sources[kart+'detail/public.ts']).not.toMatch(LAZY);
 });
 

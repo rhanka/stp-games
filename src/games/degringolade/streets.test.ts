@@ -8,7 +8,7 @@ import { sceneStats } from '../../gl3d/testing';
 import game from './index';
 import { createEye, createEyeCamera } from './eye';
 import { dial } from './parts/streets/dial';
-import { ETOILE, review, streetSections, typicalWindows } from './preview';
+import { ETOILE, finishes, review, streetSections, typicalWindows } from './preview';
 import { localReview } from './review/local';
 import { en, fr } from './texts';
 import * as memory from './memory';
@@ -34,7 +34,8 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   const choices = game.meta.options!.find(o => o.id === 'circuit')!.choices.map(c => c.value);
   expect(review).toBeUndefined();
   expect(streetSections).toEqual(['paris-etoile-0', 'paris-etoile-1', 'paris-etoile-sites']);
-  for (const id of streetSections) expect(choices).not.toContain(id);
+  expect(finishes).toEqual(['arc','facades','sol','rues0','rues1','fond0','fond1'].map(s => 'paris-etoile-' + s));
+  for (const id of [...streetSections, ...finishes]) expect(choices).not.toContain(id);
   expect(courses.map(p => buildTrack(p.circuit).length)).toEqual([2076, 2260, 2644, 1391, 2789]);
   for (const { circuit } of courses) {
     expect(choices.includes(circuit.id)).toBe(circuit.id === ETOILE);
@@ -53,7 +54,7 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   expect(parts.first).toBe(game.meta.options!.find(o => o.id === parts.option)!.default);
   expect(looks.when).toEqual({ option: parts.option, value: parts.variants!.parent });
   expect(looks.choices.map(c => c.value)).toEqual([parts.variants!.parent, ...parts.variants!.only]);
-  expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...streetSections]);
+  expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...streetSections, ...finishes]);
   expect(parts.only!.filter(id => id === circuit.id)).toEqual([ETOILE]);
   expect(typicalWindows(ETOILE)).toBe(true);
   expect(part.theme.id).toBe('streetsDetail');
@@ -130,6 +131,44 @@ it('keeps an incomplete survey off the grid and reuses the assembled course on a
   expect(built?.circuit.id).toBe('paris-montmartre');
   expect(choice.ready).toBe(built);
   expect(await choice.prepare(async () => { throw new Error('asked for a file again') })).toBe(built);
+});
+
+it('races the original Étoile while a drawing is pending, absent or rejected, then changes only the view', async () => {
+  const choice = await course(ETOILE, 2);
+  const requests: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let attempt = 0;
+  const basic = (await choice.prepare(async name => {
+    requests.push(name);
+    if (name === finishes[0]) {
+      if (++attempt === 1) { await gate; return; }
+      if (attempt === 2) throw new Error('Offline');
+    }
+    return section(name);
+  }))!;
+  expect(requests).toEqual(streetSections);
+  expect(basic.theme.id).toBe('streetsB');
+  const ctx = createTestContext({ seed: 7, meta: game.meta });
+  const race = game.create({ ...ctx, part: choice, options: { ...ctx.options, circuit: ETOILE, tours: '1' } });
+  try {
+    const pending = basic.refine!();
+    expect(requests).toEqual([...streetSections, ...finishes]);
+    expect(await choice.prepare(section)).toBe(basic);
+    advance(race, 10);
+    expect(race.status.value).toMatch(/Tour 1/);
+    release();
+    expect(await pending).toBeUndefined();
+    expect(await basic.refine!()).toBeUndefined();
+    expect(choice.ready).toBe(basic);
+    const drawing = await basic.refine!();
+    expect(drawing?.theme.id).toBe('streetsDetail');
+    expect(drawing?.circuit).toBe(basic.circuit);
+    expect(choice.ready).toBe(drawing);
+    expect(choice.ready?.refine).toBeUndefined();
+    advance(race, 170);
+    expect(race.outcome.value?.message).toMatch(/Tu finis/);
+  } finally { race.dispose?.(); }
 });
 
 it('loads one monument set per course, with finite meshes and a cheaper distance model', () => {
