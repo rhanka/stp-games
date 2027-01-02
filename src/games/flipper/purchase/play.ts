@@ -89,7 +89,7 @@ export async function buyTables(price: Price): Promise<'owned' | 'pending' | 'ca
       { total: { label: 'Storybook Pinball', amount: price } });
     const response = await request.show();
     // Closing the sheet makes no claim about acknowledgement or entitlement.
-    await response.complete('unknown');
+    await response.complete('unknown').catch(() => undefined);
     // A refresh begun before checkout completed may have seen the old ownership.
     await restoreTables();
     const checked = await restoreTables();

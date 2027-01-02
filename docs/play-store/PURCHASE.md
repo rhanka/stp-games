@@ -33,8 +33,9 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
   Including children brings the Families rules and their requirements for monetization.
   Keep the locked card informational. Put checkout and price behind the existing four-digit
   parent code, with its retry limits. Require a configured code before opening checkout.
-  The code protects the path locally. It does not prove age or replace Play purchase approvals
-  where the account has them. Verify the target age and the gate with the owner and Play review.
+  The code protects the path locally. Initial setup uses the existing arithmetic question,
+  which a child may be able to answer. Configure the code as an adult and verify Play purchase
+  approvals on supervised accounts. Verify the gate with the owner and Play review.
   [Families policy, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/9893335#ads_and_monetization) · [Play purchase approvals, checked 2027-01-01](https://support.google.com/googleplay/answer/7039872)
 - **Two prices, one product.** In Play Console → Monetize with Play → Products → One-time
   products, the owner creates a single **Buy** option. Confirm Canada and the CAD 0.20 and

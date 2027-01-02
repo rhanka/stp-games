@@ -14,6 +14,7 @@ import com.google.androidbrowserhelper.playbilling.digitalgoods.ListPurchasesCal
 import com.google.androidbrowserhelper.playbilling.provider.BillingWrapperFactory;
 import com.google.androidbrowserhelper.trusted.DelegationService;
 
+import java.util.Collections;
 import java.util.List;
 
 /** Exposes the one non-consumable through the browser helper's verified TWA delegation. */
@@ -36,7 +37,8 @@ public final class FlipperBillingService extends DelegationService {
                 @Override
                 public void queryPurchases(String type, PurchasesResponseListener callback) {
                     if (!BillingClient.ProductType.INAPP.equals(type)) {
-                        callback.onQueryPurchasesResponse(BillingResult.newBuilder().setResponseCode(OK).build(), List.of());
+                        callback.onQueryPurchasesResponse(BillingResult.newBuilder().setResponseCode(OK).build(),
+                                Collections.emptyList());
                         return;
                     }
                     super.queryPurchases(type, (result, purchases) -> reportOwned(result, purchases, callback));
@@ -62,16 +64,16 @@ public final class FlipperBillingService extends DelegationService {
                     if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED
                             || !purchase.getProducts().contains(SKU)) continue;
                     if (purchase.isAcknowledged()) {
-                        callback.onQueryPurchasesResponse(result, List.of(purchase));
+                        callback.onQueryPurchasesResponse(result, Collections.singletonList(purchase));
                     } else {
                         billing.acknowledge(purchase.getPurchaseToken(), acknowledged ->
-                            callback.onQueryPurchasesResponse(acknowledged,
-                                acknowledged.getResponseCode() == OK ? List.of(purchase) : List.of()));
+                            callback.onQueryPurchasesResponse(acknowledged, acknowledged.getResponseCode() == OK
+                                    ? Collections.singletonList(purchase) : Collections.emptyList()));
                     }
                     return;
                 }
             }
-            callback.onQueryPurchasesResponse(result, List.of());
+            callback.onQueryPurchasesResponse(result, Collections.emptyList());
         }
     }
 }

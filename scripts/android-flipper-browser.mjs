@@ -11,7 +11,11 @@ const SKU = 'flipper_all_tables';
 const CACHE = 'stp-games.flipper.play-entitlement.v1';
 const base = 'http://127.0.0.1:4187/';
 const outDir = process.env.FLIPPER_BROWSER_BUILD ?? 'dist';
-const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 4187, strictPort: true } });
+const server = await preview({
+  configLoader: 'runner',
+  build: { outDir },
+  preview: { host: '127.0.0.1', port: 4187, strictPort: true },
+});
 let browser;
 try {
   browser = await chromium.launch({

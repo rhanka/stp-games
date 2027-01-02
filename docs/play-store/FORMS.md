@@ -85,8 +85,9 @@ Common to the three apps:
   (Norse myths after Snorri Sturluson, about 1220), The Thousand and One Nights (after Antoine
   Galland, 1704), The Jungle Book, Hansel & Gretel, Sleeping Beauty, and Theseus & the
   Minotaur. The shipped list comes from `src/games/flipper/tables/ready.ts` and `texts.ts`.
-- Cartoon graphics; no blood, no realistic injury, no weapons. `[TO CONFIRM]` how the questionnaire
-  treats peril mentioned in classic tales.
+- Cartoon graphics with no blood or realistic injury observed in the shipped stories. The Odyssey
+  depicts twelve axes and describes an arrow shot through them. Treasure Island has gun details
+  on the ship. `[TO CONFIRM]` how the questionnaire treats these props and the stories’ peril.
 - Reading: short texts in French or English.
 
 **Gomme brûlée / Burnt Rubber** (`ca.senttech.games.gommebrulee`):
