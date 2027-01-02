@@ -78,7 +78,7 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
 // Older WebGL2 browsers have an ordinary canvas but no offscreen canvas.
 // Prepare the same sheet before entering the synchronous model builder.
 export async function prepareSheet() {
-  if (sheet || typeof OffscreenCanvas !== 'undefined' || typeof document === 'undefined') return;
+  if (sheet || typeof OffscreenCanvas !== 'undefined' || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') return;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1024;
   paint(canvas);

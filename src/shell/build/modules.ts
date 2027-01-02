@@ -9,6 +9,20 @@ import.meta.glob('../../games/*/later.ts', { eager: true });
 const parts = import.meta.glob('../../games/*/parts/*.ts', { import: 'default', eager: true });
 const games = import.meta.glob<GameModule>('../../games/*/index.ts', { import: 'default', eager: true });
 
+// Eager consumers start rounds synchronously. Assemble the same sections the
+// chooser would request, using only the parts of each offered option.
+for (const [path, { meta }] of Object.entries(games)) {
+  const option = meta.parts?.option;
+  if (!option) continue;
+  const read = (name: string) => parts[path.replace('/index.ts', '/parts/' + name + '.ts')];
+  for (const { value } of meta.options?.find(o => o.id === option)?.choices ?? []) {
+    const part = read(value);
+    if (part && typeof part === 'object' && 'ready' in part && 'prepare' in part && typeof part.prepare === 'function') {
+      if (!await part.prepare(read)) throw new Error('Incomplete part ' + meta.id + '/' + value);
+    }
+  }
+}
+
 /** By the name of their directory, with their look, as the page has them once its card is there. */
 export const modules: Readonly<Record<string, GameModule>> = Object.fromEntries(Object.entries(games).map(([path, module]) => {
   const id = path.split('/').at(-2)!;
