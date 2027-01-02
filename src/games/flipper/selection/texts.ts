@@ -10,6 +10,7 @@ interface ChooserTexts {
   readonly loading: string;
   readonly unavailable: string;
   readonly another: string;
+  readonly locked: string;
   position(name: string, number: number, total: number): string;
   readonly descriptions: Readonly<Record<string, string>>;
 }
@@ -17,6 +18,7 @@ interface ChooserTexts {
 export const fr: ChooserTexts = {
   title: 'Choisis une table', back: 'Retour', carousel: 'carrousel', previous: 'Précédente', next: 'Suivante',
   play: 'C’est parti', loading: 'Un instant…', unavailable: 'Cette table n’est pas prête. Réessaie.', another: 'Autre table',
+  locked: 'Cette table est verrouillée dans l’application.',
   position: (name, number, total) => `${name}, ${number} sur ${total}`,
   descriptions: {
     'ile-au-tresor': 'Suis la carte jusqu’au trésor.',
@@ -33,6 +35,7 @@ export const fr: ChooserTexts = {
 };
 
 export const en: ChooserTexts = {
+  locked: 'This table is locked in the app.',
   title: 'Choose a table', back: 'Back', carousel: 'carousel', previous: 'Previous', next: 'Next',
   play: 'Let’s go', loading: 'One moment…', unavailable: 'This table isn’t ready. Try again.', another: 'Another table',
   position: (name, number, total) => `${name}, ${number} of ${total}`,

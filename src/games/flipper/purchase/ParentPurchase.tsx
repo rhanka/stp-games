@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { language } from '../../../core/i18n';
+import { Unlock } from '../../../shell/learning/Unlock';
+import { learning } from '../../../shell/learning/store';
+import { buyTables, canPlayTable, playPrice, restoreTables } from './play';
+
+const words = {
+  en: {
+    parent: 'For parents', close: 'Close', needsCode: 'Set a parent code in Parent settings to continue.',
+    buy: (price: string) => `Unlock all ten tables for ${price}`, restore: 'Restore purchase',
+    wait: 'Checking with Google Play…', unavailable: 'Google Play is unavailable right now.',
+    empty: 'Google Play found no purchase to restore.', pending: 'The tables open when Google Play confirms the purchase.',
+  },
+  fr: {
+    parent: 'Pour les parents', close: 'Fermer', needsCode: 'Choisissez un code dans les réglages des parents pour continuer.',
+    buy: (price: string) => `Ouvrir les dix tables pour ${price}`, restore: 'Restaurer l’achat',
+    wait: 'Vérification auprès de Google Play…', unavailable: 'Google Play est indisponible pour le moment.',
+    empty: 'Google Play n’a trouvé aucun achat à restaurer.', pending: 'Les tables s’ouvriront après confirmation de l’achat par Google Play.',
+  },
+};
+
+export function ParentPurchase({ table, onClose }: { table: string; onClose(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [approved, setApproved] = useState<string>();
+  const [quote, setQuote] = useState<Awaited<ReturnType<typeof playPrice>>>();
+  const [status, setStatus] = useState<'waiting' | 'unavailable' | 'empty' | 'pending'>();
+  const action = useRef(false);
+  const code = learning.state.value.settings.code;
+  const allowed = code !== null && code === approved;
+  const t = words[language];
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    void playPrice().then(price => { if (active) setQuote(price); });
+    return () => { active = false; };
+  }, [allowed]);
+
+  async function transact(buy: boolean) {
+    if (!allowed || action.current || learning.state.peek().settings.code !== approved) return;
+    action.current = true;
+    setStatus('waiting');
+    const result = buy && quote ? await buyTables(quote)
+      : await restoreTables() ? 'empty' : 'unavailable';
+    action.current = false;
+    if (canPlayTable(table)) onClose();
+    else setStatus(result === 'owned' || result === 'cancelled' ? undefined : result);
+  }
+
+  return <dialog ref={dialog} class="flipper-purchase" aria-label={t.parent}
+    onKeyDown={event => event.stopPropagation()} onClose={onClose}>
+    <h2>{t.parent}</h2>
+    {code === null ? <p>{t.needsCode}</p> : !allowed ? <Unlock onUnlock={() => setApproved(code)} /> : <>
+      {quote && <button type="button" disabled={status === 'waiting'} onClick={() => void transact(true)}>
+        {t.buy(new Intl.NumberFormat(language, { style: 'currency', currency: quote.currency }).format(Number(quote.value)))}
+      </button>}
+      <button type="button" disabled={status === 'waiting'} onClick={() => void transact(false)}>{t.restore}</button>
+      {status && <p role="status">{status === 'waiting' ? t.wait : t[status]}</p>}
+    </>}
+    <button type="button" onClick={() => dialog.current?.close()}>{t.close}</button>
+  </dialog>;
+}
+
+export const parentLabel = () => words[language].parent;

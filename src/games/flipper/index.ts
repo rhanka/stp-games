@@ -5,6 +5,7 @@ import { createHands, waits } from './hands';
 import { FLAT, type TablePart } from './part';
 import { type Ball, compile } from './physics';
 import { VIEW } from './place';
+import { canPlayTable, purchaseEnabled } from './purchase/play';
 import { SteelRenderer } from './steel3d';
 import { createRound } from './rules';
 import { READY } from './tables/ready';
@@ -326,6 +327,7 @@ const module: GameModule = {
     ],
   },
   create,
+  ...(purchaseEnabled && { canStart: (options) => canPlayTable(options.table) }),
   ...(READY.length > 1 && { selection: { options: [storyOption.id] } }),
   scene: SteelRenderer,
   cover: {

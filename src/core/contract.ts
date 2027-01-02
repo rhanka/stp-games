@@ -367,6 +367,8 @@ export interface GameSelection {
 export interface GameModule {
   meta: GameMeta;
   create(ctx: GameContext): GameInstance;
+  /** Whether a round with these options is available in this visit. */
+  canStart?(options: RoundOptions): boolean;
   /** Returns the loaded module with stable presentation and choices for this age variant. */
   forAge?(age: Age | undefined, loaded: GameModule): GameModule;
   createShowcase?(): ShowcaseView;

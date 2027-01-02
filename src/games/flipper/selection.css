@@ -167,3 +167,41 @@
 
   .flipper-selection-foot h2 { font-size: clamp(1.15rem, 3.8vw, 1.45rem); }
 }
+
+.flipper-purchase-link {
+  min-height: 44px;
+  border: 0;
+  padding: 0 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.flipper-purchase {
+  box-sizing: border-box;
+  width: min(92vw, 25rem);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid #4b4a52;
+  border-radius: 12px;
+  background: #171c28;
+  color: #fff5e5;
+}
+
+.flipper-purchase::backdrop { background: rgb(12 15 23 / 75%); }
+.flipper-purchase h2 { margin-top: 0; }
+
+.flipper-purchase > button {
+  display: block;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 14px;
+  border: 1px solid #4b4a52;
+  border-radius: 8px;
+  background: #252b38;
+  color: inherit;
+  font: inherit;
+}
