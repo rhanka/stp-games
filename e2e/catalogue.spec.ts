@@ -187,8 +187,8 @@ test.describe('catalogue on a phone', () => {
     const shelf = page.getByRole('region', { name: 'De 3 à 6 ans', exact: true });
     await allBoxes(page);
     const all = await cards.count();
-    const pinball = page.locator('a.card[href$="#/jeu/flipper"]');
-    const off = await pinball.count();
+    const olderGames = page.locator('a.card[href="#/jeu/flipper"], a.card[href="#/jeu/par-les-cornes"]');
+    const off = await olderGames.count();
     expect(off).toBeGreaterThan(0);
     for (const box of await page.locator('.g-age .g-choice').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await age('3-6, de 3 à 6 ans').tap();
@@ -196,7 +196,7 @@ test.describe('catalogue on a phone', () => {
     expect(fit).toBeGreaterThan(5);
     await expect(page.getByRole('region').first()).toHaveAccessibleName('De 3 à 6 ans');
     await expect(cards).toHaveCount(all + fit - off);
-    await expect(pinball).toHaveCount(0);
+    await expect(olderGames).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: `De 3 à 6 ans : ${fit} jeux.` })).toHaveCount(1);
     const firstAgeBadge = shelf.locator('a.card').first().locator('.g-badge:not(.g-new)').first();
     await expect(firstAgeBadge).toHaveText(/^3(?:\+|-(?:6|10|14))$/);
