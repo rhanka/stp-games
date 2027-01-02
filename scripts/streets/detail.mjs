@@ -5,6 +5,7 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {load} from './check.mjs';
+import {fittings} from './fittings.mjs';
 import {buildingsOf, ordinary} from './pack.mjs';
 import {distance, edges, gap, mix, project, side} from './geometry.mjs';
 import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layout.ts';
@@ -159,7 +160,8 @@ export function compile(dir) {
   const skyline = join(out,'horizon.json');
   const horizon = existsSync(skyline) ? read(skyline).rows.map(({edge})=>edge) : undefined;
   if(horizon) for(const edge of horizon) assert(edge.length===7 && edge.every(Number.isFinite) && edge[5]>0);
-  const payload = JSON.stringify({version:1,id,rows,horizon})+'\n';
+  const objects=fittings(data,edits,refs,out);
+  const payload = JSON.stringify({version:1,id,rows,horizon,objects})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});
   mkdirSync(dest,{recursive:true});

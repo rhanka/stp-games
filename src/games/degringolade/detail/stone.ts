@@ -8,9 +8,16 @@ import { texture } from '../parts/streets/surfaces';
 import { court } from './court';
 import { skyline } from './horizon';
 import { road } from './road';
+import { fixtures } from './fixtures';
 
 type Drawing = [...Front, flags: number, stacks: number];
-export interface Elevations { version: number; id: string; rows: (Drawing[] | null)[]; horizon?: number[][] }
+export interface Elevations {
+  version: number;
+  id: string;
+  rows: (Drawing[] | null)[];
+  horizon?: number[][];
+  objects?: number[][];
+}
 
 const iron = hex(0x263339), wood = hex(0x354740), brass = hex(0xc3a063), ash = hex(0x625d57);
 const white = hex(0xfff6e4), glass = hex(0x405364);
@@ -301,6 +308,8 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   // In the cheaper tiers the existing atlas shares stone, slate and glazing
   // across houses. Short returns keep their glazing when the corner passes.
   return { ...sites, houses: data.rows.length,
+    objects: [...sites.objects,...data.objects ?? []],
+    fixtures: data.objects ? fixtures : sites.fixtures,
     surface: data.id === 'etoile' ? road : sites.surface,
     skyline: data.horizon ? site => skyline(site, data.horizon!) : sites.skyline,
     paving(station) {

@@ -1,0 +1,139 @@
+import type { Sight } from '../../../cities/city';
+import { dim, hex, Mason, type Paint, type V } from '../../../cities/mason';
+import type { Sites } from '../parts/streets/part';
+
+const metal = hex(0x223032), bronze = hex(0x67523d), enamel = hex(0x25554d);
+const chalk = hex(0xeae2cb), glass = hex(0xc5d6db), brass = hex(0xba9558);
+const empty = () => {};
+
+/** Shared models in metres. The model origin is on the walk, x parallel
+ * to the kerb. A group of identical objects costs one instanced call. */
+function casting(kind: number) {
+  const m = new Mason();
+  m.use('satin');
+  const box = (colour: Paint, x: number, y: number, z: number, w: number, h: number, d: number, sides?: string) =>
+    m.box(colour,[x,y,z],[w,h,d],0,sides);
+  const post = (x: number, z: number, h: number, r = .048) =>
+    m.turn(metal, [x,0,z], [[r,-.08],[r,h],[r*1.42,h+.054],[0,h+.13]], 5);
+  if (kind === 15) {
+    // Four suspended bowls on curved arms around the tall cast-iron post.
+    m.turn(metal,[0,0,0],[[.28,-.05],[.22,.65],[.11,1.17],[.069,8.62],[.16,8.76],[0,9.12]],6);
+    for (let j=0; j<4; j++) {
+      const a=j*Math.PI/2, p = (r: number, y: number): V => [Math.cos(a)*r,y,Math.sin(a)*r];
+      const q=p(1.16,8.47);
+      m.bar(metal,p(0,8.69),p(.58,9.08),.069);
+      m.bar(metal,p(.58,9.08),p(1.07,8.94),.069);
+      m.bar(metal,p(1.07,8.94),p(1.16,8.63),.069);
+      m.turn((i)=>i<1?glass:i===2?brass:metal,q,[[0,-.47],[.31,-.18],[.39,-.03],[.4,.04],[0,.24]],6);
+    }
+  } else if (kind === 16) {
+    // Rail sections, including a short foot visible on each side.
+    for (const s of [-1,1]) {
+      box(metal,s*1.14,.52,0,.082,1.14,.07);
+      box(metal,s*1.14,.052,0,.14,.09,.31);
+      box(enamel,0,.59+s*.44,0,2.31,.069,.075);
+    }
+    for (let j=-4; j<=4; j++) box(metal,j*.235,.59,0,.043,.86,.043,'fb');
+  } else if (kind === 17) {
+    post(0,0,.86);
+    m.turn(bronze,[0,0,0],[[.081,.03],[.06,.26]],5);
+  } else if (kind === 18) {
+    // Lean the frame towards the rack. Open rims, spokes, crank, fork,
+    // handlebars, saddle and the small carrier over the rear wheel.
+    const cycle=hex(0x257983);
+    for (const x of [-.54,.54]) for (let i=0;i<12;i++) {
+      const p=(j: number,r: number): V => [x+r*Math.sin(j*Math.PI/6), .37+r*Math.cos(j*Math.PI/6),0];
+      const a=p(i,.354), b=p(i+1,.354);
+      for (const s of [-1,1]) m.face(metal,[0,0,s],a,b,p(i+1,.303),p(i,.303));
+      if (i%3===0) m.bar(bronze,[x,.37,0],b,.013);
+    }
+    const crank: V=[-.09,.31,0], head: V=[.39,.78,0], saddle: V=[-.19,.81,0];
+    for (const a of [[-.54,.37,0] as V,head]) {
+      m.bar(cycle,a,crank,.062);
+      m.bar(cycle,a,saddle,.049);
+    }
+    m.bar(metal,crank,[-.22,.93,0],.055);
+    m.bar(metal,[.54,.37,0],[.34,1.07,0],.061);
+    box(metal,.34,1.08,0,.055,.055,.49);
+    box(metal,-.21,.94,0,.26,.074,.16);
+    box(enamel,-.57,.77,0,.41,.047,.18);
+  } else if (kind === 19) {
+    // Two woven chairs on either side of a round brass-edged table.
+    m.turn(i=>i<2?metal:i===2?brass:chalk,[0,0,0],[[.23,0],[.046,.13],[.046,.71],[.345,.75],[0,.78]],7);
+    for (const s of [-1,1]) {
+      const x=.59*s;
+      box(hex(0xad5539),x,.44,0,.41,.085,.43);
+      box(hex(0xb4593b),x+s*.19,.765,0,.055,.32,.43);
+      for (const d of [-.155,.155]) {
+        m.bar(bronze,[x+s*.22,-.024,d],[x+s*.176,.93,d],.047);
+        m.bar(bronze,[x-s*.21,-.024,d],[x-s*.164,.46,d],.045);
+      }
+      box(chalk,x+s*.19,.78,0,.068,.053,.44);
+    }
+  } else if (kind === 20) {
+    const dark = hex(0x314845), oak = hex(0x667059);
+    for(const s of [-.64,.64]) {
+      for (const d of [-1,1]) m.bar(dark,[s,0,d*.28],[s,.46,0],.092);
+      box(dark,s,.52,0,.094,.91,.077);
+      box(dark,s,.39,0,.11,.1,.83);
+    }
+    for(const z of [-.32,-.12,.12,.32]) box(oak,0,.48,z,1.86,.077,.18);
+    for(const h of [.72,.91]) box(oak,0,h,0,1.88,.154,.072);
+  } else if (kind === 21) {
+    // Avenue Marceau and the single curved lanterns along George V.
+    m.turn(metal,[0,0,0],[[.23,-.09],[.16,.84],[.088,1.31],[.059,6.86]],5);
+    m.bar(metal,[0,6.79,0],[0,7.18,.51],.078);
+    m.bar(metal,[0,7.18,.51],[0,7.2,1.08],.073);
+    m.bar(metal,[0,7.2,1.08],[0,6.77,1.46],.072);
+    m.turn(i=>i===0?chalk:metal,[0,6.65,1.46],[[0,-.24],[.32,-.05],[.35,.034],[.055,.19]],6);
+  } else if (kind === 22) {
+    const deep=hex(0x285246);
+    box(deep,0,.31,0,.88,.64,.85);
+    box(metal,0,.63,0,.96,.11,.94);
+    m.turn(i=>dim(hex(0x536837),.63+i*.19),[0,.65,0],[[.2,0],[.43,.23],[.43,.54],[.28,.82],[0,.91]],7);
+  }
+  return m.model();
+}
+
+export const fixtures: NonNullable<Sites['fixtures']> = (objects, locate) => {
+  const points = objects.filter(o=>o.kind>=15).map(o => {
+    const [x,z] = o.at, [,y] = locate(o.at);
+    return { x,y,z,kind:o.kind,turn:-o.angle*Math.PI/180, dist:0 };
+  });
+  // Take these out of the district builder. They live in the instanced
+  // draws alone. Never remove any of the ordinary survey records.
+  for (let i=objects.length-1; i>=0; i--) if (objects[i].kind>=15) objects.splice(i,1);
+  const kinds = new Set(points.map(p => p.kind));
+  const batches = new Map([...kinds].map(kind => {
+    const model = casting(kind);
+    return [kind,{name:'paris-fixture-'+kind, bake:()=>model, cost:model.indices.length/3}];
+  }));
+  const visible: typeof points = [];
+  return (r, eye) => {
+    const sight = eye as Sight;
+    const max = r.level==='high' ? 112 : r.level==='medium' ? 78 : 46;
+    visible.length=0;
+    for (const p of points) {
+      const x=p.x-eye.x, z=p.z-eye.z;
+      const reach = p.kind===15 ? max*1.45 : p.kind===17 ? max*.58 : max;
+      const d=x*x+z*z;
+      if (d>reach*reach) continue;
+      const front = x*sight.lookX+z*sight.lookZ;
+      if (front < -2 || Math.abs(x*sight.lookZ-z*sight.lookX) > front*sight.wide+5) continue;
+      p.dist=d;
+      visible.push(p);
+    }
+    visible.sort((a,b)=>a.dist-b.dist);
+    let room = r.level==='high' ? 2300 : r.level==='medium' ? 1580 : 730;
+    for (const p of visible) {
+      const b=batches.get(p.kind)!;
+      if (b.cost>room) continue;
+      room-=b.cost;
+      r.push();
+      r.translate(p.x,p.y,p.z);
+      r.rotateY(p.turn);
+      r.still(b.name,b.bake,empty);
+      r.pop();
+    }
+  };
+};

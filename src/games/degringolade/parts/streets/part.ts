@@ -153,7 +153,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   // blocks at Étoile while the Arc keeps its independent 560 m approach.
   const etoile = id === ETOILE, dense = !!sites?.house;
   const place: Place = {
-    id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600,
+    id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600 + (fixtures ? 2300 : 0),
     most: etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
     sees: pieces.map(i => near(x[centre(i)], z[centre(i)], dense ? 280 : etoile ? 340 : 460)),
     build(site) {
