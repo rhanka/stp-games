@@ -6,6 +6,8 @@ Le tracé suit les rues de Paris sur 2 076 m. Les vues du jeu sont calculées en
 - **Observation.** Les vues ci-dessous servent à repérer les formes et à compter les baies visibles. Sur l’Arc, les quatre groupes sont sculptés en volumes qui prennent la lumière. Le modèle lointain omet les petits plis et les plumes.
 - **Estimation.** Les largeurs de chaussée, hauteurs manquantes, couleurs, saillies et profondeurs des sculptures restent approximatives. Sans vue exploitable, les fenêtres types suivent la longueur du mur et le nombre d’étages connu ou estimé. Leur disposition ne constitue pas un relevé.
 
+Gomme brûlée reste dans le lot de base. Au départ de l’Étoile, les quatre sections habituelles suffisent pour courir. Les sept sections du décor détaillé s’ajoutent pendant la course et sont conservées séparément pour les prochaines parties hors connexion. Si une section manque, le dessin initial reste visible. Le tracé et le chronomètre sont communs aux deux dessins.
+
 ## L’Arc de triomphe
 
 | Photographie et auteur | Licence de la photo | Détail observé |
