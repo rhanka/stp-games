@@ -1,0 +1,129 @@
+import { expect, it, vi } from 'vitest';
+import { advance, createTestContext, testTheme } from '../../core/testing';
+import { Scene } from '../../gl3d/scene';
+import game from './index';
+import { course, type Course } from './parts/streets/course';
+import { ETOILE, finishes } from './preview';
+import { section } from './testStreets';
+import * as world from './world';
+
+const ctx = createTestContext({ seed: 17, meta: game.meta });
+function start(part: Course) {
+  return game.create({ ...ctx, part, options: { ...ctx.options, circuit: ETOILE } });
+}
+function picture(race: ReturnType<typeof start>) {
+  const scene = new Scene({ view: { width: 412, height: 900 }, theme: testTheme, reducedMotion: true, level: 'low' });
+  race.render3d!(scene);
+  return scene.batches.filter(b => b.count && typeof b.state === 'string' && b.state.startsWith('streets'))
+    .map(b => String(b.state).split('-')[0]);
+}
+
+// Read the real files before the test. Only the last response is held back.
+async function held() {
+  const data = new Map(await Promise.all(finishes.map(async id => [id, await section(id)] as const)));
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const part = await course(ETOILE, 2);
+  const plain = await part.prepare(async name => {
+    if (name === finishes.at(-1)) await wait;
+    return data.get(name) ?? section(name);
+  });
+  return { part, plain, async deliver() {
+    release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  } };
+}
+
+it.each(['driving', 'disposed', 'superseded'] as const)('does no modelling for a %s race on late delivery', async state => {
+  const { part, plain, deliver } = await held();
+  const create = vi.spyOn(world, 'createWorld');
+  const first = start(part);
+  let second: ReturnType<typeof start> | undefined;
+  try {
+    if (state === 'driving') {
+      advance(first, 7);
+      expect(first.status.value).toMatch(/Tour 1/);
+    } else if (state === 'superseded') {
+      second = start({ ...part, ready: { ...plain!, refine: undefined } });
+    } else first.dispose?.();
+    create.mockClear();
+    await deliver();
+    expect(create).not.toHaveBeenCalled();
+    expect(part.ready === plain).toBe(true);
+    if (state === 'driving') {
+      expect(new Set(picture(first))).toEqual(new Set(['streetsB']));
+      first.dispose?.();
+      second = start(part);
+      await vi.waitFor(() => expect(new Set(picture(second!))).toEqual(new Set(['streetsDetail'])));
+      expect(part.ready?.circuit).toBe(plain!.circuit);
+    }
+  } finally {
+    second?.dispose?.();
+    first.dispose?.();
+    create.mockRestore();
+  }
+});
+
+it('can cancel between small pieces of work and reuses the seven downloads on the next grid', async () => {
+  const { part, plain, deliver } = await held();
+  const queue: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => queue.push(fn));
+  const first = start(part);
+  const tick = async () => {
+    queue.splice(0).forEach(fn => fn(performance.now()));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  };
+  try {
+    await deliver();
+    await tick();
+    expect(part.ready === plain).toBe(true);
+    expect(new Set(picture(first))).toEqual(new Set(['streetsB']));
+    first.dispose?.();
+    await tick();
+    expect(queue).toHaveLength(0);
+    expect(part.ready === plain).toBe(true);
+    const second = start(part);
+    try {
+      // A stale disposal cannot cancel its successor.
+      first.dispose?.();
+      for (let i = 0; i < 200; i++) {
+        await tick();
+        if (picture(second).includes('streetsDetail')) break;
+      }
+      expect(new Set(picture(second))).toEqual(new Set(['streetsDetail']));
+      advance(second, 7);
+      expect(new Set(picture(second))).toEqual(new Set(['streetsDetail']));
+    } finally { second.dispose?.(); }
+  } finally {
+    first.dispose?.();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(['wall', 'point', 'bays', 'shop', 'levels', 'width', 'edge'] as const)('rejects damaged %s before building any optional district', async damage => {
+  const part = await course(ETOILE, 2);
+  const plain = (await part.prepare(async name => {
+    const data = await section(name);
+    if (name === ETOILE + '-fond0') {
+      const copy = structuredClone(data) as number[][];
+      const wall = copy[0];
+      if (damage === 'wall') [wall[2], wall[3]] = [wall[0], wall[1]];
+      if (damage === 'point') wall[1] = NaN;
+      return copy;
+    }
+    if (name === ETOILE + '-rues0') {
+      const copy = structuredClone(data) as [number, number[], number[], number[], string, number[][], number[]][][];
+      const face = copy[0][0];
+      if (damage === 'bays') face[1].fill(0);
+      if (damage === 'shop') face[6] = [0, 0];
+      if (damage === 'levels') face[3] = [0, 0];
+      if (damage === 'width') face[2] = [];
+      if (damage === 'edge') face[0] = 99999;
+      return copy;
+    }
+    return data;
+  }))!;
+  expect(await plain.refine!() === undefined).toBe(true);
+  expect(part.ready === plain).toBe(true);
+  expect(plain.theme.id).toBe('streetsB');
+});

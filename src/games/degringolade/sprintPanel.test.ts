@@ -41,6 +41,32 @@ const { Selection } = await import('./Selection');
 const { default: selection } = await import('./selection');
 const { SPRINT, sprintSeed, sprintVisits } = await import('./sprint');
 const { texts } = await import('./texts');
+const { ETOILE, finishes } = await import('./preview');
+
+it('starts optional reads on the settled Étoile card and plays without waiting for them', async () => {
+  const onStart = vi.fn(() => true);
+  const show = (circuit: string) => act(() => render(h(Selection, {
+    key: circuit, entry: 'race', options: { ...SPRINT, circuit, mode: 'classic' }, onClose: () => {}, onStart,
+  }), page.root as unknown as Element));
+  askPart.mockClear();
+  part.value = 'open';
+  askPart.mockImplementation(async (_, value) => {
+    if (finishes.includes(String(value))) return new Promise<void>(() => {});
+  });
+  try {
+    await show('paris');
+    expect(askPart).not.toHaveBeenCalled();
+    await show(ETOILE);
+    for (const name of finishes) expect(askPart).toHaveBeenCalledWith('degringolade', name);
+    expect(page.root.textContent).toContain(texts.streets.credit);
+    await act(async () => { click(one('button', texts.sprint.modes.classic)); });
+    expect(onStart).toHaveBeenCalledOnce();
+  } finally {
+    await act(() => render(null, page.root as unknown as Element));
+    askPart.mockImplementation(async () => {});
+    part.value = 'waiting';
+  }
+});
 
 it('shows the failed next race and retries it from the same card', async () => {
   const options = { ...SPRINT, circuit: 'paris', mode: 'classic' };
