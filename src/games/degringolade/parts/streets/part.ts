@@ -40,6 +40,9 @@ const daylight: Theme = {
 };
 
 export interface Sites {
+  houses?: number;
+  house?(site: Site, index: number, b: Building, y: number, tops: Map<string, number>, ground: number): void;
+  furniture?(site: Site, kind: number, p: Point, y: number): void;
   objects: number[][];
   prepare?(): Promise<void>;
   sites: {
@@ -75,12 +78,18 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   }
   const owners = houses.map(h => nearest(h.rings[0][h.fronts?.[0][0] ?? 0]));
   const tops = neighbours(houses, owners.map(s => high[s]));
-  owners.forEach((s, i) => add(s, site => building(site, houses[i], high[s], tops, ground, mode)));
+  if (sites?.houses !== undefined && sites.houses !== houses.length) throw Error('Street drawing does not match map');
+  owners.forEach((s, i) => add(s, site => sites?.house
+    ? sites.house(site, i, houses[i], high[s], tops, ground)
+    : building(site, houses[i], high[s], tops, ground, mode)));
   for (const [x, z, kind, angle] of sites?.objects ?? []) objects.push({ at: [x, z], kind, angle, height: 0 });
   sites?.banks?.((p, draw) => add(nearest(p), draw), road);
   for (const o of objects) {
     const s = nearest(o.at);
-    add(s, site => prop(site, o, high[s]));
+    add(s, site => {
+      prop(site, o, high[s]);
+      sites?.furniture?.(site, o.kind, o.at, high[s]);
+    });
   }
   for (let i = 0; i < road.length - 1; i++) {
     // A long mapped link must not disappear as its owning district passes
@@ -176,7 +185,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   }
   const dark = paint(0x223754), bright = paint(0xffbb35), white = paint(0xf6f1dc);
   return {
-    place, theme: { ...daylight, mood, id: 'streets' + mode, air(r, eye) {
+    place, theme: { ...daylight, mood, id: 'streets' + (sites?.house ? 'Detail' : mode), air(r, eye) {
       daylight.air!(r, eye);
       river?.surface(r, eye);
     } }, mood,

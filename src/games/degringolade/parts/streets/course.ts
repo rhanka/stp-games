@@ -1,3 +1,4 @@
+import { reviewSites } from '../../preview';
 import type { Part } from '../../world';
 import { assemble, type Sections } from './layout';
 import { streets, type Sites } from './part';
@@ -23,8 +24,9 @@ export async function course(id: `paris-${string}`, count: number): Promise<Cour
         if (data === undefined) return;
         sections.push(data);
       }
-      const sites = await read(id + '-sites') as Sites | undefined;
-      if (!sites) return;
+      const base = await read(id + '-sites') as Sites | undefined;
+      if (!base) return;
+      const sites = await reviewSites(id, base);
       await sites.prepare?.();
       return ready ??= streets(id, assemble(sections as Sections), undefined, sites);
     },

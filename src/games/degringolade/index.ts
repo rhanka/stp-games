@@ -37,6 +37,7 @@ const choicesOf = (labels: Readonly<Record<string, string>>, says?: Readonly<Rec
 
 const meta: GameMeta = {
   id: 'degringolade',
+  weight: 'large',
   title: texts.title,
   summary: texts.summary,
   learning: texts.learning,
