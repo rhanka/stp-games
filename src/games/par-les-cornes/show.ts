@@ -34,7 +34,7 @@ export function createShow(clothes = wardrobe, fixed = false): ShowcaseView {
       const low = ease((t - .38) / .25) * (1 - ease((t - UP + .06) / .12)), land = clamp(1 - abs(t - DOWN - .1) / .2, 0, 1), high = air ? 4 * k * (1 - k) * .95 : 0;
       const q = ease(clamp((k - .05) / .87, 0, 1)), [flip, spin, roll, plank = 0] = recipe.turns, lean = recipe.lean ?? [0, 0, 0];
       const { width, height } = r3, wide = ease(clamp((t - .45) / .5, 0, 1)) * (1 - ease(clamp((t - DOWN + .2) / .6, 0, 1)));
-      const far = (4.6 + 1.3 * wide) * (.5 + .5 * recipe.size) * Math.max(1, .8 * height / width) / size;
+      const far = (4.6 + 1.3 * wide) * (.5 + .5 * recipe.size) * Math.max(1, .8 * height / width) * (fixed ? 1.12 : 1) / size;
       const from = (fixed ? -2.5 : turn) + angle, side = place * far * Math.tan(.25) * width / height * 2;
       area.width = width; area.height = height;
       perspective(projection, .5, width / height, .1, 100);

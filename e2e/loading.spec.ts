@@ -208,7 +208,9 @@ test.describe('without a worker', () => {
     await downloadGame(page, button(page, 'Jouer'));
     await page.goto('./#/');
     await expect(page.locator('.g-row[aria-busy]')).toHaveCount(0);
-    await expect(page.locator(`a.card[href="#/jeu/${id}"]`).first()).toBeVisible();
+    const card = `a.card[href="#/jeu/${id}"]`;
+    await expect(page.getByRole('region', { name: 'Nouveautés' }).locator(card)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Courses et sports' }).locator(card)).toBeAttached();
     const summary = page.getByText('Jeux sur cet appareil', { exact: true });
     const kept = page.locator('details.kept').filter({ has: summary });
     await settled(page);
@@ -267,7 +269,8 @@ test.describe('without a worker', () => {
     await expect(title).toHaveText('Banquise');
     const confirm = (await start.boundingBox())!;
     expect(confirm.y + confirm.height).toBeLessThanOrEqual(412);
-    await chooser.getByRole('radio', { name: 'Vif' }).check();
+    await chooser.getByRole('radio', { name: 'Vif' }).press('Space');
+    await expect(chooser.getByRole('radio', { name: 'Vif' })).toBeChecked();
     await start.tap();
     await expect(page.locator('.play-body canvas').first()).toBeVisible();
   });
