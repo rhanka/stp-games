@@ -383,18 +383,17 @@ export function jackTable(world: World): Scenery {
       r.push();
       r.translate(at - 0.54 * fallen, -0.32 - 0.28 * fallen, -0.93 - 3.05 * fallen);
       r.rotateX(-0.19 * fallen);
-      r.rotateZ(1.49 * fallen + 0.055 * arch(view.reached('stalk') / 0.54));
+      r.rotateZ(1.49 * fallen);
       r.scale(0.48 + grow * 0.61, height / 11 * (1 - 0.17 * fallen), 0.77 + 0.2 * grow);
       show.vine(r);
       r.pop();
-      const cowTurn = Math.sin(view.time * 1.8) * 0.11 + 0.29 * arch(view.age('cow') / 0.62);
       r.push();
-      r.translate(-5.21 + cowTurn * 0.25, -0.74, 0.52);
-      r.rotateY(-0.48 + cowTurn * 0.26);
+      r.translate(-5.21, -0.74, 0.52);
+      r.rotateY(-0.48);
       r.scale(1.16);
       show.cow(r);
-      stand(r, show.head, 0.5, 0.78, 0.1, 0.19 + cowTurn * 0.85, -0.1 * cowTurn, -0.1 + cowTurn);
-      stand(r, show.tail, -0.76, 0.78, -0.02, 0, 0.37 * Math.sin(view.time * 2.7));
+      stand(r, show.head, 0.5, 0.78, 0.1, 0.19, 0, -0.1);
+      stand(r, show.tail, -0.76, 0.78, -0.02);
       r.pop();
       const heightOfJack = Math.min(height * 0.52, short ? 2 : 4.22);
       const high = view.step > 0 ? 1 - fallen : 0;
@@ -432,6 +431,7 @@ export function jackTable(world: World): Scenery {
       token(p, step);
       p.draw(w, 'satin', 0.006);
     },
-    settled: (view) => view.step * 2 + +(view.told >= 0),
+    // Refresh once more when the growing or falling stalk reaches its final pose.
+    settled: (view) => view.step * 4 + (view.told >= 0 ? 2 + +(view.told >= 0.65) : +(view.since >= 0.65)),
   };
 }
