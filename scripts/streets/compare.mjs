@@ -8,13 +8,14 @@ import {details,studies} from './studies.mjs';
 const [,,folder,pass='before',task='views',first='0',last='9999'] = process.argv;
 const dir=resolve(folder), read=p=>JSON.parse(readFileSync(p,'utf8')), id=read(join(dir,'route.json')).id;
 const out=resolve(dir,'../detail',id,pass), base=pass.startsWith('before'), root='src/games/degringolade';
+const driver=task==='driver';
 const sections=[];
 for(let i=0;existsSync(root+'/parts/streets/data/'+id+i+'.json');i++) sections.push(read(root+'/parts/streets/data/'+id+i+'.json'));
 mkdirSync(out,{recursive:true});
 const modulePath=p=>'/'+root+'/'+p;
 const detail=root+'/detail/', file=detail+'data/'+id+'.json';
 const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error',publicDir:false,
-  define:{__KART_REVIEW__:'true'},
+  define:{__KART_REVIEW__:'true', __DRIVER_STUDY__:String(driver)},
   plugins:[{name:'private-data',enforce:'pre',resolveId(name){
     if(name==='review-data')return '\0'+name;
   },load(name){
@@ -24,13 +25,13 @@ const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error'
       (sculpt?'import model from "/'+detail+id+'.ts";':'const model=b=>b;')+
       (build?'import {decorate} from "/'+detail+'stone.ts";import data from "/'+file+'";export const sites=decorate(data,model(base));':'export const sites=model(base);')+
       'export const id='+JSON.stringify(id)+',sections='+JSON.stringify(sections);
-  }}],build:{write:false,target:'es2022',lib:{entry:resolve(task==='race'?'scripts/streets/race.mjs':'scripts/streets/view.mjs'),formats:['iife'],name:'Study'}}});
+  }}],build:{write:false,target:'es2022',lib:{entry:resolve(task==='race'||driver?'scripts/streets/race.mjs':'scripts/streets/view.mjs'),formats:['iife'],name:'Study'}}});
 const code=(Array.isArray(result)?result[0]:result).output.find(f=>f.type==='chunk').code;
 const browser=await chromium.launch({executablePath:process.env.BROWSER||resolve(process.env.HOME,'.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell'),
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-networking','--mute-audio']});
 const save=(name,url)=>writeFileSync(join(out,name),Buffer.from(url.split(',')[1],'base64'));
 try {
-  const page=await browser.newPage({viewport:{width:480,height:640},deviceScaleFactor:1});
+  const page=await browser.newPage({viewport:driver?{width:412,height:900}:{width:480,height:640},deviceScaleFactor:1});
   await page.route(/^https?:/,r=>r.abort());
   // Give the game its normal local inventory without opening a network connection.
   await page.route('https://study.invalid/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
@@ -39,7 +40,17 @@ try {
   await page.addScriptTag({content:code});
   await page.evaluate(()=>Study.ready);
   const length=await page.evaluate(()=>Study.length);
-  if(task==='speed'||task==='race'){
+  if(driver){
+    const shots=[];
+    for(const s of first.split(',').map(Number)){
+      if(!Number.isInteger(s)||s<0||s>=length)throw Error('station outside race');
+      const {webp,...camera}=await page.evaluate(s=>Study.photo(s),s);
+      save(String(s).padStart(4,'0')+'.webp',webp);
+      shots.push(camera);
+    }
+    writeFileSync(join(out,'driver.json'),JSON.stringify({id,pass,length,shots},null,2));
+    console.log(id,pass,task,shots.length);
+  } else if(task==='speed'||task==='race'){
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:6});
     const times=task==='race'?await page.evaluate(n=>Study.run(n),+first||120):await page.evaluate(({length,frames})=>{
