@@ -1,8 +1,8 @@
 import { cap, dim, hex } from '../../../cities/mason';
-import { frame, limestone, prepare, row, shade, sides, trim } from './streets/architecture';
-import data from './streets/data/montmartreSites.json';
-import type { Point } from './streets/layout';
-import type { Sites } from './streets/part';
+import { frame, limestone, prepare, row, shade, sides, trim } from '../parts/streets/architecture';
+import data from '../parts/streets/data/montmartreSites.json';
+import type { Point } from '../parts/streets/layout';
+import type { Sites } from '../parts/streets/part';
 
 type Draw = Sites['sites'][number]['draw'];
 const timber = hex(0x785b40), chalk = hex(0xe7dcc4);

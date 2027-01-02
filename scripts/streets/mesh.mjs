@@ -36,7 +36,8 @@ export async function inspector() {
     }
 
     async function stream(id,payload){
-      const {default:sites}=await vite.ssrLoadModule('/src/games/degringolade/parts/paris-'+id+'-sites.ts');
+      const folder=id==='etoile'?'parts':'review';
+      const {default:sites}=await vite.ssrLoadModule('/src/games/degringolade/'+folder+'/paris-'+id+'-sites.ts');
       const {place,theme,circuit}=streets('paris-'+id,payload,undefined,sites);
       const path=circuit.path, city=createCity(place,theme,path),peaks={};
       const track=buildTrack(circuit);

@@ -32,9 +32,15 @@ const shareWith = (ids: readonly string[], words: readonly string[]) => {
 export function gameCode(): Plugin {
   let root = '';
   let isBuild = false;
+  let review = false;
   let words: Promise<Map<string, string[]>> | undefined;
   return {
     name: 'stp-games:code',
+    config(_, { command, mode, isPreview }) {
+      // A build always uses the public parts, even if given the local server's mode.
+      review = command === 'serve' && !isPreview && mode === 'paris-review';
+      return { define: { __KART_REVIEW__: JSON.stringify(review) } };
+    },
     configResolved(config) {
       root = config.root;
       isBuild = config.command === 'build';
@@ -48,7 +54,15 @@ export function gameCode(): Plugin {
       // Outside a build, one share follows the folders by itself: a new game is there without a new start.
       const shares = isBuild ? sharesFor(ids.length) : 1;
       if (asked[1] === undefined) return `export default [${Array.from({ length: shares }, (_, share) => `() => import('virtual:game-code-${share}')`).join(', ')}];`;
-      if (!isBuild) return shareWith(['*'], []);
+      if (!isBuild) {
+        const code = shareWith(['*'], []);
+        if (!review) return code;
+        // Only this development server gives the extra parts the normal loader's keys.
+        return code + `
+          const local = import.meta.glob('/src/games/degringolade/review/paris-*.ts', { import: 'default' });
+          for (const [path, load] of Object.entries(local)) parts[path.replace('/review/', '/parts/')] = load;
+        `;
+      }
       const here = (name: string) => shareOf(name.split('/')[0], shares) === Number(asked[1]);
       words ??= wordsOf(`${root}/src`);
       return shareWith(ids.filter(here), [...(await words).keys()].filter(here));

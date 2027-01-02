@@ -2,7 +2,6 @@ import { signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameMeta, GameModule, GameShape, InputEvent, Outcome, SoundEffect } from '../../core/contract';
 import { partOf } from '../../core/parts';
 import { type Words, worded } from '../../core/words';
-import { EVENING, type Mood } from '../../gl3d/moods';
 import { ScaledRenderer } from '../../gl3d/scaled';
 import type { Area, SceneLook } from '../../gl3d/types';
 import { box } from './box';
@@ -15,7 +14,7 @@ import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import type { Course } from './parts/streets/course';
-import { circuits, etoile, preview, reviewParts } from './preview';
+import { circuits, preview, review, streetSections } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
@@ -44,11 +43,11 @@ const meta: GameMeta = {
     ...(Object.keys(texts.karts) as KartId[]).map(id => `${texts.karts[id]}. ${texts.handling[id]}`),
     `Paris. ${texts.credit}`,
   ],
-  credits: etoile ? [
+  credits: [
     { text: texts.streets.credit, href: 'https://www.openstreetmap.org/copyright' },
     { text: texts.streets.data, href: 'https://raw.githubusercontent.com/stp-platform/stp-games/main/scripts/streets/etoile.json' },
     { text: texts.streets.sources, href: 'https://github.com/stp-platform/stp-games/blob/main/scripts/streets/ETOILE.md' },
-  ] : undefined,
+  ],
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
@@ -58,7 +57,7 @@ const meta: GameMeta = {
   parts: {
     option: 'circuit', first: 'paris',
     // Inventory includes every section. Only offered courses enter the carousel.
-    only: [...circuits, 'cartoon', 'paris1900', ...reviewParts],
+    only: [...circuits, 'cartoon', 'paris1900', ...streetSections],
     variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] },
   },
   tutorial: createSteps(texts),
@@ -96,14 +95,6 @@ const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(mil
 
 /** The scene of the pictures of the catalogue. */
 const FLAT = 'dessin';
-
-/** Night lighting for pictures taken through the normal race page. */
-const CAPTURE_NIGHT: Mood = {
-  ...EVENING,
-  pool: undefined,
-  key: { direction: [-0.46, 0.60, 0.68], color: [1.25, 1.10, 1.45], soft: 0.12 },
-  backdrop: { top: [0.018, 0.027, 0.063], middle: [0.064, 0.095, 0.17], bottom: [0.035, 0.049, 0.08], horizon: 0.57 },
-};
 
 function create(ctx: GameContext): GameInstance {
   const sprint = ctx.options.mode === 'sprint' && ctx.prepared === undefined;
@@ -173,8 +164,7 @@ function create(ctx: GameContext): GameInstance {
   const world = createWorld(part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
-  const night = new URLSearchParams(globalThis.location?.search).get('debug') === 'kart-race-night';
-  const mood = night ? CAPTURE_NIGHT : world.mood;
+  const mood = review?.night ?? world.mood;
   const [red, green, blue] = mood.backdrop!.middle.map((light) => light ** 0.45);
   const look: SceneLook = { mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
