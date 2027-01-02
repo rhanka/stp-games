@@ -148,6 +148,13 @@ function casting(kind: number) {
       m.bar(metal,at(.52,4.94),at(.68,5.39),.098);
       m.turn(i=>i===1 ? chalk : metal,at(.68,5.37),[[.08,-.12],[.186,0],[.31,.5],[.35,.61],[0,.83]],5);
     }
+  } else if (kind === 28) {
+    // The shorter branch on the garden walk overhangs the cycle track.
+    m.turn(metal,[0,0,0],[[.09,3.67],[.16,3.79],[.091,3.94]],6);
+    m.bar(metal,[0,3.71,0],[0,4.07,-.86],.113);
+    m.bar(metal,[0,4.07,-.86],[0,4.47,-1.07],.106);
+    m.bar(metal,[0,4.04,-.73],[0,4.26,-.43],.087);
+    m.turn(i=>i===1 ? chalk : metal,[0,4.4,-1.07],[[.081,-.1],[.17,0],[.28,.49],[.31,.55],[0,.84]],6);
   } else if (kind === 25 || kind === 26) {
     // Parked outside the course. Plain saloon and hatchback outlines
     // with no plates or badges. Both share the same swept clearance.
@@ -182,9 +189,13 @@ export function fixtures(opera: boolean): NonNullable<Sites['fixtures']> {
     // survey. Keep the central light even beyond the instancing range.
     const points = objects.flatMap(o => {
       const crown = opera && o.kind===1 && o.height===6;
-      if (!crown && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
-      const [x,z] = o.at, [,y] = locate(o.at);
-      return [{ x,y,z,kind:crown ? 27 : o.kind,turn:crown ? -.583 : -o.angle*Math.PI/180, dist:0 }];
+      const [x,z] = o.at;
+      const walk = opera && o.kind===1 && x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35;
+      if (!crown && !walk && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
+      const [,y] = locate(o.at);
+      const kind = crown ? 27 : walk ? 28 : o.kind;
+      const turn = crown ? -.583 : walk ? -Math.atan(.49) : -o.angle*Math.PI/180;
+      return [{ x,y,z,kind,turn,dist:0 }];
     });
     return batchesFor(objects,points);
   };
