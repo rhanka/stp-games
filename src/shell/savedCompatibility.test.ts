@@ -372,3 +372,19 @@ it('keeps a round that v0.2.173 cannot resume in saved while levels refuses it',
   createSaved(() => refusing(storage, key => key === LEVELS_KEY)).keepRound(sand, round);
   expect(createSaved(() => storage).of(sand).round).toEqual(round);
 });
+
+it('keeps the progress of a game that the catalogue does not know, letter for letter', () => {
+  // A page of before the game, with the same account or the same device: it writes the file again for a game of its own.
+  const progress = '1;12;6543;;7001', id = 'par-les-cornes';
+  for (const create of [createSaved, createOldSaved]) {
+    const { storage } = createStorage();
+    storage.setItem(STORAGE_KEY, savedText({ [id]: { progress }, 'a-game-of-tomorrow': { progress: '2;x|y' } }));
+    const store = create(() => storage);
+    store.keepProgress('memory', 'abc');
+    const kept = JSON.parse(storage.getItem(STORAGE_KEY)!).games;
+    expect(kept.memory.progress).toBe('abc');
+    expect(kept[id]).toEqual({ progress });
+    expect(kept['a-game-of-tomorrow']).toEqual({ progress: '2;x|y' });
+    expect(createSaved(() => storage).of(id).progress).toBe(progress);
+  }
+});

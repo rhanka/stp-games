@@ -1,0 +1,73 @@
+// Only dressed meshes may appear on the title or the mountain.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { expect, it } from 'vitest';
+import type { Renderer3D } from '../../../gl3d/types';
+import { LEVELS } from '../levels';
+import { createRace, stand } from '../race';
+import { RIDER_IDS } from '../riders';
+import { createShow } from '../show';
+import { track } from '../testHands';
+import { createPlay } from './play';
+import { parseCar } from './rig';
+import type { Rigs } from './rigs';
+import { createWardrobe } from './wardrobe';
+
+const rig = (name: string) => { const bytes = gunzipSync(readFileSync(`${import.meta.dirname}/assets/rider-${name}.car`)); return parseCar(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer); };
+const rigs: Rigs = { board: { near: rig('board-near'), far: rig('board-far') }, skis: { near: rig('ski-near'), far: rig('ski-far') } };
+const centre = { angle: 0, place: 0, size: 1 };
+
+it.each([false, true])('draws only dressed riders, even with late files (reduced motion: %s)', (reducedMotion) => {
+  let available = false;
+  const clothes = createWardrobe(() => available ? rigs : undefined), show = createShow(clothes);
+  let drawn: string[] = [];
+  let root: Float32Array | undefined;
+  const spy = {
+    width: 412, height: 915, level: 'high', reducedMotion,
+    sphere() { throw new Error('An undressed rider was drawn'); },
+    box(_x: number, _y: number, _z: number, width: number) {
+      // Only the small flakes use a primitive box in the race or on the title.
+      expect(width).toBeLessThan(.03);
+    },
+    still(name: string, bake: () => { joints?: Float32Array }) {
+      if (/^(rider|show)-/.test(name)) drawn.push(name);
+      if (name === 'rider-0-0') root = bake().joints?.slice(0, 12);
+    },
+  };
+  const r3 = new Proxy(spy, { get: (target, key) => target[key as keyof typeof spy] ?? (() => {}) }) as unknown as Renderer3D;
+  function start(hero = RIDER_IDS[0]) {
+    const race = createRace(track(), [hero, ...RIDER_IDS.filter((id) => id !== hero)], 3, LEVELS.tranquille);
+    const play = createPlay(race, 0, clothes);
+    const draw = (stamp: number, dt = 1 / 60) => { drawn = []; play.draw(r3, dt, stamp, undefined); };
+    return { race, play, draw };
+  }
+
+  show.draw3d(r3, { qui: 'sacha' }, centre);
+  expect(drawn).toEqual([]);
+  const first = start();
+  for (let i = 0; i < 10; i++) first.draw(i * 17);
+  expect(first.play.dressed).toBe(false);
+  expect(drawn).toEqual([]);
+
+  available = true;
+  for (let i = 0; i < 2000 && !first.play.dressed; i++) first.draw(i * 17, 0);
+  expect(first.play.dressed).toBe(true);
+  expect(drawn).toHaveLength(5);
+  const initial = root;
+  expect(initial).toBeDefined();
+  first.draw(1000);
+  expect(root).toEqual(initial);
+
+  for (const hero of [RIDER_IDS[0], RIDER_IDS[4]]) {
+    const next = start(hero);
+    for (let i = 0; i < 2000 && !next.play.dressed; i++) next.draw(i * 17);
+    expect(next.play.dressed).toBe(true);
+    for (const [i, rider] of next.race.riders.entries()) if (i) stand(next.race, i, { s: rider.s + 30 });
+    next.draw(1000);
+    expect(drawn).toEqual(['rider-0-0', 'rider-1-1', 'rider-2-1', 'rider-3-1', 'rider-4-1']);
+    drawn = [];
+    show.draw3d(r3, { qui: hero }, centre);
+    expect(drawn).toEqual([`show-${hero}`]);
+  }
+  show.dispose?.();
+});

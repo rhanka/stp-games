@@ -694,6 +694,16 @@
   --g-title-space: 13rem;
 }
 
+.g-box-label {
+  position: absolute;
+  inset: auto .35rem 2.8rem;
+  padding: .18rem .25rem;
+  border-radius: .35rem;
+  background: var(--g-band, #63432a);
+  text-align: center;
+  font: 700 .8rem/1.2 var(--st-semantic-game-font-label);
+}
+
 .g-box h3 > svg {
   flex: none;
   width: 1.75rem;

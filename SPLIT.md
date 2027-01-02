@@ -16,14 +16,14 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 467 |
-| STP Games Free Play Licence 1.0 | 2,918 |
+| STP Games Free Play Licence 1.0 | 2,969 |
 | ODbL 1.0 | 17 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **4,062** |
+| **Total** | **4,113** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers original sounds, music and Paris scenery within mixed files. Those
@@ -122,7 +122,7 @@ applies. No file under `src/games/` is part of the engine.
 
 | Paths in the stock tree | Decision |
 | --- | --- |
-| `src/games/**` | All 90 game directories. The company reserves its implementations of rules, level generators and data, scripts, scenarios, translated titles and dialogue, artwork, tests and `play.e2e.ts` files, subject to the Paris, sound and music inventories. The Gabarito outlines in `paires/letters.ts` have their own licence. The reservation covers the company's expression and applicable marks. Anyone may independently implement a game mechanic. |
+| `src/games/**` | All 91 game directories. The company reserves its implementations of rules, level generators and data, scripts, scenarios, translated titles and dialogue, artwork, tests and `play.e2e.ts` files, subject to the Paris, sound and music inventories. The Gabarito outlines in `paires/letters.ts` have their own licence. The reservation covers the company's expression and applicable marks. Anyone may independently implement a game mechanic. |
 | `src/tiles/`, `src/grids/`, `src/patience/` | The tile move rules, level makers and scoring, grid rules, hints and progress, and patience deals, solvers and illustrated faces travel with the games. The tile coordinate helpers `eye.ts`, `layout.ts`, `numbers.ts`, grid layout and border geometry `layout.ts`, `zones.ts`, and ordinary pack arithmetic `patience/cards.ts` can ship with the engine. Font material is identified below. |
 | `src/boards/**`, `src/platform/**`, `src/narrative/**`, `src/shadows/**` | The supplied turn systems, platform movement rules, narrative puzzles, scripted gestures, shadow-matching rules and family fixtures belong to the games. The platform clock and maths, narrative data format, picture layout, drawing helpers and letter-test utility are the engine exceptions in the table.  |
 | `src/gl/`, `src/gl3d/`, `src/bench/`, `src/cities/` | The renderers, shader and mesh machinery, furnished table, boards, card tray, toys, hazard drawings, bench geometry and data-driven city renderer are the 3D library, under Apache 2.0. `gl3d/cards/cards.test.ts` reads the letters of a game and stays with the games. All authored courses and city looks in `src/cities/places/**` and `src/cities/themes/**` are on the game side, subject to the IGN data rights below. |
@@ -204,6 +204,7 @@ additions through 0.2.194 alongside the games licence texts.
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
 | `scripts/ski-descent.mjs` `src/games/poudre-d-escampette/descent/**` `src/games/poudre-d-escampette/stories/combe.ts` `src/games/poudre-d-escampette/parts/combe.ts` `src/shell/theme/pictures/part-poudre-d-escampette-combe.webp` | STP Games Free Play Licence 1.0 | Original Sacha meshes, alpine panoramas and catalogue view, descent code and artwork export tooling. |
+| `docs/design/PAR_LES_CORNES.md` `scripts/cornes-horizon.mjs` `src/games/par-les-cornes/**` | STP Games Free Play Licence 1.0 | Original race: rules, run, riders, rigs, painted horizon, shaders of its snow and the tool that paints the horizon. |
 | `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `docs/releases/0.2.194.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
 | `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
 | `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
