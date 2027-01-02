@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '../../core/categories';
 import type { GameCard } from './card';
+import { ENTITLEMENT_KEY } from '../flipperPurchase';
 import { needsAllCards } from './allCards';
 import { FIRST, firstPart, firstShelves } from './firstPart';
 import { shelves } from './organise';
@@ -50,6 +51,11 @@ const visit = (hash: string, local: object = {}, session: object = {}) => {
   return needsAllCards();
 };
 afterEach(() => vi.unstubAllGlobals());
+
+it('keeps the first-screen shortcut when the device has only a Flipper purchase', () => {
+  expect(visit('', { [ENTITLEMENT_KEY]: 'true' })).toBe(false);
+  expect(visit('', { [ENTITLEMENT_KEY]: 'true', 'stp-games.catalogue': '{}' })).toBe(true);
+});
 
 it('asks for all the cards with the page only when its first screen needs them', () => {
   for (const hash of ['', '#', '#/']) expect(visit(hash), hash).toBe(false);

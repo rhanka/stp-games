@@ -287,7 +287,7 @@ Games take colours from `r.theme`; a colour must never be the only way to tell t
 | Profile, local, grid games | `le-code-des-coquillages`, `les-bassins`, `les-toits-en-vue`, `tableau-cache`, `un-chat-par-jardin`, `une-cabane-par-arbre` |
 | Profile, local, tile games | `bloc-qui-roule`, `bonne-nuit-la-maison`, `caisses-au-quai`, `dernier-pion`, `la-barque-coincee`, `sur-la-glace` |
 | Profile, session | `place` (catalogue search, filters and scroll in this tab) |
-| Device, local | `language`, `sound`, `image.<game>`, `view`, `3d-quality`, `account`, `voice-playback`, `slot.<id>` (slot marker), `play-count` |
+| Device, local | `language`, `sound`, `image.<game>`, `view`, `3d-quality`, `account`, `voice-playback`, `slot.<id>` (slot marker), `play-count`, `flipper.play-entitlement.v1` (offline Play unlock) |
 | Device, session | `reloaded`, `active-slot` (debug selection in this tab) |
 
 The original space uses the release's names and byte formats. An added space prefixes its profile entry names with `stp-games.slot.<id>.`, where the ID is random. The selection stays in the tab and is read once per document. A switch asks the old document to save as on `pagehide`, closes the round and reloads the same address with the route intact. Other tabs keep their selection, and listeners on profile entries match the names for their own slot. Removal drops the slot marker before deleting that slot's entries. Each open debug tab can clear its own session entries when it sees the marker disappear.

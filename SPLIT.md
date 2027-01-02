@@ -16,14 +16,14 @@ documented below and do not add to the path counts.
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
 | Apache 2.0 | 468 |
-| STP Games Free Play Licence 1.0 | 2,953 |
+| STP Games Free Play Licence 1.0 | 2,970 |
 | ODbL 1.0 | 17 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **4,098** |
+| **Total** | **4,115** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
 4.0 also covers original sounds, music and Paris scenery within mixed files. Those
@@ -210,6 +210,7 @@ additions through 0.2.194 alongside the games licence texts.
 | `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
 | `src/games/la-barque-coincee/boat-looks.ts` `src/games/la-barque-coincee/boat-model.ts` `src/games/la-barque-coincee/boats.test.ts` `src/games/la-barque-coincee/boats.ts` `src/games/la-barque-coincee/fleet.ts` `src/games/la-barque-coincee/reference-levels.ts` `src/games/la-barque-coincee/wake.test.ts` `src/games/la-barque-coincee/wake.ts` `src/games/la-barque-coincee/water.ts` | STP Games Free Play Licence 1.0 | Game-specific boats, water and tests. |
 | `src/games/flipper/Selection.tsx` `src/games/flipper/SelectionStage.tsx` `src/games/flipper/SelectionStage.test.ts` `src/games/flipper/selection.css` `src/games/flipper/selection.ts` `src/games/flipper/selection/texts.ts` `src/games/flipper/selectionWindow.ts` `src/games/flipper/selectionWindow.test.ts` | STP Games Free Play Licence 1.0 | Pinball table chooser, preview scene, and tests. |
+| `src/games/flipper/purchase/**` `src/games/flipper/memory.ts` `src/shell/flipperPurchase.ts` `scripts/android-flipper-assets.mjs` `scripts/android-flipper-browser.mjs` `scripts/android-play-billing.mjs` `scripts/android-play-billing.test.ts` `.github/workflows/play-billing.yml` `android/app/src/playBilling/**` `docs/play-store/PURCHASE.md` `docs/play-store/RELEASE.md` | STP Games Free Play Licence 1.0 | Flipper’s Play integration, release checks, and documentation. |
 | `src/games/grand-ressort/view3d.test.ts` `src/games/taquin/view3d.test.ts` | STP Games Free Play Licence 1.0 | Game-specific 3D tests. |
 | `public/assets/voice/ecris-et-hop/fr/v1/*.mp3` | unknown | Excluded synthetic recordings. |
 | `docs/design/fonts/caprasimo-fr-en.woff2` `docs/design/fonts/caprasimo-LICENSE.txt` `docs/design/fonts/gabarito-700-fr-en.woff2` `docs/design/fonts/gabarito-LICENSE.txt` `docs/design/fonts/liberation-serif-LICENSE.txt` | SIL OFL 1.1 | |

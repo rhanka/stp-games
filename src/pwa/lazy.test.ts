@@ -15,6 +15,7 @@ it('loads files only from the listed places, including optional models', () => {
     './outdated.ts', // the version of the site, once a page has not come: no round is under way
     '../start.ts', // the texts of the language, then the page: nothing is shown before
     '../shell/firstLoad.ts', // the files of a first page that has not come: nothing is shown yet
+    '../shell/flipperPurchase.ts', // Play-launcher ownership and the on-demand parent panel; the free tables can open without either
     '../main.tsx', // gives `fetch` to the library, and loads debuggers when the address asks for them
     '../shell/loadRest.ts', // the page of a game with its round and its tutorial, whole before a game opens, and the page of the settings when it is opened
     '../shell/catalogue/pictures.ts', // asked for before the first display; nothing depends on it

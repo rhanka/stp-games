@@ -6,6 +6,7 @@ import { licencePages } from '../../pwa/licences';
 import { CONTACT_EMAIL, privacyPages } from '../../pwa/privacy';
 import type { GameCard } from '../catalogue/card';
 import { Button } from '../components';
+import { purchaseEnabled } from '../flipperPurchase';
 import { useHold } from '../hold';
 import { LanguageChoice } from '../LanguageChoice';
 import { LimitsPage } from '../limits/LimitsPage';
@@ -112,8 +113,10 @@ function SettingsPanel({ back, onAdjust }: { back: boolean; onAdjust(): void }) 
       </ul>
       <GiveMinutes />
 
-      <h2>{texts.unlock}</h2>
-      <CodeChoice code={settings.code} />
+      {(import.meta.env.VITE_FLIPPER_PLAY_BILLING !== '1' || !purchaseEnabled || settings.code !== null) && <>
+        <h2>{texts.unlock}</h2>
+        <CodeChoice code={settings.code} />
+      </>}
 
       <p class="erase help">{texts.eraseHelp}</p>
       <p>

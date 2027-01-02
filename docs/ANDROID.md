@@ -6,7 +6,9 @@ One Android project (`android/`) builds one Trusted Web Activity per game of `an
 (`ca.senttech.games.barque`). Each app opens straight on its game of
 `https://games.sent-tech.ca`, full screen (standalone display: no browser bar once the origin is
 verified, system bars kept), with its own name in French and English, its own colours, its own icon
-and its own splash. Free, no ads, no account, no payment. `android/README.md` describes the project,
+and its own splash. The downloads are free, without ads or a game account. Flipper has an optional
+Play purchase, off by default. See [the Flipper release checklist](play-store/RELEASE.md) and
+[purchase design](play-store/PURCHASE.md). `android/README.md` describes the project,
 the data file, the build, the signing and the target Android level (with its source and date).
 
 ## One game alone, in the app

@@ -21,6 +21,7 @@ const protectedPaths = new Set([
   'src/shell/account/storage.ts',
   'src/shell/catalogue/place.ts',
   'src/shell/catalogue/preferences.ts',
+  'src/shell/flipperPurchase.ts',
   'src/shell/image.ts',
   'src/shell/keptAge.ts',
   'src/shell/language.ts',

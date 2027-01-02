@@ -51,3 +51,8 @@ export const en: ChooserTexts = {
 };
 
 export const chooser = spoken({ fr, en });
+
+export const playLock = {
+  fr: { locked: 'Cette table est verrouillée dans l’application.', parent: 'Pour les parents', unavailable: 'Google Play est indisponible pour le moment.' },
+  en: { locked: 'This table is locked in the app.', parent: 'For parents', unavailable: 'Google Play is unavailable right now.' },
+};

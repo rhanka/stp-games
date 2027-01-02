@@ -5,6 +5,7 @@ import { withParts } from '../core/parts';
 import { shareOf } from '../core/shares';
 import { insist } from '../pwa/update';
 import type { GameCard } from './catalogue/card';
+import { canPlayFlipperRound, purchaseEnabled } from './flipperPurchase';
 import { selectionReady } from './gameSelection';
 
 /** Where the code of this game is: its share of the list, which the browser keeps in memory. */
@@ -76,6 +77,8 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
   const later = code.laters[pathOf(meta.id, 'later.ts')] && (() => loadLater(meta.id));
   void later?.();
   const selection = module.selection && { ...module.selection, ready: await selectionReady(loadWithWords(code, meta.id, 'selection.ts', code.selections)) };
+  const canStart = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' && purchaseEnabled && meta.id === 'flipper'
+    ? canPlayFlipperRound : module.canStart;
   // The catalogue is built without a browser. Local review choices exist only in the running game.
   const details = { ...module.meta, ...meta };
   if (__KART_REVIEW__) details.parts = module.meta.parts;
@@ -83,5 +86,5 @@ export async function loadGame({ meta }: GameCard): Promise<GameModule> {
     const { panelOnly } = selection;
     details.options = details.options?.filter(option => !panelOnly.includes(option.id));
   }
-  return withParts({ ...module, later, selection, meta: details }, (value) => parts.get(`${meta.id}/${value}`));
+  return withParts({ ...module, later, selection, canStart, meta: details }, (value) => parts.get(`${meta.id}/${value}`));
 }

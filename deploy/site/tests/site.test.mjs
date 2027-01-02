@@ -108,6 +108,8 @@ for (const [overlay, namespace, app, tls] of [
     assert.equal(CONTENT_TYPES['.md'], 'text/plain; charset=utf-8');
     assert.equal(CONTENT_TYPES['.car'], 'application/octet-stream');
     assert.match(config, /add_header Permissions-Policy "[^"]*magnetometer=\(\)[^"]*" always;/);
+    assert.match(config, /add_header Permissions-Policy "[^"]*\$spa_payment_policy[^"]*" always;/);
+    assert.match(maps, /map \$spa_upstream_path \$spa_payment_policy \{\s+\/index\.html "payment=\(self\)";\s+default "payment=\(\)";\s+\}/);
     assert.match(maps, /gzip_comp_level 6;/);
     assert.match(config, /add_header X-Robots-Tag \$spa_robots always;/);
     assert.match(maps, /games-preprod\.sent-tech\.ca "noindex, nofollow";/);

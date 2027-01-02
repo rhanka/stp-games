@@ -321,10 +321,12 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
   };
 
   const start = (chosen: Readonly<Record<string, string>>, prepared?: string) => {
+    const next = resolveOptions(module.meta, chosen);
+    if (module.canStart?.(next) === false) return;
     clear();
     closeRound(null);
     disposeGame();
-    options = resolveOptions(module.meta, chosen);
+    options = next;
     startedAt = now();
     const message = policy.refusal(module.meta.id, startedAt);
     if (message !== null) {
@@ -370,8 +372,10 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
     start,
     restart: () => start(options),
     change(changes, resume = false) {
+      const next = resolveOptions(module.meta, { ...options, ...changes });
+      if (module.canStart?.(next) === false) return options;
       clear();
-      options = resolveOptions(module.meta, { ...options, ...changes });
+      options = next;
       if (open) { // the release itself can end the round
         const paused = resume && state.peek().phase === 'paused';
         steps.reset();
@@ -383,7 +387,11 @@ export function createSession(module: GameModule, { policy = allowAll, now = Dat
       }
       return options;
     },
-    keep: (changes) => (options = resolveOptions(module.meta, { ...options, ...changes })),
+    keep(changes) {
+      const next = resolveOptions(module.meta, { ...options, ...changes });
+      if (module.canStart?.(next) !== false) options = next;
+      return options;
+    },
     pause,
     block(reason) {
       blocked.value = reason;

@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CarouselDots } from '../../carousel/Carousel';
 import { createCarousel, type CarouselController } from '../../carousel/core';
 import type { GameSelection } from '../../core/contract';
+import { language } from '../../core/i18n';
+import { canPlayTable, loadFlipperPurchase, mayOpenPurchase } from '../../shell/flipperPurchase';
 import { openedPart } from '../../shell/games';
 import { openings } from '../../shell/loading/opening';
 import { results } from '../../shell/results/store';
@@ -12,13 +14,14 @@ import { StarIcon } from '../../shell/theme/Icon';
 import { painted, useCutPicture } from '../../shell/theme/painted';
 import type { TablePart } from './part';
 import { SelectionStage } from './SelectionStage';
-import { chooser as words } from './selection/texts';
+import { chooser as words, playLock } from './selection/texts';
 import { tableIndex, tableSlots } from './selectionWindow';
 import { READY } from './tables/ready';
 import { texts } from './texts';
 import './selection.css';
 
 const game = 'flipper';
+const purchaseWords = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' ? playLock[language] : undefined;
 const tableIds = READY.map(({ value }) => value);
 const read = (index: number) => openedPart(game, READY[index].value) as TablePart | undefined;
 const load = async (index: number) => {
@@ -52,13 +55,18 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
   const [flat, setFlat] = useState(options.vue === '2d');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [ParentPurchase, showParent] = useState<Awaited<ReturnType<NonNullable<typeof loadFlipperPurchase>>>>();
+  const [parentError, setParentError] = useState(false);
   const selected = READY[index];
+  const locked = purchaseWords !== undefined && !canPlayTable(selected.value);
+  const canOpenParent = locked && mayOpenPurchase.value;
   const result = results.of(game, selected.value, '');
 
   function cancel() {
     pending.current = undefined;
     setBusy(false);
     setError(false);
+    setParentError(false);
   }
 
   useLayoutEffect(() => {
@@ -99,7 +107,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
 
   async function confirm() {
     const carousel = control.current;
-    if (pending.current || !carousel || carousel.index !== index) return;
+    if ((purchaseWords && !canPlayTable(selected.value)) || pending.current || !carousel || carousel.index !== index) return;
     // Confirm the title the player sees, stopping any scroll that would replace it.
     carousel.go(index, 'instant');
     const at = carousel.position;
@@ -110,6 +118,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     const part = read(index) ?? await load(index).catch(() => undefined);
     if (!alive.current || pending.current !== attempt) return;
     if (carousel !== control.current || carousel.position !== at) return cancel();
+    if (purchaseWords && !canPlayTable(selected.value)) return cancel();
     if (part) {
       if (onStart({ ...options, table: selected.value })) return;
       wake.current();
@@ -117,6 +126,15 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     setError(true);
     setBusy(false);
     pending.current = undefined;
+  }
+
+  async function askParent() {
+    if (!loadFlipperPurchase || !mayOpenPurchase.peek()) return;
+    const panel = await loadFlipperPurchase().catch(() => undefined);
+    if (!alive.current || control.current?.index !== index || canPlayTable(selected.value) ||
+        !mayOpenPurchase.peek()) return;
+    if (panel) showParent(() => panel);
+    else setParentError(true);
   }
 
   const flatSlots = flat ? tableSlots(flatCentre) : [];
@@ -154,7 +172,7 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
             if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) cancel();
           }}
           onPointerDown={cancel} onWheel={cancel}>
-          {READY.map(({ value }, i) => <div key={value} class="carousel__item" role="group" aria-label={label(i)} inert={index !== i}>
+          {READY.map(({ value }, i) => <div key={value} class="carousel__item" data-table-choice={value} role="group" aria-label={label(i)} inert={index !== i}>
             {flatSlots.includes(i) && <FlatPicture id={value} />}
           </div>)}
         </div>
@@ -171,15 +189,23 @@ export function Selection({ options, onClose, onStart }: ComponentProps<GameSele
     </div>
     <footer class="flipper-selection-foot">
       <h2>{selected.label}</h2>
-      <p>{words.descriptions[selected.value]}</p>
-      {result && <p class="flipper-result">
+      <p>{purchaseWords && locked ? <><span aria-hidden="true">🔒</span> {purchaseWords.locked}</> : words.descriptions[selected.value]}</p>
+      {!locked && result && <p class="flipper-result">
         <span>{startWords.best(result.best)}</span>
         {!!result.stars && <span class="g-rank" role="img" aria-label={roundWords.stars(result.stars)}>
           {Array.from({ length: result.stars }, (_, i) => <StarIcon key={i} />)}
         </span>}
       </p>}
-      {error && openings.part(game, selected.value).value !== 'open' && <p role="alert">{words.unavailable}</p>}
-      <button class="g-play" type="button" data-round-confirm="table" aria-disabled={busy} onClick={confirm}>{busy ? words.loading : words.play}</button>
+      {purchaseWords && locked
+        ? canOpenParent && <>
+          <button class="g-chip" type="button" onClick={askParent}>{purchaseWords.parent}</button>
+          {parentError && <p role="status">{purchaseWords.unavailable}</p>}
+        </>
+        : <>
+          {error && openings.part(game, selected.value).value !== 'open' && <p role="alert">{words.unavailable}</p>}
+          <button class="g-play" type="button" data-round-confirm="table" aria-disabled={busy} onClick={confirm}>{busy ? words.loading : words.play}</button>
+        </>}
     </footer>
+    {canOpenParent && ParentPurchase && <ParentPurchase table={selected.value} onClose={() => showParent(undefined)} />}
   </main>;
 }

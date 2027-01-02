@@ -3,9 +3,9 @@
 Texte pour le champ « Règles de confidentialité » de la Play Console pour
 `ca.senttech.games.flipper`, `ca.senttech.games.gommebrulee` et
 `ca.senttech.games.barque`. La même politique est publiée sur le site dans
-`confidentialite.html` (anglais : `privacy.html`) ; donnez cette URL à la Console une fois le build
-web déployé (version 0.2.197). Faits du code seulement ;
-le responsable reste à confirmer par le propriétaire.
+`confidentialite.html` (anglais : `privacy.html`). Vérifiez que le texte publié correspond à
+la version soumise avant de donner son URL à la Play Console. Publiez le paragraphe sur l’achat
+avant d’activer les achats. Le propriétaire confirme le responsable.
 
 ---
 
@@ -18,8 +18,8 @@ La présente politique couvre le site games.sent-tech.ca et ses trois applicatio
 une fenêtre sur un jeu : `ca.senttech.games.flipper` (Flipper des histoires),
 `ca.senttech.games.gommebrulee` (Gomme brûlée) et `ca.senttech.games.barque`
 (La barque coincée). Une application ouvre le site par le navigateur de l'appareil (Trusted Web
-Activity, ou Custom Tab si aucun navigateur ne fait confiance à l'origine) ; elle ne collecte rien
-par elle-même, retire la permission d'identifiant publicitaire et désactive la sauvegarde Android.
+Activity, ou Custom Tab si aucun navigateur ne fait confiance à l’origine). Elle retire la
+permission d’identifiant publicitaire et désactive la sauvegarde Android.
 
 ## Ce qui reste sur cet appareil
 
@@ -46,6 +46,8 @@ les fichiers du site et les jeux téléchargés afin de jouer hors ligne.
 
 Toute personne ayant accès à l'appareil peut lire, modifier ou supprimer ces données dans le
 navigateur.
+
+Lorsque les achats sont activés dans Flipper des histoires sur Google Play, Google Play traite l’achat unique. L’application vérifie auprès de Google Play si les tables sont débloquées et garde la réponse sur l’appareil pour le jeu hors ligne. Le site de l’éditeur ne reçoit ni jeton d’achat ni renseignements de paiement. Effacer les données du site supprime la copie sur l’appareil. Vous pouvez restaurer l’achat en ligne avec le compte Google Play utilisé pour l’achat.
 
 ## Ce qui passe par le réseau
 

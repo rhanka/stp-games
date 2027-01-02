@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Action, GameModule, InputEvent, LateView, Outcome } from './contract';
 import { allowAll, combinePolicies, createSession, type RoundEvent, type SessionPolicy, type Stop } from './session';
 
-function setup({ refuse = null as string | null, fail = false } = {}) {
+function setup({ refuse = null as string | null, fail = false, canStart }: {
+  refuse?: string | null; fail?: boolean; canStart?: GameModule['canStart'];
+} = {}) {
   const log = { updates: 0, disposed: 0, options: {} as Readonly<Record<string, string>>, firstRandom: [] as number[] };
   const module: GameModule = {
+    canStart,
     meta: {
       id: 'demo', title: 'Démo', summary: '', learning: '', rules: [], players: 1, view: { width: 10, height: 10 },
       options: [{ id: 'level', label: 'Niveau', choices: [{ value: 'easy', label: 'Facile' }], default: 'easy' }],
@@ -32,6 +35,22 @@ function setup({ refuse = null as string | null, fail = false } = {}) {
 }
 
 const press = { type: 'action', action: 'primary', phase: 'down' } as const;
+
+it('checks availability before creating or replacing a round', () => {
+  let available = false;
+  const { session, log } = setup({ canStart: ({ level }) => available && level === 'easy' });
+  session.start({}, 'previous-round');
+  expect(session.round()).toBe(0);
+  expect(log.firstRandom).toHaveLength(0);
+  available = true;
+  session.start({});
+  available = false;
+  session.change({});
+  session.restart();
+  expect(session.round()).toBe(1);
+  expect(log.firstRandom).toHaveLength(1);
+  expect(log.disposed).toBe(0);
+});
 
 it('reports the start and the end of a round with the active time only', () => {
   const { session, events, setTime, log } = setup();
