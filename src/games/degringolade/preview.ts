@@ -1,6 +1,7 @@
 import { localReview } from './review/local';
 import { texts } from './texts';
 
+// Also read by standalone survey tools, outside the shell's virtual modules.
 declare const __KART_REVIEW__: boolean;
 export const review = typeof __KART_REVIEW__ !== 'undefined' && __KART_REVIEW__ ? localReview() : undefined;
 export const preview = review?.choice;

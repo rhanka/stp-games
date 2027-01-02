@@ -10,7 +10,7 @@ import { assemble, type Sections, unpack } from './parts/streets/layout';
 import { streets, type Sites } from './parts/streets/part';
 import { reviewSites } from './preview';
 import { localReview } from './review/local';
-import { section } from './testStreets';
+import { createStreetRace, section } from './testStreets';
 import { buildTrack } from './track';
 
 const view = { width: 412, height: 915 };
@@ -24,7 +24,7 @@ for (const id of ['etoile', 'opera'] as const) {
   const track = buildTrack(part.circuit);
 
   it(id + ' only loads the requested local study and retains both control views', async () => {
-    const local = (query: string) => localReview(new URLSearchParams(query)).sites(name, base);
+    const local = (query: string) => localReview(query).sites(name, base);
     expect(await local('')).toBe(base);
     expect(await local('paris=' + (id === 'etoile' ? 'opera' : 'etoile'))).toBe(base);
     for (const mode of ['A', 'B']) expect(await local('paris=' + id + '&facade=' + mode)).toBe(base);
@@ -99,7 +99,7 @@ for (const id of ['etoile', 'opera'] as const) {
     });
     it(id + ' completes a race with the full grid at ' + level, () => {
       const ctx = createTestContext({ seed: 2, meta: game.meta });
-      const race = game.create({ ...ctx, options: { ...ctx.options, circuit: name, tours: '1' }, part });
+      const race = createStreetRace({ ...ctx, options: { ...ctx.options, circuit: name, tours: '1' }, part });
       const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
       let peak = 0, calls = 0;
       try {

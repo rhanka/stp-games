@@ -1,3 +1,6 @@
+import type { GameContext } from '../../core/contract';
+import game from './index';
+import { localReview } from './review/local';
 import type { Course } from './parts/streets/course';
 import star from './parts/paris-etoile';
 import palace from './review/paris-opera';
@@ -13,3 +16,17 @@ async function open(course: Course) {
   return part;
 }
 export const [etoile, opera, iles, montmartre, invalides] = await Promise.all([star, palace, islands, hill, dome].map(open));
+
+/** Install just the selected local inventory while the synchronous game factory checks the part. */
+export function createStreetRace(ctx: GameContext) {
+  const local = localReview(new URLSearchParams({ paris: ctx.options.circuit.slice('paris-'.length) }).toString());
+  if (!local.choice) return game.create(ctx);
+  const parts = game.meta.parts!;
+  const saved = parts.only;
+  try {
+    parts.only = [...saved!, ...local.parts];
+    return game.create(ctx);
+  } finally {
+    parts.only = saved;
+  }
+}

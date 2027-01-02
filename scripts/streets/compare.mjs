@@ -14,6 +14,7 @@ mkdirSync(out,{recursive:true});
 const modulePath=p=>'/'+root+'/'+p;
 const detail=root+'/detail/', file=detail+'data/'+id+'.json';
 const result=await build({configFile:false,cacheDir:'.h2a/vite',logLevel:'error',publicDir:false,
+  define:{__KART_REVIEW__:'true'},
   plugins:[{name:'private-data',enforce:'pre',resolveId(name){
     if(name==='review-data')return '\0'+name;
   },load(name){
@@ -31,6 +32,9 @@ const save=(name,url)=>writeFileSync(join(out,name),Buffer.from(url.split(',')[1
 try {
   const page=await browser.newPage({viewport:{width:480,height:640},deviceScaleFactor:1});
   await page.route(/^https?:/,r=>r.abort());
+  // Give the game its normal local inventory without opening a network connection.
+  await page.route('https://study.invalid/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));
+  await page.goto('https://study.invalid/?paris='+id+(base?'&facade=B':''));
   page.on('pageerror',e=>console.error(e));
   await page.addScriptTag({content:code});
   await page.evaluate(()=>Study.ready);

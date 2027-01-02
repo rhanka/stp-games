@@ -3,7 +3,8 @@ import { EVENING, type Mood } from '../../../gl3d/moods';
 import type { Sites } from '../parts/streets/part';
 
 /** Local driving and capture controls. Only the review server calls this. */
-export function localReview(params = new URLSearchParams(globalThis.location?.search)) {
+export function localReview(search = globalThis.location?.search) {
+  const params = new URLSearchParams(search);
   const key = params.get('paris') ?? '';
   const facade = params.get('facade');
   const french = language === 'fr';

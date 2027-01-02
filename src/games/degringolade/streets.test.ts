@@ -15,7 +15,7 @@ import * as memory from './memory';
 import { courses as facadeCourses } from './parts/streets/building';
 import { course } from './parts/streets/course';
 import type { Site } from '../../cities/street';
-import { etoile as part, opera, iles, montmartre, invalides, section } from './testStreets';
+import { createStreetRace, etoile as part, opera, iles, montmartre, invalides, section } from './testStreets';
 import { createRace, isOver, step } from './rules';
 import { buildTrack, sideAt } from './track';
 
@@ -66,20 +66,15 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
 });
 
 it('matches each local review to its own playable sections', () => {
-  try {
-    for (const { circuit: { id } } of courses.slice(1)) {
-      const url = new URL('http://localhost/');
-      url.searchParams.set('paris', id.slice('paris-'.length));
-      url.searchParams.set('facade', 'B');
-      vi.stubGlobal('location', url);
-      const local = localReview();
-      expect(local.choice?.value).toBe(id);
-      expect(local.typical).toBe(true);
-      expect(local.parts).toEqual([id, id + '-0', id + '-1', ...(id === 'paris-montmartre' ? [id + '-2'] : []), id + '-sites']);
-      expect(local.parts.some(name => game.meta.parts!.only!.includes(name))).toBe(false);
-    }
-  } finally {
-    vi.unstubAllGlobals();
+  for (const part of courses.slice(1)) {
+    const id = part.circuit.id;
+    const local = localReview(new URLSearchParams({ paris: id.slice('paris-'.length), facade: 'B' }).toString());
+    expect(local.choice?.value).toBe(id);
+    expect(local.typical).toBe(true);
+    expect(local.parts).toEqual([id, id + '-0', id + '-1', ...(id === 'paris-montmartre' ? [id + '-2'] : []), id + '-sites']);
+    expect(local.parts.some(name => game.meta.parts!.only!.includes(name))).toBe(false);
+    const ctx = createTestContext({ meta: game.meta });
+    expect(() => game.create({ ...ctx, part, options: { ...ctx.options, circuit: id } })).toThrow('Invalid kart setup');
   }
 });
 
@@ -287,7 +282,7 @@ for (const part of courses) for (const vitesse of ['nuit', 'normal', 'fou']) for
   const { circuit } = part;
   it(circuit.id + ' reaches the finish with the player controls on ' + vitesse + ', aide ' + aide, () => {
     const ctx = createTestContext({ seed: 9, meta: game.meta });
-    const race = game.create({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '3', vitesse, aide }, part });
+    const race = createStreetRace({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '3', vitesse, aide }, part });
     try {
       advance(race, 360);
       expect(race.outcome.value?.result).toBe('finished');
@@ -318,7 +313,7 @@ for (const part of courses) for (const level of ['high', 'medium', 'low', 'plain
   });
   it(circuit.id + ' plays the review through the actual race with the grid on ' + level, () => {
     const ctx = createTestContext({ seed: 2, meta: game.meta });
-    const race = game.create({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '1' }, part });
+    const race = createStreetRace({ ...ctx, options: { ...ctx.options, circuit: circuit.id, tours: '1' }, part });
     const scene = new Scene({ view, theme: testTheme, level, reducedMotion: false });
     let peak = 0, calls = 0;
     for (let i = 0; i < 180 && !race.outcome.value; i++) {
