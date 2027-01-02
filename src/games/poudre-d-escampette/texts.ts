@@ -17,7 +17,8 @@ export const fr = {
     ] as Words[],
   },
   title: 'Poudre d’escampette',
-  summary: 'Dévale la montagne à skis, saute, tourne, et sème la boule de neige qui te suit.',
+  boxLabel: 'Ski et boule de neige',
+  summary: 'Skie tout seul, saute et sème la grosse boule de neige qui te suit.',
   learning: 'Anticiper une trajectoire, doser son élan et garder son sang-froid quand tout va vite.',
   rules: [
     ['Pose le pouce où tu veux et glisse-le de côté : plus il va loin, plus tu tournes.', 'Flèches gauche et droite : tu tournes.'],
@@ -66,7 +67,8 @@ export const en: Texts = {
     ],
   },
   title: 'Snow and Away',
-  summary: 'Race down the mountain on skis, jump, spin, and outrun the snowball behind you.',
+  boxLabel: 'Skis and a snowball',
+  summary: 'Ski on your own, jump, and get away from the big snowball behind you.',
   learning: 'Read the way ahead, manage your speed and stay cool when all goes fast.',
   rules: [
     ['Put your thumb anywhere and slide it sideways: the further it goes, the more you turn.', 'Left and right arrows: you turn.'],

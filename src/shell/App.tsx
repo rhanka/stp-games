@@ -127,7 +127,7 @@ function showEducational() {
   educationalOnly.value = true;
 }
 
-function Catalogue({ games, outline, version }: AppProps) {
+function Catalogue({ games, keptGames, outline, version }: AppProps & { keptGames: AppProps['games'] }) {
   const here = offered(games, preferences.state.value, chosenAge.value);
   const licences = licencePages[language];
   return (
@@ -137,7 +137,8 @@ function Catalogue({ games, outline, version }: AppProps) {
       <Notes games={games} outline={outline} />
       {games.length > 0 && <Shelf games={here} outline={outline} />}
       <div class="g-panel g-end">
-        {games.length === 0 ? <p>{texts.none}</p> : <KeptGames games={games} />}
+        {games.length === 0 && <p>{texts.none}</p>}
+        <KeptGames games={keptGames} />
         <p class="parents-link"><a href={parentsHref}>{t().parents}</a></p>
         <p class="parents-link">
           <a href={`./${licences.file}#${licences.gamesAnchor}`}>{licences.gamesLabel}</a>
@@ -166,7 +167,7 @@ export function App({ games, outline = null, version }: AppProps) {
   const current = route.value;
   /** A draft opens by its address only. */
   const listed = games.filter(({ meta }) => !meta.draft);
-  if (current.page === 'catalogue') return <Catalogue games={listed} outline={outline} version={version} />;
+  if (current.page === 'catalogue') return <Catalogue games={listed} keptGames={games} outline={outline} version={version} />;
   const card = current.page === 'game' ? games.find((game) => game.meta.id === current.id) : undefined;
   // Every other page needs all the cards, except that of a game whose card is here.
   if (outline && !card) return <Awaited load={loadCards}><Back /></Awaited>;

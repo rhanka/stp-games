@@ -45,7 +45,7 @@ const meta: GameMeta = {
   players: 1,
   view: VIEW,
   wide: { height: VIEW.height },
-  categories: ['adresse'],
+  categories: ['sport', 'adresse'],
   fingers: 2,
   energy: 'lively',
   parts: { option: 'circuit', first: 'paris', variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] } },

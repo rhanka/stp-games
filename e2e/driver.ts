@@ -156,6 +156,14 @@ export async function frameReport(page: Page): Promise<FrameReport> {
   return report;
 }
 
+/** Large games ask before downloading. The checks then use the same play button as for small games. */
+export async function downloadGame(page: Page, ready: Locator) {
+  const download = page.getByRole('button', { name: /^(Télécharger|Reprendre|Download|Resume) \(/ });
+  await expect(ready.or(download).first()).toBeVisible();
+  if (await download.isVisible()) await download.press('Enter');
+  await expect(ready).toBeVisible();
+}
+
 export class Driver {
   /** The longest time that expectInputHasEffect can take, in milliseconds. */
   readonly effectLimit: number;
@@ -266,7 +274,7 @@ export class Driver {
   private async expectPage() {
     const play = this.page.locator('form button[type=submit]').filter({ hasText: /Jouer|Reprendre|Recommencer au début/ });
     const confirm = this.page.locator('[data-round-confirm]');
-    await expect(play.or(confirm).first()).toBeVisible();
+    await downloadGame(this.page, play.or(confirm).first());
     const choosing = await confirm.isVisible();
     // The view setting lives on the game page, even when the chooser opens directly.
     if (choosing && this.view) {
