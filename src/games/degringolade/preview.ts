@@ -31,8 +31,8 @@ export async function reviewSites(id: string, base: import('./parts/streets/part
 }
 
 export async function openReview(id: string, part: string,
-  openings: Pick<typeof import('../../shell/loading/opening').openings, 'askPart'>,
-  openedPart: typeof import('../../shell/games').openedPart) {
+  openings: { askPart(id: string, name: string): Promise<unknown> },
+  openedPart: (id: string, name: string) => unknown) {
   if (part !== ETOILE && part !== preview?.value) return true;
   const course = openedPart(id, part) as import('./parts/streets/course').Course;
   return !!await course.prepare(async name => {

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { Sites } from '../parts/streets/part';
 import { decorate, type Elevations } from './stone';
 
