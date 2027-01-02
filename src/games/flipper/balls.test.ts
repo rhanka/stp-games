@@ -1,15 +1,12 @@
 import { expect, it } from 'vitest';
 import { createRecordingRenderer } from '../../core/testing';
-import { waits } from './hands';
 import { type Ball, compile, createSim, type SimEventType } from './physics';
 import { createRound, FILM, MULTIBALL_UPDATES, POINTS, type Round, type RoundEvent } from './rules';
 import { createShow } from './show';
 import { TABLES } from './tables';
 import type { PartDef, Table } from './tables/types';
 import { playTime } from './testing/playTime';
-import { createRobot, PLAYERS, type Player } from './testing/robot';
 
-const ONLINE = ['treasure-island', 'twenty-thousand-leagues', 'eighty-days', 'odyssey', 'norse-myths', 'arabian-nights', 'jungle-book', 'hansel-and-gretel', 'sleeping-beauty', 'theseus', 'momotaro', 'jack-et-le-haricot'] as const;
 const LEVELS = [['calm', 'child', 1, 2, 16], ['classic', 'adult', 2, 2, 12], ['quick', 'fan', 3, 3, 10]] as const;
 const FINAL_LEVELS = [['calm', 1, 2, 30, 3], ['classic', 2, 3, 12, 0], ['quick', 3, 3, 10, 0]] as const;
 const referenceFiles = import.meta.glob('../../../docs/design/pinball/{physics,rules}.mjs', { eager: true });
@@ -175,65 +172,6 @@ function knock(round: Round, id = round.ramp!, speed = 12): RoundEvent[] {
   const { rail, top, i } = waitSpot(round, id);
   round.sim.add({ rail, s: top - 0.7, i, v: speed });
   return run(round, 10, true);
-}
-
-/** Checks whether any two balls share a hole or a carrier rail. */
-function sharesPlace(balls: readonly Ball[]): boolean {
-  for (let i = 0; i < balls.length; i++) {
-    const a = balls[i];
-    for (let j = i + 1; j < balls.length; j++) {
-      const b = balls[j];
-      if ((a.hole && a.hole === b.hole) || (a.rail?.ride && a.rail === b.rail)) return true;
-    }
-  }
-  return false;
-}
-
-function playSeries(name: (typeof ONLINE)[number], who: Player, rounds: number, level: (typeof LEVELS)[number][0] = 'classic', aimForRamp = false) {
-  const world = compile(TABLES[name], level);
-  const inputTicks = 60 * 180;
-  let ended = 0;
-  let multiball = 0;
-  let reachedGate = 0;
-  let drainedBeforeGate = 0;
-  let toldBeforeGate = 0;
-  let early = 0;
-  let shared = 0;
-  for (let seed = 1; seed <= rounds; seed++) {
-    const round = createRound(world, seed);
-    const { sim } = round;
-    const act = createRobot(sim, PLAYERS[who], seed + 1000, (id) => {
-      if (aimForRamp && round.aboard) return id === round.ramp;
-      return round.wants(id) || round.pays(id) || (round.aboard && id === round.ramp);
-    });
-    let firstMultiball: number | undefined;
-    let active = 0;
-    let toldEarly = false;
-    for (let tick = 1; tick <= 60 * 600 && !round.over; tick++) {
-      // After three minutes of active input, serve any reserves and let physics drain them.
-      if (tick <= inputTicks) act();
-      else {
-        sim.hold(0, false);
-        if (waits(sim)) sim.launch(0.8);
-      }
-      if (!waits(sim) && sim.balls.some(({ live }) => live)) {
-        active++;
-        if (active === MULTIBALL_UPDATES && tick <= inputTicks) reachedGate++;
-      }
-      round.update();
-      if (round.loose && firstMultiball === undefined) {
-        firstMultiball = tick;
-        if (active < MULTIBALL_UPDATES) early++;
-      }
-      if (round.told && active < MULTIBALL_UPDATES) toldEarly = true;
-      if (sharesPlace(sim.balls)) shared++;
-    }
-    if (round.over) ended++;
-    if (firstMultiball !== undefined && firstMultiball <= inputTicks) multiball++;
-    else if (active < MULTIBALL_UPDATES) drainedBeforeGate++;
-    else if (toldEarly) toldBeforeGate++;
-  }
-  return { ended, multiball, early, shared, reachedGate, drainedBeforeGate, toldBeforeGate };
 }
 
 it('keeps no ball waiting in plain mode and on a table without a ramp', () => {
@@ -525,15 +463,6 @@ it('ignores time waiting at the launcher, and allows an early story bonus withou
   expect(round.over).toBe(false);
 });
 
-it.each(ONLINE)('lights the ramp after 90 seconds of play on %s', (name) => {
-  const round = createRound(compile(TABLES[name]));
-  expect(round.ramp).toBeDefined();
-  playTime(round, MULTIBALL_UPDATES - 1);
-  expect(round.aboard).toBe(false);
-  playTime(round, 1);
-  expect(round.aboard).toBe(true);
-});
-
 it.each(FINAL_LEVELS)('starts the final on told with balls, spare payout, return window and double points at %s', (level, mult, maxBalls, save, sparePaid) => {
   const round = createRound(compile(finalTable(), level), 1);
   playTime(round);
@@ -768,36 +697,6 @@ it('moves the treasure immediately when a step change or mouth swap closes its w
   expect(round.treasure).toBe('east');
   expect(round.sim.goals).toContainEqual({ x: 0, z: 9 });
 });
-
-// In these seeds, four rounds drain before unlocking or reaching multiball. Two are on Eighty Days.
-it.each([
-  ['treasure-island', 20], ['twenty-thousand-leagues', 19], ['eighty-days', 18], ['odyssey', 19], ['norse-myths', 20], ['arabian-nights', 18], ['jungle-book', 18], ['sleeping-beauty', 18], ['theseus', 18],
-] as const)('reaches late multiball and drains naturally on %s without sharing a carrier or hole', (name, minimum) => {
-  const rounds = 20;
-  const seen = playSeries(name, 'adult', rounds);
-  expect(seen.multiball).toBeGreaterThanOrEqual(minimum);
-  expect(seen.ended).toBe(rounds);
-  expect(seen.shared).toBe(0);
-  expect(seen.early).toBe(0);
-}, 40_000);
-
-it.each(['hansel-and-gretel', 'momotaro'] as const)('reaches late multiball in at least five of six %s rounds', (name) => {
-  const seen = playSeries(name, 'adult', 96);
-  // A short story often starts its 30-second final before the active-play gate opens.
-  // The robot then needs another ramp shot or story after the final, within its three minutes of input.
-  expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
-  expect(seen).toMatchObject({ ended: 96, shared: 0, early: 0 });
-}, 60_000);
-
-it.each(LEVELS)('reaches late multiball on Jack at %s', (level, who) => {
-  const rounds = 96;
-  // Play the story until the ramp is ready, then aim for the waiting ball.
-  const seen = playSeries('jack-et-le-haricot', who, rounds, level, true);
-  // A round lost before the gate never had a shot at multiball. Guard both rates.
-  expect(seen.reachedGate, JSON.stringify(seen)).toBeGreaterThanOrEqual(80);
-  expect(seen.multiball, JSON.stringify(seen)).toBeGreaterThanOrEqual(Math.ceil(seen.reachedGate * 5 / 6));
-  expect(seen).toMatchObject({ ended: rounds, shared: 0, early: 0 });
-}, 60_000);
 
 it('caps final replacements on a same-tick drain, drops expired chain label, and doubles the drain end bonus', () => {
   // B1: finish the story on calm on the same tick another ball drains.

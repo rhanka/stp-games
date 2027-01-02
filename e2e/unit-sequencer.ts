@@ -2,7 +2,7 @@ import { relative } from 'node:path';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
 
 /** Longest file times of at least 15 s in sampled jobs from CI runs 52126590411 and 52099016710
- * and Release runs 52134834211 and 52125463668, rounded up. */
+ * and Release runs 52134834211 and 52125463668, rounded up. Estimates for split files appear below. */
 export const UNIT_TIMINGS: Readonly<Record<string, number>> = {
   'e2e/graph.unit.ts': 33,
   // Split the 466 s slow run by the measured share of each part, with 3 s per file for imports.
@@ -18,12 +18,24 @@ export const UNIT_TIMINGS: Readonly<Record<string, number>> = {
   'src/games/dix-par-boite/index.test.ts': 17,
   'src/games/echecs/ladder.test.ts': 20,
   'src/games/ecris-et-hop/index.test.ts': 49,
-  'src/games/flipper/balls.test.ts': 21,
   'src/games/flipper/fluid.test.ts': 19,
   'src/games/flipper/room.test.ts': 21,
   'src/games/flipper/scenes/eighty-days.test.ts': 27,
   'src/games/flipper/scenes/odyssey.test.ts': 16,
   'src/games/flipper/scenes/treasure-island.test.ts': 18,
+  // Split the 240 s run in PR 345 by locally measured robot time, with 3 s per file for imports.
+  'src/games/flipper/testing/balls/arabian-nights.test.ts': 10,
+  'src/games/flipper/testing/balls/eighty-days.test.ts': 9,
+  'src/games/flipper/testing/balls/hansel-and-gretel.test.ts': 34,
+  'src/games/flipper/testing/balls/jack-et-le-haricot.test.ts': 120,
+  'src/games/flipper/testing/balls/jungle-book.test.ts': 10,
+  'src/games/flipper/testing/balls/momotaro.test.ts': 38,
+  'src/games/flipper/testing/balls/norse-myths.test.ts': 11,
+  'src/games/flipper/testing/balls/odyssey.test.ts': 10,
+  'src/games/flipper/testing/balls/sleeping-beauty.test.ts': 11,
+  'src/games/flipper/testing/balls/theseus.test.ts': 11,
+  'src/games/flipper/testing/balls/treasure-island.test.ts': 9,
+  'src/games/flipper/testing/balls/twenty-thousand-leagues.test.ts': 11,
   'src/games/flipper/testing/evening.test.ts': 20,
   'src/games/flipper/testing/order.test.ts': 37,
   'src/games/flipper/testing/over.test.ts': 26,

@@ -36,6 +36,7 @@ changing a number.
 | `physics.ts`, `rules.ts` | A | ports of the reference |
 | `tables/types.ts`, `tables/<table>.ts`, `tables/index.ts` | A | the format and the ten tables |
 | `tables/ready.ts` | E to J | the tables that players can choose: their values and titles are `tables` in `texts.ts` |
+| `balls.test.ts`, `testing/balls/<table>.test.ts` | A, each new table | shared ball rules, then one file per playable table for ramp timing and seeded robot rounds |
 | `texts.ts`, `stories/<table>.ts` | A | both languages: what all the stories share, then one file for each story. The build puts each language in a file of its own, for the game and for each part (`src/shell/build/languages.ts`) |
 | `testing/robot.ts`, `testing/check.ts`, `testing/trace.json` | A | for tests only, never imported by the game |
 | `hands.ts` | B | fingers and keys to flippers, pull and push |
