@@ -129,12 +129,12 @@ function vendome(site: Site, y: number) {
           box(limestone, s + .04, (h + levels[1]) / 2, .42, .46, h - levels[1], .53, 'lrf');
           for (const v of [levels[1] + .35, h - .58]) box(trim, s + .04, v, .53, .74, .45, .76, 'lrfud');
           box(shade, u, h - .22, .48, w, .2, .34, 'fd');
-          if (w > 2.5) curve(site, f, u, 3.22, .58, w * .39, 1.61, .22, .36, 7);
         }
         if (w > 2.12 && !(central && span > 9)) {
           const round = dormers[i] === 'o' || i % 2 === 1, r = round ? .52 : .69;
           const height = round ? 1.38 : 2.22;
           box(warm, u, h + height / 2, .36, 1.81, height, .79, 'lrfu');
+          box(shade, u, h + .12, .52, 2.03, .22, .87, 'lrfu');
           if (round && close) {
             const p = (j: number) => at(u + Math.cos(j * Math.PI / 5) * r, h + 1.19 + Math.sin(j * Math.PI / 5) * r, .79);
             for (let j = 0; j < 10; j++) m.face(glass, out, p(j), p(j + 1), at(u, h + 1.19, .78));
@@ -187,6 +187,26 @@ function marsan(site: Site, y: number) {
       for (const v of [8.24, 15.28]) m.turn(warm, at(k * 5.76, v, .51),
         [[.85, 0], [.73, .52], [.41, 1.09], [.5, 5.6], [.97, 6.09], [.97, 6.6]], 7);
     }
+  }
+  // Return facing the garden. Follow the two steps in the wall mapped at
+  // the north-west corner. The high roof continues around this side.
+  const west = frame(site, 10.55, y, 282.95, 115.85);
+  for (const h of [1.25, 8.13, 15.15, 23.3, 27.96]) {
+    west.box(shade, 0, h - .27, .28, 27.31, .38, .74, 'fud');
+    west.box(trim, 0, h, .49, 27.34, .34, 1.22);
+  }
+  west.peak(warm, 0, 28.1, .31, 5.56, 3.71);
+  curve(site, west, 0, 28.14, .6, 5.23, 2.65, .48, .61, 13);
+  for (const u of [-10.21, -3.58, 0, 3.58, 10.21]) {
+    for (const v of [1.28, 9.24, 16.34, 24.12]) {
+      const h = v > 24 ? 2.82 : 5.62;
+      west.panel(v < 2 ? 0 : 1, u, v, .38, 2.98, h, warm);
+      if (close) for (const k of sides) west.box(limestone, u + k * 1.44, v + h / 2, .36, .33, h + .41, .6, 'lrf');
+    }
+  }
+  for (const k of sides) {
+    west.box(warm, k * 6.71, 15.54, .36, 1.86, 14.84, .89);
+    west.box(limestone, k * 6.71, 23.03, .59, 2.32, .54, 1.13);
   }
   // Long frontage on Rivoli. Keep the Louvre's high first storey and
   // regularly recessed window axes when its district changes level.
@@ -243,6 +263,18 @@ function equestrian(site: Site, y: number) {
 
 export default (base: Sites): Sites => ({
   ...base,
+  furniture(site, kind, [x, z], y) {
+    if (kind !== 1 || site.detail < 2 || Math.hypot(x + 188, z + 163.8) > 123) return;
+    const f = frame(site, x, y, z, 33.4);
+    for (const k of sides) {
+      f.bar(iron, 0, 4.29, 0, k * .68, 4.77, 0, .12);
+      f.bar(iron, k * .68, 4.77, 0, k * .87, 5.3, 0, .095);
+      const p = f.at(k * .87, 5.28);
+      site.m.turn(warm, p, [[.16, 0], [.27, .51]], 5);
+      site.m.turn(iron, p, [[.33, .51], [.32, .61], [.05, .77], [0, .91]], 5);
+      for (const s of sides) f.bar(iron, k * .87 + .16 * s, 5.28, 0, k * .87 + .27 * s, 5.8, 0, .045);
+    }
+  },
   sites: [
     ...base.sites.map((mark, i): Sites['sites'][number] => ({ ...mark, detailedTo: [183, 91, 108][i],
       draw(site, y, parts, rings, fronts) {
