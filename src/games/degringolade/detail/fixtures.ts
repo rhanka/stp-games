@@ -285,13 +285,16 @@ export function fixtures(light?: (o: Parameters<Fit>[0][number]) => [kind: numbe
       const variation = Math.floor(Math.abs(2*x+z)) % 7;
       const kind = override?.[0] ?? (parked && variation<3 ? o.kind+5 : o.kind);
       const turn = override?.[1] ?? -o.angle*Math.PI/180;
-      return [{ x,y,z,kind,turn,dist:0 }];
+      return [{ x,y,z,kind,turn,dist:0, drawn:false }];
     });
     return batchesFor(objects,points);
   };
 }
 
-type Fixture = { x: number; y: number; z: number; kind: number; turn: number; dist: number };
+type Fixture = {
+  x: number; y: number; z: number; kind: number; turn: number;
+  dist: number; drawn: boolean; near?: boolean;
+};
 const reducible = new Set([19,24,25,26,30,31,34,35]);
 function batchesFor(objects: { kind: number }[], points: Fixture[]): ReturnType<NonNullable<Sites['fixtures']>> {
   // Take these out of the district builder. They live in the instanced
@@ -315,18 +318,25 @@ function batchesFor(objects: { kind: number }[], points: Fixture[]): ReturnType<
       const x=p.x-eye.x, z=p.z-eye.z;
       const reach = p.kind===15 ? max*1.45 : p.kind===17 ? max*.58 : max;
       const d=x*x+z*z;
-      if (d>reach*reach) continue;
       const front = x*sight.lookX+z*sight.lookZ;
-      if (front < -2 || Math.abs(x*sight.lookZ-z*sight.lookX) > front*sight.wide+5) continue;
-      p.dist=d;
+      if (d>reach*reach || front < -2 || Math.abs(x*sight.lookZ-z*sight.lookX) > front*sight.wide+5) {
+        p.drawn=false;
+        continue;
+      }
+      // Keep the present model over a four-metre band. A new object
+      // must beat the previous occupant of the last slot by 1.5 m.
+      const boundary = p.near === undefined ? 32 : p.near ? 34 : 30;
+      p.near=d<=boundary*boundary;
+      p.dist=Math.sqrt(d)-(p.drawn ? 1.5 : 0);
       visible.push(p);
     }
     visible.sort((a,b)=>a.dist-b.dist);
     let room = r.level==='high' ? 2300 : r.level==='medium' ? 1580 : 730;
     for (const p of visible) {
       const pair=batches.get(p.kind)!;
-      const b=p.dist>32*32 ? pair.far : pair.near;
-      if (b.cost>room) continue;
+      const b=p.near ? pair.near : pair.far;
+      p.drawn=b.cost<=room;
+      if (!p.drawn) continue;
       room-=b.cost;
       r.push();
       r.translate(p.x,p.y,p.z);
