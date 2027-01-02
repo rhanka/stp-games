@@ -7,7 +7,7 @@ import type { Sites } from '../parts/streets/part';
 import { texture } from '../parts/streets/surfaces';
 import { court } from './court';
 import { skyline } from './horizon';
-import { road } from './road';
+import { junctions, road } from './road';
 import { fixtures } from './fixtures';
 
 type Drawing = [...Front, flags: number, stacks: number];
@@ -17,6 +17,8 @@ export interface Elevations {
   rows: (Drawing[] | null)[];
   horizon?: number[][];
   objects?: number[][];
+  exits?: number[][];
+  bases?: Record<number,number[]>;
   colours?: number[][];
   lap?: number;
   sectors?: number;
@@ -113,7 +115,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     const next = !j && twoStoreys ? 2 : j + 1;
     const retail = j === 0 && shop.length > 0, bottom = levels[j], tall = levels[next] - bottom;
     const pieces = retail ? divide(span, shop) : axes;
-    const deep = detail >= 2 && (j < (close ? 4 : 1) || measured && (close || j < 2));
+    const deep = detail >= 2 && (j < (close ? 3 : 1) || measured && (close || j < 2));
     const darkShop = retail && !!(flags & 65536);
     const gallery = !j && deep && !!(flags & 1024) && !!(flags & 1);
     const face = gallery ? 1.24 : deep ? (finish && !j ? .31 : .235) : .063;
@@ -288,7 +290,7 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
   ledge(span / 2, span, h - .14, .49, .17);
   if (close) {
     ledge(span / 2, span, h - .42, .38, .07);
-    row(Math.floor(span / .51), span, u => box(light, span / 2 + u, h - .29, .34, .17, .21, .22, 'lrfd'));
+    if (measured) row(Math.floor(span / .51), span, u => box(light, span / 2 + u, h - .29, .34, .17, .21, .22, 'lrfd'));
   }
   if (detail > 1 && (flags & 512) && axes.length >= 3 && levels.length >= 5) {
     const foot = levels[2], top = levels[4] - .39;
@@ -307,13 +309,13 @@ export function facade(site: Site, b: Building, y: number, f: Drawing, finish?: 
     pane(rail, l, r, v + .94, v + 1.04, .78);
     if (detail < 2) continue;
     pane(iron, l, r, v + .22, v + .27, .78);
-    const n = Math.ceil(w / (close ? .21 : .52));
+    const n = Math.ceil(w / (close && j < 4 ? .21 : .54));
     row(n, w, p => {
       const x = u + p;
       const radius = flags & 16384 ? .076 : .027;
       pane(rail, x - radius, x + radius, v + .13, v + .96, .78);
     });
-    if (close) for (const x of [l, r]) {
+    if (close && j < 4) for (const x of [l, r]) {
       box(iron, x, v + .98, .5, .08, .07, .6);
       box(iron, x, v + .54, .76, .08, .9, .08);
     }
@@ -360,6 +362,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   return { ...sites, houses: data.rows.length,
     objects: [...sites.objects,...data.objects ?? []],
     fixtures: data.objects ? fixtures : sites.fixtures,
+    banks: data.exits ? junctions(data.exits) : sites.banks,
     surface: data.id === 'etoile' ? road : sites.surface,
     skyline: data.horizon ? skyline(data.horizon, data.lap, data.sectors) : sites.skyline,
     paving(station) {
@@ -401,6 +404,20 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       const entry = faces?.find(f => f[9] & 32768);
       const shell = entry ? court(site, b, y, entry[0], entry[1], entry[3]) : b;
       building(site, { ...shell, fronts: undefined }, y, tops, ground);
+      // A single change of material at the foot of a modern envelope.
+      // No openings, trim, store divisions or roof ornament.
+      const base = data.bases?.[index];
+      if (base) {
+        const [h,colour] = base, wall = b.rings[0];
+        site.m.use('matte');
+        wall.forEach(([x,z],i) => {
+          const [a,c] = wall[(i+1)%wall.length], w = Math.hypot(a-x,c-z);
+          if (!w) return;
+          const n: V = [(c-z)/w,0,(x-a)/w];
+          const point = (u: number,v: number,h: number): V => [u+n[0]*.046,y+h,v+n[2]*.046];
+          site.m.face(hex(colour),n,point(x,z,0),point(a,c,0),point(a,c,h),point(x,z,h));
+        });
+      }
       if (faces) for (const f of faces) if (f !== entry) facade(site, b, y, f, finish);
     },
   };

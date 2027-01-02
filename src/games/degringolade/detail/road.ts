@@ -6,6 +6,34 @@ const up: V = [0, 1, 0], iron = hex(0x292e30), seam = hex(0x636163);
 const asphalt = hex(0x58575a), granite = hex(0xaaa59b);
 const walk = hex(0x827e7b), pale = hex(0xebe6d7), stripe = dim(pale, .89);
 
+/** Continue the cross streets through the walk, below the playable
+ * surface. Widths are estimates. These do not extend the race route. */
+export function junctions(exits: number[][]): NonNullable<Sites['banks']> {
+  return add => {
+    for (const [x,z,a,b,width,length] of exits) {
+      const d = Math.hypot(a-x,b-z), dx = (a-x)/d, dz = (b-z)/d, w = width/2;
+      add([x,z], ({m,detail}) => {
+        const point = (s: number, t: number, y: number): V => [x+s*dx-t*dz,y,z+s*dz+t*dx];
+        const band = (p: Paint,l: number,r: number,s: number,t: number,h: number) =>
+          m.face(p,up,point(s,l,h),point(t,l,h),point(t,r,h),point(s,r,h));
+        m.use('felt');
+        m.base = [x,0,z];
+        band(asphalt,-w,w,0,length,-.006);
+        const start = width >= 12 ? 21 : 10;
+        for (const sign of [-1,1]) {
+          const i = sign*w;
+          band(seam,i-sign*.3,i,start,length,-.003);
+          band(walk,i,i+sign*3.8,start,length,-.016);
+          band(granite,i,i+sign*.4,start,length,.05);
+        }
+        if (!detail) return;
+        if (width >= 9) for (let i=start+10;i<length-3;i+=9) band(stripe,-.07,.07,i,i+2.6,.003);
+        for (let i=.55-w; i<w-.5; i++) band(stripe,i,i+.46,start+2,start+5,.005);
+      });
+    }
+  };
+}
+
 /** All offsets start outside the playable band. Segments and kerb cuts
  * come from the same survey as the collision boundary. */
 export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, station, _bridge, kerbs, paving) => {
@@ -56,13 +84,22 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     const edge = sign < 0 ? left : right, d = sign < 0 ? -b[4] : b[2] - b[4];
     const next = Math.hypot(c[0]-b[0], c[1]-b[1]);
     const end: V = [b[0] - (c[1]-b[1])*d/next, b[3], b[1]+(c[0]-b[0])*d/next];
-    m.face(sets ? dim(base,.72) : base, up, at(length,0,0), at(length,edge,0), end);
+    if (sets && detail > 1 && sign*(vx*(c[1]-b[1])-vz*(c[0]-b[0])) < -.015) {
+      const n = Math.ceil(Math.abs(edge)/6);
+      const point = (j: number): V => [b[0]+(end[0]-b[0])*j/n,b[3],b[1]+(end[2]-b[1])*j/n];
+      for (let j=0;j<n;j++) {
+        const p = at(length,edge*(j+1)/n,0), q = point(j+1);
+        m.face(base,up,at(length,edge*j/n,0),point(j),q,p);
+        texture(m,900,fan?166:461,Math.min(120,Math.hypot(p[0]-q[0],p[2]-q[2])*40),Math.abs(edge)*40/n);
+      }
+    } else m.face(sets ? dim(base,.72) : base, up, at(length,0,0), at(length,edge,0), end);
     const [from,to] = kerbs[sign < 0 ? 0 : 1];
     const edgeAt = (u: number) => edge + sign * u;
     const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : 9;
     const pavingStone = champs || ring || paving === 'square';
-    const surface = pavingStone ? dim(granite,1.06) : walk;
-    slab(dim(surface,.89),edge,edgeAt(width),-.039);
+    const surface = pavingStone ? dim(granite, ring ? .72 : .88) : walk;
+    if (from > 0) slab(dim(surface,.89),edge,edgeAt(width),-.039,0,Math.min(from,length));
+    if (to < length) slab(dim(surface,.89),edge,edgeAt(width),-.039,Math.max(from,to,0),length);
     if (to - from < .03) continue;
     // Parking edge on Serbie and George V, cycle channel on the Champs.
     // The low separator stops at the section of the junction left open.

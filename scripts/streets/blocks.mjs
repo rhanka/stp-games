@@ -1,6 +1,6 @@
 // From the local OSM survey, never from imagery. Only elevations visible
 // down side streets or above a nearer block are needed in the distant mesh.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { area, bounds, close, distance, edges, mix, overlaps, paved, project, side } from './geometry.mjs';
@@ -9,7 +9,14 @@ import { load } from './check.mjs';
 async function survey(dir, route) {
   const { origin, projection = [73369, 111208] } = route;
   let raw;
-  if (route.id === 'etoile') raw = JSON.parse(readFileSync(join(dir, 'map.json'))).elements;
+  if (route.id === 'etoile') {
+    raw = JSON.parse(readFileSync(join(dir, 'map.json'))).elements;
+    const east = resolve(dir,'../detail/etoile/charron.osm.json');
+    if (existsSync(east)) {
+      const ids = new Set(raw.map(n=>n.type+n.id));
+      raw.push(...JSON.parse(readFileSync(east)).elements.filter(n=>!ids.has(n.type+n.id)));
+    }
+  }
   else {
     const { loadMap } = await import(pathToFileURL(join(dir, 'osm/source.mjs')).href);
     const map = loadMap();
@@ -25,7 +32,7 @@ async function survey(dir, route) {
   }
   const used = new Set();
   for (const w of [...clean.filter(n => n.type === 'relation'), ...ways.values()]) {
-    const t = w.tags;
+    const t = w.tags ?? {};
     if (!t.building || /^(roof|no|construction|underground|ruins)$/.test(t.building) ||
         t.location === 'underground' || +t.layer < 0 || +t.min_height > 0 || used.has(w.id)) continue;
     for (const way of w.members ? w.members.filter(n => n.role === 'outer').map(n => ways.get(n.ref)) : [w]) {

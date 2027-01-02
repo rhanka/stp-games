@@ -107,7 +107,7 @@ export function compile(dir) {
   const ordered = buildingsOf(data), locateFace = locate(data.route);
   assert.equal(houses.length,ordered.length);
   const party = new Set(houses.flatMap(b=>b.rings.flatMap(r=>r.map((p,i)=>r[(i+1)%r.length]+'/'+p))));
-  const sheets = [], rows = [], colours = [];
+  const sheets = [], rows = [], colours = [], bases = {};
   const tinted = id==='etoile' || id==='opera';
   for(const record of [...ordered,...data.monuments.filter(b=>b.parts?.length)]) {
     const index = ordered.indexOf(record), b = houses[index], edit = edits.buildings?.[record.id] ?? {};
@@ -130,6 +130,12 @@ export function compile(dir) {
       const palette=finish(record,edit);
       sheet.finish={palette,source:'estimated',order:['wall','roof','joinery','canvas']};
       colours.push(palette.map(v=>parseInt(v,16)));
+      if (excluded && edit.base) {
+        const [h,tone]=edit.base;
+        assert(h>0 && h<b.height && /^[a-f\d]{6}$/i.test(tone));
+        sheet.finish.base=edit.base;
+        bases[index]=[h,parseInt(tone,16)];
+      }
     }
     const ring = b.rings[0], drawings = [];
     assert(distance(ring[0],record.footprint[0])<.35,record.id+' shuffled parcels');
@@ -169,7 +175,15 @@ export function compile(dir) {
   const horizon = far?.rows.map(({edge})=>edge);
   if(horizon) for(const edge of horizon) assert(edge.length===8 && edge.every(Number.isFinite) && edge[5]>0 && edge[7]>0);
   const objects=fittings(data,edits,refs,out);
-  const payload = JSON.stringify({version:1,id,rows,horizon,objects,lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
+  // Directions are the first mapped links out of the course. The
+  // register records the estimated visible width and length of each.
+  const exits=edits.exits?.map(([way,width,length])=>{
+    const end=data.route.closures.find(c=>c.id===way);
+    assert(end && width>0 && length>0,'Unknown junction '+way);
+    return [...data.route.points[end.at].slice(0,2),...end.heading,width,length].map(round);
+  });
+  const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,bases:Object.keys(bases).length?bases:undefined,
+    lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});
   mkdirSync(dest,{recursive:true});

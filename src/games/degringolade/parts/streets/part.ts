@@ -149,14 +149,15 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const river = sites?.river?.(water, houses);
   const horizon = marks.some(mark => mark.spans?.length);
   const visible = sites?.skyline ? marks.concat(sites.skyline) : marks;
-  const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
+  const mood = sites?.skyline ? { ...daylight.mood, haze: { ...daylight.mood.haze!, density: .0014, most: .58 } }
+    : horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
   // Across the square many avenues fall in the same view. Limit distant
   // blocks at Étoile while the Arc keeps its independent 560 m approach.
   const etoile = id === ETOILE, dense = !!sites?.house;
   const place: Place = {
     id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600 + (fixtures ? 2300 : 0),
-    most: etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], dense ? 280 : etoile ? 340 : 460)),
+    most: sites?.skyline ? 6 : etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], sites?.skyline ? 198 : dense ? 280 : etoile ? 340 : 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },

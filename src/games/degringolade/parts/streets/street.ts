@@ -155,7 +155,7 @@ function tree({ m, detail }: Site, base: V, h: number, compact: boolean) {
     [[0, h * .39], [r * .72, h * .51], [r * .81, h * .72], [r * .57, h * .89], [0, h * .97]], 4 + detail);
   // Overlapping sprays on the outside of the crown. Radial normals keep
   // sunlight continuous between the woody volume and its irregular fringe.
-  const count = (compact ? [10, 15, 21, 32] : [18, 31, 32, 54])[detail];
+  const count = (compact ? [7, 9, 14, 21] : [18, 31, 32, 54])[detail];
   for (let i = 0; i < count; i++) {
     const a = i * 2.4 + x, t = (i + .5) / count, size = r * (detail > 1 ? .59 : .81) * (compact ? 1.08 : 1);
     const shell = detail > 1 ? .77 : i % 3 ? .62 : .12;
