@@ -34,7 +34,9 @@ interface SceneProps {
 export function StartScene({ meta, onHelp, helpButton, notes, characters = false, voice = false, children, showcase }: SceneProps) {
   const place = placeOf(meta);
   return (
-    <div class={showcase ? 'g-display' : 'g-scene'}>
+    <div class={showcase ? 'g-display' : 'g-scene'} style={meta.id === 'par-les-cornes'
+      ? { '--cornes-box': groundOf('box-par-les-cornes', 'fixed') }
+      : undefined}>
       <div
         class="g-place"
         aria-hidden="true"

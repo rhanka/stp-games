@@ -28,7 +28,7 @@
     inset: 0;
     z-index: -2;
     content: "";
-    background: url("./pictures/box-par-les-cornes.webp") var(--cornes-at) / var(--cornes-size) auto no-repeat;
+    background: var(--cornes-box, none) var(--cornes-at) / var(--cornes-size) auto no-repeat;
     mask: radial-gradient(closest-side, #000 70%, transparent) var(--cornes-at) / var(--cornes-size) var(--cornes-size) no-repeat;
     pointer-events: none;
   }

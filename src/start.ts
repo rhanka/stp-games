@@ -3,6 +3,7 @@ import '@sentropic/design-system-themes/css/sent-tech.css';
 import './shell/shell.css';
 import './shell/theme/games.css';
 import './shell/theme/scenery.css';
+import './shell/theme/posters.css';
 import './shell/theme/round.css';
 import { fetchCards, needsAllCards } from './shell/catalogue/allCards';
 import { dressPage } from './shell/keptAge';
