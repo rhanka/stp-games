@@ -81,7 +81,7 @@ purchase paragraphs above with these texts.
 
 ### One-time product when purchases are enabled
 
-Product ID `flipper_all_tables`. Use one **Buy** option. Set the price in Play Console.
+Product ID `flipper_all_tables`. Use one backward-compatible **Buy** option. Set the price in Play Console.
 
 | Language | Product name | Product description |
 | --- | --- | --- |

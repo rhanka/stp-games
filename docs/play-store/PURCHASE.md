@@ -38,7 +38,8 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
   approvals on supervised accounts. Verify the gate with the owner and Play review.
   [Families policy, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/9893335#ads_and_monetization) · [Play purchase approvals, checked 2027-01-01](https://support.google.com/googleplay/answer/7039872)
 - **Two prices, one product.** In Play Console → Monetize with Play → Products → One-time
-  products, the owner creates a single **Buy** option. Confirm Canada and the CAD 0.20 and
+  products, the owner creates a single **Buy** option and keeps its backward-compatible
+  designation for the browser helper. Confirm Canada and the CAD 0.20 and
   0.50 entries in Console before launch. Check at least daily near the threshold using
   estimated sales for this product. Reconcile charged production orders by order ID and
   exclude tests and refunds. This counts orders and approximates distinct buyers. At about
@@ -46,7 +47,7 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
   purchases retain the unlock. Reports and price propagation can lag. Keep the threshold
   out of the listing and app. An exact cap, Canadian price acceptance and a way to count
   unique buyers are unverified. The owner must approve the manual approximation or revise
-  the offer before activation. [One-time product pricing, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/16430488) · [Play sales reports, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/6135870)
+  the offer before activation. [One-time product pricing, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/16430488) · [Backward-compatible Buy options, checked 2027-01-01](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers) · [Play sales reports, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/6135870)
 
 ## First release recommendation
 
