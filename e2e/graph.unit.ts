@@ -89,5 +89,8 @@ test('on the real project: the games are found by what they import, and every fi
   for (const file of ['e2e/selection.ts', 'e2e/graph.ts', 'e2e/cost.ts', 'e2e/plan.ts', 'e2e/proof.ts']) expect(users.choosing.has(file), file).toBe(true);
   for (const file of ['e2e/driver.ts', 'e2e/games.spec.ts', 'src/core/session.ts']) expect(users.choosing.has(file), file).toBe(false);
   for (const id of ids) expect(of(`src/games/${id}/index.ts`)).toContain(id);
+  for (const file of ['purchase/play.ts', 'purchase/ParentPurchase.tsx', 'memory.ts', 'purchase/panel.css', 'purchase/checkout.ts']) {
+    expect(of(`src/games/flipper/${file}`), file).toEqual(['flipper']);
+  }
   expect([...users.everywhere].filter((file) => gameOf(file) || isTest(file))).toEqual([]);
 });

@@ -12,6 +12,8 @@ on:
       - 'src/shell/GamePage.tsx'
       - 'src/shell/learning/**'
       - 'src/core/session.ts'
+      - 'src/core/storage.ts'
+      - 'src/carousel/**'
       - 'scripts/android-*'
       - 'package*.json'
       - 'vite.config.ts'

@@ -71,10 +71,20 @@ try {
     const chooser = page.locator('.flipper-selection');
     await expect(start.or(chooser)).toBeVisible({ timeout: 25_000 });
     if (!(await chooser.isVisible())) await start.tap();
-    const item = chooser.locator(`[data-table-choice="${table}"]`);
-    const index = await item.evaluate(element => [...element.parentElement.children].indexOf(element));
-    await expect(chooser.locator('[data-table-choice]')).toHaveCount(10);
-    await chooser.locator('.carousel__dots button').nth(index).tap();
+    const choices = chooser.locator('[data-table-choice]');
+    await expect(choices).toHaveCount(10);
+    const tables = await choices.evaluateAll(items => items.map(item => item.getAttribute('data-table-choice')));
+    const target = tables.indexOf(table);
+    const current = tables.indexOf(await chooser.getAttribute('data-table'));
+    assert(target >= 0 && current >= 0, 'The chooser must contain both tables');
+    const direction = Math.sign(target - current);
+    const track = chooser.locator('.carousel__track');
+    // Follow the carousel one snap point at a time and wait for each new table to settle.
+    for (let index = current; index !== target;) {
+      index += direction;
+      await track.press(direction > 0 ? 'ArrowRight' : 'ArrowLeft');
+      await expect(chooser).toHaveAttribute('data-table', tables[index]);
+    }
     await expect(chooser).toHaveAttribute('data-table', table);
     return chooser;
   }

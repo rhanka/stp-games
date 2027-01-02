@@ -128,10 +128,13 @@ export const isList = (by: string) => LOADERS.has(by) || isTest(by);
 export function usersOf(graph: Graph, ids: readonly string[]): Users {
   const files = [...graph.uses.keys()];
   // The catalogue is not a use of each game. A game named by its path is a true use.
-  const stop = (file: string, by: string, how: 'name' | 'pattern') => isTest(file) || (how === 'pattern' && gameOf(file) !== undefined && isList(by));
+  // The shell also loads Flipper's billing only for its Play launcher.
+  const stop = (file: string, by: string, how: 'name' | 'pattern') => isTest(file) ||
+    (how === 'pattern' && gameOf(file) !== undefined && isList(by)) ||
+    (by === 'src/shell/flipperPurchase.ts' && gameOf(file) === 'flipper');
   const specs = files.filter((file) => /^e2e\/[^/]+\.spec\.ts$/.test(file) && !PLAYERS.includes(file));
   const everywhere = graph.reach(['index.html', 'vite.config.ts', 'playwright.config.ts', 'playwright.visual.config.ts', ...PLAYERS], stop);
-  // What the page loads of each game, by these patterns: its index.ts, its parts, what comes later, its story. Then its script, by its name.
+  // What the page loads for each game: its code, parts, story and any launcher-specific imports.
   const loaded = [...everywhere].flatMap((by) => [...graph.uses.get(by)!].filter(([file, how]) => stop(file, by, how) && !isTest(file)).map(([file]) => file));
   return {
     games: new Map(ids.map((id) => [id, graph.reach([`src/games/${id}/play.e2e.ts`, ...loaded.filter((file) => gameOf(file) === id)], stop)])),

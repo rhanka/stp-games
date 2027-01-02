@@ -271,6 +271,7 @@ async function createExtractorRunner(root) {
 /** Returns true when an entry is parent/adult/account/legal-facing rather than child-facing gameplay UI. */
 function isParentFacingEntry(file, key) {
   if (/^src\/(?:pwa\/privacy\.ts|shell\/account\/|opinions\/|shell\/ratings\/|core\/profileSpaces\.ts)/.test(file)) return true;
+  if (file === 'src/games/flipper/purchase/texts.ts') return true;
   if (file === 'src/shell/learning/texts.ts' && /^(?:adult|settings)\./.test(key)) return true;
   if (file === 'src/shell/limits/texts.ts' && /^(?:page|summary)\./.test(key)) return true;
   return false;
@@ -871,13 +872,19 @@ async function extractSpecialGameFiles({ root, runner, gameId, entries, unreacha
     }
   }
 
-  // 6. flipper: selection/texts.ts, stories/*.ts, show.ts SEP (C3!)
+  // 6. flipper: chooser and checkout copy, stories, and the score separator.
   if (gameId === 'flipper') {
     const selRel = 'src/games/flipper/selection/texts.ts';
     visitedFiles.add(selRel);
     const { mod: selMod, captured: selCap } = await runner.load(selRel);
     const selPair = selMod.fr && selMod.en ? { fr: selMod.fr, en: selMod.en } : selCap[0];
     if (selPair) walkPairedTree({ group: gameId, file: selRel, fr: selPair.fr, en: selPair.en, entries, unreachable, glossary });
+    walkPairedTree({ group: gameId, file: selRel, ...selMod.playLock, prefix: 'playLock', entries, unreachable, glossary });
+
+    const purchaseRel = 'src/games/flipper/purchase/texts.ts';
+    visitedFiles.add(purchaseRel);
+    const { mod: { fr, en } } = await runner.load(purchaseRel);
+    walkPairedTree({ group: gameId, file: purchaseRel, fr, en, entries, unreachable, glossary });
 
     const storiesDir = join(root, 'src/games/flipper/stories');
     for (const name of readdirSync(storiesDir).filter((f) => f.endsWith('.ts') && f !== 'index.ts').sort()) {

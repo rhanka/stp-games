@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import type { RoundOptions } from '../core/contract';
 import { deviceKey, localStore } from '../core/storage';
 
-export const ENTITLEMENT_KEY = deviceKey('flipper.play-entitlement.v1');
+export const ENTITLEMENT_KEY = /* @__PURE__ */ deviceKey('flipper.play-entitlement.v1');
 
 export function playEntitlementStorage(): Storage | undefined {
   try { return localStore(); } catch { return undefined; }

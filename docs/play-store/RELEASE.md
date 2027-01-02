@@ -51,5 +51,6 @@ and acknowledged unlock at the last successful check. Absence means there is no 
 It stores no SKU, purchase token, order, price, Play account or date. A successful online
 negative check removes the key. Clearing the origin’s site data clears it with the game data.
 The Flipper Play build is the only consumer. The record is registered at device scope in
-`src/core/storage.ts` and written by `src/games/flipper/memory.ts`. The release agreement
-must name the saved-data files that changed and cover the exact pair of release versions.
+`src/core/storage.ts`. The key and its storage access live in `src/shell/flipperPurchase.ts`,
+and `src/games/flipper/memory.ts` writes the record. The release agreement must name the
+changed protected files and cover the exact pair of release versions.

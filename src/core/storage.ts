@@ -136,10 +136,12 @@ export function hasAddedSlots(): boolean {
 /** The first screen needs all cards when there is a choice on the device or in this space. */
 export function hasStoredChoices(): boolean {
   try {
+    // App entitlement records are device metadata, even when their storefront is disabled.
+    const appEntitlement = /^stp-games\.[a-z0-9-]+\.play-entitlement\.v[1-9]\d*$/;
     return [...Object.keys(localStore()), ...Object.keys(tabStore())].some(key =>
       key.startsWith(slotPrefix) ? !!slot && key.startsWith(namespace) :
         /^stp-games\b(?!\.reloaded$)/.test(key) && key !== deviceKey('language') &&
-        key !== deviceKey('flipper.play-entitlement.v1') && key !== slotSelection);
+        !appEntitlement.test(key) && key !== slotSelection);
   } catch {
     return false;
   }

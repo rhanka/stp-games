@@ -14,17 +14,14 @@ import { StarIcon } from '../../shell/theme/Icon';
 import { painted, useCutPicture } from '../../shell/theme/painted';
 import type { TablePart } from './part';
 import { SelectionStage } from './SelectionStage';
-import { chooser as words } from './selection/texts';
+import { chooser as words, playLock } from './selection/texts';
 import { tableIndex, tableSlots } from './selectionWindow';
 import { READY } from './tables/ready';
 import { texts } from './texts';
 import './selection.css';
 
 const game = 'flipper';
-const purchaseWords = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' ? {
-  fr: { locked: 'Cette table est verrouillée dans l’application.', parent: 'Pour les parents', unavailable: 'Google Play est indisponible pour le moment.' },
-  en: { locked: 'This table is locked in the app.', parent: 'For parents', unavailable: 'Google Play is unavailable right now.' },
-}[language] : undefined;
+const purchaseWords = import.meta.env.VITE_FLIPPER_PLAY_BILLING === '1' ? playLock[language] : undefined;
 const tableIds = READY.map(({ value }) => value);
 const read = (index: number) => openedPart(game, READY[index].value) as TablePart | undefined;
 const load = async (index: number) => {

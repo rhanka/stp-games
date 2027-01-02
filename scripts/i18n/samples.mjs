@@ -392,6 +392,10 @@ export const TEMPLATE_SPECS = {
   'src/games/flipper/texts.ts::storyBonus': {
     params: { points: [120, 450] },
   },
+  'src/games/flipper/purchase/texts.ts::buy': {
+    params: { price: ['0.20 CAD', '0.50 CAD'] },
+    slot: 'button',
+  },
 
   // la-suite-en-chemin
   'src/games/la-suite-en-chemin/texts.ts::won': {
