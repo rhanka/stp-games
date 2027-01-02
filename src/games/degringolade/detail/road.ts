@@ -74,7 +74,11 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     }
   };
   stones(left, right, 0, base);
-  if (ring) slab(hex(0x477392),.75,.85,.012);
+  if (ring) {
+    const next = Math.hypot(c[0]-b[0],c[1]-b[1]), blue = hex(0x477392);
+    const point = (u: number): V => [b[0]-(c[1]-b[1])*u/next,b[3]+.012,b[1]+(c[0]-b[0])*u/next];
+    m.face(blue,up,at(0,.75,.012),point(.75),point(.85),at(0,.85,.012));
+  }
   if (vendome) {
     // The two flush courses of granite on either side of the small setts.
     for (const d of [left+.46,right-.77]) {
