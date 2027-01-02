@@ -17,9 +17,9 @@ export function group({ m, detail }: Site, at: (x: number, y: number, z: number)
   function carve(x: number, y: number, u: number, v: number, r: number, s: number, depth: number) {
     const length = Math.hypot(u - x, v - y) || 1;
     const a = (u - x) / length, b = (v - y) / length;
-    const edge = (i: number, j: number, end = false) => {
+    const edge = (i: number, j: number, end = false, rise = .12) => {
       const size = end ? s : r;
-      return point((end ? u : x) + (a * i - b * j) * size, (end ? v : y) + (b * i + a * j) * size, .12);
+      return point((end ? u : x) + (a * i - b * j) * size, (end ? v : y) + (b * i + a * j) * size, rise);
     };
     const a1 = point(x, y, depth), a2 = point(u, v, depth * .91);
     const light = depth > 11 ? trim : limestone;
@@ -36,14 +36,23 @@ export function group({ m, detail }: Site, at: (x: number, y: number, z: number)
         m.face(color, out, a1, p, edge(-1, 0));
         m.face(color, out, a2, q, edge(1, 0, true));
       }
-      m.face(light, out, a1, a2, q, p);
+      if (close && r >= 2) {
+        const mid = edge(0, .72 * k, false, depth * .72);
+        const tip = edge(0, .72 * k, true, depth * .64);
+        m.face(light, out, a1, a2, tip, mid);
+        m.face(color, out, mid, tip, q, p);
+        m.face(color, out, a1, mid, p);
+        m.face(color, out, a2, tip, q);
+      } else m.face(light, out, a1, a2, q, p);
     }
   }
   const limb = (x: number, y: number, u: number, v: number, w: number, h: number, r: number, d: number) => {
     carve(x, y, u, v, r, r * .76, d);
     carve(u, v, w, h, r * .78, r * .46, d + 1);
+    if (close && h >= 95) carve(w, h, w + (w < 0 ? -3 : 3), h + 1, 1.9, 1.4, d);
   };
   function head(x: number, y: number, d: number, turn: number, helm = false) {
+    carve(x + turn, y + 1, x, y + 8, 2.6, 3.7, d - 2);
     carve(x, y - 1.5, x + turn, y + 2, 4, 2.9, d);
     if (!close) return;
     carve(x - 3, y - 2, x + 3, y - 2, 1.6, 1.5, d + 1);
@@ -66,13 +75,16 @@ export function group({ m, detail }: Site, at: (x: number, y: number, z: number)
   }
   // Background witnesses. Their heads remain distinct at avenue distance.
   function witness(x: number, y: number, end: number, turn: number) {
-    folds(x, y + 10, end, 94, 7, 6);
+    folds(x, y + 9, end, 96, 8, 6);
+    carve(x - 4, y + 7, x + 4, y + 8, 3.5, 3.5, 6);
+    if (close) carve(end, 96, end + turn * 4, 101, 3, 2, 7);
     head(x, y, 8, turn);
   }
   if (index === 0) {
     // Cortot. Seated History and the kneeling city, Victory crowning Napoleon,
     // and Fame flying across the palms with her long trumpet.
     for (const k of sides) wing(k * 6, 3, k, 4);
+    carve(-2, 96, 9, 97, 7, 7, 7);
     witness(-21, 51, -30, -1);
     witness(33, 72, 34, -1);
     folds(-4, 27, -30, 39, 7, 8);
@@ -108,6 +120,8 @@ export function group({ m, detail }: Site, at: (x: number, y: number, z: number)
     carve(-23, 21, -39, 18, 1, .22, 13);
     limb(4, 20, 10, 11, 12, 1, 2.5, 12);
     limb(4, 32, 13, 38, 24, 44, 3.8, 10);
+    folds(-2, 33, -9, 49, 11, 7);
+    carve(5, 79, -3, 94, 12, 11, 6);
     witness(-28, 58, -23, -1);
     witness(29, 53, 30, -1);
     limb(-10, 73, -23, 84, -27, 101, 5.5, 10);
@@ -139,6 +153,7 @@ export function group({ m, detail }: Site, at: (x: number, y: number, z: number)
     carve(25, 44, 14, 55, 6, 5, 9);
     head(29, 42, 10, 1);
     limb(26, 49, 32, 57, 36, 69, 3, 11);
+    folds(-19, 72, -31, 91, 8, 7);
     witness(-11, 75, -20, 1);
     witness(18, 76, 20, -1);
     head(23, 87, 10, -1);
