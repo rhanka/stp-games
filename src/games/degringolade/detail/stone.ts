@@ -488,6 +488,7 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       const faces = data.rows[index];
       const finish = data.colours?.[index];
       const b = finish ? { ...original, wall: finish[0], roof: finish[1] } : original;
+      if (sites.envelope?.(site, index, b, y, ground)) return;
       if (faces && site.detail < 2) {
         // At the far end of the avenue the atlas already has the shadow
         // of each course. Omit the duplicate extruded bands on returns.

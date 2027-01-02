@@ -272,6 +272,24 @@ const stripes = [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,177
 
 export default (base: Sites): Sites => ({
   ...base,
+  // Palais du Louvre, OSM relation 3262297. The camera stays outside
+  // and below the eaves. Avoid tessellating the courtyards and the
+  // horizontal cap of the entire palace at each district change.
+  // Marsan and the two long galleries have their own model below. The
+  // arcade on the opposite side would otherwise mask these lower bays.
+  envelope({ m }, index, b, y, ground) {
+    if (index !== 229) return false;
+    const ring = b.rings[0], wall = hex(b.wall), roof = hex(b.roof);
+    const top = y + b.height, eaves = top - b.rise;
+    m.use('felt');
+    for (let i = 0; i < ring.length; i++) {
+      const [x,z] = ring[i], [u,v] = ring[(i+1)%ring.length];
+      const out: V = [v-z,0,x-u];
+      m.face(wall,out,[x,ground-.1,z],[u,ground-.1,v],[u,eaves,v],[x,eaves,z]);
+      if (eaves < top) m.face(roof,out,[x,eaves,z],[u,eaves,v],[u,top,v],[x,top,z]);
+    }
+    return true;
+  },
   fixtures: fixtures(({ height, at: [x,z] }) => {
     if (height===6) return [27,-.583];
     if (x > -365 && x < -28 && Math.abs(z-.49*x-256.8)<1.35) return [28,-Math.atan(.49)];

@@ -51,6 +51,8 @@ export interface Sites {
   fixtures?(objects: Prop[], locate: (at: Point) => [station: number, y: number]): NonNullable<Theme['air']>;
   paving?(station: number): 'fan' | 'square' | 'plain';
   frontage?(index: number, b: Building): Point | undefined;
+  /** Return true when a monument supplies its own shell and elevations. */
+  envelope?(site: Site, index: number, b: Building, y: number, ground: number): boolean;
   house?(site: Site, index: number, b: Building, y: number, tops: Map<string, number>, ground: number): void;
   furniture?(site: Site, kind: number, p: Point, y: number): void;
   objects: number[][];
