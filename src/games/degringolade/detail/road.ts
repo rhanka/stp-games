@@ -22,7 +22,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   const ring = fan && a[2] > 30, champs = fan && !ring && a[2] > 18;
   const marceau = fan && a[2] === 10.8, george = fan && a[2] === 6.6;
   const serbie = fan && a[2] === 5.6;
-  const base = sets ? hex(ring ? 0x898788 : 0x838287) : asphalt;
+  const base = sets ? hex(ring ? 0x787679 : 0x74747a) : asphalt;
   const count = detail > 1 ? Math.ceil(length / 3.5) : 1;
   const periodic = (step: number, w: number, start: number, end: number, draw: (u: number, v: number) => void) => {
     for (let s = Math.floor((offset + start) / step) * step - offset; s < end; s += step) {
@@ -36,7 +36,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     const n = Math.ceil((r - l) / 6.8), width = (r-l)/n;
     for (let k = 0; k < count; k++) for (let j = 0; j < n; j++) {
       slab(dim(paint,.96 + .072 * chance(j,offset,k)), l + j * width, l + (j+1) * width, h, k*length/count, (k+1)*length/count);
-      texture(m, 898, fan ? 162 : 457, Math.min(124, length*39/count), Math.min(252, width*39));
+      texture(m, 900, fan ? 166 : 461, Math.min(120, length*40/count), Math.min(244, width*40));
     }
   };
   stones(left, right, 0, base);

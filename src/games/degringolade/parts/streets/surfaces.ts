@@ -107,20 +107,20 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
     g.beginPath();
     g.rect(896, top, 128, 256);
     g.clip();
-    g.fillStyle = '#554f4b';
+    g.fillStyle = '#8e8983';
     g.fillRect(896, top, 128, 256);
     g.translate(896, top);
-    const rows = fan ? 28 : 20, columns = fan ? 56 : 30;
+    const rows = fan ? 30 : 20, columns = fan ? 60 : 30;
     const dx = 128 / rows, dz = 256 / columns;
     const curl = (z: number) => {
       if (!fan) return 0;
       const v = ((z + 96) % 64 - 32) / 32;
-      return 29 * (Math.sqrt(1.25 - v * v) - 1);
+      return 21 * (Math.sqrt(1.53 - v * v) - 1);
     };
     for (let i = -3; i < rows + 4; i++) for (let j = -1; j < columns + 1; j++) {
       const u = dx * i, z = dz * (j + .5 * (i & 1));
       const x = u + curl(z), y = u + curl(z + dz);
-      const tone = 149 + Math.floor(random() * 99), cold = random() < .28 ? 10 : -5;
+      const tone = 158 + Math.floor(random() * 77), cold = random() < .28 ? 9 : -4;
       g.fillStyle = 'rgb(' + (tone - cold) + ',' + tone + ',' + (tone + cold) + ')';
       g.beginPath();
       g.moveTo(x + .31, z + .2);
@@ -129,11 +129,11 @@ function granite(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
       g.lineTo(y + .26, z + dz - .22);
       g.closePath();
       g.fill();
-      g.strokeStyle = '#2727299e';
-      g.lineWidth = .48;
+      g.strokeStyle = '#3b393780';
+      g.lineWidth = .39;
       g.stroke();
-      g.strokeStyle = '#ffffefd0';
-      g.lineWidth = .57;
+      g.strokeStyle = '#ffffefad';
+      g.lineWidth = .48;
       g.beginPath();
       g.moveTo(x + dx - .72, z + .62);
       g.lineTo(x + .79, z + .59);
