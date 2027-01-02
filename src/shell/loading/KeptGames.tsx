@@ -17,7 +17,7 @@ export function KeptGames({ games }: { games: readonly GameCard[] }) {
     const total = library.total(id);
     const bytes = state.phase === 'ready' ? total : state.phase === 'loading' ? state.done : total - state.missing;
     const card = games.find(({ meta }) => meta.id === id);
-    return card && (bytes > 0 || state.phase === 'loading') ? [{ id, title: card.meta.title, phase: state.phase, bytes, total }] : [];
+    return card && (bytes > 0 || !card.meta.draft && state.phase === 'loading') ? [{ id, title: card.meta.title, phase: state.phase, bytes, total }] : [];
   });
 
   // A card that has not come yet: its game may be stored, and has no name to show.

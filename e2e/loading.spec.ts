@@ -201,6 +201,89 @@ test.describe('without a worker', () => {
     await page.reload();
     await expect(page.locator('a.card[href="#/jeu/serpent"]').first()).toContainText('À télécharger');
   });
+
+  test('par-les-cornes is removable after a private download and stays off the shelves', async ({ page }) => {
+    const id = 'par-les-cornes';
+    const driver = new Driver(page, 'phone', id);
+    await driver.open(new Set([id]));
+    await page.goto('./#/');
+    await expect(page.locator('.g-row[aria-busy]')).toHaveCount(0);
+    await expect(driver.card).toHaveCount(0);
+    const kept = page.locator('.kept');
+    await kept.getByText('Jeux sur cet appareil').tap();
+    const remove = kept.getByRole('button', { name: 'Retirer Par les cornes' });
+    await expect(remove).toBeVisible();
+    await remove.tap();
+    await expect(kept.getByRole('status')).toHaveText('Par les cornes est retiré de cet appareil.');
+    await expect(remove).toHaveCount(0);
+    await page.goto(`./#/jeu/${id}`);
+    await expect(button(page, /^Télécharger \(\d/)).toBeVisible();
+  });
+
+  test.describe('par-les-cornes with a rider missing', () => {
+    test.use({ networkErrors: true, viewport: { width: 412, height: 915 } });
+
+    for (const scenario of ['always fails', 'fails twice', 'offline'] as const) {
+      test(scenario, async ({ page, context }) => {
+        // Leave the device download alone. Fail only the round's request for a rider file.
+        await page.addInitScript(() => {
+          const fetch = window.fetch.bind(window);
+          window.fetch = (url, init) => typeof url === 'string' && /rider-board-near-.*\.car$/.test(url) && init?.cache !== 'no-cache'
+            ? fetch(url, { ...init, headers: { 'x-test-rider': '1' } })
+            : fetch(url, init);
+        });
+        let attempts = 0, restored = false;
+        await page.route(/rider-board-near-.*\.car$/, async (route) => {
+          if (!route.request().headers()['x-test-rider']) return route.continue();
+          attempts++;
+          if (scenario === 'offline' && attempts === 1) await context.setOffline(true);
+          if (scenario === 'offline' || restored || scenario === 'fails twice' && attempts > 2) return route.continue();
+          return route.abort('failed');
+        });
+        await page.goto('./#/jeu/par-les-cornes');
+        const play = button(page, 'Jouer');
+        await downloadGame(page, play);
+        await settled(page);
+        const startedAt = Date.now();
+        await play.tap();
+        const problem = page.getByRole('dialog', { name: 'Les personnages ne sont pas arrivés.' });
+        const go = page.locator('.play-body .status');
+        const racing = /Garde le pouce posé|Tiens Espace/;
+        if (scenario === 'fails twice') {
+          await expect(go).toHaveText(racing);
+          expect(attempts).toBe(3);
+          await expect(problem).toHaveCount(0);
+          return;
+        }
+        await expect(problem).toBeVisible({ timeout: 15_000 });
+        expect(Date.now() - startedAt).toBeLessThan(15_000);
+        expect(attempts).toBe(3);
+        const again = problem.getByRole('button', { name: 'Réessayer' });
+        const back = problem.getByRole('button', { name: 'Retour' });
+        await expect(again).toBeFocused();
+        for (const action of [again, back]) {
+          const bounds = await action.boundingBox();
+          expect(bounds!.height).toBeGreaterThanOrEqual(44);
+          expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(915);
+        }
+        if (scenario === 'always fails') {
+          await back.tap();
+          await expect(play).toBeVisible();
+          await expect(problem).toHaveCount(0);
+          expect(attempts).toBe(3);
+          await settled(page);
+          await play.tap();
+          await expect(problem).toBeVisible({ timeout: 15_000 });
+          expect(attempts).toBe(6);
+        }
+        restored = true;
+        await context.setOffline(false);
+        await again.tap();
+        await expect(problem).toHaveCount(0);
+        await expect(go).toHaveText(racing);
+      });
+    }
+  });
 });
 
 test.describe('with files that are refused', () => {
