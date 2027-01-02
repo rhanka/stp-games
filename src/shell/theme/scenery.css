@@ -526,7 +526,7 @@ body:has(.page) {
   --g-tall-start: 0;
   --g-dock-position: fixed;
   --g-dock-bottom: 0px;
-  --g-dock-inset: max(.875rem, env(safe-area-inset-bottom));
+  --g-dock-inset: max(1.5rem - .625rem * var(--g-tall-start), env(safe-area-inset-bottom));
   --g-dock-height: calc(4rem + var(--g-dock-inset));
   overflow-anchor: none; /* Opening or downloading a game keeps the top of its scene in view. */
 }

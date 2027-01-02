@@ -16,18 +16,26 @@ export function StartScreen({ showcase, children }: { showcase?: boolean; childr
     if (!viewport) return;
     let frame: number | undefined;
     let fitAgain = false;
+    const layout = document.documentElement;
+    let width = layout.clientWidth;
     let height = 0;
-    let bottom = -2;
+    let bottom = 0;
+    let tall: boolean | undefined;
     const fit = () => {
-      if (viewport.scale > 1.01 || typing() || viewport.height <= 0) return;
       const nextHeight = viewport.height;
-      const nextBottom = Math.max(0, document.documentElement.clientHeight - viewport.offsetTop - nextHeight);
+      const widthChanged = width !== layout.clientWidth;
+      if (viewport.scale > 1.01 || nextHeight <= 0
+        || (!widthChanged && nextHeight < (height || layout.clientHeight) && typing())) return;
+      width = layout.clientWidth;
+      const nextBottom = Math.max(0, layout.clientHeight - viewport.offsetTop - nextHeight);
+      // A folding browser bar should not switch the arrangement near 600px.
+      const nextTall = tall === undefined || widthChanged || Math.abs(nextHeight - 600) > 80 ? nextHeight >= 600 : tall;
       const heightChanged = Math.abs(nextHeight - height) >= 2;
       const bottomChanged = Math.abs(nextBottom - bottom) >= 2;
-      if (!heightChanged && !bottomChanged) return;
+      if (!heightChanged && !bottomChanged && nextTall === tall) return;
       if (heightChanged) height = nextHeight;
       if (bottomChanged) bottom = nextBottom;
-      const tall = height >= 600;
+      tall = nextTall;
       screen.style.cssText = `
         --g-visible-height: ${height}px;
         --g-tall-start: ${Number(tall)};
@@ -49,7 +57,7 @@ export function StartScreen({ showcase, children }: { showcase?: boolean; childr
       fitAgain = true;
       schedule();
     };
-    schedule();
+    fit();
     window.addEventListener('resize', resize);
     viewport.addEventListener('resize', resize);
     viewport.addEventListener('scroll', schedule);

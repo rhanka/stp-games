@@ -95,6 +95,35 @@ async function afterFrames(page: Page) {
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
+test('the dock keeps its opening arrangement while the browser bar folds', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 616 });
+  await page.addInitScript(() => {
+    Object.defineProperty(visualViewport!, 'height', { configurable: true, value: 560 });
+    const opening = new MutationObserver(() => {
+      const dock = document.querySelector('.g-dock');
+      if (!dock) return;
+      document.documentElement.dataset.openingDock = getComputedStyle(dock).position;
+      opening.disconnect();
+    });
+    opening.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('./#/jeu/aligne-4');
+  const dock = page.locator('.g-dock');
+  await expect(dock).toBeVisible();
+  await expect.soft(page.locator('html')).toHaveAttribute('data-opening-dock', 'fixed', { timeout: 1000 });
+  for (const [height, position] of [[616, 'fixed'], [680, 'fixed'], [681, 'relative'], [560, 'relative']] as const) {
+    await page.evaluate(value => {
+      Object.defineProperty(visualViewport!, 'height', { configurable: true, value });
+      visualViewport!.dispatchEvent(new Event('resize'));
+    }, height);
+    await afterFrames(page);
+    expect.soft(await dock.evaluate(element => getComputedStyle(element).position), `${height}px tall`).toBe(position);
+  }
+  await page.setViewportSize({ width: 430, height: 560 });
+  await afterFrames(page);
+  expect(await dock.evaluate(element => getComputedStyle(element).position)).toBe('fixed');
+});
+
 test('pinch zoom and the keyboard leave the scene in place, and a rotation fits it again', async ({ page, context }) => {
   await page.setViewportSize({ width: 412, height: 700 });
   await page.goto('./#/jeu/aligne-4');
@@ -126,13 +155,20 @@ test('pinch zoom and the keyboard leave the scene in place, and a rotation fits 
   await page.setViewportSize({ width: 412, height: 300 });
   await afterFrames(page);
   expect.soft(await size()).toBe(initial);
+  await page.setViewportSize({ width: 412, height: 730 });
   await page.evaluate(() => {
-    Reflect.deleteProperty(visualViewport!, 'height');
-    document.getElementById('test-keyboard-field')!.remove();
+    Object.defineProperty(visualViewport!, 'height', { configurable: true, value: 720 });
+    visualViewport!.dispatchEvent(new Event('resize'));
   });
+  await afterFrames(page);
+  expect.soft(await scene.evaluate(element => element.closest<HTMLElement>('main')!.style.getPropertyValue('--g-visible-height').trim())).toBe('720px');
+  await expect(page.locator('#test-keyboard-field')).toBeFocused();
 
+  await page.evaluate(() => { Reflect.deleteProperty(visualViewport!, 'height'); });
   await page.setViewportSize({ width: 700, height: 412 });
   await expect.poll(size).toBe(412);
+  await expect(page.locator('#test-keyboard-field')).toBeFocused();
+  await page.evaluate(() => { document.getElementById('test-keyboard-field')!.remove(); });
   await checkAction(play, 'after rotating the phone');
   await page.evaluate(() => {
     visualViewport!.dispatchEvent(new Event('resize'));
@@ -162,6 +198,7 @@ test('a focused choice stays above the dock and a swipe can leave a dense scene'
   const label = await choice.boundingBox();
   const view = await scrollport.boundingBox();
   const dock = await page.locator('.g-dock').boundingBox();
+  await checkAction(page.getByRole('button', { name: 'Jouer', exact: true }), '360px browser tab without a safe-area inset', 24);
   expect(label!.y).toBeGreaterThanOrEqual(view!.y);
   expect(label!.y + label!.height).toBeLessThanOrEqual(Math.min(view!.y + view!.height, dock!.y));
 
