@@ -25,6 +25,19 @@ export class GLRenderer extends EngineRenderer {
     super(canvas, { ...init, scene: init.scene as EngineInit['scene'], memory: init.memory ?? (store ? { key: QUALITY_KEY, store } : undefined) } as EngineInit);
   }
 
+  // The engine exposes its current scene at runtime for the frame counter.
+  get #siteScene() {
+    return (this as unknown as { scene: { readyToDraw?(now: number): boolean; interruptTiming?(): void } | null }).scene;
+  }
+
+  override ready() {
+    return (this.#siteScene?.readyToDraw?.(performance.now()) ?? true) && super.ready();
+  }
+
+  interruptTiming() {
+    this.#siteScene?.interruptTiming?.();
+  }
+
   /** The drawings of the site, over the scene when there is one. */
   override frame(draw: (renderer: Renderer) => void, drawScene?: (renderer: Renderer3D) => void): boolean {
     return super.frame(

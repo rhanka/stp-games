@@ -2,15 +2,16 @@ import { SteppedRenderer } from '../../../gl3d/stepped';
 import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
 import type { Batch, SceneInit } from '../../../gl3d/scene';
-import { costOf, type Quality } from '../../../gl3d/quality';
+import type { Quality } from '../../../gl3d/quality';
+import { RunQuality } from './runQuality';
 
 const LEAST_RATIO = 0.375;
-const VERY_SLOW = 80; // ms of frame work, long enough to miss even a 30 Hz screen twice
+const SLOW_FRAME_SPACING = 33; // ms between submissions on the lightest setting
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
-  #slowFrames = 0;
-  #limited = false;
+  #relief = new RunQuality();
+  #pending: WebGLSync | null = null;
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     super(gl, { ...init, level: init.level === 'low' ? 'low' : 'medium', name: 'par-les-cornes' }, undefined, [
@@ -28,26 +29,68 @@ export class RunRenderer extends SteppedRenderer {
   }
 
   override pixelRatioFor(width: number, height: number, device: number) {
-    const ratio = this.#limited && this.meter.image !== 'belle' ? LEAST_RATIO : this.meter.ratio;
+    const ratio = this.#relief.limited && this.meter.image !== 'belle' ? LEAST_RATIO : this.meter.ratio;
     return super.pixelRatioFor(width, height, device) * ratio;
   }
 
   override newRound() {
-    const limited = this.#limited;
-    this.#slowFrames = 0;
-    this.#limited = false;
-    return super.newRound() || limited;
+    const resized = this.#relief.newRound();
+    return super.newRound() || resized;
+  }
+
+  override setImage(image: SceneInit['image']) {
+    const resized = image !== this.meter.image && this.#relief.newRound();
+    return super.setImage(image) || resized;
+  }
+
+  interruptTiming() {
+    this.resetFrameTiming();
+    this.#relief.warmUp();
   }
 
   protected override sampleQuality(interval: number, work?: number) {
-    const changed = super.sampleQuality(interval, work);
-    if (this.#limited || this.meter.image === 'belle' || this.meter.ratio === LEAST_RATIO) return changed;
-    // The shared meter still learns from its usual samples. Protect the current
-    // round during its warm-up, with two long frames so one hitch won't resize it.
-    this.#slowFrames = costOf(interval, work) >= VERY_SLOW ? this.#slowFrames + 1 : 0;
-    if (this.#slowFrames < 2) return changed;
-    this.#limited = true;
+    if (this.meter.image === 'belle') return false;
+    if (this.meter.ratio === LEAST_RATIO) {
+      // Judge the work of the frame without counting the deliberate spare turn.
+      return work !== undefined && interval < 500 && super.sampleQuality(work, work);
+    }
+    const action = this.#relief.add(interval, work);
+    if (action === 'resize') return true;
+    if (action !== 'measure' || !super.sampleQuality(interval, work)) return false;
+    this.#relief.warmUp();
     return true;
+  }
+
+  #atFloor() {
+    return this.meter.image !== 'belle' && (this.#relief.limited || this.meter.ratio === LEAST_RATIO);
+  }
+
+  /** Keep one frame in flight at the floor and yield a turn after it completes. */
+  readyToDraw(now: number) {
+    const { gl } = this;
+    if (!this.#atFloor() || gl.isContextLost()) return true;
+    if (this.#pending) {
+      if (gl.isSync(this.#pending) && gl.clientWaitSync(this.#pending, gl.SYNC_FLUSH_COMMANDS_BIT, 0) === gl.TIMEOUT_EXPIRED) return false;
+      this.#clearPending();
+      return false;
+    }
+    return now - this.lastDrawn >= SLOW_FRAME_SPACING;
+  }
+
+  override finish() {
+    super.finish();
+    this.#clearPending();
+    if (this.#atFloor()) this.#pending = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  }
+
+  override dispose() {
+    this.#clearPending();
+    super.dispose();
+  }
+
+  #clearPending() {
+    if (this.#pending && this.gl.isSync(this.#pending)) this.gl.deleteSync(this.#pending);
+    this.#pending = null;
   }
 
   protected override get depthTestBackdrop() { return true; }

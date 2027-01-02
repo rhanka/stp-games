@@ -185,6 +185,7 @@ export class SceneRenderer {
   #interval = 0;
   /** Time of the last frame that was drawn, or 0 when the one before was not. */
   #lastDrawn = 0;
+  protected get lastDrawn() { return this.#lastDrawn; }
   /** Matrices and areas of the last frame, then its look and its theme. */
   #eyes = new Float32Array(0);
   protected shown: { look: SceneLook | undefined; theme: Theme; camera: boolean } | null = null;
@@ -391,7 +392,7 @@ export class SceneRenderer {
     return true;
   }
 
-  /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality has just gone down. */
+  /** Call it at each frame of a round, with the time in milliseconds. Returns true when the quality changes. */
   measure(now: number): boolean {
     this.#interval = this.#lastDrawn > 0 ? now - this.#lastDrawn : 0;
     const slower = this.#interval > 0 && this.sampleQuality(this.#interval, this.#clock.last);
@@ -402,6 +403,12 @@ export class SceneRenderer {
 
   protected sampleQuality(interval: number, work?: number): boolean {
     return this.meter.add(interval, work);
+  }
+
+  /** Ends the timing sample when the application stops its animation loop. */
+  protected resetFrameTiming() {
+    this.#lastDrawn = 0;
+    this.#clock.forget();
   }
 
   /** Call it once the whole frame is sent, 2D shapes included. */
