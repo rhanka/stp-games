@@ -39,7 +39,8 @@ export class RunRenderer extends SteppedRenderer {
 
   /** Leave a spare turn at the floor, even when the clock cannot measure the work. */
   readyToDraw(now: number) {
-    return !this.meter.atFloor || this.lastDrawn === 0 || now - this.lastDrawn >= this.meter.spacing;
+    const elapsed = now - this.lastDrawn;
+    return !this.meter.atFloor || this.lastDrawn === 0 || !(elapsed >= 0 && elapsed < this.meter.spacing);
   }
 
   protected override paint(width: number, height: number, place: Placement, shot: Recorded = this.scene) {

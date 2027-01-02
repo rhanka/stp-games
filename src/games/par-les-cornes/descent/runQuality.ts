@@ -105,7 +105,8 @@ export class RunMeter extends FluidMeter {
   }
 
   override add(interval: number, work?: number) {
-    if (this.image === 'belle') return false;
+    if (this.image === 'belle' || !Number.isFinite(interval) || interval < 0) return false;
+    if (work !== undefined && (!Number.isFinite(work) || work < 0)) return false;
     // Without measured work, a turn that we deliberately skipped is not a slower frame.
     const cost = work ?? (interval > this.spacing + SPARE_TURN && interval < GAP ? interval : undefined);
     if (cost !== undefined) this.spacing = Math.min(MAX_SPACING, Math.max(MIN_SPACING, cost + SPARE_TURN));

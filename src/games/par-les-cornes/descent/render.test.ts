@@ -8,6 +8,7 @@ import { setup, VIEW } from '../../../gl3d/testContext';
 import { RunRenderer } from './render';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -29,7 +30,7 @@ function atFloor() {
   return { ...canvas, draw, advance(ms: number) { now += ms; } };
 }
 
-it.each(['pause', 'new round', 'context restore', 'hidden tab'] as const)('draws again at the floor after %s', moment => {
+it.each(['pause', 'new round', 'context restore', 'hidden tab', 'a backward clock jump'] as const)('draws again at the floor after %s', moment => {
   const { renderer, canvas, draw, named, advance } = atFloor();
   try {
     draw();
@@ -46,11 +47,31 @@ it.each(['pause', 'new round', 'context restore', 'hidden tab'] as const)('draws
         break;
       }
       case 'hidden tab': advance(60_000); break; // no animation callbacks while hidden
+      case 'a backward clock jump': advance(-10); break;
     }
     expect(renderer.ready()).toBe(true);
     draw();
     expect(named('drawElementsInstanced')).toHaveLength(2);
     expect(canvas.width).toBe(47);
+  } finally {
+    renderer.dispose();
+  }
+});
+
+it('keeps drawing at the floor after a NaN work measurement', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const { renderer, draw, named, advance } = atFloor();
+  try {
+    draw();
+    vi.mocked(performance.now).mockReturnValueOnce(NaN);
+    vi.advanceTimersByTime(3);
+    advance(33);
+    draw();
+    expect(renderer.ready()).toBe(false);
+    advance(33);
+    expect(renderer.ready()).toBe(true);
+    draw();
+    expect(named('drawElementsInstanced')).toHaveLength(3);
   } finally {
     renderer.dispose();
   }
