@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
+import { half } from '../../../gl3d/bake';
+import { MODEL_FLOATS } from '../../../gl3d/scene';
 import type { Renderer3D } from '../../../gl3d/types';
 import { LEVELS } from '../levels';
 import { createRace, stand } from '../race';
@@ -9,13 +11,33 @@ import { RIDER_IDS } from '../riders';
 import { createShow } from '../show';
 import { track } from '../testHands';
 import { createPlay } from './play';
-import { parseCar } from './rig';
+import { JOINTS, parseCar, RIDER_PAGE } from './rig';
 import type { Rigs } from './rigs';
 import { createWardrobe } from './wardrobe';
 
 const rig = (name: string) => { const bytes = gunzipSync(readFileSync(`${import.meta.dirname}/assets/rider-${name}.car`)); return parseCar(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer); };
 const rigs: Rigs = { board: { near: rig('board-near'), far: rig('board-far') }, skis: { near: rig('ski-near'), far: rig('ski-far') } };
 const centre = { angle: 0, place: 0, size: 1 };
+
+it('keeps both the body and sewn gear on a vertex-colour page, with valid joint pairs at every distance', () => {
+  // Textures use -1, -3 and -4 in atlasShaders, and -5 is the mountain strip.
+  expect([-1, -3, -4, -5]).not.toContain(RIDER_PAGE);
+  const valid = new Set(Array.from({ length: JOINTS }, (_, i) => half(i)));
+  const clothes = createWardrobe(() => rigs);
+  for (const id of RIDER_IDS) for (const detail of ['near', 'middle', 'far'] as const) {
+    while (!clothes.prepare([[id, detail]])) { /* finish this outfit */ }
+    const { vertices, indices } = clothes.copy(id, detail)!.rig.model;
+    const words = new Uint16Array(vertices.buffer, vertices.byteOffset, vertices.length * 2);
+    expect(indices.length).toBeGreaterThan(0);
+    for (const index of indices) {
+      const v = index * MODEL_FLOATS, at = 2 * v + 16;
+      if (!Number.isFinite(vertices[v] + vertices[v + 1] + vertices[v + 2]) ||
+        !valid.has(words[at]) || !valid.has(words[at + 2]) || words[at + 1] > half(1) || words[at + 3] !== half(RIDER_PAGE)) {
+        throw Error(`Bad ${id} ${detail} vertex ${index}`);
+      }
+    }
+  }
+});
 
 it.each([false, true])('draws only dressed riders, even with late files (reduced motion: %s)', (reducedMotion) => {
   let available = false;
