@@ -15,6 +15,7 @@ import { createWardrobe } from './wardrobe';
 
 const rig = (name: string) => { const bytes = gunzipSync(readFileSync(`${import.meta.dirname}/assets/rider-${name}.car`)); return parseCar(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer); };
 const rigs: Rigs = { board: { near: rig('board-near'), far: rig('board-far') }, skis: { near: rig('ski-near'), far: rig('ski-far') } };
+const centre = { angle: 0, place: 0, size: 1 };
 
 it.each([false, true])('draws only dressed riders, even with late files (reduced motion: %s)', (reducedMotion) => {
   let available = false;
@@ -41,7 +42,7 @@ it.each([false, true])('draws only dressed riders, even with late files (reduced
     return { race, play, draw };
   }
 
-  show.draw3d(r3, { qui: 'sacha' }, 0);
+  show.draw3d(r3, { qui: 'sacha' }, centre);
   expect(drawn).toEqual([]);
   const first = start();
   for (let i = 0; i < 10; i++) first.draw(i * 17);
@@ -65,7 +66,7 @@ it.each([false, true])('draws only dressed riders, even with late files (reduced
     next.draw(1000);
     expect(drawn).toEqual(['rider-0-0', 'rider-1-1', 'rider-2-1', 'rider-3-1', 'rider-4-1']);
     drawn = [];
-    show.draw3d(r3, { qui: hero }, 0);
+    show.draw3d(r3, { qui: hero }, centre);
     expect(drawn).toEqual([`show-${hero}`]);
   }
   show.dispose?.();

@@ -24,7 +24,7 @@ export function createShow(clothes = wardrobe): ShowcaseView {
   let waiting: ReturnType<typeof setTimeout> | undefined, last = 0, sign = 0, swing = 0, swingV = 0, shown: RiderId | null = null, began = 0, wanted = titleOutfits('sacha');
   return {
     changed,
-    draw3d(r3, options, angle) {
+    draw3d(r3, options, { angle, place, size }) {
       const id = isRider(options.qui) ? options.qui : 'sacha', recipe = CREW[id], [turn, back] = VIEW[id], tint = (k: number) => [(back >> 16) / 255 * k, ((back >> 8) & 255) / 255 * k, (back & 255) / 255 * k] as [number, number, number];
       const now = performance.now() / 1000, calm = r3.reducedMotion, dt = Math.min(.05, now - last);
       last = now;
@@ -33,10 +33,12 @@ export function createShow(clothes = wardrobe): ShowcaseView {
       const t = calm ? 0 : (now - began) % LONG, air = t > UP && t < DOWN, k = clamp((t - UP) / (DOWN - UP), 0, 1);
       const low = ease((t - .38) / .25) * (1 - ease((t - UP + .06) / .12)), land = clamp(1 - abs(t - DOWN - .1) / .2, 0, 1), high = air ? 4 * k * (1 - k) * .95 : 0;
       const q = ease(clamp((k - .05) / .87, 0, 1)), [flip, spin, roll, plank = 0] = recipe.turns, lean = recipe.lean ?? [0, 0, 0];
-      const { width, height } = r3, wide = ease(clamp((t - .45) / .5, 0, 1)) * (1 - ease(clamp((t - DOWN + .2) / .6, 0, 1))), far = (4.6 + 1.3 * wide) * (.5 + .5 * recipe.size) * Math.max(1, .8 * height / width), from = turn + angle;
+      const { width, height } = r3, wide = ease(clamp((t - .45) / .5, 0, 1)) * (1 - ease(clamp((t - DOWN + .2) / .6, 0, 1)));
+      const far = (4.6 + 1.3 * wide) * (.5 + .5 * recipe.size) * Math.max(1, .8 * height / width) / size;
+      const from = turn + angle, side = place * far * Math.tan(.25) * width / height * 1.5;
       area.width = width; area.height = height;
       perspective(projection, .5, width / height, .1, 100);
-      orbit(view, sin(from) * far, 1.02 * recipe.size + high * .55, cos(from) * far, from, -.02, 0);
+      orbit(view, sin(from) * far - cos(from) * side, 1.02 * recipe.size + high * .55, cos(from) * far + sin(from) * side, from, -.02, 0);
       const look: SceneLook = { whole: true, mood: { ...evening.mood!, haze: undefined,
         key: { direction: [sin(from + .75), .8, cos(from + .75)], color: [1.7, 1.45, 1.16], soft: .1 }, sky: [.62, .66, .86], bounce: [.46, .42, .5], exposure: 1.1, saturation: 1.12, vignette: .1, shine: 0,
         rim: { direction: [sin(from + 3.7), .5, cos(from + 3.7)], color: [1.1, .85, .95] },
