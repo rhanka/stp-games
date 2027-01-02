@@ -10,7 +10,7 @@ import { createStageCamera, fitPose, lensFor, type Pose } from '../../gl3d/stage
 import type { EyeView, Renderer3D, SceneLook, Vec3 } from '../../gl3d/types';
 import { STEP } from '../../core/loop';
 import { createMachine, keepOut, porthole } from './cabinet';
-import { BALLS, BEADS, type Cut, cutOf, hex, LIP, Pen, RAD, sideAt } from './kit';
+import { BALLS, BEADS, clamp, type Cut, cutOf, hex, LIP, Pen, RAD, sideAt } from './kit';
 import { ENDED, pushed, smooth, standing, TIME } from './motion';
 import { FLAT } from './part';
 import type { Ball, Rail, World } from './physics';
@@ -43,8 +43,7 @@ const ROUND_BALL = 0.9;
 const STAGE = { min: [-6.2, -0.6, -4], max: [6.2, 5, 22.5] } as const;
 
 const STEEL = hex(BALL);
-const SHEEN = hex('dfe8ff');
-const lightOfBall: [number, number, number, number] = [SHEEN[0], SHEEN[1], SHEEN[2], 0];
+const lightOfBall = hex('dfe8ff') as [number, number, number, number];
 /** Balls that glide, and the way of a ball in one step that no speed explains: it was put there. */
 const BALLS_AT_MOST = 4;
 const LEAP = 2;
@@ -52,8 +51,6 @@ const LEAP = 2;
 const WEIGHT = 24;
 /** How far a ball rolls on that comes at this speed on what carries it, before it comes back to its place. Backwards, how far it runs up before it goes. */
 const rolled = (speed: number, seconds: number) => speed * seconds * Math.exp(-seconds / 0.08);
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 export interface View3D {
   /** Before each update of the round: the ball is drawn on its way from this place to the next one. */
@@ -250,11 +247,11 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       if (!cut) scene.around?.(w);
       lamps?.still(w);
     };
-    return { cut, withLamps, machine, still, icon: porthole(scene, view), ball: BALLS[cut], bead: BEADS[cut] };
+    return { cut, withLamps, machine, still, icon: porthole(scene, view) };
   };
   let made: ReturnType<typeof make> | null = null;
 
-  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, mesh: Mesh = made!.ball) {
+  function sphere(r: Renderer3D, x: number, y: number, z: number, radius: number, mesh: Mesh = BALLS[made!.cut]) {
     r.push();
     r.translate(x, y, z);
     r.scale(radius);
@@ -410,7 +407,7 @@ export function createView3D(round: Round, sceneOf: (world: World) => Scenery): 
       r.pop();
       let live = 0;
       for (const q of sim.balls) if (q.live) { drawBall(r, q); live++; }
-      const bead = live > 2 && !cut ? BEADS[1] : made.bead;
+      const bead = BEADS[live > 2 && !cut ? 1 : cut];
       for (let i = 0; i < round.balls - 1; i++) sphere(r, -4.2 + 0.62 * i, 1.23, 20.66 + 0.115 * i, 0.27, bead);
       dust ??= FLAT.dust?.(round, wake, bubbles);
       dust?.solid(r, bead, sphere, glide);
