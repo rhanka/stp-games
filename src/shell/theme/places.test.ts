@@ -41,13 +41,13 @@ it('shows the letters of the language on the boxes that have some', async () => 
   expect(en['box-echecs']).toBe(fr['box-echecs']);
 });
 
-/** Parts that only some choices of an option need: they are chosen among the usual words (startPlan.ts), without pictures. */
-const WITHOUT_PICTURE = ['bocaux-de-sable-cols', 'bocaux-de-sable-dunes', 'bocaux-de-sable-hauts', 'bocaux-de-sable-secrets', 'echecs-apprendre', 'echecs-emo', 'echecs-salon', 'la-barque-coincee-jour', 'labyrinthe-foret', 'petit-saut-marche', 'petit-saut-midi', 'petit-saut-port', 'petit-saut-toits', 'petit-saut-vallee', 'petit-saut-village', 'ponts-et-ilots-bay', 'ponts-et-ilots-doubles', 'ponts-et-ilots-straits'];
+/** Parts chosen by text and Oz, whose chooser draws its artwork inline. */
+const WITHOUT_WEBP = ['bocaux-de-sable-cols', 'bocaux-de-sable-dunes', 'bocaux-de-sable-hauts', 'bocaux-de-sable-secrets', 'echecs-apprendre', 'echecs-emo', 'echecs-salon', 'flipper-magicien-d-oz', 'la-barque-coincee-jour', 'labyrinthe-foret', 'petit-saut-marche', 'petit-saut-midi', 'petit-saut-port', 'petit-saut-toits', 'petit-saut-vallee', 'petit-saut-village', 'ponts-et-ilots-bay', 'ponts-et-ilots-doubles', 'ponts-et-ilots-straits'];
 
-it('has a picture for each part of a game, the same in both lights, and no other', () => {
+it('ships exactly the WebP pictures used by part choosers in both lights', () => {
   expect(parts.length).toBeGreaterThan(1);
-  expect(parts).toEqual(expect.arrayContaining(WITHOUT_PICTURE));
-  const shown = parts.filter((part) => !WITHOUT_PICTURE.includes(part));
+  expect(parts).toEqual(expect.arrayContaining(WITHOUT_WEBP));
+  const shown = parts.filter((part) => !WITHOUT_WEBP.includes(part));
   expect(names.filter((name) => name.startsWith('part-')).sort()).toEqual(shown.map((part) => `part-${part}.webp`).sort());
 });
 
