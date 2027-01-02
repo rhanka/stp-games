@@ -119,7 +119,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       const p = at(j), q = at(j + 1), r = at(j + 2);
       const station = stations[i] + (offsets[j] + offsets[j + 1]) / 2;
       const kerbs = kerbEnds(road, i, p, q);
-      add(station * size / step, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs));
+      add(station * size / step, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs, !!sites?.house));
     }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);

@@ -11,7 +11,7 @@ import {assemble, unpack} from '../../src/games/degringolade/parts/streets/layou
 
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const round = v => Math.round(v * 100) / 100;
-const features = ['upperArch','awning','canopy','medallion','doubleShop','pilasters'];
+const features = ['upperArch','awning','canopy','medallion','doubleShop','pilasters','gallery','walnut','blue','burgundy','stoneRail'];
 const fields = ['bays','openings','levels','heads','balconies','shop','door','dormers','shutters','chimneys','arches','cornice','iron','statues','roof','materials',...features];
 const origin = (source, key) => source?.[key] ?? 'estimated';
 
@@ -48,7 +48,9 @@ function original(ring, a, b) {
 
 export function design(span, b, face={}, additions={}, near={}) {
   const evidence = [...new Set([...(face.evidence??[]),...(additions.evidence??[])])];
-  const count = Math.max(1, Math.round(span / (near.street === 'Place Vendôme' ? 4 : 3.15)));
+  const promenade = near.facesRoad && near.metres<30 && /Rivoli|Castiglione/.test(near.street);
+  const pavilion = near.facesRoad && near.metres<89 && near.street==='Place Charles de Gaulle';
+  const count = Math.max(1, Math.round(span / (promenade || near.street === 'Place Vendôme' ? 4.1 : 3.15)));
   const bays = additions.bays ?? face.bays ?? Array(count).fill(1);
   const n = bays.length, sum = bays.reduce((a,b)=>a+b,0);
   const eaves = b.height - (b.rise || Math.min(3.2, b.height*.15));
@@ -60,14 +62,16 @@ export function design(span, b, face={}, additions={}, near={}) {
   const openings = additions.openings ?? face.openings ?? bays.map(v=>round(Math.min(1.55, span*v/sum*.49)));
   const door = additions.door ?? face.door ?? -1;
   const shop = additions.shop ?? face.shop ?? (retail ? bays : []);
-  const heads = additions.heads ?? face.heads ?? bays.map(()=> 'flat');
-  const balconies = additions.balconies ?? face.balconies ?? (top>=4 ? [[2,0,n-1],[top,0,n-1]] : []);
+  const heads = additions.heads ?? face.heads ?? bays.map((_,i)=>pavilion && i>0 && i<n-1 ? 'peak' : 'flat');
+  const balconies = additions.balconies ?? face.balconies ??
+    (pavilion && top>=2 && n>=3 ? [[2,Math.floor((n-3)/2),Math.floor((n-3)/2)+2]] : top>=4 ? [[2,0,n-1],[top,0,n-1]] : []);
   const dormers = additions.dormers ?? face.dormers ?? (top>2 && span>4 ? 'p' : '-').repeat(n);
   const arches = additions.arches ?? (near.facesRoad && /Vendôme|Rivoli|Castiglione/.test(near.street));
-  const shutters = additions.shutters ?? false;
+  const shutters = additions.shutters ?? pavilion;
   const chimneys = additions.chimneys ?? (span>11 && top>2 ? Math.ceil(span/22) : 0);
+  const typical = {upperArch:pavilion,stoneRail:pavilion,gallery:promenade};
   const values = {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys,
-    ...Object.fromEntries(features.map(key=>[key,!!additions[key]]))};
+    ...Object.fromEntries(features.map(key=>[key,additions[key]??typical[key]??false]))};
   const source = Object.fromEntries(fields.map(k=>[k,additions.observed?.includes(k) ? 'observed' :
     k in additions ? 'estimated' : origin(face.source,k)]));
   const positive = v=>Number.isFinite(v)&&v>0;
@@ -136,7 +140,8 @@ export function compile(dir) {
       for(const key of result.evidence) assert(refs[key],record.id+' unknown reference '+key);
       sheet.faces.push({...header,...result});
       const {bays,openings,levels,heads,balconies,shop,door,dormers,arches,shutters,chimneys}=result.values;
-      const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad && near.metres<55) +
+      const reach = near.street==='Place Charles de Gaulle' ? 89 : near.street==='Place Vendôme' ? 80 : 55;
+      const flags = Number(!!arches) + 2*Number(!!shutters) + 4*Number(!!(face||additions)) + 8*Number(near.facesRoad && near.metres<reach) +
         features.reduce((v,key,i)=>v+(result.values[key] ? 16 << i : 0),0);
       drawings.push([edge,bays,openings,levels,heads.map(h=>h==='panel'?'a':h[0]).join(''),balconies,shop,door,dormers,flags,chimneys]);
     }

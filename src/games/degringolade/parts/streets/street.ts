@@ -42,7 +42,7 @@ export function kerbEnds(road: Axis[], i: number, a: Axis, b: Axis) {
 }
 
 /** Draw the mapped segment, including the outer wedge at a change of bearing. */
-export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, crossing: boolean, station: number, bridge: boolean, kerbs: number[][]) {
+export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, crossing: boolean, station: number, bridge: boolean, kerbs: number[][], paving = false) {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   const [vx, vz] = [dx / length, dz / length];
   const at = (s: number, d: number, h: number): V =>
@@ -97,6 +97,20 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
     const back = edge + sign * 1.5;
     m.use('felt');
     m.face(dim(curb, .87), up, at(from, outer, .124), at(to, outer, .124), at(to, back, -.033), at(from, back, -.033));
+    if (paving && detail > 1 && Math.abs(limit - edge) > 1.56) {
+      // Staggered courses across the wide pavement, clear of the sloping
+      // kerb and clipped at side streets. Do not paint over the carriageway.
+      const depth = Math.min(4.5, Math.abs(limit - back));
+      for (let d = 0; d < depth; d += .78) {
+        const k = Math.round(d / .78), lo = back + d * sign;
+        const hi = back + Math.min(depth, d + .76) * sign;
+        if (detail < 3) strip(dim(curb, .9), lo, hi, -.027, from, to);
+        else for (let p = from - (k % 2) * .68; p < to; p += 1.36) {
+          const t = Math.max(from, p), end = Math.min(to, p + 1.33);
+          if (end > t) strip(dim(curb, .9 + chance(station, p, k) * .09), lo, hi, -.026, t, end);
+        }
+      }
+    }
     if (detail > 1) {
       for (let s = from; s < to; s += 1.15) strip(dim(curb, .68), edge, outer, .13, s, Math.min(to, s + .024));
       if (from < 2 && to > 5 && chance(station, sign) < .35) {
