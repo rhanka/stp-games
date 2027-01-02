@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { LANGUAGES, PHONE, SHOTS, pixelSize, plan, pngSize } from './android-shots.mjs';
+import { READY } from '../src/games/flipper/tables/ready';
 
 const games = [{ id: 'flipper' }, { id: 'degringolade' }, { id: 'la-barque-coincee' }];
 
@@ -19,6 +20,8 @@ it('plans six pictures per game, in both languages, on a portrait phone of 1080 
 it('uses different tables, circuits and harbours, including a hard board in both views and a win', () => {
   const shots = plan(games).filter((shot) => shot.language === 'fr');
   expect(new Set(shots.filter(({ id }) => id === 'flipper').map(({ options }) => options.table)).size).toBe(5);
+  expect(READY).toHaveLength(10);
+  expect(shots.filter(({ id }) => id === 'flipper').every(({ options }) => READY.some(({ value }) => value === options.table))).toBe(true);
   const karts = shots.filter(({ id }) => id === 'degringolade');
   expect(new Set(karts.map(({ options }) => options.circuit)).size).toBe(4);
   expect(new Set(karts.map(({ options }) => options.bolide))).toEqual(new Set(['frelon', 'bulldog', 'lame', 'comete']));

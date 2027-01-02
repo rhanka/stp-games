@@ -44,11 +44,27 @@ and the exact answer to paste, is the owner's call with the console's wording.
 **Summary to paste:** `[TO CONFIRM]` — written once the owner has confirmed the host's logging and
 the absence of an account service online; the facts above are what it must say.
 
+### Flipper with the purchase switch on
+
+- Play processes the payment and supplies the price and current ownership. The app receives
+  the product ID and Play's purchase response. The native Play Billing client uses the purchase
+  token to acknowledge the unlock. The app sends no purchase data to the publisher’s site or any
+  purchase backend, and does not save a token, payment details, price, or Play account identity.
+- The origin keeps one local record, `stp-games.flipper.play-entitlement.v1`, containing the string
+  `true` after Play confirms ownership. It is removed on a successful online check without
+  ownership. Clearing site data erases it. An online restore is available with the same Play account.
+- The existing local parent code protects the in-app path to Play checkout. Play may collect and
+  expose order and payment information in its own systems. **[TO CONFIRM]** the data safety
+  answers for purchase history and data handled by Play using the signed build and the owner’s
+  actual Console access. Review Google’s current [data safety guidance](https://support.google.com/googleplay/android-developer/answer/10787469).
+
 ## Content rating (questionnaire answers, per app)
 
 Common to the three apps:
 
-- **Ads:** No. **In-app purchases:** No. **Price:** free.
+- **Ads:** No. **Download price:** free. **In-app purchases:** Yes only for purchase-enabled
+  Flipper. For the off build and the other two apps, No. If asked about random items, No. The
+  one-time Flipper product opens eight known tables.
 - **Users interact with each other / user-generated content shared with others:** No. Fact: the
   rating panel lets a player write a plain-text comment (500 characters at most) that is stored
   only in the device's local storage; with the accounts closed online, it is never transmitted or
@@ -58,16 +74,17 @@ Common to the three apps:
   `[TO CONFIRM]` that no account service answers online today.
 - **Location, contacts, calendar, photos, microphone, camera:** not used. Fact: no such permission
   in the manifest; the permissions check refuses anything not chosen.
-- **Declared target age:** 13+ (owner's decision, 26 Dec). The site's own age bands are wider and
-  children keep the site; the declared age can be widened later.
+- **Target audience:** The prior draft used 13+ (26 Dec). **[TO CONFIRM]** the actual intended
+  audience in the Console, including whether it includes children. Review the Families answers,
+  parent gate and Play approvals in [PURCHASE.md](PURCHASE.md) before enabling billing.
 
 **Flipper des histoires / Storybook Pinball** (`ca.senttech.games.flipper`):
 
-- A pinball game with seven tables whose stories come from classic books: Treasure Island, Twenty
+- A pinball game with ten tables whose stories come from classic books: Treasure Island, Twenty
   Thousand Leagues Under the Seas, Around the World in Eighty Days, the Odyssey, the Nine Worlds
   (Norse myths after Snorri Sturluson, about 1220), The Thousand and One Nights (after Antoine
-  Galland, 1704), and The Jungle Book (after Rudyard Kipling, 1894) — `src/games/flipper/texts.ts`,
-  `src/games/flipper/tables/`.
+  Galland, 1704), The Jungle Book, Hansel & Gretel, Sleeping Beauty, and Theseus & the
+  Minotaur. The shipped list comes from `src/games/flipper/tables/ready.ts` and `texts.ts`.
 - Cartoon graphics; no blood, no realistic injury, no weapons. `[TO CONFIRM]` how the questionnaire
   treats peril mentioned in classic tales.
 - Reading: short texts in French or English.
@@ -89,5 +106,4 @@ Common to the three apps:
   (`educational: true`, `src/games/la-barque-coincee/index.ts`).
 - Reading: short instructions in French or English.
 
-`[TO CONFIRM]` the rating the console computes for each app, and that it matches the declared 13+
-audience.
+`[TO CONFIRM]` the rating the console computes for each app, and that it matches the audience declared in the Console.

@@ -34,6 +34,21 @@ language. With `scripts/android-store.mjs` it also renders the 512×512 icon and
 foreground densities from the actual 3D models, and one 1024×500 game scene with the localized
 title for each language. Outputs go to `android/store/<id>/` and the generated resources.
 
+## Flipper purchase switch
+
+Set `VITE_FLIPPER_PLAY_BILLING=1` for **both** Vite and Gradle to build the internal billing
+variant. In Actions the Android build and the published Release web build read the repository
+variable of the same name. Leave it unset for the default release. Only the enabled Flipper
+wrapper loads Android Browser Helper Billing and adds `&billing=play` to its launcher query.
+The site checks for the wrapper’s app referrer and standalone display before applying locks.
+The permission audit requires `com.android.vending.BILLING` only for the enabled Flipper bundle.
+Follow the approval and device checks in [the release checklist](../docs/play-store/RELEASE.md).
+
+For local phone captures and the browser regression check, build the enabled web variant
+and run `node scripts/android-flipper-browser.mjs` under the local test wrapper. The script
+simulates the launcher and Play, and saves the French and English screenshots in `tmp/android`.
+Pass `off` when verifying the default build.
+
 ## `/.well-known/assetlinks.json`
 
 `node scripts/android-games.mjs assetlinks` writes `public/.well-known/assetlinks.json` from the

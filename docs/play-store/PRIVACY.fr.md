@@ -47,6 +47,8 @@ les fichiers du site et les jeux téléchargés afin de jouer hors ligne.
 Toute personne ayant accès à l'appareil peut lire, modifier ou supprimer ces données dans le
 navigateur.
 
+Lorsque les achats sont activés dans Flipper des histoires sur Google Play, Google Play traite l’achat unique. L’application vérifie auprès de Google Play si les tables sont débloquées et garde la réponse sur l’appareil pour le jeu hors ligne. Le site de l’éditeur ne reçoit ni jeton d’achat ni renseignements de paiement. Effacer les données du site supprime la copie sur l’appareil. Vous pouvez restaurer l’achat en ligne avec le compte Google Play utilisé pour l’achat.
+
 ## Ce qui passe par le réseau
 
 Votre navigateur envoie des requêtes HTTPS à games.sent-tech.ca pour obtenir les pages, scripts,

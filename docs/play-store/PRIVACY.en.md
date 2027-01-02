@@ -41,6 +41,8 @@ store site files and downloaded games for offline play.
 
 Anyone who uses the device can read, change or delete this data in the browser.
 
+When purchases are enabled in Storybook Pinball on Google Play, Google Play processes the one-time purchase. The app uses Google Play to check whether the tables have been unlocked and keeps that answer on this device so you can play offline. The publisher’s site receives no purchase token or payment details. Clearing site data removes the device’s copy of the unlock. You can restore it online using the Google Play account that bought it.
+
 ## What goes over the network
 
 Your browser makes HTTPS requests to games.sent-tech.ca for pages, scripts, styles, fonts, images,

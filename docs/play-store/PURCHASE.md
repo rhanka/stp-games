@@ -12,15 +12,15 @@ current tables share one lifetime unlock. All ten are free in a regular browser.
   lists current purchases. Payment Request uses `https://play.google.com/billing` and the SKU
   `flipper_all_tables`. Play controls the amount charged. A regular browser, including one
   with the solo URL, remains free. Check the Flipper Android app referrer, standalone display
-  and the solo mark together. An unverified Custom Tab stays free. No alternate checkout.
-  [Chrome TWA guide, updated 2026-10-15, checked 2027-01-01](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing) · [Play Payments policy, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/9858738)
+  and the enabled launcher query together. An unverified Custom Tab stays free.
+  [Chrome TWA guide, updated 2026-10-15, checked 2027-01-01](https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing) · [Play Payments policy, checked 2027-01-01](https://support.google.com/googleplay/android-developer/answer/9858738) · [Google’s TWA detection example, checked 2027-01-01](https://web.dev/learn/pwa/detection)
 - **Acknowledge within three days after a purchase becomes PURCHASED.** Pending payments
   grant nothing. Play refunds and revokes unacknowledged payments. Digital Goods has no
   JavaScript acknowledgement method. Google’s TWA guide uses a backend. Play’s integration
   guide also documents native `BillingClient.acknowledgePurchase` for client-only apps.
   For the internal trial, native code queries the exact product, checks PURCHASED, and
   acknowledges it before exposing ownership to the page. The unlock is never consumed.
-  [Play Billing integration, checked 2027-01-01](https://developer.android.com/google/play/billing/integrate#process) · [Chromium Digital Goods IDL, checked 2027-01-01](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/payments/goods/digital_goods_service.idl)
+  [Play Billing integration, checked 2027-01-01](https://developer.android.com/google/play/billing/integrate#process) · [Android Browser Helper Billing 1.2.0, checked 2027-01-01](https://github.com/GoogleChrome/android-browser-helper/tree/billing-1.2.0/playbilling) · [Chromium Digital Goods IDL, checked 2027-01-01](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/payments/goods/digital_goods_service.idl)
 - **Restore, offline and refunds.** Query current ownership on launch, return to the app,
   reconnect and manual restore. Use the same Play account after clearing site data or moving
   to another device. A word from the payment sheet alone grants nothing. Keep a local boolean

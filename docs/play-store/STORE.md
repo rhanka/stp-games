@@ -1,10 +1,9 @@
 # Google Play store listings — the three apps
 
 Draft texts for the three apps of `android/games.json`, in both languages. The owner pastes them
-into the Play Console; the character counts are verified below each limit. Owner's decisions
-(26 Dec): free, no payment, no ads, no account; one sentence with the address of the free site, no
-button. The declared age is 13+ for the three apps; children keep the site, and the declared age
-can be widened later.
+into the Play Console; the character counts are verified below each limit. All three downloads are free, with no ads or game account. Storybook Pinball’s purchase-enabled
+copy is below. Confirm the target audience in [FORMS.md](FORMS.md) and use the text for the build
+being submitted.
 
 The Android workflow's `android-store-pictures` artifact contains the icon, feature graphics
 and phone pictures for each listing. Chromium renders the icon from the game's 3D models and
@@ -18,17 +17,18 @@ captures the scenes for the feature graphics and phone pictures.
 
 **Titre (30 max — 21) :** Flipper des histoires
 
-**Description courte (80 max — 66) :** Un flipper qui raconte des histoires, gratuit, sans pub ni compte.
+**Description courte (80 max) :** Deux tables gratuites, huit avec un achat unique. Sans publicité.
 
 **Description longue :**
 
-Flipper des histoires est un flipper qui raconte des histoires : sept tables, deux flippers, une
+Flipper des histoires est un flipper qui raconte des histoires : dix tables, deux flippers, une
 balle puis plusieurs. Visez, attendez le bon moment, suivez l'histoire jusqu'au bout.
 
-Gratuit, sans publicité, sans achat intégré et sans compte. L'application ouvre ce jeu sur
-games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
+L’Île au trésor et Vingt mille lieues sous les mers sont gratuites. Un achat unique dans
+l’application ouvre les huit autres tables sans limite de durée. Sans publicité ni compte de jeu.
+Les dix tables sont gratuites sur games.sent-tech.ca.
 
-- Sept tables et leurs histoires, en français et en anglais.
+- Dix tables et leurs histoires, en français et en anglais.
 - Se joue hors connexion une fois le premier téléchargement terminé ; chaque table ouverte une fois
   est ensuite gardée sur l’appareil.
 - Au doigt, sur téléphone ou tablette.
@@ -44,17 +44,18 @@ games.sent-tech.ca, le site de jeux gratuits de l'éditeur.
 
 **Title (30 max — 17) :** Storybook Pinball
 
-**Short description (80 max — 54) :** A pinball that tells stories, free, no ads or account.
+**Short description (80 max) :** Two free tables, eight with a one-time purchase. No ads.
 
 **Long description :**
 
-Storybook Pinball is a pinball that tells stories: seven tables, two flippers, one ball then
+Storybook Pinball is a pinball that tells stories: ten tables, two flippers, one ball then
 several. Aim, wait for the right moment, follow the story to its end.
 
-Free, with no ads, no in-app purchases and no account. The app opens this game on
-games.sent-tech.ca, the publisher's free games site.
+Treasure Island and Twenty Thousand Leagues Under the Seas are free. One in-app purchase
+unlocks the other eight tables for life. No ads or game account. All ten tables are free on
+games.sent-tech.ca.
 
-- Seven tables and their stories, in French and in English.
+- Ten tables and their stories, in French and in English.
 - Playable offline once the first download has finished; each table opened once is then kept on the
   device.
 - By touch, on phone or tablet.
@@ -64,6 +65,19 @@ games.sent-tech.ca, the publisher's free games site.
 - Like any site, the host sees ordinary connection data (IP address, browser headers); when the
   rating panel opens, the page asks the host whether an account service exists — accounts are
   closed online today.
+
+---
+
+### If the first public build ships with purchases off
+
+Use the same titles, count and offline wording. Replace the short descriptions and the
+purchase paragraphs above with these texts.
+
+- **FR court** Dix tables de flipper inspirées des livres. Gratuit, sans publicité.
+- **FR long** Les dix tables sont gratuites dans l’application et sur games.sent-tech.ca.
+  Sans publicité ni compte de jeu.
+- **EN short** Ten pinball tables inspired by books. Free, with no ads.
+- **EN long** All ten tables are free in the app and on games.sent-tech.ca. No ads or game account.
 
 ---
 
@@ -190,6 +204,8 @@ From the `android-store-pictures` artifact of the Android workflow, in `android/
 - [ ] Phone screenshots: `phone-1-fr.png` … `phone-6-fr.png` and `phone-1-en.png` … `phone-6-en.png`
       (1080 × 1920 PNG) — real captures of the games in play from `scripts/android-shots.mjs`, six
       per game in each language.
-- [ ] Short description, long description, title: the texts above.
+- [ ] Short description, long description, title: the texts above. For the purchase-enabled
+      Flipper listing, review the phone images against the description and add a locked chooser
+      capture from the Play-signed build. Several gameplay images show tables from the unlock.
 - [ ] Privacy policy: the URL of `privacy.html` / `confidentialite.html` on the site (see
       `PRIVACY.en.md` / `PRIVACY.fr.md`), once `CONTACT_EMAIL` is set and the web build is deployed.

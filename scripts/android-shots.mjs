@@ -23,7 +23,7 @@ export const pixelSize = (device) => ({
 });
 /** The languages of the listings, and the browser locale that selects each. */
 export const LANGUAGES = [['fr', 'fr-FR'], ['en', 'en-GB']];
-const TABLES = ['ile-au-tresor', 'vingt-mille-lieues', 'tour-du-monde', 'odyssee', 'neuf-mondes'];
+const TABLES = ['ile-au-tresor', 'vingt-mille-lieues', 'livre-de-la-jungle', 'belle-au-bois-dormant', 'thesee-et-le-minotaure'];
 
 /** Each frame comes from a new round, with its own table, scenery, view or puzzle. */
 /** @type {Record<string, { options: Record<string, string>, level?: number, win?: boolean }[]>} */
@@ -80,6 +80,7 @@ async function startRound(page, base, id, options) {
   }, null, { timeout: 60_000 });
   const form = page.locator('form').filter({ has: page.locator('button.g-play') });
   for (const [name, value] of Object.entries(options)) {
+    if (id === 'flipper' && name === 'table') continue;
     if (id === 'degringolade' && ['bolide', 'pilote', 'circuit'].includes(name)) continue;
     const group = form;
     const radioSelector = `input[name="${name}"][value="${value}"]`;
@@ -94,6 +95,13 @@ async function startRound(page, base, id, options) {
   }
   await form.locator('button.g-play').tap({ timeout: 60_000 });
   if (id === 'degringolade') await startKartCarousel(page, options);
+  if (id === 'flipper') {
+    const chooser = page.locator('.flipper-selection');
+    const index = await chooser.locator(`[data-table-choice="${options.table}"]`).evaluate(element =>
+      [...element.parentElement.children].indexOf(element));
+    await chooser.locator('.carousel__dots button').nth(index).tap();
+    await page.locator(`.flipper-selection[data-table="${options.table}"] [data-round-confirm="table"]`).tap();
+  }
   await page.locator('.stage canvas').waitFor({ state: 'visible', timeout: 30_000 });
 }
 
