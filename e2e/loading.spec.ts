@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
 import { keptMark, type PackFile, readShare, readShares, type Share } from '../src/pwa/pack';
 import { gamesAsked } from './asked';
-import { Driver, settled } from './driver';
+import { downloadGame, Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { keepSmallGames, takenByWorker } from './kept';
 import { changedPixels, decodePng } from './pixels';
