@@ -131,6 +131,7 @@ try {
         await dialog.locator('input[type=password]').fill('1357');
         await dialog.locator('button[type=submit]').tap();
         await expect(buy).toHaveCount(0);
+        assert.equal(await page.evaluate(() => window.googlePlayFixture.requests), 0);
         await dialog.locator('input[type=password]').fill('2468');
         await dialog.locator('button[type=submit]').tap();
         await expect(buy).toBeVisible();
@@ -148,6 +149,14 @@ try {
         await page.evaluate(() => window.dispatchEvent(new Event('online')));
         await expect(chooser.getByText(note)).toBeVisible();
         assert.equal(await page.evaluate(key => localStorage.getItem(key), CACHE), null);
+        await chooser.getByRole('button', { name: label }).tap();
+        await dialog.locator('input[type=password]').fill('2468');
+        await dialog.locator('button[type=submit]').tap();
+        await fixture(page, { owned: true });
+        await dialog.getByRole('button', { name: 'Restaurer l’achat' }).tap();
+        await expect(dialog).toHaveCount(0);
+        await expect(chooser.getByText(note)).toHaveCount(0);
+        assert.equal(await page.evaluate(key => localStorage.getItem(key), CACHE), 'true');
       }
       for (const table of ['ile-au-tresor', 'vingt-mille-lieues']) {
         await choose(page, mark, table);
