@@ -3,13 +3,15 @@ import type { Placement, Recorded } from '../../../gl3d/renderer';
 import { atlasShaders } from '../../../gl3d/wcr1/atlasShaders';
 import { snowShaders } from './snowShader';
 import type { Batch, SceneInit } from '../../../gl3d/scene';
-import type { Quality } from '../../../gl3d/quality';
+import { MOST_PIXELS, type Quality } from '../../../gl3d/quality';
 import { RunMeter } from './runQuality';
 import { RIDER_PAGE } from './rig';
 
 /** The renderer of the run: the riders on their rig, the painted horizon, the marks and the soft discs, the snow. */
 export class RunRenderer extends SteppedRenderer {
   declare protected readonly meter: RunMeter;
+  readonly #opaque: Batch[] = [];
+  readonly #blended: Batch[] = [];
 
   constructor(gl: WebGL2RenderingContext, init: SceneInit) {
     const own = { ...init, level: init.level === 'low' ? 'low' : 'medium' } as const;
@@ -52,7 +54,22 @@ export class RunRenderer extends SteppedRenderer {
     const { camera, batches } = shot;
     if (this.failure !== undefined || camera?.views.length !== 1) return super.paint(width, height, place, shot);
     super.paint(width, height, place, { ...shot, camera: null });
-    this.drawBatches(width, height, place, batches.filter(batch => !batch.translucent), camera.views);
+    // A still batch keeps its original position, even when its strip of snow is recycled.
+    // Draw the riders first and the panorama last so depth can reject covered pixels.
+    const opaque = this.#opaque, blended = this.#blended;
+    opaque.length = blended.length = 0;
+    let horizon: Batch | undefined;
+    for (const batch of batches) {
+      if (!batch.count) continue;
+      if (batch.translucent) blended.push(batch);
+      else if (batch.model?.atlas) horizon = batch;
+      else if (batch.model?.joints) opaque.push(batch);
+    }
+    for (const batch of batches) {
+      if (batch.count && !batch.translucent && !batch.model?.joints && !batch.model?.atlas) opaque.push(batch);
+    }
+    if (horizon) opaque.push(horizon);
+    this.drawBatches(width, height, place, opaque, camera.views);
     // The sky triangle fills depth 1 after the opaque shapes and before the powder and tracks blend over it.
     const { gl } = this;
     gl.enable(gl.DEPTH_TEST);
@@ -61,7 +78,8 @@ export class RunRenderer extends SteppedRenderer {
     this.drawBackdrop(width, height);
     gl.depthMask(true);
     gl.depthFunc(gl.LESS);
-    this.drawBatches(width, height, place, batches.filter(batch => batch.translucent), camera.views);
+    if (blended.length) this.drawBatches(width, height, place, blended, camera.views);
+    else gl.enable(gl.BLEND);
   }
 
   protected override free(batch: Batch) {
@@ -113,5 +131,17 @@ export class RunRenderer extends SteppedRenderer {
       fragment = fragment.replace('flat in vec4 vColor;', 'in vec4 vColor;');
     }
     return snowShaders(vertex, fragment, this.level !== 'low');
+  }
+}
+
+/** The race owns the full canvas. On touch screens use the samples for resolution instead of MSAA. */
+export class RaceRenderer extends RunRenderer {
+  static override readonly beside = (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
+
+  override pixelRatioFor(width: number, height: number, device: number) {
+    const ratio = super.pixelRatioFor(width, height, device);
+    const short = Math.min(width, height);
+    if (this.meter.software || this.meter.image === 'belle' || short * device < 720) return ratio;
+    return Math.max(720 / short, Math.min(ratio, Math.sqrt(MOST_PIXELS / (width * height))));
   }
 }

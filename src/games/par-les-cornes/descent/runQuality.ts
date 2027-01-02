@@ -72,23 +72,23 @@ export class RunQuality {
 /** The ski's sampling and pacing policy, around the meter's usual quality steps. */
 export class RunMeter extends FluidMeter {
   #relief = new RunQuality();
-  readonly #software: boolean;
+  readonly software: boolean;
   spacing = MIN_SPACING;
 
   constructor(init: SceneInit, software = false) {
     super('par-les-cornes', init.level, init.memory ?? null, [
       { level: 'medium', ratio: 1, cost: 1 },
-      { level: 'medium', ratio: 0.84, cost: 0.72 },
-      { level: 'low', ratio: 0.95, cost: 0.58 },
-      { level: 'low', ratio: 0.8, cost: 0.43 },
+      { level: 'low', ratio: 1, cost: 0.65, most: 32 },
+      { level: 'low', ratio: 0.95, cost: 0.58, most: 32 },
+      { level: 'low', ratio: 0.8, cost: 0.43, most: 32 },
       { level: 'low', ratio: LEAST_RATIO, cost: 0.13 },
     ]);
-    this.#software = software;
+    this.software = software;
     this.resetRelief();
   }
 
   override get level() {
-    return this.#software && this.atFloor ? 'low' : super.level;
+    return this.atFloor ? 'low' : super.level;
   }
 
   override get ratio() {
@@ -105,8 +105,8 @@ export class RunMeter extends FluidMeter {
   resetRelief() {
     // Give the first picture room to finish. Quick work shortens the spacing
     // and gets the same chance to recover as a mid-race drop.
-    this.spacing = this.#software ? MAX_SPACING : MIN_SPACING;
-    return this.#relief.newRound(this.#software);
+    this.spacing = this.software ? MAX_SPACING : MIN_SPACING;
+    return this.#relief.newRound(this.software);
   }
 
   rewarm() {
@@ -119,7 +119,8 @@ export class RunMeter extends FluidMeter {
     if (work !== undefined && (!Number.isFinite(work) || work < 0)) return false;
     // Without measured work, a turn that we deliberately skipped is not a slower frame.
     const cost = work ?? (interval > this.spacing + SPARE_TURN && interval < GAP ? interval : undefined);
-    if (cost !== undefined) this.spacing = Math.min(MAX_SPACING, Math.max(MIN_SPACING, cost + SPARE_TURN));
+    // Adding a whole turn to 25 ms misses the second refresh on a 60 Hz tablet.
+    if (cost !== undefined) this.spacing = !this.software && cost <= 50 ? 30 : Math.min(MAX_SPACING, Math.max(MIN_SPACING, cost + SPARE_TURN));
     if (super.ratio === LEAST_RATIO) return work !== undefined && interval < GAP && super.add(work, work);
     const action = this.#relief.add(interval, work);
     if (action === 'resize') return true;

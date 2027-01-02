@@ -1,6 +1,33 @@
 import { expect, it } from 'vitest';
 import { testTheme } from '../../../core/testing';
+import { fakeContext } from '../../../gl3d/testContext';
+import { RaceRenderer } from './render';
 import { RunMeter, RunQuality } from './runQuality';
+
+it('keeps 720 lines on a tablet even with a saved bottom step, in either orientation', () => {
+  const { gl } = fakeContext();
+  const renderer = new RaceRenderer(gl as unknown as WebGL2RenderingContext, {
+    view: { width: 624, height: 390 }, name: 'par-les-cornes', theme: testTheme, reducedMotion: false,
+    memory: { key: 'test', store: { getItem: () => '{"step":4,"wait":9}', setItem() {} } },
+  });
+  for (const [width, height, dpr] of [[1280, 800, 1.5], [1000, 600, 2], [600, 1000, 2], [1920, 1080, 1]]) {
+    expect(Math.round(Math.min(width, height) * renderer.pixelRatioFor(width, height, dpr))).toBe(720);
+  }
+  renderer.setImage('belle');
+  expect(renderer.pixelRatioFor(1280, 800, 1.5)).toBeGreaterThan(1);
+  renderer.dispose();
+});
+
+it('drops detail on a prolonged stall and admits the next 30 Hz picture after 25 ms of work', () => {
+  const meter = new RunMeter({ view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: false });
+  for (let i = 0; i < 5; i++) meter.add(300);
+  expect([meter.level, meter.atFloor]).toEqual(['low', true]);
+  for (let i = 0; i < 60; i++) {
+    meter.add(1000 / 30, 25);
+    expect(meter.spacing).toBeGreaterThan(1000 / 60);
+    expect(meter.spacing).toBeLessThan(1000 / 30);
+  }
+});
 
 it('starts software drawing light, respects belle and retries after quick pictures', () => {
   const init = { view: { width: 1280, height: 800 }, theme: testTheme, reducedMotion: false };
