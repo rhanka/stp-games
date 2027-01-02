@@ -957,28 +957,21 @@ input.g-field {
    of their shadows: the same, or less on a low screen. --g-q is the width of the picture of the place: the same, or more on a very high one,
    which it must cover up to its top. */
 .g-scene {
-  --g-h: 100vh;
+  --g-h: var(--g-room-height);
   --g-p: min(100vw, max(40rem, var(--g-h)) * .5625);
-  --g-w: var(--g-p);
+  --g-w: clamp(15rem, (var(--g-h) - var(--g-dock-lift, 0px) - 22.5rem) * 1.34, var(--g-p));
   --g-q: max(var(--g-p), (var(--g-h) - 11.5rem) * .585);
   position: relative;
   display: grid;
   grid-template-rows: auto auto 1fr minmax(3.5625rem, auto); /* the last one waits for the row of chips: the ground never moves */
   justify-items: center;
   box-sizing: border-box;
-  min-height: max(40rem, 100vh);
-  min-height: max(40rem, 100svh);
-  padding-bottom: 5.25rem;
+  min-height: var(--g-room-height);
+  padding-bottom: calc(var(--g-dock-height) + var(--g-dock-lift, 0px) + .375rem);
   background: var(--st-semantic-game-room-shade);
   color: var(--st-semantic-game-room-text);
   overflow: hidden;
   isolation: isolate;
-}
-
-@supports (height: 1svh) {
-  .g-scene {
-    --g-h: 100svh;
-  }
 }
 
 /* The place of the game, then the shadows. Both hang from the foot of the choice, in the third row, so that the characters meet their shadows on
@@ -1131,6 +1124,9 @@ input.g-field {
 
 /* A level of two words takes two lines. */
 .g-level .g-plate {
+  width: max-content;
+  min-width: min(6.75rem, 100% - .5rem);
+  max-width: min(6.75rem, 100%);
   line-height: 1.1875rem;
   text-align: center;
 }
@@ -1157,27 +1153,25 @@ input.g-field {
   text-align: center;
 }
 
-/* Last in the form, right after the scene or after the settings: it stays at the bottom of the screen until the form ends. */
+/* The scene reserves the dock's space even when the visual viewport is shorter than the layout viewport. */
 .g-dock {
-  position: sticky;
-  bottom: 0;
+  position: var(--g-dock-position);
+  inset-inline: 0;
+  bottom: var(--g-dock-bottom);
   z-index: 2;
   display: flex;
   gap: .75rem;
   box-sizing: border-box;
   width: 100%;
-  padding: .5rem 1.5rem max(.875rem, env(safe-area-inset-bottom));
+  padding: .5rem max(1.5rem, env(safe-area-inset-right)) var(--g-dock-inset) max(1.5rem, env(safe-area-inset-left));
   max-width: 30rem;
   margin-inline: auto;
+  margin-block: calc(-1 * var(--g-tall-start) * (var(--g-dock-height) + var(--g-dock-lift))) var(--g-dock-lift);
   pointer-events: none;
 }
 
 .g-dock > * {
   pointer-events: auto;
-}
-
-.g-scene + .g-dock {
-  margin-top: -4.875rem;
 }
 
 .g-dock .g-play {
@@ -1569,12 +1563,6 @@ a.g-slab:active,
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 
-  /* No level to choose: one column is enough. */
-  .g-scene:not(:has(.g-level, .g-slabs)) {
-    min-height: max(20rem, 100vh);
-    min-height: max(20rem, 100svh);
-  }
-
   .g-scene:has(.g-level, .g-slabs) {
     --g-w: clamp(15rem, (var(--g-h) - 11rem) * 1.34, 24rem);
     --g-side: calc(var(--g-w) + 1rem);
@@ -1582,8 +1570,6 @@ a.g-slab:active,
 
     grid-template-rows: auto 1fr auto;
     grid-template-columns: minmax(0, 1fr) var(--g-side);
-    min-height: max(20rem, 100vh);
-    min-height: max(20rem, 100svh);
   }
 
   .g-scene:has(.g-slabs) {

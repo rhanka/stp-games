@@ -38,6 +38,7 @@ import type { Voice } from '../voice/voice';
 import { createStartForm, followFailure } from './startForm';
 import { levelRank, planStart } from './startPlan';
 import { Chips, LevelChoice, StartScene } from './StartScene';
+import { StartOpening, StartScreen } from './StartScreen';
 import { texts } from './startTexts';
 import { Icon } from './theme/Icon';
 import { SettingsLink, SoloUpdateNotice, useStartScreen } from './UpdateNotice';
@@ -134,7 +135,8 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
   /** The notice of a part has gone with the focus: it goes to the round, or to the choice while the round still waits for something else. */
   const toRound = () => {
     const play = formElement.current?.querySelector<HTMLButtonElement>('button[type="submit"]');
-    (play?.disabled ? formElement.current!.querySelector<HTMLElement>('input:checked') : play)?.focus();
+    if (play?.disabled) formElement.current?.querySelector<HTMLElement>('input:checked')?.focus();
+    else play?.focus({ preventScroll: true });
   };
 
   const [help, setHelp] = useState(false);
@@ -291,7 +293,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
     </section>
   );
   return (
-    <main class={Showcase ? 'g-theme g-start g-exhibit' : 'g-theme g-start'}>
+    <StartScreen showcase={!!Showcase}>
       <form
         ref={formElement}
         onSubmit={(event) => {
@@ -299,45 +301,46 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           launch();
         }}
       >
-        <StartScene
-          meta={meta}
-          showcase={!!Showcase}
-          helpButton={helpButton}
-          characters={!selection && plan.pawns}
-          voice={module.voice !== undefined}
-          onHelp={askHelp}
-          notes={(
-            <>
-              {alone && <SoloUpdateNotice />}
-              {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
-              {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
-              {parts}
-              {!selection && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
-              {[leftPart, opensChooser || part === leftPart ? undefined : part].map((value, index) =>
-                value !== undefined && <ChosenPart key={index} id={meta.id} value={value} onFreed={toRound} />)}
-              {keptNote && <p class="g-kept">{keptNote}</p>}
-              <TimeLeft meta={played} />
-            </>
-          )}
-        >
-          {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : !selection && (
-            <>
-              {LevelMap && levelOption && won && path ? (
-                <>
-                  {plan.row && <Chips option={plan.row} {...choose(plan.row)} />}
-                  <LevelMap option={levelOption} mode={options[path.mode]} fixed={path.fixed[options[path.mode]]} won={won}
-                    resumed={left?.[path.mode] === options[path.mode] ? left?.[levelOption.id] : undefined} {...choose(levelOption)} />
-                </>
-              ) : (
-                <>
-                  <LevelChoice characters={charactersOf(meta)} plan={plan} beyond={beyond} {...choose(plan.level)} />
-                  {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
-                </>
-              )}
-            </>
-          )}
-        </StartScene>
-        {settingsPanel}
+        <StartOpening>
+          <StartScene
+            meta={meta}
+            showcase={!!Showcase}
+            helpButton={helpButton}
+            characters={!selection && plan.pawns}
+            voice={module.voice !== undefined}
+            onHelp={askHelp}
+            notes={(
+              <>
+                {alone && <SoloUpdateNotice />}
+                {(state.phase === 'refused' || state.phase === 'stopped') && <p class="notice" role="alert">{state.message}</p>}
+                {state.phase === 'failed' && <p class="notice" role="alert">{texts.failed}</p>}
+                {parts}
+                {!selection && plan.variant && <Chips option={plan.variant} {...choose(plan.variant)} />}
+                {[leftPart, opensChooser || part === leftPart ? undefined : part].map((value, index) =>
+                  value !== undefined && <ChosenPart key={index} id={meta.id} value={value} onFreed={toRound} />)}
+                {keptNote && <p class="g-kept">{keptNote}</p>}
+                <TimeLeft meta={played} />
+              </>
+            )}
+          >
+            {Showcase ? <Showcase module={module} age={chosenAge.peek() ?? '3-6'} options={options} choose={form.choose} /> : !selection && (
+              <>
+                {LevelMap && levelOption && won && path ? (
+                  <>
+                    {plan.row && <Chips option={plan.row} {...choose(plan.row)} />}
+                    <LevelMap option={levelOption} mode={options[path.mode]} fixed={path.fixed[options[path.mode]]} won={won}
+                      resumed={left?.[path.mode] === options[path.mode] ? left?.[levelOption.id] : undefined} {...choose(levelOption)} />
+                  </>
+                ) : (
+                  <>
+                    <LevelChoice characters={charactersOf(meta)} plan={plan} beyond={beyond} {...choose(plan.level)} />
+                    {plan.row && <Chips option={plan.row} {...choose(plan.row)} hideLegend />}
+                  </>
+                )}
+              </>
+            )}
+          </StartScene>
+        </StartOpening>
         <div class="g-dock">
           {hasSettings && (
             <button
@@ -362,6 +365,7 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
             {Showcase ? <span class="visually-hidden">{submit}</span> : submit}
           </button>
         </div>
+        {settingsPanel}
       </form>
       <div class="g-panel g-about-game">
         <p class="g-summary">{meta.summary}</p>
@@ -393,6 +397,6 @@ export function GamePage({ module, games, takeFocus = false }: GamePageProps) {
           </button>
         )}
       </div>
-    </main>
+    </StartScreen>
   );
 }

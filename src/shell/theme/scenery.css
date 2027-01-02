@@ -521,10 +521,55 @@ body:has(.page) {
 
 /* 5. The start of a game. Its place and its characters are in games.css. */
 
+.g-start {
+  --g-room-height: var(--g-visible-height, 100vh);
+  --g-tall-start: 0;
+  --g-dock-position: fixed;
+  --g-dock-bottom: 0px;
+  --g-dock-inset: max(1.5rem - .625rem * var(--g-tall-start), env(safe-area-inset-bottom));
+  --g-dock-height: calc(4rem + var(--g-dock-inset));
+  overflow-anchor: none; /* Opening or downloading a game keeps the top of its scene in view. */
+}
+
+@supports (height: 1svh) {
+  .g-start {
+    --g-room-height: var(--g-visible-height, 100svh);
+  }
+}
+
+/* An installed app can be drawn under a system bar that has no reported inset. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .g-start {
+    --g-dock-inset: max(.875rem, 84px * (1 - var(--g-tall-start)), env(safe-area-inset-bottom));
+  }
+}
+
 .g-start form {
+  --g-dock-lift: calc(6rem * var(--g-tall-start));
   display: block;
   justify-items: normal; /* applies to blocks too: the scene would shrink to its content */
   margin: 0;
+}
+
+@media (min-height: 37.5rem) {
+  .g-start {
+    --g-tall-start: 1;
+    --g-dock-position: relative;
+    --g-dock-bottom: auto;
+  }
+}
+
+.g-opening {
+  height: var(--g-room-height);
+  background: var(--st-semantic-game-room-shade);
+}
+
+.g-opening[data-scrollable] .g-opening-view {
+  max-height: calc(100% - var(--g-dock-height) - var(--g-dock-lift, 0px));
+  overflow: auto;
+  overscroll-behavior-y: auto;
+  scroll-padding-block: .5rem;
+  clip-path: inset(0 .5rem); /* Leave the page reachable at the edges without narrowing the scene. */
 }
 
 .g-start .g-bar > :first-child {
@@ -651,11 +696,6 @@ body:has(.page) {
   padding-bottom: 5.875rem;
 }
 
-/* The dock rests on the panel, as it does on the table. */
-.g-settings + .g-dock {
-  margin-top: -4.875rem;
-}
-
 /* As wide as the screen: its focus is drawn inside. */
 .g-theme .g-settings:focus-visible {
   outline-offset: -3px;
@@ -668,11 +708,15 @@ body:has(.page) {
 
 /* What the keyboard reaches is never left behind the dock. */
 :root:has(.g-dock) {
-  scroll-padding-bottom: 6rem;
+  scroll-padding-bottom: max(6rem, 4.5rem + env(safe-area-inset-bottom));
 }
 
 .g-about-game {
   padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+}
+
+.g-start:has(.g-dock) .g-about-game {
+  padding-bottom: calc(var(--g-dock-height) + var(--g-dock-lift, 0px));
 }
 
 .g-summary {
@@ -740,10 +784,7 @@ body:has(.page) {
 /* A small phone, or one whose browser keeps its bars: the characters are smaller, and every choice stays above the dock. */
 @media (max-height: 39.99rem) {
   .g-scene {
-    --g-w: clamp(15rem, (var(--g-h) - 22.5rem) * 1.34, var(--g-p));
     --g-edge: linear-gradient(90deg, #000 93%, transparent); /* the last shadow goes past its picture, which is narrower than the screen here */
-    min-height: max(33.5rem, 100vh);
-    min-height: max(33.5rem, 100svh);
   }
 }
 
