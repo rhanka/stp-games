@@ -1,0 +1,52 @@
+/* The box already in view on the shelf stays behind the download and under the
+   larger print. The public pin carries the game id even before its code arrives. */
+.g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
+  --cornes-poster: var(--cornes-wide, none);
+  /* The wide print is 2:1. Keep its extra sky on a 4:3 tablet, crop the
+     top fifth on a wide screen, always keeping both edges covered. */
+  --cornes-frame: center bottom / auto clamp(max(100%, 50vw), 73vw, 125%);
+  --cornes-size: clamp(11rem, 100svh - 23rem, min(100vw, 25rem));
+  --cornes-at: center calc(50% - 6.25rem);
+  --cornes-halo: var(--cornes-at);
+  --st-semantic-game-room-scene: none;
+  --st-semantic-game-room-veil: transparent;
+  background:
+    var(--cornes-poster) var(--cornes-frame) no-repeat,
+    radial-gradient(circle calc(var(--cornes-size) / 2 - 1px) at var(--cornes-halo), transparent 71%, #24205b),
+    url("./pictures/box-par-les-cornes.webp") var(--cornes-at) / var(--cornes-size) auto no-repeat #24205b;
+}
+
+@media (orientation: portrait) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
+    --cornes-poster: var(--cornes-tall, none);
+    --cornes-frame: center / cover;
+  }
+}
+
+/* On a low phone the download is in the middle. Leave the riders beside it. */
+@media (min-width: 42rem) and (max-height: 39.99rem) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]) {
+    --cornes-size: min(26vw, 74svh);
+    --cornes-at: 1vw center;
+    --cornes-halo: calc(1vw + var(--cornes-size) / 2) center;
+  }
+}
+
+/* A returning rider also sees a time under the title. The wide print has
+   extra snow at both edges so it can sit lower without stretching. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .g-scene:has(.g-bar [data-pin="par-les-cornes"]):has(.g-kept) {
+    --cornes-frame: center bottom / auto max(100%, 50vw, 125% - 5rem);
+  }
+}
+
+.g-scene:has(.g-bar [data-pin="par-les-cornes"]) .g-kept {
+  background: #181644db;
+  border-radius: .25rem;
+  box-shadow: 0 0 0 .25rem #181644db;
+}
+
+/* An age can put the box in front of a standard background. Here it is already there. */
+.g-scene:has(.g-bar [data-pin="par-les-cornes"]) .g-boxed {
+  display: none;
+}

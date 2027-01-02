@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals';
 import type { GameContext, GameInstance, GameModule, GameShape, Outcome } from '../../core/contract';
 import { worded } from '../../core/words';
-import { box } from './box';
+import './poster.css';
 import { coverPicture } from './picture';
 import { CORNE_BLEUE, MARKS } from './corneBleue';
 import { createPlay } from './descent/play';
@@ -218,6 +218,6 @@ const game: GameModule = {
     return times.length ? texts.kept(texts.clock(Math.min(...times) / 100)) : '';
   },
   scene: RunRenderer,
-  cover: { prepared: COVER, area: { x: 0, y: 130, size: VIEW.width }, play: () => {}, box },
+  cover: { prepared: COVER, area: { x: 0, y: 130, size: VIEW.width }, play: () => {} },
 };
 export default game;

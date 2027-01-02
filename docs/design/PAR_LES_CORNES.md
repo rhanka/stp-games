@@ -70,11 +70,23 @@ now and then at the first level and reaches the podium at the second. `balance.t
 | `descent/far.ts`, `paint.ts` | the peaks, the sea of clouds and the moon: one painted band. `node scripts/cornes-horizon.mjs` paints it again |
 | `descent/crew.ts`, `tailor.ts` | five recipes that dress two rigs, and a light rider of 1,200 triangles for the distance |
 | `descent/play.ts` | camera, poses, powder, light of a blast; the tracks and the soft discs of all riders are one sheet and one call |
-| `box.ts` | the box of the shelf, drawn in solid things, and its flat picture |
+| `poster.css`, `art/` | morning and evening prints of the chase, with a separate composition for a phone held upright |
+| `shell/theme/pictures/box-par-les-cornes.webp`, `picture.ts` | the shelf print and the drawing kept in case the box fails to load |
 | `descent/render.ts` | five steps of quality; the low one has the light riders, a wider net, one thing in three beside the run, fewer flakes |
 
 At most 24 calls and 65,000 triangles at the middle quality. Reduced motion: a steady camera, no shake, no powder, no light at the sides, no beat in the horns.
 The race can begin before the models: simple riders in two colours stand in.
+
+### Before the race
+
+The shelf and the download page share a square print. `shell/theme/posters.css` keeps it behind the larger picture while the game opens.
+The four larger WebPs travel with the game for offline play. Only the print matching the screen and light is shown. No rider model, animation
+or drawing loop is needed to show the start.
+
+The riders were posed with the near board and ski rigs, the colours and accessories from `crew.ts` and the scarf from `play.ts`.
+Blender rendered the group for a painted slope with the two inward peaks, a gate, pennants, tracks and powder.
+Sacha turns towards us, Tonnerre cuts the other way and Plume flies above Tuba and Banquise. On a phone held upright the rivals climb
+the frame towards the gate. The wide print has room at the sides to show more sky above Sacha when the shell adds a best time.
 
 ## What the device keeps
 

@@ -1,0 +1,10 @@
+/* Only the race downloads these prints. The shelf carries its own smaller crop. */
+:root {
+  --cornes-wide: url("./art/descent-light.webp");
+  --cornes-tall: url("./art/turn-light.webp");
+}
+
+:root:is([data-color-mode="dark"], [data-age]) {
+  --cornes-wide: url("./art/descent-dark.webp");
+  --cornes-tall: url("./art/turn-dark.webp");
+}

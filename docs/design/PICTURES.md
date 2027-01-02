@@ -24,7 +24,7 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `hero-echecs`, `hero-petit-saut` | 360 x 400 | 10.5 to 18.5 | 29.4 by day, 29.1 in the evening |
 | `shelf` | 360 x 100 | 1.9 | 1.9 |
 | `place-table`, `place-garden` | 360 x 840 | 7.3 to 14.9 | 19.2 by day, 23.5 in the evening |
-| `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns`: the shadows of the characters. Kept at 240 x 560: they are soft | 360 x 840 | 2.3 to 3.5 | 7.3, 8.3 |
+| `shade-table-men`, `shade-table-pawns`, `shade-garden-pawns` | 360 x 840 | 1.1 to 2.6 | 3.4 by day, 6.3 in the evening |
 | `level-men-1` to `3` (pawn, knight, king), `level-pawns-1` to `3` (the family) | 120 x 153 to 254 | 4.1 to 7.0 | 31.0, 32.5 |
 | `star-full`, `star-empty` | 108 x 108 | 2.6, 3.4 | 6.0 |
 | `part-<game>-<part>`: a table of the pinball, on the choice before a round, the same in both lights | 120 x 80 | 3.5, 4.3, 4.7 | 12.5 |
@@ -32,6 +32,10 @@ Sizes in CSS pixels on a phone of 360. Weights in kB (1 kB = 1,000 bytes), real 
 | `nap`: the family asleep in the garden, when the minutes are used up | 360 x 420 | 17.7, 17.8 | 17.7, 17.8 |
 
 The build prints what one light weighs, and [LOADING.md](../LOADING.md) gives the limits. The start of a game loads one place, one shade and three characters: 24 to 35 kB.
+
+The square box of [Par les cornes](PAR_LES_CORNES.md#before-the-race) also serves as its first picture during download.
+To fit it in the shelf budget, the three soft shadows by day and the garden shadow in the evening use one ink and a small palette
+of opacities, encoded as lossless WebP. They keep the same proportions at 168 × 392 and 150 × 350 respectively.
 
 ## 3. Nothing of this in the core
 

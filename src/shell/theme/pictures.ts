@@ -4,6 +4,7 @@
  * A script apart: catalogue/pictures.ts asks for it once the page has started, so that none of this weighs on the first display.
  */
 import { language } from '../../core/i18n';
+import './posters.css';
 
 const files = import.meta.glob<string>('./pictures/*.webp', { query: '?url', import: 'default', eager: true });
 
