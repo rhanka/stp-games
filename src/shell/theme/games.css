@@ -1413,13 +1413,10 @@ a.g-slab:active,
   border: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+  /* The chosen card sets the scroll position, including after a layout change. */
+  overflow-anchor: none;
   scrollbar-width: none; /* it would take the room of a line; the next one, seen in part, says that the row goes on */
   text-shadow: none;
-}
-
-.g-parts > .g-choice {
-  scroll-snap-align: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {
