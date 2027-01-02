@@ -63,6 +63,37 @@ for (const id of ['etoile', 'opera'] as const) {
     expect(part.theme.id).toBe('streetsDetail');
   });
 
+  it(id + ' shows one sector of the second row across every district boundary', () => {
+    const sectors = detailed.skyline ?? [];
+    expect(sectors.length).toBeGreaterThan(1);
+    const spans = sectors.flatMap(s => s.spans ?? []);
+    expect(spans[0][0]).toBe(0);
+    expect(spans.at(-1)![1]).toBeCloseTo(track.length, 5);
+    for (let s = 0; s < track.length; s++) {
+      if (spans.filter(([a,b]) => a <= s && s <= b).length !== 1) throw Error('Bad horizon at ' + s);
+    }
+    expect(base.skyline).toBeUndefined();
+  });
+
+  it(id + ' instances rows of street furniture and culls them outside the view', () => {
+    const scene = new Scene({ view, theme: testTheme, level: 'high', reducedMotion: false });
+    const camera = createPerspectiveCamera(scene, { distance: 9 });
+    const s = id === 'etoile' ? 1060 : 1193;
+    const eye = { x: track.x[s], z: track.z[s], lookX: track.wayX[s], lookZ: track.wayZ[s], wide: .86 };
+    const render = () => {
+      scene.reset();
+      scene.begin(camera);
+      part.theme.air!(scene, eye);
+      return scene.batches.filter(b => b.count && b.shape === 'still');
+    };
+    const batches = render();
+    expect(batches.some(b => b.count >= 3)).toBe(true);
+    expect(batches.every(b => b.model && b.model.indices.length > 0)).toBe(true);
+    expect(sceneStats(scene).triangles).toBeLessThanOrEqual(2300 + 84);
+    eye.x += 3000;
+    expect(render()).toHaveLength(0);
+  });
+
   it(id + ' builds finite vertices in every district and level of detail', () => {
     const city = createCity(part.place, part.theme, track);
     let high = 0, low = 0;
