@@ -158,8 +158,8 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const etoile = id === ETOILE, dense = !!sites?.house;
   const place: Place = {
     id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600 + (fixtures ? 2300 : 0),
-    most: sites?.skyline ? 6 : etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], sites?.skyline ? 198 : dense ? 280 : etoile ? 340 : 460)),
+    most: sites?.skyline ? (etoile ? 6 : 4) : etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], sites?.skyline ? (etoile ? 198 : 140) : dense ? 280 : etoile ? 340 : 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },

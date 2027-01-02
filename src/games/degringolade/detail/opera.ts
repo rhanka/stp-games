@@ -265,11 +265,16 @@ function equestrian(site: Site, y: number) {
   m.face(gilt, out, at(-.52, 6.27, .29), at(-1.19, 6.02, .74), at(-1.07, 5.16, .74), at(-.46, 5.29, .29));
 }
 
+const views = [[0,930], [820,1575], [935,1528]];
+
 export default (base: Sites): Sites => ({
   ...base,
   sites: [
-    ...base.sites.map((mark, i): Sites['sites'][number] => ({ ...mark, detailedTo: [155, 91, 99][i],
-      reach: i===0 ? 675 : i===1 ? 427 : mark.reach,
+    // The avenue and the rue de la Paix run back towards one another.
+    // A radius alone draws Garnier behind the whole of the intervening
+    // block, and Vendôme through the opposite side of the avenue.
+    ...base.sites.map((mark, i): Sites['sites'][number] => ({ ...mark, detailedTo: [137, 91, 99][i],
+      spans: [views[i]],
       draw(site, y, parts, rings, fronts) {
         if (i === 2) return vendome(site, y);
         mark.draw(site, y, parts, rings, fronts);
@@ -277,7 +282,7 @@ export default (base: Sites): Sites => ({
         else column(site, y);
       },
     })),
-    { at: [29.9, 275.35], reach: 391, detailedTo: 126, draw: marsan },
-    { at: [13.69, 235.74], reach: 184, detailedTo: 84, draw: equestrian },
+    { at: [29.9, 275.35], spans: [[1500,2120]], detailedTo: 126, draw: marsan },
+    { at: [13.69, 235.74], spans: [[1750,2110]], detailedTo: 84, draw: equestrian },
   ],
 });

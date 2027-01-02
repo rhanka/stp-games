@@ -442,7 +442,10 @@ export function decorate(data: Elevations, sites: Sites): Sites {
       const finish = data.colours?.[index];
       const b = finish ? { ...original, wall: finish[0], roof: finish[1] } : original;
       if (faces && site.detail < 2) {
-        building(site, { ...b, ordinary: true, fronts: undefined }, y, tops, ground, 'B');
+        // At the far end of the avenue the atlas already has the shadow
+        // of each course. Omit the duplicate extruded bands on returns.
+        const shell = data.id==='opera' && site.detail ? { ...site, detail: 0 as const } : site;
+        building(shell, { ...b, ordinary: true, fronts: undefined }, y, tops, ground, 'B');
         if (finish) for (const f of faces) if ((f[9] & 8) && (f[6].length || f[7] >= 0))
           facade(site,b,y,f,finish);
         return;
