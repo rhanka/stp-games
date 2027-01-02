@@ -126,7 +126,8 @@
 .kart-map svg { display: block; position: absolute; width: 100%; }
 .kart-landmarks { height: 82%; inset: 0; }
 .kart-route { height: 64%; bottom: 1%; }
-.kart-marker { will-change: transform; pointer-events: none; }
+.kart-marker { will-change: transform; }
+@keyframes kart-lap { to { offset-distance: 100%; } }
 
 .kart-selection[data-step="summary"] { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .kart-summary-info {
