@@ -45,7 +45,7 @@ try {
     for(const s of first.split(',').map(Number)){
       if(!Number.isInteger(s)||s<0||s>=length)throw Error('station outside race');
       const {webp,...camera}=await page.evaluate(s=>Study.photo(s),s);
-      save(String(s).padStart(4,'0')+'.webp',webp);
+      save('seat-'+String(s).padStart(4,'0')+'.webp',webp);
       shots.push(camera);
     }
     writeFileSync(join(out,'driver.json'),JSON.stringify({id,pass,length,shots},null,2));

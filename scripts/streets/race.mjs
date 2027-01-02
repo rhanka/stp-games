@@ -27,17 +27,25 @@ export function photo(s) {
     prepared: 'photo', part: { ...part, circuit } });
   try {
     race.fit({ width, height, wide: false, over: { left: 0, right: 0 } });
-    let eye;
+    let eye, districts, instances;
     // Allow the asynchronous district cache to settle before the still.
     for (let i = 0; i < 40; i++) renderer.record(scene => {
       race.render3d(scene);
       eye = scene.camera.sight;
+      if (i === 39) {
+        const batches = scene.batches.filter(b => b.count && b.model);
+        districts = batches.filter(b => String(b.state).startsWith('streets')).map(b => {
+          const key = Number(b.state.split('-').at(-1));
+          return [key >> 3, key & 3, b.model.indices.length / 3];
+        });
+        instances = batches.filter(b=>b.count>1).map(b=>[b.count,b.model.indices.length/3]);
+      }
     }, testTheme, false);
     renderer.draw(width, height, 50, { left: 0, top: 0, scale: 1 });
     if (gl.getError()) throw Error('WebGL error at station ' + s);
     const { x, z, lookX, lookZ } = eye;
     const heading = (360 + Math.atan2(lookX, -lookZ) * 180 / Math.PI) % 360;
-    return { s, x, z, heading, width, height, webp: canvas.toDataURL('image/webp', .9) };
+    return { s, x, z, heading, width, height, districts, instances, webp: canvas.toDataURL('image/webp', .9) };
   } finally { race.dispose?.() }
 }
 export function run(frames) {
