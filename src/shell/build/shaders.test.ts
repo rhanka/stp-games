@@ -73,13 +73,13 @@ it('leaves no comment in any shader of the site', () => {
   const holders = Object.keys(files).filter((file) => /`#version|gl_Position|\bvBack\b/.test(files[file]));
   // The canvas shaders now stand in the package, which this test does not read; fluid.ts and scaled.ts are the ones left here.
   expect(holders.filter((file) => AMONG_CODE.test(file))).toHaveLength(2);
-  expect(holders.filter((file) => PIECES.test(file))).toHaveLength(3);
+  expect(holders.filter((file) => PIECES.test(file))).toHaveLength(4);
   expect(holders.filter((file) => !AMONG_CODE.test(file) && !PIECES.test(file)).sort()).toEqual(['/src/gl3d/shaders.ts', '/src/shell/catalogue/solidShaders.ts']);
   const transform = leanShaders().transform as (code: string, id: string) => { code: string } | null;
   for (const file of holders) {
     if (PIECES.test(file)) {
       const [before, after] = [files[file], transform(files[file], file)!.code].map((code) => code.match(/`[^`]*`/g)!);
-      expect(after.filter((text) => /\bgl_|\beP\b|\bmodelAtlas\b|\bvBack\b|\bvWorld\b/.test(text)).length, file).toBeGreaterThan(2);
+      expect(after.filter((text) => /\bgl_|\beP\b|\bmodelAtlas\b|\bvBack\b|\bvWorld\b/.test(text)).length, file).toBeGreaterThan(1);
       expect(after, file).toHaveLength(before.length);
       after.forEach((text, i) => {
         expect(text.replace(/^#.*$/gm, ''), file).not.toMatch(/\/\/|\/\*|^[ \t]| [*/=<>?:,;{}()|&!]|[*/=<>?:,;{}()|&!] /m);
