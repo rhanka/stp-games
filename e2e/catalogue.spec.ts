@@ -29,6 +29,34 @@ const pinned = (page: Page) => page.getByRole('region', { name: 'Épinglés', ex
 /** One button only: on the page of a game, or in the search, where each game has one box. */
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
 
+test('the two ski games sit together for ages 7–10 and only the intended ski is recommended for the other ages', async ({ page }) => {
+  await page.goto('./');
+  const oldSki = 'a.card[href="#/jeu/poudre-d-escampette"]';
+  const newSki = 'a.card[href="#/jeu/par-les-cornes"]';
+  await expect(page.locator(oldSki).first()).toBeAttached();
+  await expect(page.locator(newSki).first()).toBeAttached();
+  await settled(page);
+  const age = page.locator('.g-age');
+  await age.getByRole('radio', { name: /^7-10/ }).press('Space');
+  const pair = page.getByRole('region', { name: '7-10', exact: true }).locator('a.card');
+  await expect(pair.nth(0)).toHaveAttribute('href', '#/jeu/poudre-d-escampette');
+  await expect(pair.nth(0)).toContainText('Ski et boule de neige');
+  await expect(pair.nth(1)).toHaveAttribute('href', '#/jeu/par-les-cornes');
+  await expect(pair.nth(1)).toContainText('Course à cinq');
+  await age.getByRole('radio', { name: /^3-6/ }).press('Space');
+  await expect(page.locator(oldSki).first()).toBeAttached();
+  await expect(page.locator(newSki)).toHaveCount(0);
+  await age.getByRole('radio', { name: /^Ados/ }).press('Space');
+  await expect(page.locator(newSki).first()).toBeAttached();
+  await expect(page.locator(oldSki)).toHaveCount(0);
+  await age.getByRole('radio', { name: /^15\+/ }).press('Space');
+  await expect(page.locator(newSki).first()).toBeAttached();
+  await expect(page.locator(oldSki)).toHaveCount(0);
+  await page.goto('./#/recherche');
+  await expect(page.locator(oldSki)).toBeAttached();
+  await expect(page.locator(newSki)).toBeAttached();
+});
+
 test.describe('the bar of a round on a phone of 360 px', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 

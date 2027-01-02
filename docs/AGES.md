@@ -13,8 +13,8 @@ is checked, and no game is ever closed. Only a game that says `notFor` an age le
 ## The table
 
 For the owner to correct: each line is one line `ages` in `src/games/<id>/look.ts`. Five ages are stated by the scenario of the game. The others are judged on the
-rules, the texts, the options and the tone; none is measured with players. A good game with the tone of a story for small children is **not** given to teenagers: the
-last column says what is missing. "Level to begin with" is in the order of the bands: advice for whoever chooses, the page does not set it.
+rules, the texts, the options and the tone; none is measured with players. The last column says what is missing. "Level to begin with" is in the order of the bands:
+advice for whoever chooses, except that Par les cornes selects Tranquille when the 7–10 band opens its chooser.
 
 | Game | Ages | Level to begin with | Why | To go further |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | Échecs | 7 and up | Facile, Moyen, Difficile | Many rules, no time limit, neutral look | |
 | Écris, et hop ! | 3-10 | Image et mot, Image seule | Building words from syllables, from 5 or 6 years | Nothing: its subject ends there |
 | Flipper des histoires | 7 and up | Facile, Moyen, Difficile | Two short texts at a time, aim and timing, stories of all ages | |
-| Par les cornes | 11 and up | Tranquille, Vif, Féroce | A fast race with figures to time and a fork to choose; made for teenagers and adults, and the children’s ski is another game | |
+| Par les cornes | 7 and up | Tranquille, Vif, Féroce | A race against four other riders with jumps and tricks. The 7–10 shelf places it alongside the snowball ski game | |
 | Gomme brûlée | 7 and up | Rapide, Très rapide, Folle | Slides to time against rivals. The words are short, the tone is not one for small children | |
 | Grand damier | 7 and up | Facile, Moyen, Difficile | Captures to calculate, neutral look | |
 | Jardin des nombres | 7-10 | Addition jusqu’à 20 | Mental sums, short tables | 11-14: larger numbers, a look without flowers |
@@ -59,7 +59,7 @@ last column says what is missing. "Level to begin with" is in the order of the b
 | La nuit des huit bras | 7 and up | Brise, Grand vent, Tempête | One rule at a time on the first screen, a sign before each danger, a tone of storm and not of nursery. A robot with a reaction of 0.4 s finishes the first screen at "Brise" (computed, no child seen) | |
 | Paires | 3-10 | 12 cartes, 16 cartes | Memory, one word on each card | 11-14: more cards, cards that look alike |
 | Petit Saut | 3-10 | Calme, Vif | One gesture, no reading needed | 11-14: another hero and another world. The first candidate for a look |
-| Poudre d’escampette | 7 and up | Facile, Moyen, Difficile | Speed, turns and jumps to time, little to read | |
+| Poudre d’escampette | 3–10 | Facile, Moyen | Ski alone and stay ahead of a snowball, with little to read | |
 | Quart de tour | 7 and up | Facile (4 turns), Moyen (9), Difficile (25) | A help that says what comes next, and lessons | |
 | Reversi | 7 and up | Facile, Moyen, Difficile | One rule, a long plan, neutral look | |
 | Serpent | 3 and up | Lente and open edges, Moyenne, Rapide | No reading, speed makes the level, sober grid | Records to beat |
@@ -74,7 +74,7 @@ The bands are wide: 3 and up on Sudoku and Tuiles jumelles means from about 4 or
 
 ## The order of a shelf
 
-`src/core/ageOrder.ts` holds the order of the games on the shelf of an age, once: only "Ados" has one. It comes from the subject, the pace and the tone of each game, and is not measured with players.
+`src/core/ageOrder.ts` holds the order of the games on a shelf once. It sets the "Ados" order and puts the two ski games next to each other at the start of "7-10". It comes from the subject, the pace and the tone of each game, and is not measured with players.
 A new game that is not in it comes after those that are, by name: it never disappears. An age without an order has its games by name, those whose box looks right first.
 
 The search opened by "Tout voir" goes on in the same order, under a word of its own among the sorts, "Notre choix": "Nom" stays alphabetical. The pinned games stand before the others there, as with any sort.
@@ -91,7 +91,7 @@ from: 13,                        // only when the game starts at another age tha
 
 `looksFor: ['11-14']` says that its box also looks right for that age: it then stands among the first ones on the shelf of that age and on those of the categories. The new games stay in the order of their arrival, and the pinned ones in the order of the player. It has to be one of its `ages`.
 
-`notFor: ['3-6']` takes the game off the first page when that age is chosen, unless the family has pinned it. The search still finds it and its address opens it: nothing is locked. Only Flipper des histoires says it, at the owner's request.
+`notFor` takes a game off the first page for the chosen age, unless the family has pinned it. Search, direct links and the games kept on the device can still reach it. On the first page, "3-6" shows Poudre d’escampette, "7-10" shows both ski games, and "Ados" and "15+" show Par les cornes. "Tous" shows both. Flipper des histoires also sits out of the "3-6" first page.
 
 `src/shell/build/looks.test.ts` refuses a game without `ages`, and names all of them at once. `from` lies inside the first band, so that whoever has this age finds the game there: a story from 10 is
 in `7-10`, and its box says "10+". The age of a story has to be the one of its scenario.

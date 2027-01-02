@@ -94,11 +94,11 @@ function RiderPicture({ rider }: { rider: RiderId }) {
   return <canvas ref={canvas} class="cornes-picture" />;
 }
 
-export function Selection({ options, onClose, onStart }: ComponentProps<GameSelection['Panel']>) {
+export function Selection({ options, age, onClose, onStart }: ComponentProps<GameSelection['Panel']>) {
   const initial = RIDER_IDS.indexOf(isRider(options.qui) ? options.qui : 'sacha');
   const [index, setIndex] = useState(initial);
   const [course, setCourse] = useState(isCourse(options.piste) ? options.piste : firstCourse);
-  const [level, setLevel] = useState(options.niveau ?? levelOption.default);
+  const [level, setLevel] = useState(age === '7-10' ? levelOption.default : options.niveau ?? levelOption.default);
   const [flat, setFlat] = useState(options.vue === '2d');
   const [moving, setMoving] = useState(false);
   const selected = useRef(initial);

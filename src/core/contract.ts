@@ -150,6 +150,7 @@ export interface WideBox {
 export interface GameMeta {
   id: string;                       // equals the directory name
   title: string;                    // French UI title, original name
+  boxLabel?: string;                // a short label over the box picture
   summary: string;                  // one French sentence
   learning: string;                 // educational intent, French
   rules: Words[];                   // short French rules; a pair says it for a finger, then for the keyboard: src/core/words.ts
