@@ -6,6 +6,8 @@ on:
       - '.github/workflows/**'
       - 'android/**'
       - 'src/games/flipper/**'
+      - 'src/main.tsx'
+      - 'src/start.ts'
       - 'src/shell/flipperPurchase.ts'
       - 'src/shell/solo.ts'
       - 'src/shell/games.ts'

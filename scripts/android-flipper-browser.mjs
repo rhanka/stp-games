@@ -131,8 +131,12 @@ try {
     mkdirSync('tmp/android', { recursive: true });
     const withoutCode = await phone('fr-CA', true);
     const lockedPage = await withoutCode.newPage();
+    lockedPage.on('pageerror', error => console.error(error));
+    lockedPage.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
     await lockedPage.goto(base + mark + '#/parents');
-    const question = lockedPage.locator('.unlock .problem');
+    const settings = lockedPage.locator('main.parents');
+    await expect(settings.getByRole('heading', { name: 'Réglages des parents' })).toBeVisible({ timeout: 25_000 });
+    const question = settings.locator('.unlock .problem');
     const match = /Multipliez (\d+) par (\d+), puis (ajoutez|retirez) (\d+)/.exec(await question.innerText());
     assert(match, 'Could not read the arithmetic question');
     const answer = Number(match[1]) * Number(match[2]) + (match[3] === 'ajoutez' ? 1 : -1) * Number(match[4]);

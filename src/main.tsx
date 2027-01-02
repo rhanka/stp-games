@@ -13,6 +13,7 @@ import { takePlace } from './shell/catalogue/place';
 import { texts as catalogueTexts } from './shell/catalogue/texts';
 import { followAge } from './shell/ageLook';
 import { followColorMode } from './shell/colorMode';
+import { takeFlipperPurchase } from './shell/flipperPurchase';
 import { library } from './shell/library';
 import { whenBack } from './shell/loading/connection';
 import { prepareEarly, whenQuiet } from './shell/loading/early';
@@ -30,6 +31,8 @@ followAge();
 followInput();
 tieTexts();
 placeIcons();
+// Play shares the page's learning store. Start it after src/start.ts has loaded the language.
+takeFlipperPurchase(location.search);
 followHash();
 // Before anything is awaited: the browser offers the installation only once.
 followInstall();

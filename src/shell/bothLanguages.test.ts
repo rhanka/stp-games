@@ -15,7 +15,7 @@ const ENGLISH = /(?<![\p{L}-])(?:the|and|you|your|with|of|is|are|to|for|from|thi
 const FOREIGN = { fr: ENGLISH, en: FRENCH };
 
 /** Names, the town of a poster among them, a word that English has kept with its accent, a move of chess, and the accents that a rule speaks of. */
-const ANYWHERE = /Barnabé|Léo|Pépin|Zélie|Yaël|Délia|[Cc]afé|Pré-Long|[Ee]n passant|such as ç with C or ê with E|^(?:fr|en)$|\{\w+\}/g;
+const ANYWHERE = /Barnabé|Léo|Pépin|Zélie|Yaël|Délia|[Cc]afé|Pré-Long|[Ee]n passant|\bGoogle Play\b|such as ç with C or ê with E|^(?:fr|en)$|\{\w+\}/g;
 /** The same word in both languages. */
 const SAME = [...SAME_TITLES, 'Paris', 'Paris 1900', 'Nox', 'Vesper', 'Expert', 'Bison', 'Moka', 'Suie', 'Croc', 'Bulldog', 'Mode', 'Page', 'Score', 'Multiplication', 'Notes', 'Volcan', 'Triangle', 'Bonus', 'Flippers', 'Camp', 'Record 7', 'Sacha', 'Tuba'];
 /** Games whose words to read or to write have their own option. The words of the other language are then meant to be there. */
@@ -110,6 +110,7 @@ it('tells the two languages apart', () => {
     expect(text).toMatch(ENGLISH);
     expect(text).not.toMatch(FRENCH);
   }
+  expect(left(['Vérification auprès de Google Play…', 'Play'], 'fr')).toEqual(['Play']);
 });
 
 describe.each(ids)('%s', (id) => {
@@ -173,8 +174,11 @@ it('gives each game its own name in both languages', () => {
   expect(untranslated.sort()).toEqual([...SAME_TITLES].sort());
 });
 
-// The chooser has its own bilingual file so the opening pack needs only the round's words.
-const files = import.meta.glob<{ fr?: object; en?: object; FR?: object; EN?: object }>(['../games/*/texts.ts', '../games/*/selection/texts.ts', '../games/*/stories/*.ts', '!../games/*/stories/index.ts'], { eager: true });
+// The chooser and Flipper's checkout have their own bilingual files so each view can load its own copy.
+const files = import.meta.glob<{ fr?: object; en?: object; FR?: object; EN?: object }>([
+  '../games/*/texts.ts', '../games/*/selection/texts.ts', '../games/flipper/purchase/texts.ts',
+  '../games/*/stories/*.ts', '!../games/*/stories/index.ts',
+], { eager: true });
 
 /** The texts of a game that is a story: { fr, en } at each place, whatever the depth. */
 const stories = import.meta.glob<object>('../games/*/scenario.json', { eager: true, import: 'default' });
@@ -213,7 +217,11 @@ it('says every sentence of a voice in both languages', () => {
   }
 });
 
-const sources = import.meta.glob<string>(['../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**', '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts', '!../games/*/selection/texts.ts', '!../games/*/{stories,worlds}/**'], { query: '?raw', import: 'default', eager: true });
+const sources = import.meta.glob<string>([
+  '../games/**/*.ts', '!../games/**/*.test.ts', '!../games/**/*.e2e.ts', '!../games/**/testing/**',
+  '!../games/*/{texts,words,letters,voice,fullRound,levelProof,fakeBrowser}.ts',
+  '!../games/*/selection/texts.ts', '!../games/flipper/purchase/texts.ts', '!../games/*/{stories,worlds}/**',
+], { query: '?raw', import: 'default', eager: true });
 
 it('writes no sentence in the code of a game: all of them are with the texts', () => {
   expect(Object.keys(sources).length).toBeGreaterThan(150);
