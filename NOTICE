@@ -104,39 +104,16 @@ CC0 permits reuse without attribution. The CC0 text follows the font licence.
 https://unpkg.com/@sentropic/sound@0.1.2/LICENSE.THIRD-PARTY.md
 https://gist.github.com/tommyettinger/46a874533244883189143505d203312c
 
-Sound effects and music / Effets sonores et musiques
-Attribution: 16987231 Canada Inc. (CC BY-NC 4.0)
+Sons, musiques et décors de Paris / Sounds, music and Paris scenery
+© 16987231 Canada Inc. · CC BY-NC 4.0 · LICENSE-SOUNDS
 https://creativecommons.org/licenses/by-nc/4.0/
 
-16987231 Canada Inc. licenses its sound effects and music for the games under
-Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC
-4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including
-rendered audio and the notes and parameters that define how they sound,
-wherever they are defined. Implementation code that defines a sound in a
-file reserved under the games licence stays under the games licence. The
-reusable sound engine code is under Apache 2.0.
-See “Sound and music inventory” in SPLIT.md.
-
-The games licence expressly allows use of the company’s sound effects and
-music as part of authorized free play, including a café’s own free station
-open equally to people who buy nothing. This permission is independent of
-CC BY-NC 4.0.
-
-16987231 Canada Inc. place ses effets sonores et ses musiques pour les jeux
-sous licence Creative Commons Attribution – Pas d’Utilisation Commerciale
-4.0 International (CC BY-NC 4.0), dans LICENSE-SOUNDS. Cette licence
-couvre les sons eux-mêmes, y compris le rendu audio ainsi que les notes et
-les paramètres qui déterminent le son, où que ces éléments soient définis.
-Le code qui définit un son dans un fichier réservé par la licence des jeux
-demeure régi par cette dernière. Le code du moteur sonore réutilisable est
-sous licence Apache 2.0.
-Voir la section « Sound and music inventory » de SPLIT.md.
-
-La licence des jeux autorise expressément l’utilisation des effets sonores
-et des musiques de la société dans le cadre du jeu gratuit permis,
-y compris sur la borne gratuite d’un café, accessible de la même façon
-aux personnes qui n’achètent rien. Cette permission est indépendante de
-la licence CC BY-NC 4.0.
+Les modèles et décors cartographiques des rues de Paris suivent la
+même licence que les sons et musiques. Code de modélisation sous
+Apache 2.0. La licence des jeux permet aussi le jeu gratuit.
+Paris street models and map-based scenery share the sound and music
+licence. Modeling code under Apache 2.0. The games licence separately
+allows authorized free play. See SPLIT.md.
 
 Recorded Flipper music / Musiques enregistrées du flipper
 ---------------------------------------------------------
@@ -170,6 +147,25 @@ scripts/cities/paris.mjs and src/games/degringolade/texts.ts. The geographic
 data remain reusable under the upstream licence. The full legal text of
 Licence Ouverte 2.0 / Open Licence 2.0 is not included in this repository.
 https://github.com/etalab/licence-ouverte/blob/master/LO.md
+
+Paris street circuits
+---------------------
+
+© les contributeurs d’OpenStreetMap · © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Base adaptée / Adapted database · ODbL 1.0
+https://github.com/stp-platform/stp-games/blob/main/scripts/streets/etoile.json
+Méthode et références / Method and sources · scripts/streets/ETOILE.md
+
+The local preview's smoothed elevation profile was produced using Copernicus
+WorldDEM-30, GLO-30 (2021). WorldDEM-30 © DLR e.V. 2010–2014 and
+© Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS
+by the European Union and ESA. All rights reserved. The organisations
+in charge of the Copernicus programme by law or by delegation do not
+incur any liability for any use of the Copernicus WorldDEM-30.
+https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
 
 Instrument recordings
 ---------------------

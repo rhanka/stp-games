@@ -380,6 +380,8 @@ export interface GameModule {
   /** An optional chooser loaded after the game's start page. */
   selection?: {
     options: readonly string[];
+    /** These options require the chooser to set several values together. */
+    panelOnly?: readonly string[];
     ready?: ReadonlySignal<GameSelection | undefined>;
     /** False: the round starts with these options, and the choices shown and kept for later rounds stay as they were. Absent: they are remembered. */
     rememberSelection?(options: RoundOptions): boolean;

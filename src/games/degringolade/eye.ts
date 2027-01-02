@@ -91,6 +91,7 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
   let view = size;
   const own = { projection: new Float32Array(16), view: new Float32Array(16), area: { x: 0, y: 0, width: view.width, height: view.height } } satisfies EyeView;
   const straight = new Float64Array(16);
+  const streetView: [number, number, number] = [0, 0, 0];
   const lean = new Float64Array(16);
   lean[10] = lean[15] = 1;
   const sight = { x: 0, z: 0, lookX: 0, lookZ: -1, wide: 1 };
@@ -116,15 +117,16 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
       const mix = (wide: number, high: number) => wide + (high - wide) * tall;
       const rush = calm ? 0 : eye.rush;
       const front = (1 - Math.cos(around)) / 2;
-      const heading = eye.heading + around;
       const dip = eye.dip + (0.09 - (far - 1) * mix(0.09, 0.2) - eye.dip) * front;
       const back = (mix(EYE.wide.back, EYE.tall.back) + (calm ? 0 : eye.lag * 0.35) - rush * 0.9) * (1 - front) + mix(3.7, 4.6 + (far - 1) * 0.9) * far * front;
       const up = (mix(EYE.wide.up, EYE.tall.up) - rush * 0.75) * (1 - front) + (0.35 + 0.9 * far) * front;
       const shake = calm ? 0 : eye.shake * eye.shake * 0.3 + rush * 0.022;
       placeAt(place, track, eye.s, eye.d);
-      const [right, away] = [Math.cos(heading), Math.sin(heading)];
+      let heading = eye.heading + around;
       const jolt = shake * Math.sin(eye.clock * 61);
-      const [x, z] = [place.x - away * back + right * jolt, place.z + right * back + away * jolt];
+      let x = place.x - Math.sin(heading) * back + Math.cos(heading) * jolt;
+      let z = place.z + Math.cos(heading) * back + Math.sin(heading) * jolt;
+      if (track.circuit.streets) [x, z, heading] = track.circuit.streets.camera(streetView, track, eye.s, eye.d + jolt, eye.own, back, around);
       const y = Math.max(roadAt(track, eye.s - back * Math.cos(around)), place.y - back * 0.75) + up + eye.rise + shake * Math.sin(eye.clock * 47);
       orbit(straight, x, y, z, -heading, dip - rush * 0.035, 0);
       const angle = calm ? 0 : eye.lean;
@@ -139,8 +141,8 @@ export function createEyeCamera(size: { width: number; height: number }): EyeCam
       own.projection[9] = -0.3 * tall;
       sight.x = x;
       sight.z = z;
-      sight.lookX = away;
-      sight.lookZ = -right;
+      sight.lookX = Math.sin(heading);
+      sight.lookZ = -Math.cos(heading);
       // On a tall screen the lens goes to the side when the machine comes to the edge. At once when one asked for less motion.
       let goal = 0;
       if (tall > 0) {

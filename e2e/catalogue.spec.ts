@@ -252,7 +252,7 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator(`.g-grid a.card[href="${address}"] .g-new`)).toHaveCount(0);
   });
 
-  test('an old racing game link opens the kart game and its four circuits', async ({ page }) => {
+  test('an old racing game link opens the kart game and its public circuits', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: ['course'], played: { course: 1 } }));
       localStorage.setItem('stp-games.saved', JSON.stringify({
@@ -273,7 +273,12 @@ test.describe('catalogue on a phone', () => {
     await button('Choisir').tap();
     await expect(page.locator('[data-step="driver"]')).toBeVisible();
     await button('Choisir').tap();
-    await expect(page.locator('[data-step="race"] .carousel__item')).toHaveCount(4);
+    const courses = page.locator('[data-step="race"] .carousel__item');
+    await expect(courses).toHaveCount(5);
+    for (const [index, label] of ['Paris', 'La plage', 'La jungle', 'Le col au couchant'].entries()) {
+      await expect(courses.nth(index)).toHaveAttribute('aria-label', new RegExp(label));
+    }
+    await expect(courses.nth(4)).toHaveAttribute('aria-label', /L’Étoile/);
     await expect(page.locator('.kart-selection-info')).toContainText('1900');
     await button('Suivant').tap();
     await expect(page.locator('.kart-selection-info h2')).toHaveText('La plage');

@@ -14,6 +14,23 @@ export function skinOf({ meta: { skins } }: Pick<GameModule, 'meta'>, options: R
   return value !== undefined && skins!.only.includes(value) ? value : undefined;
 }
 
+/** A sectioned part is playable only after its entry has assembled all its sections. */
+export async function preparePart(part: unknown, read: (name: string) => unknown): Promise<boolean> {
+  if (part && typeof part === 'object' && 'ready' in part && 'prepare' in part && typeof part.prepare === 'function') {
+    return !!await part.prepare(read);
+  }
+  return true;
+}
+
+/** The catalogue and simulations already have all the files and start rounds synchronously. */
+export async function prepareChoices({ meta }: GameModule, read: (name: string) => unknown) {
+  const option = meta.parts?.option;
+  if (!option) return;
+  for (const { value } of meta.options?.find(o => o.id === option)?.choices ?? []) {
+    if (!await preparePart(read(value), read)) throw new Error('Incomplete part ' + meta.id + '/' + value);
+  }
+}
+
 const plain = new WeakSet<GameInstance>();
 /** Whether this round is in the first look because the chosen one was not there. */
 export const lacksLook = (game: GameInstance): boolean => plain.has(game);

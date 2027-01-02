@@ -27,6 +27,7 @@ export class Mason {
   private material = 0;
   private seed = 0;
   private shine = 0;
+  private atlas?: ImageBitmap;
   /** The grain of a face is counted from here: keep it near. */
   base: V = [0, 0, 0];
   /** The faces that follow take the light as parts of one round thing around this place. */
@@ -160,7 +161,58 @@ export class Mason {
     }
   }
 
+  /** Map the last quad, from its lower left corner, into the model atlas.
+   * Keep joint zero for static architecture. Page -4 cuts out foliage. */
+  tile(atlas: ImageBitmap, x: number, y: number, width: number, height: number, cutout = false) {
+    this.atlas = atlas;
+    for (let i = 0; i < 4; i++) {
+      const k = (this.points - 4 + i) * MODEL_FLOATS * 2 + 16;
+      this.halves[k] = half((x + (i === 1 || i === 2 ? width : 0)) / atlas.width);
+      this.halves[k + 1] = half((y + (i < 2 ? height : 0)) / atlas.height);
+      this.halves[k + 2] = 0;
+      this.halves[k + 3] = half(cutout ? -4 : -1);
+    }
+  }
+
   model(): Model {
-    return { vertices: this.floats.slice(0, this.points * MODEL_FLOATS), indices: this.indices.slice(0, this.corners) };
+    return { vertices: this.floats.slice(0, this.points * MODEL_FLOATS), indices: this.indices.slice(0, this.corners), atlas: this.atlas };
+  }
+}
+
+/** A vertical sweep through an arbitrary footprint, including courtyards.
+ * Keep a trapezoid open while both its boundary edges stay the same. That
+ * way a vertex in a distant courtyard adds no triangles to this one. */
+export function cap(m: Mason, rings: (readonly [number, number])[][], y: number, colour: Paint) {
+  const up: V = [0, 1, 0];
+  const xs = [...new Set(rings.flat().map(p => p[0]))].sort((a, b) => a - b);
+  type Edge = { end: number; z: (x: number) => number };
+  type Strip = { left: number; right: number; top: Edge; bottom: Edge };
+  const starts = new Map(xs.map(x => [x, [] as Edge[]]));
+  for (const ring of rings) ring.forEach(([a, b], j) => {
+    const [c, d] = ring[(j + 1) % ring.length];
+    if (a === c) return;
+    starts.get(Math.min(a, c))!.push({ end: Math.max(a, c), z: x => b + (d - b) * (x - a) / (c - a) });
+  });
+  let active: Edge[] = [];
+  const strips: Strip[] = [], open = new Map<Edge, Strip>();
+  for (let i = 1; i < xs.length; i++) {
+    const left = xs[i - 1], right = xs[i], middle = (left + right) / 2;
+    active = active.filter(edge => edge.end > left).concat(starts.get(left)!);
+    active.sort((a, b) => a.z(middle) - b.z(middle));
+    for (let j = 0; j < active.length; j += 2) {
+      const top = active[j], bottom = active[j + 1], previous = open.get(top);
+      if (previous && previous.bottom === bottom && previous.right === left) previous.right = right;
+      else {
+        const strip = { left, right, top, bottom };
+        strips.push(strip);
+        open.set(top, strip);
+      }
+    }
+  }
+  for (const { left, right, top, bottom } of strips) {
+    const a = top.z(left), b = top.z(right), c = bottom.z(left), d = bottom.z(right);
+    const p: V = [left, y, a], q: V = [right, y, d];
+    if (d - b > 1e-6) m.face(colour, up, p, [right, y, b], q);
+    if (c - a > 1e-6) m.face(colour, up, p, q, [left, y, c]);
   }
 }

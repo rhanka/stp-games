@@ -32,10 +32,43 @@ const plan = (files: Record<string, Output>) => files as unknown as Bundle;
 beforeAll(() => vi.stubEnv('NODE_ENV', 'production')); // otherwise the build is one for development
 afterAll(() => vi.unstubAllEnvs());
 
-it('stores both offline languages for large games and parts and keeps every split word chunk', { timeout: 60_000 }, async () => {
+const streetPacks = ['paris-etoile', 'paris-etoile-0', 'paris-etoile-1', 'paris-etoile-sites']
+  .map(name => 'degringolade/' + name);
+
+/** Check the files served to players, including copied assets, credits and the worker.
+ * Also recognise a renamed or inlined map by a sample from each actual data file. */
+async function checkPublishedStreets(outDir: string, files: Bundle) {
+  const modules = Object.values(files).flatMap(file => file.moduleIds ?? []).map(id => id.replaceAll('\\', '/'));
+  expect(modules.filter(id => /\/degringolade\/(review\/|selection\/texts\.ts|parts\/streets\/(seine\.ts|data\/(?!etoile)))/.test(id))).toEqual([]);
+  const data = new URL('../games/degringolade/parts/streets/data/', import.meta.url);
+  const samples = new Map<string, string>();
+  for (const name of await readdir(data)) {
+    const raw = await readFile(new URL(name, data), 'utf8');
+    // A coordinate pair for landmarks, a run of the packed stream for roads and buildings.
+    const pattern = name.endsWith('Sites.json') ? /\[-?\d+\.\d+,-?\d+\.\d+[\],]/ : /[^"\\`\n]{32}/;
+    const match = raw.match(pattern);
+    expect(match, name).toBeTruthy();
+    samples.set(name, match![0]);
+  }
+  const found = new Set<string>();
+  const privateContent = /\b(?:opera|iles|montmartre|invalides)\b|__KART_REVIEW__|paris-review|kart-race-night|[?&](?:paris|facade)=|\.get\(["'`](?:paris|facade)["'`]/i;
+  for (const entry of await readdir(outDir, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    expect(path.slice(outDir.length)).not.toMatch(privateContent);
+    if (!entry.isFile()) continue;
+    const bytes = await readFile(path, 'utf8');
+    expect(bytes.match(privateContent)?.[0], path).toBeUndefined();
+    expect(bytes.match(/Opéra\b|Les Îles|The Islands|Fenêtres types, non relevées|Typical windows, not surveyed/)?.[0], path).toBeUndefined();
+    for (const [name, sample] of samples) if (bytes.includes(sample)) found.add(name);
+  }
+  expect([...found].sort()).toEqual(['etoile0.json', 'etoile1.json', 'etoileSites.json']);
+}
+
+it('excludes private Paris circuits and stores both offline languages with every split word chunk', { timeout: 60_000 }, async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'stp-packs-'));
   try {
     const files = plan(await bundle({}, outDir));
+    await checkPublishedStreets(outDir, files);
     const assets = join(outDir, 'assets');
     const shares = await Promise.all((await readdir(assets)).filter((name) => /^packs-.*\.json$/.test(name))
       .map((name) => readFile(join(assets, name), 'utf8')));
@@ -45,6 +78,7 @@ it('stores both offline languages for large games and parts and keeps every spli
     const words = findWords(files);
     for (const language of ['fr', 'en'] as const) {
       const lists = shares.flatMap((share) => readShare(share, language).packs);
+      expect(lists.map(pack => pack.id).filter(id => id.startsWith('degringolade/paris-')).sort(), language).toEqual(streetPacks);
       const pathsOf = (id: string) => lists.find((pack) => pack.id === id)!.files.map(([path]) => decodeURI(path.slice(2)));
       for (const id of ['sudoku', 'ecris-et-hop']) {
         const languages = pathsOf(id).flatMap((path) => /virtual:words-(fr|en)\//.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
@@ -87,6 +121,7 @@ it('stores both offline languages for large games and parts and keeps every spli
     }
 
     const downloads = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1]) as Record<string, [string, string][]>;
+    expect(Object.keys(downloads).filter(id => id.startsWith('degringolade/paris-')).sort()).toEqual(streetPacks);
     const offline = downloads['flipper/recorded-loops'];
     expect(offline).toContainEqual([`./${player}`, expect.stringMatching(/^sha256-/)]);
     expect(offline).toContainEqual(['./music/ile-au-tresor.mp3', expect.stringMatching(/^sha256-/)]);
