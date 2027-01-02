@@ -140,4 +140,13 @@ export const LIGHTS = {
     }),
     lamps: [{ at: [-2.9, 1.7, -0.6], color: [0.42, 0.29, 0.21], reach: 2.2 }, { at: [2.45, 2.21, -0.58], color: [0.58, 0.91, 1.28], reach: 2 }], trail: 'f6c37c',
   },
+  'jack-et-le-haricot': {
+    mood: mood({
+      key: { direction: [-0.51, 0.75, 0.45], color: [2.13, 1.9, 1.59], soft: 0.1 }, sky: [0.47, 0.58, 0.65], bounce: [0.3195, 0.285, 0.2385],
+      rim: { direction: [0.51, 0.4, -0.8], color: [0.94, 1.16, 1.3] }, window: { direction: [0.2, 0.75, -0.6], outer: 0.86, inner: 0.985, color: [2.13, 1.9, 1.59] },
+      shadow: 0.92, occlusion: { radius: 0.5, strength: 0.85 }, exposure: 1.04, saturation: 1.12, vignette: 0.15, shine: 0.1,
+      backdrop: { top: [0.1005, 0.2358, 0.3920], middle: [0.4919, 0.6958, 0.6617], bottom: [0.9669, 0.8206, 0.5584], horizon: 0.24, glow: { x: 0.23, y: 0.53, radius: 0.3, color: [1, 0.8, 0.54] } },
+    }),
+    lamps: [{ at: [2.65, 2.1, -0.55], color: [0.87, 0.57, 0.29], reach: 1.9 }], trail: 'ddbf5f',
+  },
 };

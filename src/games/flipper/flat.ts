@@ -120,6 +120,8 @@ export interface FlatTable {
   inside?: string;
   /** Strips along a ramp, in the place of its colour, and the light of each one: 1 for all of it. */
   stripes?: { readonly colors: readonly Color[]; share(view: FlatView, strip: number): number };
+  /** Its spinner is engraved or modelled below the ball by the table. */
+  floorSpinners?: boolean;
   /** A flipper of the table's own, in the place of the plain one. */
   paddle?(b: Brush, f: Flipper): void;
   /** Beyond the arch: never over the floor. */

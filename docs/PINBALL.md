@@ -1368,6 +1368,41 @@ The sources for dress and animals inform the original figures. The 1885 text sup
 
 The edition artwork and translation terms, title trademark clearance and the Japanese-language review are open. The artwork in this branch is provisional for that review.
 
+### 10.15 Jack et le haricot magique · Jack and the Beanstalk
+
+<img src="design/pinball/plans/jack-et-le-haricot.svg" width="270" align="right" alt="Plan of the Jack and the Beanstalk pinball table">
+
+The left target and the beans in the field plant the stalk. Shoot up the left ramp
+to ride the open wire to the right flipper. The three climbs unlock different
+follow-up shots in order. Drop into the purse hollow and watch the ball kick out
+to the right. Strike the diagonal egg plate for an immediate rebound. Send the
+ball uphill through the harp strings to bring Jack home. A downward pass and a
+free spin still leave the harp goal lit.
+
+The return ends at the same guide each time. While the ball is free, floor pull
+is multiplied by 0.82, 0.94, then 1.04. An engraved curve and one, two, or three
+grooves mark the difference beside the return. The purse, egg, and harp each have
+a distinct outline above or beside their physical part. An early collector shot
+can move the ball, but it cannot collect the object. A drain leaves the next shot
+lit. The first target takes one hit at all levels, and the harp is the last shot,
+keeping each climb while shortening the complete route.
+
+Jack, the cow, the giant, the hen, and the harp are original models. The climb
+unfolds the rear stem to the house. At the end it folds away in 0.65 seconds and
+the rail remains open during the usual pinball final. The background uses receding
+fields and hills with day and evening lighting. The table uses the existing pinball
+music.
+
+**Source.** Joseph Jacobs, *English Fairy Tales*, 1890. The table uses the exchange
+of the cow for beans, the beanstalk, the gold purse, the hen, the harp, and Jack’s
+return. The giant stays at his house. [Historical text](https://www.gutenberg.org/files/7439/7439-h/7439-h.htm)
+
+The reference validator ran 96 seeds per player and level. The classic child
+median to a drain or the finale was 108 seconds, with 69% of stories told. The
+classic adult median was 88 seconds, with 95% told. The validator found no stopped
+balls. Its rain test released 22,797 balls across the four story states and all
+returned to the flippers.
+
 ## 11. Distance from known tables
 
 Read on 22 December 2026; where only a list or a search result was found, it says so. No drawing, name, plan, text or sound of these machines was used: our plans
