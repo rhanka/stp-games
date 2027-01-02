@@ -1,6 +1,7 @@
 import { createRandom } from '../../../../core/random';
 import type { Mason } from '../../../../cities/mason';
 
+declare const __KART_REVIEW__: boolean;
 // One original sheet shared by the four detail levels. Three bays by six
 // storeys, a plain course, a zinc roof and four irregular sprays of leaves.
 // No photographic pixels enter the game.
@@ -73,6 +74,8 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
       }
     }
   }
+  // Only the review server and the standalone street studies need these.
+  if (typeof __KART_REVIEW__ !== 'undefined' && !__KART_REVIEW__) return;
   // The unused strip below the zinc. Two small courses of paving, drawn
   // independently of the architecture. Keep this after the seeded foliage.
   for (const fan of [true, false]) {

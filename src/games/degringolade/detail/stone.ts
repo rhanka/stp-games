@@ -299,6 +299,11 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   // In the cheaper tiers the existing atlas shares stone, slate and glazing
   // across houses. Short returns keep their glazing when the corner passes.
   return { ...sites, houses: data.rows.length,
+    paving(station) {
+      if (data.id === 'etoile' && station > 145 && station < 1005) return 'fan';
+      if (data.id === 'opera' && station > 1155 && station < 1345) return 'square';
+      return 'plain';
+    },
     // A parcel may start on the far side of a block. Tie its mesh to the
     // middle of its street frontage so it stays in the driver's sight.
     frontage(index, b) {

@@ -9,6 +9,7 @@ import game from './index';
 import { assemble, type Sections, unpack } from './parts/streets/layout';
 import { streets, type Sites } from './parts/streets/part';
 import { reviewSites } from './preview';
+import { localReview } from './review/local';
 import { section } from './testStreets';
 import { buildTrack } from './track';
 
@@ -21,6 +22,16 @@ for (const id of ['etoile', 'opera'] as const) {
   const detailed = await detail(id, base);
   const part = streets(name, packet, undefined, detailed);
   const track = buildTrack(part.circuit);
+
+  it(id + ' only loads the requested local study and retains both control views', async () => {
+    const local = (query: string) => localReview(new URLSearchParams(query)).sites(name, base);
+    expect(await local('')).toBe(base);
+    expect(await local('paris=' + (id === 'etoile' ? 'opera' : 'etoile'))).toBe(base);
+    for (const mode of ['A', 'B']) expect(await local('paris=' + id + '&facade=' + mode)).toBe(base);
+    const study = await local('paris=' + id);
+    expect(study.house).toBeDefined();
+    expect(study.paving?.(id === 'etoile' ? 550 : 1200)).toBe(id === 'etoile' ? 'fan' : 'square');
+  });
 
   if (id === 'etoile') it('loads the George V entrance when passing its court, even looking sideways', () => {
     const fronts: number[] = [];
