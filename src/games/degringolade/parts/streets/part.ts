@@ -44,6 +44,7 @@ const daylight: Theme = {
 
 export interface Sites {
   houses?: number;
+  frontage?(index: number, b: Building): Point | undefined;
   house?(site: Site, index: number, b: Building, y: number, tops: Map<string, number>, ground: number): void;
   furniture?(site: Site, kind: number, p: Point, y: number): void;
   objects: number[][];
@@ -79,7 +80,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
     }
     return index;
   }
-  const owners = houses.map(h => nearest(h.rings[0][h.fronts?.[0][0] ?? 0]));
+  const owners = houses.map((h, i) => nearest(sites?.frontage?.(i, h) ?? h.rings[0][h.fronts?.[0][0] ?? 0]));
   const tops = neighbours(houses, owners.map(s => high[s]));
   if (sites?.houses !== undefined && sites.houses !== houses.length) throw Error('Street drawing does not match map');
   owners.forEach((s, i) => add(s, site => sites?.house
@@ -145,8 +146,8 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   const etoile = id === ETOILE, dense = !!sites?.house;
   const place: Place = {
     id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600,
-    most: etoile ? 11 : Math.max(1, Math.min(dense ? 11 : 16, 17 - marks.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], dense ? 315 : etoile ? 340 : 460)),
+    most: etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], dense ? 280 : etoile ? 340 : 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },

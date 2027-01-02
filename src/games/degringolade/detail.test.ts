@@ -22,6 +22,17 @@ for (const id of ['etoile', 'opera'] as const) {
   const part = streets(name, packet, undefined, detailed);
   const track = buildTrack(part.circuit);
 
+  if (id === 'etoile') it('loads the George V entrance when passing its court, even looking sideways', () => {
+    const fronts: number[] = [];
+    const study = streets(name, packet, undefined, { ...detailed, house(_site, i, b) {
+      const p = detailed.frontage?.(i, b);
+      if (p && Math.hypot(p[0] - 428.35, p[1] - 579.65) < 1) fronts.push(i);
+    } });
+    const city = createCity(study.place, study.theme, track);
+    city.build(Math.floor(1875 * city.count / track.length), 3);
+    expect(fronts).toHaveLength(1);
+  });
+
   it(id + ' attaches only the matching drawing and preserves the undecorated survey', async () => {
     expect(await reviewSites(name, base)).toBe(base);
     expect(await detail('missing', base)).toBe(base);
