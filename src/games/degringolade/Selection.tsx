@@ -62,11 +62,11 @@ function Landmarks({ id }: { id: MapId }) {
   switch (id) {
     case ETOILE:
       return <>
-        <path fill="#97a6af" d="M0 130V78h21V67h26v17h123V70h22v13h17V65h21v12h10v53z" />
+        <path fill="#97a6af" d="M0 130V78h188V65h21v13h31v52z" />
         <path fill="#ad8261" d="M43 119V43h66l15 8v68H89V95a13 13 0 0 0-26 0v24z" />
         <path fill="#ffe5ba" d="M43 119V43h66v76H89V83a13 13 0 0 0-26 0v36z" />
         <path stroke="#c2926c" stroke-width="5" d="M40 57h72M51 79v26m50-26v26" />
-        <path fill="#347565" d="M0 119V93q15-27 36 0v26zm130 0V98q18-30 42-11 20-22 37 2 14-27 31-4v34z" />
+        <path fill="#347565" d="M0 119V93q18-27 36 0v26zm130 0V98q18-30 42-11T240 92v27z" />
       </>;
     case 'paris':
     case 'paris1900':
@@ -164,10 +164,9 @@ function CircuitPicture({ id, moving = false }: { id: MapId; moving?: boolean })
     </svg>
     {/* A separate composited layer follows the same path at any orientation. */}
     {active && <svg class="kart-route kart-marker" viewBox={viewBox}>
-      <g transform={transform}><g>
-        <animateMotion {...{ path }} dur={paris ? '9s' : '13s'} repeatCount="indefinite" rotate="auto" />
-        {marker}
-      </g></g>
+      <g transform={transform}>
+        <g style={{ offsetPath: `path("${path}")`, animation: `kart-lap ${paris ? 9 : 13}s linear infinite` }}>{marker}</g>
+      </g>
     </svg>}
   </div>;
 }
