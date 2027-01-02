@@ -9,7 +9,7 @@ import { openings } from '../../shell/loading/opening';
 import game from './index';
 import { hearsVoice, settings } from '../../shell/sound/settings';
 import { ownerOf } from './kartSeats';
-import { circuits, ETOILE, finishes, mapCredit, preview, typicalWindows } from './preview';
+import { circuits, ETOILE, finishes, mapCredit, preview, streetSections, typicalWindows } from './preview';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';
 import { maps } from './selectionMaps';
@@ -300,7 +300,9 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
     if (!star) return;
     // Only the settled card requests the optional sections. The play
     // button still waits solely for the original, playable course.
-    for (const name of [ETOILE, ...finishes]) void openings.askPart(game.meta.id, name).catch(() => {});
+    for (const name of [ETOILE, ...streetSections, ...finishes]) {
+      if (name.startsWith(ETOILE)) void openings.askPart(game.meta.id, name).catch(() => {});
+    }
   }, [star]);
   const mapStage = race && <div ref={raceStage} class="kart-map-stage" style={{ '--offset': indexOfDraft() }}>
     {circuits.map((id, at) => <div key={id} class="kart-map-slide" style={{ '--slide': at }}>

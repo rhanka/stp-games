@@ -538,6 +538,9 @@ test.describe('without a connection', () => {
       await expect(page.locator('[data-step="race"] .carousel__item')).toHaveCount(5);
       await button(page, 'Précédent').tap();
       await expect(page.locator('.kart-selection-info h2')).toHaveText('L’Étoile');
+      const credit = page.locator('.kart-selection-info small');
+      await expect(credit).toContainText('OpenStreetMap');
+      await expect(credit).toBeInViewport();
       await button(page, 'Classique').tap();
       await expect(page.locator('main.play .stage canvas')).toBeVisible();
     };

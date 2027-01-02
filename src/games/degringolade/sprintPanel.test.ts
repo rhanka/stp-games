@@ -41,7 +41,7 @@ const { Selection } = await import('./Selection');
 const { default: selection } = await import('./selection');
 const { SPRINT, sprintSeed, sprintVisits } = await import('./sprint');
 const { texts } = await import('./texts');
-const { ETOILE, finishes } = await import('./preview');
+const { ETOILE, finishes, streetSections } = await import('./preview');
 
 it('starts optional reads on the settled Étoile card and plays without waiting for them', async () => {
   const onStart = vi.fn(() => true);
@@ -57,6 +57,7 @@ it('starts optional reads on the settled Étoile card and plays without waiting 
     await show('paris');
     expect(askPart).not.toHaveBeenCalled();
     await show(ETOILE);
+    expect(askPart.mock.calls.slice(0,4).map(args => args[1])).toEqual([ETOILE,...streetSections]);
     for (const name of finishes) expect(askPart).toHaveBeenCalledWith('degringolade', name);
     expect(page.root.textContent).toContain(texts.streets.credit);
     await act(async () => { click(one('button', texts.sprint.modes.classic)); });

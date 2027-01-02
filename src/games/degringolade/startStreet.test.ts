@@ -69,7 +69,24 @@ it.each(['driving', 'disposed', 'superseded'] as const)('does no modelling for a
   }
 });
 
-it('can cancel between small pieces of work and reuses the seven downloads on the next grid', async () => {
+it('finishes only the second of two grids sharing the same pending files', async () => {
+  const { part, deliver } = await held();
+  const first = start(part);
+  const second = start(part);
+  const create = vi.spyOn(world, 'createWorld');
+  try {
+    await deliver();
+    await vi.waitFor(() => expect(new Set(picture(second))).toEqual(new Set(['streetsDetail'])));
+    expect(create).toHaveBeenCalledOnce();
+    expect(new Set(picture(first))).toEqual(new Set(['streetsB']));
+  } finally {
+    first.dispose?.();
+    second.dispose?.();
+    create.mockRestore();
+  }
+});
+
+it.each(['exit', 'green light'])('suspends unfinished work at the %s and resumes on the next grid', async stop => {
   const { part, plain, deliver } = await held();
   const queue: FrameRequestCallback[] = [];
   vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => queue.push(fn));
@@ -80,10 +97,15 @@ it('can cancel between small pieces of work and reuses the seven downloads on th
   };
   try {
     await deliver();
-    await tick();
+    // Force a yield even when all the files fit into one workstation frame.
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now += .2);
+    try { await tick(); } finally { clock.mockRestore(); }
+    expect(queue).toHaveLength(1);
     expect(part.ready === plain).toBe(true);
     expect(new Set(picture(first))).toEqual(new Set(['streetsB']));
-    first.dispose?.();
+    if (stop === 'exit') first.dispose?.();
+    else advance(first, 7);
     await tick();
     expect(queue).toHaveLength(0);
     expect(part.ready === plain).toBe(true);
@@ -105,10 +127,17 @@ it('can cancel between small pieces of work and reuses the seven downloads on th
   }
 });
 
-it.each(['wall', 'point', 'bays', 'shop', 'levels', 'width', 'edge'] as const)('rejects damaged %s before building any optional district', async damage => {
+it.each(['wall', 'point', 'bays', 'shop', 'levels', 'width', 'edge', 'grid', 'junction'] as const)('rejects damaged %s before building any optional district', async damage => {
   const part = await course(ETOILE, 2);
   const plain = (await part.prepare(async name => {
     const data = await section(name);
+    if (name === ETOILE + '-arc') {
+      const arc = data as typeof import('./parts/paris-etoile-arc').default;
+      const map = structuredClone(arc.map);
+      if (damage === 'grid') map.grids[64][1] = 1;
+      if (damage === 'junction') map.exits[0].splice(2, 2, ...map.exits[0].slice(0,2));
+      return { ...arc, map };
+    }
     if (name === ETOILE + '-fond0') {
       const copy = structuredClone(data) as number[][];
       const wall = copy[0];

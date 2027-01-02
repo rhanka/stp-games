@@ -81,7 +81,7 @@ it('excludes private Paris circuits and stores both offline languages with every
     const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
     // The licence link serves the exact source on request, outside every install and game.
     const database = 'scripts/streets/etoile.json';
-    expect(await readFile(join(outDir, database))).toEqual(await readFile(database));
+    expect((await readFile(join(outDir, database))).equals(await readFile(database))).toBe(true);
     expect(worker).not.toContain(database);
     const packs = findPacks(files, games);
     const words = findWords(files);
