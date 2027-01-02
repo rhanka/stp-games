@@ -50,6 +50,10 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
   const ring = fan && a[2] > 30, champs = fan && !ring && a[2] > 18;
   const marceau = fan && a[2] === 10.8, george = fan && a[2] === 6.6;
   const serbie = fan && a[2] === 5.6;
+  const vendome = paving === 'square';
+  const rivoli = !fan && a[2]===3, opera = !fan && a[2]===12;
+  const paix = !fan && a[2]===11, gallery = !fan && a[2]===9;
+  const echelle = !fan && station>2059 && station<2225;
   const base = sets ? hex(ring ? 0x787679 : 0x74747a) : asphalt;
   const count = detail > 1 ? Math.ceil(length / 3.5) : 1;
   const periodic = (step: number, w: number, start: number, end: number, draw: (u: number, v: number) => void) => {
@@ -68,11 +72,21 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     }
   };
   stones(left, right, 0, base);
+  if (ring) slab(hex(0x477392),.75,.85,.012);
+  if (vendome) {
+    // The two flush courses of granite on either side of the small setts.
+    for (const d of [left+.46,right-.77]) {
+      slab(seam,d,d+.31,.009);
+      slab(granite,d+.025,d+.285,.012);
+      periodic(1.37,.045,0,length,(s,t)=>slab(seam,d,d+.31,.015,s,t));
+    }
+  }
   const lanes = Math.max(1, Math.round(a[2] / 3.35)), lane = a[2] / lanes;
   if (!ring && paving !== 'square' && detail) {
     for (let j = 1; j < lanes; j++) {
       const u = left + j * lane;
-      if (!crossing) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) =>
+      if (gallery && j===1) slab(stripe,u-.08,u+.08,.014);
+      else if (!crossing && !paix) periodic(marceau && j === 2 ? 4.4 : 9, marceau ? 2.38 : 2.8, 0, length, (s,t) =>
         slab(stripe, u-.081, u+.081, .014, s,t));
     }
     if (!sets) for (let j = 0; j < lanes; j++) for (const i of [-.76,.76]) {
@@ -95,19 +109,34 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
     } else m.face(sets ? dim(base,.72) : base, up, at(length,0,0), at(length,edge,0), end);
     const [from,to] = kerbs[sign < 0 ? 0 : 1];
     const edgeAt = (u: number) => edge + sign * u;
-    const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : 9;
-    const pavingStone = champs || ring || paving === 'square';
+    const width = champs ? 21 : marceau ? 15 : george ? 16 : ring ? 15 : rivoli && sign>0 ? 19 : vendome ? 36 : 9;
+    const pavingStone = champs || ring || vendome || gallery || opera || echelle;
     const surface = pavingStone ? dim(granite, ring ? .72 : .88) : walk;
     if (from > 0) slab(dim(surface,.89),edge,edgeAt(width),-.039,0,Math.min(from,length));
     if (to < length) slab(dim(surface,.89),edge,edgeAt(width),-.039,Math.max(from,to,0),length);
     if (to - from < .03) continue;
     // Parking edge on Serbie and George V, cycle channel on the Champs.
     // The low separator stops at the section of the junction left open.
-    const parking = serbie || george, wide = champs ? 2.55 : parking ? 2.06 : 0;
+    const parking = serbie || george || gallery || paix;
+    const cycle = rivoli && sign>0;
+    const wide = cycle ? 11.5 : champs ? 2.55 : parking ? 2.06 : echelle ? 2.45 : 0;
     const line = (paint: Paint, l: number, r: number, h: number, s=from, t=to) => slab(paint,edgeAt(l),edgeAt(r),h,s,t);
     if (wide) {
       stones(Math.min(edge,edgeAt(wide)),Math.max(edge,edgeAt(wide)),-.012,dim(base,.89));
       if (parking && detail) periodic(1.68,.55,from,to,(p,q) => line(stripe,.08,.19,.009,p,q));
+      if (cycle) {
+        // The race follows the narrow lane next to the arcades. The
+        // traffic lane and the cycle track lie between it and the garden.
+        line(dim(asphalt,1.09),.02,5.64,.001);
+        line(dim(asphalt,.98),6.29,11.5,.001);
+        line(stripe,.03,.18,.01);
+        line(iron,5.52,6.32,.009);
+        line(granite,5.63,6.22,.088);
+        line(pale,5.63,5.73,.09);
+        line(stripe,6.47,6.58,.012);
+        if (detail) periodic(4.5,1.49,from,to,(s,t)=>line(stripe,8.76,8.89,.014,s,t));
+      }
+      if (echelle && detail) periodic(3.61,1.11,from,to,(s,t)=>line(stripe,.05,.18,.014,s,t));
       if (champs) {
         line(seam,.03,.5,.011);
         line(granite,.1,.42,.078);
@@ -139,7 +168,7 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
       line(granite,2.03,2.35,.051);
     }
     line(dim(granite,1.25),l,l+.05,.134);
-    const strip = outer + (marceau && sign < 0 && station > 1090 ? 7.5 : 2.1);
+    const strip = outer + (marceau && sign < 0 && station > 1090 ? 7.5 : rivoli && sign<0 ? .7 : 2.1);
     line(dim(surface,.72),strip,strip+.54,-.008);
     line(granite,strip+.04,strip+.5,-.003);
     if (detail < 2) continue;
@@ -161,6 +190,15 @@ export const road: NonNullable<Sites['surface']> = (site, a, b, c, crossing, sta
       for (let p=s+.04;p<t-.04;p+=.095) line(granite,l-.37,l-.025,.025,p,p+.033);
     });
   }
-  if (crossing && !ring) for (let u = left+.41; u < right-.65; u++)
-    slab(pale,u,u+.49,.023,-1.65,1.65);
+  if (crossing && !ring) for (let u = left+.41; u < right-.65; u++) slab(pale,u,u+.49,.023,-1.65,1.65);
+  // Addresses follow the survey stations. Stop stripes at the district
+  // boundary even when it cuts right through the crossing.
+  const stripes = fan ? [336] : [172,198,336,496,613,687,793,848,884,963,1123,1364,1512,1679,1776,1889,1935,2045,2133,2151];
+  for (const s of stripes) {
+    const lo=Math.max(0,s-1.7-offset), hi=Math.min(length,s+1.7-offset);
+    if (hi<=lo) continue;
+    const extra = echelle ? 2.45 : 0;
+    for (let u=left-extra+.31;u<right+(rivoli ? 11.5 : extra)-.52;u++)
+      slab(stripe,u,u+.47,.026,lo,hi);
+  }
 };

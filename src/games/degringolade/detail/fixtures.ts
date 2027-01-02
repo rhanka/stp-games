@@ -15,7 +15,39 @@ function casting(kind: number) {
     m.box(colour,[x,y,z],[w,h,d],0,sides);
   const post = (x: number, z: number, h: number, r = .048) =>
     m.turn(metal, [x,0,z], [[r,-.08],[r,h],[r*1.42,h+.054],[0,h+.13]], 5);
-  if (kind === 15) {
+  if (kind === 5) {
+    // Bands of hand-chosen colour on the poster drum, no text or signs.
+    const inks = [0x376073,0xc56037,0xecc47d,0x854047,0x31594f,0xbd7649].map(hex);
+    m.turn(enamel,[0,0,0],[[.73,.39],[.68,.52],[.646,.57]],10);
+    m.turn(i=>i===1?brass:enamel,[0,0,0],[[.671,2.91],[.695,3.05],[.792,3.11],[.763,3.21]],10);
+    m.turn(metal,[0,0,0],[[.15,3.57],[.074,3.81],[.1,3.92],[0,4.01]],6);
+    for (let i=0;i<12;i++) {
+      const p=(j: number,h: number): V => [.668*Math.cos(j*Math.PI/6),h,.668*Math.sin(j*Math.PI/6)];
+      const n=p(i+.5,0), v=.8+i%4*.16;
+      m.face(inks[i>>1],n,p(i,v),p(i+1,v),p(i+1,2.73),p(i,2.73));
+      m.face(inks[(i+4)%6],n,p(i,.59),p(i+1,.59),p(i+1,v),p(i,v));
+    }
+  } else if (kind === 8) {
+    // Newspaper stand, shutter rails, open counter and folding wings.
+    for (const sign of [-1,1]) {
+      box(enamel,1.27*sign,1.37,.89,.11,2.58,.27);
+      box(metal,1.02*sign,2.29,1.21,.07,.09,.93);
+      box(hex(0x406a62),1.11*sign,1.22,1.31,.18,2.29,.57);
+      box(brass,1.11*sign,2.24,1.34,.2,.08,.62);
+    }
+    box(enamel,0,2.38,1.36,2.69,.14,1.11);
+    box(enamel,0,.99,1.17,2.41,.12,.78);
+    box(metal,0,1.68,1.02,1.97,1.21,.081);
+    for (let i=0;i<7;i++) box([chalk,glass,bronze][i%3],(i-3)*.247,1.26,1.14,.21,.4,.09,'flr');
+  } else if (kind === 10) {
+    for (const k of [-1,1]) {
+      box(metal,1.18*k,.56,.77,.123,1.14,.13);
+      for(let j=0;j<7;j++) box(enamel,1.18*k,.6,j*.18-.48,.049,.74,.055,'lr');
+    }
+    m.turn(enamel,[-1.17,0,.79],[[.117,.02],[.083,.81],[.057,2.82],[.159,2.93]],6);
+    m.turn(chalk,[-1.17,2.93,.79],[[.18,0],[.245,.26],[0,.43]],6);
+    for(let j=0;j<5;j++) box(dim(chalk,.93-.16*j),0,.31-j*.015,.661-j*.251,2.23,.04,.239,'u');
+  } else if (kind === 15) {
     // Four suspended bowls on curved arms around the tall cast-iron post.
     m.turn(metal,[0,0,0],[[.28,-.05],[.22,.65],[.11,1.17],[.069,8.62],[.16,8.76],[0,9.12]],6);
     for (let j=0; j<4; j++) {
@@ -91,6 +123,20 @@ function casting(kind: number) {
     box(deep,0,.31,0,.88,.64,.85);
     box(metal,0,.63,0,.96,.11,.94);
     m.turn(i=>dim(hex(0x536837),.63+i*.19),[0,.65,0],[[.2,0],[.43,.23],[.43,.54],[.28,.82],[0,.91]],7);
+  } else if (kind === 23) {
+    // Opposing, flared Paris lanterns on a cast column with scrolls.
+    m.turn(metal,[0,0,0],[[.246,-.08],[.207,.62],[.133,.78],[.083,4.57],[.177,4.65],[0,4.99]],5);
+    for (const k of [-1,1]) {
+      const p: V = [k*.79,5.17,0];
+      m.bar(metal,[0,4.54,0],[.58*k,4.78,0],.119);
+      m.bar(metal,[.58*k,4.78,0],p,.091);
+      m.bar(metal,[k*.36,4.72,0],[k*.27,4.98,0],.055);
+      m.turn(i=>i===1?chalk:metal,p,[[.065,-.19],[.18,0],[.29,.57],[.36,.64],[.1,.85],[0,1.03]],5);
+      for (const s of [-1,1]) m.bar(metal,[k*.79+s*.18,5.17,0],[k*.79+s*.29,5.74,0],.04);
+    }
+  } else if (kind === 24) {
+    m.turn(i=>i===0 ? metal : i===1 ? hex(0x9a9891) : chalk,
+      [0,0,0],[[.14,-.026],[.12,.065],[.109,.405],[0,.413]],6);
   } else if (kind === 25 || kind === 26) {
     // Parked outside the course. Plain saloon and hatchback outlines
     // with no plates or badges. Both share the same swept clearance.
@@ -120,7 +166,7 @@ function casting(kind: number) {
 }
 
 export const fixtures: NonNullable<Sites['fixtures']> = (objects, locate) => {
-  const points = objects.filter(o=>o.kind>=15).map(o => {
+  const points = objects.filter(o=>o.kind>=15 || o.kind===5 || o.kind===8 || o.kind===10).map(o => {
     const [x,z] = o.at, [,y] = locate(o.at);
     return { x,y,z,kind:o.kind,turn:-o.angle*Math.PI/180, dist:0 };
   });

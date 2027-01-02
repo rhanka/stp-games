@@ -178,11 +178,15 @@ export function compile(dir) {
   // Directions are the first mapped links out of the course. The
   // register records the estimated visible width and length of each.
   const exits=edits.exits?.map(([way,width,length])=>{
-    const end=data.route.closures.find(c=>c.id===way);
+    const end=data.route.closures.find(c=>(c.id??c.osm?.id)===way);
     assert(end && width>0 && length>0,'Unknown junction '+way);
     return [...data.route.points[end.at].slice(0,2),...end.heading,width,length].map(round);
   });
-  const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,bases:Object.keys(bases).length?bases:undefined,
+  const coords=points=>points.map(point=>point.map(round));
+  const islands=id==='opera'?data.route.kerbs.filter(k=>k.type==='refugeIsland').map(k=>coords(k.points)):undefined;
+  const stairs=id==='opera'?data.street.stairs.map(k=>[...k.points.flat().map(round),k.widthM]):undefined;
+  const fences=id==='opera'?data.street.fenceLines.filter(k=>k.type==='fence').map(k=>coords(k.points)):undefined;
+  const payload = JSON.stringify({version:1,id,rows,horizon,objects,exits,islands,stairs,fences,bases:Object.keys(bases).length?bases:undefined,
     lap:far?.circuit,sectors:far?.sectors,colours:tinted?colours:undefined})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});

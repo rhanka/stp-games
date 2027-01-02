@@ -8,6 +8,7 @@ import { texture } from '../parts/streets/surfaces';
 import { court } from './court';
 import { skyline } from './horizon';
 import { junctions, road } from './road';
+import { square } from './square';
 import { fixtures } from './fixtures';
 
 type Drawing = [...Front, flags: number, stacks: number];
@@ -19,6 +20,9 @@ export interface Elevations {
   objects?: number[][];
   exits?: number[][];
   bases?: Record<number,number[]>;
+  islands?: Point[][];
+  stairs?: number[][];
+  fences?: Point[][];
   colours?: number[][];
   lap?: number;
   sectors?: number;
@@ -360,10 +364,14 @@ export function decorate(data: Elevations, sites: Sites): Sites {
   // In the cheaper tiers the existing atlas shares stone, slate and glazing
   // across houses. Short returns keep their glazing when the corner passes.
   return { ...sites, houses: data.rows.length,
-    objects: [...sites.objects,...data.objects ?? []],
+    objects: [...sites.objects.filter(([x,z,k])=>k!==10 || !data.stairs?.some(([a,b])=>Math.hypot(a-x,b-z)<.2)),...data.objects ?? []],
     fixtures: data.objects ? fixtures : sites.fixtures,
-    banks: data.exits ? junctions(data.exits) : sites.banks,
-    surface: data.id === 'etoile' ? road : sites.surface,
+    banks: data.exits || data.islands ? (add,path)=>{
+      sites.banks?.(add,path);
+      if (data.exits) junctions(data.exits)(add,path);
+      if (data.islands) square(add,data.islands,data.stairs ?? [],data.fences ?? []);
+    } : sites.banks,
+    surface: data.id === 'etoile' || data.id === 'opera' ? road : sites.surface,
     skyline: data.horizon ? skyline(data.horizon, data.lap, data.sectors) : sites.skyline,
     paving(station) {
       if (data.id === 'etoile') return 'fan';
