@@ -82,6 +82,10 @@ function garnier(site: Site, y: number) {
     bar(gilt, 8 + k * .99, 43.66, -42.87, 8 + k * .83, 45.65, -42.74, .17);
   }
   bar(gilt, 7.16, 45.14, -42.73, 8.84, 45.14, -42.73, .14);
+  const stage = frame(site, -18, y, -702, -15);
+  stage.roof(slate, 0, 47, 0, 42.6, 38.5, 6.1, .84, .09);
+  stage.box(patina, 0, 53.11, 0, 36.1, .42, 3.48);
+  if (close) row(19, 42, u => stage.bar(patina, u, 47, 19.34, u * .84, 53.18, 1.72, .12));
 }
 
 function column(site: Site, y: number) {

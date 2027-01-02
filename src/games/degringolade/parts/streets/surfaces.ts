@@ -96,6 +96,24 @@ function paint(canvas: OffscreenCanvas | HTMLCanvasElement) {
     }
     g.restore();
   }
+  // Reflected roofline, sky and the warm interior of an unlettered shop.
+  for (let i = 0; i < 3; i++) {
+    const x = 898 + i * 42;
+    const sky = g.createLinearGradient(0, 721, 0, 766);
+    sky.addColorStop(0, '#212728');
+    sky.addColorStop(.22, ['#617d8f', '#6a7777', '#67748a'][i]);
+    sky.addColorStop(.51, '#3d474d');
+    sky.addColorStop(1, '#23262a');
+    g.fillStyle = sky;
+    g.fillRect(x, 721, 40, 45);
+    for (let j = 0; j < 4; j++) {
+      fill('#2c303468', x + j * 10, 733 + j * 2, 9, 22);
+      fill('#ffdda9c0', x + 2 + j * 10, 743, 6, 1);
+      fill('#ede6d130', x + 2 + j * 10, 737 + j, 2, 12);
+    }
+    fill('#cda47c9c', x + 3, 756, 34, 1);
+    fill('#171e20', x + 19, 721, 2, 45);
+  }
 }
 
 // Older WebGL2 browsers have an ordinary canvas but no offscreen canvas.

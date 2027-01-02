@@ -89,9 +89,12 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
       const arch = deep && ((!j && flags & 1) || (j === 1 && flags & 16) || entrance && heads[i] === 'b');
       const bow = arch ? Math.min(w * .5, tall * .32) : 0;
       const timber = flags & 2048 ? hex(0x815134) : flags & 4096 ? hex(0x225168) : wood;
-      const colour = entrance ? timber : retail ? dim(glass, .68) : white;
+      const colour = entrance ? timber : retail && gallery ? dim(white, .73) : white;
       pane(colour, lo, hi, foot, top, .036);
-      if (!retail && !entrance) texture(m, 35 + i % 3 * 128, 22 + j % 6 * 128, 56, 85);
+      if (!entrance) {
+        if (retail) texture(m, 899 + i % 3 * 42, 722, 38, 43);
+        else texture(m, 35 + i % 3 * 128, 22 + j % 6 * 128, 56, 85);
+      }
       if (!deep) continue;
       pane(marble, l, lo, bottom, bottom + tall, face);
       pane(marble, hi, r, bottom, bottom + tall, face);
@@ -206,7 +209,13 @@ export function facade(site: Site, b: Building, y: number, f: Drawing) {
     box(marble, u, h + tall / 2, .3, w, tall, .54, 'lrfu');
     if (dormers[i] === 'o') oval(u, h + tall * .58, .596, w * .43, w * .44, glass);
     else pane(glass, u - w * .37, u + w * .37, h + .17, h + tall - .12, .589);
-    if (dormers[i] === 'p') m.face(light, out, at(u - w * .57, h + tall, .61), at(u + w * .57, h + tall, .61), at(u, h + tall + .39, .61));
+    if (dormers[i] === 'b') {
+      const p = (i: number, d: number) => at(u + w * .57 * Math.cos(i * Math.PI / 6), h + tall + .39 * Math.sin(i * Math.PI / 6), d);
+      for (let j = 0; j < 6; j++) {
+        m.face(light, out, p(j, .63), p(j + 1, .63), at(u, h + tall, .63));
+        m.face(roof, up, p(j, .63), p(j + 1, .63), p(j + 1, 0), p(j, 0));
+      }
+    } else if (dormers[i] === 'p') m.face(light, out, at(u - w * .57, h + tall, .61), at(u + w * .57, h + tall, .61), at(u, h + tall + .39, .61));
     else box(roof, u, h + tall, .31, w + .17, .16, .75);
   });
   row(stacks, span * .85, p => {
