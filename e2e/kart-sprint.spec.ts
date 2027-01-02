@@ -38,6 +38,9 @@ for (const language of ['fr', 'en'] as const) {
       const bytes = () => page.evaluate((keys) => keys.map(key => localStorage.getItem(key)), Object.keys(previous));
       const original = Object.values(previous);
       await expect(summary).toBeVisible();
+      await expect(page.getByRole('button', { name: /^(Télécharger|Reprendre|Resume|Download) \(\d/ })).toHaveCount(0);
+      expect(await bytes()).toEqual(original);
+      await settled(page);
       await expect(summary.getByText(words.beach, { exact: true })).toBeVisible();
       const box = (await target.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);

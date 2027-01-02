@@ -9,7 +9,7 @@ import { openings } from '../../shell/loading/opening';
 import game from './index';
 import { hearsVoice, settings } from '../../shell/sound/settings';
 import { ownerOf } from './kartSeats';
-import { circuits, ETOILE, mapCredit, preview, typicalWindows } from './preview';
+import { circuits, ETOILE, finishes, mapCredit, preview, streetSections, typicalWindows } from './preview';
 import { bestOf } from './memory';
 import { SelectionStage, type Pair, type Show } from './SelectionStage';
 import { maps } from './selectionMaps';
@@ -295,6 +295,15 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
 
   const race = step === 'race';
   const summary = step === 'summary';
+  const star = (race || summary) && circuit === ETOILE;
+  useLayoutEffect(() => {
+    if (!star) return;
+    // Only the settled card requests the optional sections. The play
+    // button still waits solely for the original, playable course.
+    for (const name of [ETOILE, ...streetSections, ...finishes]) {
+      if (name.startsWith(ETOILE)) void openings.askPart(game.meta.id, name).catch(() => {});
+    }
+  }, [star]);
   const mapStage = race && <div ref={raceStage} class="kart-map-stage" style={{ '--offset': indexOfDraft() }}>
     {circuits.map((id, at) => <div key={id} class="kart-map-slide" style={{ '--slide': at }}>
       <CircuitPicture id={mapId(id, draft)} moving />
@@ -310,8 +319,9 @@ export function Selection({ entry, options, age, onClose, onStart }: ComponentPr
           best && texts.best(texts.seconds(best.time), draft.aide !== 'non' && draft.vitesse !== 'fou')].filter(Boolean).join(' · ')}</p>
         : <p>{step === 'vehicle' ? texts.handling[karts[index]] : texts.powers[pilots[index]]}</p>}
       {race && !young && circuit === 'paris' && <small>{texts.credit}</small>}
-      {(race || summary) && circuit === ETOILE && <small>{texts.streets.timing}
+      {star && <small>{texts.streets.timing}
         {typicalWindows(circuit) && <><br />{texts.streets.windows}</>}
+        <br />{mapCredit}
       </small>}
     </div>
   );

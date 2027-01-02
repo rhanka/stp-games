@@ -7,9 +7,10 @@ import { dial } from './dial';
 import { ETOILE, mapCredit, typicalWindows } from '../../preview';
 import { texts } from '../../texts';
 import { paint } from '../../solid';
+import { wrap } from '../../track';
 import type { Part } from '../../world';
 import { building, elevation, neighbours, type Treatment } from './building';
-import { unpack, type Axis, type Building, type Pack, type Point, type Structure } from './layout';
+import { unpack, type Axis, type Building, type Pack, type Point, type Prop, type Structure } from './layout';
 import { camera, measure } from './line';
 import { piece, returnsBetween } from './monument';
 import { kerbEnds, prop, street } from './street';
@@ -43,6 +44,18 @@ const daylight: Theme = {
 };
 
 export interface Sites {
+  houses?: number;
+  grids?: Record<number, number[]>;
+  skyline?: Sites['sites'];
+  surface?(...args: [...Parameters<typeof street>, number[]]): void;
+  canopy?(at: Point): number;
+  fixtures?(objects: Prop[], locate: (at: Point) => [station: number, y: number], jobs?: (() => void)[]): NonNullable<Theme['air']>;
+  paving?(station: number): 'fan' | 'square' | 'plain';
+  frontage?(index: number, b: Building): Point | undefined;
+  /** Return true when a monument supplies its own shell and elevations. */
+  envelope?(site: Site, index: number, b: Building, y: number, ground: number): boolean;
+  house?(site: Site, index: number, b: Building, y: number, tops: Map<string, number>, ground: number): void;
+  furniture?(site: Site, kind: number, p: Point, y: number): void;
   objects: number[][];
   prepare?(): Promise<void>;
   sites: {
@@ -57,11 +70,28 @@ export interface Sites {
   river?(water: Point[][], houses: Building[]): { far(site: Site): void; surface: NonNullable<Theme['air']> };
 }
 
+export function readStreets(data: Pack) {
+  const map = unpack(data);
+  return { ...map, ...measure(map.road) };
+}
+
+// Capture tools ask for the whole model synchronously.
+export function streets(id: `paris-${string}`, data: Pack, mode?: Treatment, sites?: Sites): Part {
+  const plan = planStreets(id, readStreets(data), mode, sites);
+  for (;;) {
+    const step = plan.next();
+    if (step.done) return step.value;
+  }
+}
+
 /** Spatial ownership is independent of visibility. A house spanning two districts
  * is still generated once. The existing city cache does frustum and budget selection. */
-export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typicalWindows(id) ? 'B' : 'A', sites?: Sites): Part {
-  const { road, houses, street: objects, monuments, crossings, water, turns, elevations, bridges, returns } = unpack(data);
-  const { path, stations, pace, edge } = measure(road);
+export function* planStreets(id: `paris-${string}`, data: ReturnType<typeof readStreets>, mode: Treatment = typicalWindows(id) ? 'B' : 'A', sites?: Sites): Generator<void, Part> {
+  const { road, monuments, crossings, water, turns, elevations, bridges, returns, path, stations, pace, edge } = data;
+  const objects = data.street.slice(), houses = data.houses.slice();
+  // The shared party walls and the roof cap must use the same eaves.
+  for (const [index, [height]] of Object.entries(sites?.grids ?? {})) houses[+index] = { ...houses[+index], height };
+  const walks = crossings.map(i => stations[i]);
   const { x, z, high, length, half, wayX, wayZ } = path;
   const ground = Math.min(0, ...high);
   const count = piecesOf(length), size = length / count;
@@ -76,16 +106,41 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
     }
     return index;
   }
-  const owners = houses.map(h => nearest(h.rings[0][h.fronts?.[0][0] ?? 0]));
+  const owners: number[] = [];
+  for (const [i, h] of houses.entries()) {
+    owners.push(nearest(sites?.frontage?.(i, h) ?? h.rings[0][h.fronts?.[0][0] ?? 0]));
+    yield;
+  }
   const tops = neighbours(houses, owners.map(s => high[s]));
-  owners.forEach((s, i) => add(s, site => building(site, houses[i], high[s], tops, ground, mode)));
+  if (sites?.houses !== undefined && sites.houses !== houses.length) throw Error('Street drawing does not match map');
+  owners.forEach((s, i) => add(s, site => sites?.house
+    ? sites.house(site, i, houses[i], high[s], tops, ground)
+    : building(site, houses[i], high[s], tops, ground, mode)));
   for (const [x, z, kind, angle] of sites?.objects ?? []) objects.push({ at: [x, z], kind, angle, height: 0 });
+  const positions = new Map<Point, number>();
+  for (const { at } of objects) {
+    positions.set(at, nearest(at));
+    yield;
+  }
+  const jobs: (() => void)[] = [];
+  const fixtures = sites?.fixtures?.(objects, at => {
+    const s = positions.get(at)!;
+    return [s, high[s]];
+  }, jobs);
+  for (const job of jobs) {
+    job();
+    yield;
+  }
   sites?.banks?.((p, draw) => add(nearest(p), draw), road);
   for (const o of objects) {
-    const s = nearest(o.at);
-    add(s, site => prop(site, o, high[s]));
+    const s = positions.get(o.at)!;
+    add(s, site => {
+      prop(site, o, high[s], !!sites?.house, !o.kind ? sites?.canopy?.(o.at) : undefined);
+      sites?.furniture?.(site, o.kind, o.at, high[s]);
+    });
   }
   for (let i = 0; i < road.length - 1; i++) {
+    yield;
     // A long mapped link must not disappear as its owning district passes
     // behind the camera. Half a fragment plus half a district fits in 26 m.
     const metres = stations[i + 1] - stations[i], step = stations.at(-1)! / count;
@@ -110,7 +165,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       const p = at(j), q = at(j + 1), r = at(j + 2);
       const station = stations[i] + (offsets[j] + offsets[j + 1]) / 2;
       const kerbs = kerbEnds(road, i, p, q);
-      add(station * size / step, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs));
+      add(station * size / step, site => (sites?.surface ?? street)(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs, sites?.paving?.(station), walks));
     }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);
@@ -128,28 +183,34 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       }
     },
   }));
+  yield;
   const river = sites?.river?.(water, houses);
   const horizon = marks.some(mark => mark.spans?.length);
-  const mood = horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
+  const visible = sites?.skyline ? marks.concat(sites.skyline) : marks;
+  const mood = sites?.skyline ? { ...daylight.mood, haze: { ...daylight.mood.haze!, density: .0014, most: .58 } }
+    : horizon ? { ...daylight.mood, haze: { ...daylight.mood.haze!, most: .65 } } : daylight.mood;
   // Across the square many avenues fall in the same view. Limit distant
   // blocks at Étoile while the Arc keeps its independent 560 m approach.
-  const etoile = id === ETOILE;
+  const etoile = id === ETOILE, dense = !!sites?.house;
   const place: Place = {
-    id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600,
-    most: etoile ? 11 : Math.max(1, Math.min(16, 17 - marks.length)),
-    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], etoile ? 340 : 460)),
+    id, credit: etoile ? texts.streets.credit : mapCredit, knots: [], plots: [], reserve: 2600 + (fixtures ? 2300 : 0),
+    // At Garnier the two carriageways run side by side. Keep room for
+    // the outbound surface even when the inbound blocks are nearer.
+    most: sites?.skyline ? 6 : etoile ? 11 : Math.max(1, Math.min(dense ? 9 : 16, 17 - marks.length)),
+    sees: pieces.map(i => near(x[centre(i)], z[centre(i)], sites?.skyline ? (etoile ? 198 : 113) : dense ? 280 : etoile ? 340 : 460)),
     build(site) {
       return districts[Math.round(site.from / size)].map(make => () => make(site));
     },
     far(site) {
       const { m } = site;
+      const groundColour = sites?.skyline ? hex(0x807e7a) : stone;
       m.use('felt');
       // Keep the triangles under the camera small. A single kilometre-wide
       // plane loses depth precision when clipped to the phone's near plane.
       for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
         if (river && Math.abs(i) <= 3 && Math.abs(j) <= 3) continue;
         m.base = [i * 208, ground - 0.16, j * 208];
-        m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
+        m.box(groundColour, m.base, [208, 0.2, 208], 0, 'u');
       }
       if (river) return river.far(site);
       if (sites?.distant) {
@@ -159,11 +220,11 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       m.use('water');
       for (const ring of water) cap(m, [ring], -.01, hex(0x427685));
     },
-    landmarks: marks.map(({ at: [x, z], reach = 560, spans, detailedTo }, i) => ({
+    landmarks: visible.map(({ at: [x, z], reach = 560, spans, detailedTo }, i) => ({
       name: String(i), x, z, y: high[nearest([x, z])], spans, detailedTo,
       from: spans ? pieces.filter(j => spans.some(([a, b]) => b >= j * size && a <= (j + 1) * size)) : near(x, z, reach),
     })),
-    monuments: Object.fromEntries(marks.map(({ draw }, i) => [i, (site: Site) =>
+    monuments: Object.fromEntries(visible.map(({ draw }, i) => [i, (site: Site) =>
       draw(site, place.landmarks[i].y, monuments[i] ?? [], returns[i] ?? [], elevations[i] ?? [])])),
   };
   // Reserve the whole approach to a corner. No launchers or boxes in a pinch.
@@ -183,8 +244,9 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   }
   const dark = paint(0x223754), bright = paint(0xffbb35), white = paint(0xf6f1dc);
   return {
-    place, theme: { ...daylight, mood, id: 'streets' + mode, air(r, eye) {
+    place, theme: { ...daylight, mood, id: 'streets' + (sites?.house ? 'Detail' : mode), air(r, eye) {
       daylight.air!(r, eye);
+      fixtures?.(r, eye);
       river?.surface(r, eye);
     } }, mood,
     circuit: {
@@ -194,7 +256,24 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       pads: rows.filter((_, i) => i % 4 === 1).map(s => [s, 0]),
       nuts: rows.filter((_, i) => i % 4 === 3).map(s => [s, -0.4, 0.4]),
     },
-    ink: { rd: dark, rg: dark, ln: white, ds: white, kb: [white, bright], wl: dark, rl: white, un: dark, ac: bright, bd: dark },
+    ink: {
+      rd: dark, rg: dark, ln: white, ds: white, kb: [white, bright], wl: dark, rl: white, un: dark, ac: bright, bd: dark,
+      // Point across the approach before a named turn. A forward chevron
+      // here would direct the driver into the rail on the unused branch.
+      chevron(solid, track, at, s, half, bend) {
+        const turn = turns.find(([t]) => wrap(track, t - s) < 24);
+        if (turn) {
+          const d = turn[1] * Math.min(1.5, half * 0.5);
+          if (wrap(track, turn[0] - s) >= 4) for (const side of [-1, 1]) {
+            const end = s + side * 2.3;
+            solid.fa(bright, at(s, 0, -500), at(end, -d, 0), at(end, -d * 0.46, 0), at(s, d, 0), at(s, d * 0.46, 0));
+          }
+        } else if (Math.abs(bend) > 1 / 90) for (const side of [-1, 1]) {
+          const d = side * Math.min(1.55, half * 0.5);
+          solid.fa(bright, at(s, 0, -500), at(s, d, 0), at(s + 0.8, d, 0), at(s + 2.5, 0, 0), at(s + 1.7, 0, 0));
+        }
+      },
+    },
     danger(m) { m.bx(bright, [-0.8, 0, -0.8], [0.8, 1.3, 0.8]); m.bx(dark, [-0.86, 1.3, -0.86], [0.86, 1.5, 0.86]) },
   };
 }

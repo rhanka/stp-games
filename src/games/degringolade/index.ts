@@ -14,7 +14,7 @@ import { createRace, lapOf, step } from './rules';
 import { createShow, drawShow, stepShow, tellShow } from './show';
 import { bestOf, choiceOf, createTrace, keepChoices, type List, saveBest } from './memory';
 import type { Course } from './parts/streets/course';
-import { circuits, preview, review, streetSections } from './preview';
+import { circuits, finishes, preview, review, streetSections } from './preview';
 import { isReady } from './powers';
 import { SPRINT, SPRINT_GRID, SPRINT_SEAT, sprintSeed } from './sprint';
 import { createSteps } from './tutorial';
@@ -57,7 +57,7 @@ const meta: GameMeta = {
   parts: {
     option: 'circuit', first: 'paris',
     // Inventory includes every section. Only offered courses enter the carousel.
-    only: [...circuits, 'cartoon', 'paris1900', ...streetSections],
+    only: [...circuits, 'cartoon', 'paris1900', ...streetSections, ...finishes],
     variants: { option: 'aspect', parent: 'paris', only: ['cartoon', 'paris1900'] },
   },
   tutorial: createSteps(texts),
@@ -95,12 +95,13 @@ const knock = (milliseconds: number) => void globalThis.navigator?.vibrate?.(mil
 
 /** The scene of the pictures of the catalogue. */
 const FLAT = 'dessin';
+let latest = 0;
 
 function create(ctx: GameContext): GameInstance {
   const sprint = ctx.options.mode === 'sprint' && ctx.prepared === undefined;
   const { vitesse, tours, pilote, bolide, conduite: asked, aide } = sprint ? SPRINT : ctx.options;
   const source = ctx.part as Part | Course;
-  const part = source && 'prepare' in source ? source.ready : source;
+  const part = source && 'prepare' in source ? source.grid ?? source.ready : source;
   const place = partOf({ meta }, ctx.options);
   if (sprint && (place !== 'paris' || part?.rolls) ||
       !part || part.circuit.id !== (place === 'cartoon' ? 'paris' : place) ||
@@ -161,12 +162,21 @@ function create(ctx: GameContext): GameInstance {
   const camera = createEyeCamera(VIEW);
   const eye = createEye();
   const show = createShow(race, part);
-  const world = createWorld(part, track);
+  let world = createWorld(part, track);
   const commands = race.karts.map((): ReturnType<typeof wheel.step> | null => null);
   // The simplest rendering has no backdrop: its sky is one colour, that of the horizon, and never the paper of the page.
   const mood = review?.night ?? world.mood;
   const [red, green, blue] = mood.backdrop!.middle.map((light) => light ** 0.45);
   const look: SceneLook = { mood, background: [red, green, blue, 1], whole: true, set: place, stage: { min: [-1, -1, -1], max: [1, 1, 1] }, shadows: 0 };
+  // A newer start owns the grid even before the older round is disposed.
+  let ticket = flat ? 0 : ++latest;
+  let candidate: typeof world | undefined;
+  const watch = part.watch?.();
+  let cold = !!watch;
+  const active = () => ticket === latest && race.time < 0 && watch?.allow !== false;
+  if (!flat && active()) void part.refine?.(active).then(next => {
+    if (next && active()) candidate = createWorld(next, track);
+  });
   let shape: GameShape = { ...VIEW, wide: false, over: { left: 0, right: 0 } };
   let free: Area = { x: 0, y: 0, ...VIEW };
   const corner = { x: 0, y: 0 };
@@ -414,6 +424,24 @@ function create(ctx: GameContext): GameInstance {
       if (r3.level === 'high' || r3.level === 'medium') look.shadows = show.shadows;
       look.fog = r3.level === 'plain' ? part.theme.fog : undefined;
       look.ambient = look.fog && 0.52;
+      // Prepare the actual view in small steps. No late response can
+      // replace a picture once the lights have changed.
+      if (ticket === latest) watch?.sample(r3, race.time >= 0 && mine.finish === null);
+      // Use the lead-in before the first numeral for the plain grid too.
+      // The race clock never waits for scenery.
+      if (cold && r3.resolution && race.time < -3) {
+        if (!world.city.draw(r3, camera.sight, mine.s, true, performance.now() + 3)) {
+          r3.begin(camera, look);
+          return;
+        }
+        cold = false;
+      }
+      if (candidate && !active()) candidate = undefined;
+      if (candidate && candidate.city.draw(r3, camera.sight, mine.s, false, performance.now() + 3)) {
+        world = candidate;
+        candidate = undefined;
+        look.mood = review?.night ?? world.mood;
+      }
       r3.begin(camera, look);
       world.draw(r3, camera.sight, honour >= 0 ? PODIUM.s : mine.s, race.time < 0);
       if (honour >= 0) LATER.podium!.drawPodium(r3, show, race, track, PODIUM.s, order, seat);
@@ -422,7 +450,7 @@ function create(ctx: GameContext): GameInstance {
         if (best) (ghost ??= LATER.ghost?.(best, track))?.(r3, race.time, mine);
       }
     },
-    dispose() {},
+    dispose() { ticket = 0; candidate = undefined; },
   };
 }
 

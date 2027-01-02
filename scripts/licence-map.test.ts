@@ -23,9 +23,9 @@ it('assigns every tracked path exactly once and reconciles the published counts'
   function assign(pattern: string, licence: string) {
     const matches = tracked.filter((path) => {
       if (pattern.endsWith('/**')) return path.startsWith(pattern.slice(0, -2));
-      if (pattern.endsWith('/*.mp3')) {
-        const directory = pattern.slice(0, -5);
-        return path.startsWith(directory) && !path.slice(directory.length).includes('/') && path.endsWith('.mp3');
+      if (/\/\*\.(mp3|ts|json)$/.test(pattern)) {
+        const [directory, suffix] = pattern.split('*');
+        return path.startsWith(directory) && !path.slice(directory.length).includes('/') && path.endsWith(suffix);
       }
       return path === pattern;
     });
@@ -55,6 +55,11 @@ it('assigns every tracked path exactly once and reconciles the published counts'
   }
   // The games licence covers first-party paths left after these assignments.
   for (const path of tracked) if (!owners.has(path)) owners.set(path, games);
+  // The public inventory groups private street studies by type. No
+  // survey may be counted with the code, or lost to the fallback.
+  for (const path of tracked) if (path.startsWith('src/games/degringolade/detail/')) {
+    expect(owners.get(path), path).toBe(path.endsWith('.json') ? 'ODbL 1.0' : 'Apache 2.0');
+  }
 
   const counts: Record<string, number> = {};
   for (const licence of owners.values()) counts[licence] = (counts[licence] ?? 0) + 1;

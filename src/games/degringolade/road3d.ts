@@ -18,6 +18,8 @@ export interface RoadPaints {
   /** "Look here": arrows, pads, ramps, and the boxes. */
   readonly ac: Paint;
   readonly bd: Paint;
+  /** Direction arrows of a surveyed street, drawn instead of the barrier. */
+  chevron?(solid: Solid, track: Track, at: Point, s: number, half: number, bend: number): void;
 }
 
 /** Metres of a step of the road. */
@@ -63,21 +65,8 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
       }
     }
     const bend = read(track.bend, s);
-    // Point across the approach before a named turn. A forward chevron
-    // here would direct the driver into the rail on the unused branch.
-    if (track.circuit.streets) {
-      if (s % 9) continue;
-      const turn = track.circuit.streets.turns.find(([t]) => wrap(track, t - s) < 24);
-      if (turn) {
-        const d = turn[1] * Math.min(1.5, halfA * 0.5);
-        if (wrap(track, turn[0] - s) >= 4) for (const side of [-1, 1]) {
-          const end = s + side * 2.3;
-          solid.fa(INK.ac, under(s), at(end, -d, 0), at(end, -d * 0.46, 0), at(s, d, 0), at(s, d * 0.46, 0));
-        }
-      } else if (Math.abs(bend) > 1 / 90) for (const side of [-1, 1]) {
-        const d = side * Math.min(1.55, halfA * 0.5);
-        solid.fa(INK.ac, under(s), at(s, d, 0), at(s + 0.8, d, 0), at(s + 2.5, 0, 0), at(s + 1.7, 0, 0));
-      }
+    if (INK.chevron) {
+      if (s % 9 === 0) INK.chevron(solid, track, at, s, halfA, bend);
       continue;
     }
     const kerb = Math.abs(bend) > 1 / 95 && !steep ? 0.8 : 0;

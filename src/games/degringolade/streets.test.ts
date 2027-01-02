@@ -8,12 +8,14 @@ import { sceneStats } from '../../gl3d/testing';
 import game from './index';
 import { createEye, createEyeCamera } from './eye';
 import { dial } from './parts/streets/dial';
-import { ETOILE, review, streetSections, typicalWindows } from './preview';
+import { ETOILE, finishes, review, streetSections, typicalWindows } from './preview';
 import { localReview } from './review/local';
 import { en, fr } from './texts';
 import * as memory from './memory';
 import { courses as facadeCourses } from './parts/streets/building';
 import { course } from './parts/streets/course';
+import { assemble, type Sections } from './parts/streets/layout';
+import { streets, type Sites } from './parts/streets/part';
 import type { Site } from '../../cities/street';
 import { createStreetRace, etoile as part, opera, iles, montmartre, invalides, section } from './testStreets';
 import { createRace, isOver, step } from './rules';
@@ -32,7 +34,8 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   const choices = game.meta.options!.find(o => o.id === 'circuit')!.choices.map(c => c.value);
   expect(review).toBeUndefined();
   expect(streetSections).toEqual(['paris-etoile-0', 'paris-etoile-1', 'paris-etoile-sites']);
-  for (const id of streetSections) expect(choices).not.toContain(id);
+  expect(finishes).toEqual(['arc','facades','sol','rues0','rues1','fond0','fond1'].map(s => 'paris-etoile-' + s));
+  for (const id of [...streetSections, ...finishes]) expect(choices).not.toContain(id);
   expect(courses.map(p => buildTrack(p.circuit).length)).toEqual([2076, 2260, 2644, 1391, 2789]);
   for (const { circuit } of courses) {
     expect(choices.includes(circuit.id)).toBe(circuit.id === ETOILE);
@@ -51,12 +54,14 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   expect(parts.first).toBe(game.meta.options!.find(o => o.id === parts.option)!.default);
   expect(looks.when).toEqual({ option: parts.option, value: parts.variants!.parent });
   expect(looks.choices.map(c => c.value)).toEqual([parts.variants!.parent, ...parts.variants!.only]);
-  expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...streetSections]);
+  expect(parts.only).toEqual([...choices, ...parts.variants!.only, ...streetSections, ...finishes]);
   expect(parts.only!.filter(id => id === circuit.id)).toEqual([ETOILE]);
   expect(typicalWindows(ETOILE)).toBe(true);
-  expect(part.theme.id).toBe('streetsB');
+  expect(part.theme.id).toBe('streetsDetail');
   expect(fr.streets.timing).toMatch(/Sans record/);
   expect(en.streets.timing).toMatch(/No saved time/);
+  expect(fr.streets.data).toContain('connexion requise');
+  expect(en.streets.data).toContain('internet required');
   expect(game.meta.parts?.variants?.only).toContain('paris1900');
   expect(game.selection!.rememberSelection!({ circuit: circuit.id })).toBe(false);
   expect(track.length).toBe(2076);
@@ -130,8 +135,50 @@ it('keeps an incomplete survey off the grid and reuses the assembled course on a
   expect(await choice.prepare(async () => { throw new Error('asked for a file again') })).toBe(built);
 });
 
+it('races the original Étoile while a drawing is pending, absent or rejected, then changes only the view', async () => {
+  const choice = await course(ETOILE, 2);
+  const requests: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let attempt = 0;
+  const basic = (await choice.prepare(async name => {
+    requests.push(name);
+    if (name === finishes[0]) {
+      if (++attempt === 1) { await gate; return; }
+      if (attempt === 2) throw new Error('Offline');
+    }
+    return section(name);
+  }))!;
+  expect(requests).toEqual(streetSections);
+  expect(basic.theme.id).toBe('streetsB');
+  const ctx = createTestContext({ seed: 7, meta: game.meta });
+  const race = game.create({ ...ctx, part: choice, options: { ...ctx.options, circuit: ETOILE, tours: '1' } });
+  try {
+    const pending = basic.refine!();
+    expect(requests).toEqual([...streetSections, ...finishes]);
+    expect(await choice.prepare(section)).toBe(basic);
+    advance(race, 10);
+    expect(race.status.value).toMatch(/Tour 1/);
+    release();
+    expect(await pending).toBeUndefined();
+    expect(await basic.refine!()).toBeUndefined();
+    expect(choice.ready).toBe(basic);
+    const drawing = await basic.refine!();
+    expect(drawing?.theme.id).toBe('streetsDetail');
+    expect(drawing?.circuit).toBe(basic.circuit);
+    expect(choice.ready).toBe(drawing);
+    expect(choice.ready?.refine).toBeUndefined();
+    advance(race, 170);
+    expect(race.outcome.value?.message).toMatch(/Tu finis/);
+  } finally { race.dispose?.(); }
+});
+
 it('loads one monument set per course, with finite meshes and a cheaper distance model', () => {
-  expect(courses.map(p => p.place.landmarks.length)).toEqual([1, 3, 4, 3, 3]);
+  // The additional nine marks at Étoile are mutually exclusive sectors
+  // of the second row. Only the Arc is a permanent monument.
+  const sectors = part.place.landmarks.filter(mark => mark.spans);
+  expect(sectors).toHaveLength(9);
+  expect(courses.map(p => p.place.landmarks.length - (p===part ? sectors.length : 0))).toEqual([1, 3, 4, 3, 3]);
   for (const { place } of courses) {
     const totals = [1, 2].map(detail => place.landmarks.reduce((sum, mark) => {
       const m = new Mason();
@@ -188,6 +235,29 @@ it('steers inside the three tight island corners at low speed', () => {
     expect(Math.max(...t.bend.slice(s - 5, s + 6))).toBeGreaterThan(1 / 17);
     expect(Math.min(...t.circuit.streets!.pace.slice(s - 5, s + 6))).toBeLessThanOrEqual(12);
   }
+});
+
+it('keeps the published course, lane widths, hazards and finish times under the new scenery', async () => {
+  const [a,b,sites] = await Promise.all(streetSections.map(section));
+  const control = streets(ETOILE, assemble([a,b] as Sections), 'B', sites as Sites);
+  expect(control.theme.id).toBe('streetsB');
+  expect(part.theme.id).toBe('streetsDetail');
+  // Each invocation of measure returns a fresh edge closure. Compare
+  // both of its lane profiles over the lap as well as all other fields.
+  const measured = (road: typeof circuit) => {
+    const { edge, ...streets } = road.streets!;
+    return { ...road, streets, edges: [-1,1].map(side =>
+      Float64Array.from({length:4*track.length}, (_,i) => edge(i/4, side))) };
+  };
+  expect(measured(part.circuit)).toEqual(measured(control.circuit));
+  const finishes = (road: typeof circuit) => {
+    const route = buildTrack(road);
+    const race = createRace({ circuit: ETOILE, level: 'normal', karts: grid, laps: 3, seed: 217 }, route);
+    while (!isOver(race) && race.time<390) step(race, [], route);
+    expect(isOver(race)).toBe(true);
+    return race.karts.map(k => [k.rank,k.finish]);
+  };
+  expect(finishes(part.circuit)).toEqual(finishes(control.circuit));
 });
 
 it('sizes typical windows from the wall span and preserves known or estimated floor counts', () => {

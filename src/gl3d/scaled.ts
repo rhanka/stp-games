@@ -57,6 +57,7 @@ export class ScaledRenderer extends SteppedRenderer {
 
   /** The canvas is that of the best level, whatever the step is. */
   override pixelRatioFor(cssWidth: number, cssHeight: number, device: number): number {
+    this.scene.resolution = this.meter.ratio;
     const canvas = pixelRatioFor(QUALITIES.high, cssWidth, cssHeight, device);
     const affordable = Math.max(1, Math.sqrt(MOST_PIXELS / Math.max(1, cssWidth * cssHeight)));
     this.#share = Math.min(1, Math.min(this.quality.pixelRatio, this.meter.ratio * affordable) / canvas);

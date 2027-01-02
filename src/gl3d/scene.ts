@@ -127,6 +127,7 @@ export class Scene implements Renderer3D {
   }
 
   declare settled?: boolean;
+  declare resolution?: number;
   declare busy?: boolean;
 
   /** Forgets the last frame. */

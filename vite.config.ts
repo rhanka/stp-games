@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import UnitSequencer from './e2e/unit-sequencer.ts';
@@ -35,6 +36,9 @@ const catalogue = gameCatalogue();
 const kartChunkImports: Plugin = {
   name: 'stp-games:kart-chunk-imports',
   generateBundle(_options, bundle) {
+    // The public licences link to this exact source, outside all game packs.
+    const fileName = 'scripts/streets/etoile.json';
+    this.emitFile({ type: 'asset', fileName, source: readFileSync(new URL(fileName, import.meta.url)) });
     const checked = new Set<string>();
     const visiting = new Set<string>();
     const check = (file: string) => {
@@ -80,7 +84,7 @@ export default defineConfig({
     // Put the machines with the helpers they use at module initialization so they never import the race.
     // Keep the pinball selection in its own deferred pack, like the kart selection.
     // The 3D renderer too: a look of a game models its things without drawing them, and the bundler cut it in two for that.
-    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'turntable', test: /\/src\/gl3d\/turntable\.ts$/ }, { name: 'solid3d', test: /(\/src\/gl3d\/(renderer|scene|shadows|shaders|wcr1\/atlasShaders)\.ts$|\/@sentropic\/scene\/dist\/(scene|geometry|materials|matrix|moods|quality)\.js$)/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'kartMachines', test: /\/src\/games\/degringolade\/(kartMachines|karts3d|solid)\.ts$/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?![Ss]election|look\.|box\.|later\.|ghost\.|podium\.|sounds\.|expert\.|twoButtons\.|parisRoad\.|kartMachines\.|kartModels\.|machineEffects\.|karts3d\.|solid\.|parts\/)[^?]*$/ }, { name: 'ski-classic', test: /\/src\/games\/poudre-d-escampette\/(?:sculptor|sky|far3d|maths)\.ts$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?![Ss]election|look\.|later\.|flat\.|lamps\.|show\.|sounds\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }, pageCode] } } },
+    rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'turntable', test: /\/src\/gl3d\/turntable\.ts$/ }, { name: 'solid3d', test: /(\/src\/gl3d\/(renderer|scene|shadows|shaders|wcr1\/atlasShaders)\.ts$|\/@sentropic\/scene\/dist\/(scene|geometry|materials|matrix|moods|quality)\.js$)/ }, { name: 'cities', test: /\/src\/cities\/(?!places\/|themes\/)/ }, { name: 'kartMachines', test: /\/src\/games\/degringolade\/(kartMachines|karts3d|solid)\.ts$/ }, { name: 'degringolade', test: /\/src\/games\/degringolade\/(?![Ss]election|look\.|box\.|later\.|ghost\.|podium\.|sounds\.|expert\.|twoButtons\.|parisRoad\.|kartMachines\.|kartModels\.|machineEffects\.|karts3d\.|solid\.|detail\/|parts\/)[^?]*$/ }, { name: 'ski-classic', test: /\/src\/games\/poudre-d-escampette\/(?:sculptor|sky|far3d|maths)\.ts$/ }, { name: 'flipper', test: /\/src\/(games\/flipper\/(?![Ss]election|look\.|later\.|flat\.|lamps\.|show\.|sounds\.|view2d\.|parts\/|scenes\/|stories\/|tables\/(?!ready|index)))[^?]*$/ }, pageCode] } } },
     assetsInlineLimit: 0, // the security policy refuses data: addresses
     // @sentropic/design-system-themes 0.23.0 ships a malformed `prefers-color-scheme: dark` block that the
     // minifier rejects. Browsers skip that block; src/shell/colorMode.ts selects the valid explicit dark block.

@@ -42,7 +42,7 @@ export function kerbEnds(road: Axis[], i: number, a: Axis, b: Axis) {
 }
 
 /** Draw the mapped segment, including the outer wedge at a change of bearing. */
-export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, crossing: boolean, station: number, bridge: boolean, kerbs: number[][]) {
+export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, crossing: boolean, station: number, bridge: boolean, kerbs: number[][], paving?: string) {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
   const [vx, vz] = [dx / length, dz / length];
   const at = (s: number, d: number, h: number): V =>
@@ -53,13 +53,21 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
   m.base = at(0, 0, 0);
   // World-space felt grain has fine aggregate, unaffected by the link length.
   m.use('felt');
-  strip(road, left, right, 0);
+  const fan = paving === 'fan', square = paving === 'square';
+  if (detail > 1 && (fan || square)) {
+    const n = Math.ceil(length / 3.9);
+    for (let i = 0; i < n; i++) for (let p = left; p < right; p += 6.4) {
+      const end = Math.min(right, p + 6.4);
+      strip(dim(road, 1.1), p, end, 0, i * length / n, (i + 1) * length / n);
+      texture(m, 899, fan ? 166 : 461, Math.min(121, length * 33 / n), (end - p) * 38);
+    }
+  } else strip(road, left, right, 0);
   const next = Math.hypot(c[0] - b[0], c[1] - b[1]);
   const lanes = Math.max(1, Math.round(a[2] / 3.55));
   const lane = a[2] / lanes;
   for (let i = 0; i < lanes && detail; i++) {
     const x = left + lane * i;
-    for (const side of [-.78, .78]) {
+    if (!fan && !square) for (const side of [-.78, .78]) {
       const d = x + lane / 2 + side;
       strip(dim(road, .975), d - .22, d + .22, .004);
     }
@@ -97,6 +105,20 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
     const back = edge + sign * 1.5;
     m.use('felt');
     m.face(dim(curb, .87), up, at(from, outer, .124), at(to, outer, .124), at(to, back, -.033), at(from, back, -.033));
+    if (paving && detail > 1 && Math.abs(limit - edge) > 1.56) {
+      // Staggered courses across the wide pavement, clear of the sloping
+      // kerb and clipped at side streets. Do not paint over the carriageway.
+      const depth = Math.min(4.5, Math.abs(limit - back));
+      for (let d = 0; d < depth; d += .78) {
+        const k = Math.round(d / .78), lo = back + d * sign;
+        const hi = back + Math.min(depth, d + .76) * sign;
+        if (detail < 3) strip(dim(curb, .9), lo, hi, -.027, from, to);
+        else for (let p = from - (k % 2) * .68; p < to; p += 1.36) {
+          const t = Math.max(from, p), end = Math.min(to, p + 1.33);
+          if (end > t) strip(dim(curb, .9 + chance(station, p, k) * .09), lo, hi, -.026, t, end);
+        }
+      }
+    }
     if (detail > 1) {
       for (let s = from; s < to; s += 1.15) strip(dim(curb, .68), edge, outer, .13, s, Math.min(to, s + .024));
       if (from < 2 && to > 5 && chance(station, sign) < .35) {
@@ -113,9 +135,9 @@ export function street({ m, detail, room }: Site, a: Axis, b: Axis, c: Axis, cro
   if (crossing) for (let d = left + .55; d < right - .55; d++) strip(cream, d, d + .45, .022, -1.6, 1.6);
 }
 
-function tree({ m, detail }: Site, base: V, h: number) {
+function tree({ m, detail }: Site, base: V, h: number, compact: boolean, spread: number) {
   const [x, y, z] = base, random = (i: number) => chance(x, z, i);
-  const r = Math.min(4, h * (.25 + random(1) * .09));
+  const r = Math.min(4, h * (.25 + random(1) * .09)) * spread;
   const bark = dim(hex(0x776e5c), .79 + .36 * random(2));
   m.use('wood');
   m.turn(bark, base, detail ? [[.29, 0], [.19, .85], [.14, h * .4]] : [[.22, 0], [.14, h * .52]], 4 + detail);
@@ -124,7 +146,7 @@ function tree({ m, detail }: Site, base: V, h: number) {
     m.bar(bark, [x, y + h * (.22 + i * .037), z],
       [x + Math.cos(a) * r * .56, y + h * .56, z + Math.sin(a) * r * .56], .16);
   }
-  const shade = mix(hex(0x465630), hex(0x93a656), random(3) * .74);
+  const shade = mix(hex(0x465630), hex(0x93a656), random(3) * (spread > 1 ? .45 : .74));
   m.use('leaf');
   m.round = [x, y + h * .61, z];
   // Spend the distant crown's triangles on cutouts. Even at the lowest
@@ -133,9 +155,9 @@ function tree({ m, detail }: Site, base: V, h: number) {
     [[0, h * .39], [r * .72, h * .51], [r * .81, h * .72], [r * .57, h * .89], [0, h * .97]], 4 + detail);
   // Overlapping sprays on the outside of the crown. Radial normals keep
   // sunlight continuous between the woody volume and its irregular fringe.
-  const count = [18, 31, 32, 54][detail];
+  const count = (compact ? [7, 9, 14, 21] : [18, 31, 32, 54])[detail];
   for (let i = 0; i < count; i++) {
-    const a = i * 2.4 + x, t = (i + .5) / count, size = r * (detail > 1 ? .59 : .81);
+    const a = i * 2.4 + x, t = (i + .5) / count, size = r * (detail > 1 ? .59 : .81) * (compact ? 1.08 : 1);
     const shell = detail > 1 ? .77 : i % 3 ? .62 : .12;
     const d = r * (shell + random(i) * .27) * Math.sqrt(4 * t * (1 - t));
     const at = (u: number, v: number): V => [
@@ -147,12 +169,12 @@ function tree({ m, detail }: Site, base: V, h: number) {
   m.round = null;
 }
 
-export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: number) {
+export function prop(site: Site, { at: [x, z], height, kind, angle }: Prop, y: number, compact = false, spread = 1) {
   const { m, detail } = site;
   const base: V = [x, y - .1, z];
   m.base = base;
   const turn = -angle * Math.PI / 180;
-  if (!kind) return tree(site, base, Math.min(19, Math.max(7, height || 11)));
+  if (!kind) return tree(site, base, Math.min(19, Math.max(7, height || 11)), compact, spread);
   m.use('matte');
   if (kind === 7) {
     for (let i = -2; i <= 2; i++) {

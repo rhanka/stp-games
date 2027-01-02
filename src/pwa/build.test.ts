@@ -32,14 +32,19 @@ const plan = (files: Record<string, Output>) => files as unknown as Bundle;
 beforeAll(() => vi.stubEnv('NODE_ENV', 'production')); // otherwise the build is one for development
 afterAll(() => vi.unstubAllEnvs());
 
-const streetPacks = ['paris-etoile', 'paris-etoile-0', 'paris-etoile-1', 'paris-etoile-sites']
-  .map(name => 'degringolade/' + name);
+const original = ['', '-0', '-1', '-sites'].map(suffix => 'degringolade/paris-etoile' + suffix);
+const extras = ['arc', 'facades', 'sol', 'rues0', 'rues1', 'fond0', 'fond1'].map(name => 'degringolade/paris-etoile-' + name);
+const streetPacks = [...original, ...extras].sort();
 
 /** Check the files served to players, including copied assets, credits and the worker.
  * Also recognise a renamed or inlined map by a sample from each actual data file. */
 async function checkPublishedStreets(outDir: string, files: Bundle) {
   const modules = Object.values(files).flatMap(file => file.moduleIds ?? []).map(id => id.replaceAll('\\', '/'));
   expect(modules.filter(id => /\/degringolade\/(review\/|selection\/texts\.ts|parts\/streets\/(seine\.ts|data\/(?!etoile)))/.test(id))).toEqual([]);
+  const drawings = modules.filter(id => id.includes('/degringolade/detail/'));
+  expect(drawings.filter(id => /\/(?:opera|montmartre|iles|invalides|load)\./.test(id))).toEqual([]);
+  expect(drawings.filter(id => id.includes('/data/')).map(id => id.split('/data/')[1]).sort())
+    .toEqual(['horizon0', 'horizon1', 'map', 'rows0', 'rows1'].map(name => 'etoile/' + name + '.json'));
   const data = new URL('../games/degringolade/parts/streets/data/', import.meta.url);
   const samples = new Map<string, string>();
   for (const name of await readdir(data)) {
@@ -74,6 +79,10 @@ it('excludes private Paris circuits and stores both offline languages with every
       .map((name) => readFile(join(assets, name), 'utf8')));
     const [player] = findRecordedPlayer(files);
     const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
+    // The licence link serves the exact source on request, outside every install and game.
+    const database = 'scripts/streets/etoile.json';
+    expect((await readFile(join(outDir, database))).equals(await readFile(database))).toBe(true);
+    expect(worker).not.toContain(database);
     const packs = findPacks(files, games);
     const words = findWords(files);
     for (const language of ['fr', 'en'] as const) {
@@ -87,7 +96,7 @@ it('excludes private Paris circuits and stores both offline languages with every
       const languages = pathsOf('bac-endormi').flatMap((path) => /\/scenario\.json\?language=(fr|en)$/.exec(files[path]?.facadeModuleId ?? '')?.[1] ?? []);
       expect(languages, `bac-endormi in ${language}`).toEqual([language]);
     }
-    // The catalogue has no large games. Publish the real Sudoku files as a large test pack.
+    // Also exercise a small fixture with the real Sudoku files in a large pack.
     const largeSite: Record<string, string> = { 'index.html': '<head></head>' };
     const largeFiles = new Map([['sudoku', packs.get('sudoku')!]]);
     const largeFs = memory(largeSite);
@@ -121,22 +130,68 @@ it('excludes private Paris circuits and stores both offline languages with every
     }
 
     const downloads = JSON.parse(/const GAMES = (\{.*?\n\});/s.exec(worker)![1]) as Record<string, [string, string][]>;
+    // The two drawings now share one immutable atlas. Only Étoile may
+    // fetch its painter, even when the first race uses the plain grid.
+    const sheet = Object.keys(files).filter(name =>
+      files[name].moduleIds?.some(id => id.replaceAll('\\','/').endsWith('/degringolade/parts/streets/paving.ts')));
+    expect(sheet).toHaveLength(1);
+    expect(packs.get(original[0])).toContain(sheet[0]);
+    for (const [id, paths] of packs) if (!streetPacks.includes(id)) expect(paths).not.toContain(sheet[0]);
+    const drawings = Object.keys(files).filter(name =>
+      files[name].moduleIds?.some(id => /\/degringolade\/detail\/(?!public\.|survey\.)/.test(id.replaceAll('\\','/'))));
+    expect(drawings.length).toBeGreaterThanOrEqual(extras.length);
+    const stored = JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(worker)![1]);
+    const kept = new Set(stored.map(([path]: [string, string]) => path));
+    expect(downloads.degringolade).toBeUndefined();
+    for (const path of packs.get('degringolade')!) expect(kept.has('./'+path), path).toBe(true);
+    for (const path of drawings) {
+      expect(kept.has('./'+path), path).toBe(false);
+      const owners = [...packs].filter(([, paths]) => paths.includes(path)).map(([id]) => id);
+      expect(owners.length, path).toBeGreaterThan(0);
+      for (const id of owners) {
+        expect(extras).toContain(id);
+        expect(downloads[id]).toContainEqual(['./'+path, expect.stringMatching(/^sha256-/)]);
+      }
+    }
+    const caches = new FakeCaches(), storage = caches as unknown as CacheStorage;
+    const library = createLibrary();
+    const ids = ['degringolade', ...original];
+    const available = (lang: 'fr' | 'en') => shares.flatMap(share => readShare(share, lang).packs);
+    expect(available('fr').find(pack => pack.id === ids[0])?.large ?? false).toBe(false);
+    // A worker installs both languages of a small game on first visit.
+    const install = await caches.open('first-install');
+    for (const path of packs.get('degringolade')!) await install.put(base + encodeURI(path), new Response(await readFile(join(outDir, path))));
+    await library.open(available('fr'), { base, caches: storage,
+      fetch: async url => new Response(await readFile(join(outDir,decodeURI(String(url).slice(base.length))))) });
+    for (const id of ids) expect(await library.ensure(id),id).toBe(true);
+    for (const path of drawings) expect(await caches.match(base + encodeURI(path))).toBeUndefined();
+    for (const id of extras) expect(await library.ensure(id),id).toBe(true);
+    const noNetwork = vi.fn(async () => new Response(null, { status:503 }));
+    const reopened = createLibrary();
+    await reopened.open(available('en'), { base, caches: storage, fetch: noNetwork });
+    for (const id of [...ids, ...extras]) expect(await reopened.ensure(id),id).toBe(true);
+    const serving = start({ 'sw.js': worker }, base, caches, [], {});
+    for (const path of drawings) expect(await serving.request(base+encodeURI(path))).toBe(await readFile(join(outDir,path),'utf8'));
+    expect(serving.fetch).not.toHaveBeenCalled();
+    expect(noNetwork).not.toHaveBeenCalled();
     expect(Object.keys(downloads).filter(id => id.startsWith('degringolade/paris-')).sort()).toEqual(streetPacks);
     const offline = downloads['flipper/recorded-loops'];
     expect(offline).toContainEqual([`./${player}`, expect.stringMatching(/^sha256-/)]);
     expect(offline).toContainEqual(['./music/ile-au-tresor.mp3', expect.stringMatching(/^sha256-/)]);
-    const stored = JSON.parse(/const FILES = (\[.*?\n\]);/s.exec(worker)![1]);
-    const kept = new Set(stored.map(([path]: [string, string]) => path));
     const part = new Set(downloads['flipper/tour-du-monde'].map(([path]) => path));
     const tableWords = [...words.keys()].filter((path) => files[path].facadeModuleId?.endsWith('/flipper/tour-du-monde'));
     expect(tableWords.map((path) => words.get(path)).sort()).toEqual(['en', 'fr']);
     for (const path of tableWords) expect(part.has(`./${path}`), path).toBe(true);
     const small = new Set([...findLater(files, packs), ...findKept(files, games)]);
-    const parts = [...packs].filter(([id]) => id.includes('/'));
-    for (const [id, paths] of packs) if (!id.includes('/')) for (const path of paths) small.add(path);
+    // Large games also own language chunks. Check every such chunk
+    // against both the install list and each on-demand owner's list.
+    const heavy = new Set(games.filter(g => g.weight === 'large').map(g => g.id));
+    const optional = (id: string) => id.includes('/') || heavy.has(id);
+    const onDemand = [...packs].filter(([id]) => optional(id));
+    for (const [id, paths] of packs) if (!optional(id)) for (const path of paths) small.add(path);
     for (const path of words.keys()) {
       const url = `./${encodeURI(path)}`;
-      const owners = parts.filter(([, list]) => list.includes(path)).map(([id]) => id);
+      const owners = onDemand.filter(([, list]) => list.includes(path)).map(([id]) => id);
       const inBase = small.has(path) || owners.length === 0;
       expect(kept.has(url), path).toBe(inBase);
       for (const id of owners) expect(downloads[id].some(([file]) => file === url), `${id}: ${path}`).toBe(!inBase);
