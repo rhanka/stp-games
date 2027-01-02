@@ -137,6 +137,17 @@ function casting(kind: number) {
   } else if (kind === 24) {
     m.turn(i=>i===0 ? metal : i===1 ? hex(0x9a9891) : chalk,
       [0,0,0],[[.14,-.026],[.12,.065],[.109,.405],[0,.413]],6);
+  } else if (kind === 27) {
+    // The mapped standard carries the higher central light. Its four
+    // neighbours sit on short flared branches, lower than the crown.
+    m.turn(metal,[0,0,0],[[.118,4.57],[.22,4.71],[.125,4.85]],6);
+    for (let j=0;j<4;j++) {
+      const a = j * Math.PI / 2;
+      const at = (r: number, y: number): V => [r*Math.cos(a),y,r*Math.sin(a)];
+      m.bar(metal,at(0,4.63),at(.52,4.94),.135);
+      m.bar(metal,at(.52,4.94),at(.68,5.39),.098);
+      m.turn(i=>i===1 ? chalk : metal,at(.68,5.37),[[.08,-.12],[.186,0],[.31,.5],[.35,.61],[0,.83]],5);
+    }
   } else if (kind === 25 || kind === 26) {
     // Parked outside the course. Plain saloon and hatchback outlines
     // with no plates or badges. Both share the same swept clearance.
@@ -165,11 +176,22 @@ function casting(kind: number) {
   return m.model();
 }
 
-export const fixtures: NonNullable<Sites['fixtures']> = (objects, locate) => {
-  const points = objects.filter(o=>o.kind>=15 || o.kind===5 || o.kind===8 || o.kind===10).map(o => {
-    const [x,z] = o.at, [,y] = locate(o.at);
-    return { x,y,z,kind:o.kind,turn:-o.angle*Math.PI/180, dist:0 };
-  });
+export function fixtures(opera: boolean): NonNullable<Sites['fixtures']> {
+  return (objects, locate) => {
+    // Only the Vendôme group carries six-metre standards in the Opéra
+    // survey. Keep the central light even beyond the instancing range.
+    const points = objects.flatMap(o => {
+      const crown = opera && o.kind===1 && o.height===6;
+      if (!crown && o.kind<15 && o.kind!==5 && o.kind!==8 && o.kind!==10) return [];
+      const [x,z] = o.at, [,y] = locate(o.at);
+      return [{ x,y,z,kind:crown ? 27 : o.kind,turn:crown ? -.583 : -o.angle*Math.PI/180, dist:0 }];
+    });
+    return batchesFor(objects,points);
+  };
+}
+
+type Fixture = { x: number; y: number; z: number; kind: number; turn: number; dist: number };
+function batchesFor(objects: { kind: number }[], points: Fixture[]): ReturnType<NonNullable<Sites['fixtures']>> {
   // Take these out of the district builder. They live in the instanced
   // draws alone. Never remove any of the ordinary survey records.
   for (let i=objects.length-1; i>=0; i--) if (objects[i].kind>=15) objects.splice(i,1);
@@ -206,4 +228,4 @@ export const fixtures: NonNullable<Sites['fixtures']> = (objects, locate) => {
       r.pop();
     }
   };
-};
+}
