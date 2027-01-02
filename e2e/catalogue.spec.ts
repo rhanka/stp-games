@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { GameLook } from '../src/core/look';
 import { placeOf } from '../src/shell/look';
 import { ids } from './catalogue';
-import { Driver, settled } from './driver';
+import { downloadGame, Driver, settled } from './driver';
 import { expect, test } from './fixtures';
 import { decodePng, drawnShare } from './pixels';
 import { titlesOf } from './titles';
@@ -28,6 +28,42 @@ const titles = (page: Page) => page.locator('a.card h3');
 const pinned = (page: Page) => page.getByRole('region', { name: 'Épinglés', exact: true }).locator('a.card h3');
 /** One button only: on the page of a game, or in the search, where each game has one box. */
 const pin = (page: Page, title: string) => page.getByRole('button', { name: `Épingler ${title}`, exact: true });
+
+test('the two ski games sit together for ages 7–10 and only the intended ski is recommended for the other ages', async ({ page }) => {
+  await page.goto('./');
+  await allBoxes(page);
+  const oldSki = 'a.card[href="#/jeu/poudre-d-escampette"]';
+  const newSki = 'a.card[href="#/jeu/par-les-cornes"]';
+  await expect(page.locator(oldSki).first()).toBeAttached();
+  await expect(page.locator(newSki).first()).toBeAttached();
+  await settled(page);
+  const age = page.locator('.g-age');
+  await age.getByRole('radio', { name: /^7-10/ }).press('Space');
+  const pair = page.getByRole('region', { name: 'De 7 à 10 ans', exact: true }).locator('a.card');
+  await expect(pair.nth(0)).toHaveAttribute('href', '#/jeu/poudre-d-escampette');
+  await expect(pair.nth(0)).toContainText('Ski et boule de neige');
+  await expect(pair.nth(1)).toHaveAttribute('href', '#/jeu/par-les-cornes');
+  await expect(pair.nth(1)).toContainText('Course à cinq');
+  await pair.nth(1).press('Enter');
+  const play = page.getByRole('button', { name: 'Jouer', exact: true });
+  await downloadGame(page, play);
+  await play.press('Enter');
+  await expect(page.getByRole('radio', { name: 'Tranquille', exact: true })).toBeChecked();
+  await page.goto('./#/');
+  await allBoxes(page);
+  await age.getByRole('radio', { name: /^3-6/ }).press('Space');
+  await expect(page.locator(oldSki).first()).toBeAttached();
+  await expect(page.locator(newSki)).toHaveCount(0);
+  await age.getByRole('radio', { name: /^Ados/ }).press('Space');
+  await expect(page.locator(newSki).first()).toBeAttached();
+  await expect(page.locator(oldSki)).toHaveCount(0);
+  await age.getByRole('radio', { name: /^15\+/ }).press('Space');
+  await expect(page.locator(newSki).first()).toBeAttached();
+  await expect(page.locator(oldSki)).toHaveCount(0);
+  await page.goto('./#/recherche');
+  await expect(page.locator(oldSki)).toBeAttached();
+  await expect(page.locator(newSki)).toBeAttached();
+});
 
 test.describe('the bar of a round on a phone of 360 px', () => {
   test.use({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -151,16 +187,21 @@ test.describe('catalogue on a phone', () => {
     const shelf = page.getByRole('region', { name: 'De 3 à 6 ans', exact: true });
     await allBoxes(page);
     const all = await cards.count();
-    const pinball = page.locator('a.card[href$="#/jeu/flipper"]');
-    const off = await pinball.count();
+    const olderGames = page.locator('a.card[href="#/jeu/flipper"], a.card[href="#/jeu/par-les-cornes"]');
+    const newShelf = page.getByRole('region', { name: 'Nouveautés', exact: true });
+    const latest = newShelf.locator('a.card');
+    const newCount = await latest.count();
+    const off = await olderGames.count();
+    const refilled = await newShelf.locator('a.card[href="#/jeu/flipper"], a.card[href="#/jeu/par-les-cornes"]').count();
     expect(off).toBeGreaterThan(0);
     for (const box of await page.locator('.g-age .g-choice').all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await age('3-6, de 3 à 6 ans').tap();
     const fit = await shelf.locator('a.card').count();
     expect(fit).toBeGreaterThan(5);
     await expect(page.getByRole('region').first()).toHaveAccessibleName('De 3 à 6 ans');
-    await expect(cards).toHaveCount(all + fit - off);
-    await expect(pinball).toHaveCount(0);
+    await expect(latest).toHaveCount(newCount);
+    await expect(cards).toHaveCount(all + fit - off + refilled);
+    await expect(olderGames).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: `De 3 à 6 ans : ${fit} jeux.` })).toHaveCount(1);
     const firstAgeBadge = shelf.locator('a.card').first().locator('.g-badge:not(.g-new)').first();
     await expect(firstAgeBadge).toHaveText(/^3(?:\+|-(?:6|10|14))$/);
@@ -211,7 +252,7 @@ test.describe('catalogue on a phone', () => {
     await expect(page.locator(`.g-grid a.card[href="${address}"] .g-new`)).toHaveCount(0);
   });
 
-  test('an old racing game link opens the kart game and its four circuits', async ({ page }) => {
+  test('an old racing game link opens the kart game and its public circuits', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('stp-games.catalogue', JSON.stringify({ version: 1, pinned: ['course'], played: { course: 1 } }));
       localStorage.setItem('stp-games.saved', JSON.stringify({
@@ -232,7 +273,12 @@ test.describe('catalogue on a phone', () => {
     await button('Choisir').tap();
     await expect(page.locator('[data-step="driver"]')).toBeVisible();
     await button('Choisir').tap();
-    await expect(page.locator('[data-step="race"] .carousel__item')).toHaveCount(4);
+    const courses = page.locator('[data-step="race"] .carousel__item');
+    await expect(courses).toHaveCount(5);
+    for (const [index, label] of ['Paris', 'La plage', 'La jungle', 'Le col au couchant'].entries()) {
+      await expect(courses.nth(index)).toHaveAttribute('aria-label', new RegExp(label));
+    }
+    await expect(courses.nth(4)).toHaveAttribute('aria-label', /L’Étoile/);
     await expect(page.locator('.kart-selection-info')).toContainText('1900');
     await button('Suivant').tap();
     await expect(page.locator('.kart-selection-info h2')).toHaveText('La plage');
@@ -450,7 +496,7 @@ test.describe('the shelf of an age with an order of ours', () => {
     const shelf = page.getByRole('region', { name: 'Ados', exact: true });
     await page.getByRole('radio', { name: 'Ados, de 11 à 14 ans', exact: true }).check();
     const order = await shelf.locator('a.card h3').allTextContents();
-    expect(order[0]).toBe('Gomme brûlée');
+    expect(order[0]).toBe('Par les cornes');
     await settled(page);
     await shelf.getByRole('link', { name: /Tout voir/ }).tap();
     const sort = (name: string) => page.getByRole('radio', { name, exact: true });
@@ -466,7 +512,7 @@ test.describe('the shelf of an age with an order of ours', () => {
     await expect(titles(page)).toHaveText(byName);
     await expect(sort('Notre choix')).not.toBeChecked();
     await page.getByRole('link', { name: 'Tous les jeux', exact: true }).tap();
-    await expect(shelf.locator('a.card h3').first()).not.toHaveText('Gomme brûlée');
+    await expect(shelf.locator('a.card h3').first()).not.toHaveText('Par les cornes');
   });
 });
 

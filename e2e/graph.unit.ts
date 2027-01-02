@@ -16,7 +16,8 @@ test('every import that the bundler follows is in the graph', async () => {
     return /^(src\/|index\.html$)/.test(file) ? file : null; // not a dependency, nor a module that the bundler makes up
   };
   await build({
-    root, logLevel: 'silent', build: { write: false, minify: false },
+    // Load the config without trying to write a temporary bundle into shared node_modules.
+    root, configLoader: 'runner', logLevel: 'silent', build: { write: false, minify: false },
     plugins: [{
       name: 'edges',
       configResolved({ plugins }) {

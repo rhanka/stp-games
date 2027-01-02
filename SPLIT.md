@@ -15,17 +15,18 @@ documented below and do not add to the path counts.
 
 | Whole-path assignment | Tracked paths |
 | --- | ---: |
-| Apache 2.0 | 420 |
-| STP Games Free Play Licence 1.0 | 2,916 |
+| Apache 2.0 | 468 |
+| STP Games Free Play Licence 1.0 | 2,984 |
+| ODbL 1.0 | 17 |
 | CC BY-NC 4.0 | 7 |
 | CC BY 4.0 | 117 |
 | MIT | 34 |
 | SIL OFL 1.1 | 11 |
 | unknown | 491 |
-| **Total** | **3,996** |
+| **Total** | **4,129** |
 
 Counts include accompanying licence texts and records where listed. CC BY-NC
-4.0 also covers the company’s sound and music data within mixed files. Those
+4.0 also covers original sounds, music and Paris scenery within mixed files. Those
 files are counted under their whole-path assignment.
 
 ## Engine inventory
@@ -33,7 +34,7 @@ files are counted under their whole-path assignment.
 Read each row relative to the repository root. The entries name direct files
 of the directory in the left column. Multiple rows for one directory add
 their named files. An unlisted first-party file, including any file added
-later, belongs to the games licence unless the sound and music inventory
+later, belongs to the games licence unless another inventory
 applies. No file under `src/games/` is part of the engine.
 
 | Directory | Files under Apache 2.0 |
@@ -50,6 +51,7 @@ applies. No file under `src/games/` is part of the engine.
 | `scripts` | `chromium.sh` `chromium.test.ts` `licence-map.test.ts` |
 | `scripts/cars` | `glb.mjs` |
 | `scripts/cities` | `route.mjs` |
+| `scripts/streets` | `check.mjs` `check.test.ts` `etoile.mjs` `geometry.mjs` `mesh.mjs` `pack.mjs` `page.mjs` `proof.mjs` `sightlines.mjs` `simplify.mjs` `sites.mjs` `source.mjs` `verify.mjs` `view.mjs` |
 | `scripts/music` | `loops.mjs` `piano-tails.mjs` |
 | `scripts/voice` | `resolve.mjs` |
 | `src/audio` | `guitar-amp.ts` `pitched-samples.ts` `pitched.ts` `recorded-file.ts` `recorded.ts` |
@@ -120,7 +122,7 @@ applies. No file under `src/games/` is part of the engine.
 
 | Paths in the stock tree | Decision |
 | --- | --- |
-| `src/games/**` | All 90 game directories. The company reserves its implementations of rules, level generators and data, scripts, scenarios, translated titles and dialogue, artwork, tests and `play.e2e.ts` files, subject to the sound and music inventory. The Gabarito outlines in `paires/letters.ts` have their own licence. The reservation covers the company's expression and applicable marks. Anyone may independently implement a game mechanic. |
+| `src/games/**` | All 91 game directories. The company reserves its implementations of rules, level generators and data, scripts, scenarios, translated titles and dialogue, artwork, tests and `play.e2e.ts` files, subject to the Paris, sound and music inventories. The Gabarito outlines in `paires/letters.ts` have their own licence. The reservation covers the company's expression and applicable marks. Anyone may independently implement a game mechanic. |
 | `src/tiles/`, `src/grids/`, `src/patience/` | The tile move rules, level makers and scoring, grid rules, hints and progress, and patience deals, solvers and illustrated faces travel with the games. The tile coordinate helpers `eye.ts`, `layout.ts`, `numbers.ts`, grid layout and border geometry `layout.ts`, `zones.ts`, and ordinary pack arithmetic `patience/cards.ts` can ship with the engine. Font material is identified below. |
 | `src/boards/**`, `src/platform/**`, `src/narrative/**`, `src/shadows/**` | The supplied turn systems, platform movement rules, narrative puzzles, scripted gestures, shadow-matching rules and family fixtures belong to the games. The platform clock and maths, narrative data format, picture layout, drawing helpers and letter-test utility are the engine exceptions in the table.  |
 | `src/gl/`, `src/gl3d/`, `src/bench/`, `src/cities/` | The renderers, shader and mesh machinery, furnished table, boards, card tray, toys, hazard drawings, bench geometry and data-driven city renderer are the 3D library, under Apache 2.0. `gl3d/cards/cards.test.ts` reads the letters of a game and stays with the games. All authored courses and city looks in `src/cities/places/**` and `src/cities/themes/**` are on the game side, subject to the IGN data rights below. |
@@ -155,15 +157,17 @@ that directory, `src/voice/hop.ts`, `src/voice/preferences.ts`,
 reduction and filming scripts in `scripts/cars/` use the stock assets
 and remain with the games. The engine table names the generic GLB reader.
 
+## Paris street inventory · Rues de Paris
+
+© 16987231 Canada Inc. · CC BY-NC 4.0 (LICENSE-SOUNDS). Original 3D models and map-based scenery, including shapes, colors and surface designs defined in the Apache scripts listed below and the Étoile illustration in `Selection.tsx`. The adapted OpenStreetMap database and the route it supplies to `selectionMaps.ts` remain ODbL 1.0. See [method and sources](scripts/streets/ETOILE.md).
+
+Les modèles et décors originaux des rues de Paris relèvent de CC BY-NC 4.0, y compris les formes, couleurs et motifs définis dans le code. Le code de modélisation relève d’Apache 2.0 et la base cartographique adaptée d’ODbL 1.0.
+
 ## Sound and music inventory
 
-16987231 Canada Inc. licenses the games’ sound effects and music under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0), in LICENSE-SOUNDS. This covers the sounds themselves, including rendered audio and the notes and parameters that define how they sound, wherever they are defined. Implementation code that defines a sound in a file reserved under the games licence stays under the games licence. The reusable sound engine code is under Apache 2.0.
+The sound and music grant in LICENSE applies wherever the audio, notes or parameters are defined. Code in reserved game files stays under the games licence. The reusable sound engine is Apache 2.0.
 
-The games licence expressly allows use of the sounds as part of authorized free play, including a café’s own free station open equally to people who buy nothing. This permission is independent of CC BY-NC 4.0.
-
-16987231 Canada Inc. place les effets sonores et les musiques des jeux sous licence Creative Commons Attribution – Pas d’Utilisation Commerciale 4.0 International (CC BY-NC 4.0), dans LICENSE-SOUNDS. Cette licence couvre les sons eux-mêmes, y compris le rendu audio ainsi que les notes et les paramètres qui déterminent le son, où que ces éléments soient définis. Le code qui définit un son dans un fichier réservé par la licence des jeux demeure régi par cette dernière. Le code du moteur sonore réutilisable est sous licence Apache 2.0.
-
-La licence des jeux autorise expressément l’utilisation des sons dans le cadre du jeu gratuit permis, y compris sur la borne gratuite d’un café, accessible de la même façon aux personnes qui n’achètent rien. Cette permission est indépendante de la licence CC BY-NC 4.0.
+La licence des sons et musiques indiquée dans LICENSE couvre le rendu, les notes et les paramètres. Le code des fichiers réservés reste sous la licence des jeux. Le moteur sonore réutilisable relève d’Apache 2.0.
 
 The source locations below include changes through version 0.2.194. The games synthesize effects and music during play and also use separately credited instrument recordings. The recorded speech has its own provenance below. The table illustrates where the company’s sound data appear, including inline definitions and copies of the same data.
 
@@ -194,10 +198,13 @@ additions through 0.2.194 alongside the games licence texts.
 | Whole paths | Assignment | Notes |
 | --- | --- | --- |
 | `LICENSE-SOUNDS` | CC BY-NC 4.0 | Licence text. |
+| `src/games/degringolade/parts/paris-etoile-0.ts` `src/games/degringolade/parts/paris-etoile-1.ts` `src/games/degringolade/parts/paris-etoile-sites.ts` `src/games/degringolade/parts/paris-etoile.ts` `src/games/degringolade/review/**` `src/games/degringolade/parts/streets/arc.ts` `src/games/degringolade/parts/streets/architecture.ts` `src/games/degringolade/parts/streets/building.ts` `src/games/degringolade/parts/streets/course.ts` `src/games/degringolade/parts/streets/dial.ts` `src/games/degringolade/parts/streets/layout.ts` `src/games/degringolade/parts/streets/line.ts` `src/games/degringolade/parts/streets/monument.ts` `src/games/degringolade/parts/streets/part.ts` `src/games/degringolade/parts/streets/seine.ts` `src/games/degringolade/parts/streets/street.ts` `src/games/degringolade/parts/streets/surfaces.ts` | Apache 2.0 | Code. See Paris street inventory. |
+| `scripts/streets/etoile.json` `src/games/degringolade/parts/streets/data/**` | ODbL 1.0 | OpenStreetMap. See NOTICE for Copernicus. |
 | `public/music/ile-au-tresor.mp3` `public/music/neuf-mondes.mp3` `public/music/odyssee.mp3` `public/music/tour-du-monde.mp3` `public/music/vingt-mille-lieues.mp3` `src/audio/recorded-loops.ts` | CC BY-NC 4.0 | Original Flipper recordings and their generated loop data. |
 | `LICENCE-JEUX.fr.md` `LICENSE-GAMES` | STP Games Free Play Licence 1.0 | Licence texts. |
 | `debug/kart-machines.html` `debug/kartMachinesDebug.ts` `debug/vite.config.mjs` `scripts/kart-machines.mjs` `scripts/kart-choices.mjs` `scripts/boats.mjs` | STP Games Free Play Licence 1.0 | Game-specific previews and tools. |
 | `scripts/ski-descent.mjs` `src/games/poudre-d-escampette/descent/**` `src/games/poudre-d-escampette/stories/combe.ts` `src/games/poudre-d-escampette/parts/combe.ts` `src/shell/theme/pictures/part-poudre-d-escampette-combe.webp` | STP Games Free Play Licence 1.0 | Original Sacha meshes, alpine panoramas and catalogue view, descent code and artwork export tooling. |
+| `docs/design/PAR_LES_CORNES.md` `scripts/cornes-horizon.mjs` `src/games/par-les-cornes/**` | STP Games Free Play Licence 1.0 | Original race: rules, run, riders, rigs, painted horizon, shaders of its snow and the tool that paints the horizon. |
 | `docs/releases/0.2.190.md` `docs/releases/0.2.191.md` `docs/releases/0.2.192.md` `docs/releases/0.2.193.md` `docs/releases/0.2.194.md` `public/music/CREDITS.md` | STP Games Free Play Licence 1.0 | Release notes and credits. The credited recordings and samples have their own terms. |
 | `src/audio/recorded-file.test.ts` `src/audio/recorded-fixture.ts` `src/audio/recorded-ids.ts` `src/audio/recorded-levels.test.ts` `src/audio/recorded.test.ts` | STP Games Free Play Licence 1.0 | Stock recording IDs and integration tests and fixture. |
 | `src/games/degringolade/kartMachines.test.ts` `src/games/degringolade/kartMachines.ts` `src/games/degringolade/kartMachinesView.test.ts` `src/games/degringolade/machines.test.ts` `src/games/degringolade/raceMachines.test.ts` | STP Games Free Play Licence 1.0 | Kart models, garage and tests. |
@@ -235,7 +242,7 @@ Les enregistrements `.mp3` de Julien et Léa dans `public/assets/voice/ecris-et-
 - **Fonts.** The font bytes embedded in `docs/design/game-theme.html` and the Liberation Serif `RANKS` data in `src/patience/realFaces.ts` retain OFL 1.1. Other artwork in those mixed files follows the games licence.
 - **Tone curve.** “Khronos PBR Neutral” is adapted from Khronos code under Apache 2.0. Keep the notice in NOTICE with the local adaptations and with the installed scene package.
 - **Models.** The eight imported cars and their derivative atlas and mesh files are listed in [the car provenance](src/games/quai-sillage/ASSETS.md). The procedural fallback car, circuit and dockside scenery follow the games licence, along with the game-authored pieces in `src/games/aligne-4/pieces3d.ts`, `src/games/dames/pieces3d.ts`, `src/games/echecs/pieces3d.ts` and `src/games/reversi/pieces3d.ts`, the volumes in `src/games/envahisseurs/models.ts`, and the models built by `src/games/petit-saut/art/model.ts`.
-- **Paris.** IGN-derived coordinates, building footprints and visibility tables in `src/cities/places/parisLine.ts`, `parisPoints.ts`, `parisPlots.ts` and `parisBackViews.ts`, and the outline and heights of the opera house in `garnier.ts`, retain Licence Ouverte 2.0 wherever reused. `paris.ts` and `parisBack.ts` feed the Dégringolade variants. Keep the dated source and modification credit with the circuit. The game displays it in French and English. The procedural artwork and game code have the company terms shown above.
+- **Paris.** IGN-derived coordinates, building footprints and visibility tables in `src/cities/places/parisLine.ts`, `parisPoints.ts`, `parisPlots.ts` and `parisBackViews.ts`, and the outline and heights of the Palais Garnier in `garnier.ts`, retain Licence Ouverte 2.0 wherever reused. `paris.ts` and `parisBack.ts` feed the Dégringolade variants. Keep the dated source and modification credit with the circuit. The game displays it in French and English. The procedural artwork and game code have the company terms shown above.
 - **Packages and past releases.** Installed packages are outside this Git tree. NOTICE records the versions, terms and attributions of the installed runtime packages. The `LICENSE` of version 0.2.194 is the MIT text with the 2026 stp-games contributors notice. The top-level `LICENSE` supplied with this file is the map for every version that ships it.
 
 ## Import check and standalone engine

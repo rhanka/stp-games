@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build, createLogger } from 'vite';
 import { afterAll, expect, it, vi } from 'vitest';
-import { CATEGORIES } from '../core/categories';
 import { FIRST } from '../shell/catalogue/firstPart';
 
 const root = resolve(import.meta.dirname, '../..');
 const made: string[] = [];
+/** The made-up games always turn over these same shelves: with the list of the site, a new category put fewer games on each, and the limits measured another site. */
+const SHELVES = ['escape', 'reflexion', 'grilles', 'plateaux', 'pousser', 'adresse', 'memoire', 'calcul', 'cartes'] as const;
 afterAll(() => {
   vi.unstubAllEnvs();
   for (const directory of made) rmSync(directory, { recursive: true, force: true });
@@ -41,7 +42,7 @@ import { spoken } from '../../core/i18n';
 const { rules, ...texts } = spoken({ fr: ${texts()}, en: ${texts()} });
 const module: GameModule = {
   meta: {
-    id: '${id}', ...texts, rules, players: ${index % 3 ? 1 : 2}, view: { width: 360, height: 360 }, categories: ['${CATEGORIES[index % CATEGORIES.length].id}'],
+    id: '${id}', ...texts, rules, players: ${index % 3 ? 1 : 2}, view: { width: 360, height: 360 }, categories: ['${SHELVES[index % SHELVES.length]}'],
     ${parts ? "parts: { option: 'story', first: 'one' }, options: [{ id: 'story', label: 'Story', default: 'one', choices: [{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }] }]," : ''}
   },
   create: () => ({

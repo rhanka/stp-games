@@ -99,5 +99,12 @@
     "back": true,
     "who": "Sentropic",
     "date": "2026-12-30"
+  },
+  {
+    "version": "0.2.217",
+    "comparedWith": "0.2.216",
+    "files": ["src/games/par-les-cornes/memory.ts"],
+    "who": "Sentropic",
+    "date": "2027-01-01"
   }
 ]

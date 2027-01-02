@@ -1,6 +1,6 @@
 {
   "round": {
-    "seconds": 130,
-    "from": "Two 1 km laps, plus the grid and finish, with room for slower browsers"
+    "seconds": 191,
+    "from": "Full-round browser checks including opening and finish took 191 s in release job 164972614561 and 190 s in 164976395439"
   }
 }

@@ -50,7 +50,7 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
     if (track.pads.length && s < STEP) for (let i = 0; i < 12; i++) { // the finish line
       const w = halfA / 6;
       strip(i % 2 ? WHITE : INK.bd, -halfA + i * w, -halfA + (i + 1) * w);
-    } else if (steep) {
+    } else if (steep && !track.circuit.streets) {
       strip(Math.floor(s / STEP) % 2 ? INK.ac : INK.bd, -halfA, halfA, -halfB, halfB);
     } else if (!over) {
       const dash = Math.floor(s / STEP) % 3 === 0;
@@ -63,6 +63,23 @@ function road(over: boolean, solid: Solid, INK: RoadPaints, track: Track, at: Po
       }
     }
     const bend = read(track.bend, s);
+    // Point across the approach before a named turn. A forward chevron
+    // here would direct the driver into the rail on the unused branch.
+    if (track.circuit.streets) {
+      if (s % 9) continue;
+      const turn = track.circuit.streets.turns.find(([t]) => wrap(track, t - s) < 24);
+      if (turn) {
+        const d = turn[1] * Math.min(1.5, halfA * 0.5);
+        if (wrap(track, turn[0] - s) >= 4) for (const side of [-1, 1]) {
+          const end = s + side * 2.3;
+          solid.fa(INK.ac, under(s), at(end, -d, 0), at(end, -d * 0.46, 0), at(s, d, 0), at(s, d * 0.46, 0));
+        }
+      } else if (Math.abs(bend) > 1 / 90) for (const side of [-1, 1]) {
+        const d = side * Math.min(1.55, halfA * 0.5);
+        solid.fa(INK.ac, under(s), at(s, d, 0), at(s + 0.8, d, 0), at(s + 2.5, 0, 0), at(s + 1.7, 0, 0));
+      }
+      continue;
+    }
     const kerb = Math.abs(bend) > 1 / 95 && !steep ? 0.8 : 0;
     for (const side of [-1, 1]) {
       if (kerb) strip(INK.kb[Math.floor(s / STEP) % 2], side * halfA, side * (halfA + kerb), side * halfB, side * (halfB + kerb));

@@ -3,7 +3,7 @@
 import type { Language } from '../src/core/i18n';
 import { SAME_TITLES } from '../src/shell/sameTitles';
 import { ids } from './catalogue';
-import { settled } from './driver';
+import { downloadGame, settled } from './driver';
 import { expect, test } from './fixtures';
 import { cut, smallest } from './places';
 import { titlesOf } from './titles';
@@ -45,7 +45,9 @@ for (const language of ['fr', 'en'] as const satisfies readonly Language[]) {
         expect(titles.fr === titles.en, `${titles.fr}: the same title in both languages`).toBe(SAME_TITLES.includes(titles.fr));
         await page.evaluate((hash) => { location.hash = hash; }, `#/jeu/${id}`);
         await expect(page.locator('h1'), `the page of ${id}`).toContainText(titles[language]);
-        await expect(page.getByRole('button', { name: play, exact: true })).toBeEnabled();
+        const start = page.getByRole('button', { name: play, exact: true });
+        await downloadGame(page, start);
+        await expect(start).toBeEnabled();
         wrong.push(...(await cut(page)).map((what) => `${id}: ${what}`));
       }
       expect(wrong).toEqual([]);

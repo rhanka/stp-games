@@ -25,8 +25,8 @@ afterAll(() => {
 });
 
 describe('extract.mjs', () => {
-  it('covers all 90 games plus shell, shared, and app with zero duplicates, empties, or failed functions', () => {
-    expect(result.report.gamesCount).toBe(90);
+  it('covers all 91 games plus shell, shared, and app with zero duplicates, empties, or failed functions', () => {
+    expect(result.report.gamesCount).toBe(91);
     expect(result.report.perGroup.shell).toBeGreaterThan(400);
     expect(result.report.perGroup.shared).toBeGreaterThan(350);
     expect(result.report.perGroup.app).toBeGreaterThanOrEqual(9);

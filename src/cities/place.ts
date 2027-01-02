@@ -14,7 +14,13 @@ export interface Plot {
   readonly sides: readonly number[];
 }
 /** Something that this place alone has: its name in `monuments`, its foot, and the pieces of the circuit from where one sees it. */
-export interface Landmark { readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly from: readonly number[] }
+export interface Landmark {
+  readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly from: readonly number[];
+  /** Narrow sight lines to a distant skyline may occupy only part of a piece. */
+  readonly spans?: readonly (readonly number[])[];
+  /** Tall façades can fill the screen even from across a river. */
+  readonly detailedTo?: number;
+}
 export type Monument = (site: Site, foot: V) => void;
 
 export interface Place {
@@ -28,6 +34,8 @@ export interface Place {
   readonly monuments: Readonly<Record<string, Monument>>;
   /** The most stretches that are drawn at once: fewer where one sees far and other things take their share. */
   readonly most?: number;
+  /** Extra room for a full grid and race furniture in a dense city. */
+  readonly reserve?: number;
   /** A place that is no town builds its own road and sides: what to draw for a stretch, in small tasks. */
   readonly build?: (site: Site) => (() => void)[];
   /** And its own horizon, in place of the towers: once for the whole place. */

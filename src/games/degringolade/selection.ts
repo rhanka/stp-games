@@ -3,10 +3,10 @@ import type { GameSelection } from '../../core/contract';
 import { language } from '../../core/i18n';
 import { views } from '../../shell/viewStore';
 import { prepare, Selection } from './Selection';
+import { circuits, preview } from './preview';
 import { sprintVisits, startSprint } from './sprint';
 import { texts } from './texts';
 
-const circuits = Object.keys(texts.circuits) as (keyof typeof texts.circuits)[];
 const french = language === 'fr';
 
 export default {
@@ -16,6 +16,7 @@ export default {
     return bolide && pilote && circuit ? 'summary' : '';
   },
   end(options, open, start) {
+    if (preview && options.circuit === preview.value) return h('button', { type: 'button', class: 'g-play', onClick: () => start(options) }, texts.sprint.rematch);
     if (options.mode === 'sprint') {
       const visit = sprintVisits.get(options);
       const { back, rematch } = texts.sprint;
@@ -27,7 +28,7 @@ export default {
     const actions = [
       { label: french ? 'Course suivante' : 'Next race', async run() {
         const chosen = { ...options, circuit: next };
-        if (!await prepare(chosen).catch(() => false) || !start(chosen)) open('race', chosen);
+        if (!await prepare(chosen).catch(() => false) || !start(chosen)) open('retry', chosen);
       } },
       { label: french ? 'Autre course' : 'Another race', run: () => open('race', options) },
       { label: french ? 'Changer de kart' : 'Change kart', run: () => open('vehicle', options) },

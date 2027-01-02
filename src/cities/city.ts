@@ -64,7 +64,17 @@ export class City {
   private readonly exact = typeof requestAnimationFrame === 'undefined';
   private wet: boolean;
 
-  constructor(readonly place: Place, readonly theme: Theme, readonly path: Path, private readonly options: CityOptions = {}) {
+  // The offline street checker and browser capture also import this class.
+  readonly place: Place;
+  readonly theme: Theme;
+  readonly path: Path;
+  private readonly options: CityOptions;
+
+  constructor(place: Place, theme: Theme, path: Path, options: CityOptions = {}) {
+    this.place = place;
+    this.theme = theme;
+    this.path = path;
+    this.options = options;
     this.count = piecesOf(path.length);
     if (this.count !== place.sees.length) throw new Error(`The track of ${place.id} has ${this.count} pieces, and its data ${place.sees.length}: the circuit is not the one of the place`);
     this.wet = theme.road.wet !== null;
@@ -252,11 +262,18 @@ export class City {
       if (this.exact && !this.sizes.has(key)) this.make(this.draftOf(key));
       return this.sizes.get(key) ?? 0;
     };
-    seen.sort((a, b) => b.away - a.away);
+    seen.sort((a, b) => (b.piece === piece ? -1 : b.away) - (a.piece === piece ? -1 : a.away));
     const { landmarks } = this.place;
     const sizeOf = (key: number) => this.sizes.get(key) ?? 0;
-    const others = landmarks.reduce((sum, { from }, i) => sum + (from.includes(piece) ? Math.max(sizeOf(this.monumentKey(i, 1, this.wet)), sizeOf(this.monumentKey(i, 2, this.wet))) : 0), sizeOf(this.farKey()));
-    let total = LIGHTS + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
+    if (this.exact && !this.sizes.has(this.farKey())) this.make({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() });
+    const others = landmarks.reduce((sum, { from, x, z, detailedTo = 150 }, i) => {
+      if (!from.includes(piece)) return sum;
+      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < detailedTo ? 2 : 1;
+      const key = this.monumentKey(i, detail, this.wet);
+      if (this.exact && !this.sizes.has(key)) this.make(this.monument(i, detail, this.wet));
+      return sum + sizeOf(key);
+    }, sizeOf(this.farKey()));
+    let total = LIGHTS + (this.place.reserve ?? 0) + (this.theme.air ? AIR[level] + KARTS[level] : 0) + others + seen.reduce((sum, one) => sum + cost(one), 0);
     for (let round = 0; round < 3; round++) for (const one of seen) {
       if (total <= SHARE[level]) break;
       if (one.detail < 1 || (round < 2 && one.detail < 2)) continue;
@@ -299,9 +316,10 @@ export class City {
       const ready = this.exact ? key : [0, -1, 1, -2, 2, -3, 3].map((step) => key + step).find((one) => one >> 2 === key >> 2 && made.has(one));
       show(ready ?? key - detail, () => this.draftOf(ready ?? key - detail));
     }
-    place.landmarks.forEach(({ from, x, z }, i) => {
-      if (!from.includes(piece)) return;
-      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < 150 ? 2 : 1;
+    const station = wrap(path.length, s);
+    place.landmarks.forEach(({ from, x, z, spans, detailedTo = 150 }, i) => {
+      if (!from.includes(piece) || (spans && !spans.some(([a, b]) => station >= a && station <= b))) return;
+      const detail = level === 'high' && Math.hypot(x - sight.x, z - sight.z) < detailedTo ? 2 : 1;
       show(this.monumentKey(i, detail, this.wet), () => this.monument(i, detail, this.wet));
     });
     show(this.farKey(), () => ({ ...this.draftOf(0), key: this.farKey(), ...this.farTown() }));
