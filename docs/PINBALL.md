@@ -1326,7 +1326,7 @@ A bright harbour of Crete: behind the arch the maze rises in three terraces of w
 
 <img src="design/pinball/plans/momotaro.svg" width="270" align="right" alt="Plan of the Momotarō pinball table">
 
-The painted river winds beneath a wooden return ramp. Beyond the arch, the peach opens above the riverbank to reveal a small child emblem. The bowls on the playfield have a paw, a curled monkey tail and a long barred pheasant feather. The same emblems gather by the chest when the story is told.
+The painted river winds beneath a wooden return ramp. Beyond the arch, the peach opens and Momotarō stands on the bank. The bowls keep their paw, curled tail and long barred feather. Each animal appears when its bowl counts. The four cross the boardwalk to the island at the third step and carry the treasure home when the story is told. In reduced motion, the figures appear in their settled positions. The river is green against the blue sea and distant headlands, with warm haze by day and lantern light at dusk.
 
 | Step | Shots |
 | --- | --- |
@@ -1337,14 +1337,33 @@ The painted river winds beneath a wooden return ramp. Beyond the arch, the peach
 
 The reference validator returned all 22,598 rest placements and cleared all 21 launcher pulls per step at each level. Across 576 robot rounds there were no stopped balls or side losses. The recorded classic round tells the story in 5,136 updates.
 
+**Drain comparison.** The shared [side counter](design/pinball/sides.mjs) recorded zero side losses on all eleven shipped tables, across 5,280 robot rounds. The other losses are through the moving flipper gap. Momotarō falls inside the other tables’ range in five cohorts and drains more often for the calm child robot. The measured side behaviour matches the shared lower playfield.
+
+| Level and player | Rounds per table | Momotarō centre drains | Range on the ten other tables |
+| --- | ---: | ---: | ---: |
+| calm child | 96 | 46 | 22–40 |
+| calm adult | 96 | 12 | 6–15 |
+| classic child | 96 | 181 | 119–206 |
+| classic adult | 96 | 75 | 53–100 |
+| quick adult | 48 | 91 | 70–115 |
+| quick fan | 48 | 62 | 49–82 |
+
 **Source and adaptation.** *Japanese Fairy Tale Series* no. 1, *Momotaro*, Kōbunsha and Griffith Farran, 1885. The Boston Public Library copy has the Tokyo Kōbunsha imprint and is catalogued as 1885 with David Thompson. The Tokyo Woman’s Christian University catalogue records a companion English-language chirimen copy from 1885. These are Meiji-era editions for readers abroad. The plot was checked against the Boston copy. The facts used are the river peach drawn close with bamboo, the child from the peach, the millet dumplings shared with the dog, monkey and pheasant in that order, the island gate, the surrender of treasure and the return home. The bowls, latch-like gate and chest are pinball objects. The copy and all pictures are original. The island inhabitants remain offstage. This table uses the existing pinball fanfare. [1885 Boston Public Library copy](https://archive.org/details/momotaro00thom) · [Tokyo chirimen catalogue](https://www.lab.twcu.ac.jp/icsc/collection/chirimen/0190.html) · [National Diet Library record](https://ndlsearch.ndl.go.jp/books/R000000025-I011270001584150)
+
+**Figure references.** The wrap front and sash on Momotarō’s jacket use the V&A’s description of kimono construction. The short cut, cream and indigo cloth, plain russet sash, loose trousers and bare feet are choices for the carving. [V&A, Kimono](https://www.vam.ac.uk/articles/kimono)
+
+- The dog’s erect ears, curled tail and pale muzzle use the Shiba Inu breed description as a reference for shape and colour. [American Kennel Club](https://www.akc.org/dog-breeds/shiba-inu/)
+- The monkey’s compact build, short tail, reddish bare face and grey-brown fur use the description of the Japanese macaque. [Animal Diversity Web](https://animaldiversity.org/accounts/Macaca_fuscata/)
+- The pheasant’s green breast, red face and long barred tail use the field marks of a male Green Pheasant. [Cornell Lab of Ornithology, eBird](https://ebird.org/species/grephe1)
+
+The sources for dress and animals inform the original figures. The 1885 text supplies the story and does not identify the dog’s breed or the companions’ species.
 
 **Japanese-reader review pending.** Before art lock, ask the reader to check these items in the 1885 edition and in both game languages.
 
-- Confirm the river rescue with a bamboo length and the sequence between rescuing, cutting and revealing the child. Check whether the child emblem and its wrapped shape read as a birth reveal.
+- Confirm the river rescue with a bamboo length and the sequence between rescuing, cutting and revealing the child. Check whether the open peach, standing child and chapter icon read clearly as a birth reveal.
 - Confirm Momotarō / 桃太郎, its long vowel, and the register and romanization of *oni* / 鬼 and *kibi dango* / きびだんご. Check the millet gloss against the dated text and its distinction from newer regional sweets.
-- Verify the meeting order dog, monkey, pheasant. Check that the paw, curled tail and long barred feather are understandable and that the pheasant stays specific without claiming a species from the print.
-- Review the bowl shapes, bamboo joints and leaves, wooden gate, chest, landscapes and child emblem for unintended religious, heraldic, period or wartime associations. Confirm the island setting and the softened passage through the gate still make sense.
+- Verify the meeting order dog, monkey, pheasant. Check that the bowl marks lead to the right figures, including whether a curl is suitable as a monkey symbol alongside a short-tailed macaque. Review the dog’s curled tail and pale muzzle, the macaque’s bare face and short tail, and the pheasant’s colours, feather bars and silhouette.
+- Review the bowl shapes, bamboo joints and leaves, wooden gate, boardwalk, chest, cart, river mouth, clothing, sash and hairstyles for unintended religious, heraldic, period or wartime associations. Confirm the island setting and the softened passage through the gate still make sense, and whether the boardwalk is clear as stage scenery.
 - Confirm that the surrender and return, and the companions’ part in them, are conveyed in the French and English prompts without importing episodes from later versions.
 
 The edition artwork and translation terms, title trademark clearance and the Japanese-language review are open. The artwork in this branch is provisional for that review.
