@@ -119,7 +119,7 @@ export function ozFlat({ traced, placing }: FlatTools): Partial<FlatTable> {
       }
       if (step === 1 || (told >= 0 && back < 1)) {
         const close = heel(told);
-        const shoeX = wide ? right : 1.12;
+        const shoeX = wide ? right : told >= 0 ? 2.63 : 1.12;
         const shoeZ = wide ? z - 1.32 : z - 2.36;
         for (const d of [-1, 1]) {
           const a = shoeX + d * (wide ? 1.12 : 0.94) * (1 - 0.3 * close);

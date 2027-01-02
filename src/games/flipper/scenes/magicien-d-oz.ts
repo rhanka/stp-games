@@ -266,9 +266,10 @@ export function ozTable(world: World): Scenery {
         stand(r, show.dog, girlX + (wide ? 1.34 : 1.14), -0.79 + 0.035 * swing, girlZ + 0.15, 0.63 + 0.18 * swing, 0.025 * swing, 0, 0.7 * scale);
         if (v.step === 1 || (v.told >= 0 && back < 1)) {
           const close = heel(v.told);
-          const x = wide ? 7.87 : 1.54;
+          const x = wide ? 7.87 : v.told >= 0 ? 2.74 : 1.54;
+          const z = wide ? 0.28 : v.told >= 0 ? -2.72 : -5.1;
           for (const s of [-1, 1]) stand(r, show.shoe, x + s * (1.23 - 0.48 * close),
-            -0.75 + 0.10 * start, wide ? 0.28 : -5.1, 0.32 + s * (0.29 - 0.12 * close), -0.12, 0, wide ? 4.23 : 4.25);
+            -0.75 + 0.10 * start, z, 0.32 + s * (0.29 - 0.12 * close), -0.12, 0, wide ? 4.23 : 4.25);
         }
         if (v.step >= 2 && back < 1) {
           const bow = (id: string) => 0.23 * arch(v.reached(id) / 0.67);
