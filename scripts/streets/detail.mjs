@@ -156,7 +156,10 @@ export function compile(dir) {
     rows.push(excluded ? null : drawings);
   }
   for (const key of Object.keys(edits.buildings??{})) assert(sheets.some(s=>s.id===key),'unknown building '+key);
-  const payload = JSON.stringify({version:1,id,rows})+'\n';
+  const skyline = join(out,'horizon.json');
+  const horizon = existsSync(skyline) ? read(skyline).rows.map(({edge})=>edge) : undefined;
+  if(horizon) for(const edge of horizon) assert(edge.length===7 && edge.every(Number.isFinite) && edge[5]>0);
+  const payload = JSON.stringify({version:1,id,rows,horizon})+'\n';
   const dest = root+'/detail/data';
   mkdirSync(out,{recursive:true});
   mkdirSync(dest,{recursive:true});

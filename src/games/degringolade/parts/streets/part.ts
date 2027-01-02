@@ -9,7 +9,7 @@ import { texts } from '../../texts';
 import { paint } from '../../solid';
 import type { Part } from '../../world';
 import { building, elevation, neighbours, type Treatment } from './building';
-import { unpack, type Axis, type Building, type Pack, type Point, type Structure } from './layout';
+import { unpack, type Axis, type Building, type Pack, type Point, type Prop, type Structure } from './layout';
 import { camera, measure } from './line';
 import { piece, returnsBetween } from './monument';
 import { kerbEnds, prop, street } from './street';
@@ -44,6 +44,9 @@ const daylight: Theme = {
 
 export interface Sites {
   houses?: number;
+  skyline?(site: Site): void;
+  surface?: typeof street;
+  fixtures?(objects: Prop[], locate: (at: Point) => [station: number, y: number]): NonNullable<Theme['air']>;
   paving?(station: number): 'fan' | 'square' | 'plain';
   frontage?(index: number, b: Building): Point | undefined;
   house?(site: Site, index: number, b: Building, y: number, tops: Map<string, number>, ground: number): void;
@@ -88,6 +91,10 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
     ? sites.house(site, i, houses[i], high[s], tops, ground)
     : building(site, houses[i], high[s], tops, ground, mode)));
   for (const [x, z, kind, angle] of sites?.objects ?? []) objects.push({ at: [x, z], kind, angle, height: 0 });
+  const fixtures = sites?.fixtures?.(objects, at => {
+    const s = nearest(at);
+    return [s, high[s]];
+  });
   sites?.banks?.((p, draw) => add(nearest(p), draw), road);
   for (const o of objects) {
     const s = nearest(o.at);
@@ -121,7 +128,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
       const p = at(j), q = at(j + 1), r = at(j + 2);
       const station = stations[i] + (offsets[j] + offsets[j + 1]) / 2;
       const kerbs = kerbEnds(road, i, p, q);
-      add(station * size / step, site => street(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs, sites?.paving?.(station)));
+      add(station * size / step, site => (sites?.surface ?? street)(site, p, q, r, !j && crossings.includes(i), station, bridges.includes(i) && !sites?.banks, kerbs, sites?.paving?.(station)));
     }
   }
   const centre = (i: number) => Math.round((i + 0.5) * size);
@@ -163,6 +170,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
         m.box(stone, m.base, [208, 0.2, 208], 0, 'u');
       }
       if (river) return river.far(site);
+      sites?.skyline?.(site);
       if (sites?.distant) {
         const blocks = sites.distant, tops = neighbours(blocks, blocks.map(b => b.base));
         for (const b of blocks) building({ ...site, detail: 0 }, b, b.base, tops, ground, mode);
@@ -196,6 +204,7 @@ export function streets(id: `paris-${string}`, data: Pack, mode: Treatment = typ
   return {
     place, theme: { ...daylight, mood, id: 'streets' + (sites?.house ? 'Detail' : mode), air(r, eye) {
       daylight.air!(r, eye);
+      fixtures?.(r, eye);
       river?.surface(r, eye);
     } }, mood,
     circuit: {
