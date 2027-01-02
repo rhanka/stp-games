@@ -8,7 +8,7 @@ import { paint } from '../../solid';
 import type { Part } from '../../world';
 import { building, neighbours } from './building';
 import { unpack, type Axis, type Pack, type Point } from './layout';
-import { measure } from './line';
+import { camera, measure } from './line';
 import { piece } from './monument';
 import { prop, street } from './street';
 
@@ -105,7 +105,7 @@ export function streets(id: `paris-${string}`, data: Pack): Part {
   return {
     place, theme: daylight, mood: daylight.mood,
     circuit: {
-      id, line: 0, knots: [], path, streets: { edge, pace, turns },
+      id, line: 0, knots: [], path, streets: { edge, pace, turns, camera },
       ramps: [], cuts: [], danger: rows[0] ?? 0,
       boxes: rows.filter((_, i) => i % 2 === 0),
       pads: rows.filter((_, i) => i % 4 === 1).map(s => [s, 0]),

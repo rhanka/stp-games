@@ -36,6 +36,7 @@ export interface Circuit {
   /** Surveyed kerbs, braking profile, and named turns in lap order. */
   readonly streets?: {
     edge(s: number, side: number): number;
+    camera(track: Track, s: number, d: number, own: number, back: number, around: number): [number, number, number];
     pace: Float64Array;
     turns: [metres: number, direction: number, name: string][];
   };

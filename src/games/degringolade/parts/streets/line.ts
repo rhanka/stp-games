@@ -1,5 +1,20 @@
 import type { Axis } from './layout';
-import type { Line } from '../../track';
+import { placeAt, type Line, type Place, type Track } from '../../track';
+
+const eye = {} as Place, target = {} as Place;
+
+/** Follow the surveyed axis backwards through corners. A straight boom can
+ * otherwise swing through the pavement or a wall on the outside of a turn. */
+export function camera(track: Track, s: number, d: number, own: number, back: number, around: number): [number, number, number] {
+  const along = Math.cos(around);
+  const station = s - back * along;
+  const across = d - back * Math.sin(around);
+  const { edge } = track.circuit.streets!;
+  const limit = edge(station, Math.sign(across)) - 1.45;
+  placeAt(eye, track, station, Math.sign(across) * Math.min(Math.abs(across), Math.max(0, limit)));
+  placeAt(target, track, s + Math.max(0, along) * 2.6, own);
+  return [eye.x, eye.z, Math.atan2(target.x - eye.x, eye.z - target.z)];
+}
 
 /** The survey vertices remain the reference for kerbs and distance. Only the unit tangent
  * uses a longer chord, so the camera and steering do not snap at a junction. */
@@ -38,6 +53,8 @@ export function measure(road: Axis[]) {
     const a = wrap(i - 5), b = wrap(i + 5);
     const bend = Math.hypot(wayX[a] - wayX[b], wayZ[a] - wayZ[b]) / 10;
     pace[i] = Math.min(74, Math.sqrt(30 / bend), half[i] * 8);
+    // Use the kart's low-speed lock where a 17 m slide cannot fit.
+    if (bend > 1 / 17) pace[i] = Math.min(pace[i], 12);
     if (bend > 0.045) left[i] = right[i] = Math.min(2.5, left[i], right[i]);
   }
   for (let i = 2 * length - 1; i >= 0; i--) {
