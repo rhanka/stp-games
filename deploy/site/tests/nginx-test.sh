@@ -62,11 +62,13 @@ grep -qi '^content-type: application/octet-stream' "$work/headers" || fail '.car
 
 curl -sI -H "Host: $host" "$base/" > "$work/headers"
 grep -qi '^permissions-policy:.*magnetometer=()' "$work/headers" || fail 'Permissions-Policy lacks magnetometer=()'
+grep -qi '^permissions-policy:.*payment=(self)' "$work/headers" || fail 'app shell cannot use same-origin Payment Request'
 grep -qi '^strict-transport-security: max-age=31536000' "$work/headers" || fail 'missing Strict-Transport-Security'
 grep -qi '^x-content-type-options: nosniff' "$work/headers" || fail 'missing X-Content-Type-Options'
 grep -qi '^cache-control: no-cache' "$work/headers" || fail 'home page is not no-cache'
 curl -sI -H "Host: $host" "$base/assets/app.js" > "$work/headers"
 grep -qi '^cache-control: public, max-age=31536000, immutable' "$work/headers" || fail 'asset is not immutable'
+grep -qi '^permissions-policy:.*payment=()' "$work/headers" || fail 'asset response allows Payment Request'
 
 code -H 'Accept-Encoding: gzip' "$base/assets/app.js" >/dev/null
 grep -qi '^content-encoding: gzip' "$work/headers" || fail 'text asset is not gzipped'
