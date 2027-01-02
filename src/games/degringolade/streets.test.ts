@@ -6,8 +6,10 @@ import { createPerspectiveCamera } from '../../gl3d/camera';
 import { MODEL_FLOATS, Scene } from '../../gl3d/scene';
 import { sceneStats } from '../../gl3d/testing';
 import game from './index';
+import { createEye, createEyeCamera } from './eye';
 import { dial } from './parts/streets/dial';
 import { ETOILE, review, streetSections, typicalWindows } from './preview';
+import { localReview } from './review/local';
 import { en, fr } from './texts';
 import * as memory from './memory';
 import { courses as facadeCourses } from './parts/streets/building';
@@ -61,6 +63,41 @@ it('keeps the review out of ordinary choices and preserves the existing Paris id
   expect(track.circuit.ramps).toHaveLength(0);
   expect(track.boxes.length).toBeGreaterThan(1);
   expect(part.place.credit).toContain('OpenStreetMap');
+});
+
+it('matches each local review to its own playable sections', () => {
+  try {
+    for (const { circuit: { id } } of courses.slice(1)) {
+      const url = new URL('http://localhost/');
+      url.searchParams.set('paris', id.slice('paris-'.length));
+      url.searchParams.set('facade', 'B');
+      vi.stubGlobal('location', url);
+      const local = localReview();
+      expect(local.choice?.value).toBe(id);
+      expect(local.typical).toBe(true);
+      expect(local.parts).toEqual([id, id + '-0', id + '-1', ...(id === 'paris-montmartre' ? [id + '-2'] : []), id + '-sites']);
+      expect(local.parts.some(name => game.meta.parts!.only!.includes(name))).toBe(false);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('updates the same camera coordinates on successive street frames', () => {
+  const camera = createEyeCamera({ width: 412, height: 915 });
+  const eye = createEye();
+  const position = vi.spyOn(track.circuit.streets!, 'camera');
+  try {
+    eye.s = 1650;
+    camera.look(eye, track, 412 / 915, true);
+    const x = camera.sight.x;
+    eye.s = 1800;
+    camera.look(eye, track, 412 / 915, true);
+    expect(camera.sight.x).not.toBe(x);
+    expect(position.mock.results[1].value).toBe(position.mock.results[0].value);
+  } finally {
+    position.mockRestore();
+  }
 });
 
 it('finishes Étoile without reading a best, building a ghost or writing a record', () => {
